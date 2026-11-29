@@ -157,7 +157,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::apply_port_weights(const arrayant<dt
     }
 
     // Get element positions
-    arma::uword n_elements = ant.e_theta_re.n_slices;
+    arma::uword n_elements = ant.e_theta.n_slices;
     arma::Mat<dtype> element_pos_empty(3, n_elements, arma::fill::zeros);
     const auto p_element_pos = ant.element_pos.empty() ? &element_pos_empty : &ant.element_pos;
 
@@ -177,14 +177,12 @@ quadriga_lib::arrayant<dtype> quadriga_lib::apply_port_weights(const arrayant<dt
     Vi = Vi % phase, Hi = Hi % phase;
 
     // Apply port weights
-    arma::uword n_ports_out = ant.port_weights_re.empty() ? n_elements : ant.port_weights_re.n_cols;
+    arma::uword n_ports_out = ant.port_weights.empty() ? n_elements : ant.port_weights.n_cols;
     arma::Mat<std::complex<dtype>> Vo(n_ang, n_ports_out), Ho(n_ang, n_ports_out);
     arma::Mat<dtype> port_pos(3, n_ports_out, arma::fill::zeros);
-    if (!ant.port_weights_re.empty())
+    if (!ant.port_weights.empty())
     {
-        arma::Mat<dtype> port_weights_im_empty(n_elements, n_ports_out, arma::fill::zeros);
-        const auto p_port_weights_im = ant.port_weights_im.empty() ? &port_weights_im_empty : &ant.port_weights_im;
-        arma::Mat<std::complex<dtype>> pw(ant.port_weights_re, *p_port_weights_im);
+        const arma::Mat<std::complex<dtype>> &pw = ant.port_weights;
         if (center_ports)
             port_pos = qd_port_centers(*p_element_pos, pw);
 
@@ -215,22 +213,12 @@ quadriga_lib::arrayant<dtype> quadriga_lib::apply_port_weights(const arrayant<dt
         std::memcpy(output.azimuth_grid.memptr(), p_azimuth_grid, n_azimuth_out * sizeof(dtype));
         std::memcpy(output.elevation_grid.memptr(), p_elevation_grid, n_elevation_out * sizeof(dtype));
 
-        arma::Mat<dtype> cpy = arma::real(Vo);
-        arma::uword n_bytes = n_elevation_out * n_azimuth_out * n_ports_out * sizeof(dtype);
-        std::memcpy(output.e_theta_re.memptr(), cpy.memptr(), n_bytes);
-
-        cpy = arma::imag(Vo);
-        std::memcpy(output.e_theta_im.memptr(), cpy.memptr(), n_bytes);
-
-        cpy = arma::real(Ho);
-        std::memcpy(output.e_phi_re.memptr(), cpy.memptr(), n_bytes);
-
-        cpy = arma::imag(Ho);
-        std::memcpy(output.e_phi_im.memptr(), cpy.memptr(), n_bytes);
+        arma::uword n_bytes = n_elevation_out * n_azimuth_out * n_ports_out * sizeof(std::complex<dtype>);
+        std::memcpy(output.e_theta.memptr(), Vo.memptr(), n_bytes);
+        std::memcpy(output.e_phi.memptr(), Ho.memptr(), n_bytes);
 
         output.element_pos = port_pos;
-        output.port_weights_re.eye();
-        output.port_weights_im.zeros();
+        output.port_weights.eye();
         output.center_freq = ant.center_freq;
         output.name = ant.name;
 
@@ -347,8 +335,8 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
     }
 
     // Port weights setup
-    bool no_port_weights = arrayant_vec[0].port_weights_re.is_empty();
-    arma::uword n_ports_out = no_port_weights ? n_elements : arrayant_vec[0].port_weights_re.n_cols;
+    bool no_port_weights = arrayant_vec[0].port_weights.is_empty();
+    arma::uword n_ports_out = no_port_weights ? n_elements : arrayant_vec[0].port_weights.n_cols;
 
     // Input center frequencies and sort order (for port weight interpolation)
     arma::Col<double> f_in_d(n_freq);
@@ -395,24 +383,16 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
                         break;
                     }
 
-            const arma::Mat<dtype> &cre_lo = arrayant_vec[i_lo].port_weights_re;
-            const arma::Mat<dtype> &cre_hi = arrayant_vec[i_hi].port_weights_re;
-            arma::Mat<dtype> cim_lo = arrayant_vec[i_lo].port_weights_im.is_empty()
-                                          ? arma::Mat<dtype>(n_elements, n_ports_out, arma::fill::zeros)
-                                          : arrayant_vec[i_lo].port_weights_im;
-            arma::Mat<dtype> cim_hi = arrayant_vec[i_hi].port_weights_im.is_empty()
-                                          ? arma::Mat<dtype>(n_elements, n_ports_out, arma::fill::zeros)
-                                          : arrayant_vec[i_hi].port_weights_im;
-
-            arma::Mat<dtype> cre(n_elements, n_ports_out);
-            arma::Mat<dtype> cim(n_elements, n_ports_out);
-            const dtype *p_rlo = cre_lo.memptr(), *p_rhi = cre_hi.memptr();
-            const dtype *p_ilo = cim_lo.memptr(), *p_ihi = cim_hi.memptr();
-            dtype *p_ro = cre.memptr(), *p_io = cim.memptr();
+            const std::complex<dtype> *p_lo = arrayant_vec[i_lo].port_weights.memptr(), *p_hi = arrayant_vec[i_hi].port_weights.memptr();
+            pw.set_size(n_elements, n_ports_out);
+            std::complex<dtype> *p_o = pw.memptr();
             const arma::uword nE = n_elements * n_ports_out;
             for (arma::uword k = 0; k < nE; ++k)
-                qd_slerp_complex(p_rlo[k], p_ilo[k], p_rhi[k], p_ihi[k], dtype(w), p_ro[k], p_io[k]);
-            pw = arma::Mat<std::complex<dtype>>(cre, cim);
+            {
+                dtype re, im;
+                qd_slerp_complex(p_lo[k].real(), p_lo[k].imag(), p_hi[k].real(), p_hi[k].imag(), dtype(w), re, im);
+                p_o[k] = std::complex<dtype>(re, im);
+            }
         }
 
         // Apply element-position phase shift: exp(-j * k * dist)
@@ -457,19 +437,12 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
         std::memcpy(out.azimuth_grid.memptr(), p_azimuth_grid, n_azimuth_out * sizeof(dtype));
         std::memcpy(out.elevation_grid.memptr(), p_elevation_grid, n_elevation_out * sizeof(dtype));
 
-        arma::uword n_bytes = n_elevation_out * n_azimuth_out * n_ports_out * sizeof(dtype);
-        arma::Mat<dtype> cpy = arma::real(Vo);
-        std::memcpy(out.e_theta_re.memptr(), cpy.memptr(), n_bytes);
-        cpy = arma::imag(Vo);
-        std::memcpy(out.e_theta_im.memptr(), cpy.memptr(), n_bytes);
-        cpy = arma::real(Ho);
-        std::memcpy(out.e_phi_re.memptr(), cpy.memptr(), n_bytes);
-        cpy = arma::imag(Ho);
-        std::memcpy(out.e_phi_im.memptr(), cpy.memptr(), n_bytes);
+        arma::uword n_bytes = n_elevation_out * n_azimuth_out * n_ports_out * sizeof(std::complex<dtype>);
+        std::memcpy(out.e_theta.memptr(), Vo.memptr(), n_bytes);
+        std::memcpy(out.e_phi.memptr(), Ho.memptr(), n_bytes);
 
         out.element_pos = port_pos;
-        out.port_weights_re.eye();
-        out.port_weights_im.zeros();
+        out.port_weights.eye();
         out.center_freq = dtype(f_new);
         out.name = arrayant_vec[0].name;
 

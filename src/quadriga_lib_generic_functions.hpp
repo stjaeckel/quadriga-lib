@@ -133,8 +133,8 @@ void qd_SOS_GENERIC(const double *fx, const double *fy, const double *fz, // Fre
 // 'rotation' holds the transposed rotation matrices of the orientations (qd_rotation_matrix with transposeR = true),
 // in column-major order.
 template <typename dtype>
-void qd_interpolate_pattern_GENERIC(const dtype *e_theta_re, const dtype *e_theta_im,       // e-theta field, real / imaginary part, [n_elevation, n_azimuth, n_elements]
-                                     const dtype *e_phi_re, const dtype *e_phi_im,           // e-phi field, real / imaginary part, [n_elevation, n_azimuth, n_elements]
+void qd_interpolate_pattern_GENERIC(const dtype *e_theta,                                   // e-theta field, interleaved complex, [2, n_elevation, n_azimuth, n_elements]
+                                     const dtype *e_phi,                                     // e-phi field, interleaved complex, [2, n_elevation, n_azimuth, n_elements]
                                      const size_t n_elevation, const size_t n_azimuth,       // Number of elevation and azimuth samples, both >= 1
                                      const dtype *azimuth_grid,                              // Azimuth sample angles in rad, strictly increasing, [n_azimuth]
                                      const dtype *elevation_grid,                            // Elevation sample angles in rad, strictly increasing, [n_elevation]

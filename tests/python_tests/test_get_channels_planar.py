@@ -52,13 +52,10 @@ def minimal_ant():
     # 2-element omni; element 1 has twice the field amplitude, elements offset in y
     ant = omni()
     ant = arrayant.copy_element(ant, 0, 1)
-    ant['e_theta_re'][:, :, 1] = 2.0
-    ant['e_theta_im'][:, :, 1] = 0.0
-    ant['e_phi_re'][:, :, 1] = 0.0
-    ant['e_phi_im'][:, :, 1] = 0.0
+    ant['e_theta'][:, :, 1] = 2.0
+    ant['e_phi'][:, :, 1] = 0.0
     ant['element_pos'] = np.array([[0, 0], [1, -1], [0, 0]], order='F', dtype=float)
-    ant['port_weights_re'] = np.eye(2, order='F')
-    ant['port_weights_im'] = np.zeros((2, 2), order='F')
+    ant['port_weights'] = np.eye(2, order='F')
     return ant
 
 
@@ -172,8 +169,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
 
         # Case 2: all elements summed into a single port (weight 1)
         ant = base_ant()
-        ant['port_weights_re'] = np.ones((3, 1), order='F')
-        ant.pop('port_weights_im', None)
+        ant['port_weights'] = np.ones((3, 1), order='F')
         cr, ci, delay, _ = re_im(channel.planar(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], aod, eod, aoa, eoa, path_gain, path_length, M,
             0.0, use_absolute_delays=True, add_fake_los_path=False))
@@ -185,8 +181,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
 
         # Case 3: single port, coupling weight 2
         ant = base_ant()
-        ant['port_weights_re'] = np.ones((3, 1), order='F') * 2.0
-        ant.pop('port_weights_im', None)
+        ant['port_weights'] = np.ones((3, 1), order='F') * 2.0
         cr, ci, delay, _ = re_im(channel.planar(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], aod, eod, aoa, eoa, path_gain, path_length, M,
             0.0, use_absolute_delays=True, add_fake_los_path=False))
@@ -318,14 +313,12 @@ class TestGetChannelsPlanar(unittest.TestCase):
         tx = arrayant.copy_element(tx, 0, 1)
         tx = arrayant.copy_element(tx, 0, 2)
         tx['element_pos'] = np.array([[0, 0, 0], [0.5, 0.0, -0.5], [0, 0, 0]], order='F', dtype=float)
-        tx['port_weights_re'] = np.eye(3, order='F')
-        tx['port_weights_im'] = np.zeros((3, 3), order='F')
+        tx['port_weights'] = np.eye(3, order='F')
 
         rx = omni()
         rx = arrayant.copy_element(rx, 0, 1)
         rx['element_pos'] = np.array([[0, 0], [0.5, -0.5], [0, 0]], order='F', dtype=float)
-        rx['port_weights_re'] = np.eye(2, order='F')
-        rx['port_weights_im'] = np.zeros((2, 2), order='F')
+        rx['port_weights'] = np.eye(2, order='F')
 
         n_path = 4
         aod = np.array([0.0, 0.1, -0.1, 0.2])
@@ -381,24 +374,10 @@ class TestGetChannelsPlanar(unittest.TestCase):
             use_absolute_delays=True))
         self.assertEqual(len(result), 4)
 
-    def test_error_port_weights_im_without_re(self):
-        ant = minimal_ant()
-        ant.pop('element_pos', None)
-        ant.pop('port_weights_re', None)   # leaves port_weights_im only
-        aod, eod, aoa, eoa, pg, pl, M = minimal_paths()
-        with self.assertRaises(ValueError) as ctx:
-            channel.planar(
-                ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], aod, eod, aoa, eoa, pg, pl, M, 2997924580.0,
-                use_absolute_delays=True)
-        self.assertEqual(str(ctx.exception),
-                         "Input 'tx_array' is not valid: Imaginary part of port weights (phase component) "
-                         "defined without real part (absolute component).")
-
     def test_no_port_weights_keys_accepted(self):
         ant = minimal_ant()
         ant.pop('element_pos', None)
-        ant.pop('port_weights_re', None)
-        ant.pop('port_weights_im', None)
+        ant.pop('port_weights', None)
         aod, eod, aoa, eoa, pg, pl, M = minimal_paths()
         result = re_im(channel.planar(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], aod, eod, aoa, eoa, pg, pl, M, 2997924580.0,
@@ -424,7 +403,6 @@ class TestGetChannelsPlanar(unittest.TestCase):
                 ant, ant, [0, 0, 1, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], aod, eod, aoa, eoa, pg, pl, M,
                 2997924580.0, use_absolute_delays=True)
         self.assertEqual(str(ctx.exception), "Input 'tx_pos' has incorrect number of elements.")
-
 
     # ---- Input checks ----
 

@@ -36,21 +36,18 @@ static void qd_calc_beamwidth_element(const quadriga_lib::arrayant<dtype> &ant, 
     const double rad2deg = 180.0 / arma::datum::pi;
     const double thres_lin = std::pow(10.0, -0.1 * double(threshold_dB));
 
-    const arma::uword nEl = ant.e_theta_re.n_rows;
-    const arma::uword nAz = ant.e_theta_re.n_cols;
+    const arma::uword nEl = ant.e_theta.n_rows;
+    const arma::uword nAz = ant.e_theta.n_cols;
 
     // Find (iEl, iAz) of the maximum on the coarse grid
-    const dtype *p_tre = ant.e_theta_re.slice_memptr(i_element);
-    const dtype *p_tim = ant.e_theta_im.slice_memptr(i_element);
-    const dtype *p_pre = ant.e_phi_re.slice_memptr(i_element);
-    const dtype *p_pim = ant.e_phi_im.slice_memptr(i_element);
+    const std::complex<dtype> *p_t = ant.e_theta.slice_memptr(i_element), *p_p = ant.e_phi.slice_memptr(i_element);
 
     double p_max_coarse = -1.0;
     arma::uword i_max = 0;
     for (arma::uword i = 0; i < nEl * nAz; ++i)
     {
-        double a = double(p_tre[i]), b = double(p_tim[i]);
-        double c = double(p_pre[i]), d = double(p_pim[i]);
+        double a = double(p_t[i].real()), b = double(p_t[i].imag());
+        double c = double(p_p[i].real()), d = double(p_p[i].imag());
         double v = a * a + b * b + c * c + d * d;
         if (v > p_max_coarse)
         {
@@ -238,14 +235,13 @@ static dtype qd_calc_directivity_element(const quadriga_lib::arrayant<dtype> &an
 
     // Calculate the directivity
     double p_sum = 0.0, p_max = 0.0;
-    const dtype *p_theta_re = ant.e_theta_re.slice_memptr(i_element), *p_theta_im = ant.e_theta_im.slice_memptr(i_element);
-    const dtype *p_phi_re = ant.e_phi_re.slice_memptr(i_element), *p_phi_im = ant.e_phi_im.slice_memptr(i_element);
+    const std::complex<dtype> *p_theta = ant.e_theta.slice_memptr(i_element), *p_phi = ant.e_phi.slice_memptr(i_element);
     auto sum_power = [&](double s)
     {
         p_sum = 0.0, p_max = 0.0;
         for (arma::uword i = 0; i < naz * nel; ++i)
         {
-            double a = s * double(p_theta_re[i]), b = s * double(p_theta_im[i]), c = s * double(p_phi_re[i]), d = s * double(p_phi_im[i]);
+            double a = s * double(p_theta[i].real()), b = s * double(p_theta[i].imag()), c = s * double(p_phi[i].real()), d = s * double(p_phi[i].imag());
             double pow = a * a + b * b + c * c + d * d;
             p_max = pow > p_max ? pow : p_max;
             p_sum += pow * ptr[i];
@@ -253,7 +249,7 @@ static dtype qd_calc_directivity_element(const quadriga_lib::arrayant<dtype> &an
     };
     sum_power(1.0);
     if (std::isinf(p_max) || std::isinf(p_sum)) // Power above the double range
-        sum_power(qd_inverse_max_field(p_theta_re, p_theta_im, p_phi_re, p_phi_im, naz * nel));
+        sum_power(qd_inverse_max_field(p_theta, p_phi, naz * nel));
 
     // An all-zero element has no directivity; 0 dBi is returned
     double directivity = (p_max > 0.0 && p_sum > 0.0) ? 10.0 * std::log10(p_max / p_sum) : 0.0;
@@ -349,7 +345,7 @@ void quadriga_lib::calc_beamwidth(const arrayant<dtype> &ant, const uint_list &i
     qd_check_alias_list(outs, names, &i_element);
     qd_check_alias_arrayant(outs, names, ant);
 
-    const arma::uvec i_out = qd_calc_element_list(i_element, ant.e_theta_re.n_slices);
+    const arma::uvec i_out = qd_calc_element_list(i_element, ant.e_theta.n_slices);
     const arma::uword n_out = i_out.n_elem;
     for (arma::Col<dtype> *out : {beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg})
         if (out != nullptr)
@@ -391,7 +387,7 @@ void quadriga_lib::calc_beamwidth(const std::vector<arrayant<dtype>> &arrayant_v
 
     if (!std::isfinite(threshold_dB) || threshold_dB <= dtype(0.0))
         throw std::invalid_argument("Input 'threshold_dB' must be positive and finite.");
-    const arma::uvec i_out = qd_calc_element_list(i_element, arrayant_vec[0].e_theta_re.n_slices);
+    const arma::uvec i_out = qd_calc_element_list(i_element, arrayant_vec[0].e_theta.n_slices);
 
     // The entries share the element count (checked above)
     const arma::uword n_out = i_out.n_elem, n_freq = (arma::uword)arrayant_vec.size();
@@ -461,7 +457,7 @@ arma::Col<dtype> quadriga_lib::calc_directivity(const arrayant<dtype> &ant, cons
     if (!error_message.empty())
         throw std::invalid_argument("Input 'ant' is not valid: " + error_message);
 
-    const arma::uvec i_out = qd_calc_element_list(i_element, ant.e_theta_re.n_slices);
+    const arma::uvec i_out = qd_calc_element_list(i_element, ant.e_theta.n_slices);
     arma::Col<dtype> directivity_dBi(i_out.n_elem, arma::fill::none);
     for (arma::uword i = 0; i < i_out.n_elem; ++i)
         directivity_dBi[i] = qd_calc_directivity_element(ant, i_out[i]);
@@ -482,7 +478,7 @@ arma::Mat<dtype> quadriga_lib::calc_directivity(const std::vector<arrayant<dtype
     if (!error_message.empty())
         throw std::invalid_argument("Input 'arrayant_vec' is not valid: " + error_message);
 
-    const arma::uvec i_out = qd_calc_element_list(i_element, arrayant_vec[0].e_theta_re.n_slices);
+    const arma::uvec i_out = qd_calc_element_list(i_element, arrayant_vec[0].e_theta.n_slices);
     const arma::uword n_out = i_out.n_elem, n_freq = (arma::uword)arrayant_vec.size();
     arma::Mat<dtype> directivity_dBi(n_out, n_freq, arma::fill::none);
     for (arma::uword f = 0; f < n_freq; ++f)

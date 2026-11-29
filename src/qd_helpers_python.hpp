@@ -49,7 +49,7 @@ static inline py::array_t<dtype_numpy> qd_python_copy2numpy(const arma::Col<dtyp
     if (re == nullptr)
         throw std::invalid_argument("Input 're' must not be null.");
 
-    if constexpr (qd_is_complex<dtype_numpy>::value)
+    if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value)
         if (im == nullptr)
             throw std::invalid_argument("Complex output requires the imaginary part 'im'.");
 
@@ -80,7 +80,7 @@ static inline py::array_t<dtype_numpy> qd_python_copy2numpy(const arma::Col<dtyp
         if (select && idx >= re->n_elem)
             throw std::out_of_range("Index out of bound.");
 
-        if constexpr (qd_is_complex<dtype_numpy>::value) // Case 3: complex output from re / im
+        if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value) // Case 3: complex output from re / im
         {
             using real_t = typename dtype_numpy::value_type;
             p_out[k] = dtype_numpy((real_t)p_re[idx], (real_t)p_im[idx]);
@@ -107,7 +107,7 @@ static inline py::array_t<dtype_numpy> qd_python_copy2numpy(const arma::Mat<dtyp
     if (re == nullptr)
         throw std::invalid_argument("Input 're' must not be null.");
 
-    if constexpr (qd_is_complex<dtype_numpy>::value)
+    if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value)
         if (im == nullptr)
             throw std::invalid_argument("Complex output requires the imaginary part 'im'.");
 
@@ -138,7 +138,7 @@ static inline py::array_t<dtype_numpy> qd_python_copy2numpy(const arma::Mat<dtyp
         const dtype *p_re = re->colptr(src_col);
         const dtype *p_im = (im != nullptr) ? im->colptr(src_col) : nullptr;
 
-        if constexpr (qd_is_complex<dtype_numpy>::value) // Case 3: complex output from re / im
+        if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value) // Case 3: complex output from re / im
         {
             using real_t = typename dtype_numpy::value_type;
             dtype_numpy *dc = p_out + c * out_rows;
@@ -173,7 +173,7 @@ static inline py::array_t<dtype_numpy> qd_python_copy2numpy(const arma::Cube<dty
     if (re == nullptr)
         throw std::invalid_argument("Input 're' must not be null.");
 
-    if constexpr (qd_is_complex<dtype_numpy>::value)
+    if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value)
         if (im == nullptr)
             throw std::invalid_argument("Complex output requires the imaginary part 'im'.");
 
@@ -207,7 +207,7 @@ static inline py::array_t<dtype_numpy> qd_python_copy2numpy(const arma::Cube<dty
         const dtype *p_re = re->slice_memptr(src_slice);
         const dtype *p_im = (im != nullptr) ? im->slice_memptr(src_slice) : nullptr;
 
-        if constexpr (qd_is_complex<dtype_numpy>::value) // Case 3: complex output from re / im
+        if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value) // Case 3: complex output from re / im
         {
             using real_t = typename dtype_numpy::value_type;
             dtype_numpy *ds = p_out + s * out_slice;
@@ -300,7 +300,7 @@ static inline py::array_t<dtype_numpy> qd_python_stack2numpy(const std::vector<a
 {
     static_assert(std::is_arithmetic_v<dtype_numpy> || qd_is_complex<dtype_numpy>::value, "dtype_numpy must be an arithmetic type or std::complex<...>");
 
-    if constexpr (qd_is_complex<dtype_numpy>::value)
+    if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value)
         if (im == nullptr)
             throw std::invalid_argument("Complex output requires the imaginary part 'im'.");
 
@@ -406,7 +406,7 @@ static inline py::array_t<dtype_numpy> qd_python_stack2numpy(const std::vector<a
 {
     static_assert(std::is_arithmetic_v<dtype_numpy> || qd_is_complex<dtype_numpy>::value, "dtype_numpy must be an arithmetic type or std::complex<...>");
 
-    if constexpr (qd_is_complex<dtype_numpy>::value)
+    if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value)
         if (im == nullptr)
             throw std::invalid_argument("Complex output requires the imaginary part 'im'.");
 
@@ -481,7 +481,7 @@ static inline py::array_t<dtype_numpy> qd_python_stack2numpy(const std::vector<a
         const size_t c_im = has_im ? (*im)[src_f].n_cols : 0;
         const dtype *p_im = has_im ? (*im)[src_f].memptr() : nullptr;
 
-        if constexpr (!qd_is_complex<dtype_numpy>::value)
+        if constexpr (!qd_is_complex<dtype_numpy>::value || qd_is_complex<dtype>::value) // dtype complex: Case 1 copy
         {
             dtype_numpy *dst = p_out + f * out_frame;
             if (im == nullptr) // Case 1: real output with cast (per-column)
@@ -540,7 +540,7 @@ static inline py::array_t<dtype_numpy> qd_python_stack2numpy(const std::vector<a
 {
     static_assert(std::is_arithmetic_v<dtype_numpy> || qd_is_complex<dtype_numpy>::value, "dtype_numpy must be an arithmetic type or std::complex<...>");
 
-    if constexpr (qd_is_complex<dtype_numpy>::value)
+    if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value)
         if (im == nullptr)
             throw std::invalid_argument("Complex output requires the imaginary part 'im'.");
 
@@ -622,7 +622,7 @@ static inline py::array_t<dtype_numpy> qd_python_stack2numpy(const std::vector<a
         const dtype *p_im = has_im ? (*im)[src_f].memptr() : nullptr;
         const size_t sl_im = r_im * c_im;
 
-        if constexpr (!qd_is_complex<dtype_numpy>::value)
+        if constexpr (!qd_is_complex<dtype_numpy>::value || qd_is_complex<dtype>::value) // dtype complex: Case 1 copy
         {
             dtype_numpy *dst = p_out + f * out_frame;
             if (im == nullptr) // Case 1: real output with cast (per-column)

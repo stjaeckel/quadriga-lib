@@ -186,6 +186,24 @@ namespace fz
                 v = value<T>();
             return x;
         }
+
+        template <typename T>
+        arma::Mat<std::complex<T>> cx_mat(arma::uword n_rows, arma::uword n_cols)
+        {
+            arma::Mat<std::complex<T>> x(n_rows, n_cols);
+            for (auto &v : x)
+                v = std::complex<T>(value<T>(), value<T>());
+            return x;
+        }
+
+        template <typename T>
+        arma::Cube<std::complex<T>> cx_cube(arma::uword n_rows, arma::uword n_cols, arma::uword n_slices)
+        {
+            arma::Cube<std::complex<T>> x(n_rows, n_cols, n_slices);
+            for (auto &v : x)
+                v = std::complex<T>(value<T>(), value<T>());
+            return x;
+        }
     };
 
     // An arrayant with up to 8 elevation, 12 azimuth samples and 6 elements; sizes mismatch in about one input of four
@@ -217,10 +235,8 @@ namespace fz
         a.azimuth_grid = grid(sz(n_az), 180);
         a.elevation_grid = grid(sz(n_el), 90);
 
-        a.e_theta_re = in.cube<T>(n_el, n_az, n_e);
-        a.e_theta_im = in.cube<T>(sz(n_el), sz(n_az), sz(n_e));
-        a.e_phi_re = in.cube<T>(sz(n_el), sz(n_az), sz(n_e));
-        a.e_phi_im = in.cube<T>(sz(n_el), sz(n_az), sz(n_e));
+        a.e_theta = in.cx_cube<T>(n_el, n_az, n_e);
+        a.e_phi = in.cx_cube<T>(sz(n_el), sz(n_az), sz(n_e));
 
         switch (in.ConsumeIntegralInRange<int>(0, 2))
         {
@@ -234,14 +250,11 @@ namespace fz
         switch (in.ConsumeIntegralInRange<int>(0, 3))
         {
         case 1:
-            a.port_weights_re = in.mat<T>(n_e, n_p), a.port_weights_im = in.mat<T>(n_e, n_p);
-            break;
         case 2:
-            a.port_weights_re = in.mat<T>(n_e, n_p);
+            a.port_weights = in.cx_mat<T>(n_e, n_p);
             break;
         case 3:
-            a.port_weights_re = in.mat<T>(in.size(n_e + 1), in.size(n_p + 1));
-            a.port_weights_im = in.mat<T>(in.size(n_e + 1), in.size(n_p + 1));
+            a.port_weights = in.cx_mat<T>(in.size(n_e + 1), in.size(n_p + 1));
             break;
         }
         a.center_freq = in.value<T>();

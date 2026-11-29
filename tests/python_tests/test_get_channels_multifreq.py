@@ -44,12 +44,11 @@ def gen_custom(az_3dB=90.0, el_3dB=90.0):
 def copy_element(ant, src):
     """Copy element 'src' and append it as a new element. Returns modified dict."""
     ant = dict(ant)  # shallow copy
-    for key in ['e_theta_re', 'e_theta_im', 'e_phi_re', 'e_phi_im']:
+    for key in ['e_theta', 'e_phi']:
         ant[key] = np.concatenate([ant[key], ant[key][:, :, src:src + 1]], axis=2)
     ant['element_pos'] = np.concatenate([ant['element_pos'], ant['element_pos'][:, src:src + 1]], axis=1)
-    n_elem = ant['e_theta_re'].shape[2]
-    ant['port_weights_re'] = np.eye(n_elem, order='F')
-    ant['port_weights_im'] = np.zeros((n_elem, n_elem), order='F')
+    n_elem = ant['e_theta'].shape[2]
+    ant['port_weights'] = np.eye(n_elem, order='F')
     return ant
 
 
@@ -118,10 +117,8 @@ class TestGetChannelsMultifreq(unittest.TestCase):
         """Empty TX antenna pattern fields should raise an error."""
         rx = gen_omni()
         ant_tx = dict(rx)
-        ant_tx['e_theta_re'] = np.zeros((0, 0, 0), order='F')
-        ant_tx['e_theta_im'] = np.zeros((0, 0, 0), order='F')
-        ant_tx['e_phi_re'] = np.zeros((0, 0, 0), order='F')
-        ant_tx['e_phi_im'] = np.zeros((0, 0, 0), order='F')
+        ant_tx['e_theta'] = np.zeros((0, 0, 0), dtype=complex, order='F')
+        ant_tx['e_phi'] = np.zeros((0, 0, 0), dtype=complex, order='F')
         fbs = np.zeros((3, 1), order='F'); lbs = np.zeros((3, 1), order='F')
         pg = np.ones((1, 1), order='F'); pl = np.array([1.0])
         M = np.zeros((8, 1, 1), order='F'); M[0, 0, 0] = 1.0
@@ -242,7 +239,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
         ant = copy_element(ant, 0)
         ant['element_pos'][1, 0] = 1.0
         ant['element_pos'][1, 1] = -1.0
-        ant['e_theta_re'][:, :, 1] *= 2.0
+        ant['e_theta'][:, :, 1] *= 2.0
 
         fbs = np.zeros((3, 2), order='F'); lbs = np.zeros((3, 2), order='F')
         fbs[0, 0] = 10.0; fbs[2, 0] = 1.0
@@ -458,21 +455,16 @@ class TestGetChannelsMultifreq(unittest.TestCase):
         """Frequency-dependent pattern (scaled by frequency) should increase amplitude."""
         ghz_freqs = [1.0e9, 2.0e9, 3.0e9]
         base = gen_custom(90.0, 90.0)
-        n_el, n_az, n_elem = base['e_theta_re'].shape
-        etr = np.zeros((n_el, n_az, n_elem, 3), order='F')
-        eti = np.zeros((n_el, n_az, n_elem, 3), order='F')
-        epr = np.zeros((n_el, n_az, n_elem, 3), order='F')
-        epi = np.zeros((n_el, n_az, n_elem, 3), order='F')
+        n_el, n_az, n_elem = base['e_theta'].shape
+        et = np.zeros((n_el, n_az, n_elem, 3), dtype=complex, order='F')
+        ep = np.zeros((n_el, n_az, n_elem, 3), dtype=complex, order='F')
         for i in range(3):
             scale = 1.0 + 0.5 * i
-            etr[:, :, :, i] = base['e_theta_re'] * scale
-            eti[:, :, :, i] = base['e_theta_im'] * scale
-            epr[:, :, :, i] = base['e_phi_re'] * scale
-            epi[:, :, :, i] = base['e_phi_im'] * scale
+            et[:, :, :, i] = base['e_theta'] * scale
+            ep[:, :, :, i] = base['e_phi'] * scale
 
         tx = dict(base)
-        tx['e_theta_re'] = etr; tx['e_theta_im'] = eti
-        tx['e_phi_re'] = epr; tx['e_phi_im'] = epi
+        tx['e_theta'] = et; tx['e_phi'] = ep
         tx['center_freq'] = np.array(ghz_freqs)
 
         rx = gen_omni()
@@ -549,7 +541,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
         ant = copy_element(ant, 0)
         ant['element_pos'][1, 0] = 15.0
         ant['element_pos'][1, 1] = -15.0
-        ant['e_theta_re'][:, :, 1] *= 2.0
+        ant['e_theta'][:, :, 1] *= 2.0
 
         probe = gen_xpol()
         fbs = np.zeros((3, 1), order='F'); lbs = np.zeros((3, 1), order='F')
@@ -625,7 +617,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
         tx_ant = copy_element(tx_ant, 0)
         tx_ant['element_pos'][1, 0] = 0.5
         tx_ant['element_pos'][1, 1] = -0.5
-        tx_ant['e_theta_re'][:, :, 1] *= 2.0
+        tx_ant['e_theta'][:, :, 1] *= 2.0
 
         rx_ant = gen_omni()
         rx_ant = copy_element(rx_ant, 0)
@@ -788,20 +780,15 @@ class TestGetChannelsMultifreq(unittest.TestCase):
         base = gen_omni()
         base = copy_element(base, 0)
 
-        n_el, n_az, n_elem = base['e_theta_re'].shape
-        etr = np.zeros((n_el, n_az, n_elem, 2), order='F')
-        eti = np.zeros((n_el, n_az, n_elem, 2), order='F')
-        epr = np.zeros((n_el, n_az, n_elem, 2), order='F')
-        epi = np.zeros((n_el, n_az, n_elem, 2), order='F')
+        n_el, n_az, n_elem = base['e_theta'].shape
+        et = np.zeros((n_el, n_az, n_elem, 2), dtype=complex, order='F')
+        ep = np.zeros((n_el, n_az, n_elem, 2), dtype=complex, order='F')
         for i in range(2):
-            etr[:, :, :, i] = base['e_theta_re']
-            eti[:, :, :, i] = base['e_theta_im']
-            epr[:, :, :, i] = base['e_phi_re']
-            epi[:, :, :, i] = base['e_phi_im']
+            et[:, :, :, i] = base['e_theta']
+            ep[:, :, :, i] = base['e_phi']
 
         tx = dict(base)
-        tx['e_theta_re'] = etr; tx['e_theta_im'] = eti
-        tx['e_phi_re'] = epr; tx['e_phi_im'] = epi
+        tx['e_theta'] = et; tx['e_phi'] = ep
         tx['center_freq'] = np.array([1e9, 2e9])
 
         # Coupling: 3D (n_elem, n_ports, n_freq)
@@ -809,8 +796,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
         cpl_re[0, 0, 0] = 1.0; cpl_re[1, 0, 0] = 0.5
         cpl_re[0, 1, 0] = 0.5; cpl_re[1, 1, 0] = 1.0
         cpl_re[0, 0, 1] = 1.0; cpl_re[1, 1, 1] = 1.0
-        tx['port_weights_re'] = cpl_re
-        tx['port_weights_im'] = np.zeros((2, 2, 2), order='F')
+        tx['port_weights'] = cpl_re + 0j
 
         rx = gen_omni()
         fbs = np.zeros((3, 1), order='F'); lbs = np.zeros((3, 1), order='F')
@@ -858,7 +844,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
         """Standard 3D-pattern antenna dict (no 4th freq dim) should work correctly."""
         tx = gen_omni(); rx = gen_omni()
 
-        self.assertEqual(tx['e_theta_re'].ndim, 3)
+        self.assertEqual(tx['e_theta'].ndim, 3)
 
         fbs = np.zeros((3, 1), order='F'); lbs = np.zeros((3, 1), order='F')
         fbs[0, 0] = 10.0; lbs[0, 0] = 10.0
@@ -885,12 +871,12 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
         # Create 4D version by adding a frequency dimension
         tx_4d = dict(tx_3d)
-        for key in ['e_theta_re', 'e_theta_im', 'e_phi_re', 'e_phi_im']:
+        for key in ['e_theta', 'e_phi']:
             tx_4d[key] = tx_3d[key][:, :, :, np.newaxis].copy(order='F')
         tx_4d['center_freq'] = np.array([299792458.0])
 
         rx_4d = dict(rx_3d)
-        for key in ['e_theta_re', 'e_theta_im', 'e_phi_re', 'e_phi_im']:
+        for key in ['e_theta', 'e_phi']:
             rx_4d[key] = rx_3d[key][:, :, :, np.newaxis].copy(order='F')
         rx_4d['center_freq'] = np.array([299792458.0])
 

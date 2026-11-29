@@ -23,7 +23,7 @@ TEST_CASE("Get Channels Planar - Minimal test")
     quadriga_lib::copy_element(ant, 0, {1});
     ant.element_pos(1, 0) = 1.0;
     ant.element_pos(1, 1) = -1.0;
-    ant.e_theta_re.slice(1) *= 2;
+    ant.e_theta.slice(1) *= 2;
 
     arma::fvec aod(2), eod(2), aoa(2), eoa(2), path_gain(2), path_length(2);
 
@@ -209,9 +209,8 @@ TEST_CASE("Get Channels Planar - Coupling")
     arma::mat dd = delay.slice(0) - T;
 
     // Case 2: n_ports == n_elements
-    ant.port_weights_re.zeros();
-    ant.port_weights_re.col(0).ones();
-    ant.port_weights_im.reset();
+    ant.port_weights.zeros();
+    ant.port_weights.col(0).ones();
 
     quadriga_lib::get_channels_planar<double>(ant, ant,
                                               {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
@@ -235,8 +234,8 @@ TEST_CASE("Get Channels Planar - Coupling")
 
     // Case 3: n_ports != n_elements
     delay.zeros();
-    ant.port_weights_re.ones(3, 1);
-    ant.port_weights_re *= 2.0;
+    ant.port_weights.ones(3, 1);
+    ant.port_weights *= 2.0;
 
     quadriga_lib::get_channels_planar<double>(ant, ant,
                                               {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
@@ -304,8 +303,7 @@ TEST_CASE("Get Channels Planar - 0 paths with add_fake_los_path")
     quadriga_lib::copy_element(tx, 0, {1});
     tx.element_pos = {{0.3, -0.2}, {0.1, 0.4}, {0.0, 0.2}};
     auto rx = tx;
-    rx.port_weights_re = arma::vec({1.0, 0.5}); // 2 elements, 1 port
-    rx.port_weights_im = arma::vec({0.0, 0.2});
+    rx.port_weights = arma::cx_mat(arma::vec({1.0, 0.5}), arma::vec({0.0, 0.2})); // 2 elements, 1 port
 
     const double Tx = 1, Ty = 2, Tz = 3, Rx = 11, Ry = -3, Rz = 5;
     const double dx = Rx - Tx, dy = Ry - Ty, dz = Rz - Tz, dist = std::sqrt(dx * dx + dy * dy + dz * dz);
@@ -360,8 +358,7 @@ TEST_CASE("Get Channels Planar - 0 paths without add_fake_los_path")
     auto tx = quadriga_lib::generate_antenna<double>("omni", 10.0);
     quadriga_lib::copy_element(tx, 0, {1});
     auto rx = tx;
-    rx.port_weights_re = arma::vec({1.0, 0.5}); // 2 elements, 1 port
-    rx.port_weights_im = arma::vec({0.0, 0.2});
+    rx.port_weights = arma::cx_mat(arma::vec({1.0, 0.5}), arma::vec({0.0, 0.2})); // 2 elements, 1 port
     arma::vec e, dop(3, arma::fill::ones);
     arma::mat M0(8, 0), Mx; // M may also be 0x0
     arma::cube cr(2, 2, 5, arma::fill::ones), ci, dl;
@@ -548,10 +545,9 @@ TEST_CASE("Get Channels Planar - vec form equals single calls")
     auto tx = quadriga_lib::generate_antenna<double>("omni", 10.0);
     quadriga_lib::copy_element(tx, 0, {1});
     tx.element_pos = {{0.3, -0.2}, {0.1, 0.4}, {0.0, 0.2}};
-    tx.e_phi_re.slice(1) += 0.5;
+    tx.e_phi.slice(1) += 0.5;
     auto rx = tx;
-    rx.port_weights_re = arma::vec({1.0, 0.5}); // 2 elements, 1 port
-    rx.port_weights_im = arma::vec({0.0, 0.2});
+    rx.port_weights = arma::cx_mat(arma::vec({1.0, 0.5}), arma::vec({0.0, 0.2})); // 2 elements, 1 port
 
     const arma::uword n_snap = 40;
     arma::arma_rng::set_seed(11);
@@ -648,7 +644,7 @@ TEST_CASE("Get Channels Planar - vec form errors")
 
     // Invalid antenna and kernel throw without the snapshot prefix, also without snapshots
     auto bad = ant;
-    bad.e_theta_re.reset();
+    bad.e_theta.reset();
     std::vector<arma::vec> e_v;
     std::vector<arma::mat> e_m;
     CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(bad, ant, p1, p1, r1, p1, e_v, e_v, e_v, e_v, e_v, e_v, e_m, cr, ci, dl),

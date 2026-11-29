@@ -17,9 +17,9 @@ fprintf(f,'%s\n','</arrayant></qdant>');
 fclose(f);
 
 [ant, layout] = quadriga_lib.qdant_read('test.qdant');
-e_theta_re = ant.e_theta_re; e_theta_im = ant.e_theta_im; e_phi_re = ant.e_phi_re; e_phi_im = ant.e_phi_im;
+e_theta_re = real(ant.e_theta); e_theta_im = imag(ant.e_theta); e_phi_re = real(ant.e_phi); e_phi_im = imag(ant.e_phi);
 azimuth_grid = ant.azimuth_grid; elevation_grid = ant.elevation_grid; element_pos = ant.element_pos;
-port_weights_re = ant.port_weights_re; port_weights_im = ant.port_weights_im; center_freq = ant.center_freq; name = ant.name;
+port_weights_re = real(ant.port_weights); port_weights_im = imag(ant.port_weights); center_freq = ant.center_freq; name = ant.name;
 
 assertTrue( isa(e_theta_re,'double') );
 assertTrue( isa(e_theta_im,'double') );
@@ -69,9 +69,9 @@ fprintf(f,'%s\n','</xx:arrayant></qdant>');
 fclose(f);
 
 [ant, layout] = quadriga_lib.qdant_read('test.qdant',1);
-e_theta_re = ant.e_theta_re; e_theta_im = ant.e_theta_im; e_phi_re = ant.e_phi_re; e_phi_im = ant.e_phi_im;
+e_theta_re = real(ant.e_theta); e_theta_im = imag(ant.e_theta); e_phi_re = real(ant.e_phi); e_phi_im = imag(ant.e_phi);
 azimuth_grid = ant.azimuth_grid; elevation_grid = ant.elevation_grid; element_pos = ant.element_pos;
-port_weights_re = ant.port_weights_re; port_weights_im = ant.port_weights_im; center_freq = ant.center_freq; name = ant.name;
+port_weights_re = real(ant.port_weights); port_weights_im = imag(ant.port_weights); center_freq = ant.center_freq; name = ant.name;
 
 assertElementsAlmostEqual( azimuth_grid, [-pi/2,-pi/4,0,pi/4,pi/2], 'absolute', 1e-12 );
 assertElementsAlmostEqual( elevation_grid, [-pi/2,0,pi/2], 'absolute', 1e-12 );
@@ -87,15 +87,15 @@ assertTrue( strcmp(name,'unknown') );
 assertEqual( layout, ones(2,3,'uint32') );
 
 [data, layout] = quadriga_lib.qdant_read('test.qdant',1);
-assertElementsAlmostEqual( data.e_theta_re, e_theta_re, 'absolute', 1e-14 );
-assertElementsAlmostEqual( data.e_theta_im, e_theta_im, 'absolute', 1e-14 );
-assertElementsAlmostEqual( data.e_phi_re, e_phi_re, 'absolute', 1e-14)
-assertElementsAlmostEqual( data.e_phi_im, e_phi_im, 'absolute', 1e-14)
+assertElementsAlmostEqual( real(data.e_theta), e_theta_re, 'absolute', 1e-14 );
+assertElementsAlmostEqual( imag(data.e_theta), e_theta_im, 'absolute', 1e-14 );
+assertElementsAlmostEqual( real(data.e_phi), e_phi_re, 'absolute', 1e-14)
+assertElementsAlmostEqual( imag(data.e_phi), e_phi_im, 'absolute', 1e-14)
 assertElementsAlmostEqual( data.azimuth_grid, azimuth_grid, 'absolute', 1e-14)
 assertElementsAlmostEqual( data.elevation_grid, elevation_grid, 'absolute', 1e-14)
 assertElementsAlmostEqual( data.element_pos, element_pos, 'absolute', 1e-14)
-assertElementsAlmostEqual( data.port_weights_re, port_weights_re, 'absolute', 1e-14)
-assertElementsAlmostEqual( data.port_weights_im, port_weights_im, 'absolute', 1e-14)
+assertElementsAlmostEqual( real(data.port_weights), port_weights_re, 'absolute', 1e-14)
+assertElementsAlmostEqual( imag(data.port_weights), port_weights_im, 'absolute', 1e-14)
 assertElementsAlmostEqual( data.center_freq, center_freq, 'absolute', 1e-14)
 assertTrue( strcmp(data.name,'unknown') );
 assertEqual( layout, ones(2,3,'uint32') );
@@ -122,15 +122,15 @@ fclose(f);
 
 assertEqual( layout, uint32([1 3]) );
 
-assertElementsAlmostEqual( data.e_theta_re, sqrt([1.26 1.26 1.26 ; 1.58 1.58 2]), 'absolute', 1e-2 );
+assertElementsAlmostEqual( real(data.e_theta), sqrt([1.26 1.26 1.26 ; 1.58 1.58 2]), 'absolute', 1e-2 );
 
 data = quadriga_lib.qdant_read('test.qdant',3);
 
-assertElementsAlmostEqual( data.e_theta_re, zeros(2,3,2), 'absolute', 1e-13 );
-assertElementsAlmostEqual( data.e_phi_re, zeros(2,3,2), 'absolute', 1e-13 );
-assertElementsAlmostEqual( data.e_phi_im(:,:,2), [1;-1].*sqrt(10.^([1 2 3 ; -1 -2 -3]/10)), 'absolute', 1e-13 );
-assertElementsAlmostEqual( data.port_weights_re, [1/sqrt(2);0], 'absolute', 1e-13 );
-assertElementsAlmostEqual( data.port_weights_im, [1/sqrt(2);-2], 'absolute', 1e-13 );
+assertElementsAlmostEqual( real(data.e_theta), zeros(2,3,2), 'absolute', 1e-13 );
+assertElementsAlmostEqual( real(data.e_phi), zeros(2,3,2), 'absolute', 1e-13 );
+assertElementsAlmostEqual( imag(data.e_phi(:,:,2)), [1;-1].*sqrt(10.^([1 2 3 ; -1 -2 -3]/10)), 'absolute', 1e-13 );
+assertElementsAlmostEqual( real(data.port_weights), [1/sqrt(2);0], 'absolute', 1e-13 );
+assertElementsAlmostEqual( imag(data.port_weights), [1/sqrt(2);-2], 'absolute', 1e-13 );
 assertTrue( strcmp(data.name,'xxx') );
 
 % Read all entries (no id): the two entries differ in the number of elements, so they are no frequency set
@@ -302,7 +302,7 @@ delete('test.qdant');
 % Without 'ids', all entries are read; they must form a frequency set (same element count and grids)
 fn = [tempname, '.qdant'];
 a1 = quadriga_lib.generate_antenna('omni');
-a2 = a1; a2.center_freq = 2e9; a2.e_theta_re = 0.5 * a2.e_theta_re;
+a2 = a1; a2.center_freq = 2e9; a2.e_theta = 0.5 * a2.e_theta;
 quadriga_lib.qdant_write(fn, a1, 1);
 quadriga_lib.qdant_write(fn, a2, 2);
 r = quadriga_lib.qdant_read(fn);
@@ -322,8 +322,8 @@ end
 assertTrue( failed );
 r1 = quadriga_lib.qdant_read(fn, 1);   % single entries can still be read by ID
 r2 = quadriga_lib.qdant_read(fn, 2);
-assertEqual( size(r1.e_theta_re, 3), 1 );
-assertEqual( size(r2.e_theta_re, 3), 2 );
+assertEqual( size(real(r1.e_theta), 3), 1 );
+assertEqual( size(real(r2.e_theta), 3), 2 );
 delete(fn);
 
 quadriga_lib.qdant_write(fn, quadriga_lib.generate_antenna('omni'), 1);      % 10 deg grid

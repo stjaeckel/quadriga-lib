@@ -140,7 +140,7 @@ class test_case(unittest.TestCase):
         L3 = quadriga_lib.layout.set_antenna(L, fn, {"id": 2}, rx=True, i_node=1)  # 0-based node 1 of the Rx side
         npt.assert_array_equal(L3["rx"]["i_antenna"], [0, 1])
         self.assertEqual(L3["antenna_args"], [["qdant," + F + ",2"]])
-        npt.assert_array_equal(L3["antenna"][0][0]["e_theta_re"], ref["e_theta_re"])
+        npt.assert_array_equal(L3["antenna"][0][0]["e_theta"], ref["e_theta"])
         L4 = quadriga_lib.layout.set_antenna(L, fn, {"id": 2}, center_freq=3.5e9)  # the other band is not set yet
         self.assertEqual(L4["antenna_args"], [["2e9,,,", "3.5e9,qdant," + F + ",2"]])
         L5 = quadriga_lib.layout.set_antenna(L, fn, evaluate=False)

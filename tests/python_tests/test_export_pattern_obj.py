@@ -55,28 +55,27 @@ def _azimuth_taper(ant):
     out = _copy_ant(ant)
     az = np.asarray(ant["azimuth_grid"], dtype=float)
     w = (1.0 + 0.9 * np.cos(az))[None, :, None]  # front-directional weight
-    for key in ("e_theta_re", "e_theta_im", "e_phi_re", "e_phi_im"):
-        out[key] = np.asarray(ant[key], dtype=float) * w
+    for key in ("e_theta", "e_phi"):
+        out[key] = np.asarray(ant[key], dtype=complex) * w
     return out
 
 
 def _stack_two(ant_a, ant_b):
     """Stack two single-frequency arrayant dicts into one 2-frequency dict (4D pattern fields)."""
     mf = {}
-    for key in ("e_theta_re", "e_theta_im", "e_phi_re", "e_phi_im"):
+    for key in ("e_theta", "e_phi"):
         mf[key] = np.stack(
-            [np.asarray(ant_a[key], dtype=float), np.asarray(ant_b[key], dtype=float)],
+            [np.asarray(ant_a[key], dtype=complex), np.asarray(ant_b[key], dtype=complex)],
             axis=3,
         )
     for key in (
         "azimuth_grid",
         "elevation_grid",
         "element_pos",
-        "port_weights_re",
-        "port_weights_im",
+        "port_weights",
     ):
         if key in ant_a:
-            mf[key] = np.asarray(ant_a[key], dtype=float)
+            mf[key] = np.asarray(ant_a[key])
     mf["center_freq"] = np.array([1.0e9, 2.0e9])
     return mf
 

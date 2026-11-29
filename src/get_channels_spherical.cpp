@@ -232,7 +232,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     const dtype Rx = p_rp[0], Ry = p_rp[1], Rz = p_rp[2];
 
     // Kernel of the antenna interpolation and the coefficient computation, checked before any early return
-    const int kernel = qd_interpolate_pattern_kernel(use_kernel, std::max(tx_array.e_theta_re.n_elem, rx_array.e_theta_re.n_elem));
+    const int kernel = qd_interpolate_pattern_kernel(use_kernel, std::max(tx_array.e_theta.n_elem, rx_array.e_theta.n_elem));
 
     qd_check_alias_list({&coeff_re, &coeff_im, &delay, aod, eod, aoa, eoa},
                         {"coeff_re", "coeff_im", "delay", "aod", "eod", "aoa", "eoa"},
@@ -291,8 +291,8 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
 
     const arma::uword n_path = fbs_pos.n_cols;                         // Number of paths
     const arma::uword n_out = add_fake_los_path ? n_path + 1 : n_path; // Number of output paths
-    const arma::uword n_tx = tx_array.e_theta_re.n_slices;             // Number of TX antenna elements before the port weights
-    const arma::uword n_rx = rx_array.e_theta_re.n_slices;             // Number of RX antenna elements before the port weights
+    const arma::uword n_tx = tx_array.e_theta.n_slices;                // Number of TX antenna elements before the port weights
+    const arma::uword n_rx = rx_array.e_theta.n_slices;                // Number of RX antenna elements before the port weights
     const arma::uword n_links = n_rx * n_tx;                           // Number of MIMO channel coefficients per path (n_rx * n_tx)
     const arma::uword n_tx_ports = tx_array.n_ports();                 // Number of TX antenna elements after the port weights
     const arma::uword n_rx_ports = rx_array.n_ports();                 // Number of RX antenna elements after the port weights
@@ -348,16 +348,19 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
 
     // Port weights, skipped when it is the identity
     const bool apply_element_port_weights = different_output_size ||
-                                        !qd_port_weights_is_identity(tx_array.port_weights_re, tx_array.port_weights_im) ||
-                                        !qd_port_weights_is_identity(rx_array.port_weights_re, rx_array.port_weights_im);
+                                        !qd_port_weights_is_identity(tx_array.port_weights) ||
+                                        !qd_port_weights_is_identity(rx_array.port_weights);
 
     // Port-weight powers abs(cpl)^2, each column (port) normalized to sum 1
     arma::Mat<dtype> tx_port_weights_pwr(n_tx, n_tx_ports, arma::fill::none);
     arma::Mat<dtype> rx_port_weights_pwr(n_rx, n_rx_ports, arma::fill::none);
+    arma::Mat<dtype> tx_pw_re, tx_pw_im, rx_pw_re, rx_pw_im; // Port weights, real and imaginary part
     if (apply_element_port_weights)
     {
-        qd_power_mat(n_tx, n_tx_ports, tx_port_weights_pwr.memptr(), true, tx_array.port_weights_re.memptr(), tx_array.port_weights_im.memptr());
-        qd_power_mat(n_rx, n_rx_ports, rx_port_weights_pwr.memptr(), true, rx_array.port_weights_re.memptr(), rx_array.port_weights_im.memptr());
+        qd_port_weights_split(tx_array.port_weights, tx_pw_re, tx_pw_im);
+        qd_port_weights_split(rx_array.port_weights, rx_pw_re, rx_pw_im);
+        qd_power_mat(n_tx, n_tx_ports, tx_port_weights_pwr.memptr(), true, tx_pw_re.memptr(), tx_pw_im.memptr());
+        qd_power_mat(n_rx, n_rx_ports, rx_port_weights_pwr.memptr(), true, rx_pw_re.memptr(), rx_pw_im.memptr());
     }
 
     // Batch-interpolate antenna responses for all paths at once
@@ -422,8 +425,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
             dtype *tempX = temp.data(), *tempY = tempX + N, *tempZ = tempY + N, *tempT = tempZ + N;
 
             // Without different_output_size the data is in the outputs and the port weights run in place
-            qd_port_weights_apply_slot(rx_array.port_weights_re.memptr(), rx_array.port_weights_im.memptr(),
-                                   tx_array.port_weights_re.memptr(), tx_array.port_weights_im.memptr(),
+            qd_port_weights_apply_slot(rx_pw_re.memptr(), rx_pw_im.memptr(), tx_pw_re.memptr(), tx_pw_im.memptr(),
                                    rx_port_weights_pwr.memptr(), tx_port_weights_pwr.memptr(), n_rx, n_rx_ports, n_tx, n_tx_ports,
                                    &p_coeff_re[o_slice], &p_coeff_im[o_slice], &p_delays[o_slice],
                                    different_output_size ? coeff_re.slice_memptr(j) : &p_coeff_re[o_slice],

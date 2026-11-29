@@ -19,45 +19,37 @@
 
 inline mxArray *qd_mex_arrayant2struct(const quadriga_lib::arrayant<double> &ant)
 {
-    std::vector<std::string> fields = {"e_theta_re", "e_theta_im", "e_phi_re", "e_phi_im",
-                                       "azimuth_grid", "elevation_grid", "element_pos",
-                                       "port_weights_re", "port_weights_im", "center_freq", "name"};
+    std::vector<std::string> fields = {"e_theta", "e_phi", "azimuth_grid", "elevation_grid", "element_pos",
+                                       "port_weights", "center_freq", "name"};
 
     mxArray *output = qd_mex_make_struct(fields);
-    qd_mex_set_field(output, fields[0], qd_mex_copy2matlab(&ant.e_theta_re));
-    qd_mex_set_field(output, fields[1], qd_mex_copy2matlab(&ant.e_theta_im));
-    qd_mex_set_field(output, fields[2], qd_mex_copy2matlab(&ant.e_phi_re));
-    qd_mex_set_field(output, fields[3], qd_mex_copy2matlab(&ant.e_phi_im));
-    qd_mex_set_field(output, fields[4], qd_mex_copy2matlab(&ant.azimuth_grid, true));
-    qd_mex_set_field(output, fields[5], qd_mex_copy2matlab(&ant.elevation_grid, true));
-    qd_mex_set_field(output, fields[6], qd_mex_copy2matlab(&ant.element_pos));
-    qd_mex_set_field(output, fields[7], qd_mex_copy2matlab(&ant.port_weights_re));
-    qd_mex_set_field(output, fields[8], qd_mex_copy2matlab(&ant.port_weights_im));
-    qd_mex_set_field(output, fields[9], qd_mex_copy2matlab(&ant.center_freq));
-    qd_mex_set_field(output, fields[10], mxCreateString(ant.name.c_str()));
+    qd_mex_set_field(output, fields[0], qd_mex_copy2matlab(&ant.e_theta));
+    qd_mex_set_field(output, fields[1], qd_mex_copy2matlab(&ant.e_phi));
+    qd_mex_set_field(output, fields[2], qd_mex_copy2matlab(&ant.azimuth_grid, true));
+    qd_mex_set_field(output, fields[3], qd_mex_copy2matlab(&ant.elevation_grid, true));
+    qd_mex_set_field(output, fields[4], qd_mex_copy2matlab(&ant.element_pos));
+    qd_mex_set_field(output, fields[5], qd_mex_copy2matlab(&ant.port_weights));
+    qd_mex_set_field(output, fields[6], qd_mex_copy2matlab(&ant.center_freq));
+    qd_mex_set_field(output, fields[7], mxCreateString(ant.name.c_str()));
     return output;
 }
 
 inline mxArray *qd_mex_arrayant2struct_multi(const std::vector<quadriga_lib::arrayant<double>> &ant)
 {
-    std::vector<std::string> fields = {"e_theta_re", "e_theta_im", "e_phi_re", "e_phi_im",
-                                       "azimuth_grid", "elevation_grid", "element_pos",
-                                       "port_weights_re", "port_weights_im", "center_freq", "name"};
+    std::vector<std::string> fields = {"e_theta", "e_phi", "azimuth_grid", "elevation_grid", "element_pos",
+                                       "port_weights", "center_freq", "name"};
 
     mxArray *output = qd_mex_make_struct(fields, ant.size());
     for (size_t n = 0; n < ant.size(); ++n)
     {
-        qd_mex_set_field(output, fields[0], qd_mex_copy2matlab(&ant[n].e_theta_re), n);
-        qd_mex_set_field(output, fields[1], qd_mex_copy2matlab(&ant[n].e_theta_im), n);
-        qd_mex_set_field(output, fields[2], qd_mex_copy2matlab(&ant[n].e_phi_re), n);
-        qd_mex_set_field(output, fields[3], qd_mex_copy2matlab(&ant[n].e_phi_im), n);
-        qd_mex_set_field(output, fields[4], qd_mex_copy2matlab(&ant[n].azimuth_grid, true), n);
-        qd_mex_set_field(output, fields[5], qd_mex_copy2matlab(&ant[n].elevation_grid, true), n);
-        qd_mex_set_field(output, fields[6], qd_mex_copy2matlab(&ant[n].element_pos), n);
-        qd_mex_set_field(output, fields[7], qd_mex_copy2matlab(&ant[n].port_weights_re), n);
-        qd_mex_set_field(output, fields[8], qd_mex_copy2matlab(&ant[n].port_weights_im), n);
-        qd_mex_set_field(output, fields[9], qd_mex_copy2matlab(&ant[n].center_freq), n);
-        qd_mex_set_field(output, fields[10], mxCreateString(ant[n].name.c_str()), n);
+        qd_mex_set_field(output, fields[0], qd_mex_copy2matlab(&ant[n].e_theta), n);
+        qd_mex_set_field(output, fields[1], qd_mex_copy2matlab(&ant[n].e_phi), n);
+        qd_mex_set_field(output, fields[2], qd_mex_copy2matlab(&ant[n].azimuth_grid, true), n);
+        qd_mex_set_field(output, fields[3], qd_mex_copy2matlab(&ant[n].elevation_grid, true), n);
+        qd_mex_set_field(output, fields[4], qd_mex_copy2matlab(&ant[n].element_pos), n);
+        qd_mex_set_field(output, fields[5], qd_mex_copy2matlab(&ant[n].port_weights), n);
+        qd_mex_set_field(output, fields[6], qd_mex_copy2matlab(&ant[n].center_freq), n);
+        qd_mex_set_field(output, fields[7], mxCreateString(ant[n].name.c_str()), n);
     }
     return output;
 }
@@ -78,27 +70,15 @@ inline quadriga_lib::arrayant<double> qd_mex_struct2arrayant_element(const mxArr
         return (a == nullptr || mxIsEmpty(a)) ? nullptr : a;
     };
 
-    // The matrix of element-to-port weights was called coupling_re / coupling_im; ignoring the old fields would drop the weights
-    for (const char *suffix : {"re", "im"})
-        if (mxGetField(input, (mwIndex)n, (std::string("coupling_") + suffix).c_str()) != nullptr)
-        {
-            const std::string msg = "Field '" + fld((std::string("coupling_") + suffix).c_str()) + "' was renamed to 'port_weights_" + suffix + "'.";
-            mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s", msg.c_str());
-        }
-
     quadriga_lib::arrayant<double> ant;
-    ant.e_theta_re = qd_mex_get_Cube<double>(get("e_theta_re"), copy, fld("e_theta_re"));
-    ant.e_theta_im = qd_mex_get_Cube<double>(get("e_theta_im"), copy, fld("e_theta_im"));
-    ant.e_phi_re = qd_mex_get_Cube<double>(get("e_phi_re"), copy, fld("e_phi_re"));
-    ant.e_phi_im = qd_mex_get_Cube<double>(get("e_phi_im"), copy, fld("e_phi_im"));
+    qd_mex_get_complex_Cube<double>(get("e_theta"), fld("e_theta"), ant.e_theta, copy);
+    qd_mex_get_complex_Cube<double>(get("e_phi"), fld("e_phi"), ant.e_phi, copy);
     ant.azimuth_grid = qd_mex_get_Col<double>(get("azimuth_grid"), copy, fld("azimuth_grid"));
     ant.elevation_grid = qd_mex_get_Col<double>(get("elevation_grid"), copy, fld("elevation_grid"));
     if (const mxArray *a = opt("element_pos"))
         ant.element_pos = qd_mex_get_Mat<double>(a, copy, fld("element_pos"));
-    if (const mxArray *a = opt("port_weights_re"))
-        ant.port_weights_re = qd_mex_get_Mat<double>(a, copy, fld("port_weights_re"));
-    if (const mxArray *a = opt("port_weights_im"))
-        ant.port_weights_im = qd_mex_get_Mat<double>(a, copy, fld("port_weights_im"));
+    if (const mxArray *a = opt("port_weights"))
+        qd_mex_get_complex_Mat<double>(a, fld("port_weights"), ant.port_weights, copy);
     qd_arrayant_fill_defaults(ant);
 
     if (const mxArray *a = opt("center_freq"))
@@ -967,8 +947,8 @@ inline quadriga_lib::layout qd_mex_struct2layout(const mxArray *s, bool copy, co
             }
             o.antenna.push_back(qd_mex_struct2arrayant_multi(e, false, copy, var_name + ".antenna{" + std::to_string(i + 1) + "}"));
             for (auto &band : o.antenna.back())
-                if (band.e_theta_re.is_empty()) // A band that is not evaluated: undo the defaults of the reader
-                    band.element_pos.reset(), band.port_weights_re.reset(), band.port_weights_im.reset();
+                if (band.e_theta.is_empty()) // A band that is not evaluated: undo the defaults of the reader
+                    band.element_pos.reset(), band.port_weights.reset();
         }
     }
     if (const mxArray *a = qd_mex_layout_get(s, "antenna_args"))

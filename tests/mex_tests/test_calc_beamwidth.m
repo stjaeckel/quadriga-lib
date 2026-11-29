@@ -33,13 +33,10 @@ assertElementsAlmostEqual( bw3, bw3b, 'absolute', 1e-9 );
 %% Multi-element antenna: per-element pointing via rotation
 % Build 2 elements pointing at +45° and -45° in azimuth
 ant2 = ant_c;
-ant2.e_theta_re = repmat(ant_c.e_theta_re, [1 1 2]);
-ant2.e_theta_im = repmat(ant_c.e_theta_im, [1 1 2]);
-ant2.e_phi_re   = repmat(ant_c.e_phi_re,   [1 1 2]);
-ant2.e_phi_im   = repmat(ant_c.e_phi_im,   [1 1 2]);
+ant2.e_theta = repmat(ant_c.e_theta, [1 1 2]);
+ant2.e_phi   = repmat(ant_c.e_phi,   [1 1 2]);
 ant2.element_pos = zeros(3, 2);
-ant2.port_weights_re = eye(2);
-ant2.port_weights_im = zeros(2, 2);
+ant2.port_weights = eye(2);
 ant2 = quadriga_lib.rotate_pattern(ant2, [0; 0; pi/4], 0, 1);
 ant2 = quadriga_lib.rotate_pattern(ant2, [0; 0; -pi/4], 0, 2);
 
@@ -80,8 +77,8 @@ assertElementsAlmostEqual( el_pt_only, 0.0, 'absolute', 0.5 );
 %% Errors
 
 % Split mode (the arrayant fields as separate inputs) is not supported
-A = ant_c.e_theta_re; B = ant_c.e_theta_im; C = ant_c.e_phi_re;
-D = ant_c.e_phi_im; E = ant_c.azimuth_grid; F = ant_c.elevation_grid;
+A = real(ant_c.e_theta); B = imag(ant_c.e_theta); C = real(ant_c.e_phi);
+D = imag(ant_c.e_phi); E = ant_c.azimuth_grid; F = ant_c.elevation_grid;
 try
     quadriga_lib.calc_beamwidth( A, B, C, D, E, F );
     error('moxunit:exceptionNotRaised', 'Expected an error!');

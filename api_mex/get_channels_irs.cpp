@@ -10,8 +10,8 @@ static inline quadriga_lib::arrayant<double> qd_irs_struct2arrayant(const mxArra
     auto ant = qd_mex_struct2arrayant(input, false, false, var_name);
     auto given = [&](const char *name)
     { return qd_mex_has_field(input, name) && !mxIsEmpty(qd_mex_get_field(input, name)); };
-    if (!given("port_weights_re") && !given("port_weights_im"))
-        ant.port_weights_re.reset(), ant.port_weights_im.reset();
+    if (!given("port_weights"))
+        ant.port_weights.reset();
     return ant;
 }
 
@@ -82,7 +82,7 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
   `[n_rx, n_tx, n_path_irs]`
 
 ## Notes:
-- **IRS port weights**: an `irs_array` without `port_weights_re` / `port_weights_im` gives an error here, unlike in the
+- **IRS port weights**: an `irs_array` without `port_weights` gives an error here, unlike in the
   other functions, where they mean identity; the IRS elements are not combined into ports
 - **Segments**: path lengths, LOS paths and the per-element geometry as in [[get_channels_spherical]]; a segment
   without paths (all its path inputs empty) gives the outputs `[n_rx, n_tx, 0]`

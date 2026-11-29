@@ -92,12 +92,11 @@ TEST_CASE("Get Channels IRS - Minimal test")
     quadriga_lib::copy_element(ant, 0, {2});
     ant.element_pos(1, 0) = lambda * 0.5;
     ant.element_pos(1, 2) = -lambda * 0.5;
-    ant.port_weights_im.reset();
 
     // Gain in broadside direction: 4.77 dBi, factor 3
     auto irs = ant;
-    irs.port_weights_re.ones(3, 2);
-    irs.port_weights_re.col(1).zeros();
+    irs.port_weights.ones(3, 2);
+    irs.port_weights.col(1).zeros();
 
     arma::mat fbs_pos_1(3, 2); //     FBS @ 11 m height
     fbs_pos_1(0, 0) = 10.0;    //      |
@@ -339,8 +338,7 @@ TEST_CASE("Get Channels IRS - Delay is the sum of both segment path lengths")
     const double C = 299792458.0, fc = 3.0e9, k = 2.0 * arma::datum::pi * fc / C;
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     auto irs = ant;
-    irs.port_weights_re.ones(1, 1);
-    irs.port_weights_im.reset();
+    irs.port_weights.ones(1, 1);
 
     arma::mat f1 = arma::vec({20.0, 15.0, 0.0}), l1 = arma::vec({35.0, 15.0, 0.0});
     arma::mat f2 = arma::vec({60.0, -10.0, 0.0}), l2 = arma::vec({85.0, -10.0, 0.0});
@@ -421,8 +419,7 @@ TEST_CASE("Get Channels IRS - A segment without paths gives empty outputs")
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     quadriga_lib::copy_element(ant, 0, {1});
     auto irs = ant;
-    irs.port_weights_re = arma::mat({{1.0, 0.0}, {0.0, 1.0}});
-    irs.port_weights_im = arma::mat(2, 2, arma::fill::zeros);
+    irs.port_weights = arma::cx_mat(arma::mat({{1.0, 0.0}, {0.0, 1.0}}), arma::mat(2, 2, arma::fill::zeros));
     arma::mat fb = {5.0, 0.0, 1.0}, f0(3, 0), M = {1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}, M0(8, 0);
     fb = fb.t(), M = M.t();
     arma::vec g = {1.0}, l = {12.0}, e;
@@ -468,8 +465,7 @@ TEST_CASE("Get Channels IRS - outputs that alias inputs")
 {
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     auto irs = ant;
-    irs.port_weights_re = arma::mat({1.0});
-    irs.port_weights_im = arma::mat({0.0});
+    irs.port_weights = arma::cx_mat(arma::mat({1.0}), arma::mat({0.0}));
     arma::mat fb = arma::mat({5.0, 0.0, 1.0}).t(), M = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
     arma::vec g = {1.0}, l = {12.0};
     arma::cube cr, ci, dl, ad, ed, aa, ea;
@@ -527,8 +523,7 @@ TEST_CASE("Get Channels IRS - Position and orientation shapes")
     // Positions and orientations: [3, 1] and [1, 3] give the same result; other sizes throw before any output is written
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     auto irs = ant;
-    irs.port_weights_re = arma::mat({1.0});
-    irs.port_weights_im = arma::mat({0.0});
+    irs.port_weights = arma::cx_mat(arma::mat({1.0}), arma::mat({0.0}));
     const arma::mat fb = arma::mat({5.0, 0.0, 1.0}).t(), M = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
     const arma::vec g = {1.0}, l = {0.0};
     const arma::mat col[6] = {arma::vec{0.0, 0.0, 1.0}, arma::vec{0.1, 0.2, 0.3}, arma::vec{10.0, 0.0, 1.0},
@@ -568,8 +563,7 @@ TEST_CASE("Get Channels IRS - center_freq must be finite and >= 0")
     // before any output is written
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     auto irs = ant;
-    irs.port_weights_re = arma::mat({1.0});
-    irs.port_weights_im = arma::mat({0.0});
+    irs.port_weights = arma::cx_mat(arma::mat({1.0}), arma::mat({0.0}));
     const arma::mat fb = arma::mat({5.0, 0.0, 1.0}).t(), M = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
     const arma::vec g = {1.0}, l = {0.0};
     const arma::mat tx = arma::vec{0.0, 0.0, 1.0}, rx = arma::vec{10.0, 0.0, 1.0}, ip = arma::vec{5.0, 5.0, 1.0},
@@ -587,14 +581,14 @@ TEST_CASE("Get Channels IRS - center_freq must be finite and >= 0")
     }
 }
 
-TEST_CASE("Get Channels IRS - Empty element_pos and port_weights_im of any shape")
+TEST_CASE("Get Channels IRS - Empty element_pos of any shape")
 {
-    // An empty element_pos ([0, n] as well as [0, 0]) places all IRS elements at the phase centre, an empty port_weights_im
-    // ([n, 0] as well as [0, 0]) means real weights; both are valid and give the result of the explicit zeros
+    // An empty element_pos ([0, n] as well as [0, 0]) places all IRS elements at the phase centre;
+    // it is valid and gives the result of the explicit zeros
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     auto irs = quadriga_lib::generate_antenna<double>("ula", 10.0, 3.5e9, {}, {1, 4}, {0.5});
-    irs.port_weights_re = arma::mat(4, 3, arma::fill::ones), irs.port_weights_re(1, 2) = -1.0;
-    irs.element_pos.zeros(3, 4), irs.port_weights_im.zeros(4, 3);
+    irs.port_weights.ones(4, 3), irs.port_weights(1, 2) = -1.0;
+    irs.element_pos.zeros(3, 4);
     const arma::mat fb1 = arma::mat({5.0, 5.0, 7.0}).t(), fb2 = arma::mat({15.0, 5.0, 3.0}).t();
     const arma::mat M = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
     const arma::vec g = {1.0}, l = {0.0};
@@ -609,13 +603,11 @@ TEST_CASE("Get Channels IRS - Empty element_pos and port_weights_im of any shape
     run(irs, {}, cr_ref, ci_ref);
     REQUIRE(cr_ref.n_slices == 1);
 
-    for (int k = 0; k < 4; ++k)
+    for (int k = 0; k < 2; ++k)
     {
         auto e = irs;
         if (k == 0) e.element_pos.set_size(0, 4);
         if (k == 1) e.element_pos.reset();
-        if (k == 2) e.port_weights_im.set_size(4, 0);
-        if (k == 3) e.port_weights_im.reset();
         REQUIRE(e.is_valid().empty());
         run(e, {}, cr, ci);
         CHECK(arma::approx_equal(cr, cr_ref, "absdiff", 0.0));
@@ -633,9 +625,9 @@ TEST_CASE("Get Channels IRS - A second IRS array leaves the first one unchanged"
     // second array may use another angle grid.
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     auto irs = quadriga_lib::generate_antenna<double>("ula", 10.0, 3.5e9, {}, {1, 4}, {0.5});
-    irs.port_weights_re = arma::mat(4, 3, arma::fill::ones), irs.port_weights_im.zeros(4, 3);
+    irs.port_weights.ones(4, 3);
     auto irs2 = irs;
-    irs2.e_theta_re *= 0.5;
+    irs2.e_theta *= 0.5;
     const quadriga_lib::arrayant<double> irs_copy = irs, irs2_copy = irs2;
     const arma::mat fb1 = arma::mat({5.0, 5.0, 7.0}).t(), fb2 = arma::mat({15.0, 5.0, 3.0}).t();
     const arma::mat M = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
@@ -656,15 +648,15 @@ TEST_CASE("Get Channels IRS - A second IRS array leaves the first one unchanged"
     for (const auto *p : {&irs, &irs2})
     {
         const auto &c = (p == &irs) ? irs_copy : irs2_copy;
-        CHECK(arma::approx_equal(p->e_theta_re, c.e_theta_re, "absdiff", 0.0));
+        CHECK(arma::approx_equal(arma::real(p->e_theta), arma::real(c.e_theta), "absdiff", 0.0));
         CHECK(arma::approx_equal(p->element_pos, c.element_pos, "absdiff", 0.0));
-        CHECK(arma::approx_equal(p->port_weights_re, c.port_weights_re, "absdiff", 0.0));
+        CHECK(arma::approx_equal(arma::real(p->port_weights), arma::real(c.port_weights), "absdiff", 0.0));
     }
 
     // The coupling and element positions of irs_array_2 are ignored: empty or other values give the same result
     auto irs_e = irs2, irs_w = irs2;
-    irs_e.port_weights_re.reset(), irs_e.port_weights_im.reset(), irs_e.element_pos.reset();
-    irs_w.port_weights_re *= 3.0, irs_w.port_weights_im(1, 1) = 0.5, irs_w.element_pos.fill(0.1);
+    irs_e.port_weights.reset(), irs_e.element_pos.reset();
+    irs_w.port_weights *= 3.0, irs_w.port_weights(1, 1).imag(0.5), irs_w.element_pos.fill(0.1);
     for (const auto *a : {&irs_e, &irs_w})
     {
         arma::cube cr_e, ci_e;
@@ -675,7 +667,7 @@ TEST_CASE("Get Channels IRS - A second IRS array leaves the first one unchanged"
 
     // The same second IRS on a 5 degree grid
     auto irs3 = quadriga_lib::generate_antenna<double>("ula", 5.0, 3.5e9, {}, {1, 4}, {0.5});
-    irs3.e_theta_re *= 0.5, irs3.port_weights_re = irs.port_weights_re, irs3.port_weights_im.reset(), irs3.element_pos = irs.element_pos;
+    irs3.e_theta *= 0.5, irs3.port_weights = irs.port_weights, irs3.element_pos = irs.element_pos;
     arma::cube cr_3, ci_3;
     REQUIRE_NOTHROW(run(irs3, cr_3, ci_3));
     CHECK(arma::approx_equal(cr_3, cr_1, "absdiff", 1e-6));
@@ -692,9 +684,9 @@ TEST_CASE("Get Channels IRS - Each element reflects once")
     const auto rx = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {1, 2}, {0.5});
     auto irs = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {1, 4}, {0.5});
     const arma::cx_vec w = {{0.8, 0.3}, {-0.2, 1.1}, {0.5, -0.7}, {1.0, 0.0}};
-    irs.port_weights_re = arma::real(w), irs.port_weights_im = arma::imag(w);
+    irs.port_weights = w;
     auto ide = irs;
-    ide.port_weights_re.eye(4, 4), ide.port_weights_im.zeros(4, 4);
+    ide.port_weights.eye(4, 4);
 
     const arma::mat tp = {0.0, 0.0, 10.0}, to = {0.0, 0.0, 0.0}, rp = {40.0, 5.0, 1.5}, ro = {0.0, 0.0, 0.3};
     const arma::mat ip = {20.0, -10.0, 5.0}, io = {0.0, 0.2, 1.7};
@@ -754,7 +746,7 @@ TEST_CASE("Get Channels IRS - Each element reflects once")
     // One element: the weight phase appears once (30 degree, not 60), at f = 0 without the delay phase
     auto omni = quadriga_lib::generate_antenna<double>("omni", 10.0);
     auto one = omni;
-    one.port_weights_re = arma::mat({std::cos(arma::datum::pi / 6.0)}), one.port_weights_im = arma::mat({std::sin(arma::datum::pi / 6.0)});
+    one.port_weights = arma::cx_mat(arma::mat({std::cos(arma::datum::pi / 6.0)}), arma::mat({std::sin(arma::datum::pi / 6.0)}));
     const arma::mat fs1 = arma::mat({10.0, 0.0, 1.0}).t(), fs2 = arma::mat({30.0, 0.0, 1.0}).t();
     const arma::mat MS = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
     const arma::vec gs = {1.0}, ls = {0.0};
@@ -773,7 +765,7 @@ TEST_CASE("Get Channels IRS - AVX2 in both segments agrees with GENERIC, auto is
     auto irs = quadriga_lib::generate_antenna<double>("omni", 10.0);
     quadriga_lib::copy_element(irs, 0, {1, 2});
     irs.element_pos(1, 0) = 0.05, irs.element_pos(1, 2) = -0.05;
-    irs.port_weights_re.ones(3, 1), irs.port_weights_im.reset();
+    irs.port_weights.ones(3, 1);
     const arma::mat f1 = arma::randu<arma::mat>(3, 4) * 20.0, f2 = arma::randu<arma::mat>(3, 3) * 20.0 + 20.0;
     const arma::vec g1(4, arma::fill::ones), g2(3, arma::fill::ones), l1(4, arma::fill::zeros), l2(3, arma::fill::zeros);
     const arma::mat M1 = arma::randn<arma::mat>(8, 4), M2 = arma::randn<arma::mat>(8, 3);

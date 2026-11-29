@@ -103,8 +103,8 @@ static inline quadriga_lib::arrayant<double> qd_irs_dict2arrayant(const py::dict
     auto ant = qd_python_dict2arrayant(irs, true);
     auto given = [&](const char *key)
     { return irs.contains(key) && !irs[key].is_none() && py::array::ensure(irs[key]).size() != 0; };
-    if (!given("port_weights_re") && !given("port_weights_im"))
-        ant.port_weights_re.reset(), ant.port_weights_im.reset();
+    if (!given("port_weights"))
+        ant.port_weights.reset();
     return ant;
 }
 
@@ -701,7 +701,7 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
   `(n_rx, n_tx, n_path_irs)`; only with `angles=True`
 
 ## Notes:
-- **IRS port weights**: an `irs_array` without `port_weights_re` / `port_weights_im` raises here, unlike in the other
+- **IRS port weights**: an `irs_array` without `port_weights` raises here, unlike in the other
   functions, where they mean identity; the IRS elements are not combined into ports
 - **Segments**: path lengths, LOS paths and the per-element geometry as in [[channel.spherical]]; a segment without
   paths (all its path inputs empty) gives the outputs `(n_rx, n_tx, 0)`

@@ -42,7 +42,7 @@ bool has(const std::string &text, const std::string &part) { return text.find(pa
 ant_t measured(double az_3dB, double scale)
 {
     ant_t a = quadriga_lib::generate_antenna<double>("custom", 45.0, 3.5e9, {az_3dB, 40.0});
-    a.e_theta_re *= scale;
+    a.e_theta *= scale;
     a.name = "measured";
     return a;
 }
@@ -508,7 +508,7 @@ TEST_CASE("layout_csv_write - evaluated arrays are exported to QDANT files")
 
     // An array that cannot be written: the files stay as they are and no temporary file is left
     quadriga_lib::layout L7 = L;
-    L7.antenna[1][0].e_phi_im.reset();
+    L7.antenna[1][0].e_phi.reset();
     const std::vector<std::string> folder = qd_layout_folder(dir.dir);
     const std::string rx_now = dir.read("rx.csv");
     CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L7); }), "Rx node 'UT1', sector 0: the evaluated array is not valid"));

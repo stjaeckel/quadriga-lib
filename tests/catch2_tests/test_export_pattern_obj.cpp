@@ -42,7 +42,7 @@ TEST_CASE("Arrayant OBJ Export")
     for (float v : {nan, inf})
     {
         auto b = ant;
-        b.e_phi_re(b.n_elevation() / 2, b.n_azimuth() / 2, 0) = v; // A grid point the export samples
+        b.e_phi(b.n_elevation() / 2, b.n_azimuth() / 2, 0) = v; // A grid point the export samples
         REQUIRE_THROWS_AS(quadriga_lib::export_pattern_obj<float>("testantenna.obj", b), std::invalid_argument);
         CHECK(!std::ifstream("testantenna.mtl").good());
     }
@@ -51,7 +51,7 @@ TEST_CASE("Arrayant OBJ Export")
 
     // An all-zero pattern has no shape to draw
     auto z = quadriga_lib::generate_antenna<float>("omni", 10.0f);
-    z.e_theta_re.zeros();
+    z.e_theta.zeros();
     REQUIRE_THROWS_AS(quadriga_lib::export_pattern_obj("testantenna.obj", z), std::invalid_argument);
 
     std::remove("testantenna.obj");
@@ -83,7 +83,7 @@ TEST_CASE("Arrayant OBJ Export - tiny range and tiny pattern give finite vertice
     quadriga_lib::export_pattern_obj("testantenna_tiny.obj", ant, std::numeric_limits<double>::denorm_min(), "jet", 1.0, 2);
     CHECK(vertices_finite("testantenna_tiny.obj"));
 
-    ant.e_theta_re *= 1.0e-160, ant.e_theta_im *= 1.0e-160, ant.e_phi_re *= 1.0e-160, ant.e_phi_im *= 1.0e-160;
+    ant.e_theta *= 1.0e-160, ant.e_phi *= 1.0e-160;
     quadriga_lib::export_pattern_obj("testantenna_tiny.obj", ant, 30.0, "jet", 1.0, 2);
     CHECK(vertices_finite("testantenna_tiny.obj"));
     std::remove("testantenna_tiny.obj"), std::remove("testantenna_tiny.mtl");

@@ -29,7 +29,7 @@ template <typename T>
 static void run(fz::input &in)
 {
     quadriga_lib::arrayant<T> a = fz::arrayant<T>(in);
-    const arma::uword n_e = a.e_theta_re.n_slices;
+    const arma::uword n_e = a.e_theta.n_slices;
 
     arma::uvec i_element;
     if (in.ConsumeBool())

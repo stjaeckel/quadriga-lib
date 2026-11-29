@@ -22,7 +22,7 @@ import quadriga_lib
 
 
 C0 = 299792458.0
-MANDATORY_KEYS = ("e_theta_re", "e_theta_im", "e_phi_re", "e_phi_im", "azimuth_grid", "elevation_grid")
+MANDATORY_KEYS = ("e_theta", "e_phi", "azimuth_grid", "elevation_grid")
 
 
 def irs_two_ports():
@@ -30,8 +30,7 @@ def irs_two_ports():
     ant = quadriga_lib.arrayant.generate_antenna("omni")
     out = {k: (np.repeat(v, 2, axis=2) if k.startswith("e_") else v) for k, v in ant.items()}
     out["element_pos"] = np.array([[0.0, 0.0], [0.0, 0.1], [0.0, 0.0]])
-    out["port_weights_re"] = np.array([[1.0, 0.3], [0.0, 0.4]])
-    out["port_weights_im"] = np.zeros((2, 2))
+    out["port_weights"] = np.array([[1.0, 0.3], [0.0, 0.4]]) + 0j
     return out
 
 
@@ -99,7 +98,7 @@ class test_case(unittest.TestCase):
         tx, rx, irs = args[:3]
         tp, to, rp, ro, ip, io = args[3:9]
         seg1, seg2 = args[9:14], args[14:19]
-        irs_1 = dict(irs, port_weights_re=irs["port_weights_re"][:, :1], port_weights_im=irs["port_weights_im"][:, :1])
+        irs_1 = dict(irs, port_weights=irs["port_weights"][:, :1])
         c1, d1, aod, eod, _, _ = quadriga_lib.channel.spherical(tx, irs_1, tp, to, ip, io, *seg1, 3.5e9,
                                                                 use_absolute_delays=True, angles=True)
         c2, d2, _, _, aoa, eoa = quadriga_lib.channel.spherical(irs_1, rx, ip, io, rp, ro, *seg2, 3.5e9,
@@ -135,7 +134,7 @@ class test_case(unittest.TestCase):
                 npt.assert_array_equal(a, b)
 
         # i_irs selects the codebook column: entry 1 equals entry 0 of the array with swapped columns
-        swapped = dict(self.irs, port_weights_re=self.irs["port_weights_re"][:, ::-1], port_weights_im=self.irs["port_weights_im"][:, ::-1])
+        swapped = dict(self.irs, port_weights=self.irs["port_weights"][:, ::-1])
         out = self.call(i_irs=1)[0]
         npt.assert_allclose(out, quadriga_lib.channel.irs(*self.args(irs=swapped))[0], atol=1e-14, rtol=0)
         self.assertGreater(np.abs(out - ref[0]).max(), 1e-3)
@@ -148,7 +147,7 @@ class test_case(unittest.TestCase):
         # use_absolute_delays adds the TX-RX LOS delay (40 m)
         npt.assert_allclose(self.call(use_absolute_delays=True)[1] - ref[1], 40.0 / C0, atol=1e-15, rtol=0)
         # irs_array_2 replaces the RX-facing IRS pattern (vertically polarized omni: scaling e_theta scales it)
-        irs_2 = dict(self.irs, e_theta_re=0.5 * self.irs["e_theta_re"])
+        irs_2 = dict(self.irs, e_theta=0.5 * self.irs["e_theta"])
         npt.assert_allclose(self.call(irs_array_2=irs_2)[0], ref[0] * 0.5, atol=1e-14, rtol=0)
         # active_path overrides threshold_dB; bool, numeric and list input
         for mask in ([True, False, False, True], np.array([1.0, 0.0, 0.0, 2.0]), np.array([1, 0, 0, 1])):
@@ -229,7 +228,7 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(self.call(irs_array_2=no_coupling)[0], self.call()[0])
         patterns_only = {k: self.irs[k] for k in MANDATORY_KEYS}
         npt.assert_array_equal(self.call(irs_array_2=patterns_only, i_irs=1)[0], self.call(i_irs=1)[0])
-        other = dict(self.irs, port_weights_re=2.0 * self.irs["port_weights_re"], element_pos=np.ones((3, 2)))
+        other = dict(self.irs, port_weights=2.0 * self.irs["port_weights"], element_pos=np.ones((3, 2)))
         npt.assert_array_equal(self.call(irs_array_2=other)[0], self.call()[0])
         # From the wrapper and the input conversion
         with self.assertRaises(TypeError) as ctx:

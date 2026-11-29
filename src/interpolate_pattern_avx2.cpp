@@ -360,8 +360,7 @@ namespace
         __m256i iUp8, __m256i iUn8, __m256i iVp8, __m256i iVn8,     // Azimuth / elevation bracket indices from the grid search
         __m256 up8, __m256 vp8,                                     // Weights of the lower brackets
         __m256i offset8, size_t n_elevation,                        // i_element * n_pattern_samples; column stride of the pattern
-        const dtype *p_theta_re, const dtype *p_theta_im,           // e-theta pattern, real / imaginary part
-        const dtype *p_phi_re, const dtype *p_phi_im,               // e-phi pattern, real / imaginary part
+        const dtype *p_theta, const dtype *p_phi,                   // e-theta and e-phi pattern, interleaved complex
         __m256 cos_gamma8, __m256 sin_gamma8,                       // cos / sin of the polarization rotation angle
         bool compute_gamma,                                         // Compute gamma8 = atan2(sin_gamma, cos_gamma)
         __m256 *v_re8, __m256 *v_im8, __m256 *h_re8, __m256 *h_im8, // Output: rotated e-theta (V) and e-phi (H) field
@@ -383,31 +382,36 @@ namespace
 
         if constexpr (sizeof(dtype) == sizeof(float))
         {
-            const float *pTHr = (const float *)p_theta_re, *pTHi = (const float *)p_theta_im;
-            const float *pPHr = (const float *)p_phi_re, *pPHi = (const float *)p_phi_im;
+            // Interleaved complex: sample i has its real part at float 2 i, read with scale 8 from the real or the
+            // imaginary base
+            const float *pTHr = (const float *)p_theta, *pTHi = pTHr + 1;
+            const float *pPHr = (const float *)p_phi, *pPHi = pPHr + 1;
 
-            VfAr8 = _mm256_i32gather_ps(pTHr, iA8, 4);
-            VfAi8 = _mm256_i32gather_ps(pTHi, iA8, 4);
-            VfBr8 = _mm256_i32gather_ps(pTHr, iB8, 4);
-            VfBi8 = _mm256_i32gather_ps(pTHi, iB8, 4);
-            VfCr8 = _mm256_i32gather_ps(pTHr, iC8, 4);
-            VfCi8 = _mm256_i32gather_ps(pTHi, iC8, 4);
-            VfDr8 = _mm256_i32gather_ps(pTHr, iD8, 4);
-            VfDi8 = _mm256_i32gather_ps(pTHi, iD8, 4);
+            VfAr8 = _mm256_i32gather_ps(pTHr, iA8, 8);
+            VfAi8 = _mm256_i32gather_ps(pTHi, iA8, 8);
+            VfBr8 = _mm256_i32gather_ps(pTHr, iB8, 8);
+            VfBi8 = _mm256_i32gather_ps(pTHi, iB8, 8);
+            VfCr8 = _mm256_i32gather_ps(pTHr, iC8, 8);
+            VfCi8 = _mm256_i32gather_ps(pTHi, iC8, 8);
+            VfDr8 = _mm256_i32gather_ps(pTHr, iD8, 8);
+            VfDi8 = _mm256_i32gather_ps(pTHi, iD8, 8);
 
-            HfAr8 = _mm256_i32gather_ps(pPHr, iA8, 4);
-            HfAi8 = _mm256_i32gather_ps(pPHi, iA8, 4);
-            HfBr8 = _mm256_i32gather_ps(pPHr, iB8, 4);
-            HfBi8 = _mm256_i32gather_ps(pPHi, iB8, 4);
-            HfCr8 = _mm256_i32gather_ps(pPHr, iC8, 4);
-            HfCi8 = _mm256_i32gather_ps(pPHi, iC8, 4);
-            HfDr8 = _mm256_i32gather_ps(pPHr, iD8, 4);
-            HfDi8 = _mm256_i32gather_ps(pPHi, iD8, 4);
+            HfAr8 = _mm256_i32gather_ps(pPHr, iA8, 8);
+            HfAi8 = _mm256_i32gather_ps(pPHi, iA8, 8);
+            HfBr8 = _mm256_i32gather_ps(pPHr, iB8, 8);
+            HfBi8 = _mm256_i32gather_ps(pPHi, iB8, 8);
+            HfCr8 = _mm256_i32gather_ps(pPHr, iC8, 8);
+            HfCi8 = _mm256_i32gather_ps(pPHi, iC8, 8);
+            HfDr8 = _mm256_i32gather_ps(pPHr, iD8, 8);
+            HfDi8 = _mm256_i32gather_ps(pPHi, iD8, 8);
         }
         else
         {
-            const double *dTHr = (const double *)p_theta_re, *dTHi = (const double *)p_theta_im;
-            const double *dPHr = (const double *)p_phi_re, *dPHi = (const double *)p_phi_im;
+            // Interleaved complex: sample i has its real part at double 2 i (indices doubled, scale 8)
+            const double *dTHr = (const double *)p_theta, *dTHi = dTHr + 1;
+            const double *dPHr = (const double *)p_phi, *dPHi = dPHr + 1;
+            iA8 = _mm256_add_epi32(iA8, iA8), iB8 = _mm256_add_epi32(iB8, iB8);
+            iC8 = _mm256_add_epi32(iC8, iC8), iD8 = _mm256_add_epi32(iD8, iD8);
 
             __m128i iA_lo = _mm256_castsi256_si128(iA8), iA_hi = _mm256_extracti128_si256(iA8, 1);
             __m128i iB_lo = _mm256_castsi256_si128(iB8), iB_hi = _mm256_extracti128_si256(iB8, 1);
@@ -539,7 +543,7 @@ namespace
 // Main interpolation function; preconditions in quadriga_lib_avx2_functions.hpp
 
 template <typename dtype>
-void qd_interpolate_pattern_AVX2(const dtype *e_theta_re, const dtype *e_theta_im, const dtype *e_phi_re, const dtype *e_phi_im,
+void qd_interpolate_pattern_AVX2(const dtype *e_theta, const dtype *e_phi,
                                   const size_t n_elevation, const size_t n_azimuth,
                                   const dtype *azimuth_grid, const dtype *elevation_grid,
                                   const dtype *azimuth, const dtype *elevation, const size_t n_angle_rows, const size_t n_ang,
@@ -554,8 +558,7 @@ void qd_interpolate_pattern_AVX2(const dtype *e_theta_re, const dtype *e_theta_i
     const bool per_angle_rotation = n_rotation_slices > 1;
 
     // Pointers for direct memory access
-    const dtype *p_theta_re = e_theta_re, *p_theta_im = e_theta_im;
-    const dtype *p_phi_re = e_phi_re, *p_phi_im = e_phi_im;
+    const dtype *p_theta = e_theta, *p_phi = e_phi;
     const dtype *p_az_global = azimuth, *p_el_global = elevation;
     const dtype *p_azimuth_grid = azimuth_grid, *p_elevation_grid = elevation_grid;
     const dtype *p_element_pos = element_pos;
@@ -750,7 +753,7 @@ void qd_interpolate_pattern_AVX2(const dtype *e_theta_re, const dtype *e_theta_i
                 __m256 v_re8, v_im8, h_re8, h_im8, gamma8;
                 avx2_gather_slerp_polrot<dtype>(
                     iUp8, iUn8, iVp8, iVn8, up8, vp8, offset8, n_elevation,
-                    p_theta_re, p_theta_im, p_phi_re, p_phi_im,
+                    p_theta, p_phi,
                     cos_gamma8, sin_gamma8, p_gamma != nullptr,
                     &v_re8, &v_im8, &h_re8, &h_im8, &gamma8);
 
@@ -939,7 +942,7 @@ void qd_interpolate_pattern_AVX2(const dtype *e_theta_re, const dtype *e_theta_i
                 __m256 v_re8, v_im8, h_re8, h_im8, gamma8;
                 avx2_gather_slerp_polrot<dtype>(
                     iUp8, iUn8, iVp8, iVn8, up8, vp8, offset_bc, n_elevation,
-                    p_theta_re, p_theta_im, p_phi_re, p_phi_im,
+                    p_theta, p_phi,
                     cos_gamma8, sin_gamma8, p_gamma != nullptr,
                     &v_re8, &v_im8, &h_re8, &h_im8, &gamma8);
 
@@ -1191,7 +1194,7 @@ void qd_interpolate_pattern_AVX2(const dtype *e_theta_re, const dtype *e_theta_i
                 __m256 v_re8, v_im8, h_re8, h_im8, gamma8;
                 avx2_gather_slerp_polrot<dtype>(
                     iUp8, iUn8, iVp8, iVn8, up8, vp8, offset8, n_elevation,
-                    p_theta_re, p_theta_im, p_phi_re, p_phi_im,
+                    p_theta, p_phi,
                     cos_gamma8, sin_gamma8, p_gamma != nullptr,
                     &v_re8, &v_im8, &h_re8, &h_im8, &gamma8);
 
@@ -1273,7 +1276,7 @@ void qd_interpolate_pattern_AVX2(const dtype *e_theta_re, const dtype *e_theta_i
     }
 }
 
-template void qd_interpolate_pattern_AVX2(const float *e_theta_re, const float *e_theta_im, const float *e_phi_re, const float *e_phi_im,
+template void qd_interpolate_pattern_AVX2(const float *e_theta, const float *e_phi,
                                            const size_t n_elevation, const size_t n_azimuth,
                                            const float *azimuth_grid, const float *elevation_grid,
                                            const float *azimuth, const float *elevation, const size_t n_angle_rows, const size_t n_ang,
@@ -1282,7 +1285,7 @@ template void qd_interpolate_pattern_AVX2(const float *e_theta_re, const float *
                                            float *V_re, float *V_im, float *H_re, float *H_im, const size_t V_step, const size_t H_step,
                                            float *dist, float *azimuth_loc, float *elevation_loc, float *gamma);
 
-template void qd_interpolate_pattern_AVX2(const double *e_theta_re, const double *e_theta_im, const double *e_phi_re, const double *e_phi_im,
+template void qd_interpolate_pattern_AVX2(const double *e_theta, const double *e_phi,
                                            const size_t n_elevation, const size_t n_azimuth,
                                            const double *azimuth_grid, const double *elevation_grid,
                                            const double *azimuth, const double *elevation, const size_t n_angle_rows, const size_t n_ang,

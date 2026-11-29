@@ -344,24 +344,29 @@ static inline arma::uword qd_channels_spherical_geometry(const arma::Mat<dtype> 
     return true_los_path;
 }
 
-// True if the port weights (port_weights_re [n_el, n_ports] or empty = identity, port_weights_im of the same size or empty =
-// zero) is the identity within 1e-6 per entry, so that the channel generators can skip it
+// True if the port weights ([n_el, n_ports] or empty = identity) are the identity within 1e-6 per real and imaginary
+// part, so that the channel generators can skip them
 template <typename dtype>
-static inline bool qd_port_weights_is_identity(const arma::Mat<dtype> &port_weights_re, const arma::Mat<dtype> &port_weights_im)
+static inline bool qd_port_weights_is_identity(const arma::Mat<std::complex<dtype>> &port_weights)
 {
     constexpr dtype limit = (dtype)1.0e-6, one = (dtype)1.0;
-    const arma::uword n = port_weights_re.n_rows;
-    if (port_weights_re.n_elem != 0 && port_weights_re.n_cols != n)
+    const arma::uword n = port_weights.n_rows;
+    if (port_weights.n_elem != 0 && port_weights.n_cols != n)
         return false;
-    const dtype *p = port_weights_re.memptr();
-    for (arma::uword c = 0; c < port_weights_re.n_cols; ++c)
+    const std::complex<dtype> *p = port_weights.memptr();
+    for (arma::uword c = 0; c < port_weights.n_cols; ++c)
         for (arma::uword r = 0; r < n; ++r)
-            if (std::abs(p[c * n + r] - (r == c ? one : (dtype)0.0)) > limit)
+            if (std::abs(p[c * n + r].real() - (r == c ? one : (dtype)0.0)) > limit || std::abs(p[c * n + r].imag()) > limit)
                 return false;
-    for (const dtype v : port_weights_im)
-        if (std::abs(v) > limit)
-            return false;
     return true;
+}
+
+// Real and imaginary part of complex port weights, for the helpers on split coefficients (empty stays empty =
+// identity)
+template <typename dtype>
+static inline void qd_port_weights_split(const arma::Mat<std::complex<dtype>> &w, arma::Mat<dtype> &w_re, arma::Mat<dtype> &w_im)
+{
+    w_re = arma::real(w), w_im = arma::imag(w);
 }
 
 // Applies the port weights to one path of the channel generators: coefficients C_out = A_rx^T * C_in * A_tx
@@ -414,10 +419,10 @@ static inline bool qd_channels_vec_check(const quadriga_lib::arrayant<dtype> &tx
         if (m->n_cols != 1ULL && m->n_cols != n_snap)
             throw std::invalid_argument("Inputs 'tx_pos', 'tx_orientation', 'rx_pos' and 'rx_orientation' must have 1 or 'n_snap' columns.");
 
-    qd_interpolate_pattern_kernel(use_kernel, std::max(tx_array.e_theta_re.n_elem, rx_array.e_theta_re.n_elem));
+    qd_interpolate_pattern_kernel(use_kernel, std::max(tx_array.e_theta.n_elem, rx_array.e_theta.n_elem));
     qd_arrayant_check_tx_rx(tx_array, rx_array);
 
-    const arma::uword n_links = tx_array.e_theta_re.n_slices * rx_array.e_theta_re.n_slices;
+    const arma::uword n_links = tx_array.e_theta.n_slices * rx_array.e_theta.n_slices;
     arma::uword n_work = 0ULL;
     for (size_t s = 0; s < n_snap; ++s)
         n_work += ((arma::uword)n_path(s) + 1ULL) * n_links + 8ULL;

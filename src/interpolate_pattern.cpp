@@ -57,7 +57,7 @@ void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<dtype> &ant,
 
     if (n_out == 0)
         throw std::invalid_argument("Input 'i_element' cannot be empty.");
-    if (arma::any(i_element >= ant.e_theta_re.n_slices))
+    if (arma::any(i_element >= ant.e_theta.n_slices))
         throw std::invalid_argument("Input 'i_element' contains an index that is out of range.");
     if (orientation.n_elem == 0 || element_pos.n_elem == 0)
         throw std::invalid_argument("Inputs 'orientation' and 'element_pos' cannot be empty.");
@@ -69,7 +69,7 @@ void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<dtype> &ant,
     if (kernel != 1 && kernel != 2)
         throw std::invalid_argument("Kernel must be 1 (GENERIC) or 2 (AVX2).");
     if (kernel == 2)
-        qd_interpolate_pattern_kernel(2, ant.e_theta_re.n_elem);
+        qd_interpolate_pattern_kernel(2, ant.e_theta.n_elem);
 
     if (n_ang == 0)
         return;
@@ -92,8 +92,8 @@ void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<dtype> &ant,
     if (kernel == 2)
     {
 #if BUILD_WITH_AVX2
-        qd_interpolate_pattern_AVX2<dtype>(ant.e_theta_re.memptr(), ant.e_theta_im.memptr(), ant.e_phi_re.memptr(), ant.e_phi_im.memptr(),
-                                            ant.e_theta_re.n_rows, ant.e_theta_re.n_cols,
+        qd_interpolate_pattern_AVX2<dtype>((const dtype *)ant.e_theta.memptr(), (const dtype *)ant.e_phi.memptr(),
+                                            ant.e_theta.n_rows, ant.e_theta.n_cols,
                                             ant.azimuth_grid.memptr(), ant.elevation_grid.memptr(),
                                             azimuth.memptr(), elevation.memptr(), azimuth.n_rows, n_ang,
                                             rotation.memptr(), orientation.n_cols, orientation.n_slices,
@@ -103,8 +103,8 @@ void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<dtype> &ant,
 #endif
     }
     else
-        qd_interpolate_pattern_GENERIC<dtype>(ant.e_theta_re.memptr(), ant.e_theta_im.memptr(), ant.e_phi_re.memptr(), ant.e_phi_im.memptr(),
-                                               ant.e_theta_re.n_rows, ant.e_theta_re.n_cols,
+        qd_interpolate_pattern_GENERIC<dtype>((const dtype *)ant.e_theta.memptr(), (const dtype *)ant.e_phi.memptr(),
+                                               ant.e_theta.n_rows, ant.e_theta.n_cols,
                                                ant.azimuth_grid.memptr(), ant.elevation_grid.memptr(),
                                                azimuth.memptr(), elevation.memptr(), azimuth.n_rows, n_ang,
                                                rotation.memptr(), orientation.n_cols, orientation.n_slices,
@@ -266,7 +266,7 @@ void quadriga_lib::interpolate_pattern(const arrayant<dtype> &ant,
     if (!error_message.empty())
         throw std::invalid_argument("Input 'ant' is not valid: " + error_message);
 
-    const arma::uword n_elements = ant.e_theta_re.n_slices;
+    const arma::uword n_elements = ant.e_theta.n_slices;
     const bool has_i_element = i_element.n_elem != 0;
     if (has_i_element && arma::any(i_element >= n_elements))
         throw std::invalid_argument("Input 'i_element' contains an index that is out of range.");
@@ -274,7 +274,7 @@ void quadriga_lib::interpolate_pattern(const arrayant<dtype> &ant,
     const arma::uword n_ang = azimuth.n_cols;
 
     qd_check_interpolation_inputs(azimuth, elevation, orientation, element_pos, n_out);
-    const int kernel = qd_interpolate_pattern_kernel(use_kernel, ant.e_theta_re.n_elem);
+    const int kernel = qd_interpolate_pattern_kernel(use_kernel, ant.e_theta.n_elem);
 
     const arma::Mat<dtype> *outs[] = {&V_re, &V_im, &H_re, &H_im, dist, azimuth_loc, elevation_loc, gamma};
     const char *names[] = {"V_re", "V_im", "H_re", "H_im", "dist", "azimuth_loc", "elevation_loc", "gamma"};
@@ -356,7 +356,7 @@ void quadriga_lib::interpolate_pattern(const std::vector<arrayant<dtype>> &array
 
     const quadriga_lib::arrayant<dtype> &ant0 = arrayant_vec[0];
     const arma::uword n_entries = (arma::uword)arrayant_vec.size();
-    const arma::uword n_elements = ant0.e_theta_re.n_slices;
+    const arma::uword n_elements = ant0.e_theta.n_slices;
     const bool has_i_element = i_element.n_elem != 0;
     if (has_i_element && arma::any(i_element >= n_elements))
         throw std::invalid_argument("Input 'i_element' contains an index that is out of range.");
@@ -371,7 +371,7 @@ void quadriga_lib::interpolate_pattern(const std::vector<arrayant<dtype>> &array
 
     unsigned long long n_pattern_values = 0;
     for (const auto &a : arrayant_vec)
-        n_pattern_values = std::max(n_pattern_values, (unsigned long long)a.e_theta_re.n_elem);
+        n_pattern_values = std::max(n_pattern_values, (unsigned long long)a.e_theta.n_elem);
     const int kernel = qd_interpolate_pattern_kernel(use_kernel, n_pattern_values);
 
     const arma::Cube<dtype> *outs[] = {&V_re, &V_im, &H_re, &H_im};

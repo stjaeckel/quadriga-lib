@@ -10,6 +10,7 @@
 #include "quadriga_lib.hpp"
 #include "qd_helpers_arrayant.hpp"
 
+#include <climits>
 #include <cstdio>
 #include <stdexcept>
 #include <string>
@@ -38,9 +39,9 @@ static bool unmarked(const quadriga_lib::arrayant<dtype> &ant)
 static ARRAYANT_TEST_NOINLINE std::string arrayant_check_ptr_helper(bool first)
 {
     quadriga_lib::arrayant<double> a;
-    a.e_theta_re.ones(2, 2, 1), a.e_theta_im.zeros(2, 2, 1), a.e_phi_re.zeros(2, 2, 1), a.e_phi_im.zeros(2, 2, 1);
+    a.e_theta.ones(2, 2, 1), a.e_phi.zeros(2, 2, 1);
     a.elevation_grid = {-0.5, 0.5};
-    a.element_pos.zeros(3, 1), a.port_weights_re.ones(1, 1), a.port_weights_im.zeros(1, 1);
+    a.element_pos.zeros(3, 1), a.port_weights.ones(1, 1);
     if (first)
     {
         a.azimuth_grid = {-1.0, 1.0};
@@ -71,20 +72,20 @@ TEST_CASE("Arrayant quick check - Detects resized members with unchanged data po
 
     SECTION("Built-in storage")
     {
-        a.e_theta_re.zeros(1, 1, 1), a.e_theta_im.zeros(1, 1, 1), a.e_phi_re.zeros(1, 1, 1), a.e_phi_im.zeros(1, 1, 1);
+        a.e_theta.zeros(1, 1, 1), a.e_phi.zeros(1, 1, 1);
         a.azimuth_grid = {0.0}, a.elevation_grid = {0.0};
-        a.element_pos.zeros(3, 1), a.port_weights_re.eye(1, 1), a.port_weights_im.zeros(1, 1);
+        a.element_pos.zeros(3, 1), a.port_weights.eye(1, 1);
         REQUIRE(a.is_valid().empty());
-        a.e_theta_re.ones(1, 1, 64), a.e_theta_im.zeros(1, 1, 64), a.e_phi_re.zeros(1, 1, 64), a.e_phi_im.zeros(1, 1, 64);
+        a.e_theta.ones(1, 1, 64), a.e_phi.zeros(1, 1, 64);
     }
 
     SECTION("Heap storage, same number of values")
     {
-        a.e_theta_re.ones(2, 2, 20), a.e_theta_im.zeros(2, 2, 20), a.e_phi_re.zeros(2, 2, 20), a.e_phi_im.zeros(2, 2, 20);
+        a.e_theta.ones(2, 2, 20), a.e_phi.zeros(2, 2, 20);
         a.azimuth_grid = {-0.5, 0.5}, a.elevation_grid = {-0.5, 0.5};
-        a.element_pos.zeros(3, 20), a.port_weights_re.eye(20, 20), a.port_weights_im.zeros(20, 20);
+        a.element_pos.zeros(3, 20), a.port_weights.eye(20, 20);
         REQUIRE(a.is_valid().empty());
-        a.e_theta_re.ones(2, 1, 40), a.e_theta_im.zeros(2, 1, 40), a.e_phi_re.zeros(2, 1, 40), a.e_phi_im.zeros(2, 1, 40);
+        a.e_theta.ones(2, 1, 40), a.e_phi.zeros(2, 1, 40);
     }
 
     // Pointers as if the resize had kept them all, so a pointer comparison alone cannot see the change
@@ -129,9 +130,9 @@ TEST_CASE("Arrayant quick check - Passes a marked object changed in place, the p
 TEST_CASE("Arrayant quick check - is_valid marks a valid object")
 {
     quadriga_lib::arrayant<double> b;
-    b.e_theta_re.ones(2, 3, 1), b.e_theta_im.zeros(2, 3, 1), b.e_phi_re.zeros(2, 3, 1), b.e_phi_im.zeros(2, 3, 1);
+    b.e_theta.ones(2, 3, 1), b.e_phi.zeros(2, 3, 1);
     b.azimuth_grid = {-1.0, 0.0, 1.0}, b.elevation_grid = {-0.5, 0.5};
-    b.element_pos.zeros(3, 1), b.port_weights_re.ones(1, 1), b.port_weights_im.zeros(1, 1);
+    b.element_pos.zeros(3, 1), b.port_weights.ones(1, 1);
     REQUIRE(unmarked(b));
     CHECK(b.is_valid().empty());
     CHECK(qd_arrayant_cache_matches(b));
@@ -148,7 +149,7 @@ TEST_CASE("Arrayant copy and move - The target of a valid source is marked with 
 {
     auto big = quadriga_lib::generate_antenna<double>("xpol", 10.0); // Pattern on the heap
     quadriga_lib::arrayant<double> small;                         // All members inside the objects
-    small.e_theta_re.ones(1, 2, 1), small.e_theta_im.zeros(1, 2, 1), small.e_phi_re.zeros(1, 2, 1), small.e_phi_im.zeros(1, 2, 1);
+    small.e_theta.ones(1, 2, 1), small.e_phi.zeros(1, 2, 1);
     small.azimuth_grid = {-1.0, 1.0}, small.elevation_grid = {0.0};
     REQUIRE(small.is_valid().empty());
 
@@ -176,7 +177,7 @@ TEST_CASE("Arrayant copy and move - The target of a valid source is marked with 
 
     // An invalid source gives an unmarked target; assignment drops an old mark of the target
     auto bad = small;
-    bad.e_theta_im.set_size(1, 3, 1);
+    bad.e_theta.set_size(1, 3, 1);
     quadriga_lib::arrayant<double> g(bad);
     CHECK(unmarked(g));
     auto e = big;
@@ -191,9 +192,9 @@ TEST_CASE("Arrayant copy and move - The target of a valid source is marked with 
 TEST_CASE("Arrayant quick check - Library functions do not mark their inputs")
 {
     quadriga_lib::arrayant<double> a;
-    a.e_theta_re.ones(3, 4, 1), a.e_theta_im.zeros(3, 4, 1), a.e_phi_re.zeros(3, 4, 1), a.e_phi_im.zeros(3, 4, 1);
+    a.e_theta.ones(3, 4, 1), a.e_phi.zeros(3, 4, 1);
     a.azimuth_grid = {-3.0, -1.0, 1.0, 3.0}, a.elevation_grid = {-1.0, 0.0, 1.0};
-    a.element_pos.zeros(3, 1), a.port_weights_re.ones(1, 1), a.port_weights_im.zeros(1, 1);
+    a.element_pos.zeros(3, 1), a.port_weights.ones(1, 1);
     REQUIRE(unmarked(a));
 
     quadriga_lib::apply_port_weights(a);
@@ -202,7 +203,7 @@ TEST_CASE("Arrayant quick check - Library functions do not mark their inputs")
     CHECK(!qd_arrayant_cache_matches(a));
 
     std::vector<quadriga_lib::arrayant<double>> vec(1);
-    vec[0].e_theta_re = a.e_theta_re, vec[0].e_theta_im = a.e_theta_im, vec[0].e_phi_re = a.e_phi_re, vec[0].e_phi_im = a.e_phi_im;
+    vec[0].e_theta = a.e_theta, vec[0].e_phi = a.e_phi;
     vec[0].azimuth_grid = a.azimuth_grid, vec[0].elevation_grid = a.elevation_grid;
     REQUIRE(unmarked(vec[0]));
     quadriga_lib::join_arrays(vec, vec);
@@ -241,4 +242,13 @@ TEST_CASE("Arrayant quick check - Generated antennas are marked")
             }
     CHECK(qd_arrayant_cache_matches(quadriga_lib::generate_antenna<double>("omni", 10.0)));
     CHECK(qd_arrayant_cache_matches(quadriga_lib::generate_antenna<double>("3GPP", 10.0, 3.0e9, {}, {2, 2}, {}, {1})));
+}
+
+TEST_CASE("Arrayant interpolation kernel - AVX2 sample limit of the interleaved patterns")
+{
+    const unsigned long long limit = (unsigned long long)INT_MAX / 2ULL; // Complex samples (int32 gather offsets of re and im)
+    CHECK_THROWS_AS(qd_interpolate_pattern_kernel(2, limit + 1ULL), std::invalid_argument);
+    CHECK(qd_interpolate_pattern_kernel(1, limit + 1ULL) == 1);
+    if (qd_kernel_auto_avx2(0) == 2) // AVX2 available
+        CHECK(qd_interpolate_pattern_kernel(2, limit) == 2);
 }

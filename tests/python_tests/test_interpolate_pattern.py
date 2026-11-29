@@ -32,10 +32,8 @@ def two_element_ant():
     """Two elements with two azimuth samples (0 and pi): element 0 has e-theta in opposite phase (linear) and e-phi
     in phase, element 1 has e-theta with a 90 degree phase step. Only the mandatory keys."""
     return {
-        "e_theta_re": np.stack([[[-2.0, 2.0]], [[1.0, 0.0]]], axis=2),
-        "e_theta_im": np.stack([[[-1.0, 1.0]], [[0.0, 1.0]]], axis=2),
-        "e_phi_re": np.stack([[[3.0, 1.0]], [[0.0, 0.0]]], axis=2),
-        "e_phi_im": np.stack([[[6.0, 2.0]], [[0.0, 0.0]]], axis=2),
+        "e_theta": np.stack([[[-2.0, 2.0]], [[1.0, 0.0]]], axis=2) + 1j * np.stack([[[-1.0, 1.0]], [[0.0, 1.0]]], axis=2),
+        "e_phi": np.stack([[[3.0, 1.0]], [[0.0, 0.0]]], axis=2) + 1j * np.stack([[[6.0, 2.0]], [[0.0, 0.0]]], axis=2),
         "azimuth_grid": np.array([0.0, np.pi]),
         "elevation_grid": np.array([0.0]),
     }
@@ -54,7 +52,7 @@ class test_case(unittest.TestCase):
         self.H_im = np.array([[6.0, 5.0, 4.0], [0.0, 0.0, 0.0]])
         # Multi-frequency dict: entry 1 is twice entry 0
         a = self.ant
-        self.ant_m = {k: np.stack([a[k], 2.0 * a[k]], axis=3) for k in ("e_theta_re", "e_theta_im", "e_phi_re", "e_phi_im")}
+        self.ant_m = {k: np.stack([a[k], 2.0 * a[k]], axis=3) for k in ("e_theta", "e_phi")}
         self.ant_m.update({"azimuth_grid": a["azimuth_grid"], "elevation_grid": a["elevation_grid"],
                            "center_freq": np.array([1e9, 2e9])})
 
@@ -189,7 +187,7 @@ class test_case(unittest.TestCase):
 
     def test_memory_layout_and_dtype(self):
         ant = quadriga_lib.arrayant.generate_antenna("3gpp", 10.0, panel=[2, 2], pol=2)
-        n_out = ant["e_theta_re"].shape[2]
+        n_out = ant["e_theta"].shape[2]
         rng = np.random.default_rng(0)
         az = rng.uniform(-3.0, 3.0, (n_out, 20)).astype(np.float32).astype(np.float64)
         el = rng.uniform(-1.5, 1.5, (n_out, 20)).astype(np.float32).astype(np.float64)

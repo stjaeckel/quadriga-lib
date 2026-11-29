@@ -8,13 +8,10 @@ function test_get_channels_multifreq
 
 %% Setup: 2-element omni antenna (geometry of test_get_channels_spherical)
 ant = quadriga_lib.generate_antenna('omni');
-ant.e_theta_re(:,:,2) = 2;
-ant.e_theta_im(:,:,2) = 0;
-ant.e_phi_re(:,:,2) = 0;
-ant.e_phi_im(:,:,2) = 0;
+ant.e_theta(:,:,2) = 2;
+ant.e_phi(:,:,2) = 0;
 ant.element_pos = [0,0; 1,-1; 0,0];
-ant.port_weights_re = eye(2);
-ant.port_weights_im = zeros(2);
+ant.port_weights = eye(2);
 ant.center_freq = 2997924580.0;     % required by is_valid
 
 fbs_pos     = [10,0 ; 0,10 ; 1 11]; % 3 x n_path

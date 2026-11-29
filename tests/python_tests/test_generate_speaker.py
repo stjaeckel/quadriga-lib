@@ -27,27 +27,25 @@ class TestSpeakerGenerate(unittest.TestCase):
     def test_default_returns_dict_with_required_keys(self):
         """Default call returns a dict with all expected keys."""
         data = arrayant.generate_speaker()
-        for key in ['e_theta_re', 'e_theta_im', 'e_phi_re', 'e_phi_im',
+        for key in ['e_theta', 'e_phi',
                      'azimuth_grid', 'elevation_grid', 'element_pos',
-                     'port_weights_re', 'port_weights_im', 'center_freq', 'name']:
+                     'port_weights', 'center_freq', 'name']:
             self.assertIn(key, data, f"Missing key: {key}")
 
     def test_default_pattern_is_4d(self):
         """Default call produces 4D pattern arrays (multiple auto frequencies)."""
         data = arrayant.generate_speaker()
-        self.assertEqual(data['e_theta_re'].ndim, 4,
+        self.assertEqual(data['e_theta'].ndim, 4,
                          "Pattern should be 4D (elevation, azimuth, elements, freq)")
-        n_el, n_az, n_elem, n_freq = data['e_theta_re'].shape
+        n_el, n_az, n_elem, n_freq = data['e_theta'].shape
         self.assertGreater(n_freq, 1, "Auto frequencies should produce multiple entries")
         self.assertEqual(n_elem, 1, "Single driver should have 1 element")
 
     def test_default_all_pattern_shapes_match(self):
         """All four pattern fields have identical shape."""
         data = arrayant.generate_speaker()
-        shape = data['e_theta_re'].shape
-        self.assertEqual(data['e_theta_im'].shape, shape)
-        self.assertEqual(data['e_phi_re'].shape, shape)
-        self.assertEqual(data['e_phi_im'].shape, shape)
+        shape = data['e_theta'].shape
+        self.assertEqual(data['e_phi'].shape, shape)
 
     def test_center_freq_is_1d_array(self):
         """center_freq is a 1D numpy array matching number of frequency samples."""
@@ -55,7 +53,7 @@ class TestSpeakerGenerate(unittest.TestCase):
         cf = data['center_freq']
         self.assertIsInstance(cf, np.ndarray)
         self.assertEqual(cf.ndim, 1)
-        n_freq = data['e_theta_re'].shape[3]
+        n_freq = data['e_theta'].shape[3]
         self.assertEqual(cf.shape[0], n_freq)
 
     def test_center_freq_values_are_positive_and_sorted(self):
@@ -74,14 +72,14 @@ class TestSpeakerGenerate(unittest.TestCase):
     def test_element_pos_shape(self):
         """element_pos should be (3, n_elements)."""
         data = arrayant.generate_speaker()
-        n_elem = data['e_theta_re'].shape[2]
+        n_elem = data['e_theta'].shape[2]
         self.assertEqual(data['element_pos'].shape, (3, n_elem))
 
     def test_pattern_is_fortran_contiguous(self):
         """Pattern arrays should be column-major (Fortran) contiguous."""
         data = arrayant.generate_speaker()
-        self.assertTrue(data['e_theta_re'].flags.f_contiguous,
-                        "e_theta_re should be Fortran contiguous")
+        self.assertTrue(data['e_theta'].flags.f_contiguous,
+                        "e_theta should be Fortran contiguous")
 
     # ---- Angular resolution ----
 
@@ -101,8 +99,8 @@ class TestSpeakerGenerate(unittest.TestCase):
         """Changing resolution changes first two dims of pattern."""
         d5 = arrayant.generate_speaker(angular_resolution_deg=5.0)
         d10 = arrayant.generate_speaker(angular_resolution_deg=10.0)
-        self.assertGreater(d5['e_theta_re'].shape[0], d10['e_theta_re'].shape[0])
-        self.assertGreater(d5['e_theta_re'].shape[1], d10['e_theta_re'].shape[1])
+        self.assertGreater(d5['e_theta'].shape[0], d10['e_theta'].shape[0])
+        self.assertGreater(d5['e_theta'].shape[1], d10['e_theta'].shape[1])
 
     # ---- Custom frequency vector ----
 
@@ -111,21 +109,21 @@ class TestSpeakerGenerate(unittest.TestCase):
         freqs = np.array([100.0, 500.0, 1000.0, 5000.0, 10000.0])
         data = arrayant.generate_speaker(center_freq=freqs)
         npt.assert_array_almost_equal(data['center_freq'], freqs)
-        self.assertEqual(data['e_theta_re'].shape[3], 5)
+        self.assertEqual(data['e_theta'].shape[3], 5)
 
     def test_single_frequency_returns_3d_pattern(self):
         """Single frequency produces a 3D pattern (no 4th dim) and scalar center_freq."""
         data = arrayant.generate_speaker(center_freq=np.array([1000.0]))
         # With one entry, arrayant2dict_multi delegates to single-freq version
-        self.assertEqual(data['e_theta_re'].ndim, 3)
+        self.assertEqual(data['e_theta'].ndim, 3)
         self.assertIsInstance(data['center_freq'], float)
 
     def test_two_frequencies(self):
         """Two frequencies produce 4D patterns with shape[-1] == 2."""
         freqs = np.array([500.0, 5000.0])
         data = arrayant.generate_speaker(center_freq=freqs)
-        self.assertEqual(data['e_theta_re'].ndim, 4)
-        self.assertEqual(data['e_theta_re'].shape[3], 2)
+        self.assertEqual(data['e_theta'].ndim, 4)
+        self.assertEqual(data['e_theta'].shape[3], 2)
         npt.assert_array_almost_equal(data['center_freq'], freqs)
 
     # ---- Driver types ----
@@ -133,22 +131,22 @@ class TestSpeakerGenerate(unittest.TestCase):
     def test_piston_driver(self):
         """Piston driver produces valid finite patterns."""
         data = arrayant.generate_speaker(driver_type='piston')
-        self.assertTrue(np.all(np.isfinite(data['e_theta_re'])))
-        self.assertGreater(np.max(np.abs(data['e_theta_re'])), 0)
+        self.assertTrue(np.all(np.isfinite(data['e_theta'].real)))
+        self.assertGreater(np.max(np.abs(data['e_theta'].real)), 0)
 
     def test_horn_driver(self):
         """Horn driver produces valid finite patterns."""
         data = arrayant.generate_speaker(driver_type='horn', radius=0.025,
                                          lower_cutoff=1500.0, upper_cutoff=20000.0)
-        self.assertTrue(np.all(np.isfinite(data['e_theta_re'])))
-        self.assertGreater(np.max(np.abs(data['e_theta_re'])), 0)
+        self.assertTrue(np.all(np.isfinite(data['e_theta'].real)))
+        self.assertGreater(np.max(np.abs(data['e_theta'].real)), 0)
 
     def test_omni_driver(self):
         """Omni driver produces valid finite patterns."""
         data = arrayant.generate_speaker(driver_type='omni', radius=0.165,
                                          lower_cutoff=30.0, upper_cutoff=300.0)
-        self.assertTrue(np.all(np.isfinite(data['e_theta_re'])))
-        self.assertGreater(np.max(np.abs(data['e_theta_re'])), 0)
+        self.assertTrue(np.all(np.isfinite(data['e_theta'].real)))
+        self.assertGreater(np.max(np.abs(data['e_theta'].real)), 0)
 
     def test_omni_driver_is_isotropic(self):
         """Omni driver at its passband center should have nearly uniform directivity."""
@@ -157,7 +155,7 @@ class TestSpeakerGenerate(unittest.TestCase):
                                          lower_cutoff=30.0, upper_cutoff=300.0,
                                          radiation_type='monopole', center_freq=freqs,
                                          angular_resolution_deg=10.0)
-        pat = data['e_theta_re'][:, :, 0]
+        pat = data['e_theta'].real[:, :, 0]
         # All values should be approximately equal for monopole omni
         rel_spread = (np.max(pat) - np.min(pat)) / np.mean(np.abs(pat))
         self.assertLess(rel_spread, 0.01, "Monopole omni should be nearly isotropic")
@@ -168,25 +166,25 @@ class TestSpeakerGenerate(unittest.TestCase):
         """Monopole radiation produces finite output."""
         data = arrayant.generate_speaker(radiation_type='monopole',
                                          center_freq=np.array([1000.0]))
-        self.assertTrue(np.all(np.isfinite(data['e_theta_re'])))
+        self.assertTrue(np.all(np.isfinite(data['e_theta'].real)))
 
     def test_radiation_hemisphere(self):
         """Hemisphere radiation produces finite output."""
         data = arrayant.generate_speaker(radiation_type='hemisphere',
                                          center_freq=np.array([1000.0]))
-        self.assertTrue(np.all(np.isfinite(data['e_theta_re'])))
+        self.assertTrue(np.all(np.isfinite(data['e_theta'].real)))
 
     def test_radiation_dipole(self):
         """Dipole radiation produces finite output."""
         data = arrayant.generate_speaker(radiation_type='dipole',
                                          center_freq=np.array([1000.0]))
-        self.assertTrue(np.all(np.isfinite(data['e_theta_re'])))
+        self.assertTrue(np.all(np.isfinite(data['e_theta'].real)))
 
     def test_radiation_cardioid(self):
         """Cardioid radiation produces finite output."""
         data = arrayant.generate_speaker(radiation_type='cardioid',
                                          center_freq=np.array([1000.0]))
-        self.assertTrue(np.all(np.isfinite(data['e_theta_re'])))
+        self.assertTrue(np.all(np.isfinite(data['e_theta'].real)))
 
     def test_dipole_has_rear_null(self):
         """Dipole radiation should have near-zero amplitude at 90 deg off-axis."""
@@ -194,7 +192,7 @@ class TestSpeakerGenerate(unittest.TestCase):
         data = arrayant.generate_speaker(driver_type='omni', radiation_type='dipole',
                                          lower_cutoff=30.0, upper_cutoff=20000.0,
                                          center_freq=freqs, angular_resolution_deg=5.0)
-        pat = data['e_theta_re'][:, :, 0]  # 2D: (elevation, azimuth)
+        pat = data['e_theta'].real[:, :, 0]  # 2D: (elevation, azimuth)
         el_grid = data['elevation_grid']
         az_grid = data['azimuth_grid']
         # At elevation=0, azimuth=±90 deg (off-axis), dipole should be near zero
@@ -212,7 +210,7 @@ class TestSpeakerGenerate(unittest.TestCase):
         data = arrayant.generate_speaker(driver_type='omni', radiation_type='cardioid',
                                          lower_cutoff=30.0, upper_cutoff=20000.0,
                                          center_freq=freqs, angular_resolution_deg=5.0)
-        pat = data['e_theta_re'][:, :, 0]
+        pat = data['e_theta'].real[:, :, 0]
         el_grid = data['elevation_grid']
         az_grid = data['azimuth_grid']
         el_mid = np.argmin(np.abs(el_grid))
@@ -230,7 +228,7 @@ class TestSpeakerGenerate(unittest.TestCase):
         freqs = np.array([20.0, 50.0, 100.0, 500.0, 1000.0, 5000.0, 10000.0, 18000.0])
         data = arrayant.generate_speaker(lower_cutoff=80.0, upper_cutoff=12000.0,
                                          center_freq=freqs, angular_resolution_deg=10.0)
-        pat = data['e_theta_re']
+        pat = data['e_theta'].real
         el_grid = data['elevation_grid']
         az_grid = data['azimuth_grid']
         el_mid = np.argmin(np.abs(el_grid))
@@ -248,7 +246,7 @@ class TestSpeakerGenerate(unittest.TestCase):
         freqs = np.array([20.0, 500.0])
         data = arrayant.generate_speaker(lower_cutoff=80.0, upper_cutoff=12000.0,
                                          center_freq=freqs, angular_resolution_deg=10.0)
-        pat = data['e_theta_re']
+        pat = data['e_theta'].real
         el_mid = pat.shape[0] // 2
         az_mid = pat.shape[1] // 2
         amp_20 = np.abs(pat[el_mid, az_mid, 0, 0])
@@ -261,7 +259,7 @@ class TestSpeakerGenerate(unittest.TestCase):
         freqs = np.array([5000.0, 18000.0])
         data = arrayant.generate_speaker(lower_cutoff=80.0, upper_cutoff=12000.0,
                                          center_freq=freqs, angular_resolution_deg=10.0)
-        pat = data['e_theta_re']
+        pat = data['e_theta'].real
         el_mid = pat.shape[0] // 2
         az_mid = pat.shape[1] // 2
         amp_5k = np.abs(pat[el_mid, az_mid, 0, 0])
@@ -278,8 +276,8 @@ class TestSpeakerGenerate(unittest.TestCase):
                                         angular_resolution_deg=10.0)
         d95 = arrayant.generate_speaker(sensitivity_dB=95.0, center_freq=freqs,
                                         angular_resolution_deg=10.0)
-        max_85 = np.max(np.abs(d85['e_theta_re']))
-        max_95 = np.max(np.abs(d95['e_theta_re']))
+        max_85 = np.max(np.abs(d85['e_theta'].real))
+        max_95 = np.max(np.abs(d95['e_theta'].real))
         # +10 dB → factor of ~3.16 in amplitude
         ratio = max_95 / max_85
         npt.assert_almost_equal(ratio, 10.0 ** (10.0 / 20.0), decimal=2)
@@ -293,7 +291,7 @@ class TestSpeakerGenerate(unittest.TestCase):
                                          lower_cutoff=50.0, upper_cutoff=20000.0,
                                          radiation_type='monopole', center_freq=freqs,
                                          angular_resolution_deg=5.0)
-        pat = data['e_theta_re']
+        pat = data['e_theta'].real
         el_grid = data['elevation_grid']
         az_grid = data['azimuth_grid']
         el_mid = np.argmin(np.abs(el_grid))
@@ -315,8 +313,8 @@ class TestSpeakerGenerate(unittest.TestCase):
                                          hor_coverage_deg=90.0, ver_coverage_deg=60.0,
                                          center_freq=np.array([4000.0]),
                                          angular_resolution_deg=5.0)
-        self.assertTrue(np.all(np.isfinite(data['e_theta_re'])))
-        self.assertGreater(np.max(np.abs(data['e_theta_re'])), 0)
+        self.assertTrue(np.all(np.isfinite(data['e_theta'].real)))
+        self.assertGreater(np.max(np.abs(data['e_theta'].real)), 0)
 
     def test_horn_auto_parameters(self):
         """Horn: NaN (the default) or <= 0 selects 90 deg, 60 deg and c / (2 pi radius)."""
@@ -327,7 +325,7 @@ class TestSpeakerGenerate(unittest.TestCase):
         for v in (None, np.nan, 0.0, -1.0):
             arg = {} if v is None else dict(hor_coverage_deg=v, ver_coverage_deg=v, horn_control_freq=v)
             data = arrayant.generate_speaker(**kw, **arg)
-            npt.assert_allclose(data['e_theta_re'], ref['e_theta_re'], atol=1e-10, rtol=0)
+            npt.assert_allclose(data['e_theta'].real, ref['e_theta'].real, atol=1e-10, rtol=0)
 
     # ---- Baffle parameters (piston only) ----
 
@@ -341,7 +339,7 @@ class TestSpeakerGenerate(unittest.TestCase):
                                             baffle_width=0.40, baffle_height=0.40,
                                             center_freq=freqs, angular_resolution_deg=10.0)
         # Patterns should differ (different baffle step frequencies)
-        self.assertFalse(np.allclose(d_small['e_theta_re'], d_large['e_theta_re']),
+        self.assertFalse(np.allclose(d_small['e_theta'].real, d_large['e_theta'].real),
                          "Different baffle sizes should produce different patterns")
 
     # ---- Rolloff slope ----
@@ -353,12 +351,12 @@ class TestSpeakerGenerate(unittest.TestCase):
                                         center_freq=freqs, angular_resolution_deg=10.0)
         d48 = arrayant.generate_speaker(lower_cutoff=80.0, lower_rolloff_slope_dB=48.0,
                                         center_freq=freqs, angular_resolution_deg=10.0)
-        el = d12['e_theta_re'].shape[0] // 2
-        az = d12['e_theta_re'].shape[1] // 2
-        amp_20_12 = np.abs(d12['e_theta_re'][el, az, 0, 0])
-        amp_20_48 = np.abs(d48['e_theta_re'][el, az, 0, 0])
-        amp_500_12 = np.abs(d12['e_theta_re'][el, az, 0, 1])
-        amp_500_48 = np.abs(d48['e_theta_re'][el, az, 0, 1])
+        el = d12['e_theta'].shape[0] // 2
+        az = d12['e_theta'].shape[1] // 2
+        amp_20_12 = np.abs(d12['e_theta'].real[el, az, 0, 0])
+        amp_20_48 = np.abs(d48['e_theta'].real[el, az, 0, 0])
+        amp_500_12 = np.abs(d12['e_theta'].real[el, az, 0, 1])
+        amp_500_48 = np.abs(d48['e_theta'].real[el, az, 0, 1])
         # At 500 Hz (in-band), both should be similar
         npt.assert_almost_equal(amp_500_12, amp_500_48, decimal=1)
         # At 20 Hz (out-of-band), steeper rolloff should be smaller
@@ -388,23 +386,22 @@ class TestSpeakerGenerate(unittest.TestCase):
     def test_e_phi_is_zero(self):
         """For loudspeakers, e_phi fields should be zero (scalar pressure, no polarization)."""
         data = arrayant.generate_speaker(center_freq=np.array([1000.0]))
-        npt.assert_array_equal(data['e_phi_re'], np.zeros_like(data['e_phi_re']))
-        npt.assert_array_equal(data['e_phi_im'], np.zeros_like(data['e_phi_im']))
+        npt.assert_array_equal(data['e_phi'].real, np.zeros_like(data['e_phi'].real))
+        npt.assert_array_equal(data['e_phi'].imag, np.zeros_like(data['e_phi'].imag))
 
     def test_e_theta_im_is_zero_for_piston_monopole(self):
         """Piston + monopole: real-valued directivity, imaginary part should be zero."""
         data = arrayant.generate_speaker(driver_type='piston', radiation_type='monopole',
                                          center_freq=np.array([1000.0]))
-        npt.assert_array_almost_equal(data['e_theta_im'],
-                                      np.zeros_like(data['e_theta_im']), decimal=14)
+        npt.assert_array_almost_equal(data['e_theta'].imag,
+                                      np.zeros_like(data['e_theta'].imag), decimal=14)
 
     # ---- Port weights ----
 
     def test_single_driver_identity_port_weights(self):
         """Single driver should have identity coupling (1x1 real, 0 imaginary)."""
         data = arrayant.generate_speaker(center_freq=np.array([1000.0]))
-        npt.assert_almost_equal(data['port_weights_re'], np.array([[1.0]]), decimal=14)
-        npt.assert_almost_equal(data['port_weights_im'], np.array([[0.0]]), decimal=14)
+        npt.assert_almost_equal(data['port_weights'], np.array([[1.0 + 0.0j]]), decimal=14)
 
     # ---- Name ----
 
@@ -450,16 +447,16 @@ class TestSpeakerGenerate(unittest.TestCase):
                                             lower_cutoff=50.0, upper_cutoff=20000.0,
                                             radiation_type='monopole', center_freq=freqs,
                                             angular_resolution_deg=5.0)
-        el_mid = d_small['e_theta_re'].shape[0] // 2
+        el_mid = d_small['e_theta'].shape[0] // 2
         az_grid = d_small['azimuth_grid']
         az_0 = np.argmin(np.abs(az_grid))
         az_90 = np.argmin(np.abs(az_grid - np.pi / 2))
 
         # Normalize to on-axis
-        ratio_small = (np.abs(d_small['e_theta_re'][el_mid, az_90, 0]) /
-                       max(np.abs(d_small['e_theta_re'][el_mid, az_0, 0]), 1e-30))
-        ratio_large = (np.abs(d_large['e_theta_re'][el_mid, az_90, 0]) /
-                       max(np.abs(d_large['e_theta_re'][el_mid, az_0, 0]), 1e-30))
+        ratio_small = (np.abs(d_small['e_theta'].real[el_mid, az_90, 0]) /
+                       max(np.abs(d_small['e_theta'].real[el_mid, az_0, 0]), 1e-30))
+        ratio_large = (np.abs(d_large['e_theta'].real[el_mid, az_90, 0]) /
+                       max(np.abs(d_large['e_theta'].real[el_mid, az_0, 0]), 1e-30))
         self.assertGreater(ratio_small, ratio_large,
                            "Larger radius should beam more (lower off-axis ratio)")
 
@@ -470,29 +467,29 @@ class TestSpeakerGenerate(unittest.TestCase):
                                           center_freq=freqs, angular_resolution_deg=10.0)
         d_high = arrayant.generate_speaker(lower_cutoff=3000.0, upper_cutoff=18000.0,
                                            center_freq=freqs, angular_resolution_deg=10.0)
-        el = d_low['e_theta_re'].shape[0] // 2
-        az = d_low['e_theta_re'].shape[1] // 2
+        el = d_low['e_theta'].shape[0] // 2
+        az = d_low['e_theta'].shape[1] // 2
 
         # Low-pass speaker: 200 Hz should be stronger than 10 kHz
-        amp_low_200 = np.abs(d_low['e_theta_re'][el, az, 0, 0])
-        amp_low_10k = np.abs(d_low['e_theta_re'][el, az, 0, 2])
+        amp_low_200 = np.abs(d_low['e_theta'].real[el, az, 0, 0])
+        amp_low_10k = np.abs(d_low['e_theta'].real[el, az, 0, 2])
         self.assertGreater(amp_low_200, amp_low_10k)
 
         # High-pass speaker: 10 kHz should be stronger than 200 Hz
-        amp_high_200 = np.abs(d_high['e_theta_re'][el, az, 0, 0])
-        amp_high_10k = np.abs(d_high['e_theta_re'][el, az, 0, 2])
+        amp_high_200 = np.abs(d_high['e_theta'].real[el, az, 0, 0])
+        amp_high_10k = np.abs(d_high['e_theta'].real[el, az, 0, 2])
         self.assertGreater(amp_high_10k, amp_high_200)
 
 
     def test_single_frequency_shapes(self):
         """A single frequency gives 3D pattern fields and a float center_freq."""
         s = arrayant.generate_speaker(center_freq=np.array([1000.0]), angular_resolution_deg=10)
-        self.assertEqual(s['e_theta_re'].ndim, 3)
-        self.assertEqual(s['e_theta_re'].shape, (19, 37, 1))
+        self.assertEqual(s['e_theta'].ndim, 3)
+        self.assertEqual(s['e_theta'].shape, (19, 37, 1))
         self.assertIsInstance(s['center_freq'], float)
         self.assertEqual(s['center_freq'], 1000.0)
         s = arrayant.generate_speaker(center_freq=np.array([1000.0, 2000.0]), angular_resolution_deg=10)
-        self.assertEqual(s['e_theta_re'].shape, (19, 37, 1, 2))
+        self.assertEqual(s['e_theta'].shape, (19, 37, 1, 2))
         self.assertEqual(s['center_freq'].shape, (2,))
 
 

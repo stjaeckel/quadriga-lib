@@ -139,7 +139,7 @@ TEST_CASE("Scalar argument types - literals of any type with float data")
     quadriga_lib::arrayant<T> a = quadriga_lib::generate_antenna<T>("custom", 10, NAN, {60, 30.0});
     quadriga_lib::arrayant<T> b = quadriga_lib::generate_antenna<T>("custom", 10.0f, NAN, {60.0f, 30.0f});
     CHECK(a.azimuth_grid.n_elem == 37);
-    CHECK(arma::approx_equal(a.e_theta_re, b.e_theta_re, "absdiff", 0.0));
+    CHECK(arma::approx_equal(arma::real(a.e_theta), arma::real(b.e_theta), "absdiff", 0.0));
 
     arma::Col<T> bw_int, bw_float, bw_3dB;
     quadriga_lib::calc_beamwidth(a, arma::uvec(), 10, &bw_int);

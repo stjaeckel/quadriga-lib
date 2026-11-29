@@ -29,9 +29,9 @@ class test_case(unittest.TestCase):
         self.tri = np.array([[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]])
 
     def test_integer_values_of_any_dtype(self):
-        ref = quadriga_lib.arrayant.copy_element(self.ant, np.array([1], dtype=np.uint64), [0])["e_theta_re"]
+        ref = quadriga_lib.arrayant.copy_element(self.ant, np.array([1], dtype=np.uint64), [0])["e_theta"]
         for i_source in ([1], 1, np.array([1], dtype=np.int32), np.array([1.0]), np.array([1.0], dtype=np.float32)):
-            out = quadriga_lib.arrayant.copy_element(self.ant, i_source, [0])["e_theta_re"]
+            out = quadriga_lib.arrayant.copy_element(self.ant, i_source, [0])["e_theta"]
             npt.assert_array_equal(out, ref)
         _, mtl = quadriga_lib.RTtools.subdivide_triangles(1, self.tri, np.array([2**40], dtype=np.int64))
         npt.assert_array_equal(mtl, [2**40])

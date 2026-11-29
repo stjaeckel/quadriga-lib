@@ -160,16 +160,16 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
         throw std::invalid_argument(error_message.c_str());
     }
 
-    if (irs_array.port_weights_re.n_cols == 0ULL)
+    if (irs_array.port_weights.n_cols == 0ULL)
         throw std::invalid_argument("Input 'irs_array' must have port weights holding the IRS weights (phase shifts) of the elements.");
 
-    if (i_irs >= irs_array.port_weights_re.n_cols)
-        throw std::invalid_argument("Input 'i_irs' is out of range; the IRS port weights have " + std::to_string(irs_array.port_weights_re.n_cols) + " columns.");
+    if (i_irs >= irs_array.port_weights.n_cols)
+        throw std::invalid_argument("Input 'i_irs' is out of range; the IRS port weights have " + std::to_string(irs_array.port_weights.n_cols) + " columns.");
 
     bool calc_angles = aod != nullptr || eod != nullptr || aoa != nullptr || eoa != nullptr;
 
     // Optional second IRS array for the RX-facing side
-    const arma::uword n_elements_irs = irs_array.e_theta_re.n_slices;
+    const arma::uword n_elements_irs = irs_array.e_theta.n_slices;
     if (irs_array_2.n_elements() != 0)
     {
         error_message = qd_arrayant_is_valid_quick(irs_array_2);
@@ -179,7 +179,7 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
             throw std::invalid_argument(error_message.c_str());
         }
 
-        if (irs_array_2.e_theta_re.n_slices != n_elements_irs)
+        if (irs_array_2.e_theta.n_slices != n_elements_irs)
             throw std::invalid_argument("Input 'irs_array_2' must have the same number of elements as 'irs_array'.");
         // Its port weights and element_pos are not used: the weights and element positions come from irs_array
     }
@@ -189,11 +189,10 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
     // has no data to view and is replaced by zeros.
     auto irs_view = [&](arrayant<dtype> &dst, const arrayant<dtype> &src)
     {
-        const arma::uword n_az = src.e_theta_re.n_cols, n_el = src.e_theta_re.n_rows;
-        auto cube = [&](const arma::Cube<dtype> &c)
-        { return arma::Cube<dtype>(const_cast<dtype *>(c.memptr()), n_el, n_az, n_elements_irs, false, true); };
-        dst.e_theta_re = cube(src.e_theta_re), dst.e_theta_im = cube(src.e_theta_im);
-        dst.e_phi_re = cube(src.e_phi_re), dst.e_phi_im = cube(src.e_phi_im);
+        const arma::uword n_az = src.e_theta.n_cols, n_el = src.e_theta.n_rows;
+        auto cube = [&](const arma::Cube<std::complex<dtype>> &c)
+        { return arma::Cube<std::complex<dtype>>(const_cast<std::complex<dtype> *>(c.memptr()), n_el, n_az, n_elements_irs, false, true); };
+        dst.e_theta = cube(src.e_theta), dst.e_phi = cube(src.e_phi);
         dst.azimuth_grid = arma::Col<dtype>(const_cast<dtype *>(src.azimuth_grid.memptr()), n_az, false, true);
         dst.elevation_grid = arma::Col<dtype>(const_cast<dtype *>(src.elevation_grid.memptr()), n_el, false, true);
 
@@ -236,8 +235,8 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
     const arma::uword n_irs = n_elements_irs;
 
     // IRS weights w of the codebook entry and their powers |w|^2, normalized to sum 1 (uniform if all are 0)
-    const dtype *w_re = irs_array.port_weights_re.colptr(i_irs);
-    const dtype *w_im = irs_array.port_weights_im.is_empty() ? nullptr : irs_array.port_weights_im.colptr(i_irs);
+    const arma::Col<dtype> w_re_col = arma::real(irs_array.port_weights.col(i_irs)), w_im_col = arma::imag(irs_array.port_weights.col(i_irs));
+    const dtype *w_re = w_re_col.memptr(), *w_im = w_im_col.memptr();
     std::vector<dtype> w_pwr(n_irs);
     qd_power_mat(n_irs, 1, w_pwr.data(), true, w_re, w_im);
 

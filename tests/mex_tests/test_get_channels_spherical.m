@@ -8,13 +8,10 @@ function test_get_channels_spherical
 
 %% Setup: test antenna
 ant = quadriga_lib.generate_antenna('omni');
-ant.e_theta_re(:,:,2) = 2;
-ant.e_theta_im(:,:,2) = 0;
-ant.e_phi_re(:,:,2) = 0;
-ant.e_phi_im(:,:,2) = 0;
+ant.e_theta(:,:,2) = 2;
+ant.e_phi(:,:,2) = 0;
 ant.element_pos = [0,0; 1,-1; 0,0];
-ant.port_weights_re = eye(2);
-ant.port_weights_im = zeros(2);
+ant.port_weights = eye(2);
 
 fbs_pos = [10,0 ; 0,10 ; 1 11];
 path_gain = [1,0.25];
@@ -97,18 +94,7 @@ end
 ant = rmfield(ant,'element_pos');
 [~] = quadriga_lib.get_channels_spherical( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 1);
 
-ant = rmfield(ant,'port_weights_re');
-try
-    [~] = quadriga_lib.get_channels_spherical( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 1);
-    error('moxunit:exceptionNotRaised', 'Expected an error!');
-catch ME
-    expectedErrorMessage = 'Input ''tx_array'' is not valid: Imaginary part of port weights (phase component) defined without real part (absolute component)';
-    if strcmp(ME.identifier, 'moxunit:exceptionNotRaised') || isempty(strfind(ME.message, expectedErrorMessage))
-        error('moxunit:exceptionNotRaised', ['EXPECTED: "', expectedErrorMessage, '", GOT: "',ME.message,'"']);
-    end
-end
-
-ant = rmfield(ant,'port_weights_im');
+ant = rmfield(ant,'port_weights');
 [~] = quadriga_lib.get_channels_spherical( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 1);
 
 % Mismatching n_path
@@ -158,8 +144,8 @@ assertElementsAlmostEqual( [ad, ed, abs(aa), ea], [0, 0, pi, 0], 'absolute', 1e-
 [~, dl] = quadriga_lib.get_channels_spherical(ant1, ant1, [0;0;0], [0;0;0], [10;0;0], [0;0;0], zeros(3,0), zeros(3,0), e, e, zeros(8,0), 1e9, false, true);
 assertEqual( dl, 0 );
 % Per antenna pair: the delays and angles of a real LOS path (moved to slot 0) with the same geometry
-ant2 = ant1; ant2.e_theta_re(:,:,2) = 1; ant2.e_theta_im(:,:,2) = 0; ant2.e_phi_re(:,:,2) = 0; ant2.e_phi_im(:,:,2) = 0;
-ant2.element_pos = [0.3, -0.2; 0.1, 0.4; 0, 0.2]; ant2.port_weights_re = [1, 0.3; 0, 1]; ant2.port_weights_im = [0, 0.2; 0, 0];
+ant2 = ant1; ant2.e_theta(:,:,2) = 1; ant2.e_phi(:,:,2) = 0;
+ant2.element_pos = [0.3, -0.2; 0.1, 0.4; 0, 0.2]; ant2.port_weights = [1, 0.3 + 0.2i; 0, 1];
 tx = [1;2;3]; rx = [11;-3;5];
 for abs_dl = [true, false]
     o0 = cell(1, 6); oL = cell(1, 6);
@@ -220,8 +206,8 @@ Mc_bad = Mc; Mc_bad{2} = Mc{2}(1:7, :); % the error names the snapshot 1-based
 assert_throws( @() quadriga_lib.get_channels_spherical(ant2, ant2, tx, ori, rx, ori, fbs, lbs, pg, pl, Mc_bad), 'Snapshot 2: ' );
 % Errors in an array struct name the argument
 assert_throws( @() quadriga_lib.get_channels_spherical(ant2, 1, tx, ori, rx, ori, fbs, lbs, pg, pl, Mc), 'Input ''rx_array'' must be a struct.' );
-ant_bad = rmfield(ant2, 'e_theta_re');
-assert_throws( @() quadriga_lib.get_channels_spherical(ant_bad, ant2, tx, ori, rx, ori, fbs, lbs, pg, pl, Mc), 'Field ''e_theta_re'' not found in ''tx_array'' at index 1.' );
+ant_bad = rmfield(ant2, 'e_theta');
+assert_throws( @() quadriga_lib.get_channels_spherical(ant_bad, ant2, tx, ori, rx, ori, fbs, lbs, pg, pl, Mc), 'Field ''e_theta'' not found in ''tx_array'' at index 1.' );
 ant_bad = ant2; ant_bad.azimuth_grid = 'abc';
 assert_throws( @() quadriga_lib.get_channels_spherical(ant2, ant_bad, tx, ori, rx, ori, fbs, lbs, pg, pl, Mc), 'Input ''rx_array.azimuth_grid'' has an unsupported data type.' );
 

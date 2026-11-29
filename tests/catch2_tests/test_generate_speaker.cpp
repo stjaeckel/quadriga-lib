@@ -88,7 +88,7 @@ TEST_CASE("Speaker - Float template works")
     CHECK(std::abs(spk[0].center_freq - 1000.0f) < 1e-3f);
 
     // On-axis value should be near 1.0 (passband, default sensitivity)
-    float on_axis = spk[0].e_theta_re(9, 18, 0);
+    float on_axis = spk[0].e_theta(9, 18, 0).real();
     CHECK(std::abs(on_axis - 1.0f) < 0.01f);
 }
 
@@ -102,10 +102,10 @@ TEST_CASE("Speaker - Omni + Monopole: flat pattern")
 
     // At 1000 Hz with default params, freq_response ≈ 1.0, sens_lin = 1.0
     // Every grid point should have the same amplitude ≈ 1.0
-    double on_axis = spk[0].e_theta_re(9, 18, 0); // az=0, el=0
-    double rear = spk[0].e_theta_re(9, 36, 0);    // az=180, el=0
-    double side = spk[0].e_theta_re(9, 27, 0);    // az=90, el=0
-    double top = spk[0].e_theta_re(18, 18, 0);    // az=0, el=90
+    double on_axis = spk[0].e_theta(9, 18, 0).real(); // az=0, el=0
+    double rear = spk[0].e_theta(9, 36, 0).real();    // az=180, el=0
+    double side = spk[0].e_theta(9, 27, 0).real();    // az=90, el=0
+    double top = spk[0].e_theta(18, 18, 0).real();    // az=0, el=90
 
     CHECK(std::abs(on_axis - 1.0) < 0.001);
     CHECK(std::abs(rear - 1.0) < 0.001);
@@ -113,14 +113,14 @@ TEST_CASE("Speaker - Omni + Monopole: flat pattern")
     CHECK(std::abs(top - 1.0) < 0.001);
 
     // Check the entire pattern is uniform
-    double val_max = spk[0].e_theta_re.max();
-    double val_min = spk[0].e_theta_re.min();
+    double val_max = arma::cube(arma::real(spk[0].e_theta)).max();
+    double val_min = arma::cube(arma::real(spk[0].e_theta)).min();
     CHECK(std::abs(val_max - val_min) < 0.001);
 
     // Imaginary part and phi components should be zero
-    CHECK(spk[0].e_theta_im.max() < 1e-10);
-    CHECK(spk[0].e_phi_re.max() < 1e-10);
-    CHECK(spk[0].e_phi_im.max() < 1e-10);
+    CHECK(arma::cube(arma::imag(spk[0].e_theta)).max() < 1e-10);
+    CHECK(arma::cube(arma::real(spk[0].e_phi)).max() < 1e-10);
+    CHECK(arma::cube(arma::imag(spk[0].e_phi)).max() < 1e-10);
 }
 
 TEST_CASE("Speaker - Omni + Dipole: figure-8 pattern")
@@ -132,23 +132,23 @@ TEST_CASE("Speaker - Omni + Dipole: figure-8 pattern")
 
     // Dipole: R = cos(theta_off), negative in the rear
     // On-axis (ct=1): positive, amplitude = freq_response ≈ 1.0
-    double on_axis = spk[0].e_theta_re(9, 18, 0);
+    double on_axis = spk[0].e_theta(9, 18, 0).real();
     CHECK(std::abs(on_axis - 1.0) < 0.001);
 
     // Rear (ct=-1): negative sign (phase flip), amplitude = 1.0
-    double rear = spk[0].e_theta_re(9, 36, 0);
+    double rear = spk[0].e_theta(9, 36, 0).real();
     CHECK(std::abs(rear + 1.0) < 0.001); // Should be -1.0
 
     // Side (ct=0): null
-    double side = spk[0].e_theta_re(9, 27, 0);
+    double side = spk[0].e_theta(9, 27, 0).real();
     CHECK(std::abs(side) < 1e-10);
 
     // Also check opposite side
-    double side_neg = spk[0].e_theta_re(9, 9, 0);
+    double side_neg = spk[0].e_theta(9, 9, 0).real();
     CHECK(std::abs(side_neg) < 1e-10);
 
     // Top (az=0, el=90): ct = cos(90)*cos(0) = 0 → null
-    double top = spk[0].e_theta_re(18, 18, 0);
+    double top = spk[0].e_theta(18, 18, 0).real();
     CHECK(std::abs(top) < 1e-10);
 }
 
@@ -161,19 +161,19 @@ TEST_CASE("Speaker - Omni + Cardioid: null at rear")
 
     // Cardioid: R = 0.5*(1 + cos(theta_off))
     // On-axis (ct=1): R = 1.0
-    double on_axis = spk[0].e_theta_re(9, 18, 0);
+    double on_axis = spk[0].e_theta(9, 18, 0).real();
     CHECK(std::abs(on_axis - 1.0) < 0.001);
 
     // Side (ct=0): R = 0.5
-    double side = spk[0].e_theta_re(9, 27, 0);
+    double side = spk[0].e_theta(9, 27, 0).real();
     CHECK(std::abs(side - 0.5) < 0.001);
 
     // Rear (ct=-1): R = 0.0
-    double rear = spk[0].e_theta_re(9, 36, 0);
+    double rear = spk[0].e_theta(9, 36, 0).real();
     CHECK(std::abs(rear) < 1e-10);
 
     // Pattern should be non-negative everywhere (no phase flip in cardioid)
-    CHECK(spk[0].e_theta_re.min() >= -1e-10);
+    CHECK(arma::cube(arma::real(spk[0].e_theta)).min() >= -1e-10);
 }
 
 TEST_CASE("Speaker - Omni + Hemisphere: frequency-dependent front/back ratio")
@@ -192,15 +192,15 @@ TEST_CASE("Speaker - Omni + Hemisphere: frequency-dependent front/back ratio")
     // alpha = (50/563.8)^2 / (1 + (50/563.8)^2) = 0.0078
     double alpha_50 = std::pow(50.0 / f_baffle, 2.0) / (1.0 + std::pow(50.0 / f_baffle, 2.0));
     double rear_50_expected = (1.0 - alpha_50); // ct=-1: (1-a) + a*0.5*(1-1) = (1-a)
-    double on_axis_50 = spk[0].e_theta_re(9, 18, 0);
-    double rear_50 = spk[0].e_theta_re(9, 36, 0);
+    double on_axis_50 = spk[0].e_theta(9, 18, 0).real();
+    double rear_50 = spk[0].e_theta(9, 36, 0).real();
     double ratio_50 = rear_50 / on_axis_50;
     CHECK(ratio_50 > 0.99); // Nearly uniform at low freq
 
     // --- 1000 Hz: above f_baffle, noticeable front/back difference ---
     double alpha_1k = std::pow(1000.0 / f_baffle, 2.0) / (1.0 + std::pow(1000.0 / f_baffle, 2.0));
-    double on_axis_1k = spk[1].e_theta_re(9, 18, 0);
-    double rear_1k = spk[1].e_theta_re(9, 36, 0);
+    double on_axis_1k = spk[1].e_theta(9, 18, 0).real();
+    double rear_1k = spk[1].e_theta(9, 36, 0).real();
     double ratio_1k = rear_1k / on_axis_1k;
     double expected_ratio_1k = 1.0 - alpha_1k;
     CHECK(std::abs(ratio_1k - expected_ratio_1k) < 0.001);
@@ -210,8 +210,8 @@ TEST_CASE("Speaker - Omni + Hemisphere: frequency-dependent front/back ratio")
 
     // --- 10000 Hz: well above f_baffle, strong front/back difference ---
     double alpha_10k = std::pow(10000.0 / f_baffle, 2.0) / (1.0 + std::pow(10000.0 / f_baffle, 2.0));
-    double on_axis_10k = spk[2].e_theta_re(9, 18, 0);
-    double rear_10k = spk[2].e_theta_re(9, 36, 0);
+    double on_axis_10k = spk[2].e_theta(9, 18, 0).real();
+    double rear_10k = spk[2].e_theta(9, 36, 0).real();
     double ratio_10k = rear_10k / on_axis_10k;
 
     CHECK(ratio_10k < 0.05); // Very small rear radiation at high freq
@@ -227,9 +227,9 @@ TEST_CASE("Speaker - Piston + Monopole: low freq near-omni")
                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
     REQUIRE(spk.size() == 1);
 
-    double on_axis = spk[0].e_theta_re(9, 18, 0);
-    double side = spk[0].e_theta_re(9, 27, 0);
-    double rear = spk[0].e_theta_re(9, 36, 0);
+    double on_axis = spk[0].e_theta(9, 18, 0).real();
+    double side = spk[0].e_theta(9, 27, 0).real();
+    double rear = spk[0].e_theta(9, 36, 0).real();
 
     // All should be close to on-axis value (small ka → nearly uniform)
     CHECK(std::abs(side / on_axis - 1.0) < 0.01);
@@ -245,8 +245,8 @@ TEST_CASE("Speaker - Piston + Monopole: high freq directional")
                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
     REQUIRE(spk.size() == 1);
 
-    double on_axis = spk[0].e_theta_re(9, 18, 0);
-    double side = spk[0].e_theta_re(9, 27, 0);
+    double on_axis = spk[0].e_theta(9, 18, 0).real();
+    double side = spk[0].e_theta(9, 27, 0).real();
 
     // On-axis should be the maximum
     CHECK(on_axis > 0.0);
@@ -256,11 +256,11 @@ TEST_CASE("Speaker - Piston + Monopole: high freq directional")
 
     // Pattern should be rotationally symmetric: az=90° and el=90° should give similar values
     // (both are 90° off-axis from +x)
-    double top = spk[0].e_theta_re(18, 18, 0); // el=90, az=0: cos_off = cos(90)*cos(0) = 0 → 90° off axis
+    double top = spk[0].e_theta(18, 18, 0).real(); // el=90, az=0: cos_off = cos(90)*cos(0) = 0 → 90° off axis
     CHECK(std::abs(side - top) < 1e-6);
 
     // On-axis is maximum of entire pattern
-    double pat_max = spk[0].e_theta_re.max();
+    double pat_max = arma::cube(arma::real(spk[0].e_theta)).max();
     CHECK(std::abs(on_axis - pat_max) < 1e-10);
 }
 
@@ -273,10 +273,10 @@ TEST_CASE("Speaker - Piston directivity increases with frequency")
     REQUIRE(spk.size() == 2);
 
     // At 500 Hz (ka=0.457): nearly omni
-    double ratio_500 = std::abs(spk[0].e_theta_re(9, 27, 0) / spk[0].e_theta_re(9, 18, 0));
+    double ratio_500 = std::abs(spk[0].e_theta(9, 27, 0).real() / spk[0].e_theta(9, 18, 0).real());
 
     // At 5000 Hz (ka=4.57): noticeably directional, 90 deg lies in the first side lobe (negative)
-    double ratio_5k = std::abs(spk[1].e_theta_re(9, 27, 0) / spk[1].e_theta_re(9, 18, 0));
+    double ratio_5k = std::abs(spk[1].e_theta(9, 27, 0).real() / spk[1].e_theta(9, 18, 0).real());
 
     // Higher frequency → more directional → lower side/on-axis ratio
     CHECK(ratio_500 > ratio_5k);
@@ -297,7 +297,7 @@ TEST_CASE("Speaker - Piston directivity follows 2 J1(x) / x")
     REQUIRE(std::abs(spk[0].azimuth_grid(36)) < 1e-12);
     REQUIRE(std::abs(spk[0].elevation_grid(18)) < 1e-12);
 
-    const double on_axis = spk[0].e_theta_re(18, 36, 0);
+    const double on_axis = spk[0].e_theta(18, 36, 0).real();
     REQUIRE(on_axis > 0.0);
 
     const arma::uword step[] = {2, 3, 4, 6, 9, 18}; // 10, 15, 20, 30, 45, 90 deg
@@ -305,8 +305,8 @@ TEST_CASE("Speaker - Piston directivity follows 2 J1(x) / x")
                             -0.012865974451, 0.023300213152, 0.012624254489};
     for (int i = 0; i < 6; ++i)
     {
-        CHECK(std::abs(spk[0].e_theta_re(18, 36 + step[i], 0) / on_axis - D_ref[i]) < 1e-7);
-        CHECK(std::abs(spk[0].e_theta_re(18, 36 - step[i], 0) / on_axis - D_ref[i]) < 1e-7);
+        CHECK(std::abs(spk[0].e_theta(18, 36 + step[i], 0).real() / on_axis - D_ref[i]) < 1e-7);
+        CHECK(std::abs(spk[0].e_theta(18, 36 - step[i], 0).real() / on_axis - D_ref[i]) < 1e-7);
     }
 }
 
@@ -323,8 +323,8 @@ TEST_CASE("Speaker - Horn + Monopole: controlled directivity")
 
     // --- 100 Hz: well below horn_control_freq → nearly omnidirectional ---
     double blend_100 = std::pow(100.0 / f_ctrl, 2.0) / (1.0 + std::pow(100.0 / f_ctrl, 2.0));
-    double on_axis_100 = spk[0].e_theta_re(9, 18, 0);
-    double side_100 = spk[0].e_theta_re(9, 27, 0);
+    double on_axis_100 = spk[0].e_theta(9, 18, 0).real();
+    double side_100 = spk[0].e_theta(9, 27, 0).real();
 
     // At side: D = (1-blend) + blend*0 = (1-blend), so ratio = (1-blend)
     double expected_side_ratio = 1.0 - blend_100;
@@ -333,9 +333,9 @@ TEST_CASE("Speaker - Horn + Monopole: controlled directivity")
 
     // --- 5000 Hz: well above horn_control_freq → controlled directivity ---
     double blend_5k = std::pow(5000.0 / f_ctrl, 2.0) / (1.0 + std::pow(5000.0 / f_ctrl, 2.0));
-    double on_axis_5k = spk[1].e_theta_re(9, 18, 0);
-    double side_5k = spk[1].e_theta_re(9, 27, 0);
-    double rear_5k = spk[1].e_theta_re(9, 36, 0);
+    double on_axis_5k = spk[1].e_theta(9, 18, 0).real();
+    double side_5k = spk[1].e_theta(9, 27, 0).real();
+    double rear_5k = spk[1].e_theta(9, 36, 0).real();
 
     // Side and rear should be very low at high freq (horn D_h=0 for az>=90°)
     double expected_side_5k = (1.0 - blend_5k); // Only the omni residual
@@ -358,15 +358,15 @@ TEST_CASE("Speaker - Horn coverage angles check")
                                                       "monopole", 90.0, 60.0, 500.0, 0.15, 0.25, freqs, 10.0);
     REQUIRE(spk.size() == 1);
 
-    double on_axis = spk[0].e_theta_re(9, 18, 0);
+    double on_axis = spk[0].e_theta(9, 18, 0).real();
 
     // At az=40° (ia=22), el=0°: inside half-angle (45°) → amplitude > 0.5 of on-axis
-    double at_40deg = spk[0].e_theta_re(9, 22, 0);
+    double at_40deg = spk[0].e_theta(9, 22, 0).real();
     double amp_ratio_40 = at_40deg / on_axis;
     CHECK(amp_ratio_40 > 0.5);
 
     // At az=50° (ia=23), el=0°: outside half-angle → amplitude < 0.5 of on-axis
-    double at_50deg = spk[0].e_theta_re(9, 23, 0);
+    double at_50deg = spk[0].e_theta(9, 23, 0).real();
     double amp_ratio_50 = at_50deg / on_axis;
     CHECK(amp_ratio_50 < 0.5);
 }
@@ -392,7 +392,7 @@ TEST_CASE("Speaker - Horn auto-derivation of parameters")
                                                                "monopole", v, v, v, 0.15, 0.25, freqs, 10.0);
         REQUIRE(spk_auto.size() == 2);
         for (arma::uword i = 0; i < 2; ++i)
-            CHECK(arma::approx_equal(spk_auto[i].e_theta_re, spk_explicit[i].e_theta_re, "absdiff", 1e-10));
+            CHECK(arma::approx_equal(arma::real(spk_auto[i].e_theta), arma::real(spk_explicit[i].e_theta), "absdiff", 1e-10));
     }
 }
 
@@ -406,9 +406,9 @@ TEST_CASE("Speaker - Frequency response: -3 dB at cutoff frequencies")
     REQUIRE(spk.size() == 3);
 
     // On-axis values (all grid points are equal for omni+monopole)
-    double val_at_80 = spk[0].e_theta_re(9, 18, 0);
-    double val_at_1k = spk[1].e_theta_re(9, 18, 0);
-    double val_at_12k = spk[2].e_theta_re(9, 18, 0);
+    double val_at_80 = spk[0].e_theta(9, 18, 0).real();
+    double val_at_1k = spk[1].e_theta(9, 18, 0).real();
+    double val_at_12k = spk[2].e_theta(9, 18, 0).real();
 
     // Passband (1000 Hz) should be near 1.0
     CHECK(std::abs(val_at_1k - 1.0) < 0.001);
@@ -429,8 +429,8 @@ TEST_CASE("Speaker - Frequency response: rolloff slope")
                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
     REQUIRE(spk.size() == 2);
 
-    double val_at_40 = spk[0].e_theta_re(9, 18, 0);
-    double val_at_1k = spk[1].e_theta_re(9, 18, 0);
+    double val_at_40 = spk[0].e_theta(9, 18, 0).real();
+    double val_at_1k = spk[1].e_theta(9, 18, 0).real();
 
     double expected_ratio = 1.0 / std::sqrt(1.0 + std::pow(2.0, 4.0)); // 1/sqrt(17)
     CHECK(std::abs(val_at_40 / val_at_1k - expected_ratio) < 0.001);
@@ -446,9 +446,9 @@ TEST_CASE("Speaker - Frequency response: different rolloff slopes")
                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
     REQUIRE(spk.size() == 3);
 
-    double val_40 = spk[0].e_theta_re(9, 18, 0);
-    double val_80 = spk[1].e_theta_re(9, 18, 0);
-    double val_1k = spk[2].e_theta_re(9, 18, 0);
+    double val_40 = spk[0].e_theta(9, 18, 0).real();
+    double val_80 = spk[1].e_theta(9, 18, 0).real();
+    double val_1k = spk[2].e_theta(9, 18, 0).real();
 
     // -3dB at cutoff still holds
     CHECK(std::abs(val_80 / val_1k - 1.0 / std::sqrt(2.0)) < 0.001);
@@ -473,8 +473,8 @@ TEST_CASE("Speaker - Sensitivity scaling")
     REQUIRE(spk_85.size() == 1);
     REQUIRE(spk_95.size() == 1);
 
-    double val_85 = spk_85[0].e_theta_re(9, 18, 0);
-    double val_95 = spk_95[0].e_theta_re(9, 18, 0);
+    double val_85 = spk_85[0].e_theta(9, 18, 0).real();
+    double val_95 = spk_95[0].e_theta(9, 18, 0).real();
 
     CHECK(std::abs(val_85 - 1.0) < 0.001);
     CHECK(std::abs(val_95 - std::sqrt(10.0)) < 0.001);
@@ -489,9 +489,9 @@ TEST_CASE("Speaker - Piston + Dipole combined")
                                                       "dipole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
     REQUIRE(spk.size() == 1);
 
-    double on_axis = spk[0].e_theta_re(9, 18, 0);
-    double side = spk[0].e_theta_re(9, 27, 0);
-    double rear = spk[0].e_theta_re(9, 36, 0);
+    double on_axis = spk[0].e_theta(9, 18, 0).real();
+    double side = spk[0].e_theta(9, 27, 0).real();
+    double rear = spk[0].e_theta(9, 36, 0).real();
 
     // On-axis should be positive and maximum
     CHECK(on_axis > 0.0);
@@ -511,8 +511,8 @@ TEST_CASE("Speaker - Piston + Cardioid combined")
                                                       "cardioid", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
     REQUIRE(spk.size() == 1);
 
-    double on_axis = spk[0].e_theta_re(9, 18, 0);
-    double rear = spk[0].e_theta_re(9, 36, 0);
+    double on_axis = spk[0].e_theta(9, 18, 0).real();
+    double rear = spk[0].e_theta(9, 36, 0).real();
 
     // On-axis: piston=1, cardioid=1 → positive
     CHECK(on_axis > 0.0);
@@ -521,9 +521,9 @@ TEST_CASE("Speaker - Piston + Cardioid combined")
     CHECK(std::abs(rear) < 1e-10);
 
     // The cardioid adds no phase flip; the sign follows the piston: ka = 4.58, first null at 56.8 deg
-    CHECK(spk[0].e_theta_re(9, 22, 0) > 0.0); // 40 deg, main lobe
-    CHECK(spk[0].e_theta_re(9, 25, 0) < 0.0); // 70 deg, first side lobe
-    CHECK(spk[0].e_theta_re(9, 27, 0) < 0.0); // 90 deg, first side lobe
+    CHECK(spk[0].e_theta(9, 22, 0).real() > 0.0); // 40 deg, main lobe
+    CHECK(spk[0].e_theta(9, 25, 0).real() < 0.0); // 70 deg, first side lobe
+    CHECK(spk[0].e_theta(9, 27, 0).real() < 0.0); // 90 deg, first side lobe
 }
 
 TEST_CASE("Speaker - Horn + Cardioid combined")
@@ -533,8 +533,8 @@ TEST_CASE("Speaker - Horn + Cardioid combined")
                                                       "cardioid", 90.0, 60.0, 500.0, 0.15, 0.25, freqs, 10.0);
     REQUIRE(spk.size() == 1);
 
-    double on_axis = spk[0].e_theta_re(9, 18, 0);
-    double rear = spk[0].e_theta_re(9, 36, 0);
+    double on_axis = spk[0].e_theta(9, 18, 0).real();
+    double rear = spk[0].e_theta(9, 36, 0).real();
 
     // On-axis should be positive
     CHECK(on_axis > 0.0);
@@ -543,7 +543,7 @@ TEST_CASE("Speaker - Horn + Cardioid combined")
     CHECK(std::abs(rear) < 1e-10);
 
     // No negative values
-    CHECK(spk[0].e_theta_re.min() >= -1e-10);
+    CHECK(arma::cube(arma::real(spk[0].e_theta)).min() >= -1e-10);
 }
 
 TEST_CASE("Speaker - Horn + Hemisphere combined")
@@ -553,9 +553,9 @@ TEST_CASE("Speaker - Horn + Hemisphere combined")
                                                       "hemisphere", 90.0, 60.0, 500.0, 0.15, 0.25, freqs, 10.0);
     REQUIRE(spk.size() == 1);
 
-    double on_axis = spk[0].e_theta_re(9, 18, 0);
-    double side = spk[0].e_theta_re(9, 27, 0);
-    double rear = spk[0].e_theta_re(9, 36, 0);
+    double on_axis = spk[0].e_theta(9, 18, 0).real();
+    double side = spk[0].e_theta(9, 27, 0).real();
+    double rear = spk[0].e_theta(9, 36, 0).real();
 
     // On-axis should be the largest value
     CHECK(on_axis > side);
@@ -566,7 +566,7 @@ TEST_CASE("Speaker - Horn + Hemisphere combined")
     CHECK(rear < on_axis * 0.1);
 
     // No negative values
-    CHECK(spk[0].e_theta_re.min() >= -1e-10);
+    CHECK(arma::cube(arma::real(spk[0].e_theta)).min() >= -1e-10);
 }
 
 TEST_CASE("Speaker - All 12 driver x radiation combinations produce valid output")
@@ -595,12 +595,12 @@ TEST_CASE("Speaker - All 12 driver x radiation combinations produce valid output
                 CHECK(spk[i].name == "speaker_" + drv);
 
                 // On-axis should be positive for all combinations
-                double on_axis = spk[i].e_theta_re(9, 18, 0);
+                double on_axis = spk[i].e_theta(9, 18, 0).real();
                 CHECK(on_axis > 0.0);
 
                 // Pattern should contain no NaN or Inf
-                CHECK(spk[i].e_theta_re.is_finite());
-                CHECK(spk[i].e_theta_im.is_finite());
+                CHECK(spk[i].e_theta.is_finite());
+                CHECK(spk[i].e_theta.is_finite());
             }
         }
     }
@@ -616,23 +616,23 @@ TEST_CASE("Speaker - Piston rotational symmetry")
 
     // Points at the same off-axis angle should have the same value
     // az=90°, el=0° and az=0°, el=90° both give 90° off-axis from +x
-    double at_az90 = spk[0].e_theta_re(9, 27, 0);  // az=90, el=0
-    double at_el90 = spk[0].e_theta_re(18, 18, 0); // az=0, el=90
+    double at_az90 = spk[0].e_theta(9, 27, 0).real();  // az=90, el=0
+    double at_el90 = spk[0].e_theta(18, 18, 0).real(); // az=0, el=90
     CHECK(std::abs(at_az90 - at_el90) < 1e-6);
 
     // az=-90°, el=0° should also match
-    double at_az_neg90 = spk[0].e_theta_re(9, 9, 0);
+    double at_az_neg90 = spk[0].e_theta(9, 9, 0).real();
     CHECK(std::abs(at_az90 - at_az_neg90) < 1e-6);
 
     // az=0°, el=-90° should also match
-    double at_el_neg90 = spk[0].e_theta_re(0, 18, 0);
+    double at_el_neg90 = spk[0].e_theta(0, 18, 0).real();
     CHECK(std::abs(at_az90 - at_el_neg90) < 1e-6);
 
     // Check at 30° off-axis in two different directions
     // az=30° (ia=21), el=0° (ie=9): cos_off = cos(0)*cos(30°) = 0.866
     // az=0° (ia=18), el=30° (ie=12): cos_off = cos(30°)*cos(0°) = 0.866
-    double at_az30 = spk[0].e_theta_re(9, 21, 0);
-    double at_el30 = spk[0].e_theta_re(12, 18, 0);
+    double at_az30 = spk[0].e_theta(9, 21, 0).real();
+    double at_el30 = spk[0].e_theta(12, 18, 0).real();
     CHECK(std::abs(at_az30 - at_el30) < 1e-6);
 }
 
@@ -750,10 +750,8 @@ TEST_CASE("Speaker - is_valid_multi: mismatched elevation grid size fails")
     // Resize elevation grid to a different size (also resize pattern data to keep individual validity)
     arma::uword new_n_el = 10;
     bad.elevation_grid = arma::linspace<arma::vec>(-arma::datum::pi * 0.5, arma::datum::pi * 0.5, new_n_el);
-    bad.e_theta_re.zeros(new_n_el, bad.n_azimuth(), 1);
-    bad.e_theta_im.zeros(new_n_el, bad.n_azimuth(), 1);
-    bad.e_phi_re.zeros(new_n_el, bad.n_azimuth(), 1);
-    bad.e_phi_im.zeros(new_n_el, bad.n_azimuth(), 1);
+    bad.e_theta.zeros(new_n_el, bad.n_azimuth(), 1);
+    bad.e_phi.zeros(new_n_el, bad.n_azimuth(), 1);
     vec.push_back(bad);
 
     std::string err = quadriga_lib::is_valid(vec);
@@ -805,13 +803,10 @@ TEST_CASE("Speaker - is_valid_multi: mismatched element count fails")
     quadriga_lib::arrayant<double> two_elem = spk[0];
     arma::uword n_el = two_elem.n_elevation();
     arma::uword n_az = two_elem.n_azimuth();
-    two_elem.e_theta_re = arma::join_slices(two_elem.e_theta_re, two_elem.e_theta_re);
-    two_elem.e_theta_im = arma::join_slices(two_elem.e_theta_im, two_elem.e_theta_im);
-    two_elem.e_phi_re = arma::join_slices(two_elem.e_phi_re, two_elem.e_phi_re);
-    two_elem.e_phi_im = arma::join_slices(two_elem.e_phi_im, two_elem.e_phi_im);
+    two_elem.e_theta = arma::join_slices(two_elem.e_theta, two_elem.e_theta);
+    two_elem.e_phi = arma::join_slices(two_elem.e_phi, two_elem.e_phi);
     two_elem.element_pos.zeros(3, 2);
-    two_elem.port_weights_re.ones(2, 1);
-    two_elem.port_weights_im.zeros(2, 1);
+    two_elem.port_weights.ones(2, 1);
 
     std::vector<quadriga_lib::arrayant<double>> vec;
     vec.push_back(spk[0]);
@@ -845,8 +840,7 @@ TEST_CASE("Speaker - is_valid_multi: mismatched coupling shape fails")
                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
 
     // Change coupling to have 2 columns (2 ports) in entry 1
-    spk[1].port_weights_re.ones(1, 2);
-    spk[1].port_weights_im.zeros(1, 2);
+    spk[1].port_weights.ones(1, 2);
 
     std::string err = quadriga_lib::is_valid(spk);
     CHECK(!err.empty());
@@ -861,7 +855,7 @@ TEST_CASE("Speaker - is_valid_multi: invalid individual entry caught")
                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
 
     // Corrupt entry 1: clear the pattern data
-    spk[1].e_theta_re.reset();
+    spk[1].e_theta.reset();
 
     std::string err = quadriga_lib::is_valid(spk);
     CHECK(!err.empty());
@@ -875,7 +869,7 @@ TEST_CASE("Speaker - is_valid_multi: invalid first entry caught")
                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
 
     // Corrupt entry 0
-    spk[0].e_theta_re.reset();
+    spk[0].e_theta.reset();
 
     std::string err = quadriga_lib::is_valid(spk);
     CHECK(!err.empty());
@@ -907,7 +901,7 @@ TEST_CASE("Speaker - is_valid_multi: different pattern values are allowed")
                                                       "hemisphere", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
 
     // Patterns should actually differ (piston beams more at higher freq)
-    CHECK(!arma::approx_equal(spk[0].e_theta_re, spk[1].e_theta_re, "absdiff", 1e-3));
+    CHECK(!arma::approx_equal(arma::real(spk[0].e_theta), arma::real(spk[1].e_theta), "absdiff", 1e-3));
 
     // But multi-validation should still pass
     std::string err = quadriga_lib::is_valid(spk);
@@ -1062,12 +1056,12 @@ TEST_CASE("Speaker - join_arrays vector: pattern data preserved")
     auto combined = quadriga_lib::join_arrays(drv1, drv2);
 
     // Element 0 pattern should match drv1
-    CHECK(arma::approx_equal(combined[0].e_theta_re.slice(0), drv1[0].e_theta_re.slice(0), "absdiff", 1e-12));
-    CHECK(arma::approx_equal(combined[0].e_theta_im.slice(0), drv1[0].e_theta_im.slice(0), "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::real(combined[0].e_theta.slice(0)), arma::real(drv1[0].e_theta.slice(0)), "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::imag(combined[0].e_theta.slice(0)), arma::imag(drv1[0].e_theta.slice(0)), "absdiff", 1e-12));
 
     // Element 1 pattern should match drv2
-    CHECK(arma::approx_equal(combined[0].e_theta_re.slice(1), drv2[0].e_theta_re.slice(0), "absdiff", 1e-12));
-    CHECK(arma::approx_equal(combined[0].e_theta_im.slice(1), drv2[0].e_theta_im.slice(0), "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::real(combined[0].e_theta.slice(1)), arma::real(drv2[0].e_theta.slice(0)), "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::imag(combined[0].e_theta.slice(1)), arma::imag(drv2[0].e_theta.slice(0)), "absdiff", 1e-12));
 }
 
 TEST_CASE("Speaker - join_arrays vector: element positions preserved")
@@ -1102,12 +1096,12 @@ TEST_CASE("Speaker - join_arrays vector: block-diagonal coupling matrix")
     auto combined = quadriga_lib::join_arrays(drv1, drv2);
 
     // Coupling should be 2x2 identity (block-diagonal of two 1x1 ones)
-    REQUIRE(combined[0].port_weights_re.n_rows == 2);
-    REQUIRE(combined[0].port_weights_re.n_cols == 2);
-    CHECK(std::abs(combined[0].port_weights_re(0, 0) - 1.0) < 1e-12);
-    CHECK(std::abs(combined[0].port_weights_re(0, 1)) < 1e-12);
-    CHECK(std::abs(combined[0].port_weights_re(1, 0)) < 1e-12);
-    CHECK(std::abs(combined[0].port_weights_re(1, 1) - 1.0) < 1e-12);
+    REQUIRE(combined[0].port_weights.n_rows == 2);
+    REQUIRE(combined[0].port_weights.n_cols == 2);
+    CHECK(std::abs(combined[0].port_weights(0, 0).real() - 1.0) < 1e-12);
+    CHECK(std::abs(combined[0].port_weights(0, 1).real()) < 1e-12);
+    CHECK(std::abs(combined[0].port_weights(1, 0).real()) < 1e-12);
+    CHECK(std::abs(combined[0].port_weights(1, 1).real() - 1.0) < 1e-12);
 }
 
 TEST_CASE("Speaker - join_arrays vector: output passes is_valid (vector)")
@@ -1145,11 +1139,11 @@ TEST_CASE("Speaker - join_arrays vector: three-driver chained concatenation")
     }
 
     // Coupling should be 3x3 identity
-    CHECK(std::abs(three_way[0].port_weights_re(0, 0) - 1.0) < 1e-12);
-    CHECK(std::abs(three_way[0].port_weights_re(1, 1) - 1.0) < 1e-12);
-    CHECK(std::abs(three_way[0].port_weights_re(2, 2) - 1.0) < 1e-12);
-    CHECK(std::abs(three_way[0].port_weights_re(0, 2)) < 1e-12);
-    CHECK(std::abs(three_way[0].port_weights_re(2, 0)) < 1e-12);
+    CHECK(std::abs(three_way[0].port_weights(0, 0).real() - 1.0) < 1e-12);
+    CHECK(std::abs(three_way[0].port_weights(1, 1).real() - 1.0) < 1e-12);
+    CHECK(std::abs(three_way[0].port_weights(2, 2).real() - 1.0) < 1e-12);
+    CHECK(std::abs(three_way[0].port_weights(0, 2).real()) < 1e-12);
+    CHECK(std::abs(three_way[0].port_weights(2, 0).real()) < 1e-12);
 
     std::string err = quadriga_lib::is_valid(three_way);
     CHECK(err.empty());
@@ -1241,13 +1235,13 @@ TEST_CASE("Speaker - join_arrays vector: documentation example 2-way speaker")
     CHECK(std::abs(speaker_2way[0].element_pos(2, 1) - 0.12) < 1e-12); // tweeter z = 0.12
 
     // Crossover behavior: at 100 Hz, woofer dominates (tweeter below its passband)
-    double woofer_100 = speaker_2way[0].e_theta_re(9, 18, 0);  // Woofer on-axis at 100 Hz
-    double tweeter_100 = speaker_2way[0].e_theta_re(9, 18, 1); // Tweeter on-axis at 100 Hz
+    double woofer_100 = speaker_2way[0].e_theta(9, 18, 0).real();  // Woofer on-axis at 100 Hz
+    double tweeter_100 = speaker_2way[0].e_theta(9, 18, 1).real(); // Tweeter on-axis at 100 Hz
     CHECK(woofer_100 > tweeter_100 * 10.0);                    // Woofer >> tweeter at 100 Hz
 
     // At 10000 Hz, tweeter dominates (woofer above its passband)
-    double woofer_10k = speaker_2way[6].e_theta_re(9, 18, 0);
-    double tweeter_10k = speaker_2way[6].e_theta_re(9, 18, 1);
+    double woofer_10k = speaker_2way[6].e_theta(9, 18, 0).real();
+    double tweeter_10k = speaker_2way[6].e_theta(9, 18, 1).real();
     CHECK(tweeter_10k > woofer_10k * 2.0); // Tweeter >> woofer at 10 kHz
 
     std::string err = quadriga_lib::is_valid(speaker_2way);
@@ -1272,10 +1266,10 @@ TEST_CASE("Speaker - copy_element_multi: single destination")
         CHECK(spk[i].n_ports() == 2);
 
         // Pattern data should be identical
-        CHECK(arma::approx_equal(spk[i].e_theta_re.slice(0), spk[i].e_theta_re.slice(1), "absdiff", 1e-12));
-        CHECK(arma::approx_equal(spk[i].e_theta_im.slice(0), spk[i].e_theta_im.slice(1), "absdiff", 1e-12));
-        CHECK(arma::approx_equal(spk[i].e_phi_re.slice(0), spk[i].e_phi_re.slice(1), "absdiff", 1e-12));
-        CHECK(arma::approx_equal(spk[i].e_phi_im.slice(0), spk[i].e_phi_im.slice(1), "absdiff", 1e-12));
+        CHECK(arma::approx_equal(arma::real(spk[i].e_theta.slice(0)), arma::real(spk[i].e_theta.slice(1)), "absdiff", 1e-12));
+        CHECK(arma::approx_equal(arma::imag(spk[i].e_theta.slice(0)), arma::imag(spk[i].e_theta.slice(1)), "absdiff", 1e-12));
+        CHECK(arma::approx_equal(arma::real(spk[i].e_phi.slice(0)), arma::real(spk[i].e_phi.slice(1)), "absdiff", 1e-12));
+        CHECK(arma::approx_equal(arma::imag(spk[i].e_phi.slice(0)), arma::imag(spk[i].e_phi.slice(1)), "absdiff", 1e-12));
 
         // Element positions should be identical
         CHECK(arma::approx_equal(spk[i].element_pos.col(0), spk[i].element_pos.col(1), "absdiff", 1e-12));
@@ -1297,7 +1291,7 @@ TEST_CASE("Speaker - copy_element_multi: multiple destinations")
 
     // All 4 elements should have identical patterns
     for (arma::uword e = 1; e < 4; ++e)
-        CHECK(arma::approx_equal(spk[0].e_theta_re.slice(0), spk[0].e_theta_re.slice(e), "absdiff", 1e-12));
+        CHECK(arma::approx_equal(arma::real(spk[0].e_theta.slice(0)), arma::real(spk[0].e_theta.slice(e)), "absdiff", 1e-12));
 }
 
 TEST_CASE("Speaker - copy_element_multi: coupling matrix structure after enlargement")
@@ -1307,24 +1301,24 @@ TEST_CASE("Speaker - copy_element_multi: coupling matrix structure after enlarge
                                                       "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
 
     // Original: 1 element, 1 port, coupling = [1]
-    REQUIRE(spk[0].port_weights_re.n_rows == 1);
-    REQUIRE(spk[0].port_weights_re.n_cols == 1);
+    REQUIRE(spk[0].port_weights.n_rows == 1);
+    REQUIRE(spk[0].port_weights.n_cols == 1);
 
     arma::uvec dest = {1, 2};
     quadriga_lib::copy_element(spk, 0, dest);
 
     // After: 3 elements, 3 ports (original port + 2 new ones)
-    REQUIRE(spk[0].port_weights_re.n_rows == 3);
-    REQUIRE(spk[0].port_weights_re.n_cols == 3);
+    REQUIRE(spk[0].port_weights.n_rows == 3);
+    REQUIRE(spk[0].port_weights.n_cols == 3);
 
     // Should be identity-like: diagonal = 1, off-diagonal = 0
-    CHECK(std::abs(spk[0].port_weights_re(0, 0) - 1.0) < 1e-12);
-    CHECK(std::abs(spk[0].port_weights_re(1, 1) - 1.0) < 1e-12);
-    CHECK(std::abs(spk[0].port_weights_re(2, 2) - 1.0) < 1e-12);
-    CHECK(std::abs(spk[0].port_weights_re(0, 1)) < 1e-12);
-    CHECK(std::abs(spk[0].port_weights_re(1, 0)) < 1e-12);
-    CHECK(std::abs(spk[0].port_weights_re(0, 2)) < 1e-12);
-    CHECK(std::abs(spk[0].port_weights_re(2, 0)) < 1e-12);
+    CHECK(std::abs(spk[0].port_weights(0, 0).real() - 1.0) < 1e-12);
+    CHECK(std::abs(spk[0].port_weights(1, 1).real() - 1.0) < 1e-12);
+    CHECK(std::abs(spk[0].port_weights(2, 2).real() - 1.0) < 1e-12);
+    CHECK(std::abs(spk[0].port_weights(0, 1).real()) < 1e-12);
+    CHECK(std::abs(spk[0].port_weights(1, 0).real()) < 1e-12);
+    CHECK(std::abs(spk[0].port_weights(0, 2).real()) < 1e-12);
+    CHECK(std::abs(spk[0].port_weights(2, 0).real()) < 1e-12);
 }
 
 TEST_CASE("Speaker - copy_element_multi: consistent across frequencies")
@@ -1345,7 +1339,7 @@ TEST_CASE("Speaker - copy_element_multi: consistent across frequencies")
     // Patterns differ between frequencies (piston beams more at high freq)
     // but within each frequency, element 0 and 1 are identical
     for (size_t i = 0; i < spk.size(); ++i)
-        CHECK(arma::approx_equal(spk[i].e_theta_re.slice(0), spk[i].e_theta_re.slice(1), "absdiff", 1e-12));
+        CHECK(arma::approx_equal(arma::real(spk[i].e_theta.slice(0)), arma::real(spk[i].e_theta.slice(1)), "absdiff", 1e-12));
 }
 
 TEST_CASE("Speaker - copy_element_multi: overwrite existing element")
@@ -1360,13 +1354,13 @@ TEST_CASE("Speaker - copy_element_multi: overwrite existing element")
     REQUIRE(spk[0].n_elements() == 2);
 
     // Element 0 (piston) and element 1 (omni) should differ
-    CHECK(!arma::approx_equal(spk[0].e_theta_re.slice(0), spk[0].e_theta_re.slice(1), "absdiff", 1e-3));
+    CHECK(!arma::approx_equal(arma::real(spk[0].e_theta.slice(0)), arma::real(spk[0].e_theta.slice(1)), "absdiff", 1e-3));
 
     // Overwrite element 1 with element 0
     quadriga_lib::copy_element(spk, 0, {1});
 
     // Now they should be identical
-    CHECK(arma::approx_equal(spk[0].e_theta_re.slice(0), spk[0].e_theta_re.slice(1), "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::real(spk[0].e_theta.slice(0)), arma::real(spk[0].e_theta.slice(1)), "absdiff", 1e-12));
 }
 
 TEST_CASE("Speaker - copy_element_multi: valid after operation")
@@ -1422,7 +1416,7 @@ TEST_CASE("Speaker - copy_element_multi: float template")
     quadriga_lib::copy_element(spk, 0, {1});
 
     CHECK(spk[0].n_elements() == 2);
-    CHECK(arma::approx_equal(spk[0].e_theta_re.slice(0), spk[0].e_theta_re.slice(1), "absdiff", 1e-6f));
+    CHECK(arma::approx_equal(arma::real(spk[0].e_theta.slice(0)), arma::real(spk[0].e_theta.slice(1)), "absdiff", 1e-6f));
 }
 
 TEST_CASE("Speaker - copy_element_multi: set positions after copy")
@@ -1488,7 +1482,7 @@ TEST_CASE("Speaker - copy_element_multi: documentation example line array")
 
         // All elements have the same pattern (copied from element 0)
         for (arma::uword e = 1; e < 4; ++e)
-            CHECK(arma::approx_equal(driver[i].e_theta_re.slice(0), driver[i].e_theta_re.slice(e), "absdiff", 1e-12));
+            CHECK(arma::approx_equal(arma::real(driver[i].e_theta.slice(0)), arma::real(driver[i].e_theta.slice(e)), "absdiff", 1e-12));
     }
 
     std::string err = quadriga_lib::is_valid(driver);
@@ -1518,15 +1512,15 @@ TEST_CASE("Speaker - rotate_pattern_multi: z-rotation shifts on-axis direction")
     auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
                                                        "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
 
-    double on_axis_before = spk[0].e_theta_re(9, 18, 0); // az=0, el=0 → +x
-    double side_before = spk[0].e_theta_re(9, 27, 0);     // az=90, el=0 → +y
+    double on_axis_before = spk[0].e_theta(9, 18, 0).real(); // az=0, el=0 → +x
+    double side_before = spk[0].e_theta(9, 27, 0).real();     // az=90, el=0 → +y
     CHECK(on_axis_before > side_before);                    // Piston beams forward
 
     qd_rotate_multi(spk, 0.0, 0.0, arma::datum::pi / 2.0, 1);
 
     // After 90° z-rotation: peak should now be at az=90° (+y)
-    double at_x_after = spk[0].e_theta_re(9, 18, 0);  // az=0
-    double at_y_after = spk[0].e_theta_re(9, 27, 0);   // az=90
+    double at_x_after = spk[0].e_theta(9, 18, 0).real();  // az=0
+    double at_y_after = spk[0].e_theta(9, 27, 0).real();   // az=90
     CHECK(at_y_after > at_x_after);
 
     // The new peak at az=90° should match the original on-axis value
@@ -1542,16 +1536,16 @@ TEST_CASE("Speaker - rotate_pattern_multi: 360° rotation is identity")
     std::vector<arma::cube> orig_theta_re, orig_theta_im;
     for (size_t i = 0; i < spk.size(); ++i)
     {
-        orig_theta_re.push_back(spk[i].e_theta_re);
-        orig_theta_im.push_back(spk[i].e_theta_im);
+        orig_theta_re.push_back(arma::real(spk[i].e_theta));
+        orig_theta_im.push_back(arma::imag(spk[i].e_theta));
     }
 
     qd_rotate_multi(spk, 0.0, 0.0, 2.0 * arma::datum::pi, 1);
 
     for (size_t i = 0; i < spk.size(); ++i)
     {
-        CHECK(arma::approx_equal(spk[i].e_theta_re, orig_theta_re[i], "absdiff", 0.01));
-        CHECK(arma::approx_equal(spk[i].e_theta_im, orig_theta_im[i], "absdiff", 0.01));
+        CHECK(arma::approx_equal(arma::real(spk[i].e_theta), orig_theta_re[i], "absdiff", 0.01));
+        CHECK(arma::approx_equal(arma::imag(spk[i].e_theta), orig_theta_im[i], "absdiff", 0.01));
     }
 }
 
@@ -1607,8 +1601,8 @@ TEST_CASE("Speaker - rotate_pattern_multi: usage 0 pattern+polarization")
     // Usage 1 rotates only pattern
     qd_rotate_multi(spk1, 0.0, 0.0, arma::datum::pi / 4.0, 1);
 
-    // e_theta_re should be identical (same pattern rotation)
-    CHECK(arma::approx_equal(spk0[0].e_theta_re, spk1[0].e_theta_re, "absdiff", 0.01));
+    // real(e_theta) should be identical (same pattern rotation)
+    CHECK(arma::approx_equal(arma::real(spk0[0].e_theta), arma::real(spk1[0].e_theta), "absdiff", 0.01));
 
     // e_phi is not compared: usage 0 also rotates the polarization, which may mix theta into phi
 }
@@ -1619,7 +1613,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: usage 2 polarization only")
     auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
                                                        "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
 
-    arma::cube theta_orig = spk[0].e_theta_re;
+    arma::cube theta_orig = arma::real(spk[0].e_theta);
 
     // Usage 2: only polarization, pattern should be unchanged
     // For a purely theta-polarized source, rotating polarization redistributes energy
@@ -1628,8 +1622,8 @@ TEST_CASE("Speaker - rotate_pattern_multi: usage 2 polarization only")
 
     // Check that total power at each grid point is preserved
     arma::cube power_orig = theta_orig % theta_orig;
-    arma::cube power_after = spk[0].e_theta_re % spk[0].e_theta_re +
-                             spk[0].e_phi_re % spk[0].e_phi_re;
+    arma::cube power_after = arma::real(spk[0].e_theta) % arma::real(spk[0].e_theta) +
+                             arma::real(spk[0].e_phi) % arma::real(spk[0].e_phi);
 
     CHECK(arma::approx_equal(power_orig.slice(0), power_after.slice(0), "absdiff", 1e-6));
 }
@@ -1643,18 +1637,18 @@ TEST_CASE("Speaker - rotate_pattern_multi: selected elements only")
                                                         "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
     auto spk = quadriga_lib::join_arrays(drv1, drv2);
 
-    arma::mat elem0_before = spk[0].e_theta_re.slice(0);
-    arma::mat elem1_before = spk[0].e_theta_re.slice(1);
+    arma::mat elem0_before = arma::real(spk[0].e_theta.slice(0));
+    arma::mat elem1_before = arma::real(spk[0].e_theta.slice(1));
 
     // Rotate only element 1
     arma::uvec idx = {1};
     qd_rotate_multi(spk, 0.0, 0.0, arma::datum::pi / 2.0, 1, idx);
 
     // Element 0 should be unchanged
-    CHECK(arma::approx_equal(spk[0].e_theta_re.slice(0), elem0_before, "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::real(spk[0].e_theta.slice(0)), elem0_before, "absdiff", 1e-12));
 
     // Element 1 should be different
-    CHECK(!arma::approx_equal(spk[0].e_theta_re.slice(1), elem1_before, "absdiff", 0.01));
+    CHECK(!arma::approx_equal(arma::real(spk[0].e_theta.slice(1)), elem1_before, "absdiff", 0.01));
 }
 
 TEST_CASE("Speaker - rotate_pattern_multi: multiple selected elements")
@@ -1665,17 +1659,17 @@ TEST_CASE("Speaker - rotate_pattern_multi: multiple selected elements")
     quadriga_lib::copy_element(drv, 0, arma::uvec({1, 2}));
     REQUIRE(drv[0].n_elements() == 3);
 
-    arma::mat elem2_before = drv[0].e_theta_re.slice(2);
+    arma::mat elem2_before = arma::real(drv[0].e_theta.slice(2));
 
     // Rotate elements 0 and 1 but not 2
     arma::uvec idx = {0, 1};
     qd_rotate_multi(drv, 0.0, 0.0, arma::datum::pi / 2.0, 1, idx);
 
     // Element 2 should be unchanged
-    CHECK(arma::approx_equal(drv[0].e_theta_re.slice(2), elem2_before, "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::real(drv[0].e_theta.slice(2)), elem2_before, "absdiff", 1e-12));
 
     // Elements 0 and 1 should be identical to each other (both rotated the same way)
-    CHECK(arma::approx_equal(drv[0].e_theta_re.slice(0), drv[0].e_theta_re.slice(1), "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::real(drv[0].e_theta.slice(0)), arma::real(drv[0].e_theta.slice(1)), "absdiff", 1e-12));
 }
 
 TEST_CASE("Speaker - rotate_pattern_multi: omni pattern stays omni after rotation")
@@ -1684,13 +1678,13 @@ TEST_CASE("Speaker - rotate_pattern_multi: omni pattern stays omni after rotatio
     auto spk = quadriga_lib::generate_speaker<double>("omni", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0,
                                                        "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
 
-    double val_before = spk[0].e_theta_re(9, 18, 0);
+    double val_before = spk[0].e_theta(9, 18, 0).real();
 
     // Any rotation of an omnidirectional pattern should stay omnidirectional
     qd_rotate_multi(spk, arma::datum::pi / 6.0, arma::datum::pi / 4.0, arma::datum::pi / 3.0, 1);
 
-    double val_max = spk[0].e_theta_re.max();
-    double val_min = spk[0].e_theta_re.min();
+    double val_max = arma::cube(arma::real(spk[0].e_theta)).max();
+    double val_min = arma::cube(arma::real(spk[0].e_theta)).min();
     CHECK(std::abs(val_max - val_min) < 0.01);
     CHECK(std::abs(val_max - val_before) < 0.01);
 }
@@ -1702,13 +1696,13 @@ TEST_CASE("Speaker - rotate_pattern_multi: y-rotation tilts beam")
     auto spk = quadriga_lib::generate_speaker<double>("piston", 0.05, 80.0, 20000.0, 12.0, 12.0, 85.0,
                                                        "monopole", 0.0, 0.0, 0.0, 0.15, 0.25, freqs, 10.0);
 
-    double on_axis_before = spk[0].e_theta_re(9, 18, 0); // az=0, el=0
+    double on_axis_before = spk[0].e_theta(9, 18, 0).real(); // az=0, el=0
 
     qd_rotate_multi(spk, 0.0, arma::datum::pi / 2.0, 0.0, 1);
 
     // After tilt: peak should be near el=-90° (ie=0)
-    double at_bottom = spk[0].e_theta_re(0, 18, 0);  // az=0, el=-90°
-    double at_front = spk[0].e_theta_re(9, 18, 0);    // az=0, el=0
+    double at_bottom = spk[0].e_theta(0, 18, 0).real();  // az=0, el=-90°
+    double at_front = spk[0].e_theta(9, 18, 0).real();    // az=0, el=0
 
     CHECK(at_bottom > at_front);
     CHECK(std::abs(at_bottom - on_axis_before) < 0.05);
@@ -1744,9 +1738,9 @@ TEST_CASE("Speaker - rotate_pattern_multi: float template")
     auto spk = quadriga_lib::generate_speaker<float>("piston", 0.05f, 80.0f, 12000.0f, 12.0f, 12.0f, 85.0f,
                                                       "monopole", 0.0f, 0.0f, 0.0f, 0.15f, 0.25f, freqs, 10.0f);
 
-    float on_axis_before = spk[0].e_theta_re(9, 18, 0);
+    float on_axis_before = spk[0].e_theta(9, 18, 0).real();
     qd_rotate_multi(spk, 0.0, 0.0, arma::datum::pi / 2.0, 1);
-    float at_y_after = spk[0].e_theta_re(9, 27, 0);
+    float at_y_after = spk[0].e_theta(9, 27, 0).real();
 
     CHECK(std::abs(at_y_after - on_axis_before) < 0.05f);
 }
@@ -1763,7 +1757,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: valid after rotation")
     {
         std::string err = spk[i].is_valid();
         CHECK(err.empty());
-        CHECK(spk[i].e_theta_re.is_finite());
+        CHECK(spk[i].e_theta.is_finite());
     }
 
     std::string err = quadriga_lib::is_valid(spk);
@@ -1778,7 +1772,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: two opposite rotations cancel")
 
     std::vector<arma::cube> orig;
     for (size_t i = 0; i < spk.size(); ++i)
-        orig.push_back(spk[i].e_theta_re);
+        orig.push_back(arma::real(spk[i].e_theta));
 
     // Rotate then un-rotate
     qd_rotate_multi(spk, 0.0, 0.0, arma::datum::pi / 4.0, 1);
@@ -1786,7 +1780,7 @@ TEST_CASE("Speaker - rotate_pattern_multi: two opposite rotations cancel")
 
     // Should approximately recover original (interpolation introduces small errors)
     for (size_t i = 0; i < spk.size(); ++i)
-        CHECK(arma::approx_equal(spk[i].e_theta_re, orig[i], "absdiff", 0.05));
+        CHECK(arma::approx_equal(arma::real(spk[i].e_theta), orig[i], "absdiff", 0.05));
 }
 
 TEST_CASE("Speaker - rotate_pattern_multi: documentation example 2-way speaker")
@@ -1805,27 +1799,27 @@ TEST_CASE("Speaker - rotate_pattern_multi: documentation example 2-way speaker")
     REQUIRE(speaker[0].n_elements() == 2);
 
     // Save woofer pattern at 1 kHz before rotation
-    arma::mat woofer_1k_before = speaker[2].e_theta_re.slice(0);
+    arma::mat woofer_1k_before = arma::real(speaker[2].e_theta.slice(0));
 
     // Rotate entire speaker 30 degrees around the z-axis (heading)
     qd_rotate_multi(speaker, 0.0, 0.0, arma::datum::pi / 6.0, 1);
 
     // Both elements should have been rotated
-    CHECK(!arma::approx_equal(speaker[2].e_theta_re.slice(0), woofer_1k_before, "absdiff", 0.01));
+    CHECK(!arma::approx_equal(arma::real(speaker[2].e_theta.slice(0)), woofer_1k_before, "absdiff", 0.01));
 
     // Save tweeter pattern at 10 kHz before selective rotation
-    arma::mat tweeter_10k_before = speaker[4].e_theta_re.slice(1);
-    arma::mat woofer_10k_before = speaker[4].e_theta_re.slice(0);
+    arma::mat tweeter_10k_before = arma::real(speaker[4].e_theta.slice(1));
+    arma::mat woofer_10k_before = arma::real(speaker[4].e_theta.slice(0));
 
     // Tilt only the tweeter (element 1) upward by 10 degrees
     arma::uvec tweeter_idx = {1};
     qd_rotate_multi(speaker, 0.0, arma::datum::pi / 18.0, 0.0, 1, tweeter_idx);
 
     // Woofer (element 0) should be unchanged
-    CHECK(arma::approx_equal(speaker[4].e_theta_re.slice(0), woofer_10k_before, "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::real(speaker[4].e_theta.slice(0)), woofer_10k_before, "absdiff", 1e-12));
 
     // Tweeter (element 1) should have changed
-    CHECK(!arma::approx_equal(speaker[4].e_theta_re.slice(1), tweeter_10k_before, "absdiff", 0.01));
+    CHECK(!arma::approx_equal(arma::real(speaker[4].e_theta.slice(1)), tweeter_10k_before, "absdiff", 0.01));
 
     std::string err = quadriga_lib::is_valid(speaker);
     CHECK(err.empty());
@@ -1902,7 +1896,7 @@ TEST_CASE("Speaker - Non-finite and too fine inputs")
                 CHECK_THROWS_AS(call(i, v), std::invalid_argument);
     }
     // A sensitivity of 0 dB SPL is used as given: 85 dB below the unity amplitude of 85 dB SPL
-    const double a85 = arma::abs(call(3, 85.0)[0].e_theta_re).max(), a0 = arma::abs(call(3, 0.0)[0].e_theta_re).max();
+    const double a85 = arma::abs(arma::real(call(3, 85.0)[0].e_theta)).max(), a0 = arma::abs(arma::real(call(3, 0.0)[0].e_theta)).max();
     CHECK(std::abs(a0 / a85 - std::pow(10.0, -85.0 / 20.0)) < 1e-12);
     for (double v : {nan, inf, 0.0, -1.0})
     {
@@ -1943,9 +1937,9 @@ TEST_CASE("Speaker - Horn coverage must be below 180 degrees")
     CHECK_NOTHROW(call("horn", 179.0, 179.0));
 
     // NaN and values <= 0 select the defaults of 90 and 60 degrees
-    const arma::cube reference = call("horn", 90.0, 60.0)[0].e_theta_re;
+    const arma::cube reference = arma::real(call("horn", 90.0, 60.0)[0].e_theta);
     for (double v : {nan, 0.0, -200.0})
-        CHECK(arma::approx_equal(call("horn", v, v)[0].e_theta_re, reference, "absdiff", 1e-14));
+        CHECK(arma::approx_equal(arma::real(call("horn", v, v)[0].e_theta), reference, "absdiff", 1e-14));
 
     // Other drivers ignore the coverage
     for (const char *driver : {"piston", "omni"})

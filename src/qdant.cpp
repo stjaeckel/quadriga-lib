@@ -213,11 +213,10 @@ static std::string qd_qdant_update_tags(pugi::xml_node &node_arrayant, const std
 template <typename dtype> // float or double
 static std::string qd_qdant_read_entry(const pugi::xml_node &node_qdant, const std::string &pfx, const unsigned id,
                                        std::string *name,
-                                       arma::Cube<dtype> *e_theta_re, arma::Cube<dtype> *e_theta_im,
-                                       arma::Cube<dtype> *e_phi_re, arma::Cube<dtype> *e_phi_im,
+                                       arma::Cube<std::complex<dtype>> *e_theta, arma::Cube<std::complex<dtype>> *e_phi,
                                        arma::Col<dtype> *azimuth_grid, arma::Col<dtype> *elevation_grid,
                                        arma::Mat<dtype> *element_pos,
-                                       arma::Mat<dtype> *port_weights_re, arma::Mat<dtype> *port_weights_im,
+                                       arma::Mat<std::complex<dtype>> *port_weights,
                                        dtype *center_freq,
                                        qd_qdant_values_without_data *without_data,
                                        bool *input_error = nullptr)
@@ -391,15 +390,16 @@ static std::string qd_qdant_read_entry(const pugi::xml_node &node_qdant, const s
         *element_pos = arma::Mat<dtype>(3, n_elements, arma::fill::zeros);
 
     // Port weights
+    arma::Mat<dtype> port_weights_abs;
     if (has_port_weights)
-        *port_weights_re = arma::reshape(port_weights_abs_file, n_elements, n_ports);
+        port_weights_abs = arma::reshape(port_weights_abs_file, n_elements, n_ports);
     else
-        *port_weights_re = arma::Mat<dtype>(n_elements, n_elements, arma::fill::eye);
+        port_weights_abs = arma::Mat<dtype>(n_elements, n_elements, arma::fill::eye);
 
     node_name = pfx + "port_weights_phase";
     node = node_arrayant.child(node_name.c_str());
     if (node.empty())
-        *port_weights_im = arma::Mat<dtype>(n_elements, n_ports, arma::fill::zeros);
+        *port_weights = arma::Mat<std::complex<dtype>>(port_weights_abs, arma::Mat<dtype>(arma::size(port_weights_abs), arma::fill::zeros));
     else
     {
         arma::Col<dtype> tmp;
@@ -409,15 +409,12 @@ static std::string qd_qdant_read_entry(const pugi::xml_node &node_qdant, const s
         if (tmp.n_elem != n_elements * n_ports)
             return "Number of entries in 'port_weights_phase' must match number of entries in 'port_weights_abs'.";
         arma::Mat<dtype> tmp2 = arma::reshape(tmp, n_elements, n_ports);
-        *port_weights_im = *port_weights_re % sin(tmp2);
-        *port_weights_re = *port_weights_re % cos(tmp2);
+        *port_weights = arma::Mat<std::complex<dtype>>(port_weights_abs % cos(tmp2), port_weights_abs % sin(tmp2));
     }
 
     // Read the antenna pattern
-    *e_theta_re = arma::Cube<dtype>(n_elevation, n_azimuth, n_elements, arma::fill::zeros);
-    *e_theta_im = arma::Cube<dtype>(n_elevation, n_azimuth, n_elements, arma::fill::zeros);
-    *e_phi_re = arma::Cube<dtype>(n_elevation, n_azimuth, n_elements, arma::fill::zeros);
-    *e_phi_im = arma::Cube<dtype>(n_elevation, n_azimuth, n_elements, arma::fill::zeros);
+    *e_theta = arma::Cube<std::complex<dtype>>(n_elevation, n_azimuth, n_elements, arma::fill::zeros);
+    *e_phi = arma::Cube<std::complex<dtype>>(n_elevation, n_azimuth, n_elements, arma::fill::zeros);
 
     // Magnitudes are powers in dB; powers below the smallest normal number of dtype lose precision or become 0 in
     // sqrt(10^(0.1 * x)), and powers above the largest one overflow; these amplitudes are computed directly as
@@ -432,8 +429,7 @@ static std::string qd_qdant_read_entry(const pugi::xml_node &node_qdant, const s
             if (node.empty())
                 continue;
 
-            arma::Cube<dtype> *e_re = (c == 0) ? e_theta_re : e_phi_re;
-            arma::Cube<dtype> *e_im = (c == 0) ? e_theta_im : e_phi_im;
+            std::complex<dtype> *e_out = ((c == 0) ? e_theta : e_phi)->slice_memptr(el);
 
             // Convert magnitude to amplitude
             arma::Col<dtype> tmp;
@@ -464,14 +460,16 @@ static std::string qd_qdant_read_entry(const pugi::xml_node &node_qdant, const s
                 arma::Mat<dtype> I = arma::reshape(tmp, n_azimuth, n_elevation);
                 I = I.t() * deg2rad;
 
-                arma::Mat<dtype> tmp = R % arma::cos(I);
-                std::memcpy(e_re->slice_memptr(el), tmp.memptr(), tmp.n_elem * sizeof(dtype));
-
-                tmp = R % arma::sin(I);
-                std::memcpy(e_im->slice_memptr(el), tmp.memptr(), tmp.n_elem * sizeof(dtype));
+                const dtype *p_R = R.memptr(), *p_I = I.memptr();
+                for (arma::uword i = 0; i < R.n_elem; ++i)
+                    e_out[i] = std::complex<dtype>(p_R[i] * std::cos(p_I[i]), p_R[i] * std::sin(p_I[i]));
             }
             else
-                std::memcpy(e_re->slice_memptr(el), R.memptr(), R.n_elem * sizeof(dtype));
+            {
+                const dtype *p_R = R.memptr();
+                for (arma::uword i = 0; i < R.n_elem; ++i)
+                    e_out[i] = std::complex<dtype>(p_R[i], dtype(0.0));
+            }
         }
 
     return "";
@@ -720,11 +718,10 @@ static std::string qd_qdant_float_columns(const arma::Mat<dtype> &values)
 template <typename dtype> // float or double
 static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
                                     const std::string *name,
-                                    const arma::Cube<dtype> *e_theta_re, const arma::Cube<dtype> *e_theta_im,
-                                    const arma::Cube<dtype> *e_phi_re, const arma::Cube<dtype> *e_phi_im,
+                                    const arma::Cube<std::complex<dtype>> *e_theta, const arma::Cube<std::complex<dtype>> *e_phi,
                                     const arma::Col<dtype> *azimuth_grid, const arma::Col<dtype> *elevation_grid,
                                     const arma::Mat<dtype> *element_pos,
-                                    const arma::Mat<dtype> *port_weights_re, const arma::Mat<dtype> *port_weights_im,
+                                    const arma::Mat<std::complex<dtype>> *port_weights,
                                     const dtype *center_freq,
                                     const arma::Mat<unsigned> *layout,
                                     unsigned *id_in_file,
@@ -831,7 +828,7 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
     node_arrayant.append_child((pfx + "name").c_str()).text().set(name->c_str());
     node_arrayant.append_child((pfx + "center_freq").c_str()).text().set(*center_freq);
 
-    arma::uword NoElements = e_theta_re->n_slices;
+    arma::uword NoElements = e_theta->n_slices;
     if (NoElements > 1)
         node_arrayant.append_child((pfx + "n_elements").c_str()).text().set(NoElements);
 
@@ -871,38 +868,33 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
     strm.str("");
 
     // Port weights; an empty one (identity) is written out when the reader would not create it (too many elements)
-    arma::Mat<dtype> port_weights_eye;
-    if (port_weights_re->empty() && NoElements > QDANT_MAX_VALUES_WITHOUT_DATA / NoElements)
-        port_weights_eye.eye(NoElements, NoElements), port_weights_re = &port_weights_eye;
-    if (!port_weights_re->empty())
+    arma::Mat<std::complex<dtype>> port_weights_eye;
+    if (port_weights->empty() && NoElements > QDANT_MAX_VALUES_WITHOUT_DATA / NoElements)
+        port_weights_eye.eye(NoElements, NoElements), port_weights = &port_weights_eye;
+    if (!port_weights->empty())
     {
-        // Absolute values of the port weights
-        arma::Mat<dtype> mat_tmp;
-        if (port_weights_im->empty())
-            mat_tmp = arma::square(*port_weights_re);
-        else
-            mat_tmp = arma::square(*port_weights_re) + arma::square(*port_weights_im);
+        const arma::Mat<dtype> pw_re = arma::real(*port_weights), pw_im = arma::imag(*port_weights);
 
+        // Absolute values of the port weights
+        arma::Mat<dtype> mat_tmp = arma::square(pw_re) + arma::square(pw_im);
         mat_tmp.transform([](dtype x)
                           { return std::sqrt(x); });
         node_arrayant.append_child((pfx + "port_weights_abs").c_str()).text().set(qd_qdant_float_columns(mat_tmp).c_str());
 
-        // Phases of the port weights
-        if (!port_weights_im->empty())
-        {
-            mat_tmp = arma::atan2(*port_weights_im, *port_weights_re) * rad2deg;
+        // Phases of the port weights; all zero is not written (the reader fills zeros)
+        mat_tmp = arma::atan2(pw_im, pw_re) * rad2deg;
+        if (arma::any(arma::vectorise(mat_tmp) != dtype(0.0)))
             node_arrayant.append_child((pfx + "port_weights_phase").c_str()).text().set(qd_qdant_float_columns(mat_tmp).c_str());
-        }
     }
 
     // Power in dB of each sample; all finite values are written (no floor), exact zeros as -Inf
     // Returns the largest value (the peak in dB), -Inf if all samples are zero
-    auto calc_power = [](const dtype *Re, const dtype *Im, double *pow, arma::uword n_elem) -> double
+    auto calc_power = [](const std::complex<dtype> *E, double *pow, arma::uword n_elem) -> double
     {
         double peak = -INFINITY;
         for (arma::uword i = 0ULL; i < n_elem; ++i)
         {
-            double re = (double)Re[i], im = (double)Im[i];
+            double re = (double)E[i].real(), im = (double)E[i].imag();
             double p = re * re + im * im;
             if (p >= std::numeric_limits<double>::min() && p <= std::numeric_limits<double>::max())
                 p = 10.0 * std::log10(p);
@@ -918,11 +910,11 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
     };
 
     // Phase in degree in (-180, 180]
-    auto calc_phase = [](const dtype *Re, const dtype *Im, double *phase, arma::uword n_elem)
+    auto calc_phase = [](const std::complex<dtype> *E, double *phase, arma::uword n_elem)
     {
         for (arma::uword i = 0ULL; i < n_elem; ++i)
         {
-            double re = (double)Re[i], im = (double)Im[i];
+            double re = (double)E[i].real(), im = (double)E[i].imag();
             double p = std::atan2(im, re) * 57.295779513082323;
             phase[i] = (p <= -180.0) ? 180.0 : p;
         }
@@ -966,16 +958,16 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
     // 'e_theta_mag' node, so that every element is backed by data in the file
     std::vector<double> theta_peak(NoElements), phi_peak(NoElements);
     {
-        arma::uword n_links = e_theta_re->n_rows * e_theta_re->n_cols;
-        arma::mat mat_tmp(e_theta_re->n_rows, e_theta_re->n_cols, arma::fill::none);
+        arma::uword n_links = e_theta->n_rows * e_theta->n_cols;
+        arma::mat mat_tmp(e_theta->n_rows, e_theta->n_cols, arma::fill::none);
         for (auto i = 0ULL; i < NoElements; ++i)
         {
-            theta_peak[i] = calc_power(e_theta_re->slice_memptr(i), e_theta_im->slice_memptr(i), mat_tmp.memptr(), n_links);
-            phi_peak[i] = calc_power(e_phi_re->slice_memptr(i), e_phi_im->slice_memptr(i), mat_tmp.memptr(), n_links);
+            theta_peak[i] = calc_power(e_theta->slice_memptr(i), mat_tmp.memptr(), n_links);
+            phi_peak[i] = calc_power(e_phi->slice_memptr(i), mat_tmp.memptr(), n_links);
         }
     }
 
-    auto write_e_field = [&](const arma::Cube<dtype> *eRe, const arma::Cube<dtype> *eIm, const std::string &eName, bool is_theta)
+    auto write_e_field = [&](const arma::Cube<std::complex<dtype>> *E, const std::string &eName, bool is_theta)
     {
         pugi::xml_node node_pat;
         for (auto i = 0ULL; i < NoElements; ++i)
@@ -984,9 +976,9 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
             bool has_power = (is_theta ? theta_peak[i] : phi_peak[i]) > -INFINITY;
             bool write_mag = has_power || (is_theta && !(phi_peak[i] > -INFINITY));
 
-            arma::uword n_links = eRe->n_rows * eRe->n_cols;
-            arma::mat mag(eRe->n_rows, eRe->n_cols, arma::fill::none);
-            calc_power(eRe->slice_memptr(i), eIm->slice_memptr(i), mag.memptr(), n_links);
+            arma::uword n_links = E->n_rows * E->n_cols;
+            arma::mat mag(E->n_rows, E->n_cols, arma::fill::none);
+            calc_power(E->slice_memptr(i), mag.memptr(), n_links);
 
             if (write_mag) // Write magnitude
             {
@@ -999,8 +991,8 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
 
             if (has_power) // Write phase, unless all phases are written as 0
             {
-                arma::mat phase(eRe->n_rows, eRe->n_cols, arma::fill::none);
-                calc_phase(eRe->slice_memptr(i), eIm->slice_memptr(i), phase.memptr(), n_links);
+                arma::mat phase(E->n_rows, E->n_cols, arma::fill::none);
+                calc_phase(E->slice_memptr(i), phase.memptr(), n_links);
                 if (pattern_text(mag, &phase, element_peak, str))
                 {
                     std::string node_name_x = pfx + eName + "_phase";
@@ -1012,8 +1004,8 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
         }
         return;
     };
-    write_e_field(e_theta_re, e_theta_im, "e_theta", true);
-    write_e_field(e_phi_re, e_phi_im, "e_phi", false);
+    write_e_field(e_theta, "e_theta", true);
+    write_e_field(e_phi, "e_phi", false);
     str.clear();
 
     // Process layout data
@@ -1168,9 +1160,9 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::qdant_read(const std::s
         bool input_error = false;
         qd_qdant_values_without_data repeated_id{without_data.limit_patterns, without_data.limit_port_weights}; // A repeated ID comes from the caller, not the file
         error_message = qd_qdant_read_entry(node_qdant, pfx, id, &ant.name,
-                                            &ant.e_theta_re, &ant.e_theta_im, &ant.e_phi_re, &ant.e_phi_im,
+                                            &ant.e_theta, &ant.e_phi,
                                             &ant.azimuth_grid, &ant.elevation_grid, &ant.element_pos,
-                                            &ant.port_weights_re, &ant.port_weights_im, &ant.center_freq,
+                                            &ant.port_weights, &ant.center_freq,
                                             ids_seen.insert(id).second ? &without_data : &repeated_id, &input_error);
 
         // A requested ID that is not in the file is an error in the arguments; everything else is a problem with the file
@@ -1260,9 +1252,9 @@ unsigned quadriga_lib::qdant_write(const std::string &fn, const arrayant<dtype> 
 
     unsigned id_in_file = 0;
     bool input_error = false;
-    error_message = qd_arrayant_qdant_write(fn, id, &ant.name, &ant.e_theta_re, &ant.e_theta_im, &ant.e_phi_re, &ant.e_phi_im,
+    error_message = qd_arrayant_qdant_write(fn, id, &ant.name, &ant.e_theta, &ant.e_phi,
                                             &ant.azimuth_grid, &ant.elevation_grid, &ant.element_pos,
-                                            &ant.port_weights_re, &ant.port_weights_im, &ant.center_freq,
+                                            &ant.port_weights, &ant.center_freq,
                                             &layout, &id_in_file, &input_error);
 
     // A layout with an ID that is not in the file is an error in the arguments; everything else is a problem with the file

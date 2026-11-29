@@ -11,7 +11,7 @@
 
 // Scalar kernel of interpolate_pattern; preconditions in quadriga_lib_generic_functions.hpp
 template <typename dtype>
-void qd_interpolate_pattern_GENERIC(const dtype *e_theta_re, const dtype *e_theta_im, const dtype *e_phi_re, const dtype *e_phi_im,
+void qd_interpolate_pattern_GENERIC(const dtype *e_theta, const dtype *e_phi,
                                      const size_t n_elevation, const size_t n_azimuth,
                                      const dtype *azimuth_grid, const dtype *elevation_grid,
                                      const dtype *azimuth, const dtype *elevation, const size_t n_angle_rows, const size_t n_ang,
@@ -25,8 +25,7 @@ void qd_interpolate_pattern_GENERIC(const dtype *e_theta_re, const dtype *e_thet
     const bool per_element_rotation = n_rotation_cols > 1;
     const bool per_angle_rotation = n_rotation_slices > 1;
 
-    const dtype *p_theta_re = e_theta_re, *p_theta_im = e_theta_im; // Vertical pattern
-    const dtype *p_phi_re = e_phi_re, *p_phi_im = e_phi_im;         // Horizontal pattern
+    const dtype *p_theta = e_theta, *p_phi = e_phi;                 // Vertical and horizontal pattern, interleaved complex
     const dtype *p_az_global = azimuth, *p_el_global = elevation;   // Angles
     const dtype *p_azimuth_grid = azimuth_grid, *p_elevation_grid = elevation_grid;
     const dtype *p_element_pos = element_pos;
@@ -202,16 +201,16 @@ void qd_interpolate_pattern_GENERIC(const dtype *e_theta_re, const dtype *e_thet
             for (size_t VH = 0; VH < 2; ++VH)
             {
                 dtype fAr, fBr, fCr, fDr, fAi, fBi, fCi, fDi;
-                if (VH == 0) // Read the pattern values
-                    fAr = p_theta_re[iA], fAi = p_theta_im[iA],
-                    fBr = p_theta_re[iB], fBi = p_theta_im[iB],
-                    fCr = p_theta_re[iC], fCi = p_theta_im[iC],
-                    fDr = p_theta_re[iD], fDi = p_theta_im[iD];
+                if (VH == 0) // Read the pattern values (real part at 2 i, imaginary part at 2 i + 1)
+                    fAr = p_theta[2 * iA], fAi = p_theta[2 * iA + 1],
+                    fBr = p_theta[2 * iB], fBi = p_theta[2 * iB + 1],
+                    fCr = p_theta[2 * iC], fCi = p_theta[2 * iC + 1],
+                    fDr = p_theta[2 * iD], fDi = p_theta[2 * iD + 1];
                 else
-                    fAr = p_phi_re[iA], fAi = p_phi_im[iA],
-                    fBr = p_phi_re[iB], fBi = p_phi_im[iB],
-                    fCr = p_phi_re[iC], fCi = p_phi_im[iC],
-                    fDr = p_phi_re[iD], fDi = p_phi_im[iD];
+                    fAr = p_phi[2 * iA], fAi = p_phi[2 * iA + 1],
+                    fBr = p_phi[2 * iB], fBi = p_phi[2 * iB + 1],
+                    fCr = p_phi[2 * iC], fCi = p_phi[2 * iC + 1],
+                    fDr = p_phi[2 * iD], fDi = p_phi[2 * iD + 1];
 
                 // Calculate amplitude
                 dtype ampA = std::sqrt(fAr * fAr + fAi * fAi);
@@ -317,7 +316,7 @@ void qd_interpolate_pattern_GENERIC(const dtype *e_theta_re, const dtype *e_thet
     }
 }
 
-template void qd_interpolate_pattern_GENERIC(const float *e_theta_re, const float *e_theta_im, const float *e_phi_re, const float *e_phi_im,
+template void qd_interpolate_pattern_GENERIC(const float *e_theta, const float *e_phi,
                                               const size_t n_elevation, const size_t n_azimuth,
                                               const float *azimuth_grid, const float *elevation_grid,
                                               const float *azimuth, const float *elevation, const size_t n_angle_rows, const size_t n_ang,
@@ -326,7 +325,7 @@ template void qd_interpolate_pattern_GENERIC(const float *e_theta_re, const floa
                                               float *V_re, float *V_im, float *H_re, float *H_im, const size_t V_step, const size_t H_step,
                                               float *dist, float *azimuth_loc, float *elevation_loc, float *gamma);
 
-template void qd_interpolate_pattern_GENERIC(const double *e_theta_re, const double *e_theta_im, const double *e_phi_re, const double *e_phi_im,
+template void qd_interpolate_pattern_GENERIC(const double *e_theta, const double *e_phi,
                                               const size_t n_elevation, const size_t n_azimuth,
                                               const double *azimuth_grid, const double *elevation_grid,
                                               const double *azimuth, const double *elevation, const size_t n_angle_rows, const size_t n_ang,

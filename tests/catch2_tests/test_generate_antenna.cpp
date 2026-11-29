@@ -44,13 +44,13 @@ static double tr_pattern_dB(double az, double el, const double *c)
 template <typename dtype>
 static double max_diff(const quadriga_lib::arrayant<dtype> &a, const quadriga_lib::arrayant<dtype> &b)
 {
-    if (arma::size(a.e_theta_re) != arma::size(b.e_theta_re) || arma::size(a.port_weights_re) != arma::size(b.port_weights_re) ||
+    if (arma::size(arma::real(a.e_theta)) != arma::size(arma::real(b.e_theta)) || arma::size(arma::real(a.port_weights)) != arma::size(arma::real(b.port_weights)) ||
         arma::size(a.element_pos) != arma::size(b.element_pos) || a.azimuth_grid.n_elem != b.azimuth_grid.n_elem)
         return qd_inf;
-    return std::max({(double)arma::abs(a.e_theta_re - b.e_theta_re).max(), (double)arma::abs(a.e_theta_im - b.e_theta_im).max(),
-                     (double)arma::abs(a.e_phi_re - b.e_phi_re).max(), (double)arma::abs(a.e_phi_im - b.e_phi_im).max(),
-                     (double)arma::abs(a.element_pos - b.element_pos).max(), (double)arma::abs(a.port_weights_re - b.port_weights_re).max(),
-                     (double)arma::abs(a.port_weights_im - b.port_weights_im).max(), (double)arma::abs(a.azimuth_grid - b.azimuth_grid).max(),
+    return std::max({(double)arma::abs(arma::real(a.e_theta) - arma::real(b.e_theta)).max(), (double)arma::abs(arma::imag(a.e_theta) - arma::imag(b.e_theta)).max(),
+                     (double)arma::abs(arma::real(a.e_phi) - arma::real(b.e_phi)).max(), (double)arma::abs(arma::imag(a.e_phi) - arma::imag(b.e_phi)).max(),
+                     (double)arma::abs(a.element_pos - b.element_pos).max(), (double)arma::abs(arma::real(a.port_weights) - arma::real(b.port_weights)).max(),
+                     (double)arma::abs(arma::imag(a.port_weights) - arma::imag(b.port_weights)).max(), (double)arma::abs(a.azimuth_grid - b.azimuth_grid).max(),
                      std::abs((double)a.center_freq - (double)b.center_freq)});
 }
 
@@ -95,8 +95,8 @@ static void expected_layout(const panel_layout &c, double lambda, arma::mat &pos
 template <typename dtype>
 static void peak_direction(const quadriga_lib::arrayant<dtype> &a, arma::uword i, double &el, double &az)
 {
-    const arma::Mat<dtype> pw = arma::square(a.e_theta_re.slice(i)) + arma::square(a.e_theta_im.slice(i)) +
-                                arma::square(a.e_phi_re.slice(i)) + arma::square(a.e_phi_im.slice(i));
+    const arma::Mat<dtype> pw = arma::square(arma::real(a.e_theta.slice(i))) + arma::square(arma::imag(a.e_theta.slice(i))) +
+                                arma::square(arma::real(a.e_phi.slice(i))) + arma::square(arma::imag(a.e_phi.slice(i)));
     const arma::uword k = pw.index_max();
     el = double(a.elevation_grid(k % a.n_elevation())) * 180.0 / arma::datum::pi;
     az = double(a.azimuth_grid(k / a.n_elevation())) * 180.0 / arma::datum::pi;
@@ -111,10 +111,10 @@ TEST_CASE("Generate Arrayant - Minimal test omni")
 
     auto Z = arma::fmat(181, 361, arma::fill::zeros);
     auto O = arma::fmat(181, 361, arma::fill::ones);
-    CHECK(arma::approx_equal(ant.e_theta_re.slice(0), O, "absdiff", 1e-7));
-    CHECK(arma::approx_equal(ant.e_phi_re.slice(0), Z, "absdiff", 1e-7));
-    CHECK(arma::approx_equal(ant.e_theta_im.slice(0), Z, "absdiff", 1e-7));
-    CHECK(arma::approx_equal(ant.e_phi_im.slice(0), Z, "absdiff", 1e-7));
+    CHECK(arma::approx_equal(arma::real(ant.e_theta.slice(0)), O, "absdiff", 1e-7));
+    CHECK(arma::approx_equal(arma::real(ant.e_phi.slice(0)), Z, "absdiff", 1e-7));
+    CHECK(arma::approx_equal(arma::imag(ant.e_theta.slice(0)), Z, "absdiff", 1e-7));
+    CHECK(arma::approx_equal(arma::imag(ant.e_phi.slice(0)), Z, "absdiff", 1e-7));
 
     auto ant2 = quadriga_lib::generate_antenna<double>("omni", 10.0);
     CHECK(ant2.name == "omni");
@@ -132,15 +132,15 @@ TEST_CASE("Generate Arrayant - Minimal test xpol")
 
     auto Z = arma::fmat(181, 361, arma::fill::zeros);
     auto O = arma::fmat(181, 361, arma::fill::ones);
-    CHECK(arma::approx_equal(ant.e_theta_re.slice(0), O, "absdiff", 1e-7));
-    CHECK(arma::approx_equal(ant.e_theta_re.slice(1), Z, "absdiff", 1e-7));
-    CHECK(arma::approx_equal(ant.e_phi_re.slice(0), Z, "absdiff", 1e-7));
-    CHECK(arma::approx_equal(ant.e_phi_re.slice(1), O, "absdiff", 1e-7));
+    CHECK(arma::approx_equal(arma::real(ant.e_theta.slice(0)), O, "absdiff", 1e-7));
+    CHECK(arma::approx_equal(arma::real(ant.e_theta.slice(1)), Z, "absdiff", 1e-7));
+    CHECK(arma::approx_equal(arma::real(ant.e_phi.slice(0)), Z, "absdiff", 1e-7));
+    CHECK(arma::approx_equal(arma::real(ant.e_phi.slice(1)), O, "absdiff", 1e-7));
 
-    CHECK(arma::approx_equal(ant.e_theta_im.slice(0), Z, "absdiff", 1e-7));
-    CHECK(arma::approx_equal(ant.e_theta_im.slice(1), Z, "absdiff", 1e-7));
-    CHECK(arma::approx_equal(ant.e_phi_im.slice(0), Z, "absdiff", 1e-7));
-    CHECK(arma::approx_equal(ant.e_phi_im.slice(1), Z, "absdiff", 1e-7));
+    CHECK(arma::approx_equal(arma::imag(ant.e_theta.slice(0)), Z, "absdiff", 1e-7));
+    CHECK(arma::approx_equal(arma::imag(ant.e_theta.slice(1)), Z, "absdiff", 1e-7));
+    CHECK(arma::approx_equal(arma::imag(ant.e_phi.slice(0)), Z, "absdiff", 1e-7));
+    CHECK(arma::approx_equal(arma::imag(ant.e_phi.slice(1)), Z, "absdiff", 1e-7));
 
     auto ant2 = quadriga_lib::generate_antenna<double>("xpol", 10.0);
     CHECK(ant2.n_elevation() == 19);
@@ -207,14 +207,14 @@ TEST_CASE("generate_antenna 3GPP - the element follows the Table 7.3-1 shape, al
             for (arma::uword i = 0; i < d.n_elevation(); ++i)
             {
                 const double expected = c[4] + tr_pattern_dB(d.azimuth_grid(j) * rad2deg, d.elevation_grid(i) * rad2deg, c);
-                d_dB = std::max(d_dB, std::abs(20.0 * std::log10(d.e_theta_re(i, j, 0)) - expected));
+                d_dB = std::max(d_dB, std::abs(20.0 * std::log10(d.e_theta(i, j, 0).real()) - expected));
             }
         INFO("phi_3dB = " << c[0]);
         CHECK(d_dB < 1e-10);
-        CHECK(arma::abs(d.e_theta_im).max() == 0.0);
-        CHECK(arma::abs(d.e_phi_re).max() == 0.0);
-        CHECK(arma::abs(d.e_phi_im).max() == 0.0);
-        CHECK(arma::abs(arma::conv_to<arma::cube>::from(f.e_theta_re) - d.e_theta_re).max() < 1e-5);
+        CHECK(arma::abs(arma::imag(d.e_theta)).max() == 0.0);
+        CHECK(arma::abs(arma::real(d.e_phi)).max() == 0.0);
+        CHECK(arma::abs(arma::imag(d.e_phi)).max() == 0.0);
+        CHECK(arma::abs(arma::conv_to<arma::cube>::from(arma::real(f.e_theta)) - arma::real(d.e_theta)).max() < 1e-5);
     }
 }
 
@@ -223,12 +223,12 @@ TEST_CASE("generate_antenna 3GPP - G_max NaN sets the peak gain to the directivi
     // The default element has its peak at G_max = 8 dBi, below its directivity of 9.83 dBi; NaN normalizes the peak to
     // the directivity (the directivity on the 1 degree grid, so 0.01 dB)
     const auto a = quadriga_lib::generate_antenna<double>("3GPP", 1.0);
-    CHECK(std::abs(20.0 * std::log10(a.e_theta_re.max()) - 8.0) < 1e-12);
+    CHECK(std::abs(20.0 * std::log10(arma::cube(arma::real(a.e_theta)).max()) - 8.0) < 1e-12);
     CHECK(std::abs(qd_directivity(a, 0) - 9.83) < 0.01);
     for (const arma::vec &element : {arma::vec{65.0, 65.0, 30.0, 30.0, qd_nan}, arma::vec{125.0, qd_nan, 22.5, qd_nan, qd_nan}})
     {
         const auto b = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, element);
-        CHECK(std::abs(20.0 * std::log10(b.e_theta_re.max()) - qd_directivity(b, 0)) < 0.01);
+        CHECK(std::abs(20.0 * std::log10(arma::cube(arma::real(b.e_theta)).max()) - qd_directivity(b, 0)) < 0.01);
     }
 }
 
@@ -250,7 +250,7 @@ TEST_CASE("generate_antenna 3GPP - turned polarizations follow TR 38.901 Model-1
     auto F = [&](double th2, double ph2) // sqrt(A'') at the turned angles in rad
     { return std::pow(10.0, 0.05 * (8.0 + tr_pattern_dB(ph2 / deg, 90.0 - th2 / deg, c_tr))); };
     const auto v = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9);
-    const double peak = v.e_theta_re.max();
+    const double peak = arma::cube(arma::real(v.e_theta)).max();
     for (arma::uword pol : {2ULL, 3ULL})
     {
         const auto d = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {pol});
@@ -271,28 +271,28 @@ TEST_CASE("generate_antenna 3GPP - turned polarizations follow TR 38.901 Model-1
                     {
                         const double ex = std::cos(th) * std::cos(ph), ey = cz * std::cos(th) * std::sin(ph) - sz * std::sin(th);
                         const double A = F(z2 > 0.0 ? 0.0 : arma::datum::pi, std::atan2(z2 * ey, z2 * ex));
-                        d_axis = std::max({d_axis, std::abs(d.e_theta_re(i, j, s) - A), std::abs(d.e_phi_re(i, j, s))});
+                        d_axis = std::max({d_axis, std::abs(d.e_theta(i, j, s).real() - A), std::abs(d.e_phi(i, j, s).real())});
                         ++n_axis;
                     }
                     else if (const double A = F(std::atan2(w, z2), std::atan2(y2, x2)); A >= 0.1 * peak) // Within 20 dB
                     {
                         const double Ft = A * (cz * std::sin(th) + sz * std::sin(ph) * std::cos(th)) / w, Fp = A * sz * std::cos(ph) / w;
-                        d_off = std::max(d_off, std::hypot(d.e_theta_re(i, j, s) - Ft, d.e_phi_re(i, j, s) - Fp) / A);
+                        d_off = std::max(d_off, std::hypot(d.e_theta(i, j, s).real() - Ft, d.e_phi(i, j, s).real() - Fp) / A);
                         ++n_off;
                     }
-                    d_float = std::max({d_float, std::abs((double)f.e_theta_re(i, j, s) - d.e_theta_re(i, j, s)),
-                                        std::abs((double)f.e_phi_re(i, j, s) - d.e_phi_re(i, j, s))});
+                    d_float = std::max({d_float, std::abs((double)f.e_theta(i, j, s).real() - d.e_theta(i, j, s).real()),
+                                        std::abs((double)f.e_phi(i, j, s).real() - d.e_phi(i, j, s).real())});
                 }
         INFO("pol = " << pol << ", " << n_off << " points off the axis, " << n_axis << " on it");
         CHECK(n_axis == (pol == 2 ? 2 * d.n_azimuth() + 2 : 4)); // zeta = 0: the grid poles
         CHECK(d_off < 1e-3);
         CHECK(d_axis < 1e-12 * peak);
         CHECK(d_float < 1e-5); // Single-precision field tolerance
-        CHECK(arma::abs(d.e_theta_im).max() + arma::abs(d.e_phi_im).max() == 0.0);
+        CHECK(arma::abs(arma::imag(d.e_theta)).max() + arma::abs(arma::imag(d.e_phi)).max() == 0.0);
     }
     const auto d = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {2});
-    CHECK(arma::approx_equal(d.e_theta_re.slice(0), v.e_theta_re.slice(0), "absdiff", 0.0));
-    CHECK(arma::abs(d.e_phi_re.slice(0)).max() == 0.0);
+    CHECK(arma::approx_equal(arma::real(d.e_theta.slice(0)), arma::real(v.e_theta.slice(0)), "absdiff", 0.0));
+    CHECK(arma::abs(arma::real(d.e_phi.slice(0))).max() == 0.0);
 }
 
 TEST_CASE("generate_antenna 3GPP - Model-2 follows eq. 7.3-4 and 7.3-5")
@@ -300,7 +300,7 @@ TEST_CASE("generate_antenna 3GPP - Model-2 follows eq. 7.3-4 and 7.3-5")
     // F_theta = sqrt(A') cos(zeta), F_phi = sqrt(A') sin(zeta) with A' = |F_theta|^2 + |F_phi|^2 of the element: on the
     // TR element sqrt(A') is the vertical element (pol 1 with zeta = 0, pol 2 with 0 and 90, pol 3 with +45 and -45 degree)
     const auto v = quadriga_lib::generate_antenna<double>("3GPP", 5.0, 3.5e9);
-    const double s = std::sqrt(0.5), peak = v.e_theta_re.max();
+    const double s = std::sqrt(0.5), peak = arma::cube(arma::real(v.e_theta)).max();
     const double cz[3][2] = {{1.0, 0.0}, {1.0, 0.0}, {s, s}}, sz[3][2] = {{0.0, 0.0}, {0.0, 1.0}, {s, -s}};
     for (arma::uword pol = 1; pol <= 3; ++pol)
     {
@@ -309,23 +309,23 @@ TEST_CASE("generate_antenna 3GPP - Model-2 follows eq. 7.3-4 and 7.3-5")
         for (arma::uword i = 0; i < a.n_elements(); ++i)
         {
             INFO("pol = " << pol << ", element " << i);
-            CHECK(arma::approx_equal(a.e_theta_re.slice(i), v.e_theta_re.slice(0) * cz[pol - 1][i], "absdiff", 1e-12 * peak));
-            CHECK(arma::approx_equal(a.e_phi_re.slice(i), v.e_theta_re.slice(0) * sz[pol - 1][i], "absdiff", 1e-12 * peak));
+            CHECK(arma::approx_equal(arma::real(a.e_theta.slice(i)), arma::real(v.e_theta.slice(0)) * cz[pol - 1][i], "absdiff", 1e-12 * peak));
+            CHECK(arma::approx_equal(arma::real(a.e_phi.slice(i)), arma::real(v.e_theta.slice(0)) * sz[pol - 1][i], "absdiff", 1e-12 * peak));
         }
-        CHECK(arma::abs(a.e_theta_im).max() == 0.0);
-        CHECK(arma::abs(a.e_phi_im).max() == 0.0);
+        CHECK(arma::abs(arma::imag(a.e_theta)).max() == 0.0);
+        CHECK(arma::abs(arma::imag(a.e_phi)).max() == 0.0);
     }
 
     // A one-element pattern with a phi component and a phase (|F|^2 = 1): Model-2 replaces its polarization, Model-1
     // with pol = 1 uses it as given
     auto p = quadriga_lib::generate_antenna<double>("omni", 10.0);
-    p.e_theta_re.fill(0.36), p.e_theta_im.fill(0.48), p.e_phi_im.fill(0.8);
+    p.e_theta.fill(std::complex<double>(0.36, 0.48)), p.e_phi.fill(std::complex<double>(0.0, 0.8));
     const auto m2 = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {3, 2}, {}, {}, {}, {}, {}, p);
     REQUIRE(m2.n_elements() == 2);
-    CHECK(arma::abs(m2.e_theta_re - s).max() < 1e-12);
-    CHECK(arma::abs(m2.e_phi_re.slice(0) - s).max() < 1e-12);
-    CHECK(arma::abs(m2.e_phi_re.slice(1) + s).max() < 1e-12);
-    CHECK(arma::abs(m2.e_theta_im).max() + arma::abs(m2.e_phi_im).max() == 0.0);
+    CHECK(arma::abs(arma::real(m2.e_theta) - s).max() < 1e-12);
+    CHECK(arma::abs(arma::real(m2.e_phi.slice(0)) - s).max() < 1e-12);
+    CHECK(arma::abs(arma::real(m2.e_phi.slice(1)) + s).max() < 1e-12);
+    CHECK(arma::abs(arma::imag(m2.e_theta)).max() + arma::abs(arma::imag(m2.e_phi)).max() == 0.0);
     const auto m1 = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {1, 1}, {}, {}, {}, {}, {}, p);
     p.center_freq = 3.5e9;
     CHECK(max_diff(m1, p) == 0.0);
@@ -374,7 +374,7 @@ TEST_CASE("generate_antenna 3GPP - TR 38.901 calibration configurations: counts,
         expected_layout(c.lay, lambda, pos, cpl);
         const double aperture = arma::abs(pos).max();
         CHECK(arma::abs(a.element_pos - pos).max() < 1e-12 * aperture);
-        CHECK(arma::abs(arma::cx_mat(a.port_weights_re, a.port_weights_im) - cpl).max() < 1e-12);
+        CHECK(arma::abs(arma::cx_mat(arma::real(a.port_weights), arma::imag(a.port_weights)) - cpl).max() < 1e-12);
 
         // Element e has the pattern of polarization e % P: Model-2 of the TR element
         double d_pat = 0.0;
@@ -384,7 +384,7 @@ TEST_CASE("generate_antenna 3GPP - TR 38.901 calibration configurations: counts,
                 {
                     const double F = std::pow(10.0, 0.05 * (8.0 + tr_pattern_dB(a.azimuth_grid(j) * rad2deg, a.elevation_grid(i) * rad2deg, c_tr)));
                     const double cz = P == 1 ? 1.0 : s, sz = P == 1 ? 0.0 : (e % 2 == 0 ? s : -s);
-                    d_pat = std::max({d_pat, std::abs(a.e_theta_re(i, j, e) - F * cz), std::abs(a.e_phi_re(i, j, e) - F * sz)});
+                    d_pat = std::max({d_pat, std::abs(a.e_theta(i, j, e).real() - F * cz), std::abs(a.e_phi(i, j, e).real() - F * sz)});
                 }
         CHECK(d_pat < 1e-12);
     }
@@ -406,7 +406,7 @@ TEST_CASE("generate_antenna 3GPP - kept elements with coupling equal the combine
     REQUIRE(comb.n_elements() == 16);
     REQUIRE(comb.n_ports() == 16);
 
-    const arma::cx_mat cpl(kept.port_weights_re, kept.port_weights_im);
+    const arma::cx_mat cpl(arma::real(kept.port_weights), arma::imag(kept.port_weights));
     for (arma::uword j = 0; j < 16; ++j)
     {
         const arma::uvec members = arma::find(arma::abs(cpl.col(j)) > 0.0);
@@ -512,9 +512,9 @@ TEST_CASE("generate_antenna ula - the 3GPP panel path with the omni element")
     CHECK(u.name == "ula");
     CHECK(u.center_freq == fc);
     for (arma::uword i = 0; i < 5; ++i)
-        CHECK(arma::approx_equal(u.e_theta_re.slice(i), omni.e_theta_re.slice(0), "absdiff", 0.0));
-    CHECK(arma::approx_equal(u.port_weights_re, arma::mat(5, 5, arma::fill::eye), "absdiff", 0.0));
-    CHECK(arma::abs(u.port_weights_im).max() == 0.0);
+        CHECK(arma::approx_equal(arma::real(u.e_theta.slice(i)), arma::real(omni.e_theta.slice(0)), "absdiff", 0.0));
+    CHECK(arma::approx_equal(arma::real(u.port_weights), arma::mat(5, 5, arma::fill::eye), "absdiff", 0.0));
+    CHECK(arma::abs(arma::imag(u.port_weights)).max() == 0.0);
     const arma::rowvec y = arma::regspace<arma::rowvec>(-2.0, 2.0) * 0.6 * lambda;
     CHECK(arma::abs(u.element_pos.row(1) - y).max() < 1e-12 * 1.2 * lambda);
     CHECK(arma::abs(u.element_pos.row(0)).max() + arma::abs(u.element_pos.row(2)).max() == 0.0);
@@ -535,16 +535,15 @@ TEST_CASE("generate_antenna ula - ULA and 3GPP ignore positions and coupling of 
     auto p = quadriga_lib::generate_antenna<double>("omni", 10.0);
     quadriga_lib::copy_element(p, 0, {1});
     p.element_pos = {{0.3, 0.3}, {0.0, 0.0}, {0.7, -0.7}};
-    p.port_weights_re = arma::mat(2, 1, arma::fill::ones); // 2 elements -> 1 port
-    p.port_weights_im = arma::mat(2, 1, arma::fill::zeros);
+    p.port_weights = arma::cx_mat(arma::mat(2, 1, arma::fill::ones), arma::mat(2, 1, arma::fill::zeros)); // 2 elements -> 1 port
     p.center_freq = 1e9;
 
     const double lambda = 299792458.0 / 3e9;
     auto u = quadriga_lib::generate_antenna<double>("ula", 1.0, 3e9, {}, {1, 2}, {0.5}, {}, {}, {}, {}, {}, {}, p);
     CHECK(u.n_elements() == 4);
     CHECK(u.n_ports() == 4);
-    CHECK(arma::approx_equal(u.port_weights_re, arma::mat(4, 4, arma::fill::eye), "absdiff", 0.0));
-    CHECK(arma::all(arma::vectorise(u.port_weights_im) == 0.0));
+    CHECK(arma::approx_equal(arma::real(u.port_weights), arma::mat(4, 4, arma::fill::eye), "absdiff", 0.0));
+    CHECK(arma::all(arma::vectorise(arma::imag(u.port_weights)) == 0.0));
     CHECK(arma::all(u.element_pos.row(0) == 0.0));
     CHECK(arma::all(u.element_pos.row(2) == 0.0));
     arma::rowvec y = {-0.25 * lambda, -0.25 * lambda, 0.25 * lambda, 0.25 * lambda};
@@ -554,7 +553,7 @@ TEST_CASE("generate_antenna ula - ULA and 3GPP ignore positions and coupling of 
     auto g = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3e9, {}, {}, {}, {}, {}, {}, {}, {}, {}, p);
     CHECK(g.n_elements() == 2);
     CHECK(g.n_ports() == 2);
-    CHECK(arma::approx_equal(g.port_weights_re, arma::mat(2, 2, arma::fill::eye), "absdiff", 0.0));
+    CHECK(arma::approx_equal(arma::real(g.port_weights), arma::mat(2, 2, arma::fill::eye), "absdiff", 0.0));
     CHECK(arma::all(arma::vectorise(g.element_pos) == 0.0));
 
     // Vertical stacking: z positions come from the array geometry only
@@ -578,10 +577,10 @@ TEST_CASE("generate_antenna 3GPP - float equals double")
     const auto f = quadriga_lib::generate_antenna<float>("3GPP", 30.0, fc, {}, panel, spacing, pol, ports, steer);
     REQUIRE(f.n_elements() == d.n_elements());
     const double aperture = arma::abs(d.element_pos).max();
-    CHECK(arma::abs(arma::conv_to<arma::cube>::from(f.e_theta_re) - d.e_theta_re).max() < 1e-5);
-    CHECK(arma::abs(arma::conv_to<arma::cube>::from(f.e_phi_re) - d.e_phi_re).max() < 1e-5);
+    CHECK(arma::abs(arma::conv_to<arma::cube>::from(arma::real(f.e_theta)) - arma::real(d.e_theta)).max() < 1e-5);
+    CHECK(arma::abs(arma::conv_to<arma::cube>::from(arma::real(f.e_phi)) - arma::real(d.e_phi)).max() < 1e-5);
     CHECK(arma::abs(arma::conv_to<arma::mat>::from(f.element_pos) - d.element_pos).max() < 1e-6 * aperture);
-    const arma::cx_mat cd(d.port_weights_re, d.port_weights_im), cf(arma::conv_to<arma::mat>::from(f.port_weights_re), arma::conv_to<arma::mat>::from(f.port_weights_im));
+    const arma::cx_mat cd(arma::real(d.port_weights), arma::imag(d.port_weights)), cf(arma::conv_to<arma::mat>::from(arma::real(f.port_weights)), arma::conv_to<arma::mat>::from(arma::imag(f.port_weights)));
     CHECK(arma::abs(cf - cd).max() < 1e-6 * (1.0 + k * aperture));
 }
 
@@ -675,12 +674,12 @@ TEST_CASE("generate_antenna custom - element defaults, flat cuts and validation"
     // An infinite beamwidth gives a flat cut: every elevation row is constant over azimuth, every azimuth column over elevation
     const auto flat_az = quadriga_lib::generate_antenna<double>("custom", 10.0, NAN, {qd_inf, 40.0});
     const auto flat_el = quadriga_lib::generate_antenna<double>("custom", 10.0, NAN, {40.0, qd_inf});
-    const arma::mat Pa = flat_az.e_theta_re.slice(0), Pe = flat_el.e_theta_re.slice(0);
+    const arma::mat Pa = arma::real(flat_az.e_theta.slice(0)), Pe = arma::real(flat_el.e_theta.slice(0));
     CHECK(arma::abs(Pa.each_col() - Pa.col(0)).max() < 1e-14 * Pa.max());
     CHECK(arma::abs(Pe.each_row() - Pe.row(Pe.n_rows / 2)).max() < 1e-14 * Pe.max());
     CHECK(Pa.col(0).min() < 0.5 * Pa.max()); // the other cut keeps its taper
     // floor_dB is the power floor in dB below the peak: the poles, where the taper is 0, sit 10 dB below the boresight
-    const arma::mat P = arma::square(quadriga_lib::generate_antenna<double>("custom", 10.0, NAN, {30.0, 30.0, 10.0}).e_theta_re.slice(0));
+    const arma::mat P = arma::square(arma::real(quadriga_lib::generate_antenna<double>("custom", 10.0, NAN, {30.0, 30.0, 10.0}).e_theta.slice(0)));
     CHECK(std::abs(P.min() / P.max() - 0.1) < 1e-12);
     for (double f : {0.0, -10.0, -qd_inf})
         CHECK_THROWS_WITH(quadriga_lib::generate_antenna<double>("custom", 10.0, NAN, {90.0, 90.0, f}), "Input 'element' (floor_dB) must be > 0, the attenuation of the floor in dB below the peak (Inf: no floor).");
@@ -795,13 +794,13 @@ TEST_CASE("generate_antenna multibeam - a single beam has the MRT gain of the ar
     REQUIRE(ant.n_elements() == 36);
     REQUIRE(ant.n_ports() == 1);
     CHECK(ant.name == "multibeam");
-    CHECK(arma::abs(arma::abs(arma::cx_mat(ant.port_weights_re, ant.port_weights_im)) - 1.0).max() < 1e-12);
+    CHECK(arma::abs(arma::abs(arma::cx_mat(arma::real(ant.port_weights), arma::imag(ant.port_weights))) - 1.0).max() < 1e-12);
     const auto comb = quadriga_lib::apply_port_weights(ant);
     const arma::uword i = arma::uword(std::lround((el + 90.0) / 2.0)), j = arma::uword(std::lround((az + 180.0) / 2.0));
     REQUIRE(std::abs(comb.azimuth_grid(j) * 180.0 / arma::datum::pi - az) < 1e-9);
     REQUIRE(std::abs(comb.elevation_grid(i) * 180.0 / arma::datum::pi - el) < 1e-9);
-    const double F = std::abs(std::complex<double>(comb.e_theta_re(i, j, 0), comb.e_theta_im(i, j, 0)));
-    CHECK(std::abs(F / (36.0 * ant.e_theta_re(i, j, 0)) - 1.0) < 1e-9);
+    const double F = std::abs(std::complex<double>(comb.e_theta(i, j, 0).real(), comb.e_theta(i, j, 0).imag()));
+    CHECK(std::abs(F / (36.0 * ant.e_theta(i, j, 0).real()) - 1.0) < 1e-9);
 }
 
 TEST_CASE("generate_antenna multibeam - beams, weights, ports and polarization")
@@ -813,8 +812,8 @@ TEST_CASE("generate_antenna multibeam - beams, weights, ports and polarization")
     const arma::mat b2 = {{20.0, 0.0}, {-7.0, 30.0}, {2.0, 1.0}}, b3 = {{20.0, 0.0, 20.0}, {-7.0, 30.0, -7.0}};
     const auto a2 = quadriga_lib::generate_antenna<double>("multibeam", 15.0, fc, {}, {6, 6}, {0.4}, {}, {}, {}, b2);
     const auto a3 = quadriga_lib::generate_antenna<double>("multibeam", 15.0, fc, {}, {6, 6}, {0.4}, {}, {}, {}, b3);
-    CHECK(arma::abs(a2.port_weights_re - a3.port_weights_re).max() < 1e-12);
-    CHECK(arma::abs(a2.port_weights_im - a3.port_weights_im).max() < 1e-12);
+    CHECK(arma::abs(arma::real(a2.port_weights) - arma::real(a3.port_weights)).max() < 1e-12);
+    CHECK(arma::abs(arma::imag(a2.port_weights) - arma::imag(a3.port_weights)).max() < 1e-12);
 
     const arma::mat b3w = arma::join_cols(b3, arma::mat(1, 3, arma::fill::ones));
     CHECK(max_diff(a3, quadriga_lib::generate_antenna<double>("multibeam", 15.0, fc, {}, {6, 6}, {0.4}, {}, {}, {}, b3w)) == 0.0);
@@ -835,23 +834,23 @@ TEST_CASE("generate_antenna multibeam - beams, weights, ports and polarization")
                 for (arma::uword p = 0; p < 2; ++p)
                 {
                     CHECK(arma::approx_equal(x.element_pos.col(2 * e + p), v.element_pos.col(e), "absdiff", 0.0));
-                    CHECK(x.port_weights_re(2 * e + p, 2 * o + p) == v.port_weights_re(e, o));
-                    CHECK(x.port_weights_im(2 * e + p, 2 * o + p) == v.port_weights_im(e, o));
-                    CHECK(x.port_weights_re(2 * e + p, 2 * o + 1 - p) == 0.0);
+                    CHECK(x.port_weights(2 * e + p, 2 * o + p).real() == v.port_weights(e, o).real());
+                    CHECK(x.port_weights(2 * e + p, 2 * o + p).imag() == v.port_weights(e, o).imag());
+                    CHECK(x.port_weights(2 * e + p, 2 * o + 1 - p).real() == 0.0);
                 }
     }
 
     // apply_weights: one pattern per port
     const auto c = quadriga_lib::generate_antenna<double>("multibeam", 15.0, fc, {}, {6, 6}, {0.4}, {}, {}, {}, b3, {}, {}, {}, false, true);
     CHECK(c.n_elements() == 1);
-    CHECK(max_diff(c, quadriga_lib::apply_port_weights(a3)) < 1e-12 * arma::abs(c.e_theta_re).max());
+    CHECK(max_diff(c, quadriga_lib::apply_port_weights(a3)) < 1e-12 * arma::abs(arma::real(c.e_theta)).max());
 
     // The element shape: NaN beamwidths are 120 degree; a floor of 20 dB
     CHECK(max_diff(quadriga_lib::generate_antenna<double>("multibeam", 10.0, fc, {qd_nan, qd_nan, qd_nan}, {2, 2}, {}, {}, {}, {}, b3),
                    quadriga_lib::generate_antenna<double>("multibeam", 10.0, fc, {120.0, 120.0}, {2, 2}, {}, {}, {}, {}, b3)) == 0.0);
     const auto f = quadriga_lib::generate_antenna<double>("multibeam", 10.0, fc, {90.0, 60.0, 20.0});
     const auto f_ref = quadriga_lib::generate_antenna<double>("custom", 10.0, NAN, {90.0, 60.0, 20.0});
-    CHECK(arma::approx_equal(f.e_theta_re, f_ref.e_theta_re, "absdiff", 1e-14 * f_ref.e_theta_re.max()));
+    CHECK(arma::approx_equal(arma::real(f.e_theta), arma::real(f_ref.e_theta), "absdiff", 1e-14 * arma::cube(arma::real(f_ref.e_theta)).max()));
 }
 
 // A beam towards a pole, where the element pattern is exactly 0, still gets finite, non-zero beam weights and one
@@ -867,9 +866,9 @@ TEST_CASE("generate_antenna multibeam - beams towards the poles")
             CHECK(a.n_elements() == n_el);
             CHECK(a.n_ports() == (pol == 1 ? 1 : 2));
             CHECK(a.is_valid().empty());
-            CHECK(arma::is_finite(a.port_weights_re));
-            CHECK(arma::is_finite(a.port_weights_im));
-            CHECK(arma::accu(arma::abs(a.port_weights_re)) + arma::accu(arma::abs(a.port_weights_im)) > 0.0);
+            CHECK(arma::is_finite(arma::real(a.port_weights)));
+            CHECK(arma::is_finite(arma::imag(a.port_weights)));
+            CHECK(arma::accu(arma::abs(arma::real(a.port_weights))) + arma::accu(arma::abs(arma::imag(a.port_weights))) > 0.0);
         }
 
     // Separate beams, one of them towards the zenith
@@ -886,11 +885,11 @@ TEST_CASE("generate_antenna multibeam - turned polarizations: float equals doubl
     {
         const auto d = quadriga_lib::generate_antenna<double>("multibeam", 1.0, 3.5e9, {}, {2, 2}, {}, {pol});
         const auto f = quadriga_lib::generate_antenna<float>("multibeam", 1.0, 3.5e9, {}, {2, 2}, {}, {pol});
-        const double peak = std::max(arma::abs(d.e_theta_re).max(), arma::abs(d.e_phi_re).max());
-        const double d_float = std::max({arma::abs(arma::conv_to<arma::cube>::from(f.e_theta_re) - d.e_theta_re).max(),
-                                         arma::abs(arma::conv_to<arma::cube>::from(f.e_phi_re) - d.e_phi_re).max(),
-                                         arma::abs(arma::conv_to<arma::cube>::from(f.e_theta_im) - d.e_theta_im).max(),
-                                         arma::abs(arma::conv_to<arma::cube>::from(f.e_phi_im) - d.e_phi_im).max()});
+        const double peak = std::max(arma::abs(arma::real(d.e_theta)).max(), arma::abs(arma::real(d.e_phi)).max());
+        const double d_float = std::max({arma::abs(arma::conv_to<arma::cube>::from(arma::real(f.e_theta)) - arma::real(d.e_theta)).max(),
+                                         arma::abs(arma::conv_to<arma::cube>::from(arma::real(f.e_phi)) - arma::real(d.e_phi)).max(),
+                                         arma::abs(arma::conv_to<arma::cube>::from(arma::imag(f.e_theta)) - arma::imag(d.e_theta)).max(),
+                                         arma::abs(arma::conv_to<arma::cube>::from(arma::imag(f.e_phi)) - arma::imag(d.e_phi)).max()});
         INFO("pol = " << pol);
         CHECK(d_float < 2e-5 * peak); // Float rounding of the polarization angle grows as 1 / (distance from the axis)
     }
@@ -905,16 +904,16 @@ TEST_CASE("generate_antenna half-wave-dipole - pattern equals cos(pi/2 sin(el)) 
     for (arma::uword i = 1; i + 1 < d.n_elevation(); ++i)
     {
         const double el = d.elevation_grid(i);
-        d_model = std::max(d_model, std::abs(d.e_theta_re(i, 0, 0) - scale * std::cos(pih * std::sin(el)) / std::cos(el)));
+        d_model = std::max(d_model, std::abs(d.e_theta(i, 0, 0).real() - scale * std::cos(pih * std::sin(el)) / std::cos(el)));
     }
     for (arma::uword i = 0; i < d.n_elevation(); ++i)
-        d_float = std::max(d_float, std::abs((double)f.e_theta_re(i, 0, 0) - d.e_theta_re(i, 0, 0)));
+        d_float = std::max(d_float, std::abs((double)f.e_theta(i, 0, 0).real() - d.e_theta(i, 0, 0).real()));
     CHECK(d_model < 1e-12);
     CHECK(d_float < 1e-6);
     for (arma::uword i : {0ULL, 180ULL})
     {
-        CHECK(std::abs(d.e_theta_re(i, 7, 0)) < 1e-12); // Limit 0 at the poles
-        CHECK(std::abs(f.e_theta_re(i, 7, 0)) < 1e-6f);
+        CHECK(std::abs(d.e_theta(i, 7, 0).real()) < 1e-12); // Limit 0 at the poles
+        CHECK(std::abs(f.e_theta(i, 7, 0).real()) < 1e-6f);
     }
 }
 
@@ -945,7 +944,7 @@ static double ut_field_error(const quadriga_lib::arrayant<double> &ant, arma::uw
         {
             double F_t, F_p;
             if (ut_field(0.5 * arma::datum::pi - ant.elevation_grid(i), ant.azimuth_grid(j), alpha, gamma, second, F_t, F_p))
-                d = std::max(d, std::hypot(ant.e_theta_re(i, j, e) - sign * F_t, ant.e_phi_re(i, j, e) - sign * F_p));
+                d = std::max(d, std::hypot(ant.e_theta(i, j, e).real() - sign * F_t, ant.e_phi(i, j, e).real() - sign * F_p));
         }
     return d;
 }
@@ -959,7 +958,7 @@ TEST_CASE("generate_antenna 3GPP-UT - positions and fields of Tables A.6-1 and A
         const auto ant = quadriga_lib::generate_antenna<double>("3GPP-UT", 5.0, 7.0e9, {}, {}, {}, {P});
         REQUIRE(ant.n_elements() == 8 * P);
         CHECK(ant.name == "3gpp-ut");
-        CHECK(arma::abs(ant.port_weights_re - arma::eye(8 * P, 8 * P)).max() == 0.0);
+        CHECK(arma::abs(arma::real(ant.port_weights) - arma::eye(8 * P, 8 * P)).max() == 0.0);
         double d_field = 0.0;
         for (arma::uword e = 0; e < 8 * P; ++e)
         {
@@ -994,8 +993,8 @@ TEST_CASE("generate_antenna 3GPP-UT - published calibration values")
     {
         const arma::uword i = arma::uword(90.0 - ref[u][0] + 90.0), j = (arma::uword(ref[u][1]) + 180) % 360;
         INFO("antenna " << u + 1);
-        CHECK(std::abs(ant.e_theta_re(i, j, u) - ref[u][2]) < 1e-4);
-        CHECK(std::abs(ant.e_phi_re(i, j, u) - ref[u][3]) < 1e-4);
+        CHECK(std::abs(ant.e_theta(i, j, u).real() - ref[u][2]) < 1e-4);
+        CHECK(std::abs(ant.e_phi(i, j, u).real() - ref[u][3]) < 1e-4);
     }
 }
 
@@ -1013,10 +1012,10 @@ TEST_CASE("generate_antenna 3GPP-UT - locations, device size, polarization and f
         REQUIRE(a.n_elements() == 5);
         for (arma::uword l = 0; l < 5; ++l)
         {
-            CHECK(arma::abs(a.e_theta_re.slice(l) - all.e_theta_re.slice(loc[l] - 1)).max() == 0.0);
+            CHECK(arma::abs(arma::real(a.e_theta.slice(l)) - arma::real(all.e_theta.slice(loc[l] - 1))).max() == 0.0);
             CHECK(arma::abs(a.element_pos.col(l) - all.element_pos.col(loc[l] - 1)).max() == 0.0);
         }
-        CHECK(arma::abs(a.port_weights_re - arma::eye(5, 5)).max() == 0.0);
+        CHECK(arma::abs(arma::real(a.port_weights) - arma::eye(5, 5)).max() == 0.0);
     }
     SECTION("Omitted, default-coded and explicit inputs agree exactly")
     {
@@ -1034,11 +1033,11 @@ TEST_CASE("generate_antenna 3GPP-UT - locations, device size, polarization and f
     {
         CHECK(max_diff(call({}, {1, 2}, {}, {}), all) < 1e-12);
         auto omni = quadriga_lib::generate_antenna<double>("omni", 10.0);
-        omni.e_theta_im = omni.e_theta_re;
+        omni.e_theta *= std::complex<double>(1.0, 1.0);
         const auto call_p = [&](const arma::uvec &pol)
         { return quadriga_lib::generate_antenna<double>("3GPP-UT", 10.0, 7.0e9, {}, {}, {}, pol, {}, {}, {}, {}, {4}, omni); };
-        CHECK(arma::abs(call_p({1, 2}).e_theta_im).max() == 0.0);
-        CHECK(arma::abs(call_p({1, 1}).e_theta_im).max() > 0.5);
+        CHECK(arma::abs(arma::imag(call_p({1, 2}).e_theta)).max() == 0.0);
+        CHECK(arma::abs(arma::imag(call_p({1, 1}).e_theta)).max() > 0.5);
         CHECK(max_diff(call_p({}), call_p({1, 1})) == 0.0); // The default keeps the given fields
     }
     SECTION("The roll follows the polarization and the model default")
@@ -1049,8 +1048,8 @@ TEST_CASE("generate_antenna 3GPP-UT - locations, device size, polarization and f
             auto ref = quadriga_lib::generate_antenna<double>("3GPP", 10.0, 7.0e9, {125.0, 125.0, 22.5, 22.5, 5.3}, {}, {}, {p, 1});
             quadriga_lib::rotate_pattern(ref, arma::vec{(p == 2 ? 0.25 : 0.5) * arma::datum::pi, 0.0, 0.0}, 3);
             const auto a = call({}, {p, 1}, {}, {4});
-            CHECK(arma::abs(a.e_theta_re - ref.e_theta_re).max() < 1e-12);
-            CHECK(arma::abs(a.e_phi_re - ref.e_phi_re).max() < 1e-12);
+            CHECK(arma::abs(arma::real(a.e_theta) - arma::real(ref.e_theta)).max() < 1e-12);
+            CHECK(arma::abs(arma::real(a.e_phi) - arma::real(ref.e_phi)).max() < 1e-12);
         }
     }
     SECTION("A pattern on an irregular grid is resampled before it is turned")
@@ -1059,11 +1058,11 @@ TEST_CASE("generate_antenna 3GPP-UT - locations, device size, polarization and f
         quadriga_lib::arrayant<double> p; // 40 degree beam
         p.azimuth_grid = arma::vec{-180, -120, -60, -30, -20, -10, 0, 10, 20, 30, 60, 120, 180} * d2r;
         p.elevation_grid = arma::vec{-90, -45, -20, -10, 0, 10, 20, 45, 90} * d2r;
-        p.e_theta_re.set_size(9, 13, 1);
+        p.e_theta.set_size(9, 13, 1);
         for (arma::uword j = 0; j < 13; ++j)
             for (arma::uword i = 0; i < 9; ++i)
-                p.e_theta_re(i, j, 0) = std::pow(10.0, -0.6 * (std::pow(p.azimuth_grid(j) / d2r / 40.0, 2.0) + std::pow(p.elevation_grid(i) / d2r / 40.0, 2.0)) / 1.0);
-        p.e_theta_im.zeros(9, 13, 1), p.e_phi_re.zeros(9, 13, 1), p.e_phi_im.zeros(9, 13, 1);
+                p.e_theta(i, j, 0) = std::pow(10.0, -0.6 * (std::pow(p.azimuth_grid(j) / d2r / 40.0, 2.0) + std::pow(p.elevation_grid(i) / d2r / 40.0, 2.0)) / 1.0);
+        p.e_phi.zeros(9, 13, 1);
         const auto a = quadriga_lib::generate_antenna<double>("3GPP-UT", 10.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {}, {}, p);
         REQUIRE(a.n_elements() == 8);
         const arma::uword i0 = arma::index_min(arma::abs(a.elevation_grid));
@@ -1072,16 +1071,16 @@ TEST_CASE("generate_antenna 3GPP-UT - locations, device size, polarization and f
             const double bearing = std::atan2(a.element_pos(1, e), a.element_pos(0, e));
             const arma::uword j0 = arma::index_min(arma::abs(a.azimuth_grid - bearing));
             INFO("antenna " << e + 1);
-            CHECK(std::hypot(a.e_theta_re(i0, j0, e), a.e_phi_re(i0, j0, e)) > std::pow(10.0, -1.0 / 20.0)); // Within 1 dB of the peak
+            CHECK(std::hypot(a.e_theta(i0, j0, e).real(), a.e_phi(i0, j0, e).real()) > std::pow(10.0, -1.0 / 20.0)); // Within 1 dB of the peak
         }
 
         quadriga_lib::arrayant<double> one; // A single sample is the isotropic element
         one.azimuth_grid = arma::vec{0.0}, one.elevation_grid = arma::vec{0.0};
-        one.e_theta_re.ones(1, 1, 1), one.e_theta_im.zeros(1, 1, 1), one.e_phi_re.zeros(1, 1, 1), one.e_phi_im.zeros(1, 1, 1);
+        one.e_theta.ones(1, 1, 1), one.e_phi.zeros(1, 1, 1);
         const auto b = quadriga_lib::generate_antenna<double>("3GPP-UT", 10.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {}, {6}, one);
         const arma::uword ib = arma::index_min(arma::abs(b.elevation_grid)), jb = arma::index_min(arma::abs(b.azimuth_grid - 0.5 * arma::datum::pi));
-        CHECK(std::abs(b.e_theta_re(ib, jb, 0)) < 1e-6);
-        CHECK(std::abs(std::abs(b.e_phi_re(ib, jb, 0)) - 1.0) < 1e-6);
+        CHECK(std::abs(b.e_theta(ib, jb, 0).real()) < 1e-6);
+        CHECK(std::abs(std::abs(b.e_phi(ib, jb, 0).real()) - 1.0) < 1e-6);
     }
     SECTION("A two-element pattern is the TR pair of field patterns")
     {
@@ -1096,8 +1095,8 @@ TEST_CASE("generate_antenna 3GPP-UT - locations, device size, polarization and f
         const arma::uword i = 9, j = 18; // Boresight of location 4: azimuth 0, elevation 0
         for (arma::uword e = 0; e < 2; ++e)
         {
-            CHECK(std::abs(slant.e_theta_re(i, j, e) - tr.e_theta_re(i, j, 1 - e)) < 1e-6);
-            CHECK(std::abs(slant.e_phi_re(i, j, e) - tr.e_phi_re(i, j, 1 - e)) < 1e-6);
+            CHECK(std::abs(slant.e_theta(i, j, e).real() - tr.e_theta(i, j, 1 - e).real()) < 1e-6);
+            CHECK(std::abs(slant.e_phi(i, j, e).real() - tr.e_phi(i, j, 1 - e).real()) < 1e-6);
         }
     }
     SECTION("Float equals double")
@@ -1105,9 +1104,9 @@ TEST_CASE("generate_antenna 3GPP-UT - locations, device size, polarization and f
         const auto f = quadriga_lib::generate_antenna<float>("3GPP-UT", 10.0, 7.0e9);
         double d = 0.0;
         for (arma::uword e = 0; e < 8; ++e)
-            for (arma::uword k = 0; k < all.e_theta_re.n_elem / 8; ++k)
-                d = std::max(d, std::abs(double(f.e_theta_re.slice_memptr(e)[k]) - all.e_theta_re.slice_memptr(e)[k]) +
-                                    std::abs(double(f.e_phi_re.slice_memptr(e)[k]) - all.e_phi_re.slice_memptr(e)[k]));
+            for (arma::uword k = 0; k < all.e_theta.n_elem / 8; ++k)
+                d = std::max(d, std::abs(double(f.e_theta.slice_memptr(e)[k].real()) - all.e_theta.slice_memptr(e)[k].real()) +
+                                    std::abs(double(f.e_phi.slice_memptr(e)[k].real()) - all.e_phi.slice_memptr(e)[k].real()));
         CHECK(d < 1e-5);
     }
 }
@@ -1124,10 +1123,10 @@ TEST_CASE("generate_antenna 3GPP-CPE - locations of Fig. 7.3-6 and the element")
         CHECK(ant.element_pos(0, e) == 0.0);
         CHECK(std::abs(ant.element_pos(1, e) - y[e]) < 1e-12);
         CHECK(std::abs(ant.element_pos(2, e) - z[e]) < 1e-12);
-        CHECK(arma::abs(ant.e_theta_re.slice(e) - element.e_theta_re.slice(0)).max() == 0.0);
+        CHECK(arma::abs(arma::real(ant.e_theta.slice(e)) - arma::real(element.e_theta.slice(0))).max() == 0.0);
     }
     const auto iso = quadriga_lib::generate_antenna<double>("3GPP-CPE", 10.0, 3.5e9, {qd_inf, qd_inf, qd_nan, qd_nan, 0.0});
-    CHECK(arma::abs(iso.e_theta_re - 1.0).max() < 1e-12);
+    CHECK(arma::abs(arma::real(iso.e_theta) - 1.0).max() < 1e-12);
     const auto x = quadriga_lib::generate_antenna<double>("3gpp-cpe", 10.0, 28e9, {}, {}, {}, {3, 2}, {}, {}, {}, {qd_nan, 0.4, 0.0}, {9, 7, 7});
     REQUIRE(x.n_elements() == 6);
     CHECK(std::abs(x.element_pos(1, 2) - 0.2) < 1e-12);

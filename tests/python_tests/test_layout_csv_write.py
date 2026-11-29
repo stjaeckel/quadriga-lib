@@ -106,7 +106,7 @@ class test_case(unittest.TestCase):
         self.assertTrue(os.path.exists(self.fn_q))
         Lb = self.read()
         npt.assert_array_equal(Lb["rx"]["i_antenna"], [0, 3])
-        npt.assert_array_equal(Lb["antenna"][2][0]["e_theta_re"], ant["e_theta_re"])
+        npt.assert_array_equal(Lb["antenna"][2][0]["e_theta"], ant["e_theta"])
         quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, self.L)  # no longer referenced: removed
         self.assertFalse(os.path.exists(self.fn_q))
 

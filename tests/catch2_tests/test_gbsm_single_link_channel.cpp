@@ -854,7 +854,7 @@ TEST_CASE("gbsm_single_link_channel - input validation")
     SECTION("arrays and rays")
     {
         arr_t bad = omni;
-        bad.e_theta_im.reset();
+        bad.e_theta.reset();
         const std::string m = bad.is_valid();
         REQUIRE(!m.empty());
         msg("Input 'tx_array' is not valid: " + m, bad, omni, r, lg, "auto", "taps", 0);

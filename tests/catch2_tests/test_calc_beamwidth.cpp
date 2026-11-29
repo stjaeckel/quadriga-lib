@@ -162,7 +162,7 @@ TEST_CASE("Arrayant calc_beamwidth - Main lobe across +-180 deg azimuth and at t
     auto c = quadriga_lib::generate_antenna<double>("custom", 1.0, NAN, {20.0, 20.0});
     auto c2 = c;
     qd_rotate(c2, 0.0, 0.0, arma::datum::pi / 2.0, 3);
-    c.e_theta_re.slice(0) += 0.9 * c2.e_theta_re.slice(0);
+    c.e_theta.slice(0) += 0.9 * c2.e_theta.slice(0);
     double bw_az = 0.0;
     qd_beamwidth(c, 0, 3.0, &bw_az, nullptr, &paz, nullptr);
     CHECK(std::abs(paz) < 0.5);

@@ -145,7 +145,7 @@ class test_case(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Entry 'layout_in.links.%s'" % key):  # wrong types and values in links
                 quadriga_lib.layout.eval_antennas(dict(L, links={key: value}))
         for band in ({}, {"center_freq": 3.5e9}):  # an antenna band without the pattern keys
-            with self.assertRaisesRegex(ValueError, r"Entry 'layout_in\.antenna\[0\]\[1\]' is not an arrayant dict: the key 'e_theta_re' is missing"):
+            with self.assertRaisesRegex(ValueError, r"Entry 'layout_in\.antenna\[0\]\[1\]' is not an arrayant dict: the key 'e_theta' is missing"):
                 quadriga_lib.layout.eval_antennas(dict(L, antenna=[[quadriga_lib.arrayant.generate_antenna("omni"), band]]))
         with self.assertRaisesRegex(ValueError, "Entry 'layout_in.antenna\\[0\\]' must be a list of arrayant dicts"):
             quadriga_lib.layout.eval_antennas(dict(L, antenna=[5]))

@@ -15,9 +15,9 @@ data = quadriga_lib.generate_speaker();
 quadriga_lib.generate_speaker();
 assertEqual( ans, data );
 
-required_fields = {'e_theta_re', 'e_theta_im', 'e_phi_re', 'e_phi_im', ...
+required_fields = {'e_theta', 'e_phi', ...
                    'azimuth_grid', 'elevation_grid', 'element_pos', ...
-                   'port_weights_re', 'port_weights_im', 'center_freq', 'name'};
+                   'port_weights', 'center_freq', 'name'};
 for i = 1:numel(required_fields)
     assertTrue(isfield(data, required_fields{i}));
 end
@@ -25,11 +25,9 @@ end
 % Default produces multiple frequency entries
 assertTrue(numel(data) > 1);
 
-% All four pattern fields have identical shape per entry
-sz = size(data(1).e_theta_re);
-assertTrue(isequal(size(data(1).e_theta_im), sz));
-assertTrue(isequal(size(data(1).e_phi_re), sz));
-assertTrue(isequal(size(data(1).e_phi_im), sz));
+% Both pattern fields have identical shape per entry
+sz = size(data(1).e_theta);
+assertTrue(isequal(size(data(1).e_phi), sz));
 
 % center_freq is scalar per entry; concatenation yields 1D array
 cf = [data.center_freq];
@@ -62,8 +60,8 @@ assertTrue(numel(data(1).elevation_grid) == 19);
 % Changing resolution changes first two pattern dims
 d5  = quadriga_lib.generate_speaker([], [], [], [], [], [], [], [], [], [], [], [], [], [], 5.0);
 d10 = quadriga_lib.generate_speaker([], [], [], [], [], [], [], [], [], [], [], [], [], [], 10.0);
-assertTrue(size(d5(1).e_theta_re, 1) > size(d10(1).e_theta_re, 1));
-assertTrue(size(d5(1).e_theta_re, 2) > size(d10(1).e_theta_re, 2));
+assertTrue(size(real(d5(1).e_theta), 1) > size(real(d10(1).e_theta), 1));
+assertTrue(size(real(d5(1).e_theta), 2) > size(real(d10(1).e_theta), 2));
 
 %% Custom frequency vector
 
@@ -88,23 +86,23 @@ assertElementsAlmostEqual([data.center_freq], freqs, 'absolute', 1e-6);
 
 % Piston driver
 data = quadriga_lib.generate_speaker('piston');
-assertTrue(all(isfinite(data(1).e_theta_re(:))));
-assertTrue(max(abs(data(1).e_theta_re(:))) > 0);
+assertTrue(all(isfinite(real(data(1).e_theta(:)))));
+assertTrue(max(abs(real(data(1).e_theta(:)))) > 0);
 
 % Horn driver
 data = quadriga_lib.generate_speaker('horn', 0.025, 1500.0, 20000.0);
-assertTrue(all(isfinite(data(1).e_theta_re(:))));
-assertTrue(max(abs(data(1).e_theta_re(:))) > 0);
+assertTrue(all(isfinite(real(data(1).e_theta(:)))));
+assertTrue(max(abs(real(data(1).e_theta(:)))) > 0);
 
 % Omni driver
 data = quadriga_lib.generate_speaker('omni', 0.165, 30.0, 300.0);
-assertTrue(all(isfinite(data(1).e_theta_re(:))));
-assertTrue(max(abs(data(1).e_theta_re(:))) > 0);
+assertTrue(all(isfinite(real(data(1).e_theta(:)))));
+assertTrue(max(abs(real(data(1).e_theta(:)))) > 0);
 
 % Omni + monopole at passband center should be nearly isotropic
 data = quadriga_lib.generate_speaker('omni', 0.165, 30.0, 300.0, [], [], [], 'monopole', ...
                                       [], [], [], [], [], 100.0, 10.0);
-pat = data(1).e_theta_re;
+pat = real(data(1).e_theta);
 rel_spread = (max(pat(:)) - min(pat(:))) / mean(abs(pat(:)));
 assertTrue(rel_spread < 0.01);
 
@@ -115,13 +113,13 @@ rad_types = {'monopole', 'hemisphere', 'dipole', 'cardioid'};
 for k = 1:numel(rad_types)
     data = quadriga_lib.generate_speaker([], [], [], [], [], [], [], rad_types{k}, ...
                                           [], [], [], [], [], 1000.0);
-    assertTrue(all(isfinite(data(1).e_theta_re(:))));
+    assertTrue(all(isfinite(real(data(1).e_theta(:)))));
 end
 
 % Dipole: near-zero at 90 deg off-axis
 data = quadriga_lib.generate_speaker('omni', [], 30.0, 20000.0, [], [], [], 'dipole', ...
                                       [], [], [], [], [], 1000.0, 5.0);
-pat = data(1).e_theta_re;
+pat = real(data(1).e_theta);
 el_grid = data(1).elevation_grid;
 az_grid = data(1).azimuth_grid;
 [~, el_mid] = min(abs(el_grid));
@@ -136,7 +134,7 @@ end
 % Cardioid: near-zero at 180 deg (rear)
 data = quadriga_lib.generate_speaker('omni', [], 30.0, 20000.0, [], [], [], 'cardioid', ...
                                       [], [], [], [], [], 2000.0, 5.0);
-pat = data(1).e_theta_re;
+pat = real(data(1).e_theta);
 el_grid = data(1).elevation_grid;
 az_grid = data(1).azimuth_grid;
 [~, el_mid] = min(abs(el_grid));
@@ -160,7 +158,7 @@ az_grid = data(1).azimuth_grid;
 [~, az_0]   = min(abs(az_grid));
 on_axis = zeros(1, numel(freqs));
 for f = 1:numel(freqs)
-    on_axis(f) = abs(data(f).e_theta_re(el_mid, az_0));
+    on_axis(f) = abs(real(data(f).e_theta(el_mid, az_0)));
 end
 [~, peak_idx] = max(on_axis);
 peak_freq = freqs(peak_idx);
@@ -171,20 +169,20 @@ assertTrue(peak_freq <= 12000.0);
 freqs = [20.0, 500.0];
 data = quadriga_lib.generate_speaker([], [], 80.0, 12000.0, [], [], [], [], ...
                                       [], [], [], [], [], freqs, 10.0);
-el_mid = floor(size(data(1).e_theta_re, 1) / 2) + 1;
-az_mid = floor(size(data(1).e_theta_re, 2) / 2) + 1;
-amp_20  = abs(data(1).e_theta_re(el_mid, az_mid));
-amp_500 = abs(data(2).e_theta_re(el_mid, az_mid));
+el_mid = floor(size(real(data(1).e_theta), 1) / 2) + 1;
+az_mid = floor(size(real(data(1).e_theta), 2) / 2) + 1;
+amp_20  = abs(real(data(1).e_theta(el_mid, az_mid)));
+amp_500 = abs(real(data(2).e_theta(el_mid, az_mid)));
 assertTrue(amp_500 > amp_20 * 3);
 
 % Above-passband rolloff: 5 kHz > 18 kHz
 freqs = [5000.0, 18000.0];
 data = quadriga_lib.generate_speaker([], [], 80.0, 12000.0, [], [], [], [], ...
                                       [], [], [], [], [], freqs, 10.0);
-el_mid = floor(size(data(1).e_theta_re, 1) / 2) + 1;
-az_mid = floor(size(data(1).e_theta_re, 2) / 2) + 1;
-amp_5k  = abs(data(1).e_theta_re(el_mid, az_mid));
-amp_18k = abs(data(2).e_theta_re(el_mid, az_mid));
+el_mid = floor(size(real(data(1).e_theta), 1) / 2) + 1;
+az_mid = floor(size(real(data(1).e_theta), 2) / 2) + 1;
+amp_5k  = abs(real(data(1).e_theta(el_mid, az_mid)));
+amp_18k = abs(real(data(2).e_theta(el_mid, az_mid)));
 assertTrue(amp_5k > amp_18k);
 
 %% Sensitivity scaling (+10 dB -> factor ~3.16 in amplitude)
@@ -193,8 +191,8 @@ d85 = quadriga_lib.generate_speaker([], [], [], [], [], [], 85.0, [], ...
                                      [], [], [], [], [], 1000.0, 10.0);
 d95 = quadriga_lib.generate_speaker([], [], [], [], [], [], 95.0, [], ...
                                      [], [], [], [], [], 1000.0, 10.0);
-max_85 = max(abs(d85(1).e_theta_re(:)));
-max_95 = max(abs(d95(1).e_theta_re(:)));
+max_85 = max(abs(real(d85(1).e_theta(:))));
+max_95 = max(abs(real(d95(1).e_theta(:))));
 ratio = max_95 / max_85;
 assertElementsAlmostEqual(ratio, 10.0^(10.0/20.0), 'absolute', 1e-2);
 
@@ -205,12 +203,12 @@ d12 = quadriga_lib.generate_speaker([], [], 80.0, [], 12.0, [], [], [], ...
                                      [], [], [], [], [], freqs, 10.0);
 d48 = quadriga_lib.generate_speaker([], [], 80.0, [], 48.0, [], [], [], ...
                                      [], [], [], [], [], freqs, 10.0);
-el = floor(size(d12(1).e_theta_re, 1) / 2) + 1;
-az = floor(size(d12(1).e_theta_re, 2) / 2) + 1;
-amp_20_12  = abs(d12(1).e_theta_re(el, az));
-amp_20_48  = abs(d48(1).e_theta_re(el, az));
-amp_500_12 = abs(d12(2).e_theta_re(el, az));
-amp_500_48 = abs(d48(2).e_theta_re(el, az));
+el = floor(size(real(d12(1).e_theta), 1) / 2) + 1;
+az = floor(size(real(d12(1).e_theta), 2) / 2) + 1;
+amp_20_12  = abs(real(d12(1).e_theta(el, az)));
+amp_20_48  = abs(real(d48(1).e_theta(el, az)));
+amp_500_12 = abs(real(d12(2).e_theta(el, az)));
+amp_500_48 = abs(real(d48(2).e_theta(el, az)));
 assertElementsAlmostEqual(amp_500_12, amp_500_48, 'absolute', 0.1);
 assertTrue(amp_20_12 > amp_20_48);
 
@@ -225,10 +223,10 @@ az_grid = data(1).azimuth_grid;
 [~, el_mid] = min(abs(el_grid));
 [~, az_0]   = min(abs(az_grid));
 [~, az_90]  = min(abs(az_grid - pi/2));
-ratio_lo = abs(data(1).e_theta_re(el_mid, az_90)) / ...
-           max(abs(data(1).e_theta_re(el_mid, az_0)), 1e-30);
-ratio_hi = abs(data(2).e_theta_re(el_mid, az_90)) / ...
-           max(abs(data(2).e_theta_re(el_mid, az_0)), 1e-30);
+ratio_lo = abs(real(data(1).e_theta(el_mid, az_90))) / ...
+           max(abs(real(data(1).e_theta(el_mid, az_0))), 1e-30);
+ratio_hi = abs(real(data(2).e_theta(el_mid, az_90))) / ...
+           max(abs(real(data(2).e_theta(el_mid, az_0))), 1e-30);
 assertTrue(ratio_lo > ratio_hi);
 
 % Larger radius -> narrower beam at same frequency
@@ -241,10 +239,10 @@ az_grid = d_small(1).azimuth_grid;
 [~, el_mid] = min(abs(el_grid));
 [~, az_0]   = min(abs(az_grid));
 [~, az_90]  = min(abs(az_grid - pi/2));
-ratio_small = abs(d_small(1).e_theta_re(el_mid, az_90)) / ...
-              max(abs(d_small(1).e_theta_re(el_mid, az_0)), 1e-30);
-ratio_large = abs(d_large(1).e_theta_re(el_mid, az_90)) / ...
-              max(abs(d_large(1).e_theta_re(el_mid, az_0)), 1e-30);
+ratio_small = abs(real(d_small(1).e_theta(el_mid, az_90))) / ...
+              max(abs(real(d_small(1).e_theta(el_mid, az_0))), 1e-30);
+ratio_large = abs(real(d_large(1).e_theta(el_mid, az_90))) / ...
+              max(abs(real(d_large(1).e_theta(el_mid, az_0))), 1e-30);
 assertTrue(ratio_small > ratio_large);
 
 %% Horn parameters
@@ -252,8 +250,8 @@ assertTrue(ratio_small > ratio_large);
 % Custom coverage
 data = quadriga_lib.generate_speaker('horn', 0.025, 1500.0, 20000.0, [], [], [], [], ...
                                       90.0, 60.0, [], [], [], 4000.0, 5.0);
-assertTrue(all(isfinite(data(1).e_theta_re(:))));
-assertTrue(max(abs(data(1).e_theta_re(:))) > 0);
+assertTrue(all(isfinite(real(data(1).e_theta(:)))));
+assertTrue(max(abs(real(data(1).e_theta(:)))) > 0);
 
 % Auto parameters: NaN (the default), [] or <= 0 select 90 deg, 60 deg and c / (2 pi radius)
 ref = quadriga_lib.generate_speaker('horn', 0.025, 1500.0, 20000.0, [], [], [], [], ...
@@ -262,7 +260,7 @@ for v = { NaN, [], 0.0, -1.0 }
     data = quadriga_lib.generate_speaker('horn', 0.025, 1500.0, 20000.0, [], [], [], [], ...
                                           v{1}, v{1}, v{1}, [], [], [500.0, 4000.0], 10.0);
     for i = 1:2
-        assertElementsAlmostEqual(data(i).e_theta_re, ref(i).e_theta_re, 'absolute', 1e-10);
+        assertElementsAlmostEqual(real(data(i).e_theta), real(ref(i).e_theta), 'absolute', 1e-10);
     end
 end
 
@@ -273,7 +271,7 @@ d_small = quadriga_lib.generate_speaker([], [], [], [], [], [], [], 'hemisphere'
                                          [], [], [], 0.10, 0.10, 1000.0, 10.0);
 d_large = quadriga_lib.generate_speaker([], [], [], [], [], [], [], 'hemisphere', ...
                                          [], [], [], 0.40, 0.40, 1000.0, 10.0);
-assertTrue(~isequal(d_small(1).e_theta_re, d_large(1).e_theta_re));
+assertTrue(~isequal(real(d_small(1).e_theta), real(d_large(1).e_theta)));
 
 %% Auto frequency generation
 
@@ -294,13 +292,13 @@ assertTrue(cf(end) <= 20000.0);
 % e_phi fields are zero (acoustic: scalar pressure)
 data = quadriga_lib.generate_speaker([], [], [], [], [], [], [], [], ...
                                       [], [], [], [], [], 1000.0);
-assertElementsAlmostEqual(data(1).e_phi_re, zeros(size(data(1).e_phi_re)), 'absolute', 1e-14);
-assertElementsAlmostEqual(data(1).e_phi_im, zeros(size(data(1).e_phi_im)), 'absolute', 1e-14);
+assertElementsAlmostEqual(real(data(1).e_phi), zeros(size(data(1).e_phi)), 'absolute', 1e-14);
+assertElementsAlmostEqual(imag(data(1).e_phi), zeros(size(data(1).e_phi)), 'absolute', 1e-14);
 
 % Piston + monopole: real-valued directivity, imag part zero
 data = quadriga_lib.generate_speaker('piston', [], [], [], [], [], [], 'monopole', ...
                                       [], [], [], [], [], 1000.0);
-assertElementsAlmostEqual(data(1).e_theta_im, zeros(size(data(1).e_theta_im)), ...
+assertElementsAlmostEqual(imag(data(1).e_theta), zeros(size(data(1).e_theta)), ...
                           'absolute', 1e-14);
 
 %% Port weights
@@ -308,8 +306,7 @@ assertElementsAlmostEqual(data(1).e_theta_im, zeros(size(data(1).e_theta_im)), .
 % Single driver -> 1x1 identity coupling
 data = quadriga_lib.generate_speaker([], [], [], [], [], [], [], [], ...
                                       [], [], [], [], [], 1000.0);
-assertElementsAlmostEqual(data(1).port_weights_re, 1.0, 'absolute', 1e-14);
-assertElementsAlmostEqual(data(1).port_weights_im, 0.0, 'absolute', 1e-14);
+assertElementsAlmostEqual(data(1).port_weights, 1.0, 'absolute', 1e-14);
 
 %% Name
 
@@ -324,17 +321,17 @@ d_low  = quadriga_lib.generate_speaker([], [], 50.0,   1000.0, [], [], [], [], .
                                         [], [], [], [], [], freqs, 10.0);
 d_high = quadriga_lib.generate_speaker([], [], 3000.0, 18000.0, [], [], [], [], ...
                                         [], [], [], [], [], freqs, 10.0);
-el = floor(size(d_low(1).e_theta_re, 1) / 2) + 1;
-az = floor(size(d_low(1).e_theta_re, 2) / 2) + 1;
+el = floor(size(real(d_low(1).e_theta), 1) / 2) + 1;
+az = floor(size(real(d_low(1).e_theta), 2) / 2) + 1;
 
 % Low-pass: 200 Hz > 10 kHz
-amp_low_200 = abs(d_low(1).e_theta_re(el, az));
-amp_low_10k = abs(d_low(3).e_theta_re(el, az));
+amp_low_200 = abs(real(d_low(1).e_theta(el, az)));
+amp_low_10k = abs(real(d_low(3).e_theta(el, az)));
 assertTrue(amp_low_200 > amp_low_10k);
 
 % High-pass: 10 kHz > 200 Hz
-amp_high_200 = abs(d_high(1).e_theta_re(el, az));
-amp_high_10k = abs(d_high(3).e_theta_re(el, az));
+amp_high_200 = abs(real(d_high(1).e_theta(el, az)));
+amp_high_10k = abs(real(d_high(3).e_theta(el, az)));
 assertTrue(amp_high_10k > amp_high_200);
 
 %% Errors

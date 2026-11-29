@@ -26,7 +26,7 @@ TEST_CASE("Get Channels Spherical - Minimal test")
     quadriga_lib::copy_element(ant, 0, {1});
     ant.element_pos(1, 0) = 1.0;
     ant.element_pos(1, 1) = -1.0;
-    ant.e_theta_re.slice(1) *= 2;
+    ant.e_theta.slice(1) *= 2;
 
     arma::fmat fbs_pos(3, 2); //     FBS @ 11 m height
     fbs_pos(0, 0) = 10.0;     //      |
@@ -149,7 +149,7 @@ TEST_CASE("Get Channels Spherical - Tx rotation")
     quadriga_lib::copy_element(ant, 0, {1});
     ant.element_pos(1, 0) = 15;
     ant.element_pos(1, 1) = -15;
-    ant.e_theta_re.slice(1) *= 2;
+    ant.e_theta.slice(1) *= 2;
 
     auto probe = quadriga_lib::generate_antenna<double>("xpol", 1.0);
 
@@ -367,9 +367,8 @@ TEST_CASE("Get Channels Spherical - Coupling")
     CHECK(arma::approx_equal(delay.slice(1), T, "absdiff", 1e-14));
 
     // Case 2: n_ports == n_elements
-    ant.port_weights_re.zeros();
-    ant.port_weights_re.col(0).ones();
-    ant.port_weights_im.reset();
+    ant.port_weights.zeros();
+    ant.port_weights.col(0).ones();
 
     quadriga_lib::get_channels_spherical<double>(ant, ant,
                                                  {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
@@ -399,8 +398,8 @@ TEST_CASE("Get Channels Spherical - Coupling")
 
     // Case 3: n_ports != n_elements
     delay.zeros();
-    ant.port_weights_re.ones(3, 1);
-    ant.port_weights_re *= 2.0;
+    ant.port_weights.ones(3, 1);
+    ant.port_weights *= 2.0;
 
     quadriga_lib::get_channels_spherical<double>(ant, ant,
                                                  {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
@@ -1703,8 +1702,8 @@ TEST_CASE("Get Channels Spherical - NLOS delay and phase follow path_length")
     quadriga_lib::copy_element(rx, 0, {2});
     rx.element_pos.zeros(3, 3);
     rx.element_pos(0, 0) = 0.2, rx.element_pos(1, 1) = 0.25, rx.element_pos(2, 2) = -0.15;
-    tx.port_weights_re.eye(2, 2), tx.port_weights_im.reset();
-    rx.port_weights_re.eye(3, 3), rx.port_weights_im.reset();
+    tx.port_weights.eye(2, 2);
+    rx.port_weights.eye(3, 3);
 
     arma::vec pl = {L_true};
     quadriga_lib::get_channels_spherical<double>(tx, rx, {0, 0, 0}, {0, 0, 0}, {100, 0, 0}, {0, 0, 0},
@@ -1769,8 +1768,7 @@ TEST_CASE("Get Channels Spherical - Rows of M follow the Jones convention rx by 
     // Re/Im interleaved: rows 0-1 = (V rx, V tx), 2-3 = (H rx, V tx), 4-5 = (V rx, H tx), 6-7 = (H rx, H tx)
     auto v = quadriga_lib::generate_antenna<double>("omni", 10.0); // V-pol
     auto h = v;                                                  // H-pol
-    std::swap(h.e_theta_re, h.e_phi_re);
-    std::swap(h.e_theta_im, h.e_phi_im);
+    std::swap(h.e_theta, h.e_phi);
     arma::mat F = arma::vec({50.0, 20.0, 0.0});
     arma::vec g = {1.0}, L = {0.0};
 
@@ -1803,8 +1801,7 @@ TEST_CASE("Get Channels Spherical - AVX2 interpolation of a low-amplitude patter
     // (here 1e-9 times a directional pattern); it must agree with the generic interpolation.
     auto tx = quadriga_lib::generate_antenna<double>("custom", 5.0, NAN, {90.0, 90.0});
     const double s = 1e-9, ph = 0.7;
-    tx.e_theta_im = tx.e_theta_re * (s * std::sin(ph));
-    tx.e_theta_re *= s * std::cos(ph);
+    tx.e_theta *= std::complex<double>(s * std::cos(ph), s * std::sin(ph));
     auto rx = quadriga_lib::generate_antenna<double>("omni", 1.0);
 
     arma::arma_rng::set_seed(5);
@@ -1929,8 +1926,7 @@ TEST_CASE("Get Channels Spherical - 0 paths with add_fake_los_path")
     quadriga_lib::copy_element(tx, 0, {1});
     tx.element_pos = {{0.3, -0.2}, {0.1, 0.4}, {0.0, 0.2}};
     auto rx = tx;
-    rx.port_weights_re = arma::vec({1.0, 0.5}); // 2 elements, 1 port
-    rx.port_weights_im = arma::vec({0.0, 0.2});
+    rx.port_weights = arma::cx_mat(arma::vec({1.0, 0.5}), arma::vec({0.0, 0.2})); // 2 elements, 1 port
 
     const double Tx = 1, Ty = 2, Tz = 3, Rx = 11, Ry = -3, Rz = 5;
     const double dx = Rx - Tx, dy = Ry - Ty, dz = Rz - Tz, dist = std::sqrt(dx * dx + dy * dy + dz * dz);
@@ -1989,8 +1985,7 @@ TEST_CASE("Get Channels Spherical - 0 paths without add_fake_los_path")
     auto tx = quadriga_lib::generate_antenna<double>("omni", 10.0);
     quadriga_lib::copy_element(tx, 0, {1});
     auto rx = tx;
-    rx.port_weights_re = arma::vec({1.0, 0.5}); // 2 elements, 1 port
-    rx.port_weights_im = arma::vec({0.0, 0.2});
+    rx.port_weights = arma::cx_mat(arma::vec({1.0, 0.5}), arma::vec({0.0, 0.2})); // 2 elements, 1 port
     arma::vec e;
     arma::mat f0(3, 0), fx, M0(8, 0), Mx; // also 0x0 inputs
     arma::cube cr(2, 2, 5, arma::fill::ones), ci, dl, ad, ed, aa(1, 1, 1), ea;
@@ -2195,10 +2190,9 @@ TEST_CASE("Get Channels Spherical - vec form equals single calls")
     auto tx = quadriga_lib::generate_antenna<double>("omni", 10.0);
     quadriga_lib::copy_element(tx, 0, {1});
     tx.element_pos = {{0.3, -0.2}, {0.1, 0.4}, {0.0, 0.2}};
-    tx.e_phi_re.slice(1) += 0.5;
+    tx.e_phi.slice(1) += 0.5;
     auto rx = tx;
-    rx.port_weights_re = arma::vec({1.0, 0.5}); // 2 elements, 1 port
-    rx.port_weights_im = arma::vec({0.0, 0.2});
+    rx.port_weights = arma::cx_mat(arma::vec({1.0, 0.5}), arma::vec({0.0, 0.2})); // 2 elements, 1 port
 
     const arma::uword n_snap = 40;
     arma::arma_rng::set_seed(7);
@@ -2317,7 +2311,7 @@ TEST_CASE("Get Channels Spherical - vec form errors")
     std::vector<arma::mat> e_m;
     std::vector<arma::vec> e_v;
     auto bad = ant;
-    bad.e_theta_im.reset();
+    bad.e_theta.reset();
     CHECK_THROWS_WITH(quadriga_lib::get_channels_spherical<double>(bad, ant, p1, p1, r1, p1, e_m, e_m, e_v, e_v, e_m, cr, ci, dl),
                       ContainsSubstring("Input 'tx_array' is not valid: ") && !ContainsSubstring("Snapshot"));
     CHECK_THROWS_WITH(quadriga_lib::get_channels_spherical<double>(ant, bad, p1, p1, r1, p1, fbs, fbs, gain, len, M, cr, ci, dl),

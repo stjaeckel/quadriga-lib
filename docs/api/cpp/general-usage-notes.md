@@ -25,7 +25,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 - Index base: 0-based unless the field is explicitly called "1-based" (which applies to `mtl_ind`, `fbs_ind`, `sbs_ind`, `point_ind`, `forward_ind`, `mesh_ind`, `i_antenna` and QDANT `id`).
 - Units: SI units, angles in radians, powers and gains linear. A value in dB, dBi or degrees carries the unit in its name (`threshold_dB`, `directivity_dBi`, `quantize_deg`); a value in the default unit carries no suffix. Other non-SI units keep their suffix, e.g. `speed_station_kmh`.
 - Coordinate system: GCS = right-handed Cartesian, meters. Euler angles are intrinsic Tait-Bryan in the order (bank=x, tilt=y, heading=z), applied as Rz·Ry·Rx, each a right-handed rotation; (bank, tilt, heading) are the angles (γ, β, α) of 3GPP TR 38.901, called (slant, downtilt, bearing) there, so that orientations from TR 38.901 are entered as published: a positive heading turns the x-axis (boresight) toward y, a positive tilt turns it down (the aviation pitch is -tilt), a positive bank turns the y-axis toward z.
-- Complex data: separate real and imaginary arrays (`_re` / `_im`), or interleaved along the rows where documented (e.g. `polmat`). Some functions also offer an optional `std::complex` output, which replaces the split pair (then left empty). The MATLAB / Octave and Python interfaces take and return one complex array instead of the pair, except for the arrayant fields.
+- Complex data: `std::complex` arrays for the arrayant fields (`e_theta`, `e_phi`, `port_weights`); elsewhere separate real and imaginary arrays (`_re` / `_im`), or interleaved along the rows where documented (e.g. `polmat`). Some functions also offer an optional `std::complex` output, which replaces the split pair (then left empty). The MATLAB / Octave and Python interfaces take and return one complex array instead of the pair.
 - Speed of light/sound: `299792458.0` m/s (EM), `343.0` m/s (acoustic; the one value the library uses for sound: the acoustic frequency mapping, acoustic wavelengths and `generate_speaker`).
 - Counts: `n_<thing>`, e.g. `n_path`, `n_snap`, `n_interact` (interaction points per path; mesh intersections per ray in the ray-tracing functions).
 - Limits: `max_<things>` / `min_<things>` limit a count, e.g. `max_interactions`, `max_paths`, `min_segments`; a limit on a value names the quantity, e.g. `max_path_length`.
@@ -63,9 +63,9 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 
 - Array: the whole `arrayant` object, an array of antenna or acoustic elements (an antenna array, a loudspeaker or a microphone array), with the radiation pattern (antennas) or directivity pattern (loudspeakers, microphones) of each element, the element positions and the port weights.
 - Element: one radiator or sensor (antenna element, loudspeaker driver, microphone capsule), with a pattern, a position and one row of the port weights.
-- Pattern: the direction-dependent field of an element, or of a port after `apply_port_weights`, sampled on an azimuth and elevation grid (`e_theta_re/im`, `e_phi_re/im`).
+- Pattern: the direction-dependent field of an element, or of a port after `apply_port_weights`, sampled on an azimuth and elevation grid (`e_theta`, `e_phi`).
 - Port: one column of the port weights; `apply_port_weights` turns ports into elements. `n_ports()` is the number of ports.
-- Port weights: the fixed complex feed network that maps the elements to the ports, `[n_elements, n_ports]` (`port_weights_re`, `port_weights_im`); empty means identity (one port per element). It is not the mutual coupling between elements.
+- Port weights: the fixed complex feed network that maps the elements to the ports, `[n_elements, n_ports]` (`port_weights`, complex); empty means identity (one port per element). It is not the mutual coupling between elements.
 
 **Antenna array generators (TR 38.901 tuples)**
 

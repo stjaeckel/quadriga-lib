@@ -138,13 +138,13 @@ namespace
     {
         quadriga_lib::arrayant<dtype> ant;
         const arma::uword n_el = along_elevation ? 2 : 1, n_az = along_elevation ? 1 : 2;
-        ant.e_theta_re.set_size(n_el, n_az, 1), ant.e_theta_im.set_size(n_el, n_az, 1);
-        ant.e_phi_re.set_size(n_el, n_az, 1), ant.e_phi_im.set_size(n_el, n_az, 1);
+        ant.e_theta.set_size(n_el, n_az, 1);
+        ant.e_phi.set_size(n_el, n_az, 1);
         const cxd V[2] = {VA, VB}, H[2] = {HA, HB};
         for (arma::uword i = 0; i < 2; ++i)
         {
-            ant.e_theta_re(i) = (dtype)V[i].real(), ant.e_theta_im(i) = (dtype)V[i].imag();
-            ant.e_phi_re(i) = (dtype)H[i].real(), ant.e_phi_im(i) = (dtype)H[i].imag();
+            ant.e_theta(i) = std::complex<dtype>((dtype)V[i].real(), (dtype)V[i].imag());
+            ant.e_phi(i) = std::complex<dtype>((dtype)H[i].real(), (dtype)H[i].imag());
         }
         ant.azimuth_grid = along_elevation ? arma::Col<dtype>({(dtype)0.0}) : arma::Col<dtype>({(dtype)0.0, (dtype)pi});
         ant.elevation_grid = along_elevation ? arma::Col<dtype>({(dtype)0.0, (dtype)(0.5 * pi)}) : arma::Col<dtype>({(dtype)0.0});
@@ -188,16 +188,16 @@ namespace
         quadriga_lib::arrayant<dtype> ant;
         ant.azimuth_grid = arma::linspace<arma::Col<dtype>>(-pi, pi, 19);
         ant.elevation_grid = arma::linspace<arma::Col<dtype>>(-0.5 * pi, 0.5 * pi, 13);
-        ant.e_theta_re.set_size(13, 19, 3), ant.e_theta_im.set_size(13, 19, 3);
-        ant.e_phi_re.set_size(13, 19, 3), ant.e_phi_im.set_size(13, 19, 3);
+        ant.e_theta.set_size(13, 19, 3);
+        ant.e_phi.set_size(13, 19, 3);
         for (arma::uword e = 0; e < 3; ++e)
             for (arma::uword ia = 0; ia < 19; ++ia)
                 for (arma::uword ie = 0; ie < 13; ++ie)
                 {
                     const double az = (double)ant.azimuth_grid(ia), el = (double)ant.elevation_grid(ie);
                     const cxd V = smooth_eval(smooth_V[e], az, el), H = smooth_eval(smooth_H[e], az, el);
-                    ant.e_theta_re(ie, ia, e) = (dtype)V.real(), ant.e_theta_im(ie, ia, e) = (dtype)V.imag();
-                    ant.e_phi_re(ie, ia, e) = (dtype)H.real(), ant.e_phi_im(ie, ia, e) = (dtype)H.imag();
+                    ant.e_theta(ie, ia, e) = std::complex<dtype>((dtype)V.real(), (dtype)V.imag());
+                    ant.e_phi(ie, ia, e) = std::complex<dtype>((dtype)H.real(), (dtype)H.imag());
                 }
         ant.element_pos = {{0.1, 0.0, 0.2}, {-0.2, 0.3, 0.1}, {0.05, -0.1, 0.4}};
         return ant;
@@ -321,11 +321,11 @@ namespace
     quadriga_lib::arrayant<T> convert(const quadriga_lib::arrayant<S> &a)
     {
         quadriga_lib::arrayant<T> b;
-        b.e_theta_re = arma::conv_to<arma::Cube<T>>::from(a.e_theta_re), b.e_theta_im = arma::conv_to<arma::Cube<T>>::from(a.e_theta_im);
-        b.e_phi_re = arma::conv_to<arma::Cube<T>>::from(a.e_phi_re), b.e_phi_im = arma::conv_to<arma::Cube<T>>::from(a.e_phi_im);
+        b.e_theta = arma::conv_to<arma::Cube<std::complex<T>>>::from(a.e_theta);
+        b.e_phi = arma::conv_to<arma::Cube<std::complex<T>>>::from(a.e_phi);
         b.azimuth_grid = arma::conv_to<arma::Col<T>>::from(a.azimuth_grid), b.elevation_grid = arma::conv_to<arma::Col<T>>::from(a.elevation_grid);
         b.element_pos = arma::conv_to<arma::Mat<T>>::from(a.element_pos);
-        b.port_weights_re = arma::conv_to<arma::Mat<T>>::from(a.port_weights_re), b.port_weights_im = arma::conv_to<arma::Mat<T>>::from(a.port_weights_im);
+        b.port_weights = arma::conv_to<arma::Mat<std::complex<T>>>::from(a.port_weights);
         return b;
     }
 
@@ -334,7 +334,8 @@ namespace
     void pattern_scale(const quadriga_lib::arrayant<dtype> &ant, double &M, double &S)
     {
         M = 0.0, S = 0.0;
-        const arma::Cube<dtype> *P[4] = {&ant.e_theta_re, &ant.e_theta_im, &ant.e_phi_re, &ant.e_phi_im};
+        const arma::Cube<dtype> parts[4] = {arma::real(ant.e_theta), arma::imag(ant.e_theta), arma::real(ant.e_phi), arma::imag(ant.e_phi)};
+        const arma::Cube<dtype> *P[4] = {&parts[0], &parts[1], &parts[2], &parts[3]};
         for (const auto *p : P)
             for (arma::uword s = 0; s < p->n_slices; ++s)
                 for (arma::uword c = 0; c < p->n_cols; ++c)
@@ -569,7 +570,7 @@ TEST_CASE("interpolate_pattern - the projected distance follows the element posi
     {
         using dtype = decltype(dtype_tag);
         quadriga_lib::arrayant<dtype> ant;
-        ant.e_theta_re.ones(1, 1, 1), ant.e_theta_im.zeros(1, 1, 1), ant.e_phi_re.zeros(1, 1, 1), ant.e_phi_im.zeros(1, 1, 1);
+        ant.e_theta.ones(1, 1, 1), ant.e_phi.zeros(1, 1, 1);
         ant.azimuth_grid = {(dtype)0.0}, ant.elevation_grid = {(dtype)0.0};
         const arma::uvec i_element = {0, 0, 0};
         arma::Mat<dtype> pos(3, 3, arma::fill::eye);
@@ -956,10 +957,10 @@ TEST_CASE("interpolate_pattern - AVX2 accuracy at fixed directions and at the po
     QD_DIAG("case,path,dtype,d_field,d_power,d_az,d_el,d_gamma,d_dist\n");
     auto check = [](const auto &ant, const qd_case &c, const quadriga_lib::arrayant<double> &ant_d)
     {
-        using dtype = typename std::decay<decltype(ant.e_theta_re)>::type::elem_type;
+        using dtype = typename std::decay<decltype(arma::real(ant.e_theta))>::type::elem_type;
         double M = 0.0;
-        for (arma::uword i = 0; i < ant_d.e_theta_re.n_elem; ++i)
-            M = std::max({M, std::hypot(ant_d.e_theta_re(i), ant_d.e_theta_im(i)), std::hypot(ant_d.e_phi_re(i), ant_d.e_phi_im(i))});
+        for (arma::uword i = 0; i < ant_d.e_theta.n_elem; ++i)
+            M = std::max({M, std::hypot(ant_d.e_theta(i).real(), ant_d.e_theta(i).imag()), std::hypot(ant_d.e_phi(i).real(), ant_d.e_phi(i).imag())});
         const arma::uword n_ang = c.az.size();
         arma::cube ori_d(3, 1, 1);
         ori_d(0) = c.bank, ori_d(1) = c.tilt, ori_d(2) = c.heading;
@@ -975,7 +976,7 @@ TEST_CASE("interpolate_pattern - AVX2 accuracy at fixed directions and at the po
         {
             arma::uvec i_element(p.n_out);
             for (arma::uword o = 0; o < p.n_out; ++o)
-                i_element(o) = o % ant_d.e_theta_re.n_slices;
+                i_element(o) = o % ant_d.e_theta.n_slices;
             arma::mat az_d(p.n_rows, n_ang), el_d(p.n_rows, n_ang), pos_d(3, p.n_out);
             for (arma::uword a = 0; a < n_ang; ++a)
                 az_d.col(a).fill(c.az[a]), el_d.col(a).fill(c.el[a]);
@@ -1035,7 +1036,7 @@ TEST_CASE("interpolate_pattern - on the pole of the local frame the polarization
 
     auto check = [&](const auto &ant, int kernel, double bank, double tilt, double heading, double az, double el, double zenith)
     {
-        using dtype = typename std::decay<decltype(ant.e_theta_re)>::type::elem_type;
+        using dtype = typename std::decay<decltype(arma::real(ant.e_theta))>::type::elem_type;
         arma::cube R; // Local to GCS, column-major
         quadriga_lib::calc_rotation_matrix(arma::cube(arma::vec{bank, tilt, heading}.memptr(), 3, 1, 1), R);
         const double tx = std::sin(el) * std::cos(az), ty = std::sin(el) * std::sin(az), tz = -std::cos(el); // Query theta
@@ -1043,7 +1044,7 @@ TEST_CASE("interpolate_pattern - on the pole of the local frame the polarization
         const arma::uword row = zenith > 0.0 ? ant_d.n_elevation() - 1 : 0;
         const double x = (az_ref + pi) * 180.0 / pi; // Position on the 1 degree azimuth grid
         const arma::uword j = std::min((arma::uword)x, ant_d.n_azimuth() - 2);
-        const double V_ref = (1.0 - (x - (double)j)) * ant_d.e_theta_re(row, j, 0) + (x - (double)j) * ant_d.e_theta_re(row, j + 1, 0);
+        const double V_ref = (1.0 - (x - (double)j)) * ant_d.e_theta(row, j, 0).real() + (x - (double)j) * ant_d.e_theta(row, j + 1, 0).real();
         arma::Cube<dtype> ori(3, 1, 1);
         ori(0) = (dtype)bank, ori(1) = (dtype)tilt, ori(2) = (dtype)heading;
         const auto r = run(ant, arma::Mat<dtype>{(dtype)az}, arma::Mat<dtype>{(dtype)el}, {}, ori, {}, kernel);
@@ -1214,7 +1215,7 @@ TEST_CASE("interpolate_pattern - complex outputs equal the split outputs bit for
 
     // A complex output that shares memory with an input or with another output throws (views of the output size)
     const auto ant = smooth_ant<double>();
-    const arma::uword n_out = ant.e_theta_re.n_slices;
+    const arma::uword n_out = ant.e_theta.n_slices;
     arma::mat az(1, 4, arma::fill::zeros), el(1, 4, arma::fill::zeros), V_re, V_im, H_re, H_im(2 * n_out, 4);
     arma::cube ori(3, n_out, 4, arma::fill::zeros); // 12 n_out values, more than [n_out, 4] complex
     arma::cx_mat V, H, ori_alias((std::complex<double> *)ori.memptr(), n_out, 4, false, true);
@@ -1254,7 +1255,7 @@ TEST_CASE("interpolate_pattern - input validation")
     SECTION("ant")
     {
         auto bad = ant;
-        bad.e_theta_im.set_size(13, 18, 3);
+        bad.e_theta.set_size(13, 18, 3);
         CHECK_THROWS_AS(call(bad, az, el, i_element, ori, pos, 1), std::invalid_argument);
     }
     SECTION("azimuth")
@@ -1301,7 +1302,7 @@ TEST_CASE("interpolate_pattern - input validation")
     SECTION("an output is a data member of ant")
     {
         CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(ant, az, el, ant.element_pos, V_im, H_re, H_im), std::invalid_argument);
-        arma::mat on_pattern(ant.e_phi_im.memptr(), 3, 4, false, true);
+        arma::mat on_pattern(reinterpret_cast<double *>(ant.e_phi.memptr()), 3, 4, false, true);
         CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(ant, az, el, V_re, V_im, H_re, H_im, {}, {}, {},
                                                            nullptr, nullptr, nullptr, &on_pattern),
                         std::invalid_argument);
@@ -1395,9 +1396,9 @@ namespace
     quadriga_lib::arrayant<double> const_entry(cxd V, cxd H, double freq)
     {
         quadriga_lib::arrayant<double> ant;
-        ant.e_theta_re.set_size(1, 1, 1), ant.e_theta_im.set_size(1, 1, 1);
-        ant.e_phi_re.set_size(1, 1, 1), ant.e_phi_im.set_size(1, 1, 1);
-        ant.e_theta_re(0) = V.real(), ant.e_theta_im(0) = V.imag(), ant.e_phi_re(0) = H.real(), ant.e_phi_im(0) = H.imag();
+        ant.e_theta.set_size(1, 1, 1);
+        ant.e_phi.set_size(1, 1, 1);
+        ant.e_theta(0) = V, ant.e_phi(0) = H;
         ant.azimuth_grid = {0.0}, ant.elevation_grid = {0.0};
         ant.center_freq = freq;
         return ant;
@@ -1412,7 +1413,7 @@ namespace
         for (arma::uword i = 0; i < cf.n_elem; ++i)
         {
             auto ant = base;
-            ant.e_theta_re *= scale(i), ant.e_theta_im *= scale(i), ant.e_phi_re *= scale(i), ant.e_phi_im *= scale(i);
+            ant.e_theta *= scale(i), ant.e_phi *= scale(i);
             ant.center_freq = cf(i);
             vec.push_back(ant);
         }
@@ -1665,8 +1666,8 @@ TEST_CASE("interpolate_pattern (vector) - float and double agree")
     for (const auto &a : vec)
     {
         quadriga_lib::arrayant<float> b;
-        b.e_theta_re = arma::conv_to<arma::fcube>::from(a.e_theta_re), b.e_theta_im = arma::conv_to<arma::fcube>::from(a.e_theta_im);
-        b.e_phi_re = arma::conv_to<arma::fcube>::from(a.e_phi_re), b.e_phi_im = arma::conv_to<arma::fcube>::from(a.e_phi_im);
+        b.e_theta = arma::conv_to<arma::cx_fcube>::from(a.e_theta);
+        b.e_phi = arma::conv_to<arma::cx_fcube>::from(a.e_phi);
         b.azimuth_grid = arma::conv_to<arma::fvec>::from(a.azimuth_grid), b.elevation_grid = arma::conv_to<arma::fvec>::from(a.elevation_grid);
         b.element_pos = arma::conv_to<arma::fmat>::from(a.element_pos);
         b.center_freq = (float)a.center_freq;
@@ -1743,8 +1744,8 @@ TEST_CASE("interpolate_pattern (vector) - complex outputs equal the split output
     {
         vec.push_back(quadriga_lib::generate_antenna<double>("3GPP", 10.0, 1.0e9, {}, {1, 2}, {}, {3}));
         vec.back().center_freq = f;
-        vec.back().e_theta_re *= f / 1.0e9; // Different patterns per entry
-        vec.back().e_phi_im += 0.1 * f / 1.0e9;
+        vec.back().e_theta *= f / 1.0e9; // Different patterns per entry
+        vec.back().e_phi += std::complex<double>(0.0, 0.1 * f / 1.0e9);
     }
     const arma::mat az = arma::linspace<arma::rowvec>(-3.0, 3.0, 13), el = arma::linspace<arma::rowvec>(-1.4, 1.4, 13);
     const arma::vec freq = {3.5e9, 3.0e9, 2.7e9, 2.2e9, 2.0e9, 1.5e9, 0.5e9};
@@ -1806,7 +1807,7 @@ TEST_CASE("interpolate_pattern (vector) - input validation")
     {
         CHECK_THROWS_AS(call(ant_vec(), az, el, freq, i_element, ori, pos, 1), std::invalid_argument);
         ant_vec bad = vec;
-        bad[1].e_theta_im.set_size(1, 1, 1); // Invalid entry
+        bad[1].e_theta.set_size(1, 1, 1); // Invalid entry
         CHECK_THROWS_AS(call(bad, az, el, freq, i_element, ori, pos, 1), std::invalid_argument);
         bad = vec;
         bad[1].azimuth_grid(3) += 0.01; // Entries do not match
@@ -1856,7 +1857,7 @@ TEST_CASE("interpolate_pattern (vector) - input validation")
     }
     SECTION("an output shares memory with a data member of an entry")
     {
-        arma::cube on_pattern(vec[1].e_phi_re.memptr(), 4, 3, 2, false, true);
+        arma::cube on_pattern(reinterpret_cast<double *>(vec[1].e_phi.memptr()), 4, 3, 2, false, true);
         CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(vec, az, el, V_re, V_im, H_re, on_pattern), std::invalid_argument);
     }
     SECTION("two outputs are the same object")

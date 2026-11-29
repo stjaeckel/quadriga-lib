@@ -36,7 +36,7 @@ static quadriga_lib::arrayant<T> antenna(fz::input &in)
     if (in.ConsumeBool() && a.n_elements() != 0)
     {
         arma::uword n_p = in.size(4);
-        a.port_weights_re = in.mat<T>(a.n_elements(), n_p), a.port_weights_im = in.mat<T>(a.n_elements(), n_p);
+        a.port_weights = in.cx_mat<T>(a.n_elements(), n_p);
     }
     return a;
 }

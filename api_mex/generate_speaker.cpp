@@ -12,7 +12,7 @@ SECTION!*/
 # GENERATE_SPEAKER
 Generate a parametric frequency-dependent loudspeaker directivity model
 
-- Creates one arrayant per frequency with a single element at the origin. Its real-valued pattern in `e_theta_re` is the
+- Creates one arrayant per frequency with a single element at the origin. Its real-valued pattern in `e_theta` is the
   product of the driver directivity, the enclosure radiation and the bandpass frequency response; a negative value is a
   180° phase inversion (piston side lobes, dipole rear)
 - Multi-driver systems (e.g. two-way) are built by calling this function per driver and combining the results with

@@ -31,7 +31,7 @@ static void run(fz::input &in)
 
     for (int op = 0; op < 8 && in.remaining_bytes() != 0; ++op)
     {
-        const arma::uword n_e = a.e_theta_re.n_slices;
+        const arma::uword n_e = a.e_theta.n_slices;
         switch (in.ConsumeIntegralInRange<int>(0, 19))
         {
         case 0:
@@ -161,10 +161,10 @@ static void run(fz::input &in)
             arma::uword ne = in.size(8), na = in.size(12), nel = in.size(6), np = in.size(6);
             fz::clean([&] { a.set_size(ne, na, nel, np); });
             // set_size leaves the patterns and grids undefined; a caller fills them
-            a.azimuth_grid = arma::linspace<arma::Col<T>>(T(-3.14159265), T(3.14159265), a.e_theta_re.n_cols);
-            a.elevation_grid = arma::linspace<arma::Col<T>>(T(-1.5707963), T(1.5707963), a.e_theta_re.n_rows);
-            for (arma::Cube<T> *c : {&a.e_theta_re, &a.e_theta_im, &a.e_phi_re, &a.e_phi_im})
-                *c = in.cube<T>(c->n_rows, c->n_cols, c->n_slices);
+            a.azimuth_grid = arma::linspace<arma::Col<T>>(T(-3.14159265), T(3.14159265), a.e_theta.n_cols);
+            a.elevation_grid = arma::linspace<arma::Col<T>>(T(-1.5707963), T(1.5707963), a.e_theta.n_rows);
+            for (arma::Cube<std::complex<T>> *c : {&a.e_theta, &a.e_phi})
+                *c = in.cx_cube<T>(c->n_rows, c->n_cols, c->n_slices);
             break;
         }
         case 13:

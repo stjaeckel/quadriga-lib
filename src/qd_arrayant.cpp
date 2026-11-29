@@ -28,9 +28,9 @@ positions and the port weights. The channel functions take it as transmit and re
 - **Grid**: azimuth $\phi$ in $[-\pi, \pi]$, measured from +x toward +y, and elevation $\theta$ in $[-\pi/2, \pi/2]$,
   measured from the x-y plane (TR 38.901 uses the zenith angle $90° - \theta$), both in rad and strictly increasing.
   Boresight is +x
-- **Pattern**: the direction-dependent far field of an element: $F_\theta$ (`e_theta_re/im`) along
+- **Pattern**: the direction-dependent far field of an element: $F_\theta$ (`e_theta`) along
   $\hat\theta = (\sin\theta\cos\phi, \sin\theta\sin\phi, -\cos\theta)$, the zenith-angle unit vector of TR 38.901, which
-  points toward decreasing elevation, and $F_\phi$ (`e_phi_re/im`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an
+  points toward decreasing elevation, and $F_\phi$ (`e_phi`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an
   antenna, $\lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ is the linear gain over an isotropic radiator
 - **Port**: one signal of the array, one column of the port weights
 - **Port weights**: the fixed complex feed network $w_{i,p}$ from element $i$ to port $p$, `[n_elements, n_ports]`. It
@@ -70,19 +70,16 @@ Class for storing and manipulating an array of antenna or acoustic elements
 - In a multi-frequency vector all entries use the same form, either empty or given (see [[is_valid]])
 
 ## Attributes:<br>
-| Attribute                         | Size                                   | Description                                                    |
-| --------------------------------- | -------------------------------------- | -------------------------------------------------------------- |
-| `arma::Cube<dtype> e_theta_re`    | `[n_elevation, n_azimuth, n_elements]` | e-theta (vertical) field, real part                            |
-| `arma::Cube<dtype> e_theta_im`    | `[n_elevation, n_azimuth, n_elements]` | e-theta (vertical) field, imaginary part                       |
-| `arma::Cube<dtype> e_phi_re`      | `[n_elevation, n_azimuth, n_elements]` | e-phi (horizontal) field, real part                            |
-| `arma::Cube<dtype> e_phi_im`      | `[n_elevation, n_azimuth, n_elements]` | e-phi (horizontal) field, imaginary part                       |
-| `arma::Col<dtype> azimuth_grid`   | `[n_azimuth]`                          | Azimuth angles in rad, in [-pi, pi], strictly increasing       |
-| `arma::Col<dtype> elevation_grid` | `[n_elevation]`                        | Elevation angles in rad, in [-pi/2, pi/2], strictly increasing |
-| `arma::Mat<dtype> element_pos`    | `[3, n_elements]` or empty             | Element positions relative to the phase center, in m           |
-| `arma::Mat<dtype> port_weights_re`    | `[n_elements, n_ports]` or empty       | Port weights, real part                                     |
-| `arma::Mat<dtype> port_weights_im`    | `[n_elements, n_ports]` or empty       | Port weights, imaginary part                                |
-| `dtype center_freq`          | scalar                                 | Center frequency in Hz; default 299792458                      |
-| `std::string name`                | string                                 | Name of the antenna array object                               |
+| Attribute                                     | Size                                   | Description                                                    |
+| --------------------------------------------- | -------------------------------------- | -------------------------------------------------------------- |
+| `arma::Cube<std::complex<dtype>> e_theta`     | `[n_elevation, n_azimuth, n_elements]` | e-theta (vertical) field                                       |
+| `arma::Cube<std::complex<dtype>> e_phi`       | `[n_elevation, n_azimuth, n_elements]` | e-phi (horizontal) field                                       |
+| `arma::Col<dtype> azimuth_grid`               | `[n_azimuth]`                          | Azimuth angles in rad, in [-pi, pi], strictly increasing       |
+| `arma::Col<dtype> elevation_grid`             | `[n_elevation]`                        | Elevation angles in rad, in [-pi/2, pi/2], strictly increasing |
+| `arma::Mat<dtype> element_pos`                | `[3, n_elements]` or empty             | Element positions relative to the phase center, in m           |
+| `arma::Mat<std::complex<dtype>> port_weights` | `[n_elements, n_ports]` or empty       | Port weights                                                   |
+| `dtype center_freq`                           | scalar                                 | Center frequency in Hz; default 299792458                      |
+| `std::string name`                            | string                                 | Name of the antenna array object                               |
 
 ## Member functions:<br>
 | Function                                                  | Description                                                                                                                                                         |
@@ -92,7 +89,7 @@ Class for storing and manipulating an array of antenna or acoustic elements
 | `.n_elements()`                                           | Number of antenna elements                                                                                                                                          |
 | `.n_ports()`                                              | Number of ports (columns of port weights)                                                                                                                        |
 | `.reset()`                                                | Empties all data; `center_freq` returns to its default, `name` is kept                                                                                              |
-| `.set_size(n_elevation, n_azimuth, n_elements, n_ports)` | Resizes all members (`arma::uword` sizes); no-op if they match; after a resize `element_pos` is zero, `port_weights_re` identity, `port_weights_im` zero, field data undefined |
+| `.set_size(n_elevation, n_azimuth, n_elements, n_ports)` | Resizes all members (`arma::uword` sizes); no-op if they match; after a resize `element_pos` is zero, `port_weights` identity, field data undefined |
 | `.is_valid()`                                             | `std::string`: empty if the object is valid, else an error message                                                                                                  |
 
 ## Notes:
@@ -114,27 +111,22 @@ MD!*/
 template <typename dtype>
 arma::uword quadriga_lib::arrayant<dtype>::n_elevation() const
 {
-    return e_theta_re.n_rows;
+    return e_theta.n_rows;
 }
 template <typename dtype>
 arma::uword quadriga_lib::arrayant<dtype>::n_azimuth() const
 {
-    return e_theta_re.n_cols;
+    return e_theta.n_cols;
 }
 template <typename dtype>
 arma::uword quadriga_lib::arrayant<dtype>::n_elements() const
 {
-    return e_theta_re.n_slices;
+    return e_theta.n_slices;
 }
 template <typename dtype>
 arma::uword quadriga_lib::arrayant<dtype>::n_ports() const
 {
-    if (port_weights_re.empty() && port_weights_im.empty())
-        return e_theta_re.n_slices;
-    else if (port_weights_re.empty())
-        return port_weights_im.n_cols;
-    else
-        return port_weights_re.n_cols;
+    return port_weights.empty() ? e_theta.n_slices : port_weights.n_cols;
 }
 
 // Empties all members
@@ -147,26 +139,17 @@ void quadriga_lib::arrayant<dtype>::reset()
     if (elevation_grid.n_elem != 0)
         elevation_grid.reset();
 
-    if (e_theta_re.n_elem != 0)
-        e_theta_re.reset();
+    if (e_theta.n_elem != 0)
+        e_theta.reset();
 
-    if (e_theta_im.n_elem != 0)
-        e_theta_im.reset();
-
-    if (e_phi_re.n_elem != 0)
-        e_phi_re.reset();
-
-    if (e_phi_im.n_elem != 0)
-        e_phi_im.reset();
+    if (e_phi.n_elem != 0)
+        e_phi.reset();
 
     if (element_pos.n_elem != 0)
         element_pos.reset();
 
-    if (port_weights_re.n_elem != 0)
-        port_weights_re.reset();
-
-    if (port_weights_im.n_elem != 0)
-        port_weights_im.reset();
+    if (port_weights.n_elem != 0)
+        port_weights.reset();
 
     center_freq = dtype(qd_speed_of_light);
 }
@@ -177,21 +160,16 @@ void quadriga_lib::arrayant<dtype>::set_size(arma::uword n_elevation, arma::uwor
 {
     azimuth_grid.set_size(n_azimuth);
     elevation_grid.set_size(n_elevation);
-    e_theta_re.set_size(n_elevation, n_azimuth, n_elements);
-    e_theta_im.set_size(n_elevation, n_azimuth, n_elements);
-    e_phi_re.set_size(n_elevation, n_azimuth, n_elements);
-    e_phi_im.set_size(n_elevation, n_azimuth, n_elements);
+    e_theta.set_size(n_elevation, n_azimuth, n_elements);
+    e_phi.set_size(n_elevation, n_azimuth, n_elements);
 
     // Zeroed / identity only when the size changes
 
     if (element_pos.n_rows != 3 || element_pos.n_cols != n_elements)
         element_pos.zeros(3, n_elements);
 
-    if (port_weights_re.n_rows != n_elements || port_weights_re.n_cols != n_ports)
-        port_weights_re.eye(n_elements, n_ports);
-
-    if (port_weights_im.n_rows != n_elements || port_weights_im.n_cols != n_ports)
-        port_weights_im.zeros(n_elements, n_ports);
+    if (port_weights.n_rows != n_elements || port_weights.n_cols != n_ports)
+        port_weights.eye(n_elements, n_ports);
 }
 
 // Range and order of an angle grid in one pass; stops at the first value out of range
@@ -216,26 +194,20 @@ static inline void qd_grid_range_order(const arma::Col<dtype> &grid, dtype max_a
 template <typename dtype>
 std::string qd_arrayant_check(const quadriga_lib::arrayant<dtype> &ant)
 {
-    const auto &e_theta_re = ant.e_theta_re, &e_theta_im = ant.e_theta_im, &e_phi_re = ant.e_phi_re, &e_phi_im = ant.e_phi_im;
+    const auto &e_theta = ant.e_theta, &e_phi = ant.e_phi;
     const auto &azimuth_grid = ant.azimuth_grid, &elevation_grid = ant.elevation_grid;
-    const auto &element_pos = ant.element_pos, &port_weights_re = ant.port_weights_re, &port_weights_im = ant.port_weights_im;
+    const auto &element_pos = ant.element_pos;
+    const auto &port_weights = ant.port_weights;
 
-    if (e_theta_re.n_elem == 0ULL || e_theta_im.n_elem == 0ULL || e_phi_re.n_elem == 0ULL || e_phi_im.n_elem == 0ULL ||
-        azimuth_grid.n_elem == 0ULL || elevation_grid.n_elem == 0ULL)
-        return std::string("Missing data for any of: 'e_theta_re', 'e_theta_im', 'e_phi_re', 'e_phi_im', 'azimuth_grid', 'elevation_grid'.");
+    if (e_theta.n_elem == 0ULL || e_phi.n_elem == 0ULL || azimuth_grid.n_elem == 0ULL || elevation_grid.n_elem == 0ULL)
+        return std::string("Missing data for any of: 'e_theta', 'e_phi', 'azimuth_grid', 'elevation_grid'.");
 
-    arma::uword n_elevation = e_theta_re.n_rows;
-    arma::uword n_azimuth = e_theta_re.n_cols;
-    arma::uword n_elements = e_theta_re.n_slices;
+    arma::uword n_elevation = e_theta.n_rows;
+    arma::uword n_azimuth = e_theta.n_cols;
+    arma::uword n_elements = e_theta.n_slices;
 
-    if (e_theta_im.n_rows != n_elevation || e_theta_im.n_cols != n_azimuth || e_theta_im.n_slices != n_elements)
-        return std::string("Sizes of 'e_theta_re' and 'e_theta_im' do not match.");
-
-    if (e_phi_re.n_rows != n_elevation || e_phi_re.n_cols != n_azimuth || e_phi_re.n_slices != n_elements)
-        return std::string("Sizes of 'e_theta_re' and 'e_phi_re' do not match.");
-
-    if (e_phi_im.n_rows != n_elevation || e_phi_im.n_cols != n_azimuth || e_phi_im.n_slices != n_elements)
-        return std::string("Sizes of 'e_theta_re' and 'e_phi_im' do not match.");
+    if (e_phi.n_rows != n_elevation || e_phi.n_cols != n_azimuth || e_phi.n_slices != n_elements)
+        return std::string("Sizes of 'e_theta' and 'e_phi' do not match.");
 
     if (azimuth_grid.n_elem != n_azimuth)
         return std::string("Number of elements in 'azimuth_grid' does not match number of columns in pattern data.");
@@ -262,14 +234,8 @@ std::string qd_arrayant_check(const quadriga_lib::arrayant<dtype> &ant)
     if (!element_pos.empty() && (element_pos.n_rows != 3 || element_pos.n_cols != n_elements))
         return std::string("Size of 'element_pos' must be either empty or match [3, n_elements].");
 
-    if (!port_weights_re.empty() && port_weights_re.n_rows != n_elements)
-        return std::string("'port_weights_re' must have one row per element.");
-
-    if (port_weights_re.empty() && !port_weights_im.empty())
-        return std::string("Imaginary part of port weights (phase component) defined without real part (absolute component).");
-
-    if (!port_weights_im.empty() && (port_weights_im.n_rows != n_elements || port_weights_im.n_cols != port_weights_re.n_cols))
-        return std::string("'port_weights_im' must be empty or its size must match 'port_weights_re'.");
+    if (!port_weights.empty() && port_weights.n_rows != n_elements)
+        return std::string("'port_weights' must have one row per element.");
 
     return std::string("");
 }
@@ -301,9 +267,9 @@ quadriga_lib::arrayant<dtype> &quadriga_lib::arrayant<dtype>::operator=(const ar
         return *this;
     qd_arrayant_clear_mark(*this); // Cleared first: a member copy that throws leaves an unmarked object
     name = other.name;
-    e_theta_re = other.e_theta_re, e_theta_im = other.e_theta_im, e_phi_re = other.e_phi_re, e_phi_im = other.e_phi_im;
+    e_theta = other.e_theta, e_phi = other.e_phi;
     azimuth_grid = other.azimuth_grid, elevation_grid = other.elevation_grid;
-    element_pos = other.element_pos, port_weights_re = other.port_weights_re, port_weights_im = other.port_weights_im;
+    element_pos = other.element_pos, port_weights = other.port_weights;
     center_freq = other.center_freq;
     if (qd_arrayant_check(other).empty())
         qd_arrayant_mark_valid(*this);
@@ -327,11 +293,9 @@ quadriga_lib::arrayant<dtype> &quadriga_lib::arrayant<dtype>::operator=(arrayant
     const bool marked = qd_arrayant_cache_matches(other);
     qd_arrayant_clear_mark(*this), qd_arrayant_clear_mark(other);
     name = std::move(other.name);
-    e_theta_re = std::move(other.e_theta_re), e_theta_im = std::move(other.e_theta_im);
-    e_phi_re = std::move(other.e_phi_re), e_phi_im = std::move(other.e_phi_im);
+    e_theta = std::move(other.e_theta), e_phi = std::move(other.e_phi);
     azimuth_grid = std::move(other.azimuth_grid), elevation_grid = std::move(other.elevation_grid);
-    element_pos = std::move(other.element_pos), port_weights_re = std::move(other.port_weights_re);
-    port_weights_im = std::move(other.port_weights_im);
+    element_pos = std::move(other.element_pos), port_weights = std::move(other.port_weights);
     center_freq = other.center_freq;
     if (marked)
         qd_arrayant_mark_valid(*this);
@@ -339,7 +303,7 @@ quadriga_lib::arrayant<dtype> &quadriga_lib::arrayant<dtype>::operator=(arrayant
 }
 
 // The validity cache must not need a lock (concurrent is_valid and quick checks; no libatomic)
-static_assert(std::atomic<const float *>::is_always_lock_free && std::atomic<const double *>::is_always_lock_free,
+static_assert(std::atomic<const void *>::is_always_lock_free,
               "Atomic pointers are not lock-free on this platform.");
 
 template class quadriga_lib::arrayant<float>;
@@ -353,7 +317,7 @@ Validate a vector of arrayant objects for multi-frequency consistency
 - Each entry gets the full check of its `is_valid` member, which marks a passing entry as validated. It is then compared
   with the first entry: size and values of the angle grids, number of elements, element positions, size of the port
   weights
-- All entries must use the same form for `element_pos`, `port_weights_re` and `port_weights_im`: all empty or all given;
+- All entries must use the same form for `element_pos` and `port_weights`: all empty or all given;
   a mix of empty members and explicit zeros or identity is rejected
 - Pattern data, `center_freq` and port weight values are not compared, since they vary with frequency
 
@@ -400,10 +364,9 @@ static std::string qd_arrayant_vec_validate(const std::vector<quadriga_lib::arra
     arma::uword n_el_ref = arrayant_vec[0].n_elevation();
     arma::uword n_az_ref = arrayant_vec[0].n_azimuth();
     arma::uword n_elements_ref = arrayant_vec[0].n_elements();
-    arma::uword n_cpl_rows_ref = arrayant_vec[0].port_weights_re.n_rows;
-    arma::uword n_cpl_cols_ref = arrayant_vec[0].port_weights_re.n_cols;
+    arma::uword n_cpl_rows_ref = arrayant_vec[0].port_weights.n_rows;
+    arma::uword n_cpl_cols_ref = arrayant_vec[0].port_weights.n_cols;
     bool has_element_pos_ref = !arrayant_vec[0].element_pos.empty();
-    bool has_port_weights_im_ref = !arrayant_vec[0].port_weights_im.empty();
 
     for (size_t i = 1; i < arrayant_vec.size(); ++i)
     {
@@ -464,21 +427,12 @@ static std::string qd_arrayant_vec_validate(const std::vector<quadriga_lib::arra
         }
 
         // Check port weights shape
-        if (arrayant_vec[i].port_weights_re.n_rows != n_cpl_rows_ref ||
-            arrayant_vec[i].port_weights_re.n_cols != n_cpl_cols_ref)
+        if (arrayant_vec[i].port_weights.n_rows != n_cpl_rows_ref ||
+            arrayant_vec[i].port_weights.n_cols != n_cpl_cols_ref)
             return std::string("Entry ") + idx + ": Port weights size (" +
-                   std::to_string(arrayant_vec[i].port_weights_re.n_rows) + "x" +
-                   std::to_string(arrayant_vec[i].port_weights_re.n_cols) + ") does not match the first entry (" +
+                   std::to_string(arrayant_vec[i].port_weights.n_rows) + "x" +
+                   std::to_string(arrayant_vec[i].port_weights.n_cols) + ") does not match the first entry (" +
                    std::to_string(n_cpl_rows_ref) + "x" + std::to_string(n_cpl_cols_ref) + ").";
-
-        bool has_port_weights_im_cur = !arrayant_vec[i].port_weights_im.empty();
-        if (has_port_weights_im_ref != has_port_weights_im_cur)
-            return std::string("Entry ") + idx + ": Presence of port_weights_im does not match the first entry.";
-
-        if (has_port_weights_im_ref && has_port_weights_im_cur)
-            if (arrayant_vec[i].port_weights_im.n_rows != arrayant_vec[0].port_weights_im.n_rows ||
-                arrayant_vec[i].port_weights_im.n_cols != arrayant_vec[0].port_weights_im.n_cols)
-                return std::string("Entry ") + idx + ": Size of port_weights_im does not match the first entry.";
     }
 
     return std::string("");

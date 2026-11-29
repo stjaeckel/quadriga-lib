@@ -50,7 +50,7 @@ void quadriga_lib::rotate_pattern(
   3GPP TR 38.901; `[3, 1]` or `[1, 3]`
 - **`usage`** *(optional)* — Rotation mode; vector form: 0 to 2, where 0 and 1 act as 3 and 4. In the single form, modes
   0 and 1 adjust the sampling grid of non-uniformly sampled patterns, which needs all elements: a subset in `i_element`
-  then throws. Element positions turn in all modes except 2. For scalar acoustic fields (pressure in `e_theta_re` only),
+  then throws. Element positions turn in all modes except 2. For scalar acoustic fields (pressure in the real part of `e_theta` only),
   use 1 to avoid spurious polarization effects:<br><br>
    | Mode | Pattern | Polarization | Grid adjustment |
    | ---- | ------- | ------------ | --------------- |
@@ -88,7 +88,7 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &
     if (usage > 4)
         throw std::invalid_argument("Input 'usage' must be 0, 1, 2, 3 or 4.");
     // Set element indices; a subset without duplicates that holds every element counts as all elements
-    const arma::uword n_elements = ant.e_theta_re.n_slices;
+    const arma::uword n_elements = ant.e_theta.n_slices;
     arma::uvec i_out;
     if (i_element.n_elem == 0)
         i_out = arma::regspace<arma::uvec>(0, n_elements - 1);
@@ -110,8 +110,8 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &
         element_pos_update = ant.element_pos;
     const arma::Mat<dtype> element_pos_interp = element_pos_update.cols(i_out);
 
-    unsigned long long n_el = ant.e_theta_re.n_rows;
-    unsigned long long n_az = ant.e_theta_re.n_cols;
+    unsigned long long n_el = ant.e_theta.n_rows;
+    unsigned long long n_az = ant.e_theta.n_cols;
     unsigned long long n_out = i_out.n_elem;
     unsigned long long n_ang = n_el * n_az;
 
@@ -173,7 +173,7 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &
         else // step < 0.1 degree --> Use subsampled sphere
         {
             auto sub = quadriga_lib::generate_antenna<dtype>("omni", 1.0);
-            sub.e_theta_re.zeros();
+            sub.e_theta.zeros();
             arma::Col<unsigned> has_az(361), has_el(181);
 
             // Select azimuth angles
@@ -208,9 +208,9 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &
             }
 
             // Set interpolation target
-            dtype *pt = sub.e_theta_re.memptr();
-            for (auto i = 0ULL; i < sub.e_theta_re.n_elem; ++i)
-                pt[i] = ra[i / 181] == 1 && re[i % 181] == 1 ? 1.0 : 0.0;
+            std::complex<dtype> *p_sub = sub.e_theta.memptr();
+            for (auto i = 0ULL; i < sub.e_theta.n_elem; ++i)
+                p_sub[i] = ra[i / 181] == 1 && re[i % 181] == 1 ? dtype(1.0) : dtype(0.0);
 
             // Find target area for interpolation
             quadriga_lib::rotate_pattern(sub, orientation, 1);
@@ -224,7 +224,8 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &
             bool wrap = sub.azimuth_grid.at(sub.azimuth_grid.n_elem - 1) + stp > pi;
             unsigned long long N = wrap ? ndiv * (sub.azimuth_grid.n_elem - 1) + 1 : ndiv * sub.azimuth_grid.n_elem;
             azimuth_grid_update.set_size(N);
-            pt = azimuth_grid_update.memptr(), q = sub.azimuth_grid.memptr();
+            dtype *pt = azimuth_grid_update.memptr();
+            q = sub.azimuth_grid.memptr();
             for (auto i = 0ULL; i < sub.azimuth_grid.n_elem; ++i)
                 if (wrap && i == sub.azimuth_grid.n_elem - 1ULL)
                     *pt = q[i];
@@ -298,18 +299,14 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &
         for (auto i = 0ULL; i < n_out; ++i)
         {
             const dtype *p_gamma = gamma.colptr(i);
-            dtype *p_theta_re = ant.e_theta_re.slice_memptr(i_out.at(i)), *p_theta_im = ant.e_theta_im.slice_memptr(i_out.at(i));
-            dtype *p_phi_re = ant.e_phi_re.slice_memptr(i_out.at(i)), *p_phi_im = ant.e_phi_im.slice_memptr(i_out.at(i));
+            std::complex<dtype> *p_theta = ant.e_theta.slice_memptr(i_out.at(i)), *p_phi = ant.e_phi.slice_memptr(i_out.at(i));
 
             for (auto j = 0ULL; j < n_ang; ++j)
             {
                 dtype sin_gamma = std::sin(p_gamma[j]), cos_gamma = std::cos(p_gamma[j]);
-                dtype tmp = sin_gamma * p_theta_re[j];
-                p_theta_re[j] = cos_gamma * p_theta_re[j] - sin_gamma * p_phi_re[j];
-                p_phi_re[j] = tmp + cos_gamma * p_phi_re[j];
-                tmp = sin_gamma * p_theta_im[j];
-                p_theta_im[j] = cos_gamma * p_theta_im[j] - sin_gamma * p_phi_im[j];
-                p_phi_im[j] = tmp + cos_gamma * p_phi_im[j];
+                const std::complex<dtype> t = p_theta[j], p = p_phi[j];
+                p_theta[j] = std::complex<dtype>(cos_gamma * t.real() - sin_gamma * p.real(), cos_gamma * t.imag() - sin_gamma * p.imag());
+                p_phi[j] = std::complex<dtype>(sin_gamma * t.real() + cos_gamma * p.real(), sin_gamma * t.imag() + cos_gamma * p.imag());
             }
         }
         return;
@@ -329,10 +326,11 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &
     for (auto i = 0ULL; i < n_out; ++i)
     {
         const arma::uword s = i_out.at(i);
-        std::memcpy(ant.e_theta_re.slice_memptr(s), V_re.colptr(0) + i * n_ang, n_ang * sizeof(dtype));
-        std::memcpy(ant.e_theta_im.slice_memptr(s), V_im.colptr(0) + i * n_ang, n_ang * sizeof(dtype));
-        std::memcpy(ant.e_phi_re.slice_memptr(s), H_re.colptr(0) + i * n_ang, n_ang * sizeof(dtype));
-        std::memcpy(ant.e_phi_im.slice_memptr(s), H_im.colptr(0) + i * n_ang, n_ang * sizeof(dtype));
+        std::complex<dtype> *pt = ant.e_theta.slice_memptr(s), *pp = ant.e_phi.slice_memptr(s);
+        const dtype *vr = V_re.colptr(0) + i * n_ang, *vi = V_im.colptr(0) + i * n_ang;
+        const dtype *hr = H_re.colptr(0) + i * n_ang, *hi = H_im.colptr(0) + i * n_ang;
+        for (unsigned long long j = 0ULL; j < n_ang; ++j)
+            pt[j] = std::complex<dtype>(vr[j], vi[j]), pp[j] = std::complex<dtype>(hr[j], hi[j]);
     }
 
     // Rotate the element positions; empty positions stay empty unless set_size above wrote zeros (grid update)
@@ -430,9 +428,9 @@ void quadriga_lib::trim_pattern(arrayant<dtype> &ant)
     if (error_message.length() != 0)
         throw std::invalid_argument("Input 'ant' is not valid: " + error_message);
 
-    unsigned long long n_el = ant.e_theta_re.n_rows;
-    unsigned long long n_az = ant.e_theta_re.n_cols;
-    unsigned long long n_slices = ant.e_theta_re.n_slices;
+    unsigned long long n_el = ant.e_theta.n_rows;
+    unsigned long long n_az = ant.e_theta.n_cols;
+    unsigned long long n_slices = ant.e_theta.n_slices;
 
     // Calculate the power pattern (in double precision, so that low-level float patterns do not underflow)
     arma::mat pow(n_el, n_az, arma::fill::zeros);
@@ -444,11 +442,10 @@ void quadriga_lib::trim_pattern(arrayant<dtype> &ant)
     {
         for (auto is = 0ULL; is < n_slices; ++is)
         {
-            const dtype *pa = ant.e_theta_re.slice_memptr(is), *pb = ant.e_theta_im.slice_memptr(is),
-                        *pc = ant.e_phi_re.slice_memptr(is), *pd = ant.e_phi_im.slice_memptr(is);
+            const std::complex<dtype> *pt = ant.e_theta.slice_memptr(is), *pp = ant.e_phi.slice_memptr(is);
             for (auto j = 0ULL; j < n_el * n_az; ++j)
             {
-                double a = s * double(pa[j]), b = s * double(pb[j]), c = s * double(pc[j]), d = s * double(pd[j]);
+                double a = s * double(pt[j].real()), b = s * double(pt[j].imag()), c = s * double(pp[j].real()), d = s * double(pp[j].imag());
                 pw[j] += a * a + b * b + c * c + d * d;
             }
         }
@@ -460,8 +457,7 @@ void quadriga_lib::trim_pattern(arrayant<dtype> &ant)
     if (std::isinf(p_peak)) // Power above the double range
     {
         pow.zeros();
-        sum_power(qd_inverse_max_field(ant.e_theta_re.memptr(), ant.e_theta_im.memptr(), ant.e_phi_re.memptr(),
-                                       ant.e_phi_im.memptr(), ant.e_theta_re.n_elem));
+        sum_power(qd_inverse_max_field(ant.e_theta.memptr(), ant.e_phi.memptr(), ant.e_theta.n_elem));
         p_peak = pow.max();
     }
     const double limit = 1.0e-12 * p_peak;
@@ -516,14 +512,14 @@ void quadriga_lib::trim_pattern(arrayant<dtype> &ant)
     if (i_az.n_elem == n_az && i_el.n_elem == n_el)
         return;
 
-    auto shrink = [&](arma::Cube<dtype> &c)
+    auto shrink = [&](arma::Cube<std::complex<dtype>> &c)
     {
-        arma::Cube<dtype> tmp(i_el.n_elem, i_az.n_elem, n_slices, arma::fill::none);
+        arma::Cube<std::complex<dtype>> tmp(i_el.n_elem, i_az.n_elem, n_slices, arma::fill::none);
         for (auto is = 0ULL; is < n_slices; ++is)
             tmp.slice(is) = c.slice(is).submat(i_el, i_az);
         c = std::move(tmp);
     };
-    shrink(ant.e_theta_re), shrink(ant.e_theta_im), shrink(ant.e_phi_re), shrink(ant.e_phi_im);
+    shrink(ant.e_theta), shrink(ant.e_phi);
     ant.azimuth_grid = arma::Col<dtype>(ant.azimuth_grid.elem(i_az));
     ant.elevation_grid = arma::Col<dtype>(ant.elevation_grid.elem(i_el));
 

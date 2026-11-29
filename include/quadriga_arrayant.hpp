@@ -23,15 +23,12 @@ namespace quadriga_lib
         std::string name = "empty"; // Name of the array
 
         // Field patterns of the elements in polar-spheric coordinates: Size [n_elevation, n_azimuth, n_elements]
-        arma::Cube<dtype> e_theta_re;           // E-theta (vertical) field, real part; [n_elevation, n_azimuth, n_elements]
-        arma::Cube<dtype> e_theta_im;           // E-theta (vertical) field, imaginary part; [n_elevation, n_azimuth, n_elements]
-        arma::Cube<dtype> e_phi_re;             // E-phi (horizontal) field, real part; [n_elevation, n_azimuth, n_elements]
-        arma::Cube<dtype> e_phi_im;             // E-phi (horizontal) field, imaginary part; [n_elevation, n_azimuth, n_elements]
+        arma::Cube<std::complex<dtype>> e_theta; // E-theta (vertical) field; [n_elevation, n_azimuth, n_elements]
+        arma::Cube<std::complex<dtype>> e_phi;   // E-phi (horizontal) field; [n_elevation, n_azimuth, n_elements]
         arma::Col<dtype> azimuth_grid;          // Azimuth angles in rad, in [-pi, pi], strictly increasing; [n_azimuth]
         arma::Col<dtype> elevation_grid;        // Elevation angles in rad, in [-pi/2, pi/2], strictly increasing; [n_elevation]
         arma::Mat<dtype> element_pos;           // Element positions in local Cartesian coords; [3, n_elements] or empty
-        arma::Mat<dtype> port_weights_re;       // Port weights, real part; [n_elements, n_ports]
-        arma::Mat<dtype> port_weights_im;       // Port weights, imaginary part; [n_elements, n_ports]
+        arma::Mat<std::complex<dtype>> port_weights; // Port weights; [n_elements, n_ports] or empty (identity)
         dtype center_freq = dtype(299792458.0); // Center frequency
         arrayant() {};                          // Default constructor
 
@@ -61,7 +58,7 @@ namespace quadriga_lib
         std::string is_valid() const;
 
     private:
-        mutable std::atomic<const dtype *> check_ptr[9] = {}; // Data pointers of the last passed validity check (cache of the quick check)
+        mutable std::atomic<const void *> check_ptr[6] = {}; // Data pointers of the last passed validity check (cache of the quick check)
         friend struct qd_arrayant_access;                     // Library-internal access to the cache
     };
 
@@ -188,7 +185,7 @@ namespace quadriga_lib
         const uint_list &i_element = {});    // Element indices, 0-based, no duplicates; empty = all
 
     // Vector form: rotates every entry, with grid adjustment always disabled (uniform grids across frequencies)
-    // - For scalar acoustic fields (pressure stored in e_theta_re only), use usage = 1 to avoid spurious polarization effects.
+    // - For scalar acoustic fields (pressure stored in the real part of e_theta only), use usage = 1 to avoid spurious polarization effects.
     template <typename dtype>
     void rotate_pattern(
         std::vector<arrayant<dtype>> &arrayant_vec, // Non-empty vector of arrayant objects; modified in-place
@@ -242,7 +239,7 @@ namespace quadriga_lib
 
     // Validate a vector of arrayant objects for multi-frequency consistency (the vector form of arrayant::is_valid)
     // - Each entry is validated individually via its is_valid member (full check).
-    // - Cross-entry checks (all vs. entry 0): azimuth/elevation grid sizes and values, number of elements, element positions, port_weights_re shape, and port_weights_im presence and size.
+    // - Cross-entry checks (all vs. entry 0): azimuth/elevation grid sizes and values, number of elements, element positions, and port weights.
     // - All entries use the same form for element_pos and the port weights: all empty or all given (a mix is rejected).
     // - Pattern data, center_freq, and port weight values are not compared (expected to vary).
     // - Stops at first error and returns a message identifying the failing entry and property.

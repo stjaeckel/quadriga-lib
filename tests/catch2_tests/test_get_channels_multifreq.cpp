@@ -268,7 +268,7 @@ TEST_CASE("Multifreq - Matches get_channels_spherical for single freq, single en
     quadriga_lib::copy_element(ant_single, 0, {1});
     ant_single.element_pos(1, 0) = 1.0;
     ant_single.element_pos(1, 1) = -1.0;
-    ant_single.e_theta_re.slice(1) *= 2;
+    ant_single.e_theta.slice(1) *= 2;
 
     auto ant_vec = wrap_single(ant_single);
 
@@ -532,7 +532,7 @@ TEST_CASE("Multifreq - GHz antenna with frequency-dependent pattern")
     {
         auto ant = quadriga_lib::generate_antenna<double>("custom", 1.0, NAN, {90.0, 90.0});
         double scale = 1.0 + 0.5 * (double)i;
-        ant.e_theta_re *= scale;
+        ant.e_theta *= scale;
         ant.center_freq = ghz_freqs[i];
         tx_vec.push_back(ant);
     }
@@ -695,7 +695,7 @@ TEST_CASE("Multifreq - TX orientation rotates pattern")
     quadriga_lib::copy_element(ant, 0, {1});
     ant.element_pos(1, 0) = 15.0;
     ant.element_pos(1, 1) = -15.0;
-    ant.e_theta_re.slice(1) *= 2;
+    ant.e_theta.slice(1) *= 2;
 
     auto probe = quadriga_lib::generate_antenna<double>("xpol", 1.0);
     auto tx = wrap_single(ant);
@@ -796,7 +796,7 @@ TEST_CASE("Multifreq - 2x2 MIMO output dimensions and element scaling")
     quadriga_lib::copy_element(tx_ant, 0, {1});
     tx_ant.element_pos(1, 0) = 0.5;
     tx_ant.element_pos(1, 1) = -0.5;
-    tx_ant.e_theta_re.slice(1) *= 2.0;
+    tx_ant.e_theta.slice(1) *= 2.0;
 
     auto rx_ant = quadriga_lib::generate_antenna<double>("omni", 1.0);
     quadriga_lib::copy_element(rx_ant, 0, {1});
@@ -1064,8 +1064,7 @@ TEST_CASE("Multifreq - Frequency-dependent coupling produces different coefficie
         // At 2 GHz: port 0 = elem0, port 1 = elem1 (identity)
         if (i == 0)
         {
-            ant.port_weights_re = {{1.0, 0.5}, {0.5, 1.0}};
-            ant.port_weights_im.zeros(2, 2);
+            ant.port_weights = arma::cx_mat(arma::mat({{1.0, 0.5}, {0.5, 1.0}}), arma::mat(2, 2, arma::fill::zeros));
         }
         // i==1: no coupling set → identity
         tx_vec.push_back(ant);
@@ -1275,8 +1274,7 @@ TEST_CASE("Multifreq - 0 paths with add_fake_los_path")
     tx.element_pos = {{0.3, -0.2}, {0.1, 0.4}, {0.0, 0.2}};
     tx.center_freq = 3e9;
     auto rx = tx;
-    rx.port_weights_re = arma::vec({1.0, 0.5}); // 2 elements, 1 port
-    rx.port_weights_im = arma::vec({0.0, 0.2});
+    rx.port_weights = arma::cx_mat(arma::vec({1.0, 0.5}), arma::vec({0.0, 0.2})); // 2 elements, 1 port
     std::vector<quadriga_lib::arrayant<double>> txv = {tx}, rxv = {rx};
 
     const double Tx = 1, Ty = 2, Tz = 3, Rx = 11, Ry = -3, Rz = 5;
@@ -1332,8 +1330,7 @@ TEST_CASE("Multifreq - 0 paths without add_fake_los_path")
     quadriga_lib::copy_element(tx, 0, {1});
     tx.center_freq = 3e9;
     auto rx = tx;
-    rx.port_weights_re = arma::vec({1.0, 0.5}); // 2 elements, 1 port
-    rx.port_weights_im = arma::vec({0.0, 0.2});
+    rx.port_weights = arma::cx_mat(arma::vec({1.0, 0.5}), arma::vec({0.0, 0.2})); // 2 elements, 1 port
     std::vector<quadriga_lib::arrayant<double>> txv = {tx}, rxv = {rx};
     arma::mat f0(3, 0), g0(0, 1), fx, gx;
     arma::cube M0(8, 0, 1), Mx;
@@ -1448,12 +1445,17 @@ TEST_CASE("Multifreq - complex output equals the split output bit for bit")
         {
             auto a = quadriga_lib::generate_antenna<dtype>("3GPP", 10, dtype(1.0e9), {}, {1, 2}, {}, {3});
             a.center_freq = f;
-            a.e_theta_re *= f / dtype(1.0e9);
+            a.e_theta *= f / dtype(1.0e9);
             if (coupling == 1)
-                a.port_weights_re = {{1.0, 0.5, 0.0, 0.2}, {0.5, 1.0, 0.1, 0.0}, {0.0, 0.3, 1.0, 0.5}, {0.2, 0.0, 0.5, 1.0}},
-                a.port_weights_im.zeros(4, 4), a.port_weights_im(1, 0) = f / dtype(4.0e9);
+            {
+                a.port_weights = arma::Mat<std::complex<dtype>>(
+                    arma::Mat<dtype>({{1.0, 0.5, 0.0, 0.2}, {0.5, 1.0, 0.1, 0.0}, {0.0, 0.3, 1.0, 0.5}, {0.2, 0.0, 0.5, 1.0}}),
+                    arma::Mat<dtype>(4, 4, arma::fill::zeros));
+                a.port_weights(1, 0).imag(f / dtype(4.0e9));
+            }
             if (coupling == 2)
-                a.port_weights_re = {{1.0, 0.0}, {0.5, 0.0}, {0.0, 1.0}, {0.0, -0.5}}, a.port_weights_im.zeros(4, 2);
+                a.port_weights = arma::Mat<std::complex<dtype>>(arma::Mat<dtype>({{1.0, 0.0}, {0.5, 0.0}, {0.0, 1.0}, {0.0, -0.5}}),
+                                                                arma::Mat<dtype>(4, 2, arma::fill::zeros));
             tx.push_back(a);
             rx.push_back(quadriga_lib::generate_antenna<dtype>("3GPP", 10, dtype(1.0e9), {}, {1, 1}, {}, {3}));
             rx.back().center_freq = f;

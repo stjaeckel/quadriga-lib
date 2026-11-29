@@ -209,8 +209,7 @@ ant_irs2 = rmfield(ant_irs, 'element_pos');
     fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, M_2, ...
     1, thr_keep_all, f0_zero, false, [], [] );
 
-ant_tx2 = rmfield(ant_tx2, 'port_weights_re');
-ant_tx2 = rmfield(ant_tx2, 'port_weights_im');
+ant_tx2 = rmfield(ant_tx2, 'port_weights');
 [~] = quadriga_lib.get_channels_irs( ...
     ant_tx2, ant_rx2, ant_irs2, ...
     tx_pos, tx_ori, rx_pos, rx_ori, irs_pos, irs_ori, ...
@@ -327,41 +326,6 @@ catch ME
     end
 end
 
-%% Error: TX port_weights_im without port_weights_re
-ant_tx_bad = ant_tx;
-ant_tx_bad = rmfield(ant_tx_bad,'port_weights_re');
-try
-    [~] = quadriga_lib.get_channels_irs( ...
-        ant_tx_bad, ant_rx, ant_irs, ...
-        tx_pos, tx_ori, rx_pos, rx_ori, irs_pos, irs_ori, ...
-        fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, M_1, ...
-        fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, M_2, ...
-        1, thr_keep_all, f0_zero, false, [], [] );
-    error('moxunit:exceptionNotRaised', 'Expected an error!');
-catch ME
-    expectedErrorMessage = 'Input ''tx_array'' is not valid: Imaginary part of port weights (phase component) defined without real part (absolute component)';
-    if strcmp(ME.identifier, 'moxunit:exceptionNotRaised') || isempty(strfind(ME.message, expectedErrorMessage))
-        error('moxunit:exceptionNotRaised', ['EXPECTED: "', expectedErrorMessage, '", GOT: "',ME.message,'"']);
-    end
-end
-
-%% Error: IRS port_weights_im without port_weights_re
-ant_irs_bad = ant_irs;
-ant_irs_bad = rmfield(ant_irs_bad,'port_weights_re');
-try
-    [~] = quadriga_lib.get_channels_irs( ...
-        ant_tx, ant_rx, ant_irs_bad, ...
-        tx_pos, tx_ori, rx_pos, rx_ori, irs_pos, irs_ori, ...
-        fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, M_1, ...
-        fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, M_2, ...
-        1, thr_keep_all, f0_zero, false, [], [] );
-    error('moxunit:exceptionNotRaised', 'Expected an error!');
-catch ME
-    expectedErrorMessage = 'Input ''irs_array'' is not valid: Imaginary part of port weights (phase component) defined without real part (absolute component)';
-    if strcmp(ME.identifier, 'moxunit:exceptionNotRaised') || isempty(strfind(ME.message, expectedErrorMessage))
-        error('moxunit:exceptionNotRaised', ['EXPECTED: "', expectedErrorMessage, '", GOT: "',ME.message,'"']);
-    end
-end
 
 
 %% i_irs is a 1-based codebook port index, default 1
@@ -379,8 +343,7 @@ assertEqual( c_e, c_p1 );
 assertTrue( any(abs(c_p1(:) - c_p2(:)) > 1e-12) );
 % Port 1 uses the first coupling column only: an IRS whose first column equals port 2 of ant_irs_diff gives c_p2
 ant_sw = ant_irs_diff;
-ant_sw.port_weights_re = ant_irs_diff.port_weights_re(:, [2 1]);
-ant_sw.port_weights_im = ant_irs_diff.port_weights_im(:, [2 1]);
+ant_sw.port_weights = ant_irs_diff.port_weights(:, [2 1]);
 args_sw = args; args_sw{3} = ant_sw;
 assertEqual( quadriga_lib.get_channels_irs( args_sw{:}, 1 ), c_p2 );
 for bad = {{0, 'Input ''i_irs'' cannot be 0 (1-based index).'}, {3, 'Input ''i_irs'' is out of range; the IRS port weights have 2 columns.'}}
@@ -408,8 +371,8 @@ assertTrue( isempty(o0{3}) );
 
 %% The IRS coupling of irs_array holds the IRS weights: a struct without coupling throws; the coupling and element_pos
 % of irs_array_2 are ignored
-ant_irs_nc = rmfield(ant_irs, {'port_weights_re', 'port_weights_im'});
-ant_irs_2 = rmfield(ant_irs_diff, {'port_weights_re', 'port_weights_im'}); ant_irs_2.element_pos = ones(3, n_elem_irs);
+ant_irs_nc = rmfield(ant_irs, 'port_weights');
+ant_irs_2 = rmfield(ant_irs_diff, 'port_weights'); ant_irs_2.element_pos = ones(3, n_elem_irs);
 assertEqual( quadriga_lib.get_channels_irs( args{:}, 1, -140, 0, false, ant_irs_2 ), ...
     quadriga_lib.get_channels_irs( args{:}, 1, -140, 0, false ) );
 failed = false;
@@ -423,7 +386,7 @@ assertTrue( failed );
 %% Each segment reaches its arguments: reference from two get_channels_spherical calls
 % A single unit IRS weight on element 1 makes a pair the product of its segment channels; pair (i_1, i_2) is at
 % (i_1 - 1) * n_path_2 + i_2
-irs_1 = ant_irs; irs_1.port_weights_re = ant_irs.port_weights_re(:, 1); irs_1.port_weights_im = ant_irs.port_weights_im(:, 1);
+irs_1 = ant_irs; irs_1.port_weights = ant_irs.port_weights(:, 1);
 to = [0.1; 0.2; 0.3]; ro = [-0.2; 0.1; 2.0]; io = [0.3; -0.1; 1.2];
 [h1, d1, aod1, eod1] = quadriga_lib.get_channels_spherical( ant_tx, irs_1, tx_pos, to, ...
     irs_pos, io, fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, M_1, 3.5e9, true );
@@ -446,10 +409,8 @@ assertElementsAlmostEqual( o{7}, eoa2(:, :, p2) + z, 'absolute', 1e-14 );
 
 %% Helpers
     function ant = make_ant(nel,naz,nelem,nports,scale)
-        ant.e_theta_re = ones(nel,naz,nelem)*scale;
-        ant.e_theta_im = zeros(nel,naz,nelem);
-        ant.e_phi_re   = ones(nel,naz,nelem)*scale;
-        ant.e_phi_im   = zeros(nel,naz,nelem);
+        ant.e_theta = ones(nel,naz,nelem)*scale;
+        ant.e_phi   = ones(nel,naz,nelem)*scale;
         ant.azimuth_grid   = linspace(-pi,pi,naz);
         ant.elevation_grid = linspace(-pi/2,pi/2,nel);
         ant.element_pos = [linspace(0,(nelem-1)*0.5,nelem); zeros(1,nelem); zeros(1,nelem)];
@@ -458,7 +419,6 @@ assertElementsAlmostEqual( o{7}, eoa2(:, :, p2) + z, 'absolute', 1e-14 );
         for k=1:min(nelem,nports), C(k,k)=1; end
         % Add slight port scaling so i_irs effect is observable
         if nports>=2, C(:,2)=C(:,2)*0.5*scale; end
-        ant.port_weights_re = C;
-        ant.port_weights_im = zeros(size(C));
+        ant.port_weights = C;
     end
 end

@@ -93,8 +93,8 @@ ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, pan
   `[0.15, 0.07, 0]` with X, Y > 0 and Z = 0, `3GPP-CPE` `[0, 0.2, 0.2]` with X = 0 and Y, Z >= 0
 - **`locations`** — TR location labels (`3GPP-UT` 1 to 8, `3GPP-CPE` 1 to 9), not array indices; any order, repeats
   allowed; default: all
-- **`pattern`** — Element struct to use instead of the default element: its field patterns (`e_theta_re`, `e_theta_im`,
-  `e_phi_re`, `e_phi_im` with their grids) are copied to every element position; its `element_pos`, port weights and
+- **`pattern`** — Element struct to use instead of the default element: its field patterns (`e_theta`, `e_phi` with
+  their grids) are copied to every element position; its `element_pos`, port weights and
   `center_freq` are not used, the generator sets them; a one-element pattern gets the polarizations of `pol`, one with
   several elements is a polarization set used as given and needs `pol` `[1, 1]`; for `3GPP-UT`, a pattern on an
   irregular grid is first resampled to a regular one; default: `[]` (the element of the type)
@@ -104,23 +104,20 @@ ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, pan
 ## Output:
 - **`ant`** — Arrayant struct; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·Mg·Ng` ports (`ula`, `3GPP`);
   with `apply_weights`, one element per port. Fields:<br><br>
-   | Field             | Description                                               | Size                                   |
-   | ----------------- | --------------------------------------------------------- | -------------------------------------- |
-   | `e_theta_re`      | e-theta field component, real part                        | `[n_elevation, n_azimuth, n_elements]` |
-   | `e_theta_im`      | e-theta field component, imaginary part                   | `[n_elevation, n_azimuth, n_elements]` |
-   | `e_phi_re`        | e-phi field component, real part                          | `[n_elevation, n_azimuth, n_elements]` |
-   | `e_phi_im`        | e-phi field component, imaginary part                     | `[n_elevation, n_azimuth, n_elements]` |
-   | `azimuth_grid`    | Azimuth angles in rad, -π to π, strictly increasing       | `[1, n_azimuth]`                       |
-   | `elevation_grid`  | Elevation angles in rad, -π/2 to π/2, strictly increasing | `[1, n_elevation]`                     |
-   | `element_pos`     | Element (x,y,z) positions in meters                       | `[3, n_elements]`                      |
-   | `port_weights_re` | Port weights, real part                                   | `[n_elements, n_ports]`                |
-   | `port_weights_im` | Port weights, imaginary part                              | `[n_elements, n_ports]`                |
-   | `center_freq`     | Center frequency in Hz                                    | scalar                                 |
-   | `name`            | Name of the antenna array object                          | string                                 |
+   | Field            | Description                                               | Size                                   |
+   | ---------------- | --------------------------------------------------------- | -------------------------------------- |
+   | `e_theta`        | e-theta field component, complex                          | `[n_elevation, n_azimuth, n_elements]` |
+   | `e_phi`          | e-phi field component, complex                            | `[n_elevation, n_azimuth, n_elements]` |
+   | `azimuth_grid`   | Azimuth angles in rad, -π to π, strictly increasing       | `[1, n_azimuth]`                       |
+   | `elevation_grid` | Elevation angles in rad, -π/2 to π/2, strictly increasing | `[1, n_elevation]`                     |
+   | `element_pos`    | Element (x,y,z) positions in meters                       | `[3, n_elements]`                      |
+   | `port_weights`   | Port weights, complex                                     | `[n_elements, n_ports]`                |
+   | `center_freq`    | Center frequency in Hz                                    | scalar                                 |
+   | `name`           | Name of the antenna array object                          | string                                 |
 
-   As an input to other functions, the fields `e_theta_re`, `e_theta_im`, `e_phi_re`, `e_phi_im`, `azimuth_grid`,
-   `elevation_grid` are mandatory; the others are optional (defaults: identity port weights, zero positions, 299792458
-   Hz).
+   As an input to other functions, the fields `e_theta`, `e_phi`, `azimuth_grid`, `elevation_grid` are mandatory;
+   the others are optional (defaults: identity port weights, zero positions, 299792458 Hz). Real arrays are accepted
+   for the complex fields.
 
 ## Notes:
 - **Element tuple** (`3GPP`, `3GPP-UT`, `3GPP-CPE`): entries left off at the end or set to NaN take their default, where

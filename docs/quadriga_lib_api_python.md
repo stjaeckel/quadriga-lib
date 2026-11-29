@@ -148,9 +148,9 @@ antenna.
 - **Grid**: azimuth $\phi$ in $[-\pi, \pi]$, measured from +x toward +y, and elevation $\theta$ in $[-\pi/2, \pi/2]$,
   measured from the x-y plane (TR 38.901 uses the zenith angle $90° - \theta$), both in rad and strictly increasing.
   Boresight is +x
-- **Pattern**: the direction-dependent far field of an element: $F_\theta$ (`e_theta_re/im`) along
+- **Pattern**: the direction-dependent far field of an element: $F_\theta$ (`e_theta`) along
   $\hat\theta = (\sin\theta\cos\phi, \sin\theta\sin\phi, -\cos\theta)$, the zenith-angle unit vector of TR 38.901, which
-  points toward decreasing elevation, and $F_\phi$ (`e_phi_re/im`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an
+  points toward decreasing elevation, and $F_\phi$ (`e_phi`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an
   antenna, $\lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ is the linear gain over an isotropic radiator
 - **Port**: one signal of the array, one column of the port weights
 - **Port weights**: the fixed complex feed network $w_{i,p}$ from element $i$ to port $p$, `(n_elements, n_ports)`. It
@@ -486,7 +486,7 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
 - **`locations`** — TR location labels (`3GPP-UT` 1 to 8, `3GPP-CPE` 1 to 9), not array indices; any order, repeats
   allowed; `(n,)` of int; default: `None` (all)
 - **`pattern`** — Element dict (keys as the output) to use instead of the default element: its field patterns
-  (`e_theta_re`, `e_theta_im`, `e_phi_re`, `e_phi_im` with their grids) are copied to every element position; its
+  (`e_theta`, `e_phi` with their grids) are copied to every element position; its
   `element_pos`, port weights and `center_freq` are not used, the generator sets them; a one-element pattern gets the
   polarizations of `pol`, one with several elements is a polarization set used as given and needs `pol` `[1, 1]`; for
   `3GPP-UT`, a pattern on an irregular grid is first resampled to a regular one; default: `None` or an empty dict (the
@@ -497,19 +497,16 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
 ### Output:
 - **`ant`** — Arrayant dict; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·Mg·Ng` ports (`ula`, `3GPP`); with
   `apply_weights`, one element per port. Keys:
-   | Key               | Description                                               | Shape                                  |
-   | ----------------- | --------------------------------------------------------- | -------------------------------------- |
-   | `e_theta_re`      | e-theta field component, real part                        | `(n_elevation, n_azimuth, n_elements)` |
-   | `e_theta_im`      | e-theta field component, imaginary part                   | `(n_elevation, n_azimuth, n_elements)` |
-   | `e_phi_re`        | e-phi field component, real part                          | `(n_elevation, n_azimuth, n_elements)` |
-   | `e_phi_im`        | e-phi field component, imaginary part                     | `(n_elevation, n_azimuth, n_elements)` |
-   | `azimuth_grid`    | Azimuth angles in rad, -π to π, strictly increasing       | `(n_azimuth,)`                         |
-   | `elevation_grid`  | Elevation angles in rad, -π/2 to π/2, strictly increasing | `(n_elevation,)`                       |
-   | `element_pos`     | Element (x,y,z) positions in meters                       | `(3, n_elements)`                      |
-   | `port_weights_re` | Port weights, real part                                   | `(n_elements, n_ports)`                |
-   | `port_weights_im` | Port weights, imaginary part                              | `(n_elements, n_ports)`                |
-   | `center_freq`     | Center frequency in Hz; inputs accept `(1,)`              | scalar                                 |
-   | `name`            | Name of the antenna array object                          | str                                    |
+   | Key              | Description                                               | Shape                                  |
+   | ---------------- | --------------------------------------------------------- | -------------------------------------- |
+   | `e_theta`        | e-theta field component, complex                          | `(n_elevation, n_azimuth, n_elements)` |
+   | `e_phi`          | e-phi field component, complex                            | `(n_elevation, n_azimuth, n_elements)` |
+   | `azimuth_grid`   | Azimuth angles in rad, -π to π, strictly increasing       | `(n_azimuth,)`                         |
+   | `elevation_grid` | Elevation angles in rad, -π/2 to π/2, strictly increasing | `(n_elevation,)`                       |
+   | `element_pos`    | Element (x,y,z) positions in meters                       | `(3, n_elements)`                      |
+   | `port_weights`   | Port weights, complex                                     | `(n_elements, n_ports)`                |
+   | `center_freq`    | Center frequency in Hz; inputs accept `(1,)`              | scalar                                 |
+   | `name`           | Name of the antenna array object                          | str                                    |
 
 ### Notes:
 - **Element tuple** (`3GPP`, `3GPP-UT`, `3GPP-CPE`): entries left off at the end or set to NaN take their default, where
@@ -553,7 +550,7 @@ Generate a parametric frequency-dependent loudspeaker directivity model
 Also in: [C++](quadriga_lib_api_cpp.md#generate_speaker) · [MATLAB](quadriga_lib_api_mex.md#generate_speaker)
 
 - Creates a multi-frequency arrayant with a single element at the origin, one frequency entry per value of
-  `center_freq`. Its real-valued pattern in `e_theta_re` is the product of the driver directivity, the enclosure
+  `center_freq`. Its real-valued pattern in `e_theta` is the product of the driver directivity, the enclosure
   radiation and the bandpass frequency response; a negative value is a 180° phase inversion (piston side lobes, dipole
   rear)
 - Multi-driver systems (e.g. two-way) are built by calling this function per driver and combining the results with
@@ -867,7 +864,7 @@ arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, u
 - **`usage`** — Rotation mode; default: 0. Modes 0 and 1 adjust the sampling grid of non-uniformly sampled patterns,
   which needs all elements: for such a pattern, a subset in `i_element` raises an error. 4D input never adjusts the
   grid, so that all entries keep the same grid: there 0 equals 3, and 1 equals 4. Element positions turn in all modes
-  except 2. For scalar acoustic fields (pressure in `e_theta_re` only), use 1 to avoid spurious polarization
+  except 2. For scalar acoustic fields (pressure in the real part of `e_theta`), use 1 to avoid spurious polarization
   effects:
    | Mode | Pattern | Polarization | Grid adjustment |
    | ---- | ------- | ------------ | --------------- |
@@ -2036,7 +2033,7 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
   `(n_rx, n_tx, n_path_irs)`; only with `angles=True`
 
 ### Notes:
-- **IRS port weights**: an `irs_array` without `port_weights_re` / `port_weights_im` raises here, unlike in the other
+- **IRS port weights**: an `irs_array` without `port_weights` raises here, unlike in the other
   functions, where they mean identity; the IRS elements are not combined into ports
 - **Segments**: path lengths, LOS paths and the per-element geometry as in [channel.spherical](#channel.spherical); a segment without
   paths (all its path inputs empty) gives the outputs `(n_rx, n_tx, 0)`

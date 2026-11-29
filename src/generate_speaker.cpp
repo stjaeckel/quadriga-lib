@@ -22,7 +22,7 @@ SECTION!*/
 # generate_speaker
 Generate a parametric frequency-dependent loudspeaker directivity model
 
-- Creates one [[arrayant]] per frequency with a single element at the origin. Its real-valued pattern in `e_theta_re` is
+- Creates one [[arrayant]] per frequency with a single element at the origin. Its real-valued pattern in `e_theta` is
   the product of the driver directivity, the enclosure radiation and the bandpass frequency response; a negative value
   is a 180° phase inversion (piston side lobes, dipole rear)
 - Multi-driver systems (e.g. two-way) are built by calling this function per driver and combining the results with
@@ -318,16 +318,13 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::generate_speaker(const 
         ant.name = "speaker_" + driver_type;
         ant.azimuth_grid = az_grid;
         ant.elevation_grid = el_grid;
-        ant.e_theta_re.zeros(no_el, no_az, 1);
-        ant.e_theta_im.zeros(no_el, no_az, 1);
-        ant.e_phi_re.zeros(no_el, no_az, 1);
-        ant.e_phi_im.zeros(no_el, no_az, 1);
+        ant.e_theta.zeros(no_el, no_az, 1);
+        ant.e_phi.zeros(no_el, no_az, 1);
         ant.element_pos.zeros(3, 1);
-        ant.port_weights_re.ones(1, 1);
-        ant.port_weights_im.zeros(1, 1);
+        ant.port_weights.ones(1, 1);
         ant.center_freq = dtype(freq);
 
-        dtype *pat_re = ant.e_theta_re.memptr();
+        std::complex<dtype> *pat = ant.e_theta.memptr(); // Real-valued pattern
 
         // --- Compute the directivity pattern for each grid point ---
         for (arma::uword ia = 0; ia < no_az; ++ia)
@@ -413,7 +410,7 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::generate_speaker(const 
 
                 // ===== Step 3: Combine =====
                 // Signed: a negative value is a 180-degree phase inversion (piston side lobes, dipole rear)
-                pat_re[idx] = dtype(D * R * freq_response);
+                pat[idx] = dtype(D * R * freq_response);
             }
         }
 

@@ -163,7 +163,7 @@ class test_case(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             self.call(output="foo")
         self.assertIn("Input 'output' must be 'taps' or 'rays'.", str(ctx.exception))
-        bad = dict(self.tx, e_theta_re=self.tx["e_theta_re"][:, :2])
+        bad = dict(self.tx, e_theta=self.tx["e_theta"][:, :2])
         with self.assertRaises(ValueError) as ctx:
             gbsm.single_link_channel(bad, self.rx, self.rays, [0.0])
         self.assertIn("Input 'tx_array' is not valid: ", str(ctx.exception))

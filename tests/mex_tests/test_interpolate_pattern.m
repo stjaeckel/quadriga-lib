@@ -9,8 +9,8 @@ function test_interpolate_pattern
 
 %% Setup: two elements with two azimuth samples (0 and pi) each
 % Element 1: e-theta in opposite phase (linear), e-phi in phase; element 2: e-theta with a 90 degree phase step
-ant = struct( 'e_theta_re', cat(3, [-2, 2], [1, 0]), 'e_theta_im', cat(3, [-1, 1], [0, 1]), ...
-    'e_phi_re', cat(3, [3, 1], [0, 0]), 'e_phi_im', cat(3, [6, 2], [0, 0]), ...
+ant = struct( 'e_theta', complex(cat(3, [-2, 2], [1, 0]), cat(3, [-1, 1], [0, 1])), ...
+    'e_phi', complex(cat(3, [3, 1], [0, 0]), cat(3, [6, 2], [0, 0])), ...
     'azimuth_grid', [0, pi], 'elevation_grid', 0 );
 az = [0, 1, 2] * pi/4;
 el = [-0.5, 0, 0.5];
@@ -77,10 +77,8 @@ end
 ant_m = ant;
 ant_m.center_freq = 1e9;
 ant_m(2) = ant_m(1);
-ant_m(2).e_theta_re = 2 * ant.e_theta_re;
-ant_m(2).e_theta_im = 2 * ant.e_theta_im;
-ant_m(2).e_phi_re = 2 * ant.e_phi_re;
-ant_m(2).e_phi_im = 2 * ant.e_phi_im;
+ant_m(2).e_theta = 2 * ant.e_theta;
+ant_m(2).e_phi = 2 * ant.e_phi;
 ant_m(2).center_freq = 2e9;
 [ MV, MH ] = quadriga_lib.interpolate_pattern( ant_m, az, el, [], [], [], [1e9, 1.5e9, 2e9] );
 assertEqual( size(MV), [2, 3, 3] );

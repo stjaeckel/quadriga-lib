@@ -29,7 +29,7 @@ arrayant_out = quadriga_lib.rotate_pattern(arrayant_in, orientation, usage, i_el
 - **`usage`** — Rotation mode; default: 0. Modes 0 and 1 adjust the sampling grid of non-uniformly sampled patterns,
   which needs all elements: for such a pattern, a subset in `i_element` raises an error. A struct array never adjusts
   the grid, so that all entries keep the same grid: there 0 equals 3, and 1 equals 4. Element positions turn in all
-  modes except 2. For scalar acoustic fields (pressure in `e_theta_re` only), use 1 to avoid spurious polarization
+  modes except 2. For scalar acoustic fields (pressure in the real part of `e_theta`), use 1 to avoid spurious polarization
   effects:<br><br>
    | Mode | Pattern | Polarization | Grid adjustment |
    | ---- | ------- | ------------ | --------------- |

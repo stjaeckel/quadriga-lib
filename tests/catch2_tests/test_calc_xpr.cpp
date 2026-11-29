@@ -572,11 +572,10 @@ TEST_CASE("calc_xpr - Circular columns are per receive polarisation and match ge
     // The same powers from get_channels_spherical with circular patterns, (V, H) = (1, +j)/sqrt(2) (LHCP) and
     // (1, -j)/sqrt(2) (RHCP), at the receive and transmit ends
     auto L = quadriga_lib::generate_antenna<double>("omni", 10.0);
-    L.e_theta_re *= std::sqrt(0.5);
-    L.e_phi_im = L.e_theta_re;
-    L.e_phi_re.zeros();
+    L.e_theta *= std::sqrt(0.5);
+    L.e_phi = L.e_theta * std::complex<double>(0.0, 1.0);
     auto R = L;
-    R.e_phi_im *= -1.0;
+    R.e_phi *= -1.0;
     arma::mat F = arma::vec({50.0, 0.0, 0.0});
     arma::vec g = {1.0}, len = {100.0};
     auto p2 = [&](const quadriga_lib::arrayant<double> &tx_ant, const quadriga_lib::arrayant<double> &rx_ant)

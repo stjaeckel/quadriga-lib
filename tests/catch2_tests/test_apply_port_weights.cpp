@@ -23,55 +23,54 @@ TEST_CASE("Apply port weights - Minimal test")
 {
     auto ant = quadriga_lib::generate_antenna<float>("omni", 1.0);
     quadriga_lib::copy_element(ant, 0, {2});
-    ant.port_weights_re.ones(3, 1);
-    ant.port_weights_im.reset();
+    ant.port_weights.ones(3, 1);
 
     ant = quadriga_lib::apply_port_weights(ant);
 
     arma::fcube T(181, 361, 1, arma::fill::value(2.0f));
-    CHECK(arma::approx_equal(ant.e_theta_re, T, "absdiff", 1e-6));
+    CHECK(arma::approx_equal(arma::real(ant.e_theta), T, "absdiff", 1e-6));
 
     T.zeros();
-    CHECK(arma::approx_equal(ant.e_theta_im, T, "absdiff", 1e-6));
-    CHECK(arma::approx_equal(ant.e_phi_re, T, "absdiff", 1e-6));
-    CHECK(arma::approx_equal(ant.e_phi_im, T, "absdiff", 1e-6));
+    CHECK(arma::approx_equal(arma::imag(ant.e_theta), T, "absdiff", 1e-6));
+    CHECK(arma::approx_equal(arma::real(ant.e_phi), T, "absdiff", 1e-6));
+    CHECK(arma::approx_equal(arma::imag(ant.e_phi), T, "absdiff", 1e-6));
 
     arma::fmat Q(3, 1);
     CHECK(arma::approx_equal(ant.element_pos, Q, "absdiff", 1e-6));
 
     Q.ones(1, 1);
-    CHECK(arma::approx_equal(ant.port_weights_re, Q, "absdiff", 1e-6));
+    CHECK(arma::approx_equal(arma::real(ant.port_weights), Q, "absdiff", 1e-6));
 
     Q.zeros(1, 1);
-    CHECK(arma::approx_equal(ant.port_weights_im, Q, "absdiff", 1e-6));
+    CHECK(arma::approx_equal(arma::imag(ant.port_weights), Q, "absdiff", 1e-6));
 
     // Multiple copies
     quadriga_lib::copy_element(ant, 0, {1,2});
-    CHECK(arma::approx_equal(ant.e_theta_re.slice(0), ant.e_theta_re.slice(1), "absdiff", 1e-6));
-    CHECK(arma::approx_equal(ant.e_theta_re.slice(0), ant.e_theta_re.slice(2), "absdiff", 1e-6));
+    CHECK(arma::approx_equal(arma::real(ant.e_theta.slice(0)), arma::real(ant.e_theta.slice(1)), "absdiff", 1e-6));
+    CHECK(arma::approx_equal(arma::real(ant.e_theta.slice(0)), arma::real(ant.e_theta.slice(2)), "absdiff", 1e-6));
 }
 
 TEST_CASE("Arrayant rotation - Minimal test")
 {
     auto ant = quadriga_lib::generate_antenna<float>("custom", 1.0, NAN, {5.0, 5.0});
 
-    arma::uword i = ant.e_theta_re.index_max();
-    arma::uvec s = arma::ind2sub(arma::size(ant.e_theta_re), i);
+    arma::uword i = arma::fcube(arma::real(ant.e_theta)).index_max();
+    arma::uvec s = arma::ind2sub(arma::size(arma::real(ant.e_theta)), i);
     CHECK(s(0) == 90);
     CHECK(s(1) == 180);
 
     qd_rotate(ant, 0.0, 0.0, arma::datum::pi / 2.0);
 
-    i = ant.e_theta_re.index_max();
-    s = arma::ind2sub(arma::size(ant.e_theta_re), i);
+    i = arma::fcube(arma::real(ant.e_theta)).index_max();
+    s = arma::ind2sub(arma::size(arma::real(ant.e_theta)), i);
     CHECK(s(0) == 90);
     CHECK(s(1) == 270);
 
     ant = quadriga_lib::generate_antenna<float>("custom", 1.0, NAN, {5.0, 5.0});
     qd_rotate(ant, 0.0, -arma::datum::pi / 4.0);
 
-    i = ant.e_theta_re.index_max();
-    s = arma::ind2sub(arma::size(ant.e_theta_re), i);
+    i = arma::fcube(arma::real(ant.e_theta)).index_max();
+    s = arma::ind2sub(arma::size(arma::real(ant.e_theta)), i);
     CHECK(s(0) == 135);
     CHECK(s(1) == 180);
 }
@@ -82,42 +81,42 @@ TEST_CASE("Arrayant rotation - Full sphere, inplace")
     arma::fmat T = {1.0, 2.0, 3.0};
     ant.element_pos = T.t();
     quadriga_lib::copy_element(ant, 0, {1});
-    ant.e_theta_re.slice(1) = ant.e_theta_re.slice(0) * 2.0f;
+    ant.e_theta.slice(1) = ant.e_theta.slice(0) * 2.0f;
     ant.element_pos.col(1) = 10.0 * T.t();
 
-    arma::uword n_elem = ant.e_theta_re.n_elem;
-    float val = ant.e_theta_re.at(90, 180, 0);
+    arma::uword n_elem = ant.e_theta.n_elem;
+    float val = ant.e_theta.at(90, 180, 0).real();
 
     // First element
     T = {{-2.0, 10.0}, {1, 20.0}, {3.0, 30.0}};
     qd_rotate(ant, 0.0, 0.0, arma::datum::pi / 2.0, 0, 0);
-    CHECK(ant.e_theta_re.n_elem == n_elem);
-    CHECK(ant.e_theta_im.n_elem == n_elem);
-    CHECK(ant.e_phi_re.n_elem == n_elem);
-    CHECK(ant.e_phi_im.n_elem == n_elem);
-    CHECK(std::abs(ant.e_theta_re.at(90, 270, 0) - val) < 0.001);
-    CHECK(std::abs(ant.e_theta_re.at(90, 180, 1) - 2.0 * val) < 0.001);
+    CHECK(ant.e_theta.n_elem == n_elem);
+    CHECK(ant.e_theta.n_elem == n_elem);
+    CHECK(ant.e_phi.n_elem == n_elem);
+    CHECK(ant.e_phi.n_elem == n_elem);
+    CHECK(std::abs(ant.e_theta.at(90, 270, 0).real() - val) < 0.001);
+    CHECK(std::abs(ant.e_theta.at(90, 180, 1).real() - 2.0 * val) < 0.001);
     CHECK(arma::approx_equal(ant.element_pos, T, "absdiff", 1e-5));
 
     // Second element
     T = {{-2.0, 20.0}, {1.0, -10.0}, {3.0, 30.0}};
     qd_rotate(ant, 0.0, 0.0, -arma::datum::pi / 2.0, 0, 1);
-    CHECK(std::abs(ant.e_theta_re.at(90, 270, 0) - val) < 0.001);
-    CHECK(std::abs(ant.e_theta_re.at(90, 90, 1) - 2.0 * val) < 0.001);
+    CHECK(std::abs(ant.e_theta.at(90, 270, 0).real() - val) < 0.001);
+    CHECK(std::abs(ant.e_theta.at(90, 90, 1).real() - 2.0 * val) < 0.001);
     CHECK(arma::approx_equal(ant.element_pos, T, "absdiff", 1e-5));
 
     // Both elements
     T = {{2.0, -20.0}, {-1.0, 10.0}, {3.0, 30.0}};
     qd_rotate(ant, 0.0, 0.0, arma::datum::pi, 0);
-    CHECK(std::abs(ant.e_theta_re.at(90, 90, 0) - val) < 0.001);
-    CHECK(std::abs(ant.e_theta_re.at(90, 270, 1) - 2.0 * val) < 0.001);
+    CHECK(std::abs(ant.e_theta.at(90, 90, 0).real() - val) < 0.001);
+    CHECK(std::abs(ant.e_theta.at(90, 270, 1).real() - 2.0 * val) < 0.001);
     CHECK(arma::approx_equal(ant.element_pos, T, "absdiff", 1e-5));
 
     // Polarization
     T = {{1.0, -20.0}, {2.0, 10.0}, {3.0, 30.0}};
     qd_rotate(ant, 0.0, 0.0, arma::datum::pi / 2.0, 0, 0);
     qd_rotate(ant, arma::datum::pi / 2.0, 0.0, 0.0, 2, 0);
-    CHECK(std::abs(ant.e_phi_re.at(90, 180, 0) - val) < 0.001);
+    CHECK(std::abs(ant.e_phi.at(90, 180, 0).real() - val) < 0.001);
     CHECK(arma::approx_equal(ant.element_pos, T, "absdiff", 1e-5));
 }
 
@@ -126,12 +125,12 @@ TEST_CASE("Arrayant rotation - Partial sphere, inplace")
     arma::fmat T = {1.0, 2.0, 3.0};
 
     auto ant = quadriga_lib::generate_antenna<float>("omni", 1.0);
-    ant.e_theta_re.zeros();
-    ant.e_theta_re.at(90, 180, 0) = 1.0f;
+    ant.e_theta.zeros();
+    ant.e_theta.at(90, 180, 0) = 1.0f;
     quadriga_lib::trim_pattern(ant);
     ant.element_pos = T.t();
     quadriga_lib::copy_element(ant, 0, {1});
-    ant.e_theta_re.slice(1) = ant.e_theta_re.slice(0) * 2.0f;
+    ant.e_theta.slice(1) = ant.e_theta.slice(0) * 2.0f;
     ant.element_pos.col(1) = 10.0 * T.t();
     // The sampling grid of a partial-sphere pattern cannot be updated for a single element
     REQUIRE_THROWS_AS(qd_rotate(ant, 0.0, 0.0, arma::datum::pi / 2.0, 0, 0), std::invalid_argument);
@@ -146,10 +145,10 @@ TEST_CASE("Arrayant rotation - Partial sphere, inplace")
     CHECK(arma::approx_equal(ant.elevation_grid, ant.elevation_grid, "absdiff", 1e-5f));
     CHECK(std::abs(ant.azimuth_grid.at(0) + arma::fdatum::pi) < 1e-5f);
     CHECK(std::abs(ant.azimuth_grid.at(end) - arma::fdatum::pi) < 1e-5f);
-    CHECK(std::abs(ant.e_theta_re.at(1, 0, 0) - 1.0f) < 1e-4f);
-    CHECK(std::abs(ant.e_theta_re.at(1, end, 0) - 1.0f) < 1e-4f);
-    CHECK(std::abs(ant.e_theta_re.at(1, 0, 1) - 2.0f) < 1e-4f);
-    CHECK(std::abs(ant.e_theta_re.at(1, end, 1) - 2.0f) < 1e-4f);
+    CHECK(std::abs(ant.e_theta.at(1, 0, 0).real() - 1.0f) < 1e-4f);
+    CHECK(std::abs(ant.e_theta.at(1, end, 0).real() - 1.0f) < 1e-4f);
+    CHECK(std::abs(ant.e_theta.at(1, 0, 1).real() - 2.0f) < 1e-4f);
+    CHECK(std::abs(ant.e_theta.at(1, end, 1).real() - 2.0f) < 1e-4f);
     CHECK(arma::approx_equal(ant.element_pos, T, "absdiff", 1e-5));
 }
 
@@ -159,13 +158,12 @@ TEST_CASE("Apply port weights - Propagation speed")
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     quadriga_lib::copy_element(ant, 0, {1});
     ant.element_pos = {{0.0, 0.0}, {-0.1, 0.1}, {0.0, 0.0}};
-    ant.port_weights_re = arma::mat(2, 1, arma::fill::ones);
-    ant.port_weights_im = arma::mat(2, 1, arma::fill::zeros);
+    ant.port_weights = arma::cx_mat(arma::mat(2, 1, arma::fill::ones), arma::mat(2, 1, arma::fill::zeros));
     ant.center_freq = 1000.0;
 
     const arma::uword ie = 9, ia0 = 18, ia90 = 27; // el = 0; az = 0 and 90 deg on the 10 deg grid
     auto amp = [](const quadriga_lib::arrayant<double> &a, arma::uword i, arma::uword j)
-    { return std::hypot(a.e_theta_re(i, j, 0), a.e_theta_im(i, j, 0)); };
+    { return std::hypot(a.e_theta(i, j, 0).real(), a.e_theta(i, j, 0).imag()); };
 
     // Default: speed of light, the 0.2 m spacing is negligible at 1 kHz
     auto em = quadriga_lib::apply_port_weights(ant);
@@ -181,18 +179,17 @@ TEST_CASE("Apply port weights - Propagation speed")
 
     // Explicit speed of light equals the default
     auto em2 = quadriga_lib::apply_port_weights<double>(ant, {}, {}, 299792458.0);
-    CHECK(arma::approx_equal(em.e_theta_re, em2.e_theta_re, "absdiff", 0.0));
-    CHECK(arma::approx_equal(em.e_theta_im, em2.e_theta_im, "absdiff", 0.0));
+    CHECK(arma::approx_equal(arma::real(em.e_theta), arma::real(em2.e_theta), "absdiff", 0.0));
+    CHECK(arma::approx_equal(arma::imag(em.e_theta), arma::imag(em2.e_theta), "absdiff", 0.0));
 
     // Float
     auto antf = quadriga_lib::generate_antenna<float>("omni", 10.0f);
     quadriga_lib::copy_element(antf, 0, {1});
     antf.element_pos = {{0.0f, 0.0f}, {-0.1f, 0.1f}, {0.0f, 0.0f}};
-    antf.port_weights_re = arma::fmat(2, 1, arma::fill::ones);
-    antf.port_weights_im = arma::fmat(2, 1, arma::fill::zeros);
+    antf.port_weights = arma::cx_fmat(arma::fmat(2, 1, arma::fill::ones), arma::fmat(2, 1, arma::fill::zeros));
     antf.center_freq = 1000.0f;
     auto acf = quadriga_lib::apply_port_weights<float>(antf, {}, {}, 344.0f);
-    CHECK(std::abs(std::hypot(acf.e_theta_re(ie, ia90, 0), acf.e_theta_im(ie, ia90, 0)) - expected) < 1e-4);
+    CHECK(std::abs(std::hypot(acf.e_theta(ie, ia90, 0).real(), acf.e_theta(ie, ia90, 0).imag()) - expected) < 1e-4);
 
     // Invalid speeds
     for (double v : {0.0, -344.0, arma::datum::nan, arma::datum::inf})
@@ -217,25 +214,21 @@ build_simple_multi(const arma::vec &center_freqs, bool polarimetric = false)
     {
         quadriga_lib::arrayant<double> ant;
         double scale = (double)(i + 1);
-        ant.e_theta_re.zeros(1, 2, 1);
-        ant.e_theta_re.slice(0) = arma::mat({{scale, -scale}});
-        ant.e_theta_im.zeros(1, 2, 1);
+        ant.e_theta.zeros(1, 2, 1);
+        ant.e_theta.slice(0) = arma::cx_mat(arma::mat({{scale, -scale}}), arma::mat(1, 2, arma::fill::zeros));
         if (polarimetric)
         {
-            ant.e_phi_re.zeros(1, 2, 1);
-            ant.e_phi_re.slice(0) = arma::mat({{-0.5 * scale, 0.5 * scale}});
-            ant.e_phi_im.zeros(1, 2, 1);
+            ant.e_phi.zeros(1, 2, 1);
+            ant.e_phi.slice(0) = arma::cx_mat(arma::mat({{-0.5 * scale, 0.5 * scale}}), arma::mat(1, 2, arma::fill::zeros));
         }
         else
         {
-            ant.e_phi_re.zeros(1, 2, 1);
-            ant.e_phi_im.zeros(1, 2, 1);
+            ant.e_phi.zeros(1, 2, 1);
         }
         ant.azimuth_grid = {0.0, pi};
         ant.elevation_grid = {0.0};
         ant.element_pos.zeros(3, 1);
-        ant.port_weights_re.ones(1, 1);
-        ant.port_weights_im.zeros(1, 1);
+        ant.port_weights.ones(1, 1);
         ant.center_freq = center_freqs[i];
         ant.name = "entry_" + std::to_string(i);
         vec.push_back(ant);
@@ -254,19 +247,16 @@ build_2elem_multi(const arma::vec &center_freqs)
     {
         quadriga_lib::arrayant<double> ant;
         double s = (double)(i + 1);
-        ant.e_theta_re.zeros(1, 2, 2);
-        ant.e_theta_re(0, 0, 0) = s;        // Elem 0, az=0
-        ant.e_theta_re(0, 1, 0) = -s;       // Elem 0, az=pi
-        ant.e_theta_re(0, 0, 1) = 2.0 * s;  // Elem 1, az=0
-        ant.e_theta_re(0, 1, 1) = -2.0 * s; // Elem 1, az=pi
-        ant.e_theta_im.zeros(1, 2, 2);
-        ant.e_phi_re.zeros(1, 2, 2);
-        ant.e_phi_im.zeros(1, 2, 2);
+        ant.e_theta.zeros(1, 2, 2);
+        ant.e_theta(0, 0, 0) = s;        // Elem 0, az=0
+        ant.e_theta(0, 1, 0) = -s;       // Elem 0, az=pi
+        ant.e_theta(0, 0, 1) = 2.0 * s;  // Elem 1, az=0
+        ant.e_theta(0, 1, 1) = -2.0 * s; // Elem 1, az=pi
+        ant.e_phi.zeros(1, 2, 2);
         ant.azimuth_grid = {0.0, pi};
         ant.elevation_grid = {0.0};
         ant.element_pos.zeros(3, 2);
-        ant.port_weights_re.ones(2, 1);
-        ant.port_weights_im.zeros(2, 1);
+        ant.port_weights.ones(2, 1);
         ant.center_freq = center_freqs[i];
         vec.push_back(ant);
     }
@@ -347,9 +337,9 @@ TEST_CASE("Apply port weights, vector - Unsorted freq_new produces correct resul
     REQUIRE(out_unsorted.size() == 3);
 
     // Match by frequency: out_unsorted[0]↔out_sorted[2], [1]↔[0], [2]↔[1]
-    CHECK(arma::approx_equal(out_unsorted[0].e_theta_re, out_sorted[2].e_theta_re, "absdiff", 1e-12));
-    CHECK(arma::approx_equal(out_unsorted[1].e_theta_re, out_sorted[0].e_theta_re, "absdiff", 1e-12));
-    CHECK(arma::approx_equal(out_unsorted[2].e_theta_re, out_sorted[1].e_theta_re, "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::real(out_unsorted[0].e_theta), arma::real(out_sorted[2].e_theta), "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::real(out_unsorted[1].e_theta), arma::real(out_sorted[0].e_theta), "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::real(out_unsorted[2].e_theta), arma::real(out_sorted[1].e_theta), "absdiff", 1e-12));
 
     CHECK(std::abs(out_unsorted[0].center_freq - 2500.0) < 1e-6);
     CHECK(std::abs(out_unsorted[1].center_freq - 1200.0) < 1e-6);
@@ -369,9 +359,9 @@ TEST_CASE("Apply port weights, vector - Reversed freq_new (descending)")
     auto ref0 = quadriga_lib::apply_port_weights(vec[2]); // 2000 Hz
     auto ref1 = quadriga_lib::apply_port_weights(vec[1]); // 1000 Hz
     auto ref2 = quadriga_lib::apply_port_weights(vec[0]); //  500 Hz
-    CHECK(arma::approx_equal(out[0].e_theta_re, ref0.e_theta_re, "absdiff", 1e-10));
-    CHECK(arma::approx_equal(out[1].e_theta_re, ref1.e_theta_re, "absdiff", 1e-10));
-    CHECK(arma::approx_equal(out[2].e_theta_re, ref2.e_theta_re, "absdiff", 1e-10));
+    CHECK(arma::approx_equal(arma::real(out[0].e_theta), arma::real(ref0.e_theta), "absdiff", 1e-10));
+    CHECK(arma::approx_equal(arma::real(out[1].e_theta), arma::real(ref1.e_theta), "absdiff", 1e-10));
+    CHECK(arma::approx_equal(arma::real(out[2].e_theta), arma::real(ref2.e_theta), "absdiff", 1e-10));
 }
 
 TEST_CASE("Apply port weights, vector - Duplicate freq_new entries produce identical outputs")
@@ -383,8 +373,8 @@ TEST_CASE("Apply port weights, vector - Duplicate freq_new entries produce ident
     auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_dup);
 
     REQUIRE(out.size() == 3);
-    CHECK(arma::approx_equal(out[0].e_theta_re, out[1].e_theta_re, "absdiff", 1e-12));
-    CHECK(arma::approx_equal(out[0].e_theta_re, out[2].e_theta_re, "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::real(out[0].e_theta), arma::real(out[1].e_theta), "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::real(out[0].e_theta), arma::real(out[2].e_theta), "absdiff", 1e-12));
     for (auto &o : out)
         CHECK(std::abs(o.center_freq - 1500.0) < 1e-6);
 }
@@ -420,10 +410,10 @@ TEST_CASE("Apply port weights, vector - Each output entry has coupling = identit
         // Each output has n_ports = 1 element, identity coupling [1x1]
         CHECK(o.n_elements() == 1);
         CHECK(o.n_ports() == 1);
-        CHECK(o.port_weights_re.n_rows == 1);
-        CHECK(o.port_weights_re.n_cols == 1);
-        CHECK(std::abs(o.port_weights_re(0, 0) - 1.0) < 1e-12);
-        CHECK(std::abs(o.port_weights_im(0, 0)) < 1e-12);
+        CHECK(o.port_weights.n_rows == 1);
+        CHECK(o.port_weights.n_cols == 1);
+        CHECK(std::abs(o.port_weights(0, 0).real() - 1.0) < 1e-12);
+        CHECK(std::abs(o.port_weights(0, 0).imag()) < 1e-12);
         // Element position should be all zeros
         CHECK(arma::approx_equal(o.element_pos, arma::mat(3, 1, arma::fill::zeros),
                                  "absdiff", 1e-12));
@@ -438,9 +428,9 @@ TEST_CASE("Apply port weights, vector - Each output entry has correct pattern di
 
     for (auto &o : out)
     {
-        CHECK(o.e_theta_re.n_rows == 1);   // n_elevation
-        CHECK(o.e_theta_re.n_cols == 2);   // n_azimuth
-        CHECK(o.e_theta_re.n_slices == 1); // n_ports (after coupling)
+        CHECK(o.e_theta.n_rows == 1);   // n_elevation
+        CHECK(o.e_theta.n_cols == 2);   // n_azimuth
+        CHECK(o.e_theta.n_slices == 1); // n_ports (after coupling)
         CHECK(o.azimuth_grid.n_elem == 2);
         CHECK(o.elevation_grid.n_elem == 1);
     }
@@ -496,10 +486,10 @@ TEST_CASE("Apply port weights, vector - Single entry matches single-freq combine
     auto out = quadriga_lib::apply_port_weights(vec);
 
     REQUIRE(out.size() == 1);
-    CHECK(arma::approx_equal(out[0].e_theta_re, ref.e_theta_re, "absdiff", 1e-10));
-    CHECK(arma::approx_equal(out[0].e_theta_im, ref.e_theta_im, "absdiff", 1e-10));
-    CHECK(arma::approx_equal(out[0].e_phi_re, ref.e_phi_re, "absdiff", 1e-10));
-    CHECK(arma::approx_equal(out[0].e_phi_im, ref.e_phi_im, "absdiff", 1e-10));
+    CHECK(arma::approx_equal(arma::real(out[0].e_theta), arma::real(ref.e_theta), "absdiff", 1e-10));
+    CHECK(arma::approx_equal(arma::imag(out[0].e_theta), arma::imag(ref.e_theta), "absdiff", 1e-10));
+    CHECK(arma::approx_equal(arma::real(out[0].e_phi), arma::real(ref.e_phi), "absdiff", 1e-10));
+    CHECK(arma::approx_equal(arma::imag(out[0].e_phi), arma::imag(ref.e_phi), "absdiff", 1e-10));
 }
 
 TEST_CASE("Apply port weights, vector - Single entry, clamped query frequency uses that entry's pattern")
@@ -515,8 +505,8 @@ TEST_CASE("Apply port weights, vector - Single entry, clamped query frequency us
     // Field amplitudes should be identical (clamped), only the center_freq changes
     for (arma::uword f = 0; f < 3; ++f)
     {
-        CHECK(std::abs(out[f].e_theta_re(0, 0, 0) - 1.0) < 1e-10);
-        CHECK(std::abs(out[f].e_theta_re(0, 1, 0) - (-1.0)) < 1e-10);
+        CHECK(std::abs(out[f].e_theta(0, 0, 0).real() - 1.0) < 1e-10);
+        CHECK(std::abs(out[f].e_theta(0, 1, 0).real() - (-1.0)) < 1e-10);
     }
 }
 
@@ -532,10 +522,10 @@ TEST_CASE("Apply port weights, vector - Default output matches per-entry single-
     for (arma::uword f = 0; f < 3; ++f)
     {
         auto ref = quadriga_lib::apply_port_weights(vec[f]);
-        CHECK(arma::approx_equal(out[f].e_theta_re, ref.e_theta_re, "absdiff", 1e-10));
-        CHECK(arma::approx_equal(out[f].e_theta_im, ref.e_theta_im, "absdiff", 1e-10));
-        CHECK(arma::approx_equal(out[f].e_phi_re, ref.e_phi_re, "absdiff", 1e-10));
-        CHECK(arma::approx_equal(out[f].e_phi_im, ref.e_phi_im, "absdiff", 1e-10));
+        CHECK(arma::approx_equal(arma::real(out[f].e_theta), arma::real(ref.e_theta), "absdiff", 1e-10));
+        CHECK(arma::approx_equal(arma::imag(out[f].e_theta), arma::imag(ref.e_theta), "absdiff", 1e-10));
+        CHECK(arma::approx_equal(arma::real(out[f].e_phi), arma::real(ref.e_phi), "absdiff", 1e-10));
+        CHECK(arma::approx_equal(arma::imag(out[f].e_phi), arma::imag(ref.e_phi), "absdiff", 1e-10));
     }
 }
 
@@ -548,8 +538,8 @@ TEST_CASE("Apply port weights, vector - 2-element coupling sums elements correct
     REQUIRE(out.size() == 1);
 
     // Port output = elem0 + elem1 = s + 2s = 3s, with s=1 → 3.0 at az=0
-    CHECK(std::abs(out[0].e_theta_re(0, 0, 0) - 3.0) < 1e-10);
-    CHECK(std::abs(out[0].e_theta_re(0, 1, 0) - (-3.0)) < 1e-10);
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).real() - 3.0) < 1e-10);
+    CHECK(std::abs(out[0].e_theta(0, 1, 0).real() - (-3.0)) < 1e-10);
 }
 
 // ---- Custom output grids ----
@@ -568,7 +558,7 @@ TEST_CASE("Apply port weights, vector - Custom azimuth_grid_new used in output")
     REQUIRE(out.size() == 1);
     CHECK(out[0].azimuth_grid.n_elem == 3);
     CHECK(arma::approx_equal(out[0].azimuth_grid, az_new, "absdiff", 1e-12));
-    CHECK(out[0].e_theta_re.n_cols == 3);
+    CHECK(out[0].e_theta.n_cols == 3);
 }
 
 TEST_CASE("Apply port weights, vector - Custom elevation_grid_new used in output")
@@ -584,7 +574,7 @@ TEST_CASE("Apply port weights, vector - Custom elevation_grid_new used in output
     REQUIRE(out.size() == 1);
     CHECK(out[0].elevation_grid.n_elem == 3);
     CHECK(arma::approx_equal(out[0].elevation_grid, el_new, "absdiff", 1e-12));
-    CHECK(out[0].e_theta_re.n_rows == 3);
+    CHECK(out[0].e_theta.n_rows == 3);
 }
 
 TEST_CASE("Apply port weights, vector - All three grids custom")
@@ -604,8 +594,8 @@ TEST_CASE("Apply port weights, vector - All three grids custom")
     {
         CHECK(o.n_azimuth() == 3);
         CHECK(o.n_elevation() == 3);
-        CHECK(o.e_theta_re.n_rows == 3);
-        CHECK(o.e_theta_re.n_cols == 3);
+        CHECK(o.e_theta.n_rows == 3);
+        CHECK(o.e_theta.n_cols == 3);
     }
 }
 
@@ -620,16 +610,13 @@ TEST_CASE("Apply port weights, vector - Midpoint frequency interpolation (in-pha
     {
         quadriga_lib::arrayant<double> ant;
         double val = (i == 0) ? 1.0 : 3.0;
-        ant.e_theta_re.zeros(1, 2, 1);
-        ant.e_theta_re.fill(val);
-        ant.e_theta_im.zeros(1, 2, 1);
-        ant.e_phi_re.zeros(1, 2, 1);
-        ant.e_phi_im.zeros(1, 2, 1);
+        ant.e_theta.zeros(1, 2, 1);
+        ant.e_theta.fill(val);
+        ant.e_phi.zeros(1, 2, 1);
         ant.azimuth_grid = {0.0, pi};
         ant.elevation_grid = {0.0};
         ant.element_pos.zeros(3, 1);
-        ant.port_weights_re.ones(1, 1);
-        ant.port_weights_im.zeros(1, 1);
+        ant.port_weights.ones(1, 1);
         ant.center_freq = (i == 0) ? 1000.0 : 2000.0;
         vec.push_back(ant);
     }
@@ -639,7 +626,7 @@ TEST_CASE("Apply port weights, vector - Midpoint frequency interpolation (in-pha
     REQUIRE(out.size() == 1);
 
     // SLERP with in-phase → linear blend: 0.5*1 + 0.5*3 = 2.0
-    CHECK(std::abs(out[0].e_theta_re(0, 0, 0) - 2.0) < 1e-9);
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).real() - 2.0) < 1e-9);
 }
 
 TEST_CASE("Apply port weights, vector - Coupling SLERPed between bracketing entries")
@@ -655,17 +642,14 @@ TEST_CASE("Apply port weights, vector - Coupling SLERPed between bracketing entr
     for (int i = 0; i < 2; ++i)
     {
         quadriga_lib::arrayant<double> ant;
-        ant.e_theta_re.zeros(1, 2, 1);
-        ant.e_theta_re.fill(1.0); // Constant pattern across entries
-        ant.e_theta_im.zeros(1, 2, 1);
-        ant.e_phi_re.zeros(1, 2, 1);
-        ant.e_phi_im.zeros(1, 2, 1);
+        ant.e_theta.zeros(1, 2, 1);
+        ant.e_theta.fill(1.0); // Constant pattern across entries
+        ant.e_phi.zeros(1, 2, 1);
         ant.azimuth_grid = {0.0, pi};
         ant.elevation_grid = {0.0};
         ant.element_pos.zeros(3, 1);
-        ant.port_weights_re.set_size(1, 1);
-        ant.port_weights_re(0, 0) = (i == 0) ? 1.0 : 3.0;
-        ant.port_weights_im.zeros(1, 1);
+        ant.port_weights.set_size(1, 1);
+        ant.port_weights(0, 0) = (i == 0) ? 1.0 : 3.0;
         ant.center_freq = (i == 0) ? 1000.0 : 2000.0;
         vec.push_back(ant);
     }
@@ -674,7 +658,7 @@ TEST_CASE("Apply port weights, vector - Coupling SLERPed between bracketing entr
     auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
 
     // result = coupling(1500) * pattern(1500) = 2.0 * 1.0 = 2.0
-    CHECK(std::abs(out[0].e_theta_re(0, 0, 0) - 2.0) < 1e-9);
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).real() - 2.0) < 1e-9);
 }
 
 TEST_CASE("Apply port weights, vector - Coupling magnitude SLERP equals nearest at quarter point")
@@ -687,17 +671,14 @@ TEST_CASE("Apply port weights, vector - Coupling magnitude SLERP equals nearest 
     for (int i = 0; i < 2; ++i)
     {
         quadriga_lib::arrayant<double> ant;
-        ant.e_theta_re.zeros(1, 2, 1);
-        ant.e_theta_re.fill(1.0);
-        ant.e_theta_im.zeros(1, 2, 1);
-        ant.e_phi_re.zeros(1, 2, 1);
-        ant.e_phi_im.zeros(1, 2, 1);
+        ant.e_theta.zeros(1, 2, 1);
+        ant.e_theta.fill(1.0);
+        ant.e_phi.zeros(1, 2, 1);
         ant.azimuth_grid = {0.0, pi};
         ant.elevation_grid = {0.0};
         ant.element_pos.zeros(3, 1);
-        ant.port_weights_re.set_size(1, 1);
-        ant.port_weights_re(0, 0) = (i == 0) ? 2.0 : 6.0;
-        ant.port_weights_im.zeros(1, 1);
+        ant.port_weights.set_size(1, 1);
+        ant.port_weights(0, 0) = (i == 0) ? 2.0 : 6.0;
         ant.center_freq = (i == 0) ? 1000.0 : 2000.0;
         vec.push_back(ant);
     }
@@ -705,8 +686,8 @@ TEST_CASE("Apply port weights, vector - Coupling magnitude SLERP equals nearest 
     arma::vec freq_new = {1250.0, 1750.0};
     auto out = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
     REQUIRE(out.size() == 2);
-    CHECK(std::abs(out[0].e_theta_re(0, 0, 0) - 3.0) < 1e-9);
-    CHECK(std::abs(out[1].e_theta_re(0, 0, 0) - 5.0) < 1e-9);
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).real() - 3.0) < 1e-9);
+    CHECK(std::abs(out[1].e_theta(0, 0, 0).real() - 5.0) < 1e-9);
 }
 
 // ---- Extrapolation (clamping) ----
@@ -721,8 +702,8 @@ TEST_CASE("Apply port weights, vector - Query below lowest center_freq clamps to
 
     auto ref = quadriga_lib::apply_port_weights(vec[0]);
     REQUIRE(out.size() == 1);
-    CHECK(arma::approx_equal(out[0].e_theta_re, ref.e_theta_re, "absdiff", 1e-9));
-    CHECK(arma::approx_equal(out[0].e_theta_im, ref.e_theta_im, "absdiff", 1e-9));
+    CHECK(arma::approx_equal(arma::real(out[0].e_theta), arma::real(ref.e_theta), "absdiff", 1e-9));
+    CHECK(arma::approx_equal(arma::imag(out[0].e_theta), arma::imag(ref.e_theta), "absdiff", 1e-9));
 }
 
 TEST_CASE("Apply port weights, vector - Query above highest center_freq clamps to last entry")
@@ -735,8 +716,8 @@ TEST_CASE("Apply port weights, vector - Query above highest center_freq clamps t
 
     auto ref = quadriga_lib::apply_port_weights(vec[2]);
     REQUIRE(out.size() == 1);
-    CHECK(arma::approx_equal(out[0].e_theta_re, ref.e_theta_re, "absdiff", 1e-9));
-    CHECK(arma::approx_equal(out[0].e_theta_im, ref.e_theta_im, "absdiff", 1e-9));
+    CHECK(arma::approx_equal(arma::real(out[0].e_theta), arma::real(ref.e_theta), "absdiff", 1e-9));
+    CHECK(arma::approx_equal(arma::imag(out[0].e_theta), arma::imag(ref.e_theta), "absdiff", 1e-9));
 }
 
 // ---- Empty coupling ----
@@ -751,14 +732,12 @@ TEST_CASE("Apply port weights, vector - Empty coupling treated as identity")
     {
         quadriga_lib::arrayant<double> ant;
         double s = (double)(i + 1);
-        ant.e_theta_re.zeros(1, 2, 2);
-        ant.e_theta_re(0, 0, 0) = s;
-        ant.e_theta_re(0, 1, 0) = -s;
-        ant.e_theta_re(0, 0, 1) = 2.0 * s;
-        ant.e_theta_re(0, 1, 1) = -2.0 * s;
-        ant.e_theta_im.zeros(1, 2, 2);
-        ant.e_phi_re.zeros(1, 2, 2);
-        ant.e_phi_im.zeros(1, 2, 2);
+        ant.e_theta.zeros(1, 2, 2);
+        ant.e_theta(0, 0, 0) = s;
+        ant.e_theta(0, 1, 0) = -s;
+        ant.e_theta(0, 0, 1) = 2.0 * s;
+        ant.e_theta(0, 1, 1) = -2.0 * s;
+        ant.e_phi.zeros(1, 2, 2);
         ant.azimuth_grid = {0.0, pi};
         ant.elevation_grid = {0.0};
         ant.element_pos.zeros(3, 2);
@@ -773,8 +752,8 @@ TEST_CASE("Apply port weights, vector - Empty coupling treated as identity")
     // With identity coupling, output has 2 ports, each = the corresponding element's pattern.
     // Entry 0: elem0 = 1 (at az=0), elem1 = 2.
     CHECK(out[0].n_elements() == 2);
-    CHECK(std::abs(out[0].e_theta_re(0, 0, 0) - 1.0) < 1e-10); // port 0 = elem 0
-    CHECK(std::abs(out[0].e_theta_re(0, 0, 1) - 2.0) < 1e-10); // port 1 = elem 1
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).real() - 1.0) < 1e-10); // port 0 = elem 0
+    CHECK(std::abs(out[0].e_theta(0, 0, 1).real() - 2.0) < 1e-10); // port 1 = elem 1
 }
 
 // ---- Multi-element combination ----
@@ -790,8 +769,8 @@ TEST_CASE("Apply port weights, vector - Cross-frequency, multi-element combinati
 
     // Entry 0: s=1 → elem0=1, elem1=2 → sum=3 at az=0
     // Entry 1: s=2 → elem0=2, elem1=4 → sum=6 at az=0
-    CHECK(std::abs(out[0].e_theta_re(0, 0, 0) - 3.0) < 1e-10);
-    CHECK(std::abs(out[1].e_theta_re(0, 0, 0) - 6.0) < 1e-10);
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).real() - 3.0) < 1e-10);
+    CHECK(std::abs(out[1].e_theta(0, 0, 0).real() - 6.0) < 1e-10);
 
     // n_ports = 1 → output has 1 element
     CHECK(out[0].n_elements() == 1);
@@ -805,18 +784,17 @@ TEST_CASE("Apply port weights, vector - Multi-port coupling produces multi-eleme
     arma::vec freqs = {1000.0};
     auto vec = build_2elem_multi(freqs);
     // Replace [1;1] coupling with [[1,0],[0,1]] (2 ports, identity)
-    vec[0].port_weights_re.set_size(2, 2);
-    vec[0].port_weights_re(0, 0) = 1.0;
-    vec[0].port_weights_re(0, 1) = 0.0;
-    vec[0].port_weights_re(1, 0) = 0.0;
-    vec[0].port_weights_re(1, 1) = 1.0;
-    vec[0].port_weights_im.zeros(2, 2);
+    vec[0].port_weights.set_size(2, 2);
+    vec[0].port_weights(0, 0) = 1.0;
+    vec[0].port_weights(0, 1) = 0.0;
+    vec[0].port_weights(1, 0) = 0.0;
+    vec[0].port_weights(1, 1) = 1.0;
 
     auto out = quadriga_lib::apply_port_weights(vec);
     REQUIRE(out.size() == 1);
     CHECK(out[0].n_elements() == 2);                           // 2 ports
-    CHECK(std::abs(out[0].e_theta_re(0, 0, 0) - 1.0) < 1e-10); // port 0 = elem 0
-    CHECK(std::abs(out[0].e_theta_re(0, 0, 1) - 2.0) < 1e-10); // port 1 = elem 1
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).real() - 1.0) < 1e-10); // port 0 = elem 0
+    CHECK(std::abs(out[0].e_theta(0, 0, 1).real() - 2.0) < 1e-10); // port 1 = elem 1
 }
 
 // ---- Element-position phase shift ----
@@ -832,7 +810,7 @@ TEST_CASE("Apply port weights, vector - Single elem at zero pos: result is real 
     REQUIRE(out.size() == 2);
     for (auto &o : out)
     {
-        CHECK(arma::all(arma::vectorise(arma::abs(o.e_theta_im)) < 1e-12));
+        CHECK(arma::all(arma::vectorise(arma::abs(arma::imag(o.e_theta))) < 1e-12));
     }
 }
 
@@ -847,18 +825,15 @@ TEST_CASE("Apply port weights, vector - Element position introduces frequency-de
     double x_pos = lambda0 / 4.0;
 
     quadriga_lib::arrayant<double> ant;
-    ant.e_theta_re.ones(1, 1, 1); // Pattern = 1 + 0j at az=0, el=0
-    ant.e_theta_im.zeros(1, 1, 1);
-    ant.e_phi_re.zeros(1, 1, 1);
-    ant.e_phi_im.zeros(1, 1, 1);
+    ant.e_theta.ones(1, 1, 1); // Pattern = 1 + 0j at az=0, el=0
+    ant.e_phi.zeros(1, 1, 1);
     ant.azimuth_grid = {0.0};
     ant.elevation_grid = {0.0};
     ant.element_pos.set_size(3, 1);
     ant.element_pos(0, 0) = x_pos;
     ant.element_pos(1, 0) = 0.0;
     ant.element_pos(2, 0) = 0.0;
-    ant.port_weights_re.ones(1, 1);
-    ant.port_weights_im.zeros(1, 1);
+    ant.port_weights.ones(1, 1);
     ant.center_freq = f0;
 
     std::vector<quadriga_lib::arrayant<double>> vec = {ant};
@@ -867,13 +842,13 @@ TEST_CASE("Apply port weights, vector - Element position introduces frequency-de
     REQUIRE(out.size() == 1);
     // Cross-check against single-freq combine_pattern (also negates dist)
     auto ref = quadriga_lib::apply_port_weights(ant);
-    CHECK(std::abs(out[0].e_theta_re(0, 0, 0) - ref.e_theta_re(0, 0, 0)) < 1e-5);
-    CHECK(std::abs(out[0].e_theta_im(0, 0, 0) - ref.e_theta_im(0, 0, 0)) < 1e-5);
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).real() - ref.e_theta(0, 0, 0).real()) < 1e-5);
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).imag() - ref.e_theta(0, 0, 0).imag()) < 1e-5);
 
     // Direct check: phase = exp(-j * k * dist), where dist = -(x_pos * cos(el) * cos(az)) = -x_pos at az=el=0
     // So phase = exp(+j * k * x_pos) = exp(+j * pi/2) = (0, +1)
-    CHECK(std::abs(out[0].e_theta_re(0, 0, 0) - 0.0) < 1e-5);
-    CHECK(std::abs(out[0].e_theta_im(0, 0, 0) - 1.0) < 1e-5);
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).real() - 0.0) < 1e-5);
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).imag() - 1.0) < 1e-5);
 }
 
 TEST_CASE("Apply port weights, vector - Doubling frequency doubles the phase shift")
@@ -885,16 +860,13 @@ TEST_CASE("Apply port weights, vector - Doubling frequency doubles the phase shi
     double x_pos = lambda0 / 8.0; // phase = -k*(-x) = +k*x → +pi/4 at f0, +pi/2 at 2*f0
 
     quadriga_lib::arrayant<double> ant;
-    ant.e_theta_re.ones(1, 1, 1);
-    ant.e_theta_im.zeros(1, 1, 1);
-    ant.e_phi_re.zeros(1, 1, 1);
-    ant.e_phi_im.zeros(1, 1, 1);
+    ant.e_theta.ones(1, 1, 1);
+    ant.e_phi.zeros(1, 1, 1);
     ant.azimuth_grid = {0.0};
     ant.elevation_grid = {0.0};
     ant.element_pos.zeros(3, 1);
     ant.element_pos(0, 0) = x_pos;
-    ant.port_weights_re.ones(1, 1);
-    ant.port_weights_im.zeros(1, 1);
+    ant.port_weights.ones(1, 1);
     ant.center_freq = f0;
 
     std::vector<quadriga_lib::arrayant<double>> vec = {ant};
@@ -905,12 +877,12 @@ TEST_CASE("Apply port weights, vector - Doubling frequency doubles the phase shi
 
     // At f0: phase = +pi/4 → (cos(pi/4), sin(pi/4)) ≈ (0.7071, 0.7071)
     double rs2 = 1.0 / std::sqrt(2.0);
-    CHECK(std::abs(out[0].e_theta_re(0, 0, 0) - rs2) < 1e-5);
-    CHECK(std::abs(out[0].e_theta_im(0, 0, 0) - rs2) < 1e-5);
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).real() - rs2) < 1e-5);
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).imag() - rs2) < 1e-5);
 
     // At 2*f0: phase = +pi/2 → (0, 1)
-    CHECK(std::abs(out[1].e_theta_re(0, 0, 0) - 0.0) < 1e-5);
-    CHECK(std::abs(out[1].e_theta_im(0, 0, 0) - 1.0) < 1e-5);
+    CHECK(std::abs(out[1].e_theta(0, 0, 0).real() - 0.0) < 1e-5);
+    CHECK(std::abs(out[1].e_theta(0, 0, 0).imag() - 1.0) < 1e-5);
 }
 
 TEST_CASE("Apply port weights, vector - Negated dist sign matches single-freq combine_pattern")
@@ -922,18 +894,15 @@ TEST_CASE("Apply port weights, vector - Negated dist sign matches single-freq co
     double lambda0 = C0 / f0;
 
     quadriga_lib::arrayant<double> ant;
-    ant.e_theta_re.ones(1, 1, 1);
-    ant.e_theta_im.zeros(1, 1, 1);
-    ant.e_phi_re.zeros(1, 1, 1);
-    ant.e_phi_im.zeros(1, 1, 1);
+    ant.e_theta.ones(1, 1, 1);
+    ant.e_phi.zeros(1, 1, 1);
     ant.azimuth_grid = {0.0};
     ant.elevation_grid = {0.0};
     ant.element_pos.set_size(3, 1);
     ant.element_pos(0, 0) = lambda0 * 0.137; // odd value to ensure non-zero/non-cardinal phase
     ant.element_pos(1, 0) = lambda0 * 0.211;
     ant.element_pos(2, 0) = lambda0 * 0.064;
-    ant.port_weights_re.ones(1, 1);
-    ant.port_weights_im.zeros(1, 1);
+    ant.port_weights.ones(1, 1);
     ant.center_freq = f0;
 
     std::vector<quadriga_lib::arrayant<double>> vec = {ant};
@@ -942,8 +911,8 @@ TEST_CASE("Apply port weights, vector - Negated dist sign matches single-freq co
 
     REQUIRE(out.size() == 1);
     // A sign error would give a difference of order 1
-    CHECK(std::abs(out[0].e_theta_re(0, 0, 0) - ref.e_theta_re(0, 0, 0)) < 1e-5);
-    CHECK(std::abs(out[0].e_theta_im(0, 0, 0) - ref.e_theta_im(0, 0, 0)) < 1e-5);
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).real() - ref.e_theta(0, 0, 0).real()) < 1e-5);
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).imag() - ref.e_theta(0, 0, 0).imag()) < 1e-5);
 }
 
 // ---- Frequency-dependent pattern and coupling ----
@@ -958,8 +927,7 @@ TEST_CASE("Apply port weights, vector - GHz antenna with varying pattern and cou
         auto ant = quadriga_lib::generate_antenna<double>("custom", 1.0, NAN, {90.0, 90.0});
         ant.center_freq = ghz_freqs[i];
         double scale = 1.0 + 0.1 * (double)i;
-        ant.e_theta_re *= scale;
-        ant.e_theta_im *= scale;
+        ant.e_theta *= scale;
         vec.push_back(ant);
     }
 
@@ -971,15 +939,15 @@ TEST_CASE("Apply port weights, vector - GHz antenna with varying pattern and cou
     for (auto &o : out)
     {
         CHECK(o.is_valid().empty());
-        CHECK(o.e_theta_re.is_finite());
-        CHECK(!o.e_theta_re.has_nan());
+        CHECK(o.e_theta.is_finite());
+        CHECK(!o.e_theta.has_nan());
     }
 
     // On-axis gain should be monotonically non-decreasing (scale grows with freq, pattern in-phase)
     arma::uword n_el = out[0].n_elevation();
     arma::uword n_az = out[0].n_azimuth();
-    double g0 = std::abs(out[0].e_theta_re(n_el / 2, n_az / 2, 0));
-    double g3 = std::abs(out[3].e_theta_re(n_el / 2, n_az / 2, 0));
+    double g0 = std::abs(out[0].e_theta(n_el / 2, n_az / 2, 0).real());
+    double g3 = std::abs(out[3].e_theta(n_el / 2, n_az / 2, 0).real());
     CHECK(g3 >= g0 - 1e-9);
 }
 
@@ -1000,8 +968,8 @@ TEST_CASE("Apply port weights, vector - Single speaker generate_speaker workflow
     for (arma::uword f = 0; f < spk.size(); ++f)
     {
         auto ref = quadriga_lib::apply_port_weights(spk[f]);
-        CHECK(arma::approx_equal(out[f].e_theta_re, ref.e_theta_re, "absdiff", 1e-9));
-        CHECK(arma::approx_equal(out[f].e_theta_im, ref.e_theta_im, "absdiff", 1e-9));
+        CHECK(arma::approx_equal(arma::real(out[f].e_theta), arma::real(ref.e_theta), "absdiff", 1e-9));
+        CHECK(arma::approx_equal(arma::imag(out[f].e_theta), arma::imag(ref.e_theta), "absdiff", 1e-9));
         CHECK(std::abs(out[f].center_freq - spk[f].center_freq) < 1e-6);
     }
 }
@@ -1018,7 +986,7 @@ TEST_CASE("Apply port weights, vector - 2-way speaker workflow with join_arrays 
     auto speaker = quadriga_lib::join_arrays(woofer, tweeter);
     // speaker has 2 elements; default coupling is [[1,0],[0,1]] (2 ports)
     REQUIRE(speaker[0].n_elements() == 2);
-    REQUIRE(speaker[0].port_weights_re.n_cols == 2);
+    REQUIRE(speaker[0].port_weights.n_cols == 2);
 
     // Combine at output frequencies that fall inside the input range
     arma::vec freq_new = {150.0, 750.0, 3000.0, 8000.0};
@@ -1029,24 +997,24 @@ TEST_CASE("Apply port weights, vector - 2-way speaker workflow with join_arrays 
     {
         CHECK(o.is_valid().empty());
         CHECK(o.n_elements() == 2); // 2 ports → 2 output "elements"
-        CHECK(o.e_theta_re.is_finite());
-        CHECK(!o.e_theta_re.has_nan());
+        CHECK(o.e_theta.is_finite());
+        CHECK(!o.e_theta.has_nan());
     }
 
     // At 150 Hz (within first bracket), woofer (port 0) should dominate over tweeter (port 1)
     arma::uword el_mid = out[0].n_elevation() / 2;
     arma::uword az_mid = out[0].n_azimuth() / 2;
-    double w150 = std::sqrt(out[0].e_theta_re(el_mid, az_mid, 0) * out[0].e_theta_re(el_mid, az_mid, 0) +
-                            out[0].e_theta_im(el_mid, az_mid, 0) * out[0].e_theta_im(el_mid, az_mid, 0));
-    double t150 = std::sqrt(out[0].e_theta_re(el_mid, az_mid, 1) * out[0].e_theta_re(el_mid, az_mid, 1) +
-                            out[0].e_theta_im(el_mid, az_mid, 1) * out[0].e_theta_im(el_mid, az_mid, 1));
+    double w150 = std::sqrt(out[0].e_theta(el_mid, az_mid, 0).real() * out[0].e_theta(el_mid, az_mid, 0).real() +
+                            out[0].e_theta(el_mid, az_mid, 0).imag() * out[0].e_theta(el_mid, az_mid, 0).imag());
+    double t150 = std::sqrt(out[0].e_theta(el_mid, az_mid, 1).real() * out[0].e_theta(el_mid, az_mid, 1).real() +
+                            out[0].e_theta(el_mid, az_mid, 1).imag() * out[0].e_theta(el_mid, az_mid, 1).imag());
     CHECK(w150 > t150 * 5.0);
 
     // At 8 kHz, tweeter should dominate
-    double w8k = std::sqrt(out[3].e_theta_re(el_mid, az_mid, 0) * out[3].e_theta_re(el_mid, az_mid, 0) +
-                           out[3].e_theta_im(el_mid, az_mid, 0) * out[3].e_theta_im(el_mid, az_mid, 0));
-    double t8k = std::sqrt(out[3].e_theta_re(el_mid, az_mid, 1) * out[3].e_theta_re(el_mid, az_mid, 1) +
-                           out[3].e_theta_im(el_mid, az_mid, 1) * out[3].e_theta_im(el_mid, az_mid, 1));
+    double w8k = std::sqrt(out[3].e_theta(el_mid, az_mid, 0).real() * out[3].e_theta(el_mid, az_mid, 0).real() +
+                           out[3].e_theta(el_mid, az_mid, 0).imag() * out[3].e_theta(el_mid, az_mid, 0).imag());
+    double t8k = std::sqrt(out[3].e_theta(el_mid, az_mid, 1).real() * out[3].e_theta(el_mid, az_mid, 1).real() +
+                           out[3].e_theta(el_mid, az_mid, 1).imag() * out[3].e_theta(el_mid, az_mid, 1).imag());
     CHECK(t8k > w8k * 1.5);
 }
 
@@ -1063,13 +1031,13 @@ TEST_CASE("Apply port weights, vector - Dense sweep produces smooth finite outpu
     REQUIRE(out.size() == 50);
     for (auto &o : out)
     {
-        CHECK(o.e_theta_re.is_finite());
-        CHECK(!o.e_theta_re.has_nan());
+        CHECK(o.e_theta.is_finite());
+        CHECK(!o.e_theta.has_nan());
     }
 
     // At az=0: pattern values are scale=1,2,3,4 (in-phase real). Output should be monotone non-decreasing.
     for (arma::uword i = 1; i < 50; ++i)
-        CHECK(out[i].e_theta_re(0, 0, 0) >= out[i - 1].e_theta_re(0, 0, 0) - 1e-9);
+        CHECK(out[i].e_theta(0, 0, 0).real() >= out[i - 1].e_theta(0, 0, 0).real() - 1e-9);
 }
 
 TEST_CASE("Apply port weights, vector - Input arrayant_vec in unsorted frequency order")
@@ -1085,10 +1053,10 @@ TEST_CASE("Apply port weights, vector - Input arrayant_vec in unsorted frequency
     REQUIRE(out.size() == 3);
     // Output at f=500 should match vec[1] (which has center_freq=500, scale=2)
     auto ref_500 = quadriga_lib::apply_port_weights(vec[1]);
-    CHECK(arma::approx_equal(out[0].e_theta_re, ref_500.e_theta_re, "absdiff", 1e-9));
+    CHECK(arma::approx_equal(arma::real(out[0].e_theta), arma::real(ref_500.e_theta), "absdiff", 1e-9));
     // Output at f=2000 should match vec[0] (scale=1)
     auto ref_2000 = quadriga_lib::apply_port_weights(vec[0]);
-    CHECK(arma::approx_equal(out[2].e_theta_re, ref_2000.e_theta_re, "absdiff", 1e-9));
+    CHECK(arma::approx_equal(arma::real(out[2].e_theta), arma::real(ref_2000.e_theta), "absdiff", 1e-9));
 }
 
 TEST_CASE("Apply port weights, vector - Single output frequency entry produces single output")
@@ -1122,13 +1090,13 @@ TEST_CASE("Apply port weights, vector - Polarimetric pattern preserves V and H")
     auto out = quadriga_lib::apply_port_weights(vec);
     REQUIRE(out.size() == 2);
 
-    // At entry 0 (scale=1): e_theta_re at az=0 → 1, e_phi_re at az=0 → -0.5
-    CHECK(std::abs(out[0].e_theta_re(0, 0, 0) - 1.0) < 1e-9);
-    CHECK(std::abs(out[0].e_phi_re(0, 0, 0) - (-0.5)) < 1e-9);
+    // At entry 0 (scale=1): real(e_theta) at az=0 → 1, real(e_phi) at az=0 → -0.5
+    CHECK(std::abs(out[0].e_theta(0, 0, 0).real() - 1.0) < 1e-9);
+    CHECK(std::abs(out[0].e_phi(0, 0, 0).real() - (-0.5)) < 1e-9);
 
     // At entry 1 (scale=2):
-    CHECK(std::abs(out[1].e_theta_re(0, 0, 0) - 2.0) < 1e-9);
-    CHECK(std::abs(out[1].e_phi_re(0, 0, 0) - (-1.0)) < 1e-9);
+    CHECK(std::abs(out[1].e_theta(0, 0, 0).real() - 2.0) < 1e-9);
+    CHECK(std::abs(out[1].e_phi(0, 0, 0).real() - (-1.0)) < 1e-9);
 }
 
 TEST_CASE("Apply port weights, vector - Custom angular grid resamples pattern correctly")
@@ -1144,9 +1112,9 @@ TEST_CASE("Apply port weights, vector - Custom angular grid resamples pattern co
     auto out = quadriga_lib::apply_port_weights(vec, az_new, el_new);
 
     REQUIRE(out.size() == 1);
-    // Omni has constant V-pol on-axis → e_theta_re ≈ 1 everywhere on equator (within numerical noise)
+    // Omni has constant V-pol on-axis → real(e_theta) ≈ 1 everywhere on equator (within numerical noise)
     for (arma::uword a = 0; a < 3; ++a)
-        CHECK(std::abs(out[0].e_theta_re(0, a, 0) - 1.0) < 1e-6);
+        CHECK(std::abs(out[0].e_theta(0, a, 0).real() - 1.0) < 1e-6);
 }
 
 TEST_CASE("Apply port weights, vector - Default freq grid recovers per-entry combine_pattern (multi-element)")
@@ -1160,8 +1128,8 @@ TEST_CASE("Apply port weights, vector - Default freq grid recovers per-entry com
     for (arma::uword f = 0; f < 3; ++f)
     {
         auto ref = quadriga_lib::apply_port_weights(vec[f]);
-        CHECK(arma::approx_equal(out[f].e_theta_re, ref.e_theta_re, "absdiff", 1e-9));
-        CHECK(arma::approx_equal(out[f].e_theta_im, ref.e_theta_im, "absdiff", 1e-9));
+        CHECK(arma::approx_equal(arma::real(out[f].e_theta), arma::real(ref.e_theta), "absdiff", 1e-9));
+        CHECK(arma::approx_equal(arma::imag(out[f].e_theta), arma::imag(ref.e_theta), "absdiff", 1e-9));
     }
 }
 
@@ -1173,12 +1141,11 @@ TEST_CASE("Apply port weights, vector - Propagation speed")
                                                     0, 0, 0, 0.15, 0.25, f_1k, 10.0);
     auto two = quadriga_lib::join_arrays(s, s);
     quadriga_lib::set_element_pos(two, arma::mat({{0.0, 0.0}, {-0.1, 0.1}, {0.0, 0.0}}));
-    two[0].port_weights_re = arma::mat(2, 1, arma::fill::ones);
-    two[0].port_weights_im = arma::mat(2, 1, arma::fill::zeros);
+    two[0].port_weights = arma::cx_mat(arma::mat(2, 1, arma::fill::ones), arma::mat(2, 1, arma::fill::zeros));
 
     const arma::uword ie = 9, ia0 = 18, ia90 = 27; // el = 0; az = 0 and 90 deg on the 10 deg grid
     auto amp = [](const quadriga_lib::arrayant<double> &a, arma::uword i, arma::uword j)
-    { return std::hypot(a.e_theta_re(i, j, 0), a.e_theta_im(i, j, 0)); };
+    { return std::hypot(a.e_theta(i, j, 0).real(), a.e_theta(i, j, 0).imag()); };
 
     // Default: speed of light
     auto em = quadriga_lib::apply_port_weights(two);
@@ -1195,8 +1162,8 @@ TEST_CASE("Apply port weights, vector - Propagation speed")
 
     // Same as the single-frequency combine_pattern with the same speed
     auto single = quadriga_lib::apply_port_weights<double>(two[0], {}, {}, c);
-    CHECK(arma::approx_equal(ac[0].e_theta_re, single.e_theta_re, "absdiff", 1e-9));
-    CHECK(arma::approx_equal(ac[0].e_theta_im, single.e_theta_im, "absdiff", 1e-9));
+    CHECK(arma::approx_equal(arma::real(ac[0].e_theta), arma::real(single.e_theta), "absdiff", 1e-9));
+    CHECK(arma::approx_equal(arma::imag(ac[0].e_theta), arma::imag(single.e_theta), "absdiff", 1e-9));
 
     // With an output frequency grid: the phase follows freq / propagation_speed
     arma::vec f_out = {500.0};
@@ -1227,10 +1194,10 @@ TEST_CASE("Apply port weights - Port centers")
                     const double proj = centered.element_pos(0, p) * std::cos(el) * std::cos(az) +
                                         centered.element_pos(1, p) * std::cos(el) * std::sin(az) + centered.element_pos(2, p) * std::sin(el);
                     const std::complex<double> phase = std::polar(1.0, k * proj);
-                    const std::complex<double> v(centered.e_theta_re(ie, ia, p), centered.e_theta_im(ie, ia, p));
-                    const std::complex<double> h(centered.e_phi_re(ie, ia, p), centered.e_phi_im(ie, ia, p));
-                    max_err = std::max(max_err, std::abs(v * phase - std::complex<double>(origin.e_theta_re(ie, ia, p), origin.e_theta_im(ie, ia, p))));
-                    max_err = std::max(max_err, std::abs(h * phase - std::complex<double>(origin.e_phi_re(ie, ia, p), origin.e_phi_im(ie, ia, p))));
+                    const std::complex<double> v(centered.e_theta(ie, ia, p).real(), centered.e_theta(ie, ia, p).imag());
+                    const std::complex<double> h(centered.e_phi(ie, ia, p).real(), centered.e_phi(ie, ia, p).imag());
+                    max_err = std::max(max_err, std::abs(v * phase - std::complex<double>(origin.e_theta(ie, ia, p).real(), origin.e_theta(ie, ia, p).imag())));
+                    max_err = std::max(max_err, std::abs(h * phase - std::complex<double>(origin.e_phi(ie, ia, p).real(), origin.e_phi(ie, ia, p).imag())));
                 }
         CHECK(max_err < 1e-9);
     };
@@ -1258,17 +1225,17 @@ TEST_CASE("Apply port weights - Port centers")
     SECTION("Power weighting, zero-weight port and identity weights")
     {
         auto a = ant;
-        a.port_weights_re.zeros(), a.port_weights_im.zeros();
-        a.port_weights_re(0, 0) = 1.0, a.port_weights_re(1, 0) = 2.0; // Powers 1 and 4, port 1 has no weights
+        a.port_weights.zeros();
+        a.port_weights(0, 0) = 1.0, a.port_weights(1, 0) = 2.0; // Powers 1 and 4, port 1 has no weights
         auto c = quadriga_lib::apply_port_weights<double>(a, {}, {}, 299792458.0, true);
         const double expected = (a.element_pos(1, 0) + 4.0 * a.element_pos(1, 1)) / 5.0;
         CHECK(std::abs(c.element_pos(1, 0) - expected) < 1e-12);
         CHECK(arma::approx_equal(c.element_pos.col(1), arma::vec(3, arma::fill::zeros), "absdiff", 1e-15));
 
         auto b = ant;
-        b.port_weights_re.reset(), b.port_weights_im.reset();
+        b.port_weights.reset();
         auto d = quadriga_lib::apply_port_weights<double>(b, {}, {}, 299792458.0, true);
         CHECK(arma::approx_equal(d.element_pos, ant.element_pos, "absdiff", 1e-12));
-        CHECK(arma::approx_equal(d.e_theta_re, ant.e_theta_re, "absdiff", 1e-9));
+        CHECK(arma::approx_equal(arma::real(d.e_theta), arma::real(ant.e_theta), "absdiff", 1e-9));
     }
 }

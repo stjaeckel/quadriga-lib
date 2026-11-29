@@ -27,14 +27,14 @@ TEST_CASE("Arrayant append")
     auto ant1 = quadriga_lib::generate_antenna<float>("dipole");
     auto ant2 = quadriga_lib::generate_antenna<float>("custom", 1.0, NAN, {10.0, 10.0});
 
-    ant1.port_weights_re.at(0) = 2.0;
-    ant2.port_weights_re.at(0) = 3.0;
+    ant1.port_weights.at(0) = 2.0f;
+    ant2.port_weights.at(0) = 3.0f;
 
     auto ant = quadriga_lib::join_arrays(ant1, ant2);
 
     arma::fmat T;
     T = {{2.0, 0.0}, {0.0, 3.0}};
-    CHECK(arma::approx_equal(ant.port_weights_re, T, "absdiff", 1.0e-6f));
+    CHECK(arma::approx_equal(arma::real(ant.port_weights), T, "absdiff", 1.0e-6f));
 
     float g0 = qd_directivity(ant, 0);
     float g1 = qd_directivity(ant, 1);
@@ -52,7 +52,7 @@ TEST_CASE("Arrayant is_valid - Checks the data")
 
     // Empty element_pos and coupling are allowed
     quadriga_lib::arrayant<double> c;
-    c.e_theta_re.ones(2, 3, 1), c.e_theta_im.zeros(2, 3, 1), c.e_phi_re.zeros(2, 3, 1), c.e_phi_im.zeros(2, 3, 1);
+    c.e_theta.ones(2, 3, 1), c.e_phi.zeros(2, 3, 1);
     c.azimuth_grid = {-1.0, 0.0, 1.0}, c.elevation_grid = {-0.5, 0.5};
     CHECK(c.is_valid().empty());
 
@@ -70,73 +70,70 @@ TEST_CASE("Arrayant is_valid - Checks the data")
 }
 
 // Append must build the block-diagonal coupling [C1 0; 0 C2] (as join_arrays), also when the number
-// of ports differs from the number of elements, and treat an empty port_weights_im as zeros.
+// of ports differs from the number of elements, and give a real-valued port_weights a zero imaginary part.
 TEST_CASE("Arrayant append - Block-diagonal coupling with fewer ports than elements")
 {
     auto a = quadriga_lib::generate_antenna<double>("omni", 10.0);
     quadriga_lib::copy_element(a, 0, {1});
-    a.port_weights_re = arma::mat(2, 1, arma::fill::ones); // 2 elements -> 1 port
-    a.port_weights_im = arma::mat(arma::colvec{0.5, -0.5});
+    a.port_weights = arma::cx_mat(arma::mat(2, 1, arma::fill::ones), arma::mat(arma::colvec{0.5, -0.5})); // 2 elements -> 1 port
 
     auto b = quadriga_lib::generate_antenna<double>("xpol", 10.0); // 2 elements, 2 ports (identity)
-    b.port_weights_re = {{2.0, 0.0}, {0.0, 3.0}};
-    b.port_weights_im = {{0.0, 0.25}, {0.0, 0.0}};
+    b.port_weights = arma::cx_mat(arma::mat({{2.0, 0.0}, {0.0, 3.0}}), arma::mat({{0.0, 0.25}, {0.0, 0.0}}));
 
     auto c = quadriga_lib::join_arrays(a, a);
     arma::mat T = {{1.0, 0.0}, {1.0, 0.0}, {0.0, 1.0}, {0.0, 1.0}};
-    CHECK(arma::approx_equal(c.port_weights_re, T, "absdiff", 1e-14));
+    CHECK(arma::approx_equal(arma::real(c.port_weights), T, "absdiff", 1e-14));
     T = {{0.5, 0.0}, {-0.5, 0.0}, {0.0, 0.5}, {0.0, -0.5}};
-    CHECK(arma::approx_equal(c.port_weights_im, T, "absdiff", 1e-14));
+    CHECK(arma::approx_equal(arma::imag(c.port_weights), T, "absdiff", 1e-14));
     CHECK(c.n_ports() == 2);
 
     auto cm = quadriga_lib::join_arrays(std::vector<quadriga_lib::arrayant<double>>{a},
                                                   std::vector<quadriga_lib::arrayant<double>>{a});
-    CHECK(arma::approx_equal(c.port_weights_re, cm[0].port_weights_re, "absdiff", 1e-14));
-    CHECK(arma::approx_equal(c.port_weights_im, cm[0].port_weights_im, "absdiff", 1e-14));
+    CHECK(arma::approx_equal(arma::real(c.port_weights), arma::real(cm[0].port_weights), "absdiff", 1e-14));
+    CHECK(arma::approx_equal(arma::imag(c.port_weights), arma::imag(cm[0].port_weights), "absdiff", 1e-14));
 
     // Different port counts: 2x1 block followed by a 2x2 block
     auto d = quadriga_lib::join_arrays(a, b);
     T = {{1.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {0.0, 2.0, 0.0}, {0.0, 0.0, 3.0}};
-    CHECK(arma::approx_equal(d.port_weights_re, T, "absdiff", 1e-14));
+    CHECK(arma::approx_equal(arma::real(d.port_weights), T, "absdiff", 1e-14));
     T = {{0.5, 0.0, 0.0}, {-0.5, 0.0, 0.0}, {0.0, 0.0, 0.25}, {0.0, 0.0, 0.0}};
-    CHECK(arma::approx_equal(d.port_weights_im, T, "absdiff", 1e-14));
+    CHECK(arma::approx_equal(arma::imag(d.port_weights), T, "absdiff", 1e-14));
     auto dm = quadriga_lib::join_arrays(std::vector<quadriga_lib::arrayant<double>>{a},
                                                   std::vector<quadriga_lib::arrayant<double>>{b});
-    CHECK(arma::approx_equal(d.port_weights_re, dm[0].port_weights_re, "absdiff", 1e-14));
-    CHECK(arma::approx_equal(d.port_weights_im, dm[0].port_weights_im, "absdiff", 1e-14));
+    CHECK(arma::approx_equal(arma::real(d.port_weights), arma::real(dm[0].port_weights), "absdiff", 1e-14));
+    CHECK(arma::approx_equal(arma::imag(d.port_weights), arma::imag(dm[0].port_weights), "absdiff", 1e-14));
     CHECK(d.is_valid().empty());
 }
 
-TEST_CASE("Arrayant append - Empty port_weights_im is treated as zeros")
+TEST_CASE("Arrayant append - Port weights are joined block-diagonally")
 {
     auto b = quadriga_lib::generate_antenna<double>("omni", 10.0);
-    b.port_weights_re = arma::mat(1, 1, arma::fill::value(2.0));
-    b.port_weights_im.reset();
+    b.port_weights = arma::cx_mat(arma::mat(1, 1, arma::fill::value(2.0)), arma::mat(1, 1, arma::fill::zeros));
     REQUIRE(b.is_valid().empty());
 
     quadriga_lib::arrayant<double> d;
     REQUIRE_NOTHROW(d = quadriga_lib::join_arrays(b, b));
     arma::mat T = {{2.0, 0.0}, {0.0, 2.0}};
-    CHECK(arma::approx_equal(d.port_weights_re, T, "absdiff", 1e-14));
-    CHECK(d.port_weights_im.n_rows == 2);
-    CHECK(d.port_weights_im.n_cols == 2);
-    CHECK(arma::all(arma::vectorise(d.port_weights_im) == 0.0));
+    CHECK(arma::approx_equal(arma::real(d.port_weights), T, "absdiff", 1e-14));
+    CHECK(d.port_weights.n_rows == 2);
+    CHECK(d.port_weights.n_cols == 2);
+    CHECK(arma::all(arma::vectorise(arma::imag(d.port_weights)) == 0.0));
 
     // Both couplings empty (allowed by is_valid): identity blocks
     auto e = quadriga_lib::generate_antenna<double>("xpol", 10.0);
-    e.port_weights_re.reset(), e.port_weights_im.reset();
+    e.port_weights.reset();
     REQUIRE(e.is_valid().empty());
     auto f = quadriga_lib::join_arrays(e, b);
     T = {{1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 2.0}};
-    CHECK(arma::approx_equal(f.port_weights_re, T, "absdiff", 1e-14));
-    CHECK(arma::all(arma::vectorise(f.port_weights_im) == 0.0));
+    CHECK(arma::approx_equal(arma::real(f.port_weights), T, "absdiff", 1e-14));
+    CHECK(arma::all(arma::vectorise(arma::imag(f.port_weights)) == 0.0));
 
     // join_arrays with empty couplings
     std::vector<quadriga_lib::arrayant<double>> fm;
     REQUIRE_NOTHROW(fm = quadriga_lib::join_arrays(std::vector<quadriga_lib::arrayant<double>>{e},
                                                              std::vector<quadriga_lib::arrayant<double>>{b}));
-    CHECK(arma::approx_equal(fm[0].port_weights_re, T, "absdiff", 1e-14));
-    CHECK(arma::all(arma::vectorise(fm[0].port_weights_im) == 0.0));
+    CHECK(arma::approx_equal(arma::real(fm[0].port_weights), T, "absdiff", 1e-14));
+    CHECK(arma::all(arma::vectorise(arma::imag(fm[0].port_weights)) == 0.0));
 }
 
 // Remove_zeros and calc_directivity must not depend on the absolute scale of the pattern; an all-zero
@@ -151,13 +148,13 @@ TEST_CASE("Arrayant remove_zeros and calc_directivity - Low-level patterns")
     for (double s : {1e-6, 1e-8, 1e-12, 1e-30, 1e160, 1e300}) // power above the double range at 1e160
     {
         auto b = a;
-        b.e_theta_re *= s;
+        b.e_theta *= s;
         CHECK(std::abs(qd_directivity(b, 0) - d_ref) < 1e-9);
         quadriga_lib::arrayant<double> o;
         o = b, quadriga_lib::trim_pattern(o);
         CHECK(o.n_elevation() == o_ref.n_elevation());
         CHECK(o.n_azimuth() == o_ref.n_azimuth());
-        CHECK(arma::approx_equal(o.e_theta_re, o_ref.e_theta_re * s, "reldiff", 1e-12));
+        CHECK(arma::approx_equal(arma::real(o.e_theta), arma::real(o_ref.e_theta) * s, "reldiff", 1e-12));
     }
 
     // Float pattern scaled by 1e-8 (power 1e-16)
@@ -165,7 +162,7 @@ TEST_CASE("Arrayant remove_zeros and calc_directivity - Low-level patterns")
     const float df_ref = qd_directivity(af, 0);
     quadriga_lib::arrayant<float> of_ref;
     of_ref = af, quadriga_lib::trim_pattern(of_ref);
-    af.e_theta_re *= 1e-8f;
+    af.e_theta *= 1e-8f;
     CHECK(std::abs(qd_directivity(af, 0) - df_ref) < 1e-4f);
     quadriga_lib::arrayant<float> of;
     of = af, quadriga_lib::trim_pattern(of);
@@ -174,7 +171,7 @@ TEST_CASE("Arrayant remove_zeros and calc_directivity - Low-level patterns")
 
     // All-zero pattern: unchanged (in place and into an output), directivity 0
     auto z = quadriga_lib::generate_antenna<double>("omni", 10.0);
-    z.e_theta_re.zeros();
+    z.e_theta.zeros();
     CHECK(qd_directivity(z, 0) == 0.0);
     quadriga_lib::arrayant<double> oz;
     oz = z, quadriga_lib::trim_pattern(oz);
@@ -199,10 +196,10 @@ TEST_CASE("Arrayant remove_zeros - name and the azimuth spacing at the wrap-arou
     a.name = "sector";
     a.azimuth_grid = arma::regspace<arma::vec>(-30.0, 10.0, 30.0) * d2r;
     a.elevation_grid = arma::vec({-90.0, 0.0, 90.0}) * d2r;
-    a.e_theta_re.zeros(3, 7, 1);
-    a.e_theta_re.slice(0).col(0).fill(1.0);
-    a.e_theta_im.zeros(3, 7, 1), a.e_phi_re.zeros(3, 7, 1), a.e_phi_im.zeros(3, 7, 1);
-    a.element_pos.zeros(3, 1), a.port_weights_re.ones(1, 1), a.port_weights_im.zeros(1, 1);
+    a.e_theta.zeros(3, 7, 1);
+    a.e_theta.slice(0).col(0).fill(1.0);
+    a.e_phi.zeros(3, 7, 1);
+    a.element_pos.zeros(3, 1), a.port_weights.ones(1, 1);
     a.center_freq = 1.0e9;
     REQUIRE(a.is_valid().empty());
 
@@ -214,8 +211,8 @@ TEST_CASE("Arrayant remove_zeros - name and the azimuth spacing at the wrap-arou
     CHECK(o.is_valid().empty());
 
     // Power only at 30 deg: the previous neighbour (20 deg) is kept, the next one across the gap (-30 deg) is not
-    a.e_theta_re.zeros();
-    a.e_theta_re.slice(0).col(6).fill(1.0);
+    a.e_theta.zeros();
+    a.e_theta.slice(0).col(6).fill(1.0);
     o = a, quadriga_lib::trim_pattern(o);
     CHECK(arma::approx_equal(o.azimuth_grid, arma::vec({20.0, 30.0}) * d2r, "absdiff", 1e-14));
 
@@ -261,10 +258,10 @@ TEMPLATE_TEST_CASE("Arrayant - Full check rejects NaN and repeated grid values",
 
     // 3 elevation x 4 azimuth points, one element
     quadriga_lib::arrayant<T> a;
-    a.e_theta_re.ones(3, 4, 1), a.e_theta_im.zeros(3, 4, 1), a.e_phi_re.zeros(3, 4, 1), a.e_phi_im.zeros(3, 4, 1);
+    a.e_theta.ones(3, 4, 1), a.e_phi.zeros(3, 4, 1);
     a.azimuth_grid = {T(-3.0), T(-1.0), T(1.0), T(3.0)};
     a.elevation_grid = {T(-1.0), T(0.0), T(1.0)};
-    a.element_pos.zeros(3, 1), a.port_weights_re.ones(1, 1), a.port_weights_im.zeros(1, 1);
+    a.element_pos.zeros(3, 1), a.port_weights.ones(1, 1);
     REQUIRE(a.is_valid().empty());
 
     arma::Mat<T> az = {T(0.1)}, el = {T(0.2)}, vr, vi, hr, hi;
@@ -286,7 +283,7 @@ TEMPLATE_TEST_CASE("Arrayant - Full check rejects NaN and repeated grid values",
 
         // A single grid point in both directions
         quadriga_lib::arrayant<T> s;
-        s.e_theta_re.ones(1, 1, 1), s.e_theta_im.zeros(1, 1, 1), s.e_phi_re.zeros(1, 1, 1), s.e_phi_im.zeros(1, 1, 1);
+        s.e_theta.ones(1, 1, 1), s.e_phi.zeros(1, 1, 1);
         s.azimuth_grid = {T(0.0)}, s.elevation_grid = {T(0.0)};
         CHECK(s.is_valid().empty());
     }
@@ -356,7 +353,7 @@ TEST_CASE("Arrayant remove_zeros - non-finite field values")
     for (double v : {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()})
     {
         auto a = quadriga_lib::generate_antenna<double>("omni", 10.0);
-        a.e_theta_re.slice(0).row(3).fill(v);
+        a.e_theta.slice(0).row(3).fill(v);
         CHECK_THROWS_AS(quadriga_lib::trim_pattern(a), std::invalid_argument);
         CHECK(a.n_azimuth() == 37);
     }

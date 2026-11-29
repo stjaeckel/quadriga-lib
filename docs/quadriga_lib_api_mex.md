@@ -16,9 +16,9 @@ lang: en-US
 - Inputs with a stated default, or marked *(optional)*, can be omitted or passed as `[]`; all others are required. Output arguments are optional via `nargout`; a call without assignment returns the first output as `ans`, and outputs after the first are returned only when requested.
 - Invalid inputs (shape/domain) and problems with a file's access or content raise a MATLAB error with the identifier `quadriga_lib:CPPerror`.
 - Index conventions: 1-based unless the field is explicitly called 0-based.
-- Complex data (coefficients, frequency responses, fields, `gr_eps`) is one complex array, also in structs (`coeff` of a channel); a real input is read as imaginary part 0. Octave returns a complex result whose imaginary parts are all zero as a real array. The arrayant struct keeps its split fields `e_theta_re/im`, `e_phi_re/im` and `port_weights_re/im`.
+- Complex data (coefficients, frequency responses, fields, `gr_eps`) is one complex array, also in structs (`coeff` of a channel); a real input is read as imaginary part 0. Octave returns a complex result whose imaginary parts are all zero as a real array. This includes the arrayant fields `e_theta`, `e_phi` and `port_weights`.
 - Octave 8.4 or later is required; older versions lack a working interleaved complex MEX interface, and the build then leaves the Octave interface out.
-- The canonical arrayant struct is defined in [generate_antenna](#generate_antenna). Mandatory fields: `e_theta_re/im`, `e_phi_re/im`, `azimuth_grid`, `elevation_grid`. Optional field defaults: `element_pos = zeros(3, n_elements)`, identity port weights, `center_freq = 299792458`, empty `name`. A struct array represents a frequency-dependent (multi-frequency) model with one entry per frequency. Each call builds a new arrayant from the struct, so its data is checked in full on every call.
+- The canonical arrayant struct is defined in [generate_antenna](#generate_antenna). Mandatory fields: `e_theta`, `e_phi`, `azimuth_grid`, `elevation_grid`. Optional field defaults: `element_pos = zeros(3, n_elements)`, identity port weights, `center_freq = 299792458`, empty `name`. A struct array represents a frequency-dependent (multi-frequency) model with one entry per frequency. Each call builds a new arrayant from the struct, so its data is checked in full on every call.
 
 # Function Index
 
@@ -149,9 +149,9 @@ receive antenna.
   position and one row of the port weights
 - **Grid**: azimuth φ in [-π, π], measured from +x toward +y, and elevation θ in [-π/2, π/2], measured from the x-y
   plane (TR 38.901 uses the zenith angle 90° - θ), both in rad and strictly increasing. Boresight is +x
-- **Pattern**: the direction-dependent far field of an element: F_θ (`e_theta_re/im`) along
+- **Pattern**: the direction-dependent far field of an element: F_θ (`e_theta`) along
   `(sin θ cos φ, sin θ sin φ, -cos θ)`, the zenith-angle unit vector of TR 38.901, which points toward decreasing
-  elevation, and F_φ (`e_phi_re/im`) along `(-sin φ, cos φ, 0)`. For an antenna, `|F_θ|² + |F_φ|²` is the linear gain
+  elevation, and F_φ (`e_phi`) along `(-sin φ, cos φ, 0)`. For an antenna, `|F_θ|² + |F_φ|²` is the linear gain
   over an isotropic radiator
 - **Port**: one signal of the array, one column of the port weights
 - **Port weights**: the fixed complex feed network `w(i,p)` from element i to port p, `[n_elements, n_ports]`. It is not
@@ -463,8 +463,8 @@ ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, pan
   `[0.15, 0.07, 0]` with X, Y > 0 and Z = 0, `3GPP-CPE` `[0, 0.2, 0.2]` with X = 0 and Y, Z >= 0
 - **`locations`** — TR location labels (`3GPP-UT` 1 to 8, `3GPP-CPE` 1 to 9), not array indices; any order, repeats
   allowed; default: all
-- **`pattern`** — Element struct to use instead of the default element: its field patterns (`e_theta_re`, `e_theta_im`,
-  `e_phi_re`, `e_phi_im` with their grids) are copied to every element position; its `element_pos`, port weights and
+- **`pattern`** — Element struct to use instead of the default element: its field patterns (`e_theta`, `e_phi` with
+  their grids) are copied to every element position; its `element_pos`, port weights and
   `center_freq` are not used, the generator sets them; a one-element pattern gets the polarizations of `pol`, one with
   several elements is a polarization set used as given and needs `pol` `[1, 1]`; for `3GPP-UT`, a pattern on an
   irregular grid is first resampled to a regular one; default: `[]` (the element of the type)
@@ -474,23 +474,20 @@ ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, pan
 ### Output:
 - **`ant`** — Arrayant struct; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·Mg·Ng` ports (`ula`, `3GPP`);
   with `apply_weights`, one element per port. Fields:
-   | Field             | Description                                               | Size                                   |
-   | ----------------- | --------------------------------------------------------- | -------------------------------------- |
-   | `e_theta_re`      | e-theta field component, real part                        | `[n_elevation, n_azimuth, n_elements]` |
-   | `e_theta_im`      | e-theta field component, imaginary part                   | `[n_elevation, n_azimuth, n_elements]` |
-   | `e_phi_re`        | e-phi field component, real part                          | `[n_elevation, n_azimuth, n_elements]` |
-   | `e_phi_im`        | e-phi field component, imaginary part                     | `[n_elevation, n_azimuth, n_elements]` |
-   | `azimuth_grid`    | Azimuth angles in rad, -π to π, strictly increasing       | `[1, n_azimuth]`                       |
-   | `elevation_grid`  | Elevation angles in rad, -π/2 to π/2, strictly increasing | `[1, n_elevation]`                     |
-   | `element_pos`     | Element (x,y,z) positions in meters                       | `[3, n_elements]`                      |
-   | `port_weights_re` | Port weights, real part                                   | `[n_elements, n_ports]`                |
-   | `port_weights_im` | Port weights, imaginary part                              | `[n_elements, n_ports]`                |
-   | `center_freq`     | Center frequency in Hz                                    | scalar                                 |
-   | `name`            | Name of the antenna array object                          | string                                 |
+   | Field            | Description                                               | Size                                   |
+   | ---------------- | --------------------------------------------------------- | -------------------------------------- |
+   | `e_theta`        | e-theta field component, complex                          | `[n_elevation, n_azimuth, n_elements]` |
+   | `e_phi`          | e-phi field component, complex                            | `[n_elevation, n_azimuth, n_elements]` |
+   | `azimuth_grid`   | Azimuth angles in rad, -π to π, strictly increasing       | `[1, n_azimuth]`                       |
+   | `elevation_grid` | Elevation angles in rad, -π/2 to π/2, strictly increasing | `[1, n_elevation]`                     |
+   | `element_pos`    | Element (x,y,z) positions in meters                       | `[3, n_elements]`                      |
+   | `port_weights`   | Port weights, complex                                     | `[n_elements, n_ports]`                |
+   | `center_freq`    | Center frequency in Hz                                    | scalar                                 |
+   | `name`           | Name of the antenna array object                          | string                                 |
 
-   As an input to other functions, the fields `e_theta_re`, `e_theta_im`, `e_phi_re`, `e_phi_im`, `azimuth_grid`,
-   `elevation_grid` are mandatory; the others are optional (defaults: identity port weights, zero positions, 299792458
-   Hz).
+   As an input to other functions, the fields `e_theta`, `e_phi`, `azimuth_grid`, `elevation_grid` are mandatory;
+   the others are optional (defaults: identity port weights, zero positions, 299792458 Hz). Real arrays are accepted
+   for the complex fields.
 
 ### Notes:
 - **Element tuple** (`3GPP`, `3GPP-UT`, `3GPP-CPE`): entries left off at the end or set to NaN take their default, where
@@ -531,7 +528,7 @@ Generate a parametric frequency-dependent loudspeaker directivity model
 
 Also in: [C++](quadriga_lib_api_cpp.md#generate_speaker) · [Python](quadriga_lib_api_python.md#generate_speaker)
 
-- Creates one arrayant per frequency with a single element at the origin. Its real-valued pattern in `e_theta_re` is the
+- Creates one arrayant per frequency with a single element at the origin. Its real-valued pattern in `e_theta` is the
   product of the driver directivity, the enclosure radiation and the bandpass frequency response; a negative value is a
   180° phase inversion (piston side lobes, dipole rear)
 - Multi-driver systems (e.g. two-way) are built by calling this function per driver and combining the results with
@@ -827,7 +824,7 @@ arrayant_out = quadriga_lib.rotate_pattern(arrayant_in, orientation, usage, i_el
 - **`usage`** — Rotation mode; default: 0. Modes 0 and 1 adjust the sampling grid of non-uniformly sampled patterns,
   which needs all elements: for such a pattern, a subset in `i_element` raises an error. A struct array never adjusts
   the grid, so that all entries keep the same grid: there 0 equals 3, and 1 equals 4. Element positions turn in all
-  modes except 2. For scalar acoustic fields (pressure in `e_theta_re` only), use 1 to avoid spurious polarization
+  modes except 2. For scalar acoustic fields (pressure in the real part of `e_theta`), use 1 to avoid spurious polarization
   effects:
    | Mode | Pattern | Polarization | Grid adjustment |
    | ---- | ------- | ------------ | --------------- |
@@ -1981,7 +1978,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_irs) · [Python](quadriga_li
   `[n_rx, n_tx, n_path_irs]`
 
 ### Notes:
-- **IRS port weights**: an `irs_array` without `port_weights_re` / `port_weights_im` gives an error here, unlike in the
+- **IRS port weights**: an `irs_array` without `port_weights` gives an error here, unlike in the
   other functions, where they mean identity; the IRS elements are not combined into ports
 - **Segments**: path lengths, LOS paths and the per-element geometry as in [get_channels_spherical](#get_channels_spherical); a segment
   without paths (all its path inputs empty) gives the outputs `[n_rx, n_tx, 0]`

@@ -77,10 +77,10 @@ void quadriga_lib::copy_element(arrayant<dtype> &ant, arma::uword i_source, cons
     if (error_message.length() != 0)
         throw std::invalid_argument("Input 'ant' is not valid: " + error_message);
 
-    arma::uword n_el = ant.e_theta_re.n_rows;
-    arma::uword n_az = ant.e_theta_re.n_cols;
+    arma::uword n_el = ant.e_theta.n_rows;
+    arma::uword n_az = ant.e_theta.n_cols;
     arma::uword n_ang = n_el * n_az;
-    arma::uword n_elements = ant.e_theta_re.n_slices;
+    arma::uword n_elements = ant.e_theta.n_slices;
     arma::uword n_element_max = i_target.max() + 1;
 
     if (i_source >= n_elements)
@@ -92,32 +92,25 @@ void quadriga_lib::copy_element(arrayant<dtype> &ant, arma::uword i_source, cons
     {
         if (ant.element_pos.empty())
             ant.element_pos.zeros(3, n_elements);
-        if (ant.port_weights_re.empty())
-            ant.port_weights_re.eye(n_elements, n_elements);
-        if (ant.port_weights_im.empty())
-            ant.port_weights_im.zeros(arma::size(ant.port_weights_re));
+        if (ant.port_weights.empty())
+            ant.port_weights.eye(n_elements, n_elements);
 
         arma::uword added_elements = n_element_max - n_elements;
-        arma::uword n_ports = ant.port_weights_re.n_cols;
-        ant.e_theta_re.resize(n_el, n_az, n_element_max);
-        ant.e_theta_im.resize(n_el, n_az, n_element_max);
-        ant.e_phi_re.resize(n_el, n_az, n_element_max);
-        ant.e_phi_im.resize(n_el, n_az, n_element_max);
+        arma::uword n_ports = ant.port_weights.n_cols;
+        ant.e_theta.resize(n_el, n_az, n_element_max);
+        ant.e_phi.resize(n_el, n_az, n_element_max);
         ant.element_pos.resize(3, n_element_max);
-        ant.port_weights_re.resize(n_element_max, n_ports + added_elements);
-        ant.port_weights_im.resize(n_element_max, n_ports + added_elements);
+        ant.port_weights.resize(n_element_max, n_ports + added_elements);
         for (arma::uword i = 0; i < added_elements; ++i)
-            ant.port_weights_re.at(n_elements + i, n_ports + i) = (dtype)1.0;
+            ant.port_weights.at(n_elements + i, n_ports + i) = (dtype)1.0;
     }
 
     // Copy data from source to destination
     for (auto dest = i_target.begin(); dest != i_target.end(); ++dest)
         if (i_source != *dest)
         {
-            std::memcpy(ant.e_theta_re.slice_memptr(*dest), ant.e_theta_re.slice_memptr(i_source), n_ang * sizeof(dtype));
-            std::memcpy(ant.e_theta_im.slice_memptr(*dest), ant.e_theta_im.slice_memptr(i_source), n_ang * sizeof(dtype));
-            std::memcpy(ant.e_phi_re.slice_memptr(*dest), ant.e_phi_re.slice_memptr(i_source), n_ang * sizeof(dtype));
-            std::memcpy(ant.e_phi_im.slice_memptr(*dest), ant.e_phi_im.slice_memptr(i_source), n_ang * sizeof(dtype));
+            std::memcpy(ant.e_theta.slice_memptr(*dest), ant.e_theta.slice_memptr(i_source), n_ang * sizeof(std::complex<dtype>));
+            std::memcpy(ant.e_phi.slice_memptr(*dest), ant.e_phi.slice_memptr(i_source), n_ang * sizeof(std::complex<dtype>));
             if (!ant.element_pos.empty()) // Empty only when the array did not grow
                 std::memcpy(ant.element_pos.colptr(*dest), ant.element_pos.colptr(i_source), 3 * sizeof(dtype));
         }

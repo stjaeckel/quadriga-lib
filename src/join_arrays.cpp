@@ -12,39 +12,32 @@
 #include <string>
 #include <vector>
 
-// Block-diagonal port weights [W1 0; 0 W2] of two arrays with n_el1 and n_el2 elements. An empty port_weights_re is an
-// identity block (one port per element); an empty port_weights_im is zero. Outputs are set to
-// [n_el1 + n_el2, n_ports1 + n_ports2]; they must not alias the inputs.
+// Block-diagonal port weights [W1 0; 0 W2] of two arrays with n_el1 and n_el2 elements. An empty input is an identity
+// block (one port per element). The output is set to [n_el1 + n_el2, n_ports1 + n_ports2]; it must not alias the
+// inputs.
 template <typename dtype>
-static void qd_port_weights_block_diag(const arma::Mat<dtype> &port_weights_re1, const arma::Mat<dtype> &port_weights_im1,
-                                            arma::uword n_el1,
-                                            const arma::Mat<dtype> &port_weights_re2, const arma::Mat<dtype> &port_weights_im2,
-                                            arma::uword n_el2,
-                                            arma::Mat<dtype> &port_weights_re, arma::Mat<dtype> &port_weights_im)
+static void qd_port_weights_block_diag(const arma::Mat<std::complex<dtype>> &port_weights1, arma::uword n_el1,
+                                       const arma::Mat<std::complex<dtype>> &port_weights2, arma::uword n_el2,
+                                       arma::Mat<std::complex<dtype>> &port_weights)
 {
-    const arma::uword n_ports1 = port_weights_re1.is_empty() ? n_el1 : port_weights_re1.n_cols;
-    const arma::uword n_ports2 = port_weights_re2.is_empty() ? n_el2 : port_weights_re2.n_cols;
-    port_weights_re.zeros(n_el1 + n_el2, n_ports1 + n_ports2);
-    port_weights_im.zeros(n_el1 + n_el2, n_ports1 + n_ports2);
+    const arma::uword n_ports1 = port_weights1.is_empty() ? n_el1 : port_weights1.n_cols;
+    const arma::uword n_ports2 = port_weights2.is_empty() ? n_el2 : port_weights2.n_cols;
+    port_weights.zeros(n_el1 + n_el2, n_ports1 + n_ports2);
 
     if (n_el1 != 0 && n_ports1 != 0)
     {
-        if (port_weights_re1.is_empty())
-            port_weights_re.submat(0, 0, n_el1 - 1, n_ports1 - 1).eye();
+        if (port_weights1.is_empty())
+            port_weights.submat(0, 0, n_el1 - 1, n_ports1 - 1).eye();
         else
-            port_weights_re.submat(0, 0, n_el1 - 1, n_ports1 - 1) = port_weights_re1;
-        if (!port_weights_im1.is_empty())
-            port_weights_im.submat(0, 0, n_el1 - 1, n_ports1 - 1) = port_weights_im1;
+            port_weights.submat(0, 0, n_el1 - 1, n_ports1 - 1) = port_weights1;
     }
     if (n_el2 != 0 && n_ports2 != 0)
     {
         const arma::uword r1 = n_el1 + n_el2 - 1, c1 = n_ports1 + n_ports2 - 1;
-        if (port_weights_re2.is_empty())
-            port_weights_re.submat(n_el1, n_ports1, r1, c1).eye();
+        if (port_weights2.is_empty())
+            port_weights.submat(n_el1, n_ports1, r1, c1).eye();
         else
-            port_weights_re.submat(n_el1, n_ports1, r1, c1) = port_weights_re2;
-        if (!port_weights_im2.is_empty())
-            port_weights_im.submat(n_el1, n_ports1, r1, c1) = port_weights_im2;
+            port_weights.submat(n_el1, n_ports1, r1, c1) = port_weights2;
     }
 }
 
@@ -122,10 +115,8 @@ quadriga_lib::arrayant<dtype> quadriga_lib::join_arrays(const arrayant<dtype> &a
     // Copy data from first antenna
     std::memcpy(output.azimuth_grid.memptr(), ant_1.azimuth_grid.memptr(), n_azimuth * sizeof(dtype));
     std::memcpy(output.elevation_grid.memptr(), ant_1.elevation_grid.memptr(), n_elevation * sizeof(dtype));
-    std::memcpy(output.e_theta_re.slice_memptr(0), ant_1.e_theta_re.memptr(), n_ang * n_elements_1 * sizeof(dtype));
-    std::memcpy(output.e_theta_im.slice_memptr(0), ant_1.e_theta_im.memptr(), n_ang * n_elements_1 * sizeof(dtype));
-    std::memcpy(output.e_phi_re.slice_memptr(0), ant_1.e_phi_re.memptr(), n_ang * n_elements_1 * sizeof(dtype));
-    std::memcpy(output.e_phi_im.slice_memptr(0), ant_1.e_phi_im.memptr(), n_ang * n_elements_1 * sizeof(dtype));
+    std::memcpy(output.e_theta.slice_memptr(0), ant_1.e_theta.memptr(), n_ang * n_elements_1 * sizeof(std::complex<dtype>));
+    std::memcpy(output.e_phi.slice_memptr(0), ant_1.e_phi.memptr(), n_ang * n_elements_1 * sizeof(std::complex<dtype>));
     if (!ant_1.element_pos.empty())
         std::memcpy(output.element_pos.colptr(0), ant_1.element_pos.memptr(), 3 * n_elements_1 * sizeof(dtype));
 
@@ -134,17 +125,13 @@ quadriga_lib::arrayant<dtype> quadriga_lib::join_arrays(const arrayant<dtype> &a
     output.name = ant_1.name;
 
     // Copy data from second antenna
-    std::memcpy(output.e_theta_re.slice_memptr(n_elements_1), ant_2.e_theta_re.memptr(), n_ang * n_elements_2 * sizeof(dtype));
-    std::memcpy(output.e_theta_im.slice_memptr(n_elements_1), ant_2.e_theta_im.memptr(), n_ang * n_elements_2 * sizeof(dtype));
-    std::memcpy(output.e_phi_re.slice_memptr(n_elements_1), ant_2.e_phi_re.memptr(), n_ang * n_elements_2 * sizeof(dtype));
-    std::memcpy(output.e_phi_im.slice_memptr(n_elements_1), ant_2.e_phi_im.memptr(), n_ang * n_elements_2 * sizeof(dtype));
+    std::memcpy(output.e_theta.slice_memptr(n_elements_1), ant_2.e_theta.memptr(), n_ang * n_elements_2 * sizeof(std::complex<dtype>));
+    std::memcpy(output.e_phi.slice_memptr(n_elements_1), ant_2.e_phi.memptr(), n_ang * n_elements_2 * sizeof(std::complex<dtype>));
     if (!ant_2.element_pos.empty())
         std::memcpy(output.element_pos.colptr(n_elements_1), ant_2.element_pos.memptr(), 3 * n_elements_2 * sizeof(dtype));
 
-    // Block-diagonal coupling (empty port_weights_re: identity block, empty port_weights_im: zeros)
-    qd_port_weights_block_diag(ant_1.port_weights_re, ant_1.port_weights_im, n_elements_1,
-                                    ant_2.port_weights_re, ant_2.port_weights_im, n_elements_2,
-                                    output.port_weights_re, output.port_weights_im);
+    // Block-diagonal port weights (empty: identity block)
+    qd_port_weights_block_diag(ant_1.port_weights, n_elements_1, ant_2.port_weights, n_elements_2, output.port_weights);
 
     return output;
 }
@@ -225,10 +212,8 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::join_arrays(
         out.center_freq = a1.center_freq;
 
         // Concatenate patterns along the element (slice) dimension
-        out.e_theta_re = arma::join_slices(a1.e_theta_re, a2.e_theta_re);
-        out.e_theta_im = arma::join_slices(a1.e_theta_im, a2.e_theta_im);
-        out.e_phi_re = arma::join_slices(a1.e_phi_re, a2.e_phi_re);
-        out.e_phi_im = arma::join_slices(a1.e_phi_im, a2.e_phi_im);
+        out.e_theta = arma::join_slices(a1.e_theta, a2.e_theta);
+        out.e_phi = arma::join_slices(a1.e_phi, a2.e_phi);
 
         // Concatenate element positions
         arma::Mat<dtype> pos1 = a1.element_pos.is_empty() ? arma::Mat<dtype>(3, n_elem1, arma::fill::zeros) : a1.element_pos;
@@ -238,9 +223,7 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::join_arrays(
         // Block-diagonal coupling matrix assembly
         // [ C1  0  ]
         // [ 0   C2 ]
-        qd_port_weights_block_diag(a1.port_weights_re, a1.port_weights_im, n_elem1,
-                                        a2.port_weights_re, a2.port_weights_im, n_elem2,
-                                        out.port_weights_re, out.port_weights_im);
+        qd_port_weights_block_diag(a1.port_weights, n_elem1, a2.port_weights, n_elem2, out.port_weights);
 
         // The check also marks the entry as validated
         err = out.is_valid();

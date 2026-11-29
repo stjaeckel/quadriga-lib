@@ -21,15 +21,12 @@ namespace py = pybind11;
 static inline py::dict qd_python_arrayant2dict(const quadriga_lib::arrayant<double> &ant)
 {
     py::dict output;
-    output["e_theta_re"] = qd_python_copy2numpy(&ant.e_theta_re);
-    output["e_theta_im"] = qd_python_copy2numpy(&ant.e_theta_im);
-    output["e_phi_re"] = qd_python_copy2numpy(&ant.e_phi_re);
-    output["e_phi_im"] = qd_python_copy2numpy(&ant.e_phi_im);
+    output["e_theta"] = qd_python_copy2numpy(&ant.e_theta);
+    output["e_phi"] = qd_python_copy2numpy(&ant.e_phi);
     output["azimuth_grid"] = qd_python_copy2numpy(&ant.azimuth_grid);
     output["elevation_grid"] = qd_python_copy2numpy(&ant.elevation_grid);
     output["element_pos"] = qd_python_copy2numpy(&ant.element_pos);
-    output["port_weights_re"] = qd_python_copy2numpy(&ant.port_weights_re);
-    output["port_weights_im"] = qd_python_copy2numpy(&ant.port_weights_im);
+    output["port_weights"] = qd_python_copy2numpy(&ant.port_weights);
     output["center_freq"] = ant.center_freq;
     output["name"] = ant.name;
     return output;
@@ -49,18 +46,11 @@ static inline py::dict qd_python_arrayant2dict_multi(const std::vector<quadriga_
     py::dict output;
 
     // Pattern fields to 4D numpy arrays
-    std::vector<arma::Cube<double>> vec_etr(n_freq), vec_eti(n_freq), vec_epr(n_freq), vec_epi(n_freq);
+    std::vector<arma::Cube<std::complex<double>>> vec_et(n_freq), vec_ep(n_freq);
     for (size_t f = 0; f < n_freq; ++f)
-    {
-        vec_etr[f] = ant[f].e_theta_re;
-        vec_eti[f] = ant[f].e_theta_im;
-        vec_epr[f] = ant[f].e_phi_re;
-        vec_epi[f] = ant[f].e_phi_im;
-    }
-    output["e_theta_re"] = qd_python_stack2numpy(&vec_etr);
-    output["e_theta_im"] = qd_python_stack2numpy(&vec_eti);
-    output["e_phi_re"] = qd_python_stack2numpy(&vec_epr);
-    output["e_phi_im"] = qd_python_stack2numpy(&vec_epi);
+        vec_et[f] = ant[f].e_theta, vec_ep[f] = ant[f].e_phi;
+    output["e_theta"] = qd_python_stack2numpy(&vec_et);
+    output["e_phi"] = qd_python_stack2numpy(&vec_ep);
 
     // Shared fields from first entry
     output["azimuth_grid"] = qd_python_copy2numpy(&a0.azimuth_grid);
@@ -74,93 +64,47 @@ static inline py::dict qd_python_arrayant2dict_multi(const std::vector<quadriga_
         center_freqs[f] = ant[f].center_freq;
     output["center_freq"] = qd_python_copy2numpy(&center_freqs);
 
-    // Port weights: check if all entries are identical
+    // Port weights: 2D when all entries are equal, else 3D (n_el x n_ports x n_freq)
     bool port_weights_varies = false;
     for (size_t f = 1; f < n_freq && !port_weights_varies; ++f)
+        port_weights_varies = ant[f].port_weights.n_elem != a0.port_weights.n_elem ||
+                              (a0.port_weights.n_elem > 0 && !arma::approx_equal(ant[f].port_weights, a0.port_weights, "absdiff", 1e-15));
+    if (port_weights_varies && a0.port_weights.n_elem > 0)
     {
-        if (ant[f].port_weights_re.n_elem != a0.port_weights_re.n_elem ||
-            ant[f].port_weights_im.n_elem != a0.port_weights_im.n_elem)
-            port_weights_varies = true;
-        else
-        {
-            if (a0.port_weights_re.n_elem > 0 && !arma::approx_equal(ant[f].port_weights_re, a0.port_weights_re, "absdiff", 1e-15))
-                port_weights_varies = true;
-            if (a0.port_weights_im.n_elem > 0 && !arma::approx_equal(ant[f].port_weights_im, a0.port_weights_im, "absdiff", 1e-15))
-                port_weights_varies = true;
-        }
-    }
-
-    if (port_weights_varies)
-    {
-        // Per-frequency: store as 3D (n_el × n_ports × n_freq)
-        if (a0.port_weights_re.n_elem > 0)
-        {
-            arma::uword nr = a0.port_weights_re.n_rows, nc = a0.port_weights_re.n_cols;
-            arma::Cube<double> pw_re(nr, nc, n_freq, arma::fill::none);
-            for (size_t f = 0; f < n_freq; ++f)
-                pw_re.slice(f) = ant[f].port_weights_re;
-            output["port_weights_re"] = qd_python_copy2numpy(&pw_re);
-        }
-        else
-            output["port_weights_re"] = qd_python_copy2numpy(&a0.port_weights_re);
-
-        if (a0.port_weights_im.n_elem > 0)
-        {
-            arma::uword nr = a0.port_weights_im.n_rows, nc = a0.port_weights_im.n_cols;
-            arma::Cube<double> pw_im(nr, nc, n_freq, arma::fill::none);
-            for (size_t f = 0; f < n_freq; ++f)
-                pw_im.slice(f) = ant[f].port_weights_im;
-            output["port_weights_im"] = qd_python_copy2numpy(&pw_im);
-        }
-        else
-            output["port_weights_im"] = qd_python_copy2numpy(&a0.port_weights_im);
+        arma::Cube<std::complex<double>> pw(a0.port_weights.n_rows, a0.port_weights.n_cols, n_freq, arma::fill::none);
+        for (size_t f = 0; f < n_freq; ++f)
+            pw.slice(f) = ant[f].port_weights;
+        output["port_weights"] = qd_python_copy2numpy(&pw);
     }
     else
-    {
-        // Shared: store as 2D
-        output["port_weights_re"] = qd_python_copy2numpy(&a0.port_weights_re);
-        output["port_weights_im"] = qd_python_copy2numpy(&a0.port_weights_im);
-    }
+        output["port_weights"] = qd_python_copy2numpy(&a0.port_weights);
 
     return output;
-}
-
-// The matrix of element-to-port weights was called coupling_re / coupling_im; ignoring the old keys would drop the weights
-static inline void qd_python_check_old_port_weights_keys(const py::dict &arrayant)
-{
-    for (const char *suffix : {"re", "im"})
-        if (arrayant.contains((std::string("coupling_") + suffix).c_str()))
-            throw std::invalid_argument(std::string("Key 'coupling_") + suffix + "' was renamed to 'port_weights_" + suffix + "'.");
 }
 
 static inline quadriga_lib::arrayant<double> qd_python_dict2arrayant(const py::dict &arrayant,
                                                               bool view = false, bool strict = false,
                                                               bool validate = false)
 {
-    qd_python_check_old_port_weights_keys(arrayant);
     quadriga_lib::arrayant<double> ant;
 
     // A 4D pattern is multi-frequency data, which has its own converter
-    const auto e_theta_re_arr = py::array::ensure(arrayant["e_theta_re"]);
-    if (e_theta_re_arr && e_theta_re_arr.ndim() == 4)
+    const auto e_theta_arr = py::array::ensure(arrayant["e_theta"]);
+    if (e_theta_arr && e_theta_arr.ndim() == 4)
         throw std::invalid_argument("Arrayant dict has 4D (multi-frequency) patterns; this function takes "
                                     "single-frequency (3D) patterns.");
 
     // Mandatory fields
-    ant.e_theta_re = qd_python_numpy2arma_Cube<double>(arrayant["e_theta_re"], view, strict);
-    ant.e_theta_im = qd_python_numpy2arma_Cube<double>(arrayant["e_theta_im"], view, strict);
-    ant.e_phi_re = qd_python_numpy2arma_Cube<double>(arrayant["e_phi_re"], view, strict);
-    ant.e_phi_im = qd_python_numpy2arma_Cube<double>(arrayant["e_phi_im"], view, strict);
+    ant.e_theta = qd_python_numpy2arma_Cube<std::complex<double>>(arrayant["e_theta"], view, strict);
+    ant.e_phi = qd_python_numpy2arma_Cube<std::complex<double>>(arrayant["e_phi"], view, strict);
     ant.azimuth_grid = qd_python_numpy2arma_Col<double>(arrayant["azimuth_grid"], view, strict);
     ant.elevation_grid = qd_python_numpy2arma_Col<double>(arrayant["elevation_grid"], view, strict);
 
     // Optional fields; absent or empty ones get their defaults (zeros, identity)
     if (arrayant.contains("element_pos"))
         ant.element_pos = qd_python_numpy2arma_Mat<double>(arrayant["element_pos"], view, strict);
-    if (arrayant.contains("port_weights_re"))
-        ant.port_weights_re = qd_python_numpy2arma_Mat<double>(arrayant["port_weights_re"], view, strict);
-    if (arrayant.contains("port_weights_im"))
-        ant.port_weights_im = qd_python_numpy2arma_Mat<double>(arrayant["port_weights_im"], view, strict);
+    if (arrayant.contains("port_weights"))
+        ant.port_weights = qd_python_numpy2arma_Mat<std::complex<double>>(arrayant["port_weights"], view, strict);
     qd_arrayant_fill_defaults(ant);
 
     if (arrayant.contains("center_freq")) // Scalar or array with exactly one element
@@ -192,11 +136,10 @@ static inline std::vector<quadriga_lib::arrayant<double>> qd_python_dict2arrayan
                                                                                  bool validate = false,
                                                                                  bool require_center_freq = true)
 {
-    qd_python_check_old_port_weights_keys(arrayant);
 
-    // Determine number of frequencies from e_theta_re shape
-    py::array e_theta_re_arr = py::cast<py::array>(arrayant["e_theta_re"]);
-    int nd = (int)e_theta_re_arr.request().ndim;
+    // Determine number of frequencies from e_theta shape
+    py::array e_theta_arr = py::cast<py::array>(arrayant["e_theta"]);
+    int nd = (int)e_theta_arr.request().ndim;
 
     // 1D/2D patterns: a single-frequency antenna with implicit trailing dimensions (promoted to 3D), one entry
     if (nd < 3)
@@ -208,18 +151,15 @@ static inline std::vector<quadriga_lib::arrayant<double>> qd_python_dict2arrayan
 
     size_t n_freq = 1;
     if (nd == 4)
-        n_freq = (size_t)e_theta_re_arr.request().shape[3];
+        n_freq = (size_t)e_theta_arr.request().shape[3];
     else if (nd != 3)
-        throw std::invalid_argument("'e_theta_re' must be 3D (single freq) or 4D (multi-freq).");
+        throw std::invalid_argument("'e_theta' must be 3D (single freq) or 4D (multi-freq).");
 
     // Parse pattern fields as vector<Cube>
-    auto e_theta_re = qd_python_numpy2arma_vecCube<double>(arrayant["e_theta_re"], view, strict);
-    auto e_theta_im = qd_python_numpy2arma_vecCube<double>(arrayant["e_theta_im"], view, strict);
-    auto e_phi_re = qd_python_numpy2arma_vecCube<double>(arrayant["e_phi_re"], view, strict);
-    auto e_phi_im = qd_python_numpy2arma_vecCube<double>(arrayant["e_phi_im"], view, strict);
+    auto e_theta = qd_python_numpy2arma_vecCube<std::complex<double>>(arrayant["e_theta"], view, strict);
+    auto e_phi = qd_python_numpy2arma_vecCube<std::complex<double>>(arrayant["e_phi"], view, strict);
 
-    if (e_theta_re.size() != n_freq || e_theta_im.size() != n_freq ||
-        e_phi_re.size() != n_freq || e_phi_im.size() != n_freq)
+    if (e_theta.size() != n_freq || e_phi.size() != n_freq)
         throw std::invalid_argument("Pattern fields must all have the same number of frequency entries.");
 
     // Parse shared fields
@@ -248,48 +188,24 @@ static inline std::vector<quadriga_lib::arrayant<double>> qd_python_dict2arrayan
         throw std::invalid_argument("Input 'center_freq' is required for a multi-frequency arrayant (4D pattern fields).");
 
     // Parse port weights: 2D (shared) or 3D (per-freq)
-    std::vector<arma::Mat<double>> port_weights_re_vec(n_freq);
-    std::vector<arma::Mat<double>> port_weights_im_vec(n_freq);
-    bool has_port_weights_re = arrayant.contains("port_weights_re");
-    bool has_port_weights_im = arrayant.contains("port_weights_im");
-
-    if (has_port_weights_re)
+    std::vector<arma::Mat<std::complex<double>>> port_weights_vec(n_freq);
+    const bool has_port_weights = arrayant.contains("port_weights");
+    if (has_port_weights)
     {
-        py::array pw_arr = py::cast<py::array>(arrayant["port_weights_re"]);
-        int pw_nd = (int)pw_arr.request().ndim;
-        if (pw_nd <= 2) // Shared across all frequencies
+        py::array pw_arr = py::cast<py::array>(arrayant["port_weights"]);
+        if ((int)pw_arr.request().ndim <= 2) // Shared across all frequencies
         {
-            auto cpl = qd_python_numpy2arma_Mat<double>(arrayant["port_weights_re"], view, strict);
+            auto pw = qd_python_numpy2arma_Mat<std::complex<double>>(arrayant["port_weights"], view, strict);
             for (size_t f = 0; f < n_freq; ++f)
-                port_weights_re_vec[f] = cpl;
+                port_weights_vec[f] = pw;
         }
         else // 3D: (n_el, n_ports, n_freq) — slices are per-frequency port weights
         {
-            auto pw_cube = qd_python_numpy2arma_Cube<double>(arrayant["port_weights_re"], view, strict);
+            auto pw_cube = qd_python_numpy2arma_Cube<std::complex<double>>(arrayant["port_weights"], view, strict);
             if (pw_cube.n_slices != n_freq)
-                throw std::invalid_argument("'port_weights_re' 3rd dimension must match number of frequency entries.");
+                throw std::invalid_argument("'port_weights' 3rd dimension must match number of frequency entries.");
             for (size_t f = 0; f < n_freq; ++f)
-                port_weights_re_vec[f] = pw_cube.slice(f);
-        }
-    }
-
-    if (has_port_weights_im)
-    {
-        py::array pw_arr = py::cast<py::array>(arrayant["port_weights_im"]);
-        int pw_nd = (int)pw_arr.request().ndim;
-        if (pw_nd <= 2)
-        {
-            auto cpl = qd_python_numpy2arma_Mat<double>(arrayant["port_weights_im"], view, strict);
-            for (size_t f = 0; f < n_freq; ++f)
-                port_weights_im_vec[f] = cpl;
-        }
-        else
-        {
-            auto pw_cube = qd_python_numpy2arma_Cube<double>(arrayant["port_weights_im"], view, strict);
-            if (pw_cube.n_slices != n_freq)
-                throw std::invalid_argument("'port_weights_im' 3rd dimension must match number of frequency entries.");
-            for (size_t f = 0; f < n_freq; ++f)
-                port_weights_im_vec[f] = pw_cube.slice(f);
+                port_weights_vec[f] = pw_cube.slice(f);
         }
     }
 
@@ -297,19 +213,15 @@ static inline std::vector<quadriga_lib::arrayant<double>> qd_python_dict2arrayan
     std::vector<quadriga_lib::arrayant<double>> ant(n_freq);
     for (size_t f = 0; f < n_freq; ++f)
     {
-        ant[f].e_theta_re = std::move(e_theta_re[f]);
-        ant[f].e_theta_im = std::move(e_theta_im[f]);
-        ant[f].e_phi_re = std::move(e_phi_re[f]);
-        ant[f].e_phi_im = std::move(e_phi_im[f]);
+        ant[f].e_theta = std::move(e_theta[f]);
+        ant[f].e_phi = std::move(e_phi[f]);
         ant[f].azimuth_grid = azimuth_grid;
         ant[f].elevation_grid = elevation_grid;
         ant[f].element_pos = element_pos;
         ant[f].center_freq = center_freqs[f];
         ant[f].name = name;
-        if (has_port_weights_re)
-            ant[f].port_weights_re = std::move(port_weights_re_vec[f]);
-        if (has_port_weights_im)
-            ant[f].port_weights_im = std::move(port_weights_im_vec[f]);
+        if (has_port_weights)
+            ant[f].port_weights = std::move(port_weights_vec[f]);
         qd_arrayant_fill_defaults(ant[f]);
     }
 
@@ -1248,8 +1160,8 @@ static inline quadriga_lib::layout qd_python_dict2layout(const py::dict &d, bool
                     throw std::invalid_argument("Entry '" + name + "' must be a list of arrayant dicts, one per band.");
                 o.antenna.back().push_back(qd_pl_dict2arrayant(py::reinterpret_borrow<py::dict>(band), view, name + "[" + std::to_string(b++) + "]"));
                 auto &ant = o.antenna.back().back();
-                if (ant.e_theta_re.is_empty()) // A band that is not evaluated: undo the defaults of the reader
-                    ant.element_pos.reset(), ant.port_weights_re.reset(), ant.port_weights_im.reset();
+                if (ant.e_theta.is_empty()) // A band that is not evaluated: undo the defaults of the reader
+                    ant.element_pos.reset(), ant.port_weights.reset();
             }
         }
     }

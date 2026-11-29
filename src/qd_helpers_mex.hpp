@@ -685,6 +685,57 @@ inline void qd_mex_get_complex_Cube(const mxArray *input, const std::string &var
     qd_mex_split_complex<dtype>(input, var_name, n_data, re.memptr(), im.memptr());
 }
 
+// Complex input as one std::complex array (for members that are complex in C++); real input is read with imaginary
+// part 0. With 'copy' false, complex double input of a double array is used in place; other input is converted.
+template <typename dtype, typename A>
+inline void qd_mex_get_complex_cx(const mxArray *input, const std::string &var_name, A &out, bool copy, size_t d1, size_t d2,
+                                  size_t d3, size_t n_data)
+{
+    using cx = std::complex<dtype>;
+    if constexpr (std::is_same_v<dtype, double>)
+        if (!copy && n_data != 0 && mxIsComplex(input) && mxIsDouble(input))
+        {
+            if constexpr (std::is_same_v<A, arma::Mat<cx>>)
+                out = A((cx *)mxGetData(input), d1, d2 * d3, false, true);
+            else
+                out = A((cx *)mxGetData(input), d1, d2, d3, false, true);
+            return;
+        }
+    if constexpr (std::is_same_v<A, arma::Mat<cx>>)
+        out.set_size(d1, d2 * d3);
+    else
+        out.set_size(d1, d2, d3);
+    if (n_data == 0)
+        return;
+    cx *dst = out.memptr();
+    if (!mxIsComplex(input))
+    {
+        std::vector<dtype> re(n_data);
+        qd_mex_copy_convert<dtype>(input, re.data(), n_data, var_name);
+        for (size_t i = 0; i < n_data; ++i)
+            dst[i] = cx(re[i], (dtype)0.0);
+        return;
+    }
+    qd_mex_visit_complex(input, var_name, [&](const auto *src)
+                         {
+        for (size_t i = 0; i < n_data; ++i)
+            dst[i] = cx((dtype)src[i].real(), (dtype)src[i].imag()); });
+}
+
+template <typename dtype>
+inline void qd_mex_get_complex_Mat(const mxArray *input, const std::string &var_name, arma::Mat<std::complex<dtype>> &out, bool copy = true)
+{
+    auto [d1, d2, d3, d4, n_data] = qd_mex_get_dims(input, var_name, true);
+    qd_mex_get_complex_cx<dtype>(input, var_name, out, copy, d1, d2, d3 * d4, n_data);
+}
+
+template <typename dtype>
+inline void qd_mex_get_complex_Cube(const mxArray *input, const std::string &var_name, arma::Cube<std::complex<dtype>> &out, bool copy = true)
+{
+    auto [d1, d2, d3, d4, n_data] = qd_mex_get_dims(input, var_name, true);
+    qd_mex_get_complex_cx<dtype>(input, var_name, out, copy, d1, d2, d3 * d4, n_data);
+}
+
 // One cube per index of the 4th dimension, as qd_mex_get_CubeVec; empty input gives empty vectors
 template <typename dtype>
 inline void qd_mex_get_complex_CubeVec(const mxArray *input, const std::string &var_name,

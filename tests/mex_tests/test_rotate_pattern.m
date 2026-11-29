@@ -12,22 +12,22 @@ ant = quadriga_lib.generate_antenna('custom', [], [], [5, 20]);
 
 out = quadriga_lib.rotate_pattern(ant, [0; 0; pi/2]);
 
-[~,ii] = max(out.e_theta_re(:));
-[s0,s1] = ind2sub(size(out.e_theta_re),ii);
+[~,ii] = max(real(out.e_theta(:)));
+[s0,s1] = ind2sub(size(real(out.e_theta)),ii);
 assertEqual(s0,91);
 assertEqual(s1,271);
 
 % A positive tilt points the beam down (3GPP TR 38.901): tilt -45 degree moves it to elevation +45, +10 to -10
 out = quadriga_lib.rotate_pattern(ant, [0; -pi/4; 0]);
 
-[~,ii] = max(out.e_theta_re(:));
-[s0,s1] = ind2sub(size(out.e_theta_re),ii);
+[~,ii] = max(real(out.e_theta(:)));
+[s0,s1] = ind2sub(size(real(out.e_theta)),ii);
 assertEqual(s0,136);
 assertEqual(s1,181);
 
 out = quadriga_lib.rotate_pattern(ant, [0; pi/18; 0], 3);
-[~,ii] = max(out.e_theta_re(:));
-[s0,~] = ind2sub(size(out.e_theta_re),ii);
+[~,ii] = max(real(out.e_theta(:)));
+[s0,~] = ind2sub(size(real(out.e_theta)),ii);
 assertEqual(s0, 81);
 
 % The rotated pattern equals interpolate_pattern with the same orientation, at the grid points
@@ -35,31 +35,31 @@ o = [0.2; 0.3; -0.4];
 out = quadriga_lib.rotate_pattern(ant, o, 3);
 [az, el] = meshgrid(ant.azimuth_grid, ant.elevation_grid);
 [V, H] = quadriga_lib.interpolate_pattern(ant, az(:).', el(:).', 1, o);
-assertElementsAlmostEqual( out.e_theta_re(:), real(V(:)), 'absolute', 1e-12 );
-assertElementsAlmostEqual( out.e_theta_im(:), imag(V(:)), 'absolute', 1e-12 );
-assertElementsAlmostEqual( out.e_phi_re(:), real(H(:)), 'absolute', 1e-12 );
-assertElementsAlmostEqual( out.e_phi_im(:), imag(H(:)), 'absolute', 1e-12 );
+assertElementsAlmostEqual( real(out.e_theta(:)), real(V(:)), 'absolute', 1e-12 );
+assertElementsAlmostEqual( imag(out.e_theta(:)), imag(V(:)), 'absolute', 1e-12 );
+assertElementsAlmostEqual( real(out.e_phi(:)), real(H(:)), 'absolute', 1e-12 );
+assertElementsAlmostEqual( imag(out.e_phi(:)), imag(H(:)), 'absolute', 1e-12 );
 
-v = ant.e_theta_re(91,181);
+v = real(ant.e_theta(91,181));
 out = quadriga_lib.rotate_pattern(ant, [pi/4; 0; 0]);
 
-assertElementsAlmostEqual( out.e_theta_re(91,181) * sqrt(2), v, 'absolute', 1e-14 );
-assertElementsAlmostEqual( out.e_phi_re(91,181) * sqrt(2), v, 'absolute', 1e-14 );
+assertElementsAlmostEqual( real(out.e_theta(91,181)) * sqrt(2), v, 'absolute', 1e-14 );
+assertElementsAlmostEqual( real(out.e_phi(91,181)) * sqrt(2), v, 'absolute', 1e-14 );
 
 out = quadriga_lib.rotate_pattern(ant, [pi; pi; pi]);
 
-assertElementsAlmostEqual( ant.e_theta_re, out.e_theta_re, 'absolute', 1e-13 );
+assertElementsAlmostEqual( real(ant.e_theta), real(out.e_theta), 'absolute', 1e-13 );
 
 out = quadriga_lib.rotate_pattern(ant, [pi/2; 0; 0], 1);
 
-assertElementsAlmostEqual( out.e_theta_re(91,181) , v, 'absolute', 1e-14 );
-assertElementsAlmostEqual( ant.e_theta_re(92,181) , out.e_theta_re(91,182), 'absolute', 1e-14 );
+assertElementsAlmostEqual( real(out.e_theta(91,181)) , v, 'absolute', 1e-14 );
+assertElementsAlmostEqual( real(ant.e_theta(92,181)) , real(out.e_theta(91,182)), 'absolute', 1e-14 );
 
 out = quadriga_lib.rotate_pattern(ant, [pi/2; 0; 0], 2);
 
-assertElementsAlmostEqual( (out.e_theta_re.^2 + out.e_phi_re.^2 - ant.e_theta_re.^2 - ant.e_phi_re.^2) , zeros(181,361), 'absolute', 1e-13 );
-assertElementsAlmostEqual( out.e_theta_re(91,181), 0, 'absolute', 1e-14 );
-assertElementsAlmostEqual( out.e_phi_re(91,181), v, 'absolute', 1e-14 );
+assertElementsAlmostEqual( (real(out.e_theta).^2 + real(out.e_phi).^2 - real(ant.e_theta).^2 - real(ant.e_phi).^2) , zeros(181,361), 'absolute', 1e-13 );
+assertElementsAlmostEqual( real(out.e_theta(91,181)), 0, 'absolute', 1e-14 );
+assertElementsAlmostEqual( real(out.e_phi(91,181)), v, 'absolute', 1e-14 );
 
 res = 0.05;
 
@@ -83,10 +83,10 @@ z = round(z/res)*res;
 
 R = quadriga_lib.calc_rotation_matrix([x;y;z]*pi/180);
 
-a = struct('e_theta_re', e_theta_re, 'e_theta_im', zr, 'e_phi_re', zr, 'e_phi_im', zr, ...
+a = struct('e_theta', complex(e_theta_re, zr), 'e_phi', complex(zr, zr), ...
     'azimuth_grid', azimuth_grid, 'elevation_grid', elevation_grid, 'element_pos', element_pos);
 r = quadriga_lib.rotate_pattern(a, [x; y; z] * pi / 180, usage);
-e_theta_re_r = r.e_theta_re; e_theta_im_r = r.e_theta_im; e_phi_re_r = r.e_phi_re; e_phi_im_r = r.e_phi_im;
+e_theta_re_r = real(r.e_theta); e_theta_im_r = imag(r.e_theta); e_phi_re_r = real(r.e_phi); e_phi_im_r = imag(r.e_phi);
 azimuth_grid_r = r.azimuth_grid; elevation_grid_r = r.elevation_grid; element_pos_r = r.element_pos;
 
 assertElementsAlmostEqual( diff( azimuth_grid_r*180/pi ) , ones(1,numel(azimuth_grid_r)-1)*0.05, 'absolute', 1e-12 );
@@ -135,19 +135,19 @@ ant = quadriga_lib.copy_element(ant,1,[2,3]);
 ant = quadriga_lib.copy_element(ant,[1,2],[2,3]);
 out = quadriga_lib.rotate_pattern(ant, [0; 0; pi/2], [], [2,3]);
 
-tmp = out.e_theta_re(:,:,1);
+tmp = real(out.e_theta(:,:,1));
 [~,ii] = max(tmp(:));
 [s0,s1] = ind2sub(size(tmp),ii);
 assertEqual(s0,91);
 assertEqual(s1,181);
 
-tmp = out.e_theta_re(:,:,2);
+tmp = real(out.e_theta(:,:,2));
 [~,ii] = max(tmp(:));
 [s0,s1] = ind2sub(size(tmp),ii);
 assertEqual(s0,91);
 assertEqual(s1,271);
 
-tmp = out.e_theta_re(:,:,3);
+tmp = real(out.e_theta(:,:,3));
 [~,ii] = max(tmp(:));
 [s0,s1] = ind2sub(size(tmp),ii);
 assertEqual(s0,91);
@@ -191,8 +191,8 @@ out_mf = quadriga_lib.rotate_pattern(mf_multi, [0; 0; pi/2]);
 assertEqual(numel(out_mf), 2);
 
 for k = 1:2
-    [~,ii] = max(out_mf(k).e_theta_re(:));
-    [s0,s1] = ind2sub(size(out_mf(k).e_theta_re), ii);
+    [~,ii] = max(real(out_mf(k).e_theta(:)));
+    [s0,s1] = ind2sub(size(real(out_mf(k).e_theta)), ii);
     assertEqual(s0, 91);
     assertEqual(s1, 271);
 end
@@ -202,8 +202,8 @@ assertElementsAlmostEqual(out_mf(1).center_freq, 3.5e9, 'absolute', 1e-3);
 assertElementsAlmostEqual(out_mf(2).center_freq, 28e9,  'absolute', 1e-3);
 
 % Input struct array not mutated (copy=true in wrapper)
-assertElementsAlmostEqual(mf_multi(1).e_theta_re, mf_ant.e_theta_re, 'absolute', 1e-14);
-assertElementsAlmostEqual(mf_multi(2).e_theta_re, mf_ant.e_theta_re, 'absolute', 1e-14);
+assertElementsAlmostEqual(real(mf_multi(1).e_theta), real(mf_ant.e_theta), 'absolute', 1e-14);
+assertElementsAlmostEqual(real(mf_multi(2).e_theta), real(mf_ant.e_theta), 'absolute', 1e-14);
 
 % Grid not adjusted in multi-freq mode (always no-grid-adj internally)
 assertElementsAlmostEqual(out_mf(1).azimuth_grid,   mf_ant.azimuth_grid,   'absolute', 1e-14);
@@ -224,16 +224,16 @@ out_1 = quadriga_lib.rotate_pattern(mf_multi, [pi/6; pi/4; pi/3], 1);
 out_2 = quadriga_lib.rotate_pattern(mf_multi, [pi/6; pi/4; pi/3], 2);
 
 for k = 1:2
-    assertElementsAlmostEqual(out_0(k).e_theta_re, ref_0.e_theta_re, 'absolute', 1e-12);
-    assertElementsAlmostEqual(out_0(k).e_theta_im, ref_0.e_theta_im, 'absolute', 1e-12);
-    assertElementsAlmostEqual(out_0(k).e_phi_re,   ref_0.e_phi_re,   'absolute', 1e-12);
-    assertElementsAlmostEqual(out_0(k).e_phi_im,   ref_0.e_phi_im,   'absolute', 1e-12);
+    assertElementsAlmostEqual(real(out_0(k).e_theta), real(ref_0.e_theta), 'absolute', 1e-12);
+    assertElementsAlmostEqual(imag(out_0(k).e_theta), imag(ref_0.e_theta), 'absolute', 1e-12);
+    assertElementsAlmostEqual(real(out_0(k).e_phi),   real(ref_0.e_phi),   'absolute', 1e-12);
+    assertElementsAlmostEqual(imag(out_0(k).e_phi),   imag(ref_0.e_phi),   'absolute', 1e-12);
 
-    assertElementsAlmostEqual(out_1(k).e_theta_re, ref_1.e_theta_re, 'absolute', 1e-12);
-    assertElementsAlmostEqual(out_1(k).e_phi_re,   ref_1.e_phi_re,   'absolute', 1e-12);
+    assertElementsAlmostEqual(real(out_1(k).e_theta), real(ref_1.e_theta), 'absolute', 1e-12);
+    assertElementsAlmostEqual(real(out_1(k).e_phi),   real(ref_1.e_phi),   'absolute', 1e-12);
 
-    assertElementsAlmostEqual(out_2(k).e_theta_re, ref_2.e_theta_re, 'absolute', 1e-12);
-    assertElementsAlmostEqual(out_2(k).e_phi_re,   ref_2.e_phi_re,   'absolute', 1e-12);
+    assertElementsAlmostEqual(real(out_2(k).e_theta), real(ref_2.e_theta), 'absolute', 1e-12);
+    assertElementsAlmostEqual(real(out_2(k).e_phi),   real(ref_2.e_phi),   'absolute', 1e-12);
 end
 
 %% usage 3 and 4 in multi-freq mode map to 0 and 1, as in Python
@@ -261,7 +261,7 @@ out_mf = quadriga_lib.rotate_pattern(mf_multi3, [0; 0; pi/2], 0, [2,3]);
 
 for k = 1:2
     % Element 1 unrotated
-    tmp = out_mf(k).e_theta_re(:,:,1);
+    tmp = real(out_mf(k).e_theta(:,:,1));
     [~,ii] = max(tmp(:));
     [s0,s1] = ind2sub(size(tmp), ii);
     assertEqual(s0, 91);
@@ -269,7 +269,7 @@ for k = 1:2
 
     % Elements 2, 3 rotated
     for e = 2:3
-        tmp = out_mf(k).e_theta_re(:,:,e);
+        tmp = real(out_mf(k).e_theta(:,:,e));
         [~,ii] = max(tmp(:));
         [s0,s1] = ind2sub(size(tmp), ii);
         assertEqual(s0, 91);

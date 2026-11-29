@@ -61,7 +61,7 @@ static inline dtype qd_arrayant_grid_resolution(dtype res, dtype res_default, co
 // scaling by it keeps the power of double patterns with amplitudes above about 1e154 inside the double range (only
 // called when the unscaled power overflowed)
 template <typename dtype>
-static inline double qd_inverse_max_field(const dtype *a, const dtype *b, const dtype *c, const dtype *d, size_t n)
+static inline double qd_inverse_max_field(const dtype *a, const dtype *b, const dtype *c, const dtype *d, size_t n) // Split fields
 {
     double m = 0.0;
     for (size_t i = 0; i < n; ++i)
@@ -71,16 +71,29 @@ static inline double qd_inverse_max_field(const dtype *a, const dtype *b, const 
     }
     return 1.0 / m;
 }
+template <typename dtype>
+static inline double qd_inverse_max_field(const std::complex<dtype> *e_theta, const std::complex<dtype> *e_phi, size_t n)
+{
+    double m = 0.0;
+    for (size_t i = 0; i < n; ++i)
+    {
+        double x = std::max(std::max(std::abs((double)e_theta[i].real()), std::abs((double)e_theta[i].imag())),
+                            std::max(std::abs((double)e_phi[i].real()), std::abs((double)e_phi[i].imag())));
+        m = x > m ? x : m;
+    }
+    return 1.0 / m;
+}
 
 // Resolves the kernel selector 'use_kernel' of the arrayant interpolation functions to the kernel that runs: 1
 // (GENERIC) for 0 (auto) and 1, 2 (AVX2) for 2. Throws std::invalid_argument for other values, and for 2 when the
-// AVX2 kernel is not available (BUILD_WITH_AVX2 and the CPU check) or when a pattern cube has more than INT_MAX
-// values (int32 gather offsets of the AVX2 kernel); n_pattern_values: number of values of the largest pattern cube
+// AVX2 kernel is not available (BUILD_WITH_AVX2 and the CPU check) or when a pattern cube has more than INT_MAX / 2
+// samples (int32 gather offsets of the interleaved real and imaginary parts); n_pattern_values: number of samples of
+// the largest pattern cube
 static inline int qd_interpolate_pattern_kernel(int use_kernel, unsigned long long n_pattern_values)
 {
     const int kernel = qd_kernel_auto_avx2(use_kernel == 0 ? 1 : use_kernel); // Auto selects GENERIC
-    if (kernel == 2 && n_pattern_values > (unsigned long long)INT_MAX)
-        throw std::invalid_argument("AVX2 kernel requested, but the antenna pattern has more than INT_MAX samples.");
+    if (kernel == 2 && n_pattern_values > (unsigned long long)INT_MAX / 2ULL)
+        throw std::invalid_argument("AVX2 kernel requested, but the antenna pattern has more than INT_MAX / 2 samples.");
     return kernel;
 }
 
@@ -128,22 +141,18 @@ template <typename dtype>
 static inline bool qd_arrayant_cache_matches(const quadriga_lib::arrayant<dtype> &ant)
 {
     // Relaxed atomic loads: is_valid may mark the object in another thread at the same time
-    const dtype *p[9];
-    for (int i = 0; i < 9; ++i)
+    const void *p[6];
+    for (int i = 0; i < 6; ++i)
         p[i] = quadriga_lib::qd_arrayant_access::check_ptr(ant)[i].load(std::memory_order_relaxed);
-    return arma::size(ant.e_theta_im) == arma::size(ant.e_theta_re) &&
-           arma::size(ant.e_phi_re) == arma::size(ant.e_theta_re) &&
-           arma::size(ant.e_phi_im) == arma::size(ant.e_theta_re) &&
-           ant.azimuth_grid.n_elem == ant.e_theta_re.n_cols &&
-           ant.elevation_grid.n_elem == ant.e_theta_re.n_rows &&
-           (ant.element_pos.is_empty() || (ant.element_pos.n_rows == 3 && ant.element_pos.n_cols == ant.e_theta_re.n_slices)) &&
-           (ant.port_weights_re.is_empty() ? ant.port_weights_im.is_empty() : ant.port_weights_re.n_rows == ant.e_theta_re.n_slices) &&
-           (ant.port_weights_im.is_empty() || arma::size(ant.port_weights_im) == arma::size(ant.port_weights_re)) &&
-           p[0] != nullptr && p[1] != nullptr && p[2] != nullptr && p[3] != nullptr && p[4] != nullptr && p[5] != nullptr &&
-           p[0] == ant.e_theta_re.memptr() && p[1] == ant.e_theta_im.memptr() &&
-           p[2] == ant.e_phi_re.memptr() && p[3] == ant.e_phi_im.memptr() &&
-           p[4] == ant.azimuth_grid.memptr() && p[5] == ant.elevation_grid.memptr() &&
-           p[6] == ant.element_pos.memptr() && p[7] == ant.port_weights_re.memptr() && p[8] == ant.port_weights_im.memptr();
+    return arma::size(ant.e_phi) == arma::size(ant.e_theta) &&
+           ant.azimuth_grid.n_elem == ant.e_theta.n_cols &&
+           ant.elevation_grid.n_elem == ant.e_theta.n_rows &&
+           (ant.element_pos.is_empty() || (ant.element_pos.n_rows == 3 && ant.element_pos.n_cols == ant.e_theta.n_slices)) &&
+           (ant.port_weights.is_empty() || ant.port_weights.n_rows == ant.e_theta.n_slices) &&
+           p[0] != nullptr && p[1] != nullptr && p[2] != nullptr && p[3] != nullptr &&
+           p[0] == ant.e_theta.memptr() && p[1] == ant.e_phi.memptr() &&
+           p[2] == ant.azimuth_grid.memptr() && p[3] == ant.elevation_grid.memptr() &&
+           p[4] == ant.element_pos.memptr() && p[5] == ant.port_weights.memptr();
 }
 
 // Marks an arrayant as validated: sets the cache to the current data pointers (relaxed atomic stores, so threads that
@@ -151,10 +160,9 @@ static inline bool qd_arrayant_cache_matches(const quadriga_lib::arrayant<dtype>
 template <typename dtype>
 static inline void qd_arrayant_mark_valid(const quadriga_lib::arrayant<dtype> &ant)
 {
-    const dtype *p[9] = {ant.e_theta_re.memptr(), ant.e_theta_im.memptr(), ant.e_phi_re.memptr(), ant.e_phi_im.memptr(),
-                         ant.azimuth_grid.memptr(), ant.elevation_grid.memptr(), ant.element_pos.memptr(),
-                         ant.port_weights_re.memptr(), ant.port_weights_im.memptr()};
-    for (int i = 0; i < 9; ++i)
+    const void *p[6] = {ant.e_theta.memptr(), ant.e_phi.memptr(), ant.azimuth_grid.memptr(), ant.elevation_grid.memptr(),
+                        ant.element_pos.memptr(), ant.port_weights.memptr()};
+    for (int i = 0; i < 6; ++i)
         quadriga_lib::qd_arrayant_access::check_ptr(ant)[i].store(p[i], std::memory_order_relaxed);
 }
 
@@ -200,8 +208,8 @@ static inline void qd_check_alias_arrayant(const T *const (&out)[N], const char 
                                            const quadriga_lib::arrayant<dtype> &ant)
 {
     for (std::size_t i = 0; i < N; ++i)
-        qd_check_alias(out[i], name[i], &ant.e_theta_re, &ant.e_theta_im, &ant.e_phi_re, &ant.e_phi_im, &ant.azimuth_grid,
-                       &ant.elevation_grid, &ant.element_pos, &ant.port_weights_re, &ant.port_weights_im);
+        qd_check_alias(out[i], name[i], &ant.e_theta, &ant.e_phi, &ant.azimuth_grid, &ant.elevation_grid, &ant.element_pos,
+                       &ant.port_weights);
 }
 
 // is_valid of a vector with the per-entry check of qd_arrayant_is_valid_quick (read only)

@@ -411,34 +411,30 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
     bool apply_element_port_weights = different_output_size;
     for (const auto *arr : {&tx_array, &rx_array})
         for (const auto &a : *arr)
-            apply_element_port_weights = apply_element_port_weights || !qd_port_weights_is_identity(a.port_weights_re, a.port_weights_im);
+            apply_element_port_weights = apply_element_port_weights || !qd_port_weights_is_identity(a.port_weights);
 
     // Port weights of one array at an output frequency, interpolated between its bracket entries (SLERP per complex entry;
-    // empty port_weights_re = identity, empty port_weights_im = zero), and its column-normalized power for the delays
+    // empty = identity), and its column-normalized power for the delays
     auto interpolate_port_weights = [](const std::vector<quadriga_lib::arrayant<dtype>> &arr, arma::uword lo, arma::uword hi,
                                        dtype w, bool exact, arma::uword n_el, arma::uword n_pt,
                                        arma::Mat<dtype> &cpl_re, arma::Mat<dtype> &cpl_im, arma::Mat<dtype> &cpl_pwr)
     {
-        const arma::Mat<dtype> &re_lo = arr[lo].port_weights_re, &im_lo = arr[lo].port_weights_im;
-        if (exact)
+        // Split parts of an entry's port weights, the identity for an empty entry
+        auto split = [n_el, n_pt](const arma::Mat<std::complex<dtype>> &pw, arma::Mat<dtype> &re, arma::Mat<dtype> &im)
         {
-            if (re_lo.n_elem != 0)
-                cpl_re = re_lo;
+            if (pw.n_elem != 0)
+                qd_port_weights_split(pw, re, im);
             else
-                cpl_re.eye(n_el, n_pt);
-            if (im_lo.n_elem != 0)
-                cpl_im = im_lo;
-            else
-                cpl_im.zeros(n_el, n_pt);
-        }
+                re.eye(n_el, n_pt), im.zeros(n_el, n_pt);
+        };
+        if (exact)
+            split(arr[lo].port_weights, cpl_re, cpl_im);
         else
         {
-            const arma::Mat<dtype> &re_hi = arr[hi].port_weights_re, &im_hi = arr[hi].port_weights_im;
-            arma::Mat<dtype> eye;
-            if (re_lo.n_elem == 0 || re_hi.n_elem == 0)
-                eye.eye(n_el, n_pt);
-            qd_interpolate_complex_matrix(re_lo.n_elem != 0 ? re_lo : eye, im_lo, re_hi.n_elem != 0 ? re_hi : eye, im_hi,
-                                          w, cpl_re, cpl_im);
+            arma::Mat<dtype> re_lo, im_lo, re_hi, im_hi;
+            split(arr[lo].port_weights, re_lo, im_lo);
+            split(arr[hi].port_weights, re_hi, im_hi);
+            qd_interpolate_complex_matrix(re_lo, im_lo, re_hi, im_hi, w, cpl_re, cpl_im);
         }
         cpl_pwr.set_size(n_el, n_pt);
         qd_power_mat(n_el, n_pt, cpl_pwr.memptr(), true, cpl_re.memptr(), cpl_im.memptr());

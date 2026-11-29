@@ -208,7 +208,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_irs) · [Python](../pyt
   `[n_rx, n_tx, n_path_irs]`
 
 ### Notes:
-- **IRS port weights**: an `irs_array` without `port_weights_re` / `port_weights_im` gives an error here, unlike in the
+- **IRS port weights**: an `irs_array` without `port_weights` gives an error here, unlike in the
   other functions, where they mean identity; the IRS elements are not combined into ports
 - **Segments**: path lengths, LOS paths and the per-element geometry as in [get_channels_spherical](#get_channels_spherical); a segment
   without paths (all its path inputs empty) gives the outputs `[n_rx, n_tx, 0]`

@@ -225,12 +225,11 @@ static inline std::string qd_layout_diff_array(const quadriga_lib::arrayant<doub
         return a.n_elements() == b.n_elements() ? "" : "n_elements";
     if (!qd_layout_same_data(a.azimuth_grid, b.azimuth_grid, tol) || !qd_layout_same_data(a.elevation_grid, b.elevation_grid, tol))
         return "grid";
-    if (!qd_layout_same_data(a.e_theta_re, b.e_theta_re, tol) || !qd_layout_same_data(a.e_theta_im, b.e_theta_im, tol) ||
-        !qd_layout_same_data(a.e_phi_re, b.e_phi_re, tol) || !qd_layout_same_data(a.e_phi_im, b.e_phi_im, tol))
+    if (!qd_layout_same_data(a.e_theta, b.e_theta, tol) || !qd_layout_same_data(a.e_phi, b.e_phi, tol))
         return "pattern";
     if (!qd_layout_same_data(a.element_pos, b.element_pos, tol))
         return "element_pos";
-    if (!qd_layout_same_data(a.port_weights_re, b.port_weights_re, tol) || !qd_layout_same_data(a.port_weights_im, b.port_weights_im, tol))
+    if (!qd_layout_same_data(a.port_weights, b.port_weights, tol))
         return "port_weights";
     if (std::abs(a.center_freq - b.center_freq) > tol * std::abs(a.center_freq))
         return "center_freq";

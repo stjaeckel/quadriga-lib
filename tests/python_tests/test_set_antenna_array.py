@@ -63,7 +63,7 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(L2["tx"]["i_antenna"], [1, 1])  # 1-based, 0 = generic antenna
         npt.assert_array_equal(L2["rx"]["i_antenna"], [0, 0])
         self.assertEqual([len(a) for a in L2["antenna"]], [1])  # one array for all bands
-        npt.assert_array_equal(L2["antenna"][0][0]["e_theta_re"], ant["e_theta_re"])
+        npt.assert_array_equal(L2["antenna"][0][0]["e_theta"], ant["e_theta"])
         npt.assert_array_equal(L2["antenna"][0][0]["azimuth_grid"], ant["azimuth_grid"])
         self.assertEqual(L2["antenna_args"], [[]])  # an evaluated array without description
         self.assertEqual(L["antenna"], [])  # the input stays unchanged
@@ -75,8 +75,8 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(L3["tx"]["i_antenna"], [0, 0])
         L4 = quadriga_lib.layout.set_antenna_array(L, ant, center_freq=3.5e9)  # one band: the other is not set yet
         self.assertEqual(len(L4["antenna"][0]), 2)
-        self.assertEqual(L4["antenna"][0][0]["e_theta_re"].size, 0)  # band 0 is not evaluated
-        npt.assert_array_equal(L4["antenna"][0][1]["e_theta_re"], ant["e_theta_re"])
+        self.assertEqual(L4["antenna"][0][0]["e_theta"].size, 0)  # band 0 is not evaluated
+        npt.assert_array_equal(L4["antenna"][0][1]["e_theta"], ant["e_theta"])
         L4b = quadriga_lib.layout.set_antenna(L4, "dipole", rx=True)  # arrays and unset bands pass through unchanged
         self.assertTrue(same(L4b["antenna"][0], L4["antenna"][0]))
         L5 = quadriga_lib.layout.set_antenna_array(L, ant, rx=None, i_node=np.array([0, 1], dtype=np.uint8), center_freq=np.nan)
@@ -98,12 +98,12 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.set_antenna_array(L, ant, i_node=-1)
         with self.assertRaisesRegex(ValueError, "i_node"):  # C++: out of range
             quadriga_lib.layout.set_antenna_array(L, ant, i_node=2)
-        with self.assertRaisesRegex(ValueError, "Entry 'array' is not an arrayant dict: the key 'e_theta_re' is missing"):
+        with self.assertRaisesRegex(ValueError, "Entry 'array' is not an arrayant dict: the key 'e_theta' is missing"):
             quadriga_lib.layout.set_antenna_array(L, {})
-        bad = dict(ant, e_theta_re=ant["e_theta_re"][:, :, [0, 0]])
+        bad = dict(ant, e_theta=ant["e_theta"][:, :, [0, 0]])
         with self.assertRaisesRegex(ValueError, "Input 'array' is not valid"):  # C++
             quadriga_lib.layout.set_antenna_array(L, bad)
-        multi = dict(ant, e_theta_re=np.stack([ant["e_theta_re"]] * 2, axis=3))
+        multi = dict(ant, e_theta=np.stack([ant["e_theta"]] * 2, axis=3))
         with self.assertRaisesRegex(ValueError, "single-frequency"):  # a 4D array
             quadriga_lib.layout.set_antenna_array(L, multi)
 

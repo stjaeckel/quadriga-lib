@@ -61,7 +61,7 @@ assertEqual( size( Q1.antenna{1} ), [ 1, 1 ] );                                 
 Q2 = quadriga_lib.set_antenna( L, fn_q, struct( 'id', uint8( 2 ) ), true, 2 );
 assertEqual( Q2.rx.i_antenna, uint32( [ 0; 1 ] ) );
 assertEqual( Q2.antenna_args, { { [ 'qdant,', F, ',2' ] } } );
-assertEqual( Q2.antenna{1}.e_theta_re, r2.e_theta_re );
+assertEqual( Q2.antenna{1}.e_theta, r2.e_theta );
 Q3 = quadriga_lib.set_antenna( L, fn_q, struct( 'id', 2 ), false, [], 3.5e9 ); % one band: the other band is not set yet
 assertEqual( Q3.antenna_args, { { '2e9,,,'; [ '3.5e9,qdant,', F, ',2' ] } } );
 Q4 = quadriga_lib.set_antenna( L, fn_q, [], false, [], NaN, false );

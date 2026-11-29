@@ -30,7 +30,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 - Index base: 0-based unless the field is explicitly called "1-based" (which applies to `mtl_ind`, `fbs_ind`, `sbs_ind`, `point_ind`, `forward_ind`, `mesh_ind`, `i_antenna` and QDANT `id`).
 - Units: SI units, angles in radians, powers and gains linear. A value in dB, dBi or degrees carries the unit in its name (`threshold_dB`, `directivity_dBi`, `quantize_deg`); a value in the default unit carries no suffix. Other non-SI units keep their suffix, e.g. `speed_station_kmh`.
 - Coordinate system: GCS = right-handed Cartesian, meters. Euler angles are intrinsic Tait-Bryan in the order (bank=x, tilt=y, heading=z), applied as Rz·Ry·Rx, each a right-handed rotation; (bank, tilt, heading) are the angles (γ, β, α) of 3GPP TR 38.901, called (slant, downtilt, bearing) there, so that orientations from TR 38.901 are entered as published: a positive heading turns the x-axis (boresight) toward y, a positive tilt turns it down (the aviation pitch is -tilt), a positive bank turns the y-axis toward z.
-- Complex data: separate real and imaginary arrays (`_re` / `_im`), or interleaved along the rows where documented (e.g. `polmat`). Some functions also offer an optional `std::complex` output, which replaces the split pair (then left empty). The MATLAB / Octave and Python interfaces take and return one complex array instead of the pair, except for the arrayant fields.
+- Complex data: `std::complex` arrays for the arrayant fields (`e_theta`, `e_phi`, `port_weights`); elsewhere separate real and imaginary arrays (`_re` / `_im`), or interleaved along the rows where documented (e.g. `polmat`). Some functions also offer an optional `std::complex` output, which replaces the split pair (then left empty). The MATLAB / Octave and Python interfaces take and return one complex array instead of the pair.
 - Speed of light/sound: `299792458.0` m/s (EM), `343.0` m/s (acoustic; the one value the library uses for sound: the acoustic frequency mapping, acoustic wavelengths and `generate_speaker`).
 - Counts: `n_<thing>`, e.g. `n_path`, `n_snap`, `n_interact` (interaction points per path; mesh intersections per ray in the ray-tracing functions).
 - Limits: `max_<things>` / `min_<things>` limit a count, e.g. `max_interactions`, `max_paths`, `min_segments`; a limit on a value names the quantity, e.g. `max_path_length`.
@@ -68,9 +68,9 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 
 - Array: the whole `arrayant` object, an array of antenna or acoustic elements (an antenna array, a loudspeaker or a microphone array), with the radiation pattern (antennas) or directivity pattern (loudspeakers, microphones) of each element, the element positions and the port weights.
 - Element: one radiator or sensor (antenna element, loudspeaker driver, microphone capsule), with a pattern, a position and one row of the port weights.
-- Pattern: the direction-dependent field of an element, or of a port after `apply_port_weights`, sampled on an azimuth and elevation grid (`e_theta_re/im`, `e_phi_re/im`).
+- Pattern: the direction-dependent field of an element, or of a port after `apply_port_weights`, sampled on an azimuth and elevation grid (`e_theta`, `e_phi`).
 - Port: one column of the port weights; `apply_port_weights` turns ports into elements. `n_ports()` is the number of ports.
-- Port weights: the fixed complex feed network that maps the elements to the ports, `[n_elements, n_ports]` (`port_weights_re`, `port_weights_im`); empty means identity (one port per element). It is not the mutual coupling between elements.
+- Port weights: the fixed complex feed network that maps the elements to the ports, `[n_elements, n_ports]` (`port_weights`, complex); empty means identity (one port per element). It is not the mutual coupling between elements.
 
 **Antenna array generators (TR 38.901 tuples)**
 
@@ -272,9 +272,9 @@ positions and the port weights. The channel functions take it as transmit and re
 - **Grid**: azimuth $\phi$ in $[-\pi, \pi]$, measured from +x toward +y, and elevation $\theta$ in $[-\pi/2, \pi/2]$,
   measured from the x-y plane (TR 38.901 uses the zenith angle $90° - \theta$), both in rad and strictly increasing.
   Boresight is +x
-- **Pattern**: the direction-dependent far field of an element: $F_\theta$ (`e_theta_re/im`) along
+- **Pattern**: the direction-dependent far field of an element: $F_\theta$ (`e_theta`) along
   $\hat\theta = (\sin\theta\cos\phi, \sin\theta\sin\phi, -\cos\theta)$, the zenith-angle unit vector of TR 38.901, which
-  points toward decreasing elevation, and $F_\phi$ (`e_phi_re/im`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an
+  points toward decreasing elevation, and $F_\phi$ (`e_phi`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an
   antenna, $\lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ is the linear gain over an isotropic radiator
 - **Port**: one signal of the array, one column of the port weights
 - **Port weights**: the fixed complex feed network $w_{i,p}$ from element $i$ to port $p$, `[n_elements, n_ports]`. It
@@ -316,19 +316,16 @@ Not in: MATLAB, Python
 - In a multi-frequency vector all entries use the same form, either empty or given (see [is_valid](#is_valid))
 
 ### Attributes:
-| Attribute                         | Size                                   | Description                                                    |
-| --------------------------------- | -------------------------------------- | -------------------------------------------------------------- |
-| `arma::Cube<dtype> e_theta_re`    | `[n_elevation, n_azimuth, n_elements]` | e-theta (vertical) field, real part                            |
-| `arma::Cube<dtype> e_theta_im`    | `[n_elevation, n_azimuth, n_elements]` | e-theta (vertical) field, imaginary part                       |
-| `arma::Cube<dtype> e_phi_re`      | `[n_elevation, n_azimuth, n_elements]` | e-phi (horizontal) field, real part                            |
-| `arma::Cube<dtype> e_phi_im`      | `[n_elevation, n_azimuth, n_elements]` | e-phi (horizontal) field, imaginary part                       |
-| `arma::Col<dtype> azimuth_grid`   | `[n_azimuth]`                          | Azimuth angles in rad, in [-pi, pi], strictly increasing       |
-| `arma::Col<dtype> elevation_grid` | `[n_elevation]`                        | Elevation angles in rad, in [-pi/2, pi/2], strictly increasing |
-| `arma::Mat<dtype> element_pos`    | `[3, n_elements]` or empty             | Element positions relative to the phase center, in m           |
-| `arma::Mat<dtype> port_weights_re`    | `[n_elements, n_ports]` or empty       | Port weights, real part                                     |
-| `arma::Mat<dtype> port_weights_im`    | `[n_elements, n_ports]` or empty       | Port weights, imaginary part                                |
-| `dtype center_freq`          | scalar                                 | Center frequency in Hz; default 299792458                      |
-| `std::string name`                | string                                 | Name of the antenna array object                               |
+| Attribute                                     | Size                                   | Description                                                    |
+| --------------------------------------------- | -------------------------------------- | -------------------------------------------------------------- |
+| `arma::Cube<std::complex<dtype>> e_theta`     | `[n_elevation, n_azimuth, n_elements]` | e-theta (vertical) field                                       |
+| `arma::Cube<std::complex<dtype>> e_phi`       | `[n_elevation, n_azimuth, n_elements]` | e-phi (horizontal) field                                       |
+| `arma::Col<dtype> azimuth_grid`               | `[n_azimuth]`                          | Azimuth angles in rad, in [-pi, pi], strictly increasing       |
+| `arma::Col<dtype> elevation_grid`             | `[n_elevation]`                        | Elevation angles in rad, in [-pi/2, pi/2], strictly increasing |
+| `arma::Mat<dtype> element_pos`                | `[3, n_elements]` or empty             | Element positions relative to the phase center, in m           |
+| `arma::Mat<std::complex<dtype>> port_weights` | `[n_elements, n_ports]` or empty       | Port weights                                                   |
+| `dtype center_freq`                           | scalar                                 | Center frequency in Hz; default 299792458                      |
+| `std::string name`                            | string                                 | Name of the antenna array object                               |
 
 ### Member functions:
 | Function                                                  | Description                                                                                                                                                         |
@@ -338,7 +335,7 @@ Not in: MATLAB, Python
 | `.n_elements()`                                           | Number of antenna elements                                                                                                                                          |
 | `.n_ports()`                                              | Number of ports (columns of port weights)                                                                                                                        |
 | `.reset()`                                                | Empties all data; `center_freq` returns to its default, `name` is kept                                                                                              |
-| `.set_size(n_elevation, n_azimuth, n_elements, n_ports)` | Resizes all members (`arma::uword` sizes); no-op if they match; after a resize `element_pos` is zero, `port_weights_re` identity, `port_weights_im` zero, field data undefined |
+| `.set_size(n_elevation, n_azimuth, n_elements, n_ports)` | Resizes all members (`arma::uword` sizes); no-op if they match; after a resize `element_pos` is zero, `port_weights` identity, field data undefined |
 | `.is_valid()`                                             | `std::string`: empty if the object is valid, else an error message                                                                                                  |
 
 ### Notes:
@@ -705,8 +702,8 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   `[0.15, 0.07, 0]` with X, Y > 0 and Z = 0, `3GPP-CPE` `[0, 0.2, 0.2]` with X = 0 and Y, Z >= 0
 - **`locations`** *(optional)* — TR location labels (`3GPP-UT` 1 to 8, `3GPP-CPE` 1 to 9), not 0-based indices; any
   order, repeats allowed; default all
-- **`pattern`** *(optional)* — Element to use instead of the default element: its field patterns (`e_theta_re`,
-  `e_theta_im`, `e_phi_re`, `e_phi_im` with their grids) are copied to every element position; its `element_pos`, port
+- **`pattern`** *(optional)* — Element to use instead of the default element: its field patterns (`e_theta`,
+  `e_phi` with their grids) are copied to every element position; its `element_pos`, port
   weights and `center_freq` are not used, the generator sets them; a one-element pattern gets the polarizations of
   `pol`, one with several elements is a polarization set used as given and needs `pol` [1, 1]; empty (no elements): the
   element of the type; for `3GPP-UT`, a `pattern` on an irregular grid is first resampled to a regular one
@@ -773,7 +770,7 @@ Generate a parametric frequency-dependent loudspeaker directivity model
 
 Also in: [MATLAB](quadriga_lib_api_mex.md#generate_speaker) · [Python](quadriga_lib_api_python.md#generate_speaker)
 
-- Creates one [arrayant](#arrayant) per frequency with a single element at the origin. Its real-valued pattern in `e_theta_re` is
+- Creates one [arrayant](#arrayant) per frequency with a single element at the origin. Its real-valued pattern in `e_theta` is
   the product of the driver directivity, the enclosure radiation and the bandpass frequency response; a negative value
   is a 180° phase inversion (piston side lobes, dipole rear)
 - Multi-driver systems (e.g. two-way) are built by calling this function per driver and combining the results with
@@ -1003,7 +1000,7 @@ Not in: MATLAB, Python
 - Each entry gets the full check of its `is_valid` member, which marks a passing entry as validated. It is then compared
   with the first entry: size and values of the angle grids, number of elements, element positions, size of the port
   weights
-- All entries must use the same form for `element_pos`, `port_weights_re` and `port_weights_im`: all empty or all given;
+- All entries must use the same form for `element_pos` and `port_weights`: all empty or all given;
   a mix of empty members and explicit zeros or identity is rejected
 - Pattern data, `center_freq` and port weight values are not compared, since they vary with frequency
 
@@ -1202,7 +1199,7 @@ void quadriga_lib::rotate_pattern(
   3GPP TR 38.901; `[3, 1]` or `[1, 3]`
 - **`usage`** *(optional)* — Rotation mode; vector form: 0 to 2, where 0 and 1 act as 3 and 4. In the single form, modes
   0 and 1 adjust the sampling grid of non-uniformly sampled patterns, which needs all elements: a subset in `i_element`
-  then throws. Element positions turn in all modes except 2. For scalar acoustic fields (pressure in `e_theta_re` only),
+  then throws. Element positions turn in all modes except 2. For scalar acoustic fields (pressure in the real part of `e_theta` only),
   use 1 to avoid spurious polarization effects:
    | Mode | Pattern | Polarization | Grid adjustment |
    | ---- | ------- | ------------ | --------------- |

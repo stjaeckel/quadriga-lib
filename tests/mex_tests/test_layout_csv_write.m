@@ -52,7 +52,7 @@ quadriga_lib.layout_csv_write( fn_tx, fn_rx, Lq );
 assertTrue( exist( fn_q, 'file' ) == 2 );
 Lb = quadriga_lib.layout_csv_read( fn_tx, fn_rx );
 assertEqual( Lb.rx.i_antenna, uint32( [ 0; 3 ] ) );
-assertEqual( Lb.antenna{3}.e_theta_re, ant.e_theta_re );
+assertEqual( Lb.antenna{3}.e_theta, ant.e_theta );
 quadriga_lib.layout_csv_write( fn_tx, fn_rx, L );                               % no longer referenced: removed
 assertTrue( exist( fn_q, 'file' ) == 0 );
 

@@ -37,8 +37,8 @@ assertElementsAlmostEqual( directivity, [1.760964, 1.760964; 1.760964, 1.760964]
 %% Errors
 
 % Split mode (the arrayant fields as separate inputs) is not supported
-A = ant.e_theta_re; B = ant.e_theta_im; C = ant.e_phi_re;
-D = ant.e_phi_im; E = ant.azimuth_grid; F = ant.elevation_grid;
+A = real(ant.e_theta); B = imag(ant.e_theta); C = real(ant.e_phi);
+D = imag(ant.e_phi); E = ant.azimuth_grid; F = ant.elevation_grid;
 try
     directivity = quadriga_lib.calc_directivity( A, B, C, D, E, F );
     error('moxunit:exceptionNotRaised', 'Expected an error!');

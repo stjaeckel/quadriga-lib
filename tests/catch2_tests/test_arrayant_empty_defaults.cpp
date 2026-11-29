@@ -2,7 +2,7 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// An empty element_pos stands for zeros, an empty port_weights_re for identity and an empty port_weights_im for zeros. Every
+// An empty element_pos stands for zeros, and an empty port_weights for identity. Every
 // function that takes an arrayant must give the same result for the empty members as for the explicit values.
 
 #include <catch2/catch_test_macros.hpp>
@@ -16,8 +16,8 @@
 #include <string>
 #include <vector>
 
-// Three-element arrayant on a 30 degree grid with distinct, deterministic patterns; element_pos, port_weights_re and
-// port_weights_im filled with zeros, identity and zeros
+// Three-element arrayant on a 30 degree grid with distinct, deterministic patterns; element_pos and port_weights
+// filled with zeros and identity
 static quadriga_lib::arrayant<double> filled_arrayant(double center_freq = 3.0e9)
 {
     const double d2r = arma::datum::pi / 180.0;
@@ -26,28 +26,25 @@ static quadriga_lib::arrayant<double> filled_arrayant(double center_freq = 3.0e9
     a.azimuth_grid = arma::regspace<arma::vec>(-180.0, 30.0, 180.0) * d2r;
     a.elevation_grid = arma::regspace<arma::vec>(-90.0, 30.0, 90.0) * d2r;
     const arma::uword n_el = a.elevation_grid.n_elem, n_az = a.azimuth_grid.n_elem, n = 3;
-    a.e_theta_re.set_size(n_el, n_az, n), a.e_theta_im.set_size(n_el, n_az, n);
-    a.e_phi_re.set_size(n_el, n_az, n), a.e_phi_im.set_size(n_el, n_az, n);
+    a.e_theta.set_size(n_el, n_az, n);
+    a.e_phi.set_size(n_el, n_az, n);
     for (arma::uword s = 0; s < n; ++s)
         for (arma::uword j = 0; j < n_az; ++j)
             for (arma::uword i = 0; i < n_el; ++i)
             {
                 const double az = a.azimuth_grid(j), el = a.elevation_grid(i), k = double(s + 1);
-                a.e_theta_re(i, j, s) = std::cos(el) * (1.0 + 0.5 * std::cos(az - k));
-                a.e_theta_im(i, j, s) = 0.3 * std::sin(k * az) * std::cos(el);
-                a.e_phi_re(i, j, s) = 0.2 * k * std::sin(el + az);
-                a.e_phi_im(i, j, s) = 0.1 * std::cos(k * el);
+                a.e_theta(i, j, s) = std::complex<double>(std::cos(el) * (1.0 + 0.5 * std::cos(az - k)), 0.3 * std::sin(k * az) * std::cos(el));
+                a.e_phi(i, j, s) = std::complex<double>(0.2 * k * std::sin(el + az), 0.1 * std::cos(k * el));
             }
     a.element_pos.zeros(3, n);
-    a.port_weights_re.eye(n, n);
-    a.port_weights_im.zeros(n, n);
+    a.port_weights.eye(n, n);
     a.center_freq = center_freq;
     return a;
 }
 
 static quadriga_lib::arrayant<double> emptied(quadriga_lib::arrayant<double> a)
 {
-    a.element_pos.reset(), a.port_weights_re.reset(), a.port_weights_im.reset();
+    a.element_pos.reset(), a.port_weights.reset();
     return a;
 }
 
@@ -58,11 +55,11 @@ static arma::mat pos_of(const quadriga_lib::arrayant<double> &a)
 }
 static arma::mat cpl_re_of(const quadriga_lib::arrayant<double> &a)
 {
-    return a.port_weights_re.empty() ? arma::mat(a.n_elements(), a.n_elements(), arma::fill::eye) : a.port_weights_re;
+    return a.port_weights.empty() ? arma::mat(a.n_elements(), a.n_elements(), arma::fill::eye) : arma::real(a.port_weights);
 }
 static arma::mat cpl_im_of(const quadriga_lib::arrayant<double> &a)
 {
-    return a.port_weights_im.empty() ? arma::mat(a.n_elements(), a.n_ports(), arma::fill::zeros) : a.port_weights_im;
+    return a.port_weights.empty() ? arma::mat(a.n_elements(), a.n_ports(), arma::fill::zeros) : arma::imag(a.port_weights);
 }
 
 static void check_same(const quadriga_lib::arrayant<double> &a, const quadriga_lib::arrayant<double> &b)
@@ -71,10 +68,10 @@ static void check_same(const quadriga_lib::arrayant<double> &a, const quadriga_l
     CHECK(b.is_valid().empty());
     CHECK(arma::approx_equal(a.azimuth_grid, b.azimuth_grid, "absdiff", 1e-14));
     CHECK(arma::approx_equal(a.elevation_grid, b.elevation_grid, "absdiff", 1e-14));
-    CHECK(arma::approx_equal(a.e_theta_re, b.e_theta_re, "absdiff", 1e-12));
-    CHECK(arma::approx_equal(a.e_theta_im, b.e_theta_im, "absdiff", 1e-12));
-    CHECK(arma::approx_equal(a.e_phi_re, b.e_phi_re, "absdiff", 1e-12));
-    CHECK(arma::approx_equal(a.e_phi_im, b.e_phi_im, "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::real(a.e_theta), arma::real(b.e_theta), "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::imag(a.e_theta), arma::imag(b.e_theta), "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::real(a.e_phi), arma::real(b.e_phi), "absdiff", 1e-12));
+    CHECK(arma::approx_equal(arma::imag(a.e_phi), arma::imag(b.e_phi), "absdiff", 1e-12));
     CHECK(arma::approx_equal(pos_of(a), pos_of(b), "absdiff", 1e-12));
     CHECK(arma::approx_equal(cpl_re_of(a), cpl_re_of(b), "absdiff", 1e-14));
     CHECK(arma::approx_equal(cpl_im_of(a), cpl_im_of(b), "absdiff", 1e-14));
@@ -129,16 +126,10 @@ TEST_CASE("Arrayant functions - Empty element_pos and coupling equal zeros and i
         quadriga_lib::copy_element(e, 1, {0, 4});
         check_same(f, e);
         CHECK(arma::size(e.element_pos) == arma::size(3, 5));
-        CHECK(arma::size(e.port_weights_re) == arma::size(5, 5));
-        CHECK(arma::size(e.port_weights_im) == arma::size(5, 5));
+        CHECK(arma::size(arma::real(e.port_weights)) == arma::size(5, 5));
+        CHECK(arma::size(arma::imag(e.port_weights)) == arma::size(5, 5));
         CHECK(e.n_ports() == 5);
-        e.element_pos(1, 4) = 0.5, e.port_weights_re(4, 4) = 0.7; // Editing a new element works
-
-        // Coupling given, port_weights_im empty: the new elements get their own port
-        f = F, e = F, e.port_weights_im.reset();
-        quadriga_lib::copy_element(f, 2, {3});
-        quadriga_lib::copy_element(e, 2, {3});
-        check_same(f, e);
+        e.element_pos(1, 4) = 0.5, e.port_weights(4, 4) = 0.7; // Editing a new element works
 
         // Not growing: empty members stay empty
         f = F, e = E;
@@ -146,14 +137,14 @@ TEST_CASE("Arrayant functions - Empty element_pos and coupling equal zeros and i
         quadriga_lib::copy_element(e, 0, {1, 2});
         check_same(f, e);
         CHECK(e.element_pos.empty());
-        CHECK(e.port_weights_re.empty());
+        CHECK(e.port_weights.empty());
     }
 
     SECTION("trim_pattern")
     {
         auto f = F, e = E;
-        f.e_theta_re.cols(0, 3).zeros(), f.e_theta_im.cols(0, 3).zeros(), f.e_phi_re.cols(0, 3).zeros(), f.e_phi_im.cols(0, 3).zeros();
-        e.e_theta_re = f.e_theta_re, e.e_theta_im = f.e_theta_im, e.e_phi_re = f.e_phi_re, e.e_phi_im = f.e_phi_im;
+        f.e_theta.cols(0, 3).zeros(), f.e_phi.cols(0, 3).zeros();
+        e.e_theta = f.e_theta, e.e_phi = f.e_phi;
         quadriga_lib::trim_pattern(f);
         quadriga_lib::trim_pattern(e);
         CHECK(f.n_azimuth() < F.n_azimuth());
@@ -295,16 +286,15 @@ TEST_CASE("Channel functions - Empty element_pos and coupling equal zeros and id
     auto F = filled_arrayant();
     F.element_pos = {{0.0, 0.05, -0.05}, {0.1, -0.1, 0.0}, {0.0, 0.02, 0.0}}; // Positions stay given
     auto E = F;
-    E.port_weights_re.reset(), E.port_weights_im.reset();
+    E.port_weights.reset();
 
     // Array with two ports: element 0 and the phased sum of elements 1 and 2
     auto C = F;
-    C.port_weights_re = {{1.0, 0.0}, {0.0, 0.6}, {0.0, 0.5}};
-    C.port_weights_im = {{0.0, 0.0}, {0.0, 0.3}, {0.0, -0.2}};
+    C.port_weights = arma::cx_mat(arma::mat({{1.0, 0.0}, {0.0, 0.6}, {0.0, 0.5}}), arma::mat({{0.0, 0.0}, {0.0, 0.3}, {0.0, -0.2}}));
 
     // Positions only: empty vs zeros
     auto P0 = filled_arrayant(), PE = emptied(filled_arrayant());
-    PE.port_weights_re = P0.port_weights_re, PE.port_weights_im = P0.port_weights_im;
+    PE.port_weights = P0.port_weights;
 
     const arma::mat fbs = {{10.0, 5.0}, {0.0, 8.0}, {1.0, 2.0}};
     const arma::vec gain = {1.0, 0.25}, len = {20.0, 22.0};

@@ -145,13 +145,10 @@ static quadriga_lib::arrayant<dtype> qd_arrayant_grid(double res_in, arma::uword
     ant.name = name;
     ant.azimuth_grid = arma::linspace<arma::Col<dtype>>(-pi, pi, no_az);
     ant.elevation_grid = arma::linspace<arma::Col<dtype>>(-pih, pih, no_el);
-    ant.e_theta_re.zeros(no_el, no_az, n_elements);
-    ant.e_theta_im.zeros(no_el, no_az, n_elements);
-    ant.e_phi_re.zeros(no_el, no_az, n_elements);
-    ant.e_phi_im.zeros(no_el, no_az, n_elements);
+    ant.e_theta.zeros(no_el, no_az, n_elements);
+    ant.e_phi.zeros(no_el, no_az, n_elements);
     ant.element_pos.zeros(3, n_elements);
-    ant.port_weights_re.eye(n_elements, n_elements);
-    ant.port_weights_im.zeros(n_elements, n_elements);
+    ant.port_weights.eye(n_elements, n_elements);
     return ant;
 }
 
@@ -160,7 +157,7 @@ template <typename dtype>
 static quadriga_lib::arrayant<dtype> qd_generate_arrayant_omni(double res)
 {
     auto ant = qd_arrayant_grid<dtype>(res, 1, "omni");
-    ant.e_theta_re.ones();
+    ant.e_theta.ones();
     qd_arrayant_mark_valid(ant);
     return ant;
 }
@@ -170,8 +167,8 @@ template <typename dtype>
 static quadriga_lib::arrayant<dtype> qd_generate_arrayant_xpol(double res)
 {
     auto ant = qd_arrayant_grid<dtype>(res, 2, "xpol");
-    ant.e_theta_re.slice(0).ones();
-    ant.e_phi_re.slice(1).ones();
+    ant.e_theta.slice(0).ones();
+    ant.e_phi.slice(1).ones();
     qd_arrayant_mark_valid(ant);
     return ant;
 }
@@ -181,7 +178,7 @@ template <typename dtype>
 static quadriga_lib::arrayant<dtype> qd_generate_arrayant_dipole(double res)
 {
     auto ant = qd_arrayant_grid<dtype>(res, 1, "dipole");
-    ant.e_theta_re.slice(0) = arma::repmat(arma::cos(dtype(0.999999) * ant.elevation_grid) * dtype(std::sqrt(1.499961)), 1, ant.n_azimuth());
+    ant.e_theta.slice(0).set_real(arma::repmat(arma::cos(dtype(0.999999) * ant.elevation_grid) * dtype(std::sqrt(1.499961)), 1, ant.n_azimuth()));
     qd_arrayant_mark_valid(ant);
     return ant;
 }
@@ -194,7 +191,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_half_wave_dipole(doubl
     // cos(pi/2 sin(el)) / cos(el), written without the cancellation of cos(pi/2 sin(el)) next to the poles
     const arma::Col<dtype> c = arma::cos(ant.elevation_grid), s = arma::abs(arma::sin(ant.elevation_grid));
     const arma::Col<dtype> f = arma::sin(dtype(arma::datum::pi / 2.0) * arma::square(c) / (dtype(1.0) + s)) / c * dtype(1.280968208215292);
-    ant.e_theta_re.slice(0) = arma::repmat(f, 1, ant.n_azimuth());
+    ant.e_theta.slice(0).set_real(arma::repmat(f, 1, ant.n_azimuth()));
     qd_arrayant_mark_valid(ant);
     return ant;
 }
@@ -258,7 +255,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_custom(double az_3dB_i
     D = arma::pow(cos_theta, a);
 
     // Combined pattern
-    dtype *ptr = ant.e_theta_re.memptr();
+    std::complex<dtype> *ptr = ant.e_theta.memptr(); // Real-valued pattern
     for (dtype *col = C.begin(); col != C.end(); ++col)
         for (dtype *row = D.begin(); row != D.end(); ++row)
             *ptr++ = std::sqrt(rear_gain_lin + (one - rear_gain_lin) * *row * *col);
@@ -268,9 +265,9 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_custom(double az_3dB_i
     // Normalize to gain
     const arma::Col<dtype> directivity_dBi = quadriga_lib::calc_directivity(ant);
     dtype directivity = dtype(std::pow(10.0, 0.1 * double(directivity_dBi[0])));
-    dtype p_max = ant.e_theta_re.max();
+    dtype p_max = arma::real(ant.e_theta.slice(0)).max();
     p_max *= p_max;
-    ant.e_theta_re *= std::sqrt(directivity / p_max);
+    ant.e_theta *= std::sqrt(directivity / p_max);
 
     return ant;
 }
@@ -282,7 +279,7 @@ static quadriga_lib::arrayant<dtype> qd_tr38901_element(const double *par, doubl
 {
     quadriga_lib::arrayant<dtype> ant = qd_arrayant_grid<dtype>(res, 1, "3gpp");
     const double rad2deg = 180.0 / arma::datum::pi, G_max = std::isnan(par[4]) ? 0.0 : par[4];
-    dtype *ptr = ant.e_theta_re.memptr();
+    std::complex<dtype> *ptr = ant.e_theta.memptr(); // Real-valued pattern
     for (const dtype az : ant.azimuth_grid)
     {
         const double h = double(az) * rad2deg / par[0], A_H = std::min(12.0 * h * h, par[3]);
@@ -295,8 +292,8 @@ static quadriga_lib::arrayant<dtype> qd_tr38901_element(const double *par, doubl
     if (std::isnan(par[4]))
     {
         const double directivity = std::pow(10.0, 0.1 * double(quadriga_lib::calc_directivity(ant)[0]));
-        const double p_max = double(ant.e_theta_re.max());
-        ant.e_theta_re *= dtype(std::sqrt(directivity) / p_max);
+        const double p_max = double(arma::real(ant.e_theta.slice(0)).max());
+        ant.e_theta *= dtype(std::sqrt(directivity) / p_max);
     }
     qd_arrayant_mark_valid(ant);
     return ant;
@@ -325,19 +322,17 @@ static void qd_apply_polarization(quadriga_lib::arrayant<dtype> &ant, unsigned p
     const double s = std::sqrt(0.5);
     const double cos_zeta[2] = {pol == 3 ? s : 1.0, pol == 3 ? s : 0.0}, sin_zeta[2] = {pol == 3 ? s : 0.0, pol == 3 ? -s : 1.0};
     const arma::uword n_val = ant.n_elevation() * ant.n_azimuth();
-    const dtype *t_re = ant.e_theta_re.memptr(), *t_im = ant.e_theta_im.memptr(), *p_re = ant.e_phi_re.memptr(), *p_im = ant.e_phi_im.memptr();
+    const std::complex<dtype> *t = ant.e_theta.memptr(), *p = ant.e_phi.memptr();
     arma::vec a(n_val); // sqrt(A')
     for (arma::uword k = 0; k < n_val; ++k)
-        a[k] = std::sqrt(double(t_re[k]) * double(t_re[k]) + double(t_im[k]) * double(t_im[k]) +
-                         double(p_re[k]) * double(p_re[k]) + double(p_im[k]) * double(p_im[k]));
+        a[k] = std::sqrt(double(t[k].real()) * double(t[k].real()) + double(t[k].imag()) * double(t[k].imag()) +
+                         double(p[k].real()) * double(p[k].real()) + double(p[k].imag()) * double(p[k].imag()));
     for (arma::uword i = 0; i < n_el; ++i)
     {
-        dtype *tr = ant.e_theta_re.slice_memptr(i), *pr = ant.e_phi_re.slice_memptr(i);
+        std::complex<dtype> *tr = ant.e_theta.slice_memptr(i), *pr = ant.e_phi.slice_memptr(i);
         for (arma::uword k = 0; k < n_val; ++k)
             tr[k] = dtype(a[k] * cos_zeta[i]), pr[k] = dtype(a[k] * sin_zeta[i]);
     }
-    ant.e_theta_im.zeros();
-    ant.e_phi_im.zeros();
 }
 
 // The polarization set of an array type: the TR element of 'par' ('tr_element') or the omni element on the grid of
@@ -369,7 +364,7 @@ static quadriga_lib::arrayant<dtype> qd_polarized_element(bool tr_element, const
     }
     if (elem.n_elements() == 1) // Only the field patterns are used
     {
-        elem.element_pos.zeros(3, 1), elem.port_weights_re.ones(1, 1), elem.port_weights_im.zeros(1, 1);
+        elem.element_pos.zeros(3, 1), elem.port_weights.ones(1, 1);
         qd_apply_polarization(elem, pol, model);
     }
     return elem;
@@ -394,16 +389,13 @@ static quadriga_lib::arrayant<dtype> qd_arrayant_panel(const quadriga_lib::array
     ant.center_freq = dtype(center_freq);
     ant.azimuth_grid = elem.azimuth_grid;
     ant.elevation_grid = elem.elevation_grid;
-    ant.e_theta_re.set_size(elem.n_elevation(), elem.n_azimuth(), n_out);
-    ant.e_theta_im.set_size(elem.n_elevation(), elem.n_azimuth(), n_out);
-    ant.e_phi_re.set_size(elem.n_elevation(), elem.n_azimuth(), n_out);
-    ant.e_phi_im.set_size(elem.n_elevation(), elem.n_azimuth(), n_out);
+    ant.e_theta.set_size(elem.n_elevation(), elem.n_azimuth(), n_out);
+    ant.e_phi.set_size(elem.n_elevation(), elem.n_azimuth(), n_out);
     ant.element_pos.zeros(3, n_out);
     if (combine)
-        ant.port_weights_re.eye(n_port, n_port);
+        ant.port_weights.eye(n_port, n_port);
     else
-        ant.port_weights_re.zeros(n_el, n_port);
-    ant.port_weights_im.zeros(ant.port_weights_re.n_rows, n_port);
+        ant.port_weights.zeros(n_el, n_port);
 
     arma::uword e = 0;
     for (arma::uword ng = 0; ng < q.Ng; ++ng)
@@ -434,13 +426,11 @@ static quadriga_lib::arrayant<dtype> qd_arrayant_panel(const quadriga_lib::array
                     for (arma::uword p = 0; p < P; ++p)
                     {
                         const arma::uword i = combine ? j0 + p : e++;
-                        std::memcpy(ant.e_theta_re.slice_memptr(i), src.e_theta_re.slice_memptr(p), n_val * sizeof(dtype));
-                        std::memcpy(ant.e_theta_im.slice_memptr(i), src.e_theta_im.slice_memptr(p), n_val * sizeof(dtype));
-                        std::memcpy(ant.e_phi_re.slice_memptr(i), src.e_phi_re.slice_memptr(p), n_val * sizeof(dtype));
-                        std::memcpy(ant.e_phi_im.slice_memptr(i), src.e_phi_im.slice_memptr(p), n_val * sizeof(dtype));
+                        std::memcpy(ant.e_theta.slice_memptr(i), src.e_theta.slice_memptr(p), n_val * sizeof(std::complex<dtype>));
+                        std::memcpy(ant.e_phi.slice_memptr(i), src.e_phi.slice_memptr(p), n_val * sizeof(std::complex<dtype>));
                         ant.element_pos(1, i) = dtype((combine ? yc : y) * lambda), ant.element_pos(2, i) = dtype((combine ? zc : z) * lambda);
                         if (!combine)
-                            ant.port_weights_re(i, j0 + p) = dtype(w_abs * std::cos(phase)), ant.port_weights_im(i, j0 + p) = dtype(w_abs * std::sin(phase));
+                            ant.port_weights(i, j0 + p) = std::complex<dtype>(dtype(w_abs * std::cos(phase)), dtype(w_abs * std::sin(phase)));
                     }
                 }
         }
@@ -584,13 +574,12 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
     quadriga_lib::arrayant<dtype> ant = qd_arrayant_panel(pattern, center_freq, q1, false);
 
     arma::uword n_elements = ant.n_elements();
-    arma::Mat<dtype> cpl_eye = ant.port_weights_re;
-    arma::Mat<dtype> cpl_zero = ant.port_weights_im;
+    const arma::Mat<std::complex<dtype>> cpl_eye = ant.port_weights;
 
     auto probe = qd_generate_arrayant_omni<dtype>(30.0);
 
     // Phase shifters
-    arma::Mat<dtype> cpl_re, cpl_im;
+    arma::Mat<std::complex<dtype>> cpl;
 
     // Get MRT weights
     const arma::Col<dtype> path_gain = {1.0};
@@ -624,8 +613,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
                 test_angles(1, i_beam) += search_direction(1, i_beam);
 
         // Calculate the coefficients for each beam
-        ant.port_weights_re = cpl_eye;
-        ant.port_weights_im = cpl_zero;
+        ant.port_weights = cpl_eye;
         for (arma::uword i_beam = 0; i_beam < n_beams; ++i_beam)
         {
             arma::Col<dtype> aod = {test_angles(0, i_beam)};
@@ -653,8 +641,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
         // Calculate phase shifts
         if (separate_beams)
         {
-            ant.port_weights_re.set_size(n_elements, n_beams);
-            ant.port_weights_im.set_size(n_elements, n_beams);
+            ant.port_weights.set_size(n_elements, n_beams);
             for (arma::uword i_beam = 0; i_beam < n_beams; ++i_beam)
                 for (arma::uword i_elem = 0; i_elem < n_elements; ++i_elem)
                 {
@@ -666,14 +653,12 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
                     else
                         w = std::complex<dtype>(dtype(1.0), dtype(0.0));
 
-                    ant.port_weights_re(i_elem, i_beam) = w.real();
-                    ant.port_weights_im(i_elem, i_beam) = -w.imag(); // Use conjugate
+                    ant.port_weights(i_elem, i_beam) = std::conj(w);
                 }
         }
         else // Combine the coefficients into a single beam
         {
-            ant.port_weights_re.set_size(n_elements, 1);
-            ant.port_weights_im.set_size(n_elements, 1);
+            ant.port_weights.set_size(n_elements, 1);
             for (arma::uword i_elem = 0; i_elem < n_elements; ++i_elem)
             {
                 std::complex<double> w(0.0, 0.0); // Sum over the beams in double precision
@@ -686,8 +671,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
                 else
                     w = std::complex<double>(1.0, 0.0);
 
-                ant.port_weights_re[i_elem] = dtype(w.real());
-                ant.port_weights_im[i_elem] = dtype(-w.imag()); // Use conjugate
+                ant.port_weights[i_elem] = std::complex<dtype>(dtype(w.real()), dtype(-w.imag())); // Use conjugate
             }
         }
 
@@ -718,8 +702,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
                 gain[i_beam] = gain_new;
                 angles(0, i_beam) = test_angles(0, i_beam);
                 angles(1, i_beam) = test_angles(1, i_beam);
-                cpl_re = ant.port_weights_re;
-                cpl_im = ant.port_weights_im;
+                cpl = ant.port_weights;
             }
             else // Discard new angles, change search direction and step size
             {
@@ -733,14 +716,13 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
 
     // Polarized array: the weights of a beam apply to every polarization; ports with the polarization fastest
     qd_apply_polarization(pattern, q.pol, q.model);
-    const arma::uword P = pattern.n_elements(), n_out = cpl_re.n_cols;
+    const arma::uword P = pattern.n_elements(), n_out = cpl.n_cols;
     ant = qd_arrayant_panel(pattern, center_freq, q, false);
-    ant.port_weights_re.zeros(P * n_elements, P * n_out);
-    ant.port_weights_im.zeros(P * n_elements, P * n_out);
+    ant.port_weights.zeros(P * n_elements, P * n_out);
     for (arma::uword o = 0; o < n_out; ++o)
         for (arma::uword i = 0; i < n_elements; ++i)
             for (arma::uword p = 0; p < P; ++p)
-                ant.port_weights_re(p + P * i, p + P * o) = cpl_re(i, o), ant.port_weights_im(p + P * i, p + P * o) = cpl_im(i, o);
+                ant.port_weights(p + P * i, p + P * o) = cpl(i, o);
     ant.name = "multibeam";
     qd_arrayant_mark_valid(ant);
 
@@ -837,8 +819,8 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   `[0.15, 0.07, 0]` with X, Y > 0 and Z = 0, `3GPP-CPE` `[0, 0.2, 0.2]` with X = 0 and Y, Z >= 0
 - **`locations`** *(optional)* — TR location labels (`3GPP-UT` 1 to 8, `3GPP-CPE` 1 to 9), not 0-based indices; any
   order, repeats allowed; default all
-- **`pattern`** *(optional)* — Element to use instead of the default element: its field patterns (`e_theta_re`,
-  `e_theta_im`, `e_phi_re`, `e_phi_im` with their grids) are copied to every element position; its `element_pos`, port
+- **`pattern`** *(optional)* — Element to use instead of the default element: its field patterns (`e_theta`,
+  `e_phi` with their grids) are copied to every element position; its `element_pos`, port
   weights and `center_freq` are not used, the generator sets them; a one-element pattern gets the polarizations of
   `pol`, one with several elements is a polarization set used as given and needs `pol` [1, 1]; empty (no elements): the
   element of the type; for `3GPP-UT`, a `pattern` on an irregular grid is first resampled to a regular one

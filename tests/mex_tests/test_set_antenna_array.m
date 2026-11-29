@@ -22,7 +22,7 @@ assertEqual( L2.tx.i_antenna, uint32( [ 1; 1 ] ) );                             
 assertEqual( L2.rx.i_antenna, uint32( [ 0; 0 ] ) );
 assertEqual( size( L2.antenna ), [ 1, 1 ] );
 assertEqual( size( L2.antenna{1} ), [ 1, 1 ] );                                 % one array for all bands
-assertEqual( L2.antenna{1}.e_theta_re, ant.e_theta_re );
+assertEqual( L2.antenna{1}.e_theta, ant.e_theta );
 assertEqual( L2.antenna{1}.azimuth_grid, ant.azimuth_grid );
 assertEqual( L2.antenna_args, { cell( 0, 1 ) } );                               % no line: an evaluated array without description
 assertTrue( isempty( L.antenna ) );                                             % the input stays unchanged
@@ -35,8 +35,8 @@ L4 = quadriga_lib.set_antenna_array( L, ant, false, [], 3.5e9 );               %
 assertEqual( L4.center_freq, [ 2e9; 3.5e9 ] );
 assertEqual( L4.tx.i_antenna, uint32( [ 1; 1 ] ) );
 assertEqual( size( L4.antenna{1} ), [ 1, 2 ] );
-assertEqual( numel( L4.antenna{1}(2).e_theta_re ), numel( ant.e_theta_re ) );
-assertTrue( isempty( L4.antenna{1}(1).e_theta_re ) );                          % band 1 is not evaluated
+assertEqual( numel( L4.antenna{1}(2).e_theta ), numel( ant.e_theta ) );
+assertTrue( isempty( L4.antenna{1}(1).e_theta ) );                          % band 1 is not evaluated
 L4b = quadriga_lib.set_antenna( L4, 'dipole', [], true );                       % the Tx arrays pass through C++ unchanged, also the band that is not evaluated
 assertTrue( isequaln( L4b.antenna{1}, L4.antenna{1} ) );
 
@@ -58,7 +58,7 @@ assert_throws( @() quadriga_lib.set_antenna_array( L, [ ant, ant ] ), 'Input ''a
 assert_throws( @() quadriga_lib.set_antenna_array( L, ant, false, 0 ), 'Entries in ''i_node'' cannot be 0 (1-based index).' );
 assert_throws( @() quadriga_lib.set_antenna_array( L, ant, false, 3 ), 'Input ''i_node'' has an index outside the nodes of the Tx side.' );   % C++
 bad = ant;
-bad.e_theta_re = bad.e_theta_re(:, :, [ 1, 1 ]);
+bad.e_theta = bad.e_theta(:, :, [ 1, 1 ]);
 assert_throws( @() quadriga_lib.set_antenna_array( L, bad ), 'Input ''array'' is not valid' );                                  % C++
 
 end

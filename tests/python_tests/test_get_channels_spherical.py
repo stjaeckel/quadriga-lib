@@ -55,13 +55,10 @@ class TestGetChannelsSpherical(unittest.TestCase):
     def test_minimal(self):
         ant = omni()
         ant = arrayant.copy_element(ant, 0, 1)
-        ant['e_theta_re'][:, :, 1] = 2.0
-        ant['e_theta_im'][:, :, 1] = 0.0
-        ant['e_phi_re'][:, :, 1] = 0.0
-        ant['e_phi_im'][:, :, 1] = 0.0
+        ant['e_theta'][:, :, 1] = 2.0
+        ant['e_phi'][:, :, 1] = 0.0
         ant['element_pos'] = np.array([[0, 0], [1, -1], [0, 0]], order='F')
-        ant['port_weights_re'] = np.eye(2, order='F')
-        ant['port_weights_im'] = np.zeros((2, 2), order='F')
+        ant['port_weights'] = np.eye(2, order='F')
 
         fbs_pos = np.array([[10, 0], [0, 10], [1, 11]], order='F')
         path_gain = np.array([1.0, 0.25])
@@ -186,10 +183,9 @@ class TestGetChannelsSpherical(unittest.TestCase):
     def test_tx_rotation_bank(self):
         ant = omni()
         ant = arrayant.copy_element(ant, 0, 1)
-        ant['e_theta_re'][:, :, 1] = 2.0
+        ant['e_theta'][:, :, 1] = 2.0
         ant['element_pos'] = np.array([[0, 0], [15, -15], [0, 0]], order='F')
-        ant['port_weights_re'] = np.eye(2, order='F')
-        ant['port_weights_im'] = np.zeros((2, 2), order='F')
+        ant['port_weights'] = np.eye(2, order='F')
         probe = xpol()
 
         fbs_pos = np.array([[10.0], [0.0], [1.0]], order='F')
@@ -303,8 +299,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
         ant = arrayant.copy_element(ant, 0, 1)
         ant = arrayant.copy_element(ant, 0, 2)
         ant['element_pos'] = np.array([[0, 0, 0], [1, 0, -1], [0, 0, 0]], order='F')
-        ant['port_weights_re'] = np.eye(3, order='F')
-        ant['port_weights_im'] = np.zeros((3, 3), order='F')
+        ant['port_weights'] = np.eye(3, order='F')
 
         fbs_pos = np.array([[10.0], [0.0], [1.0]], order='F')
         path_gain = np.array([1.0])
@@ -332,8 +327,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
         ant = arrayant.copy_element(ant, 0, 2)
         ant['element_pos'] = np.array([[0, 0, 0], [1, 0, -1], [0, 0, 0]], order='F')
         # All elements summed into one port
-        ant['port_weights_re'] = np.ones((3, 1), order='F') * 2.0
-        ant['port_weights_im'] = np.zeros((3, 1), order='F')
+        ant['port_weights'] = np.ones((3, 1), order='F') * 2.0
 
         fbs_pos = np.array([[10.0], [0.0], [1.0]], order='F')
         path_gain = np.array([1.0])
@@ -661,14 +655,12 @@ class TestGetChannelsSpherical(unittest.TestCase):
         tx = arrayant.copy_element(tx, 0, 1)
         tx = arrayant.copy_element(tx, 0, 2)
         tx['element_pos'] = np.array([[0, 0, 0], [0.5, 0.0, -0.5], [0, 0, 0]], order='F')
-        tx['port_weights_re'] = np.eye(3, order='F')
-        tx['port_weights_im'] = np.zeros((3, 3), order='F')
+        tx['port_weights'] = np.eye(3, order='F')
 
         rx = omni()
         rx = arrayant.copy_element(rx, 0, 1)
         rx['element_pos'] = np.array([[0, 0], [0.5, -0.5], [0, 0]], order='F')
-        rx['port_weights_re'] = np.eye(2, order='F')
-        rx['port_weights_im'] = np.zeros((2, 2), order='F')
+        rx['port_weights'] = np.eye(2, order='F')
 
         n_path = 4
         fbs_pos = np.zeros((3, n_path), order='F')
@@ -697,8 +689,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
         tx = omni()
         tx = arrayant.copy_element(tx, 0, 1)
         tx['element_pos'] = np.array([[0, 0], [0.5, -0.5], [0, 0]], order='F')
-        tx['port_weights_re'] = np.eye(2, order='F')
-        tx['port_weights_im'] = np.zeros((2, 2), order='F')
+        tx['port_weights'] = np.eye(2, order='F')
         rx = omni()
 
         fbs_pos = np.array([[50.0], [0.0], [0.0]], order='F')
@@ -882,28 +873,10 @@ class TestGetChannelsSpherical(unittest.TestCase):
                 ant, ant, [0, 0, 1, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length,
                 M)
 
-    def test_error_port_weights_im_without_re(self):
-        ant = omni()
-        ant = arrayant.copy_element(ant, 0, 1)
-        ant['port_weights_im'] = np.zeros((2, 2), order='F')
-        ant.pop('port_weights_re', None)
-
-        fbs_pos = np.zeros((3, 2), order='F'); fbs_pos[0, :] = [10, 0]; fbs_pos[1, 1] = 10
-        path_gain = np.array([1.0, 0.25])
-        path_length = np.zeros(2)
-        M = make_M(2)
-
-        with self.assertRaises(ValueError) as ctx:
-            channel.spherical(
-                ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-                2997924580.0, use_absolute_delays=True)
-        self.assertIn("Imaginary part of port weights", str(ctx.exception))
-
     def test_no_port_weights_keys_accepted(self):
         ant = omni()
         ant = arrayant.copy_element(ant, 0, 1)
-        ant.pop('port_weights_re', None)
-        ant.pop('port_weights_im', None)
+        ant.pop('port_weights', None)
         ant.pop('element_pos', None)
 
         fbs_pos = np.zeros((3, 2), order='F'); fbs_pos[0, :] = [10, 0]; fbs_pos[1, 1] = 10
@@ -915,7 +888,6 @@ class TestGetChannelsSpherical(unittest.TestCase):
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
             2997924580.0, use_absolute_delays=True))
         self.assertEqual(len(result), 3)
-
 
     # ---- Input memory layouts: F-contiguous float64 inputs are aliased, all ----
     # other inputs are copied; the results must be identical in every case
@@ -985,7 +957,6 @@ class TestGetChannelsSpherical(unittest.TestCase):
         for snap, snap_copy in zip(snaps, snaps_copy):
             for x, y in zip(snap, snap_copy):
                 npt.assert_array_equal(x, y)
-
 
     def test_error_position_with_6_elements(self):
         """A (3, 2) position has 6 elements and is rejected, not truncated."""

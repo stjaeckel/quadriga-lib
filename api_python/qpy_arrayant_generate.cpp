@@ -95,7 +95,7 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
 - **`locations`** — TR location labels (`3GPP-UT` 1 to 8, `3GPP-CPE` 1 to 9), not array indices; any order, repeats
   allowed; `(n,)` of int; default: `None` (all)
 - **`pattern`** — Element dict (keys as the output) to use instead of the default element: its field patterns
-  (`e_theta_re`, `e_theta_im`, `e_phi_re`, `e_phi_im` with their grids) are copied to every element position; its
+  (`e_theta`, `e_phi` with their grids) are copied to every element position; its
   `element_pos`, port weights and `center_freq` are not used, the generator sets them; a one-element pattern gets the
   polarizations of `pol`, one with several elements is a polarization set used as given and needs `pol` `[1, 1]`; for
   `3GPP-UT`, a pattern on an irregular grid is first resampled to a regular one; default: `None` or an empty dict (the
@@ -106,19 +106,16 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
 ## Output:
 - **`ant`** — Arrayant dict; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·Mg·Ng` ports (`ula`, `3GPP`); with
   `apply_weights`, one element per port. Keys:<br><br>
-   | Key               | Description                                               | Shape                                  |
-   | ----------------- | --------------------------------------------------------- | -------------------------------------- |
-   | `e_theta_re`      | e-theta field component, real part                        | `(n_elevation, n_azimuth, n_elements)` |
-   | `e_theta_im`      | e-theta field component, imaginary part                   | `(n_elevation, n_azimuth, n_elements)` |
-   | `e_phi_re`        | e-phi field component, real part                          | `(n_elevation, n_azimuth, n_elements)` |
-   | `e_phi_im`        | e-phi field component, imaginary part                     | `(n_elevation, n_azimuth, n_elements)` |
-   | `azimuth_grid`    | Azimuth angles in rad, -π to π, strictly increasing       | `(n_azimuth,)`                         |
-   | `elevation_grid`  | Elevation angles in rad, -π/2 to π/2, strictly increasing | `(n_elevation,)`                       |
-   | `element_pos`     | Element (x,y,z) positions in meters                       | `(3, n_elements)`                      |
-   | `port_weights_re` | Port weights, real part                                   | `(n_elements, n_ports)`                |
-   | `port_weights_im` | Port weights, imaginary part                              | `(n_elements, n_ports)`                |
-   | `center_freq`     | Center frequency in Hz; inputs accept `(1,)`              | scalar                                 |
-   | `name`            | Name of the antenna array object                          | str                                    |
+   | Key              | Description                                               | Shape                                  |
+   | ---------------- | --------------------------------------------------------- | -------------------------------------- |
+   | `e_theta`        | e-theta field component, complex                          | `(n_elevation, n_azimuth, n_elements)` |
+   | `e_phi`          | e-phi field component, complex                            | `(n_elevation, n_azimuth, n_elements)` |
+   | `azimuth_grid`   | Azimuth angles in rad, -π to π, strictly increasing       | `(n_azimuth,)`                         |
+   | `elevation_grid` | Elevation angles in rad, -π/2 to π/2, strictly increasing | `(n_elevation,)`                       |
+   | `element_pos`    | Element (x,y,z) positions in meters                       | `(3, n_elements)`                      |
+   | `port_weights`   | Port weights, complex                                     | `(n_elements, n_ports)`                |
+   | `center_freq`    | Center frequency in Hz; inputs accept `(1,)`              | scalar                                 |
+   | `name`           | Name of the antenna array object                          | str                                    |
 
 ## Notes:
 - **Element tuple** (`3GPP`, `3GPP-UT`, `3GPP-CPE`): entries left off at the end or set to NaN take their default, where
@@ -213,7 +210,7 @@ py::dict generate_antenna(const std::string &type,
 Generate a parametric frequency-dependent loudspeaker directivity model
 
 - Creates a multi-frequency arrayant with a single element at the origin, one frequency entry per value of
-  `center_freq`. Its real-valued pattern in `e_theta_re` is the product of the driver directivity, the enclosure
+  `center_freq`. Its real-valued pattern in `e_theta` is the product of the driver directivity, the enclosure
   radiation and the bandpass frequency response; a negative value is a 180° phase inversion (piston side lobes, dipole
   rear)
 - Multi-driver systems (e.g. two-way) are built by calling this function per driver and combining the results with

@@ -40,8 +40,7 @@ static quadriga_lib::arrayant<T> pattern(fz::input &in, bool &use)
     else if (mode >= 2)
     {
         arma::uword n_el = in.size(6), n_az = in.size(8), n_e = in.size(3);
-        p.e_theta_re = in.cube<T>(n_el, n_az, n_e), p.e_theta_im = in.cube<T>(n_el, n_az, n_e);
-        p.e_phi_re = in.cube<T>(n_el, n_az, n_e), p.e_phi_im = in.cube<T>(n_el, n_az, n_e);
+        p.e_theta = in.cx_cube<T>(n_el, n_az, n_e), p.e_phi = in.cx_cube<T>(n_el, n_az, n_e);
         if (mode == 2)
         {
             p.azimuth_grid = arma::linspace<arma::Col<T>>(T(-3.14159265), T(3.14159265), n_az);
@@ -52,7 +51,7 @@ static quadriga_lib::arrayant<T> pattern(fz::input &in, bool &use)
         if (in.ConsumeBool())
             p.element_pos = in.mat<T>(in.size(4), in.size(4));
         if (in.ConsumeBool())
-            p.port_weights_re = in.mat<T>(in.size(4), in.size(4)), p.port_weights_im = in.mat<T>(in.size(4), in.size(4));
+            p.port_weights = in.cx_mat<T>(in.size(4), in.size(4));
     }
     return p;
 }

@@ -8,49 +8,49 @@ function test_copy_element
 %% Single frequency: in-place copy (overwrite existing element)
 ant = quadriga_lib.generate_antenna('xpol');  % 2 elements: V-pol and H-pol
 % Sanity: input elements actually differ
-assert( ~isequal(ant.e_theta_re(:,:,1), ant.e_theta_re(:,:,2)) || ...
-        ~isequal(ant.e_phi_re(:,:,1),   ant.e_phi_re(:,:,2)) );
+assert( ~isequal(real(ant.e_theta(:,:,1)), real(ant.e_theta(:,:,2))) || ...
+        ~isequal(real(ant.e_phi(:,:,1)),   real(ant.e_phi(:,:,2))) );
 
 ant_out = quadriga_lib.copy_element(ant, 1, 2);
-assert( size(ant_out.e_theta_re, 3) == 2 );  % unchanged element count
-assertElementsAlmostEqual( ant_out.e_theta_re(:,:,1), ant_out.e_theta_re(:,:,2), 'absolute', 1e-12 );
-assertElementsAlmostEqual( ant_out.e_theta_im(:,:,1), ant_out.e_theta_im(:,:,2), 'absolute', 1e-12 );
-assertElementsAlmostEqual( ant_out.e_phi_re(:,:,1),   ant_out.e_phi_re(:,:,2),   'absolute', 1e-12 );
-assertElementsAlmostEqual( ant_out.e_phi_im(:,:,1),   ant_out.e_phi_im(:,:,2),   'absolute', 1e-12 );
+assert( size(real(ant_out.e_theta), 3) == 2 );  % unchanged element count
+assertElementsAlmostEqual( real(ant_out.e_theta(:,:,1)), real(ant_out.e_theta(:,:,2)), 'absolute', 1e-12 );
+assertElementsAlmostEqual( imag(ant_out.e_theta(:,:,1)), imag(ant_out.e_theta(:,:,2)), 'absolute', 1e-12 );
+assertElementsAlmostEqual( real(ant_out.e_phi(:,:,1)),   real(ant_out.e_phi(:,:,2)),   'absolute', 1e-12 );
+assertElementsAlmostEqual( imag(ant_out.e_phi(:,:,1)),   imag(ant_out.e_phi(:,:,2)),   'absolute', 1e-12 );
 
 %% Single frequency: resize via copy to a new slot
 ant_out = quadriga_lib.copy_element(ant, 1, 3);
-assert( size(ant_out.e_theta_re, 3) == 3 );
-assertElementsAlmostEqual( ant_out.e_theta_re(:,:,1), ant_out.e_theta_re(:,:,3), 'absolute', 1e-12 );
-assertElementsAlmostEqual( ant_out.e_phi_re(:,:,1),   ant_out.e_phi_re(:,:,3),   'absolute', 1e-12 );
+assert( size(real(ant_out.e_theta), 3) == 3 );
+assertElementsAlmostEqual( real(ant_out.e_theta(:,:,1)), real(ant_out.e_theta(:,:,3)), 'absolute', 1e-12 );
+assertElementsAlmostEqual( real(ant_out.e_phi(:,:,1)),   real(ant_out.e_phi(:,:,3)),   'absolute', 1e-12 );
 % Element 2 untouched
-assertElementsAlmostEqual( ant_out.e_theta_re(:,:,2), ant.e_theta_re(:,:,2), 'absolute', 1e-12 );
-assertElementsAlmostEqual( ant_out.e_phi_re(:,:,2),   ant.e_phi_re(:,:,2),   'absolute', 1e-12 );
+assertElementsAlmostEqual( real(ant_out.e_theta(:,:,2)), real(ant.e_theta(:,:,2)), 'absolute', 1e-12 );
+assertElementsAlmostEqual( real(ant_out.e_phi(:,:,2)),   real(ant.e_phi(:,:,2)),   'absolute', 1e-12 );
 % Coupling extended; new diagonal entry = 1, new off-diagonals = 0
-assert( all(size(ant_out.port_weights_re) == [3, 3]) );
-assert( all(size(ant_out.port_weights_im) == [3, 3]) );
-assertElementsAlmostEqual( ant_out.port_weights_re(3,3), 1.0, 'absolute', 1e-12 );
-assertElementsAlmostEqual( ant_out.port_weights_re(1,3), 0.0, 'absolute', 1e-12 );
-assertElementsAlmostEqual( ant_out.port_weights_re(3,1), 0.0, 'absolute', 1e-12 );
-assertElementsAlmostEqual( ant_out.port_weights_im(3,3), 0.0, 'absolute', 1e-12 );
+assert( all(size(real(ant_out.port_weights)) == [3, 3]) );
+assert( all(size(imag(ant_out.port_weights)) == [3, 3]) );
+assertElementsAlmostEqual( real(ant_out.port_weights(3,3)), 1.0, 'absolute', 1e-12 );
+assertElementsAlmostEqual( real(ant_out.port_weights(1,3)), 0.0, 'absolute', 1e-12 );
+assertElementsAlmostEqual( real(ant_out.port_weights(3,1)), 0.0, 'absolute', 1e-12 );
+assertElementsAlmostEqual( imag(ant_out.port_weights(3,3)), 0.0, 'absolute', 1e-12 );
 % element_pos extended to 3 columns
 assert( size(ant_out.element_pos, 2) == 3 );
 
 %% Single frequency: copy one source to multiple destinations (vector dest)
 ant_out = quadriga_lib.copy_element(ant, 1, [3, 4]);
-assert( size(ant_out.e_theta_re, 3) == 4 );
-assertElementsAlmostEqual( ant_out.e_theta_re(:,:,1), ant_out.e_theta_re(:,:,3), 'absolute', 1e-12 );
-assertElementsAlmostEqual( ant_out.e_theta_re(:,:,1), ant_out.e_theta_re(:,:,4), 'absolute', 1e-12 );
+assert( size(real(ant_out.e_theta), 3) == 4 );
+assertElementsAlmostEqual( real(ant_out.e_theta(:,:,1)), real(ant_out.e_theta(:,:,3)), 'absolute', 1e-12 );
+assertElementsAlmostEqual( real(ant_out.e_theta(:,:,1)), real(ant_out.e_theta(:,:,4)), 'absolute', 1e-12 );
 % Element 2 untouched
-assertElementsAlmostEqual( ant_out.e_theta_re(:,:,2), ant.e_theta_re(:,:,2), 'absolute', 1e-12 );
+assertElementsAlmostEqual( real(ant_out.e_theta(:,:,2)), real(ant.e_theta(:,:,2)), 'absolute', 1e-12 );
 
 %% Single frequency: pairwise (source vector + dest vector, equal length)
 ant_out = quadriga_lib.copy_element(ant, [1, 2], [3, 4]);
-assert( size(ant_out.e_theta_re, 3) == 4 );
-assertElementsAlmostEqual( ant_out.e_theta_re(:,:,1), ant_out.e_theta_re(:,:,3), 'absolute', 1e-12 );
-assertElementsAlmostEqual( ant_out.e_phi_re(:,:,1),   ant_out.e_phi_re(:,:,3),   'absolute', 1e-12 );
-assertElementsAlmostEqual( ant_out.e_theta_re(:,:,2), ant_out.e_theta_re(:,:,4), 'absolute', 1e-12 );
-assertElementsAlmostEqual( ant_out.e_phi_re(:,:,2),   ant_out.e_phi_re(:,:,4),   'absolute', 1e-12 );
+assert( size(real(ant_out.e_theta), 3) == 4 );
+assertElementsAlmostEqual( real(ant_out.e_theta(:,:,1)), real(ant_out.e_theta(:,:,3)), 'absolute', 1e-12 );
+assertElementsAlmostEqual( real(ant_out.e_phi(:,:,1)),   real(ant_out.e_phi(:,:,3)),   'absolute', 1e-12 );
+assertElementsAlmostEqual( real(ant_out.e_theta(:,:,2)), real(ant_out.e_theta(:,:,4)), 'absolute', 1e-12 );
+assertElementsAlmostEqual( real(ant_out.e_phi(:,:,2)),   real(ant_out.e_phi(:,:,4)),   'absolute', 1e-12 );
 
 %% Existing element_pos preserved on resize
 ant_p = ant;
@@ -65,28 +65,28 @@ ant_mf = [ant, ant];
 ant_mf_out = quadriga_lib.copy_element(ant_mf, 1, 3);
 assert( numel(ant_mf_out) == 2 );
 for k = 1:2
-    assert( size(ant_mf_out(k).e_theta_re, 3) == 3 );
-    assertElementsAlmostEqual( ant_mf_out(k).e_theta_re(:,:,1), ant_mf_out(k).e_theta_re(:,:,3), 'absolute', 1e-12 );
-    assertElementsAlmostEqual( ant_mf_out(k).e_phi_re(:,:,1),   ant_mf_out(k).e_phi_re(:,:,3),   'absolute', 1e-12 );
-    assertElementsAlmostEqual( ant_mf_out(k).port_weights_re(3,3), 1.0, 'absolute', 1e-12 );
+    assert( size(real(ant_mf_out(k).e_theta), 3) == 3 );
+    assertElementsAlmostEqual( real(ant_mf_out(k).e_theta(:,:,1)), real(ant_mf_out(k).e_theta(:,:,3)), 'absolute', 1e-12 );
+    assertElementsAlmostEqual( real(ant_mf_out(k).e_phi(:,:,1)),   real(ant_mf_out(k).e_phi(:,:,3)),   'absolute', 1e-12 );
+    assertElementsAlmostEqual( real(ant_mf_out(k).port_weights(3,3)), 1.0, 'absolute', 1e-12 );
 end
 
 %% Multi-frequency: copy one source to multiple destinations
 ant_mf_out = quadriga_lib.copy_element(ant_mf, 1, [3, 4]);
 assert( numel(ant_mf_out) == 2 );
 for k = 1:2
-    assert( size(ant_mf_out(k).e_theta_re, 3) == 4 );
-    assertElementsAlmostEqual( ant_mf_out(k).e_theta_re(:,:,1), ant_mf_out(k).e_theta_re(:,:,3), 'absolute', 1e-12 );
-    assertElementsAlmostEqual( ant_mf_out(k).e_theta_re(:,:,1), ant_mf_out(k).e_theta_re(:,:,4), 'absolute', 1e-12 );
+    assert( size(real(ant_mf_out(k).e_theta), 3) == 4 );
+    assertElementsAlmostEqual( real(ant_mf_out(k).e_theta(:,:,1)), real(ant_mf_out(k).e_theta(:,:,3)), 'absolute', 1e-12 );
+    assertElementsAlmostEqual( real(ant_mf_out(k).e_theta(:,:,1)), real(ant_mf_out(k).e_theta(:,:,4)), 'absolute', 1e-12 );
 end
 
 %% Multi-frequency: pairwise
 ant_mf_out = quadriga_lib.copy_element(ant_mf, [1, 2], [3, 4]);
 assert( numel(ant_mf_out) == 2 );
 for k = 1:2
-    assert( size(ant_mf_out(k).e_theta_re, 3) == 4 );
-    assertElementsAlmostEqual( ant_mf_out(k).e_theta_re(:,:,1), ant_mf_out(k).e_theta_re(:,:,3), 'absolute', 1e-12 );
-    assertElementsAlmostEqual( ant_mf_out(k).e_theta_re(:,:,2), ant_mf_out(k).e_theta_re(:,:,4), 'absolute', 1e-12 );
+    assert( size(real(ant_mf_out(k).e_theta), 3) == 4 );
+    assertElementsAlmostEqual( real(ant_mf_out(k).e_theta(:,:,1)), real(ant_mf_out(k).e_theta(:,:,3)), 'absolute', 1e-12 );
+    assertElementsAlmostEqual( real(ant_mf_out(k).e_theta(:,:,2)), real(ant_mf_out(k).e_theta(:,:,4)), 'absolute', 1e-12 );
 end
 
 %% Multi-frequency with distinct entries: each modified independently
@@ -96,11 +96,11 @@ ant_mf_diff = [ant_a, ant_b];
 ant_mf_out = quadriga_lib.copy_element(ant_mf_diff, 1, 2);
 assert( numel(ant_mf_out) == 2 );
 for k = 1:2
-    assert( size(ant_mf_out(k).e_theta_re, 3) == 2 );
-    assertElementsAlmostEqual( ant_mf_out(k).e_theta_re(:,:,1), ant_mf_out(k).e_theta_re(:,:,2), 'absolute', 1e-12 );
+    assert( size(real(ant_mf_out(k).e_theta), 3) == 2 );
+    assertElementsAlmostEqual( real(ant_mf_out(k).e_theta(:,:,1)), real(ant_mf_out(k).e_theta(:,:,2)), 'absolute', 1e-12 );
 end
 % Entries still differ from each other (source patterns were different)
-assert( ~isequal(ant_mf_out(1).e_theta_re(:,:,1), ant_mf_out(2).e_theta_re(:,:,1)) );
+assert( ~isequal(real(ant_mf_out(1).e_theta(:,:,1)), real(ant_mf_out(2).e_theta(:,:,1))) );
 
 %% Errors
 
@@ -206,12 +206,11 @@ end
 % Empty element_pos / coupling fields give zeros / identity in the output (no growth)
 ant_e = quadriga_lib.generate_antenna('xpol');
 ant_e.element_pos = [];
-ant_e.port_weights_re = [];
-ant_e.port_weights_im = [];
+ant_e.port_weights = [];
 ant_out = quadriga_lib.copy_element(ant_e, 1, 2);
 assertElementsAlmostEqual( ant_out.element_pos, zeros(3, 2), 'absolute', 0 );
-assertElementsAlmostEqual( ant_out.port_weights_re, eye(2), 'absolute', 0 );
-assertElementsAlmostEqual( ant_out.port_weights_im, zeros(2, 2), 'absolute', 0 );
+assertElementsAlmostEqual( real(ant_out.port_weights), eye(2), 'absolute', 0 );
+assertElementsAlmostEqual( imag(ant_out.port_weights), zeros(2, 2), 'absolute', 0 );
 
 % Source index out of bound (only 2 elements in ant)
 try

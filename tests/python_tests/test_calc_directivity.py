@@ -21,10 +21,8 @@ import quadriga_lib
 def _stack_multi_freq(ant, n_freq):
     """Build a multi-frequency arrayant dict by stacking the pattern fields along a new 4th axis."""
     return {
-        'e_theta_re':     np.stack([ant['e_theta_re']] * n_freq, axis=-1),
-        'e_theta_im':     np.stack([ant['e_theta_im']] * n_freq, axis=-1),
-        'e_phi_re':       np.stack([ant['e_phi_re']]   * n_freq, axis=-1),
-        'e_phi_im':       np.stack([ant['e_phi_im']]   * n_freq, axis=-1),
+        'e_theta':        np.stack([ant['e_theta']] * n_freq, axis=-1),
+        'e_phi':          np.stack([ant['e_phi']]   * n_freq, axis=-1),
         'azimuth_grid':   ant['azimuth_grid'],
         'elevation_grid': ant['elevation_grid'],
     }
@@ -129,7 +127,7 @@ class test_calc_directivity(unittest.TestCase):
     def test_error_missing_field(self):
         # arrayant dict missing a required pattern field
         ant = quadriga_lib.arrayant.generate_antenna('dipole')
-        ant_bad = {k: v for k, v in ant.items() if k != 'e_theta_re'}
+        ant_bad = {k: v for k, v in ant.items() if k != 'e_theta'}
         with self.assertRaises(Exception):
             quadriga_lib.arrayant.calc_directivity(ant_bad)
 

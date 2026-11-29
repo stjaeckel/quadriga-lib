@@ -29,13 +29,10 @@ class test_case(unittest.TestCase):
 
         ant = { 'azimuth_grid': np.array([-1.5, 0, 1.5, 2]) * np.pi/2,
                 'elevation_grid': np.array([-0.9, 0, 0.9]) * np.pi/2,
-                'e_theta_re': np.reshape(np.arange(1, 13), (3, -1)) / 2,
-                'e_theta_im': -np.reshape(np.arange(1, 13), (3, -1)) * 0.002,
-                'e_phi_re': -np.reshape(np.arange(1, 13), (3, -1)),
-                'e_phi_im': -np.reshape(np.arange(1, 13), (3, -1)) * 0.001, 
+                'e_theta': np.reshape(np.arange(1, 13), (3, -1)) / 2 - 1j * np.reshape(np.arange(1, 13), (3, -1)) * 0.002,
+                'e_phi': -np.reshape(np.arange(1, 13), (3, -1)) - 1j * np.reshape(np.arange(1, 13), (3, -1)) * 0.001,
                 'element_pos': np.array([1, 2, 4]),
-                'port_weights_re': 1,
-                'port_weights_im': 0.1,
+                'port_weights': 1 + 0.1j,
                 'center_freq': 2e9,
                 'name': 'name' }
         
@@ -45,13 +42,13 @@ class test_case(unittest.TestCase):
         data, _ = arrayant.qdant_read('test_py.qdant')
         npt.assert_almost_equal(data["azimuth_grid"], ant["azimuth_grid"], decimal=6)
         npt.assert_almost_equal(data["elevation_grid"], ant["elevation_grid"], decimal=6)
-        npt.assert_almost_equal(data["e_theta_re"][:,:,0], ant["e_theta_re"], decimal=4)
-        npt.assert_almost_equal(data["e_theta_im"][:,:,0], ant["e_theta_im"], decimal=4)
-        npt.assert_almost_equal(data["e_phi_re"][:,:,0], ant["e_phi_re"], decimal=4)
-        npt.assert_almost_equal(data["e_phi_im"][:,:,0], ant["e_phi_im"], decimal=4)
+        npt.assert_almost_equal(data["e_theta"].real[:,:,0], ant["e_theta"].real, decimal=4)
+        npt.assert_almost_equal(data["e_theta"].imag[:,:,0], ant["e_theta"].imag, decimal=4)
+        npt.assert_almost_equal(data["e_phi"].real[:,:,0], ant["e_phi"].real, decimal=4)
+        npt.assert_almost_equal(data["e_phi"].imag[:,:,0], ant["e_phi"].imag, decimal=4)
         npt.assert_almost_equal(data["element_pos"][:,0], ant["element_pos"], decimal=6)
-        npt.assert_almost_equal(data["port_weights_re"], ant["port_weights_re"], decimal=4)
-        npt.assert_almost_equal(data["port_weights_im"], ant["port_weights_im"], decimal=4)
+        npt.assert_almost_equal(data["port_weights"].real, ant["port_weights"].real, decimal=4)
+        npt.assert_almost_equal(data["port_weights"].imag, ant["port_weights"].imag, decimal=4)
         assert data["center_freq"] == ant["center_freq"]
         assert data["name"] == ant["name"]
 
@@ -64,8 +61,8 @@ class test_case(unittest.TestCase):
             self.assertEqual(arrayant.qdant_write(fn, ant), 1)
             data_path, _ = arrayant.qdant_read(fn)
             data_str, _ = arrayant.qdant_read(str(fn))
-            npt.assert_array_equal(data_path["e_theta_re"], data_str["e_theta_re"])
-            npt.assert_array_equal(data_path["e_phi_re"], data_str["e_phi_re"])
+            npt.assert_array_equal(data_path["e_theta"].real, data_str["e_theta"].real)
+            npt.assert_array_equal(data_path["e_phi"].real, data_str["e_phi"].real)
         with self.assertRaises(TypeError) as ctx:
             arrayant.qdant_write(5, ant)
         self.assertIn("Input 'fn' must be a str or path-like object.", str(ctx.exception))
@@ -101,29 +98,22 @@ def make_xpol_single(res=10.0, freq=1e9):
 def make_dipole_multi(n_freq=3, res=10.0):
     """Helper: create a multi-frequency dipole-like antenna with 4D patterns."""
     ant = arrayant.generate_antenna('dipole', res)
-    n_el, n_az, n_elem = ant['e_theta_re'].shape
+    n_el, n_az, n_elem = ant['e_theta'].shape
     freqs = np.array([1000.0 * (i + 1) for i in range(n_freq)])
 
-    e_theta_re = np.zeros((n_el, n_az, n_elem, n_freq), order='F')
-    e_theta_im = np.zeros((n_el, n_az, n_elem, n_freq), order='F')
-    e_phi_re = np.zeros((n_el, n_az, n_elem, n_freq), order='F')
-    e_phi_im = np.zeros((n_el, n_az, n_elem, n_freq), order='F')
+    e_theta = np.zeros((n_el, n_az, n_elem, n_freq), dtype=complex, order='F')
+    e_phi = np.zeros((n_el, n_az, n_elem, n_freq), dtype=complex, order='F')
     for f in range(n_freq):
-        e_theta_re[:, :, :, f] = ant['e_theta_re']
-        e_theta_im[:, :, :, f] = ant['e_theta_im']
-        e_phi_re[:, :, :, f] = ant['e_phi_re']
-        e_phi_im[:, :, :, f] = ant['e_phi_im']
+        e_theta[:, :, :, f] = ant['e_theta']
+        e_phi[:, :, :, f] = ant['e_phi']
 
     return {
-        'e_theta_re': e_theta_re,
-        'e_theta_im': e_theta_im,
-        'e_phi_re': e_phi_re,
-        'e_phi_im': e_phi_im,
+        'e_theta': e_theta,
+        'e_phi': e_phi,
         'azimuth_grid': ant['azimuth_grid'].copy(),
         'elevation_grid': ant['elevation_grid'].copy(),
         'element_pos': ant['element_pos'].copy(),
-        'port_weights_re': ant['port_weights_re'].copy(),
-        'port_weights_im': ant['port_weights_im'].copy(),
+        'port_weights': ant['port_weights'].copy(),
         'center_freq': freqs,
         'name': 'dipole_multi',
     }
@@ -132,31 +122,24 @@ def make_dipole_multi(n_freq=3, res=10.0):
 def make_multi_freq_xpol(n_freq=2, res=10.0):
     """Helper: create a multi-frequency xpol antenna (2 elements) with 4D patterns."""
     ant = arrayant.generate_antenna('xpol', res)
-    n_el, n_az, n_elem = ant['e_theta_re'].shape
+    n_el, n_az, n_elem = ant['e_theta'].shape
     freqs = np.array([500.0 * (i + 1) for i in range(n_freq)])
 
-    e_theta_re = np.zeros((n_el, n_az, n_elem, n_freq), order='F')
-    e_theta_im = np.zeros((n_el, n_az, n_elem, n_freq), order='F')
-    e_phi_re = np.zeros((n_el, n_az, n_elem, n_freq), order='F')
-    e_phi_im = np.zeros((n_el, n_az, n_elem, n_freq), order='F')
+    e_theta = np.zeros((n_el, n_az, n_elem, n_freq), dtype=complex, order='F')
+    e_phi = np.zeros((n_el, n_az, n_elem, n_freq), dtype=complex, order='F')
     for f in range(n_freq):
         # Scale pattern slightly per frequency so entries are distinguishable
         scale = 1.0 + 0.1 * f
-        e_theta_re[:, :, :, f] = ant['e_theta_re'] * scale
-        e_theta_im[:, :, :, f] = ant['e_theta_im'] * scale
-        e_phi_re[:, :, :, f] = ant['e_phi_re'] * scale
-        e_phi_im[:, :, :, f] = ant['e_phi_im'] * scale
+        e_theta[:, :, :, f] = ant['e_theta'] * scale
+        e_phi[:, :, :, f] = ant['e_phi'] * scale
 
     return {
-        'e_theta_re': e_theta_re,
-        'e_theta_im': e_theta_im,
-        'e_phi_re': e_phi_re,
-        'e_phi_im': e_phi_im,
+        'e_theta': e_theta,
+        'e_phi': e_phi,
         'azimuth_grid': ant['azimuth_grid'].copy(),
         'elevation_grid': ant['elevation_grid'].copy(),
         'element_pos': ant['element_pos'].copy(),
-        'port_weights_re': ant['port_weights_re'].copy(),
-        'port_weights_im': ant['port_weights_im'].copy(),
+        'port_weights': ant['port_weights'].copy(),
         'center_freq': freqs,
         'name': 'xpol_multi',
     }
@@ -174,10 +157,10 @@ class TestQdantWriteReadSingleFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
-            npt.assert_array_almost_equal(out['e_theta_re'], ant['e_theta_re'], decimal=5)
-            npt.assert_array_almost_equal(out['e_theta_im'], ant['e_theta_im'], decimal=5)
-            npt.assert_array_almost_equal(out['e_phi_re'], ant['e_phi_re'], decimal=5)
-            npt.assert_array_almost_equal(out['e_phi_im'], ant['e_phi_im'], decimal=5)
+            npt.assert_array_almost_equal(out['e_theta'].real, ant['e_theta'].real, decimal=5)
+            npt.assert_array_almost_equal(out['e_theta'].imag, ant['e_theta'].imag, decimal=5)
+            npt.assert_array_almost_equal(out['e_phi'].real, ant['e_phi'].real, decimal=5)
+            npt.assert_array_almost_equal(out['e_phi'].imag, ant['e_phi'].imag, decimal=5)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -188,22 +171,22 @@ class TestQdantWriteReadSingleFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
-            npt.assert_array_almost_equal(out['e_theta_re'], ant['e_theta_re'], decimal=4)
-            self.assertEqual(out['e_theta_re'].shape, ant['e_theta_re'].shape)
+            npt.assert_array_almost_equal(out['e_theta'].real, ant['e_theta'].real, decimal=4)
+            self.assertEqual(out['e_theta'].shape, ant['e_theta'].shape)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
     def test_xpol_round_trip(self):
         """Write and read a 2-element xpol antenna; both elements should round-trip."""
         ant = make_xpol_single(res=10.0)
-        self.assertEqual(ant['e_theta_re'].shape[2], 2)
+        self.assertEqual(ant['e_theta'].shape[2], 2)
         fn = _temp_qdant()
         try:
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
-            npt.assert_array_almost_equal(out['e_theta_re'], ant['e_theta_re'], decimal=5)
-            npt.assert_array_almost_equal(out['e_phi_re'], ant['e_phi_re'], decimal=5)
-            self.assertEqual(out['e_theta_re'].shape[2], 2)
+            npt.assert_array_almost_equal(out['e_theta'].real, ant['e_theta'].real, decimal=5)
+            npt.assert_array_almost_equal(out['e_phi'].real, ant['e_phi'].real, decimal=5)
+            self.assertEqual(out['e_theta'].shape[2], 2)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -250,8 +233,8 @@ class TestQdantWriteReadSingleFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
-            npt.assert_array_almost_equal(out['port_weights_re'], ant['port_weights_re'], decimal=10)
-            npt.assert_array_almost_equal(out['port_weights_im'], ant['port_weights_im'], decimal=10)
+            npt.assert_array_almost_equal(out['port_weights'].real, ant['port_weights'].real, decimal=10)
+            npt.assert_array_almost_equal(out['port_weights'].imag, ant['port_weights'].imag, decimal=10)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -275,8 +258,8 @@ class TestQdantWriteReadSingleFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
-            self.assertEqual(out['e_theta_re'].ndim, 3)
-            self.assertEqual(out['e_phi_re'].ndim, 3)
+            self.assertEqual(out['e_theta'].ndim, 3)
+            self.assertEqual(out['e_phi'].ndim, 3)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -287,9 +270,9 @@ class TestQdantWriteReadSingleFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
-            for key in ['e_theta_re', 'e_theta_im', 'e_phi_re', 'e_phi_im',
+            for key in ['e_theta', 'e_phi',
                         'azimuth_grid', 'elevation_grid', 'element_pos',
-                        'port_weights_re', 'port_weights_im', 'center_freq', 'name']:
+                        'port_weights', 'center_freq', 'name']:
                 self.assertIn(key, out)
             self.assertNotIn('layout', out)
         finally:
@@ -327,7 +310,7 @@ class TestQdantWriteReadSingleFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant, id=3)
             out, _ = arrayant.qdant_read(fn, ids=3)
-            npt.assert_array_almost_equal(out['e_theta_re'], ant['e_theta_re'], decimal=5)
+            npt.assert_array_almost_equal(out['e_theta'].real, ant['e_theta'].real, decimal=5)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -338,7 +321,7 @@ class TestQdantWriteReadSingleFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant, id=1)
             out, _ = arrayant.qdant_read(fn)
-            npt.assert_array_almost_equal(out['e_theta_re'], ant['e_theta_re'], decimal=5)
+            npt.assert_array_almost_equal(out['e_theta'].real, ant['e_theta'].real, decimal=5)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -351,7 +334,7 @@ class TestQdantWriteReadSingleFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
-            self.assertTrue(out['e_theta_re'].flags.f_contiguous)
+            self.assertTrue(out['e_theta'].flags.f_contiguous)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -368,10 +351,10 @@ class TestQdantWriteReadMultiFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
-            npt.assert_array_almost_equal(out['e_theta_re'], ant['e_theta_re'], decimal=5)
-            npt.assert_array_almost_equal(out['e_theta_im'], ant['e_theta_im'], decimal=5)
-            npt.assert_array_almost_equal(out['e_phi_re'], ant['e_phi_re'], decimal=5)
-            npt.assert_array_almost_equal(out['e_phi_im'], ant['e_phi_im'], decimal=5)
+            npt.assert_array_almost_equal(out['e_theta'].real, ant['e_theta'].real, decimal=5)
+            npt.assert_array_almost_equal(out['e_theta'].imag, ant['e_theta'].imag, decimal=5)
+            npt.assert_array_almost_equal(out['e_phi'].real, ant['e_phi'].real, decimal=5)
+            npt.assert_array_almost_equal(out['e_phi'].imag, ant['e_phi'].imag, decimal=5)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -398,8 +381,8 @@ class TestQdantWriteReadMultiFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
-            npt.assert_array_almost_equal(out['e_theta_re'], ant['e_theta_re'], decimal=5)
-            npt.assert_array_almost_equal(out['e_phi_re'], ant['e_phi_re'], decimal=5)
+            npt.assert_array_almost_equal(out['e_theta'].real, ant['e_theta'].real, decimal=5)
+            npt.assert_array_almost_equal(out['e_phi'].real, ant['e_phi'].real, decimal=5)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -411,7 +394,7 @@ class TestQdantWriteReadMultiFreq(unittest.TestCase):
             arrayant.qdant_write(fn, ant)
             # Read back as single (id=1) since n_freq=1 writes one entry
             out, _ = arrayant.qdant_read(fn, ids=1)
-            npt.assert_array_almost_equal(out['e_theta_re'], ant['e_theta_re'][:, :, :, 0], decimal=5)
+            npt.assert_array_almost_equal(out['e_theta'].real, ant['e_theta'].real[:, :, :, 0], decimal=5)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -424,8 +407,8 @@ class TestQdantWriteReadMultiFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
-            self.assertEqual(out['e_theta_re'].ndim, 4)
-            self.assertEqual(out['e_phi_re'].ndim, 4)
+            self.assertEqual(out['e_theta'].ndim, 4)
+            self.assertEqual(out['e_phi'].ndim, 4)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -436,10 +419,10 @@ class TestQdantWriteReadMultiFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
-            self.assertEqual(out['e_theta_re'].shape, ant['e_theta_re'].shape)
-            self.assertEqual(out['e_theta_im'].shape, ant['e_theta_im'].shape)
-            self.assertEqual(out['e_phi_re'].shape, ant['e_phi_re'].shape)
-            self.assertEqual(out['e_phi_im'].shape, ant['e_phi_im'].shape)
+            self.assertEqual(out['e_theta'].shape, ant['e_theta'].shape)
+            self.assertEqual(out['e_theta'].shape, ant['e_theta'].shape)
+            self.assertEqual(out['e_phi'].shape, ant['e_phi'].shape)
+            self.assertEqual(out['e_phi'].shape, ant['e_phi'].shape)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -451,7 +434,7 @@ class TestQdantWriteReadMultiFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
-            self.assertEqual(out['e_theta_re'].shape[3], n_freq)
+            self.assertEqual(out['e_theta'].shape[3], n_freq)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -462,9 +445,9 @@ class TestQdantWriteReadMultiFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
-            for key in ['e_theta_re', 'e_theta_im', 'e_phi_re', 'e_phi_im',
+            for key in ['e_theta', 'e_phi',
                         'azimuth_grid', 'elevation_grid', 'element_pos',
-                        'port_weights_re', 'port_weights_im', 'center_freq', 'name']:
+                        'port_weights', 'center_freq', 'name']:
                 self.assertIn(key, out)
             self.assertNotIn('layout', out)
         finally:
@@ -563,8 +546,8 @@ class TestQdantWriteReadMultiFreq(unittest.TestCase):
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
             # Freq 0 and freq 2 have different scaling (1.0 vs 1.2), should not be equal
-            self.assertFalse(np.allclose(out['e_theta_re'][:, :, 0, 0],
-                                         out['e_theta_re'][:, :, 0, 2], atol=1e-6))
+            self.assertFalse(np.allclose(out['e_theta'].real[:, :, 0, 0],
+                                         out['e_theta'].real[:, :, 0, 2], atol=1e-6))
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -578,11 +561,11 @@ class TestQdantWriteReadMultiFreq(unittest.TestCase):
             for f_idx in range(3):
                 out_single, _ = arrayant.qdant_read(fn, ids=f_idx + 1)
                 npt.assert_array_almost_equal(
-                    out_multi['e_theta_re'][:, :, :, f_idx],
-                    out_single['e_theta_re'], decimal=10)
+                    out_multi['e_theta'].real[:, :, :, f_idx],
+                    out_single['e_theta'].real, decimal=10)
                 npt.assert_array_almost_equal(
-                    out_multi['e_phi_re'][:, :, :, f_idx],
-                    out_single['e_phi_re'], decimal=10)
+                    out_multi['e_phi'].real[:, :, :, f_idx],
+                    out_single['e_phi'].real, decimal=10)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -596,9 +579,9 @@ class TestQdantWriteReadMultiFreq(unittest.TestCase):
             arrayant.qdant_write(fn, ant)
             for f_idx in range(3):
                 out, _ = arrayant.qdant_read(fn, ids=f_idx + 1)
-                self.assertEqual(out['e_theta_re'].ndim, 3)
+                self.assertEqual(out['e_theta'].ndim, 3)
                 npt.assert_array_almost_equal(
-                    out['e_theta_re'], ant['e_theta_re'][:, :, :, f_idx], decimal=5)
+                    out['e_theta'].real, ant['e_theta'].real[:, :, :, f_idx], decimal=5)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
@@ -612,8 +595,8 @@ class TestQdantWriteReadMultiFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, speaker)
             out, _ = arrayant.qdant_read(fn)
-            self.assertEqual(out['e_theta_re'].shape, speaker['e_theta_re'].shape)
-            npt.assert_array_almost_equal(out['e_theta_re'], speaker['e_theta_re'], decimal=5)
+            self.assertEqual(out['e_theta'].shape, speaker['e_theta'].shape)
+            npt.assert_array_almost_equal(out['e_theta'].real, speaker['e_theta'].real, decimal=5)
             npt.assert_array_almost_equal(out['center_freq'], speaker['center_freq'], decimal=0)
         finally:
             if os.path.exists(fn): os.unlink(fn)
@@ -627,8 +610,8 @@ class TestQdantWriteReadMultiFreq(unittest.TestCase):
         try:
             arrayant.qdant_write(fn, ant)
             out, _ = arrayant.qdant_read(fn)
-            self.assertEqual(out['e_theta_re'].shape[3], 2)
-            npt.assert_array_almost_equal(out['e_theta_re'], ant['e_theta_re'], decimal=5)
+            self.assertEqual(out['e_theta'].shape[3], 2)
+            npt.assert_array_almost_equal(out['e_theta'].real, ant['e_theta'].real, decimal=5)
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
