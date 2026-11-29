@@ -369,7 +369,7 @@ def tutorial_page(ctx, t, g):
                     outs.append(Markup('<img src="%s" alt="%s" loading="lazy">') % (o.src, o.alt))
                 else:
                     outs.append(Markup("<pre>%s</pre>") % o.text)
-            cells.append({"md": None, "label": c.count, "lang": t.lexer,
+            cells.append({"md": None, "lang": t.lexer,
                           "code": highlight("\n".join(c.lines), t.lexer), "outs": outs})
     summary = ctx.inline(t.summary, t.path)
     n = [e.stem for e in g.tutorials].index(t.stem)

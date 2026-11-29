@@ -44,7 +44,6 @@ class Cell:
     number: int         # 1-based position among all cells
     lines: list
     headings: list = field(default_factory=list)  # markdown: qdocs Headings, index relative to lines
-    count: str = " "    # code: execution count as shown in "In [n]"
     outputs: list = field(default_factory=list)
 
 
@@ -180,8 +179,6 @@ def read(p, rel, diag, variant="python"):
             cell = Cell("code", n, lines)
             if c.get("execution_count") is None:
                 diag.warning(rel, None, "cell %d: code cell without an execution count (not run)" % n, "not-run")
-            else:
-                cell.count = str(c["execution_count"])
             cell.outputs = _outputs(t, c, n, rel, diag)
         else:
             continue

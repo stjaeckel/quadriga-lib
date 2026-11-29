@@ -99,6 +99,7 @@ html.js .js-only { display: revert !important; }
 .hdr-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 4px; flex: none; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .hdr-icon:hover { background: rgba(255,255,255,.12); }
 .hdr-gh { margin-left: auto; }
+.hdr-gh + .theme-btn { margin-left: calc(-1 * var(--s3)); }  /* the two icons as far apart as the tabs */
 .theme-btn, .theme-btn .icon-sun { display: none; }
 html.js .theme-btn { display: grid; }
 
@@ -366,10 +367,10 @@ math { font-family: "Latin Modern Math", "STIX Two Math", "Cambria Math", math; 
 .tag { border: 1px solid var(--line); border-radius: 12px; padding: 1px 8px; color: var(--muted); }
 .idx .tag { margin-left: 4px; padding: 0 6px; font-size: var(--fs-xs); font-weight: 400; }
 .cell { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.cell .cell-label { font: 500 var(--fs-xs) var(--font-mono); color: var(--muted); padding: 6px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
 .cell pre { border: 0; border-radius: 0; }
 .cell .out { padding: var(--s3) var(--s4); border-top: 1px dashed var(--line); background: var(--card); }
 .cell .out pre { background: transparent; padding: 0; }
+.cell .out img { display: block; margin: 0 auto; }
 .downloads { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .dl { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; color: var(--fg); font-size: var(--fs-sm); font-weight: 500; }
 .dl:hover { border-color: var(--link); color: var(--link); }

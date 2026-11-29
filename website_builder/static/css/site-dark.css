@@ -30,3 +30,5 @@
 .pill[aria-current="page"] { background: var(--link); border-color: var(--link); color: var(--btn-fg); }
 .theme-btn .icon-moon { display: none; }
 .theme-btn .icon-sun { display: block; }
+/* figures of the tutorials have a white background: shown as a white sheet, slightly dimmed */
+.cell .out img { background: #fff; padding: var(--s2); border-radius: var(--radius); filter: brightness(.9); }

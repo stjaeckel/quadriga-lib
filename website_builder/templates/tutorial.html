@@ -12,7 +12,7 @@
 {% if c.md is not none %}
 {{ c.md }}
 {% else %}
-  <div class="cell"><div class="cell-label">In [{{ c.label }}]</div><pre><code class="language-{{ c.lang }}">{{ c.code }}</code></pre>{% for o in c.outs %}<div class="out">{{ o }}</div>{% endfor %}</div>
+  <div class="cell"><pre><code class="language-{{ c.lang }}">{{ c.code }}</code></pre>{% for o in c.outs %}<div class="out">{{ o }}</div>{% endfor %}</div>
 {% endif %}
 {% endfor %}
 {% if tut.prev or tut.next %}

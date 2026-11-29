@@ -68,7 +68,7 @@ def test_outputs(mini_repo, run_site):
     assert '<img src="mini_demo/fig-5-1.png" alt="A pixel" loading="lazy"></div><div class="out"><pre>1</pre>' in page
     assert (mini_repo / "website/tutorials/mini_demo/fig-5-1.png").read_bytes().startswith(b"\x89PNG")
     assert site(mini_repo, "tutorials/mini_demo/fig-4-1.svg").startswith("<svg")
-    assert '<div class="cell-label">In [2]</div>' in page
+    assert "cell-label" not in page and "In [" not in page
     assert "tutorials/mini_demo.ipynb: warning" not in out
 
 
@@ -85,7 +85,7 @@ def test_output_warnings_and_error(mini_repo, run_site):
     assert "tutorials/mini_demo.ipynb: warning: cell 4: image without metadata.quadriga_tutorial.alt [figure-alt]" in out
     assert "tutorials/mini_demo.ipynb: warning: cell 5: output 3 has no SVG, PNG or plain text; left out [output-type]" in out
     page = site(mini_repo, "tutorials/mini_demo.html")
-    assert 'alt="Figure output of cell 4"' in page and "In [ ]" in page
+    assert 'alt="Figure output of cell 4"' in page
 
     edit(mini_repo, lambda nb: nb["cells"][1]["outputs"].append(
         {"output_type": "error", "ename": "ValueError", "evalue": "x", "traceback": []}))
