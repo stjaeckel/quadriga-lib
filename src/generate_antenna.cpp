@@ -589,8 +589,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
     arma::Mat<dtype> path_pol = {1.0, zero, zero, zero, zero, zero, -1.0, zero};
     path_pol = path_pol.t();
 
-    arma::Cube<dtype> coeff_re(1, n_elements, n_beams);
-    arma::Cube<dtype> coeff_im(1, n_elements, n_beams);
+    arma::Cube<std::complex<dtype>> coeff(1, n_elements, n_beams);
 
     // Variables for the optimization loop
     arma::Col<dtype> gain(n_beams);
@@ -619,7 +618,8 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
             arma::Col<dtype> aod = {test_angles(0, i_beam)};
             arma::Col<dtype> eod = {test_angles(1, i_beam)};
 
-            arma::Cube<dtype> coeff_re_tmp, coeff_im_tmp, delay_tmp;
+            arma::Cube<std::complex<dtype>> coeff_tmp;
+            arma::Cube<dtype> delay_tmp;
 
             // Receiver positions
             dtype R[3];
@@ -629,13 +629,10 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
             const arma::Col<dtype> r_pos = {R[0], R[1], R[2]};
             quadriga_lib::get_channels_planar(ant, probe, zero_3, zero_3, r_pos, zero_3, aod, eod,
                                               path_angle, path_angle, path_gain, path_length, path_pol,
-                                              coeff_re_tmp, coeff_im_tmp, delay_tmp, center_freq);
+                                              coeff_tmp, delay_tmp, center_freq);
 
             for (arma::uword i_elem = 0; i_elem < n_elements; ++i_elem)
-            {
-                coeff_re(0, i_elem, i_beam) = coeff_re_tmp[i_elem] * weight[i_beam];
-                coeff_im(0, i_elem, i_beam) = coeff_im_tmp[i_elem] * weight[i_beam];
-            }
+                coeff(0, i_elem, i_beam) = std::complex<dtype>(coeff_tmp[i_elem].real() * weight[i_beam], coeff_tmp[i_elem].imag() * weight[i_beam]);
         }
 
         // Calculate phase shifts
@@ -645,7 +642,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
             for (arma::uword i_beam = 0; i_beam < n_beams; ++i_beam)
                 for (arma::uword i_elem = 0; i_elem < n_elements; ++i_elem)
                 {
-                    std::complex<dtype> w(coeff_re(0, i_elem, i_beam), coeff_im(0, i_elem, i_beam));
+                    std::complex<dtype> w = coeff(0, i_elem, i_beam);
 
                     dtype mag = std::abs(w);
                     if (mag > std::numeric_limits<dtype>::epsilon() * dtype(1e3))
@@ -663,7 +660,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
             {
                 std::complex<double> w(0.0, 0.0); // Sum over the beams in double precision
                 for (arma::uword i_beam = 0; i_beam < n_beams; ++i_beam)
-                    w += std::complex<double>(coeff_re(0, i_elem, i_beam), coeff_im(0, i_elem, i_beam));
+                    w += std::complex<double>(coeff(0, i_elem, i_beam));
 
                 const double mag = std::abs(w);
                 if (mag > double(std::numeric_limits<dtype>::epsilon()) * 1e3)
@@ -680,7 +677,8 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
         {
             arma::Col<dtype> aod = {az[i_beam]};
             arma::Col<dtype> eod = {el[i_beam]};
-            arma::Cube<dtype> coeff_re_tmp, coeff_im_tmp, delay_tmp;
+            arma::Cube<std::complex<dtype>> coeff_tmp;
+            arma::Cube<dtype> delay_tmp;
 
             dtype Rx = cart.at(0, i_beam) * dist;
             dtype Ry = cart.at(1, i_beam) * dist;
@@ -689,10 +687,10 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
             const arma::Col<dtype> r_pos = {Rx, Ry, Rz};
             quadriga_lib::get_channels_planar(ant, probe, zero_3, zero_3, r_pos, zero_3, aod, eod,
                                               path_angle, path_angle, path_gain, path_length, path_pol,
-                                              coeff_re_tmp, coeff_im_tmp, delay_tmp, center_freq);
+                                              coeff_tmp, delay_tmp, center_freq);
 
-            dtype a = separate_beams ? coeff_re_tmp[i_beam] : coeff_re_tmp[0];
-            dtype b = separate_beams ? coeff_im_tmp[i_beam] : coeff_im_tmp[0];
+            dtype a = separate_beams ? coeff_tmp[i_beam].real() : coeff_tmp[0].real();
+            dtype b = separate_beams ? coeff_tmp[i_beam].imag() : coeff_tmp[0].imag();
             dtype gain_new = a * a + b * b;
 
             // Update search direction for next iteration. The first iteration tests the start angles and is always

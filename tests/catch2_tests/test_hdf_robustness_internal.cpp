@@ -40,6 +40,7 @@
 // Diagnostic output: off by default. QD_DIAG_HDF=1 prints the tables of this file, QD_DIAG=1 those of all areas
 // (see qd_test_diag.hpp); the assertions run either way.
 #include "qd_test_diag.hpp"
+#include "qd_test_complex.hpp"
 QD_TEST_DIAG_SWITCH("QD_DIAG_HDF")
 
 namespace h5 = qd::hdf5;
@@ -76,8 +77,7 @@ namespace
         quadriga_lib::channel<double> c;
         c.tx_pos = arma::vec({0.0, 0.0, value});
         c.rx_pos = arma::vec({10.0, 0.0, 1.5});
-        c.coeff_re = {arma::cube(1, 1, 1, arma::fill::value(value))};
-        c.coeff_im = {arma::cube(1, 1, 1, arma::fill::zeros)};
+        c.coeff = {qd_cx(arma::cube(1, 1, 1, arma::fill::value(value)), arma::cube(1, 1, 1, arma::fill::zeros))};
         c.delay = {arma::cube(1, 1, 1, arma::fill::value(1e-6))};
         return c;
     }
@@ -86,7 +86,7 @@ namespace
     double value_of(const std::string &fn, unsigned slot)
     {
         const auto c = quadriga_lib::hdf5_read_channel<double>(fn, slot);
-        return c.coeff_re.empty() ? -1.0 : c.coeff_re[0](0);
+        return c.coeff.empty() ? -1.0 : c.coeff[0](0).real();
     }
 
     template <typename A>
@@ -112,8 +112,7 @@ namespace
         {
             const arma::uword np = n_path[s];
             const double o = 100.0 * (double)s;
-            c.coeff_re.push_back(filled(arma::cube(2, 3, np), o));
-            c.coeff_im.push_back(filled(arma::cube(2, 3, np), o + 10.0));
+            c.coeff.push_back(qd_cx(filled(arma::cube(2, 3, np), o), filled(arma::cube(2, 3, np), o + 10.0)));
             c.delay.push_back(filled(arma::cube(2, 3, np), o + 20.0));
             c.path_gain.push_back(filled(arma::vec(np), o + 30.0));
             c.path_length.push_back(filled(arma::vec(np), o + 40.0));
@@ -467,8 +466,7 @@ namespace
         c0.center_freq = {3e9};
         c0.tx_pos = arma::mat(3, 1, arma::fill::ones);
         c0.rx_pos = arma::mat(3, 1, arma::fill::zeros);
-        c0.coeff_re.push_back(arma::cube(4, 2, 50, arma::fill::value(0.5)));
-        c0.coeff_im.push_back(arma::cube(4, 2, 50, arma::fill::value(-0.5)));
+        c0.coeff.push_back(qd_cx(arma::cube(4, 2, 50, arma::fill::value(0.5)), arma::cube(4, 2, 50, arma::fill::value(-0.5))));
         c0.delay.push_back(arma::cube(4, 2, 50, arma::fill::value(1e-7)));
         c0.par_names = {"x", "s", "u", "big"};
         c0.par_data = {1.5, std::string("abc"), arma::Col<unsigned>{1, 2, 3}, arma::regspace<arma::vec>(1.0, 1000.0)};
@@ -590,7 +588,7 @@ TEST_CASE("hdf5 - files with the consistency flag or bytes after the end of file
 
     auto check_contents = [&]()
     {
-        CHECK(quadriga_lib::hdf5_read_channel<double>(fn, 0).coeff_re[0](0, 0, 49) == 0.5);
+        CHECK(quadriga_lib::hdf5_read_channel<double>(fn, 0).coeff[0](0, 0, 49).real() == 0.5);
         CHECK(quadriga_lib::hdf5_read_channel<double>(fn, 1).n_snap() == 3);
         CHECK(std::any_cast<double>(quadriga_lib::hdf5_read_dset(fn, "a", 2)) == 2.5);
         CHECK(std::any_cast<std::string>(quadriga_lib::hdf5_read_dset(fn, "s", 0)) == "abc");
@@ -1086,8 +1084,8 @@ TEST_CASE("hdf5 - channel data that contradicts the channel attributes is reject
     {
         const auto c = quadriga_lib::hdf5_read_channel<double>(fn, 0);
         CHECK(c.is_valid().empty());
-        CHECK(c.coeff_im[0].n_slices == 50);
-        CHECK(arma::all(arma::vectorise(c.coeff_im[0]) == -0.5));
+        CHECK(c.coeff[0].n_slices == 50);
+        CHECK(arma::all(arma::vectorise(arma::imag(c.coeff[0])) == -0.5));
         CHECK(c.par_names == std::vector<std::string>({"x", "s", "u", "big"}));
         const auto c1 = quadriga_lib::hdf5_read_channel<double>(fn, 1);
         CHECK(c1.is_valid().empty());
@@ -1129,7 +1127,7 @@ TEST_CASE("hdf5 - snapshot groups linked several times may not read more data th
     CHECK(arma::all(c.n_path() == arma::uvec({600, 600, 600})));
     for (size_t s = 1; s < 3; ++s)
     {
-        CHECK(arma::approx_equal(c.coeff_re[s], c.coeff_re[0], "absdiff", 0.0));
+        CHECK(arma::approx_equal(qd_re(c.coeff[s]), qd_re(c.coeff[0]), "absdiff", 0.0));
         CHECK(arma::approx_equal(c.interact_coord[s], c.interact_coord[0], "absdiff", 0.0));
     }
 }
@@ -1238,8 +1236,7 @@ TEST_CASE("hdf5 - empty datasets with huge extents and huge interaction counts a
     SECTION("interaction counts of 2^32 - 1 and 2^29 without matching coordinates")
     {
         quadriga_lib::channel<double> c = minimal_channel(1.0);
-        c.coeff_re = {arma::cube(1, 1, 2, arma::fill::ones)};
-        c.coeff_im = {arma::cube(1, 1, 2, arma::fill::zeros)};
+        c.coeff = {qd_cx(arma::cube(1, 1, 2, arma::fill::ones), arma::cube(1, 1, 2, arma::fill::zeros))};
         c.delay = {arma::cube(1, 1, 2, arma::fill::value(1e-6))};
         c.n_interact = {arma::u32_vec({1, 0})};
         c.interact_coord = {arma::mat(3, 1, arma::fill::ones)};

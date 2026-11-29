@@ -164,16 +164,16 @@ quadriga_lib::arrayant<dtype> quadriga_lib::apply_port_weights(const arrayant<dt
     // Interpolate the pattern data
     const arma::uvec i_element = arma::regspace<arma::uvec>(0, n_elements - 1);
     const arma::Cube<dtype> orientation(3, 1, 1, arma::fill::zeros);
-    arma::Mat<dtype> V_re(n_elements, n_ang), V_im(n_elements, n_ang), H_re(n_elements, n_ang), H_im(n_elements, n_ang), dist(n_elements, n_ang);
+    arma::Mat<std::complex<dtype>> Vi(n_elements, n_ang), Hi(n_elements, n_ang);
+    arma::Mat<dtype> V_re, V_im, H_re, H_im, dist(n_elements, n_ang); // Split outputs of the dispatch, not used with Vi and Hi
 
     qd_interpolate_pattern_dispatch<dtype>(ant, azimuth, elevation, i_element, orientation, *p_element_pos,
-                                            V_re, V_im, H_re, H_im, &dist, nullptr, nullptr, nullptr, 1);
+                                            V_re, V_im, H_re, H_im, &dist, nullptr, nullptr, nullptr, 1, &Vi, &Hi);
 
     // Apply phase shift caused by element positions
     double lambda = (double)propagation_speed / (double)ant.center_freq;
     dtype wave_no = dtype(2.0 * arma::datum::pi / lambda);
     arma::Mat<std::complex<dtype>> phase(arma::cos(wave_no * dist), arma::sin(-wave_no * dist));
-    arma::Mat<std::complex<dtype>> Vi(V_re, V_im), Hi(H_re, H_im);
     Vi = Vi % phase, Hi = Hi % phase;
 
     // Apply port weights
@@ -310,9 +310,9 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
 
     // Interpolate fields across angles and freq; pass zero element_pos so no phase is baked in
     arma::Mat<dtype> zero_pos(3, n_elements, arma::fill::zeros);
-    arma::Cube<dtype> V_re, V_im, H_re, H_im;
-    quadriga_lib::interpolate_pattern<dtype>(arrayant_vec, azimuth, elevation, V_re, V_im, H_re, H_im,
-                                                    freq_grid, {}, {}, zero_pos, nullptr, nullptr, 1);
+    arma::Cube<std::complex<dtype>> V, H;
+    quadriga_lib::interpolate_pattern<dtype>(arrayant_vec, azimuth, elevation, V, H,
+                                                    freq_grid, {}, {}, zero_pos, 1);
 
     // Geometric dist matrix: dist(e, a) = element_pos[:,e] · wave_direction(az[a], el[a])
     arma::Mat<dtype> dist(n_elements, n_ang, arma::fill::none);
@@ -399,14 +399,8 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
         arma::Mat<dtype> wd = wave_no * dist; // [n_elements, n_ang]
         arma::Mat<std::complex<dtype>> phase(arma::cos(wd), arma::sin(-wd));
 
-        arma::Mat<dtype> V_re_s = V_re.slice(f); // [n_elements, n_ang]
-        arma::Mat<dtype> V_im_s = V_im.slice(f);
-        arma::Mat<dtype> H_re_s = H_re.slice(f);
-        arma::Mat<dtype> H_im_s = H_im.slice(f);
-        arma::Mat<std::complex<dtype>> Vi(V_re_s, V_im_s);
-        arma::Mat<std::complex<dtype>> Hi(H_re_s, H_im_s);
-        Vi = Vi % phase;
-        Hi = Hi % phase;
+        arma::Mat<std::complex<dtype>> Vi = V.slice(f) % phase; // [n_elements, n_ang]
+        arma::Mat<std::complex<dtype>> Hi = H.slice(f) % phase;
 
         // Apply port weights: Vo(ang, port) = sum_e pw(e, port) * Vi(e, ang)
         arma::Mat<std::complex<dtype>> Vo(n_ang, n_ports_out, arma::fill::zeros);

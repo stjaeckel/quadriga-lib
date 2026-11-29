@@ -42,10 +42,9 @@ void qd_ATAN2_AVX2(const dtype *y,
                    size_t n_val);
 
 template <typename dtype>
-void qd_SLERP_AVX2(const dtype *Ar, const dtype *Ai,
-                   const dtype *Br, const dtype *Bi,
-                   const dtype *w,
-                   float *Xr, float *Xi,
+void qd_SLERP_AVX2(const dtype *A, const dtype *B, // Sources, interleaved complex, [2, n_val]
+                   const dtype *w,                 // Weights, [n_val]
+                   float *X,                       // Result, interleaved complex, [2, n_val]
                    size_t n_val);
 
 template <typename dtype>

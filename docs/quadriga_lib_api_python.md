@@ -12,7 +12,7 @@ lang: en-US
 - `import quadriga_lib`; all functions live in its submodules `arrayant`, `channel`, `tools`, `RTtools`, `sos`, `gbsm` and `layout`, except `version` and `components`, which are at the top level. A name drops the prefix that would repeat its submodule (`arrayant_`, `channel_` and `get_channels_`, `sos_`, `gbsm_`, `layout_`): C++ `get_channels_spherical` is `quadriga_lib.channel.spherical`. The Usage line shows the full call, e.g. `quadriga_lib.tools.acdf(...)` or `quadriga_lib.version()`.
 - Array shapes follow in backticks as numpy shapes, e.g. `(n_rx, n_tx, n_path)`; `(n,)` is a 1D array.
 - Array inputs take numpy arrays in any memory order; lists, scalars and other numeric dtypes are converted (copied). Index and count arrays accept integer values of any numeric dtype (`1.0` is accepted); a negative, fractional or non-finite entry raises `ValueError`. A scalar count takes a Python `int`; other values raise `TypeError`. Outputs are numpy arrays: float64 for real values, complex128 for complex values; integer outputs have the dtype stated at the output.
-- Complex data: many functions take or return complex arrays where C++ uses separate `_re` / `_im` arrays; `polmat` keeps the real interleaved `(8, n)` form of C++; complex outputs are always complex arrays (`x.real` and `x.imag` give the parts without a copy). Each function states its form.
+- Complex data: complex values are complex arrays, also where C++ still uses separate `_re` / `_im` arrays (`gr_eps`); `polmat` keeps the real interleaved `(8, n)` form of C++; complex outputs are always complex arrays (`x.real` and `x.imag` give the parts without a copy). Each function states its form.
 - Data structures (antenna arrays, channels, scenario parameters, ray data) are dicts; the function that defines one lists its keys. Each call builds a new arrayant from an arrayant dict, so its data is checked in full on every call.
 - Arguments have the names and defaults of the C++ function. Optional arguments follow a `*` in the Usage line and are passed by keyword, e.g. `stack=True`; a few optional inputs that a call almost always needs, such as the slot indices of the HDF5 functions, come before the `*` and can also be passed by position. The Usage line shows the order of the positional arguments.
 - Optional inputs state their default and can be omitted; an optional array can also be passed as `None`. Flags (bool options) take a `bool` or `numpy.bool_`; `None` selects the default, any other type raises `TypeError`. File names take a `str`, `bytes` or path-like object (e.g. `pathlib.Path`). Several outputs are returned as a tuple in the order of the Usage line.
@@ -906,10 +906,9 @@ and show the paths in 3D. The channels themselves come from the functions of sec
 **In Python:**
 
 - The functions are in the submodule `quadriga_lib.channel`, e.g. `quadriga_lib.channel.hdf5_read_channel`
-- A channel is a dict with the member names of the C++ class `channel`, with one complex `coeff` for `coeff_re` and
-  `coeff_im`; several channels are a list of dicts. A member with one entry per snapshot is a list of arrays, one per
-  snapshot, or, with `stack = True` of [hdf5_read_channel](#hdf5_read_channel), one array with the snapshot on the last axis,
-  zero-padded where the number of paths differs
+- A channel is a dict with the member names of the C++ class `channel`; several channels are a list of dicts. A member
+  with one entry per snapshot is a list of arrays, one per snapshot, or, with `stack = True` of [hdf5_read_channel](#hdf5_read_channel),
+  one array with the snapshot on the last axis, zero-padded where the number of paths differs
 - [hdf5_read_channel](#hdf5_read_channel) and [hdf5_write_channel](#hdf5_write_channel) take and return the unstructured data as a list `par` with one
   dict per channel, one key per dataset
 

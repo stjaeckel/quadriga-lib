@@ -264,22 +264,23 @@ TEMPLATE_TEST_CASE("Arrayant - Full check rejects NaN and repeated grid values",
     a.element_pos.zeros(3, 1), a.port_weights.ones(1, 1);
     REQUIRE(a.is_valid().empty());
 
-    arma::Mat<T> az = {T(0.1)}, el = {T(0.2)}, vr, vi, hr, hi;
+    arma::Mat<T> az = {T(0.1)}, el = {T(0.2)};
+    arma::Mat<std::complex<T>> vc, hc;
 
     // Rejected by both entry points; interpolate_pattern runs on a copy that was never validated
     auto rejected = [&](const quadriga_lib::arrayant<T> &b)
     {
         quadriga_lib::arrayant<T> c = b, d = b;
         CHECK(!c.is_valid().empty());
-        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern(d, az, el, vr, vi, hr, hi), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern(d, az, el, vc, hc), std::invalid_argument);
     };
 
     SECTION("Controls: valid grids pass")
     {
         quadriga_lib::arrayant<T> b = a;
         CHECK(b.is_valid().empty());
-        quadriga_lib::interpolate_pattern(b, az, el, vr, vi, hr, hi);
-        CHECK(std::abs(vr(0) - T(1.0)) < T(1e-5));
+        quadriga_lib::interpolate_pattern(b, az, el, vc, hc);
+        CHECK(std::abs(vc(0).real() - T(1.0)) < T(1e-5));
 
         // A single grid point in both directions
         quadriga_lib::arrayant<T> s;
@@ -495,17 +496,19 @@ TEST_CASE("double_list - Real-valued list arguments accept scalars and vectors o
     const auto spk = quadriga_lib::generate_speaker<float>("piston", 0.05, 80.0, 12000.0, 12.0, 12.0, 85.0, "hemisphere",
                                                            NAN, NAN, NAN, 0.15, 0.25, 1000.0);
     CHECK((spk.size() == 1 && spk[0].center_freq == 1000.0f));
-    const arma::cube c_re(1, 1, 1, arma::fill::ones), c_im(1, 1, 1, arma::fill::zeros), dl(1, 1, 1, arma::fill::value(1.0e-7));
-    arma::cube h_re, h_im;
-    quadriga_lib::freq_response(c_re, c_im, dl, 0.0, 1.0e8, &h_re, &h_im); // One carrier at fc: H = coefficient
-    CHECK((h_re.n_elem == 1 && std::abs(h_re[0] - 1.0) < 1e-6 && std::abs(h_im[0]) < 1e-6));
+    const arma::cx_cube c_cx(arma::cube(1, 1, 1, arma::fill::ones), arma::cube(1, 1, 1, arma::fill::zeros));
+    const arma::cube dl(1, 1, 1, arma::fill::value(1.0e-7));
+    arma::cx_cube h_cx;
+    quadriga_lib::freq_response(c_cx, dl, 0.0, 1.0e8, h_cx); // One carrier at fc: H = coefficient
+    CHECK((h_cx.n_elem == 1 && std::abs(h_cx[0].real() - 1.0) < 1e-6 && std::abs(h_cx[0].imag()) < 1e-6));
     const arma::vec acf = {1.0, 0.5, 0.0}, dist = {0.0, 10.0, 20.0};
     CHECK(arma::approx_equal(quadriga_lib::sos_acfi(acf, dist, 10.0), arma::vec{0.5}, "absdiff", 1e-12));
 
     // Vector form: a scalar list is passed on to every snapshot
-    std::vector<arma::cube> v_re = {c_re, c_re}, v_im = {c_im, c_im}, v_dl = {dl, dl}, hv_re, hv_im;
-    quadriga_lib::freq_response(v_re, v_im, v_dl, 0.0, 1.0e8, &hv_re, &hv_im);
-    CHECK((hv_re.size() == 2 && hv_re[1].n_elem == 1 && std::abs(hv_re[1][0] - 1.0) < 1e-6));
+    std::vector<arma::cx_cube> v_cx = {c_cx, c_cx}, hv_cx;
+    std::vector<arma::cube> v_dl = {dl, dl};
+    quadriga_lib::freq_response(v_cx, v_dl, 0.0, 1.0e8, hv_cx);
+    CHECK((hv_cx.size() == 2 && hv_cx[1].n_elem == 1 && std::abs(hv_cx[1][0].real() - 1.0) < 1e-6));
 
     // Templates copy a list before writing outputs: an output on the memory of the list gives the values of a normal call
     const arma::mat p2 = {{0.0, 0.0, 0.0}, {3.0, 4.0, 0.0}};

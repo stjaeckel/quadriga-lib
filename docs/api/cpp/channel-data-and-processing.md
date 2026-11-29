@@ -40,7 +40,7 @@ and show the paths in 3D. The channels themselves come from the functions of sec
 **What a channel holds** ([channel](#channel)):
 
 - The positions and orientations of the transmitter and the receiver, per snapshot or fixed
-- The **coefficients** `coeff_re` / `coeff_im` and the **delays** `delay` of each snapshot, `[n_rx, n_tx, n_path]`
+- The **coefficients** `coeff` and the **delays** `delay` of each snapshot, `[n_rx, n_tx, n_path]`
 - Optionally, antenna-independent path data: path gain, path length, polarization transfer matrix, angles, scatterer
   positions and the interaction points of ray-traced paths
 - Unstructured metadata: named values of any type in `par_names` / `par_data`
@@ -118,8 +118,7 @@ Not in: MATLAB, Python
 | `arma::Mat<dtype> rx_pos` | `[3, 1]` or `[3, n_snap]` | Receiver positions in m |
 | `arma::Mat<dtype> tx_orientation` | `[3, 1]`, `[3, n_snap]` or `[]` | Transmitter orientation, Euler angles (bank, tilt, heading) in rad |
 | `arma::Mat<dtype> rx_orientation` | `[3, 1]`, `[3, n_snap]` or `[]` | Receiver orientation, Euler angles (bank, tilt, heading) in rad |
-| `std::vector<arma::Cube<dtype>> coeff_re` | per snapshot `[n_rx, n_tx, n_path]` | Coefficients, real part; `n_rx` and `n_tx` equal in all snapshots |
-| `std::vector<arma::Cube<dtype>> coeff_im` | per snapshot `[n_rx, n_tx, n_path]` | Coefficients, imaginary part |
+| `std::vector<arma::Cube<std::complex<dtype>>> coeff` | per snapshot `[n_rx, n_tx, n_path]` | Coefficients; `n_rx` and `n_tx` equal in all snapshots |
 | `std::vector<arma::Cube<dtype>> delay` | per snapshot `[n_rx, n_tx, n_path]` or `[1, 1, n_path]` | Delays in s; `[1, 1, n_path]` without coefficients |
 | `std::vector<arma::Col<dtype>> path_gain` | per snapshot `[n_path]` | Path gain, linear, without antennas |
 | `std::vector<arma::Col<dtype>> path_length` | per snapshot `[n_path]` | Path length in m from the Tx to the Rx phase center |
@@ -228,7 +227,7 @@ arma::Col<dtype> quadriga_lib::calc_channel_gain(const channel<dtype> &chan);
 ```
 
 ### Input:
-- **`chan`** — Channel, valid (see [channel](#channel)), with `coeff_re` / `coeff_im` or `polmat`; a channel without snapshots
+- **`chan`** — Channel, valid (see [channel](#channel)), with `coeff` or `polmat`; a channel without snapshots
   gives an empty result
 
 ### Returns:
@@ -493,7 +492,7 @@ void quadriga_lib::export_channel_obj(
 ### Inputs:
 - **`fn`** — Path of the OBJ file, ending in `.obj`
 - **`chan`** — Channel, valid and not empty (see [channel](#channel)), with `center_freq`, `n_interact`, `interact_coord` and
-  `coeff_re` / `coeff_im` or `polmat`
+  `coeff` or `polmat`
 - **`max_paths`** *(optional)* — Number of the strongest paths per snapshot to export; 0 = all
 - **`gain_max_dB`** *(optional)* — Gain in dB of the largest radius and the last color, finite
 - **`gain_min_dB`** *(optional)* — Gain in dB of the first color, finite and below `gain_max_dB`; weaker paths are
@@ -525,32 +524,26 @@ Also in: [MATLAB](../mex/channel-data-and-processing.md#freq_response) · [Pytho
 ### Declarations:
 ```cpp
 void quadriga_lib::freq_response(
-    const arma::Cube<dtype> &coeff_re,
-    const arma::Cube<dtype> &coeff_im,
+    const arma::Cube<std::complex<dtype>> &coeff,
     const arma::Cube<dtype> &delay,
     const double_list &pilot_grid,
     const double bandwidth,
-    arma::Cube<dtype> *hmat_re = nullptr,
-    arma::Cube<dtype> *hmat_im = nullptr,
-    arma::Cube<std::complex<dtype>> *hmat = nullptr,
+    arma::Cube<std::complex<dtype>> &hmat,
     int use_kernel = 0);
 
 void quadriga_lib::freq_response(
-    const std::vector<arma::Cube<dtype>> &coeff_re,
-    const std::vector<arma::Cube<dtype>> &coeff_im,
+    const std::vector<arma::Cube<std::complex<dtype>>> &coeff,
     const std::vector<arma::Cube<dtype>> &delay,
     const double_list &pilot_grid,
     const double bandwidth,
-    std::vector<arma::Cube<dtype>> *hmat_re = nullptr,
-    std::vector<arma::Cube<dtype>> *hmat_im = nullptr,
-    std::vector<arma::Cube<std::complex<dtype>>> *hmat = nullptr,
+    std::vector<arma::Cube<std::complex<dtype>>> &hmat,
     const uint_list &i_snap = {},
     int use_kernel = 0);
 ```
 
 ### Inputs:
-- **`coeff_re`** / **`coeff_im`** — Real and imaginary part of the coefficients; `[n_rx, n_tx, n_path]`; vector form:
-  one cube per snapshot, `[n_snap]`, at least one
+- **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_path]`; vector form: one cube per snapshot, `[n_snap]`, at
+  least one
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_path]` or `[1, 1, n_path]`; vector form: one cube per snapshot
 - **`pilot_grid`** — Subcarrier positions relative to the bandwidth, finite: 0 = carrier, 1 = carrier + `bandwidth`;
   `[n_carrier]`, at least one
@@ -561,9 +554,8 @@ void quadriga_lib::freq_response(
   unavailable
 
 ### Outputs:
-- **`hmat_re`** / **`hmat_im`** *(optional)* — Real and imaginary part of the frequency response;
-  `[n_rx, n_tx, n_carrier]`; vector form: one cube per selected snapshot, `[n_out]`
-- **`hmat`** *(optional)* — Complex frequency response; sizes as `hmat_re`
+- **`hmat`** — Frequency response; `[n_rx, n_tx, n_carrier]`; vector form: one cube per selected snapshot,
+  `[n_out]`
 
 ### Notes:
 - Precision: the phase $f_k \tau_l$ in cycles is computed and reduced to one period in double precision, so long
@@ -598,35 +590,28 @@ Also in: [MATLAB](../mex/channel-data-and-processing.md#freq_response_mf) · [Py
 ### Declarations:
 ```cpp
 void quadriga_lib::freq_response_mf(
-    const std::vector<arma::Cube<dtype>> &coeff_re,
-    const std::vector<arma::Cube<dtype>> &coeff_im,
+    const std::vector<arma::Cube<std::complex<dtype>>> &coeff,
     const std::vector<arma::Cube<dtype>> &delay,
     const double_list &freq,
     const double_list &freq_new,
-    arma::Cube<dtype> *hmat_re = nullptr,
-    arma::Cube<dtype> *hmat_im = nullptr,
-    arma::Cube<std::complex<dtype>> *hmat = nullptr,
+    arma::Cube<std::complex<dtype>> &hmat,
     bool remove_delay_phase = true,
     int use_kernel = 0);
 
 void quadriga_lib::freq_response_mf(
-    const std::vector<std::vector<arma::Cube<dtype>>> &coeff_re,
-    const std::vector<std::vector<arma::Cube<dtype>>> &coeff_im,
+    const std::vector<std::vector<arma::Cube<std::complex<dtype>>>> &coeff,
     const std::vector<std::vector<arma::Cube<dtype>>> &delay,
     const double_list &freq,
     const double_list &freq_new,
-    std::vector<arma::Cube<dtype>> *hmat_re = nullptr,
-    std::vector<arma::Cube<dtype>> *hmat_im = nullptr,
-    std::vector<arma::Cube<std::complex<dtype>>> *hmat = nullptr,
+    std::vector<arma::Cube<std::complex<dtype>>> &hmat,
     bool remove_delay_phase = true,
     const uint_list &i_snap = {},
     int use_kernel = 0);
 ```
 
 ### Inputs:
-- **`coeff_re`** / **`coeff_im`** — Real and imaginary part of the coefficients, one cube per input frequency, all of
-  one size; `[n_freq]` cubes `[n_rx, n_tx, n_path]`, `n_rx` and `n_tx` >= 1; vector form: one such vector per
-  snapshot, `[n_snap]`, at least one
+- **`coeff`** — Channel coefficients, one cube per input frequency, all of one size; `[n_freq]` cubes
+  `[n_rx, n_tx, n_path]`, `n_rx` and `n_tx` >= 1; vector form: one such vector per snapshot, `[n_snap]`, at least one
 - **`delay`** — Delays in s, one cube per input frequency, `[n_freq]`; only `delay[0]` is used, `[n_rx, n_tx, n_path]`
   or `[1, 1, n_path]`, the others may be empty; vector form: one such vector per snapshot
 - **`freq`** — Input frequencies in Hz, finite, strictly ascending; `[n_freq]`, at least one
@@ -640,9 +625,8 @@ void quadriga_lib::freq_response_mf(
   GENERIC), 1 = GENERIC, 2 = AVX2; throws if unavailable
 
 ### Outputs:
-- **`hmat_re`** / **`hmat_im`** *(optional)* — Real and imaginary part of the frequency response;
-  `[n_rx, n_tx, n_carrier]`; vector form: one cube per selected snapshot, `[n_out]`
-- **`hmat`** *(optional)* — Complex frequency response; sizes as `hmat_re`
+- **`hmat`** — Frequency response; `[n_rx, n_tx, n_carrier]`; vector form: one cube per selected snapshot,
+  `[n_out]`
 
 ### Notes:
 - With `remove_delay_phase = true`, generate the channels with `use_absolute_delays = true`: their coefficients carry
@@ -1424,11 +1408,9 @@ Also in: [MATLAB](../mex/channel-data-and-processing.md#quantize_delays) · [Pyt
 ### Declaration:
 ```cpp
 void quadriga_lib::quantize_delays(
-    const std::vector<arma::Cube<dtype>> &coeff_re,
-    const std::vector<arma::Cube<dtype>> &coeff_im,
+    const std::vector<arma::Cube<std::complex<dtype>>> &coeff,
     const std::vector<arma::Cube<dtype>> &delay,
-    std::vector<arma::Cube<dtype>> &coeff_re_quant,
-    std::vector<arma::Cube<dtype>> &coeff_im_quant,
+    std::vector<arma::Cube<std::complex<dtype>>> &coeff_quant,
     std::vector<arma::Cube<dtype>> &delay_quant,
     double tap_spacing = 5.0e-9,
     arma::uword max_taps = 48,
@@ -1437,7 +1419,7 @@ void quadriga_lib::quantize_delays(
 ```
 
 ### Inputs:
-- **`coeff_re`** / **`coeff_im`** — Real and imaginary part of the coefficients; `[n_snap]` cubes
+- **`coeff`** — Channel coefficients; `[n_snap]` cubes
   `[n_rx, n_tx, n_path_s]`, at least one; `n_path_s` may differ between the snapshots, `n_rx` and `n_tx` (>= 1) not
 - **`delay`** — Delays in s; `[n_snap]` cubes `[n_rx, n_tx, n_path_s]` or `[1, 1, n_path_s]`, one of the two forms for
   all snapshots; finite, above `-tap_spacing / 2` and below `2^31` · `tap_spacing`
@@ -1454,7 +1436,7 @@ void quadriga_lib::quantize_delays(
   | 3 | One grid per antenna pair for all snapshots |
 
 ### Outputs:
-- **`coeff_re_quant`** / **`coeff_im_quant`** — Real and imaginary part of the coefficients per tap; `[n_snap]` cubes
+- **`coeff_quant`** — Coefficients per tap; `[n_snap]` cubes
   `[n_rx, n_tx, n_taps]`
 - **`delay_quant`** — Tap delays in s; `[n_snap]` cubes `[n_rx, n_tx, n_taps]`, or `[1, 1, n_taps]` for delays
   `[1, 1, n_path_s]` with `fix_taps` 1 or 2

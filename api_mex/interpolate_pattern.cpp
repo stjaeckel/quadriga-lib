@@ -110,21 +110,19 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         if (nlhs > 2)
             mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Multi-frequency mode supports at most 2 outputs (V, H).");
 
-        // C++ writes the complex fields into the MATLAB arrays
+        // C++ writes the complex fields into the MATLAB arrays (H is computed also when only V is requested)
         const arma::uword n_freq = freq_new.is_empty() ? (arma::uword)ant.size() : freq_new.n_elem;
-        arma::cube V_re, V_im, H_re, H_im;
         arma::cx_cube V, H;
         plhs[0] = qd_mex_init_output(&V, n_out, n_ang, n_freq);
         if (nlhs > 1)
             plhs[1] = qd_mex_init_output(&H, n_out, n_ang, n_freq);
 
-        CALL_QD(quadriga_lib::interpolate_pattern<double>(ant, az, el, V_re, V_im, H_re, H_im,
-                                                                 freq_new, i_element, orientation, element_pos,
-                                                                 &V, (nlhs > 1) ? &H : nullptr, use_kernel));
+        CALL_QD(quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H,
+                                                                 freq_new, i_element, orientation, element_pos, use_kernel));
         return;
     }
 
-    arma::mat V_re, V_im, H_re, H_im, dist, azimuth_loc, elevation_loc, gamma;
+    arma::mat dist, azimuth_loc, elevation_loc, gamma;
     arma::cx_mat V, H;
     plhs[0] = qd_mex_init_output(&V, n_out, n_ang);
     if (nlhs > 1)
@@ -138,8 +136,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (nlhs > 5)
         plhs[5] = qd_mex_init_output(&gamma, n_out, n_ang);
 
-    CALL_QD(quadriga_lib::interpolate_pattern<double>(ant[0], az, el, V_re, V_im, H_re, H_im, i_element, orientation, element_pos,
+    CALL_QD(quadriga_lib::interpolate_pattern<double>(ant[0], az, el, V, H, i_element, orientation, element_pos,
                                                        (nlhs > 2) ? &dist : nullptr, (nlhs > 3) ? &azimuth_loc : nullptr,
                                                        (nlhs > 4) ? &elevation_loc : nullptr, (nlhs > 5) ? &gamma : nullptr,
-                                                       &V, (nlhs > 1) ? &H : nullptr, use_kernel));
+                                                       use_kernel));
 }

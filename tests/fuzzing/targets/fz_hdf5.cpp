@@ -22,8 +22,7 @@ void fuzz_seeds(const fz::seeds &s)
     c.name = "first";
     c.tx_pos = arma::mat(3, 1, arma::fill::ones);
     c.rx_pos = arma::mat(3, 1, arma::fill::value(5.0));
-    c.coeff_re.push_back(arma::cube(1, 2, 2, arma::fill::value(0.5)));
-    c.coeff_im.push_back(arma::cube(1, 2, 2, arma::fill::value(-0.5)));
+    c.coeff.push_back(arma::cx_cube(1, 2, 2, arma::fill::value(std::complex<double>(0.5, -0.5))));
     c.delay.push_back(arma::cube(1, 2, 2, arma::fill::value(1.0e-8)));
     quadriga_lib::hdf5_write_channel(fn, c, 0);
 

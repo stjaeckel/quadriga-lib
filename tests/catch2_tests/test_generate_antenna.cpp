@@ -418,16 +418,17 @@ TEST_CASE("generate_antenna 3GPP - kept elements with coupling equal the combine
     for (arma::uword j = 0, i_ang = 0; j < kept.n_azimuth(); ++j)
         for (arma::uword i = 0; i < kept.n_elevation(); ++i, ++i_ang)
             az(i_ang) = kept.azimuth_grid(j), el(i_ang) = kept.elevation_grid(i);
-    arma::mat V_re, V_im, H_re, H_im, dist, Vc_re, Vc_im, Hc_re, Hc_im, dist_c;
-    quadriga_lib::interpolate_pattern(kept, az, el, V_re, V_im, H_re, H_im, {}, {}, {}, &dist);
-    quadriga_lib::interpolate_pattern(comb, az, el, Vc_re, Vc_im, Hc_re, Hc_im, {}, {}, {}, &dist_c);
+    arma::cx_mat V, H, Vc, Hc;
+    arma::mat dist, dist_c;
+    quadriga_lib::interpolate_pattern(kept, az, el, V, H, {}, {}, {}, &dist);
+    quadriga_lib::interpolate_pattern(comb, az, el, Vc, Hc, {}, {}, {}, &dist_c);
     const arma::cx_mat ph(arma::cos(k * dist), -arma::sin(k * dist)), ph_c(arma::cos(k * dist_c), -arma::sin(k * dist_c));
-    const arma::cx_mat Vp = arma::cx_mat(V_re, V_im) % ph, Hp = arma::cx_mat(H_re, H_im) % ph;
+    const arma::cx_mat Vp = V % ph, Hp = H % ph;
     arma::cx_mat V_kept(16, az.n_elem, arma::fill::zeros), H_kept(16, az.n_elem, arma::fill::zeros); // No BLAS: sums by hand
     for (arma::uword e = 0; e < 64; ++e)
         for (arma::uword j = 0; j < 16; ++j)
             V_kept.row(j) += cpl(e, j) * Vp.row(e), H_kept.row(j) += cpl(e, j) * Hp.row(e);
-    const arma::cx_mat V_comb = arma::cx_mat(Vc_re, Vc_im) % ph_c, H_comb = arma::cx_mat(Hc_re, Hc_im) % ph_c;
+    const arma::cx_mat V_comb = Vc % ph_c, H_comb = Hc % ph_c;
     const double peak = std::max(arma::abs(V_kept).max(), arma::abs(H_kept).max());
     CHECK(arma::abs(V_kept - V_comb).max() < 1e-12 * peak);
     CHECK(arma::abs(H_kept - H_comb).max() < 1e-12 * peak);

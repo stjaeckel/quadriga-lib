@@ -450,12 +450,49 @@ void qd_ATAN2_AVX2(const double *y,
     }
 }
 
-template <> // float
-void qd_SLERP_AVX2(const float *Ar, const float *Ai,
-                   const float *Br, const float *Bi,
-                   const float *w,
-                   float *Xr, float *Xi,
-                   size_t n_val)
+// The SLERP of each element is independent of the others, so the lanes keep the order of the in-lane shuffles: the
+// value of element k is in lane q(k) with q = [0 1 4 5 2 3 6 7]; the weights are permuted the same way, and the
+// in-lane unpack of the results restores the interleaved order
+
+// Split 8 interleaved complex values a0 = [r0 i0 r1 i1 | r2 i2 r3 i3], a1 = [r4 i4 r5 i5 | r6 i6 r7 i7] into
+// re = [r0 r1 r4 r5 | r2 r3 r6 r7] and im = [i0 i1 i4 i5 | i2 i3 i6 i7]
+static inline void qd_split_cx8_ps(__m256 a0, __m256 a1, __m256 *re, __m256 *im)
+{
+    *re = _mm256_shuffle_ps(a0, a1, _MM_SHUFFLE(2, 0, 2, 0));
+    *im = _mm256_shuffle_ps(a0, a1, _MM_SHUFFLE(3, 1, 3, 1));
+}
+
+// Load 8 interleaved complex values (16 floats) as real and imaginary part vectors, lanes in the order q
+static inline void qd_load_cx8_ps(const float *p, __m256 *re, __m256 *im)
+{
+    qd_split_cx8_ps(_mm256_loadu_ps(p), _mm256_loadu_ps(p + 8), re, im);
+}
+
+// Load 8 interleaved complex values (16 doubles), converted to float, as real and imaginary part vectors, lanes in the
+// order q
+static inline void qd_load_cx8_ps(const double *p, __m256 *re, __m256 *im)
+{
+    qd_split_cx8_ps(_mm256_set_m128(_mm256_cvtpd_ps(_mm256_loadu_pd(p + 4)), _mm256_cvtpd_ps(_mm256_loadu_pd(p))),
+                    _mm256_set_m128(_mm256_cvtpd_ps(_mm256_loadu_pd(p + 12)), _mm256_cvtpd_ps(_mm256_loadu_pd(p + 8))), re, im);
+}
+
+// Load 8 weights as float, lanes in the order q
+static inline __m256 qd_permute_q_ps(__m256 v) { return _mm256_castpd_ps(_mm256_permute4x64_pd(_mm256_castps_pd(v), 0xD8)); }
+static inline __m256 qd_load_w8_ps(const float *p) { return qd_permute_q_ps(_mm256_loadu_ps(p)); }
+static inline __m256 qd_load_w8_ps(const double *p)
+{
+    return qd_permute_q_ps(_mm256_set_m128(_mm256_cvtpd_ps(_mm256_loadu_pd(p + 4)), _mm256_cvtpd_ps(_mm256_loadu_pd(p))));
+}
+
+// Store real and imaginary part vectors with lanes in the order q as 8 interleaved complex values (16 floats)
+static inline void qd_store_cx8_ps(float *p, __m256 re, __m256 im)
+{
+    _mm256_storeu_ps(p, _mm256_unpacklo_ps(re, im));     // r0 i0 r1 i1 | r2 i2 r3 i3
+    _mm256_storeu_ps(p + 8, _mm256_unpackhi_ps(re, im)); // r4 i4 r5 i5 | r6 i6 r7 i7
+}
+
+template <typename dtype>
+void qd_SLERP_AVX2(const dtype *A, const dtype *B, const dtype *w, float *X, size_t n_val)
 {
     const long long n_vec = (long long)n_val >> 3;
 
@@ -463,101 +500,33 @@ void qd_SLERP_AVX2(const float *Ar, const float *Ai,
     for (long long i = 0; i < n_vec; ++i)
     {
         const size_t off = (static_cast<size_t>(i) << 3);
-        __m256 vAr = _mm256_loadu_ps(Ar + off);
-        __m256 vAi = _mm256_loadu_ps(Ai + off);
-        __m256 vBr = _mm256_loadu_ps(Br + off);
-        __m256 vBi = _mm256_loadu_ps(Bi + off);
-        __m256 vw = _mm256_loadu_ps(w + off);
-        __m256 vXr, vXi;
-        _fm256_slerp_complex_ps(vAr, vAi, vBr, vBi, vw, &vXr, &vXi);
-        _mm256_storeu_ps(Xr + off, vXr);
-        _mm256_storeu_ps(Xi + off, vXi);
+        __m256 vAr, vAi, vBr, vBi, vXr, vXi;
+        qd_load_cx8_ps(A + 2 * off, &vAr, &vAi);
+        qd_load_cx8_ps(B + 2 * off, &vBr, &vBi);
+        _fm256_slerp_complex_ps(vAr, vAi, vBr, vBi, qd_load_w8_ps(w + off), &vXr, &vXi);
+        qd_store_cx8_ps(X + 2 * off, vXr, vXi);
     }
 
     const size_t n_tail = n_val & 7;
     if (n_tail)
     {
         const size_t off = n_val - n_tail;
-        alignas(32) float pAr[8] = {}, pAi[8] = {}, pBr[8] = {}, pBi[8] = {}, pw[8] = {};
-        std::memcpy(pAr, Ar + off, n_tail * sizeof(float));
-        std::memcpy(pAi, Ai + off, n_tail * sizeof(float));
-        std::memcpy(pBr, Br + off, n_tail * sizeof(float));
-        std::memcpy(pBi, Bi + off, n_tail * sizeof(float));
-        std::memcpy(pw, w + off, n_tail * sizeof(float));
-        __m256 vXr, vXi;
-        _fm256_slerp_complex_ps(_mm256_load_ps(pAr), _mm256_load_ps(pAi),
-                                _mm256_load_ps(pBr), _mm256_load_ps(pBi),
-                                _mm256_load_ps(pw), &vXr, &vXi);
-        alignas(32) float oXr[8], oXi[8];
-        _mm256_store_ps(oXr, vXr);
-        _mm256_store_ps(oXi, vXi);
-        std::memcpy(Xr + off, oXr, n_tail * sizeof(float));
-        std::memcpy(Xi + off, oXi, n_tail * sizeof(float));
+        alignas(32) dtype pA[16] = {}, pB[16] = {}, pw[8] = {};
+        std::memcpy(pA, A + 2 * off, 2 * n_tail * sizeof(dtype));
+        std::memcpy(pB, B + 2 * off, 2 * n_tail * sizeof(dtype));
+        std::memcpy(pw, w + off, n_tail * sizeof(dtype));
+        __m256 vAr, vAi, vBr, vBi, vXr, vXi;
+        qd_load_cx8_ps(pA, &vAr, &vAi);
+        qd_load_cx8_ps(pB, &vBr, &vBi);
+        _fm256_slerp_complex_ps(vAr, vAi, vBr, vBi, qd_load_w8_ps(pw), &vXr, &vXi);
+        alignas(32) float oX[16];
+        qd_store_cx8_ps(oX, vXr, vXi);
+        std::memcpy(X + 2 * off, oX, 2 * n_tail * sizeof(float));
     }
 }
 
-template <> // double
-void qd_SLERP_AVX2(const double *Ar, const double *Ai,
-                   const double *Br, const double *Bi,
-                   const double *w,
-                   float *Xr, float *Xi,
-                   size_t n_val)
-{
-    const long long n_vec = (long long)n_val >> 3;
-
-#pragma omp parallel for schedule(static) if (n_vec >= QD_OMP_THRESHOLD)
-    for (long long i = 0; i < n_vec; ++i)
-    {
-        const size_t off = (static_cast<size_t>(i) << 3);
-
-        __m256 vAr = _mm256_set_m128(_mm256_cvtpd_ps(_mm256_loadu_pd(Ar + off + 4)),
-                                     _mm256_cvtpd_ps(_mm256_loadu_pd(Ar + off)));
-        __m256 vAi = _mm256_set_m128(_mm256_cvtpd_ps(_mm256_loadu_pd(Ai + off + 4)),
-                                     _mm256_cvtpd_ps(_mm256_loadu_pd(Ai + off)));
-        __m256 vBr = _mm256_set_m128(_mm256_cvtpd_ps(_mm256_loadu_pd(Br + off + 4)),
-                                     _mm256_cvtpd_ps(_mm256_loadu_pd(Br + off)));
-        __m256 vBi = _mm256_set_m128(_mm256_cvtpd_ps(_mm256_loadu_pd(Bi + off + 4)),
-                                     _mm256_cvtpd_ps(_mm256_loadu_pd(Bi + off)));
-        __m256 vw = _mm256_set_m128(_mm256_cvtpd_ps(_mm256_loadu_pd(w + off + 4)),
-                                    _mm256_cvtpd_ps(_mm256_loadu_pd(w + off)));
-
-        __m256 vXr, vXi;
-        _fm256_slerp_complex_ps(vAr, vAi, vBr, vBi, vw, &vXr, &vXi);
-        _mm256_storeu_ps(Xr + off, vXr);
-        _mm256_storeu_ps(Xi + off, vXi);
-    }
-
-    const size_t n_tail = n_val & 7;
-    if (n_tail)
-    {
-        const size_t off = n_val - n_tail;
-        alignas(32) double pAr[8] = {}, pAi[8] = {}, pBr[8] = {}, pBi[8] = {}, pw[8] = {};
-        std::memcpy(pAr, Ar + off, n_tail * sizeof(double));
-        std::memcpy(pAi, Ai + off, n_tail * sizeof(double));
-        std::memcpy(pBr, Br + off, n_tail * sizeof(double));
-        std::memcpy(pBi, Bi + off, n_tail * sizeof(double));
-        std::memcpy(pw, w + off, n_tail * sizeof(double));
-
-        __m256 vAr_ = _mm256_set_m128(_mm256_cvtpd_ps(_mm256_load_pd(pAr + 4)),
-                                      _mm256_cvtpd_ps(_mm256_load_pd(pAr)));
-        __m256 vAi_ = _mm256_set_m128(_mm256_cvtpd_ps(_mm256_load_pd(pAi + 4)),
-                                      _mm256_cvtpd_ps(_mm256_load_pd(pAi)));
-        __m256 vBr_ = _mm256_set_m128(_mm256_cvtpd_ps(_mm256_load_pd(pBr + 4)),
-                                      _mm256_cvtpd_ps(_mm256_load_pd(pBr)));
-        __m256 vBi_ = _mm256_set_m128(_mm256_cvtpd_ps(_mm256_load_pd(pBi + 4)),
-                                      _mm256_cvtpd_ps(_mm256_load_pd(pBi)));
-        __m256 vw_ = _mm256_set_m128(_mm256_cvtpd_ps(_mm256_load_pd(pw + 4)),
-                                     _mm256_cvtpd_ps(_mm256_load_pd(pw)));
-
-        __m256 vXr, vXi;
-        _fm256_slerp_complex_ps(vAr_, vAi_, vBr_, vBi_, vw_, &vXr, &vXi);
-        alignas(32) float oXr[8], oXi[8];
-        _mm256_store_ps(oXr, vXr);
-        _mm256_store_ps(oXi, vXi);
-        std::memcpy(Xr + off, oXr, n_tail * sizeof(float));
-        std::memcpy(Xi + off, oXi, n_tail * sizeof(float));
-    }
-}
+template void qd_SLERP_AVX2(const float *A, const float *B, const float *w, float *X, size_t n_val);
+template void qd_SLERP_AVX2(const double *A, const double *B, const double *w, float *X, size_t n_val);
 
 // One 8-float vector of geo2cart at offset off (angles vaz, vel); small = true: all angles are small (see
 // _fm256_any_large_ps)

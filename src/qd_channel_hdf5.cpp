@@ -661,7 +661,7 @@ static void qHDF_emit_channel_data(h5::output &out, h5::header &hdr, const quadr
         return h5::emit_dataset(out, h5::float32, rank, dims, data, 4 * n_elem);
     };
 
-    const bool write_coeff = ch->coeff_re.size() == n_snap && ch->coeff_im.size() == n_snap,
+    const bool write_coeff = ch->coeff.size() == n_snap,
                write_delay = ch->delay.size() == n_snap,
                write_path_gain = ch->path_gain.size() == n_snap,
                write_path_length = ch->path_length.size() == n_snap,
@@ -684,8 +684,11 @@ static void qHDF_emit_channel_data(h5::output &out, h5::header &hdr, const quadr
         { dst.push_back({name, f32(2, x.n_cols, x.n_rows, 1, x.memptr())}); };
         auto col = [&](const char *name, const arma::Col<dtype> &x)
         { dst.push_back({name, f32(1, x.n_elem, 1, 1, x.memptr())}); };
-        if (write_coeff)
-            cube("coeff_re", ch->coeff_re[i]), cube("coeff_im", ch->coeff_im[i]);
+        if (write_coeff) // The file holds the real and imaginary part as separate datasets
+        {
+            const arma::Cube<dtype> re = arma::real(ch->coeff[i]), im = arma::imag(ch->coeff[i]);
+            cube("coeff_re", re), cube("coeff_im", im);
+        }
         if (write_delay)
             cube("delay", ch->delay[i]);
         if (write_path_gain)
@@ -1243,11 +1246,11 @@ static quadriga_lib::channel<dtype> qHDF_read_slot(qHDF_file &h, uint64_t ref, c
         // Channel coefficients, tensors of size [n_rx, n_tx, n_path]
         if (find_dataset(*sg, "coeff_re", h5::float32, {np, n_tx, n_rx}))
         {
-            c.coeff_re.emplace_back((arma::uword)n_rx, (arma::uword)n_tx, n_path, arma::fill::none);
-            read_float(c.coeff_re.back().memptr());
+            arma::Cube<dtype> re((arma::uword)n_rx, (arma::uword)n_tx, n_path, arma::fill::none), im(arma::size(re), arma::fill::none);
+            read_float(re.memptr());
             find_dataset(*sg, "coeff_im", h5::float32, {np, n_tx, n_rx});
-            c.coeff_im.emplace_back((arma::uword)n_rx, (arma::uword)n_tx, n_path, arma::fill::none);
-            read_float(c.coeff_im.back().memptr());
+            read_float(im.memptr());
+            c.coeff.emplace_back(re, im);
         }
 
         // Path delays in seconds, tensors of size [n_rx, n_tx, n_path] or [1, 1, n_path]
@@ -1320,7 +1323,7 @@ static quadriga_lib::channel<dtype> qHDF_read_slot(qHDF_file &h, uint64_t ref, c
             out.push_back(field[p]);
         field = std::move(out);
     };
-    arrange(c.coeff_re), arrange(c.coeff_im), arrange(c.delay), arrange(c.path_gain), arrange(c.path_length);
+    arrange(c.coeff), arrange(c.delay), arrange(c.path_gain), arrange(c.path_length);
     arrange(c.polmat), arrange(c.path_angles), arrange(c.fbs_pos), arrange(c.lbs_pos);
     arrange(c.n_interact), arrange(c.interact_coord);
     return c;

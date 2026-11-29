@@ -25,7 +25,7 @@ arma::Col<dtype> quadriga_lib::calc_channel_gain(const channel<dtype> &chan);
 ```
 
 ## Input:
-- **`chan`** — Channel, valid (see [[channel]]), with `coeff_re` / `coeff_im` or `polmat`; a channel without snapshots
+- **`chan`** — Channel, valid (see [[channel]]), with `coeff` or `polmat`; a channel without snapshots
   gives an empty result
 
 ## Returns:
@@ -45,14 +45,14 @@ arma::Col<dtype> quadriga_lib::calc_channel_gain(const channel<dtype> &chan)
     if (n_snap_arma == 0ULL)
         return arma::Col<dtype>();
 
-    if (chan.coeff_re.empty() && chan.polmat.empty())
-        throw std::invalid_argument("Input 'chan' must contain 'coeff_re' or 'polmat'.");
+    if (chan.coeff.empty() && chan.polmat.empty())
+        throw std::invalid_argument("Input 'chan' must contain 'coeff' or 'polmat'.");
 
     std::string error_message = chan.is_valid();
     if (error_message.length() != 0)
         throw std::invalid_argument("Input 'chan' is not valid: " + error_message);
 
-    bool use_coeff = !chan.coeff_re.empty();
+    bool use_coeff = !chan.coeff.empty();
     bool has_path_gain = !chan.path_gain.empty();
     bool has_path_length = !chan.path_length.empty();
     bool has_multi_freq = chan.center_freq.n_elem == n_snap_arma;
@@ -71,10 +71,10 @@ arma::Col<dtype> quadriga_lib::calc_channel_gain(const channel<dtype> &chan)
             dtype p = (dtype)0.0;
             if (use_coeff)
             {
-                for (auto &a : chan.coeff_re[iS])
-                    p += a * a;
-                for (auto &a : chan.coeff_im[iS])
-                    p += a * a;
+                for (auto &a : chan.coeff[iS])
+                    p += a.real() * a.real();
+                for (auto &a : chan.coeff[iS])
+                    p += a.imag() * a.imag();
             }
             else // use polarization
             {

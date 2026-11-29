@@ -5,9 +5,11 @@
 #include "quadriga_lib.hpp"
 #include "quadriga_lib_generic_functions.hpp"
 #include "qd_helpers_shared.hpp"
+#include "fastmath_vectorized_generic.h"
 
 #if BUILD_WITH_AVX2
 #include "quadriga_lib_avx2_functions.hpp"
+#include "fastmath_vectorized_avx2.h"
 static constexpr arma::uword qd_carrier_block = qd_avx2_vec_size;
 #else
 static constexpr arma::uword qd_carrier_block = 1;
@@ -29,32 +31,26 @@ Frequency response of a MIMO channel at the given subcarriers
 ## Declarations:
 ```
 void quadriga_lib::freq_response(
-    const arma::Cube<dtype> &coeff_re,
-    const arma::Cube<dtype> &coeff_im,
+    const arma::Cube<std::complex<dtype>> &coeff,
     const arma::Cube<dtype> &delay,
     const double_list &pilot_grid,
     const double bandwidth,
-    arma::Cube<dtype> *hmat_re = nullptr,
-    arma::Cube<dtype> *hmat_im = nullptr,
-    arma::Cube<std::complex<dtype>> *hmat = nullptr,
+    arma::Cube<std::complex<dtype>> &hmat,
     int use_kernel = 0);
 
 void quadriga_lib::freq_response(
-    const std::vector<arma::Cube<dtype>> &coeff_re,
-    const std::vector<arma::Cube<dtype>> &coeff_im,
+    const std::vector<arma::Cube<std::complex<dtype>>> &coeff,
     const std::vector<arma::Cube<dtype>> &delay,
     const double_list &pilot_grid,
     const double bandwidth,
-    std::vector<arma::Cube<dtype>> *hmat_re = nullptr,
-    std::vector<arma::Cube<dtype>> *hmat_im = nullptr,
-    std::vector<arma::Cube<std::complex<dtype>>> *hmat = nullptr,
+    std::vector<arma::Cube<std::complex<dtype>>> &hmat,
     const uint_list &i_snap = {},
     int use_kernel = 0);
 ```
 
 ## Inputs:
-- **`coeff_re`** / **`coeff_im`** — Real and imaginary part of the coefficients; `[n_rx, n_tx, n_path]`; vector form:
-  one cube per snapshot, `[n_snap]`, at least one
+- **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_path]`; vector form: one cube per snapshot, `[n_snap]`, at
+  least one
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_path]` or `[1, 1, n_path]`; vector form: one cube per snapshot
 - **`pilot_grid`** — Subcarrier positions relative to the bandwidth, finite: 0 = carrier, 1 = carrier + `bandwidth`;
   `[n_carrier]`, at least one
@@ -65,9 +61,8 @@ void quadriga_lib::freq_response(
   unavailable
 
 ## Outputs:
-- **`hmat_re`** / **`hmat_im`** *(optional)* — Real and imaginary part of the frequency response;
-  `[n_rx, n_tx, n_carrier]`; vector form: one cube per selected snapshot, `[n_out]`
-- **`hmat`** *(optional)* — Complex frequency response; sizes as `hmat_re`
+- **`hmat`** — Frequency response; `[n_rx, n_tx, n_carrier]`; vector form: one cube per selected snapshot,
+  `[n_out]`
 
 ## Notes:
 - Precision: the phase $f_k \tau_l$ in cycles is computed and reduced to one period in double precision, so long
@@ -84,15 +79,12 @@ void quadriga_lib::freq_response(
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::freq_response(const arma::Cube<dtype> &coeff_re,     // Channel coefficients, real part, cube of size [n_rx, n_tx, n_path]
-                                          const arma::Cube<dtype> &coeff_im,     // Channel coefficients, imaginary part, cube of size [n_rx, n_tx, n_path]
-                                          const arma::Cube<dtype> &delay,        // Path delays in seconds, cube of size [n_rx, n_tx, n_path] or [1, 1, n_path]
-                                          const double_list &pilot_grid_in,      // Sub-carrier positions, relative to the bandwidth, 0.0 = fc, 1.0 = fc+bandwidth, Size: [ n_carriers ]
-                                          const double bandwidth,                // The baseband bandwidth in [Hz]
-                                          arma::Cube<dtype> *hmat_re,            // Output: Channel matrix (H), real part, Size [n_rx, n_tx, n_carriers]
-                                          arma::Cube<dtype> *hmat_im,            // Output: Channel matrix (H), imaginary part, Size [n_rx, n_tx, n_carriers]
-                                          arma::Cube<std::complex<dtype>> *hmat, // Output: Channel matrix (H), Size [n_rx, n_tx, n_carriers]
-                                          int use_kernel)                        // Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2
+void quadriga_lib::freq_response(const arma::Cube<std::complex<dtype>> &coeff, // Channel coefficients, cube of size [n_rx, n_tx, n_path]
+                                 const arma::Cube<dtype> &delay,                // Path delays in seconds, cube of size [n_rx, n_tx, n_path] or [1, 1, n_path]
+                                 const double_list &pilot_grid_in,              // Sub-carrier positions, relative to the bandwidth, 0.0 = fc, 1.0 = fc+bandwidth, Size: [ n_carriers ]
+                                 const double bandwidth,                        // The baseband bandwidth in [Hz]
+                                 arma::Cube<std::complex<dtype>> &hmat,         // Output: Channel matrix (H), Size [n_rx, n_tx, n_carriers]
+                                 int use_kernel)                                // Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2
 {
     const arma::Col<dtype> pilot_grid = pilot_grid_in.as<dtype>();
     [[maybe_unused]] const int kernel = qd_kernel_auto_avx2(use_kernel);
@@ -103,15 +95,12 @@ void quadriga_lib::freq_response(const arma::Cube<dtype> &coeff_re,     // Chann
     if (!pilot_grid.is_finite())
         throw std::invalid_argument("Input 'pilot_grid' must contain finite values only.");
 
-    arma::uword n_rx = coeff_re.n_rows;
-    arma::uword n_tx = coeff_re.n_cols;
+    arma::uword n_rx = coeff.n_rows;
+    arma::uword n_tx = coeff.n_cols;
     arma::uword n_ant = n_rx * n_tx;
-    arma::uword n_path = coeff_re.n_slices;
+    arma::uword n_path = coeff.n_slices;
     arma::uword n_carrier = pilot_grid.n_elem;
     arma::uword n_carrier_s = (n_carrier % qd_carrier_block == 0) ? n_carrier : qd_carrier_block * (n_carrier / qd_carrier_block + 1);
-
-    if (coeff_im.n_rows != n_rx || coeff_im.n_cols != n_tx || coeff_im.n_slices != n_path)
-        throw std::invalid_argument("Input 'coeff_im' must have the same size as 'coeff_re'.");
 
     if (!(delay.n_rows == n_rx && delay.n_cols == n_tx && delay.n_slices == n_path) &&
         !(delay.n_rows == 1 && delay.n_cols == 1 && delay.n_slices == n_path))
@@ -120,30 +109,13 @@ void quadriga_lib::freq_response(const arma::Cube<dtype> &coeff_re,     // Chann
     if (!(bandwidth >= 0.0) || !std::isfinite(bandwidth))
         throw std::invalid_argument("Input 'bandwidth' must be finite and non-negative.");
 
-    qd_check_alias(hmat_re, "hmat_re", &coeff_re, &coeff_im, &delay);
-    qd_check_alias(hmat_im, "hmat_im", &coeff_re, &coeff_im, &delay);
-    qd_check_alias_outputs(hmat_re, "hmat_re", hmat_im, "hmat_im");
-
-    if (hmat_re != nullptr)
+    qd_check_alias(&hmat, "hmat", &coeff, &delay);
+    hmat.set_size(n_rx, n_tx, n_carrier);
+    if (n_path == 0)
     {
-        hmat_re->set_size(n_rx, n_tx, n_carrier);
-        if (n_path == 0)
-            hmat_re->zeros();
-    }
-    if (hmat_im != nullptr)
-    {
-        hmat_im->set_size(n_rx, n_tx, n_carrier);
-        if (n_path == 0)
-            hmat_im->zeros();
-    }
-    if (hmat != nullptr)
-    {
-        hmat->set_size(n_rx, n_tx, n_carrier);
-        if (n_path == 0)
-            hmat->zeros();
-    }
-    if (n_path == 0 || (hmat_re == nullptr && hmat_im == nullptr && hmat == nullptr))
+        hmat.zeros();
         return;
+    }
 
     const bool planar_wave = delay.n_rows == 1 && delay.n_cols == 1;
 
@@ -164,41 +136,30 @@ void quadriga_lib::freq_response(const arma::Cube<dtype> &coeff_re,     // Chann
 
 #if BUILD_WITH_AVX2
     if (kernel == 2)
-        qd_DFT_AVX2(coeff_re.memptr(), coeff_im.memptr(), delay.memptr(),
+        qd_DFT_AVX2((const dtype *)coeff.memptr(), delay.memptr(),
                     n_ant, n_path, planar_wave, freq, n_carrier_s, Hr, Hi);
     else
 #endif
-        qd_DFT_GENERIC(coeff_re.memptr(), coeff_im.memptr(), delay.memptr(),
+        qd_DFT_GENERIC((const dtype *)coeff.memptr(), delay.memptr(),
                        n_ant, n_path, planar_wave, freq, n_carrier_s, Hr, Hi);
 
-    bool use_re = hmat_re != nullptr, use_im = hmat_im != nullptr, use_cplx = hmat != nullptr;
-    dtype *p_hmat_re = use_re ? hmat_re->memptr() : nullptr;
-    dtype *p_hmat_im = use_im ? hmat_im->memptr() : nullptr;
-    std::complex<dtype> *p_hmat = use_cplx ? hmat->memptr() : nullptr;
-
+    std::complex<dtype> *p_hmat = hmat.memptr();
     for (arma::uword i_carrier = 0; i_carrier < n_carrier; ++i_carrier)
         for (arma::uword i_ant = 0; i_ant < n_ant; ++i_ant)
         {
             arma::uword i = i_ant * n_carrier_s + i_carrier;
-            arma::uword o = i_carrier * n_ant + i_ant;
-
-            if (use_re)
-                p_hmat_re[o] = (dtype)Hr[i];
-            if (use_im)
-                p_hmat_im[o] = (dtype)Hi[i];
-            if (use_cplx)
-                p_hmat[o] = {(dtype)Hr[i], (dtype)Hi[i]};
+            p_hmat[i_carrier * n_ant + i_ant] = {(dtype)Hr[i], (dtype)Hi[i]};
         }
 
 }
 
-template void quadriga_lib::freq_response(const arma::Cube<float> &coeff_re, const arma::Cube<float> &coeff_im, const arma::Cube<float> &delay,
-                                                   const double_list &pilot_grid, const double bandwidth,
-                                                   arma::Cube<float> *hmat_re, arma::Cube<float> *hmat_im, arma::Cube<std::complex<float>> *hmat, int use_kernel);
+template void quadriga_lib::freq_response(const arma::Cube<std::complex<float>> &coeff, const arma::Cube<float> &delay,
+                                          const double_list &pilot_grid, const double bandwidth,
+                                          arma::Cube<std::complex<float>> &hmat, int use_kernel);
 
-template void quadriga_lib::freq_response(const arma::Cube<double> &coeff_re, const arma::Cube<double> &coeff_im, const arma::Cube<double> &delay,
-                                                   const double_list &pilot_grid, const double bandwidth,
-                                                   arma::Cube<double> *hmat_re, arma::Cube<double> *hmat_im, arma::Cube<std::complex<double>> *hmat, int use_kernel);
+template void quadriga_lib::freq_response(const arma::Cube<std::complex<double>> &coeff, const arma::Cube<double> &delay,
+                                          const double_list &pilot_grid, const double bandwidth,
+                                          arma::Cube<std::complex<double>> &hmat, int use_kernel);
 
 // Sets an optional output of the batch forms to n_out cubes; each cube is sized by the single-snapshot call, whose
 // set_size keeps externally borrowed memory of the right size
@@ -211,54 +172,44 @@ static void qd_size_batch_output(std::vector<arma::Cube<T>> *out, size_t n_out)
 
 
 template <typename dtype>
-void quadriga_lib::freq_response(const std::vector<arma::Cube<dtype>> &coeff_re, const std::vector<arma::Cube<dtype>> &coeff_im,
+void quadriga_lib::freq_response(const std::vector<arma::Cube<std::complex<dtype>>> &coeff,
                                  const std::vector<arma::Cube<dtype>> &delay, const double_list &pilot_grid_in, const double bandwidth,
-                                 std::vector<arma::Cube<dtype>> *hmat_re, std::vector<arma::Cube<dtype>> *hmat_im,
-                                 std::vector<arma::Cube<std::complex<dtype>>> *hmat, const uint_list &i_snap_in, int use_kernel)
+                                 std::vector<arma::Cube<std::complex<dtype>>> &hmat, const uint_list &i_snap_in, int use_kernel)
 {
     const arma::vec &pilot_grid = pilot_grid_in.vec();
     const arma::uvec &i_snap = i_snap_in.vec();
 
     // Shared inputs are checked here, once; the snapshots by the single-snapshot call
     qd_kernel_auto_avx2(use_kernel);
-    if (coeff_re.size() == 0)
-        throw std::invalid_argument("Input 'coeff_re' must contain at least one snapshot.");
+    if (coeff.size() == 0)
+        throw std::invalid_argument("Input 'coeff' must contain at least one snapshot.");
     if (pilot_grid.n_elem == 0)
         throw std::invalid_argument("Input 'pilot_grid' must have at least one element.");
     if (!pilot_grid.is_finite())
         throw std::invalid_argument("Input 'pilot_grid' must contain finite values only.");
     if (!(bandwidth >= 0.0) || !std::isfinite(bandwidth))
         throw std::invalid_argument("Input 'bandwidth' must be finite and non-negative.");
-    if (coeff_im.size() != coeff_re.size() || delay.size() != coeff_re.size())
-        throw std::invalid_argument("Inputs 'coeff_im' and 'delay' must have the same number of snapshots as 'coeff_re'.");
+    if (delay.size() != coeff.size())
+        throw std::invalid_argument("Input 'delay' must have the same number of snapshots as 'coeff'.");
 
-    const arma::uvec snap = qd_snapshot_list(i_snap, coeff_re.size());
-    qd_check_alias(hmat_re, "hmat_re", &coeff_re, &coeff_im, &delay);
-    qd_check_alias(hmat_im, "hmat_im", &coeff_re, &coeff_im, &delay);
-    qd_check_alias(hmat, "hmat", &coeff_re, &coeff_im, &delay);
-    qd_check_alias_outputs(hmat_re, "hmat_re", hmat_im, "hmat_im");
-    qd_size_batch_output(hmat_re, snap.n_elem);
-    qd_size_batch_output(hmat_im, snap.n_elem);
-    qd_size_batch_output(hmat, snap.n_elem);
+    const arma::uvec snap = qd_snapshot_list(i_snap, coeff.size());
+    qd_check_alias(&hmat, "hmat", &coeff, &delay);
+    qd_size_batch_output(&hmat, snap.n_elem);
 
     // Parallel from 1024 output elements, estimated from the first snapshot
-    const arma::uword n_elem = snap.n_elem * coeff_re[snap[0]].n_rows * coeff_re[snap[0]].n_cols * pilot_grid.n_elem;
+    const arma::uword n_elem = snap.n_elem * coeff[snap[0]].n_rows * coeff[snap[0]].n_cols * pilot_grid.n_elem;
     qd_batch_loop(snap.n_elem, snap.n_elem > 1 && n_elem >= 1024, "Snapshot", [&](size_t i)
                   { const arma::uword s = snap[i];
-                    quadriga_lib::freq_response<dtype>(coeff_re[s], coeff_im[s], delay[s], pilot_grid_in, bandwidth,
-                                                                hmat_re ? &(*hmat_re)[i] : nullptr, hmat_im ? &(*hmat_im)[i] : nullptr,
-                                                                hmat ? &(*hmat)[i] : nullptr, use_kernel); }, &snap);
+                    quadriga_lib::freq_response<dtype>(coeff[s], delay[s], pilot_grid_in, bandwidth, hmat[i], use_kernel); }, &snap);
 }
 
-template void quadriga_lib::freq_response(const std::vector<arma::Cube<float>> &coeff_re, const std::vector<arma::Cube<float>> &coeff_im,
+template void quadriga_lib::freq_response(const std::vector<arma::Cube<std::complex<float>>> &coeff,
                                           const std::vector<arma::Cube<float>> &delay, const double_list &pilot_grid, const double bandwidth,
-                                          std::vector<arma::Cube<float>> *hmat_re, std::vector<arma::Cube<float>> *hmat_im,
-                                          std::vector<arma::Cube<std::complex<float>>> *hmat, const uint_list &i_snap, int use_kernel);
+                                          std::vector<arma::Cube<std::complex<float>>> &hmat, const uint_list &i_snap, int use_kernel);
 
-template void quadriga_lib::freq_response(const std::vector<arma::Cube<double>> &coeff_re, const std::vector<arma::Cube<double>> &coeff_im,
+template void quadriga_lib::freq_response(const std::vector<arma::Cube<std::complex<double>>> &coeff,
                                           const std::vector<arma::Cube<double>> &delay, const double_list &pilot_grid, const double bandwidth,
-                                          std::vector<arma::Cube<double>> *hmat_re, std::vector<arma::Cube<double>> *hmat_im,
-                                          std::vector<arma::Cube<std::complex<double>>> *hmat, const uint_list &i_snap, int use_kernel);
+                                          std::vector<arma::Cube<std::complex<double>>> &hmat, const uint_list &i_snap, int use_kernel);
 
 /*!MD
 # freq_response_mf
@@ -277,35 +228,28 @@ Frequency response of a MIMO channel from coefficients sampled at several freque
 ## Declarations:
 ```
 void quadriga_lib::freq_response_mf(
-    const std::vector<arma::Cube<dtype>> &coeff_re,
-    const std::vector<arma::Cube<dtype>> &coeff_im,
+    const std::vector<arma::Cube<std::complex<dtype>>> &coeff,
     const std::vector<arma::Cube<dtype>> &delay,
     const double_list &freq,
     const double_list &freq_new,
-    arma::Cube<dtype> *hmat_re = nullptr,
-    arma::Cube<dtype> *hmat_im = nullptr,
-    arma::Cube<std::complex<dtype>> *hmat = nullptr,
+    arma::Cube<std::complex<dtype>> &hmat,
     bool remove_delay_phase = true,
     int use_kernel = 0);
 
 void quadriga_lib::freq_response_mf(
-    const std::vector<std::vector<arma::Cube<dtype>>> &coeff_re,
-    const std::vector<std::vector<arma::Cube<dtype>>> &coeff_im,
+    const std::vector<std::vector<arma::Cube<std::complex<dtype>>>> &coeff,
     const std::vector<std::vector<arma::Cube<dtype>>> &delay,
     const double_list &freq,
     const double_list &freq_new,
-    std::vector<arma::Cube<dtype>> *hmat_re = nullptr,
-    std::vector<arma::Cube<dtype>> *hmat_im = nullptr,
-    std::vector<arma::Cube<std::complex<dtype>>> *hmat = nullptr,
+    std::vector<arma::Cube<std::complex<dtype>>> &hmat,
     bool remove_delay_phase = true,
     const uint_list &i_snap = {},
     int use_kernel = 0);
 ```
 
 ## Inputs:
-- **`coeff_re`** / **`coeff_im`** — Real and imaginary part of the coefficients, one cube per input frequency, all of
-  one size; `[n_freq]` cubes `[n_rx, n_tx, n_path]`, `n_rx` and `n_tx` >= 1; vector form: one such vector per
-  snapshot, `[n_snap]`, at least one
+- **`coeff`** — Channel coefficients, one cube per input frequency, all of one size; `[n_freq]` cubes
+  `[n_rx, n_tx, n_path]`, `n_rx` and `n_tx` >= 1; vector form: one such vector per snapshot, `[n_snap]`, at least one
 - **`delay`** — Delays in s, one cube per input frequency, `[n_freq]`; only `delay[0]` is used, `[n_rx, n_tx, n_path]`
   or `[1, 1, n_path]`, the others may be empty; vector form: one such vector per snapshot
 - **`freq`** — Input frequencies in Hz, finite, strictly ascending; `[n_freq]`, at least one
@@ -319,9 +263,8 @@ void quadriga_lib::freq_response_mf(
   GENERIC), 1 = GENERIC, 2 = AVX2; throws if unavailable
 
 ## Outputs:
-- **`hmat_re`** / **`hmat_im`** *(optional)* — Real and imaginary part of the frequency response;
-  `[n_rx, n_tx, n_carrier]`; vector form: one cube per selected snapshot, `[n_out]`
-- **`hmat`** *(optional)* — Complex frequency response; sizes as `hmat_re`
+- **`hmat`** — Frequency response; `[n_rx, n_tx, n_carrier]`; vector form: one cube per selected snapshot,
+  `[n_out]`
 
 ## Notes:
 - With `remove_delay_phase = true`, generate the channels with `use_absolute_delays = true`: their coefficients carry
@@ -342,20 +285,17 @@ void quadriga_lib::freq_response_mf(
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<dtype>> &coeff_re, // Real part of coefficients, length [n_freq], each [n_rx, n_tx, n_path]
-                                                const std::vector<arma::Cube<dtype>> &coeff_im, // Imag part of coefficients, length [n_freq], each [n_rx, n_tx, n_path]
+void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<std::complex<dtype>>> &coeff, // Coefficients, length [n_freq], each [n_rx, n_tx, n_path]
                                                 const std::vector<arma::Cube<dtype>> &delay,    // Delays [s], length [n_freq], each [n_rx, n_tx, n_path] or [1, 1, n_path]
                                                 const double_list &freq_in,                     // Input sample frequencies [Hz], length [n_freq]
                                                 const double_list &freq_new_in,                 // Output carrier frequencies [Hz], length [n_carrier]
-                                                arma::Cube<dtype> *hmat_re,                     // Output: Channel matrix (H), real part, Size [n_rx, n_tx, n_carrier]
-                                                arma::Cube<dtype> *hmat_im,                     // Output: Channel matrix (H), imaginary part, Size [n_rx, n_tx, n_carrier]
-                                                arma::Cube<std::complex<dtype>> *hmat,          // Output: Channel matrix (H), complex-valued, Size [n_rx, n_tx, n_carrier]
+                                                arma::Cube<std::complex<dtype>> &hmat,          // Output: Channel matrix (H), Size [n_rx, n_tx, n_carrier]
                                                 bool remove_delay_phase,                        // Remove baked-in delay phase before SLERP interpolation
                                                 int use_kernel)                                 // Kernel of the sin / cos and SLERP evaluation
 {
     const arma::Col<dtype> freq = freq_in.as<dtype>();
     const arma::Col<dtype> freq_new = freq_new_in.as<dtype>();
-    use_kernel = qd_kernel_auto_avx2(use_kernel); // Resolved once, passed to fast_sincos and fast_slerp
+    use_kernel = qd_kernel_auto_avx2(use_kernel); // Resolved once, passed to fast_sincos and the SLERP kernel
 
     size_t n_freq = (size_t)freq.n_elem;
     size_t n_carrier = (size_t)freq_new.n_elem;
@@ -366,11 +306,8 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<dtype>> &coeff_
     if (n_carrier == 0)
         throw std::invalid_argument("Input 'freq_new' must have at least one element.");
 
-    if (coeff_re.size() != n_freq)
-        throw std::invalid_argument("Input 'coeff_re' must have the same length as 'freq'.");
-
-    if (coeff_im.size() != n_freq)
-        throw std::invalid_argument("Input 'coeff_im' must have the same length as 'freq'.");
+    if (coeff.size() != n_freq)
+        throw std::invalid_argument("Input 'coeff' must have the same length as 'freq'.");
 
     if (delay.size() != n_freq)
         throw std::invalid_argument("Input 'delay' must have the same length as 'freq'.");
@@ -383,21 +320,19 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<dtype>> &coeff_
         if (freq[f] <= freq[f - 1])
             throw std::invalid_argument("Input 'freq' must be sorted in strictly ascending order.");
 
-    arma::uword n_rx = coeff_re[0].n_rows;
-    arma::uword n_tx = coeff_re[0].n_cols;
+    arma::uword n_rx = coeff[0].n_rows;
+    arma::uword n_tx = coeff[0].n_cols;
     arma::uword n_ant = n_rx * n_tx;
-    arma::uword n_path = coeff_re[0].n_slices;
+    arma::uword n_path = coeff[0].n_slices;
 
     if (n_rx == 0 || n_tx == 0)
-        throw std::invalid_argument("Input 'coeff_re' must have at least one row and one column.");
+        throw std::invalid_argument("Input 'coeff' must have at least one row and one column.");
 
     // Validate all coefficient cubes have consistent dimensions
     for (size_t f = 0; f < n_freq; ++f)
     {
-        if (coeff_re[f].n_rows != n_rx || coeff_re[f].n_cols != n_tx || coeff_re[f].n_slices != n_path)
-            throw std::invalid_argument("All cubes in 'coeff_re' must have the same dimensions.");
-        if (coeff_im[f].n_rows != n_rx || coeff_im[f].n_cols != n_tx || coeff_im[f].n_slices != n_path)
-            throw std::invalid_argument("All cubes in 'coeff_im' must have the same dimensions.");
+        if (coeff[f].n_rows != n_rx || coeff[f].n_cols != n_tx || coeff[f].n_slices != n_path)
+            throw std::invalid_argument("All cubes in 'coeff' must have the same dimensions.");
     }
 
     // Validate delay[0] shape (only delay[0] is used)
@@ -408,36 +343,14 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<dtype>> &coeff_
         throw std::invalid_argument("Input 'delay' of the first frequency must have shape [n_rx, n_tx, n_path] or [1, 1, n_path].");
 
     for (size_t f = 0; f < n_freq; ++f)
-    {
-        qd_check_alias(hmat_re, "hmat_re", &coeff_re[f], &coeff_im[f], &delay[f]);
-        qd_check_alias(hmat_im, "hmat_im", &coeff_re[f], &coeff_im[f], &delay[f]);
-    }
-    qd_check_alias_outputs(hmat_re, "hmat_re", hmat_im, "hmat_im");
+        qd_check_alias(&hmat, "hmat", &coeff[f], &delay[f]);
 
-    bool use_re = (hmat_re != nullptr);
-    bool use_im = (hmat_im != nullptr);
-    bool use_cplx = (hmat != nullptr);
-
-    if (use_re)
+    hmat.set_size(n_rx, n_tx, (arma::uword)n_carrier);
+    if (n_path == 0)
     {
-        hmat_re->set_size(n_rx, n_tx, (arma::uword)n_carrier);
-        if (n_path == 0)
-            hmat_re->zeros();
-    }
-    if (use_im)
-    {
-        hmat_im->set_size(n_rx, n_tx, (arma::uword)n_carrier);
-        if (n_path == 0)
-            hmat_im->zeros();
-    }
-    if (use_cplx)
-    {
-        hmat->set_size(n_rx, n_tx, (arma::uword)n_carrier);
-        if (n_path == 0)
-            hmat->zeros();
-    }
-    if (n_path == 0 || (!use_re && !use_im && !use_cplx))
+        hmat.zeros();
         return;
+    }
 
     // --- Precompute interpolation table ---
     // For each output carrier k, find the left segment index and fractional weight in freq
@@ -485,12 +398,9 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<dtype>> &coeff_
         }
     }
 
-    std::vector<const dtype *> p_cre(n_freq), p_cim(n_freq);
+    std::vector<const std::complex<dtype> *> p_c(n_freq);
     for (size_t f = 0; f < n_freq; ++f)
-    {
-        p_cre[f] = coeff_re[f].memptr();
-        p_cim[f] = coeff_im[f].memptr();
-    }
+        p_c[f] = coeff[f].memptr();
     const dtype *p_delay = delay0.memptr();
 
     // --- Precompute delay-phase undo phasors for each input frequency ---
@@ -502,9 +412,7 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<dtype>> &coeff_
             undo_phasor[f] = 6.283185307179586 * (double)p_fin[f];
     }
 
-    dtype *p_hmat_re = use_re ? hmat_re->memptr() : nullptr;
-    dtype *p_hmat_im = use_im ? hmat_im->memptr() : nullptr;
-    std::complex<dtype> *p_hmat = use_cplx ? hmat->memptr() : nullptr;
+    std::complex<dtype> *p_hmat = hmat.memptr();
 
     // --- SLERP + accumulate core (vectorized) ---
     // Loop order: path-outer, antenna-inner.
@@ -529,16 +437,10 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<dtype>> &coeff_
     // Working buffers (allocated once, reused across iterations)
     arma::dvec theta(n_carrier_u);       // delay-phase angles, double for range reduction
     arma::fvec s_dl, c_dl;               // sincos output, single precision
-    arma::Col<dtype> slerp_Ar, slerp_Ai; // SLERP gather: left bracket
-    arma::Col<dtype> slerp_Br, slerp_Bi; // SLERP gather: right bracket
-    arma::fvec Xr, Xi;                   // SLERP output, single precision
+    std::vector<dtype> slerp_A, slerp_B;          // SLERP gather: left and right bracket, interleaved complex
+    std::vector<float> X_buf(2 * n_carrier);      // SLERP output, interleaved complex, single precision
     if (n_freq > 1)
-    {
-        slerp_Ar.set_size(n_carrier_u);
-        slerp_Ai.set_size(n_carrier_u);
-        slerp_Br.set_size(n_carrier_u);
-        slerp_Bi.set_size(n_carrier_u);
-    }
+        slerp_A.resize(2 * n_carrier), slerp_B.resize(2 * n_carrier);
 
     // Envelope samples for one (antenna, path) pair across input frequencies
     std::vector<double> env_re(n_freq), env_im(n_freq);
@@ -583,8 +485,8 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<dtype>> &coeff_
             // by multiplying with exp(+j*2*pi*freq[f]*delay) to recover the slowly-varying envelope
             for (size_t f = 0; f < n_freq; ++f)
             {
-                double re = (double)p_cre[f][idx];
-                double im = (double)p_cim[f][idx];
+                double re = (double)p_c[f][idx].real();
+                double im = (double)p_c[f][idx].imag();
 
                 if (remove_delay_phase)
                 {
@@ -602,35 +504,31 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<dtype>> &coeff_
             }
 
             // --- SLERP interpolation across output carriers ---
-            const float *pXr, *pXi;
-
+            float *pX = X_buf.data();
             if (n_freq == 1)
             {
-                // No interpolation: broadcast the single envelope sample into Xr, Xi
-                Xr.set_size(n_carrier_u);
-                Xi.set_size(n_carrier_u);
-                Xr.fill((float)env_re[0]);
-                Xi.fill((float)env_im[0]);
-                pXr = Xr.memptr();
-                pXi = Xi.memptr();
+                // No interpolation: broadcast the single envelope sample
+                for (size_t k = 0; k < n_carrier; ++k)
+                    pX[2 * k] = (float)env_re[0], pX[2 * k + 1] = (float)env_im[0];
             }
             else
             {
                 // Gather SLERP bracket inputs from envelope via the segment table
-                dtype *pAr = slerp_Ar.memptr(), *pAi = slerp_Ai.memptr();
-                dtype *pBr = slerp_Br.memptr(), *pBi = slerp_Bi.memptr();
+                dtype *pA = slerp_A.data(), *pB = slerp_B.data();
                 for (size_t k = 0; k < n_carrier; ++k)
                 {
                     const size_t s = seg[k];
-                    pAr[k] = (dtype)env_re[s];
-                    pAi[k] = (dtype)env_im[s];
-                    pBr[k] = (dtype)env_re[s + 1];
-                    pBi[k] = (dtype)env_im[s + 1];
+                    pA[2 * k] = (dtype)env_re[s];
+                    pA[2 * k + 1] = (dtype)env_im[s];
+                    pB[2 * k] = (dtype)env_re[s + 1];
+                    pB[2 * k + 1] = (dtype)env_im[s + 1];
                 }
-
-                quadriga_lib::fast_slerp(slerp_Ar, slerp_Ai, slerp_Br, slerp_Bi, w_vec, Xr, Xi, use_kernel);
-                pXr = Xr.memptr();
-                pXi = Xi.memptr();
+#if BUILD_WITH_AVX2
+                if (use_kernel == 2)
+                    qd_SLERP_AVX2(pA, pB, w_vec.memptr(), pX, n_carrier);
+                else
+#endif
+                    qd_SLERP_GENERIC(pA, pB, w_vec.memptr(), pX, n_carrier);
             }
 
             // --- Accumulate: interpolated envelope * exp(-j*2*pi*freq_new*delay) ---
@@ -641,7 +539,7 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<dtype>> &coeff_
 
             for (size_t k = 0; k < n_carrier; ++k)
             {
-                const double xr = (double)pXr[k], xi = (double)pXi[k];
+                const double xr = (double)pX[2 * k], xi = (double)pX[2 * k + 1];
                 const double cd = (double)pC[k], sd = (double)pS[k];
                 pHr[k] += xr * cd - xi * sd;
                 pHi[k] += xr * sd + xi * cd;
@@ -657,33 +555,24 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<dtype>> &coeff_
         for (size_t k = 0; k < n_carrier; ++k)
         {
             size_t o = k * n_ant + i_ant; // Column-major index [n_rx, n_tx, n_carrier]
-            if (use_re)
-                p_hmat_re[o] = (dtype)pHr[k];
-            if (use_im)
-                p_hmat_im[o] = (dtype)pHi[k];
-            if (use_cplx)
-                p_hmat[o] = {(dtype)pHr[k], (dtype)pHi[k]};
+            p_hmat[o] = {(dtype)pHr[k], (dtype)pHi[k]};
         }
     }
 }
 
-template void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<float>> &coeff_re, const std::vector<arma::Cube<float>> &coeff_im,
-                                                         const std::vector<arma::Cube<float>> &delay, const double_list &freq,
-                                                         const double_list &freq_new, arma::Cube<float> *hmat_re, arma::Cube<float> *hmat_im,
-                                                         arma::Cube<std::complex<float>> *hmat, bool remove_delay_phase, int use_kernel);
+template void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<std::complex<float>>> &coeff, const std::vector<arma::Cube<float>> &delay,
+                                             const double_list &freq, const double_list &freq_new, arma::Cube<std::complex<float>> &hmat,
+                                             bool remove_delay_phase, int use_kernel);
 
-template void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<double>> &coeff_re, const std::vector<arma::Cube<double>> &coeff_im,
-                                                         const std::vector<arma::Cube<double>> &delay, const double_list &freq,
-                                                         const double_list &freq_new, arma::Cube<double> *hmat_re, arma::Cube<double> *hmat_im,
-                                                         arma::Cube<std::complex<double>> *hmat, bool remove_delay_phase, int use_kernel);
+template void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<std::complex<double>>> &coeff, const std::vector<arma::Cube<double>> &delay,
+                                             const double_list &freq, const double_list &freq_new, arma::Cube<std::complex<double>> &hmat,
+                                             bool remove_delay_phase, int use_kernel);
 
 template <typename dtype>
-void quadriga_lib::freq_response_mf(const std::vector<std::vector<arma::Cube<dtype>>> &coeff_re,
-                                    const std::vector<std::vector<arma::Cube<dtype>>> &coeff_im,
+void quadriga_lib::freq_response_mf(const std::vector<std::vector<arma::Cube<std::complex<dtype>>>> &coeff,
                                     const std::vector<std::vector<arma::Cube<dtype>>> &delay,
                                     const double_list &freq_in, const double_list &freq_new_in,
-                                    std::vector<arma::Cube<dtype>> *hmat_re, std::vector<arma::Cube<dtype>> *hmat_im,
-                                    std::vector<arma::Cube<std::complex<dtype>>> *hmat,
+                                    std::vector<arma::Cube<std::complex<dtype>>> &hmat,
                                     bool remove_delay_phase, const uint_list &i_snap_in, int use_kernel)
 {
     const arma::Col<dtype> freq = freq_in.as<dtype>();
@@ -692,10 +581,10 @@ void quadriga_lib::freq_response_mf(const std::vector<std::vector<arma::Cube<dty
     
     // Shared inputs are checked here, once; the snapshots by the single-snapshot call
     qd_kernel_auto_avx2(use_kernel);
-    if (coeff_re.size() == 0)
-        throw std::invalid_argument("Input 'coeff_re' must contain at least one snapshot.");
-    if (coeff_im.size() != coeff_re.size() || delay.size() != coeff_re.size())
-        throw std::invalid_argument("Inputs 'coeff_im' and 'delay' must have the same number of snapshots as 'coeff_re'.");
+    if (coeff.size() == 0)
+        throw std::invalid_argument("Input 'coeff' must contain at least one snapshot.");
+    if (delay.size() != coeff.size())
+        throw std::invalid_argument("Input 'delay' must have the same number of snapshots as 'coeff'.");
     if (freq.n_elem == 0 || freq_new.n_elem == 0)
         throw std::invalid_argument("Inputs 'freq' and 'freq_new' must have at least one element.");
     if (!freq.is_finite() || !freq_new.is_finite())
@@ -703,40 +592,28 @@ void quadriga_lib::freq_response_mf(const std::vector<std::vector<arma::Cube<dty
     if (freq.n_elem > 1 && arma::any(arma::diff(freq) <= dtype(0)))
         throw std::invalid_argument("Input 'freq' must be sorted in strictly ascending order.");
 
-    const arma::uvec snap = qd_snapshot_list(i_snap, coeff_re.size());
+    const arma::uvec snap = qd_snapshot_list(i_snap, coeff.size());
     for (arma::uword s : snap)
-    {
-        qd_check_alias(hmat_re, "hmat_re", &coeff_re[s], &coeff_im[s], &delay[s]);
-        qd_check_alias(hmat_im, "hmat_im", &coeff_re[s], &coeff_im[s], &delay[s]);
-        qd_check_alias(hmat, "hmat", &coeff_re[s], &coeff_im[s], &delay[s]);
-    }
-    qd_check_alias_outputs(hmat_re, "hmat_re", hmat_im, "hmat_im");
-    qd_size_batch_output(hmat_re, snap.n_elem);
-    qd_size_batch_output(hmat_im, snap.n_elem);
-    qd_size_batch_output(hmat, snap.n_elem);
+        qd_check_alias(&hmat, "hmat", &coeff[s], &delay[s]);
+    qd_size_batch_output(&hmat, snap.n_elem);
 
     // Parallel from 1024 output elements, estimated from the first snapshot
-    const std::vector<arma::Cube<dtype>> &first = coeff_re[snap[0]];
+    const std::vector<arma::Cube<std::complex<dtype>>> &first = coeff[snap[0]];
     const arma::uword n_elem = first.empty() ? 0 : snap.n_elem * first[0].n_rows * first[0].n_cols * freq_new.n_elem;
     qd_batch_loop(snap.n_elem, snap.n_elem > 1 && n_elem >= 1024, "Snapshot", [&](size_t i)
                   { const arma::uword s = snap[i];
-                    quadriga_lib::freq_response_mf<dtype>(coeff_re[s], coeff_im[s], delay[s], freq_in, freq_new_in,
-                                                                      hmat_re ? &(*hmat_re)[i] : nullptr, hmat_im ? &(*hmat_im)[i] : nullptr,
-                                                                      hmat ? &(*hmat)[i] : nullptr, remove_delay_phase, use_kernel); }, &snap);
+                    quadriga_lib::freq_response_mf<dtype>(coeff[s], delay[s], freq_in, freq_new_in, hmat[i],
+                                                          remove_delay_phase, use_kernel); }, &snap);
 }
 
-template void quadriga_lib::freq_response_mf(const std::vector<std::vector<arma::Cube<float>>> &coeff_re,
-                                             const std::vector<std::vector<arma::Cube<float>>> &coeff_im,
+template void quadriga_lib::freq_response_mf(const std::vector<std::vector<arma::Cube<std::complex<float>>>> &coeff,
                                              const std::vector<std::vector<arma::Cube<float>>> &delay,
                                              const double_list &freq, const double_list &freq_new,
-                                             std::vector<arma::Cube<float>> *hmat_re, std::vector<arma::Cube<float>> *hmat_im,
-                                             std::vector<arma::Cube<std::complex<float>>> *hmat,
+                                             std::vector<arma::Cube<std::complex<float>>> &hmat,
                                              bool remove_delay_phase, const uint_list &i_snap, int use_kernel);
 
-template void quadriga_lib::freq_response_mf(const std::vector<std::vector<arma::Cube<double>>> &coeff_re,
-                                             const std::vector<std::vector<arma::Cube<double>>> &coeff_im,
+template void quadriga_lib::freq_response_mf(const std::vector<std::vector<arma::Cube<std::complex<double>>>> &coeff,
                                              const std::vector<std::vector<arma::Cube<double>>> &delay,
                                              const double_list &freq, const double_list &freq_new,
-                                             std::vector<arma::Cube<double>> *hmat_re, std::vector<arma::Cube<double>> *hmat_im,
-                                             std::vector<arma::Cube<std::complex<double>>> *hmat,
+                                             std::vector<arma::Cube<std::complex<double>>> &hmat,
                                              bool remove_delay_phase, const uint_list &i_snap, int use_kernel);

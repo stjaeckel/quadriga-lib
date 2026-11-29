@@ -117,7 +117,7 @@ cir_t read_cir(const std::string &fn, arma::uword i_orig, arma::uword i_cir, con
 // the float32 positions; its bound covers the float32 path gains, Jones matrices and angles (largest value seen 1.3e-5)
 double rel_error(const chan_t &f, const chan_t &d, arma::uword s, double fc, double e_len)
 {
-    const arma::cube &fr = f.coeff_re[0], &fi = f.coeff_im[0], &dr = d.coeff_re[s], &di = d.coeff_im[s];
+    const arma::cube fr = arma::real(f.coeff[0]), fi = arma::imag(f.coeff[0]), dr = arma::real(d.coeff[s]), di = arma::imag(d.coeff[s]);
     if (arma::size(fr) != arma::size(dr) || arma::size(f.delay[0]) != arma::size(d.delay[s]))
         return arma::datum::inf;
     double worst = 0.0;
@@ -323,9 +323,9 @@ TEST_CASE("export_rays_qrt - a moved UT from a file has the channel of its rays 
         const arma::mat to = L.tx.orientation.col(i), ro = L.rx.orientation.col(L.rx.offset[r]);
         const chan_t u = quadriga_lib::gbsm_single_link_channel(ta, ra, rays[l][0], arma::vec{0.0}, "drift", "rays", k, {}, {}, to, ro);
         double p3 = 0.0, pu = 0.0;
-        for (arma::uword p = 0; p < C[j].coeff_re[0].n_elem; ++p)
-            p3 += std::pow(C[j].coeff_re[0][p], 2) + std::pow(C[j].coeff_im[0][p], 2),
-                pu += std::pow(u.coeff_re[0][p], 2) + std::pow(u.coeff_im[0][p], 2);
+        for (arma::uword p = 0; p < C[j].coeff[0].n_elem; ++p)
+            p3 += std::norm(C[j].coeff[0][p]),
+                pu += std::norm(u.coeff[0][p]);
         const double lg = 10.0 * std::log10(p3 / pu);
         const cir_t c = read_cir(fn, site_of_tx[i], 0, shift, "quadriga");
         for (double d : {0.5, 2.0})

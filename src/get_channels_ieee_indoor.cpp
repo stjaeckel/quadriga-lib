@@ -83,7 +83,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
 
 ## Returns:
 - One [[channel]] per user, `[n_users]`, with `name` (`"user_<i>"`), `center_freq`, the positions and orientations
-  (station positions `[3, n_snap]`), and per snapshot `coeff_re`, `coeff_im`, `delay` `[n_rx, n_tx, n_path]` (downlink
+  (station positions `[3, n_snap]`), and per snapshot `coeff`, `delay` `[n_rx, n_tx, n_path]` (downlink
   `[n_sta, n_ap, n_path]`) and `path_gain` `[n_path]`: the path powers without antennas, with path loss and shadow
   fading, whose mean over the snapshots is the power of the model
 
@@ -502,19 +502,15 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
                 p_length[i_path * n_subpath + i_sub] = len;
         }
 
-                arma::cube coeff_re, coeff_im, coeff_delay; // Size: [n_rx, n_tx, n_subpath * n_path_out]
-        arma::vec Doppler_Jakes;                    // Length: [n_subpath * n_path_out]
+        arma::cx_cube coeff_cplx; // Size: [n_rx, n_tx, n_subpath * n_path_out]
+        arma::cube coeff_delay;   // Size: [n_rx, n_tx, n_subpath * n_path_out]
+        arma::vec Doppler_Jakes;  // Length: [n_subpath * n_path_out]
 
         // Compute coefficients for the first snapshot for the probe antenna
         quadriga_lib::get_channels_planar(probe_antenna, probe_antenna, arma::vec{Tx, Ty, Tz}, arma::vec{Tb, Tt, Th},
                                           arma::vec{Rx, Ry, Rz}, arma::vec{Rb, Rt, Rh},
                                           aod_user, eox, aoa_user, eox, path_gain_user, path_length, M_user,
-                                          coeff_re, coeff_im, coeff_delay, center_freq, false, false, &Doppler_Jakes);
-
-        // Combine and restructure coefficients
-        arma::cx_cube coeff_cplx(
-            arma::cube(coeff_re.memptr(), n_probe * n_probe, n_subpath, n_path_out, false, true),
-            arma::cube(coeff_im.memptr(), n_probe * n_probe, n_subpath, n_path_out, false, true));
+                                          coeff_cplx, coeff_delay, center_freq, false, false, &Doppler_Jakes);
 
         // Calculate the power after summing over the sub-paths
         arma::mat pow_dynamic(n_path_out, n_snap, arma::fill::zeros);
@@ -600,12 +596,7 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
         quadriga_lib::get_channels_planar(ap_array, sta_array, arma::vec{Tx, Ty, Tz}, arma::vec{Tb, Tt, Th},
                                           arma::vec{Rx, Ry, Rz}, arma::vec{Rb, Rt, Rh},
                                           aod_user, eox, aoa_user, eox, path_gain_user, path_length, M_user,
-                                          coeff_re, coeff_im, coeff_delay, center_freq, false, false, &Doppler_Jakes);
-
-        // Combine and restructure coefficients
-        coeff_cplx = arma::cx_cube(
-            arma::cube(coeff_re.memptr(), n_rx * n_tx, n_subpath, n_path_out, false, true),
-            arma::cube(coeff_im.memptr(), n_rx * n_tx, n_subpath, n_path_out, false, true));
+                                          coeff_cplx, coeff_delay, center_freq, false, false, &Doppler_Jakes);
 
         // Build channel object for the current user
         quadriga_lib::channel<double> chan_user;
@@ -639,8 +630,7 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
             chan_user.rx_orientation = arma::vec({Rb, Rt, Rh});
         }
 
-        chan_user.coeff_re.resize(n_snap);
-        chan_user.coeff_im.resize(n_snap);
+        chan_user.coeff.resize(n_snap);
         chan_user.delay.resize(n_snap);
         chan_user.path_gain.resize(n_snap);
 
@@ -648,14 +638,12 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
         {
             if (uplink)
             {
-                chan_user.coeff_re[i_snap].set_size(n_tx, n_rx, n_path_out);
-                chan_user.coeff_im[i_snap].set_size(n_tx, n_rx, n_path_out);
+                chan_user.coeff[i_snap].set_size(n_tx, n_rx, n_path_out);
                 chan_user.delay[i_snap].set_size(n_tx, n_rx, n_path_out);
             }
             else
             {
-                chan_user.coeff_re[i_snap].set_size(n_rx, n_tx, n_path_out);
-                chan_user.coeff_im[i_snap].set_size(n_rx, n_tx, n_path_out);
+                chan_user.coeff[i_snap].set_size(n_rx, n_tx, n_path_out);
                 chan_user.delay[i_snap].set_size(n_rx, n_tx, n_path_out);
             }
         }
@@ -682,27 +670,12 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
 
 #pragma omp parallel if (n_snap_ll > 1 && (arma::uword)n_snap_ll * n_rx * n_tx * n_path_out >= 128)
         {
-            // Allocate coefficient storage per thread, reuse for iterations
-            arma::cube coeff_snap_re, coeff_snap_im;
-            if (uplink)
-            {
-                coeff_snap_re.set_size(n_tx, n_rx, n_path_out);
-                coeff_snap_im.set_size(n_tx, n_rx, n_path_out);
-            }
-            else
-            {
-                coeff_snap_re.set_size(n_rx, n_tx, n_path_out);
-                coeff_snap_im.set_size(n_rx, n_tx, n_path_out);
-            }
-
 #pragma omp for
             for (long long i_snap = 0; i_snap < n_snap_ll; ++i_snap)
             {
-                // Access coefficient memory and initialize to 0
-                double *p_cf_re = coeff_snap_re.memptr();
-                double *p_cf_im = coeff_snap_im.memptr();
-                std::fill_n(p_cf_re, coeff_snap_re.n_elem, 0.0);
-                std::fill_n(p_cf_im, coeff_snap_im.n_elem, 0.0);
+                // Access coefficient memory of the snapshot (pre-sized) and initialize to 0
+                std::complex<double> *p_cf = chan_user.coeff[i_snap].memptr();
+                std::fill_n(p_cf, chan_user.coeff[i_snap].n_elem, std::complex<double>(0.0, 0.0));
 
                 for (arma::uword i_link = 0; i_link < n_rx * n_tx; ++i_link)
                     for (arma::uword i_path = 0; i_path < n_path_out; ++i_path)
@@ -739,30 +712,19 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
                         // Apply amplitude correction to all coefficients
                         cf_sub_sum *= p_amplitude_scale[i_path];
 
-                        // Split into real and imaginary parts
                         if (uplink) // Transpose (reciprocal channel), no conjugation: same Doppler shift as the downlink
                         {
                             arma::uword i_trans = (i_link / n_rx) + (i_link % n_rx) * n_tx;
-                            arma::uword i_coeff = i_path * n_rx * n_tx + i_trans;
-                            p_cf_re[i_coeff] = cf_sub_sum.real();
-                            p_cf_im[i_coeff] = cf_sub_sum.imag();
+                            p_cf[i_path * n_rx * n_tx + i_trans] = cf_sub_sum;
                         }
                         else
-                        {
-                            arma::uword i_coeff = i_path * n_rx * n_tx + i_link;
-                            p_cf_re[i_coeff] = cf_sub_sum.real();
-                            p_cf_im[i_coeff] = cf_sub_sum.imag();
-                        }
+                            p_cf[i_path * n_rx * n_tx + i_link] = cf_sub_sum;
                     }
 
                 // write results into pre-sized vectors at this snapshot index
                 size_t n_bytes = size_t(n_tx * n_rx * n_path_out) * sizeof(double);
                 if (n_bytes != 0)
-                {
-                    std::memcpy(chan_user.coeff_re[i_snap].memptr(), coeff_snap_re.memptr(), n_bytes);
-                    std::memcpy(chan_user.coeff_im[i_snap].memptr(), coeff_snap_im.memptr(), n_bytes);
                     std::memcpy(chan_user.delay[i_snap].memptr(), coeff_delay.memptr(), n_bytes);
-                }
 
                 // Store path loss
                 double *p_pow_dynamic = pow_dynamic.colptr(i_snap);

@@ -19,7 +19,7 @@ and show the paths in 3D. The channels themselves come from the functions of sec
 **What a channel holds** ([[channel]]):
 
 - The positions and orientations of the transmitter and the receiver, per snapshot or fixed
-- The **coefficients** `coeff_re` / `coeff_im` and the **delays** `delay` of each snapshot, `[n_rx, n_tx, n_path]`
+- The **coefficients** `coeff` and the **delays** `delay` of each snapshot, `[n_rx, n_tx, n_path]`
 - Optionally, antenna-independent path data: path gain, path length, polarization transfer matrix, angles, scatterer
   positions and the interaction points of ray-traced paths
 - Unstructured metadata: named values of any type in `par_names` / `par_data`
@@ -95,8 +95,7 @@ MIMO channel between a transmit and a receive array: coefficients, delays and pa
 | `arma::Mat<dtype> rx_pos` | `[3, 1]` or `[3, n_snap]` | Receiver positions in m |
 | `arma::Mat<dtype> tx_orientation` | `[3, 1]`, `[3, n_snap]` or `[]` | Transmitter orientation, Euler angles (bank, tilt, heading) in rad |
 | `arma::Mat<dtype> rx_orientation` | `[3, 1]`, `[3, n_snap]` or `[]` | Receiver orientation, Euler angles (bank, tilt, heading) in rad |
-| `std::vector<arma::Cube<dtype>> coeff_re` | per snapshot `[n_rx, n_tx, n_path]` | Coefficients, real part; `n_rx` and `n_tx` equal in all snapshots |
-| `std::vector<arma::Cube<dtype>> coeff_im` | per snapshot `[n_rx, n_tx, n_path]` | Coefficients, imaginary part |
+| `std::vector<arma::Cube<std::complex<dtype>>> coeff` | per snapshot `[n_rx, n_tx, n_path]` | Coefficients; `n_rx` and `n_tx` equal in all snapshots |
 | `std::vector<arma::Cube<dtype>> delay` | per snapshot `[n_rx, n_tx, n_path]` or `[1, 1, n_path]` | Delays in s; `[1, 1, n_path]` without coefficients |
 | `std::vector<arma::Col<dtype>> path_gain` | per snapshot `[n_path]` | Path gain, linear, without antennas |
 | `std::vector<arma::Col<dtype>> path_length` | per snapshot `[n_path]` | Path length in m from the Tx to the Rx phase center |
@@ -147,8 +146,8 @@ arma::uword quadriga_lib::channel<dtype>::n_snap() const
 
     size_t s_vector = (size_t)s_arma;
 
-    if (coeff_re.size() > s_vector)
-        s_vector = coeff_re.size();
+    if (coeff.size() > s_vector)
+        s_vector = coeff.size();
 
     if (delay.size() > s_vector)
         s_vector = delay.size();
@@ -180,8 +179,8 @@ arma::uword quadriga_lib::channel<dtype>::n_snap() const
 template <typename dtype>
 arma::uword quadriga_lib::channel<dtype>::n_rx() const
 {
-    if (coeff_re.size() != 0)
-        return coeff_re[0].n_rows;
+    if (coeff.size() != 0)
+        return coeff[0].n_rows;
     else
         return 0;
 }
@@ -189,8 +188,8 @@ arma::uword quadriga_lib::channel<dtype>::n_rx() const
 template <typename dtype>
 arma::uword quadriga_lib::channel<dtype>::n_tx() const
 {
-    if (coeff_re.size() != 0)
-        return coeff_re[0].n_cols;
+    if (coeff.size() != 0)
+        return coeff[0].n_cols;
     else
         return 0;
 }
@@ -204,9 +203,9 @@ arma::uvec quadriga_lib::channel<dtype>::n_path() const
 
     arma::uvec n_path(n_snap);
     auto *p_path = n_path.memptr();
-    if (coeff_re.size() == n_snap)
+    if (coeff.size() == n_snap)
         for (size_t i = 0; i < n_snap; ++i)
-            p_path[i] = coeff_re[i].n_slices;
+            p_path[i] = coeff[i].n_slices;
     else if (n_interact.size() == n_snap)
         for (size_t i = 0; i < n_snap; ++i)
             p_path[i] = n_interact[i].n_elem;
@@ -254,7 +253,7 @@ bool quadriga_lib::channel<dtype>::empty() const
     if (rx_orientation.n_elem != 0ULL)
         return false;
 
-    if (coeff_re.size() != 0)
+    if (coeff.size() != 0)
         return false;
 
     if (delay.size() != 0)
@@ -332,34 +331,26 @@ std::string quadriga_lib::channel<dtype>::is_valid() const
     if (rx_orientation.n_elem != 0ULL && rx_orientation.n_cols != 1ULL && rx_orientation.n_cols != n_snap_arma)
         return std::string("Number of columns in 'rx_orientation' must be 1 or match the number of snapshots.");
 
-    if (coeff_re.size() != 0 && coeff_re.size() != n_snap_vector)
-        return std::string("'coeff_re' must be empty or match the number of snapshots.");
+    if (coeff.size() != 0 && coeff.size() != n_snap_vector)
+        return std::string("'coeff' must be empty or match the number of snapshots.");
 
-    if (n_snap_arma != 0ULL && coeff_re.size() == n_snap_vector)
+    if (n_snap_arma != 0ULL && coeff.size() == n_snap_vector)
     {
-        if (coeff_im.size() != n_snap_vector)
-            return std::string("Imaginary part of channel coefficients 'coeff_im' is missing or incomplete.");
-
         if (delay.size() != n_snap_vector)
             return std::string("Delays are missing or incomplete.");
 
-        n_rx = coeff_re[0].n_rows, n_tx = coeff_re[0].n_cols;
+        n_rx = coeff[0].n_rows, n_tx = coeff[0].n_cols;
 
         for (size_t i = 0; i < n_snap_vector; ++i)
         {
-            if (coeff_re[i].n_rows != n_rx || coeff_re[i].n_cols != n_tx || coeff_re[i].n_slices != n_pth[i])
-                return "Snapshot " + std::to_string(i) + ": Size mismatch in 'coeff_re'.";
-
-            if (coeff_im[i].n_rows != n_rx || coeff_im[i].n_cols != n_tx || coeff_im[i].n_slices != n_pth[i])
-                return "Snapshot " + std::to_string(i) + ": Size mismatch in 'coeff_im'.";
+            if (coeff[i].n_rows != n_rx || coeff[i].n_cols != n_tx || coeff[i].n_slices != n_pth[i])
+                return "Snapshot " + std::to_string(i) + ": Size mismatch in 'coeff'.";
 
             if (!(delay[i].n_rows == n_rx && delay[i].n_cols == n_tx && delay[i].n_slices == n_pth[i]) &&
                 !(delay[i].n_rows == 1 && delay[i].n_cols == 1 && delay[i].n_slices == n_pth[i]))
                 return "Snapshot " + std::to_string(i) + ": Size mismatch in 'delay'.";
         }
     }
-    else if (!coeff_im.empty())
-        return std::string("Real part of channel coefficients 'coeff_re' is missing or incomplete.");
     else if (!delay.empty())
     {
         if (delay.size() != n_snap_vector)

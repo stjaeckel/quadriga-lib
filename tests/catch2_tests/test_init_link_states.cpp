@@ -24,6 +24,7 @@
 #include "quadriga_layout.hpp"
 #include "quadriga_sos.hpp"
 #include "qd_test_layout.hpp"
+#include "qd_test_complex.hpp"
 
 #include <cmath>
 #include <map>
@@ -930,8 +931,8 @@ TEST_CASE("get_channels_from_rays - the generic antenna gives the polarization m
     const auto ch = quadriga_lib::get_channels_from_rays(L, rays, 0, {}, "rays");
     REQUIRE(ch.size() == 2);
     const auto &c = ch[0];
-    REQUIRE(c.coeff_re[0].n_rows == 2);
-    REQUIRE(c.coeff_re[0].n_cols == 2);
+    REQUIRE(c.coeff[0].n_rows == 2);
+    REQUIRE(c.coeff[0].n_cols == 2);
     const double lambda = 299792458.0 / 3.5e9, d3 = arma::norm(y.rx_pos - y.tx_pos);
     const double g = std::pow(10.0, 0.1 * qd_layout_par<arma::vec>(c, "link_gain_dB")(0));
     arma::uword p = 0;
@@ -940,7 +941,7 @@ TEST_CASE("get_channels_from_rays - the generic antenna gives the polarization m
     {
         if (!(y.power(i, 0) > 0.0 || y.path_type(i) <= 1))
             continue;
-        REQUIRE(p < c.coeff_re[0].n_slices);
+        REQUIRE(p < c.coeff[0].n_slices);
         const double amp = std::sqrt(y.power(i, 0) * g);
         const std::complex<double> ph = std::polar(amp, -2.0 * arma::datum::pi * (d3 + 299792458.0 * y.delay(i)) / lambda);
         for (arma::uword r = 0; r < 2; ++r)
@@ -948,12 +949,12 @@ TEST_CASE("get_channels_from_rays - the generic antenna gives the polarization m
             {
                 const arma::uword q = 2 * (2 * t + r); // Re/Im of VV, HV, VH, HH
                 const std::complex<double> e = ph * std::complex<double>(y.polmat(q, i, 0), y.polmat(q + 1, i, 0));
-                const std::complex<double> a(c.coeff_re[0](r, t, p), c.coeff_im[0](r, t, p));
+                const std::complex<double> a(c.coeff[0](r, t, p).real(), c.coeff[0](r, t, p).imag());
                 worst = std::max(worst, std::abs(a - e) / std::max(amp, 1e-300));
             }
         ++p;
     }
-    CHECK(p == c.coeff_re[0].n_slices);
+    CHECK(p == c.coeff[0].n_slices);
     CHECK(worst < 1e-6);
 }
 
@@ -964,11 +965,11 @@ TEST_CASE("get_channels_from_rays - sectors share rays and differ by antennas")
     quadriga_lib::init_link_states(L);
     const auto ch = quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L, 0), 0, {}, "rays");
     REQUIRE(ch.size() == 2);
-    CHECK(ch[0].coeff_re[0].n_cols == 2);  // 3gpp panel, 2 elements
-    CHECK(ch[1].coeff_re[0].n_cols == 2);  // xpol
+    CHECK(ch[0].coeff[0].n_cols == 2);  // 3gpp panel, 2 elements
+    CHECK(ch[1].coeff[0].n_cols == 2);  // xpol
     CHECK(arma::approx_equal(ch[0].path_length[0], ch[1].path_length[0], "absdiff", 1e-12));
     CHECK(arma::approx_equal(ch[0].path_gain[0], ch[1].path_gain[0], "absdiff", 1e-20));
-    CHECK(!arma::approx_equal(ch[0].coeff_re[0], ch[1].coeff_re[0], "absdiff", 1e-9));
+    CHECK(!arma::approx_equal(qd_re(ch[0].coeff[0]), qd_re(ch[1].coeff[0]), "absdiff", 1e-9));
 }
 
 TEST_CASE("get_channels_from_rays - a moving site leaves the values of other sites unchanged")
@@ -999,7 +1000,7 @@ TEST_CASE("get_channels_from_rays - a moving site leaves the values of other sit
     for (size_t c = 0; c < c0.size(); ++c)
         if (c % 3 == 2) // BS2
         {
-            CHECK(qd_layout_same_data(c1[c].coeff_re[2], c0[c].coeff_re[2], 1e-12));
+            CHECK(qd_layout_same_data(qd_re(c1[c].coeff[2]), qd_re(c0[c].coeff[2]), 1e-12));
             CHECK(arma::approx_equal(qd_layout_par<arma::vec>(c1[c], "link_gain_dB"), qd_layout_par<arma::vec>(c0[c], "link_gain_dB"), "absdiff", 1e-9));
         }
 }
@@ -1063,9 +1064,9 @@ TEST_CASE("get_channels_from_rays - default quadriga run")
     REQUIRE(ch.size() == 3 * 2 * 2);
     for (const auto &c : ch)
     {
-        CHECK(c.coeff_re.size() == 2);
-        CHECK(c.coeff_re[0].is_finite());
-        CHECK(arma::accu(arma::square(c.coeff_re[0])) > 0.0);
+        CHECK(c.coeff.size() == 2);
+        CHECK(qd_re(c.coeff[0]).is_finite());
+        CHECK(arma::accu(arma::square(qd_re(c.coeff[0]))) > 0.0);
     }
 }
 
@@ -1320,10 +1321,10 @@ TEST_CASE("get_channels_from_rays - the cross-fade of a track with two segments 
         REQUIRE(C[0].n_snap() == 12);
         for (arma::uword s = 0; s < 12; ++s)
         {
-            REQUIRE(arma::size(C[0].coeff_re[s]) == arma::size(X.coeff_re[s]));
-            const double m = arma::abs(X.coeff_re[s]).max() + arma::abs(X.coeff_im[s]).max();
-            CHECK(arma::approx_equal(C[0].coeff_re[s], X.coeff_re[s], "absdiff", 1e-8 * m));
-            CHECK(arma::approx_equal(C[0].coeff_im[s], X.coeff_im[s], "absdiff", 1e-8 * m));
+            REQUIRE(arma::size(qd_re(C[0].coeff[s])) == arma::size(qd_re(X.coeff[s])));
+            const double m = arma::abs(qd_re(X.coeff[s])).max() + arma::abs(qd_im(X.coeff[s])).max();
+            CHECK(arma::approx_equal(qd_re(C[0].coeff[s]), qd_re(X.coeff[s]), "absdiff", 1e-8 * m));
+            CHECK(arma::approx_equal(qd_im(C[0].coeff[s]), qd_im(X.coeff[s]), "absdiff", 1e-8 * m));
             CHECK(arma::approx_equal(C[0].delay[s], X.delay[s], "absdiff", 1e-15));
         }
         // Snapshot times at the rows (speed 1 m/s) give the same channel; the one call gives that of the manual path
@@ -1331,8 +1332,8 @@ TEST_CASE("get_channels_from_rays - the cross-fade of a track with two segments 
         const auto C1 = quadriga_lib::get_channels_layout(L, {}, output);
         for (arma::uword s = 0; s < 12; ++s)
         {
-            CHECK(qd_layout_same_data(Ct[0].coeff_re[s], C[0].coeff_re[s], 1e-12));
-            CHECK(qd_layout_same_data(C1[0].coeff_re[s], C[0].coeff_re[s], 1e-12));
+            CHECK(qd_layout_same_data(qd_re(Ct[0].coeff[s]), qd_re(C[0].coeff[s]), 1e-12));
+            CHECK(qd_layout_same_data(qd_re(C1[0].coeff[s]), qd_re(C[0].coeff[s]), 1e-12));
             CHECK(qd_layout_same_data(C1[0].delay[s], C[0].delay[s], 1e-12));
         }
     }
@@ -1462,7 +1463,7 @@ TEST_CASE("get_channels_from_rays - delays in the ramp are those of the paths' o
                 const arma::cube &d = C[0].delay[s];
                 CHECK(d.min() >= -1e-12);
                 for (arma::uword p = 0; p < d.n_slices; ++p)
-                    if (arma::accu(arma::square(C[0].coeff_re[s].slice(p)) + arma::square(C[0].coeff_im[s].slice(p))) > 0.0)
+                    if (arma::accu(arma::square(qd_re(C[0].coeff[s]).slice(p)) + arma::square(qd_im(C[0].coeff[s]).slice(p))) > 0.0)
                         CHECK(d.slice(p).min() >= -1e-12);
             }
             if (std::string(out) == "rays") // the old NLOS paths of the ramp (5 snapshots) follow LOS and GR in old order
@@ -1518,7 +1519,7 @@ TEST_CASE("get_channels_from_rays - times that skip a short segment join its nei
     CHECK(C[0].n_snap() == 6);
     const auto A = quadriga_lib::get_channels_from_rays(L, {rays[0]}, arma::uvec{0}, times, "rays"); // segment 0 alone: t = 0, 2, 4
     REQUIRE(A[0].n_snap() == 3);
-    CHECK(qd_layout_same_data(C[0].coeff_re[0], A[0].coeff_re[0], 1e-12));
+    CHECK(qd_layout_same_data(qd_re(C[0].coeff[0]), qd_re(A[0].coeff[0]), 1e-12));
 }
 
 TEST_CASE("generate_rays - with a moving site, segment k pairs its first row with the site at the same time")
@@ -1619,8 +1620,8 @@ TEST_CASE("get_channels_layout - shared ray sets fade their clusters in the same
     for (arma::uword k = 0; k < 2; ++k)
         for (arma::uword s = 0; s < 40; ++s)
         {
-            const arma::mat dr = arma::sum(Ct[k].coeff_re[s], 2) - arma::sum(C[k].coeff_re[s], 2), di = arma::sum(Ct[k].coeff_im[s], 2) - arma::sum(C[k].coeff_im[s], 2);
-            const double m = std::sqrt(arma::accu(arma::square(C[k].coeff_re[s]) + arma::square(C[k].coeff_im[s])));
+            const arma::mat dr = arma::sum(qd_re(Ct[k].coeff[s]), 2) - arma::sum(qd_re(C[k].coeff[s]), 2), di = arma::sum(qd_im(Ct[k].coeff[s]), 2) - arma::sum(qd_im(C[k].coeff[s]), 2);
+            const double m = std::sqrt(arma::accu(arma::square(qd_re(C[k].coeff[s])) + arma::square(qd_im(C[k].coeff[s]))));
             CHECK(arma::abs(dr).max() <= 1e-12 * m);
             CHECK(arma::abs(di).max() <= 1e-12 * m);
         }

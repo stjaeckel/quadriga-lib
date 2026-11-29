@@ -76,31 +76,19 @@ static inline void qd_find_freq_bracket(const arma::Col<dtype> &center_freqs, dt
     w = (freq - center_freqs[i_lo]) / (center_freqs[i_hi] - center_freqs[i_lo]);
 }
 
-// SLERP per element between two complex matrices given as real and imaginary parts; an empty imaginary part is zero
+// SLERP per element between two complex matrices of the same size
 template <typename dtype>
-static inline void qd_interpolate_complex_matrix(const arma::Mat<dtype> &re_lo, const arma::Mat<dtype> &im_lo,
-                                                 const arma::Mat<dtype> &re_hi, const arma::Mat<dtype> &im_hi,
-                                                 dtype w, arma::Mat<dtype> &re_out, arma::Mat<dtype> &im_out)
+static inline void qd_interpolate_complex_matrix(const arma::Mat<std::complex<dtype>> &lo, const arma::Mat<std::complex<dtype>> &hi,
+                                                 dtype w, arma::Mat<std::complex<dtype>> &out)
 {
-    arma::uword nR = re_lo.n_rows, nC = re_lo.n_cols, nE = nR * nC;
-    re_out.set_size(nR, nC);
-    im_out.set_size(nR, nC);
-
-    const dtype *rlo = re_lo.memptr();
-    const dtype *rhi = re_hi.memptr();
-    bool has_im_lo = (im_lo.n_elem == nE);
-    bool has_im_hi = (im_hi.n_elem == nE);
-    const dtype *ilo = has_im_lo ? im_lo.memptr() : nullptr;
-    const dtype *ihi = has_im_hi ? im_hi.memptr() : nullptr;
-    dtype *ro = re_out.memptr();
-    dtype *io = im_out.memptr();
-    constexpr dtype zero = dtype(0.0);
-
-    for (arma::uword k = 0; k < nE; ++k)
+    out.set_size(lo.n_rows, lo.n_cols);
+    const std::complex<dtype> *plo = lo.memptr(), *phi = hi.memptr();
+    std::complex<dtype> *po = out.memptr();
+    for (arma::uword k = 0; k < lo.n_elem; ++k)
     {
-        dtype ai = ilo ? ilo[k] : zero;
-        dtype bi = ihi ? ihi[k] : zero;
-        qd_slerp_complex(rlo[k], ai, rhi[k], bi, w, ro[k], io[k]);
+        dtype re, im;
+        qd_slerp_complex(plo[k].real(), plo[k].imag(), phi[k].real(), phi[k].imag(), w, re, im);
+        po[k] = std::complex<dtype>(re, im);
     }
 }
 
@@ -136,13 +124,11 @@ void quadriga_lib::get_channels_multifreq(
     const arma::Cube<dtype> &polmat,
     const double_list &freq,
     const double_list &freq_new,
-    std::vector<arma::Cube<dtype>> &coeff_re,
-    std::vector<arma::Cube<dtype>> &coeff_im,
+    std::vector<arma::Cube<std::complex<dtype>>> &coeff,
     std::vector<arma::Cube<dtype>> &delay,
     bool use_absolute_delays = false,
     bool add_fake_los_path = false,
     double propagation_speed = 299792458.0,
-    std::vector<arma::Cube<std::complex<dtype>>> *coeff = nullptr,
     int use_kernel = 0);
 ```
 
@@ -168,10 +154,9 @@ void quadriga_lib::get_channels_multifreq(
   2 = AVX2 (single-precision arithmetic, also for `double`; throws if unavailable)
 
 ## Outputs:
-- **`coeff_re`** / **`coeff_im`** — Real and imaginary part of the coefficients; `[n_freq_new]` cubes
-  `[n_rx, n_tx, n_out]`, `n_out = n_path`, or `n_path + 1` with `add_fake_los_path`
-- **`delay`** — Delays in s; sizes as `coeff_re`
-- **`coeff`** *(optional)* — Complex coefficients, replacing `coeff_re` / `coeff_im` (then left empty)
+- **`coeff`** — Channel coefficients; `[n_freq_new]` cubes `[n_rx, n_tx, n_out]`, `n_out = n_path`, or `n_path + 1`
+  with `add_fake_los_path`
+- **`delay`** — Delays in s; sizes as `coeff`
 
 ## Notes:
 - **Interpolation**: `path_gain` linear; patterns, port weights and `polmat` per complex value, the amplitude linear and
@@ -200,10 +185,10 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
                                           const arma::Mat<dtype> &path_gain, const arma::Col<dtype> &path_length,
                                           const arma::Cube<dtype> &polmat,
                                           const double_list &freq_in, const double_list &freq_new_in,
-                                          std::vector<arma::Cube<dtype>> &coeff_re, std::vector<arma::Cube<dtype>> &coeff_im,
+                                          std::vector<arma::Cube<std::complex<dtype>>> &coeff,
                                           std::vector<arma::Cube<dtype>> &delay,
                                           bool use_absolute_delays, bool add_fake_los_path, double propagation_speed_in,
-                                          std::vector<arma::Cube<std::complex<dtype>>> *coeff, int use_kernel)
+                                          int use_kernel)
 {
     const arma::Col<dtype> freq = freq_in.as<dtype>();
     const arma::Col<dtype> freq_new = freq_new_in.as<dtype>();
@@ -226,20 +211,16 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
     const int kernel = qd_interpolate_pattern_kernel(use_kernel, 0);
 
     // Outputs: no cube may share memory with an input or with any other output cube
-    const std::vector<arma::Cube<dtype>> *outs[] = {&coeff_re, &coeff_im, &delay};
-    const char *names[] = {"coeff_re", "coeff_im", "delay"};
-    for (int i = 0; i < 3; ++i)
-        for (int j = i + 1; j < 3; ++j)
-            qd_check_alias_outputs(outs[i], names[i], outs[j], names[j]);
+    qd_check_alias_outputs(&coeff, "coeff", &delay, "delay");
     {
         struct range
         {
             std::uintptr_t first, end; // Memory range [first, end) of one cube
             int name;                  // Index into names_all
         };
-        const char *names_all[] = {"coeff_re", "coeff_im", "delay", "coeff"};
+        const char *names_all[] = {"coeff", "delay"};
         std::vector<range> ranges;
-        ranges.reserve(coeff_re.size() + coeff_im.size() + delay.size() + (coeff ? coeff->size() : 0));
+        ranges.reserve(coeff.size() + delay.size());
         auto add = [&](const auto &vec, int name)
         {
             for (const auto &c : vec)
@@ -249,9 +230,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
                     ranges.push_back({(std::uintptr_t)c.memptr(), (std::uintptr_t)(c.memptr() + c.n_elem), name});
             }
         };
-        add(coeff_re, 0), add(coeff_im, 1), add(delay, 2);
-        if (coeff != nullptr)
-            add(*coeff, 3);
+        add(coeff, 0), add(delay, 1);
         std::sort(ranges.begin(), ranges.end(), [](const range &a, const range &b)
                   { return a.first < b.first; });
         for (size_t i = 1, i_max = 0; i < ranges.size(); ++i)
@@ -295,12 +274,11 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
                 M_d(6, 0, f) = -one;
         }
 
-        std::vector<arma::Cube<dtype>> cr, ci, dl;
-        std::vector<arma::Cube<std::complex<dtype>>> cx;
+        std::vector<arma::Cube<std::complex<dtype>>> c;
+        std::vector<arma::Cube<dtype>> dl;
         quadriga_lib::get_channels_multifreq<dtype>(tx_array, rx_array, tx_pos, tx_orientation, rx_pos, rx_orientation,
                                                     fbs_d, fbs_d, gain_d, length_d, M_d, freq, freq_new,
-                                                    cr, ci, dl, use_absolute_delays, true, propagation_speed,
-                                                    coeff ? &cx : nullptr, kernel);
+                                                    c, dl, use_absolute_delays, true, propagation_speed, kernel);
 
         // Copy slot 0 to the outputs
         auto copy_slot = [](const auto &src, auto &dst)
@@ -310,12 +288,10 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
             for (size_t f = 0; f < src.size(); ++f)
             {
                 dst[f].set_size(src[f].n_rows, src[f].n_cols, 1ULL);
-                std::memcpy(dst[f].memptr(), src[f].memptr(), src[f].n_rows * src[f].n_cols * sizeof(*src[f].memptr()));
+                std::memcpy((void *)dst[f].memptr(), src[f].memptr(), src[f].n_rows * src[f].n_cols * sizeof(*src[f].memptr()));
             }
         };
-        copy_slot(cr, coeff_re), copy_slot(ci, coeff_im), copy_slot(dl, delay);
-        if (coeff != nullptr)
-            copy_slot(cx, *coeff);
+        copy_slot(c, coeff), copy_slot(dl, delay);
         return;
     }
 
@@ -361,8 +337,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
     const arma::uword n_rx_ports = rx_array[0].n_ports();
     const arma::uword n_ports = n_tx_ports * n_rx_ports;
 
-    // Size the outputs (the vectors only if their length differs, which keeps externally borrowed memory); a requested
-    // complex output replaces coeff_re / coeff_im, which are left empty
+    // Size the outputs (the vectors only if their length differs, which keeps externally borrowed memory)
     auto resize_output = [&](auto &out)
     {
         if (out.size() != n_freq_new)
@@ -370,11 +345,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
         for (auto &c : out)
             c.set_size(n_rx_ports, n_tx_ports, n_out);
     };
-    if (coeff != nullptr)
-        coeff_re.clear(), coeff_im.clear(), resize_output(*coeff);
-    else
-        resize_output(coeff_re), resize_output(coeff_im);
-    resize_output(delay);
+    resize_output(coeff), resize_output(delay);
 
     if (n_out == 0) // 0 paths without add_fake_los_path: empty outputs
         return;
@@ -417,27 +388,17 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
     // empty = identity), and its column-normalized power for the delays
     auto interpolate_port_weights = [](const std::vector<quadriga_lib::arrayant<dtype>> &arr, arma::uword lo, arma::uword hi,
                                        dtype w, bool exact, arma::uword n_el, arma::uword n_pt,
-                                       arma::Mat<dtype> &cpl_re, arma::Mat<dtype> &cpl_im, arma::Mat<dtype> &cpl_pwr)
+                                       arma::Mat<std::complex<dtype>> &cpl, arma::Mat<dtype> &cpl_pwr)
     {
-        // Split parts of an entry's port weights, the identity for an empty entry
-        auto split = [n_el, n_pt](const arma::Mat<std::complex<dtype>> &pw, arma::Mat<dtype> &re, arma::Mat<dtype> &im)
-        {
-            if (pw.n_elem != 0)
-                qd_port_weights_split(pw, re, im);
-            else
-                re.eye(n_el, n_pt), im.zeros(n_el, n_pt);
-        };
+        // An entry's port weights, the identity for an empty entry
+        auto weights = [n_el, n_pt](const arma::Mat<std::complex<dtype>> &pw)
+        { return pw.n_elem != 0 ? pw : arma::Mat<std::complex<dtype>>(n_el, n_pt, arma::fill::eye); };
         if (exact)
-            split(arr[lo].port_weights, cpl_re, cpl_im);
+            cpl = weights(arr[lo].port_weights);
         else
-        {
-            arma::Mat<dtype> re_lo, im_lo, re_hi, im_hi;
-            split(arr[lo].port_weights, re_lo, im_lo);
-            split(arr[hi].port_weights, re_hi, im_hi);
-            qd_interpolate_complex_matrix(re_lo, im_lo, re_hi, im_hi, w, cpl_re, cpl_im);
-        }
+            qd_interpolate_complex_matrix(weights(arr[lo].port_weights), weights(arr[hi].port_weights), w, cpl);
         cpl_pwr.set_size(n_el, n_pt);
-        qd_power_mat(n_el, n_pt, cpl_pwr.memptr(), true, cpl_re.memptr(), cpl_im.memptr());
+        qd_power_mat(n_el, n_pt, cpl_pwr.memptr(), true, cpl.memptr());
     };
 
     // Phase 2: Per-frequency processing (parallelized over output frequencies)
@@ -527,31 +488,24 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
         }
 
         // Interpolate port weights at this frequency
-        arma::Mat<dtype> tx_cpl_re_f, tx_cpl_im_f, rx_cpl_re_f, rx_cpl_im_f;
+        arma::Mat<std::complex<dtype>> tx_cpl_f, rx_cpl_f;
         arma::Mat<dtype> tx_port_weights_pwr_f, rx_port_weights_pwr_f;
         if (apply_element_port_weights)
         {
-            interpolate_port_weights(tx_array, tx_lo, tx_hi, tx_w, tx_exact, n_tx, n_tx_ports, tx_cpl_re_f, tx_cpl_im_f, tx_port_weights_pwr_f);
-            interpolate_port_weights(rx_array, rx_lo, rx_hi, rx_w, rx_exact, n_rx, n_rx_ports, rx_cpl_re_f, rx_cpl_im_f, rx_port_weights_pwr_f);
+            interpolate_port_weights(tx_array, tx_lo, tx_hi, tx_w, tx_exact, n_tx, n_tx_ports, tx_cpl_f, tx_port_weights_pwr_f);
+            interpolate_port_weights(rx_array, rx_lo, rx_hi, rx_w, rx_exact, n_rx, n_rx_ports, rx_cpl_f, rx_port_weights_pwr_f);
         }
 
         // Internal storage for this frequency (if output size differs from element size)
-        arma::Cube<dtype> CR, CI, DL;
+        arma::Cube<std::complex<dtype>> C;
+        arma::Cube<dtype> DL;
         if (different_output_size)
         {
-            CR.set_size(n_rx, n_tx, n_out);
-            CI.set_size(n_rx, n_tx, n_out);
+            C.set_size(n_rx, n_tx, n_out);
             DL.set_size(n_rx, n_tx, n_out);
         }
 
-        // Split coefficients in port space: the outputs, or scratch for the complex output
-        arma::Cube<dtype> PR, PI;
-        if (coeff != nullptr)
-            PR.set_size(n_rx_ports, n_tx_ports, n_out), PI.set_size(n_rx_ports, n_tx_ports, n_out);
-        arma::Cube<dtype> &out_re = coeff ? PR : coeff_re[f], &out_im = coeff ? PI : coeff_im[f];
-
-        dtype *p_coeff_re = different_output_size ? CR.memptr() : out_re.memptr();
-        dtype *p_coeff_im = different_output_size ? CI.memptr() : out_im.memptr();
+        std::complex<dtype> *p_coeff = different_output_size ? C.memptr() : coeff[f].memptr();
         dtype *p_delays_f = different_output_size ? DL.memptr() : delay[f].memptr();
 
         // Copy geometric path delays (same for all frequencies, in meters)
@@ -591,13 +545,12 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
                     const dtype im = pVrr[R] * pM[1] * pVtr[R] + pVri[R] * pM[0] * pVtr[R] + pVrr[R] * pM[0] * pVti[R] - pVri[R] * pM[1] * pVti[R];
                     const dtype phase = wave_number * std::fmod(p_delays_f[o_slice + R], wavelength);
                     const dtype cp = std::cos(phase), sp = std::sin(phase);
-                    p_coeff_re[o_slice + R] = (re * cp + im * sp) * path_amplitude;
-                    p_coeff_im[o_slice + R] = (-re * sp + im * cp) * path_amplitude;
+                    p_coeff[o_slice + R] = std::complex<dtype>((re * cp + im * sp) * path_amplitude, (-re * sp + im * cp) * path_amplitude);
                 }
             else
                 qd_coeff_combine(pVrr, pVri, pHrr, pHri, pVtr, pVti, pHtr, pHti,
                                  pM, &p_delays_f[o_slice], wave_number, wavelength, path_amplitude,
-                                 &p_coeff_re[o_slice], &p_coeff_im[o_slice], n_links);
+                                 &p_coeff[o_slice], n_links);
 
             // Convert path lengths [m] to propagation delays [s]
             for (arma::uword R = 0; R < n_links; ++R)
@@ -612,45 +565,30 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
         // data is in the outputs and the port weights run in place
         if (apply_element_port_weights)
         {
-            std::vector<dtype> temp;
+            std::vector<std::complex<dtype>> temp;
             for (arma::uword j = 0; j < n_out; ++j)
             {
                 const arma::uword o_slice = j * n_links;
-                qd_port_weights_apply_slot(rx_cpl_re_f.memptr(), rx_cpl_im_f.memptr(), tx_cpl_re_f.memptr(), tx_cpl_im_f.memptr(),
-                                       rx_port_weights_pwr_f.memptr(), tx_port_weights_pwr_f.memptr(), n_rx, n_rx_ports, n_tx, n_tx_ports,
-                                       &p_coeff_re[o_slice], &p_coeff_im[o_slice], &p_delays_f[o_slice],
-                                       different_output_size ? out_re.slice_memptr(j) : &p_coeff_re[o_slice],
-                                       different_output_size ? out_im.slice_memptr(j) : &p_coeff_im[o_slice],
-                                       different_output_size ? delay[f].slice_memptr(j) : &p_delays_f[o_slice], temp);
+                qd_port_weights_apply_slot(rx_cpl_f.memptr(), tx_cpl_f.memptr(),
+                                           rx_port_weights_pwr_f.memptr(), tx_port_weights_pwr_f.memptr(), n_rx, n_rx_ports, n_tx, n_tx_ports,
+                                           &p_coeff[o_slice], &p_delays_f[o_slice],
+                                           different_output_size ? coeff[f].slice_memptr(j) : &p_coeff[o_slice],
+                                           different_output_size ? delay[f].slice_memptr(j) : &p_delays_f[o_slice], temp);
             }
         }
 
         // Move true LOS path to slot 0 if fake LOS was added
         if (add_fake_los_path && true_los_path != 0)
         {
-            dtype *ptrR = out_re.slice_memptr(true_los_path);
-            dtype *ptrI = out_im.slice_memptr(true_los_path);
-            dtype *dstR = out_re.slice_memptr(0);
-            dtype *dstI = out_im.slice_memptr(0);
-
-            std::memcpy(dstR, ptrR, n_ports * sizeof(dtype));
-            std::memcpy(dstI, ptrI, n_ports * sizeof(dtype));
+            std::complex<dtype> *ptrC = coeff[f].slice_memptr(true_los_path);
+            std::memcpy((void *)coeff[f].slice_memptr(0), ptrC, n_ports * sizeof(std::complex<dtype>));
 
             dtype *ptrD = delay[f].slice_memptr(true_los_path);
             dtype *dstD = delay[f].slice_memptr(0);
             std::memcpy(dstD, ptrD, n_ports * sizeof(dtype));
 
             for (arma::uword k = 0; k < n_ports; ++k)
-                ptrR[k] = zero, ptrI[k] = zero;
-        }
-
-        // Interleave into the complex output
-        if (coeff != nullptr)
-        {
-            dtype *dst = (dtype *)(*coeff)[f].memptr();
-            const dtype *src_re = PR.memptr(), *src_im = PI.memptr();
-            for (arma::uword k = 0; k < PR.n_elem; ++k)
-                dst[2 * k] = src_re[k], dst[2 * k + 1] = src_im[k];
+                ptrC[k] = std::complex<dtype>(zero, zero);
         } });
 }
 
@@ -659,13 +597,13 @@ template void quadriga_lib::get_channels_multifreq(
     const arma::Mat<float> &, const arma::Mat<float> &, const arma::Mat<float> &, const arma::Mat<float> &,
     const arma::Mat<float> &, const arma::Mat<float> &, const arma::Mat<float> &,
     const arma::Col<float> &, const arma::Cube<float> &, const double_list &, const double_list &,
-    std::vector<arma::Cube<float>> &, std::vector<arma::Cube<float>> &, std::vector<arma::Cube<float>> &,
-    bool, bool, double, std::vector<arma::Cube<std::complex<float>>> *, int);
+    std::vector<arma::Cube<std::complex<float>>> &, std::vector<arma::Cube<float>> &,
+    bool, bool, double, int);
 
 template void quadriga_lib::get_channels_multifreq(
     const std::vector<quadriga_lib::arrayant<double>> &, const std::vector<quadriga_lib::arrayant<double>> &,
     const arma::Mat<double> &, const arma::Mat<double> &, const arma::Mat<double> &, const arma::Mat<double> &,
     const arma::Mat<double> &, const arma::Mat<double> &, const arma::Mat<double> &,
     const arma::Col<double> &, const arma::Cube<double> &, const double_list &, const double_list &,
-    std::vector<arma::Cube<double>> &, std::vector<arma::Cube<double>> &, std::vector<arma::Cube<double>> &,
-    bool, bool, double, std::vector<arma::Cube<std::complex<double>>> *, int);
+    std::vector<arma::Cube<std::complex<double>>> &, std::vector<arma::Cube<double>> &,
+    bool, bool, double, int);

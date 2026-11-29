@@ -80,9 +80,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (nlhs > 2)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
-    // 4D arrays are split along the 4th dimension; the coefficients into real and imaginary part
-    std::vector<arma::cube> coeff_re, coeff_im;
-    qd_mex_get_complex_CubeVec<double>(prhs[0], "coeff", coeff_re, coeff_im);
+    // 4D arrays are split along the 4th dimension
+    std::vector<arma::cx_cube> coeff;
+    qd_mex_get_complex_CubeVec<double>(prhs[0], "coeff", coeff);
     const auto delay = qd_mex_matlab2vector_Cube<double>(prhs[1], 3, "delay");
 
     double tap_spacing = (nrhs < 3) ? 5.0e-9 : qd_mex_get_scalar<double>(prhs[2], "tap_spacing", 5.0e-9);
@@ -90,14 +90,15 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     double power_exponent = (nrhs < 5) ? 1.0 : qd_mex_get_scalar<double>(prhs[4], "power_exponent", 1.0);
     int fix_taps = (nrhs < 6) ? 0 : qd_mex_get_scalar<int>(prhs[5], "fix_taps", 0);
 
-    std::vector<arma::Cube<double>> coeff_re_q, coeff_im_q, delay_q;
+    std::vector<arma::cx_cube> coeff_q;
+    std::vector<arma::Cube<double>> delay_q;
 
     CALL_QD(quadriga_lib::quantize_delays<double>(
-        coeff_re, coeff_im, delay,
-        coeff_re_q, coeff_im_q, delay_q,
+        coeff, delay,
+        coeff_q, delay_q,
         tap_spacing, max_taps, power_exponent, fix_taps));
 
-    plhs[0] = qd_mex_vector2matlab(&coeff_re_q, &coeff_im_q);
+    plhs[0] = qd_mex_vector2matlab(&coeff_q);
     if (nlhs > 1)
         plhs[1] = qd_mex_vector2matlab(&delay_q);
 }

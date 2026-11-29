@@ -110,7 +110,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     // 4D outputs, one cube per entry of freq_new; C++ writes the complex coefficients into the MATLAB array
     std::vector<arma::cx_cube> coeff;
-    std::vector<arma::cube> coeff_re, coeff_im, delay;
+    std::vector<arma::cube> delay;
 
     plhs[0] = qd_mex_init_output(&coeff, n_ports_rx, n_ports_tx, n_path, n_freq_new);
     if (nlhs > 1)
@@ -121,7 +121,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
                                                          tx_pos, tx_orientation, rx_pos, rx_orientation,
                                                          fbs_pos, lbs_pos, path_gain, path_length, polmat,
                                                          freq, freq_new,
-                                                         coeff_re, coeff_im, delay,
+                                                         coeff, delay,
                                                          use_absolute_delays, add_fake_los_path,
-                                                         propagation_speed, &coeff, use_kernel));
+                                                         propagation_speed, use_kernel));
 }

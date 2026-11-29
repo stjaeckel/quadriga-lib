@@ -3,6 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include <immintrin.h>
+#include <cstring>
 #include "fastmath_avx2.h"
 #include "quadriga_lib_avx2_functions.hpp"
 
@@ -84,6 +85,14 @@ static inline void phase_rotate_8(__m256 re, __m256 im, __m256 sp, __m256 cp, __
     *out_im = _mm256_mul_ps(ci, amp);
 }
 
+// Store the real and imaginary parts of 8 packed floats as 8 interleaved complex values (16 floats)
+static inline void store_interleaved_8f(float *__restrict p, __m256 re, __m256 im)
+{
+    const __m256 lo = _mm256_unpacklo_ps(re, im), hi = _mm256_unpackhi_ps(re, im); // [r0 i0 r1 i1 | r4 i4 r5 i5], [r2 i2 r3 i3 | r6 i6 r7 i7]
+    _mm256_storeu_ps(p, _mm256_permute2f128_ps(lo, hi, 0x20));                     // r0 i0 r1 i1 r2 i2 r3 i3
+    _mm256_storeu_ps(p + 8, _mm256_permute2f128_ps(lo, hi, 0x31));                 // r4 i4 r5 i5 r6 i6 r7 i7
+}
+
 // Float specialization: all arithmetic in single precision. Phase fmod keeps the sincos input
 // small so the float-only Cody-Waite range reduction stays accurate.
 template <>
@@ -96,10 +105,10 @@ void qd_coeff_combine_avx2<float>(const float *__restrict pVrr, const float *__r
                                   float wave_number,
                                   float wavelength,
                                   float path_amplitude,
-                                  float *__restrict p_coeff_re,
-                                  float *__restrict p_coeff_im,
+                                  std::complex<float> *__restrict p_coeff_cx,
                                   size_t n_links)
 {
+    float *__restrict p_coeff = (float *)p_coeff_cx; // Interleaved real and imaginary parts
     // Broadcast polarization transfer matrix
     __m256 M0 = _mm256_set1_ps(pM[0]), M1 = _mm256_set1_ps(pM[1]);
     __m256 M2 = _mm256_set1_ps(pM[2]), M3 = _mm256_set1_ps(pM[3]);
@@ -167,15 +176,12 @@ void qd_coeff_combine_avx2<float>(const float *__restrict pVrr, const float *__r
         phase_rotate_8(re, im, sp, cp, vAmp, &out_re, &out_im);
 
         if (R < n8)
-        {
-            _mm256_storeu_ps(p_coeff_re + R, out_re);
-            _mm256_storeu_ps(p_coeff_im + R, out_im);
-        }
+            store_interleaved_8f(p_coeff + 2 * R, out_re, out_im);
         else
         {
-            __m256i mask = _mm256_loadu_si256((const __m256i *)(mask_lut + 8 - (n_links - R)));
-            _mm256_maskstore_ps(p_coeff_re + R, mask, out_re);
-            _mm256_maskstore_ps(p_coeff_im + R, mask, out_im);
+            alignas(32) float tmp[16];
+            store_interleaved_8f(tmp, out_re, out_im);
+            std::memcpy(p_coeff + 2 * R, tmp, 2 * (n_links - R) * sizeof(float));
         }
     }
 }
@@ -192,11 +198,17 @@ static inline __m256 load_8d_as_8f(const double *__restrict p)
     return _mm256_set_m128(hi, lo);
 }
 
-// Store 8 packed floats as 8 consecutive doubles
-static inline void store_8f_as_8d(double *__restrict p, __m256 v)
+// Store the real and imaginary parts of 8 packed floats as 8 interleaved complex doubles (16 values)
+static inline void store_8f_as_8d_interleaved(double *__restrict p, __m256 re, __m256 im)
 {
-    _mm256_storeu_pd(p, _mm256_cvtps_pd(_mm256_castps256_ps128(v)));
-    _mm256_storeu_pd(p + 4, _mm256_cvtps_pd(_mm256_extractf128_ps(v, 1)));
+    for (int h = 0; h < 2; ++h)
+    {
+        const __m256d r = _mm256_cvtps_pd(h == 0 ? _mm256_castps256_ps128(re) : _mm256_extractf128_ps(re, 1));
+        const __m256d i = _mm256_cvtps_pd(h == 0 ? _mm256_castps256_ps128(im) : _mm256_extractf128_ps(im, 1));
+        const __m256d lo = _mm256_unpacklo_pd(r, i), hi = _mm256_unpackhi_pd(r, i); // [r0 i0 | r2 i2], [r1 i1 | r3 i3]
+        _mm256_storeu_pd(p + 8 * h, _mm256_permute2f128_pd(lo, hi, 0x20));         // r0 i0 r1 i1
+        _mm256_storeu_pd(p + 8 * h + 4, _mm256_permute2f128_pd(lo, hi, 0x31));     // r2 i2 r3 i3
+    }
 }
 
 template <>
@@ -209,10 +221,10 @@ void qd_coeff_combine_avx2<double>(const double *__restrict pVrr, const double *
                                    double wave_number,
                                    double wavelength,
                                    double path_amplitude,
-                                   double *__restrict p_coeff_re,
-                                   double *__restrict p_coeff_im,
+                                   std::complex<double> *__restrict p_coeff_cx,
                                    size_t n_links)
 {
+    double *__restrict p_coeff = (double *)p_coeff_cx; // Interleaved real and imaginary parts
     // Broadcast polarization transfer matrix (convert to float once)
     __m256 M0 = _mm256_set1_ps((float)pM[0]), M1 = _mm256_set1_ps((float)pM[1]);
     __m256 M2 = _mm256_set1_ps((float)pM[2]), M3 = _mm256_set1_ps((float)pM[3]);
@@ -261,8 +273,7 @@ void qd_coeff_combine_avx2<double>(const double *__restrict pVrr, const double *
         __m256 out_re, out_im;
         phase_rotate_8(re, im, sp, cp, vAmp, &out_re, &out_im);
 
-        store_8f_as_8d(p_coeff_re + R, out_re);
-        store_8f_as_8d(p_coeff_im + R, out_im);
+        store_8f_as_8d_interleaved(p_coeff + 2 * R, out_re, out_im);
     }
 
     // Tail: the remaining 1-7 links
@@ -321,8 +332,8 @@ void qd_coeff_combine_avx2<double>(const double *__restrict pVrr, const double *
 
         for (size_t i = 0; i < tail; ++i)
         {
-            p_coeff_re[R + i] = (double)tmp_re[i];
-            p_coeff_im[R + i] = (double)tmp_im[i];
+            p_coeff[2 * (R + i)] = (double)tmp_re[i];
+            p_coeff[2 * (R + i) + 1] = (double)tmp_im[i];
         }
     }
 }

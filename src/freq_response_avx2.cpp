@@ -11,8 +11,7 @@
 // The phase x = freq * delay (in cycles) is computed in double precision and reduced to x - round(x), which is in
 // [-0.5, 0.5], before sin / cos are evaluated in single precision; coefficients and sums are single precision
 template <typename dtype>
-void qd_DFT_AVX2(const dtype *__restrict CFr,    // Channel coefficients, real part, Size [n_ant, n_path]
-                 const dtype *__restrict CFi,    // Channel coefficients, imaginary part, Size [n_ant, n_path]
+void qd_DFT_AVX2(const dtype *__restrict CF,     // Channel coefficients, interleaved complex, Size [2, n_ant, n_path]
                  const dtype *__restrict DL,     // Path delays in seconds, Size [n_ant, n_path] or [1, n_path]
                  const size_t n_ant,             // Number of MIMO sub-links
                  const size_t n_path,            // Number of multipath components
@@ -32,8 +31,8 @@ void qd_DFT_AVX2(const dtype *__restrict CFr,    // Channel coefficients, real p
         for (size_t i_path = 0; i_path < n_path; ++i_path)
         {
             const size_t idx = i_path * n_ant + i_ant;
-            crf[i_path] = (float)CFr[idx];
-            cif[i_path] = (float)CFi[idx];
+            crf[i_path] = (float)CF[2 * idx];
+            cif[i_path] = (float)CF[2 * idx + 1];
             dld[i_path] = planar_wave ? (double)DL[i_path] : (double)DL[idx];
         }
 
@@ -77,8 +76,7 @@ void qd_DFT_AVX2(const dtype *__restrict CFr,    // Channel coefficients, real p
     }
 }
 
-template void qd_DFT_AVX2(const float *CFr,
-                          const float *CFi,
+template void qd_DFT_AVX2(const float *CF,
                           const float *DL,
                           const size_t n_ant,
                           const size_t n_path,
@@ -88,8 +86,7 @@ template void qd_DFT_AVX2(const float *CFr,
                           float *Hr,
                           float *Hi);
 
-template void qd_DFT_AVX2(const double *CFr,
-                          const double *CFi,
+template void qd_DFT_AVX2(const double *CF,
                           const double *DL,
                           const size_t n_ant,
                           const size_t n_path,

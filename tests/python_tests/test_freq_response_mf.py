@@ -64,7 +64,7 @@ class test_case(unittest.TestCase):
                                      np.array([1e9]), np.array([1e9]), i_snap=np.array([5]))
 
     def test_empty_list(self):
-        with self.assertRaisesRegex(ValueError, "'coeff_re' must contain at least one snapshot"):
+        with self.assertRaisesRegex(ValueError, "'coeff' must contain at least one snapshot"):
             channel.freq_response_mf([], [], np.array([1e9]), np.array([1e9]))
 
     # ---- Snapshot lists, delay layouts, remove_delay_phase ----

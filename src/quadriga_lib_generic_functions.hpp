@@ -102,8 +102,7 @@ void qd_RPI_GENERIC(const dtype *Px, const dtype *Py, const dtype *Pz,    // Poi
 // uses the magic-number method, exact for |x| < 2^51 and only without -ffast-math (which may fold it away); paths with
 // larger or non-finite phases use a scalar loop.
 template <typename dtype>
-void qd_DFT_GENERIC(const dtype *__restrict CFr,    // Channel coefficients, real part, Size [n_ant, n_path]
-                    const dtype *__restrict CFi,    // Channel coefficients, imaginary part, Size [n_ant, n_path]
+void qd_DFT_GENERIC(const dtype *__restrict CF,     // Channel coefficients, interleaved complex, Size [2, n_ant, n_path]
                     const dtype *__restrict DL,     // Path delays in seconds, Size [n_ant, n_path] or [1, n_path]
                     const size_t n_ant,             // Number of MIMO sub-links
                     const size_t n_path,            // Number of multipath components

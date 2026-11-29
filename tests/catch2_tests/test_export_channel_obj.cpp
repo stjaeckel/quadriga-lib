@@ -102,8 +102,7 @@ TEST_CASE("Channel - OBJ Export skips paths with non-finite coordinates")
     // 2 paths: LOS and a single-bounce path with a NaN interaction point
     c.n_interact.push_back(arma::u32_vec({0, 1}));
     c.interact_coord.push_back(arma::mat({arma::datum::nan, 10.0, 1.0}).t());
-    c.coeff_re.push_back(arma::cube(1, 1, 2, arma::fill::value(1.0e-3)));
-    c.coeff_im.push_back(arma::cube(1, 1, 2, arma::fill::zeros));
+    c.coeff.push_back(arma::cx_cube(arma::cube(1, 1, 2, arma::fill::value(1.0e-3)), arma::cube(1, 1, 2, arma::fill::zeros)));
     c.delay.push_back(arma::cube(1, 1, 2, arma::fill::value(1.0e-7)));
 
     // The gain range must be positive

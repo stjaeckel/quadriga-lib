@@ -1606,15 +1606,15 @@ std::vector<arma::uword> qd_selection(const quadriga_lib::uint_list &i_link, arm
 // |h|^2 over the paths, the mean over the Rx ports (TR 36.873 eq. (8.1-1)). A channel statistic; 0 without Rx ports
 double qd_rsrp(const quadriga_lib::channel<double> &c, arma::uword p, arma::uword s = 0)
 {
-    const arma::cube &re = c.coeff_re[s], &im = c.coeff_im[s];
+    const arma::cx_cube &C = c.coeff[s];
     double sum = 0.0;
-    for (arma::uword i = 0; i < re.n_slices; ++i)
-        for (arma::uword r = 0; r < re.n_rows; ++r)
+    for (arma::uword i = 0; i < C.n_slices; ++i)
+        for (arma::uword r = 0; r < C.n_rows; ++r)
         {
-            const double a = re(r, p, i), b = im(r, p, i);
+            const double a = C(r, p, i).real(), b = C(r, p, i).imag();
             sum += a * a + b * b;
         }
-    return re.n_rows == 0 ? 0.0 : sum / (double)re.n_rows;
+    return C.n_rows == 0 ? 0.0 : sum / (double)C.n_rows;
 }
 
 // Antenna gain of one unit-gain LOS path from the Tx position T to the Rx position R (get_channels_planar, Jones matrix
@@ -1626,13 +1626,14 @@ double qd_los_gain(const quadriga_lib::arrayant<double> &ta, const quadriga_lib:
     const arma::vec aod = {std::atan2(dy, dx)}, eod = {std::atan2(dz, dh)}, aoa = {std::atan2(-dy, -dx)}, eoa = {-eod[0]};
     arma::mat M(8, 1, arma::fill::zeros);
     M(0, 0) = 1.0, M(6, 0) = -1.0;
-    arma::cube re, im, dl;
+    arma::cx_cube C;
+    arma::cube dl;
     quadriga_lib::get_channels_planar<double>(ta, ra, T, To, R, Ro, aod, eod, aoa, eoa, arma::vec{1.0}, arma::vec{std::sqrt(dh * dh + dz * dz)}, M,
-                                              re, im, dl, fc);
+                                              C, dl, fc);
     double sum = 0.0;
-    for (arma::uword r = 0; r < re.n_rows; ++r)
-        sum += re(r, p, 0) * re(r, p, 0) + im(r, p, 0) * im(r, p, 0);
-    return re.n_rows == 0 ? 0.0 : sum / (double)re.n_rows;
+    for (arma::uword r = 0; r < C.n_rows; ++r)
+        sum += C(r, p, 0).real() * C(r, p, 0).real() + C(r, p, 0).imag() * C(r, p, 0).imag();
+    return C.n_rows == 0 ? 0.0 : sum / (double)C.n_rows;
 }
 
 // Size limits of the parallel evaluation of node pairs in attach_terminals (one thread vs. 32, the loop follows serial work,

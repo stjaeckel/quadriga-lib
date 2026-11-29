@@ -68,7 +68,8 @@ TEST_CASE("Arrayant quick check - Default constructor initialises check_ptr")
 TEST_CASE("Arrayant quick check - Detects resized members with unchanged data pointers")
 {
     quadriga_lib::arrayant<double> a;
-    arma::mat az = {0.1}, el = {0.0}, vr, vi, hr, hi;
+    arma::mat az = {0.1}, el = {0.0};
+    arma::cx_mat vc, hc;
 
     SECTION("Built-in storage")
     {
@@ -93,7 +94,7 @@ TEST_CASE("Arrayant quick check - Detects resized members with unchanged data po
     REQUIRE(!a.is_valid().empty());
 
     REQUIRE(!qd_arrayant_is_valid_quick(a).empty()); // stops here if the quick check misses the change
-    CHECK_THROWS_AS(quadriga_lib::interpolate_pattern(a, az, el, vr, vi, hr, hi), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::interpolate_pattern(a, az, el, vc, hc), std::invalid_argument);
 }
 
 // A value changed in place keeps the data pointers: the quick check passes, the public check finds the change.
@@ -198,8 +199,9 @@ TEST_CASE("Arrayant quick check - Library functions do not mark their inputs")
     REQUIRE(unmarked(a));
 
     quadriga_lib::apply_port_weights(a);
-    arma::mat az = {0.1}, el = {0.2}, vr, vi, hr, hi;
-    quadriga_lib::interpolate_pattern(a, az, el, vr, vi, hr, hi);
+    arma::mat az = {0.1}, el = {0.2};
+    arma::cx_mat vc, hc;
+    quadriga_lib::interpolate_pattern(a, az, el, vc, hc);
     CHECK(!qd_arrayant_cache_matches(a));
 
     std::vector<quadriga_lib::arrayant<double>> vec(1);
@@ -221,11 +223,12 @@ TEST_CASE("Arrayant quick check - Library functions do not mark their inputs")
     arma::vec plen = {12.0}, freq = {299792458.0};
     arma::cube M(8, 1, 1, arma::fill::zeros);
     M(0, 0, 0) = 1.0, M(6, 0, 0) = -1.0;
-    std::vector<arma::cube> cr, ci, dl;
+    std::vector<arma::cx_cube> cc;
+    std::vector<arma::cube> dl;
     qd_arrayant_clear_mark(vec[0]); // Each call starts from an unmarked input
     quadriga_lib::get_channels_multifreq<double>(vec, vec, {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0}, {10.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
-                                                 fbs, lbs, pg, plen, M, freq, freq, cr, ci, dl);
-    REQUIRE(cr.size() == 1);
+                                                 fbs, lbs, pg, plen, M, freq, freq, cc, dl);
+    REQUIRE(cc.size() == 1);
     CHECK(!qd_arrayant_cache_matches(vec[0]));
 }
 

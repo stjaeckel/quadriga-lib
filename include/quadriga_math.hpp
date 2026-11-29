@@ -50,14 +50,11 @@ namespace quadriga_lib
 
     // Fast, approximate spherical interpolation (SLERP) for complex value pairs
     template <typename dtype>
-    void fast_slerp(const arma::Col<dtype> &A_re, // Real part of source A, Length [n]
-                    const arma::Col<dtype> &A_im, // Imaginary part of source A, Length [n]
-                    const arma::Col<dtype> &B_re, // Real part of source B, Length [n]
-                    const arma::Col<dtype> &B_im, // Imaginary part of source B, Length [n]
-                    const arma::Col<dtype> &w,    // Per-element interpolation weight in [0,1], 0 = A, 1 = B, Length [n]
-                    arma::fvec &X_re,             // [out] Real part of interpolated result, Length [n]
-                    arma::fvec &X_im,             // [out] Imaginary part of interpolated result, Length [n]
-                    int use_kernel = 0);          // Kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
+    void fast_slerp(const arma::Col<std::complex<dtype>> &A, // Source A, Length [n]
+                    const arma::Col<std::complex<dtype>> &B, // Source B, Length [n]
+                    const arma::Col<dtype> &w,               // Per-element interpolation weight in [0,1], 0 = A, 1 = B, Length [n]
+                    arma::cx_fvec &X,                        // [out] Interpolated result, Length [n]
+                    int use_kernel = 0);                     // Kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
     // Fast, approximate geographic-to-Cartesian conversion
     template <typename dtype>

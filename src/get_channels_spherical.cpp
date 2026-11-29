@@ -111,8 +111,7 @@ void quadriga_lib::get_channels_spherical(
     const arma::Col<dtype> &path_gain,
     const arma::Col<dtype> &path_length,
     const arma::Mat<dtype> &polmat,
-    arma::Cube<dtype> &coeff_re,
-    arma::Cube<dtype> &coeff_im,
+    arma::Cube<std::complex<dtype>> &coeff,
     arma::Cube<dtype> &delay,
     double center_freq = 0.0,
     bool use_absolute_delays = false,
@@ -135,8 +134,7 @@ void quadriga_lib::get_channels_spherical(
     const std::vector<arma::Col<dtype>> &path_gain,
     const std::vector<arma::Col<dtype>> &path_length,
     const std::vector<arma::Mat<dtype>> &polmat,
-    std::vector<arma::Cube<dtype>> &coeff_re,
-    std::vector<arma::Cube<dtype>> &coeff_im,
+    std::vector<arma::Cube<std::complex<dtype>>> &coeff,
     std::vector<arma::Cube<dtype>> &delay,
     double center_freq = 0.0,
     bool use_absolute_delays = false,
@@ -145,7 +143,6 @@ void quadriga_lib::get_channels_spherical(
     std::vector<arma::Cube<dtype>> *eod = nullptr,
     std::vector<arma::Cube<dtype>> *aoa = nullptr,
     std::vector<arma::Cube<dtype>> *eoa = nullptr,
-    std::vector<arma::Cube<std::complex<dtype>>> *coeff = nullptr,
     int use_kernel = 0);
 ```
 
@@ -170,12 +167,11 @@ void quadriga_lib::get_channels_spherical(
   unavailable)
 
 ## Outputs:
-- **`coeff_re`** / **`coeff_im`** — Real and imaginary part of the coefficients; `[n_rx, n_tx, n_out]` with
+- **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_out]` with
   `n_out = n_path`, or `n_path + 1` with `add_fake_los_path`
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_out]`
 - **`aod`**, **`eod`**, **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of departure and arrival in rad, GCS;
   `[n_rx, n_tx, n_out]`
-- **`coeff`** *(optional)* — Vector form: complex coefficients, replacing `coeff_re` / `coeff_im` (then left empty)
 
 ## Notes:
 - **NLOS path length**: the length between the phase centres is $\max(\ell, d_\mathrm{poly})$ with `path_length`
@@ -212,7 +208,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
                                           const arma::Mat<dtype> &rx_pos, const arma::Mat<dtype> &rx_orientation,
                                           const arma::Mat<dtype> &fbs_pos, const arma::Mat<dtype> &lbs_pos,
                                           const arma::Col<dtype> &path_gain, const arma::Col<dtype> &path_length, const arma::Mat<dtype> &polmat,
-                                          arma::Cube<dtype> &coeff_re, arma::Cube<dtype> &coeff_im, arma::Cube<dtype> &delay,
+                                          arma::Cube<std::complex<dtype>> &coeff, arma::Cube<dtype> &delay,
                                           double center_freq_in, bool use_absolute_delays, bool add_fake_los_path,
                                           arma::Cube<dtype> *aod, arma::Cube<dtype> *eod, arma::Cube<dtype> *aoa, arma::Cube<dtype> *eoa,
                                           int use_kernel)
@@ -234,9 +230,11 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     // Kernel of the antenna interpolation and the coefficient computation, checked before any early return
     const int kernel = qd_interpolate_pattern_kernel(use_kernel, std::max(tx_array.e_theta.n_elem, rx_array.e_theta.n_elem));
 
-    qd_check_alias_list({&coeff_re, &coeff_im, &delay, aod, eod, aoa, eoa},
-                        {"coeff_re", "coeff_im", "delay", "aod", "eod", "aoa", "eoa"},
+    qd_check_alias_list({&delay, aod, eod, aoa, eoa}, {"delay", "aod", "eod", "aoa", "eoa"},
                         &fbs_pos, &lbs_pos, &path_gain, &path_length, &polmat);
+    qd_check_alias(&coeff, "coeff", &fbs_pos, &lbs_pos, &path_gain, &path_length, &polmat);
+    for (const auto *out : {&delay, aod, eod, aoa, eoa})
+        qd_check_alias_outputs(&coeff, "coeff", out, "delay, aod, eod, aoa or eoa");
 
     // 0 paths with add_fake_los_path: the output holds only the zero-power LOS path. Its slot (delays and angles from
     // the TX-RX geometry) does not depend on the path data, so a dummy NLOS path (1 m longer than the LOS path, never
@@ -250,23 +248,24 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
         arma::Mat<dtype> M_d(8, 1, arma::fill::zeros);
         M_d.at(0) = (dtype)1.0, M_d.at(6) = (dtype)-1.0;
 
-        arma::Cube<dtype> cr, ci, dl, ad, ed, aa, ea;
+        arma::Cube<std::complex<dtype>> c;
+        arma::Cube<dtype> dl, ad, ed, aa, ea;
         quadriga_lib::get_channels_spherical<dtype>(tx_array, rx_array, tx_pos, tx_orientation, rx_pos, rx_orientation,
-                                                    fbs_d, fbs_d, gain_d, length_d, M_d, cr, ci, dl,
+                                                    fbs_d, fbs_d, gain_d, length_d, M_d, c, dl,
                                                     center_freq, use_absolute_delays, true,
                                                     aod == nullptr ? nullptr : &ad, eod == nullptr ? nullptr : &ed,
                                                     aoa == nullptr ? nullptr : &aa, eoa == nullptr ? nullptr : &ea,
                                                     use_kernel);
 
         // Copy slot 0 to the outputs
-        auto copy_slot = [](const arma::Cube<dtype> &src, arma::Cube<dtype> *dst)
+        auto copy_slot = [](const auto &src, auto *dst)
         {
             if (dst == nullptr)
                 return;
             dst->set_size(src.n_rows, src.n_cols, 1ULL);
-            std::memcpy(dst->memptr(), src.memptr(), src.n_rows * src.n_cols * sizeof(dtype));
+            std::memcpy((void *)dst->memptr(), src.memptr(), src.n_rows * src.n_cols * sizeof(src[0]));
         };
-        copy_slot(cr, &coeff_re), copy_slot(ci, &coeff_im), copy_slot(dl, &delay);
+        copy_slot(c, &coeff), copy_slot(dl, &delay);
         copy_slot(ad, aod), copy_slot(ed, eod), copy_slot(aa, aoa), copy_slot(ea, eoa);
         return;
     }
@@ -277,7 +276,8 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     if (fbs_pos.n_elem == 0 && lbs_pos.n_elem == 0 && path_gain.n_elem == 0 && path_length.n_elem == 0 && polmat.n_elem == 0)
     {
         const arma::uword n_tx_ports = tx_array.n_ports(), n_rx_ports = rx_array.n_ports();
-        for (arma::Cube<dtype> *out : {&coeff_re, &coeff_im, &delay, aod, eod, aoa, eoa})
+        coeff.set_size(n_rx_ports, n_tx_ports, 0ULL);
+        for (arma::Cube<dtype> *out : {&delay, aod, eod, aoa, eoa})
             if (out != nullptr)
                 out->set_size(n_rx_ports, n_tx_ports, 0ULL);
         return;
@@ -302,19 +302,20 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
         throw std::invalid_argument("Inputs 'fbs_pos', 'lbs_pos', 'path_gain', 'path_length' and 'polmat' must have the same number of columns (n_paths).");
 
     // Set the output size
-    for (arma::Cube<dtype> *out : {&coeff_re, &coeff_im, &delay, aod, eod, aoa, eoa})
+    coeff.set_size(n_rx_ports, n_tx_ports, n_out);
+    for (arma::Cube<dtype> *out : {&delay, aod, eod, aoa, eoa})
         if (out != nullptr)
             out->set_size(n_rx_ports, n_tx_ports, n_out);
 
     // Map output memory to internal representation
-    arma::Cube<dtype> CR, CI, DL;        // Internal map for delays and coefficients
+    arma::Cube<std::complex<dtype>> C;   // Internal map for the coefficients
+    arma::Cube<dtype> DL;                // Internal map for the delays
     arma::Mat<dtype> AOD, EOD, AOA, EOA; // Angles [n_links, n_out], used when not written to the outputs
 
     bool different_output_size = n_tx != n_tx_ports || n_rx != n_rx_ports;
     if (different_output_size) // Temporary internal data storage
     {
-        CR.set_size(n_rx, n_tx, n_out);
-        CI.set_size(n_rx, n_tx, n_out);
+        C.set_size(n_rx, n_tx, n_out);
         DL.set_size(n_rx, n_tx, n_out);
     }
     if (different_output_size || aod == nullptr)
@@ -326,8 +327,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     if (different_output_size || eoa == nullptr)
         EOA.set_size(n_links, n_out);
 
-    dtype *p_coeff_re = different_output_size ? CR.memptr() : coeff_re.memptr();
-    dtype *p_coeff_im = different_output_size ? CI.memptr() : coeff_im.memptr();
+    std::complex<dtype> *p_coeff = different_output_size ? C.memptr() : coeff.memptr();
     dtype *p_delays = different_output_size ? DL.memptr() : delay.memptr();
     dtype *p_aod = (different_output_size || aod == nullptr) ? AOD.memptr() : aod->memptr();
     dtype *p_eod = (different_output_size || eod == nullptr) ? EOD.memptr() : eod->memptr();
@@ -354,13 +354,10 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     // Port-weight powers abs(cpl)^2, each column (port) normalized to sum 1
     arma::Mat<dtype> tx_port_weights_pwr(n_tx, n_tx_ports, arma::fill::none);
     arma::Mat<dtype> rx_port_weights_pwr(n_rx, n_rx_ports, arma::fill::none);
-    arma::Mat<dtype> tx_pw_re, tx_pw_im, rx_pw_re, rx_pw_im; // Port weights, real and imaginary part
     if (apply_element_port_weights)
     {
-        qd_port_weights_split(tx_array.port_weights, tx_pw_re, tx_pw_im);
-        qd_port_weights_split(rx_array.port_weights, rx_pw_re, rx_pw_im);
-        qd_power_mat(n_tx, n_tx_ports, tx_port_weights_pwr.memptr(), true, tx_pw_re.memptr(), tx_pw_im.memptr());
-        qd_power_mat(n_rx, n_rx_ports, rx_port_weights_pwr.memptr(), true, rx_pw_re.memptr(), rx_pw_im.memptr());
+        qd_power_mat(n_tx, n_tx_ports, tx_port_weights_pwr.memptr(), true, tx_array.port_weights.memptr());
+        qd_power_mat(n_rx, n_rx_ports, rx_port_weights_pwr.memptr(), true, rx_array.port_weights.memptr());
     }
 
     // Batch-interpolate antenna responses for all paths at once
@@ -403,12 +400,12 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
         if (kernel == 2)
             qd_coeff_combine_avx2(pVrr, pVri, pHrr, pHri, pVtr, pVti, pHtr, pHti,
                                   pM, &p_delays[o_slice], wave_number, wavelength, path_amplitude,
-                                  &p_coeff_re[o_slice], &p_coeff_im[o_slice], n_links);
+                                  &p_coeff[o_slice], n_links);
         else
 #endif
             qd_coeff_combine(pVrr, pVri, pHrr, pHri, pVtr, pVti, pHtr, pHti,
                              pM, &p_delays[o_slice], wave_number, wavelength, path_amplitude,
-                             &p_coeff_re[o_slice], &p_coeff_im[o_slice], n_links);
+                             &p_coeff[o_slice], n_links);
 
         // Convert per-link path lengths [m] to propagation delays [s]
         for (arma::uword R = 0ULL; R < n_links; ++R)
@@ -422,15 +419,15 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
         {
             const arma::uword N = (n_ports > n_links) ? n_ports : n_links;
             std::vector<dtype> temp(4 * N);
+            std::vector<std::complex<dtype>> temp_c;
             dtype *tempX = temp.data(), *tempY = tempX + N, *tempZ = tempY + N, *tempT = tempZ + N;
 
             // Without different_output_size the data is in the outputs and the port weights run in place
-            qd_port_weights_apply_slot(rx_pw_re.memptr(), rx_pw_im.memptr(), tx_pw_re.memptr(), tx_pw_im.memptr(),
-                                   rx_port_weights_pwr.memptr(), tx_port_weights_pwr.memptr(), n_rx, n_rx_ports, n_tx, n_tx_ports,
-                                   &p_coeff_re[o_slice], &p_coeff_im[o_slice], &p_delays[o_slice],
-                                   different_output_size ? coeff_re.slice_memptr(j) : &p_coeff_re[o_slice],
-                                   different_output_size ? coeff_im.slice_memptr(j) : &p_coeff_im[o_slice],
-                                   different_output_size ? delay.slice_memptr(j) : &p_delays[o_slice], temp);
+            qd_port_weights_apply_slot(rx_array.port_weights.memptr(), tx_array.port_weights.memptr(),
+                                       rx_port_weights_pwr.memptr(), tx_port_weights_pwr.memptr(), n_rx, n_rx_ports, n_tx, n_tx_ports,
+                                       &p_coeff[o_slice], &p_delays[o_slice],
+                                       different_output_size ? coeff.slice_memptr(j) : &p_coeff[o_slice],
+                                       different_output_size ? delay.slice_memptr(j) : &p_delays[o_slice], temp_c);
 
             // Angles: the port weights apply to the x, y, z components of the unit direction vectors
             auto couple_angles = [&](const dtype *p_az, const dtype *p_el, arma::Cube<dtype> *az, arma::Cube<dtype> *el)
@@ -455,14 +452,10 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     // Set the true LOS path as the first path
     if (add_fake_los_path && true_los_path != 0ULL)
     {
-        dtype *ptrR = coeff_re.slice_memptr(true_los_path);
-        dtype *ptrI = coeff_im.slice_memptr(true_los_path);
-
-        std::memcpy(coeff_re.slice_memptr(0), ptrR, n_ports * sizeof(dtype));
-        std::memcpy(coeff_im.slice_memptr(0), ptrI, n_ports * sizeof(dtype));
-
+        std::complex<dtype> *ptr = coeff.slice_memptr(true_los_path);
+        std::memcpy((void *)coeff.slice_memptr(0), ptr, n_ports * sizeof(std::complex<dtype>));
         for (arma::uword i = 0ULL; i < n_ports; ++i)
-            ptrR[i] = zero, ptrI[i] = zero;
+            ptr[i] = std::complex<dtype>(zero, zero);
     }
 }
 
@@ -471,7 +464,7 @@ template void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<
                                                    const arma::Mat<float> &rx_pos, const arma::Mat<float> &rx_orientation,
                                                    const arma::Mat<float> &fbs_pos, const arma::Mat<float> &lbs_pos,
                                                    const arma::Col<float> &path_gain, const arma::Col<float> &path_length, const arma::Mat<float> &polmat,
-                                                   arma::Cube<float> &coeff_re, arma::Cube<float> &coeff_im, arma::Cube<float> &delay,
+                                                   arma::Cube<std::complex<float>> &coeff, arma::Cube<float> &delay,
                                                    double center_freq, bool use_absolute_delays, bool add_fake_los_path,
                                                    arma::Cube<float> *aod, arma::Cube<float> *eod, arma::Cube<float> *aoa, arma::Cube<float> *eoa,
                                                    int use_kernel);
@@ -481,7 +474,7 @@ template void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<
                                                    const arma::Mat<double> &rx_pos, const arma::Mat<double> &rx_orientation,
                                                    const arma::Mat<double> &fbs_pos, const arma::Mat<double> &lbs_pos,
                                                    const arma::Col<double> &path_gain, const arma::Col<double> &path_length, const arma::Mat<double> &polmat,
-                                                   arma::Cube<double> &coeff_re, arma::Cube<double> &coeff_im, arma::Cube<double> &delay,
+                                                   arma::Cube<std::complex<double>> &coeff, arma::Cube<double> &delay,
                                                    double center_freq, bool use_absolute_delays, bool add_fake_los_path,
                                                    arma::Cube<double> *aod, arma::Cube<double> *eod, arma::Cube<double> *aoa, arma::Cube<double> *eoa,
                                                    int use_kernel);
@@ -494,12 +487,12 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
                                           const std::vector<arma::Mat<dtype>> &fbs_pos, const std::vector<arma::Mat<dtype>> &lbs_pos,
                                           const std::vector<arma::Col<dtype>> &path_gain, const std::vector<arma::Col<dtype>> &path_length,
                                           const std::vector<arma::Mat<dtype>> &polmat,
-                                          std::vector<arma::Cube<dtype>> &coeff_re, std::vector<arma::Cube<dtype>> &coeff_im,
+                                          std::vector<arma::Cube<std::complex<dtype>>> &coeff,
                                           std::vector<arma::Cube<dtype>> &delay,
                                           double center_freq_in, bool use_absolute_delays, bool add_fake_los_path,
                                           std::vector<arma::Cube<dtype>> *aod, std::vector<arma::Cube<dtype>> *eod,
                                           std::vector<arma::Cube<dtype>> *aoa, std::vector<arma::Cube<dtype>> *eoa,
-                                          std::vector<arma::Cube<std::complex<dtype>>> *coeff, int use_kernel)
+                                          int use_kernel)
 {
     if (!std::isfinite(center_freq_in) || center_freq_in < 0.0 || !std::isfinite((dtype)center_freq_in))
         throw std::invalid_argument("Input 'center_freq' must be finite and >= 0.");
@@ -516,14 +509,14 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
         if (out != nullptr && out->size() != n_snap)
             out->resize(n_snap);
 
-    qd_channels_snapshot_loop<dtype>(n_snap, parallel, coeff_re, coeff_im, coeff,
-                                     [&](size_t s, arma::Cube<dtype> &cr, arma::Cube<dtype> &ci)
+    qd_channels_snapshot_loop<dtype>(n_snap, parallel, coeff,
+                                     [&](size_t s, arma::Cube<std::complex<dtype>> &c)
                                      {
                                          auto col = [s](const arma::Mat<dtype> &m)
                                          { return qd_channels_vec_col(m, s); };
                                          quadriga_lib::get_channels_spherical<dtype>(tx_array, rx_array, col(tx_pos), col(tx_orientation), col(rx_pos), col(rx_orientation),
                                                                                      fbs_pos[s], lbs_pos[s], path_gain[s], path_length[s], polmat[s],
-                                                                                     cr, ci, delay[s], center_freq, use_absolute_delays, add_fake_los_path,
+                                                                                     c, delay[s], center_freq, use_absolute_delays, add_fake_los_path,
                                                                                      aod ? &aod->at(s) : nullptr, eod ? &eod->at(s) : nullptr,
                                                                                      aoa ? &aoa->at(s) : nullptr, eoa ? &eoa->at(s) : nullptr, use_kernel);
                                      });
@@ -535,12 +528,12 @@ template void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<
                                                    const std::vector<arma::Mat<float>> &fbs_pos, const std::vector<arma::Mat<float>> &lbs_pos,
                                                    const std::vector<arma::Col<float>> &path_gain, const std::vector<arma::Col<float>> &path_length,
                                                    const std::vector<arma::Mat<float>> &polmat,
-                                                   std::vector<arma::Cube<float>> &coeff_re, std::vector<arma::Cube<float>> &coeff_im,
+                                                   std::vector<arma::Cube<std::complex<float>>> &coeff,
                                                    std::vector<arma::Cube<float>> &delay,
                                                    double center_freq, bool use_absolute_delays, bool add_fake_los_path,
                                                    std::vector<arma::Cube<float>> *aod, std::vector<arma::Cube<float>> *eod,
                                                    std::vector<arma::Cube<float>> *aoa, std::vector<arma::Cube<float>> *eoa,
-                                                   std::vector<arma::Cube<std::complex<float>>> *coeff, int use_kernel);
+                                                   int use_kernel);
 
 template void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<double> &tx_array, const quadriga_lib::arrayant<double> &rx_array,
                                                    const arma::Mat<double> &tx_pos, const arma::Mat<double> &tx_orientation,
@@ -548,9 +541,9 @@ template void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<
                                                    const std::vector<arma::Mat<double>> &fbs_pos, const std::vector<arma::Mat<double>> &lbs_pos,
                                                    const std::vector<arma::Col<double>> &path_gain, const std::vector<arma::Col<double>> &path_length,
                                                    const std::vector<arma::Mat<double>> &polmat,
-                                                   std::vector<arma::Cube<double>> &coeff_re, std::vector<arma::Cube<double>> &coeff_im,
+                                                   std::vector<arma::Cube<std::complex<double>>> &coeff,
                                                    std::vector<arma::Cube<double>> &delay,
                                                    double center_freq, bool use_absolute_delays, bool add_fake_los_path,
                                                    std::vector<arma::Cube<double>> *aod, std::vector<arma::Cube<double>> *eod,
                                                    std::vector<arma::Cube<double>> *aoa, std::vector<arma::Cube<double>> *eoa,
-                                                   std::vector<arma::Cube<std::complex<double>>> *coeff, int use_kernel);
+                                                   int use_kernel);

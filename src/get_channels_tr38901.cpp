@@ -26,14 +26,17 @@ static void qd_uplink(quadriga_lib::channel<double> &c)
     std::swap(c.tx_pos, c.rx_pos);
     std::swap(c.tx_orientation, c.rx_orientation);
     std::swap(c.fbs_pos, c.lbs_pos);
-    for (auto *v : {&c.coeff_re, &c.coeff_im, &c.delay})
-        for (arma::cube &x : *v)
+    auto transpose_paths = [](auto &v) // Plain transpose (.st), also of the complex coefficients
+    {
+        for (auto &x : v)
         {
-            arma::cube t(x.n_cols, x.n_rows, x.n_slices, arma::fill::none);
+            std::decay_t<decltype(x)> t(x.n_cols, x.n_rows, x.n_slices, arma::fill::none);
             for (arma::uword p = 0; p < x.n_slices; ++p)
-                t.slice(p) = x.slice(p).t();
+                t.slice(p) = x.slice(p).st();
             x = std::move(t);
         }
+    };
+    transpose_paths(c.coeff), transpose_paths(c.delay);
     for (arma::mat &a : c.path_angles) // {AOD, EOD, AOA, EOA}
         if (a.n_cols == 4)
             a = arma::join_rows(a.cols(2, 3), a.cols(0, 1));

@@ -580,10 +580,11 @@ TEST_CASE("calc_xpr - Circular columns are per receive polarisation and match ge
     arma::vec g = {1.0}, len = {100.0};
     auto p2 = [&](const quadriga_lib::arrayant<double> &tx_ant, const quadriga_lib::arrayant<double> &rx_ant)
     {
-        arma::cube cr, ci, dl;
+        arma::cx_cube cc;
+        arma::cube dl;
         quadriga_lib::get_channels_spherical<double>(tx_ant, rx_ant, {0, 0, 0}, {0, 0, 0}, {100, 0, 0}, {0, 0, 0}, F, F, g,
-                                                     len, M, cr, ci, dl, 0.0);
-        return cr(0) * cr(0) + ci(0) * ci(0);
+                                                     len, M, cc, dl, 0.0);
+        return cc(0).real() * cc(0).real() + cc(0).imag() * cc(0).imag();
     };
     double LL = p2(L, L), LR = p2(R, L), RL = p2(L, R), RR = p2(R, R); // <rx><tx>
     CHECK(std::abs(LL - 1.0) < 1e-5);

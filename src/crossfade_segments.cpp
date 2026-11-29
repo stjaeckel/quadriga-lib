@@ -116,9 +116,9 @@ struct qd_xf_seg
 qd_xf_seg qd_xf_classify(const qd_ch &c, arma::uword k)
 {
     qd_xf_seg g;
-    const arma::uword n = c.coeff_re[0].n_slices;
+    const arma::uword n = c.coeff[0].n_slices;
     g.n_path = n;
-    for (const arma::cube &x : c.coeff_re)
+    for (const arma::cx_cube &x : c.coeff)
         if (x.n_slices != n)
             throw std::invalid_argument("Entry " + std::to_string(k) + ": 'segments' must have the same number of paths in every snapshot.");
     const arma::u32_vec *type = qd_xf_par(c, "path_type", k), *tap = qd_xf_par(c, "tap", k), *cl = qd_xf_par(c, "cluster", k);
@@ -507,17 +507,18 @@ qd_ch qd_xf_taps(const qd_ch &c, arma::uword k)
     for (arma::uword s = 0; s < c.n_snap(); ++s)
     {
         const arma::cube &d = c.delay[s];
-        arma::cube re(n_rx, n_tx, nt, arma::fill::zeros), im = re, dl(d.n_rows, d.n_cols, nt, arma::fill::zeros);
+        arma::cx_cube cf(n_rx, n_tx, nt, arma::fill::zeros);
+        arma::cube dl(d.n_rows, d.n_cols, nt, arma::fill::zeros);
         arma::vec ws(nt, arma::fill::zeros);
         for (arma::uword p = 0; p < n; ++p)
             ws[q_of[p]] += c.path_gain[s][p];
         for (arma::uword p = 0; p < n; ++p)
         {
             const arma::uword q = q_of[p];
-            re.slice(q) += c.coeff_re[s].slice(p), im.slice(q) += c.coeff_im[s].slice(p);
+            cf.slice(q) += c.coeff[s].slice(p);
             dl.slice(q) += (ws[q] > 0.0 ? c.path_gain[s][p] / ws[q] : 1.0 / (double)cnt[q]) * d.slice(p);
         }
-        t.coeff_re.push_back(std::move(re)), t.coeff_im.push_back(std::move(im)), t.delay.push_back(std::move(dl));
+        t.coeff.push_back(std::move(cf)), t.delay.push_back(std::move(dl));
     }
     t.par_names = {"tap", "path_type", "cluster"}, t.par_data = {val, t_type, t_clus};
     return t;
@@ -614,7 +615,7 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
             c.rx_orientation.col(s) = qd_xf_col(A.rx_orientation, out[s].ia);
     }
     const arma::uword n_rx = D[0]->n_rx(), n_tx = D[0]->n_tx();
-    c.coeff_re.resize(n_out), c.coeff_im.resize(n_out), c.delay.resize(n_out);
+    c.coeff.resize(n_out), c.delay.resize(n_out);
 
     // A path of the output: segment, snapshot, path and amplitude scale
     struct src
@@ -682,7 +683,7 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
             if (o.b < 0) // a snapshot of one segment
             {
                 const qd_ch &A = *D[o.a];
-                c.coeff_re[s] = A.coeff_re[o.ia], c.coeff_im[s] = A.coeff_im[o.ia], c.delay[s] = A.delay[o.ia], c.path_gain[s] = A.path_gain[o.ia];
+                c.coeff[s] = A.coeff[o.ia], c.delay[s] = A.delay[o.ia], c.path_gain[s] = A.path_gain[o.ia];
                 if (has_len)
                     c.path_length[s] = A.path_length[o.ia];
                 if (has_pm)
@@ -704,7 +705,8 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
             bool flat = true;
             for (const src &x : u)
                 flat = flat && x.c->delay[x.s].n_rows == 1 && x.c->delay[x.s].n_cols == 1;
-            arma::cube re(n_rx, n_tx, n), im(n_rx, n_tx, n), dl(flat ? 1 : n_rx, flat ? 1 : n_tx, n);
+            arma::cx_cube cf(n_rx, n_tx, n);
+            arma::cube dl(flat ? 1 : n_rx, flat ? 1 : n_tx, n);
             arma::vec pg(n), len(has_len ? n : 0);
             arma::mat pm(has_pm ? 8 : 0, has_pm ? n : 0), ang(has_ang ? n : 0, has_ang ? 4 : 0), fbs(has_fbs ? 3 : 0, has_fbs ? n : 0),
                 lbs(has_lbs ? 3 : 0, has_lbs ? n : 0);
@@ -712,10 +714,11 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
             for (arma::uword q = 0; q < n; ++q) // raw copies: a ramp snapshot of "rays" has some hundred paths
             {
                 const src &x = u[q];
-                const double *a = x.c->coeff_re[x.s].slice_memptr(x.p), *b = x.c->coeff_im[x.s].slice_memptr(x.p);
-                double *y = re.slice_memptr(q), *z = im.slice_memptr(q), *w = dl.slice_memptr(q);
+                const std::complex<double> *a = x.c->coeff[x.s].slice_memptr(x.p);
+                std::complex<double> *y = cf.slice_memptr(q);
+                double *w = dl.slice_memptr(q);
                 for (arma::uword e = 0; e < n_e; ++e)
-                    y[e] = x.a * a[e], z[e] = x.a * b[e];
+                    y[e] = std::complex<double>(x.a * a[e].real(), x.a * a[e].imag());
                 const arma::cube &d = x.c->delay[x.s];
                 const bool full = d.n_rows == n_rx && d.n_cols == n_tx;
                 for (arma::uword e = 0; e < n_d; ++e)
@@ -735,7 +738,7 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
                         lbs.at(m, q) = x.c->lbs_pos[x.s].at(m, x.p);
                 }
             }
-            c.coeff_re[s] = std::move(re), c.coeff_im[s] = std::move(im), c.delay[s] = std::move(dl), c.path_gain[s] = std::move(pg);
+            c.coeff[s] = std::move(cf), c.delay[s] = std::move(dl), c.path_gain[s] = std::move(pg);
             if (has_len)
                 c.path_length[s] = std::move(len);
             if (has_pm)
@@ -816,7 +819,8 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
     for (arma::uword s = 0; s < n_out; ++s)
     {
         const qd_xf_snap &o = out[s];
-        arma::cube re(n_rx, n_tx, n_all, arma::fill::zeros), im = re, dl(flat_delay ? 1 : n_rx, flat_delay ? 1 : n_tx, n_all, arma::fill::zeros);
+        arma::cx_cube cf(n_rx, n_tx, n_all, arma::fill::zeros);
+        arma::cube dl(flat_delay ? 1 : n_rx, flat_delay ? 1 : n_tx, n_all, arma::fill::zeros);
         paths(o, v, kind);
         const arma::uword na = (arma::uword)info[o.a].nlos.size();
         for (size_t i = 0; i < v.size(); ++i)
@@ -825,7 +829,10 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
             if (x.a == 0.0)
                 continue;
             const arma::uword q = kind[i] == -1 ? 0 : (kind[i] == -2 ? s_gr : n_det + ((arma::uword)kind[i] < na ? slot[o.a][(arma::uword)kind[i]] : slot[(arma::uword)o.b][(arma::uword)kind[i] - na]));
-            re.slice(q) = x.a * x.c->coeff_re[x.s].slice(x.p), im.slice(q) = x.a * x.c->coeff_im[x.s].slice(x.p);
+            const std::complex<double> *a = x.c->coeff[x.s].slice_memptr(x.p);
+            std::complex<double> *y = cf.slice_memptr(q);
+            for (arma::uword e = 0; e < n_rx * n_tx; ++e) // Real and imaginary part scaled separately
+                y[e] = std::complex<double>(x.a * a[e].real(), x.a * a[e].imag());
             const arma::cube &d = x.c->delay[x.s];
             if (flat_delay || (d.n_rows == n_rx && d.n_cols == n_tx))
                 dl.slice(q) = d.slice(x.p);
@@ -836,9 +843,9 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
         std::vector<char> on(n_all, 0);
         for (arma::uword q = 0; q < n_all; ++q)
         {
-            const double *a = re.slice_memptr(q), *b = im.slice_memptr(q);
+            const std::complex<double> *a = cf.slice_memptr(q);
             for (arma::uword e = 0; e < n_rx * n_tx && !on[q]; ++e)
-                on[q] = a[e] != 0.0 || b[e] != 0.0;
+                on[q] = a[e].real() != 0.0 || a[e].imag() != 0.0;
             if (q >= n_det && on[q])
                 power[q - n_det] = 1;
         }
@@ -850,7 +857,7 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
             for (arma::uword q = 0; q < n_all; ++q)
                 if (!on[q])
                     dl.slice(q) = d_min;
-        c.coeff_re[s] = std::move(re), c.coeff_im[s] = std::move(im), c.delay[s] = std::move(dl);
+        c.coeff[s] = std::move(cf), c.delay[s] = std::move(dl);
     }
     std::vector<arma::uword> keep;
     for (arma::uword q = 0; q < n_all; ++q)
@@ -859,14 +866,14 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
     if (keep.size() != n_all)
         for (arma::uword s = 0; s < n_out; ++s)
         {
-            arma::cube *x[3] = {&c.coeff_re[s], &c.coeff_im[s], &c.delay[s]};
-            for (arma::cube *y : x)
+            auto keep_slices = [&](auto &y)
             {
-                arma::cube z(y->n_rows, y->n_cols, keep.size());
+                std::decay_t<decltype(y)> z(y.n_rows, y.n_cols, keep.size());
                 for (size_t q = 0; q < keep.size(); ++q)
-                    z.slice(q) = y->slice(keep[q]);
-                *y = std::move(z);
-            }
+                    z.slice(q) = y.slice(keep[q]);
+                y = std::move(z);
+            };
+            keep_slices(c.coeff[s]), keep_slices(c.delay[s]);
         }
     return c;
 }
@@ -917,7 +924,7 @@ quadriga_lib::channel<double> quadriga_lib::crossfade_segments(const std::vector
         const std::string msg = c.is_valid();
         if (!msg.empty())
             throw std::invalid_argument("Entry " + std::to_string(k) + ": 'segments' is not valid: " + msg);
-        if (c.n_snap() == 0 || c.coeff_re.empty())
+        if (c.n_snap() == 0 || c.coeff.empty())
             throw std::invalid_argument("Entry " + std::to_string(k) + ": 'segments' must have snapshots with channel coefficients.");
         if (c.path_gain.empty())
             throw std::invalid_argument("Entry " + std::to_string(k) + ": 'segments' must have path gains (output \"rays\").");

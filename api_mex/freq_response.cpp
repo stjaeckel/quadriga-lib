@@ -59,16 +59,17 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (nlhs > 1)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
-    // One snapshot as a 3D array or a batch as cell arrays; the coefficients are split into real and imaginary part
-    // (copy), delays of class double are not copied
-    std::vector<arma::cube> coeff_re, coeff_im, delay;
+    // One snapshot as a 3D array or a batch as cell arrays; coefficients of class double (complex) and delays of class
+    // double are not copied
+    std::vector<arma::cx_cube> coeff;
+    std::vector<arma::cube> delay;
     auto get_coeff = [&](const mxArray *a, const char *name)
     {
-        coeff_re.emplace_back(), coeff_im.emplace_back();
+        coeff.emplace_back();
         if (a == nullptr)
             return;
         qd_mex_check_input(a, name, 3, true);
-        qd_mex_get_complex_Cube<double>(a, name, coeff_re.back(), coeff_im.back());
+        qd_mex_get_complex_Cube<double>(a, name, coeff.back(), false);
     };
     auto get_delay = [](const mxArray *a, const char *name)
     {
@@ -97,17 +98,16 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     // Output [n_rx, n_tx, n_carrier, n_out]: the selected snapshots must share n_rx and n_tx; C++ checks the rest
     arma::uvec snap;
-    CALL_QD(snap = qd_snapshot_list(i_snap, coeff_re.size()));
-    const arma::uword n_rx = snap.is_empty() ? 0 : coeff_re[snap[0]].n_rows;
-    const arma::uword n_tx = snap.is_empty() ? 0 : coeff_re[snap[0]].n_cols;
+    CALL_QD(snap = qd_snapshot_list(i_snap, coeff.size()));
+    const arma::uword n_rx = snap.is_empty() ? 0 : coeff[snap[0]].n_rows;
+    const arma::uword n_tx = snap.is_empty() ? 0 : coeff[snap[0]].n_cols;
     for (arma::uword s : snap)
-        if (coeff_re[s].n_rows != n_rx || coeff_re[s].n_cols != n_tx)
+        if (coeff[s].n_rows != n_rx || coeff[s].n_cols != n_tx)
             mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "All snapshots of 'coeff' must have the same number of rows and columns.");
 
     // C++ writes the complex result into the MATLAB array
     std::vector<arma::cx_cube> hmat;
     plhs[0] = qd_mex_init_output(&hmat, n_rx, n_tx, pilot_grid.n_elem, snap.n_elem);
 
-    CALL_QD(quadriga_lib::freq_response<double>(coeff_re, coeff_im, delay, pilot_grid, bandwidth,
-                                                nullptr, nullptr, &hmat, i_snap, use_kernel));
+    CALL_QD(quadriga_lib::freq_response<double>(coeff, delay, pilot_grid, bandwidth, hmat, i_snap, use_kernel));
 }

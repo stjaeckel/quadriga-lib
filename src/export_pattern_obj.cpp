@@ -179,10 +179,10 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
     }
 
     // Interpolate antenna patterns (for all elements in the array)
-    arma::Mat<dtype> V_re, V_im, H_re, H_im;
-    quadriga_lib::interpolate_pattern<dtype>(ant, azimuth, elevation, V_re, V_im, H_re, H_im, i_element,
-                                              {}, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, 1);
-    dtype *vr = V_re.memptr(), *vi = V_im.memptr(), *hr = H_re.memptr(), *hi = H_im.memptr();
+    arma::Mat<std::complex<dtype>> V, H;
+    quadriga_lib::interpolate_pattern<dtype>(ant, azimuth, elevation, V, H, i_element,
+                                              {}, {}, nullptr, nullptr, nullptr, nullptr, 1);
+    std::complex<dtype> *pV = V.memptr(), *pH = H.memptr();
 
     // Maximum power of the pattern
     double max_pow = 0.0;
@@ -192,7 +192,7 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
         max_pow = 0.0, has_nan = false;
         for (size_t i = 0; i < n_vert * no_elements_t; ++i)
         {
-            double a = (double)vr[i], b = (double)vi[i], c = (double)hr[i], d = (double)hi[i];
+            double a = (double)pV[i].real(), b = (double)pV[i].imag(), c = (double)pH[i].real(), d = (double)pH[i].imag();
             double p = a * a + b * b + c * c + d * d;
             max_pow = (p > max_pow) ? p : max_pow;
             has_nan = has_nan || std::isnan(p);
@@ -201,8 +201,9 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
     find_max_pow();
     if (std::isinf(max_pow)) // Power above the double range: rescale the interpolated fields
     {
-        dtype s = (dtype)qd_inverse_max_field(vr, vi, hr, hi, n_vert * no_elements_t);
-        V_re *= s, V_im *= s, H_re *= s, H_im *= s;
+        dtype s = (dtype)qd_inverse_max_field(pV, pH, n_vert * no_elements_t);
+        for (size_t i = 0; i < n_vert * no_elements_t; ++i) // Real and imaginary part scaled separately
+            pV[i] = std::complex<dtype>(pV[i].real() * s, pV[i].imag() * s), pH[i] = std::complex<dtype>(pH[i].real() * s, pH[i].imag() * s);
         find_max_pow();
     }
     if (has_nan) // NaN field values, or infinite ones (NaN after the rescaling)
@@ -250,7 +251,7 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
             for (size_t i_vert = 0; i_vert < n_vert; ++i_vert)
             {
                 size_t i = i_vert * no_elements_t + i_el;
-                double a = (double)vr[i], b = (double)vi[i], c = (double)hr[i], d = (double)hi[i];
+                double a = (double)pV[i].real(), b = (double)pV[i].imag(), c = (double)pH[i].real(), d = (double)pH[i].imag();
                 double p = a * a + b * b + c * c + d * d;
                 p /= max_pow;                // Scale by maximum power (division: no overflow for tiny powers)
                 p = 10.0 * std::log10(p);    // Convert to dB

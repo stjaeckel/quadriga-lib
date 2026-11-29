@@ -117,7 +117,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
 
 ### Returns:
 - One [channel](channel-data-and-processing.md#channel) per user, `[n_users]`, with `name` (`"user_<i>"`), `center_freq`, the positions and orientations
-  (station positions `[3, n_snap]`), and per snapshot `coeff_re`, `coeff_im`, `delay` `[n_rx, n_tx, n_path]` (downlink
+  (station positions `[3, n_snap]`), and per snapshot `coeff`, `delay` `[n_rx, n_tx, n_path]` (downlink
   `[n_sta, n_ap, n_path]`) and `path_gain` `[n_path]`: the path powers without antennas, with path loss and shadow
   fading, whose mean over the snapshots is the power of the model
 
@@ -200,8 +200,7 @@ void quadriga_lib::get_channels_irs(
     const arma::Col<dtype> &path_gain_2,
     const arma::Col<dtype> &path_length_2,
     const arma::Mat<dtype> &polmat_2,
-    arma::Cube<dtype> &coeff_re,
-    arma::Cube<dtype> &coeff_im,
+    arma::Cube<std::complex<dtype>> &coeff,
     arma::Cube<dtype> &delay,
     arma::uword i_irs = 0,
     double threshold_dB = -140.0,
@@ -247,8 +246,7 @@ void quadriga_lib::get_channels_irs(
 - **`use_kernel`** *(optional)* — Kernel of both segments, as in [get_channels_spherical](#get_channels_spherical)
 
 ### Outputs:
-- **`coeff_re`** / **`coeff_im`** — Real and imaginary part of the coefficients; `[n_rx, n_tx, n_path_irs]` with the
-  number of kept path pairs `n_path_irs`
+- **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_path_irs]` with the number of kept path pairs `n_path_irs`
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_path_irs]`
 - **`aod`**, **`eod`**, **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of departure and arrival in rad, GCS;
   `[n_rx, n_tx, n_path_irs]`
@@ -298,13 +296,11 @@ void quadriga_lib::get_channels_multifreq(
     const arma::Cube<dtype> &polmat,
     const double_list &freq,
     const double_list &freq_new,
-    std::vector<arma::Cube<dtype>> &coeff_re,
-    std::vector<arma::Cube<dtype>> &coeff_im,
+    std::vector<arma::Cube<std::complex<dtype>>> &coeff,
     std::vector<arma::Cube<dtype>> &delay,
     bool use_absolute_delays = false,
     bool add_fake_los_path = false,
     double propagation_speed = 299792458.0,
-    std::vector<arma::Cube<std::complex<dtype>>> *coeff = nullptr,
     int use_kernel = 0);
 ```
 
@@ -330,10 +326,9 @@ void quadriga_lib::get_channels_multifreq(
   2 = AVX2 (single-precision arithmetic, also for `double`; throws if unavailable)
 
 ### Outputs:
-- **`coeff_re`** / **`coeff_im`** — Real and imaginary part of the coefficients; `[n_freq_new]` cubes
-  `[n_rx, n_tx, n_out]`, `n_out = n_path`, or `n_path + 1` with `add_fake_los_path`
-- **`delay`** — Delays in s; sizes as `coeff_re`
-- **`coeff`** *(optional)* — Complex coefficients, replacing `coeff_re` / `coeff_im` (then left empty)
+- **`coeff`** — Channel coefficients; `[n_freq_new]` cubes `[n_rx, n_tx, n_out]`, `n_out = n_path`, or `n_path + 1`
+  with `add_fake_los_path`
+- **`delay`** — Delays in s; sizes as `coeff`
 
 ### Notes:
 - **Interpolation**: `path_gain` linear; patterns, port weights and `polmat` per complex value, the amplitude linear and
@@ -388,8 +383,7 @@ void quadriga_lib::get_channels_planar(
     const arma::Col<dtype> &path_gain,
     const arma::Col<dtype> &path_length,
     const arma::Mat<dtype> &polmat,
-    arma::Cube<dtype> &coeff_re,
-    arma::Cube<dtype> &coeff_im,
+    arma::Cube<std::complex<dtype>> &coeff,
     arma::Cube<dtype> &delay,
     double center_freq = 0.0,
     bool use_absolute_delays = false,
@@ -411,14 +405,12 @@ void quadriga_lib::get_channels_planar(
     const std::vector<arma::Col<dtype>> &path_gain,
     const std::vector<arma::Col<dtype>> &path_length,
     const std::vector<arma::Mat<dtype>> &polmat,
-    std::vector<arma::Cube<dtype>> &coeff_re,
-    std::vector<arma::Cube<dtype>> &coeff_im,
+    std::vector<arma::Cube<std::complex<dtype>>> &coeff,
     std::vector<arma::Cube<dtype>> &delay,
     double center_freq = 0.0,
     bool use_absolute_delays = false,
     bool add_fake_los_path = false,
     std::vector<arma::Col<dtype>> *rx_Doppler = nullptr,
-    std::vector<arma::Cube<std::complex<dtype>>> *coeff = nullptr,
     int use_kernel = 0);
 ```
 
@@ -443,13 +435,12 @@ void quadriga_lib::get_channels_planar(
   2 = AVX2 (single-precision arithmetic, also for `double`; throws if unavailable)
 
 ### Outputs:
-- **`coeff_re`** / **`coeff_im`** — Real and imaginary part of the coefficients; `[n_rx, n_tx, n_out]` with
+- **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_out]` with
   `n_out = n_path`, or `n_path + 1` with `add_fake_los_path`
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_out]`
 - **`rx_Doppler`** *(optional)* — Doppler weight of each path for an Rx moving along its local x-axis: the cosine of the
   angle between this axis and the arrival direction; the Doppler shift at the speed $v$ is $v f_c / c$ times this
   weight, positive when the Rx moves toward the incoming path; `[n_out]`
-- **`coeff`** *(optional)* — Vector form: complex coefficients, replacing `coeff_re` / `coeff_im` (then left empty)
 
 ### Notes:
 - **LOS path** (only with `add_fake_los_path`): the strongest path whose `path_length` is within 0.1 mm of the Tx-Rx
@@ -505,8 +496,7 @@ void quadriga_lib::get_channels_spherical(
     const arma::Col<dtype> &path_gain,
     const arma::Col<dtype> &path_length,
     const arma::Mat<dtype> &polmat,
-    arma::Cube<dtype> &coeff_re,
-    arma::Cube<dtype> &coeff_im,
+    arma::Cube<std::complex<dtype>> &coeff,
     arma::Cube<dtype> &delay,
     double center_freq = 0.0,
     bool use_absolute_delays = false,
@@ -529,8 +519,7 @@ void quadriga_lib::get_channels_spherical(
     const std::vector<arma::Col<dtype>> &path_gain,
     const std::vector<arma::Col<dtype>> &path_length,
     const std::vector<arma::Mat<dtype>> &polmat,
-    std::vector<arma::Cube<dtype>> &coeff_re,
-    std::vector<arma::Cube<dtype>> &coeff_im,
+    std::vector<arma::Cube<std::complex<dtype>>> &coeff,
     std::vector<arma::Cube<dtype>> &delay,
     double center_freq = 0.0,
     bool use_absolute_delays = false,
@@ -539,7 +528,6 @@ void quadriga_lib::get_channels_spherical(
     std::vector<arma::Cube<dtype>> *eod = nullptr,
     std::vector<arma::Cube<dtype>> *aoa = nullptr,
     std::vector<arma::Cube<dtype>> *eoa = nullptr,
-    std::vector<arma::Cube<std::complex<dtype>>> *coeff = nullptr,
     int use_kernel = 0);
 ```
 
@@ -564,12 +552,11 @@ void quadriga_lib::get_channels_spherical(
   unavailable)
 
 ### Outputs:
-- **`coeff_re`** / **`coeff_im`** — Real and imaginary part of the coefficients; `[n_rx, n_tx, n_out]` with
+- **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_out]` with
   `n_out = n_path`, or `n_path + 1` with `add_fake_los_path`
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_out]`
 - **`aod`**, **`eod`**, **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of departure and arrival in rad, GCS;
   `[n_rx, n_tx, n_out]`
-- **`coeff`** *(optional)* — Vector form: complex coefficients, replacing `coeff_re` / `coeff_im` (then left empty)
 
 ### Notes:
 - **NLOS path length**: the length between the phase centres is $\max(\ell, d_\mathrm{poly})$ with `path_length`

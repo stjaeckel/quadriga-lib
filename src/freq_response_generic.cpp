@@ -30,8 +30,7 @@ static inline void qd_sincos_2pi_reduced(float r, float &s, float &c)
 }
 
 template <typename dtype>
-void qd_DFT_GENERIC(const dtype *__restrict CFr,    // Channel coefficients, real part, Size [n_ant, n_path]
-                    const dtype *__restrict CFi,    // Channel coefficients, imaginary part, Size [n_ant, n_path]
+void qd_DFT_GENERIC(const dtype *__restrict CF,     // Channel coefficients, interleaved complex, Size [2, n_ant, n_path]
                     const dtype *__restrict DL,     // Path delays in seconds, Size [n_ant, n_path] or [1, n_path]
                     const size_t n_ant,             // Number of MIMO sub-links
                     const size_t n_path,            // Number of multipath components
@@ -58,8 +57,8 @@ void qd_DFT_GENERIC(const dtype *__restrict CFr,    // Channel coefficients, rea
         for (size_t i_path = 0; i_path < n_path; ++i_path)
         {
             const size_t idx = i_path * n_ant + i_ant;
-            const float cr = (float)CFr[idx];
-            const float ci = (float)CFi[idx];
+            const float cr = (float)CF[2 * idx];
+            const float ci = (float)CF[2 * idx + 1];
             const double dl = planar_wave ? (double)DL[i_path] : (double)DL[idx];
 
             if (std::abs(dl) * max_freq < x_limit) // Also false for NaN and Inf
@@ -84,9 +83,9 @@ void qd_DFT_GENERIC(const dtype *__restrict CFr,    // Channel coefficients, rea
     }
 }
 
-template void qd_DFT_GENERIC(const float *__restrict CFr, const float *__restrict CFi, const float *__restrict DL, const size_t n_ant,
+template void qd_DFT_GENERIC(const float *__restrict CF, const float *__restrict DL, const size_t n_ant,
                              const size_t n_path, const bool planar_wave, const double *__restrict freq, const size_t n_carrier,
                              float *__restrict Hr, float *__restrict Hi);
-template void qd_DFT_GENERIC(const double *__restrict CFr, const double *__restrict CFi, const double *__restrict DL, const size_t n_ant,
+template void qd_DFT_GENERIC(const double *__restrict CF, const double *__restrict DL, const size_t n_ant,
                              const size_t n_path, const bool planar_wave, const double *__restrict freq, const size_t n_carrier,
                              float *__restrict Hr, float *__restrict Hi);

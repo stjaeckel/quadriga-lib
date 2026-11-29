@@ -78,15 +78,16 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::uvec i_snap = (nrhs < 6) ? arma::uvec() : qd_mex_get_index_Col(prhs[5], "i_snap");
     const int use_kernel = (nrhs < 7) ? 0 : qd_mex_get_scalar<int>(prhs[6], "use_kernel", 0);
 
-    // One snapshot as a 4D array (one cube per input frequency) or a batch as cell arrays; the coefficients are split
-    // into real and imaginary part (copy), delays of class double are not copied. Only the first frequency of 'delay'
-    // is used: C++ reads only delay[0] of the n_freq entries.
-    std::vector<std::vector<arma::cube>> coeff_re, coeff_im, delay;
+    // One snapshot as a 4D array (one cube per input frequency) or a batch as cell arrays; the coefficients are copied,
+    // delays of class double are not copied. Only the first frequency of 'delay' is used: C++ reads only delay[0] of
+    // the n_freq entries.
+    std::vector<std::vector<arma::cx_cube>> coeff;
+    std::vector<std::vector<arma::cube>> delay;
     auto get_coeff = [&](const mxArray *a, const char *name)
     {
-        coeff_re.emplace_back(), coeff_im.emplace_back();
+        coeff.emplace_back();
         if (a != nullptr)
-            qd_mex_get_complex_CubeVec<double>(a, name, coeff_re.back(), coeff_im.back());
+            qd_mex_get_complex_CubeVec<double>(a, name, coeff.back());
     };
     auto get_Delay = [&](const mxArray *a, const char *name)
     {
@@ -113,17 +114,16 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     // Output [n_rx, n_tx, n_carrier, n_out]: the selected snapshots must share n_rx and n_tx; C++ checks the rest
     arma::uvec snap;
-    CALL_QD(snap = qd_snapshot_list(i_snap, coeff_re.size()));
-    const arma::uword n_rx = (snap.is_empty() || coeff_re[snap[0]].empty()) ? 0 : coeff_re[snap[0]][0].n_rows;
-    const arma::uword n_tx = (snap.is_empty() || coeff_re[snap[0]].empty()) ? 0 : coeff_re[snap[0]][0].n_cols;
+    CALL_QD(snap = qd_snapshot_list(i_snap, coeff.size()));
+    const arma::uword n_rx = (snap.is_empty() || coeff[snap[0]].empty()) ? 0 : coeff[snap[0]][0].n_rows;
+    const arma::uword n_tx = (snap.is_empty() || coeff[snap[0]].empty()) ? 0 : coeff[snap[0]][0].n_cols;
     for (arma::uword s : snap)
-        if (!coeff_re[s].empty() && (coeff_re[s][0].n_rows != n_rx || coeff_re[s][0].n_cols != n_tx))
+        if (!coeff[s].empty() && (coeff[s][0].n_rows != n_rx || coeff[s][0].n_cols != n_tx))
             mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'coeff' must have the n_rx and n_tx of the first selected snapshot.");
 
     // C++ writes the complex result into the MATLAB array
     std::vector<arma::cx_cube> hmat;
     plhs[0] = qd_mex_init_output(&hmat, n_rx, n_tx, freq_new.n_elem, snap.n_elem);
 
-    CALL_QD(quadriga_lib::freq_response_mf<double>(coeff_re, coeff_im, delay, freq, freq_new, nullptr, nullptr, &hmat,
-                                                   remove_delay_phase, i_snap, use_kernel));
+    CALL_QD(quadriga_lib::freq_response_mf<double>(coeff, delay, freq, freq_new, hmat, remove_delay_phase, i_snap, use_kernel));
 }

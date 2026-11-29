@@ -16,30 +16,36 @@ static void run(fz::input &in)
     const bool consistent = in.ConsumeIntegralInRange<int>(0, 3) != 0;
     const bool shared = in.ConsumeBool();
     const T delay_scale = in.ConsumeBool() ? T(1.0e-8) : T(1);
-    std::vector<arma::Cube<T>> cre, cim, dl;
+    std::vector<arma::Cube<std::complex<T>>> cf;
+    std::vector<arma::Cube<T>> dl;
     for (arma::uword s = 0; s < n_snap; ++s)
     {
         arma::uword n_path = in.size(8);
         auto sz = [&](arma::uword n) { return consistent ? n : in.size(n + 1); };
-        cre.push_back(in.cube<T>(n_rx, n_tx, n_path));
-        cim.push_back(in.cube<T>(sz(n_rx), sz(n_tx), sz(n_path)));
+        const arma::Cube<T> re = in.cube<T>(n_rx, n_tx, n_path), im = in.cube<T>(n_rx, n_tx, n_path);
+        cf.emplace_back(re, im);
         dl.push_back(shared ? in.cube<T>(sz(1), sz(1), sz(n_path)) : in.cube<T>(sz(n_rx), sz(n_tx), sz(n_path)));
         dl.back() *= delay_scale;
     }
     if (!consistent && in.ConsumeBool())
-        (in.ConsumeBool() ? cim : dl).resize(in.size(5));
-
-    // quantize_delays: outputs are fresh vectors or any of the inputs (all three must differ)
     {
-        std::vector<arma::Cube<T>> ire = cre, iim = cim, idl = dl, o1, o2, o3;
-        std::vector<arma::Cube<T>> *obj[] = {&o1, &o2, &o3, &ire, &iim, &idl};
-        auto pick = [&](int dflt) { return obj[in.ConsumeIntegralInRange<int>(0, 7) < 6 ? dflt : in.ConsumeIntegralInRange<int>(0, 5)]; };
-        std::vector<arma::Cube<T>> *q_re = pick(0), *q_im = pick(1), *q_dl = pick(2);
+        if (in.ConsumeBool())
+            cf.resize(in.size(5));
+        else
+            dl.resize(in.size(5));
+    }
+
+    // quantize_delays: outputs are fresh vectors or the inputs of the same type
+    {
+        std::vector<arma::Cube<std::complex<T>>> icf = cf, o1;
+        std::vector<arma::Cube<T>> idl = dl, o2;
+        std::vector<arma::Cube<std::complex<T>>> *q_cf = in.ConsumeIntegralInRange<int>(0, 7) < 6 ? &o1 : &icf;
+        std::vector<arma::Cube<T>> *q_dl = in.ConsumeIntegralInRange<int>(0, 7) < 6 ? &o2 : &idl;
         T tap = in.ConsumeBool() ? T(5.0e-9) : in.value<T>();
         arma::uword max_taps = in.ConsumeIntegralInRange<int>(0, 7) == 0 ? std::numeric_limits<arma::uword>::max() : in.size(64);
         T exponent = in.ConsumeBool() ? T(1) : in.value<T>();
         int fix_taps = in.ConsumeIntegralInRange<int>(-1, 4);
-        fz::clean([&] { quadriga_lib::quantize_delays(ire, iim, idl, *q_re, *q_im, *q_dl, tap, max_taps, exponent, fix_taps); });
+        fz::clean([&] { quadriga_lib::quantize_delays(icf, idl, *q_cf, *q_dl, tap, max_taps, exponent, fix_taps); });
     }
 
     // Outputs: nullptr or an object, sometimes with a stale size
@@ -50,16 +56,15 @@ static void run(fz::input &in)
 
     // freq_response on one snapshot
     {
+        static const arma::Cube<std::complex<T>> empty_c;
         static const arma::Cube<T> empty;
         const arma::uword s = n_snap == 0 ? 0 : in.ConsumeIntegralInRange<arma::uword>(0, n_snap - 1);
-        const arma::Cube<T> &a = n_snap ? cre[s] : empty, &b = s < cim.size() ? cim[s] : empty, &d = s < dl.size() ? dl[s] : empty;
-        arma::Cube<T> h_re, h_im;
+        const arma::Cube<std::complex<T>> &a = s < cf.size() ? cf[s] : empty_c;
+        const arma::Cube<T> &d = s < dl.size() ? dl[s] : empty;
         arma::Cube<std::complex<T>> h;
         if (out_mask & 8)
-            h_re.set_size(in.size(3), in.size(3), in.size(3)), h.set_size(in.size(3), in.size(3), in.size(3));
-        fz::clean([&] { quadriga_lib::freq_response(a, b, d, pilot, bandwidth,
-                                                             (out_mask & 1) ? &h_re : nullptr, (out_mask & 2) ? &h_im : nullptr,
-                                                             (out_mask & 4) ? &h : nullptr, use_kernel); });
+            h.set_size(in.size(3), in.size(3), in.size(3));
+        fz::clean([&] { quadriga_lib::freq_response(a, d, pilot, bandwidth, h, use_kernel); });
     }
 
     // freq_response on all or some snapshots
@@ -67,14 +72,11 @@ static void run(fz::input &in)
         arma::uvec i_snap(in.size(5));
         for (auto &i : i_snap)
             i = in.index(n_snap);
-        std::vector<arma::Cube<T>> h_re, h_im;
         std::vector<arma::Cube<std::complex<T>>> h;
         if (out_mask & 8)
-            h_re.resize(in.size(3)), h.resize(in.size(3));
-        fz::clean([&] { quadriga_lib::freq_response(cre, cim, dl, pilot, bandwidth,
-                                                    (out_mask & 1) ? &h_re : nullptr, (out_mask & 2) ? &h_im : nullptr,
-                                                    (out_mask & 4) ? &h : nullptr, fz::opt((out_mask & 32), i_snap),
-                                                    use_kernel); });
+            h.resize(in.size(3));
+        fz::clean([&] { quadriga_lib::freq_response(cf, dl, pilot, bandwidth, h,
+                                                    fz::opt((out_mask & 32), i_snap), use_kernel); });
     }
 
     // freq_response_mf with the snapshots as input frequencies
@@ -84,28 +86,24 @@ static void run(fz::input &in)
             freq = arma::sort(freq);
         if (in.ConsumeBool())
             freq *= T(1.0e9), freq_new *= T(1.0e9);
-        arma::Cube<T> h_re, h_im;
         arma::Cube<std::complex<T>> h;
         const bool remove_phase = in.ConsumeBool();
-        fz::clean([&] { quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, (out_mask & 1) ? &h_re : nullptr,
-                                                                   (out_mask & 2) ? &h_im : nullptr, (out_mask & 4) ? &h : nullptr,
-                                                                   remove_phase, use_kernel); });
+        fz::clean([&] { quadriga_lib::freq_response_mf(cf, dl, freq, freq_new, h, remove_phase, use_kernel); });
 
         // freq_response_mf on copies of this input as snapshots, one of them sometimes truncated
         const arma::uword n_batch = in.size(3);
-        std::vector<std::vector<arma::Cube<T>>> b_re(n_batch, cre), b_im(n_batch, cim), b_dl(n_batch, dl);
+        std::vector<std::vector<arma::Cube<std::complex<T>>>> b_cf(n_batch, cf);
+        std::vector<std::vector<arma::Cube<T>>> b_dl(n_batch, dl);
         if (n_batch != 0 && in.ConsumeBool())
-            b_re[in.ConsumeIntegralInRange<arma::uword>(0, n_batch - 1)].resize(in.size(5));
+            b_cf[in.ConsumeIntegralInRange<arma::uword>(0, n_batch - 1)].resize(in.size(5));
         arma::uvec i_snap(in.size(5));
         for (auto &i : i_snap)
             i = in.index(n_batch);
-        std::vector<arma::Cube<T>> v_re, v_im;
         std::vector<arma::Cube<std::complex<T>>> v;
         if (out_mask & 8)
-            v_re.resize(in.size(3)), v.resize(in.size(3));
-        fz::clean([&] { quadriga_lib::freq_response_mf(b_re, b_im, b_dl, freq, freq_new, (out_mask & 1) ? &v_re : nullptr,
-                                                                       (out_mask & 2) ? &v_im : nullptr, (out_mask & 4) ? &v : nullptr,
-                                                                       remove_phase, fz::opt((out_mask & 32), i_snap), use_kernel); });
+            v.resize(in.size(3));
+        fz::clean([&] { quadriga_lib::freq_response_mf(b_cf, b_dl, freq, freq_new, v,
+                                                       remove_phase, fz::opt((out_mask & 32), i_snap), use_kernel); });
     }
 }
 

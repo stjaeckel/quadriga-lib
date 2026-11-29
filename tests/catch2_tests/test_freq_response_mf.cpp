@@ -12,6 +12,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include "quadriga_channel.hpp"
 #include "quadriga_lib.hpp" // get_channels_multifreq, quadriga_lib_has_AVX2
+#include "qd_test_complex.hpp"
 
 #include <cmath>
 #include <complex>
@@ -101,38 +102,27 @@ TEST_CASE("freq_response_mf - Error handling")
     dl[0].set_size(1, 1, 1);  dl[0].fill(0.0);
 
     arma::Cube<double> Hr, Hi;
+    arma::Cube<std::complex<double>> cx_Hr;
 
     // --- Empty freq ---
     {
         arma::Col<double> fin_empty;
         std::vector<arma::Cube<double>> cre_e, cim_e, dl_e;
-        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre_e, cim_e, dl_e, fin_empty, freq_new, &Hr, &Hi,
-                         (arma::Cube<std::complex<double>> *)nullptr, true), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(qd_cx(cre_e, cim_e), dl_e, fin_empty, freq_new, cx_Hr, true), std::invalid_argument);
     }
 
     // --- Empty freq_new ---
     {
         arma::Col<double> fout_empty;
-        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre, cim, dl, freq, fout_empty, &Hr, &Hi,
-                         (arma::Cube<std::complex<double>> *)nullptr, true), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, fout_empty, cx_Hr, true), std::invalid_argument);
     }
 
-    // --- coeff_re size mismatch ---
+    // --- coeff length mismatch ---
     {
-        std::vector<arma::Cube<double>> cre_bad(2);
-        cre_bad[0].set_size(1, 1, 1); cre_bad[0].fill(1.0);
-        cre_bad[1].set_size(1, 1, 1); cre_bad[1].fill(1.0);
-        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre_bad, cim, dl, freq, freq_new, &Hr, &Hi,
-                         (arma::Cube<std::complex<double>> *)nullptr, true), std::invalid_argument);
-    }
-
-    // --- coeff_im size mismatch ---
-    {
-        std::vector<arma::Cube<double>> cim_bad(2);
-        cim_bad[0].set_size(1, 1, 1); cim_bad[0].fill(0.0);
-        cim_bad[1].set_size(1, 1, 1); cim_bad[1].fill(0.0);
-        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre, cim_bad, dl, freq, freq_new, &Hr, &Hi,
-                         (arma::Cube<std::complex<double>> *)nullptr, true), std::invalid_argument);
+        std::vector<arma::Cube<std::complex<double>>> cc_bad(2);
+        cc_bad[0].set_size(1, 1, 1); cc_bad[0].fill(1.0);
+        cc_bad[1].set_size(1, 1, 1); cc_bad[1].fill(1.0);
+        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cc_bad, dl, freq, freq_new, cx_Hr, true), std::invalid_argument);
     }
 
     // --- delay size mismatch ---
@@ -140,8 +130,7 @@ TEST_CASE("freq_response_mf - Error handling")
         std::vector<arma::Cube<double>> dl_bad(2);
         dl_bad[0].set_size(1, 1, 1); dl_bad[0].fill(0.0);
         dl_bad[1].set_size(1, 1, 1); dl_bad[1].fill(0.0);
-        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre, cim, dl_bad, freq, freq_new, &Hr, &Hi,
-                         (arma::Cube<std::complex<double>> *)nullptr, true), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl_bad, freq, freq_new, cx_Hr, true), std::invalid_argument);
     }
 
     // --- Empty coefficient cubes ---
@@ -149,11 +138,10 @@ TEST_CASE("freq_response_mf - Error handling")
         std::vector<arma::Cube<double>> cre_e(1), cim_e(1);
         cre_e[0].set_size(0, 1, 1);
         cim_e[0].set_size(0, 1, 1);
-        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre_e, cim_e, dl, freq, freq_new, &Hr, &Hi,
-                         (arma::Cube<std::complex<double>> *)nullptr, true), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(qd_cx(cre_e, cim_e), dl, freq, freq_new, cx_Hr, true), std::invalid_argument);
     }
 
-    // --- Inconsistent coeff_re dimensions across frequencies ---
+    // --- Inconsistent coeff dimensions across frequencies ---
     {
         arma::Col<double> fin2 = {1.0e9, 2.0e9};
         std::vector<arma::Cube<double>> cre2(2), cim2(2), dl2(2);
@@ -163,30 +151,14 @@ TEST_CASE("freq_response_mf - Error handling")
         cim2[1].set_size(2, 1, 1); cim2[1].fill(0.0);
         dl2[0].set_size(1, 1, 1); dl2[0].fill(0.0);
         dl2[1].set_size(1, 1, 1); dl2[1].fill(0.0);
-        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre2, cim2, dl2, fin2, freq_new, &Hr, &Hi,
-                         (arma::Cube<std::complex<double>> *)nullptr, true), std::invalid_argument);
-    }
-
-    // --- Inconsistent coeff_im dimensions ---
-    {
-        arma::Col<double> fin2 = {1.0e9, 2.0e9};
-        std::vector<arma::Cube<double>> cre2(2), cim2(2), dl2(2);
-        cre2[0].set_size(1, 1, 1); cre2[0].fill(1.0);
-        cre2[1].set_size(1, 1, 1); cre2[1].fill(1.0);
-        cim2[0].set_size(1, 1, 1); cim2[0].fill(0.0);
-        cim2[1].set_size(1, 1, 2); cim2[1].fill(0.0); // Different n_path
-        dl2[0].set_size(1, 1, 1); dl2[0].fill(0.0);
-        dl2[1].set_size(1, 1, 1); dl2[1].fill(0.0);
-        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre2, cim2, dl2, fin2, freq_new, &Hr, &Hi,
-                         (arma::Cube<std::complex<double>> *)nullptr, true), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(qd_cx(cre2, cim2), dl2, fin2, freq_new, cx_Hr, true), std::invalid_argument);
     }
 
     // --- Invalid delay[0] shape ---
     {
         std::vector<arma::Cube<double>> dl_bad(1);
         dl_bad[0].set_size(2, 2, 1); dl_bad[0].fill(0.0); // n_rx=1,n_tx=1 but delay is 2x2
-        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre, cim, dl_bad, freq, freq_new, &Hr, &Hi,
-                         (arma::Cube<std::complex<double>> *)nullptr, true), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl_bad, freq, freq_new, cx_Hr, true), std::invalid_argument);
     }
 }
 
@@ -199,20 +171,15 @@ TEST_CASE("freq_response_mf - Zero paths")
     cim[0].set_size(2, 2, 0);
     dl[0].set_size(1, 1, 0);
 
-    arma::Cube<double> Hr, Hi;
     arma::Cube<std::complex<double>> Hc;
 
-    quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi, &Hc, false);
-
-    REQUIRE(Hr.n_rows == 2);
-    REQUIRE(Hr.n_cols == 2);
-    REQUIRE(Hr.n_slices == 3);
-    CHECK(arma::accu(arma::abs(Hr)) == 0.0);
-    CHECK(arma::accu(arma::abs(Hi)) == 0.0);
+    quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, freq_new, Hc, false);
 
     REQUIRE(Hc.n_rows == 2);
     REQUIRE(Hc.n_cols == 2);
     REQUIRE(Hc.n_slices == 3);
+    CHECK(arma::accu(arma::abs(arma::real(Hc))) == 0.0);
+    CHECK(arma::accu(arma::abs(arma::imag(Hc))) == 0.0);
 }
 
 // H(f_out) = coeff * exp(-j*2*pi*f_out*0) = coeff at all output carriers
@@ -230,8 +197,10 @@ TEST_CASE("freq_response_mf - Single freq, single path, zero delay, no phase rem
     auto dl = build_planar_delays(1, 1, tau);
 
     arma::Cube<double> Hr, Hi;
-    quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi,
-                                               (arma::Cube<std::complex<double>> *)nullptr, false);
+    arma::Cube<std::complex<double>> cx_Hr;
+    quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, freq_new, cx_Hr, false);
+    Hr = qd_re(cx_Hr);
+    Hi = qd_im(cx_Hr);
 
     REQUIRE(Hr.n_slices == 3);
     double expected_re = amp * std::cos(phi);
@@ -260,8 +229,10 @@ TEST_CASE("freq_response_mf - Single freq, nonzero delay, no phase removal")
     auto dl = build_planar_delays(1, 1, tau);
 
     arma::Cube<double> Hr, Hi;
-    quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi,
-                                               (arma::Cube<std::complex<double>> *)nullptr, false);
+    arma::Cube<std::complex<double>> cx_Hr;
+    quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, freq_new, cx_Hr, false);
+    Hr = qd_re(cx_Hr);
+    Hi = qd_im(cx_Hr);
 
     for (arma::uword k = 0; k < 3; ++k)
     {
@@ -294,8 +265,10 @@ TEST_CASE("freq_response_mf - Two-path superposition, no phase removal")
     dl[0](0, 0, 1) = tau2;
 
     arma::Cube<double> Hr, Hi;
-    quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi,
-                                               (arma::Cube<std::complex<double>> *)nullptr, false);
+    arma::Cube<std::complex<double>> cx_Hr;
+    quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, freq_new, cx_Hr, false);
+    Hr = qd_re(cx_Hr);
+    Hi = qd_im(cx_Hr);
 
     for (arma::uword k = 0; k < freq_new.n_elem; ++k)
     {
@@ -330,8 +303,10 @@ TEST_CASE("freq_response_mf - SLERP magnitude interpolation, no phase removal")
     cre[1](0, 0, 0) = 3.0; // mag=3.0 at 2 GHz
 
     arma::Cube<double> Hr, Hi;
-    quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi,
-                                               (arma::Cube<std::complex<double>> *)nullptr, false);
+    arma::Cube<std::complex<double>> cx_Hr;
+    quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, freq_new, cx_Hr, false);
+    Hr = qd_re(cx_Hr);
+    Hi = qd_im(cx_Hr);
 
     // With zero delay and zero phase, H(f) = interpolated_magnitude
     // Linear interpolation: mag(f) = 1.0 + (f - 1e9) / 1e9 * 2.0
@@ -364,8 +339,10 @@ TEST_CASE("freq_response_mf - Constant extrapolation outside input range")
     cre[1](0, 0, 0) = 2.0;
 
     arma::Cube<double> Hr, Hi;
-    quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi,
-                                               (arma::Cube<std::complex<double>> *)nullptr, false);
+    arma::Cube<std::complex<double>> cx_Hr;
+    quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, freq_new, cx_Hr, false);
+    Hr = qd_re(cx_Hr);
+    Hi = qd_im(cx_Hr);
 
     // Below range: clamped to 1.0
     CHECK(std::abs(Hr(0, 0, 0) - 1.0) < 1e-6);
@@ -397,8 +374,10 @@ TEST_CASE("freq_response_mf - remove_delay_phase correctness")
     auto dl = build_planar_delays(1, 3, tau);
 
     arma::Cube<double> Hr_ref, Hi_ref;
-    quadriga_lib::freq_response_mf(cre_env, cim_env, dl, freq, freq_new, &Hr_ref, &Hi_ref,
-                                               (arma::Cube<std::complex<double>> *)nullptr, false);
+    arma::Cube<std::complex<double>> cx_Hr_ref;
+    quadriga_lib::freq_response_mf(qd_cx(cre_env, cim_env), dl, freq, freq_new, cx_Hr_ref, false);
+    Hr_ref = qd_re(cx_Hr_ref);
+    Hi_ref = qd_im(cx_Hr_ref);
 
     // --- Build baked version (simulate get_channels_multifreq output) ---
     std::vector<arma::Cube<double>> cre_baked, cim_baked;
@@ -406,8 +385,10 @@ TEST_CASE("freq_response_mf - remove_delay_phase correctness")
     bake_delay_phase(cre_baked, cim_baked, dl, freq);
 
     arma::Cube<double> Hr_test, Hi_test;
-    quadriga_lib::freq_response_mf(cre_baked, cim_baked, dl, freq, freq_new, &Hr_test, &Hi_test,
-                                               (arma::Cube<std::complex<double>> *)nullptr, true);
+    arma::Cube<std::complex<double>> cx_Hr_test;
+    quadriga_lib::freq_response_mf(qd_cx(cre_baked, cim_baked), dl, freq, freq_new, cx_Hr_test, true);
+    Hr_test = qd_re(cx_Hr_test);
+    Hi_test = qd_im(cx_Hr_test);
 
     // Both should produce identical results
     REQUIRE(Hr_ref.n_slices == 32);
@@ -451,8 +432,10 @@ TEST_CASE("freq_response_mf - remove_delay_phase multi-path")
 
     // Reference: pure envelope, no phase removal
     arma::Cube<double> Hr_ref, Hi_ref;
-    quadriga_lib::freq_response_mf(cre_env, cim_env, dl, freq, freq_new, &Hr_ref, &Hi_ref,
-                                               (arma::Cube<std::complex<double>> *)nullptr, false);
+    arma::Cube<std::complex<double>> cx_Hr_ref;
+    quadriga_lib::freq_response_mf(qd_cx(cre_env, cim_env), dl, freq, freq_new, cx_Hr_ref, false);
+    Hr_ref = qd_re(cx_Hr_ref);
+    Hi_ref = qd_im(cx_Hr_ref);
 
     // Test: baked + phase removal
     std::vector<arma::Cube<double>> cre_baked = cre_env;
@@ -466,8 +449,10 @@ TEST_CASE("freq_response_mf - remove_delay_phase multi-path")
     bake_delay_phase(cre_baked, cim_baked, dl, freq);
 
     arma::Cube<double> Hr_test, Hi_test;
-    quadriga_lib::freq_response_mf(cre_baked, cim_baked, dl, freq, freq_new, &Hr_test, &Hi_test,
-                                               (arma::Cube<std::complex<double>> *)nullptr, true);
+    arma::Cube<std::complex<double>> cx_Hr_test;
+    quadriga_lib::freq_response_mf(qd_cx(cre_baked, cim_baked), dl, freq, freq_new, cx_Hr_test, true);
+    Hr_test = qd_re(cx_Hr_test);
+    Hi_test = qd_im(cx_Hr_test);
 
     for (arma::uword k = 0; k < freq_new.n_elem; ++k)
     {
@@ -501,8 +486,10 @@ TEST_CASE("freq_response_mf - Phase unwrapping across pi boundary")
     cim[1](0, 0, 0) = amp * std::sin(phi_hi);
 
     arma::Cube<double> Hr, Hi;
-    quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi,
-                                               (arma::Cube<std::complex<double>> *)nullptr, false);
+    arma::Cube<std::complex<double>> cx_Hr;
+    quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, freq_new, cx_Hr, false);
+    Hr = qd_re(cx_Hr);
+    Hi = qd_im(cx_Hr);
 
     // Unwrapped phase at 2 GHz: 2.8 + wrap(-2.8 - 2.8) = 2.8 + (-5.6 + 2*pi) ≈ 2.8 + 0.683 = 3.483
     // Midpoint phase: (2.8 + 3.483) / 2 ≈ 3.1416 ≈ pi
@@ -541,8 +528,10 @@ TEST_CASE("freq_response_mf - Spherical wave delays")
     auto dl = build_spherical_delays(n_rx, n_tx, n_path, 1, tau_cube);
 
     arma::Cube<double> Hr, Hi;
-    quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi,
-                                               (arma::Cube<std::complex<double>> *)nullptr, false);
+    arma::Cube<std::complex<double>> cx_Hr;
+    quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, freq_new, cx_Hr, false);
+    Hr = qd_re(cx_Hr);
+    Hi = qd_im(cx_Hr);
 
     REQUIRE(Hr.n_rows == 2);
     REQUIRE(Hr.n_cols == 1);
@@ -585,8 +574,10 @@ TEST_CASE("freq_response_mf - 2x2 MIMO")
     cre[0](1, 1, 0) = 4.0; cim[0](1, 1, 0) = 0.0;  // RX1-TX1
 
     arma::Cube<double> Hr, Hi;
-    quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi,
-                                               (arma::Cube<std::complex<double>> *)nullptr, false);
+    arma::Cube<std::complex<double>> cx_Hr;
+    quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, freq_new, cx_Hr, false);
+    Hr = qd_re(cx_Hr);
+    Hi = qd_im(cx_Hr);
 
     REQUIRE(Hr.n_rows == 2);
     REQUIRE(Hr.n_cols == 2);
@@ -598,40 +589,7 @@ TEST_CASE("freq_response_mf - 2x2 MIMO")
     CHECK(std::abs(Hr(1, 1, 0) - 4.0) < 1e-6);
 }
 
-// hmat equals hmat_re + j·hmat_im
-
-TEST_CASE("freq_response_mf - Complex output consistency")
-{
-    arma::Col<double> freq = {1.0e9, 2.0e9};
-    arma::Col<double> freq_new = arma::linspace<arma::Col<double>>(1.0e9, 2.0e9, 8);
-
-    std::vector<arma::Cube<double>> cre(2), cim(2), dl(2);
-    for (int f = 0; f < 2; ++f)
-    {
-        cre[f].set_size(1, 1, 2);
-        cim[f].set_size(1, 1, 2);
-        dl[f].set_size(1, 1, 2);
-        dl[f](0, 0, 0) = 10.0e-9;
-        dl[f](0, 0, 1) = 30.0e-9;
-    }
-    cre[0](0, 0, 0) = 1.0;  cim[0](0, 0, 0) = 0.2;
-    cre[0](0, 0, 1) = 0.5;  cim[0](0, 0, 1) = -0.3;
-    cre[1](0, 0, 0) = 0.8;  cim[1](0, 0, 0) = 0.4;
-    cre[1](0, 0, 1) = 0.6;  cim[1](0, 0, 1) = -0.1;
-
-    arma::Cube<double> Hr, Hi;
-    arma::Cube<std::complex<double>> Hc;
-    quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi, &Hc, false);
-
-    REQUIRE(Hc.n_slices == 8);
-    for (arma::uword k = 0; k < 8; ++k)
-    {
-        CHECK(std::abs(Hc(0, 0, k).real() - Hr(0, 0, k)) < 1e-6);
-        CHECK(std::abs(Hc(0, 0, k).imag() - Hi(0, 0, k)) < 1e-6);
-    }
-}
-
-TEST_CASE("freq_response_mf - Selective output pointers")
+TEST_CASE("freq_response_mf - Optional output")
 {
     arma::Col<double> freq = {1.0e9};
     arma::Col<double> freq_new = {1.0e9};
@@ -640,32 +598,11 @@ TEST_CASE("freq_response_mf - Selective output pointers")
     cim[0].set_size(1, 1, 1); cim[0].fill(0.0);
     dl[0].set_size(1, 1, 1);  dl[0].fill(0.0);
 
-    // Only hmat_re
-    {
-        arma::Cube<double> Hr;
-        quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr,
-                                                   (arma::Cube<double> *)nullptr,
-                                                   (arma::Cube<std::complex<double>> *)nullptr, false);
-        REQUIRE(Hr.n_slices == 1);
-        CHECK(std::abs(Hr(0, 0, 0) - 1.0) < 1e-6);
-    }
-
-    // Only hmat_im
-    {
-        arma::Cube<double> Hi;
-        quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new,
-                                                   (arma::Cube<double> *)nullptr, &Hi,
-                                                   (arma::Cube<std::complex<double>> *)nullptr, false);
-        REQUIRE(Hi.n_slices == 1);
-        CHECK(std::abs(Hi(0, 0, 0)) < 1e-6);
-    }
-
-    // Only hmat (complex)
+    // Only hmat
     {
         arma::Cube<std::complex<double>> Hc;
-        quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new,
-                                                   (arma::Cube<double> *)nullptr,
-                                                   (arma::Cube<double> *)nullptr, &Hc, false);
+        quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, freq_new,
+                                                   Hc, false);
         REQUIRE(Hc.n_slices == 1);
         CHECK(std::abs(Hc(0, 0, 0).real() - 1.0) < 1e-6);
         CHECK(std::abs(Hc(0, 0, 0).imag()) < 1e-6);
@@ -690,8 +627,10 @@ TEST_CASE("freq_response_mf - Float precision")
     cre[1](0, 0, 0) = 2.0f;
 
     arma::Cube<float> Hr, Hi;
-    quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi,
-                                               (arma::Cube<std::complex<float>> *)nullptr, false);
+    arma::Cube<std::complex<float>> cx_Hr;
+    quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, freq_new, cx_Hr, false);
+    Hr = qd_re(cx_Hr);
+    Hi = qd_im(cx_Hr);
 
     REQUIRE(Hr.n_slices == 3);
     CHECK(std::abs(Hr(0, 0, 0) - 1.0f) < 1e-5f);
@@ -720,8 +659,10 @@ TEST_CASE("freq_response_mf - Three input frequencies, segment selection")
     cre[2](0, 0, 0) = 7.0;
 
     arma::Cube<double> Hr, Hi;
-    quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi,
-                                               (arma::Cube<std::complex<double>> *)nullptr, false);
+    arma::Cube<std::complex<double>> cx_Hr;
+    quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, freq_new, cx_Hr, false);
+    Hr = qd_re(cx_Hr);
+    Hi = qd_im(cx_Hr);
 
     // At 1.5 GHz: first segment, t=0.5, mag = 1.0 + 0.5*2.0 = 2.0
     CHECK(std::abs(Hr(0, 0, 0) - 2.0) < 1e-6);
@@ -782,8 +723,11 @@ TEST_CASE("freq_response_mf - Consistency with freq_response")
 
     // --- Run narrowband DFT ---
     arma::Cube<double> Hr_nb, Hi_nb;
-    quadriga_lib::freq_response(coeff_re_nb, coeff_im_nb, delay_nb, pilot_grid,
-                                         bandwidth, &Hr_nb, &Hi_nb);
+    arma::Cube<std::complex<double>> cx_Hr_nb;
+    quadriga_lib::freq_response(qd_cx(coeff_re_nb, coeff_im_nb), delay_nb, pilot_grid,
+                                         bandwidth, cx_Hr_nb);
+    Hr_nb = qd_re(cx_Hr_nb);
+    Hi_nb = qd_im(cx_Hr_nb);
 
     // --- Run multi with same baked coefficients, remove_delay_phase=true ---
     std::vector<arma::Cube<double>> cre_multi(1), cim_multi(1), dl_multi(1);
@@ -792,9 +736,11 @@ TEST_CASE("freq_response_mf - Consistency with freq_response")
     dl_multi[0] = delay_nb;
 
     arma::Cube<double> Hr_multi, Hi_multi;
-    quadriga_lib::freq_response_mf(cre_multi, cim_multi, dl_multi, freq, freq_new,
-                                               &Hr_multi, &Hi_multi,
-                                               (arma::Cube<std::complex<double>> *)nullptr, true);
+    arma::Cube<std::complex<double>> cx_Hr_multi;
+    quadriga_lib::freq_response_mf(qd_cx(cre_multi, cim_multi), dl_multi, freq, freq_new,
+                                               cx_Hr_multi, true);
+    Hr_multi = qd_re(cx_Hr_multi);
+    Hi_multi = qd_im(cx_Hr_multi);
 
     REQUIRE(Hr_nb.n_slices == n_carrier);
     REQUIRE(Hr_multi.n_slices == n_carrier);
@@ -829,8 +775,10 @@ TEST_CASE("freq_response_mf - remove_delay_phase with spherical delays")
 
     // Reference: envelope, no removal
     arma::Cube<double> Hr_ref, Hi_ref;
-    quadriga_lib::freq_response_mf(cre_env, cim_env, dl, freq, freq_new, &Hr_ref, &Hi_ref,
-                                               (arma::Cube<std::complex<double>> *)nullptr, false);
+    arma::Cube<std::complex<double>> cx_Hr_ref;
+    quadriga_lib::freq_response_mf(qd_cx(cre_env, cim_env), dl, freq, freq_new, cx_Hr_ref, false);
+    Hr_ref = qd_re(cx_Hr_ref);
+    Hi_ref = qd_im(cx_Hr_ref);
 
     // Bake and test
     std::vector<arma::Cube<double>> cre_baked(2), cim_baked(2);
@@ -842,8 +790,10 @@ TEST_CASE("freq_response_mf - remove_delay_phase with spherical delays")
     bake_delay_phase(cre_baked, cim_baked, dl, freq);
 
     arma::Cube<double> Hr_test, Hi_test;
-    quadriga_lib::freq_response_mf(cre_baked, cim_baked, dl, freq, freq_new, &Hr_test, &Hi_test,
-                                               (arma::Cube<std::complex<double>> *)nullptr, true);
+    arma::Cube<std::complex<double>> cx_Hr_test;
+    quadriga_lib::freq_response_mf(qd_cx(cre_baked, cim_baked), dl, freq, freq_new, cx_Hr_test, true);
+    Hr_test = qd_re(cx_Hr_test);
+    Hi_test = qd_im(cx_Hr_test);
 
     for (arma::uword k = 0; k < freq_new.n_elem; ++k)
         for (arma::uword r = 0; r < n_rx; ++r)
@@ -878,8 +828,10 @@ TEST_CASE("freq_response_mf - Frequency-dependent envelope with baked phase")
 
     // Reference: envelope only
     arma::Cube<double> Hr_ref, Hi_ref;
-    quadriga_lib::freq_response_mf(cre_env, cim_env, dl, freq, freq_new, &Hr_ref, &Hi_ref,
-                                               (arma::Cube<std::complex<double>> *)nullptr, false);
+    arma::Cube<std::complex<double>> cx_Hr_ref;
+    quadriga_lib::freq_response_mf(qd_cx(cre_env, cim_env), dl, freq, freq_new, cx_Hr_ref, false);
+    Hr_ref = qd_re(cx_Hr_ref);
+    Hi_ref = qd_im(cx_Hr_ref);
 
     // Bake delay phase (100 ns * 1 GHz = 100 full rotations per input step — very fast)
     std::vector<arma::Cube<double>> cre_baked(3), cim_baked(3);
@@ -891,8 +843,10 @@ TEST_CASE("freq_response_mf - Frequency-dependent envelope with baked phase")
     bake_delay_phase(cre_baked, cim_baked, dl, freq);
 
     arma::Cube<double> Hr_test, Hi_test;
-    quadriga_lib::freq_response_mf(cre_baked, cim_baked, dl, freq, freq_new, &Hr_test, &Hi_test,
-                                               (arma::Cube<std::complex<double>> *)nullptr, true);
+    arma::Cube<std::complex<double>> cx_Hr_test;
+    quadriga_lib::freq_response_mf(qd_cx(cre_baked, cim_baked), dl, freq, freq_new, cx_Hr_test, true);
+    Hr_test = qd_re(cx_Hr_test);
+    Hi_test = qd_im(cx_Hr_test);
 
     // Verify magnitude and phase match
     for (arma::uword k = 0; k < freq_new.n_elem; ++k)
@@ -916,17 +870,10 @@ TEST_CASE("freq_response_mf - Output auto-resize")
     dl[0].set_size(1, 1, 1);  dl[0].fill(0.0);
 
     // Pass uninitialized output cubes (default constructed, size 0x0x0)
-    arma::Cube<double> Hr, Hi;
     arma::Cube<std::complex<double>> Hc;
 
-    quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi, &Hc, false);
+    quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, freq_new, Hc, false);
 
-    REQUIRE(Hr.n_rows == 2);
-    REQUIRE(Hr.n_cols == 3);
-    REQUIRE(Hr.n_slices == 4);
-    REQUIRE(Hi.n_rows == 2);
-    REQUIRE(Hi.n_cols == 3);
-    REQUIRE(Hi.n_slices == 4);
     REQUIRE(Hc.n_rows == 2);
     REQUIRE(Hc.n_cols == 3);
     REQUIRE(Hc.n_slices == 4);
@@ -952,8 +899,10 @@ TEST_CASE("freq_response_mf - Acoustic scenario large delay")
     auto dl = build_planar_delays(1, 3, tau);
 
     arma::Cube<double> Hr, Hi;
-    quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi,
-                                               (arma::Cube<std::complex<double>> *)nullptr, false);
+    arma::Cube<std::complex<double>> cx_Hr;
+    quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, freq, freq_new, cx_Hr, false);
+    Hr = qd_re(cx_Hr);
+    Hi = qd_im(cx_Hr);
 
     // Verify power is unity at all carriers (|H(f)|^2 = 1 for unit envelope)
     for (arma::uword k = 0; k < freq_new.n_elem; ++k)
@@ -993,10 +942,16 @@ TEST_CASE("freq_response_mf - get_channels_multifreq output with absolute delays
     mk(fin.n_elem, pg, M), mk(fout.n_elem, pgo, Mo);
 
     std::vector<arma::cube> cr, ci, dl, tr, ti, td;
-    quadriga_lib::get_channels_multifreq<double>(va, va, {0, 0, 2}, {0, 0, 0}, {30, 0, 1.5}, {0, 0, 0}, fbs, fbs, pg, len, M, fin, fin, cr, ci, dl, true);
-    quadriga_lib::get_channels_multifreq<double>(va, va, {0, 0, 2}, {0, 0, 0}, {30, 0, 1.5}, {0, 0, 0}, fbs, fbs, pgo, len, Mo, fout, fout, tr, ti, td, true);
+    std::vector<arma::cx_cube> cx_tr;
+    std::vector<arma::cx_cube> cx_cr;
+    quadriga_lib::get_channels_multifreq<double>(va, va, {0, 0, 2}, {0, 0, 0}, {30, 0, 1.5}, {0, 0, 0}, fbs, fbs, pg, len, M, fin, fin, cx_cr, dl, true);
+    cr = qd_re(cx_cr);
+    ci = qd_im(cx_cr);
+    quadriga_lib::get_channels_multifreq<double>(va, va, {0, 0, 2}, {0, 0, 0}, {30, 0, 1.5}, {0, 0, 0}, fbs, fbs, pgo, len, Mo, fout, fout, cx_tr, td, true);
+    tr = qd_re(cx_tr);
+    ti = qd_im(cx_tr);
     arma::cx_cube h;
-    quadriga_lib::freq_response_mf<double>(cr, ci, dl, fin, fout, nullptr, nullptr, &h, true);
+    quadriga_lib::freq_response_mf<double>(qd_cx(cr, ci), dl, fin, fout, h, true);
     REQUIRE(h.n_slices == fout.n_elem);
     double err = 0.0;
     for (arma::uword k = 0; k < fout.n_elem; ++k)
@@ -1011,28 +966,24 @@ TEST_CASE("freq_response_mf - Outputs that alias inputs")
 {
     arma::vec freq = {1.0e9, 1.1e9};
     arma::vec freq_new = {1.0e9, 1.05e9};
-    std::vector<arma::cube> cre(2), cim(2), dl(2);
+    std::vector<arma::cx_cube> cc(2);
+    std::vector<arma::cube> dl(2);
     for (int f = 0; f < 2; ++f)
     {
-        cre[f] = arma::cube(2, 2, 2, arma::fill::randn);
-        cim[f] = arma::cube(2, 2, 2, arma::fill::randn);
+        cc[f] = arma::cx_cube(2, 2, 2, arma::fill::randn);
         dl[f] = arma::cube(2, 2, 2, arma::fill::randu) * 1.0e-7;
     }
-    arma::cube Hr, Hi;
-    arma::Cube<std::complex<double>> *no_cplx = nullptr;
-    CHECK_NOTHROW(quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hi, no_cplx));
+    arma::cx_cube Hc;
+    CHECK_NOTHROW(quadriga_lib::freq_response_mf(cc, dl, freq, freq_new, Hc));
 
     // An output is an element of an input
-    CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &cre[1], &Hi, no_cplx), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &cim[0], no_cplx), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &dl[0], &Hi, no_cplx), std::invalid_argument);
-
-    // Both outputs are the same object
-    CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &Hr, &Hr, no_cplx), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cc, dl, freq, freq_new, cc[1]), std::invalid_argument);
+    arma::cx_cube dl_view((std::complex<double> *)dl[0].memptr(), 2, 2, 1, false, true);
+    CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cc, dl, freq, freq_new, dl_view), std::invalid_argument);
 
     // An output uses the memory of an input
-    arma::cube cim_view(cim[1].memptr(), 2, 2, 2, false, true);
-    CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre, cim, dl, freq, freq_new, &cim_view, &Hi, no_cplx), std::invalid_argument);
+    arma::cx_cube cc_view(cc[1].memptr(), 2, 2, 2, false, true);
+    CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cc, dl, freq, freq_new, cc_view), std::invalid_argument);
 }
 
 TEST_CASE("freq_response_mf - Non-finite frequencies throw")
@@ -1040,15 +991,16 @@ TEST_CASE("freq_response_mf - Non-finite frequencies throw")
     std::vector<arma::Cube<double>> cre(2, arma::cube(1, 1, 1, arma::fill::ones)), cim(2, arma::cube(1, 1, 1, arma::fill::zeros)),
         dl(2, arma::cube(1, 1, 1, arma::fill::value(1.0e-7)));
     arma::Cube<double> Hr, Hi;
+    arma::Cube<std::complex<double>> cx_Hr;
     for (double v : {arma::datum::nan, arma::datum::inf})
     {
         arma::vec fin = {1.0e9, 2.0e9}, fout = {1.0e9, 1.5e9, 2.0e9};
         fout(1) = v;
-        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre, cim, dl, fin, fout, &Hr, &Hi), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, fin, fout, cx_Hr), std::invalid_argument);
         fout(1) = 1.5e9, fin(1) = v;
-        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre, cim, dl, fin, fout, &Hr, &Hi), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, fin, fout, cx_Hr), std::invalid_argument);
         fin = {v, 2.0e9};
-        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(cre, cim, dl, fin, fout, &Hr, &Hi), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::freq_response_mf(qd_cx(cre, cim), dl, fin, fout, cx_Hr), std::invalid_argument);
     }
 }
 
@@ -1065,21 +1017,21 @@ TEST_CASE("freq_response_mf - GENERIC and AVX2 agree, auto is AVX2 if available"
     const auto dl = build_spherical_delays(2, 2, 5, 3, tau);
 
     arma::cx_cube h_auto, h_gen;
-    quadriga_lib::freq_response_mf<double>(cre, cim, dl, freq, freq_new, nullptr, nullptr, &h_auto);
-    quadriga_lib::freq_response_mf<double>(cre, cim, dl, freq, freq_new, nullptr, nullptr, &h_gen, true, 1);
+    quadriga_lib::freq_response_mf<double>(qd_cx(cre, cim), dl, freq, freq_new, h_auto);
+    quadriga_lib::freq_response_mf<double>(qd_cx(cre, cim), dl, freq, freq_new, h_gen, true, 1);
     if (avx2)
     {
         arma::cx_cube h_avx;
-        quadriga_lib::freq_response_mf<double>(cre, cim, dl, freq, freq_new, nullptr, nullptr, &h_avx, true, 2);
+        quadriga_lib::freq_response_mf<double>(qd_cx(cre, cim), dl, freq, freq_new, h_avx, true, 2);
         CHECK(arma::abs(h_avx - h_gen).max() < 1e-5 * arma::abs(h_gen).max());
         CHECK(arma::approx_equal(h_avx, h_auto, "absdiff", 0.0));
     }
     else
     {
         CHECK(arma::approx_equal(h_gen, h_auto, "absdiff", 0.0));
-        CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(cre, cim, dl, freq, freq_new, nullptr, nullptr, &h_gen, true, 2), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(qd_cx(cre, cim), dl, freq, freq_new, h_gen, true, 2), std::invalid_argument);
     }
-    CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(cre, cim, dl, freq, freq_new, nullptr, nullptr, &h_gen, true, 3), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(qd_cx(cre, cim), dl, freq, freq_new, h_gen, true, 3), std::invalid_argument);
 }
 
 TEST_CASE("freq_response_mf (vector form) - Equals a loop of freq_response_mf")
@@ -1101,48 +1053,43 @@ TEST_CASE("freq_response_mf (vector form) - Equals a loop of freq_response_mf")
         dl[s][0] = arma::cube(d_rows, d_cols, n_path, arma::fill::randu) * 1.0e-6;
     }
 
+    auto cc = qd_cx(cre, cim); // Complex coefficients, [snapshot][frequency]
     for (bool remove_phase : {true, false})
         for (const arma::uvec &i_snap : {arma::uvec{}, arma::uvec{2, 0, 2, 1}})
         {
-            std::vector<arma::cube> Hr, Hi;
             std::vector<arma::cx_cube> H(1, arma::cx_cube(1, 1, 1)); // Stale size, resized by the call
-            quadriga_lib::freq_response_mf<double>(cre, cim, dl, freq, freq_new, &Hr, &Hi, &H, remove_phase, i_snap);
+            quadriga_lib::freq_response_mf<double>(cc, dl, freq, freq_new, H, remove_phase, i_snap);
             const arma::uvec snap = i_snap.is_empty() ? arma::uvec{0, 1, 2} : i_snap;
             REQUIRE(H.size() == snap.n_elem);
-            REQUIRE(Hr.size() == snap.n_elem);
-            REQUIRE(Hi.size() == snap.n_elem);
             for (arma::uword i = 0; i < snap.n_elem; ++i)
             {
-                arma::cube hr, hi;
                 arma::cx_cube h;
-                quadriga_lib::freq_response_mf<double>(cre[snap[i]], cim[snap[i]], dl[snap[i]], freq, freq_new, &hr, &hi, &h, remove_phase);
-                CHECK(arma::approx_equal(Hr[i], hr, "absdiff", 0.0));
-                CHECK(arma::approx_equal(Hi[i], hi, "absdiff", 0.0));
+                quadriga_lib::freq_response_mf<double>(cc[snap[i]], dl[snap[i]], freq, freq_new, h, remove_phase);
                 CHECK(arma::approx_equal(H[i], h, "absdiff", 0.0));
             }
         }
 
     // A snapshot error names the input snapshot (also with i_snap) and keeps its type; shared inputs have no prefix
     using Catch::Matchers::StartsWith;
-    std::vector<arma::cube> Hr;
-    auto bad = cre;
+    std::vector<arma::cx_cube> Hc;
+    auto bad = cc;
     bad[1].pop_back();
-    CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(bad, cim, dl, freq, freq_new, &Hr), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(bad, dl, freq, freq_new, Hc), std::invalid_argument);
     const arma::uvec i_21 = {2, 1};
-    CHECK_THROWS_WITH(quadriga_lib::freq_response_mf<double>(bad, cim, dl, freq, freq_new, &Hr, nullptr, nullptr, true, i_21),
+    CHECK_THROWS_WITH(quadriga_lib::freq_response_mf<double>(bad, dl, freq, freq_new, Hc, true, i_21),
                       StartsWith("Snapshot 1: "));
-    bad = cre;
-    bad[2][1] = arma::cube(2, 2, 2);
-    CHECK_THROWS_WITH(quadriga_lib::freq_response_mf<double>(bad, cim, dl, freq, freq_new, &Hr), StartsWith("Snapshot 2: "));
+    bad = cc;
+    bad[2][1] = arma::cx_cube(2, 2, 2);
+    CHECK_THROWS_WITH(quadriga_lib::freq_response_mf<double>(bad, dl, freq, freq_new, Hc), StartsWith("Snapshot 2: "));
     const arma::uvec past_end = {3};
-    CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(cre, cim, dl, freq, freq_new, &Hr, nullptr, nullptr, true, past_end),
+    CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(cc, dl, freq, freq_new, Hc, true, past_end),
                     std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(cre, cim, dl, arma::vec{3.1e9, 3.0e9, 3.3e9}, freq_new, &Hr),
+    CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(cc, dl, arma::vec{3.1e9, 3.0e9, 3.3e9}, freq_new, Hc),
                     std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(cre, cim, dl, freq, freq_new, &Hr, nullptr, nullptr, true, {}, 3),
+    CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(cc, dl, freq, freq_new, Hc, true, {}, 3),
                     std::invalid_argument);
 
-    CHECK_THROWS_WITH(quadriga_lib::freq_response_mf<double>(cre, cim, dl, arma::vec{3.1e9, 3.0e9, 3.3e9}, freq_new, &Hr),
+    CHECK_THROWS_WITH(quadriga_lib::freq_response_mf<double>(cc, dl, arma::vec{3.1e9, 3.0e9, 3.3e9}, freq_new, Hc),
                       StartsWith("Input 'freq'"));
 
     // Single precision gives the values of a loop as well
@@ -1153,11 +1100,11 @@ TEST_CASE("freq_response_mf (vector form) - Equals a loop of freq_response_mf")
     const arma::fvec freq_f = arma::conv_to<arma::fvec>::from(freq), freq_new_f = arma::conv_to<arma::fvec>::from(freq_new);
     std::vector<arma::cx_fcube> H_f;
     arma::cx_fcube h_f;
-    quadriga_lib::freq_response_mf<float>(cre_f, cim_f, dl_f, freq_f, freq_new_f, nullptr, nullptr, &H_f);
-    quadriga_lib::freq_response_mf<float>(cre_f[0], cim_f[0], dl_f[0], freq_f, freq_new_f, nullptr, nullptr, &h_f);
+    quadriga_lib::freq_response_mf<float>(qd_cx(cre_f, cim_f), dl_f, freq_f, freq_new_f, H_f);
+    quadriga_lib::freq_response_mf<float>(qd_cx(cre_f[0], cim_f[0]), dl_f[0], freq_f, freq_new_f, h_f);
     REQUIRE(H_f.size() == 1);
     CHECK(arma::approx_equal(H_f[0], h_f, "absdiff", 0.0f));
 
     // An output is an input of a processed snapshot
-    CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(cre, cim, dl, freq, freq_new, &cre[1]), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::freq_response_mf<double>(cc, dl, freq, freq_new, cc[1]), std::invalid_argument);
 }

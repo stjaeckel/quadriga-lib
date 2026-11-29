@@ -66,13 +66,13 @@ static inline void qd_multiply_3_mat(const dtype *A, // n rows, m columns
 }
 
 // Complex matrix product X = A^T * B * C (transpose without conjugation)
-// - Ar, Cr can be nullptr (identity), Ai, Ci can be nullptr (zero)
+// - A, C can be nullptr (identity)
 // - Output does not need to be initialized to 0
 template <typename dtype>
-static inline void qd_multiply_3_complex_mat(const dtype *Ar, const dtype *Ai, // n rows, m columns
-                                             const dtype *Br, const dtype *Bi, // n rows, o columns
-                                             const dtype *Cr, const dtype *Ci, // o rows, p columns
-                                             dtype *Xr, dtype *Xi,             // m rows, p columns
+static inline void qd_multiply_3_complex_mat(const std::complex<dtype> *A, // n rows, m columns
+                                             const std::complex<dtype> *B, // n rows, o columns
+                                             const std::complex<dtype> *C, // o rows, p columns
+                                             std::complex<dtype> *X,       // m rows, p columns
                                              size_t n, size_t m, size_t o, size_t p)
 {
     constexpr dtype zero = (dtype)0.0, one = (dtype)1.0;
@@ -82,7 +82,7 @@ static inline void qd_multiply_3_complex_mat(const dtype *Ar, const dtype *Ai, /
     {
         // Initialize output to zero
         for (size_t ip = 0; ip < p; ++ip)
-            Xr[ip * m + im] = zero, Xi[ip * m + im] = zero;
+            X[ip * m + im] = std::complex<dtype>(zero, zero);
 
         // Process temporary matrix T = A^T * B column-wise
         for (size_t io = 0; io < o; ++io)
@@ -91,33 +91,33 @@ static inline void qd_multiply_3_complex_mat(const dtype *Ar, const dtype *Ai, /
             dtype tR = zero, tI = zero;
             for (size_t in = 0; in < n; ++in)
             {
-                dtype a_real = (Ar == nullptr) ? (im == in ? one : zero) : Ar[im * n + in];
-                dtype a_imag = (Ai == nullptr) ? zero : Ai[im * n + in];
-                tR += a_real * Br[io * n + in] - a_imag * Bi[io * n + in];
-                tI += a_real * Bi[io * n + in] + a_imag * Br[io * n + in];
+                const dtype a_real = (A == nullptr) ? (im == in ? one : zero) : A[im * n + in].real();
+                const dtype a_imag = (A == nullptr) ? zero : A[im * n + in].imag();
+                const dtype b_real = B[io * n + in].real(), b_imag = B[io * n + in].imag();
+                tR += a_real * b_real - a_imag * b_imag;
+                tI += a_real * b_imag + a_imag * b_real;
             }
 
             // Update all values of an entire row of the output matrix X = T * C
             for (size_t ip = 0; ip < p; ++ip)
             {
-                dtype c_real = (Cr == nullptr) ? (io == ip ? one : zero) : Cr[ip * o + io];
-                dtype c_imag = (Ci == nullptr) ? zero : Ci[ip * o + io];
-                Xr[ip * m + im] += tR * c_real - tI * c_imag;
-                Xi[ip * m + im] += tR * c_imag + tI * c_real;
+                const dtype c_real = (C == nullptr) ? (io == ip ? one : zero) : C[ip * o + io].real();
+                const dtype c_imag = (C == nullptr) ? zero : C[ip * o + io].imag();
+                const std::complex<dtype> x = X[ip * m + im];
+                X[ip * m + im] = std::complex<dtype>(x.real() + (tR * c_real - tI * c_imag), x.imag() + (tR * c_imag + tI * c_real));
             }
         }
     }
 }
 
-// Calculates X = abs( A ).^2 + abs ( B ).^2
+// Calculates X = abs( A ).^2
 // - Optional normalization of the columns by their sum-power
-// - Returns identity matrix if normalization is true and inputs A/B are NULL
+// - Returns identity matrix if normalization is true and input A is NULL
 template <typename dtype>
-static inline void qd_power_mat(size_t n, size_t m,                                   // Matrix dimensions (n=rows, m=columns)
-                                dtype *X,                                             // Output X with n rows, m columns
-                                bool normalize_columns = false,                       // Optional normalization
-                                const dtype *Ar = nullptr, const dtype *Ai = nullptr, // Input A with n rows, m columns
-                                const dtype *Br = nullptr, const dtype *Bi = nullptr) // Input B with n rows, m columns
+static inline void qd_power_mat(size_t n, size_t m,                         // Matrix dimensions (n=rows, m=columns)
+                                dtype *X,                                   // Output X with n rows, m columns
+                                bool normalize_columns = false,             // Optional normalization
+                                const std::complex<dtype> *A = nullptr)     // Input A with n rows, m columns
 {
     constexpr dtype zero = (dtype)0.0, one = (dtype)1.0, limit = (dtype)1.0e-10;
     dtype avg = one / (dtype)n;
@@ -128,15 +128,13 @@ static inline void qd_power_mat(size_t n, size_t m,                             
         for (size_t in = im; in < im + n; ++in)
         {
             X[in] = zero;
-            X[in] += (Ar == nullptr) ? zero : Ar[in] * Ar[in];
-            X[in] += (Ai == nullptr) ? zero : Ai[in] * Ai[in];
-            X[in] += (Br == nullptr) ? zero : Br[in] * Br[in];
-            X[in] += (Bi == nullptr) ? zero : Bi[in] * Bi[in];
+            if (A != nullptr)
+                X[in] += A[in].real() * A[in].real(), X[in] += A[in].imag() * A[in].imag();
             sum += X[in];
         }
         if (normalize_columns)
         {
-            if (Ar == nullptr && Ai == nullptr && Br == nullptr && Bi == nullptr) // Return identity matrix
+            if (A == nullptr) // Return identity matrix
                 X[im + im / n] = one;
             else if (sum > limit) // Scale values by sum
             {
@@ -160,8 +158,8 @@ static inline void qd_power_mat(size_t n, size_t m,                             
 //   matrix column-major: rows 0-1 = (V rx, V tx), 2-3 = (H rx, V tx), 4-5 = (V rx, H tx), 6-7 = (H rx, H tx).
 //   Phase rotation from the element-specific path length:
 //     phase = wave_number * fmod(p_delays[R], wavelength)
-//     p_coeff_re[R] = ( re*cos(phase) + im*sin(phase)) * path_amplitude
-//     p_coeff_im[R] = (-re*sin(phase) + im*cos(phase)) * path_amplitude
+//     p_coeff[R] = ( re*cos(phase) + im*sin(phase)) * path_amplitude
+//                  + j * (-re*sin(phase) + im*cos(phase)) * path_amplitude
 template <typename dtype>
 static inline void qd_coeff_combine(const dtype *pVrr, const dtype *pVri, // RX V-pol pattern (real, imag), length n_links
                              const dtype *pHrr, const dtype *pHri, // RX H-pol pattern (real, imag), length n_links
@@ -172,8 +170,7 @@ static inline void qd_coeff_combine(const dtype *pVrr, const dtype *pVri, // RX 
                              dtype wave_number,                    // 2*pi*f/c
                              dtype wavelength,                     // c/f
                              dtype path_amplitude,                 // sqrt(path_gain) scaling factor (set 0 for fake LOS path)
-                             dtype *p_coeff_re,                    // Output real part of coefficients, length n_links
-                             dtype *p_coeff_im,                    // Output imag part of coefficients, length n_links
+                             std::complex<dtype> *p_coeff,         // Output coefficients, length n_links
                              size_t n_links)                       // Number of TX-RX element pairs (n_tx * n_rx)
 {
     for (size_t R = 0; R < n_links; ++R)
@@ -194,8 +191,7 @@ static inline void qd_coeff_combine(const dtype *pVrr, const dtype *pVri, // RX 
         dtype phase = wave_number * std::fmod(p_delays[R], wavelength);
         dtype cp = std::cos(phase), sp = std::sin(phase);
 
-        p_coeff_re[R] = (re * cp + im * sp) * path_amplitude;
-        p_coeff_im[R] = (-re * sp + im * cp) * path_amplitude;
+        p_coeff[R] = std::complex<dtype>((re * cp + im * sp) * path_amplitude, (-re * sp + im * cp) * path_amplitude);
     }
 }
 
@@ -361,43 +357,34 @@ static inline bool qd_port_weights_is_identity(const arma::Mat<std::complex<dtyp
     return true;
 }
 
-// Real and imaginary part of complex port weights, for the helpers on split coefficients (empty stays empty =
-// identity)
-template <typename dtype>
-static inline void qd_port_weights_split(const arma::Mat<std::complex<dtype>> &w, arma::Mat<dtype> &w_re, arma::Mat<dtype> &w_im)
-{
-    w_re = arma::real(w), w_im = arma::imag(w);
-}
-
 // Applies the port weights to one path of the channel generators: coefficients C_out = A_rx^T * C_in * A_tx
-// with the complex port weights (rx_re/rx_im [n_rx, n_rx_ports], tx_re/tx_im [n_tx, n_tx_ports], nullptr =
-// identity / zero), delays D_out = P_rx^T * D_in * P_tx with the column-normalized port-weight powers (rx_pwr, tx_pwr,
-// see qd_power_mat)
-// - Inputs cr_in, ci_in, dl_in [n_rx, n_tx]; outputs cr_out, ci_out, dl_out [n_rx_ports, n_tx_ports]
+// with the complex port weights (rx [n_rx, n_rx_ports], tx [n_tx, n_tx_ports], nullptr = identity), delays
+// D_out = P_rx^T * D_in * P_tx with the column-normalized port-weight powers (rx_pwr, tx_pwr, see qd_power_mat)
+// - Inputs c_in, dl_in [n_rx, n_tx]; outputs c_out, dl_out [n_rx_ports, n_tx_ports]
 // - The outputs may be the inputs (in place, when the port counts equal the element counts); the result then goes
 //   through 'temp', which is resized as needed
 template <typename dtype>
-static inline void qd_port_weights_apply_slot(const dtype *rx_re, const dtype *rx_im, const dtype *tx_re, const dtype *tx_im,
-                                          const dtype *rx_pwr, const dtype *tx_pwr,
-                                          size_t n_rx, size_t n_rx_ports, size_t n_tx, size_t n_tx_ports,
-                                          const dtype *cr_in, const dtype *ci_in, const dtype *dl_in,
-                                          dtype *cr_out, dtype *ci_out, dtype *dl_out, std::vector<dtype> &temp)
+static inline void qd_port_weights_apply_slot(const std::complex<dtype> *rx, const std::complex<dtype> *tx,
+                                              const dtype *rx_pwr, const dtype *tx_pwr,
+                                              size_t n_rx, size_t n_rx_ports, size_t n_tx, size_t n_tx_ports,
+                                              const std::complex<dtype> *c_in, const dtype *dl_in,
+                                              std::complex<dtype> *c_out, dtype *dl_out, std::vector<std::complex<dtype>> &temp)
 {
     const size_t n_ports = n_rx_ports * n_tx_ports;
-    if (cr_out != cr_in)
+    if (c_out != c_in)
     {
-        qd_multiply_3_complex_mat(rx_re, rx_im, cr_in, ci_in, tx_re, tx_im, cr_out, ci_out, n_rx, n_rx_ports, n_tx, n_tx_ports);
+        qd_multiply_3_complex_mat(rx, c_in, tx, c_out, n_rx, n_rx_ports, n_tx, n_tx_ports);
         qd_multiply_3_mat(rx_pwr, dl_in, tx_pwr, dl_out, n_rx, n_rx_ports, n_tx, n_tx_ports);
         return;
     }
-    if (temp.size() < 2 * n_ports)
-        temp.resize(2 * n_ports);
-    dtype *tX = temp.data(), *tY = tX + n_ports;
-    qd_multiply_3_complex_mat(rx_re, rx_im, cr_in, ci_in, tx_re, tx_im, tX, tY, n_rx, n_rx_ports, n_tx, n_tx_ports);
-    std::memcpy(cr_out, tX, n_ports * sizeof(dtype));
-    std::memcpy(ci_out, tY, n_ports * sizeof(dtype));
-    qd_multiply_3_mat(rx_pwr, dl_in, tx_pwr, tX, n_rx, n_rx_ports, n_tx, n_tx_ports);
-    std::memcpy(dl_out, tX, n_ports * sizeof(dtype));
+    if (temp.size() < n_ports)
+        temp.resize(n_ports);
+    std::complex<dtype> *tX = temp.data();
+    qd_multiply_3_complex_mat(rx, c_in, tx, tX, n_rx, n_rx_ports, n_tx, n_tx_ports);
+    std::memcpy((void *)c_out, tX, n_ports * sizeof(std::complex<dtype>));
+    dtype *tD = (dtype *)tX; // The delays reuse the buffer (n_ports real values fit)
+    qd_multiply_3_mat(rx_pwr, dl_in, tx_pwr, tD, n_rx, n_rx_ports, n_tx, n_tx_ports);
+    std::memcpy(dl_out, tD, n_ports * sizeof(dtype));
 }
 
 // Checks of the "_vec" channel functions, before any output is changed: positions and orientations [3, 1] or
@@ -436,41 +423,16 @@ static inline arma::Mat<dtype> qd_channels_vec_col(const arma::Mat<dtype> &m, si
     return arma::Mat<dtype>(const_cast<dtype *>(m.colptr(m.n_cols == 1ULL ? 0ULL : s)), 3, 1, false, true);
 }
 
-// Calls 'call(s, coeff_re_s, coeff_im_s)' for the snapshots s = 0 ... n_snap - 1 with qd_batch_loop (prefix "Snapshot").
-// - Without 'coeff', the split outputs are the entries of 'coeff_re' / 'coeff_im' (resized to n_snap).
-// - With 'coeff', each thread computes into its own split cubes and interleaves them into the entry of 'coeff';
-//   'coeff_re' and 'coeff_im' are left empty. Entries that already have the output size are written in place.
+// Calls 'call(s, coeff_s)' for the snapshots s = 0 ... n_snap - 1 with qd_batch_loop (prefix "Snapshot"), with
+// 'coeff' resized to n_snap; entries that already have the output size are written in place
 // - Inside the parallel region, parallel regions of 'call' run on one thread (one active level by default).
 template <typename dtype, typename F>
-static inline void qd_channels_snapshot_loop(size_t n_snap, bool parallel,
-                                             std::vector<arma::Cube<dtype>> &coeff_re, std::vector<arma::Cube<dtype>> &coeff_im,
-                                             std::vector<arma::Cube<std::complex<dtype>>> *coeff, F &&call)
+static inline void qd_channels_snapshot_loop(size_t n_snap, bool parallel, std::vector<arma::Cube<std::complex<dtype>>> &coeff, F &&call)
 {
-    if (coeff != nullptr)
-    {
-        coeff_re.clear(), coeff_im.clear();
-        if (coeff->size() != n_snap)
-            coeff->resize(n_snap);
-    }
-    else if (coeff_re.size() != n_snap || coeff_im.size() != n_snap)
-        coeff_re.resize(n_snap), coeff_im.resize(n_snap);
-
-    using split_cubes = std::pair<arma::Cube<dtype>, arma::Cube<dtype>>; // Scratch of the complex output
-    qd_batch_loop<split_cubes>(n_snap, parallel, "Snapshot", [&](size_t s, split_cubes &split)
-                               {
-        if (coeff == nullptr)
-        {
-            call(s, coeff_re[s], coeff_im[s]);
-            return;
-        }
-        arma::Cube<dtype> &cr = split.first, &ci = split.second;
-        call(s, cr, ci);
-        arma::Cube<std::complex<dtype>> &c = (*coeff)[s];
-        c.set_size(cr.n_rows, cr.n_cols, cr.n_slices);
-        std::complex<dtype> *p = c.memptr();
-        const dtype *p_re = cr.memptr(), *p_im = ci.memptr();
-        for (arma::uword k = 0; k < cr.n_elem; ++k)
-            p[k] = std::complex<dtype>(p_re[k], p_im[k]); });
+    if (coeff.size() != n_snap)
+        coeff.resize(n_snap);
+    qd_batch_loop(n_snap, parallel, "Snapshot", [&](size_t s)
+                  { call(s, coeff[s]); });
 }
 
 // Type ID, shape and a read-only pointer to the data of the value in a std::any (implementation of any_type_id)

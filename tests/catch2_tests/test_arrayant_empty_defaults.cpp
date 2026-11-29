@@ -96,13 +96,14 @@ TEST_CASE("Arrayant functions - Empty element_pos and coupling equal zeros and i
     {
         const arma::mat az = {{0.3, -1.2, 2.5}}, el = {{0.1, -0.4, 0.7}};
         const arma::cube ori(3, 1, 1, arma::fill::value(0.2));
-        arma::mat vr[2], vi[2], hr[2], hi[2], d[2];
-        quadriga_lib::interpolate_pattern<double>(F, az, el, vr[0], vi[0], hr[0], hi[0], {}, ori, {}, &d[0]);
-        quadriga_lib::interpolate_pattern<double>(E, az, el, vr[1], vi[1], hr[1], hi[1], {}, ori, {}, &d[1]);
-        CHECK(arma::approx_equal(vr[0], vr[1], "absdiff", 0.0));
-        CHECK(arma::approx_equal(vi[0], vi[1], "absdiff", 0.0));
-        CHECK(arma::approx_equal(hr[0], hr[1], "absdiff", 0.0));
-        CHECK(arma::approx_equal(hi[0], hi[1], "absdiff", 0.0));
+        arma::cx_mat vc[2], hc[2];
+        arma::mat d[2];
+        quadriga_lib::interpolate_pattern<double>(F, az, el, vc[0], hc[0], {}, ori, {}, &d[0]);
+        quadriga_lib::interpolate_pattern<double>(E, az, el, vc[1], hc[1], {}, ori, {}, &d[1]);
+        CHECK(arma::approx_equal(arma::real(vc[0]), arma::real(vc[1]), "absdiff", 0.0));
+        CHECK(arma::approx_equal(arma::imag(vc[0]), arma::imag(vc[1]), "absdiff", 0.0));
+        CHECK(arma::approx_equal(arma::real(hc[0]), arma::real(hc[1]), "absdiff", 0.0));
+        CHECK(arma::approx_equal(arma::imag(hc[0]), arma::imag(hc[1]), "absdiff", 0.0));
         CHECK(arma::approx_equal(d[0], d[1], "absdiff", 0.0));
     }
 
@@ -261,13 +262,13 @@ TEST_CASE("Arrayant multi-frequency functions - Empty element_pos and coupling e
     {
         const arma::mat az = {{0.3, -1.2}}, el = {{0.1, -0.4}};
         const arma::vec freq = {1.5e9};
-        arma::cube vr[2], vi[2], hr[2], hi[2];
-        quadriga_lib::interpolate_pattern(F, az, el, vr[0], vi[0], hr[0], hi[0], freq);
-        quadriga_lib::interpolate_pattern(E, az, el, vr[1], vi[1], hr[1], hi[1], freq);
-        CHECK(arma::approx_equal(vr[0], vr[1], "absdiff", 0.0));
-        CHECK(arma::approx_equal(vi[0], vi[1], "absdiff", 0.0));
-        CHECK(arma::approx_equal(hr[0], hr[1], "absdiff", 0.0));
-        CHECK(arma::approx_equal(hi[0], hi[1], "absdiff", 0.0));
+        arma::cx_cube vc[2], hc[2];
+        quadriga_lib::interpolate_pattern(F, az, el, vc[0], hc[0], freq);
+        quadriga_lib::interpolate_pattern(E, az, el, vc[1], hc[1], freq);
+        CHECK(arma::approx_equal(arma::real(vc[0]), arma::real(vc[1]), "absdiff", 0.0));
+        CHECK(arma::approx_equal(arma::imag(vc[0]), arma::imag(vc[1]), "absdiff", 0.0));
+        CHECK(arma::approx_equal(arma::real(hc[0]), arma::real(hc[1]), "absdiff", 0.0));
+        CHECK(arma::approx_equal(arma::imag(hc[0]), arma::imag(hc[1]), "absdiff", 0.0));
     }
 
     SECTION("qdant_write and qdant_read of all entries")
@@ -311,14 +312,15 @@ TEST_CASE("Channel functions - Empty element_pos and coupling equal zeros and id
     for (const auto &c : cases)
     {
         // Spherical waves
-        arma::cube re[2], im[2], dl[2];
+        arma::cx_cube cc[2];
+        arma::cube dl[2];
         for (int k = 0; k < 2; ++k)
             quadriga_lib::get_channels_spherical(*(k == 0 ? c.tx_a : c.tx_b), *(k == 0 ? c.rx_a : c.rx_b),
                                                  {0.0, 0.0, 1.0}, {0.1, 0.0, 0.0}, {20.0, 0.0, 1.0}, {0.0, 0.0, 3.0},
-                                                 fbs, fbs, gain, len, M, re[k], im[k], dl[k], 3.0e9);
-        REQUIRE(arma::abs(re[0]).max() > 0.01);
-        CHECK(arma::approx_equal(re[0], re[1], "absdiff", 1e-12));
-        CHECK(arma::approx_equal(im[0], im[1], "absdiff", 1e-12));
+                                                 fbs, fbs, gain, len, M, cc[k], dl[k], 3.0e9);
+        REQUIRE(arma::abs(arma::real(cc[0])).max() > 0.01);
+        CHECK(arma::approx_equal(arma::real(cc[0]), arma::real(cc[1]), "absdiff", 1e-12));
+        CHECK(arma::approx_equal(arma::imag(cc[0]), arma::imag(cc[1]), "absdiff", 1e-12));
         CHECK(arma::approx_equal(dl[0], dl[1], "absdiff", 1e-15));
 
         // Planar waves
@@ -326,14 +328,15 @@ TEST_CASE("Channel functions - Empty element_pos and coupling equal zeros and id
         for (int k = 0; k < 2; ++k)
             quadriga_lib::get_channels_planar(*(k == 0 ? c.tx_a : c.tx_b), *(k == 0 ? c.rx_a : c.rx_b),
                                               {0.0, 0.0, 1.0}, {0.1, 0.0, 0.0}, {20.0, 0.0, 1.0}, {0.0, 0.0, 3.0},
-                                              aod, eod, aoa, eoa, gain, len, M, re[k], im[k], dl[k], 3.0e9);
-        REQUIRE(arma::abs(re[0]).max() > 0.01);
-        CHECK(arma::approx_equal(re[0], re[1], "absdiff", 1e-12));
-        CHECK(arma::approx_equal(im[0], im[1], "absdiff", 1e-12));
+                                              aod, eod, aoa, eoa, gain, len, M, cc[k], dl[k], 3.0e9);
+        REQUIRE(arma::abs(arma::real(cc[0])).max() > 0.01);
+        CHECK(arma::approx_equal(arma::real(cc[0]), arma::real(cc[1]), "absdiff", 1e-12));
+        CHECK(arma::approx_equal(arma::imag(cc[0]), arma::imag(cc[1]), "absdiff", 1e-12));
         CHECK(arma::approx_equal(dl[0], dl[1], "absdiff", 1e-15));
 
         // Multi-frequency (two entries with the same pattern at 2 and 4 GHz)
-        std::vector<arma::cube> mre[2], mim[2], mdl[2];
+        std::vector<arma::cx_cube> mcc[2];
+        std::vector<arma::cube> mdl[2];
         const arma::vec freq = {2.0e9, 4.0e9}, freq_new = {3.0e9};
         const arma::mat gain_f = arma::join_horiz(gain, gain);
         const arma::cube M_f = arma::join_slices(arma::cube(M.memptr(), 8, 2, 1), arma::cube(M.memptr(), 8, 2, 1));
@@ -344,11 +347,11 @@ TEST_CASE("Channel functions - Empty element_pos and coupling equal zeros and id
             tx.center_freq = rx.center_freq = 2.0e9, tx2.center_freq = rx2.center_freq = 4.0e9;
             quadriga_lib::get_channels_multifreq<double>({tx, tx2}, {rx, rx2},
                                                          {0.0, 0.0, 1.0}, {0.1, 0.0, 0.0}, {20.0, 0.0, 1.0}, {0.0, 0.0, 3.0},
-                                                         fbs, fbs, gain_f, len, M_f, freq, freq_new, mre[k], mim[k], mdl[k]);
+                                                         fbs, fbs, gain_f, len, M_f, freq, freq_new, mcc[k], mdl[k]);
         }
-        REQUIRE(arma::abs(mre[0][0]).max() > 0.01);
-        CHECK(arma::approx_equal(mre[0][0], mre[1][0], "absdiff", 1e-12));
-        CHECK(arma::approx_equal(mim[0][0], mim[1][0], "absdiff", 1e-12));
+        REQUIRE(arma::abs(arma::real(mcc[0][0])).max() > 0.01);
+        CHECK(arma::approx_equal(arma::real(mcc[0][0]), arma::real(mcc[1][0]), "absdiff", 1e-12));
+        CHECK(arma::approx_equal(arma::imag(mcc[0][0]), arma::imag(mcc[1][0]), "absdiff", 1e-12));
         CHECK(arma::approx_equal(mdl[0][0], mdl[1][0], "absdiff", 1e-15));
     }
 
@@ -360,16 +363,17 @@ TEST_CASE("Channel functions - Empty element_pos and coupling equal zeros and id
         const double l = std::sqrt(50.0) + 5.0; // TX -> scatterer -> IRS and IRS -> scatterer -> RX
         const arma::vec g1 = {1.0}, l1 = {l}, g2 = {1.0}, l2 = {l};
         const arma::mat M1 = M.col(0), M2 = M.col(0);
-        arma::cube re[2], im[2], dl[2];
+        arma::cx_cube cc[2];
+        arma::cube dl[2];
         for (int k = 0; k < 2; ++k)
             quadriga_lib::get_channels_irs<double>(*(k == 0 ? &P0 : &PE), *(k == 0 ? &F : &E), *(k == 0 ? &irs_a : &irs_b),
                                                    {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0}, {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                                    {10.0, 5.0, 1.0}, {0.0, 0.0, -1.57},
                                                    fbs_1, fbs_1, g1, l1, M1, fbs_2, fbs_2, g2, l2, M2,
-                                                   re[k], im[k], dl[k], 1, -200.0, 3.0e9);
-        REQUIRE(arma::abs(re[0]).max() > 1e-6);
-        CHECK(arma::approx_equal(re[0], re[1], "absdiff", 1e-12));
-        CHECK(arma::approx_equal(im[0], im[1], "absdiff", 1e-12));
+                                                   cc[k], dl[k], 1, -200.0, 3.0e9);
+        REQUIRE(arma::abs(arma::real(cc[0])).max() > 1e-6);
+        CHECK(arma::approx_equal(arma::real(cc[0]), arma::real(cc[1]), "absdiff", 1e-12));
+        CHECK(arma::approx_equal(arma::imag(cc[0]), arma::imag(cc[1]), "absdiff", 1e-12));
         CHECK(arma::approx_equal(dl[0], dl[1], "absdiff", 1e-15));
     }
 }

@@ -55,10 +55,11 @@ std::string diff(const std::vector<quadriga_lib::channel<double>> &a, const std:
     {
         if (a[c].name != b[c].name)
             return "name " + a[c].name + " " + b[c].name;
-        if (a[c].coeff_re.size() != b[c].coeff_re.size())
+        if (a[c].coeff.size() != b[c].coeff.size())
             return "n_snap of " + a[c].name;
-        for (size_t s = 0; s < a[c].coeff_re.size(); ++s)
-            if (!qd_layout_same_data(a[c].coeff_re[s], b[c].coeff_re[s], tol) || !qd_layout_same_data(a[c].coeff_im[s], b[c].coeff_im[s], tol) ||
+        for (size_t s = 0; s < a[c].coeff.size(); ++s)
+            if (!qd_layout_same_data(arma::cube(arma::real(a[c].coeff[s])), arma::cube(arma::real(b[c].coeff[s])), tol) ||
+                !qd_layout_same_data(arma::cube(arma::imag(a[c].coeff[s])), arma::cube(arma::imag(b[c].coeff[s])), tol) ||
                 !qd_layout_same_data(a[c].delay[s], b[c].delay[s], tol))
                 return "coefficients of " + a[c].name;
     }
@@ -274,12 +275,12 @@ TEST_CASE("get_channels_layout - dual mobility gives the relative Doppler of bot
             const arma::vec rt = {std::cos(y.eod(i)) * std::cos(y.aod(i)), std::cos(y.eod(i)) * std::sin(y.aod(i)), std::sin(y.eod(i))};
             const arma::vec rr = {std::cos(y.eoa(i)) * std::cos(y.aoa(i)), std::cos(y.eoa(i)) * std::sin(y.aoa(i)), std::sin(y.eoa(i))};
             const double expect = 2.0 * pi / lambda * (arma::dot(rt, dtx) + arma::dot(rr, drx));
-            const std::complex<double> a(c.coeff_re[0](0, 0, p), c.coeff_im[0](0, 0, p)), b(c.coeff_re[1](0, 0, p), c.coeff_im[1](0, 0, p));
+            const std::complex<double> a = c.coeff[0](0, 0, p), b = c.coeff[1](0, 0, p);
             if (std::abs(a) > 0.0)
                 worst = std::max(worst, std::abs(std::remainder(std::arg(b / a) - expect, 2.0 * pi)));
             ++p;
         }
-        CHECK(p == c.coeff_re[0].n_slices);
+        CHECK(p == c.coeff[0].n_slices);
         CHECK(p > 10);
         CHECK(worst < 1e-9);
     }
@@ -407,7 +408,7 @@ TEST_CASE("get_channels_from_rays - the O2I loss of a car is drawn per vehicle")
         REQUIRE(C[0].n_snap() == 21);
         arma::vec p(21);
         for (arma::uword s = 0; s < 21; ++s)
-            p[s] = 10.0 * std::log10(arma::accu(arma::square(C[0].coeff_re[s]) + arma::square(C[0].coeff_im[s])));
+            p[s] = 10.0 * std::log10(arma::accu(arma::square(arma::real(C[0].coeff[s])) + arma::square(arma::imag(C[0].coeff[s]))));
         return p;
     };
     auto with_state = [&](int indoor)
@@ -447,11 +448,13 @@ TEST_CASE("get_channels_from_rays - link_gain false leaves out the link gain")
         const arma::vec g_on = qd_layout_par<arma::vec>(on[c], "link_gain_dB"), g_off = qd_layout_par<arma::vec>(off[c], "link_gain_dB");
         CHECK(arma::all(g_on < -40.0));
         CHECK(arma::all(g_off == 0.0));
-        for (size_t s = 0; s < on[c].coeff_re.size(); ++s)
+        for (size_t s = 0; s < on[c].coeff.size(); ++s)
         {
             const double a = std::pow(10.0, g_on[s] / 20.0);
-            CHECK(arma::approx_equal(off[c].coeff_re[s] * a, on[c].coeff_re[s], "absdiff", 1e-12 * arma::abs(on[c].coeff_re[s]).max()));
-            CHECK(arma::approx_equal(off[c].coeff_im[s] * a, on[c].coeff_im[s], "absdiff", 1e-12 * arma::abs(on[c].coeff_im[s]).max()));
+            const arma::cube off_re = arma::real(off[c].coeff[s]), off_im = arma::imag(off[c].coeff[s]);
+            const arma::cube on_re = arma::real(on[c].coeff[s]), on_im = arma::imag(on[c].coeff[s]);
+            CHECK(arma::approx_equal(off_re * a, on_re, "absdiff", 1e-12 * arma::abs(on_re).max()));
+            CHECK(arma::approx_equal(off_im * a, on_im, "absdiff", 1e-12 * arma::abs(on_im).max()));
             CHECK(arma::approx_equal(off[c].delay[s], on[c].delay[s], "absdiff", 1e-18));
         }
     }

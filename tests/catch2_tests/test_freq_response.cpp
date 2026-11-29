@@ -11,6 +11,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include "quadriga_channel.hpp"
 #include "quadriga_lib.hpp" // quadriga_lib_has_AVX2
+#include "qd_test_complex.hpp"
 #include <iostream>
 #include <cmath>
 #include <complex>
@@ -32,7 +33,10 @@ TEST_CASE("Baseband Frequency Response - Single")
     auto pilots = arma::linspace<arma::vec>(0.0, 2.0, 21);
 
     arma::cube hmat_re, hmat_im;
-    quadriga_lib::freq_response(coeff_re, coeff_im, delay, pilots, fc, &hmat_re, &hmat_im);
+    arma::cx_cube cx_hmat_re;
+    quadriga_lib::freq_response(qd_cx(coeff_re, coeff_im), delay, pilots, fc, cx_hmat_re);
+    hmat_re = qd_re(cx_hmat_re);
+    hmat_im = qd_im(cx_hmat_re);
 
     auto T = arma::mat(4, 3);
 
@@ -103,7 +107,10 @@ TEST_CASE("Baseband Frequency Response - Multi")
     auto pilots = arma::linspace<arma::fvec>(0.0, 2.0, 21);
 
     std::vector<arma::fcube> hmat_re, hmat_im;
-    quadriga_lib::freq_response(coeff_re_vec, coeff_im_vec, delay_vec, pilots, fc, &hmat_re, &hmat_im);
+    std::vector<arma::cx_fcube> cx_hmat_re;
+    quadriga_lib::freq_response(qd_cx(coeff_re_vec, coeff_im_vec), delay_vec, pilots, fc, cx_hmat_re);
+    hmat_re = qd_re(cx_hmat_re);
+    hmat_im = qd_im(cx_hmat_re);
 
     CHECK(hmat_re.size() == 3);
     CHECK(hmat_im.size() == 3);
@@ -151,7 +158,9 @@ TEST_CASE("Baseband Frequency Response - Multi")
     // Change the snapshot order
     arma::uvec i_snap = {1, 2, 1, 0};
 
-    quadriga_lib::freq_response<float>(coeff_re_vec, coeff_im_vec, delay_vec, pilots, fc, &hmat_re, &hmat_im, nullptr, i_snap);
+    quadriga_lib::freq_response<float>(qd_cx(coeff_re_vec, coeff_im_vec), delay_vec, pilots, fc, cx_hmat_re, i_snap);
+    hmat_re = qd_re(cx_hmat_re);
+    hmat_im = qd_im(cx_hmat_re);
 
     CHECK(hmat_re.size() == 4);
     CHECK(hmat_im.size() == 4);
@@ -188,7 +197,7 @@ TEST_CASE("Baseband Frequency Response - Long delays with the phase in double pr
     dl(0) = tau;
     arma::vec pg = {0.5, 1.0};
     arma::cx_cube h;
-    quadriga_lib::freq_response<double>(cr, ci, dl, pg, B, nullptr, nullptr, &h);
+    quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl, pg, B, h);
     for (arma::uword k = 0; k < 2; ++k)
     {
         std::complex<double> ref = std::polar(1.0, -2.0 * arma::datum::pi * B * pg(k) * tau);
@@ -200,7 +209,7 @@ TEST_CASE("Baseband Frequency Response - Long delays with the phase in double pr
     dlf(0) = 0.125f; // exact in float
     arma::fvec pgf = {0.5f, 1.0f};
     arma::cx_fcube hf;
-    quadriga_lib::freq_response<float>(crf, cif, dlf, pgf, B, nullptr, nullptr, &hf);
+    quadriga_lib::freq_response<float>(qd_cx(crf, cif), dlf, pgf, B, hf);
     for (arma::uword k = 0; k < 2; ++k)
     {
         std::complex<double> ref = std::polar(1.0, -2.0 * arma::datum::pi * B * (double)pgf(k) * 0.125);
@@ -234,7 +243,7 @@ TEST_CASE("Baseband Frequency Response - Delays up to 10 s against a double-prec
     if (kernel == 2 && !quadriga_lib::quadriga_lib_has_AVX2())
         continue;
     arma::cx_cube h;
-    quadriga_lib::freq_response<double>(cr, ci, dl, pg, B, nullptr, nullptr, &h, kernel);
+    quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl, pg, B, h, kernel);
     REQUIRE(h.n_slices == pg.n_elem);
 
     double err = 0.0;
@@ -258,8 +267,8 @@ TEST_CASE("Baseband Frequency Response - Delays up to 10 s against a double-prec
     for (arma::uword p = 0; p < n_path; ++p)
         dl1(p) = tau(p), dlx.slice(p).fill(tau(p));
     arma::cx_cube h1, hx;
-    quadriga_lib::freq_response<double>(cr, ci, dl1, pg, B, nullptr, nullptr, &h1);
-    quadriga_lib::freq_response<double>(cr, ci, dlx, pg, B, nullptr, nullptr, &hx);
+    quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl1, pg, B, h1);
+    quadriga_lib::freq_response<double>(qd_cx(cr, ci), dlx, pg, B, hx);
     CHECK(arma::approx_equal(h1, hx, "absdiff", 1e-12));
 
     // Non-finite delays give NaN; a phase beyond 2^50 cycles (1e8 s at 100 MHz) stays finite
@@ -269,7 +278,7 @@ TEST_CASE("Baseband Frequency Response - Delays up to 10 s against a double-prec
     {
         d1(0) = d;
         arma::cx_cube hn;
-        quadriga_lib::freq_response<double>(c1, c0, d1, pg2, B, nullptr, nullptr, &hn);
+        quadriga_lib::freq_response<double>(qd_cx(c1, c0), d1, pg2, B, hn);
         for (arma::uword k = 0; k < 3; ++k)
             if (std::isfinite(d))
                 CHECK(std::abs(std::abs(hn(k)) - 1.0) < 1e-6);
@@ -281,7 +290,7 @@ TEST_CASE("Baseband Frequency Response - Delays up to 10 s against a double-prec
 TEST_CASE("Baseband Frequency Response - Carrier counts that are not a multiple of 8, unaligned buffers")
 {
     // 7, 13 and 1021 carriers (padding path of the AVX2 kernel; the internal buffers are ordinary, unaligned
-    // allocations), float and double, the three output forms, and a call without outputs
+    // allocations), float and double, and a call without outputs
     const double B = 2.0e7;
     arma::uword n_rx = 3, n_tx = 2, n_path = 5, n_ant = n_rx * n_tx;
     arma::cube cr(n_rx, n_tx, n_path), ci(n_rx, n_tx, n_path), dl(n_rx, n_tx, n_path);
@@ -291,13 +300,9 @@ TEST_CASE("Baseband Frequency Response - Carrier counts that are not a multiple 
     for (arma::uword n_carrier : {7ULL, 13ULL, 1021ULL})
     {
         arma::vec pg = arma::linspace<arma::vec>(0.0, 1.0, n_carrier);
-        arma::cube hr, hi;
         arma::cx_cube h;
-        quadriga_lib::freq_response<double>(cr, ci, dl, pg, B, &hr, &hi, &h);
+        quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl, pg, B, h);
         REQUIRE(h.n_slices == n_carrier);
-        REQUIRE(hr.n_slices == n_carrier);
-        CHECK(arma::approx_equal(hr, arma::cube(arma::real(h)), "absdiff", 0.0));
-        CHECK(arma::approx_equal(hi, arma::cube(arma::imag(h)), "absdiff", 0.0));
 
         double err = 0.0;
         for (arma::uword k = 0; k < n_carrier; ++k)
@@ -317,75 +322,68 @@ TEST_CASE("Baseband Frequency Response - Carrier counts that are not a multiple 
 
         // Float inputs with the same carrier count
         arma::fcube crf = arma::conv_to<arma::fcube>::from(cr), cif = arma::conv_to<arma::fcube>::from(ci);
-        arma::fcube dlf = arma::conv_to<arma::fcube>::from(dl), hrf;
+        arma::fcube dlf = arma::conv_to<arma::fcube>::from(dl);
+        arma::cx_fcube hf;
         arma::fvec pgf = arma::conv_to<arma::fvec>::from(pg);
-        quadriga_lib::freq_response<float>(crf, cif, dlf, pgf, B, &hrf, nullptr);
-        REQUIRE(hrf.n_slices == n_carrier);
-        CHECK(hrf.is_finite());
+        quadriga_lib::freq_response<float>(qd_cx(crf, cif), dlf, pgf, B, hf);
+        REQUIRE(hf.n_slices == n_carrier);
+        CHECK(hf.is_finite());
 
-        // No output requested: returns without computing
-        quadriga_lib::freq_response<double>(cr, ci, dl, pg, B, nullptr, nullptr, nullptr);
     }
 }
 
 TEST_CASE("freq_response - Outputs that alias inputs")
 {
-    arma::cube cre(2, 2, 4, arma::fill::randn), cim(2, 2, 4, arma::fill::randn), dl(2, 2, 4, arma::fill::randu);
+    arma::cx_cube cc(2, 2, 4, arma::fill::randn);
+    arma::cube dl(2, 2, 4, arma::fill::randu);
     dl *= 1.0e-7;
     arma::vec pilot = arma::linspace<arma::vec>(0.0, 1.0, 4);
-    arma::cube Hr, Hi;
-    CHECK_NOTHROW(quadriga_lib::freq_response<double>(cre, cim, dl, pilot, 1.0e8, &Hr, &Hi));
+    arma::cx_cube Hc;
+    CHECK_NOTHROW(quadriga_lib::freq_response<double>(cc, dl, pilot, 1.0e8, Hc));
 
     // An output is an input
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cre, cim, dl, pilot, 1.0e8, &cre, &Hi), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cre, cim, dl, pilot, 1.0e8, &Hr, &cim), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cre, cim, dl, pilot, 1.0e8, &dl, &Hi), std::invalid_argument);
-
-    // Both outputs are the same object
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cre, cim, dl, pilot, 1.0e8, &Hr, &Hr), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cc, dl, pilot, 1.0e8, cc), std::invalid_argument);
 
     // An output uses the memory of an input
-    arma::cube cre_view(cre.memptr(), 2, 2, 4, false, true);
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cre, cim, dl, pilot, 1.0e8, &Hr, &cre_view), std::invalid_argument);
+    arma::cx_cube dl_view((std::complex<double> *)dl.memptr(), 2, 2, 2, false, true);
+    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cc, dl, pilot, 1.0e8, dl_view), std::invalid_argument);
+    arma::cx_cube cc_view(cc.memptr(), 2, 2, 4, false, true);
+    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cc, dl, pilot, 1.0e8, cc_view), std::invalid_argument);
 }
 
 TEST_CASE("freq_response (vector form) - Outputs that alias inputs")
 {
-    std::vector<arma::cube> cre(2), cim(2), dl(2), Hr, Hi;
+    std::vector<arma::cx_cube> cc(2), Hc;
+    std::vector<arma::cube> dl(2);
     for (int s = 0; s < 2; ++s)
     {
-        cre[s] = arma::cube(2, 2, 4, arma::fill::randn);
-        cim[s] = arma::cube(2, 2, 4, arma::fill::randn);
+        cc[s] = arma::cx_cube(2, 2, 4, arma::fill::randn);
         dl[s] = arma::cube(2, 2, 4, arma::fill::randu) * 1.0e-7;
     }
     arma::vec pilot = arma::linspace<arma::vec>(0.0, 1.0, 4);
-    CHECK_NOTHROW(quadriga_lib::freq_response<double>(cre, cim, dl, pilot, 1.0e8, &Hr, &Hi));
+    CHECK_NOTHROW(quadriga_lib::freq_response<double>(cc, dl, pilot, 1.0e8, Hc));
 
     // An output is an input
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cre, cim, dl, pilot, 1.0e8, &cre, &Hi), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cre, cim, dl, pilot, 1.0e8, &Hr, &cim), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cre, cim, dl, pilot, 1.0e8, &dl, &Hi), std::invalid_argument);
-
-    // Both outputs are the same object
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cre, cim, dl, pilot, 1.0e8, &Hr, &Hr), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cc, dl, pilot, 1.0e8, cc), std::invalid_argument);
 }
 
 TEST_CASE("Baseband Frequency Response - Non-finite bandwidth or pilots throw")
 {
     arma::cube coeff_re(1, 1, 1, arma::fill::ones), coeff_im(1, 1, 1, arma::fill::zeros), delay(1, 1, 1, arma::fill::value(1.0e-7));
     arma::vec pilots = arma::linspace<arma::vec>(0.0, 1.0, 3);
-    arma::cube hr, hi;
-    std::vector<arma::cube> vr = {coeff_re}, vhr, vhi; std::vector<arma::cube> vi = {coeff_im}, vd = {delay};
+    arma::cx_cube cx_hr;
+    std::vector<arma::cube> vr = {coeff_re}, vi = {coeff_im}, vd = {delay};
+    std::vector<arma::cx_cube> cx_vh;
     for (double bw : {std::nan(""), (double)INFINITY})
     {
-        REQUIRE_THROWS_AS(quadriga_lib::freq_response(coeff_re, coeff_im, delay, pilots, bw, &hr, &hi), std::invalid_argument);
-        REQUIRE_THROWS_AS(quadriga_lib::freq_response(vr, vi, vd, pilots, bw, &vhr, &vhi), std::invalid_argument);
+        REQUIRE_THROWS_AS(quadriga_lib::freq_response(qd_cx(coeff_re, coeff_im), delay, pilots, bw, cx_hr), std::invalid_argument);
+        REQUIRE_THROWS_AS(quadriga_lib::freq_response(qd_cx(vr, vi), vd, pilots, bw, cx_vh), std::invalid_argument);
 
         // Non-finite pilot entries throw as well
         arma::vec p = pilots;
         p(1) = bw;
-        REQUIRE_THROWS_AS(quadriga_lib::freq_response(coeff_re, coeff_im, delay, p, 1.0e8, &hr, &hi), std::invalid_argument);
-        REQUIRE_THROWS_AS(quadriga_lib::freq_response(vr, vi, vd, p, 1.0e8, &vhr, &vhi), std::invalid_argument);
+        REQUIRE_THROWS_AS(quadriga_lib::freq_response(qd_cx(coeff_re, coeff_im), delay, p, 1.0e8, cx_hr), std::invalid_argument);
+        REQUIRE_THROWS_AS(quadriga_lib::freq_response(qd_cx(vr, vi), vd, p, 1.0e8, cx_vh), std::invalid_argument);
     }
 }
 
@@ -397,20 +395,29 @@ TEST_CASE("freq_response / _vec - GENERIC and AVX2 agree, auto is AVX2 if availa
     arma::cube dl = arma::randu<arma::cube>(1, 1, 9) * 1e-6;
     arma::vec pg = arma::linspace<arma::vec>(0.0, 1.0, 13);
     arma::cube hr_auto, hi_auto;
-    quadriga_lib::freq_response<double>(cr, ci, dl, pg, 1e8, &hr_auto, &hi_auto);
+    arma::cx_cube cx_hr_auto;
+    quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl, pg, 1e8, cx_hr_auto);
+    hr_auto = qd_re(cx_hr_auto);
+    hi_auto = qd_im(cx_hr_auto);
     const std::vector<arma::cube> vcr = {cr, cr}, vci = {ci, ci}, vdl = {dl, dl};
     for (int k : {1, 2})
     {
         arma::cube hr, hi;
+        arma::cx_cube cx_hr;
         std::vector<arma::cube> vhr, vhi;
+        std::vector<arma::cx_cube> cx_vhr;
         if (k == 2 && !avx2)
         {
-            CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cr, ci, dl, pg, 1e8, &hr, &hi, nullptr, k), std::invalid_argument);
-            CHECK_THROWS_AS(quadriga_lib::freq_response<double>(vcr, vci, vdl, pg, 1e8, &vhr, &vhi, nullptr, {}, k), std::invalid_argument);
+            CHECK_THROWS_AS(quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl, pg, 1e8, cx_hr, k), std::invalid_argument);
+            CHECK_THROWS_AS(quadriga_lib::freq_response<double>(qd_cx(vcr, vci), vdl, pg, 1e8, cx_vhr, {}, k), std::invalid_argument);
             continue;
         }
-        quadriga_lib::freq_response<double>(cr, ci, dl, pg, 1e8, &hr, &hi, nullptr, k);
-        quadriga_lib::freq_response<double>(vcr, vci, vdl, pg, 1e8, &vhr, &vhi, nullptr, {}, k);
+        quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl, pg, 1e8, cx_hr, k);
+        hr = qd_re(cx_hr);
+        hi = qd_im(cx_hr);
+        quadriga_lib::freq_response<double>(qd_cx(vcr, vci), vdl, pg, 1e8, cx_vhr, {}, k);
+        vhr = qd_re(cx_vhr);
+        vhi = qd_im(cx_vhr);
         CHECK(arma::approx_equal(hr, hr_auto, "absdiff", 1e-5));
         CHECK(arma::approx_equal(hi, hi_auto, "absdiff", 1e-5));
         CHECK(arma::approx_equal(vhr[1], hr, "absdiff", 0.0));
@@ -418,13 +425,13 @@ TEST_CASE("freq_response / _vec - GENERIC and AVX2 agree, auto is AVX2 if availa
         if (k == (avx2 ? 2 : 1))
             CHECK((arma::approx_equal(hr, hr_auto, "absdiff", 0.0) && arma::approx_equal(hi, hi_auto, "absdiff", 0.0)));
     }
-    arma::cube hr;
-    std::vector<arma::cube> vhr;
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cr, ci, dl, pg, 1e8, &hr, nullptr, nullptr, 3), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(vcr, vci, vdl, pg, 1e8, &vhr, nullptr, nullptr, {}, -1), std::invalid_argument);
+    arma::cx_cube cx_hr_bad;
+    std::vector<arma::cx_cube> cx_vhr_bad;
+    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl, pg, 1e8, cx_hr_bad, 3), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(qd_cx(vcr, vci), vdl, pg, 1e8, cx_vhr_bad, {}, -1), std::invalid_argument);
 }
 
-TEST_CASE("freq_response (vector form) - Complex output equals the split outputs")
+TEST_CASE("freq_response (vector form) - Snapshots with different path counts, snapshot selection and errors")
 {
     // Snapshots with different path counts, one without paths; spherical and planar delays; with and without i_snap
     std::vector<arma::cube> cre, cim, dl;
@@ -437,36 +444,71 @@ TEST_CASE("freq_response (vector form) - Complex output equals the split outputs
     arma::vec pilot = arma::linspace<arma::vec>(0.0, 1.0, 11);
     for (const arma::uvec &i_snap : {arma::uvec{}, arma::uvec{2, 0, 2, 1}})
     {
-        std::vector<arma::cube> Hr, Hi;
         std::vector<arma::cx_cube> H(1, arma::cx_cube(1, 1, 1)); // Stale size, resized by the call
-        quadriga_lib::freq_response<double>(cre, cim, dl, pilot, 1.0e8, &Hr, &Hi, &H, i_snap);
+        quadriga_lib::freq_response<double>(qd_cx(cre, cim), dl, pilot, 1.0e8, H, i_snap);
         const size_t n_out = i_snap.is_empty() ? 3 : 4;
         REQUIRE(H.size() == n_out);
-        for (size_t i = 0; i < n_out; ++i)
-        {
-            CHECK(arma::approx_equal(arma::real(H[i]), Hr[i], "absdiff", 0.0));
-            CHECK(arma::approx_equal(arma::imag(H[i]), Hi[i], "absdiff", 0.0));
-        }
-
-        // Complex output alone gives the same values
-        std::vector<arma::cx_cube> H2;
-        quadriga_lib::freq_response<double>(cre, cim, dl, pilot, 1.0e8, nullptr, nullptr, &H2, i_snap);
-        for (size_t i = 0; i < n_out; ++i)
-            CHECK(arma::approx_equal(H2[i], H[i], "absdiff", 0.0));
     }
 
     // A snapshot error names the input snapshot and keeps its type
     auto bad = dl;
     bad[2] = arma::cube(1, 1, 2);
     std::vector<arma::cx_cube> H;
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cre, cim, bad, pilot, 1.0e8, nullptr, nullptr, &H), std::invalid_argument);
-    CHECK_THROWS_WITH(quadriga_lib::freq_response<double>(cre, cim, bad, pilot, 1.0e8, nullptr, nullptr, &H), Catch::Matchers::StartsWith("Snapshot 2: "));
+    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(qd_cx(cre, cim), bad, pilot, 1.0e8, H), std::invalid_argument);
+    CHECK_THROWS_WITH(quadriga_lib::freq_response<double>(qd_cx(cre, cim), bad, pilot, 1.0e8, H), Catch::Matchers::StartsWith("Snapshot 2: "));
+}
 
-    // Single precision: the complex output equals the split outputs
-    std::vector<arma::fcube> cre_f = {arma::conv_to<arma::fcube>::from(cre[0])}, cim_f = {arma::conv_to<arma::fcube>::from(cim[0])},
-                             dl_f = {arma::conv_to<arma::fcube>::from(dl[0])}, Hr_f, Hi_f;
-    std::vector<arma::cx_fcube> H_f;
-    quadriga_lib::freq_response<float>(cre_f, cim_f, dl_f, arma::conv_to<arma::fvec>::from(pilot), 1.0e8, &Hr_f, &Hi_f, &H_f);
-    CHECK(arma::approx_equal(arma::real(H_f[0]), Hr_f[0], "absdiff", 0.0f));
-    CHECK(arma::approx_equal(arma::imag(H_f[0]), Hi_f[0], "absdiff", 0.0f));
+TEST_CASE("Complex API - Patterns, channel coefficients, frequency response and SLERP as std::complex")
+{
+    using cx = std::complex<double>;
+    auto ant = quadriga_lib::generate_antenna<double>("xpol", 10.0); // Element 0: e_theta = 1, element 1: e_phi = 1
+
+    // interpolate_pattern returns the complex e-theta (V) and e-phi (H) fields
+    arma::mat az = {0.3}, el = {0.1};
+    arma::cx_mat V, H;
+    quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H);
+    REQUIRE(V.n_rows == 2);
+    CHECK(std::abs(V(0, 0) - 1.0) < 1e-12);
+    CHECK(std::abs(V(1, 0)) < 1e-12);
+    CHECK(std::abs(H(0, 0)) < 1e-12);
+    CHECK(std::abs(H(1, 0) - 1.0) < 1e-12);
+
+    // Two single-bounce paths between the xpol arrays; coefficients come as one complex cube
+    const arma::vec tx = {0.0, 0.0, 10.0}, rx = {100.0, 0.0, 1.5}, ori(3, arma::fill::zeros);
+    const arma::mat fbs = {{20.0, 60.0}, {5.0, -8.0}, {3.0, 2.0}}, lbs = fbs;
+    arma::vec len(2);
+    for (arma::uword p = 0; p < 2; ++p)
+        len(p) = arma::norm(fbs.col(p) - tx) + arma::norm(rx - fbs.col(p));
+    const arma::vec gain = {0.5, 0.25};
+    arma::mat pol(8, 2, arma::fill::zeros);
+    pol.row(0).ones(), pol.row(6).fill(-1.0);
+    arma::cx_cube coeff;
+    arma::cube delay;
+    quadriga_lib::get_channels_spherical<double>(ant, ant, tx, ori, rx, ori, fbs, lbs, gain, len, pol, coeff, delay, 3.5e9);
+    REQUIRE(coeff.n_rows == 2);
+    REQUIRE(coeff.n_cols == 2);
+    REQUIRE(coeff.n_slices == 2);
+
+    // At the carrier (pilot 0), the frequency response is the sum of the coefficients over the paths
+    arma::cx_cube hmat;
+    quadriga_lib::freq_response<double>(coeff, delay, {0.0}, 100.0e6, hmat);
+    REQUIRE(hmat.n_slices == 1);
+    const arma::cx_mat sum = arma::sum(coeff, 2);
+    CHECK(arma::approx_equal(hmat.slice(0), sum, "absdiff", 1.0e-6)); // AVX2 sums in single precision
+
+    // The channel class holds the same complex cubes
+    quadriga_lib::channel<double> chan;
+    chan.coeff = {coeff};
+    chan.delay = {delay};
+    CHECK(chan.n_rx() == 2);
+    CHECK(chan.n_tx() == 2);
+
+    // fast_slerp: weight 0 gives A, weight 1 gives B
+    const arma::cx_vec A = {cx(1.0, 0.0), cx(0.0, 1.0)}, B = {cx(0.0, 1.0), cx(-1.0, 0.0)};
+    const arma::vec w = {0.0, 1.0};
+    arma::cx_fvec X;
+    quadriga_lib::fast_slerp<double>(A, B, w, X);
+    REQUIRE(X.n_elem == 2);
+    CHECK(std::abs(X(0) - std::complex<float>(1.0f, 0.0f)) < 1.0e-6f);
+    CHECK(std::abs(X(1) - std::complex<float>(-1.0f, 0.0f)) < 1.0e-6f);
 }

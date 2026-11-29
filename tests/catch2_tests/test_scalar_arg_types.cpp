@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "quadriga_lib.hpp"
+#include "qd_test_complex.hpp"
 
 #include <cmath>
 #include <string>
@@ -26,9 +27,12 @@ static void calls_with_literals()
     arma::Mat<T> m, m2, v;
     arma::Col<T> col;
     arma::Cube<T> cu, cu2, cu3, cu4;
+    arma::Cube<std::complex<T>> cx_cu;
     arma::umat faces;
     arma::uvec ui;
     std::vector<arma::Cube<T>> vc, vc2, vc3, vc4, vc5, vc6;
+    std::vector<arma::Cube<std::complex<T>>> cx_vc;
+    std::vector<arma::Cube<std::complex<T>>> cx_vc2;
     std::vector<arma::Col<T>> vcol;
     std::vector<arma::Mat<T>> vm;
     std::unordered_map<std::string, std::vector<T>> prop;
@@ -52,13 +56,13 @@ static void calls_with_literals()
 
     // quadriga_channel.hpp
     quadriga_lib::export_channel_obj("a.obj", c, 0, -60, -140, "jet", ui, 0.05, 0.01);
-    quadriga_lib::quantize_delays(vc, vc, vc, vc2, vc3, vc4, 5e-9, 48, 1);
-    quadriga_lib::get_channels_spherical(a, a, m, m, m, m, m, m, col, col, m, cu, cu2, cu3, 3.5e9);
-    quadriga_lib::get_channels_spherical(a, a, m, m, m, m, vm, vm, vcol, vcol, vm, vc, vc2, vc3, 3.5e9);
-    quadriga_lib::get_channels_multifreq(av, av, m, m, m, m, m, m, m, col, cu, col, col, vc, vc2, vc3, false, false, 343);
-    quadriga_lib::get_channels_irs(a, a, a, m, m, m, m, m, m, m, m, col, col, m, m, m, col, col, m, cu, cu2, cu3, 0, -140, 3.5e9);
-    quadriga_lib::get_channels_planar(a, a, m, m, m, m, col, col, col, col, col, col, m, cu, cu2, cu3, 3.5e9);
-    quadriga_lib::get_channels_planar(a, a, m, m, m, m, vcol, vcol, vcol, vcol, vcol, vcol, vm, vc, vc2, vc3, 3.5e9);
+    quadriga_lib::quantize_delays(qd_cx(vc, vc), vc, cx_vc2, vc4, 5e-9, 48, 1);
+    quadriga_lib::get_channels_spherical(a, a, m, m, m, m, m, m, col, col, m, cx_cu, cu3, 3.5e9);
+    quadriga_lib::get_channels_spherical(a, a, m, m, m, m, vm, vm, vcol, vcol, vm, cx_vc, vc3, 3.5e9);
+    quadriga_lib::get_channels_multifreq(av, av, m, m, m, m, m, m, m, col, cu, col, col, cx_vc, vc3, false, false, 343);
+    quadriga_lib::get_channels_irs(a, a, a, m, m, m, m, m, m, m, m, col, col, m, m, m, col, col, m, cx_cu, cu3, 0, -140, 3.5e9);
+    quadriga_lib::get_channels_planar(a, a, m, m, m, m, col, col, col, col, col, col, m, cx_cu, cu3, 3.5e9);
+    quadriga_lib::get_channels_planar(a, a, m, m, m, m, vcol, vcol, vcol, vcol, vcol, vcol, vm, cx_vc, vc3, 3.5e9);
 
     // quadriga_sos.hpp
     m = quadriga_lib::sos_preset<T>("exponential", &col, &col, 10);
@@ -96,8 +100,9 @@ static void calls_of_overloads()
     quadriga_lib::arrayant<double> a;
     std::vector<quadriga_lib::arrayant<double>> av;
     arma::vec bw;
-    arma::mat bw_m, az, el, V_re, V_im, H_re, H_im;
-    arma::cube Vf_re, Vf_im, Hf_re, Hf_im;
+    arma::mat bw_m, az, el;
+    arma::cx_mat V, H;
+    arma::cx_cube Vf, Hf;
 
     bw = quadriga_lib::calc_directivity(a);
     bw_m = quadriga_lib::calc_directivity(av, {0, 1});
@@ -114,11 +119,11 @@ static void calls_of_overloads()
     quadriga_lib::set_element_pos(av, arma::mat(3, 2), {0, 1});
     quadriga_lib::rotate_pattern(a, {0.0, 0.1, 0.0});
     quadriga_lib::rotate_pattern(av, {0.0, 0.1, 0.0}, 1, {0});
-    quadriga_lib::interpolate_pattern(a, az, el, V_re, V_im, H_re, H_im, {0});
-    quadriga_lib::interpolate_pattern(av, az, el, Vf_re, Vf_im, Hf_re, Hf_im, {1.0e9}, {0});
-    quadriga_lib::interpolate_pattern<double>(a, az, el, V_re, V_im, H_re, H_im, {}, {}, {}, nullptr, nullptr, nullptr,
-                                              nullptr, nullptr, nullptr, 1);
-    quadriga_lib::interpolate_pattern<double>(av, az, el, Vf_re, Vf_im, Hf_re, Hf_im, {}, {}, {}, {}, nullptr, nullptr, 1);
+    quadriga_lib::interpolate_pattern(a, az, el, V, H, {0});
+    quadriga_lib::interpolate_pattern(av, az, el, Vf, Hf, {1.0e9}, {0});
+    quadriga_lib::interpolate_pattern<double>(a, az, el, V, H, {}, {}, {}, nullptr, nullptr, nullptr,
+                                              nullptr, 1);
+    quadriga_lib::interpolate_pattern<double>(av, az, el, Vf, Hf, {}, {}, {}, {}, 1);
     std::string err = quadriga_lib::is_valid(av);
     unsigned id = quadriga_lib::qdant_write("a.qdant", a, 0, {});
     quadriga_lib::qdant_write("a.qdant", av);

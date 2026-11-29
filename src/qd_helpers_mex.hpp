@@ -677,14 +677,6 @@ inline void qd_mex_get_complex_Mat(const mxArray *input, const std::string &var_
     qd_mex_split_complex<dtype>(input, var_name, n_data, re.memptr(), im.memptr());
 }
 
-template <typename dtype>
-inline void qd_mex_get_complex_Cube(const mxArray *input, const std::string &var_name, arma::Cube<dtype> &re, arma::Cube<dtype> &im)
-{
-    auto [d1, d2, d3, d4, n_data] = qd_mex_get_dims(input, var_name, true);
-    re.set_size(d1, d2, d3 * d4), im.set_size(d1, d2, d3 * d4);
-    qd_mex_split_complex<dtype>(input, var_name, n_data, re.memptr(), im.memptr());
-}
-
 // Complex input as one std::complex array (for members that are complex in C++); real input is read with imaginary
 // part 0. With 'copy' false, complex double input of a double array is used in place; other input is converted.
 template <typename dtype, typename A>
@@ -736,33 +728,33 @@ inline void qd_mex_get_complex_Cube(const mxArray *input, const std::string &var
     qd_mex_get_complex_cx<dtype>(input, var_name, out, copy, d1, d2, d3 * d4, n_data);
 }
 
-// One cube per index of the 4th dimension, as qd_mex_get_CubeVec; empty input gives empty vectors
+// One complex cube per index of the 4th dimension (copy), as qd_mex_get_CubeVec; real input is read with imaginary
+// part 0; empty input gives an empty vector
 template <typename dtype>
 inline void qd_mex_get_complex_CubeVec(const mxArray *input, const std::string &var_name,
-                                       std::vector<arma::Cube<dtype>> &re, std::vector<arma::Cube<dtype>> &im)
+                                       std::vector<arma::Cube<std::complex<dtype>>> &out)
 {
     const std::array<size_t, 5> dims = qd_mex_get_dims(input, var_name, true); // Not structured bindings: C++17 lambdas cannot capture those
     const size_t d1 = dims[0], d2 = dims[1], d3 = dims[2], d4 = dims[3], stride = d1 * d2 * d3;
-    re.clear(), im.clear();
+    out.clear();
     if (dims[4] == 0)
         return;
     if (!mxIsComplex(input))
     {
-        re = qd_mex_typecast_CubeVec<dtype>(input, var_name);
-        for (const auto &r : re)
-            im.emplace_back(arma::size(r), arma::fill::zeros);
+        for (const auto &r : qd_mex_typecast_CubeVec<dtype>(input, var_name))
+            out.emplace_back(r, arma::Cube<dtype>(arma::size(r), arma::fill::zeros));
         return;
     }
-    re.reserve(d4), im.reserve(d4);
+    out.reserve(d4);
     for (size_t i = 0; i < d4; ++i)
-        re.emplace_back(d1, d2, d3, arma::fill::none), im.emplace_back(d1, d2, d3, arma::fill::none);
+        out.emplace_back(d1, d2, d3, arma::fill::none);
     qd_mex_visit_complex(input, var_name, [&](const auto *src)
                          {
         for (size_t i = 0; i < d4; ++i)
         {
-            dtype *pr = re[i].memptr(), *pi = im[i].memptr();
+            std::complex<dtype> *p = out[i].memptr();
             for (size_t m = 0; m < stride; ++m)
-                pr[m] = (dtype)src[i * stride + m].real(), pi[m] = (dtype)src[i * stride + m].imag();
+                p[m] = std::complex<dtype>((dtype)src[i * stride + m].real(), (dtype)src[i * stride + m].imag());
         } });
 }
 
@@ -1055,39 +1047,6 @@ inline mxArray *qd_mex_copy2matlab(const T *re, const T *im, bool keep_shape = f
     const dtype *pr = re->memptr(), *pi = im->is_empty() ? nullptr : im->memptr();
     for (size_t i = 0; i < re->n_elem; ++i)
         ptr[i] = std::complex<dtype>(pr[i], pi ? pi[i] : dtype(0));
-    return output;
-}
-
-// Complex 4D output from a vector of real and imaginary cubes, zero-padded as qd_mex_vector2matlab; an empty 'im'
-// vector or entry gives imaginary part 0
-template <typename dtype>
-inline mxArray *qd_mex_vector2matlab(const std::vector<arma::Cube<dtype>> *re, const std::vector<arma::Cube<dtype>> *im)
-{
-    if (!im->empty() && im->size() != re->size())
-        mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Real and imaginary part of a complex output differ in size.");
-    if (re->empty())
-        return mxCreateNumericMatrix(0, 0, qd_mex_class_id<dtype>(), mxCOMPLEX);
-
-    size_t n_rows = 0, n_cols = 0, n_slices = 0;
-    for (const auto &v : *re)
-        n_rows = std::max(n_rows, (size_t)v.n_rows), n_cols = std::max(n_cols, (size_t)v.n_cols),
-        n_slices = std::max(n_slices, (size_t)v.n_slices);
-    const size_t m = n_rows * n_cols * n_slices, ns = re->size();
-
-    mwSize dims[4] = {(mwSize)n_rows, (mwSize)n_cols, (mwSize)n_slices, (mwSize)ns};
-    mxArray *output = mxCreateNumericArray(4, dims, qd_mex_class_id<dtype>(), mxCOMPLEX); // Zero-initialized padding
-    std::complex<dtype> *ptr = (std::complex<dtype> *)mxGetData(output);
-    for (size_t i = 0; i < ns; ++i)
-    {
-        const arma::Cube<dtype> &r = re->at(i);
-        const dtype *pi = (im->empty() || im->at(i).is_empty()) ? nullptr : im->at(i).memptr();
-        if (pi && im->at(i).n_elem != r.n_elem)
-            mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Real and imaginary part of a complex output differ in size.");
-        for (size_t s = 0, k = 0; s < r.n_slices; ++s)
-            for (size_t c = 0; c < r.n_cols; ++c)
-                for (size_t row = 0; row < r.n_rows; ++row, ++k)
-                    ptr[i * m + (s * n_cols + c) * n_rows + row] = std::complex<dtype>(r[k], pi ? pi[k] : dtype(0));
-    }
     return output;
 }
 

@@ -15,6 +15,7 @@
 #ifndef quadriga_lib_avx2fun_H
 #define quadriga_lib_avx2fun_H
 
+#include <complex>
 #include <cstddef>
 #include <vector>
 #include <cmath>
@@ -89,8 +90,7 @@ void qd_RPI_AVX2(const float *Px, const float *Py, const float *Pz,    // Point 
 
 // AVX2 accelerated implementation of DFT
 template <typename dtype>
-void qd_DFT_AVX2(const dtype *CFr,       // Channel coefficients, real part, Size [n_ant, n_path]
-                 const dtype *CFi,       // Channel coefficients, imaginary part, Size [n_ant, n_path]
+void qd_DFT_AVX2(const dtype *CF,        // Channel coefficients, interleaved complex, Size [2, n_ant, n_path]
                  const dtype *DL,        // Path delays in seconds, Size [n_ant, n_path] or [1, n_path]
                  const size_t n_ant,     // Number of MIMO sub-links
                  const size_t n_path,    // Number of multipath components
@@ -113,8 +113,7 @@ void qd_coeff_combine_avx2(const dtype *__restrict pVrr, const dtype *__restrict
                            dtype wave_number,                                          // 2*pi*f/c
                            dtype wavelength,                                           // c/f in [m]
                            dtype path_amplitude,                                       // sqrt(path_gain) scaling factor (set 0 for fake LOS path)
-                           dtype *__restrict p_coeff_re,                               // Output real part of coefficients, length n_links
-                           dtype *__restrict p_coeff_im,                               // Output imag part of coefficients, length n_links
+                           std::complex<dtype> *__restrict p_coeff,                    // Output coefficients, length n_links
                            size_t n_links);                                            // Number of TX-RX element pairs (n_tx * n_rx)
 
 // Check for AVX2 availability at runtime

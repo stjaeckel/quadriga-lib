@@ -84,21 +84,21 @@ py::tuple quantize_delays(const py::handle &coeff,
 {
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
-    // Convert the complex coefficient list to split real / imaginary cubes (length = n_snap)
+    // Convert the complex coefficient list (length = n_snap)
     if (!py::isinstance<py::list>(coeff))
         throw std::invalid_argument("Input 'coeff' must be a list.");
-    std::vector<arma::Cube<double>> coeff_re_a, coeff_im_a;
-    qd_python_list2vector_Cube_Cplx<double>(py::cast<py::list>(coeff), coeff_re_a, coeff_im_a);
+    auto coeff_a = qd_python_list2vector_Cube<std::complex<double>>(py::cast<py::list>(coeff));
 
     // Convert delay list (ragged path counts allowed)
     if (!py::isinstance<py::list>(delay))
         throw std::invalid_argument("Input 'delay' must be a list.");
     auto delay_a = qd_python_list2vector_Cube<double>(py::cast<py::list>(delay));
 
-    std::vector<arma::Cube<double>> coeff_re_q, coeff_im_q, delay_q;
+    std::vector<arma::Cube<std::complex<double>>> coeff_q;
+    std::vector<arma::Cube<double>> delay_q;
 
-    quadriga_lib::quantize_delays<double>(coeff_re_a, coeff_im_a, delay_a,
-                                          coeff_re_q, coeff_im_q, delay_q,
+    quadriga_lib::quantize_delays<double>(coeff_a, delay_a,
+                                          coeff_q, delay_q,
                                           tap_spacing, max_taps, power_exponent, fix_taps);
 
     // Delay output (always real); list (stack=False) or 4D array (stack=True)
@@ -111,8 +111,8 @@ py::tuple quantize_delays(const py::handle &coeff,
     // Complex coefficient output, independent of the input form
     py::object coeff_q_py;
     if (stack_b)
-        coeff_q_py = qd_python_stack2numpy<double, std::complex<double>>(&coeff_re_q, &coeff_im_q);
+        coeff_q_py = qd_python_stack2numpy(&coeff_q);
     else
-        coeff_q_py = qd_python_copy2list<arma::Cube<double>, std::complex<double>>(&coeff_re_q, &coeff_im_q);
+        coeff_q_py = qd_python_copy2list(&coeff_q);
     return py::make_tuple(coeff_q_py, delay_q_py);
 }

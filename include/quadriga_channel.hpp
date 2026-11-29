@@ -32,8 +32,7 @@ namespace quadriga_lib
         arma::Mat<dtype> rx_pos;                      // Receiver positions, matrix of size [3, n_snap] or [3, 1]
         arma::Mat<dtype> tx_orientation;              // Transmitter orientation, matrix of size [3, n_snap] or [3, 1] or []
         arma::Mat<dtype> rx_orientation;              // Receiver orientation, matrix of size [3, n_snap] or [3, 1] or []
-        std::vector<arma::Cube<dtype>> coeff_re;      // Channel coefficients, real part, vector (n_snap) of Cubes of size [n_rx, n_tx, n_path]
-        std::vector<arma::Cube<dtype>> coeff_im;      // Channel coefficients, imaginary part, vector (n_snap) of Cubes of size [n_rx, n_tx, n_path]
+        std::vector<arma::Cube<std::complex<dtype>>> coeff; // Channel coefficients, vector (n_snap) of Cubes of size [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> delay;         // Path delays in seconds, vector (n_snap) of Cubes of size [n_rx, n_tx, n_path] or [1, 1, n_path]
         std::vector<arma::Col<dtype>> path_gain;      // Path gain before antenna patterns, vector (n_snap) of vectors of length [n_path]
         std::vector<arma::Col<dtype>> path_length;    // Absolute path length from TX to RX phase center, vector (n_snap) of vectors of length [n_path]
@@ -61,8 +60,8 @@ namespace quadriga_lib
 
     // Effective path gain (linear scale) per snapshot, [n_snap]
     // - sum up the power of all paths and over all transmit and receive antenna pairs
-    // - if coeff_re/im are not available, use path_gain/polarization instead (assume ideal XPOL antennas)
-    // - throws an error if neither coeff_re/im nor polmat is available
+    // - if coeff is not available, use path_gain/polarization instead (assume ideal XPOL antennas)
+    // - throws an error if neither coeff nor polmat is available
     template <typename dtype>
     arma::Col<dtype> calc_channel_gain(const channel<dtype> &chan);
 
@@ -340,14 +339,11 @@ namespace quadriga_lib
     //   coefficients and sums are single precision
     template <typename dtype>
     void freq_response(
-        const arma::Cube<dtype> &coeff_re,               // Channel coefficients, real part, cube of size [n_rx, n_tx, n_path]
-        const arma::Cube<dtype> &coeff_im,               // Channel coefficients, imaginary part, cube of size [n_rx, n_tx, n_path]
+        const arma::Cube<std::complex<dtype>> &coeff,    // Channel coefficients, cube of size [n_rx, n_tx, n_path]
         const arma::Cube<dtype> &delay,                  // Path delays in seconds, cube of size [n_rx, n_tx, n_path] or [1, 1, n_path]
         const double_list &pilot_grid,                   // Sub-carrier positions, relative to the bandwidth, 0.0 = fc, 1.0 = fc+bandwidth, Size: [ n_carrier ]
         const double bandwidth,                          // The baseband bandwidth in [Hz]
-        arma::Cube<dtype> *hmat_re = nullptr,            // Output: Channel matrix (H), real part, Size [n_rx, n_tx, n_carrier]
-        arma::Cube<dtype> *hmat_im = nullptr,            // Output: Channel matrix (H), imaginary part, Size [n_rx, n_tx, n_carrier]
-        arma::Cube<std::complex<dtype>> *hmat = nullptr, // Output: Channel matrix (H), complex-valued, Size [n_rx, n_tx, n_carrier]
+        arma::Cube<std::complex<dtype>> &hmat,           // Output: Channel matrix (H), Size [n_rx, n_tx, n_carrier]
         int use_kernel = 0);                             // Kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
     // Compute the wideband frequency response of a MIMO channel with frequency-dependent coefficients
@@ -361,14 +357,11 @@ namespace quadriga_lib
     //   or broadcastable [1, 1, n_path]
     template <typename dtype>
     void freq_response_mf(
-        const std::vector<arma::Cube<dtype>> &coeff_re,  // Real part of coefficients, length [n_freq], each [n_rx, n_tx, n_path]
-        const std::vector<arma::Cube<dtype>> &coeff_im,  // Imag part of coefficients, length [n_freq], each [n_rx, n_tx, n_path]
+        const std::vector<arma::Cube<std::complex<dtype>>> &coeff, // Coefficients, length [n_freq], each [n_rx, n_tx, n_path]
         const std::vector<arma::Cube<dtype>> &delay,     // Delays [s], length [n_freq], each [n_rx, n_tx, n_path] or [1, 1, n_path]
         const double_list &freq,                         // Input sample frequencies [Hz], length [n_freq]
         const double_list &freq_new,                     // Output carrier frequencies [Hz], length [n_carrier]
-        arma::Cube<dtype> *hmat_re = nullptr,            // Output: Channel matrix (H), real part, Size [n_rx, n_tx, n_carrier]
-        arma::Cube<dtype> *hmat_im = nullptr,            // Output: Channel matrix (H), imaginary part, Size [n_rx, n_tx, n_carrier]
-        arma::Cube<std::complex<dtype>> *hmat = nullptr, // Output: Channel matrix (H), complex-valued, Size [n_rx, n_tx, n_carrier]
+        arma::Cube<std::complex<dtype>> &hmat,           // Output: Channel matrix (H), Size [n_rx, n_tx, n_carrier]
         bool remove_delay_phase = true,                  // Remove baked-in delay phase before SLERP interpolation
         int use_kernel = 0);                             // Kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
@@ -379,14 +372,11 @@ namespace quadriga_lib
     // - Internal arithmetic is single-precision
     template <typename dtype>
     void freq_response(
-        const std::vector<arma::Cube<dtype>> &coeff_re,               // Real part of time-domain channel coefficients, vector of n_snap cubes [n_rx, n_tx, n_path]
-        const std::vector<arma::Cube<dtype>> &coeff_im,               // Imaginary part of time-domain channel coefficients, same structure as coeff_re
-        const std::vector<arma::Cube<dtype>> &delay,                  // Path delays in seconds, same structure as coeff_re; each cube broadcastable to [1, 1, n_path]
+        const std::vector<arma::Cube<std::complex<dtype>>> &coeff,    // Time-domain channel coefficients, vector of n_snap cubes [n_rx, n_tx, n_path]
+        const std::vector<arma::Cube<dtype>> &delay,                  // Path delays in seconds, one per snapshot; each cube broadcastable to [1, 1, n_path]
         const double_list &pilot_grid,                                // Sub-carrier positions relative to the bandwidth, 0.0 = fc; [n_carrier]
         const double bandwidth,                                       // Total baseband bandwidth
-        std::vector<arma::Cube<dtype>> *hmat_re = nullptr,            // Real part of frequency-domain channel matrices, vector of n_out cubes [n_rx, n_tx, n_carrier]
-        std::vector<arma::Cube<dtype>> *hmat_im = nullptr,            // Imaginary part of frequency-domain channel matrices, same structure as hmat_re
-        std::vector<arma::Cube<std::complex<dtype>>> *hmat = nullptr, // Complex-valued frequency-domain channel matrices, same structure as hmat_re
+        std::vector<arma::Cube<std::complex<dtype>>> &hmat,           // Output: Frequency-domain channel matrices, vector of n_out cubes [n_rx, n_tx, n_carrier]
         const uint_list &i_snap = {},                                // Snapshot indices to process; if omitted, all n_snap snapshots are processed; [n_out]
         int use_kernel = 0);                                          // Kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
@@ -396,14 +386,11 @@ namespace quadriga_lib
     // - Output vectors have length n_out: either n_snap (all snapshots) or length(i_snap) (subset)
     template <typename dtype>
     void freq_response_mf(
-        const std::vector<std::vector<arma::Cube<dtype>>> &coeff_re,  // Real part, n_snap vectors of n_freq cubes [n_rx, n_tx, n_path]
-        const std::vector<std::vector<arma::Cube<dtype>>> &coeff_im,  // Imaginary part, same structure as coeff_re
+        const std::vector<std::vector<arma::Cube<std::complex<dtype>>>> &coeff, // Channel coefficients, n_snap vectors of n_freq cubes [n_rx, n_tx, n_path]
         const std::vector<std::vector<arma::Cube<dtype>>> &delay,     // Delays [s], n_snap vectors of n_freq cubes; only entry 0 of each snapshot is used
         const double_list &freq,                                      // Input sample frequencies [Hz], length [n_freq]
         const double_list &freq_new,                                  // Output carrier frequencies [Hz], length [n_carrier]
-        std::vector<arma::Cube<dtype>> *hmat_re = nullptr,            // Output: real part, vector of n_out cubes [n_rx, n_tx, n_carrier]
-        std::vector<arma::Cube<dtype>> *hmat_im = nullptr,            // Output: imaginary part, same structure as hmat_re
-        std::vector<arma::Cube<std::complex<dtype>>> *hmat = nullptr, // Output: complex-valued, same structure as hmat_re
+        std::vector<arma::Cube<std::complex<dtype>>> &hmat,           // Output: vector of n_out cubes [n_rx, n_tx, n_carrier]
         bool remove_delay_phase = true,                               // Remove baked-in delay phase before SLERP interpolation
         const uint_list &i_snap = {},                                // Snapshot indices to process; if omitted, all n_snap snapshots are processed; [n_out]
         int use_kernel = 0);                                          // Kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
@@ -411,12 +398,10 @@ namespace quadriga_lib
     // Fixes the path delays to a grid of delay bins
     template <typename dtype>
     void quantize_delays(
-        const std::vector<arma::Cube<dtype>> &coeff_re, // Channel coefficients, real part, vector (n_snap) of Cubes of size [n_rx, n_tx, n_path]
-        const std::vector<arma::Cube<dtype>> &coeff_im, // Channel coefficients, imaginary part, vector (n_snap) of Cubes of size [n_rx, n_tx, n_path]
+        const std::vector<arma::Cube<std::complex<dtype>>> &coeff, // Channel coefficients, vector (n_snap) of Cubes of size [n_rx, n_tx, n_path]
         const std::vector<arma::Cube<dtype>> &delay,    // Path delays in seconds, vector (n_snap) of Cubes of size [n_rx, n_tx, n_path] or [1, 1, n_path];
                                                         //   finite, > -tap_spacing/2 (values below 0 count as 0) and < 2^31 * tap_spacing
-        std::vector<arma::Cube<dtype>> &coeff_re_quant, // Output coefficients, real part, vector (n_snap) of Cubes of size [n_rx, n_tx, n_taps]
-        std::vector<arma::Cube<dtype>> &coeff_im_quant, // Output coefficients, imaginary part, vector (n_snap) of Cubes of size [n_rx, n_tx, n_taps]
+        std::vector<arma::Cube<std::complex<dtype>>> &coeff_quant, // Output coefficients, vector (n_snap) of Cubes of size [n_rx, n_tx, n_taps]
         std::vector<arma::Cube<dtype>> &delay_quant,    // Output delays in seconds, vector (n_snap) of Cubes of size [n_rx, n_tx, n_taps], or [1, 1, n_taps]
                                                         //   for delay input [1, 1, n_path] with fix_taps 1 or 2
         double tap_spacing = 5.0e-9,                    // Tap spacing in seconds
@@ -573,8 +558,7 @@ namespace quadriga_lib
         const arma::Col<dtype> &path_gain,      // Path gain (linear scale), vector of length [n_path]
         const arma::Col<dtype> &path_length,    // Absolute path length from TX to RX phase center, vector of length [n_path]
         const arma::Mat<dtype> &polmat,         // Polarization transfer matrix, matrix of size [8, n_path]
-        arma::Cube<dtype> &coeff_re,            // Output: Channel coefficients, real part, tensor of size [n_rx, n_tx, n_path]
-        arma::Cube<dtype> &coeff_im,            // Output: Channel coefficients, imaginary part, tensor of size [n_rx, n_tx, n_path]
+        arma::Cube<std::complex<dtype>> &coeff, // Output: Channel coefficients, tensor of size [n_rx, n_tx, n_path]
         arma::Cube<dtype> &delay,               // Output: Propagation delay in seconds, tensor of size [n_rx, n_tx, n_path]
         double center_freq = 0.0,               // Center frequency in [Hz]; 0: coefficients at f = 0 (delay phase 1)
         bool use_absolute_delays = false,       // Option: If true, the LOS delay is included for all paths
@@ -589,7 +573,6 @@ namespace quadriga_lib
     // - Calls get_channels_spherical for each snapshot, snapshots in parallel (OpenMP)
     // - Positions and orientations have one column per snapshot, or one column for all snapshots
     // - Output vectors get n_snap entries; entries that already have the output size are written in place
-    // - The optional complex output is computed one snapshot per thread at a time (no split copy of all snapshots)
     template <typename dtype>
     void get_channels_spherical(
         const arrayant<dtype> &tx_array,                               // Transmit antenna array with 'n_tx' elements (= ports after the port weights)
@@ -603,8 +586,7 @@ namespace quadriga_lib
         const std::vector<arma::Col<dtype>> &path_gain,                // Path gain (linear scale), vector (n_snap) of vectors [n_path]
         const std::vector<arma::Col<dtype>> &path_length,              // Absolute path length from TX to RX phase center, vector (n_snap) of vectors [n_path]
         const std::vector<arma::Mat<dtype>> &polmat,                   // Polarization transfer matrix, vector (n_snap) of matrices [8, n_path]
-        std::vector<arma::Cube<dtype>> &coeff_re,                      // Output: Channel coefficients, real part, vector (n_snap) of tensors [n_rx, n_tx, n_path]
-        std::vector<arma::Cube<dtype>> &coeff_im,                      // Output: Channel coefficients, imaginary part, vector (n_snap) of tensors [n_rx, n_tx, n_path]
+        std::vector<arma::Cube<std::complex<dtype>>> &coeff,           // Output: Channel coefficients, vector (n_snap) of tensors [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> &delay,                         // Output: Propagation delay in seconds, vector (n_snap) of tensors [n_rx, n_tx, n_path]
         double center_freq = 0.0,                                      // Center frequency in [Hz]; 0: coefficients at f = 0 (delay phase 1)
         bool use_absolute_delays = false,                              // Option: If true, the LOS delay is included for all paths
@@ -613,7 +595,6 @@ namespace quadriga_lib
         std::vector<arma::Cube<dtype>> *eod = nullptr,                 // Optional output: Elevation of Departure angles in [rad], vector (n_snap) of tensors [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> *aoa = nullptr,                 // Optional output: Azimuth of Arrival angles in [rad], vector (n_snap) of tensors [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> *eoa = nullptr,                 // Optional output: Elevation of Arrival angles in [rad], vector (n_snap) of tensors [n_rx, n_tx, n_path]
-        std::vector<arma::Cube<std::complex<dtype>>> *coeff = nullptr, // Optional output: complex coeff_re / coeff_im (then left empty)
         int use_kernel = 0);                                           // Kernel of antenna interpolation and coefficients: 0 = auto, 1 = GENERIC, 2 = AVX2
 
     // Calculate channel coefficients for spherical waves across multiple frequencies
@@ -642,13 +623,11 @@ namespace quadriga_lib
         const arma::Cube<dtype> &polmat,                               // Polarization transfer matrix [8, n_path, n_freq] or [2, n_path, n_freq]
         const double_list &freq,                                       // Input sample frequencies [Hz], length [n_freq]
         const double_list &freq_new,                                   // Target frequencies [Hz], length [n_freq_new]
-        std::vector<arma::Cube<dtype>> &coeff_re,                      // Output: real part of coefficients, length [n_freq_new], each [n_rx, n_tx, n_path]
-        std::vector<arma::Cube<dtype>> &coeff_im,                      // Output: imag part of coefficients, length [n_freq_new], each [n_rx, n_tx, n_path]
+        std::vector<arma::Cube<std::complex<dtype>>> &coeff,           // Output: Channel coefficients, length [n_freq_new], each [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> &delay,                         // Output: delays [s], length [n_freq_new], each [n_rx, n_tx, n_path]
         bool use_absolute_delays = false,                              // If true, include LOS delay in all paths
         bool add_fake_los_path = false,                                // Add one path, slot 0 = LOS path (zero power if none was present)
         double propagation_speed = 299792458.0,                        // Wave propagation speed [m/s]
-        std::vector<arma::Cube<std::complex<dtype>>> *coeff = nullptr, // Optional output: complex coeff_re / coeff_im (then left empty)
         int use_kernel = 0);                                           // Kernel of the antenna interpolation: 0 = auto (GENERIC), 1 = GENERIC, 2 = AVX2
 
     // Calculate channels for Intelligent Reflective Surfaces (IRS)
@@ -682,8 +661,7 @@ namespace quadriga_lib
         const arma::Col<dtype> &path_gain_2,                        // Path gain (linear scale) of IRS-RX paths, vector of length [n_path_2]
         const arma::Col<dtype> &path_length_2,                      // Absolute path length from IRS to RX phase center, vector of length [n_path_2]
         const arma::Mat<dtype> &polmat_2,                           // Polarization transfer matrix of IRS-RX paths, matrix of size [8, n_path_2]
-        arma::Cube<dtype> &coeff_re,                                // Output: Channel coefficients, real part, tensor of size [n_rx, n_tx, n_path_irs]
-        arma::Cube<dtype> &coeff_im,                                // Output: Channel coefficients, imaginary part, tensor of size [n_rx, n_tx, n_path_irs]
+        arma::Cube<std::complex<dtype>> &coeff,                     // Output: Channel coefficients, tensor of size [n_rx, n_tx, n_path_irs]
         arma::Cube<dtype> &delay,                                   // Output: Propagation delay in seconds, tensor of size [n_rx, n_tx, n_path_irs]
         arma::uword i_irs = 0,                                      // IRS codebook entry (= port number in the IRS array)
         double threshold_dB = -140.0,                               // Threshold in dB relative to path gain below which paths are discarded from the output
@@ -725,8 +703,7 @@ namespace quadriga_lib
         const arma::Col<dtype> &path_gain,      // Path gain (linear scale), vector of length [n_path]
         const arma::Col<dtype> &path_length,    // Absolute path length from TX to RX phase center, vector of length [n_path]
         const arma::Mat<dtype> &polmat,         // Polarization transfer matrix, matrix of size [8, n_path]
-        arma::Cube<dtype> &coeff_re,            // Output: Channel coefficients, real part, tensor of size [n_rx, n_tx, n_path(+1)]
-        arma::Cube<dtype> &coeff_im,            // Output: Channel coefficients, imaginary part, tensor of size [n_rx, n_tx, n_path(+1)]
+        arma::Cube<std::complex<dtype>> &coeff, // Output: Channel coefficients, tensor of size [n_rx, n_tx, n_path(+1)]
         arma::Cube<dtype> &delay,               // Output: Propagation delay in seconds, tensor of size [n_rx, n_tx, n_path(+1)]
         double center_freq = 0.0,               // Center frequency in [Hz]; 0: coefficients at f = 0 (delay phase 1)
         bool use_absolute_delays = false,       // Option: If true, the LOS delay is included for all paths
@@ -738,7 +715,6 @@ namespace quadriga_lib
     // - Calls get_channels_planar for each snapshot, snapshots in parallel (OpenMP)
     // - Positions and orientations have one column per snapshot, or one column for all snapshots
     // - Output vectors get n_snap entries; entries that already have the output size are written in place
-    // - The optional complex output is computed one snapshot per thread at a time (no split copy of all snapshots)
     template <typename dtype>
     void get_channels_planar(
         const arrayant<dtype> &tx_array,                               // Transmit antenna array with 'n_tx' elements (= ports after the port weights)
@@ -754,14 +730,12 @@ namespace quadriga_lib
         const std::vector<arma::Col<dtype>> &path_gain,                // Path gain (linear scale), vector (n_snap) of vectors [n_path]
         const std::vector<arma::Col<dtype>> &path_length,              // Absolute path length from TX to RX phase center, vector (n_snap) of vectors [n_path]
         const std::vector<arma::Mat<dtype>> &polmat,                   // Polarization transfer matrix, vector (n_snap) of matrices [8, n_path]
-        std::vector<arma::Cube<dtype>> &coeff_re,                      // Output: Channel coefficients, real part, vector (n_snap) of tensors [n_rx, n_tx, n_path(+1)]
-        std::vector<arma::Cube<dtype>> &coeff_im,                      // Output: Channel coefficients, imaginary part, vector (n_snap) of tensors [n_rx, n_tx, n_path(+1)]
+        std::vector<arma::Cube<std::complex<dtype>>> &coeff,           // Output: Channel coefficients, vector (n_snap) of tensors [n_rx, n_tx, n_path(+1)]
         std::vector<arma::Cube<dtype>> &delay,                         // Output: Propagation delay in seconds, vector (n_snap) of tensors [n_rx, n_tx, n_path(+1)]
         double center_freq = 0.0,                                      // Center frequency in [Hz]; 0: coefficients at f = 0 (delay phase 1)
         bool use_absolute_delays = false,                              // Option: If true, the LOS delay is included for all paths
         bool add_fake_los_path = false,                                // Option: Add one path, slot 0 = LOS path (zero power if none was present)
         std::vector<arma::Col<dtype>> *rx_Doppler = nullptr,           // Optional output: Doppler weights for moving RX, vector (n_snap) of vectors [n_path(+1)]
-        std::vector<arma::Cube<std::complex<dtype>>> *coeff = nullptr, // Optional output: complex coeff_re / coeff_im (then left empty)
         int use_kernel = 0);                                           // Kernel of the antenna interpolation: 0 = auto (GENERIC), 1 = GENERIC, 2 = AVX2
 
     // Channel generation function for IEEE TGn, TGac, TGax and TGah indoor channel models

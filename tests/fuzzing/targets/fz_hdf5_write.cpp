@@ -93,7 +93,10 @@ static void run(fz::input &in)
     {
         const arma::uword n_path = in.size(4);
         if (mask & 2)
-            c.coeff_re.push_back(in.cube<T>(n_rx, n_tx, n_path)), c.coeff_im.push_back(in.cube<T>(sz(n_rx), sz(n_tx), sz(n_path)));
+        {
+            const arma::Cube<T> re = in.cube<T>(n_rx, n_tx, n_path), im = in.cube<T>(n_rx, n_tx, n_path);
+            c.coeff.emplace_back(re, im);
+        }
         if (mask & 4)
             c.delay.push_back(in.ConsumeBool() ? in.cube<T>(1, 1, sz(n_path)) : in.cube<T>(sz(n_rx), sz(n_tx), sz(n_path)));
         if (mask & 8)
@@ -124,7 +127,7 @@ static void run(fz::input &in)
         switch (in.ConsumeIntegralInRange<int>(0, 3))
         {
         case 0:
-            c.coeff_im.resize(n);
+            c.coeff.resize(n);
             break;
         case 1:
             c.delay.resize(n);

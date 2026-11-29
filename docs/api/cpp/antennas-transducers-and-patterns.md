@@ -641,10 +641,8 @@ void quadriga_lib::interpolate_pattern(
     const arrayant<dtype> &ant,
     const arma::Mat<dtype> &azimuth,
     const arma::Mat<dtype> &elevation,
-    arma::Mat<dtype> &V_re,
-    arma::Mat<dtype> &V_im,
-    arma::Mat<dtype> &H_re,
-    arma::Mat<dtype> &H_im,
+    arma::Mat<std::complex<dtype>> &V,
+    arma::Mat<std::complex<dtype>> &H,
     const uint_list &i_element = {},
     const arma::Cube<dtype> &orientation = arma::Cube<dtype>(),
     const arma::Mat<dtype> &element_pos = arma::Mat<dtype>(),
@@ -652,24 +650,18 @@ void quadriga_lib::interpolate_pattern(
     arma::Mat<dtype> *azimuth_loc = nullptr,
     arma::Mat<dtype> *elevation_loc = nullptr,
     arma::Mat<dtype> *gamma = nullptr,
-    arma::Mat<std::complex<dtype>> *V = nullptr,
-    arma::Mat<std::complex<dtype>> *H = nullptr,
     int use_kernel = 0);
 
 void quadriga_lib::interpolate_pattern(
     const std::vector<arrayant<dtype>> &arrayant_vec,
     const arma::Mat<dtype> &azimuth,
     const arma::Mat<dtype> &elevation,
-    arma::Cube<dtype> &V_re,
-    arma::Cube<dtype> &V_im,
-    arma::Cube<dtype> &H_re,
-    arma::Cube<dtype> &H_im,
+    arma::Cube<std::complex<dtype>> &V,
+    arma::Cube<std::complex<dtype>> &H,
     const double_list &freq_new = {},
     const uint_list &i_element = {},
     const arma::Cube<dtype> &orientation = arma::Cube<dtype>(),
     const arma::Mat<dtype> &element_pos = arma::Mat<dtype>(),
-    arma::Cube<std::complex<dtype>> *V = nullptr,
-    arma::Cube<std::complex<dtype>> *H = nullptr,
     int use_kernel = 0);
 ```
 
@@ -691,34 +683,30 @@ void quadriga_lib::interpolate_pattern(
   `i_element` of `ant.element_pos`, zeros if that is empty; vector form: checked for its size only, since no output
   depends on the positions; `[3, n_out]`
 - **`use_kernel`** *(optional)* — Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2 (throws if unavailable or if the pattern has
-  more than `INT_MAX` samples); other values throw
+  more than `INT_MAX / 2` samples); other values throw
 
 ### Outputs:
-- **`V_re`** / **`V_im`** — e-theta (vertical) field, real / imaginary part; `[n_out, n_ang]`, vector form
-  `[n_out, n_ang, n_freq]`
-- **`H_re`** / **`H_im`** — e-phi (horizontal) field, real / imaginary part; `[n_out, n_ang]`, vector form
-  `[n_out, n_ang, n_freq]`
+- **`V`** — e-theta (vertical) field; `[n_out, n_ang]`, vector form `[n_out, n_ang, n_freq]`
+- **`H`** — e-phi (horizontal) field; `[n_out, n_ang]`, vector form `[n_out, n_ang, n_freq]`
 - **`dist`** *(optional)* — Distance of each element from the wavefront plane through the origin of the array; negative
   for elements closer to the source; `[n_out, n_ang]` (single form only)
 - **`azimuth_loc`** / **`elevation_loc`** *(optional)* — Azimuth and elevation in the local antenna frame;
   `[n_out, n_ang]` (single form only)
 - **`gamma`** *(optional)* — Polarization rotation angle from the global to the local frame; `[n_out, n_ang]` (single
   form only)
-- **`V`** / **`H`** *(optional)* — e-theta / e-phi field as complex values, replacing `V_re`, `V_im` / `H_re`, `H_im`
-  (then left empty); `[n_out, n_ang]`, vector form `[n_out, n_ang, n_freq]`
 
 ### Example:
 ```cpp
 auto ant = quadriga_lib::generate_antenna<double>("custom");
 arma::mat azimuth = {0.0, 0.5 * arma::datum::pi, -0.5 * arma::datum::pi, arma::datum::pi};
 arma::mat elevation(1, azimuth.n_elem, arma::fill::zeros);
-arma::mat V_re, V_im, H_re, H_im;
-quadriga_lib::interpolate_pattern(ant, azimuth, elevation, V_re, V_im, H_re, H_im);
+arma::cx_mat V, H;
+quadriga_lib::interpolate_pattern(ant, azimuth, elevation, V, H);
 
 auto speaker = quadriga_lib::join_arrays(woofer, tweeter); // Vectors from generate_speaker
 arma::vec freq = {250.0, 1500.0, 8000.0};
-arma::cube Vf_re, Vf_im, Hf_re, Hf_im;
-quadriga_lib::interpolate_pattern(speaker, azimuth, elevation, Vf_re, Vf_im, Hf_re, Hf_im, freq);
+arma::cx_cube Vf, Hf;
+quadriga_lib::interpolate_pattern(speaker, azimuth, elevation, Vf, Hf, freq);
 ```
 
 ### Notes:

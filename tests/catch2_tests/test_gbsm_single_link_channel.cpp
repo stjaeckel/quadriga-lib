@@ -25,6 +25,7 @@
 #include "quadriga_gbsm.hpp"
 #include "qd_test_diag.hpp"
 #include "qd_test_rays.hpp"
+#include "qd_test_complex.hpp"
 
 #include <algorithm>
 #include <any>
@@ -126,18 +127,20 @@ namespace
             s.ang = arma::join_rows(arma::join_rows(aod.elem(sel), eod.elem(sel)),
                                     arma::join_rows(aoa.elem(sel), eoa.elem(sel)));
             const double fc = r.center_freq(f);
+            arma::cx_cube cc;
             if (a.drift())
             {
                 s.fbs = fbs.cols(sel), s.lbs = lbs.cols(sel);
                 quadriga_lib::get_channels_spherical<double>(*a.tx, *a.rx, T, To, R, Ro, s.fbs, s.lbs, s.gain, s.len, s.M,
-                                                             s.cr, s.ci, s.dl, fc, a.abs);
+                                                             cc, s.dl, fc, a.abs);
             }
             else
             {
                 const arma::vec a0 = s.ang.col(0), a1 = s.ang.col(1), a2 = s.ang.col(2), a3 = s.ang.col(3);
                 quadriga_lib::get_channels_planar<double>(*a.tx, *a.rx, r.tx_pos, To, r.rx_pos, Ro, a0, a1, a2, a3, s.gain,
-                                                          s.len, s.M, s.cr, s.ci, s.dl, fc, a.abs);
+                                                          s.len, s.M, cc, s.dl, fc, a.abs);
             }
+            s.cr = arma::real(cc), s.ci = arma::imag(cc);
             out.push_back(s);
         }
         return out;
@@ -220,7 +223,7 @@ namespace
         for (arma::uword t = 0; t < e.size(); ++t)
         {
             INFO("snapshot " << t);
-            const double dc = cdiff(c.coeff_re[t], c.coeff_im[t], e[t].cr, e[t].ci), dd = rdiff(c.delay[t], e[t].dl);
+            const double dc = cdiff(qd_re(c.coeff[t]), qd_im(c.coeff[t]), e[t].cr, e[t].ci), dd = rdiff(c.delay[t], e[t].dl);
             QD_DIAG("%d,%.2e,%.2e\n", (int)t, dc, dd);
             CHECK(dc <= 1e-12);
             CHECK(dd <= 1e-12);
@@ -249,7 +252,7 @@ namespace
         {
             INFO("snapshot " << t);
             const tap_t x = ref_taps(*a.r, a.i_freq, e[t]);
-            const double dc = cdiff(c.coeff_re[t], c.coeff_im[t], x.cr, x.ci), dd = rdiff(c.delay[t], x.dl);
+            const double dc = cdiff(qd_re(c.coeff[t]), qd_im(c.coeff[t]), x.cr, x.ci), dd = rdiff(c.delay[t], x.dl);
             QD_DIAG("%d,%.2e,%.2e\n", (int)t, dc, dd);
             CHECK(dc <= 1e-12);
             CHECK(dd <= 1e-12);
@@ -365,7 +368,7 @@ TEST_CASE("gbsm_single_link_channel - taps sum the rays per tap with power-weigh
         {
             CHECK(c.delay[0].slice(q).is_finite());
             CHECK(rdiff(arma::mat(c.delay[0].slice(q)), arma::mat(e[0].dl.slice(q))) <= 1e-12);
-            CHECK(arma::abs(c.coeff_re[0].slice(q)).max() == 0.0);
+            CHECK(arma::abs(qd_re(c.coeff[0]).slice(q)).max() == 0.0);
         }
     }
     SECTION("oxygen: the weights are the ray powers, not the path gains")
@@ -403,7 +406,7 @@ TEST_CASE("gbsm_single_link_channel - taps of data from paths use the default ta
     const chan_t cr = a.run();
     REQUIRE(cr.n_snap() == 2);
     for (arma::uword t = 0; t < 2; ++t)
-        CHECK(cdiff(c.coeff_re[t], c.coeff_im[t], cr.coeff_re[t], cr.coeff_im[t]) == 0.0);
+        CHECK(cdiff(qd_re(c.coeff[t]), qd_im(c.coeff[t]), qd_re(cr.coeff[t]), qd_im(cr.coeff[t])) == 0.0);
     check_rays(cr, a, ref(a));
 }
 
@@ -484,7 +487,7 @@ TEST_CASE("gbsm_single_link_channel - n_ray = 0 and a single kept ray")
             a.mob = mob, a.out = out, a.R = arma::mat{{120.0, 45.0, 1.5}, {120.1, 45.0, 1.5}}.t();
             const chan_t c = a.run();
             REQUIRE(c.n_snap() == 2);
-            CHECK(arma::size(c.coeff_re[1]) == arma::size(2, 8, 0));
+            CHECK(arma::size(qd_re(c.coeff[1])) == arma::size(2, 8, 0));
             CHECK(arma::size(c.delay[1]) == arma::size(2, 8, 0));
             CHECK(par<arma::u32_vec>(c, "tap").n_elem == 0);
             CHECK(c.is_valid().empty());
@@ -493,8 +496,8 @@ TEST_CASE("gbsm_single_link_channel - n_ray = 0 and a single kept ray")
             const chan_t d = a.run();
             const std::vector<snap_t> e = ref(a);
             REQUIRE(e[0].ind.n_elem == 1);
-            CHECK(d.coeff_re[1].n_slices == 1);
-            CHECK(cdiff(d.coeff_re[1], d.coeff_im[1], e[1].cr, e[1].ci) <= 1e-12);
+            CHECK(d.coeff[1].n_slices == 1);
+            CHECK(cdiff(qd_re(d.coeff[1]), qd_im(d.coeff[1]), e[1].cr, e[1].ci) <= 1e-12);
             CHECK(rdiff(d.delay[1], e[1].dl) <= 1e-12);
         }
 }
@@ -512,7 +515,7 @@ TEST_CASE("gbsm_single_link_channel - LOS and GR taps are always present and tap
         const chan_t c = a.run();
         REQUIRE(c.n_snap() == 1);
         CHECK(arma::all(par<arma::u32_vec>(c, "tap") == arma::u32_vec{0, 3, 9, 11, 15, 20}));
-        CHECK((c.coeff_re[0](0, 0, 0) == 0.0 && c.coeff_im[0](0, 0, 1) == 0.0));
+        CHECK((c.coeff[0](0, 0, 0).real() == 0.0 && c.coeff[0](0, 0, 1).imag() == 0.0));
         check_taps(c, a, ref(a));
     }
     SECTION("TR LOS: the LOS tap and a tap of zero excess delay")
@@ -764,15 +767,15 @@ TEST_CASE("gbsm_single_link_channel - the QRT route equals the direct route in d
         quadriga_lib::gbsm_rays_from_paths(cf, T, R, fbs, lbs, pg, pl, M, q, "quadriga", n_interact, tap, r.gr_eps_re,
                                            r.gr_eps_im);
         const chan_t cq = quadriga_lib::gbsm_single_link_channel(a2, a2, q, arma::vec{0.0}, "drift", "rays");
-        REQUIRE(cq.coeff_re[0].n_slices == e[t].ind.n_elem);
+        REQUIRE(cq.coeff[0].n_slices == e[t].ind.n_elem);
         for (arma::uword p = 0; p < e[t].ind.n_elem; ++p)
         {
             INFO("path " << p);
             const arma::vec F = e[t].fbs.col(p), L = e[t].lbs.col(p), Tt = r.tx_pos, Rt = a.R.col(t);
             const double dL = 1e-7 * (arma::accu(arma::abs(Tt)) + arma::accu(arma::abs(F)) +
                                       arma::accu(arma::abs(L)) + arma::accu(arma::abs(Rt)));
-            const arma::cx_mat cx_d(cd.coeff_re[t].slice(p), cd.coeff_im[t].slice(p));
-            const arma::cx_mat cx_q(cq.coeff_re[0].slice(p), cq.coeff_im[0].slice(p));
+            const arma::cx_mat cx_d(qd_re(cd.coeff[t]).slice(p), qd_im(cd.coeff[t]).slice(p));
+            const arma::cx_mat cx_q(qd_re(cq.coeff[0]).slice(p), qd_im(cq.coeff[0]).slice(p));
             CHECK(arma::all(arma::vectorise(arma::abs(cx_q - cx_d) <= (k * dL + 1e-6) * arma::abs(cx_d))));
             CHECK(std::abs(cq.path_length[0](p) - cd.path_length[t](p)) <= dL);
             CHECK(arma::abs(cq.delay[0].slice(p) - cd.delay[t].slice(p)).max() <= dL / c0);
@@ -806,8 +809,8 @@ TEST_CASE("gbsm_single_link_channel - results do not depend on the thread count"
             const chan_t cn = a.run();
             REQUIRE((c1.n_snap() == n_snap && cn.n_snap() == n_snap));
             for (arma::uword t = 0; t < n_snap; ++t)
-                CHECK((arma::approx_equal(c1.coeff_re[t], cn.coeff_re[t], "absdiff", 0.0) &&
-                       arma::approx_equal(c1.coeff_im[t], cn.coeff_im[t], "absdiff", 0.0) &&
+                CHECK((arma::approx_equal(qd_re(c1.coeff[t]), qd_re(cn.coeff[t]), "absdiff", 0.0) &&
+                       arma::approx_equal(qd_im(c1.coeff[t]), qd_im(cn.coeff[t]), "absdiff", 0.0) &&
                        arma::approx_equal(c1.delay[t], cn.delay[t], "absdiff", 0.0)));
         }
 #endif
@@ -924,7 +927,7 @@ TEST_CASE("gbsm_single_link_channel - a positive tilt points down (3GPP TR 38.90
     {
         a.To = arma::vec{0.0, tilt, h};
         const chan_t c = a.run();
-        return arma::accu(c.coeff_re[0] % c.coeff_re[0] + c.coeff_im[0] % c.coeff_im[0]);
+        return arma::accu(qd_re(c.coeff[0]) % qd_re(c.coeff[0]) + qd_im(c.coeff[0]) % qd_im(c.coeff[0]));
     };
     CHECK(power(e) > 10.0 * power(-e));
 }
@@ -943,10 +946,10 @@ TEST_CASE("gbsm_single_link_channel - ray-data positions as [1, 3]")
         INFO("mobility " << mob);
         a.mob = b.mob = mob;
         const chan_t ca = a.run(), cb = b.run();
-        REQUIRE(ca.coeff_re.size() == cb.coeff_re.size());
-        for (size_t t = 0; t < ca.coeff_re.size(); ++t)
+        REQUIRE(ca.coeff.size() == cb.coeff.size());
+        for (size_t t = 0; t < ca.coeff.size(); ++t)
         {
-            CHECK(arma::approx_equal(ca.coeff_re[t], cb.coeff_re[t], "absdiff", 0.0));
+            CHECK(arma::approx_equal(qd_re(ca.coeff[t]), qd_re(cb.coeff[t]), "absdiff", 0.0));
             CHECK(arma::approx_equal(ca.delay[t], cb.delay[t], "absdiff", 0.0));
         }
         CHECK(arma::approx_equal(ca.tx_pos, cb.tx_pos, "absdiff", 0.0));
@@ -968,8 +971,8 @@ TEST_CASE("gbsm_single_link_channel - [1, 3] positions and orientations equal th
         const chan_t c = quadriga_lib::gbsm_single_link_channel(tx, omni, r, lg, mob, "rays", 0, T, R, To, Ro);
         const chan_t d = quadriga_lib::gbsm_single_link_channel(tx, omni, r, lg, mob, "rays", 0, Tr, Rr, Tor, Ror);
         REQUIRE((c.n_snap() == 1 && d.n_snap() == 1));
-        CHECK(arma::approx_equal(c.coeff_re[0], d.coeff_re[0], "absdiff", 0.0));
-        CHECK(arma::approx_equal(c.coeff_im[0], d.coeff_im[0], "absdiff", 0.0));
+        CHECK(arma::approx_equal(qd_re(c.coeff[0]), qd_re(d.coeff[0]), "absdiff", 0.0));
+        CHECK(arma::approx_equal(qd_im(c.coeff[0]), qd_im(d.coeff[0]), "absdiff", 0.0));
         CHECK(arma::approx_equal(c.delay[0], d.delay[0], "absdiff", 0.0));
         CHECK((arma::approx_equal(d.tx_pos, T, "absdiff", 0.0) && arma::approx_equal(d.rx_pos, R, "absdiff", 0.0)));
         CHECK((arma::approx_equal(d.tx_orientation, To, "absdiff", 0.0) &&
@@ -994,8 +997,8 @@ TEST_CASE("gbsm_single_link_channel - an empty position or orientation counts as
             REQUIRE(c.n_snap() == d.n_snap());
             for (arma::uword t = 0; t < c.n_snap(); ++t)
             {
-                CHECK(arma::approx_equal(c.coeff_re[t], d.coeff_re[t], "absdiff", 0.0));
-                CHECK(arma::approx_equal(c.coeff_im[t], d.coeff_im[t], "absdiff", 0.0));
+                CHECK(arma::approx_equal(qd_re(c.coeff[t]), qd_re(d.coeff[t]), "absdiff", 0.0));
+                CHECK(arma::approx_equal(qd_im(c.coeff[t]), qd_im(d.coeff[t]), "absdiff", 0.0));
                 CHECK(arma::approx_equal(c.delay[t], d.delay[t], "absdiff", 0.0));
             }
             CHECK((arma::approx_equal(c.tx_pos, d.tx_pos, "absdiff", 0.0) &&

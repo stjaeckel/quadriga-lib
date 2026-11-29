@@ -76,7 +76,8 @@ TEST_CASE("Channel - Effective Path Gain")
     CHECK(std::abs(0.2 * arma::sum(q2) - p.at(1)) < 1e-12 * p.at(1)); // Relative: sums of random powers
 
     // Coefficients from get_channels_planar: the same gain without polmat and path_length
-    arma::Cube<double> coeff_re, coeff_im, delay;
+    arma::Cube<std::complex<double>> coeff;
+    arma::Cube<double> delay;
     auto ant = quadriga_lib::generate_antenna<double>("xpol", 1.0);
 
     l = {0.0}; // Angles
@@ -85,10 +86,9 @@ TEST_CASE("Channel - Effective Path Gain")
                                       {c.rx_pos(0, 0), c.rx_pos(1, 0), c.rx_pos(2, 0)},
                                       {0.0, 0.0, 0.0}, l, l, l, l,
                                       c.path_gain[0], c.path_length[0], c.polmat[0],
-                                      coeff_re, coeff_im, delay);
+                                      coeff, delay);
 
-    c.coeff_re.push_back(coeff_re);
-    c.coeff_im.push_back(coeff_im);
+    c.coeff.push_back(coeff);
     c.delay.push_back(delay);
 
     l = {0.1}; // Angles
@@ -97,10 +97,9 @@ TEST_CASE("Channel - Effective Path Gain")
                                       {c.rx_pos(0, 1), c.rx_pos(1,1), c.rx_pos(2, 1)},
                                       {0.0, 0.0, 0.0}, l, l, l, l,
                                       c.path_gain[1], c.path_length[1], c.polmat[1],
-                                      coeff_re, coeff_im, delay);
+                                      coeff, delay);
 
-    c.coeff_re.push_back(coeff_re);
-    c.coeff_im.push_back(coeff_im);
+    c.coeff.push_back(coeff);
     c.delay.push_back(delay);
 
     c.polmat.clear();
@@ -122,8 +121,7 @@ TEST_CASE("Channel - Interaction count sum does not wrap at 32 bits")
     quadriga_lib::channel<double> c;
     c.rx_pos = arma::mat(3, 1, arma::fill::zeros);
     c.tx_pos = arma::mat(3, 1, arma::fill::ones);
-    c.coeff_re.push_back(arma::cube(1, 1, 2, arma::fill::ones));
-    c.coeff_im.push_back(arma::cube(1, 1, 2, arma::fill::zeros));
+    c.coeff.push_back(arma::cx_cube(arma::cube(1, 1, 2, arma::fill::ones), arma::cube(1, 1, 2, arma::fill::zeros)));
     c.delay.push_back(arma::cube(1, 1, 2, arma::fill::zeros));
     c.n_interact.push_back(arma::u32_vec{1u, 5u});
     c.interact_coord.push_back(coord_6);

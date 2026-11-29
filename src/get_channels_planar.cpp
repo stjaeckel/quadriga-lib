@@ -50,8 +50,7 @@ void quadriga_lib::get_channels_planar(
     const arma::Col<dtype> &path_gain,
     const arma::Col<dtype> &path_length,
     const arma::Mat<dtype> &polmat,
-    arma::Cube<dtype> &coeff_re,
-    arma::Cube<dtype> &coeff_im,
+    arma::Cube<std::complex<dtype>> &coeff,
     arma::Cube<dtype> &delay,
     double center_freq = 0.0,
     bool use_absolute_delays = false,
@@ -73,14 +72,12 @@ void quadriga_lib::get_channels_planar(
     const std::vector<arma::Col<dtype>> &path_gain,
     const std::vector<arma::Col<dtype>> &path_length,
     const std::vector<arma::Mat<dtype>> &polmat,
-    std::vector<arma::Cube<dtype>> &coeff_re,
-    std::vector<arma::Cube<dtype>> &coeff_im,
+    std::vector<arma::Cube<std::complex<dtype>>> &coeff,
     std::vector<arma::Cube<dtype>> &delay,
     double center_freq = 0.0,
     bool use_absolute_delays = false,
     bool add_fake_los_path = false,
     std::vector<arma::Col<dtype>> *rx_Doppler = nullptr,
-    std::vector<arma::Cube<std::complex<dtype>>> *coeff = nullptr,
     int use_kernel = 0);
 ```
 
@@ -105,13 +102,12 @@ void quadriga_lib::get_channels_planar(
   2 = AVX2 (single-precision arithmetic, also for `double`; throws if unavailable)
 
 ## Outputs:
-- **`coeff_re`** / **`coeff_im`** — Real and imaginary part of the coefficients; `[n_rx, n_tx, n_out]` with
+- **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_out]` with
   `n_out = n_path`, or `n_path + 1` with `add_fake_los_path`
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_out]`
 - **`rx_Doppler`** *(optional)* — Doppler weight of each path for an Rx moving along its local x-axis: the cosine of the
   angle between this axis and the arrival direction; the Doppler shift at the speed $v$ is $v f_c / c$ times this
   weight, positive when the Rx moves toward the incoming path; `[n_out]`
-- **`coeff`** *(optional)* — Vector form: complex coefficients, replacing `coeff_re` / `coeff_im` (then left empty)
 
 ## Notes:
 - **LOS path** (only with `add_fake_los_path`): the strongest path whose `path_length` is within 0.1 mm of the Tx-Rx
@@ -140,7 +136,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
                                        const arma::Mat<dtype> &rx_pos, const arma::Mat<dtype> &rx_orientation,
                                        const arma::Col<dtype> &aod, const arma::Col<dtype> &eod, const arma::Col<dtype> &aoa, const arma::Col<dtype> &eoa,
                                        const arma::Col<dtype> &path_gain, const arma::Col<dtype> &path_length, const arma::Mat<dtype> &polmat,
-                                       arma::Cube<dtype> &coeff_re, arma::Cube<dtype> &coeff_im, arma::Cube<dtype> &delay,
+                                       arma::Cube<std::complex<dtype>> &coeff, arma::Cube<dtype> &delay,
                                        double center_freq_in, bool use_absolute_delays, bool add_fake_los_path,
                                        arma::Col<dtype> *rx_Doppler, int use_kernel)
 {
@@ -164,10 +160,11 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     const int kernel = qd_interpolate_pattern_kernel(use_kernel, std::max(tx_array.e_theta.n_elem, rx_array.e_theta.n_elem));
 
     qd_check_alias(rx_Doppler, "rx_Doppler", &aod, &eod, &aoa, &eoa, &path_gain, &path_length, &polmat);
-    qd_check_alias_list({&coeff_re, &coeff_im, &delay}, {"coeff_re", "coeff_im", "delay"},
+    qd_check_alias_outputs(&coeff, "coeff", &delay, "delay");
+    qd_check_alias(&coeff, "coeff", &aod, &eod, &aoa, &eoa, &path_gain, &path_length, &polmat);
+    qd_check_alias_list({&delay}, {"delay"},
                         &aod, &eod, &aoa, &eoa, &path_gain, &path_length, &polmat);
-    qd_check_alias_outputs(&coeff_re, "coeff_re", rx_Doppler, "rx_Doppler");
-    qd_check_alias_outputs(&coeff_im, "coeff_im", rx_Doppler, "rx_Doppler");
+    qd_check_alias_outputs(&coeff, "coeff", rx_Doppler, "rx_Doppler");
     qd_check_alias_outputs(&delay, "delay", rx_Doppler, "rx_Doppler");
 
     // 0 paths with add_fake_los_path: the output holds only the zero-power LOS path. Its slot does not depend on the
@@ -184,20 +181,21 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
         arma::Mat<dtype> M_d(8, 1, arma::fill::zeros);
         M_d.at(0) = one, M_d.at(6) = -one;
 
-        arma::Cube<dtype> cr, ci, dl;
+        arma::Cube<std::complex<dtype>> c;
+        arma::Cube<dtype> dl;
         arma::Col<dtype> doppler;
         quadriga_lib::get_channels_planar<dtype>(tx_array, rx_array, tx_pos, tx_orientation, rx_pos, rx_orientation,
                                                  aod_d, eod_d, aoa_d, eoa_d, gain_d, length_d, M_d,
-                                                 cr, ci, dl, center_freq, use_absolute_delays, true,
+                                                 c, dl, center_freq, use_absolute_delays, true,
                                                  rx_Doppler == nullptr ? nullptr : &doppler, kernel);
 
         // Copy slot 0 to the outputs
-        auto copy_slot = [](const arma::Cube<dtype> &src, arma::Cube<dtype> &dst)
+        auto copy_slot = [](const auto &src, auto &dst)
         {
             dst.set_size(src.n_rows, src.n_cols, 1ULL);
-            std::memcpy(dst.memptr(), src.memptr(), src.n_rows * src.n_cols * sizeof(dtype));
+            std::memcpy((void *)dst.memptr(), src.memptr(), src.n_rows * src.n_cols * sizeof(src[0]));
         };
-        copy_slot(cr, coeff_re), copy_slot(ci, coeff_im), copy_slot(dl, delay);
+        copy_slot(c, coeff), copy_slot(dl, delay);
         if (rx_Doppler != nullptr)
         {
             rx_Doppler->set_size(1ULL);
@@ -223,8 +221,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
         throw std::invalid_argument("Input 'polmat' must have 8 rows.");
 
     // Set the output size
-    coeff_re.set_size(n_rx_ports, n_tx_ports, n_out);
-    coeff_im.set_size(n_rx_ports, n_tx_ports, n_out);
+    coeff.set_size(n_rx_ports, n_tx_ports, n_out);
     delay.set_size(n_rx_ports, n_tx_ports, n_out);
 
     // 0 paths without add_fake_los_path: empty outputs of size [n_rx_ports, n_tx_ports, 0]
@@ -236,18 +233,17 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     }
 
     // Map output memory to internal representation
-    arma::Cube<dtype> CR, CI, DL;
+    arma::Cube<std::complex<dtype>> C;
+    arma::Cube<dtype> DL;
 
     bool different_output_size = n_tx != n_tx_ports || n_rx != n_rx_ports;
     if (different_output_size) // Temporary internal data storage
     {
-        CR.set_size(n_rx, n_tx, n_out);
-        CI.set_size(n_rx, n_tx, n_out);
+        C.set_size(n_rx, n_tx, n_out);
         DL.set_size(n_rx, n_tx, n_out);
     }
 
-    dtype *p_coeff_re = different_output_size ? CR.memptr() : coeff_re.memptr();
-    dtype *p_coeff_im = different_output_size ? CI.memptr() : coeff_im.memptr();
+    std::complex<dtype> *p_coeff = different_output_size ? C.memptr() : coeff.memptr();
     dtype *p_delays = different_output_size ? DL.memptr() : delay.memptr();
 
     // Antenna interpolation requires matrix of size [1, n_ang], 1 angle per path
@@ -352,8 +348,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
                 dtype phase = wave_number * std::fmod(dl, wavelength);
                 dtype cp = std::cos(phase), sp = std::sin(phase);
 
-                p_coeff_re[O + R] = (re * cp + im * sp) * path_amplitude;
-                p_coeff_im[O + R] = (-re * sp + im * cp) * path_amplitude;
+                p_coeff[O + R] = std::complex<dtype>((re * cp + im * sp) * path_amplitude, (-re * sp + im * cp) * path_amplitude);
 
                 dl = use_absolute_delays ? dl : dl - dist_rx_tx;
                 p_delays[O + R] = dl * rC;
@@ -364,12 +359,10 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     if (add_fake_los_path && true_los_path != 0ULL)
     {
         // Coefficients
-        dtype *ptrR = different_output_size ? CR.slice_memptr(true_los_path) : coeff_re.slice_memptr(true_los_path);
-        dtype *ptrI = different_output_size ? CI.slice_memptr(true_los_path) : coeff_im.slice_memptr(true_los_path);
-        std::memcpy(p_coeff_re, ptrR, n_links * sizeof(dtype));
-        std::memcpy(p_coeff_im, ptrI, n_links * sizeof(dtype));
+        std::complex<dtype> *ptr = different_output_size ? C.slice_memptr(true_los_path) : coeff.slice_memptr(true_los_path);
+        std::memcpy((void *)p_coeff, ptr, n_links * sizeof(std::complex<dtype>));
         for (arma::uword i = 0ULL; i < n_links; ++i)
-            ptrR[i] = zero, ptrI[i] = zero;
+            ptr[i] = std::complex<dtype>(zero, zero);
 
         // Delays
         dtype *ptrD = different_output_size ? DL.slice_memptr(true_los_path) : delay.slice_memptr(true_los_path);
@@ -387,22 +380,19 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     if (rx_array.port_weights.n_elem != 0ULL || tx_array.port_weights.n_elem != 0ULL)
     {
         // Port-weight powers abs(cpl)^2, each column (port) normalized to sum 1
-        arma::Mat<dtype> tx_pw_re, tx_pw_im, rx_pw_re, rx_pw_im;
-        qd_port_weights_split(tx_array.port_weights, tx_pw_re, tx_pw_im);
-        qd_port_weights_split(rx_array.port_weights, rx_pw_re, rx_pw_im);
-        std::vector<dtype> rx_cpl(n_rx * n_rx_ports), tx_cpl(n_tx * n_tx_ports), temp;
-        qd_power_mat(n_rx, n_rx_ports, rx_cpl.data(), true, rx_pw_re.memptr(), rx_pw_im.memptr());
-        qd_power_mat(n_tx, n_tx_ports, tx_cpl.data(), true, tx_pw_re.memptr(), tx_pw_im.memptr());
+        std::vector<dtype> rx_cpl(n_rx * n_rx_ports), tx_cpl(n_tx * n_tx_ports);
+        std::vector<std::complex<dtype>> temp;
+        qd_power_mat(n_rx, n_rx_ports, rx_cpl.data(), true, rx_array.port_weights.memptr());
+        qd_power_mat(n_tx, n_tx_ports, tx_cpl.data(), true, tx_array.port_weights.memptr());
 
         for (arma::uword j = 0ULL; j < n_out; ++j)
         {
             const arma::uword o = j * n_links; // Slice offset
-            qd_port_weights_apply_slot(rx_pw_re.memptr(), rx_pw_im.memptr(), tx_pw_re.memptr(), tx_pw_im.memptr(),
-                                   rx_cpl.data(), tx_cpl.data(), n_rx, n_rx_ports, n_tx, n_tx_ports,
-                                   &p_coeff_re[o], &p_coeff_im[o], &p_delays[o],
-                                   different_output_size ? coeff_re.slice_memptr(j) : &p_coeff_re[o],
-                                   different_output_size ? coeff_im.slice_memptr(j) : &p_coeff_im[o],
-                                   different_output_size ? delay.slice_memptr(j) : &p_delays[o], temp);
+            qd_port_weights_apply_slot(rx_array.port_weights.memptr(), tx_array.port_weights.memptr(),
+                                       rx_cpl.data(), tx_cpl.data(), n_rx, n_rx_ports, n_tx, n_tx_ports,
+                                       &p_coeff[o], &p_delays[o],
+                                       different_output_size ? coeff.slice_memptr(j) : &p_coeff[o],
+                                       different_output_size ? delay.slice_memptr(j) : &p_delays[o], temp);
         }
     }
 }
@@ -412,7 +402,7 @@ template void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<flo
                                                 const arma::Mat<float> &rx_pos, const arma::Mat<float> &rx_orientation,
                                                 const arma::Col<float> &aod, const arma::Col<float> &eod, const arma::Col<float> &aoa, const arma::Col<float> &eoa,
                                                 const arma::Col<float> &path_gain, const arma::Col<float> &path_length, const arma::Mat<float> &polmat,
-                                                arma::Cube<float> &coeff_re, arma::Cube<float> &coeff_im, arma::Cube<float> &delay,
+                                                arma::Cube<std::complex<float>> &coeff, arma::Cube<float> &delay,
                                                 double center_freq, bool use_absolute_delays, bool add_fake_los_path,
                                                 arma::Col<float> *rx_Doppler, int use_kernel);
 
@@ -421,7 +411,7 @@ template void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dou
                                                 const arma::Mat<double> &rx_pos, const arma::Mat<double> &rx_orientation,
                                                 const arma::Col<double> &aod, const arma::Col<double> &eod, const arma::Col<double> &aoa, const arma::Col<double> &eoa,
                                                 const arma::Col<double> &path_gain, const arma::Col<double> &path_length, const arma::Mat<double> &polmat,
-                                                arma::Cube<double> &coeff_re, arma::Cube<double> &coeff_im, arma::Cube<double> &delay,
+                                                arma::Cube<std::complex<double>> &coeff, arma::Cube<double> &delay,
                                                 double center_freq, bool use_absolute_delays, bool add_fake_los_path,
                                                 arma::Col<double> *rx_Doppler, int use_kernel);
 
@@ -434,11 +424,11 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
                                        const std::vector<arma::Col<dtype>> &aoa, const std::vector<arma::Col<dtype>> &eoa,
                                        const std::vector<arma::Col<dtype>> &path_gain, const std::vector<arma::Col<dtype>> &path_length,
                                        const std::vector<arma::Mat<dtype>> &polmat,
-                                       std::vector<arma::Cube<dtype>> &coeff_re, std::vector<arma::Cube<dtype>> &coeff_im,
+                                       std::vector<arma::Cube<std::complex<dtype>>> &coeff,
                                        std::vector<arma::Cube<dtype>> &delay,
                                        double center_freq_in, bool use_absolute_delays, bool add_fake_los_path,
                                        std::vector<arma::Col<dtype>> *rx_Doppler,
-                                       std::vector<arma::Cube<std::complex<dtype>>> *coeff, int use_kernel)
+                                       int use_kernel)
 {
     if (!std::isfinite(center_freq_in) || center_freq_in < 0.0 || !std::isfinite((dtype)center_freq_in))
         throw std::invalid_argument("Input 'center_freq' must be finite and >= 0.");
@@ -457,14 +447,14 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     if (rx_Doppler != nullptr && rx_Doppler->size() != n_snap)
         rx_Doppler->resize(n_snap);
 
-    qd_channels_snapshot_loop<dtype>(n_snap, parallel, coeff_re, coeff_im, coeff,
-                                     [&](size_t s, arma::Cube<dtype> &cr, arma::Cube<dtype> &ci)
+    qd_channels_snapshot_loop<dtype>(n_snap, parallel, coeff,
+                                     [&](size_t s, arma::Cube<std::complex<dtype>> &c)
                                      {
                                          auto col = [s](const arma::Mat<dtype> &m)
                                          { return qd_channels_vec_col(m, s); };
                                          quadriga_lib::get_channels_planar<dtype>(tx_array, rx_array, col(tx_pos), col(tx_orientation), col(rx_pos), col(rx_orientation),
                                                                                   aod[s], eod[s], aoa[s], eoa[s], path_gain[s], path_length[s], polmat[s],
-                                                                                  cr, ci, delay[s], center_freq, use_absolute_delays, add_fake_los_path,
+                                                                                  c, delay[s], center_freq, use_absolute_delays, add_fake_los_path,
                                                                                   rx_Doppler ? &rx_Doppler->at(s) : nullptr, use_kernel);
                                      });
 }
@@ -476,11 +466,11 @@ template void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<flo
                                                 const std::vector<arma::Col<float>> &aoa, const std::vector<arma::Col<float>> &eoa,
                                                 const std::vector<arma::Col<float>> &path_gain, const std::vector<arma::Col<float>> &path_length,
                                                 const std::vector<arma::Mat<float>> &polmat,
-                                                std::vector<arma::Cube<float>> &coeff_re, std::vector<arma::Cube<float>> &coeff_im,
+                                                std::vector<arma::Cube<std::complex<float>>> &coeff,
                                                 std::vector<arma::Cube<float>> &delay,
                                                 double center_freq, bool use_absolute_delays, bool add_fake_los_path,
                                                 std::vector<arma::Col<float>> *rx_Doppler,
-                                                std::vector<arma::Cube<std::complex<float>>> *coeff, int use_kernel);
+                                                int use_kernel);
 
 template void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<double> &tx_array, const quadriga_lib::arrayant<double> &rx_array,
                                                 const arma::Mat<double> &tx_pos, const arma::Mat<double> &tx_orientation,
@@ -489,8 +479,8 @@ template void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dou
                                                 const std::vector<arma::Col<double>> &aoa, const std::vector<arma::Col<double>> &eoa,
                                                 const std::vector<arma::Col<double>> &path_gain, const std::vector<arma::Col<double>> &path_length,
                                                 const std::vector<arma::Mat<double>> &polmat,
-                                                std::vector<arma::Cube<double>> &coeff_re, std::vector<arma::Cube<double>> &coeff_im,
+                                                std::vector<arma::Cube<std::complex<double>>> &coeff,
                                                 std::vector<arma::Cube<double>> &delay,
                                                 double center_freq, bool use_absolute_delays, bool add_fake_los_path,
                                                 std::vector<arma::Col<double>> *rx_Doppler,
-                                                std::vector<arma::Cube<std::complex<double>>> *coeff, int use_kernel);
+                                                int use_kernel);

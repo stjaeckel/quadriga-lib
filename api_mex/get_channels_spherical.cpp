@@ -162,7 +162,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         // Outputs: cell arrays, the C++ function writes into the MATLAB memory of their entries (coeff: complex)
         const size_t n_snap = fbs_pos.size();
         std::vector<arma::cx_cube> coeff(n_snap);
-        std::vector<arma::cube> coeff_re, coeff_im, out[6]; // out[0] stays unused
+        std::vector<arma::cube> out[6]; // out[0] stays unused
         for (int k = 0; k < std::max(nlhs, 1); ++k)
         {
             plhs[k] = mxCreateCellMatrix((mwSize)n_snap, 1);
@@ -177,9 +177,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
         CALL_QD(quadriga_lib::get_channels_spherical<double>(ant_tx, ant_rx, tx_pos, tx_orientation, rx_pos, rx_orientation,
                                                              fbs_pos, lbs_pos, path_gain, path_length, polmat,
-                                                             coeff_re, coeff_im, out[1], center_freq, use_absolute_delays, add_fake_los_path,
+                                                             coeff, out[1], center_freq, use_absolute_delays, add_fake_los_path,
                                                              (nlhs > 2) ? &out[2] : nullptr, (nlhs > 3) ? &out[3] : nullptr,
-                                                             (nlhs > 4) ? &out[4] : nullptr, (nlhs > 5) ? &out[5] : nullptr, &coeff, use_kernel));
+                                                             (nlhs > 4) ? &out[4] : nullptr, (nlhs > 5) ? &out[5] : nullptr, use_kernel));
         return;
     }
 
@@ -195,9 +195,12 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     arma::uword n_path = add_fake_los_path ? fbs_pos.n_cols + 1 : fbs_pos.n_cols;
 
-    arma::cube coeff_re, coeff_im, delay, aod, eod, aoa, eoa;
+    // C++ writes into the MATLAB arrays (coeff: complex)
+    arma::cx_cube coeff;
+    arma::cube delay, aod, eod, aoa, eoa;
     arma::cube *p_aod = nullptr, *p_eod = nullptr, *p_aoa = nullptr, *p_eoa = nullptr;
 
+    plhs[0] = qd_mex_init_output(&coeff, n_ports_rx, n_ports_tx, n_path);
     if (nlhs > 1)
         plhs[1] = qd_mex_init_output(&delay, n_ports_rx, n_ports_tx, n_path);
     if (nlhs > 2)
@@ -213,10 +216,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     CALL_QD(quadriga_lib::get_channels_spherical<double>(ant_tx, ant_rx,
                                                          tx_pos, tx_orientation, rx_pos, rx_orientation,
                                                          fbs_pos, lbs_pos, path_gain, path_length, polmat,
-                                                         coeff_re, coeff_im, delay,
+                                                         coeff, delay,
                                                          center_freq, use_absolute_delays, add_fake_los_path,
                                                          p_aod, p_eod, p_aoa, p_eoa, use_kernel));
-
-    // The single-snapshot form has split outputs only: copy them into one complex array
-    plhs[0] = qd_mex_copy2matlab(&coeff_re, &coeff_im, true);
 }

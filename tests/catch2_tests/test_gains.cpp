@@ -299,21 +299,24 @@ TEST_CASE("Gains - Phase matches get_channels_spherical, EM mode")
 
             arma::vec pg = {gain(0)}, plen = {dist};
 
-            arma::cube crA, ciA, dlA, crB, ciB, dlB;
+            arma::cx_cube cxA, cxB;
+            arma::cube dlA, dlB;
 
             // A: phase supplied by the generator
             quadriga_lib::get_channels_spherical<double>(tx_ant, rx_ant,
                                                          {cs.T(0), cs.T(1), cs.T(2)}, {0.0, 0.0, 0.0},
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_plain,
-                                                         crA, ciA, dlA, freq, false, false);
+                                                         cxA, dlA, freq, false, false);
+            const arma::cube crA = arma::real(cxA), ciA = arma::imag(cxA);
 
             // B: phase already in M, generator phase disabled
             quadriga_lib::get_channels_spherical<double>(tx_ant, rx_ant,
                                                          {cs.T(0), cs.T(1), cs.T(2)}, {0.0, 0.0, 0.0},
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_phase,
-                                                         crB, ciB, dlB, 0.0, false, false);
+                                                         cxB, dlB, 0.0, false, false);
+            const arma::cube crB = arma::real(cxB), ciB = arma::imag(cxB);
 
             REQUIRE(crA.n_elem == crB.n_elem);
             CHECK(arma::abs(crA - crB).max() < 1e-10);
@@ -321,12 +324,14 @@ TEST_CASE("Gains - Phase matches get_channels_spherical, EM mode")
 
             // The phase is not trivially zero: with phase disabled and no phase in M the
             // coefficient would be real, so the imaginary part proves rotation happened.
-            arma::cube crC, ciC, dlC;
+            arma::cx_cube cxC;
+            arma::cube dlC;
             quadriga_lib::get_channels_spherical<double>(tx_ant, rx_ant,
                                                          {cs.T(0), cs.T(1), cs.T(2)}, {0.0, 0.0, 0.0},
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_plain,
-                                                         crC, ciC, dlC, 0.0, false, false);
+                                                         cxC, dlC, 0.0, false, false);
+            const arma::cube crC = arma::real(cxC), ciC = arma::imag(cxC);
             CHECK(arma::abs(ciA - ciC).max() > 1e-6);
 
             // Rotation preserves magnitude
@@ -416,7 +421,8 @@ TEST_CASE("Gains - Phase matches get_channels_multifreq, scalar mode")
             arma::vec plen = {dist};
             arma::vec freq_grid = {freq};
 
-            std::vector<arma::cube> crA, ciA, dlA, crB, ciB, dlB;
+            std::vector<arma::cx_cube> cxA, cxB;
+            std::vector<arma::cube> dlA, dlB;
 
             // A: phase supplied by the generator, at the acoustic propagation speed
             arma::vec freq_new_on = {freq};
@@ -424,7 +430,7 @@ TEST_CASE("Gains - Phase matches get_channels_multifreq, scalar mode")
                                                          {cs.T(0), cs.T(1), cs.T(2)}, {0.0, 0.0, 0.0},
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_plain,
-                                                         freq_grid, freq_new_on, crA, ciA, dlA,
+                                                         freq_grid, freq_new_on, cxA, dlA,
                                                          false, false, SPEED_OF_SOUND);
 
             // B: phase already in M; freq_new = 0 disables the generator's rotation
@@ -433,30 +439,34 @@ TEST_CASE("Gains - Phase matches get_channels_multifreq, scalar mode")
                                                          {cs.T(0), cs.T(1), cs.T(2)}, {0.0, 0.0, 0.0},
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_phase,
-                                                         freq_grid, freq_new_off, crB, ciB, dlB,
+                                                         freq_grid, freq_new_off, cxB, dlB,
                                                          false, false, SPEED_OF_SOUND);
 
-            REQUIRE(crA.size() == 1);
-            REQUIRE(crB.size() == 1);
-            REQUIRE(crA[0].n_elem == crB[0].n_elem);
+            REQUIRE(cxA.size() == 1);
+            REQUIRE(cxB.size() == 1);
+            REQUIRE(cxA[0].n_elem == cxB[0].n_elem);
 
-            CHECK(arma::abs(crA[0] - crB[0]).max() < 1e-10);
-            CHECK(arma::abs(ciA[0] - ciB[0]).max() < 1e-10);
+            const arma::cube crA0 = arma::real(cxA[0]), ciA0 = arma::imag(cxA[0]);
+            const arma::cube crB0 = arma::real(cxB[0]), ciB0 = arma::imag(cxB[0]);
+            CHECK(arma::abs(crA0 - crB0).max() < 1e-10);
+            CHECK(arma::abs(ciA0 - ciB0).max() < 1e-10);
 
             // Reference with neither phase source: proves the rotation is non-trivial and
             // that it preserves magnitude.
-            std::vector<arma::cube> crC, ciC, dlC;
+            std::vector<arma::cx_cube> cxC;
+            std::vector<arma::cube> dlC;
             quadriga_lib::get_channels_multifreq<double>(tx_v, rx_v,
                                                          {cs.T(0), cs.T(1), cs.T(2)}, {0.0, 0.0, 0.0},
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_plain,
-                                                         freq_grid, freq_new_off, crC, ciC, dlC,
+                                                         freq_grid, freq_new_off, cxC, dlC,
                                                          false, false, SPEED_OF_SOUND);
 
-            CHECK(arma::abs(ciA[0] - ciC[0]).max() > 1e-6);
+            const arma::cube crC0 = arma::real(cxC[0]), ciC0 = arma::imag(cxC[0]);
+            CHECK(arma::abs(ciA0 - ciC0).max() > 1e-6);
 
-            arma::cube magA = arma::sqrt(crA[0] % crA[0] + ciA[0] % ciA[0]);
-            arma::cube magC = arma::sqrt(crC[0] % crC[0] + ciC[0] % ciC[0]);
+            arma::cube magA = arma::sqrt(crA0 % crA0 + ciA0 % ciA0);
+            arma::cube magC = arma::sqrt(crC0 % crC0 + ciC0 % ciC0);
             CHECK(arma::abs(magA - magC).max() < 1e-10);
         }
     }

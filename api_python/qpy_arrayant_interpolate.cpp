@@ -127,19 +127,17 @@ py::tuple interpolate_pattern(const py::dict &arrayant,
             throw std::invalid_argument("Outputs 'dist' and 'local_angles' are not available in the multi-frequency mode.");
 
         const arma::uword n_freq = freq_new_a.is_empty() ? (arma::uword)ant.size() : freq_new_a.n_elem;
-        arma::cube V_re, V_im, H_re, H_im; // Left empty, the complex outputs replace them
         arma::cx_cube V, H;
         auto V_py = qd_python_init_output(n_out, n_ang, n_freq, &V);
         auto H_py = qd_python_init_output(n_out, n_ang, n_freq, &H);
 
-        quadriga_lib::interpolate_pattern<double>(ant, azimuth_a, elevation_a, V_re, V_im, H_re, H_im,
+        quadriga_lib::interpolate_pattern<double>(ant, azimuth_a, elevation_a, V, H,
                                                          freq_new_a,
-                                                         i_element_a, orientation_a, element_pos_a,
-                                                         &V, &H, use_kernel);
+                                                         i_element_a, orientation_a, element_pos_a, use_kernel);
         return py::make_tuple(V_py, H_py);
     }
 
-    arma::mat V_re, V_im, H_re, H_im, dist_a, azimuth_loc, elevation_loc, gamma; // V_re ... H_im left empty
+    arma::mat dist_a, azimuth_loc, elevation_loc, gamma;
     arma::cx_mat V, H;
     py::array_t<double> dist_py, azimuth_loc_py, elevation_loc_py, gamma_py;
     auto V_py = qd_python_init_output(n_out, n_ang, &V);
@@ -153,13 +151,13 @@ py::tuple interpolate_pattern(const py::dict &arrayant,
         gamma_py = qd_python_init_output(n_out, n_ang, &gamma);
     }
 
-    quadriga_lib::interpolate_pattern<double>(ant[0], azimuth_a, elevation_a, V_re, V_im, H_re, H_im,
+    quadriga_lib::interpolate_pattern<double>(ant[0], azimuth_a, elevation_a, V, H,
                                                i_element_a, orientation_a, element_pos_a,
                                                want_dist ? &dist_a : nullptr,
                                                want_local_angles ? &azimuth_loc : nullptr,
                                                want_local_angles ? &elevation_loc : nullptr,
                                                want_local_angles ? &gamma : nullptr,
-                                               &V, &H, use_kernel);
+                                               use_kernel);
 
     // Output tuple in the documented order
     py::list out;

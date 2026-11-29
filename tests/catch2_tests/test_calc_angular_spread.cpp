@@ -379,8 +379,9 @@ TEST_CASE("calc_angular_spread - phi and theta are the local angles of the outpu
         CHECK(std::abs(ori(1, 0) + 19.6 * d) < 0.1 * d);
         const arma::mat A = az[0].t(), E = el[0].t();
         const arma::cube O(ori.memptr(), 3, 1, 1);
-        arma::mat Vr, Vi, Hr, Hi, az_loc, el_loc;
-        quadriga_lib::interpolate_pattern(omni, A, E, Vr, Vi, Hr, Hi, {}, O, {}, (arma::mat *)nullptr, &az_loc, &el_loc);
+        arma::cx_mat V, H;
+        arma::mat az_loc, el_loc;
+        quadriga_lib::interpolate_pattern(omni, A, E, V, H, {}, O, {}, (arma::mat *)nullptr, &az_loc, &el_loc);
         CHECK(arma::approx_equal(phi[0], arma::vec(az_loc.t()), "absdiff", 1e-6));
         CHECK(arma::approx_equal(theta[0], arma::vec(el_loc.t()), "absdiff", 1e-6));
     }

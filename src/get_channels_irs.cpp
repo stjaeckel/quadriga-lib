@@ -55,8 +55,7 @@ void quadriga_lib::get_channels_irs(
     const arma::Col<dtype> &path_gain_2,
     const arma::Col<dtype> &path_length_2,
     const arma::Mat<dtype> &polmat_2,
-    arma::Cube<dtype> &coeff_re,
-    arma::Cube<dtype> &coeff_im,
+    arma::Cube<std::complex<dtype>> &coeff,
     arma::Cube<dtype> &delay,
     arma::uword i_irs = 0,
     double threshold_dB = -140.0,
@@ -102,8 +101,7 @@ void quadriga_lib::get_channels_irs(
 - **`use_kernel`** *(optional)* — Kernel of both segments, as in [[get_channels_spherical]]
 
 ## Outputs:
-- **`coeff_re`** / **`coeff_im`** — Real and imaginary part of the coefficients; `[n_rx, n_tx, n_path_irs]` with the
-  number of kept path pairs `n_path_irs`
+- **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_path_irs]` with the number of kept path pairs `n_path_irs`
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_path_irs]`
 - **`aod`**, **`eod`**, **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of departure and arrival in rad, GCS;
   `[n_rx, n_tx, n_path_irs]`
@@ -132,7 +130,7 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
                                     const arma::Col<dtype> &path_gain_1, const arma::Col<dtype> &path_length_1, const arma::Mat<dtype> &polmat_1,
                                     const arma::Mat<dtype> &fbs_pos_2, const arma::Mat<dtype> &lbs_pos_2,
                                     const arma::Col<dtype> &path_gain_2, const arma::Col<dtype> &path_length_2, const arma::Mat<dtype> &polmat_2,
-                                    arma::Cube<dtype> &coeff_re, arma::Cube<dtype> &coeff_im, arma::Cube<dtype> &delay,
+                                    arma::Cube<std::complex<dtype>> &coeff, arma::Cube<dtype> &delay,
                                     arma::uword i_irs, double threshold_dB_in, double center_freq_in, bool use_absolute_delays,
                                     arma::Cube<dtype> *aod, arma::Cube<dtype> *eod, arma::Cube<dtype> *aoa, arma::Cube<dtype> *eoa,
                                     const arrayant<dtype> &irs_array_2, const std::vector<bool> &active_path,
@@ -148,10 +146,13 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
     qd_xyz(tx_orientation, "tx_orientation"), qd_xyz(rx_orientation, "rx_orientation");
     qd_xyz(irs_pos, "irs_pos"), qd_xyz(irs_orientation, "irs_orientation");
 
-    qd_check_alias_list({&coeff_re, &coeff_im, &delay, aod, eod, aoa, eoa},
-                        {"coeff_re", "coeff_im", "delay", "aod", "eod", "aoa", "eoa"},
+    qd_check_alias_list({&delay, aod, eod, aoa, eoa}, {"delay", "aod", "eod", "aoa", "eoa"},
                         &fbs_pos_1, &lbs_pos_1, &path_gain_1, &path_length_1, &polmat_1,
                         &fbs_pos_2, &lbs_pos_2, &path_gain_2, &path_length_2, &polmat_2);
+    qd_check_alias(&coeff, "coeff", &fbs_pos_1, &lbs_pos_1, &path_gain_1, &path_length_1, &polmat_1,
+                   &fbs_pos_2, &lbs_pos_2, &path_gain_2, &path_length_2, &polmat_2);
+    for (const auto *out : {&delay, aod, eod, aoa, eoa})
+        qd_check_alias_outputs(&coeff, "coeff", out, "delay, aod, eod, aoa or eoa");
 
     std::string error_message = qd_arrayant_is_valid_quick(irs_array);
     if (error_message.length() != 0)
@@ -211,15 +212,17 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
     const quadriga_lib::arrayant<dtype> &irs = irs_1, &irs_rx = irs_array_2.n_elements() != 0 ? irs_2 : irs_1;
 
     // Per-element channels of the first segment from the TX to the IRS, [n_irs, n_tx, n_path_1]
-    arma::Cube<dtype> coeff_re_1, coeff_im_1, delay_1, aod_1, eod_1;
+    arma::Cube<std::complex<dtype>> coeff_1;
+    arma::Cube<dtype> delay_1, aod_1, eod_1;
     quadriga_lib::get_channels_spherical<dtype>(tx_array, irs, tx_pos, tx_orientation, irs_pos, irs_orientation, fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, polmat_1,
-                                                coeff_re_1, coeff_im_1, delay_1, center_freq, true, false,
+                                                coeff_1, delay_1, center_freq, true, false,
                                                 calc_angles ? &aod_1 : nullptr, calc_angles ? &eod_1 : nullptr, nullptr, nullptr, use_kernel);
 
     // Per-element channels of the second segment from the IRS to the RX, [n_rx, n_irs, n_path_2]
-    arma::Cube<dtype> coeff_re_2, coeff_im_2, delay_2, aoa_2, eoa_2;
+    arma::Cube<std::complex<dtype>> coeff_2;
+    arma::Cube<dtype> delay_2, aoa_2, eoa_2;
     quadriga_lib::get_channels_spherical<dtype>(irs_rx, rx_array, irs_pos, irs_orientation, rx_pos, rx_orientation, fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, polmat_2,
-                                                coeff_re_2, coeff_im_2, delay_2, center_freq, true, false,
+                                                coeff_2, delay_2, center_freq, true, false,
                                                 nullptr, nullptr, calc_angles ? &aoa_2 : nullptr, calc_angles ? &eoa_2 : nullptr, use_kernel);
 
     // Calculate the LOS delay between TX and RX
@@ -227,18 +230,17 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
     if (!use_absolute_delays)
         los_delay = qd_calc_length(p_tp[0], p_tp[1], p_tp[2], p_rp[0], p_rp[1], p_rp[2]) * dtype(1.0 / qd_speed_of_light);
 
-    const arma::uword n_path_1 = coeff_re_1.n_slices;
-    const arma::uword n_path_2 = coeff_re_2.n_slices;
+    const arma::uword n_path_1 = coeff_1.n_slices;
+    const arma::uword n_path_2 = coeff_2.n_slices;
     const arma::uword n_path = n_path_1 * n_path_2;
-    const arma::uword n_tx = coeff_re_1.n_cols;
-    const arma::uword n_rx = coeff_re_2.n_rows;
+    const arma::uword n_tx = coeff_1.n_cols;
+    const arma::uword n_rx = coeff_2.n_rows;
     const arma::uword n_irs = n_elements_irs;
 
     // IRS weights w of the codebook entry and their powers |w|^2, normalized to sum 1 (uniform if all are 0)
-    const arma::Col<dtype> w_re_col = arma::real(irs_array.port_weights.col(i_irs)), w_im_col = arma::imag(irs_array.port_weights.col(i_irs));
-    const dtype *w_re = w_re_col.memptr(), *w_im = w_im_col.memptr();
+    const std::complex<dtype> *w = irs_array.port_weights.colptr(i_irs);
     std::vector<dtype> w_pwr(n_irs);
-    qd_power_mat(n_irs, 1, w_pwr.data(), true, w_re, w_im);
+    qd_power_mat(n_irs, 1, w_pwr.data(), true, w);
 
     // Delays and angles of each segment path: |w|^2-weighted means over the IRS elements (angles from the mean of the
     // unit direction vectors); the elements are the rows (segment 1) or the columns (segment 2)
@@ -275,16 +277,15 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
     reduce(delay_2, aoa_2, eoa_2, false, dl_2, az_2, el_2);
 
     // Apply the weights to the first segment once: c1(k, tx) := w(k) * c1(k, tx)
-    for (arma::uword i = 0; i < coeff_re_1.n_elem; ++i)
+    for (arma::uword i = 0; i < coeff_1.n_elem; ++i)
     {
         const arma::uword k = i % n_irs;
-        const dtype a = coeff_re_1[i], b = coeff_im_1[i], c = w_re[k], d = w_im ? w_im[k] : dtype(0.0);
-        coeff_re_1[i] = a * c - b * d, coeff_im_1[i] = a * d + b * c;
+        const dtype a = coeff_1[i].real(), b = coeff_1[i].imag(), c = w[k].real(), d = w[k].imag();
+        coeff_1[i] = std::complex<dtype>(a * c - b * d, a * d + b * c);
     }
 
     // Combine the two segments: each element reflects once, h(rx, tx) = sum_k c2(rx, k) * w(k) * c1(k, tx)
-    arma::Cube<dtype> coeff_re_local(n_rx, n_tx, n_path, arma::fill::none);
-    arma::Cube<dtype> coeff_im_local(n_rx, n_tx, n_path, arma::fill::none);
+    arma::Cube<std::complex<dtype>> coeff_local(n_rx, n_tx, n_path, arma::fill::none);
     arma::Cube<dtype> delay_local(n_rx, n_tx, n_path, arma::fill::none);
 
     arma::Cube<dtype> aod_local, eod_local, aoa_local, eoa_local;
@@ -306,34 +307,33 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
     arma::uword i_path = 0ULL, j_path = 0ULL;
     for (arma::uword i_path_1 = 0ULL; i_path_1 < n_path_1; ++i_path_1)
     {
-        const dtype *c1r = coeff_re_1.slice_memptr(i_path_1), *c1i = coeff_im_1.slice_memptr(i_path_1);
+        const std::complex<dtype> *c1 = coeff_1.slice_memptr(i_path_1);
         const dtype *d1 = dl_1.colptr(i_path_1);
 
         for (arma::uword i_path_2 = 0ULL; i_path_2 < n_path_2; ++i_path_2)
         {
-            const dtype *c2r = coeff_re_2.slice_memptr(i_path_2), *c2i = coeff_im_2.slice_memptr(i_path_2);
+            const std::complex<dtype> *c2 = coeff_2.slice_memptr(i_path_2);
             const dtype *d2 = dl_2.colptr(i_path_2);
 
-            dtype *cr = coeff_re_local.slice_memptr(i_path);
-            dtype *ci = coeff_im_local.slice_memptr(i_path);
+            std::complex<dtype> *cf = coeff_local.slice_memptr(i_path);
             dtype *dl = delay_local.slice_memptr(i_path);
 
             dtype pow = dtype(0.0);
             for (arma::uword i_tx = 0ULL; i_tx < n_tx; ++i_tx)
             {
-                const dtype *ar = &c1r[i_tx * n_irs], *ai = &c1i[i_tx * n_irs];
+                const std::complex<dtype> *a = &c1[i_tx * n_irs];
                 for (arma::uword i_rx = 0ULL; i_rx < n_rx; ++i_rx)
                 {
                     dtype re = dtype(0.0), im = dtype(0.0);
                     for (arma::uword k = 0ULL; k < n_irs; ++k)
                     {
-                        const dtype c = c2r[i_rx + k * n_rx], d = c2i[i_rx + k * n_rx];
-                        re += ar[k] * c - ai[k] * d;
-                        im += ar[k] * d + ai[k] * c;
+                        const dtype c = c2[i_rx + k * n_rx].real(), d = c2[i_rx + k * n_rx].imag();
+                        re += a[k].real() * c - a[k].imag() * d;
+                        im += a[k].real() * d + a[k].imag() * c;
                     }
 
                     arma::uword i = i_tx * n_rx + i_rx;
-                    cr[i] = re, ci[i] = im;
+                    cf[i] = std::complex<dtype>(re, im);
                     dl[i] = d1[i_tx] + d2[i_rx] - los_delay;
 
                     re = re * re + im * im;
@@ -357,8 +357,11 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
     }
 
     const arma::uword n_bytes = n_rx * n_tx * i_path * sizeof(dtype);
+    coeff.set_size(n_rx, n_tx, i_path);
+    if (n_bytes) // No memcpy for empty outputs (null data pointer)
+        std::memcpy((void *)coeff.memptr(), coeff_local.memptr(), 2 * n_bytes);
     const std::pair<arma::Cube<dtype> *, const arma::Cube<dtype> *> outputs[] = {
-        {&coeff_re, &coeff_re_local}, {&coeff_im, &coeff_im_local}, {&delay, &delay_local},
+        {&delay, &delay_local},
         {aod, &aod_local}, {eod, &eod_local}, {aoa, &aoa_local}, {eoa, &eoa_local}};
     for (const auto &o : outputs)
         if (o.first != nullptr)
@@ -380,7 +383,7 @@ template void quadriga_lib::get_channels_irs(const arrayant<float> &tx_array, co
                                              const arma::Col<float> &path_gain_1, const arma::Col<float> &path_length_1, const arma::Mat<float> &polmat_1,
                                              const arma::Mat<float> &fbs_pos_2, const arma::Mat<float> &lbs_pos_2,
                                              const arma::Col<float> &path_gain_2, const arma::Col<float> &path_length_2, const arma::Mat<float> &polmat_2,
-                                             arma::Cube<float> &coeff_re, arma::Cube<float> &coeff_im, arma::Cube<float> &delay,
+                                             arma::Cube<std::complex<float>> &coeff, arma::Cube<float> &delay,
                                              arma::uword i_irs, double threshold_dB, double center_freq, bool use_absolute_delays,
                                              arma::Cube<float> *aod, arma::Cube<float> *eod, arma::Cube<float> *aoa, arma::Cube<float> *eoa,
                                              const arrayant<float> &irs_array_2, const std::vector<bool> &active_path, std::vector<bool> *active_path_out, int use_kernel);
@@ -393,7 +396,7 @@ template void quadriga_lib::get_channels_irs(const arrayant<double> &tx_array, c
                                              const arma::Col<double> &path_gain_1, const arma::Col<double> &path_length_1, const arma::Mat<double> &polmat_1,
                                              const arma::Mat<double> &fbs_pos_2, const arma::Mat<double> &lbs_pos_2,
                                              const arma::Col<double> &path_gain_2, const arma::Col<double> &path_length_2, const arma::Mat<double> &polmat_2,
-                                             arma::Cube<double> &coeff_re, arma::Cube<double> &coeff_im, arma::Cube<double> &delay,
+                                             arma::Cube<std::complex<double>> &coeff, arma::Cube<double> &delay,
                                              arma::uword i_irs, double threshold_dB, double center_freq, bool use_absolute_delays,
                                              arma::Cube<double> *aod, arma::Cube<double> *eod, arma::Cube<double> *aoa, arma::Cube<double> *eoa,
                                              const arrayant<double> &irs_array_2, const std::vector<bool> &active_path, std::vector<bool> *active_path_out, int use_kernel);

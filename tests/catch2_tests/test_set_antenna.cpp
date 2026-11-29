@@ -974,11 +974,11 @@ TEST_CASE("set_antenna - an entry of a QDANT file is stored as a reference")
     REQUIRE(cL.size() == cM.size());
     for (size_t c = 0; c < cL.size(); ++c)
     {
-        REQUIRE(cL[c].coeff_re.size() == cM[c].coeff_re.size());
-        for (size_t s = 0; s < cL[c].coeff_re.size(); ++s)
+        REQUIRE(cL[c].coeff.size() == cM[c].coeff.size());
+        for (size_t s = 0; s < cL[c].coeff.size(); ++s)
         {
-            CHECK(arma::approx_equal(cL[c].coeff_re[s], cM[c].coeff_re[s], "absdiff", 0.0));
-            CHECK(arma::approx_equal(cL[c].coeff_im[s], cM[c].coeff_im[s], "absdiff", 0.0));
+            CHECK(arma::approx_equal(arma::real(cL[c].coeff[s]), arma::real(cM[c].coeff[s]), "absdiff", 0.0));
+            CHECK(arma::approx_equal(arma::imag(cL[c].coeff[s]), arma::imag(cM[c].coeff[s]), "absdiff", 0.0));
         }
     }
 

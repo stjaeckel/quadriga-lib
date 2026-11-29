@@ -151,21 +151,22 @@ namespace
     arma::cx_vec coeff(const quadriga_lib::arrayant<double> &a, const rays_t &r, const po_t &o, arma::uword k,
                        bool spherical, const arma::vec &T, const arma::vec &R)
     {
-        arma::cube cr, ci, dl;
+        arma::cx_cube cc;
+        arma::cube dl;
         const arma::vec g = o.gain.col(k);
         const arma::mat M = o.M.slice(k);
         const double f = r.center_freq(k);
         if (spherical)
             quadriga_lib::get_channels_spherical<double>(a, a, {T(0), T(1), T(2)}, {0.0, 0.0, 0.0}, {R(0), R(1), R(2)},
-                                                         {0.0, 0.0, 0.0}, o.fbs, o.lbs, g, o.len, M, cr, ci,
+                                                         {0.0, 0.0, 0.0}, o.fbs, o.lbs, g, o.len, M, cc,
                                                          dl, f);
         else
             quadriga_lib::get_channels_planar<double>(a, a, {T(0), T(1), T(2)}, {0.0, 0.0, 0.0}, {R(0), R(1), R(2)},
                                                       {0.0, 0.0, 0.0}, o.aod, o.eod, o.aoa, o.eoa, g, o.len, M,
-                                                      cr, ci, dl, f);
-        arma::cx_vec c(cr.n_slices);
-        for (arma::uword p = 0; p < cr.n_slices; ++p)
-            c(p) = cx(cr(0, 0, p), ci(0, 0, p));
+                                                      cc, dl, f);
+        arma::cx_vec c(cc.n_slices);
+        for (arma::uword p = 0; p < cc.n_slices; ++p)
+            c(p) = cc(0, 0, p);
         return c;
     }
 }

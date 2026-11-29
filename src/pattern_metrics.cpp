@@ -90,16 +90,16 @@ static void qd_calc_beamwidth_element(const quadriga_lib::arrayant<dtype> &ant, 
     // Power of the interpolated cut and the index of its maximum
     auto cut_power = [&](const arma::Mat<dtype> &az_q, const arma::Mat<dtype> &el_q, arma::Col<double> &P) -> arma::uword
     {
-        arma::Mat<dtype> V_re, V_im, H_re, H_im;
-        quadriga_lib::interpolate_pattern<dtype>(ant, az_q, el_q, V_re, V_im, H_re, H_im, i_el_vec,
-                                                  {}, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, 1);
+        arma::Mat<std::complex<dtype>> V, H;
+        quadriga_lib::interpolate_pattern<dtype>(ant, az_q, el_q, V, H, i_el_vec,
+                                                  {}, {}, nullptr, nullptr, nullptr, nullptr, 1);
         P.set_size(az_q.n_elem);
         double P_max = 0.0;
         arma::uword iM = 0;
         for (arma::uword i = 0; i < az_q.n_elem; ++i)
         {
-            double a = double(V_re(0, i)), b = double(V_im(0, i));
-            double c = double(H_re(0, i)), d = double(H_im(0, i));
+            double a = double(V(0, i).real()), b = double(V(0, i).imag());
+            double c = double(H(0, i).real()), d = double(H(0, i).imag());
             double v = a * a + b * b + c * c + d * d;
             P(i) = v;
             if (v > P_max)

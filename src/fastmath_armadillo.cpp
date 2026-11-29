@@ -252,72 +252,51 @@ Compute elementwise approximate SLERP interpolation between two complex-valued v
 
 ## Declaration:
 ```
-void quadriga_lib::fast_slerp(const arma::fvec &A_re, const arma::fvec &A_im,
-                              const arma::fvec &B_re, const arma::fvec &B_im,
-                              const arma::fvec &w,
-                              arma::fvec &X_re, arma::fvec &X_im, int use_kernel = 0);
+void quadriga_lib::fast_slerp(const arma::cx_fvec &A, const arma::cx_fvec &B, const arma::fvec &w,
+                              arma::cx_fvec &X, int use_kernel = 0);
 
-void quadriga_lib::fast_slerp(const arma::vec &A_re, const arma::vec &A_im,
-                              const arma::vec &B_re, const arma::vec &B_im,
-                              const arma::vec &w,
-                              arma::fvec &X_re, arma::fvec &X_im, int use_kernel = 0);
+void quadriga_lib::fast_slerp(const arma::cx_vec &A, const arma::cx_vec &B, const arma::vec &w,
+                              arma::cx_fvec &X, int use_kernel = 0);
 ```
 
 ## Inputs:
-- **`A_re`** — Real part of source A; `[n_elem]`
-- **`A_im`** — Imaginary part of source A; `[n_elem]`
-- **`B_re`** — Real part of source B; `[n_elem]`
-- **`B_im`** — Imaginary part of source B; `[n_elem]`
+- **`A`** — Source A; `[n_elem]`
+- **`B`** — Source B; `[n_elem]`
 - **`w`** — Per-element interpolation weight in [0, 1]; `[n_elem]`
 - **`use_kernel`** *(optional)* — Kernel, as in [[fast_sincos]]
 
-## Outputs:
-- **`X_re`** — Real part of interpolated result; `[n_elem]`
-- **`X_im`** — Imaginary part of interpolated result; `[n_elem]`
+## Output:
+- **`X`** — Interpolated result; `[n_elem]`
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::fast_slerp(const arma::Col<dtype> &A_re, const arma::Col<dtype> &A_im,
-                              const arma::Col<dtype> &B_re, const arma::Col<dtype> &B_im,
-                              const arma::Col<dtype> &w,
-                              arma::fvec &X_re, arma::fvec &X_im, int use_kernel)
+void quadriga_lib::fast_slerp(const arma::Col<std::complex<dtype>> &A, const arma::Col<std::complex<dtype>> &B,
+                              const arma::Col<dtype> &w, arma::cx_fvec &X, int use_kernel)
 {
     [[maybe_unused]] const int kernel = qd_kernel_auto_avx2(use_kernel);
-    const arma::uword n_val = A_re.n_elem;
+    const arma::uword n_val = A.n_elem;
 
-    if (A_im.n_elem != n_val || B_re.n_elem != n_val || B_im.n_elem != n_val || w.n_elem != n_val)
-        throw std::invalid_argument("Inputs 'A_im', 'B_re', 'B_im' and 'w' must have as many elements as 'A_re'.");
-    qd_check_alias_list({&X_re, &X_im}, {"X_re", "X_im"}, &A_re, &A_im, &B_re, &B_im, &w);
+    if (B.n_elem != n_val || w.n_elem != n_val)
+        throw std::invalid_argument("Inputs 'B' and 'w' must have as many elements as 'A'.");
+    qd_check_alias_list({&X}, {"X"}, &A, &B, &w);
 
-    X_re.set_size(n_val);
-    X_im.set_size(n_val);
-
+    X.set_size(n_val);
     if (n_val == 0)
         return;
 
-    const dtype *pAr = A_re.memptr();
-    const dtype *pAi = A_im.memptr();
-    const dtype *pBr = B_re.memptr();
-    const dtype *pBi = B_im.memptr();
-    const dtype *pw = w.memptr();
-    float *pXr = X_re.memptr();
-    float *pXi = X_im.memptr();
-
+    const dtype *pA = (const dtype *)A.memptr(), *pB = (const dtype *)B.memptr();
+    float *pX = (float *)X.memptr();
 #if BUILD_WITH_AVX2
     if (kernel == 2)
-        return qd_SLERP_AVX2(pAr, pAi, pBr, pBi, pw, pXr, pXi, n_val);
+        return qd_SLERP_AVX2(pA, pB, w.memptr(), pX, n_val);
 #endif
-    qd_SLERP_GENERIC(pAr, pAi, pBr, pBi, pw, pXr, pXi, n_val);
+    qd_SLERP_GENERIC(pA, pB, w.memptr(), pX, n_val);
 }
 
-template void quadriga_lib::fast_slerp(const arma::Col<float> &A_re, const arma::Col<float> &A_im,
-                                       const arma::Col<float> &B_re, const arma::Col<float> &B_im,
-                                       const arma::Col<float> &w,
-                                       arma::fvec &X_re, arma::fvec &X_im, int use_kernel);
-template void quadriga_lib::fast_slerp(const arma::Col<double> &A_re, const arma::Col<double> &A_im,
-                                       const arma::Col<double> &B_re, const arma::Col<double> &B_im,
-                                       const arma::Col<double> &w,
-                                       arma::fvec &X_re, arma::fvec &X_im, int use_kernel);
+template void quadriga_lib::fast_slerp(const arma::Col<std::complex<float>> &A, const arma::Col<std::complex<float>> &B,
+                                       const arma::Col<float> &w, arma::cx_fvec &X, int use_kernel);
+template void quadriga_lib::fast_slerp(const arma::Col<std::complex<double>> &A, const arma::Col<std::complex<double>> &B,
+                                       const arma::Col<double> &w, arma::cx_fvec &X, int use_kernel);
 
 /*!MD
 # fast_geo2cart

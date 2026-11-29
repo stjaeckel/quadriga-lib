@@ -26,6 +26,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include "ieee_channel_model_functions.hpp"
 #include "quadriga_lib.hpp"
+#include "qd_test_complex.hpp"
 
 #include <complex>
 #include <vector>
@@ -69,7 +70,7 @@ namespace
             for (arma::uword n = 0; n < N; ++n)
             {
                 double w = hann ? 0.5 - 0.5 * std::cos(2.0 * arma::datum::pi * double(n) / double(N - 1)) : 1.0;
-                h(n) = cx(c.coeff_re[n](0, 0, p), c.coeff_im[n](0, 0, p)) * w;
+                h(n) = cx(c.coeff[n](0, 0, p).real(), c.coeff[n](0, 0, p).imag()) * w;
             }
             S += arma::square(arma::abs(arma::fft(h)));
         }
@@ -141,7 +142,7 @@ TEST_CASE("IEEE indoor publication - Sec. 2.2.3 and 3.8: API, tap spacing and sn
     // Fixed seed: deterministic
     auto a = quadriga_lib::get_channels_ieee_indoor(omni, omni, "D", 2.4e9, 10e-9, 1, 0.0, 1e-3, 0.0, 1.2, {3.0}, {0}, false, {}, 20, 50.0, 17);
     auto b = quadriga_lib::get_channels_ieee_indoor(omni, omni, "D", 2.4e9, 10e-9, 1, 0.0, 1e-3, 0.0, 1.2, {3.0}, {0}, false, {}, 20, 50.0, 17);
-    CHECK(arma::approx_equal(a[0].coeff_re[0], b[0].coeff_re[0], "absdiff", 0.0));
+    CHECK(arma::approx_equal(qd_re(a[0].coeff[0]), qd_re(b[0].coeff[0]), "absdiff", 0.0));
 }
 
 TEST_CASE("IEEE indoor publication - Sec. 3.1, Table 3-1: TGn profiles")
@@ -288,8 +289,8 @@ TEST_CASE("IEEE indoor publication - Sec. 3.4, Table 3-3: MU-MIMO offset angles"
     auto c_auto = run(arma::mat()), c_code = run(code_map);
     for (int u = 0; u < 3; ++u)
     {
-        CHECK(arma::approx_equal(c_auto[u].coeff_re[0], c_code[u].coeff_re[0], "absdiff", 0.0));
-        CHECK(arma::approx_equal(c_auto[u].coeff_im[0], c_code[u].coeff_im[0], "absdiff", 0.0));
+        CHECK(arma::approx_equal(qd_re(c_auto[u].coeff[0]), qd_re(c_code[u].coeff[0]), "absdiff", 0.0));
+        CHECK(arma::approx_equal(qd_im(c_auto[u].coeff[0]), qd_im(c_code[u].coeff[0]), "absdiff", 0.0));
 
         // Station at the AoD LOS offset; heading AoD_LOS + 180 - AoA_LOS (station sees the AP at AoA LOS)
         double ang = std::atan2(c_auto[u].rx_pos(1, 0), c_auto[u].rx_pos(0, 0)) * 180.0 / arma::datum::pi;
@@ -380,13 +381,13 @@ TEST_CASE("IEEE indoor publication - Sec. 3.7 and 4.1, Table 4-1: normalisation 
     };
     auto rds = [](const quadriga_lib::channel<double> &c)
     {
-        arma::vec p = arma::vectorise(arma::square(c.coeff_re[0]) + arma::square(c.coeff_im[0]));
+        arma::vec p = arma::vectorise(arma::square(qd_re(c.coeff[0])) + arma::square(qd_im(c.coeff[0])));
         return rms_delay_spread(arma::vectorise(c.delay[0]) * 1e9, p);
     };
 
     {
         auto c = run("B", 10e-9, 1);
-        arma::vec p = arma::vectorise(arma::square(c.coeff_re[0]) + arma::square(c.coeff_im[0]));
+        arma::vec p = arma::vectorise(arma::square(qd_re(c.coeff[0])) + arma::square(qd_im(c.coeff[0])));
         CHECK(std::abs(p(0) / c.path_gain[0](0) - 1.0) < 1e-9);
         for (arma::uword i = 1; i < p.n_elem; ++i)
             CHECK(std::abs(p(i) / c.path_gain[0](i) - 2.0 / 3.0) < 1e-9);
@@ -461,8 +462,8 @@ TEST_CASE("IEEE indoor publication - Sec. 4.2, Table 4-2: 4x4 MIMO NLOS capacity
                 auto c = quadriga_lib::get_channels_ieee_indoor(ula, ula, models[m], 2.4e9, 10e-9, 1, 0.0, 1e-3, 0.0, 1.2, {50.0}, {0},
                                                                 false, {}, 20, 50.0, n);
                 arma::cx_cube hm;
-                quadriga_lib::freq_response<double>(c[0].coeff_re[0], c[0].coeff_im[0], c[0].delay[0], pilot,
-                                                             100e6, nullptr, nullptr, &hm);
+                quadriga_lib::freq_response<double>(c[0].coeff[0], c[0].delay[0], pilot,
+                                                             100e6, hm);
                 H = hm.slice(0);
             }
             else
@@ -626,10 +627,10 @@ TEST_CASE("IEEE indoor publication - Sec. 3.9: uplink")
     REQUIRE(dl.n_snap() == 4);
     double e = 0.0;
     for (arma::uword s = 0; s < 4; ++s)
-        for (arma::uword p = 0; p < dl.coeff_re[s].n_slices; ++p)
+        for (arma::uword p = 0; p < dl.coeff[s].n_slices; ++p)
         {
-            e = std::max(e, arma::abs(ul.coeff_re[s].slice(p).t() - dl.coeff_re[s].slice(p)).max());
-            e = std::max(e, arma::abs(ul.coeff_im[s].slice(p).t() - dl.coeff_im[s].slice(p)).max());
+            e = std::max(e, arma::abs(qd_re(ul.coeff[s]).slice(p).t() - qd_re(dl.coeff[s]).slice(p)).max());
+            e = std::max(e, arma::abs(qd_im(ul.coeff[s]).slice(p).t() - qd_im(dl.coeff[s]).slice(p)).max());
             e = std::max(e, arma::abs(ul.delay[s].slice(p).t() - dl.delay[s].slice(p)).max());
         }
     CHECK(e == 0.0);

@@ -140,7 +140,7 @@ inline mxArray *qd_mex_channel2struct(const std::vector<quadriga_lib::channel<do
         h_rxp = h_rxp || !c.rx_pos.is_empty();
         h_txo = h_txo || !c.tx_orientation.is_empty();
         h_rxo = h_rxo || !c.rx_orientation.is_empty();
-        h_co = h_co || !c.coeff_re.empty() || !c.coeff_im.empty();
+        h_co = h_co || !c.coeff.empty();
         h_del = h_del || !c.delay.empty();
         h_pg = h_pg || !c.path_gain.empty();
         h_pl = h_pl || !c.path_length.empty();
@@ -212,8 +212,8 @@ inline mxArray *qd_mex_channel2struct(const std::vector<quadriga_lib::channel<do
             qd_mex_set_field(output, "tx_orientation", qd_mex_copy2matlab(&c.tx_orientation), n);
         if (h_rxo)
             qd_mex_set_field(output, "rx_orientation", qd_mex_copy2matlab(&c.rx_orientation), n);
-        if (h_co) // Complex, from coeff_re and coeff_im
-            qd_mex_set_field(output, "coeff", qd_mex_vector2matlab(&c.coeff_re, &c.coeff_im), n);
+        if (h_co)
+            qd_mex_set_field(output, "coeff", qd_mex_vector2matlab(&c.coeff), n);
         if (h_del)
             qd_mex_set_field(output, "delay", qd_mex_vector2matlab(&c.delay), n);
         if (h_pg)
@@ -280,8 +280,8 @@ inline std::vector<quadriga_lib::channel<double>> qd_mex_struct2channel(const mx
         if (mxArray *fp = mxGetField(input, (mwIndex)i, "rx_orientation"))
             c.rx_orientation = qd_mex_get_Mat<double>(fp, copy, fld("rx_orientation"));
 
-        if (mxArray *fp = mxGetField(input, (mwIndex)i, "coeff")) // Complex, split into coeff_re and coeff_im (copy)
-            qd_mex_get_complex_CubeVec<double>(fp, fld("coeff"), c.coeff_re, c.coeff_im);
+        if (mxArray *fp = mxGetField(input, (mwIndex)i, "coeff")) // Complex (copy)
+            qd_mex_get_complex_CubeVec<double>(fp, fld("coeff"), c.coeff);
         if (mxArray *fp = mxGetField(input, (mwIndex)i, "delay"))
             c.delay = qd_mex_matlab2vector_Cube<double>(fp, 3, fld("delay"));
 

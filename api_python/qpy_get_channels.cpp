@@ -294,7 +294,7 @@ py::tuple get_channels_planar(const py::dict &tx_array,
     const double center_freq_sel = qd_python_select_freq(path_gain_a, polmat_a, center_freq_a, i_freq, path_gain_f, polmat_f);
 
     // Outputs: numpy memory is mapped to the Armadillo objects, which C++ writes in place
-    std::vector<arma::cube> coeff_re, coeff_im, delay(n_snap);
+    std::vector<arma::cube> delay(n_snap);
     std::vector<arma::cx_cube> coeff(n_snap);
     std::vector<arma::vec> rx_Doppler(n_snap);
     py::list coeff_py, delay_py, rx_Doppler_py;
@@ -310,9 +310,9 @@ py::tuple get_channels_planar(const py::dict &tx_array,
         py::gil_scoped_release release;
         quadriga_lib::get_channels_planar<double>(ant_tx_a, ant_rx_a, tx_pos_a, tx_orientation_a, rx_pos_a, rx_orientation_a,
                                                   aod_a, eod_a, aoa_a, eoa_a, path_gain_f, path_length_a, polmat_f,
-                                                  coeff_re, coeff_im, delay,
+                                                  coeff, delay,
                                                   center_freq_sel, use_absolute_delays_b, add_fake_los_path_b,
-                                                  &rx_Doppler, &coeff, use_kernel);
+                                                  &rx_Doppler, use_kernel);
     }
 
     // Lists in batch mode, the arrays of the one snapshot otherwise
@@ -477,7 +477,7 @@ py::tuple get_channels_spherical(const py::dict &tx_array,
     const double center_freq_sel = qd_python_select_freq(path_gain_a, polmat_a, center_freq_a, i_freq, path_gain_f, polmat_f);
 
     // Outputs: numpy memory is mapped to the Armadillo cubes, which C++ writes in place
-    std::vector<arma::cube> coeff_re, coeff_im, delay(n_snap), aod(n_snap), eod(n_snap), aoa(n_snap), eoa(n_snap);
+    std::vector<arma::cube> delay(n_snap), aod(n_snap), eod(n_snap), aoa(n_snap), eoa(n_snap);
     std::vector<arma::cx_cube> coeff(n_snap);
     py::list coeff_py, delay_py, aod_py, eod_py, aoa_py, eoa_py;
     for (arma::uword i = 0ULL; i < n_snap; ++i)
@@ -498,10 +498,10 @@ py::tuple get_channels_spherical(const py::dict &tx_array,
         py::gil_scoped_release release;
         quadriga_lib::get_channels_spherical<double>(ant_tx_a, ant_rx_a, tx_pos_a, tx_orientation_a, rx_pos_a, rx_orientation_a,
                                                      fbs_pos_a, lbs_pos_a, path_gain_f, path_length_a, polmat_f,
-                                                     coeff_re, coeff_im, delay,
+                                                     coeff, delay,
                                                      center_freq_sel, use_absolute_delays_b, add_fake_los_path_b,
                                                      angles_b ? &aod : nullptr, angles_b ? &eod : nullptr,
-                                                     angles_b ? &aoa : nullptr, angles_b ? &eoa : nullptr, &coeff, use_kernel);
+                                                     angles_b ? &aoa : nullptr, angles_b ? &eoa : nullptr, use_kernel);
     }
 
     // Lists in batch mode, the arrays of the one snapshot otherwise
@@ -618,9 +618,9 @@ py::tuple get_channels_multifreq(const py::dict &tx_array,
     arma::uword n_path = add_fake_los_path_b ? fbs_pos_a.n_cols + 1 : fbs_pos_a.n_cols;
     arma::uword n_freq_new = freq_new_a.n_elem;
 
-    // Complex output written in place by C++, coeff_re / coeff_im left empty (0 paths: the zero-power LOS path with
-    // add_fake_los_path, else empty outputs)
-    std::vector<arma::cube> coeff_re, coeff_im, delay;
+    // Complex output written in place by C++ (0 paths: the zero-power LOS path with add_fake_los_path, else empty
+    // outputs)
+    std::vector<arma::cube> delay;
     std::vector<arma::cx_cube> coeff;
     auto coeff_py = qd_python_init_output(n_ports_rx, n_ports_tx, n_path, n_freq_new, &coeff);
     auto delay_py = qd_python_init_output(n_ports_rx, n_ports_tx, n_path, n_freq_new, &delay);
@@ -628,9 +628,8 @@ py::tuple get_channels_multifreq(const py::dict &tx_array,
                                                  tx_pos_a, tx_orientation_a, rx_pos_a, rx_orientation_a,
                                                  fbs_pos_a, lbs_pos_a, path_gain_a, path_length_a, polmat_a,
                                                  freq_a, freq_new_a,
-                                                 coeff_re, coeff_im, delay,
-                                                 use_absolute_delays_b, add_fake_los_path_b, propagation_speed, &coeff,
-                                                 use_kernel);
+                                                 coeff, delay,
+                                                 use_absolute_delays_b, add_fake_los_path_b, propagation_speed, use_kernel);
     return py::make_tuple(coeff_py, delay_py);
 }
 
@@ -781,7 +780,8 @@ py::tuple get_channels_irs(const py::dict &tx_array,
         active_path_a[i] = active_path_in[i] != 0.0;
 
     // Output sizes depend on the path selection: copied after the call
-    arma::cube coeff_re, coeff_im, delay, aod, eod, aoa, eoa;
+    arma::cx_cube coeff;
+    arma::cube delay, aod, eod, aoa, eoa;
     std::vector<bool> active_path_out;
 
     quadriga_lib::get_channels_irs<double>(tx_array_a, rx_array_a, irs_array_a,
@@ -789,7 +789,7 @@ py::tuple get_channels_irs(const py::dict &tx_array,
                                            irs_pos_a, irs_orientation_a,
                                            fbs_pos_1_a, lbs_pos_1_a, path_gain_1_a, path_length_1_a, polmat_1_a,
                                            fbs_pos_2_a, lbs_pos_2_a, path_gain_2_a, path_length_2_a, polmat_2_a,
-                                           coeff_re, coeff_im, delay,
+                                           coeff, delay,
                                            i_irs, threshold_dB, center_freq, want_absolute,
                                            want_angles ? &aod : nullptr, want_angles ? &eod : nullptr,
                                            want_angles ? &aoa : nullptr, want_angles ? &eoa : nullptr,
@@ -801,7 +801,7 @@ py::tuple get_channels_irs(const py::dict &tx_array,
         p_out[i] = active_path_out[i];
 
     py::list out;
-    out.append(qd_python_copy2numpy<double, std::complex<double>>(&coeff_re, &coeff_im));
+    out.append(qd_python_copy2numpy(&coeff));
     out.append(qd_python_copy2numpy(&delay));
     out.append(active_path_out_py);
     if (want_angles)

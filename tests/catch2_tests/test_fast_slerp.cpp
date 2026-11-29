@@ -10,7 +10,18 @@
 #include <catch2/catch_test_macros.hpp>
 #include "quadriga_math.hpp"
 #include "quadriga_lib.hpp" // quadriga_lib_has_AVX2
+#include "qd_test_complex.hpp"
 #include <cmath>
+
+// fast_slerp on real and imaginary parts: the parts are joined for the call and the result is split again
+template <typename dtype>
+static void qd_fast_slerp(const arma::Col<dtype> &A_re, const arma::Col<dtype> &A_im, const arma::Col<dtype> &B_re,
+                          const arma::Col<dtype> &B_im, const arma::Col<dtype> &w, arma::fvec &X_re, arma::fvec &X_im, int use_kernel = 0)
+{
+    arma::cx_fvec X;
+    quadriga_lib::fast_slerp<dtype>(qd_cx(A_re, A_im), qd_cx(B_re, B_im), w, X, use_kernel);
+    X_re = arma::real(X), X_im = arma::imag(X);
+}
 
 // Oracle: scalar double transcription of the SLERP in qd_slerp_complex
 static void slerp_ref(double Ar, double Ai, double Br, double Bi, double w,
@@ -75,7 +86,7 @@ TEST_CASE("fast_slerp - Basic spherical interpolation")
     arma::fvec w = {0.5f};
     arma::fvec Xr, Xi;
 
-    quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
+    qd_fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
 
     REQUIRE(Xr.n_elem == 1);
     REQUIRE(Xi.n_elem == 1);
@@ -93,13 +104,13 @@ TEST_CASE("fast_slerp - Boundary weights w=0 and w=1")
 
     // w=0 → output should equal A
     arma::fvec w0 = {0.0f};
-    quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w0, Xr, Xi);
+    qd_fast_slerp(Ar, Ai, Br, Bi, w0, Xr, Xi);
     CHECK(std::abs(Xr(0) - 3.0f) < 1e-6f);
     CHECK(std::abs(Xi(0) - 1.0f) < 1e-6f);
 
     // w=1 → output should equal B
     arma::fvec w1 = {1.0f};
-    quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w1, Xr, Xi);
+    qd_fast_slerp(Ar, Ai, Br, Bi, w1, Xr, Xi);
     CHECK(std::abs(Xr(0) - 0.5f) < 1e-6f);
     CHECK(std::abs(Xi(0) - 2.0f) < 1e-6f);
 }
@@ -111,7 +122,7 @@ TEST_CASE("fast_slerp - Identical inputs")
     arma::fvec w = {0.42f};
     arma::fvec Xr, Xi;
 
-    quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
+    qd_fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
 
     CHECK(std::abs(Xr(0) - 1.5f) < 1e-5f);
     CHECK(std::abs(Xi(0) - (-0.7f)) < 1e-5f);
@@ -125,7 +136,7 @@ TEST_CASE("fast_slerp - Near-antipodal (transition zone)")
     arma::fvec w = {0.5f};
     arma::fvec Xr, Xi;
 
-    quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
+    qd_fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
 
     double refXr, refXi;
     slerp_ref(1.0, 0.01, -1.0, 0.01, 0.5, refXr, refXi);
@@ -140,7 +151,7 @@ TEST_CASE("fast_slerp - Pure linear (antipodal)")
     arma::fvec w = {0.5f};
     arma::fvec Xr, Xi;
 
-    quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
+    qd_fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
 
     // Exactly antipodal: linear interpolation → (0, 0)
     CHECK(std::abs(Xr(0)) < 1e-6f);
@@ -155,13 +166,13 @@ TEST_CASE("fast_slerp - Tiny amplitudes")
     arma::fvec tA_r = {1e-20f}, tA_i = {0.0f};
     arma::fvec tB_r = {0.0f}, tB_i = {1e-25f};
     arma::fvec w = {0.5f};
-    quadriga_lib::fast_slerp(tA_r, tA_i, tB_r, tB_i, w, Xr, Xi);
+    qd_fast_slerp(tA_r, tA_i, tB_r, tB_i, w, Xr, Xi);
     CHECK(std::abs(Xr(0)) < 1e-10f);
     CHECK(std::abs(Xi(0)) < 1e-10f);
 
     // A tiny, B normal → output approaches B scaled by w
     arma::fvec nB_r = {1.0f}, nB_i = {1.0f};
-    quadriga_lib::fast_slerp(tA_r, tA_i, nB_r, nB_i, w, Xr, Xi);
+    qd_fast_slerp(tA_r, tA_i, nB_r, nB_i, w, Xr, Xi);
     double refXr, refXi;
     slerp_ref(1e-20, 0.0, 1.0, 1.0, 0.5, refXr, refXi);
     CHECK(std::abs(Xr(0) - (float)refXr) < 1e-5f);
@@ -175,7 +186,7 @@ TEST_CASE("fast_slerp - Double-precision input")
     arma::vec w = {0.5, 0.3};
     arma::fvec Xr, Xi;
 
-    quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
+    qd_fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
 
     REQUIRE(Xr.n_elem == 2);
     REQUIRE(Xi.n_elem == 2);
@@ -213,7 +224,7 @@ TEST_CASE("fast_slerp - Accuracy bounds on larger vector")
         w(i) = t;
     }
 
-    quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
+    qd_fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
 
     REQUIRE(Xr.n_elem == n);
     REQUIRE(Xi.n_elem == n);
@@ -247,19 +258,19 @@ TEST_CASE("fast_slerp - Accuracy bounds on larger vector")
 TEST_CASE("fast_slerp - Empty input")
 {
     arma::fvec Ar, Ai, Br, Bi, w, Xr, Xi;
-    quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
+    qd_fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
     CHECK(Xr.n_elem == 0);
     CHECK(Xi.n_elem == 0);
 }
 
 TEST_CASE("fast_slerp - Error: mismatched input lengths")
 {
-    arma::fvec Ar = {1.0f, 2.0f}, Ai = {0.0f};
+    arma::fvec Ar = {1.0f, 2.0f}, Ai = {0.0f, 0.0f};
     arma::fvec Br = {0.0f}, Bi = {1.0f};
     arma::fvec w = {0.5f};
     arma::fvec Xr, Xi;
 
-    CHECK_THROWS_AS(quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi), std::invalid_argument);
+    CHECK_THROWS_AS(qd_fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi), std::invalid_argument);
 }
 
 TEST_CASE("fast_slerp - Output is resized correctly")
@@ -271,7 +282,7 @@ TEST_CASE("fast_slerp - Output is resized correctly")
     arma::fvec w = {0.0f, 0.5f, 1.0f};
     arma::fvec Xr(1), Xi(10); // wrong sizes
 
-    quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
+    qd_fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
 
     REQUIRE(Xr.n_elem == 3);
     REQUIRE(Xi.n_elem == 3);
@@ -293,7 +304,7 @@ TEST_CASE("fast_slerp - Nearly parallel inputs: accuracy and lane independence")
             double p = (i == 7) ? phi_lane7 : 0.005;
             Br(i) = (float)std::cos(p), Bi(i) = (float)std::sin(p);
         }
-        quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
+        qd_fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi);
     };
 
     arma::fvec Xr, Xi, Yr, Yi;
@@ -315,20 +326,21 @@ TEST_CASE("fast_slerp - Nearly parallel inputs: accuracy and lane independence")
 
 TEST_CASE("fast_slerp - Outputs that alias inputs")
 {
-    arma::fvec Ar(9, arma::fill::ones), Ai(9, arma::fill::zeros), Br(9, arma::fill::zeros), Bi(9, arma::fill::ones);
-    arma::fvec w = arma::linspace<arma::fvec>(0.0f, 1.0f, 9), Xr, Xi;
-    CHECK_NOTHROW(quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi));
+    arma::cx_fvec A(9, arma::fill::ones), B(9);
+    B.fill(std::complex<float>(0.0f, 1.0f));
+    arma::fvec w = arma::linspace<arma::fvec>(0.0f, 1.0f, 9);
+    arma::cx_fvec X;
+    CHECK_NOTHROW(quadriga_lib::fast_slerp(A, B, w, X));
 
     // An output is an input
-    CHECK_THROWS_AS(quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Ar, Xi), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, w), std::invalid_argument);
-
-    // Both outputs are the same object
-    CHECK_THROWS_AS(quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xr), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::fast_slerp(A, B, w, A), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::fast_slerp(A, B, w, B), std::invalid_argument);
 
     // An output uses the memory of an input
-    arma::fvec Bi_view(Bi.memptr(), 9, false, true);
-    CHECK_THROWS_AS(quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Bi_view), std::invalid_argument);
+    arma::cx_fvec B_view(B.memptr(), 9, false, true);
+    CHECK_THROWS_AS(quadriga_lib::fast_slerp(A, B, w, B_view), std::invalid_argument);
+    arma::cx_fvec w_view((std::complex<float> *)w.memptr(), 4, false, true);
+    CHECK_THROWS_AS(quadriga_lib::fast_slerp(A, B, w, w_view), std::invalid_argument);
 }
 
 TEST_CASE("fast_slerp - GENERIC and AVX2 meet the documented error, auto is AVX2 if available")
@@ -346,16 +358,16 @@ TEST_CASE("fast_slerp - GENERIC and AVX2 meet the documented error, auto is AVX2
         slerp_ref(Ar[i], Ai[i], Br[i], Bi[i], w[i], Xr_ref[i], Xi_ref[i]);
     }
     arma::fvec Xr_auto, Xi_auto;
-    quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr_auto, Xi_auto);
+    qd_fast_slerp(Ar, Ai, Br, Bi, w, Xr_auto, Xi_auto);
     for (int k : {1, 2})
     {
         arma::fvec Xr, Xi;
         if (k == 2 && !avx2)
         {
-            CHECK_THROWS_AS(quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi, k), std::invalid_argument);
+            CHECK_THROWS_AS(qd_fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi, k), std::invalid_argument);
             continue;
         }
-        quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi, k);
+        qd_fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi, k);
         double err = 0.0;
         for (arma::uword i = 0; i < n; ++i)
             err = std::max(err, std::hypot((double)Xr[i] - Xr_ref[i], (double)Xi[i] - Xi_ref[i]) / std::hypot(Xr_ref[i], Xi_ref[i]));
@@ -364,5 +376,5 @@ TEST_CASE("fast_slerp - GENERIC and AVX2 meet the documented error, auto is AVX2
             CHECK((arma::approx_equal(Xr, Xr_auto, "absdiff", 0.0f) && arma::approx_equal(Xi, Xi_auto, "absdiff", 0.0f)));
     }
     arma::fvec Xr, Xi;
-    CHECK_THROWS_AS(quadriga_lib::fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi, 3), std::invalid_argument);
+    CHECK_THROWS_AS(qd_fast_slerp(Ar, Ai, Br, Bi, w, Xr, Xi, 3), std::invalid_argument);
 }

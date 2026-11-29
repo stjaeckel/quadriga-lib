@@ -168,14 +168,15 @@ double rsrp_planar(const quadriga_lib::arrayant<double> &ta, const quadriga_lib:
 {
     const arma::vec len = arma::norm(y.rx_pos - y.tx_pos) + c0 * y.delay;
     const arma::vec gain = y.power.col(f) * std::pow(10.0, 0.1 * lg);
-    arma::cube re, im, dl;
-    quadriga_lib::get_channels_planar<double>(ta, ra, y.tx_pos, to, y.rx_pos, ro, y.aod, y.eod, y.aoa, y.eoa, gain, len, y.polmat.slice(f), re, im, dl,
+    arma::cx_cube cf;
+    arma::cube dl;
+    quadriga_lib::get_channels_planar<double>(ta, ra, y.tx_pos, to, y.rx_pos, ro, y.aod, y.eod, y.aoa, y.eoa, gain, len, y.polmat.slice(f), cf, dl,
                                               y.center_freq(f));
     double s = 0.0;
-    for (arma::uword k = 0; k < re.n_slices; ++k)
-        for (arma::uword r = 0; r < re.n_rows; ++r)
-            s += re(r, p, k) * re(r, p, k) + im(r, p, k) * im(r, p, k);
-    return 10.0 * std::log10(s / (double)re.n_rows);
+    for (arma::uword k = 0; k < cf.n_slices; ++k)
+        for (arma::uword r = 0; r < cf.n_rows; ++r)
+            s += std::norm(cf(r, p, k));
+    return 10.0 * std::log10(s / (double)cf.n_rows);
 }
 
 // Serving node per row of gain_dB: the maximum, ties to the lowest index
@@ -357,9 +358,9 @@ TEST_CASE("attach_terminals - RSRP equals the sum of the ray powers and differs 
         const auto &c = ch[2]; // BS1 sector 0, frequency 1
         REQUIRE(c.name == "BS1:0_UT1");
         double tap = 0.0;
-        for (arma::uword p = 0; p < c.coeff_re[0].n_slices; ++p)
+        for (arma::uword p = 0; p < c.coeff[0].n_slices; ++p)
             for (arma::uword r = 0; r < 2; ++r)
-                tap += std::pow(c.coeff_re[0](r, 0, p), 2.0) + std::pow(c.coeff_im[0](r, 0, p), 2.0);
+                tap += std::norm(c.coeff[0](r, 0, p));
         CHECK(g(0, 0) - 10.0 * std::log10(0.5 * tap) > 3.0);
     }
 }

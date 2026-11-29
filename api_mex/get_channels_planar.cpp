@@ -125,7 +125,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         // Outputs: cell arrays, the C++ function writes into the MATLAB memory of their entries (coeff: complex)
         const size_t n_snap = aod.size();
         std::vector<arma::cx_cube> coeff(n_snap);
-        std::vector<arma::cube> coeff_re, coeff_im, delay(n_snap);
+        std::vector<arma::cube> delay(n_snap);
         std::vector<arma::vec> rx_Doppler(n_snap);
         for (int k = 0; k < std::max(nlhs, 1); ++k)
         {
@@ -141,8 +141,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
         CALL_QD(quadriga_lib::get_channels_planar<double>(ant_tx, ant_rx, tx_pos, tx_orientation, rx_pos, rx_orientation,
                                                           aod, eod, aoa, eoa, path_gain, path_length, polmat,
-                                                          coeff_re, coeff_im, delay, center_freq, use_absolute_delays, add_fake_los_path,
-                                                          (nlhs > 2) ? &rx_Doppler : nullptr, &coeff, use_kernel));
+                                                          coeff, delay, center_freq, use_absolute_delays, add_fake_los_path,
+                                                          (nlhs > 2) ? &rx_Doppler : nullptr, use_kernel));
         return;
     }
 
@@ -160,9 +160,12 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     arma::uword n_path = add_fake_los_path ? aod.n_elem + 1 : aod.n_elem;
 
-    arma::cube coeff_re, coeff_im, delay;
+    // C++ writes into the MATLAB arrays (coeff: complex)
+    arma::cx_cube coeff;
+    arma::cube delay;
     arma::vec rx_Doppler;
 
+    plhs[0] = qd_mex_init_output(&coeff, n_ports_rx, n_ports_tx, n_path);
     if (nlhs > 1)
         plhs[1] = qd_mex_init_output(&delay, n_ports_rx, n_ports_tx, n_path);
     if (nlhs > 2)
@@ -172,10 +175,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     CALL_QD(quadriga_lib::get_channels_planar<double>(ant_tx, ant_rx,
                                                       tx_pos, tx_orientation, rx_pos, rx_orientation,
                                                       aod, eod, aoa, eoa, path_gain, path_length, polmat,
-                                                      coeff_re, coeff_im, delay,
+                                                      coeff, delay,
                                                       center_freq, use_absolute_delays, add_fake_los_path,
                                                       (nlhs > 2) ? &rx_Doppler : nullptr, use_kernel));
-
-    // The single-snapshot form has split outputs only: copy them into one complex array
-    plhs[0] = qd_mex_copy2matlab(&coeff_re, &coeff_im, true);
 }

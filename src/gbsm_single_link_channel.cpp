@@ -88,7 +88,7 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
 
 ## Returns:
 - Channel object: `center_freq` `[1]`; `tx_pos`, `rx_pos` (the snapshot positions), `tx_orientation`,
-  `rx_orientation` `[3, n_snap]`; per snapshot `coeff_re`, `coeff_im`, `delay` `[n_rx, n_tx, n_tap]` (`"taps"`) or
+  `rx_orientation` `[3, n_snap]`; per snapshot `coeff`, `delay` `[n_rx, n_tx, n_tap]` (`"taps"`) or
   `[n_rx, n_tx, n_path]` (`"rays"`); `"rays"` also `path_gain`, `path_length`, `polmat`, `path_angles`
   and in `"drift"` `fbs_pos`, `lbs_pos`; `par_names`, `par_data` with the entries below
 
@@ -291,7 +291,8 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
     // orientations and the path gains once per run of equal link gain and K ratio (exact comparisons)
     std::vector<arma::uword> o_run(n_snap), g_run(n_snap);
     std::vector<int> o_start;
-    std::vector<arma::cube> u_re(n_snap), u_im(n_snap), u_dl(n_snap);
+    std::vector<arma::cx_cube> u_c(n_snap);
+    std::vector<arma::cube> u_dl(n_snap);
     std::vector<arma::vec> g_ph(n_snap);
     arma::vec L_ph;
     arma::mat r_tx(3, n_kept), r_rx(3, n_kept);
@@ -329,7 +330,7 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
         {
             const arma::vec To = c.tx_orientation.col(t), Ro = c.rx_orientation.col(t);
             get_channels_planar(tx_array, rx_array, rays.tx_pos, To, rays.rx_pos, Ro, rr.aod, rr.eod, rr.aoa, rr.eoa,
-                                ones, L_ph, M0, u_re[t], u_im[t], u_dl[t], fc, use_absolute_delays);
+                                ones, L_ph, M0, u_c[t], u_dl[t], fc, use_absolute_delays);
         };
         const int n_o = (int)o_start.size();
         loop(n_o, n_o > 1 && (arma::uword)n_o * n_kept * n_rx * n_tx >= L_chan,
@@ -339,7 +340,7 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
     // Snapshot loop. OpenMP pays from 2 snapshots in "drift" (about 1 µs per element pair and path) and from
     // n_snap · n_kept · n_rx · n_tx = L_chan in "phase" (5 to 50 ns per unit; measured with 1 to 16 element pairs and
     // 10 to 380 rays).
-    c.coeff_re.resize(n_snap), c.coeff_im.resize(n_snap), c.delay.resize(n_snap);
+    c.coeff.resize(n_snap), c.delay.resize(n_snap);
     if (!taps)
     {
         c.path_gain.resize(n_snap), c.path_length.resize(n_snap), c.polmat.resize(n_snap);
@@ -352,14 +353,15 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
     arma::mat gr_pos(3, with_gr ? n_snap : 0);
     auto snap = [&](arma::uword t)
     {
-        arma::cube cr, ci, dl;
+        arma::cx_cube cc;
+        arma::cube dl;
         arma::mat pg, M, fbs, lbs;
         arma::vec pl, aod, eod, aoa, eoa;
         if (!drift)
         {
             const arma::uword o = o_run[t];
             const arma::vec &g = g_ph[g_run[t]];
-            cr = u_re[o], ci = u_im[o], dl = u_dl[o];
+            cc = u_c[o], dl = u_dl[o];
             M = arma::mat(rr.polmat.slice_memptr(0), 8, n_kept), pg = g, pl = L_ph;
             double dT[3], dR[3];
             for (int j = 0; j < 3; ++j)
@@ -369,11 +371,12 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
                 const double ph = k0 * (r_rx(0, r) * dR[0] + r_rx(1, r) * dR[1] + r_rx(2, r) * dR[2] +
                                         r_tx(0, r) * dT[0] + r_tx(1, r) * dT[1] + r_tx(2, r) * dT[2]);
                 const double s = std::sqrt(g(r)), cp = std::cos(ph), sp = std::sin(ph);
-                double *a = cr.slice_memptr(r), *b = ci.slice_memptr(r), *m = M.colptr(r);
+                std::complex<double> *a = cc.slice_memptr(r);
+                double *m = M.colptr(r);
                 for (arma::uword e = 0; e < n_rx * n_tx; ++e)
                 {
-                    const double x = a[e];
-                    a[e] = s * (x * cp - b[e] * sp), b[e] = s * (x * sp + b[e] * cp);
+                    const double x = a[e].real(), y = a[e].imag();
+                    a[e] = std::complex<double>(s * (x * cp - y * sp), s * (x * sp + y * cp));
                 }
                 for (int e = 0; e < 8; e += 2)
                 {
@@ -392,28 +395,30 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
             M = arma::mat(pM.slice_memptr(0), 8, n_kept);
             const arma::vec g = (n_kept > 0) ? arma::vec(pg.col(0)) : arma::vec();
             const arma::vec To = c.tx_orientation.col(t), Ro = c.rx_orientation.col(t);
-            get_channels_spherical<double>(tx_array, rx_array, T, To, R, Ro, fbs, lbs, g, pl, M, cr, ci, dl, fc,
+            get_channels_spherical<double>(tx_array, rx_array, T, To, R, Ro, fbs, lbs, g, pl, M, cc, dl, fc,
                                            use_absolute_delays, false, nullptr, nullptr, nullptr, nullptr, 1);
             if (with_gr)
                 gr_pos.col(t) = fbs.col(i_gr(0));
         }
         if (taps) // sums per tap, power-weighted per-element delays; local cubes and raw pointers (Cube::slice()
         {         // takes a lock, and writes to neighbouring cube objects of 'c' share cache lines)
-            arma::cube tr(n_rx, n_tx, n_tap, arma::fill::zeros), ti = tr, td = tr;
+            arma::cx_cube tc(n_rx, n_tx, n_tap, arma::fill::zeros);
+            arma::cube td(n_rx, n_tx, n_tap, arma::fill::zeros);
             const arma::uword n_e = n_rx * n_tx;
             for (arma::uword r = 0; r < n_kept; ++r)
             {
-                const double *a = cr.memptr() + r * n_e, *b = ci.memptr() + r * n_e, *d = dl.memptr() + r * n_e;
-                double *x = tr.memptr() + q_of(r) * n_e, *y = ti.memptr() + q_of(r) * n_e;
+                const std::complex<double> *a = cc.memptr() + r * n_e;
+                const double *d = dl.memptr() + r * n_e;
+                std::complex<double> *x = tc.memptr() + q_of(r) * n_e;
                 double *z = td.memptr() + q_of(r) * n_e, wr = w(r);
                 for (arma::uword e = 0; e < n_e; ++e)
-                    x[e] += a[e], y[e] += b[e], z[e] += wr * d[e];
+                    x[e] += a[e], z[e] += wr * d[e];
             }
-            c.coeff_re[t] = std::move(tr), c.coeff_im[t] = std::move(ti), c.delay[t] = std::move(td);
+            c.coeff[t] = std::move(tc), c.delay[t] = std::move(td);
         }
         else
         {
-            c.coeff_re[t] = std::move(cr), c.coeff_im[t] = std::move(ci), c.delay[t] = std::move(dl);
+            c.coeff[t] = std::move(cc), c.delay[t] = std::move(dl);
             c.path_gain[t] = arma::vectorise(pg), c.path_length[t] = pl, c.polmat[t] = M;
             c.path_angles[t] = arma::join_rows(arma::join_rows(aod, eod), arma::join_rows(aoa, eoa));
             if (drift)

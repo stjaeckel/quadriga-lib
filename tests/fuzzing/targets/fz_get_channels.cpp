@@ -69,7 +69,8 @@ static void run(fz::input &in)
     const T fc = in.ConsumeBool() ? T(3.5e9) : in.value<T>();
     const bool absolute = in.ConsumeBool(), fake_los = in.ConsumeBool();
     const uint8_t outs = in.ConsumeIntegral<uint8_t>();
-    arma::Cube<T> c_re, c_im, dl, aod, eod, aoa, eoa;
+    arma::Cube<std::complex<T>> cf;
+    arma::Cube<T> dl, aod, eod, aoa, eoa;
     auto opt = [&](arma::Cube<T> &x, int bit) { return (outs >> bit) & 1 ? &x : nullptr; };
     // Positions and orientations from p[i], p[i + 1], p[i + 2]; bit 7 of 'outs' selects [1, 3] instead of [3, 1]
     auto pos = [&](int i)
@@ -85,7 +86,7 @@ static void run(fz::input &in)
         paths<T> q(in, in.size(8));
         const int use_kernel = in.ConsumeIntegralInRange<int>(0, quadriga_lib::quadriga_lib_has_AVX2() ? 2 : 1);
         fz::clean([&] { quadriga_lib::get_channels_spherical(tx, rx, pos(0), pos(3), pos(6), pos(9), q.fbs, q.lbs, q.gain, q.length,
-                                                             q.M, c_re, c_im, dl, fc, absolute, fake_los, opt(aod, 3),
+                                                             q.M, cf, dl, fc, absolute, fake_los, opt(aod, 3),
                                                              opt(eod, 4), opt(aoa, 5), opt(eoa, 6), use_kernel); });
         break;
     }
@@ -97,7 +98,7 @@ static void run(fz::input &in)
                      a4 = in.col<T>(n_path), doppler;
         const int use_kernel = in.ConsumeIntegralInRange<int>(0, quadriga_lib::quadriga_lib_has_AVX2() ? 2 : 1);
         fz::clean([&] { quadriga_lib::get_channels_planar(tx, rx, pos(0), pos(3), pos(6), pos(9), a1, a2, a3, a4, q.gain, q.length,
-                                                          q.M, c_re, c_im, dl, fc, absolute, fake_los,
+                                                          q.M, cf, dl, fc, absolute, fake_los,
                                                           (outs & 8) ? &doppler : nullptr, use_kernel); });
         break;
     }
@@ -121,7 +122,7 @@ static void run(fz::input &in)
         const bool use_active_out = in.ConsumeBool();
         fz::clean([&] { quadriga_lib::get_channels_irs(tx, rx, irs, pos(0), pos(3), pos(6), pos(9), irs_pos, irs_orientation,
                                                        q1.fbs, q1.lbs, q1.gain, q1.length, q1.M, q2.fbs, q2.lbs, q2.gain, q2.length,
-                                                       q2.M, c_re, c_im, dl, i_irs, threshold, fc, absolute,
+                                                       q2.M, cf, dl, i_irs, threshold, fc, absolute,
                                                        opt(aod, 3), opt(eod, 4), opt(aoa, 5), opt(eoa, 6),
                                                        fz::opt(use_irs2, irs2), fz::opt(use_active, active),
                                                        use_active_out ? &active_out : nullptr, use_kernel); });
@@ -129,8 +130,7 @@ static void run(fz::input &in)
     }
     case 3:
     {
-        // Batch forms: up to 4 snapshots with their own path counts, positions [3, 1] or [3, n_cols] (n_cols fuzzed),
-        // split or complex coefficients
+        // Batch forms: up to 4 snapshots with their own path counts, positions [3, 1] or [3, n_cols] (n_cols fuzzed)
         const arma::uword n_snap = in.size(4);
         std::vector<arma::Mat<T>> fbs, lbs, M;
         std::vector<arma::Col<T>> gain, length, a1, a2, a3, a4;
@@ -152,21 +152,20 @@ static void run(fz::input &in)
             return m;
         };
         const arma::Mat<T> tp = cols(0), to = cols(3), rp = cols(6), ro = cols(9);
-        std::vector<arma::Cube<T>> v_re, v_im, v_dl, v_aod, v_eod, v_aoa, v_eoa;
+        std::vector<arma::Cube<T>> v_dl, v_aod, v_eod, v_aoa, v_eoa;
         std::vector<arma::Col<T>> v_dop;
-        std::vector<arma::Cube<std::complex<T>>> v_cx;
+        std::vector<arma::Cube<std::complex<T>>> v_cf;
         auto vopt = [&](std::vector<arma::Cube<T>> &x, int bit) { return (outs >> bit) & 1 ? &x : nullptr; };
-        const bool cx = in.ConsumeBool();
         const int use_kernel = in.ConsumeIntegralInRange<int>(0, quadriga_lib::quadriga_lib_has_AVX2() ? 2 : 1);
         if (in.ConsumeBool())
             fz::clean([&] { quadriga_lib::get_channels_spherical<T>(tx, rx, tp, to, rp, ro, fbs, lbs, gain, length, M,
-                                                                    v_re, v_im, v_dl, fc, absolute, fake_los,
+                                                                    v_cf, v_dl, fc, absolute, fake_los,
                                                                     vopt(v_aod, 3), vopt(v_eod, 4), vopt(v_aoa, 5), vopt(v_eoa, 6),
-                                                                    cx ? &v_cx : nullptr, use_kernel); });
+                                                                    use_kernel); });
         else
             fz::clean([&] { quadriga_lib::get_channels_planar<T>(tx, rx, tp, to, rp, ro, a1, a2, a3, a4, gain, length, M,
-                                                                 v_re, v_im, v_dl, fc, absolute, fake_los,
-                                                                 (outs & 8) ? &v_dop : nullptr, cx ? &v_cx : nullptr, use_kernel); });
+                                                                 v_cf, v_dl, fc, absolute, fake_los,
+                                                                 (outs & 8) ? &v_dop : nullptr, use_kernel); });
         break;
     }
     default:
@@ -187,16 +186,12 @@ static void run(fz::input &in)
         if (in.ConsumeBool())
             f_in = arma::sort(f_in);
         const T speed = in.ConsumeBool() ? T(299792458.0) : (in.ConsumeBool() ? T(343) : in.value<T>());
-        std::vector<arma::Cube<T>> v_re, v_im, v_dl;
+        std::vector<arma::Cube<std::complex<T>>> v_cf;
+        std::vector<arma::Cube<T>> v_dl;
         const int use_kernel = in.ConsumeIntegralInRange<int>(0, quadriga_lib::quadriga_lib_has_AVX2() ? 2 : 1);
         fz::clean([&] { quadriga_lib::get_channels_multifreq<T>(tx_vec, rx_vec, pos(0), pos(3), pos(6), pos(9), q.fbs, q.lbs, gain,
-                                                                q.length, M, f_in, f_out, v_re, v_im, v_dl, absolute, fake_los, speed,
-                                                                nullptr, use_kernel); });
-        std::vector<arma::Cube<std::complex<T>>> v_cx; // Complex output, read last
-        if (in.ConsumeBool())
-            fz::clean([&] { quadriga_lib::get_channels_multifreq(tx_vec, rx_vec, pos(0), pos(3), pos(6), pos(9), q.fbs, q.lbs, gain,
-                                                                 q.length, M, f_in, f_out, v_re, v_im, v_dl, absolute, fake_los,
-                                                                 speed, &v_cx, use_kernel); });
+                                                                q.length, M, f_in, f_out, v_cf, v_dl, absolute, fake_los, speed,
+                                                                use_kernel); });
     }
     }
 }

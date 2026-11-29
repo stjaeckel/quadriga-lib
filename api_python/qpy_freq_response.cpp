@@ -83,8 +83,7 @@ MD!*/
 // from 2 MiB of input (measured: 1.5 MiB is copied faster on one thread, 2 MiB 2.7x and 4 MiB 6x faster on 32 threads).
 static void qd_python_baseband_read(const py::handle &coeff, const py::handle &delay, const py::handle &i_snap,
                                     size_t n_freq, arma::uvec &snap,
-                                    std::vector<std::vector<arma::Cube<double>>> &cre,
-                                    std::vector<std::vector<arma::Cube<double>>> &cim,
+                                    std::vector<std::vector<arma::Cube<std::complex<double>>>> &c,
                                     std::vector<std::vector<arma::Cube<double>>> &dl,
                                     arma::uword &n_rx, arma::uword &n_tx)
 {
@@ -111,7 +110,7 @@ static void qd_python_baseband_read(const py::handle &coeff, const py::handle &d
     const int ndim = (n_freq == 0) ? 3 : 4;
     const size_t n_frame = (n_freq == 0) ? 1 : n_freq;
     n_rx = (n_src == 0) ? 0 : (arma::uword)c_item[0].shape[0], n_tx = (n_src == 0) ? 0 : (arma::uword)c_item[0].shape[1];
-    cre.assign(n_snap_total, {}), cim.assign(n_snap_total, {}), dl.assign(n_snap_total, {});
+    c.assign(n_snap_total, {}), dl.assign(n_snap_total, {});
     size_t n_bytes = 0;
     for (size_t k = 0; k < n_src; ++k)
         n_bytes += c_item[k].shape[8] * c_item[k].n_frames;
@@ -131,9 +130,9 @@ static void qd_python_baseband_read(const py::handle &coeff, const py::handle &d
         if (dl_item[k].n_frames != 1 && dl_item[k].n_frames != n_frame)
             throw std::invalid_argument("Input 'delay' must have a 4th dimension of 1 or the length of 'freq'.");
 
-        cre[j].resize(n_frame), cim[j].resize(n_frame), dl[j].resize(n_frame);
+        c[j].resize(n_frame), dl[j].resize(n_frame);
         for (size_t f = 0; f < n_frame; ++f)
-            qd_python_copy2arma(c_item[k].data + f * c_item[k].stride_frames, item, cre[j][f], cim[j][f]);
+            qd_python_copy2arma(c_item[k].data + f * c_item[k].stride_frames, item, c[j][f]);
         qd_python_copy2arma(dl_item[k].data, dl_item[k].shape, dl[j][0]); }, &src);
 }
 
@@ -147,20 +146,21 @@ py::array_t<std::complex<double>> freq_response(const py::handle &coeff,
     const arma::vec pilot_grid_arma = qd_python_numpy2arma_Col<double>(pilot_grid, true, false, "pilot_grid");
 
     arma::uvec snap;
-    std::vector<std::vector<arma::Cube<double>>> cre, cim, dl;
+    std::vector<std::vector<arma::Cube<std::complex<double>>>> c;
+    std::vector<std::vector<arma::Cube<double>>> dl;
     arma::uword n_rx = 0, n_tx = 0;
-    qd_python_baseband_read(coeff, delay, i_snap, 0, snap, cre, cim, dl, n_rx, n_tx);
+    qd_python_baseband_read(coeff, delay, i_snap, 0, snap, c, dl, n_rx, n_tx);
 
     // Output (n_rx, n_tx, n_carrier, n_out); each snapshot slice is a Cube on the output memory, written by C++
     std::vector<arma::Cube<std::complex<double>>> hmat_vec;
     auto output = qd_python_init_output<std::complex<double>>(n_rx, n_tx, pilot_grid_arma.n_elem, snap.n_elem, &hmat_vec);
 
-    std::vector<arma::Cube<double>> cre_3(cre.size()), cim_3(cre.size()), dl_3(cre.size());
-    for (size_t j = 0; j < cre.size(); ++j)
-        if (!cre[j].empty())
-            cre_3[j] = std::move(cre[j][0]), cim_3[j] = std::move(cim[j][0]), dl_3[j] = std::move(dl[j][0]);
-    quadriga_lib::freq_response<double>(cre_3, cim_3, dl_3, pilot_grid_arma, bandwidth,
-                                        nullptr, nullptr, &hmat_vec, snap, use_kernel);
+    std::vector<arma::Cube<std::complex<double>>> c_3(c.size());
+    std::vector<arma::Cube<double>> dl_3(c.size());
+    for (size_t j = 0; j < c.size(); ++j)
+        if (!c[j].empty())
+            c_3[j] = std::move(c[j][0]), dl_3[j] = std::move(dl[j][0]);
+    quadriga_lib::freq_response<double>(c_3, dl_3, pilot_grid_arma, bandwidth, hmat_vec, snap, use_kernel);
     return output;
 }
 
@@ -230,16 +230,16 @@ py::array_t<std::complex<double>> freq_response_mf(const py::handle &coeff,
     const arma::vec freq_new_arma = qd_python_numpy2arma_Col<double>(freq_new, true, false, "freq_new");
 
     arma::uvec snap;
-    std::vector<std::vector<arma::Cube<double>>> cre, cim, dl;
+    std::vector<std::vector<arma::Cube<std::complex<double>>>> c;
+    std::vector<std::vector<arma::Cube<double>>> dl;
     arma::uword n_rx = 0, n_tx = 0;
     if (freq_arma.n_elem == 0)
         throw std::invalid_argument("Input 'freq' must have at least one element.");
-    qd_python_baseband_read(coeff, delay, i_snap, freq_arma.n_elem, snap, cre, cim, dl, n_rx, n_tx);
+    qd_python_baseband_read(coeff, delay, i_snap, freq_arma.n_elem, snap, c, dl, n_rx, n_tx);
 
     // Output (n_rx, n_tx, n_carrier, n_out); each snapshot slice is a Cube on the output memory, written by C++
     std::vector<arma::Cube<std::complex<double>>> hmat_vec;
     auto output = qd_python_init_output<std::complex<double>>(n_rx, n_tx, freq_new_arma.n_elem, snap.n_elem, &hmat_vec);
-    quadriga_lib::freq_response_mf<double>(cre, cim, dl, freq_arma, freq_new_arma, nullptr, nullptr,
-                                           &hmat_vec, remove_delay_phase_b, snap, use_kernel);
+    quadriga_lib::freq_response_mf<double>(c, dl, freq_arma, freq_new_arma, hmat_vec, remove_delay_phase_b, snap, use_kernel);
     return output;
 }

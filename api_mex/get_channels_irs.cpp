@@ -140,7 +140,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const int use_kernel = (nrhs < 26) ? 0 : qd_mex_get_scalar<int>(prhs[25], "use_kernel", 0);
 
     // Output sizes depend on threshold_dB and active_path and are set by C++
-    arma::cube coeff_re, coeff_im, delay, aod, eod, aoa, eoa;
+    arma::cx_cube coeff;
+    arma::cube delay, aod, eod, aoa, eoa;
     arma::cube *p_aod = (nlhs > 3) ? &aod : nullptr;
     arma::cube *p_eod = (nlhs > 4) ? &eod : nullptr;
     arma::cube *p_aoa = (nlhs > 5) ? &aoa : nullptr;
@@ -153,13 +154,13 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
                                                    irs_pos, irs_orientation,
                                                    fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, polmat_1,
                                                    fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, polmat_2,
-                                                   coeff_re, coeff_im, delay,
+                                                   coeff, delay,
                                                    i_irs, threshold_dB, center_freq, use_absolute_delays,
                                                    p_aod, p_eod, p_aoa, p_eoa, irs_array_2, active_path,
                                                    p_active_path_out, use_kernel));
 
     // Write to MATLAB; empty results keep their [n_rx, n_tx, 0] shape
-    plhs[0] = qd_mex_copy2matlab(&coeff_re, &coeff_im, true);
+    plhs[0] = qd_mex_copy2matlab_keep_shape(coeff);
     if (nlhs > 1)
         plhs[1] = qd_mex_copy2matlab_keep_shape(delay);
     if (nlhs > 2)

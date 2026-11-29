@@ -42,7 +42,7 @@ void quadriga_lib::export_channel_obj(
 ## Inputs:
 - **`fn`** — Path of the OBJ file, ending in `.obj`
 - **`chan`** — Channel, valid and not empty (see [[channel]]), with `center_freq`, `n_interact`, `interact_coord` and
-  `coeff_re` / `coeff_im` or `polmat`
+  `coeff` or `polmat`
 - **`max_paths`** *(optional)* — Number of the strongest paths per snapshot to export; 0 = all
 - **`gain_max_dB`** *(optional)* — Gain in dB of the largest radius and the last color, finite
 - **`gain_min_dB`** *(optional)* — Gain in dB of the first color, finite and below `gain_max_dB`; weaker paths are
@@ -88,8 +88,8 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
     if (chan.n_interact.empty() || chan.interact_coord.empty())
         throw std::invalid_argument("Input 'chan' must contain 'n_interact' and 'interact_coord'.");
 
-    if (chan.polmat.empty() && chan.coeff_re.empty())
-        throw std::invalid_argument("Input 'chan' must contain 'coeff_re' or 'polmat'.");
+    if (chan.polmat.empty() && chan.coeff.empty())
+        throw std::invalid_argument("Input 'chan' must contain 'coeff' or 'polmat'.");
 
     if (n_edges < 3)
         throw std::invalid_argument("Input 'n_edges' must be at least 3.");
@@ -200,18 +200,18 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
         for (arma::uword i_path = 0ULL; i_path < n_path; ++i_path)
         {
             // Lambda to calculate the power and check if the pattern has any entry > -200 dB
-            auto calc_power = [](const dtype *Re, const dtype *Im, arma::uword n_elem) -> dtype
+            auto calc_power = [](const std::complex<dtype> *C, arma::uword n_elem) -> dtype
             {
                 dtype p = dtype(0.0);
                 for (arma::uword i = 0ULL; i < n_elem; ++i)
-                    p += Re[i] * Re[i] + Im[i] * Im[i];
+                    p += C[i].real() * C[i].real() + C[i].imag() * C[i].imag();
                 return (dtype)10.0 * std::log10(p);
                 ;
             };
 
             dtype p = (dtype)0.0;
-            if (!chan.coeff_re.empty()) // Use MIMO coefficients
-                p = calc_power(chan.coeff_re[i_snap_in].slice_memptr(i_path), chan.coeff_im[i_snap_in].slice_memptr(i_path), n_rx * n_tx);
+            if (!chan.coeff.empty()) // Use MIMO coefficients
+                p = calc_power(chan.coeff[i_snap_in].slice_memptr(i_path), n_rx * n_tx);
             else if (!chan.polmat.empty())            // Use polmat
             {
                 const dtype *p_xpr = chan.polmat[i_snap_in].colptr(i_path);

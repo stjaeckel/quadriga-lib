@@ -26,10 +26,9 @@ and show the paths in 3D. The channels themselves come from the functions of sec
 **In Python:**
 
 - The functions are in the submodule `quadriga_lib.channel`, e.g. `quadriga_lib.channel.hdf5_read_channel`
-- A channel is a dict with the member names of the C++ class `channel`, with one complex `coeff` for `coeff_re` and
-  `coeff_im`; several channels are a list of dicts. A member with one entry per snapshot is a list of arrays, one per
-  snapshot, or, with `stack = True` of [[hdf5_read_channel]], one array with the snapshot on the last axis,
-  zero-padded where the number of paths differs
+- A channel is a dict with the member names of the C++ class `channel`; several channels are a list of dicts. A member
+  with one entry per snapshot is a list of arrays, one per snapshot, or, with `stack = True` of [[hdf5_read_channel]],
+  one array with the snapshot on the last axis, zero-padded where the number of paths differs
 - [[hdf5_read_channel]] and [[hdf5_write_channel]] take and return the unstructured data as a list `par` with one
   dict per channel, one key per dataset
 

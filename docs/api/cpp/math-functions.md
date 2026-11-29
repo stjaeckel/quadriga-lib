@@ -301,28 +301,21 @@ Not in: MATLAB, Python
 
 ### Declaration:
 ```cpp
-void quadriga_lib::fast_slerp(const arma::fvec &A_re, const arma::fvec &A_im,
-                              const arma::fvec &B_re, const arma::fvec &B_im,
-                              const arma::fvec &w,
-                              arma::fvec &X_re, arma::fvec &X_im, int use_kernel = 0);
+void quadriga_lib::fast_slerp(const arma::cx_fvec &A, const arma::cx_fvec &B, const arma::fvec &w,
+                              arma::cx_fvec &X, int use_kernel = 0);
 
-void quadriga_lib::fast_slerp(const arma::vec &A_re, const arma::vec &A_im,
-                              const arma::vec &B_re, const arma::vec &B_im,
-                              const arma::vec &w,
-                              arma::fvec &X_re, arma::fvec &X_im, int use_kernel = 0);
+void quadriga_lib::fast_slerp(const arma::cx_vec &A, const arma::cx_vec &B, const arma::vec &w,
+                              arma::cx_fvec &X, int use_kernel = 0);
 ```
 
 ### Inputs:
-- **`A_re`** — Real part of source A; `[n_elem]`
-- **`A_im`** — Imaginary part of source A; `[n_elem]`
-- **`B_re`** — Real part of source B; `[n_elem]`
-- **`B_im`** — Imaginary part of source B; `[n_elem]`
+- **`A`** — Source A; `[n_elem]`
+- **`B`** — Source B; `[n_elem]`
 - **`w`** — Per-element interpolation weight in [0, 1]; `[n_elem]`
 - **`use_kernel`** *(optional)* — Kernel, as in [fast_sincos](#fast_sincos)
 
-### Outputs:
-- **`X_re`** — Real part of interpolated result; `[n_elem]`
-- **`X_im`** — Imaginary part of interpolated result; `[n_elem]`
+### Output:
+- **`X`** — Interpolated result; `[n_elem]`
 
 ---
 <a id="interp_2D"></a>

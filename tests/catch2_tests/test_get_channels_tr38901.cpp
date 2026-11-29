@@ -13,6 +13,7 @@
 
 #include "quadriga_layout.hpp"
 #include "qd_test_layout.hpp"
+#include "qd_test_complex.hpp"
 
 #include <cmath>
 #include <string>
@@ -48,10 +49,10 @@ std::string diff(const std::vector<quadriga_lib::channel<double>> &a, const std:
     {
         if (a[c].name != b[c].name)
             return "name " + a[c].name + " " + b[c].name;
-        if (a[c].coeff_re.size() != b[c].coeff_re.size())
+        if (a[c].coeff.size() != b[c].coeff.size())
             return "n_snap of " + a[c].name;
-        for (size_t s = 0; s < a[c].coeff_re.size(); ++s)
-            if (!same(a[c].coeff_re[s], b[c].coeff_re[s], tol) || !same(a[c].coeff_im[s], b[c].coeff_im[s], tol) ||
+        for (size_t s = 0; s < a[c].coeff.size(); ++s)
+            if (!same(qd_re(a[c].coeff[s]), qd_re(b[c].coeff[s]), tol) || !same(qd_im(a[c].coeff[s]), qd_im(b[c].coeff[s]), tol) ||
                 !same(a[c].delay[s], b[c].delay[s], tol))
                 return "coefficients of " + a[c].name;
     }
@@ -258,12 +259,12 @@ TEST_CASE("get_channels_tr38901 - link_gain false, the output rays and the uplin
         REQUIRE(up[c].n_snap() == 3);
         for (size_t s = 0; s < 3; ++s)
         {
-            CHECK(same(off[c].coeff_re[s] * std::pow(10.0, g[s] / 20.0), dn[c].coeff_re[s], 1e-12));
-            REQUIRE(up[c].coeff_re[s].n_slices == dn[c].coeff_re[s].n_slices);
-            for (arma::uword p = 0; p < dn[c].coeff_re[s].n_slices; ++p)
+            CHECK(same(qd_re(off[c].coeff[s]) * std::pow(10.0, g[s] / 20.0), qd_re(dn[c].coeff[s]), 1e-12));
+            REQUIRE(up[c].coeff[s].n_slices == dn[c].coeff[s].n_slices);
+            for (arma::uword p = 0; p < dn[c].coeff[s].n_slices; ++p)
             {
-                CHECK(arma::approx_equal(up[c].coeff_re[s].slice(p), dn[c].coeff_re[s].slice(p).t(), "absdiff", 0.0));
-                CHECK(arma::approx_equal(up[c].coeff_im[s].slice(p), dn[c].coeff_im[s].slice(p).t(), "absdiff", 0.0));
+                CHECK(arma::approx_equal(qd_re(up[c].coeff[s]).slice(p), qd_re(dn[c].coeff[s]).slice(p).t(), "absdiff", 0.0));
+                CHECK(arma::approx_equal(qd_im(up[c].coeff[s]).slice(p), qd_im(dn[c].coeff[s]).slice(p).t(), "absdiff", 0.0));
                 CHECK(arma::approx_equal(up[c].delay[s].slice(p), dn[c].delay[s].slice(p).t(), "absdiff", 0.0));
             }
             const arma::mat &A = dn[c].path_angles[s], &B = up[c].path_angles[s];

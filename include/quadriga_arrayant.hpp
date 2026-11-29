@@ -201,10 +201,8 @@ namespace quadriga_lib
         const arrayant<dtype> &ant,                                 // Arrayant with n_elements elements
         const arma::Mat<dtype> &azimuth,                            // Azimuth angles in GCS in rad; [1, n_ang] or [n_out, n_ang]
         const arma::Mat<dtype> &elevation,                          // Elevation angles in GCS in rad; same size as azimuth
-        arma::Mat<dtype> &V_re,                                     // Output: e-theta (vertical) field, real part; [n_out, n_ang]
-        arma::Mat<dtype> &V_im,                                     // Output: e-theta (vertical) field, imaginary part; [n_out, n_ang]
-        arma::Mat<dtype> &H_re,                                     // Output: e-phi (horizontal) field, real part; [n_out, n_ang]
-        arma::Mat<dtype> &H_im,                                     // Output: e-phi (horizontal) field, imaginary part; [n_out, n_ang]
+        arma::Mat<std::complex<dtype>> &V,                          // Output: e-theta (vertical) field; [n_out, n_ang]
+        arma::Mat<std::complex<dtype>> &H,                          // Output: e-phi (horizontal) field; [n_out, n_ang]
         const uint_list &i_element = {},                            // Optional: 0-based element indices, duplicates allowed; [n_out]
         const arma::Cube<dtype> &orientation = arma::Cube<dtype>(), // Optional: Euler angles (bank, tilt, heading) in rad; [3, 1, 1], [3, n_out, 1], [3, 1, n_ang] or [3, n_out, n_ang]
         const arma::Mat<dtype> &element_pos = arma::Mat<dtype>(),   // Optional: element positions in m, replacing ant.element_pos; [3, n_out]
@@ -212,8 +210,6 @@ namespace quadriga_lib
         arma::Mat<dtype> *azimuth_loc = nullptr,                    // Optional output: azimuth in the local antenna frame in rad; [n_out, n_ang]
         arma::Mat<dtype> *elevation_loc = nullptr,                  // Optional output: elevation in the local antenna frame in rad; [n_out, n_ang]
         arma::Mat<dtype> *gamma = nullptr,                          // Optional output: polarization rotation angle in rad; [n_out, n_ang]
-        arma::Mat<std::complex<dtype>> *V = nullptr,                // Optional output: complex e-theta field, replaces V_re / V_im (then left empty); [n_out, n_ang]
-        arma::Mat<std::complex<dtype>> *H = nullptr,                // Optional output: complex e-phi field, replaces H_re / H_im (then left empty); [n_out, n_ang]
         int use_kernel = 0);                                        // Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2
 
     // Vector form: interpolates a multi-frequency vector at given angles and frequencies
@@ -225,16 +221,12 @@ namespace quadriga_lib
         const std::vector<arrayant<dtype>> &arrayant_vec,           // Multi-frequency arrayant vector; entries need not be sorted by frequency
         const arma::Mat<dtype> &azimuth,                            // Azimuth angles in rad; [1, n_ang] or [n_out, n_ang]
         const arma::Mat<dtype> &elevation,                          // Elevation angles in rad; same size as azimuth
-        arma::Cube<dtype> &V_re,                                    // Output: e-theta field, real part; [n_out, n_ang, n_freq]
-        arma::Cube<dtype> &V_im,                                    // Output: e-theta field, imaginary part; [n_out, n_ang, n_freq]
-        arma::Cube<dtype> &H_re,                                    // Output: e-phi field, real part; [n_out, n_ang, n_freq]
-        arma::Cube<dtype> &H_im,                                    // Output: e-phi field, imaginary part; [n_out, n_ang, n_freq]
+        arma::Cube<std::complex<dtype>> &V,                         // Output: e-theta field; [n_out, n_ang, n_freq]
+        arma::Cube<std::complex<dtype>> &H,                         // Output: e-phi field; [n_out, n_ang, n_freq]
         const double_list &freq_new = {},                           // Optional: target frequencies in Hz; default: the center frequencies of the entries; [n_freq]
         const uint_list &i_element = {},                            // Optional: 0-based element indices; [n_out]
         const arma::Cube<dtype> &orientation = arma::Cube<dtype>(), // Optional: Euler angles in rad, applied at all frequencies; shapes as in the single form
         const arma::Mat<dtype> &element_pos = arma::Mat<dtype>(),   // Optional: element positions in m; default: those of entry 0; [3, n_out]
-        arma::Cube<std::complex<dtype>> *V = nullptr,               // Optional output: complex e-theta field, replaces V_re / V_im (then left empty); [n_out, n_ang, n_freq]
-        arma::Cube<std::complex<dtype>> *H = nullptr,               // Optional output: complex e-phi field, replaces H_re / H_im (then left empty); [n_out, n_ang, n_freq]
         int use_kernel = 0);                                        // Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2
 
     // Validate a vector of arrayant objects for multi-frequency consistency (the vector form of arrayant::is_valid)

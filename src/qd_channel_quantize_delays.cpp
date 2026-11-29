@@ -177,11 +177,9 @@ Map the path delays to a tap grid by two-tap interpolation
 ## Declaration:
 ```
 void quadriga_lib::quantize_delays(
-    const std::vector<arma::Cube<dtype>> &coeff_re,
-    const std::vector<arma::Cube<dtype>> &coeff_im,
+    const std::vector<arma::Cube<std::complex<dtype>>> &coeff,
     const std::vector<arma::Cube<dtype>> &delay,
-    std::vector<arma::Cube<dtype>> &coeff_re_quant,
-    std::vector<arma::Cube<dtype>> &coeff_im_quant,
+    std::vector<arma::Cube<std::complex<dtype>>> &coeff_quant,
     std::vector<arma::Cube<dtype>> &delay_quant,
     double tap_spacing = 5.0e-9,
     arma::uword max_taps = 48,
@@ -190,7 +188,7 @@ void quadriga_lib::quantize_delays(
 ```
 
 ## Inputs:
-- **`coeff_re`** / **`coeff_im`** — Real and imaginary part of the coefficients; `[n_snap]` cubes
+- **`coeff`** — Channel coefficients; `[n_snap]` cubes
   `[n_rx, n_tx, n_path_s]`, at least one; `n_path_s` may differ between the snapshots, `n_rx` and `n_tx` (>= 1) not
 - **`delay`** — Delays in s; `[n_snap]` cubes `[n_rx, n_tx, n_path_s]` or `[1, 1, n_path_s]`, one of the two forms for
   all snapshots; finite, above `-tap_spacing / 2` and below `2^31` · `tap_spacing`
@@ -207,7 +205,7 @@ void quadriga_lib::quantize_delays(
   | 3 | One grid per antenna pair for all snapshots |
 
 ## Outputs:
-- **`coeff_re_quant`** / **`coeff_im_quant`** — Real and imaginary part of the coefficients per tap; `[n_snap]` cubes
+- **`coeff_quant`** — Coefficients per tap; `[n_snap]` cubes
   `[n_rx, n_tx, n_taps]`
 - **`delay_quant`** — Tap delays in s; `[n_snap]` cubes `[n_rx, n_tx, n_taps]`, or `[1, 1, n_taps]` for delays
   `[1, 1, n_path_s]` with `fix_taps` 1 or 2
@@ -229,11 +227,9 @@ void quadriga_lib::quantize_delays(
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_re,
-                                   const std::vector<arma::Cube<dtype>> &coeff_im,
+void quadriga_lib::quantize_delays(const std::vector<arma::Cube<std::complex<dtype>>> &coeff,
                                    const std::vector<arma::Cube<dtype>> &delay,
-                                   std::vector<arma::Cube<dtype>> &coeff_re_quant,
-                                   std::vector<arma::Cube<dtype>> &coeff_im_quant,
+                                   std::vector<arma::Cube<std::complex<dtype>>> &coeff_quant,
                                    std::vector<arma::Cube<dtype>> &delay_quant,
                                    double tap_spacing_in,
                                    arma::uword max_taps,
@@ -243,16 +239,15 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_r
     const dtype tap_spacing = dtype(tap_spacing_in);
     const dtype power_exponent = dtype(power_exponent_in);
     // --- Input validation ---
-    qd_check_alias_list({&coeff_re_quant, &coeff_im_quant, &delay_quant},
-                        {"coeff_re_quant", "coeff_im_quant", "delay_quant"}, &coeff_re, &coeff_im, &delay);
+    qd_check_alias(&coeff_quant, "coeff_quant", &coeff, &delay);
+    qd_check_alias(&delay_quant, "delay_quant", &coeff, &delay);
+    qd_check_alias_outputs(&coeff_quant, "coeff_quant", &delay_quant, "delay_quant");
 
-    arma::uword n_snap = (arma::uword)coeff_re.size();
+    arma::uword n_snap = (arma::uword)coeff.size();
     if (n_snap == 0)
-        throw std::invalid_argument("Input 'coeff_re' must not be empty.");
-    if ((arma::uword)coeff_im.size() != n_snap)
-        throw std::invalid_argument("Inputs 'coeff_re' and 'coeff_im' must have the same length.");
+        throw std::invalid_argument("Input 'coeff' must not be empty.");
     if ((arma::uword)delay.size() != n_snap)
-        throw std::invalid_argument("Inputs 'coeff_re' and 'delay' must have the same length.");
+        throw std::invalid_argument("Inputs 'coeff' and 'delay' must have the same length.");
     if (!(tap_spacing > (dtype)0) || !std::isfinite(tap_spacing) || !std::isfinite((dtype)1.0 / tap_spacing))
         throw std::invalid_argument("Input 'tap_spacing' must be positive and finite.");
     if (!(power_exponent > (dtype)0)) // Also rejects NaN
@@ -260,12 +255,12 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_r
     if (fix_taps < 0 || fix_taps > 3)
         throw std::invalid_argument("Input 'fix_taps' must be 0, 1, 2, or 3.");
 
-    arma::uword n_rx = coeff_re.at(0).n_rows;
-    arma::uword n_tx = coeff_re.at(0).n_cols;
+    arma::uword n_rx = coeff.at(0).n_rows;
+    arma::uword n_tx = coeff.at(0).n_cols;
     arma::uword n_ant = n_rx * n_tx;
 
     if (n_rx == 0 || n_tx == 0)
-        throw std::invalid_argument("Input 'coeff_re' must have at least one row and one column.");
+        throw std::invalid_argument("Input 'coeff' must have at least one row and one column.");
 
     // Per-snapshot path counts and cumulative offsets for flat indexing
     std::vector<arma::uword> n_path_vec(n_snap);
@@ -277,15 +272,13 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_r
 
     for (arma::uword s = 0; s < n_snap; ++s)
     {
-        arma::uword n_p = coeff_re.at(s).n_slices;
+        arma::uword n_p = coeff.at(s).n_slices;
         n_path_vec[s] = n_p;
 
         if (n_p > 0)
         {
-            if (coeff_re.at(s).n_rows != n_rx || coeff_re.at(s).n_cols != n_tx)
-                throw std::invalid_argument("Snapshot " + std::to_string(s) + ": Input 'coeff_re' must have the number of rows and columns of the first snapshot.");
-            if (coeff_im.at(s).n_rows != n_rx || coeff_im.at(s).n_cols != n_tx || coeff_im.at(s).n_slices != n_p)
-                throw std::invalid_argument("Snapshot " + std::to_string(s) + ": Input 'coeff_im' must have the same size as 'coeff_re'.");
+            if (coeff.at(s).n_rows != n_rx || coeff.at(s).n_cols != n_tx)
+                throw std::invalid_argument("Snapshot " + std::to_string(s) + ": Input 'coeff' must have the number of rows and columns of the first snapshot.");
 
             bool snap_shared = (delay.at(s).n_rows == 1 && delay.at(s).n_cols == 1);
             if (!shared_delays_set)
@@ -304,7 +297,7 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_r
             else
             {
                 if (delay.at(s).n_rows != n_rx || delay.at(s).n_cols != n_tx || delay.at(s).n_slices != n_p)
-                    throw std::invalid_argument("Snapshot " + std::to_string(s) + ": Input 'delay' must have the same size as 'coeff_re'.");
+                    throw std::invalid_argument("Snapshot " + std::to_string(s) + ": Input 'delay' must have the same size as 'coeff'.");
             }
         }
 
@@ -376,12 +369,11 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_r
 
     for (arma::uword s = 0; s < n_snap; ++s)
     {
-        const dtype *re = coeff_re.at(s).memptr();
-        const dtype *im = coeff_im.at(s).memptr();
+        const std::complex<dtype> *c = coeff.at(s).memptr();
         arma::uword n_coeff_s = n_ant * n_path_vec[s];
         arma::uword base = offset[s];
         for (arma::uword i = 0; i < n_coeff_s; ++i)
-            Pn[base + i] = (double)(re[i] * re[i] + im[i] * im[i]);
+            Pn[base + i] = (double)(c[i].real() * c[i].real() + c[i].imag() * c[i].imag());
     }
 
     if (!already_quantized)
@@ -395,8 +387,7 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_r
 
         for (arma::uword s = 0; s < n_snap; ++s)
         {
-            const dtype *re = coeff_re.at(s).memptr();
-            const dtype *im = coeff_im.at(s).memptr();
+            const std::complex<dtype> *c = coeff.at(s).memptr();
             arma::uword n_coeff_s = n_ant * n_path_vec[s];
             arma::uword base = offset[s];
 
@@ -407,12 +398,12 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_r
                 dtype w_lo = std::pow((dtype)1.0 - fr, power_exponent);
                 dtype w_hi = std::pow(fr, power_exponent);
 
-                Ci_re_lo[gi] = w_lo * re[i];
-                Ci_im_lo[gi] = w_lo * im[i];
-                Ci_re_hi[gi] = w_hi * re[i];
-                Ci_im_hi[gi] = w_hi * im[i];
+                Ci_re_lo[gi] = w_lo * c[i].real();
+                Ci_im_lo[gi] = w_lo * c[i].imag();
+                Ci_re_hi[gi] = w_hi * c[i].real();
+                Ci_im_hi[gi] = w_hi * c[i].imag();
 
-                double p = (double)(re[i] * re[i] + im[i] * im[i]);
+                double p = (double)(c[i].real() * c[i].real() + c[i].imag() * c[i].imag());
                 Pi_lo_pwr[gi] = (double)(w_lo * w_lo) * p;
                 Pi_hi_pwr[gi] = (double)(w_hi * w_hi) * p;
             }
@@ -541,25 +532,23 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_r
     bool output_shared = shared_delays && (fix_taps == 1 || fix_taps == 2);
 
     // The outputs are built in local vectors and moved to the output arguments at the end
-    std::vector<arma::Cube<dtype>> out_re(n_snap), out_im(n_snap), out_dl(n_snap);
+    std::vector<arma::Cube<std::complex<dtype>>> out_c(n_snap);
+    std::vector<arma::Cube<dtype>> out_dl(n_snap);
     std::vector<int> tap2pos; // Lookup tap index - grid[0] -> position in grid, reused for all grids
 
     for (arma::uword s = 0; s < n_snap; ++s)
     {
         arma::uword n_p = n_path_vec[s];
 
-        out_re[s].zeros(n_rx, n_tx, n_taps);
-        out_im[s].zeros(n_rx, n_tx, n_taps);
+        out_c[s].zeros(n_rx, n_tx, n_taps);
         if (output_shared)
             out_dl[s].zeros(1, 1, n_taps);
         else
             out_dl[s].zeros(n_rx, n_tx, n_taps);
 
-        dtype *ore = out_re[s].memptr();
-        dtype *oim = out_im[s].memptr();
+        std::complex<dtype> *oc = out_c[s].memptr();
         dtype *odl = out_dl[s].memptr();
-        const dtype *ire = coeff_re.at(s).memptr();
-        const dtype *iim = coeff_im.at(s).memptr();
+        const std::complex<dtype> *ic = coeff.at(s).memptr();
         arma::uword gbase = offset[s];
 
         // Write shared delay values (use antenna 0's grid, which is the same for all)
@@ -623,8 +612,7 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_r
                     if (pos >= 0)
                     {
                         arma::uword oi = r + t * n_rx + (arma::uword)pos * n_ant;
-                        ore[oi] += ire[ci];
-                        oim[oi] += iim[ci];
+                        oc[oi] += ic[ci];
                     }
                 }
                 else
@@ -637,10 +625,8 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_r
                         // Both floor and ceil are in the grid — use interpolated coefficients
                         arma::uword oi_lo = r + t * n_rx + (arma::uword)pos_lo * n_ant;
                         arma::uword oi_hi = r + t * n_rx + (arma::uword)pos_hi * n_ant;
-                        ore[oi_lo] += Ci_re_lo[gi];
-                        oim[oi_lo] += Ci_im_lo[gi];
-                        ore[oi_hi] += Ci_re_hi[gi];
-                        oim[oi_hi] += Ci_im_hi[gi];
+                        oc[oi_lo] += std::complex<dtype>(Ci_re_lo[gi], Ci_im_lo[gi]);
+                        oc[oi_hi] += std::complex<dtype>(Ci_re_hi[gi], Ci_im_hi[gi]);
                     }
                     else
                     {
@@ -649,8 +635,7 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_r
                         if (pos >= 0)
                         {
                             arma::uword oi = r + t * n_rx + (arma::uword)pos * n_ant;
-                            ore[oi] += ire[ci];
-                            oim[oi] += iim[ci];
+                            oc[oi] += ic[ci];
                         }
                     }
                 }
@@ -662,14 +647,13 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_r
     arma::uword max_used = 0;
     for (arma::uword s = 0; s < n_snap; ++s)
     {
-        const dtype *ore = out_re[s].memptr();
-        const dtype *oim = out_im[s].memptr();
+        const std::complex<dtype> *oc = out_c[s].memptr();
         for (arma::uword k = n_taps; k > max_used; --k) // upper bound tightens as max_used grows
         {
             for (arma::uword a = 0; a < n_ant; ++a)
             {
                 arma::uword oi = a + (k - 1) * n_ant;
-                if (ore[oi] != (dtype)0 || oim[oi] != (dtype)0)
+                if (oc[oi].real() != (dtype)0 || oc[oi].imag() != (dtype)0)
                 {
                     max_used = k; // k > max_used guaranteed by outer loop condition
                     break;        // no larger k will be checked — outer bound handles it
@@ -684,12 +668,9 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_r
     {
         for (arma::uword s = 0; s < n_snap; ++s)
         {
-            arma::Cube<dtype> tmp_re(n_rx, n_tx, max_used);
-            arma::Cube<dtype> tmp_im(n_rx, n_tx, max_used);
-            std::memcpy(tmp_re.memptr(), out_re[s].memptr(), n_ant * max_used * sizeof(dtype));
-            std::memcpy(tmp_im.memptr(), out_im[s].memptr(), n_ant * max_used * sizeof(dtype));
-            out_re[s] = std::move(tmp_re);
-            out_im[s] = std::move(tmp_im);
+            arma::Cube<std::complex<dtype>> tmp_c(n_rx, n_tx, max_used);
+            std::memcpy((void *)tmp_c.memptr(), out_c[s].memptr(), n_ant * max_used * sizeof(std::complex<dtype>));
+            out_c[s] = std::move(tmp_c);
 
             if (output_shared)
             {
@@ -707,17 +688,14 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<dtype>> &coeff_r
     }
 
     // All inputs have been read: assign the outputs
-    coeff_re_quant = std::move(out_re);
-    coeff_im_quant = std::move(out_im);
+    coeff_quant = std::move(out_c);
     delay_quant = std::move(out_dl);
 }
 
 template void quadriga_lib::quantize_delays(
-    const std::vector<arma::Cube<float>> &coeff_re,
-    const std::vector<arma::Cube<float>> &coeff_im,
+    const std::vector<arma::Cube<std::complex<float>>> &coeff,
     const std::vector<arma::Cube<float>> &delay,
-    std::vector<arma::Cube<float>> &coeff_re_quant,
-    std::vector<arma::Cube<float>> &coeff_im_quant,
+    std::vector<arma::Cube<std::complex<float>>> &coeff_quant,
     std::vector<arma::Cube<float>> &delay_quant,
     double tap_spacing,
     arma::uword max_taps,
@@ -725,11 +703,9 @@ template void quadriga_lib::quantize_delays(
     int fix_taps);
 
 template void quadriga_lib::quantize_delays(
-    const std::vector<arma::Cube<double>> &coeff_re,
-    const std::vector<arma::Cube<double>> &coeff_im,
+    const std::vector<arma::Cube<std::complex<double>>> &coeff,
     const std::vector<arma::Cube<double>> &delay,
-    std::vector<arma::Cube<double>> &coeff_re_quant,
-    std::vector<arma::Cube<double>> &coeff_im_quant,
+    std::vector<arma::Cube<std::complex<double>>> &coeff_quant,
     std::vector<arma::Cube<double>> &delay_quant,
     double tap_spacing,
     arma::uword max_taps,

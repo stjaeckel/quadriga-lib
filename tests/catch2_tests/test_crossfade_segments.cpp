@@ -12,6 +12,7 @@
 
 #include "quadriga_channel.hpp"
 #include "quadriga_layout.hpp"
+#include "qd_test_complex.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -54,7 +55,7 @@ ch_t synth(const arma::u32_vec &tap, const arma::vec &pow, const arma::vec &dly,
             ang(p, 0) = 0.1 * (double)p, ang(p, 1) = 0.0, ang(p, 2) = -0.1 * (double)p, ang(p, 3) = 0.0;
             fbs.col(p).fill((double)p), lbs.col(p).fill((double)p + 0.5);
         }
-        c.coeff_re.push_back(re), c.coeff_im.push_back(im), c.delay.push_back(dl);
+        c.coeff.push_back(qd_cx(re, im)), c.delay.push_back(dl);
         if (rays)
             c.path_gain.push_back(pg), c.path_length.push_back(len), c.polmat.push_back(pm), c.path_angles.push_back(ang), c.fbs_pos.push_back(fbs),
                 c.lbs_pos.push_back(lbs);
@@ -75,12 +76,12 @@ ch_t cut(const ch_t &c, arma::uword a, arma::uword b)
         if (!v.empty())
             v.assign(v.begin() + (std::ptrdiff_t)a, v.begin() + (std::ptrdiff_t)b);
     };
-    sub(x.coeff_re), sub(x.coeff_im), sub(x.delay), sub(x.path_gain), sub(x.path_length), sub(x.polmat), sub(x.path_angles), sub(x.fbs_pos), sub(x.lbs_pos);
+    sub(x.coeff), sub(x.delay), sub(x.path_gain), sub(x.path_length), sub(x.polmat), sub(x.path_angles), sub(x.fbs_pos), sub(x.lbs_pos);
     return x;
 }
 
 // Total power of snapshot s over paths and element pairs
-double total(const ch_t &c, arma::uword s) { return arma::accu(arma::square(c.coeff_re[s]) + arma::square(c.coeff_im[s])); }
+double total(const ch_t &c, arma::uword s) { return arma::accu(arma::square(qd_re(c.coeff[s])) + arma::square(qd_im(c.coeff[s]))); }
 
 // The documented ramp
 std::vector<double> ramp(arma::uword n_r)
@@ -176,12 +177,12 @@ TEST_CASE("crossfade_segments - one segment reproduces the input, its taps are t
     REQUIRE(t.n_snap() == 6);
     for (arma::uword s = 0; s < 6; ++s)
     {
-        CHECK(arma::approx_equal(r.coeff_re[s], X.coeff_re[s], "absdiff", 0.0));
+        CHECK(arma::approx_equal(qd_re(r.coeff[s]), qd_re(X.coeff[s]), "absdiff", 0.0));
         CHECK(arma::approx_equal(r.path_gain[s], X.path_gain[s], "absdiff", 0.0));
-        REQUIRE(arma::size(t.coeff_re[s]) == arma::size(T.coeff_re[s]));
-        const double m = arma::abs(T.coeff_re[s]).max() + arma::abs(T.coeff_im[s]).max();
-        CHECK(arma::approx_equal(t.coeff_re[s], T.coeff_re[s], "absdiff", 1e-12 * m));
-        CHECK(arma::approx_equal(t.coeff_im[s], T.coeff_im[s], "absdiff", 1e-12 * m));
+        REQUIRE(arma::size(qd_re(t.coeff[s])) == arma::size(qd_re(T.coeff[s])));
+        const double m = arma::abs(qd_re(T.coeff[s])).max() + arma::abs(qd_im(T.coeff[s])).max();
+        CHECK(arma::approx_equal(qd_re(t.coeff[s]), qd_re(T.coeff[s]), "absdiff", 1e-12 * m));
+        CHECK(arma::approx_equal(qd_im(t.coeff[s]), qd_im(T.coeff[s]), "absdiff", 1e-12 * m));
         CHECK(arma::approx_equal(t.delay[s], T.delay[s], "absdiff", 1e-18));
     }
 }
@@ -250,9 +251,9 @@ TEST_CASE("crossfade_segments - clusters are exchanged one after another within 
             }
             auto sig = [](const ch_t &x, arma::uword s)
             {
-                arma::vec p(x.coeff_re[s].n_slices);
+                arma::vec p(x.coeff[s].n_slices);
                 for (arma::uword q = 0; q < p.n_elem; ++q)
-                    p[q] = arma::accu(arma::square(x.coeff_re[s].slice(q)) + arma::square(x.coeff_im[s].slice(q)));
+                    p[q] = arma::accu(arma::square(qd_re(x.coeff[s]).slice(q)) + arma::square(qd_im(x.coeff[s]).slice(q)));
                 return (arma::uword)arma::accu(p > arma::accu(p) * std::pow(10.0, -2.5));
             };
             CHECK(sig(t, 50 + r) + 1 >= std::min(sig(TA, 50 + r), sig(TB, r)));
@@ -284,7 +285,7 @@ TEST_CASE("crossfade_segments - both output forms carry the same weighted paths"
     REQUIRE(t.n_snap() == 60);
     for (arma::uword s = 0; s < 60; ++s)
     {
-        const arma::mat dr = arma::sum(t.coeff_re[s], 2) - arma::sum(r.coeff_re[s], 2), di = arma::sum(t.coeff_im[s], 2) - arma::sum(r.coeff_im[s], 2);
+        const arma::mat dr = arma::sum(qd_re(t.coeff[s]), 2) - arma::sum(qd_re(r.coeff[s]), 2), di = arma::sum(qd_im(t.coeff[s]), 2) - arma::sum(qd_im(r.coeff[s]), 2);
         const double m = std::sqrt(total(r, s));
         CHECK(arma::abs(dr).max() <= 1e-12 * m);
         CHECK(arma::abs(di).max() <= 1e-12 * m);
@@ -308,13 +309,13 @@ TEST_CASE("crossfade_segments - the fade order does not follow rounding at near-
         {
             std::vector<ch_t> p = seg;
             for (arma::uword s = 0; s < p[1].n_snap(); ++s)
-                p[1].coeff_re[s] *= std::sqrt(f), p[1].coeff_im[s] *= std::sqrt(f), p[1].path_gain[s] *= f;
+                p[1].coeff[s] *= std::sqrt(f), p[1].path_gain[s] *= f;
             const ch_t t1 = quadriga_lib::crossfade_segments(p, arma::uvec{0, n_ov}), r1 = quadriga_lib::crossfade_segments(p, arma::uvec{0, n_ov}, "rays");
             for (arma::uword s = 0; s < t0.n_snap(); ++s)
             {
-                REQUIRE(t1.coeff_re[s].n_slices == t0.coeff_re[s].n_slices);
-                REQUIRE(r1.coeff_re[s].n_slices == r0.coeff_re[s].n_slices);
-                CHECK(arma::approx_equal(t1.coeff_re[s], t0.coeff_re[s], "absdiff", 1e-9 * std::sqrt(total(t0, s))));
+                REQUIRE(t1.coeff[s].n_slices == t0.coeff[s].n_slices);
+                REQUIRE(r1.coeff[s].n_slices == r0.coeff[s].n_slices);
+                CHECK(arma::approx_equal(qd_re(t1.coeff[s]), qd_re(t0.coeff[s]), "absdiff", 1e-9 * std::sqrt(total(t0, s))));
             }
         }
     }
@@ -390,7 +391,7 @@ TEST_CASE("crossfade_segments - hard switch, segments without power, positions, 
         // A new segment without power: the union at own levels, (1 - w) P_old
         ch_t Z = B;
         for (arma::uword s = 0; s < Z.n_snap(); ++s)
-            Z.coeff_re[s].zeros(), Z.coeff_im[s].zeros(), Z.path_gain[s].zeros();
+            Z.coeff[s].zeros(), Z.path_gain[s].zeros();
         const ch_t c = quadriga_lib::crossfade_segments({A, Z}, arma::uvec{0, 4}, "rays");
         const std::vector<double> w = ramp(4);
         for (arma::uword r = 0; r < 4; ++r)
@@ -428,7 +429,7 @@ TEST_CASE("crossfade_segments - input validation")
     ch_t T = A;
     T.path_gain.clear(), T.path_length.clear(), T.polmat.clear(), T.path_angles.clear(), T.fbs_pos.clear(), T.lbs_pos.clear();
     ch_t V = A;
-    V.coeff_re[1].shed_slice(3), V.coeff_im[1].shed_slice(3), V.delay[1].shed_slice(3), V.path_gain[1].shed_row(3), V.path_length[1].shed_row(3);
+    V.coeff[1].shed_slice(3), V.delay[1].shed_slice(3), V.path_gain[1].shed_row(3), V.path_length[1].shed_row(3);
     V.polmat[1].shed_col(3), V.path_angles[1].shed_row(3), V.fbs_pos[1].shed_col(3), V.lbs_pos[1].shed_col(3);
     V.par_names.clear(), V.par_data.clear();
     CHECK(msg({}, {}, "taps") == "Input 'segments' must not be empty.");
@@ -487,7 +488,7 @@ TEST_CASE("crossfade_segments - of near-equal costs the fade order keeps the low
         const ch_t t = quadriga_lib::crossfade_segments({A, B}, arma::uvec{0, 6});
         // Slots: LOS 0, old taps 6 and 9 at 1 and 2; at the middle of the ramp the one that fades first is weaker
         const arma::uword s = 2 + 3;
-        auto slot_power = [&](arma::uword q) { return arma::accu(arma::square(t.coeff_re[s].slice(q)) + arma::square(t.coeff_im[s].slice(q))); };
+        auto slot_power = [&](arma::uword q) { return arma::accu(arma::square(qd_re(t.coeff[s]).slice(q)) + arma::square(qd_im(t.coeff[s]).slice(q))); };
         INFO("f - 1 = " << f - 1.0);
         CHECK(slot_power(2) < 0.9 * slot_power(1));
     }
@@ -503,7 +504,7 @@ TEST_CASE("crossfade_segments - without n_overlap the shared snapshots follow fr
         const ch_t c = quadriga_lib::crossfade_segments({A, B}, {}, out), e = quadriga_lib::crossfade_segments({A, B}, arma::uvec{0, 2}, out);
         REQUIRE(c.n_snap() == 18);
         for (arma::uword s = 0; s < 18; ++s)
-            CHECK(arma::approx_equal(c.coeff_re[s], e.coeff_re[s], "absdiff", 0.0));
+            CHECK(arma::approx_equal(qd_re(c.coeff[s]), qd_re(e.coeff[s]), "absdiff", 0.0));
         CHECK(quadriga_lib::crossfade_segments({A, F}, {}, out).n_snap() == 20);
     }
     ch_t As = A, Bs = B;

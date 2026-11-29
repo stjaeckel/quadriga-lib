@@ -118,10 +118,9 @@ void qd_ATAN2_GENERIC(const dtype * y,
 }
 
 template <typename dtype>
-void qd_SLERP_GENERIC(const dtype * Ar, const dtype * Ai,
-                      const dtype * Br, const dtype * Bi,
-                      const dtype * w,
-                      float * Xr, float * Xi,
+void qd_SLERP_GENERIC(const dtype *A, const dtype *B, // Sources, interleaved complex, [2, n_val]
+                      const dtype *w,                 // Weights, [n_val]
+                      float *X,                       // Result, interleaved complex, [2, n_val]
                       size_t n_val)
 {
     const long long n_val_ll = (long long)n_val;
@@ -129,11 +128,11 @@ void qd_SLERP_GENERIC(const dtype * Ar, const dtype * Ai,
     for (long long i = 0; i < n_val_ll; ++i)
     {
         float xr, xi;
-        qd_slerp_complex<float>((float)Ar[i], (float)Ai[i],
-                                (float)Br[i], (float)Bi[i],
+        qd_slerp_complex<float>((float)A[2 * i], (float)A[2 * i + 1],
+                                (float)B[2 * i], (float)B[2 * i + 1],
                                 (float)w[i], xr, xi);
-        Xr[i] = xr;
-        Xi[i] = xi;
+        X[2 * i] = xr;
+        X[2 * i + 1] = xi;
     }
 }
 

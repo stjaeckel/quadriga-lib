@@ -74,6 +74,19 @@ class test_case(unittest.TestCase):
 
     # ---- Error handling ----
 
+    def test_coeff_dtypes(self):
+        # Complex64, real and integer coefficients are converted to complex128
+        rng = np.random.default_rng(7)
+        re = rng.integers(-3, 4, size=(2, 3, 4)).astype(np.float64)
+        im = rng.integers(-3, 4, size=(2, 3, 4)).astype(np.float64)
+        delay = [rng.uniform(0.0, 1.0e-6, size=(1, 1, 4))]
+        pilots = np.linspace(0.0, 1.0, 16)
+        ref = channel.freq_response([re + 1j * im], delay, pilots, 1.0e8)
+        npt.assert_allclose(channel.freq_response([(re + 1j * im).astype(np.complex64)], delay, pilots, 1.0e8), ref, atol=1e-5, rtol=0)
+        ref_real = channel.freq_response([re + 0j], delay, pilots, 1.0e8)
+        npt.assert_allclose(channel.freq_response([re], delay, pilots, 1.0e8), ref_real, atol=1e-12, rtol=0)
+        npt.assert_allclose(channel.freq_response([re.astype(np.int32)], delay, pilots, 1.0e8), ref_real, atol=1e-12, rtol=0)
+
     def test_error_missing_argument(self):
         c, d = [np.zeros((1, 1, 1), dtype=complex)], [np.zeros((1, 1, 1))]
         for kw in ({'delay': d, 'pilot_grid': PG, 'bandwidth': 1e6}, {'coeff': c, 'pilot_grid': PG, 'bandwidth': 1e6},
@@ -129,7 +142,7 @@ class test_case(unittest.TestCase):
                                   i_snap=np.array([5]))
 
     def test_empty_list(self):
-        with self.assertRaisesRegex(ValueError, "'coeff_re' must contain at least one snapshot"):
+        with self.assertRaisesRegex(ValueError, "'coeff' must contain at least one snapshot"):
             channel.freq_response([], [], PG, 1e6)
 
     # ---- i_snap and varying n_path ----

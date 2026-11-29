@@ -303,8 +303,8 @@ static inline py::dict qd_python_channel2dict(const quadriga_lib::channel<double
     emit_per_snap_mat("tx_orientation", channel.tx_orientation);
 
     // Coefficients (complex) and delays
-    if (!channel.coeff_re.empty())
-        output["coeff"] = qd_python_emit_paths<std::complex<double>>(&channel.coeff_re, stack, i_snap, &channel.coeff_im);
+    if (!channel.coeff.empty())
+        output["coeff"] = qd_python_emit_paths<std::complex<double>>(&channel.coeff, stack, i_snap);
     if (!channel.delay.empty())
         output["delay"] = qd_python_emit_paths<double>(&channel.delay, stack, i_snap);
 
@@ -402,16 +402,16 @@ static inline quadriga_lib::channel<double> qd_python_dict2channel(const py::dic
     load("rx_orientation", c.rx_orientation);
     load("center_freq", c.center_freq);
 
-    // Coefficients: one complex key "coeff"; the split keys of the C++ class are refused, so that they are not ignored
+    // Coefficients: one complex key "coeff"; the old split keys are refused, so that they are not ignored
     if (has("coeff_re") || has("coeff_im"))
         throw std::invalid_argument("Channel dict: the coefficients are one complex key 'coeff'; 'coeff_re' / 'coeff_im' are not read.");
     if (has("coeff"))
     {
         py::object v = dict["coeff"];
         if (py::isinstance<py::list>(v))
-            qd_python_list2vector_Cube_Cplx<double>(py::reinterpret_borrow<py::list>(v), c.coeff_re, c.coeff_im);
+            c.coeff = qd_python_list2vector_Cube<std::complex<double>>(py::reinterpret_borrow<py::list>(v));
         else
-            qd_python_numpy2arma_vecCube_Cplx<double>(v, c.coeff_re, c.coeff_im);
+            c.coeff = qd_python_numpy2arma_vecCube<std::complex<double>>(v);
     }
 
     load("delay", c.delay);

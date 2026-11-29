@@ -1348,35 +1348,6 @@ static inline std::vector<arma::Cube<dtype>> qd_python_numpy2arma_vecCube(const 
     return qd_python_numpy2arma_vecCube(py::cast<py::array_t<dtype>>(obj));
 }
 
-template <typename dtype>
-static inline void qd_python_numpy2arma_vecCube_Cplx(const py::array_t<std::complex<dtype>> &input,
-                                              std::vector<arma::Cube<dtype>> &real,
-                                              std::vector<arma::Cube<dtype>> &imag)
-{
-    size_t n_frames, stride_frames;
-    const auto array = qd_python_element_strided(input);
-    auto shape = qd_python_get_shape(array, false, &n_frames, &stride_frames);
-
-    real.clear();
-    real.resize(n_frames);
-    imag.clear();
-    imag.resize(n_frames);
-
-    const std::complex<dtype> *src = array.data();
-    for (size_t i = 0; i < n_frames; ++i)
-        qd_python_copy2arma(src + i * stride_frames, shape, real[i], imag[i]);
-}
-
-// py::handle overload
-template <typename dtype>
-static inline void qd_python_numpy2arma_vecCube_Cplx(const py::handle &obj,
-                                              std::vector<arma::Cube<dtype>> &real,
-                                              std::vector<arma::Cube<dtype>> &imag)
-{
-    auto pyarray = py::cast<py::array_t<std::complex<dtype>>>(obj);
-    qd_python_numpy2arma_vecCube_Cplx(pyarray, real, imag);
-}
-
 // Convert a 1D or 2D Numpy array to std::vector<arma::Col<dtype>>
 // 1D input → vector with 1 entry; 2D input → vector with n_cols entries (one Col per column).
 // Always copies (column extraction cannot alias). None → empty vector.
@@ -1462,26 +1433,6 @@ static inline std::vector<arma::Cube<dtype>> qd_python_list2vector_Cube(const py
         qd_python_copy2arma(pointers[i], shape[i], output[i]);
 
     return output;
-}
-
-template <typename dtype>
-static inline void qd_python_list2vector_Cube_Cplx(const py::list &input,
-                                            std::vector<arma::Cube<dtype>> &real,
-                                            std::vector<arma::Cube<dtype>> &imag)
-{
-    size_t n_input = input.size();
-
-    std::vector<std::complex<dtype> *> pointers;
-    std::vector<py::array_t<std::complex<dtype>>> arrays;
-    auto shape = qd_python_get_list_shape(input, pointers, arrays);
-
-    real.clear();
-    real.resize(n_input);
-    imag.clear();
-    imag.resize(n_input);
-
-    for (size_t i = 0; i < n_input; ++i)
-        qd_python_copy2arma(pointers[i], shape[i], real[i], imag[i]);
 }
 
 static inline std::vector<std::string> qd_python_list2vector_Strings(const py::handle &input)
