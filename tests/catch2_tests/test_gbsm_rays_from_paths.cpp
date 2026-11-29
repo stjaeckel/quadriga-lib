@@ -36,7 +36,8 @@ namespace
     // Inputs of one call; the optional inputs are passed when their flag is set
     struct in_t
     {
-        arma::vec cf, T, R, pl, er, ei;
+        arma::vec cf, T, R, pl;
+        arma::cx_vec eps;
         arma::mat fbs, lbs, pg;
         arma::cube M;
         std::string method = "quadriga";
@@ -61,7 +62,7 @@ namespace
         in_t in;
         in.cf = r.center_freq, in.T = r.tx_pos, in.R = r.rx_pos, in.fbs = r.fbs_pos, in.lbs = r.lbs_pos;
         in.pg = r.power, in.M = r.polmat, in.method = r.method, in.type = r.path_type, in.tap = r.tap;
-        in.er = r.gr_eps_re, in.ei = r.gr_eps_im, in.has_eps = !r.gr_eps_re.empty();
+        in.eps = r.gr_eps, in.has_eps = !r.gr_eps.empty();
         in.pl.set_size(r.n_ray());
         for (arma::uword p = 0; p < r.n_ray(); ++p)
             in.pl(p) = path_len(r, p);
@@ -84,7 +85,7 @@ namespace
     {
         quadriga_lib::gbsm_rays_from_paths(in.cf, in.T, in.R, in.fbs, in.lbs, in.pg, in.pl, in.M, out, in.method,
                                            in.has_type ? in.type : arma::u32_vec(), in.has_tap ? in.tap : arma::u32_vec(),
-                                           in.has_eps ? in.er : arma::vec(), in.has_eps ? in.ei : arma::vec());
+                                           in.has_eps ? in.eps : arma::cx_vec());
     }
 
     // Angle between the directions (az1, el1) and (az2, el2) in [rad]
@@ -119,8 +120,7 @@ TEST_CASE("gbsm_rays_from_paths - delays, angles and powers from the path data")
     CHECK(arma::approx_equal(o.polmat, r.polmat, "absdiff", 0.0));
     CHECK(arma::approx_equal(o.fbs_pos, r.fbs_pos, "absdiff", 0.0));
     CHECK(arma::approx_equal(o.lbs_pos, r.lbs_pos, "absdiff", 0.0));
-    CHECK(arma::approx_equal(o.gr_eps_re, r.gr_eps_re, "absdiff", 0.0));
-    CHECK(arma::approx_equal(o.gr_eps_im, r.gr_eps_im, "absdiff", 0.0));
+    CHECK(arma::approx_equal(o.gr_eps, r.gr_eps, "absdiff", 0.0));
     CHECK(arma::all(o.path_type == r.path_type));
     CHECK(arma::all(o.tap == r.tap));
     CHECK(o.fallback.empty());
@@ -247,7 +247,7 @@ TEST_CASE("gbsm_rays_from_paths - a QRT round trip restores the rays")
     const arma::u32_vec n_interact = ni[0];
     std::remove(fn.c_str());
     REQUIRE(n_interact.n_elem == n_path);
-    in.type = n_interact, in.tap = r.tap, in.er = r.gr_eps_re, in.ei = r.gr_eps_im;
+    in.type = n_interact, in.tap = r.tap, in.eps = r.gr_eps;
 
     quadriga_lib::gbsm_rays o;
     run(in, o);
@@ -360,12 +360,10 @@ TEST_CASE("gbsm_rays_from_paths - a GR point off the ground throws; permittivity
 
     in = in_of(r);
     run(in, o);
-    CHECK(arma::approx_equal(o.gr_eps_re, r.gr_eps_re, "absdiff", 0.0));
-    CHECK(arma::approx_equal(o.gr_eps_im, r.gr_eps_im, "absdiff", 0.0));
+    CHECK(arma::approx_equal(o.gr_eps, r.gr_eps, "absdiff", 0.0));
     in.has_eps = false; // omitted: cleared in the pre-initialised object
     run(in, o);
-    CHECK(o.gr_eps_re.empty());
-    CHECK(o.gr_eps_im.empty());
+    CHECK(o.gr_eps.empty());
     CHECK(o.is_valid().empty());
 }
 
@@ -504,23 +502,11 @@ TEST_CASE("gbsm_rays_from_paths - input validation")
     }
     SECTION("permittivity")
     {
-        fails([](in_t &in) { in.ei.reset(); }, "Inputs 'gr_eps_re' and 'gr_eps_im' must both be given or both be omitted.");
-        fails([](in_t &in) { in.er.resize(3), in.ei.resize(3); },
-              "Inputs 'gr_eps_re' and 'gr_eps_im' must have n_freq elements.");
-        fails([](in_t &in) { in.er(1) = 0.9; }, "Ground permittivity needs 'gr_eps_re' >= 1 and 'gr_eps_im' >= 0.");
-        fails([](in_t &in) { in.ei(0) = -0.1; }, "Ground permittivity needs 'gr_eps_re' >= 1 and 'gr_eps_im' >= 0.");
-        fails([&](in_t &in) { in.ei(0) = nan; }, "Ground permittivity needs 'gr_eps_re' >= 1 and 'gr_eps_im' >= 0.");
-
-        // Only one of the two given
-        in_t in = base;
-        quadriga_lib::gbsm_rays out;
-        const std::string msg = "Inputs 'gr_eps_re' and 'gr_eps_im' must both be given or both be omitted.";
-        CHECK_THROWS_MATCHES(quadriga_lib::gbsm_rays_from_paths(in.cf, in.T, in.R, in.fbs, in.lbs, in.pg, in.pl, in.M,
-                                                                out, in.method, in.type, in.tap, in.er),
-                             std::invalid_argument, Message(msg));
-        CHECK_THROWS_MATCHES(quadriga_lib::gbsm_rays_from_paths(in.cf, in.T, in.R, in.fbs, in.lbs, in.pg, in.pl, in.M,
-                                                                out, in.method, in.type, in.tap, {}, in.ei),
-                             std::invalid_argument, Message(msg));
+        const std::string msg = "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0.";
+        fails([](in_t &in) { in.eps.resize(3); }, "Input 'gr_eps' must have n_freq elements.");
+        fails([](in_t &in) { in.eps[1].real(0.9); }, msg);
+        fails([](in_t &in) { in.eps[0].imag(-0.1); }, msg);
+        fails([&](in_t &in) { in.eps[0].imag(nan); }, msg);
     }
     SECTION("outputs untouched on error")
     {
@@ -557,4 +543,20 @@ TEST_CASE("gbsm_rays_from_paths - outputs that alias inputs")
     CHECK_THROWS_AS(run(in, o), std::invalid_argument); // 'rays.aod' on the memory of 'path_length'
     CHECK(arma::approx_equal(in.pl, pl, "absdiff", 0.0));
     o.aod.~Col(), ::new (&o.aod) arma::vec();
+}
+
+TEST_CASE("gbsm_rays_from_paths - ground permittivity as one complex list, typed by hand")
+{
+    const quadriga_lib::gbsm_rays r = make_rays(41, true, true, 2, 2, "38.901", true);
+    REQUIRE(r.path_type(1) == 1);
+    in_t in = in_of(r);
+    const arma::uword n_freq = r.center_freq.n_elem;
+    arma::cx_vec eps(n_freq);
+    eps.fill(std::complex<double>(5.0, 0.3));
+    quadriga_lib::gbsm_rays o;
+    quadriga_lib::gbsm_rays_from_paths(in.cf, in.T, in.R, in.fbs, in.lbs, in.pg, in.pl, in.M, o, in.method, in.type, in.tap, eps);
+    REQUIRE(o.gr_eps.n_elem == n_freq);
+    for (arma::uword f = 0; f < n_freq; ++f)
+        CHECK(o.gr_eps(f) == std::complex<double>(5.0, 0.3));
+    CHECK(o.is_valid().empty());
 }

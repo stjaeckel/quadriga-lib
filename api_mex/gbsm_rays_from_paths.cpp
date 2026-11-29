@@ -72,21 +72,18 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string method = (nrhs < 9) ? std::string("quadriga") : qd_mex_get_string(prhs[8], "quadriga", "method");
     const arma::u32_vec path_type = (nrhs < 10) ? arma::u32_vec() : qd_mex_get_Col<unsigned>(prhs[9], false, "path_type");
     const arma::u32_vec tap = (nrhs < 11) ? arma::u32_vec() : qd_mex_get_Col<unsigned>(prhs[10], false, "tap");
-    arma::vec gr_eps_re, gr_eps_im;
+    arma::cx_vec gr_eps;
     if (nrhs > 11)
-        qd_mex_get_complex_Col<double>(prhs[11], "gr_eps", gr_eps_re, gr_eps_im);
+        qd_mex_get_complex_Col<double>(prhs[11], "gr_eps", gr_eps);
 
     // Output struct in MATLAB memory (n_path from 'fbs_pos'; wrong sizes throw in the library call before any write);
     // codes 'path_type' and 'tap' are not shifted
     std::vector<quadriga_lib::gbsm_rays> rays;
-    const bool has_gr = !gr_eps_re.empty();
+    const bool has_gr = !gr_eps.empty();
     plhs[0] = qd_mex_init_gbsm_rays(1, fbs_pos.n_cols, center_freq.n_elem, has_gr, true, rays);
 
     CALL_QD(quadriga_lib::gbsm_rays_from_paths(center_freq, tx_pos, rx_pos, fbs_pos, lbs_pos, path_gain, path_length,
-                                               polmat, rays[0], method, path_type,
-                                               tap, gr_eps_re,
-                                               gr_eps_im));
+                                               polmat, rays[0], method, path_type, tap, gr_eps));
 
     mxSetField(plhs[0], 0, "method", mxCreateString(rays[0].method.c_str()));
-    qd_mex_set_gbsm_rays_gr_eps(plhs[0], rays);
 }

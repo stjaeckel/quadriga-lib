@@ -197,8 +197,8 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
     rr.aod = rays.aod.elem(kept), rr.eod = rays.eod.elem(kept), rr.aoa = rays.aoa.elem(kept);
     rr.eoa = rays.eoa.elem(kept), rr.path_type = rays.path_type.elem(kept), rr.tap = rays.tap.elem(kept);
     rr.polmat.set_size(8, n_kept, 1), rr.polmat.slice(0) = rays.polmat.slice(i_freq).cols(kept);
-    if (!rays.gr_eps_re.empty())
-        rr.gr_eps_re = rays.gr_eps_re.elem(fi), rr.gr_eps_im = rays.gr_eps_im.elem(fi);
+    if (!rays.gr_eps.empty())
+        rr.gr_eps = rays.gr_eps.elem(fi);
     if (rays.fbs_pos.n_cols == rays.n_ray() && n_kept > 0)
         rr.fbs_pos = rays.fbs_pos.cols(kept), rr.lbs_pos = rays.lbs_pos.cols(kept);
     if (!rays.fallback.empty())
@@ -373,11 +373,9 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
                 const double s = std::sqrt(g(r)), cp = std::cos(ph), sp = std::sin(ph);
                 std::complex<double> *a = cc.slice_memptr(r);
                 double *m = M.colptr(r);
+                const std::complex<double> rot(s * cp, s * sp);
                 for (arma::uword e = 0; e < n_rx * n_tx; ++e)
-                {
-                    const double x = a[e].real(), y = a[e].imag();
-                    a[e] = std::complex<double>(s * (x * cp - y * sp), s * (x * sp + y * cp));
-                }
+                    a[e] = qd_cmul(a[e], rot);
                 for (int e = 0; e < 8; e += 2)
                 {
                     const double x = m[e];

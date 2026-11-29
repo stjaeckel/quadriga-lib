@@ -20,7 +20,6 @@
 
 #include "quadriga_lib.hpp"
 #include "qd_helpers_channel.hpp"
-#include "qd_test_complex.hpp"
 
 #include <climits>
 #include <cstdio>
@@ -96,7 +95,7 @@ namespace
         {
             const arma::uword np = n_path[s];
             const double o = 100.0 * (double)s;
-            c.coeff.push_back(qd_cx(filled(cube(2, 3, np), o), filled(cube(2, 3, np), o + 10.0)));
+            c.coeff.push_back(arma::Cube<std::complex<dtype>>(filled(cube(2, 3, np), o), filled(cube(2, 3, np), o + 10.0)));
             c.delay.push_back(filled(s % 2 ? cube(1, 1, np) : cube(2, 3, np), o + 20.0, 1e-9));
             c.path_gain.push_back(filled(col(np), o + 30.0));
             c.path_length.push_back(filled(col(np), o + 40.0));
@@ -120,7 +119,7 @@ namespace
         c.name = name;
         c.tx_pos = filled(arma::mat(3, 1), 1.0);
         c.rx_pos = filled(arma::mat(3, 1), 5.0);
-        c.coeff.push_back(qd_cx(filled(arma::cube(2, 3, n_path), 0.0), filled(arma::cube(2, 3, n_path), 1.0)));
+        c.coeff.push_back(arma::cx_cube(filled(arma::cube(2, 3, n_path), 0.0), filled(arma::cube(2, 3, n_path), 1.0)));
         c.delay.push_back(filled(arma::cube(2, 3, n_path), 2.0, 1e-9));
         return c;
     }
@@ -130,6 +129,11 @@ namespace
     A<R> stored(const A<W> &x)
     {
         return arma::conv_to<A<R>>::from(arma::conv_to<A<float>>::from(x));
+    }
+    template <typename R, typename W>
+    arma::Cube<std::complex<R>> stored(const arma::Cube<std::complex<W>> &x)
+    {
+        return arma::conv_to<arma::Cube<std::complex<R>>>::from(arma::conv_to<arma::cx_fcube>::from(x));
     }
 
     // Every structured field of the read channel 'r' equals the single-precision value of the written channel 'c'
@@ -162,8 +166,7 @@ namespace
         CHECK(same(r.tx_orientation, c.tx_orientation.n_elem ? stored<R>(c.tx_orientation) : zeros));
         CHECK(same(r.rx_orientation, c.rx_orientation.n_elem ? stored<R>(c.rx_orientation) : zeros));
 
-        same_list(qd_re(r.coeff), qd_re(c.coeff), "coeff_re");
-        same_list(qd_im(r.coeff), qd_im(c.coeff), "coeff_im");
+        same_list(r.coeff, c.coeff, "coeff");
         same_list(r.delay, c.delay, "delay");
         same_list(r.path_gain, c.path_gain, "path_gain");
         same_list(r.path_length, c.path_length, "path_length");
@@ -482,8 +485,8 @@ TEST_CASE("hdf5_write_channel - structured data round trips in single precision,
         REQUIRE(rd.coeff.size() == 2);
         for (size_t s = 0; s < 2; ++s)
         {
-            CHECK(arma::approx_equal(arma::conv_to<arma::cube>::from(qd_re(rf.coeff[s])), qd_re(rd.coeff[s]), "absdiff", 0.0));
-            CHECK(arma::approx_equal(qd_re(rd.coeff[s]), qd_re(c.coeff[s]), "reldiff", 1e-7)); // float has 24 bits
+            CHECK(arma::approx_equal(arma::conv_to<arma::cx_cube>::from(rf.coeff[s]), rd.coeff[s], "absdiff", 0.0));
+            CHECK(arma::approx_equal(rd.coeff[s], c.coeff[s], "reldiff", 1e-7)); // float has 24 bits
             CHECK(arma::approx_equal(rd.delay[s], c.delay[s], "reldiff", 1e-7));
         }
     }

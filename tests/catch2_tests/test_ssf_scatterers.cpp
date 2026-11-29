@@ -57,8 +57,7 @@ namespace
         bool ok = a.method == b.method && eq(a.tx_pos, b.tx_pos) && eq(a.rx_pos, b.rx_pos) &&
                   eq(a.center_freq, b.center_freq) && eq(a.delay, b.delay) && eq(a.power, b.power) &&
                   eq(a.aod, b.aod) && eq(a.eod, b.eod) && eq(a.aoa, b.aoa) && eq(a.eoa, b.eoa) && eq(a.polmat, b.polmat) &&
-                  eq(a.path_type, b.path_type) && eq(a.tap, b.tap) && eq(a.gr_eps_re, b.gr_eps_re) &&
-                  eq(a.gr_eps_im, b.gr_eps_im);
+                  eq(a.path_type, b.path_type) && eq(a.tap, b.tap) && eq(a.gr_eps, b.gr_eps);
         if (with_scatterers)
             ok = ok && eq(a.fbs_pos, b.fbs_pos) && eq(a.lbs_pos, b.lbs_pos) && eq(a.fallback, b.fallback);
         return ok;

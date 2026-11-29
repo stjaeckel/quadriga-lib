@@ -72,9 +72,7 @@ arma::Col<dtype> quadriga_lib::calc_channel_gain(const channel<dtype> &chan)
             if (use_coeff)
             {
                 for (auto &a : chan.coeff[iS])
-                    p += a.real() * a.real();
-                for (auto &a : chan.coeff[iS])
-                    p += a.imag() * a.imag();
+                    p += std::norm(a);
             }
             else // use polarization
             {

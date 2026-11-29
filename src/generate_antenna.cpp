@@ -632,7 +632,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
                                               coeff_tmp, delay_tmp, center_freq);
 
             for (arma::uword i_elem = 0; i_elem < n_elements; ++i_elem)
-                coeff(0, i_elem, i_beam) = std::complex<dtype>(coeff_tmp[i_elem].real() * weight[i_beam], coeff_tmp[i_elem].imag() * weight[i_beam]);
+                coeff(0, i_elem, i_beam) = coeff_tmp[i_elem] * weight[i_beam];
         }
 
         // Calculate phase shifts
@@ -668,7 +668,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
                 else
                     w = std::complex<double>(1.0, 0.0);
 
-                ant.port_weights[i_elem] = std::complex<dtype>(dtype(w.real()), dtype(-w.imag())); // Use conjugate
+                ant.port_weights[i_elem] = std::complex<dtype>(std::conj(w)); // Use conjugate
             }
         }
 
@@ -689,9 +689,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
                                               path_angle, path_angle, path_gain, path_length, path_pol,
                                               coeff_tmp, delay_tmp, center_freq);
 
-            dtype a = separate_beams ? coeff_tmp[i_beam].real() : coeff_tmp[0].real();
-            dtype b = separate_beams ? coeff_tmp[i_beam].imag() : coeff_tmp[0].imag();
-            dtype gain_new = a * a + b * b;
+            dtype gain_new = std::norm(coeff_tmp[separate_beams ? i_beam : 0]);
 
             // Update search direction for next iteration. The first iteration tests the start angles and is always
             // stored, also when the gain is 0 (e.g. a beam towards a pole, where the element pattern is 0).

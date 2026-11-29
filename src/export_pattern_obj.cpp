@@ -202,8 +202,8 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
     if (std::isinf(max_pow)) // Power above the double range: rescale the interpolated fields
     {
         dtype s = (dtype)qd_inverse_max_field(pV, pH, n_vert * no_elements_t);
-        for (size_t i = 0; i < n_vert * no_elements_t; ++i) // Real and imaginary part scaled separately
-            pV[i] = std::complex<dtype>(pV[i].real() * s, pV[i].imag() * s), pH[i] = std::complex<dtype>(pH[i].real() * s, pH[i].imag() * s);
+        for (size_t i = 0; i < n_vert * no_elements_t; ++i)
+            pV[i] *= s, pH[i] *= s;
         find_max_pow();
     }
     if (has_nan) // NaN field values, or infinite ones (NaN after the rescaling)

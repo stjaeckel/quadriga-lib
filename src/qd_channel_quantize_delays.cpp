@@ -365,7 +365,7 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<std::complex<dty
     // --- Step 2: Compute powers and interpolated weights ---
     std::vector<double> Pn(n_total);
     std::vector<double> Pi_lo_pwr, Pi_hi_pwr;
-    std::vector<dtype> Ci_re_lo, Ci_im_lo, Ci_re_hi, Ci_im_hi;
+    std::vector<std::complex<dtype>> Ci_lo, Ci_hi; // Coefficients weighted for the floor and the ceil tap
 
     for (arma::uword s = 0; s < n_snap; ++s)
     {
@@ -373,17 +373,15 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<std::complex<dty
         arma::uword n_coeff_s = n_ant * n_path_vec[s];
         arma::uword base = offset[s];
         for (arma::uword i = 0; i < n_coeff_s; ++i)
-            Pn[base + i] = (double)(c[i].real() * c[i].real() + c[i].imag() * c[i].imag());
+            Pn[base + i] = (double)std::norm(c[i]);
     }
 
     if (!already_quantized)
     {
         Pi_lo_pwr.resize(n_total);
         Pi_hi_pwr.resize(n_total);
-        Ci_re_lo.resize(n_total);
-        Ci_im_lo.resize(n_total);
-        Ci_re_hi.resize(n_total);
-        Ci_im_hi.resize(n_total);
+        Ci_lo.resize(n_total);
+        Ci_hi.resize(n_total);
 
         for (arma::uword s = 0; s < n_snap; ++s)
         {
@@ -398,12 +396,9 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<std::complex<dty
                 dtype w_lo = std::pow((dtype)1.0 - fr, power_exponent);
                 dtype w_hi = std::pow(fr, power_exponent);
 
-                Ci_re_lo[gi] = w_lo * c[i].real();
-                Ci_im_lo[gi] = w_lo * c[i].imag();
-                Ci_re_hi[gi] = w_hi * c[i].real();
-                Ci_im_hi[gi] = w_hi * c[i].imag();
+                Ci_lo[gi] = w_lo * c[i], Ci_hi[gi] = w_hi * c[i];
 
-                double p = (double)(c[i].real() * c[i].real() + c[i].imag() * c[i].imag());
+                double p = (double)std::norm(c[i]);
                 Pi_lo_pwr[gi] = (double)(w_lo * w_lo) * p;
                 Pi_hi_pwr[gi] = (double)(w_hi * w_hi) * p;
             }
@@ -625,8 +620,8 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<std::complex<dty
                         // Both floor and ceil are in the grid — use interpolated coefficients
                         arma::uword oi_lo = r + t * n_rx + (arma::uword)pos_lo * n_ant;
                         arma::uword oi_hi = r + t * n_rx + (arma::uword)pos_hi * n_ant;
-                        oc[oi_lo] += std::complex<dtype>(Ci_re_lo[gi], Ci_im_lo[gi]);
-                        oc[oi_hi] += std::complex<dtype>(Ci_re_hi[gi], Ci_im_hi[gi]);
+                        oc[oi_lo] += Ci_lo[gi];
+                        oc[oi_hi] += Ci_hi[gi];
                     }
                     else
                     {
@@ -653,7 +648,7 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<std::complex<dty
             for (arma::uword a = 0; a < n_ant; ++a)
             {
                 arma::uword oi = a + (k - 1) * n_ant;
-                if (oc[oi].real() != (dtype)0 || oc[oi].imag() != (dtype)0)
+                if (oc[oi] != std::complex<dtype>(0))
                 {
                     max_used = k; // k > max_used guaranteed by outer loop condition
                     break;        // no larger k will be checked — outer bound handles it

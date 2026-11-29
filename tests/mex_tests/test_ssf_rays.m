@@ -75,7 +75,7 @@ re = quadriga_lib.ssf_rays( sn, tx_pos, rx_pos, fc, lsp, mu, sig, d0, p0, a0, e0
     [], zeros(0, 2) );
 assertEqual( re, r0 );
 assert_throws( @() quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rq, ...
-    'quadriga', [], [], [], zeros(0, 2) ), 'are required when ''GR_enabled'' is set.' );
+    'quadriga', [], [], [], zeros(0, 2) ), 'is required when ''GR_enabled'' is set.' );
 
 %% Optional inputs: method, i_freq (1-based), angle_model, pol_model, pol_variability, random_phase
 r2 = mf( 1, [], [], gr );
@@ -128,7 +128,7 @@ assert_throws( @() mf( 0, [], [], gr ), 'Input ''i_freq'' cannot be 0 (1-based i
 assert_throws( @() mf( 3, [], [], gr ), 'Input ''i_freq'' is out of range for 2 frequencies.' );
 assert_throws( @() quadriga_lib.ssf_rays( args{1:4}, lsp(:, :, 1:7), args{6:end}, 'quadriga', [], [], [], gr ), ...
     'Input ''lsp'' must have size [n_link, n_freq, 8].' );
-assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'quadriga' ), 'are required when ''GR_enabled'' is set.' );
+assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'quadriga' ), 'is required when ''GR_enabled'' is set.' );
 assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'foo' ), 'Input ''method'' must be' );
 
 end

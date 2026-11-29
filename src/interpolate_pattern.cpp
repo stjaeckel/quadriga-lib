@@ -48,10 +48,9 @@ void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<dtype> &ant,
                                       const arma::Mat<dtype> &azimuth, const arma::Mat<dtype> &elevation,
                                       const arma::uvec &i_element, const arma::Cube<dtype> &orientation,
                                       const arma::Mat<dtype> &element_pos,
-                                      arma::Mat<dtype> &V_re, arma::Mat<dtype> &V_im, arma::Mat<dtype> &H_re, arma::Mat<dtype> &H_im,
+                                      arma::Mat<std::complex<dtype>> &V, arma::Mat<std::complex<dtype>> &H,
                                       arma::Mat<dtype> *dist, arma::Mat<dtype> *azimuth_loc, arma::Mat<dtype> *elevation_loc,
-                                      arma::Mat<dtype> *gamma, int kernel,
-                                      arma::Mat<std::complex<dtype>> *V, arma::Mat<std::complex<dtype>> *H)
+                                      arma::Mat<dtype> *gamma, int kernel)
 {
     const arma::uword n_out = i_element.n_elem, n_ang = azimuth.n_cols;
 
@@ -62,8 +61,9 @@ void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<dtype> &ant,
     if (orientation.n_elem == 0 || element_pos.n_elem == 0)
         throw std::invalid_argument("Inputs 'orientation' and 'element_pos' cannot be empty.");
     qd_check_interpolation_inputs(azimuth, elevation, orientation, element_pos, n_out);
-    for (const arma::Mat<dtype> *out : {V ? nullptr : &V_re, V ? nullptr : &V_im, H ? nullptr : &H_re, H ? nullptr : &H_im,
-                                        dist, azimuth_loc, elevation_loc, gamma})
+    if (V.n_rows != n_out || V.n_cols != n_ang || H.n_rows != n_out || H.n_cols != n_ang)
+        throw std::invalid_argument("Outputs must have size [n_out, n_ang].");
+    for (const arma::Mat<dtype> *out : {dist, azimuth_loc, elevation_loc, gamma})
         if (out != nullptr && (out->n_rows != n_out || out->n_cols != n_ang))
             throw std::invalid_argument("Outputs must have size [n_out, n_ang].");
     if (kernel != 1 && kernel != 2)
@@ -84,10 +84,7 @@ void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<dtype> &ant,
     dtype *p_elevation_loc = elevation_loc == nullptr ? nullptr : elevation_loc->memptr();
     dtype *p_gamma = gamma == nullptr ? nullptr : gamma->memptr();
 
-    // Complex outputs: interleaved real and imaginary parts, written with stride 2
-    dtype *p_V_re = V ? (dtype *)V->memptr() : V_re.memptr(), *p_V_im = V ? p_V_re + 1 : V_im.memptr();
-    dtype *p_H_re = H ? (dtype *)H->memptr() : H_re.memptr(), *p_H_im = H ? p_H_re + 1 : H_im.memptr();
-    const size_t V_step = V ? 2 : 1, H_step = H ? 2 : 1;
+    dtype *p_V = (dtype *)V.memptr(), *p_H = (dtype *)H.memptr(); // Interleaved real and imaginary parts
 
     if (kernel == 2)
     {
@@ -98,7 +95,7 @@ void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<dtype> &ant,
                                             azimuth.memptr(), elevation.memptr(), azimuth.n_rows, n_ang,
                                             rotation.memptr(), orientation.n_cols, orientation.n_slices,
                                             element_pos.memptr(), i_element.memptr(), n_out,
-                                            p_V_re, p_V_im, p_H_re, p_H_im, V_step, H_step,
+                                            p_V, p_H,
                                             p_dist, p_azimuth_loc, p_elevation_loc, p_gamma);
 #endif
     }
@@ -109,7 +106,7 @@ void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<dtype> &ant,
                                                azimuth.memptr(), elevation.memptr(), azimuth.n_rows, n_ang,
                                                rotation.memptr(), orientation.n_cols, orientation.n_slices,
                                                element_pos.memptr(), i_element.memptr(), n_out,
-                                               p_V_re, p_V_im, p_H_re, p_H_im, V_step, H_step,
+                                               p_V, p_H,
                                                p_dist, p_azimuth_loc, p_elevation_loc, p_gamma);
 }
 
@@ -297,10 +294,9 @@ void quadriga_lib::interpolate_pattern(const arrayant<dtype> &ant,
             pos = &ant.element_pos;
     }
 
-    arma::Mat<dtype> unused; // Split outputs of the dispatch, not written with V and H
     qd_interpolate_pattern_dispatch<dtype>(ant, azimuth, elevation, has_i_element ? i_element : i_element_all,
                                             has_orientation ? orientation : no_rotation, *pos,
-                                            unused, unused, unused, unused, dist, azimuth_loc, elevation_loc, gamma, kernel, &V, &H);
+                                            V, H, dist, azimuth_loc, elevation_loc, gamma, kernel);
 }
 
 
@@ -387,24 +383,15 @@ void quadriga_lib::interpolate_pattern(const std::vector<arrayant<dtype>> &array
     // Two interchangeable buffers of spatial results; lo / hi assigned via pointers
     const arma::uword n_vals = n_out * n_ang;
 
-    arma::Mat<dtype> buf_A_Vr(n_out, n_ang), buf_A_Vi(n_out, n_ang);
-    arma::Mat<dtype> buf_A_Hr(n_out, n_ang), buf_A_Hi(n_out, n_ang);
-    arma::Mat<dtype> buf_B_Vr(n_out, n_ang), buf_B_Vi(n_out, n_ang);
-    arma::Mat<dtype> buf_B_Hr(n_out, n_ang), buf_B_Hi(n_out, n_ang);
-
-    arma::Mat<dtype> *p_Vr_lo = &buf_A_Vr, *p_Vi_lo = &buf_A_Vi;
-    arma::Mat<dtype> *p_Hr_lo = &buf_A_Hr, *p_Hi_lo = &buf_A_Hi;
-    arma::Mat<dtype> *p_Vr_hi = &buf_B_Vr, *p_Vi_hi = &buf_B_Vi;
-    arma::Mat<dtype> *p_Hr_hi = &buf_B_Hr, *p_Hi_hi = &buf_B_Hi;
+    arma::Mat<std::complex<dtype>> buf_A_V(n_out, n_ang), buf_A_H(n_out, n_ang), buf_B_V(n_out, n_ang), buf_B_H(n_out, n_ang);
+    arma::Mat<std::complex<dtype>> *p_V_lo = &buf_A_V, *p_H_lo = &buf_A_H, *p_V_hi = &buf_B_V, *p_H_hi = &buf_B_H;
 
     arma::sword cached_lo = -1, cached_hi = -1;
 
     auto swap_buffers = [&]()
     {
-        std::swap(p_Vr_lo, p_Vr_hi);
-        std::swap(p_Vi_lo, p_Vi_hi);
-        std::swap(p_Hr_lo, p_Hr_hi);
-        std::swap(p_Hi_lo, p_Hi_hi);
+        std::swap(p_V_lo, p_V_hi);
+        std::swap(p_H_lo, p_H_hi);
         std::swap(cached_lo, cached_hi);
     };
 
@@ -412,9 +399,8 @@ void quadriga_lib::interpolate_pattern(const std::vector<arrayant<dtype>> &array
     auto interpolate_into = [&](arma::uword idx, bool hi)
     {
         qd_interpolate_pattern_dispatch<dtype>(arrayant_vec[idx], azimuth, elevation, i_el, ori, pos,
-                                                hi ? *p_Vr_hi : *p_Vr_lo, hi ? *p_Vi_hi : *p_Vi_lo,
-                                                hi ? *p_Hr_hi : *p_Hr_lo, hi ? *p_Hi_hi : *p_Hi_lo,
-                                                nullptr, nullptr, nullptr, nullptr, kernel);
+                                               hi ? *p_V_hi : *p_V_lo, hi ? *p_H_hi : *p_H_lo,
+                                               nullptr, nullptr, nullptr, nullptr, kernel);
         (hi ? cached_hi : cached_lo) = (arma::sword)idx;
     };
 
@@ -471,35 +457,21 @@ void quadriga_lib::interpolate_pattern(const std::vector<arrayant<dtype>> &array
         if ((arma::sword)idx_lo != cached_lo)
             interpolate_into(idx_lo, false);
 
-        // Copy or blend into the interleaved complex outputs (step 2)
-        dtype *pVro = (dtype *)V.slice_memptr(fi), *pVio = pVro + 1;
-        dtype *pHro = (dtype *)H.slice_memptr(fi), *pHio = pHro + 1;
-        const arma::uword sV = 2, sH = 2;
+        // Copy or blend into the outputs
         if (!need_blend)
-        {
-            auto copy_field = [n_vals](dtype *re, dtype *im, arma::uword step, const dtype *src_re, const dtype *src_im)
-            {
-                for (arma::uword j = 0; j < n_vals; ++j)
-                    re[j * step] = src_re[j], im[j * step] = src_im[j];
-            };
-            copy_field(pVro, pVio, sV, p_Vr_lo->memptr(), p_Vi_lo->memptr());
-            copy_field(pHro, pHio, sH, p_Hr_lo->memptr(), p_Hi_lo->memptr());
-        }
+            V.slice(fi) = *p_V_lo, H.slice(fi) = *p_H_lo;
         else
         {
             if ((arma::sword)idx_hi != cached_hi)
                 interpolate_into(idx_hi, true);
 
-            const dtype *pVrl = p_Vr_lo->memptr(), *pVil = p_Vi_lo->memptr();
-            const dtype *pHrl = p_Hr_lo->memptr(), *pHil = p_Hi_lo->memptr();
-            const dtype *pVrh = p_Vr_hi->memptr(), *pVih = p_Vi_hi->memptr();
-            const dtype *pHrh = p_Hr_hi->memptr(), *pHih = p_Hi_hi->memptr();
-
-            for (arma::uword j = 0; j < n_vals; ++j)
+            auto blend = [w, n_vals](const std::complex<dtype> *lo, const std::complex<dtype> *hi, std::complex<dtype> *out)
             {
-                qd_slerp_complex(pVrl[j], pVil[j], pVrh[j], pVih[j], w, pVro[j * sV], pVio[j * sV]);
-                qd_slerp_complex(pHrl[j], pHil[j], pHrh[j], pHih[j], w, pHro[j * sH], pHio[j * sH]);
-            }
+                for (arma::uword j = 0; j < n_vals; ++j)
+                    out[j] = qd_slerp_complex(lo[j], hi[j], w);
+            };
+            blend(p_V_lo->memptr(), p_V_hi->memptr(), V.slice_memptr(fi));
+            blend(p_H_lo->memptr(), p_H_hi->memptr(), H.slice_memptr(fi));
         }
     }
 }
@@ -508,19 +480,17 @@ template void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<float
                                                const arma::Mat<float> &azimuth, const arma::Mat<float> &elevation,
                                                const arma::uvec &i_element, const arma::Cube<float> &orientation,
                                                const arma::Mat<float> &element_pos,
-                                               arma::Mat<float> &V_re, arma::Mat<float> &V_im, arma::Mat<float> &H_re, arma::Mat<float> &H_im,
+                                               arma::Mat<std::complex<float>> &V, arma::Mat<std::complex<float>> &H,
                                                arma::Mat<float> *dist, arma::Mat<float> *azimuth_loc, arma::Mat<float> *elevation_loc,
-                                               arma::Mat<float> *gamma, int kernel,
-                                               arma::Mat<std::complex<float>> *V, arma::Mat<std::complex<float>> *H);
+                                               arma::Mat<float> *gamma, int kernel);
 
 template void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<double> &ant,
                                                const arma::Mat<double> &azimuth, const arma::Mat<double> &elevation,
                                                const arma::uvec &i_element, const arma::Cube<double> &orientation,
                                                const arma::Mat<double> &element_pos,
-                                               arma::Mat<double> &V_re, arma::Mat<double> &V_im, arma::Mat<double> &H_re, arma::Mat<double> &H_im,
+                                               arma::Mat<std::complex<double>> &V, arma::Mat<std::complex<double>> &H,
                                                arma::Mat<double> *dist, arma::Mat<double> *azimuth_loc, arma::Mat<double> *elevation_loc,
-                                               arma::Mat<double> *gamma, int kernel,
-                                               arma::Mat<std::complex<double>> *V, arma::Mat<std::complex<double>> *H);
+                                               arma::Mat<double> *gamma, int kernel);
 
 template void quadriga_lib::interpolate_pattern(const arrayant<float> &ant, const arma::Mat<float> &azimuth, const arma::Mat<float> &elevation,
                                                  arma::Mat<std::complex<float>> &V, arma::Mat<std::complex<float>> &H,

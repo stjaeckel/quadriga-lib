@@ -132,8 +132,7 @@ void quadriga_lib::lsp_generate(
     arma::cube &lsp,
     const arma::mat &sf_sigma_dB = arma::mat(),
     arma::vec *abs_toa = nullptr,
-    arma::mat *gr_eps_re = nullptr,
-    arma::mat *gr_eps_im = nullptr,
+    arma::cx_mat *gr_eps = nullptr,
     arma::mat *eod_offset_deg = nullptr,
     arma::cube *lsp_mu = nullptr,
     arma::cube *lsp_sigma = nullptr,
@@ -159,8 +158,8 @@ void quadriga_lib::lsp_generate(
 - **`lsp`** — Large-scale parameters; slices: 0 DS in [s]; 1 KF, 2 SF and 7 XPR linear; 3 ASD, 4 ASA, 5 ESD, 6 ESA
   in [deg]; `[n_link, n_freq, 8]`
 - **`abs_toa`** *(optional)* — Absolute TOA offset in [s], 0 if not active; `[n_link]`
-- **`gr_eps_re`**, **`gr_eps_im`** *(optional)* — Relative permittivity of the ground, real part and imaginary
-  part >= 0; the complex value of TR 38.901 eq. (7.6-40) is `gr_eps_re - j·gr_eps_im`; `[n_link, n_freq]`
+- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part >= 0; the complex value of
+  TR 38.901 eq. (7.6-40) is `conj(gr_eps)`; `[n_link, n_freq]`
 - **`eod_offset_deg`** *(optional)* — EoD offset in [deg], positive = up; `[n_link, n_freq]`
 - **`lsp_mu`** *(optional)* — Mean `mu` in the log domain, slices as `lsp`: lg of [s] for DS, lg of [deg] for the
   angular spreads, [dB] for KF, SF and XPR; required by [[ssf_rays]]; `[n_link, n_freq, 8]`
@@ -182,8 +181,7 @@ void quadriga_lib::lsp_generate(const std::unordered_map<std::string, double> &s
                                 arma::cube &lsp,
                                 const arma::mat &sf_sigma_dB,
                                 arma::vec *abs_toa,
-                                arma::mat *gr_eps_re,
-                                arma::mat *gr_eps_im,
+                                arma::cx_mat *gr_eps,
                                 arma::mat *eod_offset_deg,
                                 arma::cube *lsp_mu,
                                 arma::cube *lsp_sigma,
@@ -211,20 +209,16 @@ void quadriga_lib::lsp_generate(const std::unordered_map<std::string, double> &s
     }
     qd_check_alias(&lsp, "lsp", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);
     qd_check_alias(abs_toa, "abs_toa", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);
-    qd_check_alias(gr_eps_re, "gr_eps_re", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);
-    qd_check_alias(gr_eps_im, "gr_eps_im", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);
+    qd_check_alias(gr_eps, "gr_eps", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);
     qd_check_alias(eod_offset_deg, "eod_offset_deg", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);
     qd_check_alias(lsp_mu, "lsp_mu", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);
     qd_check_alias(lsp_sigma, "lsp_sigma", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);
     qd_check_alias_outputs(&lsp, "lsp", lsp_mu, "lsp_mu");
     qd_check_alias_outputs(&lsp, "lsp", lsp_sigma, "lsp_sigma");
     qd_check_alias_outputs(lsp_mu, "lsp_mu", lsp_sigma, "lsp_sigma");
-    qd_check_alias_outputs(abs_toa, "abs_toa", gr_eps_re, "gr_eps_re");
-    qd_check_alias_outputs(abs_toa, "abs_toa", gr_eps_im, "gr_eps_im");
+    qd_check_alias_outputs(abs_toa, "abs_toa", gr_eps, "gr_eps");
     qd_check_alias_outputs(abs_toa, "abs_toa", eod_offset_deg, "eod_offset_deg");
-    qd_check_alias_outputs(gr_eps_re, "gr_eps_re", gr_eps_im, "gr_eps_im");
-    qd_check_alias_outputs(gr_eps_re, "gr_eps_re", eod_offset_deg, "eod_offset_deg");
-    qd_check_alias_outputs(gr_eps_im, "gr_eps_im", eod_offset_deg, "eod_offset_deg");
+    qd_check_alias_outputs(gr_eps, "gr_eps", eod_offset_deg, "eod_offset_deg");
 
     std::unordered_map<std::string, double> sp = scenpar;
     arma::mat R;
@@ -255,7 +249,7 @@ void quadriga_lib::lsp_generate(const std::unordered_map<std::string, double> &s
     else if (!qd_sqrtm8(R.memptr(), Q))
         throw std::invalid_argument("LSP cross-correlation matrix in 'scenpar' is not positive definite.");
 
-    if (gr_eps_re != nullptr || gr_eps_im != nullptr)
+    if (gr_eps != nullptr)
     {
         const double *u = rnd.memptr() + 9 * n_link; // column 9
         for (arma::uword l = 0; l < n_link; ++l)
@@ -362,36 +356,22 @@ void quadriga_lib::lsp_generate(const std::unordered_map<std::string, double> &s
     // - QuaDRiGa's fits (gen_lsf_parameters), not the materials of TR 38.901 Table 7.6.8-1: very dry ground agrees,
     //   medium and wet ground differ (at 3.5 GHz medium 16.87 + j·0.67 here, 13.23 + j·1.39 for medium dry ground of
     //   the table; wet j·1.65 vs. j·3.93). A caller who needs the table values uses eqs. (7.6-40) to (7.6-42)
-    if (gr_eps_re != nullptr || gr_eps_im != nullptr)
+    if (gr_eps != nullptr)
     {
-        if (gr_eps_re != nullptr)
-            gr_eps_re->set_size(n_link, n_freq);
-        if (gr_eps_im != nullptr)
-            gr_eps_im->set_size(n_link, n_freq);
+        gr_eps->set_size(n_link, n_freq);
         for (arma::uword k = 0; k < n_freq; ++k)
         {
+            using cx = std::complex<double>;
             const double f = center_freq(k) / 1.0e9;
-            const double dry_re = 3.0, dry_im = 0.003 * std::pow(f, 1.34);
-            const double med_re = 30.4 * std::pow(f, -0.47), med_im = 0.18 * std::pow(f, 1.05);
-            const double wet_re = 31.3 * std::pow(f, -0.48), wet_im = 0.63 * std::pow(f, 0.77);
+            const cx dry(3.0, 0.003 * std::pow(f, 1.34));
+            const cx med(30.4 * std::pow(f, -0.47), 0.18 * std::pow(f, 1.05));
+            const cx wet(31.3 * std::pow(f, -0.48), 0.63 * std::pow(f, 0.77));
             for (arma::uword l = 0; l < n_link; ++l)
             {
                 const double U = rnd(l, 9);
-                double re, im;
-                if (U <= 0.5)
-                {
-                    const double w = 2.0 * U;
-                    re = (1.0 - w) * dry_re + w * med_re, im = (1.0 - w) * dry_im + w * med_im;
-                }
-                else
-                {
-                    const double w = 2.0 * (U - 0.5);
-                    re = (1.0 - w) * med_re + w * wet_re, im = (1.0 - w) * med_im + w * wet_im;
-                }
-                if (gr_eps_re != nullptr)
-                    (*gr_eps_re)(l, k) = re;
-                if (gr_eps_im != nullptr)
-                    (*gr_eps_im)(l, k) = im;
+                const bool lo = U <= 0.5; // Between dry and medium, or between medium and wet
+                const double w = lo ? 2.0 * U : 2.0 * U - 1.0;
+                (*gr_eps)(l, k) = (1.0 - w) * (lo ? dry : med) + w * (lo ? med : wet);
             }
         }
     }

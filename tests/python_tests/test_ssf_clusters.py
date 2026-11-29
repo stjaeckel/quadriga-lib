@@ -156,14 +156,15 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(p32, pg, atol=1e-6, rtol=0)  # permittivity rounded to single precision
         with self.assertRaises(ValueError) as ctx:
             f(sg, TX, RX, self.lsp, self.rnd, method="38.901", rnd_freq=self.rnd_f, gr_eps=np.conj(self.gr_eps))
-        self.assertIn("'gr_eps_im' >= 0", str(ctx.exception))
+        self.assertIn("Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0.",
+                      str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:  # a 3-D array is not flattened
             f(sg, TX, RX, self.lsp, self.rnd, method="38.901", rnd_freq=self.rnd_f, gr_eps=self.gr_eps[:, :,
                                                                                                        np.newaxis])
         self.assertIn("Input 'gr_eps' must have size (n_link, n_freq).", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             f(sg, TX, RX, self.lsp, self.rnd, method="quadriga")
-        self.assertIn("are required when 'GR_enabled' is set", str(ctx.exception))
+        self.assertIn("is required when 'GR_enabled' is set", str(ctx.exception))
 
     def test_o2i_and_n_cluster(self):
         f = gbsm.ssf_clusters

@@ -462,7 +462,7 @@ static std::string qd_qdant_read_entry(const pugi::xml_node &node_qdant, const s
 
                 const dtype *p_R = R.memptr(), *p_I = I.memptr();
                 for (arma::uword i = 0; i < R.n_elem; ++i)
-                    e_out[i] = std::complex<dtype>(p_R[i] * std::cos(p_I[i]), p_R[i] * std::sin(p_I[i]));
+                    e_out[i] = std::polar(p_R[i], p_I[i]);
             }
             else
             {
@@ -873,16 +873,12 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
         port_weights_eye.eye(NoElements, NoElements), port_weights = &port_weights_eye;
     if (!port_weights->empty())
     {
-        const arma::Mat<dtype> pw_re = arma::real(*port_weights), pw_im = arma::imag(*port_weights);
-
         // Absolute values of the port weights
-        arma::Mat<dtype> mat_tmp = arma::square(pw_re) + arma::square(pw_im);
-        mat_tmp.transform([](dtype x)
-                          { return std::sqrt(x); });
+        arma::Mat<dtype> mat_tmp = arma::abs(*port_weights);
         node_arrayant.append_child((pfx + "port_weights_abs").c_str()).text().set(qd_qdant_float_columns(mat_tmp).c_str());
 
         // Phases of the port weights; all zero is not written (the reader fills zeros)
-        mat_tmp = arma::atan2(pw_im, pw_re) * rad2deg;
+        mat_tmp = arma::arg(*port_weights) * rad2deg;
         if (arma::any(arma::vectorise(mat_tmp) != dtype(0.0)))
             node_arrayant.append_child((pfx + "port_weights_phase").c_str()).text().set(qd_qdant_float_columns(mat_tmp).c_str());
     }
@@ -894,14 +890,14 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
         double peak = -INFINITY;
         for (arma::uword i = 0ULL; i < n_elem; ++i)
         {
-            double re = (double)E[i].real(), im = (double)E[i].imag();
-            double p = re * re + im * im;
+            const std::complex<double> e(E[i]);
+            double p = std::norm(e);
             if (p >= std::numeric_limits<double>::min() && p <= std::numeric_limits<double>::max())
                 p = 10.0 * std::log10(p);
-            else if (re == 0.0 && im == 0.0)
+            else if (e == 0.0)
                 p = -INFINITY;
             else // Power below the smallest normal double, above the largest double, or NaN
-                p = 20.0 * std::log10(std::hypot(re, im));
+                p = 20.0 * std::log10(std::abs(e));
             pow[i] = p;
             if (p > peak)
                 peak = p;

@@ -7,6 +7,7 @@
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_arrayant.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -255,8 +256,7 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &
         elevation_grid_update = ant.elevation_grid;
     }
 
-    arma::Mat<dtype> V_re(n_out, n_ang, arma::fill::none), V_im(n_out, n_ang, arma::fill::none);
-    arma::Mat<dtype> H_re(n_out, n_ang, arma::fill::none), H_im(n_out, n_ang, arma::fill::none);
+    arma::Mat<std::complex<dtype>> V(n_out, n_ang, arma::fill::none), H(n_out, n_ang, arma::fill::none);
     arma::Mat<dtype> azimuth_loc, elevation_loc, gamma;
 
     // Create list of angles for pattern interpolation
@@ -283,14 +283,14 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &
 
     const bool loc_angles = usage == 1 || usage == 4;
     qd_interpolate_pattern_dispatch<dtype>(ant, azimuth, elevation, i_out, orientation_cube, element_pos_interp,
-                                            V_re, V_im, H_re, H_im, nullptr, loc_angles ? &azimuth_loc : nullptr,
+                                           V, H, nullptr, loc_angles ? &azimuth_loc : nullptr,
                                             loc_angles ? &elevation_loc : nullptr, usage == 2 ? &gamma : nullptr, 1);
     azimuth.reset(), elevation.reset();
 
     orientation_cube.zeros();
     if (loc_angles) // Only return interpolated pattern (ignore polarization)
         qd_interpolate_pattern_dispatch<dtype>(ant, azimuth_loc, elevation_loc, i_out, orientation_cube, element_pos_interp,
-                                                V_re, V_im, H_re, H_im, nullptr, nullptr, nullptr, nullptr, 1);
+                                               V, H, nullptr, nullptr, nullptr, nullptr, 1);
     azimuth_loc.reset(), elevation_loc.reset();
 
     if (usage == 2) // Only adjust the polarization
@@ -303,10 +303,9 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &
 
             for (auto j = 0ULL; j < n_ang; ++j)
             {
-                dtype sin_gamma = std::sin(p_gamma[j]), cos_gamma = std::cos(p_gamma[j]);
+                const dtype s = std::sin(p_gamma[j]), c = std::cos(p_gamma[j]);
                 const std::complex<dtype> t = p_theta[j], p = p_phi[j];
-                p_theta[j] = std::complex<dtype>(cos_gamma * t.real() - sin_gamma * p.real(), cos_gamma * t.imag() - sin_gamma * p.imag());
-                p_phi[j] = std::complex<dtype>(sin_gamma * t.real() + cos_gamma * p.real(), sin_gamma * t.imag() + cos_gamma * p.imag());
+                p_theta[j] = c * t - s * p, p_phi[j] = s * t + c * p;
             }
         }
         return;
@@ -314,7 +313,7 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &
 
     // Usage 0, 1, 3 or 4: write the interpolated patterns, [n_ang, n_out] after the transpose
     if (n_out > 1)
-        V_re = V_re.t(), V_im = V_im.t(), H_re = H_re.t(), H_im = H_im.t();
+        V = arma::strans(V), H = arma::strans(H);
 
     if (update_grid) // Set new array size, keep the port weights (all elements here)
     {
@@ -326,11 +325,8 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &
     for (auto i = 0ULL; i < n_out; ++i)
     {
         const arma::uword s = i_out.at(i);
-        std::complex<dtype> *pt = ant.e_theta.slice_memptr(s), *pp = ant.e_phi.slice_memptr(s);
-        const dtype *vr = V_re.colptr(0) + i * n_ang, *vi = V_im.colptr(0) + i * n_ang;
-        const dtype *hr = H_re.colptr(0) + i * n_ang, *hi = H_im.colptr(0) + i * n_ang;
-        for (unsigned long long j = 0ULL; j < n_ang; ++j)
-            pt[j] = std::complex<dtype>(vr[j], vi[j]), pp[j] = std::complex<dtype>(hr[j], hi[j]);
+        std::copy_n(V.memptr() + i * n_ang, n_ang, ant.e_theta.slice_memptr(s));
+        std::copy_n(H.memptr() + i * n_ang, n_ang, ant.e_phi.slice_memptr(s));
     }
 
     // Rotate the element positions; empty positions stay empty unless set_size above wrote zeros (grid update)

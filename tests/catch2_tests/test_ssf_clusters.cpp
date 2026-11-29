@@ -210,7 +210,7 @@ namespace
         fix_t s = f;
         s.tx = (f.tx.n_cols == 1) ? f.tx : arma::mat(f.tx.cols(idx));
         s.rx = f.rx.cols(idx), s.rnd = f.rnd.rows(idx), s.eod = f.eod.rows(idx);
-        s.eps_re = f.eps_re.rows(idx), s.eps_im = f.eps_im.rows(idx), s.toa = f.toa.elem(idx), s.ncl = f.ncl.elem(idx);
+        s.eps = f.eps.rows(idx), s.toa = f.toa.elem(idx), s.ncl = f.ncl.elem(idx);
         s.lsp.set_size(idx.n_elem, f.lsp.n_cols, f.lsp.n_slices), s.anchor.set_size(idx.n_elem, 1, 8);
         s.rnd_freq.set_size(idx.n_elem, f.rnd_freq.n_cols, f.rnd_freq.n_slices);
         s.o2i.clear();
@@ -530,7 +530,7 @@ TEST_CASE("ssf_clusters - 38.901 ground reflection: reflection coefficients and 
 
         // R² is the same for both signs of the imaginary part
         std::complex<double> R_par, R_perp;
-        ref_r(g.d2D, g.h_t, g.h_r, f.eps_re(l, 0), f.eps_im(l, 0), R_par, R_perp, 1.0);
+        ref_r(g.d2D, g.h_t, g.h_r, std::conj(f.eps(l, 0)), R_par, R_perp);
         const double R2c = 0.5 * (std::norm(R_par) + std::norm(R_perp));
         err_r = std::max(err_r, std::abs(R2c / R2 - 1.0));
         CHECK(std::abs(R2c - R2) <= 1e-14 * R2);
@@ -539,7 +539,7 @@ TEST_CASE("ssf_clusters - 38.901 ground reflection: reflection coefficients and 
 
         // Consumer rule: sqrt(slot power)·diag(R_par, -R_perp)/R equals the coefficient of eq. (7.6-32),
         // sqrt(K/(K+1))·(d3D/d_GR)·diag(R_par, -R_perp), for both polarisations
-        ref_r(g.d2D, g.h_t, g.h_r, f.eps_re(l, 0), f.eps_im(l, 0), R_par, R_perp);
+        ref_r(g.d2D, g.h_t, g.h_r, f.eps(l, 0), R_par, R_perp);
         const double amp = std::sqrt(o.power(l, 1, 0)) / std::sqrt(R2), amp_tr = std::sqrt(K / (K + 1.0)) * g.d3D / g.d_gr;
         CHECK(std::abs(amp * R_par - amp_tr * R_par) <= 1e-12 * std::abs(amp_tr * R_par));
         CHECK(std::abs(amp * R_perp - amp_tr * R_perp) <= 1e-12 * std::abs(amp_tr * R_perp));
@@ -560,13 +560,13 @@ TEST_CASE("ssf_clusters - 38.901 ground reflection: reflection coefficients and 
     fix_t h = make_fix(UMa_LOS.N, 2, 1, 103, true, 9.0, 9.0);
     h.use_eps = true;
     h.tx.row(2).zeros(), h.rx.row(2).zeros();
-    h.eps_re.fill(1.0), h.eps_im.fill(0.0);
+    h.eps.fill(1.0);
     out_t og = run(sp, h);
     check_finite(og);
     CHECK(og.power(0, 1, 0) == 0.0);
     CHECK(og.power(1, 1, 0) == 0.0);
     CHECK(og.delay(0, 1, 0) == 0.0);
-    h.eps_re.fill(15.0), h.eps_im.fill(1.0);
+    h.eps.fill(std::complex<double>(15.0, 1.0));
     og = run(sp, h);
     check_finite(og);
     for (arma::uword l = 0; l < 2; ++l)
@@ -812,7 +812,7 @@ TEST_CASE("ssf_clusters - each method ignores the inputs it does not use")
     fix_t x = make_fix(0, 3, 1, 172, true);
     x.rnd_freq = arma::cube(5, 5, 5, arma::fill::value(NAN));
     x.use_eps = true;
-    x.eps_re.fill(0.0);
+    x.eps.fill(0.0);
     CHECK_NOTHROW(run(s, x));
 }
 
@@ -842,7 +842,7 @@ TEST_CASE("ssf_clusters - empty input and pre-sized outputs")
             c->set_size(r, r == 4 ? N + 2 : 3, r == 4 ? 1 : 4), c->fill(NAN);
         p.n_active.set_size(r == 4 ? 4 : 7), p.n_active.fill(99);
         quadriga_lib::ssf_clusters(sp, f.tx, f.rx, f.lsp, f.rnd, p.delay, p.power, p.aod, p.eod, p.aoa, p.eoa,
-                                   "38.901", f.rnd_freq, {}, {}, {}, f.eps_re, f.eps_im, {},
+                                   "38.901", f.rnd_freq, {}, {}, {}, f.eps, {},
                                    f.ncl, &p.n_active);
         CHECK(equal(p, ref));
     }
@@ -915,15 +915,17 @@ TEST_CASE("ssf_clusters - input validation")
          "Method 'quadriga' requires 'abs_toa' in NLOS scenarios that define the absolute TOA ('absTOA_mu' > -30): the "
          "NLOS clusters start at the excess delay of TR 38.901 clause 7.6.9."},
         {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.use_eps = false; },
-         "Inputs 'gr_eps_re' and 'gr_eps_im' are required when 'GR_enabled' is set."},
-        {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps_im = arma::mat(3, 2, arma::fill::ones); },
-         "Inputs 'gr_eps_re' and 'gr_eps_im' must have size [n_link, n_freq]."},
-        {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps_re(0, 0) = INFINITY; },
-         "Inputs 'gr_eps_re' and 'gr_eps_im' must be finite."},
-        {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps_re(1, 0) = 0.999; },
-         "Ground permittivity needs 'gr_eps_re' >= 1 and 'gr_eps_im' >= 0."},
-        {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps_im(2, 0) = -1e-9; },
-         "Ground permittivity needs 'gr_eps_re' >= 1 and 'gr_eps_im' >= 0."},
+         "Input 'gr_eps' is required when 'GR_enabled' is set."},
+        {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps = arma::cx_mat(3, 2, arma::fill::ones); },
+         "Input 'gr_eps' must have size [n_link, n_freq]."},
+        {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps(0, 0).real(INFINITY); },
+         "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0."},
+        {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps(1, 0).real(0.999); },
+         "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0."},
+        {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps(2, 0).imag(-1e-9); },
+         "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0."},
+        {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps(0, 0).imag(NAN); },
+         "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0."},
         {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.rx(2, 2) = -0.1; },
          "Ground reflection requires z >= 0 in 'tx_pos' and 'rx_pos'."},
         {[gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.tx(2, 0) = -3.0; },
@@ -951,7 +953,7 @@ TEST_CASE("ssf_clusters - input validation")
         // Delay values at the bounds, block 1 is Normal; slices 2 and 7 of lsp are only checked for finiteness
         [N](spmap &, fix_t &x, std::string &) { x.rnd(2, N - 1) = 0.0, x.rnd(1, 0) = 1.0, x.rnd(0, N) = 5.0; },
         [](spmap &, fix_t &x, std::string &) { x.lsp(0, 0, 2) = -1.0, x.lsp(1, 0, 7) = 0.0; },
-        [gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps_re(1, 0) = 1.0, x.eps_im(2, 0) = 0.0; }, // vacuum
+        [gr](spmap &s, fix_t &x, std::string &) { gr(s, x), x.eps(1, 0).real(1.0), x.eps(2, 0).imag(0.0); }, // vacuum
         [](spmap &, fix_t &x, std::string &) { x.rx(2, 2) = -0.1, x.tx(2, 0) = -3.0; }, // z < 0 without the reflection
         [](spmap &, fix_t &x, std::string &) { x.use_ncl = true, x.ncl = {12, 10, 11}; },
         [](spmap &s, fix_t &x, std::string &) { s["NumClusters_min"] = 0.0, x.use_ncl = true, x.ncl = {1, 1, 12}; },
@@ -993,7 +995,7 @@ TEST_CASE("ssf_clusters - outputs that alias inputs")
     auto call = [&](arma::cube &delay, arma::cube &power, arma::cube &aod, arma::u32_vec &n_active)
     {
         quadriga_lib::ssf_clusters(sp, f.tx, f.rx, f.lsp, f.rnd, delay, power, aod, o.eod, o.aoa, o.eoa, "38.901",
-                                   f.rnd_freq, f.anchor, {}, {}, {}, {}, {}, f.ncl, &n_active);
+                                   f.rnd_freq, f.anchor, {}, {}, {}, {}, f.ncl, &n_active);
     };
     CHECK_NOTHROW(call(o.delay, o.power, o.aod, o.n_active));
 

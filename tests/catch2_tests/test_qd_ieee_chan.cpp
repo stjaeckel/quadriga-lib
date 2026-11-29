@@ -14,7 +14,6 @@
 #include "ieee_channel_model_functions.hpp"
 #include "quadriga_lib.hpp"
 #include "qd_test_arrayant.hpp"
-#include "qd_test_complex.hpp"
 
 static arma::mat calc_Doppler_profile(quadriga_lib::channel<double> chan, double update_interval, double BW = 100e6)
 {
@@ -84,7 +83,7 @@ TEST_CASE("IEEE Chan - A + 1user + Xpol")
     CHECK(std::abs(chan[0].path_gain[0][0] - chan[0].path_gain[0][1]) < 1e-20);
 
     // Path gain from the coefficients: sum of |h|² over the 2x2 entries, halved
-    arma::cube vc = qd_re(chan[0].coeff[0]) % qd_re(chan[0].coeff[0]) + qd_im(chan[0].coeff[0]) % qd_im(chan[0].coeff[0]);
+    arma::cube vc = arma::square(arma::abs(chan[0].coeff[0]));
     arma::vec vv = arma::sum(arma::mat(vc.memptr(), 2 * 2, 2), 0).t();
     vv *= 0.5;
     CHECK(arma::all(arma::abs(chan[0].path_gain[0] - vv) < 1e-20));
@@ -98,15 +97,11 @@ TEST_CASE("IEEE Chan - A + 1user + Xpol")
     CHECK(arma::all(arma::abs(chan[0].rx_orientation.col(0) - arma::vec{0.0, 0.0, 3.141592653589793}) < 1e-12));
 
     // Off-diagonal elements of the LOS steering matrix should be 0 due to perfect Xpol isolation
-    CHECK(chan[0].coeff[0][1].real() == 0.0);
-    CHECK(chan[0].coeff[0][2].real() == 0.0);
-    CHECK(chan[0].coeff[0][1].imag() == 0.0);
-    CHECK(chan[0].coeff[0][2].imag() == 0.0);
+    CHECK(chan[0].coeff[0][1] == 0.0);
+    CHECK(chan[0].coeff[0][2] == 0.0);
 
     // Main diagonal elements should have equal power
-    double p00 = chan[0].coeff[0][0].real() * chan[0].coeff[0][0].real() + chan[0].coeff[0][0].imag() * chan[0].coeff[0][0].imag();
-    double p01 = chan[0].coeff[0][3].real() * chan[0].coeff[0][3].real() + chan[0].coeff[0][3].imag() * chan[0].coeff[0][3].imag();
-    CHECK(p00 == p01);
+    CHECK(std::norm(chan[0].coeff[0][0]) == std::norm(chan[0].coeff[0][3]));
 }
 
 TEST_CASE("IEEE Chan - A + 2user + Steering")
@@ -158,8 +153,7 @@ TEST_CASE("IEEE Chan - A + 2user + Steering")
     // Check LOS steering angles
     // Tx should see the rx at an steering angle of -78°
     // Rx should see the tx at an steering angle of -135.3°
-    arma::mat S = qd_re(chan[0].coeff[0]).slice(0) % qd_re(chan[0].coeff[0]).slice(0);
-    S += qd_im(chan[0].coeff[0]).slice(0) % qd_im(chan[0].coeff[0]).slice(0);
+    arma::mat S = arma::square(arma::abs(chan[0].coeff[0].slice(0)));
 
     // Max. directional power as seen from the TX and RX
     arma::vec s_tx = arma::sum(S, 0).t();
@@ -184,8 +178,7 @@ TEST_CASE("IEEE Chan - A + 2user + Steering")
     CHECK(std::abs(ori - chan[1].rx_orientation[2] * 57.29577951308232) < 1e-4);
 
     // Check LOS steering angles
-    S = qd_re(chan[0].coeff[0]).slice(0) % qd_re(chan[0].coeff[0]).slice(0);
-    S += qd_im(chan[0].coeff[0]).slice(0) % qd_im(chan[0].coeff[0]).slice(0);
+    S = arma::square(arma::abs(chan[0].coeff[0].slice(0)));
     s_tx = arma::sum(S, 0).t();
     s_rx = arma::sum(S, 1);
     CHECK(arma::index_max(s_tx) == 10ULL);
@@ -193,15 +186,13 @@ TEST_CASE("IEEE Chan - A + 2user + Steering")
 
     // Check NLOS steering angles, should be 145 degree (100 + 45 from TGn tables)
     // with 40° AS, there is a lot of ambiguity, fix seed and check correct value
-    S = qd_re(chan[0].coeff[0]).slice(1) % qd_re(chan[0].coeff[0]).slice(1);
-    S += qd_im(chan[0].coeff[0]).slice(1) % qd_im(chan[0].coeff[0]).slice(1);
+    S = arma::square(arma::abs(chan[0].coeff[0].slice(1)));
     s_tx = arma::sum(S, 0).t();
     s_rx = arma::sum(S, 1);
     CHECK(arma::index_max(s_tx) == 15ULL);
     CHECK(arma::index_max(s_rx) == 14ULL);
 
-    S = qd_re(chan[1].coeff[0]).slice(1) % qd_re(chan[1].coeff[0]).slice(1);
-    S += qd_im(chan[1].coeff[0]).slice(1) % qd_im(chan[1].coeff[0]).slice(1);
+    S = arma::square(arma::abs(chan[1].coeff[0].slice(1)));
     s_tx = arma::sum(S, 0).t();
     s_rx = arma::sum(S, 1);
     CHECK(arma::index_max(s_tx) == 13ULL);
@@ -279,9 +270,7 @@ TEST_CASE("IEEE Chan - B + 3user + Floors and Distances")
     CHECK(std::abs(p[3] + 3.20) < 0.01); // p = 3, c = 2
 
     // Check LOS steering matrix (should only contain phasors multiplied by path gain)
-    arma::cx_mat S = arma::cx_mat(qd_re(chan[0].coeff[0]).slice(0), qd_im(chan[0].coeff[0]).slice(0));
-
-    arma::mat A = arma::abs(S);
+    arma::mat A = arma::abs(chan[0].coeff[0].slice(0));
     A /= std::sqrt(chan[0].path_gain[0][0]);
 
     CHECK(arma::all(arma::abs(arma::vectorise(A) - 1.0) < 1e-12));
@@ -811,14 +800,12 @@ TEST_CASE("IEEE Chan - Reciprocity")
 
                 for (arma::uword k = 0; k < dl.n_path()[s]; ++k)
                 {
-                    arma::mat Hdl_re = qd_re(dl.coeff[s]).slice(k), Hul_re = qd_re(ul.coeff[s]).slice(k);
-                    arma::mat Hdl_im = qd_im(dl.coeff[s]).slice(k), Hul_im = qd_im(ul.coeff[s]).slice(k);
+                    arma::cx_mat Hdl = dl.coeff[s].slice(k), Hul = ul.coeff[s].slice(k);
                     arma::mat Ddl = dl.delay[s].slice(k), Dul = ul.delay[s].slice(k);
 
-                    max_err = std::max(max_err, arma::abs(Hul_re.t() - Hdl_re).max());
-                    max_err = std::max(max_err, arma::abs(Hul_im.t() - Hdl_im).max());
+                    max_err = std::max(max_err, arma::abs(Hul.st() - Hdl).max());
                     max_err = std::max(max_err, arma::abs(Dul.t() - Ddl).max());
-                    max_err_conj = std::max(max_err_conj, arma::abs(Hul_im.t() + Hdl_im).max());
+                    max_err_conj = std::max(max_err_conj, arma::abs(Hul.t() - Hdl).max()); // conjugate transpose
                 }
 
                 // Frequency domain: H_up(f) = H_down(f)^T at every frequency, within single precision (the DFT
@@ -977,20 +964,18 @@ TEST_CASE("IEEE Chan - Doppler sign of a moving station matches get_channels_sph
             arma::vec p = track.col(s);
             arma::mat sc = 0.5 * p;
             arma::vec pg = {1.0}, pl = {std::sqrt(p(0) * p(0) + p(1) * p(1) + p(2) * p(2))};
-            arma::cube cr, ci, dly;
-            arma::cx_cube cx_cr;
+            arma::cube dly;
+            arma::cx_cube coeff_sph;
             if (uplink)
                 quadriga_lib::get_channels_spherical<double>(sta, ap, {p(0), p(1), p(2)}, {o_sta(0), o_sta(1), o_sta(2)},
                                                              {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, sc, sc, pg, pl, M_los,
-                                                             cx_cr, dly, fc);
+                                                             coeff_sph, dly, fc);
             else
                 quadriga_lib::get_channels_spherical<double>(ap, sta, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                                              {p(0), p(1), p(2)}, {o_sta(0), o_sta(1), o_sta(2)},
-                                                             sc, sc, pg, pl, M_los, cx_cr, dly, fc);
-            cr = qd_re(cx_cr);
-            ci = qd_im(cx_cr);
-            H_sph.push_back(arma::cx_mat(cr.slice(0), ci.slice(0)));
-            H_ieee.push_back(arma::cx_mat(qd_re(c.coeff[s]).slice(0), qd_im(c.coeff[s]).slice(0)));
+                                                             sc, sc, pg, pl, M_los, coeff_sph, dly, fc);
+            H_sph.push_back(coeff_sph.slice(0));
+            H_ieee.push_back(c.coeff[s].slice(0));
         }
 
         // Phase evolution relative to the first snapshot, per MIMO sub-link
@@ -1061,8 +1046,7 @@ TEST_CASE("IEEE Chan - Number of paths does not depend on distance, floors and w
                                                                                 NAN, NAN, 0.0, 0.0, NAN, {nw}, 5.0));
                     arma::uword n_expected = (d < 30.0 && nf == 0) ? 42 : 41; // LOS only below dBP on the same floor
                     CHECK(ch[0].n_path()[0] == n_expected);
-                    CHECK(qd_re(ch[0].coeff[0]).is_finite());
-                    CHECK(qd_im(ch[0].coeff[0]).is_finite());
+                    CHECK(ch[0].coeff[0].is_finite());
                     CHECK(arma::all(ch[0].path_gain[0] > 0.0));
                 }
 }
@@ -1095,14 +1079,12 @@ TEST_CASE("IEEE Chan - Override rules")
     for (double xpr : {1.0e-6, 1.0e6})
     {
         auto ch = run(nan, xpr, nan, nan, nan);
-        CHECK(qd_re(ch[0].coeff[0]).is_finite());
-        CHECK(qd_im(ch[0].coeff[0]).is_finite());
+        CHECK(ch[0].coeff[0].is_finite());
     }
 
     // NaN equals the model default (model B: XPR 2, breakpoint 5 m)
     auto ch_nan = run(nan, nan, nan, nan, nan), ch_def = run(nan, 2.0, nan, nan, 5.0);
-    CHECK(arma::approx_equal(qd_re(ch_nan[0].coeff[0]), qd_re(ch_def[0].coeff[0]), "absdiff", 0.0));
-    CHECK(arma::approx_equal(qd_im(ch_nan[0].coeff[0]), qd_im(ch_def[0].coeff[0]), "absdiff", 0.0));
+    CHECK(arma::approx_equal(ch_nan[0].coeff[0], ch_def[0].coeff[0], "absdiff", 0.0));
 }
 
 TEST_CASE("IEEE Chan - Non-finite observation time and update interval")
@@ -1185,5 +1167,5 @@ TEST_CASE("IEEE Chan - The largest seed is valid and reproducible")
     auto run = [&]()
     { return quadriga_lib::get_channels_ieee_indoor(ant, ant, "B", 5.25e9, 10e-9, 1, 0.0, 1e-3, 0.0, 1.2, {}, {}, false, {}, 20, 50.0, s_max); };
     auto a = run(), b = run();
-    CHECK(arma::approx_equal(qd_re(a[0].coeff[0]), qd_re(b[0].coeff[0]), "absdiff", 0.0));
+    CHECK(arma::approx_equal(a[0].coeff[0], b[0].coeff[0], "absdiff", 0.0));
 }

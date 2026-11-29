@@ -165,10 +165,10 @@ quadriga_lib::arrayant<dtype> quadriga_lib::apply_port_weights(const arrayant<dt
     const arma::uvec i_element = arma::regspace<arma::uvec>(0, n_elements - 1);
     const arma::Cube<dtype> orientation(3, 1, 1, arma::fill::zeros);
     arma::Mat<std::complex<dtype>> Vi(n_elements, n_ang), Hi(n_elements, n_ang);
-    arma::Mat<dtype> V_re, V_im, H_re, H_im, dist(n_elements, n_ang); // Split outputs of the dispatch, not used with Vi and Hi
+    arma::Mat<dtype> dist(n_elements, n_ang);
 
     qd_interpolate_pattern_dispatch<dtype>(ant, azimuth, elevation, i_element, orientation, *p_element_pos,
-                                            V_re, V_im, H_re, H_im, &dist, nullptr, nullptr, nullptr, 1, &Vi, &Hi);
+                                           Vi, Hi, &dist, nullptr, nullptr, nullptr, 1);
 
     // Apply phase shift caused by element positions
     double lambda = (double)propagation_speed / (double)ant.center_freq;
@@ -388,11 +388,7 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
             std::complex<dtype> *p_o = pw.memptr();
             const arma::uword nE = n_elements * n_ports_out;
             for (arma::uword k = 0; k < nE; ++k)
-            {
-                dtype re, im;
-                qd_slerp_complex(p_lo[k].real(), p_lo[k].imag(), p_hi[k].real(), p_hi[k].imag(), dtype(w), re, im);
-                p_o[k] = std::complex<dtype>(re, im);
-            }
+                p_o[k] = qd_slerp_complex(p_lo[k], p_hi[k], dtype(w));
         }
 
         // Apply element-position phase shift: exp(-j * k * dist)

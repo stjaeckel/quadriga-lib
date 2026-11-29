@@ -24,7 +24,6 @@
 #include "quadriga_layout.hpp"
 #include "quadriga_sos.hpp"
 #include "qd_test_layout.hpp"
-#include "qd_test_complex.hpp"
 
 #include <cmath>
 #include <map>
@@ -133,13 +132,14 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
     const spmap &sp = c.sp;
     const arma::uword n = rx.n_cols, F = fc.n_elem, N = (arma::uword)sp.at("NumClusters") - 1;
     arma::cube ph = quadriga_lib::gbsm_init_phases(sp, "lsf", seed, -1, preset, qd ? tx : arma::mat(), qd ? rx_all : arma::mat(), dual, qd, true);
-    arma::mat rnd, sf, eod, rc, gre, gim;
+    arma::mat rnd, sf, eod, rc;
+    arma::cx_mat gre;
     quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, rnd, -1, preset, fl, {}, dual);
     quadriga_lib::path_loss(c.pl, c.pp, sp, fc, tx, rx, &sf, qd ? d2d : arma::vec(), arma::vec(rnd.col(10)));
     arma::cube lsp, mu, sg;
     arma::vec toa;
     const bool gr = sp.at("GR_enabled") != 0.0;
-    quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, sf, &toa, gr ? &gre : nullptr, gr ? &gim : nullptr, &eod, &mu, &sg);
+    quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, sf, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
     ph = quadriga_lib::gbsm_init_phases(sp, "cluster", seed, -1, preset);
     quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, rc, -1, preset, fl, {}, dual);
     std::vector<std::vector<quadriga_lib::gbsm_rays>> out(n);
@@ -147,12 +147,12 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
     std::vector<quadriga_lib::gbsm_rays> rays;
     if (qd)
     {
-        quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, method, {}, {}, eod, toa, gre, gim, o2i);
+        quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, method, {}, {}, eod, toa, gre, o2i);
         arma::mat rr;
         ph = quadriga_lib::gbsm_init_phases(sp, "ray", seed, -1, preset);
         quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, rr, -1, preset, fl, fc, dual);
         const arma::cube rnd_ray(rr.memptr(), rr.n_rows, rr.n_cols, 1);
-        quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, method, 0, angle, pol, gre, gim);
+        quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, method, 0, angle, pol, gre);
         for (arma::uword i = 0; i < n; ++i)
             out[i].push_back(rays[i]);
     }
@@ -175,10 +175,10 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
         {
             arma::cube la;
             quadriga_lib::lsp_generate(sp, arma::vec{anchor}, tx, rx, rnd, la);
-            quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, method, rf, la, eod, toa, gre, gim, o2i);
+            quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, method, rf, la, eod, toa, gre, o2i);
             for (arma::uword k = 0; k < F; ++k)
             {
-                quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, method, k, angle, pol, gre, gim, polvar);
+                quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, method, k, angle, pol, gre, polvar);
                 for (arma::uword i = 0; i < n; ++i)
                     out[i].push_back(rays[i]);
             }
@@ -187,9 +187,9 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
             for (arma::uword k = 0; k < F; ++k)
             {
                 const arma::cube lk = lsp.cols(k, k), mk = mu.cols(k, k), sk = sg.cols(k, k), rfk = rf.slices(k, k), rrk = rr.slices(k, k);
-                const arma::mat grk = gr ? arma::mat(gre.col(k)) : arma::mat(), gik = gr ? arma::mat(gim.col(k)) : arma::mat();
-                quadriga_lib::ssf_clusters(sp, tx, rx, lk, rc, D, P, AOD, EOD, AOA, EOA, method, rfk, {}, arma::mat(eod.col(k)), toa, grk, gik, o2i);
-                quadriga_lib::ssf_rays(sp, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA, EOA, rrk, rays, method, 0, angle, pol, grk, gik, polvar);
+                const arma::cx_mat grk = gr ? arma::cx_mat(gre.col(k)) : arma::cx_mat();
+                quadriga_lib::ssf_clusters(sp, tx, rx, lk, rc, D, P, AOD, EOD, AOA, EOA, method, rfk, {}, arma::mat(eod.col(k)), toa, grk, o2i);
+                quadriga_lib::ssf_rays(sp, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA, EOA, rrk, rays, method, 0, angle, pol, grk, polvar);
                 for (arma::uword i = 0; i < n; ++i)
                     out[i].push_back(rays[i]);
             }
@@ -949,8 +949,7 @@ TEST_CASE("get_channels_from_rays - the generic antenna gives the polarization m
             {
                 const arma::uword q = 2 * (2 * t + r); // Re/Im of VV, HV, VH, HH
                 const std::complex<double> e = ph * std::complex<double>(y.polmat(q, i, 0), y.polmat(q + 1, i, 0));
-                const std::complex<double> a(c.coeff[0](r, t, p).real(), c.coeff[0](r, t, p).imag());
-                worst = std::max(worst, std::abs(a - e) / std::max(amp, 1e-300));
+                worst = std::max(worst, std::abs(c.coeff[0](r, t, p) - e) / std::max(amp, 1e-300));
             }
         ++p;
     }
@@ -969,7 +968,7 @@ TEST_CASE("get_channels_from_rays - sectors share rays and differ by antennas")
     CHECK(ch[1].coeff[0].n_cols == 2);  // xpol
     CHECK(arma::approx_equal(ch[0].path_length[0], ch[1].path_length[0], "absdiff", 1e-12));
     CHECK(arma::approx_equal(ch[0].path_gain[0], ch[1].path_gain[0], "absdiff", 1e-20));
-    CHECK(!arma::approx_equal(qd_re(ch[0].coeff[0]), qd_re(ch[1].coeff[0]), "absdiff", 1e-9));
+    CHECK(!arma::approx_equal(ch[0].coeff[0], ch[1].coeff[0], "absdiff", 1e-9));
 }
 
 TEST_CASE("get_channels_from_rays - a moving site leaves the values of other sites unchanged")
@@ -1000,7 +999,7 @@ TEST_CASE("get_channels_from_rays - a moving site leaves the values of other sit
     for (size_t c = 0; c < c0.size(); ++c)
         if (c % 3 == 2) // BS2
         {
-            CHECK(qd_layout_same_data(qd_re(c1[c].coeff[2]), qd_re(c0[c].coeff[2]), 1e-12));
+            CHECK(qd_layout_same_data(c1[c].coeff[2], c0[c].coeff[2], 1e-12));
             CHECK(arma::approx_equal(qd_layout_par<arma::vec>(c1[c], "link_gain_dB"), qd_layout_par<arma::vec>(c0[c], "link_gain_dB"), "absdiff", 1e-9));
         }
 }
@@ -1065,8 +1064,8 @@ TEST_CASE("get_channels_from_rays - default quadriga run")
     for (const auto &c : ch)
     {
         CHECK(c.coeff.size() == 2);
-        CHECK(qd_re(c.coeff[0]).is_finite());
-        CHECK(arma::accu(arma::square(qd_re(c.coeff[0]))) > 0.0);
+        CHECK(c.coeff[0].is_finite());
+        CHECK(arma::accu(arma::abs(c.coeff[0])) > 0.0);
     }
 }
 
@@ -1147,7 +1146,7 @@ TEST_CASE("generate_rays - the ground reflection")
             const arma::uword l = link_of(L.links, 0, t);
             CHECK(qd_layout_diff_rays(rays[l][0], a[t][0], 1e-12) == "");
             CHECK(arma::accu(rays[l][0].path_type == 1) == 1); // one GR ray
-            CHECK(rays[l][0].gr_eps_re.n_elem == 1);
+            CHECK(rays[l][0].gr_eps.n_elem == 1);
         }
     }
 }
@@ -1321,10 +1320,8 @@ TEST_CASE("get_channels_from_rays - the cross-fade of a track with two segments 
         REQUIRE(C[0].n_snap() == 12);
         for (arma::uword s = 0; s < 12; ++s)
         {
-            REQUIRE(arma::size(qd_re(C[0].coeff[s])) == arma::size(qd_re(X.coeff[s])));
-            const double m = arma::abs(qd_re(X.coeff[s])).max() + arma::abs(qd_im(X.coeff[s])).max();
-            CHECK(arma::approx_equal(qd_re(C[0].coeff[s]), qd_re(X.coeff[s]), "absdiff", 1e-8 * m));
-            CHECK(arma::approx_equal(qd_im(C[0].coeff[s]), qd_im(X.coeff[s]), "absdiff", 1e-8 * m));
+            REQUIRE(arma::size(C[0].coeff[s]) == arma::size(X.coeff[s]));
+            CHECK(arma::approx_equal(C[0].coeff[s], X.coeff[s], "absdiff", 1e-8 * arma::abs(X.coeff[s]).max()));
             CHECK(arma::approx_equal(C[0].delay[s], X.delay[s], "absdiff", 1e-15));
         }
         // Snapshot times at the rows (speed 1 m/s) give the same channel; the one call gives that of the manual path
@@ -1332,8 +1329,8 @@ TEST_CASE("get_channels_from_rays - the cross-fade of a track with two segments 
         const auto C1 = quadriga_lib::get_channels_layout(L, {}, output);
         for (arma::uword s = 0; s < 12; ++s)
         {
-            CHECK(qd_layout_same_data(qd_re(Ct[0].coeff[s]), qd_re(C[0].coeff[s]), 1e-12));
-            CHECK(qd_layout_same_data(qd_re(C1[0].coeff[s]), qd_re(C[0].coeff[s]), 1e-12));
+            CHECK(qd_layout_same_data(Ct[0].coeff[s], C[0].coeff[s], 1e-12));
+            CHECK(qd_layout_same_data(C1[0].coeff[s], C[0].coeff[s], 1e-12));
             CHECK(qd_layout_same_data(C1[0].delay[s], C[0].delay[s], 1e-12));
         }
     }
@@ -1463,7 +1460,7 @@ TEST_CASE("get_channels_from_rays - delays in the ramp are those of the paths' o
                 const arma::cube &d = C[0].delay[s];
                 CHECK(d.min() >= -1e-12);
                 for (arma::uword p = 0; p < d.n_slices; ++p)
-                    if (arma::accu(arma::square(qd_re(C[0].coeff[s]).slice(p)) + arma::square(qd_im(C[0].coeff[s]).slice(p))) > 0.0)
+                    if (arma::accu(arma::abs(C[0].coeff[s].slice(p))) > 0.0)
                         CHECK(d.slice(p).min() >= -1e-12);
             }
             if (std::string(out) == "rays") // the old NLOS paths of the ramp (5 snapshots) follow LOS and GR in old order
@@ -1519,7 +1516,7 @@ TEST_CASE("get_channels_from_rays - times that skip a short segment join its nei
     CHECK(C[0].n_snap() == 6);
     const auto A = quadriga_lib::get_channels_from_rays(L, {rays[0]}, arma::uvec{0}, times, "rays"); // segment 0 alone: t = 0, 2, 4
     REQUIRE(A[0].n_snap() == 3);
-    CHECK(qd_layout_same_data(qd_re(C[0].coeff[0]), qd_re(A[0].coeff[0]), 1e-12));
+    CHECK(qd_layout_same_data(C[0].coeff[0], A[0].coeff[0], 1e-12));
 }
 
 TEST_CASE("generate_rays - with a moving site, segment k pairs its first row with the site at the same time")
@@ -1620,9 +1617,7 @@ TEST_CASE("get_channels_layout - shared ray sets fade their clusters in the same
     for (arma::uword k = 0; k < 2; ++k)
         for (arma::uword s = 0; s < 40; ++s)
         {
-            const arma::mat dr = arma::sum(qd_re(Ct[k].coeff[s]), 2) - arma::sum(qd_re(C[k].coeff[s]), 2), di = arma::sum(qd_im(Ct[k].coeff[s]), 2) - arma::sum(qd_im(C[k].coeff[s]), 2);
-            const double m = std::sqrt(arma::accu(arma::square(qd_re(C[k].coeff[s])) + arma::square(qd_im(C[k].coeff[s]))));
-            CHECK(arma::abs(dr).max() <= 1e-12 * m);
-            CHECK(arma::abs(di).max() <= 1e-12 * m);
+            const arma::cx_mat d = arma::sum(Ct[k].coeff[s], 2) - arma::sum(C[k].coeff[s], 2);
+            CHECK(arma::abs(d).max() <= 1e-12 * arma::norm(arma::vectorise(C[k].coeff[s])));
         }
 }

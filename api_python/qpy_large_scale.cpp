@@ -102,19 +102,19 @@ py::tuple lsp_generate(py::handle scenpar,
     const arma::uword n_link = qd_gbsm_n_link(rx_pos_a), n_freq = center_freq_a.n_elem;
     arma::cube lsp, lsp_mu, lsp_sigma;
     arma::vec abs_toa;
-    arma::mat gr_eps_re, gr_eps_im, eod_offset_deg;
+    arma::mat eod_offset_deg;
+    arma::cx_mat gr_eps;
 
     auto lsp_py = qd_python_init_output(n_link, n_freq, (arma::uword)8, &lsp);
     auto abs_toa_py = qd_python_init_output(n_link, &abs_toa);
+    auto gr_eps_py = qd_python_init_output(n_link, n_freq, &gr_eps);
     auto eod_offset_deg_py = qd_python_init_output(n_link, n_freq, &eod_offset_deg);
     auto lsp_mu_py = qd_python_init_output(n_link, n_freq, (arma::uword)8, &lsp_mu);
     auto lsp_sigma_py = qd_python_init_output(n_link, n_freq, (arma::uword)8, &lsp_sigma);
 
-    quadriga_lib::lsp_generate(scenpar_a, center_freq_a, tx_pos_a, rx_pos_a, rnd_a, lsp, sf_sigma_a, &abs_toa, &gr_eps_re,
-                               &gr_eps_im, &eod_offset_deg, &lsp_mu, &lsp_sigma, cholesky_b, clip_spreads_b);
+    quadriga_lib::lsp_generate(scenpar_a, center_freq_a, tx_pos_a, rx_pos_a, rnd_a, lsp, sf_sigma_a, &abs_toa, &gr_eps,
+                               &eod_offset_deg, &lsp_mu, &lsp_sigma, cholesky_b, clip_spreads_b);
 
-    // The permittivity is merged into one complex array (small: one value per link and frequency)
-    auto gr_eps_py = qd_python_copy2numpy<double, std::complex<double>>(&gr_eps_re, &gr_eps_im);
     return py::make_tuple(lsp_py, abs_toa_py, gr_eps_py, eod_offset_deg_py, lsp_mu_py, lsp_sigma_py);
 }
 

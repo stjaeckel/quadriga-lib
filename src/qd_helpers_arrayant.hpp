@@ -61,17 +61,6 @@ static inline dtype qd_arrayant_grid_resolution(dtype res, dtype res_default, co
 // scaling by it keeps the power of double patterns with amplitudes above about 1e154 inside the double range (only
 // called when the unscaled power overflowed)
 template <typename dtype>
-static inline double qd_inverse_max_field(const dtype *a, const dtype *b, const dtype *c, const dtype *d, size_t n) // Split fields
-{
-    double m = 0.0;
-    for (size_t i = 0; i < n; ++i)
-    {
-        double x = std::max(std::max(std::abs((double)a[i]), std::abs((double)b[i])), std::max(std::abs((double)c[i]), std::abs((double)d[i])));
-        m = x > m ? x : m;
-    }
-    return 1.0 / m;
-}
-template <typename dtype>
 static inline double qd_inverse_max_field(const std::complex<dtype> *e_theta, const std::complex<dtype> *e_phi, size_t n)
 {
     double m = 0.0;
@@ -111,17 +100,13 @@ void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<dtype> &ant, /
                                       const arma::uvec &i_element,              // Element indices, 0-based; [n_out], n_out >= 1
                                       const arma::Cube<dtype> &orientation,     // Euler angles in rad; [3, 1 or n_out, 1 or n_ang]
                                       const arma::Mat<dtype> &element_pos,      // Element positions in m; [3, n_out]
-                                      arma::Mat<dtype> &V_re,                   // Output: e-theta field, real part; [n_out, n_ang]
-                                      arma::Mat<dtype> &V_im,                   // Output: e-theta field, imaginary part; [n_out, n_ang]
-                                      arma::Mat<dtype> &H_re,                   // Output: e-phi field, real part; [n_out, n_ang]
-                                      arma::Mat<dtype> &H_im,                   // Output: e-phi field, imaginary part; [n_out, n_ang]
+                                      arma::Mat<std::complex<dtype>> &V,        // Output: e-theta field; [n_out, n_ang]
+                                      arma::Mat<std::complex<dtype>> &H,        // Output: e-phi field; [n_out, n_ang]
                                       arma::Mat<dtype> *dist,                   // Optional output: projected distance in m; [n_out, n_ang] or nullptr
                                       arma::Mat<dtype> *azimuth_loc,            // Optional output: local azimuth in rad; [n_out, n_ang] or nullptr
                                       arma::Mat<dtype> *elevation_loc,          // Optional output: local elevation in rad; [n_out, n_ang] or nullptr
                                       arma::Mat<dtype> *gamma,                  // Optional output: polarization rotation angle in rad; [n_out, n_ang] or nullptr
-                                      int kernel,                               // Kernel: 1 = GENERIC, 2 = AVX2
-                                      arma::Mat<std::complex<dtype>> *V = nullptr,  // Optional complex output replacing V_re / V_im (not written); [n_out, n_ang]
-                                      arma::Mat<std::complex<dtype>> *H = nullptr); // Optional complex output replacing H_re / H_im (not written); [n_out, n_ang]
+                                      int kernel);                              // Kernel: 1 = GENERIC, 2 = AVX2
 
 // Access to the private validity cache of an arrayant (member check_ptr) for the library and its tests
 namespace quadriga_lib

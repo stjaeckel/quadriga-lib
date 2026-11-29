@@ -104,17 +104,17 @@ void qd_DFT_AVX2(const dtype *CF,        // Channel coefficients, interleaved co
 // matrix and apply the propagation phase to produce one slice of MIMO
 // channel coefficients (one path, all TX-RX element pairs).
 template <typename dtype>
-void qd_coeff_combine_avx2(const dtype *__restrict pVrr, const dtype *__restrict pVri, // RX V-pol pattern (real, imag), length n_links
-                           const dtype *__restrict pHrr, const dtype *__restrict pHri, // RX H-pol pattern (real, imag), length n_links
-                           const dtype *__restrict pVtr, const dtype *__restrict pVti, // TX V-pol pattern (real, imag), length n_links
-                           const dtype *__restrict pHtr, const dtype *__restrict pHti, // TX H-pol pattern (real, imag), length n_links
-                           const dtype *__restrict pM,                                 // Polarization transfer matrix, 8 values broadcast over all links: {Re_VV, Im_VV, Re_HV, Im_HV, Re_VH, Im_VH, Re_HH, Im_HH}, labels <rx><tx>
-                           const dtype *__restrict p_delays,                           // Per-link path lengths in [m] (the caller's delay buffer before conversion to [s]), length n_links
-                           dtype wave_number,                                          // 2*pi*f/c
-                           dtype wavelength,                                           // c/f in [m]
-                           dtype path_amplitude,                                       // sqrt(path_gain) scaling factor (set 0 for fake LOS path)
-                           std::complex<dtype> *__restrict p_coeff,                    // Output coefficients, length n_links
-                           size_t n_links);                                            // Number of TX-RX element pairs (n_tx * n_rx)
+void qd_coeff_combine_avx2(const std::complex<dtype> *__restrict pVr,     // RX V-pol pattern, length n_links
+                           const std::complex<dtype> *__restrict pHr,     // RX H-pol pattern, length n_links
+                           const std::complex<dtype> *__restrict pVt,     // TX V-pol pattern, length n_links
+                           const std::complex<dtype> *__restrict pHt,     // TX H-pol pattern, length n_links
+                           const dtype *__restrict pM,                    // Polarization transfer matrix, 8 values broadcast over all links: {Re_VV, Im_VV, Re_HV, Im_HV, Re_VH, Im_VH, Re_HH, Im_HH}, labels <rx><tx>
+                           const dtype *__restrict p_delays,              // Per-link path lengths in [m] (the caller's delay buffer before conversion to [s]), length n_links
+                           dtype wave_number,                             // 2*pi*f/c
+                           dtype wavelength,                              // c/f in [m]
+                           dtype path_amplitude,                          // sqrt(path_gain) scaling factor (set 0 for fake LOS path)
+                           std::complex<dtype> *__restrict p_coeff,       // Output coefficients, length n_links
+                           size_t n_links);                               // Number of TX-RX element pairs (n_tx * n_rx)
 
 // Check for AVX2 availability at runtime
 bool runtime_AVX2_Check();
@@ -153,8 +153,7 @@ void qd_interpolate_pattern_AVX2(const dtype *e_theta,                          
                                   const dtype *element_pos,                               // Element positions in m, [3, n_out]
                                   const unsigned long long *i_element,                    // Element indices, 0-based, < n_elements, [n_out]
                                   const size_t n_out,                                     // Number of outputs, >= 1
-                                  dtype *V_re, dtype *V_im, dtype *H_re, dtype *H_im,     // Output: e-theta and e-phi field, [n_out, n_ang], allocated
-                                  const size_t V_step, const size_t H_step,               // Output stride of V and H: 1 split, 2 interleaved complex (V_im = V_re + 1)
+                                  dtype *V, dtype *H,                                     // Output: e-theta and e-phi field, interleaved complex, [2, n_out, n_ang], allocated
                                   dtype *dist,                                            // Optional output: projected distance in m, [n_out, n_ang] or nullptr
                                   dtype *azimuth_loc, dtype *elevation_loc,               // Optional output: local angles in rad, [n_out, n_ang] or nullptr
                                   dtype *gamma);                                          // Optional output: polarization rotation angle in rad, [n_out, n_ang] or nullptr

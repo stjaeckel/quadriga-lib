@@ -10,7 +10,6 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_lib.hpp"
-#include "qd_test_complex.hpp"
 
 #include <iostream>
 #include <string>
@@ -58,20 +57,18 @@ TEST_CASE("Get Channels Planar - Minimal test")
     M(6, 0) = -1.0;
     M(6, 1) = -1.0;
 
-    arma::fcube coeff_re, coeff_im, delay;
-    arma::cx_fcube cx_coeff_re;
+    arma::fcube delay;
+    arma::cx_fcube coeff;
     arma::fvec rx_Doppler;
 
     quadriga_lib::get_channels_planar<float>(ant, ant,
                                              {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                              {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                              aod, eod, aoa, eoa, path_gain, path_length, M,
-                                             cx_coeff_re, delay, 2997924580.0, true, false,
+                                             coeff, delay, 2997924580.0, true, false,
                                              &rx_Doppler);
-    coeff_re = qd_re(cx_coeff_re);
-    coeff_im = qd_im(cx_coeff_re);
 
-    arma::fcube amp = arma::sqrt(coeff_re % coeff_re + coeff_im % coeff_im);
+    arma::fcube amp = arma::abs(coeff);
     CHECK(std::abs(amp.at(0, 0, 0) - 1.0f) < 1.0e-6f);
     CHECK(std::abs(amp.at(1, 0, 0) - 2.0f) < 1.0e-6f);
     CHECK(std::abs(amp.at(0, 1, 0) - 2.0f) < 1.0e-6f);
@@ -136,22 +133,19 @@ TEST_CASE("Get Channels Planar - Fake LOS")
     M(6, 0) = -1.0;
     M(6, 1) = -1.0;
 
-    arma::fcube coeff_re, coeff_im, delay;
-    arma::cx_fcube cx_coeff_re;
+    arma::fcube delay;
+    arma::cx_fcube coeff;
 
     quadriga_lib::get_channels_planar<float>(ant, ant,
                                              {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                              {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                              aod, eod, aoa, eoa, path_gain, path_length, M,
-                                             cx_coeff_re, delay, 2997924580.0, true, true);
-    coeff_re = qd_re(cx_coeff_re);
-    coeff_im = qd_im(cx_coeff_re);
+                                             coeff, delay, 2997924580.0, true, true);
 
-    REQUIRE(coeff_re.n_slices == 3);
-    REQUIRE(coeff_im.n_slices == 3);
+    REQUIRE(coeff.n_slices == 3);
     REQUIRE(delay.n_slices == 3);
 
-    arma::fcube amp = arma::sqrt(coeff_re % coeff_re + coeff_im % coeff_im);
+    arma::fcube amp = arma::abs(coeff);
     CHECK(std::abs(amp.at(0, 0, 0) - 1.0f) < 1.0e-6f);
     CHECK(std::abs(amp.at(0, 0, 1) - 0.5f) < 1.0e-6f);
     CHECK(std::abs(amp.at(0, 0, 2) - 0.0f) < 1.0e-6f);
@@ -182,35 +176,30 @@ TEST_CASE("Get Channels Planar - Coupling")
     M(0, 0) = 1.0;
     M(6, 0) = -1.0;
 
-    arma::cube coeff_re, coeff_im, delay;
-    arma::cx_cube cx_coeff_re;
+    arma::cube delay;
+    arma::cx_cube coeff;
 
     // Case 1 : No coupling (identity matrix)
     quadriga_lib::get_channels_planar<double>(ant, ant,
                                               {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                               {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                               aod, eod, aoa, eoa, path_gain, path_length, M,
-                                              cx_coeff_re, delay, 0.0, false, true);
-    coeff_re = qd_re(cx_coeff_re);
-    coeff_im = qd_im(cx_coeff_re);
+                                              coeff, delay, 0.0, false, true);
 
-    REQUIRE(coeff_re.n_slices == 2);
-    REQUIRE(coeff_im.n_slices == 2);
+    REQUIRE(coeff.n_slices == 2);
     REQUIRE(delay.n_slices == 2);
 
     // Possible delay offsets
     double da = (std::sqrt(20.0 * 20.0 + 0.0) - 20.0) / 299792458.0;
     double db = (std::sqrt(20.0 * 20.0 + 0.0) - 20.0) / 299792458.0;
 
-    arma::mat T(3, 3); // Zeros
-    CHECK(arma::approx_equal(coeff_im.slice(0), T, "absdiff", 1e-14));
-    CHECK(arma::approx_equal(coeff_im.slice(1), T, "absdiff", 1e-14));
-    CHECK(arma::approx_equal(coeff_re.slice(1), T, "absdiff", 1e-14));
+    CHECK(arma::abs(coeff.slice(1)).max() < 1e-14);
+    arma::mat T(3, 3, arma::fill::zeros);
     T.at(0, 0) = 1.0;
     T.at(0, 2) = 1.0;
     T.at(2, 0) = 1.0;
     T.at(2, 2) = 1.0;
-    CHECK(arma::approx_equal(coeff_re.slice(0), T, "absdiff", 1e-14));
+    CHECK(arma::abs(coeff.slice(0) - T).max() < 1e-14);
 
     T = {{0.0, da, db}, {da, 0.0, da}, {db, da, 0.0}};
     CHECK(arma::approx_equal(delay.slice(0), T, "absdiff", 1e-14));
@@ -226,18 +215,13 @@ TEST_CASE("Get Channels Planar - Coupling")
                                               {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                               {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                               aod, eod, aoa, eoa, path_gain, path_length, M,
-                                              cx_coeff_re, delay, 0.0, true, false);
-    coeff_re = qd_re(cx_coeff_re);
-    coeff_im = qd_im(cx_coeff_re);
-    CHECK(coeff_re.n_slices == 1);
-    CHECK(coeff_im.n_slices == 1);
+                                              coeff, delay, 0.0, true, false);
+    CHECK(coeff.n_slices == 1);
     CHECK(delay.n_slices == 1);
 
     T.zeros();
-    CHECK(arma::approx_equal(coeff_im.slice(0), T, "absdiff", 1e-14));
-
     T.at(0, 0) = 4.0;
-    CHECK(arma::approx_equal(coeff_re.slice(0), T, "absdiff", 1e-14));
+    CHECK(arma::abs(coeff.slice(0) - T).max() < 1e-14);
 
     T.ones();
     double dx = (4.0 * da + 2.0 * db) / 9.0 + 20.0 / 299792458.0;
@@ -253,19 +237,15 @@ TEST_CASE("Get Channels Planar - Coupling")
                                               {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                               {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                               aod, eod, aoa, eoa, path_gain, path_length, M,
-                                              cx_coeff_re, delay, 0.0, true, false);
-    coeff_re = qd_re(cx_coeff_re);
-    coeff_im = qd_im(cx_coeff_re);
+                                              coeff, delay, 0.0, true, false);
 
-    CHECK(coeff_re.n_elem == 1);
-    CHECK(coeff_im.n_elem == 1);
+    CHECK(coeff.n_elem == 1);
     CHECK(delay.n_elem == 1);
     CHECK(aod.n_elem == 1);
     CHECK(eod.n_elem == 1);
     CHECK(aoa.n_elem == 1);
 
-    CHECK(std::abs(coeff_re.at(0, 0, 0) - 16.0) < 1.0e-14f);
-    CHECK(std::abs(coeff_im.at(0, 0, 0) - 0.0) < 1.0e-14f);
+    CHECK(std::abs(coeff.at(0, 0, 0) - 16.0) < 1.0e-14f);
     CHECK(std::abs(delay.at(0, 0, 0) - dx) < 1.0e-14f);
 }
 
@@ -279,17 +259,15 @@ TEST_CASE("Get Channels Planar - add_fake_los_path layout")
     arma::vec G = {0.5, 1.0, 0.25};
     arma::mat M(8, 3, arma::fill::zeros);
     M.row(0).fill(1.0), M.row(6).fill(-1.0);
-    arma::cube cr, ci, dl;
-    arma::cx_cube cx_cr;
+    arma::cube dl;
+    arma::cx_cube cc;
 
     // Case 1: LOS path at input index 1 (path_length = TX-RX distance 50 m)
     arma::vec PL = {60.0, 50.0, 70.0};
     quadriga_lib::get_channels_planar<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {50, 0, 0}, {0, 0, 0},
-                                              aod, eod, aoa, eoa, G, PL, M, cx_cr, dl, 1e9, true, true);
-    cr = qd_re(cx_cr);
-    ci = qd_im(cx_cr);
-    REQUIRE(cr.n_slices == 4);
-    arma::vec p = arma::vectorise(arma::square(cr) + arma::square(ci));
+                                              aod, eod, aoa, eoa, G, PL, M, cc, dl, 1e9, true, true);
+    REQUIRE(cc.n_slices == 4);
+    arma::vec p = arma::vectorise(arma::square(arma::abs(cc)));
     CHECK(std::abs(p(0) - 1.0) < 1e-9);
     CHECK(std::abs(p(1) - 0.5) < 1e-9);
     CHECK(p(2) == 0.0);
@@ -300,11 +278,9 @@ TEST_CASE("Get Channels Planar - add_fake_los_path layout")
     // Case 2: no LOS path
     PL(1) = 55.0;
     quadriga_lib::get_channels_planar<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {50, 0, 0}, {0, 0, 0},
-                                              aod, eod, aoa, eoa, G, PL, M, cx_cr, dl, 1e9, true, true);
-    cr = qd_re(cx_cr);
-    ci = qd_im(cx_cr);
-    REQUIRE(cr.n_slices == 4);
-    p = arma::vectorise(arma::square(cr) + arma::square(ci));
+                                              aod, eod, aoa, eoa, G, PL, M, cc, dl, 1e9, true, true);
+    REQUIRE(cc.n_slices == 4);
+    p = arma::vectorise(arma::square(arma::abs(cc)));
     CHECK(p(0) == 0.0);
     CHECK(std::abs(p(1) - 0.5) < 1e-9);
     CHECK(std::abs(p(2) - 1.0) < 1e-9);
@@ -333,25 +309,20 @@ TEST_CASE("Get Channels Planar - 0 paths with add_fake_los_path")
 
     for (bool abs_delays : {true, false})
     {
-        arma::cube cr, ci, dl, crL, ciL, dlL;
-        arma::cx_cube cx_crL;
-        arma::cx_cube cx_cr;
+        arma::cube dl, dlL;
+        arma::cx_cube ccL;
+        arma::cx_cube cc;
         arma::vec dop, dopL;
         quadriga_lib::get_channels_planar<double>(tx, rx, {Tx, Ty, Tz}, {0, 0, 0.3}, {Rx, Ry, Rz}, {0, 0, -0.2},
-                                                  e, e, e, e, e, e, M0, cx_cr, dl, 3e9, abs_delays, true, &dop);
-        cr = qd_re(cx_cr);
-        ci = qd_im(cx_cr);
+                                                  e, e, e, e, e, e, M0, cc, dl, 3e9, abs_delays, true, &dop);
         quadriga_lib::get_channels_planar<double>(tx, rx, {Tx, Ty, Tz}, {0, 0, 0.3}, {Rx, Ry, Rz}, {0, 0, -0.2},
-                                                  aod, eod, aoa, eoa, gain, len, M, cx_crL, dlL, 3e9, abs_delays, true, &dopL);
-        crL = qd_re(cx_crL);
-        ciL = qd_im(cx_crL);
-        REQUIRE(cr.n_rows == 1);
-        REQUIRE(cr.n_cols == 2);
-        REQUIRE(cr.n_slices == 1);
+                                                  aod, eod, aoa, eoa, gain, len, M, ccL, dlL, 3e9, abs_delays, true, &dopL);
+        REQUIRE(cc.n_rows == 1);
+        REQUIRE(cc.n_cols == 2);
+        REQUIRE(cc.n_slices == 1);
         REQUIRE(dl.n_slices == 1);
         REQUIRE(dop.n_elem == 1);
-        CHECK(arma::all(arma::vectorise(cr) == 0.0));
-        CHECK(arma::all(arma::vectorise(ci) == 0.0));
+        CHECK(arma::abs(cc).max() == 0.0);
         CHECK(dop(0) == 0.0);
         CHECK(arma::approx_equal(dl.slice(0), dlL.slice(0), "absdiff", 1e-18));
         if (abs_delays)
@@ -362,25 +333,18 @@ TEST_CASE("Get Channels Planar - 0 paths with add_fake_los_path")
 
     // Single-element antennas: delay = TX-RX distance / c, or 0 for relative delays
     auto omni = quadriga_lib::generate_antenna<double>("omni", 10.0);
-    arma::cube cr, ci, dl;
-    arma::cx_cube cx_cr;
+    arma::cube dl;
+    arma::cx_cube cc;
     quadriga_lib::get_channels_planar<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                              e, e, e, e, e, e, M0, cx_cr, dl, 1e9, true, true);
-    cr = qd_re(cx_cr);
-    ci = qd_im(cx_cr);
+                                              e, e, e, e, e, e, M0, cc, dl, 1e9, true, true);
     REQUIRE(dl.n_elem == 1);
     CHECK(std::abs(dl(0) - 10.0 / C) < 1e-20);
-    CHECK(cr(0) == 0.0);
-    CHECK(ci(0) == 0.0);
+    CHECK(cc(0) == 0.0);
     quadriga_lib::get_channels_planar<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                              e, e, e, e, e, e, M0, cx_cr, dl, 1e9, false, true);
-    cr = qd_re(cx_cr);
-    ci = qd_im(cx_cr);
+                                              e, e, e, e, e, e, M0, cc, dl, 1e9, false, true);
     CHECK(dl(0) == 0.0);
     quadriga_lib::get_channels_planar<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                              e, e, e, e, e, e, M0, cx_cr, dl, 1e9, true, false);
-    cr = qd_re(cx_cr);
-    ci = qd_im(cx_cr);
+                                              e, e, e, e, e, e, M0, cc, dl, 1e9, true, false);
     CHECK(dl.n_slices == 0); // without add_fake_los_path: empty outputs
 }
 
@@ -393,26 +357,20 @@ TEST_CASE("Get Channels Planar - 0 paths without add_fake_los_path")
     rx.port_weights = arma::cx_mat(arma::vec({1.0, 0.5}), arma::vec({0.0, 0.2})); // 2 elements, 1 port
     arma::vec e, dop(3, arma::fill::ones);
     arma::mat M0(8, 0), Mx; // M may also be 0x0
-    arma::cube cr(2, 2, 5, arma::fill::ones), ci, dl;
-    arma::cx_cube cx_cr;
+    arma::cx_cube cc(2, 2, 5, arma::fill::ones);
+    arma::cube dl;
     for (const arma::mat *M : {&M0, &Mx})
     {
         quadriga_lib::get_channels_planar<double>(tx, rx, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                                  e, e, e, e, e, e, *M, cx_cr, dl, 1e9, true, false, &dop);
-        cr = qd_re(cx_cr);
-        ci = qd_im(cx_cr);
-        for (const arma::cube *c : {&cr, &ci, &dl})
-        {
-            CHECK(c->n_rows == 1);
-            CHECK(c->n_cols == 2);
-            CHECK(c->n_slices == 0);
-        }
+                                                  e, e, e, e, e, e, *M, cc, dl, 1e9, true, false, &dop);
+        CHECK(arma::size(cc) == arma::size(1, 2, 0));
+        CHECK(arma::size(dl) == arma::size(1, 2, 0));
         CHECK(dop.n_elem == 0);
     }
     // Inconsistent path counts remain an error
     arma::vec one = {1.0};
     CHECK_THROWS_AS(quadriga_lib::get_channels_planar<double>(tx, rx, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                                              one, e, e, e, e, e, M0, cx_cr, dl, 1e9, true, false),
+                                                              one, e, e, e, e, e, M0, cc, dl, 1e9, true, false),
                     std::invalid_argument);
 }
 
@@ -456,13 +414,11 @@ TEST_CASE("get_channels_planar - a positive tilt points down (3GPP TR 38.901)")
     M(0, 0) = 1.0, M(6, 0) = -1.0;
     auto power = [&](const quadriga_lib::arrayant<double> &tx, const quadriga_lib::arrayant<double> &rx, double Tt, double Rt)
     {
-        arma::cube cr, ci, dl;
-        arma::cx_cube cx_cr;
+        arma::cube dl;
+        arma::cx_cube cc;
         quadriga_lib::get_channels_planar<double>(tx, rx, {0.0, 0.0, 10.0}, {0.0, Tt, 0.0}, {10.0, 0.0, 0.0}, {0.0, Rt, arma::datum::pi},
-                                                  aod, eod, aoa, eoa, gain, length, M, cx_cr, dl);
-        cr = qd_re(cx_cr);
-        ci = qd_im(cx_cr);
-        return arma::accu(cr % cr + ci % ci);
+                                                  aod, eod, aoa, eoa, gain, length, M, cc, dl);
+        return arma::accu(arma::square(arma::abs(cc)));
     };
     CHECK(power(beam, omni, q, 0.0) > 100.0 * power(beam, omni, -q, 0.0));
     CHECK(power(omni, beam, 0.0, -q) > 100.0 * power(omni, beam, 0.0, q));
@@ -483,8 +439,7 @@ TEST_CASE("Get Channels Planar - Position and orientation shapes")
     arma::cube dl, dl_row;
     const arma::mat row[4] = {col[0].t(), col[1].t(), col[2].t(), col[3].t()};
     run(col, cc, dl), run(row, cc_row, dl_row);
-    CHECK(arma::approx_equal(arma::real(cc), arma::real(cc_row), "absdiff", 0.0));
-    CHECK(arma::approx_equal(arma::imag(cc), arma::imag(cc_row), "absdiff", 0.0));
+    CHECK(arma::approx_equal(cc, cc_row, "absdiff", 0.0));
     CHECK(arma::approx_equal(dl, dl_row, "absdiff", 0.0));
 
     const arma::mat bad[] = {arma::mat(2, 1, arma::fill::zeros), arma::mat(4, 1, arma::fill::zeros), arma::mat(),
@@ -497,7 +452,7 @@ TEST_CASE("Get Channels Planar - Position and orientation shapes")
             arma::cx_cube c_cx = cc;
             arma::cube d = dl;
             CHECK_THROWS_WITH(run(p, c_cx, d), Catch::Matchers::ContainsSubstring("Input '" + std::string(name[k]) + "' must have 3 elements"));
-            CHECK(arma::approx_equal(arma::real(c_cx), arma::real(cc), "absdiff", 0.0));
+            CHECK(arma::approx_equal(c_cx, cc, "absdiff", 0.0));
             CHECK(arma::approx_equal(d, dl, "absdiff", 0.0));
         }
 }
@@ -520,18 +475,18 @@ TEST_CASE("Get Channels Planar - center_freq must be finite and >= 0")
         arma::cx_cube c_cx = cc;
         arma::cube d = dl;
         CHECK_THROWS_WITH(run(fc, c_cx, d), "Input 'center_freq' must be finite and >= 0.");
-        CHECK(arma::approx_equal(arma::real(c_cx), arma::real(cc), "absdiff", 0.0));
+        CHECK(arma::approx_equal(c_cx, cc, "absdiff", 0.0));
         CHECK(arma::approx_equal(d, dl, "absdiff", 0.0));
     }
     std::vector<arma::vec> v1 = {aod}, v2 = {eod}, v3 = {aoa}, v4 = {eoa}, v5 = {gain}, v6 = {length};
     std::vector<arma::mat> vm = {M};
-    std::vector<arma::cx_cube> cx_vr;
+    std::vector<arma::cx_cube> vc;
     std::vector<arma::cube> vd;
     // Vector form: checked once before the snapshots (no "Snapshot" prefix), also without snapshots
-    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar(ant, ant, tx, o, rx, o, v1, v2, v3, v4, v5, v6, vm, cx_vr, vd, -1.0), "Input 'center_freq' must be finite and >= 0.");
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar(ant, ant, tx, o, rx, o, v1, v2, v3, v4, v5, v6, vm, vc, vd, -1.0), "Input 'center_freq' must be finite and >= 0.");
     const std::vector<arma::vec> ev;
     const std::vector<arma::mat> em;
-    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar(ant, ant, tx, o, rx, o, ev, ev, ev, ev, ev, ev, em, cx_vr, vd, -1.0),
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar(ant, ant, tx, o, rx, o, ev, ev, ev, ev, ev, ev, em, vc, vd, -1.0),
                       "Input 'center_freq' must be finite and >= 0.");
 }
 
@@ -540,7 +495,9 @@ TEST_CASE("Get Channels Planar - AVX2 interpolation agrees with GENERIC, auto is
     auto tx = quadriga_lib::generate_antenna<double>("custom", 5.0, NAN, {90.0, 90.0});
     quadriga_lib::copy_element(tx, 0, {1});
     tx.element_pos(1, 1) = 0.1;
-    const auto rx = quadriga_lib::generate_antenna<double>("xpol", 10.0);
+    tx.e_phi *= std::complex<double>(0.0, 1.0); // Complex patterns at both ends
+    auto rx = quadriga_lib::generate_antenna<double>("xpol", 10.0);
+    rx.e_theta *= std::complex<double>(0.6, 0.8);
     const arma::uword n = 19;
     const arma::vec aod = arma::randu<arma::vec>(n) * 6.0 - 3.0, eod = arma::randu<arma::vec>(n) * 2.0 - 1.0;
     const arma::vec aoa = arma::randu<arma::vec>(n) * 6.0 - 3.0, eoa = arma::randu<arma::vec>(n) * 2.0 - 1.0;
@@ -564,14 +521,11 @@ TEST_CASE("Get Channels Planar - AVX2 interpolation agrees with GENERIC, auto is
         quadriga_lib::get_channels_planar<double>(tx, rx, {0, 0, 10}, {0, 0.1, 0.5}, {50, 0, 1.5}, {0, 0, 2.0},
                                                   aod, eod, aoa, eoa, gain, len, M, cc[k], dl[k], 3e9, false, false, &dop[k], k);
     }
-    const arma::cube cr[3] = {arma::real(cc[0]), arma::real(cc[1]), arma::real(cc[2])};
-    const arma::cube ci[3] = {arma::imag(cc[0]), arma::imag(cc[1]), arma::imag(cc[2])};
-    CHECK((arma::approx_equal(cr[0], cr[1], "absdiff", 0.0) && arma::approx_equal(ci[0], ci[1], "absdiff", 0.0)));
+    CHECK(arma::approx_equal(cc[0], cc[1], "absdiff", 0.0));
     CHECK(arma::approx_equal(dl[0], dl[1], "absdiff", 0.0));
     if (avx2)
     {
-        const double amax = arma::sqrt(arma::square(cr[1]) + arma::square(ci[1])).max();
-        CHECK(arma::sqrt(arma::square(cr[2] - cr[1]) + arma::square(ci[2] - ci[1])).max() < 1e-5 * amax);
+        CHECK(arma::abs(cc[2] - cc[1]).max() < 1e-5 * arma::abs(cc[1]).max());
         CHECK(arma::approx_equal(dl[2], dl[1], "absdiff", 1e-12));
         CHECK(arma::approx_equal(dop[2], dop[1], "absdiff", 1e-5));
     }
@@ -611,28 +565,23 @@ TEST_CASE("Get Channels Planar - vec form equals single calls")
         for (bool shared : {false, true})
         {
             const arma::mat Tp = shared ? arma::mat(tx_pos.col(0)) : tx_pos;
-            std::vector<arma::cube> cr, ci, dl;
-            std::vector<arma::cx_cube> cx_cr;
+            std::vector<arma::cube> dl;
+            std::vector<arma::cx_cube> cc;
             std::vector<arma::vec> dop;
             quadriga_lib::get_channels_planar<double>(tx, rx, Tp, tx_ori, rx_pos, rx_ori, aod, eod, aoa, eoa, gain, len, M,
-                                                      cx_cr, dl, 3.5e9, false, fake_los, &dop);
-            cr = qd_re(cx_cr);
-            ci = qd_im(cx_cr);
-            REQUIRE(cr.size() == n_snap);
+                                                      cc, dl, 3.5e9, false, fake_los, &dop);
+            REQUIRE(cc.size() == n_snap);
             REQUIRE(dop.size() == n_snap);
             for (arma::uword s = 0; s < n_snap; ++s)
             {
-                arma::cube r_cr, r_ci, r_dl;
-                arma::cx_cube cx_r_cr;
+                arma::cube r_dl;
+                arma::cx_cube r_cc;
                 arma::vec r_dop;
                 quadriga_lib::get_channels_planar<double>(tx, rx, Tp.col(shared ? 0 : s), tx_ori.col(s), rx_pos.col(s), rx_ori,
-                                                          aod[s], eod[s], aoa[s], eoa[s], gain[s], len[s], M[s], cx_r_cr, r_dl,
+                                                          aod[s], eod[s], aoa[s], eoa[s], gain[s], len[s], M[s], r_cc, r_dl,
                                                           3.5e9, false, fake_los, &r_dop);
-                r_cr = qd_re(cx_r_cr);
-                r_ci = qd_im(cx_r_cr);
-                REQUIRE(arma::size(cr[s]) == arma::size(r_cr));
-                CHECK(arma::all(arma::vectorise(cr[s] == r_cr)));
-                CHECK(arma::all(arma::vectorise(ci[s] == r_ci)));
+                REQUIRE(arma::size(cc[s]) == arma::size(r_cc));
+                CHECK(arma::all(arma::vectorise(cc[s] == r_cc)));
                 CHECK(arma::all(arma::vectorise(dl[s] == r_dl)));
                 CHECK(arma::all(dop[s] == r_dop));
             }
@@ -665,15 +614,15 @@ TEST_CASE("Get Channels Planar - vec form errors")
     std::vector<arma::vec> a(3, arma::vec({0.0})), g(3, arma::vec({1.0})), l(3, arma::vec({20.0}));
     std::vector<arma::mat> M(3, arma::mat(8, 1, arma::fill::ones));
     const arma::mat p1(3, 1, arma::fill::zeros), p2(3, 2, arma::fill::zeros), r1 = arma::mat({10.0, 0.0, 0.0}).t();
-    std::vector<arma::cx_cube> cx_cr;
+    std::vector<arma::cx_cube> cc;
     std::vector<arma::cube> dl;
 
     std::vector<arma::vec> bad_len(2, arma::vec({0.0}));
-    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(ant, ant, p1, p1, r1, p1, a, a, a, a, g, bad_len, M, cx_cr, dl),
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(ant, ant, p1, p1, r1, p1, a, a, a, a, g, bad_len, M, cc, dl),
                       ContainsSubstring("must have the same length"));
-    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(ant, ant, p2, p1, r1, p1, a, a, a, a, g, l, M, cx_cr, dl),
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(ant, ant, p2, p1, r1, p1, a, a, a, a, g, l, M, cc, dl),
                       ContainsSubstring("1 or 'n_snap' columns"));
-    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(ant, ant, p1, p1, arma::mat(r1.t()), p1, a, a, a, a, g, l, M, cx_cr, dl),
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(ant, ant, p1, p1, arma::mat(r1.t()), p1, a, a, a, a, g, l, M, cc, dl),
                       ContainsSubstring("must have 3 rows"));
 
     // Invalid antenna and kernel throw without the snapshot prefix, also without snapshots
@@ -681,15 +630,15 @@ TEST_CASE("Get Channels Planar - vec form errors")
     bad.e_theta.reset();
     std::vector<arma::vec> e_v;
     std::vector<arma::mat> e_m;
-    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(bad, ant, p1, p1, r1, p1, e_v, e_v, e_v, e_v, e_v, e_v, e_m, cx_cr, dl),
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(bad, ant, p1, p1, r1, p1, e_v, e_v, e_v, e_v, e_v, e_v, e_m, cc, dl),
                       ContainsSubstring("Input 'tx_array' is not valid: ") && !ContainsSubstring("Snapshot"));
-    CHECK_THROWS_AS(quadriga_lib::get_channels_planar<double>(ant, ant, p1, p1, r1, p1, e_v, e_v, e_v, e_v, e_v, e_v, e_m, cx_cr, dl,
+    CHECK_THROWS_AS(quadriga_lib::get_channels_planar<double>(ant, ant, p1, p1, r1, p1, e_v, e_v, e_v, e_v, e_v, e_v, e_m, cc, dl,
                                                               0.0, false, false, nullptr, 7),
                     std::invalid_argument);
 
     // Errors of the single call name the lowest failing snapshot, also from the parallel region (40 snapshots)
     a.resize(40, a[0]), g.resize(40, g[0]), l.resize(40, l[0]), M.resize(40, M[0]);
     M[23] = arma::mat(7, 1, arma::fill::ones), M[5] = M[23];
-    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(ant, ant, p1, p1, r1, p1, a, a, a, a, g, l, M, cx_cr, dl),
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(ant, ant, p1, p1, r1, p1, a, a, a, a, g, l, M, cc, dl),
                       ContainsSubstring("Snapshot 5: "));
 }

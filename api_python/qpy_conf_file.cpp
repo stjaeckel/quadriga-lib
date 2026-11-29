@@ -189,8 +189,7 @@ conf-file keys): in rad in the GCS, azimuth in [-pi, pi), elevation in [-pi/2, p
 38.901 except two deliberate library choices: the SOS preset `Comb256` with bias removal ([[gbsm.init_phases]],
 [[gbsm.draw]]) and `method = "quadriga"` of [[gbsm.rays_from_paths]]; QuaDRiGa variants are options. Units: frequencies
 in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in degrees; conf-file
-keys and `scenpar` keys have the units of the file comments (e.g. `PerClusterDS` in ns). Messages name the real and
-imaginary part of `gr_eps` `gr_eps_re` and `gr_eps_im`.
+keys and `scenpar` keys have the units of the file comments (e.g. `PerClusterDS` in ns).
 SECTION_DESC!*/
 
 /*!MD

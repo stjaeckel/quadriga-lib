@@ -145,8 +145,7 @@ namespace quadriga_lib
         arma::cube &lsp,                                        // Output: [n_link, n_freq, 8]: DS [s], KF, SF [linear], ASD, ASA, ESD, ESA [deg], XPR [linear]
         const arma::mat &sf_sigma_dB = arma::mat(),             // Optional: SF std in [dB] from path_loss, replaces the scenpar value, [n_link, n_freq]
         arma::vec *abs_toa = nullptr,                           // Optional output: Absolute TOA offset in [s], 0 if disabled, [n_link]
-        arma::mat *gr_eps_re = nullptr,                         // Optional output: Ground permittivity, real part, [n_link, n_freq]
-        arma::mat *gr_eps_im = nullptr,                         // Optional output: Ground permittivity, imaginary part, [n_link, n_freq]
+        arma::cx_mat *gr_eps = nullptr,                         // Optional output: Ground permittivity, imaginary part >= 0, TR eq. 7.6-40: conj(gr_eps), [n_link, n_freq]
         arma::mat *eod_offset_deg = nullptr,                    // Optional output: EoD offset in [deg], positive = up, [n_link, n_freq]
         arma::cube *lsp_mu = nullptr,                           // Optional output: Mean in the log domain (lg or dB), [n_link, n_freq, 8]
         arma::cube *lsp_sigma = nullptr,                        // Optional output: Std in the log domain, [n_link, n_freq, 8]
@@ -210,8 +209,7 @@ namespace quadriga_lib
         const arma::cube &lsp_anchor = arma::cube(),            // Optional: LSPs at the anchor frequency, [n_link, 1, 8]; required by 38.901_MF
         const arma::mat &eod_offset_deg = arma::mat(),          // Optional: EoD offset in [deg] from lsp_generate, positive = up, [n_link, n_freq]; empty = 0
         const arma::vec &abs_toa = arma::vec(),                 // Optional: Absolute TOA offset in [s] from lsp_generate, [n_link]; required by quadriga in NLOS if absTOA_mu > -30
-        const arma::mat &gr_eps_re = arma::mat(),               // Optional: Ground permittivity, real part, [n_link, n_freq]; required if GR_enabled
-        const arma::mat &gr_eps_im = arma::mat(),               // Optional: Ground permittivity, imaginary part, [n_link, n_freq]; required if GR_enabled
+        const arma::cx_mat &gr_eps = arma::cx_mat(),            // Optional: Ground permittivity from lsp_generate, [n_link, n_freq]; required if GR_enabled
         const std::vector<bool> &o2i = std::vector<bool>(),     // Optional: O2I flag per link (mean arrival elevation 0 in 38.901), [n_link]; empty = none
         const arma::u32_vec &n_cluster = arma::u32_vec(),       // Optional: Number of NLOS clusters per link (TR clause 7.6.15), [n_link]; empty = N
         arma::u32_vec *n_active = nullptr);                     // Optional output: Number of NLOS clusters with power > 0, [n_link]
@@ -236,8 +234,7 @@ namespace quadriga_lib
         arma::cube polmat;             // Polarization transfer matrices incl. initial phases, row order of get_channels_*, [8, n_ray, n_freq]
         arma::u32_vec path_type;       // Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_ray]
         arma::u32_vec tap;             // Tap index, rays with equal index form one tap, [n_ray]
-        arma::vec gr_eps_re;           // Ground permittivity, real part, [n_freq] or empty; needed where a GR ray is recomputed
-        arma::vec gr_eps_im;           // Ground permittivity, imaginary part, [n_freq] or empty; needed where a GR ray is recomputed
+        arma::cx_vec gr_eps;           // Ground permittivity, used as conj(gr_eps), [n_freq] or empty; needed where a GR ray is recomputed
         arma::mat fbs_pos;             // First-bounce scatterer positions in [m], [3, n_ray]; empty until ssf_scatterers
         arma::mat lbs_pos;             // Last-bounce scatterer positions in [m], [3, n_ray]; empty until ssf_scatterers
         arma::u32_vec fallback;        // 1 = lengthened by the solver fallback, [n_ray]; empty until ssf_scatterers
@@ -280,8 +277,7 @@ namespace quadriga_lib
         arma::uword i_freq = 0,                                 // TR methods: index into center_freq and slice of rnd_ray, 0-based; quadriga: must be 0
         const std::string &angle_model = "additive",            // "additive" (TR, elevation fold) or "rotation" (3-D rotation of the offsets)
         const std::string &pol_model = "38.901",                // "38.901" (kappa, four phases) or "quadriga" (rotation model)
-        const arma::mat &gr_eps_re = arma::mat(),               // Optional: Ground permittivity, real part, from lsp_generate, [n_link, n_freq]; required if GR_enabled
-        const arma::mat &gr_eps_im = arma::mat(),               // Optional: Ground permittivity, imaginary part, from lsp_generate, [n_link, n_freq]; required if GR_enabled
+        const arma::cx_mat &gr_eps = arma::cx_mat(),            // Optional: Ground permittivity from lsp_generate, [n_link, n_freq]; required if GR_enabled
         bool pol_variability = false,                           // TR 7.6.16 polarisation power variability; pol_model "38.901" only
         bool random_phase = true);                              // false: all initial phases 0
 
@@ -327,8 +323,7 @@ namespace quadriga_lib
         const std::string &method = "quadriga",           // Value of rays.method: GR power law and default mobility
         const arma::u32_vec &path_type = arma::u32_vec(), // Optional: Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_path]; empty = LOS where FBS = LBS on the direct line, else NLOS
         const arma::u32_vec &tap = arma::u32_vec(),       // Optional: Tap index, [n_path]; empty = one tap per path
-        const double_list &gr_eps_re = {},                // Optional: Ground permittivity, real part, [n_freq]; needed where a GR path is recomputed
-        const double_list &gr_eps_im = {});               // Optional: Ground permittivity, imaginary part, [n_freq]; needed where a GR path is recomputed
+        const arma::cx_vec &gr_eps = arma::cx_vec()); // Optional: Ground permittivity, used as conj(gr_eps), [n_freq]; needed where a GR path is recomputed
 
     // Channel coefficients of one link at one frequency over one segment (geometry-based stochastic model)
     // - Per snapshot get_channels_planar ("phase", arrays at the positions of 'rays', computed once per distinct

@@ -159,7 +159,7 @@ class test_case(unittest.TestCase):
         self.assertIn("Input 'i_freq' is out of range for 2 frequencies.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             gbsm.ssf_rays(*self.args, method="quadriga")
-        self.assertIn("Inputs 'gr_eps_re' and 'gr_eps_im' are required", str(ctx.exception))
+        self.assertIn("Input 'gr_eps' is required", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             gbsm.ssf_rays(*self.args, method="foo")
         self.assertIn("Input 'method' must be", str(ctx.exception))

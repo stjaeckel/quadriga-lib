@@ -207,7 +207,7 @@ TEST_CASE("ssf_rays - quadriga shares the geometry and the phases across frequen
                     c->slice(1) = c->slice(0);
                 else
                     c->col(1) = c->col(0);
-            eq.f.eps_re.col(1) = eq.f.eps_re.col(0), eq.f.eps_im.col(1) = eq.f.eps_im.col(0);
+            eq.f.eps.col(1) = eq.f.eps.col(0);
             const auto r_eq = call(eq);
 
             // Other powers, XPR and permittivity at frequency 1: the geometry and frequency 0 are unchanged
@@ -215,7 +215,7 @@ TEST_CASE("ssf_rays - quadriga shares the geometry and the phases across frequen
             ot.cl.power.slice(1) *= 0.5;
             for (arma::uword l = 0; l < 4; ++l)
                 ot.f.lsp(l, 1, 7) *= 2.0, ot.st.mu(l, 1, 7) += 1.0, ot.st.sigma(l, 1, 7) += 0.5;
-            ot.f.eps_re.col(1) += 1.0;
+            ot.f.eps.col(1) += 1.0;
             const auto r_ot = call(ot);
 
             for (arma::uword l = 0; l < 4; ++l)
@@ -450,9 +450,9 @@ TEST_CASE("ssf_rays - both polarisation models are swap-reciprocal for mirrored 
                 INFO(method << ", " << angle << ", " << pol << ", eta " << (p == 1));
                 std::vector<quadriga_lib::gbsm_rays> A, B;
                 quadriga_lib::ssf_rays(sp, a.tx, a.rx, fc, a.lsp, sa.mu, sa.sigma, ca.delay, ca.power, ca.aod, ca.eod,
-                                       ca.aoa, ca.eoa, ra, A, method, 0, angle, pol, a.eps_re, a.eps_im, p == 1);
+                                       ca.aoa, ca.eoa, ra, A, method, 0, angle, pol, a.eps, p == 1);
                 quadriga_lib::ssf_rays(sp, b.tx, b.rx, fc, b.lsp, sb.mu, sb.sigma, cb.delay, cb.power, cb.aod, cb.eod,
-                                       cb.aoa, cb.eoa, rb, B, method, 0, angle, pol, b.eps_re, b.eps_im, p == 1);
+                                       cb.aoa, cb.eoa, rb, B, method, 0, angle, pol, b.eps, p == 1);
                 double d_ang = 0.0, d_rel = 0.0, d_M = 0.0;
                 for (arma::uword l = 0; l < 6; ++l)
                     for (arma::uword i = 0; i < A[l].n_ray(); ++i)

@@ -239,15 +239,13 @@ static inline std::vector<quadriga_lib::arrayant<double>> qd_python_dict2arrayan
 // (stack = false) or stacked into one higher-dimensional Numpy array along an
 // appended snapshot axis (stack = true). i_vec selects / orders the snapshots.
 template <typename dtype_numpy, typename dtype_arma>
-static inline py::object qd_python_emit_paths(const std::vector<dtype_arma> *re,
+static inline py::object qd_python_emit_paths(const std::vector<dtype_arma> *input,
                                        bool stack,
-                                       const arma::uvec &i_vec = arma::uvec(),
-                                       const std::vector<dtype_arma> *im = nullptr)
+                                       const arma::uvec &i_vec = arma::uvec())
 {
-    using dtype = typename dtype_arma::elem_type;
     if (stack)
-        return qd_python_stack2numpy<dtype, dtype_numpy>(re, im, i_vec);
-    return qd_python_copy2list<dtype_arma, dtype_numpy>(re, im, i_vec);
+        return qd_python_stack2numpy<dtype_arma, dtype_numpy>(input, i_vec);
+    return qd_python_copy2list<dtype_arma, dtype_numpy>(input, i_vec);
 }
 
 // Convert a single channel object to the Python channel dict
@@ -292,7 +290,7 @@ static inline py::dict qd_python_channel2dict(const quadriga_lib::channel<double
         if (matrix.n_cols == 1 || (matrix.n_cols > 1 && !snap_given))
             output[key] = qd_python_copy2numpy(&matrix);
         else if (snap_given && matrix.n_cols > 1)
-            output[key] = qd_python_copy2numpy<double, double>(&matrix, nullptr, i_snap);
+            output[key] = qd_python_copy2numpy<double, double>(&matrix, i_snap);
     };
 
     output["name"] = channel.name;
@@ -331,7 +329,7 @@ static inline py::dict qd_python_channel2dict(const quadriga_lib::channel<double
     if (channel.center_freq.n_elem == 1 || (channel.center_freq.n_elem > 1 && !snap_given))
         output["center_freq"] = qd_python_copy2numpy(&channel.center_freq);
     else if (snap_given && channel.center_freq.n_elem > 1)
-        output["center_freq"] = qd_python_copy2numpy<double, double>(&channel.center_freq, nullptr, i_snap);
+        output["center_freq"] = qd_python_copy2numpy<double, double>(&channel.center_freq, i_snap);
 
     if (n_snap_channel > 0)
     {
@@ -746,7 +744,7 @@ static inline arma::u32_vec qd_python_u32_entries(const py::handle &obj, const s
 }
 
 // Dict -> gbsm_rays, aliasing the numpy memory where dtype and layout allow (read-only)
-// - 'gr_eps' (complex, a real array = imaginary part 0) is copied into 'gr_eps_re' and 'gr_eps_im'
+// - 'gr_eps' is complex; a real array is read as imaginary part 0 (copy)
 // - Missing optional keys mean empty; a missing other key or an unknown key throws, naming 'var_name'
 // - Validation is left to is_valid()
 static inline quadriga_lib::gbsm_rays qd_python_dict2gbsm_rays(const py::dict &d, const std::string &var_name = "rays")
@@ -784,20 +782,13 @@ static inline quadriga_lib::gbsm_rays qd_python_dict2gbsm_rays(const py::dict &d
     r.fbs_pos = qd_python_numpy2arma_Mat<double>(get("fbs_pos"), true);
     r.lbs_pos = qd_python_numpy2arma_Mat<double>(get("lbs_pos"), true);
     r.fallback = qd_python_u32_entries(get("fallback"), var_name + ".fallback");
-    const py::object gr_eps = get("gr_eps");
-    if (!gr_eps.is_none())
-    {
-        arma::cube re, im;
-        qd_python_copy2arma(py::cast<py::array_t<std::complex<double>>>(gr_eps), re, im);
-        r.gr_eps_re = arma::vectorise(re), r.gr_eps_im = arma::vectorise(im);
-    }
+    r.gr_eps = qd_python_numpy2arma_Col<std::complex<double>>(get("gr_eps"), true);
     return r;
 }
 
 // Creates a list of n_link gbsm_rays dicts with all keys and aliases the attributes of 'rays' (resized to n_link)
-// whose size is known, as qd_mex_init_gbsm_rays; with 'has_gr', 'gr_eps_re' and 'gr_eps_im' are allocated in C++
-// - The other keys are empty arrays ('gr_eps' complex, 'fallback' uint32); the caller sets 'method' and, with
-//   'has_gr', 'gr_eps' after the call
+// whose size is known, as qd_mex_init_gbsm_rays ('gr_eps' if 'has_gr')
+// - The other keys are empty arrays ('gr_eps' complex, 'fallback' uint32); the caller sets 'method' after the call
 static inline py::list qd_python_init_gbsm_rays(arma::uword n_link, arma::uword n_ray, arma::uword n_freq, bool has_gr,
                                          bool has_scatterers, std::vector<quadriga_lib::gbsm_rays> &rays)
 {
@@ -822,9 +813,7 @@ static inline py::list qd_python_init_gbsm_rays(arma::uword n_link, arma::uword 
         d["polmat"] = qd_python_init_output(n8, n_ray, n_freq, &r.polmat);
         d["path_type"] = qd_python_init_output(n_ray, &r.path_type);
         d["tap"] = qd_python_init_output(n_ray, &r.tap);
-        d["gr_eps"] = py::array_t<std::complex<double>>(0);
-        if (has_gr)
-            r.gr_eps_re.set_size(n_freq), r.gr_eps_im.set_size(n_freq);
+        d["gr_eps"] = has_gr ? py::object(qd_python_init_output(n_freq, &r.gr_eps)) : py::object(py::array_t<std::complex<double>>(0));
         if (has_scatterers)
         {
             d["fbs_pos"] = qd_python_init_output(n3, n_ray, &r.fbs_pos);
@@ -1256,10 +1245,7 @@ static inline py::dict qd_pl_rays2dict(const quadriga_lib::gbsm_rays &r)
     d["polmat"] = qd_python_copy2numpy(&r.polmat);
     d["path_type"] = qd_python_copy2numpy(&r.path_type);
     d["tap"] = qd_python_copy2numpy(&r.tap);
-    if (r.gr_eps_re.empty())
-        d["gr_eps"] = py::array_t<std::complex<double>>(0);
-    else
-        d["gr_eps"] = qd_python_copy2numpy<double, std::complex<double>>(&r.gr_eps_re, &r.gr_eps_im);
+    d["gr_eps"] = qd_python_copy2numpy(&r.gr_eps);
     d["fbs_pos"] = r.fbs_pos.is_empty() ? py::object(py::array_t<double>(0)) : py::object(qd_python_copy2numpy(&r.fbs_pos));
     d["lbs_pos"] = r.lbs_pos.is_empty() ? py::object(py::array_t<double>(0)) : py::object(qd_python_copy2numpy(&r.lbs_pos));
     d["fallback"] = r.fallback.is_empty() ? py::object(py::array_t<unsigned>(0)) : py::object(qd_python_copy2numpy(&r.fallback));

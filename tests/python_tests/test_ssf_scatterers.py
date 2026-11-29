@@ -135,7 +135,7 @@ class test_case(unittest.TestCase):
         self.assertIn("Input 'rays.delay' must be finite.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             gbsm.ssf_scatterers(dict(r, gr_eps=np.ones(3)))
-        self.assertIn("'rays.gr_eps_re' and 'rays.gr_eps_im'", str(ctx.exception))
+        self.assertIn("Input 'rays.gr_eps' must be empty or have n_freq elements.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             gbsm.ssf_scatterers(r, d_min=0.0)
         self.assertIn("Input 'd_min' must be finite and > 0.", str(ctx.exception))

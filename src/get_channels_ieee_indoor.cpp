@@ -546,7 +546,7 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
                         cf_sub_sum += cf;
                     }
                     // Add powers of all MIMO sublinks
-                    pow_path += cf_sub_sum.real() * cf_sub_sum.real() + cf_sub_sum.imag() * cf_sub_sum.imag();
+                    pow_path += std::norm(cf_sub_sum);
                 }
 
                 // Half the path power due to dual-polarized excitation of the channel

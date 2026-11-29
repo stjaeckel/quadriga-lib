@@ -41,7 +41,7 @@ rays = quadriga_lib.gbsm.rays_from_paths( center_freq, tx_pos, rx_pos, fbs_pos, 
 - **`path_type`** — Path type, 0 = LOS, 1 = GR, 2 = NLOS, at most one LOS and one GR; `(n_path,)`; default: None
 - **`tap`** — Tap index; `None`: LOS 0, GR 3, the others 6, 9, ... in path order (3 is kept for GR also without a GR
   path); `(n_path,)`; default: None
-- **`gr_eps`** — Ground permittivity (complex), used as `real - j·imag`; needed only where a GR ray is recomputed, i.e.
+- **`gr_eps`** — Ground permittivity (complex), used as `conj(gr_eps)`; needed only where a GR ray is recomputed, i.e.
   in the mobility `drift` at moved ends; `(n_freq,)`; default: None (also if empty)
 
 ## Output:
@@ -78,15 +78,9 @@ py::dict gbsm_rays_from_paths(const py::array_t<double> &center_freq,
     const auto path_type_a = qd_python_u32_entries(path_type, "path_type");
     const auto tap_a = qd_python_u32_entries(tap, "tap");
 
-    // Complex permittivity -> real and imaginary part (copies); empty as None (the 'gr_eps' of ssf_rays without GR)
-    arma::vec gr_eps_re, gr_eps_im;
-    if (!gr_eps.is_none())
-    {
-        arma::cube re, im;
-        qd_python_copy2arma(py::cast<py::array_t<std::complex<double>>>(gr_eps), re, im);
-        gr_eps_re = arma::vectorise(re), gr_eps_im = arma::vectorise(im);
-    }
-    const bool has_gr = !gr_eps_re.empty();
+    // Empty as None (the 'gr_eps' of ssf_rays without GR)
+    const arma::cx_vec gr_eps_a = qd_python_numpy2arma_Col<std::complex<double>>(gr_eps, true);
+    const bool has_gr = !gr_eps_a.empty();
 
     // Output dict in numpy memory (n_path from 'fbs_pos'; wrong sizes throw in the library call before any write)
     std::vector<quadriga_lib::gbsm_rays> rays;
@@ -94,14 +88,11 @@ py::dict gbsm_rays_from_paths(const py::array_t<double> &center_freq,
 
     quadriga_lib::gbsm_rays_from_paths(center_freq_a, tx_pos_a, rx_pos_a, fbs_pos_a, lbs_pos_a, path_gain_a,
                                        path_length_a, polmat_a, rays[0], method,
-                                       path_type_a, tap_a,
-                                       gr_eps_re, gr_eps_im);
+                                       path_type_a, tap_a, gr_eps_a);
 
-    // The method string and the complex permittivity cannot be aliased
+    // The method string cannot be aliased
     py::dict rays_out = rays_py[0];
     rays_out["method"] = rays[0].method;
-    if (has_gr)
-        rays_out["gr_eps"] = qd_python_copy2numpy<double, std::complex<double>>(&rays[0].gr_eps_re, &rays[0].gr_eps_im);
     return rays_out;
 }
 

@@ -124,8 +124,7 @@ conf-file keys): in rad in the GCS, azimuth in [-pi, pi), elevation in [-pi/2, p
 38.901 except two deliberate library choices: the SOS preset `Comb256` with bias removal ([gbsm.init_phases](#gbsm.init_phases),
 [gbsm.draw](#gbsm.draw)) and `method = "quadriga"` of [gbsm.rays_from_paths](#gbsm.rays_from_paths); QuaDRiGa variants are options. Units: frequencies
 in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in degrees; conf-file
-keys and `scenpar` keys have the units of the file comments (e.g. `PerClusterDS` in ns). Messages name the real and
-imaginary part of `gr_eps` `gr_eps_re` and `gr_eps_im`.
+keys and `scenpar` keys have the units of the file comments (e.g. `PerClusterDS` in ns).
 
 ---
 <a id="conf_file_list"></a>
@@ -441,7 +440,7 @@ rays = quadriga_lib.gbsm.rays_from_paths( center_freq, tx_pos, rx_pos, fbs_pos, 
 - **`path_type`** — Path type, 0 = LOS, 1 = GR, 2 = NLOS, at most one LOS and one GR; `(n_path,)`; default: None
 - **`tap`** — Tap index; `None`: LOS 0, GR 3, the others 6, 9, ... in path order (3 is kept for GR also without a GR
   path); `(n_path,)`; default: None
-- **`gr_eps`** — Ground permittivity (complex), used as `real - j·imag`; needed only where a GR ray is recomputed, i.e.
+- **`gr_eps`** — Ground permittivity (complex), used as `conj(gr_eps)`; needed only where a GR ray is recomputed, i.e.
   in the mobility `drift` at moved ends; `(n_freq,)`; default: None (also if empty)
 
 ### Output:
@@ -906,7 +905,7 @@ delay, power, aod, eod, aoa, eoa, n_active = quadriga_lib.gbsm.ssf_clusters( sce
 - **`abs_toa`** — Absolute TOA offset in s from [lsp_generate](#lsp_generate), >= 0; required by `"quadriga"` in NLOS scenarios
   with `absTOA_mu > -30`; `None` = no offset; `(n_link,)`; default: None
 - **`gr_eps`** — Ground permittivity as [lsp_generate](#lsp_generate) returns it (complex, real part >= 1, imaginary part >= 0,
-  used as `real - j·imag`; a real array = imaginary part 0); required if `GR_enabled > 0`; `(n_link, n_freq)`;
+  used as `conj(gr_eps)`; a real array = imaginary part 0); required if `GR_enabled > 0`; `(n_link, n_freq)`;
   default: None
 - **`o2i`** — O2I flag per link (mean arrival elevation 0), bool or numeric array (nonzero = O2I); used by `"38.901"`
   in NLOS scenarios; `None` = none; `(n_link,)`; default: None
@@ -1054,7 +1053,7 @@ overwrites given scatterers, so solve rays without scatterers separately and con
 | `polmat` | `(8, n_ray, n_freq)` | float | Polarization transfer matrices incl. initial phases, real, rows as in [channel.planar](channel-generators.md#channel.planar) | yes |
 | `path_type` | `(n_ray,)` | uint32 | 0 = LOS, 1 = GR, 2 = NLOS | yes |
 | `tap` | `(n_ray,)` | uint32 | Tap index; rays with equal index form one tap | yes |
-| `gr_eps` | `(n_freq,)` or empty | complex | Ground permittivity, used as `real - j·imag`; needed where a GR ray is recomputed | no |
+| `gr_eps` | `(n_freq,)` or empty | complex | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | no |
 | `fbs_pos`, `lbs_pos` | `(3, n_ray)` or empty | float | First- and last-bounce scatterer positions in m | no |
 | `fallback` | `(n_ray,)` or empty | uint32 | 1 = ray lengthened by the solver fallback | no |
 

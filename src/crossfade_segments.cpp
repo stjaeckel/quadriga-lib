@@ -718,7 +718,7 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
                 std::complex<double> *y = cf.slice_memptr(q);
                 double *w = dl.slice_memptr(q);
                 for (arma::uword e = 0; e < n_e; ++e)
-                    y[e] = std::complex<double>(x.a * a[e].real(), x.a * a[e].imag());
+                    y[e] = x.a * a[e];
                 const arma::cube &d = x.c->delay[x.s];
                 const bool full = d.n_rows == n_rx && d.n_cols == n_tx;
                 for (arma::uword e = 0; e < n_d; ++e)
@@ -831,8 +831,8 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
             const arma::uword q = kind[i] == -1 ? 0 : (kind[i] == -2 ? s_gr : n_det + ((arma::uword)kind[i] < na ? slot[o.a][(arma::uword)kind[i]] : slot[(arma::uword)o.b][(arma::uword)kind[i] - na]));
             const std::complex<double> *a = x.c->coeff[x.s].slice_memptr(x.p);
             std::complex<double> *y = cf.slice_memptr(q);
-            for (arma::uword e = 0; e < n_rx * n_tx; ++e) // Real and imaginary part scaled separately
-                y[e] = std::complex<double>(x.a * a[e].real(), x.a * a[e].imag());
+            for (arma::uword e = 0; e < n_rx * n_tx; ++e)
+                y[e] = x.a * a[e];
             const arma::cube &d = x.c->delay[x.s];
             if (flat_delay || (d.n_rows == n_rx && d.n_cols == n_tx))
                 dl.slice(q) = d.slice(x.p);
@@ -845,7 +845,7 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
         {
             const std::complex<double> *a = cf.slice_memptr(q);
             for (arma::uword e = 0; e < n_rx * n_tx && !on[q]; ++e)
-                on[q] = a[e].real() != 0.0 || a[e].imag() != 0.0;
+                on[q] = a[e] != 0.0;
             if (q >= n_det && on[q])
                 power[q - n_det] = 1;
         }

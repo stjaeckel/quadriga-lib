@@ -12,6 +12,7 @@
 #include <armadillo>
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstdint>
 #include <limits>
 #include <random>
@@ -443,6 +444,21 @@ static inline void qd_slerp_complex(dtype Ar, dtype Ai, dtype Br, dtype Bi, dtyp
     }
     Xr = fXr;
     Xi = fXi;
+}
+
+template <typename dtype>
+static inline std::complex<dtype> qd_slerp_complex(std::complex<dtype> A, std::complex<dtype> B, dtype w)
+{
+    dtype Xr, Xi;
+    qd_slerp_complex(A.real(), A.imag(), B.real(), B.imag(), w, Xr, Xi);
+    return {Xr, Xi};
+}
+
+// Complex product with plain real arithmetic: std::complex operator* adds a NaN check with a library fallback (__mulsc3)
+template <typename dtype>
+static inline std::complex<dtype> qd_cmul(std::complex<dtype> a, std::complex<dtype> b)
+{
+    return {a.real() * b.real() - a.imag() * b.imag(), a.real() * b.imag() + a.imag() * b.real()};
 }
 
 // ---- Physical constants and air absorption ----

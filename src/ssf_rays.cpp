@@ -140,8 +140,7 @@ void quadriga_lib::ssf_rays(
     arma::uword i_freq = 0,
     const std::string &angle_model = "additive",
     const std::string &pol_model = "38.901",
-    const arma::mat &gr_eps_re = arma::mat(),
-    const arma::mat &gr_eps_im = arma::mat(),
+    const arma::cx_mat &gr_eps = arma::cx_mat(),
     bool pol_variability = false,
     bool random_phase = true);
 ```
@@ -162,7 +161,7 @@ void quadriga_lib::ssf_rays(
 - **`method`** *(optional)* — Method of [[ssf_clusters]]: `"38.901"`, `"38.901_MF"` or `"quadriga"`
 - **`i_freq`** *(optional)* — TR methods: index into `center_freq`, 0-based; `"quadriga"`: must be 0
 - **`angle_model`**, **`pol_model`** *(optional)* — See the option table
-- **`gr_eps_re`**, **`gr_eps_im`** *(optional)* — Ground permittivity from [[lsp_generate]]; required if
+- **`gr_eps`** *(optional)* — Ground permittivity from [[lsp_generate]]; required if
   `GR_enabled`, else ignored; `[n_link, n_freq]`
 - **`pol_variability`** *(optional)* — TR 7.6.16 polarization power variability, see the option table
 - **`random_phase`** *(optional)* — `false`: all initial phases 0
@@ -196,8 +195,7 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
                             arma::uword i_freq,
                             const std::string &angle_model,
                             const std::string &pol_model,
-                            const arma::mat &gr_eps_re,
-                            const arma::mat &gr_eps_im,
+                            const arma::cx_mat &gr_eps,
                             bool pol_variability,
                             bool random_phase)
 {
@@ -251,7 +249,7 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
                                     ", n_freq] for the TR methods or [n_link, " + std::to_string(n_gen) +
                                     ", 1] for 'quadriga'.");
     if (G)
-        qd_gbsm_check_gr(gr_eps_re, gr_eps_im, n_link, F, tx, rx);
+        qd_gbsm_check_gr(gr_eps, n_link, F, tx, rx);
 
     // Values used: the TR methods read frequency i_freq (geometry slice i_freq for "38.901_MF", else 0), "quadriga"
     // all frequencies
@@ -289,12 +287,12 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
     auto check = [&](const auto &m)
     {
         qd_check_alias(&m, "rays", &tx_pos, &rx_pos, &center_freq, &lsp, &lsp_mu, &lsp_sigma, &delay, &power, &aod,
-                       &eod, &aoa, &eoa, &rnd_ray, &gr_eps_re, &gr_eps_im);
+                       &eod, &aoa, &eoa, &rnd_ray, &gr_eps);
     };
     for (const gbsm_rays &r : rays)
         check(r.tx_pos), check(r.rx_pos), check(r.center_freq), check(r.delay), check(r.power), check(r.aod),
             check(r.eod), check(r.aoa), check(r.eoa), check(r.polmat), check(r.path_type), check(r.tap),
-            check(r.gr_eps_re), check(r.gr_eps_im), check(r.fbs_pos), check(r.lbs_pos), check(r.fallback);
+            check(r.gr_eps), check(r.fbs_pos), check(r.lbs_pos), check(r.fallback);
 
     if (rays.size() != n_link)
         rays.resize(n_link);
@@ -363,14 +361,9 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
         r.power.set_size(n_ray, Fo);
         r.polmat.set_size(8, n_ray, Fo);
         if (G)
-        {
-            r.gr_eps_re.set_size(Fo), r.gr_eps_im.set_size(Fo);
-            for (arma::uword k = k0; k <= k1; ++k)
-                r.gr_eps_re(k - k0) = gr_eps_re(l, k), r.gr_eps_im(k - k0) = gr_eps_im(l, k);
-        }
-        for (auto *x : {&r.gr_eps_re, &r.gr_eps_im})
-            if (!G && !x->empty())
-                x->reset();
+            r.gr_eps = gr_eps.row(l).cols(k0, k1).st();
+        else if (!r.gr_eps.empty())
+            r.gr_eps.reset();
         for (auto *x : {&r.fbs_pos, &r.lbs_pos})
             if (!x->empty())
                 x->reset();
@@ -399,7 +392,7 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
                 continue;
             r.power(1, o) = power(l, 1, k);
             std::complex<double> R_par, R_perp;
-            qd_gbsm_fresnel(gr_eps_re(l, k), gr_eps_im(l, k), tx(2, t), rx(2, l),
+            qd_gbsm_fresnel(gr_eps(l, k), tx(2, t), rx(2, l),
                             std::sqrt(dx * dx + dy * dy), R_par, R_perp);
             const double R = std::sqrt(0.5 * (std::norm(R_par) + std::norm(R_perp)));
             if (R > 0.0)

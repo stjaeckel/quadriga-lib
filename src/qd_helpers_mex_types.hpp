@@ -602,8 +602,8 @@ inline quadriga_lib::gbsm_rays qd_mex_struct2gbsm_rays_at(const mxArray *s, size
     col("tx_pos", r.tx_pos), col("rx_pos", r.rx_pos), col("center_freq", r.center_freq);
     col("delay", r.delay), col("aod", r.aod), col("eod", r.eod), col("aoa", r.aoa), col("eoa", r.eoa);
     col("path_type", r.path_type), col("tap", r.tap), col("fallback", r.fallback);
-    if ((a = get("gr_eps")) != nullptr && !mxIsEmpty(a)) // Complex, split into gr_eps_re and gr_eps_im (copy)
-        qd_mex_get_complex_Col<double>(a, var_name + ".gr_eps", r.gr_eps_re, r.gr_eps_im);
+    if ((a = get("gr_eps")) != nullptr && !mxIsEmpty(a)) // complex double in place, other input converted
+        qd_mex_get_complex_Col<double>(a, var_name + ".gr_eps", r.gr_eps, false);
     mat("power", r.power), mat("fbs_pos", r.fbs_pos), mat("lbs_pos", r.lbs_pos);
     if ((a = get("polmat")) != nullptr)
         r.polmat = qd_mex_get_Cube<double>(a, false, var_name + ".polmat");
@@ -622,10 +622,8 @@ inline quadriga_lib::gbsm_rays qd_mex_struct2gbsm_rays(const mxArray *s, const s
 
 // Creates the 1 x n_link gbsm_rays struct array with all fields and aliases the attributes of 'rays' (resized to
 // n_link) whose size is known: positions [3, 1], 'center_freq', 'delay', 'power', angles, 'polmat', 'path_type',
-// 'tap', 'fbs_pos' and 'lbs_pos' [3, n_ray] if 'has_scatterers'
+// 'tap', 'gr_eps' [n_freq, 1] if 'has_gr', 'fbs_pos' and 'lbs_pos' [3, n_ray] if 'has_scatterers'
 // - The other fields are empty ('fallback' uint32); 'method' is left unset for the caller to fill after the call
-// - With 'has_gr', 'gr_eps_re' and 'gr_eps_im' [n_freq, 1] are allocated in C++ memory: the complex field 'gr_eps'
-//   cannot alias them; the caller sets it after the call with qd_mex_set_gbsm_rays_gr_eps
 inline mxArray *qd_mex_init_gbsm_rays(arma::uword n_link, arma::uword n_ray, arma::uword n_freq, bool has_gr,
                                       bool has_scatterers, std::vector<quadriga_lib::gbsm_rays> &rays)
 {
@@ -651,28 +649,12 @@ inline mxArray *qd_mex_init_gbsm_rays(arma::uword n_link, arma::uword n_ray, arm
         set("polmat", qd_mex_init_output(&r.polmat, 8, n_ray, n_freq));
         set("path_type", qd_mex_init_output(&r.path_type, n_ray));
         set("tap", qd_mex_init_output(&r.tap, n_ray));
-        if (has_gr)
-            r.gr_eps_re.set_size(n_freq), r.gr_eps_im.set_size(n_freq);
-        set("gr_eps", empty());
+        set("gr_eps", has_gr ? qd_mex_init_output(&r.gr_eps, n_freq) : empty());
         set("fbs_pos", has_scatterers ? qd_mex_init_output(&r.fbs_pos, 3, n_ray) : empty());
         set("lbs_pos", has_scatterers ? qd_mex_init_output(&r.lbs_pos, 3, n_ray) : empty());
         set("fallback", mxCreateNumericMatrix(0, 0, mxUINT32_CLASS, mxREAL));
     }
     return s;
-}
-
-// Sets the field 'gr_eps' of the struct array of qd_mex_init_gbsm_rays from 'gr_eps_re' and 'gr_eps_im' of 'rays'
-// (complex [n_freq, 1], or empty if the ray set has no ground permittivity)
-inline void qd_mex_set_gbsm_rays_gr_eps(mxArray *s, const std::vector<quadriga_lib::gbsm_rays> &rays)
-{
-    for (size_t l = 0; l < rays.size(); ++l)
-    {
-        if (mxArray *old = mxGetField(s, (mwIndex)l, "gr_eps"))
-            mxDestroyArray(old);
-        const auto &r = rays[l];
-        mxSetField(s, (mwIndex)l, "gr_eps", r.gr_eps_re.is_empty() ? mxCreateNumericMatrix(0, 0, mxDOUBLE_CLASS, mxREAL)
-                                                                   : qd_mex_copy2matlab(&r.gr_eps_re, &r.gr_eps_im));
-    }
 }
 
 // -------------------------------- Shipped conf folder --------------------------------
@@ -1037,7 +1019,7 @@ inline mxArray *qd_mex_rays2cell(const std::vector<std::vector<quadriga_lib::gbs
             set("polmat", qd_mex_copy2matlab_keep_shape(r.polmat));
             set("path_type", qd_mex_copy2matlab_keep_shape(r.path_type));
             set("tap", qd_mex_copy2matlab_keep_shape(r.tap));
-            set("gr_eps", qd_mex_copy2matlab(&r.gr_eps_re, &r.gr_eps_im, true));
+            set("gr_eps", qd_mex_copy2matlab_keep_shape(r.gr_eps));
             set("fbs_pos", qd_mex_copy2matlab_keep_shape(r.fbs_pos));
             set("lbs_pos", qd_mex_copy2matlab_keep_shape(r.lbs_pos));
             set("fallback", qd_mex_copy2matlab_keep_shape(r.fallback));

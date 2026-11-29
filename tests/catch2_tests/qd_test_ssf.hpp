@@ -12,7 +12,7 @@
 //  - geometry: the LOS direction from the positions (TR 38.901 clause 7.5 step 1c: azimuth atan2(dy, dx), zenith
 //    acos(dz / d3D); elevation atan(dz / d2D)) and the ground reflection of TR eqs. (7.6-33) to (7.6-40): delay
 //    (d_GR - d3D)/c, elevation -atan((h_t + h_r)/d2D), R_par and R_perp with the TR's trigonometric forms and
-//    eps = eps_re - j·eps_im, R² = (abs(R_par)² + abs(R_perp)²)/2 per frequency
+//    eps = conj(gr_eps), R² = (abs(R_par)² + abs(R_perp)²)/2 per frequency
 
 #ifndef QD_TEST_SSF_HPP
 #define QD_TEST_SSF_HPP
@@ -58,7 +58,8 @@ namespace
 
     struct fix_t
     {
-        arma::mat tx, rx, rnd, eod, eps_re, eps_im;
+        arma::mat tx, rx, rnd, eod;
+        arma::cx_mat eps; // Ground permittivity gr_eps, used as conj(gr_eps)
         arma::cube lsp, anchor, rnd_freq;
         arma::vec toa;
         std::vector<bool> o2i;
@@ -105,9 +106,9 @@ namespace
         f.rnd_freq.set_size(n_link, N, F);
         for (arma::uword i = 0; i < f.rnd_freq.n_elem; ++i)
             f.rnd_freq(i) = U(-2.5, 2.5);
-        f.eod.set_size(n_link, F), f.eps_re.set_size(n_link, F), f.eps_im.set_size(n_link, F);
+        f.eod.set_size(n_link, F), f.eps.set_size(n_link, F);
         for (arma::uword i = 0; i < f.eod.n_elem; ++i)
-            f.eod(i) = U(-3.0, 3.0), f.eps_re(i) = U(3.0, 30.0), f.eps_im(i) = U(0.1, 2.0);
+            f.eod(i) = U(-3.0, 3.0), f.eps(i) = std::complex<double>{U(3.0, 30.0), U(0.1, 2.0)};
         f.toa.set_size(n_link);
         for (arma::uword l = 0; l < n_link; ++l)
             f.toa(l) = U(10e-9, 300e-9), f.o2i.push_back(l % 2 == 0);
@@ -128,7 +129,7 @@ namespace
         quadriga_lib::ssf_clusters(sp, f.tx, f.rx, f.lsp, f.rnd, o.delay, o.power, o.aod, o.eod, o.aoa, o.eoa, method,
                                    f.use_rf ? f.rnd_freq : arma::cube(), f.use_anchor ? f.anchor : arma::cube(),
                                    f.use_eod ? f.eod : arma::mat(), f.use_toa ? f.toa : arma::vec(),
-                                   f.use_eps ? f.eps_re : arma::mat(), f.use_eps ? f.eps_im : arma::mat(),
+                                   f.use_eps ? f.eps : arma::cx_mat(),
                                    f.use_o2i ? f.o2i : std::vector<bool>(), f.use_ncl ? f.ncl : arma::u32_vec(), &o.n_active);
         return o;
     }
@@ -144,13 +145,12 @@ namespace
                eq(a.aoa, b.aoa) && eq(a.eoa, b.eoa) && arma::all(a.n_active == b.n_active);
     }
 
-    // Reflection coefficients of TR eqs. (7.6-37a), (7.6-38) to (7.6-40); 'sign' of the imaginary part: -1 = TR sign
-    // eps_re - j·eps_im, +1 = conjugate
-    void ref_r(double d2D, double h_t, double h_r, double eps_re, double eps_im, std::complex<double> &R_par,
-               std::complex<double> &R_perp, double sign = -1.0)
+    // Reflection coefficients of TR eqs. (7.6-37a), (7.6-38) to (7.6-40) for the permittivity eps = conj(gr_eps)
+    void ref_r(double d2D, double h_t, double h_r, std::complex<double> gr_eps, std::complex<double> &R_par,
+               std::complex<double> &R_perp)
     {
         const double th = pi - std::atan(d2D / (h_r + h_t)); // zenith of the ground reflection at the Tx
-        const std::complex<double> eps(eps_re, sign * eps_im);
+        const std::complex<double> eps = std::conj(gr_eps);
         const std::complex<double> q = std::sqrt(eps - std::sin(th) * std::sin(th));
         R_par = (eps * std::cos(th) + q) / (eps * std::cos(th) - q);
         R_perp = (std::cos(th) + q) / (std::cos(th) - q);
@@ -176,10 +176,10 @@ namespace
         g.d_gr = std::sqrt(g.d2D * g.d2D + (g.h_t + g.h_r) * (g.h_t + g.h_r));
         g.tau_gr = (g.d_gr - g.d3D) / c0;
         g.e_gr = -std::atan((g.h_t + g.h_r) / g.d2D);
-        for (arma::uword k = 0; k < f.eps_re.n_cols; ++k)
+        for (arma::uword k = 0; k < f.eps.n_cols; ++k)
         {
             std::complex<double> R_par, R_perp;
-            ref_r(g.d2D, g.h_t, g.h_r, f.eps_re(l, k), f.eps_im(l, k), R_par, R_perp);
+            ref_r(g.d2D, g.h_t, g.h_r, f.eps(l, k), R_par, R_perp);
             g.R2.push_back(0.5 * (std::norm(R_par) + std::norm(R_perp)));
         }
         return g;
@@ -242,7 +242,7 @@ namespace
         arma::mat rnd_l;
         ph = quadriga_lib::gbsm_init_phases(sp, "lsf", seed);
         quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, rnd_l);
-        quadriga_lib::lsp_generate(sp, arma::vec{fc}, tx, rx, rnd_l, r.lsp, {}, &r.toa, nullptr, nullptr, &r.eod);
+        quadriga_lib::lsp_generate(sp, arma::vec{fc}, tx, rx, rnd_l, r.lsp, {}, &r.toa, nullptr, &r.eod);
         ph = quadriga_lib::gbsm_init_phases(sp, "cluster", seed);
         quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, r.rnd);
         ph = quadriga_lib::gbsm_init_phases(sp, "cluster", seed, 0);

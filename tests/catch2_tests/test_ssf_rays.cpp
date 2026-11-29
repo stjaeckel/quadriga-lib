@@ -80,7 +80,7 @@ namespace
     {
         rays_in_t s = in;
         s.f.tx = in.f.tx.cols(rows), s.f.rx = in.f.rx.cols(rows);
-        s.f.eps_re = in.f.eps_re.rows(rows), s.f.eps_im = in.f.eps_im.rows(rows);
+        s.f.eps = in.f.eps.rows(rows);
         for (auto p : {std::make_pair(&s.f.lsp, &in.f.lsp), std::make_pair(&s.st.mu, &in.st.mu),
                        std::make_pair(&s.st.sigma, &in.st.sigma), std::make_pair(&s.cl.delay, &in.cl.delay),
                        std::make_pair(&s.cl.power, &in.cl.power), std::make_pair(&s.cl.aod, &in.cl.aod),
@@ -152,11 +152,9 @@ TEST_CASE("ssf_rays - output layout: entries, sizes, path types, taps and empty 
                     CHECK(r.path_type(1) == 1);
                     CHECK(r.tap(1) == 3);
                     const arma::uword k0 = qd ? 0 : F - 1;
-                    CHECK(arma::all(r.gr_eps_re == in.f.eps_re(arma::span(l), arma::span(k0, F - 1)).t()));
-                    CHECK(arma::all(r.gr_eps_im == in.f.eps_im(arma::span(l), arma::span(k0, F - 1)).t()));
+                    CHECK(arma::all(r.gr_eps == in.f.eps(arma::span(l), arma::span(k0, F - 1)).st()));
                 }
-                CHECK(r.gr_eps_re.n_elem == G * Fo);
-                CHECK(r.gr_eps_im.n_elem == G * Fo);
+                CHECK(r.gr_eps.n_elem == G * Fo);
                 for (arma::uword n = 0; n < N; ++n)
                     for (arma::uword m = 0; m < M; ++m)
                     {
@@ -439,7 +437,7 @@ TEST_CASE("ssf_rays - 38.901_MF computes frequency i_freq with its own slices")
                    std::make_pair(&one.cl.aoa, &in.cl.aoa), std::make_pair(&one.cl.eoa, &in.cl.eoa),
                    std::make_pair(&one.rnd, &in.rnd)})
         *p.first = p.second->slices(1, 1);
-    one.f.eps_re = in.f.eps_re.col(1), one.f.eps_im = in.f.eps_im.col(1);
+    one.f.eps = in.f.eps.col(1);
     const auto r1b = call(one);
     in.i_freq = 0;
     const auto r0 = call(in);
@@ -484,7 +482,7 @@ TEST_CASE("ssf_rays - LOS and GR rays carry the slot values and the TR Jones mat
             CHECK(arma::all(r.polmat.slice(0).col(0) == arma::vec{1, 0, 0, 0, 0, 0, -1, 0}));
             const geo_t geo = geometry(in.f, l);
             std::complex<double> R_par, R_perp;
-            fresnel(in.f.eps_re(l, 0), in.f.eps_im(l, 0), geo.h_t, geo.h_r, geo.d2D, R_par, R_perp);
+            fresnel(in.f.eps(l, 0), geo.h_t, geo.h_r, geo.d2D, R_par, R_perp);
             const double R = std::sqrt(geo.R2[0]);
             const arma::vec e = {R_par.real() / R, R_par.imag() / R, 0, 0, 0, 0, -R_perp.real() / R,
                                  -R_perp.imag() / R};
@@ -549,12 +547,14 @@ TEST_CASE("ssf_rays - pre-sized entries are written in place")
     const rays_in_t in = make_rays_in(scen("UMa_LOS", true), 3, "38.901", 101);
     const auto ref = call(in);
     const arma::uword n_ray = ref[0].n_ray();
-    std::vector<double> buf(3 * (3 + 3 + 1 + 6 * n_ray + 8 * n_ray + 2), NAN);
+    std::vector<double> buf(3 * (3 + 3 + 1 + 6 * n_ray + 8 * n_ray), NAN);
     std::vector<unsigned> ubuf(3 * 2 * n_ray, 99);
+    std::vector<std::complex<double>> cbuf(3, std::complex<double>(NAN, NAN));
     std::vector<quadriga_lib::gbsm_rays> rays(3);
     std::vector<const void *> ptr;
     double *p = buf.data();
     unsigned *u = ubuf.data();
+    std::complex<double> *c = cbuf.data();
     auto vec = [&](arma::vec &x, arma::uword n)
     { x.~Col(), new (&x) arma::vec(p, n, false, true), ptr.push_back(p), p += n; };
     auto pos = [&](arma::mat &x)
@@ -567,7 +567,8 @@ TEST_CASE("ssf_rays - pre-sized entries are written in place")
         r.power.~Mat(), new (&r.power) arma::mat(p, n_ray, 1, false, true), ptr.push_back(p), p += n_ray;
         vec(r.aod, n_ray), vec(r.eod, n_ray), vec(r.aoa, n_ray), vec(r.eoa, n_ray);
         r.polmat.~Cube(), new (&r.polmat) arma::cube(p, 8, n_ray, 1, false, true), ptr.push_back(p), p += 8 * n_ray;
-        vec(r.gr_eps_re, 1), vec(r.gr_eps_im, 1), u32(r.path_type, n_ray), u32(r.tap, n_ray);
+        r.gr_eps.~Col(), new (&r.gr_eps) arma::cx_vec(c, 1, false, true), ptr.push_back(c), ++c;
+        u32(r.path_type, n_ray), u32(r.tap, n_ray);
     }
     CHECK_NOTHROW(call(in, rays));
     size_t j = 0;
@@ -578,8 +579,8 @@ TEST_CASE("ssf_rays - pre-sized entries are written in place")
                               (const void *)r.center_freq.memptr(), (const void *)r.delay.memptr(),
                               (const void *)r.power.memptr(), (const void *)r.aod.memptr(),
                               (const void *)r.eod.memptr(), (const void *)r.aoa.memptr(), (const void *)r.eoa.memptr(),
-                              (const void *)r.polmat.memptr(), (const void *)r.gr_eps_re.memptr(),
-                              (const void *)r.gr_eps_im.memptr(), (const void *)r.path_type.memptr(),
+                              (const void *)r.polmat.memptr(), (const void *)r.gr_eps.memptr(),
+                              (const void *)r.path_type.memptr(),
                               (const void *)r.tap.memptr()})
             CHECK(q == ptr[j++]);
         CHECK(same(r, ref[l]));
@@ -588,7 +589,7 @@ TEST_CASE("ssf_rays - pre-sized entries are written in place")
     // Wrong sizes and stale scatterers are replaced
     std::vector<quadriga_lib::gbsm_rays> other(2);
     other[0] = ref[2], other[0].delay.zeros(5), other[0].polmat.zeros(8, 2, 3), other[0].fbs_pos.zeros(3, n_ray);
-    other[0].lbs_pos.zeros(3, n_ray), other[0].fallback.zeros(n_ray), other[0].gr_eps_re.reset();
+    other[0].lbs_pos.zeros(3, n_ray), other[0].fallback.zeros(n_ray), other[0].gr_eps.reset();
     call(in, other);
     REQUIRE(other.size() == 3);
     for (arma::uword l = 0; l < 3; ++l)
@@ -600,8 +601,7 @@ TEST_CASE("ssf_rays - pre-sized entries are written in place")
     call(no_gr, other);
     for (arma::uword l = 0; l < 3; ++l)
     {
-        CHECK(other[l].gr_eps_re.empty());
-        CHECK(other[l].gr_eps_im.empty());
+        CHECK(other[l].gr_eps.empty());
         CHECK(same(other[l], ref_no_gr[l]));
     }
 }
@@ -776,14 +776,12 @@ TEST_CASE("ssf_rays - input validation")
              "Input 'rnd_ray' must have size [n_link, 3372, n_freq] for the TR methods or [n_link, 3372, 1] for "
              "'quadriga'."},
             {[](rays_in_t &x) { x.f.use_eps = false; },
-             "Inputs 'gr_eps_re' and 'gr_eps_im' are required when 'GR_enabled' is set."},
-            {[](rays_in_t &x) { x.f.eps_im = x.f.eps_im.rows(0, 1); },
-             "Inputs 'gr_eps_re' and 'gr_eps_im' must have size [n_link, n_freq]."},
-            {[](rays_in_t &x) { x.f.eps_re(0, 0) = NAN; }, "Inputs 'gr_eps_re' and 'gr_eps_im' must be finite."},
-            {[](rays_in_t &x) { x.f.eps_re(1, 0) = 0.99; },
-             "Ground permittivity needs 'gr_eps_re' >= 1 and 'gr_eps_im' >= 0."},
-            {[](rays_in_t &x) { x.f.eps_im(2, 0) = -1e-9; },
-             "Ground permittivity needs 'gr_eps_re' >= 1 and 'gr_eps_im' >= 0."},
+             "Input 'gr_eps' is required when 'GR_enabled' is set."},
+            {[](rays_in_t &x) { x.f.eps = x.f.eps.rows(0, 1); }, "Input 'gr_eps' must have size [n_link, n_freq]."},
+            {[](rays_in_t &x) { x.f.eps(0, 0).real(NAN); }, "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0."},
+            {[](rays_in_t &x) { x.f.eps(1, 0).real(0.99); }, "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0."},
+            {[](rays_in_t &x) { x.f.eps(2, 0).imag(-1e-9); }, "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0."},
+            {[](rays_in_t &x) { x.f.eps(0, 0).imag(INFINITY); }, "Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0."},
             {[](rays_in_t &x) { x.f.rx(2, 1) = -0.1; }, "Ground reflection requires z >= 0 in 'tx_pos' and 'rx_pos'."},
             {[](rays_in_t &x) { x.f.tx(2, 1) = -0.1; }, "Ground reflection requires z >= 0 in 'tx_pos' and 'rx_pos'."},
             {[](rays_in_t &x) { x.cl.power(1, 4, x.i_freq) = -1e-12; }, "Input 'power' must be finite and >= 0."},
@@ -849,7 +847,7 @@ TEST_CASE("ssf_rays - input validation")
             { x.st.mu(0, x.i_freq, 0) = NAN, x.st.sigma(0, x.i_freq, 3) = NAN, x.f.lsp(1, 0, 7) = NAN; },
             [](rays_in_t &x) { x.rnd(0, 3371, x.i_freq) = (x.method == "quadriga") ? 1.0 : 1.5; },
             [](rays_in_t &x) { x.sp["GR_enabled"] = 0.0, x.f.use_eps = false, x.f.rx(2, 1) = -0.1; },
-            [](rays_in_t &x) { x.sp["GR_enabled"] = 0.0, x.f.eps_re = arma::mat(1, 1, arma::fill::zeros); }};
+            [](rays_in_t &x) { x.sp["GR_enabled"] = 0.0, x.f.eps = arma::cx_mat(1, 1, arma::fill::zeros); }};
         for (size_t i = 0; i < bad.size() + good.size(); ++i)
         {
             rays_in_t x = base;
@@ -895,8 +893,7 @@ TEST_CASE("ssf_rays - outputs that alias inputs")
     const arma::vec fc = rays[0].center_freq;
     CHECK_THROWS_AS(quadriga_lib::ssf_rays(in.sp, in.f.tx, in.f.rx, rays[0].center_freq, in.f.lsp, in.st.mu,
                                            in.st.sigma, in.cl.delay, in.cl.power, in.cl.aod, in.cl.eod, in.cl.aoa,
-                                           in.cl.eoa, in.rnd, rays, in.method, 0, "additive", "38.901", in.f.eps_re,
-                                           in.f.eps_im),
+                                           in.cl.eoa, in.rnd, rays, in.method, 0, "additive", "38.901", in.f.eps),
                     std::invalid_argument);
     CHECK(arma::approx_equal(rays[0].center_freq, fc, "absdiff", 0.0));
 

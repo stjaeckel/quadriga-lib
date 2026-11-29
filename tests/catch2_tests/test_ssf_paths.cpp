@@ -103,7 +103,7 @@ namespace
     {
         gr_t o;
         const double d2D = std::hypot(R(0) - T(0), R(1) - T(1));
-        fresnel(r.gr_eps_re(k), r.gr_eps_im(k), T(2), R(2), d2D, o.par, o.perp);
+        fresnel(r.gr_eps(k), T(2), R(2), d2D, o.par, o.perp);
         o.Rn = std::sqrt(0.5 * (std::norm(o.par) + std::norm(o.perp)));
         const double d_gr = len3(R - mirror(T)), d3D = len3(R - T);
         o.g = (r.method == "quadriga") ? 1.0 : (d3D / d_gr) * (d3D / d_gr);
@@ -422,7 +422,7 @@ TEST_CASE("ssf_paths - drift recomputes polylines, angles, LOS and GR at moved e
 
     // Without permittivity at the ray-data positions: no recomputation needed, GR unchanged
     rays_t r = make_rays(16, true, true, 6, 2, "38.901", true);
-    r.gr_eps_re.reset(), r.gr_eps_im.reset();
+    r.gr_eps.reset();
     const po_t o = pth(r, "drift");
     CHECK(arma::approx_equal(o.M.col(1), r.polmat.col(1), "absdiff", 0.0));
     CHECK(arma::approx_equal(o.gain.row(1), r.power.row(1), "absdiff", 0.0));
@@ -710,7 +710,7 @@ TEST_CASE("ssf_paths - n_ray = 0, NLOS scenario and data-from-paths rays")
     const po_t o = pth(s, "drift");
     rays_t d;
     quadriga_lib::gbsm_rays_from_paths(s.center_freq, s.tx_pos, s.rx_pos, o.fbs, o.lbs, o.gain, o.len, o.M, d,
-                                       "quadriga", o.type, {}, s.gr_eps_re, s.gr_eps_im);
+                                       "quadriga", o.type, {}, s.gr_eps);
     const po_t od = pth(d, "auto");
     REQUIRE(od.ind.n_elem == o.ind.n_elem);
     CHECK(arma::approx_equal(od.gain, o.gain, "reldiff", 1e-14));
@@ -803,11 +803,11 @@ TEST_CASE("ssf_paths - input validation")
     SECTION("drift with a GR ray at moved ends")
     {
         rays_t x = s;
-        x.gr_eps_re.reset(), x.gr_eps_im.reset();
+        x.gr_eps.reset();
         CHECK_NOTHROW(ok(x, lg, "drift", {}, {}, {}));
         CHECK_NOTHROW(ok(x, lg, "phase", T, {}, {}));
         thr([&] { call(x, lg, "drift", T, {}, {}); },
-            "Input 'rays.gr_eps_re' is required to recompute the ground reflection away from the positions of 'rays'.");
+            "Input 'rays.gr_eps' is required to recompute the ground reflection away from the positions of 'rays'.");
         const arma::vec Tb = {3.0, -4.0, -0.5}, Rb = {120.0, 45.0, -1.0};
         CHECK_NOTHROW(ok(s, lg, "phase", Tb, Rb, {}));
         thr([&] { call(s, lg, "drift", Tb, {}, {}); },

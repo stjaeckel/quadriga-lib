@@ -626,11 +626,6 @@ inline std::vector<arma::Cube<dtype>> qd_mex_get_CubeVec(const mxArray *input, b
                : qd_mex_typecast_CubeVec<dtype>(input, var_name);
 }
 
-// Complex input split into real and imaginary part, as a copy; for C++ functions that take _re / _im
-// - Real input of any numeric class is read as complex with imaginary part 0 (MATLAB and Octave store a complex value
-//   with imaginary part 0 as a real array, e.g. 3+0i); complex input must be single or double
-// - Rejects sparse input and input with more than 4 dimensions; empty input gives empty objects with the dimensions
-//   of the input; the Mat folds dimensions 2 to 4 into its columns, the Cube dimensions 3 and 4 into its slices
 // Calls f with a typed pointer to the data of a complex single or double array; other classes raise "Input 'x' has an
 // unsupported data type."
 template <typename F>
@@ -644,41 +639,11 @@ inline void qd_mex_visit_complex(const mxArray *input, const std::string &var_na
     mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s", msg.c_str());
 }
 
-template <typename dtype>
-inline void qd_mex_split_complex(const mxArray *input, const std::string &var_name, size_t n_data, dtype *re, dtype *im)
-{
-    if (n_data == 0)
-        return;
-    if (!mxIsComplex(input))
-    {
-        qd_mex_copy_convert<dtype>(input, re, n_data, var_name);
-        std::memset(im, 0, sizeof(dtype) * n_data);
-        return;
-    }
-    qd_mex_visit_complex(input, var_name, [&](const auto *src)
-                         {
-        for (size_t i = 0; i < n_data; ++i)
-            re[i] = (dtype)src[i].real(), im[i] = (dtype)src[i].imag(); });
-}
-
-template <typename dtype>
-inline void qd_mex_get_complex_Col(const mxArray *input, const std::string &var_name, arma::Col<dtype> &re, arma::Col<dtype> &im)
-{
-    auto [d1, d2, d3, d4, n_data] = qd_mex_get_dims(input, var_name, true);
-    re.set_size(n_data), im.set_size(n_data);
-    qd_mex_split_complex<dtype>(input, var_name, n_data, re.memptr(), im.memptr());
-}
-
-template <typename dtype>
-inline void qd_mex_get_complex_Mat(const mxArray *input, const std::string &var_name, arma::Mat<dtype> &re, arma::Mat<dtype> &im)
-{
-    auto [d1, d2, d3, d4, n_data] = qd_mex_get_dims(input, var_name, true);
-    re.set_size(d1, d2 * d3 * d4), im.set_size(d1, d2 * d3 * d4);
-    qd_mex_split_complex<dtype>(input, var_name, n_data, re.memptr(), im.memptr());
-}
-
-// Complex input as one std::complex array (for members that are complex in C++); real input is read with imaginary
-// part 0. With 'copy' false, complex double input of a double array is used in place; other input is converted.
+// Complex input as one std::complex array; real input of any numeric class is read with imaginary part 0 (MATLAB and
+// Octave store a complex value with imaginary part 0 as a real array, e.g. 3+0i); complex input must be single or
+// double. Rejects sparse input and input with more than 4 dimensions; empty input keeps its dimensions, the Mat folds
+// dimensions 2 to 4 into its columns, the Cube dimensions 3 and 4 into its slices. With 'copy' false, complex double
+// input is used in place; other input is converted.
 template <typename dtype, typename A>
 inline void qd_mex_get_complex_cx(const mxArray *input, const std::string &var_name, A &out, bool copy, size_t d1, size_t d2,
                                   size_t d3, size_t n_data)
@@ -687,13 +652,17 @@ inline void qd_mex_get_complex_cx(const mxArray *input, const std::string &var_n
     if constexpr (std::is_same_v<dtype, double>)
         if (!copy && n_data != 0 && mxIsComplex(input) && mxIsDouble(input))
         {
-            if constexpr (std::is_same_v<A, arma::Mat<cx>>)
+            if constexpr (std::is_same_v<A, arma::Col<cx>>)
+                out = A((cx *)mxGetData(input), n_data, false, true);
+            else if constexpr (std::is_same_v<A, arma::Mat<cx>>)
                 out = A((cx *)mxGetData(input), d1, d2 * d3, false, true);
             else
                 out = A((cx *)mxGetData(input), d1, d2, d3, false, true);
             return;
         }
-    if constexpr (std::is_same_v<A, arma::Mat<cx>>)
+    if constexpr (std::is_same_v<A, arma::Col<cx>>)
+        out.set_size(n_data);
+    else if constexpr (std::is_same_v<A, arma::Mat<cx>>)
         out.set_size(d1, d2 * d3);
     else
         out.set_size(d1, d2, d3);
@@ -712,6 +681,13 @@ inline void qd_mex_get_complex_cx(const mxArray *input, const std::string &var_n
                          {
         for (size_t i = 0; i < n_data; ++i)
             dst[i] = cx((dtype)src[i].real(), (dtype)src[i].imag()); });
+}
+
+template <typename dtype>
+inline void qd_mex_get_complex_Col(const mxArray *input, const std::string &var_name, arma::Col<std::complex<dtype>> &out, bool copy = true)
+{
+    auto [d1, d2, d3, d4, n_data] = qd_mex_get_dims(input, var_name, true);
+    qd_mex_get_complex_cx<dtype>(input, var_name, out, copy, d1, d2, d3 * d4, n_data);
 }
 
 template <typename dtype>
@@ -1024,29 +1000,6 @@ inline mxArray *qd_mex_vector2matlab(const std::vector<arma::Cube<dtype>> *input
                     std::memcpy(&ptr[i * m + is * n_rows * n_cols + ic * n_rows], v.slice_colptr(is, ic), sizeof(dtype) * v.n_rows);
     }
 
-    return output;
-}
-
-// Complex output from the real and imaginary part of a C++ result (copy), with the shape of 're' (a Col gives
-// [n, 1]); an empty 'im' gives imaginary part 0; an empty 're' gives a 0x0 array, or with keep_shape its dimensions.
-// The output helpers above also take complex objects directly (e.g. arma::cx_mat, std::vector<arma::cx_cube>); with
-// an optional std::complex output of the C++ function, qd_mex_init_output lets C++ write the complex result in place.
-template <typename T>
-inline mxArray *qd_mex_copy2matlab(const T *re, const T *im, bool keep_shape = false)
-{
-    using dtype = typename T::elem_type;
-    if (!im->is_empty() && im->n_elem != re->n_elem)
-        mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Real and imaginary part of a complex output differ in size.");
-    mwSize dims[3] = {(mwSize)re->n_rows, (mwSize)re->n_cols, 1}, n_dims = 2;
-    if constexpr (arma::is_Cube<T>::value)
-        dims[2] = (mwSize)re->n_slices, n_dims = 3;
-    if (re->is_empty() && !keep_shape)
-        dims[0] = dims[1] = 0, n_dims = 2;
-    mxArray *output = mxCreateNumericArray(n_dims, dims, qd_mex_class_id<dtype>(), mxCOMPLEX);
-    std::complex<dtype> *ptr = (std::complex<dtype> *)mxGetData(output);
-    const dtype *pr = re->memptr(), *pi = im->is_empty() ? nullptr : im->memptr();
-    for (size_t i = 0; i < re->n_elem; ++i)
-        ptr[i] = std::complex<dtype>(pr[i], pi ? pi[i] : dtype(0));
     return output;
 }
 

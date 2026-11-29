@@ -143,8 +143,8 @@ void quadriga_lib::ssf_paths(const gbsm_rays &rays,
     auto check = [&](const auto *out, const char *name)
     {
         qd_check_alias(out, name, &rays.tx_pos, &rays.rx_pos, &rays.center_freq, &rays.delay, &rays.power, &rays.aod,
-                       &rays.eod, &rays.aoa, &rays.eoa, &rays.polmat, &rays.path_type, &rays.tap, &rays.gr_eps_re,
-                       &rays.gr_eps_im, &rays.fbs_pos, &rays.lbs_pos, &rays.fallback, &link_gain_dB, &tx_pos, &rx_pos, &kf_ratio);
+                       &rays.eod, &rays.aoa, &rays.eoa, &rays.polmat, &rays.path_type, &rays.tap, &rays.gr_eps,
+                       &rays.fbs_pos, &rays.lbs_pos, &rays.fallback, &link_gain_dB, &tx_pos, &rx_pos, &kf_ratio);
     };
     check(&polmat, "polmat"), check(path_type, "path_type"), check(ray_ind, "ray_ind");
     const arma::mat *outputs[8] = {&path_gain, &path_length, aod, eod, aoa, eoa, fbs_pos, lbs_pos};
@@ -162,8 +162,8 @@ void quadriga_lib::ssf_paths(const gbsm_rays &rays,
     if (drift && n_ray > 0 && rays.fbs_pos.n_cols != n_ray)
         throw std::invalid_argument("Mobility 'drift' needs 'rays.fbs_pos' and 'rays.lbs_pos'; solve the scatterers "
                                     "first.");
-    if (gr_new && rays.gr_eps_re.empty())
-        throw std::invalid_argument("Input 'rays.gr_eps_re' is required to recompute the ground reflection away from "
+    if (gr_new && rays.gr_eps.empty())
+        throw std::invalid_argument("Input 'rays.gr_eps' is required to recompute the ground reflection away from "
                                     "the positions of 'rays'.");
     if (gr_new && (T[2] < 0.0 || R[2] < 0.0))
         throw std::invalid_argument("Ground reflection requires z >= 0 in 'tx_pos' and 'rx_pos'.");
@@ -283,9 +283,8 @@ void quadriga_lib::ssf_paths(const gbsm_rays &rays,
                 // D_0 = diag(R_par, -R_perp) at the ray-data positions to the stored M_0 (<X, Y> = sum conj(X)·Y);
                 // exact at the ray-data positions and continuous for any complex scalar multiple; D_0 = 0 keeps M_0
                 std::complex<double> par0, per0, par, per;
-                const double e_re = rays.gr_eps_re(k), e_im = rays.gr_eps_im(k);
-                qd_gbsm_fresnel(e_re, e_im, T0[2], R0[2], std::hypot(R0[0] - T0[0], R0[1] - T0[1]), par0, per0);
-                qd_gbsm_fresnel(e_re, e_im, T[2], R[2], std::hypot(R[0] - T[0], R[1] - T[1]), par, per);
+                qd_gbsm_fresnel(rays.gr_eps(k), T0[2], R0[2], std::hypot(R0[0] - T0[0], R0[1] - T0[1]), par0, per0);
+                qd_gbsm_fresnel(rays.gr_eps(k), T[2], R[2], std::hypot(R[0] - T[0], R[1] - T[1]), par, per);
                 const double nD = std::norm(par0) + std::norm(per0);
                 if (nD > 0.0)
                 {

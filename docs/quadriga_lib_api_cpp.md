@@ -30,7 +30,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 - Index base: 0-based unless the field is explicitly called "1-based" (which applies to `mtl_ind`, `fbs_ind`, `sbs_ind`, `point_ind`, `forward_ind`, `mesh_ind`, `i_antenna` and QDANT `id`).
 - Units: SI units, angles in radians, powers and gains linear. A value in dB, dBi or degrees carries the unit in its name (`threshold_dB`, `directivity_dBi`, `quantize_deg`); a value in the default unit carries no suffix. Other non-SI units keep their suffix, e.g. `speed_station_kmh`.
 - Coordinate system: GCS = right-handed Cartesian, meters. Euler angles are intrinsic Tait-Bryan in the order (bank=x, tilt=y, heading=z), applied as Rz·Ry·Rx, each a right-handed rotation; (bank, tilt, heading) are the angles (γ, β, α) of 3GPP TR 38.901, called (slant, downtilt, bearing) there, so that orientations from TR 38.901 are entered as published: a positive heading turns the x-axis (boresight) toward y, a positive tilt turns it down (the aviation pitch is -tilt), a positive bank turns the y-axis toward z.
-- Complex data: `std::complex` arrays (e.g. `coeff`, `e_theta`); separate real and imaginary arrays (`_re` / `_im`) only for the ground permittivity `gr_eps`; real values interleaved along the rows where documented (e.g. `polmat`). The MATLAB / Octave and Python interfaces take and return one complex array.
+- Complex data: `std::complex` arrays (e.g. `coeff`, `e_theta`, `gr_eps`); real values interleaved along the rows where documented (e.g. `polmat`). The MATLAB / Octave and Python interfaces take and return one complex array.
 - Speed of light/sound: `299792458.0` m/s (EM), `343.0` m/s (acoustic; the one value the library uses for sound: the acoustic frequency mapping, acoustic wavelengths and `generate_speaker`).
 - Counts: `n_<thing>`, e.g. `n_path`, `n_snap`, `n_interact` (interaction points per path; mesh intersections per ray in the ray-tracing functions).
 - Limits: `max_<things>` / `min_<things>` limit a count, e.g. `max_interactions`, `max_paths`, `min_segments`; a limit on a value names the quantity, e.g. `max_path_length`.
@@ -3462,7 +3462,7 @@ through, also for keys the function does not use.
    below; `"lsf"` with the link positions for the bias removal
 4. [gbsm_draw](#gbsm_draw) of each set at the links (the shared `"ray"` set with `center_freq`, the list later passed to
    [ssf_rays](#ssf_rays)); [path_loss](#path_loss) (`pl_dB`, `sf_sigma_dB`; column 10 of the `"lsf"` set as `rnd_he`); [lsp_generate](#lsp_generate)
-   with `sf_sigma_dB` (`lsp`, `abs_toa`, `gr_eps_re`, `gr_eps_im`, `eod_offset_deg`, `lsp_mu`, `lsp_sigma` for step 5)
+   with `sf_sigma_dB` (`lsp`, `abs_toa`, `gr_eps`, `eod_offset_deg`, `lsp_mu`, `lsp_sigma` for step 5)
 5. [ssf_clusters](#ssf_clusters) (`n_cluster` is the caller's choice) and [ssf_rays](#ssf_rays) (one [gbsm_rays](#gbsm_rays) object per link), called
    as in the table below
 6. Per link and segment: [ssf_scatterers](#ssf_scatterers) if the mobility is `drift`; then [gbsm_single_link_channel](#gbsm_single_link_channel) with the
@@ -3472,7 +3472,7 @@ through, also for keys the function does not use.
 
 | Method | Random sets | Calls in step 5 |
 | --- | --- | --- |
-| `"38.901"` | `"lsf"`; `"cluster"` -1 and one per frequency; `"ray"` one per frequency | per frequency `k`: [ssf_clusters](#ssf_clusters) and [ssf_rays](#ssf_rays) (`i_freq = 0`) with slice `k` of all per-frequency inputs (`center_freq`, `lsp`, `lsp_mu`, `lsp_sigma`, `rnd_freq`, `rnd_ray`, `eod_offset_deg`, `gr_eps_re`, `gr_eps_im`) |
+| `"38.901"` | `"lsf"`; `"cluster"` -1 and one per frequency; `"ray"` one per frequency | per frequency `k`: [ssf_clusters](#ssf_clusters) and [ssf_rays](#ssf_rays) (`i_freq = 0`) with slice `k` of all per-frequency inputs (`center_freq`, `lsp`, `lsp_mu`, `lsp_sigma`, `rnd_freq`, `rnd_ray`, `eod_offset_deg`, `gr_eps`) |
 | `"38.901_MF"` | as `"38.901"` | [lsp_generate](#lsp_generate) at the anchor frequency with the same `rnd` gives `lsp_anchor`; [ssf_clusters](#ssf_clusters) once; [ssf_rays](#ssf_rays) per frequency `k` with `i_freq = k` |
 | `"quadriga"` | `"lsf"`; `"cluster"` -1; `"ray"` -1 | [ssf_clusters](#ssf_clusters) and [ssf_rays](#ssf_rays) once for all frequencies |
 
@@ -3559,7 +3559,7 @@ Not in: MATLAB, Python
 | `polmat` | `arma::cube`, `[8, n_ray, n_freq]` | Polarization transfer matrices incl. initial phases, rows as in [get_channels_planar](#get_channels_planar) | all |
 | `path_type` | `arma::u32_vec`, `[n_ray]` | 0 = LOS, 1 = GR, 2 = NLOS | all |
 | `tap` | `arma::u32_vec`, `[n_ray]` | Tap index; rays with equal index form one tap | all |
-| `gr_eps_re`, `gr_eps_im` | `arma::vec`, `[n_freq]` or empty | Ground permittivity `gr_eps_re - j·gr_eps_im`; needed where a GR ray is recomputed | [ssf_rays](#ssf_rays), [gbsm_rays_from_paths](#gbsm_rays_from_paths) |
+| `gr_eps` | `arma::cx_vec`, `[n_freq]` or empty | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | [ssf_rays](#ssf_rays), [gbsm_rays_from_paths](#gbsm_rays_from_paths) |
 | `fbs_pos`, `lbs_pos` | `arma::mat`, `[3, n_ray]` or empty | First- and last-bounce scatterer positions in [m] | [ssf_scatterers](#ssf_scatterers), [gbsm_rays_from_paths](#gbsm_rays_from_paths) |
 | `fallback` | `arma::u32_vec`, `[n_ray]` or empty | 1 = ray lengthened by the solver fallback | [ssf_scatterers](#ssf_scatterers) |
 
@@ -3935,8 +3935,7 @@ void quadriga_lib::gbsm_rays_from_paths(
     const std::string &method = "quadriga",
     const arma::u32_vec &path_type = arma::u32_vec(),
     const arma::u32_vec &tap = arma::u32_vec(),
-    const double_list &gr_eps_re = {},
-    const double_list &gr_eps_im = {});
+    const arma::cx_vec &gr_eps = arma::cx_vec());
 ```
 
 ### Inputs:
@@ -3949,8 +3948,8 @@ void quadriga_lib::gbsm_rays_from_paths(
 - **`method`** *(optional)* — Value of `rays.method`; sets the GR power law and the default mobility
 - **`path_type`** *(optional)* — Path type, 0 = LOS, 1 = GR, 2 = NLOS, at most one LOS and one GR; `[n_path]`
 - **`tap`** *(optional)* — Tap index; omitted: LOS 0, GR 3, the others 6, 9, ... in path order; `[n_path]`
-- **`gr_eps_re`**, **`gr_eps_im`** *(optional)* — Ground permittivity, given together; needed only where a GR ray is
-  recomputed, i.e. in the mobility `drift` at moved ends; `[n_freq]`
+- **`gr_eps`** *(optional)* — Ground permittivity, used as `conj(gr_eps)`, e.g. `{{5.0, 0.3}}`; needed only where a GR
+  ray is recomputed, i.e. in the mobility `drift` at moved ends; `[n_freq]`
 
 ### Output:
 - **`rays`** — Ray data with `n_ray = n_path`, see [gbsm_rays](#gbsm_rays); use with `link_gain_dB = 0` and without `kf_ratio`
@@ -4164,8 +4163,7 @@ void quadriga_lib::lsp_generate(
     arma::cube &lsp,
     const arma::mat &sf_sigma_dB = arma::mat(),
     arma::vec *abs_toa = nullptr,
-    arma::mat *gr_eps_re = nullptr,
-    arma::mat *gr_eps_im = nullptr,
+    arma::cx_mat *gr_eps = nullptr,
     arma::mat *eod_offset_deg = nullptr,
     arma::cube *lsp_mu = nullptr,
     arma::cube *lsp_sigma = nullptr,
@@ -4191,8 +4189,8 @@ void quadriga_lib::lsp_generate(
 - **`lsp`** — Large-scale parameters; slices: 0 DS in [s]; 1 KF, 2 SF and 7 XPR linear; 3 ASD, 4 ASA, 5 ESD, 6 ESA
   in [deg]; `[n_link, n_freq, 8]`
 - **`abs_toa`** *(optional)* — Absolute TOA offset in [s], 0 if not active; `[n_link]`
-- **`gr_eps_re`**, **`gr_eps_im`** *(optional)* — Relative permittivity of the ground, real part and imaginary
-  part >= 0; the complex value of TR 38.901 eq. (7.6-40) is `gr_eps_re - j·gr_eps_im`; `[n_link, n_freq]`
+- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part >= 0; the complex value of
+  TR 38.901 eq. (7.6-40) is `conj(gr_eps)`; `[n_link, n_freq]`
 - **`eod_offset_deg`** *(optional)* — EoD offset in [deg], positive = up; `[n_link, n_freq]`
 - **`lsp_mu`** *(optional)* — Mean `mu` in the log domain, slices as `lsp`: lg of [s] for DS, lg of [deg] for the
   angular spreads, [dB] for KF, SF and XPR; required by [ssf_rays](#ssf_rays); `[n_link, n_freq, 8]`
@@ -4468,8 +4466,7 @@ void quadriga_lib::ssf_clusters(
     const arma::cube &lsp_anchor = arma::cube(),
     const arma::mat &eod_offset_deg = arma::mat(),
     const arma::vec &abs_toa = arma::vec(),
-    const arma::mat &gr_eps_re = arma::mat(),
-    const arma::mat &gr_eps_im = arma::mat(),
+    const arma::cx_mat &gr_eps = arma::cx_mat(),
     const std::vector<bool> &o2i = std::vector<bool>(),
     const arma::u32_vec &n_cluster = arma::u32_vec(),
     arma::u32_vec *n_active = nullptr);
@@ -4493,8 +4490,8 @@ void quadriga_lib::ssf_clusters(
   `"quadriga"` in NLOS scenarios; omitted = 0; `[n_link, n_freq]`
 - **`abs_toa`** *(optional)* — Absolute TOA offset in [s] from [lsp_generate](#lsp_generate), >= 0; required by `"quadriga"` in
   NLOS scenarios with `absTOA_mu > -30`; omitted = no offset; `[n_link]`
-- **`gr_eps_re`**, **`gr_eps_im`** *(optional)* — Ground permittivity `gr_eps_re - j·gr_eps_im` from
-  [lsp_generate](#lsp_generate), real part >= 1, imaginary part >= 0; required if `GR_enabled > 0`; `[n_link, n_freq]`
+- **`gr_eps`** *(optional)* — Ground permittivity from [lsp_generate](#lsp_generate), used as `conj(gr_eps)`, real part >= 1,
+  imaginary part >= 0; required if `GR_enabled > 0`; `[n_link, n_freq]`
 - **`o2i`** *(optional)* — O2I flag per link (mean arrival elevation 0); used by `"38.901"` in NLOS scenarios; omitted =
   none; `[n_link]`
 - **`n_cluster`** *(optional)* — Active NLOS clusters per link in `[min(max(1, NumClusters_min - 1), N), N]`;
@@ -4663,8 +4660,7 @@ void quadriga_lib::ssf_rays(
     arma::uword i_freq = 0,
     const std::string &angle_model = "additive",
     const std::string &pol_model = "38.901",
-    const arma::mat &gr_eps_re = arma::mat(),
-    const arma::mat &gr_eps_im = arma::mat(),
+    const arma::cx_mat &gr_eps = arma::cx_mat(),
     bool pol_variability = false,
     bool random_phase = true);
 ```
@@ -4685,7 +4681,7 @@ void quadriga_lib::ssf_rays(
 - **`method`** *(optional)* — Method of [ssf_clusters](#ssf_clusters): `"38.901"`, `"38.901_MF"` or `"quadriga"`
 - **`i_freq`** *(optional)* — TR methods: index into `center_freq`, 0-based; `"quadriga"`: must be 0
 - **`angle_model`**, **`pol_model`** *(optional)* — See the option table
-- **`gr_eps_re`**, **`gr_eps_im`** *(optional)* — Ground permittivity from [lsp_generate](#lsp_generate); required if
+- **`gr_eps`** *(optional)* — Ground permittivity from [lsp_generate](#lsp_generate); required if
   `GR_enabled`, else ignored; `[n_link, n_freq]`
 - **`pol_variability`** *(optional)* — TR 7.6.16 polarization power variability, see the option table
 - **`random_phase`** *(optional)* — `false`: all initial phases 0

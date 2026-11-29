@@ -75,37 +75,21 @@ static inline void qd_multiply_3_complex_mat(const std::complex<dtype> *A, // n 
                                              std::complex<dtype> *X,       // m rows, p columns
                                              size_t n, size_t m, size_t o, size_t p)
 {
-    constexpr dtype zero = (dtype)0.0, one = (dtype)1.0;
+    using cx = std::complex<dtype>;
+    auto at = [](const cx *M, size_t ld, size_t i, size_t j) // M(i, j); identity for nullptr
+    { return M ? M[j * ld + i] : cx((dtype)(i == j)); };
 
-    // Calculate the output row by row
     for (size_t im = 0; im < m; ++im)
     {
-        // Initialize output to zero
         for (size_t ip = 0; ip < p; ++ip)
-            X[ip * m + im] = std::complex<dtype>(zero, zero);
-
-        // Process temporary matrix T = A^T * B column-wise
+            X[ip * m + im] = cx(0);
         for (size_t io = 0; io < o; ++io)
         {
-            // Calculate one value of the temporary matrix T
-            dtype tR = zero, tI = zero;
+            cx t(0); // T(im, io) = (A^T * B)(im, io)
             for (size_t in = 0; in < n; ++in)
-            {
-                const dtype a_real = (A == nullptr) ? (im == in ? one : zero) : A[im * n + in].real();
-                const dtype a_imag = (A == nullptr) ? zero : A[im * n + in].imag();
-                const dtype b_real = B[io * n + in].real(), b_imag = B[io * n + in].imag();
-                tR += a_real * b_real - a_imag * b_imag;
-                tI += a_real * b_imag + a_imag * b_real;
-            }
-
-            // Update all values of an entire row of the output matrix X = T * C
+                t += qd_cmul(at(A, n, in, im), B[io * n + in]);
             for (size_t ip = 0; ip < p; ++ip)
-            {
-                const dtype c_real = (C == nullptr) ? (io == ip ? one : zero) : C[ip * o + io].real();
-                const dtype c_imag = (C == nullptr) ? zero : C[ip * o + io].imag();
-                const std::complex<dtype> x = X[ip * m + im];
-                X[ip * m + im] = std::complex<dtype>(x.real() + (tR * c_real - tI * c_imag), x.imag() + (tR * c_imag + tI * c_real));
-            }
+                X[ip * m + im] += qd_cmul(t, at(C, o, io, ip));
         }
     }
 }
@@ -127,9 +111,7 @@ static inline void qd_power_mat(size_t n, size_t m,                         // M
         dtype sum = zero;
         for (size_t in = im; in < im + n; ++in)
         {
-            X[in] = zero;
-            if (A != nullptr)
-                X[in] += A[in].real() * A[in].real(), X[in] += A[in].imag() * A[in].imag();
+            X[in] = A ? std::norm(A[in]) : zero;
             sum += X[in];
         }
         if (normalize_columns)
@@ -149,50 +131,40 @@ static inline void qd_power_mat(size_t n, size_t m,                         // M
     }
 }
 
-// Combines the interpolated TX/RX antenna patterns with the polarization transfer matrix and applies the
-// propagation phase: one slice of MIMO channel coefficients (one path, all TX-RX element pairs).
-// For each link index R = 0 .. n_links-1:
-//   Jones product (all values complex, c = re + j*im):
-//     c = Vr * M_VV * Vt  +  Hr * M_HV * Vt  +  Vr * M_VH * Ht  +  Hr * M_HH * Ht
-//   with labels M_<rx><tx> (first letter: RX polarization, second: TX polarization); pM holds the 2x2 Jones
-//   matrix column-major: rows 0-1 = (V rx, V tx), 2-3 = (H rx, V tx), 4-5 = (V rx, H tx), 6-7 = (H rx, H tx).
-//   Phase rotation from the element-specific path length:
-//     phase = wave_number * fmod(p_delays[R], wavelength)
-//     p_coeff[R] = ( re*cos(phase) + im*sin(phase)) * path_amplitude
-//                  + j * (-re*sin(phase) + im*cos(phase)) * path_amplitude
+// Jones product c = Vr * (M_VV * Vt + M_VH * Ht) + Hr * (M_HV * Vt + M_HH * Ht) of one TX-RX element pair;
+// pM holds {Re_VV, Im_VV, Re_HV, Im_HV, Re_VH, Im_VH, Re_HH, Im_HH}, labels <rx><tx>
 template <typename dtype>
-static inline void qd_coeff_combine(const dtype *pVrr, const dtype *pVri, // RX V-pol pattern (real, imag), length n_links
-                             const dtype *pHrr, const dtype *pHri, // RX H-pol pattern (real, imag), length n_links
-                             const dtype *pVtr, const dtype *pVti, // TX V-pol pattern (real, imag), length n_links
-                             const dtype *pHtr, const dtype *pHti, // TX H-pol pattern (real, imag), length n_links
-                             const dtype *pM,                      // Polarization transfer matrix, 8 values broadcast over all links: {Re_VV, Im_VV, Re_HV, Im_HV, Re_VH, Im_VH, Re_HH, Im_HH}, labels <rx><tx>
-                             const dtype *p_delays,                // Per-link path lengths in [m], length n_links
-                             dtype wave_number,                    // 2*pi*f/c
-                             dtype wavelength,                     // c/f
-                             dtype path_amplitude,                 // sqrt(path_gain) scaling factor (set 0 for fake LOS path)
-                             std::complex<dtype> *p_coeff,         // Output coefficients, length n_links
-                             size_t n_links)                       // Number of TX-RX element pairs (n_tx * n_rx)
+static inline std::complex<dtype> qd_jones(std::complex<dtype> Vr, std::complex<dtype> Hr, std::complex<dtype> Vt,
+                                           std::complex<dtype> Ht, const dtype *pM)
+{
+    const std::complex<dtype> a = qd_cmul({pM[0], pM[1]}, Vt) + qd_cmul({pM[4], pM[5]}, Ht);
+    const std::complex<dtype> b = qd_cmul({pM[2], pM[3]}, Vt) + qd_cmul({pM[6], pM[7]}, Ht);
+    return qd_cmul(Vr, a) + qd_cmul(Hr, b);
+}
+
+// Coefficient of a path with length dl: c * amplitude * exp(-i * wave_number * dl), the phase taken modulo the wavelength
+template <typename dtype>
+static inline std::complex<dtype> qd_path_phase(std::complex<dtype> c, dtype dl, dtype wave_number, dtype wavelength, dtype amplitude)
+{
+    const dtype phase = wave_number * std::fmod(dl, wavelength);
+    return qd_cmul(c, std::complex<dtype>(amplitude * std::cos(phase), -amplitude * std::sin(phase)));
+}
+
+// One slice of MIMO channel coefficients (one path, all TX-RX element pairs R): the Jones product of the interpolated
+// patterns (qd_jones) times the path phase, p_coeff[R] = c * path_amplitude * exp(-j * wave_number * fmod(p_delays[R], wavelength))
+template <typename dtype>
+static inline void qd_coeff_combine(const std::complex<dtype> *pVr, const std::complex<dtype> *pHr, // RX V-pol and H-pol pattern, length n_links
+                                    const std::complex<dtype> *pVt, const std::complex<dtype> *pHt, // TX V-pol and H-pol pattern, length n_links
+                                    const dtype *pM,              // Polarization transfer matrix, 8 values (see qd_jones)
+                                    const dtype *p_delays,        // Per-link path lengths in [m], length n_links
+                                    dtype wave_number,            // 2*pi*f/c
+                                    dtype wavelength,             // c/f
+                                    dtype path_amplitude,         // sqrt(path_gain) scaling factor (set 0 for fake LOS path)
+                                    std::complex<dtype> *p_coeff, // Output coefficients, length n_links
+                                    size_t n_links)               // Number of TX-RX element pairs (n_tx * n_rx)
 {
     for (size_t R = 0; R < n_links; ++R)
-    {
-        // Jones product – real part
-        dtype re = pVrr[R] * pM[0] * pVtr[R] - pVri[R] * pM[1] * pVtr[R] - pVrr[R] * pM[1] * pVti[R] - pVri[R] * pM[0] * pVti[R];
-        re += pHrr[R] * pM[2] * pVtr[R] - pHri[R] * pM[3] * pVtr[R] - pHrr[R] * pM[3] * pVti[R] - pHri[R] * pM[2] * pVti[R];
-        re += pVrr[R] * pM[4] * pHtr[R] - pVri[R] * pM[5] * pHtr[R] - pVrr[R] * pM[5] * pHti[R] - pVri[R] * pM[4] * pHti[R];
-        re += pHrr[R] * pM[6] * pHtr[R] - pHri[R] * pM[7] * pHtr[R] - pHrr[R] * pM[7] * pHti[R] - pHri[R] * pM[6] * pHti[R];
-
-        // Jones product – imaginary part
-        dtype im = pVrr[R] * pM[1] * pVtr[R] + pVri[R] * pM[0] * pVtr[R] + pVrr[R] * pM[0] * pVti[R] - pVri[R] * pM[1] * pVti[R];
-        im += pHrr[R] * pM[3] * pVtr[R] + pHri[R] * pM[2] * pVtr[R] + pHrr[R] * pM[2] * pVti[R] - pHri[R] * pM[3] * pVti[R];
-        im += pVrr[R] * pM[5] * pHtr[R] + pVri[R] * pM[4] * pHtr[R] + pVrr[R] * pM[4] * pHti[R] - pVri[R] * pM[5] * pHti[R];
-        im += pHrr[R] * pM[7] * pHtr[R] + pHri[R] * pM[6] * pHtr[R] + pHrr[R] * pM[6] * pHti[R] - pHri[R] * pM[7] * pHti[R];
-
-        // Phase rotation from element-specific propagation delay
-        dtype phase = wave_number * std::fmod(p_delays[R], wavelength);
-        dtype cp = std::cos(phase), sp = std::sin(phase);
-
-        p_coeff[R] = std::complex<dtype>((re * cp + im * sp) * path_amplitude, (-re * sp + im * cp) * path_amplitude);
-    }
+        p_coeff[R] = qd_path_phase(qd_jones(pVr[R], pHr[R], pVt[R], pHt[R], pM), p_delays[R], wave_number, wavelength, path_amplitude);
 }
 
 // Spherical-wave geometry of get_channels_spherical and get_channels_multifreq (frequency independent)

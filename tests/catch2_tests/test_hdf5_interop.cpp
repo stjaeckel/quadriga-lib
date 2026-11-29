@@ -35,7 +35,6 @@
 
 #include "quadriga_lib.hpp"
 #include "qd_helpers_channel.hpp"
-#include "qd_test_complex.hpp"
 
 #include <hdf5.h>
 
@@ -177,8 +176,12 @@ namespace
                 if (x.size() == ns)
                     t.add_dataset(sg + "/" + name, as_float(x[s], {x[s].n_elem}));
             };
-            cube(qd_re(c.coeff), "coeff_re");
-            cube(qd_im(c.coeff), "coeff_im");
+            if (c.coeff.size() == ns) // The file holds the real and imaginary parts as two datasets
+            {
+                const arma::Cube<dtype> re = arma::real(c.coeff[s]), im = arma::imag(c.coeff[s]);
+                t.add_dataset(sg + "/coeff_re", as_float(re, {re.n_slices, re.n_cols, re.n_rows}));
+                t.add_dataset(sg + "/coeff_im", as_float(im, {im.n_slices, im.n_cols, im.n_rows}));
+            }
             cube(c.delay, "delay");
             col(c.path_gain, "path_gain");
             col(c.path_length, "path_length");
@@ -433,7 +436,7 @@ namespace
         {
             const arma::uword np = n_path[s];
             const double o = 100.0 * (double)s;
-            c.coeff.push_back(qd_cx(filled(cube(2, 3, np), o), filled(cube(2, 3, np), o + 10.0)));
+            c.coeff.push_back(arma::Cube<std::complex<dtype>>(filled(cube(2, 3, np), o), filled(cube(2, 3, np), o + 10.0)));
             c.delay.push_back(filled(s % 2 ? cube(1, 1, np) : cube(2, 3, np), o + 20.0, 1e-9));
             c.path_gain.push_back(filled(col(np), o + 30.0));
             c.path_length.push_back(filled(col(np), o + 40.0));
@@ -541,7 +544,7 @@ namespace
         quadriga_lib::channel<double> c;
         c.tx_pos = arma::vec({0.0, 0.0, value});
         c.rx_pos = arma::vec({10.0, 0.0, 1.5});
-        c.coeff = {qd_cx(arma::cube(1, 1, 1, arma::fill::value(value)), arma::cube(1, 1, 1, arma::fill::zeros))};
+        c.coeff = {arma::cx_cube(1, 1, 1, arma::fill::value(std::complex<double>(value)))};
         c.delay = {arma::cube(1, 1, 1, arma::fill::value(1e-6))};
         return c;
     }
@@ -873,7 +876,7 @@ TEST_CASE("hdf5 - files modified with the HDF5 C library are rejected or read co
         CHECK(arma::all(quadriga_lib::hdf5_read_layout(fn, &id) == arma::u32_vec({4, 1, 1, 1})));
         CHECK(arma::all(id == arma::u32_vec({1, 2, 3, 0})));
         for (unsigned s = 0; s < 3; ++s)
-            CHECK(quadriga_lib::hdf5_read_channel<double>(fn, s).coeff[0](0).real() == s + 1.0);
+            CHECK(quadriga_lib::hdf5_read_channel<double>(fn, s).coeff[0](0) == s + 1.0);
         auto c = minimal_channel(9.0);
         check_rejected({{"hdf5_write_channel", [&]()
                                  { quadriga_lib::hdf5_write_channel(fn, c, 3); }},
@@ -888,7 +891,7 @@ TEST_CASE("hdf5 - files modified with the HDF5 C library are rejected or read co
         std::remove(fn.c_str());
         quadriga_lib::hdf5_create_file(fn, 2);
         CHECK(quadriga_lib::hdf5_write_channel(fn, c, 1) == 0);
-        CHECK(quadriga_lib::hdf5_read_channel<double>(fn, 1).coeff[0](0).real() == 9.0);
+        CHECK(quadriga_lib::hdf5_read_channel<double>(fn, 1).coeff[0](0) == 9.0);
     }
     SECTION("a group added to the root of the reference file (dense root): every function is rejected")
     {
@@ -943,7 +946,7 @@ TEST_CASE("hdf5 - files modified with the HDF5 C library are rejected or read co
         // An overwrite does not read the old group: it replaces the slot, and both libraries read the result
         auto c = minimal_channel(9.0);
         CHECK(quadriga_lib::hdf5_write_channel(fn, c, 0, 0) == 1);
-        CHECK(quadriga_lib::hdf5_read_channel<double>(fn, 0, 0).coeff[0](0).real() == 9.0);
+        CHECK(quadriga_lib::hdf5_read_channel<double>(fn, 0, 0).coeff[0](0) == 9.0);
         CHECK(tree_walk(fn) > 0);
         CHECK(!link_exists(fn, "channel_1"));
         CHECK(link_exists(fn, "channel_7"));

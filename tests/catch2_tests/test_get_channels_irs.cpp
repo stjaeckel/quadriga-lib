@@ -10,7 +10,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include "quadriga_lib.hpp"
-#include "qd_test_complex.hpp"
 
 TEST_CASE("Get Channels IRS - Path loss test")
 {
@@ -39,8 +38,8 @@ TEST_CASE("Get Channels IRS - Path loss test")
     M(6, 0) = -1.0;
     M(6, 1) = -1.0;
 
-    arma::fcube coeff_re, coeff_im, delay, aod, eod, aoa, eoa;
-    arma::cx_fcube cx_coeff_re;
+    arma::cx_fcube coeff;
+    arma::fcube delay;
 
     quadriga_lib::get_channels_irs<float>(ant, ant, ant,
                                           {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
@@ -48,23 +47,16 @@ TEST_CASE("Get Channels IRS - Path loss test")
                                           {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                           fbs_pos_1, fbs_pos_1, path_gain, path_length, M,
                                           fbs_pos_2, fbs_pos_2, path_gain, path_length, M,
-                                          cx_coeff_re, delay);
-    coeff_re = qd_re(cx_coeff_re);
-    coeff_im = qd_im(cx_coeff_re);
+                                          coeff, delay);
 
-    // Phase calculation is disabled for f = 0
+    // Phase calculation is disabled for f = 0: real coefficients
     // IRS has no gain (omni)
     // Amplitude should be A = sqrt(G1) * sqrt(G2) = sqrt( G1 * G2 )
 
-    CHECK(std::abs(coeff_re.at(0, 0, 0) - 0.2f) < 1.0e-6f);
-    CHECK(std::abs(coeff_re.at(0, 0, 1) - 0.1414213562373095f) < 1.0e-6f);
-    CHECK(std::abs(coeff_re.at(0, 0, 2) - 0.1414213562373095f) < 1.0e-6f);
-    CHECK(std::abs(coeff_re.at(0, 0, 3) - 0.1f) < 1.0e-6f);
-
-    CHECK(std::abs(coeff_im.at(0, 0, 0)) < 1.0e-6f); // No phase
-    CHECK(std::abs(coeff_im.at(0, 0, 1)) < 1.0e-6f);
-    CHECK(std::abs(coeff_im.at(0, 0, 2)) < 1.0e-6f);
-    CHECK(std::abs(coeff_im.at(0, 0, 3)) < 1.0e-6f);
+    CHECK(std::abs(coeff.at(0, 0, 0) - 0.2f) < 1.0e-6f);
+    CHECK(std::abs(coeff.at(0, 0, 1) - 0.1414213562373095f) < 1.0e-6f);
+    CHECK(std::abs(coeff.at(0, 0, 2) - 0.1414213562373095f) < 1.0e-6f);
+    CHECK(std::abs(coeff.at(0, 0, 3) - 0.1f) < 1.0e-6f);
 
     // Check delays
     float C = 299792458.0;
@@ -125,8 +117,8 @@ TEST_CASE("Get Channels IRS - Minimal test")
     M(6, 0) = -1.0;
     M(6, 1) = -1.0;
 
-    arma::cube coeff_re, coeff_im, delay, aod, eod, aoa, eoa;
-    arma::cx_cube cx_coeff_re;
+    arma::cx_cube coeff;
+    arma::cube delay, aod, eod, aoa, eoa;
 
     std::vector<bool> keep = {true}; // An old mask is replaced
     quadriga_lib::get_channels_irs<double>(ant, ant, irs,
@@ -135,24 +127,17 @@ TEST_CASE("Get Channels IRS - Minimal test")
                                            {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                            fbs_pos_1, fbs_pos_1, path_gain, path_length, M,
                                            fbs_pos_2, fbs_pos_2, path_gain, path_length, M,
-                                           cx_coeff_re, delay, 0, -6.0, f0, 1, &aod, &eod, &aoa, &eoa,
+                                           coeff, delay, 0, -6.0, f0, 1, &aod, &eod, &aoa, &eoa,
                                            {}, {}, &keep);
-    coeff_re = qd_re(cx_coeff_re);
-    coeff_im = qd_im(cx_coeff_re);
 
     // First path: 0.2 path gain times 3, the in-phase sum of the 3 IRS elements (each reflects once); the other
-    // pairs are below -6 dB (measured -30.0, -13.0 and -13.2 dB)
-    arma::mat T(3, 3, arma::fill::value(0.6));
-    CHECK(arma::approx_equal(coeff_re.slice(0), T, "absdiff", 1e-3));
+    // pairs are below -6 dB (measured -30.0, -13.0 and -13.2 dB). The element offsets of lambda / 2 add a small
+    // spherical-wave phase (measured |c - 0.6| = 0.008), so the magnitude has the tight bound
+    CHECK(arma::abs(arma::abs(coeff.slice(0)) - 0.6).max() < 1e-3);
+    CHECK(arma::abs(coeff.slice(0) - 0.6).max() < 0.05);
+    CHECK(arma::abs(delay.slice(0) - 40.0 / C).max() < 1e-6);
 
-    T.zeros();
-    CHECK(arma::approx_equal(coeff_im.slice(0), T, "absdiff", 0.05));
-
-    T.fill(40.0 / C);
-    CHECK(arma::approx_equal(delay.slice(0), T, "absdiff", 1e-6));
-
-    CHECK(coeff_re.n_elem == 3 * 3);
-    CHECK(coeff_im.n_elem == 3 * 3);
+    CHECK(coeff.n_elem == 3 * 3);
     CHECK(delay.n_elem == 3 * 3);
     CHECK(aod.n_elem == 3 * 3);
     CHECK(eod.n_elem == 3 * 3);
@@ -172,12 +157,9 @@ TEST_CASE("Get Channels IRS - Minimal test")
                                            {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                            fbs_pos_1, fbs_pos_1, path_gain, path_length, M,
                                            fbs_pos_2, fbs_pos_2, path_gain, path_length, M,
-                                           cx_coeff_re, delay, 1, -6.0, f0, 1, &aod, &eod, &aoa, &eoa);
-    coeff_re = qd_re(cx_coeff_re);
-    coeff_im = qd_im(cx_coeff_re);
+                                           coeff, delay, 1, -6.0, f0, 1, &aod, &eod, &aoa, &eoa);
 
-    CHECK(coeff_re.n_elem == 0);
-    CHECK(coeff_im.n_elem == 0);
+    CHECK(coeff.n_elem == 0);
     CHECK(delay.n_elem == 0);
     CHECK(aod.n_elem == 0);
     CHECK(eod.n_elem == 0);
@@ -356,8 +338,8 @@ TEST_CASE("Get Channels IRS - Delay is the sum of both segment path lengths")
 
     arma::vec g = {1.0};
     arma::mat M = arma::vec({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0});
-    arma::cube cr, ci, dl;
-    arma::cx_cube cx_cr;
+    arma::cx_cube cc;
+    arma::cube dl;
 
     for (double extra : {0.0, 7.5})
     {
@@ -368,14 +350,10 @@ TEST_CASE("Get Channels IRS - Delay is the sum of both segment path lengths")
                                                {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                                {50.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                                f1, l1, g, pl1, M, f2, l2, g, pl2, M,
-                                               cx_cr, dl, 0, -200.0, fc, true);
-        cr = qd_re(cx_cr);
-        ci = qd_im(cx_cr);
+                                               cc, dl, 0, -200.0, fc, true);
         REQUIRE(dl.n_slices == 1);
         CHECK(std::abs(dl(0) * C - L) < 1e-6);
-        const double a = std::hypot(cr(0), ci(0));
-        CHECK(std::abs(cr(0) / a - std::cos(k * L)) < 1e-6);
-        CHECK(std::abs(ci(0) / a + std::sin(k * L)) < 1e-6);
+        CHECK(std::abs(cc(0) / std::abs(cc(0)) - std::polar(1.0, -k * L)) < 1e-6);
     }
 }
 
@@ -431,12 +409,12 @@ TEST_CASE("Get Channels IRS - A segment without paths gives empty outputs")
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     quadriga_lib::copy_element(ant, 0, {1});
     auto irs = ant;
-    irs.port_weights = arma::cx_mat(arma::mat({{1.0, 0.0}, {0.0, 1.0}}), arma::mat(2, 2, arma::fill::zeros));
+    irs.port_weights = arma::cx_mat(2, 2, arma::fill::eye);
     arma::mat fb = {5.0, 0.0, 1.0}, f0(3, 0), M = {1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}, M0(8, 0);
     fb = fb.t(), M = M.t();
     arma::vec g = {1.0}, l = {12.0}, e;
-    arma::cube cr, ci, dl, ad, ed, aa, ea;
-    arma::cx_cube cx_cr;
+    arma::cx_cube cc;
+    arma::cube dl, ad, ed, aa, ea;
     for (int seg = 1; seg <= 2; ++seg)
     {
         const bool s1 = seg == 1;
@@ -444,16 +422,11 @@ TEST_CASE("Get Channels IRS - A segment without paths gives empty outputs")
         quadriga_lib::get_channels_irs<double>(ant, ant, irs, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0}, {5, 5, 0}, {0, 0, 0},
                                                *(s1 ? &f0 : &fb), *(s1 ? &f0 : &fb), *(s1 ? &e : &g), *(s1 ? &e : &l), *(s1 ? &M0 : &M),
                                                *(s1 ? &fb : &f0), *(s1 ? &fb : &f0), *(s1 ? &g : &e), *(s1 ? &l : &e), *(s1 ? &M : &M0),
-                                               cx_cr, dl, 0, -140.0, 1e9, false, &ad, &ed, &aa, &ea, {}, {}, &keep);
-        cr = qd_re(cx_cr);
-        ci = qd_im(cx_cr);
+                                               cc, dl, 0, -140.0, 1e9, false, &ad, &ed, &aa, &ea, {}, {}, &keep);
         CHECK(keep.empty());
-        for (const arma::cube *c : {&cr, &ci, &dl, &ad, &ed, &aa, &ea})
-        {
-            CHECK(c->n_rows == 2);
-            CHECK(c->n_cols == 2);
-            CHECK(c->n_slices == 0);
-        }
+        CHECK(arma::size(cc) == arma::size(2, 2, 0));
+        for (const arma::cube *c : {&dl, &ad, &ed, &aa, &ea})
+            CHECK(arma::size(*c) == arma::size(2, 2, 0));
     }
 }
 
@@ -480,7 +453,7 @@ TEST_CASE("Get Channels IRS - outputs that alias inputs")
 {
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     auto irs = ant;
-    irs.port_weights = arma::cx_mat(arma::mat({1.0}), arma::mat({0.0}));
+    irs.port_weights = arma::cx_mat(1, 1, arma::fill::ones);
     arma::mat fb = arma::mat({5.0, 0.0, 1.0}).t(), M = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
     arma::vec g = {1.0}, l = {12.0};
     arma::cx_cube cc;
@@ -522,14 +495,12 @@ TEST_CASE("get_channels_irs - a positive tilt points down (3GPP TR 38.901)")
                      const quadriga_lib::arrayant<double> &irs, double Tt, double Rt, double It, double Rz)
     {
         const arma::mat pos_2(arma::vec{5.0, 0.0, 0.5 * Rz}); // A scatterer on the LOS of the IRS-RX segment
-        arma::cube cr, ci, dl;
-        arma::cx_cube cx_cr;
+        arma::cx_cube cc;
+        arma::cube dl;
         quadriga_lib::get_channels_irs<double>(tx, rx, irs, {0.0, 0.0, 10.0}, {0.0, Tt, 0.0}, {0.0, 0.0, Rz}, {0.0, Rt, 0.0},
                                                {10.0, 0.0, 0.0}, {0.0, It, pi}, pos_1, pos_1, gain, length, M,
-                                               pos_2, pos_2, gain, length, M, cx_cr, dl);
-        cr = qd_re(cx_cr);
-        ci = qd_im(cx_cr);
-        return arma::accu(cr % cr + ci % ci);
+                                               pos_2, pos_2, gain, length, M, cc, dl);
+        return arma::accu(arma::square(arma::abs(cc)));
     };
     CHECK(power(beam, omni, omni, q, 0.0, 0.0, -10.0) > 100.0 * power(beam, omni, omni, -q, 0.0, 0.0, -10.0));
     CHECK(power(omni, beam, omni, 0.0, -q, 0.0, -10.0) > 100.0 * power(omni, beam, omni, 0.0, q, 0.0, -10.0));
@@ -541,7 +512,7 @@ TEST_CASE("Get Channels IRS - Position and orientation shapes")
     // Positions and orientations: [3, 1] and [1, 3] give the same result; other sizes throw before any output is written
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     auto irs = ant;
-    irs.port_weights = arma::cx_mat(arma::mat({1.0}), arma::mat({0.0}));
+    irs.port_weights = arma::cx_mat(1, 1, arma::fill::ones);
     const arma::mat fb = arma::mat({5.0, 0.0, 1.0}).t(), M = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
     const arma::vec g = {1.0}, l = {0.0};
     const arma::mat col[6] = {arma::vec{0.0, 0.0, 1.0}, arma::vec{0.1, 0.2, 0.3}, arma::vec{10.0, 0.0, 1.0},
@@ -558,8 +529,7 @@ TEST_CASE("Get Channels IRS - Position and orientation shapes")
     const arma::mat row[6] = {col[0].t(), col[1].t(), col[2].t(), col[3].t(), col[4].t(), col[5].t()};
     run(col, cc, dl), run(row, cc_row, dl_row);
     CHECK(cc.n_slices == 1);
-    CHECK(arma::approx_equal(arma::real(cc), arma::real(cc_row), "absdiff", 0.0));
-    CHECK(arma::approx_equal(arma::imag(cc), arma::imag(cc_row), "absdiff", 0.0));
+    CHECK(arma::approx_equal(cc, cc_row, "absdiff", 0.0));
     CHECK(arma::approx_equal(dl, dl_row, "absdiff", 0.0));
 
     const arma::mat bad[] = {arma::mat(2, 1, arma::fill::zeros), arma::mat(4, 1, arma::fill::zeros), arma::mat(),
@@ -572,7 +542,7 @@ TEST_CASE("Get Channels IRS - Position and orientation shapes")
             arma::cx_cube c_cx = cc;
             arma::cube d = dl;
             CHECK_THROWS_WITH(run(p, c_cx, d), Catch::Matchers::ContainsSubstring("Input '" + std::string(name[k]) + "' must have 3 elements"));
-            CHECK(arma::approx_equal(arma::real(c_cx), arma::real(cc), "absdiff", 0.0));
+            CHECK(arma::approx_equal(c_cx, cc, "absdiff", 0.0));
             CHECK(arma::approx_equal(d, dl, "absdiff", 0.0));
         }
 }
@@ -583,7 +553,7 @@ TEST_CASE("Get Channels IRS - center_freq must be finite and >= 0")
     // before any output is written
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     auto irs = ant;
-    irs.port_weights = arma::cx_mat(arma::mat({1.0}), arma::mat({0.0}));
+    irs.port_weights = arma::cx_mat(1, 1, arma::fill::ones);
     const arma::mat fb = arma::mat({5.0, 0.0, 1.0}).t(), M = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
     const arma::vec g = {1.0}, l = {0.0};
     const arma::mat tx = arma::vec{0.0, 0.0, 1.0}, rx = arma::vec{10.0, 0.0, 1.0}, ip = arma::vec{5.0, 5.0, 1.0},
@@ -598,7 +568,7 @@ TEST_CASE("Get Channels IRS - center_freq must be finite and >= 0")
         arma::cx_cube c_cx = cc;
         arma::cube d = dl;
         CHECK_THROWS_WITH(run(fc, c_cx, d), "Input 'center_freq' must be finite and >= 0.");
-        CHECK(arma::approx_equal(arma::real(c_cx), arma::real(cc), "absdiff", 0.0));
+        CHECK(arma::approx_equal(c_cx, cc, "absdiff", 0.0));
         CHECK(arma::approx_equal(d, dl, "absdiff", 0.0));
     }
 }
@@ -614,19 +584,16 @@ TEST_CASE("Get Channels IRS - Empty element_pos of any shape")
     const arma::mat fb1 = arma::mat({5.0, 5.0, 7.0}).t(), fb2 = arma::mat({15.0, 5.0, 3.0}).t();
     const arma::mat M = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
     const arma::vec g = {1.0}, l = {0.0};
-    auto run = [&](const quadriga_lib::arrayant<double> &irs_1, const quadriga_lib::arrayant<double> &irs_2, arma::cube &cr, arma::cube &ci)
+    auto run = [&](const quadriga_lib::arrayant<double> &irs_1, const quadriga_lib::arrayant<double> &irs_2, arma::cx_cube &cc)
     {
-        arma::cx_cube cc;
         arma::cube dl;
         quadriga_lib::get_channels_irs<double>(ant, ant, irs_1, {0, 0, 10}, {0, 0, 0}, {20, 0, 1.5}, {0, 0, 0}, {10, 10, 5}, {0, 0, 0},
                                                fb1, fb1, g, l, M, fb2, fb2, g, l, M, cc, dl, 2, -140.0, 3.5e9, false,
                                                nullptr, nullptr, nullptr, nullptr, irs_2);
-        cr = arma::real(cc);
-        ci = arma::imag(cc);
     };
-    arma::cube cr_ref, ci_ref, cr, ci;
-    run(irs, {}, cr_ref, ci_ref);
-    REQUIRE(cr_ref.n_slices == 1);
+    arma::cx_cube c_ref, c;
+    run(irs, {}, c_ref);
+    REQUIRE(c_ref.n_slices == 1);
 
     for (int k = 0; k < 2; ++k)
     {
@@ -634,12 +601,10 @@ TEST_CASE("Get Channels IRS - Empty element_pos of any shape")
         if (k == 0) e.element_pos.set_size(0, 4);
         if (k == 1) e.element_pos.reset();
         REQUIRE(e.is_valid().empty());
-        run(e, {}, cr, ci);
-        CHECK(arma::approx_equal(cr, cr_ref, "absdiff", 0.0));
-        CHECK(arma::approx_equal(ci, ci_ref, "absdiff", 0.0));
-        run(irs, e, cr, ci);
-        CHECK(arma::approx_equal(cr, cr_ref, "absdiff", 0.0));
-        CHECK(arma::approx_equal(ci, ci_ref, "absdiff", 0.0));
+        run(e, {}, c);
+        CHECK(arma::approx_equal(c, c_ref, "absdiff", 0.0));
+        run(irs, e, c);
+        CHECK(arma::approx_equal(c, c_ref, "absdiff", 0.0));
     }
 }
 
@@ -657,28 +622,24 @@ TEST_CASE("Get Channels IRS - A second IRS array leaves the first one unchanged"
     const arma::mat fb1 = arma::mat({5.0, 5.0, 7.0}).t(), fb2 = arma::mat({15.0, 5.0, 3.0}).t();
     const arma::mat M = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
     const arma::vec g = {1.0}, l = {0.0};
-    auto run = [&](const quadriga_lib::arrayant<double> &irs_2, arma::cube &cr, arma::cube &ci)
+    auto run = [&](const quadriga_lib::arrayant<double> &irs_2, arma::cx_cube &cc)
     {
-        arma::cx_cube cc;
         arma::cube dl;
         quadriga_lib::get_channels_irs<double>(ant, ant, irs, {0, 0, 10}, {0, 0, 0}, {20, 0, 1.5}, {0, 0, 0}, {10, 10, 5}, {0, 0, 0},
                                                fb1, fb1, g, l, M, fb2, fb2, g, l, M, cc, dl, 1, -140.0, 3.5e9, false,
                                                nullptr, nullptr, nullptr, nullptr, irs_2);
-        cr = arma::real(cc);
-        ci = arma::imag(cc);
     };
-    arma::cube cr_0, ci_0, cr_1, ci_1, cr_2, ci_2;
-    run({}, cr_0, ci_0), run(irs2, cr_1, ci_1), run(irs2, cr_2, ci_2);
-    REQUIRE(cr_1.n_slices == 1);
-    CHECK(arma::approx_equal(cr_1, 0.5 * cr_0, "absdiff", 1e-14)); // Vertically polarized: e_theta scales the channel
-    CHECK(arma::approx_equal(cr_1, cr_2, "absdiff", 0.0));
-    CHECK(arma::approx_equal(ci_1, ci_2, "absdiff", 0.0));
+    arma::cx_cube c_0, c_1, c_2;
+    run({}, c_0), run(irs2, c_1), run(irs2, c_2);
+    REQUIRE(c_1.n_slices == 1);
+    CHECK(arma::approx_equal(c_1, 0.5 * c_0, "absdiff", 1e-14)); // Vertically polarized: e_theta scales the channel
+    CHECK(arma::approx_equal(c_1, c_2, "absdiff", 0.0));
     for (const auto *p : {&irs, &irs2})
     {
         const auto &c = (p == &irs) ? irs_copy : irs2_copy;
-        CHECK(arma::approx_equal(arma::real(p->e_theta), arma::real(c.e_theta), "absdiff", 0.0));
+        CHECK(arma::approx_equal(p->e_theta, c.e_theta, "absdiff", 0.0));
         CHECK(arma::approx_equal(p->element_pos, c.element_pos, "absdiff", 0.0));
-        CHECK(arma::approx_equal(arma::real(p->port_weights), arma::real(c.port_weights), "absdiff", 0.0));
+        CHECK(arma::approx_equal(p->port_weights, c.port_weights, "absdiff", 0.0));
     }
 
     // The coupling and element positions of irs_array_2 are ignored: empty or other values give the same result
@@ -687,19 +648,17 @@ TEST_CASE("Get Channels IRS - A second IRS array leaves the first one unchanged"
     irs_w.port_weights *= 3.0, irs_w.port_weights(1, 1).imag(0.5), irs_w.element_pos.fill(0.1);
     for (const auto *a : {&irs_e, &irs_w})
     {
-        arma::cube cr_e, ci_e;
-        run(*a, cr_e, ci_e);
-        CHECK(arma::approx_equal(cr_e, cr_1, "absdiff", 0.0));
-        CHECK(arma::approx_equal(ci_e, ci_1, "absdiff", 0.0));
+        arma::cx_cube c_e;
+        run(*a, c_e);
+        CHECK(arma::approx_equal(c_e, c_1, "absdiff", 0.0));
     }
 
     // The same second IRS on a 5 degree grid
     auto irs3 = quadriga_lib::generate_antenna<double>("ula", 5.0, 3.5e9, {}, {1, 4}, {0.5});
     irs3.e_theta *= 0.5, irs3.port_weights = irs.port_weights, irs3.element_pos = irs.element_pos;
-    arma::cube cr_3, ci_3;
-    REQUIRE_NOTHROW(run(irs3, cr_3, ci_3));
-    CHECK(arma::approx_equal(cr_3, cr_1, "absdiff", 1e-6));
-    CHECK(arma::approx_equal(ci_3, ci_1, "absdiff", 1e-6));
+    arma::cx_cube c_3;
+    REQUIRE_NOTHROW(run(irs3, c_3));
+    CHECK(arma::approx_equal(c_3, c_1, "absdiff", 1e-6));
 }
 
 TEST_CASE("Get Channels IRS - Each element reflects once")
@@ -723,24 +682,17 @@ TEST_CASE("Get Channels IRS - Each element reflects once")
     const arma::mat M1 = {{1.0, 0.2}, {0.0, 0.1}, {0.1, 0.3}, {0.0, 0.0}, {0.0, -0.2}, {0.1, 0.0}, {-1.0, 0.8}, {0.0, 0.2}};
     const arma::mat M2 = {{0.9, 0.5}, {0.1, 0.0}, {0.0, 0.2}, {0.2, 0.1}, {0.3, 0.0}, {0.0, -0.1}, {-0.7, 1.0}, {0.1, 0.0}};
 
-    arma::cube a_re, a_im, a_dl, a_az, a_el, b_re, b_im, b_dl, b_az, b_el;
-    arma::cx_cube cx_b_re;
-    arma::cx_cube cx_a_re;
-    quadriga_lib::get_channels_spherical<double>(tx, ide, tp, to, ip, io, f1, f1, g1, l, M1, cx_a_re, a_dl, fc, true, false, &a_az, &a_el);
-    a_re = qd_re(cx_a_re);
-    a_im = qd_im(cx_a_re);
-    quadriga_lib::get_channels_spherical<double>(ide, rx, ip, io, rp, ro, f2, f2, g2, l, M2, cx_b_re, b_dl, fc, true, false,
+    arma::cx_cube A, B;
+    arma::cube a_dl, a_az, a_el, b_dl, b_az, b_el;
+    quadriga_lib::get_channels_spherical<double>(tx, ide, tp, to, ip, io, f1, f1, g1, l, M1, A, a_dl, fc, true, false, &a_az, &a_el);
+    quadriga_lib::get_channels_spherical<double>(ide, rx, ip, io, rp, ro, f2, f2, g2, l, M2, B, b_dl, fc, true, false,
                                                  nullptr, nullptr, &b_az, &b_el);
-    b_re = qd_re(cx_b_re);
-    b_im = qd_im(cx_b_re);
 
-    arma::cube cr, ci, dl, aod, eod, aoa, eoa;
-    arma::cx_cube cx_cr;
+    arma::cx_cube cc;
+    arma::cube dl, aod, eod, aoa, eoa;
     quadriga_lib::get_channels_irs<double>(tx, rx, irs, tp, to, rp, ro, ip, io, f1, f1, g1, l, M1, f2, f2, g2, l, M2,
-                                           cx_cr, dl, 0, -300.0, fc, true, &aod, &eod, &aoa, &eoa);
-    cr = qd_re(cx_cr);
-    ci = qd_im(cx_cr);
-    REQUIRE(cr.n_slices == 4);
+                                           cc, dl, 0, -300.0, fc, true, &aod, &eod, &aoa, &eoa);
+    REQUIRE(cc.n_slices == 4);
 
     // Reference by explicit loops (the test binary links no BLAS)
     arma::vec p(4);
@@ -762,12 +714,12 @@ TEST_CASE("Get Channels IRS - Each element reflects once")
                     double d = 0.0, v1[3] = {0.0, 0.0, 0.0}, v2[3] = {0.0, 0.0, 0.0};
                     for (arma::uword k = 0; k < n_irs; ++k)
                     {
-                        h += std::complex<double>(b_re(r, k, i2), b_im(r, k, i2)) * w(k) * std::complex<double>(a_re(k, t, i1), a_im(k, t, i1));
+                        h += B(r, k, i2) * w(k) * A(k, t, i1);
                         d += p(k) * (a_dl(k, t, i1) + b_dl(r, k, i2));
                         dir(a_az(k, t, i1), a_el(k, t, i1), p(k), v1), dir(b_az(r, k, i2), b_el(r, k, i2), p(k), v2);
                     }
                     h_max = std::max(h_max, std::abs(h));
-                    h_err = std::max(h_err, std::abs(std::complex<double>(cr(r, t, s), ci(r, t, s)) - h));
+                    h_err = std::max(h_err, std::abs(cc(r, t, s) - h));
                     d_err = std::max(d_err, std::abs(dl(r, t, s) - d));
                     const double ang[4] = {std::atan2(v1[1], v1[0]), std::atan2(v1[2], std::hypot(v1[0], v1[1])),
                                            std::atan2(v2[1], v2[0]), std::atan2(v2[2], std::hypot(v2[0], v2[1]))};
@@ -783,16 +735,14 @@ TEST_CASE("Get Channels IRS - Each element reflects once")
     // One element: the weight phase appears once (30 degree, not 60), at f = 0 without the delay phase
     auto omni = quadriga_lib::generate_antenna<double>("omni", 10.0);
     auto one = omni;
-    one.port_weights = arma::cx_mat(arma::mat({std::cos(arma::datum::pi / 6.0)}), arma::mat({std::sin(arma::datum::pi / 6.0)}));
+    one.port_weights = arma::cx_mat(1, 1, arma::fill::value(std::polar(1.0, arma::datum::pi / 6.0)));
     const arma::mat fs1 = arma::mat({10.0, 0.0, 1.0}).t(), fs2 = arma::mat({30.0, 0.0, 1.0}).t();
     const arma::mat MS = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
     const arma::vec gs = {1.0}, ls = {0.0};
     quadriga_lib::get_channels_irs<double>(omni, omni, one, {0, 0, 1}, {0, 0, 0}, {40, 0, 1}, {0, 0, 0}, {20, 0, 1}, {0, 0, 0},
-                                           fs1, fs1, gs, ls, MS, fs2, fs2, gs, ls, MS, cx_cr, dl);
-    cr = qd_re(cx_cr);
-    ci = qd_im(cx_cr);
-    REQUIRE(cr.n_elem == 1);
-    CHECK(std::abs(std::atan2(ci(0), cr(0)) - arma::datum::pi / 6.0) < 1e-12);
+                                           fs1, fs1, gs, ls, MS, fs2, fs2, gs, ls, MS, cc, dl);
+    REQUIRE(cc.n_elem == 1);
+    CHECK(std::abs(std::arg(cc(0)) - arma::datum::pi / 6.0) < 1e-12);
 }
 
 TEST_CASE("Get Channels IRS - AVX2 in both segments agrees with GENERIC, auto is GENERIC")
@@ -826,14 +776,11 @@ TEST_CASE("Get Channels IRS - AVX2 in both segments agrees with GENERIC, auto is
                                                f1, f1, g1, l1, M1, f2, f2, g2, l2, M2, cc[k], dl[k], 0, -200.0,
                                                3e9, false, nullptr, nullptr, nullptr, nullptr, {}, {}, nullptr, k);
     }
-    const arma::cube cr[3] = {arma::real(cc[0]), arma::real(cc[1]), arma::real(cc[2])};
-    const arma::cube ci[3] = {arma::imag(cc[0]), arma::imag(cc[1]), arma::imag(cc[2])};
-    REQUIRE(cr[1].n_slices == 12);
-    CHECK((arma::approx_equal(cr[0], cr[1], "absdiff", 0.0) && arma::approx_equal(ci[0], ci[1], "absdiff", 0.0)));
+    REQUIRE(cc[1].n_slices == 12);
+    CHECK(arma::approx_equal(cc[0], cc[1], "absdiff", 0.0));
     if (avx2)
     {
-        const double amax = arma::sqrt(arma::square(cr[1]) + arma::square(ci[1])).max();
-        CHECK(arma::sqrt(arma::square(cr[2] - cr[1]) + arma::square(ci[2] - ci[1])).max() < 1e-5 * amax);
+        CHECK(arma::abs(cc[2] - cc[1]).max() < 1e-5 * arma::abs(cc[1]).max());
         CHECK(arma::approx_equal(dl[2], dl[1], "absdiff", 1e-12));
     }
     CHECK_THROWS_AS(quadriga_lib::get_channels_irs<double>(tx, rx, irs, {0, 0, 1}, {0, 0, 0}, {40, 0, 1}, {0, 0, 0}, {20, 0, 1}, {0, 0, 0},

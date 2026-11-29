@@ -437,16 +437,16 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<std::complex<dt
     // Working buffers (allocated once, reused across iterations)
     arma::dvec theta(n_carrier_u);       // delay-phase angles, double for range reduction
     arma::fvec s_dl, c_dl;               // sincos output, single precision
-    std::vector<dtype> slerp_A, slerp_B;          // SLERP gather: left and right bracket, interleaved complex
-    std::vector<float> X_buf(2 * n_carrier);      // SLERP output, interleaved complex, single precision
+    std::vector<std::complex<dtype>> slerp_A, slerp_B; // SLERP gather: left and right bracket
+    std::vector<std::complex<float>> X(n_carrier);     // SLERP output, single precision
     if (n_freq > 1)
-        slerp_A.resize(2 * n_carrier), slerp_B.resize(2 * n_carrier);
+        slerp_A.resize(n_carrier), slerp_B.resize(n_carrier);
 
     // Envelope samples for one (antenna, path) pair across input frequencies
-    std::vector<double> env_re(n_freq), env_im(n_freq);
+    std::vector<std::complex<double>> env(n_freq);
 
     // Accumulators for all antenna pairs, flat layout [i_ant * n_carrier + k], double precision
-    std::vector<double> Hr(n_ant * n_carrier, 0.0), Hi(n_ant * n_carrier, 0.0);
+    std::vector<std::complex<double>> H(n_ant * n_carrier, 0.0);
 
     for (size_t i_path = 0; i_path < n_path; ++i_path)
     {
@@ -485,44 +485,21 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<std::complex<dt
             // by multiplying with exp(+j*2*pi*freq[f]*delay) to recover the slowly-varying envelope
             for (size_t f = 0; f < n_freq; ++f)
             {
-                double re = (double)p_c[f][idx].real();
-                double im = (double)p_c[f][idx].imag();
-
+                env[f] = std::complex<double>(p_c[f][idx]);
                 if (remove_delay_phase)
-                {
-                    double undo_phase = undo_phasor[f] * dl; // +2*pi*freq[f]*delay
-                    double c_undo = std::cos(undo_phase);
-                    double s_undo = std::sin(undo_phase);
-                    double re_env = re * c_undo - im * s_undo;
-                    double im_env = re * s_undo + im * c_undo;
-                    re = re_env;
-                    im = im_env;
-                }
-
-                env_re[f] = re;
-                env_im[f] = im;
+                    env[f] = qd_cmul(env[f], std::polar(1.0, undo_phasor[f] * dl)); // +2*pi*freq[f]*delay
             }
 
             // --- SLERP interpolation across output carriers ---
-            float *pX = X_buf.data();
-            if (n_freq == 1)
-            {
-                // No interpolation: broadcast the single envelope sample
-                for (size_t k = 0; k < n_carrier; ++k)
-                    pX[2 * k] = (float)env_re[0], pX[2 * k + 1] = (float)env_im[0];
-            }
+            float *pX = (float *)X.data();
+            if (n_freq == 1) // No interpolation: broadcast the single envelope sample
+                std::fill(X.begin(), X.end(), std::complex<float>(env[0]));
             else
             {
                 // Gather SLERP bracket inputs from envelope via the segment table
-                dtype *pA = slerp_A.data(), *pB = slerp_B.data();
                 for (size_t k = 0; k < n_carrier; ++k)
-                {
-                    const size_t s = seg[k];
-                    pA[2 * k] = (dtype)env_re[s];
-                    pA[2 * k + 1] = (dtype)env_im[s];
-                    pB[2 * k] = (dtype)env_re[s + 1];
-                    pB[2 * k + 1] = (dtype)env_im[s + 1];
-                }
+                    slerp_A[k] = std::complex<dtype>(env[seg[k]]), slerp_B[k] = std::complex<dtype>(env[seg[k] + 1]);
+                const dtype *pA = (const dtype *)slerp_A.data(), *pB = (const dtype *)slerp_B.data();
 #if BUILD_WITH_AVX2
                 if (use_kernel == 2)
                     qd_SLERP_AVX2(pA, pB, w_vec.memptr(), pX, n_carrier);
@@ -534,29 +511,18 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<std::complex<dt
             // --- Accumulate: interpolated envelope * exp(-j*2*pi*freq_new*delay) ---
             // Cast float products to double before accumulating to preserve summation precision
             const float *pC = c_dl.memptr(), *pS = s_dl.memptr();
-            double *pHr = &Hr[i_ant * n_carrier];
-            double *pHi = &Hi[i_ant * n_carrier];
-
+            std::complex<double> *pH = &H[i_ant * n_carrier];
             for (size_t k = 0; k < n_carrier; ++k)
-            {
-                const double xr = (double)pX[2 * k], xi = (double)pX[2 * k + 1];
-                const double cd = (double)pC[k], sd = (double)pS[k];
-                pHr[k] += xr * cd - xi * sd;
-                pHi[k] += xr * sd + xi * cd;
-            }
+                pH[k] += qd_cmul(std::complex<double>(X[k]), std::complex<double>(pC[k], pS[k]));
         }
     }
 
     // --- Write output for all antenna pairs ---
     for (size_t i_ant = 0; i_ant < n_ant; ++i_ant)
     {
-        const double *pHr = &Hr[i_ant * n_carrier];
-        const double *pHi = &Hi[i_ant * n_carrier];
+        const std::complex<double> *pH = &H[i_ant * n_carrier];
         for (size_t k = 0; k < n_carrier; ++k)
-        {
-            size_t o = k * n_ant + i_ant; // Column-major index [n_rx, n_tx, n_carrier]
-            p_hmat[o] = {(dtype)pHr[k], (dtype)pHi[k]};
-        }
+            p_hmat[k * n_ant + i_ant] = std::complex<dtype>(pH[k]); // Column-major index [n_rx, n_tx, n_carrier]
     }
 }
 

@@ -44,8 +44,7 @@ void quadriga_lib::gbsm_rays_from_paths(
     const std::string &method = "quadriga",
     const arma::u32_vec &path_type = arma::u32_vec(),
     const arma::u32_vec &tap = arma::u32_vec(),
-    const double_list &gr_eps_re = {},
-    const double_list &gr_eps_im = {});
+    const arma::cx_vec &gr_eps = arma::cx_vec());
 ```
 
 ## Inputs:
@@ -58,8 +57,8 @@ void quadriga_lib::gbsm_rays_from_paths(
 - **`method`** *(optional)* — Value of `rays.method`; sets the GR power law and the default mobility
 - **`path_type`** *(optional)* — Path type, 0 = LOS, 1 = GR, 2 = NLOS, at most one LOS and one GR; `[n_path]`
 - **`tap`** *(optional)* — Tap index; omitted: LOS 0, GR 3, the others 6, 9, ... in path order; `[n_path]`
-- **`gr_eps_re`**, **`gr_eps_im`** *(optional)* — Ground permittivity, given together; needed only where a GR ray is
-  recomputed, i.e. in the mobility `drift` at moved ends; `[n_freq]`
+- **`gr_eps`** *(optional)* — Ground permittivity, used as `conj(gr_eps)`, e.g. `{{5.0, 0.3}}`; needed only where a GR
+  ray is recomputed, i.e. in the mobility `drift` at moved ends; `[n_freq]`
 
 ## Output:
 - **`rays`** — Ray data with `n_ray = n_path`, see [[gbsm_rays]]; use with `link_gain_dB = 0` and without `kf_ratio`
@@ -83,11 +82,9 @@ void quadriga_lib::gbsm_rays_from_paths(const double_list &center_freq_in,
                                         const std::string &method,
                                         const arma::u32_vec &path_type,
                                         const arma::u32_vec &tap,
-                                        const double_list &gr_eps_re_in,
-                                        const double_list &gr_eps_im_in)
+                                        const arma::cx_vec &gr_eps_in)
 {
-    const arma::vec &gr_eps_re = gr_eps_re_in.vec();
-    const arma::vec &gr_eps_im = gr_eps_im_in.vec();
+    const arma::cx_vec gr_eps = gr_eps_in; // Copy: the input may be rays.gr_eps
     const arma::vec &center_freq = center_freq_in.vec();
     const arma::uword n_freq = center_freq.n_elem, n_path = fbs_pos.n_cols;
     qd_gbsm_check_fc(center_freq);
@@ -136,16 +133,10 @@ void quadriga_lib::gbsm_rays_from_paths(const double_list &center_freq_in,
     }
     if (!tap.empty() && tap.n_elem != n_path)
         throw std::invalid_argument("Input 'tap' must have n_path elements.");
-    if (gr_eps_re.empty() != gr_eps_im.empty())
-        throw std::invalid_argument("Inputs 'gr_eps_re' and 'gr_eps_im' must both be given or both be omitted.");
-    if (!gr_eps_re.empty())
-    {
-        if (gr_eps_re.n_elem != n_freq || gr_eps_im.n_elem != n_freq)
-            throw std::invalid_argument("Inputs 'gr_eps_re' and 'gr_eps_im' must have n_freq elements.");
-        if (!gr_eps_re.is_finite() || !gr_eps_im.is_finite() || arma::any(gr_eps_re < 1.0) ||
-            arma::any(gr_eps_im < 0.0))
-            throw std::invalid_argument("Ground permittivity needs 'gr_eps_re' >= 1 and 'gr_eps_im' >= 0.");
-    }
+    if (!gr_eps.empty() && gr_eps.n_elem != n_freq)
+        throw std::invalid_argument("Input 'gr_eps' must have n_freq elements.");
+    if (!qd_gbsm_gr_eps_ok(gr_eps))
+        throw std::invalid_argument("Ground permittivity 'gr_eps' must be finite, with real part >= 1 and imaginary part >= 0.");
     // 1 mm: float32 keeps z = 0 of a GR point for any x, y offset; a larger z means coordinates shifted in z
     for (arma::uword p = 0; p < n_path; ++p)
         if (type(p) == 1 && std::abs(lbs_pos(2, p)) > 1.0e-3)
@@ -155,11 +146,11 @@ void quadriga_lib::gbsm_rays_from_paths(const double_list &center_freq_in,
     auto check = [&](const auto &m)
     {
         qd_check_alias(&m, "rays", &center_freq, &tx_pos, &rx_pos, &fbs_pos, &lbs_pos, &path_gain, &path_length, &polmat,
-                       &path_type, &tap, &gr_eps_re, &gr_eps_im);
+                       &path_type, &tap);
     };
     check(rays.tx_pos), check(rays.rx_pos), check(rays.center_freq), check(rays.delay), check(rays.power);
     check(rays.aod), check(rays.eod), check(rays.aoa), check(rays.eoa), check(rays.polmat), check(rays.path_type);
-    check(rays.tap), check(rays.gr_eps_re), check(rays.gr_eps_im), check(rays.fbs_pos), check(rays.lbs_pos);
+    check(rays.tap), check(rays.fbs_pos), check(rays.lbs_pos);
     check(rays.fallback);
 
     rays.delay.set_size(n_path), rays.aod.set_size(n_path), rays.eod.set_size(n_path);
@@ -190,15 +181,10 @@ void quadriga_lib::gbsm_rays_from_paths(const double_list &center_freq_in,
         for (arma::uword p = 0; p < n_path; ++p)
             rays.tap(p) = (type(p) == 0) ? 0 : (type(p) == 1) ? 3 : 3 * slot++;
     }
-    if (!gr_eps_re.empty())
-        rays.gr_eps_re = gr_eps_re, rays.gr_eps_im = gr_eps_im;
-    else
-    {
-        if (!rays.gr_eps_re.empty())
-            rays.gr_eps_re.reset();
-        if (!rays.gr_eps_im.empty())
-            rays.gr_eps_im.reset();
-    }
+    if (!gr_eps.empty())
+        rays.gr_eps = gr_eps;
+    else if (!rays.gr_eps.empty())
+        rays.gr_eps.reset();
     if (!rays.fallback.empty())
         rays.fallback.reset();
 }

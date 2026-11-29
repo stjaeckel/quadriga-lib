@@ -30,7 +30,6 @@
 
 #include "quadriga_lib.hpp"
 #include "qd_test_diag.hpp"
-#include "qd_test_complex.hpp"
 
 #include <algorithm>
 #include <array>
@@ -90,7 +89,8 @@ namespace
     template <typename dtype>
     struct qd_result
     {
-        arma::Mat<dtype> V_re, V_im, H_re, H_im, dist, az_loc, el_loc, gamma;
+        arma::Mat<std::complex<dtype>> V, H;
+        arma::Mat<dtype> dist, az_loc, el_loc, gamma;
     };
 
     // Calls with all outputs; the optional inputs take {} (dtype is deduced from ant)
@@ -105,24 +105,21 @@ namespace
                          const arma::Mat<typename qd_same<dtype>::type> &element_pos, int kernel)
     {
         qd_result<dtype> r;
-        arma::Mat<std::complex<dtype>> V, H;
-        quadriga_lib::interpolate_pattern<dtype>(ant, az, el, V, H, i_element, orientation, element_pos,
+        quadriga_lib::interpolate_pattern<dtype>(ant, az, el, r.V, r.H, i_element, orientation, element_pos,
                                                   &r.dist, &r.az_loc, &r.el_loc, &r.gamma, kernel);
-        r.V_re = qd_re(V), r.V_im = qd_im(V), r.H_re = qd_re(H), r.H_im = qd_im(H);
         return r;
     }
 
-    template <typename dtype>
-    bool identical(const arma::Mat<dtype> &a, const arma::Mat<dtype> &b)
+    template <typename eT>
+    bool identical(const arma::Mat<eT> &a, const arma::Mat<eT> &b)
     {
-        return arma::size(a) == arma::size(b) && std::memcmp(a.memptr(), b.memptr(), a.n_elem * sizeof(dtype)) == 0;
+        return arma::size(a) == arma::size(b) && std::memcmp(a.memptr(), b.memptr(), a.n_elem * sizeof(eT)) == 0;
     }
 
     template <typename dtype>
     bool identical(const qd_result<dtype> &a, const qd_result<dtype> &b)
     {
-        return identical(a.V_re, b.V_re) && identical(a.V_im, b.V_im) && identical(a.H_re, b.H_re) &&
-               identical(a.H_im, b.H_im) && identical(a.dist, b.dist) && identical(a.az_loc, b.az_loc) &&
+        return identical(a.V, b.V) && identical(a.H, b.H) && identical(a.dist, b.dist) && identical(a.az_loc, b.az_loc) &&
                identical(a.el_loc, b.el_loc) && identical(a.gamma, b.gamma);
     }
 
@@ -146,8 +143,8 @@ namespace
         const cxd V[2] = {VA, VB}, H[2] = {HA, HB};
         for (arma::uword i = 0; i < 2; ++i)
         {
-            ant.e_theta(i) = std::complex<dtype>((dtype)V[i].real(), (dtype)V[i].imag());
-            ant.e_phi(i) = std::complex<dtype>((dtype)H[i].real(), (dtype)H[i].imag());
+            ant.e_theta(i) = std::complex<dtype>(V[i]);
+            ant.e_phi(i) = std::complex<dtype>(H[i]);
         }
         ant.azimuth_grid = along_elevation ? arma::Col<dtype>({(dtype)0.0}) : arma::Col<dtype>({(dtype)0.0, (dtype)pi});
         ant.elevation_grid = along_elevation ? arma::Col<dtype>({(dtype)0.0, (dtype)(0.5 * pi)}) : arma::Col<dtype>({(dtype)0.0});
@@ -199,8 +196,8 @@ namespace
                 {
                     const double az = (double)ant.azimuth_grid(ia), el = (double)ant.elevation_grid(ie);
                     const cxd V = smooth_eval(smooth_V[e], az, el), H = smooth_eval(smooth_H[e], az, el);
-                    ant.e_theta(ie, ia, e) = std::complex<dtype>((dtype)V.real(), (dtype)V.imag());
-                    ant.e_phi(ie, ia, e) = std::complex<dtype>((dtype)H.real(), (dtype)H.imag());
+                    ant.e_theta(ie, ia, e) = std::complex<dtype>(V);
+                    ant.e_phi(ie, ia, e) = std::complex<dtype>(H);
                 }
         ant.element_pos = {{0.1, 0.0, 0.2}, {-0.2, 0.3, 0.1}, {0.05, -0.1, 0.4}};
         return ant;
@@ -256,15 +253,14 @@ namespace
     template <typename dtype>
     qd_dev deviation(const qd_result<dtype> &r, const std::vector<qd_expect> &x, arma::uword n_out, arma::uword n_ang)
     {
-        REQUIRE(r.V_re.n_rows == n_out);
-        REQUIRE(r.V_re.n_cols == n_ang);
+        REQUIRE(r.V.n_rows == n_out);
+        REQUIRE(r.V.n_cols == n_ang);
         REQUIRE(r.gamma.n_rows == n_out);
         REQUIRE(r.gamma.n_cols == n_ang);
         qd_dev d;
         for (arma::uword i = 0; i < n_out * n_ang; ++i)
         {
-            const cxd V((double)r.V_re(i), (double)r.V_im(i)), H((double)r.H_re(i), (double)r.H_im(i));
-            d.field = std::max(d.field, std::max(std::abs(V - x[i].V), std::abs(H - x[i].H)));
+            d.field = std::max({d.field, std::abs(cxd(r.V(i)) - x[i].V), std::abs(cxd(r.H(i)) - x[i].H)});
             d.az = std::max(d.az, std::abs(wrap((double)r.az_loc(i) - x[i].az_loc)));
             d.el = std::max(d.el, std::abs((double)r.el_loc(i) - x[i].el_loc));
             d.gamma = std::max(d.gamma, std::abs(wrap((double)r.gamma(i) - x[i].gamma)));
@@ -332,24 +328,22 @@ namespace
         return b;
     }
 
-    // Largest magnitude M and largest slope S (per rad, from neighbouring samples) of the four pattern components
+    // Largest magnitude M and largest slope S (per rad, from neighbouring samples) of the two pattern components
     template <typename dtype>
     void pattern_scale(const quadriga_lib::arrayant<dtype> &ant, double &M, double &S)
     {
         M = 0.0, S = 0.0;
-        const arma::Cube<dtype> parts[4] = {arma::real(ant.e_theta), arma::imag(ant.e_theta), arma::real(ant.e_phi), arma::imag(ant.e_phi)};
-        const arma::Cube<dtype> *P[4] = {&parts[0], &parts[1], &parts[2], &parts[3]};
-        for (const auto *p : P)
+        for (const auto *p : {&ant.e_theta, &ant.e_phi})
             for (arma::uword s = 0; s < p->n_slices; ++s)
                 for (arma::uword c = 0; c < p->n_cols; ++c)
                     for (arma::uword r = 0; r < p->n_rows; ++r)
                     {
-                        const double v = (double)(*p)(r, c, s);
+                        const cxd v = (*p)(r, c, s);
                         M = std::max(M, std::abs(v));
                         if (r > 0)
-                            S = std::max(S, std::abs(v - (double)(*p)(r - 1, c, s)) / (double)(ant.elevation_grid(r) - ant.elevation_grid(r - 1)));
+                            S = std::max(S, std::abs(v - cxd((*p)(r - 1, c, s))) / (double)(ant.elevation_grid(r) - ant.elevation_grid(r - 1)));
                         if (c > 0)
-                            S = std::max(S, std::abs(v - (double)(*p)(r, c - 1, s)) / (double)(ant.azimuth_grid(c) - ant.azimuth_grid(c - 1)));
+                            S = std::max(S, std::abs(v - cxd((*p)(r, c - 1, s))) / (double)(ant.azimuth_grid(c) - ant.azimuth_grid(c - 1)));
                     }
     }
 
@@ -364,14 +358,13 @@ namespace
     {
         const double eps = 4.0 * (double)std::numeric_limits<float>::epsilon();
         double q_field = 0.0, q_angle = 0.0, q_dist = 0.0, d_field = 0.0, d_angle = 0.0, d_dist = 0.0;
-        REQUIRE(arma::size(a.V_re) == arma::size(ref.V_re));
-        CHECK(arma::abs(ref.V_re).max() > 0.1); // Not a trivial (zero) result
-        for (arma::uword i = 0; i < ref.V_re.n_elem; ++i)
+        REQUIRE(arma::size(a.V) == arma::size(ref.V));
+        CHECK(arma::abs(ref.V).max() > 0.1); // Not a trivial (zero) result
+        for (arma::uword i = 0; i < ref.V.n_elem; ++i)
         {
             const double cond = 1.0 + 1.0 / std::max(std::cos(ref.el_loc(i)), 1e-12);
             const double tf = eps * (M + pi * S) * cond, ta = eps * pi * cond, td = eps * pos_max * (1.0 + pi * cond);
-            const double df = std::max({std::abs((double)a.V_re(i) - ref.V_re(i)), std::abs((double)a.V_im(i) - ref.V_im(i)),
-                                        std::abs((double)a.H_re(i) - ref.H_re(i)), std::abs((double)a.H_im(i) - ref.H_im(i))});
+            const double df = std::max(std::abs(cxd(a.V(i)) - ref.V(i)), std::abs(cxd(a.H(i)) - ref.H(i)));
             const double da = std::max({std::abs(wrap((double)a.az_loc(i) - ref.az_loc(i))),
                                         std::abs((double)a.el_loc(i) - ref.el_loc(i)),
                                         std::abs(wrap((double)a.gamma(i) - ref.gamma(i)))});
@@ -661,7 +654,7 @@ TEST_CASE("interpolate_pattern - element positions: given, from the arrayant, or
             ant_no_pos.element_pos.reset();
             r = run(ant_no_pos, az, el, i_element, {}, {}, kernel);
             CHECK(arma::all(arma::vectorise(r.dist) == (dtype)0.0));
-            CHECK(identical(r.V_re, run(ant, az, el, i_element, {}, {}, kernel).V_re));
+            CHECK(identical(r.V, run(ant, az, el, i_element, {}, {}, kernel).V));
         }
     };
     check(0.0f);
@@ -708,45 +701,24 @@ TEST_CASE("interpolate_pattern - optional outputs alone and together give the sa
     {
         INFO("kernel " << kernel);
         const auto all = run(ant, az, el, {}, ori, {}, kernel);
-        CHECK(arma::abs(all.V_re).max() > 0.1); // Not a trivial (zero) result
+        CHECK(arma::abs(all.V).max() > 0.1); // Not a trivial (zero) result
         CHECK(arma::abs(all.gamma).max() > 0.01);
 
-        arma::mat V_re, V_im, H_re, H_im, x;
-        arma::cx_mat cx_H_re;
-        arma::cx_mat cx_V_re;
-        quadriga_lib::interpolate_pattern<double>(ant, az, el, cx_V_re, cx_H_re, {}, ori, {},
+        arma::mat x;
+        arma::cx_mat V, H;
+        quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H, {}, ori, {},
                                            nullptr, nullptr, nullptr, nullptr, kernel);
-        V_re = qd_re(cx_V_re);
-        V_im = qd_im(cx_V_re);
-        H_re = qd_re(cx_H_re);
-        H_im = qd_im(cx_H_re);
-        CHECK((identical(V_re, all.V_re) && identical(V_im, all.V_im) && identical(H_re, all.H_re) && identical(H_im, all.H_im)));
+        CHECK((identical(V, all.V) && identical(H, all.H)));
 
-        quadriga_lib::interpolate_pattern<double>(ant, az, el, cx_V_re, cx_H_re, {}, ori, {}, &x, nullptr, nullptr, nullptr, kernel);
-        V_re = qd_re(cx_V_re);
-        V_im = qd_im(cx_V_re);
-        H_re = qd_re(cx_H_re);
-        H_im = qd_im(cx_H_re);
+        quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H, {}, ori, {}, &x, nullptr, nullptr, nullptr, kernel);
         CHECK(identical(x, all.dist));
-        quadriga_lib::interpolate_pattern<double>(ant, az, el, cx_V_re, cx_H_re, {}, ori, {}, nullptr, &x, nullptr, nullptr, kernel);
-        V_re = qd_re(cx_V_re);
-        V_im = qd_im(cx_V_re);
-        H_re = qd_re(cx_H_re);
-        H_im = qd_im(cx_H_re);
+        quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H, {}, ori, {}, nullptr, &x, nullptr, nullptr, kernel);
         CHECK(identical(x, all.az_loc));
-        quadriga_lib::interpolate_pattern<double>(ant, az, el, cx_V_re, cx_H_re, {}, ori, {}, nullptr, nullptr, &x, nullptr, kernel);
-        V_re = qd_re(cx_V_re);
-        V_im = qd_im(cx_V_re);
-        H_re = qd_re(cx_H_re);
-        H_im = qd_im(cx_H_re);
+        quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H, {}, ori, {}, nullptr, nullptr, &x, nullptr, kernel);
         CHECK(identical(x, all.el_loc));
-        quadriga_lib::interpolate_pattern<double>(ant, az, el, cx_V_re, cx_H_re, {}, ori, {}, nullptr, nullptr, nullptr, &x, kernel);
-        V_re = qd_re(cx_V_re);
-        V_im = qd_im(cx_V_re);
-        H_re = qd_re(cx_H_re);
-        H_im = qd_im(cx_H_re);
+        quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H, {}, ori, {}, nullptr, nullptr, nullptr, &x, kernel);
         CHECK(identical(x, all.gamma));
-        CHECK((identical(V_re, all.V_re) && identical(H_im, all.H_im)));
+        CHECK((identical(V, all.V) && identical(H, all.H)));
     }
 }
 
@@ -760,11 +732,11 @@ TEST_CASE("interpolate_pattern - pre-sized outputs are written in place, others 
     {
         INFO("kernel " << kernel);
         const auto ref = run(ant, az, el, {}, {}, {}, kernel);
-        CHECK(arma::abs(ref.V_re).max() > 0.1); // Not a trivial (zero) result
+        CHECK(arma::abs(ref.V).max() > 0.1); // Not a trivial (zero) result
 
         // Correct size, stale content: written in place and completely
         qd_result<double> r;
-        arma::cx_mat V, H;
+        arma::cx_mat &V = r.V, &H = r.H;
         const std::complex<double> cx_nan(nan, nan);
         std::vector<arma::mat *> outs = {&r.dist, &r.az_loc, &r.el_loc, &r.gamma};
         std::vector<const double *> ptr;
@@ -774,7 +746,6 @@ TEST_CASE("interpolate_pattern - pre-sized outputs are written in place, others 
         const std::complex<double> *ptr_V = V.memptr(), *ptr_H = H.memptr();
         quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H, {}, {}, {},
                                            &r.dist, &r.az_loc, &r.el_loc, &r.gamma, kernel);
-        r.V_re = qd_re(V), r.V_im = qd_im(V), r.H_re = qd_re(H), r.H_im = qd_im(H);
         for (size_t i = 0; i < outs.size(); ++i)
             CHECK(outs[i]->memptr() == ptr[i]);
         CHECK(V.memptr() == ptr_V);
@@ -787,7 +758,6 @@ TEST_CASE("interpolate_pattern - pre-sized outputs are written in place, others 
         V.set_size(2, 7), V.fill(cx_nan), H.set_size(2, 7), H.fill(cx_nan);
         quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H, {}, {}, {},
                                            &r.dist, &r.az_loc, &r.el_loc, &r.gamma, kernel);
-        r.V_re = qd_re(V), r.V_im = qd_im(V), r.H_re = qd_re(H), r.H_im = qd_im(H);
         CHECK(identical(r, ref));
     }
 }
@@ -800,6 +770,8 @@ TEST_CASE("interpolate_pattern - NaN and infinite angles give NaN")
     {
         using dtype = decltype(dtype_tag);
         const dtype nan = std::numeric_limits<dtype>::quiet_NaN(), inf = std::numeric_limits<dtype>::infinity();
+        auto is_nan = [](std::complex<dtype> z) { return std::isnan(z.real()) && std::isnan(z.imag()); };
+        auto is_finite = [](std::complex<dtype> z) { return std::isfinite(z.real()) && std::isfinite(z.imag()); };
         auto ant = quadriga_lib::generate_antenna<dtype>("xpol", 5.0); // 37 x 73 grid, 2 elements
         ant.element_pos = {{0.1, -0.1}, {0.2, 0.0}, {0.0, 0.3}};
         for (int kernel : kernels())
@@ -814,10 +786,14 @@ TEST_CASE("interpolate_pattern - NaN and infinite angles give NaN")
             for (arma::uword o = 0; o < 2; ++o)
             {
                 for (arma::uword a = 1; a < 7; ++a)
-                    for (const arma::Mat<dtype> *m : {&r.V_re, &r.V_im, &r.H_re, &r.H_im, &r.dist, &r.az_loc, &r.el_loc, &r.gamma})
+                {
+                    CHECK(is_nan(r.V(o, a)));
+                    CHECK(is_nan(r.H(o, a)));
+                    for (const arma::Mat<dtype> *m : {&r.dist, &r.az_loc, &r.el_loc, &r.gamma})
                         CHECK(std::isnan((*m)(o, a)));
-                CHECK(std::abs((double)r.V_re(o, 0) - (double)r_f.V_re(o, 0)) < tol_field<dtype>(kernel));
-                CHECK(std::abs((double)r.H_im(o, 7) - (double)r_f.H_im(o, 1)) < tol_field<dtype>(kernel));
+                }
+                CHECK(std::abs(r.V(o, 0) - r_f.V(o, 0)) < tol_field<dtype>(kernel));
+                CHECK(std::abs(r.H(o, 7) - r_f.H(o, 1)) < tol_field<dtype>(kernel));
             }
 
             // Per-element angles: non-finite angles for some elements only
@@ -827,8 +803,12 @@ TEST_CASE("interpolate_pattern - NaN and infinite angles give NaN")
             const auto r2 = run(ant, az2, el2, {}, {}, {}, kernel);
             for (arma::uword o = 0; o < 2; ++o)
                 for (arma::uword a = 0; a < 4; ++a)
-                    for (const arma::Mat<dtype> *m : {&r2.V_re, &r2.H_im, &r2.dist, &r2.gamma})
+                {
+                    CHECK((bad[o][a] == 1 ? is_nan(r2.V(o, a)) : is_finite(r2.V(o, a))));
+                    CHECK((bad[o][a] == 1 ? is_nan(r2.H(o, a)) : is_finite(r2.H(o, a))));
+                    for (const arma::Mat<dtype> *m : {&r2.dist, &r2.gamma})
                         CHECK(std::isnan((*m)(o, a)) == (bad[o][a] == 1));
+                }
         }
     };
     check(0.0f);
@@ -855,8 +835,8 @@ TEST_CASE("interpolate_pattern - angles outside the nominal ranges")
         for (double shift : {2.0 * pi, -2.0 * pi})
         {
             const auto s = run(ant, arma::mat(az + shift), el_in, {}, ori, {}, kernel);
-            CHECK(arma::approx_equal(s.V_re, r.V_re, "absdiff", tf));
-            CHECK(arma::approx_equal(s.H_im, r.H_im, "absdiff", tf));
+            CHECK(arma::approx_equal(s.V, r.V, "absdiff", tf));
+            CHECK(arma::approx_equal(s.H, r.H, "absdiff", tf));
             CHECK(arma::approx_equal(s.az_loc, r.az_loc, "absdiff", ta));
             CHECK(arma::approx_equal(s.gamma, r.gamma, "absdiff", ta));
         }
@@ -864,10 +844,8 @@ TEST_CASE("interpolate_pattern - angles outside the nominal ranges")
         {
             const auto r_in = run(ant, arma::mat(az + pi), arma::mat(sign * el_in), {}, ori, {}, kernel);
             const auto r_out = run(ant, az, arma::mat(sign * el_out), {}, ori, {}, kernel);
-            CHECK(arma::approx_equal(r_out.V_re, arma::mat(-r_in.V_re), "absdiff", tf));
-            CHECK(arma::approx_equal(r_out.V_im, arma::mat(-r_in.V_im), "absdiff", tf));
-            CHECK(arma::approx_equal(r_out.H_re, arma::mat(-r_in.H_re), "absdiff", tf));
-            CHECK(arma::approx_equal(r_out.H_im, arma::mat(-r_in.H_im), "absdiff", tf));
+            CHECK(arma::approx_equal(r_out.V, arma::cx_mat(-r_in.V), "absdiff", tf));
+            CHECK(arma::approx_equal(r_out.H, arma::cx_mat(-r_in.H), "absdiff", tf));
             CHECK(arma::approx_equal(r_out.az_loc, r_in.az_loc, "absdiff", ta));
             CHECK(arma::approx_equal(r_out.el_loc, r_in.el_loc, "absdiff", ta));
             CHECK(arma::approx_equal(r_out.dist, r_in.dist, "absdiff", ta));
@@ -998,10 +976,8 @@ TEST_CASE("interpolate_pattern - AVX2 accuracy at fixed directions and at the po
     QD_DIAG("case,path,dtype,d_field,d_power,d_az,d_el,d_gamma,d_dist\n");
     auto check = [](const auto &ant, const qd_case &c, const quadriga_lib::arrayant<double> &ant_d)
     {
-        using dtype = typename std::decay<decltype(arma::real(ant.e_theta))>::type::elem_type;
-        double M = 0.0;
-        for (arma::uword i = 0; i < ant_d.e_theta.n_elem; ++i)
-            M = std::max({M, std::hypot(ant_d.e_theta(i).real(), ant_d.e_theta(i).imag()), std::hypot(ant_d.e_phi(i).real(), ant_d.e_phi(i).imag())});
+        using dtype = typename std::decay<decltype(ant.e_theta)>::type::pod_type;
+        const double M = std::max(arma::abs(ant_d.e_theta).max(), arma::abs(ant_d.e_phi).max());
         const arma::uword n_ang = c.az.size();
         arma::cube ori_d(3, 1, 1);
         ori_d(0) = c.bank, ori_d(1) = c.tilt, ori_d(2) = c.heading;
@@ -1028,10 +1004,9 @@ TEST_CASE("interpolate_pattern - AVX2 accuracy at fixed directions and at the po
             const auto r = run(ant, arma::conv_to<arma::Mat<dtype>>::from(az_d), arma::conv_to<arma::Mat<dtype>>::from(el_d), i_element, ori, pos, 2);
 
             double d_field = 0.0, d_power = 0.0, d_az = 0.0, d_el = 0.0, d_gamma = 0.0, d_dist = 0.0;
-            for (arma::uword i = 0; i < ref.V_re.n_elem; ++i)
+            for (arma::uword i = 0; i < ref.V.n_elem; ++i)
             {
-                const cxd V((double)r.V_re(i), (double)r.V_im(i)), H((double)r.H_re(i), (double)r.H_im(i));
-                const cxd Vr(ref.V_re(i), ref.V_im(i)), Hr(ref.H_re(i), ref.H_im(i));
+                const cxd V(r.V(i)), H(r.H(i)), Vr(ref.V(i)), Hr(ref.H(i));
                 d_field = std::max({d_field, std::abs(V - Vr) / M, std::abs(H - Hr) / M});
                 d_power = std::max(d_power, std::abs(std::norm(V) + std::norm(H) - std::norm(Vr) - std::norm(Hr)) / (M * M));
                 d_az = std::max(d_az, std::abs(wrap((double)r.az_loc(i) - ref.az_loc(i))));
@@ -1077,7 +1052,7 @@ TEST_CASE("interpolate_pattern - on the pole of the local frame the polarization
 
     auto check = [&](const auto &ant, int kernel, double bank, double tilt, double heading, double az, double el, double zenith)
     {
-        using dtype = typename std::decay<decltype(arma::real(ant.e_theta))>::type::elem_type;
+        using dtype = typename std::decay<decltype(ant.e_theta)>::type::pod_type;
         arma::cube R; // Local to GCS, column-major
         quadriga_lib::calc_rotation_matrix(arma::cube(arma::vec{bank, tilt, heading}.memptr(), 3, 1, 1), R);
         const double tx = std::sin(el) * std::cos(az), ty = std::sin(el) * std::sin(az), tz = -std::cos(el); // Query theta
@@ -1085,7 +1060,7 @@ TEST_CASE("interpolate_pattern - on the pole of the local frame the polarization
         const arma::uword row = zenith > 0.0 ? ant_d.n_elevation() - 1 : 0;
         const double x = (az_ref + pi) * 180.0 / pi; // Position on the 1 degree azimuth grid
         const arma::uword j = std::min((arma::uword)x, ant_d.n_azimuth() - 2);
-        const double V_ref = (1.0 - (x - (double)j)) * ant_d.e_theta(row, j, 0).real() + (x - (double)j) * ant_d.e_theta(row, j + 1, 0).real();
+        const cxd V_ref = (1.0 - (x - (double)j)) * ant_d.e_theta(row, j, 0) + (x - (double)j) * ant_d.e_theta(row, j + 1, 0);
         arma::Cube<dtype> ori(3, 1, 1);
         ori(0) = (dtype)bank, ori(1) = (dtype)tilt, ori(2) = (dtype)heading;
         const auto r = run(ant, arma::Mat<dtype>{(dtype)az}, arma::Mat<dtype>{(dtype)el}, {}, ori, {}, kernel);
@@ -1093,8 +1068,8 @@ TEST_CASE("interpolate_pattern - on the pole of the local frame the polarization
                        << ", " << tilt << ", " << heading << "), direction (" << az << ", " << el << ")");
         CHECK(std::abs(wrap((double)r.az_loc(0) - az_ref)) < tol_angle<dtype>(kernel));
         CHECK(std::abs((double)r.gamma(0)) < tol_angle<dtype>(kernel));
-        CHECK(std::abs((double)r.V_re(0) - V_ref) < tol_field<dtype>(kernel));
-        CHECK(std::abs((double)r.H_re(0)) < tol_field<dtype>(kernel));
+        CHECK(std::abs(cxd(r.V(0)) - V_ref) < tol_field<dtype>(kernel));
+        CHECK(std::abs(r.H(0)) < tol_field<dtype>(kernel));
     };
     for (int kernel : kernels())
     {
@@ -1158,16 +1133,17 @@ TEST_CASE("interpolate_pattern - repeated calls are identical and a large call e
                 v = rnd(-1.0, 1.0);
             const auto r1 = run(ant, az, el, i_element, ori, {}, kernel);
             const auto r2 = run(ant, az, el, i_element, ori, {}, kernel);
-            CHECK(arma::abs(r1.V_re).max() > 0.1); // Not a trivial (zero) result
+            CHECK(arma::abs(r1.V).max() > 0.1); // Not a trivial (zero) result
             CHECK(identical(r1, r2));
 
             qd_result<double> cat;
-            for (arma::mat *m : {&cat.V_re, &cat.V_im, &cat.H_re, &cat.H_im, &cat.dist, &cat.az_loc, &cat.el_loc, &cat.gamma})
+            cat.V.set_size(11, n_ang), cat.H.set_size(11, n_ang);
+            for (arma::mat *m : {&cat.dist, &cat.az_loc, &cat.el_loc, &cat.gamma})
                 m->set_size(11, n_ang);
             for (arma::uword a = 0; a < n_ang; ++a)
             {
                 const auto s = run(ant, arma::mat(az.col(a)), arma::mat(el.col(a)), i_element, ori, {}, kernel);
-                cat.V_re.col(a) = s.V_re, cat.V_im.col(a) = s.V_im, cat.H_re.col(a) = s.H_re, cat.H_im.col(a) = s.H_im;
+                cat.V.col(a) = s.V, cat.H.col(a) = s.H;
                 cat.dist.col(a) = s.dist, cat.az_loc.col(a) = s.az_loc, cat.el_loc.col(a) = s.el_loc, cat.gamma.col(a) = s.gamma;
             }
             CHECK(identical(r1, cat));
@@ -1185,7 +1161,7 @@ TEST_CASE("interpolate_pattern - repeated calls are identical and a large call e
         arma::cube ori_a(3, 11, 1);
         ori_a.slice(0) = ori.slice(a);
         const auto s = run(ant, arma::mat(az.col(a)), arma::mat(el.col(a)), i_element, ori_a, {}, 1);
-        all_equal = all_equal && identical(arma::mat(r1.V_re.col(a)), s.V_re) && identical(arma::mat(r1.gamma.col(a)), s.gamma);
+        all_equal = all_equal && identical(arma::cx_mat(r1.V.col(a)), s.V) && identical(arma::mat(r1.gamma.col(a)), s.gamma);
     }
     CHECK(all_equal);
 }
@@ -1202,7 +1178,7 @@ TEST_CASE("interpolate_pattern - use_kernel selects the kernel")
     if (quadriga_lib::quadriga_lib_has_AVX2())
     {
         const auto r2 = run(ant, az, el, {}, {}, {}, 2);
-        CHECK(!identical(r2.V_re, r1.V_re)); // AVX2 computes in single precision
+        CHECK(!identical(r2.V, r1.V)); // AVX2 computes in single precision
     }
     else
     {
@@ -1231,24 +1207,19 @@ TEST_CASE("interpolate_pattern - input validation")
     const arma::uvec i_element = {2, 0, 1};
     const arma::cube ori(3, 3, 4, arma::fill::zeros);
     const arma::mat pos(3, 3, arma::fill::zeros);
-    arma::mat V_re, V_im, H_re, H_im, dist, az_loc, el_loc, gamma;
-    arma::cx_mat cx_H_re;
-    arma::cx_mat cx_V_re;
+    arma::mat dist, az_loc, el_loc, gamma;
+    arma::cx_mat V, H;
 
-    CHECK_NOTHROW(quadriga_lib::interpolate_pattern<double>(ant, az, el, cx_V_re, cx_H_re, i_element, ori, pos,
+    CHECK_NOTHROW(quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H, i_element, ori, pos,
                                                      &dist, &az_loc, &el_loc, &gamma, 1));
-    V_re = qd_re(cx_V_re);
-    V_im = qd_im(cx_V_re);
-    H_re = qd_re(cx_H_re);
-    H_im = qd_im(cx_H_re);
 
     // An invalid call leaves the outputs untouched
-    cx_V_re.fill(7.0);
-    const std::complex<double> *V_re_ptr = cx_V_re.memptr();
+    V.fill(7.0);
+    const std::complex<double> *V_ptr = V.memptr();
     auto call = [&](const quadriga_lib::arrayant<double> &a, const arma::mat &azi, const arma::mat &ele,
                     const arma::uvec &ie, const arma::cube &o, const arma::mat &p, int k)
     {
-        quadriga_lib::interpolate_pattern<double>(a, azi, ele, cx_V_re, cx_H_re, ie, o, p, &dist, &az_loc, &el_loc, &gamma, k);
+        quadriga_lib::interpolate_pattern<double>(a, azi, ele, V, H, ie, o, p, &dist, &az_loc, &el_loc, &gamma, k);
     };
 
     SECTION("ant")
@@ -1291,32 +1262,32 @@ TEST_CASE("interpolate_pattern - input validation")
     {
         arma::mat az_copy = az;
         arma::cx_mat cx_az_copy((std::complex<double> *)az_copy.memptr(), 1, 2, false, true);
-        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(ant, az_copy, el, cx_az_copy, cx_H_re, i_element), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(ant, az_copy, el, cx_V_re, cx_H_re, i_element, ori, pos,
+        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(ant, az_copy, el, cx_az_copy, H, i_element), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(ant, az_copy, el, V, H, i_element, ori, pos,
                                                            nullptr, nullptr, &az_copy),
                         std::invalid_argument);
         arma::cx_mat on_pos((std::complex<double> *)const_cast<double *>(pos.memptr()), 2, 2, false, true);
-        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(ant, az, el, on_pos, cx_H_re, i_element, ori, pos),
+        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(ant, az, el, on_pos, H, i_element, ori, pos),
                         std::invalid_argument);
     }
     SECTION("an output is a data member of ant")
     {
         arma::cx_mat on_theta(ant.e_theta.memptr(), 3, 4, false, true);
-        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(ant, az, el, on_theta, cx_H_re), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(ant, az, el, on_theta, H), std::invalid_argument);
         arma::mat on_pattern(reinterpret_cast<double *>(ant.e_phi.memptr()), 3, 4, false, true);
-        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(ant, az, el, cx_V_re, cx_H_re, {}, {}, {},
+        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H, {}, {}, {},
                                                            nullptr, nullptr, nullptr, &on_pattern),
                         std::invalid_argument);
     }
     SECTION("two outputs are the same object")
     {
-        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(ant, az, el, cx_V_re, cx_H_re, {}, {}, {},
+        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H, {}, {}, {},
                                                            nullptr, &az_loc, nullptr, &az_loc),
                         std::invalid_argument);
     }
 
-    CHECK(cx_V_re.memptr() == V_re_ptr);
-    CHECK(arma::all(arma::vectorise(arma::real(cx_V_re)) == 7.0));
+    CHECK(V.memptr() == V_ptr);
+    CHECK(arma::all(arma::vectorise(V) == std::complex<double>(7.0)));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1364,16 +1335,14 @@ namespace
 
     struct qd_multi_result
     {
-        arma::cube V_re, V_im, H_re, H_im;
+        arma::cx_cube V, H;
     };
 
     qd_multi_result run(const ant_vec &vec, const arma::mat &az, const arma::mat &el, const arma::vec &freq,
                         const arma::uvec &i_element = arma::uvec(), const arma::cube &ori = arma::cube(), int kernel = 1)
     {
         qd_multi_result r;
-        arma::cx_cube V, H;
-        quadriga_lib::interpolate_pattern<double>(vec, az, el, V, H, freq, i_element, ori, {}, kernel);
-        r.V_re = qd_re(V), r.V_im = qd_im(V), r.H_re = qd_re(H), r.H_im = qd_im(H);
+        quadriga_lib::interpolate_pattern<double>(vec, az, el, r.V, r.H, freq, i_element, ori, {}, kernel);
         return r;
     }
 
@@ -1381,23 +1350,16 @@ namespace
     bool slice_equals(const qd_multi_result &r, arma::uword s, const quadriga_lib::arrayant<double> &ant, const arma::mat &az,
                       const arma::mat &el, const arma::uvec &i_element = arma::uvec(), const arma::cube &ori = arma::cube(), int kernel = 1)
     {
-        arma::mat V_re, V_im, H_re, H_im;
-        arma::cx_mat cx_H_re;
-        arma::cx_mat cx_V_re;
-        quadriga_lib::interpolate_pattern<double>(ant, az, el, cx_V_re, cx_H_re, i_element, ori, {},
+        arma::cx_mat V, H;
+        quadriga_lib::interpolate_pattern<double>(ant, az, el, V, H, i_element, ori, {},
                                            nullptr, nullptr, nullptr, nullptr, kernel);
-        V_re = qd_re(cx_V_re);
-        V_im = qd_im(cx_V_re);
-        H_re = qd_re(cx_H_re);
-        H_im = qd_im(cx_H_re);
-        return arma::any(arma::vectorise(V_re) != 0.0) && // Not a trivial (zero) result
-               identical(arma::mat(r.V_re.slice(s)), V_re) && identical(arma::mat(r.V_im.slice(s)), V_im) &&
-               identical(arma::mat(r.H_re.slice(s)), H_re) && identical(arma::mat(r.H_im.slice(s)), H_im);
+        return arma::abs(V).max() > 0.0 && // Not a trivial (zero) result
+               identical(arma::cx_mat(r.V.slice(s)), V) && identical(arma::cx_mat(r.H.slice(s)), H);
     }
 
     bool identical(const qd_multi_result &a, const qd_multi_result &b)
     {
-        return identical(a.V_re, b.V_re) && identical(a.V_im, b.V_im) && identical(a.H_re, b.H_re) && identical(a.H_im, b.H_im);
+        return identical(a.V, b.V) && identical(a.H, b.H);
     }
 
     // Entry with one element and one sample (constant pattern) of e-theta V and e-phi H
@@ -1448,7 +1410,7 @@ TEST_CASE("interpolate_pattern (vector) - the center frequencies give the single
     {
         INFO("kernel " << kernel);
         const auto r = run(vec, az, el, freq, {}, {}, kernel);
-        REQUIRE(r.V_re.n_slices == 3);
+        REQUIRE(r.V.n_slices == 3);
         CHECK(slice_equals(r, 0, vec[1], az, el, {}, {}, kernel));
         CHECK(slice_equals(r, 1, vec[2], az, el, {}, {}, kernel));
         CHECK(slice_equals(r, 2, vec[0], az, el, {}, {}, kernel));
@@ -1503,8 +1465,8 @@ TEST_CASE("interpolate_pattern (vector) - blending between two entries is spheri
         for (arma::uword f = 0; f < freq.n_elem; ++f)
         {
             const double w = (freq(f) - 1000.0) / 1000.0;
-            dV = std::max(dV, std::abs(cxd(r.V_re(0, 0, f), r.V_im(0, 0, f)) - blend_oracle(p.VA, p.VB, w)));
-            dH = std::max(dH, std::abs(cxd(r.H_re(0, 0, f), r.H_im(0, 0, f)) - blend_oracle(p.HA, p.HB, w)));
+            dV = std::max(dV, std::abs(r.V(0, 0, f) - blend_oracle(p.VA, p.VB, w)));
+            dH = std::max(dH, std::abs(r.H(0, 0, f) - blend_oracle(p.HA, p.HB, w)));
         }
         QD_DIAG("%s,%.3e,%.3e\n", p.what, dV, dH);
         CHECK(dV < 1e-12);
@@ -1514,7 +1476,7 @@ TEST_CASE("interpolate_pattern (vector) - blending between two entries is spheri
     // Both entries zero: zero
     const ant_vec zero = {const_entry(0.0, 0.0, 1000.0), const_entry(0.0, 0.0, 2000.0)};
     const auto r = run(zero, az, el, freq);
-    CHECK(arma::all(arma::vectorise(arma::abs(r.V_re) + arma::abs(r.V_im) + arma::abs(r.H_re) + arma::abs(r.H_im)) == 0.0));
+    CHECK(arma::all(arma::vectorise(arma::abs(r.V) + arma::abs(r.H)) == 0.0));
 }
 
 TEST_CASE("interpolate_pattern (vector) - the neighbouring entries are found for every frequency")
@@ -1527,23 +1489,17 @@ TEST_CASE("interpolate_pattern (vector) - the neighbouring entries are found for
     const arma::mat az = {{0.3, -1.1, 2.5}}, el = {{0.2, -0.5, 0.0}};
     const arma::vec freq = arma::linspace(50.0, 15000.0, 100);
 
-    arma::mat V_re, V_im, H_re, H_im;
-    arma::cx_mat cx_H_re;
-    arma::cx_mat cx_V_re;
-    quadriga_lib::interpolate_pattern<double>(vec.back(), az, el, cx_V_re, cx_H_re);
-    V_re = qd_re(cx_V_re);
-    V_im = qd_im(cx_V_re);
-    H_re = qd_re(cx_H_re);
-    H_im = qd_im(cx_H_re); // Scale 1
-    CHECK(arma::abs(V_re).max() > 0.1);                                                      // Not a trivial (zero) result
+    arma::cx_mat V, H;
+    quadriga_lib::interpolate_pattern<double>(vec.back(), az, el, V, H);
+    CHECK(arma::abs(V).max() > 0.1); // Not a trivial (zero) result
     const auto r = run(vec, az, el, freq);
-    REQUIRE(r.V_re.n_slices == 100);
+    REQUIRE(r.V.n_slices == 100);
     double d = 0.0;
     for (arma::uword f = 0; f < freq.n_elem; ++f)
     {
         const double s = 1.0 + 19.0 * std::max(0.0, std::min(1.0, (freq(f) - 100.0) / 9900.0));
-        d = std::max(d, arma::abs(arma::mat(r.V_re.slice(f)) - s * V_re).max());
-        d = std::max(d, arma::abs(arma::mat(r.H_im.slice(f)) - s * H_im).max());
+        d = std::max(d, arma::abs(arma::cx_mat(r.V.slice(f)) - s * V).max());
+        d = std::max(d, arma::abs(arma::cx_mat(r.H.slice(f)) - s * H).max());
     }
     QD_DIAG("\n# diag: bracketing over 20 entries, largest deviation\nd,%.3e\n", d);
     CHECK(d < 1e-12);
@@ -1557,14 +1513,14 @@ TEST_CASE("interpolate_pattern (vector) - the order of frequencies and entries d
     const arma::mat az = {{0.3, -1.1, 2.5, 0.0}}, el = {{0.2, -0.5, 0.0, 1.0}};
     const arma::vec freq = {1.2e9, 1.8e9, 2.5e9, 3.5e9, 3.9e9, 3.1e9, 2.9e9, 1.5e9, 1.5e9, 2.0e9, 4.0e9, 1.1e9, 3.0e9};
     const auto r = run(vec, az, el, freq);
-    CHECK(arma::abs(r.V_re).max() > 0.1); // Not a trivial (zero) result
+    CHECK(arma::abs(r.V).max() > 0.1); // Not a trivial (zero) result
     bool all_equal = true;
     for (arma::uword f = 0; f < freq.n_elem; ++f)
     {
         const arma::vec f1 = {freq(f)};
         const auto s = run(vec, az, el, f1);
-        all_equal = all_equal && identical(arma::mat(r.V_re.slice(f)), arma::mat(s.V_re.slice(0))) &&
-                    identical(arma::mat(r.H_im.slice(f)), arma::mat(s.H_im.slice(0)));
+        all_equal = all_equal && identical(arma::cx_mat(r.V.slice(f)), arma::cx_mat(s.V.slice(0))) &&
+                    identical(arma::cx_mat(r.H.slice(f)), arma::cx_mat(s.H.slice(0)));
     }
     CHECK(all_equal);
 
@@ -1590,13 +1546,13 @@ TEST_CASE("interpolate_pattern (vector) - element indices, orientation and angle
             const arma::mat &a = variant == 1 ? az1 : az, &e = variant == 1 ? el1 : el;
             const arma::cube o = variant == 0 ? ori_e : (variant == 1 ? ori_a : arma::cube());
             const auto r = run(vec, a, e, freq, i_element, o, kernel);
-            REQUIRE(r.V_re.n_rows == 3);
-            REQUIRE(r.V_re.n_cols == 2);
+            REQUIRE(r.V.n_rows == 3);
+            REQUIRE(r.V.n_cols == 2);
             CHECK(slice_equals(r, 0, vec[0], a, e, i_element, o, kernel));
             CHECK(slice_equals(r, 2, vec[1], a, e, i_element, o, kernel));
             // At a quarter of the way the entries (scales 1 and 2, in phase) blend to 1.25 times entry 0
-            CHECK(arma::approx_equal(r.V_re.slice(1), 1.25 * r.V_re.slice(0), "absdiff", 1e-12));
-            CHECK(arma::approx_equal(r.H_im.slice(1), 1.25 * r.H_im.slice(0), "absdiff", 1e-12));
+            CHECK(arma::approx_equal(r.V.slice(1), 1.25 * r.V.slice(0), "absdiff", 1e-12));
+            CHECK(arma::approx_equal(r.H.slice(1), 1.25 * r.H.slice(0), "absdiff", 1e-12));
         }
 }
 
@@ -1606,7 +1562,7 @@ TEST_CASE("interpolate_pattern (vector) - omitted frequencies are the center fre
     const arma::mat az = {{0.3, -1.1}}, el = {{0.2, -0.5}};
     const arma::vec cf = {2.0e9, 1.0e9, 3.0e9}, empty;
     const auto r = run(vec, az, el, cf);
-    CHECK(arma::abs(r.V_re).max() > 0.1); // Not a trivial (zero) result
+    CHECK(arma::abs(r.V).max() > 0.1); // Not a trivial (zero) result
     CHECK(identical(run(vec, az, el, {}), r));
     CHECK(identical(run(vec, az, el, empty), r));
 }
@@ -1637,17 +1593,16 @@ TEST_CASE("interpolate_pattern (vector) - pre-sized outputs are written in place
     const arma::mat az = {{0.3, -1.1, 0.7}}, el = {{0.2, -0.5, 0.1}};
     const arma::vec freq = {1.0e9, 1.7e9};
     const auto ref = run(vec, az, el, freq);
-    CHECK(arma::abs(ref.V_re).max() > 0.1); // Not a trivial (zero) result
+    CHECK(arma::abs(ref.V).max() > 0.1); // Not a trivial (zero) result
 
     qd_multi_result r;
-    arma::cx_cube V, H;
+    arma::cx_cube &V = r.V, &H = r.H;
     const std::complex<double> cx_nan(std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN());
     std::vector<arma::cx_cube *> outs = {&V, &H};
     std::vector<const std::complex<double> *> ptr;
     for (arma::cx_cube *c : outs)
         c->set_size(4, 3, 2), c->fill(cx_nan), ptr.push_back(c->memptr());
     quadriga_lib::interpolate_pattern<double>(vec, az, el, V, H, freq);
-    r.V_re = qd_re(V), r.V_im = qd_im(V), r.H_re = qd_re(H), r.H_im = qd_im(H);
     for (size_t i = 0; i < outs.size(); ++i)
         CHECK(outs[i]->memptr() == ptr[i]);
     CHECK(identical(r, ref));
@@ -1655,7 +1610,6 @@ TEST_CASE("interpolate_pattern (vector) - pre-sized outputs are written in place
     for (arma::cx_cube *c : outs)
         c->set_size(4, 2, 3), c->fill(cx_nan);
     quadriga_lib::interpolate_pattern<double>(vec, az, el, V, H, freq);
-    r.V_re = qd_re(V), r.V_im = qd_im(V), r.H_re = qd_re(H), r.H_im = qd_im(H);
     CHECK(identical(r, ref));
 }
 
@@ -1693,21 +1647,15 @@ TEST_CASE("interpolate_pattern (vector) - float and double agree")
     }
     const arma::fmat az = {{0.3f, -1.1f, 0.7f}}, el = {{0.2f, -0.5f, 0.1f}};
     const arma::fvec freq = {1.0e9f, 1.5e9f, 2.0e9f};
-    arma::fcube V_re, V_im, H_re, H_im;
-    arma::cx_fcube cx_H_re;
-    arma::cx_fcube cx_V_re;
-    quadriga_lib::interpolate_pattern<float>(vec_f, az, el, cx_V_re, cx_H_re, freq);
-    V_re = qd_re(cx_V_re);
-    V_im = qd_im(cx_V_re);
-    H_re = qd_re(cx_H_re);
-    H_im = qd_im(cx_H_re);
+    arma::cx_fcube V, H;
+    quadriga_lib::interpolate_pattern<float>(vec_f, az, el, V, H, freq);
     const arma::vec freq_d = arma::conv_to<arma::vec>::from(freq);
     const auto r = run(vec, arma::conv_to<arma::mat>::from(az), arma::conv_to<arma::mat>::from(el), freq_d);
-    CHECK(arma::abs(r.V_re).max() > 0.1); // Not a trivial (zero) result
+    CHECK(arma::abs(r.V).max() > 0.1); // Not a trivial (zero) result
     // Field magnitudes up to about 3 (scale 2 of a panel with peak 1.5); float rounding of the angles (about 3e-7
     // rad) times the slope of the 10 degree pattern (up to about 10 per rad), plus a few float epsilons of the value
-    const double d = std::max(arma::abs(arma::conv_to<arma::cube>::from(V_re) - r.V_re).max(),
-                              arma::abs(arma::conv_to<arma::cube>::from(H_im) - r.H_im).max());
+    const double d = std::max(arma::abs(arma::conv_to<arma::cx_cube>::from(V) - r.V).max(),
+                              arma::abs(arma::conv_to<arma::cx_cube>::from(H) - r.H).max());
     QD_DIAG("\n# diag: float against double, multi-frequency\nd,%.3e\n", d);
     CHECK(d < 2e-5);
 }
@@ -1727,7 +1675,7 @@ TEST_CASE("interpolate_pattern (vector) - loudspeaker entries: center frequencie
     const arma::vec freq = {200.0, 5000.0, 15000.0};
     const auto d = run(spk, az, el, freq);
     auto ratio = [&d](arma::uword f)
-    { return std::abs(cxd(d.V_re(0, 0, f), d.V_im(0, 0, f))) / (std::abs(cxd(d.V_re(0, 1, f), d.V_im(0, 1, f))) + 1e-20); };
+    { return std::abs(d.V(0, 0, f)) / (std::abs(d.V(0, 1, f)) + 1e-20); };
     CHECK(ratio(1) > ratio(0));
     CHECK(ratio(2) > ratio(1));
 }
@@ -1746,21 +1694,15 @@ TEST_CASE("interpolate_pattern (vector) - two-way loudspeaker example")
     const arma::mat az = {0.0, 1.5708, -1.5708, 3.14159};
     const arma::mat el(1, 4, arma::fill::zeros);
     const arma::vec freq = {150.0, 750.0, 3000.0, 12000.0};
-    arma::cube V_re, V_im, H_re, H_im;
-    arma::cx_cube cx_H_re;
-    arma::cx_cube cx_V_re;
-    quadriga_lib::interpolate_pattern<double>(speaker, az, el, cx_V_re, cx_H_re, freq);
-    V_re = qd_re(cx_V_re);
-    V_im = qd_im(cx_V_re);
-    H_re = qd_re(cx_H_re);
-    H_im = qd_im(cx_H_re);
+    arma::cx_cube V, H;
+    quadriga_lib::interpolate_pattern<double>(speaker, az, el, V, H, freq);
 
-    REQUIRE(V_re.n_rows == 2);
-    REQUIRE(V_re.n_cols == 4);
-    REQUIRE(V_re.n_slices == 4);
-    CHECK(V_re.is_finite());
+    REQUIRE(V.n_rows == 2);
+    REQUIRE(V.n_cols == 4);
+    REQUIRE(V.n_slices == 4);
+    CHECK(V.is_finite());
     auto mag = [&](arma::uword e, arma::uword f)
-    { return std::abs(cxd(V_re(e, 0, f), V_im(e, 0, f))); };
+    { return std::abs(V(e, 0, f)); };
     CHECK(mag(0, 0) > 5.0 * mag(1, 0));
     CHECK(mag(1, 3) > 2.0 * mag(0, 3));
 }
@@ -1773,23 +1715,17 @@ TEST_CASE("interpolate_pattern (vector) - input validation")
     const arma::uvec i_element = {3, 0};
     const arma::cube ori(3, 2, 3, arma::fill::zeros);
     const arma::mat pos(3, 2, arma::fill::zeros);
-    arma::cube V_re, V_im, H_re, H_im;
-    arma::cx_cube cx_H_re;
-    arma::cx_cube cx_V_re;
+    arma::cx_cube V, H;
 
-    CHECK_NOTHROW(quadriga_lib::interpolate_pattern<double>(vec, az, el, cx_V_re, cx_H_re, freq, i_element, ori, pos, 1));
-    V_re = qd_re(cx_V_re);
-    V_im = qd_im(cx_V_re);
-    H_re = qd_re(cx_H_re);
-    H_im = qd_im(cx_H_re);
+    CHECK_NOTHROW(quadriga_lib::interpolate_pattern<double>(vec, az, el, V, H, freq, i_element, ori, pos, 1));
 
     // An invalid call leaves the outputs untouched
-    cx_V_re.fill(7.0);
-    const std::complex<double> *V_re_ptr = cx_V_re.memptr();
+    V.fill(7.0);
+    const std::complex<double> *V_ptr = V.memptr();
     auto call = [&](const ant_vec &v, const arma::mat &a, const arma::mat &e, const arma::vec &f, const arma::uvec &ie,
                     const arma::cube &o, const arma::mat &p, int k)
     {
-        quadriga_lib::interpolate_pattern<double>(v, a, e, cx_V_re, cx_H_re, f, ie, o, p, k);
+        quadriga_lib::interpolate_pattern<double>(v, a, e, V, H, f, ie, o, p, k);
     };
 
     SECTION("arrayant_vec")
@@ -1842,20 +1778,20 @@ TEST_CASE("interpolate_pattern (vector) - input validation")
     SECTION("an output shares memory with an input")
     {
         arma::cx_cube on_az((std::complex<double> *)const_cast<double *>(az.memptr()), 1, 1, 1, false, true);
-        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(vec, az, el, on_az, cx_H_re), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(vec, az, el, on_az, H), std::invalid_argument);
     }
     SECTION("an output shares memory with a data member of an entry")
     {
         arma::cx_cube on_pattern(vec[1].e_phi.memptr(), 4, 3, 2, false, true);
-        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(vec, az, el, cx_V_re, on_pattern), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(vec, az, el, V, on_pattern), std::invalid_argument);
     }
     SECTION("two outputs are the same object")
     {
-        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(vec, az, el, cx_V_re, cx_V_re), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<double>(vec, az, el, V, V), std::invalid_argument);
     }
 
-    CHECK(cx_V_re.memptr() == V_re_ptr);
-    CHECK(arma::all(arma::vectorise(arma::real(cx_V_re)) == 7.0));
+    CHECK(V.memptr() == V_ptr);
+    CHECK(arma::all(arma::vectorise(V) == std::complex<double>(7.0)));
 }
 
 TEST_CASE("interpolate_pattern (vector) - a positive tilt points down (3GPP TR 38.901)")
@@ -1866,18 +1802,13 @@ TEST_CASE("interpolate_pattern (vector) - a positive tilt points down (3GPP TR 3
     vec[1].center_freq = 2.0 * beam.center_freq;
     const arma::mat el = arma::regspace<arma::rowvec>(-30.0, 1.0, 30.0) * arma::datum::pi / 180.0;
     const arma::mat az(1, el.n_elem, arma::fill::zeros);
-    arma::cube O(3, 1, 1, arma::fill::zeros), Vr, Vi, Hr, Hi;
-    arma::cx_cube cx_Hr;
-    arma::cx_cube cx_Vr;
+    arma::cube O(3, 1, 1, arma::fill::zeros);
+    arma::cx_cube V, H;
     O(1) = 10.0 * arma::datum::pi / 180.0;
-    quadriga_lib::interpolate_pattern(vec, az, el, cx_Vr, cx_Hr, {}, {}, O);
-    Vr = qd_re(cx_Vr);
-    Vi = qd_im(cx_Vr);
-    Hr = qd_re(cx_Hr);
-    Hi = qd_im(cx_Hr);
+    quadriga_lib::interpolate_pattern(vec, az, el, V, H, {}, {}, O);
     for (arma::uword f = 0; f < 2; ++f)
     {
-        const arma::rowvec P = Vr.slice(f) % Vr.slice(f) + Vi.slice(f) % Vi.slice(f);
+        const arma::rowvec P = arma::square(arma::abs(V.slice(f)));
         CHECK(std::abs(el(P.index_max()) * 180.0 / arma::datum::pi + 10.0) < 1e-9);
     }
 }

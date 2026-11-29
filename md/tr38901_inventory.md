@@ -267,7 +267,7 @@ The scenario files hold the values of Table 7.5-6 and Tables 7.5-7 to 7.5-12; th
 | Feature | TR ref | Covered | Function, location | Comment |
 |---|---|---|---|---|
 | Ground reflection path | 7.6.8, eq. 7.6-32 to 7.6-40 | Yes | `ssf_clusters` (GR block `src/ssf_clusters.cpp:599`); `ssf_rays` (`src/ssf_rays.cpp:383`); `ssf_paths` (`src/ssf_paths.cpp:220`); key `GR_enabled` | Off in all files (TR optional). GR slot power K/(K+1)·(d3D/d_GR)²·R², coefficient diag(R∥, −R⊥)/R, equal to the TR form (W7). Additive, no renormalisation, as written (median +1.6 dB link power in UMi LOS; A14). Test `test_ssf_clusters.cpp:517`. |
-| Ground permittivity | 7.6.8, eq. 7.6-41, 7.6-42, Table 7.6.8-1 | Partial | `lsp_generate` (`src/lsp_generate.cpp:359`) | **Drift:** QuaDRiGa's dry/medium/wet fits; only very dry ground agrees with the table (3.5 GHz medium 16.87 + j0.67 vs 13.23 + j1.39, wet j1.65 vs j3.93; source comment). The caller can pass table values as `gr_eps_re`, `gr_eps_im`. |
+| Ground permittivity | 7.6.8, eq. 7.6-41, 7.6-42, Table 7.6.8-1 | Partial | `lsp_generate` (`src/lsp_generate.cpp:359`) | **Drift:** QuaDRiGa's dry/medium/wet fits; only very dry ground agrees with the table (3.5 GHz medium 16.87 + j0.67 vs 13.23 + j1.39, wet j1.65 vs j3.93; source comment). The caller can pass table values as `gr_eps`. |
 
 #### 3.6.9 Absolute time of arrival (7.6.9)
 

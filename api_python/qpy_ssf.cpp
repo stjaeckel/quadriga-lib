@@ -9,18 +9,13 @@
 Geometry-based stochastic model
 SECTION!*/
 
-// Complex permittivity 'gr_eps' -> real and imaginary part; a real array is cast to complex (imaginary part 0)
-static void qd_python_ssf_gr_eps(const py::handle &gr_eps, arma::mat &gr_eps_re, arma::mat &gr_eps_im)
+// Permittivity 'gr_eps' (n_link, n_freq): a complex128 ndarray is used in place, other input (e.g. real) is converted
+static arma::cx_mat qd_python_ssf_gr_eps(const py::handle &gr_eps)
 {
-    if (gr_eps.is_none())
-        return;
-    const auto gr_eps_c = py::cast<py::array_t<std::complex<double>>>(gr_eps);
-    if (gr_eps_c.ndim() > 2)
+    const py::array a = gr_eps.is_none() ? py::array() : py::array::ensure(gr_eps);
+    if (a && a.ndim() > 2)
         throw std::invalid_argument("Input 'gr_eps' must have size (n_link, n_freq).");
-    arma::cube re, im;
-    qd_python_copy2arma(gr_eps_c, re, im);
-    gr_eps_re = arma::mat(re.memptr(), re.n_rows, re.n_cols * re.n_slices);
-    gr_eps_im = arma::mat(im.memptr(), im.n_rows, im.n_cols * im.n_slices);
+    return qd_python_numpy2arma_Mat<std::complex<double>>(gr_eps, true);
 }
 
 /*!MD
@@ -89,7 +84,7 @@ delay, power, aod, eod, aoa, eoa, n_active = quadriga_lib.gbsm.ssf_clusters( sce
 - **`abs_toa`** — Absolute TOA offset in s from [[lsp_generate]], >= 0; required by `"quadriga"` in NLOS scenarios
   with `absTOA_mu > -30`; `None` = no offset; `(n_link,)`; default: None
 - **`gr_eps`** — Ground permittivity as [[lsp_generate]] returns it (complex, real part >= 1, imaginary part >= 0,
-  used as `real - j·imag`; a real array = imaginary part 0); required if `GR_enabled > 0`; `(n_link, n_freq)`;
+  used as `conj(gr_eps)`; a real array = imaginary part 0); required if `GR_enabled > 0`; `(n_link, n_freq)`;
   default: None
 - **`o2i`** — O2I flag per link (mean arrival elevation 0), bool or numeric array (nonzero = O2I); used by `"38.901"`
   in NLOS scenarios; `None` = none; `(n_link,)`; default: None
@@ -136,8 +131,7 @@ py::tuple ssf_clusters(py::handle scenpar,
     const auto o2i_in = qd_python_numpy2arma_Col<double>(o2i, true);
     const arma::u32_vec n_cluster_a = qd_python_u32_entries(n_cluster, "n_cluster");
 
-    arma::mat gr_eps_re, gr_eps_im;
-    qd_python_ssf_gr_eps(gr_eps, gr_eps_re, gr_eps_im);
+    const arma::cx_mat gr_eps_a = qd_python_ssf_gr_eps(gr_eps);
 
     // O2I flags: nonzero = true
     std::vector<bool> o2i_a(o2i_in.n_elem);
@@ -175,7 +169,7 @@ py::tuple ssf_clusters(py::handle scenpar,
     }
 
     quadriga_lib::ssf_clusters(scenpar_a, tx_pos_a, rx_pos_a, lsp_a, rnd_a, delay, power, aod, eod, aoa, eoa, method,
-                               rnd_freq_a, lsp_anchor_a, eod_offset_deg_a, abs_toa_a, gr_eps_re, gr_eps_im, o2i_a,
+                               rnd_freq_a, lsp_anchor_a, eod_offset_deg_a, abs_toa_a, gr_eps_a, o2i_a,
                                n_cluster_a, &n_active);
 
     return py::make_tuple(delay_py, power_py, aod_py, eod_py, aoa_py, eoa_py, n_active_py);
@@ -239,7 +233,7 @@ overwrites given scatterers, so solve rays without scatterers separately and con
 | `polmat` | `(8, n_ray, n_freq)` | float | Polarization transfer matrices incl. initial phases, real, rows as in [[channel.planar]] | yes |
 | `path_type` | `(n_ray,)` | uint32 | 0 = LOS, 1 = GR, 2 = NLOS | yes |
 | `tap` | `(n_ray,)` | uint32 | Tap index; rays with equal index form one tap | yes |
-| `gr_eps` | `(n_freq,)` or empty | complex | Ground permittivity, used as `real - j·imag`; needed where a GR ray is recomputed | no |
+| `gr_eps` | `(n_freq,)` or empty | complex | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | no |
 | `fbs_pos`, `lbs_pos` | `(3, n_ray)` or empty | float | First- and last-bounce scatterer positions in m | no |
 | `fallback` | `(n_ray,)` or empty | uint32 | 1 = ray lengthened by the solver fallback | no |
 
@@ -322,8 +316,7 @@ py::list ssf_rays(py::handle scenpar,
     const bool pol_variability_b = qd_python_flag(pol_variability, false, "pol_variability");
     const bool random_phase_b = qd_python_flag(random_phase, true, "random_phase");
 
-    arma::mat gr_eps_re, gr_eps_im;
-    qd_python_ssf_gr_eps(gr_eps, gr_eps_re, gr_eps_im);
+    const arma::cx_mat gr_eps_a = qd_python_ssf_gr_eps(gr_eps);
 
     // Output dicts in numpy memory, sizes from a completed copy of 'scenpar'; with an invalid 'scenpar' the library
     // call throws its message before any output is needed
@@ -350,15 +343,13 @@ py::list ssf_rays(py::handle scenpar,
 
     quadriga_lib::ssf_rays(scenpar_a, tx_pos_a, rx_pos_a, center_freq_a, lsp_a, lsp_mu_a, lsp_sigma_a, delay_a,
                            power_a, aod_a, eod_a, aoa_a, eoa_a, rnd_ray_a, rays, method, i_freq, angle_model, pol_model,
-                           gr_eps_re, gr_eps_im, pol_variability_b, random_phase_b);
+                           gr_eps_a, pol_variability_b, random_phase_b);
 
-    // The method string and the complex permittivity cannot be aliased
+    // The method string cannot be aliased
     for (size_t l = 0; l < rays.size(); ++l)
     {
         py::dict d = rays_py[l];
         d["method"] = rays[l].method;
-        if (G == 1)
-            d["gr_eps"] = qd_python_copy2numpy<double, std::complex<double>>(&rays[l].gr_eps_re, &rays[l].gr_eps_im);
     }
     return rays_py;
 }

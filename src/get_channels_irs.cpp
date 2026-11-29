@@ -278,11 +278,7 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
 
     // Apply the weights to the first segment once: c1(k, tx) := w(k) * c1(k, tx)
     for (arma::uword i = 0; i < coeff_1.n_elem; ++i)
-    {
-        const arma::uword k = i % n_irs;
-        const dtype a = coeff_1[i].real(), b = coeff_1[i].imag(), c = w[k].real(), d = w[k].imag();
-        coeff_1[i] = std::complex<dtype>(a * c - b * d, a * d + b * c);
-    }
+        coeff_1[i] = qd_cmul(coeff_1[i], w[i % n_irs]);
 
     // Combine the two segments: each element reflects once, h(rx, tx) = sum_k c2(rx, k) * w(k) * c1(k, tx)
     arma::Cube<std::complex<dtype>> coeff_local(n_rx, n_tx, n_path, arma::fill::none);
@@ -324,20 +320,14 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
                 const std::complex<dtype> *a = &c1[i_tx * n_irs];
                 for (arma::uword i_rx = 0ULL; i_rx < n_rx; ++i_rx)
                 {
-                    dtype re = dtype(0.0), im = dtype(0.0);
+                    std::complex<dtype> h(0);
                     for (arma::uword k = 0ULL; k < n_irs; ++k)
-                    {
-                        const dtype c = c2[i_rx + k * n_rx].real(), d = c2[i_rx + k * n_rx].imag();
-                        re += a[k].real() * c - a[k].imag() * d;
-                        im += a[k].real() * d + a[k].imag() * c;
-                    }
+                        h += qd_cmul(a[k], c2[i_rx + k * n_rx]);
 
                     arma::uword i = i_tx * n_rx + i_rx;
-                    cf[i] = std::complex<dtype>(re, im);
+                    cf[i] = h;
                     dl[i] = d1[i_tx] + d2[i_rx] - los_delay;
-
-                    re = re * re + im * im;
-                    pow = (re > pow) ? re : pow;
+                    pow = std::max(pow, std::norm(h));
 
                     if (calc_angles)
                     {
@@ -356,20 +346,13 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
         }
     }
 
-    const arma::uword n_bytes = n_rx * n_tx * i_path * sizeof(dtype);
-    coeff.set_size(n_rx, n_tx, i_path);
-    if (n_bytes) // No memcpy for empty outputs (null data pointer)
-        std::memcpy((void *)coeff.memptr(), coeff_local.memptr(), 2 * n_bytes);
+    coeff = coeff_local.head_slices(i_path);
     const std::pair<arma::Cube<dtype> *, const arma::Cube<dtype> *> outputs[] = {
         {&delay, &delay_local},
         {aod, &aod_local}, {eod, &eod_local}, {aoa, &aoa_local}, {eoa, &eoa_local}};
     for (const auto &o : outputs)
         if (o.first != nullptr)
-        {
-            o.first->set_size(n_rx, n_tx, i_path);
-            if (n_bytes) // No memcpy for empty outputs (null data pointer)
-                std::memcpy(o.first->memptr(), o.second->memptr(), n_bytes);
-        }
+            *o.first = o.second->head_slices(i_path);
 
     if (active_path_out != nullptr)
         *active_path_out = std::move(keep_path);

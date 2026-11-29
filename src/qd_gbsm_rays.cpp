@@ -69,7 +69,7 @@ Class for the ray data of one link (geometry-based stochastic model)
 | `polmat` | `arma::cube`, `[8, n_ray, n_freq]` | Polarization transfer matrices incl. initial phases, rows as in [[get_channels_planar]] | all |
 | `path_type` | `arma::u32_vec`, `[n_ray]` | 0 = LOS, 1 = GR, 2 = NLOS | all |
 | `tap` | `arma::u32_vec`, `[n_ray]` | Tap index; rays with equal index form one tap | all |
-| `gr_eps_re`, `gr_eps_im` | `arma::vec`, `[n_freq]` or empty | Ground permittivity `gr_eps_re - j·gr_eps_im`; needed where a GR ray is recomputed | [[ssf_rays]], [[gbsm_rays_from_paths]] |
+| `gr_eps` | `arma::cx_vec`, `[n_freq]` or empty | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | [[ssf_rays]], [[gbsm_rays_from_paths]] |
 | `fbs_pos`, `lbs_pos` | `arma::mat`, `[3, n_ray]` or empty | First- and last-bounce scatterer positions in [m] | [[ssf_scatterers]], [[gbsm_rays_from_paths]] |
 | `fallback` | `arma::u32_vec`, `[n_ray]` or empty | 1 = ray lengthened by the solver fallback | [[ssf_scatterers]] |
 
@@ -154,13 +154,11 @@ std::string quadriga_lib::gbsm_rays::is_valid() const
     if (tap.n_elem != n)
         return "Input 'rays.tap' must have n_ray elements.";
 
-    // Permittivity: both empty or both [n_freq]
-    if (!((gr_eps_re.n_elem == 0 && gr_eps_im.n_elem == 0) || (gr_eps_re.n_elem == nf && gr_eps_im.n_elem == nf)))
-        return "Inputs 'rays.gr_eps_re' and 'rays.gr_eps_im' must both be empty or both have n_freq elements.";
-    if (!gr_eps_re.is_finite() || arma::any(gr_eps_re < 1.0))
-        return "Input 'rays.gr_eps_re' must be finite and >= 1.";
-    if (!gr_eps_im.is_finite() || arma::any(gr_eps_im < 0.0))
-        return "Input 'rays.gr_eps_im' must be finite and >= 0.";
+    // Permittivity: empty or [n_freq]
+    if (gr_eps.n_elem != 0 && gr_eps.n_elem != nf)
+        return "Input 'rays.gr_eps' must be empty or have n_freq elements.";
+    if (!qd_gbsm_gr_eps_ok(gr_eps))
+        return "Input 'rays.gr_eps' must be finite, with real part >= 1 and imaginary part >= 0.";
 
     // Scatterers: both [3, n_ray] or both without elements; a matrix without elements but with n_ray > 0 columns
     // would count as "has scatterers" and is rejected

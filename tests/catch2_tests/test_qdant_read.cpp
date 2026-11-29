@@ -32,14 +32,13 @@ TEST_CASE("Arrayant reading from QDANT file - Minimal test")
     float pi = arma::datum::pi;
     auto x = quadriga_lib::qdant_read<float>("test.qdant", {1})[0];
 
-    arma::fmat A = 20 * log10(arma::real(x.e_theta.slice(0)));
+    arma::fmat A = 20 * log10(arma::abs(x.e_theta.slice(0)));
     arma::fmat B = arma::reshape(arma::linspace<arma::fvec>(1, 15, 15), 3, 5).t();
     CHECK(arma::approx_equal(A, B, "absdiff", 1e-6));
 
     B.zeros();
-    CHECK(arma::approx_equal(arma::imag(x.e_theta.slice(0)), B, "absdiff", 1e-6));
-    CHECK(arma::approx_equal(arma::real(x.e_phi.slice(0)), B, "absdiff", 1e-6));
-    CHECK(arma::approx_equal(arma::imag(x.e_phi.slice(0)), B, "absdiff", 1e-6));
+    CHECK(arma::approx_equal(arma::arg(x.e_theta.slice(0)), B, "absdiff", 1e-6));
+    CHECK(arma::abs(x.e_phi.slice(0)).max() < 1e-6f);
 
     B = {-pi, 0.0f, pi / 2.0f};
     CHECK(arma::approx_equal(x.azimuth_grid, B.t(), "absdiff", 1e-6));
@@ -50,11 +49,7 @@ TEST_CASE("Arrayant reading from QDANT file - Minimal test")
     B = {0.0f, 0.0f, 0.0f};
     CHECK(arma::approx_equal(x.element_pos, B.t(), "absdiff", 1e-6));
 
-    B = {1.0f};
-    CHECK(arma::approx_equal(arma::real(x.port_weights), B, "absdiff", 1e-6));
-
-    B = {0.0f};
-    CHECK(arma::approx_equal(arma::imag(x.port_weights), B, "absdiff", 1e-6));
+    CHECK(arma::approx_equal(x.port_weights, arma::cx_fmat(1, 1, arma::fill::ones), "absdiff", 1e-6));
     CHECK(std::abs(x.center_freq - 299792447.0f) < 0.1f);
 
     std::remove("test.qdant");
@@ -85,43 +80,43 @@ TEST_CASE("Arrayant reading from QDANT file - Multi-Element Array")
     double pi = arma::datum::pi;
     auto x = quadriga_lib::qdant_read<double>("test2.qdant", {1})[0];
 
-    arma::mat A = 20 * log10(sqrt(arma::real(x.e_theta.slice(0)) % arma::real(x.e_theta.slice(0)) + arma::imag(x.e_theta.slice(0)) % arma::imag(x.e_theta.slice(0))));
+    arma::mat A = 20 * log10(arma::abs(x.e_theta.slice(0)));
     arma::mat B = arma::reshape(arma::linspace<arma::vec>(1, 15, 15), 3, 5).t();
     CHECK(arma::approx_equal(A, B, "absdiff", 1e-13));
 
-    A = 20 * log10(sqrt(arma::real(x.e_phi.slice(0)) % arma::real(x.e_phi.slice(0)) + arma::imag(x.e_phi.slice(0)) % arma::imag(x.e_phi.slice(0))));
+    A = 20 * log10(arma::abs(x.e_phi.slice(0)));
     B = arma::reshape(arma::linspace<arma::vec>(2, 16, 15), 3, 5).t();
     CHECK(arma::approx_equal(A, B, "absdiff", 1e-13));
 
-    A = 20 * log10(sqrt(arma::real(x.e_theta.slice(1)) % arma::real(x.e_theta.slice(1)) + arma::imag(x.e_theta.slice(1)) % arma::imag(x.e_theta.slice(1))));
+    A = 20 * log10(arma::abs(x.e_theta.slice(1)));
     B = arma::reshape(arma::linspace<arma::vec>(3, 17, 15), 3, 5).t();
     CHECK(arma::approx_equal(A, B, "absdiff", 1e-13));
 
-    A = 20 * log10(sqrt(arma::real(x.e_phi.slice(1)) % arma::real(x.e_phi.slice(1)) + arma::imag(x.e_phi.slice(1)) % arma::imag(x.e_phi.slice(1))));
+    A = 20 * log10(arma::abs(x.e_phi.slice(1)));
     B = arma::reshape(arma::linspace<arma::vec>(4, 18, 15), 3, 5).t();
     CHECK(arma::approx_equal(A, B, "absdiff", 1e-13));
 
-    A = arma::atan2(arma::imag(x.e_theta.slice(0)), arma::real(x.e_theta.slice(0)));
+    A = arma::arg(x.e_theta.slice(0));
     B.fill(pi / 180.0);
     CHECK(arma::approx_equal(A, B, "absdiff", 1e-13));
 
-    A = arma::atan2(arma::imag(x.e_phi.slice(0)), arma::real(x.e_phi.slice(0)));
+    A = arma::arg(x.e_phi.slice(0));
     B.fill(2.0 * pi / 180.0);
     CHECK(arma::approx_equal(A, B, "absdiff", 1e-13));
 
-    A = arma::atan2(arma::imag(x.e_theta.slice(1)), arma::real(x.e_theta.slice(1)));
+    A = arma::arg(x.e_theta.slice(1));
     B.fill(3.0 * pi / 180.0);
     CHECK(arma::approx_equal(A, B, "absdiff", 1e-13));
 
-    A = arma::atan2(arma::imag(x.e_phi.slice(1)), arma::real(x.e_phi.slice(1)));
+    A = arma::arg(x.e_phi.slice(1));
     B.fill(4.0 * pi / 180.0);
     CHECK(arma::approx_equal(A, B, "absdiff", 1e-13));
 
-    A = sqrt(arma::real(x.port_weights) % arma::real(x.port_weights) + arma::imag(x.port_weights) % arma::imag(x.port_weights));
+    A = arma::abs(x.port_weights);
     B = arma::reshape(arma::linspace<arma::vec>(1, 6, 6), 2, 3);
     CHECK(arma::approx_equal(A, B, "absdiff", 1e-13));
 
-    A = arma::atan2(arma::imag(x.port_weights), arma::real(x.port_weights)) * 180.0 / pi;
+    A = arma::arg(x.port_weights) * 180.0 / pi;
     B = arma::reshape(arma::linspace<arma::vec>(5, 30, 6), 2, 3);
     CHECK(arma::approx_equal(A, B, "absdiff", 1e-12));
 
@@ -159,22 +154,15 @@ TEST_CASE("Arrayant reading from QDANT file - More complex test")
     B = {-pi / 2.0, 0.0, pi / 2.0};
     CHECK(arma::approx_equal(x.elevation_grid, B.t(), "absdiff", 1e-13));
 
-    B.zeros(3, 5);
-    CHECK(arma::approx_equal(arma::real(x.e_theta.slice(0)), B, "absdiff", 1e-13));
-    CHECK(arma::approx_equal(arma::real(x.e_phi.slice(0)), B, "absdiff", 1e-13));
-
-    B.fill(-std::sqrt(std::pow(10, 0.3)));
-    CHECK(arma::approx_equal(arma::imag(x.e_theta.slice(0)), B, "absdiff", 1e-13));
-
-    B.ones();
-    CHECK(arma::approx_equal(arma::imag(x.e_phi.slice(0)), B, "absdiff", 1e-13));
+    // e_theta: 3 dB at -90 degree; e_phi: a magnitude of 0 dB at 90 degree
+    const std::complex<double> V(0.0, -std::sqrt(std::pow(10, 0.3))), H(0.0, 1.0);
+    CHECK(arma::approx_equal(x.e_theta.slice(0), arma::cx_mat(3, 5, arma::fill::value(V)), "absdiff", 1e-13));
+    CHECK(arma::approx_equal(x.e_phi.slice(0), arma::cx_mat(3, 5, arma::fill::value(H)), "absdiff", 1e-13));
 
     B = {1.0, 2.0, 3.0};
     CHECK(arma::approx_equal(x.element_pos, B.t(), "absdiff", 1e-13));
 
-    B = {1.0 / std::sqrt(2.0)};
-    CHECK(arma::approx_equal(arma::real(x.port_weights), B, "absdiff", 1e-13));
-    CHECK(arma::approx_equal(arma::imag(x.port_weights), B, "absdiff", 1e-13));
+    CHECK(arma::approx_equal(x.port_weights, arma::cx_mat(1, 1, arma::fill::value(std::polar(1.0, pi / 4.0))), "absdiff", 1e-13));
 
     CHECK(std::abs(x.center_freq - 3.0e9) < 0.1f);
     CHECK(x.name == "unknown");
@@ -250,7 +238,8 @@ TEST_CASE("Arrayant reading from QDANT file - List of IDs")
     CHECK(a[0].center_freq == 3.0e9);
     CHECK(a[1].center_freq == 1.0e9);
     CHECK(a[0].azimuth_grid.n_elem == a[2].azimuth_grid.n_elem);
-    CHECK(arma::approx_equal(arma::real(a[0].e_theta), arma::real(a[2].e_theta), "absdiff", 0.0));
+    CHECK(arma::approx_equal(a[0].e_theta, a[2].e_theta, "absdiff", 0.0));
+    CHECK(arma::approx_equal(a[0].e_phi, a[2].e_phi, "absdiff", 0.0));
     CHECK(arma::approx_equal(arma::conv_to<arma::vec>::from(arma::vectorise(layout)), arma::vec{1.0, 2.0, 3.0}, "absdiff", 0.0));
 
     // No IDs: all entries; the same as listing them
@@ -371,8 +360,8 @@ TEST_CASE("Arrayant reading from QDANT file - Malformed counts throw runtime_err
         f.close();
         auto a = quadriga_lib::qdant_read<double>(fn, {1})[0];
         CHECK(a.n_elements() == 2);
-        CHECK(arma::all(arma::vectorise(arma::real(a.e_theta.slice(0))) == 1.0));
-        CHECK(arma::all(arma::vectorise(arma::real(a.e_theta.slice(1))) == 0.0));
+        CHECK(arma::all(arma::vectorise(a.e_theta.slice(0)) == std::complex<double>(1.0)));
+        CHECK(arma::all(arma::vectorise(a.e_theta.slice(1)) == std::complex<double>(0.0)));
         CHECK(a.element_pos(2, 1) == 3.0);
     }
 
@@ -384,8 +373,8 @@ TEST_CASE("Arrayant reading from QDANT file - Malformed counts throw runtime_err
         f.close();
         auto a = quadriga_lib::qdant_read<double>(fn, {1})[0];
         CHECK(a.n_elements() == 2);
-        CHECK(a.e_phi(0, 0, 1).real() == 1.0);
-        CHECK(a.e_phi(0, 1, 1).real() == 0.0);
+        CHECK(a.e_phi(0, 0, 1) == 1.0);
+        CHECK(a.e_phi(0, 1, 1) == 0.0);
     }
 
     std::remove(fn.c_str());

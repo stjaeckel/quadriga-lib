@@ -114,9 +114,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::cube lsp_anchor = (nrhs < 8) ? arma::cube() : qd_mex_get_Cube<double>(prhs[7], false, "lsp_anchor");
     const arma::mat eod_offset_deg = (nrhs < 9) ? arma::mat() : qd_mex_get_Mat<double>(prhs[8], false, "eod_offset_deg");
     const arma::vec abs_toa = (nrhs < 10) ? arma::vec() : qd_mex_get_Col<double>(prhs[9], false, "abs_toa");
-    arma::mat gr_eps_re, gr_eps_im;
+    arma::cx_mat gr_eps;
     if (nrhs > 10)
-        qd_mex_get_complex_Mat<double>(prhs[10], "gr_eps", gr_eps_re, gr_eps_im);
+        qd_mex_get_complex_Mat<double>(prhs[10], "gr_eps", gr_eps, false);
     const std::vector<bool> o2i = (nrhs < 12) ? std::vector<bool>() : qd_mex_matlab2vector_Bool(prhs[11], "o2i");
     const arma::u32_vec n_cluster =
         (nrhs < 13) ? arma::u32_vec() : qd_mex_get_Col<unsigned>(prhs[12], false, "n_cluster");
@@ -149,6 +149,5 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     arma::u32_vec *p_n_active = (nlhs > 6) ? &n_active : nullptr;
     CALL_QD(quadriga_lib::ssf_clusters(scenpar, tx_pos, rx_pos, lsp, rnd, delay, power, aod, eod, aoa, eoa, method,
-                                       rnd_freq, lsp_anchor, eod_offset_deg, abs_toa, gr_eps_re,
-                                       gr_eps_im, o2i, n_cluster, p_n_active));
+                                       rnd_freq, lsp_anchor, eod_offset_deg, abs_toa, gr_eps, o2i, n_cluster, p_n_active));
 }

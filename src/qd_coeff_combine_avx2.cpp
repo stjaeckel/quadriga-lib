@@ -85,255 +85,116 @@ static inline void phase_rotate_8(__m256 re, __m256 im, __m256 sp, __m256 cp, __
     *out_im = _mm256_mul_ps(ci, amp);
 }
 
-// Store the real and imaginary parts of 8 packed floats as 8 interleaved complex values (16 floats)
-static inline void store_interleaved_8f(float *__restrict p, __m256 re, __m256 im)
+// Load 8 interleaved complex values (16 floats or doubles) as real and imaginary part vectors in float
+// a0 = [r0 i0 r1 i1 | r2 i2 r3 i3], a1 = [r4 .. | r6 ..]: the shuffles give r0 r1 r4 r5 | r2 r3 r6 r7, the permute r0 .. r7
+static inline void split_cx8(__m256 a0, __m256 a1, __m256 *re, __m256 *im)
 {
-    const __m256 lo = _mm256_unpacklo_ps(re, im), hi = _mm256_unpackhi_ps(re, im); // [r0 i0 r1 i1 | r4 i4 r5 i5], [r2 i2 r3 i3 | r6 i6 r7 i7]
+    const __m256 r = _mm256_shuffle_ps(a0, a1, _MM_SHUFFLE(2, 0, 2, 0)), i = _mm256_shuffle_ps(a0, a1, _MM_SHUFFLE(3, 1, 3, 1));
+    *re = _mm256_castpd_ps(_mm256_permute4x64_pd(_mm256_castps_pd(r), 0xD8));
+    *im = _mm256_castpd_ps(_mm256_permute4x64_pd(_mm256_castps_pd(i), 0xD8));
+}
+static inline void load_cx8(const float *p, __m256 *re, __m256 *im)
+{
+    split_cx8(_mm256_loadu_ps(p), _mm256_loadu_ps(p + 8), re, im);
+}
+static inline void load_cx8(const double *p, __m256 *re, __m256 *im)
+{
+    split_cx8(_mm256_set_m128(_mm256_cvtpd_ps(_mm256_loadu_pd(p + 4)), _mm256_cvtpd_ps(_mm256_loadu_pd(p))),
+              _mm256_set_m128(_mm256_cvtpd_ps(_mm256_loadu_pd(p + 12)), _mm256_cvtpd_ps(_mm256_loadu_pd(p + 8))), re, im);
+}
+
+// Store the real and imaginary part vectors as 8 interleaved complex values (16 floats or doubles)
+static inline void store_cx8(float *p, __m256 re, __m256 im)
+{
+    const __m256 lo = _mm256_unpacklo_ps(re, im), hi = _mm256_unpackhi_ps(re, im); // [r0 i0 r1 i1 | r4 i4 r5 i5], [r2 .. | r6 ..]
     _mm256_storeu_ps(p, _mm256_permute2f128_ps(lo, hi, 0x20));                     // r0 i0 r1 i1 r2 i2 r3 i3
     _mm256_storeu_ps(p + 8, _mm256_permute2f128_ps(lo, hi, 0x31));                 // r4 i4 r5 i5 r6 i6 r7 i7
 }
-
-// Float specialization: all arithmetic in single precision. Phase fmod keeps the sincos input
-// small so the float-only Cody-Waite range reduction stays accurate.
-template <>
-void qd_coeff_combine_avx2<float>(const float *__restrict pVrr, const float *__restrict pVri,
-                                  const float *__restrict pHrr, const float *__restrict pHri,
-                                  const float *__restrict pVtr, const float *__restrict pVti,
-                                  const float *__restrict pHtr, const float *__restrict pHti,
-                                  const float *__restrict pM,
-                                  const float *__restrict p_delays,
-                                  float wave_number,
-                                  float wavelength,
-                                  float path_amplitude,
-                                  std::complex<float> *__restrict p_coeff_cx,
-                                  size_t n_links)
+static inline void store_cx8(double *p, __m256 re, __m256 im)
 {
-    float *__restrict p_coeff = (float *)p_coeff_cx; // Interleaved real and imaginary parts
+    const __m256 lo = _mm256_unpacklo_ps(re, im), hi = _mm256_unpackhi_ps(re, im); // [r0 i0 r1 i1 | r4 i4 r5 i5], [r2 .. | r6 ..]
+    _mm256_storeu_pd(p, _mm256_cvtps_pd(_mm256_castps256_ps128(lo)));                // r0 i0 r1 i1
+    _mm256_storeu_pd(p + 4, _mm256_cvtps_pd(_mm256_castps256_ps128(hi)));            // r2 i2 r3 i3
+    _mm256_storeu_pd(p + 8, _mm256_cvtps_pd(_mm256_extractf128_ps(lo, 1)));          // r4 i4 r5 i5
+    _mm256_storeu_pd(p + 12, _mm256_cvtps_pd(_mm256_extractf128_ps(hi, 1)));         // r6 i6 r7 i7
+}
+
+// The Jones product runs in 8-wide float for float and double. The path lengths of double stay in double for the
+// fmod, and _fm256_sincos256_pd reduces the phase in double before evaluating the polynomial in float, so the phase
+// keeps double-precision accuracy; float uses the float range reduction (fmod keeps the phase small).
+template <typename dtype>
+void qd_coeff_combine_avx2(const std::complex<dtype> *__restrict pVr, const std::complex<dtype> *__restrict pHr,
+                           const std::complex<dtype> *__restrict pVt, const std::complex<dtype> *__restrict pHt,
+                           const dtype *__restrict pM, const dtype *__restrict p_delays,
+                           dtype wave_number, dtype wavelength, dtype path_amplitude,
+                           std::complex<dtype> *__restrict p_coeff, size_t n_links)
+{
     // Broadcast polarization transfer matrix
-    __m256 M0 = _mm256_set1_ps(pM[0]), M1 = _mm256_set1_ps(pM[1]);
-    __m256 M2 = _mm256_set1_ps(pM[2]), M3 = _mm256_set1_ps(pM[3]);
-    __m256 M4 = _mm256_set1_ps(pM[4]), M5 = _mm256_set1_ps(pM[5]);
-    __m256 M6 = _mm256_set1_ps(pM[6]), M7 = _mm256_set1_ps(pM[7]);
+    const __m256 M0 = _mm256_set1_ps((float)pM[0]), M1 = _mm256_set1_ps((float)pM[1]);
+    const __m256 M2 = _mm256_set1_ps((float)pM[2]), M3 = _mm256_set1_ps((float)pM[3]);
+    const __m256 M4 = _mm256_set1_ps((float)pM[4]), M5 = _mm256_set1_ps((float)pM[5]);
+    const __m256 M6 = _mm256_set1_ps((float)pM[6]), M7 = _mm256_set1_ps((float)pM[7]);
+    const __m256 vAmp = _mm256_set1_ps((float)path_amplitude);
 
-    __m256 vWN = _mm256_set1_ps(wave_number);
-    __m256 vWL = _mm256_set1_ps(wavelength);
-    __m256 vInvWL = _mm256_set1_ps(1.0f / wavelength);
-    __m256 vAmp = _mm256_set1_ps(path_amplitude);
-
-    // Mask LUT for tail handling: first 8 entries are all-ones, next 8 are zero.
-    // Selecting at offset (8 - tail) gives the correct mask for 'tail' active lanes.
-    alignas(32) static const int32_t mask_lut[16] = {-1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0};
-
-    size_t n8 = n_links & ~size_t(7); // largest multiple of 8 <= n_links
-    size_t R = 0;
-
-    for (; R < n_links; R += 8)
+    // 8 links: patterns, path lengths, output
+    auto block = [&](const std::complex<dtype> *vr, const std::complex<dtype> *hr, const std::complex<dtype> *vt,
+                     const std::complex<dtype> *ht, const dtype *dl, std::complex<dtype> *out)
     {
-        __m256 Vrr, Vri, Hrr, Hri, Vtr, Vti, Htr, Hti, dl;
-
-        if (R < n8) // Full 8-wide vector
-        {
-            Vrr = _mm256_loadu_ps(pVrr + R);
-            Vri = _mm256_loadu_ps(pVri + R);
-            Hrr = _mm256_loadu_ps(pHrr + R);
-            Hri = _mm256_loadu_ps(pHri + R);
-            Vtr = _mm256_loadu_ps(pVtr + R);
-            Vti = _mm256_loadu_ps(pVti + R);
-            Htr = _mm256_loadu_ps(pHtr + R);
-            Hti = _mm256_loadu_ps(pHti + R);
-            dl = _mm256_loadu_ps(p_delays + R);
-        }
-        else // Tail: masked load pads inactive lanes with zero
-        {
-            __m256i mask = _mm256_loadu_si256((const __m256i *)(mask_lut + 8 - (n_links - R)));
-            Vrr = _mm256_maskload_ps(pVrr + R, mask);
-            Vri = _mm256_maskload_ps(pVri + R, mask);
-            Hrr = _mm256_maskload_ps(pHrr + R, mask);
-            Hri = _mm256_maskload_ps(pHri + R, mask);
-            Vtr = _mm256_maskload_ps(pVtr + R, mask);
-            Vti = _mm256_maskload_ps(pVti + R, mask);
-            Htr = _mm256_maskload_ps(pHtr + R, mask);
-            Hti = _mm256_maskload_ps(pHti + R, mask);
-            dl = _mm256_maskload_ps(p_delays + R, mask);
-        }
+        __m256 Vrr, Vri, Hrr, Hri, Vtr, Vti, Htr, Hti;
+        load_cx8((const dtype *)vr, &Vrr, &Vri), load_cx8((const dtype *)hr, &Hrr, &Hri);
+        load_cx8((const dtype *)vt, &Vtr, &Vti), load_cx8((const dtype *)ht, &Htr, &Hti);
 
         __m256 re, im;
-        jones_product_8(Vrr, Vri, Hrr, Hri, Vtr, Vti, Htr, Hti,
-                        M0, M1, M2, M3, M4, M5, M6, M7, &re, &im);
+        jones_product_8(Vrr, Vri, Hrr, Hri, Vtr, Vti, Htr, Hti, M0, M1, M2, M3, M4, M5, M6, M7, &re, &im);
 
         // Phase = wave_number * fmod(dl, wavelength)
-        __m256 ratio = _mm256_mul_ps(dl, vInvWL);
-        __m256 trunc_r = _mm256_round_ps(ratio, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC);
-        __m256 rem = _mm256_fnmadd_ps(trunc_r, vWL, dl); // dl - trunc(dl/wl)*wl
-        __m256 phase = _mm256_mul_ps(vWN, rem);
-
-        // Sincos (float range reduction, safe because fmod keeps phase small)
         __m256 sp, cp;
-        _fm256_sincos256_ps(phase, &sp, &cp);
-
-        // Phase rotation + amplitude scaling
-        __m256 out_re, out_im;
-        phase_rotate_8(re, im, sp, cp, vAmp, &out_re, &out_im);
-
-        if (R < n8)
-            store_interleaved_8f(p_coeff + 2 * R, out_re, out_im);
+        if constexpr (sizeof(dtype) == sizeof(float))
+        {
+            const __m256 d = _mm256_loadu_ps((const float *)dl);
+            const __m256 t = _mm256_round_ps(_mm256_mul_ps(d, _mm256_set1_ps(1.0f / (float)wavelength)), _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC);
+            const __m256 phase = _mm256_mul_ps(_mm256_set1_ps((float)wave_number), _mm256_fnmadd_ps(t, _mm256_set1_ps((float)wavelength), d));
+            _fm256_sincos256_ps(phase, &sp, &cp);
+        }
         else
         {
-            alignas(32) float tmp[16];
-            store_interleaved_8f(tmp, out_re, out_im);
-            std::memcpy(p_coeff + 2 * R, tmp, 2 * (n_links - R) * sizeof(float));
+            const __m256d inv = _mm256_set1_pd(1.0 / (double)wavelength), wl = _mm256_set1_pd((double)wavelength), wn = _mm256_set1_pd((double)wave_number);
+            __m256d ph[2];
+            for (int h = 0; h < 2; ++h)
+            {
+                const __m256d d = _mm256_loadu_pd((const double *)dl + 4 * h);
+                const __m256d t = _mm256_round_pd(_mm256_mul_pd(d, inv), _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC);
+                ph[h] = _mm256_mul_pd(wn, _mm256_fnmadd_pd(t, wl, d));
+            }
+            _fm256_sincos256_pd(ph[0], ph[1], &sp, &cp);
         }
-    }
-}
 
-// Double specialization: the Jones product runs in 8-wide float. The path lengths stay in double for the fmod, and
-// _fm256_sincos256_pd reduces the phase in double before evaluating the polynomial in float, so the phase keeps
-// double-precision accuracy. Results are converted back to double.
+        __m256 out_re, out_im;
+        phase_rotate_8(re, im, sp, cp, vAmp, &out_re, &out_im);
+        store_cx8((dtype *)out, out_re, out_im);
+    };
 
-// Load 8 consecutive doubles as 8 packed floats
-static inline __m256 load_8d_as_8f(const double *__restrict p)
-{
-    __m128 lo = _mm256_cvtpd_ps(_mm256_loadu_pd(p));
-    __m128 hi = _mm256_cvtpd_ps(_mm256_loadu_pd(p + 4));
-    return _mm256_set_m128(hi, lo);
-}
-
-// Store the real and imaginary parts of 8 packed floats as 8 interleaved complex doubles (16 values)
-static inline void store_8f_as_8d_interleaved(double *__restrict p, __m256 re, __m256 im)
-{
-    for (int h = 0; h < 2; ++h)
-    {
-        const __m256d r = _mm256_cvtps_pd(h == 0 ? _mm256_castps256_ps128(re) : _mm256_extractf128_ps(re, 1));
-        const __m256d i = _mm256_cvtps_pd(h == 0 ? _mm256_castps256_ps128(im) : _mm256_extractf128_ps(im, 1));
-        const __m256d lo = _mm256_unpacklo_pd(r, i), hi = _mm256_unpackhi_pd(r, i); // [r0 i0 | r2 i2], [r1 i1 | r3 i3]
-        _mm256_storeu_pd(p + 8 * h, _mm256_permute2f128_pd(lo, hi, 0x20));         // r0 i0 r1 i1
-        _mm256_storeu_pd(p + 8 * h + 4, _mm256_permute2f128_pd(lo, hi, 0x31));     // r2 i2 r3 i3
-    }
-}
-
-template <>
-void qd_coeff_combine_avx2<double>(const double *__restrict pVrr, const double *__restrict pVri,
-                                   const double *__restrict pHrr, const double *__restrict pHri,
-                                   const double *__restrict pVtr, const double *__restrict pVti,
-                                   const double *__restrict pHtr, const double *__restrict pHti,
-                                   const double *__restrict pM,
-                                   const double *__restrict p_delays,
-                                   double wave_number,
-                                   double wavelength,
-                                   double path_amplitude,
-                                   std::complex<double> *__restrict p_coeff_cx,
-                                   size_t n_links)
-{
-    double *__restrict p_coeff = (double *)p_coeff_cx; // Interleaved real and imaginary parts
-    // Broadcast polarization transfer matrix (convert to float once)
-    __m256 M0 = _mm256_set1_ps((float)pM[0]), M1 = _mm256_set1_ps((float)pM[1]);
-    __m256 M2 = _mm256_set1_ps((float)pM[2]), M3 = _mm256_set1_ps((float)pM[3]);
-    __m256 M4 = _mm256_set1_ps((float)pM[4]), M5 = _mm256_set1_ps((float)pM[5]);
-    __m256 M6 = _mm256_set1_ps((float)pM[6]), M7 = _mm256_set1_ps((float)pM[7]);
-
-    // Scalar constants (double for phase path, float for amplitude)
-    __m256d vWN_d = _mm256_set1_pd(wave_number);
-    __m256d vWL_d = _mm256_set1_pd(wavelength);
-    __m256d vInvWL_d = _mm256_set1_pd(1.0 / wavelength);
-    __m256 vAmp = _mm256_set1_ps((float)path_amplitude);
-
-    size_t n8 = n_links & ~size_t(7);
     size_t R = 0;
+    for (; R + 8 <= n_links; R += 8)
+        block(pVr + R, pHr + R, pVt + R, pHt + R, p_delays + R, p_coeff + R);
 
-    for (; R < n8; R += 8)
+    if (R < n_links) // The last 1-7 links go through zero-padded buffers
     {
-        __m256 Vrr = load_8d_as_8f(pVrr + R), Vri = load_8d_as_8f(pVri + R);
-        __m256 Hrr = load_8d_as_8f(pHrr + R), Hri = load_8d_as_8f(pHri + R);
-        __m256 Vtr = load_8d_as_8f(pVtr + R), Vti = load_8d_as_8f(pVti + R);
-        __m256 Htr = load_8d_as_8f(pHtr + R), Hti = load_8d_as_8f(pHti + R);
-
-        // Jones product in float
-        __m256 re, im;
-        jones_product_8(Vrr, Vri, Hrr, Hri, Vtr, Vti, Htr, Hti,
-                        M0, M1, M2, M3, M4, M5, M6, M7, &re, &im);
-
-        // Phase in double: phase = wave_number * fmod(dl, wavelength)
-        __m256d dl_lo = _mm256_loadu_pd(p_delays + R);
-        __m256d dl_hi = _mm256_loadu_pd(p_delays + R + 4);
-
-        __m256d r_lo = _mm256_mul_pd(dl_lo, vInvWL_d);
-        __m256d r_hi = _mm256_mul_pd(dl_hi, vInvWL_d);
-        __m256d t_lo = _mm256_round_pd(r_lo, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC);
-        __m256d t_hi = _mm256_round_pd(r_hi, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC);
-        __m256d rem_lo = _mm256_fnmadd_pd(t_lo, vWL_d, dl_lo);
-        __m256d rem_hi = _mm256_fnmadd_pd(t_hi, vWL_d, dl_hi);
-        __m256d phase_lo = _mm256_mul_pd(vWN_d, rem_lo);
-        __m256d phase_hi = _mm256_mul_pd(vWN_d, rem_hi);
-
-        // Sincos with double-precision range reduction, float polynomial
-        __m256 sp, cp;
-        _fm256_sincos256_pd(phase_lo, phase_hi, &sp, &cp);
-
-        // Phase rotation + amplitude scaling (float)
-        __m256 out_re, out_im;
-        phase_rotate_8(re, im, sp, cp, vAmp, &out_re, &out_im);
-
-        store_8f_as_8d_interleaved(p_coeff + 2 * R, out_re, out_im);
-    }
-
-    // Tail: the remaining 1-7 links
-    if (R < n_links)
-    {
-        size_t tail = n_links - R;
-
-        // Zero-padded buffers: patterns in float, path lengths in double
-        alignas(32) float bVrr[8] = {}, bVri[8] = {}, bHrr[8] = {}, bHri[8] = {};
-        alignas(32) float bVtr[8] = {}, bVti[8] = {}, bHtr[8] = {}, bHti[8] = {};
-        alignas(32) double bDl[8] = {};
-
-        for (size_t i = 0; i < tail; ++i)
-        {
-            bVrr[i] = (float)pVrr[R + i];
-            bVri[i] = (float)pVri[R + i];
-            bHrr[i] = (float)pHrr[R + i];
-            bHri[i] = (float)pHri[R + i];
-            bVtr[i] = (float)pVtr[R + i];
-            bVti[i] = (float)pVti[R + i];
-            bHtr[i] = (float)pHtr[R + i];
-            bHti[i] = (float)pHti[R + i];
-            bDl[i] = p_delays[R + i];
-        }
-
-        __m256 re, im;
-        jones_product_8(_mm256_load_ps(bVrr), _mm256_load_ps(bVri),
-                        _mm256_load_ps(bHrr), _mm256_load_ps(bHri),
-                        _mm256_load_ps(bVtr), _mm256_load_ps(bVti),
-                        _mm256_load_ps(bHtr), _mm256_load_ps(bHti),
-                        M0, M1, M2, M3, M4, M5, M6, M7, &re, &im);
-
-        // Phase in double
-        __m256d dl_lo = _mm256_load_pd(bDl);
-        __m256d dl_hi = _mm256_load_pd(bDl + 4);
-
-        __m256d r_lo = _mm256_mul_pd(dl_lo, vInvWL_d);
-        __m256d r_hi = _mm256_mul_pd(dl_hi, vInvWL_d);
-        __m256d t_lo = _mm256_round_pd(r_lo, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC);
-        __m256d t_hi = _mm256_round_pd(r_hi, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC);
-        __m256d rem_lo = _mm256_fnmadd_pd(t_lo, vWL_d, dl_lo);
-        __m256d rem_hi = _mm256_fnmadd_pd(t_hi, vWL_d, dl_hi);
-        __m256d phase_lo = _mm256_mul_pd(vWN_d, rem_lo);
-        __m256d phase_hi = _mm256_mul_pd(vWN_d, rem_hi);
-
-        __m256 sp, cp;
-        _fm256_sincos256_pd(phase_lo, phase_hi, &sp, &cp);
-
-        __m256 out_re, out_im;
-        phase_rotate_8(re, im, sp, cp, vAmp, &out_re, &out_im);
-
-        // Write back the valid lanes as double
-        alignas(32) float tmp_re[8], tmp_im[8];
-        _mm256_store_ps(tmp_re, out_re);
-        _mm256_store_ps(tmp_im, out_im);
-
-        for (size_t i = 0; i < tail; ++i)
-        {
-            p_coeff[2 * (R + i)] = (double)tmp_re[i];
-            p_coeff[2 * (R + i) + 1] = (double)tmp_im[i];
-        }
+        const size_t n = n_links - R;
+        alignas(32) std::complex<dtype> bVr[8] = {}, bHr[8] = {}, bVt[8] = {}, bHt[8] = {}, out[8];
+        alignas(32) dtype bDl[8] = {};
+        for (size_t i = 0; i < n; ++i)
+            bVr[i] = pVr[R + i], bHr[i] = pHr[R + i], bVt[i] = pVt[R + i], bHt[i] = pHt[R + i], bDl[i] = p_delays[R + i];
+        block(bVr, bHr, bVt, bHt, bDl, out);
+        for (size_t i = 0; i < n; ++i)
+            p_coeff[R + i] = out[i];
     }
 }
+
+// The instantiations repeat __restrict: MSVC makes it part of the mangled name
+template void qd_coeff_combine_avx2(const std::complex<float> *__restrict, const std::complex<float> *__restrict, const std::complex<float> *__restrict,
+                                    const std::complex<float> *__restrict, const float *__restrict, const float *__restrict, float, float, float,
+                                    std::complex<float> *__restrict, size_t);
+template void qd_coeff_combine_avx2(const std::complex<double> *__restrict, const std::complex<double> *__restrict, const std::complex<double> *__restrict,
+                                    const std::complex<double> *__restrict, const double *__restrict, const double *__restrict, double, double, double,
+                                    std::complex<double> *__restrict, size_t);

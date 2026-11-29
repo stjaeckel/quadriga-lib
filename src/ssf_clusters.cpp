@@ -400,8 +400,7 @@ void quadriga_lib::ssf_clusters(
     const arma::cube &lsp_anchor = arma::cube(),
     const arma::mat &eod_offset_deg = arma::mat(),
     const arma::vec &abs_toa = arma::vec(),
-    const arma::mat &gr_eps_re = arma::mat(),
-    const arma::mat &gr_eps_im = arma::mat(),
+    const arma::cx_mat &gr_eps = arma::cx_mat(),
     const std::vector<bool> &o2i = std::vector<bool>(),
     const arma::u32_vec &n_cluster = arma::u32_vec(),
     arma::u32_vec *n_active = nullptr);
@@ -425,8 +424,8 @@ void quadriga_lib::ssf_clusters(
   `"quadriga"` in NLOS scenarios; omitted = 0; `[n_link, n_freq]`
 - **`abs_toa`** *(optional)* — Absolute TOA offset in [s] from [[lsp_generate]], >= 0; required by `"quadriga"` in
   NLOS scenarios with `absTOA_mu > -30`; omitted = no offset; `[n_link]`
-- **`gr_eps_re`**, **`gr_eps_im`** *(optional)* — Ground permittivity `gr_eps_re - j·gr_eps_im` from
-  [[lsp_generate]], real part >= 1, imaginary part >= 0; required if `GR_enabled > 0`; `[n_link, n_freq]`
+- **`gr_eps`** *(optional)* — Ground permittivity from [[lsp_generate]], used as `conj(gr_eps)`, real part >= 1,
+  imaginary part >= 0; required if `GR_enabled > 0`; `[n_link, n_freq]`
 - **`o2i`** *(optional)* — O2I flag per link (mean arrival elevation 0); used by `"38.901"` in NLOS scenarios; omitted =
   none; `[n_link]`
 - **`n_cluster`** *(optional)* — Active NLOS clusters per link in `[min(max(1, NumClusters_min - 1), N), N]`;
@@ -462,8 +461,7 @@ void quadriga_lib::ssf_clusters(const std::unordered_map<std::string, double> &s
                                 const arma::cube &lsp_anchor,
                                 const arma::mat &eod_offset_deg,
                                 const arma::vec &abs_toa,
-                                const arma::mat &gr_eps_re,
-                                const arma::mat &gr_eps_im,
+                                const arma::cx_mat &gr_eps,
                                 const std::vector<bool> &o2i,
                                 const arma::u32_vec &n_cluster,
                                 arma::u32_vec *n_active)
@@ -550,7 +548,7 @@ void quadriga_lib::ssf_clusters(const std::unordered_map<std::string, double> &s
             "Method 'quadriga' requires 'abs_toa' in NLOS scenarios that define the absolute TOA ('absTOA_mu' > -30): "
             "the NLOS clusters start at the excess delay of TR 38.901 clause 7.6.9.");
     if (G)
-        qd_gbsm_check_gr(gr_eps_re, gr_eps_im, n_link, F, tx, rx);
+        qd_gbsm_check_gr(gr_eps, n_link, F, tx, rx);
     if (m_tr && !o2i.empty() && o2i.size() != n_link)
         throw std::invalid_argument("Number of elements in 'o2i' does not match number of columns in 'rx_pos'.");
     if (!n_cluster.empty())
@@ -565,7 +563,7 @@ void quadriga_lib::ssf_clusters(const std::unordered_map<std::string, double> &s
                                         std::to_string(N) + "].");
     }
     qd_check_alias_list({&delay, &power, &aod, &eod, &aoa, &eoa}, {"delay", "power", "aod", "eod", "aoa", "eoa"},
-                        &tx_pos, &rx_pos, &lsp, &rnd, &rnd_freq, &lsp_anchor, &eod_offset_deg, &abs_toa, &gr_eps_re, &gr_eps_im);
+                        &tx_pos, &rx_pos, &lsp, &rnd, &rnd_freq, &lsp_anchor, &eod_offset_deg, &abs_toa, &gr_eps);
     qd_check_alias(n_active, "n_active", &n_cluster);
 
     // Outputs
@@ -610,13 +608,10 @@ void quadriga_lib::ssf_clusters(const std::unordered_map<std::string, double> &s
             tau_gr = (d_gr + d3D > 0.0) ? 4.0 * ht * hr / ((d_gr + d3D) * qd_speed_of_light) : 0.0;
             e_gr = -std::atan2(ht + hr, d2D);
             g_gr = m_qd ? 1.0 : (d3D / d_gr1) * (d3D / d_gr1);
-            const double ct = -(ht + hr) / d_gr1, s2 = (d2D / d_gr1) * (d2D / d_gr1);
             for (arma::uword k = 0; k < F; ++k)
             {
-                const std::complex<double> eps(gr_eps_re(l, k), -gr_eps_im(l, k));
-                const std::complex<double> q = std::sqrt(eps - s2), a = eps * ct, d_par = a - q, d_per = ct - q;
-                const std::complex<double> R_par = (d_par == 0.0) ? 0.0 : (a + q) / d_par;
-                const std::complex<double> R_per = (d_per == 0.0) ? 0.0 : (ct + q) / d_per;
+                std::complex<double> R_par, R_per;
+                qd_gbsm_fresnel(gr_eps(l, k), ht, hr, d2D, R_par, R_per);
                 R2[k] = 0.5 * (std::norm(R_par) + std::norm(R_per));
             }
         }

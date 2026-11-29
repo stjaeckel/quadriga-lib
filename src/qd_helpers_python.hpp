@@ -22,252 +22,114 @@
 
 namespace py = pybind11;
 
-template <typename T>
-struct qd_is_complex : std::false_type
-{
-};
-template <typename T>
-struct qd_is_complex<std::complex<T>> : std::true_type
-{
-};
-
 // -------------------------------- qd_python_copy2numpy --------------------------------
 
-// copy2numpy, copy2list and stack2numpy cast dtype to dtype_numpy. With 'im' given, a real dtype_numpy interleaves
-// re and im along the rows (twice the rows; for a Col twice the elements), a complex dtype_numpy combines them.
-// Case 1: real copy, Case 2: interleaved re/im, Case 3: complex output.
+// copy2numpy, copy2list and stack2numpy copy Armadillo data into new numpy arrays, cast from dtype to dtype_numpy
 
 // arma::Col -> numpy array, optional element selection
 template <typename dtype, typename dtype_numpy = dtype>
-static inline py::array_t<dtype_numpy> qd_python_copy2numpy(const arma::Col<dtype> *re,
-                                                     const arma::Col<dtype> *im = nullptr,
+static inline py::array_t<dtype_numpy> qd_python_copy2numpy(const arma::Col<dtype> *input,
                                                      const arma::uvec &i_elem = {},
                                                      bool transpose = false)
 {
-    static_assert(std::is_arithmetic_v<dtype_numpy> || qd_is_complex<dtype_numpy>::value, "dtype_numpy must be an arithmetic type or std::complex<...>");
-
-    if (re == nullptr)
-        throw std::invalid_argument("Input 're' must not be null.");
-
-    if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value)
-        if (im == nullptr)
-            throw std::invalid_argument("Complex output requires the imaginary part 'im'.");
-
-    if (im != nullptr && im->n_elem != re->n_elem)
-        throw std::invalid_argument("Sizes of real and imaginary parts do not match.");
+    if (input == nullptr)
+        throw std::invalid_argument("Input must not be null.");
 
     const bool select = !i_elem.empty();
-    const size_t n_elements = select ? i_elem.n_elem : re->n_elem;
-
-    size_t out_elem = n_elements;
-    if constexpr (!qd_is_complex<dtype_numpy>::value)
-        if (im != nullptr)
-            out_elem = 2 * n_elements;
-
-    const py::ssize_t n_bytes = sizeof(dtype_numpy);
-    const py::ssize_t oe = (py::ssize_t)out_elem;
-    const std::vector<py::ssize_t> shape = transpose ? std::vector<py::ssize_t>{1, oe} : std::vector<py::ssize_t>{oe};
-    const std::vector<py::ssize_t> strides = transpose ? std::vector<py::ssize_t>{oe * n_bytes, n_bytes} : std::vector<py::ssize_t>{n_bytes};
+    const py::ssize_t n = (py::ssize_t)(select ? i_elem.n_elem : input->n_elem), n_bytes = sizeof(dtype_numpy);
+    const std::vector<py::ssize_t> shape = transpose ? std::vector<py::ssize_t>{1, n} : std::vector<py::ssize_t>{n};
+    const std::vector<py::ssize_t> strides = transpose ? std::vector<py::ssize_t>{n * n_bytes, n_bytes} : std::vector<py::ssize_t>{n_bytes};
     py::array_t<dtype_numpy> output(shape, strides);
     dtype_numpy *p_out = output.mutable_data();
+    const dtype *p_in = input->memptr();
 
-    const dtype *p_re = re->memptr();
-    const dtype *p_im = (im != nullptr) ? im->memptr() : nullptr;
-
-    for (size_t k = 0; k < n_elements; ++k)
+    for (py::ssize_t k = 0; k < n; ++k)
     {
-        const size_t idx = select ? i_elem[k] : k;
-        if (select && idx >= re->n_elem)
+        const size_t idx = select ? i_elem[k] : (size_t)k;
+        if (select && idx >= input->n_elem)
             throw std::out_of_range("Index out of bound.");
-
-        if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value) // Case 3: complex output from re / im
-        {
-            using real_t = typename dtype_numpy::value_type;
-            p_out[k] = dtype_numpy((real_t)p_re[idx], (real_t)p_im[idx]);
-        }
-        else if (im == nullptr) // Case 1: real copy with cast
-            p_out[k] = (dtype_numpy)p_re[idx];
-        else // Case 2: interleaved re/im (out_elem == 2 * n_elements)
-        {
-            p_out[2 * k] = (dtype_numpy)p_re[idx];
-            p_out[2 * k + 1] = (dtype_numpy)p_im[idx];
-        }
+        p_out[k] = (dtype_numpy)p_in[idx];
     }
     return output;
 }
 
 // arma::Mat -> numpy array, optional column selection
 template <typename dtype, typename dtype_numpy = dtype>
-static inline py::array_t<dtype_numpy> qd_python_copy2numpy(const arma::Mat<dtype> *re,
-                                                     const arma::Mat<dtype> *im = nullptr,
+static inline py::array_t<dtype_numpy> qd_python_copy2numpy(const arma::Mat<dtype> *input,
                                                      const arma::uvec &i_col = {})
 {
-    static_assert(std::is_arithmetic_v<dtype_numpy> || qd_is_complex<dtype_numpy>::value, "dtype_numpy must be an arithmetic type or std::complex<...>");
-
-    if (re == nullptr)
-        throw std::invalid_argument("Input 're' must not be null.");
-
-    if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value)
-        if (im == nullptr)
-            throw std::invalid_argument("Complex output requires the imaginary part 'im'.");
-
-    if (im != nullptr && (im->n_rows != re->n_rows || im->n_cols != re->n_cols))
-        throw std::invalid_argument("Sizes of real and imaginary parts do not match.");
+    if (input == nullptr)
+        throw std::invalid_argument("Input must not be null.");
 
     const bool select = !i_col.empty();
-    const size_t n_cols = select ? i_col.n_elem : re->n_cols;
-    const size_t n_rows = re->n_rows;
-
-    size_t out_rows = n_rows;
-    if constexpr (!qd_is_complex<dtype_numpy>::value)
-        if (im != nullptr)
-            out_rows = 2 * n_rows;
-
+    const size_t n_cols = select ? i_col.n_elem : input->n_cols, n_rows = input->n_rows;
     const size_t n_bytes = sizeof(dtype_numpy);
-    std::array<py::ssize_t, 2> shape = {(py::ssize_t)out_rows, (py::ssize_t)n_cols};
-    std::array<py::ssize_t, 2> strides = {(py::ssize_t)n_bytes, py::ssize_t(out_rows * n_bytes)};
+    std::array<py::ssize_t, 2> shape = {(py::ssize_t)n_rows, (py::ssize_t)n_cols};
+    std::array<py::ssize_t, 2> strides = {(py::ssize_t)n_bytes, py::ssize_t(n_rows * n_bytes)};
     py::array_t<dtype_numpy> output(shape, strides);
     dtype_numpy *p_out = output.mutable_data();
 
     for (size_t c = 0; c < n_cols; ++c)
     {
         const size_t src_col = select ? i_col[c] : c;
-        if (select && src_col >= re->n_cols)
+        if (select && src_col >= input->n_cols)
             throw std::out_of_range("Index out of bound.");
-
-        const dtype *p_re = re->colptr(src_col);
-        const dtype *p_im = (im != nullptr) ? im->colptr(src_col) : nullptr;
-
-        if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value) // Case 3: complex output from re / im
-        {
-            using real_t = typename dtype_numpy::value_type;
-            dtype_numpy *dc = p_out + c * out_rows;
-            for (size_t i = 0; i < n_rows; ++i)
-                dc[i] = dtype_numpy((real_t)p_re[i], (real_t)p_im[i]);
-        }
-        else
-        {
-            dtype_numpy *dc = p_out + c * out_rows;
-            if (im == nullptr) // Case 1: real copy with cast
-                for (size_t i = 0; i < n_rows; ++i)
-                    dc[i] = (dtype_numpy)p_re[i];
-            else // Case 2: interleaved re/im along rows (out_rows == 2 * n_rows)
-                for (size_t i = 0; i < n_rows; ++i)
-                {
-                    dc[2 * i] = (dtype_numpy)p_re[i];
-                    dc[2 * i + 1] = (dtype_numpy)p_im[i];
-                }
-        }
+        const dtype *p_in = input->colptr(src_col);
+        dtype_numpy *dc = p_out + c * n_rows;
+        for (size_t i = 0; i < n_rows; ++i)
+            dc[i] = (dtype_numpy)p_in[i];
     }
     return output;
 }
 
 // arma::Cube -> numpy array, optional slice selection
 template <typename dtype, typename dtype_numpy = dtype>
-static inline py::array_t<dtype_numpy> qd_python_copy2numpy(const arma::Cube<dtype> *re,
-                                                     const arma::Cube<dtype> *im = nullptr,
+static inline py::array_t<dtype_numpy> qd_python_copy2numpy(const arma::Cube<dtype> *input,
                                                      const arma::uvec &i_slice = {})
 {
-    static_assert(std::is_arithmetic_v<dtype_numpy> || qd_is_complex<dtype_numpy>::value, "dtype_numpy must be an arithmetic type or std::complex<...>");
-
-    if (re == nullptr)
-        throw std::invalid_argument("Input 're' must not be null.");
-
-    if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value)
-        if (im == nullptr)
-            throw std::invalid_argument("Complex output requires the imaginary part 'im'.");
-
-    if (im != nullptr && (im->n_rows != re->n_rows || im->n_cols != re->n_cols || im->n_slices != re->n_slices))
-        throw std::invalid_argument("Sizes of real and imaginary parts do not match.");
+    if (input == nullptr)
+        throw std::invalid_argument("Input must not be null.");
 
     const bool select = !i_slice.empty();
-    const size_t n_cols = re->n_cols;
-    const size_t n_slices = select ? i_slice.n_elem : re->n_slices;
-    const size_t n_rows = re->n_rows;
-    const size_t slice_size = n_rows * n_cols;
-
-    size_t out_rows = n_rows;
-    if constexpr (!qd_is_complex<dtype_numpy>::value)
-        if (im != nullptr)
-            out_rows = 2 * n_rows;
-
-    const size_t n_bytes = sizeof(dtype_numpy);
-    const size_t out_slice = out_rows * n_cols;
-    std::array<py::ssize_t, 3> shape = {(py::ssize_t)out_rows, (py::ssize_t)n_cols, (py::ssize_t)n_slices};
-    std::array<py::ssize_t, 3> strides = {(py::ssize_t)n_bytes, py::ssize_t(out_rows * n_bytes), py::ssize_t(out_slice * n_bytes)};
+    const size_t n_rows = input->n_rows, n_cols = input->n_cols, n_slices = select ? i_slice.n_elem : input->n_slices;
+    const size_t slice_size = n_rows * n_cols, n_bytes = sizeof(dtype_numpy);
+    std::array<py::ssize_t, 3> shape = {(py::ssize_t)n_rows, (py::ssize_t)n_cols, (py::ssize_t)n_slices};
+    std::array<py::ssize_t, 3> strides = {(py::ssize_t)n_bytes, py::ssize_t(n_rows * n_bytes), py::ssize_t(slice_size * n_bytes)};
     py::array_t<dtype_numpy> output(shape, strides);
     dtype_numpy *p_out = output.mutable_data();
 
     for (size_t s = 0; s < n_slices; ++s)
     {
         const size_t src_slice = select ? i_slice[s] : s;
-        if (select && src_slice >= re->n_slices)
+        if (select && src_slice >= input->n_slices)
             throw std::out_of_range("Index out of bound.");
-
-        const dtype *p_re = re->slice_memptr(src_slice);
-        const dtype *p_im = (im != nullptr) ? im->slice_memptr(src_slice) : nullptr;
-
-        if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value) // Case 3: complex output from re / im
-        {
-            using real_t = typename dtype_numpy::value_type;
-            dtype_numpy *ds = p_out + s * out_slice;
-            for (size_t e = 0; e < slice_size; ++e)
-                ds[e] = dtype_numpy((real_t)p_re[e], (real_t)p_im[e]);
-        }
-        else
-        {
-            dtype_numpy *ds = p_out + s * out_slice;
-            if (im == nullptr) // Case 1: real copy with cast
-                for (size_t e = 0; e < slice_size; ++e)
-                    ds[e] = (dtype_numpy)p_re[e];
-            else // Case 2: interleaved re/im along rows (out_rows == 2 * n_rows)
-                for (size_t j = 0; j < n_cols; ++j)
-                {
-                    dtype_numpy *dc = ds + j * out_rows;
-                    const dtype *sr = p_re + j * n_rows;
-                    const dtype *si = p_im + j * n_rows;
-                    for (size_t i = 0; i < n_rows; ++i)
-                    {
-                        dc[2 * i] = (dtype_numpy)sr[i];
-                        dc[2 * i + 1] = (dtype_numpy)si[i];
-                    }
-                }
-        }
+        const dtype *p_in = input->slice_memptr(src_slice);
+        dtype_numpy *ds = p_out + s * slice_size;
+        for (size_t e = 0; e < slice_size; ++e)
+            ds[e] = (dtype_numpy)p_in[e];
     }
     return output;
 }
 
 // std::vector of arma::Col/Mat/Cube -> list of numpy arrays (qd_python_copy2numpy), optional selection via i_vec
 template <typename dtype_arma, typename dtype_numpy = typename dtype_arma::elem_type>
-static inline py::list qd_python_copy2list(const std::vector<dtype_arma> *re,
-                                    const std::vector<dtype_arma> *im = nullptr,
+static inline py::list qd_python_copy2list(const std::vector<dtype_arma> *input,
                                     const arma::uvec &i_vec = {})
 {
-    if (re == nullptr)
-        throw std::invalid_argument("Input 're' must not be null.");
-
-    if (im != nullptr && im->size() != re->size())
-        throw std::invalid_argument("Sizes of real and imaginary parts do not match.");
+    if (input == nullptr)
+        throw std::invalid_argument("Input must not be null.");
 
     using dtype = typename dtype_arma::elem_type;
-
-    auto convert = [&](size_t ind)
-    {
-        return (im != nullptr)
-                   ? qd_python_copy2numpy<dtype, dtype_numpy>(&re->at(ind), &im->at(ind))
-                   : qd_python_copy2numpy<dtype, dtype_numpy>(&re->at(ind));
-    };
-
     py::list output;
     if (i_vec.empty())
-        for (size_t ind = 0; ind < re->size(); ++ind)
-            output.append(convert(ind));
+        for (size_t ind = 0; ind < input->size(); ++ind)
+            output.append(qd_python_copy2numpy<dtype, dtype_numpy>(&input->at(ind)));
     else
         for (auto ind : i_vec)
         {
-            if (ind >= re->size())
+            if (ind >= input->size())
                 throw std::out_of_range("Index out of bound.");
-            output.append(convert(ind));
+            output.append(qd_python_copy2numpy<dtype, dtype_numpy>(&input->at(ind)));
         }
     return output;
 }
@@ -291,407 +153,72 @@ static inline py::list qd_python_copy2list(const std::vector<std::string> &input
 
 // --- Stack std::vector types to additional dimension ---
 
-// Stack vector(s) of Cols into a numpy array (frames = vector index, ragged + zero-padded), optional frame
-// selection via i_vec
-template <typename dtype, typename dtype_numpy = dtype>
-static inline py::array_t<dtype_numpy> qd_python_stack2numpy(const std::vector<arma::Col<dtype>> *re,
-                                                      const std::vector<arma::Col<dtype>> *im = nullptr,
+// Stack a vector of Cols, Mats or Cubes into a numpy array with one more dimension (frames = vector index); entries
+// smaller than the largest one are zero-padded; optional frame selection via i_vec; an empty vector gives an empty
+// array
+template <typename dtype_arma, typename dtype_numpy = typename dtype_arma::elem_type>
+static inline py::array_t<dtype_numpy> qd_python_stack2numpy(const std::vector<dtype_arma> *input,
                                                       const arma::uvec &i_vec = {})
 {
-    static_assert(std::is_arithmetic_v<dtype_numpy> || qd_is_complex<dtype_numpy>::value, "dtype_numpy must be an arithmetic type or std::complex<...>");
-
-    if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value)
-        if (im == nullptr)
-            throw std::invalid_argument("Complex output requires the imaginary part 'im'.");
-
-    if (re == nullptr || re->empty())
+    using dtype = typename dtype_arma::elem_type;
+    if (input == nullptr || input->empty())
         return py::array_t<dtype_numpy>();
 
     const bool select = !i_vec.empty();
-    const size_t n_frames = select ? i_vec.n_elem : re->size();
-
-    // Validate the frame selector up front
+    const size_t n_frames = select ? (size_t)i_vec.n_elem : input->size();
+    auto src = [&](size_t f) -> const dtype_arma &
+    { return (*input)[select ? (size_t)i_vec[f] : f]; };
     if (select)
         for (size_t f = 0; f < n_frames; ++f)
-            if (i_vec[f] >= re->size())
+            if (i_vec[f] >= input->size())
                 throw std::out_of_range("Index out of bound.");
 
-    // Ragged scan over the selected frames (re and, if present, im) -> rows = global max length
+    // Largest size over the selected frames (a Col counts its elements as rows)
+    size_t n_rows = 0, n_cols = 0, n_slices = 0;
     bool ragged = false;
-    size_t n_rows = (*re)[select ? i_vec[0] : 0].n_elem;
     for (size_t f = 0; f < n_frames; ++f)
     {
-        const size_t src_f = select ? i_vec[f] : f;
-        const size_t r = (*re)[src_f].n_elem;
-        if (r != n_rows)
-        {
+        const dtype_arma &x = src(f);
+        size_t r = x.n_rows, c = 1, s = 1;
+        if constexpr (!arma::is_Col<dtype_arma>::value)
+            c = x.n_cols;
+        if constexpr (arma::is_Cube<dtype_arma>::value)
+            s = x.n_slices;
+        if (f > 0 && (r != n_rows || c != n_cols || s != n_slices))
             ragged = true;
-            n_rows = std::max(n_rows, r);
-        }
-        if (im != nullptr)
-        {
-            if (src_f < im->size())
-            {
-                const size_t ri = (*im)[src_f].n_elem;
-                if (ri != n_rows)
-                {
-                    ragged = true;
-                    n_rows = std::max(n_rows, ri);
-                }
-            }
-            else
-                ragged = true; // selected frame has no imaginary counterpart -> gap
-        }
+        n_rows = std::max(n_rows, r), n_cols = std::max(n_cols, c), n_slices = std::max(n_slices, s);
     }
 
-    size_t out_rows = n_rows;
-    if constexpr (!qd_is_complex<dtype_numpy>::value)
-        if (im != nullptr)
-            out_rows = 2 * n_rows;
-
-    const size_t n_bytes = sizeof(dtype_numpy);
-    const size_t n_total = out_rows * n_frames;
-    std::array<py::ssize_t, 2> shape = {(py::ssize_t)out_rows, (py::ssize_t)n_frames};
-    std::array<py::ssize_t, 2> strides = {(py::ssize_t)n_bytes, py::ssize_t(out_rows * n_bytes)};
+    const py::ssize_t n_bytes = sizeof(dtype_numpy);
+    const size_t out_slice = n_rows * n_cols, out_frame = out_slice * n_slices;
+    std::vector<py::ssize_t> shape = {(py::ssize_t)n_rows}, strides = {n_bytes};
+    if constexpr (!arma::is_Col<dtype_arma>::value)
+        shape.push_back((py::ssize_t)n_cols), strides.push_back(py::ssize_t(n_rows * n_bytes));
+    if constexpr (arma::is_Cube<dtype_arma>::value)
+        shape.push_back((py::ssize_t)n_slices), strides.push_back(py::ssize_t(out_slice * n_bytes));
+    shape.push_back((py::ssize_t)n_frames), strides.push_back(py::ssize_t(out_frame * n_bytes));
     py::array_t<dtype_numpy> output(shape, strides);
     dtype_numpy *p_out = output.mutable_data();
-
     if (ragged)
-        std::fill_n(p_out, n_total, dtype_numpy{});
+        std::fill_n(p_out, out_frame * n_frames, dtype_numpy{});
 
     for (size_t f = 0; f < n_frames; ++f)
     {
-        const size_t src_f = select ? (size_t)i_vec[f] : f;
-        const arma::Col<dtype> &cr = (*re)[src_f];
-        const size_t r_re = cr.n_elem;
-        const dtype *p_re = cr.memptr();
-
-        const bool has_im = (im != nullptr) && (src_f < im->size());
-        const size_t r_im = has_im ? (*im)[src_f].n_elem : 0;
-        const dtype *p_im = has_im ? (*im)[src_f].memptr() : nullptr;
-
-        if constexpr (!qd_is_complex<dtype_numpy>::value)
-        {
-            dtype_numpy *dst = p_out + f * out_rows;
-            if (im == nullptr) // Case 1: real output with cast
-                for (size_t i = 0; i < r_re; ++i)
-                    dst[i] = (dtype_numpy)p_re[i];
-            else // Case 2: interleaved re/im along rows (out_rows == 2 * n_rows)
+        const dtype_arma &x = src(f);
+        size_t c = 1, s = 1;
+        if constexpr (!arma::is_Col<dtype_arma>::value)
+            c = x.n_cols;
+        if constexpr (arma::is_Cube<dtype_arma>::value)
+            s = x.n_slices;
+        const dtype *p_in = x.memptr();
+        for (size_t k = 0; k < s; ++k)
+            for (size_t j = 0; j < c; ++j)
             {
-                for (size_t i = 0; i < r_re; ++i)
-                    dst[2 * i] = (dtype_numpy)p_re[i];
-                for (size_t i = 0; i < r_im; ++i)
-                    dst[2 * i + 1] = (dtype_numpy)p_im[i];
+                dtype_numpy *dc = p_out + f * out_frame + k * out_slice + j * n_rows;
+                const dtype *sc = p_in + (k * c + j) * x.n_rows;
+                for (size_t i = 0; i < x.n_rows; ++i)
+                    dc[i] = (dtype_numpy)sc[i];
             }
-        }
-        else // Case 3: complex output (imag = 0 where im is absent or short)
-        {
-            using real_t = typename dtype_numpy::value_type;
-            dtype_numpy *dst = p_out + f * out_rows;
-            const size_t r = std::max(r_re, r_im);
-            for (size_t i = 0; i < r; ++i)
-                dst[i] = dtype_numpy(i < r_re ? (real_t)p_re[i] : real_t(0),
-                                     i < r_im ? (real_t)p_im[i] : real_t(0));
-        }
-    }
-    return output;
-}
-
-// Stack vector(s) of Mats into a numpy array (frames = vector index, ragged + zero-padded), optional frame
-// selection via i_vec
-template <typename dtype, typename dtype_numpy = dtype>
-static inline py::array_t<dtype_numpy> qd_python_stack2numpy(const std::vector<arma::Mat<dtype>> *re,
-                                                      const std::vector<arma::Mat<dtype>> *im = nullptr,
-                                                      const arma::uvec &i_vec = {})
-{
-    static_assert(std::is_arithmetic_v<dtype_numpy> || qd_is_complex<dtype_numpy>::value, "dtype_numpy must be an arithmetic type or std::complex<...>");
-
-    if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value)
-        if (im == nullptr)
-            throw std::invalid_argument("Complex output requires the imaginary part 'im'.");
-
-    if (re == nullptr || re->empty())
-        return py::array_t<dtype_numpy>();
-
-    const bool select = !i_vec.empty();
-    const size_t n_frames = select ? (size_t)i_vec.n_elem : re->size();
-
-    // Validate the frame selector up front
-    if (select)
-        for (size_t f = 0; f < n_frames; ++f)
-            if (i_vec[f] >= re->size())
-                throw std::out_of_range("Index out of bound.");
-
-    // Ragged scan over the selected frames (re and, if present, im)
-    bool ragged = false;
-    size_t n_rows = (*re)[select ? (size_t)i_vec[0] : 0].n_rows;
-    size_t n_cols = (*re)[select ? (size_t)i_vec[0] : 0].n_cols;
-    for (size_t f = 0; f < n_frames; ++f)
-    {
-        const size_t src_f = select ? (size_t)i_vec[f] : f;
-        const arma::Mat<dtype> &c = (*re)[src_f];
-        if (c.n_rows != n_rows || c.n_cols != n_cols)
-        {
-            ragged = true;
-            n_rows = std::max(n_rows, (size_t)c.n_rows);
-            n_cols = std::max(n_cols, (size_t)c.n_cols);
-        }
-        if (im != nullptr)
-        {
-            if (src_f < im->size())
-            {
-                const arma::Mat<dtype> &ci = (*im)[src_f];
-                if (ci.n_rows != n_rows || ci.n_cols != n_cols)
-                {
-                    ragged = true;
-                    n_rows = std::max(n_rows, (size_t)ci.n_rows);
-                    n_cols = std::max(n_cols, (size_t)ci.n_cols);
-                }
-            }
-            else
-                ragged = true; // selected frame has no imaginary counterpart -> gap
-        }
-    }
-
-    size_t out_rows = n_rows;
-    if constexpr (!qd_is_complex<dtype_numpy>::value)
-        if (im != nullptr)
-            out_rows = 2 * n_rows;
-
-    const size_t n_bytes = sizeof(dtype_numpy);
-    const size_t out_frame = out_rows * n_cols;
-    const size_t n_total = out_frame * n_frames;
-    std::array<py::ssize_t, 3> shape = {(py::ssize_t)out_rows, (py::ssize_t)n_cols, (py::ssize_t)n_frames};
-    std::array<py::ssize_t, 3> strides = {(py::ssize_t)n_bytes, py::ssize_t(out_rows * n_bytes), py::ssize_t(out_frame * n_bytes)};
-    py::array_t<dtype_numpy> output(shape, strides);
-    dtype_numpy *p_out = output.mutable_data();
-
-    if (ragged)
-        std::fill_n(p_out, n_total, dtype_numpy{});
-
-    for (size_t f = 0; f < n_frames; ++f)
-    {
-        const size_t src_f = select ? (size_t)i_vec[f] : f;
-        const arma::Mat<dtype> &mr = (*re)[src_f];
-        const size_t r_re = mr.n_rows, c_re = mr.n_cols;
-        const dtype *p_re = mr.memptr();
-
-        const bool has_im = (im != nullptr) && (src_f < im->size());
-        const size_t r_im = has_im ? (*im)[src_f].n_rows : 0;
-        const size_t c_im = has_im ? (*im)[src_f].n_cols : 0;
-        const dtype *p_im = has_im ? (*im)[src_f].memptr() : nullptr;
-
-        if constexpr (!qd_is_complex<dtype_numpy>::value || qd_is_complex<dtype>::value) // dtype complex: Case 1 copy
-        {
-            dtype_numpy *dst = p_out + f * out_frame;
-            if (im == nullptr) // Case 1: real output with cast (per-column)
-                for (size_t j = 0; j < c_re; ++j)
-                {
-                    dtype_numpy *dc = dst + j * n_rows;
-                    const dtype *sc = p_re + j * r_re;
-                    for (size_t i = 0; i < r_re; ++i)
-                        dc[i] = (dtype_numpy)sc[i];
-                }
-            else // Case 2: interleaved re/im along rows (out_rows == 2 * n_rows)
-            {
-                for (size_t j = 0; j < c_re; ++j)
-                {
-                    dtype_numpy *dc = dst + j * out_rows;
-                    const dtype *sc = p_re + j * r_re;
-                    for (size_t i = 0; i < r_re; ++i)
-                        dc[2 * i] = (dtype_numpy)sc[i];
-                }
-                for (size_t j = 0; j < c_im; ++j)
-                {
-                    dtype_numpy *dc = dst + j * out_rows;
-                    const dtype *sc = p_im + j * r_im;
-                    for (size_t i = 0; i < r_im; ++i)
-                        dc[2 * i + 1] = (dtype_numpy)sc[i];
-                }
-            }
-        }
-        else // Case 3: complex output (imag = 0 where im is absent or short)
-        {
-            using real_t = typename dtype_numpy::value_type;
-            dtype_numpy *dst = p_out + f * out_frame;
-            const size_t rr = std::max(r_re, r_im);
-            const size_t cc = std::max(c_re, c_im);
-            for (size_t j = 0; j < cc; ++j)
-            {
-                dtype_numpy *dc = dst + j * n_rows;
-                for (size_t i = 0; i < rr; ++i)
-                {
-                    const real_t vr = (i < r_re && j < c_re) ? (real_t)p_re[j * r_re + i] : real_t(0);
-                    const real_t vi = (i < r_im && j < c_im) ? (real_t)p_im[j * r_im + i] : real_t(0);
-                    dc[i] = dtype_numpy(vr, vi);
-                }
-            }
-        }
-    }
-    return output;
-}
-
-// Stack vector(s) of Cubes into a numpy array (frames = vector index, ragged + zero-padded), optional frame
-// selection via i_vec
-template <typename dtype, typename dtype_numpy = dtype>
-static inline py::array_t<dtype_numpy> qd_python_stack2numpy(const std::vector<arma::Cube<dtype>> *re,
-                                                      const std::vector<arma::Cube<dtype>> *im = nullptr,
-                                                      const arma::uvec &i_vec = {})
-{
-    static_assert(std::is_arithmetic_v<dtype_numpy> || qd_is_complex<dtype_numpy>::value, "dtype_numpy must be an arithmetic type or std::complex<...>");
-
-    if constexpr (qd_is_complex<dtype_numpy>::value && !qd_is_complex<dtype>::value)
-        if (im == nullptr)
-            throw std::invalid_argument("Complex output requires the imaginary part 'im'.");
-
-    if (re == nullptr || re->empty())
-        return py::array_t<dtype_numpy>();
-
-    const bool select = !i_vec.empty();
-    const size_t n_frames = select ? (size_t)i_vec.n_elem : re->size();
-
-    // Validate the frame selector up front
-    if (select)
-        for (size_t f = 0; f < n_frames; ++f)
-            if (i_vec[f] >= re->size())
-                throw std::out_of_range("Index out of bound.");
-
-    // Ragged scan over the selected frames (re and, if present, im)
-    bool ragged = false;
-    size_t n_rows = (*re)[select ? (size_t)i_vec[0] : 0].n_rows;
-    size_t n_cols = (*re)[select ? (size_t)i_vec[0] : 0].n_cols;
-    size_t n_slices = (*re)[select ? (size_t)i_vec[0] : 0].n_slices;
-    for (size_t f = 0; f < n_frames; ++f)
-    {
-        const size_t src_f = select ? (size_t)i_vec[f] : f;
-        const arma::Cube<dtype> &c = (*re)[src_f];
-        if (c.n_rows != n_rows || c.n_cols != n_cols || c.n_slices != n_slices)
-        {
-            ragged = true;
-            n_rows = std::max(n_rows, (size_t)c.n_rows);
-            n_cols = std::max(n_cols, (size_t)c.n_cols);
-            n_slices = std::max(n_slices, (size_t)c.n_slices);
-        }
-        if (im != nullptr)
-        {
-            if (src_f < im->size())
-            {
-                const arma::Cube<dtype> &ci = (*im)[src_f];
-                if (ci.n_rows != n_rows || ci.n_cols != n_cols || ci.n_slices != n_slices)
-                {
-                    ragged = true;
-                    n_rows = std::max(n_rows, (size_t)ci.n_rows);
-                    n_cols = std::max(n_cols, (size_t)ci.n_cols);
-                    n_slices = std::max(n_slices, (size_t)ci.n_slices);
-                }
-            }
-            else
-                ragged = true; // selected frame has no imaginary counterpart -> gap
-        }
-    }
-
-    size_t out_rows = n_rows;
-    if constexpr (!qd_is_complex<dtype_numpy>::value)
-        if (im != nullptr)
-            out_rows = 2 * n_rows;
-
-    const size_t n_bytes = sizeof(dtype_numpy);
-    const size_t out_slice = out_rows * n_cols;
-    const size_t out_frame = out_slice * n_slices;
-    const size_t n_total = out_frame * n_frames;
-    std::array<py::ssize_t, 4> shape = {(py::ssize_t)out_rows, (py::ssize_t)n_cols, (py::ssize_t)n_slices, (py::ssize_t)n_frames};
-    std::array<py::ssize_t, 4> strides = {(py::ssize_t)n_bytes, py::ssize_t(out_rows * n_bytes), py::ssize_t(out_slice * n_bytes), py::ssize_t(out_frame * n_bytes)};
-    py::array_t<dtype_numpy> output(shape, strides);
-    dtype_numpy *p_out = output.mutable_data();
-
-    if (ragged)
-        std::fill_n(p_out, n_total, dtype_numpy{});
-
-    for (size_t f = 0; f < n_frames; ++f)
-    {
-        const size_t src_f = select ? (size_t)i_vec[f] : f;
-        const arma::Cube<dtype> &cr = (*re)[src_f];
-        const size_t r_re = cr.n_rows, c_re = cr.n_cols, s_re = cr.n_slices;
-        const dtype *p_re = cr.memptr();
-        const size_t sl_re = r_re * c_re;
-
-        const bool has_im = (im != nullptr) && (src_f < im->size());
-        const size_t r_im = has_im ? (*im)[src_f].n_rows : 0;
-        const size_t c_im = has_im ? (*im)[src_f].n_cols : 0;
-        const size_t s_im = has_im ? (*im)[src_f].n_slices : 0;
-        const dtype *p_im = has_im ? (*im)[src_f].memptr() : nullptr;
-        const size_t sl_im = r_im * c_im;
-
-        if constexpr (!qd_is_complex<dtype_numpy>::value || qd_is_complex<dtype>::value) // dtype complex: Case 1 copy
-        {
-            dtype_numpy *dst = p_out + f * out_frame;
-            if (im == nullptr) // Case 1: real output with cast (per-column)
-                for (size_t k = 0; k < s_re; ++k)
-                {
-                    dtype_numpy *dk = dst + k * out_slice;
-                    const dtype *sk = p_re + k * sl_re;
-                    for (size_t j = 0; j < c_re; ++j)
-                    {
-                        dtype_numpy *dc = dk + j * n_rows;
-                        const dtype *sc = sk + j * r_re;
-                        for (size_t i = 0; i < r_re; ++i)
-                            dc[i] = (dtype_numpy)sc[i];
-                    }
-                }
-            else // Case 2: interleaved re/im along rows (out_rows == 2 * n_rows)
-            {
-                for (size_t k = 0; k < s_re; ++k)
-                {
-                    dtype_numpy *dk = dst + k * out_slice;
-                    const dtype *sk = p_re + k * sl_re;
-                    for (size_t j = 0; j < c_re; ++j)
-                    {
-                        dtype_numpy *dc = dk + j * out_rows;
-                        const dtype *sc = sk + j * r_re;
-                        for (size_t i = 0; i < r_re; ++i)
-                            dc[2 * i] = (dtype_numpy)sc[i];
-                    }
-                }
-                for (size_t k = 0; k < s_im; ++k)
-                {
-                    dtype_numpy *dk = dst + k * out_slice;
-                    const dtype *sk = p_im + k * sl_im;
-                    for (size_t j = 0; j < c_im; ++j)
-                    {
-                        dtype_numpy *dc = dk + j * out_rows;
-                        const dtype *sc = sk + j * r_im;
-                        for (size_t i = 0; i < r_im; ++i)
-                            dc[2 * i + 1] = (dtype_numpy)sc[i];
-                    }
-                }
-            }
-        }
-        else // Case 3: complex output (imag = 0 where im is absent or short)
-        {
-            using real_t = typename dtype_numpy::value_type;
-            dtype_numpy *dst = p_out + f * out_frame;
-            const size_t rr = std::max(r_re, r_im);
-            const size_t cc = std::max(c_re, c_im);
-            const size_t ss = std::max(s_re, s_im);
-            for (size_t k = 0; k < ss; ++k)
-            {
-                dtype_numpy *dk = dst + k * out_slice;
-                for (size_t j = 0; j < cc; ++j)
-                {
-                    dtype_numpy *dc = dk + j * n_rows;
-                    for (size_t i = 0; i < rr; ++i)
-                    {
-                        const real_t vr = (i < r_re && j < c_re && k < s_re)
-                                              ? (real_t)p_re[k * sl_re + j * r_re + i]
-                                              : real_t(0);
-                        const real_t vi = (i < r_im && j < c_im && k < s_im)
-                                              ? (real_t)p_im[k * sl_im + j * r_im + i]
-                                              : real_t(0);
-                        dc[i] = dtype_numpy(vr, vi);
-                    }
-                }
-            }
-        }
     }
     return output;
 }
@@ -947,8 +474,7 @@ static inline std::vector<std::array<size_t, 9>> qd_python_get_list_shape(const 
 
 // -------------------------------- qd_python_copy2arma --------------------------------
 
-// Copies numpy data (shape and element strides from qd_python_get_shape) into a cube; complex input into 'real' and
-// 'imag'
+// Copies numpy data (shape and element strides from qd_python_get_shape) into a cube
 
 template <typename dtype>
 static inline void qd_python_copy2arma(const dtype *src, const std::array<size_t, 9> &shape,
@@ -985,43 +511,6 @@ static inline void qd_python_copy2arma(const py::array_t<dtype> &input, arma::Cu
     auto shape = qd_python_get_shape(array);
     const dtype *src = array.data();
     qd_python_copy2arma(src, shape, output);
-}
-
-template <typename dtype>
-static inline void qd_python_copy2arma(const std::complex<dtype> *src, const std::array<size_t, 9> &shape,
-                                arma::Cube<dtype> &real, arma::Cube<dtype> &imag)
-{
-    const size_t nr = shape[0];
-    const size_t nc = shape[1];
-    const size_t ns = shape[2];
-
-    real.set_size(nr, nc, ns);
-    imag.set_size(nr, nc, ns);
-
-    dtype *dst_re = real.memptr();
-    dtype *dst_im = imag.memptr();
-
-    for (size_t is = 0; is < ns; ++is)
-        for (size_t ic = 0; ic < nc; ++ic)
-        {
-            size_t dst_offset = is * (nr * nc) + ic * nr;
-            size_t src_offset = is * shape[5] + ic * shape[4];
-            for (size_t ir = 0; ir < nr; ++ir)
-            {
-                auto src_data = src[src_offset + ir * shape[3]];
-                dst_re[dst_offset + ir] = src_data.real();
-                dst_im[dst_offset + ir] = src_data.imag();
-            }
-        }
-}
-
-template <typename dtype>
-static inline void qd_python_copy2arma(const py::array_t<std::complex<dtype>> &input, arma::Cube<dtype> &real, arma::Cube<dtype> &imag)
-{
-    const auto array = qd_python_element_strided(input);
-    auto shape = qd_python_get_shape(array);
-    const std::complex<dtype> *src = array.data();
-    qd_python_copy2arma(src, shape, real, imag);
 }
 
 // -------------------------------- qd_python_numpy2arma --------------------------------

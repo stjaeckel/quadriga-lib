@@ -138,9 +138,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::uword i_freq = (nrhs < 16) ? 0 : qd_mex_get_index(prhs[15], "i_freq"); // 1-based -> 0-based
     const std::string angle_model = (nrhs < 17) ? std::string("additive") : qd_mex_get_string(prhs[16], "additive", "angle_model");
     const std::string pol_model = (nrhs < 18) ? std::string("38.901") : qd_mex_get_string(prhs[17], "38.901", "pol_model");
-    arma::mat gr_eps_re, gr_eps_im;
+    arma::cx_mat gr_eps;
     if (nrhs > 18)
-        qd_mex_get_complex_Mat<double>(prhs[18], "gr_eps", gr_eps_re, gr_eps_im);
+        qd_mex_get_complex_Mat<double>(prhs[18], "gr_eps", gr_eps, false);
     const bool pol_variability = (nrhs < 20) ? false : qd_mex_get_scalar<bool>(prhs[19], "pol_variability", false);
     const bool random_phase = (nrhs < 21) ? true : qd_mex_get_scalar<bool>(prhs[20], "random_phase", true);
 
@@ -167,11 +167,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     }
 
     CALL_QD(quadriga_lib::ssf_rays(scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu, lsp_sigma, delay, power, aod,
-                                   eod, aoa, eoa, rnd_ray, rays, method, i_freq, angle_model, pol_model, gr_eps_re,
-                                   gr_eps_im, pol_variability, random_phase));
+                                   eod, aoa, eoa, rnd_ray, rays, method, i_freq, angle_model, pol_model, gr_eps,
+                                   pol_variability, random_phase));
 
-    // The method string and the complex 'gr_eps' cannot be aliased
+    // The method string cannot be aliased
     for (size_t l = 0; l < rays.size(); ++l)
         mxSetField(plhs[0], (mwIndex)l, "method", mxCreateString(rays[l].method.c_str()));
-    qd_mex_set_gbsm_rays_gr_eps(plhs[0], rays);
 }

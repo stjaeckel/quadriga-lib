@@ -1087,25 +1087,26 @@ class qd_pipe
             rx.col(j) = rx0(ls[j]), fl[j] = floor_id[ls[j]], d2d[j] = d2d_in[ls[j]], o2i[j] = building(ls[j]);
         const arma::mat &tx = G.tx;
 
-        arma::mat rnd, sf, eod, gre, gim, rc;
+        arma::mat rnd, sf, eod, rc;
+        arma::cx_mat gre;
         quadriga_lib::gbsm_draw(sp, "lsf", lsf(g), tx, rx, rnd, -1, preset, fl, {}, dm, true);
         quadriga_lib::path_loss(c.pl, c.pp, sp, fc, tx, rx, &sf, qd ? d2d : arma::vec(), arma::vec(rnd.col(10)));
         const bool gr = sp.at("GR_enabled") != 0.0;
         arma::cube lsp, mu, sg;
         arma::vec toa;
-        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, sf, &toa, gr ? &gre : nullptr, gr ? &gim : nullptr, &eod, &mu, &sg);
+        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, sf, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
         arma::cube ph = quadriga_lib::gbsm_init_phases(sp, "cluster", G.seed, -1, preset);
         quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, rc, -1, preset, fl, {}, dm, true);
         arma::cube D, P, AOD, EOD, AOA, EOA;
         std::vector<quadriga_lib::gbsm_rays> rays;
         if (qd)
         {
-            quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, "quadriga", {}, {}, eod, toa, gre, gim, o2i);
+            quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, "quadriga", {}, {}, eod, toa, gre, o2i);
             arma::mat rr;
             ph = quadriga_lib::gbsm_init_phases(sp, "ray", G.seed, -1, preset);
             quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, rr, -1, preset, fl, fc, dm, true);
             const arma::cube rnd_ray(rr.memptr(), rr.n_rows, rr.n_cols, 1, false, true);
-            quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, "quadriga", 0, "rotation", "quadriga", gre, gim);
+            quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, "quadriga", 0, "rotation", "quadriga", gre);
             for (arma::uword j = 0; j < n; ++j)
                 out[pos[j]].assign(1, std::move(rays[j]));
         }
@@ -1132,11 +1133,11 @@ class qd_pipe
             {
                 arma::cube la;
                 quadriga_lib::lsp_generate(sp, arma::vec{K.anchor_freq}, tx, rx, rnd, la);
-                quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, "38.901_MF", rf, la, eod, toa, gre, gim, o2i);
+                quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, "38.901_MF", rf, la, eod, toa, gre, o2i);
                 for (arma::uword k = 0; k < n_freq; ++k)
                 {
                     quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, "38.901_MF", k, "additive", "38.901",
-                                           gre, gim, K.pol_variability);
+                                           gre, K.pol_variability);
                     for (arma::uword j = 0; j < n; ++j)
                         out[pos[j]][k] = std::move(rays[j]);
                 }
@@ -1145,10 +1146,11 @@ class qd_pipe
                 for (arma::uword k = 0; k < n_freq; ++k)
                 {
                     const arma::cube lk = lsp.cols(k, k), mk = mu.cols(k, k), sk = sg.cols(k, k), rfk = rf.slices(k, k), rrk = rr.slices(k, k);
-                    const arma::mat ek = eod.col(k), grk = gr ? arma::mat(gre.col(k)) : arma::mat(), gik = gr ? arma::mat(gim.col(k)) : arma::mat();
-                    quadriga_lib::ssf_clusters(sp, tx, rx, lk, rc, D, P, AOD, EOD, AOA, EOA, "38.901", rfk, {}, ek, toa, grk, gik, o2i);
+                    const arma::mat ek = eod.col(k);
+                    const arma::cx_mat grk = gr ? arma::cx_mat(gre.col(k)) : arma::cx_mat();
+                    quadriga_lib::ssf_clusters(sp, tx, rx, lk, rc, D, P, AOD, EOD, AOA, EOA, "38.901", rfk, {}, ek, toa, grk, o2i);
                     quadriga_lib::ssf_rays(sp, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA, EOA, rrk, rays, "38.901", 0, "additive",
-                                           "38.901", grk, gik, K.pol_variability);
+                                           "38.901", grk, K.pol_variability);
                     for (arma::uword j = 0; j < n; ++j)
                         out[pos[j]][k] = std::move(rays[j]);
                 }
@@ -1610,10 +1612,7 @@ double qd_rsrp(const quadriga_lib::channel<double> &c, arma::uword p, arma::uwor
     double sum = 0.0;
     for (arma::uword i = 0; i < C.n_slices; ++i)
         for (arma::uword r = 0; r < C.n_rows; ++r)
-        {
-            const double a = C(r, p, i).real(), b = C(r, p, i).imag();
-            sum += a * a + b * b;
-        }
+            sum += std::norm(C(r, p, i));
     return C.n_rows == 0 ? 0.0 : sum / (double)C.n_rows;
 }
 
@@ -1632,7 +1631,7 @@ double qd_los_gain(const quadriga_lib::arrayant<double> &ta, const quadriga_lib:
                                               C, dl, fc);
     double sum = 0.0;
     for (arma::uword r = 0; r < C.n_rows; ++r)
-        sum += C(r, p, 0).real() * C(r, p, 0).real() + C(r, p, 0).imag() * C(r, p, 0).imag();
+        sum += std::norm(C(r, p, 0));
     return C.n_rows == 0 ? 0.0 : sum / (double)C.n_rows;
 }
 

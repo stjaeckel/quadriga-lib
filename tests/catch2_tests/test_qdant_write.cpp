@@ -45,7 +45,7 @@ TEST_CASE("Arrayant writing to QDANT file - Minimal test")
     arma::fmat C = {1.0f, 2.0f, 4.0f};
     ant.element_pos = C.t();
 
-    ant.port_weights = arma::cx_fmat(arma::fmat({1.0f}), arma::fmat({0.1f}));
+    ant.port_weights = arma::cx_fmat(1, 1, arma::fill::value(std::complex<float>(1.0f, 0.1f)));
     ant.center_freq = 2.0e9f;
     ant.name = "name";
 
@@ -56,13 +56,10 @@ TEST_CASE("Arrayant writing to QDANT file - Minimal test")
 
     CHECK(arma::approx_equal(antI.azimuth_grid, ant.azimuth_grid, "absdiff", 1e-6));
     CHECK(arma::approx_equal(antI.elevation_grid, ant.elevation_grid, "absdiff", 1e-6));
-    CHECK(arma::approx_equal(arma::real(antI.e_theta), arma::real(ant.e_theta), "absdiff", 1e-4));
-    CHECK(arma::approx_equal(arma::imag(antI.e_theta), arma::imag(ant.e_theta), "absdiff", 1e-4));
-    CHECK(arma::approx_equal(arma::real(antI.e_phi), arma::real(ant.e_phi), "absdiff", 1e-4));
-    CHECK(arma::approx_equal(arma::imag(antI.e_phi), arma::imag(ant.e_phi), "absdiff", 1e-4));
+    CHECK(arma::approx_equal(antI.e_theta, ant.e_theta, "absdiff", 1e-4));
+    CHECK(arma::approx_equal(antI.e_phi, ant.e_phi, "absdiff", 1e-4));
     CHECK(arma::approx_equal(antI.element_pos, ant.element_pos, "absdiff", 1e-6));
-    CHECK(arma::approx_equal(arma::real(antI.port_weights), arma::real(ant.port_weights), "absdiff", 1e-4));
-    CHECK(arma::approx_equal(arma::imag(antI.port_weights), arma::imag(ant.port_weights), "absdiff", 1e-4));
+    CHECK(arma::approx_equal(antI.port_weights, ant.port_weights, "absdiff", 1e-4));
     CHECK(std::abs(antI.center_freq - ant.center_freq) < 0.1f);
     CHECK(antI.name == ant.name);
 
@@ -78,9 +75,9 @@ TEST_CASE("Arrayant writing/reading from QDANT file - Multi-Element Array")
     ant.elevation_grid = arma::linspace<arma::vec>(-90.0, 90.0, 5) * pi / 180.0;
     ant.azimuth_grid = {-pi, 0.0f, 0.5f * pi};
 
-    ant.e_theta = arma::cx_cube(arma::cube(5, 3, 2, arma::fill::value(1.0)), arma::cube(5, 3, 2, arma::fill::value(2.0)));
-    ant.e_phi = arma::cx_cube(arma::cube(5, 3, 2, arma::fill::value(3.0)), arma::cube(5, 3, 2, arma::fill::value(4.0)));
-
+    ant.e_theta.set_size(5, 3, 2), ant.e_phi.set_size(5, 3, 2);
+    ant.e_theta.slice(0).fill(std::complex<double>(1.0, 2.0));
+    ant.e_phi.slice(0).fill(std::complex<double>(3.0, 4.0));
     ant.e_theta.slice(1).fill(std::complex<double>(5.0, 6.0));
     ant.e_phi.slice(1).fill(std::complex<double>(7.0, 8.0));
 
@@ -92,16 +89,9 @@ TEST_CASE("Arrayant writing/reading from QDANT file - Multi-Element Array")
     CHECK(id == 1);
 
     auto x = quadriga_lib::qdant_read<double>("test2.qdant", {1})[0];
-    CHECK(arma::approx_equal(arma::mat(5, 3, arma::fill::value(1.0)), arma::real(x.e_theta.slice(0)), "absdiff", 1e-5));
-    CHECK(arma::approx_equal(arma::mat(5, 3, arma::fill::value(2.0)), arma::imag(x.e_theta.slice(0)), "absdiff", 1e-5));
-    CHECK(arma::approx_equal(arma::mat(5, 3, arma::fill::value(3.0)), arma::real(x.e_phi.slice(0)), "absdiff", 1e-5));
-    CHECK(arma::approx_equal(arma::mat(5, 3, arma::fill::value(4.0)), arma::imag(x.e_phi.slice(0)), "absdiff", 1e-5));
-    CHECK(arma::approx_equal(arma::mat(5, 3, arma::fill::value(5.0)), arma::real(x.e_theta.slice(1)), "absdiff", 1e-5));
-    CHECK(arma::approx_equal(arma::mat(5, 3, arma::fill::value(6.0)), arma::imag(x.e_theta.slice(1)), "absdiff", 1e-5));
-    CHECK(arma::approx_equal(arma::mat(5, 3, arma::fill::value(7.0)), arma::real(x.e_phi.slice(1)), "absdiff", 1e-5));
-    CHECK(arma::approx_equal(arma::mat(5, 3, arma::fill::value(8.0)), arma::imag(x.e_phi.slice(1)), "absdiff", 2e-5));
-    CHECK(arma::approx_equal(A, arma::real(x.port_weights), "absdiff", 1e-5));
-    CHECK(arma::approx_equal(B, arma::imag(x.port_weights), "absdiff", 1e-5));
+    CHECK(arma::approx_equal(x.e_theta, ant.e_theta, "absdiff", 1e-5));
+    CHECK(arma::approx_equal(x.e_phi, ant.e_phi, "absdiff", 2e-5));
+    CHECK(arma::approx_equal(x.port_weights, ant.port_weights, "absdiff", 1e-5));
 
     std::remove("test2.qdant");
 }
@@ -178,15 +168,13 @@ TEST_CASE("Arrayant writing to QDANT file - Complex test")
     std::remove("test.qdant");
 }
 
-// Largest absolute difference relative to the largest absolute value of the reference
+// Largest absolute difference relative to the largest absolute value of the reference (real or complex)
 template <typename T>
 static double qdant_rel_err(const arma::Cube<T> &ref, const arma::Cube<T> &x)
 {
     if (arma::size(ref) != arma::size(x))
         return INFINITY;
-    arma::Col<double> r = arma::conv_to<arma::Col<double>>::from(arma::vectorise(ref));
-    arma::Col<double> d = r - arma::conv_to<arma::Col<double>>::from(arma::vectorise(x));
-    return arma::abs(d).max() / std::max(arma::abs(r).max(), 1e-300);
+    return (double)arma::abs(ref - x).max() / std::max((double)arma::abs(ref).max(), 1e-300);
 }
 
 template <typename T>
@@ -199,15 +187,13 @@ static double qdant_rel_err(const arma::Mat<T> &ref, const arma::Mat<T> &x)
 template <typename T>
 static double qdant_err_element(const quadriga_lib::arrayant<T> &ref, const quadriga_lib::arrayant<T> &x)
 {
-    if (arma::size(arma::real(ref.e_theta)) != arma::size(arma::real(x.e_theta)))
+    if (arma::size(ref.e_theta) != arma::size(x.e_theta))
         return INFINITY;
     double err = 0.0;
     for (arma::uword e = 0; e < ref.n_elements(); ++e)
     {
-        arma::cx_mat rt(arma::conv_to<arma::mat>::from(arma::real(ref.e_theta.slice(e))), arma::conv_to<arma::mat>::from(arma::imag(ref.e_theta.slice(e))));
-        arma::cx_mat rp(arma::conv_to<arma::mat>::from(arma::real(ref.e_phi.slice(e))), arma::conv_to<arma::mat>::from(arma::imag(ref.e_phi.slice(e))));
-        arma::cx_mat xt(arma::conv_to<arma::mat>::from(arma::real(x.e_theta.slice(e))), arma::conv_to<arma::mat>::from(arma::imag(x.e_theta.slice(e))));
-        arma::cx_mat xp(arma::conv_to<arma::mat>::from(arma::real(x.e_phi.slice(e))), arma::conv_to<arma::mat>::from(arma::imag(x.e_phi.slice(e))));
+        const arma::cx_mat rt = arma::conv_to<arma::cx_mat>::from(ref.e_theta.slice(e)), rp = arma::conv_to<arma::cx_mat>::from(ref.e_phi.slice(e));
+        const arma::cx_mat xt = arma::conv_to<arma::cx_mat>::from(x.e_theta.slice(e)), xp = arma::conv_to<arma::cx_mat>::from(x.e_phi.slice(e));
         double peak = std::max(arma::abs(rt).max(), arma::abs(rp).max());
         if (peak == 0.0)
             continue;
@@ -259,7 +245,7 @@ TEST_CASE("Arrayant writing to QDANT file - Low-level pattern data is kept")
         quadriga_lib::qdant_write(fn, a);
         auto b = quadriga_lib::qdant_read<double>(fn, {1})[0];
         CHECK(qdant_err_element(a, b) < 1.2e-7);
-        CHECK(arma::abs(arma::vectorise(arma::real(b.e_theta))).max() > 0.5 * scale);
+        CHECK(arma::abs(b.e_theta).max() > 0.5 * scale);
     }
 
     // One sample at about -110 dB (about -120 dB below the peak) and one exact zero in a normal pattern
@@ -271,9 +257,8 @@ TEST_CASE("Arrayant writing to QDANT file - Low-level pattern data is kept")
         quadriga_lib::qdant_write(fn, a);
         auto b = quadriga_lib::qdant_read<double>(fn, {1})[0];
         CHECK(qdant_err_element(a, b) < 1.2e-7);
-        CHECK(std::abs(b.e_theta(1, 0, 0).real() / 3e-6 - 1.0) < 0.06); // kept, with at most 0.5 dB rounding
-        CHECK(b.e_theta(2, 0, 0).real() == 0.0);
-        CHECK(b.e_theta(2, 0, 0).imag() == 0.0);
+        CHECK(std::abs(b.e_theta(1, 0, 0) / 3e-6 - 1.0) < 0.06); // kept, with at most 0.5 dB rounding
+        CHECK(b.e_theta(2, 0, 0) == 0.0);
     }
 
     // Element 2 of 3 is zero everywhere, element 3 is at -200 dB (accurate relative to its own peak)
@@ -286,9 +271,9 @@ TEST_CASE("Arrayant writing to QDANT file - Low-level pattern data is kept")
         quadriga_lib::qdant_write(fn, a);
         auto b = quadriga_lib::qdant_read<double>(fn, {1})[0];
         REQUIRE(b.n_elements() == 3);
-        CHECK(arma::all(arma::vectorise(arma::real(b.e_theta.slice(1))) == 0.0));
+        CHECK(arma::abs(b.e_theta.slice(1)).max() == 0.0);
         CHECK(qdant_err_element(a, b) < 1.2e-7);
-        CHECK(arma::abs(arma::vectorise(arma::real(b.e_theta.slice(2)))).max() > 0.5e-10);
+        CHECK(arma::abs(b.e_theta.slice(2)).max() > 0.5e-10);
     }
 
     // Float pattern at 1e-20 (power 1e-40 is below the smallest normal float); the float reader parses the dB values
@@ -337,8 +322,7 @@ TEST_CASE("Arrayant writing to QDANT file - Single-precision accuracy of positio
         CHECK(std::abs(b.element_pos(1, 1) / 0.000123456789 - 1.0) < 1e-7);
 
         // Coupling from float magnitude and phase: each entry within 3e-7 of its magnitude
-        arma::cx_mat ca(arma::real(a.port_weights), arma::imag(a.port_weights)), cb(arma::real(b.port_weights), arma::imag(b.port_weights));
-        CHECK(arma::max(arma::vectorise(arma::abs(cb - ca) / arma::abs(ca))) < 3e-7);
+        CHECK(arma::max(arma::vectorise(arma::abs(b.port_weights - a.port_weights) / arma::abs(a.port_weights))) < 3e-7);
 
         // Pattern within 1.2e-7 of the element peak (float epsilon), also for the element at -120 dB; samples far
         // below the peak are not accurate to 1.2e-7 of their own amplitude
@@ -360,8 +344,7 @@ TEST_CASE("Arrayant writing to QDANT file - Single-precision accuracy of positio
 
         auto b = quadriga_lib::qdant_read<float>(fn, {1})[0];
         CHECK(arma::approx_equal(b.element_pos, a.element_pos, "absdiff", 0.0f));
-        CHECK(qdant_rel_err(arma::fmat(arma::real(a.port_weights)), arma::fmat(arma::real(b.port_weights))) < 1e-6);
-        CHECK(qdant_rel_err(arma::fmat(arma::imag(a.port_weights)), arma::fmat(arma::imag(b.port_weights))) < 1e-6);
+        CHECK(qdant_rel_err(a.port_weights, b.port_weights) < 1e-6);
         CHECK(qdant_err_element(a, b) < 1e-6);
     }
 
@@ -471,8 +454,8 @@ TEST_CASE("Arrayant writing to QDANT file - append to a file with a namespace pr
     auto second = quadriga_lib::qdant_read<double>(fn, {2})[0];
     CHECK(second.name == "second");
     CHECK(second.e_theta.n_slices == 2);
-    CHECK(arma::approx_equal(arma::real(second.e_theta), arma::real(ant.e_theta), "absdiff", 1e-6));
-    CHECK(arma::approx_equal(arma::real(second.e_phi), arma::real(ant.e_phi), "absdiff", 1e-6));
+    CHECK(arma::approx_equal(second.e_theta, ant.e_theta, "absdiff", 1e-6));
+    CHECK(arma::approx_equal(second.e_phi, ant.e_phi, "absdiff", 1e-6));
     CHECK(arma::approx_equal(second.azimuth_grid, ant.azimuth_grid, "absdiff", 1e-6));
 
     // Overwrite entry 1 in place
@@ -497,13 +480,13 @@ TEST_CASE("Arrayant writing to QDANT file - Field values with power above the do
     std::remove(fn.c_str());
     auto a = quadriga_lib::generate_antenna<double>("custom", 30.0, NAN, {90.0, 90.0});
     a.e_theta *= 1.0e160;
-    a.e_phi.set_imag(arma::real(a.e_theta) * 0.5);
+    a.e_phi = a.e_theta * std::complex<double>(0.0, 0.5);
     quadriga_lib::qdant_write(fn, a, 1);
     auto b = quadriga_lib::qdant_read<double>(fn, {1})[0];
     std::remove(fn.c_str());
     REQUIRE(b.e_theta.is_finite());
-    CHECK(arma::approx_equal(arma::real(b.e_theta) * 1.0e-160, arma::real(a.e_theta) * 1.0e-160, "absdiff", 1.0e-6));
-    CHECK(arma::approx_equal(arma::imag(b.e_phi) * 1.0e-160, arma::imag(a.e_phi) * 1.0e-160, "absdiff", 1.0e-6));
+    CHECK(arma::approx_equal(b.e_theta * 1.0e-160, a.e_theta * 1.0e-160, "absdiff", 1.0e-6));
+    CHECK(arma::approx_equal(b.e_phi * 1.0e-160, a.e_phi * 1.0e-160, "absdiff", 1.0e-6));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -555,18 +538,15 @@ TEST_CASE("QDANT vector - Write/Read roundtrip with speaker model")
 
         CHECK(spk_read[i].name == spk[i].name);
 
-        CHECK(arma::approx_equal(arma::real(spk_read[i].e_theta), arma::real(spk[i].e_theta), "absdiff", tol_d));
-        CHECK(arma::approx_equal(arma::imag(spk_read[i].e_theta), arma::imag(spk[i].e_theta), "absdiff", tol_d));
-        CHECK(arma::approx_equal(arma::real(spk_read[i].e_phi), arma::real(spk[i].e_phi), "absdiff", tol_d));
-        CHECK(arma::approx_equal(arma::imag(spk_read[i].e_phi), arma::imag(spk[i].e_phi), "absdiff", tol_d));
+        CHECK(arma::approx_equal(spk_read[i].e_theta, spk[i].e_theta, "absdiff", tol_d));
+        CHECK(arma::approx_equal(spk_read[i].e_phi, spk[i].e_phi, "absdiff", tol_d));
 
         CHECK(arma::approx_equal(spk_read[i].azimuth_grid, spk[i].azimuth_grid, "absdiff", tol_d));
         CHECK(arma::approx_equal(spk_read[i].elevation_grid, spk[i].elevation_grid, "absdiff", tol_d));
 
         CHECK(arma::approx_equal(spk_read[i].element_pos, spk[i].element_pos, "absdiff", tol_d));
 
-        CHECK(arma::approx_equal(arma::real(spk_read[i].port_weights), arma::real(spk[i].port_weights), "absdiff", tol_d));
-        CHECK(arma::approx_equal(arma::imag(spk_read[i].port_weights), arma::imag(spk[i].port_weights), "absdiff", tol_d));
+        CHECK(arma::approx_equal(spk_read[i].port_weights, spk[i].port_weights, "absdiff", tol_d));
     }
 
     std::filesystem::remove(fn);
@@ -593,7 +573,7 @@ TEST_CASE("QDANT vector - Single entry roundtrip")
     CHECK(layout(0, 0) == 1);
 
     CHECK(std::abs(spk_read[0].center_freq - 1000.0) < tol_d);
-    CHECK(arma::approx_equal(arma::real(spk_read[0].e_theta), arma::real(spk[0].e_theta), "absdiff", tol_d));
+    CHECK(arma::approx_equal(spk_read[0].e_theta, spk[0].e_theta, "absdiff", tol_d));
 
     std::filesystem::remove(fn);
 }
@@ -616,7 +596,7 @@ TEST_CASE("QDANT vector - Float template roundtrip")
     for (size_t i = 0; i < spk.size(); ++i)
     {
         CHECK(std::abs(spk_read[i].center_freq - spk[i].center_freq) < tol_f);
-        CHECK(arma::approx_equal(arma::real(spk_read[i].e_theta), arma::real(spk[i].e_theta), "absdiff", tol_f));
+        CHECK(arma::approx_equal(spk_read[i].e_theta, spk[i].e_theta, "absdiff", tol_f));
     }
 
     std::filesystem::remove(fn);
@@ -676,8 +656,7 @@ TEST_CASE("QDANT vector - All driver/radiation types survive roundtrip")
 
             for (size_t i = 0; i < spk.size(); ++i)
             {
-                CHECK(arma::approx_equal(arma::real(spk_read[i].e_theta), arma::real(spk[i].e_theta), "absdiff", tol_d));
-                CHECK(arma::approx_equal(arma::imag(spk_read[i].e_theta), arma::imag(spk[i].e_theta), "absdiff", tol_d));
+                CHECK(arma::approx_equal(spk_read[i].e_theta, spk[i].e_theta, "absdiff", tol_d));
             }
 
             std::filesystem::remove(fn);
@@ -725,7 +704,7 @@ TEST_CASE("QDANT vector - Read of single IDs matches the read of all entries")
         auto ant = quadriga_lib::qdant_read<double>(fn, {id})[0];
 
         CHECK(std::abs(ant.center_freq - spk[i].center_freq) < tol_d);
-        CHECK(arma::approx_equal(arma::real(ant.e_theta), arma::real(spk[i].e_theta), "absdiff", tol_d));
+        CHECK(arma::approx_equal(ant.e_theta, spk[i].e_theta, "absdiff", tol_d));
         CHECK(ant.name == spk[i].name);
     }
 
@@ -736,7 +715,7 @@ TEST_CASE("QDANT vector - Read of single IDs matches the read of all entries")
     for (size_t i = 0; i < 3; ++i)
     {
         auto ant_single = quadriga_lib::qdant_read<double>(fn, {i + 1})[0];
-        CHECK(arma::approx_equal(arma::real(spk_multi[i].e_theta), arma::real(ant_single.e_theta), "absdiff", 1e-12));
+        CHECK(arma::approx_equal(spk_multi[i].e_theta, ant_single.e_theta, "absdiff", 1e-12));
         CHECK(std::abs(spk_multi[i].center_freq - ant_single.center_freq) < 1e-12);
     }
 
@@ -760,8 +739,8 @@ TEST_CASE("QDANT vector - Write with auto-generated frequencies")
     // Spot-check first and last entries
     CHECK(std::abs(spk_read.front().center_freq - spk.front().center_freq) < tol_d);
     CHECK(std::abs(spk_read.back().center_freq - spk.back().center_freq) < tol_d);
-    CHECK(arma::approx_equal(arma::real(spk_read.front().e_theta), arma::real(spk.front().e_theta), "absdiff", tol_d));
-    CHECK(arma::approx_equal(arma::real(spk_read.back().e_theta), arma::real(spk.back().e_theta), "absdiff", tol_d));
+    CHECK(arma::approx_equal(spk_read.front().e_theta, spk.front().e_theta, "absdiff", tol_d));
+    CHECK(arma::approx_equal(spk_read.back().e_theta, spk.back().e_theta, "absdiff", tol_d));
 
     std::filesystem::remove(fn);
 }
@@ -849,9 +828,9 @@ TEST_CASE("QDANT vector - Non-speaker arrayant roundtrip")
     CHECK(std::abs(vec_read[1].center_freq - 2000.0) < tol_d);
     CHECK(std::abs(vec_read[2].center_freq - 3000.0) < tol_d);
 
-    CHECK(arma::approx_equal(arma::real(vec_read[0].e_theta), arma::real(omni.e_theta), "absdiff", tol_d));
-    CHECK(arma::approx_equal(arma::real(vec_read[1].e_theta), arma::real(dipole.e_theta), "absdiff", tol_d));
-    CHECK(arma::approx_equal(arma::real(vec_read[2].e_theta), arma::real(hw.e_theta), "absdiff", tol_d));
+    CHECK(arma::approx_equal(vec_read[0].e_theta, omni.e_theta, "absdiff", tol_d));
+    CHECK(arma::approx_equal(vec_read[1].e_theta, dipole.e_theta, "absdiff", tol_d));
+    CHECK(arma::approx_equal(vec_read[2].e_theta, hw.e_theta, "absdiff", tol_d));
 
     std::filesystem::remove(fn);
 }
@@ -882,7 +861,7 @@ TEST_CASE("QDANT vector - Large number of entries")
     // Spot-check middle entry
     size_t mid = spk.size() / 2;
     CHECK(std::abs(spk_read[mid].center_freq - spk[mid].center_freq) < tol_d);
-    CHECK(arma::approx_equal(arma::real(spk_read[mid].e_theta), arma::real(spk[mid].e_theta), "absdiff", tol_d));
+    CHECK(arma::approx_equal(spk_read[mid].e_theta, spk[mid].e_theta, "absdiff", tol_d));
 
     std::filesystem::remove(fn);
 }
@@ -903,7 +882,7 @@ TEST_CASE("QDANT vector - Invalid entry keeps existing file")
     REQUIRE(std::filesystem::exists(fn));
     CHECK(std::filesystem::file_size(fn) == size_before);
     auto b = quadriga_lib::qdant_read<double>(fn, {1})[0];
-    CHECK(arma::approx_equal(arma::real(b.e_theta), arma::real(a.e_theta), "absdiff", 1e-6));
+    CHECK(arma::approx_equal(b.e_theta, a.e_theta, "absdiff", 1e-6));
 
     std::filesystem::remove(fn);
 }
@@ -915,8 +894,8 @@ TEST_CASE("QDANT tags - Writer uses current names, earlier names stay readable")
     auto ant = quadriga_lib::generate_antenna<double>("xpol", 30.0); // Non-default values in every tag
     ant.center_freq = 2.6e9;
     ant.element_pos = arma::mat({{0.0, 0.1}, {0.0, 0.0}, {0.0, 0.0}});
-    ant.e_theta.set_imag(0.5 * arma::real(ant.e_theta));
-    ant.e_phi.set_imag(-0.5 * arma::real(ant.e_phi));
+    ant.e_theta *= std::complex<double>(1.0, 0.5);
+    ant.e_phi *= std::complex<double>(1.0, -0.5);
     ant.port_weights = arma::cx_mat(arma::mat({{0.5, 0.5}, {0.5, -0.5}}), arma::mat({{0.0, 0.5}, {0.5, 0.0}}));
     quadriga_lib::qdant_write(fn, ant);
 
@@ -963,17 +942,14 @@ TEST_CASE("QDANT tags - Writer uses current names, earlier names stay readable")
     CHECK(b.center_freq == 2.6e9);
     CHECK(arma::approx_equal(a.elevation_grid, b.elevation_grid, "absdiff", 0.0));
     CHECK(arma::approx_equal(a.azimuth_grid, b.azimuth_grid, "absdiff", 0.0));
-    CHECK(arma::approx_equal(arma::real(a.e_theta), arma::real(b.e_theta), "absdiff", 0.0));
-    CHECK(arma::approx_equal(arma::imag(a.e_theta), arma::imag(b.e_theta), "absdiff", 0.0));
-    CHECK(arma::approx_equal(arma::real(a.e_phi), arma::real(b.e_phi), "absdiff", 0.0));
-    CHECK(arma::approx_equal(arma::imag(a.e_phi), arma::imag(b.e_phi), "absdiff", 0.0));
-    CHECK(arma::approx_equal(arma::imag(b.e_theta), arma::imag(ant.e_theta), "absdiff", 1e-6));
-    CHECK(arma::approx_equal(arma::imag(b.e_phi), arma::imag(ant.e_phi), "absdiff", 1e-6));
+    CHECK(arma::approx_equal(a.e_theta, b.e_theta, "absdiff", 0.0));
+    CHECK(arma::approx_equal(a.e_phi, b.e_phi, "absdiff", 0.0));
+    CHECK(arma::approx_equal(b.e_theta, ant.e_theta, "absdiff", 1e-6));
+    CHECK(arma::approx_equal(b.e_phi, ant.e_phi, "absdiff", 1e-6));
     CHECK(arma::approx_equal(a.element_pos, b.element_pos, "absdiff", 0.0));
     CHECK(arma::approx_equal(b.element_pos, ant.element_pos, "absdiff", 1e-6));
-    CHECK(arma::approx_equal(arma::real(a.port_weights), arma::real(b.port_weights), "absdiff", 0.0));
-    CHECK(arma::approx_equal(arma::imag(a.port_weights), arma::imag(b.port_weights), "absdiff", 0.0));
-    CHECK(arma::approx_equal(arma::real(a.port_weights), arma::real(ant.port_weights), "absdiff", 1e-6));
+    CHECK(arma::approx_equal(a.port_weights, b.port_weights, "absdiff", 0.0));
+    CHECK(arma::approx_equal(a.port_weights, ant.port_weights, "absdiff", 1e-6));
 
     // Updating a file with earlier names keeps its other entries readable
     write_text(text_old);
@@ -984,7 +960,7 @@ TEST_CASE("QDANT tags - Writer uses current names, earlier names stay readable")
     REQUIRE(c.size() == 2);
     CHECK(c[0].center_freq == 2.6e9);
     CHECK(c[1].center_freq == 3.5e9);
-    CHECK(arma::approx_equal(arma::real(c[0].port_weights), arma::real(a.port_weights), "absdiff", 0.0));
+    CHECK(arma::approx_equal(c[0].port_weights, a.port_weights, "absdiff", 0.0));
 
     // Both names of one tag in an entry are an error
     std::string text_both = text_new;

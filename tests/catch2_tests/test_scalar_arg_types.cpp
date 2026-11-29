@@ -9,7 +9,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "quadriga_lib.hpp"
-#include "qd_test_complex.hpp"
 
 #include <cmath>
 #include <string>
@@ -56,7 +55,7 @@ static void calls_with_literals()
 
     // quadriga_channel.hpp
     quadriga_lib::export_channel_obj("a.obj", c, 0, -60, -140, "jet", ui, 0.05, 0.01);
-    quadriga_lib::quantize_delays(qd_cx(vc, vc), vc, cx_vc2, vc4, 5e-9, 48, 1);
+    quadriga_lib::quantize_delays(cx_vc, vc, cx_vc2, vc4, 5e-9, 48, 1);
     quadriga_lib::get_channels_spherical(a, a, m, m, m, m, m, m, col, col, m, cx_cu, cu3, 3.5e9);
     quadriga_lib::get_channels_spherical(a, a, m, m, m, m, vm, vm, vcol, vcol, vm, cx_vc, vc3, 3.5e9);
     quadriga_lib::get_channels_multifreq(av, av, m, m, m, m, m, m, m, col, cu, col, col, cx_vc, vc3, false, false, 343);
@@ -144,7 +143,7 @@ TEST_CASE("Scalar argument types - literals of any type with float data")
     quadriga_lib::arrayant<T> a = quadriga_lib::generate_antenna<T>("custom", 10, NAN, {60, 30.0});
     quadriga_lib::arrayant<T> b = quadriga_lib::generate_antenna<T>("custom", 10.0f, NAN, {60.0f, 30.0f});
     CHECK(a.azimuth_grid.n_elem == 37);
-    CHECK(arma::approx_equal(arma::real(a.e_theta), arma::real(b.e_theta), "absdiff", 0.0));
+    CHECK(arma::approx_equal(a.e_theta, b.e_theta, "absdiff", 0.0));
 
     arma::Col<T> bw_int, bw_float, bw_3dB;
     quadriga_lib::calc_beamwidth(a, arma::uvec(), 10, &bw_int);

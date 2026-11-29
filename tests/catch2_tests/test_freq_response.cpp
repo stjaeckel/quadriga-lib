@@ -11,19 +11,19 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include "quadriga_channel.hpp"
 #include "quadriga_lib.hpp" // quadriga_lib_has_AVX2
-#include "qd_test_complex.hpp"
 #include <iostream>
 #include <cmath>
 #include <complex>
 
 TEST_CASE("Baseband Frequency Response - Single")
 {
-    arma::cube coeff_re(4, 3, 2, arma::fill::zeros), coeff_im(4, 3, 2, arma::fill::zeros);
-    coeff_re(arma::span::all, arma::span(0), arma::span(0)) = arma::linspace<arma::vec>(0.25, 1.0, 4);
-    coeff_re(arma::span::all, arma::span(1), arma::span(0)) = arma::linspace<arma::vec>(1.0, 4.0, 4);
-    coeff_im(arma::span::all, arma::span(2), arma::span(0)) = arma::linspace<arma::vec>(1.0, 4.0, 4);
-    coeff_re.slice(1) = -coeff_re.slice(0);
-    coeff_im.slice(1) = -coeff_im.slice(0);
+    // Path 1 (delay 1.5 wavelengths) has the negative coefficient of path 0 (delay 1 wavelength), so at pilot p the
+    // response is c0 * (exp(-j 2 pi p) - exp(-j 3 pi p)): 0 at p = 0 and 2, c0 * (-1 - j) at 0.5, 2 c0 at 1 and
+    // c0 * (-1 + j) at 1.5
+    using cx = std::complex<double>;
+    arma::cx_cube coeff(4, 3, 2);
+    coeff.slice(0) = arma::cx_mat{{0.25, 1.0, cx(0.0, 1.0)}, {0.5, 2.0, cx(0.0, 2.0)}, {0.75, 3.0, cx(0.0, 3.0)}, {1.0, 4.0, cx(0.0, 4.0)}};
+    coeff.slice(1) = -coeff.slice(0);
 
     double fc = 299792458.0; // Wavelength = 1 m
     arma::cube delay(4, 3, 2, arma::fill::zeros);
@@ -32,172 +32,78 @@ TEST_CASE("Baseband Frequency Response - Single")
 
     auto pilots = arma::linspace<arma::vec>(0.0, 2.0, 21);
 
-    arma::cube hmat_re, hmat_im;
-    arma::cx_cube cx_hmat_re;
-    quadriga_lib::freq_response(qd_cx(coeff_re, coeff_im), delay, pilots, fc, cx_hmat_re);
-    hmat_re = qd_re(cx_hmat_re);
-    hmat_im = qd_im(cx_hmat_re);
+    arma::cx_cube hmat;
+    quadriga_lib::freq_response(coeff, delay, pilots, fc, hmat);
 
-    auto T = arma::mat(4, 3);
-
-    CHECK(arma::approx_equal(hmat_im.slice(0), T, "absdiff", 1.5e-6));
-    CHECK(arma::approx_equal(hmat_im.slice(20), T, "absdiff", 3e-6));
-
-    CHECK(arma::approx_equal(hmat_re.slice(0), T, "absdiff", 1.5e-6));
-    CHECK(arma::approx_equal(hmat_re.slice(20), T, "absdiff", 3e-6));
-
-    for (arma::uword i = 0; i < 21; ++i)
-    {
-        arma::cube A = hmat_re.subcube(0, 0, i, 3, 0, i) * 4.0;
-        arma::cube B = hmat_re.subcube(0, 1, i, 3, 1, i);
-        CHECK(arma::approx_equal(A, B, "absdiff", 1e-8));
-
-        A = hmat_im.subcube(0, 0, i, 3, 0, i) * 4.0;
-        B = hmat_im.subcube(0, 1, i, 3, 1, i);
-        CHECK(arma::approx_equal(A, B, "absdiff", 1e-8));
-    }
-
-    T = {{-0.25, -1, 1}, {-0.5, -2, 2}, {-0.75, -3, 3}, {-1, -4, 4}};
-    CHECK(arma::approx_equal(hmat_re.slice(5), T, "absdiff", 1.5e-6));
-
-    T = {{0.5, 2, 0}, {1, 4, 0}, {1.5, 6, 0}, {2, 8, 0}};
-    CHECK(arma::approx_equal(hmat_re.slice(10), T, "absdiff", 1.5e-6));
-
-    T = {{-0.25, -1, -1}, {-0.5, -2, -2}, {-0.75, -3, -3}, {-1, -4, -4}};
-    CHECK(arma::approx_equal(hmat_re.slice(15), T, "absdiff", 5e-6));
-    CHECK(arma::approx_equal(hmat_im.slice(5), T, "absdiff", 1.5e-6));
-
-    T = {{0.25, 1, -1}, {0.5, 2, -2}, {0.75, 3, -3}, {1, 4, -4}};
-    CHECK(arma::approx_equal(hmat_im.slice(15), T, "absdiff", 1e-5));
-
-    T = {{0, 0, 2}, {0, 0, 4}, {0, 0, 6}, {0, 0, 8}};
-    CHECK(arma::approx_equal(hmat_im.slice(10), T, "absdiff", 1.5e-6));
+    const arma::cx_mat c0 = coeff.slice(0);
+    CHECK(arma::approx_equal(hmat.slice(0), arma::zeros<arma::cx_mat>(4, 3), "absdiff", 1.5e-6));
+    CHECK(arma::approx_equal(hmat.slice(20), arma::zeros<arma::cx_mat>(4, 3), "absdiff", 3e-6));
+    CHECK(arma::approx_equal(4.0 * hmat.tube(0, 0, 3, 0), hmat.tube(0, 1, 3, 1), "absdiff", 1e-8)); // Column 1 is 4 x column 0
+    CHECK(arma::approx_equal(hmat.slice(5), c0 * cx(-1.0, -1.0), "absdiff", 1.5e-6));
+    CHECK(arma::approx_equal(hmat.slice(10), c0 * 2.0, "absdiff", 1.5e-6));
+    CHECK(arma::approx_equal(hmat.slice(15), c0 * cx(-1.0, 1.0), "absdiff", 1e-5));
 }
 
 TEST_CASE("Baseband Frequency Response - Multi")
 {
-
-    arma::fcube coeff_re(4, 3, 2, arma::fill::zeros), coeff_im(4, 3, 2, arma::fill::zeros);
-    coeff_re(arma::span::all, arma::span(0), arma::span(0)) = arma::linspace<arma::fvec>(0.25, 1.0, 4);
-    coeff_re(arma::span::all, arma::span(1), arma::span(0)) = arma::linspace<arma::fvec>(1.0, 4.0, 4);
-    coeff_im(arma::span::all, arma::span(2), arma::span(0)) = arma::linspace<arma::fvec>(1.0, 4.0, 4);
-    coeff_re.slice(1) = -coeff_re.slice(0);
-    coeff_im.slice(1) = -coeff_im.slice(0);
+    // As "Single" in single precision, with planar delays and 3 snapshots that scale the coefficients by 1, 2, 3
+    using cx = std::complex<float>;
+    arma::cx_fcube coeff(4, 3, 2);
+    coeff.slice(0) = arma::cx_fmat{{0.25f, 1.0f, cx(0.0f, 1.0f)}, {0.5f, 2.0f, cx(0.0f, 2.0f)}, {0.75f, 3.0f, cx(0.0f, 3.0f)}, {1.0f, 4.0f, cx(0.0f, 4.0f)}};
+    coeff.slice(1) = -coeff.slice(0);
 
     float fc = 299792458.0; // Wavelength = 1 m
     arma::fcube delay(1, 1, 2, arma::fill::zeros);
     delay.slice(0).fill(1.0 / fc);
     delay.slice(1).fill(1.5 / fc);
 
-    std::vector<arma::fcube> coeff_re_vec;
-    coeff_re_vec.push_back(coeff_re);
-    coeff_re_vec.push_back(coeff_re * 2.0f);
-    coeff_re_vec.push_back(coeff_re * 3.0f);
-
-    std::vector<arma::fcube> coeff_im_vec;
-    coeff_im_vec.push_back(coeff_im);
-    coeff_im_vec.push_back(coeff_im * 2.0f);
-    coeff_im_vec.push_back(coeff_im * 3.0f);
-
-    std::vector<arma::fcube> delay_vec;
-    delay_vec.push_back(delay);
-    delay_vec.push_back(delay);
-    delay_vec.push_back(delay);
+    const std::vector<arma::cx_fcube> coeff_vec = {coeff, coeff * 2.0f, coeff * 3.0f};
+    const std::vector<arma::fcube> delay_vec = {delay, delay, delay};
 
     auto pilots = arma::linspace<arma::fvec>(0.0, 2.0, 21);
 
-    std::vector<arma::fcube> hmat_re, hmat_im;
-    std::vector<arma::cx_fcube> cx_hmat_re;
-    quadriga_lib::freq_response(qd_cx(coeff_re_vec, coeff_im_vec), delay_vec, pilots, fc, cx_hmat_re);
-    hmat_re = qd_re(cx_hmat_re);
-    hmat_im = qd_im(cx_hmat_re);
+    std::vector<arma::cx_fcube> hmat;
+    quadriga_lib::freq_response(coeff_vec, delay_vec, pilots, fc, hmat);
 
-    CHECK(hmat_re.size() == 3);
-    CHECK(hmat_im.size() == 3);
+    CHECK(hmat.size() == 3);
 
-    auto T = arma::fmat(4, 3);
+    const arma::cx_fmat c0 = coeff.slice(0);
+    CHECK(arma::approx_equal(hmat[0].slice(0), arma::zeros<arma::cx_fmat>(4, 3), "absdiff", 1.5e-6));
+    CHECK(arma::approx_equal(hmat[0].slice(20), arma::zeros<arma::cx_fmat>(4, 3), "absdiff", 3e-6));
+    CHECK(arma::approx_equal(4.0f * hmat[0].tube(0, 0, 3, 0), hmat[0].tube(0, 1, 3, 1), "absdiff", 1e-8)); // Column 1 is 4 x column 0
+    CHECK(arma::approx_equal(hmat[0].slice(5), c0 * cx(-1.0f, -1.0f), "absdiff", 1.5e-6));
+    CHECK(arma::approx_equal(hmat[0].slice(10), c0 * 2.0f, "absdiff", 1.5e-6));
+    CHECK(arma::approx_equal(hmat[0].slice(15), c0 * cx(-1.0f, 1.0f), "absdiff", 1e-5));
 
-    CHECK(arma::approx_equal(hmat_im[0].slice(0), T, "absdiff", 1.5e-6));
-    CHECK(arma::approx_equal(hmat_im[0].slice(20), T, "absdiff", 3e-6));
-
-    CHECK(arma::approx_equal(hmat_re[0].slice(0), T, "absdiff", 1.5e-6));
-    CHECK(arma::approx_equal(hmat_re[0].slice(20), T, "absdiff", 3e-6));
-
-    for (arma::uword i = 0; i < 21; ++i)
-    {
-        arma::fcube A = hmat_re[0].subcube(0, 0, i, 3, 0, i) * 4.0;
-        arma::fcube B = hmat_re[0].subcube(0, 1, i, 3, 1, i);
-        CHECK(arma::approx_equal(A, B, "absdiff", 1e-8));
-
-        A = hmat_im[0].subcube(0, 0, i, 3, 0, i) * 4.0;
-        B = hmat_im[0].subcube(0, 1, i, 3, 1, i);
-        CHECK(arma::approx_equal(A, B, "absdiff", 1e-8));
-    }
-
-    T = {{-0.25, -1, 1}, {-0.5, -2, 2}, {-0.75, -3, 3}, {-1, -4, 4}};
-    CHECK(arma::approx_equal(hmat_re[0].slice(5), T, "absdiff", 1.5e-6));
-
-    T = {{0.5, 2, 0}, {1, 4, 0}, {1.5, 6, 0}, {2, 8, 0}};
-    CHECK(arma::approx_equal(hmat_re[0].slice(10), T, "absdiff", 1.5e-6));
-
-    T = {{-0.25, -1, -1}, {-0.5, -2, -2}, {-0.75, -3, -3}, {-1, -4, -4}};
-    CHECK(arma::approx_equal(hmat_re[0].slice(15), T, "absdiff", 5e-6));
-    CHECK(arma::approx_equal(hmat_im[0].slice(5), T, "absdiff", 1.5e-6));
-
-    T = {{0.25, 1, -1}, {0.5, 2, -2}, {0.75, 3, -3}, {1, 4, -4}};
-    CHECK(arma::approx_equal(hmat_im[0].slice(15), T, "absdiff", 1e-5));
-
-    T = {{0, 0, 2}, {0, 0, 4}, {0, 0, 6}, {0, 0, 8}};
-    CHECK(arma::approx_equal(hmat_im[0].slice(10), T, "absdiff", 1.5e-6));
-
-    CHECK(arma::approx_equal(hmat_re[0] * 2.0, hmat_re[1], "absdiff", 1.5e-6));
-    CHECK(arma::approx_equal(hmat_im[0] * 2.0, hmat_im[1], "absdiff", 1.5e-6));
-    CHECK(arma::approx_equal(hmat_re[0] * 3.0, hmat_re[2], "absdiff", 2e-6));
-    CHECK(arma::approx_equal(hmat_im[0] * 3.0, hmat_im[2], "absdiff", 2e-6));
+    CHECK(arma::approx_equal(hmat[0] * 2.0f, hmat[1], "absdiff", 1.5e-6));
+    CHECK(arma::approx_equal(hmat[0] * 3.0f, hmat[2], "absdiff", 2e-6));
 
     // Change the snapshot order
     arma::uvec i_snap = {1, 2, 1, 0};
 
-    quadriga_lib::freq_response<float>(qd_cx(coeff_re_vec, coeff_im_vec), delay_vec, pilots, fc, cx_hmat_re, i_snap);
-    hmat_re = qd_re(cx_hmat_re);
-    hmat_im = qd_im(cx_hmat_re);
+    quadriga_lib::freq_response<float>(coeff_vec, delay_vec, pilots, fc, hmat, i_snap);
 
-    CHECK(hmat_re.size() == 4);
-    CHECK(hmat_im.size() == 4);
+    CHECK(hmat.size() == 4);
 
-    T = {{-0.25, -1, 1}, {-0.5, -2, 2}, {-0.75, -3, 3}, {-1, -4, 4}};
-    CHECK(arma::approx_equal(hmat_re[3].slice(5), T, "absdiff", 1.5e-6));
+    CHECK(arma::approx_equal(hmat[3].slice(5), c0 * cx(-1.0f, -1.0f), "absdiff", 1.5e-6));
+    CHECK(arma::approx_equal(hmat[3].slice(10), c0 * 2.0f, "absdiff", 1.5e-6));
+    CHECK(arma::approx_equal(hmat[3].slice(15), c0 * cx(-1.0f, 1.0f), "absdiff", 1e-5));
 
-    T = {{0.5, 2, 0}, {1, 4, 0}, {1.5, 6, 0}, {2, 8, 0}};
-    CHECK(arma::approx_equal(hmat_re[3].slice(10), T, "absdiff", 1.5e-6));
-
-    T = {{-0.25, -1, -1}, {-0.5, -2, -2}, {-0.75, -3, -3}, {-1, -4, -4}};
-    CHECK(arma::approx_equal(hmat_re[3].slice(15), T, "absdiff", 5e-6));
-    CHECK(arma::approx_equal(hmat_im[3].slice(5), T, "absdiff", 1.5e-6));
-
-    T = {{0.25, 1, -1}, {0.5, 2, -2}, {0.75, 3, -3}, {1, 4, -4}};
-    CHECK(arma::approx_equal(hmat_im[3].slice(15), T, "absdiff", 1e-5));
-
-    T = {{0, 0, 2}, {0, 0, 4}, {0, 0, 6}, {0, 0, 8}};
-    CHECK(arma::approx_equal(hmat_im[3].slice(10), T, "absdiff", 1.5e-6));
-
-    CHECK(arma::approx_equal(hmat_re[3] * 2.0, hmat_re[0], "absdiff", 1.5e-6));
-    CHECK(arma::approx_equal(hmat_im[3] * 2.0, hmat_im[0], "absdiff", 1.5e-6));
-    CHECK(arma::approx_equal(hmat_re[3] * 3.0, hmat_re[1], "absdiff", 2e-6));
-    CHECK(arma::approx_equal(hmat_im[3] * 3.0, hmat_im[1], "absdiff", 2e-6));
-    CHECK(arma::approx_equal(hmat_re[3] * 2.0, hmat_re[2], "absdiff", 1.5e-6));
-    CHECK(arma::approx_equal(hmat_im[3] * 2.0, hmat_im[2], "absdiff", 1.5e-6));
+    CHECK(arma::approx_equal(hmat[3] * 2.0f, hmat[0], "absdiff", 1.5e-6));
+    CHECK(arma::approx_equal(hmat[3] * 3.0f, hmat[1], "absdiff", 2e-6));
+    CHECK(arma::approx_equal(hmat[3] * 2.0f, hmat[2], "absdiff", 1.5e-6));
 }
 
 TEST_CASE("Baseband Frequency Response - Long delays with the phase in double precision")
 {
     // One path, coefficient 1, bandwidth 100 MHz, tau = 0.12 s: H = exp(-j * 2 * pi * B * p * tau)
     const double B = 1.0e8, tau = 0.12;
-    arma::cube cr(1, 1, 1, arma::fill::ones), ci(1, 1, 1, arma::fill::zeros), dl(1, 1, 1);
+    arma::cx_cube cc(1, 1, 1, arma::fill::ones);
+    arma::cube dl(1, 1, 1);
     dl(0) = tau;
     arma::vec pg = {0.5, 1.0};
     arma::cx_cube h;
-    quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl, pg, B, h);
+    quadriga_lib::freq_response<double>(cc, dl, pg, B, h);
     for (arma::uword k = 0; k < 2; ++k)
     {
         std::complex<double> ref = std::polar(1.0, -2.0 * arma::datum::pi * B * pg(k) * tau);
@@ -205,11 +111,12 @@ TEST_CASE("Baseband Frequency Response - Long delays with the phase in double pr
     }
 
     // Float version: delays and coefficients in single precision
-    arma::fcube crf(1, 1, 1, arma::fill::ones), cif(1, 1, 1, arma::fill::zeros), dlf(1, 1, 1);
+    arma::cx_fcube ccf(1, 1, 1, arma::fill::ones);
+    arma::fcube dlf(1, 1, 1);
     dlf(0) = 0.125f; // exact in float
     arma::fvec pgf = {0.5f, 1.0f};
     arma::cx_fcube hf;
-    quadriga_lib::freq_response<float>(qd_cx(crf, cif), dlf, pgf, B, hf);
+    quadriga_lib::freq_response<float>(ccf, dlf, pgf, B, hf);
     for (arma::uword k = 0; k < 2; ++k)
     {
         std::complex<double> ref = std::polar(1.0, -2.0 * arma::datum::pi * B * (double)pgf(k) * 0.125);
@@ -225,14 +132,13 @@ TEST_CASE("Baseband Frequency Response - Delays up to 10 s against a double-prec
     // stays within 5e-7 of the reference, so both agree to 1e-6.
     const double B = 1.0e8;
     arma::uword n_rx = 2, n_tx = 2, n_path = 4, n_ant = n_rx * n_tx;
-    arma::cube cr(n_rx, n_tx, n_path), ci(n_rx, n_tx, n_path), dl(n_rx, n_tx, n_path);
+    arma::cx_cube cc(n_rx, n_tx, n_path);
+    arma::cube dl(n_rx, n_tx, n_path);
     arma::vec amp = {0.4, 0.3, 0.2, 0.1}, tau = {1.0e-6, 1.0e-3, 0.5, 10.0};
     for (arma::uword p = 0; p < n_path; ++p)
         for (arma::uword a = 0; a < n_ant; ++a)
         {
-            double ph = 0.7 * (double)(p + 1) + 0.3 * (double)a;
-            cr(a + p * n_ant) = amp(p) * std::cos(ph);
-            ci(a + p * n_ant) = amp(p) * std::sin(ph);
+            cc(a + p * n_ant) = std::polar(amp(p), 0.7 * (double)(p + 1) + 0.3 * (double)a);
             dl(a + p * n_ant) = tau(p) * (1.0 + 1.0e-7 * (double)a) + 3.3e-9 * (double)a;
         }
     arma::vec pg = arma::linspace<arma::vec>(0.0, 1.0, 64);
@@ -243,7 +149,7 @@ TEST_CASE("Baseband Frequency Response - Delays up to 10 s against a double-prec
     if (kernel == 2 && !quadriga_lib::quadriga_lib_has_AVX2())
         continue;
     arma::cx_cube h;
-    quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl, pg, B, h, kernel);
+    quadriga_lib::freq_response<double>(cc, dl, pg, B, h, kernel);
     REQUIRE(h.n_slices == pg.n_elem);
 
     double err = 0.0;
@@ -255,7 +161,7 @@ TEST_CASE("Baseband Frequency Response - Delays up to 10 s against a double-prec
             {
                 double x = (-B * pg(k)) * dl(a + p * n_ant);
                 x -= std::round(x);
-                ref += std::complex<double>(cr(a + p * n_ant), ci(a + p * n_ant)) * std::polar(1.0, 2.0 * arma::datum::pi * x);
+                ref += cc(a + p * n_ant) * std::polar(1.0, 2.0 * arma::datum::pi * x);
             }
             err = std::max(err, std::abs(h(a + k * n_ant) - ref));
         }
@@ -267,23 +173,24 @@ TEST_CASE("Baseband Frequency Response - Delays up to 10 s against a double-prec
     for (arma::uword p = 0; p < n_path; ++p)
         dl1(p) = tau(p), dlx.slice(p).fill(tau(p));
     arma::cx_cube h1, hx;
-    quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl1, pg, B, h1);
-    quadriga_lib::freq_response<double>(qd_cx(cr, ci), dlx, pg, B, hx);
+    quadriga_lib::freq_response<double>(cc, dl1, pg, B, h1);
+    quadriga_lib::freq_response<double>(cc, dlx, pg, B, hx);
     CHECK(arma::approx_equal(h1, hx, "absdiff", 1e-12));
 
     // Non-finite delays give NaN; a phase beyond 2^50 cycles (1e8 s at 100 MHz) stays finite
-    arma::cube c1(1, 1, 1, arma::fill::ones), c0(1, 1, 1, arma::fill::zeros), d1(1, 1, 1);
+    arma::cx_cube c1(1, 1, 1, arma::fill::ones);
+    arma::cube d1(1, 1, 1);
     arma::vec pg2 = {0.25, 0.5, 1.0};
     for (double d : {arma::datum::nan, arma::datum::inf, 1.0e8})
     {
         d1(0) = d;
         arma::cx_cube hn;
-        quadriga_lib::freq_response<double>(qd_cx(c1, c0), d1, pg2, B, hn);
+        quadriga_lib::freq_response<double>(c1, d1, pg2, B, hn);
         for (arma::uword k = 0; k < 3; ++k)
             if (std::isfinite(d))
                 CHECK(std::abs(std::abs(hn(k)) - 1.0) < 1e-6);
             else
-                CHECK(std::isnan(hn(k).real()));
+                CHECK((std::isnan(hn(k).real()) && std::isnan(hn(k).imag())));
     }
 }
 
@@ -293,15 +200,16 @@ TEST_CASE("Baseband Frequency Response - Carrier counts that are not a multiple 
     // allocations), float and double, and a call without outputs
     const double B = 2.0e7;
     arma::uword n_rx = 3, n_tx = 2, n_path = 5, n_ant = n_rx * n_tx;
-    arma::cube cr(n_rx, n_tx, n_path), ci(n_rx, n_tx, n_path), dl(n_rx, n_tx, n_path);
-    for (arma::uword i = 0; i < cr.n_elem; ++i)
-        cr(i) = std::cos(0.37 * (double)i), ci(i) = std::sin(0.91 * (double)i), dl(i) = 1.0e-7 * (double)(i % 17) + 3.0e-9;
+    arma::cx_cube cc(n_rx, n_tx, n_path);
+    arma::cube dl(n_rx, n_tx, n_path);
+    for (arma::uword i = 0; i < cc.n_elem; ++i)
+        cc(i) = {std::cos(0.37 * (double)i), std::sin(0.91 * (double)i)}, dl(i) = 1.0e-7 * (double)(i % 17) + 3.0e-9;
 
     for (arma::uword n_carrier : {7ULL, 13ULL, 1021ULL})
     {
         arma::vec pg = arma::linspace<arma::vec>(0.0, 1.0, n_carrier);
         arma::cx_cube h;
-        quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl, pg, B, h);
+        quadriga_lib::freq_response<double>(cc, dl, pg, B, h);
         REQUIRE(h.n_slices == n_carrier);
 
         double err = 0.0;
@@ -313,7 +221,7 @@ TEST_CASE("Baseband Frequency Response - Carrier counts that are not a multiple 
                 {
                     double x = (-B * pg(k)) * dl(a + p * n_ant);
                     x -= std::round(x);
-                    ref += std::complex<double>(cr(a + p * n_ant), ci(a + p * n_ant)) * std::polar(1.0, 2.0 * arma::datum::pi * x);
+                    ref += cc(a + p * n_ant) * std::polar(1.0, 2.0 * arma::datum::pi * x);
                 }
                 err = std::max(err, std::abs(h(a + k * n_ant) - ref));
             }
@@ -321,11 +229,11 @@ TEST_CASE("Baseband Frequency Response - Carrier counts that are not a multiple 
         CHECK(err < 2.0e-6);
 
         // Float inputs with the same carrier count
-        arma::fcube crf = arma::conv_to<arma::fcube>::from(cr), cif = arma::conv_to<arma::fcube>::from(ci);
+        arma::cx_fcube ccf = arma::conv_to<arma::cx_fcube>::from(cc);
         arma::fcube dlf = arma::conv_to<arma::fcube>::from(dl);
         arma::cx_fcube hf;
         arma::fvec pgf = arma::conv_to<arma::fvec>::from(pg);
-        quadriga_lib::freq_response<float>(qd_cx(crf, cif), dlf, pgf, B, hf);
+        quadriga_lib::freq_response<float>(ccf, dlf, pgf, B, hf);
         REQUIRE(hf.n_slices == n_carrier);
         CHECK(hf.is_finite());
 
@@ -369,21 +277,21 @@ TEST_CASE("freq_response (vector form) - Outputs that alias inputs")
 
 TEST_CASE("Baseband Frequency Response - Non-finite bandwidth or pilots throw")
 {
-    arma::cube coeff_re(1, 1, 1, arma::fill::ones), coeff_im(1, 1, 1, arma::fill::zeros), delay(1, 1, 1, arma::fill::value(1.0e-7));
+    arma::cx_cube coeff(1, 1, 1, arma::fill::ones), hr;
+    arma::cube delay(1, 1, 1, arma::fill::value(1.0e-7));
     arma::vec pilots = arma::linspace<arma::vec>(0.0, 1.0, 3);
-    arma::cx_cube cx_hr;
-    std::vector<arma::cube> vr = {coeff_re}, vi = {coeff_im}, vd = {delay};
-    std::vector<arma::cx_cube> cx_vh;
+    std::vector<arma::cx_cube> vc = {coeff}, vh;
+    std::vector<arma::cube> vd = {delay};
     for (double bw : {std::nan(""), (double)INFINITY})
     {
-        REQUIRE_THROWS_AS(quadriga_lib::freq_response(qd_cx(coeff_re, coeff_im), delay, pilots, bw, cx_hr), std::invalid_argument);
-        REQUIRE_THROWS_AS(quadriga_lib::freq_response(qd_cx(vr, vi), vd, pilots, bw, cx_vh), std::invalid_argument);
+        REQUIRE_THROWS_AS(quadriga_lib::freq_response(coeff, delay, pilots, bw, hr), std::invalid_argument);
+        REQUIRE_THROWS_AS(quadriga_lib::freq_response(vc, vd, pilots, bw, vh), std::invalid_argument);
 
         // Non-finite pilot entries throw as well
         arma::vec p = pilots;
         p(1) = bw;
-        REQUIRE_THROWS_AS(quadriga_lib::freq_response(qd_cx(coeff_re, coeff_im), delay, p, 1.0e8, cx_hr), std::invalid_argument);
-        REQUIRE_THROWS_AS(quadriga_lib::freq_response(qd_cx(vr, vi), vd, p, 1.0e8, cx_vh), std::invalid_argument);
+        REQUIRE_THROWS_AS(quadriga_lib::freq_response(coeff, delay, p, 1.0e8, hr), std::invalid_argument);
+        REQUIRE_THROWS_AS(quadriga_lib::freq_response(vc, vd, p, 1.0e8, vh), std::invalid_argument);
     }
 }
 
@@ -391,61 +299,51 @@ TEST_CASE("freq_response / _vec - GENERIC and AVX2 agree, auto is AVX2 if availa
 {
     // Auto is AVX2 when available, else GENERIC; _vec passes the kernel to every snapshot; invalid values throw
     const bool avx2 = quadriga_lib::quadriga_lib_has_AVX2();
-    arma::cube cr = arma::randn<arma::cube>(2, 3, 9), ci = arma::randn<arma::cube>(2, 3, 9);
+    arma::cx_cube cc(2, 3, 9, arma::fill::randn);
     arma::cube dl = arma::randu<arma::cube>(1, 1, 9) * 1e-6;
     arma::vec pg = arma::linspace<arma::vec>(0.0, 1.0, 13);
-    arma::cube hr_auto, hi_auto;
-    arma::cx_cube cx_hr_auto;
-    quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl, pg, 1e8, cx_hr_auto);
-    hr_auto = qd_re(cx_hr_auto);
-    hi_auto = qd_im(cx_hr_auto);
-    const std::vector<arma::cube> vcr = {cr, cr}, vci = {ci, ci}, vdl = {dl, dl};
+    arma::cx_cube h_auto;
+    quadriga_lib::freq_response<double>(cc, dl, pg, 1e8, h_auto);
+    const std::vector<arma::cx_cube> vcc = {cc, cc};
+    const std::vector<arma::cube> vdl = {dl, dl};
     for (int k : {1, 2})
     {
-        arma::cube hr, hi;
-        arma::cx_cube cx_hr;
-        std::vector<arma::cube> vhr, vhi;
-        std::vector<arma::cx_cube> cx_vhr;
+        arma::cx_cube h;
+        std::vector<arma::cx_cube> vh;
         if (k == 2 && !avx2)
         {
-            CHECK_THROWS_AS(quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl, pg, 1e8, cx_hr, k), std::invalid_argument);
-            CHECK_THROWS_AS(quadriga_lib::freq_response<double>(qd_cx(vcr, vci), vdl, pg, 1e8, cx_vhr, {}, k), std::invalid_argument);
+            CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cc, dl, pg, 1e8, h, k), std::invalid_argument);
+            CHECK_THROWS_AS(quadriga_lib::freq_response<double>(vcc, vdl, pg, 1e8, vh, {}, k), std::invalid_argument);
             continue;
         }
-        quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl, pg, 1e8, cx_hr, k);
-        hr = qd_re(cx_hr);
-        hi = qd_im(cx_hr);
-        quadriga_lib::freq_response<double>(qd_cx(vcr, vci), vdl, pg, 1e8, cx_vhr, {}, k);
-        vhr = qd_re(cx_vhr);
-        vhi = qd_im(cx_vhr);
-        CHECK(arma::approx_equal(hr, hr_auto, "absdiff", 1e-5));
-        CHECK(arma::approx_equal(hi, hi_auto, "absdiff", 1e-5));
-        CHECK(arma::approx_equal(vhr[1], hr, "absdiff", 0.0));
-        CHECK(arma::approx_equal(vhi[1], hi, "absdiff", 0.0));
+        quadriga_lib::freq_response<double>(cc, dl, pg, 1e8, h, k);
+        quadriga_lib::freq_response<double>(vcc, vdl, pg, 1e8, vh, {}, k);
+        CHECK(arma::approx_equal(h, h_auto, "absdiff", 1e-5));
+        CHECK(arma::approx_equal(vh[1], h, "absdiff", 0.0));
         if (k == (avx2 ? 2 : 1))
-            CHECK((arma::approx_equal(hr, hr_auto, "absdiff", 0.0) && arma::approx_equal(hi, hi_auto, "absdiff", 0.0)));
+            CHECK(arma::approx_equal(h, h_auto, "absdiff", 0.0));
     }
-    arma::cx_cube cx_hr_bad;
-    std::vector<arma::cx_cube> cx_vhr_bad;
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(qd_cx(cr, ci), dl, pg, 1e8, cx_hr_bad, 3), std::invalid_argument);
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(qd_cx(vcr, vci), vdl, pg, 1e8, cx_vhr_bad, {}, -1), std::invalid_argument);
+    arma::cx_cube h_bad;
+    std::vector<arma::cx_cube> vh_bad;
+    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cc, dl, pg, 1e8, h_bad, 3), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(vcc, vdl, pg, 1e8, vh_bad, {}, -1), std::invalid_argument);
 }
 
 TEST_CASE("freq_response (vector form) - Snapshots with different path counts, snapshot selection and errors")
 {
     // Snapshots with different path counts, one without paths; spherical and planar delays; with and without i_snap
-    std::vector<arma::cube> cre, cim, dl;
+    std::vector<arma::cx_cube> cc;
+    std::vector<arma::cube> dl;
     for (arma::uword n_path : {5, 0, 3})
     {
-        cre.push_back(arma::cube(2, 3, n_path, arma::fill::randn));
-        cim.push_back(arma::cube(2, 3, n_path, arma::fill::randn));
+        cc.push_back(arma::cx_cube(2, 3, n_path, arma::fill::randn));
         dl.push_back(arma::cube(n_path == 3 ? 1 : 2, n_path == 3 ? 1 : 3, n_path, arma::fill::randu) * 1.0e-6);
     }
     arma::vec pilot = arma::linspace<arma::vec>(0.0, 1.0, 11);
     for (const arma::uvec &i_snap : {arma::uvec{}, arma::uvec{2, 0, 2, 1}})
     {
         std::vector<arma::cx_cube> H(1, arma::cx_cube(1, 1, 1)); // Stale size, resized by the call
-        quadriga_lib::freq_response<double>(qd_cx(cre, cim), dl, pilot, 1.0e8, H, i_snap);
+        quadriga_lib::freq_response<double>(cc, dl, pilot, 1.0e8, H, i_snap);
         const size_t n_out = i_snap.is_empty() ? 3 : 4;
         REQUIRE(H.size() == n_out);
     }
@@ -454,8 +352,8 @@ TEST_CASE("freq_response (vector form) - Snapshots with different path counts, s
     auto bad = dl;
     bad[2] = arma::cube(1, 1, 2);
     std::vector<arma::cx_cube> H;
-    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(qd_cx(cre, cim), bad, pilot, 1.0e8, H), std::invalid_argument);
-    CHECK_THROWS_WITH(quadriga_lib::freq_response<double>(qd_cx(cre, cim), bad, pilot, 1.0e8, H), Catch::Matchers::StartsWith("Snapshot 2: "));
+    CHECK_THROWS_AS(quadriga_lib::freq_response<double>(cc, bad, pilot, 1.0e8, H), std::invalid_argument);
+    CHECK_THROWS_WITH(quadriga_lib::freq_response<double>(cc, bad, pilot, 1.0e8, H), Catch::Matchers::StartsWith("Snapshot 2: "));
 }
 
 TEST_CASE("Complex API - Patterns, channel coefficients, frequency response and SLERP as std::complex")

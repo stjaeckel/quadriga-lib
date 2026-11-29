@@ -21,16 +21,7 @@
 template <typename dtype>
 dtype total_power(const quadriga_lib::arrayant<dtype> &ant)
 {
-    dtype power = dtype(0.0);
-    for (arma::uword s = 0; s < ant.e_theta.n_slices; ++s)
-    {
-        const std::complex<dtype> *t = ant.e_theta.slice_memptr(s);
-        const std::complex<dtype> *p = ant.e_phi.slice_memptr(s);
-        arma::uword n = ant.e_theta.n_rows * ant.e_theta.n_cols;
-        for (arma::uword j = 0; j < n; ++j)
-            power += t[j].real() * t[j].real() + t[j].imag() * t[j].imag() + p[j].real() * p[j].real() + p[j].imag() * p[j].imag();
-    }
-    return power;
+    return arma::accu(arma::square(arma::abs(ant.e_theta)) + arma::square(arma::abs(ant.e_phi)));
 }
 
 // Maximum absolute difference between the pattern fields of two arrayants
@@ -41,26 +32,7 @@ dtype max_pattern_diff(const quadriga_lib::arrayant<dtype> &a, const quadriga_li
     if (a.n_elevation() != b.n_elevation() || a.n_azimuth() != b.n_azimuth() || a.n_elements() != b.n_elements())
         return dtype(1.0e30); // Signal mismatch
 
-    dtype max_diff = dtype(0.0);
-    for (arma::uword s = 0; s < a.e_theta.n_slices; ++s)
-    {
-        arma::uword n = a.e_theta.n_rows * a.e_theta.n_cols;
-        const std::complex<dtype> *at = a.e_theta.slice_memptr(s), *bt = b.e_theta.slice_memptr(s);
-        const std::complex<dtype> *ap = a.e_phi.slice_memptr(s), *bp = b.e_phi.slice_memptr(s);
-        for (arma::uword j = 0; j < n; ++j)
-        {
-            dtype d;
-            d = std::abs(at[j].real() - bt[j].real());
-            max_diff = d > max_diff ? d : max_diff;
-            d = std::abs(at[j].imag() - bt[j].imag());
-            max_diff = d > max_diff ? d : max_diff;
-            d = std::abs(ap[j].real() - bp[j].real());
-            max_diff = d > max_diff ? d : max_diff;
-            d = std::abs(ap[j].imag() - bp[j].imag());
-            max_diff = d > max_diff ? d : max_diff;
-        }
-    }
-    return max_diff;
+    return std::max(arma::abs(a.e_theta - b.e_theta).max(), arma::abs(a.e_phi - b.e_phi).max());
 }
 
 // ---- Input validation and error handling ----
@@ -102,10 +74,8 @@ TEST_CASE("Rotate Pattern - Zero rotation is identity (omni, double)")
 
     CHECK(ant.n_elevation() == ref.n_elevation());
     CHECK(ant.n_azimuth() == ref.n_azimuth());
-    CHECK(arma::approx_equal(arma::real(ant.e_theta), arma::real(ref.e_theta), "absdiff", 1e-14));
-    CHECK(arma::approx_equal(arma::imag(ant.e_theta), arma::imag(ref.e_theta), "absdiff", 1e-14));
-    CHECK(arma::approx_equal(arma::real(ant.e_phi), arma::real(ref.e_phi), "absdiff", 1e-14));
-    CHECK(arma::approx_equal(arma::imag(ant.e_phi), arma::imag(ref.e_phi), "absdiff", 1e-14));
+    CHECK(arma::approx_equal(ant.e_theta, ref.e_theta, "absdiff", 1e-14));
+    CHECK(arma::approx_equal(ant.e_phi, ref.e_phi, "absdiff", 1e-14));
 }
 
 TEST_CASE("Rotate Pattern - Zero rotation is identity (omni, float)")
@@ -115,8 +85,8 @@ TEST_CASE("Rotate Pattern - Zero rotation is identity (omni, float)")
 
     qd_rotate(ant, 0.0, 0.0, 0.0, 3);
 
-    CHECK(arma::approx_equal(arma::real(ant.e_theta), arma::real(ref.e_theta), "absdiff", 1e-6));
-    CHECK(arma::approx_equal(arma::real(ant.e_phi), arma::real(ref.e_phi), "absdiff", 1e-6));
+    CHECK(arma::approx_equal(ant.e_theta, ref.e_theta, "absdiff", 1e-6));
+    CHECK(arma::approx_equal(ant.e_phi, ref.e_phi, "absdiff", 1e-6));
 }
 
 TEST_CASE("Rotate Pattern - Zero rotation is identity (dipole)")
@@ -126,8 +96,8 @@ TEST_CASE("Rotate Pattern - Zero rotation is identity (dipole)")
 
     qd_rotate(ant, 0.0, 0.0, 0.0, 3);
 
-    CHECK(arma::approx_equal(arma::real(ant.e_theta), arma::real(ref.e_theta), "absdiff", 1e-13));
-    CHECK(arma::approx_equal(arma::real(ant.e_phi), arma::real(ref.e_phi), "absdiff", 1e-13));
+    CHECK(arma::approx_equal(ant.e_theta, ref.e_theta, "absdiff", 1e-13));
+    CHECK(arma::approx_equal(ant.e_phi, ref.e_phi, "absdiff", 1e-13));
 }
 
 TEST_CASE("Rotate Pattern - 360 degree z-rotation approximates identity (usage 3, omni)")
@@ -235,7 +205,7 @@ TEST_CASE("Rotate Pattern - Omni pattern invariant under z-rotation (usage 3)")
     auto ant = quadriga_lib::generate_antenna<double>("omni", 1.0);
     auto ref = ant;
 
-    // An isotropic radiator with vertical polarization should have constant real(e_theta) = 1.0
+    // An isotropic radiator with vertical polarization should have constant e_theta = 1.0
     // After z-rotation with usage 3 (pattern+pol, no grid adj), it should remain constant
     qd_rotate(ant, 0.0, 0.0, arma::datum::pi / 4.0, 3);
 
@@ -246,11 +216,7 @@ TEST_CASE("Rotate Pattern - Omni pattern invariant under z-rotation (usage 3)")
     {
         for (arma::uword ie = 0; ie < n_el; ++ie)
         {
-            double tr = ant.e_theta.at(ie, ia, 0).real();
-            double ti = ant.e_theta.at(ie, ia, 0).imag();
-            double pr = ant.e_phi.at(ie, ia, 0).real();
-            double pi = ant.e_phi.at(ie, ia, 0).imag();
-            double pwr = tr * tr + ti * ti + pr * pr + pi * pi;
+            double pwr = std::norm(ant.e_theta.at(ie, ia, 0)) + std::norm(ant.e_phi.at(ie, ia, 0));
             CHECK(std::abs(pwr - 1.0) < 1e-4);
         }
     }
@@ -265,8 +231,9 @@ TEST_CASE("Rotate Pattern - Omni pattern invariant under z-rotation (usage 4, pa
     // For omni, any rotation should not change the magnitude pattern
     qd_rotate(ant, 0.0, 0.0, arma::datum::pi / 2.0, 4);
 
-    // real(e_theta) should remain ~1.0, everything else ~0.0 (since omni has no azimuth dependence)
-    CHECK(arma::approx_equal(arma::real(ant.e_theta), arma::real(ref.e_theta), "absdiff", 1e-6));
+    // e_theta should remain ~1.0, e_phi ~0.0 (since omni has no azimuth dependence)
+    CHECK(arma::approx_equal(ant.e_theta, ref.e_theta, "absdiff", 1e-6));
+    CHECK(arma::approx_equal(ant.e_phi, ref.e_phi, "absdiff", 1e-6));
 }
 
 // ---- Directivity preservation ----
@@ -321,14 +288,8 @@ TEST_CASE("Rotate Pattern - Usage 2 only changes polarization, not power pattern
         {
             for (arma::uword s = 0; s < ant.n_elements(); ++s)
             {
-                double pwr_ref = ref.e_theta.at(ie, ia, s).real() * ref.e_theta.at(ie, ia, s).real() +
-                                 ref.e_theta.at(ie, ia, s).imag() * ref.e_theta.at(ie, ia, s).imag() +
-                                 ref.e_phi.at(ie, ia, s).real() * ref.e_phi.at(ie, ia, s).real() +
-                                 ref.e_phi.at(ie, ia, s).imag() * ref.e_phi.at(ie, ia, s).imag();
-                double pwr_rot = ant.e_theta.at(ie, ia, s).real() * ant.e_theta.at(ie, ia, s).real() +
-                                 ant.e_theta.at(ie, ia, s).imag() * ant.e_theta.at(ie, ia, s).imag() +
-                                 ant.e_phi.at(ie, ia, s).real() * ant.e_phi.at(ie, ia, s).real() +
-                                 ant.e_phi.at(ie, ia, s).imag() * ant.e_phi.at(ie, ia, s).imag();
+                double pwr_ref = std::norm(ref.e_theta.at(ie, ia, s)) + std::norm(ref.e_phi.at(ie, ia, s));
+                double pwr_rot = std::norm(ant.e_theta.at(ie, ia, s)) + std::norm(ant.e_phi.at(ie, ia, s));
                 CHECK(std::abs(pwr_ref - pwr_rot) < 1e-10);
             }
         }
@@ -379,14 +340,12 @@ TEST_CASE("Rotate Pattern - Single element rotation only affects that element")
     qd_rotate(ant, 0.0, 0.0, arma::datum::pi / 4.0, 3, 0);
 
     // Element 1 should be unchanged
-    CHECK(arma::approx_equal(arma::real(ant.e_theta.slice(1)), arma::real(ref.e_theta.slice(1)), "absdiff", 1e-14));
-    CHECK(arma::approx_equal(arma::imag(ant.e_theta.slice(1)), arma::imag(ref.e_theta.slice(1)), "absdiff", 1e-14));
-    CHECK(arma::approx_equal(arma::real(ant.e_phi.slice(1)), arma::real(ref.e_phi.slice(1)), "absdiff", 1e-14));
-    CHECK(arma::approx_equal(arma::imag(ant.e_phi.slice(1)), arma::imag(ref.e_phi.slice(1)), "absdiff", 1e-14));
+    CHECK(arma::approx_equal(ant.e_theta.slice(1), ref.e_theta.slice(1), "absdiff", 1e-14));
+    CHECK(arma::approx_equal(ant.e_phi.slice(1), ref.e_phi.slice(1), "absdiff", 1e-14));
 
     // Element 0 should be different from original (directive pattern rotated by 45°)
-    bool theta_changed = !arma::approx_equal(arma::real(ant.e_theta.slice(0)), arma::real(ref.e_theta.slice(0)), "absdiff", 1e-6);
-    bool phi_changed = !arma::approx_equal(arma::real(ant.e_phi.slice(0)), arma::real(ref.e_phi.slice(0)), "absdiff", 1e-6);
+    bool theta_changed = !arma::approx_equal(ant.e_theta.slice(0), ref.e_theta.slice(0), "absdiff", 1e-6);
+    bool phi_changed = !arma::approx_equal(ant.e_phi.slice(0), ref.e_phi.slice(0), "absdiff", 1e-6);
     CHECK((theta_changed || phi_changed));
 }
 
@@ -644,8 +603,8 @@ TEST_CASE("Rotate Pattern - 3GPP 2x2 array rotation preserves all elements")
     // All elements should have been rotated
     for (arma::uword s = 0; s < 4; ++s)
     {
-        bool changed = !arma::approx_equal(arma::real(ant.e_theta.slice(s)), arma::real(ref.e_theta.slice(s)), "absdiff", 1e-6) ||
-                       !arma::approx_equal(arma::real(ant.e_phi.slice(s)), arma::real(ref.e_phi.slice(s)), "absdiff", 1e-6);
+        bool changed = !arma::approx_equal(ant.e_theta.slice(s), ref.e_theta.slice(s), "absdiff", 1e-6) ||
+                       !arma::approx_equal(ant.e_phi.slice(s), ref.e_phi.slice(s), "absdiff", 1e-6);
         CHECK(changed);
     }
 }
@@ -798,8 +757,8 @@ TEST_CASE("Rotate Pattern Multi - Per-element rotation")
     qd_rotate_multi(vec, 0.0, 0.0, arma::datum::pi / 4.0, 0, elem);
 
     // Element 1 should be unchanged
-    CHECK(arma::approx_equal(arma::real(vec[0].e_theta.slice(1)), arma::real(ref.e_theta.slice(1)), "absdiff", 1e-14));
-    CHECK(arma::approx_equal(arma::real(vec[0].e_phi.slice(1)), arma::real(ref.e_phi.slice(1)), "absdiff", 1e-14));
+    CHECK(arma::approx_equal(vec[0].e_theta.slice(1), ref.e_theta.slice(1), "absdiff", 1e-14));
+    CHECK(arma::approx_equal(vec[0].e_phi.slice(1), ref.e_phi.slice(1), "absdiff", 1e-14));
 }
 
 TEST_CASE("Rotate Pattern Multi - Directivity preserved across all entries")
@@ -864,7 +823,7 @@ static quadriga_lib::arrayant<double> rotate_pattern_two_element_one_port()
     auto a = quadriga_lib::generate_antenna<double>("custom", 10.0, NAN, {90.0, 90.0});
     quadriga_lib::copy_element(a, 0, {1}); // 2 elements
     a.element_pos = {{0.0, 0.0}, {-0.1, 0.1}, {0.0, 0.0}};
-    a.port_weights = arma::cx_mat(arma::mat(arma::colvec{0.6, 0.8}), arma::mat(arma::colvec{0.1, -0.2})); // -> 1 port
+    a.port_weights = arma::cx_vec{{0.6, 0.1}, {0.8, -0.2}}; // -> 1 port
     a.center_freq = 3.5e9;
     a.name = "myant";
     return a;
@@ -879,8 +838,7 @@ TEST_CASE("Rotate Pattern - Keeps coupling, centre frequency and name")
         qd_rotate(out, 0.0, 0.0, arma::datum::pi / 4.0, usage);
         CHECK(out.n_elements() == 2);
         CHECK(out.n_ports() == 1);
-        CHECK(arma::approx_equal(arma::real(out.port_weights), arma::real(a.port_weights), "absdiff", 0.0));
-        CHECK(arma::approx_equal(arma::imag(out.port_weights), arma::imag(a.port_weights), "absdiff", 0.0));
+        CHECK(arma::approx_equal(out.port_weights, a.port_weights, "absdiff", 0.0));
         CHECK(out.center_freq == 3.5e9);
         CHECK(out.name == "myant");
         CHECK(out.is_valid().empty());
@@ -896,8 +854,7 @@ TEST_CASE("Rotate Pattern - In place with a grid update keeps the coupling")
     CHECK(c.n_azimuth() != a.n_azimuth());
     CHECK(c.n_elements() == 2);
     CHECK(c.n_ports() == 1);
-    CHECK(arma::approx_equal(arma::real(c.port_weights), arma::real(a.port_weights), "absdiff", 0.0));
-    CHECK(arma::approx_equal(arma::imag(c.port_weights), arma::imag(a.port_weights), "absdiff", 0.0));
+    CHECK(arma::approx_equal(c.port_weights, a.port_weights, "absdiff", 0.0));
     CHECK(c.center_freq == 3.5e9);
     CHECK(c.name == "myant");
     CHECK(c.is_valid().empty());
@@ -906,7 +863,7 @@ TEST_CASE("Rotate Pattern - In place with a grid update keeps the coupling")
 TEST_CASE("Rotate Pattern - Non-finite angles throw")
 {
     auto ant = quadriga_lib::generate_antenna<double>("omni", 30.0);
-    const arma::cube ref = arma::real(ant.e_theta);
+    const arma::cx_cube ref = ant.e_theta;
     for (double v : {arma::datum::nan, arma::datum::inf, -arma::datum::inf})
     {
         REQUIRE_THROWS_AS(qd_rotate(ant, v, 0.0, 0.0), std::invalid_argument);
@@ -915,7 +872,7 @@ TEST_CASE("Rotate Pattern - Non-finite angles throw")
         std::vector<quadriga_lib::arrayant<double>> vec = {ant, ant};
         REQUIRE_THROWS_AS(qd_rotate_multi(vec, 0.0, v, 0.0, 0), std::invalid_argument);
     }
-    CHECK(arma::approx_equal(arma::real(ant.e_theta), ref, "absdiff", 0.0)); // Unchanged after the failed calls
+    CHECK(arma::approx_equal(ant.e_theta, ref, "absdiff", 0.0)); // Unchanged after the failed calls
 }
 
 // ---- Orientation convention: the same as interpolate_pattern, a positive tilt points down (3GPP TR 38.901) ----
@@ -925,7 +882,7 @@ TEST_CASE("rotate_pattern - a positive tilt points the beam and the element posi
     auto ant = quadriga_lib::generate_antenna<double>("custom", 5.0, NAN, {30.0, 30.0}); // Beam along x, 5 degree grid
     ant.element_pos = arma::mat(arma::vec{1.0, 0.0, 0.0});
     qd_rotate(ant, 0.0, arma::datum::pi / 18.0, 0.0, 3);
-    const arma::uword i = arma::mat(arma::real(ant.e_theta.slice(0))).index_max();
+    const arma::uword i = arma::mat(arma::abs(ant.e_theta.slice(0))).index_max();
     CHECK(std::abs(ant.elevation_grid(i % ant.n_elevation()) * 180.0 / arma::datum::pi + 10.0) < 1e-9);
     CHECK(std::abs(ant.azimuth_grid(i / ant.n_elevation())) < 1e-9);
     const double t = 10.0 * arma::datum::pi / 180.0;
@@ -944,7 +901,6 @@ TEST_CASE("rotate_pattern - the rotated pattern equals interpolate_pattern with 
     const arma::cube O(o.memptr(), 3, 1, 1);
     arma::cx_mat V, H;
     quadriga_lib::interpolate_pattern(ant, az, el, V, H, {}, O);
-    const arma::mat Vr = arma::real(V), Vi = arma::imag(V), Hr = arma::real(H), Hi = arma::imag(H);
     for (unsigned usage : {0u, 3u})
     {
         auto rot = ant;
@@ -952,10 +908,8 @@ TEST_CASE("rotate_pattern - the rotated pattern equals interpolate_pattern with 
         REQUIRE(rot.n_azimuth() == ant.n_azimuth()); // Uniform grid: no grid adjustment
         for (arma::uword s = 0; s < 2; ++s)
         {
-            CHECK(arma::approx_equal(arma::vectorise(arma::real(rot.e_theta.slice(s))), arma::vec(Vr.row(s).t()), "absdiff", 1e-12));
-            CHECK(arma::approx_equal(arma::vectorise(arma::imag(rot.e_theta.slice(s))), arma::vec(Vi.row(s).t()), "absdiff", 1e-12));
-            CHECK(arma::approx_equal(arma::vectorise(arma::real(rot.e_phi.slice(s))), arma::vec(Hr.row(s).t()), "absdiff", 1e-12));
-            CHECK(arma::approx_equal(arma::vectorise(arma::imag(rot.e_phi.slice(s))), arma::vec(Hi.row(s).t()), "absdiff", 1e-12));
+            CHECK(arma::approx_equal(arma::cx_vec(arma::vectorise(rot.e_theta.slice(s))), arma::cx_vec(V.row(s).st()), "absdiff", 1e-12));
+            CHECK(arma::approx_equal(arma::cx_vec(arma::vectorise(rot.e_phi.slice(s))), arma::cx_vec(H.row(s).st()), "absdiff", 1e-12));
         }
     }
 }
@@ -972,11 +926,11 @@ TEST_CASE("rotate_pattern - an element subset is rotated in one call")
     quadriga_lib::rotate_pattern(sub, o, 3, i_element);
     for (arma::uword s : {0, 2})
     {
-        CHECK(arma::approx_equal(arma::real(sub.e_theta.slice(s)), arma::real(all.e_theta.slice(s)), "absdiff", 0.0));
-        CHECK(arma::approx_equal(arma::imag(sub.e_phi.slice(s)), arma::imag(all.e_phi.slice(s)), "absdiff", 0.0));
+        CHECK(arma::approx_equal(sub.e_theta.slice(s), all.e_theta.slice(s), "absdiff", 0.0));
+        CHECK(arma::approx_equal(sub.e_phi.slice(s), all.e_phi.slice(s), "absdiff", 0.0));
         CHECK(arma::approx_equal(sub.element_pos.col(s), all.element_pos.col(s), "absdiff", 0.0));
     }
-    CHECK(arma::approx_equal(arma::real(sub.e_theta.slice(1)), arma::real(ant.e_theta.slice(1)), "absdiff", 0.0));
+    CHECK(arma::approx_equal(sub.e_theta.slice(1), ant.e_theta.slice(1), "absdiff", 0.0));
     CHECK(arma::approx_equal(sub.element_pos.col(1), ant.element_pos.col(1), "absdiff", 0.0));
 
     // All elements in any order count as all elements, also when the grid is adjusted
@@ -986,7 +940,7 @@ TEST_CASE("rotate_pattern - an element subset is rotated in one call")
     const arma::uvec perm = {1, 2, 0}, part = {1, 2};
     quadriga_lib::rotate_pattern(a, o, 0);
     quadriga_lib::rotate_pattern(b, o, 0, perm);
-    CHECK(arma::approx_equal(arma::real(a.e_theta), arma::real(b.e_theta), "absdiff", 0.0));
+    CHECK(arma::approx_equal(a.e_theta, b.e_theta, "absdiff", 0.0));
     CHECK_THROWS_AS(quadriga_lib::rotate_pattern(b, o, 0, part), std::invalid_argument);
 }
 
@@ -1002,8 +956,8 @@ TEST_CASE("rotate_pattern - invalid orientation and element indices throw")
     CHECK_THROWS_AS(quadriga_lib::rotate_pattern(ant, arma::vec(3, arma::fill::zeros), 0, out), std::invalid_argument);
     std::vector<quadriga_lib::arrayant<double>> vec = {ant, ant};
     CHECK_THROWS_AS(quadriga_lib::rotate_pattern(vec, arma::vec(3, arma::fill::zeros), 0, dup), std::invalid_argument);
-    CHECK(arma::approx_equal(arma::real(ant.e_theta), arma::real(ref.e_theta), "absdiff", 0.0));
-    CHECK(arma::approx_equal(arma::real(vec[0].e_theta), arma::real(ref.e_theta), "absdiff", 0.0));
+    CHECK(arma::approx_equal(ant.e_theta, ref.e_theta, "absdiff", 0.0));
+    CHECK(arma::approx_equal(vec[0].e_theta, ref.e_theta, "absdiff", 0.0));
 }
 
 TEST_CASE("rotate_pattern - orientation as [1, 3]")
@@ -1014,10 +968,10 @@ TEST_CASE("rotate_pattern - orientation as [1, 3]")
     auto a = ant, b = ant;
     quadriga_lib::rotate_pattern(a, o);
     quadriga_lib::rotate_pattern(b, arma::mat(o.t()));
-    CHECK(arma::approx_equal(arma::real(a.e_theta), arma::real(b.e_theta), "absdiff", 0.0));
-    CHECK(arma::approx_equal(arma::imag(a.e_phi), arma::imag(b.e_phi), "absdiff", 0.0));
+    CHECK(arma::approx_equal(a.e_theta, b.e_theta, "absdiff", 0.0));
+    CHECK(arma::approx_equal(a.e_phi, b.e_phi, "absdiff", 0.0));
     std::vector<quadriga_lib::arrayant<double>> va = {ant, ant}, vb = va;
     quadriga_lib::rotate_pattern(va, o);
     quadriga_lib::rotate_pattern(vb, arma::mat(o.t()));
-    CHECK(arma::approx_equal(arma::real(va[1].e_theta), arma::real(vb[1].e_theta), "absdiff", 0.0));
+    CHECK(arma::approx_equal(va[1].e_theta, vb[1].e_theta, "absdiff", 0.0));
 }

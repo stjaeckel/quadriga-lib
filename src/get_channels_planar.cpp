@@ -260,11 +260,9 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     const dtype dist_rx_tx = qd_calc_length(Tx, Ty, Tz, Rx, Ry, Rz);
 
     // Interpolate the antenna patterns for all paths
-    arma::Mat<dtype> Vt_re(n_tx, n_path, arma::fill::none), Vt_im(n_tx, n_path, arma::fill::none),
-        Ht_re(n_tx, n_path, arma::fill::none), Ht_im(n_tx, n_path, arma::fill::none),
-        Vr_re(n_rx, n_path, arma::fill::none), Vr_im(n_rx, n_path, arma::fill::none),
-        Hr_re(n_rx, n_path, arma::fill::none), Hr_im(n_rx, n_path, arma::fill::none),
-        Pt(n_tx, n_path, arma::fill::none), Pr(n_rx, n_path, arma::fill::none);
+    arma::Mat<std::complex<dtype>> Vt(n_tx, n_path, arma::fill::none), Ht(n_tx, n_path, arma::fill::none),
+        Vr(n_rx, n_path, arma::fill::none), Hr(n_rx, n_path, arma::fill::none);
+    arma::Mat<dtype> Pt(n_tx, n_path, arma::fill::none), Pr(n_rx, n_path, arma::fill::none);
     arma::Mat<dtype> AOA_loc, EOA_loc;
 
     // To calculate the Doppler weights, we need the arrival in local antenna-coordinates
@@ -283,7 +281,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
         std::memcpy(element_pos_interp.memptr(), tx_array.element_pos.memptr(), 3ULL * n_tx * sizeof(dtype));
 
     qd_interpolate_pattern_dispatch<dtype>(tx_array, AOD, EOD, i_element, tx_ori, element_pos_interp,
-                                            Vt_re, Vt_im, Ht_re, Ht_im, &Pt, nullptr, nullptr, nullptr, kernel);
+                                           Vt, Ht, &Pt, nullptr, nullptr, nullptr, kernel);
 
     i_element = arma::regspace<arma::uvec>(0, n_rx - 1);
     element_pos_interp.zeros(3ULL, n_rx);
@@ -291,8 +289,8 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
         std::memcpy(element_pos_interp.memptr(), rx_array.element_pos.memptr(), 3ULL * n_rx * sizeof(dtype));
 
     qd_interpolate_pattern_dispatch<dtype>(rx_array, AOA, EOA, i_element, rx_ori, element_pos_interp,
-                                            Vr_re, Vr_im, Hr_re, Hr_im, &Pr, rx_Doppler == nullptr ? nullptr : &AOA_loc,
-                                            rx_Doppler == nullptr ? nullptr : &EOA_loc, nullptr, kernel);
+                                           Vr, Hr, &Pr, rx_Doppler == nullptr ? nullptr : &AOA_loc,
+                                           rx_Doppler == nullptr ? nullptr : &EOA_loc, nullptr, kernel);
 
     element_pos_interp.reset();
 
@@ -313,10 +311,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
         arma::uword i = add_fake_los_path ? (j == 0ULL ? 0ULL : j - 1ULL) : j;
 
         const dtype *pM = polmat.colptr(i);
-        dtype *pVrr = Vr_re.colptr(i), *pVri = Vr_im.colptr(i),
-              *pHrr = Hr_re.colptr(i), *pHri = Hr_im.colptr(i),
-              *pVtr = Vt_re.colptr(i), *pVti = Vt_im.colptr(i),
-              *pHtr = Ht_re.colptr(i), *pHti = Ht_im.colptr(i);
+        const std::complex<dtype> *pVr = Vr.colptr(i), *pHr = Hr.colptr(i), *pVt = Vt.colptr(i), *pHt = Ht.colptr(i);
 
         dtype *pPt = Pt.colptr(i), *pPr = Pr.colptr(i);
 
@@ -333,22 +328,8 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
             {
                 arma::uword R = t * n_rx + r;
 
-                dtype re = zero, im = zero;
-                re += pVrr[r] * pM[0] * pVtr[t] - pVri[r] * pM[1] * pVtr[t] - pVrr[r] * pM[1] * pVti[t] - pVri[r] * pM[0] * pVti[t];
-                re += pHrr[r] * pM[2] * pVtr[t] - pHri[r] * pM[3] * pVtr[t] - pHrr[r] * pM[3] * pVti[t] - pHri[r] * pM[2] * pVti[t];
-                re += pVrr[r] * pM[4] * pHtr[t] - pVri[r] * pM[5] * pHtr[t] - pVrr[r] * pM[5] * pHti[t] - pVri[r] * pM[4] * pHti[t];
-                re += pHrr[r] * pM[6] * pHtr[t] - pHri[r] * pM[7] * pHtr[t] - pHrr[r] * pM[7] * pHti[t] - pHri[r] * pM[6] * pHti[t];
-
-                im += pVrr[r] * pM[1] * pVtr[t] + pVri[r] * pM[0] * pVtr[t] + pVrr[r] * pM[0] * pVti[t] - pVri[r] * pM[1] * pVti[t];
-                im += pHrr[r] * pM[3] * pVtr[t] + pHri[r] * pM[2] * pVtr[t] + pHrr[r] * pM[2] * pVti[t] - pHri[r] * pM[3] * pVti[t];
-                im += pVrr[r] * pM[5] * pHtr[t] + pVri[r] * pM[4] * pHtr[t] + pVrr[r] * pM[4] * pHti[t] - pVri[r] * pM[5] * pHti[t];
-                im += pHrr[r] * pM[7] * pHtr[t] + pHri[r] * pM[6] * pHtr[t] + pHrr[r] * pM[6] * pHti[t] - pHri[r] * pM[7] * pHti[t];
-
                 dtype dl = pPt[t] + path_length_local + pPr[r];
-                dtype phase = wave_number * std::fmod(dl, wavelength);
-                dtype cp = std::cos(phase), sp = std::sin(phase);
-
-                p_coeff[O + R] = std::complex<dtype>((re * cp + im * sp) * path_amplitude, (-re * sp + im * cp) * path_amplitude);
+                p_coeff[O + R] = qd_path_phase(qd_jones(pVr[r], pHr[r], pVt[t], pHt[t], pM), dl, wave_number, wavelength, path_amplitude);
 
                 dl = use_absolute_delays ? dl : dl - dist_rx_tx;
                 p_delays[O + R] = dl * rC;

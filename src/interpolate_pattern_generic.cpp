@@ -17,7 +17,7 @@ void qd_interpolate_pattern_GENERIC(const dtype *e_theta, const dtype *e_phi,
                                      const dtype *azimuth, const dtype *elevation, const size_t n_angle_rows, const size_t n_ang,
                                      const dtype *rotation, const size_t n_rotation_cols, const size_t n_rotation_slices,
                                      const dtype *element_pos, const unsigned long long *i_element, const size_t n_out,
-                                     dtype *V_re, dtype *V_im, dtype *H_re, dtype *H_im, const size_t V_step, const size_t H_step,
+                                     dtype *V, dtype *H,
                                      dtype *dist, dtype *azimuth_loc, dtype *elevation_loc, dtype *gamma)
 {
     const size_t n_pattern_samples = n_azimuth * n_elevation; // Number of samples per element
@@ -30,7 +30,7 @@ void qd_interpolate_pattern_GENERIC(const dtype *e_theta, const dtype *e_phi,
     const dtype *p_azimuth_grid = azimuth_grid, *p_elevation_grid = elevation_grid;
     const dtype *p_element_pos = element_pos;
     const unsigned long long *p_i_element = i_element;
-    dtype *p_v_re = V_re, *p_v_im = V_im, *p_h_re = H_re, *p_h_im = H_im;
+    dtype *p_v = V, *p_h = H; // Interleaved complex outputs
     dtype *p_dist = dist, *p_azimuth_loc = azimuth_loc, *p_elevation_loc = elevation_loc, *p_gamma = gamma;
 
     // Declare constants at compile time to avoid unnecessary type conversions
@@ -196,7 +196,7 @@ void qd_interpolate_pattern_GENERIC(const dtype *e_theta, const dtype *e_phi,
             size_t iB = i_un * n_elevation + i_vp + offset;
             size_t iC = i_up * n_elevation + i_vn + offset;
             size_t iD = i_un * n_elevation + i_vn + offset;
-            dtype Vr, Vi, Hr, Hi;
+            dtype Vr = zero, Vi = zero, Hr = zero, Hi = zero; // Initialised for -Wmaybe-uninitialized
 
             for (size_t VH = 0; VH < 2; ++VH)
             {
@@ -298,10 +298,10 @@ void qd_interpolate_pattern_GENERIC(const dtype *e_theta, const dtype *e_phi,
 
             // Compute and write output
             size_t ioa = a * n_out + o;
-            p_v_re[ioa * V_step] = cos_gamma * Vr - sin_gamma * Hr;
-            p_v_im[ioa * V_step] = cos_gamma * Vi - sin_gamma * Hi;
-            p_h_re[ioa * H_step] = sin_gamma * Vr + cos_gamma * Hr;
-            p_h_im[ioa * H_step] = sin_gamma * Vi + cos_gamma * Hi;
+            p_v[2 * ioa] = cos_gamma * Vr - sin_gamma * Hr;
+            p_v[2 * ioa + 1] = cos_gamma * Vi - sin_gamma * Hi;
+            p_h[2 * ioa] = sin_gamma * Vr + cos_gamma * Hr;
+            p_h[2 * ioa + 1] = sin_gamma * Vi + cos_gamma * Hi;
 
             // Write optional azimuth and elevation angles
             if (p_dist != nullptr)
@@ -322,7 +322,7 @@ template void qd_interpolate_pattern_GENERIC(const float *e_theta, const float *
                                               const float *azimuth, const float *elevation, const size_t n_angle_rows, const size_t n_ang,
                                               const float *rotation, const size_t n_rotation_cols, const size_t n_rotation_slices,
                                               const float *element_pos, const unsigned long long *i_element, const size_t n_out,
-                                              float *V_re, float *V_im, float *H_re, float *H_im, const size_t V_step, const size_t H_step,
+                                              float *V, float *H,
                                               float *dist, float *azimuth_loc, float *elevation_loc, float *gamma);
 
 template void qd_interpolate_pattern_GENERIC(const double *e_theta, const double *e_phi,
@@ -331,5 +331,5 @@ template void qd_interpolate_pattern_GENERIC(const double *e_theta, const double
                                               const double *azimuth, const double *elevation, const size_t n_angle_rows, const size_t n_ang,
                                               const double *rotation, const size_t n_rotation_cols, const size_t n_rotation_slices,
                                               const double *element_pos, const unsigned long long *i_element, const size_t n_out,
-                                              double *V_re, double *V_im, double *H_re, double *H_im, const size_t V_step, const size_t H_step,
+                                              double *V, double *H,
                                               double *dist, double *azimuth_loc, double *elevation_loc, double *gamma);

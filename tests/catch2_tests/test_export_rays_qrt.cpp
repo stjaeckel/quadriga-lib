@@ -117,20 +117,14 @@ cir_t read_cir(const std::string &fn, arma::uword i_orig, arma::uword i_cir, con
 // the float32 positions; its bound covers the float32 path gains, Jones matrices and angles (largest value seen 1.3e-5)
 double rel_error(const chan_t &f, const chan_t &d, arma::uword s, double fc, double e_len)
 {
-    const arma::cube fr = arma::real(f.coeff[0]), fi = arma::imag(f.coeff[0]), dr = arma::real(d.coeff[s]), di = arma::imag(d.coeff[s]);
-    if (arma::size(fr) != arma::size(dr) || arma::size(f.delay[0]) != arma::size(d.delay[s]))
+    const arma::cx_cube &cf = f.coeff[0], &cd = d.coeff[s];
+    if (arma::size(cf) != arma::size(cd) || arma::size(f.delay[0]) != arma::size(d.delay[s]))
         return arma::datum::inf;
     double worst = 0.0;
-    for (arma::uword p = 0; p < dr.n_slices; ++p)
+    for (arma::uword p = 0; p < cd.n_slices && cd.n_rows * cd.n_cols > 0; ++p)
     {
-        double amax = 0.0, err = 0.0, pf = 0.0, pd = 0.0;
-        for (arma::uword i = 0; i < dr.n_rows * dr.n_cols; ++i)
-        {
-            const arma::uword r = i % dr.n_rows, t = i / dr.n_rows;
-            amax = std::max(amax, std::hypot(dr(r, t, p), di(r, t, p)));
-            err = std::max(err, std::hypot(fr(r, t, p) - dr(r, t, p), fi(r, t, p) - di(r, t, p)));
-            pf += fr(r, t, p) * fr(r, t, p) + fi(r, t, p) * fi(r, t, p), pd += dr(r, t, p) * dr(r, t, p) + di(r, t, p) * di(r, t, p);
-        }
+        const double amax = arma::abs(cd.slice(p)).max(), err = arma::abs(cf.slice(p) - cd.slice(p)).max();
+        const double pf = arma::accu(arma::square(arma::abs(cf.slice(p)))), pd = arma::accu(arma::square(arma::abs(cd.slice(p))));
         if (amax > 0.0)
             worst = std::max({worst, err / (amax * (1e-5 + 2.0 * pi * fc / c0 * e_len)), std::abs(pf / pd - 1.0) / 1e-4});
     }
@@ -359,7 +353,7 @@ TEST_CASE("export_rays_qrt - a ground reflection is kept at the drop, moving it 
     CHECK(arma::accu(c.rays.path_type == 1) == 1);
     const std::string m = qd_layout_throws([&] { from_file(L, c, 0, 0, 0, c.rx + arma::vec{1.0, 0.0, 0.0}); });
     INFO(m);
-    CHECK(m == "Input 'rays.gr_eps_re' is required to recompute the ground reflection away from the positions of 'rays'.");
+    CHECK(m == "Input 'rays.gr_eps' is required to recompute the ground reflection away from the positions of 'rays'.");
 }
 
 TEST_CASE("export_rays_qrt - pairing exports the paired pairs, other CIRs of an origin are empty")

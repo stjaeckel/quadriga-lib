@@ -85,11 +85,7 @@ static inline void qd_interpolate_complex_matrix(const arma::Mat<std::complex<dt
     const std::complex<dtype> *plo = lo.memptr(), *phi = hi.memptr();
     std::complex<dtype> *po = out.memptr();
     for (arma::uword k = 0; k < lo.n_elem; ++k)
-    {
-        dtype re, im;
-        qd_slerp_complex(plo[k].real(), plo[k].imag(), phi[k].real(), phi[k].imag(), w, re, im);
-        po[k] = std::complex<dtype>(re, im);
-    }
+        po[k] = qd_slerp_complex(plo[k], phi[k], w);
 }
 
 /*!SECTION
@@ -406,25 +402,15 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
     auto interpolate_pattern = [&](const std::vector<quadriga_lib::arrayant<dtype>> &arr, arma::uword lo, arma::uword hi,
                                    dtype w, bool exact, const arma::Mat<dtype> &az, const arma::Mat<dtype> &el,
                                    const arma::uvec &i_element, const arma::Cube<dtype> &ori, const arma::Mat<dtype> &pos,
-                                   arma::Mat<dtype> &V_re, arma::Mat<dtype> &V_im, arma::Mat<dtype> &H_re, arma::Mat<dtype> &H_im)
+                                   arma::Mat<std::complex<dtype>> &V, arma::Mat<std::complex<dtype>> &H)
     {
+        qd_interpolate_pattern_dispatch<dtype>(arr[lo], az, el, i_element, ori, pos, V, H, nullptr, nullptr, nullptr, nullptr, kernel);
         if (exact)
-        {
-            qd_interpolate_pattern_dispatch<dtype>(arr[lo], az, el, i_element, ori, pos,
-                                                   V_re, V_im, H_re, H_im, nullptr, nullptr, nullptr, nullptr, kernel);
             return;
-        }
-        arma::Mat<dtype> Vr_lo(n_links, 1), Vi_lo(n_links, 1), Hr_lo(n_links, 1), Hi_lo(n_links, 1);
-        arma::Mat<dtype> Vr_hi(n_links, 1), Vi_hi(n_links, 1), Hr_hi(n_links, 1), Hi_hi(n_links, 1);
-        qd_interpolate_pattern_dispatch<dtype>(arr[lo], az, el, i_element, ori, pos,
-                                               Vr_lo, Vi_lo, Hr_lo, Hi_lo, nullptr, nullptr, nullptr, nullptr, kernel);
-        qd_interpolate_pattern_dispatch<dtype>(arr[hi], az, el, i_element, ori, pos,
-                                               Vr_hi, Vi_hi, Hr_hi, Hi_hi, nullptr, nullptr, nullptr, nullptr, kernel);
+        arma::Mat<std::complex<dtype>> V_hi(n_links, 1), H_hi(n_links, 1);
+        qd_interpolate_pattern_dispatch<dtype>(arr[hi], az, el, i_element, ori, pos, V_hi, H_hi, nullptr, nullptr, nullptr, nullptr, kernel);
         for (arma::uword k = 0; k < n_links; ++k)
-        {
-            qd_slerp_complex(Vr_lo[k], Vi_lo[k], Vr_hi[k], Vi_hi[k], w, V_re[k], V_im[k]);
-            qd_slerp_complex(Hr_lo[k], Hi_lo[k], Hr_hi[k], Hi_hi[k], w, H_re[k], H_im[k]);
-        }
+            V[k] = qd_slerp_complex(V[k], V_hi[k], w), H[k] = qd_slerp_complex(H[k], H_hi[k], w);
     };
 
     // Serial below 8 frequencies, without a region, so that the antenna interpolation keeps the thread pool
@@ -523,34 +509,21 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
             const arma::Mat<dtype> AOA_j(&p_aoa[o_slice], n_links, 1, false, true);
             const arma::Mat<dtype> EOA_j(&p_eoa[o_slice], n_links, 1, false, true);
 
-            arma::Mat<dtype> Vt_re(n_links, 1), Vt_im(n_links, 1), Ht_re(n_links, 1), Ht_im(n_links, 1);
-            arma::Mat<dtype> Vr_re(n_links, 1), Vr_im(n_links, 1), Hr_re(n_links, 1), Hr_im(n_links, 1);
-            interpolate_pattern(tx_array, tx_lo, tx_hi, tx_w, tx_exact, AOD_j, EOD_j, i_tx_element, tx_ori, tx_element_pos_interp,
-                                Vt_re, Vt_im, Ht_re, Ht_im);
-            interpolate_pattern(rx_array, rx_lo, rx_hi, rx_w, rx_exact, AOA_j, EOA_j, i_rx_element, rx_ori, rx_element_pos_interp,
-                                Vr_re, Vr_im, Hr_re, Hr_im);
+            arma::Mat<std::complex<dtype>> Vt(n_links, 1), Ht(n_links, 1), Vr(n_links, 1), Hr(n_links, 1);
+            interpolate_pattern(tx_array, tx_lo, tx_hi, tx_w, tx_exact, AOD_j, EOD_j, i_tx_element, tx_ori, tx_element_pos_interp, Vt, Ht);
+            interpolate_pattern(rx_array, rx_lo, rx_hi, rx_w, rx_exact, AOA_j, EOA_j, i_rx_element, rx_ori, rx_element_pos_interp, Vr, Hr);
 
             // Compute MIMO coefficients for this path
             const dtype *pM = M_f.colptr(i);
-            const dtype *pVrr = Vr_re.memptr(), *pVri = Vr_im.memptr();
-            const dtype *pHrr = Hr_re.memptr(), *pHri = Hr_im.memptr();
-            const dtype *pVtr = Vt_re.memptr(), *pVti = Vt_im.memptr();
-            const dtype *pHtr = Ht_re.memptr(), *pHti = Ht_im.memptr();
             const dtype path_amplitude = (add_fake_los_path && j == 0) ? zero : std::sqrt(gain_f[i]);
 
             if (scalar_M) // Scalar pressure: only the (V rx, V tx) component, polmat = [Re, Im]
                 for (arma::uword R = 0; R < n_links; ++R)
-                {
-                    const dtype re = pVrr[R] * pM[0] * pVtr[R] - pVri[R] * pM[1] * pVtr[R] - pVrr[R] * pM[1] * pVti[R] - pVri[R] * pM[0] * pVti[R];
-                    const dtype im = pVrr[R] * pM[1] * pVtr[R] + pVri[R] * pM[0] * pVtr[R] + pVrr[R] * pM[0] * pVti[R] - pVri[R] * pM[1] * pVti[R];
-                    const dtype phase = wave_number * std::fmod(p_delays_f[o_slice + R], wavelength);
-                    const dtype cp = std::cos(phase), sp = std::sin(phase);
-                    p_coeff[o_slice + R] = std::complex<dtype>((re * cp + im * sp) * path_amplitude, (-re * sp + im * cp) * path_amplitude);
-                }
+                    p_coeff[o_slice + R] = qd_path_phase(qd_cmul(qd_cmul(Vr[R], std::complex<dtype>(pM[0], pM[1])), Vt[R]),
+                                                         p_delays_f[o_slice + R], wave_number, wavelength, path_amplitude);
             else
-                qd_coeff_combine(pVrr, pVri, pHrr, pHri, pVtr, pVti, pHtr, pHti,
-                                 pM, &p_delays_f[o_slice], wave_number, wavelength, path_amplitude,
-                                 &p_coeff[o_slice], n_links);
+                qd_coeff_combine(Vr.memptr(), Hr.memptr(), Vt.memptr(), Ht.memptr(), pM, &p_delays_f[o_slice], wave_number,
+                                 wavelength, path_amplitude, &p_coeff[o_slice], n_links);
 
             // Convert path lengths [m] to propagation delays [s]
             for (arma::uword R = 0; R < n_links; ++R)

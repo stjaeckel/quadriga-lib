@@ -109,11 +109,14 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::uword n_link = qd_gbsm_n_link(rx_pos), n_freq = center_freq.n_elem;
     arma::cube lsp, lsp_mu, lsp_sigma;
     arma::vec abs_toa;
-    arma::mat gr_eps_re, gr_eps_im, eod_offset_deg;
+    arma::mat eod_offset_deg;
+    arma::cx_mat gr_eps;
 
     plhs[0] = qd_mex_init_output(&lsp, n_link, n_freq, 8);
     if (nlhs > 1)
         plhs[1] = qd_mex_init_output(&abs_toa, n_link);
+    if (nlhs > 2)
+        plhs[2] = qd_mex_init_output(&gr_eps, n_link, n_freq);
     if (nlhs > 3)
         plhs[3] = qd_mex_init_output(&eod_offset_deg, n_link, n_freq);
     if (nlhs > 4)
@@ -122,16 +125,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         plhs[5] = qd_mex_init_output(&lsp_sigma, n_link, n_freq, 8);
 
     arma::vec *p_abs_toa = (nlhs > 1) ? &abs_toa : nullptr;
-    arma::mat *p_gr_eps_re = (nlhs > 2) ? &gr_eps_re : nullptr;
-    arma::mat *p_gr_eps_im = (nlhs > 2) ? &gr_eps_im : nullptr;
+    arma::cx_mat *p_gr_eps = (nlhs > 2) ? &gr_eps : nullptr;
     arma::mat *p_eod_offset_deg = (nlhs > 3) ? &eod_offset_deg : nullptr;
     arma::cube *p_lsp_mu = (nlhs > 4) ? &lsp_mu : nullptr;
     arma::cube *p_lsp_sigma = (nlhs > 5) ? &lsp_sigma : nullptr;
 
-    CALL_QD(quadriga_lib::lsp_generate(scenpar, center_freq, tx_pos, rx_pos, rnd, lsp, sf_sigma_dB, p_abs_toa, p_gr_eps_re,
-                                       p_gr_eps_im, p_eod_offset_deg, p_lsp_mu, p_lsp_sigma, cholesky, clip_spreads));
-
-    // The C++ function has split outputs only: copy them into one complex array
-    if (nlhs > 2)
-        plhs[2] = qd_mex_copy2matlab(&gr_eps_re, &gr_eps_im, true);
+    CALL_QD(quadriga_lib::lsp_generate(scenpar, center_freq, tx_pos, rx_pos, rnd, lsp, sf_sigma_dB, p_abs_toa, p_gr_eps,
+                                       p_eod_offset_deg, p_lsp_mu, p_lsp_sigma, cholesky, clip_spreads));
 }

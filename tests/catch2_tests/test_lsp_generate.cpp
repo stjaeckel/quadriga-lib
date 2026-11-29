@@ -246,14 +246,15 @@ namespace
     {
         arma::cube lsp, mu, sg;
         arma::vec toa;
-        arma::mat re, im, eod;
+        arma::mat eod;
+        arma::cx_mat eps;
     };
 
     outputs run_all(const scen_t &sp, const arma::vec &fc, const arma::mat &tx, const arma::mat &rx, const arma::mat &rnd,
                     const arma::mat &sf = arma::mat(), bool chol = true, bool clip = true)
     {
         outputs o;
-        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, o.lsp, sf, &o.toa, &o.re, &o.im, &o.eod, &o.mu, &o.sg, chol, clip);
+        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, o.lsp, sf, &o.toa, &o.eps, &o.eod, &o.mu, &o.sg, chol, clip);
         return o;
     }
 
@@ -307,7 +308,7 @@ TEST_CASE("lsp_generate - mean and std follow the formula with every term")
     const arma::mat rnd = rnd_values(4, 11);
 
     arma::cube lsp, mu, sg;
-    quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, nullptr, &mu, &sg);
+    quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, &mu, &sg);
     REQUIRE(mu.n_rows == 4);
     REQUIRE(mu.n_cols == 3);
     REQUIRE(mu.n_slices == 8);
@@ -432,7 +433,7 @@ TEST_CASE("lsp_generate - TR spot checks of four v19 files")
         const arma::mat rnd(rx.n_cols, 11, arma::fill::zeros);
 
         arma::cube lsp, mu, sg;
-        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, nullptr, &mu, &sg);
+        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, &mu, &sg);
         REQUIRE(mu.n_rows == rx.n_cols);
 
         for (arma::uword l = 0; l < rx.n_cols; ++l)
@@ -463,7 +464,7 @@ TEST_CASE("lsp_generate - TR spot checks of four v19 files")
     {
         sp["DS_VS"] = vs;
         arma::cube lsp, mu;
-        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, nullptr, &mu);
+        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, &mu);
         const double ref = std::log10(30.0 * vs + 32.0) - 9.44;
         QD_DIAG("InF_NLOS_DL DS_VS %.6f: mu %.15f, TR %.15f\n", vs, mu(0, 0, 0), ref);
         INFO("DS_VS " << vs);
@@ -512,7 +513,7 @@ TEST_CASE("lsp_generate - EoD offset formula and sign")
         sp["EoD_offset_b"] = b;
         arma::cube lsp;
         arma::mat eod;
-        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, &eod);
+        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, &eod);
         REQUIRE(eod.n_rows == rx.n_cols);
         REQUIRE(eod.n_cols == 2);
         for (size_t i = 0; i < dist.size(); ++i)
@@ -540,7 +541,7 @@ TEST_CASE("lsp_generate - EoD offset formula and sign")
         const arma::vec fc1 = {3.5e9, 28.0e9};
         arma::cube lsp;
         arma::mat eod;
-        quadriga_lib::lsp_generate(uma, fc1, tx1, rx1, arma::mat(4, 11, arma::fill::zeros), lsp, {}, nullptr, nullptr, nullptr, &eod);
+        quadriga_lib::lsp_generate(uma, fc1, tx1, rx1, arma::mat(4, 11, arma::fill::zeros), lsp, {}, nullptr, nullptr, &eod);
         for (arma::uword l = 0; l < 4; ++l)
             for (arma::uword k = 0; k < 2; ++k)
             {
@@ -561,7 +562,7 @@ TEST_CASE("lsp_generate - EoD offset formula and sign")
         const arma::vec fc1 = {3.5e9};
         arma::cube lsp;
         arma::mat eod;
-        quadriga_lib::lsp_generate(sma, fc1, tx1, rx1, arma::mat(4, 11, arma::fill::zeros), lsp, {}, nullptr, nullptr, nullptr, &eod);
+        quadriga_lib::lsp_generate(sma, fc1, tx1, rx1, arma::mat(4, 11, arma::fill::zeros), lsp, {}, nullptr, nullptr, &eod);
         for (arma::uword l = 0; l < 4; ++l)
         {
             const double d = rx1(0, l), hu = rx1(2, l);
@@ -579,7 +580,7 @@ TEST_CASE("lsp_generate - EoD offset formula and sign")
         arma::cube lsp;
         arma::mat eod;
         quadriga_lib::lsp_generate(uma, arma::vec({3.5e9, 28e9}), tx1, rx1, arma::mat(2, 11, arma::fill::zeros), lsp,
-                                   {}, nullptr, nullptr, nullptr, &eod);
+                                   {}, nullptr, nullptr, &eod);
         CHECK(arma::all(arma::vectorise(eod) == 0.0));
     }
 }
@@ -606,7 +607,7 @@ TEST_CASE("lsp_generate - values are 10^(mu + sigma x) with x from the correlati
     for (bool chol : {true, false})
     {
         arma::cube lsp;
-        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, chol);
+        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, nullptr, nullptr, chol);
         REQUIRE(lsp.n_rows == 3);
         REQUIRE(lsp.n_cols == 2);
         REQUIRE(lsp.n_slices == 8);
@@ -686,7 +687,7 @@ TEST_CASE("lsp_generate - the symmetric square root is the principal root of R")
         const arma::mat R = corr_matrix(sp);
         arma::cube lsp;
         quadriga_lib::lsp_generate(sp, arma::vec({3.5e9}), tx, rx, unit_rnd(), lsp, {}, nullptr, nullptr, nullptr,
-                                   nullptr, nullptr, nullptr, false);
+                                   nullptr, nullptr, false);
         const arma::mat X = root_from_lsp(lsp);
         const double e_sq = arma::abs(mm(X, X) - R).max(), e_sym = arma::abs(X - X.t()).max();
         QD_DIAG("%s,%.3e,%.3e\n", c.first.c_str(), e_sq, e_sym);
@@ -713,7 +714,7 @@ TEST_CASE("lsp_generate - the symmetric square root is the principal root of R")
     set_corr(sp, R_sing);
     arma::cube lsp;
     quadriga_lib::lsp_generate(sp, arma::vec({3.5e9}), tx, rx, unit_rnd(), lsp, {}, nullptr, nullptr, nullptr,
-                               nullptr, nullptr, nullptr, false);
+                               nullptr, nullptr, false);
     const arma::mat X = root_from_lsp(lsp);
     QD_DIAG("singular to rounding,%.3e,%.3e\n", arma::abs(mm(X, X) - R_sing).max(), arma::abs(X - X.t()).max());
     REQUIRE(X.is_finite());
@@ -743,7 +744,7 @@ TEST_CASE("lsp_generate - sample covariance of the log values equals the correla
     for (bool chol : {true, false})
     {
         arma::cube lsp;
-        quadriga_lib::lsp_generate(sp, arma::vec({3.5e9}), tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, nullptr,
+        quadriga_lib::lsp_generate(sp, arma::vec({3.5e9}), tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr,
                                    nullptr, nullptr, chol, false);
         arma::mat X(n, 8);
         for (arma::uword l = 0; l < n; ++l)
@@ -765,8 +766,8 @@ TEST_CASE("lsp_generate - spreads are clipped at 104 and 52 degrees")
     const arma::mat rnd(2, 11, arma::fill::zeros);
     const arma::vec fc = {3.5e9};
     arma::cube lsp_c, lsp_n, mu_c, mu_n;
-    quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp_c, {}, nullptr, nullptr, nullptr, nullptr, &mu_c, nullptr, true, true);
-    quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp_n, {}, nullptr, nullptr, nullptr, nullptr, &mu_n, nullptr, true, false);
+    quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp_c, {}, nullptr, nullptr, nullptr, &mu_c, nullptr, true, true);
+    quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp_n, {}, nullptr, nullptr, nullptr, &mu_n, nullptr, true, false);
     for (arma::uword l = 0; l < 2; ++l)
     {
         INFO("link " << l);
@@ -792,7 +793,7 @@ TEST_CASE("lsp_generate - the same random values apply to all frequencies")
     const arma::mat rnd = rnd_values(3, 99);
     const arma::vec fc = {7.0e9, 15.0e9, 28.0e9};
     arma::cube lsp, mu, sg;
-    quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, nullptr, &mu, &sg, true, false);
+    quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, &mu, &sg, true, false);
     REQUIRE(lsp.n_cols == 3);
     CHECK(std::abs(mu(0, 0, 0) - mu(0, 2, 0)) > 1e-3); // the DS mean depends on the frequency
     for (arma::uword l = 0; l < 3; ++l)
@@ -876,7 +877,7 @@ TEST_CASE("lsp_generate - InF delay spread uses V/S")
     auto ds_mu = [&](const scen_t &s)
     {
         arma::cube lsp, mu;
-        quadriga_lib::lsp_generate(s, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, nullptr, &mu);
+        quadriga_lib::lsp_generate(s, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, &mu);
         return mu(0, 0, 0);
     };
 
@@ -953,12 +954,10 @@ TEST_CASE("lsp_generate - ground permittivity interpolates dry, medium and wet g
     rx.row(0) = arma::linspace<arma::rowvec>(20.0, 100.0, 5);
     const arma::vec fc = {1.0e9, 10.0e9, 28.0e9};
     arma::cube lsp;
-    arma::mat re, im;
-    quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, &re, &im);
-    REQUIRE(re.n_rows == 5);
-    REQUIRE(re.n_cols == 3);
-    REQUIRE(im.n_rows == 5);
-    REQUIRE(im.n_cols == 3);
+    arma::cx_mat eps;
+    quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, &eps);
+    REQUIRE(eps.n_rows == 5);
+    REQUIRE(eps.n_cols == 3);
 
     QD_DIAG("\n# diag: lsp_generate ground permittivity\nU,f_GHz,re,re_ref,im,im_ref\n");
     for (arma::uword k = 0; k < 3; ++k)
@@ -974,11 +973,11 @@ TEST_CASE("lsp_generate - ground permittivity interpolates dry, medium and wet g
                 r = (1.0 - 2.0 * U[l]) * dry_re + 2.0 * U[l] * med_re, i = (1.0 - 2.0 * U[l]) * dry_im + 2.0 * U[l] * med_im;
             else
                 r = (2.0 - 2.0 * U[l]) * med_re + (2.0 * U[l] - 1.0) * wet_re, i = (2.0 - 2.0 * U[l]) * med_im + (2.0 * U[l] - 1.0) * wet_im;
-            QD_DIAG("%.2f,%.0f,%.12f,%.12f,%.12f,%.12f\n", U[l], f, re(l, k), r, im(l, k), i);
+            QD_DIAG("%.2f,%.0f,%.12f,%.12f,%.12f,%.12f\n", U[l], f, eps(l, k).real(), r, eps(l, k).imag(), i);
             INFO("U " << U[l] << ", f " << f);
-            CHECK(std::abs(re(l, k) - r) < 1e-12);
-            CHECK(std::abs(im(l, k) - i) < 1e-12);
-            CHECK(im(l, k) >= 0.0);
+            CHECK(std::abs(eps(l, k).real() - r) < 1e-12);
+            CHECK(std::abs(eps(l, k).imag() - i) < 1e-12);
+            CHECK(eps(l, k).imag() >= 0.0);
         }
     }
 }
@@ -996,10 +995,8 @@ TEST_CASE("lsp_generate - optional outputs alone and together give the same valu
     REQUIRE(all.lsp.n_cols == 2);
     REQUIRE(all.lsp.n_slices == 8);
     REQUIRE(all.toa.n_elem == 4);
-    REQUIRE(all.re.n_rows == 4);
-    REQUIRE(all.re.n_cols == 2);
-    REQUIRE(all.im.n_rows == 4);
-    REQUIRE(all.im.n_cols == 2);
+    REQUIRE(all.eps.n_rows == 4);
+    REQUIRE(all.eps.n_cols == 2);
     REQUIRE(all.eod.n_rows == 4);
     REQUIRE(all.eod.n_cols == 2);
     REQUIRE(all.mu.n_slices == 8);
@@ -1013,17 +1010,16 @@ TEST_CASE("lsp_generate - optional outputs alone and together give the same valu
         arma::vec toa;
         quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, &toa);
         CHECK(arma::approx_equal(toa, all.toa, "absdiff", 0.0));
-        arma::mat re, im, eod;
-        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, &re);
-        CHECK(arma::approx_equal(re, all.re, "absdiff", 0.0));
-        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, &im);
-        CHECK(arma::approx_equal(im, all.im, "absdiff", 0.0));
-        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, &eod);
+        arma::mat eod;
+        arma::cx_mat eps;
+        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, &eps);
+        CHECK(arma::approx_equal(eps, all.eps, "absdiff", 0.0));
+        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, &eod);
         CHECK(arma::approx_equal(eod, all.eod, "absdiff", 0.0));
         arma::cube mu, sg;
-        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, nullptr, &mu);
+        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, &mu);
         CHECK(arma::approx_equal(mu, all.mu, "absdiff", 0.0));
-        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, nullptr, nullptr, &sg);
+        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, nullptr, nullptr, nullptr, nullptr, &sg);
         CHECK(arma::approx_equal(sg, all.sg, "absdiff", 0.0));
     }
 
@@ -1042,21 +1038,20 @@ TEST_CASE("lsp_generate - optional outputs alone and together give the same valu
         o.mu.set_size(4, 2, 8), o.mu.fill(NAN);
         o.sg.set_size(1, 1, 1), o.sg.fill(NAN);
         o.toa.set_size(4), o.toa.fill(NAN);
-        o.re.set_size(4, 2), o.re.fill(NAN);
-        o.im.set_size(3, 3), o.im.fill(NAN);
+        o.eps.set_size(4, 2), o.eps.fill(NAN);
         o.eod.set_size(4, 2), o.eod.fill(NAN);
-        const double *p_lsp = o.lsp.memptr(), *p_toa = o.toa.memptr(), *p_re = o.re.memptr(), *p_mu = o.mu.memptr();
-        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, o.lsp, {}, &o.toa, &o.re, &o.im, &o.eod, &o.mu, &o.sg);
+        const double *p_lsp = o.lsp.memptr(), *p_toa = o.toa.memptr(), *p_mu = o.mu.memptr();
+        const std::complex<double> *p_eps = o.eps.memptr();
+        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, o.lsp, {}, &o.toa, &o.eps, &o.eod, &o.mu, &o.sg);
         CHECK(o.lsp.memptr() == p_lsp);
         CHECK(o.toa.memptr() == p_toa);
-        CHECK(o.re.memptr() == p_re);
+        CHECK(o.eps.memptr() == p_eps);
         CHECK(o.mu.memptr() == p_mu);
         CHECK(arma::approx_equal(o.lsp, all.lsp, "absdiff", 0.0));
         CHECK(arma::approx_equal(o.mu, all.mu, "absdiff", 0.0));
         CHECK(arma::approx_equal(o.sg, all.sg, "absdiff", 0.0));
         CHECK(arma::approx_equal(o.toa, all.toa, "absdiff", 0.0));
-        CHECK(arma::approx_equal(o.re, all.re, "absdiff", 0.0));
-        CHECK(arma::approx_equal(o.im, all.im, "absdiff", 0.0));
+        CHECK(arma::approx_equal(o.eps, all.eps, "absdiff", 0.0));
         CHECK(arma::approx_equal(o.eod, all.eod, "absdiff", 0.0));
     }
 
@@ -1068,8 +1063,7 @@ TEST_CASE("lsp_generate - optional outputs alone and together give the same valu
         CHECK(arma::approx_equal(rep.mu, all.mu, "absdiff", 0.0));
         CHECK(arma::approx_equal(rep.sg, all.sg, "absdiff", 0.0));
         CHECK(arma::approx_equal(rep.toa, all.toa, "absdiff", 0.0));
-        CHECK(arma::approx_equal(rep.re, all.re, "absdiff", 0.0));
-        CHECK(arma::approx_equal(rep.im, all.im, "absdiff", 0.0));
+        CHECK(arma::approx_equal(rep.eps, all.eps, "absdiff", 0.0));
         CHECK(arma::approx_equal(rep.eod, all.eod, "absdiff", 0.0));
     }
 
@@ -1087,10 +1081,8 @@ TEST_CASE("lsp_generate - optional outputs alone and together give the same valu
         CHECK(o.sg.n_rows == 0);
         CHECK(o.sg.n_slices == 8);
         CHECK(o.toa.n_elem == 0);
-        CHECK(o.re.n_rows == 0);
-        CHECK(o.re.n_cols == 2);
-        CHECK(o.im.n_rows == 0);
-        CHECK(o.im.n_cols == 2);
+        CHECK(o.eps.n_rows == 0);
+        CHECK(o.eps.n_cols == 2);
         CHECK(o.eod.n_rows == 0);
         CHECK(o.eod.n_cols == 2);
     }
@@ -1103,7 +1095,7 @@ TEST_CASE("lsp_generate - input validation")
     const arma::mat rnd = rnd_values(3, 8);
     const arma::vec fc = {3.5e9, 28.0e9};
     arma::cube lsp;
-    arma::mat re, im;
+    arma::cx_mat eps;
 
     SECTION("valid baseline")
     {
@@ -1117,19 +1109,18 @@ TEST_CASE("lsp_generate - input validation")
     {
         arma::mat r = rx, t = tx, u = rnd;
         arma::vec f = fc, toa;
-        arma::mat *no_mat = nullptr;
+        arma::cx_mat *no_cx = nullptr, on_u((std::complex<double> *)u.memptr(), 3, 2, false, true);
         arma::vec *no_vec = nullptr;
-        CHECK_THROWS_AS(quadriga_lib::lsp_generate(sp, fc, tx, r, rnd, lsp, {}, no_vec, no_mat, no_mat, &r), std::invalid_argument); // eod_offset_deg is 'rx_pos'
-        CHECK_THROWS_AS(quadriga_lib::lsp_generate(sp, fc, t, rx, rnd, lsp, {}, no_vec, no_mat, no_mat, &t), std::invalid_argument); // eod_offset_deg is 'tx_pos'
-        CHECK_THROWS_AS(quadriga_lib::lsp_generate(sp, fc, tx, rx, u, lsp, {}, no_vec, &u, &im), std::invalid_argument);            // gr_eps_re is 'rnd'
-        CHECK_THROWS_AS(quadriga_lib::lsp_generate(sp, f, tx, rx, rnd, lsp, {}, &f, &re, &im), std::invalid_argument);              // abs_toa is 'center_freq'
-        CHECK_THROWS_AS(quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, &toa, &re, &re), std::invalid_argument);           // gr_eps_im is 'gr_eps_re'
+        CHECK_THROWS_AS(quadriga_lib::lsp_generate(sp, fc, tx, r, rnd, lsp, {}, no_vec, no_cx, &r), std::invalid_argument); // eod_offset_deg is 'rx_pos'
+        CHECK_THROWS_AS(quadriga_lib::lsp_generate(sp, fc, t, rx, rnd, lsp, {}, no_vec, no_cx, &t), std::invalid_argument); // eod_offset_deg is 'tx_pos'
+        CHECK_THROWS_AS(quadriga_lib::lsp_generate(sp, fc, tx, rx, u, lsp, {}, no_vec, &on_u), std::invalid_argument);     // gr_eps is on 'rnd'
+        CHECK_THROWS_AS(quadriga_lib::lsp_generate(sp, f, tx, rx, rnd, lsp, {}, &f, &eps), std::invalid_argument);         // abs_toa is 'center_freq'
         arma::cube on_rnd(u.memptr(), 3, 1, 8, false, true);
         CHECK_THROWS_AS(quadriga_lib::lsp_generate(sp, fc, tx, rx, u, on_rnd), std::invalid_argument);
         CHECK(arma::approx_equal(r, rx, "absdiff", 0.0));
         CHECK(arma::approx_equal(u, rnd, "absdiff", 0.0));
         CHECK(arma::approx_equal(f, fc, "absdiff", 0.0));
-        CHECK_NOTHROW(quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, &toa, &re, &im));
+        CHECK_NOTHROW(quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, {}, &toa, &eps));
     }
     SECTION("rx_pos")
     {
@@ -1208,7 +1199,7 @@ TEST_CASE("lsp_generate - input validation")
         for (bool chol : {true, false})
         {
             arma::cube out(3, 2, 8, arma::fill::value(-7.0));
-            CHECK_THROWS_MATCHES(quadriga_lib::lsp_generate(bad, fc, tx, rx, rnd, out, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, chol), std::invalid_argument,
+            CHECK_THROWS_MATCHES(quadriga_lib::lsp_generate(bad, fc, tx, rx, rnd, out, {}, nullptr, nullptr, nullptr, nullptr, nullptr, chol), std::invalid_argument,
                                  Message("LSP cross-correlation matrix in 'scenpar' is not positive definite."));
             CHECK(arma::all(arma::vectorise(out) == -7.0)); // output untouched
         }
@@ -1217,18 +1208,16 @@ TEST_CASE("lsp_generate - input validation")
     {
         arma::mat bad = rnd;
         bad(1, 9) = 1.5;
-        CHECK_THROWS_MATCHES(quadriga_lib::lsp_generate(sp, fc, tx, rx, bad, lsp, {}, nullptr, &re), std::invalid_argument,
-                             Message("Ground-permittivity column of 'rnd' must be in the range from 0 to 1."));
-        CHECK_THROWS_MATCHES(quadriga_lib::lsp_generate(sp, fc, tx, rx, bad, lsp, {}, nullptr, nullptr, &im), std::invalid_argument,
+        CHECK_THROWS_MATCHES(quadriga_lib::lsp_generate(sp, fc, tx, rx, bad, lsp, {}, nullptr, &eps), std::invalid_argument,
                              Message("Ground-permittivity column of 'rnd' must be in the range from 0 to 1."));
         bad(1, 9) = -0.1;
-        CHECK_THROWS_MATCHES(quadriga_lib::lsp_generate(sp, fc, tx, rx, bad, lsp, {}, nullptr, &re, &im), std::invalid_argument,
+        CHECK_THROWS_MATCHES(quadriga_lib::lsp_generate(sp, fc, tx, rx, bad, lsp, {}, nullptr, &eps), std::invalid_argument,
                              Message("Ground-permittivity column of 'rnd' must be in the range from 0 to 1."));
         // Not checked when the ground permittivity is not requested
         bad(1, 9) = 1.5;
         arma::vec toa;
         arma::mat eod;
-        CHECK_NOTHROW(quadriga_lib::lsp_generate(sp, fc, tx, rx, bad, lsp, {}, &toa, nullptr, nullptr, &eod));
+        CHECK_NOTHROW(quadriga_lib::lsp_generate(sp, fc, tx, rx, bad, lsp, {}, &toa, nullptr, &eod));
     }
     SECTION("frequency terms")
     {
@@ -1272,7 +1261,7 @@ TEST_CASE("lsp_generate - input validation")
         arma::vec toa;
         arma::mat eod;
         CHECK_NOTHROW(quadriga_lib::lsp_generate(bad, fc, tx, rx, rnd, out));
-        CHECK_THROWS_MATCHES(quadriga_lib::lsp_generate(bad, fc, tx, rx, rnd, out, {}, nullptr, nullptr, nullptr, &eod), std::invalid_argument,
+        CHECK_THROWS_MATCHES(quadriga_lib::lsp_generate(bad, fc, tx, rx, rnd, out, {}, nullptr, nullptr, &eod), std::invalid_argument,
                              Message("Scenario parameter 'EoD_offset_a_gamma' must be finite."));
         CHECK_THROWS_MATCHES(quadriga_lib::lsp_generate(bad, fc, tx, rx, rnd, out, {}, &toa), std::invalid_argument,
                              Message("Scenario parameter 'absTOA_sigma' must be finite."));

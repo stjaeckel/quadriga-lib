@@ -187,18 +187,18 @@ namespace
         return G;
     }
 
-    // Reflection coefficients of the ground (TR 38.901 eqs. (7.6-38) to (7.6-40), eps = eps_re - j·eps_im), the
+    // Reflection coefficients of the ground (TR 38.901 eqs. (7.6-38) to (7.6-40), eps = conj(gr_eps)), the
     // oracle of the ssf_clusters tests
-    void fresnel(double eps_re, double eps_im, double h_t, double h_r, double d2D, std::complex<double> &R_par,
+    void fresnel(std::complex<double> gr_eps, double h_t, double h_r, double d2D, std::complex<double> &R_par,
                  std::complex<double> &R_perp)
     {
-        ref_r(d2D, h_t, h_r, eps_re, eps_im, R_par, R_perp);
+        ref_r(d2D, h_t, h_r, gr_eps, R_par, R_perp);
     }
 
     // Hand-made ray data of one link: Tx (3, -4, 25), Rx (120, 45, 1.5); frequencies 3.5 + 4.5·k GHz
     // - LOS ray (has_los): delay 0, geometric angles, M = diag(1, -1), tap 0
     // - GR ray (has_gr): geometric delay and angles towards the image points, M = diag(R_par, -R_perp) / R with
-    //   R² = (abs(R_par)² + abs(R_perp)²) / 2, permittivity in gr_eps_re, gr_eps_im; tap 3
+    //   R² = (abs(R_par)² + abs(R_perp)²) / 2, permittivity in gr_eps; tap 3
     // - NLOS ray j (tap 3·(1 + G + n), n = 0 for j = 0, 1, else j - 1): j = 0, 1 share one tap with powers 1 : 4 and
     //   unequal delays; j = 2 has power 0 at all frequencies; j = 3 has zero excess delay with departure angles off
     //   the direct line (without scatterers) or both scatterers at 2 m from their end (with scatterers); delays in
@@ -250,12 +250,12 @@ namespace
             r.delay(i) = (len3(Ri - T) - d3D) / c0;
             set_ray(i, Ri - T, Ti - R, &sp, &sp);
             r.path_type(i) = 1, r.tap(i) = 3;
-            r.gr_eps_re.set_size(n_freq), r.gr_eps_im.set_size(n_freq);
+            r.gr_eps.set_size(n_freq);
             for (arma::uword k = 0; k < n_freq; ++k)
             {
-                r.gr_eps_re(k) = U(3.0, 30.0), r.gr_eps_im(k) = U(0.1, 2.0), r.power(i, k) = U(0.05, 0.3);
+                r.gr_eps(k) = std::complex<double>{U(3.0, 30.0), U(0.1, 2.0)}, r.power(i, k) = U(0.05, 0.3);
                 std::complex<double> R_par, R_perp;
-                fresnel(r.gr_eps_re(k), r.gr_eps_im(k), T(2), R(2), d2D, R_par, R_perp);
+                fresnel(r.gr_eps(k), T(2), R(2), d2D, R_par, R_perp);
                 const double Rn = std::sqrt(0.5 * (std::norm(R_par) + std::norm(R_perp)));
                 r.polmat(0, i, k) = R_par.real() / Rn, r.polmat(1, i, k) = R_par.imag() / Rn;
                 r.polmat(6, i, k) = -R_perp.real() / Rn, r.polmat(7, i, k) = -R_perp.imag() / Rn;
@@ -350,8 +350,7 @@ namespace
             const arma::uword t = (f.tx.n_cols == 1) ? 0 : l;
             const double dx = f.rx(0, l) - f.tx(0, t), dy = f.rx(1, l) - f.tx(1, t);
             std::complex<double> R_par, R_perp;
-            fresnel(f.eps_re(l, k), f.eps_im(l, k), f.tx(2, t), f.rx(2, l), std::sqrt(dx * dx + dy * dy), R_par,
-                    R_perp);
+            fresnel(f.eps(l, k), f.tx(2, t), f.rx(2, l), std::sqrt(dx * dx + dy * dy), R_par, R_perp);
             const double R = std::sqrt(0.5 * (std::norm(R_par) + std::norm(R_perp)));
             r.J[4] = R > 0.0 ? R_par / R : 0.0, r.J[7] = R > 0.0 ? -R_perp / R : 0.0;
         }
@@ -434,8 +433,8 @@ namespace
         const bool e = in.f.use_eps;
         quadriga_lib::ssf_rays(in.sp, in.f.tx, in.f.rx, in.fc, in.f.lsp, in.st.mu, in.st.sigma, in.cl.delay,
                                in.cl.power, in.cl.aod, in.cl.eod, in.cl.aoa, in.cl.eoa, in.rnd, rays, in.method,
-                               in.i_freq, in.angle_model, in.pol_model, e ? in.f.eps_re : arma::mat(),
-                               e ? in.f.eps_im : arma::mat(), in.pol_variability, in.random_phase);
+                               in.i_freq, in.angle_model, in.pol_model, e ? in.f.eps : arma::cx_mat(),
+                               in.pol_variability, in.random_phase);
     }
 
     std::vector<quadriga_lib::gbsm_rays> call(const rays_in_t &in)
@@ -461,8 +460,8 @@ namespace
         return a.method == b.method && eq(a.tx_pos, b.tx_pos) && eq(a.rx_pos, b.rx_pos) &&
                eq(a.center_freq, b.center_freq) && eq(a.delay, b.delay) && eq(a.power, b.power) &&
                eq(a.aod, b.aod) && eq(a.eod, b.eod) && eq(a.aoa, b.aoa) && eq(a.eoa, b.eoa) && eq(a.polmat, b.polmat) &&
-               eq(a.path_type, b.path_type) && eq(a.tap, b.tap) && eq(a.gr_eps_re, b.gr_eps_re) &&
-               eq(a.gr_eps_im, b.gr_eps_im) && a.fbs_pos.empty() && b.fbs_pos.empty() && a.lbs_pos.empty() &&
+               eq(a.path_type, b.path_type) && eq(a.tap, b.tap) && eq(a.gr_eps, b.gr_eps) &&
+               a.fbs_pos.empty() && b.fbs_pos.empty() && a.lbs_pos.empty() &&
                b.lbs_pos.empty() && a.fallback.empty() && b.fallback.empty();
     }
 
@@ -581,8 +580,7 @@ namespace
             {
                 const double dx = f.rx(0, l) - f.tx(0, t), dy = f.rx(1, l) - f.tx(1, t);
                 std::complex<double> R_par, R_perp;
-                fresnel(f.eps_re(l, k), f.eps_im(l, k), f.tx(2, t), f.rx(2, l), std::sqrt(dx * dx + dy * dy), R_par,
-                        R_perp);
+                fresnel(f.eps(l, k), f.tx(2, t), f.rx(2, l), std::sqrt(dx * dx + dy * dy), R_par, R_perp);
                 const double R = std::sqrt(0.5 * (std::norm(R_par) + std::norm(R_perp)));
                 o.J[4] = R > 0.0 ? R_par / R : 0.0, o.J[7] = R > 0.0 ? -R_perp / R : 0.0;
             }

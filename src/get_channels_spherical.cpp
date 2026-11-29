@@ -367,16 +367,14 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     const arma::Mat<dtype> AOA_all(p_aoa, n_links, n_out, false, true);
     const arma::Mat<dtype> EOA_all(p_eoa, n_links, n_out, false, true);
 
-    arma::Mat<dtype> Vt_re(n_links, n_out, arma::fill::none), Vt_im(n_links, n_out, arma::fill::none);
-    arma::Mat<dtype> Ht_re(n_links, n_out, arma::fill::none), Ht_im(n_links, n_out, arma::fill::none);
-    arma::Mat<dtype> Vr_re(n_links, n_out, arma::fill::none), Vr_im(n_links, n_out, arma::fill::none);
-    arma::Mat<dtype> Hr_re(n_links, n_out, arma::fill::none), Hr_im(n_links, n_out, arma::fill::none);
+    arma::Mat<std::complex<dtype>> Vt(n_links, n_out, arma::fill::none), Ht(n_links, n_out, arma::fill::none);
+    arma::Mat<std::complex<dtype>> Vr(n_links, n_out, arma::fill::none), Hr(n_links, n_out, arma::fill::none);
 
     const arma::Cube<dtype> tx_ori(const_cast<dtype *>(p_to), 3, 1, 1), rx_ori(const_cast<dtype *>(p_ro), 3, 1, 1);
     qd_interpolate_pattern_dispatch<dtype>(tx_array, AOD_all, EOD_all, i_tx_element, tx_ori, tx_element_pos_interp,
-                                            Vt_re, Vt_im, Ht_re, Ht_im, nullptr, nullptr, nullptr, nullptr, kernel);
+                                           Vt, Ht, nullptr, nullptr, nullptr, nullptr, kernel);
     qd_interpolate_pattern_dispatch<dtype>(rx_array, AOA_all, EOA_all, i_rx_element, rx_ori, rx_element_pos_interp,
-                                            Vr_re, Vr_im, Hr_re, Hr_im, nullptr, nullptr, nullptr, nullptr, kernel);
+                                           Vr, Hr, nullptr, nullptr, nullptr, nullptr, kernel);
 
     // Calculate the MIMO channel coefficients for each path
     const int n_out_i = (int)n_out;
@@ -389,21 +387,18 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
 
         // Get column pointers into the precomputed interpolation results
         const dtype *pM = polmat.colptr(i);
-        const dtype *pVrr = Vr_re.colptr(j), *pVri = Vr_im.colptr(j),
-                    *pHrr = Hr_re.colptr(j), *pHri = Hr_im.colptr(j),
-                    *pVtr = Vt_re.colptr(j), *pVti = Vt_im.colptr(j),
-                    *pHtr = Ht_re.colptr(j), *pHti = Ht_im.colptr(j);
+        const std::complex<dtype> *pVr = Vr.colptr(j), *pHr = Hr.colptr(j), *pVt = Vt.colptr(j), *pHt = Ht.colptr(j);
         const dtype path_amplitude = (add_fake_los_path && j == 0) ? zero : std::sqrt(p_gain[i]);
 
         // Compute MIMO coefficients (Jones product + phase rotation)
 #if BUILD_WITH_AVX2
         if (kernel == 2)
-            qd_coeff_combine_avx2(pVrr, pVri, pHrr, pHri, pVtr, pVti, pHtr, pHti,
+            qd_coeff_combine_avx2(pVr, pHr, pVt, pHt,
                                   pM, &p_delays[o_slice], wave_number, wavelength, path_amplitude,
                                   &p_coeff[o_slice], n_links);
         else
 #endif
-            qd_coeff_combine(pVrr, pVri, pHrr, pHri, pVtr, pVti, pHtr, pHti,
+            qd_coeff_combine(pVr, pHr, pVt, pHt,
                              pM, &p_delays[o_slice], wave_number, wavelength, path_amplitude,
                              &p_coeff[o_slice], n_links);
 
@@ -452,10 +447,8 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     // Set the true LOS path as the first path
     if (add_fake_los_path && true_los_path != 0ULL)
     {
-        std::complex<dtype> *ptr = coeff.slice_memptr(true_los_path);
-        std::memcpy((void *)coeff.slice_memptr(0), ptr, n_ports * sizeof(std::complex<dtype>));
-        for (arma::uword i = 0ULL; i < n_ports; ++i)
-            ptr[i] = std::complex<dtype>(zero, zero);
+        coeff.slice(0) = coeff.slice(true_los_path);
+        coeff.slice(true_los_path).zeros();
     }
 }
 

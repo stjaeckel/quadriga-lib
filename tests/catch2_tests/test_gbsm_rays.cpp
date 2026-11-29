@@ -110,13 +110,12 @@ TEST_CASE("gbsm_rays - is_valid reports each failed check")
     fails([](R &r) { r.path_type(4) = 1; }, "Input 'rays.path_type' can hold at most one LOS and one GR ray.");
     SECTION("9 tap size")
     fails([&](R &r) { r.tap.resize(n_ray + 1); }, "Input 'rays.tap' must have n_ray elements.");
-    SECTION("10 permittivity sizes")
-    fails([](R &r) { r.gr_eps_im.reset(); },
-          "Inputs 'rays.gr_eps_re' and 'rays.gr_eps_im' must both be empty or both have n_freq elements.");
-    SECTION("10 gr_eps_re value")
-    fails([](R &r) { r.gr_eps_re(1) = 0.99; }, "Input 'rays.gr_eps_re' must be finite and >= 1.");
-    SECTION("10 gr_eps_im value")
-    fails([](R &r) { r.gr_eps_im(0) = -0.01; }, "Input 'rays.gr_eps_im' must be finite and >= 0.");
+    SECTION("10 permittivity size")
+    fails([](R &r) { r.gr_eps.resize(r.gr_eps.n_elem + 1); }, "Input 'rays.gr_eps' must be empty or have n_freq elements.");
+    SECTION("10 permittivity real part")
+    fails([](R &r) { r.gr_eps(1).real(0.99); }, "Input 'rays.gr_eps' must be finite, with real part >= 1 and imaginary part >= 0.");
+    SECTION("10 permittivity imaginary part")
+    fails([](R &r) { r.gr_eps(0).imag(-0.01); }, "Input 'rays.gr_eps' must be finite, with real part >= 1 and imaginary part >= 0.");
     SECTION("11 scatterer sizes")
     fails([](R &r) { r.lbs_pos.reset(); },
           "Inputs 'rays.fbs_pos' and 'rays.lbs_pos' must both be empty or both have size [3, n_ray].");
@@ -171,8 +170,7 @@ TEST_CASE("qd_test_rays - make_rays gives valid objects with the stated properti
                                                                     qd_methods[n_nlos % 3], sc);
                         CHECK(r.is_valid().empty());
                         REQUIRE(r.n_ray() == (los ? 1 : 0) + (gr ? 1 : 0) + n_nlos);
-                        CHECK(r.gr_eps_re.n_elem == (gr ? n_freq : 0));
-                        CHECK(r.gr_eps_im.n_elem == (gr ? n_freq : 0));
+                        CHECK(r.gr_eps.n_elem == (gr ? n_freq : 0));
                         CHECK(r.fbs_pos.n_cols == (sc ? r.n_ray() : 0));
                         CHECK(r.fallback.n_elem == 0);
                     }
