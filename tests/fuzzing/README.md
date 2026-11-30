@@ -122,7 +122,7 @@ Known undefined behaviour is also skipped while fuzzing: the runner turns its en
 | `fz_hdf5_write` | Channel object | `channel` member functions, the HDF5 writers, then the HDF5 readers on the written file |
 | `fz_sos` | Frequencies, phases, ACF tables | The `sos_*` functions |
 | `fz_ray_intersect` | Rays, meshes, points | `ray_triangle_intersect`, `ray_point_intersect`, `subdivide_rays` |
-| `fz_mesh_tools` | Triangle mesh | `point_inside_mesh`, `obj_overlap_test`, `subdivide_triangles`, the `triangle_mesh_*` functions, the mesh generators |
+| `fz_mesh_tools` | Triangle mesh | `point_inside_mesh`, `mesh_check`, `subdivide_triangles`, the `triangle_mesh_*` functions, the mesh generators |
 | `fz_point_cloud` | Points | The `point_cloud_*` functions |
 | `fz_spreads` | Delays, angles, powers | `acdf`, `calc_delay_spread`, `calc_angular_spread`, `calc_rician_k_factor`, `calc_xpr` |
 | `fz_path_tools` | Path coordinates | `coord2path`, `combine_irs_coord`, `path_to_tube`, `generate_diffraction_paths` (EM and scalar mode) |

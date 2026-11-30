@@ -16,6 +16,9 @@
 #include <unordered_map>
 #include <vector>
 
+// Faces of a hit closer than this (m) are one co-located pair: a media-to-media boundary, a glued sheet, a stack
+constexpr double qd_colocation_dist = 0.001;
+
 // Cross product R = V x K, optionally normalized
 template <typename dtype>
 static inline void qd_crossp(dtype vx, dtype vy, dtype vz,    // Vector V

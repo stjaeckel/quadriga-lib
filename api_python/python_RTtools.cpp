@@ -8,6 +8,7 @@
 namespace py = pybind11;
 
 #include "qpy_diffraction.cpp"
+#include "qpy_mesh_check.cpp"
 #include "qpy_mesh_primitives.cpp"
 #include "qpy_icosphere.cpp"
 #include "qpy_mitsuba_xml_file_write.cpp"
@@ -46,6 +47,14 @@ void quadriga_lib_RTtools(py::module_ &m)
 
     m.def("icosphere", &icosphere, py::arg("n_div"),
           py::arg("radius"), py::kw_only(), py::arg("direction_xyz") = false);
+
+    m.def("mesh_check", &mesh_check,
+          py::arg("mesh").none(false),
+          py::arg("obj_ind").none(false),
+          py::arg("mtl_ind") = py::none(),
+          py::arg("mtl_prop") = py::none(),
+          py::kw_only(),
+          py::arg("tolerance") = 0.0005);
 
     m.def("mitsuba_xml_file_write", &mitsuba_xml_file_write,
           py::arg("fn"),

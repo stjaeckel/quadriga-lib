@@ -53,7 +53,7 @@ Version 0.12.5. Every page of quadriga-lib.org has a Markdown version; the API r
 - [Python: Math functions](api/python/math-functions.md): 6 functions
 - [Python: Miscellaneous / Tools](api/python/miscellaneous-tools.md): 3 functions
 - [Python: Network layouts and mobility](api/python/network-layouts-and-mobility.md): 16 functions
-- [Python: Site-specific simulation tools](api/python/site-specific-simulation-tools.md): 16 functions
+- [Python: Site-specific simulation tools](api/python/site-specific-simulation-tools.md): 17 functions
 - [Python: Sum-of-sinusoids random number generator](api/python/sum-of-sinusoids-random-number-generator.md): 14 functions
 
 ## Optional

@@ -215,10 +215,10 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 | [icosphere](#icosphere) | Site-specific simulation tools | Construct a geodesic polyhedron from recursive icosahedron subdivision |
 | [interface_gain](#interface_gain) | Site-specific simulation tools | Linear gain of the lumped penetration loss of entering a material |
 | [medium_gain](#medium_gain) | Site-specific simulation tools | Linear gain of a ray traversing a homogeneous lossy medium |
+| [mesh_check](#mesh_check) | Site-specific simulation tools | Find overlaps, stacked sheets, and open or inside-out objects in a triangular mesh |
 | [mitsuba_xml_file_write](#mitsuba_xml_file_write) | Site-specific simulation tools | Write a triangular mesh to a Mitsuba 3 XML scene file |
 | [obj_file_read](#obj_file_read) | Site-specific simulation tools | Read a Wavefront `.obj` file and extract geometry, visual materials, and EM/acoustic materials |
 | [obj_file_write](#obj_file_write) | Site-specific simulation tools | Write a triangulated Wavefront .obj (and .mtl) file |
-| [obj_overlap_test](#obj_overlap_test) | Site-specific simulation tools | Detect overlapping 3D objects in a triangular mesh |
 | [path_to_tube](#path_to_tube) | Site-specific simulation tools | Convert a 3D path into a tube surface mesh for visualization |
 | [plane](#plane) | Site-specific simulation tools | Construct a triangulated plane mesh |
 | [point_cloud_aabb](#point_cloud_aabb) | Site-specific simulation tools | Compute the axis-aligned bounding boxes (AABB) of a 3D point cloud |
@@ -6974,6 +6974,77 @@ dtype quadriga_lib::medium_gain(
 - [obj_file_read](#obj_file_read) (defines mtl_prop format)
 
 ---
+<a id="mesh_check"></a>
+## mesh_check
+Find overlaps, stacked sheets, and open or inside-out objects in a triangular mesh
+
+Also in: [Python](quadriga_lib_api_python.md#mesh_check) · Not in: MATLAB
+
+- Overlap: a ball of diameter `tolerance` fits into the volume shared by two solids. This includes duplicates and
+  objects inside others. Contacts and glued faces are allowed, and the direction of the normals does not matter.
+- Open: the surface of a solid is not closed. Inside out: the normals of a closed solid point inwards (negative volume).
+- Sheets: sheet faces (`thk > 0`) of three objects share an area in which they are less than 1 mm apart. This is
+  the distance below which the ray tracer takes two faces as one event; it can ignore a third sheet or count it as
+  another event. Up to two sheets are allowed. Material and normals do not matter; exact copies also count.
+- Objects whose faces all have `thk > 0` are not checked for the other problems. Without `mtl_ind` and `mtl_prop`, or
+  without a `thk` column, all objects are solids, and open sheets are reported as open.
+- An empty result means that no problem was found. It does not prove that the mesh is correct (see Notes).
+
+### Declaration:
+```cpp
+std::vector<mesh_finding> quadriga_lib::mesh_check(
+    const arma::Mat<dtype> &mesh,
+    const arma::uvec &obj_ind,
+    const arma::uvec &mtl_ind = arma::uvec(),
+    const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop = {},
+    double tolerance = 0.0005);
+```
+
+### Inputs:
+- **`mesh`** — Triangular mesh; each row `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; finite values up to 1e12 m; `[n_mesh, 9]`
+- **`obj_ind`** — Object ID of each triangle; any values, e.g. the `obj_ind` output of [obj_file_read](#obj_file_read); `[n_mesh]`
+- **`mtl_ind`** *(optional)* — 1-based material index of each triangle, 0 = no material, e.g. `csv_ind` of
+  [obj_file_read](#obj_file_read); given together with `mtl_prop`; `[n_mesh]`
+- **`mtl_prop`** *(optional)* — Material properties, e.g. `csv_prop` of [obj_file_read](#obj_file_read); only `thk` is used, which
+  must be finite and not negative
+- **`tolerance`** *(optional)* — Diameter of the smallest shared ball that counts as an overlap; > 0; in [m]
+
+### Returns:
+- One `mesh_finding` per problem; first open, then inside-out objects, overlaps from large to small, and sheets;
+  otherwise in the order of the object IDs
+
+  | Member | Content |
+  |--------|---------|
+  | `.type` | `"open"`, `"inside_out"`, `"overlap"` or `"sheets"` |
+  | `.obj` | IDs of all objects involved, ascending |
+  | `.pos` | Overlap: centre of the ball; open: centre of the object's bounding box, not the hole; inside out: centre of one of its faces; sheets: a point in the shared area; in [m]; `[3]` |
+  | `.size` | Overlap: diameter of the largest shared ball found, a lower bound for the largest one that fits; otherwise 0; in [m] |
+
+### Notes:
+- Only solids are tested for overlaps: a sheet that crosses a solid, or two crossing sheets, is not reported. An object
+  with sheet and other faces is a solid, so a loose sheet in it makes it open. The default material table of
+  [obj_file_read](#obj_file_read) has no `thk` column; sheets need a material file with thicknesses.
+- Each pair of objects gives at most one overlap, also when it overlaps in several places. `size` can be much too small,
+  so the order of the overlaps is only a rough guide. It is not the distance by which an object must be moved. Fix the
+  problems and run the check again.
+- Overlaps just above `tolerance` can be missed. Overlaps of open objects are less reliable. Rounded coordinates far
+  from the origin can make touching solids overlap, e.g. `float` data at 1000 km.
+- Co-located sheets: three objects share an area in which their sheets are less than 1 mm apart. The faces must be
+  parallel within about 0.8°. Strips narrower than about 1 mm are ignored; between narrow faces, the limit is lower, but
+  at least 0.1 mm. The distance is measured perpendicular to the sheets; the ray tracer measures it along the ray.
+- Groups of three that have an object in common are one finding. Its objects are connected, but need not all be at one
+  place; `pos` is in one of the shared areas. Several layers in one object count once.
+- Not found: small holes, holes that cancel each other, and parts of an object that are inside out while its total
+  volume is positive. The limit for the open area is 1e-5 m² + 4 · eps · (largest coordinate) · (longest side of the
+  object's bounding box), with the machine epsilon of `dtype`; for `float` and a 10 m object at 100 m, this is 4.9 cm².
+- T-junctions are not holes. If the coordinates were rounded before, e.g. `float` data converted to `double` or few
+  digits in a file, large objects with T-junctions can still be reported as open. Coordinates near the origin help.
+
+### See also:
+- [obj_file_read](#obj_file_read) (reads the mesh, the object IDs and the materials from a file)
+- [point_inside_mesh](#point_inside_mesh) (tests whether points are inside an object)
+
+---
 <a id="mitsuba_xml_file_write"></a>
 ## mitsuba_xml_file_write
 Write a triangular mesh to a Mitsuba 3 XML scene file
@@ -7089,7 +7160,7 @@ arma::uword quadriga_lib::obj_file_read(
 
 ### See also:
 - [obj_file_write](#obj_file_write) (for writing OBJ files)
-- [obj_overlap_test](#obj_overlap_test) (for testing mesh geometry)
+- [mesh_check](#mesh_check) (finds overlaps, stacked sheets, and open or inside-out objects)
 - [triangle_mesh_segmentation](#triangle_mesh_segmentation) (used to calculate indexed mesh for faster processing)
 - [ray_mesh_interact](#ray_mesh_interact) (calculating interactions between rays and the triangular mesh)
 - [mitsuba_xml_file_write](#mitsuba_xml_file_write) (for exporting to Mitsuba scene file format)
@@ -7168,43 +7239,6 @@ void obj_file_write(
 ### See also:
 - [obj_file_read](#obj_file_read) (for reading OBJ files and the BSDF column layout)
 - [mitsuba_xml_file_write](#mitsuba_xml_file_write) (for exporting to Mitsuba scene file format)
-
----
-<a id="obj_overlap_test"></a>
-## obj_overlap_test
-Detect overlapping 3D objects in a triangular mesh
-
-Not in: MATLAB, Python
-
-- Gives the IDs (as given in `obj_ind`) of all objects that intersect at least one other object
-- Touching faces or edges are not considered overlapping
-- Checks for intersecting triangle faces and vertices/edges penetrating another object's bounding volume
-- Overlaps smaller than `tolerance` are ignored to account for numerical imprecision
-- Does not modify or repair the mesh
-
-### Declaration:
-```cpp
-arma::uvec quadriga_lib::obj_overlap_test(
-    const arma::Mat<dtype> &mesh,
-    const arma::uvec &obj_ind,
-    std::vector<std::string> *reason = nullptr,
-    double tolerance = 0.0005);
-```
-
-### Inputs:
-- **`mesh`** — Triangular mesh; each row `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; `[n_mesh, 9]`
-- **`obj_ind`** — Object ID of each triangle; any values, e.g. the 0-based `obj_ind` output of [obj_file_read](#obj_file_read); `[n_mesh]`
-- **`tolerance`** *(optional)* — Geometric tolerance; intersections smaller than this are ignored
-
-### Output:
-- **`reason`** *(optional)* — Human-readable overlap description per overlapping object: the finding of its first
-  overlapping pair, pairs taken in the order of the sorted object IDs; independent of the number of threads; `[n_overlap]`
-
-### Returns:
-- IDs of all overlapping objects as given in `obj_ind`, unique and ascending; empty for an empty mesh; `[n_overlap]`
-
-### See also:
-- [obj_file_read](#obj_file_read) (reads mesh data from files and generates `obj_ind` input)
 
 ---
 <a id="path_to_tube"></a>

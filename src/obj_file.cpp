@@ -768,7 +768,7 @@ arma::uword quadriga_lib::obj_file_read(
 
 ## See also:
 - [[obj_file_write]] (for writing OBJ files)
-- [[obj_overlap_test]] (for testing mesh geometry)
+- [[mesh_check]] (finds overlaps, stacked sheets, and open or inside-out objects)
 - [[triangle_mesh_segmentation]] (used to calculate indexed mesh for faster processing)
 - [[ray_mesh_interact]] (calculating interactions between rays and the triangular mesh)
 - [[mitsuba_xml_file_write]] (for exporting to Mitsuba scene file format)

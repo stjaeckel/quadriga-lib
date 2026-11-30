@@ -105,10 +105,6 @@ namespace
 {
     // ---- 1 Constants and vector helpers -------------------------------------------------------------------
 
-    // Faces of a hit closer than this (m) are one co-located pair: a media-to-media boundary, a glued sheet,
-    // a stack.
-    constexpr double colocation_dist = 0.001;
-
     constexpr double half_pi = 1.5707963267948966;
 
     // Material-model frequency in GHz of a public frequency argument in Hz (acoustic Hz in scalar mode)
@@ -1573,7 +1569,7 @@ namespace
     {
         const double Dx = D[0], Dy = D[1], Dz = D[2], ODx = OD[0], ODy = OD[1], ODz = OD[2];
         w.set3(out.origN, Dx, Dy, Dz);
-        w.set3(out.destN, Dx + colocation_dist * ODx, Dy + colocation_dist * ODy, Dz + colocation_dist * ODz);
+        w.set3(out.destN, Dx + qd_colocation_dist * ODx, Dy + qd_colocation_dist * ODy, Dz + qd_colocation_dist * ODz);
         w.set3(out.fbsN, Dx, Dy, Dz);
         w.set3(out.sbsN, Dx, Dy, Dz);
         w.set1(out.gainN, 1.0);
@@ -1750,7 +1746,7 @@ namespace
             {
                 // Sheet glued to a solid face. The sheet always sits on the incidence side of that solid
                 // face: a sheet glued to the solid's other boundary would be co-located with that face
-                // instead of this one, unless the solid is thinner than colocation_dist, which is
+                // instead of this one, unless the solid is thinner than qd_colocation_dist, which is
                 // degenerate. So the traversal order follows from co-location alone and needs no normal
                 // comparison, which is why either parity is accepted here. Wallpaper on the room side of
                 // a wall: entering from the room is air|paper|wall, leaving the wall is wall|paper|air.
@@ -1763,7 +1759,7 @@ namespace
         }
         else if (sheet_fbs)
         {
-            // Isolated sheet: no second face within colocation_dist, so the same medium sits on both
+            // Isolated sheet: no second face within qd_colocation_dist, so the same medium sits on both
             // sides. Here that medium is air; a sheet embedded in a solid needs the current medium and
             // is ray_state_update's problem, not this function's.
             h.sheet = SheetCase::isolated;
@@ -2080,7 +2076,7 @@ namespace
     template <typename dtype>
     inline bool faces_not_parallel(const double F[3], const double S[3], const dtype *p_normal_vecN, size_t i, size_t n)
     {
-        if (dist3(F, S) < colocation_dist) // Co-located
+        if (dist3(F, S) < qd_colocation_dist) // Co-located
             return false;
 
         double nfx = (double)p_normal_vecN[i];
@@ -2999,7 +2995,7 @@ void quadriga_lib::ray_mesh_interact(int interaction_type,
             theta_sbs = std::acos(cos_sbs) - half_pi;
         }
         const double FS_length = std::sqrt((Sx - Fx) * (Sx - Fx) + (Sy - Fy) * (Sy - Fy) + (Sz - Fz) * (Sz - Fz));
-        const bool colocated_faces = FS_length < colocation_dist && iSBS != 0; // Two colocated faces
+        const bool colocated_faces = FS_length < qd_colocation_dist && iSBS != 0; // Two colocated faces
 
         const bool same_sheets = sheetFBS && sheetSBS && Material(MaterialSet, mtl_fbs).same_as(Material(MaterialSet, mtl_sbs));
         const HitClass hit = classify_hit(OF_length != OD_length, theta_fbs, theta_sbs, colocated_faces, Nx, Ny, Nz, Mx, My, Mz,
@@ -3112,7 +3108,7 @@ void quadriga_lib::ray_mesh_interact(int interaction_type,
         else // Relaunch @ FBS
             w.set3(p_origN, Fx + relaunch_offset * FDx, Fy + relaunch_offset * FDy, Fz + relaunch_offset * FDz);
 
-        const double min_seg = std::max(colocation_dist, 2.0 * relaunch_offset);
+        const double min_seg = std::max(qd_colocation_dist, 2.0 * relaunch_offset);
         FD_length = (FD_length < min_seg) ? min_seg : FD_length;
         w.set3(p_destN, Fx + FD_length * FDx, Fy + FD_length * FDy, Fz + FD_length * FDz);
 
@@ -3894,7 +3890,7 @@ void quadriga_lib::ray_state_update(int interaction_type,
                     return;
             }
 
-            const double *A0 = (n_hits >= 2 && dist3(F, S) < colocation_dist) ? S : F; // where ray_mesh_interact relaunched from
+            const double *A0 = (n_hits >= 2 && dist3(F, S) < qd_colocation_dist) ? S : F; // where ray_mesh_interact relaunched from
             const double Dn[3] = {(double)p_destN[i_rayN], (double)p_destN[i_rayN + n_rayN], (double)p_destN[i_rayN + 2 * n_rayN]};
             const double len = dist3(F, Dn), off = qd_relaunch_offset(F[0], F[1], F[2]);
             for (size_t c = 0; c < 3; ++c)
@@ -4648,7 +4644,7 @@ void quadriga_lib::ray_state_update(int interaction_type,
         // (relaunch_ledger_offset). A ledger preloaded to the destination (a segment ending inside a body) stays.
         if (ledger_at_relaunch && n_hits != 0 && (int)res_code != 0 && (next_current & word_mtl) != 0)
         {
-            const bool at_sbs = n_hits >= 2 && dist3(F, S) < colocation_dist;
+            const bool at_sbs = n_hits >= 2 && dist3(F, S) < qd_colocation_dist;
             double Nf[3] = {(double)p_normal_vecN[i_rayN + (at_sbs ? 3 : 0) * n_rayN], (double)p_normal_vecN[i_rayN + (at_sbs ? 4 : 1) * n_rayN],
                             (double)p_normal_vecN[i_rayN + (at_sbs ? 5 : 2) * n_rayN]};
             double dn[3] = {dir_next[0], dir_next[1], dir_next[2]};

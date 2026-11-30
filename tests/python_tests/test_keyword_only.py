@@ -22,6 +22,7 @@ import quadriga_lib
 POSITIONAL_OPTIONAL = {
     "RTtools.cube": ("scale", "rotation", "location"),
     "RTtools.plane": ("scale", "rotation", "location"),
+    "RTtools.mesh_check": ("mtl_ind", "mtl_prop"),
     "RTtools.mitsuba_xml_file_write": ("bsdf",),
     "RTtools.obj_file_read": ("fn_csv",),
     "RTtools.obj_file_write": ("mesh", "obj_ind", "mtl_ind", "obj_names", "mtl_names"),

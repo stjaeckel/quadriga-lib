@@ -78,7 +78,7 @@ static void calls_with_literals()
     quadriga_lib::generate_diffraction_paths(m, m, 3.5e9, 2, cu, cu2, cu3, cu4);
     quadriga_lib::icosphere(2, 1, m);
     quadriga_lib::obj_file_write("a.obj", m, ui, ui, {}, {}, &v, &faces, m2, faces, m2, 0.001);
-    ui = quadriga_lib::obj_overlap_test(m, ui, nullptr, 0);
+    auto findings = quadriga_lib::mesh_check(m, ui, ui, prop, 1);
     quadriga_lib::path_to_tube(m, v, faces, 0.1, 3);
     quadriga_lib::point_inside_mesh(m, m, ui, 1);
     quadriga_lib::ray_mesh_interact(0, 3.5e9, &m, &m, &m, &ui, &prop, &u32, &u32);
@@ -89,6 +89,7 @@ static void calls_with_literals()
     quadriga_lib::write_png("a.png", m, "jet", 0, 1);
     (void)g;
     (void)ad;
+    (void)findings;
 }
 
 // The single and the vector forms of the antenna array functions share one name. Calls as users write them, with

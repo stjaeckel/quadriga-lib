@@ -257,14 +257,24 @@ namespace quadriga_lib
         bool csv_write_defaults = false,                                                                                             // If `true`, also write canonical columns absent from `csv_prop`
         bool split_loose_parts = false);                                                                                             // If `true`, split each object into connected components
 
-    // Tests if 3D objects overlap (have a shared volume or boolean intersection)
-    // - Returns the IDs of the overlapping objects (as in obj_ind), unique, ascending, Length [ n_overlap ]
+    // Problem found by mesh_check
+    struct mesh_finding
+    {
+        std::string type; // "open", "inside_out", "overlap" or "sheets"
+        arma::uvec obj;   // IDs of all objects involved, as in obj_ind, ascending
+        arma::vec pos;    // Location in [m], Length [ 3 ]
+        double size;      // Overlap: diameter of the largest shared ball found (lower bound) in [m]; otherwise 0
+    };
+
+    // Checks the objects of a triangle mesh for overlaps, three or more co-located sheets, and solids that are open or inside out
+    // - Returns one entry per problem: open and inside-out solids, then overlaps from large to small, then sheets
     template <typename dtype> // Supported types: float or double
-    arma::uvec obj_overlap_test(
-        const arma::Mat<dtype> &mesh,               // Faces of the triangular mesh, Size: [ n_mesh, 9 ]
-        const arma::uvec &obj_ind,                  // Object ID per triangle (any values, e.g. 0-based from obj_file_read), Size: [ n_mesh ]
-        std::vector<std::string> *reason = nullptr, // Optional output: Overlap reason, Length [ n_overlap ]
-        double tolerance = 0.0005);                 // Optional input: Detection tolerance in meters
+    std::vector<mesh_finding> mesh_check(
+        const arma::Mat<dtype> &mesh,             // Faces of the triangular mesh, Size: [ n_mesh, 9 ]
+        const arma::uvec &obj_ind,                // Object ID per triangle (any values, e.g. 0-based from obj_file_read), Size: [ n_mesh ]
+        const arma::uvec &mtl_ind = arma::uvec(), // Material index, 1-based (0 = no material), Size: [ n_mesh ]
+        const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop = std::unordered_map<std::string, std::vector<dtype>>(), // Material properties; thk > 0 marks sheets
+        double tolerance = 0.0005);               // Smallest diameter of a shared ball in [m]
 
     // Convert paths to tubes
     // - Paths are defined by a list of ordered points

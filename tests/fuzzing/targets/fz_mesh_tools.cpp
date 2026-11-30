@@ -2,7 +2,7 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Triangle meshes: point_inside_mesh, obj_overlap_test, subdivide_triangles, triangle_mesh_segmentation,
+// Triangle meshes: point_inside_mesh, mesh_check, subdivide_triangles, triangle_mesh_segmentation,
 // triangle_mesh_aabb, triangle_mesh_split, and the mesh generators icosphere, cube and plane
 
 #include "fuzz_target.hpp"
@@ -96,12 +96,23 @@ static void run(fz::input &in)
     arma::uvec inside;
     fz::clean([&] { inside = quadriga_lib::point_inside_mesh<T>(points, mesh, fz::opt(use_obj, obj_ind), distance); });
 
-    // Overlap of objects
-    std::vector<std::string> reason(in.size(2));
-    const T tolerance = in.value<T>();
-    const bool use_reason = in.ConsumeBool();
-    arma::uvec overlap_ind;
-    fz::clean([&] { overlap_ind = quadriga_lib::obj_overlap_test<T>(mesh, obj_ind, use_reason ? &reason : nullptr, tolerance); });
+    // Overlaps, stacked sheets, and open or inside-out objects, with and without materials
+    const T tolerance = in.ConsumeBool() ? T(0.0005) : in.value<T>();
+    const bool use_prop = in.ConsumeBool();
+    const arma::uvec mtl_check = use_prop ? indices(in, near(in, n_mesh)) : arma::uvec();
+    std::unordered_map<std::string, std::vector<T>> prop;
+    if (use_prop)
+        prop["thk"] = {T(0), T(0.01), in.value<T>()};
+    fz::clean([&] { quadriga_lib::mesh_check<T>(mesh, obj_ind, mtl_check, prop, tolerance); });
+    if (in.ConsumeBool()) // Copies of the mesh as objects of their own: duplicates and stacked sheets
+    {
+        const arma::Mat<T> copies = arma::repmat(mesh, 3, 1);
+        arma::uvec copy_ind(3 * n_mesh);
+        for (arma::uword i = 0; i < copy_ind.n_elem; ++i)
+            copy_ind[i] = i / std::max<arma::uword>(n_mesh, 1);
+        const arma::uvec copy_mtl(3 * n_mesh, arma::fill::value(2));
+        fz::clean([&] { quadriga_lib::mesh_check<T>(copies, copy_ind, copy_mtl, {{"thk", {T(0), T(0.01)}}}, tolerance); });
+    }
 
     // Subdivision, also in place
     arma::uvec mtl_ind = indices(in, near(in, n_mesh)), mtl_ind_out(in.size(3));
