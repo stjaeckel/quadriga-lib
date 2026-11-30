@@ -191,7 +191,7 @@ Also in: [MATLAB](../mex/antennas-transducers-and-patterns.md#calc_beamwidth) ·
 void quadriga_lib::calc_beamwidth(
     const arrayant<dtype> &ant,
     const uint_list &i_element = {},
-    double threshold_dB = 3.0,
+    double threshold_dB = 3.010299956639812,
     arma::Col<dtype> *beamwidth_az_deg = nullptr,
     arma::Col<dtype> *beamwidth_el_deg = nullptr,
     arma::Col<dtype> *az_point_ang_deg = nullptr,
@@ -200,7 +200,7 @@ void quadriga_lib::calc_beamwidth(
 void quadriga_lib::calc_beamwidth(
     const std::vector<arrayant<dtype>> &arrayant_vec,
     const uint_list &i_element = {},
-    double threshold_dB = 3.0,
+    double threshold_dB = 3.010299956639812,
     arma::Mat<dtype> *beamwidth_az_deg = nullptr,
     arma::Mat<dtype> *beamwidth_el_deg = nullptr,
     arma::Mat<dtype> *az_point_ang_deg = nullptr,
@@ -212,8 +212,9 @@ void quadriga_lib::calc_beamwidth(
 - **`arrayant_vec`** — Vector form: non-empty vector of `n_freq` arrayant objects that passes [is_valid](#is_valid); column
   `i_freq` of each output holds the results of `arrayant_vec[i_freq]`
 - **`i_element`** *(optional)* — Element indices, 0-based, duplicates allowed; empty: all elements; `[n_out]`
-- **`threshold_dB`** *(optional)* — Threshold below the peak in dB, positive and finite; 3 dB is the half-power
-  beamwidth; loudspeakers state the coverage angle between the -6 dB points, use 6
+- **`threshold_dB`** *(optional)* — Threshold below the peak in dB, positive and finite; the default is
+  half power, $10 \log_{10} 2 = 3.0103$ dB; use 3 for widths defined at 3 dB, as in TR 38.901, and 6 for the coverage
+  angle of loudspeakers between the -6 dB points
 
 ### Outputs:
 - **`beamwidth_az_deg`** *(optional)* — Azimuth beamwidth in degrees; `[n_out]`, vector form `[n_out, n_freq]`
@@ -227,7 +228,7 @@ void quadriga_lib::calc_beamwidth(
 ```cpp
 auto ant = quadriga_lib::generate_antenna<double>("custom", 1.0, NAN, {30.0, 20.0});
 arma::vec bw_az, bw_el;
-quadriga_lib::calc_beamwidth(ant, {}, 3.0, &bw_az, &bw_el); // about 30 and 20 degrees
+quadriga_lib::calc_beamwidth(ant, {}, 3.0103, &bw_az, &bw_el); // half power: about 30 and 20 degrees
 ```
 
 ### Notes:
@@ -427,7 +428,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
    | `xpol`                       | Two isotropic elements, vertical and horizontal polarization               | none                                                                               |
    | `dipole` (or `short-dipole`) | Short dipole, vertical polarization                                        | none                                                                               |
    | `half-wave-dipole`           | Half-wave dipole, vertical polarization                                    | none                                                                               |
-   | `custom`                     | One element with given 3 dB beamwidths, peak gain equal to its directivity | `element`                                                                          |
+   | `custom`                     | One element with given beamwidths, peak gain equal to its directivity      | `element`                                                                          |
    | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
    | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
    | `multibeam`                  | Panel array with beams toward given directions                             | `element`, `panel`, `spacing`, `pol`, `beams`, `separate_beams`, `apply_weights`   |
@@ -438,8 +439,9 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   otherwise; ignored if `pattern` is given
 - **`center_freq`** *(optional)* — Center frequency in Hz; positive and finite; NaN: 299792458 (wavelength 1 m)
 - **`element`** *(optional)* — Element parameters per type:
-  - `custom` `[az_3dB, el_3dB, floor_dB]`: 3 dB beamwidths in degrees (> 0, Inf: no taper); floor of the power pattern
-    as a positive attenuation in dB below the peak (10: 10 dB below the peak; Inf: no floor); default `[90, 90, Inf]`
+  - `custom` `[az_3dB, el_3dB, floor_dB]`: half-power beamwidths in degrees (> 0, Inf: no taper); floor of the power
+    pattern as a positive attenuation in dB below the peak (10: 10 dB below the peak; Inf: no floor); default
+    `[90, 90, Inf]`
   - `multibeam`: the same, default `[120, 120, Inf]`
   - `3GPP` `[phi_3dB, theta_3dB, SLA_V, A_max, G_max]` of TR 38.901 Table 7.3-1: beamwidths in degrees (> 0, Inf: no
     taper); SLA_V and A_max as positive attenuations in dB below the peak, as in the TR (>= 0, Inf: no limit); G_max in

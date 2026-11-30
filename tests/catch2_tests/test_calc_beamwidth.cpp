@@ -14,14 +14,14 @@
 
 #include <cmath>
 
-TEST_CASE("Arrayant calc_beamwidth - Custom antenna, default 3dB threshold")
+TEST_CASE("Arrayant calc_beamwidth - Custom antenna, half power")
 {
     // Custom antenna: az_3dB = 30°, el_3dB = 20°, no rear lobe, 1° sampling.
-    // The pattern is constructed such that the measured FWHM equals the input.
+    // The pattern is constructed such that the measured half-power width (10 log10(2) dB) equals the input.
     auto ant = quadriga_lib::generate_antenna<float>("custom", 1.0, NAN, {30.0f, 20.0f});
 
     float bw_az = 0.0f, bw_el = 0.0f, az_pt = 999.0f, el_pt = 999.0f;
-    qd_beamwidth(ant, 0, 3.0f, &bw_az, &bw_el, &az_pt, &el_pt);
+    qd_beamwidth(ant, 0, 10.0 * std::log10(2.0), &bw_az, &bw_el, &az_pt, &el_pt);
 
     CHECK(std::abs(bw_az - 30.0f) < 0.1f);
     CHECK(std::abs(bw_el - 20.0f) < 0.1f);

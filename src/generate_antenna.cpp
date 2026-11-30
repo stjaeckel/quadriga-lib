@@ -196,7 +196,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_half_wave_dipole(doubl
     return ant;
 }
 
-// Vertically polarized element with 3 dB beamwidths in degrees (> 0, Inf: flat) and the power floor rear_gain_lin in
+// Vertically polarized element with half-power beamwidths in degrees (> 0, Inf: flat) and the power floor rear_gain_lin in
 // [0, 1) relative to the peak, normalized to its directivity; the inputs are checked by qd_custom_element_fill
 template <typename dtype>
 static quadriga_lib::arrayant<dtype> qd_generate_arrayant_custom(double az_3dB_in, double el_3dB_in, double rear_gain_lin_in, double res_in)
@@ -774,7 +774,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
    | `xpol`                       | Two isotropic elements, vertical and horizontal polarization               | none                                                                               |
    | `dipole` (or `short-dipole`) | Short dipole, vertical polarization                                        | none                                                                               |
    | `half-wave-dipole`           | Half-wave dipole, vertical polarization                                    | none                                                                               |
-   | `custom`                     | One element with given 3 dB beamwidths, peak gain equal to its directivity | `element`                                                                          |
+   | `custom`                     | One element with given beamwidths, peak gain equal to its directivity      | `element`                                                                          |
    | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
    | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
    | `multibeam`                  | Panel array with beams toward given directions                             | `element`, `panel`, `spacing`, `pol`, `beams`, `separate_beams`, `apply_weights`   |
@@ -785,8 +785,9 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   otherwise; ignored if `pattern` is given
 - **`center_freq`** *(optional)* — Center frequency in Hz; positive and finite; NaN: 299792458 (wavelength 1 m)
 - **`element`** *(optional)* — Element parameters per type:
-  - `custom` `[az_3dB, el_3dB, floor_dB]`: 3 dB beamwidths in degrees (> 0, Inf: no taper); floor of the power pattern
-    as a positive attenuation in dB below the peak (10: 10 dB below the peak; Inf: no floor); default `[90, 90, Inf]`
+  - `custom` `[az_3dB, el_3dB, floor_dB]`: half-power beamwidths in degrees (> 0, Inf: no taper); floor of the power
+    pattern as a positive attenuation in dB below the peak (10: 10 dB below the peak; Inf: no floor); default
+    `[90, 90, Inf]`
   - `multibeam`: the same, default `[120, 120, Inf]`
   - `3GPP` `[phi_3dB, theta_3dB, SLA_V, A_max, G_max]` of TR 38.901 Table 7.3-1: beamwidths in degrees (> 0, Inf: no
     taper); SLA_V and A_max as positive attenuations in dB below the peak, as in the TR (>= 0, Inf: no limit); G_max in

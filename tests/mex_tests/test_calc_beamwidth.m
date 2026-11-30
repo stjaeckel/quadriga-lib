@@ -10,8 +10,12 @@ function test_calc_beamwidth
 ant = quadriga_lib.generate_antenna('dipole');
 [bw_az, bw_el, ~, el_pt] = quadriga_lib.calc_beamwidth(ant);
 assertElementsAlmostEqual( bw_az, 360.0, 'absolute', 0.05 );  % omni in azimuth
-assertElementsAlmostEqual( bw_el,  90.0, 'absolute', 0.5  );  % cos^2 -> ±45°
+assertElementsAlmostEqual( bw_el,  90.0, 'absolute', 0.02 );  % default: exactly half power, cos^2(45°) = 1/2
 assertElementsAlmostEqual( el_pt,   0.0, 'absolute', 0.5  );  % broadside
+
+% An explicit 3 dB is slightly less than half power: 2 acos(10^-0.15) = 89.86°
+[~, bw_el] = quadriga_lib.calc_beamwidth(ant, [], 3);
+assertElementsAlmostEqual( bw_el, 89.86, 'absolute', 0.02 );
 
 %% Custom antenna recovers its input 3dB beamwidth
 ant_c = quadriga_lib.generate_antenna('custom', [], [], [30, 20]);
@@ -26,9 +30,10 @@ bw3 = quadriga_lib.calc_beamwidth(ant_c, [], 3);
 bw6 = quadriga_lib.calc_beamwidth(ant_c, [], 6);
 assert( bw6 > bw3 + 5 );
 
-% Empty threshold falls back to default (= 3 dB)
-bw3b = quadriga_lib.calc_beamwidth(ant_c, [], []);
-assertElementsAlmostEqual( bw3, bw3b, 'absolute', 1e-9 );
+% Empty threshold falls back to the default (half power, 10 log10(2) dB)
+bw_half = quadriga_lib.calc_beamwidth(ant_c, [], 10*log10(2));
+bw_empty = quadriga_lib.calc_beamwidth(ant_c, [], []);
+assertElementsAlmostEqual( bw_half, bw_empty, 'absolute', 1e-9 );
 
 %% Multi-element antenna: per-element pointing via rotation
 % Build 2 elements pointing at +45° and -45° in azimuth

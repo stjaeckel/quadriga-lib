@@ -26,8 +26,9 @@ Calculate the beamwidth and pointing angles of the elements of an antenna array 
 - **`arrayant`** — Arrayant struct ([[generate_antenna]]), or 1xN struct array for a multi-frequency array with `n_freq`
   entries
 - **`i_element`** — Element indices, 1-based, duplicates allowed; `[n_out]`; default: all elements
-- **`threshold_dB`** — Threshold below the peak in dB, positive and finite; 3 dB is the half-power beamwidth;
-  loudspeakers state the coverage angle between the -6 dB points, use 6; default: 3
+- **`threshold_dB`** — Threshold below the peak in dB, positive and finite; use 3 for widths defined at 3 dB, as in
+  TR 38.901, and 6 for the coverage angle of loudspeakers between the -6 dB points; default: 3.010299956639812 (half
+  power, $10 \log_{10} 2$)
 
 ## Outputs:
 - **`beamwidth_az_deg`** — Azimuth beamwidth in degrees; `[n_out, n_freq]`
@@ -63,7 +64,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     // Element indices: 1-based MATLAB -> 0-based C++ (empty = all elements)
     const arma::uvec i_element = (nrhs < 2) ? arma::uvec() : qd_mex_get_index_Col(prhs[1], "i_element");
-    const double threshold_dB = (nrhs < 3) ? 3.0 : qd_mex_get_scalar<double>(prhs[2], "threshold_dB", 3.0);
+    const double half_power_dB = 3.010299956639812; // 10 log10(2)
+    const double threshold_dB = (nrhs < 3) ? half_power_dB : qd_mex_get_scalar<double>(prhs[2], "threshold_dB", half_power_dB);
 
     // A single struct is a one-entry vector; the outputs are [n_out, n_freq] either way
     const int n_out = (nlhs == 0) ? 1 : nlhs;

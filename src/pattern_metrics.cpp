@@ -273,7 +273,7 @@ Calculate the beamwidth and pointing angles of the elements of an antenna array 
 void quadriga_lib::calc_beamwidth(
     const arrayant<dtype> &ant,
     const uint_list &i_element = {},
-    double threshold_dB = 3.0,
+    double threshold_dB = 3.010299956639812,
     arma::Col<dtype> *beamwidth_az_deg = nullptr,
     arma::Col<dtype> *beamwidth_el_deg = nullptr,
     arma::Col<dtype> *az_point_ang_deg = nullptr,
@@ -282,7 +282,7 @@ void quadriga_lib::calc_beamwidth(
 void quadriga_lib::calc_beamwidth(
     const std::vector<arrayant<dtype>> &arrayant_vec,
     const uint_list &i_element = {},
-    double threshold_dB = 3.0,
+    double threshold_dB = 3.010299956639812,
     arma::Mat<dtype> *beamwidth_az_deg = nullptr,
     arma::Mat<dtype> *beamwidth_el_deg = nullptr,
     arma::Mat<dtype> *az_point_ang_deg = nullptr,
@@ -294,8 +294,9 @@ void quadriga_lib::calc_beamwidth(
 - **`arrayant_vec`** — Vector form: non-empty vector of `n_freq` arrayant objects that passes [[is_valid]]; column
   `i_freq` of each output holds the results of `arrayant_vec[i_freq]`
 - **`i_element`** *(optional)* — Element indices, 0-based, duplicates allowed; empty: all elements; `[n_out]`
-- **`threshold_dB`** *(optional)* — Threshold below the peak in dB, positive and finite; 3 dB is the half-power
-  beamwidth; loudspeakers state the coverage angle between the -6 dB points, use 6
+- **`threshold_dB`** *(optional)* — Threshold below the peak in dB, positive and finite; the default is
+  half power, $10 \log_{10} 2 = 3.0103$ dB; use 3 for widths defined at 3 dB, as in TR 38.901, and 6 for the coverage
+  angle of loudspeakers between the -6 dB points
 
 ## Outputs:
 - **`beamwidth_az_deg`** *(optional)* — Azimuth beamwidth in degrees; `[n_out]`, vector form `[n_out, n_freq]`
@@ -309,7 +310,7 @@ void quadriga_lib::calc_beamwidth(
 ```
 auto ant = quadriga_lib::generate_antenna<double>("custom", 1.0, NAN, {30.0, 20.0});
 arma::vec bw_az, bw_el;
-quadriga_lib::calc_beamwidth(ant, {}, 3.0, &bw_az, &bw_el); // about 30 and 20 degrees
+quadriga_lib::calc_beamwidth(ant, {}, 3.0103, &bw_az, &bw_el); // half power: about 30 and 20 degrees
 ```
 
 ## Notes:

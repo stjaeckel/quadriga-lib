@@ -69,7 +69,7 @@ namespace quadriga_lib
     void calc_beamwidth(
         const arrayant<dtype> &ant,                    // Valid arrayant
         const uint_list &i_element = {},               // Optional: 0-based element indices, duplicates allowed; empty = all; [n_out]
-        double threshold_dB = 3.0,                     // Threshold in dB, positive and finite; 3 dB = FWHM
+        double threshold_dB = 3.010299956639812,       // Threshold in dB, positive and finite; default: half power, 10 log10(2)
         arma::Col<dtype> *beamwidth_az_deg = nullptr,  // Optional output: azimuth beamwidth in degree; [n_out]
         arma::Col<dtype> *beamwidth_el_deg = nullptr,  // Optional output: elevation beamwidth in degree; [n_out]
         arma::Col<dtype> *az_point_ang_deg = nullptr,  // Optional output: azimuth pointing angle of the main beam in degree; [n_out]
@@ -80,7 +80,7 @@ namespace quadriga_lib
     void calc_beamwidth(
         const std::vector<arrayant<dtype>> &arrayant_vec, // Non-empty vector that passes is_valid
         const uint_list &i_element = {},                  // Optional: 0-based element indices, duplicates allowed; empty = all; [n_out]
-        double threshold_dB = 3.0,                        // Threshold in dB, positive and finite; 3 dB = FWHM
+        double threshold_dB = 3.010299956639812,          // Threshold in dB, positive and finite; default: half power, 10 log10(2)
         arma::Mat<dtype> *beamwidth_az_deg = nullptr,     // Optional output: azimuth beamwidth in degree; [n_out, n_freq]
         arma::Mat<dtype> *beamwidth_el_deg = nullptr,     // Optional output: elevation beamwidth in degree; [n_out, n_freq]
         arma::Mat<dtype> *az_point_ang_deg = nullptr,     // Optional output: azimuth pointing angle in degree; [n_out, n_freq]

@@ -18,7 +18,7 @@ void quadriga_lib_arrayant(py::module_ &m)
           py::arg("arrayant"),
           py::kw_only(),
           py::arg("i_element") = py::none(),
-          py::arg("threshold_dB") = 3.0,
+          py::arg("threshold_dB") = 3.010299956639812,
           py::arg("strict") = py::none());
 
     m.def("calc_directivity", &calc_directivity,

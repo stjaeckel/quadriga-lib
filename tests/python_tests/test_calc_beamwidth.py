@@ -39,8 +39,12 @@ class test_calc_beamwidth(unittest.TestCase):
         self.assertEqual(bw_az.ndim, 1)
         self.assertEqual(bw_az.shape, (1,))
         npt.assert_allclose(bw_az, [360.0], atol=0.05, rtol=0)
-        npt.assert_allclose(bw_el, [90.0],  atol=0.5,  rtol=0)
+        npt.assert_allclose(bw_el, [90.0],  atol=0.02, rtol=0)  # default: exactly half power, cos²(45°) = 1/2
         npt.assert_allclose(el_pt, [0.0],   atol=0.5,  rtol=0)
+
+        # An explicit 3 dB is slightly less than half power: 2 acos(10^-0.15) = 89.86°
+        bw_el_3dB = quadriga_lib.arrayant.calc_beamwidth(ant, threshold_dB=3.0)[1]
+        npt.assert_allclose(bw_el_3dB, [89.86], atol=0.02, rtol=0)
 
     def test_custom_recovers_input_beamwidth(self):
         # Custom(30°, 20°, 0) should recover its design beamwidth and point at (0, 0)
@@ -61,10 +65,10 @@ class test_calc_beamwidth(unittest.TestCase):
         self.assertGreater(bw6[0], bw3[0] + 5.0)
 
     def test_threshold_default(self):
-        # Omitting threshold_dB uses the default value of 3.0
+        # Omitting threshold_dB uses the default, half power
         ant_c = quadriga_lib.arrayant.generate_antenna('custom', element=[30.0, 20.0])
         bw_omit, _, _, _     = quadriga_lib.arrayant.calc_beamwidth(ant_c)
-        bw_explicit, _, _, _ = quadriga_lib.arrayant.calc_beamwidth(ant_c, threshold_dB=3.0)
+        bw_explicit, _, _, _ = quadriga_lib.arrayant.calc_beamwidth(ant_c, threshold_dB=10 * np.log10(2))
 
         npt.assert_allclose(bw_omit, bw_explicit, atol=1e-9, rtol=0)
 
