@@ -30,7 +30,7 @@ ant = quadriga_lib.arrayant.generate_antenna( type, res, *, center_freq )
 # Custom-shape element
 ant = quadriga_lib.arrayant.generate_antenna( 'custom', res, *, center_freq, element )
 
-# Uniform linear array (omni element) and TR 38.901 panel array
+# Uniform linear array (isotropic element) and TR 38.901 panel array
 ant = quadriga_lib.arrayant.generate_antenna( 'ula', res, *, center_freq, panel, spacing, pol, ports, steer, \
     pattern, apply_weights, strict )
 ant = quadriga_lib.arrayant.generate_antenna( '3GPP', res, *, center_freq, element, panel, spacing, pol, ports, \
@@ -54,7 +54,7 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
    | `dipole` (or `short-dipole`) | Short dipole, vertical polarization                                        | none                                                                               |
    | `half-wave-dipole`           | Half-wave dipole, vertical polarization                                    | none                                                                               |
    | `custom`                     | One element with given 3 dB beamwidths, peak gain equal to its directivity | `element`                                                                          |
-   | `ula`                        | Uniform linear array of omni elements                                      | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
+   | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
    | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
    | `multibeam`                  | Panel array with beams toward given directions                             | `element`, `panel`, `spacing`, `pol`, `beams`, `separate_beams`, `apply_weights`   |
    | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`                            |

@@ -32,6 +32,8 @@ directivity_dBi = quadriga_lib.calc_directivity( arrayant, i_element );
 ## Notes:
 - **Scale**: the result does not depend on the scale of the pattern; an element whose pattern is zero everywhere gives 0
   dBi
+- **Partial grids**: directions outside the grid take the values of the nearest grid edge; use a full-sphere grid for
+  the directivity of the antenna
 
 ## See also:
 - [[calc_beamwidth]] (beamwidth and pointing angles of the elements)

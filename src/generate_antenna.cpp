@@ -775,7 +775,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
    | `dipole` (or `short-dipole`) | Short dipole, vertical polarization                                        | none                                                                               |
    | `half-wave-dipole`           | Half-wave dipole, vertical polarization                                    | none                                                                               |
    | `custom`                     | One element with given 3 dB beamwidths, peak gain equal to its directivity | `element`                                                                          |
-   | `ula`                        | Uniform linear array of omni elements                                      | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
+   | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
    | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
    | `multibeam`                  | Panel array with beams toward given directions                             | `element`, `panel`, `spacing`, `pol`, `beams`, `separate_beams`, `apply_weights`   |
    | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
@@ -829,7 +829,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
 
 ## Example:
 ```
-// Vertically polarized omni antenna, 1 degree grid; custom element with 30 x 20 degree beamwidth at 299792458 Hz
+// Vertically polarized isotropic antenna, 1 degree grid; custom element with 30 x 20 degree beamwidth at 299792458 Hz
 auto omni = quadriga_lib::generate_antenna("omni", 1.0);
 auto beam = quadriga_lib::generate_antenna("custom", 1.0, NAN, {30.0, 20.0});
 

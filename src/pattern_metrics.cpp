@@ -317,7 +317,9 @@ quadriga_lib::calc_beamwidth(ant, {}, 3.0, &bw_az, &bw_el); // about 30 and 20 d
   above the threshold are not included
 - **Resolution**: the cuts are interpolated as in [[interpolate_pattern]], about 100 times finer than the sampling grid
 - **Azimuth cut**: at the elevation of the maximum, circular across ±180° when the grid covers the full circle; 360°
-  when the whole cut is above the threshold (e.g. omni patterns or a beam pointing to a pole, where the cut is a point)
+  when the whole cut is above the threshold (e.g. omni patterns or a beam pointing to a pole, where the cut is a point).
+  The width is the difference in azimuth, about 1/cos(elevation) times the angle across the beam; the two cuts are not
+  the principal cuts of a rolled beam
 - **Elevation cut**: along the great circle through the maximum, so a lobe can extend across the poles (requires samples
   at ±90°); the result is at most 180°
 
@@ -443,6 +445,8 @@ arma::vec directivity_dBi = quadriga_lib::calc_directivity(ant); // about 1.76 d
 ## Notes:
 - **Scale**: the result does not depend on the scale of the pattern; an element whose pattern is zero everywhere gives 0
   dBi
+- **Partial grids**: directions outside the grid take the values of the nearest grid edge; use a full-sphere grid for
+  the directivity of the antenna
 
 ## See also:
 - [[calc_beamwidth]] (beamwidth and pointing angles of the elements)

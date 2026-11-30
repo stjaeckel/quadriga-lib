@@ -31,7 +31,9 @@ positions and the port weights. The channel functions take it as transmit and re
 - **Pattern**: the direction-dependent far field of an element: $F_\theta$ (`e_theta`) along
   $\hat\theta = (\sin\theta\cos\phi, \sin\theta\sin\phi, -\cos\theta)$, the zenith-angle unit vector of TR 38.901, which
   points toward decreasing elevation, and $F_\phi$ (`e_phi`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an
-  antenna, $\lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ is the linear gain over an isotropic radiator
+  antenna, $\lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ is the linear gain over an isotropic radiator, for a port
+  if its weights have unit power. Ports add isolated element patterns without mutual coupling, so this value can exceed
+  the directivity
 - **Port**: one signal of the array, one column of the port weights
 - **Port weights**: the fixed complex feed network $w_{i,p}$ from element $i$ to port $p$, `[n_elements, n_ports]`. It
   is not the mutual coupling between elements. Empty means identity (one port per element)

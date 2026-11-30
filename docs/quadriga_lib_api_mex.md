@@ -153,7 +153,8 @@ receive antenna.
 - **Pattern**: the direction-dependent far field of an element: F_θ (`e_theta`) along
   `(sin θ cos φ, sin θ sin φ, -cos θ)`, the zenith-angle unit vector of TR 38.901, which points toward decreasing
   elevation, and F_φ (`e_phi`) along `(-sin φ, cos φ, 0)`. For an antenna, `|F_θ|² + |F_φ|²` is the linear gain
-  over an isotropic radiator
+  over an isotropic radiator, for a port if its weights have unit power. Ports add isolated element patterns without
+  mutual coupling, so this value can exceed the directivity
 - **Port**: one signal of the array, one column of the port weights
 - **Port weights**: the fixed complex feed network `w(i,p)` from element i to port p, `[n_elements, n_ports]`. It is not
   the mutual coupling between elements. Empty means identity (one port per element)
@@ -265,7 +266,9 @@ Also in: [C++](quadriga_lib_api_cpp.md#calc_beamwidth) · [Python](quadriga_lib_
   above the threshold are not included
 - **Resolution**: the cuts are interpolated as in [interpolate_pattern](#interpolate_pattern), about 100 times finer than the sampling grid
 - **Azimuth cut**: at the elevation of the maximum, circular across ±180° when the grid covers the full circle; 360°
-  when the whole cut is above the threshold (e.g. omni patterns or a beam pointing to a pole, where the cut is a point)
+  when the whole cut is above the threshold (e.g. omni patterns or a beam pointing to a pole, where the cut is a point).
+  The width is the difference in azimuth, about 1/cos(elevation) times the angle across the beam; the two cuts are not
+  the principal cuts of a rolled beam
 - **Elevation cut**: along the great circle through the maximum, so a lobe can extend across the poles (requires samples
   at ±90°); the result is at most 180°
 
@@ -301,6 +304,8 @@ directivity_dBi = quadriga_lib.calc_directivity( arrayant, i_element );
 ### Notes:
 - **Scale**: the result does not depend on the scale of the pattern; an element whose pattern is zero everywhere gives 0
   dBi
+- **Partial grids**: directions outside the grid take the values of the nearest grid edge; use a full-sphere grid for
+  the directivity of the antenna
 
 ### See also:
 - [calc_beamwidth](#calc_beamwidth) (beamwidth and pointing angles of the elements)
@@ -401,7 +406,7 @@ ant = quadriga_lib.generate_antenna( type, res, center_freq );
 % Custom-shape element
 ant = quadriga_lib.generate_antenna( 'custom', res, center_freq, element );
 
-% Uniform linear array (omni element) and TR 38.901 panel array
+% Uniform linear array (isotropic element) and TR 38.901 panel array
 ant = quadriga_lib.generate_antenna( 'ula', res, center_freq, [], panel, spacing, pol, ports, steer, ...
     [], [], [], pattern, [], apply_weights );
 ant = quadriga_lib.generate_antenna( '3GPP', res, center_freq, element, panel, spacing, pol, ports, steer, ...
@@ -425,7 +430,7 @@ ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, pan
    | `dipole` (or `short-dipole`) | Short dipole, vertical polarization                                        | none                                                                               |
    | `half-wave-dipole`           | Half-wave dipole, vertical polarization                                    | none                                                                               |
    | `custom`                     | One element with given 3 dB beamwidths, peak gain equal to its directivity | `element`                                                                          |
-   | `ula`                        | Uniform linear array of omni elements                                      | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
+   | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
    | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
    | `multibeam`                  | Panel array with beams toward given directions                             | `element`, `panel`, `spacing`, `pol`, `beams`, `separate_beams`, `apply_weights`   |
    | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`                            |

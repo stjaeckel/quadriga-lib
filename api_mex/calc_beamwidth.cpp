@@ -40,7 +40,9 @@ Calculate the beamwidth and pointing angles of the elements of an antenna array 
   above the threshold are not included
 - **Resolution**: the cuts are interpolated as in [[interpolate_pattern]], about 100 times finer than the sampling grid
 - **Azimuth cut**: at the elevation of the maximum, circular across ±180° when the grid covers the full circle; 360°
-  when the whole cut is above the threshold (e.g. omni patterns or a beam pointing to a pole, where the cut is a point)
+  when the whole cut is above the threshold (e.g. omni patterns or a beam pointing to a pole, where the cut is a point).
+  The width is the difference in azimuth, about 1/cos(elevation) times the angle across the beam; the two cuts are not
+  the principal cuts of a rolled beam
 - **Elevation cut**: along the great circle through the maximum, so a lobe can extend across the poles (requires samples
   at ±90°); the result is at most 180°
 
