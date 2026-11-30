@@ -55,31 +55,27 @@ A tutorial is easier to write, and more useful, when its place among existing ma
 
 ## Environment
 
-A tutorial runs in an ordinary Python environment with Quadriga-Lib, numpy, matplotlib and Jupyter; the notebooks use the Jupyter kernel `python3` of that environment. Use a Python version for which Quadriga-Lib publishes wheels; they are listed on its [PyPI page](https://pypi.org/project/quadriga-lib/).
+Tutorials are written and run in the conda environment `quadriga`, the same one that readers set up. The commands for Linux and Windows are in [Conda](../README.md#conda) in the repository README. The environment has what the notebooks, the build and tests of the library and the website need, except that on Windows the compiler and CMake are installed separately, and the MATLAB kernel is added with pip ([Running the notebooks](#running-the-notebooks)). The notebooks use its Jupyter kernel `python3`.
 
-With conda (the Miniforge installer uses the conda-forge channel only):
+Quadriga-Lib is built from source, as described there. After a change of the library it is built again; on Linux, `make python_install` then copies the new Python module into the environment.
 
-```bash
-conda create -n quadriga -c conda-forge python=<version> numpy matplotlib jupyter
-conda activate quadriga
-pip install quadriga-lib
-```
-
-With a virtual environment:
+On Linux, a virtual environment works as well. It needs a C++ compiler and CMake ([Building from source](../README.md#building-from-source)); in the repository root:
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-pip install quadriga-lib numpy matplotlib jupyter
+pip install numpy matplotlib jupyter
+make
+make python_install
 ```
 
-A tutorial that runs with the released package can be published between releases; one that needs newer functions is published with the next release. Tutorials in the repository may therefore use functions that are not on PyPI yet and can fail with a released package (e.g. `AttributeError: module 'quadriga_lib' has no attribute ...`). In that case, build the library from the source tree and install its Python module into the active environment with `make python_install` from the repository root. This needs a C++ compiler and CMake; the steps and requirements are in [Building from source](../README.md#building-from-source) in the repository README.
+A tutorial that runs with the released package can be published between releases; one that needs newer functions is published with the next release. Tutorials in the repository may therefore use functions that are not on PyPI yet and can fail with a released package (e.g. `AttributeError: module 'quadriga_lib' has no attribute ...`). This is why the build from source is used for writing. A test with the released package (`pip install quadriga-lib`) is made in a separate environment, so that it does not mix with the build from source.
 
-The Get started page (`docs_builder/content/download.md`) describes the tested environments per platform (Windows, Ubuntu, Linux with conda) with the build from source, and the Setup section of the tutorial index (`website_builder/content/tutorials.md`) adds Jupyter and the kernels; such an environment runs `make tutorials`, and `make website` once the website tools below are added. A MATLAB variant of a tutorial ([MATLAB variants](#matlab-variants)) is run with Octave and its Jupyter kernel `octave`: install Octave (on Ubuntu `sudo apt install octave`) and the package `octave_kernel` in the same environment (`conda install -c conda-forge octave_kernel` or `pip install octave_kernel`). The kernel needs the MEX files of Quadriga-Lib, the folder `+quadriga_lib`: the build from the source tree (`make` in the repository root) puts it into the repository root, where the tutorial build looks for it ([Running the notebooks](#running-the-notebooks)).
+A MATLAB variant of a tutorial ([MATLAB variants](#matlab-variants)) is run with Octave and its Jupyter kernel `octave`. On Linux, both are part of the conda environment; with a virtual environment, install Octave (on Ubuntu `sudo apt install octave-dev`, before `make`) and `pip install octave_kernel`. The kernel needs the MEX files of Quadriga-Lib, the folder `+quadriga_lib`: the build from the source tree (`make` in the repository root) puts it into the repository root, where the tutorial build looks for it ([Running the notebooks](#running-the-notebooks)).
 
-Building the website needs further tools: pandoc and a few Python packages, listed in [Set up a build machine](../website_builder/README.md#set-up-a-build-machine) in the website README. `make website` uses the `python3` found first on the `PATH`, so activate the environment that has these packages before building; it can be the same environment as for the tutorials or another one.
+The conda environment can also build the website. Another environment needs pandoc and a few Python packages, listed in [Set up a build machine](../website_builder/README.md#set-up-a-build-machine) in the website README. `make website` uses the `python3` found first on the `PATH`, so the environment is activated first.
 
-Readers set up their environment from the "Setup" section of the tutorial index page of the website. Its text is maintained in `website_builder/content/tutorials.md` and applies to all tutorials; packages that only one tutorial or series needs are named in that tutorial.
+Readers set up the same environment from the "Setup" section of the tutorial index page of the website. When its packages change, the Setup section, the Get started page (`docs_builder/content/download.md`) and the repository README change together. The text of the Setup section is maintained in `website_builder/content/tutorials.md` and applies to all tutorials; packages that only one tutorial or series needs are named in that tutorial.
 
 ## Starting a notebook
 
