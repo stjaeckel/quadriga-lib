@@ -45,7 +45,10 @@ def test_metadata_errors(mini_repo, run_site):
     def bad(nb):
         meta = nb["metadata"]["quadriga_tutorial"]
         del meta["title"]
-        meta["level"] = "expert"
+        meta["level"] = "intermediate"
+        meta["date"] = "2026-02-30"
+        meta["min_version"] = "v9.8"
+        del meta["author"]
         meta["order"] = "1"
         meta["dummy"] = True
         del nb["metadata"]["kernelspec"]["language"]
@@ -54,9 +57,44 @@ def test_metadata_errors(mini_repo, run_site):
     assert code == 1
     for msg in ("notebook file name must match", "metadata.quadriga_tutorial.title: missing",
                 "metadata.quadriga_tutorial.order: not an integer", "metadata.quadriga_tutorial.level: one of",
-                "metadata.quadriga_tutorial.dummy: unknown key",
+                "metadata.quadriga_tutorial.dummy: unknown key", "metadata.quadriga_tutorial.author: missing",
+                "metadata.quadriga_tutorial.date: not a date YYYY-MM-DD",
+                "metadata.quadriga_tutorial.min_version: not a release number",
                 "metadata.kernelspec.language: missing"):
         assert "tutorials/Bad Name.ipynb: error: " + msg in out
+
+
+def test_updated_before_date(mini_repo, run_site):
+    both(mini_repo, lambda m: m.update(updated="2026-01-30"))
+    code, out = run_site(mini_repo)
+    assert code == 1 and "%s: error: metadata.quadriga_tutorial.updated: before date" % NB in out
+
+
+def test_author_dates_and_min_version_values(mini_repo, run_site):
+    both(mini_repo, lambda m: m.update(updated=m["date"]))  # a revision on the day of the publication
+    assert run_site(mini_repo)[0] == 0
+    both(mini_repo, lambda m: m.update(author=" ", updated="2026-2-1", min_version="1.0\n"))
+    code, out = run_site(mini_repo)
+    assert code == 1
+    for msg in ("author: empty", "updated: not a date YYYY-MM-DD", "min_version: not a release number"):
+        assert "%s: error: metadata.quadriga_tutorial.%s" % (NB, msg) in out
+
+
+def test_author_dates_and_min_version(mini_repo, run_site):
+    assert run_site(mini_repo)[0] == 0
+    line = "A. Author, B. Author · 2026-01-31 · Quadriga-Lib 9.8 or newer"
+    assert '<p class="tut-by">%s</p>' % line in site(mini_repo, "tutorials/mini_demo.html")
+    assert "\n\n%s\n" % line in site(mini_repo, "tutorials/mini_demo.md")
+    index = site(mini_repo, "tutorials.html")
+    assert '<span class="tag">Quadriga-Lib 9.8+</span>' in index and "A. Author" not in index
+    matlab(mini_repo, author="C. Author", date="2026-03-01", updated="2026-04-01", min_version="9.9")  # may differ
+    code, out = run_site(mini_repo)
+    assert code == 0, out
+    line = "C. Author · 2026-03-01 · updated 2026-04-01 · Quadriga-Lib 9.9 or newer"
+    assert '<p class="tut-by">%s</p>' % line in site(mini_repo, "tutorials/matlab/mini_demo.html")
+    assert "\n\n%s\n" % line in site(mini_repo, "tutorials/matlab/mini_demo.md")
+    index = site(mini_repo, "tutorials.html")
+    assert "Quadriga-Lib 9.8+" in index and "Quadriga-Lib 9.9+" not in index  # the index shows the Python variant's
 
 
 def test_outputs(mini_repo, run_site):
@@ -140,7 +178,8 @@ def test_pages_twins_and_index(mini_repo, run_site):
     assert 'href="tutorials/mini_demo.html"' in index and ">Beginner</span>" in index
     assert ">Mini demo</a></h3>" in index and ">about 5 min</span>" in index
     md = site(mini_repo, "tutorials.md")
-    assert ("1. [Mini demo](tutorials/mini_demo.md) · Python · beginner · about 5 min · A *small* notebook for the "
+    assert ("1. [Mini demo](tutorials/mini_demo.md) · Python · beginner · about 5 min · Quadriga-Lib 9.8+ · "
+            "A *small* notebook for the "
             "tests.") in md
 
 
@@ -384,7 +423,7 @@ def test_variants_python_only(mini_repo, run_site):
     assert ('<a class="pill" href="tutorials/mini_demo.html">Python</a><span class="pill none" '
             'title="No MATLAB variant">MATLAB –</span>') in index
     assert "\n\nNot in: MATLAB\n" in site(mini_repo, "tutorials/mini_demo.md")
-    assert "· Python · beginner · about 5 min · A *small* notebook for the tests. · Not in: MATLAB\n" in \
+    assert "· Python · beginner · about 5 min · Quadriga-Lib 9.8+ · A *small* notebook for the tests. · Not in: MATLAB\n" in \
         site(mini_repo, "tutorials.md")
 
 
@@ -419,7 +458,8 @@ def test_variants_both(mini_repo, run_site):
     assert "```matlab\nimport quadriga_lib" in twin
     assert "the [FAQ](../../faq.md#cite)" in twin
     assert "\n\nAlso in: [MATLAB](matlab/mini_demo.md)\n" in site(mini_repo, "tutorials/mini_demo.md")
-    assert ("1. [Mini demo](tutorials/mini_demo.md) · Python · beginner · about 5 min · A *small* notebook for the "
+    assert ("1. [Mini demo](tutorials/mini_demo.md) · Python · beginner · about 5 min · Quadriga-Lib 9.8+ · "
+            "A *small* notebook for the "
             "tests. · Also in: [MATLAB](tutorials/matlab/mini_demo.md)\n") in site(mini_repo, "tutorials.md")
 
 

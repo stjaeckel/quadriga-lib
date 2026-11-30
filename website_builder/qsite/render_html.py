@@ -337,7 +337,8 @@ def _tut_item(ctx, entry, n, page=None):
     t = tutorials.shown(entry, page.variant) if page is not None else entry
     other = tutorials.VARIANTS[t.variant][0] if page is not None and t.variant != page.variant else None
     return {"title": t.title, "summary": ctx.inline(t.summary, t.path), "href": t.url("html", ctx.location),
-            "current": t is page, "other": other, "level": t.level.capitalize(), "duration": t.duration, "part": n}
+            "current": t is page, "other": other, "level": t.level.capitalize(), "duration": t.duration,
+            "min_version": t.min_version, "part": n}
 
 
 def tutorial_groups(ctx, groups):
@@ -379,7 +380,7 @@ def tutorial_page(ctx, t, g):
     numbered = g.numbered
     return {"stem": t.stem, "title": t.title, "summary": summary, "description": _plain(summary),
             "pills": _tut_pills(t, ctx.location, t), "level": t.level.capitalize(), "duration": t.duration,
-            "cells": cells,
+            "byline": t.byline, "cells": cells,
             # the series title is shown inside links (breadcrumb, sidebar), so as plain text
             "series": {"id": g.id, "title": prose.plain_text(g.title), "numbered": numbered, "tutorials": items},
             "part": n + 1, "parts": len(items),

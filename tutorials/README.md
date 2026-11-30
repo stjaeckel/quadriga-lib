@@ -5,6 +5,8 @@ This folder holds the tutorials of Quadriga-Lib: Jupyter notebooks that teach a 
 Contributions are welcome. For anything beyond a small fix, please open an issue first so that the topic and scope can be agreed; how to contribute is described in [CONTRIBUTING.md](../CONTRIBUTING.md). The build described here runs with GNU make on Linux and with nmake on Windows ([Running the notebooks](#running-the-notebooks)).
 
 - [Adding a tutorial](#adding-a-tutorial)
+- [Levels](#levels)
+- [Planning a tutorial](#planning-a-tutorial)
 - [Environment](#environment)
 - [Starting a notebook](#starting-a-notebook)
 - [Naming and metadata](#naming-and-metadata)
@@ -21,12 +23,35 @@ Contributions are welcome. For anything beyond a small fix, please open an issue
 
 ## Adding a tutorial
 
-1. Set up an environment with Quadriga-Lib and Jupyter ([Environment](#environment)).
-2. Create the notebook under its final name, with the Python kernel and the tutorial metadata ([Starting a notebook](#starting-a-notebook)).
-3. Write it ([Editing notebooks](#editing-notebooks) to [Results and sources](#results-and-sources)).
-4. Run it: `make -C tutorials executed/<stem>.ipynb`, or `make tutorials` for all notebooks ([Running the notebooks](#running-the-notebooks)).
-5. Build the website and look at the page ([Checking the page on the website](#checking-the-page-on-the-website)).
-6. Clear the notebook, go through [Before submitting](#before-submitting), commit it on a branch and open a pull request.
+1. Plan the tutorial and agree on its topic, level and scope in a GitHub issue ([Levels](#levels), [Planning a tutorial](#planning-a-tutorial)).
+2. Set up an environment with Quadriga-Lib and Jupyter ([Environment](#environment)).
+3. Create the notebook under its final name, with the Python kernel and the tutorial metadata ([Starting a notebook](#starting-a-notebook)).
+4. Write it ([Editing notebooks](#editing-notebooks) to [Results and sources](#results-and-sources)).
+5. Run it: `make -C tutorials executed/<stem>.ipynb`, or `make tutorials` for all notebooks ([Running the notebooks](#running-the-notebooks)).
+6. Build the website and look at the page ([Checking the page on the website](#checking-the-page-on-the-website)).
+7. Clear the notebook, go through [Before submitting](#before-submitting), commit it on a branch and open a pull request.
+
+## Levels
+
+The level tells readers what a tutorial expects of them and sets its depth:
+
+| Level | Readers | Content | Typical sources |
+|-------|---------|---------|-----------------|
+| `beginner` | Undergraduate students and people from neighboring fields, e.g. software engineers with little knowledge of electromagnetics or radio propagation | Introduces terms and concepts and gets results with the supported functions, presets and defaults; stands on its own or continues a series | Textbooks, university courses |
+| `advanced` | Readers with a more detailed understanding of the topic; having worked through other beginner or advanced tutorials is enough | Builds on other tutorials, often on several, or shows uses of the library beyond the defaults | Textbooks, papers, standards |
+| `expert` | Readers who know the material and its literature in depth | At the level of a scientific publication: explains methods used within Quadriga-Lib or examines gaps in a standard or in the literature; cites the relevant results, builds on them, and states its assumptions and limits so that others can reproduce the results | Scientific publications, standards and contributions to them |
+
+The tutorials of a series can have different levels.
+
+## Planning a tutorial
+
+A tutorial is easier to write, and more useful, when its place among existing material is known first. The plan answers:
+
+- Sources: which publications and standards the topic rests on, how the topic is used in research, teaching and standardization (e.g. 3GPP or IEEE documents), and whether published work reports errors or limits that the tutorial has to address, including those of Quadriga-Lib.
+- Existing tutorials: what other libraries and courses offer on the topic, for whom, and what this tutorial adds. Following a familiar sequence of steps helps readers who come from another library. Text, code and figures of others are used only where their license allows it, with attribution.
+- The library: which steps a reader would have to program that a function should do, and whether a common package does them already. Writing a short version of the main example (with the [Environment](#environment) below) shows this early. Missing functions and errors are resolved before the tutorial is written, so that it shows the final interface.
+- Scope: what is covered, what is left out, whether the topic needs several tutorials, the sections, figures and tables, and the main claims, each with the way it is shown (a source, a computation in the notebook, a derivation or a comparison).
+- Links: which tutorials it builds on, and which should point to it.
 
 ## Environment
 
@@ -48,7 +73,7 @@ python3 -m venv .venv
 pip install quadriga-lib numpy matplotlib jupyter
 ```
 
-Tutorials are written against the next release, so they may use functions that are not on PyPI yet; an existing tutorial can then fail with a released package (e.g. `AttributeError: module 'quadriga_lib' has no attribute ...`). In that case, build the library from the source tree and install its Python module into the active environment with `make python_install` from the repository root. This needs a C++ compiler and CMake; the steps and requirements are in [Building from source](../README.md#building-from-source) in the repository README.
+A tutorial that runs with the released package can be published between releases; one that needs newer functions is published with the next release. Tutorials in the repository may therefore use functions that are not on PyPI yet and can fail with a released package (e.g. `AttributeError: module 'quadriga_lib' has no attribute ...`). In that case, build the library from the source tree and install its Python module into the active environment with `make python_install` from the repository root. This needs a C++ compiler and CMake; the steps and requirements are in [Building from source](../README.md#building-from-source) in the repository README.
 
 The Get started page (`docs_builder/content/download.md`) describes the tested environments per platform (Windows, Ubuntu, Linux with conda) with the build from source, and the Setup section of the tutorial index (`website_builder/content/tutorials.md`) adds Jupyter and the kernels; such an environment runs `make tutorials`, and `make website` once the website tools below are added. A MATLAB variant of a tutorial ([MATLAB variants](#matlab-variants)) is run with Octave and its Jupyter kernel `octave`: install Octave (on Ubuntu `sudo apt install octave`) and the package `octave_kernel` in the same environment (`conda install -c conda-forge octave_kernel` or `pip install octave_kernel`). The kernel needs the MEX files of Quadriga-Lib, the folder `+quadriga_lib`: the build from the source tree (`make` in the repository root) puts it into the repository root, where the tutorial build looks for it ([Running the notebooks](#running-the-notebooks)).
 
@@ -76,23 +101,32 @@ The notebook metadata `metadata.quadriga_tutorial` describes the tutorial:
 |-----|------|-----|
 | `title` | string | Page title and title in the tutorial list |
 | `summary` | string, inline Markdown | Text in the tutorial list; as plain text the page description |
-| `level` | `beginner`, `intermediate` or `advanced` | Tag in the tutorial list and on the page |
+| `author` | string | Names of the authors in citation order, separated by commas; not empty; shown on the page |
+| `date` | string, `YYYY-MM-DD` | Date of the first publication of this variant, set by the maintainer when it is published; does not change afterwards; shown on the page |
+| `updated` | string, `YYYY-MM-DD`, optional | Date of the last change to the explanations, results, claims or scope; corrected typos, formatting and renamed functions do not count; left out if there is none; shown on the page |
+| `min_version` | string, e.g. `1.0` or `1.0.2` | Oldest Quadriga-Lib release that runs the notebook, or the planned release for a tutorial written before that release; tag in the tutorial list, and in the line with author and date on the page |
+| `level` | `beginner`, `advanced` or `expert` | Tag in the tutorial list and on the page ([Levels](#levels)) |
 | `duration_min` | integer | Reading time in minutes |
 | `order` | integer | Position within the series (then by title), shown as "Part n"; e.g. 1, 2, 3 |
 | `series` | string, optional | Id of the series: the stem of its file `website_builder/content/tutorials/<series>.md`; without it, or with an empty string, the tutorial is listed under "Other tutorials" |
 
-Example, as it appears in the notebook metadata:
+Example, as it appears in the notebook metadata (summary shortened):
 
 ```json
 "quadriga_tutorial": {
   "title": "Random fields and the sum-of-sinusoids method",
   "summary": "What random fields are, and how the sum-of-sinusoids generator of Quadriga-Lib makes them.",
+  "author": "Stephan Jaeckel",
+  "date": "2026-11-06",
+  "min_version": "1.0",
   "level": "beginner",
   "duration_min": 25,
   "order": 1,
   "series": "sos"
 }
 ```
+
+Until a tutorial is published, `date` holds the date of the draft; after the actual date is set, the notebook is run again, because its executed copy has the same metadata. A downloaded notebook does not show the metadata, so its first cell names the release as well, and both must agree.
 
 The language of the code comes from `metadata.kernelspec.language`, which Jupyter writes when the notebook is saved with a kernel. A notebook in `tutorials/` uses the Python kernel (`python`), a MATLAB variant in `tutorials/matlab/` the Octave kernel (`octave`; the builder also accepts `matlab`).
 
@@ -112,13 +146,13 @@ The committed notebook `<stem>.ipynb`, without outputs, is the source of a tutor
 
 The page title comes from `title` in the metadata, so the notebook has no `#` heading; its sections start with `##`, subsections with `###`. A notebook typically has:
 
-1. A first Markdown cell, without heading: what the tutorial teaches and for whom, and what it needs: the oldest Quadriga-Lib release, the packages, and a link to the setup (`tutorials.html#setup`).
+1. A first Markdown cell, without heading: what the tutorial teaches, which prior knowledge or tutorials it builds on, and what it needs: the oldest Quadriga-Lib release (as in `min_version`), the packages, and a link to the setup (`tutorials.html#setup`).
 2. A first code cell with the imports and `print(qd.version())`, so that the published page shows the version that made the outputs.
 3. A result early: a short cell that shows what the tutorial builds, before the explanation.
 4. The sections, each idea with a short code cell.
 5. A summary and, where the text cites literature, a references section.
 
-Until the release that a tutorial needs is out, the executed copy is made with a build from the source tree, so the printed version (e.g. `0.12.5`) is older than the release named in the text. The executed copies are made again with the release build before the website is published.
+Until the release that a tutorial needs is out, the executed copy is made with a build from the source tree, so the printed version (e.g. `0.12.5`) is older than the release named in the text. Before a tutorial is published, its executed copy is made again with a released version of the library that has the functions it needs.
 
 Markdown cells follow the format of the content pages:
 
@@ -130,12 +164,13 @@ Markdown cells follow the format of the content pages:
 
 - The library is called Quadriga-Lib in prose. `quadriga-lib` is the name of the package, `quadriga_lib` the name of the module, and the module is imported as `import quadriga_lib as qd`.
 - The text uses American English (realization, modeled, color) and the terms of the API documentation.
-- Tutorials are written for engineers and scientists who know the basics of their field but not necessarily the topic. Theory is short and serves the code: enough to understand what the code does, with references for further reading.
+- The text is written for the readers of its level ([Levels](#levels)). At the beginner and advanced levels, theory is short and serves the code: enough to understand what the code does, with references for further reading. An expert tutorial develops the theory as far as its claims need.
+- Units are SI units and those common in the field, such as dB.
 - Code cells are short, typically a handful of lines, and each is introduced by the text before it. They use numpy and matplotlib; other packages only where the topic needs them, named at the start. Variable names say what they hold; comments give units and array shapes.
 - On a wide screen, a code box on the website shows about 105 characters per line; longer lines scroll horizontally. This is not a hard limit, but lines that fit read more easily, so a long comment can go on its own line above the code.
 - Terms are introduced before they are used. A term that appears early, e.g. in the first result, is explained in the same sentence or announced for later.
 - Outputs are published. They contain nothing private, such as local paths, user names or machine names.
-- A tutorial runs in seconds, at most about a minute, so that readers can run it and the build stays practical. Larger computations use smaller sizes and say how a full study would differ.
+- A tutorial runs in seconds, at most about a minute, so that readers can run it and the build stays practical. Larger computations use smaller sizes and say how a full study would differ. If a smaller run cannot support a claim of an expert tutorial, showing stored results of the full study can be agreed when the tutorial is planned; the script that made them is public, and the text names the seed, the version and the run time. Data files are not published by the website builder so far.
 
 ## Figures
 
@@ -149,10 +184,12 @@ A figure should be readable without the surrounding text.
 
 ## Results and sources
 
-- Every number in the text is either printed by the notebook or taken from a cited source. After a change of the code or of the library, the printed values are compared with the text again.
+- Every number in the text is either printed by the notebook or taken from a cited source; stored results agreed on as described in [Writing](#writing) count if the text names the script that made them. After a change of the code or of the library, the printed values are compared with the text again.
 - Random results use fixed seeds, so that the page and a reader's run agree. The seeds are chosen so that the shown result is typical, not an extreme case; where a result scatters between realizations, the text says by how much, and quantities defined over the ensemble are estimated over several realizations.
 - Statements from the literature cite the publication they come from, with the section, equation or page where the statement can be found. A reference names the version that was read (e.g. an arXiv preprint) and, where it differs, the published version.
-- A statement is cited from a source that was read in full, not from its abstract or from another paper that cites it. Where a claim could not be checked in the original, the text says so or leaves the claim out. Conventions (definitions, parameters, normalizations) are attributed only to sources that use them.
+- A statement is cited from a source that was read in full (for a book, the relevant chapter), not from its abstract or from another paper that cites it, because these often leave out assumptions and limits. Where a claim could not be checked in the original, the text says so or leaves the claim out. Conventions (definitions, parameters, normalizations) are attributed only to sources that use them. A source that was not read can be listed for further reading, but supports no statement.
+- A source is cited for what its authors state and intend, with their assumptions and limits.
+- A comparison with another tool names its version, the settings and the date, and describes differences neutrally.
 - Bibliographic details and DOIs can be checked with the Crossref API, `https://api.crossref.org/works/<doi>`.
 
 ## MATLAB variants
@@ -161,7 +198,8 @@ A tutorial can have a MATLAB variant: the same tutorial written with the MATLAB 
 
 - The MATLAB variant is run with the Octave kernel, so that its outputs can be made with free software. Its code also runs in MATLAB; the check below shows this.
 - Its content and sections follow the Python notebook. Text that names Python functions, packages or API links (`python_api.html#...`) names the MATLAB ones instead (`mex_api.html#...`).
-- The keys `title`, `series`, `order` and `level` of the tutorial metadata are the same as in the Python notebook; otherwise the website build stops with an error. `summary` and `duration_min` may differ; the index shows those of the Python notebook.
+- The keys `title`, `series`, `order` and `level` of the tutorial metadata are the same as in the Python notebook; otherwise the website build stops with an error. The other keys may differ; the index shows `summary`, `duration_min` and `min_version` of the Python notebook, if there is one, and each page its own values. A translator is named in `author` if they are an author of the variant.
+- If a tutorial gets both variants, the MATLAB variant is made from the finished Python notebook, so that changes during the review are made only once.
 - The first Markdown cell says that the code runs in MATLAB R2024a or newer (the oldest MATLAB release the library supports) and in Octave 8.4 or newer (the version of Ubuntu 24.04), and that the outputs on the page were made with Octave; the first code cell prints `version()` and `quadriga_lib.version()`.
 - The code runs in both programs: char arrays in single quotes (double quotes make a string object in MATLAB and a char array in Octave), comments with `%`, `~=` and `~` (not `!=` and `!`), `fprintf` and `disp` (not `printf`), `end` (not `endif` or `endfor`), no `++` or `+=`, and only functions and properties that both have in these versions (e.g. `caxis`, not `clim`; `set(cb, 'Position', ...)` after `cb = colorbar()`, not `colorbar('Position', ...)`; the colorbar property `YTick`, not `Ticks`).
 - The Octave kernel shows the figures of a cell as PNG. Alt texts are given as for Python ([Naming and metadata](#naming-and-metadata)).
@@ -211,7 +249,7 @@ python3 -m http.server --directory website       # then open http://localhost:80
 - Without `tutorials/executed/` the index lists no tutorial, and a notebook without an executed copy is left out; both give the warning `not-executed`, and so does a link from another page to a tutorial left out this way. The release build, `python3 website_builder/build.py website --release`, treats them as errors, so a published site has every tutorial.
 - `make website` also regenerates `docs/` from the sources of the documentation. Changes there do not come from the tutorial and are not part of its pull request.
 - The common part of the index (title, lead, the setup that all tutorials need) is the content page `website_builder/content/tutorials.md`; its format is described in [The tutorial index page](../website_builder/README.md#the-tutorial-index-page) in the website README.
-- Each series has a file `website_builder/content/tutorials/<series>.md` with its title, its position and an introduction of what the series covers; a new series needs this file before its first notebook is published. The format is described in [Tutorial series](../website_builder/README.md#tutorial-series) in the website README.
+- Each series has a file `website_builder/content/tutorials/<series>.md` with its title, its position and an introduction of what the series covers; a new series needs this file before a notebook names it, because an unknown series id stops the website build. The format is described in [Tutorial series](../website_builder/README.md#tutorial-series) in the website README.
 
 How the builder renders notebooks and the full list of its error messages are in [Tutorials](../website_builder/README.md#tutorials) in the website README.
 
@@ -220,6 +258,11 @@ How the builder renders notebooks and the full list of its error messages are in
 - `make tutorials` runs without errors, and `make website` gives no warning or error that names the tutorial.
 - The page looks right in the local preview: figures, formulas, links, and the text around each output.
 - The text matches the printed values.
+- The text suits the readers of its level, and terms are introduced before they are used.
+- Every reference exists, its link works, and the cited passage supports the statement.
+- Style, references and figures match the other tutorials, unless there is a reason to differ; links to and from other tutorials are in place.
+- The notebook contains nothing private, such as local paths, user names or machine names.
+- `author`, `date` and `min_version` are set, and `updated` after a change of the content; the first cell names the same release as `min_version`.
 - The notebook is cleared, and `git diff` shows only the intended changes (no outputs, no changes in `docs/`).
 - The change is committed on a branch and submitted as a pull request, as described in [CONTRIBUTING.md](../CONTRIBUTING.md).
 

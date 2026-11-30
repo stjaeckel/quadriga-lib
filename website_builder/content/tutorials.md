@@ -16,7 +16,7 @@ conda install --override-channels -c conda-forge matplotlib jupyter
 jupyter lab
 ```
 
-The first three lines set up the environment `quadriga` as on the [Get started](download.html) page; if you have it already, activate it and continue with the fourth line. `jupyter lab` opens JupyterLab in the browser; open a downloaded notebook there and run its cells. Each tutorial names the oldest Quadriga-Lib release it needs in its first paragraph.
+The first three lines set up the environment `quadriga` as on the [Get started](download.html) page; if you have it already, activate it and continue with the fourth line. `jupyter lab` opens JupyterLab in the browser; open a downloaded notebook there and run its cells. Each tutorial names the oldest Quadriga-Lib release it needs in its introduction.
 
 The MATLAB variants need a Jupyter kernel in the same environment and the MATLAB/Octave interface of Quadriga-Lib on the path:
 

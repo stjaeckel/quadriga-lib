@@ -6,6 +6,7 @@ outputs and figures, and the Markdown twins of the tutorial pages and of the tut
 
 import base64
 import dataclasses
+import datetime
 import json
 import posixpath
 import re
@@ -14,6 +15,8 @@ from dataclasses import dataclass, field
 from qdocs import config, prose, render_md
 
 STEM_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+RELEASE_RE = re.compile(r"\d+\.\d+(\.\d+)?")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 # A tutorial has up to one notebook per variant: tutorials/<stem>.ipynb (Python) and tutorials/matlab/<stem>.ipynb
 # (MATLAB, run with the Octave or the MATLAB kernel); the variants share the stem and one entry on the index
@@ -21,8 +24,9 @@ VARIANTS = {"python": ("Python", ""), "matlab": ("MATLAB", "matlab")}  # id: (la
 KERNELS = {"python": "python", "matlab": "matlab", "octave": "matlab"}  # kernelspec.language: variant (= lexer)
 SHARED_KEYS = ("title", "series", "order", "level")  # metadata the variants of a tutorial must agree on
 META_KEYS = {"title": (str, True), "summary": (str, True), "level": (str, True), "duration_min": (int, True),
-             "order": (int, True), "series": (str, False)}
-LEVELS = ("beginner", "intermediate", "advanced")
+             "order": (int, True), "series": (str, False), "author": (str, True), "date": (str, True),
+             "updated": (str, False), "min_version": (str, True)}
+LEVELS = ("beginner", "advanced", "expert")
 FOLDER = "tutorials"
 EXECUTED = "tutorials/executed"  # written by the tutorial build (tutorials/GNUmakefile), not by this builder
 SERIES_DIR = "website_builder/content/tutorials"  # one file per series: title, order and its introduction
@@ -60,9 +64,19 @@ class Tutorial:
     lexer: str          # fence language of the code cells
     cells: list
     files: dict         # site path -> bytes: notebook copy, figures, twin
+    author: str
+    date: str           # first publication, YYYY-MM-DD
+    updated: str        # last content revision, YYYY-MM-DD, "" without one
+    min_version: str    # oldest Quadriga-Lib release
     variant: str = "python"   # key of VARIANTS
     site: str = ""            # site path without extension: tutorials/<stem> or tutorials/matlab/<stem>
     variants: dict = field(default_factory=dict)  # {variant: Tutorial} of the same stem, shared by all of them
+
+    @property
+    def byline(self):
+        """Author, dates and the oldest release, as the HTML page and the twin show them."""
+        return " · ".join([self.author, self.date] + (["updated " + self.updated] if self.updated else []) +
+                          ["Quadriga-Lib %s or newer" % self.min_version])
 
     def url(self, ext, location):
         """Link from a site file at location to this tutorial's .html or .md file."""
@@ -137,6 +151,27 @@ def left_out(root):
     return out
 
 
+def _is_date(value):
+    try:
+        return bool(DATE_RE.match(value)) and bool(datetime.date.fromisoformat(value))
+    except ValueError:
+        return False
+
+
+def _check_values(info, report):
+    """The values of author, dates and release; missing keys and wrong types are reported by check_keys."""
+    if isinstance(info.get("author"), str) and not info["author"].strip():
+        report("author: empty")
+    dates = {k: info[k] for k in ("date", "updated") if isinstance(info.get(k), str)}
+    for key, value in dates.items():
+        if not _is_date(value):
+            report("%s: not a date YYYY-MM-DD" % key)
+    if len(dates) == 2 and all(map(_is_date, dates.values())) and dates["updated"] < dates["date"]:
+        report("updated: before date")
+    if isinstance(info.get("min_version"), str) and not RELEASE_RE.fullmatch(info["min_version"]):
+        report("min_version: not a release number such as 1.0 or 1.0.2")
+
+
 def read(p, rel, diag, variant="python"):
     errors = diag.errors
     stem = p.stem
@@ -156,6 +191,7 @@ def read(p, rel, diag, variant="python"):
     prose.check_keys(info, META_KEYS, "metadata.quadriga_tutorial.", lambda msg: diag.error(rel, None, msg))
     if "level" in info and info["level"] not in LEVELS:  # a missing level is reported by check_keys
         diag.error(rel, None, "metadata.quadriga_tutorial.level: one of %s" % ", ".join(LEVELS))
+    _check_values(info, lambda msg: diag.error(rel, None, "metadata.quadriga_tutorial." + msg))
     kernel = meta.get("kernelspec", {}).get("language")
     if kernel not in KERNELS:
         diag.error(rel, None, "metadata.kernelspec.language: missing or not one of %s" % ", ".join(KERNELS))
@@ -167,7 +203,8 @@ def read(p, rel, diag, variant="python"):
         return None
     site = posixpath.join(FOLDER, VARIANTS[variant][1], stem)
     t = Tutorial(stem, rel, info["title"], info["summary"], info["level"], info["duration_min"], info["order"],
-                 info.get("series", ""), variant, [], {site + ".ipynb": raw}, variant, site)
+                 info.get("series", ""), variant, [], {site + ".ipynb": raw}, info["author"], info["date"],
+                 info.get("updated", ""), info["min_version"], variant, site)
     md_lines, offsets = [], []
     for n, c in enumerate(nb.get("cells", []), 1):
         lines = _text(c.get("source")).split("\n")
@@ -372,6 +409,7 @@ def twin(t, g):
     h2 = [(text, hid, None) for text, hid, _ in rows]
     out = render_md.twin_header(t.title, "%s/%s.html" % (config.SITE_BASE_URL, t.site), h2)
     out += ["", "[Download notebook .ipynb](%s.ipynb) · [Markdown .md](%s.md)" % (t.stem, t.stem)]
+    out += ["", t.byline]
     out += ["", variant_line(t, loc)]
     if g.numbered:
         n = [e.stem for e in g.tutorials].index(t.stem)
@@ -406,9 +444,10 @@ def index_twin(page, groups):
             heads = [dataclasses.replace(h, level=h.level + 1) for h in g.page.headings]
             body = render_md.twin_lines(g.page.body, loc, headings=heads)
             text += [""] + body if body else []
-        items = ["%s [%s](%s) · %s · %s · about %d min · %s · %s" % (
+        items = ["%s [%s](%s) · %s · %s · about %d min · Quadriga-Lib %s+ · %s · %s" % (
                      "%d." % n if g.numbered else "-", t.title, t.url("md", loc), VARIANTS[t.variant][0], t.level,
-                     t.duration, " ".join(render_md.twin_lines([t.summary], loc)), variant_line(t, loc))
+                     t.duration, t.min_version, " ".join(render_md.twin_lines([t.summary], loc)),
+                     variant_line(t, loc))
                  for n, t in enumerate(g.tutorials, 1)]
         text += [""] + items if items else []
     return "\n".join(text) + "\n"

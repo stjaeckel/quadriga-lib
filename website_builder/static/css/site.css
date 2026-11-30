@@ -352,6 +352,7 @@ math { font-family: "Latin Modern Math", "STIX Two Math", "Cambria Math", math; 
 .tut-part { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .tut-row .meta, .tut-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-xs); }
 .tut-meta .tut-part { margin-right: 6px; }
+.tut-by { font-size: var(--fs-xs); color: var(--muted); }
 /* tutorial page: the series in the sidebar, previous and next at the end */
 .idx-head { font-weight: 600; margin-bottom: var(--s2); }
 .idx-head a { padding: 5px 8px; display: block; text-decoration: none; color: var(--fg); }
