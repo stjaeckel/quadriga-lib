@@ -110,10 +110,11 @@ layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, cent
 
 ## Outputs:
 - **`layout`** — The layout dict, which all functions of this section take and return; `name` and `links` are empty.
-  Keys of `layout`, of the node dicts `layout["tx"]` and `layout["rx"]` and of `layout["links"]` (a key that is missing
-  or None in an input dict takes the value of an empty member, unknown keys are rejected). In the node dicts, per-node
-  keys have one entry per node and per-row keys one per row; the rows of node `i` are `offset[i]` to `offset[i + 1] - 1`
-  (the last node to the end); a key may be empty, with the meaning given:<br><br>
+  Keys of `layout`, of the node dicts `layout["tx"]` and `layout["rx"]` and of `layout["links"]` (a key that is
+  missing or None in an input dict takes the value of an empty member; unknown keys raise `ValueError` unless the key
+  `strict` is `False`). In the node dicts, per-node keys have one entry per node and per-row keys one per row; the
+  rows of node `i` are `offset[i]` to `offset[i + 1] - 1` (the last node to the end); a key may be empty, with the
+  meaning given:<br><br>
   | Key | Meaning | Type / Size |
   | --- | ------- | ----------- |
   | `name` | Name of the layout; not stored in the CSV files | str |
@@ -215,7 +216,7 @@ Write a layout to the Tx and Rx CSV files
 
 ## Usage:
 ```
-quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, compact )
+quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, compact, strict )
 ```
 
 ## Inputs:
@@ -223,6 +224,8 @@ quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, compact )
   paths are spelled differently)
 - **`layout`** — Layout dict, must be valid; keys in [[layout.csv_read]]
 - **`compact`** — `True`: cells that the reader fills in are left empty; `False`: every cell is written; default: `True`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Notes:
 - **Rules of the writer**: the columns written, the number format, the compact form, the names of the QDANT files and
@@ -238,10 +241,11 @@ MD!*/
 void layout_csv_write(const py::handle &fn_tx,
                       const py::handle &fn_rx,
                       const py::dict &layout,
-                      py::handle compact)
+                      py::handle compact,
+                      const py::handle &strict)
 {
     const std::string fn_tx_s = qd_python_path(fn_tx, "fn_tx");
     const std::string fn_rx_s = qd_python_path(fn_rx, "fn_rx");
-    const auto lay = qd_python_dict2layout(layout, true, "layout");
+    const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
     quadriga_lib::layout_csv_write(fn_tx_s, fn_rx_s, lay, qd_python_flag(compact, true, "compact"));
 }

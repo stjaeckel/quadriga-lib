@@ -127,7 +127,7 @@ Channel coefficients of one link at one frequency over one segment
 ```
 chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, link_gain_dB, *, mobility, \
     output, i_freq, tx_pos, rx_pos, tx_orientation, rx_orientation, kf_ratio, oxygen, \
-    use_absolute_delays, stack )
+    use_absolute_delays, stack, strict )
 ```
 
 ## Inputs:
@@ -149,6 +149,8 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
 - **`use_absolute_delays`** — Include the LOS delay in all delays (`"phase"`: of the ray-data positions); default:
   `False`
 - **`stack`** — Snapshot layout of `chan` as in [[hdf5_read_channel]]; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`chan`** — Channel dict, layout as documented in [[hdf5_read_channel]]: `center_freq` `(1,)`;
@@ -194,12 +196,13 @@ py::tuple gbsm_single_link_channel(const py::dict &tx_array,
                                    py::handle kf_ratio,
                                    py::handle oxygen,
                                    py::handle use_absolute_delays,
-                                   py::handle stack)
+                                   py::handle stack,
+                                   const py::handle &strict)
 {
     // Read inputs; the library validates the arrays
-    const auto tx_array_a = qd_python_dict2arrayant(tx_array, true);
-    const auto rx_array_a = qd_python_dict2arrayant(rx_array, true);
-    const auto rays_a = qd_python_dict2gbsm_rays(rays, "rays");
+    const auto tx_array_a = qd_python_dict2arrayant(tx_array, "tx_array", strict, true);
+    const auto rx_array_a = qd_python_dict2arrayant(rx_array, "rx_array", strict, true);
+    const auto rays_a = qd_python_dict2gbsm_rays(rays, "rays", strict);
     const auto link_gain_dB_a = qd_python_numpy2arma_Col<double>(link_gain_dB, true);
     const auto tx_pos_a = qd_python_numpy2arma_Mat<double>(tx_pos, true);
     const auto rx_pos_a = qd_python_numpy2arma_Mat<double>(rx_pos, true);

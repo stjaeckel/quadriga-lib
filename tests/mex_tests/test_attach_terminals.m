@@ -47,6 +47,14 @@ L3.pairing = [ 2; 1 ];                                                          
 assertEqual( quadriga_lib.attach_terminals( L3 ), node );
 assertEqual( L2.pairing, zeros( 0, 0, 'uint64' ) );
 
+%% Unknown fields in the nested rays
+rays_x = rays;
+rays_x{1}(1).foo = 1;
+assert_throws( @() quadriga_lib.attach_terminals( L2, 'rsrp', rays_x ), 'Unknown field ''foo'' in ''rays{1}''.' );
+rays_x{1}(1).strict = false;
+[ ~, ~, rsrp_x ] = quadriga_lib.attach_terminals( L2, 'rsrp', rays_x );
+assertElementsAlmostEqual( rsrp_x, rsrp, 'absolute', 1e-10 );
+
 %% Outputs: none and fewer
 quadriga_lib.attach_terminals( L2 );
 assertEqual( ans, node );

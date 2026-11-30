@@ -149,6 +149,10 @@ class test_case(unittest.TestCase):
         # irs_array_2 replaces the RX-facing IRS pattern (vertically polarized omni: scaling e_theta scales it)
         irs_2 = dict(self.irs, e_theta=0.5 * self.irs["e_theta"])
         npt.assert_allclose(self.call(irs_array_2=irs_2)[0], ref[0] * 0.5, atol=1e-14, rtol=0)
+        # Unknown keys of irs_array_2
+        with self.assertRaisesRegex(ValueError, "Unknown key 'foo' in 'irs_array_2'."):
+            self.call(irs_array_2=dict(irs_2, foo=1))
+        npt.assert_allclose(self.call(irs_array_2=dict(irs_2, foo=1), strict=False)[0], ref[0] * 0.5, atol=1e-14, rtol=0)
         # active_path overrides threshold_dB; bool, numeric and list input
         for mask in ([True, False, False, True], np.array([1.0, 0.0, 0.0, 2.0]), np.array([1, 0, 0, 1])):
             coeff, _, act = self.call(threshold_dB=100.0, active_path=mask)

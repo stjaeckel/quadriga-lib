@@ -201,6 +201,13 @@ class test_case(unittest.TestCase):
             f("3GPP-UT", 30, locations=[9])
         self.assertIn("Input 'locations' must have labels from 1 to 8.", str(ctx.exception))
 
+    def test_unknown_keys(self):
+        f, pat = quadriga_lib.arrayant.generate_antenna, quadriga_lib.arrayant.generate_antenna("omni", 30)
+        with self.assertRaisesRegex(ValueError, "Unknown key 'foo' in 'pattern'."):
+            f("3gpp", panel=2, pattern=dict(pat, foo=1))
+        out = f("3gpp", panel=2, pattern=dict(pat, foo=1), strict=False)
+        self.assertEqual(out["e_theta"].shape, f("3gpp", panel=2, pattern=pat)["e_theta"].shape)
+
 
 if __name__ == "__main__":
     unittest.main()

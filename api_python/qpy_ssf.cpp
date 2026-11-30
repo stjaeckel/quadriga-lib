@@ -217,10 +217,11 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
 
 ## Ray dict:
 One link at one drop. All keys are present on output (empty where empty). As input, missing optional keys are empty,
-other missing or unknown keys raise `ValueError`; integer keys accept any real dtype. The dict has scatterers when
-`fbs_pos` has `n_ray` columns (a dict with no rays counts as having them). Rays added from another source take tap
-indices the dict does not use; at most one LOS and one GR ray and one `method` for all rays. [[ssf_scatterers]]
-overwrites given scatterers, so solve rays without scatterers separately and concatenate the arrays.
+other missing keys and (unless the key `strict` is `False`) unknown keys raise `ValueError`; integer keys accept any
+real dtype. The dict has scatterers when `fbs_pos` has `n_ray` columns (a dict with no rays counts as having them).
+Rays added from another source take tap indices the dict does not use; at most one LOS and one GR ray and one `method`
+for all rays. [[ssf_scatterers]] overwrites given scatterers, so solve rays without scatterers separately and
+concatenate the arrays.
 
 | Key | Shape | Type | Meaning | Required |
 | --- | --- | --- | --- | --- |
@@ -392,7 +393,7 @@ Antenna-free paths of one link at one position
 ## Usage:
 ```
 path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type, ray_ind = \
-    quadriga_lib.gbsm.ssf_paths( rays, link_gain_dB, *, mobility, tx_pos, rx_pos, kf_ratio, oxygen )
+    quadriga_lib.gbsm.ssf_paths( rays, link_gain_dB, *, mobility, tx_pos, rx_pos, kf_ratio, oxygen, strict )
 ```
 
 ## Inputs:
@@ -403,6 +404,8 @@ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type,
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `None`: the positions of `rays`; `(3,)`; default: None
 - **`kf_ratio`** — KF(position) / KF(drop), >= 0, per frequency; `None`: 1; `(n_freq,)`; default: None
 - **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`path_gain`** — Path gains (linear); `(n_path, n_freq)`
@@ -425,9 +428,10 @@ py::tuple ssf_paths(const py::dict &rays,
                     py::handle tx_pos,
                     py::handle rx_pos,
                     py::handle kf_ratio,
-                    py::handle oxygen)
+                    py::handle oxygen,
+                    const py::handle &strict)
 {
-    const auto rays_a = qd_python_dict2gbsm_rays(rays, "rays");
+    const auto rays_a = qd_python_dict2gbsm_rays(rays, "rays", strict);
     const auto link_gain_dB_a = qd_python_numpy2arma_Col<double>(link_gain_dB, true);
     const auto tx_pos_a = qd_python_numpy2arma_Col<double>(tx_pos, true);
     const auto rx_pos_a = qd_python_numpy2arma_Col<double>(rx_pos, true);
@@ -478,12 +482,14 @@ First- and last-bounce scatterers of the rays of one link (two-bounce solver)
 
 ## Usage:
 ```
-rays_out, b_med, b_eff = quadriga_lib.gbsm.ssf_scatterers( rays, *, d_min )
+rays_out, b_med, b_eff = quadriga_lib.gbsm.ssf_scatterers( rays, *, d_min, strict )
 ```
 
 ## Inputs:
 - **`rays`** — Ray dict of one link, see [[ssf_rays]]
 - **`d_min`** — Minimum distance of the scatterers to both ends in m, finite and > 0; default: 2.0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`rays_out`** — Ray dict with `fbs_pos`, `lbs_pos` `(3, n_ray)` and `fallback` `(n_ray,)` (uint32)
@@ -495,10 +501,10 @@ rays_out, b_med, b_eff = quadriga_lib.gbsm.ssf_scatterers( rays, *, d_min )
 - [[gbsm.single_link_channel]] (reports `b_med`, `b_eff` and the displacement ratios)
 MD!*/
 
-py::tuple ssf_scatterers(const py::dict &rays, double d_min)
+py::tuple ssf_scatterers(const py::dict &rays, double d_min, const py::handle &strict)
 {
     // The input is viewed (read-only); the solver writes into three new arrays
-    auto rays_a = qd_python_dict2gbsm_rays(rays, "rays");
+    auto rays_a = qd_python_dict2gbsm_rays(rays, "rays", strict);
     const arma::uword n_ray = rays_a.n_ray(), n_freq = rays_a.n_freq(), n3 = 3, n2 = 2;
     auto fbs_pos_py = qd_python_init_output(n3, n_ray, &rays_a.fbs_pos);
     auto lbs_pos_py = qd_python_init_output(n3, n_ray, &rays_a.lbs_pos);

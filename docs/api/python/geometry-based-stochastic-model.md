@@ -485,7 +485,7 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#gbsm_single_link_channe
 ```python
 chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, link_gain_dB, *, mobility, \
     output, i_freq, tx_pos, rx_pos, tx_orientation, rx_orientation, kf_ratio, oxygen, \
-    use_absolute_delays, stack )
+    use_absolute_delays, stack, strict )
 ```
 
 ### Inputs:
@@ -507,6 +507,8 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
 - **`use_absolute_delays`** — Include the LOS delay in all delays (`"phase"`: of the ray-data positions); default:
   `False`
 - **`stack`** — Snapshot layout of `chan` as in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel); default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`chan`** — Channel dict, layout as documented in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel): `center_freq` `(1,)`;
@@ -966,7 +968,7 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#ssf_paths) · [MATLAB](
 ### Usage:
 ```python
 path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type, ray_ind = \
-    quadriga_lib.gbsm.ssf_paths( rays, link_gain_dB, *, mobility, tx_pos, rx_pos, kf_ratio, oxygen )
+    quadriga_lib.gbsm.ssf_paths( rays, link_gain_dB, *, mobility, tx_pos, rx_pos, kf_ratio, oxygen, strict )
 ```
 
 ### Inputs:
@@ -977,6 +979,8 @@ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type,
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `None`: the positions of `rays`; `(3,)`; default: None
 - **`kf_ratio`** — KF(position) / KF(drop), >= 0, per frequency; `None`: 1; `(n_freq,)`; default: None
 - **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`path_gain`** — Path gains (linear); `(n_path, n_freq)`
@@ -1037,10 +1041,11 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#ssf_rays) · [MATLAB](.
 
 ### Ray dict:
 One link at one drop. All keys are present on output (empty where empty). As input, missing optional keys are empty,
-other missing or unknown keys raise `ValueError`; integer keys accept any real dtype. The dict has scatterers when
-`fbs_pos` has `n_ray` columns (a dict with no rays counts as having them). Rays added from another source take tap
-indices the dict does not use; at most one LOS and one GR ray and one `method` for all rays. [ssf_scatterers](#ssf_scatterers)
-overwrites given scatterers, so solve rays without scatterers separately and concatenate the arrays.
+other missing keys and (unless the key `strict` is `False`) unknown keys raise `ValueError`; integer keys accept any
+real dtype. The dict has scatterers when `fbs_pos` has `n_ray` columns (a dict with no rays counts as having them).
+Rays added from another source take tap indices the dict does not use; at most one LOS and one GR ray and one `method`
+for all rays. [ssf_scatterers](#ssf_scatterers) overwrites given scatterers, so solve rays without scatterers separately and
+concatenate the arrays.
 
 | Key | Shape | Type | Meaning | Required |
 | --- | --- | --- | --- | --- |
@@ -1125,12 +1130,14 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#ssf_scatterers) · [MAT
 
 ### Usage:
 ```python
-rays_out, b_med, b_eff = quadriga_lib.gbsm.ssf_scatterers( rays, *, d_min )
+rays_out, b_med, b_eff = quadriga_lib.gbsm.ssf_scatterers( rays, *, d_min, strict )
 ```
 
 ### Inputs:
 - **`rays`** — Ray dict of one link, see [ssf_rays](#ssf_rays)
 - **`d_min`** — Minimum distance of the scatterers to both ends in m, finite and > 0; default: 2.0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`rays_out`** — Ray dict with `fbs_pos`, `lbs_pos` `(3, n_ray)` and `fallback` `(n_ray,)` (uint32)

@@ -24,6 +24,13 @@
 #include <thread>
 #include <vector>
 
+// Keys of the arrayant and channel dicts (Python), fields of the structs (MEX); arrayants in output order
+inline const std::vector<std::string> qd_arrayant_keys = {
+    "e_theta", "e_phi", "azimuth_grid", "elevation_grid", "element_pos", "port_weights", "center_freq", "name"};
+inline const std::vector<std::string> qd_channel_keys = {
+    "name", "initial_position", "tx_pos", "rx_pos", "tx_orientation", "rx_orientation", "center_freq", "coeff", "delay",
+    "path_gain", "path_length", "polmat", "path_angles", "fbs_pos", "lbs_pos", "n_interact", "interact_coord"};
+
 // Defaults of the optional arrayant fields after reading a MATLAB struct or Python dict: an empty 'element_pos' becomes
 // zeros [3, n_elements], empty port weights identity [n_elements, n_elements]; given members stay unchanged. The library treats empty members
 // the same way, so this changes only the arrays that the wrappers return.

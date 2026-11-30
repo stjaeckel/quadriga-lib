@@ -18,12 +18,14 @@ void quadriga_lib_arrayant(py::module_ &m)
           py::arg("arrayant"),
           py::kw_only(),
           py::arg("i_element") = py::none(),
-          py::arg("threshold_dB") = 3.0);
+          py::arg("threshold_dB") = 3.0,
+          py::arg("strict") = py::none());
 
     m.def("calc_directivity", &calc_directivity,
           py::arg("arrayant"),
           py::kw_only(),
-          py::arg("i_element") = py::none());
+          py::arg("i_element") = py::none(),
+          py::arg("strict") = py::none());
 
     m.def("apply_port_weights", &apply_port_weights,
           py::arg("arrayant"),
@@ -32,16 +34,21 @@ void quadriga_lib_arrayant(py::module_ &m)
           py::arg("azimuth_grid") = py::none(),
           py::arg("elevation_grid") = py::none(),
           py::arg("propagation_speed") = 299792458.0,
-          py::arg("center_ports") = false);
+          py::arg("center_ports") = false,
+          py::arg("strict") = py::none());
 
     m.def("join_arrays", &join_arrays,
           py::arg("arrayant1"),
-          py::arg("arrayant2"));
+          py::arg("arrayant2"),
+          py::kw_only(),
+          py::arg("strict") = py::none());
 
     m.def("copy_element", &copy_element,
           py::arg("arrayant"),
           py::arg("i_source").none(false),
-          py::arg("i_target").none(false));
+          py::arg("i_target").none(false),
+          py::kw_only(),
+          py::arg("strict") = py::none());
 
     m.def("export_pattern_obj", &export_pattern_obj,
           py::arg("fn"),
@@ -52,7 +59,8 @@ void quadriga_lib_arrayant(py::module_ &m)
           py::arg("object_radius") = 1.0,
           py::arg("icosphere_n_div") = 4,
           py::arg("i_element") = py::none(),
-          py::arg("i_freq") = 0);
+          py::arg("i_freq") = 0,
+          py::arg("strict") = py::none());
 
     m.def("generate_antenna", &generate_antenna,
           py::arg("type"),
@@ -70,7 +78,8 @@ void quadriga_lib_arrayant(py::module_ &m)
           py::arg("locations") = py::none(),
           py::arg("pattern") = py::none(),
           py::arg("separate_beams") = false,
-          py::arg("apply_weights") = false);
+          py::arg("apply_weights") = false,
+          py::arg("strict") = py::none());
 
     m.def("generate_speaker", &generate_speaker,
           py::arg("driver_type") = "piston",
@@ -102,7 +111,8 @@ void quadriga_lib_arrayant(py::module_ &m)
           py::arg("dist") = false,
           py::arg("local_angles") = false,
           py::arg("fast_access") = false,
-          py::arg("use_kernel") = 0);
+          py::arg("use_kernel") = 0,
+          py::arg("strict") = py::none());
 
     m.def("qdant_read", &qdant_read, py::arg("fn"), py::arg("ids") = py::none());
 
@@ -111,12 +121,14 @@ void quadriga_lib_arrayant(py::module_ &m)
           py::arg("arrayant"),
           py::arg("id") = 0,
           py::kw_only(),
-          py::arg("layout") = py::none());
+          py::arg("layout") = py::none(),
+          py::arg("strict") = py::none());
 
     m.def("rotate_pattern", &rotate_pattern,
           py::arg("arrayant"),
           py::arg("orientation").none(false),
           py::kw_only(),
           py::arg("usage") = 0,
-          py::arg("i_element") = py::none());
+          py::arg("i_element") = py::none(),
+          py::arg("strict") = py::none());
 }

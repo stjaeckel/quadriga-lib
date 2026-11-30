@@ -298,7 +298,7 @@ Also in: [C++](../cpp/channel-data-and-processing.md#crossfade_segments) · [MAT
 
 ### Usage:
 ```python
-channel = quadriga_lib.channel.crossfade_segments( segments, *, n_overlap, output, par, stack )
+channel = quadriga_lib.channel.crossfade_segments( segments, *, n_overlap, output, par, stack, strict )
 ```
 
 ### Inputs:
@@ -314,6 +314,8 @@ channel = quadriga_lib.channel.crossfade_segments( segments, *, n_overlap, outpu
   `cluster` (uint32, one value per path, see Notes); a list that is given must have one of these keys (other keys are
   ignored); `None` = all paths NLOS, each its own cluster; default: None
 - **`stack`** — Snapshot layout of the channel as in [hdf5_read_channel](#hdf5_read_channel); default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `segments`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ### Outputs:
 - **`channel`** — The joined channel, dict, keys in [hdf5_read_channel](#hdf5_read_channel)
@@ -369,7 +371,7 @@ Also in: [C++](../cpp/channel-data-and-processing.md#export_channel_obj) · [MAT
 ### Usage:
 ```python
 quadriga_lib.channel.export_channel_obj( fn, chan, *, max_paths, gain_max_dB, gain_min_dB, colormap, \
-    i_snap, radius_max, radius_min, n_edges )
+    i_snap, radius_max, radius_min, n_edges, strict )
 ```
 
 ### Inputs:
@@ -388,6 +390,8 @@ quadriga_lib.channel.export_channel_obj( fn, chan, *, max_paths, gain_max_dB, ga
 - **`radius_min`** — Smallest tube radius in m, >= 0; at most `radius_max` (a larger value is reduced to it);
   default: 0.01
 - **`n_edges`** — Vertices of the tube cross-section, >= 3; default: 5
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ---
 <a id="freq_response"></a>
@@ -702,7 +706,7 @@ Also in: [C++](../cpp/channel-data-and-processing.md#hdf5_write_channel) · [MAT
 
 ### Usage:
 ```python
-code = quadriga_lib.channel.hdf5_write_channel( fn, chan, par, ix, iy, iz, iw )
+code = quadriga_lib.channel.hdf5_write_channel( fn, chan, par, ix, iy, iz, iw, *, strict )
 ```
 
 ### Inputs:
@@ -716,6 +720,8 @@ code = quadriga_lib.channel.hdf5_write_channel( fn, chan, par, ix, iy, iz, iw )
 - **`ix`** — Slot index along x, 0-based; int or `n_chan` entries; default: `None` (`0 ... n_chan - 1`)
 - **`iy`**, **`iz`**, **`iw`** — Slot indices along y, z and w, 0-based; int or `n_chan` entries; default:
   `None` (0)
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `chan`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ### Output:
 - **`code`** — `0` if the slot was empty, `1` if its data was replaced; int64; `(n_chan,)`

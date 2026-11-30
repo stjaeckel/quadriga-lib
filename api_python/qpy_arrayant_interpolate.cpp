@@ -22,7 +22,7 @@ Interpolate the polarimetric field pattern of an antenna array at given azimuth 
 ```
 # Single-frequency mode
 V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, *, i_element, orientation, \
-    element_pos, use_kernel )
+    element_pos, use_kernel, strict )
 
 # Single-frequency mode with the projected distance and the local angles
 V, H, dist, azimuth_loc, elevation_loc, gamma = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, \
@@ -58,6 +58,8 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
   `False`
 - **`use_kernel`** — Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2 (raises if unavailable or if the pattern has more than
   $2^{31} - 1$ samples); other values raise; `int`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`V`** — e-theta (vertical) field, complex; `(n_out, n_ang)`, multi-frequency mode `(n_out, n_ang, n_freq)`
@@ -103,11 +105,12 @@ py::tuple interpolate_pattern(const py::dict &arrayant,
                               py::handle dist,
                               py::handle local_angles,
                               py::handle fast_access,
-                              int use_kernel)
+                              int use_kernel,
+                              const py::handle &strict)
 {
     const bool want_dist = qd_python_flag(dist, false, "dist");
     const bool want_local_angles = qd_python_flag(local_angles, false, "local_angles");
-    const bool strict = qd_python_flag(fast_access, false, "fast_access");
+    const bool no_copy = qd_python_flag(fast_access, false, "fast_access");
 
     const auto azimuth_a = qd_python_numpy2arma_Mat(azimuth, true);
     const auto elevation_a = qd_python_numpy2arma_Mat(elevation, true);
@@ -117,7 +120,7 @@ py::tuple interpolate_pattern(const py::dict &arrayant,
     const auto freq_new_a = qd_python_numpy2arma_Col<double>(freq_new, true);
 
 
-    const auto ant = qd_python_dict2arrayant_multi(arrayant, true, strict);
+    const auto ant = qd_python_dict2arrayant_multi(arrayant, "arrayant", strict, true, no_copy);
     const arma::uword n_out = i_element_a.is_empty() ? ant[0].n_elements() : i_element_a.n_elem;
     const arma::uword n_ang = azimuth_a.n_cols;
 

@@ -81,11 +81,11 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#apply_port_weights) �
 # Single frequency
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant )
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid, \
-    elevation_grid )
+    elevation_grid, strict )
 
 # Multiple frequencies (freq_new as a 1D array, or a frequency-dependent input antenna)
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid, \
-    elevation_grid )
+    elevation_grid, strict )
 
 # Acoustic array (speed of sound)
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, propagation_speed=343.0 )
@@ -107,6 +107,8 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, center_ports=
   $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
   zero weights stays at the origin. A plane-wave channel is unchanged, and the slower phase over angle makes
   interpolation of coupled sub-arrays more accurate; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Output:
 - **`arrayant_out`** — Arrayant dict with `n_ports` elements, each holding the pattern of that port; `name` is kept,
@@ -138,7 +140,7 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#calc_beamwidth) · [M
 ### Usage:
 ```python
 beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg = \
-    quadriga_lib.arrayant.calc_beamwidth( arrayant, *, i_element, threshold_dB )
+    quadriga_lib.arrayant.calc_beamwidth( arrayant, *, i_element, threshold_dB, strict )
 ```
 
 ### Inputs:
@@ -147,6 +149,8 @@ beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg = \
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements)
 - **`threshold_dB`** — Threshold below the peak in dB, positive and finite; 3 dB is the half-power beamwidth;
   loudspeakers state the coverage angle between the -6 dB points, use 6; default: 3.0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`beamwidth_az_deg`** — Azimuth beamwidth in degrees; `(n_out,)`, 4D input `(n_out, n_freq)`
@@ -181,13 +185,15 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#calc_directivity) · 
 
 ### Usage:
 ```python
-directivity_dBi = quadriga_lib.arrayant.calc_directivity( arrayant, *, i_element )
+directivity_dBi = quadriga_lib.arrayant.calc_directivity( arrayant, *, i_element, strict )
 ```
 
 ### Inputs:
 - **`arrayant`** — Arrayant dict ([generate_antenna](#generate_antenna)); 4D pattern arrays hold a multi-frequency array; only the
   pattern arrays and the grids are needed
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements)
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Output:
 - **`directivity_dBi`** — Directivity in dBi; `(n_out,)`, 4D input `(n_out, n_freq)`
@@ -214,6 +220,8 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#copy_element) · [MAT
 
 ### Usage:
 ```python
+arrayant_out = quadriga_lib.arrayant.copy_element( arrayant, i_source, i_target, *, strict )
+
 # Copy element 0 to position 1
 arrayant_out = quadriga_lib.arrayant.copy_element( arrayant, 0, 1 )
 
@@ -231,6 +239,8 @@ arrayant_out = quadriga_lib.arrayant.copy_element( arrayant, [0, 1], [2, 3] )
   pairwise copies from `i_source[k]` to `i_target[k]`
 - **`i_target`** — Destination indices, 0-based, not empty; int, or list or array `(n_copy,)`; a single `i_source` is
   copied to each of them, several need the same length
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Output:
 - **`arrayant_out`** — Arrayant dict with the copies, in the form of `arrayant` (3D or 4D)
@@ -255,7 +265,7 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#export_pattern_obj) �
 ### Usage:
 ```python
 quadriga_lib.arrayant.export_pattern_obj( fn, arrayant, *, directivity_range_dB, colormap, object_radius, \
-    icosphere_n_div, i_element, i_freq )
+    icosphere_n_div, i_element, i_freq, strict )
 ```
 
 ### Inputs:
@@ -272,6 +282,8 @@ quadriga_lib.arrayant.export_pattern_obj( fn, arrayant, *, directivity_range_dB,
   faces; default: 4
 - **`i_element`** — Element indices to export, 0-based; list or array of int; default: `None` (all elements)
 - **`i_freq`** — Frequency entry of a 4D input to export, 0-based, below `n_freq`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### See also:
 - [calc_directivity](#calc_directivity), [calc_beamwidth](#calc_beamwidth) (the same pattern as numbers)
@@ -292,7 +304,7 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#generate_antenna) · 
   ports per panel and polarization
 - Tuple inputs may be partial: entries left off at the end or set to NaN (0 in `panel`, `pol`, `ports`) take their
   default, e.g. `panel=[4, 8]` is one panel of 4 rows and 8 columns
-- An input that the selected type does not take raises an error
+- An input that the selected type does not take raises an error (except `strict`)
 
 ### Usage:
 ```python
@@ -304,13 +316,13 @@ ant = quadriga_lib.arrayant.generate_antenna( 'custom', res, *, center_freq, ele
 
 # Uniform linear array (omni element) and TR 38.901 panel array
 ant = quadriga_lib.arrayant.generate_antenna( 'ula', res, *, center_freq, panel, spacing, pol, ports, steer, \
-    pattern, apply_weights )
+    pattern, apply_weights, strict )
 ant = quadriga_lib.arrayant.generate_antenna( '3GPP', res, *, center_freq, element, panel, spacing, pol, ports, \
-    steer, pattern, apply_weights )
+    steer, pattern, apply_weights, strict )
 
 # Handheld UT and CPE
 ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, element, pol, device_size, \
-    locations, pattern )
+    locations, pattern, strict )
 
 # Multi-beam panel array
 ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, element, panel, spacing, pol, \
@@ -374,6 +386,8 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
   element of the type)
 - **`separate_beams`** — If `True`, one port per beam (weights ignored); default: `False`
 - **`apply_weights`** — If `True`, combine each port into one pattern at its sub-array center; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `pattern`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ### Output:
 - **`ant`** — Arrayant dict; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·Mg·Ng` ports (`ula`, `3GPP`); with
@@ -519,7 +533,7 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#interpolate_pattern) 
 ```python
 # Single-frequency mode
 V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, *, i_element, orientation, \
-    element_pos, use_kernel )
+    element_pos, use_kernel, strict )
 
 # Single-frequency mode with the projected distance and the local angles
 V, H, dist, azimuth_loc, elevation_loc, gamma = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, \
@@ -555,6 +569,8 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
   `False`
 - **`use_kernel`** — Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2 (raises if unavailable or if the pattern has more than
   $2^{31} - 1$ samples); other values raise; `int`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`V`** — e-theta (vertical) field, complex; `(n_out, n_ang)`, multi-frequency mode `(n_out, n_ang, n_freq)`
@@ -606,7 +622,7 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#join_arrays) · [MATL
 
 ### Usage:
 ```python
-arrayant_out = quadriga_lib.arrayant.join_arrays( arrayant1, arrayant2 )
+arrayant_out = quadriga_lib.arrayant.join_arrays( arrayant1, arrayant2, *, strict )
 ```
 
 ### Inputs:
@@ -614,6 +630,8 @@ arrayant_out = quadriga_lib.arrayant.join_arrays( arrayant1, arrayant2 )
   elements come first in the output
 - **`arrayant2`** — Second array with the same sampling grids; 4D input needs as many frequency entries as the first and
   matching `center_freq` values at each index
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Output:
 - **`arrayant_out`** — New arrayant dict with `n_elem1 + n_elem2` elements and `n_ports1 + n_ports2` ports, in the form
@@ -685,7 +703,7 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#qdant_write) · [MATL
 ```python
 # Single-frequency write
 id_in_file = quadriga_lib.arrayant.qdant_write( fn, arrayant )
-id_in_file = quadriga_lib.arrayant.qdant_write( fn, arrayant, id, *, layout )
+id_in_file = quadriga_lib.arrayant.qdant_write( fn, arrayant, id, *, layout, strict )
 
 # Frequency-dependent write (4D patterns) — all entries written sequentially
 quadriga_lib.arrayant.qdant_write( fn, arrayant )
@@ -701,6 +719,8 @@ quadriga_lib.arrayant.qdant_write( fn, arrayant )
 - **`layout`** — Integer matrix of entry IDs that arranges the file; every value must be an ID in the file (0 is not
   accepted); ignored for 4D input; default: `None`, which replaces the layout in the file by a `(1, n)` row of all IDs
   in file order, so a custom layout must be passed again with every write that should keep it
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Output:
 - **`id_in_file`** — ID assigned to the written antenna within the file; 0 for 4D input
@@ -735,7 +755,7 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#rotate_pattern) · [M
 
 ### Usage:
 ```python
-arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, usage, i_element )
+arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, usage, i_element, strict )
 ```
 
 ### Inputs:
@@ -755,6 +775,8 @@ arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, u
    | 3    | Yes     | Yes          | No              |
    | 4    | Yes     | No           | No              |
 - **`i_element`** — Element indices to rotate, 0-based, no duplicates; default: `None` (all elements)
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Output:
 - **`arrayant_out`** — Rotated arrayant dict, in the form of `arrayant` (3D or 4D)

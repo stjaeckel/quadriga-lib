@@ -179,7 +179,7 @@ Drop UTs into the cells of the Tx nodes of a layout
 ## Usage:
 ```
 layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut, indoor, options, per_cell, \
-    seed )
+    seed, strict )
 ```
 
 ## Inputs:
@@ -190,6 +190,8 @@ layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut,
 - **`ut`**, **`indoor`**, **`options`**, **`per_cell`** — As in [[generate_layout]]; an entry or option that no family
   of the sites uses raises an error; defaults: None, None, None, True
 - **`seed`** — Seed >= 0; -1 = `layout_in["seed"]` if it is set, else the system random device; default: -1
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ## Outputs:
 - **`layout_out`** — The layout with the Rx nodes replaced by the dropped UTs
@@ -223,9 +225,10 @@ py::dict drop_terminals(const py::dict &layout_in,
                         py::handle indoor,
                         py::handle options,
                         py::handle per_cell,
-                        long long seed)
+                        long long seed,
+                        const py::handle &strict)
 {
-    auto lay = qd_python_dict2layout(layout_in, false, "layout_in");
+    auto lay = qd_python_dict2layout(layout_in, false, "layout_in", strict);
     const auto bounds_a = qd_python_numpy2arma_Col<double>(bounds, true);
     const auto ut_a = qd_python_numpy2arma_Col<double>(ut, true);
     const auto indoor_a = qd_python_numpy2arma_Col<double>(indoor, true);

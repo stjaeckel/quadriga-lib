@@ -14,6 +14,7 @@ lang: en-US
 - Array inputs take numpy arrays in any memory order; lists, scalars and other numeric dtypes are converted (copied). Index and count arrays accept integer values of any numeric dtype (`1.0` is accepted); a negative, fractional or non-finite entry raises `ValueError`. A scalar count takes a Python `int`; other values raise `TypeError`. Outputs are numpy arrays: float64 for real values, complex128 for complex values; integer outputs have the dtype stated at the output.
 - Complex data: complex values are complex arrays; `polmat` keeps the real interleaved `(8, n)` form of C++; complex outputs are always complex arrays (`x.real` and `x.imag` give the parts without a copy). Each function states its form.
 - Data structures (antenna arrays, channels, scenario parameters, ray data) are dicts; the function that defines one lists its keys. Each call builds a new arrayant from an arrayant dict, so its data is checked in full on every call.
+- Unknown keys in the dicts of arrayants, channels, rays and layouts (with their nodes and links) raise `ValueError`, so that a misspelled key is not ignored. To keep own entries in a dict, set its key `strict` to `False`: unknown keys of this dict are then ignored (missing or `None` means `True`); each nested dict has its own `strict`. The argument `strict` of a function (`True` or `False`) replaces the keys for all dicts of the call, nested ones included; `None` uses the keys. Returned dicts contain neither `strict` nor own entries. Other dicts (e.g. `par`, `scenpar`, `options`) follow the rules of their function and have no `strict`.
 - Arguments have the names and defaults of the C++ function. Optional arguments follow a `*` in the Usage line and are passed by keyword, e.g. `stack=True`; a few optional inputs that a call almost always needs, such as the slot indices of the HDF5 functions, come before the `*` and can also be passed by position. The Usage line shows the order of the positional arguments.
 - Optional inputs state their default and can be omitted; an optional array can also be passed as `None`. Flags (bool options) take a `bool` or `numpy.bool_`; `None` selects the default, any other type raises `TypeError`. File names take a `str`, `bytes` or path-like object (e.g. `pathlib.Path`). Several outputs are returned as a tuple in the order of the Usage line.
 - Errors: invalid inputs (shape/domain, an index outside the layout of a file) raise `ValueError`, a problem with a file's access or content (missing, unreadable, truncated, malformed, unsupported) `RuntimeError`, an index out of range of an input array `IndexError`; a call that does not match the signature (missing required argument, unknown keyword, `None` for a required array, a value of the wrong type) raises `TypeError`. Messages name the argument.
@@ -200,11 +201,11 @@ Also in: [C++](quadriga_lib_api_cpp.md#apply_port_weights) · [MATLAB](quadriga_
 # Single frequency
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant )
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid, \
-    elevation_grid )
+    elevation_grid, strict )
 
 # Multiple frequencies (freq_new as a 1D array, or a frequency-dependent input antenna)
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid, \
-    elevation_grid )
+    elevation_grid, strict )
 
 # Acoustic array (speed of sound)
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, propagation_speed=343.0 )
@@ -226,6 +227,8 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, center_ports=
   $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
   zero weights stays at the origin. A plane-wave channel is unchanged, and the slower phase over angle makes
   interpolation of coupled sub-arrays more accurate; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Output:
 - **`arrayant_out`** — Arrayant dict with `n_ports` elements, each holding the pattern of that port; `name` is kept,
@@ -257,7 +260,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#calc_beamwidth) · [MATLAB](quadriga_lib_
 ### Usage:
 ```python
 beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg = \
-    quadriga_lib.arrayant.calc_beamwidth( arrayant, *, i_element, threshold_dB )
+    quadriga_lib.arrayant.calc_beamwidth( arrayant, *, i_element, threshold_dB, strict )
 ```
 
 ### Inputs:
@@ -266,6 +269,8 @@ beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg = \
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements)
 - **`threshold_dB`** — Threshold below the peak in dB, positive and finite; 3 dB is the half-power beamwidth;
   loudspeakers state the coverage angle between the -6 dB points, use 6; default: 3.0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`beamwidth_az_deg`** — Azimuth beamwidth in degrees; `(n_out,)`, 4D input `(n_out, n_freq)`
@@ -300,13 +305,15 @@ Also in: [C++](quadriga_lib_api_cpp.md#calc_directivity) · [MATLAB](quadriga_li
 
 ### Usage:
 ```python
-directivity_dBi = quadriga_lib.arrayant.calc_directivity( arrayant, *, i_element )
+directivity_dBi = quadriga_lib.arrayant.calc_directivity( arrayant, *, i_element, strict )
 ```
 
 ### Inputs:
 - **`arrayant`** — Arrayant dict ([generate_antenna](#generate_antenna)); 4D pattern arrays hold a multi-frequency array; only the
   pattern arrays and the grids are needed
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements)
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Output:
 - **`directivity_dBi`** — Directivity in dBi; `(n_out,)`, 4D input `(n_out, n_freq)`
@@ -333,6 +340,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#copy_element) · [MATLAB](quadriga_lib_ap
 
 ### Usage:
 ```python
+arrayant_out = quadriga_lib.arrayant.copy_element( arrayant, i_source, i_target, *, strict )
+
 # Copy element 0 to position 1
 arrayant_out = quadriga_lib.arrayant.copy_element( arrayant, 0, 1 )
 
@@ -350,6 +359,8 @@ arrayant_out = quadriga_lib.arrayant.copy_element( arrayant, [0, 1], [2, 3] )
   pairwise copies from `i_source[k]` to `i_target[k]`
 - **`i_target`** — Destination indices, 0-based, not empty; int, or list or array `(n_copy,)`; a single `i_source` is
   copied to each of them, several need the same length
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Output:
 - **`arrayant_out`** — Arrayant dict with the copies, in the form of `arrayant` (3D or 4D)
@@ -374,7 +385,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#export_pattern_obj) · [MATLAB](quadriga_
 ### Usage:
 ```python
 quadriga_lib.arrayant.export_pattern_obj( fn, arrayant, *, directivity_range_dB, colormap, object_radius, \
-    icosphere_n_div, i_element, i_freq )
+    icosphere_n_div, i_element, i_freq, strict )
 ```
 
 ### Inputs:
@@ -391,6 +402,8 @@ quadriga_lib.arrayant.export_pattern_obj( fn, arrayant, *, directivity_range_dB,
   faces; default: 4
 - **`i_element`** — Element indices to export, 0-based; list or array of int; default: `None` (all elements)
 - **`i_freq`** — Frequency entry of a 4D input to export, 0-based, below `n_freq`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### See also:
 - [calc_directivity](#calc_directivity), [calc_beamwidth](#calc_beamwidth) (the same pattern as numbers)
@@ -411,7 +424,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#generate_antenna) · [MATLAB](quadriga_li
   ports per panel and polarization
 - Tuple inputs may be partial: entries left off at the end or set to NaN (0 in `panel`, `pol`, `ports`) take their
   default, e.g. `panel=[4, 8]` is one panel of 4 rows and 8 columns
-- An input that the selected type does not take raises an error
+- An input that the selected type does not take raises an error (except `strict`)
 
 ### Usage:
 ```python
@@ -423,13 +436,13 @@ ant = quadriga_lib.arrayant.generate_antenna( 'custom', res, *, center_freq, ele
 
 # Uniform linear array (omni element) and TR 38.901 panel array
 ant = quadriga_lib.arrayant.generate_antenna( 'ula', res, *, center_freq, panel, spacing, pol, ports, steer, \
-    pattern, apply_weights )
+    pattern, apply_weights, strict )
 ant = quadriga_lib.arrayant.generate_antenna( '3GPP', res, *, center_freq, element, panel, spacing, pol, ports, \
-    steer, pattern, apply_weights )
+    steer, pattern, apply_weights, strict )
 
 # Handheld UT and CPE
 ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, element, pol, device_size, \
-    locations, pattern )
+    locations, pattern, strict )
 
 # Multi-beam panel array
 ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, element, panel, spacing, pol, \
@@ -493,6 +506,8 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
   element of the type)
 - **`separate_beams`** — If `True`, one port per beam (weights ignored); default: `False`
 - **`apply_weights`** — If `True`, combine each port into one pattern at its sub-array center; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `pattern`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ### Output:
 - **`ant`** — Arrayant dict; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·Mg·Ng` ports (`ula`, `3GPP`); with
@@ -638,7 +653,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#interpolate_pattern) · [MATLAB](quadriga
 ```python
 # Single-frequency mode
 V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, *, i_element, orientation, \
-    element_pos, use_kernel )
+    element_pos, use_kernel, strict )
 
 # Single-frequency mode with the projected distance and the local angles
 V, H, dist, azimuth_loc, elevation_loc, gamma = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, \
@@ -674,6 +689,8 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
   `False`
 - **`use_kernel`** — Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2 (raises if unavailable or if the pattern has more than
   $2^{31} - 1$ samples); other values raise; `int`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`V`** — e-theta (vertical) field, complex; `(n_out, n_ang)`, multi-frequency mode `(n_out, n_ang, n_freq)`
@@ -725,7 +742,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#join_arrays) · [MATLAB](quadriga_lib_api
 
 ### Usage:
 ```python
-arrayant_out = quadriga_lib.arrayant.join_arrays( arrayant1, arrayant2 )
+arrayant_out = quadriga_lib.arrayant.join_arrays( arrayant1, arrayant2, *, strict )
 ```
 
 ### Inputs:
@@ -733,6 +750,8 @@ arrayant_out = quadriga_lib.arrayant.join_arrays( arrayant1, arrayant2 )
   elements come first in the output
 - **`arrayant2`** — Second array with the same sampling grids; 4D input needs as many frequency entries as the first and
   matching `center_freq` values at each index
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Output:
 - **`arrayant_out`** — New arrayant dict with `n_elem1 + n_elem2` elements and `n_ports1 + n_ports2` ports, in the form
@@ -804,7 +823,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#qdant_write) · [MATLAB](quadriga_lib_api
 ```python
 # Single-frequency write
 id_in_file = quadriga_lib.arrayant.qdant_write( fn, arrayant )
-id_in_file = quadriga_lib.arrayant.qdant_write( fn, arrayant, id, *, layout )
+id_in_file = quadriga_lib.arrayant.qdant_write( fn, arrayant, id, *, layout, strict )
 
 # Frequency-dependent write (4D patterns) — all entries written sequentially
 quadriga_lib.arrayant.qdant_write( fn, arrayant )
@@ -820,6 +839,8 @@ quadriga_lib.arrayant.qdant_write( fn, arrayant )
 - **`layout`** — Integer matrix of entry IDs that arranges the file; every value must be an ID in the file (0 is not
   accepted); ignored for 4D input; default: `None`, which replaces the layout in the file by a `(1, n)` row of all IDs
   in file order, so a custom layout must be passed again with every write that should keep it
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Output:
 - **`id_in_file`** — ID assigned to the written antenna within the file; 0 for 4D input
@@ -854,7 +875,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#rotate_pattern) · [MATLAB](quadriga_lib_
 
 ### Usage:
 ```python
-arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, usage, i_element )
+arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, usage, i_element, strict )
 ```
 
 ### Inputs:
@@ -874,6 +895,8 @@ arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, u
    | 3    | Yes     | Yes          | No              |
    | 4    | Yes     | No           | No              |
 - **`i_element`** — Element indices to rotate, 0-based, no duplicates; default: `None` (all elements)
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Output:
 - **`arrayant_out`** — Rotated arrayant dict, in the form of `arrayant` (3D or 4D)
@@ -1163,7 +1186,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#crossfade_segments) · [MATLAB](quadriga_
 
 ### Usage:
 ```python
-channel = quadriga_lib.channel.crossfade_segments( segments, *, n_overlap, output, par, stack )
+channel = quadriga_lib.channel.crossfade_segments( segments, *, n_overlap, output, par, stack, strict )
 ```
 
 ### Inputs:
@@ -1179,6 +1202,8 @@ channel = quadriga_lib.channel.crossfade_segments( segments, *, n_overlap, outpu
   `cluster` (uint32, one value per path, see Notes); a list that is given must have one of these keys (other keys are
   ignored); `None` = all paths NLOS, each its own cluster; default: None
 - **`stack`** — Snapshot layout of the channel as in [hdf5_read_channel](#hdf5_read_channel); default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `segments`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ### Outputs:
 - **`channel`** — The joined channel, dict, keys in [hdf5_read_channel](#hdf5_read_channel)
@@ -1234,7 +1259,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#export_channel_obj) · [MATLAB](quadriga_
 ### Usage:
 ```python
 quadriga_lib.channel.export_channel_obj( fn, chan, *, max_paths, gain_max_dB, gain_min_dB, colormap, \
-    i_snap, radius_max, radius_min, n_edges )
+    i_snap, radius_max, radius_min, n_edges, strict )
 ```
 
 ### Inputs:
@@ -1253,6 +1278,8 @@ quadriga_lib.channel.export_channel_obj( fn, chan, *, max_paths, gain_max_dB, ga
 - **`radius_min`** — Smallest tube radius in m, >= 0; at most `radius_max` (a larger value is reduced to it);
   default: 0.01
 - **`n_edges`** — Vertices of the tube cross-section, >= 3; default: 5
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ---
 <a id="freq_response"></a>
@@ -1567,7 +1594,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#hdf5_write_channel) · [MATLAB](quadriga_
 
 ### Usage:
 ```python
-code = quadriga_lib.channel.hdf5_write_channel( fn, chan, par, ix, iy, iz, iw )
+code = quadriga_lib.channel.hdf5_write_channel( fn, chan, par, ix, iy, iz, iw, *, strict )
 ```
 
 ### Inputs:
@@ -1581,6 +1608,8 @@ code = quadriga_lib.channel.hdf5_write_channel( fn, chan, par, ix, iy, iz, iw )
 - **`ix`** — Slot index along x, 0-based; int or `n_chan` entries; default: `None` (`0 ... n_chan - 1`)
 - **`iy`**, **`iz`**, **`iw`** — Slot indices along y, z and w, 0-based; int or `n_chan` entries; default:
   `None` (0)
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `chan`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ### Output:
 - **`code`** — `0` if the slot was empty, `1` if its data was replaced; int64; `(n_chan,)`
@@ -1880,7 +1909,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_ieee_indoor) · [MATLAB](qua
 chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, center_freq, *, \
     tap_spacing, n_users, observation_time, update_interval, speed_station_kmh, speed_env_kmh, \
     dist, n_floors, uplink, offset_angles_deg, n_subpath, doppler_effect, seed, \
-    kf, xpr_nlos, sf_std_los_dB, sf_std_nlos_dB, dist_breakpoint, n_walls, wall_loss_dB, stack )
+    kf, xpr_nlos, sf_std_los_dB, sf_std_nlos_dB, dist_breakpoint, n_walls, wall_loss_dB, stack, strict )
 ```
 
 ### Inputs:
@@ -1915,6 +1944,8 @@ chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, cent
   (0)
 - **`wall_loss_dB`** — Loss of one wall in dB, finite; TGax: 5 or 7; default: 5.0
 - **`stack`** — Snapshot layout of the channels as in [hdf5_read_channel](#hdf5_read_channel); default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Output:
 - **`chan`** — Channels, list of `n_users` dicts, keys in [hdf5_read_channel](#hdf5_read_channel): `name` (`"user_<i>"`), `center_freq`,
@@ -1989,7 +2020,7 @@ coeff, delay, active_path_out = quadriga_lib.channel.irs( tx_array, rx_array, ir
     tx_pos, tx_orientation, rx_pos, rx_orientation, irs_pos, irs_orientation, \
     fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, polmat_1, \
     fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, polmat_2, center_freq, \
-    *, i_irs, threshold_dB, use_absolute_delays, angles, irs_array_2, active_path, use_kernel )
+    *, i_irs, threshold_dB, use_absolute_delays, angles, irs_array_2, active_path, use_kernel, strict )
 
 # Departure and arrival angles as well
 coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..., angles=True )
@@ -2023,6 +2054,8 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
 - **`active_path`** — Path pairs to keep, replacing `threshold_dB`; bool or numeric (nonzero = keep);
   `(n_path_1 * n_path_2,)`; default: `None` (`threshold_dB`)
 - **`use_kernel`** — Kernel of both segments, as in [channel.spherical](#channel.spherical); `int`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_path_irs)` with the number of kept path pairs `n_path_irs`
@@ -2061,7 +2094,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_multifreq) · [MATLAB](quadr
 ```python
 coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_orientation, rx_pos, \
     rx_orientation, fbs_pos, lbs_pos, path_gain, path_length, polmat, freq, freq_new, *, \
-    use_absolute_delays, add_fake_los_path, propagation_speed, use_kernel )
+    use_absolute_delays, add_fake_los_path, propagation_speed, use_kernel, strict )
 ```
 
 ### Inputs:
@@ -2084,6 +2117,8 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
 - **`propagation_speed`** — Wave speed in m/s, > 0; default: 299792458.0
 - **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
   (single-precision arithmetic; raises if unavailable); `int`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_out, n_freq_new)`, `n_out = n_path`, or `n_path + 1` with
@@ -2134,7 +2169,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_planar) · [MATLAB](quadriga
 ```python
 coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_pos, tx_orientation, rx_pos, \
     rx_orientation, aod, eod, aoa, eoa, path_gain, path_length, polmat, center_freq, *, \
-    use_absolute_delays, add_fake_los_path, use_kernel, i_freq )
+    use_absolute_delays, add_fake_los_path, use_kernel, i_freq, strict )
 ```
 
 ### Inputs:
@@ -2161,6 +2196,8 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
 - **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
   (single-precision arithmetic; raises if unavailable); `int`; default: 0
 - **`i_freq`** — 0-based frequency index into `path_gain`, `polmat` and `center_freq`, below `n_freq`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_out)` with `n_out = n_path`, or `n_path + 1` with
@@ -2217,7 +2254,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_spherical) · [MATLAB](quadr
 ```python
 coeff, delay = quadriga_lib.channel.spherical( tx_array, rx_array, tx_pos, tx_orientation, rx_pos, \
     rx_orientation, fbs_pos, lbs_pos, path_gain, path_length, polmat, center_freq, *, \
-    use_absolute_delays, add_fake_los_path, angles, use_kernel, i_freq )
+    use_absolute_delays, add_fake_los_path, angles, use_kernel, i_freq, strict )
 
 # Departure and arrival angles as well
 coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=True )
@@ -2248,6 +2285,8 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
 - **`use_kernel`** — Kernel of the antenna interpolation and of the coefficient computation: 0 = auto (GENERIC in this
   version), 1 = GENERIC, 2 = AVX2 (single-precision arithmetic; raises if unavailable); `int`; default: 0
 - **`i_freq`** — 0-based frequency index into `path_gain`, `polmat` and `center_freq`, below `n_freq`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_out)` with `n_out = n_path`, or `n_path + 1` with
@@ -2304,7 +2343,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_tr38901) · [MATLAB](quadrig
 ```python
 chan, gain_dB, layout, index = quadriga_lib.channel.tr38901( bs_array, ut_array, scenario, center_freq, *, n_ut, \
     seed, spacing, grid, area, bs, ut, indoor, time_grid, los, output, attach, links, link_gain, uplink, \
-    o2i_low, config_dirs, stack )
+    o2i_low, config_dirs, stack, strict )
 ```
 
 ### Inputs:
@@ -2351,6 +2390,8 @@ Simulation settings:
   nan = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF; default: nan
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: None
 - **`stack`** — Snapshot layout of the channels as in [hdf5_read_channel](#hdf5_read_channel); default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`chan`** — Channels as channel dicts, keys in [hdf5_read_channel](#hdf5_read_channel); what taps and rays hold: [gbsm.single_link_channel](#gbsm.single_link_channel)
@@ -2881,7 +2922,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#gbsm_single_link_channel) · [MATLAB](qua
 ```python
 chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, link_gain_dB, *, mobility, \
     output, i_freq, tx_pos, rx_pos, tx_orientation, rx_orientation, kf_ratio, oxygen, \
-    use_absolute_delays, stack )
+    use_absolute_delays, stack, strict )
 ```
 
 ### Inputs:
@@ -2903,6 +2944,8 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
 - **`use_absolute_delays`** — Include the LOS delay in all delays (`"phase"`: of the ray-data positions); default:
   `False`
 - **`stack`** — Snapshot layout of `chan` as in [hdf5_read_channel](#hdf5_read_channel); default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`chan`** — Channel dict, layout as documented in [hdf5_read_channel](#hdf5_read_channel): `center_freq` `(1,)`;
@@ -3362,7 +3405,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#ssf_paths) · [MATLAB](quadriga_lib_api_m
 ### Usage:
 ```python
 path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type, ray_ind = \
-    quadriga_lib.gbsm.ssf_paths( rays, link_gain_dB, *, mobility, tx_pos, rx_pos, kf_ratio, oxygen )
+    quadriga_lib.gbsm.ssf_paths( rays, link_gain_dB, *, mobility, tx_pos, rx_pos, kf_ratio, oxygen, strict )
 ```
 
 ### Inputs:
@@ -3373,6 +3416,8 @@ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type,
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `None`: the positions of `rays`; `(3,)`; default: None
 - **`kf_ratio`** — KF(position) / KF(drop), >= 0, per frequency; `None`: 1; `(n_freq,)`; default: None
 - **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`path_gain`** — Path gains (linear); `(n_path, n_freq)`
@@ -3433,10 +3478,11 @@ Also in: [C++](quadriga_lib_api_cpp.md#ssf_rays) · [MATLAB](quadriga_lib_api_me
 
 ### Ray dict:
 One link at one drop. All keys are present on output (empty where empty). As input, missing optional keys are empty,
-other missing or unknown keys raise `ValueError`; integer keys accept any real dtype. The dict has scatterers when
-`fbs_pos` has `n_ray` columns (a dict with no rays counts as having them). Rays added from another source take tap
-indices the dict does not use; at most one LOS and one GR ray and one `method` for all rays. [ssf_scatterers](#ssf_scatterers)
-overwrites given scatterers, so solve rays without scatterers separately and concatenate the arrays.
+other missing keys and (unless the key `strict` is `False`) unknown keys raise `ValueError`; integer keys accept any
+real dtype. The dict has scatterers when `fbs_pos` has `n_ray` columns (a dict with no rays counts as having them).
+Rays added from another source take tap indices the dict does not use; at most one LOS and one GR ray and one `method`
+for all rays. [ssf_scatterers](#ssf_scatterers) overwrites given scatterers, so solve rays without scatterers separately and
+concatenate the arrays.
 
 | Key | Shape | Type | Meaning | Required |
 | --- | --- | --- | --- | --- |
@@ -3521,12 +3567,14 @@ Also in: [C++](quadriga_lib_api_cpp.md#ssf_scatterers) · [MATLAB](quadriga_lib_
 
 ### Usage:
 ```python
-rays_out, b_med, b_eff = quadriga_lib.gbsm.ssf_scatterers( rays, *, d_min )
+rays_out, b_med, b_eff = quadriga_lib.gbsm.ssf_scatterers( rays, *, d_min, strict )
 ```
 
 ### Inputs:
 - **`rays`** — Ray dict of one link, see [ssf_rays](#ssf_rays)
 - **`d_min`** — Minimum distance of the scatterers to both ends in m, finite and > 0; default: 2.0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`rays_out`** — Ray dict with `fbs_pos`, `lbs_pos` `(3, n_ray)` and `fallback` `(n_ray,)` (uint32)
@@ -3901,7 +3949,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#attach_terminals) · [MATLAB](quadriga_li
 
 ### Usage:
 ```python
-node, site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, rays, i_freq, tx_port )
+node, site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, rays, i_freq, tx_port, strict )
 ```
 
 ### Inputs:
@@ -3912,6 +3960,8 @@ node, site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, ray
   `N` ray dicts (a ray dict alone for a link with one), `N = 1` or `n_freq`; default: None
 - **`i_freq`** — Frequency index into `layout["center_freq"]`, 0-based; default: 0
 - **`tx_port`** — Port of the Tx antennas, 0-based; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`node`** — Serving Tx node per terminal, 0-based; int64; `(n_rx_terminal,)`
@@ -3956,7 +4006,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#drop_terminals) · [MATLAB](quadriga_lib_
 ### Usage:
 ```python
 layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut, indoor, options, per_cell, \
-    seed )
+    seed, strict )
 ```
 
 ### Inputs:
@@ -3967,6 +4017,8 @@ layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut,
 - **`ut`**, **`indoor`**, **`options`**, **`per_cell`** — As in [generate_layout](#generate_layout); an entry or option that no family
   of the sites uses raises an error; defaults: None, None, None, True
 - **`seed`** — Seed >= 0; -1 = `layout_in["seed"]` if it is set, else the system random device; default: -1
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ### Outputs:
 - **`layout_out`** — The layout with the Rx nodes replaced by the dropped UTs
@@ -4008,13 +4060,15 @@ Also in: [C++](quadriga_lib_api_cpp.md#layout) · [MATLAB](quadriga_lib_api_mex.
 
 ### Usage:
 ```python
-layout_out = quadriga_lib.layout.eval_antennas( layout_in, *, center_freq )
+layout_out = quadriga_lib.layout.eval_antennas( layout_in, *, center_freq, strict )
 ```
 
 ### Inputs:
 - **`layout_in`** — Layout dict, keys in [layout.csv_read](#layout.csv_read)
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `None` = keep
   `layout_in["center_freq"]`; `(n_freq,)`; default: None
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`layout_out`** — The layout with evaluated `antenna`
@@ -4053,7 +4107,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#export_rays_qrt) · [MATLAB](quadriga_lib
 
 ### Usage:
 ```python
-shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays )
+shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays, strict )
 ```
 
 ### Inputs:
@@ -4064,6 +4118,8 @@ shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays )
 - **`rays`** — Rays of all links from [generate_rays](#generate_rays), possibly edited, one object with all frequencies per link;
   `None` = generated for batches of sites with up to 256 links, which bounds the memory; list of `n_link` lists of one
   ray dict (or the ray dicts alone); default: None
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`shift`** — Shift of the local coordinates in x and y in [m]; `(2,)`
@@ -4238,7 +4294,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#generate_rays) · [MATLAB](quadriga_lib_a
 
 ### Usage:
 ```python
-rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers )
+rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers, strict )
 ```
 
 ### Inputs:
@@ -4247,6 +4303,8 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers )
 - **`i_link`** — Propagation links, 0-based, without repetition; `None` = all (none for links without entries); default:
   None; `(n_out,)`
 - **`scatterers`** — Solve the first- and last-bounce scatterers, needed for the mobility `"drift"`; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`rays`** — Rays per link and frequency, a list of `n_out` lists of `N` ray dicts with the keys of [ssf_rays](#ssf_rays),
@@ -4291,7 +4349,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#generate_track) · [MATLAB](quadriga_lib_
 ### Usage:
 ```python
 nodes_out = quadriga_lib.layout.generate_track( nodes_in, i_node, type, *, length, speed, direction, spacing, \
-    options, seed, name, start )
+    options, seed, name, start, strict )
 ```
 
 ### Inputs:
@@ -4320,6 +4378,8 @@ nodes_out = quadriga_lib.layout.generate_track( nodes_in, i_node, type, *, lengt
 - **`name`** — Name of the new node (empty `i_node` only), str; `""` = the next free name; default: `""`
 - **`start`** — First position `[x, y, z]` of the new node in [m] (empty `i_node` only); `(3,)`; `None` = the origin;
   default: `None`
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `nodes_in`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ### Outputs:
 - **`nodes_out`** — The nodes with the generated rows; dict
@@ -4382,7 +4442,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_from_rays) · [MATLAB](quadr
 ### Usage:
 ```python
 channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i_link, times, output, mobility, oxygen, \
-    use_absolute_delays, overlap, link_gain, stack )
+    use_absolute_delays, overlap, link_gain, stack, strict )
 ```
 
 ### Inputs:
@@ -4403,6 +4463,8 @@ channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i
 - **`link_gain`** — `False`: the link gain is left out (0 dB), so the coefficients have no path loss, O2I loss and
   shadow fading; the K-factor ratio stays; default: `True`
 - **`stack`** — Snapshot layout of the channels as in [hdf5_read_channel](#hdf5_read_channel); default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`channels`** — Channels; list of channel dicts, keys in [hdf5_read_channel](#hdf5_read_channel)
@@ -4455,7 +4517,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_layout) · [MATLAB](quadriga
 ### Usage:
 ```python
 channels, index = quadriga_lib.layout.get_channels_layout( layout, *, times, output, method, mobility, overlap, \
-    seed, config_dirs, link_gain, stack )
+    seed, config_dirs, link_gain, stack, strict )
 ```
 
 ### Inputs:
@@ -4473,6 +4535,8 @@ channels, index = quadriga_lib.layout.get_channels_layout( layout, *, times, out
   str; default: None
 - **`link_gain`** — `False`: without the link gain, as in [get_channels_from_rays](#get_channels_from_rays); default: `True`
 - **`stack`** — Snapshot layout of the channels as in [hdf5_read_channel](#hdf5_read_channel); default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; list of channel dicts, keys in
@@ -4514,7 +4578,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#init_link_states) · [MATLAB](quadriga_li
 ### Usage:
 ```python
 layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low, pol_variability, anchor_freq, \
-    sos_preset, seed, config_dirs )
+    sos_preset, seed, config_dirs, strict )
 ```
 
 ### Inputs:
@@ -4530,6 +4594,8 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
 - **`seed`** — Master seed, >= -1; -1 = `layout_in["seed"]`, if that is -1 one draw of the system random device. The
   seed used is written to `layout_out["seed"]`; default: -1
 - **`config_dirs`** — Folders of user conf files, searched before the shipped folder; str or list of str; default: None
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`layout_out`** — The layout with `links` and `seed` set; the rest is unchanged
@@ -4610,10 +4676,11 @@ layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, cent
 
 ### Outputs:
 - **`layout`** — The layout dict, which all functions of this section take and return; `name` and `links` are empty.
-  Keys of `layout`, of the node dicts `layout["tx"]` and `layout["rx"]` and of `layout["links"]` (a key that is missing
-  or None in an input dict takes the value of an empty member, unknown keys are rejected). In the node dicts, per-node
-  keys have one entry per node and per-row keys one per row; the rows of node `i` are `offset[i]` to `offset[i + 1] - 1`
-  (the last node to the end); a key may be empty, with the meaning given:
+  Keys of `layout`, of the node dicts `layout["tx"]` and `layout["rx"]` and of `layout["links"]` (a key that is
+  missing or None in an input dict takes the value of an empty member; unknown keys raise `ValueError` unless the key
+  `strict` is `False`). In the node dicts, per-node keys have one entry per node and per-row keys one per row; the
+  rows of node `i` are `offset[i]` to `offset[i + 1] - 1` (the last node to the end); a key may be empty, with the
+  meaning given:
   | Key | Meaning | Type / Size |
   | --- | ------- | ----------- |
   | `name` | Name of the layout; not stored in the CSV files | str |
@@ -4703,7 +4770,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#layout_csv_write) · [MATLAB](quadriga_li
 
 ### Usage:
 ```python
-quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, compact )
+quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, compact, strict )
 ```
 
 ### Inputs:
@@ -4711,6 +4778,8 @@ quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, compact )
   paths are spelled differently)
 - **`layout`** — Layout dict, must be valid; keys in [layout.csv_read](#layout.csv_read)
 - **`compact`** — `True`: cells that the reader fills in are left empty; `False`: every cell is written; default: `True`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Notes:
 - **Rules of the writer**: the columns written, the number format, the compact form, the names of the QDANT files and
@@ -4737,7 +4806,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#sample_track) · [MATLAB](quadriga_lib_ap
 
 ### Usage:
 ```python
-pos, orientation, i_row = quadriga_lib.layout.sample_track( nodes, i_node, times )
+pos, orientation, i_row = quadriga_lib.layout.sample_track( nodes, i_node, times, *, strict )
 ```
 
 ### Inputs:
@@ -4745,6 +4814,8 @@ pos, orientation, i_row = quadriga_lib.layout.sample_track( nodes, i_node, times
   [layout.csv_read](#layout.csv_read)
 - **`i_node`** — Node index, 0-based; int
 - **`times`** — Snapshot times in [s], finite; `(n_snap,)`; empty = one snapshot per row
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`pos`** — Positions in [m]; `(3, n_snap)`
@@ -4800,7 +4871,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#set_antenna) · [MATLAB](quadriga_lib_api
 
 ### Usage:
 ```python
-layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_node, center_freq, evaluate )
+layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_node, center_freq, evaluate, strict )
 ```
 
 ### Inputs:
@@ -4825,6 +4896,8 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_no
   layout, which the nodes take from the given entries; default: NaN
 - **`evaluate`** — `True`: generate all antennas of the layout that are not evaluated yet; `False`: none, the nodes of
   new antennas use the generic antenna until [eval_antennas](#eval_antennas) is called; default: `True`
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ### Outputs:
 - **`layout_out`** — The layout with the new antenna lists and `i_antenna`
@@ -4878,7 +4951,7 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#set_antenna_array) · Not in: C++
 
 ### Usage:
 ```python
-layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, rx, i_node, center_freq )
+layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, rx, i_node, center_freq, strict )
 ```
 
 ### Inputs:
@@ -4889,6 +4962,8 @@ layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, rx, i_n
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by `rx`, 0-based; int or `(n,)`; `None`: all of them;
   default: `None`
 - **`center_freq`** — Band in [Hz], positive; NaN: one antenna for all bands; default: NaN
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`layout_out`** — The layout with the new antenna lists and `i_antenna`
@@ -4927,7 +5002,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#set_orientation) · [MATLAB](quadriga_lib
 
 ### Usage:
 ```python
-nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_node, force )
+nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_node, force, strict )
 ```
 
 ### Inputs:
@@ -4937,6 +5012,8 @@ nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_nod
 - **`i_node`** — Node indices, 0-based; int or `(n,)`; `None` = all nodes; default: None
 - **`force`** — `False`: orientation from the motion of tracks, plus `orientation` as offset; `True`: `orientation` on
   all rows; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`nodes_out`** — The nodes with the new orientations; dict

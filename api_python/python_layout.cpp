@@ -33,7 +33,8 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("fn_rx"),
           py::arg("layout"),
           py::kw_only(),
-          py::arg("compact") = true);
+          py::arg("compact") = true,
+          py::arg("strict") = py::none());
 
     m.def("generate_layout", &generate_layout,
           py::arg("type"),
@@ -59,7 +60,8 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("indoor") = py::none(),
           py::arg("options") = py::none(),
           py::arg("per_cell") = true,
-          py::arg("seed") = -1);
+          py::arg("seed") = -1,
+          py::arg("strict") = py::none());
 
     m.def("generate_track", &generate_track,
           py::arg("nodes_in"),
@@ -73,19 +75,23 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("options") = py::none(),
           py::arg("seed") = -1,
           py::arg("name") = "",
-          py::arg("start") = py::none());
+          py::arg("start") = py::none(),
+          py::arg("strict") = py::none());
 
     m.def("sample_track", &sample_track,
           py::arg("nodes"),
           py::arg("i_node"),
-          py::arg("times").none(false));
+          py::arg("times").none(false),
+          py::kw_only(),
+          py::arg("strict") = py::none());
 
     m.def("set_orientation", &set_orientation,
           py::arg("nodes_in"),
           py::kw_only(),
           py::arg("orientation") = py::none(),
           py::arg("i_node") = py::none(),
-          py::arg("force") = false);
+          py::arg("force") = false,
+          py::arg("strict") = py::none());
 
     m.def("set_antenna", &set_antenna,
           py::arg("layout_in"),
@@ -95,7 +101,8 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("rx") = false,
           py::arg("i_node") = py::none(),
           py::arg("center_freq") = nan,
-          py::arg("evaluate") = true);
+          py::arg("evaluate") = true,
+          py::arg("strict") = py::none());
 
     m.def("set_antenna_array", &set_antenna_array,
           py::arg("layout_in"),
@@ -103,12 +110,14 @@ void quadriga_lib_layout(py::module_ &m)
           py::kw_only(),
           py::arg("rx") = false,
           py::arg("i_node") = py::none(),
-          py::arg("center_freq") = nan);
+          py::arg("center_freq") = nan,
+          py::arg("strict") = py::none());
 
     m.def("eval_antennas", &eval_antennas,
           py::arg("layout_in"),
           py::kw_only(),
-          py::arg("center_freq") = py::none());
+          py::arg("center_freq") = py::none(),
+          py::arg("strict") = py::none());
 
     m.def("get_channels_layout", &get_channels_layout,
           py::arg("layout"),
@@ -121,7 +130,8 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("seed") = -1,
           py::arg("config_dirs") = py::none(),
           py::arg("link_gain") = true,
-          py::arg("stack") = false);
+          py::arg("stack") = false,
+          py::arg("strict") = py::none());
 
     m.def("init_link_states", &init_link_states,
           py::arg("layout_in"),
@@ -132,13 +142,15 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("anchor_freq") = 2.0e9,
           py::arg("sos_preset") = "",
           py::arg("seed") = -1,
-          py::arg("config_dirs") = py::none());
+          py::arg("config_dirs") = py::none(),
+          py::arg("strict") = py::none());
 
     m.def("generate_rays", &generate_rays,
           py::arg("layout"),
           py::kw_only(),
           py::arg("i_link") = py::none(),
-          py::arg("scatterers") = false);
+          py::arg("scatterers") = false,
+          py::arg("strict") = py::none());
 
     m.def("get_channels_from_rays", &get_channels_from_rays,
           py::arg("layout"),
@@ -152,7 +164,8 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("use_absolute_delays") = false,
           py::arg("overlap") = 0.5,
           py::arg("link_gain") = true,
-          py::arg("stack") = false);
+          py::arg("stack") = false,
+          py::arg("strict") = py::none());
 
     m.def("attach_terminals", &attach_terminals,
           py::arg("layout"),
@@ -160,11 +173,13 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("rule") = "large_scale",
           py::arg("rays") = py::none(),
           py::arg("i_freq") = 0,
-          py::arg("tx_port") = 0);
+          py::arg("tx_port") = 0,
+          py::arg("strict") = py::none());
 
     m.def("export_rays_qrt", &export_rays_qrt,
           py::arg("fn"),
           py::arg("layout"),
           py::kw_only(),
-          py::arg("rays") = py::none());
+          py::arg("rays") = py::none(),
+          py::arg("strict") = py::none());
 }

@@ -122,7 +122,7 @@ Write arrayant data to a QDANT (XML) file
 ```
 # Single-frequency write
 id_in_file = quadriga_lib.arrayant.qdant_write( fn, arrayant )
-id_in_file = quadriga_lib.arrayant.qdant_write( fn, arrayant, id, *, layout )
+id_in_file = quadriga_lib.arrayant.qdant_write( fn, arrayant, id, *, layout, strict )
 
 # Frequency-dependent write (4D patterns) — all entries written sequentially
 quadriga_lib.arrayant.qdant_write( fn, arrayant )
@@ -138,6 +138,8 @@ quadriga_lib.arrayant.qdant_write( fn, arrayant )
 - **`layout`** — Integer matrix of entry IDs that arranges the file; every value must be an ID in the file (0 is not
   accepted); ignored for 4D input; default: `None`, which replaces the layout in the file by a `(1, n)` row of all IDs
   in file order, so a custom layout must be passed again with every write that should keep it
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Output:
 - **`id_in_file`** — ID assigned to the written antenna within the file; 0 for 4D input
@@ -162,11 +164,12 @@ MD!*/
 py::ssize_t qdant_write(const py::handle &fn,
                         const py::dict &arrayant,
                         unsigned id,
-                        py::handle layout)
+                        py::handle layout,
+                        const py::handle &strict)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
 
-    auto ant_vec = qd_python_dict2arrayant_multi(arrayant, true, false, true);
+    auto ant_vec = qd_python_dict2arrayant_multi(arrayant, "arrayant", strict, true, false, true);
 
     if (ant_vec.empty())
         throw std::invalid_argument("Input 'arrayant' does not contain any antenna data.");
@@ -195,7 +198,7 @@ Export antenna pattern geometry to a Wavefront OBJ file for 3D visualization
 ## Usage:
 ```
 quadriga_lib.arrayant.export_pattern_obj( fn, arrayant, *, directivity_range_dB, colormap, object_radius, \
-    icosphere_n_div, i_element, i_freq )
+    icosphere_n_div, i_element, i_freq, strict )
 ```
 
 ## Inputs:
@@ -212,6 +215,8 @@ quadriga_lib.arrayant.export_pattern_obj( fn, arrayant, *, directivity_range_dB,
   faces; default: 4
 - **`i_element`** — Element indices to export, 0-based; list or array of int; default: `None` (all elements)
 - **`i_freq`** — Frequency entry of a 4D input to export, 0-based, below `n_freq`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## See also:
 - [[calc_directivity]], [[calc_beamwidth]] (the same pattern as numbers)
@@ -225,14 +230,15 @@ void export_pattern_obj(const py::handle &fn,
                               double object_radius,
                               arma::uword icosphere_n_div,
                               py::handle i_element,
-                              arma::uword i_freq)
+                              arma::uword i_freq,
+                              const py::handle &strict)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
 
     // Element indices (0-based); empty uvec = export all elements
     const arma::uvec i_element_a = qd_python_numpy2arma_Col<arma::uword>(i_element, true, false, "i_element");
 
-    const auto ant = qd_python_dict2arrayant_multi(arrayant, true, false, true, false);
+    const auto ant = qd_python_dict2arrayant_multi(arrayant, "arrayant", strict, true, false, true, false);
 
     if (i_freq >= ant.size())
         throw std::invalid_argument("Input 'i_freq' is out of range.");

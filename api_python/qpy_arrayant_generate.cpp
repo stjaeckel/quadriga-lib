@@ -20,7 +20,7 @@ Generate an antenna array of a given type
   ports per panel and polarization
 - Tuple inputs may be partial: entries left off at the end or set to NaN (0 in `panel`, `pol`, `ports`) take their
   default, e.g. `panel=[4, 8]` is one panel of 4 rows and 8 columns
-- An input that the selected type does not take raises an error
+- An input that the selected type does not take raises an error (except `strict`)
 
 ## Usage:
 ```
@@ -32,13 +32,13 @@ ant = quadriga_lib.arrayant.generate_antenna( 'custom', res, *, center_freq, ele
 
 # Uniform linear array (omni element) and TR 38.901 panel array
 ant = quadriga_lib.arrayant.generate_antenna( 'ula', res, *, center_freq, panel, spacing, pol, ports, steer, \
-    pattern, apply_weights )
+    pattern, apply_weights, strict )
 ant = quadriga_lib.arrayant.generate_antenna( '3GPP', res, *, center_freq, element, panel, spacing, pol, ports, \
-    steer, pattern, apply_weights )
+    steer, pattern, apply_weights, strict )
 
 # Handheld UT and CPE
 ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, element, pol, device_size, \
-    locations, pattern )
+    locations, pattern, strict )
 
 # Multi-beam panel array
 ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, element, panel, spacing, pol, \
@@ -102,6 +102,8 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
   element of the type)
 - **`separate_beams`** — If `True`, one port per beam (weights ignored); default: `False`
 - **`apply_weights`** — If `True`, combine each port into one pattern at its sub-array center; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `pattern`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ## Output:
 - **`ant`** — Arrayant dict; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·Mg·Ng` ports (`ula`, `3GPP`); with
@@ -166,7 +168,8 @@ py::dict generate_antenna(const std::string &type,
                           const py::handle &locations,
                           const py::handle &pattern,
                           const py::handle &separate_beams,
-                          const py::handle &apply_weights)
+                          const py::handle &apply_weights,
+                          const py::handle &strict)
 {
     // None is an empty container (not given); the C++ function fills the defaults per type
     const auto panel_a = qd_python_numpy2arma_Col<arma::uword>(panel, true, false, "panel");
@@ -193,7 +196,7 @@ py::dict generate_antenna(const std::string &type,
             throw py::type_error("Input 'pattern' must be a dict or None.");
         const auto pattern_d = py::reinterpret_borrow<py::dict>(pattern);
         if (!pattern_d.empty()) // An empty dict is no pattern, as [] in MATLAB
-            pattern_a = qd_python_dict2arrayant(pattern_d, true); // Validated by the C++ function
+            pattern_a = qd_python_dict2arrayant(pattern_d, "pattern", strict, true); // Validated by the C++ function
     }
 
     const bool separate_beams_b = qd_python_flag(separate_beams, false, "separate_beams");

@@ -37,6 +37,16 @@ assertEqual( quadriga_lib.interpolate_pattern( ant, az, el, [] ), V );
 assertEqual( quadriga_lib.interpolate_pattern( ant, az, el, [2; 1; 2] ), V_e );        % Column vector
 assertEqual( quadriga_lib.interpolate_pattern( ant, az, el, uint32([2, 1, 2]) ), V_e ); % Integer class
 
+%% Unknown fields are ignored with strict = false, the known ones are still read; not in the output
+ant_x = ant; ant_x.element_pos = [ 0.1, -0.2; 0, 0; 0, 0 ];
+[ ~, ~, dist_x ] = quadriga_lib.interpolate_pattern( ant_x, az, el );
+assertTrue( max( abs( dist_x(:) ) ) > 0.05 );
+ant_x.note = 'x'; ant_x.strict = false;
+[ ~, ~, dist_n ] = quadriga_lib.interpolate_pattern( ant_x, az, el );
+assertElementsAlmostEqual( dist_n, dist_x, 'absolute', 1e-14 );
+ant_o = quadriga_lib.copy_element( ant_x, 1, 2 );
+assertFalse( isfield( ant_o, 'note' ) || isfield( ant_o, 'strict' ) );
+
 %% Optional inputs: orientation (heading -pi/8 adds pi/8 to the local azimuth)
 [ V_o, ~, ~, az_o ] = quadriga_lib.interpolate_pattern( ant, az, el, [], [0; 0; -pi/8] );
 assertElementsAlmostEqual( az_o, [ az; az ] + pi/8, 'absolute', 1e-14 );
@@ -128,6 +138,14 @@ assert_throws( @() quadriga_lib.interpolate_pattern( ant_m([]), az, el ), 'Input
 assert_throws( @() quadriga_lib.interpolate_pattern( 1, az, el ), 'Input ''arrayant'' must be a struct.' );
 ant_bad = ant_m; ant_bad(2).azimuth_grid = 'abc';                          % names the struct array element
 assert_throws( @() quadriga_lib.interpolate_pattern( ant_bad, az, el ), 'Input ''arrayant(2).azimuth_grid'' has an unsupported data type.' );
+ant_bad = ant; ant_bad.element_position = [ 0.1, -0.2; 0, 0; 0, 0 ];
+assert_throws( @() quadriga_lib.interpolate_pattern( ant_bad, az, el ), 'Unknown field ''element_position'' in ''arrayant''.' );
+ant_bad = ant_m; ant_bad(1).foo = 1; ant_bad(2).strict = false;            % strict(1) = []: the first element decides
+assert_throws( @() quadriga_lib.interpolate_pattern( ant_bad, az, el ), 'Unknown field ''foo'' in ''arrayant''.' );
+ant_bad(1).strict = false; ant_bad(2).strict = [];
+quadriga_lib.interpolate_pattern( ant_bad, az, el );
+ant_bad(1).strict = 'no';
+assert_throws( @() quadriga_lib.interpolate_pattern( ant_bad, az, el ), 'arrayant.strict' );
 assert_throws( @() quadriga_lib.interpolate_pattern( ant, [], [] ), 'Input ''azimuth'' must have 1 or n_out rows.' ); % C++
 assert_throws( @() quadriga_lib.interpolate_pattern( ant, az, el(1:2) ), ...
     'Input ''elevation'' must have the same size as ''azimuth''.' );                   % C++

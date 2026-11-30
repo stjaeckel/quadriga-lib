@@ -134,6 +134,18 @@ class test_case(unittest.TestCase):
             Lu[part] = dict(Lr[part], foo=1)
             with self.assertRaisesRegex(ValueError, "Unknown key 'foo' in 'layout_in.%s'." % part):
                 quadriga_lib.layout.eval_antennas(Lu)
+            with self.assertRaisesRegex(ValueError, "Unknown key 'foo' in 'layout_in.%s'." % part):
+                quadriga_lib.layout.eval_antennas(dict(Lu, strict=False))  # 'strict' does not cover the nested dicts
+            Lu[part]["strict"] = False
+            self.assertEqual(set(quadriga_lib.layout.eval_antennas(Lu)[part]), set(Lr[part]))
+        Lu = dict(Lr, foo=1, antenna=[[dict(b, foo=1) for b in a] for a in Lr["antenna"]])
+        with self.assertRaisesRegex(ValueError, r"Unknown key 'foo' in 'layout_in.antenna\[0\]\[0\]'."):
+            quadriga_lib.layout.eval_antennas(dict(Lu, strict=False))
+        Lu["tx"] = dict(Lr["tx"], foo=1, strict=True)
+        Lu = quadriga_lib.layout.eval_antennas(Lu, strict=False)  # the argument covers the nested dicts
+        self.assertEqual(set(Lu), set(Lr))
+        self.assertEqual(set(Lu["tx"]), set(Lr["tx"]))
+        self.assertEqual(set(Lu["antenna"][0][0]), set(Lr["antenna"][0][0]))
 
     def test_errors(self):
         L = self.L

@@ -100,6 +100,13 @@ class test_case(unittest.TestCase):
         outk = quadriga_lib.channel.crossfade_segments(segments=seg, n_overlap=n_overlap, output="rays", par=self.par, stack=False)
         self.assertTrue(same(outk, quadriga_lib.channel.crossfade_segments(seg, n_overlap=n_overlap, output="rays", par=self.par)))
 
+    def test_unknown_keys(self):
+        f, seg, n_overlap = quadriga_lib.channel.crossfade_segments, self.seg, self.n_overlap
+        bad = [dict(s, foo=1) for s in seg]
+        with self.assertRaisesRegex(ValueError, r"Unknown key 'foo' in 'segments\[0\]'."):
+            f(bad, n_overlap=n_overlap)
+        self.assertEqual(set(f(bad, n_overlap=n_overlap, strict=False)), set(f(seg, n_overlap=n_overlap)))
+
     def test_n_overlap_from_positions(self):
         # Omitted: the 2 shared snapshots follow from the Rx positions; ends that do not move need n_overlap
         seg, par = self.seg, self.par

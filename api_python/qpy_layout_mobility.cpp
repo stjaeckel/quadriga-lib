@@ -23,7 +23,7 @@ Replace the rows of nodes by a generated track or a point drop, or append a node
 ## Usage:
 ```
 nodes_out = quadriga_lib.layout.generate_track( nodes_in, i_node, type, *, length, speed, direction, spacing, \
-    options, seed, name, start )
+    options, seed, name, start, strict )
 ```
 
 ## Inputs:
@@ -52,6 +52,8 @@ nodes_out = quadriga_lib.layout.generate_track( nodes_in, i_node, type, *, lengt
 - **`name`** — Name of the new node (empty `i_node` only), str; `""` = the next free name; default: `""`
 - **`start`** — First position `[x, y, z]` of the new node in [m] (empty `i_node` only); `(3,)`; `None` = the origin;
   default: `None`
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `nodes_in`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ## Outputs:
 - **`nodes_out`** — The nodes with the generated rows; dict
@@ -106,9 +108,10 @@ py::dict generate_track(const py::dict &nodes_in,
                         py::handle options,
                         long long seed,
                         const std::string &name,
-                        py::handle start)
+                        py::handle start,
+                        const py::handle &strict)
 {
-    auto nodes = qd_python_dict2nodes(nodes_in, false, "nodes_in");
+    auto nodes = qd_python_dict2nodes(nodes_in, false, "nodes_in", strict);
     const auto i_node_a = qd_python_numpy2arma_Col<arma::uword>(i_node, true, false, "i_node");
     const auto direction_a = qd_python_numpy2arma_Col<double>(direction, true);
     const auto options_m = qd_pl_options(options, "options");
@@ -131,7 +134,7 @@ Positions and orientations of a node at snapshot times
 
 ## Usage:
 ```
-pos, orientation, i_row = quadriga_lib.layout.sample_track( nodes, i_node, times )
+pos, orientation, i_row = quadriga_lib.layout.sample_track( nodes, i_node, times, *, strict )
 ```
 
 ## Inputs:
@@ -139,6 +142,8 @@ pos, orientation, i_row = quadriga_lib.layout.sample_track( nodes, i_node, times
   [[layout.csv_read]]
 - **`i_node`** — Node index, 0-based; int
 - **`times`** — Snapshot times in [s], finite; `(n_snap,)`; empty = one snapshot per row
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`pos`** — Positions in [m]; `(3, n_snap)`
@@ -180,9 +185,10 @@ pos, ori, i_row = qd.layout.sample_track( layout["rx"], 0, np.arange(0, 1.01, 0.
 MD!*/
 py::tuple sample_track(const py::dict &nodes,
                        arma::uword i_node,
-                       const py::array_t<double> &times)
+                       const py::array_t<double> &times,
+                       const py::handle &strict)
 {
-    const auto nodes_c = qd_python_dict2nodes(nodes, true, "nodes");
+    const auto nodes_c = qd_python_dict2nodes(nodes, true, "nodes", strict);
     const auto times_a = qd_python_numpy2arma_Col<double>(times, true);
 
     arma::mat pos, orientation;
@@ -204,7 +210,7 @@ Set the orientation of nodes from their motion, or to a given value
 
 ## Usage:
 ```
-nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_node, force )
+nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_node, force, strict )
 ```
 
 ## Inputs:
@@ -214,6 +220,8 @@ nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_nod
 - **`i_node`** — Node indices, 0-based; int or `(n,)`; `None` = all nodes; default: None
 - **`force`** — `False`: orientation from the motion of tracks, plus `orientation` as offset; `True`: `orientation` on
   all rows; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`nodes_out`** — The nodes with the new orientations; dict
@@ -244,9 +252,10 @@ MD!*/
 py::dict set_orientation(const py::dict &nodes_in,
                          py::handle orientation,
                          py::handle i_node,
-                         py::handle force)
+                         py::handle force,
+                         const py::handle &strict)
 {
-    auto nodes = qd_python_dict2nodes(nodes_in, false, "nodes_in");
+    auto nodes = qd_python_dict2nodes(nodes_in, false, "nodes_in", strict);
     const auto orientation_a = qd_python_numpy2arma_Col<double>(orientation, true);
     const auto i_node_a = qd_python_numpy2arma_Col<arma::uword>(i_node, true, false, "i_node");
 

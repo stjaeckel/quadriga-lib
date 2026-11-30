@@ -92,7 +92,19 @@ for part = { 'tx', 'rx', 'links' }
     Lu = Lr;
     Lu.(part{1}).foo = 1;
     assert_throws( @() quadriga_lib.eval_antennas( Lu ), [ 'Unknown field ''foo'' in ''layout_in.', part{1}, '''.' ] );
+    Lu.strict = false;                                                          % does not cover the nested structs
+    assert_throws( @() quadriga_lib.eval_antennas( Lu ), [ 'Unknown field ''foo'' in ''layout_in.', part{1}, '''.' ] );
+    Lu.(part{1}).strict = false;
+    assertTrue( isequaln( quadriga_lib.eval_antennas( Lu ), Lr ) );
 end
+
+Lu = Lr;
+Lu.antenna{1}(1).foo = 1;
+assert_throws( @() quadriga_lib.eval_antennas( Lu ), 'Unknown field ''foo'' in ''layout_in.antenna{1}''.' );
+Lu.antenna{1}(1).strict = false;
+assertTrue( isequaln( quadriga_lib.eval_antennas( Lu ), Lr ) );
+Lu.antenna{1} = Lu.antenna{1}([]);                                              % 0 elements: no data, the field names do not matter
+assertTrue( isequaln( quadriga_lib.eval_antennas( Lu ), Lr ) );
 
 %% Outputs: none
 quadriga_lib.eval_antennas( L, [ 2e9, 3.5e9 ] );

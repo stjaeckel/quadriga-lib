@@ -17,10 +17,31 @@
 #include <unordered_map>
 #include <vector>
 
+// Checks that the fields of a struct (array) are in 'known' or 'strict'; the error names an unknown field
+// - The field 'strict' = false switches the check off; missing or empty: on. The elements of a struct array share their
+//   field names, so the value of the first element applies to the array
+// - 'one' requires a 1x1 struct; nested structs are checked by their readers
+inline void qd_mex_check_fields(const mxArray *s, const std::vector<std::string> &known, const std::string &var_name, bool one = false)
+{
+    qd_mex_check_struct(s, var_name, one);
+    if (mxGetNumberOfElements(s) == 0) // No data to read
+        return;
+    const mxArray *strict = mxGetField(s, 0, "strict");
+    if (strict != nullptr && !qd_mex_get_scalar<bool>(strict, var_name + ".strict", true))
+        return;
+    for (int f = 0; f < mxGetNumberOfFields(s); ++f)
+    {
+        const std::string name = mxGetFieldNameByNumber(s, f);
+        if (name != "strict" && std::find(known.begin(), known.end(), name) == known.end())
+            mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s",
+                              ("Unknown field '" + name + "' in '" + var_name +
+                               "'. Check the spelling. To keep own entries, set the field 'strict' of this struct to false.").c_str());
+    }
+}
+
 inline mxArray *qd_mex_arrayant2struct(const quadriga_lib::arrayant<double> &ant)
 {
-    std::vector<std::string> fields = {"e_theta", "e_phi", "azimuth_grid", "elevation_grid", "element_pos",
-                                       "port_weights", "center_freq", "name"};
+    const auto &fields = qd_arrayant_keys;
 
     mxArray *output = qd_mex_make_struct(fields);
     qd_mex_set_field(output, fields[0], qd_mex_copy2matlab(&ant.e_theta));
@@ -36,8 +57,7 @@ inline mxArray *qd_mex_arrayant2struct(const quadriga_lib::arrayant<double> &ant
 
 inline mxArray *qd_mex_arrayant2struct_multi(const std::vector<quadriga_lib::arrayant<double>> &ant)
 {
-    std::vector<std::string> fields = {"e_theta", "e_phi", "azimuth_grid", "elevation_grid", "element_pos",
-                                       "port_weights", "center_freq", "name"};
+    const auto &fields = qd_arrayant_keys;
 
     mxArray *output = qd_mex_make_struct(fields, ant.size());
     for (size_t n = 0; n < ant.size(); ++n)
@@ -92,7 +112,7 @@ inline quadriga_lib::arrayant<double> qd_mex_struct2arrayant_element(const mxArr
 inline quadriga_lib::arrayant<double> qd_mex_struct2arrayant(const mxArray *input, bool validate = false, bool copy = false,
                                                              const std::string &var_name = "")
 {
-    qd_mex_check_struct(input, var_name);
+    qd_mex_check_fields(input, qd_arrayant_keys, var_name);
     auto ant = qd_mex_struct2arrayant_element(input, 0, copy, var_name);
     if (validate)
     {
@@ -107,7 +127,7 @@ inline quadriga_lib::arrayant<double> qd_mex_struct2arrayant(const mxArray *inpu
 inline std::vector<quadriga_lib::arrayant<double>> qd_mex_struct2arrayant_multi(const mxArray *input, bool validate = false, bool copy = false,
                                                                                 const std::string &var_name = "")
 {
-    qd_mex_check_struct(input, var_name);
+    qd_mex_check_fields(input, qd_arrayant_keys, var_name);
     std::vector<quadriga_lib::arrayant<double>> ant;
     for (size_t n = 0; n < (size_t)mxGetNumberOfElements(input); ++n)
         ant.push_back(qd_mex_struct2arrayant_element(input, n, copy, var_name));
@@ -246,21 +266,13 @@ inline mxArray *qd_mex_channel2struct(const std::vector<quadriga_lib::channel<do
 inline std::vector<quadriga_lib::channel<double>> qd_mex_struct2channel(const mxArray *input, bool validate = false, bool copy = false,
                                                                        const std::string &var_name = "")
 {
-    qd_mex_check_struct(input, var_name);
+    qd_mex_check_fields(input, qd_channel_keys, var_name);
     auto fld = [&](const char *f) { return var_name.empty() ? std::string(f) : var_name + "." + f; }; // Names in errors
 
     const size_t n_chan = (size_t)mxGetNumberOfElements(input);
     std::vector<quadriga_lib::channel<double>> chan;
     if (n_chan == 0)
         return chan;
-
-    // The coefficients were split into coeff_re / coeff_im; ignoring the old fields would drop them
-    for (const char *f : {"coeff_re", "coeff_im"})
-        if (mxGetFieldNumber(input, f) >= 0)
-        {
-            const std::string msg = "Field '" + fld(f) + "' was replaced by the complex field 'coeff'.";
-            mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s", msg.c_str());
-        }
 
     chan.reserve(n_chan);
 
@@ -557,16 +569,10 @@ inline constexpr size_t qd_mex_gbsm_rays_n_required = 13; // "method" to "tap"
 // is not required to be 1x1)
 inline quadriga_lib::gbsm_rays qd_mex_struct2gbsm_rays_at(const mxArray *s, size_t n, const std::string &var_name = "rays")
 {
-    qd_mex_check_struct(s, var_name);
+    qd_mex_check_fields(s, qd_mex_gbsm_rays_fields, var_name);
     if (n >= mxGetNumberOfElements(s))
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s", ("Struct index " + std::to_string(n + 1) + " in '" + var_name + "' out of range.").c_str());
     const auto &F = qd_mex_gbsm_rays_fields;
-    for (int f = 0; f < mxGetNumberOfFields(s); ++f)
-        if (std::find(F.begin(), F.end(), std::string(mxGetFieldNameByNumber(s, f))) == F.end())
-        {
-            const std::string msg = "Unknown field '" + std::string(mxGetFieldNameByNumber(s, f)) + "' in '" + var_name + "'.";
-            mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s", msg.c_str());
-        }
     for (size_t k = 0; k < qd_mex_gbsm_rays_n_required; ++k)
         if (mxGetFieldNumber(s, F[k].c_str()) < 0)
             mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s", ("Field '" + F[k] + "' is missing in '" + var_name + "'.").c_str());
@@ -702,18 +708,6 @@ inline const mxArray *qd_mex_layout_get(const mxArray *s, const char *f)
     return (a == nullptr || mxIsEmpty(a)) ? nullptr : a;
 }
 
-// A 1x1 struct whose fields are all in 'known'; the error names an unknown field
-inline void qd_mex_layout_check_fields(const mxArray *s, const std::vector<std::string> &known, const std::string &var_name)
-{
-    qd_mex_check_struct(s, var_name, true);
-    for (int f = 0; f < mxGetNumberOfFields(s); ++f)
-    {
-        const std::string name = mxGetFieldNameByNumber(s, f);
-        if (std::find(known.begin(), known.end(), name) == known.end())
-            mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s", ("Unknown field '" + name + "' in '" + var_name + "'.").c_str());
-    }
-}
-
 // Name-value struct -> map; 'conv(data, name)' converts the value of a field; [] = empty map
 template <typename V, typename F>
 inline std::unordered_map<std::string, V> qd_mex_layout_map(const mxArray *input, const std::string &var_name, F &&conv)
@@ -812,7 +806,7 @@ inline const std::vector<std::string> qd_mex_layout_nodes_fields = {QD_ML_NODES(
 // 1x1 struct -> layout_nodes; the data is copied
 inline quadriga_lib::layout_nodes qd_mex_struct2nodes(const mxArray *s, const std::string &var_name)
 {
-    qd_mex_layout_check_fields(s, qd_mex_layout_nodes_fields, var_name);
+    qd_mex_check_fields(s, qd_mex_layout_nodes_fields, var_name, true);
     quadriga_lib::layout_nodes o;
     QD_ML_NODES(QD_ML_READ)
     o.scenpar_override = qd_mex_layout_map<arma::vec>(qd_mex_layout_get(s, "scenpar_override"), var_name + ".scenpar_override",
@@ -857,7 +851,7 @@ inline const std::vector<std::string> qd_mex_layout_links_fields = {QD_ML_LINKS(
 // 1x1 struct -> layout_links; an empty struct gives the default links
 inline quadriga_lib::layout_links qd_mex_struct2links(const mxArray *s, const std::string &var_name)
 {
-    qd_mex_layout_check_fields(s, qd_mex_layout_links_fields, var_name);
+    qd_mex_check_fields(s, qd_mex_layout_links_fields, var_name, true);
     quadriga_lib::layout_links o;
     QD_ML_LINKS(QD_ML_READ)
     if (const mxArray *a = qd_mex_layout_get(s, "seed"))
@@ -904,7 +898,7 @@ inline std::vector<std::vector<std::string>> qd_mex_layout_string_lists(const mx
 // 'pairing' is 1-based in the struct; antenna entries are not validated here
 inline quadriga_lib::layout qd_mex_struct2layout(const mxArray *s, bool copy, const std::string &var_name = "layout")
 {
-    qd_mex_layout_check_fields(s, qd_mex_layout_fields, var_name);
+    qd_mex_check_fields(s, qd_mex_layout_fields, var_name, true);
     quadriga_lib::layout o;
     QD_ML_LAYOUT(QD_ML_READ)
     if (const mxArray *a = qd_mex_layout_get(s, "tx"))

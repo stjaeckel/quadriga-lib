@@ -155,7 +155,8 @@ void quadriga_lib_gbsm(py::module_ &m)
     m.def("ssf_scatterers", &ssf_scatterers,
           py::arg("rays"),
           py::kw_only(),
-          py::arg("d_min") = 2.0);
+          py::arg("d_min") = 2.0,
+          py::arg("strict") = py::none());
 
     m.def("ssf_paths", &ssf_paths,
           py::arg("rays"),
@@ -165,7 +166,8 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("tx_pos") = py::none(),
           py::arg("rx_pos") = py::none(),
           py::arg("kf_ratio") = py::none(),
-          py::arg("oxygen") = false);
+          py::arg("oxygen") = false,
+          py::arg("strict") = py::none());
 
     m.def("rays_from_paths", &gbsm_rays_from_paths,
           py::arg("center_freq").none(false),
@@ -198,5 +200,6 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("kf_ratio") = py::none(),
           py::arg("oxygen") = false,
           py::arg("use_absolute_delays") = false,
-          py::arg("stack") = false);
+          py::arg("stack") = false,
+          py::arg("strict") = py::none());
 }

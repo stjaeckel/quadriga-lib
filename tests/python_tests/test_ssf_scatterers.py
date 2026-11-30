@@ -123,7 +123,9 @@ class test_case(unittest.TestCase):
         self.assertIn("Entry 'delay' of 'rays' is missing.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             gbsm.ssf_scatterers(dict(r, foo=1))
-        self.assertIn("Entry 'foo' of 'rays' is unknown.", str(ctx.exception))
+        self.assertIn("Unknown key 'foo' in 'rays'.", str(ctx.exception))
+        for out in (gbsm.ssf_scatterers(dict(r, foo=1, strict=False))[0], gbsm.ssf_scatterers(dict(r, foo=1), strict=False)[0]):
+            self.assertEqual(list(out.keys()), KEYS)
         with self.assertRaises(ValueError) as ctx:
             gbsm.ssf_scatterers(dict(r, method=1))
         self.assertIn("Entry 'method' of 'rays' must be a str.", str(ctx.exception))

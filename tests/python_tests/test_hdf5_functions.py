@@ -371,6 +371,14 @@ class test_case(unittest.TestCase):
         self.assertEqual(chan[0]['name'], 'new')
         self.assertEqual(par, [{}])
 
+    def test_write_channel_extra_keys(self):
+        fn = self.fn('extra_keys.hdf5')
+        c = minimal_channel('extra')
+        npt.assert_array_equal(channel.hdf5_write_channel(fn, dict(c, foo=1, strict=False)), [0])
+        npt.assert_array_equal(channel.hdf5_write_channel(fn, [dict(c, foo=1)], strict=False), [1])
+        chan = channel.hdf5_read_channel(fn)[0]
+        self.assertEqual(chan[0]['name'], 'extra')
+
     def test_write_channel_errors(self):
         fn = self.fn('write_err.hdf5')
         channel.hdf5_create_file(fn, 2, 2)
@@ -379,7 +387,9 @@ class test_case(unittest.TestCase):
             ([], {}, "Input 'chan' must contain at least one channel."),
             ('abc', {}, 'Channel input must be a dict or a list of dicts.'),
             (['abc'], {}, 'Each channel list entry must be a dict.'),
-            (dict(c, coeff_re=[np.ones((1, 1, 1))]), {}, "'coeff_re' / 'coeff_im' are not read"),
+            (dict(c, coeff_re=[np.ones((1, 1, 1))]), {}, "Unknown key 'coeff_re' in 'chan'."),
+            ([dict(c, foo=1, strict=False), dict(c, foo=1)], {}, "Unknown key 'foo' in 'chan[1]'."),  # each dict by its own key
+            (dict(c, foo=1, strict=False), {'strict': True}, "Unknown key 'foo' in 'chan'."),
             (dict(c, tx_pos=np.zeros((2, 1))), {}, "'tx_pos' is missing or ill-formatted"),  # from C++
             (dict(c, name='x' * 256), {}, 'Name can have at most 255 characters.'),
             (c, {'par': 'abc'}, "Input 'par' must be a dict, a list of dicts, or None."),

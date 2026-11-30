@@ -554,7 +554,7 @@ assert_cpp_error( @() quadriga_lib.hdf5_write_channel(fn, [chan, chan], [], 7), 
 assert_cpp_error( @() quadriga_lib.hdf5_write_channel(fn, struct('rx_pos', [1; 2], 'coeff', 1 + 1i, ...
     'delay', 1), [], 7), '''rx_pos'' is missing or ill-formatted' );
 assert_cpp_error( @() quadriga_lib.hdf5_write_channel(fn, struct('rx_pos', [1; 2; 3], 'coeff_re', 1, 'delay', 1), [], 7), ...
-    'was replaced by the complex field ''coeff''.' );
+    'Unknown field ''coeff_re'' in ''chan''.' );
 assert_cpp_error( @() quadriga_lib.hdf5_write_channel(fn, struct('rx_pos', [1; 2; 3], 'coeff', 1, 'delay', 1i), [], 7), ...
     'is complex; complex inputs are not supported.' );
 assert_cpp_error( @() quadriga_lib.hdf5_write_channel(fn, chan, struct('l', true), 7), 'Input ''par.l'' has an unsupported data type.' );
@@ -587,6 +587,12 @@ end
 code = quadriga_lib.hdf5_write_channel(fn2, chans);
 assertEqual(code, int32(zeros(N, 1)));
 assertEqual(quadriga_lib.hdf5_read_layout(fn2), uint32([N, 1, 1, 1]));
+
+% Unknown fields: the first element's 'strict' applies to the struct array
+chansX = chans; chansX(2).foo = 1;
+assert_cpp_error( @() quadriga_lib.hdf5_write_channel(fn2, chansX), 'Unknown field ''foo'' in ''chan''.' );
+chansX(1).strict = false;
+assertEqual(quadriga_lib.hdf5_write_channel(fn2, chansX), int32(ones(N, 1)));
 
 % Read all back with no indices — vector return
 chansR = quadriga_lib.hdf5_read_channel(fn2);

@@ -43,7 +43,8 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("n_overlap") = py::none(),
           py::arg("output") = "taps",
           py::arg("par") = py::none(),
-          py::arg("stack") = false);
+          py::arg("stack") = false,
+          py::arg("strict") = py::none());
 
     m.def("export_channel_obj", &export_channel_obj,
           py::arg("fn"),
@@ -56,7 +57,8 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("i_snap") = py::none(),
           py::arg("radius_max") = 0.05,
           py::arg("radius_min") = 0.01,
-          py::arg("n_edges") = 5);
+          py::arg("n_edges") = 5,
+          py::arg("strict") = py::none());
 
     m.def("hdf5_create_file", &hdf5_create_file, py::arg("fn"),
           py::arg("nx") = 65536, py::arg("ny") = 1, py::arg("nz") = 1, py::arg("nw") = 1);
@@ -98,7 +100,9 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("ix") = py::none(),
           py::arg("iy") = py::none(),
           py::arg("iz") = py::none(),
-          py::arg("iw") = py::none());
+          py::arg("iw") = py::none(),
+          py::kw_only(),
+          py::arg("strict") = py::none());
 
     m.def("hdf5_write_dset", &hdf5_write_dset, py::arg("fn"),
           py::arg("name"),
@@ -133,7 +137,8 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("dist_breakpoint") = NAN,
           py::arg("n_walls") = py::none(),
           py::arg("wall_loss_dB") = 5.0,
-          py::arg("stack") = false);
+          py::arg("stack") = false,
+          py::arg("strict") = py::none());
 
     m.def("tr38901", &get_channels_tr38901,
           py::arg("bs_array"),
@@ -158,7 +163,8 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("uplink") = false,
           py::arg("o2i_low") = NAN,
           py::arg("config_dirs") = py::none(),
-          py::arg("stack") = false);
+          py::arg("stack") = false,
+          py::arg("strict") = py::none());
 
     m.def("irs", &get_channels_irs,
           py::arg("tx_array").none(false),
@@ -188,7 +194,8 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("angles") = false,
           py::arg("irs_array_2") = py::none(),
           py::arg("active_path") = py::none(),
-          py::arg("use_kernel") = 0);
+          py::arg("use_kernel") = 0,
+          py::arg("strict") = py::none());
 
     m.def("planar", &get_channels_planar,
           py::arg("tx_array"),
@@ -209,7 +216,8 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("use_absolute_delays") = false,
           py::arg("add_fake_los_path") = false,
           py::arg("use_kernel") = 0,
-          py::arg("i_freq") = 0);
+          py::arg("i_freq") = 0,
+          py::arg("strict") = py::none());
 
     m.def("spherical", &get_channels_spherical,
           py::arg("tx_array"),
@@ -229,7 +237,8 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("add_fake_los_path") = false,
           py::arg("angles") = false,
           py::arg("use_kernel") = 0,
-          py::arg("i_freq") = 0);
+          py::arg("i_freq") = 0,
+          py::arg("strict") = py::none());
 
     m.def("multifreq", &get_channels_multifreq,
           py::arg("tx_array"),
@@ -249,7 +258,8 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("use_absolute_delays") = false,
           py::arg("add_fake_los_path") = false,
           py::arg("propagation_speed") = 299792458.0,
-          py::arg("use_kernel") = 0);
+          py::arg("use_kernel") = 0,
+          py::arg("strict") = py::none());
 
     m.def("quantize_delays", &quantize_delays,
           py::arg("coeff").none(false),

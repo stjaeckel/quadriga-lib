@@ -19,7 +19,7 @@ Join the channels of consecutive segments of one link by a cross-fade
 
 ## Usage:
 ```
-channel = quadriga_lib.channel.crossfade_segments( segments, *, n_overlap, output, par, stack )
+channel = quadriga_lib.channel.crossfade_segments( segments, *, n_overlap, output, par, stack, strict )
 ```
 
 ## Inputs:
@@ -35,6 +35,8 @@ channel = quadriga_lib.channel.crossfade_segments( segments, *, n_overlap, outpu
   `cluster` (uint32, one value per path, see Notes); a list that is given must have one of these keys (other keys are
   ignored); `None` = all paths NLOS, each its own cluster; default: None
 - **`stack`** — Snapshot layout of the channel as in [[hdf5_read_channel]]; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `segments`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ## Outputs:
 - **`channel`** — The joined channel, dict, keys in [[hdf5_read_channel]]
@@ -75,9 +77,10 @@ py::dict crossfade_segments(const py::handle &segments,
                             const py::handle &n_overlap,
                             const std::string &output,
                             py::handle par,
-                            py::handle stack)
+                            py::handle stack,
+                            const py::handle &strict)
 {
-    auto segments_v = qd_python_list2channel(segments, false); // The library validates the channels
+    auto segments_v = qd_python_list2channel(segments, "segments", strict); // The library validates the channels
     const auto n_overlap_a = qd_python_numpy2arma_Col<arma::uword>(n_overlap, true, false, "n_overlap");
     const bool stack_b = qd_python_flag(stack, false, "stack");
 

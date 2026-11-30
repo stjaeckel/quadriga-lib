@@ -24,7 +24,7 @@ Export propagation paths to a Wavefront OBJ file for 3D visualization
 ## Usage:
 ```
 quadriga_lib.channel.export_channel_obj( fn, chan, *, max_paths, gain_max_dB, gain_min_dB, colormap, \
-    i_snap, radius_max, radius_min, n_edges )
+    i_snap, radius_max, radius_min, n_edges, strict )
 ```
 
 ## Inputs:
@@ -43,6 +43,8 @@ quadriga_lib.channel.export_channel_obj( fn, chan, *, max_paths, gain_max_dB, ga
 - **`radius_min`** — Smallest tube radius in m, >= 0; at most `radius_max` (a larger value is reduced to it);
   default: 0.01
 - **`n_edges`** — Vertices of the tube cross-section, >= 3; default: 5
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 MD!*/
 
 void export_channel_obj(const py::handle &fn,
@@ -54,12 +56,13 @@ void export_channel_obj(const py::handle &fn,
                         const py::handle &i_snap,
                         double radius_max,
                         double radius_min,
-                        size_t n_edges)
+                        size_t n_edges,
+                        const py::handle &strict)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
     if (!py::isinstance<py::dict>(chan))
         throw std::invalid_argument("Input 'chan' must be a dict.");
-    const auto c = qd_python_dict2channel(py::reinterpret_borrow<py::dict>(chan)); // C++ validates
+    const auto c = qd_python_dict2channel(py::reinterpret_borrow<py::dict>(chan), "chan", strict); // C++ validates
     const arma::uvec i_snap_a = qd_python_numpy2arma_Col<arma::uword>(i_snap, true, false, "i_snap");
 
     quadriga_lib::export_channel_obj(fn_s, c, max_paths, gain_max_dB, gain_min_dB, colormap, i_snap_a,

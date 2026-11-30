@@ -19,6 +19,7 @@ lang: en-US
 - Complex data (coefficients, frequency responses, fields, `gr_eps`) is one complex array, also in structs (`coeff` of a channel); a real input is read as imaginary part 0. Octave returns a complex result whose imaginary parts are all zero as a real array. This includes the arrayant fields `e_theta`, `e_phi` and `port_weights`.
 - Octave 8.4 or later is required; older versions lack a working interleaved complex MEX interface, and the build then leaves the Octave interface out.
 - The canonical arrayant struct is defined in [generate_antenna](#generate_antenna). Mandatory fields: `e_theta`, `e_phi`, `azimuth_grid`, `elevation_grid`. Optional field defaults: `element_pos = zeros(3, n_elements)`, identity port weights, `center_freq = 299792458`, empty `name`. A struct array represents a frequency-dependent (multi-frequency) model with one entry per frequency. Each call builds a new arrayant from the struct, so its data is checked in full on every call.
+- Unknown fields in the structs of arrayants, channels, rays and layouts (with their nodes and links) are an error, so that a misspelled field is not ignored. To keep own entries in a struct, set its field `strict` to `false`: unknown fields of this struct are then ignored; each nested struct has its own `strict`. For a struct array, the value of its first element applies; missing or `[]` means `true`. Returned structs contain neither `strict` nor own entries. Other structs (e.g. `par`, `scenpar`, `options`) follow the rules of their function and have no `strict`.
 
 # Function Index
 
@@ -3386,11 +3387,12 @@ Also in: [C++](quadriga_lib_api_cpp.md#ssf_rays) · [Python](quadriga_lib_api_py
   count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get transposed matrices
 
 ### Ray struct:
-One link at one drop. All fields are present on output (empty where empty). As input, missing optional fields are empty,
-other missing or unknown fields are an error; integer fields accept any real class. The struct has scatterers when
-`fbs_pos` has `n_ray` columns (a struct with no rays counts as having them). Rays added from another source take tap
-indices the struct does not use; at most one LOS and one GR ray and one `method` for all rays. [ssf_scatterers](#ssf_scatterers)
-overwrites given scatterers, so solve rays without scatterers separately and concatenate the fields.
+One link at one drop. All fields are present on output (empty where empty). As input, missing optional fields are
+empty, other missing fields and (unless the field `strict` is `false`) unknown fields are an error; integer fields
+accept any real class. The struct has scatterers when `fbs_pos` has `n_ray` columns (a struct with no rays counts as
+having them). Rays added from another source take tap indices the struct does not use; at most one LOS and one GR ray
+and one `method` for all rays. [ssf_scatterers](#ssf_scatterers) overwrites given scatterers, so solve rays without scatterers
+separately and concatenate the fields.
 
 | Field | Size | Type | Meaning | Required |
 | --- | --- | --- | --- | --- |
@@ -4534,7 +4536,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#layout_csv_read) · [Python](quadriga_lib
 ### Outputs:
 - **`layout`** — The layout, a 1x1 struct, which all functions of this section take and return; `name` and `links` are
   empty. Angles in rad; `offset`, `pairing`, `i_tx`, `i_rx`, `i_segment`, `i_conf` and `o2i_model` are 1-based. A field
-  that is missing or empty in an input struct takes the value of an empty member; unknown fields are rejected.
+  that is missing or empty in an input struct takes the value of an empty member; unknown fields are an error unless
+  the field `strict` is `false`.
 
   Fields of `layout`:
   - `name` — Name of the layout; not stored in the CSV files; String

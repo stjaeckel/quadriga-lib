@@ -103,7 +103,8 @@ Read the Tx and Rx CSV files of a layout
 ## Outputs:
 - **`layout`** — The layout, a 1x1 struct, which all functions of this section take and return; `name` and `links` are
   empty. Angles in rad; `offset`, `pairing`, `i_tx`, `i_rx`, `i_segment`, `i_conf` and `o2i_model` are 1-based. A field
-  that is missing or empty in an input struct takes the value of an empty member; unknown fields are rejected.
+  that is missing or empty in an input struct takes the value of an empty member; unknown fields are an error unless
+  the field `strict` is `false`.
 
   Fields of `layout`:
   - `name` — Name of the layout; not stored in the CSV files; String

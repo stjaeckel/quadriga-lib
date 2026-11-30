@@ -114,7 +114,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#attach_terminals) · [MATL
 
 ### Usage:
 ```python
-node, site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, rays, i_freq, tx_port )
+node, site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, rays, i_freq, tx_port, strict )
 ```
 
 ### Inputs:
@@ -125,6 +125,8 @@ node, site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, ray
   `N` ray dicts (a ray dict alone for a link with one), `N = 1` or `n_freq`; default: None
 - **`i_freq`** — Frequency index into `layout["center_freq"]`, 0-based; default: 0
 - **`tx_port`** — Port of the Tx antennas, 0-based; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`node`** — Serving Tx node per terminal, 0-based; int64; `(n_rx_terminal,)`
@@ -169,7 +171,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#drop_terminals) · [MATLAB
 ### Usage:
 ```python
 layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut, indoor, options, per_cell, \
-    seed )
+    seed, strict )
 ```
 
 ### Inputs:
@@ -180,6 +182,8 @@ layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut,
 - **`ut`**, **`indoor`**, **`options`**, **`per_cell`** — As in [generate_layout](#generate_layout); an entry or option that no family
   of the sites uses raises an error; defaults: None, None, None, True
 - **`seed`** — Seed >= 0; -1 = `layout_in["seed"]` if it is set, else the system random device; default: -1
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ### Outputs:
 - **`layout_out`** — The layout with the Rx nodes replaced by the dropped UTs
@@ -221,13 +225,15 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#layout) · [MATLAB](../mex
 
 ### Usage:
 ```python
-layout_out = quadriga_lib.layout.eval_antennas( layout_in, *, center_freq )
+layout_out = quadriga_lib.layout.eval_antennas( layout_in, *, center_freq, strict )
 ```
 
 ### Inputs:
 - **`layout_in`** — Layout dict, keys in [layout.csv_read](#layout.csv_read)
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `None` = keep
   `layout_in["center_freq"]`; `(n_freq,)`; default: None
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`layout_out`** — The layout with evaluated `antenna`
@@ -266,7 +272,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#export_rays_qrt) · [MATLA
 
 ### Usage:
 ```python
-shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays )
+shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays, strict )
 ```
 
 ### Inputs:
@@ -277,6 +283,8 @@ shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays )
 - **`rays`** — Rays of all links from [generate_rays](#generate_rays), possibly edited, one object with all frequencies per link;
   `None` = generated for batches of sites with up to 256 links, which bounds the memory; list of `n_link` lists of one
   ray dict (or the ray dicts alone); default: None
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`shift`** — Shift of the local coordinates in x and y in [m]; `(2,)`
@@ -451,7 +459,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#generate_rays) · [MATLAB]
 
 ### Usage:
 ```python
-rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers )
+rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers, strict )
 ```
 
 ### Inputs:
@@ -460,6 +468,8 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers )
 - **`i_link`** — Propagation links, 0-based, without repetition; `None` = all (none for links without entries); default:
   None; `(n_out,)`
 - **`scatterers`** — Solve the first- and last-bounce scatterers, needed for the mobility `"drift"`; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`rays`** — Rays per link and frequency, a list of `n_out` lists of `N` ray dicts with the keys of [ssf_rays](geometry-based-stochastic-model.md#ssf_rays),
@@ -504,7 +514,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#generate_track) · [MATLAB
 ### Usage:
 ```python
 nodes_out = quadriga_lib.layout.generate_track( nodes_in, i_node, type, *, length, speed, direction, spacing, \
-    options, seed, name, start )
+    options, seed, name, start, strict )
 ```
 
 ### Inputs:
@@ -533,6 +543,8 @@ nodes_out = quadriga_lib.layout.generate_track( nodes_in, i_node, type, *, lengt
 - **`name`** — Name of the new node (empty `i_node` only), str; `""` = the next free name; default: `""`
 - **`start`** — First position `[x, y, z]` of the new node in [m] (empty `i_node` only); `(3,)`; `None` = the origin;
   default: `None`
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `nodes_in`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ### Outputs:
 - **`nodes_out`** — The nodes with the generated rows; dict
@@ -595,7 +607,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#get_channels_from_rays) ·
 ### Usage:
 ```python
 channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i_link, times, output, mobility, oxygen, \
-    use_absolute_delays, overlap, link_gain, stack )
+    use_absolute_delays, overlap, link_gain, stack, strict )
 ```
 
 ### Inputs:
@@ -616,6 +628,8 @@ channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i
 - **`link_gain`** — `False`: the link gain is left out (0 dB), so the coefficients have no path loss, O2I loss and
   shadow fading; the K-factor ratio stays; default: `True`
 - **`stack`** — Snapshot layout of the channels as in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel); default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`channels`** — Channels; list of channel dicts, keys in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel)
@@ -668,7 +682,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#get_channels_layout) · [M
 ### Usage:
 ```python
 channels, index = quadriga_lib.layout.get_channels_layout( layout, *, times, output, method, mobility, overlap, \
-    seed, config_dirs, link_gain, stack )
+    seed, config_dirs, link_gain, stack, strict )
 ```
 
 ### Inputs:
@@ -686,6 +700,8 @@ channels, index = quadriga_lib.layout.get_channels_layout( layout, *, times, out
   str; default: None
 - **`link_gain`** — `False`: without the link gain, as in [get_channels_from_rays](#get_channels_from_rays); default: `True`
 - **`stack`** — Snapshot layout of the channels as in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel); default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; list of channel dicts, keys in
@@ -727,7 +743,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#init_link_states) · [MATL
 ### Usage:
 ```python
 layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low, pol_variability, anchor_freq, \
-    sos_preset, seed, config_dirs )
+    sos_preset, seed, config_dirs, strict )
 ```
 
 ### Inputs:
@@ -743,6 +759,8 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
 - **`seed`** — Master seed, >= -1; -1 = `layout_in["seed"]`, if that is -1 one draw of the system random device. The
   seed used is written to `layout_out["seed"]`; default: -1
 - **`config_dirs`** — Folders of user conf files, searched before the shipped folder; str or list of str; default: None
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`layout_out`** — The layout with `links` and `seed` set; the rest is unchanged
@@ -823,10 +841,11 @@ layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, cent
 
 ### Outputs:
 - **`layout`** — The layout dict, which all functions of this section take and return; `name` and `links` are empty.
-  Keys of `layout`, of the node dicts `layout["tx"]` and `layout["rx"]` and of `layout["links"]` (a key that is missing
-  or None in an input dict takes the value of an empty member, unknown keys are rejected). In the node dicts, per-node
-  keys have one entry per node and per-row keys one per row; the rows of node `i` are `offset[i]` to `offset[i + 1] - 1`
-  (the last node to the end); a key may be empty, with the meaning given:
+  Keys of `layout`, of the node dicts `layout["tx"]` and `layout["rx"]` and of `layout["links"]` (a key that is
+  missing or None in an input dict takes the value of an empty member; unknown keys raise `ValueError` unless the key
+  `strict` is `False`). In the node dicts, per-node keys have one entry per node and per-row keys one per row; the
+  rows of node `i` are `offset[i]` to `offset[i + 1] - 1` (the last node to the end); a key may be empty, with the
+  meaning given:
   | Key | Meaning | Type / Size |
   | --- | ------- | ----------- |
   | `name` | Name of the layout; not stored in the CSV files | str |
@@ -916,7 +935,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#layout_csv_write) · [MATL
 
 ### Usage:
 ```python
-quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, compact )
+quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, compact, strict )
 ```
 
 ### Inputs:
@@ -924,6 +943,8 @@ quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, compact )
   paths are spelled differently)
 - **`layout`** — Layout dict, must be valid; keys in [layout.csv_read](#layout.csv_read)
 - **`compact`** — `True`: cells that the reader fills in are left empty; `False`: every cell is written; default: `True`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Notes:
 - **Rules of the writer**: the columns written, the number format, the compact form, the names of the QDANT files and
@@ -950,7 +971,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#sample_track) · [MATLAB](
 
 ### Usage:
 ```python
-pos, orientation, i_row = quadriga_lib.layout.sample_track( nodes, i_node, times )
+pos, orientation, i_row = quadriga_lib.layout.sample_track( nodes, i_node, times, *, strict )
 ```
 
 ### Inputs:
@@ -958,6 +979,8 @@ pos, orientation, i_row = quadriga_lib.layout.sample_track( nodes, i_node, times
   [layout.csv_read](#layout.csv_read)
 - **`i_node`** — Node index, 0-based; int
 - **`times`** — Snapshot times in [s], finite; `(n_snap,)`; empty = one snapshot per row
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`pos`** — Positions in [m]; `(3, n_snap)`
@@ -1013,7 +1036,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#set_antenna) · [MATLAB](.
 
 ### Usage:
 ```python
-layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_node, center_freq, evaluate )
+layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_node, center_freq, evaluate, strict )
 ```
 
 ### Inputs:
@@ -1038,6 +1061,8 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_no
   layout, which the nodes take from the given entries; default: NaN
 - **`evaluate`** — `True`: generate all antennas of the layout that are not evaluated yet; `False`: none, the nodes of
   new antennas use the generic antenna until [eval_antennas](#eval_antennas) is called; default: `True`
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ### Outputs:
 - **`layout_out`** — The layout with the new antenna lists and `i_antenna`
@@ -1091,7 +1116,7 @@ Also in: [MATLAB](../mex/network-layouts-and-mobility.md#set_antenna_array) · N
 
 ### Usage:
 ```python
-layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, rx, i_node, center_freq )
+layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, rx, i_node, center_freq, strict )
 ```
 
 ### Inputs:
@@ -1102,6 +1127,8 @@ layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, rx, i_n
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by `rx`, 0-based; int or `(n,)`; `None`: all of them;
   default: `None`
 - **`center_freq`** — Band in [Hz], positive; NaN: one antenna for all bands; default: NaN
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`layout_out`** — The layout with the new antenna lists and `i_antenna`
@@ -1140,7 +1167,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#set_orientation) · [MATLA
 
 ### Usage:
 ```python
-nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_node, force )
+nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_node, force, strict )
 ```
 
 ### Inputs:
@@ -1150,6 +1177,8 @@ nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_nod
 - **`i_node`** — Node indices, 0-based; int or `(n,)`; `None` = all nodes; default: None
 - **`force`** — `False`: orientation from the motion of tracks, plus `orientation` as offset; `True`: `orientation` on
   all rows; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`nodes_out`** — The nodes with the new orientations; dict

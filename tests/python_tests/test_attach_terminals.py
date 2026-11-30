@@ -69,6 +69,14 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(gain_dB[:, 0], gain_dB[:, 1])  # same antenna at the same position
         self.assertTrue(gain_dB[0, 0] > gain_dB[0, 2] and gain_dB[1, 2] > gain_dB[1, 0])  # the nearer site has the higher gain
 
+    def test_unknown_keys_in_rays(self):
+        f, rays = quadriga_lib.layout.attach_terminals, quadriga_lib.layout.generate_rays(self.L2)
+        ref = f(self.L2, rule="rsrp", rays=rays)
+        bad = [[dict(r, foo=1) for r in (e if isinstance(e, list) else [e])] for e in rays]
+        with self.assertRaisesRegex(ValueError, r"Unknown key 'foo' in 'rays\[0\]\[0\]'."):
+            f(self.L2, rule="rsrp", rays=bad)
+        npt.assert_allclose(f(self.L2, rule="rsrp", rays=bad, strict=False)[2], ref[2])
+
     def test_optional_inputs(self):
         L2 = self.L2
         node, site, gain_dB = quadriga_lib.layout.attach_terminals(L2)

@@ -1064,11 +1064,12 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#ssf_rays) · [Python](.
   count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get transposed matrices
 
 ### Ray struct:
-One link at one drop. All fields are present on output (empty where empty). As input, missing optional fields are empty,
-other missing or unknown fields are an error; integer fields accept any real class. The struct has scatterers when
-`fbs_pos` has `n_ray` columns (a struct with no rays counts as having them). Rays added from another source take tap
-indices the struct does not use; at most one LOS and one GR ray and one `method` for all rays. [ssf_scatterers](#ssf_scatterers)
-overwrites given scatterers, so solve rays without scatterers separately and concatenate the fields.
+One link at one drop. All fields are present on output (empty where empty). As input, missing optional fields are
+empty, other missing fields and (unless the field `strict` is `false`) unknown fields are an error; integer fields
+accept any real class. The struct has scatterers when `fbs_pos` has `n_ray` columns (a struct with no rays counts as
+having them). Rays added from another source take tap indices the struct does not use; at most one LOS and one GR ray
+and one `method` for all rays. [ssf_scatterers](#ssf_scatterers) overwrites given scatterers, so solve rays without scatterers
+separately and concatenate the fields.
 
 | Field | Size | Type | Meaning | Required |
 | --- | --- | --- | --- | --- |

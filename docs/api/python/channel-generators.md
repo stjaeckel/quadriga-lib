@@ -66,7 +66,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_ieee_indoor) · [MATLAB
 chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, center_freq, *, \
     tap_spacing, n_users, observation_time, update_interval, speed_station_kmh, speed_env_kmh, \
     dist, n_floors, uplink, offset_angles_deg, n_subpath, doppler_effect, seed, \
-    kf, xpr_nlos, sf_std_los_dB, sf_std_nlos_dB, dist_breakpoint, n_walls, wall_loss_dB, stack )
+    kf, xpr_nlos, sf_std_los_dB, sf_std_nlos_dB, dist_breakpoint, n_walls, wall_loss_dB, stack, strict )
 ```
 
 ### Inputs:
@@ -101,6 +101,8 @@ chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, cent
   (0)
 - **`wall_loss_dB`** — Loss of one wall in dB, finite; TGax: 5 or 7; default: 5.0
 - **`stack`** — Snapshot layout of the channels as in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel); default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Output:
 - **`chan`** — Channels, list of `n_users` dicts, keys in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel): `name` (`"user_<i>"`), `center_freq`,
@@ -175,7 +177,7 @@ coeff, delay, active_path_out = quadriga_lib.channel.irs( tx_array, rx_array, ir
     tx_pos, tx_orientation, rx_pos, rx_orientation, irs_pos, irs_orientation, \
     fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, polmat_1, \
     fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, polmat_2, center_freq, \
-    *, i_irs, threshold_dB, use_absolute_delays, angles, irs_array_2, active_path, use_kernel )
+    *, i_irs, threshold_dB, use_absolute_delays, angles, irs_array_2, active_path, use_kernel, strict )
 
 # Departure and arrival angles as well
 coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..., angles=True )
@@ -209,6 +211,8 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
 - **`active_path`** — Path pairs to keep, replacing `threshold_dB`; bool or numeric (nonzero = keep);
   `(n_path_1 * n_path_2,)`; default: `None` (`threshold_dB`)
 - **`use_kernel`** — Kernel of both segments, as in [channel.spherical](#channel.spherical); `int`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_path_irs)` with the number of kept path pairs `n_path_irs`
@@ -247,7 +251,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_multifreq) · [MATLAB](
 ```python
 coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_orientation, rx_pos, \
     rx_orientation, fbs_pos, lbs_pos, path_gain, path_length, polmat, freq, freq_new, *, \
-    use_absolute_delays, add_fake_los_path, propagation_speed, use_kernel )
+    use_absolute_delays, add_fake_los_path, propagation_speed, use_kernel, strict )
 ```
 
 ### Inputs:
@@ -270,6 +274,8 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
 - **`propagation_speed`** — Wave speed in m/s, > 0; default: 299792458.0
 - **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
   (single-precision arithmetic; raises if unavailable); `int`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_out, n_freq_new)`, `n_out = n_path`, or `n_path + 1` with
@@ -320,7 +326,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_planar) · [MATLAB](../
 ```python
 coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_pos, tx_orientation, rx_pos, \
     rx_orientation, aod, eod, aoa, eoa, path_gain, path_length, polmat, center_freq, *, \
-    use_absolute_delays, add_fake_los_path, use_kernel, i_freq )
+    use_absolute_delays, add_fake_los_path, use_kernel, i_freq, strict )
 ```
 
 ### Inputs:
@@ -347,6 +353,8 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
 - **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
   (single-precision arithmetic; raises if unavailable); `int`; default: 0
 - **`i_freq`** — 0-based frequency index into `path_gain`, `polmat` and `center_freq`, below `n_freq`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_out)` with `n_out = n_path`, or `n_path + 1` with
@@ -403,7 +411,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_spherical) · [MATLAB](
 ```python
 coeff, delay = quadriga_lib.channel.spherical( tx_array, rx_array, tx_pos, tx_orientation, rx_pos, \
     rx_orientation, fbs_pos, lbs_pos, path_gain, path_length, polmat, center_freq, *, \
-    use_absolute_delays, add_fake_los_path, angles, use_kernel, i_freq )
+    use_absolute_delays, add_fake_los_path, angles, use_kernel, i_freq, strict )
 
 # Departure and arrival angles as well
 coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=True )
@@ -434,6 +442,8 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
 - **`use_kernel`** — Kernel of the antenna interpolation and of the coefficient computation: 0 = auto (GENERIC in this
   version), 1 = GENERIC, 2 = AVX2 (single-precision arithmetic; raises if unavailable); `int`; default: 0
 - **`i_freq`** — 0-based frequency index into `path_gain`, `polmat` and `center_freq`, below `n_freq`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_out)` with `n_out = n_path`, or `n_path + 1` with
@@ -490,7 +500,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_tr38901) · [MATLAB](..
 ```python
 chan, gain_dB, layout, index = quadriga_lib.channel.tr38901( bs_array, ut_array, scenario, center_freq, *, n_ut, \
     seed, spacing, grid, area, bs, ut, indoor, time_grid, los, output, attach, links, link_gain, uplink, \
-    o2i_low, config_dirs, stack )
+    o2i_low, config_dirs, stack, strict )
 ```
 
 ### Inputs:
@@ -537,6 +547,8 @@ Simulation settings:
   nan = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF; default: nan
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: None
 - **`stack`** — Snapshot layout of the channels as in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel); default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ### Outputs:
 - **`chan`** — Channels as channel dicts, keys in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel); what taps and rays hold: [gbsm.single_link_channel](geometry-based-stochastic-model.md#gbsm.single_link_channel)

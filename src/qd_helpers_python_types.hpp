@@ -18,6 +18,42 @@
 
 namespace py = pybind11;
 
+// Python flag -> bool
+// - None gives 'default_value'; Python bool and numpy.bool_ give their value
+// - Anything else (also int and str) throws py::type_error naming the input 'name'
+static inline bool qd_python_flag(const py::handle &value, bool default_value, const std::string &name)
+{
+    if (value.is_none())
+        return default_value;
+    if (py::isinstance<py::bool_>(value) || py::isinstance(value, py::module_::import("numpy").attr("bool_")))
+    {
+        const int res = PyObject_IsTrue(value.ptr());
+        if (res < 0)
+            throw py::error_already_set();
+        return res == 1;
+    }
+    throw py::type_error("Input '" + name + "' must be a bool or None.");
+}
+
+// Checks that the keys of a dict are in 'known' or 'strict'; the error names an unknown key and the dict 'var_name'
+// - 'strict' is the argument of the Python function: True / False switch the check on / off for all dicts of the call,
+//   None leaves it to the key 'strict' of the dict (missing or None: on); nested dicts are checked by their readers
+static inline void qd_python_check_keys(const py::dict &d, const std::vector<std::string> &known, const std::string &var_name,
+                                        const py::handle &strict)
+{
+    const bool use_key = strict.is_none() && d.contains("strict");
+    const py::object flag = use_key ? py::object(d["strict"]) : py::reinterpret_borrow<py::object>(strict);
+    if (!qd_python_flag(flag, true, use_key ? var_name + ".strict" : std::string("strict")))
+        return;
+    for (auto item : d)
+    {
+        const std::string key = py::cast<std::string>(py::str(item.first));
+        if (key != "strict" && std::find(known.begin(), known.end(), key) == known.end())
+            throw std::invalid_argument("Unknown key '" + key + "' in '" + var_name +
+                                        "'. Check the spelling. To keep own entries, set 'strict' to False in this dict or as an argument.");
+    }
+}
+
 static inline py::dict qd_python_arrayant2dict(const quadriga_lib::arrayant<double> &ant)
 {
     py::dict output;
@@ -82,10 +118,11 @@ static inline py::dict qd_python_arrayant2dict_multi(const std::vector<quadriga_
     return output;
 }
 
-static inline quadriga_lib::arrayant<double> qd_python_dict2arrayant(const py::dict &arrayant,
-                                                              bool view = false, bool strict = false,
+static inline quadriga_lib::arrayant<double> qd_python_dict2arrayant(const py::dict &arrayant, const std::string &var_name,
+                                                              const py::handle &strict, bool view = false, bool no_copy = false,
                                                               bool validate = false)
 {
+    qd_python_check_keys(arrayant, qd_arrayant_keys, var_name, strict);
     quadriga_lib::arrayant<double> ant;
 
     // A 4D pattern is multi-frequency data, which has its own converter
@@ -95,16 +132,16 @@ static inline quadriga_lib::arrayant<double> qd_python_dict2arrayant(const py::d
                                     "single-frequency (3D) patterns.");
 
     // Mandatory fields
-    ant.e_theta = qd_python_numpy2arma_Cube<std::complex<double>>(arrayant["e_theta"], view, strict);
-    ant.e_phi = qd_python_numpy2arma_Cube<std::complex<double>>(arrayant["e_phi"], view, strict);
-    ant.azimuth_grid = qd_python_numpy2arma_Col<double>(arrayant["azimuth_grid"], view, strict);
-    ant.elevation_grid = qd_python_numpy2arma_Col<double>(arrayant["elevation_grid"], view, strict);
+    ant.e_theta = qd_python_numpy2arma_Cube<std::complex<double>>(arrayant["e_theta"], view, no_copy);
+    ant.e_phi = qd_python_numpy2arma_Cube<std::complex<double>>(arrayant["e_phi"], view, no_copy);
+    ant.azimuth_grid = qd_python_numpy2arma_Col<double>(arrayant["azimuth_grid"], view, no_copy);
+    ant.elevation_grid = qd_python_numpy2arma_Col<double>(arrayant["elevation_grid"], view, no_copy);
 
     // Optional fields; absent or empty ones get their defaults (zeros, identity)
     if (arrayant.contains("element_pos"))
-        ant.element_pos = qd_python_numpy2arma_Mat<double>(arrayant["element_pos"], view, strict);
+        ant.element_pos = qd_python_numpy2arma_Mat<double>(arrayant["element_pos"], view, no_copy);
     if (arrayant.contains("port_weights"))
-        ant.port_weights = qd_python_numpy2arma_Mat<std::complex<double>>(arrayant["port_weights"], view, strict);
+        ant.port_weights = qd_python_numpy2arma_Mat<std::complex<double>>(arrayant["port_weights"], view, no_copy);
     qd_arrayant_fill_defaults(ant);
 
     if (arrayant.contains("center_freq")) // Scalar or array with exactly one element
@@ -131,11 +168,13 @@ static inline quadriga_lib::arrayant<double> qd_python_dict2arrayant(const py::d
 // Multi-frequency: dict → std::vector<arrayant>
 // - 'require_center_freq': 4D input without 'center_freq' raises; pass false only where the frequency is not used
 //   (all entries then get the default 299792458)
-static inline std::vector<quadriga_lib::arrayant<double>> qd_python_dict2arrayant_multi(const py::dict &arrayant,
-                                                                                 bool view = false, bool strict = false,
+static inline std::vector<quadriga_lib::arrayant<double>> qd_python_dict2arrayant_multi(const py::dict &arrayant, const std::string &var_name,
+                                                                                 const py::handle &strict,
+                                                                                 bool view = false, bool no_copy = false,
                                                                                  bool validate = false,
                                                                                  bool require_center_freq = true)
 {
+    qd_python_check_keys(arrayant, qd_arrayant_keys, var_name, strict);
 
     // Determine number of frequencies from e_theta shape
     py::array e_theta_arr = py::cast<py::array>(arrayant["e_theta"]);
@@ -145,7 +184,7 @@ static inline std::vector<quadriga_lib::arrayant<double>> qd_python_dict2arrayan
     if (nd < 3)
     {
         std::vector<quadriga_lib::arrayant<double>> ant(1);
-        ant[0] = qd_python_dict2arrayant(arrayant, view, strict, validate);
+        ant[0] = qd_python_dict2arrayant(arrayant, var_name, strict, view, no_copy, validate);
         return ant;
     }
 
@@ -156,19 +195,19 @@ static inline std::vector<quadriga_lib::arrayant<double>> qd_python_dict2arrayan
         throw std::invalid_argument("'e_theta' must be 3D (single freq) or 4D (multi-freq).");
 
     // Parse pattern fields as vector<Cube>
-    auto e_theta = qd_python_numpy2arma_vecCube<std::complex<double>>(arrayant["e_theta"], view, strict);
-    auto e_phi = qd_python_numpy2arma_vecCube<std::complex<double>>(arrayant["e_phi"], view, strict);
+    auto e_theta = qd_python_numpy2arma_vecCube<std::complex<double>>(arrayant["e_theta"], view, no_copy);
+    auto e_phi = qd_python_numpy2arma_vecCube<std::complex<double>>(arrayant["e_phi"], view, no_copy);
 
     if (e_theta.size() != n_freq || e_phi.size() != n_freq)
         throw std::invalid_argument("Pattern fields must all have the same number of frequency entries.");
 
     // Parse shared fields
-    auto azimuth_grid = qd_python_numpy2arma_Col<double>(arrayant["azimuth_grid"], view, strict);
-    auto elevation_grid = qd_python_numpy2arma_Col<double>(arrayant["elevation_grid"], view, strict);
+    auto azimuth_grid = qd_python_numpy2arma_Col<double>(arrayant["azimuth_grid"], view, no_copy);
+    auto elevation_grid = qd_python_numpy2arma_Col<double>(arrayant["elevation_grid"], view, no_copy);
 
     arma::Mat<double> element_pos;
     if (arrayant.contains("element_pos"))
-        element_pos = qd_python_numpy2arma_Mat<double>(arrayant["element_pos"], view, strict);
+        element_pos = qd_python_numpy2arma_Mat<double>(arrayant["element_pos"], view, no_copy);
 
     std::string name;
     if (arrayant.contains("name"))
@@ -195,13 +234,13 @@ static inline std::vector<quadriga_lib::arrayant<double>> qd_python_dict2arrayan
         py::array pw_arr = py::cast<py::array>(arrayant["port_weights"]);
         if ((int)pw_arr.request().ndim <= 2) // Shared across all frequencies
         {
-            auto pw = qd_python_numpy2arma_Mat<std::complex<double>>(arrayant["port_weights"], view, strict);
+            auto pw = qd_python_numpy2arma_Mat<std::complex<double>>(arrayant["port_weights"], view, no_copy);
             for (size_t f = 0; f < n_freq; ++f)
                 port_weights_vec[f] = pw;
         }
         else // 3D: (n_el, n_ports, n_freq) — slices are per-frequency port weights
         {
-            auto pw_cube = qd_python_numpy2arma_Cube<std::complex<double>>(arrayant["port_weights"], view, strict);
+            auto pw_cube = qd_python_numpy2arma_Cube<std::complex<double>>(arrayant["port_weights"], view, no_copy);
             if (pw_cube.n_slices != n_freq)
                 throw std::invalid_argument("'port_weights' 3rd dimension must match number of frequency entries.");
             for (size_t f = 0; f < n_freq; ++f)
@@ -353,9 +392,10 @@ static inline py::list qd_python_channel2list(const std::vector<quadriga_lib::ch
 // - Per-snapshot members, detected per key: a list of per-snapshot arrays ("list" model, n_path may vary) or one array
 //   with the snapshot index on the last axis ("stack" model); positions, orientations and center_freq are plain arrays
 // - The unstructured 'par' data is not read here (hdf5_write_channel reads it separately)
-static inline quadriga_lib::channel<double> qd_python_dict2channel(const py::dict &dict,
-                                                            bool validate = false)
+static inline quadriga_lib::channel<double> qd_python_dict2channel(const py::dict &dict, const std::string &var_name,
+                                                            const py::handle &strict, bool validate = false)
 {
+    qd_python_check_keys(dict, qd_channel_keys, var_name, strict);
     quadriga_lib::channel<double> c;
 
     auto has = [&](const char *key) -> bool
@@ -400,9 +440,6 @@ static inline quadriga_lib::channel<double> qd_python_dict2channel(const py::dic
     load("rx_orientation", c.rx_orientation);
     load("center_freq", c.center_freq);
 
-    // Coefficients: one complex key "coeff"; the old split keys are refused, so that they are not ignored
-    if (has("coeff_re") || has("coeff_im"))
-        throw std::invalid_argument("Channel dict: the coefficients are one complex key 'coeff'; 'coeff_re' / 'coeff_im' are not read.");
     if (has("coeff"))
     {
         py::object v = dict["coeff"];
@@ -445,8 +482,8 @@ static inline quadriga_lib::channel<double> qd_python_dict2channel(const py::dic
 
 // List of channel dicts -> channels (inverse of qd_python_channel2list); a single dict gives one channel, None none;
 // each dict is read by qd_python_dict2channel
-static inline std::vector<quadriga_lib::channel<double>> qd_python_list2channel(const py::handle &obj,
-                                                                         bool validate = false)
+static inline std::vector<quadriga_lib::channel<double>> qd_python_list2channel(const py::handle &obj, const std::string &var_name,
+                                                                         const py::handle &strict, bool validate = false)
 {
     std::vector<quadriga_lib::channel<double>> channels;
 
@@ -455,7 +492,7 @@ static inline std::vector<quadriga_lib::channel<double>> qd_python_list2channel(
 
     if (py::isinstance<py::dict>(obj))
     {
-        channels.push_back(qd_python_dict2channel(py::reinterpret_borrow<py::dict>(obj), validate));
+        channels.push_back(qd_python_dict2channel(py::reinterpret_borrow<py::dict>(obj), var_name, strict, validate));
         return channels;
     }
 
@@ -468,7 +505,8 @@ static inline std::vector<quadriga_lib::channel<double>> qd_python_list2channel(
     {
         if (!py::isinstance<py::dict>(item))
             throw std::invalid_argument("Each channel list entry must be a dict.");
-        channels.push_back(qd_python_dict2channel(py::reinterpret_borrow<py::dict>(item), validate));
+        const std::string name = var_name + "[" + std::to_string(channels.size()) + "]";
+        channels.push_back(qd_python_dict2channel(py::reinterpret_borrow<py::dict>(item), name, strict, validate));
     }
 
     return channels;
@@ -545,24 +583,7 @@ static inline py::object qd_python_any2numpy(const std::any &dset)
 #undef QD_PY_ANY_ARR
 }
 
-// -------------------------------- Flags and paths --------------------------------
-
-// Python flag -> bool
-// - None gives 'default_value'; Python bool and numpy.bool_ give their value
-// - Anything else (also int and str) throws py::type_error naming the input 'name'
-static inline bool qd_python_flag(const py::handle &value, bool default_value, const std::string &name)
-{
-    if (value.is_none())
-        return default_value;
-    if (py::isinstance<py::bool_>(value) || py::isinstance(value, py::module_::import("numpy").attr("bool_")))
-    {
-        const int res = PyObject_IsTrue(value.ptr());
-        if (res < 0)
-            throw py::error_already_set();
-        return res == 1;
-    }
-    throw py::type_error("Input '" + name + "' must be a bool or None.");
-}
+// -------------------------------- Paths --------------------------------
 
 // Python path -> std::string; returns false if 'value' is not a path
 // - str and bytes as they are; an object with '__fspath__' is converted with os.fspath first
@@ -747,15 +768,11 @@ static inline arma::u32_vec qd_python_u32_entries(const py::handle &obj, const s
 // - 'gr_eps' is complex; a real array is read as imaginary part 0 (copy)
 // - Missing optional keys mean empty; a missing other key or an unknown key throws, naming 'var_name'
 // - Validation is left to is_valid()
-static inline quadriga_lib::gbsm_rays qd_python_dict2gbsm_rays(const py::dict &d, const std::string &var_name = "rays")
+static inline quadriga_lib::gbsm_rays qd_python_dict2gbsm_rays(const py::dict &d, const std::string &var_name,
+                                                                const py::handle &strict)
 {
-    const auto *K = qd_python_gbsm_rays_keys, *K_end = K + std::size(qd_python_gbsm_rays_keys);
-    for (auto item : d)
-    {
-        const std::string key = py::cast<std::string>(py::str(item.first));
-        if (std::find_if(K, K_end, [&](const char *k) { return key == k; }) == K_end)
-            throw std::invalid_argument("Entry '" + key + "' of '" + var_name + "' is unknown.");
-    }
+    const auto *K = qd_python_gbsm_rays_keys;
+    qd_python_check_keys(d, {K, K + std::size(qd_python_gbsm_rays_keys)}, var_name, strict);
     for (size_t k = 0; k < qd_python_gbsm_rays_n_required; ++k)
         if (!d.contains(K[k]))
             throw std::invalid_argument("Entry '" + std::string(K[k]) + "' of '" + var_name + "' is missing.");
@@ -857,17 +874,6 @@ static inline py::object qd_pl_item(const py::dict &d, const char *key)
     return d.contains(key) ? py::object(d[key]) : py::object(py::none());
 }
 
-// A dict whose keys are all in 'known'; the error names an unknown key
-static inline void qd_pl_check_keys(const py::dict &d, const std::vector<std::string> &known, const std::string &var_name)
-{
-    for (auto item : d)
-    {
-        const std::string key = py::cast<std::string>(py::str(item.first));
-        if (std::find(known.begin(), known.end(), key) == known.end())
-            throw std::invalid_argument("Unknown key '" + key + "' in '" + var_name + "'.");
-    }
-}
-
 // Value of a key that must be a dict; None or missing = not given
 static inline bool qd_pl_get_dict(const py::dict &d, const char *key, py::dict &out, const std::string &var_name)
 {
@@ -931,11 +937,12 @@ static inline unsigned long long qd_pl_unsigned(const py::handle &h, const std::
 }
 
 // Dict -> arrayant (not validated); a missing key is a std::invalid_argument naming the dict
-static inline quadriga_lib::arrayant<double> qd_pl_dict2arrayant(const py::dict &d, bool view, const std::string &name)
+static inline quadriga_lib::arrayant<double> qd_pl_dict2arrayant(const py::dict &d, bool view, const std::string &name,
+                                                                   const py::handle &strict)
 {
     try
     {
-        return qd_python_dict2arrayant(d, view, false, false);
+        return qd_python_dict2arrayant(d, name, strict, view);
     }
     catch (py::error_already_set &e)
     {
@@ -1041,9 +1048,10 @@ static inline py::list qd_pl_string_lists2list(const std::vector<std::vector<std
 static const std::vector<std::string> qd_pl_nodes_keys = {QD_PL_NODES(QD_PL_NAME)};
 
 // Dict -> layout_nodes; with 'view' the numpy memory is aliased where possible (read-only use)
-static inline quadriga_lib::layout_nodes qd_python_dict2nodes(const py::dict &d, bool view, const std::string &var_name = "nodes")
+static inline quadriga_lib::layout_nodes qd_python_dict2nodes(const py::dict &d, bool view, const std::string &var_name,
+                                                              const py::handle &strict)
 {
-    qd_pl_check_keys(d, qd_pl_nodes_keys, var_name);
+    qd_python_check_keys(d, qd_pl_nodes_keys, var_name, strict);
     quadriga_lib::layout_nodes o;
     QD_PL_NODES(QD_PL_READ)
     py::dict sp;
@@ -1079,9 +1087,10 @@ static inline py::dict qd_python_nodes2dict(const quadriga_lib::layout_nodes &o)
 
 static const std::vector<std::string> qd_pl_links_keys = {QD_PL_LINKS(QD_PL_NAME)};
 
-static inline quadriga_lib::layout_links qd_python_dict2links(const py::dict &d, bool view, const std::string &var_name = "links")
+static inline quadriga_lib::layout_links qd_python_dict2links(const py::dict &d, bool view, const std::string &var_name,
+                                                              const py::handle &strict)
 {
-    qd_pl_check_keys(d, qd_pl_links_keys, var_name);
+    qd_python_check_keys(d, qd_pl_links_keys, var_name, strict);
     quadriga_lib::layout_links o;
     QD_PL_LINKS(QD_PL_READ)
     py::object v = qd_pl_item(d, "seed");
@@ -1112,18 +1121,19 @@ static const std::vector<std::string> qd_pl_layout_keys = {QD_PL_LAYOUT(QD_PL_NA
 
 // Dict -> layout; with 'view' the numpy memory is aliased where possible, so the layout must be used read-only; antenna
 // entries are not validated here
-static inline quadriga_lib::layout qd_python_dict2layout(const py::dict &d, bool view, const std::string &var_name = "layout")
+static inline quadriga_lib::layout qd_python_dict2layout(const py::dict &d, bool view, const std::string &var_name,
+                                                              const py::handle &strict)
 {
-    qd_pl_check_keys(d, qd_pl_layout_keys, var_name);
+    qd_python_check_keys(d, qd_pl_layout_keys, var_name, strict);
     quadriga_lib::layout o;
     QD_PL_LAYOUT(QD_PL_READ)
     py::dict sub;
     if (qd_pl_get_dict(d, "tx", sub, var_name))
-        o.tx = qd_python_dict2nodes(sub, view, var_name + ".tx");
+        o.tx = qd_python_dict2nodes(sub, view, var_name + ".tx", strict);
     if (qd_pl_get_dict(d, "rx", sub, var_name))
-        o.rx = qd_python_dict2nodes(sub, view, var_name + ".rx");
+        o.rx = qd_python_dict2nodes(sub, view, var_name + ".rx", strict);
     if (qd_pl_get_dict(d, "links", sub, var_name))
-        o.links = qd_python_dict2links(sub, view, var_name + ".links");
+        o.links = qd_python_dict2links(sub, view, var_name + ".links", strict);
     py::object v = qd_pl_item(d, "seed");
     if (!v.is_none())
         o.seed = qd_pl_seed(v, var_name + ".seed");
@@ -1147,7 +1157,7 @@ static inline quadriga_lib::layout qd_python_dict2layout(const py::dict &d, bool
             {
                 if (!py::isinstance<py::dict>(band))
                     throw std::invalid_argument("Entry '" + name + "' must be a list of arrayant dicts, one per band.");
-                o.antenna.back().push_back(qd_pl_dict2arrayant(py::reinterpret_borrow<py::dict>(band), view, name + "[" + std::to_string(b++) + "]"));
+                o.antenna.back().push_back(qd_pl_dict2arrayant(py::reinterpret_borrow<py::dict>(band), view, name + "[" + std::to_string(b++) + "]", strict));
                 auto &ant = o.antenna.back().back();
                 if (ant.e_theta.is_empty()) // A band that is not evaluated: undo the defaults of the reader
                     ant.element_pos.reset(), ant.port_weights.reset();
@@ -1197,7 +1207,8 @@ static inline py::dict qd_python_layout2dict(const quadriga_lib::layout &o)
 // -------------------------------- gbsm_rays --------------------------------
 
 // List (one entry per link) of ray dicts or lists of ray dicts (one per frequency object) -> rays[n_link][n_obj]
-static inline std::vector<std::vector<quadriga_lib::gbsm_rays>> qd_pl_list2rays(const py::handle &h, const std::string &var_name)
+static inline std::vector<std::vector<quadriga_lib::gbsm_rays>> qd_pl_list2rays(const py::handle &h, const std::string &var_name,
+                                                                              const py::handle &strict)
 {
     std::vector<std::vector<quadriga_lib::gbsm_rays>> rays;
     if (h.is_none())
@@ -1210,7 +1221,7 @@ static inline std::vector<std::vector<quadriga_lib::gbsm_rays>> qd_pl_list2rays(
         const std::string name = var_name + "[" + std::to_string(l++) + "]";
         rays.emplace_back();
         if (py::isinstance<py::dict>(entry))
-            rays.back().push_back(qd_python_dict2gbsm_rays(py::reinterpret_borrow<py::dict>(entry), name));
+            rays.back().push_back(qd_python_dict2gbsm_rays(py::reinterpret_borrow<py::dict>(entry), name, strict));
         else if (py::isinstance<py::list>(entry) || py::isinstance<py::tuple>(entry))
         {
             size_t f = 0;
@@ -1218,7 +1229,7 @@ static inline std::vector<std::vector<quadriga_lib::gbsm_rays>> qd_pl_list2rays(
             {
                 if (!py::isinstance<py::dict>(e))
                     throw std::invalid_argument("Input '" + name + "' must be a ray dict or a list of ray dicts.");
-                rays.back().push_back(qd_python_dict2gbsm_rays(py::reinterpret_borrow<py::dict>(e), name + "[" + std::to_string(f++) + "]"));
+                rays.back().push_back(qd_python_dict2gbsm_rays(py::reinterpret_borrow<py::dict>(e), name + "[" + std::to_string(f++) + "]", strict));
             }
         }
         else

@@ -267,6 +267,42 @@ class test_case(unittest.TestCase):
         with self.assertRaises(TypeError):
             quadriga_lib.arrayant.interpolate_pattern(self.ant, self.az, self.el, freq=[1e9])
 
+    def test_unknown_keys(self):
+        f, az, el = quadriga_lib.arrayant.interpolate_pattern, self.az, self.el
+        ant = dict(self.ant, element_pos=np.array([[0.1, -0.2], [0.0, 0.0], [0.0, 0.0]]))
+        dist = f(ant, az, el, dist=True)[2]
+        self.assertGreater(np.abs(dist).max(), 0.05)
+        # An unknown key is an error that names the key and the input, also for a misspelled mandatory key
+        typo = {("element_position" if k == "element_pos" else k): v for k, v in ant.items()}
+        theta = {("e_thta" if k == "e_theta" else k): v for k, v in ant.items()}
+        for bad, key in ((typo, "element_position"), (theta, "e_thta"), (dict(ant, port_weights_re=np.eye(2)), "port_weights_re"),
+                         (dict(self.ant_m, foo=1), "foo"), (dict(ant, Strict=False), "Strict")):
+            with self.assertRaises(ValueError) as ctx:
+                f(bad, az, el)
+            self.assertIn("Unknown key '%s' in 'arrayant'." % key, str(ctx.exception))
+        with self.assertRaisesRegex(ValueError, "Unknown key 'foo' in 'arrayant2'."):
+            quadriga_lib.arrayant.join_arrays(ant, dict(ant, foo=1))
+        # The key 'strict' decides, the argument 'strict' wins over it; the known keys are still read
+        note = dict(ant, note="x")
+        for a, kwargs in ((dict(note, strict=False), {}), (dict(note, strict=np.bool_(False)), {"strict": None}),
+                          (note, {"strict": False}), (dict(note, strict=True), {"strict": False}),
+                          (dict(ant, strict=True), {}), (dict(ant, strict=None), {"strict": True})):
+            npt.assert_allclose(f(a, az, el, dist=True, **kwargs)[2], dist, atol=1e-14)
+        for a, kwargs in ((dict(note, strict=None), {}), (dict(note, strict=True), {}), (dict(note, strict=False), {"strict": True})):
+            with self.assertRaisesRegex(ValueError, "Unknown key 'note' in 'arrayant'."):
+                f(a, az, el, **kwargs)
+        with self.assertRaises(KeyError):  # mandatory keys stay mandatory
+            f(theta, az, el, strict=False)
+        # Outputs hold neither the extra keys nor 'strict'
+        out = quadriga_lib.arrayant.copy_element(dict(note, strict=False), 0, 1)
+        self.assertEqual(set(out), {"e_theta", "e_phi", "azimuth_grid", "elevation_grid", "element_pos", "port_weights",
+                                    "center_freq", "name"})
+        with self.assertRaisesRegex(TypeError, "Input 'arrayant.strict' must be a bool or None."):
+            f(dict(ant, strict="no"), az, el)
+        npt.assert_allclose(f(dict(ant, strict="no"), az, el, dist=True, strict=False)[2], dist, atol=1e-14)  # key not read
+        with self.assertRaisesRegex(TypeError, "Input 'strict' must be a bool or None."):
+            f(ant, az, el, strict=0)
+
 
 if __name__ == "__main__":
     unittest.main()

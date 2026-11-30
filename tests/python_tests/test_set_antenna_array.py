@@ -107,6 +107,12 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "single-frequency"):  # a 4D array
             quadriga_lib.layout.set_antenna_array(L, multi)
 
+    def test_unknown_keys(self):
+        f, bad = quadriga_lib.layout.set_antenna_array, dict(self.ant, foo=1)
+        with self.assertRaisesRegex(ValueError, "Unknown key 'foo' in 'array'."):
+            f(self.L, bad)
+        self.assertEqual(set(f(self.L, bad, strict=False)["antenna"][0][0]), set(self.ant))
+
 
 if __name__ == "__main__":
     unittest.main()

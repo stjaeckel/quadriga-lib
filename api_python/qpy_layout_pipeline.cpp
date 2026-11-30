@@ -24,7 +24,7 @@ Channel coefficients of a layout in one call
 ## Usage:
 ```
 channels, index = quadriga_lib.layout.get_channels_layout( layout, *, times, output, method, mobility, overlap, \
-    seed, config_dirs, link_gain, stack )
+    seed, config_dirs, link_gain, stack, strict )
 ```
 
 ## Inputs:
@@ -42,6 +42,8 @@ channels, index = quadriga_lib.layout.get_channels_layout( layout, *, times, out
   str; default: None
 - **`link_gain`** — `False`: without the link gain, as in [[get_channels_from_rays]]; default: `True`
 - **`stack`** — Snapshot layout of the channels as in [[hdf5_read_channel]]; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; list of channel dicts, keys in
@@ -76,9 +78,10 @@ py::tuple get_channels_layout(const py::dict &layout,
                               long long seed,
                               py::handle config_dirs,
                               py::handle link_gain,
-                              py::handle stack)
+                              py::handle stack,
+                              const py::handle &strict)
 {
-    const auto lay = qd_python_dict2layout(layout, true, "layout");
+    const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
     const auto times_a = qd_python_numpy2arma_Col<double>(times, true);
     const auto config_dirs_v = qd_pl_config_dirs(config_dirs);
     const bool link_gain_b = qd_python_flag(link_gain, true, "link_gain");
@@ -103,7 +106,7 @@ Draw the discrete state of the propagation links of a layout (stage 1 of the cha
 ## Usage:
 ```
 layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low, pol_variability, anchor_freq, \
-    sos_preset, seed, config_dirs )
+    sos_preset, seed, config_dirs, strict )
 ```
 
 ## Inputs:
@@ -119,6 +122,8 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
 - **`seed`** — Master seed, >= -1; -1 = `layout_in["seed"]`, if that is -1 one draw of the system random device. The
   seed used is written to `layout_out["seed"]`; default: -1
 - **`config_dirs`** — Folders of user conf files, searched before the shipped folder; str or list of str; default: None
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`layout_out`** — The layout with `links` and `seed` set; the rest is unchanged
@@ -180,9 +185,10 @@ py::dict init_link_states(const py::dict &layout_in,
                           double anchor_freq,
                           const std::string &sos_preset,
                           long long seed,
-                          py::handle config_dirs)
+                          py::handle config_dirs,
+                          const py::handle &strict)
 {
-    auto lay = qd_python_dict2layout(layout_in, false, "layout_in");
+    auto lay = qd_python_dict2layout(layout_in, false, "layout_in", strict);
     const auto o2i_low_a = qd_python_numpy2arma_Col<double>(o2i_low, true);
     const auto config_dirs_v = qd_pl_config_dirs(config_dirs);
 
@@ -203,7 +209,7 @@ Rays of the propagation links of a layout (stage 2 of the channel pipeline)
 
 ## Usage:
 ```
-rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers )
+rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers, strict )
 ```
 
 ## Inputs:
@@ -212,6 +218,8 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers )
 - **`i_link`** — Propagation links, 0-based, without repetition; `None` = all (none for links without entries); default:
   None; `(n_out,)`
 - **`scatterers`** — Solve the first- and last-bounce scatterers, needed for the mobility `"drift"`; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`rays`** — Rays per link and frequency, a list of `n_out` lists of `N` ray dicts with the keys of [[ssf_rays]],
@@ -240,9 +248,10 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers )
 MD!*/
 py::list generate_rays(const py::dict &layout,
                        py::handle i_link,
-                       py::handle scatterers)
+                       py::handle scatterers,
+                       const py::handle &strict)
 {
-    const auto lay = qd_python_dict2layout(layout, true, "layout");
+    const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
     const auto i_link_a = qd_python_numpy2arma_Col<arma::uword>(i_link, true, false, "i_link");
 
     const auto rays = quadriga_lib::generate_rays(lay, i_link_a, qd_python_flag(scatterers, false, "scatterers"));
@@ -264,7 +273,7 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
 ## Usage:
 ```
 channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i_link, times, output, mobility, oxygen, \
-    use_absolute_delays, overlap, link_gain, stack )
+    use_absolute_delays, overlap, link_gain, stack, strict )
 ```
 
 ## Inputs:
@@ -285,6 +294,8 @@ channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i
 - **`link_gain`** — `False`: the link gain is left out (0 dB), so the coefficients have no path loss, O2I loss and
   shadow fading; the K-factor ratio stays; default: `True`
 - **`stack`** — Snapshot layout of the channels as in [[hdf5_read_channel]]; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`channels`** — Channels; list of channel dicts, keys in [[hdf5_read_channel]]
@@ -328,10 +339,11 @@ py::tuple get_channels_from_rays(const py::dict &layout,
                             py::handle use_absolute_delays,
                             double overlap,
                             py::handle link_gain,
-                            py::handle stack)
+                            py::handle stack,
+                            const py::handle &strict)
 {
-    const auto lay = qd_python_dict2layout(layout, true, "layout");
-    const auto rays_v = qd_pl_list2rays(rays, "rays");
+    const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
+    const auto rays_v = qd_pl_list2rays(rays, "rays", strict);
     const auto i_link_a = qd_python_numpy2arma_Col<arma::uword>(i_link, true, false, "i_link");
     const auto times_a = qd_python_numpy2arma_Col<double>(times, true);
     const bool oxygen_b = qd_python_flag(oxygen, false, "oxygen");
@@ -358,7 +370,7 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
 
 ## Usage:
 ```
-node, site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, rays, i_freq, tx_port )
+node, site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, rays, i_freq, tx_port, strict )
 ```
 
 ## Inputs:
@@ -369,6 +381,8 @@ node, site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, ray
   `N` ray dicts (a ray dict alone for a link with one), `N = 1` or `n_freq`; default: None
 - **`i_freq`** — Frequency index into `layout["center_freq"]`, 0-based; default: 0
 - **`tx_port`** — Port of the Tx antennas, 0-based; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`node`** — Serving Tx node per terminal, 0-based; int64; `(n_rx_terminal,)`
@@ -401,10 +415,11 @@ py::tuple attach_terminals(const py::dict &layout,
                            const std::string &rule,
                            py::handle rays,
                            arma::uword i_freq,
-                           arma::uword tx_port)
+                           arma::uword tx_port,
+                           const py::handle &strict)
 {
-    const auto lay = qd_python_dict2layout(layout, true, "layout");
-    const auto rays_v = qd_pl_list2rays(rays, "rays");
+    const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
+    const auto rays_v = qd_pl_list2rays(rays, "rays", strict);
 
     arma::uvec site;
     arma::mat gain_dB;
@@ -427,7 +442,7 @@ Write the rays of a layout with their link gain to a QRT file
 
 ## Usage:
 ```
-shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays )
+shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays, strict )
 ```
 
 ## Inputs:
@@ -438,6 +453,8 @@ shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays )
 - **`rays`** — Rays of all links from [[generate_rays]], possibly edited, one object with all frequencies per link;
   `None` = generated for batches of sites with up to 256 links, which bounds the memory; list of `n_link` lists of one
   ray dict (or the ray dicts alone); default: None
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`shift`** — Shift of the local coordinates in x and y in [m]; `(2,)`
@@ -466,11 +483,12 @@ shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays )
 MD!*/
 py::array_t<double> export_rays_qrt(const py::handle &fn,
                                     const py::dict &layout,
-                                    py::handle rays)
+                                    py::handle rays,
+                                    const py::handle &strict)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
-    const auto lay = qd_python_dict2layout(layout, true, "layout");
-    const auto rays_v = qd_pl_list2rays(rays, "rays");
+    const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
+    const auto rays_v = qd_pl_list2rays(rays, "rays", strict);
 
     const arma::vec shift = quadriga_lib::export_rays_qrt(fn_s, lay, rays_v);
     return qd_python_copy2numpy(&shift);

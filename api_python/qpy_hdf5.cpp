@@ -397,7 +397,7 @@ Write channel objects to one or several slots of an HDF5 channel file
 
 ## Usage:
 ```
-code = quadriga_lib.channel.hdf5_write_channel( fn, chan, par, ix, iy, iz, iw )
+code = quadriga_lib.channel.hdf5_write_channel( fn, chan, par, ix, iy, iz, iw, *, strict )
 ```
 
 ## Inputs:
@@ -411,6 +411,8 @@ code = quadriga_lib.channel.hdf5_write_channel( fn, chan, par, ix, iy, iz, iw )
 - **`ix`** — Slot index along x, 0-based; int or `n_chan` entries; default: `None` (`0 ... n_chan - 1`)
 - **`iy`**, **`iz`**, **`iw`** — Slot indices along y, z and w, 0-based; int or `n_chan` entries; default:
   `None` (0)
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `chan`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ## Output:
 - **`code`** — `0` if the slot was empty, `1` if its data was replaced; int64; `(n_chan,)`
@@ -435,11 +437,12 @@ py::array_t<py::ssize_t> hdf5_write_channel(const py::handle &fn,
                                          py::handle ix,
                                          py::handle iy,
                                          py::handle iz,
-                                         py::handle iw)
+                                         py::handle iw,
+                                         const py::handle &strict)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
 
-    std::vector<quadriga_lib::channel<double>> channels = qd_python_list2channel(chan, false); // C++ validates, naming the entry
+    std::vector<quadriga_lib::channel<double>> channels = qd_python_list2channel(chan, "chan", strict); // C++ validates, naming the entry
     const arma::uword n_chan = (arma::uword)channels.size();
     if (n_chan == 0)
         throw std::invalid_argument("Input 'chan' must contain at least one channel.");

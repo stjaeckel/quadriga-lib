@@ -67,7 +67,7 @@ Calculate the beamwidth and pointing angles of the elements of an antenna array 
 ## Usage:
 ```
 beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg = \
-    quadriga_lib.arrayant.calc_beamwidth( arrayant, *, i_element, threshold_dB )
+    quadriga_lib.arrayant.calc_beamwidth( arrayant, *, i_element, threshold_dB, strict )
 ```
 
 ## Inputs:
@@ -76,6 +76,8 @@ beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg = \
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements)
 - **`threshold_dB`** — Threshold below the peak in dB, positive and finite; 3 dB is the half-power beamwidth;
   loudspeakers state the coverage angle between the -6 dB points, use 6; default: 3.0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`beamwidth_az_deg`** — Azimuth beamwidth in degrees; `(n_out,)`, 4D input `(n_out, n_freq)`
@@ -100,10 +102,11 @@ MD!*/
 
 py::tuple calc_beamwidth(const py::dict &arrayant,
                          py::handle i_element,
-                         double threshold_dB)
+                         double threshold_dB,
+                         const py::handle &strict)
 {
     // Pattern arrays as views; 3D single-frequency and 4D multi-frequency arrays; validated by the C++ function
-    const auto ant_multi = qd_python_dict2arrayant_multi(arrayant, true, false, false, false);
+    const auto ant_multi = qd_python_dict2arrayant_multi(arrayant, "arrayant", strict, true, false, false, false);
     const arma::uvec i_el = qd_python_numpy2arma_Col<arma::uword>(i_element, true, false, "i_element");
 
     if (ant_multi.size() == 1) // Single frequency: 1D outputs (n_out,)
@@ -131,13 +134,15 @@ Calculate the directivity in dBi of the elements of an antenna array
 
 ## Usage:
 ```
-directivity_dBi = quadriga_lib.arrayant.calc_directivity( arrayant, *, i_element )
+directivity_dBi = quadriga_lib.arrayant.calc_directivity( arrayant, *, i_element, strict )
 ```
 
 ## Inputs:
 - **`arrayant`** — Arrayant dict ([[generate_antenna]]); 4D pattern arrays hold a multi-frequency array; only the
   pattern arrays and the grids are needed
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements)
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Output:
 - **`directivity_dBi`** — Directivity in dBi; `(n_out,)`, 4D input `(n_out, n_freq)`
@@ -152,10 +157,11 @@ directivity_dBi = quadriga_lib.arrayant.calc_directivity( arrayant, *, i_element
 MD!*/
 
 py::array_t<double> calc_directivity(const py::dict &arrayant,
-                                     py::handle i_element)
+                                     py::handle i_element,
+                                     const py::handle &strict)
 {
     // Pattern arrays as views; 3D single-frequency and 4D multi-frequency arrays; validated by the C++ function
-    const auto ant_multi = qd_python_dict2arrayant_multi(arrayant, true, false, false, false);
+    const auto ant_multi = qd_python_dict2arrayant_multi(arrayant, "arrayant", strict, true, false, false, false);
     const arma::uvec i_el = qd_python_numpy2arma_Col<arma::uword>(i_element, true, false, "i_element");
 
     if (ant_multi.size() == 1) // Single frequency: 1D output (n_out,)
@@ -184,11 +190,11 @@ Apply the port weights of an antenna array: one pattern per port
 # Single frequency
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant )
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid, \
-    elevation_grid )
+    elevation_grid, strict )
 
 # Multiple frequencies (freq_new as a 1D array, or a frequency-dependent input antenna)
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid, \
-    elevation_grid )
+    elevation_grid, strict )
 
 # Acoustic array (speed of sound)
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, propagation_speed=343.0 )
@@ -210,6 +216,8 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, center_ports=
   $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
   zero weights stays at the origin. A plane-wave channel is unchanged, and the slower phase over angle makes
   interpolation of coupled sub-arrays more accurate; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Output:
 - **`arrayant_out`** — Arrayant dict with `n_ports` elements, each holding the pattern of that port; `name` is kept,
@@ -233,7 +241,8 @@ py::dict apply_port_weights(const py::dict &arrayant,
                             py::handle azimuth_grid,
                             py::handle elevation_grid,
                             double propagation_speed,
-                            bool center_ports)
+                            bool center_ports,
+                            const py::handle &strict)
 {
     // Optional output grids (empty Col = keep the input grid)
     const auto azimuth_grid_a = qd_python_numpy2arma_Col<double>(azimuth_grid, true);
@@ -245,7 +254,7 @@ py::dict apply_port_weights(const py::dict &arrayant,
         freq_new_a.reset();
 
     // Length 1 for a single-frequency dict
-    auto ant = qd_python_dict2arrayant_multi(arrayant, true, false, true);
+    auto ant = qd_python_dict2arrayant_multi(arrayant, "arrayant", strict, true, false, true);
 
     // Multi-frequency branch: frequency-dependent input, or a freq_new vector with > 1 entry
     if (ant.size() > 1 || freq_new_a.n_elem > 1)
@@ -275,7 +284,7 @@ Join the elements of two antenna arrays into a new array
 
 ## Usage:
 ```
-arrayant_out = quadriga_lib.arrayant.join_arrays( arrayant1, arrayant2 )
+arrayant_out = quadriga_lib.arrayant.join_arrays( arrayant1, arrayant2, *, strict )
 ```
 
 ## Inputs:
@@ -283,6 +292,8 @@ arrayant_out = quadriga_lib.arrayant.join_arrays( arrayant1, arrayant2 )
   elements come first in the output
 - **`arrayant2`** — Second array with the same sampling grids; 4D input needs as many frequency entries as the first and
   matching `center_freq` values at each index
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Output:
 - **`arrayant_out`** — New arrayant dict with `n_elem1 + n_elem2` elements and `n_ports1 + n_ports2` ports, in the form
@@ -295,10 +306,11 @@ arrayant_out = quadriga_lib.arrayant.join_arrays( arrayant1, arrayant2 )
 MD!*/
 
 py::dict join_arrays(const py::dict &arrayant1,
-                     const py::dict &arrayant2)
+                     const py::dict &arrayant2,
+                     const py::handle &strict)
 {
-    auto ant1 = qd_python_dict2arrayant_multi(arrayant1, true, false, true, false);
-    auto ant2 = qd_python_dict2arrayant_multi(arrayant2, true, false, true, false);
+    auto ant1 = qd_python_dict2arrayant_multi(arrayant1, "arrayant1", strict, true, false, true, false);
+    auto ant2 = qd_python_dict2arrayant_multi(arrayant2, "arrayant2", strict, true, false, true, false);
 
     if (ant1.empty() || ant2.empty())
         throw std::invalid_argument("Inputs 'arrayant1' and 'arrayant2' cannot be empty.");
@@ -328,6 +340,8 @@ Copy a single element of an antenna array to one or more destination slots
 
 ## Usage:
 ```
+arrayant_out = quadriga_lib.arrayant.copy_element( arrayant, i_source, i_target, *, strict )
+
 # Copy element 0 to position 1
 arrayant_out = quadriga_lib.arrayant.copy_element( arrayant, 0, 1 )
 
@@ -345,6 +359,8 @@ arrayant_out = quadriga_lib.arrayant.copy_element( arrayant, [0, 1], [2, 3] )
   pairwise copies from `i_source[k]` to `i_target[k]`
 - **`i_target`** — Destination indices, 0-based, not empty; int, or list or array `(n_copy,)`; a single `i_source` is
   copied to each of them, several need the same length
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Output:
 - **`arrayant_out`** — Arrayant dict with the copies, in the form of `arrayant` (3D or 4D)
@@ -357,7 +373,8 @@ MD!*/
 
 py::dict copy_element(const py::dict &arrayant,
                       const py::handle &i_source,
-                      const py::handle &i_target)
+                      const py::handle &i_target,
+                      const py::handle &strict)
 {
     // Index vectors (0-based)
     const auto source = qd_python_numpy2arma_Col<arma::uword>(i_source, true, false, "i_source");
@@ -369,7 +386,7 @@ py::dict copy_element(const py::dict &arrayant,
     if (source.n_elem > 1 && source.n_elem != dest.n_elem)
         throw std::invalid_argument("Inputs 'i_source' and 'i_target' must have the same length when 'i_source' has more than one entry.");
 
-    auto ant = qd_python_dict2arrayant_multi(arrayant, false, false, true, false);
+    auto ant = qd_python_dict2arrayant_multi(arrayant, "arrayant", strict, false, false, true, false);
 
     // Apply the copy to every frequency entry
     if (source.n_elem == 1)
@@ -392,7 +409,7 @@ Rotate the patterns of an antenna array using Euler rotations
 
 ## Usage:
 ```
-arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, usage, i_element )
+arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, usage, i_element, strict )
 ```
 
 ## Inputs:
@@ -412,6 +429,8 @@ arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, u
    | 3    | Yes     | Yes          | No              |
    | 4    | Yes     | No           | No              |
 - **`i_element`** — Element indices to rotate, 0-based, no duplicates; default: `None` (all elements)
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Output:
 - **`arrayant_out`** — Rotated arrayant dict, in the form of `arrayant` (3D or 4D)
@@ -426,7 +445,8 @@ MD!*/
 py::dict rotate_pattern(const py::dict &arrayant,
                         const py::handle &orientation,
                         unsigned usage,
-                        const py::handle &i_element)
+                        const py::handle &i_element,
+                        const py::handle &strict)
 {
     const arma::vec ori = qd_python_numpy2arma_Col<double>(orientation, true); // 3 elements, checked by C++
 
@@ -434,7 +454,7 @@ py::dict rotate_pattern(const py::dict &arrayant,
     const arma::uvec i_el = qd_python_numpy2arma_Col<arma::uword>(i_element, true, false, "i_element");
 
     // A copy: the caller's arrays are not changed
-    auto ant_vec = qd_python_dict2arrayant_multi(arrayant, false, false, false, false);
+    auto ant_vec = qd_python_dict2arrayant_multi(arrayant, "arrayant", strict, false, false, false, false);
 
     if (ant_vec.size() > 1) // Frequency-dependent: rotate every entry
     {

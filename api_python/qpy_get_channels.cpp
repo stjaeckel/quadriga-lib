@@ -98,9 +98,10 @@ static inline arma::Mat<double> qd_python_get_xyz(const py::handle &h, const cha
 }
 
 // IRS arrayant dict: the port weights hold the IRS weights; without one, C++ raises instead of using identity
-static inline quadriga_lib::arrayant<double> qd_irs_dict2arrayant(const py::dict &irs)
+static inline quadriga_lib::arrayant<double> qd_irs_dict2arrayant(const py::dict &irs, const std::string &var_name,
+                                                                    const py::handle &strict)
 {
-    auto ant = qd_python_dict2arrayant(irs, true);
+    auto ant = qd_python_dict2arrayant(irs, var_name, strict, true);
     auto given = [&](const char *key)
     { return irs.contains(key) && !irs[key].is_none() && py::array::ensure(irs[key]).size() != 0; };
     if (!given("port_weights"))
@@ -173,7 +174,7 @@ Calculate MIMO channel coefficients and delays for planar wave propagation
 ```
 coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_pos, tx_orientation, rx_pos, \
     rx_orientation, aod, eod, aoa, eoa, path_gain, path_length, polmat, center_freq, *, \
-    use_absolute_delays, add_fake_los_path, use_kernel, i_freq )
+    use_absolute_delays, add_fake_los_path, use_kernel, i_freq, strict )
 ```
 
 ## Inputs:
@@ -200,6 +201,8 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
 - **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
   (single-precision arithmetic; raises if unavailable); `int`; default: 0
 - **`i_freq`** — 0-based frequency index into `path_gain`, `polmat` and `center_freq`, below `n_freq`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_out)` with `n_out = n_path`, or `n_path + 1` with
@@ -247,7 +250,8 @@ py::tuple get_channels_planar(const py::dict &tx_array,
                               py::handle use_absolute_delays,
                               py::handle add_fake_los_path,
                               const int use_kernel,
-                              const arma::uword i_freq)
+                              const arma::uword i_freq,
+                              const py::handle &strict)
 {
     const bool use_absolute_delays_b = qd_python_flag(use_absolute_delays, false, "use_absolute_delays");
     const bool add_fake_los_path_b = qd_python_flag(add_fake_los_path, false, "add_fake_los_path");
@@ -257,8 +261,8 @@ py::tuple get_channels_planar(const py::dict &tx_array,
     qd_python_keep_dict_values(tx_array, keep_alive);
     qd_python_keep_dict_values(rx_array, keep_alive);
 
-    const auto ant_tx_a = qd_python_dict2arrayant(tx_array, true);
-    const auto ant_rx_a = qd_python_dict2arrayant(rx_array, true);
+    const auto ant_tx_a = qd_python_dict2arrayant(tx_array, "tx_array", strict, true);
+    const auto ant_rx_a = qd_python_dict2arrayant(rx_array, "rx_array", strict, true);
     const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
     const arma::uword n_ports_tx = ant_tx_a.n_ports(), n_ports_rx = ant_rx_a.n_ports();
 
@@ -345,7 +349,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 ```
 coeff, delay = quadriga_lib.channel.spherical( tx_array, rx_array, tx_pos, tx_orientation, rx_pos, \
     rx_orientation, fbs_pos, lbs_pos, path_gain, path_length, polmat, center_freq, *, \
-    use_absolute_delays, add_fake_los_path, angles, use_kernel, i_freq )
+    use_absolute_delays, add_fake_los_path, angles, use_kernel, i_freq, strict )
 
 # Departure and arrival angles as well
 coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=True )
@@ -376,6 +380,8 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
 - **`use_kernel`** — Kernel of the antenna interpolation and of the coefficient computation: 0 = auto (GENERIC in this
   version), 1 = GENERIC, 2 = AVX2 (single-precision arithmetic; raises if unavailable); `int`; default: 0
 - **`i_freq`** — 0-based frequency index into `path_gain`, `polmat` and `center_freq`, below `n_freq`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_out)` with `n_out = n_path`, or `n_path + 1` with
@@ -431,7 +437,8 @@ py::tuple get_channels_spherical(const py::dict &tx_array,
                                  py::handle add_fake_los_path,
                                  py::handle angles,
                                  const int use_kernel,
-                                 const arma::uword i_freq)
+                                 const arma::uword i_freq,
+                                 const py::handle &strict)
 {
     const bool use_absolute_delays_b = qd_python_flag(use_absolute_delays, false, "use_absolute_delays");
     const bool add_fake_los_path_b = qd_python_flag(add_fake_los_path, false, "add_fake_los_path");
@@ -442,8 +449,8 @@ py::tuple get_channels_spherical(const py::dict &tx_array,
     qd_python_keep_dict_values(tx_array, keep_alive);
     qd_python_keep_dict_values(rx_array, keep_alive);
 
-    const auto ant_tx_a = qd_python_dict2arrayant(tx_array, true);
-    const auto ant_rx_a = qd_python_dict2arrayant(rx_array, true);
+    const auto ant_tx_a = qd_python_dict2arrayant(tx_array, "tx_array", strict, true);
+    const auto ant_rx_a = qd_python_dict2arrayant(rx_array, "rx_array", strict, true);
     const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
     const arma::uword n_ports_tx = ant_tx_a.n_ports(), n_ports_rx = ant_rx_a.n_ports();
 
@@ -530,7 +537,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
 ```
 coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_orientation, rx_pos, \
     rx_orientation, fbs_pos, lbs_pos, path_gain, path_length, polmat, freq, freq_new, *, \
-    use_absolute_delays, add_fake_los_path, propagation_speed, use_kernel )
+    use_absolute_delays, add_fake_los_path, propagation_speed, use_kernel, strict )
 ```
 
 ## Inputs:
@@ -553,6 +560,8 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
 - **`propagation_speed`** — Wave speed in m/s, > 0; default: 299792458.0
 - **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
   (single-precision arithmetic; raises if unavailable); `int`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_out, n_freq_new)`, `n_out = n_path`, or `n_path + 1` with
@@ -593,13 +602,14 @@ py::tuple get_channels_multifreq(const py::dict &tx_array,
                                  py::handle use_absolute_delays,
                                  py::handle add_fake_los_path,
                                  const double propagation_speed,
-                                 const int use_kernel)
+                                 const int use_kernel,
+                                 const py::handle &strict)
 {
     const bool use_absolute_delays_b = qd_python_flag(use_absolute_delays, false, "use_absolute_delays");
     const bool add_fake_los_path_b = qd_python_flag(add_fake_los_path, false, "add_fake_los_path");
 
-    auto ant_tx_vec = qd_python_dict2arrayant_multi(tx_array, true);
-    auto ant_rx_vec = qd_python_dict2arrayant_multi(rx_array, true);
+    auto ant_tx_vec = qd_python_dict2arrayant_multi(tx_array, "tx_array", strict, true);
+    auto ant_rx_vec = qd_python_dict2arrayant_multi(rx_array, "rx_array", strict, true);
 
     const auto fbs_pos_a = qd_python_numpy2arma_Mat(fbs_pos, true);
     const auto lbs_pos_a = qd_python_numpy2arma_Mat(lbs_pos, true);
@@ -657,7 +667,7 @@ coeff, delay, active_path_out = quadriga_lib.channel.irs( tx_array, rx_array, ir
     tx_pos, tx_orientation, rx_pos, rx_orientation, irs_pos, irs_orientation, \
     fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, polmat_1, \
     fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, polmat_2, center_freq, \
-    *, i_irs, threshold_dB, use_absolute_delays, angles, irs_array_2, active_path, use_kernel )
+    *, i_irs, threshold_dB, use_absolute_delays, angles, irs_array_2, active_path, use_kernel, strict )
 
 # Departure and arrival angles as well
 coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..., angles=True )
@@ -691,6 +701,8 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
 - **`active_path`** — Path pairs to keep, replacing `threshold_dB`; bool or numeric (nonzero = keep);
   `(n_path_1 * n_path_2,)`; default: `None` (`threshold_dB`)
 - **`use_kernel`** — Kernel of both segments, as in [[channel.spherical]]; `int`; default: 0
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_path_irs)` with the number of kept path pairs `n_path_irs`
@@ -737,21 +749,22 @@ py::tuple get_channels_irs(const py::dict &tx_array,
                            py::handle angles,
                            py::handle irs_array_2,
                            py::handle active_path,
-                           const int use_kernel)
+                           const int use_kernel,
+                           const py::handle &strict)
 {
     const bool want_absolute = qd_python_flag(use_absolute_delays, false, "use_absolute_delays");
     const bool want_angles = qd_python_flag(angles, false, "angles");
 
-    const auto tx_array_a = qd_python_dict2arrayant(tx_array, true);
-    const auto rx_array_a = qd_python_dict2arrayant(rx_array, true);
-    const auto irs_array_a = qd_irs_dict2arrayant(irs_array);
+    const auto tx_array_a = qd_python_dict2arrayant(tx_array, "tx_array", strict, true);
+    const auto rx_array_a = qd_python_dict2arrayant(rx_array, "rx_array", strict, true);
+    const auto irs_array_a = qd_irs_dict2arrayant(irs_array, "irs_array", strict);
 
     quadriga_lib::arrayant<double> irs_array_2_a;
     if (!irs_array_2.is_none())
     {
         if (!py::isinstance<py::dict>(irs_array_2))
             throw py::type_error("Input 'irs_array_2' must be a dict or None.");
-        irs_array_2_a = qd_irs_dict2arrayant(py::reinterpret_borrow<py::dict>(irs_array_2));
+        irs_array_2_a = qd_irs_dict2arrayant(py::reinterpret_borrow<py::dict>(irs_array_2), "irs_array_2", strict);
     }
 
     const auto tx_pos_a = qd_python_numpy2arma_Col(tx_pos, true, false, "tx_pos", 3);
@@ -828,7 +841,7 @@ Generate indoor MIMO channels of the IEEE TGn, TGac, TGah and TGax models
 chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, center_freq, *, \
     tap_spacing, n_users, observation_time, update_interval, speed_station_kmh, speed_env_kmh, \
     dist, n_floors, uplink, offset_angles_deg, n_subpath, doppler_effect, seed, \
-    kf, xpr_nlos, sf_std_los_dB, sf_std_nlos_dB, dist_breakpoint, n_walls, wall_loss_dB, stack )
+    kf, xpr_nlos, sf_std_los_dB, sf_std_nlos_dB, dist_breakpoint, n_walls, wall_loss_dB, stack, strict )
 ```
 
 ## Inputs:
@@ -863,6 +876,8 @@ chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, cent
   (0)
 - **`wall_loss_dB`** — Loss of one wall in dB, finite; TGax: 5 or 7; default: 5.0
 - **`stack`** — Snapshot layout of the channels as in [[hdf5_read_channel]]; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Output:
 - **`chan`** — Channels, list of `n_users` dicts, keys in [[hdf5_read_channel]]: `name` (`"user_<i>"`), `center_freq`,
@@ -935,11 +950,12 @@ py::list get_channels_ieee_indoor(const py::dict &ap_array,
                                   const double dist_breakpoint,
                                   const py::handle &n_walls,
                                   const double wall_loss_dB,
-                                  const py::handle &stack)
+                                  const py::handle &stack,
+                                  const py::handle &strict)
 {
     // None gives an empty container, which selects the C++ default
-    const auto ant_tx_a = qd_python_dict2arrayant(ap_array, true);
-    const auto ant_rx_a = qd_python_dict2arrayant(sta_array, true);
+    const auto ant_tx_a = qd_python_dict2arrayant(ap_array, "ap_array", strict, true);
+    const auto ant_rx_a = qd_python_dict2arrayant(sta_array, "sta_array", strict, true);
     const auto dist_a = qd_python_numpy2arma_Col<double>(dist, true);
     const auto n_floors_a = qd_python_numpy2arma_Col<arma::uword>(n_floors, true, false, "n_floors");
     const bool uplink_b = qd_python_flag(uplink, false, "uplink");
@@ -971,7 +987,7 @@ Generate the channels of a TR 38.901 scenario in one call
 ```
 chan, gain_dB, layout, index = quadriga_lib.channel.tr38901( bs_array, ut_array, scenario, center_freq, *, n_ut, \
     seed, spacing, grid, area, bs, ut, indoor, time_grid, los, output, attach, links, link_gain, uplink, \
-    o2i_low, config_dirs, stack )
+    o2i_low, config_dirs, stack, strict )
 ```
 
 ## Inputs:
@@ -1018,6 +1034,8 @@ Simulation settings:
   nan = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF; default: nan
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: None
 - **`stack`** — Snapshot layout of the channels as in [[hdf5_read_channel]]; default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`chan`** — Channels as channel dicts, keys in [[hdf5_read_channel]]; what taps and rays hold: [[gbsm.single_link_channel]]
@@ -1100,10 +1118,11 @@ py::tuple get_channels_tr38901(const py::dict &bs_array,
                                py::handle uplink,
                                const double o2i_low,
                                py::handle config_dirs,
-                               py::handle stack)
+                               py::handle stack,
+                               const py::handle &strict)
 {
-    const auto bs_a = qd_python_dict2arrayant(bs_array, true);
-    const auto ut_a = qd_python_dict2arrayant(ut_array, true);
+    const auto bs_a = qd_python_dict2arrayant(bs_array, "bs_array", strict, true);
+    const auto ut_a = qd_python_dict2arrayant(ut_array, "ut_array", strict, true);
     const auto vec = [](py::handle h) { return qd_python_numpy2arma_Col<double>(h, true); };
     const bool link_gain_b = qd_python_flag(link_gain, true, "link_gain");
     const bool uplink_b = qd_python_flag(uplink, false, "uplink");

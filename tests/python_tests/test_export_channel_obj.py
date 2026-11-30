@@ -173,7 +173,7 @@ class test_export_channel_obj(unittest.TestCase):
         cases = [
             ({k: v for k, v in chan.items() if k != 'delay'}, 'Delays are missing or incomplete.'),
             (dict(_to_lists(chan), interact_coord=[np.zeros((3, 6))] * 3), "must match the sum of 'n_interact'."),
-            (dict(chan, coeff_re=chan['coeff'].real), "'coeff_re' / 'coeff_im' are not read"),
+            (dict(chan, coeff_re=chan['coeff'].real), "Unknown key 'coeff_re' in 'chan'."),
         ]
         for c, msg in cases:
             with self.assertRaisesRegex(ValueError, msg):

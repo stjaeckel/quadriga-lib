@@ -21,7 +21,7 @@ Set the antenna of layout nodes from the arguments of generate_antenna, a QDANT 
 
 ## Usage:
 ```
-layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_node, center_freq, evaluate )
+layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_node, center_freq, evaluate, strict )
 ```
 
 ## Inputs:
@@ -46,6 +46,8 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_no
   layout, which the nodes take from the given entries; default: NaN
 - **`evaluate`** — `True`: generate all antennas of the layout that are not evaluated yet; `False`: none, the nodes of
   new antennas use the generic antenna until [[eval_antennas]] is called; default: `True`
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
 
 ## Outputs:
 - **`layout_out`** — The layout with the new antenna lists and `i_antenna`
@@ -92,9 +94,10 @@ py::dict set_antenna(const py::dict &layout_in,
                      py::handle rx,
                      py::handle i_node,
                      double center_freq,
-                     py::handle evaluate)
+                     py::handle evaluate,
+                     const py::handle &strict)
 {
-    auto lay = qd_python_dict2layout(layout_in, false, "layout_in");
+    auto lay = qd_python_dict2layout(layout_in, false, "layout_in", strict);
     const auto i_node_a = qd_python_numpy2arma_Col<arma::uword>(i_node, true, false, "i_node");
     const bool rx_b = qd_python_flag(rx, false, "rx"), evaluate_b = qd_python_flag(evaluate, true, "evaluate");
 
@@ -124,7 +127,7 @@ Set the antenna of layout nodes from an evaluated array
 
 ## Usage:
 ```
-layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, rx, i_node, center_freq )
+layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, rx, i_node, center_freq, strict )
 ```
 
 ## Inputs:
@@ -135,6 +138,8 @@ layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, rx, i_n
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by `rx`, 0-based; int or `(n,)`; `None`: all of them;
   default: `None`
 - **`center_freq`** — Band in [Hz], positive; NaN: one antenna for all bands; default: NaN
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`layout_out`** — The layout with the new antenna lists and `i_antenna`
@@ -162,10 +167,11 @@ py::dict set_antenna_array(const py::dict &layout_in,
                            const py::dict &array,
                            py::handle rx,
                            py::handle i_node,
-                           double center_freq)
+                           double center_freq,
+                           const py::handle &strict)
 {
-    auto lay = qd_python_dict2layout(layout_in, false, "layout_in");
-    const auto array_a = qd_pl_dict2arrayant(array, true, "array"); // The library validates the array
+    auto lay = qd_python_dict2layout(layout_in, false, "layout_in", strict);
+    const auto array_a = qd_pl_dict2arrayant(array, true, "array", strict); // The library validates the array
     const auto i_node_a = qd_python_numpy2arma_Col<arma::uword>(i_node, true, false, "i_node");
 
     quadriga_lib::set_antenna(lay, array_a, qd_python_flag(rx, false, "rx"), i_node_a, center_freq);
@@ -184,13 +190,15 @@ Generate the antenna arrays of a layout from the antenna lines
 
 ## Usage:
 ```
-layout_out = quadriga_lib.layout.eval_antennas( layout_in, *, center_freq )
+layout_out = quadriga_lib.layout.eval_antennas( layout_in, *, center_freq, strict )
 ```
 
 ## Inputs:
 - **`layout_in`** — Layout dict, keys in [[layout.csv_read]]
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `None` = keep
   `layout_in["center_freq"]`; `(n_freq,)`; default: None
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
 
 ## Outputs:
 - **`layout_out`** — The layout with evaluated `antenna`
@@ -213,9 +221,10 @@ layout_out = quadriga_lib.layout.eval_antennas( layout_in, *, center_freq )
 - [[set_antenna]] (sets the antennas of nodes)
 MD!*/
 py::dict eval_antennas(const py::dict &layout_in,
-                       py::handle center_freq)
+                       py::handle center_freq,
+                       const py::handle &strict)
 {
-    auto lay = qd_python_dict2layout(layout_in, false, "layout_in");
+    auto lay = qd_python_dict2layout(layout_in, false, "layout_in", strict);
     const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
 
     lay.eval_antennas(center_freq_a);

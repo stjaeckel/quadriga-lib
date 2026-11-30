@@ -116,6 +116,8 @@ assert_throws( @() quadriga_lib.ssf_scatterers( rmfield( rays(1), 'delay' ) ), .
 s = rays(1);
 s.foo = 1;
 assert_throws( @() quadriga_lib.ssf_scatterers( s ), 'Unknown field ''foo'' in ''rays''.' );
+s.strict = false;
+assertFalse( any( isfield( quadriga_lib.ssf_scatterers( s ), { 'foo', 'strict' } ) ) );
 s = rays(1);
 s.gr_eps_re = 1; % The split fields of earlier versions are refused
 assert_throws( @() quadriga_lib.ssf_scatterers( s ), 'Unknown field ''gr_eps_re'' in ''rays''.' );
