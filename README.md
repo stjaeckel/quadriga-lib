@@ -210,14 +210,31 @@ Octave is not supported on Windows.
 
 ### Conda
 
-A conda environment provides compilers, CMake, Octave and Python in one place:
+The conda environment `quadriga` has everything for the tests, the tutorials and the website, and on Linux also the compiler, CMake and Octave. On Linux, in the repository folder:
 
 ```bash
-conda create --name quadriga-lib -c conda-forge python numpy pytest h5py compilers make cmake octave
-conda activate quadriga-lib
+conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib \
+    jupyter octave octave_kernel cxx-compiler cmake make git \
+    pytest h5py pandoc markdown-it-py mdit-py-plugins
+conda activate quadriga
 make
 make python_install
 ```
+
+If MATLAB is on the `PATH`, `make` uses GCC 12 of the system instead of the compiler of the environment (see [MATLAB and GCC](#matlab-and-gcc)); `make matlab=OFF` leaves the MATLAB interface out.
+
+On Windows, the compiler and CMake are installed as described under [Windows](#windows); Octave is not supported. In the Miniforge Prompt:
+
+```bat
+conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib ^
+    jupyter pytest h5py pandoc markdown-it-py mdit-py-plugins
+conda activate quadriga
+call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+```
+
+Then, in the repository folder, `nmake` builds the library, and `conda env config vars set PYTHONPATH=%CD%\lib` makes its Python module available in the environment. This is needed once; run `conda deactivate` and `conda activate quadriga` afterwards, so that it takes effect in the open prompt.
+
+If the environment `quadriga` already exists, activate it and install the packages with `conda install` (without `-n quadriga`) instead.
 
 ### MATLAB and GCC
 

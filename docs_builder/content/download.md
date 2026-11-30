@@ -5,7 +5,7 @@ description = "Download and install Quadriga-Lib on Windows, Ubuntu and other Li
 
 How to get Quadriga-Lib running: the downloads, then the installation for each platform, from the packages or built from the source code, and a first example in each language. Pick your platform in the menu; each section is complete on its own.
 
-%%GAP: before the 1.0 release: update the downloads (current version, Windows package), build and upload the wheels to PyPI, including Python 3.15 (and 3.16 if released), then drop the python=3.14 pin here and in the Setup section of the tutorials page, and check every install route on this page with the released packages.%%
+%%GAP: before the 1.0 release: update the downloads (current version, Windows package), build and upload the wheels to PyPI, including Python 3.15 (and 3.16 if released), then drop the python=3.14 pin here, in the Setup section of the tutorials page and in the README, and check every install route on this page with the released packages.%%
 
 ## Download {#download}
 
@@ -45,6 +45,14 @@ pip install quadriga-lib
 ### From source
 
 - Install the Build Tools for Visual Studio 2022 from the [Visual Studio older downloads](https://visualstudio.microsoft.com/vs/older-downloads/) page (MATLAB does not support Visual Studio 2026 yet) with the workload "Desktop development with C++"; it includes CMake and Ninja. Install [Git](https://git-scm.com/downloads/win), or take the source code from the [download section](#download) instead of `git clone`. Optionally MATLAB.
+- With conda, set up the environment first, in the Miniforge Prompt. It also has the packages for the tests, the [tutorials](tutorials.html) and the website. If the environment `quadriga` already exists, activate it and install the packages with `conda install` (without `-n quadriga`) instead:
+
+```bat
+conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib ^
+    jupyter pytest h5py pandoc markdown-it-py mdit-py-plugins
+conda activate quadriga
+```
+
 - In the "x64 Native Tools Command Prompt", or in the Miniforge Prompt after `call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"`:
 
 ```bat
@@ -53,7 +61,7 @@ cd quadriga-lib
 nmake
 ```
 
-- `nmake` builds the library, the MATLAB interface into `+quadriga_lib` and the Python module into `lib`. MATLAB: `addpath('C:\path\to\quadriga-lib')`. Python: `set PYTHONPATH=C:\path\to\quadriga-lib\lib`, or in a conda environment `conda env config vars set PYTHONPATH=%CD%\lib` once.
+- `nmake` builds the library, the MATLAB interface into `+quadriga_lib` and the Python module into `lib`. MATLAB: `addpath('C:\path\to\quadriga-lib')`. Python: `set PYTHONPATH=C:\path\to\quadriga-lib\lib`, or in a conda environment `conda env config vars set PYTHONPATH=%CD%\lib` once, in the folder `quadriga-lib`, and then `conda deactivate` and `conda activate quadriga`, so that it takes effect in the open prompt.
 
 ## Ubuntu {#ubuntu}
 
@@ -107,15 +115,20 @@ pip install quadriga-lib
 
 ### From source
 
+- The environment has the compiler, Octave and the packages for the tests, the [tutorials](tutorials.html) and the website:
+
 ```bash
-conda install --override-channels -c conda-forge cxx-compiler cmake make git
+conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib \
+    jupyter octave octave_kernel cxx-compiler cmake make git \
+    pytest h5py pandoc markdown-it-py mdit-py-plugins
+conda activate quadriga
 git clone https://github.com/stjaeckel/quadriga-lib.git
 cd quadriga-lib
 make
 make python_install
 ```
 
-- In an active environment, `make` uses its compiler and Octave; `make python_install` copies the module into the environment. MATLAB / Octave: `addpath('/path/to/quadriga-lib')`.
+- In an active environment, `make` uses its compiler and Octave; `make python_install` copies the module into the environment. If MATLAB is on the `PATH`, `make` also builds the MATLAB interface and uses GCC 12 of the system instead (on Ubuntu `sudo apt install g++-12`); `make matlab=OFF` leaves it out. If the environment `quadriga` already exists, activate it and install the packages with `conda install` (without `-n quadriga`) instead. MATLAB / Octave: `addpath('/path/to/quadriga-lib')`.
 
 ## C++ and more options {#cpp}
 
