@@ -820,7 +820,7 @@ TEST_CASE("QDANT vector - Non-speaker arrayant roundtrip")
 
     REQUIRE(vec_read.size() == 3);
 
-    CHECK(vec_read[0].name == "omni");
+    CHECK(vec_read[0].name == "iso");
     CHECK(vec_read[1].name == "dipole");
     CHECK(vec_read[2].name == "half-wave-dipole");
 

@@ -85,6 +85,8 @@ TEST_CASE("set_antenna - the argument form gives the same array as generate_ante
          quadriga_lib::generate_antenna<double>("3GPP-UT", 45.0, 3.5e9, {}, {}, {}, {2}, {}, {}, {}, {0.12, 0.06}, {3, 1})},
         {"custom", {{"res", {30.0}}, {"element", {50.0, 20.0, 15.0}}}, quadriga_lib::generate_antenna<double>("custom", 30.0, 3.5e9, {50.0, 20.0, 15.0})},
         {"half-wave-dipole", {{"res", {30.0}}}, quadriga_lib::generate_antenna<double>("half-wave-dipole", 30.0, 3.5e9)},
+        {"iso", {}, quadriga_lib::generate_antenna<double>("iso", NAN, 3.5e9)},
+        {"omni", {}, quadriga_lib::generate_antenna<double>("iso", NAN, 3.5e9)}, // Alias
     };
     for (const item &it : items)
     {

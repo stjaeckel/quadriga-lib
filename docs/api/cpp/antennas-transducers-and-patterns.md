@@ -424,7 +424,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
 - **`type`** — Antenna type:
    | `type`                       | Antenna                                                                    | Inputs besides `res`, `center_freq`                                                |
    | ---------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-   | `omni`                       | Isotropic element, vertical polarization                                   | none                                                                               |
+   | `iso` (or `omni`)            | Isotropic element, vertical polarization                                   | none                                                                               |
    | `xpol`                       | Two isotropic elements, vertical and horizontal polarization               | none                                                                               |
    | `dipole` (or `short-dipole`) | Short dipole, vertical polarization                                        | none                                                                               |
    | `half-wave-dipole`           | Half-wave dipole, vertical polarization                                    | none                                                                               |
@@ -435,7 +435,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
    | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
    | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
 - **`res`** *(optional)* — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has
-  `floor(360 / res)` azimuth and `floor(180 / res)` elevation steps; NaN or <= 0: 10° for `omni` and `xpol`, 1°
+  `floor(360 / res)` azimuth and `floor(180 / res)` elevation steps; NaN or <= 0: 10° for `iso` and `xpol`, 1°
   otherwise; ignored if `pattern` is given
 - **`center_freq`** *(optional)* — Center frequency in Hz; positive and finite; NaN: 299792458 (wavelength 1 m)
 - **`element`** *(optional)* — Element parameters per type:
@@ -485,7 +485,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
 ### Example:
 ```cpp
 // Vertically polarized isotropic antenna, 1 degree grid; custom element with 30 x 20 degree beamwidth at 299792458 Hz
-auto omni = quadriga_lib::generate_antenna("omni", 1.0);
+auto iso = quadriga_lib::generate_antenna("iso", 1.0);
 auto beam = quadriga_lib::generate_antenna("custom", 1.0, NAN, {30.0, 20.0});
 
 // Table 7.8-2, BS config 1: two 4 x 4 panels 2.5 wavelengths apart, +/-45 deg Model-2, one port per polarization

@@ -315,7 +315,7 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#generate_antenna) · 
 
 ### Usage:
 ```python
-# omni, xpol, dipole, half-wave-dipole
+# iso, xpol, dipole, half-wave-dipole
 ant = quadriga_lib.arrayant.generate_antenna( type, res, *, center_freq )
 
 # Custom-shape element
@@ -340,7 +340,7 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
 - **`type`** — Antenna type; str:
    | `type`                       | Antenna                                                                    | Inputs besides `res`, `center_freq`                                                |
    | ---------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-   | `omni`                       | Isotropic element, vertical polarization                                   | none                                                                               |
+   | `iso` (or `omni`)            | Isotropic element, vertical polarization                                   | none                                                                               |
    | `xpol`                       | Two isotropic elements, vertical and horizontal polarization               | none                                                                               |
    | `dipole` (or `short-dipole`) | Short dipole, vertical polarization                                        | none                                                                               |
    | `half-wave-dipole`           | Half-wave dipole, vertical polarization                                    | none                                                                               |
@@ -352,7 +352,7 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
    | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
 - **`res`** — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has `floor(360 / res)` azimuth
   and `floor(180 / res)` elevation steps; NaN or <= 0: the default; ignored if `pattern` is given; default: 10 for
-  `omni` and `xpol`, 1 otherwise
+  `iso` and `xpol`, 1 otherwise
 - **`center_freq`** — Center frequency in Hz; positive and finite; NaN: the default; default: 299792458 (wavelength 1 m)
 - **`element`** — Element parameters per type; default: `None` (the defaults below):
   - `custom` `[az_3dB, el_3dB, floor_dB]`: half-power beamwidths in degrees (> 0, Inf: no taper); floor of the power

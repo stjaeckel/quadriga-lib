@@ -731,7 +731,7 @@ double qd_grid_points(const std::string &line, const std::vector<std::string> &c
         return 1.0e6;
     double res = NAN;
     if (qd_csv::parse_number(a[c_res - cf], res, true) != qd_csv::number_status::ok || !(res > 0.0))
-        res = type == "omni" || type == "xpol" ? 10.0 : 1.0; // Defaults of generate_antenna
+        res = type == "iso" || type == "omni" || type == "xpol" ? 10.0 : 1.0; // Defaults of generate_antenna
     res = std::min(std::max(res, 0.1), 90.0);
     return (std::floor(360.0 / res) + 1.0) * (std::floor(180.0 / res) + 1.0);
 }

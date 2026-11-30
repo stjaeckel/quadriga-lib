@@ -129,8 +129,8 @@ static void run(fz::input &in)
     }
     case 8:
     {
-        const char *types[] = {"omni", "xpol", "dipole", "short-dipole", "half-wave-dipole", "custom", "ula", "3GPP", "3gpp", "multibeam", "3GPP-UT", "3GPP-CPE"};
-        std::string type = in.ConsumeIntegralInRange<int>(0, 15) != 0 ? types[in.ConsumeIntegralInRange<int>(0, 11)] : in.ConsumeRandomLengthString(12);
+        const char *types[] = {"iso", "omni", "xpol", "dipole", "short-dipole", "half-wave-dipole", "custom", "ula", "3GPP", "3gpp", "multibeam", "3GPP-UT", "3GPP-CPE"};
+        std::string type = in.ConsumeIntegralInRange<int>(0, 15) != 0 ? types[in.ConsumeIntegralInRange<int>(0, 12)] : in.ConsumeRandomLengthString(12);
         arma::uvec panel = utuple(in, 4, c ? 3 : 1), ports = utuple(in, 2, 3), pol = utuple(in, 2, 7);
         arma::vec spacing = vtuple(in, 4), element = vtuple(in, 5);
         arma::mat steer = in.mat<double>(in.size(3), in.size(3)), beams = in.mat<double>(in.size(4), in.size(4));

@@ -9,7 +9,7 @@ Sources: the MATLAB-only generators of QuaDRiGa (`qd_arrayant.generate_antenna`)
 Decided 2026-11-16. After v1.0 the interface of `generate_antenna` stays stable:
 
 - Reserved codes: `pol` 4 to 6 throw in v1.0 and are reserved (e.g. for circular polarisation later); a code is never given a new meaning once it had one.
-- Type names: a type tied to one document carries its prefix (`3GPP`, `3GPP-UT`, `3GPP-CPE`, later e.g. `ITU-M2101`); a generic physical model has a plain name (`omni`, `dipole`, later e.g. `circular-aperture`).
+- Type names: a type tied to one document carries its prefix (`3GPP`, `3GPP-UT`, `3GPP-CPE`, later e.g. `ITU-M2101`); a generic physical model has a plain name (`iso`, `dipole`, later e.g. `circular-aperture`).
 - Tuples grow only at the end: a new trailing entry has a default, so existing calls keep their meaning (e.g. `res` may later become `[step_deg, max_angle_deg]` for narrow-beam grids).
 - `element` is the per-type hook: a new type defines its own `element` entries instead of a new position; new positions, if needed, are appended with a default.
 - No new Python outputs later (a new Python output is a breaking change, SPEC_PYTHON_API): what a layout system later needs from the generator (e.g. the resolved parameter record that regenerates an antenna) becomes a member of the returned arrayant.

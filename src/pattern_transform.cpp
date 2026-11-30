@@ -173,7 +173,7 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &
         }
         else // step < 0.1 degree --> Use subsampled sphere
         {
-            auto sub = quadriga_lib::generate_antenna<dtype>("omni", 1.0);
+            auto sub = quadriga_lib::generate_antenna<dtype>("iso", 1.0);
             sub.e_theta.zeros();
             arma::Col<unsigned> has_az(361), has_el(181);
 

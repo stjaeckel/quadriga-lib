@@ -154,9 +154,9 @@ static quadriga_lib::arrayant<dtype> qd_arrayant_grid(double res_in, arma::uword
 
 // Isotropic radiator with vertical polarization
 template <typename dtype>
-static quadriga_lib::arrayant<dtype> qd_generate_arrayant_omni(double res)
+static quadriga_lib::arrayant<dtype> qd_generate_arrayant_iso(double res)
 {
-    auto ant = qd_arrayant_grid<dtype>(res, 1, "omni");
+    auto ant = qd_arrayant_grid<dtype>(res, 1, "iso");
     ant.e_theta.ones();
     qd_arrayant_mark_valid(ant);
     return ant;
@@ -335,7 +335,7 @@ static void qd_apply_polarization(quadriga_lib::arrayant<dtype> &ant, unsigned p
     }
 }
 
-// The polarization set of an array type: the TR element of 'par' ('tr_element') or the omni element on the grid of
+// The polarization set of an array type: the TR element of 'par' ('tr_element') or the isotropic element on the grid of
 // 'res', or the field patterns of 'pattern' ('regular_grid': resampled to a regular grid); a one-element set gets the
 // polarizations of 'pol' and 'model'
 template <typename dtype>
@@ -347,7 +347,7 @@ static quadriga_lib::arrayant<dtype> qd_polarized_element(bool tr_element, const
     if (pattern.n_elements() == 0)
     {
         res = qd_arrayant_grid_resolution(res, 1.0, "res");
-        elem = tr_element ? qd_tr38901_element<dtype>(par, res) : qd_generate_arrayant_omni<dtype>(res);
+        elem = tr_element ? qd_tr38901_element<dtype>(par, res) : qd_generate_arrayant_iso<dtype>(res);
     }
     else
     {
@@ -440,7 +440,7 @@ static quadriga_lib::arrayant<dtype> qd_arrayant_panel(const quadriga_lib::array
     return ant;
 }
 
-// The 3GPP and ULA types: the panel array of qd_arrayant_panel with the TR element ('tr_element') or the omni element,
+// The 3GPP and ULA types: the panel array of qd_arrayant_panel with the TR element ('tr_element') or the isotropic element,
 // or with the field patterns of 'pattern'
 template <typename dtype>
 static quadriga_lib::arrayant<dtype> qd_generate_panel_array(bool tr_element, const arma::uvec &panel, double center_freq,
@@ -576,7 +576,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::
     arma::uword n_elements = ant.n_elements();
     const arma::Mat<std::complex<dtype>> cpl_eye = ant.port_weights;
 
-    auto probe = qd_generate_arrayant_omni<dtype>(30.0);
+    auto probe = qd_generate_arrayant_iso<dtype>(30.0);
 
     // Phase shifters
     arma::Mat<std::complex<dtype>> cpl;
@@ -770,7 +770,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
 - **`type`** — Antenna type:<br><br>
    | `type`                       | Antenna                                                                    | Inputs besides `res`, `center_freq`                                                |
    | ---------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-   | `omni`                       | Isotropic element, vertical polarization                                   | none                                                                               |
+   | `iso` (or `omni`)            | Isotropic element, vertical polarization                                   | none                                                                               |
    | `xpol`                       | Two isotropic elements, vertical and horizontal polarization               | none                                                                               |
    | `dipole` (or `short-dipole`) | Short dipole, vertical polarization                                        | none                                                                               |
    | `half-wave-dipole`           | Half-wave dipole, vertical polarization                                    | none                                                                               |
@@ -781,7 +781,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
    | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
    | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
 - **`res`** *(optional)* — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has
-  `floor(360 / res)` azimuth and `floor(180 / res)` elevation steps; NaN or <= 0: 10° for `omni` and `xpol`, 1°
+  `floor(360 / res)` azimuth and `floor(180 / res)` elevation steps; NaN or <= 0: 10° for `iso` and `xpol`, 1°
   otherwise; ignored if `pattern` is given
 - **`center_freq`** *(optional)* — Center frequency in Hz; positive and finite; NaN: 299792458 (wavelength 1 m)
 - **`element`** *(optional)* — Element parameters per type:
@@ -831,7 +831,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
 ## Example:
 ```
 // Vertically polarized isotropic antenna, 1 degree grid; custom element with 30 x 20 degree beamwidth at 299792458 Hz
-auto omni = quadriga_lib::generate_antenna("omni", 1.0);
+auto iso = quadriga_lib::generate_antenna("iso", 1.0);
 auto beam = quadriga_lib::generate_antenna("custom", 1.0, NAN, {30.0, 20.0});
 
 // Table 7.8-2, BS config 1: two 4 x 4 panels 2.5 wavelengths apart, +/-45 deg Model-2, one port per polarization
@@ -902,7 +902,8 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
     const unsigned ula = 0x5F, tgpp = 0x7F | 0x200, multibeam = 0x3AB, device = 0x8 | 0x20 | 0x40 | 0x400 | 0x800;
     const bool handheld = type == "3GPP-UT" || type == "3gpp-ut", cpe = type == "3GPP-CPE" || type == "3gpp-cpe";
     unsigned uses;
-    if (type == "omni" || type == "xpol" || type == "dipole" || type == "short-dipole" || type == "half-wave-dipole")
+    const bool iso = type == "iso" || type == "omni";
+    if (iso || type == "xpol" || type == "dipole" || type == "short-dipole" || type == "half-wave-dipole")
         uses = 0;
     else if (type == "custom")
         uses = 0x20;
@@ -924,11 +925,11 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
         center_freq = 299792458.0;
     qd_check_center_freq(center_freq);
     if (std::isnan(res) || (res <= 0.0 && std::isfinite(res)))
-        res = (type == "omni" || type == "xpol") ? 10.0 : 1.0;
+        res = (iso || type == "xpol") ? 10.0 : 1.0;
 
     quadriga_lib::arrayant<dtype> ant;
-    if (type == "omni")
-        ant = qd_generate_arrayant_omni<dtype>(res);
+    if (iso)
+        ant = qd_generate_arrayant_iso<dtype>(res);
     else if (type == "xpol")
         ant = qd_generate_arrayant_xpol<dtype>(res);
     else if (type == "dipole" || type == "short-dipole")

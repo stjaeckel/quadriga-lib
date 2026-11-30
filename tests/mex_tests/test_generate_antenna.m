@@ -17,7 +17,8 @@ assertElementsAlmostEqual( ant.elevation_grid, linspace(-pi/2, pi/2, 7), 'absolu
 assertEqual( ant.element_pos, [0; 0; 0] );
 assertEqual( ant.port_weights, 1 );
 assertEqual( ant.center_freq, 299792458 );
-assertTrue( strcmp(ant.name, 'omni') );
+assertTrue( strcmp(ant.name, 'iso') );                 % 'omni' is an alias of 'iso'
+assertEqual( quadriga_lib.generate_antenna( 'iso', 30 ), ant );
 
 %% Outputs: none sets ans
 quadriga_lib.generate_antenna( 'omni', 30 );

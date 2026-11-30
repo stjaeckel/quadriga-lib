@@ -51,7 +51,7 @@ namespace qd_layout
 // Antenna generator types as bits, for the 'antenna_types' of an antenna column
 enum : unsigned
 {
-    t_simple = 1,    // omni, xpol, dipole, short-dipole, half-wave-dipole
+    t_simple = 1,    // iso, omni, xpol, dipole, short-dipole, half-wave-dipole
     t_custom = 2,
     t_ula = 4,
     t_3gpp = 8,
@@ -176,7 +176,7 @@ static inline int find_column(std::string_view name)
 // Bit set of the antenna type of the 'antenna' column (as accepted by generate_antenna, or "qdant"); 0 = unknown
 static inline unsigned antenna_type_mask(const std::string &type)
 {
-    if (type == "omni" || type == "xpol" || type == "dipole" || type == "short-dipole" || type == "half-wave-dipole")
+    if (type == "iso" || type == "omni" || type == "xpol" || type == "dipole" || type == "short-dipole" || type == "half-wave-dipole")
         return t_simple;
     if (type == "custom")
         return t_custom;

@@ -101,10 +101,10 @@ static void peak_direction(const quadriga_lib::arrayant<dtype> &a, arma::uword i
     az = double(a.azimuth_grid(k / a.n_elevation())) * 180.0 / arma::datum::pi;
 }
 
-TEST_CASE("Generate Arrayant - Minimal test omni")
+TEST_CASE("Generate Arrayant - Minimal test iso")
 {
-    auto ant = quadriga_lib::generate_antenna<float>("omni", 1.0);
-    CHECK(ant.name == "omni");
+    auto ant = quadriga_lib::generate_antenna<float>("iso", 1.0);
+    CHECK(ant.name == "iso");
     CHECK(ant.n_elevation() == 181);
     CHECK(ant.n_azimuth() == 361);
 
@@ -112,8 +112,8 @@ TEST_CASE("Generate Arrayant - Minimal test omni")
     CHECK(arma::approx_equal(ant.e_theta.slice(0), O, "absdiff", 1e-7));
     CHECK(arma::approx_equal(ant.e_phi.slice(0), Z, "absdiff", 1e-7));
 
-    auto ant2 = quadriga_lib::generate_antenna<double>("omni", 10.0);
-    CHECK(ant2.name == "omni");
+    auto ant2 = quadriga_lib::generate_antenna<double>("omni", 10.0); // Alias of iso, same name
+    CHECK(ant2.name == "iso");
     CHECK(ant2.n_elevation() == 19);
     CHECK(ant2.n_azimuth() == 37);
 }
@@ -694,12 +694,14 @@ TEST_CASE("generate_antenna - aliases, default resolution and center frequency")
     // every result has the given center frequency
     using quadriga_lib::generate_antenna;
     const double fc = 2.0e9;
+    CHECK(generate_antenna<double>("iso", qd_nan, fc).n_azimuth() == 37);
     CHECK(generate_antenna<double>("omni", qd_nan, fc).n_azimuth() == 37);
     CHECK(generate_antenna<double>("xpol", 0.0, fc).n_azimuth() == 37);
     CHECK(generate_antenna<double>("dipole", -1.0, fc).n_azimuth() == 361);
     CHECK(generate_antenna<double>("half-wave-dipole", qd_nan, fc).n_azimuth() == 361);
     CHECK(generate_antenna<double>("custom", qd_nan, fc).n_azimuth() == 361);
     CHECK(generate_antenna<double>("3GPP", qd_nan, fc).n_azimuth() == 361);
+    CHECK(max_diff(generate_antenna<double>("omni", 5.0, fc), generate_antenna<double>("iso", 5.0, fc)) == 0.0);
     CHECK(max_diff(generate_antenna<double>("short-dipole", 5.0, fc), generate_antenna<double>("dipole", 5.0, fc)) == 0.0);
     CHECK(max_diff(generate_antenna<double>("3gpp", 10.0, fc, {}, {2, 2}), generate_antenna<double>("3GPP", 10.0, fc, {}, {2, 2})) == 0.0);
     const arma::mat beams = {{10.0, -20.0}, {0.0, 5.0}};

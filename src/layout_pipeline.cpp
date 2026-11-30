@@ -1370,9 +1370,9 @@ std::vector<quadriga_lib::channel<double>> qd_channels(qd_pipe &P, const std::ve
             throw std::invalid_argument("Input 'times' must be finite.");
 
     // The arrays of the nodes in use (serial: an antenna that is not evaluated may throw)
-    std::vector<quadriga_lib::arrayant<double>> xpol(n_freq), omni(n_freq);
+    std::vector<quadriga_lib::arrayant<double>> xpol(n_freq), iso(n_freq);
     for (arma::uword k = 0; k < n_freq; ++k)
-        xpol[k] = quadriga_lib::generate_antenna<double>("xpol", NAN, L.center_freq[k]), omni[k] = quadriga_lib::generate_antenna<double>("omni", NAN, L.center_freq[k]);
+        xpol[k] = quadriga_lib::generate_antenna<double>("xpol", NAN, L.center_freq[k]), iso[k] = quadriga_lib::generate_antenna<double>("iso", NAN, L.center_freq[k]);
     std::vector<const quadriga_lib::arrayant<double> *> atx(L.tx.n_node() * n_freq, nullptr), arx(L.rx.n_node() * n_freq, nullptr);
     for (const qd_item &it : items)
         for (arma::uword k = 0; k < n_freq; ++k)
@@ -1543,10 +1543,10 @@ std::vector<quadriga_lib::channel<double>> qd_channels(qd_pipe &P, const std::ve
                                            continue;
                                        auto pick = [&idx](const arma::mat &M) { return M.n_cols == 1 ? M : arma::mat(M.cols(idx)); };
                                        auto pickv = [&idx](const arma::vec &v) { return v.n_elem <= 1 ? v : arma::vec(v.elem(idx)); };
-                                       st[q] = quadriga_lib::gbsm_single_link_channel(omni[k], omni[k], ray, pickv(G[j].col(k)), mobility, "rays", i_freq, pick(T[j]),
+                                       st[q] = quadriga_lib::gbsm_single_link_channel(iso[k], iso[k], ray, pickv(G[j].col(k)), mobility, "rays", i_freq, pick(T[j]),
                                                                                      pick(R[j]), pick(ot), pick(orr), pickv(KF[j].col(k)), oxygen, use_absolute_delays);
                                        if (shared)
-                                           st0[q] = quadriga_lib::gbsm_single_link_channel(omni[0], omni[0], ray, pickv(G[j].col(0)), mobility, "rays", 0, pick(T[j]),
+                                           st0[q] = quadriga_lib::gbsm_single_link_channel(iso[0], iso[0], ray, pickv(G[j].col(0)), mobility, "rays", 0, pick(T[j]),
                                                                                           pick(R[j]), pick(ot), pick(orr), pickv(KF[j].col(0)), oxygen, use_absolute_delays);
                                    }
                                    if (!merge)

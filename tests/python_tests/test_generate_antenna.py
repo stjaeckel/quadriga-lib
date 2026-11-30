@@ -39,7 +39,10 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(ant["element_pos"], np.zeros((3, 1)))
         npt.assert_array_equal(ant["port_weights"], [[1.0 + 0.0j]])
         self.assertEqual(ant["center_freq"], 299792458.0)
-        self.assertEqual(ant["name"], "omni")
+        self.assertEqual(ant["name"], "iso")  # "omni" is an alias of "iso"
+        iso = quadriga_lib.arrayant.generate_antenna("iso", 30)
+        for key in ant:
+            npt.assert_array_equal(ant[key], iso[key])
         ref = quadriga_lib.arrayant.generate_antenna(type="omni", res=30)  # by keyword
         for key in ant:
             npt.assert_array_equal(ant[key], ref[key])

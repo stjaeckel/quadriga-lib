@@ -269,13 +269,13 @@ namespace quadriga_lib
     // ---- Antenna array generators ----
 
     // Generate an antenna array of a given type, panel arrays with the TR 38.901 tuples
-    // - Types: 'omni', 'xpol', 'dipole' (or 'short-dipole'), 'half-wave-dipole', 'custom', 'ula', '3GPP' (or '3gpp'), 'multibeam',
-    //   '3GPP-UT' (or '3gpp-ut', handheld), '3GPP-CPE' (or '3gpp-cpe')
+    // - Types: 'iso' (or 'omni'), 'xpol', 'dipole' (or 'short-dipole'), 'half-wave-dipole', 'custom', 'ula', '3GPP' (or '3gpp'),
+    //   'multibeam', '3GPP-UT' (or '3gpp-ut', handheld), '3GPP-CPE' (or '3gpp-cpe')
     // - An input a type does not use throws; the result has the given center_freq
     template <typename dtype = double>
     arrayant<dtype> generate_antenna(
         const std::string &type,                            // Antenna type
-        double res = NAN,                                   // Grid resolution in degree, 0.1 to 90; NaN or <= 0 = 10 (omni, xpol) or 1
+        double res = NAN,                                   // Grid resolution in degree, 0.1 to 90; NaN or <= 0 = 10 (iso, xpol) or 1
         double center_freq = 299792458.0,                   // Center frequency in Hz, positive, finite; NaN = 299792458
         const double_list &element = {},                    // Element parameters per type (custom, 3GPP, multibeam, 3GPP-UT, 3GPP-CPE)
         const uint_list &panel = {},                        // [M, N, Mg, Ng] (ula, 3GPP, multibeam)

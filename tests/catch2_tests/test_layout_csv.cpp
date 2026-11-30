@@ -331,7 +331,8 @@ TEST_CASE("layout_csv_read - antenna columns are checked against the type")
     CHECK(has(rx("dipole,,\"4,4\",,,,,,,,,,"), "line 2, column 'panel' is not used by the antenna type 'dipole'"));
     CHECK(has(rx("ula,\"65\",,,,,,,,,,,"), "column 'element' is not used by the antenna type 'ula'"));
     CHECK(has(rx("3gpp,,,,,,,\"1,0\",,,,,"), "column 'beams' is not used by the antenna type '3gpp'"));
-    CHECK(rx("omni,,,,,,,,,,,,10") == "");
+    CHECK(rx("iso,,,,,,,,,,,,10") == "");
+    CHECK(rx("omni,,,,,,,,,,,,10") == ""); // Alias of iso
     CHECK(has(rx("3gpp,,\"4,x\",,,,,,,,,,"), "line 2, column 'panel'"));
     CHECK(has(rx("3gpp,,\"4,1.5\",,,,,,,,,,"), "column 'panel' must have non-negative integer entries"));
     CHECK(has(rx("3gpp,,,,,,\"1,2;3\",,,,,,"), "line 2, column 'steer' has rows of different length"));

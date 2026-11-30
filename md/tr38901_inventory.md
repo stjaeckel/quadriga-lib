@@ -334,7 +334,7 @@ The scenario files hold the values of Table 7.5-6 and Tables 7.5-7 to 7.5-12; th
 | TDL-A to TDL-E tables | 7.7.2, Tables 7.7.2-1 to 7.7.2-5 | No | – | `get_channels_ieee_indoor` is the IEEE TGn model; `quantize_delays` (`src/qd_channel_quantize_delays.cpp:232`) maps paths to a tap grid. Neither is TR TDL. |
 | Jakes Doppler spectrum per tap, Ricean first tap | 7.7.2 | No | – | Doppler always comes from ray geometry. |
 | Delay scaling | 7.7.3, eq. 7.7-1, Tables 7.7.3-1/-2 | No | – | The caller can scale cluster delays of the CDL route. |
-| Spatial filter: isotropic | 7.7.4.1, eq. 7.7-2 | Yes | `generate_antenna` type `omni` (`src/generate_antenna.cpp:160`) | |
+| Spatial filter: isotropic | 7.7.4.1, eq. 7.7-2 | Yes | `generate_antenna` type `iso` (`src/generate_antenna.cpp:160`) | |
 | Spatial filter: rectangular mask | 7.7.4.1, eq. 7.7-3 | Partial | `arrayant` class | No generator; the caller fills a 0/1 pattern. |
 | Spatial filter: ITU-R M.2135 pattern | 7.7.4.1, Fig. 7.7.4-2 | Partial | `generate_antenna` type `3GPP` (`src/generate_antenna.cpp:281`) | The library element is the 7.3 pattern, not the M.2135 sector pattern (from reading, not measured). |
 | Spatial filter: generation procedure | 7.7.4.2, eq. 7.7-4 | Partial | `interpolate_pattern` (`src/interpolate_pattern.cpp:246`); `rotate_pattern` (`src/pattern_transform.cpp`) | Building blocks only; no function applies 7.7-4 or picks the dominant direction. |
