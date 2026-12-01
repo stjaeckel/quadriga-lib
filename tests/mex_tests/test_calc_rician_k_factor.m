@@ -19,6 +19,10 @@ assertEqual(size(pg), [1, 1]);
 assertElementsAlmostEqual(kf, 1.0 / 0.75, 'absolute', 1e-10);
 assertElementsAlmostEqual(pg, 1.75, 'absolute', 1e-10);
 
+%% Row vectors are one position
+kf_row = quadriga_lib.calc_rician_k_factor(powers, path_length, [0, 0, 0], [10, 0, 0], 0.01);
+assertElementsAlmostEqual(kf_row, 1.0 / 0.75, 'absolute', 1e-10);
+
 %% Multiple paths within LOS window
 powers2 = [2.0; 1.0; 0.5];
 path_length2 = [10.0; 10.005; 15.0];

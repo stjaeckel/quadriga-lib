@@ -39,10 +39,10 @@ Calculate MIMO channel coefficients and delays for planar wave propagation
 void quadriga_lib::get_channels_planar(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const arma::Col<dtype> &aod,
     const arma::Col<dtype> &eod,
     const arma::Col<dtype> &aoa,
@@ -61,10 +61,10 @@ void quadriga_lib::get_channels_planar(
 void quadriga_lib::get_channels_planar(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const std::vector<arma::Col<dtype>> &aod,
     const std::vector<arma::Col<dtype>> &eod,
     const std::vector<arma::Col<dtype>> &aoa,
@@ -83,8 +83,8 @@ void quadriga_lib::get_channels_planar(
 
 ## Inputs:
 - **`tx_array`**, **`rx_array`** — Tx and Rx array, valid ([[arrayant]]); `n_tx` and `n_rx` ports
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]`; vector form: `[3, 1]` (all
-  snapshots) or `[3, n_snap]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]` (vector form: for all
+  snapshots) or, vector form, `[3, n_snap]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; sizes as `tx_pos`
 - **`aod`**, **`eod`** — Azimuth and elevation of departure in rad, GCS; `[n_path]`
@@ -132,14 +132,18 @@ MD!*/
 
 template <typename dtype>
 void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_array, const quadriga_lib::arrayant<dtype> &rx_array,
-                                       const arma::Mat<dtype> &tx_pos, const arma::Mat<dtype> &tx_orientation,
-                                       const arma::Mat<dtype> &rx_pos, const arma::Mat<dtype> &rx_orientation,
+                                       const double_mat &tx_pos_in, const double_mat &tx_orientation_in,
+                                       const double_mat &rx_pos_in, const double_mat &rx_orientation_in,
                                        const arma::Col<dtype> &aod, const arma::Col<dtype> &eod, const arma::Col<dtype> &aoa, const arma::Col<dtype> &eoa,
                                        const arma::Col<dtype> &path_gain, const arma::Col<dtype> &path_length, const arma::Mat<dtype> &polmat,
                                        arma::Cube<std::complex<dtype>> &coeff, arma::Cube<dtype> &delay,
                                        double center_freq_in, bool use_absolute_delays, bool add_fake_los_path,
                                        arma::Col<dtype> *rx_Doppler, int use_kernel)
 {
+    const arma::Mat<dtype> tx_pos = tx_pos_in.view<dtype>();
+    const arma::Mat<dtype> tx_orientation = tx_orientation_in.view<dtype>();
+    const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>();
+    const arma::Mat<dtype> rx_orientation = rx_orientation_in.view<dtype>();
     if (!std::isfinite(center_freq_in) || center_freq_in < 0.0 || !std::isfinite((dtype)center_freq_in))
         throw std::invalid_argument("Input 'center_freq' must be finite and >= 0.");
     const dtype center_freq = dtype(center_freq_in);
@@ -379,8 +383,8 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
 }
 
 template void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<float> &tx_array, const quadriga_lib::arrayant<float> &rx_array,
-                                                const arma::Mat<float> &tx_pos, const arma::Mat<float> &tx_orientation,
-                                                const arma::Mat<float> &rx_pos, const arma::Mat<float> &rx_orientation,
+                                                const double_mat &tx_pos, const double_mat &tx_orientation,
+                                                const double_mat &rx_pos, const double_mat &rx_orientation,
                                                 const arma::Col<float> &aod, const arma::Col<float> &eod, const arma::Col<float> &aoa, const arma::Col<float> &eoa,
                                                 const arma::Col<float> &path_gain, const arma::Col<float> &path_length, const arma::Mat<float> &polmat,
                                                 arma::Cube<std::complex<float>> &coeff, arma::Cube<float> &delay,
@@ -388,8 +392,8 @@ template void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<flo
                                                 arma::Col<float> *rx_Doppler, int use_kernel);
 
 template void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<double> &tx_array, const quadriga_lib::arrayant<double> &rx_array,
-                                                const arma::Mat<double> &tx_pos, const arma::Mat<double> &tx_orientation,
-                                                const arma::Mat<double> &rx_pos, const arma::Mat<double> &rx_orientation,
+                                                const double_mat &tx_pos, const double_mat &tx_orientation,
+                                                const double_mat &rx_pos, const double_mat &rx_orientation,
                                                 const arma::Col<double> &aod, const arma::Col<double> &eod, const arma::Col<double> &aoa, const arma::Col<double> &eoa,
                                                 const arma::Col<double> &path_gain, const arma::Col<double> &path_length, const arma::Mat<double> &polmat,
                                                 arma::Cube<std::complex<double>> &coeff, arma::Cube<double> &delay,
@@ -399,8 +403,8 @@ template void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dou
 
 template <typename dtype>
 void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_array, const quadriga_lib::arrayant<dtype> &rx_array,
-                                       const arma::Mat<dtype> &tx_pos, const arma::Mat<dtype> &tx_orientation,
-                                       const arma::Mat<dtype> &rx_pos, const arma::Mat<dtype> &rx_orientation,
+                                       const double_mat &tx_pos_in, const double_mat &tx_orientation_in,
+                                       const double_mat &rx_pos_in, const double_mat &rx_orientation_in,
                                        const std::vector<arma::Col<dtype>> &aod, const std::vector<arma::Col<dtype>> &eod,
                                        const std::vector<arma::Col<dtype>> &aoa, const std::vector<arma::Col<dtype>> &eoa,
                                        const std::vector<arma::Col<dtype>> &path_gain, const std::vector<arma::Col<dtype>> &path_length,
@@ -411,6 +415,10 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
                                        std::vector<arma::Col<dtype>> *rx_Doppler,
                                        int use_kernel)
 {
+    const arma::Mat<dtype> tx_pos = tx_pos_in.view<dtype>(true);
+    const arma::Mat<dtype> tx_orientation = tx_orientation_in.view<dtype>(true);
+    const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>(true);
+    const arma::Mat<dtype> rx_orientation = rx_orientation_in.view<dtype>(true);
     if (!std::isfinite(center_freq_in) || center_freq_in < 0.0 || !std::isfinite((dtype)center_freq_in))
         throw std::invalid_argument("Input 'center_freq' must be finite and >= 0.");
     const dtype center_freq = dtype(center_freq_in);
@@ -441,8 +449,8 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
 }
 
 template void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<float> &tx_array, const quadriga_lib::arrayant<float> &rx_array,
-                                                const arma::Mat<float> &tx_pos, const arma::Mat<float> &tx_orientation,
-                                                const arma::Mat<float> &rx_pos, const arma::Mat<float> &rx_orientation,
+                                                const double_mat &tx_pos, const double_mat &tx_orientation,
+                                                const double_mat &rx_pos, const double_mat &rx_orientation,
                                                 const std::vector<arma::Col<float>> &aod, const std::vector<arma::Col<float>> &eod,
                                                 const std::vector<arma::Col<float>> &aoa, const std::vector<arma::Col<float>> &eoa,
                                                 const std::vector<arma::Col<float>> &path_gain, const std::vector<arma::Col<float>> &path_length,
@@ -454,8 +462,8 @@ template void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<flo
                                                 int use_kernel);
 
 template void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<double> &tx_array, const quadriga_lib::arrayant<double> &rx_array,
-                                                const arma::Mat<double> &tx_pos, const arma::Mat<double> &tx_orientation,
-                                                const arma::Mat<double> &rx_pos, const arma::Mat<double> &rx_orientation,
+                                                const double_mat &tx_pos, const double_mat &tx_orientation,
+                                                const double_mat &rx_pos, const double_mat &rx_orientation,
                                                 const std::vector<arma::Col<double>> &aod, const std::vector<arma::Col<double>> &eod,
                                                 const std::vector<arma::Col<double>> &aoa, const std::vector<arma::Col<double>> &eoa,
                                                 const std::vector<arma::Col<double>> &path_gain, const std::vector<arma::Col<double>> &path_length,

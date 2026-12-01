@@ -297,8 +297,8 @@ Also in: [MATLAB](../mex/channel-data-and-processing.md#calc_rician_k_factor) ·
 void quadriga_lib::calc_rician_k_factor(
     const std::vector<arma::Col<dtype>> &powers,
     const std::vector<arma::Col<dtype>> &path_length,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     arma::Col<dtype> *kf = nullptr,
     arma::Col<dtype> *pg = nullptr,
     double window_size = 0.01);
@@ -308,7 +308,7 @@ void quadriga_lib::calc_rician_k_factor(
 - **`powers`** — Path powers, linear; `[n_cir]` vectors `[n_path]`, at least one CIR; `n_path` may differ between the
   CIRs
 - **`path_length`** — Path lengths in m; `[n_cir]` vectors `[n_path]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` (fixed) or `[3, n_cir]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
 - **`window_size`** *(optional)* — LOS window in m, >= 0
 
 ### Outputs:
@@ -354,8 +354,8 @@ void quadriga_lib::calc_xpr(
     const std::vector<arma::Col<dtype>> &powers,
     const std::vector<arma::Mat<dtype>> &polmat,
     const std::vector<arma::Col<dtype>> &path_length,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     arma::Mat<dtype> *xpr = nullptr,
     arma::Col<dtype> *pg = nullptr,
     bool include_los = false,
@@ -367,7 +367,7 @@ void quadriga_lib::calc_xpr(
   the CIRs
 - **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; `[n_cir]` matrices `[8, n_path]`
 - **`path_length`** — Path lengths in m; `[n_cir]` vectors `[n_path]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` (fixed) or `[3, n_cir]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
 - **`include_los`** *(optional)* — Include the LOS paths in the XPR
 - **`window_size`** *(optional)* — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance
@@ -1003,8 +1003,8 @@ Not in: MATLAB, Python
 size_t quadriga_lib::qrt_file_append(
     const std::string &fn,
     const std::vector<quadriga_lib::path> &path_data,
-    const arma::Mat<dtype> &orig_pos,
-    const arma::Mat<dtype> &orig_orientation = arma::Mat<dtype>(),
+    const double_mat &orig_pos,
+    const double_mat &orig_orientation = {},
     const std::string &orig_name = "TX");
 ```
 
@@ -1042,8 +1042,8 @@ Not in: MATLAB, Python
 void quadriga_lib::qrt_file_init(
     const std::string &fn,
     const double_list &center_freq,
-    const arma::Mat<dtype> &cir_pos,
-    const arma::Mat<dtype> &cir_orientation,
+    const double_mat &cir_pos,
+    const double_mat &cir_orientation,
     const std::vector<std::string> &dest_names = {"RX"},
     const uint_list &cir_offset = {0},
     unsigned n_orig = 1,
@@ -1314,8 +1314,8 @@ Not in: MATLAB, Python
 ```cpp
 std::vector<quadriga_lib::path> quadriga_lib::qrt_paths_from_scatterers(
     const double_list &center_freq,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::mat &fbs_pos,
     const arma::mat &lbs_pos,
     const arma::mat &path_gain,

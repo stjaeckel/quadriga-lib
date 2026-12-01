@@ -26,8 +26,8 @@ Calculate the Rician K-factor of each CIR, the ratio of the LOS to the NLOS powe
 void quadriga_lib::calc_rician_k_factor(
     const std::vector<arma::Col<dtype>> &powers,
     const std::vector<arma::Col<dtype>> &path_length,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     arma::Col<dtype> *kf = nullptr,
     arma::Col<dtype> *pg = nullptr,
     double window_size = 0.01);
@@ -37,7 +37,7 @@ void quadriga_lib::calc_rician_k_factor(
 - **`powers`** — Path powers, linear; `[n_cir]` vectors `[n_path]`, at least one CIR; `n_path` may differ between the
   CIRs
 - **`path_length`** — Path lengths in m; `[n_cir]` vectors `[n_path]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` (fixed) or `[3, n_cir]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
 - **`window_size`** *(optional)* — LOS window in m, >= 0
 
 ## Outputs:
@@ -52,12 +52,14 @@ MD!*/
 template <typename dtype>
 void quadriga_lib::calc_rician_k_factor(const std::vector<arma::Col<dtype>> &powers,
                                         const std::vector<arma::Col<dtype>> &path_length,
-                                        const arma::Mat<dtype> &tx_pos,
-                                        const arma::Mat<dtype> &rx_pos,
+                                        const double_mat &tx_pos_in,
+                                        const double_mat &rx_pos_in,
                                         arma::Col<dtype> *kf,
                                         arma::Col<dtype> *pg,
                                         double window_size_in)
 {
+    const arma::Mat<dtype> tx_pos = tx_pos_in.view<dtype>(true);
+    const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>(true);
     const dtype window_size = dtype(window_size_in);
     // --- Input validation ---
     arma::uword n_cir = (arma::uword)powers.size();
@@ -156,16 +158,16 @@ void quadriga_lib::calc_rician_k_factor(const std::vector<arma::Col<dtype>> &pow
 
 template void quadriga_lib::calc_rician_k_factor(const std::vector<arma::Col<float>> &powers,
                                                  const std::vector<arma::Col<float>> &path_length,
-                                                 const arma::Mat<float> &tx_pos,
-                                                 const arma::Mat<float> &rx_pos,
+                                                 const double_mat &tx_pos,
+                                                 const double_mat &rx_pos,
                                                  arma::Col<float> *kf,
                                                  arma::Col<float> *pg,
                                                  double window_size);
 
 template void quadriga_lib::calc_rician_k_factor(const std::vector<arma::Col<double>> &powers,
                                                  const std::vector<arma::Col<double>> &path_length,
-                                                 const arma::Mat<double> &tx_pos,
-                                                 const arma::Mat<double> &rx_pos,
+                                                 const double_mat &tx_pos,
+                                                 const double_mat &rx_pos,
                                                  arma::Col<double> *kf,
                                                  arma::Col<double> *pg,
                                                  double window_size);

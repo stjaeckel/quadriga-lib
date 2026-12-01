@@ -23,9 +23,9 @@ namespace
     // Byte offsets: n_orig 11, n_cir 15, n_dest 19, n_freq 23, orig_index 76, path_data_index 91, n_path 99.
     static std::vector<char> qrt_small_file(const std::string &fn)
     {
-        quadriga_lib::qrt_file_init<double>(fn, arma::vec{3.0e9}, arma::mat{{1.0, 2.0, 3.0}}, arma::mat());
+        quadriga_lib::qrt_file_init(fn, arma::vec{3.0e9}, arma::mat{{1.0, 2.0, 3.0}}, arma::mat());
         std::vector<quadriga_lib::path> pd(1);
-        quadriga_lib::qrt_file_append<double>(fn, pd, arma::vec{0.0, 0.0, 10.0});
+        quadriga_lib::qrt_file_append(fn, pd, arma::vec{0.0, 0.0, 10.0});
         std::ifstream i(fn, std::ios::binary);
         return std::vector<char>((std::istreambuf_iterator<char>(i)), std::istreambuf_iterator<char>());
     }
@@ -196,11 +196,11 @@ TEST_CASE("QRT Reader - CIRs that share one path block")
     // CIR, and the output would grow with the square of the file size
     const std::string fn = "tests/data/test_qrt_shared_block.qrt";
     const arma::uword n_cir = 4;
-    quadriga_lib::qrt_file_init<double>(fn, arma::vec{3.0e9}, arma::mat(n_cir, 3, arma::fill::ones), arma::mat(), {"RX"},
+    quadriga_lib::qrt_file_init(fn, arma::vec{3.0e9}, arma::mat(n_cir, 3, arma::fill::ones), arma::mat(), {"RX"},
                                         {0}, 2);
     std::vector<quadriga_lib::path> pd(50); // all in CIR 0; the other CIRs have no paths
-    quadriga_lib::qrt_file_append<double>(fn, pd, arma::vec{0.0, 0.0, 10.0});
-    quadriga_lib::qrt_file_append<double>(fn, std::vector<quadriga_lib::path>(1), arma::vec{0.0, 0.0, 10.0}); // origin 1
+    quadriga_lib::qrt_file_append(fn, pd, arma::vec{0.0, 0.0, 10.0});
+    quadriga_lib::qrt_file_append(fn, std::vector<quadriga_lib::path>(1), arma::vec{0.0, 0.0, 10.0}); // origin 1
 
     std::vector<arma::vec> pl;
     auto read = [&](const arma::uvec &i_cir, arma::uword i_orig = 0)
@@ -296,7 +296,7 @@ TEST_CASE("QRT Reader - destination offsets that decrease or point beyond the en
 {
     // A file with 3 CIRs and 3 destinations at the CIR offsets {0, 1, 2}; patched offsets must throw
     const std::string fn = "tests/data/test_qrt_malformed_dest.qrt";
-    quadriga_lib::qrt_file_init<double>(fn, arma::vec{3.0e9}, arma::mat(3, 3, arma::fill::zeros), arma::mat(),
+    quadriga_lib::qrt_file_init(fn, arma::vec{3.0e9}, arma::mat(3, 3, arma::fill::zeros), arma::mat(),
                                         {"a", "b", "c"}, arma::u32_vec{0u, 1u, 2u});
     std::vector<char> good;
     {

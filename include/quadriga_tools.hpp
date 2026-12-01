@@ -65,8 +65,8 @@ namespace quadriga_lib
     void calc_rician_k_factor(
         const std::vector<arma::Col<dtype>> &powers,      // Path powers in [W], Vector (n_cir) of vectors of length [n_path]
         const std::vector<arma::Col<dtype>> &path_length, // Absolute path length from TX to RX phase center, Vector (n_cir) of vectors of length [n_path]
-        const arma::Mat<dtype> &tx_pos,                   // Transmitter position in Cartesian coordinates. Size [3,1] (fixed TX) or [3, n_cir] (mobile TX).
-        const arma::Mat<dtype> &rx_pos,                   // Receiver position in Cartesian coordinates. Size [3,1] (fixed RX) or [3, n_cir] (mobile RX).
+        const double_mat &tx_pos,                         // Transmitter position in Cartesian coordinates. Size [3, 1] or [1, 3] (fixed TX) or [3, n_cir] (mobile TX).
+        const double_mat &rx_pos,                         // Receiver position in Cartesian coordinates. Size [3, 1] or [1, 3] (fixed RX) or [3, n_cir] (mobile RX).
         arma::Col<dtype> *kf = nullptr,                   // Rician K-factor, linear scale, Length [n_cir]
         arma::Col<dtype> *pg = nullptr,                   // Total path gain (sum of path-powers), Length [n_cir]
         double window_size = 0.01);                       // LOS window size in meters
@@ -86,8 +86,8 @@ namespace quadriga_lib
         const std::vector<arma::Col<dtype>> &powers,      // Path powers in [W], Vector (n_cir) of vectors of length [n_path]
         const std::vector<arma::Mat<dtype>> &polmat,      // Polarization transfer matrix (Jones rows as in get_channels_spherical), Vector (n_cir) of matrices of size [8, n_path]
         const std::vector<arma::Col<dtype>> &path_length, // Absolute path length from TX to RX phase center in [m], Vector (n_cir) of vectors of length [n_path]
-        const arma::Mat<dtype> &tx_pos,                   // Transmitter position in Cartesian coordinates, Size [3, 1] (fixed TX) or [3, n_cir] (mobile TX)
-        const arma::Mat<dtype> &rx_pos,                   // Receiver position in Cartesian coordinates, Size [3, 1] (fixed RX) or [3, n_cir] (mobile RX)
+        const double_mat &tx_pos,                         // Transmitter position in Cartesian coordinates, Size [3, 1] or [1, 3] (fixed TX) or [3, n_cir] (mobile TX)
+        const double_mat &rx_pos,                         // Receiver position in Cartesian coordinates, Size [3, 1] or [1, 3] (fixed RX) or [3, n_cir] (mobile RX)
         arma::Mat<dtype> *xpr = nullptr,                  // Cross-polarization ratio, linear scale, Size [n_cir, 6], Cols: 0=agg. linear, 1=V-XPR (receive V), 2=H-XPR (receive H), 3=agg. circular, 4=LHCP, 5=RHCP
         arma::Col<dtype> *pg = nullptr,                   // Total path gain (sum of path-powers × polarimetric powers in polmat), Length [n_cir]
         bool include_los = false,                         // Include the LOS path(s) in the XPR calculation
@@ -127,8 +127,8 @@ namespace quadriga_lib
     // - Size of the output arguments is adjusted if it does not match the required size
     template <typename dtype> // Supported types: float or double
     void coord2path(
-        const arma::Mat<dtype> &tx_pos,                      // Transmitter position in Cartesian coordinates, [3, 1] or [1, 3]
-        const arma::Mat<dtype> &rx_pos,                      // Receiver position in Cartesian coordinates, [3, 1] or [1, 3]
+        const double_mat &tx_pos,                            // Transmitter position in Cartesian coordinates, [3, 1] or [1, 3]
+        const double_mat &rx_pos,                            // Receiver position in Cartesian coordinates, [3, 1] or [1, 3]
         const arma::u32_vec &n_interact,                     // Number interaction points of a path with the environment, 0 = LOS, vector of length [n_path]
         const arma::Mat<dtype> &interact_coord,              // Interaction coordinates of paths with the environment, matrix of size [3, sum(n_interact)]
         arma::Col<dtype> *path_length = nullptr,             // Absolute path length from TX to RX phase center, vector of length [n_path]
@@ -145,7 +145,7 @@ namespace quadriga_lib
     // - The reverse_segment options only reverse the interaction coordinates for the segment. TX / IRS / RX positions are not reversed.
     template <typename dtype> // Supported types: float or double
     void combine_irs_coord(
-        const arma::Mat<dtype> &irs_pos,                             // IRS position in Cartesian coordinates, [3, 1] or [1, 3]
+        const double_mat &irs_pos,                                   // IRS position in Cartesian coordinates, [3, 1] or [1, 3]
         const arma::u32_vec &n_interact_1,                           // Number interaction points for segment 1, 0 = LOS, vector of length [n_path_1]
         const arma::Mat<dtype> &interact_coord_1,                    // Interaction coordinates for segment 1, matrix of size [3, sum(n_interact_1)]
         const arma::u32_vec &n_interact_2,                           // Number interaction points for segment 2, 0 = LOS, vector of length [n_path_2]

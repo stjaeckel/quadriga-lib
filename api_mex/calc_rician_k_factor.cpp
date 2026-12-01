@@ -27,7 +27,7 @@ Calculate the Rician K-factor of each CIR, the ratio of the LOS to the NLOS powe
 - **`powers`** — Path powers, linear, one column per CIR; zero-power entries pad CIRs with fewer paths;
   `[n_path, n_cir]`
 - **`path_length`** — Path lengths in m; `[n_path, n_cir]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` (fixed) or `[3, n_cir]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
 - **`window_size`** — LOS window in m, >= 0; default: 0.01
 
 ## Outputs:

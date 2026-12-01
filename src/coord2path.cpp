@@ -21,8 +21,8 @@ Convert path interaction coordinates into FBS/LBS positions, path length, and an
 ## Declaration:
 ```
 void quadriga_lib::coord2path(
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::u32_vec &n_interact,
     const arma::Mat<dtype> &interact_coord,
     arma::Col<dtype> *path_length = nullptr,
@@ -49,11 +49,13 @@ void quadriga_lib::coord2path(
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::coord2path(const arma::Mat<dtype> &tx_pos, const arma::Mat<dtype> &rx_pos,
+void quadriga_lib::coord2path(const double_mat &tx_pos_in, const double_mat &rx_pos_in,
                               const arma::u32_vec &n_interact, const arma::Mat<dtype> &interact_coord,
                               arma::Col<dtype> *path_length, arma::Mat<dtype> *fbs_pos, arma::Mat<dtype> *lbs_pos,
                               arma::Mat<dtype> *path_angles, std::vector<arma::Mat<dtype>> *path_coord, bool reverse_path)
 {
+    const arma::Mat<dtype> tx_pos = tx_pos_in.view<dtype>();
+    const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>();
     const dtype *p_tx = qd_xyz(tx_pos, "tx_pos"), *p_rx = qd_xyz(rx_pos, "rx_pos");
     const dtype Tx = p_tx[0], Ty = p_tx[1], Tz = p_tx[2], Rx = p_rx[0], Ry = p_rx[1], Rz = p_rx[2];
 
@@ -232,8 +234,8 @@ void quadriga_lib::coord2path(const arma::Mat<dtype> &tx_pos, const arma::Mat<dt
     }
 }
 
-template void quadriga_lib::coord2path(const arma::Mat<float> &tx_pos, const arma::Mat<float> &rx_pos, const arma::u32_vec &n_interact, const arma::Mat<float> &interact_coord,
+template void quadriga_lib::coord2path(const double_mat &tx_pos, const double_mat &rx_pos, const arma::u32_vec &n_interact, const arma::Mat<float> &interact_coord,
                                        arma::Col<float> *path_length, arma::Mat<float> *fbs_pos, arma::Mat<float> *lbs_pos, arma::Mat<float> *path_angles, std::vector<arma::Mat<float>> *path_coord, bool reverse_path);
 
-template void quadriga_lib::coord2path(const arma::Mat<double> &tx_pos, const arma::Mat<double> &rx_pos, const arma::u32_vec &n_interact, const arma::Mat<double> &interact_coord,
+template void quadriga_lib::coord2path(const double_mat &tx_pos, const double_mat &rx_pos, const arma::u32_vec &n_interact, const arma::Mat<double> &interact_coord,
                                        arma::Col<double> *path_length, arma::Mat<double> *fbs_pos, arma::Mat<double> *lbs_pos, arma::Mat<double> *path_angles, std::vector<arma::Mat<double>> *path_coord, bool reverse_path);

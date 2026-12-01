@@ -441,7 +441,7 @@ TEST_CASE("QRT Reader - angles with 0 paths")
     arma::fmat cir_orient;
     std::vector<std::string> dest_names = {"RX"};
     arma::u32_vec cir_offset = {0u};
-    quadriga_lib::qrt_file_init<float>(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, 1, false);
+    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, 1, false);
 
     // One path in CIR 1, none in CIR 0
     quadriga_lib::path p(1, 1, false);
@@ -453,7 +453,7 @@ TEST_CASE("QRT Reader - angles with 0 paths")
         m[k] = (k == 0 || k == 6) ? 0.5f : 0.0f;
     p.set_interaction_type_codes({10});
     std::vector<quadriga_lib::path> paths = {p};
-    quadriga_lib::qrt_file_append<float>(fn, paths, arma::fvec{1.0f, 1.0f, 1.0f}, {}, "TX0");
+    quadriga_lib::qrt_file_append(fn, paths, arma::fvec{1.0f, 1.0f, 1.0f}, {}, "TX0");
 
     // CIR 1 has one path
     std::vector<arma::vec> aod1;

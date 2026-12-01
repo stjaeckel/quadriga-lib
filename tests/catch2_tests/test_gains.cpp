@@ -58,7 +58,7 @@ static inline void write_los_qrt(const std::string &fn, const arma::vec &freq,
 
     arma::mat cir_orientation; // empty: no orientation
     arma::u32_vec cir_offset(1, arma::fill::zeros);
-    quadriga_lib::qrt_file_init<double>(fn, freq, rx_pos, cir_orientation,
+    quadriga_lib::qrt_file_init(fn, freq, rx_pos, cir_orientation,
                                         {"RX"}, cir_offset, 1, scalar_mode);
 
     // One path per CIR, nSEG = 0. init() leaves the transfer coefficients at unity for every
@@ -73,7 +73,7 @@ static inline void write_los_qrt(const std::string &fn, const arma::vec &freq,
     }
 
     arma::vec tx_orientation(3, arma::fill::zeros);
-    size_t written = quadriga_lib::qrt_file_append<double>(fn, paths, tx_pos, tx_orientation, "TX");
+    size_t written = quadriga_lib::qrt_file_append(fn, paths, tx_pos, tx_orientation, "TX");
     REQUIRE(written == (size_t)n_cir);
 }
 

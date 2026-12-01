@@ -109,10 +109,10 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
 void quadriga_lib::get_channels_multifreq(
     const std::vector<arrayant<dtype>> &tx_array,
     const std::vector<arrayant<dtype>> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const arma::Mat<dtype> &fbs_pos,
     const arma::Mat<dtype> &lbs_pos,
     const arma::Mat<dtype> &path_gain,
@@ -175,8 +175,8 @@ MD!*/
 template <typename dtype>
 void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arrayant<dtype>> &tx_array,
                                           const std::vector<quadriga_lib::arrayant<dtype>> &rx_array,
-                                          const arma::Mat<dtype> &tx_pos, const arma::Mat<dtype> &tx_orientation,
-                                          const arma::Mat<dtype> &rx_pos, const arma::Mat<dtype> &rx_orientation,
+                                          const double_mat &tx_pos_in, const double_mat &tx_orientation_in,
+                                          const double_mat &rx_pos_in, const double_mat &rx_orientation_in,
                                           const arma::Mat<dtype> &fbs_pos, const arma::Mat<dtype> &lbs_pos,
                                           const arma::Mat<dtype> &path_gain, const arma::Col<dtype> &path_length,
                                           const arma::Cube<dtype> &polmat,
@@ -186,6 +186,10 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
                                           bool use_absolute_delays, bool add_fake_los_path, double propagation_speed_in,
                                           int use_kernel)
 {
+    const arma::Mat<dtype> tx_pos = tx_pos_in.view<dtype>();
+    const arma::Mat<dtype> tx_orientation = tx_orientation_in.view<dtype>();
+    const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>();
+    const arma::Mat<dtype> rx_orientation = rx_orientation_in.view<dtype>();
     const arma::Col<dtype> freq = freq_in.as<dtype>();
     const arma::Col<dtype> freq_new = freq_new_in.as<dtype>();
     const dtype propagation_speed = dtype(propagation_speed_in);
@@ -567,7 +571,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
 
 template void quadriga_lib::get_channels_multifreq(
     const std::vector<quadriga_lib::arrayant<float>> &, const std::vector<quadriga_lib::arrayant<float>> &,
-    const arma::Mat<float> &, const arma::Mat<float> &, const arma::Mat<float> &, const arma::Mat<float> &,
+    const double_mat &, const double_mat &, const double_mat &, const double_mat &,
     const arma::Mat<float> &, const arma::Mat<float> &, const arma::Mat<float> &,
     const arma::Col<float> &, const arma::Cube<float> &, const double_list &, const double_list &,
     std::vector<arma::Cube<std::complex<float>>> &, std::vector<arma::Cube<float>> &,
@@ -575,7 +579,7 @@ template void quadriga_lib::get_channels_multifreq(
 
 template void quadriga_lib::get_channels_multifreq(
     const std::vector<quadriga_lib::arrayant<double>> &, const std::vector<quadriga_lib::arrayant<double>> &,
-    const arma::Mat<double> &, const arma::Mat<double> &, const arma::Mat<double> &, const arma::Mat<double> &,
+    const double_mat &, const double_mat &, const double_mat &, const double_mat &,
     const arma::Mat<double> &, const arma::Mat<double> &, const arma::Mat<double> &,
     const arma::Col<double> &, const arma::Cube<double> &, const double_list &, const double_list &,
     std::vector<arma::Cube<std::complex<double>>> &, std::vector<arma::Cube<double>> &,

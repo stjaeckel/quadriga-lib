@@ -362,8 +362,8 @@ Create a new QRT file and write its metadata header
 void quadriga_lib::qrt_file_init(
     const std::string &fn,
     const double_list &center_freq,
-    const arma::Mat<dtype> &cir_pos,
-    const arma::Mat<dtype> &cir_orientation,
+    const double_mat &cir_pos,
+    const double_mat &cir_orientation,
     const std::vector<std::string> &dest_names = {"RX"},
     const uint_list &cir_offset = {0},
     unsigned n_orig = 1,
@@ -387,23 +387,24 @@ void quadriga_lib::qrt_file_init(
 - [[qrt_file_read]] (reads CIRs)
 MD!*/
 
-template <typename dtype>
 void quadriga_lib::qrt_file_init(const std::string &fn,
                                  const double_list &center_freq_in,
-                                 const arma::Mat<dtype> &cir_pos,
-                                 const arma::Mat<dtype> &cir_orientation,
+                                 const double_mat &cir_pos_in,
+                                 const double_mat &cir_orientation_in,
                                  const std::vector<std::string> &dest_names,
                                  const uint_list &cir_offset_in,
                                  unsigned n_orig,
                                  bool scalar_mode)
 {
-    const arma::Col<dtype> center_freq = center_freq_in.as<dtype>();
+    const arma::fmat cir_pos = cir_pos_in.view<float>();
+    const arma::fmat cir_orientation = cir_orientation_in.view<float>();
+    const arma::fvec center_freq = center_freq_in.as<float>();
     const arma::uvec &cir_offset = cir_offset_in.vec();
     if (center_freq.n_elem == 0 || center_freq.n_elem > 127)
         throw std::invalid_argument("Input 'center_freq' must have 1 to 127 elements.");
-    if (!center_freq.is_finite() || arma::any(center_freq <= dtype(0)))
+    if (!center_freq.is_finite() || arma::any(center_freq <= 0.0f))
         throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");
-    if (!scalar_mode && arma::any(center_freq < dtype(1000))) // The readers take a v5 list below 1000 as GHz
+    if (!scalar_mode && arma::any(center_freq < 1000.0f)) // The readers take a v5 list below 1000 as GHz
         throw std::invalid_argument("Input 'center_freq' must be at least 1 kHz for an EM file.");
     if (n_orig == 0)
         throw std::invalid_argument("Input 'n_orig' must be at least 1.");
@@ -432,25 +433,18 @@ void quadriga_lib::qrt_file_init(const std::string &fn,
     unsigned n_dest = (unsigned)dest_names.size();
     unsigned n_freq = (unsigned)center_freq.n_elem;
 
-    // Write a dtype column as float, one element at a time.
-    auto wr_col = [](std::ofstream &f, const dtype *src, unsigned n)
-    {
-        for (unsigned i = 0; i < n; ++i)
-        {
-            float v = (float)src[i];
-            f.write((char *)&v, sizeof(float));
-        }
-    };
+    auto wr_col = [](std::ofstream &f, const float *src, unsigned n)
+    { f.write((const char *)src, (std::streamsize)(n * sizeof(float))); };
 
     // Compressed orientation format: set a bit only where a column carries a nonzero angle.
     // Column order is [bank, tilt, head]; bit2 = bank, bit1 = tilt, bit0 = head.
     // The test uses the stored float values, so an angle that rounds to 0.0f does not set a bit.
-    auto derive_fmt = [](const arma::Mat<dtype> &o, unsigned n) -> uint8_t
+    auto derive_fmt = [](const arma::fmat &o, unsigned n) -> uint8_t
     {
         if (o.n_elem == 0 || o.n_rows != n || o.n_cols < 3)
             return 0;
         auto nz = [&](unsigned c)
-        { const dtype *p = o.colptr(c); for (unsigned i = 0; i < n; ++i) if ((float)p[i] != 0.0f) return true; return false; };
+        { const float *p = o.colptr(c); for (unsigned i = 0; i < n; ++i) if (p[i] != 0.0f) return true; return false; };
         uint8_t f = 0;
         if (nz(0))
             f |= 0x4;
@@ -512,14 +506,6 @@ void quadriga_lib::qrt_file_init(const std::string &fn,
         throw std::runtime_error("Cannot write file '" + fn + "'.");
 }
 
-template void quadriga_lib::qrt_file_init<float>(const std::string &fn, const double_list &center_freq, const arma::Mat<float> &cir_pos,
-                                                 const arma::Mat<float> &cir_orientation, const std::vector<std::string> &dest_names,
-                                                 const uint_list &cir_offset, unsigned n_orig, bool scalar_mode);
-
-template void quadriga_lib::qrt_file_init<double>(const std::string &fn, const double_list &center_freq, const arma::Mat<double> &cir_pos,
-                                                  const arma::Mat<double> &cir_orientation, const std::vector<std::string> &dest_names,
-                                                  const uint_list &cir_offset, unsigned n_orig, bool scalar_mode);
-
 /*!MD
 # qrt_file_append
 Append the paths of one origin to an existing QRT file
@@ -538,8 +524,8 @@ Append the paths of one origin to an existing QRT file
 size_t quadriga_lib::qrt_file_append(
     const std::string &fn,
     const std::vector<quadriga_lib::path> &path_data,
-    const arma::Mat<dtype> &orig_pos,
-    const arma::Mat<dtype> &orig_orientation = arma::Mat<dtype>(),
+    const double_mat &orig_pos,
+    const double_mat &orig_orientation = {},
     const std::string &orig_name = "TX");
 ```
 
@@ -560,16 +546,17 @@ size_t quadriga_lib::qrt_file_append(
 - [[qrt_file_read_raw]] (reads the paths back)
 MD!*/
 
-template <typename dtype>
 size_t quadriga_lib::qrt_file_append(const std::string &fn,
                                      const std::vector<quadriga_lib::path> &path_data,
-                                     const arma::Mat<dtype> &orig_pos,
-                                     const arma::Mat<dtype> &orig_orientation,
+                                     const double_mat &orig_pos_in,
+                                     const double_mat &orig_orientation_in,
                                      const std::string &orig_name)
 {
-    const dtype zeros[3] = {dtype(0), dtype(0), dtype(0)};
-    const dtype *p_pos = qd_xyz(orig_pos, "orig_pos");
-    const dtype *p_ori = !orig_orientation.empty() ? qd_xyz(orig_orientation, "orig_orientation") : zeros;
+    const arma::fmat orig_pos = orig_pos_in.view<float>();
+    const arma::fmat orig_orientation = orig_orientation_in.view<float>();
+    const float zeros[3] = {0.0f, 0.0f, 0.0f};
+    const float *p_pos = qd_xyz(orig_pos, "orig_pos");
+    const float *p_ori = !orig_orientation.empty() ? qd_xyz(orig_orientation, "orig_orientation") : zeros;
     if (orig_name.size() > 255)
         throw std::invalid_argument("Input 'orig_name' cannot exceed 255 characters.");
 
@@ -686,12 +673,12 @@ size_t quadriga_lib::qrt_file_append(const std::string &fn,
         f.seekp((std::streamoff)o, std::ios::beg);
         f.write((char *)&v, sizeof(float));
     };
-    patch_col(0, (float)p_pos[0]);
-    patch_col(1, (float)p_pos[1]);
-    patch_col(2, (float)p_pos[2]);
-    patch_col(3, (float)p_ori[0]);
-    patch_col(4, (float)p_ori[1]);
-    patch_col(5, (float)p_ori[2]);
+    patch_col(0, p_pos[0]);
+    patch_col(1, p_pos[1]);
+    patch_col(2, p_pos[2]);
+    patch_col(3, p_ori[0]);
+    patch_col(4, p_ori[1]);
+    patch_col(5, p_ori[2]);
 
     // Append the bs_data_t block at EOF.
     f.seekp(0, std::ios::end);
@@ -773,14 +760,6 @@ size_t quadriga_lib::qrt_file_append(const std::string &fn,
         throw std::runtime_error("Cannot write file '" + fn + "'.");
     return total_paths;
 }
-
-template size_t quadriga_lib::qrt_file_append<float>(const std::string &fn, const std::vector<quadriga_lib::path> &path_data,
-                                                     const arma::Mat<float> &orig_pos, const arma::Mat<float> &orig_orientation,
-                                                     const std::string &orig_name);
-
-template size_t quadriga_lib::qrt_file_append<double>(const std::string &fn, const std::vector<quadriga_lib::path> &path_data,
-                                                      const arma::Mat<double> &orig_pos, const arma::Mat<double> &orig_orientation,
-                                                      const std::string &orig_name);
 
 /*!MD
 # qrt_file_parse
@@ -1958,8 +1937,8 @@ Path objects of one CIR from spherical path data, for qrt_file_append
 ```
 std::vector<quadriga_lib::path> quadriga_lib::qrt_paths_from_scatterers(
     const double_list &center_freq,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::mat &fbs_pos,
     const arma::mat &lbs_pos,
     const arma::mat &path_gain,
@@ -1988,8 +1967,8 @@ std::vector<quadriga_lib::path> quadriga_lib::qrt_paths_from_scatterers(
 MD!*/
 
 std::vector<quadriga_lib::path> quadriga_lib::qrt_paths_from_scatterers(const double_list &center_freq_in,
-                                                                        const arma::mat &tx_pos,
-                                                                        const arma::mat &rx_pos,
+                                                                        const double_mat &tx_pos_in,
+                                                                        const double_mat &rx_pos_in,
                                                                         const arma::mat &fbs_pos,
                                                                         const arma::mat &lbs_pos,
                                                                         const arma::mat &path_gain,
@@ -1997,6 +1976,8 @@ std::vector<quadriga_lib::path> quadriga_lib::qrt_paths_from_scatterers(const do
                                                                         const arma::u32_vec &path_type,
                                                                         arma::uword i_cir)
 {
+    const arma::mat tx_pos = tx_pos_in.view<double>();
+    const arma::mat rx_pos = rx_pos_in.view<double>();
     const arma::vec &center_freq = center_freq_in.vec();
     const arma::uword n_freq = center_freq.n_elem, n_path = fbs_pos.n_cols;
     if (n_freq == 0 || n_freq > 127)

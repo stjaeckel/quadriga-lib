@@ -567,13 +567,13 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_irs(
     const uint_list &panel = {},
     const double_list &spacing = {},
     const uint_list &pol = {},
-    const arma::mat &tx_pos = {},
-    const arma::mat &rx_pos = {},
-    const arma::mat &irs_pos = {},
-    const arma::mat &irs_orientation = {},
+    const double_mat &tx_pos = {},
+    const double_mat &rx_pos = {},
+    const double_mat &irs_pos = {},
+    const double_mat &irs_orientation = {},
     const double_list &gain = {},
-    const arma::mat &steer_tx = {},
-    const arma::mat &steer_rx = {});
+    const double_mat &steer_tx = {},
+    const double_mat &steer_rx = {});
 ```
 
 ### Inputs:
@@ -744,8 +744,8 @@ void quadriga_lib::interpolate_pattern(
     arma::Mat<std::complex<dtype>> &V,
     arma::Mat<std::complex<dtype>> &H,
     const uint_list &i_element = {},
-    const arma::Cube<dtype> &orientation = arma::Cube<dtype>(),
-    const arma::Mat<dtype> &element_pos = arma::Mat<dtype>(),
+    const double_cube &orientation = {},
+    const double_mat &element_pos = {},
     arma::Mat<dtype> *dist = nullptr,
     arma::Mat<dtype> *azimuth_loc = nullptr,
     arma::Mat<dtype> *elevation_loc = nullptr,
@@ -760,8 +760,8 @@ void quadriga_lib::interpolate_pattern(
     arma::Cube<std::complex<dtype>> &H,
     const double_list &freq_new = {},
     const uint_list &i_element = {},
-    const arma::Cube<dtype> &orientation = arma::Cube<dtype>(),
-    const arma::Mat<dtype> &element_pos = arma::Mat<dtype>(),
+    const double_cube &orientation = {},
+    const double_mat &element_pos = {},
     int use_kernel = 0);
 ```
 
@@ -777,11 +777,11 @@ void quadriga_lib::interpolate_pattern(
 - **`i_element`** *(optional)* — Element indices, 0-based, duplicates allowed; empty: all elements in order
   (`n_out = n_elements`); `[n_out]`
 - **`orientation`** *(optional)* — Euler angles (bank, tilt, heading) of the array, for all outputs and angles, per
-  output, per angle, or both, applied at all frequencies; empty: no rotation; `[3, 1, 1]`, `[3, n_out, 1]`,
-  `[3, 1, n_ang]` or `[3, n_out, n_ang]`
+  output, per angle, or both, applied at all frequencies; empty: no rotation; `[3, 1, 1]` or `[1, 3, 1]`,
+  `[3, n_out, 1]`, `[3, 1, n_ang]` or `[3, n_out, n_ang]`
 - **`element_pos`** *(optional)* — Element positions in local antenna coordinates, used for `dist`; empty: the columns
   `i_element` of `ant.element_pos`, zeros if that is empty; vector form: checked for its size only, since no output
-  depends on the positions; `[3, n_out]`
+  depends on the positions; `[3, n_out]`; `[1, 3]` is one position
 - **`use_kernel`** *(optional)* — Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2 (throws if unavailable or if the pattern has
   more than `INT_MAX / 2` samples); other values throw
 
@@ -1028,13 +1028,13 @@ Also in: [MATLAB](../mex/antennas-transducers-and-patterns.md#rotate_pattern) ·
 ```cpp
 void quadriga_lib::rotate_pattern(
     arrayant<dtype> &ant,
-    const arma::Mat<dtype> &orientation,
+    const double_mat &orientation,
     unsigned usage = 0,
     const uint_list &i_element = {});
 
 void quadriga_lib::rotate_pattern(
     std::vector<arrayant<dtype>> &arrayant_vec,
-    const arma::Mat<dtype> &orientation,
+    const double_mat &orientation,
     unsigned usage = 0,
     const uint_list &i_element = {});
 ```
@@ -1084,7 +1084,7 @@ Not in: MATLAB, Python
 ```cpp
 void quadriga_lib::set_element_pos(
         std::vector<quadriga_lib::arrayant<dtype>> &arrayant_vec,
-        const arma::Mat<dtype> &element_pos,
+        const double_mat &element_pos,
         const uint_list &i_element = {});
 ```
 
@@ -1092,7 +1092,7 @@ void quadriga_lib::set_element_pos(
 - **`arrayant_vec`** — Non-empty vector of arrayant objects with equal element counts; updated in place; an empty
   `element_pos` of an entry is filled with zeros first
 - **`element_pos`** — New (x, y, z) positions in m; `[3, n_update]` with `n_update` the length of `i_element`, or
-  `n_elements` if `i_element` is empty
+  `n_elements` if `i_element` is empty; `[1, 3]` is one position
 - **`i_element`** *(optional)* — Indices of the elements to update, 0-based; empty: all elements
 
 ### See also:

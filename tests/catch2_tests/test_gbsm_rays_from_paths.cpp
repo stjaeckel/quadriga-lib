@@ -229,8 +229,8 @@ TEST_CASE("gbsm_rays_from_paths - a QRT round trip restores the rays")
     const std::string fn = "test_gbsm_rays_from_paths_round_trip.qrt";
 
     const arma::mat cir_pos = r.rx_pos.t(), cir_ori(1, 3, arma::fill::zeros);
-    quadriga_lib::qrt_file_init<double>(fn, r.center_freq, cir_pos, cir_ori);
-    quadriga_lib::qrt_file_append<double>(
+    quadriga_lib::qrt_file_init(fn, r.center_freq, cir_pos, cir_ori);
+    quadriga_lib::qrt_file_append(
         fn, quadriga_lib::qrt_paths_from_scatterers(r.center_freq, r.tx_pos, r.rx_pos, r.fbs_pos, r.lbs_pos,
                                                     r.power, r.polmat, r.path_type),
         r.tx_pos);
@@ -308,8 +308,8 @@ TEST_CASE("gbsm_rays_from_paths - n_interact of qrt_file_read passes as path_typ
     const quadriga_lib::gbsm_rays r = make_rays(41, true, true, 5, 1, "quadriga", true);
     const std::string fn = "test_gbsm_rays_from_paths_no_int.qrt";
     const arma::mat cir_pos = r.rx_pos.t(), cir_ori(1, 3, arma::fill::zeros);
-    quadriga_lib::qrt_file_init<double>(fn, r.center_freq, cir_pos, cir_ori);
-    quadriga_lib::qrt_file_append<double>(
+    quadriga_lib::qrt_file_init(fn, r.center_freq, cir_pos, cir_ori);
+    quadriga_lib::qrt_file_append(
         fn, quadriga_lib::qrt_paths_from_scatterers(r.center_freq, r.tx_pos, r.rx_pos, r.fbs_pos, r.lbs_pos,
                                                     r.power, r.polmat, r.path_type),
         r.tx_pos);

@@ -32,13 +32,13 @@ Rotate the patterns of an antenna array using Euler rotations, in place
 ```
 void quadriga_lib::rotate_pattern(
     arrayant<dtype> &ant,
-    const arma::Mat<dtype> &orientation,
+    const double_mat &orientation,
     unsigned usage = 0,
     const uint_list &i_element = {});
 
 void quadriga_lib::rotate_pattern(
     std::vector<arrayant<dtype>> &arrayant_vec,
-    const arma::Mat<dtype> &orientation,
+    const double_mat &orientation,
     unsigned usage = 0,
     const uint_list &i_element = {});
 ```
@@ -77,9 +77,10 @@ quadriga_lib::rotate_pattern(ant, downtilt);
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &orientation,
+void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const double_mat &orientation_in,
                                            unsigned usage, const uint_list &i_element_in)
 {
+    const arma::Mat<dtype> orientation = orientation_in.view<dtype>();
     const arma::uvec &i_element = i_element_in.vec();
     std::string error_message = qd_arrayant_check(ant);
     if (error_message.length() != 0)
@@ -347,14 +348,15 @@ void quadriga_lib::rotate_pattern(arrayant<dtype> &ant, const arma::Mat<dtype> &
         quadriga_lib::trim_pattern(ant);
 }
 
-template void quadriga_lib::rotate_pattern(arrayant<float> &, const arma::Mat<float> &, unsigned, const uint_list &);
-template void quadriga_lib::rotate_pattern(arrayant<double> &, const arma::Mat<double> &, unsigned, const uint_list &);
+template void quadriga_lib::rotate_pattern(arrayant<float> &, const double_mat &, unsigned, const uint_list &);
+template void quadriga_lib::rotate_pattern(arrayant<double> &, const double_mat &, unsigned, const uint_list &);
 
 template <typename dtype>
 void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<dtype>> &arrayant_vec,
-                                                 const arma::Mat<dtype> &orientation, unsigned usage,
+                                                 const double_mat &orientation_in, unsigned usage,
                                                  const uint_list &i_element_in)
 {
+    const arma::Mat<dtype> orientation = orientation_in.view<dtype>();
     const arma::uvec &i_element = i_element_in.vec();
     if (arrayant_vec.empty())
         throw std::invalid_argument("Input 'arrayant_vec' cannot be empty.");
@@ -370,6 +372,7 @@ void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<dtype>> &ar
 
     if (orientation.n_elem != 3) // Checked once here, so that the error carries no entry prefix
         throw std::invalid_argument("Input 'orientation' must have 3 elements.");
+    const arma::Col<dtype> angles = {orientation[0], orientation[1], orientation[2]}; // A copy, the input may be in an entry
 
     // Map usage to no-grid-adjustment modes: 0→3, 1→4, 2→2
     const unsigned internal_usage = usage == 0 ? 3 : (usage == 1 ? 4 : usage);
@@ -378,7 +381,7 @@ void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<dtype>> &ar
     {
         try
         {
-            quadriga_lib::rotate_pattern(arrayant_vec[i], orientation, internal_usage, i_element);
+            quadriga_lib::rotate_pattern(arrayant_vec[i], angles, internal_usage, i_element);
         }
         catch (const std::invalid_argument &e)
         {
@@ -387,8 +390,8 @@ void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<dtype>> &ar
     }
 }
 
-template void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<float>> &, const arma::Mat<float> &, unsigned, const uint_list &);
-template void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<double>> &, const arma::Mat<double> &, unsigned, const uint_list &);
+template void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<float>> &, const double_mat &, unsigned, const uint_list &);
+template void quadriga_lib::rotate_pattern(std::vector<quadriga_lib::arrayant<double>> &, const double_mat &, unsigned, const uint_list &);
 
 /*!MD
 # trim_pattern

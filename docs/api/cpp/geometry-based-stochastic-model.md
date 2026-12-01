@@ -333,7 +333,7 @@ void quadriga_lib::conf_file_write(
     const std::vector<std::string> &short_names = std::vector<std::string>(),
     const std::string &ref = "",
     const std::vector<std::string> &ref_sec = std::vector<std::string>(),
-    const arma::mat &valid_range = arma::mat(),
+    const double_mat &valid_range = {},
     bool write_defaults = false);
 ```
 
@@ -402,8 +402,8 @@ void quadriga_lib::gbsm_draw(
     const std::unordered_map<std::string, double> &scenpar,
     const std::string &set_type,
     const arma::cube &phase,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     arma::mat &rnd,
     arma::sword set_id = -1,
     const std::string &preset = "Comb256",
@@ -418,7 +418,7 @@ void quadriga_lib::gbsm_draw(
   `PerClusterAS_A` and `PerClusterAS_D`
 - **`set_type`** — Set type of [gbsm_init_phases](#gbsm_init_phases)
 - **`phase`** — SOS phases from [gbsm_init_phases](#gbsm_init_phases), finite; `[n_coeff, n_gen, 2]`
-- **`tx_pos`** — Tx positions in [m]; used in dual mobility, always validated; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; used in dual mobility, always validated; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`; empty = no links
 - **`set_id`** *(optional)* — Set of [gbsm_init_phases](#gbsm_init_phases); ignored for `"lsf"`
 - **`preset`** *(optional)* — Preset of [gbsm_init_phases](#gbsm_init_phases); another preset with the same `n_coeff` is not detected
@@ -467,8 +467,8 @@ arma::cube quadriga_lib::gbsm_init_phases(
     arma::sword seed = -1,
     arma::sword set_id = -1,
     const std::string &preset = "Comb256",
-    const arma::mat &tx_pos = arma::mat(),
-    const arma::mat &rx_pos = arma::mat(),
+    const double_mat &tx_pos = {},
+    const double_mat &rx_pos = {},
     bool dual_mobility = false,
     bool remove_bias = true,
     bool horizontal = true);
@@ -516,8 +516,8 @@ Also in: [MATLAB](../mex/geometry-based-stochastic-model.md#gbsm_rays_from_paths
 ```cpp
 void quadriga_lib::gbsm_rays_from_paths(
     const double_list &center_freq,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::mat &fbs_pos,
     const arma::mat &lbs_pos,
     const arma::mat &path_gain,
@@ -592,10 +592,10 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
     const std::string &mobility = "auto",
     const std::string &output = "taps",
     arma::uword i_freq = 0,
-    const arma::mat &tx_pos = arma::mat(),
-    const arma::mat &rx_pos = arma::mat(),
-    const arma::mat &tx_orientation = arma::mat(),
-    const arma::mat &rx_orientation = arma::mat(),
+    const double_mat &tx_pos = {},
+    const double_mat &rx_pos = {},
+    const double_mat &tx_orientation = {},
+    const double_mat &rx_orientation = {},
     const double_list &kf_ratio = {},
     bool oxygen = false,
     bool use_absolute_delays = false);
@@ -610,9 +610,9 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
 - **`i_freq`** *(optional)* — Frequency index in `rays.center_freq`, 0-based; ray data of the TR methods hold
   one frequency: 0
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx positions in [m]; omitted: the positions of `rays`;
-  `[3, n_snap]` or `[3, 1]`
+  `[3, n_snap]`, `[3, 1]` or `[1, 3]`
 - **`tx_orientation`**, **`rx_orientation`** *(optional)* — Euler angles (bank, tilt, heading) in [rad]; omitted: 0;
-  `[3, n_snap]` or `[3, 1]`
+  `[3, n_snap]`, `[3, 1]` or `[1, 3]`
 - **`kf_ratio`** *(optional)* — KF(snapshot) / KF(drop) at `i_freq`, >= 0; omitted: 1; `[n_snap]` or `[1]`
 - **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
 - **`use_absolute_delays`** *(optional)* — Include the LOS delay in all delays (`"phase"`: of the ray-data positions)
@@ -749,8 +749,8 @@ Also in: [MATLAB](../mex/geometry-based-stochastic-model.md#lsp_generate) · [Py
 void quadriga_lib::lsp_generate(
     const std::unordered_map<std::string, double> &scenpar,
     const double_list &center_freq,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::mat &rnd,
     arma::cube &lsp,
     const arma::mat &sf_sigma_dB = arma::mat(),
@@ -766,7 +766,7 @@ void quadriga_lib::lsp_generate(
 ### Inputs:
 - **`scenpar`** — Scenario parameters; the LSP cross-correlation matrix must be positive definite
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`tx_pos`** — Tx positions in [m]; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`rnd`** — Random values from [gbsm_draw](#gbsm_draw) (`"lsf"`), finite; column 9 in [0, 1] when the ground permittivity
   is requested; column 10 is not used; `[n_link, 11]`
@@ -908,8 +908,8 @@ arma::mat quadriga_lib::path_loss(
     const std::unordered_map<std::string, std::vector<double>> &plpar,
     const std::unordered_map<std::string, double> &scenpar,
     const double_list &center_freq,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     arma::mat *sf_sigma_dB = nullptr,
     const arma::vec &d2d_in = arma::vec(),
     const arma::vec &rnd_he = arma::vec());
@@ -920,7 +920,7 @@ arma::mat quadriga_lib::path_loss(
 - **`plpar`** — Path-loss parameters, keys without "PL_", from [conf_file_read](#conf_file_read); keys not read are ignored
 - **`scenpar`** — Scenario parameters; the SF std terms and `LSP_fc_min` are used
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`tx_pos`** — Tx positions in [m]; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`d2d_in`** *(optional)* — Indoor 2D distance in [m] of the UT of each link (e.g. from [o2i_loss](#o2i_loss)), finite
   and >= 0; given = legacy outdoor distance; 0 = outdoor link; `[n_link]`
@@ -1043,8 +1043,8 @@ Also in: [MATLAB](../mex/geometry-based-stochastic-model.md#ssf_clusters) · [Py
 ```cpp
 void quadriga_lib::ssf_clusters(
     const std::unordered_map<std::string, double> &scenpar,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::cube &lsp,
     const arma::mat &rnd,
     arma::cube &delay,
@@ -1067,7 +1067,7 @@ void quadriga_lib::ssf_clusters(
 ### Inputs:
 - **`scenpar`** — Scenario parameters; used: `NumClusters`, `NumClusters_min`, `KF_mu`, `absTOA_mu`, `r_DS`,
   `LNS_ksi`, `GR_enabled`
-- **`tx_pos`** — Tx positions in [m]; z >= 0 with ground reflection; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; z >= 0 with ground reflection; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; z >= 0 with ground reflection; `[3, n_link]`
 - **`lsp`** — LSPs from [lsp_generate](#lsp_generate), slices and units as there; DS, ASD, ASA, ESD, ESA (slices 0, 3 to 6) > 0,
   KF (slice 1) >= 0; `"38.901"`: one frequency, call once per frequency; `[n_link, n_freq, 8]`
@@ -1150,8 +1150,8 @@ void quadriga_lib::ssf_paths(
     arma::vec &path_length,
     arma::cube &polmat,
     const std::string &mobility = "auto",
-    const arma::mat &tx_pos = arma::mat(),
-    const arma::mat &rx_pos = arma::mat(),
+    const double_mat &tx_pos = {},
+    const double_mat &rx_pos = {},
     const double_list &kf_ratio = {},
     arma::vec *aod = nullptr,
     arma::vec *eod = nullptr,
@@ -1234,8 +1234,8 @@ Also in: [MATLAB](../mex/geometry-based-stochastic-model.md#ssf_rays) · [Python
 ```cpp
 void quadriga_lib::ssf_rays(
     const std::unordered_map<std::string, double> &scenpar,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const double_list &center_freq,
     const arma::cube &lsp,
     const arma::cube &lsp_mu,
@@ -1260,7 +1260,7 @@ void quadriga_lib::ssf_rays(
 ### Inputs:
 - **`scenpar`** — Scenario parameters; used: `NumClusters`, `NumSubPaths`, the `PerCluster*` keys, `GR_enabled`,
   `PolVar_sigma`
-- **`tx_pos`** — Tx positions in [m]; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`center_freq`** — Carrier frequencies in [Hz]; `[n_freq]`
 - **`lsp`**, **`lsp_mu`**, **`lsp_sigma`** — LSPs, log-domain means and std from [lsp_generate](#lsp_generate), slices and units as

@@ -39,7 +39,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
     const double_list &dist = {},
     const uint_list &n_floors = {},
     bool uplink = false,
-    const arma::mat &offset_angles_deg = arma::mat(),
+    const double_mat &offset_angles_deg = {},
     arma::uword n_subpath = 20,
     double doppler_effect = 50.0,
     arma::sword seed = -1,
@@ -140,7 +140,7 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
                                        const double_list &dist_in,
                                        const uint_list &n_floors_in,
                                        bool uplink,
-                                       const arma::mat &offset_angles_deg,
+                                       const double_mat &offset_angles_deg_in,
                                        arma::uword n_subpath,
                                        double doppler_effect,
                                        arma::sword seed,
@@ -153,6 +153,7 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
                                        double wall_loss_dB)
 
 {
+    const arma::mat offset_angles_deg = offset_angles_deg_in.view<double>();
     const arma::vec &dist = dist_in.vec();
     const arma::uvec &n_floors = n_floors_in.vec();
     const arma::uvec &n_walls = n_walls_in.vec();

@@ -385,8 +385,8 @@ Cluster delays, powers and angles of a set of links (TR 38.901 clause 7.5 steps 
 ```
 void quadriga_lib::ssf_clusters(
     const std::unordered_map<std::string, double> &scenpar,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::cube &lsp,
     const arma::mat &rnd,
     arma::cube &delay,
@@ -409,7 +409,7 @@ void quadriga_lib::ssf_clusters(
 ## Inputs:
 - **`scenpar`** — Scenario parameters; used: `NumClusters`, `NumClusters_min`, `KF_mu`, `absTOA_mu`, `r_DS`,
   `LNS_ksi`, `GR_enabled`
-- **`tx_pos`** — Tx positions in [m]; z >= 0 with ground reflection; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; z >= 0 with ground reflection; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; z >= 0 with ground reflection; `[3, n_link]`
 - **`lsp`** — LSPs from [[lsp_generate]], slices and units as there; DS, ASD, ASA, ESD, ESA (slices 0, 3 to 6) > 0,
   KF (slice 1) >= 0; `"38.901"`: one frequency, call once per frequency; `[n_link, n_freq, 8]`
@@ -446,8 +446,8 @@ void quadriga_lib::ssf_clusters(
 MD!*/
 
 void quadriga_lib::ssf_clusters(const std::unordered_map<std::string, double> &scenpar,
-                                const arma::mat &tx_pos,
-                                const arma::mat &rx_pos,
+                                const double_mat &tx_pos_in,
+                                const double_mat &rx_pos_in,
                                 const arma::cube &lsp,
                                 const arma::mat &rnd,
                                 arma::cube &delay,
@@ -466,6 +466,8 @@ void quadriga_lib::ssf_clusters(const std::unordered_map<std::string, double> &s
                                 const arma::u32_vec &n_cluster,
                                 arma::u32_vec *n_active)
 {
+    const arma::mat tx_pos = tx_pos_in.view<double>();
+    const arma::mat rx_pos = rx_pos_in.view<double>();
     // Validation, before any output is touched
     const bool m_tr = method == "38.901", m_mf = method == "38.901_MF", m_qd = method == "quadriga";
     if (!m_tr && !m_mf && !m_qd)

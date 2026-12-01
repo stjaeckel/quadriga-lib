@@ -514,7 +514,11 @@ TEST_CASE("double_list - Real-valued list arguments accept scalars and vectors o
 TEST_CASE("double_cube - Matrix and cube arguments accept lists, matrices and cubes of any number type")
 {
     using quadriga_lib::double_cube;
-    auto c = [](const double_cube &x) { return arma::cube(x.cube()); };
+    auto c = [](const double_cube &x)
+    {
+        arma::cube buf;
+        return arma::cube(x.get(buf)); // A copy, the reference may be to a temporary
+    };
     auto is = [&](const arma::cube &x, const arma::mat &m) { return x.n_slices == 1 && arma::approx_equal(x.slice(0), m, "absdiff", 0.0); };
     const int n = 3;
     CHECK(c({}).is_empty());
@@ -524,6 +528,8 @@ TEST_CASE("double_cube - Matrix and cube arguments accept lists, matrices and cu
     CHECK(is(c({n, 2.5}), arma::mat{{3.0, 2.5}}));
     CHECK(is(c({{0, 10}, {5, 20}}), arma::mat{{0.0, 10.0}, {5.0, 20.0}}));
     CHECK(is(c({{1.0, 2.0, 3.0}}), arma::mat{{1.0, 2.0, 3.0}}));
+    CHECK(is(c({{n, 2.5f}, {arma::uword(7), -4LL}}), arma::mat{{3.0, 2.5}, {7.0, -4.0}})); // Variables of any number type
+    CHECK_THROWS_AS(c({{1, 2}, {3}}), std::invalid_argument);                              // Rows of different lengths
     const arma::mat m = {{1.0, 2.0}, {3.0, 4.0}, {5.0, 6.0}};
     CHECK(is(c(m), m));
     CHECK(is(c(m.t()), arma::mat(m.t())));
@@ -536,4 +542,153 @@ TEST_CASE("double_cube - Matrix and cube arguments accept lists, matrices and cu
 
     static_assert(!std::is_convertible<std::nullptr_t, double_cube>::value, "nullptr");
     static_assert(!std::is_convertible<bool, double_cube>::value, "bool");
+    CHECK(std::is_convertible<arma::fcube, double_cube>::value);
+
+    // A cube of type T is returned itself (also without the slice pointers of a new cube), other types are converted
+    const arma::fcube qf = arma::conv_to<arma::fcube>::from(q);
+    const double_cube x(q), xf(qf);
+    arma::cube buf;
+    arma::fcube buf_f;
+    CHECK((&x.get(buf) == &q && &x.get(buf, true) == &q && buf.is_empty()));
+    CHECK((&xf.get(buf_f) == &qf && buf_f.is_empty()));
+    CHECK(arma::approx_equal(xf.get(buf), q, "absdiff", 1e-7));
+    CHECK(arma::approx_equal(x.get(buf_f), qf, "absdiff", 0.0f));
+    CHECK(arma::approx_equal(c(q.slices(1, 2)), q.slices(1, 2), "absdiff", 0.0));
+    arma::fcube q_tmp(3, 20, 4, arma::fill::ones); // More than the 64 values that Armadillo stores in the object
+    const float *p_tmp = q_tmp.memptr();
+    const double_cube x_tmp(std::move(q_tmp)), x_expr(2.0f * qf);
+    arma::fcube buf_tmp;
+    CHECK((x_tmp.get(buf_tmp).memptr() == p_tmp && buf_tmp.is_empty())); // A temporary keeps its type and memory
+    CHECK((x_expr.get(buf_tmp).n_slices == 4 && buf_tmp.is_empty()));    // An expression keeps its type
+    const double_cube t = {1, 2, 3};
+    CHECK((t.get(buf, true).n_rows == 3 && t.get(buf_f, true).n_rows == 3 && t.get(buf).n_rows == 1));
+}
+
+TEST_CASE("double_mat - Matrix arguments accept lists and matrices of any number type")
+{
+    using quadriga_lib::double_mat;
+    auto c = [](const double_mat &x, bool xyz = false)
+    {
+        const arma::mat v = x.view<double>(xyz);
+        return arma::mat(v); // A copy, the view may refer to a temporary
+    };
+    auto is = [](const arma::mat &x, const arma::mat &m) { return arma::approx_equal(x, m, "absdiff", 0.0); };
+    const int n = 3;
+    CHECK(c({}).is_empty());
+    CHECK(c(arma::mat(3, 0)).n_rows == 3);
+    CHECK(is(c(5), arma::mat{5.0}));
+    CHECK(is(c({n, 2.5f, 1.0}), arma::mat{{3.0, 2.5, 1.0}}));
+    CHECK(is(c({n, 2.5f, 1.0}, true), arma::vec{3.0, 2.5, 1.0}));
+    CHECK(is(c({{0, 10}, {5, 20}}), arma::mat{{0.0, 10.0}, {5.0, 20.0}}));
+    CHECK(is(c({{1.0, 2.0, 3.0}}), arma::mat{{1.0, 2.0, 3.0}}));
+    CHECK(is(c({{1}, {2}, {3}}), arma::vec{1.0, 2.0, 3.0}));
+    CHECK(is(c({{n, 2.5f}, {arma::uword(7), -4LL}}), arma::mat{{3.0, 2.5}, {7.0, -4.0}})); // Variables of any number type
+    CHECK(is(c({{n, 0, 1.5}}, true), arma::vec{3.0, 0.0, 1.5}));
+    CHECK_THROWS_AS(c({{1, 2}, {3}}), std::invalid_argument); // Rows of different lengths
+    CHECK_THROWS_AS(c({{1}, {2, 3}}), std::invalid_argument);
+    CHECK(is(c(arma::umat{{1, 2}}), arma::mat{{1.0, 2.0}}));
+    CHECK(is(c(arma::fvec{1.0f, 2.0f}), arma::vec{1.0, 2.0}));
+    CHECK(std::isnan(c({1.0, arma::datum::nan})(1)));
+
+    // A matrix of type T is used in place, also as [3, 1] for [1, 3]; other types and expressions are converted
+    const arma::mat m(3, 20, arma::fill::randu), row = {1.0, 2.0, 3.0};
+    const arma::fmat mf = arma::conv_to<arma::fmat>::from(m), row_f = {1.0f, 2.0f, 3.0f};
+    const double_mat x(m), xf(mf), r(row), rf(row_f);
+    CHECK(x.view<double>().memptr() == m.memptr());
+    CHECK(xf.view<float>().memptr() == mf.memptr());
+    CHECK((r.view<double>(true).memptr() == row.memptr() && r.view<double>(true).n_rows == 3));
+    CHECK((rf.view<float>(true).memptr() == row_f.memptr() && rf.view<float>(true).n_rows == 3));
+    CHECK((rf.view<double>(true).n_rows == 3 && r.view<float>(true).n_rows == 3));
+    CHECK(is(x.view<double>(true), m));
+    CHECK(arma::approx_equal(xf.view<double>(), m, "absdiff", 1e-7));
+    arma::fmat m_tmp = mf;
+    const float *p_tmp = m_tmp.memptr();
+    const double_mat x_tmp(std::move(m_tmp)), x_expr(2.0f * mf);
+    CHECK(x_tmp.view<float>().memptr() == p_tmp); // A temporary keeps its type and memory
+    const arma::fmat v1 = x_expr.view<float>(), v2 = x_expr.view<float>();
+    CHECK(v1.memptr() == v2.memptr()); // An expression keeps its type: both are views, not converted copies
+    CHECK(arma::approx_equal(x_expr.view<double>(), 2.0 * m, "absdiff", 2e-7));
+    CHECK(is(c(m.col(1)), arma::mat(m.col(1))));
+    CHECK(is(c(m.t()), arma::mat(m.t())));
+
+    static_assert(!std::is_convertible<std::nullptr_t, double_mat>::value, "nullptr");
+    static_assert(!std::is_convertible<bool, double_mat>::value, "bool");
+    static_assert(!std::is_convertible<arma::cx_mat, double_mat>::value, "complex");
+
+    // Outputs on the memory of an input throw, also with a [1, 3] input
+    std::vector<quadriga_lib::arrayant<double>> av = {quadriga_lib::generate_antenna("omni", 10.0)};
+    CHECK_THROWS_AS(quadriga_lib::set_element_pos(av, av[0].element_pos), std::invalid_argument);
+    arma::mat az = {0.1}, V_dist(3, 1, arma::fill::zeros);
+    arma::cx_mat V, H;
+    CHECK_THROWS_AS(quadriga_lib::interpolate_pattern(av[0], az, az, V, H, {}, {}, V_dist, &V_dist), std::invalid_argument);
+
+    // Positions of another type than the array
+    const auto af = quadriga_lib::generate_antenna<float>("custom", 10.0, 1.0e9, {60.0, 40.0, 0.1});
+    auto bf = af, cf = af;
+    quadriga_lib::rotate_pattern(bf, arma::vec{0.1, 0.2, 0.3});
+    quadriga_lib::rotate_pattern(cf, arma::fvec{0.1f, 0.2f, 0.3f});
+    CHECK(arma::abs(bf.e_theta - cf.e_theta).max() < 1e-5f);
+    arma::fmat azf = {0.1f};
+    arma::cx_fmat Vf, Hf, Vg, Hg;
+    quadriga_lib::interpolate_pattern(af, azf, azf, Vf, Hf, {}, {0, 0.2, n}, {0, n, 1.5});
+    quadriga_lib::interpolate_pattern(af, azf, azf, Vg, Hg, {}, arma::fcube(arma::fvec{0.0f, 0.2f, 3.0f}.memptr(), 3, 1, 1), arma::fvec{0.0f, 3.0f, 1.5f});
+    CHECK(arma::abs(Vf - Vg).max() < 1e-5f);
+}
+
+TEST_CASE("Positions and orientations - [1, 3] is one triplet")
+{
+    using namespace quadriga_lib;
+    const arma::mat t = {0.5, -1.0, 2.0}, r = {20.0, 3.0, 1.5}, o = {0.1, 0.2, -0.3}; // [1, 3]
+    const arma::mat tc = t.t(), rc = r.t(), oc = o.t();                               // [3, 1]
+    const double tol = 1e-13;
+    const arrayant<double> a = generate_antenna("custom", 10.0, 1.0e9, {60.0, 40.0, 0.1});
+
+    SECTION("get_channels_spherical and get_channels_planar, vector form")
+    {
+        const std::vector<arma::mat> pos = {arma::mat(3, 1, arma::fill::ones)}, M = {arma::mat(8, 1, arma::fill::ones)};
+        const std::vector<arma::vec> g = {arma::vec{1.0}}, l = {arma::vec{30.0}}, ang = {arma::vec{0.2}};
+        std::vector<arma::cx_cube> c0, c1;
+        std::vector<arma::cube> d0, d1;
+        get_channels_spherical(a, a, tc, oc, rc, oc, pos, pos, g, l, M, c0, d0, 1.0e9);
+        REQUIRE_NOTHROW(get_channels_spherical(a, a, t, o, r, o, pos, pos, g, l, M, c1, d1, 1.0e9));
+        CHECK(arma::abs(c0[0] - c1[0]).max() <= tol);
+        CHECK(arma::abs(c0[0]).max() > 0.0);
+        get_channels_planar(a, a, tc, oc, rc, oc, ang, ang, ang, ang, g, l, M, c0, d0, 1.0e9);
+        REQUIRE_NOTHROW(get_channels_planar(a, a, t, o, r, o, ang, ang, ang, ang, g, l, M, c1, d1, 1.0e9));
+        CHECK(arma::abs(c0[0] - c1[0]).max() <= tol);
+    }
+    SECTION("calc_rician_k_factor and calc_xpr")
+    {
+        const std::vector<arma::vec> g = {arma::vec{1.0, 0.5}}, l = {arma::vec{arma::norm(tc - rc), 40.0}};
+        const std::vector<arma::mat> M = {arma::mat(8, 2, arma::fill::ones)};
+        arma::vec k;
+        arma::mat x0, x1;
+        REQUIRE_NOTHROW(calc_rician_k_factor(g, l, t, r, &k));
+        CHECK(std::abs(k(0) - 2.0) <= tol);
+        calc_xpr(g, M, l, tc, rc, &x0);
+        REQUIRE_NOTHROW(calc_xpr(g, M, l, t, r, &x1));
+        CHECK(arma::approx_equal(x0, x1, "absdiff", tol));
+    }
+    SECTION("set_element_pos and interpolate_pattern")
+    {
+        std::vector<arrayant<double>> av = {a};
+        REQUIRE_NOTHROW(set_element_pos(av, t));
+        CHECK(arma::approx_equal(av[0].element_pos, tc, "absdiff", 0.0));
+
+        const arma::mat az = {0.1, 0.4}, el = {0.2, -0.1};
+        const arma::cube o0(oc.memptr(), 3, 1, 1), o1(oc.memptr(), 1, 3, 1);
+        arma::cx_mat V0, H0, V1, H1;
+        arma::cx_cube Vf, Hf;
+        arma::mat d0, d1;
+        interpolate_pattern(a, az, el, V0, H0, {}, o0, tc, &d0);
+        REQUIRE_NOTHROW(interpolate_pattern(a, az, el, V1, H1, {}, o1, t, &d1));
+        CHECK(arma::abs(V0 - V1).max() + arma::abs(H0 - H1).max() <= tol);
+        CHECK(arma::approx_equal(d0, d1, "absdiff", tol));
+        REQUIRE_NOTHROW(interpolate_pattern(av, az, el, Vf, Hf, {}, {}, o1, t));
+        CHECK(arma::abs(V0 - Vf.slice(0)).max() <= tol);
+
+        // Other shapes still throw
+        CHECK_THROWS_AS(interpolate_pattern(a, az, el, V1, H1, {}, arma::cube(1, 3, 2)), std::invalid_argument);
+        CHECK_THROWS_AS(set_element_pos(av, arma::mat(1, 2)), std::invalid_argument);
+    }
 }

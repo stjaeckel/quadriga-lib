@@ -125,7 +125,7 @@ xpr, pg = quadriga_lib.channel.calc_xpr( powers, polmat, path_length, tx_pos, rx
 - **`powers`** — Path powers $p_l$, linear; list of `n_cir` arrays `(n_path,)`; `n_path` may differ between the CIRs
 - **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; list of `n_cir` arrays `(8, n_path)`
 - **`path_length`** — Path lengths in m; list of `n_cir` arrays `(n_path,)`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3,)` (fixed) or `(3, n_cir)`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3,)` or `(1, 3)` (fixed) or `(3, n_cir)`
 - **`include_los`** — Include the LOS paths in the XPR; default: `False`
 - **`window_size`** — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance; default: 0.01
@@ -252,7 +252,7 @@ kf, pg = quadriga_lib.channel.calc_rician_k_factor( powers, path_length, tx_pos,
 - **`powers`** — Path powers, linear; list of `n_cir` arrays `(n_path,)`, at least one CIR; `n_path` may differ
   between the CIRs
 - **`path_length`** — Path lengths in m; list of `n_cir` arrays `(n_path,)`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3,)` (fixed) or `(3, n_cir)`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3,)` or `(1, 3)` (fixed) or `(3, n_cir)`
 - **`window_size`** — LOS window in m, >= 0; default: 0.01
 
 ## Outputs:

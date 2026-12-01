@@ -728,7 +728,7 @@ TEST_CASE("gbsm_single_link_channel - the QRT route equals the direct route in d
     REQUIRE(e[0].ind.n_elem == 7);
 
     const std::string fn = "test_gbsm_single_link_channel_qrt_route.qrt";
-    quadriga_lib::qrt_file_init<double>(fn, r.center_freq, a.R.t(), arma::mat(3, 3, arma::fill::zeros));
+    quadriga_lib::qrt_file_init(fn, r.center_freq, a.R.t(), arma::mat(3, 3, arma::fill::zeros));
     std::vector<quadriga_lib::path> all;
     for (arma::uword t = 0; t < 3; ++t)
     {
@@ -741,7 +741,7 @@ TEST_CASE("gbsm_single_link_channel - the QRT route equals the direct route in d
                                                                pg, M, type, t);
         all.insert(all.end(), p.begin(), p.end());
     }
-    quadriga_lib::qrt_file_append<double>(fn, all, r.tx_pos);
+    quadriga_lib::qrt_file_append(fn, all, r.tx_pos);
 
     const double k = 2.0 * pi * r.center_freq(0) / c0;
     for (arma::uword t = 0; t < 3; ++t)

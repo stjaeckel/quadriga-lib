@@ -602,10 +602,11 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#interpolate_pattern) 
 - **`i_element`** — Element indices, 1-based, duplicates allowed; `[n_out]`; default: all elements in order
   (`n_out = n_elements`)
 - **`orientation`** — Euler angles (bank, tilt, heading) of the array, for all outputs and angles, per output, per
-  angle, or both, applied at all frequencies; `[3, 1]`, `[3, n_out]`, `[3, 1, n_ang]` or `[3, n_out, n_ang]`; default:
-  no rotation
+  angle, or both, applied at all frequencies; `[3, 1]` or `[1, 3]`, `[3, n_out]`, `[3, 1, n_ang]` or
+  `[3, n_out, n_ang]`; default: no rotation
 - **`element_pos`** — Element positions in local antenna coordinates, used for `dist`; multi-frequency mode: checked for
-  its size only, since no output depends on the positions; `[3, n_out]`; default: the positions of the selected elements
+  its size only, since no output depends on the positions; `[3, n_out]`, `[1, 3]` is one position; default: the
+  positions of the selected elements
 - **`freq_new`** — Target frequencies in Hz, finite; selects the multi-frequency mode; ascending or descending order is
   fastest; `[n_freq]`; default: the center frequencies of the entries in order
 - **`use_kernel`** — Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2 (error if unavailable or if the pattern has more than

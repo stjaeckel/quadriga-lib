@@ -203,7 +203,7 @@ Also in: [C++](../cpp/channel-data-and-processing.md#calc_rician_k_factor) · [P
 - **`powers`** — Path powers, linear, one column per CIR; zero-power entries pad CIRs with fewer paths;
   `[n_path, n_cir]`
 - **`path_length`** — Path lengths in m; `[n_path, n_cir]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` (fixed) or `[3, n_cir]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
 - **`window_size`** — LOS window in m, >= 0; default: 0.01
 
 ### Outputs:
@@ -253,7 +253,7 @@ Also in: [C++](../cpp/channel-data-and-processing.md#calc_xpr) · [Python](../py
 - **`powers`** — Path powers $p_l$, linear; `[n_path, n_cir]`
 - **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; `[8, n_path, n_cir]`
 - **`path_length`** — Path lengths in m; `[n_path, n_cir]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` (fixed) or `[3, n_cir]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
 - **`include_los`** — Include the LOS paths in the XPR; default: false
 - **`window_size`** — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance; default: 0.01

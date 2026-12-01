@@ -122,8 +122,8 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
 ```
 void quadriga_lib::ssf_rays(
     const std::unordered_map<std::string, double> &scenpar,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const double_list &center_freq,
     const arma::cube &lsp,
     const arma::cube &lsp_mu,
@@ -148,7 +148,7 @@ void quadriga_lib::ssf_rays(
 ## Inputs:
 - **`scenpar`** — Scenario parameters; used: `NumClusters`, `NumSubPaths`, the `PerCluster*` keys, `GR_enabled`,
   `PolVar_sigma`
-- **`tx_pos`** — Tx positions in [m]; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`center_freq`** — Carrier frequencies in [Hz]; `[n_freq]`
 - **`lsp`**, **`lsp_mu`**, **`lsp_sigma`** — LSPs, log-domain means and std from [[lsp_generate]], slices and units as
@@ -177,8 +177,8 @@ void quadriga_lib::ssf_rays(
 MD!*/
 
 void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenpar,
-                            const arma::mat &tx_pos,
-                            const arma::mat &rx_pos,
+                            const double_mat &tx_pos_in,
+                            const double_mat &rx_pos_in,
                             const double_list &center_freq_in,
                             const arma::cube &lsp,
                             const arma::cube &lsp_mu,
@@ -199,6 +199,8 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
                             bool pol_variability,
                             bool random_phase)
 {
+    const arma::mat tx_pos = tx_pos_in.view<double>();
+    const arma::mat rx_pos = rx_pos_in.view<double>();
     const arma::vec &center_freq = center_freq_in.vec();
 
     // Validation, before the output is touched

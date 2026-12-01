@@ -2387,7 +2387,7 @@ arma::vec quadriga_lib::export_rays_qrt(const std::string &fn, const layout &lay
     const size_t n_site = P.S.n_site;
     try
     {
-        qrt_file_init<double>(tmp, layout.center_freq, cp, co, E.dest_names, E.cir_offset, (unsigned)n_site);
+        qrt_file_init(tmp, layout.center_freq, cp, co, E.dest_names, E.cir_offset, (unsigned)n_site);
         for (size_t s0 = 0, s1 = 0; s0 < n_site; s0 = s1)
         {
             std::vector<arma::uword> batch;
@@ -2410,7 +2410,7 @@ arma::vec quadriga_lib::export_rays_qrt(const std::string &fn, const layout &lay
                 std::vector<path> all;
                 for (auto &v : paths)
                     all.insert(all.end(), std::make_move_iterator(v.begin()), std::make_move_iterator(v.end()));
-                qrt_file_append<double>(tmp, all, qd_local(E.site_pos.col(s), E.shift), E.site_ori.col(s), layout.tx.name[P.S.site_nodes[s][0]]);
+                qrt_file_append(tmp, all, qd_local(E.site_pos.col(s), E.shift), E.site_ori.col(s), layout.tx.name[P.S.site_nodes[s][0]]);
             }
         }
         std::filesystem::rename(tmp, fn);

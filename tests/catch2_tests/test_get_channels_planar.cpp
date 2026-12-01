@@ -622,7 +622,7 @@ TEST_CASE("Get Channels Planar - vec form errors")
                       ContainsSubstring("must have the same length"));
     CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(ant, ant, p2, p1, r1, p1, a, a, a, a, g, l, M, cc, dl),
                       ContainsSubstring("1 or 'n_snap' columns"));
-    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(ant, ant, p1, p1, arma::mat(r1.t()), p1, a, a, a, a, g, l, M, cc, dl),
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(ant, ant, p1, p1, arma::mat(2, 1), p1, a, a, a, a, g, l, M, cc, dl),
                       ContainsSubstring("must have 3 rows"));
 
     // Invalid antenna and kernel throw without the snapshot prefix, also without snapshots

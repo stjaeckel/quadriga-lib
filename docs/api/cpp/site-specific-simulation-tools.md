@@ -271,7 +271,7 @@ Not in: MATLAB, Python
 ### Declaration:
 ```cpp
 void quadriga_lib::combine_irs_coord(
-    const arma::Mat<dtype> &irs_pos,
+    const double_mat &irs_pos,
     const arma::u32_vec &n_interact_1,
     const arma::Mat<dtype> &interact_coord_1,
     const arma::u32_vec &n_interact_2,
@@ -318,8 +318,8 @@ Not in: MATLAB, Python
 ### Declaration:
 ```cpp
 void quadriga_lib::coord2path(
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::u32_vec &n_interact,
     const arma::Mat<dtype> &interact_coord,
     arma::Col<dtype> *path_length = nullptr,

@@ -102,10 +102,10 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 void quadriga_lib::get_channels_spherical(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const arma::Mat<dtype> &fbs_pos,
     const arma::Mat<dtype> &lbs_pos,
     const arma::Col<dtype> &path_gain,
@@ -125,10 +125,10 @@ void quadriga_lib::get_channels_spherical(
 void quadriga_lib::get_channels_spherical(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const std::vector<arma::Mat<dtype>> &fbs_pos,
     const std::vector<arma::Mat<dtype>> &lbs_pos,
     const std::vector<arma::Col<dtype>> &path_gain,
@@ -148,8 +148,8 @@ void quadriga_lib::get_channels_spherical(
 
 ## Inputs:
 - **`tx_array`**, **`rx_array`** — Tx and Rx array, valid ([[arrayant]]); `n_tx` and `n_rx` ports
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]`; vector form: `[3, 1]` (all
-  snapshots) or `[3, n_snap]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]` (vector form: for all
+  snapshots) or, vector form, `[3, n_snap]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; sizes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
@@ -204,8 +204,8 @@ MD!*/
 
 template <typename dtype>
 void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &tx_array, const quadriga_lib::arrayant<dtype> &rx_array,
-                                          const arma::Mat<dtype> &tx_pos, const arma::Mat<dtype> &tx_orientation,
-                                          const arma::Mat<dtype> &rx_pos, const arma::Mat<dtype> &rx_orientation,
+                                          const double_mat &tx_pos_in, const double_mat &tx_orientation_in,
+                                          const double_mat &rx_pos_in, const double_mat &rx_orientation_in,
                                           const arma::Mat<dtype> &fbs_pos, const arma::Mat<dtype> &lbs_pos,
                                           const arma::Col<dtype> &path_gain, const arma::Col<dtype> &path_length, const arma::Mat<dtype> &polmat,
                                           arma::Cube<std::complex<dtype>> &coeff, arma::Cube<dtype> &delay,
@@ -213,6 +213,10 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
                                           arma::Cube<dtype> *aod, arma::Cube<dtype> *eod, arma::Cube<dtype> *aoa, arma::Cube<dtype> *eoa,
                                           int use_kernel)
 {
+    const arma::Mat<dtype> tx_pos = tx_pos_in.view<dtype>();
+    const arma::Mat<dtype> tx_orientation = tx_orientation_in.view<dtype>();
+    const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>();
+    const arma::Mat<dtype> rx_orientation = rx_orientation_in.view<dtype>();
     if (!std::isfinite(center_freq_in) || center_freq_in < 0.0 || !std::isfinite((dtype)center_freq_in))
         throw std::invalid_argument("Input 'center_freq' must be finite and >= 0.");
     const dtype center_freq = dtype(center_freq_in);
@@ -453,8 +457,8 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
 }
 
 template void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<float> &tx_array, const quadriga_lib::arrayant<float> &rx_array,
-                                                   const arma::Mat<float> &tx_pos, const arma::Mat<float> &tx_orientation,
-                                                   const arma::Mat<float> &rx_pos, const arma::Mat<float> &rx_orientation,
+                                                   const double_mat &tx_pos, const double_mat &tx_orientation,
+                                                   const double_mat &rx_pos, const double_mat &rx_orientation,
                                                    const arma::Mat<float> &fbs_pos, const arma::Mat<float> &lbs_pos,
                                                    const arma::Col<float> &path_gain, const arma::Col<float> &path_length, const arma::Mat<float> &polmat,
                                                    arma::Cube<std::complex<float>> &coeff, arma::Cube<float> &delay,
@@ -463,8 +467,8 @@ template void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<
                                                    int use_kernel);
 
 template void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<double> &tx_array, const quadriga_lib::arrayant<double> &rx_array,
-                                                   const arma::Mat<double> &tx_pos, const arma::Mat<double> &tx_orientation,
-                                                   const arma::Mat<double> &rx_pos, const arma::Mat<double> &rx_orientation,
+                                                   const double_mat &tx_pos, const double_mat &tx_orientation,
+                                                   const double_mat &rx_pos, const double_mat &rx_orientation,
                                                    const arma::Mat<double> &fbs_pos, const arma::Mat<double> &lbs_pos,
                                                    const arma::Col<double> &path_gain, const arma::Col<double> &path_length, const arma::Mat<double> &polmat,
                                                    arma::Cube<std::complex<double>> &coeff, arma::Cube<double> &delay,
@@ -475,8 +479,8 @@ template void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<
 
 template <typename dtype>
 void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &tx_array, const quadriga_lib::arrayant<dtype> &rx_array,
-                                          const arma::Mat<dtype> &tx_pos, const arma::Mat<dtype> &tx_orientation,
-                                          const arma::Mat<dtype> &rx_pos, const arma::Mat<dtype> &rx_orientation,
+                                          const double_mat &tx_pos_in, const double_mat &tx_orientation_in,
+                                          const double_mat &rx_pos_in, const double_mat &rx_orientation_in,
                                           const std::vector<arma::Mat<dtype>> &fbs_pos, const std::vector<arma::Mat<dtype>> &lbs_pos,
                                           const std::vector<arma::Col<dtype>> &path_gain, const std::vector<arma::Col<dtype>> &path_length,
                                           const std::vector<arma::Mat<dtype>> &polmat,
@@ -487,6 +491,10 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
                                           std::vector<arma::Cube<dtype>> *aoa, std::vector<arma::Cube<dtype>> *eoa,
                                           int use_kernel)
 {
+    const arma::Mat<dtype> tx_pos = tx_pos_in.view<dtype>(true);
+    const arma::Mat<dtype> tx_orientation = tx_orientation_in.view<dtype>(true);
+    const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>(true);
+    const arma::Mat<dtype> rx_orientation = rx_orientation_in.view<dtype>(true);
     if (!std::isfinite(center_freq_in) || center_freq_in < 0.0 || !std::isfinite((dtype)center_freq_in))
         throw std::invalid_argument("Input 'center_freq' must be finite and >= 0.");
     const dtype center_freq = dtype(center_freq_in);
@@ -516,8 +524,8 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
 }
 
 template void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<float> &tx_array, const quadriga_lib::arrayant<float> &rx_array,
-                                                   const arma::Mat<float> &tx_pos, const arma::Mat<float> &tx_orientation,
-                                                   const arma::Mat<float> &rx_pos, const arma::Mat<float> &rx_orientation,
+                                                   const double_mat &tx_pos, const double_mat &tx_orientation,
+                                                   const double_mat &rx_pos, const double_mat &rx_orientation,
                                                    const std::vector<arma::Mat<float>> &fbs_pos, const std::vector<arma::Mat<float>> &lbs_pos,
                                                    const std::vector<arma::Col<float>> &path_gain, const std::vector<arma::Col<float>> &path_length,
                                                    const std::vector<arma::Mat<float>> &polmat,
@@ -529,8 +537,8 @@ template void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<
                                                    int use_kernel);
 
 template void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<double> &tx_array, const quadriga_lib::arrayant<double> &rx_array,
-                                                   const arma::Mat<double> &tx_pos, const arma::Mat<double> &tx_orientation,
-                                                   const arma::Mat<double> &rx_pos, const arma::Mat<double> &rx_orientation,
+                                                   const double_mat &tx_pos, const double_mat &tx_orientation,
+                                                   const double_mat &rx_pos, const double_mat &rx_orientation,
                                                    const std::vector<arma::Mat<double>> &fbs_pos, const std::vector<arma::Mat<double>> &lbs_pos,
                                                    const std::vector<arma::Col<double>> &path_gain, const std::vector<arma::Col<double>> &path_length,
                                                    const std::vector<arma::Mat<double>> &polmat,

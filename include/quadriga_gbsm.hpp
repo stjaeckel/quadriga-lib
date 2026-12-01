@@ -72,7 +72,7 @@ namespace quadriga_lib
         const std::vector<std::string> &short_names = std::vector<std::string>(),                                                   // Optional input: Values of 'ShortName'
         const std::string &ref = "",                                                                                                // Literature reference for the header, empty: none
         const std::vector<std::string> &ref_sec = std::vector<std::string>(),                                                       // Optional input: Reference per section, up to n_sec = 10 entries, empty entry: none
-        const arma::mat &valid_range = arma::mat(),                                                                                 // Optional input: Validity range of frequency [GHz], distance, BS height, UT height [m], [4, 2]
+        const double_mat &valid_range = {},                                                                                         // Optional input: Validity range of frequency [GHz], distance, BS height, UT height [m], [4, 2]
         bool write_defaults = false);                                                                                               // true: write all keys; false: only keys whose value differs from the default
 
     // ---- Random sets ----
@@ -89,8 +89,8 @@ namespace quadriga_lib
         arma::sword seed = -1,                                  // Seed of the site and scenario, the same for all set types; -1 = system random device
         arma::sword set_id = -1,                                // "cluster", "ray": -1 = shared set, k >= 0 = set of frequency k (0-based); ignored for "lsf"
         const std::string &preset = "Comb256",                  // SOS preset, see sos_preset
-        const arma::mat &tx_pos = arma::mat(),                  // Optional: Tx positions for the bias removal, [3, 1] or [3, n_link]; "lsf" only
-        const arma::mat &rx_pos = arma::mat(),                  // Optional: Rx positions for the bias removal (2D: one floor), [3, n_link]; "lsf" only
+        const double_mat &tx_pos = {},                          // Optional: Tx positions for the bias removal, [3, 1], [1, 3] or [3, n_link]; "lsf" only
+        const double_mat &rx_pos = {},                          // Optional: Rx positions for the bias removal (2D: one floor), [3, n_link]; "lsf" only
         bool dual_mobility = false,                             // "lsf": Tx and Rx both move, the Tx side is a second device
         bool remove_bias = true,                                // "lsf": remove the sample mean over the positions
         bool horizontal = true);                                // "lsf": 2D bias removal in the x-y plane (TR); false: 3D (legacy)
@@ -103,8 +103,8 @@ namespace quadriga_lib
         const std::unordered_map<std::string, double> &scenpar, // Scenario parameters (decorrelation distances, NumClusters, NumSubPaths, PerCluster* for "ray")
         const std::string &set_type,                            // "lsf", "cluster" or "ray"; must match gbsm_init_phases
         const arma::cube &phase,                                // SOS phases from gbsm_init_phases, [n_coeff, n_gen, 2]
-        const arma::mat &tx_pos,                                // Tx positions in [m], [3, 1] or [3, n_link]
-        const arma::mat &rx_pos,                                // Rx positions in [m], [3, n_link]
+        const double_mat &tx_pos,                               // Tx positions in [m], [3, 1], [1, 3] or [3, n_link]
+        const double_mat &rx_pos,                               // Rx positions in [m], [3, n_link]
         arma::mat &rnd,                                         // Output: Random values, [n_link, n_gen]
         arma::sword set_id = -1,                                // As in gbsm_init_phases; ignored for "lsf"
         const std::string &preset = "Comb256",                  // Must match gbsm_init_phases
@@ -126,8 +126,8 @@ namespace quadriga_lib
         const std::unordered_map<std::string, std::vector<double>> &plpar, // Path-loss parameters
         const std::unordered_map<std::string, double> &scenpar,            // Scenario parameters (SF std, LSP_fc_min)
         const double_list &center_freq,                                    // Carrier frequencies in [Hz], [n_freq]
-        const arma::mat &tx_pos,                                           // Tx positions, [3, 1] or [3, n_link]
-        const arma::mat &rx_pos,                                           // Rx positions, [3, n_link]
+        const double_mat &tx_pos,                                          // Tx positions, [3, 1], [1, 3] or [3, n_link]
+        const double_mat &rx_pos,                                          // Rx positions, [3, n_link]
         arma::mat *sf_sigma_dB = nullptr,                                  // Optional output: SF standard deviation in [dB], [n_link, n_freq]
         const arma::vec &d2d_in = arma::vec(),                             // Optional: Indoor 2D distance in [m], [n_link]; given = outdoor distance only (legacy); 0 = outdoor link, geometric distance
         const arma::vec &rnd_he = arma::vec());                            // Optional: Uniform(0,1) per link for the random hE, column 10 of gbsm_draw ("lsf"), [n_link]
@@ -139,8 +139,8 @@ namespace quadriga_lib
     void lsp_generate(
         const std::unordered_map<std::string, double> &scenpar, // Scenario parameters
         const double_list &center_freq,                         // Carrier frequencies in [Hz], [n_freq]
-        const arma::mat &tx_pos,                                // Tx positions, [3, 1] or [3, n_link]
-        const arma::mat &rx_pos,                                // Rx positions, [3, n_link]
+        const double_mat &tx_pos,                               // Tx positions, [3, 1], [1, 3] or [3, n_link]
+        const double_mat &rx_pos,                               // Rx positions, [3, n_link]
         const arma::mat &rnd,                                   // Random values from gbsm_draw ("lsf"), [n_link, 11]
         arma::cube &lsp,                                        // Output: [n_link, n_freq, 8]: DS [s], KF, SF [linear], ASD, ASA, ESD, ESA [deg], XPR [linear]
         const arma::mat &sf_sigma_dB = arma::mat(),             // Optional: SF std in [dB] from path_loss, replaces the scenpar value, [n_link, n_freq]
@@ -194,8 +194,8 @@ namespace quadriga_lib
     // - Slots: 0 = LOS path, 1 = ground reflection if GR_enabled, then the N NLOS clusters
     void ssf_clusters(
         const std::unordered_map<std::string, double> &scenpar, // Scenario parameters
-        const arma::mat &tx_pos,                                // Tx positions in [m], [3, 1] or [3, n_link]
-        const arma::mat &rx_pos,                                // Rx positions in [m], [3, n_link]
+        const double_mat &tx_pos,                               // Tx positions in [m], [3, 1], [1, 3] or [3, n_link]
+        const double_mat &rx_pos,                               // Rx positions in [m], [3, n_link]
         const arma::cube &lsp,                                  // LSPs from lsp_generate, [n_link, n_freq, 8]
         const arma::mat &rnd,                                   // Shared cluster set from gbsm_draw ("cluster", set_id = -1), [n_link, 9·N]
         arma::cube &delay,                                      // Output: Delays in [s], [n_link, n_slot, n_freq] for 38.901_MF, else [n_link, n_slot, 1]
@@ -259,8 +259,8 @@ namespace quadriga_lib
     // - A pure function of the clusters, the LSPs and the random values: no seed, batch-independent
     void ssf_rays(
         const std::unordered_map<std::string, double> &scenpar, // Scenario parameters (NumClusters, NumSubPaths, PerCluster*, GR_enabled, PolVar_sigma)
-        const arma::mat &tx_pos,                                // Tx positions in [m], [3, 1] or [3, n_link]
-        const arma::mat &rx_pos,                                // Rx positions in [m], [3, n_link]
+        const double_mat &tx_pos,                               // Tx positions in [m], [3, 1], [1, 3] or [3, n_link]
+        const double_mat &rx_pos,                               // Rx positions in [m], [3, n_link]
         const double_list &center_freq,                         // Carrier frequencies in [Hz], [n_freq]
         const arma::cube &lsp,                                  // LSPs from lsp_generate, [n_link, n_freq, 8]
         const arma::cube &lsp_mu,                               // Log-domain means from lsp_generate, [n_link, n_freq, 8]
@@ -294,8 +294,8 @@ namespace quadriga_lib
         arma::vec &path_length,                  // Output: Path lengths in [m], [n_path]
         arma::cube &polmat,                      // Output: Polarization transfer matrices, [8, n_path, n_freq]
         const std::string &mobility = "auto",    // "phase", "drift" or "auto" (phase for the TR methods, drift for quadriga)
-        const arma::mat &tx_pos = arma::mat(),   // Optional: Tx position in [m], [3, 1] or [1, 3]; empty = rays.tx_pos
-        const arma::mat &rx_pos = arma::mat(),   // Optional: Rx position in [m], [3, 1] or [1, 3]; empty = rays.rx_pos
+        const double_mat &tx_pos = {},           // Optional: Tx position in [m], [3, 1] or [1, 3]; empty = rays.tx_pos
+        const double_mat &rx_pos = {},           // Optional: Rx position in [m], [3, 1] or [1, 3]; empty = rays.rx_pos
         const double_list &kf_ratio = {},        // Optional: K(position) / K(drop), [n_freq]; empty = 1
         arma::vec *aod = nullptr,                // Optional output: Azimuth of departure in [rad], [n_path]
         arma::vec *eod = nullptr,                // Optional output: Elevation of departure in [rad], [n_path]
@@ -312,8 +312,8 @@ namespace quadriga_lib
     // - Fills a pre-initialised object; members of the right size keep their memory
     void gbsm_rays_from_paths(
         const double_list &center_freq,                   // Frequencies in [Hz], [n_freq]
-        const arma::mat &tx_pos,                          // Tx position in [m], [3, 1] or [1, 3]
-        const arma::mat &rx_pos,                          // Rx position in [m], [3, 1] or [1, 3]
+        const double_mat &tx_pos,                         // Tx position in [m], [3, 1] or [1, 3]
+        const double_mat &rx_pos,                         // Rx position in [m], [3, 1] or [1, 3]
         const arma::mat &fbs_pos,                         // First-bounce scatterer positions in [m], [3, n_path]
         const arma::mat &lbs_pos,                         // Last-bounce scatterer positions in [m], [3, n_path]
         const arma::mat &path_gain,                       // Path gains (linear), [n_path, n_freq]
@@ -339,10 +339,10 @@ namespace quadriga_lib
         const std::string &mobility = "auto",          // "phase", "drift" or "auto" (phase for the TR methods, drift for quadriga)
         const std::string &output = "taps",            // "taps" or "rays"
         arma::uword i_freq = 0,                        // Frequency index in rays.center_freq, 0-based; TR methods: 0 (one entry)
-        const arma::mat &tx_pos = arma::mat(),         // Optional: Tx positions in [m], [3, n_snap] or [3, 1]; empty = rays.tx_pos
-        const arma::mat &rx_pos = arma::mat(),         // Optional: Rx positions in [m], [3, n_snap] or [3, 1]; empty = rays.rx_pos
-        const arma::mat &tx_orientation = arma::mat(), // Optional: Tx Euler angles (bank, tilt, heading) in [rad], [3, n_snap] or [3, 1]; empty = 0
-        const arma::mat &rx_orientation = arma::mat(), // Optional: Rx Euler angles (bank, tilt, heading) in [rad], [3, n_snap] or [3, 1]; empty = 0
+        const double_mat &tx_pos = {},                 // Optional: Tx positions in [m], [3, n_snap], [3, 1] or [1, 3]; empty = rays.tx_pos
+        const double_mat &rx_pos = {},                 // Optional: Rx positions in [m], [3, n_snap], [3, 1] or [1, 3]; empty = rays.rx_pos
+        const double_mat &tx_orientation = {},         // Optional: Tx Euler angles (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]; empty = 0
+        const double_mat &rx_orientation = {},         // Optional: Rx Euler angles (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]; empty = 0
         const double_list &kf_ratio = {},              // Optional: K(snapshot) / K(drop) at rays.center_freq(i_freq), [n_snap] or [1]; empty = 1
         bool oxygen = false,                           // TR 7.6.1 oxygen absorption from each path's own length
         bool use_absolute_delays = false);             // Include the LOS delay in all delays, as get_channels_*

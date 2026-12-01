@@ -41,11 +41,11 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements in order,
   `n_out = n_elements`)
 - **`orientation`** — Euler angles (bank, tilt, heading) of the array, for all outputs and angles, per output, per
-  angle, or both, applied at all frequencies; `(3, 1)`, `(3, n_out)`, `(3, 1, n_ang)` or `(3, n_out, n_ang)`; default:
-  `None` (no rotation)
+  angle, or both, applied at all frequencies; `(3, 1)` or `(1, 3)`, `(3, n_out)`, `(3, 1, n_ang)` or
+  `(3, n_out, n_ang)`; default: `None` (no rotation)
 - **`element_pos`** — Element positions in local antenna coordinates, used for `dist`; multi-frequency mode: checked for
-  its shape only, since no output depends on the positions; `(3, n_out)`; default: `None` (the positions of the selected
-  elements)
+  its shape only, since no output depends on the positions; `(3, n_out)`, `(1, 3)` is one position; default: `None`
+  (the positions of the selected elements)
 - **`freq_new`** — Target frequencies in Hz, finite; selects the multi-frequency mode, in which a 3D pattern is the same
   at every frequency; ascending or descending order is fastest; `(n_freq,)`; default: `None` (the `center_freq` of the
   entries in order)

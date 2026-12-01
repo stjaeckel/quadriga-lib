@@ -763,7 +763,8 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
     const arma::uvec &pol = pol_in.vec();
     const arma::uvec &ports = ports_in.vec();
     const arma::uvec &locations = locations_in.vec();
-    const arma::cube &steer = steer_in.cube();
+    arma::cube steer_buf;
+    const arma::cube &steer = steer_in.get(steer_buf);
     
     // Inputs per type, as bit masks over the optional inputs below
     const char *name[10] = {"panel", "spacing", "ports", "pol", "steer", "element", "pattern", "apply_weights", "device_size", "locations"};
@@ -864,13 +865,13 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_irs(
     const uint_list &panel = {},
     const double_list &spacing = {},
     const uint_list &pol = {},
-    const arma::mat &tx_pos = {},
-    const arma::mat &rx_pos = {},
-    const arma::mat &irs_pos = {},
-    const arma::mat &irs_orientation = {},
+    const double_mat &tx_pos = {},
+    const double_mat &rx_pos = {},
+    const double_mat &irs_pos = {},
+    const double_mat &irs_orientation = {},
     const double_list &gain = {},
-    const arma::mat &steer_tx = {},
-    const arma::mat &steer_rx = {});
+    const double_mat &steer_tx = {},
+    const double_mat &steer_rx = {});
 ```
 
 ## Inputs:
@@ -964,10 +965,16 @@ static arma::mat qd_irs_end(const arma::mat &pos, const arma::mat &steer, const 
 template <typename dtype>
 quadriga_lib::arrayant<dtype> quadriga_lib::generate_irs(double res, double center_freq, const double_list &element_in,
                                                          const uint_list &panel, const double_list &spacing, const uint_list &pol,
-                                                         const arma::mat &tx_pos, const arma::mat &rx_pos, const arma::mat &irs_pos,
-                                                         const arma::mat &irs_orientation, const double_list &gain_in,
-                                                         const arma::mat &steer_tx, const arma::mat &steer_rx)
+                                                         const double_mat &tx_pos_in, const double_mat &rx_pos_in, const double_mat &irs_pos_in,
+                                                         const double_mat &irs_orientation_in, const double_list &gain_in,
+                                                         const double_mat &steer_tx_in, const double_mat &steer_rx_in)
 {
+    const arma::mat tx_pos = tx_pos_in.view<double>();
+    const arma::mat rx_pos = rx_pos_in.view<double>();
+    const arma::mat irs_pos = irs_pos_in.view<double>();
+    const arma::mat irs_orientation = irs_orientation_in.view<double>();
+    const arma::mat steer_tx = steer_tx_in.view<double>();
+    const arma::mat steer_rx = steer_rx_in.view<double>();
     if (std::isnan(center_freq))
         center_freq = 299792458.0;
     qd_check_center_freq(center_freq);
@@ -1044,11 +1051,11 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_irs(double res, double cent
 }
 
 template quadriga_lib::arrayant<float> quadriga_lib::generate_irs(double res, double center_freq, const double_list &element, const uint_list &panel,
-                                                                  const double_list &spacing, const uint_list &pol, const arma::mat &tx_pos,
-                                                                  const arma::mat &rx_pos, const arma::mat &irs_pos, const arma::mat &irs_orientation,
-                                                                  const double_list &gain, const arma::mat &steer_tx, const arma::mat &steer_rx);
+                                                                  const double_list &spacing, const uint_list &pol, const double_mat &tx_pos,
+                                                                  const double_mat &rx_pos, const double_mat &irs_pos, const double_mat &irs_orientation,
+                                                                  const double_list &gain, const double_mat &steer_tx, const double_mat &steer_rx);
 
 template quadriga_lib::arrayant<double> quadriga_lib::generate_irs(double res, double center_freq, const double_list &element, const uint_list &panel,
-                                                                  const double_list &spacing, const uint_list &pol, const arma::mat &tx_pos,
-                                                                  const arma::mat &rx_pos, const arma::mat &irs_pos, const arma::mat &irs_orientation,
-                                                                  const double_list &gain, const arma::mat &steer_tx, const arma::mat &steer_rx);
+                                                                  const double_list &spacing, const uint_list &pol, const double_mat &tx_pos,
+                                                                  const double_mat &rx_pos, const double_mat &irs_pos, const double_mat &irs_orientation,
+                                                                  const double_list &gain, const double_mat &steer_tx, const double_mat &steer_rx);

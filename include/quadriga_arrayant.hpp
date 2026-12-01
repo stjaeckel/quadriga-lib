@@ -156,7 +156,7 @@ namespace quadriga_lib
     template <typename dtype>
     void set_element_pos(
         std::vector<arrayant<dtype>> &arrayant_vec, // Non-empty vector of arrayant objects; modified in-place
-        const arma::Mat<dtype> &element_pos,        // New (x, y, z) positions; [3, n_update]
+        const double_mat &element_pos,              // New (x, y, z) positions; [3, n_update]; [1, 3] is one position
         const uint_list &i_element = {});           // Indices of elements to update; empty = all elements are replaced
 
     // Export the patterns as a coloured mesh to a Wavefront OBJ file for 3D visualization
@@ -180,7 +180,7 @@ namespace quadriga_lib
     template <typename dtype>
     void rotate_pattern(
         arrayant<dtype> &ant,                // Valid arrayant; updated in-place
-        const arma::Mat<dtype> &orientation, // Euler angles (bank, tilt, heading) in rad, finite; [3, 1] or [1, 3]
+        const double_mat &orientation,       // Euler angles (bank, tilt, heading) in rad, finite; [3, 1] or [1, 3]
         unsigned usage = 0,                  // 0 = pattern+polarization, 1 = pattern, 2 = polarization; 3, 4 = 0, 1 without grid adjustment
         const uint_list &i_element = {});    // Element indices, 0-based, no duplicates; empty = all
 
@@ -189,7 +189,7 @@ namespace quadriga_lib
     template <typename dtype>
     void rotate_pattern(
         std::vector<arrayant<dtype>> &arrayant_vec, // Non-empty vector of arrayant objects; modified in-place
-        const arma::Mat<dtype> &orientation,        // Euler angles (bank, tilt, heading) in rad, finite; [3, 1] or [1, 3]
+        const double_mat &orientation,              // Euler angles (bank, tilt, heading) in rad, finite; [3, 1] or [1, 3]
         unsigned usage = 0,                         // Usage: 0 = pattern+polarization, 1 = pattern only, 2 = polarization only
         const uint_list &i_element = {});           // Element indices, 0-based, no duplicates; empty = all
 
@@ -204,8 +204,8 @@ namespace quadriga_lib
         arma::Mat<std::complex<dtype>> &V,                          // Output: e-theta (vertical) field; [n_out, n_ang]
         arma::Mat<std::complex<dtype>> &H,                          // Output: e-phi (horizontal) field; [n_out, n_ang]
         const uint_list &i_element = {},                            // Optional: 0-based element indices, duplicates allowed; [n_out]
-        const arma::Cube<dtype> &orientation = arma::Cube<dtype>(), // Optional: Euler angles (bank, tilt, heading) in rad; [3, 1, 1], [3, n_out, 1], [3, 1, n_ang] or [3, n_out, n_ang]
-        const arma::Mat<dtype> &element_pos = arma::Mat<dtype>(),   // Optional: element positions in m, replacing ant.element_pos; [3, n_out]
+        const double_cube &orientation = {},                        // Optional: Euler angles (bank, tilt, heading) in rad; [3, 1, 1] or [1, 3, 1], [3, n_out, 1], [3, 1, n_ang] or [3, n_out, n_ang]
+        const double_mat &element_pos = {},                         // Optional: element positions in m, replacing ant.element_pos; [3, n_out]; [1, 3] is one position
         arma::Mat<dtype> *dist = nullptr,                           // Optional output: distance of each element from the wavefront plane through the origin in m; [n_out, n_ang]
         arma::Mat<dtype> *azimuth_loc = nullptr,                    // Optional output: azimuth in the local antenna frame in rad; [n_out, n_ang]
         arma::Mat<dtype> *elevation_loc = nullptr,                  // Optional output: elevation in the local antenna frame in rad; [n_out, n_ang]
@@ -225,8 +225,8 @@ namespace quadriga_lib
         arma::Cube<std::complex<dtype>> &H,                         // Output: e-phi field; [n_out, n_ang, n_freq]
         const double_list &freq_new = {},                           // Optional: target frequencies in Hz; default: the center frequencies of the entries; [n_freq]
         const uint_list &i_element = {},                            // Optional: 0-based element indices; [n_out]
-        const arma::Cube<dtype> &orientation = arma::Cube<dtype>(), // Optional: Euler angles in rad, applied at all frequencies; shapes as in the single form
-        const arma::Mat<dtype> &element_pos = arma::Mat<dtype>(),   // Optional: element positions in m; default: those of entry 0; [3, n_out]
+        const double_cube &orientation = {},                        // Optional: Euler angles in rad, applied at all frequencies; shapes as in the single form
+        const double_mat &element_pos = {},                         // Optional: element positions in m; default: those of entry 0; [3, n_out]; [1, 3] is one position
         int use_kernel = 0);                                        // Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2
 
     // Validate a vector of arrayant objects for multi-frequency consistency (the vector form of arrayant::is_valid)
@@ -300,13 +300,13 @@ namespace quadriga_lib
         const uint_list &panel = {},             // [M, N, Mg, Ng]
         const double_list &spacing = {},         // [d_V, d_H, d_gV, d_gH] in wavelengths, d_V and d_H > 0
         const uint_list &pol = {},               // [polarization, model]
-        const arma::mat &tx_pos = {},            // Tx positions in m, [3, n_codebook], [3, 1] or [1, 3]
-        const arma::mat &rx_pos = {},            // Rx positions in m, [3, n_codebook], [3, 1] or [1, 3]
-        const arma::mat &irs_pos = {},           // IRS position in m, [3, 1] or [1, 3]; only with tx_pos or rx_pos
-        const arma::mat &irs_orientation = {},   // IRS Euler angles in rad, [3, 1] or [1, 3]; only with tx_pos or rx_pos
+        const double_mat &tx_pos = {},           // Tx positions in m, [3, n_codebook], [3, 1] or [1, 3]
+        const double_mat &rx_pos = {},           // Rx positions in m, [3, n_codebook], [3, 1] or [1, 3]
+        const double_mat &irs_pos = {},          // IRS position in m, [3, 1] or [1, 3]; only with tx_pos or rx_pos
+        const double_mat &irs_orientation = {},  // IRS Euler angles in rad, [3, 1] or [1, 3]; only with tx_pos or rx_pos
         const double_list &gain = {},            // Reflection gain in dB, one value or [n_codebook]; empty = 0
-        const arma::mat &steer_tx = {},          // Instead of tx_pos: directions [tilt, pan] in degree, [n_codebook or 1, 1 or 2]
-        const arma::mat &steer_rx = {});         // Instead of rx_pos: directions [tilt, pan] in degree, [n_codebook or 1, 1 or 2]
+        const double_mat &steer_tx = {},         // Instead of tx_pos: directions [tilt, pan] in degree, [n_codebook or 1, 1 or 2]
+        const double_mat &steer_rx = {});        // Instead of rx_pos: directions [tilt, pan] in degree, [n_codebook or 1, 1 or 2]
 
     // Generate a parametric loudspeaker model
     // - Returns a vector of arrayant objects, one per frequency sample

@@ -126,8 +126,8 @@ Large-scale parameters of a set of links from normalized random values
 void quadriga_lib::lsp_generate(
     const std::unordered_map<std::string, double> &scenpar,
     const double_list &center_freq,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::mat &rnd,
     arma::cube &lsp,
     const arma::mat &sf_sigma_dB = arma::mat(),
@@ -143,7 +143,7 @@ void quadriga_lib::lsp_generate(
 ## Inputs:
 - **`scenpar`** — Scenario parameters; the LSP cross-correlation matrix must be positive definite
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`tx_pos`** — Tx positions in [m]; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`rnd`** — Random values from [[gbsm_draw]] (`"lsf"`), finite; column 9 in [0, 1] when the ground permittivity
   is requested; column 10 is not used; `[n_link, 11]`
@@ -175,8 +175,8 @@ MD!*/
 
 void quadriga_lib::lsp_generate(const std::unordered_map<std::string, double> &scenpar,
                                 const double_list &center_freq_in,
-                                const arma::mat &tx_pos,
-                                const arma::mat &rx_pos,
+                                const double_mat &tx_pos_in,
+                                const double_mat &rx_pos_in,
                                 const arma::mat &rnd,
                                 arma::cube &lsp,
                                 const arma::mat &sf_sigma_dB,
@@ -188,6 +188,8 @@ void quadriga_lib::lsp_generate(const std::unordered_map<std::string, double> &s
                                 bool cholesky,
                                 bool clip_spreads)
 {
+    const arma::mat tx_pos = tx_pos_in.view<double>();
+    const arma::mat rx_pos = rx_pos_in.view<double>();
     const arma::vec &center_freq = center_freq_in.vec();
     
     // Validation, before any output is touched

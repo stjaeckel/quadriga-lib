@@ -132,8 +132,8 @@ TEST_CASE("qrt_paths_from_scatterers - qrt_file_read returns path gain times M a
     const std::string fn = "test_qrt_paths_from_scatterers_read.qrt";
 
     const arma::mat cir_pos = r.rx_pos.t(), cir_ori(1, 3, arma::fill::zeros);
-    quadriga_lib::qrt_file_init<double>(fn, r.center_freq, cir_pos, cir_ori);
-    quadriga_lib::qrt_file_append<double>(fn, paths_of(r), r.tx_pos);
+    quadriga_lib::qrt_file_init(fn, r.center_freq, cir_pos, cir_ori);
+    quadriga_lib::qrt_file_append(fn, paths_of(r), r.tx_pos);
 
     QD_DIAG("\n# diag: qrt_paths_from_scatterers, file round trip (largest relative difference per path)\n");
     QD_DIAG("normalize_polmat,path,type,d_len_m,tol_len_m,d_jones_rel\n");

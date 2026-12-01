@@ -975,3 +975,20 @@ TEST_CASE("rotate_pattern - orientation as [1, 3]")
     quadriga_lib::rotate_pattern(vb, arma::mat(o.t()));
     CHECK(arma::approx_equal(va[1].e_theta, vb[1].e_theta, "absdiff", 0.0));
 }
+
+TEST_CASE("rotate_pattern - orientation stored in one of the arrays")
+{
+    // The rotation changes the positions of the first entry; all entries still use the given angles
+    auto ant = quadriga_lib::generate_antenna<double>("custom", 10.0, 1.0e9, {60.0, 30.0, 0.1});
+    const arma::vec o = {0.3, 0.2, 0.5};
+    ant.element_pos = o;
+    std::vector<quadriga_lib::arrayant<double>> va = {ant, ant}, vb = va;
+    quadriga_lib::rotate_pattern(va, o);
+    quadriga_lib::rotate_pattern(vb, vb[0].element_pos);
+    for (size_t i = 0; i < 2; ++i)
+    {
+        CHECK(arma::abs(va[i].e_theta - vb[i].e_theta).max() < 1e-13);
+        CHECK(arma::abs(va[i].e_phi - vb[i].e_phi).max() < 1e-13);
+        CHECK(arma::approx_equal(va[i].element_pos, vb[i].element_pos, "absdiff", 1e-13));
+    }
+}

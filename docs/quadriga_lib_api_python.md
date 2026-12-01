@@ -768,11 +768,11 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements in order,
   `n_out = n_elements`)
 - **`orientation`** — Euler angles (bank, tilt, heading) of the array, for all outputs and angles, per output, per
-  angle, or both, applied at all frequencies; `(3, 1)`, `(3, n_out)`, `(3, 1, n_ang)` or `(3, n_out, n_ang)`; default:
-  `None` (no rotation)
+  angle, or both, applied at all frequencies; `(3, 1)` or `(1, 3)`, `(3, n_out)`, `(3, 1, n_ang)` or
+  `(3, n_out, n_ang)`; default: `None` (no rotation)
 - **`element_pos`** — Element positions in local antenna coordinates, used for `dist`; multi-frequency mode: checked for
-  its shape only, since no output depends on the positions; `(3, n_out)`; default: `None` (the positions of the selected
-  elements)
+  its shape only, since no output depends on the positions; `(3, n_out)`, `(1, 3)` is one position; default: `None`
+  (the positions of the selected elements)
 - **`freq_new`** — Target frequencies in Hz, finite; selects the multi-frequency mode, in which a 3D pattern is the same
   at every frequency; ascending or descending order is fastest; `(n_freq,)`; default: `None` (the `center_freq` of the
   entries in order)
@@ -1189,7 +1189,7 @@ kf, pg = quadriga_lib.channel.calc_rician_k_factor( powers, path_length, tx_pos,
 - **`powers`** — Path powers, linear; list of `n_cir` arrays `(n_path,)`, at least one CIR; `n_path` may differ
   between the CIRs
 - **`path_length`** — Path lengths in m; list of `n_cir` arrays `(n_path,)`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3,)` (fixed) or `(3, n_cir)`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3,)` or `(1, 3)` (fixed) or `(3, n_cir)`
 - **`window_size`** — LOS window in m, >= 0; default: 0.01
 
 ### Outputs:
@@ -1239,7 +1239,7 @@ xpr, pg = quadriga_lib.channel.calc_xpr( powers, polmat, path_length, tx_pos, rx
 - **`powers`** — Path powers $p_l$, linear; list of `n_cir` arrays `(n_path,)`; `n_path` may differ between the CIRs
 - **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; list of `n_cir` arrays `(8, n_path)`
 - **`path_length`** — Path lengths in m; list of `n_cir` arrays `(n_path,)`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3,)` (fixed) or `(3, n_cir)`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3,)` or `(1, 3)` (fixed) or `(3, n_cir)`
 - **`include_los`** — Include the LOS paths in the XPR; default: `False`
 - **`window_size`** — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance; default: 0.01

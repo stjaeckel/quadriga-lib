@@ -133,8 +133,8 @@ void quadriga_lib::interpolate_pattern(
     arma::Mat<std::complex<dtype>> &V,
     arma::Mat<std::complex<dtype>> &H,
     const uint_list &i_element = {},
-    const arma::Cube<dtype> &orientation = arma::Cube<dtype>(),
-    const arma::Mat<dtype> &element_pos = arma::Mat<dtype>(),
+    const double_cube &orientation = {},
+    const double_mat &element_pos = {},
     arma::Mat<dtype> *dist = nullptr,
     arma::Mat<dtype> *azimuth_loc = nullptr,
     arma::Mat<dtype> *elevation_loc = nullptr,
@@ -149,8 +149,8 @@ void quadriga_lib::interpolate_pattern(
     arma::Cube<std::complex<dtype>> &H,
     const double_list &freq_new = {},
     const uint_list &i_element = {},
-    const arma::Cube<dtype> &orientation = arma::Cube<dtype>(),
-    const arma::Mat<dtype> &element_pos = arma::Mat<dtype>(),
+    const double_cube &orientation = {},
+    const double_mat &element_pos = {},
     int use_kernel = 0);
 ```
 
@@ -166,11 +166,11 @@ void quadriga_lib::interpolate_pattern(
 - **`i_element`** *(optional)* — Element indices, 0-based, duplicates allowed; empty: all elements in order
   (`n_out = n_elements`); `[n_out]`
 - **`orientation`** *(optional)* — Euler angles (bank, tilt, heading) of the array, for all outputs and angles, per
-  output, per angle, or both, applied at all frequencies; empty: no rotation; `[3, 1, 1]`, `[3, n_out, 1]`,
-  `[3, 1, n_ang]` or `[3, n_out, n_ang]`
+  output, per angle, or both, applied at all frequencies; empty: no rotation; `[3, 1, 1]` or `[1, 3, 1]`,
+  `[3, n_out, 1]`, `[3, 1, n_ang]` or `[3, n_out, n_ang]`
 - **`element_pos`** *(optional)* — Element positions in local antenna coordinates, used for `dist`; empty: the columns
   `i_element` of `ant.element_pos`, zeros if that is empty; vector form: checked for its size only, since no output
-  depends on the positions; `[3, n_out]`
+  depends on the positions; `[3, n_out]`; `[1, 3]` is one position
 - **`use_kernel`** *(optional)* — Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2 (throws if unavailable or if the pattern has
   more than `INT_MAX / 2` samples); other values throw
 
@@ -234,14 +234,17 @@ void quadriga_lib::interpolate_pattern(const arrayant<dtype> &ant,
                                         arma::Mat<std::complex<dtype>> &V,
                                         arma::Mat<std::complex<dtype>> &H,
                                         const uint_list &i_element_in,
-                                        const arma::Cube<dtype> &orientation,
-                                        const arma::Mat<dtype> &element_pos,
+                                        const double_cube &orientation_in,
+                                        const double_mat &element_pos_in,
                                         arma::Mat<dtype> *dist,
                                         arma::Mat<dtype> *azimuth_loc,
                                         arma::Mat<dtype> *elevation_loc,
                                         arma::Mat<dtype> *gamma,
                                         int use_kernel)
 {
+    const arma::Mat<dtype> element_pos = element_pos_in.view<dtype>(true);
+    arma::Cube<dtype> orientation_buf;
+    const arma::Cube<dtype> &orientation = orientation_in.get(orientation_buf, true);
     const arma::uvec &i_element = i_element_in.vec();
     const std::string error_message = qd_arrayant_is_valid_quick(ant);
     if (!error_message.empty())
@@ -308,10 +311,13 @@ void quadriga_lib::interpolate_pattern(const std::vector<arrayant<dtype>> &array
                                               arma::Cube<std::complex<dtype>> &H,
                                               const double_list &freq_new_in,
                                               const uint_list &i_element_in,
-                                              const arma::Cube<dtype> &orientation,
-                                              const arma::Mat<dtype> &element_pos,
+                                              const double_cube &orientation_in,
+                                              const double_mat &element_pos_in,
                                               int use_kernel)
 {
+    const arma::Mat<dtype> element_pos = element_pos_in.view<dtype>(true);
+    arma::Cube<dtype> orientation_buf;
+    const arma::Cube<dtype> &orientation = orientation_in.get(orientation_buf, true);
     const arma::Col<dtype> freq_new = freq_new_in.as<dtype>();
     const arma::uvec &i_element = i_element_in.vec();
     
@@ -494,24 +500,24 @@ template void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<doubl
 
 template void quadriga_lib::interpolate_pattern(const arrayant<float> &ant, const arma::Mat<float> &azimuth, const arma::Mat<float> &elevation,
                                                  arma::Mat<std::complex<float>> &V, arma::Mat<std::complex<float>> &H,
-                                                 const uint_list &i_element, const arma::Cube<float> &orientation, const arma::Mat<float> &element_pos,
+                                                 const uint_list &i_element, const double_cube &orientation, const double_mat &element_pos,
                                                  arma::Mat<float> *dist, arma::Mat<float> *azimuth_loc, arma::Mat<float> *elevation_loc, arma::Mat<float> *gamma,
                                                  int use_kernel);
 
 template void quadriga_lib::interpolate_pattern(const arrayant<double> &ant, const arma::Mat<double> &azimuth, const arma::Mat<double> &elevation,
                                                  arma::Mat<std::complex<double>> &V, arma::Mat<std::complex<double>> &H,
-                                                 const uint_list &i_element, const arma::Cube<double> &orientation, const arma::Mat<double> &element_pos,
+                                                 const uint_list &i_element, const double_cube &orientation, const double_mat &element_pos,
                                                  arma::Mat<double> *dist, arma::Mat<double> *azimuth_loc, arma::Mat<double> *elevation_loc, arma::Mat<double> *gamma,
                                                  int use_kernel);
 
 template void quadriga_lib::interpolate_pattern(const std::vector<arrayant<float>> &arrayant_vec, const arma::Mat<float> &azimuth, const arma::Mat<float> &elevation,
                                                        arma::Cube<std::complex<float>> &V, arma::Cube<std::complex<float>> &H,
                                                        const double_list &freq_new, const uint_list &i_element,
-                                                       const arma::Cube<float> &orientation, const arma::Mat<float> &element_pos,
+                                                       const double_cube &orientation, const double_mat &element_pos,
                                                        int use_kernel);
 
 template void quadriga_lib::interpolate_pattern(const std::vector<arrayant<double>> &arrayant_vec, const arma::Mat<double> &azimuth, const arma::Mat<double> &elevation,
                                                        arma::Cube<std::complex<double>> &V, arma::Cube<std::complex<double>> &H,
                                                        const double_list &freq_new, const uint_list &i_element,
-                                                       const arma::Cube<double> &orientation, const arma::Mat<double> &element_pos,
+                                                       const double_cube &orientation, const double_mat &element_pos,
                                                        int use_kernel);

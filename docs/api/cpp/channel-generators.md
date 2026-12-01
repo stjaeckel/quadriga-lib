@@ -73,7 +73,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
     const double_list &dist = {},
     const uint_list &n_floors = {},
     bool uplink = false,
-    const arma::mat &offset_angles_deg = arma::mat(),
+    const double_mat &offset_angles_deg = {},
     arma::uword n_subpath = 20,
     double doppler_effect = 50.0,
     arma::sword seed = -1,
@@ -184,12 +184,12 @@ void quadriga_lib::get_channels_irs(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
     const quadriga_lib::arrayant<dtype> &irs_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
-    const arma::Mat<dtype> &irs_pos,
-    const arma::Mat<dtype> &irs_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
+    const double_mat &irs_pos,
+    const double_mat &irs_orientation,
     const arma::Mat<dtype> &fbs_pos_1,
     const arma::Mat<dtype> &lbs_pos_1,
     const arma::Col<dtype> &path_gain_1,
@@ -286,10 +286,10 @@ Also in: [MATLAB](../mex/channel-generators.md#get_channels_multifreq) · [Pytho
 void quadriga_lib::get_channels_multifreq(
     const std::vector<arrayant<dtype>> &tx_array,
     const std::vector<arrayant<dtype>> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const arma::Mat<dtype> &fbs_pos,
     const arma::Mat<dtype> &lbs_pos,
     const arma::Mat<dtype> &path_gain,
@@ -373,10 +373,10 @@ Also in: [MATLAB](../mex/channel-generators.md#get_channels_planar) · [Python](
 void quadriga_lib::get_channels_planar(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const arma::Col<dtype> &aod,
     const arma::Col<dtype> &eod,
     const arma::Col<dtype> &aoa,
@@ -395,10 +395,10 @@ void quadriga_lib::get_channels_planar(
 void quadriga_lib::get_channels_planar(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const std::vector<arma::Col<dtype>> &aod,
     const std::vector<arma::Col<dtype>> &eod,
     const std::vector<arma::Col<dtype>> &aoa,
@@ -417,8 +417,8 @@ void quadriga_lib::get_channels_planar(
 
 ### Inputs:
 - **`tx_array`**, **`rx_array`** — Tx and Rx array, valid ([arrayant](antennas-transducers-and-patterns.md#arrayant)); `n_tx` and `n_rx` ports
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]`; vector form: `[3, 1]` (all
-  snapshots) or `[3, n_snap]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]` (vector form: for all
+  snapshots) or, vector form, `[3, n_snap]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; sizes as `tx_pos`
 - **`aod`**, **`eod`** — Azimuth and elevation of departure in rad, GCS; `[n_path]`
@@ -488,10 +488,10 @@ Also in: [MATLAB](../mex/channel-generators.md#get_channels_spherical) · [Pytho
 void quadriga_lib::get_channels_spherical(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const arma::Mat<dtype> &fbs_pos,
     const arma::Mat<dtype> &lbs_pos,
     const arma::Col<dtype> &path_gain,
@@ -511,10 +511,10 @@ void quadriga_lib::get_channels_spherical(
 void quadriga_lib::get_channels_spherical(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const std::vector<arma::Mat<dtype>> &fbs_pos,
     const std::vector<arma::Mat<dtype>> &lbs_pos,
     const std::vector<arma::Col<dtype>> &path_gain,
@@ -534,8 +534,8 @@ void quadriga_lib::get_channels_spherical(
 
 ### Inputs:
 - **`tx_array`**, **`rx_array`** — Tx and Rx array, valid ([arrayant](antennas-transducers-and-patterns.md#arrayant)); `n_tx` and `n_rx` ports
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]`; vector form: `[3, 1]` (all
-  snapshots) or `[3, n_snap]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]` (vector form: for all
+  snapshots) or, vector form, `[3, n_snap]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; sizes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`

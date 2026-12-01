@@ -34,6 +34,14 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(kf[0], 1.0 / 0.75, atol=1e-10, rtol=0)
         npt.assert_allclose(pg[0], 1.75, atol=1e-10, rtol=0)
 
+    def test_position_as_row(self):
+        """Positions of shape (1, 3) and (3,) are one position"""
+        powers = [np.array([1.0, 0.5, 0.25])]
+        path_length = [np.array([10.0, 11.0, 12.0])]
+        for rx_pos in (np.array([10.0, 0.0, 0.0]), np.array([[10.0, 0.0, 0.0]])):
+            kf, _ = quadriga_lib.channel.calc_rician_k_factor(powers, path_length, np.zeros((1, 3)), rx_pos)
+            npt.assert_allclose(kf[0], 1.0 / 0.75, atol=1e-10, rtol=0)
+
     def test_multiple_los_paths(self):
         """Two paths within LOS window"""
         powers = [np.array([2.0, 1.0, 0.5])]

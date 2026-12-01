@@ -47,12 +47,12 @@ void fuzz_seeds(const fz::seeds &s)
         arma::fvec freq = {3.5e9f, 28.0e9f};
         arma::fmat cir_pos = {{5.0f, 0.0f, 1.5f}, {6.0f, 1.0f, 1.5f}};
         arma::fmat cir_orientation = {{0.0f, 0.0f, 0.1f}, {0.0f, 0.0f, 0.2f}};
-        quadriga_lib::qrt_file_init<float>(fn, freq, cir_pos, cir_orientation, {"RX0", "RX1"}, {0, 1}, 2, scalar);
+        quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orientation, {"RX0", "RX1"}, {0, 1}, 2, scalar);
         for (unsigned i_orig = 0; i_orig < 2; ++i_orig)
         {
             std::vector<quadriga_lib::path> paths = two_paths(0, 2, scalar), more = two_paths(1, 2, scalar);
             paths.insert(paths.end(), more.begin(), more.end());
-            quadriga_lib::qrt_file_append<float>(fn, paths, {0.0f, (float)i_orig, 10.0f}, {},
+            quadriga_lib::qrt_file_append(fn, paths, {0.0f, (float)i_orig, 10.0f}, {},
                                                  "TX" + std::to_string(i_orig));
         }
     }

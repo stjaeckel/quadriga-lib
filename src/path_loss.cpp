@@ -148,8 +148,8 @@ arma::mat quadriga_lib::path_loss(
     const std::unordered_map<std::string, std::vector<double>> &plpar,
     const std::unordered_map<std::string, double> &scenpar,
     const double_list &center_freq,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     arma::mat *sf_sigma_dB = nullptr,
     const arma::vec &d2d_in = arma::vec(),
     const arma::vec &rnd_he = arma::vec());
@@ -160,7 +160,7 @@ arma::mat quadriga_lib::path_loss(
 - **`plpar`** — Path-loss parameters, keys without "PL_", from [[conf_file_read]]; keys not read are ignored
 - **`scenpar`** — Scenario parameters; the SF std terms and `LSP_fc_min` are used
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`tx_pos`** — Tx positions in [m]; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`d2d_in`** *(optional)* — Indoor 2D distance in [m] of the UT of each link (e.g. from [[o2i_loss]]), finite
   and >= 0; given = legacy outdoor distance; 0 = outdoor link; `[n_link]`
@@ -182,12 +182,14 @@ arma::mat quadriga_lib::path_loss(const std::string &pl_model,
                                   const std::unordered_map<std::string, std::vector<double>> &plpar,
                                   const std::unordered_map<std::string, double> &scenpar,
                                   const double_list &center_freq_in,
-                                  const arma::mat &tx_pos,
-                                  const arma::mat &rx_pos,
+                                  const double_mat &tx_pos_in,
+                                  const double_mat &rx_pos_in,
                                   arma::mat *sf_sigma_dB,
                                   const arma::vec &d2d_in,
                                   const arma::vec &rnd_he)
 {
+    const arma::mat tx_pos = tx_pos_in.view<double>();
+    const arma::mat rx_pos = rx_pos_in.view<double>();
     const arma::vec &center_freq = center_freq_in.vec();
     // Validation, before any output is touched
     const arma::mat tx = qd_gbsm_cols(tx_pos), rx = qd_gbsm_cols(rx_pos);

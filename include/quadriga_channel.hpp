@@ -435,24 +435,22 @@ namespace quadriga_lib
                                        std::ifstream *file = nullptr); // Optional pre-opened ifstream
 
     // Initialize new QRT file and write metadata
-    template <typename dtype>
     void qrt_file_init(
         const std::string &fn,                               // Path to the QRT file
         const double_list &center_freq,                      // Center frequencies in [Hz], length [ n_freq ]
-        const arma::Mat<dtype> &cir_pos,                     // CIR positions; [ n_cir, 3 ]
-        const arma::Mat<dtype> &cir_orientation,             // CIR orientations; [ n_cir, 3 ]
+        const double_mat &cir_pos,                           // CIR positions; [ n_cir, 3 ]
+        const double_mat &cir_orientation,                   // CIR orientations; [ n_cir, 3 ]
         const std::vector<std::string> &dest_names = {"RX"}, // Receiver names; length [ n_rx ]
         const uint_list &cir_offset = {0},                   // CIR offset for each receiver; length [ n_rx ]
         unsigned n_orig = 1,                                 // Number transmitters
         bool scalar_mode = false);                           // Flag for scalar layout
 
     // Append new TX path data to exisiting QRT file, throws when storage capacity is reached
-    template <typename dtype>
     size_t qrt_file_append(
         const std::string &fn,                                         // Path to the QRT file
         const std::vector<quadriga_lib::path> &path_data,              // Path data
-        const arma::Mat<dtype> &orig_pos,                              // Transmitter position in [m], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &orig_orientation = arma::Mat<dtype>(), // Transmitter orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]; empty = zeros
+        const double_mat &orig_pos,                                    // Transmitter position in [m], [3, 1] or [1, 3]
+        const double_mat &orig_orientation = {},                       // Transmitter orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]; empty = zeros
         const std::string &orig_name = "TX");                          // Transmitter name
 
     // Read metadata from a QRT file
@@ -519,8 +517,8 @@ namespace quadriga_lib
     // - Use local coordinates (QRT stores float32): shift x and y only, the ground stays at z = 0
     std::vector<path> qrt_paths_from_scatterers(
         const double_list &center_freq, // Frequencies in [Hz], [n_freq], 1 to 127 entries
-        const arma::mat &tx_pos,        // Tx (origin) position in [m], [3, 1] or [1, 3]
-        const arma::mat &rx_pos,        // Rx position of the CIR in [m], [3, 1] or [1, 3]
+        const double_mat &tx_pos,       // Tx (origin) position in [m], [3, 1] or [1, 3]
+        const double_mat &rx_pos,       // Rx position of the CIR in [m], [3, 1] or [1, 3]
         const arma::mat &fbs_pos,       // First-bounce scatterer positions in [m], [3, n_path]
         const arma::mat &lbs_pos,       // Last-bounce scatterer positions in [m], [3, n_path]
         const arma::mat &path_gain,     // Path gains (linear), [n_path, n_freq]
@@ -549,10 +547,10 @@ namespace quadriga_lib
     void get_channels_spherical(
         const arrayant<dtype> &tx_array,        // Transmit antenna array with 'n_tx' elements (= ports after the port weights)
         const arrayant<dtype> &rx_array,        // Receive antenna array with 'n_rx' elements (= ports after the port weights)
-        const arma::Mat<dtype> &tx_pos,         // Transmitter position in Cartesian coordinates [m], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &tx_orientation, // Transmitter orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &rx_pos,         // Receiver position in Cartesian coordinates [m], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &rx_orientation, // Receiver orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]
+        const double_mat &tx_pos,               // Transmitter position in Cartesian coordinates [m], [3, 1] or [1, 3]
+        const double_mat &tx_orientation,       // Transmitter orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]
+        const double_mat &rx_pos,               // Receiver position in Cartesian coordinates [m], [3, 1] or [1, 3]
+        const double_mat &rx_orientation,       // Receiver orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]
         const arma::Mat<dtype> &fbs_pos,        // First-bounce scatterer positions, matrix of size [3, n_path]
         const arma::Mat<dtype> &lbs_pos,        // Last-bounce scatterer positions, matrix of size [3, n_path]
         const arma::Col<dtype> &path_gain,      // Path gain (linear scale), vector of length [n_path]
@@ -577,10 +575,10 @@ namespace quadriga_lib
     void get_channels_spherical(
         const arrayant<dtype> &tx_array,                               // Transmit antenna array with 'n_tx' elements (= ports after the port weights)
         const arrayant<dtype> &rx_array,                               // Receive antenna array with 'n_rx' elements (= ports after the port weights)
-        const arma::Mat<dtype> &tx_pos,                                // Transmitter positions in Cartesian coordinates [m], [3, n_snap] or [3, 1]
-        const arma::Mat<dtype> &tx_orientation,                        // Transmitter orientations (bank, tilt, heading) in [rad], [3, n_snap] or [3, 1]
-        const arma::Mat<dtype> &rx_pos,                                // Receiver positions in Cartesian coordinates [m], [3, n_snap] or [3, 1]
-        const arma::Mat<dtype> &rx_orientation,                        // Receiver orientations (bank, tilt, heading) in [rad], [3, n_snap] or [3, 1]
+        const double_mat &tx_pos,                                      // Transmitter positions in Cartesian coordinates [m], [3, n_snap], [3, 1] or [1, 3]
+        const double_mat &tx_orientation,                              // Transmitter orientations (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]
+        const double_mat &rx_pos,                                      // Receiver positions in Cartesian coordinates [m], [3, n_snap], [3, 1] or [1, 3]
+        const double_mat &rx_orientation,                              // Receiver orientations (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]
         const std::vector<arma::Mat<dtype>> &fbs_pos,                  // First-bounce scatterer positions, vector (n_snap) of matrices [3, n_path]
         const std::vector<arma::Mat<dtype>> &lbs_pos,                  // Last-bounce scatterer positions, vector (n_snap) of matrices [3, n_path]
         const std::vector<arma::Col<dtype>> &path_gain,                // Path gain (linear scale), vector (n_snap) of vectors [n_path]
@@ -612,10 +610,10 @@ namespace quadriga_lib
     void get_channels_multifreq(
         const std::vector<arrayant<dtype>> &tx_array,                  // Multi-frequency transmit array
         const std::vector<arrayant<dtype>> &rx_array,                  // Multi-frequency receive array
-        const arma::Mat<dtype> &tx_pos,                                // Transmitter position [m], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &tx_orientation,                        // Transmitter orientation (bank, tilt, heading) [rad], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &rx_pos,                                // Receiver position [m], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &rx_orientation,                        // Receiver orientation (bank, tilt, heading) [rad], [3, 1] or [1, 3]
+        const double_mat &tx_pos,                                      // Transmitter position [m], [3, 1] or [1, 3]
+        const double_mat &tx_orientation,                              // Transmitter orientation (bank, tilt, heading) [rad], [3, 1] or [1, 3]
+        const double_mat &rx_pos,                                      // Receiver position [m], [3, 1] or [1, 3]
+        const double_mat &rx_orientation,                              // Receiver orientation (bank, tilt, heading) [rad], [3, 1] or [1, 3]
         const arma::Mat<dtype> &fbs_pos,                               // First-bounce scatterer positions [3, n_path]
         const arma::Mat<dtype> &lbs_pos,                               // Last-bounce scatterer positions [3, n_path]
         const arma::Mat<dtype> &path_gain,                             // Path gain (linear), [n_path, n_freq]
@@ -645,12 +643,12 @@ namespace quadriga_lib
         const arrayant<dtype> &tx_array,                            // Transmit antenna array with 'n_tx' elements (= ports after the port weights)
         const arrayant<dtype> &rx_array,                            // Receive antenna array with 'n_rx' elements (= ports after the port weights)
         const arrayant<dtype> &irs_array,                           // IRS array with 'n_irs' elements (only one port can be selected for channel generation)
-        const arma::Mat<dtype> &tx_pos,                             // Transmitter position in Cartesian coordinates [m], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &tx_orientation,                     // Transmitter orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &rx_pos,                             // Receiver position in Cartesian coordinates [m], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &rx_orientation,                     // Receiver orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &irs_pos,                            // IRS position in Cartesian coordinates [m], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &irs_orientation,                    // IRS orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]
+        const double_mat &tx_pos,                                   // Transmitter position in Cartesian coordinates [m], [3, 1] or [1, 3]
+        const double_mat &tx_orientation,                           // Transmitter orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]
+        const double_mat &rx_pos,                                   // Receiver position in Cartesian coordinates [m], [3, 1] or [1, 3]
+        const double_mat &rx_orientation,                           // Receiver orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]
+        const double_mat &irs_pos,                                  // IRS position in Cartesian coordinates [m], [3, 1] or [1, 3]
+        const double_mat &irs_orientation,                          // IRS orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]
         const arma::Mat<dtype> &fbs_pos_1,                          // First-bounce scatterer positions of TX-IRS paths, matrix of size [3, n_path_1]
         const arma::Mat<dtype> &lbs_pos_1,                          // Last-bounce scatterer positions of TX-IRS paths, matrix of size [3, n_path_1]
         const arma::Col<dtype> &path_gain_1,                        // Path gain (linear scale) of TX-IRS paths, vector of length [n_path_1]
@@ -692,10 +690,10 @@ namespace quadriga_lib
     void get_channels_planar(
         const arrayant<dtype> &tx_array,        // Transmit antenna array with 'n_tx' elements (= ports after the port weights)
         const arrayant<dtype> &rx_array,        // Receive antenna array with 'n_rx' elements (= ports after the port weights)
-        const arma::Mat<dtype> &tx_pos,         // Transmitter position in Cartesian coordinates [m], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &tx_orientation, // Transmitter orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &rx_pos,         // Receiver position in Cartesian coordinates [m], [3, 1] or [1, 3]
-        const arma::Mat<dtype> &rx_orientation, // Receiver orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]
+        const double_mat &tx_pos,               // Transmitter position in Cartesian coordinates [m], [3, 1] or [1, 3]
+        const double_mat &tx_orientation,       // Transmitter orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]
+        const double_mat &rx_pos,               // Receiver position in Cartesian coordinates [m], [3, 1] or [1, 3]
+        const double_mat &rx_orientation,       // Receiver orientation (bank, tilt, heading) in [rad], [3, 1] or [1, 3]
         const arma::Col<dtype> &aod,            // Departure azimuth angles in [rad], vector of length 'n_path'
         const arma::Col<dtype> &eod,            // Departure elevation angles in [rad], vector of length 'n_path'
         const arma::Col<dtype> &aoa,            // Arrival azimuth angles in [rad], vector of length 'n_path'
@@ -719,10 +717,10 @@ namespace quadriga_lib
     void get_channels_planar(
         const arrayant<dtype> &tx_array,                               // Transmit antenna array with 'n_tx' elements (= ports after the port weights)
         const arrayant<dtype> &rx_array,                               // Receive antenna array with 'n_rx' elements (= ports after the port weights)
-        const arma::Mat<dtype> &tx_pos,                                // Transmitter positions in Cartesian coordinates [m], [3, n_snap] or [3, 1]
-        const arma::Mat<dtype> &tx_orientation,                        // Transmitter orientations (bank, tilt, heading) in [rad], [3, n_snap] or [3, 1]
-        const arma::Mat<dtype> &rx_pos,                                // Receiver positions in Cartesian coordinates [m], [3, n_snap] or [3, 1]
-        const arma::Mat<dtype> &rx_orientation,                        // Receiver orientations (bank, tilt, heading) in [rad], [3, n_snap] or [3, 1]
+        const double_mat &tx_pos,                                      // Transmitter positions in Cartesian coordinates [m], [3, n_snap], [3, 1] or [1, 3]
+        const double_mat &tx_orientation,                              // Transmitter orientations (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]
+        const double_mat &rx_pos,                                      // Receiver positions in Cartesian coordinates [m], [3, n_snap], [3, 1] or [1, 3]
+        const double_mat &rx_orientation,                              // Receiver orientations (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]
         const std::vector<arma::Col<dtype>> &aod,                      // Departure azimuth angles in [rad], vector (n_snap) of vectors [n_path]
         const std::vector<arma::Col<dtype>> &eod,                      // Departure elevation angles in [rad], vector (n_snap) of vectors [n_path]
         const std::vector<arma::Col<dtype>> &aoa,                      // Arrival azimuth angles in [rad], vector (n_snap) of vectors [n_path]
@@ -756,7 +754,7 @@ namespace quadriga_lib
         const double_list &dist = {},                     // Distance between TX and RX in meters, [n_users] or [1]; empty = 4.99 m
         const uint_list &n_floors = {},                  // Number of floors per user (TGah / TGax), up to 4, [n_users] or [1]; empty = 0; attenuation only, no delay
         bool uplink = false,                              // Default channel direction is downlink, set uplink to true to get reverse direction (transpose, same Doppler shift)
-        const arma::mat &offset_angles_deg = arma::mat(), // Offset angles in degree for MU-MIMO channels, [4, n_users], rows: AoD LOS, AoD NLOS, AoA LOS, AoA NLOS; empty = TGac auto
+        const double_mat &offset_angles_deg = {},         // Offset angles in degree for MU-MIMO channels, [4, n_users], rows: AoD LOS, AoD NLOS, AoA LOS, AoA NLOS; empty = TGac auto
         arma::uword n_subpath = 20,                       // Number of sub-paths per path and cluster for Laplacian AS mapping
         double doppler_effect = 50.0,                     // Special Doppler effects in models D, E (fluorescent lights, value = mains freq. in Hz) and F (moving vehicle speed in km/h), >= 0, 0 = off
         arma::sword seed = -1,                            // Numeric seed, optional, value -1 disabled seed and uses system random device

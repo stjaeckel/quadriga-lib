@@ -117,9 +117,97 @@ namespace quadriga_lib
         }
     };
 
-    // Matrix or cube of real numbers that a caller types by hand. Takes an arma::cube, an Armadillo matrix or expression of any
-    // integer or floating-point type (one slice), a single value or a brace list (one row), or nested brace lists (rows);
-    // all values are kept, NaN and Inf included. Meant for small function arguments: the values are copied.
+    // A number in the nested brace lists of double_mat and double_cube; unlike double, also takes integer variables
+    struct list_number
+    {
+        double value;
+        template <typename T, typename std::enable_if<std::is_arithmetic<T>::value && !std::is_same<T, bool>::value, int>::type = 0>
+        list_number(T x) : value(double(x)) {}
+    };
+
+    // Matrix of real numbers for positions, orientations and other small inputs a caller may type by hand. Takes an
+    // arma::mat or arma::fmat (used in place, no copy), an Armadillo matrix or expression of any other integer or
+    // floating-point type, a single value or a brace list (one row), or nested brace lists (rows; throws if their lengths
+    // differ); all values are kept, NaN and Inf included. Meant for function arguments only: it may refer to the matrix
+    // it was given.
+    class double_mat
+    {
+        template <typename... T> // One or more numbers
+        using numbers_only = typename std::enable_if<(sizeof...(T) > 0) && ((std::is_arithmetic<T>::value && !std::is_same<T, bool>::value) && ...), int>::type;
+
+    public:
+        double_mat() {}
+        double_mat(const arma::mat &m) : ref(&m) {}
+        double_mat(const arma::fmat &m) : ref_f(&m) {}
+        double_mat(arma::mat &&m) : own(std::move(m)) {}
+        double_mat(const arma::mat &&m) : own(m) {} // A const temporary is copied, not referenced
+        double_mat(arma::fmat &&m) : own_f(std::move(m)), is_f(true) {}
+        double_mat(const arma::fmat &&m) : own_f(m), is_f(true) {}
+        template <typename... T, numbers_only<T...> = 0> // One row, e.g. {0, 0, 1.5}
+        double_mat(T... x) : own(1, sizeof...(T))
+        {
+            arma::uword j = 0;
+            ((own[j++] = double(x)), ...);
+        }
+        double_mat(std::initializer_list<std::initializer_list<list_number>> rows) // Rows of equal length
+            : own(rows.size(), rows.size() == 0 ? 0 : rows.begin()->size())
+        {
+            arma::uword i = 0;
+            for (const auto &row : rows)
+            {
+                if (row.size() != own.n_cols)
+                    throw std::invalid_argument("The rows of a nested list must have the same length.");
+                arma::uword j = 0;
+                for (const list_number &x : row)
+                    own(i, j++) = x.value;
+                ++i;
+            }
+        }
+        template <typename T, typename T1, typename std::enable_if<std::is_arithmetic<T>::value, int>::type = 0>
+        double_mat(const arma::Base<T, T1> &x) : is_f(std::is_same<T, float>::value)
+        {
+            if constexpr (std::is_same<T, float>::value) // Float and double expressions keep their type
+                own_f = arma::fmat(x.get_ref());
+            else if constexpr (std::is_same<T, double>::value)
+                own = arma::mat(x.get_ref());
+            else
+                own = arma::conv_to<arma::mat>::from(arma::Mat<T>(x.get_ref()));
+        }
+
+        // The values as Mat<T>, T = float or double: shares the memory of a given matrix of type T (no copy, so outputs
+        // need an alias check), else a converted copy; xyz = true returns [1, 3] as [3, 1]
+        template <typename T>
+        arma::Mat<T> view(bool xyz = false) const
+        {
+            if (is_f || ref_f != nullptr)
+                return get<T>(is_f ? own_f : *ref_f, xyz);
+            return get<T>(ref != nullptr ? *ref : own, xyz);
+        }
+
+    private:
+        arma::mat own;
+        arma::fmat own_f;
+        bool is_f = false; // The values are in own_f
+        const arma::mat *ref = nullptr;
+        const arma::fmat *ref_f = nullptr;
+        template <typename T, typename S>
+        static arma::Mat<T> get(const arma::Mat<S> &m, bool xyz)
+        {
+            xyz = xyz && m.n_rows == 1 && m.n_cols == 3;
+            if constexpr (std::is_same<T, S>::value)
+                return arma::Mat<T>(const_cast<T *>(m.memptr()), xyz ? 3 : m.n_rows, xyz ? 1 : m.n_cols, false, true);
+            else
+            {
+                arma::Mat<T> out = arma::conv_to<arma::Mat<T>>::from(m);
+                if (xyz)
+                    out.reshape(3, 1);
+                return out;
+            }
+        }
+    };
+
+    // Cube of real numbers, as double_mat: takes an arma::cube or arma::fcube (used in place, no copy), a cube or cube
+    // expression of any other number type, or everything that double_mat takes (copied into one slice)
     class double_cube
     {
         template <typename... T> // One or more numbers
@@ -127,26 +215,70 @@ namespace quadriga_lib
 
     public:
         double_cube() {}
-        double_cube(const arma::cube &c) : own(c) {}
+        double_cube(const arma::cube &c) : ref(&c) {}
+        double_cube(const arma::fcube &c) : ref_f(&c) {}
+        double_cube(arma::cube &&c) : own(std::move(c)) {}
+        double_cube(const arma::cube &&c) : own(c) {} // A const temporary is copied, not referenced
+        double_cube(arma::fcube &&c) : own_f(std::move(c)), is_f(true) {}
+        double_cube(const arma::fcube &&c) : own_f(c), is_f(true) {}
         template <typename... T, numbers_only<T...> = 0> // One row, e.g. {12.0, 0}
         double_cube(T... x) : own(1, sizeof...(T), 1)
         {
             arma::uword j = 0;
             ((own[j++] = double(x)), ...);
         }
-        double_cube(std::initializer_list<std::initializer_list<double>> rows) { fill(arma::mat(rows)); }
+        double_cube(std::initializer_list<std::initializer_list<list_number>> rows) { fill(double_mat(rows).view<double>()); }
         template <typename T, typename T1, typename std::enable_if<std::is_arithmetic<T>::value, int>::type = 0>
         double_cube(const arma::Base<T, T1> &x) { fill(arma::conv_to<arma::mat>::from(arma::Mat<T>(x.get_ref()))); }
+        template <typename T, typename T1, typename std::enable_if<std::is_arithmetic<T>::value, int>::type = 0>
+        double_cube(const arma::BaseCube<T, T1> &x) : is_f(std::is_same<T, float>::value)
+        {
+            if constexpr (std::is_same<T, float>::value) // Float and double expressions keep their type
+                own_f = arma::fcube(x.get_ref());
+            else if constexpr (std::is_same<T, double>::value)
+                own = arma::cube(x.get_ref());
+            else
+                own = arma::conv_to<arma::cube>::from(arma::Cube<T>(x.get_ref()));
+        }
 
-        const arma::cube &cube() const { return own; } // The values as cube
+        // The values as Cube<T>, T = float or double: returns a given cube of type T itself (no copy, so outputs need an
+        // alias check), else 'buf' with a converted copy; xyz = true returns [1, 3, 1] as [3, 1, 1]. Not a view as in
+        // double_mat, since an arma::Cube allocates one pointer per slice also for external memory
+        template <typename T>
+        const arma::Cube<T> &get(arma::Cube<T> &buf, bool xyz = false) const
+        {
+            if (is_f || ref_f != nullptr)
+                return get(is_f ? own_f : *ref_f, buf, xyz);
+            return get(ref != nullptr ? *ref : own, buf, xyz);
+        }
 
     private:
         arma::cube own;
+        arma::fcube own_f;
+        bool is_f = false; // The values are in own_f
+        const arma::cube *ref = nullptr;
+        const arma::fcube *ref_f = nullptr;
         void fill(const arma::mat &m)
         {
             own.set_size(m.n_rows, m.n_cols, 1);
             if (!m.is_empty())
                 own.slice(0) = m;
+        }
+        template <typename T, typename S>
+        static const arma::Cube<T> &get(const arma::Cube<S> &c, arma::Cube<T> &buf, bool xyz)
+        {
+            xyz = xyz && c.n_rows == 1 && c.n_cols == 3 && c.n_slices == 1;
+            if constexpr (std::is_same<T, S>::value)
+            {
+                if (!xyz)
+                    return c;
+                buf = c;
+            }
+            else
+                buf = arma::conv_to<arma::Cube<T>>::from(c);
+            if (xyz)
+                buf.reshape(3, 1, 1);
+            return buf;
         }
     };
 }

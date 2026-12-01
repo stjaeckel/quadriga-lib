@@ -159,7 +159,7 @@ Set element positions for all entries in a multi-frequency arrayant vector
 ```
 void quadriga_lib::set_element_pos(
         std::vector<quadriga_lib::arrayant<dtype>> &arrayant_vec,
-        const arma::Mat<dtype> &element_pos,
+        const double_mat &element_pos,
         const uint_list &i_element = {});
 ```
 
@@ -167,7 +167,7 @@ void quadriga_lib::set_element_pos(
 - **`arrayant_vec`** — Non-empty vector of arrayant objects with equal element counts; updated in place; an empty
   `element_pos` of an entry is filled with zeros first
 - **`element_pos`** — New (x, y, z) positions in m; `[3, n_update]` with `n_update` the length of `i_element`, or
-  `n_elements` if `i_element` is empty
+  `n_elements` if `i_element` is empty; `[1, 3]` is one position
 - **`i_element`** *(optional)* — Indices of the elements to update, 0-based; empty: all elements
 
 ## See also:
@@ -178,9 +178,10 @@ MD!*/
 
 template <typename dtype>
 void quadriga_lib::set_element_pos(std::vector<quadriga_lib::arrayant<dtype>> &arrayant_vec,
-                                                  const arma::Mat<dtype> &element_pos,
+                                                  const double_mat &element_pos_in,
                                                   const uint_list &i_element_in)
 {
+    const arma::Mat<dtype> element_pos = element_pos_in.view<dtype>(true);
     const arma::uvec &i_element = i_element_in.vec();
     if (arrayant_vec.empty())
         throw std::invalid_argument("Input 'arrayant_vec' cannot be empty.");
@@ -244,5 +245,5 @@ void quadriga_lib::set_element_pos(std::vector<quadriga_lib::arrayant<dtype>> &a
     }
 }
 
-template void quadriga_lib::set_element_pos(std::vector<quadriga_lib::arrayant<float>> &, const arma::Mat<float> &, const uint_list &);
-template void quadriga_lib::set_element_pos(std::vector<quadriga_lib::arrayant<double>> &, const arma::Mat<double> &, const uint_list &);
+template void quadriga_lib::set_element_pos(std::vector<quadriga_lib::arrayant<float>> &, const double_mat &, const uint_list &);
+template void quadriga_lib::set_element_pos(std::vector<quadriga_lib::arrayant<double>> &, const double_mat &, const uint_list &);

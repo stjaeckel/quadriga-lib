@@ -62,8 +62,8 @@ void quadriga_lib::ssf_paths(
     arma::vec &path_length,
     arma::cube &polmat,
     const std::string &mobility = "auto",
-    const arma::mat &tx_pos = arma::mat(),
-    const arma::mat &rx_pos = arma::mat(),
+    const double_mat &tx_pos = {},
+    const double_mat &rx_pos = {},
     const double_list &kf_ratio = {},
     arma::vec *aod = nullptr,
     arma::vec *eod = nullptr,
@@ -106,8 +106,8 @@ void quadriga_lib::ssf_paths(const gbsm_rays &rays,
                              arma::vec &path_length,
                              arma::cube &polmat,
                              const std::string &mobility,
-                             const arma::mat &tx_pos,
-                             const arma::mat &rx_pos,
+                             const double_mat &tx_pos_in,
+                             const double_mat &rx_pos_in,
                              const double_list &kf_ratio_in,
                              arma::vec *aod,
                              arma::vec *eod,
@@ -119,6 +119,8 @@ void quadriga_lib::ssf_paths(const gbsm_rays &rays,
                              arma::uvec *ray_ind,
                              bool oxygen)
 {
+    const arma::mat tx_pos = tx_pos_in.view<double>();
+    const arma::mat rx_pos = rx_pos_in.view<double>();
     const arma::vec &link_gain_dB = link_gain_dB_in.vec();
     const arma::vec &kf_ratio = kf_ratio_in.vec();
     // Validation; no output is touched before all checks passed

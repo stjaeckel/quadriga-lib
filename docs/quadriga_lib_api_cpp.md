@@ -35,7 +35,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 - Counts: `n_<thing>`, e.g. `n_path`, `n_snap`, `n_interact` (interaction points per path; mesh intersections per ray in the ray-tracing functions).
 - Limits: `max_<things>` / `min_<things>` limit a count, e.g. `max_interactions`, `max_paths`, `min_segments`; a limit on a value names the quantity, e.g. `max_path_length`.
 - Selectors: `i_<dimension>`, the index or indices of the items to use along one dimension, e.g. `i_element`, `i_snap`, `i_freq`, `i_cir`; for a copy, `i_source` and `i_target`. C++: selectors and the count and code tuples (below) are `quadriga_lib::uint_list`, which takes a `uvec`, a single value (`0` is index 0), a brace list, or a `std::vector` or Armadillo vector of any integer or floating-point type; a negative, fractional or non-finite value throws.
-- Real-valued lists (C++): parameter tuples, frequency lists and values given once or per item are `quadriga_lib::double_list`, which takes a `vec`, a single value (`3.5e9`), a brace list, or a `std::vector` or Armadillo vector of any integer or floating-point type; the values are kept as they are, NaN and Inf included; functions that compute in float round them to float. A small matrix or cube typed by hand, such as `steer` of `generate_antenna`, is a `quadriga_lib::double_cube`, which takes a `cube`, an Armadillo matrix or expression of any number type (one slice), a brace list (one row) or nested brace lists (rows); a `vec` is a column, i.e. one value per row.
+- Real-valued lists (C++): parameter tuples, frequency lists and values given once or per item are `quadriga_lib::double_list`, which takes a `vec`, a single value (`3.5e9`), a brace list, or a `std::vector` or Armadillo vector of any integer or floating-point type; the values are kept as they are, NaN and Inf included; functions that compute in float round them to float. Positions, orientations and small tables are `quadriga_lib::double_mat`, and with slices, such as `steer` of `generate_antenna`, `quadriga_lib::double_cube`. They take an Armadillo matrix or expression of any number type (`double_cube`: also a cube), a brace list (one row) or nested brace lists (rows of equal length, else they throw); a `vec` is a column, i.e. one value per row. A position or orientation of size `[3, n]` can also be one row `[1, 3]`, e.g. `{0, 0, 1.5}`. Float and double matrices are used without a copy where the function computes in that type.
 - Index arrays: `<thing>_ind`, indices into other data, e.g. `obj_ind`, `mtl_ind`, `sub_mesh_ind`, `hit_ind`.
 - Identifiers: `<thing>_id`, e.g. `channel_id`, `gpu_id`.
 - Flags: a `bool` is named for what `true` does, never negated, and one concept has one name, e.g. `wrapping`, `uplink` (`true` = reverse link, e.g. in `qrt_file_read` the origin is the receiver).
@@ -58,7 +58,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 
 **Positions and orientations**
 
-- `tx_pos`, `rx_pos`, `irs_pos`, `orig_pos`: positions in GCS in meters; `tx_orientation`, `rx_orientation`, `irs_orientation`, `orig_orientation`: Euler angles (bank, tilt, heading) in rad. C++: `arma::Mat`, `[3, 1]` for one item (inputs also take `[1, 3]`), `[3, n]` for many (e.g. one per snapshot); MATLAB / Octave and Python: a 3-element vector for one item. Exceptions with one row per item, `[n, 3]`: the ray-tracing state, meshes, point clouds, QRT CIR and origin position lists (`qrt_file_init`, `qrt_file_parse`), and sum-of-sinusoids positions.
+- `tx_pos`, `rx_pos`, `irs_pos`, `orig_pos`: positions in GCS in meters; `tx_orientation`, `rx_orientation`, `irs_orientation`, `orig_orientation`: Euler angles (bank, tilt, heading) in rad. C++: `double_mat` inputs and `arma::Mat` outputs, `[3, 1]` for one item (inputs also take `[1, 3]`), `[3, n]` for many (e.g. one per snapshot); MATLAB / Octave and Python: a 3-element vector for one item. Exceptions with one row per item, `[n, 3]`: the ray-tracing state, meshes, point clouds, QRT CIR and origin position lists (`qrt_file_init`, `qrt_file_parse`), and sum-of-sinusoids positions.
 
 **Polarization**
 
@@ -74,7 +74,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 
 **Antenna array generators (TR 38.901 tuples)**
 
-- Tuples: the panel parameters of TR 38.901 clause 7.3 are short arrays (C++: `uint_list` for counts and codes, `double_list` / `double_cube` / `arma::mat` for real values). Trailing entries may be omitted; 0 (counts and codes) or NaN (real values) selects the default of that entry; more entries than defined throw. Entries in degrees or dB carry no `_deg` / `_dB` suffix (a decided deviation from the unit rule); the unit is given per entry here and in each function.
+- Tuples: the panel parameters of TR 38.901 clause 7.3 are short arrays (C++: `uint_list` for counts and codes, `double_list` / `double_mat` / `double_cube` for real values). Trailing entries may be omitted; 0 (counts and codes) or NaN (real values) selects the default of that entry; more entries than defined throw. Entries in degrees or dB carry no `_deg` / `_dB` suffix (a decided deviation from the unit rule); the unit is given per entry here and in each function.
 - `panel`: `[M, N, Mg, Ng]`: elements per column (along z), columns per panel (along y), panels per column, panels per row; default 1.
 - `spacing`: `[d_V, d_H, d_gV, d_gH]` in wavelengths: vertical and horizontal element spacing, vertical and horizontal panel spacing (centre to centre); defaults 0.5, `d_V`, `M d_V`, `N d_H`.
 - `ports`: `[M_P, N_P]`: ports (TXRUs) per column and per row of a panel and polarization; they divide `M` and `N`; default `[M, N]` (one port per element).
@@ -807,13 +807,13 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_irs(
     const uint_list &panel = {},
     const double_list &spacing = {},
     const uint_list &pol = {},
-    const arma::mat &tx_pos = {},
-    const arma::mat &rx_pos = {},
-    const arma::mat &irs_pos = {},
-    const arma::mat &irs_orientation = {},
+    const double_mat &tx_pos = {},
+    const double_mat &rx_pos = {},
+    const double_mat &irs_pos = {},
+    const double_mat &irs_orientation = {},
     const double_list &gain = {},
-    const arma::mat &steer_tx = {},
-    const arma::mat &steer_rx = {});
+    const double_mat &steer_tx = {},
+    const double_mat &steer_rx = {});
 ```
 
 ### Inputs:
@@ -984,8 +984,8 @@ void quadriga_lib::interpolate_pattern(
     arma::Mat<std::complex<dtype>> &V,
     arma::Mat<std::complex<dtype>> &H,
     const uint_list &i_element = {},
-    const arma::Cube<dtype> &orientation = arma::Cube<dtype>(),
-    const arma::Mat<dtype> &element_pos = arma::Mat<dtype>(),
+    const double_cube &orientation = {},
+    const double_mat &element_pos = {},
     arma::Mat<dtype> *dist = nullptr,
     arma::Mat<dtype> *azimuth_loc = nullptr,
     arma::Mat<dtype> *elevation_loc = nullptr,
@@ -1000,8 +1000,8 @@ void quadriga_lib::interpolate_pattern(
     arma::Cube<std::complex<dtype>> &H,
     const double_list &freq_new = {},
     const uint_list &i_element = {},
-    const arma::Cube<dtype> &orientation = arma::Cube<dtype>(),
-    const arma::Mat<dtype> &element_pos = arma::Mat<dtype>(),
+    const double_cube &orientation = {},
+    const double_mat &element_pos = {},
     int use_kernel = 0);
 ```
 
@@ -1017,11 +1017,11 @@ void quadriga_lib::interpolate_pattern(
 - **`i_element`** *(optional)* — Element indices, 0-based, duplicates allowed; empty: all elements in order
   (`n_out = n_elements`); `[n_out]`
 - **`orientation`** *(optional)* — Euler angles (bank, tilt, heading) of the array, for all outputs and angles, per
-  output, per angle, or both, applied at all frequencies; empty: no rotation; `[3, 1, 1]`, `[3, n_out, 1]`,
-  `[3, 1, n_ang]` or `[3, n_out, n_ang]`
+  output, per angle, or both, applied at all frequencies; empty: no rotation; `[3, 1, 1]` or `[1, 3, 1]`,
+  `[3, n_out, 1]`, `[3, 1, n_ang]` or `[3, n_out, n_ang]`
 - **`element_pos`** *(optional)* — Element positions in local antenna coordinates, used for `dist`; empty: the columns
   `i_element` of `ant.element_pos`, zeros if that is empty; vector form: checked for its size only, since no output
-  depends on the positions; `[3, n_out]`
+  depends on the positions; `[3, n_out]`; `[1, 3]` is one position
 - **`use_kernel`** *(optional)* — Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2 (throws if unavailable or if the pattern has
   more than `INT_MAX / 2` samples); other values throw
 
@@ -1268,13 +1268,13 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#rotate_pattern) · [Python](quadriga_l
 ```cpp
 void quadriga_lib::rotate_pattern(
     arrayant<dtype> &ant,
-    const arma::Mat<dtype> &orientation,
+    const double_mat &orientation,
     unsigned usage = 0,
     const uint_list &i_element = {});
 
 void quadriga_lib::rotate_pattern(
     std::vector<arrayant<dtype>> &arrayant_vec,
-    const arma::Mat<dtype> &orientation,
+    const double_mat &orientation,
     unsigned usage = 0,
     const uint_list &i_element = {});
 ```
@@ -1324,7 +1324,7 @@ Not in: MATLAB, Python
 ```cpp
 void quadriga_lib::set_element_pos(
         std::vector<quadriga_lib::arrayant<dtype>> &arrayant_vec,
-        const arma::Mat<dtype> &element_pos,
+        const double_mat &element_pos,
         const uint_list &i_element = {});
 ```
 
@@ -1332,7 +1332,7 @@ void quadriga_lib::set_element_pos(
 - **`arrayant_vec`** — Non-empty vector of arrayant objects with equal element counts; updated in place; an empty
   `element_pos` of an entry is filled with zeros first
 - **`element_pos`** — New (x, y, z) positions in m; `[3, n_update]` with `n_update` the length of `i_element`, or
-  `n_elements` if `i_element` is empty
+  `n_elements` if `i_element` is empty; `[1, 3]` is one position
 - **`i_element`** *(optional)* — Indices of the elements to update, 0-based; empty: all elements
 
 ### See also:
@@ -1640,8 +1640,8 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#calc_rician_k_factor) · [Python](quad
 void quadriga_lib::calc_rician_k_factor(
     const std::vector<arma::Col<dtype>> &powers,
     const std::vector<arma::Col<dtype>> &path_length,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     arma::Col<dtype> *kf = nullptr,
     arma::Col<dtype> *pg = nullptr,
     double window_size = 0.01);
@@ -1651,7 +1651,7 @@ void quadriga_lib::calc_rician_k_factor(
 - **`powers`** — Path powers, linear; `[n_cir]` vectors `[n_path]`, at least one CIR; `n_path` may differ between the
   CIRs
 - **`path_length`** — Path lengths in m; `[n_cir]` vectors `[n_path]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` (fixed) or `[3, n_cir]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
 - **`window_size`** *(optional)* — LOS window in m, >= 0
 
 ### Outputs:
@@ -1697,8 +1697,8 @@ void quadriga_lib::calc_xpr(
     const std::vector<arma::Col<dtype>> &powers,
     const std::vector<arma::Mat<dtype>> &polmat,
     const std::vector<arma::Col<dtype>> &path_length,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     arma::Mat<dtype> *xpr = nullptr,
     arma::Col<dtype> *pg = nullptr,
     bool include_los = false,
@@ -1710,7 +1710,7 @@ void quadriga_lib::calc_xpr(
   the CIRs
 - **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; `[n_cir]` matrices `[8, n_path]`
 - **`path_length`** — Path lengths in m; `[n_cir]` vectors `[n_path]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` (fixed) or `[3, n_cir]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
 - **`include_los`** *(optional)* — Include the LOS paths in the XPR
 - **`window_size`** *(optional)* — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance
@@ -2346,8 +2346,8 @@ Not in: MATLAB, Python
 size_t quadriga_lib::qrt_file_append(
     const std::string &fn,
     const std::vector<quadriga_lib::path> &path_data,
-    const arma::Mat<dtype> &orig_pos,
-    const arma::Mat<dtype> &orig_orientation = arma::Mat<dtype>(),
+    const double_mat &orig_pos,
+    const double_mat &orig_orientation = {},
     const std::string &orig_name = "TX");
 ```
 
@@ -2385,8 +2385,8 @@ Not in: MATLAB, Python
 void quadriga_lib::qrt_file_init(
     const std::string &fn,
     const double_list &center_freq,
-    const arma::Mat<dtype> &cir_pos,
-    const arma::Mat<dtype> &cir_orientation,
+    const double_mat &cir_pos,
+    const double_mat &cir_orientation,
     const std::vector<std::string> &dest_names = {"RX"},
     const uint_list &cir_offset = {0},
     unsigned n_orig = 1,
@@ -2657,8 +2657,8 @@ Not in: MATLAB, Python
 ```cpp
 std::vector<quadriga_lib::path> quadriga_lib::qrt_paths_from_scatterers(
     const double_list &center_freq,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::mat &fbs_pos,
     const arma::mat &lbs_pos,
     const arma::mat &path_gain,
@@ -2866,7 +2866,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
     const double_list &dist = {},
     const uint_list &n_floors = {},
     bool uplink = false,
-    const arma::mat &offset_angles_deg = arma::mat(),
+    const double_mat &offset_angles_deg = {},
     arma::uword n_subpath = 20,
     double doppler_effect = 50.0,
     arma::sword seed = -1,
@@ -2977,12 +2977,12 @@ void quadriga_lib::get_channels_irs(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
     const quadriga_lib::arrayant<dtype> &irs_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
-    const arma::Mat<dtype> &irs_pos,
-    const arma::Mat<dtype> &irs_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
+    const double_mat &irs_pos,
+    const double_mat &irs_orientation,
     const arma::Mat<dtype> &fbs_pos_1,
     const arma::Mat<dtype> &lbs_pos_1,
     const arma::Col<dtype> &path_gain_1,
@@ -3079,10 +3079,10 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#get_channels_multifreq) · [Python](qu
 void quadriga_lib::get_channels_multifreq(
     const std::vector<arrayant<dtype>> &tx_array,
     const std::vector<arrayant<dtype>> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const arma::Mat<dtype> &fbs_pos,
     const arma::Mat<dtype> &lbs_pos,
     const arma::Mat<dtype> &path_gain,
@@ -3166,10 +3166,10 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#get_channels_planar) · [Python](quadr
 void quadriga_lib::get_channels_planar(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const arma::Col<dtype> &aod,
     const arma::Col<dtype> &eod,
     const arma::Col<dtype> &aoa,
@@ -3188,10 +3188,10 @@ void quadriga_lib::get_channels_planar(
 void quadriga_lib::get_channels_planar(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const std::vector<arma::Col<dtype>> &aod,
     const std::vector<arma::Col<dtype>> &eod,
     const std::vector<arma::Col<dtype>> &aoa,
@@ -3210,8 +3210,8 @@ void quadriga_lib::get_channels_planar(
 
 ### Inputs:
 - **`tx_array`**, **`rx_array`** — Tx and Rx array, valid ([arrayant](#arrayant)); `n_tx` and `n_rx` ports
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]`; vector form: `[3, 1]` (all
-  snapshots) or `[3, n_snap]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]` (vector form: for all
+  snapshots) or, vector form, `[3, n_snap]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; sizes as `tx_pos`
 - **`aod`**, **`eod`** — Azimuth and elevation of departure in rad, GCS; `[n_path]`
@@ -3281,10 +3281,10 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#get_channels_spherical) · [Python](qu
 void quadriga_lib::get_channels_spherical(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const arma::Mat<dtype> &fbs_pos,
     const arma::Mat<dtype> &lbs_pos,
     const arma::Col<dtype> &path_gain,
@@ -3304,10 +3304,10 @@ void quadriga_lib::get_channels_spherical(
 void quadriga_lib::get_channels_spherical(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
     const std::vector<arma::Mat<dtype>> &fbs_pos,
     const std::vector<arma::Mat<dtype>> &lbs_pos,
     const std::vector<arma::Col<dtype>> &path_gain,
@@ -3327,8 +3327,8 @@ void quadriga_lib::get_channels_spherical(
 
 ### Inputs:
 - **`tx_array`**, **`rx_array`** — Tx and Rx array, valid ([arrayant](#arrayant)); `n_tx` and `n_rx` ports
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]`; vector form: `[3, 1]` (all
-  snapshots) or `[3, n_snap]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]` (vector form: for all
+  snapshots) or, vector form, `[3, n_snap]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; sizes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
@@ -3843,7 +3843,7 @@ void quadriga_lib::conf_file_write(
     const std::vector<std::string> &short_names = std::vector<std::string>(),
     const std::string &ref = "",
     const std::vector<std::string> &ref_sec = std::vector<std::string>(),
-    const arma::mat &valid_range = arma::mat(),
+    const double_mat &valid_range = {},
     bool write_defaults = false);
 ```
 
@@ -3912,8 +3912,8 @@ void quadriga_lib::gbsm_draw(
     const std::unordered_map<std::string, double> &scenpar,
     const std::string &set_type,
     const arma::cube &phase,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     arma::mat &rnd,
     arma::sword set_id = -1,
     const std::string &preset = "Comb256",
@@ -3928,7 +3928,7 @@ void quadriga_lib::gbsm_draw(
   `PerClusterAS_A` and `PerClusterAS_D`
 - **`set_type`** — Set type of [gbsm_init_phases](#gbsm_init_phases)
 - **`phase`** — SOS phases from [gbsm_init_phases](#gbsm_init_phases), finite; `[n_coeff, n_gen, 2]`
-- **`tx_pos`** — Tx positions in [m]; used in dual mobility, always validated; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; used in dual mobility, always validated; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`; empty = no links
 - **`set_id`** *(optional)* — Set of [gbsm_init_phases](#gbsm_init_phases); ignored for `"lsf"`
 - **`preset`** *(optional)* — Preset of [gbsm_init_phases](#gbsm_init_phases); another preset with the same `n_coeff` is not detected
@@ -3977,8 +3977,8 @@ arma::cube quadriga_lib::gbsm_init_phases(
     arma::sword seed = -1,
     arma::sword set_id = -1,
     const std::string &preset = "Comb256",
-    const arma::mat &tx_pos = arma::mat(),
-    const arma::mat &rx_pos = arma::mat(),
+    const double_mat &tx_pos = {},
+    const double_mat &rx_pos = {},
     bool dual_mobility = false,
     bool remove_bias = true,
     bool horizontal = true);
@@ -4026,8 +4026,8 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#gbsm_rays_from_paths) · [Python](quad
 ```cpp
 void quadriga_lib::gbsm_rays_from_paths(
     const double_list &center_freq,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::mat &fbs_pos,
     const arma::mat &lbs_pos,
     const arma::mat &path_gain,
@@ -4102,10 +4102,10 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
     const std::string &mobility = "auto",
     const std::string &output = "taps",
     arma::uword i_freq = 0,
-    const arma::mat &tx_pos = arma::mat(),
-    const arma::mat &rx_pos = arma::mat(),
-    const arma::mat &tx_orientation = arma::mat(),
-    const arma::mat &rx_orientation = arma::mat(),
+    const double_mat &tx_pos = {},
+    const double_mat &rx_pos = {},
+    const double_mat &tx_orientation = {},
+    const double_mat &rx_orientation = {},
     const double_list &kf_ratio = {},
     bool oxygen = false,
     bool use_absolute_delays = false);
@@ -4120,9 +4120,9 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
 - **`i_freq`** *(optional)* — Frequency index in `rays.center_freq`, 0-based; ray data of the TR methods hold
   one frequency: 0
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx positions in [m]; omitted: the positions of `rays`;
-  `[3, n_snap]` or `[3, 1]`
+  `[3, n_snap]`, `[3, 1]` or `[1, 3]`
 - **`tx_orientation`**, **`rx_orientation`** *(optional)* — Euler angles (bank, tilt, heading) in [rad]; omitted: 0;
-  `[3, n_snap]` or `[3, 1]`
+  `[3, n_snap]`, `[3, 1]` or `[1, 3]`
 - **`kf_ratio`** *(optional)* — KF(snapshot) / KF(drop) at `i_freq`, >= 0; omitted: 1; `[n_snap]` or `[1]`
 - **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
 - **`use_absolute_delays`** *(optional)* — Include the LOS delay in all delays (`"phase"`: of the ray-data positions)
@@ -4259,8 +4259,8 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#lsp_generate) · [Python](quadriga_lib
 void quadriga_lib::lsp_generate(
     const std::unordered_map<std::string, double> &scenpar,
     const double_list &center_freq,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::mat &rnd,
     arma::cube &lsp,
     const arma::mat &sf_sigma_dB = arma::mat(),
@@ -4276,7 +4276,7 @@ void quadriga_lib::lsp_generate(
 ### Inputs:
 - **`scenpar`** — Scenario parameters; the LSP cross-correlation matrix must be positive definite
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`tx_pos`** — Tx positions in [m]; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`rnd`** — Random values from [gbsm_draw](#gbsm_draw) (`"lsf"`), finite; column 9 in [0, 1] when the ground permittivity
   is requested; column 10 is not used; `[n_link, 11]`
@@ -4418,8 +4418,8 @@ arma::mat quadriga_lib::path_loss(
     const std::unordered_map<std::string, std::vector<double>> &plpar,
     const std::unordered_map<std::string, double> &scenpar,
     const double_list &center_freq,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     arma::mat *sf_sigma_dB = nullptr,
     const arma::vec &d2d_in = arma::vec(),
     const arma::vec &rnd_he = arma::vec());
@@ -4430,7 +4430,7 @@ arma::mat quadriga_lib::path_loss(
 - **`plpar`** — Path-loss parameters, keys without "PL_", from [conf_file_read](#conf_file_read); keys not read are ignored
 - **`scenpar`** — Scenario parameters; the SF std terms and `LSP_fc_min` are used
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`tx_pos`** — Tx positions in [m]; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`d2d_in`** *(optional)* — Indoor 2D distance in [m] of the UT of each link (e.g. from [o2i_loss](#o2i_loss)), finite
   and >= 0; given = legacy outdoor distance; 0 = outdoor link; `[n_link]`
@@ -4553,8 +4553,8 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#ssf_clusters) · [Python](quadriga_lib
 ```cpp
 void quadriga_lib::ssf_clusters(
     const std::unordered_map<std::string, double> &scenpar,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::cube &lsp,
     const arma::mat &rnd,
     arma::cube &delay,
@@ -4577,7 +4577,7 @@ void quadriga_lib::ssf_clusters(
 ### Inputs:
 - **`scenpar`** — Scenario parameters; used: `NumClusters`, `NumClusters_min`, `KF_mu`, `absTOA_mu`, `r_DS`,
   `LNS_ksi`, `GR_enabled`
-- **`tx_pos`** — Tx positions in [m]; z >= 0 with ground reflection; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; z >= 0 with ground reflection; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; z >= 0 with ground reflection; `[3, n_link]`
 - **`lsp`** — LSPs from [lsp_generate](#lsp_generate), slices and units as there; DS, ASD, ASA, ESD, ESA (slices 0, 3 to 6) > 0,
   KF (slice 1) >= 0; `"38.901"`: one frequency, call once per frequency; `[n_link, n_freq, 8]`
@@ -4660,8 +4660,8 @@ void quadriga_lib::ssf_paths(
     arma::vec &path_length,
     arma::cube &polmat,
     const std::string &mobility = "auto",
-    const arma::mat &tx_pos = arma::mat(),
-    const arma::mat &rx_pos = arma::mat(),
+    const double_mat &tx_pos = {},
+    const double_mat &rx_pos = {},
     const double_list &kf_ratio = {},
     arma::vec *aod = nullptr,
     arma::vec *eod = nullptr,
@@ -4744,8 +4744,8 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#ssf_rays) · [Python](quadriga_lib_api
 ```cpp
 void quadriga_lib::ssf_rays(
     const std::unordered_map<std::string, double> &scenpar,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const double_list &center_freq,
     const arma::cube &lsp,
     const arma::cube &lsp_mu,
@@ -4770,7 +4770,7 @@ void quadriga_lib::ssf_rays(
 ### Inputs:
 - **`scenpar`** — Scenario parameters; used: `NumClusters`, `NumSubPaths`, the `PerCluster*` keys, `GR_enabled`,
   `PolVar_sigma`
-- **`tx_pos`** — Tx positions in [m]; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`center_freq`** — Carrier frequencies in [Hz]; `[n_freq]`
 - **`lsp`**, **`lsp_mu`**, **`lsp_sigma`** — LSPs, log-domain means and std from [lsp_generate](#lsp_generate), slices and units as
@@ -6786,7 +6786,7 @@ Not in: MATLAB, Python
 ### Declaration:
 ```cpp
 void quadriga_lib::combine_irs_coord(
-    const arma::Mat<dtype> &irs_pos,
+    const double_mat &irs_pos,
     const arma::u32_vec &n_interact_1,
     const arma::Mat<dtype> &interact_coord_1,
     const arma::u32_vec &n_interact_2,
@@ -6833,8 +6833,8 @@ Not in: MATLAB, Python
 ### Declaration:
 ```cpp
 void quadriga_lib::coord2path(
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::u32_vec &n_interact,
     const arma::Mat<dtype> &interact_coord,
     arma::Col<dtype> *path_length = nullptr,

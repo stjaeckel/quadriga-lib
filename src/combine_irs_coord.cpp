@@ -24,7 +24,7 @@ Combine path interaction coordinates for IRS-assisted TX → RX channels
 ## Declaration:
 ```
 void quadriga_lib::combine_irs_coord(
-    const arma::Mat<dtype> &irs_pos,
+    const double_mat &irs_pos,
     const arma::u32_vec &n_interact_1,
     const arma::Mat<dtype> &interact_coord_1,
     const arma::u32_vec &n_interact_2,
@@ -59,12 +59,13 @@ MD!*/
 
 // Combine path interaction coordinates for Intelligent Reflective Surfaces (IRS)
 template <typename dtype>
-void quadriga_lib::combine_irs_coord(const arma::Mat<dtype> &irs_pos,
+void quadriga_lib::combine_irs_coord(const double_mat &irs_pos_in,
                                      const arma::u32_vec &n_interact_1, const arma::Mat<dtype> &interact_coord_1,
                                      const arma::u32_vec &n_interact_2, const arma::Mat<dtype> &interact_coord_2,
                                      arma::u32_vec &n_interact, arma::Mat<dtype> &interact_coord,
                                      bool reverse_segment_1, bool reverse_segment_2, const std::vector<bool> &active_path)
 {
+    const arma::Mat<dtype> irs_pos = irs_pos_in.view<dtype>();
     const dtype *p_irs = qd_xyz(irs_pos, "irs_pos");
     const dtype Ix = p_irs[0], Iy = p_irs[1], Iz = p_irs[2];
 
@@ -198,13 +199,13 @@ void quadriga_lib::combine_irs_coord(const arma::Mat<dtype> &irs_pos,
     }
 }
 
-template void quadriga_lib::combine_irs_coord(const arma::Mat<float> &irs_pos,
+template void quadriga_lib::combine_irs_coord(const double_mat &irs_pos,
                                               const arma::u32_vec &n_interact_1, const arma::Mat<float> &interact_coord_1,
                                               const arma::u32_vec &n_interact_2, const arma::Mat<float> &interact_coord_2,
                                               arma::u32_vec &n_interact, arma::Mat<float> &interact_coord,
                                               bool reverse_segment_1, bool reverse_segment_2, const std::vector<bool> &active_path);
 
-template void quadriga_lib::combine_irs_coord(const arma::Mat<double> &irs_pos,
+template void quadriga_lib::combine_irs_coord(const double_mat &irs_pos,
                                               const arma::u32_vec &n_interact_1, const arma::Mat<double> &interact_coord_1,
                                               const arma::u32_vec &n_interact_2, const arma::Mat<double> &interact_coord_2,
                                               arma::u32_vec &n_interact, arma::Mat<double> &interact_coord,

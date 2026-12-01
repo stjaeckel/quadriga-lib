@@ -44,8 +44,8 @@ void quadriga_lib::calc_xpr(
     const std::vector<arma::Col<dtype>> &powers,
     const std::vector<arma::Mat<dtype>> &polmat,
     const std::vector<arma::Col<dtype>> &path_length,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     arma::Mat<dtype> *xpr = nullptr,
     arma::Col<dtype> *pg = nullptr,
     bool include_los = false,
@@ -57,7 +57,7 @@ void quadriga_lib::calc_xpr(
   the CIRs
 - **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; `[n_cir]` matrices `[8, n_path]`
 - **`path_length`** — Path lengths in m; `[n_cir]` vectors `[n_path]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` (fixed) or `[3, n_cir]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
 - **`include_los`** *(optional)* — Include the LOS paths in the XPR
 - **`window_size`** *(optional)* — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance
@@ -91,13 +91,15 @@ template <typename dtype>
 void quadriga_lib::calc_xpr(const std::vector<arma::Col<dtype>> &powers,
                             const std::vector<arma::Mat<dtype>> &polmat,
                             const std::vector<arma::Col<dtype>> &path_length,
-                            const arma::Mat<dtype> &tx_pos,
-                            const arma::Mat<dtype> &rx_pos,
+                            const double_mat &tx_pos_in,
+                            const double_mat &rx_pos_in,
                             arma::Mat<dtype> *xpr,
                             arma::Col<dtype> *pg,
                             bool include_los,
                             double window_size_in)
 {
+    const arma::Mat<dtype> tx_pos = tx_pos_in.view<dtype>(true);
+    const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>(true);
     const dtype window_size = dtype(window_size_in);
     // --- Input validation ---
     arma::uword n_cir = (arma::uword)powers.size();
@@ -293,8 +295,8 @@ template void quadriga_lib::calc_xpr(
     const std::vector<arma::Col<float>> &powers,
     const std::vector<arma::Mat<float>> &polmat,
     const std::vector<arma::Col<float>> &path_length,
-    const arma::Mat<float> &tx_pos,
-    const arma::Mat<float> &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     arma::Mat<float> *xpr,
     arma::Col<float> *pg,
     bool include_los,
@@ -304,8 +306,8 @@ template void quadriga_lib::calc_xpr(
     const std::vector<arma::Col<double>> &powers,
     const std::vector<arma::Mat<double>> &polmat,
     const std::vector<arma::Col<double>> &path_length,
-    const arma::Mat<double> &tx_pos,
-    const arma::Mat<double> &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     arma::Mat<double> *xpr,
     arma::Col<double> *pg,
     bool include_los,

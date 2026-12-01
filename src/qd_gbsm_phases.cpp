@@ -440,8 +440,8 @@ arma::cube quadriga_lib::gbsm_init_phases(
     arma::sword seed = -1,
     arma::sword set_id = -1,
     const std::string &preset = "Comb256",
-    const arma::mat &tx_pos = arma::mat(),
-    const arma::mat &rx_pos = arma::mat(),
+    const double_mat &tx_pos = {},
+    const double_mat &rx_pos = {},
     bool dual_mobility = false,
     bool remove_bias = true,
     bool horizontal = true);
@@ -473,12 +473,14 @@ arma::cube quadriga_lib::gbsm_init_phases(const std::unordered_map<std::string, 
                                           arma::sword seed,
                                           arma::sword set_id,
                                           const std::string &preset,
-                                          const arma::mat &tx_pos,
-                                          const arma::mat &rx_pos,
+                                          const double_mat &tx_pos_in,
+                                          const double_mat &rx_pos_in,
                                           bool dual_mobility,
                                           bool remove_bias,
                                           bool horizontal)
 {
+    const arma::mat tx_pos = tx_pos_in.view<double>();
+    const arma::mat rx_pos = rx_pos_in.view<double>();
     // Validation
     const bool lsf = set_type == "lsf";
     if (!lsf && set_type != "cluster" && set_type != "ray")
@@ -608,8 +610,8 @@ void quadriga_lib::gbsm_draw(
     const std::unordered_map<std::string, double> &scenpar,
     const std::string &set_type,
     const arma::cube &phase,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     arma::mat &rnd,
     arma::sword set_id = -1,
     const std::string &preset = "Comb256",
@@ -624,7 +626,7 @@ void quadriga_lib::gbsm_draw(
   `PerClusterAS_A` and `PerClusterAS_D`
 - **`set_type`** — Set type of [[gbsm_init_phases]]
 - **`phase`** — SOS phases from [[gbsm_init_phases]], finite; `[n_coeff, n_gen, 2]`
-- **`tx_pos`** — Tx positions in [m]; used in dual mobility, always validated; `[3, 1]` or `[3, n_link]`
+- **`tx_pos`** — Tx positions in [m]; used in dual mobility, always validated; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`; empty = no links
 - **`set_id`** *(optional)* — Set of [[gbsm_init_phases]]; ignored for `"lsf"`
 - **`preset`** *(optional)* — Preset of [[gbsm_init_phases]]; another preset with the same `n_coeff` is not detected
@@ -650,8 +652,8 @@ MD!*/
 void quadriga_lib::gbsm_draw(const std::unordered_map<std::string, double> &scenpar,
                              const std::string &set_type,
                              const arma::cube &phase,
-                             const arma::mat &tx_pos,
-                             const arma::mat &rx_pos,
+                             const double_mat &tx_pos_in,
+                             const double_mat &rx_pos_in,
                              arma::mat &rnd,
                              arma::sword set_id,
                              const std::string &preset,
@@ -660,6 +662,8 @@ void quadriga_lib::gbsm_draw(const std::unordered_map<std::string, double> &scen
                              bool dual_mobility,
                              bool horizontal)
 {
+    const arma::mat tx_pos = tx_pos_in.view<double>();
+    const arma::mat rx_pos = rx_pos_in.view<double>();
     const arma::vec &center_freq = center_freq_in.vec();
     
     // Validation, before any output is touched; 'center_freq' is used by the shared "ray" set only

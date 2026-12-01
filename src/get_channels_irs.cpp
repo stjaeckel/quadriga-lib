@@ -39,12 +39,12 @@ void quadriga_lib::get_channels_irs(
     const quadriga_lib::arrayant<dtype> &tx_array,
     const quadriga_lib::arrayant<dtype> &rx_array,
     const quadriga_lib::arrayant<dtype> &irs_array,
-    const arma::Mat<dtype> &tx_pos,
-    const arma::Mat<dtype> &tx_orientation,
-    const arma::Mat<dtype> &rx_pos,
-    const arma::Mat<dtype> &rx_orientation,
-    const arma::Mat<dtype> &irs_pos,
-    const arma::Mat<dtype> &irs_orientation,
+    const double_mat &tx_pos,
+    const double_mat &tx_orientation,
+    const double_mat &rx_pos,
+    const double_mat &rx_orientation,
+    const double_mat &irs_pos,
+    const double_mat &irs_orientation,
     const arma::Mat<dtype> &fbs_pos_1,
     const arma::Mat<dtype> &lbs_pos_1,
     const arma::Col<dtype> &path_gain_1,
@@ -124,9 +124,9 @@ MD!*/
 
 template <typename dtype>
 void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const arrayant<dtype> &rx_array, const arrayant<dtype> &irs_array,
-                                    const arma::Mat<dtype> &tx_pos, const arma::Mat<dtype> &tx_orientation,
-                                    const arma::Mat<dtype> &rx_pos, const arma::Mat<dtype> &rx_orientation,
-                                    const arma::Mat<dtype> &irs_pos, const arma::Mat<dtype> &irs_orientation,
+                                    const double_mat &tx_pos_in, const double_mat &tx_orientation_in,
+                                    const double_mat &rx_pos_in, const double_mat &rx_orientation_in,
+                                    const double_mat &irs_pos_in, const double_mat &irs_orientation_in,
                                     const arma::Mat<dtype> &fbs_pos_1, const arma::Mat<dtype> &lbs_pos_1,
                                     const arma::Col<dtype> &path_gain_1, const arma::Col<dtype> &path_length_1, const arma::Mat<dtype> &polmat_1,
                                     const arma::Mat<dtype> &fbs_pos_2, const arma::Mat<dtype> &lbs_pos_2,
@@ -137,6 +137,12 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
                                     const arrayant<dtype> &irs_array_2, const std::vector<bool> &active_path,
                                     std::vector<bool> *active_path_out, int use_kernel)
 {
+    const arma::Mat<dtype> tx_pos = tx_pos_in.view<dtype>();
+    const arma::Mat<dtype> tx_orientation = tx_orientation_in.view<dtype>();
+    const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>();
+    const arma::Mat<dtype> rx_orientation = rx_orientation_in.view<dtype>();
+    const arma::Mat<dtype> irs_pos = irs_pos_in.view<dtype>();
+    const arma::Mat<dtype> irs_orientation = irs_orientation_in.view<dtype>();
     if (!std::isfinite(center_freq_in) || center_freq_in < 0.0 || !std::isfinite((dtype)center_freq_in))
         throw std::invalid_argument("Input 'center_freq' must be finite and >= 0.");
     const dtype threshold_dB = dtype(threshold_dB_in);
@@ -360,9 +366,9 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
 }
 
 template void quadriga_lib::get_channels_irs(const arrayant<float> &tx_array, const arrayant<float> &rx_array, const arrayant<float> &irs_array,
-                                             const arma::Mat<float> &tx_pos, const arma::Mat<float> &tx_orientation,
-                                             const arma::Mat<float> &rx_pos, const arma::Mat<float> &rx_orientation,
-                                             const arma::Mat<float> &irs_pos, const arma::Mat<float> &irs_orientation,
+                                             const double_mat &tx_pos, const double_mat &tx_orientation,
+                                             const double_mat &rx_pos, const double_mat &rx_orientation,
+                                             const double_mat &irs_pos, const double_mat &irs_orientation,
                                              const arma::Mat<float> &fbs_pos_1, const arma::Mat<float> &lbs_pos_1,
                                              const arma::Col<float> &path_gain_1, const arma::Col<float> &path_length_1, const arma::Mat<float> &polmat_1,
                                              const arma::Mat<float> &fbs_pos_2, const arma::Mat<float> &lbs_pos_2,
@@ -373,9 +379,9 @@ template void quadriga_lib::get_channels_irs(const arrayant<float> &tx_array, co
                                              const arrayant<float> &irs_array_2, const std::vector<bool> &active_path, std::vector<bool> *active_path_out, int use_kernel);
 
 template void quadriga_lib::get_channels_irs(const arrayant<double> &tx_array, const arrayant<double> &rx_array, const arrayant<double> &irs_array,
-                                             const arma::Mat<double> &tx_pos, const arma::Mat<double> &tx_orientation,
-                                             const arma::Mat<double> &rx_pos, const arma::Mat<double> &rx_orientation,
-                                             const arma::Mat<double> &irs_pos, const arma::Mat<double> &irs_orientation,
+                                             const double_mat &tx_pos, const double_mat &tx_orientation,
+                                             const double_mat &rx_pos, const double_mat &rx_orientation,
+                                             const double_mat &irs_pos, const double_mat &irs_orientation,
                                              const arma::Mat<double> &fbs_pos_1, const arma::Mat<double> &lbs_pos_1,
                                              const arma::Col<double> &path_gain_1, const arma::Col<double> &path_length_1, const arma::Mat<double> &polmat_1,
                                              const arma::Mat<double> &fbs_pos_2, const arma::Mat<double> &lbs_pos_2,

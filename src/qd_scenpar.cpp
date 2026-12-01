@@ -1222,7 +1222,7 @@ void quadriga_lib::conf_file_write(
     const std::vector<std::string> &short_names = std::vector<std::string>(),
     const std::string &ref = "",
     const std::vector<std::string> &ref_sec = std::vector<std::string>(),
-    const arma::mat &valid_range = arma::mat(),
+    const double_mat &valid_range = {},
     bool write_defaults = false);
 ```
 
@@ -1254,9 +1254,10 @@ void quadriga_lib::conf_file_write(const std::string &fn,
                                    const std::vector<std::string> &short_names,
                                    const std::string &ref,
                                    const std::vector<std::string> &ref_sec,
-                                   const arma::mat &valid_range,
+                                   const double_mat &valid_range_in,
                                    bool write_defaults)
 {
+    const arma::mat valid_range = valid_range_in.view<double>();
     // Layout of the written file (QuaDRiGa's conf files): within a section, keys in paragraphs separated by a blank
     // line, correlations in the row order of the matrix, all other keys in the order of key_order; each
     // line 'name = value % comment' with the name padded to 19 and the value to 13

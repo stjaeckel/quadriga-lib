@@ -46,7 +46,7 @@ Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the c
 - **`powers`** — Path powers $p_l$, linear; `[n_path, n_cir]`
 - **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; `[8, n_path, n_cir]`
 - **`path_length`** — Path lengths in m; `[n_path, n_cir]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` (fixed) or `[3, n_cir]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
 - **`include_los`** — Include the LOS paths in the XPR; default: false
 - **`window_size`** — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance; default: 0.01

@@ -724,10 +724,11 @@ Also in: [C++](quadriga_lib_api_cpp.md#interpolate_pattern) · [Python](quadriga
 - **`i_element`** — Element indices, 1-based, duplicates allowed; `[n_out]`; default: all elements in order
   (`n_out = n_elements`)
 - **`orientation`** — Euler angles (bank, tilt, heading) of the array, for all outputs and angles, per output, per
-  angle, or both, applied at all frequencies; `[3, 1]`, `[3, n_out]`, `[3, 1, n_ang]` or `[3, n_out, n_ang]`; default:
-  no rotation
+  angle, or both, applied at all frequencies; `[3, 1]` or `[1, 3]`, `[3, n_out]`, `[3, 1, n_ang]` or
+  `[3, n_out, n_ang]`; default: no rotation
 - **`element_pos`** — Element positions in local antenna coordinates, used for `dist`; multi-frequency mode: checked for
-  its size only, since no output depends on the positions; `[3, n_out]`; default: the positions of the selected elements
+  its size only, since no output depends on the positions; `[3, n_out]`, `[1, 3]` is one position; default: the
+  positions of the selected elements
 - **`freq_new`** — Target frequencies in Hz, finite; selects the multi-frequency mode; ascending or descending order is
   fastest; `[n_freq]`; default: the center frequencies of the entries in order
 - **`use_kernel`** — Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2 (error if unavailable or if the pattern has more than
@@ -1119,7 +1120,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#calc_rician_k_factor) · [Python](quadrig
 - **`powers`** — Path powers, linear, one column per CIR; zero-power entries pad CIRs with fewer paths;
   `[n_path, n_cir]`
 - **`path_length`** — Path lengths in m; `[n_path, n_cir]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` (fixed) or `[3, n_cir]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
 - **`window_size`** — LOS window in m, >= 0; default: 0.01
 
 ### Outputs:
@@ -1169,7 +1170,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#calc_xpr) · [Python](quadriga_lib_api_py
 - **`powers`** — Path powers $p_l$, linear; `[n_path, n_cir]`
 - **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; `[8, n_path, n_cir]`
 - **`path_length`** — Path lengths in m; `[n_path, n_cir]`
-- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` (fixed) or `[3, n_cir]`
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
 - **`include_los`** — Include the LOS paths in the XPR; default: false
 - **`window_size`** — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance; default: 0.01

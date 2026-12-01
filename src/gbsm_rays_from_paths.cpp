@@ -33,8 +33,8 @@ Ray data of one link from path data (positions, gains, lengths, polarization), e
 ```
 void quadriga_lib::gbsm_rays_from_paths(
     const double_list &center_freq,
-    const arma::mat &tx_pos,
-    const arma::mat &rx_pos,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
     const arma::mat &fbs_pos,
     const arma::mat &lbs_pos,
     const arma::mat &path_gain,
@@ -71,8 +71,8 @@ void quadriga_lib::gbsm_rays_from_paths(
 MD!*/
 
 void quadriga_lib::gbsm_rays_from_paths(const double_list &center_freq_in,
-                                        const arma::mat &tx_pos,
-                                        const arma::mat &rx_pos,
+                                        const double_mat &tx_pos_in,
+                                        const double_mat &rx_pos_in,
                                         const arma::mat &fbs_pos,
                                         const arma::mat &lbs_pos,
                                         const arma::mat &path_gain,
@@ -84,6 +84,8 @@ void quadriga_lib::gbsm_rays_from_paths(const double_list &center_freq_in,
                                         const arma::u32_vec &tap,
                                         const arma::cx_vec &gr_eps_in)
 {
+    const arma::mat tx_pos = tx_pos_in.view<double>();
+    const arma::mat rx_pos = rx_pos_in.view<double>();
     const arma::cx_vec gr_eps = gr_eps_in; // Copy: the input may be rays.gr_eps
     const arma::vec &center_freq = center_freq_in.vec();
     const arma::uword n_freq = center_freq.n_elem, n_path = fbs_pos.n_cols;

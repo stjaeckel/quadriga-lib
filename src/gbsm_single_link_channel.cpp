@@ -61,10 +61,10 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
     const std::string &mobility = "auto",
     const std::string &output = "taps",
     arma::uword i_freq = 0,
-    const arma::mat &tx_pos = arma::mat(),
-    const arma::mat &rx_pos = arma::mat(),
-    const arma::mat &tx_orientation = arma::mat(),
-    const arma::mat &rx_orientation = arma::mat(),
+    const double_mat &tx_pos = {},
+    const double_mat &rx_pos = {},
+    const double_mat &tx_orientation = {},
+    const double_mat &rx_orientation = {},
     const double_list &kf_ratio = {},
     bool oxygen = false,
     bool use_absolute_delays = false);
@@ -79,9 +79,9 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
 - **`i_freq`** *(optional)* — Frequency index in `rays.center_freq`, 0-based; ray data of the TR methods hold
   one frequency: 0
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx positions in [m]; omitted: the positions of `rays`;
-  `[3, n_snap]` or `[3, 1]`
+  `[3, n_snap]`, `[3, 1]` or `[1, 3]`
 - **`tx_orientation`**, **`rx_orientation`** *(optional)* — Euler angles (bank, tilt, heading) in [rad]; omitted: 0;
-  `[3, n_snap]` or `[3, 1]`
+  `[3, n_snap]`, `[3, 1]` or `[1, 3]`
 - **`kf_ratio`** *(optional)* — KF(snapshot) / KF(drop) at `i_freq`, >= 0; omitted: 1; `[n_snap]` or `[1]`
 - **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
 - **`use_absolute_delays`** *(optional)* — Include the LOS delay in all delays (`"phase"`: of the ray-data positions)
@@ -123,14 +123,18 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
                                                                      const std::string &mobility,
                                                                      const std::string &output,
                                                                      arma::uword i_freq,
-                                                                     const arma::mat &tx_pos,
-                                                                     const arma::mat &rx_pos,
-                                                                     const arma::mat &tx_orientation,
-                                                                     const arma::mat &rx_orientation,
+                                                                     const double_mat &tx_pos_in,
+                                                                     const double_mat &rx_pos_in,
+                                                                     const double_mat &tx_orientation_in,
+                                                                     const double_mat &rx_orientation_in,
                                                                      const double_list &kf_ratio_in,
                                                                      bool oxygen,
                                                                      bool use_absolute_delays)
 {
+    const arma::mat tx_pos = tx_pos_in.view<double>();
+    const arma::mat rx_pos = rx_pos_in.view<double>();
+    const arma::mat tx_orientation = tx_orientation_in.view<double>();
+    const arma::mat rx_orientation = rx_orientation_in.view<double>();
     const arma::vec &link_gain_dB = link_gain_dB_in.vec();
     const arma::vec &kf_ratio = kf_ratio_in.vec();
     // Validation; the ground-reflection checks of ssf_paths for "drift" follow in the snapshot loop
