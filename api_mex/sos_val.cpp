@@ -126,7 +126,7 @@ dist_own = 0:0.125:24.875;
 acf_own  = exp(-(dist_own / 5).^2);
 
 % 256 sinusoids in 3-D, 300 test directions, wavelengths up to 20 decorrelation distances (100 m)
-freq_own = quadriga_lib.sos_generate(acf_own, dist_own, 256, 3, true, 300, true, 0.01, 0, 1);
+freq_own = quadriga_lib.sos_generate(acf_own, dist_own, 256, 3, true, 300, true, 0.01, 0, 0.1, 1);
 
 % Approximation error in dB, larger is better; about 35 dB for this example
 mse = quadriga_lib.sos_calc_mse(freq_own, acf_own, dist_own);

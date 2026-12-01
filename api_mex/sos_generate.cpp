@@ -24,15 +24,26 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
   directions of [[sos_calc_mse]]), `false` draws them at random
 - Iteration: in each pass every sinusoid is re-fitted once. Its frequency is chosen to fit the
   residual between the target and the contribution of all other sinusoids along its own direction:
-  coarse search over a grid with a spacing of `0.1 / max(dist)`, then a step refinement. The new
-  frequency is kept only if the mean squared error over the test directions decreases. The
-  iteration stops after a pass that changes nothing or lowers the error by less than a factor of
-  1e-6, or after 1000 passes
+  coarse search over a grid with a spacing of `0.1 / max(dist)`, then a step refinement; with the
+  tail term (see below), a second refinement starts at the current frequency. The new frequency is
+  kept only if the cost decreases, i.e. the mean squared error over the test directions plus the
+  tail term. The iteration stops after a pass that changes nothing or lowers the cost by less than
+  a factor of 1e-6 (1e-3 with the tail term), or after 1000 passes
 - `random_init = true` starts from uniformly random frequencies; `false` builds the set up
   sinusoid by sinusoid in the first pass
-- The fit covers the range of `dist` only. The ACF of the result beyond the last sample point is
-  not controlled; sinusoids with a frequency near zero keep it above zero at all larger distances
-  (see `acf_tail` of [[sos_calc_mse]]). To prevent this, set `spatial_freq_min`
+- Sinusoids with nearly the same frequency look alike inside the range of `dist`, but add up beyond
+  it, and the values stay correlated there (see `acf_tail` of [[sos_calc_mse]])
+- `n_dim = 1`: the tail term `tail_weight · mean( R(dx)^2 )`, with `dx` from `max(dist)` to
+  `50·max(dist)`, lets the ACF fall to an rms of about `1/sqrt( 2·n_coeff )`. Set
+  `tail_weight = 0` for targets that stay correlated beyond the range, e.g. periodic ones or ones
+  with a constant part. `spatial_freq_min` does not help here: sinusoids can collect at
+  this limit
+- The tail term increases the error inside the range, with the largest relative increase for smooth
+  targets such as Gaussian or Bessel (Jakes) ACFs. A smaller `tail_weight` usually reduces this
+  increase, but leaves more correlation beyond the range
+- `n_dim = 2, 3`: sinusoids with a frequency near zero keep the ACF above zero at all larger
+  distances. To prevent this, set `spatial_freq_min`; the tables of [[sos_preset]] use `0.05 / d`
+  with the decorrelation distance `d`
 - `spatial_freq_min` and `spatial_freq_max` limit the magnitude of the frequency along the direction of each
   sinusoid; by default there is no lower limit, and the upper limit is `15 / max(dist)`
 - The search grid has `( spatial_freq_max - spatial_freq_min ) · max(dist) / 0.1 + 1` points, and its cosines are
@@ -48,7 +59,7 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
 ## Usage:
 ```
 [ spatial_freq, ase, test_dir ] = quadriga_lib.sos_generate( acf, dist, n_coeff, n_dim, uniform_smp, ...
-    n_dir, random_init, spatial_freq_min, spatial_freq_max, seed );
+    n_dir, random_init, spatial_freq_min, spatial_freq_max, tail_weight, seed );
 ```
 
 ## Inputs:
@@ -65,11 +76,14 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
 - **`spatial_freq_max`** — Upper limit of the frequency magnitude; NaN or <= 0: default `15 / max(dist)`;
   must be larger than `spatial_freq_min`; limited by the size of the search grid, see above;
   default: NaN
+- **`tail_weight`** — Weight of the tail term; must be finite and >= 0; 0 = off; only used for
+  `n_dim = 1`; default: 0.1
 - **`seed`** — Seed; integer from -1 to 2^63-1; -1 seeds from the system random device; default: -1
 
 ## Outputs:
 - **`spatial_freq`** — Spatial frequencies; `[n_coeff, n_dim]`
-- **`ase`** — Mean squared error over the test directions after each pass, linear scale; `[n_pass, 1]`
+- **`ase`** — Mean squared error over the test directions after each pass, linear scale; does not
+  include the tail term and may rise between passes when that is used; `[n_pass, 1]`
 - **`test_dir`** — Test directions; `[n_dir, 2]` with columns `{azimuth, elevation}` for
   `n_dim = 3`; `[n_dir, 1]` with the azimuth for `n_dim = 2`; empty for `n_dim = 1`
 
@@ -80,7 +94,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 3 || nrhs > 10)
+    if (nrhs < 3 || nrhs > 11)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 3)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -94,7 +108,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const bool random_init = (nrhs < 7) ? true : qd_mex_get_scalar<bool>(prhs[6], "random_init", true);
     const double spatial_freq_min = (nrhs < 8) ? 0.0 : qd_mex_get_scalar<double>(prhs[7], "spatial_freq_min", 0.0);
     const double spatial_freq_max = (nrhs < 9) ? NAN : qd_mex_get_scalar<double>(prhs[8], "spatial_freq_max", NAN);
-    const arma::sword seed = (nrhs < 10) ? -1 : qd_mex_get_seed(prhs[9]);
+    const double tail_weight = (nrhs < 10) ? 0.1 : qd_mex_get_scalar<double>(prhs[9], "tail_weight", 0.1);
+    const arma::sword seed = (nrhs < 11) ? -1 : qd_mex_get_seed(prhs[10]);
 
     // Wrap optional pointers; the number of passes is known only after the call
     arma::mat spatial_freq, test_dir;
@@ -102,7 +117,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::vec *p_ase = (nlhs > 1) ? &ase : nullptr;
     arma::mat *p_test_dir = (nlhs > 2) ? &test_dir : nullptr;
 
-    CALL_QD(spatial_freq = quadriga_lib::sos_generate<double>(acf, dist, n_coeff, p_ase, p_test_dir, n_dim, uniform_smp, n_dir, random_init, spatial_freq_min, spatial_freq_max, seed));
+    CALL_QD(spatial_freq = quadriga_lib::sos_generate<double>(acf, dist, n_coeff, p_ase, p_test_dir, n_dim, uniform_smp, n_dir, random_init, spatial_freq_min, spatial_freq_max, tail_weight, seed));
 
     plhs[0] = qd_mex_copy2matlab(&spatial_freq);
     if (nlhs > 1)

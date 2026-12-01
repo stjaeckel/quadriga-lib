@@ -191,6 +191,7 @@ namespace quadriga_lib
         bool random_init = true,              // Start from random frequencies (true) or build up sinusoid by sinusoid (false)
         double spatial_freq_min = 0.0,        // Lower limit of abs(f) in [1/m], 0 = none
         double spatial_freq_max = NAN,        // Upper limit of abs(f) in [1/m], NaN or <= 0 = 15 / max(dist)
+        double tail_weight = 0.1,             // Weight of the ACF beyond max(dist) in the cost, only for n_dim = 1, 0 = off
         arma::sword seed = -1);               // Seed, -1 = system random device
 }
 

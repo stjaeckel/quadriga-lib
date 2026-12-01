@@ -182,10 +182,11 @@ static void run(fz::input &in)
             f_min = in.ConsumeFloatingPointInRange<T>(T(-1), T(15)) * unit, f_max = in.ConsumeFloatingPointInRange<T>(T(-1), T(30)) * unit;
         if (in.ConsumeIntegralInRange<int>(0, 7) == 0)
             f_min = in.value<T>(), f_max = f_min;
+        const T tail_weight = in.ConsumeBool() ? in.value<T>() : T(0.1);
         const uint8_t outs = in.ConsumeIntegral<uint8_t>();
         fz::clean([&] { f_out = quadriga_lib::sos_generate(acf, dist, n_coeff, outs & 1 ? (outs & 4 ? &acf : &ase) : nullptr,
                                                            outs & 2 ? &dir : nullptr, n_dim, uniform_smp, n_dir, random_init, f_min, f_max,
-                                                           seed(in)); });
+                                                           tail_weight, seed(in)); });
         break;
     }
     default:

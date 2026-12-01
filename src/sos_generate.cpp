@@ -29,16 +29,24 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
   of [[sos_calc_mse]]), `false` draws them at random
 - Iteration: in each pass every sinusoid is re-fitted once. Its frequency is chosen to fit the residual
   between the target and the contribution of all other sinusoids along its own direction: coarse search
-  over a grid with a spacing of `0.1 / max(dist)`, then a step refinement. The
-  new frequency is kept only if the mean squared error over the test directions decreases. The iteration
-  stops after a pass that changes nothing or lowers the error by less than a factor of 1e-6, or after
-  1000 passes
+  over a grid with a spacing of `0.1 / max(dist)`, then a step refinement; with the tail term (see below), a
+  second refinement starts at the current frequency. The new frequency is kept only if the cost decreases, i.e.
+  the mean squared error over the test directions plus the tail term. The iteration stops after a pass that
+  changes nothing or lowers the cost by less than a factor of 1e-6 (1e-3 with the tail term), or after 1000
+  passes
 - `random_init = true` starts from uniformly random frequencies; `false` builds the set up sinusoid by
   sinusoid in the first pass
-- The fit covers the range of `dist` only. The ACF of the result beyond the last sample point is not
-  controlled; sinusoids with a frequency near zero keep it above zero at all larger distances
-  (see `acf_tail` of [[sos_calc_mse]]). To prevent this, set `spatial_freq_min`; the tables of [[sos_preset]] use
-  `0.05 / d` with the decorrelation distance `d`
+- Sinusoids with nearly the same frequency look alike inside the range of `dist`, but add up beyond it, and the
+  values stay correlated there (see `acf_tail` of [[sos_calc_mse]])
+- `n_dim = 1`: the tail term `tail_weight · mean( R(dx)^2 )`, with `dx` from `max(dist)` to `50·max(dist)`, lets
+  the ACF fall to an rms of about `1/sqrt( 2·n_coeff )`. Set `tail_weight = 0` for targets that stay correlated
+  beyond the range, e.g. periodic ones or ones with a constant part. `spatial_freq_min` does not help here:
+  sinusoids can collect at this limit
+- The tail term increases the error inside the range, with the largest relative increase for smooth targets such
+  as Gaussian or Bessel (Jakes) ACFs. A smaller `tail_weight` usually reduces this increase, but leaves more
+  correlation beyond the range
+- `n_dim = 2, 3`: sinusoids with a frequency near zero keep the ACF above zero at all larger distances. To prevent
+  this, set `spatial_freq_min`; the tables of [[sos_preset]] use `0.05 / d` with the decorrelation distance `d`
 - Use enough test directions: with few (e.g. 10) the result fits those directions and is worse in
   others; the tables of [[sos_preset]] were made with 300
 - `spatial_freq_min` and `spatial_freq_max` limit the magnitude of the frequency along the direction of each sinusoid;
@@ -67,6 +75,7 @@ arma::Mat<dtype> quadriga_lib::sos_generate(
     bool random_init = true,
     double spatial_freq_min = 0.0,
     double spatial_freq_max = NAN,
+    double tail_weight = 0.1,
     arma::sword seed = -1);
 ```
 
@@ -82,11 +91,13 @@ arma::Mat<dtype> quadriga_lib::sos_generate(
 - **`spatial_freq_min`** *(optional)* — Lower limit of the spatial-frequency magnitude in [1/m]; must be >= 0; 0 = none
 - **`spatial_freq_max`** *(optional)* — Upper limit of the spatial-frequency magnitude in [1/m]; NaN or <= 0: default
   `15 / max(dist)`; must be larger than `spatial_freq_min`; limited by the size of the search grid, see above
+- **`tail_weight`** *(optional)* — Weight of the tail term; must be finite and >= 0; 0 = off; only used for
+  `n_dim = 1`
 - **`seed`** *(optional)* — Seed; must be >= -1; `-1` seeds from the system random device
 
 ## Outputs:
-- **`ase`** *(optional)* — Mean squared error over the test directions after each pass, linear scale;
-  `[n_pass]`
+- **`ase`** *(optional)* — Mean squared error over the test directions after each pass, linear scale; does not
+  include the tail term and may rise between passes when that is used; `[n_pass]`
 - **`test_dir`** *(optional)* — Test directions in [rad]; `[n_dir, 2]` with columns `{azimuth, elevation}`
   for `n_dim = 3`; `[n_dir, 1]` with the azimuth for `n_dim = 2`; empty for `n_dim = 1`
 
@@ -110,6 +121,7 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
                                             bool random_init,
                                             double spatial_freq_min_in,
                                             double spatial_freq_max_in,
+                                            double tail_weight,
                                             arma::sword seed)
 {
     const dtype spatial_freq_min = dtype(spatial_freq_min_in);
@@ -136,6 +148,8 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
     const double n_grid_d = std::floor((f_hi * d_max - f_lo * d_max) / 0.1 + 1.0e-9) + 1.0;
     if (!(n_grid_d <= 100000.0))
         throw std::invalid_argument("Input 'spatial_freq_max' is too large: the search grid of ( spatial_freq_max - spatial_freq_min ) · max(dist) / 0.1 points cannot exceed 100000.");
+    if (!(tail_weight >= 0.0) || !std::isfinite(tail_weight))
+        throw std::invalid_argument("Input 'tail_weight' must be finite and >= 0.");
     if (seed < -1)
         throw std::invalid_argument("Input 'seed' must be >= -1.");
 
@@ -248,7 +262,44 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
     const double weight = 1.0 / (double)n_coeff;
     std::vector<double> resid(n_acf), series(n_acf), other(n_acf);
 
-    // Squared error of the weighted cosine with frequency f against the residual
+    // Tail term, 1-D only: mean of the squared ACF over [1, tail_end] · max(dist). It is a sum over all pairs of
+    // K(f, g) = ( w(f - g) + w(f + g) ) / 2, the mean of cos( 2·pi·f·x ) · cos( 2·pi·g·x ) over x = 1 ... tail_end, with
+    // w(x) = ( sin( 2·pi·x·tail_end ) - sin( 2·pi·x ) ) / ( 2·pi·x · (tail_end - 1) ) and w(0) = 1. The sines of f - g and
+    // f + g follow from the sines and cosines of f and g at both ends of the window.
+    const bool use_tail = n_dim == 1 && tail_weight > 0.0;
+    const double tail_end = 50.0, tail_scale = two_pi * (tail_end - 1.0);
+    struct window_ends
+    {
+        double s1, c1, s2, c2;
+    };
+    auto get_ends = [&](double f) -> window_ends
+    {
+        double a = two_pi * f, b = a * tail_end;
+        return {std::sin(a), std::cos(a), std::sin(b), std::cos(b)};
+    };
+    std::vector<window_ends> ends; // One entry per sinusoid, empty without the tail term
+
+    // Part of the weighted tail term that depends on sinusoid n, if it has the frequency f; the other sinusoids are
+    // those with an entry in 'ends'
+    auto tail_part = [&](double f, arma::uword n) -> double
+    {
+        if (!use_tail)
+            return 0.0;
+        const window_ends e = get_ends(f);
+        auto pair_mean = [&](double g, const window_ends &h) -> double
+        {
+            const double p = e.s2 * h.c2 - e.s1 * h.c1, q = e.c2 * h.s2 - e.c1 * h.s1, d = f - g, s = f + g;
+            const double wd = std::abs(d) < 1.0e-6 ? 1.0 : (p - q) / (tail_scale * d);
+            const double ws = std::abs(s) < 1.0e-6 ? 1.0 : (p + q) / (tail_scale * s);
+            return 0.5 * (wd + ws);
+        };
+        double acc = 0.0;
+        for (arma::uword m = 0; m < ends.size(); ++m)
+            acc += (m == n) ? 0.0 : pair_mean(fn[m], ends[m]);
+        return tail_weight * weight * weight * (2.0 * acc + pair_mean(f, e));
+    };
+
+    // Squared error of the weighted cosine with frequency f against the residual, without the tail term
     auto fit_error = [&](double f) -> double
     {
         cos_series(f, series.data());
@@ -261,10 +312,16 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
         return acc;
     };
 
-    // The sum is updated incrementally, so that the tracked error never increases
+    // The sum and the tail term are updated incrementally, so that the tracked cost never increases
     std::vector<double> ase_list;
     rebuild_sum();
-    double cost = random_init ? cost_of(sum_test) : std::numeric_limits<double>::infinity();
+    double mse = random_init ? cost_of(sum_test) : std::numeric_limits<double>::infinity(), tail = 0.0;
+    for (arma::uword n = 0; use_tail && n < n_coeff; ++n)
+    {
+        tail += tail_part(fn[n], n); // Pairs with the sinusoids before n
+        ends.push_back(get_ends(fn[n]));
+    }
+    double cost = mse + tail;
     arma::uword n_changed = 1;
     bool converged = false;
 
@@ -304,39 +361,60 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
                     double e = resid[s] - weight * gc[s];
                     acc += e * e;
                 }
+                acc += build_up ? 0.0 : (double)n_acf * tail_part(grid[k], n);
                 if (acc < x_best)
                     x_best = acc, k_best = k;
             }
 
             // Step refinement inside the limits
-            double f = grid[k_best], x = x_best, step = 0.037;
-            while (std::abs(step) > 1.0e-6)
+            auto search_error = [&](double f_try) -> double
             {
-                double f_try = std::min(std::max(f + step, f_lo_n), f_hi_n);
-                double x_try = fit_error(f_try);
-                if (x_try < x)
-                    x = x_try, f = f_try;
-                else
-                    step *= -0.21;
+                return fit_error(f_try) + (build_up ? 0.0 : (double)n_acf * tail_part(f_try, n));
+            };
+            auto refine = [&](double &f_best, double &e_best)
+            {
+                double step = 0.037;
+                while (std::abs(step) > 1.0e-6)
+                {
+                    double f_try = std::min(std::max(f_best + step, f_lo_n), f_hi_n);
+                    double e_try = search_error(f_try);
+                    if (e_try < e_best)
+                        e_best = e_try, f_best = f_try;
+                    else
+                        step *= -0.21;
+                }
+            };
+            double f = grid[k_best], x = x_best;
+            refine(f, x);
+
+            // With the tail term, the minima are closer together than the grid points: also start at the current frequency
+            if (use_tail && !build_up)
+            {
+                double f_cur = std::abs(fn[n]), x_cur = search_error(f_cur);
+                refine(f_cur, x_cur);
+                if (x_cur < x)
+                    f = f_cur;
             }
 
             // A cosine does not have a sign of its frequency; it is drawn at random
             if (qd_rng_uniform(rng) < 0.5)
                 f = -f;
 
-            // Keep the new frequency only if the error over the test directions decreases
+            // Keep the new frequency only if the cost decreases: the error over the test directions plus the tail term
             test_term(n, fn[n], term_old);
             test_term(n, f, term_new);
             arma::mat sum_try = sum_test - term_old + term_new;
-            double cost_try = cost_of(sum_try);
-            if (cost_try < cost)
+            double mse_try = cost_of(sum_try), tail_try = tail + tail_part(f, n) - tail_part(fn[n], n);
+            if (mse_try + tail_try < cost)
             {
-                cost = cost_try, fn[n] = f, sum_test = sum_try;
+                mse = mse_try, tail = tail_try, cost = mse + tail, fn[n] = f, sum_test = sum_try;
+                if (use_tail)
+                    ends[n] = get_ends(f);
                 ++n_changed;
             }
         }
-        ase_list.push_back(cost);
-        converged = cost_start - cost < 1.0e-6 * cost_start;
+        ase_list.push_back(mse);
+        converged = cost_start - cost < (use_tail ? 1.0e-3 : 1.0e-6) * cost_start;
     }
 
     arma::Mat<dtype> spatial_freq(n_coeff, n_dim, arma::fill::none);
@@ -372,7 +450,7 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
 
 template arma::Mat<float> quadriga_lib::sos_generate(const arma::Col<float> &acf, const arma::Col<float> &dist, arma::uword n_coeff, arma::Col<float> *ase,
                                                      arma::Mat<float> *test_dir, arma::uword n_dim, bool uniform_smp, arma::uword n_dir, bool random_init,
-                                                     double spatial_freq_min, double spatial_freq_max, arma::sword seed);
+                                                     double spatial_freq_min, double spatial_freq_max, double tail_weight, arma::sword seed);
 template arma::Mat<double> quadriga_lib::sos_generate(const arma::Col<double> &acf, const arma::Col<double> &dist, arma::uword n_coeff, arma::Col<double> *ase,
                                                       arma::Mat<double> *test_dir, arma::uword n_dim, bool uniform_smp, arma::uword n_dir, bool random_init,
-                                                      double spatial_freq_min, double spatial_freq_max, arma::sword seed);
+                                                      double spatial_freq_min, double spatial_freq_max, double tail_weight, arma::sword seed);

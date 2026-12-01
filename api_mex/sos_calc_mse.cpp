@@ -58,7 +58,7 @@ Approximation error of the ACF of a set of sinusoids
   `n_dim = 3`; `[n_dir, 1]` with the azimuth for `n_dim = 2`; empty for `n_dim = 1`
 
 ## See also:
-- [[sos_generate]] (finds the frequencies; minimises the error returned here)
+- [[sos_generate]] (finds the frequencies; minimises the error returned here, in 1-D plus a tail term)
 - [[sos_acf_approx]], [[sos_acf_2d]] (the two grids that are compared)
 MD!*/
 

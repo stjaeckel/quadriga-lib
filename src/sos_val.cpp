@@ -251,7 +251,7 @@ arma::vec acf_own = arma::exp(-arma::square(dist_own / 5.0));
 
 // 256 sinusoids in 3-D, 300 test directions, wavelengths up to 20 decorrelation distances (100 m)
 arma::mat freq_own = quadriga_lib::sos_generate<double>(acf_own, dist_own, 256, nullptr, nullptr, 3, true, 300, true,
-                                                        0.01, 0.0, 1);
+                                                        0.01, 0.0, 0.1, 1);
 
 // Approximation error in dB, larger is better; about 35 dB for this example
 double mse = quadriga_lib::sos_calc_mse(freq_own, acf_own, dist_own);

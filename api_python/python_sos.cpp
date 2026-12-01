@@ -123,5 +123,6 @@ void quadriga_lib_sos(py::module_ &m)
           py::arg("random_init") = true,
           py::arg("spatial_freq_min") = 0.0,
           py::arg("spatial_freq_max") = NAN,
+          py::arg("tail_weight") = 0.1,
           py::arg("seed") = -1);
 }

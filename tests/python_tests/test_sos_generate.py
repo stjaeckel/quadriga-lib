@@ -34,7 +34,7 @@ class test_case(unittest.TestCase):
 
     def test_basic_call(self):
         out = quadriga_lib.sos.generate(self.acf, self.dist, 2, 1, uniform_smp=True, n_dir=10, random_init=True,
-                                        spatial_freq_min=0.0, spatial_freq_max=0.0, seed=3)
+                                        spatial_freq_min=0.0, spatial_freq_max=0.0, tail_weight=0.0, seed=3)  # periodic target: no tail term
         self.assertIsInstance(out, tuple)
         self.assertEqual(len(out), 3)
         spatial_freq, ase, test_dir = out
@@ -111,8 +111,14 @@ class test_case(unittest.TestCase):
         f10 = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, n_dir=7, seed=6)[0]
         self.assertGreater(np.max(np.abs(f10 - f4)), 1e-6)
 
+        # tail_weight: changes a 1-D result, default 0.1
+        f11 = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 1, seed=5)[0]
+        npt.assert_array_equal(quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 1, tail_weight=0.1, seed=5)[0], f11)
+        f12 = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 1, tail_weight=0.0, seed=5)[0]
+        self.assertGreater(np.max(np.abs(f12 - f11)), 1e-4)
+
     def test_array_layout_and_dtype(self):
-        ref = quadriga_lib.sos.generate(self.acf, self.dist, 2, 1, seed=3)
+        ref = quadriga_lib.sos.generate(self.acf, self.dist, 2, 1, tail_weight=0, seed=3)
         variants = [
             lambda a: np.repeat(a, 2)[::2],     # non-contiguous view
             lambda a: a.reshape(-1, 1),         # column
@@ -122,13 +128,13 @@ class test_case(unittest.TestCase):
             out = quadriga_lib.sos.generate(fn(self.acf), fn(self.dist), np.uint32(2), np.int32(1),
                                             uniform_smp=np.bool_(True),
                                             n_dir=np.int64(10), random_init=True, spatial_freq_min=0,
-                                            spatial_freq_max=0, seed=np.int32(3))
+                                            spatial_freq_max=0, tail_weight=np.float32(0), seed=np.int32(3))
             for a, b in zip(out, ref):
                 self.assertEqual(a.dtype, np.float64)
                 npt.assert_array_equal(a, b)
 
         # float32 target: the same two frequencies within the search step
-        spatial_freq = quadriga_lib.sos.generate(self.acf.astype(np.float32), self.dist.astype(np.float32), 2, 1, seed=3)[0]
+        spatial_freq = quadriga_lib.sos.generate(self.acf.astype(np.float32), self.dist.astype(np.float32), 2, 1, tail_weight=0, seed=3)[0]
         self.assertEqual(spatial_freq.dtype, np.float64)
         npt.assert_allclose(np.sort(np.abs(spatial_freq[:, 0])), [0.04, 0.13], atol=1e-5, rtol=0)
 
@@ -155,6 +161,10 @@ class test_case(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             quadriga_lib.sos.generate(self.acf, self.dist, 2, seed=-2)
         self.assertIn("seed", str(ctx.exception))
+
+        with self.assertRaises(ValueError) as ctx:
+            quadriga_lib.sos.generate(self.acf, self.dist, 2, 1, tail_weight=-1.0)
+        self.assertIn("tail_weight", str(ctx.exception))
 
         # Rejected by pybind11
         with self.assertRaises(TypeError):
