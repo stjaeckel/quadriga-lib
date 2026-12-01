@@ -714,11 +714,9 @@ qd_ant qd_generate(const std::string &line, const std::vector<std::string> &cols
     auto num = [&](int id) { return has(id) ? T.get_double(0, (size_t)ci[id]) : NAN; };
     auto vec = [&](int id) { return has(id) ? arma::vec(T.get_list(0, (size_t)ci[id])) : arma::vec(); };
     auto mat = [&](int id) { return has(id) ? T.get_matrix(0, (size_t)ci[id]) : arma::mat(); };
-    const arma::mat beams = mat(c_beams).t(); // One beam per ';'-part of the cell
     const arma::vec panel = vec(c_panel), pol = vec(c_pol), ports = vec(c_ports), locations = vec(c_locations);
     return quadriga_lib::generate_antenna<double>(type, num(c_res), freq, vec(c_element), panel, vec(c_spacing), pol, ports,
-                                                  mat(c_steer), beams, vec(c_device_size), locations, qd_ant(),
-                                                  has(c_separate_beams) && num(c_separate_beams) != 0.0,
+                                                  mat(c_steer), vec(c_device_size), locations, qd_ant(),
                                                   has(c_apply_weights) && num(c_apply_weights) != 0.0);
 }
 
@@ -850,7 +848,7 @@ void qd_eval(qd_ant_state &S, std::vector<qd_ant> &gen, bool strict, const std::
         }
         const unsigned mask = antenna_type_mask(parse_antenna_line(S.args[x.entry][0], S.cols)[c_antenna - cf]);
         const bool colocated = qd_colocated(x.out);
-        if (nf == 0 && !colocated && (mask & (t_ula | t_3gpp | t_multibeam)) != 0)
+        if (nf == 0 && !colocated && (mask & (t_ula | t_3gpp)) != 0)
         {
             if (strict)
                 fail(x.entry, "the element spacing is given in wavelengths, but the layout has no frequency; set 'center_freq'.");
@@ -1256,11 +1254,11 @@ void quadriga_lib::set_antenna(
 - **`type`** — Antenna type of [[generate_antenna]], e.g. `3GPP`, `dipole`; a QDANT file, i.e. a name ending in `.qdant`
   (any case), absolute or relative to the current folder; or `none` (no antenna, for all bands, without `args`)
 - **`args`** *(optional)* — Arguments of [[generate_antenna]] by name, with the meaning given there: `res`,
-  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `beams`, `device_size`, `locations` as
-  numbers, vectors or matrices in the shapes given there (a `beams` vector is one beam; `steer`: one matrix for all
-  panels), `separate_beams` and `apply_weights` as 0 or 1; a name that the type does not use throws; `pattern` is not
-  available (an array built with it is set with the second form); `center_freq` here is the same as the argument. For
-  a QDANT file only `id`, the 1-based entry of the file (default 1)
+  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `device_size`, `locations` as numbers,
+  vectors or matrices in the shapes given there (`steer`: one matrix for all panels), `apply_weights` as
+  0 or 1; a name that the type does not use throws; `pattern` is not available (an array built with it is set with the
+  second form); `center_freq` here is the same as the argument. For a QDANT file only `id`, the 1-based entry of the
+  file (default 1)
 - **`array`** — Valid single-frequency array
 - **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
   for all picked nodes or one per node in the order of `i_node`; empty: 0
@@ -1289,7 +1287,7 @@ quadriga_lib::set_antenna(L, arma::uvec{2}, true, {0, 1});
   later
 - **Antenna lists**: after the call, equal descriptions share one entry, entries are numbered in order of first use (Tx
   nodes first), and entries that no node uses are removed, so `i_antenna` of other nodes can change
-- **Deferred evaluation**: an array spaced in wavelengths (`ula`, `3GPP`, `multibeam` with several element positions) in
+- **Deferred evaluation**: an array spaced in wavelengths (`ula`, `3GPP` with several element positions) in
   a layout without frequencies is generated only when a frequency is set; its nodes use the generic antenna meanwhile
 - **QDANT file**: stored as a normalised absolute path; [[layout_csv_write]] writes it relative to the CSV file. The
   array is used as stored, not rescaled to the frequency of a band. A missing or unreadable file throws
@@ -1392,10 +1390,8 @@ void quadriga_lib::set_antenna(quadriga_lib::layout &layout, const std::string &
                 fail("0 or 1");
             cell = v[0] == 1.0 ? "1" : "0";
             break;
-        case col_kind::matrix: // 'beams' [2 or 3, n_beams] is written with one beam per ';'-part; a vector is one beam
-            if (id == c_beams && (v.is_vec() ? v.n_elem : v.n_rows) != 2 && (v.is_vec() ? v.n_elem : v.n_rows) != 3)
-                fail("a matrix with 2 or 3 rows, or a vector of 2 or 3 values");
-            cell = cell_text(id == c_beams ? (v.is_vec() ? arma::mat(arma::vectorise(v)).t() : arma::mat(v.t())) : v);
+        case col_kind::matrix:
+            cell = cell_text(v);
             break;
         default: // Lists
             if (!v.is_vec())

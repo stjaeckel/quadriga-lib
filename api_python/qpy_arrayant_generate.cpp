@@ -12,8 +12,9 @@ SECTION!*/
 # generate_antenna
 Generate an antenna array of a given type
 
-- Creates every built-in antenna: single elements, uniform linear arrays, 3GPP TR 38.901 panel arrays, multibeam arrays,
-  and the handheld UT and CPE devices. `type` selects the antenna; the other inputs set its parameters
+- Creates every built-in antenna: single elements, uniform linear arrays, 3GPP TR 38.901 panel arrays, and the
+  handheld UT and CPE devices; [[generate_irs]] creates reflecting surfaces. `type` selects the antenna; the other
+  inputs set its parameters
 - The result holds one pattern per element, the element positions and the port weights. Ports stay separate from the
   elements unless `apply_weights` is set; [[apply_port_weights]] combines them later
 - Panel inputs use the TR notation: `P` polarizations, `M` rows, `N` columns, `Mg` and `Ng` panels, and `M_P`, `N_P`
@@ -39,10 +40,6 @@ ant = quadriga_lib.arrayant.generate_antenna( '3GPP', res, *, center_freq, eleme
 # Handheld UT and CPE
 ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, element, pol, device_size, \
     locations, pattern, strict )
-
-# Multi-beam panel array
-ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, element, panel, spacing, pol, \
-    beams, separate_beams, apply_weights )
 ```
 
 ## Inputs:
@@ -56,7 +53,6 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
    | `custom`                     | One element with given beamwidths, peak gain equal to its directivity      | `element`                                                                          |
    | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
    | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
-   | `multibeam`                  | Panel array with beams toward given directions                             | `element`, `panel`, `spacing`, `pol`, `beams`, `separate_beams`, `apply_weights`   |
    | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
    | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
 - **`res`** — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has `floor(360 / res)` azimuth
@@ -67,7 +63,6 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
   - `custom` `[az_3dB, el_3dB, floor_dB]`: half-power beamwidths in degrees (> 0, Inf: no taper); floor of the power
     pattern as a positive attenuation in dB below the peak (10: 10 dB below the peak; Inf: no floor); default
     `[90, 90, Inf]`
-  - `multibeam`: the same, default `[120, 120, Inf]`
   - `3GPP` `[phi_3dB, theta_3dB, SLA_V, A_max, G_max]` of TR 38.901 Table 7.3-1: beamwidths in degrees (> 0, Inf: no
     taper); SLA_V and A_max as positive attenuations in dB below the peak, as in the TR (>= 0, Inf: no limit); G_max in
     dBi (finite or NaN); default `[65, 65, 30, 30, 8]`; not together with `pattern`
@@ -91,8 +86,6 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
   one row): all panels get all beams; `(n_beams, 1..3, Mg·Ng)`: one slice per panel (order `mg`, `ng`). Omitted columns:
   0; NaN in a row disables the beam. A non-zero tilt needs `M_P < M`, a non-zero pan `N_P < N`; default: `None` (one
   beam `[0, 0, 0]`)
-- **`beams`** — `(2, n_beams)` or `(3, n_beams)`: azimuth in degrees; elevation in degrees; weight (linear; 2 rows: 1);
-  finite; a 1D input is one beam; default: `None` (`[[0], [0], [1]]`)
 - **`device_size`** — `[X, Y, Z]` in m (depth, width, height); `(n,)`; NaN or left off: the default; `3GPP-UT`
   `[0.15, 0.07, 0]` with X, Y > 0 and Z = 0, `3GPP-CPE` `[0, 0.2, 0.2]` with X = 0 and Y, Z >= 0; default: `None`
 - **`locations`** — TR location labels (`3GPP-UT` 1 to 8, `3GPP-CPE` 1 to 9), not array indices; any order, repeats
@@ -103,7 +96,6 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
   polarizations of `pol`, one with several elements is a polarization set used as given and needs `pol` `[1, 1]`; for
   `3GPP-UT`, a pattern on an irregular grid is first resampled to a regular one; default: `None` or an empty dict (the
   element of the type)
-- **`separate_beams`** — If `True`, one port per beam (weights ignored); default: `False`
 - **`apply_weights`** — If `True`, combine each port into one pattern at its sub-array center, without the ports of
   disabled beams; needs no memory for the element patterns; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `pattern`; `None`: the key `strict` of each dict
@@ -157,9 +149,6 @@ w = ant['port_weights'][:, 2*(1 + 3*1):][:, :2]   # both polarizations of beam 1
   $-45°$, element 0 first. Model-1 turns the element by $\zeta$ about its boresight (eq. 7.3-3). Model-2 keeps the power
   pattern $A' = \lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ and sets $F_\theta = \sqrt{A'} \cos\zeta$,
   $F_\phi = \sqrt{A'} \sin\zeta$ (eq. 7.3-4, 7.3-5)
-- **`multibeam`**: maximum-ratio-transmission weights for the directions in `beams`, exact for one beam and approximate
-  for several; only the ratios of the beam weights matter. One port per polarization, with `separate_beams` one per
-  polarization and beam
 - **`3GPP-UT`** (TR 38.901 clause 7.3): `P` elements at each entry of `locations` (Fig. 7.3-2), polarization fastest.
   Each element is rolled about its boresight by 90° (45° for two field patterns: `pol` 2 or a two-element `pattern`)
   and turned to the bearing $\operatorname{atan2}(y, x)$ of its location (Tables A.6-1, A.6-2). `pol` 1 and 2 with
@@ -170,6 +159,7 @@ w = ant['port_weights'][:, 2*(1 + 3*1):][:, :2]   # both polarizations of beam 1
   +x. TR 38.901 defines no CPE element; the default is the UE element of TR 38.803 Table 5.2.3.3-1
 
 ## See also:
+- [[generate_irs]] (reflecting surface with its codebook)
 - [[apply_port_weights]] (combines the ports into patterns)
 - [[rotate_pattern]] (turns an antenna)
 - [[calc_directivity]], [[calc_beamwidth]] (check the generated patterns)
@@ -185,11 +175,9 @@ py::dict generate_antenna(const std::string &type,
                           const py::handle &pol,
                           const py::handle &ports,
                           const py::handle &steer,
-                          const py::handle &beams,
                           const py::handle &device_size,
                           const py::handle &locations,
                           const py::handle &pattern,
-                          const py::handle &separate_beams,
                           const py::handle &apply_weights,
                           const py::handle &strict)
 {
@@ -199,7 +187,6 @@ py::dict generate_antenna(const std::string &type,
     const auto ports_a = qd_python_numpy2arma_Col<arma::uword>(ports, true, false, "ports");
     const auto pol_a = qd_python_numpy2arma_Col<arma::uword>(pol, true, false, "pol");
     const auto element_a = qd_python_numpy2arma_Col<double>(element, true);
-    const auto beams_a = qd_python_numpy2arma_Mat<double>(beams, true);
     const auto device_size_a = qd_python_numpy2arma_Col<double>(device_size, true);
     const auto locations_a = qd_python_numpy2arma_Col<arma::uword>(locations, true, false, "locations");
 
@@ -221,12 +208,123 @@ py::dict generate_antenna(const std::string &type,
             pattern_a = qd_python_dict2arrayant(pattern_d, "pattern", strict, true); // Validated by the C++ function
     }
 
-    const bool separate_beams_b = qd_python_flag(separate_beams, false, "separate_beams");
     const bool apply_weights_b = qd_python_flag(apply_weights, false, "apply_weights");
 
     const auto ant = quadriga_lib::generate_antenna<double>(type, res, center_freq, element_a, panel_a, spacing_a, pol_a, ports_a,
-                                                             steer_a, beams_a, device_size_a, locations_a, pattern_a,
-                                                             separate_beams_b, apply_weights_b);
+                                                             steer_a, device_size_a, locations_a, pattern_a, apply_weights_b);
+    return qd_python_arrayant2dict(ant);
+}
+
+/*!MD
+# generate_irs
+Generate a passive reflecting surface (IRS) with a codebook
+
+- Column i of the port weights is the codebook entry `i_irs=i` of [[channel.irs]]; it reflects between one Tx and
+  one Rx position or direction. An end with one position or direction uses it for all entries
+- Each end, Tx and Rx, is given in one of two ways, which can be mixed:
+  - `tx_pos`, `rx_pos`: position in global coordinates (spherical wave, also in the near field), with `irs_pos` and
+    `irs_orientation` as in [[channel.irs]]
+  - `steer_tx`, `steer_rx`: direction in the local frame of the IRS, broadside +x (plane wave)
+- The weights are reflection coefficients, not a feed network. With the gain $g$ in dB, element $k$ at the local position
+  $\mathbf{r}_k$ gets
+
+  $$w_k = 10^{g/20} \, e^{j(\varphi_{tx,k} + \varphi_{rx,k})}, \quad \varphi_k = \tfrac{2\pi}{\lambda} \left( \lvert \mathbf{p} - \mathbf{r}_k \rvert - \lvert \mathbf{p} \rvert \right) \;\text{or}\; \varphi_k = -\tfrac{2\pi}{\lambda} \, \mathbf{r}_k \cdot \mathbf{u}$$
+
+  for an end at the local position $\mathbf{p}$ or in the direction $\mathbf{u}$. This aligns the propagation phases of the
+  path pair at `center_freq`, but not sign changes of the polarization coupling across the surface (possible in the near
+  field); 0 dB is $\lvert w_k \rvert = 1$, no loss at the element
+
+## Usage:
+```
+irs = quadriga_lib.arrayant.generate_irs( *, res, center_freq, element, panel, spacing, pol, tx_pos, rx_pos, \
+    irs_pos, irs_orientation, gain, steer_tx, steer_rx )
+```
+
+## Inputs:
+- **`res`** — Pattern grid resolution in degrees, as in [[generate_antenna]]; NaN or <= 0: the default; default: 5
+- **`element`** — Element as for type `custom` of [[generate_antenna]]; default: `None` (`[120, 120, Inf]`);
+  the peak gain is limited by the cell area (Notes)
+- **`center_freq`**, **`panel`**, **`spacing`**, **`pol`** — As for type `3GPP` of [[generate_antenna]], but `d_V` and
+  `d_H` must be > 0
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m, finite; `(3, n_codebook)` or `(3,)`; for an NLOS path the bounce
+  next to the IRS (Notes); default: `None`
+- **`irs_pos`**, **`irs_orientation`** — IRS position in m and orientation, Euler angles (bank, tilt, heading) in rad;
+  finite; `(3,)`; required with `tx_pos` or `rx_pos`, otherwise not allowed; default: `None`
+- **`gain`** — Reflection gain in dB, -300 to 300, applied once per reflection; negative: loss; scalar or
+  `(n_codebook,)`; default: `None` (0)
+- **`steer_tx`**, **`steer_rx`** — Directions toward the Tx and the Rx instead of their positions, `[tilt, pan]` per row as
+  in `steer` of [[generate_antenna]] (azimuth `pan`, elevation `-tilt`, in degrees, -90 to 90); `(n_codebook, 2)` or
+  `(2,)`; one column: pan 0; default: `None`
+
+## Output:
+- **`irs`** — Arrayant dict (keys as in [[generate_antenna]]) with `P·M·N·Mg·Ng` elements and port weights
+  `(n_elements, n_codebook)`; the polarizations at a position have the same weight
+
+## Example:
+```
+import quadriga_lib as qd
+# 32 x 32 elements at 28 GHz, one Tx and two Rx positions, 1 dB reflection loss
+irs = qd.arrayant.generate_irs( center_freq=28e9, panel=[32, 32], tx_pos=[40, 10, 10],
+    rx_pos=[[12, 13], [-4, -3], [1.5, 1.5]], irs_pos=[10, -5, 3], irs_orientation=[0, 0, 0.6], gain=-1 )
+```
+
+## Notes:
+- **NLOS paths**: the wave seen by the IRS comes from the bounce next to it: pass the last-bounce position of segment 1
+  as `tx_pos` and the first-bounce position of segment 2 as `rx_pos`
+- **Use**: only as the IRS array of [[channel.irs]]. The weights do not split a port power, so a Tx or Rx antenna with
+  these weights has too much gain
+- **Element gain**: the peak gain is the directivity of the element, but at most that of its cell, $4\pi \, a_V a_H$
+  with the cell size `a_V` by `a_H` in wavelengths: `d_V` by `d_H`, or for overlapping or interleaved panels the
+  covered area divided by the number of element positions (duplicates count), the same for all elements. The default
+  element is capped up to about 0.53 by 0.53. With capped elements, the surface at 0 dB and normal incidence reflects
+  each polarization of its elements like a metal plate of the covered area; larger cells reflect less. Other angles
+  follow the element pattern: with the default element, the specular reflection stays within the projected area up to
+  about 60° and exceeds it towards grazing, with wide elements or a floor earlier. Mutual coupling is not modelled; a
+  positive `gain` is an active surface
+- **Grid**: the patterns are smooth, so 5° is enough; very large surfaces of wide elements can use 10°
+
+## See also:
+- [[channel.irs]] (channels over the IRS)
+- [[generate_antenna]] (Tx and Rx antennas)
+MD!*/
+
+py::dict generate_irs(double res,
+                      double center_freq,
+                      const py::handle &element,
+                      const py::handle &panel,
+                      const py::handle &spacing,
+                      const py::handle &pol,
+                      const py::handle &tx_pos,
+                      const py::handle &rx_pos,
+                      const py::handle &irs_pos,
+                      const py::handle &irs_orientation,
+                      const py::handle &gain,
+                      const py::handle &steer_tx,
+                      const py::handle &steer_rx)
+{
+    auto rows = [](const py::handle &steer) // A 1D input is one row
+    {
+        arma::mat out = qd_python_numpy2arma_Mat<double>(steer, false);
+        if (!steer.is_none())
+        {
+            const py::array arr = py::array::ensure(steer);
+            if (arr && arr.ndim() < 2)
+                arma::inplace_trans(out);
+        }
+        return out;
+    };
+    const auto element_a = qd_python_numpy2arma_Col<double>(element, true);
+    const auto panel_a = qd_python_numpy2arma_Col<arma::uword>(panel, true, false, "panel");
+    const auto spacing_a = qd_python_numpy2arma_Col<double>(spacing, true);
+    const auto pol_a = qd_python_numpy2arma_Col<arma::uword>(pol, true, false, "pol");
+    const auto tx_pos_a = qd_python_numpy2arma_Mat<double>(tx_pos, true);
+    const auto rx_pos_a = qd_python_numpy2arma_Mat<double>(rx_pos, true);
+    const auto irs_pos_a = qd_python_numpy2arma_Mat<double>(irs_pos, true);
+    const auto irs_orientation_a = qd_python_numpy2arma_Mat<double>(irs_orientation, true);
+    const auto gain_a = qd_python_numpy2arma_Col<double>(gain, true);
+
+    const auto ant = quadriga_lib::generate_irs<double>(res, center_freq, element_a, panel_a, spacing_a, pol_a, tx_pos_a, rx_pos_a,
+                                                         irs_pos_a, irs_orientation_a, gain_a, rows(steer_tx), rows(steer_rx));
     return qd_python_arrayant2dict(ant);
 }
 

@@ -321,25 +321,25 @@ TEST_CASE("layout_csv_read - antenna columns")
 TEST_CASE("layout_csv_read - antenna columns are checked against the type")
 {
     qd_layout_files dir("read_ant_check");
-    auto rx = [&](const std::string &row) { return qd_layout_throws([&] { read_text(dir, "", "name,x,y,z,antenna,element,panel,spacing,pol,ports,steer,beams,separate_beams,apply_weights,device_size,locations,res\nA,0,0,0," + row + "\n"); }); };
-    CHECK(rx("3gpp,\"65,65,30,30,8\",\"4,4,1,2\",\"0.5,0.5\",\"3,2\",\"2,2\",\"6,0;10,0\",,,1,,,2") == "");
-    CHECK(rx("3GPP-UT,\"125\",,,\"2\",,,,,,\"0.15,0.07,0\",\"1,7,3\",") == "");
-    CHECK(rx("multibeam,,\"2,2\",,,,,\"10,0,1;-10,5,1\",1,0,,,") == "");
-    CHECK(rx("custom,\"90,90,10\",,,,,,,,,,,") == "");
-    CHECK(has(rx("foo,,,,,,,,,,,,"), "line 2, column 'antenna' has an unknown antenna type ('foo')"));
-    CHECK(has(rx(",,\"4,4\",,,,,,,,,,"), "antenna type ('antenna') is empty"));
-    CHECK(has(rx("dipole,,\"4,4\",,,,,,,,,,"), "line 2, column 'panel' is not used by the antenna type 'dipole'"));
-    CHECK(has(rx("ula,\"65\",,,,,,,,,,,"), "column 'element' is not used by the antenna type 'ula'"));
-    CHECK(has(rx("3gpp,,,,,,,\"1,0\",,,,,"), "column 'beams' is not used by the antenna type '3gpp'"));
-    CHECK(rx("iso,,,,,,,,,,,,10") == "");
-    CHECK(rx("omni,,,,,,,,,,,,10") == ""); // Alias of iso
-    CHECK(has(rx("3gpp,,\"4,x\",,,,,,,,,,"), "line 2, column 'panel'"));
-    CHECK(has(rx("3gpp,,\"4,1.5\",,,,,,,,,,"), "column 'panel' must have non-negative integer entries"));
-    CHECK(has(rx("3gpp,,,,,,\"1,2;3\",,,,,,"), "line 2, column 'steer' has rows of different length"));
-    CHECK(has(rx("multibeam,,,,,,,,2,,,,"), "column 'separate_beams'"));
-    CHECK(has(rx("3gpp,,,,,,,,,,,,abc"), "column 'res' is not numeric"));
-    CHECK(has(rx("qdant,,,,,,,,,,,,"), "needs a 'qdant_file'"));
-    CHECK(has(rx("3gpp,\"1,,2\",,,,,,,,,,,"), "column 'element' has an empty entry"));
+    auto rx = [&](const std::string &row) { return qd_layout_throws([&] { read_text(dir, "", "name,x,y,z,antenna,element,panel,spacing,pol,ports,steer,apply_weights,device_size,locations,res\nA,0,0,0," + row + "\n"); }); };
+    CHECK(rx("3gpp,\"65,65,30,30,8\",\"4,4,1,2\",\"0.5,0.5\",\"3,2\",\"2,2\",\"6,0;10,0\",1,,,2") == "");
+    CHECK(rx("3GPP-UT,\"125\",,,\"2\",,,,\"0.15,0.07,0\",\"1,7,3\",") == "");
+    CHECK(rx("custom,\"90,90,10\",,,,,,,,,") == "");
+    CHECK(has(rx("foo,,,,,,,,,,"), "line 2, column 'antenna' has an unknown antenna type ('foo')"));
+    CHECK(has(rx(",,\"4,4\",,,,,,,,"), "antenna type ('antenna') is empty"));
+    CHECK(has(rx("dipole,,\"4,4\",,,,,,,,"), "line 2, column 'panel' is not used by the antenna type 'dipole'"));
+    CHECK(has(rx("ula,\"65\",,,,,,,,,"), "column 'element' is not used by the antenna type 'ula'"));
+    CHECK(has(rx("custom,,,,,,\"1,0\",,,,"), "column 'steer' is not used by the antenna type 'custom'"));
+    CHECK(rx("iso,,,,,,,,,,10") == "");
+    CHECK(rx("omni,,,,,,,,,,10") == ""); // Alias of iso
+    CHECK(has(rx("3gpp,,\"4,x\",,,,,,,,"), "line 2, column 'panel'"));
+    CHECK(has(rx("3gpp,,\"4,1.5\",,,,,,,,"), "column 'panel' must have non-negative integer entries"));
+    CHECK(has(rx("3gpp,,,,,,\"1,2;3\",,,,"), "line 2, column 'steer' has rows of different length"));
+    CHECK(has(rx("3gpp,,,,,,,2,,,"), "column 'apply_weights'"));
+    CHECK(has(rx("irs,,,,,,,,,,"), "has an unknown antenna type ('irs')"));
+    CHECK(has(rx("3gpp,,,,,,,,,,abc"), "column 'res' is not numeric"));
+    CHECK(has(rx("qdant,,,,,,,,,,"), "needs a 'qdant_file'"));
+    CHECK(has(rx("3gpp,\"1,,2\",,,,,,,,,"), "column 'element' has an empty entry"));
 }
 
 TEST_CASE("layout_csv_read - QDANT files are named relative to the CSV file")

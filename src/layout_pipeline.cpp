@@ -1271,7 +1271,7 @@ const quadriga_lib::arrayant<double> *qd_array(const quadriga_lib::layout &L, co
     {
         const auto &lines = L.antenna_args[a - 1];
         const std::string &line = lines.size() == 1 ? lines[0] : lines[k];
-        const unsigned spaced = qd_layout::t_ula | qd_layout::t_3gpp | qd_layout::t_multibeam;
+        const unsigned spaced = qd_layout::t_ula | qd_layout::t_3gpp;
         if (!line.empty() &&
             (qd_layout::antenna_type_mask(qd_layout::parse_antenna_line(line, L.antenna_cols)[qd_layout::c_antenna - qd_layout::c_center_freq]) & spaced))
             throw std::invalid_argument(std::string(side) + " node '" + N.name[i] + "' (sector " + std::to_string(N.sector[i]) +

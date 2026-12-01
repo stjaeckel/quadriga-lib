@@ -10,19 +10,6 @@
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_arrayant.hpp"
 
-// Cartesian unit vectors from azimuth and elevation angles [N], interleaved output [3, N]
-template <typename dtype>
-static inline void qd_geo2cart_interleaved(size_t N, dtype *cart_3xN, const dtype *az, const dtype *el)
-{
-    for (size_t i = 0; i < N; ++i)
-    {
-        const double ca = std::cos((double)az[i]), sa = std::sin((double)az[i]);
-        const double ce = std::cos((double)el[i]), se = std::sin((double)el[i]);
-        dtype *C = &cart_3xN[3 * i];
-        C[0] = dtype(ce * ca), C[1] = dtype(ce * sa), C[2] = dtype(se);
-    }
-}
-
 // Throws unless the center frequency is positive and finite
 static void qd_check_center_freq(double center_freq)
 {
@@ -32,7 +19,7 @@ static void qd_check_center_freq(double center_freq)
 
 // Resolved panel tuples of the TR 38.901 panel array: the fill rules of 'panel', 'spacing', 'ports', 'pol' and 'steer'
 // in one place (see generate_antenna); 'beams' [n_beams, 3, 1 or Mg Ng] holds the components u_y, u_z of the beam direction
-// and the magnitude of the sub-array weights, 0 for a disabled beam
+// and the magnitude of the sub-array weights, 0 for a disabled beam; without beams, the panel array has no ports
 struct qd_panel_par
 {
     arma::uword M = 1, N = 1, Mg = 1, Ng = 1, MP = 1, NP = 1;
@@ -608,197 +595,6 @@ static void qd_custom_element_fill(const arma::vec &element, double bw_default, 
         throw std::invalid_argument("Input 'element' (floor_dB) must be > 0, the attenuation of the floor in dB below the peak (Inf: no floor).");
 }
 
-// Multibeam panel array: custom-shape element and maximum-ratio-transmission weights for the directions in beams
-template <typename dtype>
-static quadriga_lib::arrayant<dtype> qd_generate_arrayant_multibeam(const arma::uvec &panel, double center_freq, const arma::vec &spacing,
-                                                                    const arma::uvec &pol, const arma::vec &element, const arma::mat &beams,
-                                                                    double res_in, bool separate_beams, bool apply_weights)
-{
-    qd_check_center_freq(center_freq);
-    const double res = qd_arrayant_grid_resolution(res_in, 1.0, "res");
-    const qd_panel_par q = qd_panel_fill(panel, spacing, {}, pol, {});
-    double az_3dB, el_3dB, rear_gain_lin;
-    qd_custom_element_fill(element, 120.0, az_3dB, el_3dB, rear_gain_lin);
-
-    if (!beams.is_empty() && beams.n_rows != 2 && beams.n_rows != 3)
-        throw std::invalid_argument("Input 'beams' must have 2 or 3 rows.");
-    if (!beams.is_finite())
-        throw std::invalid_argument("Input 'beams' must be finite.");
-    const arma::uword n_beams = beams.is_empty() ? 1 : beams.n_cols;
-    arma::Col<dtype> az(n_beams, arma::fill::zeros), el(n_beams, arma::fill::zeros), weight(n_beams, arma::fill::ones);
-    for (arma::uword i = 0; i < beams.n_cols; ++i) // Degree to rad
-    {
-        az[i] = dtype(beams(0, i) * arma::datum::pi / 180.0), el[i] = dtype(beams(1, i) * arma::datum::pi / 180.0);
-        weight[i] = beams.n_rows == 3 ? dtype(beams(2, i)) : dtype(1.0);
-    }
-
-    const dtype zero = dtype(0.0);
-    const dtype dist = dtype(5000.0 * qd_speed_of_light / center_freq); // Normalized distance = 5000 wavelengths
-    arma::Mat<dtype> cart(3, n_beams, arma::fill::none);
-    qd_geo2cart_interleaved<dtype>(n_beams, cart.memptr(), az.memptr(), el.memptr());
-
-    auto pattern = qd_generate_arrayant_custom<dtype>(az_3dB, el_3dB, rear_gain_lin, res);
-
-    // Vertically polarized array with one port per element for the MRT weights
-    qd_panel_par q1 = q;
-    q1.pol = 1, q1.model = 1;
-    quadriga_lib::arrayant<dtype> ant = qd_arrayant_panel(pattern, center_freq, q1, false);
-
-    arma::uword n_elements = ant.n_elements();
-    const arma::Mat<std::complex<dtype>> cpl_eye = ant.port_weights;
-
-    auto probe = qd_generate_arrayant_iso<dtype>(30.0);
-
-    // Phase shifters
-    arma::Mat<std::complex<dtype>> cpl;
-
-    // Get MRT weights
-    const arma::Col<dtype> path_gain = {1.0};
-    const arma::Col<dtype> path_length = {1000.0};
-    const arma::Col<dtype> path_angle = {0.0};
-    const arma::Col<dtype> zero_3(3, arma::fill::zeros); // TX position and orientations
-    arma::Mat<dtype> path_pol = {1.0, zero, zero, zero, zero, zero, -1.0, zero};
-    path_pol = path_pol.t();
-
-    arma::Cube<std::complex<dtype>> coeff(1, n_elements, n_beams);
-
-    // Variables for the optimization loop
-    arma::Col<dtype> gain(n_beams);
-    arma::Mat<dtype> search_direction(2, n_beams, arma::fill::value((dtype)0.05)); // Step size in rad
-    arma::Mat<dtype> angles(2, n_beams);
-    for (arma::uword i_beam = 0; i_beam < n_beams; ++i_beam)
-        angles(0, i_beam) = az[i_beam], angles(1, i_beam) = el[i_beam];
-
-    // Beam pointing optimization loop
-    arma::uword lp_max = separate_beams ? 7 : 25;
-    for (arma::uword lp = 0; lp < lp_max; ++lp)
-    {
-        // Set the angles for testing
-        arma::Mat<dtype> test_angles = angles;
-        if (lp % 2 == 1) // Test azimuth
-            for (arma::uword i_beam = 0; i_beam < n_beams; ++i_beam)
-                test_angles(0, i_beam) += search_direction(0, i_beam);
-        else if (lp != 0) // Test elevation
-            for (arma::uword i_beam = 0; i_beam < n_beams; ++i_beam)
-                test_angles(1, i_beam) += search_direction(1, i_beam);
-
-        // Calculate the coefficients for each beam
-        ant.port_weights = cpl_eye;
-        for (arma::uword i_beam = 0; i_beam < n_beams; ++i_beam)
-        {
-            arma::Col<dtype> aod = {test_angles(0, i_beam)};
-            arma::Col<dtype> eod = {test_angles(1, i_beam)};
-
-            arma::Cube<std::complex<dtype>> coeff_tmp;
-            arma::Cube<dtype> delay_tmp;
-
-            // Receiver positions
-            dtype R[3];
-            qd_geo2cart_interleaved<dtype>(1, R, aod.memptr(), eod.memptr());
-            qd_multiply_scalar(dist, R, 3);
-
-            const arma::Col<dtype> r_pos = {R[0], R[1], R[2]};
-            quadriga_lib::get_channels_planar(ant, probe, zero_3, zero_3, r_pos, zero_3, aod, eod,
-                                              path_angle, path_angle, path_gain, path_length, path_pol,
-                                              coeff_tmp, delay_tmp, center_freq);
-
-            for (arma::uword i_elem = 0; i_elem < n_elements; ++i_elem)
-                coeff(0, i_elem, i_beam) = coeff_tmp[i_elem] * weight[i_beam];
-        }
-
-        // Calculate phase shifts
-        if (separate_beams)
-        {
-            ant.port_weights.set_size(n_elements, n_beams);
-            for (arma::uword i_beam = 0; i_beam < n_beams; ++i_beam)
-                for (arma::uword i_elem = 0; i_elem < n_elements; ++i_elem)
-                {
-                    std::complex<dtype> w = coeff(0, i_elem, i_beam);
-
-                    dtype mag = std::abs(w);
-                    if (mag > std::numeric_limits<dtype>::epsilon() * dtype(1e3))
-                        w /= mag;
-                    else
-                        w = std::complex<dtype>(dtype(1.0), dtype(0.0));
-
-                    ant.port_weights(i_elem, i_beam) = std::conj(w);
-                }
-        }
-        else // Combine the coefficients into a single beam
-        {
-            ant.port_weights.set_size(n_elements, 1);
-            for (arma::uword i_elem = 0; i_elem < n_elements; ++i_elem)
-            {
-                std::complex<double> w(0.0, 0.0); // Sum over the beams in double precision
-                for (arma::uword i_beam = 0; i_beam < n_beams; ++i_beam)
-                    w += std::complex<double>(coeff(0, i_elem, i_beam));
-
-                const double mag = std::abs(w);
-                if (mag > double(std::numeric_limits<dtype>::epsilon()) * 1e3)
-                    w /= mag;
-                else
-                    w = std::complex<double>(1.0, 0.0);
-
-                ant.port_weights[i_elem] = std::complex<dtype>(std::conj(w)); // Use conjugate
-            }
-        }
-
-        // Calculate gain per beam
-        for (arma::uword i_beam = 0; i_beam < n_beams; ++i_beam)
-        {
-            arma::Col<dtype> aod = {az[i_beam]};
-            arma::Col<dtype> eod = {el[i_beam]};
-            arma::Cube<std::complex<dtype>> coeff_tmp;
-            arma::Cube<dtype> delay_tmp;
-
-            dtype Rx = cart.at(0, i_beam) * dist;
-            dtype Ry = cart.at(1, i_beam) * dist;
-            dtype Rz = cart.at(2, i_beam) * dist;
-
-            const arma::Col<dtype> r_pos = {Rx, Ry, Rz};
-            quadriga_lib::get_channels_planar(ant, probe, zero_3, zero_3, r_pos, zero_3, aod, eod,
-                                              path_angle, path_angle, path_gain, path_length, path_pol,
-                                              coeff_tmp, delay_tmp, center_freq);
-
-            dtype gain_new = std::norm(coeff_tmp[separate_beams ? i_beam : 0]);
-
-            // Update search direction for next iteration. The first iteration tests the start angles and is always
-            // stored, also when the gain is 0 (e.g. a beam towards a pole, where the element pattern is 0).
-            if (gain_new > gain[i_beam] || lp == 0) // Update gain and angles, keep search direction
-            {
-                gain[i_beam] = gain_new;
-                angles(0, i_beam) = test_angles(0, i_beam);
-                angles(1, i_beam) = test_angles(1, i_beam);
-                cpl = ant.port_weights;
-            }
-            else // Discard new angles, change search direction and step size
-            {
-                if (lp % 2 == 1) // azimuth
-                    search_direction(0, i_beam) *= (dtype)-0.382;
-                else // elevation
-                    search_direction(1, i_beam) *= (dtype)-0.382;
-            }
-        }
-    }
-
-    // Polarized array: the weights of a beam apply to every polarization; ports with the polarization fastest
-    qd_apply_polarization(pattern, q.pol, q.model);
-    const arma::uword P = pattern.n_elements(), n_out = cpl.n_cols;
-    ant = qd_arrayant_panel(pattern, center_freq, q, false);
-    ant.port_weights.zeros(P * n_elements, P * n_out);
-    for (arma::uword o = 0; o < n_out; ++o)
-        for (arma::uword i = 0; i < n_elements; ++i)
-            for (arma::uword p = 0; p < P; ++p)
-                ant.port_weights(p + P * i, p + P * o) = cpl(i, o);
-    ant.name = "multibeam";
-    qd_arrayant_mark_valid(ant);
-
-    if (apply_weights)
-        ant = quadriga_lib::apply_port_weights(ant);
-
-    return ant;
-}
-
 /*!SECTION
 Antennas, transducers and patterns
 SECTION!*/
@@ -807,8 +603,9 @@ SECTION!*/
 # generate_antenna
 Generate an antenna array of a given type
 
-- Creates every built-in antenna: single elements, uniform linear arrays, 3GPP TR 38.901 panel arrays, multibeam
-  arrays, and the handheld UT and CPE devices. `type` selects the antenna; the other inputs set its parameters
+- Creates every built-in antenna: single elements, uniform linear arrays, 3GPP TR 38.901 panel arrays, and the
+  handheld UT and CPE devices; [[generate_irs]] creates reflecting surfaces. `type` selects the antenna; the other
+  inputs set its parameters
 - The result is an [[arrayant]] with one pattern per element, the element positions and the port weights. Ports stay
   separate from the elements unless `apply_weights` is set; [[apply_port_weights]] combines them later
 - Panel inputs use the TR notation: `P` polarizations, `M` rows, `N` columns, `Mg` and `Ng` panels, and `M_P`, `N_P`
@@ -829,11 +626,9 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
     const uint_list &pol = {},
     const uint_list &ports = {},
     const double_cube &steer = {},
-    const arma::mat &beams = {},
     const double_list &device_size = {},
     const uint_list &locations = {},
     const quadriga_lib::arrayant<dtype> &pattern = quadriga_lib::arrayant<dtype>(),
-    bool separate_beams = false,
     bool apply_weights = false);
 ```
 
@@ -848,7 +643,6 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
    | `custom`                     | One element with given beamwidths, peak gain equal to its directivity      | `element`                                                                          |
    | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
    | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
-   | `multibeam`                  | Panel array with beams toward given directions                             | `element`, `panel`, `spacing`, `pol`, `beams`, `separate_beams`, `apply_weights`   |
    | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
    | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
 - **`res`** *(optional)* — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has
@@ -859,7 +653,6 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   - `custom` `[az_3dB, el_3dB, floor_dB]`: half-power beamwidths in degrees (> 0, Inf: no taper); floor of the power
     pattern as a positive attenuation in dB below the peak (10: 10 dB below the peak; Inf: no floor); default
     `[90, 90, Inf]`
-  - `multibeam`: the same, default `[120, 120, Inf]`
   - `3GPP` `[phi_3dB, theta_3dB, SLA_V, A_max, G_max]` of TR 38.901 Table 7.3-1: beamwidths in degrees (> 0, Inf: no
     taper); SLA_V and A_max as positive attenuations in dB below the peak, as in the TR (>= 0, Inf: no limit); G_max in
     dBi (finite or NaN); default `[65, 65, 30, 30, 8]`; not together with `pattern`
@@ -882,8 +675,6 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   `-tilt` in degrees, -90 to 90; gain in dB, -300 to 300, scales the port weights (0: unit power). `[n_beams, 1..3]`:
   all panels get all beams; `[n_beams, 1..3, Mg·Ng]`: one slice per panel (order `mg`, `ng`). Omitted columns: 0; NaN
   in a row disables the beam; default: one beam `[0, 0, 0]`. A non-zero tilt needs `M_P < M`, a non-zero pan `N_P < N`
-- **`beams`** *(optional)* — `[2, n_beams]` or `[3, n_beams]`: azimuth in degrees; elevation in degrees; weight (linear;
-  2 rows: 1); finite; default `[0; 0; 1]`
 - **`device_size`** *(optional)* — `[X, Y, Z]` in m (depth, width, height); NaN or left off: the default; `3GPP-UT`
   `[0.15, 0.07, 0]` with X, Y > 0 and Z = 0, `3GPP-CPE` `[0, 0.2, 0.2]` with X = 0 and Y, Z >= 0
 - **`locations`** *(optional)* — TR location labels (`3GPP-UT` 1 to 8, `3GPP-CPE` 1 to 9), not 0-based indices; any
@@ -893,7 +684,6 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   weights and `center_freq` are not used, the generator sets them; a one-element pattern gets the polarizations of
   `pol`, one with several elements is a polarization set used as given and needs `pol` [1, 1]; empty (no elements): the
   element of the type; for `3GPP-UT`, a `pattern` on an irregular grid is first resampled to a regular one
-- **`separate_beams`** *(optional)* — If `true`, one port per beam (weights ignored)
 - **`apply_weights`** *(optional)* — If `true`, combine each port into one pattern at its sub-array center, without the
   ports of disabled beams; needs no memory for the element patterns
 
@@ -911,8 +701,12 @@ auto beam = quadriga_lib::generate_antenna("custom", 1.0, NAN, {30.0, 20.0});
 // and panel, 12 degree electrical downtilt
 auto bs = quadriga_lib::generate_antenna("3GPP", 1.0, 6.0e9, {}, {4, 4, 1, 2}, {0.5, 0.5, 2.5, 2.5}, {3, 2}, {1, 1}, {12.0, 0.0});
 
+// FR2 panel with 8 beams per polarization and one stored pattern per port
+arma::mat beams = {{0, -45}, {0, -15}, {0, 15}, {0, 45}, {15, -45}, {15, -15}, {15, 15}, {15, 45}};
+auto fr2 = quadriga_lib::generate_antenna("3GPP", 1.0, 28.0e9, {}, {16, 16}, {}, {3, 2}, {1, 1}, beams, {}, {}, {}, true);
+
 // Handheld UT at the locations (1, 7, 3, 5) of Table 7.8-2A, Config B
-auto ut = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {}, {1, 7, 3, 5});
+auto ut = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {1, 7, 3, 5});
 ```
 
 ## Notes:
@@ -937,9 +731,6 @@ auto ut = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, 
   $-45°$, element 0 first. Model-1 turns the element by $\zeta$ about its boresight (eq. 7.3-3). Model-2 keeps the power
   pattern $A' = \lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ and sets $F_\theta = \sqrt{A'} \cos\zeta$,
   $F_\phi = \sqrt{A'} \sin\zeta$ (eq. 7.3-4, 7.3-5)
-- **`multibeam`**: maximum-ratio-transmission weights for the directions in `beams`, exact for one beam and approximate
-  for several; only the ratios of the beam weights matter. One port per polarization, with `separate_beams` one per
-  polarization and beam
 - **`3GPP-UT`** (TR 38.901 clause 7.3): `P` elements at each entry of `locations` (Fig. 7.3-2), polarization fastest.
   Each element is rolled about its boresight by 90° (45° for two field patterns: `pol` 2 or a two-element `pattern`)
   and turned to the bearing $\operatorname{atan2}(y, x)$ of its location (Tables A.6-1, A.6-2). `pol` 1 and 2 with
@@ -951,6 +742,7 @@ auto ut = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, 
 
 ## See also:
 - [[arrayant]] (the returned data structure)
+- [[generate_irs]] (reflecting surface with its codebook)
 - [[apply_port_weights]] (combines the ports into patterns)
 - [[rotate_pattern]] (turns an antenna)
 - [[calc_directivity]], [[calc_beamwidth]] (check the generated patterns)
@@ -961,8 +753,8 @@ template <typename dtype>
 quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &type, double res, double center_freq,
                                                              const double_list &element_in, const uint_list &panel_in, const double_list &spacing_in,
                                                              const uint_list &pol_in, const uint_list &ports_in, const double_cube &steer_in,
-                                                             const arma::mat &beams, const double_list &device_size_in, const uint_list &locations_in, const arrayant<dtype> &pattern,
-                                                             bool separate_beams, bool apply_weights)
+                                                             const double_list &device_size_in, const uint_list &locations_in, const arrayant<dtype> &pattern,
+                                                             bool apply_weights)
 {
     const arma::vec &element = element_in.vec();
     const arma::vec &spacing = spacing_in.vec();
@@ -974,12 +766,10 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
     const arma::cube &steer = steer_in.cube();
     
     // Inputs per type, as bit masks over the optional inputs below
-    const char *name[12] = {"panel", "spacing", "ports", "pol", "steer", "element", "pattern", "beams", "separate_beams", "apply_weights",
-                            "device_size", "locations"};
-    const bool given[12] = {!panel.is_empty(), !spacing.is_empty(), !ports.is_empty(), !pol.is_empty(), !steer.is_empty(),
-                            !element.is_empty(), pattern.n_elements() != 0, !beams.is_empty(), separate_beams, apply_weights,
-                            !device_size.is_empty(), !locations.is_empty()};
-    const unsigned ula = 0x5F, tgpp = 0x7F | 0x200, multibeam = 0x3AB, device = 0x8 | 0x20 | 0x40 | 0x400 | 0x800;
+    const char *name[10] = {"panel", "spacing", "ports", "pol", "steer", "element", "pattern", "apply_weights", "device_size", "locations"};
+    const bool given[10] = {!panel.is_empty(), !spacing.is_empty(), !ports.is_empty(), !pol.is_empty(), !steer.is_empty(),
+                            !element.is_empty(), pattern.n_elements() != 0, apply_weights, !device_size.is_empty(), !locations.is_empty()};
+    const unsigned ula = 0xDF, tgpp = 0xFF, device = 0x8 | 0x20 | 0x40 | 0x100 | 0x200;
     const bool handheld = type == "3GPP-UT" || type == "3gpp-ut", cpe = type == "3GPP-CPE" || type == "3gpp-cpe";
     unsigned uses;
     const bool iso = type == "iso" || type == "omni";
@@ -988,16 +778,14 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
     else if (type == "custom")
         uses = 0x20;
     else if (type == "ula")
-        uses = ula | 0x200;
+        uses = ula;
     else if (type == "3GPP" || type == "3gpp")
         uses = tgpp;
-    else if (type == "multibeam")
-        uses = multibeam;
     else if (handheld || cpe)
         uses = device;
     else
         throw std::invalid_argument("Input 'type' has an unsupported value '" + type + "'.");
-    for (unsigned i = 0; i < 12; ++i)
+    for (unsigned i = 0; i < 10; ++i)
         if (given[i] && !(uses & (1u << i)))
             throw std::invalid_argument(std::string("Input '") + name[i] + "' is not used by type '" + type + "'.");
 
@@ -1027,8 +815,6 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
         ant = qd_generate_panel_array<dtype>(false, panel, center_freq, spacing, ports, pol, steer, {}, pattern, res, apply_weights);
         ant.name = "ula";
     }
-    else if (type == "multibeam")
-        ant = qd_generate_arrayant_multibeam<dtype>(panel, center_freq, spacing, pol, element, beams, res, separate_beams, apply_weights);
     else if (handheld || cpe)
         ant = qd_generate_device_array<dtype>(handheld, element, pol, pattern, device_size, locations, res);
     else
@@ -1041,11 +827,228 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
 template quadriga_lib::arrayant<float> quadriga_lib::generate_antenna(const std::string &type, double res, double center_freq,
                                                                       const double_list &element, const uint_list &panel, const double_list &spacing,
                                                                       const uint_list &pol, const uint_list &ports, const double_cube &steer,
-                                                                      const arma::mat &beams, const double_list &device_size, const uint_list &locations, const arrayant<float> &pattern,
-                                                                      bool separate_beams, bool apply_weights);
+                                                                      const double_list &device_size, const uint_list &locations, const arrayant<float> &pattern,
+                                                                      bool apply_weights);
 
 template quadriga_lib::arrayant<double> quadriga_lib::generate_antenna(const std::string &type, double res, double center_freq,
                                                                        const double_list &element, const uint_list &panel, const double_list &spacing,
                                                                        const uint_list &pol, const uint_list &ports, const double_cube &steer,
-                                                                       const arma::mat &beams, const double_list &device_size, const uint_list &locations, const arrayant<double> &pattern,
-                                                                       bool separate_beams, bool apply_weights);
+                                                                       const double_list &device_size, const uint_list &locations, const arrayant<double> &pattern,
+                                                                       bool apply_weights);
+
+/*!MD
+# generate_irs
+Generate a passive reflecting surface (IRS) with a codebook
+
+- Column i of the port weights is the codebook entry `i_irs = i` of [[get_channels_irs]]; it reflects between one Tx and
+  one Rx position or direction. An end with one position or direction uses it for all entries
+- Each end, Tx and Rx, is given in one of two ways, which can be mixed:
+  - `tx_pos`, `rx_pos`: position in global coordinates (spherical wave, also in the near field), with `irs_pos` and
+    `irs_orientation` as in [[get_channels_irs]]
+  - `steer_tx`, `steer_rx`: direction in the local frame of the IRS, broadside +x (plane wave)
+- The weights are reflection coefficients, not a feed network. With the gain $g$ in dB, element $k$ at the local position
+  $\mathbf{r}_k$ gets
+
+  $$w_k = 10^{g/20} \, e^{j(\varphi_{tx,k} + \varphi_{rx,k})}, \quad \varphi_k = \tfrac{2\pi}{\lambda} \left( \lvert \mathbf{p} - \mathbf{r}_k \rvert - \lvert \mathbf{p} \rvert \right) \;\text{or}\; \varphi_k = -\tfrac{2\pi}{\lambda} \, \mathbf{r}_k \cdot \mathbf{u}$$
+
+  for an end at the local position $\mathbf{p}$ or in the direction $\mathbf{u}$. This aligns the propagation phases of the
+  path pair at `center_freq`, but not sign changes of the polarization coupling across the surface (possible in the near
+  field); 0 dB is $\lvert w_k \rvert = 1$, no loss at the element
+
+## Declaration:
+```
+quadriga_lib::arrayant<dtype> quadriga_lib::generate_irs(
+    double res = 5.0,
+    double center_freq = 299792458.0,
+    const double_list &element = {},
+    const uint_list &panel = {},
+    const double_list &spacing = {},
+    const uint_list &pol = {},
+    const arma::mat &tx_pos = {},
+    const arma::mat &rx_pos = {},
+    const arma::mat &irs_pos = {},
+    const arma::mat &irs_orientation = {},
+    const double_list &gain = {},
+    const arma::mat &steer_tx = {},
+    const arma::mat &steer_rx = {});
+```
+
+## Inputs:
+- **`res`** *(optional)* — Pattern grid resolution in degrees, as in [[generate_antenna]]; NaN or <= 0: 5
+- **`element`** *(optional)* — Element as for type `custom` of [[generate_antenna]]; default `[120, 120, Inf]`;
+  the peak gain is limited by the cell area (Notes)
+- **`center_freq`**, **`panel`**, **`spacing`**, **`pol`** *(optional)* — As for type `3GPP` of [[generate_antenna]], but
+  `d_V` and `d_H` must be > 0
+- **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx positions in m, finite; `[3, n_codebook]`, `[3, 1]` or `[1, 3]`; for an
+  NLOS path the bounce next to the IRS (Notes)
+- **`irs_pos`**, **`irs_orientation`** *(optional)* — IRS position in m and orientation, Euler angles (bank, tilt, heading)
+  in rad; finite; `[3, 1]` or `[1, 3]`; required with `tx_pos` or `rx_pos`, otherwise not allowed
+- **`gain`** *(optional)* — Reflection gain in dB, -300 to 300, applied once per reflection; negative: loss; one value or
+  `[n_codebook]`; empty: 0
+- **`steer_tx`**, **`steer_rx`** *(optional)* — Directions toward the Tx and the Rx instead of their positions,
+  `[tilt, pan]` per row as in `steer` of [[generate_antenna]] (azimuth `pan`, elevation `-tilt`, in degrees, -90 to 90);
+  `[n_codebook, 2]` or `[1, 2]`; one column: pan 0
+
+## Returns:
+- `quadriga_lib::arrayant<dtype>` — IRS array with `P·M·N·Mg·Ng` elements and port weights `[n_elements, n_codebook]`; the
+  polarizations at a position have the same weight
+
+## Example:
+```
+// 32 x 32 elements at 28 GHz, one Tx and two Rx positions, 1 dB reflection loss
+arma::mat rx_pos = {{12.0, 13.0}, {-4.0, -3.0}, {1.5, 1.5}};
+auto irs = quadriga_lib::generate_irs(5.0, 28.0e9, {}, {32, 32}, {}, {}, {40.0, 10.0, 10.0}, rx_pos,
+                                      {10.0, -5.0, 3.0}, {0.0, 0.0, 0.6}, -1.0);
+```
+
+## Notes:
+- **NLOS paths**: the wave seen by the IRS comes from the bounce next to it: pass the last-bounce position of segment 1
+  as `tx_pos` and the first-bounce position of segment 2 as `rx_pos`
+- **Use**: only as the IRS array of [[get_channels_irs]]. The weights do not split a port power, so a Tx or Rx antenna
+  with these weights has too much gain
+- **Element gain**: the peak gain is the directivity of the element, but at most that of its cell, $4\pi \, a_V a_H$
+  with the cell size `a_V` by `a_H` in wavelengths: `d_V` by `d_H`, or for overlapping or interleaved panels the
+  covered area divided by the number of element positions (duplicates count), the same for all elements. The default
+  element is capped up to about 0.53 by 0.53. With capped elements, the surface at 0 dB and normal incidence reflects
+  each polarization of its elements like a metal plate of the covered area; larger cells reflect less. Other angles
+  follow the element pattern: with the default element, the specular reflection stays within the projected area up to
+  about 60° and exceeds it towards grazing, with wide elements or a floor earlier. Mutual coupling is not modelled; a
+  positive `gain` is an active surface
+- **Grid**: the patterns are smooth, so 5° is enough; very large surfaces of wide elements can use 10°
+
+## See also:
+- [[get_channels_irs]] (channels over the IRS)
+- [[generate_antenna]] (Tx and Rx antennas)
+MD!*/
+
+// One end of an IRS codebook, 'name' is "tx" or "rx": checks its inputs and returns the positions in the local frame of the
+// IRS or, with plane = true, the unit vectors of the directions, [3, n]
+static arma::mat qd_irs_end(const arma::mat &pos, const arma::mat &steer, const double *p_irs, const double *o_irs,
+                            const std::string &name, bool &plane)
+{
+    if (pos.is_empty() == steer.is_empty())
+        throw std::invalid_argument("Exactly one of the inputs '" + name + "_pos' and 'steer_" + name + "' must be given.");
+    plane = pos.is_empty();
+    arma::mat out;
+    if (plane)
+    {
+        if (steer.n_cols > 2)
+            throw std::invalid_argument("Input 'steer_" + name + "' must have 1 or 2 columns.");
+        out.set_size(3, steer.n_rows);
+        for (arma::uword i = 0; i < steer.n_rows; ++i)
+        {
+            const double tilt = steer(i, 0), pan = steer.n_cols == 2 ? steer(i, 1) : 0.0;
+            if (!(std::abs(tilt) <= 90.0 && std::abs(pan) <= 90.0))
+                throw std::invalid_argument("Input 'steer_" + name + "' must have values between -90 and 90 degrees.");
+            qd_steer_direction(tilt, pan, out.colptr(i));
+        }
+        return out;
+    }
+    if (pos.n_rows != 3 && !(pos.n_rows == 1 && pos.n_cols == 3))
+        throw std::invalid_argument("Input '" + name + "_pos' must have 3 rows.");
+    out = pos.n_rows == 3 ? pos : arma::mat(pos.t());
+    double T[9]; // Transposed rotation matrix: global to local
+    qd_rotation_matrix(o_irs, T, 1, true);
+    for (arma::uword i = 0; i < out.n_cols; ++i)
+    {
+        double *p = out.colptr(i);
+        const double x = p[0] - p_irs[0], y = p[1] - p_irs[1], z = p[2] - p_irs[2];
+        for (int j = 0; j < 3; ++j)
+            p[j] = T[j] * x + T[j + 3] * y + T[j + 6] * z;
+    }
+    if (!out.is_finite())
+        throw std::invalid_argument("Input '" + name + "_pos' must be finite.");
+    return out;
+}
+
+template <typename dtype>
+quadriga_lib::arrayant<dtype> quadriga_lib::generate_irs(double res, double center_freq, const double_list &element_in,
+                                                         const uint_list &panel, const double_list &spacing, const uint_list &pol,
+                                                         const arma::mat &tx_pos, const arma::mat &rx_pos, const arma::mat &irs_pos,
+                                                         const arma::mat &irs_orientation, const double_list &gain_in,
+                                                         const arma::mat &steer_tx, const arma::mat &steer_rx)
+{
+    if (std::isnan(center_freq))
+        center_freq = 299792458.0;
+    qd_check_center_freq(center_freq);
+    res = qd_arrayant_grid_resolution(res, 5.0, "res");
+    qd_panel_par q = qd_panel_fill(panel.vec(), spacing.vec(), arma::uvec(), pol.vec(), arma::cube());
+    if (q.dV == 0.0 || q.dH == 0.0)
+        throw std::invalid_argument("Input 'spacing' (d_V, d_H) of an IRS must be > 0.");
+    q.beams.reset(); // No ports, the codebook is set below
+    double az_3dB, el_3dB, rear_gain_lin;
+    qd_custom_element_fill(element_in.vec(), 120.0, az_3dB, el_3dB, rear_gain_lin);
+
+    // Both ends in the local frame
+    const double *p_irs = nullptr, *o_irs = nullptr;
+    if (!tx_pos.is_empty() || !rx_pos.is_empty())
+    {
+        if (irs_pos.is_empty() || irs_orientation.is_empty())
+            throw std::invalid_argument("Inputs 'irs_pos' and 'irs_orientation' are required with 'tx_pos' or 'rx_pos'.");
+        p_irs = qd_xyz(irs_pos, "irs_pos"), o_irs = qd_xyz(irs_orientation, "irs_orientation");
+    }
+    else if (!irs_pos.is_empty() || !irs_orientation.is_empty())
+        throw std::invalid_argument("Inputs 'irs_pos' and 'irs_orientation' are only used with 'tx_pos' or 'rx_pos'.");
+    bool plane[2];
+    const arma::mat end[2] = {qd_irs_end(tx_pos, steer_tx, p_irs, o_irs, "tx", plane[0]), qd_irs_end(rx_pos, steer_rx, p_irs, o_irs, "rx", plane[1])};
+    const arma::vec gain = gain_in.vec().is_empty() ? arma::vec(1, arma::fill::zeros) : gain_in.vec();
+    for (const double g : gain)
+        if (!(std::abs(g) <= 300.0))
+            throw std::invalid_argument("Input 'gain' must have values between -300 and 300 dB.");
+    const arma::uword n_codebook = std::max({end[0].n_cols, end[1].n_cols, gain.n_elem});
+    for (const arma::uword n : {end[0].n_cols, end[1].n_cols, gain.n_elem})
+        if (n != 1 && n != n_codebook)
+            throw std::invalid_argument("The Tx end, the Rx end and 'gain' must each have one entry or the same number of entries.");
+
+    // An element collects and reflects at most the power on its cell: peak gain 4 pi a_V a_H, with the mean cell size in
+    // wavelengths along each axis, the length that the panels cover together per element (d_V, d_H without overlap)
+    const double L_V = double(q.M) * q.dV, L_H = double(q.N) * q.dH;
+    const double a_V = (L_V + double(q.Mg - 1) * std::min(q.dgV, L_V)) / double(q.M * q.Mg);
+    const double a_H = (L_H + double(q.Ng - 1) * std::min(q.dgH, L_H)) / double(q.N * q.Ng);
+    auto pattern = qd_generate_arrayant_custom<dtype>(az_3dB, el_3dB, rear_gain_lin, res);
+    const double peak = double(arma::abs(pattern.e_theta).max()), cell = std::sqrt(4.0 * arma::datum::pi * a_V * a_H);
+    if (peak > cell)
+        pattern.e_theta *= dtype(cell / peak);
+    qd_apply_polarization(pattern, q.pol, q.model);
+    auto ant = qd_arrayant_panel(pattern, center_freq, q, false);
+
+    const double k0 = 2.0 * arma::datum::pi * center_freq / qd_speed_of_light;
+    ant.port_weights.set_size(ant.n_elements(), n_codebook);
+    for (arma::uword i = 0; i < n_codebook; ++i)
+    {
+        const double w_abs = std::pow(10.0, 0.05 * gain[gain.n_elem == 1 ? 0 : i]);
+        for (arma::uword k = 0; k < ant.n_elements(); ++k)
+        {
+            const double y = double(ant.element_pos(1, k)), z = double(ant.element_pos(2, k)); // x = 0
+            double phase = 0.0;
+            for (int j = 0; j < 2; ++j)
+            {
+                const double *p = end[j].colptr(end[j].n_cols == 1 ? 0 : i);
+                const double dot = y * p[1] + z * p[2];
+                if (plane[j])
+                    phase -= k0 * dot;
+                else // |p - r| - |p| without the cancellation for distant positions
+                {
+                    const double sum = std::hypot(p[0], p[1] - y, p[2] - z) + std::hypot(p[0], p[1], p[2]);
+                    phase += sum == 0.0 ? 0.0 : k0 * (y * y + z * z - 2.0 * dot) / sum;
+                }
+            }
+            if (!std::isfinite(phase))
+                throw std::invalid_argument("Inputs 'tx_pos' and 'rx_pos' are too large.");
+            ant.port_weights(k, i) = std::complex<dtype>(dtype(w_abs * std::cos(phase)), dtype(w_abs * std::sin(phase)));
+        }
+    }
+    ant.name = "irs";
+    qd_arrayant_mark_valid(ant);
+    return ant;
+}
+
+template quadriga_lib::arrayant<float> quadriga_lib::generate_irs(double res, double center_freq, const double_list &element, const uint_list &panel,
+                                                                  const double_list &spacing, const uint_list &pol, const arma::mat &tx_pos,
+                                                                  const arma::mat &rx_pos, const arma::mat &irs_pos, const arma::mat &irs_orientation,
+                                                                  const double_list &gain, const arma::mat &steer_tx, const arma::mat &steer_rx);
+
+template quadriga_lib::arrayant<double> quadriga_lib::generate_irs(double res, double center_freq, const double_list &element, const uint_list &panel,
+                                                                  const double_list &spacing, const uint_list &pol, const arma::mat &tx_pos,
+                                                                  const arma::mat &rx_pos, const arma::mat &irs_pos, const arma::mat &irs_orientation,
+                                                                  const double_list &gain, const arma::mat &steer_tx, const arma::mat &steer_rx);

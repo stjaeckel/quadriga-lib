@@ -18,7 +18,7 @@ Decided 2026-11-16. After v1.0 the interface of `generate_antenna` stays stable:
 ## Next candidate: circular aperture
 
 - Model: circular aperture with the field 2·J₁(x)/x, x = k·a·sin θ (TR 38.811 clause 6.4.1 satellite antenna; VSAT terminal in TR 38.821; QuaDRiGa `parabolic`; ns-3 `CircularApertureAntennaModel`). The field is real with sign changes at the nulls, so it fits the complex storage.
-- Parameters: aperture radius or diameter, sidelobe floor, G_max (in `element`); polarisation V, H, LHCP, RHCP, dual CP (circular codes from the reserved `pol` range); hexagonal multibeam layout for satellites (through `beams`).
+- Parameters: aperture radius or diameter, sidelobe floor, G_max (in `element`); polarisation V, H, LHCP, RHCP, dual CP (circular codes from the reserved `pol` range); hexagonal multibeam layout for satellites (through `steer`).
 - Open: the sampling grid. A beam much narrower than 1° needs a grid that is dense around boresight only (QuaDRiGa builds such a grid); a candidate is a second `res` entry. TR 38.811 is not covered by the TR 38.901 inventory and needs its own.
 
 ## Further candidates

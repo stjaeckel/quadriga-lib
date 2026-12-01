@@ -77,7 +77,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 - `pol`: `[polarization, model]`: polarization 1 (vertical), 2 (H/V) or 3 (±45°), 4 to 6 reserved; model 1 or 2 (Model-1 or Model-2 of TR 38.901 clause 7.3.2); default `[1, 1]`.
 - `steer`: beams, one `[tilt, pan, gain]` per row: the direction with azimuth `pan` (positive towards +y) and elevation `-tilt` (positive tilt: down) in degrees, and a gain in dB; one slice for all panels or one slice per panel; omitted columns are 0. Unlike in the other tuples, NaN does not select the default but disables the beam.
 - `element`: the element parameters of a generator type, unit per entry in its documentation, e.g. `[phi_3dB, theta_3dB, SLA_V, A_max, G_max]` in degrees, degrees, dB, dB and dBi for the TR element. Attenuations (`SLA_V`, `A_max`, `floor_dB`) are positive dB values below the peak, as in TR 38.901 (30 dB), and Inf removes the limit; an infinite beamwidth gives a flat cut.
-- `beams`: `[2 or 3, n_beams]`: azimuth and elevation in degrees, weight (linear).
+- `steer_tx`, `steer_rx`: directions `[tilt, pan]` of the two ends of an IRS link as in `steer`, in the local frame of the IRS, one row per codebook entry.
 - `device_size`: `[X, Y, Z]` in m: depth, width and height of a UT device (TR 38.901 clause 7.3.0); the default depends on the device type.
 - `locations`: candidate antenna locations of a UT device as the labels of the TR figures, 1-based in all APIs because they are names, not indices; default all.
 

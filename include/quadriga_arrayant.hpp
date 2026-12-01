@@ -270,25 +270,43 @@ namespace quadriga_lib
 
     // Generate an antenna array of a given type, panel arrays with the TR 38.901 tuples
     // - Types: 'iso' (or 'omni'), 'xpol', 'dipole' (or 'short-dipole'), 'half-wave-dipole', 'custom', 'ula', '3GPP' (or '3gpp'),
-    //   'multibeam', '3GPP-UT' (or '3gpp-ut', handheld), '3GPP-CPE' (or '3gpp-cpe')
+    //   '3GPP-UT' (or '3gpp-ut', handheld), '3GPP-CPE' (or '3gpp-cpe')
     // - An input a type does not use throws; the result has the given center_freq
     template <typename dtype = double>
     arrayant<dtype> generate_antenna(
         const std::string &type,                            // Antenna type
         double res = NAN,                                   // Grid resolution in degree, 0.1 to 90; NaN or <= 0 = 10 (iso, xpol) or 1
         double center_freq = 299792458.0,                   // Center frequency in Hz, positive, finite; NaN = 299792458
-        const double_list &element = {},                    // Element parameters per type (custom, 3GPP, multibeam, 3GPP-UT, 3GPP-CPE)
-        const uint_list &panel = {},                        // [M, N, Mg, Ng] (ula, 3GPP, multibeam)
-        const double_list &spacing = {},                    // [d_V, d_H, d_gV, d_gH] in wavelengths (ula, 3GPP, multibeam)
-        const uint_list &pol = {},                          // [polarization, model] (ula, 3GPP, multibeam, 3GPP-UT, 3GPP-CPE)
+        const double_list &element = {},                    // Element parameters per type (custom, 3GPP, 3GPP-UT, 3GPP-CPE)
+        const uint_list &panel = {},                        // [M, N, Mg, Ng] (ula, 3GPP)
+        const double_list &spacing = {},                    // [d_V, d_H, d_gV, d_gH] in wavelengths (ula, 3GPP)
+        const uint_list &pol = {},                          // [polarization, model] (ula, 3GPP, 3GPP-UT, 3GPP-CPE)
         const uint_list &ports = {},                        // [M_P, N_P] (ula, 3GPP)
         const double_cube &steer = {},                      // Beams [tilt, pan, gain] in degree and dB, [n_beams, 1 to 3, 1 or Mg Ng] (ula, 3GPP)
-        const arma::mat &beams = {},                        // [2 or 3, n_beams] in degree; weights (multibeam)
         const double_list &device_size = {},                // [X, Y, Z] in m (3GPP-UT, 3GPP-CPE)
         const uint_list &locations = {},                    // TR location labels, 1-based (3GPP-UT 1 to 8, 3GPP-CPE 1 to 9)
         const arrayant<dtype> &pattern = arrayant<dtype>(), // Element pattern (ula, 3GPP, 3GPP-UT, 3GPP-CPE)
-        bool separate_beams = false,                        // One port per beam (multibeam)
-        bool apply_weights = false);                        // Apply the port weights, one pattern per port (ula, 3GPP, multibeam)
+        bool apply_weights = false);                        // Apply the port weights, one pattern per port (ula, 3GPP)
+
+    // Generate a passive reflecting surface (IRS) with a codebook for get_channels_irs
+    // - Each end (Tx, Rx) is given by positions (spherical wave) or by directions in the local frame of the IRS (plane wave)
+    // - The port weights [n_elements, n_codebook] are reflection coefficients with magnitude 1 at 0 dB gain
+    // - The peak gain of the elements is at most that of their cell (covered area per element position)
+    template <typename dtype = double>
+    arrayant<dtype> generate_irs(
+        double res = 5.0,                        // Grid resolution in degree, 0.1 to 90; NaN or <= 0 = 5
+        double center_freq = 299792458.0,        // Center frequency in Hz, positive, finite; NaN = 299792458
+        const double_list &element = {},         // [az_3dB, el_3dB, floor_dB], default [120, 120, Inf]
+        const uint_list &panel = {},             // [M, N, Mg, Ng]
+        const double_list &spacing = {},         // [d_V, d_H, d_gV, d_gH] in wavelengths, d_V and d_H > 0
+        const uint_list &pol = {},               // [polarization, model]
+        const arma::mat &tx_pos = {},            // Tx positions in m, [3, n_codebook], [3, 1] or [1, 3]
+        const arma::mat &rx_pos = {},            // Rx positions in m, [3, n_codebook], [3, 1] or [1, 3]
+        const arma::mat &irs_pos = {},           // IRS position in m, [3, 1] or [1, 3]; only with tx_pos or rx_pos
+        const arma::mat &irs_orientation = {},   // IRS Euler angles in rad, [3, 1] or [1, 3]; only with tx_pos or rx_pos
+        const double_list &gain = {},            // Reflection gain in dB, one value or [n_codebook]; empty = 0
+        const arma::mat &steer_tx = {},          // Instead of tx_pos: directions [tilt, pan] in degree, [n_codebook or 1, 1 or 2]
+        const arma::mat &steer_rx = {});         // Instead of rx_pos: directions [tilt, pan] in degree, [n_codebook or 1, 1 or 2]
 
     // Generate a parametric loudspeaker model
     // - Returns a vector of arrayant objects, one per frequency sample

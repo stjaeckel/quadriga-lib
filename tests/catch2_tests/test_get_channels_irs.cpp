@@ -788,3 +788,172 @@ TEST_CASE("Get Channels IRS - AVX2 in both segments agrees with GENERIC, auto is
                                                            3e9, false, nullptr, nullptr, nullptr, nullptr, {}, {}, nullptr, 3),
                     std::invalid_argument);
 }
+
+// Link over an IRS at 'ip' with orientation 'io', 's1' and 's2' are the bounce
+// positions nearest to the IRS (the midpoints of the segments for LOS paths). Returns the coefficients of codebook entry i
+// [n_rx, n_tx] and in 'best' the sum of the magnitudes of the element reflections, the maximum for phase-only weights
+static arma::cx_mat irs_link(const quadriga_lib::arrayant<double> &irs, arma::uword i, const quadriga_lib::arrayant<double> &end,
+                             const arma::vec &tp, const arma::vec &rp, const arma::vec &ip, const arma::vec &io,
+                             const arma::vec &s1, const arma::vec &s2, double fc, arma::mat &best)
+{
+    const arma::mat f1(s1), f2(s2), z(3, 1, arma::fill::zeros), T(tp), R(rp), I(ip), O(io);
+    const arma::mat Mp = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
+    const arma::vec g = {1.0}, l = {0.0};
+    arma::cx_cube A, B, cc;
+    arma::cube dl;
+    auto ide = irs;
+    ide.port_weights.reset();
+    quadriga_lib::get_channels_spherical<double>(end, ide, T, z, I, O, f1, f1, g, l, Mp, A, dl, fc);
+    quadriga_lib::get_channels_spherical<double>(ide, end, I, O, R, z, f2, f2, g, l, Mp, B, dl, fc);
+    best.zeros(B.n_rows, A.n_cols);
+    for (arma::uword t = 0; t < A.n_cols; ++t)
+        for (arma::uword r = 0; r < B.n_rows; ++r)
+            for (arma::uword k = 0; k < A.n_rows; ++k)
+                best(r, t) += std::abs(A(k, t, 0)) * std::abs(B(r, k, 0));
+    quadriga_lib::get_channels_irs<double>(end, end, irs, T, z, R, z, I, O, f1, f1, g, l, Mp, f2, f2, g, l, Mp, cc, dl, i, -400.0, fc);
+    return cc.slice(0);
+}
+
+TEST_CASE("generate_irs - the weights align the reflections of all elements")
+{
+    // The link equals the sum of the magnitudes of the element reflections for far, near and mixed ends, for an IRS moved and
+    // rotated about all axes, and for NLOS segments, where the end is the bounce next to the IRS. The planar weights of the
+    // near ends and the weights for the Tx position behind a bounce must miss the optimum, so that the cases test the position.
+    const double fc = 28e9, deg = arma::datum::pi / 180.0;
+    const arma::vec ip = {10.0, -5.0, 3.0}, io = {0.2, -0.3, 0.6};
+    arma::cube R;
+    quadriga_lib::calc_rotation_matrix<double>(arma::cube(io.memptr(), 3, 1, 1), R);
+    auto local = [&](double tilt, double pan) -> arma::vec
+    { return {std::cos(tilt * deg) * std::cos(pan * deg), std::cos(tilt * deg) * std::sin(pan * deg), -std::sin(tilt * deg)}; };
+    auto global = [&](double d, double tilt, double pan) // Point at the distance d in a direction of the IRS frame
+    {
+        const arma::vec u = local(tilt, pan);
+        arma::vec x = ip;
+        for (arma::uword i = 0; i < 3; ++i)
+            for (arma::uword j = 0; j < 3; ++j)
+                x(i) += d * R(i + 3 * j) * u(j);
+        return x;
+    };
+    const auto iso = quadriga_lib::generate_antenna<double>("iso", 10.0, fc);
+    const arma::mat t = {{5.0, -30.0}}, r = {{-10.0, 25.0}}, none;
+    auto make = [&](const arma::mat &tp, const arma::mat &rp, const arma::mat &st, const arma::mat &sr)
+    {
+        const bool scene = !tp.is_empty() || !rp.is_empty();
+        return quadriga_lib::generate_irs<double>(5.0, fc, {}, {12, 12}, {}, {}, tp, rp, scene ? arma::mat(ip) : none, scene ? arma::mat(io) : none, {}, st, sr);
+    };
+    auto ratio = [&](const quadriga_lib::arrayant<double> &irs, const arma::vec &tp, const arma::vec &rp, const arma::vec &s1, const arma::vec &s2)
+    {
+        arma::mat best;
+        return std::abs(irs_link(irs, 0, iso, tp, rp, ip, io, s1, s2, fc, best)(0, 0)) / best(0, 0);
+    };
+    const arma::vec near_t = global(0.3, 5.0, -30.0), near_r = global(0.4, -10.0, 25.0);
+    const arma::vec far_t = global(2000.0, 5.0, -30.0), far_r = global(2000.0, -10.0, 25.0);
+    auto mid = [&](const arma::vec &x) { return arma::vec(0.5 * (x + ip)); };
+
+    CHECK(ratio(make(far_t, far_r, none, none), far_t, far_r, mid(far_t), mid(far_r)) > 1.0 - 1e-6);
+    CHECK(ratio(make(none, none, t, r), far_t, far_r, mid(far_t), mid(far_r)) > 1.0 - 1e-6);
+    CHECK(ratio(make(near_t, near_r, none, none), near_t, near_r, mid(near_t), mid(near_r)) > 1.0 - 1e-6);
+    CHECK(ratio(make(none, near_r, t, none), far_t, near_r, mid(far_t), mid(near_r)) > 1.0 - 1e-6);
+    CHECK(ratio(make(near_t, none, none, r), near_t, far_r, mid(near_t), mid(far_r)) > 1.0 - 1e-6);
+    CHECK(ratio(make(none, none, t, r), near_t, near_r, mid(near_t), mid(near_r)) < 0.9);
+
+    // Directions and distant positions give the same weights, also the sum of two directions beyond a single beam
+    const arma::mat t2 = {{-10.0, 60.0}}, r2 = {{-20.0, 50.0}};
+    const auto w_dir = make(none, none, t2, r2), w_pos = make(global(1e7, -10.0, 60.0), global(1e7, -20.0, 50.0), none, none);
+    CHECK(arma::abs(w_dir.port_weights - w_pos.port_weights).max() < 1e-6);
+    const arma::vec t2_g = global(2000.0, -10.0, 60.0), r2_g = global(2000.0, -20.0, 50.0);
+    CHECK(ratio(w_dir, t2_g, r2_g, mid(t2_g), mid(r2_g)) > 1.0 - 1e-6);
+
+    // NLOS: one bounce in each segment
+    const arma::vec s1 = global(0.5, 5.0, -20.0), s2 = global(0.6, 0.0, 40.0), tx = global(30.0, 0.0, -50.0), rx = global(20.0, -10.0, 25.0);
+    CHECK(ratio(make(s1, s2, none, none), tx, rx, s1, s2) > 1.0 - 1e-6);
+    CHECK(ratio(make(tx, s2, none, none), tx, rx, s1, s2) < 0.5);
+    CHECK(ratio(make(s1, rx, none, none), tx, rx, s1, s2) < 0.5);
+}
+
+TEST_CASE("generate_irs - the reflection at 0 dB is that of a metal plate of the same area")
+{
+    // Normal incidence, unit path gains, all reflections in phase: the link power is (4 pi A / lambda^2)^2 for a perfectly
+    // conducting plate of area A, here 8 x 8 wavelengths, whatever the number of elements; the gain of the surface adds to it.
+    const double fc = 28e9;
+    const arma::vec tp = {5000.0, 0.0, 0.0}, z(3, arma::fill::zeros);
+    const auto iso = quadriga_lib::generate_antenna<double>("iso", 10.0, fc);
+    const double plate = 4.0 * arma::datum::pi * 64.0;
+    for (double d : {0.5, 0.25})
+    {
+        const arma::uword n = arma::uword(std::lround(8.0 / d));
+        const auto irs = quadriga_lib::generate_irs<double>(10.0, fc, {}, {n, n}, {d}, {}, {}, {}, {}, {}, {0.0, -3.0}, {0.0}, {0.0});
+        for (arma::uword i = 0; i < 2; ++i)
+        {
+            arma::mat best;
+            const double h = std::abs(irs_link(irs, i, iso, tp, tp, z, z, 0.5 * tp, 0.5 * tp, fc, best)(0, 0));
+            CHECK(std::abs(h / (plate * (i == 0 ? 1.0 : std::pow(10.0, -0.15))) - 1.0) < 1e-4);
+        }
+    }
+
+    // Panels: the plate has the area that the panels cover together (touching, with gaps, half and fully overlapping,
+    // interleaved without coinciding elements). Sparse cells reflect less, with the directivity of the element also at
+    // a seam that is narrower than the cells
+    struct item
+    {
+        arma::uvec panel;
+        arma::vec spacing;
+        double area; // Covered area in square wavelengths, 0: not capped
+    };
+    const double directivity = std::pow(arma::abs(quadriga_lib::generate_antenna<double>("custom", 10.0, fc, {120.0, 120.0}).e_theta).max(), 2.0);
+    const std::vector<item> items = {
+        {{8, 8, 1, 2}, {0.5, 0.5, 4.0, 4.0}, 32.0}, {{8, 8, 2, 1}, {0.5, 0.5, 5.0, 4.0}, 32.0}, // Touching, gap of 1
+        {{8, 8, 1, 2}, {0.5, 0.5, 4.0, 2.0}, 24.0}, {{8, 8, 2, 2}, {0.5, 0.5, 0.0, 0.0}, 16.0}, // Half, four fully overlapping
+        {{16, 8, 1, 2}, {0.5, 0.5, 8.0, 0.25}, 34.0}, {{16, 8, 1, 2}, {0.5, 1.0, 8.0, 0.5}, 68.0}, // Interleaved along y
+        {{8, 8, 2, 2}, {1.0, 1.0, 0.5, 0.5}, 72.25}, {{4, 2, 3, 1}, {0.5, 0.5, 1.0, 1.0}, 4.0}, // Along both axes, three along z
+        {{8, 8, 1, 2}, {0.7, 0.7, 5.6, 5.3}, 0.0}};
+    for (const item &it : items)
+    {
+        arma::mat best;
+        const auto irs = quadriga_lib::generate_irs<double>(10.0, fc, {}, it.panel, it.spacing, {}, {}, {}, {}, {}, {}, {0.0}, {0.0});
+        const double h = std::abs(irs_link(irs, 0, iso, tp, tp, z, z, 0.5 * tp, 0.5 * tp, fc, best)(0, 0));
+        const double ref = it.area > 0.0 ? 4.0 * arma::datum::pi * it.area : double(irs.n_elements()) * directivity;
+        INFO("panel " << it.panel.t() << "spacing " << it.spacing.t());
+        CHECK(std::abs(h / ref - 1.0) < 2e-4);
+    }
+
+    // Each incident polarization, for both polarization models
+    const auto xp = quadriga_lib::generate_antenna<double>("xpol", 10.0, fc);
+    for (const arma::uvec &pol : {arma::uvec{2, 1}, arma::uvec{3, 1}, arma::uvec{3, 2}})
+    {
+        arma::mat best;
+        const auto irs = quadriga_lib::generate_irs<double>(5.0, fc, {}, {16, 16}, {0.5}, pol, {}, {}, {}, {}, {}, {0.0}, {0.0});
+        const arma::cx_mat h = irs_link(irs, 0, xp, tp, tp, z, z, 0.5 * tp, 0.5 * tp, fc, best);
+        CHECK(std::abs(std::abs(h(0, 0)) / plate - 1.0) < 1e-4);
+        CHECK(std::abs(std::abs(h(1, 1)) / plate - 1.0) < 1e-4);
+    }
+}
+
+TEST_CASE("generate_irs - codebook entries, polarizations and gain of a link")
+{
+    // Entry i serves Rx i, for one Tx; both polarizations of the element pairs reflect; -6 dB gain lowers the link power
+    // by 6 dB (applied once). Element pairs of +/-45 degree fields reflect without depolarization
+    const double fc = 3.5e9, d = 2000.0, deg = arma::datum::pi / 180.0;
+    auto dir = [&](double az) { return arma::vec{d * std::cos(az * deg), d * std::sin(az * deg), 0.0}; };
+    const arma::vec tp = dir(-40.0), z(3, arma::fill::zeros);
+    const auto xp = quadriga_lib::generate_antenna<double>("xpol", 10.0, fc);
+    const arma::mat rp = arma::join_rows(dir(20.0), dir(50.0));
+    for (const arma::uvec &pol : {arma::uvec{2, 2}, arma::uvec{3, 2}})
+    {
+        const auto irs = quadriga_lib::generate_irs<double>(5.0, fc, {}, {4, 4}, {}, pol, tp, rp, z, z, {0.0, -6.0});
+        REQUIRE(irs.n_elements() == 32);
+        REQUIRE(irs.n_ports() == 2);
+        for (arma::uword i = 0; i < 2; ++i)
+        {
+            arma::mat best, best_v;
+            const arma::vec r = rp.col(i);
+            const arma::cx_mat h = irs_link(irs, i, xp, tp, r, z, z, 0.5 * tp, 0.5 * r, fc, best);
+            const auto v = quadriga_lib::generate_irs<double>(5.0, fc, {}, {4, 4}, {}, {}, tp, r, z, z);
+            irs_link(v, 0, xp, tp, r, z, z, 0.5 * tp, 0.5 * r, fc, best_v);
+            const double ref = best_v(0, 0) * (i == 0 ? 1.0 : std::pow(10.0, -0.3));
+            CHECK(std::abs(std::abs(h(0, 0)) / ref - 1.0) < 1e-6);
+            CHECK(std::abs(std::abs(h(1, 1)) / ref - 1.0) < 1e-6);
+            CHECK(std::abs(h(0, 1)) + std::abs(h(1, 0)) < 1e-6 * ref);
+        }
+    }
+}

@@ -117,6 +117,7 @@ void quadriga_lib::get_channels_irs(
   negative when the IRS is close to the Tx-Rx line
 
 ## See also:
+- [[generate_irs]] (IRS array with a codebook)
 - [[get_channels_spherical]] (the channel of each segment)
 - [[combine_irs_coord]] (interaction coordinates of the kept path pairs)
 MD!*/

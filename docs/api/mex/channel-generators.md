@@ -216,6 +216,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_irs) · [Python](../pyt
   negative when the IRS is close to the Tx-Rx line
 
 ### See also:
+- [generate_irs](antennas-transducers-and-patterns.md#generate_irs) (IRS array with a codebook)
 - [get_channels_spherical](#get_channels_spherical) (the channel of each segment)
 
 ---

@@ -31,6 +31,7 @@ lang: en-US
 | [copy_element](#copy_element) | Antennas, transducers and patterns | Copy a single element of an antenna array to one or more destination slots |
 | [export_pattern_obj](#export_pattern_obj) | Antennas, transducers and patterns | Export antenna pattern geometry to a Wavefront OBJ file for 3D visualization |
 | [generate_antenna](#generate_antenna) | Antennas, transducers and patterns | Generate an antenna array of a given type |
+| [generate_irs](#generate_irs) | Antennas, transducers and patterns | Generate a passive reflecting surface (IRS) with a codebook |
 | [generate_speaker](#generate_speaker) | Antennas, transducers and patterns | Generate a parametric frequency-dependent loudspeaker directivity model |
 | [interpolate_pattern](#interpolate_pattern) | Antennas, transducers and patterns | Interpolate the polarimetric field pattern of an antenna array at given azimuth and elevation angles |
 | [join_arrays](#join_arrays) | Antennas, transducers and patterns | Join the elements of two antenna arrays into a new array |
@@ -174,7 +175,7 @@ speed.
 
 | Task | Functions |
 | ---- | --------- |
-| Create | [generate_antenna](#generate_antenna), [generate_speaker](#generate_speaker), [qdant_read](#qdant_read) |
+| Create | [generate_antenna](#generate_antenna), [generate_irs](#generate_irs), [generate_speaker](#generate_speaker), [qdant_read](#qdant_read) |
 | Evaluate | [interpolate_pattern](#interpolate_pattern), [calc_directivity](#calc_directivity), [calc_beamwidth](#calc_beamwidth) |
 | Transform | [apply_port_weights](#apply_port_weights), [rotate_pattern](#rotate_pattern) |
 | Edit and combine | [join_arrays](#join_arrays), [copy_element](#copy_element) |
@@ -389,8 +390,9 @@ Generate an antenna array of a given type
 
 Also in: [C++](quadriga_lib_api_cpp.md#generate_antenna) · [Python](quadriga_lib_api_python.md#generate_antenna)
 
-- Creates every built-in antenna: single elements, uniform linear arrays, 3GPP TR 38.901 panel arrays, multibeam arrays,
-  and the handheld UT and CPE devices. `type` selects the antenna; the other inputs set its parameters
+- Creates every built-in antenna: single elements, uniform linear arrays, 3GPP TR 38.901 panel arrays, and the
+  handheld UT and CPE devices; [generate_irs](#generate_irs) creates reflecting surfaces. `type` selects the antenna; the other
+  inputs set its parameters
 - The result holds one pattern per element, the element positions and the port weights. Ports stay separate from the
   elements unless `apply_weights` is set; [apply_port_weights](#apply_port_weights) combines them later
 - Panel inputs use the TR notation: `P` polarizations, `M` rows, `N` columns, `Mg` and `Ng` panels, and `M_P`, `N_P`
@@ -409,17 +411,13 @@ ant = quadriga_lib.generate_antenna( 'custom', res, center_freq, element );
 
 % Uniform linear array (isotropic element) and TR 38.901 panel array
 ant = quadriga_lib.generate_antenna( 'ula', res, center_freq, [], panel, spacing, pol, ports, steer, ...
-    [], [], [], pattern, [], apply_weights );
+    [], [], pattern, apply_weights );
 ant = quadriga_lib.generate_antenna( '3GPP', res, center_freq, element, panel, spacing, pol, ports, steer, ...
-    [], [], [], pattern, [], apply_weights );
+    [], [], pattern, apply_weights );
 
 % Handheld UT and CPE
 ant = quadriga_lib.generate_antenna( '3GPP-UT', res, center_freq, element, [], [], pol, [], [], ...
-    [], device_size, locations, pattern );
-
-% Multi-beam panel array
-ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, panel, spacing, pol, [], [], ...
-    beams, [], [], [], separate_beams, apply_weights );
+    device_size, locations, pattern );
 ```
 
 ### Inputs:
@@ -433,7 +431,6 @@ ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, pan
    | `custom`                     | One element with given beamwidths, peak gain equal to its directivity      | `element`                                                                          |
    | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
    | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
-   | `multibeam`                  | Panel array with beams toward given directions                             | `element`, `panel`, `spacing`, `pol`, `beams`, `separate_beams`, `apply_weights`   |
    | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
    | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
 - **`res`** — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has `floor(360 / res)` azimuth
@@ -444,7 +441,6 @@ ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, pan
   - `custom` `[az_3dB, el_3dB, floor_dB]`: half-power beamwidths in degrees (> 0, Inf: no taper); floor of the power
     pattern as a positive attenuation in dB below the peak (10: 10 dB below the peak; Inf: no floor); default
     `[90, 90, Inf]`
-  - `multibeam`: the same, default `[120, 120, Inf]`
   - `3GPP` `[phi_3dB, theta_3dB, SLA_V, A_max, G_max]` of TR 38.901 Table 7.3-1: beamwidths in degrees (> 0, Inf: no
     taper); SLA_V and A_max as positive attenuations in dB below the peak, as in the TR (>= 0, Inf: no limit); G_max in
     dBi (finite or NaN); default `[65, 65, 30, 30, 8]`; not together with `pattern`
@@ -466,8 +462,6 @@ ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, pan
   degrees, -90 to 90; gain in dB, -300 to 300, scales the port weights (0: unit power). `[n_beams, 1..3]`: all panels
   get all beams; `[n_beams, 1..3, Mg·Ng]`: one slice per panel (order `mg`, `ng`). Omitted columns: 0; NaN in a row
   disables the beam. A non-zero tilt needs `M_P < M`, a non-zero pan `N_P < N`; default: one beam `[0, 0, 0]`
-- **`beams`** — `[2, n_beams]` or `[3, n_beams]`: azimuth in degrees; elevation in degrees; weight (linear; 2 rows: 1);
-  finite; default: `[0; 0; 1]`
 - **`device_size`** — `[X, Y, Z]` in m (depth, width, height); NaN or left off: the default; default: `3GPP-UT`
   `[0.15, 0.07, 0]` with X, Y > 0 and Z = 0, `3GPP-CPE` `[0, 0.2, 0.2]` with X = 0 and Y, Z >= 0
 - **`locations`** — TR location labels (`3GPP-UT` 1 to 8, `3GPP-CPE` 1 to 9), not array indices; any order, repeats
@@ -477,7 +471,6 @@ ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, pan
   `center_freq` are not used, the generator sets them; a one-element pattern gets the polarizations of `pol`, one with
   several elements is a polarization set used as given and needs `pol` `[1, 1]`; for `3GPP-UT`, a pattern on an
   irregular grid is first resampled to a regular one; default: `[]` (the element of the type)
-- **`separate_beams`** — If `true`, one port per beam (weights ignored); default: `false`
 - **`apply_weights`** — If `true`, combine each port into one pattern at its sub-array center, without the ports of
   disabled beams; needs no memory for the element patterns; default: `false`
 
@@ -529,9 +522,6 @@ w = ant.port_weights(:, 2*(1 + 3*1) + (1:2));     % both polarizations of beam 2
 - **Polarization** (TR 38.901 clause 7.3.2): `pol` 2 has the slants ζ = 0° and 90°, `pol` 3 ζ = +45° and -45°, in this
   element order. Model-1 turns the element by ζ about its boresight (eq. 7.3-3). Model-2 keeps the power pattern
   `A' = |F_θ|² + |F_φ|²` and sets `F_θ = √A' cos ζ`, `F_φ = √A' sin ζ` (eq. 7.3-4, 7.3-5)
-- **`multibeam`**: maximum-ratio-transmission weights for the directions in `beams`, exact for one beam and approximate
-  for several; only the ratios of the beam weights matter. One port per polarization, with `separate_beams` one per
-  polarization and beam
 - **`3GPP-UT`** (TR 38.901 clause 7.3): `P` elements at each entry of `locations` (Fig. 7.3-2), polarization fastest.
   Each element is rolled about its boresight by 90° (45° for two field patterns: `pol` 2 or a two-element `pattern`) and
   turned to the bearing `atan2(y, x)` of its location (Tables A.6-1, A.6-2). `pol` 1 and 2 with their default model are
@@ -541,10 +531,86 @@ w = ant.port_weights(:, 2*(1 + 3*1) + (1:2));     % both polarizations of beam 2
   +x. TR 38.901 defines no CPE element; the default is the UE element of TR 38.803 Table 5.2.3.3-1
 
 ### See also:
+- [generate_irs](#generate_irs) (reflecting surface with its codebook)
 - [apply_port_weights](#apply_port_weights) (combines the ports into patterns)
 - [rotate_pattern](#rotate_pattern) (turns an antenna)
 - [calc_directivity](#calc_directivity), [calc_beamwidth](#calc_beamwidth) (check the generated patterns)
 - [qdant_write](#qdant_write) (stores the antenna in a file)
+
+---
+<a id="generate_irs"></a>
+## generate_irs
+Generate a passive reflecting surface (IRS) with a codebook
+
+Also in: [C++](quadriga_lib_api_cpp.md#generate_irs) · [Python](quadriga_lib_api_python.md#generate_irs)
+
+- Column i of the port weights is the codebook entry `i_irs = i` of [get_channels_irs](#get_channels_irs); it reflects between one Tx and
+  one Rx position or direction. An end with one position or direction uses it for all entries
+- Each end, Tx and Rx, is given in one of two ways, which can be mixed:
+  - `tx_pos`, `rx_pos`: position in global coordinates (spherical wave, also in the near field), with `irs_pos` and
+    `irs_orientation` as in [get_channels_irs](#get_channels_irs)
+  - `steer_tx`, `steer_rx`: direction in the local frame of the IRS, broadside +x (plane wave)
+- The weights are reflection coefficients, not a feed network. With the gain g in dB, element k at the local position
+  r_k gets
+
+  `w(k) = 10^(g/20) exp(j (φ_tx(k) + φ_rx(k)))`
+
+  with `φ(k) = 2π/λ (|p - r_k| - |p|)` for an end at the local position p or `φ(k) = -2π/λ (r_k · u)` for an end in the
+  direction u. This aligns the propagation phases of the path pair at `center_freq`, but not sign changes of the
+  polarization coupling across the surface (possible in the near field); 0 dB is `|w(k)| = 1`, no
+  loss at the element
+
+### Usage:
+```matlab
+irs = quadriga_lib.generate_irs( res, center_freq, element, panel, spacing, pol, tx_pos, rx_pos, ...
+    irs_pos, irs_orientation, gain, steer_tx, steer_rx );
+```
+
+### Inputs:
+- **`res`** — Pattern grid resolution in degrees, as in [generate_antenna](#generate_antenna); NaN or <= 0: the default; default: 5
+- **`element`** — Element as for type `custom` of [generate_antenna](#generate_antenna); default: `[120, 120, Inf]`;
+  the peak gain is limited by the cell area (Notes)
+- **`center_freq`**, **`panel`**, **`spacing`**, **`pol`** — As for type `3GPP` of [generate_antenna](#generate_antenna), but `d_V` and
+  `d_H` must be > 0
+- **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m, finite; `[3, n_codebook]`, `[3, 1]` or `[1, 3]`; for an NLOS path
+  the bounce next to the IRS (Notes); default: `[]`
+- **`irs_pos`**, **`irs_orientation`** — IRS position in m and orientation, Euler angles (bank, tilt, heading) in rad;
+  finite; `[3, 1]` or `[1, 3]`; required with `tx_pos` or `rx_pos`, otherwise not allowed; default: `[]`
+- **`gain`** — Reflection gain in dB, -300 to 300, applied once per reflection; negative: loss; scalar or
+  `[n_codebook]`; default: 0
+- **`steer_tx`**, **`steer_rx`** — Directions toward the Tx and the Rx instead of their positions, `[tilt, pan]` per row as
+  in `steer` of [generate_antenna](#generate_antenna) (azimuth `pan`, elevation `-tilt`, in degrees, -90 to 90); `[n_codebook, 2]` or
+  `[1, 2]`; one column: pan 0; default: `[]`
+
+### Output:
+- **`irs`** — Arrayant struct (fields as in [generate_antenna](#generate_antenna)) with `P·M·N·Mg·Ng` elements and port weights
+  `[n_elements, n_codebook]`; the polarizations at a position have the same weight
+
+### Example:
+```matlab
+% 32 x 32 elements at 28 GHz, one Tx and two Rx positions, 1 dB reflection loss
+rx_pos = [12, 13; -4, -3; 1.5, 1.5];
+irs = quadriga_lib.generate_irs( [], 28e9, [], [32, 32], [], [], [40; 10; 10], rx_pos, [10; -5; 3], [0; 0; 0.6], -1 );
+```
+
+### Notes:
+- **NLOS paths**: the wave seen by the IRS comes from the bounce next to it: pass the last-bounce position of segment 1
+  as `tx_pos` and the first-bounce position of segment 2 as `rx_pos`
+- **Use**: only as the IRS array of [get_channels_irs](#get_channels_irs). The weights do not split a port power, so a Tx or Rx antenna
+  with these weights has too much gain
+- **Element gain**: the peak gain is the directivity of the element, but at most that of its cell, `4π a_V a_H` with
+  the cell size `a_V` by `a_H` in wavelengths: `d_V` by `d_H`, or for overlapping or interleaved panels the covered
+  area divided by the number of element positions (duplicates count), the same for all elements. The default element
+  is capped up to about 0.53 by 0.53. With capped elements, the surface at 0 dB and normal incidence reflects each
+  polarization of its elements like a metal plate of the covered area; larger cells reflect less. Other angles follow
+  the element pattern: with the default element, the specular reflection stays within the projected area up to about
+  60° and exceeds it towards grazing, with wide elements or a floor earlier. Mutual coupling is not modelled; a
+  positive `gain` is an active surface
+- **Grid**: the patterns are smooth, so 5° is enough; very large surfaces of wide elements can use 10°
+
+### See also:
+- [get_channels_irs](#get_channels_irs) (channels over the IRS)
+- [generate_antenna](#generate_antenna) (Tx and Rx antennas)
 
 ---
 <a id="generate_speaker"></a>
@@ -2011,6 +2077,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_irs) · [Python](quadriga_li
   negative when the IRS is close to the Tx-Rx line
 
 ### See also:
+- [generate_irs](#generate_irs) (IRS array with a codebook)
 - [get_channels_spherical](#get_channels_spherical) (the channel of each segment)
 
 ---
@@ -4772,12 +4839,12 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, rx, i_node, center_
   `.qdant` (any case), absolute or relative to the current folder; or `'none'` (no antenna, for all bands, without
   `args`)
 - **`args`** — Struct with the arguments of [generate_antenna](#generate_antenna) as fields, with the meaning given there: `res`,
-  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `beams`, `device_size`, `locations` as
-  numbers, vectors or matrices in the shapes given there (a `beams` vector is one beam; `steer`: one matrix for all
-  panels), `separate_beams` and `apply_weights` as 0 or 1; a field that the type does not use raises an error;
-  `pattern` is not available (an array built with it is set with [set_antenna_array](#set_antenna_array)); the field `center_freq` is
-  the same as the argument; e.g. `struct( 'panel', [4 4 1 2], 'pol', 3 )`. For a QDANT file only `id`, the 1-based
-  entry of the file (default 1). Default: `[]` (none)
+  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `device_size`, `locations` as numbers,
+  vectors or matrices in the shapes given there (`steer`: one matrix for all panels), `apply_weights` as
+  0 or 1; a field that the type does not use raises an error; `pattern` is not available (an array built with it is set
+  with [set_antenna_array](#set_antenna_array)); the field `center_freq` is the same as the argument; e.g.
+  `struct( 'panel', [4 4 1 2], 'pol', 3 )`. For a QDANT file only `id`, the 1-based entry of the file (default 1).
+  Default: `[]` (none)
 - **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
   for all chosen nodes or one per node in the order of `i_node`; `[]` = 0
 - **`rx`** — `false`: set the antenna of Tx nodes (`layout_in.tx`); `true`: of Rx nodes (`layout_in.rx`); default:
@@ -4808,7 +4875,7 @@ layout = quadriga_lib.set_antenna( layout, 2, true, [ 1, 2 ] );
   later
 - **Antenna lists**: after the call, equal descriptions share one entry, entries are numbered in order of first use (Tx
   nodes first), and entries that no node uses are removed, so `i_antenna` of other nodes can change
-- **Deferred evaluation**: an array spaced in wavelengths (`ula`, `3GPP`, `multibeam` with several element positions) in
+- **Deferred evaluation**: an array spaced in wavelengths (`ula`, `3GPP` with several element positions) in
   a layout without frequencies is generated only when a frequency is set; its nodes use the generic antenna meanwhile
 - **QDANT file**: stored as a normalised absolute path; [layout_csv_write](#layout_csv_write) writes it relative to the CSV file. The
   array is used as stored, not rescaled to the frequency of a band. A missing or unreadable file raises an error;

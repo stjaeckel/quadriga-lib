@@ -27,7 +27,7 @@ assertEqual( ans, ant );
 %% Omitted and [] inputs give the defaults, at every position
 ref = quadriga_lib.generate_antenna( 'omni' );
 assertEqual( size(ref.e_theta), [19, 37] );                                       % res default 10 for omni
-for k = 1 : 14
+for k = 1 : 12
     args = cell(1, k);
     assertEqual( quadriga_lib.generate_antenna( 'omni', args{:} ), ref );
 end
@@ -72,17 +72,11 @@ assertElementsAlmostEqual( min(p(:)) / max(p(:)), 0.1, 'absolute', 1e-12 );
 assertTrue( max(abs(real(a.e_theta(:)) - real(b.e_theta(:)))) > 0.01 );
 
 pat = quadriga_lib.generate_antenna('custom', 30, [], [60, 40]);
-a = quadriga_lib.generate_antenna('3gpp', [], [], [], 2, [], [], [], [], [], [], [], pat);     % pattern
+a = quadriga_lib.generate_antenna('3gpp', [], [], [], 2, [], [], [], [], [], [], pat);     % pattern
 assertEqual( size(a.e_theta), [7, 13, 2] );
 assertElementsAlmostEqual( real(a.e_theta(:, :, 2)), real(pat.e_theta), 'absolute', 1e-12 );
 
-beams = [ -30, 30; 0, 0 ];
-a = quadriga_lib.generate_antenna('multibeam', 30, [], [], [1, 4], [], [], [], [], beams, [], [], [], true); % beams, separate_beams
-assertEqual( size(a.port_weights), [4, 2] );
-a = quadriga_lib.generate_antenna('multibeam', 30, [], [], [1, 4], [], [], [], [], beams);
-assertEqual( size(a.port_weights), [4, 1] );
-
-a = quadriga_lib.generate_antenna('3gpp', 30, [], [], 2, [], [], 1, [], [], [], [], [], [], true); % apply_weights
+a = quadriga_lib.generate_antenna('3gpp', 30, [], [], 2, [], [], 1, [], [], [], [], true); % apply_weights
 assertEqual( size(a.e_theta), [7, 13] );
 assertElementsAlmostEqual( a.element_pos, [0; 0; 0], 'absolute', 1e-12 );
 
@@ -92,12 +86,12 @@ b = quadriga_lib.generate_antenna('3gpp', single(30), single(3e9), [], int32([2,
 assertElementsAlmostEqual( real(b.e_theta), real(a.e_theta), 'absolute', 1e-12 );
 assertElementsAlmostEqual( imag(b.port_weights), imag(a.port_weights), 'absolute', 1e-6 );         % steer rounded to single
 assertElementsAlmostEqual( b.element_pos, a.element_pos, 'absolute', 1e-6 );         % spacing rounded to single
-a = quadriga_lib.generate_antenna('multibeam', 30, [], [], 2, [], [], [], [], [], [], [], [], 1, int8(1)); % numeric flags
+a = quadriga_lib.generate_antenna('3gpp', 30, [], [], 2, [], [], 1, [], [], [], [], int8(1)); % numeric flag
 assertEqual( size(a.e_theta, 3), 1 );
 
 %% Errors
 assert_throws( @() quadriga_lib.generate_antenna(), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.generate_antenna( 'omni', [], [], [], [], [], [], [], [], [], [], [], [], [], [], [] ), ...
+assert_throws( @() quadriga_lib.generate_antenna( 'omni', [], [], [], [], [], [], [], [], [], [], [], [], [] ), ...
     'Wrong number of input arguments.' );
 assert_throws( @() out2( 'omni' ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.generate_antenna( 'omni', [10, 20] ), 'Input ''res'' must be a scalar.' );
@@ -107,14 +101,14 @@ assert_throws( @() quadriga_lib.generate_antenna('3gpp', 30, [], [], [], [], [],
     'Entries in ''ports'' must be non-negative integers.' );
 assert_throws( @() quadriga_lib.generate_antenna('3gpp', 30, [], [], [], [], NaN), ...
     'Entries in ''pol'' must be non-negative integers.' );
-assert_throws( @() quadriga_lib.generate_antenna('3gpp', 30, [], [], [], [], [], [], [], [], [], [], 0.1), ...
+assert_throws( @() quadriga_lib.generate_antenna('3gpp', 30, [], [], [], [], [], [], [], [], [], 0.1), ...
     'Input ''pattern'' must be a struct.' );
 assert_throws( @() quadriga_lib.generate_antenna('omni', 30, [], 90), ...
     'Input ''element'' is not used by type ''omni''.' );                                             % C++
 assert_throws( @() quadriga_lib.generate_antenna( 'bla' ), 'Input ''type'' has an unsupported value ''bla''.' ); % C++
-assert_throws( @() quadriga_lib.generate_antenna('3GPP-UT', 30, [], [], [], [], [], [], [], [], [], 1.5), ...
+assert_throws( @() quadriga_lib.generate_antenna('3GPP-UT', 30, [], [], [], [], [], [], [], [], 1.5), ...
     'Entries in ''locations'' must be non-negative integers.' );
-assert_throws( @() quadriga_lib.generate_antenna('3GPP-UT', 30, [], [], [], [], [], [], [], [], [], 9), ...
+assert_throws( @() quadriga_lib.generate_antenna('3GPP-UT', 30, [], [], [], [], [], [], [], [], 9), ...
     'Input ''locations'' must have labels from 1 to 8.' );                                          % C++
 
 %% Complex fields: field patterns and port weights are complex arrays, the split fields are gone
@@ -128,11 +122,11 @@ assertElementsAlmostEqual( quadriga_lib.calc_directivity(b), ref, 'absolute', 1e
 b = a; b.e_theta = single(a.e_theta); b.e_phi = single(a.e_phi);
 assertElementsAlmostEqual( quadriga_lib.calc_directivity(b), ref, 'absolute', 1e-5 );
 
-%% device_size and locations (positions 11 and 12), labels stay 1-based
-a = quadriga_lib.generate_antenna( '3GPP-UT', 30, [], [], [], [], [], [], [], [], [0.2, 0.1], [5, 1] );
+%% device_size and locations (positions 10 and 11), labels stay 1-based
+a = quadriga_lib.generate_antenna( '3GPP-UT', 30, [], [], [], [], [], [], [], [0.2, 0.1], [5, 1] );
 assertEqual( size(a.e_theta, 3), 2 );
 assertElementsAlmostEqual( a.element_pos, [0.1, -0.1; 0.05, -0.05; 0, 0], 'absolute', 1e-12 );
-a = quadriga_lib.generate_antenna( '3GPP-CPE', 30, [], [], [], [], [], [], [], [], [], 7 );
+a = quadriga_lib.generate_antenna( '3GPP-CPE', 30, [], [], [], [], [], [], [], [], 7 );
 assertElementsAlmostEqual( a.element_pos, [0; 0.1; 0.1], 'absolute', 1e-12 );
 
 end

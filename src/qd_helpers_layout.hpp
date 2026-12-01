@@ -55,26 +55,23 @@ enum : unsigned
     t_custom = 2,
     t_ula = 4,
     t_3gpp = 8,
-    t_multibeam = 16,
-    t_device = 32,   // 3GPP-UT, 3GPP-CPE
-    t_qdant = 64,    // the antenna is read from a QDANT file
-    t_all = 127,     // the types above
-    t_none = 128     // 'none': no antenna (i_antenna = 0); takes no other antenna column
+    t_device = 16,   // 3GPP-UT, 3GPP-CPE
+    t_qdant = 32,    // the antenna is read from a QDANT file
+    t_all = 63,      // the types above
+    t_none = 64      // 'none': no antenna (i_antenna = 0); takes no other antenna column
 };
 
 // The arguments of generate_antenna that have a column: name, kind of value, generator types that use it. A new
 // argument is one line here; it is a column after 'qdant_id', for the antenna lines and for the reader and writer
-#define QD_LAYOUT_ANTENNA_ARGS(X)                                                  \
+#define QD_LAYOUT_ANTENNA_ARGS(X)                                                 \
     X(res, number, t_all & ~t_qdant)                                              \
-    X(element, list, t_custom | t_3gpp | t_multibeam | t_device)                  \
-    X(panel, int_list, t_ula | t_3gpp | t_multibeam)                              \
-    X(spacing, list, t_ula | t_3gpp | t_multibeam)                                \
-    X(pol, int_list, t_ula | t_3gpp | t_multibeam | t_device)                     \
+    X(element, list, t_custom | t_3gpp | t_device)                                \
+    X(panel, int_list, t_ula | t_3gpp)                                            \
+    X(spacing, list, t_ula | t_3gpp)                                              \
+    X(pol, int_list, t_ula | t_3gpp | t_device)                                   \
     X(ports, int_list, t_ula | t_3gpp)                                            \
     X(steer, matrix, t_ula | t_3gpp)                                              \
-    X(beams, matrix, t_multibeam)                                                 \
-    X(separate_beams, flag, t_multibeam)                                          \
-    X(apply_weights, flag, t_ula | t_3gpp | t_multibeam)                          \
+    X(apply_weights, flag, t_ula | t_3gpp)                                        \
     X(device_size, list, t_device)                                                \
     X(locations, int_list, t_device)
 
@@ -184,8 +181,6 @@ static inline unsigned antenna_type_mask(const std::string &type)
         return t_ula;
     if (type == "3GPP" || type == "3gpp")
         return t_3gpp;
-    if (type == "multibeam")
-        return t_multibeam;
     if (type == "3GPP-UT" || type == "3gpp-ut" || type == "3GPP-CPE" || type == "3gpp-cpe")
         return t_device;
     if (type == "qdant")
@@ -310,8 +305,7 @@ static inline void qd_check_antenna_cell(const qd_csv::table &T, size_t r, size_
                 throw std::runtime_error(T.where(r, c) + " must have non-negative integer entries.");
         break;
     case col_kind::matrix:
-        if (const arma::uword n = T.get_matrix(r, c).n_cols; id == c_beams && n != 2 && n != 3)
-            throw std::runtime_error(T.where(r, c) + " must have 2 or 3 entries per beam ('" + std::string(T.cell(r, c)) + "').");
+        T.get_matrix(r, c);
         break;
     default:
         break;

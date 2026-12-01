@@ -75,14 +75,11 @@ TEST_CASE("set_antenna - the argument form gives the same array as generate_ante
         args_t args;
         ant_t ref;
     };
-    const arma::mat beams = {{0.0, 30.0}, {0.0, 10.0}, {1.0, 0.5}};
     const std::vector<item> items = {
-        {"multibeam", {{"res", {45.0}}, {"element", {100.0, 80.0}}, {"panel", {2.0, 2.0}}, {"beams", beams}, {"separate_beams", {1.0}}},
-         quadriga_lib::generate_antenna<double>("multibeam", 45.0, 3.5e9, {100.0, 80.0}, {2, 2}, {}, {}, {}, {}, beams, {}, {}, ant_t(), true)},
         {"ula", {{"res", {45.0}}, {"panel", {4.0}}, {"spacing", {0.7}}, {"ports", {2.0}}, {"apply_weights", {1.0}}},
-         quadriga_lib::generate_antenna<double>("ula", 45.0, 3.5e9, {}, {4}, {0.7}, {}, {2}, {}, {}, {}, {}, ant_t(), false, true)},
+         quadriga_lib::generate_antenna<double>("ula", 45.0, 3.5e9, {}, {4}, {0.7}, {}, {2}, {}, {}, {}, ant_t(), true)},
         {"3GPP-UT", {{"res", {45.0}}, {"pol", {2.0}}, {"device_size", {0.12, 0.06}}, {"locations", {3.0, 1.0}}},
-         quadriga_lib::generate_antenna<double>("3GPP-UT", 45.0, 3.5e9, {}, {}, {}, {2}, {}, {}, {}, {0.12, 0.06}, {3, 1})},
+         quadriga_lib::generate_antenna<double>("3GPP-UT", 45.0, 3.5e9, {}, {}, {}, {2}, {}, {}, {0.12, 0.06}, {3, 1})},
         {"custom", {{"res", {30.0}}, {"element", {50.0, 20.0, 15.0}}}, quadriga_lib::generate_antenna<double>("custom", 30.0, 3.5e9, {50.0, 20.0, 15.0})},
         {"half-wave-dipole", {{"res", {30.0}}}, quadriga_lib::generate_antenna<double>("half-wave-dipole", 30.0, 3.5e9)},
         {"iso", {}, quadriga_lib::generate_antenna<double>("iso", NAN, 3.5e9)},
@@ -107,48 +104,30 @@ TEST_CASE("set_antenna - the argument form gives the same array as generate_ante
     CHECK(qd_layout_diff_array(M.antenna[0][0], quadriga_lib::generate_antenna<double>("dipole", 45.0, 6e9), gen_tol) == "");
 }
 
-TEST_CASE("set_antenna - a beams cell lists one beam per ';'-part")
+TEST_CASE("set_antenna - a steer cell lists one beam per ';'-part")
 {
-    // generate_antenna takes 'beams' as [2 or 3, n_beams]; the antenna line and the CSV cell hold one beam (az, el[, w])
-    // per ';'-part, the transpose, so that 'beams' reads as 'steer' (one panel per part)
-    qd_layout_files dir("set_antenna_beams");
-    const arma::mat beams = {{0.0, 30.0}, {0.0, 10.0}, {1.0, 0.5}}; // Beam 1 at (0, 0) with weight 1, beam 2 at (30, 10) with 0.5
-    const ant_t ref = quadriga_lib::generate_antenna<double>("multibeam", 45.0, 3.5e9, {}, {2, 2}, {}, {}, {}, {}, beams);
+    // The antenna line and the CSV cell hold one beam (tilt, pan, gain) per ';'-part; all panels get all beams
+    qd_layout_files dir("set_antenna_steer");
+    const arma::mat steer = {{12.0, 0.0, 0.0}, {6.0, -20.0, -3.0}};
+    const ant_t ref = quadriga_lib::generate_antenna<double>("3gpp", 45.0, 3.5e9, {}, {2, 2, 1, 2}, {}, {}, {1, 1}, steer);
+    REQUIRE(ref.n_ports() == 4);
     quadriga_lib::layout L = qd_layout_build();
     L.center_freq = {3.5e9};
-    quadriga_lib::set_antenna(L, "multibeam", args_t{{"res", {45.0}}, {"panel", {2.0, 2.0}}, {"beams", beams}}, false, {0});
-    CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"multibeam,45,\"2,2\",\"0,0,1;30,10,0.5\""}});
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 2.0, 1.0, 2.0}}, {"ports", {1.0, 1.0}}, {"steer", steer}}, false, {0});
+    CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"3gpp,45,\"2,2,1,2\",\"1,1\",\"12,0,0;6,-20,-3\""}});
     REQUIRE(L.antenna.size() == 1);
     CHECK(qd_layout_diff_array(L.antenna[0][0], ref, gen_tol) == "");
 
-    // A vector in the argument map is one beam
-    quadriga_lib::layout V = qd_layout_build();
-    V.center_freq = {3.5e9};
-    quadriga_lib::set_antenna(V, "multibeam", args_t{{"res", {45.0}}, {"beams", {30.0, 10.0}}}, true, {1});
-    CHECK(V.antenna_args == std::vector<std::vector<std::string>>{{"multibeam,45,\"30,10\""}});
-    REQUIRE(V.antenna.size() == 1);
-    CHECK(qd_layout_diff_array(V.antenna[0][0], quadriga_lib::generate_antenna<double>("multibeam", 45.0, 3.5e9, {}, {}, {}, {}, {}, {}, arma::mat(arma::vec{30.0, 10.0})), gen_tol) == "");
-
-    // Written and read: the cell holds the transposed form and reads back to the same array
+    // Written and read
     quadriga_lib::layout_csv_write(dir.path("tx.csv"), "", L);
-    CHECK(has(dir.read("tx.csv"), ",\"0,0,1;30,10,0.5\"\n"));
+    CHECK(has(dir.read("tx.csv"), ",\"12,0,0;6,-20,-3\"\n"));
     const quadriga_lib::layout L2 = quadriga_lib::layout_csv_read(dir.path("tx.csv"), "", {3.5e9});
     REQUIRE(L2.antenna.size() == 1);
     REQUIRE(L2.antenna[0].size() == 1);
     CHECK(qd_layout_diff_array(L2.antenna[0][0], ref, gen_tol) == "");
 
-    // A file typed by hand: two beams given by azimuth and elevation
-    dir.write("hand.csv", "name,x,y,z,antenna,res,panel,beams\nBS,0,0,10,multibeam,45,\"2,2\",\"0,0;30,10\"\n");
-    const quadriga_lib::layout H = quadriga_lib::layout_csv_read(dir.path("hand.csv"), "", {3.5e9});
-    REQUIRE(H.antenna.size() == 1);
-    REQUIRE(H.antenna[0].size() == 1);
-    const ant_t ref2 = quadriga_lib::generate_antenna<double>("multibeam", 45.0, 3.5e9, {}, {2, 2}, {}, {}, {}, {}, arma::mat{{0.0, 30.0}, {0.0, 10.0}});
-    CHECK(qd_layout_diff_array(H.antenna[0][0], ref2, gen_tol) == "");
-
-    // A beam of another length
-    dir.write("bad.csv", "name,x,y,z,antenna,beams\nBS,0,0,10,multibeam,\"0,0,1,1;30,10,1,1\"\n");
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read(dir.path("bad.csv"), "", {3.5e9}); }), "column 'beams' must have 2 or 3 entries per beam"));
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::set_antenna(V, "multibeam", args_t{{"beams", arma::mat(4, 2, arma::fill::zeros)}}); }), "'beams' must be a matrix with 2 or 3 rows"));
+    // An IRS is not a node antenna
+    CHECK_THROWS_AS(quadriga_lib::set_antenna(L, "irs"), std::invalid_argument);
 }
 
 TEST_CASE("set_antenna - the index form assigns entries of the layout")
@@ -255,7 +234,7 @@ TEST_CASE("set_antenna - one line for all bands is generated per band")
     CHECK(qd_layout_diff_array(L.antenna[1][0], quadriga_lib::generate_antenna<double>("dipole", 45.0, 3.5e9), gen_tol) == "");
     // A device in metres: one array per band, at the same positions
     REQUIRE(L.antenna[2].size() == 2);
-    CHECK(qd_layout_diff_array(L.antenna[2][1], quadriga_lib::generate_antenna<double>("3GPP-UT", 45.0, 28e9, {}, {}, {}, {}, {}, {}, {}, {}, {1, 2}), gen_tol) == "");
+    CHECK(qd_layout_diff_array(L.antenna[2][1], quadriga_lib::generate_antenna<double>("3GPP-UT", 45.0, 28e9, {}, {}, {}, {}, {}, {}, {}, {1, 2}), gen_tol) == "");
     CHECK(arma::approx_equal(L.antenna[2][0].element_pos, L.antenna[2][1].element_pos, "absdiff", 0.0));
 
     // Equal text is one antenna; the entry that no node uses any more is removed
@@ -358,7 +337,7 @@ TEST_CASE("set_antenna - a spaced array without a frequency is deferred")
     REQUIRE(L.antenna[1].size() == 1);
     CHECK(qd_layout_diff_array(L.antenna[1][0], quadriga_lib::generate_antenna<double>("3gpp", 45.0), gen_tol) == "");
     REQUIRE(L.antenna[2].size() == 1);
-    CHECK(qd_layout_diff_array(L.antenna[2][0], quadriga_lib::generate_antenna<double>("3GPP-UT", 45.0, NAN, {}, {}, {}, {}, {}, {}, {}, {}, {1, 5}), gen_tol) == "");
+    CHECK(qd_layout_diff_array(L.antenna[2][0], quadriga_lib::generate_antenna<double>("3GPP-UT", 45.0, NAN, {}, {}, {}, {}, {}, {}, {}, {1, 5}), gen_tol) == "");
 
     const quadriga_lib::layout before = L;
     CHECK(has(qd_layout_throws([&] { L.eval_antennas(); }), "Tx node 'BS1', sector 0: "));
@@ -370,7 +349,7 @@ TEST_CASE("set_antenna - a spaced array without a frequency is deferred")
     REQUIRE(L.antenna.size() == 3);
     REQUIRE(L.antenna[0].size() == 1);
     CHECK(qd_layout_diff_array(L.antenna[0][0], quadriga_lib::generate_antenna<double>("3gpp", 45.0, 2e9, {}, {2, 1}), gen_tol) == "");
-    CHECK(qd_layout_diff_array(L.antenna[2][0], quadriga_lib::generate_antenna<double>("3GPP-UT", 45.0, 2e9, {}, {}, {}, {}, {}, {}, {}, {}, {1, 5}), gen_tol) == "");
+    CHECK(qd_layout_diff_array(L.antenna[2][0], quadriga_lib::generate_antenna<double>("3GPP-UT", 45.0, 2e9, {}, {}, {}, {}, {}, {}, {}, {1, 5}), gen_tol) == "");
 
     // A frequency list given to eval_antennas does the same
     quadriga_lib::layout M = before;

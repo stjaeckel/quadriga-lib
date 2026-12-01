@@ -32,12 +32,12 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_no
   generic antenna, one value for all chosen nodes or one per node in the order of `i_node`, an empty list = 0 (then
   `args` must be None and `evaluate` is not used)
 - **`args`** — Dict with the arguments of [[generate_antenna]] as keys, with the meaning given there: `res`,
-  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `beams`, `device_size`, `locations` as
-  numbers, vectors or matrices in the shapes given there (a `beams` vector is one beam; `steer`: one matrix for all
-  panels), `separate_beams` and `apply_weights` as bool or 0 or 1; a key that the type does not use raises an error;
-  `pattern` is not available (an array built with it is set with [[set_antenna_array]]); the key `center_freq` is the
-  same as the argument; e.g. `{"panel": [4, 4, 1, 2], "pol": 3}`. For a QDANT file only `id`, the 1-based entry of the
-  file (default 1). Default: None (none)
+  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `device_size`, `locations` as numbers,
+  vectors or matrices in the shapes given there (`steer`: one matrix for all panels), `apply_weights` as
+  bool or 0 or 1; a key that the type does not use raises an error; `pattern` is not available (an array built with it
+  is set with [[set_antenna_array]]); the key `center_freq` is the same as the argument; e.g.
+  `{"panel": [4, 4, 1, 2], "pol": 3}`. For a QDANT file only `id`, the 1-based entry of the file (default 1). Default:
+  None (none)
 - **`rx`** — `False`: set the antenna of Tx nodes (`layout_in["tx"]`); `True`: of Rx nodes (`layout_in["rx"]`); default:
   `False`
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by `rx`, 0-based; int or `(n,)`; `None`: all of them;
@@ -70,7 +70,7 @@ layout = qd.layout.set_antenna( layout, 2, rx=True, i_node=[0, 1] )
   later
 - **Antenna lists**: after the call, equal descriptions share one entry, entries are numbered in order of first use (Tx
   nodes first), and entries that no node uses are removed, so `i_antenna` of other nodes can change
-- **Deferred evaluation**: an array spaced in wavelengths (`ula`, `3GPP`, `multibeam` with several element positions) in
+- **Deferred evaluation**: an array spaced in wavelengths (`ula`, `3GPP` with several element positions) in
   a layout without frequencies is generated only when a frequency is set; its nodes use the generic antenna meanwhile
 - **QDANT file**: stored as a normalised absolute path; [[layout.csv_write]] writes it relative to the CSV file. The
   array is used as stored, not rescaled to the frequency of a band. A missing or unreadable file raises a

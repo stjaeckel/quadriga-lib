@@ -1161,11 +1161,11 @@ void quadriga_lib::set_antenna(
 - **`type`** — Antenna type of [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna), e.g. `3GPP`, `dipole`; a QDANT file, i.e. a name ending in `.qdant`
   (any case), absolute or relative to the current folder; or `none` (no antenna, for all bands, without `args`)
 - **`args`** *(optional)* — Arguments of [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna) by name, with the meaning given there: `res`,
-  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `beams`, `device_size`, `locations` as
-  numbers, vectors or matrices in the shapes given there (a `beams` vector is one beam; `steer`: one matrix for all
-  panels), `separate_beams` and `apply_weights` as 0 or 1; a name that the type does not use throws; `pattern` is not
-  available (an array built with it is set with the second form); `center_freq` here is the same as the argument. For
-  a QDANT file only `id`, the 1-based entry of the file (default 1)
+  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `device_size`, `locations` as numbers,
+  vectors or matrices in the shapes given there (`steer`: one matrix for all panels), `apply_weights` as
+  0 or 1; a name that the type does not use throws; `pattern` is not available (an array built with it is set with the
+  second form); `center_freq` here is the same as the argument. For a QDANT file only `id`, the 1-based entry of the
+  file (default 1)
 - **`array`** — Valid single-frequency array
 - **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
   for all picked nodes or one per node in the order of `i_node`; empty: 0
@@ -1194,7 +1194,7 @@ quadriga_lib::set_antenna(L, arma::uvec{2}, true, {0, 1});
   later
 - **Antenna lists**: after the call, equal descriptions share one entry, entries are numbered in order of first use (Tx
   nodes first), and entries that no node uses are removed, so `i_antenna` of other nodes can change
-- **Deferred evaluation**: an array spaced in wavelengths (`ula`, `3GPP`, `multibeam` with several element positions) in
+- **Deferred evaluation**: an array spaced in wavelengths (`ula`, `3GPP` with several element positions) in
   a layout without frequencies is generated only when a frequency is set; its nodes use the generic antenna meanwhile
 - **QDANT file**: stored as a normalised absolute path; [layout_csv_write](#layout_csv_write) writes it relative to the CSV file. The
   array is used as stored, not rescaled to the frequency of a band. A missing or unreadable file throws

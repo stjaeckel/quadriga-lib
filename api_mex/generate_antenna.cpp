@@ -12,8 +12,9 @@ SECTION!*/
 # GENERATE_ANTENNA
 Generate an antenna array of a given type
 
-- Creates every built-in antenna: single elements, uniform linear arrays, 3GPP TR 38.901 panel arrays, multibeam arrays,
-  and the handheld UT and CPE devices. `type` selects the antenna; the other inputs set its parameters
+- Creates every built-in antenna: single elements, uniform linear arrays, 3GPP TR 38.901 panel arrays, and the
+  handheld UT and CPE devices; [[generate_irs]] creates reflecting surfaces. `type` selects the antenna; the other
+  inputs set its parameters
 - The result holds one pattern per element, the element positions and the port weights. Ports stay separate from the
   elements unless `apply_weights` is set; [[apply_port_weights]] combines them later
 - Panel inputs use the TR notation: `P` polarizations, `M` rows, `N` columns, `Mg` and `Ng` panels, and `M_P`, `N_P`
@@ -32,17 +33,13 @@ ant = quadriga_lib.generate_antenna( 'custom', res, center_freq, element );
 
 % Uniform linear array (isotropic element) and TR 38.901 panel array
 ant = quadriga_lib.generate_antenna( 'ula', res, center_freq, [], panel, spacing, pol, ports, steer, ...
-    [], [], [], pattern, [], apply_weights );
+    [], [], pattern, apply_weights );
 ant = quadriga_lib.generate_antenna( '3GPP', res, center_freq, element, panel, spacing, pol, ports, steer, ...
-    [], [], [], pattern, [], apply_weights );
+    [], [], pattern, apply_weights );
 
 % Handheld UT and CPE
 ant = quadriga_lib.generate_antenna( '3GPP-UT', res, center_freq, element, [], [], pol, [], [], ...
-    [], device_size, locations, pattern );
-
-% Multi-beam panel array
-ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, panel, spacing, pol, [], [], ...
-    beams, [], [], [], separate_beams, apply_weights );
+    device_size, locations, pattern );
 ```
 
 ## Inputs:
@@ -56,7 +53,6 @@ ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, pan
    | `custom`                     | One element with given beamwidths, peak gain equal to its directivity      | `element`                                                                          |
    | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
    | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
-   | `multibeam`                  | Panel array with beams toward given directions                             | `element`, `panel`, `spacing`, `pol`, `beams`, `separate_beams`, `apply_weights`   |
    | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
    | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
 - **`res`** — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has `floor(360 / res)` azimuth
@@ -67,7 +63,6 @@ ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, pan
   - `custom` `[az_3dB, el_3dB, floor_dB]`: half-power beamwidths in degrees (> 0, Inf: no taper); floor of the power
     pattern as a positive attenuation in dB below the peak (10: 10 dB below the peak; Inf: no floor); default
     `[90, 90, Inf]`
-  - `multibeam`: the same, default `[120, 120, Inf]`
   - `3GPP` `[phi_3dB, theta_3dB, SLA_V, A_max, G_max]` of TR 38.901 Table 7.3-1: beamwidths in degrees (> 0, Inf: no
     taper); SLA_V and A_max as positive attenuations in dB below the peak, as in the TR (>= 0, Inf: no limit); G_max in
     dBi (finite or NaN); default `[65, 65, 30, 30, 8]`; not together with `pattern`
@@ -89,8 +84,6 @@ ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, pan
   degrees, -90 to 90; gain in dB, -300 to 300, scales the port weights (0: unit power). `[n_beams, 1..3]`: all panels
   get all beams; `[n_beams, 1..3, Mg·Ng]`: one slice per panel (order `mg`, `ng`). Omitted columns: 0; NaN in a row
   disables the beam. A non-zero tilt needs `M_P < M`, a non-zero pan `N_P < N`; default: one beam `[0, 0, 0]`
-- **`beams`** — `[2, n_beams]` or `[3, n_beams]`: azimuth in degrees; elevation in degrees; weight (linear; 2 rows: 1);
-  finite; default: `[0; 0; 1]`
 - **`device_size`** — `[X, Y, Z]` in m (depth, width, height); NaN or left off: the default; default: `3GPP-UT`
   `[0.15, 0.07, 0]` with X, Y > 0 and Z = 0, `3GPP-CPE` `[0, 0.2, 0.2]` with X = 0 and Y, Z >= 0
 - **`locations`** — TR location labels (`3GPP-UT` 1 to 8, `3GPP-CPE` 1 to 9), not array indices; any order, repeats
@@ -100,7 +93,6 @@ ant = quadriga_lib.generate_antenna( 'multibeam', res, center_freq, element, pan
   `center_freq` are not used, the generator sets them; a one-element pattern gets the polarizations of `pol`, one with
   several elements is a polarization set used as given and needs `pol` `[1, 1]`; for `3GPP-UT`, a pattern on an
   irregular grid is first resampled to a regular one; default: `[]` (the element of the type)
-- **`separate_beams`** — If `true`, one port per beam (weights ignored); default: `false`
 - **`apply_weights`** — If `true`, combine each port into one pattern at its sub-array center, without the ports of
   disabled beams; needs no memory for the element patterns; default: `false`
 
@@ -152,9 +144,6 @@ w = ant.port_weights(:, 2*(1 + 3*1) + (1:2));     % both polarizations of beam 2
 - **Polarization** (TR 38.901 clause 7.3.2): `pol` 2 has the slants ζ = 0° and 90°, `pol` 3 ζ = +45° and -45°, in this
   element order. Model-1 turns the element by ζ about its boresight (eq. 7.3-3). Model-2 keeps the power pattern
   `A' = |F_θ|² + |F_φ|²` and sets `F_θ = √A' cos ζ`, `F_φ = √A' sin ζ` (eq. 7.3-4, 7.3-5)
-- **`multibeam`**: maximum-ratio-transmission weights for the directions in `beams`, exact for one beam and approximate
-  for several; only the ratios of the beam weights matter. One port per polarization, with `separate_beams` one per
-  polarization and beam
 - **`3GPP-UT`** (TR 38.901 clause 7.3): `P` elements at each entry of `locations` (Fig. 7.3-2), polarization fastest.
   Each element is rolled about its boresight by 90° (45° for two field patterns: `pol` 2 or a two-element `pattern`) and
   turned to the bearing `atan2(y, x)` of its location (Tables A.6-1, A.6-2). `pol` 1 and 2 with their default model are
@@ -164,6 +153,7 @@ w = ant.port_weights(:, 2*(1 + 3*1) + (1:2));     % both polarizations of beam 2
   +x. TR 38.901 defines no CPE element; the default is the UE element of TR 38.803 Table 5.2.3.3-1
 
 ## See also:
+- [[generate_irs]] (reflecting surface with its codebook)
 - [[apply_port_weights]] (combines the ports into patterns)
 - [[rotate_pattern]] (turns an antenna)
 - [[calc_directivity]], [[calc_beamwidth]] (check the generated patterns)
@@ -172,7 +162,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 1 || nrhs > 15)
+    if (nrhs < 1 || nrhs > 13)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
 
     if (nlhs > 1)
@@ -188,16 +178,14 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::uvec pol = (nrhs < 7) ? arma::uvec() : qd_mex_get_Col<arma::uword>(prhs[6], false, "pol");
     const arma::uvec ports = (nrhs < 8) ? arma::uvec() : qd_mex_get_Col<arma::uword>(prhs[7], false, "ports");
     const arma::cube steer = (nrhs < 9) ? arma::cube() : qd_mex_get_Cube<double>(prhs[8], false, "steer");
-    const arma::mat beams = (nrhs < 10) ? arma::mat() : qd_mex_get_Mat<double>(prhs[9], false, "beams");
-    const arma::vec device_size = (nrhs < 11) ? arma::vec() : qd_mex_get_Col<double>(prhs[10], false, "device_size");
-    const arma::uvec locations = (nrhs < 12) ? arma::uvec() : qd_mex_get_Col<arma::uword>(prhs[11], false, "locations");
-    const quadriga_lib::arrayant<double> pattern = (nrhs < 13 || mxIsEmpty(prhs[12])) ? quadriga_lib::arrayant<double>() : qd_mex_struct2arrayant(prhs[12], false, false, "pattern"); // Validated by the C++ function
-    const bool separate_beams = (nrhs < 14) ? false : qd_mex_get_scalar<bool>(prhs[13], "separate_beams", false);
-    const bool apply_weights = (nrhs < 15) ? false : qd_mex_get_scalar<bool>(prhs[14], "apply_weights", false);
+    const arma::vec device_size = (nrhs < 10) ? arma::vec() : qd_mex_get_Col<double>(prhs[9], false, "device_size");
+    const arma::uvec locations = (nrhs < 11) ? arma::uvec() : qd_mex_get_Col<arma::uword>(prhs[10], false, "locations");
+    const quadriga_lib::arrayant<double> pattern = (nrhs < 12 || mxIsEmpty(prhs[11])) ? quadriga_lib::arrayant<double>() : qd_mex_struct2arrayant(prhs[11], false, false, "pattern"); // Validated by the C++ function
+    const bool apply_weights = (nrhs < 13) ? false : qd_mex_get_scalar<bool>(prhs[12], "apply_weights", false);
 
     quadriga_lib::arrayant<double> ant;
     CALL_QD(ant = quadriga_lib::generate_antenna<double>(type, res, center_freq, element, panel, spacing, pol, ports, steer,
-                                                         beams, device_size, locations, pattern, separate_beams, apply_weights));
+                                                         device_size, locations, pattern, apply_weights));
 
     plhs[0] = qd_mex_arrayant2struct(ant);
 }

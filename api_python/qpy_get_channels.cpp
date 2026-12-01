@@ -720,6 +720,7 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
   negative when the IRS is close to the Tx-Rx line
 
 ## See also:
+- [[generate_irs]] (IRS array with a codebook)
 - [[channel.spherical]] (the channel of each segment)
 MD!*/
 

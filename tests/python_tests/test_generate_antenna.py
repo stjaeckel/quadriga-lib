@@ -3,8 +3,8 @@
 # Part of quadriga-lib — see LICENSE for terms.
 
 # Python interface test for quadriga_lib.arrayant.generate_antenna.
-# Scope: each argument once on one type, omitted and None arguments, output dict, layouts and dtypes of 'beams' and
-# 'pattern', error paths. Physics validation lives in the Catch2 suite (test_generate_antenna.cpp).
+# Scope: each argument once on one type, omitted and None arguments, output dict, layouts and dtypes of 'pattern',
+# error paths; generate_irs. Physics validation lives in the Catch2 suite (test_generate_antenna.cpp).
 
 import sys
 import os
@@ -20,8 +20,8 @@ if package_path not in sys.path:
 
 import quadriga_lib
 
-OPTIONAL = ("center_freq", "element", "panel", "spacing", "pol", "ports", "steer", "beams", "device_size",
-            "locations", "pattern", "separate_beams", "apply_weights")
+OPTIONAL = ("center_freq", "element", "panel", "spacing", "pol", "ports", "steer", "device_size",
+            "locations", "pattern", "apply_weights")
 
 
 class test_case(unittest.TestCase):
@@ -117,25 +117,39 @@ class test_case(unittest.TestCase):
         self.assertEqual(a["e_theta"].shape, (7, 13, 2))
         npt.assert_allclose(a["e_theta"].real[:, :, 1], pat["e_theta"].real[:, :, 0], atol=1e-12, rtol=0)
 
-        beams = [[-30.0, 30.0], [0.0, 0.0]]
-        self.assertEqual(f("multibeam", 30, panel=[1, 4], beams=beams, separate_beams=True)["port_weights"].shape, (4, 2))
-        self.assertEqual(f("multibeam", 30, panel=[1, 4], beams=beams)["port_weights"].shape, (4, 1))
-
         a = f("3gpp", 30, panel=2, ports=1, apply_weights=np.bool_(True))
         self.assertEqual(a["e_theta"].shape, (7, 13, 1))
         npt.assert_allclose(a["element_pos"], np.zeros((3, 1)), atol=1e-12, rtol=0)
 
-    def test_beams_layout_and_dtype(self):
-        f = quadriga_lib.arrayant.generate_antenna
-        b = np.array([[20.0, 0.0], [-7.0, 30.0], [2.0, 1.0]])
-        ref = f("multibeam", 30, panel=[2, 3], beams=b)
-        for beams in (b.tolist(), np.asfortranarray(b), b.astype(np.float32), np.ascontiguousarray(b), b.astype(np.int64)):
-            out = f("multibeam", 30, panel=[2, 3], beams=beams)
-            npt.assert_allclose(out["port_weights"], ref["port_weights"], atol=1e-6, rtol=0)
-        two = f("multibeam", 30, panel=[2, 3], beams=b[:2])  # 2 rows: weight 1
-        npt.assert_array_equal(two["port_weights"].real, f("multibeam", 30, panel=[2, 3], beams=np.vstack((b[:2], [1, 1])))["port_weights"].real)
-        one = f("multibeam", 30, panel=[2, 3], beams=[20.0, -7.0])  # 1D: one beam
-        npt.assert_array_equal(one["port_weights"].real, f("multibeam", 30, panel=[2, 3], beams=[[20.0], [-7.0]])["port_weights"].real)
+    def test_generate_irs(self):
+        f = quadriga_lib.arrayant.generate_irs
+        a = f(center_freq=3e9, panel=[2, 2], steer_tx=[0, 0], steer_rx=[0, 0], gain=-20)
+        self.assertEqual(a["e_theta"].shape, (37, 73, 4))  # res = 5
+        self.assertEqual(a["name"], "irs")
+        npt.assert_allclose(a["port_weights"], np.full((4, 1), 0.1), atol=1e-12, rtol=0)
+
+        # Pan 30 degree, d_H = 0.5: phase step -pi/2 toward +y; a 1D direction is one row; the Tx row serves both entries
+        rx = np.array([[0.0, 0.0], [0.0, 30.0]])
+        for order in "CF":
+            a = f(res=30, panel=[1, 2], steer_tx=[0.0, 30.0], steer_rx=np.array(rx, order=order))
+            s = np.sqrt(0.5)
+            npt.assert_allclose(a["port_weights"], [[s + s * 1j, 1j], [s - s * 1j, -1j]], atol=1e-12, rtol=0)
+
+        # Positions far away equal directions, also mixed, for a moved and turned IRS; a 1D position is one column
+        ip, io, pan = np.array([1.0, 2.0, 3.0]), np.array([0.0, 0.0, 0.5]), np.deg2rad(30.0)
+        pos = lambda p: ip + 1e8 * np.array([np.cos(p + 0.5), np.sin(p + 0.5), 0.0])
+        scene = dict(res=30, panel=[1, 2], irs_pos=ip, irs_orientation=io)
+        b = f(tx_pos=pos(pan), rx_pos=np.stack([pos(0.0), pos(pan)], axis=1), **scene)
+        npt.assert_allclose(b["port_weights"], a["port_weights"], atol=1e-6, rtol=0)
+        b = f(tx_pos=pos(pan).tolist(), steer_rx=rx.tolist(), **scene)
+        npt.assert_allclose(b["port_weights"], a["port_weights"], atol=1e-6, rtol=0)
+        self.assertEqual(f(res=30, element=[60, 60], spacing=[0.4], pol=[3, 2], steer_tx=[0], steer_rx=[0])["port_weights"].shape, (2, 1))
+
+        with self.assertRaises(ValueError) as ctx:
+            f(steer_tx=[0, 0])
+        self.assertIn("Exactly one of the inputs 'rx_pos' and 'steer_rx' must be given.", str(ctx.exception))
+        with self.assertRaises(TypeError):
+            f(5.0, steer_tx=[0, 0], steer_rx=[0, 0])  # Keyword-only
 
     def test_pattern_layout_and_dtype(self):
         f = quadriga_lib.arrayant.generate_antenna
@@ -167,12 +181,10 @@ class test_case(unittest.TestCase):
         pat = quadriga_lib.arrayant.generate_antenna("custom", 30, element=[60.0, 40.0])
         keep = {k: (v.copy() if isinstance(v, np.ndarray) else v) for k, v in pat.items()}
         steer = np.array([30.0, 5.0])
-        beams = np.array([[20.0, 0.0], [-7.0, 30.0], [2.0, 1.0]])
-        s0, b0 = steer.copy(), beams.copy()
+        s0 = steer.copy()
         quadriga_lib.arrayant.generate_antenna("3gpp", panel=[2, 2], ports=[1, 1], pol=[3, 2], steer=steer, pattern=pat)
-        quadriga_lib.arrayant.generate_antenna("multibeam", 30, panel=[2, 3], beams=beams, apply_weights=True)
+        quadriga_lib.arrayant.generate_irs(steer_tx=steer, steer_rx=steer)
         npt.assert_array_equal(steer, s0)
-        npt.assert_array_equal(beams, b0)
         for k in keep:
             npt.assert_array_equal(pat[k], keep[k])
 
@@ -188,10 +200,9 @@ class test_case(unittest.TestCase):
             with self.assertRaises(ValueError) as ctx:
                 f("3gpp", 30, **{name: value})
             self.assertIn("Input '" + name + "' must contain integers from 0 to", str(ctx.exception))
-        for name in ("separate_beams", "apply_weights"):
-            with self.assertRaises(TypeError) as ctx:
-                f("multibeam", 30, **{name: 1})
-            self.assertIn("Input '" + name + "' must be a bool or None.", str(ctx.exception))
+        with self.assertRaises(TypeError) as ctx:
+            f("3gpp", 30, apply_weights=1)
+        self.assertIn("Input 'apply_weights' must be a bool or None.", str(ctx.exception))
         with self.assertRaises(TypeError) as ctx:
             f("3gpp", 30, pattern=[1.0])
         self.assertIn("Input 'pattern' must be a dict or None.", str(ctx.exception))

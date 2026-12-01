@@ -90,6 +90,7 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
   negative when the IRS is close to the Tx-Rx line
 
 ## See also:
+- [[generate_irs]] (IRS array with a codebook)
 - [[get_channels_spherical]] (the channel of each segment)
 MD!*/
 
