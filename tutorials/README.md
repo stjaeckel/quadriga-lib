@@ -142,7 +142,7 @@ The committed notebook `<stem>.ipynb`, without outputs, is the source of a tutor
 
 The page title comes from `title` in the metadata, so the notebook has no `#` heading; its sections start with `##`, subsections with `###`. A notebook typically has:
 
-1. A first Markdown cell, without heading: what the tutorial teaches, which prior knowledge or tutorials it builds on, and what it needs: the oldest Quadriga-Lib release (as in `min_version`), the packages, and a link to the setup (`tutorials.html#setup`).
+1. A first Markdown cell, without heading: what the tutorial teaches, which prior knowledge or tutorials it builds on, and what it needs: the oldest Quadriga-Lib release (as in `min_version`), the packages, and a link to the setup (`tutorials.html#setup`). Prerequisites are easy to find, and look alike in all tutorials, as a short list after "This tutorial builds on:", even with a single entry. An entry usually gives the linked title, its part if it belongs to a series, and what is used from it.
 2. A first code cell with the imports and `print(qd.version())`, so that the published page shows the version that made the outputs.
 3. A result early: a short cell that shows what the tutorial builds, before the explanation.
 4. The sections, each idea with a short code cell.
