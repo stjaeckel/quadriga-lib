@@ -50,7 +50,7 @@ class test_case(unittest.TestCase):
 
     def test_invalid_values(self):
         # uint64 input (copy_element) and uint32 input (sub_mesh_ind of triangle_mesh_aabb)
-        for bad in (np.array([-1]), np.array([1.9]), [1.9], [-1], np.array([np.nan]), np.array([np.inf])):
+        for bad in (np.array([-1]), np.array([1.9]), [1.9], [-1], np.array([np.nan]), np.array([np.inf]), "abc", [[0], [0, 1]]):
             with self.assertRaises(ValueError) as ctx:
                 quadriga_lib.arrayant.copy_element(self.ant, bad, [0])
             self.assertIn("i_source", str(ctx.exception))

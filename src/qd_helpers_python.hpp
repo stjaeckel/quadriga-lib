@@ -699,7 +699,7 @@ static inline std::array<size_t, 9> qd_python_integers_convert(const py::handle 
     }
     auto src = py::array_t<double, F>::ensure(obj);
     if (!src)
-        throw py::error_already_set();
+        throw std::invalid_argument(qd_python_integer_range<dtype>(var_name)); // e.g. a string or a ragged list
     return qd_python_integers_write<dtype, double>(src, alloc, var_name);
 }
 
