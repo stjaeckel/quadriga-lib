@@ -16,7 +16,7 @@ def test_missing_tools_in_one_run(mini_repo):
     res = subprocess.run([sys.executable, "-S", str(BUILD), "website", "--root", str(mini_repo)],
                          capture_output=True, text=True, env={"PATH": ""})
     assert res.returncode == 2 and "Traceback" not in res.stderr
-    for name in ("markdown-it-py", "mdit-py-plugins", "Pygments", "Jinja2", "pandoc"):
+    for name in ("markdown-it-py", "mdit-py-plugins", "Pygments", "Jinja2", "pandoc", "resvg"):
         assert name in res.stdout
     assert sys.executable in res.stdout
     assert not (mini_repo / "docs").exists() and not (mini_repo / "website").exists()

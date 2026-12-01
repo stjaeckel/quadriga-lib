@@ -2,7 +2,8 @@
 # Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 """Tutorial notebooks: reading and checking their executed copies (never running or rewriting anything), their
-outputs and figures, and the Markdown twins of the tutorial pages and of the tutorial index."""
+outputs, figures and drawings, the notebooks for download, and the Markdown twins of the tutorial pages and of
+the tutorial index."""
 
 import base64
 import dataclasses
@@ -10,6 +11,8 @@ import datetime
 import json
 import posixpath
 import re
+import subprocess
+import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass, field
 
 from qdocs import config, prose, render_md
@@ -29,6 +32,10 @@ META_KEYS = {"title": (str, True), "summary": (str, True), "level": (str, True),
 LEVELS = ("beginner", "advanced", "expert")
 FOLDER = "tutorials"
 EXECUTED = "tutorials/executed"  # written by the tutorial build (tutorials/GNUmakefile), not by this builder
+DRAWINGS = "tutorials/drawings"  # SVG files; a Markdown cell links them relative to its notebook
+DRAWING_RE = re.compile(r"(?:\.{1,2}/)*drawings/")
+IMAGE_RE = re.compile(r"!\[(?P<alt>[^\]]*)\]\((?P<url>[^()\s]+)(?:\s+\"[^\"]*\")?\)")
+SVG_TO_PNG = "resvg"  # converts the drawings for the download: Jupyter does not show attached SVG files
 SERIES_DIR = "website_builder/content/tutorials"  # one file per series: title, order and its introduction
 SERIES_KEYS = {"title": (str, True), "order": (int, True)}
 OTHER = ("other", "Other tutorials")  # id and title of the group of tutorials without a series
@@ -122,7 +129,7 @@ def read_all(root, diag, release=False):
         if not run.is_file():
             report(rel, None, "no executed copy %s (make tutorials); left out" % run_rel)
             continue
-        t = read(run, rel, diag, variant)
+        t = read(root, run, rel, diag, variant)
         if t:
             if _meta(p) not in (None, _meta(run)):
                 report(rel, None, "the executed copy %s has other tutorial metadata than the notebook "
@@ -172,7 +179,7 @@ def _check_values(info, report):
         report("min_version: not a release number such as 1.0 or 1.0.2")
 
 
-def read(p, rel, diag, variant="python"):
+def read(root, p, rel, diag, variant="python"):
     errors = diag.errors
     stem = p.stem
     if not STEM_RE.match(stem):
@@ -205,10 +212,14 @@ def read(p, rel, diag, variant="python"):
     t = Tutorial(stem, rel, info["title"], info["summary"], info["level"], info["duration_min"], info["order"],
                  info.get("series", ""), variant, [], {site + ".ipynb": raw}, info["author"], info["date"],
                  info.get("updated", ""), info["min_version"], variant, site)
-    md_lines, offsets = [], []
+    md_lines, offsets, embedded = [], [], False
     for n, c in enumerate(nb.get("cells", []), 1):
         lines = _text(c.get("source")).split("\n")
         if c.get("cell_type") == "markdown":
+            lines, source = _drawings(root, t, c, lines, n, rel, diag)
+            if source is not None:
+                c["source"] = source.splitlines(keepends=True)
+                embedded = True
             cell = Cell("markdown", n, lines)
             offsets.append((cell, len(md_lines)))
             md_lines += lines + [""]
@@ -220,6 +231,9 @@ def read(p, rel, diag, variant="python"):
         else:
             continue
         t.cells.append(cell)
+    if embedded:  # in the format of Jupyter, as tutorials/qnb writes the executed copies
+        text = json.dumps(nb, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
+        t.files[site + ".ipynb"] = text.encode("utf-8")
     # One heading scan over all Markdown cells keeps the ids unique on the page
     heads = prose.heading_ids(md_lines, _CellDiag(diag, offsets), rel)
     for cell, off in offsets:
@@ -335,6 +349,66 @@ class _CellDiag:
     def error(self, path, line, message):
         cell = [c for c, off in self.offsets if off <= line - 1][-1]
         self.diag.error(path, None, "cell %d: %s" % (cell.number, message))
+
+
+def _drawings(root, t, c, lines, n, rel, diag):
+    """The drawings of a Markdown cell, outside code. Returns the lines for the page and the twin, which link a copy
+    of the SVG file, and the source for the download, which links PNG images that are attached to the cell c here
+    (None without drawings)."""
+    def use(alt, url):
+        """The links for the page and for the download; None for other images and after an error."""
+        def error(message):
+            diag.error(rel, None, "cell %d: %s" % (n, message))
+
+        if url.startswith("attachment:"):
+            return error("attached image '%s': link an SVG file in %s instead" % (url[len("attachment:"):], DRAWINGS))
+        if not DRAWING_RE.match(url):
+            return None
+        path = posixpath.normpath(posixpath.join(posixpath.dirname(rel), url))
+        if not path.startswith(DRAWINGS + "/"):
+            return error("drawing '%s' is not in %s (links are relative to the notebook)" % (url, DRAWINGS))
+        if not alt.strip():
+            return error("drawing '%s' has no alt text" % url)
+        if not (root / path).is_file():
+            return error("drawing '%s' does not exist" % url)
+        svg = (root / path).read_bytes()
+        try:
+            if not path.endswith(".svg") or ElementTree.fromstring(svg).tag != "{http://www.w3.org/2000/svg}svg":
+                return error("drawing '%s' is not an SVG file" % url)
+        except ElementTree.ParseError:
+            return error("drawing '%s' is not an SVG file" % url)
+        try:
+            run = subprocess.run([SVG_TO_PNG, str(root / path), "-c"], capture_output=True)
+        except OSError:
+            return error("%s not found on PATH (needed for the drawing '%s')" % (SVG_TO_PNG, url))
+        messages = run.stderr.decode("utf-8", "replace").strip()
+        if run.returncode or messages:  # a warning means that something is missing, e.g. text without its font
+            return error("drawing '%s': %s: %s" % (url, SVG_TO_PNG, messages))
+        name = "drawing-%d.png" % (len(attached) + 1)
+        attached[name] = {"image/png": base64.b64encode(run.stdout).decode("ascii")}
+        target = "%s/%s" % (t.site, path[len(FOLDER) + 1:])
+        t.files[target] = svg
+        return target, "attachment:" + name
+
+    if c.get("attachments"):  # also those that no link uses
+        for name in c["attachments"]:
+            diag.error(rel, None, "cell %d: attached image '%s': link an SVG file in %s instead" % (n, name, DRAWINGS))
+        return lines, None
+    attached, page, source = {}, [], []
+    for line, masked in zip(lines, render_md.code_mask(lines)):
+        for_page, for_download, pos = "", "", 0
+        for m in IMAGE_RE.finditer(masked):
+            found = use(line[m.start("alt"):m.end("alt")], line[m.start("url"):m.end("url")])
+            if found:
+                for_page += line[pos:m.start("url")] + found[0]
+                for_download += line[pos:m.start("url")] + found[1]
+                pos = m.end("url")
+        page.append(for_page + line[pos:])
+        source.append(for_download + line[pos:])
+    if not attached:
+        return lines, None
+    c["attachments"] = attached
+    return page, "\n".join(source)
 
 
 def _outputs(t, c, n, rel, diag):

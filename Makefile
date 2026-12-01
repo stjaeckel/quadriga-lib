@@ -47,7 +47,7 @@ tutorials: FORCE
 	set MWI_USE_EXISTING_LICENSE=True
 	cd tutorials && python -m qnb.runall --matlab-kernel jupyter_matlab_kernel
 
-# Website (website_builder\README.md): needs pandoc and the Python packages listed there
+# Website (website_builder\README.md): needs pandoc, resvg and the Python packages listed there
 website: FORCE
 	python website_builder\build.py website
 

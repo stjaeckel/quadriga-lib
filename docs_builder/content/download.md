@@ -49,7 +49,7 @@ pip install quadriga-lib
 
 ```bat
 conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib ^
-    jupyter pytest h5py pandoc markdown-it-py mdit-py-plugins
+    jupyter pytest h5py pandoc resvg markdown-it-py mdit-py-plugins
 conda activate quadriga
 ```
 
@@ -120,7 +120,7 @@ pip install quadriga-lib
 ```bash
 conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib \
     jupyter octave octave_kernel cxx-compiler cmake make git \
-    pytest h5py pandoc markdown-it-py mdit-py-plugins
+    pytest h5py pandoc resvg markdown-it-py mdit-py-plugins
 conda activate quadriga
 git clone https://github.com/stjaeckel/quadriga-lib.git
 cd quadriga-lib

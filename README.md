@@ -215,7 +215,7 @@ The conda environment `quadriga` has everything for the tests, the tutorials and
 ```bash
 conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib \
     jupyter octave octave_kernel cxx-compiler cmake make git \
-    pytest h5py pandoc markdown-it-py mdit-py-plugins
+    pytest h5py pandoc resvg markdown-it-py mdit-py-plugins
 conda activate quadriga
 make
 make python_install
@@ -227,7 +227,7 @@ On Windows, the compiler and CMake are installed as described under [Windows](#w
 
 ```bat
 conda create -n quadriga --override-channels -c conda-forge python=3.14 pip numpy matplotlib ^
-    jupyter pytest h5py pandoc markdown-it-py mdit-py-plugins
+    jupyter pytest h5py pandoc resvg markdown-it-py mdit-py-plugins
 conda activate quadriga
 call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
 ```

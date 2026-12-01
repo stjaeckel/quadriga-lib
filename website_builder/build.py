@@ -13,10 +13,10 @@ import shutil
 import sys
 
 SETUP = """To set up a build machine (see "Set up a build machine" in website_builder/README.md):
-  conda create -y -n quadriga-web -c conda-forge "python>=3.11" "markdown-it-py>=3.0" "mdit-py-plugins>=0.4.2" pygments "jinja2>=3.1" pytest "pandoc>=3.7"
+  conda create -y -n quadriga-web -c conda-forge "python>=3.11" "markdown-it-py>=3.0" "mdit-py-plugins>=0.4.2" pygments "jinja2>=3.1" pytest "pandoc>=3.7" resvg
   conda activate quadriga-web
 or on Ubuntu 26.04 or newer:
-  sudo apt install pandoc python3-markdown-it python3-mdit-py-plugins python3-pygments python3-jinja2 python3-pytest
+  sudo apt install pandoc resvg python3-markdown-it python3-mdit-py-plugins python3-pygments python3-jinja2 python3-pytest
 With conda, activate the environment quadriga-web before each build session."""
 
 
@@ -32,8 +32,9 @@ def missing_tools():
                             ("pygments", "Pygments"), ("jinja2", "Jinja2")):
         if importlib.util.find_spec(module) is None:
             out.append("Python package %s missing (module %s)" % (package, module))
-    if shutil.which("pandoc") is None:
-        out.append("pandoc not found on PATH")
+    for tool in ("pandoc", "resvg"):
+        if shutil.which(tool) is None:
+            out.append("%s not found on PATH" % tool)
     return out
 
 

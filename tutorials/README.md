@@ -152,7 +152,7 @@ Until the release that a tutorial needs is out, the executed copy is made with a
 
 Markdown cells follow the format of the content pages:
 
-- Links are site paths from the site root: `faq.html#cite`, `tutorials.html#setup`, `publications/<file>.pdf`, `python_api.html#<anchor>`. The builder makes them relative to the page. A path relative to the notebook (`../tutorials.html`) does not resolve. Other pages link to a tutorial as `tutorials/<stem>.html`.
+- Links are site paths from the site root: `faq.html#cite`, `tutorials.html#setup`, `publications/<file>.pdf`, `python_api.html#<anchor>`. The builder makes them relative to the page. A path relative to the notebook (`../tutorials.html`) does not resolve, except for drawings ([Figures](#figures)). Other pages link to a tutorial as `tutorials/<stem>.html`.
 - Formulas are written in LaTeX between `$...$` and `$$...$$` and become MathML; pandoc converts them, and the commands known to work are listed in [Formulas](../website_builder/README.md#formulas) in the website README.
 - Of each output, the page shows the first of SVG, PNG and plain text; printed text appears as text. An output with none of these is left out with a warning.
 
@@ -176,6 +176,7 @@ A figure should be readable without the surrounding text.
 - Curves that overlap are drawn so that each stays visible (line styles, widths); a logarithmic axis can show differences in the tails of a distribution.
 - Each figure has an alt text ([Naming and metadata](#naming-and-metadata)).
 - Figures are PNG, matplotlib's default in Jupyter. SVG output changes at every run (it contains a date and random element ids), so executed copies would differ between runs.
+- A drawing that is not made by code, such as a sketch of a geometry, is an SVG file in `drawings/<stem>/`, linked in a Markdown cell with a path relative to the notebook: `![alt text](drawings/<stem>/<name>.svg)`, in a MATLAB variant `![alt text](../drawings/<stem>/<name>.svg)`. Both variants can use the same file. The website shows the SVG file, and the notebook that readers download from there contains the drawing as a PNG image. Images attached in Jupyter are not supported; only the small, editable SVG files are committed. A white background keeps a drawing readable in the dark theme. The PNG image is made with resvg, which needs one of the named fonts to be installed (`sans-serif` alone is not enough); `DejaVu Sans, Verdana, sans-serif` covers Linux, Windows and macOS. If resvg reports a problem, such as a missing font, the website build stops. A width of about 1000 pixels fits the page. The alt text in the link describes the drawing, without formulas. The link is on one line, in the form above (a title is possible), the file name has only plain ASCII letters, digits, `-` and `_` and ends in `.svg`, and the SVG file uses no external files and no `foreignObject`. A link in an example stays as it is in fenced code and code spans, but not in indented code.
 - The website builder warns when an HTML page exceeds 150 kB. Figures are separate files and do not count against this budget; still, they should not be larger than they need to be.
 
 ## Results and sources
@@ -268,6 +269,7 @@ How the builder renders notebooks and the full list of its error messages are in
 |------|---------|
 | `<stem>.ipynb` | The tutorials, committed without outputs |
 | `matlab/<stem>.ipynb` | The MATLAB variants, committed without outputs |
+| `drawings/<stem>/` | The drawings of the tutorials, as SVG files |
 | `executed/` | The executed copies with their outputs, made by `make tutorials` (the MATLAB variants in `executed/matlab/`); not in git |
 | `GNUmakefile` | Targets to run and clear the notebooks |
 | `qnb/` | Python helpers of the build: `qnb/run.py` runs one notebook into its executed copy, `qnb/clear.py` clears notebooks, `qnb/to_m.py` writes the code cells of a notebook as a MATLAB script for the check, `qnb/runall.py` runs all notebooks newer than their executed copies for `nmake tutorials` (the last two standard library only) |

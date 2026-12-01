@@ -3,9 +3,12 @@
 # Part of quadriga-lib — see LICENSE for terms.
 """Tutorial notebooks: executed copies, metadata checks, outputs, headings, pages and twins."""
 
+import base64
 import json
 import re
 import shutil
+
+import pytest
 
 NB = "tutorials/mini_demo.ipynb"            # the notebook (cleared); messages name it
 RUN = "tutorials/executed/mini_demo.ipynb"  # its executed copy, which the builder reads
@@ -558,3 +561,161 @@ def test_variant_fallback_to_matlab(mini_repo, run_site):
     assert '<a class="prev" href="matlab/mini_zero.html"><small>← Previous (MATLAB)</small>' in page
     assert "Previous: [Zero](matlab/mini_zero.md) (MATLAB)" in site(mini_repo, "tutorials/mini_demo.md")
 
+
+SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10"/></svg>'
+
+
+def drawing(root, name="mini_demo/box.svg", text=SVG):
+    path = root / "tutorials/drawings" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def markdown_cell(root, source, run=RUN, **cell):
+    """Add a Markdown cell at the end of an executed copy, in the format of Jupyter."""
+    path = root / run
+    nb = json.loads(path.read_text(encoding="utf-8"))
+    nb["cells"].append({"cell_type": "markdown", "id": "new", "metadata": {}, "source": source, **cell})
+    path.write_text(json.dumps(nb), encoding="utf-8")
+
+
+def download(root, rel="tutorials/mini_demo.ipynb"):
+    return json.loads(site(root, rel))
+
+
+def test_drawing(mini_repo, run_site):
+    drawing(mini_repo)
+    markdown_cell(mini_repo, "Before\n\n![A box](drawings/mini_demo/box.svg)\n\nAfter")
+    run = (mini_repo / RUN).read_bytes()
+    code, out = run_site(mini_repo)
+    assert code == 0, out
+    assert "mini_demo.ipynb: " not in out
+    assert '<img src="mini_demo/drawings/mini_demo/box.svg" alt="A box"' in site(mini_repo, "tutorials/mini_demo.html")
+    assert "![A box](mini_demo/drawings/mini_demo/box.svg)" in site(mini_repo, "tutorials/mini_demo.md")
+    assert site(mini_repo, "tutorials/mini_demo/drawings/mini_demo/box.svg") == SVG
+    # Only the cell with the drawing differs from the executed copy, which itself does not change
+    nb, ran = download(mini_repo), json.loads(run)
+    cell = nb["cells"].pop()
+    ran["cells"].pop()
+    assert nb == ran and (mini_repo / RUN).read_bytes() == run
+    assert "".join(cell["source"]) == "Before\n\n![A box](attachment:drawing-1.png)\n\nAfter"
+    png = base64.b64decode(cell["attachments"]["drawing-1.png"]["image/png"])
+    assert png.startswith(b"\x89PNG\r\n\x1a\n") and png[16:24] == b"\0\0\0\x14\0\0\0\x0a"  # 20 x 10 pixels
+
+
+def test_drawing_in_both_variants(mini_repo, run_site):
+    matlab(mini_repo)
+    drawing(mini_repo)
+    markdown_cell(mini_repo, "![A box](drawings/mini_demo/box.svg)")
+    markdown_cell(mini_repo, "![A box](../drawings/mini_demo/box.svg)", MRUN)  # relative to the notebook, not its copy
+    code, out = run_site(mini_repo)
+    assert code == 0, out
+    for rel in ("tutorials/mini_demo", "tutorials/matlab/mini_demo"):
+        assert '<img src="mini_demo/drawings/mini_demo/box.svg" alt="A box"' in site(mini_repo, rel + ".html")
+        assert "![A box](mini_demo/drawings/mini_demo/box.svg)" in site(mini_repo, rel + ".md")
+        assert site(mini_repo, rel + "/drawings/mini_demo/box.svg") == SVG
+        assert "drawing-1.png" in download(mini_repo, rel + ".ipynb")["cells"][-1]["attachments"]
+
+
+def test_drawings_with_the_same_file_name(mini_repo, run_site):
+    other = SVG.replace('<svg xmlns="http://www.w3.org/2000/svg" width="20"', '<svg xmlns="http://www.w3.org/2000/svg" width="30"')
+    drawing(mini_repo, "a/box.svg")
+    drawing(mini_repo, "b/box.svg", other)
+    markdown_cell(mini_repo, "![A](drawings/a/box.svg) ![B](drawings/b/box.svg)")
+    code, out = run_site(mini_repo)
+    assert code == 0, out
+    assert site(mini_repo, "tutorials/mini_demo/drawings/a/box.svg") == SVG
+    assert site(mini_repo, "tutorials/mini_demo/drawings/b/box.svg") == other
+    cell = download(mini_repo)["cells"][-1]
+    assert "".join(cell["source"]) == "![A](attachment:drawing-1.png) ![B](attachment:drawing-2.png)"
+    png = [base64.b64decode(cell["attachments"]["drawing-%d.png" % k]["image/png"]) for k in (1, 2)]
+    assert [p[19] for p in png] == [20, 30]  # widths
+
+
+def test_drawing_links_in_code_stay(mini_repo, run_site):
+    drawing(mini_repo)
+    tick = chr(96)
+    example = "![A box](drawings/mini_demo/box.svg)"
+    code_text = "%s%s%s and\n\n%s\n%s\n![x](attachment:y.png)\n%s\n" % (tick, example, tick, tick * 3, example, tick * 3)
+    markdown_cell(mini_repo, code_text)
+    run = (mini_repo / RUN).read_bytes()
+    code, out = run_site(mini_repo)
+    assert code == 0, out
+    assert (mini_repo / "website" / NB).read_bytes() == run  # nothing to embed: an exact copy
+    assert not (mini_repo / "website/tutorials/mini_demo/drawings").exists()
+    markdown_cell(mini_repo, code_text + "\n" + example)  # one real link next to the examples
+    assert run_site(mini_repo)[0] == 0
+    assert "".join(download(mini_repo)["cells"][-1]["source"]) == code_text + "\n![A box](attachment:drawing-1.png)"
+
+
+def test_notebook_without_drawings_is_an_exact_copy(mini_repo, run_site):
+    drawing(mini_repo)
+    assert run_site(mini_repo)[0] == 0
+    assert (mini_repo / "website" / NB).read_bytes() == (mini_repo / RUN).read_bytes()
+
+
+@pytest.mark.parametrize("source, message", [
+    ("![A](drawings/mini_demo/none.svg)", "drawing 'drawings/mini_demo/none.svg' does not exist"),
+    ("![](drawings/mini_demo/box.svg)", "drawing 'drawings/mini_demo/box.svg' has no alt text"),
+    ("![A](drawings/mini_demo/bad.svg)", "drawing 'drawings/mini_demo/bad.svg' is not an SVG file"),
+    ("![A](drawings/mini_demo/html.svg)", "drawing 'drawings/mini_demo/html.svg' is not an SVG file"),
+    ("![A](../drawings/mini_demo/box.svg)", "drawing '../drawings/mini_demo/box.svg' is not in tutorials/drawings"),
+    ("![A](drawings/../../box.svg)", "drawing 'drawings/../../box.svg' is not in tutorials/drawings"),
+    ("![A](drawings/mini_demo/box.png)", "drawing 'drawings/mini_demo/box.png' is not an SVG file"),
+    ("![A](drawings/mini_demo/no_ns.svg)", "drawing 'drawings/mini_demo/no_ns.svg' is not an SVG file"),
+    ("![A](attachment:box.png)", "attached image 'box.png'"),
+])
+def test_drawing_errors_name_the_cell(mini_repo, run_site, source, message):
+    drawing(mini_repo)
+    drawing(mini_repo, "mini_demo/bad.svg", "<svg")
+    drawing(mini_repo, "mini_demo/html.svg", "<html/>")
+    drawing(mini_repo, "mini_demo/no_ns.svg", '<svg width="20" height="10"/>')  # resvg takes it, browsers do not
+    drawing(mini_repo, "mini_demo/box.png", "x")
+    (mini_repo / "box.svg").write_text(SVG, encoding="utf-8")
+    markdown_cell(mini_repo, source)
+    code, out = run_site(mini_repo)
+    assert code == 1 and "%s: error: cell 7: %s" % (NB, message) in out
+
+
+def test_drawing_converter_errors(mini_repo, run_site, monkeypatch):
+    from qsite import tutorials
+    drawing(mini_repo)
+    markdown_cell(mini_repo, "![A box](drawings/mini_demo/box.svg)")
+    monkeypatch.setattr(tutorials, "SVG_TO_PNG", "no-such-converter")
+    code, out = run_site(mini_repo)
+    assert code == 1 and "cell 7: no-such-converter not found on PATH" in out
+    monkeypatch.undo()
+    drawing(mini_repo, text='<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"/>')  # resvg rejects this size
+    code, out = run_site(mini_repo)
+    assert code == 1 and "cell 7: drawing 'drawings/mini_demo/box.svg': resvg: " in out
+
+
+@pytest.mark.parametrize("part", [
+    '<text x="1" y="9" font-family="No Such Font 123">A</text>',   # the text would be missing
+    '<image href="no_such_file.png" width="5" height="5"/>',
+])
+def test_drawing_converter_warning_is_an_error(mini_repo, run_site, part):
+    drawing(mini_repo, text=SVG.replace("</svg>", part + "</svg>"))  # resvg warns, but exits with code 0
+    markdown_cell(mini_repo, "![A box](drawings/mini_demo/box.svg)")
+    code, out = run_site(mini_repo)
+    assert code == 1 and "cell 7: drawing 'drawings/mini_demo/box.svg': resvg: " in out
+
+
+@pytest.mark.parametrize("source", [
+    "Text without a link", "![A][a]\n\n[a]: attachment:a.png", '![A](attachment:a.png "Title")',
+    "![A](attachment:a.png)", "![A box](drawings/mini_demo/box.svg)",
+])
+def test_attachments_are_errors(mini_repo, run_site, source):
+    drawing(mini_repo)
+    markdown_cell(mini_repo, source, attachments={"a.png": {"image/png": "iVBORw0KGgo="}})
+    code, out = run_site(mini_repo)
+    assert code == 1 and out.count("%s: error: cell 7: attached image 'a.png'" % NB) == 1
+
+
+def test_drawing_with_title_and_crlf(mini_repo, run_site):
+    drawing(mini_repo)
+    markdown_cell(mini_repo, ["One\r\n", "\r\n", '![A box](drawings/mini_demo/box.svg "A title")'])
+    code, out = run_site(mini_repo)
+    assert code == 0, out
+    assert 'src="mini_demo/drawings/mini_demo/box.svg"' in site(mini_repo, "tutorials/mini_demo.html")
+    assert "".join(download(mini_repo)["cells"][-1]["source"]).endswith('![A box](attachment:drawing-1.png "A title")')
