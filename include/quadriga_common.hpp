@@ -116,6 +116,39 @@ namespace quadriga_lib
                 own[k] = double(*it);
         }
     };
+
+    // Matrix or cube of real numbers that a caller types by hand. Takes an arma::cube, an Armadillo matrix or expression of any
+    // integer or floating-point type (one slice), a single value or a brace list (one row), or nested brace lists (rows);
+    // all values are kept, NaN and Inf included. Meant for small function arguments: the values are copied.
+    class double_cube
+    {
+        template <typename... T> // One or more numbers
+        using numbers_only = typename std::enable_if<(sizeof...(T) > 0) && ((std::is_arithmetic<T>::value && !std::is_same<T, bool>::value) && ...), int>::type;
+
+    public:
+        double_cube() {}
+        double_cube(const arma::cube &c) : own(c) {}
+        template <typename... T, numbers_only<T...> = 0> // One row, e.g. {12.0, 0}
+        double_cube(T... x) : own(1, sizeof...(T), 1)
+        {
+            arma::uword j = 0;
+            ((own[j++] = double(x)), ...);
+        }
+        double_cube(std::initializer_list<std::initializer_list<double>> rows) { fill(arma::mat(rows)); }
+        template <typename T, typename T1, typename std::enable_if<std::is_arithmetic<T>::value, int>::type = 0>
+        double_cube(const arma::Base<T, T1> &x) { fill(arma::conv_to<arma::mat>::from(arma::Mat<T>(x.get_ref()))); }
+
+        const arma::cube &cube() const { return own; } // The values as cube
+
+    private:
+        arma::cube own;
+        void fill(const arma::mat &m)
+        {
+            own.set_size(m.n_rows, m.n_cols, 1);
+            if (!m.is_empty())
+                own.slice(0) = m;
+        }
+    };
 }
 
 #endif

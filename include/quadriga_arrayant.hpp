@@ -282,7 +282,7 @@ namespace quadriga_lib
         const double_list &spacing = {},                    // [d_V, d_H, d_gV, d_gH] in wavelengths (ula, 3GPP, multibeam)
         const uint_list &pol = {},                          // [polarization, model] (ula, 3GPP, multibeam, 3GPP-UT, 3GPP-CPE)
         const uint_list &ports = {},                        // [M_P, N_P] (ula, 3GPP)
-        const arma::mat &steer = {},                        // [tilt, pan] in degree, one row or one per panel (ula, 3GPP)
+        const double_cube &steer = {},                      // Beams [tilt, pan, gain] in degree and dB, [n_beams, 1 to 3, 1 or Mg Ng] (ula, 3GPP)
         const arma::mat &beams = {},                        // [2 or 3, n_beams] in degree; weights (multibeam)
         const double_list &device_size = {},                // [X, Y, Z] in m (3GPP-UT, 3GPP-CPE)
         const uint_list &locations = {},                    // TR location labels, 1-based (3GPP-UT 1 to 8, 3GPP-CPE 1 to 9)

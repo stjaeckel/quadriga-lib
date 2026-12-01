@@ -54,8 +54,10 @@ layout.pairing = [ site.'; 1:numel( site ) ];
   gives it; no rays
 - **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of `abs(h)^2` over the rays of [[gbsm_single_link_channel]]
   (`output = 'rays'`, mobility `'phase'`), link gain included, transmit power 1
-- **Ports**: both rules take `abs(h)^2` of Tx port `tx_port` and average it over the Rx ports, so a dual-polarized UT
-  (such as the generic antenna) reads 3 dB below one co-polarized element; a calibration sets the UT antenna of the TR
+- **Ports**: both rules take `abs(h)^2` of Tx port `tx_port` only (default: the first polarization, sub-array and
+  beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below one
+  co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam) has
+  the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call raises an error
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 1
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site;

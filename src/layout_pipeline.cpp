@@ -2162,9 +2162,10 @@ L.pairing = arma::join_cols(site.t(), arma::regspace<arma::urowvec>(0, site.n_el
   gives it; no rays
 - **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
   [[gbsm_single_link_channel]] (`output = "rays"`, mobility `"phase"`), link gain included, transmit power 1
-- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `tx_port` and average it over the Rx ports, so a
-  dual-polarized UT (such as the generic antenna) reads 3 dB below one co-polarized element; a calibration sets the UT
-  antenna of the TR
+- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `tx_port` only (default: the first polarization, sub-array
+  and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below
+  one co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam)
+  has the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call throws
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 0
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site;
@@ -2216,6 +2217,9 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
             throw std::invalid_argument("Input 'tx_port' must select one of the " + std::to_string(atx[i]->n_ports()) + " ports of the antenna of Tx node '" +
                                         layout.tx.name[i] + "' (sector " + std::to_string(layout.tx.sector[i]) + ").");
     }
+    if (std::all_of(atx.begin(), atx.end(), [&](const arrayant<double> *a) // Empty port weights are the identity
+                    { return !a->port_weights.is_empty() && arma::abs(a->port_weights.col(tx_port)).max() == 0.0; }))
+        throw std::invalid_argument("Input 'tx_port' selects a port with zero weights at all Tx nodes.");
     for (arma::uword i = 0; i < n_rx; ++i)
         arx[i] = qd_array(layout, layout.rx, "Rx", i, i_freq, xpol);
 

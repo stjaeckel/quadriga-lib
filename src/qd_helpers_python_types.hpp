@@ -1311,8 +1311,10 @@ static inline std::unordered_map<std::string, arma::mat> qd_pl_args(const py::ha
         if (!py::isinstance<py::str>(item.first))
             throw std::invalid_argument("Keys of '" + var_name + "' must be str.");
         const std::string key = py::cast<std::string>(item.first);
-        arma::mat v = qd_python_numpy2arma_Mat<double>(item.second, false, false, var_name + "." + key);
         const py::array a = py::array::ensure(item.second);
+        if (a && a.ndim() > 2)
+            throw std::invalid_argument("Input '" + var_name + "." + key + "' must be a matrix (at most 2 dimensions).");
+        arma::mat v = qd_python_numpy2arma_Mat<double>(item.second, false, false, var_name + "." + key);
         if (a && a.ndim() == 1)
             arma::inplace_trans(v);
         map[key] = v;

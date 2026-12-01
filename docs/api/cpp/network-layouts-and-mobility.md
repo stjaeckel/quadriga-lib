@@ -310,9 +310,10 @@ L.pairing = arma::join_cols(site.t(), arma::regspace<arma::urowvec>(0, site.n_el
   gives it; no rays
 - **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
   [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel) (`output = "rays"`, mobility `"phase"`), link gain included, transmit power 1
-- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `tx_port` and average it over the Rx ports, so a
-  dual-polarized UT (such as the generic antenna) reads 3 dB below one co-polarized element; a calibration sets the UT
-  antenna of the TR
+- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `tx_port` only (default: the first polarization, sub-array
+  and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below
+  one co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam)
+  has the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call throws
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 0
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site;
@@ -1160,11 +1161,11 @@ void quadriga_lib::set_antenna(
 - **`type`** — Antenna type of [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna), e.g. `3GPP`, `dipole`; a QDANT file, i.e. a name ending in `.qdant`
   (any case), absolute or relative to the current folder; or `none` (no antenna, for all bands, without `args`)
 - **`args`** *(optional)* — Arguments of [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna) by name, with the meaning given there: `res`,
-  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `beams`, `device_size`, `locations` as numbers,
-  vectors or matrices in the shapes given there (a `beams` vector is one beam), `separate_beams` and `apply_weights` as
-  0 or 1; a name that the type does not use throws; `pattern` is not available (an array built with it is set with the
-  second form); `center_freq` here is the same as the argument. For a QDANT file only `id`, the 1-based entry of the
-  file (default 1)
+  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `beams`, `device_size`, `locations` as
+  numbers, vectors or matrices in the shapes given there (a `beams` vector is one beam; `steer`: one matrix for all
+  panels), `separate_beams` and `apply_weights` as 0 or 1; a name that the type does not use throws; `pattern` is not
+  available (an array built with it is set with the second form); `center_freq` here is the same as the argument. For
+  a QDANT file only `id`, the 1-based entry of the file (default 1)
 - **`array`** — Valid single-frequency array
 - **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
   for all picked nodes or one per node in the order of `i_node`; empty: 0

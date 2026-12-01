@@ -736,7 +736,10 @@ inline std::unordered_map<std::string, std::vector<double>> qd_mex_layout_option
 inline std::unordered_map<std::string, arma::mat> qd_mex_layout_args(const mxArray *input, const std::string &var_name)
 {
     return qd_mex_layout_map<arma::mat>(input, var_name, [](const mxArray *data, const std::string &name)
-                                        { return qd_mex_get_Mat<double>(data, false, name); });
+                                        {
+                                            if (mxGetNumberOfDimensions(data) > 2)
+                                                mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input '%s' must be a matrix (at most 2 dimensions).", name.c_str());
+                                            return qd_mex_get_Mat<double>(data, false, name); });
 }
 
 // A member of a layout class is read from and written to the struct field of the same name. Kinds: 0 = copy (any numeric

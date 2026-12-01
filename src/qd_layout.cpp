@@ -1256,11 +1256,11 @@ void quadriga_lib::set_antenna(
 - **`type`** — Antenna type of [[generate_antenna]], e.g. `3GPP`, `dipole`; a QDANT file, i.e. a name ending in `.qdant`
   (any case), absolute or relative to the current folder; or `none` (no antenna, for all bands, without `args`)
 - **`args`** *(optional)* — Arguments of [[generate_antenna]] by name, with the meaning given there: `res`,
-  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `beams`, `device_size`, `locations` as numbers,
-  vectors or matrices in the shapes given there (a `beams` vector is one beam), `separate_beams` and `apply_weights` as
-  0 or 1; a name that the type does not use throws; `pattern` is not available (an array built with it is set with the
-  second form); `center_freq` here is the same as the argument. For a QDANT file only `id`, the 1-based entry of the
-  file (default 1)
+  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `beams`, `device_size`, `locations` as
+  numbers, vectors or matrices in the shapes given there (a `beams` vector is one beam; `steer`: one matrix for all
+  panels), `separate_beams` and `apply_weights` as 0 or 1; a name that the type does not use throws; `pattern` is not
+  available (an array built with it is set with the second form); `center_freq` here is the same as the argument. For
+  a QDANT file only `id`, the 1-based entry of the file (default 1)
 - **`array`** — Valid single-frequency array
 - **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
   for all picked nodes or one per node in the order of `i_node`; empty: 0

@@ -19,7 +19,7 @@ Generate an antenna array of a given type
 - Panel inputs use the TR notation: `P` polarizations, `M` rows, `N` columns, `Mg` and `Ng` panels, and `M_P`, `N_P`
   ports per panel and polarization
 - Tuple inputs may be partial: entries left off at the end or set to NaN (0 in `panel`, `pol`, `ports`) take their
-  default, e.g. `panel=[4, 8]` is one panel of 4 rows and 8 columns
+  default, e.g. `panel=[4, 8]` is one panel of 4 rows and 8 columns; in `steer`, NaN disables a beam
 - An input that the selected type does not take raises an error (except `strict`)
 
 ## Usage:
@@ -86,9 +86,11 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
   model is 2, which gives the reference fields of the handheld model, eq. 7.3-6)
 - **`ports`** — `[M_P, N_P]`: ports (transceiver units, TXRUs) per column and per row of a panel and polarization; int
   or `(n,)` of int; must divide `M` and `N`; default: `None` (`[M, N]`, one port per element)
-- **`steer`** — `[tilt, pan]` in degrees, -90 to 90: electrical downtilt and pan of the sub-array weights; `(2,)` (a 1D
-  input is one row) for all panels or `(Mg·Ng, 2)` with one row per panel (panel order `mg`, `ng`); one column: pan 0; a
-  non-zero tilt needs `M_P < M`, a non-zero pan `N_P < N`; default: `None` (0)
+- **`steer`** — Beams of the sub-arrays, one `[tilt, pan, gain]` per row: azimuth `pan` and elevation `-tilt` in
+  degrees, -90 to 90; gain in dB, -300 to 300, scales the port weights (0: unit power). `(n_beams, 1..3)` (a 1D input is
+  one row): all panels get all beams; `(n_beams, 1..3, Mg·Ng)`: one slice per panel (order `mg`, `ng`). Omitted columns:
+  0; NaN in a row disables the beam. A non-zero tilt needs `M_P < M`, a non-zero pan `N_P < N`; default: `None` (one
+  beam `[0, 0, 0]`)
 - **`beams`** — `(2, n_beams)` or `(3, n_beams)`: azimuth in degrees; elevation in degrees; weight (linear; 2 rows: 1);
   finite; a 1D input is one beam; default: `None` (`[[0], [0], [1]]`)
 - **`device_size`** — `[X, Y, Z]` in m (depth, width, height); `(n,)`; NaN or left off: the default; `3GPP-UT`
@@ -102,13 +104,14 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
   `3GPP-UT`, a pattern on an irregular grid is first resampled to a regular one; default: `None` or an empty dict (the
   element of the type)
 - **`separate_beams`** — If `True`, one port per beam (weights ignored); default: `False`
-- **`apply_weights`** — If `True`, combine each port into one pattern at its sub-array center; default: `False`
+- **`apply_weights`** — If `True`, combine each port into one pattern at its sub-array center, without the ports of
+  disabled beams; needs no memory for the element patterns; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `pattern`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
 
 ## Output:
-- **`ant`** — Arrayant dict; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·Mg·Ng` ports (`ula`, `3GPP`); with
-  `apply_weights`, one element per port. Keys:<br><br>
+- **`ant`** — Arrayant dict; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·n_beams·Mg·Ng` ports
+  (`ula`, `3GPP`); with `apply_weights`, one element per active port. Keys:<br><br>
    | Key              | Description                                               | Shape                                  |
    | ---------------- | --------------------------------------------------------- | -------------------------------------- |
    | `e_theta`        | e-theta field component, complex                          | `(n_elevation, n_azimuth, n_elements)` |
@@ -120,18 +123,36 @@ ant = quadriga_lib.arrayant.generate_antenna( 'multibeam', res, *, center_freq, 
    | `center_freq`    | Center frequency in Hz; inputs accept `(1,)`              | scalar                                 |
    | `name`           | Name of the antenna array object                          | str                                    |
 
+## Example:
+```
+import numpy as np
+import quadriga_lib as qd
+# Two 28 GHz panels with 3 and 2 beams [tilt, pan, gain], one port per panel, beam and polarization
+panel0 = np.array([[0, -30, 0], [0, 0, 0], [0, 30, 0]])
+panel1 = np.array([[10, -20, 0], [10, 20, -3], [np.nan, 0, 0]])
+ant = qd.arrayant.generate_antenna( '3GPP', center_freq=28e9, panel=[8, 8, 1, 2], pol=[3, 2], ports=[1, 1],
+    steer=np.stack([panel0, panel1], axis=2) )    # (beam, column, panel)
+w = ant['port_weights'][:, 2*(1 + 3*1):][:, :2]   # both polarizations of beam 1 of panel 1
+```
+
 ## Notes:
 - **Element tuple** (`3GPP`, `3GPP-UT`, `3GPP-CPE`): entries left off at the end or set to NaN take their default, where
   `theta_3dB` defaults to `phi_3dB` and `A_max` to `SLA_V` (e.g. `3GPP` with `[90]` gives `[90, 90, 30, 30, 8]`);
   `G_max` left off takes the default of the type, NaN sets the peak gain to the directivity
 - **Element and port order** (panel arrays): polarization fastest, then row `m` (upward along z), column `n` (along
-  +y), panel row `mg`, panel column `ng`, centered on the origin; ports in the same order with `m_p`, `n_p`
-- **Sub-array weights** (`ula`, `3GPP`; TR 38.901 eq. 7.3-1, along y by analogy): a port feeds $K = M / M_P$ by
-  $L = N / N_P$ elements. With tilt $\theta_t$ and pan $\varphi_p$, element $(k, l)$ gets
+  +y), panel row `mg`, panel column `ng`, centered on the origin; ports: polarization, then `m_p`, `n_p`, beam, `mg`,
+  `ng`
+- **Beams** (`ula`, `3GPP`): every sub-array has one port per beam and polarization, all on the same elements, as a
+  feed network with switched beams. A panel with fewer beams has NaN rows in its slice. A disabled beam keeps its
+  ports with zero weights; `apply_weights` leaves them out, and the other ports keep their order. Which ports are
+  active and how they share the power is up to the caller
+- **Sub-array weights** (`ula`, `3GPP`; TR 38.901 eq. 7.3-1, extended along y): a port feeds $K = M / M_P$ by
+  $L = N / N_P$ elements. With tilt $\theta_t$, pan $\varphi_p$ and gain $g$, element $(k, l)$ gets
 
-  $$w_{k,l} = \frac{1}{\sqrt{K L}} \exp\left( j 2\pi \left[ \left(k - \tfrac{K-1}{2}\right) d_V \sin\theta_t - \left(l - \tfrac{L-1}{2}\right) d_H \sin\varphi_p \right] \right)$$
+  $$w_{k,l} = \frac{10^{g/20}}{\sqrt{K L}} \exp\left( j 2\pi \left[ \left(k - \tfrac{K-1}{2}\right) d_V \sin\theta_t - \left(l - \tfrac{L-1}{2}\right) d_H \cos\theta_t \sin\varphi_p \right] \right)$$
 
-  A positive tilt points the beam down, a positive pan toward +y
+  This steers the array factor to azimuth $\varphi_p$ and elevation $-\theta_t$: a positive tilt points the beam down, a
+  positive pan toward +y. The element pattern can shift the peak of the port pattern slightly
 - **Polarization** (TR 38.901 clause 7.3.2): `pol` 2 has the slants $\zeta = 0°$ and $90°$, `pol` 3 $\zeta = +45°$ and
   $-45°$, element 0 first. Model-1 turns the element by $\zeta$ about its boresight (eq. 7.3-3). Model-2 keeps the power
   pattern $A' = \lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ and sets $F_\theta = \sqrt{A'} \cos\zeta$,
@@ -182,12 +203,12 @@ py::dict generate_antenna(const std::string &type,
     const auto device_size_a = qd_python_numpy2arma_Col<double>(device_size, true);
     const auto locations_a = qd_python_numpy2arma_Col<arma::uword>(locations, true, false, "locations");
 
-    arma::mat steer_a = qd_python_numpy2arma_Mat<double>(steer, false); // Copy: a 1D input is turned into one row
+    arma::cube steer_a = qd_python_numpy2arma_Cube<double>(steer, false); // Copy: a 1D input is turned into one row
     if (!steer.is_none())
     {
         const py::array steer_arr = py::array::ensure(steer);
         if (steer_arr && steer_arr.ndim() < 2)
-            arma::inplace_trans(steer_a);
+            steer_a.reshape(1, steer_a.n_elem, 1);
     }
 
     quadriga_lib::arrayant<double> pattern_a;

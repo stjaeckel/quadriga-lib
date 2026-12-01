@@ -21,6 +21,7 @@
 // Fixtures: qd_test_layout.hpp (point drops, sites of a side, wrap images, message of a throw).
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_layout.hpp"
 #include "qd_test_layout.hpp"
@@ -287,6 +288,40 @@ TEST_CASE("attach_terminals - the large-scale gain includes the port coupling an
     quadriga_lib::attach_terminals(L, "large_scale", {}, nullptr, &g1, 0, 1);
     CHECK(std::abs(g0(0, 0) - (link_gain(L, l, 0) + 10.0 * std::log10(element(-10.0 * deg, 0.0) * column(4, -10.0 * deg, 0.0)))) < tol_grid);
     CHECK(g1(0, 0) < g0(0, 0) - 100.0);
+}
+
+TEST_CASE("attach_terminals - a Tx port with zero weights at all nodes throws, at some nodes it is never selected")
+{
+    // Beam 0 is disabled and keeps its port with zero weights; beam 1 (port 1) serves as a single beam does
+    const double inf = arma::datum::inf, nan = arma::datum::nan;
+    quadriga_lib::layout L = two_sites(uts().cols(0, 2));
+    const std::unordered_map<std::string, arma::mat> one = {{"panel", arma::mat{4.0, 1.0}}, {"ports", arma::mat{1.0, 1.0}}, {"steer", arma::mat{6.0}}};
+    auto off = one;
+    off["steer"] = arma::mat{{nan, 0.0}, {6.0, 0.0}};
+    quadriga_lib::set_antenna(L, "3gpp", one);
+    quadriga_lib::init_link_states(L);
+    arma::mat g, g1;
+    quadriga_lib::attach_terminals(L, "large_scale", {}, nullptr, &g);
+    quadriga_lib::set_antenna(L, "3gpp", off);
+    CHECK_THROWS_WITH(quadriga_lib::attach_terminals(L), "Input 'tx_port' selects a port with zero weights at all Tx nodes.");
+    CHECK_THROWS_WITH(quadriga_lib::attach_terminals(L, "rsrp", quadriga_lib::generate_rays(L)), "Input 'tx_port' selects a port with zero weights at all Tx nodes.");
+    quadriga_lib::attach_terminals(L, "large_scale", {}, nullptr, &g1, 0, 1);
+    CHECK(arma::abs(g1 - g).max() < tol12);
+
+    // Empty port weights are the identity, not zero weights
+    auto plain = quadriga_lib::generate_antenna<double>("iso", 10.0, 3.5e9);
+    plain.port_weights.reset();
+    quadriga_lib::set_antenna(L, plain);
+    CHECK_NOTHROW(quadriga_lib::attach_terminals(L));
+
+    // Only node 0 is off
+    quadriga_lib::set_antenna(L, "3gpp", one);
+    quadriga_lib::set_antenna(L, "3gpp", off, false, {0});
+    arma::uvec srv;
+    REQUIRE_NOTHROW(srv = quadriga_lib::attach_terminals(L, "large_scale", {}, nullptr, &g1));
+    CHECK(arma::all(g1.col(0) == -inf));
+    CHECK(arma::abs(g1.tail_cols(2) - g.tail_cols(2)).max() < tol12);
+    CHECK(arma::all(srv > 0));
 }
 
 TEST_CASE("attach_terminals - RSRP equals the sum of the ray powers and differs from the tap power")

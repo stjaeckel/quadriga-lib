@@ -86,9 +86,26 @@ class test_case(unittest.TestCase):
             npt.assert_allclose(a["port_weights"], [[0.5 - 0.5j], [0.5 + 0.5j]], atol=1e-12, rtol=0)
         a = f("3gpp", 30, panel=[1, 2], ports=[1, 1], steer=[0.0, 30.0])  # pan: d_H = 0.5, the beam towards +y
         npt.assert_allclose(a["port_weights"], [[0.5 + 0.5j], [0.5 - 0.5j]], atol=1e-12, rtol=0)
-        a = f("3gpp", 30, panel=[2, 1, 2], ports=1, steer=[[30.0], [-30.0]])  # one row per panel, pan 0
+        a = f("3gpp", 30, panel=[2, 1, 2], ports=1, steer=[[[30.0, -30.0]]])  # (1, 1, 2): one slice per panel, pan 0
+        self.assertEqual(a["port_weights"].shape, (4, 2))
         npt.assert_allclose(a["port_weights"].imag[:2, 0], [-0.5, 0.5], atol=1e-12, rtol=0)
         npt.assert_allclose(a["port_weights"].imag[2:, 1], [0.5, -0.5], atol=1e-12, rtol=0)
+
+        # Two beams (rows) for both panels; with a slice per panel, NaN disables a beam of one panel; gain in column 3
+        two = np.array([[30.0, 0.0, 0.0], [-30.0, 0.0, -20.0]])
+        a = f("3gpp", 30, panel=[2, 1, 2], ports=1, steer=two)
+        self.assertEqual(a["port_weights"].shape, (4, 4))
+        npt.assert_allclose(a["port_weights"][:2, 1], [0.05 + 0.05j, 0.05 - 0.05j], atol=1e-12, rtol=0)
+        npt.assert_allclose(a["port_weights"][2:, 2:], a["port_weights"][:2, :2], atol=1e-12, rtol=0)
+        own = np.stack([two, two], axis=2)
+        own[0, 1, 1] = np.nan
+        for order in "CF":
+            steer = np.array(own, order=order)
+            a = f("3gpp", 30, panel=[2, 1, 2], ports=1, steer=steer)
+            self.assertEqual(a["port_weights"].shape, (4, 4))
+            npt.assert_array_equal(a["port_weights"][:, 2], 0.0)
+            npt.assert_allclose(a["port_weights"][2:, 3], [0.05 + 0.05j, 0.05 - 0.05j], atol=1e-12, rtol=0)
+            self.assertEqual(f("3gpp", 30, panel=[2, 1, 2], ports=1, steer=steer, apply_weights=True)["e_theta"].shape[2], 3)
 
         a = f("custom", 30, element=[60.0, 90.0, 10.0])  # floor 10 dB below the peak
         p = a["e_theta"].real ** 2

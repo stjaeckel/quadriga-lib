@@ -31,17 +31,36 @@ static void qd_check_center_freq(double center_freq)
 }
 
 // Resolved panel tuples of the TR 38.901 panel array: the fill rules of 'panel', 'spacing', 'ports', 'pol' and 'steer'
-// in one place (see generate_antenna); 'steer' in degree with one row per panel, [Mg Ng, 2]
+// in one place (see generate_antenna); 'beams' [n_beams, 3, 1 or Mg Ng] holds the components u_y, u_z of the beam direction
+// and the magnitude of the sub-array weights, 0 for a disabled beam
 struct qd_panel_par
 {
     arma::uword M = 1, N = 1, Mg = 1, Ng = 1, MP = 1, NP = 1;
     double dV = 0.5, dH = 0.5, dgV = 0.5, dgH = 0.5;
     unsigned pol = 1, model = 1;
-    arma::mat steer;
+    arma::cube beams;
 };
 
+// Unit vector toward azimuth 'pan' and elevation '-tilt' in degree
+static void qd_steer_direction(double tilt, double pan, double *u)
+{
+    const double t = tilt * arma::datum::pi / 180.0, p = pan * arma::datum::pi / 180.0;
+    u[0] = std::cos(t) * std::cos(p), u[1] = std::cos(t) * std::sin(p), u[2] = -std::sin(t);
+}
+
+// Array factor of n elements with the phase step x (in cycles) and the phase reference at their centre, which makes it
+// real: the sum of cos(2 pi l x) over l = -(n-1)/2 ... (n-1)/2, as sin(n pi r) / sin(pi r) with r = x - round(x)
+static inline double qd_array_factor(arma::uword n, double x)
+{
+    if (n == 1)
+        return 1.0;
+    const double q = std::nearbyint(x), r = arma::datum::pi * (x - q), s = std::sin(r);
+    const double v = s == 0.0 ? double(n) : std::sin(double(n) * r) / s;
+    return n % 2 == 0 && std::fmod(q, 2.0) != 0.0 ? -v : v;
+}
+
 static qd_panel_par qd_panel_fill(const arma::uvec &panel, const arma::vec &spacing, const arma::uvec &ports,
-                                  const arma::uvec &pol, const arma::mat &steer)
+                                  const arma::uvec &pol, const arma::cube &steer)
 {
     const double nan = std::numeric_limits<double>::quiet_NaN();
     qd_panel_par q;
@@ -90,24 +109,42 @@ static qd_panel_par qd_panel_fill(const arma::uvec &panel, const arma::vec &spac
         throw std::invalid_argument("Input 'pol' (model) must be 1 or 2.");
     q.pol = unsigned(p), q.model = unsigned(model);
 
-    const arma::uword n_panels = q.Mg * q.Ng, n_cols = steer.is_empty() ? 0 : steer.n_cols;
-    if (n_cols > 2)
-        throw std::invalid_argument("Input 'steer' must have 1 or 2 columns.");
-    if (n_cols != 0 && steer.n_rows != 1 && steer.n_rows != n_panels)
-        throw std::invalid_argument("Input 'steer' must have one row or one row per panel.");
-    q.steer.zeros(n_panels, 2);
-    for (arma::uword c = 0; c < n_cols; ++c)
-        for (arma::uword i = 0; i < n_panels; ++i)
+    const double w_abs = 1.0 / std::sqrt(double(q.M / q.MP) * double(q.N / q.NP));
+    if (steer.is_empty())
+    {
+        q.beams.zeros(1, 3, 1);
+        q.beams(0, 2, 0) = w_abs;
+        return q;
+    }
+    if (steer.n_cols > 3)
+        throw std::invalid_argument("Input 'steer' must have 1 to 3 columns.");
+    if (steer.n_slices != 1 && steer.n_slices != q.Mg * q.Ng)
+        throw std::invalid_argument("Input 'steer' must have one slice or one slice per panel.");
+    q.beams.zeros(steer.n_rows, 3, steer.n_slices);
+    bool any = false;
+    for (arma::uword s = 0; s < steer.n_slices; ++s)
+        for (arma::uword b = 0; b < steer.n_rows; ++b)
         {
-            const double x = steer(steer.n_rows == 1 ? 0 : i, c);
-            if (!std::isnan(x) && !(std::abs(x) <= 90.0))
-                throw std::invalid_argument("Input 'steer' must have values between -90 and 90 degrees, or NaN for the default.");
-            q.steer(i, c) = std::isnan(x) ? 0.0 : x;
-            if (c == 0 && q.steer(i, c) != 0.0 && q.M == q.MP)
+            double v[3] = {0.0, 0.0, 0.0};
+            for (arma::uword c = 0; c < steer.n_cols; ++c)
+                v[c] = steer(b, c, s);
+            if (std::isnan(v[0]) || std::isnan(v[1]) || std::isnan(v[2])) // Disabled beam
+                continue;
+            any = true;
+            if (std::abs(v[0]) > 90.0 || std::abs(v[1]) > 90.0)
+                throw std::invalid_argument("Input 'steer' must have tilt and pan values between -90 and 90 degrees.");
+            if (std::abs(v[2]) > 300.0)
+                throw std::invalid_argument("Input 'steer' must have gain values between -300 and 300 dB.");
+            if (v[0] != 0.0 && q.M == q.MP)
                 throw std::invalid_argument("Input 'steer' has a non-zero tilt, but 'ports' gives one element per sub-array in the vertical; tilt needs combined elements.");
-            if (c == 1 && q.steer(i, c) != 0.0 && q.N == q.NP)
+            if (v[1] != 0.0 && q.N == q.NP)
                 throw std::invalid_argument("Input 'steer' has a non-zero pan, but 'ports' gives one element per sub-array in the horizontal; pan needs combined elements.");
+            double u[3];
+            qd_steer_direction(v[0], v[1], u);
+            q.beams(b, 0, s) = u[1], q.beams(b, 1, s) = u[2], q.beams(b, 2, s) = w_abs * std::pow(10.0, 0.05 * v[2]);
         }
+    if (!any)
+        throw std::invalid_argument("Input 'steer' disables all beams (NaN).");
     return q;
 }
 
@@ -371,71 +408,105 @@ static quadriga_lib::arrayant<dtype> qd_polarized_element(bool tr_element, const
 }
 
 // Panel array of TR 38.901 clause 7.3 from the polarization set 'elem' (P elements, valid; only its radiation pattern
-// is used): positions and sub-array weights follow from the indices (p, m, n, mg, ng), see generate_antenna;
-// 'apply_weights' combines each port at its sub-array centre, from one combined sub-array per panel
+// is used): positions, sub-array weights and the port order follow from the indices (p, m, n, mg, ng) and the beams, see
+// generate_antenna; 'apply_weights' gives the active ports as elements at their sub-array centres, each with the element
+// pattern times the array factor of the sub-array
 template <typename dtype>
 static quadriga_lib::arrayant<dtype> qd_arrayant_panel(const quadriga_lib::arrayant<dtype> &elem, double center_freq,
                                                        const qd_panel_par &q, bool apply_weights)
 {
-    const arma::uword P = elem.n_elements(), K = q.M / q.MP, L = q.N / q.NP;
-    const bool combine = apply_weights && K * L > 1;
-    const arma::uword n_el = P * q.M * q.N * q.Mg * q.Ng, n_port = n_el / (K * L), n_out = combine ? n_port : n_el;
-    const arma::uword n_val = elem.n_elevation() * elem.n_azimuth();
-    const double lambda = qd_speed_of_light / center_freq, two_pi = 2.0 * arma::datum::pi, deg2rad = arma::datum::pi / 180.0;
-    const double w_abs = 1.0 / std::sqrt(double(K * L));
+    const arma::uword P = elem.n_elements(), K = q.M / q.MP, L = q.N / q.NP, G = q.Mg * q.Ng, B = q.beams.n_rows;
+    const arma::uword n_az = elem.n_azimuth(), n_el = elem.n_elevation(), n_val = n_el * n_az;
+    const double lambda = qd_speed_of_light / center_freq, two_pi = 2.0 * arma::datum::pi;
+
+    // Largest element coordinates in wavelengths; the factor leaves room for the products with 2 pi in the phases
+    const double y_max = 0.5 * (double(q.N - 1) * q.dH + double(q.Ng - 1) * q.dgH), z_max = 0.5 * (double(q.M - 1) * q.dV + double(q.Mg - 1) * q.dgV);
+    if (!std::isfinite(dtype(y_max * lambda)) || !std::isfinite(dtype(z_max * lambda)) || !std::isfinite(8.0 * (y_max + z_max)))
+        throw std::invalid_argument("Inputs 'spacing' and 'center_freq' give non-finite element positions.");
+
+    const arma::uword n_sub = P * q.MP * q.NP; // Ports of one beam of a panel
+    arma::uword n_out = P * q.M * q.N * G;     // Elements or, with 'apply_weights', active ports
+    if (apply_weights)
+    {
+        n_out = 0;
+        for (arma::uword s = 0; s < q.beams.n_slices; ++s)
+            for (arma::uword b = 0; b < B; ++b)
+                n_out += q.beams(b, 2, s) != 0.0 ? n_sub * (G / q.beams.n_slices) : 0;
+    }
 
     quadriga_lib::arrayant<dtype> ant;
     ant.name = "3gpp";
     ant.center_freq = dtype(center_freq);
     ant.azimuth_grid = elem.azimuth_grid;
     ant.elevation_grid = elem.elevation_grid;
-    ant.e_theta.set_size(elem.n_elevation(), elem.n_azimuth(), n_out);
-    ant.e_phi.set_size(elem.n_elevation(), elem.n_azimuth(), n_out);
+    ant.e_theta.set_size(n_el, n_az, n_out);
+    ant.e_phi.set_size(n_el, n_az, n_out);
     ant.element_pos.zeros(3, n_out);
-    if (combine)
-        ant.port_weights.eye(n_port, n_port);
+    if (apply_weights)
+        ant.port_weights.eye(n_out, n_out);
     else
-        ant.port_weights.zeros(n_el, n_port);
+        ant.port_weights.zeros(n_out, n_sub * B * G);
 
     arma::uword e = 0;
-    for (arma::uword ng = 0; ng < q.Ng; ++ng)
-        for (arma::uword mg = 0; mg < q.Mg; ++mg)
+    auto add = [&](arma::uword i_src, const quadriga_lib::arrayant<dtype> &src, double y, double z) // Appends an element
+    {
+        std::memcpy(ant.e_theta.slice_memptr(e), src.e_theta.slice_memptr(i_src), n_val * sizeof(std::complex<dtype>));
+        std::memcpy(ant.e_phi.slice_memptr(e), src.e_phi.slice_memptr(i_src), n_val * sizeof(std::complex<dtype>));
+        ant.element_pos(1, e) = dtype(y * lambda), ant.element_pos(2, e) = dtype(z * lambda);
+        ++e;
+    };
+
+    for (arma::uword g = 0; g < G; ++g)
+    {
+        const arma::uword s = q.beams.n_slices == 1 ? 0 : g; // Slice of the beams
+        const double zg = (double(g % q.Mg) - 0.5 * double(q.Mg - 1)) * q.dgV - 0.5 * double(q.M - 1) * q.dV;
+        const double yg = (double(g / q.Mg) - 0.5 * double(q.Ng - 1)) * q.dgH - 0.5 * double(q.N - 1) * q.dH;
+        if (!apply_weights)
         {
-            const double tilt = q.steer(mg + q.Mg * ng, 0) * deg2rad, pan = q.steer(mg + q.Mg * ng, 1) * deg2rad;
-            const double zg = (double(mg) - 0.5 * double(q.Mg - 1)) * q.dgV, yg = (double(ng) - 0.5 * double(q.Ng - 1)) * q.dgH;
-            quadriga_lib::arrayant<dtype> sub; // combine: the K x L sub-array of this panel, centred on the origin, as P ports
-            if (combine)
-            {
-                qd_panel_par qs = q;
-                qs.M = K, qs.N = L, qs.Mg = 1, qs.Ng = 1, qs.MP = 1, qs.NP = 1, qs.steer = q.steer.row(mg + q.Mg * ng);
-                sub = quadriga_lib::apply_port_weights(qd_arrayant_panel(elem, center_freq, qs, false));
-            }
-            const quadriga_lib::arrayant<dtype> &src = combine ? sub : elem; // Patterns of the elements or ports
+            const arma::uword e0 = e;
             for (arma::uword n = 0; n < q.N; ++n)
                 for (arma::uword m = 0; m < q.M; ++m)
-                {
-                    if (combine && (m % K != 0 || n % L != 0)) // One output per sub-array
-                        continue;
-                    // Element (k, l) of the sub-array (TXRU) of port j; eq. 7.3-1 with the phase reference at the sub-array centre
-                    const double k = double(m % K) - 0.5 * double(K - 1), l = double(n % L) - 0.5 * double(L - 1);
-                    const double phase = two_pi * (k * q.dV * std::sin(tilt) - l * q.dH * std::sin(pan));
-                    const double z = (double(m) - 0.5 * double(q.M - 1)) * q.dV + zg, y = (double(n) - 0.5 * double(q.N - 1)) * q.dH + yg;
-                    const double zc = (double(m / K * K) + 0.5 * double(K - 1) - 0.5 * double(q.M - 1)) * q.dV + zg;
-                    const double yc = (double(n / L * L) + 0.5 * double(L - 1) - 0.5 * double(q.N - 1)) * q.dH + yg;
-                    const arma::uword j0 = P * (m / K + q.MP * (n / L + q.NP * (mg + q.Mg * ng)));
                     for (arma::uword p = 0; p < P; ++p)
+                        add(p, elem, double(n) * q.dH + yg, double(m) * q.dV + zg);
+            for (arma::uword b = 0; b < B; ++b)
+            {
+                const double u_y = q.beams(b, 0, s), u_z = q.beams(b, 1, s), w_abs = q.beams(b, 2, s);
+                if (w_abs == 0.0) // Disabled: keeps its ports with zero weights
+                    continue;
+                for (arma::uword n = 0; n < q.N; ++n)
+                    for (arma::uword m = 0; m < q.M; ++m)
                     {
-                        const arma::uword i = combine ? j0 + p : e++;
-                        std::memcpy(ant.e_theta.slice_memptr(i), src.e_theta.slice_memptr(p), n_val * sizeof(std::complex<dtype>));
-                        std::memcpy(ant.e_phi.slice_memptr(i), src.e_phi.slice_memptr(p), n_val * sizeof(std::complex<dtype>));
-                        ant.element_pos(1, i) = dtype((combine ? yc : y) * lambda), ant.element_pos(2, i) = dtype((combine ? zc : z) * lambda);
-                        if (!combine)
-                            ant.port_weights(i, j0 + p) = std::complex<dtype>(dtype(w_abs * std::cos(phase)), dtype(w_abs * std::sin(phase)));
+                        // Element (k, l) of the sub-array (TXRU); eq. 7.3-1 with the phase reference at the sub-array centre
+                        const double k = double(m % K) - 0.5 * double(K - 1), l = double(n % L) - 0.5 * double(L - 1);
+                        const double phase = -two_pi * (k * q.dV * u_z + l * q.dH * u_y);
+                        const std::complex<dtype> w(dtype(w_abs * std::cos(phase)), dtype(w_abs * std::sin(phase)));
+                        for (arma::uword p = 0; p < P; ++p)
+                            ant.port_weights(e0 + p + P * (m + q.M * n), p + P * (m / K + q.MP * (n / L + q.NP * (b + B * g)))) = w;
                     }
-                }
+            }
+            continue;
         }
-    if (!ant.element_pos.is_finite())
-        throw std::invalid_argument("Inputs 'spacing' and 'center_freq' give non-finite element positions.");
+        for (arma::uword b = 0; b < B; ++b)
+        {
+            const double u_y = q.beams(b, 0, s), u_z = q.beams(b, 1, s), w_abs = q.beams(b, 2, s);
+            if (w_abs == 0.0)
+                continue;
+            quadriga_lib::arrayant<dtype> port = elem; // The ports of one sub-array; the others have the same patterns
+            for (arma::uword i_az = 0, i = 0; i_az < n_az; ++i_az)
+                for (arma::uword i_el = 0; i_el < n_el; ++i_el, ++i)
+                {
+                    const double az = double(elem.azimuth_grid[i_az]), el = double(elem.elevation_grid[i_el]);
+                    const dtype a = dtype(w_abs * qd_array_factor(K, q.dV * (std::sin(el) - u_z)) *
+                                          qd_array_factor(L, q.dH * (std::cos(el) * std::sin(az) - u_y)));
+                    for (arma::uword p = 0; p < P; ++p)
+                        port.e_theta.slice_memptr(p)[i] *= a, port.e_phi.slice_memptr(p)[i] *= a;
+                }
+            for (arma::uword n = 0; n < q.NP; ++n)
+                for (arma::uword m = 0; m < q.MP; ++m)
+                    for (arma::uword p = 0; p < P; ++p)
+                        add(p, port, (double(n * L) + 0.5 * double(L - 1)) * q.dH + yg, (double(m * K) + 0.5 * double(K - 1)) * q.dV + zg);
+        }
+    }
     qd_arrayant_mark_valid(ant);
     return ant;
 }
@@ -445,7 +516,7 @@ static quadriga_lib::arrayant<dtype> qd_arrayant_panel(const quadriga_lib::array
 template <typename dtype>
 static quadriga_lib::arrayant<dtype> qd_generate_panel_array(bool tr_element, const arma::uvec &panel, double center_freq,
                                                              const arma::vec &spacing, const arma::uvec &ports, const arma::uvec &pol,
-                                                             const arma::mat &steer, const arma::vec &element,
+                                                             const arma::cube &steer, const arma::vec &element,
                                                              const quadriga_lib::arrayant<dtype> &pattern, double res, bool apply_weights)
 {
     qd_check_center_freq(center_freq);
@@ -465,7 +536,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_device_array(bool handheld, con
                                                               const quadriga_lib::arrayant<dtype> &pattern, const arma::vec &device_size,
                                                               const arma::uvec &locations, double res)
 {
-    qd_panel_par q = qd_panel_fill(arma::uvec(), arma::vec(), arma::uvec(), pol, arma::mat());
+    qd_panel_par q = qd_panel_fill(arma::uvec(), arma::vec(), arma::uvec(), pol, arma::cube());
     if (handheld && q.pol > 1 && (pol.n_elem < 2 || pol[1] == 0)) // Two field patterns of the handheld model are those of Model-2
         q.model = 2;
     double par[5];
@@ -743,7 +814,7 @@ Generate an antenna array of a given type
 - Panel inputs use the TR notation: `P` polarizations, `M` rows, `N` columns, `Mg` and `Ng` panels, and `M_P`, `N_P`
   ports per panel and polarization
 - Tuple inputs may be partial: entries left off at the end or set to NaN (0 in `panel`, `pol`, `ports`) take their
-  default, e.g. `panel = {4, 8}` is one panel of 4 rows and 8 columns
+  default, e.g. `panel = {4, 8}` is one panel of 4 rows and 8 columns; in `steer`, NaN disables a beam
 - An input that the selected type does not take throws
 
 ## Declaration:
@@ -757,7 +828,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
     const double_list &spacing = {},
     const uint_list &pol = {},
     const uint_list &ports = {},
-    const arma::mat &steer = {},
+    const double_cube &steer = {},
     const arma::mat &beams = {},
     const double_list &device_size = {},
     const uint_list &locations = {},
@@ -807,9 +878,10 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   gives the reference fields of the handheld model (eq. 7.3-6).
 - **`ports`** *(optional)* — `[M_P, N_P]`: ports (transceiver units, TXRUs) per column and per row of a panel and
   polarization; must divide `M` and `N`; default `[M, N]` (one port per element)
-- **`steer`** *(optional)* — `[tilt, pan]` in degrees, -90 to 90: electrical downtilt and pan of the sub-array weights;
-  `[1, 2]` for all panels or `[Mg·Ng, 2]` with one row per panel (panel order `mg`, `ng`); one column: pan 0; default 0;
-  a non-zero tilt needs `M_P < M`, a non-zero pan `N_P < N`
+- **`steer`** *(optional)* — Beams of the sub-arrays, one `[tilt, pan, gain]` per row: azimuth `pan` and elevation
+  `-tilt` in degrees, -90 to 90; gain in dB, -300 to 300, scales the port weights (0: unit power). `[n_beams, 1..3]`:
+  all panels get all beams; `[n_beams, 1..3, Mg·Ng]`: one slice per panel (order `mg`, `ng`). Omitted columns: 0; NaN
+  in a row disables the beam; default: one beam `[0, 0, 0]`. A non-zero tilt needs `M_P < M`, a non-zero pan `N_P < N`
 - **`beams`** *(optional)* — `[2, n_beams]` or `[3, n_beams]`: azimuth in degrees; elevation in degrees; weight (linear;
   2 rows: 1); finite; default `[0; 0; 1]`
 - **`device_size`** *(optional)* — `[X, Y, Z]` in m (depth, width, height); NaN or left off: the default; `3GPP-UT`
@@ -822,11 +894,12 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   `pol`, one with several elements is a polarization set used as given and needs `pol` [1, 1]; empty (no elements): the
   element of the type; for `3GPP-UT`, a `pattern` on an irregular grid is first resampled to a regular one
 - **`separate_beams`** *(optional)* — If `true`, one port per beam (weights ignored)
-- **`apply_weights`** *(optional)* — If `true`, combine each port into one pattern at its sub-array center
+- **`apply_weights`** *(optional)* — If `true`, combine each port into one pattern at its sub-array center, without the
+  ports of disabled beams; needs no memory for the element patterns
 
 ## Returns:
-- `quadriga_lib::arrayant<dtype>` — Antenna array object; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·Mg·Ng`
-  ports (`ula`, `3GPP`); with `apply_weights`, one element per port
+- `quadriga_lib::arrayant<dtype>` — Antenna array object; panel arrays have `P·M·N·Mg·Ng` elements and
+  `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with `apply_weights`, one element per active port
 
 ## Example:
 ```
@@ -847,13 +920,19 @@ auto ut = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, 
   `theta_3dB` defaults to `phi_3dB` and `A_max` to `SLA_V` (e.g. `3GPP` with `[90]` gives `[90, 90, 30, 30, 8]`);
   `G_max` left off takes the default of the type, NaN sets the peak gain to the directivity
 - **Element and port order** (panel arrays): polarization fastest, then row `m` (upward along z), column `n` (along
-  +y), panel row `mg`, panel column `ng`, centered on the origin; ports in the same order with `m_p`, `n_p`
-- **Sub-array weights** (`ula`, `3GPP`; TR 38.901 eq. 7.3-1, along y by analogy): a port feeds $K = M / M_P$ by
-  $L = N / N_P$ elements. With tilt $\theta_t$ and pan $\varphi_p$, element $(k, l)$ gets
+  +y), panel row `mg`, panel column `ng`, centered on the origin; ports: polarization, then `m_p`, `n_p`, beam, `mg`,
+  `ng`
+- **Beams** (`ula`, `3GPP`): every sub-array has one port per beam and polarization, all on the same elements, as a
+  feed network with switched beams. A panel with fewer beams has NaN rows in its slice. A disabled beam keeps its
+  ports with zero weights; `apply_weights` leaves them out, and the other ports keep their order. Which ports are
+  active and how they share the power is up to the caller
+- **Sub-array weights** (`ula`, `3GPP`; TR 38.901 eq. 7.3-1, extended along y): a port feeds $K = M / M_P$ by
+  $L = N / N_P$ elements. With tilt $\theta_t$, pan $\varphi_p$ and gain $g$, element $(k, l)$ gets
 
-  $$w_{k,l} = \frac{1}{\sqrt{K L}} \exp\left( j 2\pi \left[ \left(k - \tfrac{K-1}{2}\right) d_V \sin\theta_t - \left(l - \tfrac{L-1}{2}\right) d_H \sin\varphi_p \right] \right)$$
+  $$w_{k,l} = \frac{10^{g/20}}{\sqrt{K L}} \exp\left( j 2\pi \left[ \left(k - \tfrac{K-1}{2}\right) d_V \sin\theta_t - \left(l - \tfrac{L-1}{2}\right) d_H \cos\theta_t \sin\varphi_p \right] \right)$$
 
-  A positive tilt points the beam down, a positive pan toward +y
+  This steers the array factor to azimuth $\varphi_p$ and elevation $-\theta_t$: a positive tilt points the beam down, a
+  positive pan toward +y. The element pattern can shift the peak of the port pattern slightly
 - **Polarization** (TR 38.901 clause 7.3.2): `pol` 2 has the slants $\zeta = 0°$ and $90°$, `pol` 3 $\zeta = +45°$ and
   $-45°$, element 0 first. Model-1 turns the element by $\zeta$ about its boresight (eq. 7.3-3). Model-2 keeps the power
   pattern $A' = \lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ and sets $F_\theta = \sqrt{A'} \cos\zeta$,
@@ -881,7 +960,7 @@ MD!*/
 template <typename dtype>
 quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &type, double res, double center_freq,
                                                              const double_list &element_in, const uint_list &panel_in, const double_list &spacing_in,
-                                                             const uint_list &pol_in, const uint_list &ports_in, const arma::mat &steer,
+                                                             const uint_list &pol_in, const uint_list &ports_in, const double_cube &steer_in,
                                                              const arma::mat &beams, const double_list &device_size_in, const uint_list &locations_in, const arrayant<dtype> &pattern,
                                                              bool separate_beams, bool apply_weights)
 {
@@ -892,6 +971,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
     const arma::uvec &pol = pol_in.vec();
     const arma::uvec &ports = ports_in.vec();
     const arma::uvec &locations = locations_in.vec();
+    const arma::cube &steer = steer_in.cube();
     
     // Inputs per type, as bit masks over the optional inputs below
     const char *name[12] = {"panel", "spacing", "ports", "pol", "steer", "element", "pattern", "beams", "separate_beams", "apply_weights",
@@ -960,12 +1040,12 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
 
 template quadriga_lib::arrayant<float> quadriga_lib::generate_antenna(const std::string &type, double res, double center_freq,
                                                                       const double_list &element, const uint_list &panel, const double_list &spacing,
-                                                                      const uint_list &pol, const uint_list &ports, const arma::mat &steer,
+                                                                      const uint_list &pol, const uint_list &ports, const double_cube &steer,
                                                                       const arma::mat &beams, const double_list &device_size, const uint_list &locations, const arrayant<float> &pattern,
                                                                       bool separate_beams, bool apply_weights);
 
 template quadriga_lib::arrayant<double> quadriga_lib::generate_antenna(const std::string &type, double res, double center_freq,
                                                                        const double_list &element, const uint_list &panel, const double_list &spacing,
-                                                                       const uint_list &pol, const uint_list &ports, const arma::mat &steer,
+                                                                       const uint_list &pol, const uint_list &ports, const double_cube &steer,
                                                                        const arma::mat &beams, const double_list &device_size, const uint_list &locations, const arrayant<double> &pattern,
                                                                        bool separate_beams, bool apply_weights);

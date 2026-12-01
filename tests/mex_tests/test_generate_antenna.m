@@ -57,6 +57,13 @@ a = quadriga_lib.generate_antenna('3gpp', 30, [], [], 2, [], [], 1, [30, 0]);   
 assertElementsAlmostEqual( a.port_weights, [0.5 - 0.5i; 0.5 + 0.5i], 'absolute', 1e-12 );
 a = quadriga_lib.generate_antenna('3gpp', 30, [], [], [1, 2], [], [], [1, 1], [0, 30]);  % pan: d_H = 0.5
 assertElementsAlmostEqual( a.port_weights, [0.5 + 0.5i; 0.5 - 0.5i], 'absolute', 1e-12 );
+steer = cat(3, [30, 0, 0; -30, 0, -20], [NaN, 0, 0; -30, 0, -20]);                     % two beams, one slice per panel
+a = quadriga_lib.generate_antenna('3gpp', 30, [], [], [2, 1, 2], [], [], 1, steer(:, :, 1)); % one slice: all panels
+assertEqual( size(a.port_weights), [4, 4] );
+assertElementsAlmostEqual( a.port_weights(1:2, 2), [0.05 + 0.05i; 0.05 - 0.05i], 'absolute', 1e-12 );
+a = quadriga_lib.generate_antenna('3gpp', 30, [], [], [2, 1, 2], [], [], 1, steer);
+assertEqual( a.port_weights(:, 3), zeros(4, 1) );
+assertElementsAlmostEqual( a.port_weights(3:4, 4), [0.05 + 0.05i; 0.05 - 0.05i], 'absolute', 1e-12 );
 
 a = quadriga_lib.generate_antenna('custom', 30, [], [60, 90, 10]); % element, floor 10 dB
 b = quadriga_lib.generate_antenna('custom', 30, [], 60);

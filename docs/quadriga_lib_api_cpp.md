@@ -35,7 +35,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 - Counts: `n_<thing>`, e.g. `n_path`, `n_snap`, `n_interact` (interaction points per path; mesh intersections per ray in the ray-tracing functions).
 - Limits: `max_<things>` / `min_<things>` limit a count, e.g. `max_interactions`, `max_paths`, `min_segments`; a limit on a value names the quantity, e.g. `max_path_length`.
 - Selectors: `i_<dimension>`, the index or indices of the items to use along one dimension, e.g. `i_element`, `i_snap`, `i_freq`, `i_cir`; for a copy, `i_source` and `i_target`. C++: selectors and the count and code tuples (below) are `quadriga_lib::uint_list`, which takes a `uvec`, a single value (`0` is index 0), a brace list, or a `std::vector` or Armadillo vector of any integer or floating-point type; a negative, fractional or non-finite value throws.
-- Real-valued lists (C++): parameter tuples, frequency lists and values given once or per item are `quadriga_lib::double_list`, which takes a `vec`, a single value (`3.5e9`), a brace list, or a `std::vector` or Armadillo vector of any integer or floating-point type; the values are kept as they are, NaN and Inf included; functions that compute in float round them to float.
+- Real-valued lists (C++): parameter tuples, frequency lists and values given once or per item are `quadriga_lib::double_list`, which takes a `vec`, a single value (`3.5e9`), a brace list, or a `std::vector` or Armadillo vector of any integer or floating-point type; the values are kept as they are, NaN and Inf included; functions that compute in float round them to float. A small matrix or cube typed by hand, such as `steer` of `generate_antenna`, is a `quadriga_lib::double_cube`, which takes a `cube`, an Armadillo matrix or expression of any number type (one slice), a brace list (one row) or nested brace lists (rows); a `vec` is a column, i.e. one value per row.
 - Index arrays: `<thing>_ind`, indices into other data, e.g. `obj_ind`, `mtl_ind`, `sub_mesh_ind`, `hit_ind`.
 - Identifiers: `<thing>_id`, e.g. `channel_id`, `gpu_id`.
 - Flags: a `bool` is named for what `true` does, never negated, and one concept has one name, e.g. `wrapping`, `uplink` (`true` = reverse link, e.g. in `qrt_file_read` the origin is the receiver).
@@ -74,12 +74,12 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 
 **Antenna array generators (TR 38.901 tuples)**
 
-- Tuples: the panel parameters of TR 38.901 clause 7.3 are short arrays (C++: `uint_list` for counts and codes, `double_list` / `arma::mat` for real values). Trailing entries may be omitted; 0 (counts and codes) or NaN (real values) selects the default of that entry; more entries than defined throw. Entries in degrees or dB carry no `_deg` / `_dB` suffix (a decided deviation from the unit rule); the unit is given per entry here and in each function.
+- Tuples: the panel parameters of TR 38.901 clause 7.3 are short arrays (C++: `uint_list` for counts and codes, `double_list` / `double_cube` / `arma::mat` for real values). Trailing entries may be omitted; 0 (counts and codes) or NaN (real values) selects the default of that entry; more entries than defined throw. Entries in degrees or dB carry no `_deg` / `_dB` suffix (a decided deviation from the unit rule); the unit is given per entry here and in each function.
 - `panel`: `[M, N, Mg, Ng]`: elements per column (along z), columns per panel (along y), panels per column, panels per row; default 1.
 - `spacing`: `[d_V, d_H, d_gV, d_gH]` in wavelengths: vertical and horizontal element spacing, vertical and horizontal panel spacing (centre to centre); defaults 0.5, `d_V`, `M d_V`, `N d_H`.
 - `ports`: `[M_P, N_P]`: ports (TXRUs) per column and per row of a panel and polarization; they divide `M` and `N`; default `[M, N]` (one port per element).
 - `pol`: `[polarization, model]`: polarization 1 (vertical), 2 (H/V) or 3 (±45°), 4 to 6 reserved; model 1 or 2 (Model-1 or Model-2 of TR 38.901 clause 7.3.2); default `[1, 1]`.
-- `steer`: `[tilt, pan]` in degrees: electrical downtilt (positive down) and pan (positive towards +y) of the sub-array weights; one row for all panels or one row per panel; default 0.
+- `steer`: beams, one `[tilt, pan, gain]` per row: the direction with azimuth `pan` (positive towards +y) and elevation `-tilt` (positive tilt: down) in degrees, and a gain in dB; one slice for all panels or one slice per panel; omitted columns are 0. Unlike in the other tuples, NaN does not select the default but disables the beam.
 - `element`: the element parameters of a generator type, unit per entry in its documentation, e.g. `[phi_3dB, theta_3dB, SLA_V, A_max, G_max]` in degrees, degrees, dB, dB and dBi for the TR element. Attenuations (`SLA_V`, `A_max`, `floor_dB`) are positive dB values below the peak, as in TR 38.901 (30 dB), and Inf removes the limit; an infinite beamwidth gives a flat cut.
 - `beams`: `[2 or 3, n_beams]`: azimuth and elevation in degrees, weight (linear).
 - `device_size`: `[X, Y, Z]` in m: depth, width and height of a UT device (TR 38.901 clause 7.3.0); the default depends on the device type.
@@ -637,7 +637,7 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#generate_antenna) · [Python](quadriga
 - Panel inputs use the TR notation: `P` polarizations, `M` rows, `N` columns, `Mg` and `Ng` panels, and `M_P`, `N_P`
   ports per panel and polarization
 - Tuple inputs may be partial: entries left off at the end or set to NaN (0 in `panel`, `pol`, `ports`) take their
-  default, e.g. `panel = {4, 8}` is one panel of 4 rows and 8 columns
+  default, e.g. `panel = {4, 8}` is one panel of 4 rows and 8 columns; in `steer`, NaN disables a beam
 - An input that the selected type does not take throws
 
 ### Declaration:
@@ -651,7 +651,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
     const double_list &spacing = {},
     const uint_list &pol = {},
     const uint_list &ports = {},
-    const arma::mat &steer = {},
+    const double_cube &steer = {},
     const arma::mat &beams = {},
     const double_list &device_size = {},
     const uint_list &locations = {},
@@ -701,9 +701,10 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   gives the reference fields of the handheld model (eq. 7.3-6).
 - **`ports`** *(optional)* — `[M_P, N_P]`: ports (transceiver units, TXRUs) per column and per row of a panel and
   polarization; must divide `M` and `N`; default `[M, N]` (one port per element)
-- **`steer`** *(optional)* — `[tilt, pan]` in degrees, -90 to 90: electrical downtilt and pan of the sub-array weights;
-  `[1, 2]` for all panels or `[Mg·Ng, 2]` with one row per panel (panel order `mg`, `ng`); one column: pan 0; default 0;
-  a non-zero tilt needs `M_P < M`, a non-zero pan `N_P < N`
+- **`steer`** *(optional)* — Beams of the sub-arrays, one `[tilt, pan, gain]` per row: azimuth `pan` and elevation
+  `-tilt` in degrees, -90 to 90; gain in dB, -300 to 300, scales the port weights (0: unit power). `[n_beams, 1..3]`:
+  all panels get all beams; `[n_beams, 1..3, Mg·Ng]`: one slice per panel (order `mg`, `ng`). Omitted columns: 0; NaN
+  in a row disables the beam; default: one beam `[0, 0, 0]`. A non-zero tilt needs `M_P < M`, a non-zero pan `N_P < N`
 - **`beams`** *(optional)* — `[2, n_beams]` or `[3, n_beams]`: azimuth in degrees; elevation in degrees; weight (linear;
   2 rows: 1); finite; default `[0; 0; 1]`
 - **`device_size`** *(optional)* — `[X, Y, Z]` in m (depth, width, height); NaN or left off: the default; `3GPP-UT`
@@ -716,11 +717,12 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   `pol`, one with several elements is a polarization set used as given and needs `pol` [1, 1]; empty (no elements): the
   element of the type; for `3GPP-UT`, a `pattern` on an irregular grid is first resampled to a regular one
 - **`separate_beams`** *(optional)* — If `true`, one port per beam (weights ignored)
-- **`apply_weights`** *(optional)* — If `true`, combine each port into one pattern at its sub-array center
+- **`apply_weights`** *(optional)* — If `true`, combine each port into one pattern at its sub-array center, without the
+  ports of disabled beams; needs no memory for the element patterns
 
 ### Returns:
-- `quadriga_lib::arrayant<dtype>` — Antenna array object; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·Mg·Ng`
-  ports (`ula`, `3GPP`); with `apply_weights`, one element per port
+- `quadriga_lib::arrayant<dtype>` — Antenna array object; panel arrays have `P·M·N·Mg·Ng` elements and
+  `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with `apply_weights`, one element per active port
 
 ### Example:
 ```cpp
@@ -741,13 +743,19 @@ auto ut = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, 
   `theta_3dB` defaults to `phi_3dB` and `A_max` to `SLA_V` (e.g. `3GPP` with `[90]` gives `[90, 90, 30, 30, 8]`);
   `G_max` left off takes the default of the type, NaN sets the peak gain to the directivity
 - **Element and port order** (panel arrays): polarization fastest, then row `m` (upward along z), column `n` (along
-  +y), panel row `mg`, panel column `ng`, centered on the origin; ports in the same order with `m_p`, `n_p`
-- **Sub-array weights** (`ula`, `3GPP`; TR 38.901 eq. 7.3-1, along y by analogy): a port feeds $K = M / M_P$ by
-  $L = N / N_P$ elements. With tilt $\theta_t$ and pan $\varphi_p$, element $(k, l)$ gets
+  +y), panel row `mg`, panel column `ng`, centered on the origin; ports: polarization, then `m_p`, `n_p`, beam, `mg`,
+  `ng`
+- **Beams** (`ula`, `3GPP`): every sub-array has one port per beam and polarization, all on the same elements, as a
+  feed network with switched beams. A panel with fewer beams has NaN rows in its slice. A disabled beam keeps its
+  ports with zero weights; `apply_weights` leaves them out, and the other ports keep their order. Which ports are
+  active and how they share the power is up to the caller
+- **Sub-array weights** (`ula`, `3GPP`; TR 38.901 eq. 7.3-1, extended along y): a port feeds $K = M / M_P$ by
+  $L = N / N_P$ elements. With tilt $\theta_t$, pan $\varphi_p$ and gain $g$, element $(k, l)$ gets
 
-  $$w_{k,l} = \frac{1}{\sqrt{K L}} \exp\left( j 2\pi \left[ \left(k - \tfrac{K-1}{2}\right) d_V \sin\theta_t - \left(l - \tfrac{L-1}{2}\right) d_H \sin\varphi_p \right] \right)$$
+  $$w_{k,l} = \frac{10^{g/20}}{\sqrt{K L}} \exp\left( j 2\pi \left[ \left(k - \tfrac{K-1}{2}\right) d_V \sin\theta_t - \left(l - \tfrac{L-1}{2}\right) d_H \cos\theta_t \sin\varphi_p \right] \right)$$
 
-  A positive tilt points the beam down, a positive pan toward +y
+  This steers the array factor to azimuth $\varphi_p$ and elevation $-\theta_t$: a positive tilt points the beam down, a
+  positive pan toward +y. The element pattern can shift the peak of the port pattern slightly
 - **Polarization** (TR 38.901 clause 7.3.2): `pol` 2 has the slants $\zeta = 0°$ and $90°$, `pol` 3 $\zeta = +45°$ and
   $-45°$, element 0 first. Model-1 turns the element by $\zeta$ about its boresight (eq. 7.3-3). Model-2 keeps the power
   pattern $A' = \lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ and sets $F_\theta = \sqrt{A'} \cos\zeta$,
@@ -3414,8 +3422,9 @@ auto c2 = quadriga_lib::get_channels_tr38901(bs, ut, "UMi", 3.5e9, 10, 1, {}, 0,
   `n_ut` UTs are dropped in each cell (`n_ut_total` = `n_ut` × the number of BS sectors); with the wrap-around, the
   outer cells see the interference of a large network, also with one site
 - **Serving sector**: the BS sector with the highest coupling gain (`"large_scale"`, TR 38.901 Table 7.8-1) or RSRP
-  (`"rsrp"`, Table 7.8-2) at the first frequency, see [attach_terminals](#attach_terminals); `"rsrp"` and `links` = `"all"` generate
-  the rays of all links, the others only those to the serving sites
+  (`"rsrp"`, Table 7.8-2) at the first frequency and for the first BS port with non-zero weights (no beam selection),
+  see [attach_terminals](#attach_terminals); `"rsrp"` and `links` = `"all"` generate the rays of all links, the others only those to
+  the serving sites
 - **Time evolution**: the UTs move from their drop position along their direction at their speed; delays and angles of
   the clusters stay, the phases follow the motion (mobility `"phase"` of [get_channels_from_rays](#get_channels_from_rays))
 - **Several frequencies**: the clusters come from the same random values at all frequencies, scaled by the spreads of
@@ -5503,9 +5512,10 @@ L.pairing = arma::join_cols(site.t(), arma::regspace<arma::urowvec>(0, site.n_el
   gives it; no rays
 - **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
   [gbsm_single_link_channel](#gbsm_single_link_channel) (`output = "rays"`, mobility `"phase"`), link gain included, transmit power 1
-- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `tx_port` and average it over the Rx ports, so a
-  dual-polarized UT (such as the generic antenna) reads 3 dB below one co-polarized element; a calibration sets the UT
-  antenna of the TR
+- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `tx_port` only (default: the first polarization, sub-array
+  and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below
+  one co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam)
+  has the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call throws
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 0
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site;
@@ -6353,11 +6363,11 @@ void quadriga_lib::set_antenna(
 - **`type`** — Antenna type of [generate_antenna](#generate_antenna), e.g. `3GPP`, `dipole`; a QDANT file, i.e. a name ending in `.qdant`
   (any case), absolute or relative to the current folder; or `none` (no antenna, for all bands, without `args`)
 - **`args`** *(optional)* — Arguments of [generate_antenna](#generate_antenna) by name, with the meaning given there: `res`,
-  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `beams`, `device_size`, `locations` as numbers,
-  vectors or matrices in the shapes given there (a `beams` vector is one beam), `separate_beams` and `apply_weights` as
-  0 or 1; a name that the type does not use throws; `pattern` is not available (an array built with it is set with the
-  second form); `center_freq` here is the same as the argument. For a QDANT file only `id`, the 1-based entry of the
-  file (default 1)
+  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `beams`, `device_size`, `locations` as
+  numbers, vectors or matrices in the shapes given there (a `beams` vector is one beam; `steer`: one matrix for all
+  panels), `separate_beams` and `apply_weights` as 0 or 1; a name that the type does not use throws; `pattern` is not
+  available (an array built with it is set with the second form); `center_freq` here is the same as the argument. For
+  a QDANT file only `id`, the 1-based entry of the file (default 1)
 - **`array`** — Valid single-frequency array
 - **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
   for all picked nodes or one per node in the order of `i_node`; empty: 0

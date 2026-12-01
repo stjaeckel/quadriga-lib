@@ -91,6 +91,8 @@ L8 = quadriga_lib.set_antenna( L, '3GPP', struct( 'panel', single( [ 2, 2, 1, 2 
 assertTrue( isequaln( L8, L2 ) );
 
 %% Errors
+assert_throws( @() quadriga_lib.set_antenna( L, '3GPP', struct( 'panel', [4, 4, 1, 2], 'ports', [1, 1], 'steer', reshape([10, 20], 1, 1, 2) ) ), ...
+    'must be a matrix (at most 2 dimensions).' );
 assert_throws( @() quadriga_lib.set_antenna( L ), 'Wrong number of input arguments.' );
 assert_throws( @() quadriga_lib.set_antenna( L, 1, false, [], NaN, true ), 'Wrong number of input arguments.' );
 assert_throws( @() quadriga_lib.set_antenna( L2, -1 ), 'i_antenna' );

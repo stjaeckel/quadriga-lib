@@ -56,13 +56,13 @@ static double max_diff(const quadriga_lib::arrayant<dtype> &a, const quadriga_li
 
 // Expected element positions [3, n_el] and coupling [n_el, n_ports] of a panel array from the element index
 // e = p + P (m + M (n + N (mg + Mg ng))): TR 38.901 eq. 7.3-1 per sub-array of K = M / M_P vertical elements (1-based
-// index k, theta_etilt = 90 deg + tilt), by analogy w = exp(-j 2 pi (l - (L+1)/2) d_H sin(pan)) over L = N / N_P
+// index k, theta_etilt = 90 deg + tilt), and w = exp(-j 2 pi (l - (L+1)/2) d_H sin(theta_etilt) sin(pan)) over L = N / N_P
 // horizontal elements; the common phase of a port is moved to the sub-array centre
 struct panel_layout
 {
     arma::uword M, N, Mg, Ng, MP, NP, P;
     double dV, dH, dgV, dgH;
-    arma::mat steer; // [Mg Ng, 2] in degree
+    arma::mat steer; // [Mg Ng, 2] in degree, one beam per panel
 };
 
 static void expected_layout(const panel_layout &c, double lambda, arma::mat &pos, arma::cx_mat &cpl)
@@ -85,7 +85,7 @@ static void expected_layout(const panel_layout &c, double lambda, arma::mat &pos
         const double k = double(m % K + 1), l = double(n % L + 1);
         const double theta_etilt = (90.0 + c.steer(panel, 0)) * deg, pan = c.steer(panel, 1) * deg;
         const double phase = -2.0 * arma::datum::pi * ((k - 0.5 * double(K + 1)) * c.dV * std::cos(theta_etilt) +
-                                                       (l - 0.5 * double(L + 1)) * c.dH * std::sin(pan));
+                                                       (l - 0.5 * double(L + 1)) * c.dH * std::sin(theta_etilt) * std::sin(pan));
         const arma::uword port = p + c.P * (m / K + c.MP * (n / L + c.NP * panel));
         cpl(e, port) = std::polar(1.0 / std::sqrt(double(K * L)), phase);
     }
@@ -376,22 +376,26 @@ TEST_CASE("generate_antenna 3GPP - TR 38.901 calibration configurations: counts,
 
 TEST_CASE("generate_antenna 3GPP - kept elements with coupling equal the combined ports at the sub-array centres")
 {
-    // Two panels with their own steering rows and sub-arrays of 2 x 2 elements; apply_weights combines each port at its
+    // Two panels with their own two beams (with gains, beam 0 of panel 1 disabled) and sub-arrays of 2 x 2 elements. The
+    // disabled beam keeps its ports with zero weights; apply_weights leaves them out and combines each other port at its
     // sub-array centre (the mean position of its elements). The port responses, with the phase of the element or port
     // positions, agree at all grid directions within the rounding of k * aperture.
     const arma::uvec panel = {4, 4, 1, 2}, ports = {2, 2}, pol = {3, 2};
     const arma::vec spacing = {0.5, 0.6, 2.5, 3.0};
-    const arma::mat steer = {{10.0, 20.0}, {-5.0, -30.0}};
+    arma::cube steer(2, 3, 2);
+    steer.slice(0) = arma::mat{{10.0, 20.0, 0.0}, {-30.0, 5.0, -3.0}};
+    steer.slice(1) = arma::mat{{qd_nan, 0.0, 0.0}, {-5.0, -30.0, 2.0}};
     const double fc = 3.5e9, k = 2.0 * arma::datum::pi * fc / 299792458.0;
     const auto kept = quadriga_lib::generate_antenna<double>("3GPP", 10.0, fc, {}, panel, spacing, pol, ports, steer);
     const auto comb = quadriga_lib::generate_antenna<double>("3GPP", 10.0, fc, {}, panel, spacing, pol, ports, steer, {}, {}, {}, {}, false, true);
     REQUIRE(kept.n_elements() == 64);
-    REQUIRE(kept.n_ports() == 16);
-    REQUIRE(comb.n_elements() == 16);
-    REQUIRE(comb.n_ports() == 16);
+    REQUIRE(kept.n_ports() == 32);
+    REQUIRE(comb.n_elements() == 24);
+    REQUIRE(comb.n_ports() == 24);
+    CHECK(arma::abs(kept.port_weights.cols(16, 23)).max() == 0.0);
 
-    const arma::cx_mat &cpl = kept.port_weights;
-    for (arma::uword j = 0; j < 16; ++j)
+    const arma::cx_mat cpl = arma::join_rows(kept.port_weights.cols(0, 15), kept.port_weights.cols(24, 31));
+    for (arma::uword j = 0; j < 24; ++j)
     {
         const arma::uvec members = arma::find(arma::abs(cpl.col(j)) > 0.0);
         REQUIRE(members.n_elem == 4);
@@ -408,9 +412,9 @@ TEST_CASE("generate_antenna 3GPP - kept elements with coupling equal the combine
     quadriga_lib::interpolate_pattern(comb, az, el, Vc, Hc, {}, {}, {}, &dist_c);
     const arma::cx_mat ph(arma::cos(k * dist), -arma::sin(k * dist)), ph_c(arma::cos(k * dist_c), -arma::sin(k * dist_c));
     const arma::cx_mat Vp = V % ph, Hp = H % ph;
-    arma::cx_mat V_kept(16, az.n_elem, arma::fill::zeros), H_kept(16, az.n_elem, arma::fill::zeros); // No BLAS: sums by hand
+    arma::cx_mat V_kept(24, az.n_elem, arma::fill::zeros), H_kept(24, az.n_elem, arma::fill::zeros); // No BLAS: sums by hand
     for (arma::uword e = 0; e < 64; ++e)
-        for (arma::uword j = 0; j < 16; ++j)
+        for (arma::uword j = 0; j < 24; ++j)
             V_kept.row(j) += cpl(e, j) * Vp.row(e), H_kept.row(j) += cpl(e, j) * Hp.row(e);
     const arma::cx_mat V_comb = Vc % ph_c, H_comb = Hc % ph_c;
     const double peak = std::max(arma::abs(V_kept).max(), arma::abs(H_kept).max());
@@ -441,12 +445,140 @@ TEST_CASE("generate_antenna 3GPP - a positive pan turns the beam towards +y")
     CHECK(std::abs(el) < 1.01);
 }
 
-TEST_CASE("generate_antenna 3GPP - each panel has its own steering row")
+TEST_CASE("generate_antenna 3GPP - beam directions, gains and port order")
+{
+    // Port j = p + P (m_p + M_P (n_p + N_P (b + B panel))) feeds the elements of its polarization, sub-array and panel. At
+    // the direction (azimuth pan, elevation -tilt) of beam b their weighted contributions have equal phases, so the array
+    // factor is sqrt(K L) 10^(gain/20); (60, 45) degree needs the factor cos(tilt) of the horizontal phase. One slice
+    // gives all panels all beams; with a slice per panel, NaN in any column disables the beam of that panel only
+    const double deg = arma::datum::pi / 180.0, fc = 28e9, k = 2.0 * arma::datum::pi * fc / 299792458.0;
+    const arma::uword P = 2, M = 6, N = 8, MP = 2, NP = 2, K = 3, L = 4, Mg = 2, Ng = 2, G = Mg * Ng;
+    const arma::mat codebook = {{0.0, 0.0, 0.0}, {20.0, 30.0, -3.0}, {-25.0, 45.0, 2.0}, {60.0, 45.0, 0.0}};
+    const arma::uword B = codebook.n_rows;
+    for (bool per_panel : {false, true})
+    {
+        arma::cube steer(B, 3, per_panel ? G : 1);
+        steer.slice(0) = codebook;
+        if (per_panel)
+        {
+            for (arma::uword g = 1; g < G; ++g) // Other beams on each panel (panel index mg + Mg ng)
+                steer.slice(g) = -0.2 * double(g) * codebook;
+            for (arma::uword c = 0; c < 3; ++c) // Three disabled beams of panel 1
+                steer(c, c, 1) = qd_nan;
+        }
+        const auto a = quadriga_lib::generate_antenna<double>("3GPP", 30.0, fc, {}, {M, N, Mg, Ng}, {0.5, 0.6, 4.0, 6.0}, {3, 2}, {MP, NP}, steer);
+        const auto c = quadriga_lib::generate_antenna<double>("3GPP", 30.0, fc, {}, {M, N, Mg, Ng}, {0.5, 0.6, 4.0, 6.0}, {3, 2}, {MP, NP}, steer, {}, {}, {}, {}, false, true);
+        REQUIRE(a.n_elements() == P * M * N * G);
+        REQUIRE(a.n_ports() == P * MP * NP * B * G);
+        REQUIRE(c.n_elements() == P * MP * NP * (per_panel ? B * G - 3 : B * G));
+        for (arma::uword g = 0; g < G; ++g) // The panel of the slice: mg along z, then ng along y
+        {
+            const arma::vec ctr = arma::mean(a.element_pos.cols(P * M * N * g, P * M * N * (g + 1) - 1), 1) * fc / 299792458.0;
+            CHECK(std::abs(ctr(1) - (g / Mg == 0 ? -3.0 : 3.0)) < 1e-9);
+            CHECK(std::abs(ctr(2) - (g % Mg == 0 ? -2.0 : 2.0)) < 1e-9);
+        }
+        double err = 0.0;
+        bool members = true;
+        for (arma::uword g = 0; g < G; ++g)
+            for (arma::uword b = 0; b < B; ++b)
+            {
+                const arma::rowvec s = steer.slice(per_panel ? g : 0).row(b);
+                const bool active = !s.has_nan();
+                const double t = s(0) * deg, f = s(1) * deg, af = active ? std::sqrt(double(K * L)) * std::pow(10.0, 0.05 * s(2)) : 0.0;
+                for (arma::uword j = 0; j < P * MP * NP; ++j)
+                {
+                    const arma::uword p = j % P, mp = (j / P) % MP, np = j / (P * MP);
+                    const arma::cx_vec w = a.port_weights.col(j + P * MP * NP * (b + B * g));
+                    cxd sum = 0.0;
+                    for (arma::uword e = 0; e < w.n_elem; ++e)
+                    {
+                        const arma::uword m = (e / P) % M, n = (e / (P * M)) % N;
+                        const bool fed = active && e % P == p && m / K == mp && n / L == np && e / (P * M * N) == g;
+                        members = members && (std::abs(w(e)) > 0.0) == fed;
+                        if (fed)
+                            sum += w(e) * std::polar(1.0, k * (a.element_pos(1, e) * std::cos(t) * std::sin(f) - a.element_pos(2, e) * std::sin(t)));
+                    }
+                    err = std::max(err, std::abs(std::abs(sum) - af));
+                }
+            }
+        CHECK(members);
+        CHECK(err < 1e-10);
+    }
+
+    // One panel and one port per beam: each port equals the array with this beam only, stored and combined; sub-arrays of
+    // one element take the gain
+    for (bool apply : {false, true})
+    {
+        const auto all = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {8, 4}, {}, {}, {1, 1}, codebook, {}, {}, {}, {}, false, apply);
+        REQUIRE(all.n_ports() == B);
+        REQUIRE(all.n_elements() == (apply ? B : 32));
+        for (arma::uword b = 0; b < B; ++b)
+        {
+            const auto one = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {8, 4}, {}, {}, {1, 1}, arma::mat(codebook.row(b)), {}, {}, {}, {}, false, apply);
+            if (apply)
+                CHECK(arma::abs(all.e_theta.slice(b) - one.e_theta.slice(0)).max() < 1e-12);
+            else
+                CHECK(arma::abs(all.port_weights.col(b) - one.port_weights.col(0)).max() < 1e-12);
+        }
+    }
+    const auto g1 = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {2}, {}, {}, {}, {0.0, 0.0, -20.0}, {}, {}, {}, {}, false, true);
+    REQUIRE(g1.n_elements() == 2);
+    CHECK(arma::abs(g1.e_theta - 0.1).max() < 1e-12);
+
+    // Spacings above one wavelength: grating lobes of the combined port keep the sign of the element sum
+    const auto wide = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {4, 3}, {1.7, 2.3}, {}, {1, 1}, {15.0, -20.0});
+    const auto wide_c = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {4, 3}, {1.7, 2.3}, {}, {1, 1}, {15.0, -20.0}, {}, {}, {}, {}, false, true);
+    const auto ref = quadriga_lib::apply_port_weights(wide);
+    CHECK(arma::abs(ref.e_theta - wide_c.e_theta).max() < 1e-12 * arma::abs(ref.e_theta).max());
+}
+
+// Combined ports against the element sum at the grid directions, for a polarization set of two complex patterns on an
+// irregular grid
+template <typename dtype>
+static double combined_port_error()
+{
+    const double fc = 3.5e9, k = 2.0 * arma::datum::pi * fc / 299792458.0;
+    quadriga_lib::arrayant<dtype> p;
+    p.azimuth_grid = {dtype(-2.9), dtype(-0.8), dtype(0.3), dtype(1.7)};
+    p.elevation_grid = {dtype(-1.3), dtype(0.2), dtype(1.1)};
+    p.e_theta.set_size(3, 4, 2), p.e_phi.set_size(3, 4, 2);
+    for (arma::uword i = 0; i < 24; ++i)
+        p.e_theta(i) = {dtype(std::sin(1.0 + double(i))), dtype(std::cos(3.0 * double(i)))}, p.e_phi(i) = {dtype(std::cos(double(i))), dtype(0.3)};
+    const arma::mat steer = {{20.0, -35.0, -3.0}, {-10.0, 50.0, 2.0}};
+    const auto kept = quadriga_lib::generate_antenna<dtype>("3GPP", NAN, fc, {}, {5, 4}, {0.7, 1.3}, {}, {1, 1}, steer, {}, {}, {}, p);
+    const auto comb = quadriga_lib::generate_antenna<dtype>("3GPP", NAN, fc, {}, {5, 4}, {0.7, 1.3}, {}, {1, 1}, steer, {}, {}, {}, p, false, true);
+    double err = comb.n_elements() == 4 ? 0.0 : qd_inf, peak = 0.0;
+    for (arma::uword o = 0; o < 4 && err < qd_inf; ++o)
+        for (arma::uword j = 0; j < 4; ++j)
+            for (arma::uword i = 0; i < 3; ++i)
+            {
+                const double az = double(p.azimuth_grid(j)), el = double(p.elevation_grid(i));
+                cxd v = 0.0, h = 0.0;
+                for (arma::uword e = 0; e < kept.n_elements(); ++e)
+                {
+                    const double phase = k * (double(kept.element_pos(1, e)) * std::cos(el) * std::sin(az) + double(kept.element_pos(2, e)) * std::sin(el));
+                    const cxd w = cxd(kept.port_weights(e, o)) * std::polar(1.0, phase);
+                    v += w * cxd(kept.e_theta(i, j, e)), h += w * cxd(kept.e_phi(i, j, e));
+                }
+                err = std::max({err, std::abs(v - cxd(comb.e_theta(i, j, o))), std::abs(h - cxd(comb.e_phi(i, j, o)))});
+                peak = std::max({peak, std::abs(v), std::abs(h)});
+            }
+    return err / peak;
+}
+
+TEST_CASE("generate_antenna 3GPP - combined ports equal the element sum, irregular grid, double and float")
+{
+    CHECK(combined_port_error<double>() < 1e-12);
+    CHECK(combined_port_error<float>() < 1e-5);
+}
+
+TEST_CASE("generate_antenna 3GPP - each panel has its own steering slice")
 {
     // Two co-located panels (panel spacing 0) of 8 x 1 omni elements, one port per panel, tilt 10 and -20 degree: the
     // beams point to elevation -10 and +20 degree from the same position
     const auto omni = quadriga_lib::generate_antenna<double>("omni", 1.0), omni_10 = quadriga_lib::generate_antenna<double>("omni", 10.0);
-    const arma::mat steer = {{10.0, 0.0}, {-20.0, 0.0}};
+    arma::cube steer(1, 1, 2);
+    steer(0, 0, 0) = 10.0, steer(0, 0, 1) = -20.0;
     const auto kept = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {8, 1, 1, 2}, {0.5, 0.5, 0.0, 0.0}, {}, {1}, steer, {}, {}, {}, omni_10);
     CHECK(arma::approx_equal(kept.element_pos.cols(0, 7), kept.element_pos.cols(8, 15), "absdiff", 0.0));
     const auto ant = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {8, 1, 1, 2}, {0.5, 0.5, 0.0, 0.0}, {}, {1}, steer, {}, {}, {}, omni, false, true);
@@ -463,28 +595,28 @@ TEST_CASE("generate_antenna 3GPP - omitted entries, 0 and NaN select the default
 {
     // Fill rules of the tuples, once: omitted entries, 0 (integer tuples) and NaN (real tuples) give the explicit defaults
     // with the same arithmetic (exact); dependent defaults d_H = d_V, d_gV = M d_V, d_gH = N d_H, ports [M, N],
-    // theta_3dB = phi_3dB, A_max = SLA_V; one steering row for all panels, one column = pan 0
+    // theta_3dB = phi_3dB, A_max = SLA_V; one steering slice for all panels, omitted columns = 0
     const double n = qd_nan;
     auto g = [](const arma::uvec &panel, const arma::vec &spacing, const arma::uvec &ports, const arma::uvec &pol,
-                const arma::mat &steer, const arma::vec &element)
+                const quadriga_lib::double_cube &steer, const arma::vec &element)
     { return quadriga_lib::generate_antenna<double>("3GPP", 30.0, 3.5e9, element, panel, spacing, pol, ports, steer); };
 
     const auto ref1 = g({1, 1, 1, 1}, {0.5, 0.5, 0.5, 0.5}, {1, 1}, {1, 1}, {0.0, 0.0}, {65.0, 65.0, 30.0, 30.0, 8.0});
     CHECK(max_diff(g({}, {}, {}, {}, {}, {}), ref1) == 0.0);
-    CHECK(max_diff(g({0, 0, 0, 0}, {n, n, n, n}, {0, 0}, {0, 0}, {n, n}, {n, n, n, n, 8.0}), ref1) == 0.0);
+    CHECK(max_diff(g({0, 0, 0, 0}, {n, n, n, n}, {0, 0}, {0, 0}, {}, {n, n, n, n, 8.0}), ref1) == 0.0);
 
     const arma::uvec panel = {3, 2, 2, 2};
     const auto ref2 = g(panel, {0.75, 0.75, 2.25, 1.5}, {3, 2}, {3, 2}, {{0.0, 0.0}}, {50.0, 50.0, 20.0, 20.0, 8.0});
     CHECK(max_diff(g(panel, {0.75}, {}, {3, 2}, {}, {50.0, n, 20.0}), ref2) == 0.0);
-    CHECK(max_diff(g(panel, {0.75, n, n, n}, {0, 0}, {3, 2}, {n, n}, {50.0, n, 20.0, n}), ref2) == 0.0);
+    CHECK(max_diff(g(panel, {0.75, n, n, n}, {0, 0}, {3, 2}, {}, {50.0, n, 20.0, n}), ref2) == 0.0);
     CHECK(max_diff(g(panel, {}, {0, 1}, {}, {}, {}), g(panel, {}, {3, 1}, {}, {}, {})) == 0.0);
     CHECK(max_diff(g(panel, {}, {}, {0, 2}, {}, {}), g(panel, {}, {}, {1, 2}, {}, {})) == 0.0);
 
-    const arma::mat rows = {{5.0, -10.0}, {5.0, -10.0}, {5.0, -10.0}, {5.0, -10.0}};
-    const auto ref3 = g(panel, {}, {1, 1}, {}, rows, {});
+    arma::cube slices(1, 3, 4, arma::fill::zeros);
+    slices.col(0).fill(5.0), slices.col(1).fill(-10.0);
+    const auto ref3 = g(panel, {}, {1, 1}, {}, slices, {});
     CHECK(max_diff(g(panel, {}, {1, 1}, {}, {5.0, -10.0}, {}), ref3) == 0.0);
     CHECK(max_diff(g(panel, {}, {1, 1}, {}, arma::mat{5.0}, {}), g(panel, {}, {1, 1}, {}, {5.0, 0.0}, {})) == 0.0);
-    CHECK(max_diff(g(panel, {}, {1, 1}, {}, arma::mat{{n, n}}, {}), g(panel, {}, {1, 1}, {}, {}, {})) == 0.0);
 }
 
 TEST_CASE("generate_antenna ula - the 3GPP panel path with the omni element")
@@ -611,9 +743,12 @@ TEST_CASE("generate_antenna 3GPP - input validation")
     }
     SECTION("steer")
     {
-        CHECK_THROWS_AS(generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {}, {}, {0.0, 0.0, 0.0}), std::invalid_argument);
-        CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {2, 1, 1, 3}, {}, {}, {}, {{0.0, 0.0}, {0.0, 0.0}}),
-                          "Input 'steer' must have one row or one row per panel.");
+        CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {}, {}, {0.0, 0.0, 0.0, 0.0}), "Input 'steer' must have 1 to 3 columns.");
+        CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {2, 1, 1, 3}, {}, {}, {}, arma::cube(1, 2, 2, arma::fill::zeros)),
+                          "Input 'steer' must have one slice or one slice per panel.");
+        CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {}, {}, {{0.0, n}, {n, 0.0}}), "Input 'steer' disables all beams (NaN).");
+        for (double x : {301.0, -301.0, inf, -inf})
+            CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {}, {}, {0.0, 0.0, x}), "Input 'steer' must have gain values between -300 and 300 dB.");
         for (double x : {91.0, -90.5, inf})
             CHECK_THROWS_AS(generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {}, {}, {0.0, x}), std::invalid_argument);
         CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {2, 2, 1, 2}, {}, {}, {2, 1}, {{0.0, 5.0}, {1.0, 0.0}}),

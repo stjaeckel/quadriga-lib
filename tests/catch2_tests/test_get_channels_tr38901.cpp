@@ -105,6 +105,34 @@ TEST_CASE("get_channels_tr38901 - the manual path with the same seed")
     }
 }
 
+TEST_CASE("get_channels_tr38901 - the first BS port with non-zero weights selects the serving sector")
+{
+    // Beam 0 is disabled and keeps its port with zero weights: the sectors and gains are those of attach_terminals with port
+    // 1, for both rules; every choice of links works. Without any active port the call throws
+    auto a = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 1}, {}, {}, {1, 1}, {{arma::datum::nan, 0.0}, {6.0, 0.0}});
+    quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", 2, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, true, 7);
+    quadriga_lib::set_antenna(L, a, false);
+    quadriga_lib::set_antenna(L, ut(), true);
+    quadriga_lib::init_link_states(L, "38.901");
+    for (const std::string rule : {"large_scale", "rsrp"})
+        for (const std::string links : {"serving", "site", "all"})
+        {
+            arma::mat gain, g;
+            arma::umat index;
+            std::vector<quadriga_lib::channel<double>> ch;
+            REQUIRE_NOTHROW(ch = quadriga_lib::get_channels_tr38901(a, ut(), "UMa", {3.5e9}, 2, 7, {}, {0.0}, {}, {}, {}, {}, {}, "auto", "taps",
+                                                                    rule, links, true, false, NAN, {}, &gain, nullptr, &index));
+            const arma::uvec node = quadriga_lib::attach_terminals(L, rule, rule == "rsrp" ? quadriga_lib::generate_rays(L) : std::vector<std::vector<quadriga_lib::gbsm_rays>>(),
+                                                                   nullptr, &g, 0, 1);
+            CHECK(arma::approx_equal(gain, g, "absdiff", 1e-9));
+            if (links == "serving")
+                for (arma::uword c = 0; c < index.n_cols; ++c)
+                    CHECK(index(0, c) == node[index(1, c)]);
+        }
+    a.port_weights.zeros();
+    CHECK_THROWS_AS(quadriga_lib::get_channels_tr38901(a, ut(), "UMa", {3.5e9}, 1, 7, {}, {0.0}), std::invalid_argument);
+}
+
 TEST_CASE("get_channels_tr38901 - the default drop: 19 sites with wrap-around, 57 cells")
 {
     arma::mat gain;

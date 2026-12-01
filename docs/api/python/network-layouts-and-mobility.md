@@ -141,9 +141,10 @@ node, site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, ray
   it; no rays
 - **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
   [gbsm.single_link_channel](geometry-based-stochastic-model.md#gbsm.single_link_channel) (`output = "rays"`, mobility `"phase"`), link gain included, transmit power 1
-- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `tx_port` and average it over the Rx ports, so a
-  dual-polarized UT (such as the generic antenna) reads 3 dB below one co-polarized element; a calibration sets the UT
-  antenna of the TR
+- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `tx_port` only (default: the first polarization, sub-array
+  and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below
+  one co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam)
+  has the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call raises an error
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 0
 - **Pairing**: `layout["pairing"]` holds pairs of site and terminal, so
@@ -1047,12 +1048,12 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_no
   generic antenna, one value for all chosen nodes or one per node in the order of `i_node`, an empty list = 0 (then
   `args` must be None and `evaluate` is not used)
 - **`args`** — Dict with the arguments of [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna) as keys, with the meaning given there: `res`,
-  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `beams`, `device_size`, `locations` as numbers,
-  vectors or matrices in the shapes given there (a `beams` vector is one beam), `separate_beams` and `apply_weights` as
-  bool or 0 or 1; a key that the type does not use raises an error; `pattern` is not available (an array built with it
-  is set with [set_antenna_array](#set_antenna_array)); the key `center_freq` is the same as the argument; e.g.
-  `{"panel": [4, 4, 1, 2], "pol": 3}`. For a QDANT file only `id`, the 1-based entry of the file (default 1). Default:
-  None (none)
+  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `beams`, `device_size`, `locations` as
+  numbers, vectors or matrices in the shapes given there (a `beams` vector is one beam; `steer`: one matrix for all
+  panels), `separate_beams` and `apply_weights` as bool or 0 or 1; a key that the type does not use raises an error;
+  `pattern` is not available (an array built with it is set with [set_antenna_array](#set_antenna_array)); the key `center_freq` is the
+  same as the argument; e.g. `{"panel": [4, 4, 1, 2], "pol": 3}`. For a QDANT file only `id`, the 1-based entry of the
+  file (default 1). Default: None (none)
 - **`rx`** — `False`: set the antenna of Tx nodes (`layout_in["tx"]`); `True`: of Rx nodes (`layout_in["rx"]`); default:
   `False`
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by `rx`, 0-based; int or `(n,)`; `None`: all of them;

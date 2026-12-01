@@ -510,3 +510,30 @@ TEST_CASE("double_list - Real-valued list arguments accept scalars and vectors o
     quadriga_lib::sos_randn(dd_view, p2, shared, arma::mat(), {}, "Comb256", 7);
     CHECK(arma::approx_equal(shared, ref_val, "absdiff", 0.0));
 }
+
+TEST_CASE("double_cube - Matrix and cube arguments accept lists, matrices and cubes of any number type")
+{
+    using quadriga_lib::double_cube;
+    auto c = [](const double_cube &x) { return arma::cube(x.cube()); };
+    auto is = [&](const arma::cube &x, const arma::mat &m) { return x.n_slices == 1 && arma::approx_equal(x.slice(0), m, "absdiff", 0.0); };
+    const int n = 3;
+    CHECK(c({}).is_empty());
+    CHECK(c(arma::mat()).is_empty());
+    CHECK(is(c(5.0), arma::mat{5.0}));
+    CHECK(is(c({12.0, 0.0}), arma::mat{{12.0, 0.0}}));
+    CHECK(is(c({n, 2.5}), arma::mat{{3.0, 2.5}}));
+    CHECK(is(c({{0, 10}, {5, 20}}), arma::mat{{0.0, 10.0}, {5.0, 20.0}}));
+    CHECK(is(c({{1.0, 2.0, 3.0}}), arma::mat{{1.0, 2.0, 3.0}}));
+    const arma::mat m = {{1.0, 2.0}, {3.0, 4.0}, {5.0, 6.0}};
+    CHECK(is(c(m), m));
+    CHECK(is(c(m.t()), arma::mat(m.t())));
+    CHECK(is(c(arma::conv_to<arma::fmat>::from(m)), m));
+    CHECK(is(c(arma::umat{{1, 2}}), arma::mat{{1.0, 2.0}}));
+    CHECK(is(c(arma::vec{1.0, 2.0}), arma::mat(arma::vec{1.0, 2.0})));
+    const arma::cube q(2, 3, 4, arma::fill::randu);
+    CHECK(arma::approx_equal(c(q), q, "absdiff", 0.0));
+    CHECK(std::isnan(c({1.0, arma::datum::nan})(0, 1, 0)));
+
+    static_assert(!std::is_convertible<std::nullptr_t, double_cube>::value, "nullptr");
+    static_assert(!std::is_convertible<bool, double_cube>::value, "bool");
+}

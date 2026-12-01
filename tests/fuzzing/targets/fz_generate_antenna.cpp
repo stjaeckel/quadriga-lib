@@ -110,7 +110,7 @@ static void run(fz::input &in)
     {
         arma::uvec panel = utuple(in, 4, c ? 3 : 1), ports = utuple(in, 2, 3), pol = utuple(in, 2, 7);
         arma::vec spacing = vtuple(in, 4), element = vtuple(in, 5);
-        arma::mat steer = in.mat<double>(in.size(3), in.size(3));
+        arma::cube steer = in.cube<double>(in.size(3), in.size(4), in.size(4));
         double fc = in.ConsumeBool() ? 3.5e9 : in.value<double>();
         bool use, apply = in.ConsumeBool();
         quadriga_lib::arrayant<T> p = pattern<T>(in, use);
@@ -133,7 +133,8 @@ static void run(fz::input &in)
         std::string type = in.ConsumeIntegralInRange<int>(0, 15) != 0 ? types[in.ConsumeIntegralInRange<int>(0, 12)] : in.ConsumeRandomLengthString(12);
         arma::uvec panel = utuple(in, 4, c ? 3 : 1), ports = utuple(in, 2, 3), pol = utuple(in, 2, 7);
         arma::vec spacing = vtuple(in, 4), element = vtuple(in, 5);
-        arma::mat steer = in.mat<double>(in.size(3), in.size(3)), beams = in.mat<double>(in.size(4), in.size(4));
+        arma::cube steer = in.cube<double>(in.size(3), in.size(4), in.size(4));
+        arma::mat beams = in.mat<double>(in.size(4), in.size(4));
         double fc = in.ConsumeBool() ? 3.5e9 : in.value<double>();
         bool use, separate = in.ConsumeBool(), apply = in.ConsumeBool();
         quadriga_lib::arrayant<T> p = pattern<T>(in, use);

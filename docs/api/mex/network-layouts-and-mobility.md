@@ -135,8 +135,10 @@ layout.pairing = [ site.'; 1:numel( site ) ];
   gives it; no rays
 - **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of `abs(h)^2` over the rays of [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel)
   (`output = 'rays'`, mobility `'phase'`), link gain included, transmit power 1
-- **Ports**: both rules take `abs(h)^2` of Tx port `tx_port` and average it over the Rx ports, so a dual-polarized UT
-  (such as the generic antenna) reads 3 dB below one co-polarized element; a calibration sets the UT antenna of the TR
+- **Ports**: both rules take `abs(h)^2` of Tx port `tx_port` only (default: the first polarization, sub-array and
+  beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below one
+  co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam) has
+  the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call raises an error
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 1
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site;
@@ -1013,12 +1015,12 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, rx, i_node, center_
   `.qdant` (any case), absolute or relative to the current folder; or `'none'` (no antenna, for all bands, without
   `args`)
 - **`args`** — Struct with the arguments of [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna) as fields, with the meaning given there: `res`,
-  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `beams`, `device_size`, `locations` as numbers,
-  vectors or matrices in the shapes given there (a `beams` vector is one beam), `separate_beams` and `apply_weights` as
-  0 or 1; a field that the type does not use raises an error; `pattern` is not available (an array built with it is set
-  with [set_antenna_array](#set_antenna_array)); the field `center_freq` is the same as the argument; e.g.
-  `struct( 'panel', [4 4 1 2], 'pol', 3 )`. For a QDANT file only `id`, the 1-based entry of the file (default 1).
-  Default: `[]` (none)
+  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `beams`, `device_size`, `locations` as
+  numbers, vectors or matrices in the shapes given there (a `beams` vector is one beam; `steer`: one matrix for all
+  panels), `separate_beams` and `apply_weights` as 0 or 1; a field that the type does not use raises an error;
+  `pattern` is not available (an array built with it is set with [set_antenna_array](#set_antenna_array)); the field `center_freq` is
+  the same as the argument; e.g. `struct( 'panel', [4 4 1 2], 'pol', 3 )`. For a QDANT file only `id`, the 1-based
+  entry of the file (default 1). Default: `[]` (none)
 - **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
   for all chosen nodes or one per node in the order of `i_node`; `[]` = 0
 - **`rx`** — `false`: set the antenna of Tx nodes (`layout_in.tx`); `true`: of Rx nodes (`layout_in.rx`); default:

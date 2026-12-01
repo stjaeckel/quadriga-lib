@@ -89,6 +89,9 @@ class test_case(unittest.TestCase):
         self.assertEqual(L7["antenna_args"][0][1], '3.5e9,3GPP,"2,2,1,2"')  # the band in args
         L8 = quadriga_lib.layout.set_antenna(L, "ula", {"panel": [4, 1, 1, 1], "steer": [10, 5], "apply_weights": True}, evaluate=False)
         self.assertEqual(L8["antenna_args"], [['ula,"4,1,1,1","10,5",1']])  # a 1D steer is one row; bool as 1
+        with self.assertRaises(ValueError) as ctx:  # One matrix for all panels, no slices
+            quadriga_lib.layout.set_antenna(L, "3GPP", {"panel": [4, 4, 1, 2], "ports": [1, 1], "steer": [[[5.0, 10.0]]]}, evaluate=False)
+        self.assertIn("Input 'args.steer' must be a matrix (at most 2 dimensions).", str(ctx.exception))
         # None, other types and keywords
         L9 = quadriga_lib.layout.set_antenna(L, "3GPP", args=panel, rx=None, i_node=np.array([0, 1], dtype=np.uint8),
                                              center_freq=np.nan, evaluate=None)
