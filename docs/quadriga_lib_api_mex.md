@@ -3932,8 +3932,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#attach_terminals) · [Python](quadriga_li
 
 - Evaluates every Tx node for each terminal and returns the one with the highest coupling gain (`'large_scale'`) or the
   highest RSRP (`'rsrp'`), with its site and the gains of all nodes
-- Use it to link each terminal to its serving site in `layout.pairing` (see Example), so that the channel functions
-  compute only the serving links
+- Pass the result as `tx_node` to [get_channels_layout](#get_channels_layout) or [get_channels_from_rays](#get_channels_from_rays) to compute only the channels of
+  the serving Tx nodes, or link each terminal to its serving site in `layout.pairing` (see Example) for all its sectors
 - One call attaches at one frequency, `layout.center_freq(i_freq)`, the first band by default; this suits offloading
   scenarios, where the higher bands serve as data pipes. The result is one serving Tx node per terminal
 
@@ -3958,8 +3958,10 @@ Also in: [C++](quadriga_lib_api_cpp.md#attach_terminals) · [Python](quadriga_li
 
 ### Example:
 ```matlab
-[ ~, site ] = quadriga_lib.attach_terminals( layout, 'large_scale' );
+[ node, site ] = quadriga_lib.attach_terminals( layout, 'large_scale' );
+chan = quadriga_lib.get_channels_layout( layout, [], 'taps', '', 'auto', 0.5, -1, {}, true, node );   % serving sectors
 layout.pairing = [ site.'; 1:numel( site ) ];
+chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the serving sites
 ```
 
 ### Notes:
@@ -3976,9 +3978,11 @@ layout.pairing = [ site.'; 1:numel( site ) ];
   the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call raises an error
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 1
-- **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site;
-  for multi-connectivity, `layout.pairing` may list several sites per terminal, e.g. all sites within a margin of the
-  best value in `gain_dB`, and the channel functions then compute the links to all of them
+- **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site,
+  while `tx_node` of the channel functions selects the serving sector; given together, the pairs of a terminal must
+  include the site of its Tx node. For multi-connectivity, `layout.pairing` may list several sites per terminal, e.g.
+  all sites within a margin of the best value in `gain_dB`, and without `tx_node` the channel functions compute the
+  links to all of them
 
 ### See also:
 - [init_link_states](#init_link_states), [generate_rays](#generate_rays) (link states and rays)
@@ -4407,14 +4411,14 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_from_rays) · [Python](quadr
   from the layout in one call. Applies the antennas of the nodes, the motion along their tracks and the link gain to the
   rays of [generate_rays](#generate_rays), and returns one channel per Tx node, Rx node and frequency
 - Only the channel links of the given propagation links and of the pairs in `layout.pairing` (empty: all) are computed;
-  the sectors of a site share the rays of their propagation link
+  the sectors of a site share the rays of their propagation link; `tx_node` selects one Tx node per terminal
 - Tracks with several segments are joined by the cross-fade of [crossfade_segments](#crossfade_segments), over a ramp centred on the
   first row of each new segment
 
 ### Usage:
 ```matlab
 [ channels, index ] = quadriga_lib.get_channels_from_rays( layout, rays, i_link, times, output, mobility, ...
-    oxygen, use_absolute_delays, overlap, link_gain );
+    oxygen, use_absolute_delays, overlap, link_gain, tx_node );
 ```
 
 ### Inputs:
@@ -4434,6 +4438,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_from_rays) · [Python](quadr
   centred on the first row of the new segment; 0 = a switch at that row, see [crossfade_segments](#crossfade_segments); default: 0.5
 - **`link_gain`** — false: the link gain is left out (0 dB), so the coefficients have no path loss, O2I loss and
   shadow fading; the K-factor ratio stays; default: true
+- **`tx_node`** — Tx node of each Rx terminal, 1-based, e.g. from [attach_terminals](#attach_terminals); `[]` = all Tx nodes; default:
+  `[]`; `[n_rx_terminal]`
 
 ### Outputs:
 - **`channels`** — Channels, struct array, fields in [hdf5_read_channel](#hdf5_read_channel); `[1, n_channel]`
@@ -4461,6 +4467,11 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_from_rays) · [Python](quadr
   `times`
 - **Relative delays**: in `'phase'` the paths of each segment relative to its own LOS, in `'drift'` relative to the LOS
   at the snapshot
+- **Selected Tx nodes**: `tx_node` keeps only the channels between the Tx node of each terminal and all its Rx nodes,
+  for the whole track (no handover), and combines with `i_link` and `layout.pairing`. A terminal without pairs in a
+  non-empty `layout.pairing`, or without a given propagation link to the site of its Tx node, has no channel; a terminal
+  with pairs, but none with that site, raises an error. For several Tx nodes per terminal, call the function once for
+  each with the same rays
 - The C++ output `index` is the second output
 
 ### See also:
@@ -4475,7 +4486,8 @@ Channel coefficients of a layout in one call
 Also in: [C++](quadriga_lib_api_cpp.md#get_channels_layout) · [Python](quadriga_lib_api_python.md#get_channels_layout)
 
 - Computes the channels in one call from the layout: one channel per Tx node, Rx node and frequency, for the pairs in
-  `layout.pairing` (empty: all pairs); [get_channels_from_rays](#get_channels_from_rays) is the third stage alone, from given rays
+  `layout.pairing` (empty: all pairs); `tx_node` selects one Tx node per terminal; [get_channels_from_rays](#get_channels_from_rays) is the
+  third stage alone, from given rays
 - Supports tracks (with times or speeds), point drops that move with their speed, tracks of several segments, joined by
   the cross-fade of [crossfade_segments](#crossfade_segments), and both output forms, `'taps'` and `'rays'`
 - Runs the stages [init_link_states](#init_link_states), [generate_rays](#generate_rays) and [get_channels_from_rays](#get_channels_from_rays) with their default settings;
@@ -4486,7 +4498,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_layout) · [Python](quadriga
 ### Usage:
 ```matlab
 [ channels, index ] = quadriga_lib.get_channels_layout( layout, times, output, method, mobility, ...
-    overlap, seed, config_dirs, link_gain );
+    overlap, seed, config_dirs, link_gain, tx_node );
 ```
 
 ### Inputs:
@@ -4503,6 +4515,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_layout) · [Python](quadriga
 - **`config_dirs`** — Folders of user conf files for empty links, searched before the shipped folder; string or cell
   array of strings; default: `{}`
 - **`link_gain`** — false: without the link gain, as in [get_channels_from_rays](#get_channels_from_rays); default: true
+- **`tx_node`** — Tx node of each Rx terminal, 1-based, e.g. from [attach_terminals](#attach_terminals); `[]` = all Tx nodes; default:
+  `[]`; `[n_rx_terminal]`
 
 ### Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; struct array, fields in
@@ -4521,6 +4535,9 @@ channels = quadriga_lib.get_channels_layout( layout );
 - **Link states**: `layout.links` holds none when `layout.links.method` is empty, e.g. after `layout.links = []`. With
   link states, `seed` and `config_dirs` are not used. A layout without linked pairs gives an empty result
 - **Scatterers**: the mobility `'drift'` (also `'auto'` with `'quadriga'`) solves the scatterers
+- **Selected Tx nodes**: `tx_node` selects the channels as in [get_channels_from_rays](#get_channels_from_rays); rays are generated only for
+  the links of each terminal to the site of its Tx node. With `tx_node` from [attach_terminals](#attach_terminals), pass the same
+  layout with its link states; link states drawn in this call can differ, e.g. with another seed
 - The C++ output `index` is the second output; the wrapper adds the folder of the shipped conf files to `config_dirs`
 
 ### See also:

@@ -77,6 +77,40 @@ ch = quadriga_lib.get_channels_from_rays( L2, re, [], [], 'rays' );
 assertEqual( ch(1).path_gain, zeros( size( ch(1).path_gain ) ) );
 assertTrue( any( ch(3).path_gain(:) > 0 ) );
 
+%% tx_node: one Tx node per terminal, 1-based; the reference is the part of the call with all Tx nodes
+fn_tx_s = 'test_get_channels_from_rays_tx_sectors.csv';
+fn_rx_s = 'test_get_channels_from_rays_rx_sectors.csv';
+cleanup_s = onCleanup( @() delete_files( { fn_tx_s, fn_rx_s } ) ); %#ok<NASGU>
+Ls = quadriga_lib.init_link_states( make_sectors( fn_tx_s, fn_rx_s, [ 2e9, 3.5e9 ] ), '38.901', [], false, 2e9, '', 5 );
+rays_s = quadriga_lib.generate_rays( Ls );
+call = @(M, node) quadriga_lib.get_channels_from_rays( M, rays_s, [], [], 'taps', 'auto', false, false, 0.5, true, node );
+[ full, index_full ] = quadriga_lib.get_channels_from_rays( Ls, rays_s );
+assertEqual( size( full ), [ 1, 24 ] );                                         % 4 Tx nodes, 3 Rx nodes, 2 bands
+assertTrue( max( abs( abs( full(1).coeff(:) ) - abs( full(2).coeff(:) ) ) ) > 0.01 * max( abs( full(1).coeff(:) ) ) );   % the sectors differ
+[ ch, index ] = call( Ls, [ 4; 1 ] );                                           % U1: B:1, U2: A:0
+assertEqual( index, uint64( [ 4, 4, 1, 4, 4, 1; 1, 2, 3, 1, 2, 3; 1, 1, 1, 2, 2, 2 ] ) );
+node_rx = [ 4, 4, 1 ];                                                          % the Tx node of each Rx node
+assert_same_channels( ch, full( double( index_full(1, :) ) == node_rx( index_full(2, :) ) ) );
+assert_same_channels( call( Ls, int32( [ 4, 1 ] ) ), ch );                      % another class and orientation
+[ ch_all, index_all ] = call( Ls, [] );                                         % [] = all Tx nodes
+assertEqual( index_all, index_full );
+assert_same_channels( ch_all, full );
+node = quadriga_lib.attach_terminals( Ls );                                     % the output of attach_terminals as it is
+[ ~, index ] = call( Ls, node );
+assertEqual( index(1, :), repmat( node( [ 1, 1, 2 ] ).', 1, 2 ) );
+i_link = find( double( Ls.links.i_rx ) == 2 );                                  % only the links of U2
+[ ~, index ] = quadriga_lib.get_channels_from_rays( Ls, rays_s( i_link ), i_link, [], 'taps', 'auto', false, false, 0.5, true, [ 4, 1 ] );
+assertEqual( index, uint64( [ 1, 1; 3, 3; 1, 2 ] ) );
+Lsp = Ls;
+Lsp.pairing = [ 2; 1 ];                                                         % U1 with site B, U2 has no pairs
+[ ~, index ] = call( Lsp, [ 4, 1 ] );
+assertEqual( index, uint64( [ 4, 4, 4, 4; 1, 2, 1, 2; 1, 1, 2, 2 ] ) );
+Lsp.pairing = [ 1; 1 ];                                                         % U1 with site A only
+assert_throws( @() call( Lsp, [ 4, 1 ] ), 'Terminal ''U1'': ''pairing'' of the layout does not link it to the site ''B''' );              % C++
+assert_throws( @() call( Ls, [ 4, 4, 1 ] ), 'Input ''tx_node'' must be empty or have one entry per Rx terminal.' );                       % C++
+assert_throws( @() call( Ls, [ 4, 5 ] ), 'Entry 2: Input ''tx_node'' must be the index of a Tx node.' );                                  % C++, 1-based
+assert_throws( @() call( Ls, [ 4, 0 ] ), 'Entries in ''tx_node'' cannot be 0 (1-based index).' );
+
 %% Outputs: none and fewer
 quadriga_lib.get_channels_from_rays( L2, rays );
 assertTrue( isequaln( ans, ch2 ) );
@@ -95,7 +129,7 @@ assertEqual( size( ch ), [ 1, 8 ] );
 
 %% Errors
 assert_throws( @() quadriga_lib.get_channels_from_rays( L2 ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.get_channels_from_rays( L2, rays, [], [], 'taps', 'auto', false, false, 0.5, true, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.get_channels_from_rays( L2, rays, [], [], 'taps', 'auto', false, false, 0.5, true, [], 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out3( L2, rays ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.get_channels_from_rays( 1, rays ), 'Input ''layout'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.get_channels_from_rays( L2, 5 ), 'Input ''rays'' must be a cell array of struct arrays.' );
@@ -118,6 +152,27 @@ function L = make_layout(fn_tx, fn_rx, freq)
 write_text( fn_tx, 'name,x,y,z,scenario\nA,0,0,25,UMa\nB,1000,0,25,UMa\n' );
 write_text( fn_rx, 'name,x,y,z,indoor,speed,direction_az\nU1,100,0,1.5,0,2,90\nU2,900,0,1.5,0,,\n' );
 L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, freq );
+end
+
+% Layout: sites A and B with two sectors each (headings 20, 200, 100 and 220 deg) and directional antennas; terminals U1
+% (two nodes) and U2; 5 clusters of 4 rays. Tx nodes: A:0, A:1, B:0, B:1; Rx nodes: U1:0, U1:1, U2:0
+function L = make_sectors(fn_tx, fn_rx, freq)
+write_text( fn_tx, 'name,sector,x,y,z,heading,scenario\nA,0,0,0,25,20,UMa\nA,1,,,,200,\nB,0,1000,0,25,100,UMa\nB,1,,,,220,\n' );
+write_text( fn_rx, 'name,sector,x,y,z,indoor\nU1,0,100,30,1.5,0\nU1,1,,,,\nU2,0,900,-40,1.5,0\n' );
+L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, freq );
+L.tx.scenpar_override = struct( 'NumClusters', 5 * ones( 4, 1 ), 'NumSubPaths', 4 * ones( 4, 1 ), 'NumClusters_min', zeros( 4, 1 ) );
+L = quadriga_lib.set_antenna( L, '3GPP', struct( 'panel', [ 2, 1, 1, 1 ] ) );
+end
+
+% Coefficients within 1e-12 of the largest magnitude of the channel, delays within 1e-12 relative plus 1e-18 s
+function assert_same_channels(ch, ref)
+assertEqual( { ch.name }, { ref.name } );
+for n = 1 : numel( ref )
+    assertEqual( size( ch(n).coeff ), size( ref(n).coeff ) );
+    assertEqual( size( ch(n).delay ), size( ref(n).delay ) );
+    assertTrue( all( abs( ch(n).coeff(:) - ref(n).coeff(:) ) <= 1e-12 * max( abs( ref(n).coeff(:) ) ) ) );
+    assertTrue( all( abs( ch(n).delay(:) - ref(n).delay(:) ) <= 1e-12 * abs( ref(n).delay(:) ) + 1e-18 ) );
+end
 end
 
 % Request 3 outputs so that the output-count guard fires

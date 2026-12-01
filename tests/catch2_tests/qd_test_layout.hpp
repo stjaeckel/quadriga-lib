@@ -26,6 +26,11 @@
 // qd_layout_points:  point drops with names, sectors and positions
 // qd_layout_par:     a par_data entry of a channel by name
 // qd_layout_diff_rays: first difference between two gbsm_rays objects
+// qd_layout_sectors: two sites with 3 and 2 sectors of different headings and directional antennas, three terminals (one
+//                    with two nodes), two frequencies, small random sets
+// qd_layout_sector_tracks: these sites at one frequency with two terminals on tracks of two segments
+// qd_layout_serving: the channels of a call with all Tx nodes that belong to one Tx node per terminal
+// qd_layout_diff_channels: first difference between two channel lists
 
 #ifndef QD_TEST_LAYOUT_HPP
 #define QD_TEST_LAYOUT_HPP
@@ -426,6 +431,100 @@ static inline std::string qd_layout_diff_rays(const quadriga_lib::gbsm_rays &a, 
         return "path_type or tap";
     if (!qd_layout_same_data(a.fbs_pos, b.fbs_pos, tol) || !qd_layout_same_data(a.lbs_pos, b.lbs_pos, tol))
         return "scatterers";
+    return "";
+}
+
+// Tx nodes BS1:0, BS2:0, BS1:1, BS2:1, BS1:2 with the headings 0.3, 1.0, 2.4, 4.1, 4.5 rad and a 3GPP panel; Rx nodes
+// UT1:0, UT2:0, UT1:1, UT3:0, so that the indices of nodes, sites and terminals differ; UMa, 5 clusters of 4 rays;
+// 3.5 and 28 GHz; seed 4711. The sites are at (0, 0, 25) and (400, 30, 20)
+static inline quadriga_lib::layout qd_layout_sectors()
+{
+    quadriga_lib::layout L;
+    L.tx = qd_layout_points({"BS1", "BS2", "BS1", "BS2", "BS1"}, {0, 0, 1, 1, 2},
+                            arma::mat{{0.0, 400.0, 0.0, 400.0, 0.0}, {0.0, 30.0, 0.0, 30.0, 0.0}, {25.0, 20.0, 25.0, 20.0, 25.0}},
+                            arma::vec{0.3, 1.0, 2.4, 4.1, 4.5});
+    L.tx.scenario = {"UMa", "UMa", "UMa", "UMa", "UMa"};
+    L.tx.scenpar_override["NumClusters"] = arma::vec(5, arma::fill::value(5.0));
+    L.tx.scenpar_override["NumSubPaths"] = arma::vec(5, arma::fill::value(4.0));
+    L.tx.scenpar_override["NumClusters_min"] = arma::vec(5, arma::fill::zeros);
+    L.rx = qd_layout_points({"UT1", "UT2", "UT1", "UT3"}, {0, 0, 1, 0},
+                            arma::mat{{120.0, -90.0, 120.0, 260.0}, {40.0, 150.0, 40.0, -70.0}, {1.5, 1.5, 1.5, 1.5}}, arma::vec{0.0, 0.0, 2.0, 0.0});
+    L.rx.indoor = {0, 0, 0, 0};
+    L.center_freq = {3.5e9, 28.0e9};
+    L.seed = 4711;
+    quadriga_lib::set_antenna(L, quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {2, 1, 1, 1}), false);
+    return L;
+}
+
+// The sites of qd_layout_sectors at the frequency 'fc' and the terminals N0 and N1 on tracks of 8 rows along +x at 1 m/s
+// with 1 m between the rows, N1 30 m further in x and y: rows 0-3 UMa_LOS, rows 4-7 UMa_NLOS
+static inline quadriga_lib::layout qd_layout_sector_tracks(double fc)
+{
+    quadriga_lib::layout L = qd_layout_sectors();
+    arma::mat R(3, 8);
+    for (arma::uword i = 0; i < 8; ++i)
+        R(0, i) = 100.0 + (double)i, R(1, i) = 20.0, R(2, i) = 1.5;
+    arma::mat R1 = R;
+    R1.rows(0, 1) += 30.0;
+    L.rx = qd_layout_nodes_from({R, R1});
+    for (arma::uword i = 0; i < 16; ++i)
+        L.rx.scenario.push_back(i % 8 < 4 ? "UMa_LOS" : "UMa_NLOS");
+    L.rx.speed = arma::vec(16, arma::fill::ones);
+    L.center_freq = {fc};
+    return L;
+}
+
+// Reference for 'tx_node': the channels 'ch' (with their 'index', of a call with all Tx nodes) whose Tx node is the entry
+// of 'tx_node' for the terminal of their Rx node, in the same order, and the columns of the index in 'index_out'
+static inline std::vector<quadriga_lib::channel<double>> qd_layout_serving(const quadriga_lib::layout &L, const std::vector<quadriga_lib::channel<double>> &ch,
+                                                                           const arma::umat &index, const arma::uvec &tx_node, arma::umat &index_out)
+{
+    std::vector<std::string> terminals; // in order of first appearance
+    for (const std::string &n : L.rx.name)
+        if (std::find(terminals.begin(), terminals.end(), n) == terminals.end())
+            terminals.push_back(n);
+    std::vector<quadriga_lib::channel<double>> out;
+    std::vector<arma::uword> cols;
+    for (arma::uword c = 0; c < index.n_cols; ++c)
+    {
+        const size_t t = (size_t)(std::find(terminals.begin(), terminals.end(), L.rx.name[index(1, c)]) - terminals.begin());
+        if (index(0, c) == tx_node.at(t))
+            out.push_back(ch.at(c)), cols.push_back(c);
+    }
+    index_out = index.cols(arma::uvec(cols));
+    return out;
+}
+
+// First difference of two channel lists ("" = equal): names and sizes; coefficients within 1e-12 of the largest magnitude
+// of the channel; delays within 1e-12 relative plus 1e-18 s (the rounding of the ray generation depends on the number of
+// links in a call)
+static inline std::string qd_layout_diff_channels(const std::vector<quadriga_lib::channel<double>> &a, const std::vector<quadriga_lib::channel<double>> &b)
+{
+    if (a.size() != b.size())
+        return "number of channels: " + std::to_string(a.size()) + " and " + std::to_string(b.size());
+    for (size_t c = 0; c < a.size(); ++c)
+    {
+        if (a[c].name != b[c].name)
+            return "names " + a[c].name + " and " + b[c].name;
+        if (a[c].coeff.size() != b[c].coeff.size() || a[c].delay.size() != b[c].delay.size())
+            return "number of snapshots of " + a[c].name;
+        double largest = 0.0;
+        for (const arma::cx_cube &h : b[c].coeff)
+            largest = h.is_empty() ? largest : std::max(largest, arma::abs(h).max());
+        for (size_t s = 0; s < a[c].coeff.size(); ++s)
+        {
+            const arma::cx_cube &ha = a[c].coeff[s], &hb = b[c].coeff[s];
+            const arma::cube &da = a[c].delay[s], &db = b[c].delay[s];
+            if (arma::size(ha) != arma::size(hb) || arma::size(da) != arma::size(db))
+                return "size of " + a[c].name;
+            for (arma::uword i = 0; i < ha.n_elem; ++i)
+                if (!(std::abs(ha[i] - hb[i]) <= 1e-12 * largest))
+                    return "coefficients of " + a[c].name;
+            for (arma::uword i = 0; i < da.n_elem; ++i)
+                if (!(std::abs(da[i] - db[i]) <= 1e-12 * std::abs(db[i]) + 1e-18))
+                    return "delays of " + a[c].name;
+        }
+    }
     return "";
 }
 

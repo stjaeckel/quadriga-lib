@@ -18,14 +18,14 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   from the layout in one call. Applies the antennas of the nodes, the motion along their tracks and the link gain to the
   rays of [[generate_rays]], and returns one channel per Tx node, Rx node and frequency
 - Only the channel links of the given propagation links and of the pairs in `layout.pairing` (empty: all) are computed;
-  the sectors of a site share the rays of their propagation link
+  the sectors of a site share the rays of their propagation link; `tx_node` selects one Tx node per terminal
 - Tracks with several segments are joined by the cross-fade of [[crossfade_segments]], over a ramp centred on the
   first row of each new segment
 
 ## Usage:
 ```
 [ channels, index ] = quadriga_lib.get_channels_from_rays( layout, rays, i_link, times, output, mobility, ...
-    oxygen, use_absolute_delays, overlap, link_gain );
+    oxygen, use_absolute_delays, overlap, link_gain, tx_node );
 ```
 
 ## Inputs:
@@ -45,6 +45,8 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
 - **`link_gain`** — false: the link gain is left out (0 dB), so the coefficients have no path loss, O2I loss and
   shadow fading; the K-factor ratio stays; default: true
+- **`tx_node`** — Tx node of each Rx terminal, 1-based, e.g. from [[attach_terminals]]; `[]` = all Tx nodes; default:
+  `[]`; `[n_rx_terminal]`
 
 ## Outputs:
 - **`channels`** — Channels, struct array, fields in [[hdf5_read_channel]]; `[1, n_channel]`
@@ -72,6 +74,11 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   `times`
 - **Relative delays**: in `'phase'` the paths of each segment relative to its own LOS, in `'drift'` relative to the LOS
   at the snapshot
+- **Selected Tx nodes**: `tx_node` keeps only the channels between the Tx node of each terminal and all its Rx nodes,
+  for the whole track (no handover), and combines with `i_link` and `layout.pairing`. A terminal without pairs in a
+  non-empty `layout.pairing`, or without a given propagation link to the site of its Tx node, has no channel; a terminal
+  with pairs, but none with that site, raises an error. For several Tx nodes per terminal, call the function once for
+  each with the same rays
 - The C++ output `index` is the second output
 
 ## See also:
@@ -81,7 +88,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 2 || nrhs > 10)
+    if (nrhs < 2 || nrhs > 11)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 2)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -96,11 +103,13 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const bool use_absolute_delays = (nrhs < 8) ? false : qd_mex_get_scalar<bool>(prhs[7], "use_absolute_delays", false);
     const double overlap = (nrhs < 9) ? 0.5 : qd_mex_get_scalar<double>(prhs[8], "overlap", 0.5);
     const bool link_gain = (nrhs < 10) ? true : qd_mex_get_scalar<bool>(prhs[9], "link_gain", true);
+    const arma::uvec tx_node = (nrhs < 11) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[10], "tx_node"); // 1-based -> 0-based
 
     std::vector<quadriga_lib::channel<double>> channels;
     arma::umat index;
     arma::umat *p_index = (nlhs > 1) ? &index : nullptr;
-    CALL_QD(channels = quadriga_lib::get_channels_from_rays(layout, rays, i_link, times, output, p_index, mobility, oxygen, use_absolute_delays, overlap, link_gain));
+    CALL_QD(channels = quadriga_lib::get_channels_from_rays(layout, rays, i_link, times, output, p_index, mobility, oxygen, use_absolute_delays, overlap, link_gain,
+                                                            tx_node));
 
     plhs[0] = qd_mex_channel2struct(channels);
     if (nlhs > 1)

@@ -16,8 +16,8 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
 
 - Evaluates every Tx node for each terminal and returns the one with the highest coupling gain (`'large_scale'`) or the
   highest RSRP (`'rsrp'`), with its site and the gains of all nodes
-- Use it to link each terminal to its serving site in `layout.pairing` (see Example), so that the channel functions
-  compute only the serving links
+- Pass the result as `tx_node` to [[get_channels_layout]] or [[get_channels_from_rays]] to compute only the channels of
+  the serving Tx nodes, or link each terminal to its serving site in `layout.pairing` (see Example) for all its sectors
 - One call attaches at one frequency, `layout.center_freq(i_freq)`, the first band by default; this suits offloading
   scenarios, where the higher bands serve as data pipes. The result is one serving Tx node per terminal
 
@@ -42,8 +42,10 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
 
 ## Example:
 ```
-[ ~, site ] = quadriga_lib.attach_terminals( layout, 'large_scale' );
+[ node, site ] = quadriga_lib.attach_terminals( layout, 'large_scale' );
+chan = quadriga_lib.get_channels_layout( layout, [], 'taps', '', 'auto', 0.5, -1, {}, true, node );   % serving sectors
 layout.pairing = [ site.'; 1:numel( site ) ];
+chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the serving sites
 ```
 
 ## Notes:
@@ -60,9 +62,11 @@ layout.pairing = [ site.'; 1:numel( site ) ];
   the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call raises an error
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 1
-- **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site;
-  for multi-connectivity, `layout.pairing` may list several sites per terminal, e.g. all sites within a margin of the
-  best value in `gain_dB`, and the channel functions then compute the links to all of them
+- **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site,
+  while `tx_node` of the channel functions selects the serving sector; given together, the pairs of a terminal must
+  include the site of its Tx node. For multi-connectivity, `layout.pairing` may list several sites per terminal, e.g.
+  all sites within a margin of the best value in `gain_dB`, and without `tx_node` the channel functions compute the
+  links to all of them
 
 ## See also:
 - [[init_link_states]], [[generate_rays]] (link states and rays)

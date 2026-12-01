@@ -246,7 +246,8 @@ namespace quadriga_lib
         double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
         arma::sword seed = -1,                               // Master seed if layout.links is empty; -1 = layout.seed, else the system random device
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder; unused with filled links
-        bool link_gain = true);                              // false: no path loss, O2I loss and shadow fading in the coefficients
+        bool link_gain = true,                               // false: no path loss, O2I loss and shadow fading in the coefficients
+        const arma::uvec &tx_node = arma::uvec());           // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
 
     // Stage 1: draw the discrete state of the propagation links (LOS, indoor state, scenario, wrap image, seeds)
     // - Writes layout.links and the master seed used into layout.seed; a failed call leaves the layout unchanged
@@ -280,7 +281,8 @@ namespace quadriga_lib
         bool oxygen = false,                                 // Oxygen absorption (TR 38.901 clause 7.6.1)
         bool use_absolute_delays = false,                    // Include the LOS delay in all delays
         double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
-        bool link_gain = true);                              // false: no path loss, O2I loss and shadow fading in the coefficients
+        bool link_gain = true,                               // false: no path loss, O2I loss and shadow fading in the coefficients
+        const arma::uvec &tx_node = arma::uvec());           // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
 
     // Serving Tx node of each terminal by the large-scale gain or by RSRP; returns the Tx node per Rx terminal, 0-based, [n_rx_terminal]
     // - Evaluates all sites at the first position of each node and ignores layout.pairing; a terminal with several nodes

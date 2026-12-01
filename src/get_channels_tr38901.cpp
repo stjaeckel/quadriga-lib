@@ -3,7 +3,6 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "quadriga_layout.hpp"
-#include "qd_helpers_layout.hpp"
 
 #include <cmath>
 #include <any>
@@ -290,8 +289,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     arma::vec times;
     if (t_obs > 0.0)
         times = arma::regspace(0.0, std::floor(t_obs / t_upd * (1.0 + 1e-12))) * t_upd; // 0.3 / 0.1 is 2.9999999999999996
-    std::vector<channel<double>> out = qd_layout::channels_of_nodes(L, rays, sel, links == "serving" ? node : arma::uvec(), times, output,
-                                                                    link_gain, index);
+    std::vector<channel<double>> out = get_channels_from_rays(L, rays, sel, times, output, index, "auto", false, false, 0.5, link_gain,
+                                                              links == "serving" ? node : arma::uvec());
     if (uplink)
         for (auto &c : out)
             qd_uplink(c);

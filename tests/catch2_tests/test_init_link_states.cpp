@@ -17,6 +17,7 @@
 //    (gbsm_init_phases, gbsm_draw, path_loss, lsp_generate, ssf_clusters, ssf_rays, ssf_scatterers)
 //  - link gain: -PL - O2I + 10 lg(SF) from path_loss, o2i_loss and lsp_generate at the snapshot positions, with the
 //    random hE (column 10 of the "lsf" set) held at its value at the start of the track
+//  - tx_node: the part of the call with all Tx nodes that belongs to the selected Tx nodes
 // Fixtures: qd_test_layout.hpp (point drops, seed hash, wrap images, comparison of rays, par_data access).
 
 #include <catch2/catch_test_macros.hpp>
@@ -1187,6 +1188,142 @@ TEST_CASE("get_channels_from_rays - a layout without propagation links gives emp
     CHECK(quadriga_lib::get_channels_from_rays(L, rays, {}, {}, "taps", &idx).empty());
     CHECK(idx.n_cols == 0);
     CHECK(quadriga_lib::get_channels_layout(L).empty());
+}
+
+TEST_CASE("get_channels_from_rays - tx_node selects one Tx node per terminal")
+{
+    // Oracle of the tests of 'tx_node': the part of the call with all Tx nodes that belongs to the selected Tx nodes
+    quadriga_lib::layout L = qd_layout_sectors();
+    quadriga_lib::init_link_states(L);
+    const auto rays = quadriga_lib::generate_rays(L);
+    arma::umat idx_all, idx, idx_ref;
+    const auto all = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, "taps", &idx_all);
+    REQUIRE(all.size() == 4 * 5 * 2);
+    for (arma::uword a = 0; a < 5; ++a) // The sectors differ, so that a wrong one shows (first Rx node, first frequency)
+        for (arma::uword b = 0; b < a; ++b)
+            if (L.tx.name[a] == L.tx.name[b])
+                CHECK(!qd_layout_same_data(arma::cube(arma::abs(all[a].coeff[0])), arma::cube(arma::abs(all[b].coeff[0])), 1e-2));
+
+    const arma::uvec tx_node = {3, 0, 4}; // UT1: BS2:1, UT2: BS1:0, UT3: BS1:2
+    const auto ch = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, "taps", &idx, "auto", false, false, 0.5, true, tx_node);
+    REQUIRE(ch.size() == 4 * 2);
+    CHECK(qd_layout_same_int(idx, arma::umat{{3, 0, 3, 4, 3, 0, 3, 4}, {0, 1, 2, 3, 0, 1, 2, 3}, {0, 0, 0, 0, 1, 1, 1, 1}}));
+    CHECK(ch[2].name == "BS2:1_UT1:1");
+    CHECK(qd_layout_diff_channels(ch, qd_layout_serving(L, all, idx_all, tx_node, idx_ref)) == "");
+    CHECK(qd_layout_same_int(idx, idx_ref));
+    CHECK(quadriga_lib::get_channels_from_rays(L, rays, {}, {}, "taps", &idx, "auto", false, false, 0.5, true, arma::uvec()).size() == all.size());
+    CHECK(qd_layout_same_int(idx, idx_all)); // Empty: all Tx nodes
+}
+
+TEST_CASE("get_channels_from_rays - tx_node on a track with two segments and all options")
+{
+    // 60 GHz (oxygen absorption), other values than the default for all options; each of them changes the selected
+    // channels, so that a lost option would show
+    quadriga_lib::layout L = qd_layout_sector_tracks(60.0e9);
+    quadriga_lib::init_link_states(L);
+    REQUIRE(L.links.n_link() == 2 * 2 * 2);
+    const auto rays = quadriga_lib::generate_rays(L, {}, true);
+    const arma::vec times = arma::regspace(0.0, 0.5, 7.0);
+    const arma::uvec tx_node = {4, 1};
+    arma::umat idx_all, idx, idx_ref;
+    const auto all = quadriga_lib::get_channels_from_rays(L, rays, {}, times, "rays", &idx_all, "drift", true, true, 0.25, false);
+    auto call = [&](const char *output, const char *mobility, bool oxygen, bool absolute, double overlap, bool link_gain)
+    { return quadriga_lib::get_channels_from_rays(L, rays, {}, times, output, &idx, mobility, oxygen, absolute, overlap, link_gain, tx_node); };
+    const auto ch = call("rays", "drift", true, true, 0.25, false);
+    REQUIRE(ch.size() == 2);
+    CHECK(ch[0].n_snap() == 15);
+    CHECK(qd_layout_diff_channels(ch, qd_layout_serving(L, all, idx_all, tx_node, idx_ref)) == "");
+    CHECK(qd_layout_same_int(idx, idx_ref));
+    CHECK(qd_layout_same_int(idx, arma::umat{{4, 1}, {0, 1}, {0, 0}}));
+    CHECK(qd_layout_diff_channels(ch, call("taps", "drift", true, true, 0.25, false)) != "");
+    CHECK(qd_layout_diff_channels(ch, call("rays", "phase", true, true, 0.25, false)) != "");
+    CHECK(qd_layout_diff_channels(ch, call("rays", "drift", false, true, 0.25, false)) != "");
+    CHECK(qd_layout_diff_channels(ch, call("rays", "drift", true, false, 0.25, false)) != "");
+    CHECK(qd_layout_diff_channels(ch, call("rays", "drift", true, true, 0.5, false)) != "");
+    CHECK(qd_layout_diff_channels(ch, call("rays", "drift", true, true, 0.25, true)) != "");
+}
+
+TEST_CASE("get_channels_from_rays - tx_node with i_link, pairing and terminals without channels, and its errors")
+{
+    quadriga_lib::layout L = qd_layout_sectors();
+    L.center_freq = {3.5e9};
+    quadriga_lib::init_link_states(L);
+    const auto rays = quadriga_lib::generate_rays(L);
+    const arma::uvec tx_node = {3, 0, 4};
+    arma::umat idx_all, idx, idx_ref;
+    const auto all = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, "taps", &idx_all);
+    const auto ref = qd_layout_serving(L, all, idx_all, tx_node, idx_ref);
+    REQUIRE(ref.size() == 4);
+    auto call = [&](const quadriga_lib::layout &M, const std::vector<arma::uword> &links, const arma::uvec &node)
+    {
+        std::vector<std::vector<quadriga_lib::gbsm_rays>> r;
+        for (arma::uword l : links)
+            r.push_back(rays[l]);
+        return quadriga_lib::get_channels_from_rays(M, links.empty() ? rays : r, links, {}, "taps", &idx, "auto", false, false, 0.5, true, node);
+    };
+    auto link = [&](arma::uword s, arma::uword t) { return link_of(L.links, s, t); };
+
+    // Unsorted i_link with both links of UT1, the link of UT2 to the other site (no channel) and the link of UT3 to its site
+    CHECK(qd_layout_diff_channels(call(L, {link(0, 2), link(1, 1), link(0, 0), link(1, 0)}, tx_node), {ref[0], ref[2], ref[3]}) == "");
+    CHECK(qd_layout_same_int(idx, arma::umat{{3, 3, 4}, {0, 2, 3}, {0, 0, 0}}));
+
+    // A pairing of UT1 with both sites and of UT2 with its site: UT3 has no pairs and is left out
+    quadriga_lib::layout M = L;
+    M.pairing = arma::umat{{0, 1, 0}, {0, 0, 1}};
+    CHECK(qd_layout_diff_channels(call(M, {}, tx_node), {ref[0], ref[1], ref[2]}) == "");
+    CHECK(qd_layout_same_int(idx, arma::umat{{3, 0, 3}, {0, 1, 2}, {0, 0, 0}}));
+
+    // UT1 has a pair, but not with the site of its Tx node: an error, also without its links in i_link
+    M.pairing = arma::umat{{0, 0, 0}, {0, 1, 2}};
+    const std::string conflict = "Terminal 'UT1': 'pairing' of the layout does not link it to the site 'BS2' of its Tx node in 'tx_node'.";
+    CHECK(qd_layout_throws([&] { call(M, {}, tx_node); }) == conflict);
+    CHECK(qd_layout_throws([&] { call(M, {link(0, 1)}, tx_node); }) == conflict);
+    CHECK_NOTHROW(call(M, {}, {}));
+    quadriga_lib::layout M3 = L; // The same for UT3, whose indices as terminal (2) and as Rx node (3) differ
+    M3.pairing = arma::umat{{1, 0, 0}, {0, 1, 2}};
+    CHECK(qd_layout_throws([&] { call(M3, {}, {3, 0, 3}); }) ==
+          "Terminal 'UT3': 'pairing' of the layout does not link it to the site 'BS2' of its Tx node in 'tx_node'.");
+
+    // One entry per terminal (not per Rx node); indices of Tx nodes (not of sites)
+    const std::string length = "Input 'tx_node' must be empty or have one entry per Rx terminal.";
+    CHECK(qd_layout_throws([&] { call(L, {}, {3, 0}); }) == length);
+    CHECK(qd_layout_throws([&] { call(L, {}, {3, 0, 3, 4}); }) == length);
+    CHECK(qd_layout_throws([&] { call(L, {}, {3, 5, 4}); }) == "Entry 1: Input 'tx_node' must be the index of a Tx node.");
+    M3.pairing = arma::umat{{1, 0}, {0, 1}}; // Also the entry of a terminal without pairs is checked
+    CHECK(qd_layout_throws([&] { call(M3, {}, {3, 0, 5}); }) == "Entry 2: Input 'tx_node' must be the index of a Tx node.");
+    CHECK_THROWS_AS(call(L, {}, {3, 0}), std::invalid_argument);
+    CHECK_THROWS_AS(call(L, {}, {3, 5, 4}), std::invalid_argument);
+    CHECK_THROWS_AS(call(M, {}, tx_node), std::invalid_argument);
+}
+
+TEST_CASE("get_channels_from_rays - tx_node of a terminal at the position of all sites gives no channel")
+{
+    // UT2 is at the common position of both sites: no links, node 0 from attach_terminals
+    quadriga_lib::layout L = qd_layout_sectors();
+    L.tx.pos = arma::repmat(col3(0.0, 0.0, 25.0), 1, 5);
+    L.rx.pos.col(1) = col3(0.0, 0.0, 25.0);
+    quadriga_lib::init_link_states(L);
+    REQUIRE(L.links.n_link() == 4);
+    const auto rays = quadriga_lib::generate_rays(L);
+    arma::uvec site;
+    const arma::uvec node = quadriga_lib::attach_terminals(L, "large_scale", {}, &site);
+    REQUIRE(node.n_elem == 3);
+    CHECK(node[1] == 0);
+    arma::umat idx;
+    for (int paired = 0; paired < 2; ++paired) // All pairs, then the pairs with the serving sites
+    {
+        CHECK(quadriga_lib::get_channels_from_rays(L, rays, {}, {}, "taps", &idx, "auto", false, false, 0.5, true, node).size() == 3 * 2);
+        CHECK(qd_layout_same_int(arma::umat(idx.row(1)), arma::umat{{0, 2, 3, 0, 2, 3}}));
+        CHECK(quadriga_lib::get_channels_layout(L, {}, "taps", "", &idx, "auto", 0.5, -1, {}, true, node).size() == 3 * 2);
+        CHECK(qd_layout_same_int(arma::umat(idx.row(1)), arma::umat{{0, 2, 3, 0, 2, 3}}));
+        L.pairing = arma::join_cols(site.t(), arma::regspace<arma::urowvec>(0, 2));
+    }
+
+    // The check of the pairs uses only the pairing: a pair of UT2 with the other site is a conflict, although it has no links
+    L.pairing = arma::umat(arma::uvec{1, 1}); // (BS2, UT2)
+    const std::string conflict = "Terminal 'UT2': 'pairing' of the layout does not link it to the site 'BS1' of its Tx node in 'tx_node'.";
+    CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_from_rays(L, rays, {}, {}, "taps", nullptr, "auto", false, false, 0.5, true, node); }) == conflict);
+    CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_layout(L, {}, "taps", "", nullptr, "auto", 0.5, -1, {}, true, node); }) == conflict);
 }
 
 // A track of 6 rows along +x from (120, 40) in steps of 50 m (rows 0-1 the scenario of the site, UMa; rows 2-3 UMa_NLOS;

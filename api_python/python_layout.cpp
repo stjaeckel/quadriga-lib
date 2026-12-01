@@ -130,6 +130,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("seed") = -1,
           py::arg("config_dirs") = py::none(),
           py::arg("link_gain") = true,
+          py::arg("tx_node") = py::none(),
           py::arg("stack") = false,
           py::arg("strict") = py::none());
 
@@ -164,6 +165,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("use_absolute_delays") = false,
           py::arg("overlap") = 0.5,
           py::arg("link_gain") = true,
+          py::arg("tx_node") = py::none(),
           py::arg("stack") = false,
           py::arg("strict") = py::none());
 
