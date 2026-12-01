@@ -372,6 +372,8 @@ math { font-family: "Latin Modern Math", "STIX Two Math", "Cambria Math", math; 
 .cell .out { padding: var(--s3) var(--s4); border-top: 1px dashed var(--line); background: var(--card); }
 .cell .out pre { background: transparent; padding: 0; }
 .cell .out img { display: block; margin: 0 auto; }
+/* drawings in Markdown cells: centred, with the edges of the plots, which are inside the border and padding of a cell */
+img[src*="/drawings/"] { display: block; margin: 0 auto; max-width: calc(100% - 2 * (var(--s4) + 1px)); }
 .downloads { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .dl { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; color: var(--fg); font-size: var(--fs-sm); font-weight: 500; }
 .dl:hover { border-color: var(--link); color: var(--link); }
