@@ -53,12 +53,14 @@ Every case has its own seeds. The LOS state, the O2I state and the shadow fading
 
 **References.** `cal_refs.py` reads the workbooks and writes `cal_reference.csv`. Curves with fewer than 95 of the 101 percentiles, not ascending, or with an impossible sign are dropped; one curve was (a coupling loss in an SIR column). Metrics with fewer than four sources (for example the InF SIR and the coupling gain of InF-DH at 28 GHz) and configuration 4 are not published.
 
-| Campaign | Document | Model | Used for |
-|---|---|---|---|
-| 2016, large scale / full | R1-165974 / R1-165975 | TR 38.900 v14.0.0 | Large scale, configurations 1 and 2 at 6 to 70 GHz |
-| 2017, additional features | R1-1700990 | TR 38.900 v14.x | Oxygen, spatial consistency configuration 1 |
-| 2019, InF | R1-1909704 (4 sources, 3 for some metrics) | Draft of Rel-16, R1-1907968 | InF |
-| 2025, Rel-19 (final) | R1-2506406 | TR 38.901 v19.0.0 | 6 and 7 GHz, including configuration 3B and SMa |
+The download paths are below https://www.3gpp.org/ftp/tsg_ran/WG1_RL1/.
+
+| Campaign | Document | Model | Used for | Download |
+|---|---|---|---|---|
+| 2016, large scale / full | R1-165974 / R1-165975 | TR 38.900 v14.0.0 | Large scale, configurations 1 and 2 at 6 to 70 GHz | `TSGR1_85/Docs/R1-165974.zip` / `TSGR1_85/Docs/R1-165975.zip` |
+| 2017, additional features | R1-1700990 | TR 38.900 v14.x | Oxygen, spatial consistency configuration 1 | `TSGR1_AH/NR_AH_1701/Docs/R1-1700990.zip` |
+| 2019, InF | R1-1909704 (4 sources, 3 for some metrics) | Draft of Rel-16, R1-1907968 | InF | `TSGR1_98/Docs/R1-1909704.zip` |
+| 2025, Rel-19 (final) | R1-2506406 | TR 38.901 v19.0.0 | 6 and 7 GHz, including configuration 3B and SMa | `TSGR1_122/Docs/R1-2506406.zip` |
 
 **Tolerance.** A median is *within tolerance* if it differs from the median of the sources by at most 1 dB (power and eigenvalue metrics) or 10 % (spreads). "In the range" means between the smallest and the largest source at the same percentile. The range of four InF sources is often narrower than 10 %, and wide ranges say little. Marks in the tables: † outside the tolerance but in the range, ‡ outside the range at the median. Each cell shows library / reference (difference). **`comparison.md` has every comparison** with p5, p50 and p95, the range, the standard error and the number of percentiles (5 to 95) in the range.
 
@@ -507,7 +509,7 @@ Technical questions without an explanation:
 Findings for the documentation (no code changes):
 
 - **`md/tr38901_inventory.md`:** row "Step 11: NLOS coefficient" (section 5.6); "no 3GPP calibration has been reproduced" (line 41 and section 3.8) is outdated; the rows 7.8.1 to 7.8.4 can cite this study; section 6: "Angular spread definition", "InF calibration" and "Full calibration" have results now (sections 8.1, 4.2 and 3); the K ≥ −5 dB limit changes the InH medians of configuration 1 at 6 GHz by at most about 1 % (section 5.3).
-- **`md/3gpp_calibration_references.md`:** the numbers of the final R1-2506406 replace those of the drafts. For example the median UMa ASD of configuration 1 is 6.35° (8.3° in the June draft) and the SMa 7 GHz, 1299 m, config 3B ASA is 40.8° (25°). R1-1909704: the proposed halls were 25 m and 15 m high, the proposed factors C are those for 20 clusters (confirmed for one source), and the parameters are those of the draft R1-1907968. The curve values can be generated with `cal_refs.py`; the halls, factors and parameters come from the documents.
+- **Reference values:** the values of the final R1-2506406 are in `cal_reference.csv`; they differ from those of the drafts. For example the median UMa ASD of configuration 1 is 6.35° (8.3° in the June draft) and the SMa 7 GHz, 1299 m, config 3B ASA is 40.8° (25°). R1-1909704: the proposed halls were 25 m and 15 m high, the proposed factors C are those for 20 clusters (confirmed for one source), and the parameters are those of the draft R1-1907968. The curve values can be generated with `cal_refs.py`; the halls, factors and parameters come from the documents.
 - **Report-only, existing issues:** #25 (correlated taps of nearby UTs; consider with 8.6) and #41 (OpenMP overhead; not seen in these long runs). No new issue was filed. Candidates if work is put off: sections 8.6 and 8.7, and blockage or large bandwidth from section 9.
 
 Decisions needed from the maintainer: the order of the follow-ups and their contracts (8.1 to 8.4), the phase (8.6), the form of presentation (section 7), and whether the document corrections are made in one change.

@@ -2526,7 +2526,11 @@ the cluster delays and angles of separately dropped UTs change faster than for a
 channel and Doppler are wrong at small distances: for close UTs, drop once and move them with [ssf_paths](#ssf_paths) or
 [gbsm_single_link_channel](#gbsm_single_link_channel). Across bands, `'quadriga'` uses one ray set, so the fading is correlated; the TR methods
 draw coupling, XPR and phases per frequency, so it is independent, also with `'38.901_MF'`, which keeps the delays and
-angles.
+angles. The coefficients of all paths include the phase −2π·`path_length`/λ. TR 38.901 eq. (7.5-22) has no such phase
+for NLOS rays, so the single-frequency channels of nearby, separately dropped UTs are less correlated than in the TR.
+For metric 6 of Table 7.8-5 (TR methods), use output `'rays'` and mobility `'phase'` of [gbsm_single_link_channel](#gbsm_single_link_channel),
+and multiply only the coefficients of the NLOS paths (`path_type` 2) by exp(+j·2π·`path_length`/λ) before summing the
+paths. This does not work for taps or in mobility `'drift'`.
 
 **Conventions.** `N = NumClusters - 1` is the number of NLOS clusters: `NumClusters` counts the LOS slot, as in
 QuaDRiGa. Positions are in m; in the batch functions one column (x, y, z) per link: `rx_pos` is `[3, n_link]` (empty: no

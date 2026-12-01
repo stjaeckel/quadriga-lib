@@ -6,10 +6,10 @@ This document lists the features of 3GPP TR 38.901 v19.5.0 (2026-09) and states,
 
 Scope and basis:
 
-- **Library state:** commit e5abe7c5 (2026-11-26). Line numbers refer to that state and move with later edits; the function names stay valid longer.
+- **Library state:** commit e5abe7c5 (2026-11-26). Line numbers refer to that state and move with later edits; the function names stay valid longer. The calibration results come from the study at commit 72eb4501 (`tools/calibration_study/report.md`).
 - **What counts:** only the C++ library (`src/`, `include/`) and the scenario files in `data/config/` (cited by file name and key). The MATLAB and Python wrappers expose the same functions but are not counted separately. QuaDRiGa-NG, which builds a full simulator on top of the library, is not part of this inventory.
-- **Method:** the TR text and the code were read side by side. Nothing was run for this document. Where a finding rests on an existing record (a test, an API doc block, the maintainer notes in `md/ssf_notes.md` with their IDs D, A, W), the record is cited. Where it rests on reading the code only, the comment says "(from reading, not measured)". Section 6 proposes runs that would confirm these points.
-- **TR reference:** the clause numbers, tables and equations of v19.5.0. The ISAC CRs of v19.1 to v19.5 and CR 0043 ("Correction on ZOD generation", v19.5) are newer than any 3GPP calibration campaign (see `md/3gpp_calibration_references.md`).
+- **Method:** the TR text and the code were read side by side. Nothing was run for the inventory itself; results of the calibration study are cited where they apply. Where a finding rests on an existing record (a test, an API doc block, the maintainer notes in `md/ssf_notes.md` with their IDs D, A, W), the record is cited. Where it rests on reading the code only, the comment says "(from reading, not measured)". Section 6 proposes runs that would confirm these points.
+- **TR reference:** the clause numbers, tables and equations of v19.5.0. The two most recent 3GPP calibration campaigns, 7–24 GHz (R1-2506406) and ISAC (R1-2509126), are based on v19.0.0. They do not cover the later corrections: CR 0028, 0036, 0040 and 0042 (7–24 GHz), CR 0029, 0031, 0033, 0038 and 0039 (ISAC), CR 0032 (handheld UT polarisation), CR 0035 (UL/DL reciprocity) and CR 0043 (ZOD generation); no recalibration of these corrections was found.
 
 How to read the table:
 
@@ -27,7 +27,7 @@ How to read the table:
 
 The inventory is useful only while it matches the code, so a change that adds, removes or alters a TR feature updates its rows in the same commit. The section numbers follow the TR: clause 7.x is section 3.x, clause 8 is section 4 and Annex A is section 5. Clauses that hold several functional blocks (7.4, 7.6, 7.8, 7.9) are split into sections 3.x.y that carry the TR sub-clause number (for example 7.6.1 oxygen absorption is 3.6.1); the other clauses are one table each. A new feature goes into the section of its TR clause or sub-clause, so it can be found from the TR number alone. Deeper sub-clauses (such as 7.6.3.2) and individual steps are rows, and a sub-clause that gains a second functional block gets a second row rather than a longer comment. When a one-table clause grows to several functional blocks, or a new TR version adds a sub-clause to a split clause, it gets sections with the TR numbers. The points below keep the document consistent:
 
-- **Rows:** set Covered from what the library itself does, not from what a caller could assemble. Give the definition line of the public function and the line of the block that implements the feature. State API differences and drifts separately, and keep the conventions listed above out of the individual rows.
+- **Rows:** set Covered from what the library itself does, not from what a caller could assemble. Give the definition line of the public function and the line of the block that implements the feature. State API differences and drifts separately, and keep the conventions listed above out of the individual rows. For rows that compare the library with 3GPP results, a reproducible study in this repository counts as coverage, even without an automatic test; the comment gives its scope and the open cases.
 - **Evidence:** a drift that a test or a run has measured cites that test (file and line) and drops "(from reading, not measured)". Remove the matching item from section 6 once it has been run, or replace it with the result. A new drift found only by reading keeps the marker and gets a proposed run in section 6.
 - **Line numbers:** they move with every edit to a cited file. When the document is refreshed, update the commit in "Library state" and recheck the cited lines against that commit (for example with `git show <commit>:src/<file>.cpp | sed -n <line>p`). A row whose feature did not change still needs its line numbers checked.
 - **Summary:** after editing rows, recount the table in section 2 from the rows, and update the summary paragraphs and the drift list when a main gap closes or a drift is fixed.
@@ -38,7 +38,7 @@ The inventory is useful only while it matches the code, so a change that adds, r
 
 The large-scale model, the cluster and ray steps of clause 7.5, path loss, LOS probability and O2I loss, and most of the clause 7.6 components that act on a single link are implemented. The layout pipeline (`generate_layout`, `init_link_states`, `generate_rays`, `get_channels_from_rays`) runs the whole chain for the TR scenarios. The scenario files hold the v19.5.0 table values: no number in Tables 7.5-6 and 7.5-7 to 7.5-12 differs from the TR, and the path-loss, correlation-distance, absolute-TOA, cluster-count and polarisation-variability values match as well.
 
-Not implemented: the link-level CDL and TDL models (7.7, only building blocks), blockage models A and B (7.6.4), mobility procedures A and B (7.6.3.2), the NLOS part of the near-field model (7.6.13), spatial non-stationarity (7.6.14), the 7.6.2.2 large-bandwidth ray model for the TR methods, mobile scatterers (7.6.10), the ISAC model (7.9), and the stochastic part of the map-based hybrid model (clause 8 steps 4–12). The deterministic part of clause 8 is covered by the library's ray tracer. Apart from sample directions of the handheld UT patterns (Table 7.8-2A, metric 5), no 3GPP calibration (7.8) has been reproduced with the library.
+Not implemented: the link-level CDL and TDL models (7.7, only building blocks), blockage models A and B (7.6.4), mobility procedures A and B (7.6.3.2), the NLOS part of the near-field model (7.6.13), spatial non-stationarity (7.6.14), the 7.6.2.2 large-bandwidth ray model for the TR methods, mobile scatterers (7.6.10), the ISAC model (7.9), and the stochastic part of the map-based hybrid model (clause 8 steps 4–12). The deterministic part of clause 8 is covered by the library's ray tracer. A study compares the library with the 3GPP calibrations (3.8). Against R1-2506406, all 82 compared medians (large scale, configurations 1, 2 and 3B) are in the range of the sources and 76 are within the tolerance of the study; the six others are in configuration 3B. Older campaigns differ more, in part because the TR changed, and some differences remain unexplained. Sample directions of the handheld UT patterns (Table 7.8-2A, metric 5) are tested separately; no automatic test compares channel results with the calibration curves.
 
 Main drifts in implemented features (details in the rows):
 
@@ -46,6 +46,7 @@ Main drifts in implemented features (details in the rows):
 - The RMa ZOD offset uses the SMa form with the actual heights and the hUT < 3.5 m gate. The TR fixes hBS = 35 m and hUT = 1.5 m.
 - The ground permittivity of the ground reflection uses QuaDRiGa's fits. Medium and wet ground differ from TR Table 7.6.8-1.
 - Oxygen absorption omits τ_Δ of eq. 7.6-1 (too little loss in NLOS without absolute TOA) and the in-band variation of eq. 7.6-2.
+- The phase of the path length of NLOS paths, which eq. 7.5-22 does not have, removes the correlation of the single-frequency channel between nearby, separately dropped UTs (Step 11: NLOS coefficient).
 - Defaults of the single functions that differ from the TR unless the caller sets them (the layout pipeline and its presets set the TR values): SOS preset `Comb256` with bias removal (TR: exponential ACF, `Exp256` without bias removal), InF LOS hall V/S = 4.27, RMa/SMa LOS `SF_sigma` = 5 dB when `sf_sigma_dB` from `path_loss` is not passed.
 - Small numeric deviations: RMa/SMa PL2 with the 3D breakpoint distance (≤ 0.034 dB), the rounded constants 13.33 and 20.94 (≤ 2e-3 dB), and the K-factor limit K ≥ −5 dB in C_τ, C_φ and C_θ (ssf_notes W2).
 
@@ -60,7 +61,7 @@ Rows per clause (a "Yes" row may still carry a drift; see the comments):
 | 7.5 Fast fading model incl. parameter tables (3.5) | 46 | 44 | 1 | 1 | 0 |
 | 7.6 Additional modelling components (3.6) | 36 | 18 | 3 | 14 | 1 |
 | 7.7 Link-level models (3.7) | 16 | 1 | 8 | 7 | 0 |
-| 7.8 Calibration (3.8) | 14 | 2 | 8 | 4 | 0 |
+| 7.8 Calibration (3.8) | 14 | 3 | 9 | 2 | 0 |
 | 7.9 ISAC (3.9) | 23 | 0 | 8 | 15 | 0 |
 | 8 Map-based hybrid model (4) | 23 | 9 | 5 | 8 | 1 |
 | Annex A (5) | 6 | 1 | 4 | 1 | 0 |
@@ -169,7 +170,7 @@ Rows per clause (a "Yes" row may still carry a drift; see the comments):
 | Step 4: InF DS with hall V/S | Table 7.5-6 Part-3 | Yes | DS term `src/qd_helpers_gbsm.hpp:258`; conf `DS_VS`, `DS_VS_a`, `DS_VS_b` | NLOS files hold the V/S of their calibration hall (4 or 4.55). **Drift (default):** `InF_LOS.conf` uses the average 4.27 for all halls, about ±0.024 in μ_lgDS (55.8 ns instead of 52.7 or 59.0 ns median) unless the caller sets `DS_VS`, as the InF layout presets do (conf comment; from reading, not measured). |
 | Step 5: exponential cluster delays | 7.5 step 5, eq. 7.5-1/-2 | Yes | `ssf_clusters` (`src/ssf_clusters.cpp:449`); kernel `qd_ssf_tr` (`:28`; delays `:32`) | No sort: the TR's first cluster is the one with the smallest delay (W3). X_n from a spatially consistent field (D6). Delays in s relative to the LOS delay. Method `38.901` accepts one frequency only (D2). |
 | Step 5: uniform delay distribution | 7.5 step 5 | No | – | Only the exponential distribution, which Table 7.5-6 prescribes for all scenarios. |
-| Step 5: LOS delay scaling C_τ | 7.5 step 5, eq. 7.5-3/-4 | Yes | `qd_ssf_tr` (`src/ssf_clusters.cpp:41`) | **Drift:** K limited to ≥ −5 dB in the polynomial (ssf_notes W2; `tests/catch2_tests/test_ssf_clusters.cpp:351`). LOS chosen per scenario file, not per link (W1). |
+| Step 5: LOS delay scaling C_τ | 7.5 step 5, eq. 7.5-3/-4 | Yes | `qd_ssf_tr` (`src/ssf_clusters.cpp:41`) | **Drift:** K limited to ≥ −5 dB in the polynomial (ssf_notes W2; `tests/catch2_tests/test_ssf_clusters.cpp:351`). Without the limit (in C_τ, C_φ and C_θ together), the InH medians of configuration 1 at 6 GHz change by at most about 1 % with the **2016 parameters** (calibration study, section 5.3; not measured with v19.5.0). LOS chosen per scenario file, not per link (W1). |
 | Step 6: cluster powers with per-cluster shadowing | 7.5 step 6, eq. 7.5-5/-6 | Yes | `qd_ssf_tr` (`src/ssf_clusters.cpp:47`); conf `r_DS`, `LNS_ksi` | Normalised in the log domain (W18). Z_n from the per-frequency random set (D6). |
 | Step 6: LOS power and LOS cluster powers | 7.5 step 6, eq. 7.5-7/-8 | Yes | `qd_ssf_tr` (`src/ssf_clusters.cpp:66`); LOS slot `:712` | Output = coefficient powers of 7.5-30; the 7.5-8 powers are used inside the angle mapping only (D7, A16). |
 | Step 6: −25 dB cluster removal | 7.5 step 6 | Yes | `qd_ssf_tr` (`src/ssf_clusters.cpp:63`) | Criterion on the 7.5-6 powers; a removed cluster keeps its slot with power 0, no renormalisation (D5, A10; `test_ssf_clusters.cpp:372`). |
@@ -183,7 +184,7 @@ Rows per clause (a "Yes" row may still carry a drift; see the comments):
 | Step 9: per-ray XPR | 7.5 step 9, eq. 7.5-21 | Yes | `ssf_rays` (`src/ssf_rays.cpp:532`) | μ, σ from `lsp_mu`/`lsp_sigma` slice 7 in dB. `pol_model = "quadriga"` is a non-TR option. |
 | Steps 1–9 shared by co-sited sectors | 7.5 step 9 | Yes | `ssf_rays` | Ray data are antenna-free; sectors differ only in the channel call. |
 | Step 10: initial phases | 7.5 step 10 | Yes | `ssf_rays` (`src/ssf_rays.cpp:504`); `gbsm_draw` (`src/qd_gbsm_phases.cpp:606`) | Uniform in (−π, π) from a spatially consistent field; stored as Jones entries (θθ, φθ, θφ, φφ). |
-| Step 11: NLOS coefficient | 7.5 step 11, eq. 7.5-22 to 7.5-24 | Yes | `gbsm_single_link_channel` (`src/gbsm_single_link_channel.cpp:118`; planar call `:328`); `get_channels_planar` (`src/get_channels_planar.cpp:138`; patterns `:289`, F_rx^T·M·F_tx `:340`, phase `:351`) | Each path also gets the phase −2π(d3D + cτ)/λ, which has no statistical effect (from reading, not measured). **Drift (wideband only):** delays are per element pair including the array geometry (7.6.2.1 always on), 0.2–2.3 ns on large arrays, where 7.5 uses one delay per cluster (ssf_notes section 14, D27). |
+| Step 11: NLOS coefficient | 7.5 step 11, eq. 7.5-22 to 7.5-24 | Yes | `gbsm_single_link_channel` (`src/gbsm_single_link_channel.cpp:118`; planar call `:328`); `get_channels_planar` (`src/get_channels_planar.cpp:138`; patterns `:289`, F_rx^T·M·F_tx `:340`, phase `:351`) | **Drift (between links):** each NLOS path also gets the phase −2π(d3D + cτ)/λ, which eq. 7.5-22 does not have. It does not change the statistics of one link with random initial phases or the tap powers of the TR methods. Between separately dropped UTs it removes the correlation of the single-frequency channel (calibration study, section 5.6: at most about 0.04 in all UT settings; for metric 6 of Table 7.8-5, see 3.8.3). Below one wavelength neither form matches a UT moved within one drop. **Drift (wideband only):** delays are per element pair including the array geometry (7.6.2.1 always on), 0.2–2.3 ns on large arrays, where 7.5 uses one delay per cluster (ssf_notes section 14, D27). |
 | Step 11: Doppler term | 7.5 step 11, eq. 7.5-22, 7.5-25 | Yes | `ssf_paths` (`src/ssf_paths.cpp:103`; `:241`, `:272`) via `gbsm_single_link_channel` | Displacement form, equal to r̂·v·t while r̂ is fixed (A25, mobility `phase`). `drift` is a non-TR mode (D11). Test `tests/catch2_tests/test_ssf_paths.cpp:209`. |
 | Step 11: sub-clusters of the two strongest clusters | 7.5 step 11, eq. 7.5-26 to 7.5-28, Table 7.5-5 | Yes | `ssf_rays` (selection `src/ssf_rays.cpp:410`, groups `:303`, delays `:479`); c_DS `qd_gbsm_cds` (`src/qd_helpers_gbsm.hpp:123`) | Strongest = largest coefficient power; LOS and GR never split; only for M = 20 and the TR methods (A17, D13). c_DS = 3.91 ns where the TR gives N/A. UMa c_DS floor: see the UMa parameters row in 3.5. |
 | Step 11: LOS coefficient | 7.5 step 11, eq. 7.5-29 | Yes | `ssf_rays` (`src/ssf_rays.cpp:395`); `get_channels_planar` (`src/get_channels_planar.cpp:351`) | Jones matrix diag(1, −1), phase from d3D, geometric angles. |
@@ -226,7 +227,7 @@ The scenario files hold the values of Table 7.5-6 and Tables 7.5-7 to 7.5-12; th
 
 | Feature | TR ref | Covered | Function, location | Comment |
 |---|---|---|---|---|
-| Spatially consistent cluster and ray variables | 7.6.3.1 | Yes | `gbsm_init_phases` (`src/qd_gbsm_phases.cpp:430`), `gbsm_draw` (`:606`; cluster set `:100`, ray set `:121`) | SOS fields at `SC_lambda` for delays, shadowing, signs and offsets, coupling ranks, XPR, phases, η; slots keep the cluster identity (W3, A2). The 7.5 steps stay discontinuous under spatial consistency (documented jumps, ssf_notes section 2). **Drift:** the offsets Y_n are kept along a track together with the signs; the TR keeps only the signs (D5, A1). Separately dropped UTs keep correlated taps over 0.3–0.8·`SC_lambda` (TR-literal; issue #25). |
+| Spatially consistent cluster and ray variables | 7.6.3.1 | Yes | `gbsm_init_phases` (`src/qd_gbsm_phases.cpp:430`), `gbsm_draw` (`:606`; cluster set `:100`, ray set `:121`) | SOS fields at `SC_lambda` for delays, shadowing, signs and offsets, coupling ranks, XPR, phases, η; slots keep the cluster identity (W3, A2). The 7.5 steps stay discontinuous under spatial consistency (documented jumps, ssf_notes section 2). **Drift:** the offsets Y_n are kept along a track together with the signs; the TR keeps only the signs (D5, A1). Separately dropped UTs keep correlated taps over 0.3–0.8·`SC_lambda` (TR-literal); their single-frequency channel is nearly uncorrelated because of the path phase (Step 11: NLOS coefficient). |
 | Correlation distances | Table 7.6.3.1-2 | Yes | conf `SC_lambda`, `LOS_state_lambda`, `IO_state_lambda` | All values match. `init_link_states` reads `LOS_state_lambda` (`src/layout_pipeline.cpp:686`) and draws the indoor state at 50 m, the `IO_state_lambda` of all files (`src/qd_helpers_layout.hpp:494`). |
 | Procedure A (cluster updates for moving UT/BS) | 7.6.3.2, eq. 7.6-9 to 7.6-14 | No | – | Not implemented (ssf_notes D1, section 16). Instead: mobility `phase` (fixed delays and angles, displacement phase only) and `drift` (fixed scatterers, geometry per position, non-TR; D11). A layout track gets new clusters only at segment boundaries, where `crossfade_segments` (`src/crossfade_segments.cpp:315`) joins the channels (non-TR). |
 | Procedure B | 7.6.3.2, eq. 7.6-15 to 7.6-17f | No | – | Dropped after measurement: as written it gives 0.47–0.74 (NLOS) and 0.14–0.19 (LOS) of the input spreads (ssf_notes D1, section 2). |
@@ -298,7 +299,7 @@ The scenario files hold the values of Table 7.5-6 and Tables 7.5-7 to 7.5-12; th
 
 | Feature | TR ref | Covered | Function, location | Comment |
 |---|---|---|---|---|
-| Near-field LOS (element-wise phase and patterns) | 7.6.13, eq. 7.6-50, 7.6-51 | Yes | `get_channels_spherical` (`src/get_channels_spherical.cpp:209`; elements `src/qd_helpers_channel.hpp:233`, paths `:256`) | Exact distance and angles per element pair. Through `gbsm_single_link_channel` only with mobility `drift` (non-TR for the TR methods, D11). |
+| Near-field LOS (element-wise phase and patterns) | 7.6.13, eq. 7.6-50, 7.6-51 | Yes | `get_channels_spherical` (`src/get_channels_spherical.cpp:209`; elements `src/qd_helpers_channel.hpp:233`, paths `:256`) | Exact distance and angles per element pair. Through `gbsm_single_link_channel` only with mobility `drift` (non-TR for the TR methods, D11). `drift` also gives the NLOS paths spherical waves, from the scatterers of `ssf_scatterers`. This is not the rule of eq. 7.6-47 to 7.6-49, so `drift` does not give the TR near-field result. |
 | Near-field NLOS (s_TRP, s_UE) | 7.6.13, eq. 7.6-47 to 7.6-49, Table 7.6.13-1 | No | – | `NF_*` keys are in the files and match the table but are not read (`src/qd_scenpar.cpp:957`). `ssf_scatterers` places scatterers by a different rule (D16). |
 
 #### 3.6.14 Spatial non-stationarity channel model (7.6.14)
@@ -344,7 +345,7 @@ The scenario files hold the values of Table 7.5-6 and Tables 7.5-7 to 7.5-12; th
 
 ### 3.8 Channel model calibration (7.8)
 
-Apart from sample directions of the handheld UT patterns (3.3), no 3GPP calibration has been reproduced with the library, and no test compares with the reference curves. The reference numbers and a proposed test set are in `md/3gpp_calibration_references.md`. The rows state what the library can supply for each setup.
+The [calibration study](../tools/calibration_study/report.md) compares the library with the large-scale and full calibrations, the 2017 oxygen case, metrics 3 to 6 of spatial-consistency configuration 1 and the InF calibration. The comments give its scope and exceptions. The study is not part of the test suite, and no automatic test uses the curves. Sample directions of the handheld UT patterns are tested separately (3.3). The rows also state what the library can supply for each setup.
 
 #### 3.8.1 Large scale calibration (7.8.1)
 
@@ -352,7 +353,7 @@ Apart from sample directions of the handheld UT patterns (3.3), no 3GPP calibrat
 |---|---|---|---|---|
 | Large-scale setup | 7.8.1, Tables 7.8-1, 7.8-1A | Partial | `generate_layout` (`src/generate_layout.cpp:1278`; hexagonal presets `:634`, `:635`); `init_link_states` (`src/layout_pipeline.cpp:805`; LOS field `:665`, O2I fields `:579`); `attach_terminals` (`src/layout_pipeline.cpp:2117`; large-scale gain `:2207`, RSRP `:2215`); `path_loss`, `lsp_generate` (SF), `los_probability`, `o2i_loss`, `generate_antenna` | The hexagonal layout with wrap-around (`38.901_UMa`, `38.901_UMi`), the UT drop, per-link loss, SF, LOS state, O2I, the tilted vertical array and the attachment of each UT to its serving cell by the large-scale gain (rule `large_scale`) or by RSRP exist. The DFT virtualisation is the caller's. |
 | Large-scale metrics: coupling loss, geometry | Table 7.8-1 | Partial | `acdf` (`src/acdf.cpp:65`) | CDFs only; coupling loss and SIR are the caller's. |
-| Large-scale comparison with 3GPP results | 7.8.1 | No | – | |
+| Large-scale comparison with 3GPP results | 7.8.1 | Yes | `tools/calibration_study/report.md` | R1-2506406 (UMi and UMa at 6 and 7 GHz; SMa at 7 GHz with ISD 1299 and 1732 m): all 18 medians of coupling gain, SIR and SINR are within 1 dB and in the range of the sources (section 3.1). R1-165974 (UMi, UMa and InH at 6, 30 and 70 GHz; TR 38.900 v14.0.0): the UMi and UMa coupling gains at 30 and 70 GHz are 1.8 to 3.9 dB high. With only the old loss of infrared reflecting glass restored, the absolute difference is 0.3 to 0.8 dB (sections 4.1 and 5.2); smaller differences, including InH, remain (sections 5.3 and 10). No automatic test uses these curves. |
 
 #### 3.8.2 Full calibration (7.8.2)
 
@@ -361,19 +362,21 @@ Apart from sample directions of the handheld UT patterns (3.3), no 3GPP calibrat
 | Full calibration setup | 7.8.2, Tables 7.8-2, 7.8-2A | Yes | `generate_layout` (`src/generate_layout.cpp:1278`; sector headings `:746`, SMa mechanical tilt `:701`); `get_channels_layout` (`src/layout_pipeline.cpp:1967`); `attach_terminals` rule `rsrp`, `tx_port = 0` (`:2117`); `generate_antenna` | All setup entries are inputs or presets: scenarios incl. SMa, 3 sectors, wrap-around, 3D UT drop and the SMa indoor split; BS configs 1–4 with their port mapping, electrical tilt and Model-2 (`generate_antenna` tuples, 3.3); UT config of Table 7.8-2 (`xpol`, isotropic) and configs B–D (`3GPP-UT`); UT heading uniform, Ω_UT,β the UT `tilt`. Tx power, bandwidth and SCS are the caller's scaling and frequency grid. |
 | Full metric: DS and AS CDFs | Table 7.8-2 | Partial | `calc_delay_spread` (`src/qd_tools_calc_delay_spread.cpp:60`); `calc_angular_spread` (`src/qd_tools_calc_angular_spread.cpp:161`) | **Drift:** the metric asks for the TR 25.996 circular AS; the library uses another definition (see Annex A.1). |
 | Full metric: PRB singular values | Table 7.8-2 | Partial | `freq_response` (`src/freq_response.cpp:87`) | H per subcarrier; PRB averaging and eigenvalues are the caller's. |
-| Full comparison with 3GPP results | 7.8.2 | No | – | Open item in ssf_notes section 7. |
+| Full comparison with 3GPP results | 7.8.2 | Partial | `tools/calibration_study/report.md` | R1-2506406: all 24 medians of configurations 1 and 2 (UMi, UMa, 6 GHz) are within tolerance and in the range of the sources (section 3.2). In configuration 3B (UMi, UMa and SMa at 7 GHz), all 40 medians are in the range and 34 are within tolerance. The six others are the delay spreads of UMi (−12 %), UMa (−14 %) and SMa 1299 m (−11 %), the UMi coupling gain (+1.7 dB), the SMa 1299 m ASD (−11 %) and the smaller eigenvalue of SMa 1732 m (−1.3 dB) (section 3.3). R1-165975: configurations 1 and 2 in UMi, UMa and InH at 6, 30, 60 and 70 GHz (TR 38.900 v14.0.0). Parameter changes explain some of the differences, others remain (sections 4.1, 5 and 10 and `comparison.md`). Missing: the optional configuration 4 (UMa at 7 and 15 GHz), so 15 GHz was not compared. No automatic test uses these curves. |
 
 #### 3.8.3 Calibration of additional features (7.8.3)
 
 | Feature | TR ref | Covered | Function, location | Comment |
 |---|---|---|---|---|
-| Oxygen absorption | Table 7.8-3 | Partial | `ssf_paths` `oxygen` | Drift of 7.6.1 applies. |
+| Oxygen absorption | Table 7.8-3 | Partial | `ssf_paths` `oxygen` | Drift of 7.6.1 applies. Compared with R1-1700990 for UMi at 60 GHz: the median coupling gain and SINR are 3.1 dB high and the delay spread is 11 % low. With the 2016 parameters and the old glass loss, the differences are +0.2 dB, +0.2 dB and −10 %. The effect of τ_Δ was not isolated (calibration study, section 4.3). |
 | Large bandwidth and large array | Table 7.8-4 | Partial | `ssf_rays` | **Drift:** `NumSubPaths` = 40 gives fixed offsets with equal powers, not the 7.6.2.2 random model. |
-| Spatial consistency | Table 7.8-5 | Partial | `gbsm_init_phases`, `gbsm_draw` | Fields exist; Procedure A/B does not. |
+| Spatial consistency | Table 7.8-5 | Partial | `gbsm_init_phases`, `gbsm_draw` | Fields exist; Procedure A/B does not. Metrics 3 to 6 of configuration 1 were compared with R1-1700990 (UMi, 30 GHz, one site with three sectors); metrics 1 and 2 (coupling loss, SINR) were not. For the third cluster, the delay correlation is in the range of the sources at all distances, and so is the LOS-state correlation. The real-valued AOA correlation of the third cluster slot is below that range from 3 m (marginally) to 8 m. With the cluster sorted by delay, it is below the range from 1 to 12 m; the circular correlation of the cluster slot is in the range at all distances. Metric 6 is not reproduced: the path phase removes the correlation, and with the UT setting of the TR (β = 90°, random headings) it stays below 0.04 even without this phase (calibration study, section 5.6). The study used a minimum distance of 10 m instead of 0 m for indoor drops, and one three-sector site, whereas the table says "single cell". |
 | Blockage | Table 7.8-6 | No | – | |
 | Near field, SNS at BS and UT | Tables 7.8-6A to 7.8-6C | No | – | Keys stored, not used. |
 
 #### 3.8.4 Calibration of the indoor factory scenario (7.8.4)
+
+The study compares all four halls with R1-1909704 at 3.5 and 28 GHz, using eq. A-1 for the angular spreads (four sources; metrics with fewer than four are not published). With the current parameters, the median delay spreads are 62 to 72 % lower. With the 2019 draft parameters and hall heights they agree within 2 % at 3.5 GHz and about 4 % at 28 GHz. R1-1909704 is therefore not a reference for v19.5.0, in particular not for the delay spread (sections 4.2 and 5.1). It has no first-path delay curve.
 
 | Feature | TR ref | Covered | Function, location | Comment |
 |---|---|---|---|---|
@@ -435,7 +438,7 @@ The library has no sensing-specific code (no target, RCS or monostatic model). T
 
 | Feature | TR ref | Covered | Function, location | Comment |
 |---|---|---|---|---|
-| ISAC calibration | 7.9.6 | No | – | No tests or results; the 3GPP reference (R1-2509126) is recorded in `md/3gpp_calibration_references.md`. |
+| ISAC calibration | 7.9.6 | No | – | No tests or results. The TR cites R1-2509126 (`TSGR1_123/Docs/R1-2509126.zip`), preceded by R1-2506616 (`TSGR1_122/Docs/R1-2506616.zip`), under https://www.3gpp.org/ftp/tsg_ran/WG1_RL1/. Both files were confirmed to exist, but their contents were not read. The model version is v19.0.0; "TR 38.900 V19.0.0" in clauses 7.9.6.2 and 7.9.6.3 is a typo in the TR. |
 
 ## 4. Inventory: clause 8, map-based hybrid channel model
 
@@ -480,7 +483,7 @@ The deterministic part of clause 8 maps onto the library's ray tracer: `obj_file
 
 ## 6. Proposed runs to confirm drifts and check open points
 
-Nothing in this list has been run. Each item names the feature, the run and the expected outcome where known.
+No item is complete; items that the calibration study covers in part say so. Each item names the feature, the run and the expected outcome where known.
 
 Large-scale model and path loss:
 
@@ -514,12 +517,12 @@ Fast fading and additional components:
 
 Link level, calibration, Annex A:
 
-- **Angular spread definition (5):** `calc_angular_spread` on two equal paths at 0° and 120° and on three equal paths at 0°, 170°, −170°, against A-1 and TR 25.996 (hand values: 60° / 67.5° / 60°; ≈104° / ≈86° / ≈85°). Then the p5/p50/p95 ASA/ASD of 1000 UMa/UMi NLOS links with all three definitions, against the 7.8.2 references.
+- **Angular spread definition (5):** `calc_angular_spread` on two equal paths at 0° and 120° and on three equal paths at 0°, 170°, −170°, against A-1 and TR 25.996 (hand values: 60° / 67.5° / 60°; ≈104° / ≈86° / ≈85°). The study gives p50 and p95 of the three definitions for the UMa ASA and p50 for the InH ASA (serving links at 6 GHz; report section 8.1). The comparison of ASA and ASD at p5, p50 and p95 for 1000 UMa and UMi NLOS links is still to be run.
 - **Mean angle (5):** with wrapping on, compare the `orientation` heading with A-2 for paths at elevations 0° and 60°.
 - **CDL route (3.7):** CDL-A through `ssf_rays` → `gbsm_single_link_channel` (`rays`); check the normalised DS and the effect of the forced sub-cluster split.
 - **CDL K-factor (3.7):** CDL-D with `kf_ratio`; compare ray powers with eq. 7.7.6-1 (same K, total power kept instead of LOS power, delays not renormalised).
-- **InF calibration (3.8.4):** InF-SL/DL/SH/DH with the Table 7.8-7 layout at 3.5 GHz; DS/AS p10/p50/p90 against R1-1909704, with the library AS and with A-1.
-- **Full calibration (3.8.2):** the test set of `md/3gpp_calibration_references.md` section 6, using the TR 25.996 AS for metric 3.
+- **InF calibration (3.8.4):** the study covers the A-1 result at 3.5 and 28 GHz (sections 4.2 and 5.1, with the limits of R1-1909704 as a reference). Still to be compared: the default spread of `calc_angular_spread` at p10, p50 and p90 for the four halls.
+- **Full calibration (3.8.2):** configurations 1, 2 and 3B were compared (study sections 3 and 4.1, TR 25.996 angular spread). Still to be run: the optional configuration 4 (Table 7.8-2A). R1-2506406 has 3 to 5 sources for it at 7 GHz (2 to 4 for the eigenvalues) and one at 15 GHz. The study leaves this configuration out and publishes no curves for it.
 
 Ray tracer and clause 8:
 
