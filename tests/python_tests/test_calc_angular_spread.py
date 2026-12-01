@@ -199,6 +199,27 @@ class test_case(unittest.TestCase):
                 quadriga_lib.channel.calc_angular_spread(az, el, pw, **{name: 2.5})
             self.assertIn("'" + name + "'", str(ctx.exception))
 
+    def test_definition(self):
+        # Equal paths at 0 and +/-170 deg tell the three definitions apart
+        az, el, pw = [np.radians([0.0, 170.0, -170.0])], [np.zeros(3)], [np.ones(3)]
+        expected = {
+            "rms": np.radians(np.sqrt((180.0**2 + 2 * 10.0**2) / 3)),
+            "25.996": np.radians(np.sqrt((70.0**2 + 50.0**2 + 120.0**2) / 3)),
+            "38.901": np.sqrt(-2.0 * np.log((2.0 * np.cos(np.radians(10.0)) - 1.0) / 3)),
+        }
+        for definition, spread in expected.items():
+            a_s, e_s, _, _, _ = quadriga_lib.channel.calc_angular_spread(az, el, pw, definition=definition)
+            npt.assert_allclose(a_s, [spread], atol=1e-10, rtol=0)
+            npt.assert_allclose(e_s, [0.0], atol=1e-7, rtol=0)  # A-1 rounding floor of about 1e-8 rad
+        a_s, _, _, _, _ = quadriga_lib.channel.calc_angular_spread(az, el, pw)
+        npt.assert_allclose(a_s, [expected["rms"]], atol=1e-10, rtol=0)
+
+        for definition in ["", "circular"]:
+            with self.assertRaises(ValueError) as ctx:
+                quadriga_lib.channel.calc_angular_spread(az, el, pw, definition=definition)
+            self.assertIn("'definition'", str(ctx.exception))
+
+
 class test_defaults(unittest.TestCase):
 
     # Defaults: wrapping off, bank angle off (the C++ defaults; same values in C++ and MATLAB)

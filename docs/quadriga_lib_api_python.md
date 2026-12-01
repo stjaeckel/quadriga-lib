@@ -36,7 +36,7 @@ lang: en-US
 | [qdant_read](#qdant_read) | Antennas, transducers and patterns | Read arrayant objects from a QDANT file |
 | [qdant_write](#qdant_write) | Antennas, transducers and patterns | Write arrayant data to a QDANT (XML) file |
 | [rotate_pattern](#rotate_pattern) | Antennas, transducers and patterns | Rotate the patterns of an antenna array using Euler rotations |
-| [calc_angular_spread](#calc_angular_spread) | Channel data and processing | Calculate the RMS azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths |
+| [calc_angular_spread](#calc_angular_spread) | Channel data and processing | Calculate the azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths |
 | [calc_delay_spread](#calc_delay_spread) | Channel data and processing | Calculate the RMS delay spread of each CIR from its path delays and powers |
 | [calc_rician_k_factor](#calc_rician_k_factor) | Channel data and processing | Calculate the Rician K-factor of each CIR, the ratio of the LOS to the NLOS power |
 | [calc_xpr](#calc_xpr) | Channel data and processing | Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the circular polarization basis |
@@ -1083,29 +1083,34 @@ applied.
 ---
 <a id="calc_angular_spread"></a>
 ## calc_angular_spread
-Calculate the RMS azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths
+Calculate the azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths
 
 Also in: [C++](quadriga_lib_api_cpp.md#calc_angular_spread) · [MATLAB](quadriga_lib_api_mex.md#calc_angular_spread)
 
-- For one angle, with the path powers $p_l$ normalized to sum 1 over the paths of a CIR (the second-moment definition
-  of 3GPP TR 38.901):
+- For one angle $\phi_l$, with the path powers $p_l$ normalized to sum 1 over the paths of a CIR and all deviations
+  wrapped to $\pm\pi$, `definition` selects the spread:
 
-  $$\sigma = \sqrt{\sum_l p_l \, \Delta_l^2}, \quad \Delta_l = \arg e^{j (\phi_l - \bar\phi)}$$
+  | `definition` | Spread | Source |
+  | ------------ | ------ | ------ |
+  | `"rms"` | $\sqrt{\sum_l p_l \, \Delta_l^2}$, the RMS deviation $\Delta_l = \arg e^{j (\phi_l - \bar\phi)}$ from the circular mean $\bar\phi = \arg \sum_l p_l \, e^{j \phi_l}$ | In neither TR |
+  | `"25.996"` | The smallest RMS deviation from the linear mean, over all common shifts of the wrapped angles | 3GPP TR 25.996, Annex A; used in Table 7.8-2 of TR 38.901 |
+  | `"38.901"` | $\sqrt{-2 \ln R}$ with $R = \lvert \sum_l p_l \, e^{j \phi_l} \rvert$; grows without limit for $R \to 0$ | 3GPP TR 38.901, Annex A.1, eq. A-1; used in Table 7.8-7 |
 
-  with the circular mean $\bar\phi = \arg \sum_l p_l \, e^{j \phi_l}$
+- Elevation and zenith angles have the same spread; non-finite angles or powers are not checked and may give NaN
 - `wrapping = False`: the spreads of the given azimuth and elevation angles; near the poles, the azimuth spread
   overstates the angular spread
 - `wrapping = True`: the paths are first rotated so that their power-weighted mean direction (the mean of the unit
   vectors) lies at azimuth 0 on the equator; `calc_bank_angle` then also rotates them about that direction so that
   the azimuth spread is largest (principal axis of the power-weighted covariance of the rotated angles); `orientation`
-  is the direction of an antenna that sees the paths at the rotated angles `phi` and `theta`
-- `quantize_deg` > 0: the deviations $\Delta_l$ are rounded to multiples of `quantize_deg` and the powers of equal
-  deviations summed, for azimuth and elevation separately
+  is the direction of an antenna that sees the paths at the rotated angles `phi` and `theta`; the rotation does not
+  depend on `definition`, which is applied to the rotated angles
+- `quantize_deg` > 0: the deviations $\Delta_l$ from the circular mean are rounded to multiples of `quantize_deg` and
+  the powers of equal deviations summed, for azimuth and elevation separately; `definition` is applied to the result
 
 ### Usage:
 ```python
 azimuth_spread, elevation_spread, orientation, phi, theta = quadriga_lib.channel.calc_angular_spread( \
-    az, el, powers, *, wrapping, calc_bank_angle, quantize_deg )
+    az, el, powers, *, wrapping, calc_bank_angle, quantize_deg, definition )
 ```
 
 ### Inputs:
@@ -1117,10 +1122,11 @@ azimuth_spread, elevation_spread, orientation, phi, theta = quadriga_lib.channel
 - **`calc_bank_angle`** — Rotate them also about the mean direction, for the largest azimuth
   spread; only with `wrapping`; default: `False`
 - **`quantize_deg`** — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3; default: 0.0
+- **`definition`** — Definition of the two spreads: `"rms"`, `"25.996"` or `"38.901"`; default: `"rms"`
 
 ### Outputs:
-- **`azimuth_spread`** — RMS azimuth spread in rad; `(n_cir,)`
-- **`elevation_spread`** — RMS elevation spread in rad; `(n_cir,)`
+- **`azimuth_spread`** — Azimuth spread in rad; `(n_cir,)`
+- **`elevation_spread`** — Elevation spread in rad; `(n_cir,)`
 - **`orientation`** — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
   direction (a positive tilt points down), zero without `wrapping`; `(3, n_cir)`
 - **`phi`** — Path azimuths in rad in the frame of that antenna (as [interpolate_pattern](#interpolate_pattern)

@@ -94,7 +94,7 @@ static void run(fz::input &in)
         fz::clean([&] { ds = quadriga_lib::calc_delay_spread<T>(delays, powers, threshold_dB, granularity, use_mean ? &mean_delay : nullptr); });
     }
 
-    // Angular spreads, with and without wrapping, bank angle and quantization
+    // Angular spreads in all definitions and with invalid ones, with and without wrapping, bank angle and quantization
     {
         auto az = cols<T>(in, n_path), el = cols<T>(in, n_path), powers = cols<T>(in, n_path);
         arma::Col<T> as, es;
@@ -103,10 +103,13 @@ static void run(fz::input &in)
         const int mask = in.ConsumeIntegralInRange<int>(0, 31);
         const bool wrapping = in.ConsumeBool(), calc_bank_angle = in.ConsumeBool();
         const T quantize_deg = in.ConsumeBool() ? T(0) : in.value<T>();
+        const std::string definition = in.ConsumeIntegralInRange<int>(0, 7) == 7
+                                           ? in.ConsumeRandomLengthString(8)
+                                           : in.PickValueInArray<std::string>({"rms", "25.996", "38.901"});
         fz::clean([&]
                   { quadriga_lib::calc_angular_spread<T>(az, el, powers, (mask & 1) ? &as : nullptr, (mask & 2) ? &es : nullptr,
                                                                  (mask & 4) ? &orientation : nullptr, (mask & 8) ? &phi : nullptr,
-                                                                 (mask & 16) ? &theta : nullptr, wrapping, calc_bank_angle, quantize_deg); });
+                                                                 (mask & 16) ? &theta : nullptr, wrapping, calc_bank_angle, quantize_deg, definition); });
     }
 
     // Rician K-factor and cross-polarization ratio

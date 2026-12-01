@@ -140,4 +140,38 @@ az = [0.1; 2.9; -3.0]; el = [0.1; -0.2; 0.3]; pw = [1; 0.8; 0.5];
 assertEqual( [as, es], [as0, es0] );
 assertElementsAlmostEqual( [as, es], [1.627282, 0.190512], 'absolute', 1e-6 );
 
+%% Definition: equal paths at 0 and +/-170 deg tell the three definitions apart
+az = [0; 170; -170] * pi/180; el = zeros(3,1); pw = ones(3,1);
+s_rms = sqrt((180^2 + 2 * 10^2) / 3) * pi/180;
+s_25996 = sqrt((70^2 + 50^2 + 120^2) / 3) * pi/180;
+s_38901 = sqrt(-2 * log((2 * cos(10 * pi/180) - 1) / 3));
+as = quadriga_lib.calc_angular_spread(az, el, pw);
+assertElementsAlmostEqual( as, s_rms, 'absolute', 1e-10 );
+as = quadriga_lib.calc_angular_spread(az, el, pw, [], [], [], 'rms');
+assertElementsAlmostEqual( as, s_rms, 'absolute', 1e-10 );
+as = quadriga_lib.calc_angular_spread(az, el, pw, [], [], [], []);
+assertElementsAlmostEqual( as, s_rms, 'absolute', 1e-10 );
+as = quadriga_lib.calc_angular_spread(az, el, pw, [], [], [], '');
+assertElementsAlmostEqual( as, s_rms, 'absolute', 1e-10 );
+as = quadriga_lib.calc_angular_spread(az, el, pw, [], [], [], '25.996');
+assertElementsAlmostEqual( as, s_25996, 'absolute', 1e-10 );
+as = quadriga_lib.calc_angular_spread(az, el, pw, false, false, 0, '38.901');
+assertElementsAlmostEqual( as, s_38901, 'absolute', 1e-10 );
+
+failed = false;
+try
+    [~] = quadriga_lib.calc_angular_spread(az, el, pw, [], [], [], 'circular');
+catch ME
+    failed = ~isempty(strfind(ME.message, '''definition'''));
+end
+assertTrue( failed );
+
+failed = false;
+try
+    [~] = quadriga_lib.calc_angular_spread(az, el, pw, [], [], [], 'rms', 1);
+catch ME
+    failed = ~isempty(strfind(ME.message, 'Wrong number of input arguments.'));
+end
+assertTrue( failed );
+
 end

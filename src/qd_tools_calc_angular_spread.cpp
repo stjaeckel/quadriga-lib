@@ -5,51 +5,96 @@
 #include "quadriga_tools.hpp"
 #include "qd_helpers_shared.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
-// 1D RMS angular spread with wrapping and optional quantization
-template <typename dtype>
-static dtype calc_angular_spread_1d(const dtype *ang, const dtype *pw, arma::uword L, dtype quantize_rad)
+// Spread of one angle in rad; pw is normalized to sum 1, quantize_rad = 0 means no quantization
+// - definition: 0 = "rms", 1 = "25.996", 2 = "38.901"
+static double calc_angular_spread_1d(const double *ang, const double *pw, arma::uword L, double quantize_rad, int definition)
 {
-    // Compute wrapped mean angle
-    dtype sum_sin = (dtype)0, sum_cos = (dtype)0;
+    const double pi = arma::datum::pi;
+
+    // Circular mean
+    double sum_sin = 0.0, sum_cos = 0.0;
     for (arma::uword i = 0; i < L; i++)
     {
         sum_cos += pw[i] * std::cos(ang[i]);
         sum_sin += pw[i] * std::sin(ang[i]);
     }
-    dtype mean_ang = std::atan2(sum_sin, sum_cos);
+    const double mean_ang = std::atan2(sum_sin, sum_cos);
 
-    // Center and wrap to [-pi, pi]
-    arma::Col<dtype> dphi(L);
-    dtype *dp = dphi.memptr();
+    // A non-finite angle makes the mean NaN, as NaN or Inf powers do (normalized to NaN); otherwise all deviations are
+    // finite, as the sort below needs
+    if (std::isnan(mean_ang))
+        return mean_ang;
+
+    // Deviations from the circular mean, wrapped to [-pi, pi]
+    arma::vec dphi(L);
+    double *dp = dphi.memptr();
     for (arma::uword i = 0; i < L; i++)
     {
-        dtype d = ang[i] - mean_ang;
+        const double d = ang[i] - mean_ang;
         dp[i] = std::atan2(std::sin(d), std::cos(d));
     }
 
     // Optional quantization: deviations in (k * q - q/2, k * q + q/2] become k * q, so each path is in exactly one bin.
     // A bin at or below -pi becomes the last bin, the first multiple of q at or above pi; this is always its negative.
-    // NaN stays NaN.
-    if (quantize_rad > (dtype)0)
+    if (quantize_rad > 0.0)
     {
-        const dtype pi_val = (dtype)3.14159265358979323846;
         for (arma::uword i = 0; i < L; i++)
         {
-            const dtype bin = std::ceil(dp[i] / quantize_rad - (dtype)0.5) * quantize_rad;
-            dp[i] = (bin <= -pi_val) ? -bin : bin;
+            const double bin = std::ceil(dp[i] / quantize_rad - 0.5) * quantize_rad;
+            dp[i] = (bin <= -pi) ? -bin : bin;
         }
     }
 
-    // RMS angular spread: sqrt( sum(pw .* d.^2) ), 3GPP TR 38.901 definition
-    dtype E_phi2 = (dtype)0;
-    for (arma::uword i = 0; i < L; i++)
-        E_phi2 += pw[i] * dp[i] * dp[i];
+    double var = 0.0; // Squared spread
+    if (definition == 0) // RMS deviation from the circular mean, in neither TR
+    {
+        for (arma::uword i = 0; i < L; i++)
+            var += pw[i] * dp[i] * dp[i];
+    }
+    else if (definition == 1) // TR 25.996 Annex A: smallest RMS deviation from the linear mean over all shifts
+    {
+        // A shift only moves the point where the circle is cut. A cut after the first c sorted deviations adds 2 pi to
+        // them, so L cuts cover all shifts. s0 and s1 are the power and first moment of these deviations, r0 and r1 of
+        // the others. All sums use the sorted order, so r0 and r1 are exactly 0 when the others have no power.
+        const arma::uvec order = arma::sort_index(dphi);
+        double m0 = 0.0, m1 = 0.0, m2 = 0.0;
+        for (arma::uword i : order)
+        {
+            m0 += pw[i];
+            m1 += pw[i] * dp[i];
+            m2 += pw[i] * dp[i] * dp[i];
+        }
+        const double var0 = m2 - m1 * m1; // c = 0
+        var = var0;
 
-    return (E_phi2 > (dtype)0) ? std::sqrt(E_phi2) : (dtype)0;
+        double s0 = 0.0, s1 = 0.0;
+        for (arma::uword c = 1; c < L; c++)
+        {
+            const arma::uword i = order[c - 1];
+            s0 += pw[i];
+            s1 += pw[i] * dp[i];
+            const double r0 = m0 - s0, r1 = m1 - s1;
+            var = std::min(var, var0 + 4.0 * pi * (s1 * r0 - s0 * r1 + pi * s0 * r0));
+        }
+    }
+    else // TR 38.901 Annex A.1, eq. A-1: -2 ln R, infinite for R = 0
+    {
+        double rc = 0.0, rs = 0.0;
+        for (arma::uword i = 0; i < L; i++)
+        {
+            rc += pw[i] * std::cos(dp[i]);
+            rs += pw[i] * std::sin(dp[i]);
+        }
+        var = -std::log(rc * rc + rs * rs);
+    }
+
+    return (var <= 0.0) ? 0.0 : std::sqrt(var); // Rounding can give values below 0
 }
 
 /*!SECTION
@@ -58,22 +103,27 @@ SECTION!*/
 
 /*!MD
 # calc_angular_spread
-Calculate the RMS azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths
+Calculate the azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths
 
-- For one angle, with the path powers $p_l$ normalized to sum 1 over the paths of a CIR (the second-moment definition
-  of 3GPP TR 38.901):
+- For one angle $\phi_l$, with the path powers $p_l$ normalized to sum 1 over the paths of a CIR and all deviations
+  wrapped to $\pm\pi$, `definition` selects the spread:
 
-  $$\sigma = \sqrt{\sum_l p_l \, \Delta_l^2}, \quad \Delta_l = \arg e^{j (\phi_l - \bar\phi)}$$
+  | `definition` | Spread | Source |
+  | ------------ | ------ | ------ |
+  | `"rms"` | $\sqrt{\sum_l p_l \, \Delta_l^2}$, the RMS deviation $\Delta_l = \arg e^{j (\phi_l - \bar\phi)}$ from the circular mean $\bar\phi = \arg \sum_l p_l \, e^{j \phi_l}$ | In neither TR |
+  | `"25.996"` | The smallest RMS deviation from the linear mean, over all common shifts of the wrapped angles | 3GPP TR 25.996, Annex A; used in Table 7.8-2 of TR 38.901 |
+  | `"38.901"` | $\sqrt{-2 \ln R}$ with $R = \lvert \sum_l p_l \, e^{j \phi_l} \rvert$; grows without limit for $R \to 0$ | 3GPP TR 38.901, Annex A.1, eq. A-1; used in Table 7.8-7 |
 
-  with the circular mean $\bar\phi = \arg \sum_l p_l \, e^{j \phi_l}$
+- Elevation and zenith angles have the same spread; non-finite angles or powers are not checked and may give NaN
 - `wrapping = false`: the spreads of the given azimuth and elevation angles; near the poles, the azimuth spread
   overstates the angular spread
 - `wrapping = true`: the paths are first rotated so that their power-weighted mean direction (the mean of the unit
   vectors) lies at azimuth 0 on the equator; `calc_bank_angle` then also rotates them about that direction so that
   the azimuth spread is largest (principal axis of the power-weighted covariance of the rotated angles); `orientation`
-  is the direction of an antenna that sees the paths at the rotated angles `phi` and `theta`
-- `quantize_deg` > 0: the deviations $\Delta_l$ are rounded to multiples of `quantize_deg` and the powers of equal
-  deviations summed, for azimuth and elevation separately
+  is the direction of an antenna that sees the paths at the rotated angles `phi` and `theta`; the rotation does not
+  depend on `definition`, which is applied to the rotated angles
+- `quantize_deg` > 0: the deviations $\Delta_l$ from the circular mean are rounded to multiples of `quantize_deg` and
+  the powers of equal deviations summed, for azimuth and elevation separately; `definition` is applied to the result
 
 ## Declaration:
 ```
@@ -88,7 +138,8 @@ void quadriga_lib::calc_angular_spread(
     std::vector<arma::Col<dtype>> *theta = nullptr,
     bool wrapping = false,
     bool calc_bank_angle = false,
-    double quantize_deg = 0.0);
+    double quantize_deg = 0.0,
+    const std::string &definition = "rms");
 ```
 
 ## Inputs:
@@ -100,10 +151,11 @@ void quadriga_lib::calc_angular_spread(
 - **`calc_bank_angle`** *(optional)* — Rotate them also about the mean direction, for the largest azimuth
   spread; only with `wrapping`
 - **`quantize_deg`** *(optional)* — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3
+- **`definition`** *(optional)* — Definition of the two spreads: `"rms"`, `"25.996"` or `"38.901"`
 
 ## Outputs:
-- **`azimuth_spread`** *(optional)* — RMS azimuth spread in rad; `[n_cir]`
-- **`elevation_spread`** *(optional)* — RMS elevation spread in rad; `[n_cir]`
+- **`azimuth_spread`** *(optional)* — Azimuth spread in rad; `[n_cir]`
+- **`elevation_spread`** *(optional)* — Elevation spread in rad; `[n_cir]`
 - **`orientation`** *(optional)* — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
   direction (a positive tilt points down), zero without `wrapping`; `[3, n_cir]`
 - **`phi`** *(optional)* — Path azimuths in rad in the frame of that antenna (as [[interpolate_pattern]]
@@ -127,9 +179,9 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
                                        std::vector<arma::Col<dtype>> *theta_out,
                                        bool wrapping,
                                        bool calc_bank_angle,
-                                       double quantize_deg_in)
+                                       double quantize_deg,
+                                       const std::string &definition)
 {
-    const dtype quantize_deg = dtype(quantize_deg_in);
     arma::uword N = (arma::uword)az.size();
 
     // --- Input validation ---
@@ -142,7 +194,7 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
     if ((arma::uword)powers.size() != N)
         throw std::invalid_argument("Input 'powers' must have the same number of elements as 'az'.");
 
-    std::vector<dtype> power_sum(N); // Total power per CIR
+    std::vector<double> power_sum(N); // Total power per CIR
     for (arma::uword n = 0; n < N; n++)
     {
         arma::uword L = az[n].n_elem;
@@ -153,17 +205,21 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
         if (powers[n].n_elem != L)
             throw std::invalid_argument("Entry " + std::to_string(n) + ": Input 'powers' must have the same length as 'az'.");
         const dtype *pw_ptr = powers[n].memptr();
-        dtype pt = (dtype)0;
+        double pt = 0.0;
         for (arma::uword i = 0; i < L; i++)
-            pt += pw_ptr[i];
-        if (pt <= (dtype)0)
+            pt += (double)pw_ptr[i];
+        if (pt <= 0.0)
             throw std::invalid_argument("Entry " + std::to_string(n) + ": Sum of 'powers' must be positive.");
         power_sum[n] = pt;
     }
 
     // quantize_deg: 0 (off) or a finite step >= 1e-3 deg
-    if (!(quantize_deg == (dtype)0 || (std::isfinite(quantize_deg) && quantize_deg >= (dtype)1e-3)))
+    if (!(quantize_deg == 0.0 || (std::isfinite(quantize_deg) && quantize_deg >= 1.0e-3)))
         throw std::invalid_argument("Input 'quantize_deg' must be 0 (off) or a finite value >= 1e-3 deg.");
+
+    const int def = definition == "rms" ? 0 : definition == "25.996" ? 1 : definition == "38.901" ? 2 : -1;
+    if (def < 0)
+        throw std::invalid_argument("Input 'definition' must be 'rms', '25.996' or '38.901'.");
 
     qd_check_alias(phi_out, "phi", &az, &el, &powers);
     qd_check_alias(theta_out, "theta", &az, &el, &powers);
@@ -176,8 +232,7 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
             qd_check_alias(elevation_spread, "elevation_spread", &az[n], &el[n], &powers[n]),
             qd_check_alias(orientation, "orientation", &az[n], &el[n], &powers[n]);
 
-    dtype quantize_rad = quantize_deg * (dtype)(3.14159265358979323846 / 180.0);
-    dtype pi_val = (dtype)3.14159265358979323846;
+    const double quantize_rad = quantize_deg * (arma::datum::pi / 180.0);
 
     // --- Allocate outputs ---
     if (azimuth_spread != nullptr)
@@ -199,25 +254,20 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
     for (arma::uword n = 0; n < N; n++)
     {
         arma::uword L = az[n].n_elem;
-        const dtype *az_ptr = az[n].memptr();
-        const dtype *el_ptr = el[n].memptr();
-        const dtype *pw_ptr = powers[n].memptr();
 
-        // --- Normalize power weights ---
-        arma::Col<dtype> pn(L);
-        dtype *pnp = pn.memptr();
-        const dtype pt = power_sum[n];
-        for (arma::uword i = 0; i < L; i++)
-            pnp[i] = pw_ptr[i] / pt;
+        // --- Angles and normalized powers in double, also for float inputs ---
+        const arma::vec az_n = arma::conv_to<arma::vec>::from(az[n]), el_n = arma::conv_to<arma::vec>::from(el[n]);
+        const arma::vec pn = arma::conv_to<arma::vec>::from(powers[n]) / power_sum[n];
+        const double *az_ptr = az_n.memptr(), *el_ptr = el_n.memptr(), *pnp = pn.memptr();
 
         // --- Without wrapping: compute 1D spreads directly ---
         if (!wrapping)
         {
             if (azimuth_spread != nullptr)
-                (*azimuth_spread)(n) = calc_angular_spread_1d(az_ptr, pnp, L, quantize_rad);
+                (*azimuth_spread)(n) = (dtype)calc_angular_spread_1d(az_ptr, pnp, L, quantize_rad, def);
 
             if (elevation_spread != nullptr)
-                (*elevation_spread)(n) = calc_angular_spread_1d(el_ptr, pnp, L, quantize_rad);
+                (*elevation_spread)(n) = (dtype)calc_angular_spread_1d(el_ptr, pnp, L, quantize_rad, def);
 
             if (phi_out != nullptr)
                 (*phi_out)[n] = az[n];
@@ -229,41 +279,41 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
         }
 
         // --- Step 1: Closed-form power-weighted mean direction ---
-        dtype mx = (dtype)0, my = (dtype)0, mz = (dtype)0;
+        double mx = 0.0, my = 0.0, mz = 0.0;
         for (arma::uword i = 0; i < L; i++)
         {
-            dtype ce = std::cos(el_ptr[i]);
+            double ce = std::cos(el_ptr[i]);
             mx += pnp[i] * std::cos(az_ptr[i]) * ce;
             my += pnp[i] * std::sin(az_ptr[i]) * ce;
             mz += pnp[i] * std::sin(el_ptr[i]);
         }
 
-        dtype heading = std::atan2(my, mx);
-        dtype elevation = std::atan2(mz, std::sqrt(mx * mx + my * my));
+        double heading = std::atan2(my, mx);
+        double elevation = std::atan2(mz, std::sqrt(mx * mx + my * my));
 
         // --- Step 2: Compound rotation Ry(elevation) * Rz(-heading), moves the mean direction to (1, 0, 0) ---
-        dtype ch = std::cos(heading), sh = std::sin(heading);
-        dtype ct = std::cos(elevation), st = std::sin(elevation);
+        double ch = std::cos(heading), sh = std::sin(heading);
+        double ct = std::cos(elevation), st = std::sin(elevation);
 
-        dtype R00 = ct * ch, R01 = ct * sh, R02 = st;
-        dtype R10 = -sh, R11 = ch, R12 = (dtype)0;
-        dtype R20 = -st * ch, R21 = -st * sh, R22 = ct;
+        double R00 = ct * ch, R01 = ct * sh, R02 = st;
+        double R10 = -sh, R11 = ch, R12 = 0.0;
+        double R20 = -st * ch, R21 = -st * sh, R22 = ct;
 
-        arma::Col<dtype> phi_n(L), theta_n(L);
-        arma::Col<dtype> Cx(L), Cy(L), Cz(L);
-        dtype *phip = phi_n.memptr(), *thp = theta_n.memptr();
-        dtype *cxp = Cx.memptr(), *cyp = Cy.memptr(), *czp = Cz.memptr();
+        arma::vec phi_n(L), theta_n(L);
+        arma::vec Cx(L), Cy(L), Cz(L);
+        double *phip = phi_n.memptr(), *thp = theta_n.memptr();
+        double *cxp = Cx.memptr(), *cyp = Cy.memptr(), *czp = Cz.memptr();
 
         for (arma::uword i = 0; i < L; i++)
         {
-            dtype ce = std::cos(el_ptr[i]);
-            dtype x = std::cos(az_ptr[i]) * ce;
-            dtype y = std::sin(az_ptr[i]) * ce;
-            dtype z = std::sin(el_ptr[i]);
+            double ce = std::cos(el_ptr[i]);
+            double x = std::cos(az_ptr[i]) * ce;
+            double y = std::sin(az_ptr[i]) * ce;
+            double z = std::sin(el_ptr[i]);
 
-            dtype rx = R00 * x + R01 * y + R02 * z;
-            dtype ry = R10 * x + R11 * y + R12 * z;
-            dtype rz = R20 * x + R21 * y + R22 * z;
+            double rx = R00 * x + R01 * y + R02 * z;
+            double ry = R10 * x + R11 * y + R12 * z;
+            double rz = R20 * x + R21 * y + R22 * z;
 
             cxp[i] = rx;
             cyp[i] = ry;
@@ -273,12 +323,12 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
         }
 
         // --- Step 3: Optimal bank angle (analytical) ---
-        dtype bank = (dtype)0;
+        double bank = 0.0;
 
         if (calc_bank_angle && L > 1)
         {
-            dtype m_phi = (dtype)0, m_th = (dtype)0;
-            dtype var_phi = (dtype)0, var_th = (dtype)0, cov_pt = (dtype)0;
+            double m_phi = 0.0, m_th = 0.0;
+            double var_phi = 0.0, var_th = 0.0, cov_pt = 0.0;
             for (arma::uword i = 0; i < L; i++)
             {
                 m_phi += pnp[i] * phip[i];
@@ -286,52 +336,53 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
             }
             for (arma::uword i = 0; i < L; i++)
             {
-                dtype dp = phip[i] - m_phi;
-                dtype dt = thp[i] - m_th;
+                double dp = phip[i] - m_phi;
+                double dt = thp[i] - m_th;
                 var_phi += pnp[i] * dp * dp;
                 var_th += pnp[i] * dt * dt;
                 cov_pt += pnp[i] * dp * dt;
             }
 
-            bank = (dtype)0.5 * std::atan2((dtype)-2.0 * cov_pt, var_phi - var_th);
+            bank = 0.5 * std::atan2(-2.0 * cov_pt, var_phi - var_th);
 
-            if (std::abs(bank) > (dtype)1e-8)
+            if (std::abs(bank) > 1.0e-8)
             {
-                dtype cb = std::cos(bank), sb = std::sin(bank);
+                double cb = std::cos(bank), sb = std::sin(bank);
 
                 for (arma::uword i = 0; i < L; i++)
                 {
-                    dtype ry = cb * cyp[i] - sb * czp[i];
-                    dtype rz = sb * cyp[i] + cb * czp[i];
+                    double ry = cb * cyp[i] - sb * czp[i];
+                    double rz = sb * cyp[i] + cb * czp[i];
                     phip[i] = std::atan2(ry, cxp[i]);
                     thp[i] = std::atan2(rz, std::sqrt(cxp[i] * cxp[i] + ry * ry));
                     cyp[i] = ry;
                     czp[i] = rz;
                 }
 
-                dtype as_test = calc_angular_spread_1d(phip, pnp, L, quantize_rad);
-                dtype es_test = calc_angular_spread_1d(thp, pnp, L, quantize_rad);
+                // The choice of the axis uses "rms" for all definitions
+                double as_test = calc_angular_spread_1d(phip, pnp, L, quantize_rad, 0);
+                double es_test = calc_angular_spread_1d(thp, pnp, L, quantize_rad, 0);
 
                 if (es_test > as_test)
                 {
-                    bank = std::atan2(std::sin(bank + pi_val * (dtype)0.5),
-                                      std::cos(bank + pi_val * (dtype)0.5));
+                    bank = std::atan2(std::sin(bank + arma::datum::pi * 0.5),
+                                      std::cos(bank + arma::datum::pi * 0.5));
 
-                    dtype cb2 = std::cos(bank), sb2 = std::sin(bank);
+                    double cb2 = std::cos(bank), sb2 = std::sin(bank);
 
                     for (arma::uword i = 0; i < L; i++)
                     {
-                        dtype ce = std::cos(el_ptr[i]);
-                        dtype x = std::cos(az_ptr[i]) * ce;
-                        dtype y = std::sin(az_ptr[i]) * ce;
-                        dtype z = std::sin(el_ptr[i]);
+                        double ce = std::cos(el_ptr[i]);
+                        double x = std::cos(az_ptr[i]) * ce;
+                        double y = std::sin(az_ptr[i]) * ce;
+                        double z = std::sin(el_ptr[i]);
 
-                        dtype rx = R00 * x + R01 * y + R02 * z;
-                        dtype ry = R10 * x + R11 * y + R12 * z;
-                        dtype rz = R20 * x + R21 * y + R22 * z;
+                        double rx = R00 * x + R01 * y + R02 * z;
+                        double ry = R10 * x + R11 * y + R12 * z;
+                        double rz = R20 * x + R21 * y + R22 * z;
 
-                        dtype ry2 = cb2 * ry - sb2 * rz;
-                        dtype rz2 = sb2 * ry + cb2 * rz;
+                        double ry2 = cb2 * ry - sb2 * rz;
+                        double rz2 = sb2 * ry + cb2 * rz;
 
                         cxp[i] = rx;
                         cyp[i] = ry2;
@@ -343,26 +394,26 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
             }
         }
 
-        // --- Step 4: Compute RMS angular spreads ---
+        // --- Step 4: Compute angular spreads ---
         if (azimuth_spread != nullptr)
-            (*azimuth_spread)(n) = calc_angular_spread_1d(phip, pnp, L, quantize_rad);
+            (*azimuth_spread)(n) = (dtype)calc_angular_spread_1d(phip, pnp, L, quantize_rad, def);
 
         if (elevation_spread != nullptr)
-            (*elevation_spread)(n) = calc_angular_spread_1d(thp, pnp, L, quantize_rad);
+            (*elevation_spread)(n) = (dtype)calc_angular_spread_1d(thp, pnp, L, quantize_rad, def);
 
         if (orientation != nullptr)
         {
             dtype *op = orientation->colptr(n);
-            op[0] = std::atan2(-std::sin(bank), std::cos(bank)); // Paths rotated by +bank: the antenna frame by -bank
-            op[1] = -elevation; // A positive tilt points down
-            op[2] = std::atan2(std::sin(heading), std::cos(heading));
+            op[0] = (dtype)std::atan2(-std::sin(bank), std::cos(bank)); // Paths rotated by +bank: the antenna frame by -bank
+            op[1] = (dtype)-elevation; // A positive tilt points down
+            op[2] = (dtype)std::atan2(std::sin(heading), std::cos(heading));
         }
 
         if (phi_out != nullptr)
-            (*phi_out)[n] = phi_n;
+            (*phi_out)[n] = arma::conv_to<arma::Col<dtype>>::from(phi_n);
 
         if (theta_out != nullptr)
-            (*theta_out)[n] = theta_n;
+            (*theta_out)[n] = arma::conv_to<arma::Col<dtype>>::from(theta_n);
     }
 }
 
@@ -371,11 +422,11 @@ template void quadriga_lib::calc_angular_spread(
     const std::vector<arma::Col<float>> &,
     arma::Col<float> *, arma::Col<float> *, arma::Mat<float> *,
     std::vector<arma::Col<float>> *, std::vector<arma::Col<float>> *,
-    bool, bool, double);
+    bool, bool, double, const std::string &);
 
 template void quadriga_lib::calc_angular_spread(
     const std::vector<arma::Col<double>> &, const std::vector<arma::Col<double>> &,
     const std::vector<arma::Col<double>> &,
     arma::Col<double> *, arma::Col<double> *, arma::Mat<double> *,
     std::vector<arma::Col<double>> *, std::vector<arma::Col<double>> *,
-    bool, bool, double);
+    bool, bool, double, const std::string &);

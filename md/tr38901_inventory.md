@@ -42,7 +42,6 @@ Not implemented: the link-level CDL and TDL models (7.7, only building blocks), 
 
 Main drifts in implemented features (details in the rows):
 
-- The angular spread of `calc_angular_spread` is not the circular standard deviation of Annex A.1, although its doc calls it the TR definition. It agrees for small spreads only.
 - The RMa ZOD offset uses the SMa form with the actual heights and the hUT < 3.5 m gate. The TR fixes hBS = 35 m and hUT = 1.5 m.
 - The ground permittivity of the ground reflection uses QuaDRiGa's fits. Medium and wet ground differ from TR Table 7.6.8-1.
 - Oxygen absorption omits τ_Δ of eq. 7.6-1 (too little loss in NLOS without absolute TOA) and the in-band variation of eq. 7.6-2.
@@ -61,10 +60,10 @@ Rows per clause (a "Yes" row may still carry a drift; see the comments):
 | 7.5 Fast fading model incl. parameter tables (3.5) | 46 | 44 | 1 | 1 | 0 |
 | 7.6 Additional modelling components (3.6) | 36 | 18 | 3 | 14 | 1 |
 | 7.7 Link-level models (3.7) | 16 | 1 | 8 | 7 | 0 |
-| 7.8 Calibration (3.8) | 14 | 3 | 9 | 2 | 0 |
+| 7.8 Calibration (3.8) | 14 | 4 | 8 | 2 | 0 |
 | 7.9 ISAC (3.9) | 23 | 0 | 8 | 15 | 0 |
 | 8 Map-based hybrid model (4) | 23 | 9 | 5 | 8 | 1 |
-| Annex A (5) | 6 | 1 | 4 | 1 | 0 |
+| Annex A (5) | 6 | 2 | 3 | 1 | 0 |
 
 ## 3. Inventory: clause 7, channel models for 0.5–100 GHz
 
@@ -360,7 +359,7 @@ The [calibration study](../tools/calibration_study/report.md) compares the libra
 | Feature | TR ref | Covered | Function, location | Comment |
 |---|---|---|---|---|
 | Full calibration setup | 7.8.2, Tables 7.8-2, 7.8-2A | Yes | `generate_layout` (`src/generate_layout.cpp:1278`; sector headings `:746`, SMa mechanical tilt `:701`); `get_channels_layout` (`src/layout_pipeline.cpp:1967`); `attach_terminals` rule `rsrp`, `tx_port = 0` (`:2117`); `generate_antenna` | All setup entries are inputs or presets: scenarios incl. SMa, 3 sectors, wrap-around, 3D UT drop and the SMa indoor split; BS configs 1–4 with their port mapping, electrical tilt and Model-2 (`generate_antenna` tuples, 3.3); UT config of Table 7.8-2 (`xpol`, isotropic) and configs B–D (`3GPP-UT`); UT heading uniform, Ω_UT,β the UT `tilt`. Tx power, bandwidth and SCS are the caller's scaling and frequency grid. |
-| Full metric: DS and AS CDFs | Table 7.8-2 | Partial | `calc_delay_spread` (`src/qd_tools_calc_delay_spread.cpp:60`); `calc_angular_spread` (`src/qd_tools_calc_angular_spread.cpp:161`) | **Drift:** the metric asks for the TR 25.996 circular AS; the library uses another definition (see Annex A.1). |
+| Full metric: DS and AS CDFs | Table 7.8-2 | Yes | `calc_delay_spread` (`src/qd_tools_calc_delay_spread.cpp:60`); `calc_angular_spread` (`src/qd_tools_calc_angular_spread.cpp:172`; TR 25.996 `:60`) | The metric asks for the TR 25.996 angular spread, `definition = "25.996"` (`tests/catch2_tests/test_calc_angular_spread.cpp:483`, `:569`). |
 | Full metric: PRB singular values | Table 7.8-2 | Partial | `freq_response` (`src/freq_response.cpp:87`) | H per subcarrier; PRB averaging and eigenvalues are the caller's. |
 | Full comparison with 3GPP results | 7.8.2 | Partial | `tools/calibration_study/report.md` | R1-2506406: all 24 medians of configurations 1 and 2 (UMi, UMa, 6 GHz) are within tolerance and in the range of the sources (section 3.2). In configuration 3B (UMi, UMa and SMa at 7 GHz), all 40 medians are in the range and 34 are within tolerance. The six others are the delay spreads of UMi (−12 %), UMa (−14 %) and SMa 1299 m (−11 %), the UMi coupling gain (+1.7 dB), the SMa 1299 m ASD (−11 %) and the smaller eigenvalue of SMa 1732 m (−1.3 dB) (section 3.3). R1-165975: configurations 1 and 2 in UMi, UMa and InH at 6, 30, 60 and 70 GHz (TR 38.900 v14.0.0). Parameter changes explain some of the differences, others remain (sections 4.1, 5 and 10 and `comparison.md`). Missing: the optional configuration 4 (UMa at 7 and 15 GHz), so 15 GHz was not compared. No automatic test uses these curves. |
 
@@ -381,7 +380,7 @@ The study compares all four halls with R1-1909704 at 3.5 and 28 GHz, using eq. A
 | Feature | TR ref | Covered | Function, location | Comment |
 |---|---|---|---|---|
 | InF setup | 7.8.4, Table 7.8-7 | Yes | `generate_layout` presets `38.901_InF_*` (`src/generate_layout.cpp:1278`; preset table `:640` to `:644`); `los_probability` defaults; conf `DS_VS`, `absTOA_Lmax` | Clutter defaults and hall V/S and L match (`tests/catch2_tests/test_conf_files_v19.cpp:131`, `test_los_probability.cpp:219`). The BS lattice and the UT drop come from the presets. |
-| InF metrics incl. first-path delay | Table 7.8-7 | Partial | `calc_angular_spread`, `calc_delay_spread`, `lsp_generate` `abs_toa` | AS definition drift (A.1). |
+| InF metrics incl. first-path delay | Table 7.8-7 | Partial | `calc_angular_spread`, `calc_delay_spread`, `lsp_generate` `abs_toa` | The metric asks for the spread of A.1, `definition = "38.901"`; the caller computes the coupling loss and the geometry. |
 
 ### 3.9 Channel model(s) for ISAC (7.9)
 
@@ -474,9 +473,9 @@ The deterministic part of clause 8 maps onto the library's ray tracer: `obj_file
 
 | Feature | TR ref | Covered | Function, location | Comment |
 |---|---|---|---|---|
-| Angular spread | A.1, eq. A-1 | Partial | `calc_angular_spread` (`src/qd_tools_calc_angular_spread.cpp:161`; helper `:14`, RMS `:88`) | **Drift:** A.1 (v19.5) is the circular standard deviation √(−2 ln\|Σ P e^{jφ}/Σ P\|). The library computes √(Σ p·wrap(φ − μ)²) around the circular mean, which is neither A-1 nor the TR 25.996 minimum over shifts. All agree for small spreads; two equal paths at 0° and 120° give 60° vs 67.5° with A-1. The API doc (`:105`) and the comment at `:88` call this the TR 38.901 definition (from reading, not measured). |
-| Mean angle | A.2, eq. A-2 | Partial | `calc_angular_spread` (internal mean `:17`; `orientation` output) | A-2 is computed internally but not output; with wrapping on, `orientation` is a 3D mean direction, equal to A-2 only for equal elevations (from reading, not measured). |
-| Cluster angular spread incl. LOS | A.3, eq. A-3 | Partial | `calc_angular_spread` | The caller passes cluster angles plus the LOS path; A.1 drift applies. |
+| Angular spread | A.1, eq. A-1 | Yes | `calc_angular_spread` (`src/qd_tools_calc_angular_spread.cpp:172`; helper `:16`, A-1 `:86`) | `definition = "38.901"`, the circular standard deviation √(−2 ln\|Σ P e^{jφ}/Σ P\|) (`tests/catch2_tests/test_calc_angular_spread.cpp:483`). The default `"rms"` is the RMS deviation from the circular mean, which is in neither TR. For two equal paths at 0° and 120° it gives 60°, and A-1 gives 67.5°. |
+| Mean angle | A.2, eq. A-2 | Partial | `calc_angular_spread` (internal mean `:20`; `orientation` output) | A-2 is computed internally but not output; with wrapping on, `orientation` is a 3D mean direction, equal to A-2 only for equal elevations (from reading, not measured). |
+| Cluster angular spread incl. LOS | A.3, eq. A-3 | Partial | `calc_angular_spread` | The caller passes the cluster angles plus the LOS path, with `definition = "38.901"`. |
 | Cluster mean angle incl. LOS | A.4, eq. A-4 | Partial | as A.2 | |
 | CDL AS scaling factor | A.5, eq. A-5, A-6 | No | – | |
 | Handheld UT antenna positions and orientations | A.6, Tables A.6-1/-2 | Yes | `generate_antenna` type `3GPP-UT` | Positions tested within 1e-12 m, bearings within 0.05° of the tables (computed from the geometry for every device size). |
@@ -517,11 +516,10 @@ Fast fading and additional components:
 
 Link level, calibration, Annex A:
 
-- **Angular spread definition (5):** `calc_angular_spread` on two equal paths at 0° and 120° and on three equal paths at 0°, 170°, −170°, against A-1 and TR 25.996 (hand values: 60° / 67.5° / 60°; ≈104° / ≈86° / ≈85°). The study gives p50 and p95 of the three definitions for the UMa ASA and p50 for the InH ASA (serving links at 6 GHz; report section 8.1). The comparison of ASA and ASD at p5, p50 and p95 for 1000 UMa and UMi NLOS links is still to be run.
+- **Angular spread definition (5):** `calc_angular_spread` agrees with the closed forms of the three definitions (`tests/catch2_tests/test_calc_angular_spread.cpp:483`). The study gives p50 and p95 of the three definitions for the UMa ASA and p50 for the InH ASA (serving links at 6 GHz; report section 8.1). The comparison of ASA and ASD at p5, p50 and p95 for 1000 UMa and UMi NLOS links is still to be run.
 - **Mean angle (5):** with wrapping on, compare the `orientation` heading with A-2 for paths at elevations 0° and 60°.
 - **CDL route (3.7):** CDL-A through `ssf_rays` → `gbsm_single_link_channel` (`rays`); check the normalised DS and the effect of the forced sub-cluster split.
 - **CDL K-factor (3.7):** CDL-D with `kf_ratio`; compare ray powers with eq. 7.7.6-1 (same K, total power kept instead of LOS power, delays not renormalised).
-- **InF calibration (3.8.4):** the study covers the A-1 result at 3.5 and 28 GHz (sections 4.2 and 5.1, with the limits of R1-1909704 as a reference). Still to be compared: the default spread of `calc_angular_spread` at p10, p50 and p90 for the four halls.
 - **Full calibration (3.8.2):** configurations 1, 2 and 3B were compared (study sections 3 and 4.1, TR 25.996 angular spread). Still to be run: the optional configuration 4 (Table 7.8-2A). R1-2506406 has 3 to 5 sources for it at 7 GHz (2 to 4 for the eigenvalues) and one at 15 GHz. The study leaves this configuration out and publishes no curves for it.
 
 Ray tracer and clause 8:

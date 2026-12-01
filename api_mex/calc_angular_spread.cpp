@@ -12,27 +12,32 @@ SECTION!*/
 
 /*!MD
 # CALC_ANGULAR_SPREAD
-Calculate the RMS azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths
+Calculate the azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths
 
-- For one angle, with the path powers $p_l$ normalized to sum 1 over the paths of a CIR (the second-moment definition
-  of 3GPP TR 38.901):
+- For one angle $\phi_l$, with the path powers $p_l$ normalized to sum 1 over the paths of a CIR and all deviations
+  wrapped to $\pm\pi$, `definition` selects the spread:
 
-  $$\sigma = \sqrt{\sum_l p_l \, \Delta_l^2}, \quad \Delta_l = \arg e^{j (\phi_l - \bar\phi)}$$
+  | `definition` | Spread | Source |
+  | ------------ | ------ | ------ |
+  | `'rms'` | $\sqrt{\sum_l p_l \, \Delta_l^2}$, the RMS deviation $\Delta_l = \arg e^{j (\phi_l - \bar\phi)}$ from the circular mean $\bar\phi = \arg \sum_l p_l \, e^{j \phi_l}$ | In neither TR |
+  | `'25.996'` | The smallest RMS deviation from the linear mean, over all common shifts of the wrapped angles | 3GPP TR 25.996, Annex A; used in Table 7.8-2 of TR 38.901 |
+  | `'38.901'` | $\sqrt{-2 \ln R}$ with $R = \lvert \sum_l p_l \, e^{j \phi_l} \rvert$; grows without limit for $R \to 0$ | 3GPP TR 38.901, Annex A.1, eq. A-1; used in Table 7.8-7 |
 
-  with the circular mean $\bar\phi = \arg \sum_l p_l \, e^{j \phi_l}$
+- Elevation and zenith angles have the same spread; non-finite angles or powers are not checked and may give NaN
 - `wrapping = false`: the spreads of the given azimuth and elevation angles; near the poles, the azimuth spread
   overstates the angular spread
 - `wrapping = true`: the paths are first rotated so that their power-weighted mean direction (the mean of the unit
   vectors) lies at azimuth 0 on the equator; `calc_bank_angle` then also rotates them about that direction so that
   the azimuth spread is largest (principal axis of the power-weighted covariance of the rotated angles); `orientation`
-  is the direction of an antenna that sees the paths at the rotated angles `phi` and `theta`
-- `quantize_deg` > 0: the deviations $\Delta_l$ are rounded to multiples of `quantize_deg` and the powers of equal
-  deviations summed, for azimuth and elevation separately
+  is the direction of an antenna that sees the paths at the rotated angles `phi` and `theta`; the rotation does not
+  depend on `definition`, which is applied to the rotated angles
+- `quantize_deg` > 0: the deviations $\Delta_l$ from the circular mean are rounded to multiples of `quantize_deg` and
+  the powers of equal deviations summed, for azimuth and elevation separately; `definition` is applied to the result
 
 ## Usage:
 ```
 [ azimuth_spread, elevation_spread, orientation, phi, theta ] = quadriga_lib.calc_angular_spread( ...
-    az, el, powers, wrapping, calc_bank_angle, quantize_deg );
+    az, el, powers, wrapping, calc_bank_angle, quantize_deg, definition );
 ```
 
 ## Inputs:
@@ -44,10 +49,11 @@ Calculate the RMS azimuth and elevation angular spreads of each CIR, optionally 
 - **`calc_bank_angle`** — Rotate them also about the mean direction, for the largest azimuth
   spread; only with `wrapping`; default: false
 - **`quantize_deg`** — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3; default: 0
+- **`definition`** — Definition of the two spreads: `'rms'`, `'25.996'` or `'38.901'`; default: `'rms'`
 
 ## Outputs:
-- **`azimuth_spread`** — RMS azimuth spread in rad; `[n_cir, 1]`
-- **`elevation_spread`** — RMS elevation spread in rad; `[n_cir, 1]`
+- **`azimuth_spread`** — Azimuth spread in rad; `[n_cir, 1]`
+- **`elevation_spread`** — Elevation spread in rad; `[n_cir, 1]`
 - **`orientation`** — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
   direction (a positive tilt points down), zero without `wrapping`; `[3, n_cir]`
 - **`phi`** — Path azimuths in rad in the frame of that antenna (as [[interpolate_pattern]]
@@ -62,7 +68,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 3 || nrhs > 6)
+    if (nrhs < 3 || nrhs > 7)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 5)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -74,6 +80,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const bool wrapping = (nrhs < 4) ? false : qd_mex_get_scalar<bool>(prhs[3], "wrapping", false);
     const bool calc_bank_angle = (nrhs < 5) ? false : qd_mex_get_scalar<bool>(prhs[4], "calc_bank_angle", false);
     const double quantize_deg = (nrhs < 6) ? 0.0 : qd_mex_get_scalar<double>(prhs[5], "quantize_deg", 0.0);
+    const std::string definition = (nrhs < 7) ? std::string("rms") : qd_mex_get_string(prhs[6], "rms", "definition");
 
     arma::vec azimuth_spread, elevation_spread;
     arma::mat orientation;
@@ -86,7 +93,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     CALL_QD(quadriga_lib::calc_angular_spread<double>(
         az, el, powers, &azimuth_spread, p_es, p_orient, p_phi, p_theta,
-        wrapping, calc_bank_angle, quantize_deg));
+        wrapping, calc_bank_angle, quantize_deg, definition));
 
     plhs[0] = qd_mex_copy2matlab(&azimuth_spread);
     if (nlhs > 1)

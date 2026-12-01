@@ -288,7 +288,8 @@ void quadriga_lib_channel(py::module_ &m)
           py::kw_only(),
           py::arg("wrapping") = false,
           py::arg("calc_bank_angle") = false,
-          py::arg("quantize_deg") = 0.0);
+          py::arg("quantize_deg") = 0.0,
+          py::arg("definition") = "rms");
 
     m.def("calc_delay_spread", &calc_delay_spread,
           py::arg("delays"),
