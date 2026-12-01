@@ -961,7 +961,12 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#ssf_paths) · [MATLAB](
 - Path gain per frequency: the coefficient power; with `kf_ratio` LOS and GR are rescaled against NLOS so that the
   K-factor of the coefficient powers changes by `kf_ratio`, LOS + NLOS keep their sum; times `10^(link_gain_dB / 10)`;
   with `oxygen` times the absorption of TR 38.901 clause 7.6.1 (Table 7.6.1-1 at each frequency) over each path's own
-  length, without the delay offset τ_Δ of eq. (7.6-1) and at the carrier only (no in-band variation of eq. (7.6-2))
+  length, at the carrier only (no in-band variation of eq. (7.6-2))
+- The offset τ_Δ of eq. (7.6-1) is not added: NLOS delays with the absolute time of arrival (`abs_toa` of
+  [ssf_clusters](#ssf_clusters); [generate_rays](network-layouts-and-mobility.md#generate_rays) always passes it, and all shipped v19 NLOS and O2I files define it) already
+  contain it as Δτ. TR 38.901 clause 7.6.3.2 sets τ_Δ = Δτ with clause 7.6.9; its use in clause 7.6.1 is an
+  interpretation. In NLOS, the loss is too low only for `"38.901"` without this delay (no `abs_toa`, or a
+  scenario file without `absTOA_mu`)
 - Validity per moving end, with `b_eff` and `b_med` of [ssf_scatterers](#ssf_scatterers): `"phase"` up to about `sqrt(λ · b_eff / 8)`,
   typically 0.1 to 1 m at the carrier, about 0.15 to 0.35 m at the edges of a 400 MHz band; `"drift"` up to about
   `0.2 · b_med`, typically 1.5 to 12 m, new segment from `0.5 · b_med`; in `"drift"` each path length changes by at most

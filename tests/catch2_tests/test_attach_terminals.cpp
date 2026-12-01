@@ -14,6 +14,8 @@
 //    gain times |entry of the polarization matrix|^2, the mean over the two Rx ports; for directional antennas with
 //    orientations, the per-path coefficients of get_channels_planar for the rays of the link; rays edited to cancel
 //    pairwise in their taps show that the tap power differs
+//  - oxygen loss: TR 38.901 eq. (7.6-1) without an extra tau_Delta, the values of Table 7.6.1-1 as numbers in the cases,
+//    over the LOS distance to the wrap image (large scale) or the length |rx - tx| + c delay of each ray (RSRP)
 //  - serving node: brute-force maximum over the gains, ties to the lowest index
 // Tolerances: 4.4e-12 dB (1e-12 relative of the linear value) where the oracle takes the same arithmetic; the closed
 // forms of the 3GPP element are compared within 0.01 dB for the linear interpolation of the 1 deg pattern grid (largest
@@ -180,6 +182,20 @@ double rsrp_planar(const quadriga_lib::arrayant<double> &ta, const quadriga_lib:
     return 10.0 * std::log10(s / (double)cf.n_rows);
 }
 
+// RSRP oracle for the generic antennas (xpol at both ends, orientation 0) without the link gain, in [dB]: the coefficient
+// of a ray at the Rx port r and Tx port 0 (V) is sqrt(power) times the entry (r, V) of its polarization matrix; sum of the
+// powers over the rays (frequency f), each with the oxygen loss 'alpha' [dB/km] over its length, mean over the Rx ports
+double rsrp_xpol(const quadriga_lib::gbsm_rays &y, arma::uword f, double alpha = 0.0)
+{
+    const arma::mat &M = y.polmat.slice(f);
+    const double d = arma::norm(y.rx_pos - y.tx_pos);
+    double s = 0.0;
+    for (arma::uword r = 0; r < y.n_ray(); ++r)
+        s += y.power(r, f) * (M(0, r) * M(0, r) + M(1, r) * M(1, r) + M(2, r) * M(2, r) + M(3, r) * M(3, r)) *
+             std::pow(10.0, -alpha * (d + c0 * y.delay(r)) / 1e4);
+    return 10.0 * std::log10(0.5 * s);
+}
+
 // Serving node per row of gain_dB: the maximum, ties to the lowest index
 arma::uvec argmax_rows(const arma::mat &g)
 {
@@ -326,9 +342,8 @@ TEST_CASE("attach_terminals - a Tx port with zero weights at all nodes throws, a
 
 TEST_CASE("attach_terminals - RSRP equals the sum of the ray powers and differs from the tap power")
 {
-    // Generic antennas (xpol at both ends, orientation 0): the coefficient of a ray at the Rx port r and Tx port 0 (V) is
-    // sqrt(power · link gain) times the entry (r, V) of its polarization matrix. Outdoor confs at 3.5 and 28 GHz, so that
-    // the ray powers of both frequencies differ (UMa uses 6 GHz below 6 GHz; the O2I confs have no frequency terms).
+    // Generic antennas (xpol at both ends, orientation 0). Outdoor confs at 3.5 and 28 GHz, so that the ray powers of both
+    // frequencies differ (UMa uses 6 GHz below 6 GHz; the O2I confs have no frequency terms).
     // UT1 is NLOS to BS1; its rays are edited so that the rays of each tap cancel in pairs (equal geometry, opposite
     // polarization matrix): the rays still carry their power, the taps do not. Frequency 1 of two
     quadriga_lib::layout L = two_sites(uts().cols(0, 2), {3.5e9, 28.0e9});
@@ -373,15 +388,7 @@ TEST_CASE("attach_terminals - RSRP equals the sum of the ray powers and differs 
             for (arma::uword i = 0; i < 3; ++i)
             {
                 const arma::uword l = link_of(L.links, site_of_node(i), t);
-                const quadriga_lib::gbsm_rays &y = rays[l][qd ? 0 : k];
-                const arma::uword f = qd ? k : 0;
-                double s = 0.0;
-                for (arma::uword r = 0; r < y.n_ray(); ++r)
-                {
-                    const arma::mat &M = y.polmat.slice(f);
-                    s += y.power(r, f) * (M(0, r) * M(0, r) + M(1, r) * M(1, r) + M(2, r) * M(2, r) + M(3, r) * M(3, r));
-                }
-                CHECK(std::abs(g(t, i) - (link_gain(L, l, k) + 10.0 * std::log10(0.5 * s))) < tol12);
+                CHECK(std::abs(g(t, i) - (link_gain(L, l, k) + rsrp_xpol(rays[l][qd ? 0 : k], qd ? k : 0))) < tol12);
             }
         CHECK(qd_layout_same_int(srv, argmax_rows(g)));
         for (arma::uword t = 0; t < 3; ++t)
@@ -483,6 +490,144 @@ TEST_CASE("attach_terminals - the wrap image is the position of the site")
     {
         const arma::uword m = link_of(L.links, site_of_node(i), 0);
         CHECK(std::abs(g(0, i) - rsrp_planar(ta, ra, L.tx.orientation.col(i), L.rx.orientation.col(0), rays[m][0], 0, link_gain(L, m, 0), 0)) < tol12);
+    }
+}
+
+TEST_CASE("attach_terminals - large scale: oxygen absorption over the distance to the wrap image")
+{
+    // Wrap vector (1000, 0): UT1 is 102 m from the image of BS1 and 900 m from BS1 itself; UT2 is in a building, UT4 at the
+    // position of BS2 (no link: -Inf). Generic antennas (LOS gain 1/2). No loss at 3.5 GHz, 15 dB/km at 60 GHz, 14.8 dB/km
+    // at 60.5 GHz (interpolated); off by default at all frequencies
+    quadriga_lib::layout L = two_sites(uts(), {3.5e9, 60.0e9, 60.5e9});
+    L.rx.pos.col(0) = arma::vec{900.0, 20.0, 1.5};
+    L.wrap = arma::mat(arma::vec{1000.0, 0.0});
+    L.rx.indoor = {0, 1, 0, 0};
+    L.rx.d2d_in = {arma::datum::nan, 10.0, arma::datum::nan, arma::datum::nan};
+    const double alpha[3] = {0.0, 15.0, 14.8};
+    for (const char *method : {"38.901", "quadriga"})
+    {
+        quadriga_lib::init_link_states(L, method);
+        REQUIRE(L.links.image[link_of(L.links, 0, 0)] == 1);
+        REQUIRE(L.links.indoor[link_of(L.links, 0, 1)] == 1);
+        for (arma::uword k = 0; k < 3; ++k)
+        {
+            arma::uvec site;
+            arma::mat g, h;
+            quadriga_lib::attach_terminals(L, "large_scale", {}, nullptr, &g, k);
+            const arma::uvec srv = quadriga_lib::attach_terminals(L, "large_scale", {}, &site, &h, k, 0, true);
+            for (arma::uword t = 0; t < 4; ++t)
+                for (arma::uword i = 0; i < 3; ++i)
+                {
+                    const arma::uword l = link_of(L.links, site_of_node(i), t);
+                    if (l == L.links.n_link())
+                    {
+                        CHECK(g(t, i) == -arma::datum::inf);
+                        CHECK(h(t, i) == -arma::datum::inf);
+                        continue;
+                    }
+                    CHECK(std::abs(g(t, i) - (link_gain(L, l, k) + 10.0 * std::log10(0.5))) < tol12);
+                    const arma::vec v = L.rx.pos.col(t) - site_pos(L, l);
+                    CHECK(std::abs(h(t, i) - g(t, i) + alpha[k] * arma::norm(v) / 1000.0) < 1e-10);
+                }
+            CHECK(qd_layout_same_int(srv, argmax_rows(h)));
+            for (arma::uword t = 0; t < 4; ++t)
+                CHECK(site(t) == site_of_node(srv(t)));
+        }
+    }
+}
+
+TEST_CASE("attach_terminals - RSRP: oxygen absorption over the length of each ray")
+{
+    // Generic antennas; UT2 sees the image of BS1 (wrap vector (1000, 0)); NLOS and LOS links; 15 dB/km at 60 GHz and
+    // 12.4 dB/km at 62.5 GHz (interpolated), both evaluated; off by default
+    quadriga_lib::layout L = two_sites(uts().cols(0, 2), {60.0e9, 62.5e9});
+    L.rx.pos.col(1) = arma::vec{900.0, 20.0, 1.5};
+    L.wrap = arma::mat(arma::vec{1000.0, 0.0});
+    L.rx.scenario = {"UMa_NLOS", "UMa_LOS", "UMa_NLOS"};
+    const double alpha[2] = {15.0, 12.4};
+    for (const char *method : {"38.901", "quadriga"})
+    {
+        const bool qd = std::string(method) == "quadriga";
+        quadriga_lib::init_link_states(L, method);
+        REQUIRE(L.links.image[link_of(L.links, 0, 1)] == 1);
+        const auto rays = quadriga_lib::generate_rays(L);
+        for (arma::uword k = 0; k < 2; ++k)
+        {
+            arma::uvec site;
+            arma::mat g, h;
+            quadriga_lib::attach_terminals(L, "rsrp", rays, nullptr, &g, k);
+            const arma::uvec srv = quadriga_lib::attach_terminals(L, "rsrp", rays, &site, &h, k, 0, true);
+            for (arma::uword t = 0; t < 3; ++t)
+                for (arma::uword i = 0; i < 3; ++i)
+                {
+                    const arma::uword l = link_of(L.links, site_of_node(i), t), f = qd ? k : 0;
+                    const quadriga_lib::gbsm_rays &y = rays[l][qd ? 0 : k];
+                    CHECK(std::abs(g(t, i) - (link_gain(L, l, k) + rsrp_xpol(y, f))) < tol12);
+                    CHECK(std::abs(h(t, i) - (link_gain(L, l, k) + rsrp_xpol(y, f, alpha[k]))) < tol12);
+                    // NLOS: the rays are longer than the LOS distance
+                    const double los = alpha[k] * arma::norm(y.rx_pos - y.tx_pos) / 1000.0;
+                    if (t != 1)
+                        CHECK(g(t, i) - h(t, i) > los + 1e-3);
+                }
+            CHECK(qd_layout_same_int(srv, argmax_rows(h)));
+            for (arma::uword t = 0; t < 3; ++t)
+                CHECK(site(t) == site_of_node(srv(t)));
+        }
+    }
+
+    // A Tx node whose port has zero weights keeps -Inf, with both rules
+    auto off = quadriga_lib::generate_antenna<double>("omni");
+    off.port_weights.zeros(1, 1);
+    quadriga_lib::set_antenna(L, off, false, {0});
+    quadriga_lib::init_link_states(L);
+    const auto rays = quadriga_lib::generate_rays(L);
+    for (const char *rule : {"large_scale", "rsrp"})
+    {
+        arma::mat h;
+        quadriga_lib::attach_terminals(L, rule, rays, nullptr, &h, 0, 0, true);
+        CHECK(arma::all(h.col(0) == -arma::datum::inf));
+        CHECK(h.tail_cols(2).is_finite());
+    }
+}
+
+TEST_CASE("attach_terminals - the oxygen loss can change the serving node")
+{
+    // UT1 is about 100 m from BS1 and 400 m from BS2, with LOS to both and omni antennas, at 60 GHz (15 dB/km): the loss
+    // to BS2 is about 4.5 dB higher. Without the loss, BS2 leads by 1 dB (set by its port weight or by the ray powers of
+    // its link); with it, BS1 leads by about 3.5 dB
+    quadriga_lib::layout L = two_sites(arma::mat(arma::vec{100.0, 0.0, 1.5}), {60.0e9});
+    L.rx.scenario = {"UMa_LOS"};
+    const auto omni = quadriga_lib::generate_antenna<double>("omni");
+    quadriga_lib::set_antenna(L, omni);
+    quadriga_lib::set_antenna(L, omni, true);
+    quadriga_lib::init_link_states(L);
+    const double d1 = std::hypot(100.0, 23.5), d2 = std::hypot(400.0, 23.5);
+    for (const std::string rule : {"large_scale", "rsrp"})
+    {
+        quadriga_lib::layout M = L;
+        auto rays = quadriga_lib::generate_rays(M);
+        arma::uvec site;
+        arma::mat g;
+        quadriga_lib::attach_terminals(M, rule, rays, nullptr, &g);
+        const double lead = std::pow(10.0, 0.1 * (g(0, 0) - g(0, 2) + 1.0)); // of BS2, linear
+        if (rule == "rsrp")
+            rays[link_of(M.links, 1, 0)][0].power *= lead;
+        else
+        {
+            auto a = omni;
+            a.port_weights.ones(1, 1);
+            a.port_weights *= std::sqrt(lead);
+            quadriga_lib::set_antenna(M, a, false, {2});
+        }
+        CHECK(quadriga_lib::attach_terminals(M, rule, rays, &site, &g)(0) == 2);
+        CHECK(site(0) == 1);
+        CHECK(std::abs(g(0, 2) - g(0, 0) - 1.0) < 1e-10);
+        CHECK(quadriga_lib::attach_terminals(M, rule, rays, &site, &g, 0, 0, true)(0) == 0);
+        CHECK(site(0) == 0);
+        if (rule == "rsrp")
+            CHECK(g(0, 0) - g(0, 2) > 3.0);
+        else
+            CHECK(std::abs(g(0, 0) - g(0, 2) - (0.015 * (d2 - d1) - 1.0)) < 1e-10);
     }
 }
 

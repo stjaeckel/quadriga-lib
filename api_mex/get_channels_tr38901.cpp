@@ -25,7 +25,7 @@ Generate the channels of a TR 38.901 scenario in one call
 ```
 [ chan, gain_dB, layout, index ] = quadriga_lib.get_channels_tr38901( bs_array, ut_array, scenario, ...
     center_freq, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, los, output, attach, links, ...
-    link_gain, uplink, o2i_low, config_dirs );
+    link_gain, uplink, oxygen, o2i_low, config_dirs );
 ```
 
 ## Inputs:
@@ -68,6 +68,9 @@ Simulation settings:
 - **`link_gain`** — false: without path loss, building loss and shadow fading, so that the power is that of the
   antennas and the small-scale fading; `gain_dB` and the serving sector still include them; default: true
 - **`uplink`** — true: the uplink, with the UT as Tx (Notes); default: false
+- **`oxygen`** — true: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving
+  sector (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays with
+  `link_gain` = false; default: false
 - **`o2i_low`** — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   NaN = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF; default: NaN
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: `{}`
@@ -81,7 +84,8 @@ Simulation settings:
     the serving sector is the one with the highest gain, often not the cell of the drop. The name says it too, e.g.
     `'BS5:0_UT11'` = site BS5, sector 0, UT 11
   - Coefficients and delays `[n_ut_port, n_bs_port, n_tap, n_snap]` (downlink; `uplink` swaps the first two)
-- **`gain_dB`** — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR; `[n_ut_total, n_bs_node]`
+- **`gain_dB`** — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
+  [[attach_terminals]]); `[n_ut_total, n_bs_node]`
 - **`layout`** — The simulated layout: BS and UT positions, link states, pairing; fields in [[layout_csv_read]]
 - **`index`** — BS sector (node), UT and frequency of each channel, 1-based; uint64; `[3, n_channel]`
 
@@ -135,7 +139,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 3 || nrhs > 21)
+    if (nrhs < 3 || nrhs > 22)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 4)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -159,15 +163,16 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string links = (nrhs < 17) ? std::string("serving") : qd_mex_get_string(prhs[16], "serving", "links");
     const bool link_gain = (nrhs < 18) ? true : qd_mex_get_scalar<bool>(prhs[17], "link_gain", true);
     const bool uplink = (nrhs < 19) ? false : qd_mex_get_scalar<bool>(prhs[18], "uplink", false);
-    const double o2i_low = (nrhs < 20) ? NAN : qd_mex_get_scalar<double>(prhs[19], "o2i_low", NAN);
-    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 21) ? nullptr : prhs[20]);
+    const bool oxygen = (nrhs < 20) ? false : qd_mex_get_scalar<bool>(prhs[19], "oxygen", false);
+    const double o2i_low = (nrhs < 21) ? NAN : qd_mex_get_scalar<double>(prhs[20], "o2i_low", NAN);
+    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 22) ? nullptr : prhs[21]);
 
     std::vector<quadriga_lib::channel<double>> chan;
     arma::mat gain_dB;
     quadriga_lib::layout layout;
     arma::umat index;
     CALL_QD(chan = quadriga_lib::get_channels_tr38901(bs_array, ut_array, scenario, center_freq, n_ut, seed, spacing, grid, area, bs, ut,
-                                                      indoor, time_grid, los, output, attach, links, link_gain, uplink, o2i_low, config_dirs,
+                                                      indoor, time_grid, los, output, attach, links, link_gain, uplink, oxygen, o2i_low, config_dirs,
                                                       (nlhs > 1) ? &gain_dB : nullptr, (nlhs > 2) ? &layout : nullptr,
                                                       (nlhs > 3) ? &index : nullptr));
 

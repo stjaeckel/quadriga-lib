@@ -3423,6 +3423,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     const std::string &links = "serving",
     bool link_gain = true,
     bool uplink = false,
+    bool oxygen = false,
     double o2i_low = NAN,
     const std::vector<std::string> &config_dirs = {},
     arma::mat *gain_dB = nullptr,
@@ -3470,12 +3471,16 @@ Simulation settings:
 - **`link_gain`** *(optional)* — false: without path loss, building loss and shadow fading, so that the power is that of the
   antennas and the small-scale fading; `gain_dB` and the serving sector still include them
 - **`uplink`** *(optional)* — true: the uplink, with the UT as Tx (Notes)
+- **`oxygen`** *(optional)* — true: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving
+  sector (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays with
+  `link_gain` = false
 - **`o2i_low`** *(optional)* — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   NAN = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF
 - **`config_dirs`** *(optional)* — Folders with own scenario files (`.conf`), searched before the shipped ones
 
 ### Outputs:
-- **`gain_dB`** *(optional)* — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR; `[n_ut_total, n_bs_node]`
+- **`gain_dB`** *(optional)* — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
+  [attach_terminals](#attach_terminals)); `[n_ut_total, n_bs_node]`
 - **`layout_out`** *(optional)* — The simulated layout: BS and UT positions, link states, pairing; see [layout](#layout)
 - **`index`** *(optional)* — BS sector (node), UT and frequency of each channel, 0-based; `[3, n_channel]`
 
@@ -4654,7 +4659,12 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#ssf_paths) · [Python](quadriga_lib_ap
 - Path gain per frequency: the coefficient power; with `kf_ratio` LOS and GR are rescaled against NLOS so that the
   K-factor of the coefficient powers changes by `kf_ratio`, LOS + NLOS keep their sum; times `10^(link_gain_dB / 10)`;
   with `oxygen` times the absorption of TR 38.901 clause 7.6.1 (Table 7.6.1-1 at each frequency) over each path's own
-  length, without the delay offset τ_Δ of eq. (7.6-1) and at the carrier only (no in-band variation of eq. (7.6-2))
+  length, at the carrier only (no in-band variation of eq. (7.6-2))
+- The offset τ_Δ of eq. (7.6-1) is not added: NLOS delays with the absolute time of arrival (`abs_toa` of
+  [ssf_clusters](#ssf_clusters); [generate_rays](#generate_rays) always passes it, and all shipped v19 NLOS and O2I files define it) already
+  contain it as Δτ. TR 38.901 clause 7.6.3.2 sets τ_Δ = Δτ with clause 7.6.9; its use in clause 7.6.1 is an
+  interpretation. In NLOS, the loss is too low only for `"38.901"` without this delay (no `abs_toa`, or a
+  scenario file without `absTOA_mu`)
 - Validity per moving end, with `b_eff` and `b_med` of [gbsm_rays](#gbsm_rays): `"phase"` up to about `sqrt(λ · b_eff / 8)`,
   typically 0.1 to 1 m at the carrier, about 0.15 to 0.35 m at the edges of a 400 MHz band; `"drift"` up to about
   `0.2 · b_med`, typically 1.5 to 12 m, new segment from `0.5 · b_med`; in `"drift"` each path length changes by at most
@@ -5574,7 +5584,8 @@ arma::uvec quadriga_lib::attach_terminals(
     arma::uvec *site = nullptr,
     arma::mat *gain_dB = nullptr,
     arma::uword i_freq = 0,
-    arma::uword tx_port = 0);
+    arma::uword tx_port = 0,
+    bool oxygen = false);
 ```
 
 ### Inputs:
@@ -5583,6 +5594,7 @@ arma::uvec quadriga_lib::attach_terminals(
 - **`rays`** *(optional)* — `"rsrp"`: rays of all links from [generate_rays](#generate_rays), possibly edited; `[n_link][1 or n_freq]`
 - **`i_freq`** *(optional)* — Frequency index, 0-based
 - **`tx_port`** *(optional)* — Port of the Tx antennas, 0-based
+- **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
 
 ### Outputs:
 - **`site`** *(optional)* — Serving site per terminal, 0-based; `[n_rx_terminal]`
@@ -5610,12 +5622,23 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
   gives it; no rays
 - **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
   [gbsm_single_link_channel](#gbsm_single_link_channel) (`output = "rays"`, mobility `"phase"`), link gain included, transmit power 1
+- **Oxygen** (`oxygen`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `"rsrp"`
+  attenuates each ray over its path length, as the channel functions do; rays that are already attenuated get the loss
+  twice. `"large_scale"` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
+  TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
+  Set `oxygen` the same in the channel functions
 - **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `tx_port` only (default: the first polarization, sub-array
   and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below
   one co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam)
   has the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call throws
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 0
+- **SIR and SINR** of a terminal with one Rx node (metric 2 of TR 38.901 Tables 7.8-1 and 7.8-2; with several Rx
+  nodes, `gain_dB` holds the best one for each Tx node): with $g_n = 10^{0.1 G_n}$ for the values $G_n$ of the terminal
+  in `gain_dB` (-Inf gives $g_n = 0$), its serving node $s$ and all nodes transmitting with power $P$ on
+  `tx_port`, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise
+  power $N$ in dBm is -174 + 10 log10(bandwidth in Hz) + noise figure in dB; $P$ and $N$ are linear in the same unit.
+  Without links, the SIR is NaN. For unequal powers, use $P_n g_n$ for $g_n$, also to choose $s$, and $N$ for $N/P$
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site,
   while `tx_node` of the channel functions selects the serving sector; given together, the pairs of a terminal must
   include the site of its Tx node. For multi-connectivity, `layout.pairing` may list several sites per terminal, e.g.
@@ -6150,7 +6173,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
     arma::sword seed = -1,
     const std::vector<std::string> &config_dirs = {},
     bool link_gain = true,
-    const arma::uvec &tx_node = arma::uvec());
+    const arma::uvec &tx_node = arma::uvec(),
+    bool oxygen = false);
 ```
 
 ### Inputs:
@@ -6168,6 +6192,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
 - **`link_gain`** *(optional)* — false: without the link gain, as in [get_channels_from_rays](#get_channels_from_rays)
 - **`tx_node`** *(optional)* — Tx node of each Rx terminal, 0-based, e.g. from [attach_terminals](#attach_terminals); omitted = all Tx
   nodes; `[n_rx_terminal]`
+- **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays
+  with `link_gain` = false
 
 ### Output:
 - **`index`** *(optional)* — Tx node, Rx node and frequency index of each channel, 0-based; `[3, n_channel]`

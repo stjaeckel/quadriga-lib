@@ -131,6 +131,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("config_dirs") = py::none(),
           py::arg("link_gain") = true,
           py::arg("tx_node") = py::none(),
+          py::arg("oxygen") = false,
           py::arg("stack") = false,
           py::arg("strict") = py::none());
 
@@ -176,6 +177,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("rays") = py::none(),
           py::arg("i_freq") = 0,
           py::arg("tx_port") = 0,
+          py::arg("oxygen") = false,
           py::arg("strict") = py::none());
 
     m.def("export_rays_qrt", &export_rays_qrt,

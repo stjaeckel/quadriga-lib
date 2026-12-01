@@ -23,7 +23,7 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
 
 ## Usage:
 ```
-[ node, site, gain_dB ] = quadriga_lib.attach_terminals( layout, rule, rays, i_freq, tx_port );
+[ node, site, gain_dB ] = quadriga_lib.attach_terminals( layout, rule, rays, i_freq, tx_port, oxygen );
 ```
 
 ## Inputs:
@@ -34,6 +34,8 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
   of `1xN` struct arrays, `N = 1` or `n_freq`; default: `{}`
 - **`i_freq`** — Frequency index into `layout.center_freq`, 1-based; default: 1
 - **`tx_port`** — Port of the Tx antennas, 1-based; default: 1
+- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes); default:
+  false
 
 ## Outputs:
 - **`node`** — Serving Tx node per terminal, 1-based; uint64; `[n_rx_terminal, 1]`
@@ -56,12 +58,23 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
   gives it; no rays
 - **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of `abs(h)^2` over the rays of [[gbsm_single_link_channel]]
   (`output = 'rays'`, mobility `'phase'`), link gain included, transmit power 1
+- **Oxygen** (`oxygen`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `'rsrp'`
+  attenuates each ray over its path length, as the channel functions do; rays that are already attenuated get the loss
+  twice. `'large_scale'` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
+  TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
+  Set `oxygen` the same in the channel functions
 - **Ports**: both rules take `abs(h)^2` of Tx port `tx_port` only (default: the first polarization, sub-array and
   beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below one
   co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam) has
   the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call raises an error
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 1
+- **SIR and SINR** of a terminal with one Rx node (metric 2 of TR 38.901 Tables 7.8-1 and 7.8-2; with several Rx
+  nodes, `gain_dB` holds the best one for each Tx node): with $g_n = 10^{0.1 G_n}$ for the values $G_n$ of the terminal
+  in `gain_dB` (-Inf gives $g_n = 0$), its serving node $s$ and all nodes transmitting with power $P$ on
+  `tx_port`, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise
+  power $N$ in dBm is -174 + 10 log10(bandwidth in Hz) + noise figure in dB; $P$ and $N$ are linear in the same unit.
+  Without links, the SIR is NaN. For unequal powers, use $P_n g_n$ for $g_n$, also to choose $s$, and $N$ for $N/P$
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site,
   while `tx_node` of the channel functions selects the serving sector; given together, the pairs of a terminal must
   include the site of its Tx node. For multi-connectivity, `layout.pairing` may list several sites per terminal, e.g.
@@ -75,7 +88,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 1 || nrhs > 5)
+    if (nrhs < 1 || nrhs > 6)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 3)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -85,12 +98,13 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const auto rays = (nrhs < 3 || mxIsEmpty(prhs[2])) ? std::vector<std::vector<quadriga_lib::gbsm_rays>>() : qd_mex_cell2rays(prhs[2], "rays");
     const arma::uword i_freq = (nrhs < 4) ? 0 : qd_mex_get_index(prhs[3], "i_freq");     // 1-based -> 0-based
     const arma::uword tx_port = (nrhs < 5) ? 0 : qd_mex_get_index(prhs[4], "tx_port");   // 1-based -> 0-based
+    const bool oxygen = (nrhs < 6) ? false : qd_mex_get_scalar<bool>(prhs[5], "oxygen", false);
 
     arma::uvec node, site;
     arma::mat gain_dB;
     arma::uvec *p_site = (nlhs > 1) ? &site : nullptr;
     arma::mat *p_gain_dB = (nlhs > 2) ? &gain_dB : nullptr;
-    CALL_QD(node = quadriga_lib::attach_terminals(layout, rule, rays, p_site, p_gain_dB, i_freq, tx_port));
+    CALL_QD(node = quadriga_lib::attach_terminals(layout, rule, rays, p_site, p_gain_dB, i_freq, tx_port, oxygen));
 
     node += 1; // 0-based -> 1-based
     plhs[0] = qd_mex_copy2matlab(&node);

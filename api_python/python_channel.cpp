@@ -161,6 +161,7 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("links") = "serving",
           py::arg("link_gain") = true,
           py::arg("uplink") = false,
+          py::arg("oxygen") = false,
           py::arg("o2i_low") = NAN,
           py::arg("config_dirs") = py::none(),
           py::arg("stack") = false,

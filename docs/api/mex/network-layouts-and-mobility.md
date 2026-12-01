@@ -104,7 +104,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#attach_terminals) · [Pyth
 
 ### Usage:
 ```matlab
-[ node, site, gain_dB ] = quadriga_lib.attach_terminals( layout, rule, rays, i_freq, tx_port );
+[ node, site, gain_dB ] = quadriga_lib.attach_terminals( layout, rule, rays, i_freq, tx_port, oxygen );
 ```
 
 ### Inputs:
@@ -115,6 +115,8 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#attach_terminals) · [Pyth
   of `1xN` struct arrays, `N = 1` or `n_freq`; default: `{}`
 - **`i_freq`** — Frequency index into `layout.center_freq`, 1-based; default: 1
 - **`tx_port`** — Port of the Tx antennas, 1-based; default: 1
+- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes); default:
+  false
 
 ### Outputs:
 - **`node`** — Serving Tx node per terminal, 1-based; uint64; `[n_rx_terminal, 1]`
@@ -137,12 +139,23 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
   gives it; no rays
 - **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of `abs(h)^2` over the rays of [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel)
   (`output = 'rays'`, mobility `'phase'`), link gain included, transmit power 1
+- **Oxygen** (`oxygen`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `'rsrp'`
+  attenuates each ray over its path length, as the channel functions do; rays that are already attenuated get the loss
+  twice. `'large_scale'` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
+  TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
+  Set `oxygen` the same in the channel functions
 - **Ports**: both rules take `abs(h)^2` of Tx port `tx_port` only (default: the first polarization, sub-array and
   beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below one
   co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam) has
   the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call raises an error
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 1
+- **SIR and SINR** of a terminal with one Rx node (metric 2 of TR 38.901 Tables 7.8-1 and 7.8-2; with several Rx
+  nodes, `gain_dB` holds the best one for each Tx node): with $g_n = 10^{0.1 G_n}$ for the values $G_n$ of the terminal
+  in `gain_dB` (-Inf gives $g_n = 0$), its serving node $s$ and all nodes transmitting with power $P$ on
+  `tx_port`, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise
+  power $N$ in dBm is -174 + 10 log10(bandwidth in Hz) + noise figure in dB; $P$ and $N$ are linear in the same unit.
+  Without links, the SIR is NaN. For unequal powers, use $P_n g_n$ for $g_n$, also to choose $s$, and $N$ for $N/P$
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site,
   while `tx_node` of the channel functions selects the serving sector; given together, the pairs of a terminal must
   include the site of its Tx node. For multi-connectivity, `layout.pairing` may list several sites per terminal, e.g.
@@ -663,7 +676,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#get_channels_layout) · [P
 ### Usage:
 ```matlab
 [ channels, index ] = quadriga_lib.get_channels_layout( layout, times, output, method, mobility, ...
-    overlap, seed, config_dirs, link_gain, tx_node );
+    overlap, seed, config_dirs, link_gain, tx_node, oxygen );
 ```
 
 ### Inputs:
@@ -682,6 +695,8 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#get_channels_layout) · [P
 - **`link_gain`** — false: without the link gain, as in [get_channels_from_rays](#get_channels_from_rays); default: true
 - **`tx_node`** — Tx node of each Rx terminal, 1-based, e.g. from [attach_terminals](#attach_terminals); `[]` = all Tx nodes; default:
   `[]`; `[n_rx_terminal]`
+- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays with
+  `link_gain` = false; default: false
 
 ### Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; struct array, fields in

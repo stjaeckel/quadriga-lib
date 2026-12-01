@@ -623,6 +623,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     const std::string &links = "serving",
     bool link_gain = true,
     bool uplink = false,
+    bool oxygen = false,
     double o2i_low = NAN,
     const std::vector<std::string> &config_dirs = {},
     arma::mat *gain_dB = nullptr,
@@ -670,12 +671,16 @@ Simulation settings:
 - **`link_gain`** *(optional)* — false: without path loss, building loss and shadow fading, so that the power is that of the
   antennas and the small-scale fading; `gain_dB` and the serving sector still include them
 - **`uplink`** *(optional)* — true: the uplink, with the UT as Tx (Notes)
+- **`oxygen`** *(optional)* — true: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving
+  sector (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays with
+  `link_gain` = false
 - **`o2i_low`** *(optional)* — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   NAN = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF
 - **`config_dirs`** *(optional)* — Folders with own scenario files (`.conf`), searched before the shipped ones
 
 ### Outputs:
-- **`gain_dB`** *(optional)* — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR; `[n_ut_total, n_bs_node]`
+- **`gain_dB`** *(optional)* — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
+  [attach_terminals](network-layouts-and-mobility.md#attach_terminals)); `[n_ut_total, n_bs_node]`
 - **`layout_out`** *(optional)* — The simulated layout: BS and UT positions, link states, pairing; see [layout](network-layouts-and-mobility.md#layout)
 - **`index`** *(optional)* — BS sector (node), UT and frequency of each channel, 0-based; `[3, n_channel]`
 

@@ -4,6 +4,7 @@
 
 #include "quadriga_layout.hpp"
 #include "qd_helpers_channel.hpp"
+#include "qd_helpers_gbsm.hpp"
 #include "qd_helpers_layout.hpp"
 #include "qd_helpers_shared.hpp"
 #include "quadriga_sos.hpp"
@@ -2004,7 +2005,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
     arma::sword seed = -1,
     const std::vector<std::string> &config_dirs = {},
     bool link_gain = true,
-    const arma::uvec &tx_node = arma::uvec());
+    const arma::uvec &tx_node = arma::uvec(),
+    bool oxygen = false);
 ```
 
 ## Inputs:
@@ -2022,6 +2024,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
 - **`link_gain`** *(optional)* — false: without the link gain, as in [[get_channels_from_rays]]
 - **`tx_node`** *(optional)* — Tx node of each Rx terminal, 0-based, e.g. from [[attach_terminals]]; omitted = all Tx
   nodes; `[n_rx_terminal]`
+- **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays
+  with `link_gain` = false
 
 ## Output:
 - **`index`** *(optional)* — Tx node, Rx node and frequency index of each channel, 0-based; `[3, n_channel]`
@@ -2053,7 +2057,7 @@ MD!*/
 std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(const layout &layout, const double_list &times_in, const std::string &output,
                                                                              const std::string &method, arma::umat *index, const std::string &mobility,
                                                                              double overlap, arma::sword seed, const std::vector<std::string> &config_dirs,
-                                                                             bool link_gain, const arma::uvec &tx_node)
+                                                                             bool link_gain, const arma::uvec &tx_node, bool oxygen)
 {
     const arma::vec &times = times_in.vec();
     qd_check_channel_args(output, mobility, overlap);
@@ -2122,7 +2126,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(con
             for (arma::uword &j : bi.back().j)
                 j -= (arma::uword)a;
         }
-        auto ch = qd_channels(P, P.rays(sel, scatterers), sel, bi, times, output, mobility, false, false, overlap, link_gain);
+        auto ch = qd_channels(P, P.rays(sel, scatterers), sel, bi, times, output, mobility, oxygen, false, overlap, link_gain);
         for (arma::uword k = 0; k < P.n_freq; ++k)
             for (size_t q = 0; q < bi.size(); ++q)
                 out[k * n_item + of_batch[b][q]] = std::move(ch[k * bi.size() + q]);
@@ -2151,7 +2155,8 @@ arma::uvec quadriga_lib::attach_terminals(
     arma::uvec *site = nullptr,
     arma::mat *gain_dB = nullptr,
     arma::uword i_freq = 0,
-    arma::uword tx_port = 0);
+    arma::uword tx_port = 0,
+    bool oxygen = false);
 ```
 
 ## Inputs:
@@ -2160,6 +2165,7 @@ arma::uvec quadriga_lib::attach_terminals(
 - **`rays`** *(optional)* — `"rsrp"`: rays of all links from [[generate_rays]], possibly edited; `[n_link][1 or n_freq]`
 - **`i_freq`** *(optional)* — Frequency index, 0-based
 - **`tx_port`** *(optional)* — Port of the Tx antennas, 0-based
+- **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
 
 ## Outputs:
 - **`site`** *(optional)* — Serving site per terminal, 0-based; `[n_rx_terminal]`
@@ -2187,12 +2193,23 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
   gives it; no rays
 - **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
   [[gbsm_single_link_channel]] (`output = "rays"`, mobility `"phase"`), link gain included, transmit power 1
+- **Oxygen** (`oxygen`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `"rsrp"`
+  attenuates each ray over its path length, as the channel functions do; rays that are already attenuated get the loss
+  twice. `"large_scale"` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
+  TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
+  Set `oxygen` the same in the channel functions
 - **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `tx_port` only (default: the first polarization, sub-array
   and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below
   one co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam)
   has the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call throws
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 0
+- **SIR and SINR** of a terminal with one Rx node (metric 2 of TR 38.901 Tables 7.8-1 and 7.8-2; with several Rx
+  nodes, `gain_dB` holds the best one for each Tx node): with $g_n = 10^{0.1 G_n}$ for the values $G_n$ of the terminal
+  in `gain_dB` (-Inf gives $g_n = 0$), its serving node $s$ and all nodes transmitting with power $P$ on
+  `tx_port`, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise
+  power $N$ in dBm is -174 + 10 log10(bandwidth in Hz) + noise figure in dB; $P$ and $N$ are linear in the same unit.
+  Without links, the SIR is NaN. For unequal powers, use $P_n g_n$ for $g_n$, also to choose $s$, and $N$ for $N/P$
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site,
   while `tx_node` of the channel functions selects the serving sector; given together, the pairs of a terminal must
   include the site of its Tx node. For multi-connectivity, `layout.pairing` may list several sites per terminal, e.g.
@@ -2205,7 +2222,7 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
 MD!*/
 
 arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::string &rule, const std::vector<std::vector<gbsm_rays>> &rays,
-                                          arma::uvec *site, arma::mat *gain_dB, arma::uword i_freq, arma::uword tx_port)
+                                          arma::uvec *site, arma::mat *gain_dB, arma::uword i_freq, arma::uword tx_port, bool oxygen)
 {
     const bool rsrp = rule == "rsrp";
     if (!rsrp && rule != "large_scale")
@@ -2281,7 +2298,9 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
                       lg[l] = g(0, i_freq);
                   });
 
-    // Value of each pair of a Tx node and an Rx node with a link, [n_rx, n_tx]
+    // Value of each pair of a Tx node and an Rx node with a link, [n_rx, n_tx]; oxygen absorption over the LOS distance
+    // (large scale) or over the length of each ray (RSRP)
+    const double alpha = oxygen ? qd_gbsm_oxygen(layout.center_freq[i_freq]) : 0.0; // [dB/km]
     arma::mat V(n_rx, n_tx);
     const size_t n_pair = (size_t)(n_rx * n_tx);
     qd_batch_loop(n_pair, n_pair >= (rsrp ? qd_par_attach_rsrp : qd_par_attach_ls), nullptr, [&](size_t c)
@@ -2297,14 +2316,15 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
                       qd_named("Channel '" + qd_node_name(layout.tx, i) + "_" + qd_node_name(layout.rx, r) + "': ", [&]
                                {
                                    if (!rsrp)
-                                       V(r, i) = lg[l] + 10.0 * std::log10(qd_los_gain(*atx[i], *arx[r], T, otx.col(i), R, orx.col(r), layout.center_freq[i_freq], tx_port));
+                                       V(r, i) = lg[l] + 10.0 * std::log10(qd_los_gain(*atx[i], *arx[r], T, otx.col(i), R, orx.col(r), layout.center_freq[i_freq], tx_port)) -
+                                                 alpha * qd_gbsm_dist(T.memptr(), R.memptr()) / 1000.0;
                                    else
                                    {
                                        const auto &y = rays[l];
                                        const bool per_freq = y.size() == n_freq; // as in stage 3
                                        const gbsm_rays &ray = per_freq ? y[i_freq] : y[0];
                                        const channel<double> ch = gbsm_single_link_channel(*atx[i], *arx[r], ray, lg[l], "phase", "rays",
-                                                                                           per_freq ? 0 : i_freq, T, R, otx.col(i), orx.col(r));
+                                                                                           per_freq ? 0 : i_freq, T, R, otx.col(i), orx.col(r), {}, oxygen);
                                        V(r, i) = 10.0 * std::log10(qd_rsrp(ch, tx_port));
                                    }
                                });

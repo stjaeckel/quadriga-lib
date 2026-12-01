@@ -147,6 +147,18 @@ static inline void qd_gbsm_fresnel(std::complex<double> gr_eps, double h_t, doub
     R_per = (d_per == 0.0) ? std::complex<double>(0.0) : (ct + q) / d_per;
 }
 
+// Oxygen absorption in [dB/km] at the frequency fc in [Hz]: TR 38.901 Table 7.6.1-1 at 52, 53, ..., 68 GHz, linear
+// interpolation, 0 outside
+static inline double qd_gbsm_oxygen(double fc)
+{
+    const double tab[17] = {0.0, 1.0, 2.2, 4.0, 6.6, 9.7, 12.6, 14.6, 15.0, 14.6, 14.3, 10.5, 6.8, 3.9, 1.9, 1.0, 0.0};
+    const double f = fc / 1e9 - 52.0; // division: exact at whole GHz, also with FMA contraction
+    if (!(f > 0.0 && f < 16.0))       // index only inside the table: the cast of a larger f overflows int
+        return 0.0;
+    const int j = (int)f;
+    return tab[j] + (f - (double)j) * (tab[j + 1] - tab[j]);
+}
+
 // Distance of the points a and b in [m], [3] each
 static inline double qd_gbsm_dist(const double *a, const double *b)
 {

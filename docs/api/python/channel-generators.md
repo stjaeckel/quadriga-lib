@@ -501,7 +501,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_tr38901) · [MATLAB](..
 ```python
 chan, gain_dB, layout, index = quadriga_lib.channel.tr38901( bs_array, ut_array, scenario, center_freq, *, n_ut, \
     seed, spacing, grid, area, bs, ut, indoor, time_grid, los, output, attach, links, link_gain, uplink, \
-    o2i_low, config_dirs, stack, strict )
+    oxygen, o2i_low, config_dirs, stack, strict )
 ```
 
 ### Inputs:
@@ -544,6 +544,9 @@ Simulation settings:
 - **`link_gain`** — `False`: without path loss, building loss and shadow fading, so that the power is that of the
   antennas and the small-scale fading; `gain_dB` and the serving sector still include them; default: `True`
 - **`uplink`** — `True`: the uplink, with the UT as Tx (Notes); default: `False`
+- **`oxygen`** — `True`: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving
+  sector (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays with
+  `link_gain=False`; default: `False`
 - **`o2i_low`** — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   nan = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF; default: nan
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: None
@@ -560,7 +563,8 @@ Simulation settings:
     the serving sector is the one with the highest gain, often not the cell of the drop. The name says it too, e.g.
     `"BS5:0_UT11"` = site BS5, sector 0, UT 11
   - Coefficients and delays lists of `n_snap` arrays `(n_ut_port, n_bs_port, n_tap)` (one array with `stack`) (downlink; `uplink` swaps the first two)
-- **`gain_dB`** — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR; `(n_ut_total, n_bs_node)`
+- **`gain_dB`** — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
+  [attach_terminals](network-layouts-and-mobility.md#attach_terminals)); `(n_ut_total, n_bs_node)`
 - **`layout`** — The simulated layout: BS and UT positions, link states, pairing; keys in [layout.csv_read](network-layouts-and-mobility.md#layout.csv_read)
 - **`index`** — BS sector (node), UT and frequency of each channel, 0-based; int64; `(3, n_channel)`
 

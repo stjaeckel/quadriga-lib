@@ -152,6 +152,22 @@ class test_case(unittest.TestCase):
         _, index = quadriga_lib.layout.get_channels_layout(dict(Ls, pairing=np.array([[1], [0]])), seed=5, tx_node=[3, 0])
         npt.assert_array_equal(index, [[3, 3, 3, 3], [0, 1, 0, 1], [0, 0, 1, 1]])  # U2 has no pairs
 
+    def test_oxygen(self):
+        # 3.5 GHz (no loss) and 60 GHz: as get_channels_from_rays with the same flag; off by default; with tx_node
+        f = quadriga_lib.layout.get_channels_layout
+        Ls = quadriga_lib.layout.init_link_states(dict(self.make_sectors(), center_freq=np.array([3.5e9, 60e9])), seed=5)
+        rays = quadriga_lib.layout.generate_rays(Ls)
+        off, on = (quadriga_lib.layout.get_channels_from_rays(Ls, rays, oxygen=v, tx_node=[3, 0])[0] for v in (False, True))
+        self.assertEqual(len(on), 6)
+        self.check_channels(f(Ls, tx_node=[3, 0], oxygen=True)[0], on)
+        for kw in ({}, {"oxygen": None}, {"oxygen": np.bool_(False)}):
+            self.check_channels(f(Ls, tx_node=[3, 0], **kw)[0], off)
+        for c in range(6):
+            p_on, p_off = (np.sum(np.abs(x[c]["coeff"][0]) ** 2) for x in (on, off))
+            self.assertEqual(p_on < 0.99 * p_off, c >= 3)
+        with self.assertRaisesRegex(TypeError, "Input 'oxygen' must be a bool or None"):
+            f(Ls, oxygen=1)
+
     def test_memory_order(self):
         # Arrays in Fortran order and strided views give the same channels as contiguous ones
         L2 = self.L2

@@ -98,6 +98,25 @@ class test_case(unittest.TestCase):
         Lp = dict(L2, pairing=np.array([[1], [0]]))  # the pairing is ignored
         npt.assert_array_equal(quadriga_lib.layout.attach_terminals(Lp)[0], node)
 
+    def test_oxygen(self):
+        # 3.5 GHz (no loss) and 60 GHz (15 dB/km over the LOS distance, large scale); off by default
+        f = quadriga_lib.layout.attach_terminals
+        L = quadriga_lib.layout.init_link_states(dict(self.L, center_freq=np.array([3.5e9, 60e9])), seed=5)
+        d = np.linalg.norm(L["rx"]["pos"][:, :, None] - L["tx"]["pos"][:, None, :], axis=0)  # (2, 3): one row per node
+        rays = quadriga_lib.layout.generate_rays(L)
+        for i_freq, alpha in ((0, 0.0), (1, 15.0)):
+            off, on = f(L, i_freq=i_freq)[2], f(L, i_freq=i_freq, oxygen=True)[2]
+            npt.assert_allclose(on - off, -alpha * d / 1000, rtol=0, atol=1e-10)
+            for value in (False, None, np.bool_(False)):
+                npt.assert_allclose(f(L, i_freq=i_freq, oxygen=value)[2], off, rtol=0, atol=1e-10)
+            off, on = (f(L, rule="rsrp", rays=rays, i_freq=i_freq, **kw)[2] for kw in ({}, {"oxygen": True}))
+            if i_freq == 0:
+                npt.assert_allclose(on, off, rtol=0, atol=1e-10)
+            else:
+                self.assertTrue(np.all(off - on > alpha * d / 1000 - 1e-10))  # no path is shorter than the LOS distance
+        with self.assertRaisesRegex(TypeError, "Input 'oxygen' must be a bool or None"):
+            f(L, oxygen=1)
+
     def test_input_is_not_modified(self):
         L2 = self.L2
         rays = quadriga_lib.layout.generate_rays(L2)

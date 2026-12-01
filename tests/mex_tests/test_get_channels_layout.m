@@ -97,6 +97,25 @@ assert_throws( @() call( Ls, [ 4, 4, 1 ] ), 'Input ''tx_node'' must be empty or 
 assert_throws( @() call( Ls, [ 4, 5 ] ), 'Entry 2: Input ''tx_node'' must be the index of a Tx node.' );                                  % C++, 1-based
 assert_throws( @() call( Ls, [ 4, 0 ] ), 'Entries in ''tx_node'' cannot be 0 (1-based index).' );
 
+%% oxygen (input 11): as get_channels_from_rays with the same flag, 3.5 GHz (no loss) and 60 GHz; off by default
+Lx = setfield( Ls, 'center_freq', [ 3.5e9; 60e9 ] ); %#ok<SFLD>
+Lx = quadriga_lib.init_link_states( Lx, '38.901', [], false, 2e9, '', 5 );
+rays = quadriga_lib.generate_rays( Lx );
+ref = @(flag) quadriga_lib.get_channels_from_rays( Lx, rays, [], [], 'taps', 'auto', flag, false, 0.5, true, [ 4; 1 ] );
+off = ref( false );
+on = ref( true );
+assertEqual( numel( on ), 6 );
+call = @(varargin) quadriga_lib.get_channels_layout( Lx, [], 'taps', '', 'auto', 0.5, -1, {}, true, [ 4; 1 ], varargin{:} );
+assert_same_channels( call( true ), on );
+assert_same_channels( call(), off );
+assert_same_channels( call( [] ), off );
+power = @(c) sum( abs( c.coeff(:) ).^2 );
+for n = 1 : 6
+    assertEqual( power( on(n) ) < 0.99 * power( off(n) ), n > 3 );
+end
+assert_throws( @() call( [ true, false ] ), 'Input ''oxygen'' must be a scalar.' );
+assert_throws( @() call( 'y' ), 'Input ''oxygen'' has an unsupported data type.' );
+
 %% Outputs: none and fewer
 quadriga_lib.get_channels_layout( L2 );
 assertTrue( isequaln( ans, ch2 ) );
@@ -109,7 +128,7 @@ assertEqual( size( ch(1).coeff, 4 ), 3 );
 
 %% Errors
 assert_throws( @() quadriga_lib.get_channels_layout(), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.get_channels_layout( L, [], 'taps', '', 'auto', 0.5, 5, {}, true, [], 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.get_channels_layout( L, [], 'taps', '', 'auto', 0.5, 5, {}, true, [], false, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out3( L2 ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.get_channels_layout( 1 ), 'Input ''layout'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.get_channels_layout( L, [], 'taps', '', 'auto', 0.5, -2 ), 'Input ''seed'' must be -1 or a non-negative integer.' );

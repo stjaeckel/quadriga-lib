@@ -247,7 +247,8 @@ namespace quadriga_lib
         arma::sword seed = -1,                               // Master seed if layout.links is empty; -1 = layout.seed, else the system random device
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder; unused with filled links
         bool link_gain = true,                               // false: no path loss, O2I loss and shadow fading in the coefficients
-        const arma::uvec &tx_node = arma::uvec());           // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
+        const arma::uvec &tx_node = arma::uvec(),            // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
+        bool oxygen = false);                                // Oxygen absorption (TR 38.901 clause 7.6.1), also without the link gain
 
     // Stage 1: draw the discrete state of the propagation links (LOS, indoor state, scenario, wrap image, seeds)
     // - Writes layout.links and the master seed used into layout.seed; a failed call leaves the layout unchanged
@@ -294,7 +295,8 @@ namespace quadriga_lib
         arma::uvec *site = nullptr,                              // Optional output: serving site per Rx terminal, 0-based, [n_rx_terminal]
         arma::mat *gain_dB = nullptr,                            // Optional output: coupling gain or RSRP in [dB], [n_rx_terminal, n_tx_node]
         arma::uword i_freq = 0,                                  // Frequency index into layout.center_freq, 0-based
-        arma::uword tx_port = 0);                                // Port of the Tx antennas, 0-based
+        arma::uword tx_port = 0,                                 // Port of the Tx antennas, 0-based
+        bool oxygen = false);                                    // Include the oxygen absorption (TR 38.901 clause 7.6.1) in the gains
 
     // Write the rays of a layout with their link gain to a QRT file; returns the x-y shift of the local coordinates in [m], [2]
     // - One origin per site, one destination per terminal, one CIR per row of the terminal; the file holds local
@@ -330,6 +332,7 @@ namespace quadriga_lib
         const std::string &links = "serving",                // Links returned: "serving" (sector), "site" (its sectors) or "all"
         bool link_gain = true,                               // false: no path loss, O2I loss and shadow fading in the coefficients
         bool uplink = false,                                 // Return the uplink, with the UT as Tx
+        bool oxygen = false,                                 // Oxygen absorption (TR 38.901 clause 7.6.1) in the attachment and the channels
         double o2i_low = NAN,                                // Share of the low-loss building model, 0 to 1; NaN = family value
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder
         arma::mat *gain_dB = nullptr,                        // Optional output: coupling gain or RSRP in [dB], [n_ut_total, n_bs_node]

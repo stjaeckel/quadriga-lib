@@ -2331,7 +2331,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_tr38901) · [Python](quadrig
 ```matlab
 [ chan, gain_dB, layout, index ] = quadriga_lib.get_channels_tr38901( bs_array, ut_array, scenario, ...
     center_freq, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, los, output, attach, links, ...
-    link_gain, uplink, o2i_low, config_dirs );
+    link_gain, uplink, oxygen, o2i_low, config_dirs );
 ```
 
 ### Inputs:
@@ -2374,6 +2374,9 @@ Simulation settings:
 - **`link_gain`** — false: without path loss, building loss and shadow fading, so that the power is that of the
   antennas and the small-scale fading; `gain_dB` and the serving sector still include them; default: true
 - **`uplink`** — true: the uplink, with the UT as Tx (Notes); default: false
+- **`oxygen`** — true: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving
+  sector (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays with
+  `link_gain` = false; default: false
 - **`o2i_low`** — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   NaN = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF; default: NaN
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: `{}`
@@ -2387,7 +2390,8 @@ Simulation settings:
     the serving sector is the one with the highest gain, often not the cell of the drop. The name says it too, e.g.
     `'BS5:0_UT11'` = site BS5, sector 0, UT 11
   - Coefficients and delays `[n_ut_port, n_bs_port, n_tap, n_snap]` (downlink; `uplink` swaps the first two)
-- **`gain_dB`** — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR; `[n_ut_total, n_bs_node]`
+- **`gain_dB`** — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
+  [attach_terminals](#attach_terminals)); `[n_ut_total, n_bs_node]`
 - **`layout`** — The simulated layout: BS and UT positions, link states, pairing; fields in [layout_csv_read](#layout_csv_read)
 - **`index`** — BS sector (node), UT and frequency of each channel, 1-based; uint64; `[3, n_channel]`
 
@@ -3408,7 +3412,12 @@ Also in: [C++](quadriga_lib_api_cpp.md#ssf_paths) · [Python](quadriga_lib_api_p
 - Path gain per frequency: the coefficient power; with `kf_ratio` LOS and GR are rescaled against NLOS so that the
   K-factor of the coefficient powers changes by `kf_ratio`, LOS + NLOS keep their sum; times `10^(link_gain_dB / 10)`;
   with `oxygen` times the absorption of TR 38.901 clause 7.6.1 (Table 7.6.1-1 at each frequency) over each path's own
-  length, without the delay offset τ_Δ of eq. (7.6-1) and at the carrier only (no in-band variation of eq. (7.6-2))
+  length, at the carrier only (no in-band variation of eq. (7.6-2))
+- The offset τ_Δ of eq. (7.6-1) is not added: NLOS delays with the absolute time of arrival (`abs_toa` of
+  [ssf_clusters](#ssf_clusters); [generate_rays](#generate_rays) always passes it, and all shipped v19 NLOS and O2I files define it) already
+  contain it as Δτ. TR 38.901 clause 7.6.3.2 sets τ_Δ = Δτ with clause 7.6.9; its use in clause 7.6.1 is an
+  interpretation. In NLOS, the loss is too low only for `'38.901'` without this delay (no `abs_toa`, or a
+  scenario file without `absTOA_mu`)
 - Validity per moving end, with `b_eff` and `b_med` of [ssf_scatterers](#ssf_scatterers): `'phase'` up to about `sqrt(λ · b_eff / 8)`,
   typically 0.1 to 1 m at the carrier, about 0.15 to 0.35 m at the edges of a 400 MHz band; `'drift'` up to about
   `0.2 · b_med`, typically 1.5 to 12 m, new segment from `0.5 · b_med`; in `'drift'` each path length changes by at most
@@ -3939,7 +3948,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#attach_terminals) · [Python](quadriga_li
 
 ### Usage:
 ```matlab
-[ node, site, gain_dB ] = quadriga_lib.attach_terminals( layout, rule, rays, i_freq, tx_port );
+[ node, site, gain_dB ] = quadriga_lib.attach_terminals( layout, rule, rays, i_freq, tx_port, oxygen );
 ```
 
 ### Inputs:
@@ -3950,6 +3959,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#attach_terminals) · [Python](quadriga_li
   of `1xN` struct arrays, `N = 1` or `n_freq`; default: `{}`
 - **`i_freq`** — Frequency index into `layout.center_freq`, 1-based; default: 1
 - **`tx_port`** — Port of the Tx antennas, 1-based; default: 1
+- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes); default:
+  false
 
 ### Outputs:
 - **`node`** — Serving Tx node per terminal, 1-based; uint64; `[n_rx_terminal, 1]`
@@ -3972,12 +3983,23 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
   gives it; no rays
 - **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of `abs(h)^2` over the rays of [gbsm_single_link_channel](#gbsm_single_link_channel)
   (`output = 'rays'`, mobility `'phase'`), link gain included, transmit power 1
+- **Oxygen** (`oxygen`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `'rsrp'`
+  attenuates each ray over its path length, as the channel functions do; rays that are already attenuated get the loss
+  twice. `'large_scale'` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
+  TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
+  Set `oxygen` the same in the channel functions
 - **Ports**: both rules take `abs(h)^2` of Tx port `tx_port` only (default: the first polarization, sub-array and
   beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below one
   co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam) has
   the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call raises an error
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 1
+- **SIR and SINR** of a terminal with one Rx node (metric 2 of TR 38.901 Tables 7.8-1 and 7.8-2; with several Rx
+  nodes, `gain_dB` holds the best one for each Tx node): with $g_n = 10^{0.1 G_n}$ for the values $G_n$ of the terminal
+  in `gain_dB` (-Inf gives $g_n = 0$), its serving node $s$ and all nodes transmitting with power $P$ on
+  `tx_port`, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise
+  power $N$ in dBm is -174 + 10 log10(bandwidth in Hz) + noise figure in dB; $P$ and $N$ are linear in the same unit.
+  Without links, the SIR is NaN. For unequal powers, use $P_n g_n$ for $g_n$, also to choose $s$, and $N$ for $N/P$
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site,
   while `tx_node` of the channel functions selects the serving sector; given together, the pairs of a terminal must
   include the site of its Tx node. For multi-connectivity, `layout.pairing` may list several sites per terminal, e.g.
@@ -4498,7 +4520,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_layout) · [Python](quadriga
 ### Usage:
 ```matlab
 [ channels, index ] = quadriga_lib.get_channels_layout( layout, times, output, method, mobility, ...
-    overlap, seed, config_dirs, link_gain, tx_node );
+    overlap, seed, config_dirs, link_gain, tx_node, oxygen );
 ```
 
 ### Inputs:
@@ -4517,6 +4539,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_layout) · [Python](quadriga
 - **`link_gain`** — false: without the link gain, as in [get_channels_from_rays](#get_channels_from_rays); default: true
 - **`tx_node`** — Tx node of each Rx terminal, 1-based, e.g. from [attach_terminals](#attach_terminals); `[]` = all Tx nodes; default:
   `[]`; `[n_rx_terminal]`
+- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays with
+  `link_gain` = false; default: false
 
 ### Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; struct array, fields in

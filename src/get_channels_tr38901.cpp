@@ -81,6 +81,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     const std::string &links = "serving",
     bool link_gain = true,
     bool uplink = false,
+    bool oxygen = false,
     double o2i_low = NAN,
     const std::vector<std::string> &config_dirs = {},
     arma::mat *gain_dB = nullptr,
@@ -128,12 +129,16 @@ Simulation settings:
 - **`link_gain`** *(optional)* — false: without path loss, building loss and shadow fading, so that the power is that of the
   antennas and the small-scale fading; `gain_dB` and the serving sector still include them
 - **`uplink`** *(optional)* — true: the uplink, with the UT as Tx (Notes)
+- **`oxygen`** *(optional)* — true: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving
+  sector (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays with
+  `link_gain` = false
 - **`o2i_low`** *(optional)* — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   NAN = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF
 - **`config_dirs`** *(optional)* — Folders with own scenario files (`.conf`), searched before the shipped ones
 
 ## Outputs:
-- **`gain_dB`** *(optional)* — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR; `[n_ut_total, n_bs_node]`
+- **`gain_dB`** *(optional)* — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
+  [[attach_terminals]]); `[n_ut_total, n_bs_node]`
 - **`layout_out`** *(optional)* — The simulated layout: BS and UT positions, link states, pairing; see [[layout]]
 - **`index`** *(optional)* — BS sector (node), UT and frequency of each channel, 0-based; `[3, n_channel]`
 
@@ -197,8 +202,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     const arrayant<double> &bs_array, const arrayant<double> &ut_array, const std::string &scenario, const double_list &center_freq_in,
     arma::uword n_ut, arma::sword seed, const double_list &spacing_in, const double_list &grid_in, const double_list &area_in, const double_list &bs_in,
     const double_list &ut_in, const double_list &indoor_in, const double_list &time_grid_in, const std::string &los, const std::string &output,
-    const std::string &attach, const std::string &links, bool link_gain, bool uplink, double o2i_low, const std::vector<std::string> &config_dirs,
-    arma::mat *gain_dB, layout *layout_out, arma::umat *index)
+    const std::string &attach, const std::string &links, bool link_gain, bool uplink, bool oxygen, double o2i_low,
+    const std::vector<std::string> &config_dirs, arma::mat *gain_dB, layout *layout_out, arma::umat *index)
 {
     const arma::vec &center_freq = center_freq_in.vec();
     const arma::vec &spacing = spacing_in.vec();
@@ -268,7 +273,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         ++tx_port;
     if (tx_port >= bs_array.port_weights.n_cols) // None, or empty port weights (identity)
         tx_port = 0;
-    const arma::uvec node = attach_terminals(L, attach, rays, &site, &g, 0, tx_port);
+    const arma::uvec node = attach_terminals(L, attach, rays, &site, &g, 0, tx_port, oxygen);
     const layout_links &K = L.links;
     std::vector<arma::uword> sel;
     for (arma::uword l = 0; l < K.n_link(); ++l)
@@ -289,7 +294,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     arma::vec times;
     if (t_obs > 0.0)
         times = arma::regspace(0.0, std::floor(t_obs / t_upd * (1.0 + 1e-12))) * t_upd; // 0.3 / 0.1 is 2.9999999999999996
-    std::vector<channel<double>> out = get_channels_from_rays(L, rays, sel, times, output, index, "auto", false, false, 0.5, link_gain,
+    std::vector<channel<double>> out = get_channels_from_rays(L, rays, sel, times, output, index, "auto", oxygen, false, 0.5, link_gain,
                                                               links == "serving" ? node : arma::uvec());
     if (uplink)
         for (auto &c : out)

@@ -5,8 +5,8 @@
 // Tests of get_channels_layout, the one call from a layout to channel coefficients, of the O2I loss of the link gain
 // of get_channels_from_rays along a track, and of the rules that tie the stages together: the manual path
 // (init_link_states, generate_rays, get_channels_from_rays) as oracle of the one call, the stale-link hash, edited link
-// states, pairing, dual mobility, per-band antennas, layouts read back from CSV files, the link_gain switch and tx_node
-// (reference: the part of the call with all Tx nodes that belongs to the selected Tx nodes).
+// states, pairing, dual mobility, per-band antennas, layouts read back from CSV files, the link_gain switch, tx_node
+// (reference: the part of the call with all Tx nodes that belongs to the selected Tx nodes) and oxygen.
 // Oracles: the manual path; the exact names of the conf files (an edited LOS state equals the state fixed by name);
 // the Doppler phase -2 pi (v_rx - v_tx) t / lambda of a LOS path between two ends that move along the LOS direction.
 // Fixtures: qd_test_layout.hpp.
@@ -514,6 +514,52 @@ TEST_CASE("get_channels_layout - tx_node on a track with two segments and all op
     CHECK(qd_layout_diff_channels(ch, call("rays", "phase", 0.25, false)) != "");
     CHECK(qd_layout_diff_channels(ch, call("rays", "drift", 0.5, false)) != "");
     CHECK(qd_layout_diff_channels(ch, call("rays", "drift", 0.25, true)) != "");
+}
+
+TEST_CASE("get_channels_layout - oxygen gives the channels of the manual path, with and without the link gain")
+{
+    // 3.5 GHz (no loss) and 60 GHz (15 dB/km), serving sectors: the channels with and without the loss differ at 60 GHz
+    // only; off by default
+    quadriga_lib::layout L = qd_layout_sectors();
+    L.center_freq = {3.5e9, 60.0e9};
+    const arma::uvec tx_node = {3, 0, 4};
+    for (const char *method : {"38.901", "quadriga"})
+    {
+        quadriga_lib::layout K = L; // with links
+        quadriga_lib::init_link_states(K, method);
+        const auto rays = quadriga_lib::generate_rays(K);
+        for (bool link_gain : {true, false})
+        {
+            auto manual_o2 = [&](bool oxygen)
+            {
+                return quadriga_lib::get_channels_from_rays(K, rays, {}, {}, "taps", nullptr, "auto", oxygen, false, 0.5, link_gain, tx_node);
+            };
+            const auto off = manual_o2(false), on = manual_o2(true);
+            REQUIRE(on.size() == 8); // 4 Rx nodes at 2 frequencies
+            for (const quadriga_lib::layout *X : {&L, &K}) // empty and filled links
+            {
+                CHECK(qd_layout_diff_channels(quadriga_lib::get_channels_layout(*X, {}, "taps", method, nullptr, "auto", 0.5, -1, {}, link_gain,
+                                                                                tx_node), off) == "");
+                CHECK(qd_layout_diff_channels(quadriga_lib::get_channels_layout(*X, {}, "taps", method, nullptr, "auto", 0.5, -1, {}, link_gain,
+                                                                                tx_node, true), on) == "");
+            }
+            for (size_t c = 0; c < 8; ++c)
+                CHECK((qd_layout_diff_channels({on[c]}, {off[c]}) == "") == (c < 4));
+        }
+    }
+}
+
+TEST_CASE("get_channels_layout - oxygen on a track with two segments, all Tx nodes")
+{
+    quadriga_lib::layout L = qd_layout_sector_tracks(60.0e9);
+    quadriga_lib::init_link_states(L);
+    const auto rays = quadriga_lib::generate_rays(L, {}, true);
+    auto manual_o2 = [&](bool oxygen)
+    { return quadriga_lib::get_channels_from_rays(L, rays, {}, {}, "rays", nullptr, "drift", oxygen); };
+    const auto ch = quadriga_lib::get_channels_layout(L, {}, "rays", "", nullptr, "drift", 0.5, -1, {}, true, arma::uvec(), true);
+    REQUIRE(ch.size() == 10);
+    CHECK(qd_layout_diff_channels(ch, manual_o2(true)) == "");
+    CHECK(qd_layout_diff_channels(ch, manual_o2(false)) != "");
 }
 
 TEST_CASE("get_channels_layout - errors of tx_node, with and without link states")

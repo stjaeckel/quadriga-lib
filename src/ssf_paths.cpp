@@ -45,7 +45,12 @@ Antenna-free paths of one link at one position
 - Path gain per frequency: the coefficient power; with `kf_ratio` LOS and GR are rescaled against NLOS so that the
   K-factor of the coefficient powers changes by `kf_ratio`, LOS + NLOS keep their sum; times `10^(link_gain_dB / 10)`;
   with `oxygen` times the absorption of TR 38.901 clause 7.6.1 (Table 7.6.1-1 at each frequency) over each path's own
-  length, without the delay offset τ_Δ of eq. (7.6-1) and at the carrier only (no in-band variation of eq. (7.6-2))
+  length, at the carrier only (no in-band variation of eq. (7.6-2))
+- The offset τ_Δ of eq. (7.6-1) is not added: NLOS delays with the absolute time of arrival (`abs_toa` of
+  [[ssf_clusters]]; [[generate_rays]] always passes it, and all shipped v19 NLOS and O2I files define it) already
+  contain it as Δτ. TR 38.901 clause 7.6.3.2 sets τ_Δ = Δτ with clause 7.6.9; its use in clause 7.6.1 is an
+  interpretation. In NLOS, the loss is too low only for `"38.901"` without this delay (no `abs_toa`, or a
+  scenario file without `absTOA_mu`)
 - Validity per moving end, with `b_eff` and `b_med` of [[gbsm_rays]]: `"phase"` up to about `sqrt(λ · b_eff / 8)`,
   typically 0.1 to 1 m at the carrier, about 0.15 to 0.35 m at the edges of a 400 MHz band; `"drift"` up to about
   `0.2 · b_med`, typically 1.5 to 12 m, new segment from `0.5 · b_med`; in `"drift"` each path length changes by at most
@@ -207,18 +212,7 @@ void quadriga_lib::ssf_paths(const gbsm_rays &rays,
         if (S_L + S_N > 0.0)
             a_L(k) = (q > 0.0) ? r * (S_L + S_N) / q : 0.0, a_N(k) = (q > 0.0) ? (S_L + S_N) / q : 1.0;
         lin(k) = std::pow(10.0, 0.1 * link_gain_dB(k));
-
-        // Oxygen absorption in [dB/km], TR 38.901 Table 7.6.1-1 at 52, 53, ..., 68 GHz, linear interpolation, 0
-        // outside; τ_Δ of eq. (7.6-1) is not added: each path's own length is used
-        const double tab[17] = {0.0, 1.0, 2.2, 4.0, 6.6, 9.7, 12.6, 14.6, 15.0,
-                                14.6, 14.3, 10.5, 6.8, 3.9, 1.9, 1.0, 0.0};
-        const double f = rays.center_freq(k) / 1e9 - 52.0; // division: exact at whole GHz, also with FMA contraction
-        alpha(k) = 0.0;
-        if (oxygen && f > 0.0 && f < 16.0) // index only inside the table: the cast of a larger f overflows int
-        {
-            const int j = (int)f;
-            alpha(k) = tab[j] + (f - (double)j) * (tab[j + 1] - tab[j]);
-        }
+        alpha(k) = oxygen ? qd_gbsm_oxygen(rays.center_freq(k)) : 0.0; // each path's own length, τ_Δ is not added
     }
 
     // Ground reflection at the ray-data and the new positions: specular point G, Fresnel coefficients and power law
