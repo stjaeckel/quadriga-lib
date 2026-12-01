@@ -186,6 +186,59 @@ TEST_CASE("calc_angular_spread - Quantization groups nearby paths")
     CHECK(as_quant(0) <= as_raw(0) + 1e-8);
 }
 
+// The deviations lie on an edge between two bins. Their rounding decides which one a path gets, so both are allowed,
+// but each path must be in exactly one of them.
+TEST_CASE("calc_angular_spread - Deviations on a bin edge are in exactly one bin")
+{
+    const double deg = arma::datum::pi / 180.0;
+    const std::vector<std::pair<double, double>> cases = {// quantize_deg, azimuth +/- x in deg
+                                                          {10.0, 25.0}, {10.0, 55.0}, {10.0, 65.0}, {10.0, 75.0}, {10.0, 85.0}, {0.5, 1.25}, {0.5, 2.75}};
+    for (const auto &[q, x] : cases)
+    {
+        std::vector<arma::vec> az = {{-x * deg, x * deg}}, el = {{0.0, 0.0}}, pw = {{1.0, 1.0}};
+        arma::vec as;
+        quadriga_lib::calc_angular_spread<double>(az, el, pw, &as, nullptr, nullptr, nullptr, nullptr, false, false, q);
+
+        const double lo = x - 0.5 * q, hi = x + 0.5 * q; // The two bins next to the edge
+        double err = INFINITY;                           // Distance to the closest allowed result in rad
+        for (double s : {lo, std::sqrt(0.5 * (lo * lo + hi * hi)), hi})
+            err = std::min(err, std::abs(as(0) - s * deg));
+        INFO("quantize_deg " << q << ", x " << x << ", spread " << as(0) / deg << " deg");
+        CHECK(err < 1.0e-9);
+    }
+}
+
+// The last bin is the first multiple of quantize_deg at or above 180 deg. It also holds the deviations in the bin at or
+// below -180 deg. With a step of 7 deg, the last bin is at 182 deg and the lowest one at -175 deg; steps that divide
+// 180 deg have the last bin at 180 deg. The strong path at 0 deg keeps the mean at 0 deg.
+TEST_CASE("calc_angular_spread - Last bin of quantize_deg")
+{
+    const double deg = arma::datum::pi / 180.0;
+    const double cases[][3] = {// quantize_deg, azimuth +/- x, bin, all in deg
+                               {7.0, 179.0, 182.0},
+                               {7.0, 177.0, 175.0},
+                               {10.0, 179.0, 180.0},
+                               {1.44, 179.7, 180.0},
+                               {0.72, 179.8, 180.0},
+                               {0.8, 179.8, 180.0}};
+    for (const auto &c : cases)
+    {
+        const double q = c[0], x = c[1], bin = c[2];
+        std::vector<arma::vec> az = {{0.0, x * deg, -x * deg}}, el = {{0.0, 0.0, 0.0}}, pw = {{0.6, 0.2, 0.2}};
+        arma::vec as;
+        quadriga_lib::calc_angular_spread<double>(az, el, pw, &as, nullptr, nullptr, nullptr, nullptr, false, false, q);
+        INFO("quantize_deg " << q << ", x " << x << ", spread " << as(0) / deg << " deg");
+        CHECK(std::abs(as(0) - std::sqrt(0.4) * bin * deg) < 1.0e-9);
+
+        // The spread is near 2 rad; the bound is a few roundings of a float
+        std::vector<arma::fvec> azf = {arma::conv_to<arma::fvec>::from(az[0])}, elf = {{0.0f, 0.0f, 0.0f}}, pwf = {{0.6f, 0.2f, 0.2f}};
+        arma::fvec asf;
+        quadriga_lib::calc_angular_spread<float>(azf, elf, pwf, &asf, nullptr, nullptr, nullptr, nullptr, false, false, q);
+        INFO("float spread " << asf(0) / deg << " deg");
+        CHECK(std::abs((double)asf(0) - std::sqrt(0.4) * bin * deg) < 1.0e-6);
+    }
+}
+
 TEST_CASE("calc_angular_spread - Wrap-around at +/- pi")
 {
     std::vector<arma::vec> az(1), el(1), powers(1);

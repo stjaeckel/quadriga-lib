@@ -31,64 +31,23 @@ static dtype calc_angular_spread_1d(const dtype *ang, const dtype *pw, arma::uwo
         dp[i] = std::atan2(std::sin(d), std::cos(d));
     }
 
-    const dtype *pw_use = pw;
-    const dtype *dp_use = dp;
-    arma::uword L_use = L;
-
-    // Optional quantization
-    arma::Col<dtype> edges_vec, powQ_vec;
+    // Optional quantization: deviations in (k * q - q/2, k * q + q/2] become k * q, so each path is in exactly one bin.
+    // A bin at or below -pi becomes the last bin, the first multiple of q at or above pi; this is always its negative.
+    // NaN stays NaN.
     if (quantize_rad > (dtype)0)
     {
-        // quantize_rad >= 1e-3 deg (checked by the caller), so |lo|, |hi| <= 180 000 fit an int
         const dtype pi_val = (dtype)3.14159265358979323846;
-        int lo = (int)std::floor(-pi_val / quantize_rad);
-        int hi = (int)std::ceil(pi_val / quantize_rad);
-
-        // Build edge grid, excluding values <= -pi
-        std::vector<dtype> edges_tmp;
-        for (int k = lo; k <= hi; k++)
+        for (arma::uword i = 0; i < L; i++)
         {
-            dtype e = (dtype)k * quantize_rad;
-            if (e > -pi_val + (dtype)1e-10)
-                edges_tmp.push_back(e);
+            const dtype bin = std::ceil(dp[i] / quantize_rad - (dtype)0.5) * quantize_rad;
+            dp[i] = (bin <= -pi_val) ? -bin : bin;
         }
-
-        arma::uword nBins = (arma::uword)edges_tmp.size();
-        edges_vec.set_size(nBins);
-        powQ_vec.zeros(nBins);
-        dtype *edp = edges_vec.memptr();
-        dtype *pqp = powQ_vec.memptr();
-        for (arma::uword m = 0; m < nBins; m++)
-            edp[m] = edges_tmp[m];
-
-        dtype half_q = quantize_rad * (dtype)0.5;
-        for (arma::uword m = 0; m < nBins; m++)
-        {
-            for (arma::uword i = 0; i < L; i++)
-            {
-                if (m < nBins - 1)
-                {
-                    if (dp[i] > edp[m] - half_q && dp[i] <= edp[m] + half_q)
-                        pqp[m] += pw[i];
-                }
-                else
-                {
-                    // Last bin wraps around
-                    if (dp[i] > edp[m] - half_q || dp[i] <= edp[0] - half_q)
-                        pqp[m] += pw[i];
-                }
-            }
-        }
-
-        dp_use = edp;
-        pw_use = pqp;
-        L_use = nBins;
     }
 
     // RMS angular spread: sqrt( sum(pw .* d.^2) ), 3GPP TR 38.901 definition
     dtype E_phi2 = (dtype)0;
-    for (arma::uword i = 0; i < L_use; i++)
-        E_phi2 += pw_use[i] * dp_use[i] * dp_use[i];
+    for (arma::uword i = 0; i < L; i++)
+        E_phi2 += pw[i] * dp[i] * dp[i];
 
     return (E_phi2 > (dtype)0) ? std::sqrt(E_phi2) : (dtype)0;
 }
@@ -202,7 +161,7 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
         power_sum[n] = pt;
     }
 
-    // quantize_deg: 0 (off) or a finite step >= 1e-3 deg, so that the bin count stays below 360 000 + 2
+    // quantize_deg: 0 (off) or a finite step >= 1e-3 deg
     if (!(quantize_deg == (dtype)0 || (std::isfinite(quantize_deg) && quantize_deg >= (dtype)1e-3)))
         throw std::invalid_argument("Input 'quantize_deg' must be 0 (off) or a finite value >= 1e-3 deg.");
 
