@@ -1,0 +1,417 @@
+{
+ "cases": [
+  {
+   "case": "ls_UMi_6",
+   "n_drop": 10,
+   "n_ut": 5700,
+   "n_link": 10830,
+   "n_cell": 57,
+   "time": {
+    "layout": 0.838959672000783,
+    "link_states": 0.18888256500213174,
+    "attach": 3.686942686988914,
+    "metrics": 0.036776091998035554
+   },
+   "peak_GB": 0.119324,
+   "version": "0.12.5_AVX2",
+   "load": "1.83",
+   "wall": 4.873625355998229,
+   "load_before": 1.9,
+   "load_after": 1.83,
+   "env": {}
+  },
+  {
+   "case": "ls_InH_6",
+   "n_drop": 10,
+   "n_ut": 5760,
+   "n_link": 6912,
+   "n_cell": 36,
+   "time": {
+    "layout": 0.6734231730006286,
+    "link_states": 0.3878852049965644,
+    "attach": 2.1186480060132453,
+    "metrics": 0.031377553998027
+   },
+   "peak_GB": 0.109108,
+   "version": "0.12.5_AVX2",
+   "load": "4.25",
+   "wall": 3.3315904209957807,
+   "load_before": 1.83,
+   "load_after": 4.25,
+   "env": {}
+  },
+  {
+   "case": "inf_SH_3.5",
+   "n_drop": 4,
+   "n_ut": 2160,
+   "n_link": 9720,
+   "n_cell": 18,
+   "time": {
+    "layout": 0.004111772002943326,
+    "link_states": 0.027839621005114168,
+    "rays": 5.398795724999218,
+    "attach": 1.090804957995715,
+    "metrics": 1.0765463350035134
+   },
+   "peak_GB": 3.667536,
+   "version": "0.12.5_AVX2",
+   "load": "1.78",
+   "wall": 7.9926452610015986,
+   "load_before": 1.92,
+   "load_after": 1.78,
+   "env": {}
+  },
+  {
+   "case": "full1_UMi_6",
+   "n_drop": 4,
+   "n_ut": 2280,
+   "n_link": 10830,
+   "n_cell": 57,
+   "time": {
+    "layout": 1.1518603139993502,
+    "link_states": 0.051810851007758174,
+    "rays": 18.06775216299866,
+    "attach": 5.559421224999824,
+    "metrics": 0.8107282720011426
+   },
+   "peak_GB": 2.496924,
+   "version": "0.12.5_AVX2",
+   "load": "10.20",
+   "wall": 26.1642917019999,
+   "load_before": 1.78,
+   "load_after": 10.2,
+   "env": {}
+  },
+  {
+   "case": "full1_InH_6",
+   "n_drop": 4,
+   "n_ut": 2304,
+   "n_link": 6912,
+   "n_cell": 36,
+   "time": {
+    "layout": 1.1091904869972495,
+    "link_states": 0.07519185900309822,
+    "rays": 2.2618887510034256,
+    "attach": 3.6629553849925287,
+    "metrics": 0.8479943340062164
+   },
+   "peak_GB": 2.487624,
+   "version": "0.12.5_AVX2",
+   "load": "6.09",
+   "wall": 8.419549821002875,
+   "load_before": 1.99,
+   "load_after": 6.09,
+   "env": {}
+  },
+  {
+   "case": "full2_UMi_6",
+   "n_drop": 4,
+   "n_ut": 2280,
+   "n_link": 10830,
+   "n_cell": 57,
+   "time": {
+    "layout": 0.05221634899498895,
+    "link_states": 0.1482537539995974,
+    "rays": 18.775148145999992,
+    "attach": 4.002346911998757,
+    "metrics": 0.8034103179961676,
+    "channels": 0.4652172390051419,
+    "eigenvalues": 0.24259383299795445
+   },
+   "peak_GB": 2.48772,
+   "version": "0.12.5_AVX2",
+   "load": "9.30",
+   "wall": 24.9761963130004,
+   "load_before": 1.87,
+   "load_after": 9.3,
+   "env": {}
+  },
+  {
+   "case": "full3B_UMi_7",
+   "n_drop": 2,
+   "n_ut": 570,
+   "n_link": 5415,
+   "n_cell": 57,
+   "time": {
+    "layout": 0.059271862999594305,
+    "link_states": 0.03395741799613461,
+    "rays": 7.891286705991661,
+    "attach": 1.6078988540029968,
+    "metrics": 0.20799163699848577,
+    "channels": 22.079561905004084,
+    "eigenvalues": 1.3048480290017324
+   },
+   "peak_GB": 3.724544,
+   "version": "0.12.5_AVX2",
+   "load": "13.92",
+   "wall": 33.566922347999935,
+   "load_before": 1.95,
+   "load_after": 13.92,
+   "env": {}
+  }
+ ],
+ "threads": [
+  {
+   "case": "full1_UMi_6",
+   "n_drop": 2,
+   "n_ut": 1140,
+   "n_link": 10830,
+   "n_cell": 57,
+   "time": {
+    "layout": 2.0060973340077908,
+    "link_states": 0.031178984005236998,
+    "rays": 58.9301755100023,
+    "attach": 52.786543818998325,
+    "metrics": 0.41086469600122655
+   },
+   "peak_GB": 0.830748,
+   "version": "0.12.5_AVX2",
+   "load": "1.18",
+   "wall": 114.44832467800006,
+   "load_before": 1.91,
+   "load_after": 1.18,
+   "env": {
+    "OMP_NUM_THREADS": "1"
+   }
+  },
+  {
+   "case": "full1_UMi_6",
+   "n_drop": 2,
+   "n_ut": 1140,
+   "n_link": 10830,
+   "n_cell": 57,
+   "time": {
+    "layout": 1.3093607780028833,
+    "link_states": 0.02501564799604239,
+    "rays": 31.352979871007847,
+    "attach": 26.371846900008677,
+    "metrics": 0.4122204140003305
+   },
+   "peak_GB": 0.906844,
+   "version": "0.12.5_AVX2",
+   "load": "1.83",
+   "wall": 59.75768706999952,
+   "load_before": 1.18,
+   "load_after": 1.83,
+   "env": {
+    "OMP_NUM_THREADS": "2"
+   }
+  },
+  {
+   "case": "full1_UMi_6",
+   "n_drop": 2,
+   "n_ut": 1140,
+   "n_link": 10830,
+   "n_cell": 57,
+   "time": {
+    "layout": 0.9941026809974574,
+    "link_states": 0.02437942999677034,
+    "rays": 16.903237097001693,
+    "attach": 13.350716694003495,
+    "metrics": 0.4080673019925598
+   },
+   "peak_GB": 0.940836,
+   "version": "0.12.5_AVX2",
+   "load": "2.55",
+   "wall": 31.966687102001742,
+   "load_before": 1.83,
+   "load_after": 2.55,
+   "env": {
+    "OMP_NUM_THREADS": "4"
+   }
+  },
+  {
+   "case": "full1_UMi_6",
+   "n_drop": 2,
+   "n_ut": 1140,
+   "n_link": 10830,
+   "n_cell": 57,
+   "time": {
+    "layout": 0.8136798100022133,
+    "link_states": 0.0216720640019048,
+    "rays": 10.513335657000425,
+    "attach": 6.8331913799993345,
+    "metrics": 0.4082143520063255
+   },
+   "peak_GB": 1.065932,
+   "version": "0.12.5_AVX2",
+   "load": "3.47",
+   "wall": 18.881143022001197,
+   "load_before": 1.99,
+   "load_after": 3.47,
+   "env": {
+    "OMP_NUM_THREADS": "8"
+   }
+  },
+  {
+   "case": "full1_UMi_6",
+   "n_drop": 2,
+   "n_ut": 1140,
+   "n_link": 10830,
+   "n_cell": 57,
+   "time": {
+    "layout": 0.709738887999265,
+    "link_states": 0.02214539399574278,
+    "rays": 8.437713727995288,
+    "attach": 3.576690633992257,
+    "metrics": 0.4065632950005238
+   },
+   "peak_GB": 1.531556,
+   "version": "0.12.5_AVX2",
+   "load": "5.26",
+   "wall": 13.497646836003696,
+   "load_before": 1.91,
+   "load_after": 5.26,
+   "env": {
+    "OMP_NUM_THREADS": "16"
+   }
+  },
+  {
+   "case": "full1_UMi_6",
+   "n_drop": 2,
+   "n_ut": 1140,
+   "n_link": 10830,
+   "n_cell": 57,
+   "time": {
+    "layout": 0.6878800240010605,
+    "link_states": 0.026367104997916613,
+    "rays": 9.0729550830074,
+    "attach": 2.7907298549980624,
+    "metrics": 0.4065763260005042
+   },
+   "peak_GB": 2.455356,
+   "version": "0.12.5_AVX2",
+   "load": "8.76",
+   "wall": 13.428792298996996,
+   "load_before": 1.87,
+   "load_after": 8.76,
+   "env": {
+    "OMP_NUM_THREADS": "32"
+   }
+  }
+ ],
+ "channels": [
+  {
+   "case": "full3B_UMi_7",
+   "n_drop": 1,
+   "n_ut": 171,
+   "n_link": 3249,
+   "n_cell": 57,
+   "time": {
+    "layout": 0.12443486900156131,
+    "link_states": 0.01811644199915463,
+    "rays": 23.018095166997227,
+    "attach": 8.999201719001576,
+    "metrics": 0.062211159005528316,
+    "channels": 146.8705658520048,
+    "eigenvalues": 0.39971245000197086
+   },
+   "peak_GB": 1.878528,
+   "version": "0.12.5_AVX2",
+   "load": "1.19",
+   "wall": 179.69103485099913,
+   "load_before": 1.97,
+   "load_after": 1.19,
+   "env": {
+    "OMP_NUM_THREADS": "1"
+   }
+  },
+  {
+   "case": "full3B_UMi_7",
+   "n_drop": 1,
+   "n_ut": 171,
+   "n_link": 3249,
+   "n_cell": 57,
+   "time": {
+    "layout": 0.04220869199343724,
+    "link_states": 0.01804196200100705,
+    "rays": 3.6131552570004715,
+    "attach": 1.175457710000046,
+    "metrics": 0.06200393899780465,
+    "channels": 19.284731523999653,
+    "eigenvalues": 0.39860839199536713
+   },
+   "peak_GB": 2.178812,
+   "version": "0.12.5_AVX2",
+   "load": "2.95",
+   "wall": 24.803137706003326,
+   "load_before": 1.19,
+   "load_after": 2.95,
+   "env": {
+    "OMP_NUM_THREADS": "8"
+   }
+  },
+  {
+   "case": "full3B_UMi_7",
+   "n_drop": 1,
+   "n_ut": 171,
+   "n_link": 3249,
+   "n_cell": 57,
+   "time": {
+    "layout": 0.05326648800109979,
+    "link_states": 0.018041781993815675,
+    "rays": 3.27922495900566,
+    "attach": 0.49377323299995624,
+    "metrics": 0.06225821899715811,
+    "channels": 7.215696936000313,
+    "eigenvalues": 0.39808060300129
+   },
+   "peak_GB": 2.161092,
+   "version": "0.12.5_AVX2",
+   "load": "4.28",
+   "wall": 11.774711295998713,
+   "load_before": 1.94,
+   "load_after": 4.28,
+   "env": {
+    "OMP_NUM_THREADS": "32"
+   }
+  }
+ ],
+ "passive": [
+  {
+   "case": "full1_UMi_6",
+   "n_drop": 4,
+   "n_ut": 2280,
+   "n_link": 10830,
+   "n_cell": 57,
+   "time": {
+    "layout": 1.1154481650009984,
+    "link_states": 0.05696449000242865,
+    "rays": 18.089600155006337,
+    "attach": 5.568201469002815,
+    "metrics": 0.8116667930080439
+   },
+   "peak_GB": 2.48424,
+   "version": "0.12.5_AVX2",
+   "load": "10.22",
+   "wall": 26.165639263999765,
+   "load_before": 1.91,
+   "load_after": 10.22,
+   "env": {
+    "OMP_WAIT_POLICY": "passive"
+   }
+  },
+  {
+   "case": "ls_UMi_6",
+   "n_drop": 10,
+   "n_ut": 5700,
+   "n_link": 10830,
+   "n_cell": 57,
+   "time": {
+    "layout": 0.6214032229909208,
+    "link_states": 0.12928414998896187,
+    "attach": 3.636301315993478,
+    "metrics": 0.03336879100243095
+   },
+   "peak_GB": 0.118772,
+   "version": "0.12.5_AVX2",
+   "load": "4.44",
+   "wall": 4.541792215000896,
+   "load_before": 1.95,
+   "load_after": 4.44,
+   "env": {
+    "OMP_WAIT_POLICY": "passive"
+   }
+  }
+ ]
+}

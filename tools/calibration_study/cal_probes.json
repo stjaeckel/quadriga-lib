@@ -1,0 +1,79 @@
+{
+ "memory": {
+  "1": {
+   "start": 0.041066496,
+   "links": 10830,
+   "with_rays": 0.826257408,
+   "peak": 0.826257408,
+   "arrays_kB_per_link": 32.52879778393352,
+   "after_delete": 0.79577088,
+   "after_malloc_trim": 0.043487232
+  },
+  "8": {
+   "start": 0.041197568,
+   "links": 10830,
+   "with_rays": 0.958468096,
+   "peak": 0.958468096,
+   "arrays_kB_per_link": 32.52879778393352,
+   "after_delete": 0.927801344,
+   "after_malloc_trim": 0.16893952
+  },
+  "16": {
+   "start": 0.04149248,
+   "links": 10830,
+   "with_rays": 1.430970368,
+   "peak": 1.430970368,
+   "arrays_kB_per_link": 32.52879778393352,
+   "after_delete": 1.400107008,
+   "after_malloc_trim": 0.533368832
+  },
+  "32": {
+   "start": 0.042532864,
+   "links": 10830,
+   "with_rays": 1.493180416,
+   "peak": 2.396135424,
+   "arrays_kB_per_link": 32.52879778393352,
+   "after_delete": 1.462693888,
+   "after_malloc_trim": 0.612032512
+  }
+ },
+ "oxygen": {
+  "serving_loss_dB_p5_p50_p95": [
+   0.98,
+   2.46,
+   6.18
+  ],
+  "all_loss_dB_p5_p50_p95": [
+   2.5,
+   6.01,
+   8.55
+  ],
+  "changed_serving_share": 0.09298245614035087
+ },
+ "sector": [
+  {
+   "links": "serving",
+   "channels": 228,
+   "time": 5.154690743998799,
+   "load_before": 1.97
+  },
+  {
+   "links": "site",
+   "channels": 684,
+   "time": 10.428810984994925,
+   "load_before": 1.9
+  },
+  {
+   "links": "serving",
+   "channels": 228,
+   "time": 5.407866562003619,
+   "load_before": 1.88
+  },
+  {
+   "links": "site",
+   "channels": 684,
+   "time": 10.536907323999912,
+   "load_before": 1.85
+  }
+ ]
+}
