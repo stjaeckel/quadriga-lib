@@ -103,7 +103,7 @@ static void run(fz::input &in)
         double fc = in.value<double>(), spacing = in.value<double>();
         bool use;
         quadriga_lib::arrayant<T> p = pattern<T>(in, use);
-        fz::clean([&] { quadriga_lib::generate_antenna<T>("ula", res, fc, {}, {1, N}, {spacing}, {}, {}, {}, {}, {}, fz::opt(use, p)); });
+        fz::clean([&] { quadriga_lib::generate_antenna<T>("ula", res, fc, {}, {1, N}, {spacing}, {}, {}, {}, {}, {}, 0, fz::opt(use, p)); });
         break;
     }
     case 6:
@@ -114,7 +114,7 @@ static void run(fz::input &in)
         double fc = in.ConsumeBool() ? 3.5e9 : in.value<double>();
         bool use, apply = in.ConsumeBool();
         quadriga_lib::arrayant<T> p = pattern<T>(in, use);
-        fz::clean([&] { quadriga_lib::generate_antenna<T>("3GPP", res, fc, element, panel, spacing, pol, ports, steer, {}, {}, fz::opt(use, p), apply); });
+        fz::clean([&] { quadriga_lib::generate_antenna<T>("3GPP", res, fc, element, panel, spacing, pol, ports, steer, {}, {}, 0, fz::opt(use, p), apply); });
         break;
     }
     case 7:
@@ -139,7 +139,7 @@ static void run(fz::input &in)
         bool use, apply = in.ConsumeBool();
         quadriga_lib::arrayant<T> p = pattern<T>(in, use);
         const arma::uword grip = in.ConsumeIntegralInRange<int>(0, 15) == 0 ? in.ConsumeIntegralInRange<arma::uword>(1, 4) : 0; // Rare: most types reject it
-        fz::clean([&] { quadriga_lib::generate_antenna<T>(type, res, fc, element, panel, spacing, pol, ports, steer, {}, {}, fz::opt(use, p), apply, grip); });
+        fz::clean([&] { quadriga_lib::generate_antenna<T>(type, res, fc, element, panel, spacing, pol, ports, steer, {}, {}, grip, fz::opt(use, p), apply); });
         break;
     }
     case 9:
@@ -157,7 +157,7 @@ static void run(fz::input &in)
             const double edge[4] = {1.0e9, 8.4e9, 14.5e9, 15.5e9};
             fc = std::nextafter(edge[in.ConsumeIntegralInRange<int>(0, 3)], in.ConsumeBool() ? 0.0 : 1.0e12);
         }
-        fz::clean([&] { quadriga_lib::generate_antenna<T>(type, res, fc, element, {}, {}, pol, {}, {}, device_size, locations, fz::opt(use, p), false, grip); });
+        fz::clean([&] { quadriga_lib::generate_antenna<T>(type, res, fc, element, {}, {}, pol, {}, {}, device_size, locations, grip, fz::opt(use, p)); });
         break;
     }
     default:

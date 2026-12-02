@@ -307,12 +307,12 @@ TEST_CASE("generate_antenna 3GPP - Model-2 follows eq. 7.3-4 and 7.3-5")
     // with pol = 1 uses it as given
     auto p = quadriga_lib::generate_antenna<double>("omni", 10.0);
     p.e_theta.fill(std::complex<double>(0.36, 0.48)), p.e_phi.fill(std::complex<double>(0.0, 0.8));
-    const auto m2 = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {3, 2}, {}, {}, {}, {}, p);
+    const auto m2 = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {3, 2}, {}, {}, {}, {}, 0, p);
     REQUIRE(m2.n_elements() == 2);
     CHECK(arma::abs(m2.e_theta - s).max() < 1e-12);
     CHECK(arma::abs(m2.e_phi.slice(0) - s).max() < 1e-12);
     CHECK(arma::abs(m2.e_phi.slice(1) + s).max() < 1e-12);
-    const auto m1 = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {1, 1}, {}, {}, {}, {}, p);
+    const auto m1 = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {1, 1}, {}, {}, {}, {}, 0, p);
     p.center_freq = 3.5e9;
     CHECK(max_diff(m1, p) == 0.0);
 }
@@ -389,7 +389,7 @@ TEST_CASE("generate_antenna 3GPP - kept elements with coupling equal the combine
     steer.slice(1) = arma::mat{{qd_nan, 0.0, 0.0}, {-5.0, -30.0, 2.0}};
     const double fc = 3.5e9, k = 2.0 * arma::datum::pi * fc / 299792458.0;
     const auto kept = quadriga_lib::generate_antenna<double>("3GPP", 10.0, fc, {}, panel, spacing, pol, ports, steer);
-    const auto comb = quadriga_lib::generate_antenna<double>("3GPP", 10.0, fc, {}, panel, spacing, pol, ports, steer, {}, {}, {}, true);
+    const auto comb = quadriga_lib::generate_antenna<double>("3GPP", 10.0, fc, {}, panel, spacing, pol, ports, steer, {}, {}, 0, {}, true);
     REQUIRE(kept.n_elements() == 64);
     REQUIRE(kept.n_ports() == 32);
     REQUIRE(comb.n_elements() == 24);
@@ -428,7 +428,7 @@ TEST_CASE("generate_antenna 3GPP - a positive electrical tilt points the beam do
 {
     // A positive electrical tilt is a downtilt (TR 38.901): 8 vertical elements combined into one port with tilt 10
     // degree, the main beam at elevation -10 degree
-    const auto ant = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {8}, {}, {}, {1}, {10.0}, {}, {}, {}, true);
+    const auto ant = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {8}, {}, {}, {1}, {10.0}, {}, {}, 0, {}, true);
     REQUIRE(ant.n_elements() == 1);
     double el, az;
     peak_direction(ant, 0, el, az);
@@ -439,7 +439,7 @@ TEST_CASE("generate_antenna 3GPP - a positive pan turns the beam towards +y")
 {
     // 8 columns of omni elements combined into one port (N_P = 1) with pan 20 degree: the main beam at azimuth +20 degree
     const auto omni = quadriga_lib::generate_antenna<double>("omni", 1.0);
-    const auto ant = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {1, 8}, {}, {}, {0, 1}, {0.0, 20.0}, {}, {}, omni, true);
+    const auto ant = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {1, 8}, {}, {}, {0, 1}, {0.0, 20.0}, {}, {}, 0, omni, true);
     REQUIRE(ant.n_elements() == 1);
     double el, az;
     peak_direction(ant, 0, el, az);
@@ -469,7 +469,7 @@ TEST_CASE("generate_antenna 3GPP - beam directions, gains and port order")
                 steer(c, c, 1) = qd_nan;
         }
         const auto a = quadriga_lib::generate_antenna<double>("3GPP", 30.0, fc, {}, {M, N, Mg, Ng}, {0.5, 0.6, 4.0, 6.0}, {3, 2}, {MP, NP}, steer);
-        const auto c = quadriga_lib::generate_antenna<double>("3GPP", 30.0, fc, {}, {M, N, Mg, Ng}, {0.5, 0.6, 4.0, 6.0}, {3, 2}, {MP, NP}, steer, {}, {}, {}, true);
+        const auto c = quadriga_lib::generate_antenna<double>("3GPP", 30.0, fc, {}, {M, N, Mg, Ng}, {0.5, 0.6, 4.0, 6.0}, {3, 2}, {MP, NP}, steer, {}, {}, 0, {}, true);
         REQUIRE(a.n_elements() == P * M * N * G);
         REQUIRE(a.n_ports() == P * MP * NP * B * G);
         REQUIRE(c.n_elements() == P * MP * NP * (per_panel ? B * G - 3 : B * G));
@@ -511,25 +511,25 @@ TEST_CASE("generate_antenna 3GPP - beam directions, gains and port order")
     // one element take the gain
     for (bool apply : {false, true})
     {
-        const auto all = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {8, 4}, {}, {}, {1, 1}, codebook, {}, {}, {}, apply);
+        const auto all = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {8, 4}, {}, {}, {1, 1}, codebook, {}, {}, 0, {}, apply);
         REQUIRE(all.n_ports() == B);
         REQUIRE(all.n_elements() == (apply ? B : 32));
         for (arma::uword b = 0; b < B; ++b)
         {
-            const auto one = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {8, 4}, {}, {}, {1, 1}, arma::mat(codebook.row(b)), {}, {}, {}, apply);
+            const auto one = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {8, 4}, {}, {}, {1, 1}, arma::mat(codebook.row(b)), {}, {}, 0, {}, apply);
             if (apply)
                 CHECK(arma::abs(all.e_theta.slice(b) - one.e_theta.slice(0)).max() < 1e-12);
             else
                 CHECK(arma::abs(all.port_weights.col(b) - one.port_weights.col(0)).max() < 1e-12);
         }
     }
-    const auto g1 = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {2}, {}, {}, {}, {0.0, 0.0, -20.0}, {}, {}, {}, true);
+    const auto g1 = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {2}, {}, {}, {}, {0.0, 0.0, -20.0}, {}, {}, 0, {}, true);
     REQUIRE(g1.n_elements() == 2);
     CHECK(arma::abs(g1.e_theta - 0.1).max() < 1e-12);
 
     // Spacings above one wavelength: grating lobes of the combined port keep the sign of the element sum
     const auto wide = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {4, 3}, {1.7, 2.3}, {}, {1, 1}, {15.0, -20.0});
-    const auto wide_c = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {4, 3}, {1.7, 2.3}, {}, {1, 1}, {15.0, -20.0}, {}, {}, {}, true);
+    const auto wide_c = quadriga_lib::generate_antenna<double>("ula", 10.0, fc, {}, {4, 3}, {1.7, 2.3}, {}, {1, 1}, {15.0, -20.0}, {}, {}, 0, {}, true);
     const auto ref = quadriga_lib::apply_port_weights(wide);
     CHECK(arma::abs(ref.e_theta - wide_c.e_theta).max() < 1e-12 * arma::abs(ref.e_theta).max());
 }
@@ -547,8 +547,8 @@ static double combined_port_error()
     for (arma::uword i = 0; i < 24; ++i)
         p.e_theta(i) = {dtype(std::sin(1.0 + double(i))), dtype(std::cos(3.0 * double(i)))}, p.e_phi(i) = {dtype(std::cos(double(i))), dtype(0.3)};
     const arma::mat steer = {{20.0, -35.0, -3.0}, {-10.0, 50.0, 2.0}};
-    const auto kept = quadriga_lib::generate_antenna<dtype>("3GPP", NAN, fc, {}, {5, 4}, {0.7, 1.3}, {}, {1, 1}, steer, {}, {}, p);
-    const auto comb = quadriga_lib::generate_antenna<dtype>("3GPP", NAN, fc, {}, {5, 4}, {0.7, 1.3}, {}, {1, 1}, steer, {}, {}, p, true);
+    const auto kept = quadriga_lib::generate_antenna<dtype>("3GPP", NAN, fc, {}, {5, 4}, {0.7, 1.3}, {}, {1, 1}, steer, {}, {}, 0, p);
+    const auto comb = quadriga_lib::generate_antenna<dtype>("3GPP", NAN, fc, {}, {5, 4}, {0.7, 1.3}, {}, {1, 1}, steer, {}, {}, 0, p, true);
     double err = comb.n_elements() == 4 ? 0.0 : qd_inf, peak = 0.0;
     for (arma::uword o = 0; o < 4 && err < qd_inf; ++o)
         for (arma::uword j = 0; j < 4; ++j)
@@ -581,9 +581,9 @@ TEST_CASE("generate_antenna 3GPP - each panel has its own steering slice")
     const auto omni = quadriga_lib::generate_antenna<double>("omni", 1.0), omni_10 = quadriga_lib::generate_antenna<double>("omni", 10.0);
     arma::cube steer(1, 1, 2);
     steer(0, 0, 0) = 10.0, steer(0, 0, 1) = -20.0;
-    const auto kept = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {8, 1, 1, 2}, {0.5, 0.5, 0.0, 0.0}, {}, {1}, steer, {}, {}, omni_10);
+    const auto kept = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {8, 1, 1, 2}, {0.5, 0.5, 0.0, 0.0}, {}, {1}, steer, {}, {}, 0, omni_10);
     CHECK(arma::approx_equal(kept.element_pos.cols(0, 7), kept.element_pos.cols(8, 15), "absdiff", 0.0));
-    const auto ant = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {8, 1, 1, 2}, {0.5, 0.5, 0.0, 0.0}, {}, {1}, steer, {}, {}, omni, true);
+    const auto ant = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {8, 1, 1, 2}, {0.5, 0.5, 0.0, 0.0}, {}, {1}, steer, {}, {}, 0, omni, true);
     REQUIRE(ant.n_elements() == 2);
     CHECK(arma::abs(ant.element_pos).max() < 1e-12 * 0.3);
     double el, az;
@@ -657,7 +657,7 @@ TEST_CASE("generate_antenna ula - ULA and 3GPP ignore positions and coupling of 
     p.center_freq = 1e9;
 
     const double lambda = 299792458.0 / 3e9;
-    auto u = quadriga_lib::generate_antenna<double>("ula", 1.0, 3e9, {}, {1, 2}, {0.5}, {}, {}, {}, {}, {}, p);
+    auto u = quadriga_lib::generate_antenna<double>("ula", 1.0, 3e9, {}, {1, 2}, {0.5}, {}, {}, {}, {}, {}, 0, p);
     CHECK(u.n_elements() == 4);
     CHECK(u.n_ports() == 4);
     CHECK(arma::abs(u.port_weights - arma::mat(4, 4, arma::fill::eye)).max() == 0.0);
@@ -667,14 +667,14 @@ TEST_CASE("generate_antenna ula - ULA and 3GPP ignore positions and coupling of 
     CHECK(arma::approx_equal(u.element_pos.row(1), y, "absdiff", 1e-12));
     CHECK(u.center_freq == 3e9);
 
-    auto g = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3e9, {}, {}, {}, {}, {}, {}, {}, {}, p);
+    auto g = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3e9, {}, {}, {}, {}, {}, {}, {}, {}, 0, p);
     CHECK(g.n_elements() == 2);
     CHECK(g.n_ports() == 2);
     CHECK(arma::abs(g.port_weights - arma::mat(2, 2, arma::fill::eye)).max() == 0.0);
     CHECK(arma::all(arma::vectorise(g.element_pos) == 0.0));
 
     // Vertical stacking: z positions come from the array geometry only
-    auto g2 = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3e9, {}, {2}, {}, {}, {}, {}, {}, {}, p);
+    auto g2 = quadriga_lib::generate_antenna<double>("3GPP", 1.0, 3e9, {}, {2}, {}, {}, {}, {}, {}, {}, 0, p);
     CHECK(g2.n_elements() == 4);
     CHECK(g2.n_ports() == 4);
     CHECK(arma::all(g2.element_pos.row(0) == 0.0));
@@ -770,13 +770,13 @@ TEST_CASE("generate_antenna 3GPP - input validation")
     SECTION("pattern")
     {
         auto p = quadriga_lib::generate_antenna<double>("omni", 10.0);
-        CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 1.0, 3.5e9, {65.0}, {}, {}, {}, {}, {}, {}, {}, p), "Inputs 'element' and 'pattern' cannot be given together.");
+        CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 1.0, 3.5e9, {65.0}, {}, {}, {}, {}, {}, {}, {}, 0, p), "Inputs 'element' and 'pattern' cannot be given together.");
         quadriga_lib::copy_element(p, 0, {1});
-        CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {2}, {}, {}, {}, {}, p), "Input 'pol' must be [1, 1] for a 'pattern' with more than one element.");
-        CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {1, 2}, {}, {}, {}, {}, p), "Input 'pol' must be [1, 1] for a 'pattern' with more than one element.");
-        CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 1.0, 1e-300, {}, {2}, {}, {}, {}, {}, {}, {}, p), "Inputs 'spacing' and 'center_freq' give non-finite element positions.");
+        CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {2}, {}, {}, {}, {}, 0, p), "Input 'pol' must be [1, 1] for a 'pattern' with more than one element.");
+        CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {1, 2}, {}, {}, {}, {}, 0, p), "Input 'pol' must be [1, 1] for a 'pattern' with more than one element.");
+        CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 1.0, 1e-300, {}, {2}, {}, {}, {}, {}, {}, {}, 0, p), "Inputs 'spacing' and 'center_freq' give non-finite element positions.");
         p.azimuth_grid.resize(3);
-        CHECK_THROWS_AS(generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {}, {}, {}, {}, {}, p), std::invalid_argument);
+        CHECK_THROWS_AS(generate_antenna<double>("3GPP", 1.0, 3.5e9, {}, {}, {}, {}, {}, {}, {}, {}, 0, p), std::invalid_argument);
     }
 }
 
@@ -850,7 +850,7 @@ TEST_CASE("generate_antenna - input validation")
 {
     using quadriga_lib::generate_antenna;
     const auto p = quadriga_lib::generate_antenna<double>("omni", 10.0);
-    REQUIRE_NOTHROW(generate_antenna<double>("3GPP", 30.0, 3.5e9, {}, {2}, {0.5}, {3}, {1}, {5.0}, {}, {}, p, true));
+    REQUIRE_NOTHROW(generate_antenna<double>("3GPP", 30.0, 3.5e9, {}, {2}, {0.5}, {3}, {1}, {5.0}, {}, {}, 0, p, true));
 
     SECTION("type")
     {
@@ -865,10 +865,10 @@ TEST_CASE("generate_antenna - input validation")
         CHECK_THROWS_WITH(generate_antenna<double>("custom", 10.0, 3e9, {}, {}, {}, {1}), "Input 'pol' is not used by type 'custom'.");
         CHECK_THROWS_WITH(generate_antenna<double>("custom", 10.0, 3e9, {}, {}, {}, {}, {}, {5.0}), "Input 'steer' is not used by type 'custom'.");
         CHECK_THROWS_WITH(generate_antenna<double>("ula", 10.0, 3e9, {65.0}), "Input 'element' is not used by type 'ula'.");
-        CHECK_THROWS_WITH(generate_antenna<double>("custom", 10.0, 3e9, {}, {}, {}, {}, {}, {}, {}, {}, p), "Input 'pattern' is not used by type 'custom'.");
+        CHECK_THROWS_WITH(generate_antenna<double>("custom", 10.0, 3e9, {}, {}, {}, {}, {}, {}, {}, {}, 0, p), "Input 'pattern' is not used by type 'custom'.");
         CHECK_THROWS_WITH(generate_antenna<double>("3GPP", 10.0, 3e9, {}, {}, {}, {}, {}, {}, {0.2}), "Input 'device_size' is not used by type '3GPP'.");
         CHECK_THROWS_WITH(generate_antenna<double>("ula", 10.0, 3e9, {}, {}, {}, {}, {}, {}, {}, {1}), "Input 'locations' is not used by type 'ula'.");
-        CHECK_THROWS_WITH(generate_antenna<double>("half-wave-dipole", 10.0, 3e9, {}, {}, {}, {}, {}, {}, {}, {}, {}, true),
+        CHECK_THROWS_WITH(generate_antenna<double>("half-wave-dipole", 10.0, 3e9, {}, {}, {}, {}, {}, {}, {}, {}, 0, {}, true),
                           "Input 'apply_weights' is not used by type 'half-wave-dipole'.");
     }
     SECTION("center_freq")
@@ -1109,7 +1109,7 @@ TEST_CASE("generate_antenna 3GPP-UT - locations, device size, polarization and f
         auto omni = quadriga_lib::generate_antenna<double>("omni", 10.0);
         omni.e_theta *= std::complex<double>(1.0, 1.0);
         const auto call_p = [&](const arma::uvec &pol)
-        { return quadriga_lib::generate_antenna<double>("3GPP-UT", 10.0, 7.0e9, {}, {}, {}, pol, {}, {}, {}, {4}, omni); };
+        { return quadriga_lib::generate_antenna<double>("3GPP-UT", 10.0, 7.0e9, {}, {}, {}, pol, {}, {}, {}, {4}, 0, omni); };
         CHECK(arma::abs(arma::imag(call_p({1, 2}).e_theta)).max() == 0.0);
         CHECK(arma::abs(arma::imag(call_p({1, 1}).e_theta)).max() > 0.5);
         CHECK(max_diff(call_p({}), call_p({1, 1})) == 0.0); // The default keeps the given fields
@@ -1137,7 +1137,7 @@ TEST_CASE("generate_antenna 3GPP-UT - locations, device size, polarization and f
             for (arma::uword i = 0; i < 9; ++i)
                 p.e_theta(i, j, 0) = std::pow(10.0, -0.6 * (std::pow(p.azimuth_grid(j) / d2r / 40.0, 2.0) + std::pow(p.elevation_grid(i) / d2r / 40.0, 2.0)) / 1.0);
         p.e_phi.zeros(9, 13, 1);
-        const auto a = quadriga_lib::generate_antenna<double>("3GPP-UT", 10.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {}, p);
+        const auto a = quadriga_lib::generate_antenna<double>("3GPP-UT", 10.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {}, 0, p);
         REQUIRE(a.n_elements() == 8);
         const arma::uword i0 = arma::index_min(arma::abs(a.elevation_grid));
         for (arma::uword e = 0; e < 8; ++e)
@@ -1151,7 +1151,7 @@ TEST_CASE("generate_antenna 3GPP-UT - locations, device size, polarization and f
         quadriga_lib::arrayant<double> one; // A single sample is the isotropic element
         one.azimuth_grid = arma::vec{0.0}, one.elevation_grid = arma::vec{0.0};
         one.e_theta.ones(1, 1, 1), one.e_phi.zeros(1, 1, 1);
-        const auto b = quadriga_lib::generate_antenna<double>("3GPP-UT", 10.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {6}, one);
+        const auto b = quadriga_lib::generate_antenna<double>("3GPP-UT", 10.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {6}, 0, one);
         const arma::uword ib = arma::index_min(arma::abs(b.elevation_grid)), jb = arma::index_min(arma::abs(b.azimuth_grid - 0.5 * arma::datum::pi));
         CHECK(std::abs(b.e_theta(ib, jb, 0)) < 1e-6);
         CHECK(std::min(std::abs(b.e_phi(ib, jb, 0) - 1.0), std::abs(b.e_phi(ib, jb, 0) + 1.0)) < 1e-6); // +1 or -1
@@ -1159,7 +1159,7 @@ TEST_CASE("generate_antenna 3GPP-UT - locations, device size, polarization and f
     SECTION("A two-element pattern is the TR pair of field patterns")
     {
         const auto pair = quadriga_lib::generate_antenna<double>("3GPP", 10.0, 7.0e9, {125.0, 125.0, 22.5, 22.5, 5.3}, {}, {}, {2, 2});
-        const auto a = quadriga_lib::generate_antenna<double>("3GPP-UT", 10.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {}, pair);
+        const auto a = quadriga_lib::generate_antenna<double>("3GPP-UT", 10.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {}, 0, pair);
         CHECK(max_diff(a, call({}, {2, 2}, {}, {})) < 1e-12);
     }
     SECTION("Slants at roll 90 degrees have the two TR polarizations at boresight, in swapped order")
@@ -1229,8 +1229,8 @@ TEST_CASE("generate_antenna 3GPP-UT and 3GPP-CPE - input validation")
     REQUIRE_THROWS_WITH(dev("omni", {}, {1}), "Input 'locations' is not used by type 'omni'.");
     REQUIRE_THROWS_WITH(quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, NAN, {}, {}, {}, {4}), "Input 'pol' (polarization) values 4 to 6 are reserved; elements are combined through 'ports'.");
     const auto two = quadriga_lib::generate_antenna<double>("xpol", 30.0);
-    REQUIRE_THROWS_WITH(quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, NAN, {}, {}, {}, {2}, {}, {}, {}, {}, two), "Input 'pol' must be [1, 1] for a 'pattern' with more than one element.");
-    REQUIRE(quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, NAN, {}, {}, {}, {}, {}, {}, {}, {}, two).n_elements() == 16);
+    REQUIRE_THROWS_WITH(quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, NAN, {}, {}, {}, {2}, {}, {}, {}, {}, 0, two), "Input 'pol' must be [1, 1] for a 'pattern' with more than one element.");
+    REQUIRE(quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, NAN, {}, {}, {}, {}, {}, {}, {}, {}, 0, two).n_elements() == 16);
     REQUIRE_THROWS_WITH(quadriga_lib::generate_antenna<float>("3GPP-CPE", 30.0, NAN, {}, {}, {}, {}, {}, {}, {0.0, 1e300, 1e300}), "Input 'device_size' must be finite and >= 0.");
 }
 
@@ -1246,7 +1246,7 @@ template <typename dtype = double>
 static quadriga_lib::arrayant<dtype> ut_grip(double fc, const arma::uvec &loc, arma::uword grip, const arma::uvec &pol = {},
                                              const quadriga_lib::arrayant<dtype> &pattern = quadriga_lib::arrayant<dtype>())
 {
-    return quadriga_lib::generate_antenna<dtype>("3GPP-UT", 30.0, fc, {}, {}, {}, pol, {}, {}, {}, loc, pattern, false, grip);
+    return quadriga_lib::generate_antenna<dtype>("3GPP-UT", 30.0, fc, {}, {}, {}, pol, {}, {}, {}, loc, grip, pattern);
 }
 
 // Largest difference of the fields of 'g' from the fields of 'ref' times 10^(-L/20), with L the loss of the label of each
@@ -1316,7 +1316,7 @@ TEST_CASE("generate_antenna 3GPP-UT - grip loss of TR 38.901 Table 7.6.14.2-2")
         CHECK(grip_error(ut_grip<float>(7.0e9, all, 1), ut_grip(7.0e9, all, 0), all, 1, 1, geo) < 1e-5);
         CHECK(geo < 1e-6);
         CHECK(max_diff(ut_grip(7.0e9, all, 0), quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, 7.0e9)) < 1e-12);
-        CHECK(max_diff(quadriga_lib::generate_antenna<double>("3GPP", 30.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {}, {}, false, 0),
+        CHECK(max_diff(quadriga_lib::generate_antenna<double>("3GPP", 30.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {}, 0),
                        quadriga_lib::generate_antenna<double>("3GPP", 30.0, 7.0e9)) < 1e-12);
     }
     SECTION("Band limits and the default frequency")
@@ -1336,25 +1336,25 @@ TEST_CASE("generate_antenna 3GPP-UT - grip loss of TR 38.901 Table 7.6.14.2-2")
         // The default frequency 299792458 Hz (also NaN) is below 1 GHz
         for (const double f : {qd_nan, 299792458.0})
             CHECK(grip_error(ut_grip(f, low, 2), ut_grip(f, low, 0), low, 2, 0, geo) < 1e-12);
-        const auto dflt = quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, 299792458.0, {}, {}, {}, {}, {}, {}, {}, low, {}, false, 1);
+        const auto dflt = quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, 299792458.0, {}, {}, {}, {}, {}, {}, {}, low, 1);
         CHECK(grip_error(dflt, ut_grip(299792458.0, low, 0), low, 1, 0, geo) < 1e-12);
     }
     SECTION("Errors")
     {
         const std::string low = "Input 'grip': below 1 GHz ('center_freq' is 299792458 Hz), TR 38.901 Table 7.6.14.2-2 has values only for 'locations' 4 and 8.";
         CHECK_THROWS_WITH(ut_grip(qd_nan, {}, 1), low);
-        CHECK_THROWS_WITH(quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, NAN, {}, {}, {}, {}, {}, {}, {}, {}, {}, false, 3), low);
+        CHECK_THROWS_WITH(quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, NAN, {}, {}, {}, {}, {}, {}, {}, {}, 3), low);
         CHECK_THROWS_WITH(ut_grip(0.7e9, {4, 1}, 1), "Input 'grip': below 1 GHz ('center_freq' is 700000000 Hz), TR 38.901 Table 7.6.14.2-2 has values only for 'locations' 4 and 8.");
         CHECK_THROWS_WITH(ut_grip(10.0e9, {}, 2), "Input 'grip' needs a band of TR 38.901 Table 7.6.14.2-2 (below 1 GHz, 1 to 8.4 GHz or 14.5 to 15.5 GHz), but 'center_freq' is 10000000000 Hz.");
         CHECK_THROWS_WITH(ut_grip(7.0e9, {}, 4), "Input 'grip' must be 0 (none), 1 (one hand), 2 (dual hand) or 3 (head and one hand).");
         for (const char *type : {"3GPP", "3GPP-CPE", "3gpp-cpe", "omni", "custom"})
         {
             INFO(type);
-            CHECK_THROWS_WITH(quadriga_lib::generate_antenna<double>(type, 30.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {}, {}, false, 1),
+            CHECK_THROWS_WITH(quadriga_lib::generate_antenna<double>(type, 30.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {}, 1),
                               std::string("Input 'grip' is not used by type '") + type + "'.");
         }
         CHECK_NOTHROW(ut_grip(7.0e9, {}, 3));
-        CHECK_NOTHROW(quadriga_lib::generate_antenna<double>("3gpp-ut", 30.0, 15.0e9, {}, {}, {}, {}, {}, {}, {}, {}, {}, false, 3));
-        CHECK_NOTHROW(quadriga_lib::generate_antenna<double>("3GPP-CPE", 30.0, 20.0e9, {}, {}, {}, {}, {}, {}, {}, {}, {}, false, 0));
+        CHECK_NOTHROW(quadriga_lib::generate_antenna<double>("3gpp-ut", 30.0, 15.0e9, {}, {}, {}, {}, {}, {}, {}, {}, 3));
+        CHECK_NOTHROW(quadriga_lib::generate_antenna<double>("3GPP-CPE", 30.0, 20.0e9, {}, {}, {}, {}, {}, {}, {}, {}, 0));
     }
 }

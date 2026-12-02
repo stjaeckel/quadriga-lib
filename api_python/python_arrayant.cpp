@@ -75,9 +75,9 @@ void quadriga_lib_arrayant(py::module_ &m)
           py::arg("steer") = py::none(),
           py::arg("device_size") = py::none(),
           py::arg("locations") = py::none(),
+          py::arg("grip") = 0,
           py::arg("pattern") = py::none(),
           py::arg("apply_weights") = false,
-          py::arg("grip") = 0,
           py::arg("strict") = py::none());
 
     m.def("generate_irs", &generate_irs,

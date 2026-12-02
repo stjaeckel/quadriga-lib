@@ -33,13 +33,13 @@ ant = quadriga_lib.generate_antenna( 'custom', res, center_freq, element );
 
 % Uniform linear array (isotropic element) and TR 38.901 panel array
 ant = quadriga_lib.generate_antenna( 'ula', res, center_freq, [], panel, spacing, pol, ports, steer, ...
-    [], [], pattern, apply_weights );
+    [], [], [], pattern, apply_weights );
 ant = quadriga_lib.generate_antenna( '3GPP', res, center_freq, element, panel, spacing, pol, ports, steer, ...
-    [], [], pattern, apply_weights );
+    [], [], [], pattern, apply_weights );
 
 % Handheld UT and CPE
 ant = quadriga_lib.generate_antenna( '3GPP-UT', res, center_freq, element, [], [], pol, [], [], ...
-    device_size, locations, pattern, [], grip );
+    device_size, locations, grip, pattern );
 ```
 
 ## Inputs:
@@ -53,8 +53,8 @@ ant = quadriga_lib.generate_antenna( '3GPP-UT', res, center_freq, element, [], [
    | `custom`                     | One element with given beamwidths, peak gain equal to its directivity      | `element`                                                                          |
    | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
    | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
-   | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`, `grip`                    |
-   | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
+   | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `device_size`, `locations`, `grip`, `pattern`                    |
+   | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `device_size`, `locations`, `pattern`                            |
 - **`res`** — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has `floor(360 / res)` azimuth
   and `floor(180 / res)` elevation steps; NaN or <= 0: the default; ignored if `pattern` is given; default: 10 for
   `iso` and `xpol`, 1 otherwise
@@ -88,6 +88,8 @@ ant = quadriga_lib.generate_antenna( '3GPP-UT', res, center_freq, element, [], [
   `[0.15, 0.07, 0]` with X, Y > 0 and Z = 0, `3GPP-CPE` `[0, 0.2, 0.2]` with X = 0 and Y, Z >= 0
 - **`locations`** — TR location labels (`3GPP-UT` 1 to 8, `3GPP-CPE` 1 to 9), not array indices; any order, repeats
   allowed; default: all
+- **`grip`** — Grip of a handheld UT (`3GPP-UT`, TR 38.901 clause 7.6.14.2): 0 = none, 1 = one hand, 2 = dual hand,
+  3 = head and one hand; a code, not an index; default: 0 (also for `[]`)
 - **`pattern`** — Element struct to use instead of the default element: its field patterns (`e_theta`, `e_phi` with
   their grids) are copied to every element position; its `element_pos`, port weights and
   `center_freq` are not used, the generator sets them; a one-element pattern gets the polarizations of `pol`, one with
@@ -95,8 +97,6 @@ ant = quadriga_lib.generate_antenna( '3GPP-UT', res, center_freq, element, [], [
   irregular grid is first resampled to a regular one; default: `[]` (the element of the type)
 - **`apply_weights`** — If `true`, combine each port into one pattern at its sub-array center, without the ports of
   disabled beams; needs no memory for the element patterns; default: `false`
-- **`grip`** — Grip of a handheld UT (`3GPP-UT`, TR 38.901 clause 7.6.14.2): 0 = none, 1 = one hand, 2 = dual hand,
-  3 = head and one hand; a code, not an index; default: 0 (also for `[]`)
 
 ## Output:
 - **`ant`** — Arrayant struct; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·n_beams·Mg·Ng` ports
@@ -190,13 +190,13 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::cube steer = (nrhs < 9) ? arma::cube() : qd_mex_get_Cube<double>(prhs[8], false, "steer");
     const arma::vec device_size = (nrhs < 10) ? arma::vec() : qd_mex_get_Col<double>(prhs[9], false, "device_size");
     const arma::uvec locations = (nrhs < 11) ? arma::uvec() : qd_mex_get_Col<arma::uword>(prhs[10], false, "locations");
-    const quadriga_lib::arrayant<double> pattern = (nrhs < 12 || mxIsEmpty(prhs[11])) ? quadriga_lib::arrayant<double>() : qd_mex_struct2arrayant(prhs[11], false, false, "pattern"); // Validated by the C++ function
-    const bool apply_weights = (nrhs < 13) ? false : qd_mex_get_scalar<bool>(prhs[12], "apply_weights", false);
-    const arma::uword grip = (nrhs < 14) ? 0 : qd_mex_get_scalar<arma::uword>(prhs[13], "grip", 0);
+    const arma::uword grip = (nrhs < 12) ? 0 : qd_mex_get_scalar<arma::uword>(prhs[11], "grip", 0);
+    const quadriga_lib::arrayant<double> pattern = (nrhs < 13 || mxIsEmpty(prhs[12])) ? quadriga_lib::arrayant<double>() : qd_mex_struct2arrayant(prhs[12], false, false, "pattern"); // Validated by the C++ function
+    const bool apply_weights = (nrhs < 14) ? false : qd_mex_get_scalar<bool>(prhs[13], "apply_weights", false);
 
     quadriga_lib::arrayant<double> ant;
     CALL_QD(ant = quadriga_lib::generate_antenna<double>(type, res, center_freq, element, panel, spacing, pol, ports, steer,
-                                                         device_size, locations, pattern, apply_weights, grip));
+                                                         device_size, locations, grip, pattern, apply_weights));
 
     plhs[0] = qd_mex_arrayant2struct(ant);
 }

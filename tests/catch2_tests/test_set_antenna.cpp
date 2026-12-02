@@ -78,7 +78,7 @@ TEST_CASE("set_antenna - the argument form gives the same array as generate_ante
     };
     const std::vector<item> items = {
         {"ula", {{"res", {45.0}}, {"panel", {4.0}}, {"spacing", {0.7}}, {"ports", {2.0}}, {"apply_weights", {1.0}}},
-         quadriga_lib::generate_antenna<double>("ula", 45.0, 3.5e9, {}, {4}, {0.7}, {}, {2}, {}, {}, {}, ant_t(), true)},
+         quadriga_lib::generate_antenna<double>("ula", 45.0, 3.5e9, {}, {4}, {0.7}, {}, {2}, {}, {}, {}, 0, ant_t(), true)},
         {"3GPP-UT", {{"res", {45.0}}, {"pol", {2.0}}, {"device_size", {0.12, 0.06}}, {"locations", {3.0, 1.0}}},
          quadriga_lib::generate_antenna<double>("3GPP-UT", 45.0, 3.5e9, {}, {}, {}, {2}, {}, {}, {0.12, 0.06}, {3, 1})},
         {"custom", {{"res", {30.0}}, {"element", {50.0, 20.0, 15.0}}}, quadriga_lib::generate_antenna<double>("custom", 30.0, 3.5e9, {50.0, 20.0, 15.0})},
@@ -1065,7 +1065,7 @@ namespace
 // Handheld UT on a 30 degree grid with a grip, as generate_antenna gives it
 ant_t ut_grip(double fc, const arma::uvec &loc, arma::uword grip)
 {
-    return quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, fc, {}, {}, {}, {}, {}, {}, {}, loc, {}, false, grip);
+    return quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, fc, {}, {}, {}, {}, {}, {}, {}, loc, grip);
 }
 } // namespace
 

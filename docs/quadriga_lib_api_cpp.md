@@ -658,9 +658,9 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
     const double_cube &steer = {},
     const double_list &device_size = {},
     const uint_list &locations = {},
+    arma::uword grip = 0,
     const quadriga_lib::arrayant<dtype> &pattern = quadriga_lib::arrayant<dtype>(),
-    bool apply_weights = false,
-    arma::uword grip = 0);
+    bool apply_weights = false);
 ```
 
 ### Inputs:
@@ -674,8 +674,8 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
    | `custom`                     | One element with given beamwidths, peak gain equal to its directivity      | `element`                                                                          |
    | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
    | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
-   | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`, `grip`                    |
-   | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
+   | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `device_size`, `locations`, `grip`, `pattern`                    |
+   | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `device_size`, `locations`, `pattern`                            |
 - **`res`** *(optional)* — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has
   `floor(360 / res)` azimuth and `floor(180 / res)` elevation steps; NaN or <= 0: 10° for `iso` and `xpol`, 1°
   otherwise; ignored if `pattern` is given
@@ -710,6 +710,8 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   `[0.15, 0.07, 0]` with X, Y > 0 and Z = 0, `3GPP-CPE` `[0, 0.2, 0.2]` with X = 0 and Y, Z >= 0
 - **`locations`** *(optional)* — TR location labels (`3GPP-UT` 1 to 8, `3GPP-CPE` 1 to 9), not 0-based indices; any
   order, repeats allowed; default all
+- **`grip`** *(optional)* — Grip of a handheld UT (`3GPP-UT`, TR 38.901 clause 7.6.14.2): 0 = none, 1 = one hand,
+  2 = dual hand, 3 = head and one hand; a code, not an index; default 0
 - **`pattern`** *(optional)* — Element to use instead of the default element: its field patterns (`e_theta`,
   `e_phi` with their grids) are copied to every element position; its `element_pos`, port
   weights and `center_freq` are not used, the generator sets them; a one-element pattern gets the polarizations of
@@ -717,8 +719,6 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   element of the type; for `3GPP-UT`, a `pattern` on an irregular grid is first resampled to a regular one
 - **`apply_weights`** *(optional)* — If `true`, combine each port into one pattern at its sub-array center, without the
   ports of disabled beams; needs no memory for the element patterns
-- **`grip`** *(optional)* — Grip of a handheld UT (`3GPP-UT`, TR 38.901 clause 7.6.14.2): 0 = none, 1 = one hand,
-  2 = dual hand, 3 = head and one hand; a code, not an index; default 0
 
 ### Returns:
 - `quadriga_lib::arrayant<dtype>` — Antenna array object; panel arrays have `P·M·N·Mg·Ng` elements and
@@ -736,13 +736,13 @@ auto bs = quadriga_lib::generate_antenna("3GPP", 1.0, 6.0e9, {}, {4, 4, 1, 2}, {
 
 // FR2 panel with 8 beams per polarization and one stored pattern per port
 arma::mat beams = {{0, -45}, {0, -15}, {0, 15}, {0, 45}, {15, -45}, {15, -15}, {15, 15}, {15, 45}};
-auto fr2 = quadriga_lib::generate_antenna("3GPP", 1.0, 28.0e9, {}, {16, 16}, {}, {3, 2}, {1, 1}, beams, {}, {}, {}, true);
+auto fr2 = quadriga_lib::generate_antenna("3GPP", 1.0, 28.0e9, {}, {16, 16}, {}, {3, 2}, {1, 1}, beams, {}, {}, 0, {}, true);
 
 // Handheld UT at the locations (1, 7, 3, 5) of Table 7.8-2A, Config B
 auto ut = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {1, 7, 3, 5});
 
 // The same UT held in one hand (TR 38.901 clause 7.6.14.2)
-auto ut_hand = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {1, 7, 3, 5}, {}, false, 1);
+auto ut_hand = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {1, 7, 3, 5}, 1);
 ```
 
 ### Notes:

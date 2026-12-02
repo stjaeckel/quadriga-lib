@@ -718,8 +718,8 @@ qd_ant qd_generate(const std::string &line, const std::vector<std::string> &cols
     auto mat = [&](int id) { return has(id) ? T.get_matrix(0, (size_t)ci[id]) : arma::mat(); };
     const arma::vec panel = vec(c_panel), pol = vec(c_pol), ports = vec(c_ports), locations = vec(c_locations);
     return quadriga_lib::generate_antenna<double>(type, num(c_res), freq, vec(c_element), panel, vec(c_spacing), pol, ports,
-                                                  mat(c_steer), vec(c_device_size), locations, qd_ant(),
-                                                  has(c_apply_weights) && num(c_apply_weights) != 0.0, has(c_grip) ? (arma::uword)num(c_grip) : 0);
+                                                  mat(c_steer), vec(c_device_size), locations, has(c_grip) ? (arma::uword)num(c_grip) : 0,
+                                                  qd_ant(), has(c_apply_weights) && num(c_apply_weights) != 0.0);
 }
 
 // Number of pattern samples of the grid of a generated antenna; a QDANT file counts as large
