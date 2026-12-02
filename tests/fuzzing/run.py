@@ -574,6 +574,11 @@ def main():
 
     write_report(report, args, targets, info, findings, known_hits, flaky, started, load_before)
     say(f"{len(findings)} new finding(s), {len(known_hits)} known. Report: {report}")
+    # A target that ran no input tested nothing, e.g. when the sanitizers cannot reserve their memory under ulimit -v
+    idle = [t.name for t in targets if t.name in info and not info[t.name].get("runs")]
+    if idle:
+        sys.exit("Error: no input was run by " + ", ".join(idle) + f"; see the logs in {run_dir / 'logs'}. "
+                 "A common cause: the sanitizers do not start under a memory limit such as ulimit -v.")
 
 
 if __name__ == "__main__":
