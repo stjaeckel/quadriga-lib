@@ -8,6 +8,9 @@
 #include "qd_helpers_channel.hpp"
 
 #include <cmath>
+#include <complex>
+#include <locale>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -162,6 +165,72 @@ static inline void qd_ll_beam_widths(const arma::vec &b, const char *name, doubl
     w_az = b[0], w_el = b[b.n_elem - 1];
 }
 
+// Copies a tuple input of at most 4 values to x, missing values as NaN; 'list' names the entries in the message
+static inline void qd_ll_tuple4(const arma::vec &v, const char *name, const char *list, double x[4])
+{
+    if (v.n_elem > 4)
+        throw std::invalid_argument("Input '" + std::string(name) + "' must have at most 4 entries: " + list + ".");
+    for (arma::uword k = 0; k < 4; ++k)
+        x[k] = k < v.n_elem ? v[k] : arma::datum::nan;
+}
+
+static inline std::string qd_ll_num(double x) // Number for error messages, 6 digits, independent of the locale
+{
+    std::ostringstream s;
+    s.imbue(std::locale::classic());
+    s << x;
+    return s.str();
+}
+
+// Power-weighted mean phasor of the angles x * a [deg], normalised by the total power: its argument is the mean angle
+// of Annex A.4, its magnitude r gives the angular spread of Annex A.3, sqrt(-2 ln r), in [rad]
+static inline std::complex<double> qd_ll_phasor(const arma::vec &a, const arma::vec &p, double x)
+{
+    const double d = x * arma::datum::pi / 180.0;
+    std::complex<double> z = 0.0;
+    for (arma::uword i = 0; i < a.n_elem; ++i)
+        z += p[i] * std::polar(1.0, d * a[i]);
+    return z / arma::accu(p);
+}
+
+static inline double qd_ll_mean(const arma::vec &a, const arma::vec &p) // Annex A.4, [deg]
+{
+    return std::arg(qd_ll_phasor(a, p, 1.0)) * 180.0 / arma::datum::pi;
+}
+
+static inline double qd_ll_spread(const arma::vec &a, const arma::vec &p, double x) // Annex A.3 / eq. A-6, [deg]
+{
+    const double r = std::min(1.0, std::abs(qd_ll_phasor(a, p, x))); // r may pass 1 by rounding
+    return std::sqrt(-2.0 * std::log(r)) * 180.0 / arma::datum::pi;
+}
+
+// Scale factor s of Annex A.5: the smallest x >= 0 with AS(x) = target (eq. A-6), for the centred angles d [deg].
+// AS(x) is not monotonic, so a plain bisection may find a later crossing or none. Instead, x is sampled in steps of
+// 0.002, and the first step that reaches the target is refined by bisection. The search ends at x = 60 (Table
+// 7.7.5.1-1 needs up to 27.3, other K-factors more); then -1 is returned, with the largest spread found in as_max.
+static inline double qd_ll_scale_factor(const arma::vec &d, const arma::vec &p, double target, double &as_max)
+{
+    as_max = 0.0;
+    if (target == 0.0)
+        return 0.0;
+    const double step = 0.002;
+    for (int i = 1; i <= 30000; ++i)
+    {
+        const double as = qd_ll_spread(d, p, i * step);
+        as_max = std::max(as_max, as);
+        if (as < target)
+            continue;
+        double lo = (i - 1) * step, hi = i * step;
+        for (int j = 0; j < 60; ++j)
+        {
+            const double mid = 0.5 * (lo + hi);
+            (qd_ll_spread(d, p, mid) < target ? lo : hi) = mid;
+        }
+        return hi;
+    }
+    return -1.0;
+}
+
 // Sets the power of the rows outside a beam to 0: each row direction (cluster angles in [deg], columns c_az and c_el
 // of 'angles') is turned into the frame of the beam (heading = azimuth, tilt = -elevation, bank = 0), and the row is
 // inside if both local angles are within half the widths (with a tolerance of 1e-9 rad), edges included (eq. 7.7-3)
@@ -191,7 +260,9 @@ static inline void qd_ll_beam_mask(const arma::mat &angles, arma::uword c_az, ar
 
 qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, const arma::vec &ds_kf,
                                             const arma::vec &tx_beam_deg, const arma::vec &rx_beam_deg,
-                                            const arma::vec &beam_dir_deg, const arma::vec &window, bool normalize)
+                                            const arma::vec &beam_dir_deg, const arma::vec &spread_deg,
+                                            const arma::vec &mean_deg, const arma::vec &window, bool normalize,
+                                            bool keep_los, bool scale_rays)
 {
     const double nan = arma::datum::nan, inf = arma::datum::inf;
 
@@ -211,6 +282,8 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
     // Beams act on TDL models only, angle scaling on CDL models only; the two never meet
     if (!tdl && (tx_beam_deg.n_elem != 0 || rx_beam_deg.n_elem != 0 || beam_dir_deg.n_elem != 0))
         throw std::logic_error("Beams apply to TDL models only.");
+    if (tdl && (spread_deg.n_elem != 0 || mean_deg.n_elem != 0 || keep_los || scale_rays))
+        throw std::logic_error("Angle scaling applies to CDL models only.");
 
     // ds_kf = {ds, kf_dB}; NaN or missing = model default
     if (ds_kf.n_elem > 2)
@@ -223,18 +296,30 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
     if (!std::isnan(kf_dB) && !m->los)
         throw std::invalid_argument("Input 'ds_kf' must not set 'kf_dB' for '" + model + "', which has no LOS path.");
 
+    // Angle inputs: spreads {ASD, ASA, ESD, ESA} and means {AOD, AOA, EOD, EOA} in [deg]; NaN or missing = not given
+    double spread[4], mean[4];
+    qd_ll_tuple4(spread_deg, "spread_deg", "{ASD, ASA, ESD, ESA}", spread);
+    for (double x : spread)
+        if (!std::isnan(x) && (!std::isfinite(x) || x < 0.0))
+            throw std::invalid_argument("Input 'spread_deg' must hold finite values >= 0 in [deg], or NaN.");
+    qd_ll_tuple4(mean_deg, "mean_deg", "{AOD, AOA, EOD, EOA}", mean);
+    for (double x : mean)
+        if (std::isinf(x))
+            throw std::invalid_argument("Input 'mean_deg' must hold finite values in [deg], or NaN.");
+    if (keep_los && !m->los)
+        throw std::invalid_argument("Input 'keep_los' must be false for '" + model + "', which has no LOS path.");
+    if (keep_los && !(std::isnan(mean[0]) && std::isnan(mean[1]) && std::isnan(mean[2]) && std::isnan(mean[3])))
+        throw std::invalid_argument("Inputs 'keep_los' and 'mean_deg' cannot be combined: 'keep_los' keeps the LOS direction.");
+
     // Window
     if (window.n_elem != 0 && (window.n_elem != 2 || !window.is_finite() || window[0] < 0.0 || window[0] > window[1]))
         throw std::invalid_argument("Input 'window' must be empty or hold 2 finite values {start, end} in [s] with 0 <= start <= end.");
 
     // Beams and their directions {AOD, AOA, EOD, EOA}; NaN or missing = strongest row
-    double tx_az, tx_el, rx_az, rx_el, dir[4] = {nan, nan, nan, nan};
+    double tx_az, tx_el, rx_az, rx_el, dir[4];
     qd_ll_beam_widths(tx_beam_deg, "tx_beam_deg", tx_az, tx_el);
     qd_ll_beam_widths(rx_beam_deg, "rx_beam_deg", rx_az, rx_el);
-    if (beam_dir_deg.n_elem > 4)
-        throw std::invalid_argument("Input 'beam_dir_deg' must have at most 4 entries: {AOD, AOA, EOD, EOA}.");
-    for (arma::uword k = 0; k < beam_dir_deg.n_elem; ++k)
-        dir[k] = beam_dir_deg[k];
+    qd_ll_tuple4(beam_dir_deg, "beam_dir_deg", "{AOD, AOA, EOD, EOA}", dir);
     for (double x : dir)
         if (std::isinf(x))
             throw std::invalid_argument("Input 'beam_dir_deg' must hold finite values or NaN.");
@@ -288,6 +373,44 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
     const double ds_model = quadriga_lib::calc_delay_spread<double>({t.delay}, {t.power}, inf)[0];
     if (ds_model > 0.0)
         t.delay *= ds / ds_model;
+
+    // Angle translation and scaling (7.7.5.1), each angle on its own, with the powers after K and the LOS row (row 0)
+    // included; elevation (= 90 - zenith) is not wrapped, so rays may continue over the poles
+    for (arma::uword k = 0; k < 4; ++k)
+    {
+        if (std::isnan(spread[k]) && std::isnan(mean[k])) // Table angle; with keep_los, also without a spread
+            continue;
+        arma::vec a = t.angles.col(k);
+        const double mu = qd_ll_mean(a, t.power); // Model mean
+        arma::vec d = a - mu;
+        d -= 360.0 * arma::ceil((d - 180.0) / 360.0); // WrapTo180: (-180, 180]
+
+        double s = 1.0; // Mean only
+        if (!std::isnan(spread[k]))
+        {
+            double as_max;
+            s = qd_ll_scale_factor(d, t.power, spread[k], as_max);
+            if (s < 0.0)
+            {
+                static const char *name[4] = {"ASD", "ASA", "ESD", "ESA"};
+                const bool los_only = arma::accu(t.power > 0.0) == 1; // kf_dB = Inf
+                throw std::invalid_argument("Input 'spread_deg' asks for an " + std::string(name[k]) + " of " +
+                                            qd_ll_num(spread[k]) + " deg, but '" + model + "' reaches at most " +
+                                            qd_ll_num(as_max) + " deg" +
+                                            (los_only ? "; the LOS path alone has no spread." : "."));
+            }
+            if (scale_rays)
+                t.width[k] *= s;
+        }
+        d *= s; // Intermediate angles (eq. 7.7-5b, 7.7-5c)
+        if (keep_los) // eq. 7.7-6
+            a = d - d[0] + a[0];
+        else // eq. 7.7-5, with the requested or the model mean
+            a = d - qd_ll_mean(d, t.power) + (std::isnan(mean[k]) ? mu : mean[k]);
+        if (k < 2) // Azimuth to [-180, 180)
+            a -= 360.0 * arma::floor((a + 180.0) / 360.0);
+        t.angles.col(k) = a;
+    }
 
     // Beams: the default direction is that of the strongest row (the first of equal ones), for both ends
     if (tx_az != 0.0 || rx_az != 0.0)

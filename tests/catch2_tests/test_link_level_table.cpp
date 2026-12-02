@@ -3,7 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 // Table of the link-level channel models (qd_link_level_get_table): CDL and TDL tables of TR 38.901 clause 7.7, delay
-// scaling, K-factor, beams (rectangular mask of 7.7.4), delay window and power normalisation
+// scaling, K-factor, angle scaling (7.7.5.1), beams (rectangular mask of 7.7.4), delay window and power normalisation
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -143,7 +143,7 @@ namespace
     qd_link_level_table get(const std::string &name, arma::vec ds_kf = {}, bool normalize = true, arma::vec tx = {},
                             arma::vec rx = {}, arma::vec dir = {}, arma::vec window = {})
     {
-        return qd_link_level_get_table(name, tdl_of(name), ds_kf, tx, rx, dir, window, normalize);
+        return qd_link_level_get_table(name, tdl_of(name), ds_kf, tx, rx, dir, {}, {}, window, normalize, false, false);
     }
 
     bool rel_eq(double a, double b, double tol) { return std::abs(a - b) <= tol * std::max(std::abs(a), std::abs(b)); }
@@ -496,9 +496,9 @@ TEST_CASE("qd_link_level_get_table - Beams")
     CHECK_NOTHROW(get("TDL-A", {}, true, {}, {}, {NaN, NaN}));
 
     // Beams never meet the CDL models (angle scaling)
-    CHECK_THROWS_AS(qd_link_level_get_table("CDL-A", false, {}, b30, {}, {}, {}, true), std::logic_error);
-    CHECK_THROWS_AS(qd_link_level_get_table("CDL-A", false, {}, {}, b30, {}, {}, true), std::logic_error);
-    CHECK_THROWS_AS(qd_link_level_get_table("CDL-A", false, {}, {}, {}, {NaN}, {}, true), std::logic_error);
+    CHECK_THROWS_AS(qd_link_level_get_table("CDL-A", false, {}, b30, {}, {}, {}, {}, {}, true, false, false), std::logic_error);
+    CHECK_THROWS_AS(qd_link_level_get_table("CDL-A", false, {}, {}, b30, {}, {}, {}, {}, true, false, false), std::logic_error);
+    CHECK_THROWS_AS(qd_link_level_get_table("CDL-A", false, {}, {}, {}, {NaN}, {}, {}, {}, true, false, false), std::logic_error);
 }
 
 TEST_CASE("qd_link_level_get_table - Window")
@@ -568,9 +568,9 @@ TEST_CASE("qd_link_level_get_table - Model names and ds_kf")
     const std::string cdl = "Input 'model' must be one of 'CDL-A', 'CDL-B', 'CDL-C', 'CDL-D', 'CDL-E'.";
     const std::string tdl = "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E'.";
     for (const auto &name : {"CDL-F", "cdl-a", "TDL-A", "CDL", ""})
-        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, false, {}, {}, {}, {}, {}, true), cdl);
+        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, false, {}, {}, {}, {}, {}, {}, {}, true, false, false), cdl);
     for (const auto &name : {"TDL-F", "tdl-a", "CDL-A", "TDL-A "})
-        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, true, {}, {}, {}, {}, {}, true), tdl);
+        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, true, {}, {}, {}, {}, {}, {}, {}, true, false, false), tdl);
 
     REQUIRE_THROWS_WITH(get("CDL-A", {1e-7, 1.0, 2.0}), "Input 'ds_kf' must have at most 2 entries: {ds, kf_dB}.");
     for (double ds : {0.0, -1e-7, Inf, -Inf})
@@ -580,4 +580,302 @@ TEST_CASE("qd_link_level_get_table - Model names and ds_kf")
             REQUIRE_THROWS_WITH(get(name, {NaN, kf}), "Input 'ds_kf' must not set 'kf_dB' for '" + std::string(name) +
                                                           "', which has no LOS path.");
     CHECK_NOTHROW(get("CDL-A", {NaN, NaN}));
+}
+
+namespace
+{
+    // Angle scaling (TR 38.901 clause 7.7.5.1, Annex A.3 and A.4), computed here with explicit sums in [deg]
+    const double deg = arma::datum::pi / 180.0;
+
+    double a4_mean(const arma::vec &a, const arma::vec &p) // Annex A.4
+    {
+        double re = 0.0, im = 0.0;
+        for (arma::uword i = 0; i < a.n_elem; ++i)
+            re += p[i] * std::cos(a[i] * deg), im += p[i] * std::sin(a[i] * deg);
+        return std::atan2(im, re) / deg;
+    }
+
+    double a3_spread(const arma::vec &a, const arma::vec &p) // Annex A.3
+    {
+        double re = 0.0, im = 0.0;
+        for (arma::uword i = 0; i < a.n_elem; ++i)
+            re += p[i] * std::cos(a[i] * deg), im += p[i] * std::sin(a[i] * deg);
+        const double r = std::min(1.0, std::sqrt(re * re + im * im) / arma::accu(p));
+        return std::sqrt(-2.0 * std::log(r)) / deg;
+    }
+
+    double wrap180(double x) { return x - 360.0 * std::ceil((x - 180.0) / 360.0); } // (-180, 180]
+
+    // Largest difference between two angle columns; azimuth (k = 0, 1) modulo 360 deg
+    double max_diff(const arma::vec &a, const arma::vec &b, arma::uword k)
+    {
+        double m = 0.0;
+        for (arma::uword i = 0; i < a.n_elem; ++i)
+            m = std::max(m, std::abs(k < 2 ? wrap180(a[i] - b[i]) : a[i] - b[i]));
+        return m;
+    }
+
+    // Eq. 7.7-5 (mu_des = NaN: the model mean) or eq. 7.7-6 (keep_los, LOS in row 0) for one column of table angles a0
+    // with the powers p (after K) and the factor s
+    arma::vec scaled(const arma::vec &a0, const arma::vec &p, double s, double mu_des, bool keep_los)
+    {
+        const double mu = a4_mean(a0, p);
+        arma::vec ai(a0.n_elem);
+        for (arma::uword i = 0; i < a0.n_elem; ++i)
+            ai[i] = s * wrap180(a0[i] - mu);
+        if (keep_los)
+            return ai - ai[0] + a0[0];
+        return ai - a4_mean(ai, p) + (std::isnan(mu_des) ? mu : mu_des);
+    }
+
+    arma::vec at(arma::uword k, double v) // {NaN, NaN, NaN, NaN} with entry k = v
+    {
+        arma::vec x(4);
+        x.fill(arma::datum::nan);
+        x[k] = v;
+        return x;
+    }
+
+    qd_link_level_table ang(const std::string &name, arma::vec spread, arma::vec mean = {}, arma::vec ds_kf = {},
+                            bool keep_los = false, bool scale_rays = true, arma::vec window = {})
+    {
+        return qd_link_level_get_table(name, false, ds_kf, {}, {}, {}, spread, mean, window, true, keep_los, scale_rays);
+    }
+}
+
+TEST_CASE("qd_link_level_get_table - Scale factors of Table 7.7.5.1-1")
+{
+    // TR 38.901 v19.5.0 Table 7.7.5.1-1: model, angle {0 AOD, 1 AOA, 2 ZOD, 3 ZOA}, desired spread, scale factor (NaN =
+    // N/A). The stray 0.2397 in the CDL-E ASD-25 row is no ZOA value. CDL-D AOA 30 lies close to the largest spread of
+    // that model (30.0005 deg), so its factor is tested by the spread only.
+    struct sf
+    {
+        const char *model;
+        arma::uword k;
+        double spread, s;
+    };
+    const std::vector<sf> table = {
+        {"CDL-A", 0, 5, 0.0680}, {"CDL-A", 0, 10, 0.1360}, {"CDL-A", 0, 15, 0.2041}, {"CDL-A", 0, 25, 0.3405},
+        {"CDL-A", 1, 30, 0.3531}, {"CDL-A", 1, 45, 0.5268}, {"CDL-A", 1, 60, 0.6981},
+        {"CDL-A", 3, 5, 0.2397}, {"CDL-A", 3, 10, 0.4802}, {"CDL-A", 3, 15, 0.7225},
+        {"CDL-A", 2, 1, 0.0352}, {"CDL-A", 2, 3, 0.1056}, {"CDL-A", 2, 5, 0.1761},
+        {"CDL-B", 0, 5, 0.1238}, {"CDL-B", 0, 10, 0.2475}, {"CDL-B", 0, 15, 0.3710}, {"CDL-B", 0, 25, 0.6168},
+        {"CDL-B", 1, 30, 0.5417}, {"CDL-B", 1, 45, 0.8081}, {"CDL-B", 1, 60, 1.0709},
+        {"CDL-B", 3, 5, 0.6519}, {"CDL-B", 3, 10, 1.3018}, {"CDL-B", 3, 15, 1.9480},
+        {"CDL-B", 2, 1, 0.1940}, {"CDL-B", 2, 3, 0.5822}, {"CDL-B", 2, 5, 0.9705},
+        {"CDL-C", 0, 5, 0.1281}, {"CDL-C", 0, 10, 0.2568}, {"CDL-C", 0, 15, 0.3864}, {"CDL-C", 0, 25, 0.6513},
+        {"CDL-C", 1, 30, 0.4307}, {"CDL-C", 1, 45, 0.6447}, {"CDL-C", 1, 60, 0.8585},
+        {"CDL-C", 3, 5, 0.6476}, {"CDL-C", 3, 10, 1.2971}, {"CDL-C", 3, 15, 1.9504},
+        {"CDL-C", 2, 1, 0.3643}, {"CDL-C", 2, 3, 1.0929}, {"CDL-C", 2, 5, 1.8219},
+        {"CDL-D", 0, 5, 0.3231}, {"CDL-D", 0, 10, 0.6652}, {"CDL-D", 0, 15, 1.0594}, {"CDL-D", 0, 25, 5.8637},
+        {"CDL-D", 1, 30, 9.8888}, {"CDL-D", 1, 45, NaN}, {"CDL-D", 1, 60, NaN},
+        {"CDL-D", 3, 5, 4.3268}, {"CDL-D", 3, 10, 8.8868}, {"CDL-D", 3, 15, 14.0344},
+        {"CDL-D", 2, 1, 0.4477}, {"CDL-D", 2, 3, 1.3469}, {"CDL-D", 2, 5, 2.2579},
+        {"CDL-E", 0, 5, 0.3950}, {"CDL-E", 0, 10, 0.8009}, {"CDL-E", 0, 15, 1.2330}, {"CDL-E", 0, 25, 2.3627},
+        {"CDL-E", 1, 30, 2.9733}, {"CDL-E", 1, 45, NaN}, {"CDL-E", 1, 60, NaN},
+        {"CDL-E", 3, 5, 6.9195}, {"CDL-E", 3, 10, 14.8378}, {"CDL-E", 3, 15, 27.2849},
+        {"CDL-E", 2, 1, 0.9714}, {"CDL-E", 2, 3, 2.9180}, {"CDL-E", 2, 5, 4.8774}};
+    REQUIRE(table.size() == 65);
+
+    int n_factor = 0, n_spread = 0;
+    for (const sf &e : table)
+    {
+        CAPTURE(e.model, e.k, e.spread);
+        if (std::isnan(e.s))
+        {
+            CHECK_THROWS_AS(ang(e.model, at(e.k, e.spread)), std::invalid_argument);
+            continue;
+        }
+        const qd_link_level_table t = ang(e.model, at(e.k, e.spread));
+        const double s = t.width[e.k] / ref_of(e.model).width[e.k];
+        if (!(std::string(e.model) == "CDL-D" && e.k == 1))
+        {
+            CHECK(std::abs(s - e.s) <= 2e-4); // largest difference measured: 1.6e-4 (CDL-E ZOA 15)
+            ++n_factor;
+        }
+        CHECK(std::abs(a3_spread(t.angles.col(e.k), t.power) - e.spread) <= 1e-6);
+        ++n_spread;
+    }
+    CHECK(n_factor == 60);
+    CHECK(n_spread == 61);
+
+    // A K-factor that needs more than the largest factor of the table (27.3): CDL-E, K = 20 dB, ASD 10 deg (s = 59.0)
+    const qd_link_level_table t = ang("CDL-E", at(0, 10.0), {}, {NaN, 20.0});
+    CHECK(t.width[0] / 5.0 > 27.3);
+    CHECK(std::abs(a3_spread(t.angles.col(0), t.power) - 10.0) <= 1e-6);
+}
+
+TEST_CASE("qd_link_level_get_table - Angle mapping")
+{
+    // Each case: model, spread_deg, mean_deg, ds_kf, keep_los. Expected angles from eq. 7.7-5 or 7.7-6 with the A.4
+    // means computed here, the powers after K and s = returned width / table width; angles without inputs unchanged
+    struct mc
+    {
+        std::string model;
+        arma::vec spread, mean, ds_kf;
+        bool keep_los;
+    };
+    const std::vector<mc> cases = {
+        {"CDL-B", {10, 45, 3, 10}, {30, -150, 5, 10}, {}, false},    // eq. 7.7-5 with requested means
+        {"CDL-C", {25, NaN, 1}, {}, {}, false},                      // model means, AOA and EOA without inputs
+        {"CDL-A", {}, {170, NaN, NaN, -20}, {}, false},              // means without spreads (s = 1), across +-180 deg
+        {"CDL-B", {}, {NaN, NaN, NaN, 100}, {}, false},              // EOA mean beyond the pole, not wrapped
+        {"CDL-C", {}, {540, NaN, 250}, {}, false},                   // azimuth mean wrapped, elevation beyond 180 deg kept
+        {"CDL-E", {NaN, NaN, NaN, 15}, {}, {}, true},                // eq. 7.7-6, elevations up to 214 deg, not wrapped
+        {"CDL-D", {5, 30, 1, 15}, {}, {}, true},                     // eq. 7.7-6
+        {"CDL-E", {15, 30, 3, 5}, {-60, 20, -10, 30}, {NaN, 3.0}, false}, // powers after K
+        {"CDL-E", {NaN, NaN, 5}, {}, {NaN, 0.0}, true},              // eq. 7.7-6 after K, one angle
+        {"CDL-C", {0, 0, 0, 0}, {40, NaN, 12}, {}, false},           // spread 0: requested or model mean
+        {"CDL-D", {0, 0, 0, 0}, {}, {}, true}};                      // spread 0: the LOS direction
+    for (const mc &c : cases)
+    {
+        CAPTURE(c.model, c.spread.t(), c.mean.t(), c.ds_kf.t(), c.keep_los);
+        const qd_link_level_table t0 = ang(c.model, {}, {}, c.ds_kf);
+        const qd_link_level_table t = ang(c.model, c.spread, c.mean, c.ds_kf, c.keep_los);
+        REQUIRE(t.angles.n_rows == t0.angles.n_rows);
+        for (arma::uword k = 0; k < 4; ++k)
+        {
+            CAPTURE(k);
+            const double sp = k < c.spread.n_elem ? c.spread[k] : NaN, mu = k < c.mean.n_elem ? c.mean[k] : NaN;
+            if (std::isnan(sp) && std::isnan(mu))
+            {
+                CHECK(arma::approx_equal(t.angles.col(k), t0.angles.col(k), "absdiff", 0.0));
+                continue;
+            }
+            const double s = std::isnan(sp) ? 1.0 : t.width[k] / t0.width[k];
+            CHECK(max_diff(t.angles.col(k), scaled(t0.angles.col(k), t0.power, s, mu, c.keep_los), k) <= 1e-9);
+            if (sp > 0.0) // At spread 0, A.3 gives sqrt(2 eps) = 1.2e-6 deg from rounding; the angles are checked above
+                CHECK(std::abs(a3_spread(t.angles.col(k), t.power) - sp) <= 1e-6);
+            if (!std::isnan(mu)) // A.4 is circular, also for elevation; the unwrapped angles are checked above
+                CHECK(std::abs(wrap180(a4_mean(t.angles.col(k), t.power) - mu)) <= 1e-9);
+            if (c.keep_los)
+                CHECK(std::abs(t.angles(0, k) - t0.angles(0, k)) <= 1e-9);
+            if (k >= 2 && c.model == "CDL-E" && c.keep_los && sp == 15.0)
+                CHECK(arma::abs(t.angles.col(k)).max() > 180.0); // the case reaches beyond the range of a wrapped elevation
+            if (k < 2)
+                CHECK((t.angles.col(k).min() >= -180.0 && t.angles.col(k).max() < 180.0));
+        }
+    }
+
+    // The LOS shift with eq. 7.7-5 and the model mean (+1.15 deg for CDL-D AOD 5, +1.61 deg in elevation for CDL-E
+    // ZOA 15), but none with eq. 7.7-6
+    CHECK(std::abs(ang("CDL-D", at(0, 5.0)).angles(0, 0) - ref_of("CDL-D").aod[0] - 1.15) < 0.01);
+    CHECK(std::abs(ang("CDL-E", at(3, 15.0)).angles(0, 3) - (90.0 - ref_of("CDL-E").zoa[0]) - 1.61) < 0.01);
+    CHECK(std::abs(ang("CDL-E", at(3, 15.0), {}, {}, true).angles(0, 3) - (90.0 - ref_of("CDL-E").zoa[0])) <= 1e-9);
+
+    // The angles are scaled with the powers before the window (decision of the step order): the rows that the window
+    // keeps have the angles and widths of the call without window
+    const arma::vec sp = {10, 30, 3, 10}, mean = {20, NaN, 5};
+    const qd_link_level_table tn = ang("CDL-B", sp, mean);
+    const qd_link_level_table tw = ang("CDL-B", sp, mean, {}, false, true, {0.0, arma::median(tn.delay)});
+    REQUIRE(tw.delay.n_elem < tn.delay.n_elem);
+    CHECK(arma::approx_equal(tw.width, tn.width, "absdiff", 1e-12));
+    for (arma::uword i = 0; i < tw.delay.n_elem; ++i)
+    {
+        const arma::uvec j = arma::find(arma::abs(tn.delay - tw.delay[i]) <= 1e-18 && tn.power > 0.0);
+        REQUIRE(j.n_elem >= 1);
+        CHECK(arma::approx_equal(tw.angles.row(i), tn.angles.row(j[0]), "absdiff", 1e-12));
+    }
+}
+
+TEST_CASE("qd_link_level_get_table - Cluster widths and scale_rays")
+{
+    const arma::vec table_width(ref_of("CDL-B").width);
+    const qd_link_level_table t0 = ang("CDL-B", {});
+    const qd_link_level_table tf = ang("CDL-B", {10, NaN, 3}, {NaN, 20}, {}, false, false);
+    const qd_link_level_table ts = ang("CDL-B", {10, NaN, 3}, {NaN, 20}, {}, false, true);
+    CHECK(arma::approx_equal(t0.width, table_width, "absdiff", 0.0));
+    CHECK(arma::approx_equal(tf.width, table_width, "absdiff", 0.0));
+    CHECK(ts.width[1] == table_width[1]); // mean only: s = 1
+    CHECK(ts.width[3] == table_width[3]); // no input
+    CHECK(std::abs(ts.width[0] / table_width[0] - 0.2475) <= 2e-4);
+    CHECK(std::abs(ts.width[2] / table_width[2] - 0.5822) <= 2e-4);
+
+    // scale_rays changes only the widths
+    CHECK(arma::all(tf.type == ts.type));
+    CHECK(arma::approx_equal(tf.delay, ts.delay, "absdiff", 1e-18));
+    CHECK(arma::approx_equal(tf.power, ts.power, "absdiff", 1e-12));
+    CHECK(arma::approx_equal(tf.angles, ts.angles, "absdiff", 1e-12));
+    CHECK(tf.xpr_dB == ts.xpr_dB);
+
+    // Spread 0 gives s = 0: zero widths with scale_rays
+    const qd_link_level_table t_zero = ang("CDL-B", {0, NaN, 0});
+    CHECK(t_zero.width[0] == 0.0);
+    CHECK(t_zero.width[2] == 0.0);
+    CHECK(t_zero.width[1] == table_width[1]);
+}
+
+TEST_CASE("qd_link_level_get_table - Angle inputs: errors and infinite K")
+{
+    using Catch::Matchers::ContainsSubstring;
+    const qd_link_level_table t0 = ang("CDL-D", {});
+
+    // Not given: empty, NaN or missing trailing values
+    for (const arma::vec &x : {arma::vec{}, arma::vec{NaN}, arma::vec{NaN, NaN, NaN, NaN}})
+    {
+        const qd_link_level_table t = ang("CDL-D", x, x, {}, true);
+        CHECK(arma::approx_equal(t.angles, t0.angles, "absdiff", 0.0));
+        CHECK(arma::approx_equal(t.width, t0.width, "absdiff", 0.0));
+    }
+
+    REQUIRE_THROWS_WITH(ang("CDL-A", {1, 2, 3, 4, 5}), "Input 'spread_deg' must have at most 4 entries: {ASD, ASA, ESD, ESA}.");
+    for (double x : {Inf, -Inf, -1.0, -1e-300})
+        REQUIRE_THROWS_WITH(ang("CDL-A", at(2, x)), "Input 'spread_deg' must hold finite values >= 0 in [deg], or NaN.");
+    REQUIRE_THROWS_WITH(ang("CDL-A", {}, {1, 2, 3, 4, 5}), "Input 'mean_deg' must have at most 4 entries: {AOD, AOA, EOD, EOA}.");
+    for (double x : {Inf, -Inf})
+        REQUIRE_THROWS_WITH(ang("CDL-A", {}, at(1, x)), "Input 'mean_deg' must hold finite values in [deg], or NaN.");
+    for (const auto &name : {"CDL-A", "CDL-B", "CDL-C"})
+        REQUIRE_THROWS_WITH(ang(name, {}, {}, {}, true), "Input 'keep_los' must be false for '" + std::string(name) +
+                                                             "', which has no LOS path.");
+    for (arma::uword k = 0; k < 4; ++k)
+        REQUIRE_THROWS_WITH(ang("CDL-E", {}, at(k, 0.0), {}, true),
+                            "Inputs 'keep_los' and 'mean_deg' cannot be combined: 'keep_los' keeps the LOS direction.");
+
+    // Angle inputs belong to CDL models
+    for (bool keep_los : {false, true})
+        for (bool scale_rays : {false, true})
+            if (keep_los || scale_rays)
+                CHECK_THROWS_AS(qd_link_level_get_table("TDL-D", true, {}, {}, {}, {}, {}, {}, {}, true, keep_los, scale_rays),
+                                std::logic_error);
+    CHECK_THROWS_AS(qd_link_level_get_table("TDL-D", true, {}, {}, {}, {}, {NaN}, {}, {}, true, false, false), std::logic_error);
+    CHECK_THROWS_AS(qd_link_level_get_table("TDL-D", true, {}, {}, {}, {}, {}, {NaN}, {}, true, false, false), std::logic_error);
+
+    // Spreads that cannot be reached: the angle, the model, the request and the largest spread found
+    REQUIRE_THROWS_WITH(ang("CDL-D", at(1, 45.0)), ContainsSubstring("Input 'spread_deg' asks for an ASA of 45 deg, but 'CDL-D' reaches at most 30.000"));
+    REQUIRE_THROWS_WITH(ang("CDL-E", at(1, 60.0)), ContainsSubstring("ASA of 60 deg, but 'CDL-E' reaches at most 35.8 deg."));
+    REQUIRE_THROWS_WITH(ang("CDL-A", at(2, 90.0)), ContainsSubstring("an ESD of 90 deg, but 'CDL-A' reaches at most"));
+
+    // kf_dB = Inf: only the LOS row; a spread > 0 throws, spread 0 and a mean move the LOS direction
+    for (arma::uword k = 0; k < 4; ++k)
+        REQUIRE_THROWS_WITH(ang("CDL-D", at(k, 1.0), {}, {NaN, Inf}),
+                            ContainsSubstring("reaches at most 0 deg; the LOS path alone has no spread."));
+    const arma::rowvec los = t0.angles.row(0);
+    for (bool keep_los : {false, true})
+    {
+        const qd_link_level_table t = ang("CDL-D", {0, 0, 0, 0}, {}, {NaN, Inf}, keep_los);
+        REQUIRE(t.angles.n_rows == 1);
+        CHECK(arma::approx_equal(t.angles.row(0), los, "absdiff", 1e-12));
+    }
+    const qd_link_level_table tm = ang("CDL-D", {}, {30, -100, 5, 20}, {NaN, Inf});
+    for (arma::uword k = 0; k < 4; ++k)
+        CHECK(max_diff(tm.angles.col(k), arma::vec{arma::rowvec{30, -100, 5, 20}[k]}, k) <= 1e-12);
+
+    // kf_dB = -Inf: keep_los still uses the table LOS direction as reference, which has no power in the means
+    const ref_model &e = ref_of("CDL-E");
+    arma::vec p = ref_power(e);
+    p[0] = 0.0;
+    const arma::vec sp = {5, 30, 1, 5};
+    const qd_link_level_table t = ang("CDL-E", sp, {}, {NaN, -Inf}, true);
+    REQUIRE(t.angles.n_rows == e.delay.size() - 1);
+    for (arma::uword k = 0; k < 4; ++k)
+    {
+        CAPTURE(k);
+        const std::vector<double> &a = k == 0 ? e.aod : (k == 1 ? e.aoa : (k == 2 ? e.zod : e.zoa));
+        arma::vec a0(a);
+        if (k > 1)
+            a0 = 90.0 - a0;
+        const arma::vec x = scaled(a0, p, t.width[k] / e.width[k], NaN, true);
+        CHECK(max_diff(t.angles.col(k), x.tail(x.n_elem - 1), k) <= 1e-9);
+        CHECK(std::abs(a3_spread(t.angles.col(k), t.power) - sp[k]) <= 1e-6);
+    }
 }

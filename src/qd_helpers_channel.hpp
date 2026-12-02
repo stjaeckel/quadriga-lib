@@ -482,19 +482,22 @@ struct qd_link_level_table
     arma::vec delay;     // Delays in [s], [n_row]
     arma::vec power;     // Linear powers, [n_row]
     arma::mat angles;    // Cluster angles {AOD, AOA, EOD, EOA} in [deg], elevation = 90 - zenith, [n_row, 4]
-    arma::vec width;     // Cluster widths {c_ASD, c_ASA, c_ZSD, c_ZSA} in [deg], [4]
+    arma::vec width;     // Cluster widths {c_ASD, c_ASA, c_ZSD, c_ZSA} in [deg], times s with scale_rays, [4]
     double xpr_dB = 0.0; // Cluster XPR in [dB]
 };
 
-// Table of a CDL or TDL model: K-factor (eq. 7.7.6-1), delay scaling to the exact RMS delay spread (incl. LOS), beams
-// (rectangular mask of 7.7.4 on the CDL rows of the same letter), delay window, power normalisation; defined in
-// link_level_channels.cpp
+// Table of a CDL or TDL model: K-factor (eq. 7.7.6-1), delay scaling to the exact RMS delay spread (incl. LOS), angle
+// translation and scaling (7.7.5.1, Annex A.3 to A.5), beams (rectangular mask of 7.7.4 on the CDL rows of the same
+// letter), delay window, power normalisation; defined in link_level_channels.cpp
 // - model: "CDL-A" to "CDL-E" (tdl = false) or "TDL-A" to "TDL-E" (tdl = true); TDL rows carry the angles, widths and
 //   XPR of the CDL model of the same letter
-// - ds_kf, window, normalize, tx_beam_deg, rx_beam_deg, beam_dir_deg: the public inputs of get_channels_cdl and
-//   get_channels_tdl, checked with their messages (std::invalid_argument); beams with tdl = false throw std::logic_error
+// - ds_kf, tx_beam_deg, rx_beam_deg, beam_dir_deg, spread_deg, mean_deg, window, normalize, keep_los, scale_rays: the
+//   public inputs of get_channels_cdl and get_channels_tdl, checked with their messages (std::invalid_argument); beams
+//   with tdl = false and angle inputs with tdl = true throw std::logic_error
 qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, const arma::vec &ds_kf,
                                             const arma::vec &tx_beam_deg, const arma::vec &rx_beam_deg,
-                                            const arma::vec &beam_dir_deg, const arma::vec &window, bool normalize);
+                                            const arma::vec &beam_dir_deg, const arma::vec &spread_deg,
+                                            const arma::vec &mean_deg, const arma::vec &window, bool normalize,
+                                            bool keep_los, bool scale_rays);
 
 #endif
