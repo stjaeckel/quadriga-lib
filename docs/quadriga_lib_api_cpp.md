@@ -3475,8 +3475,8 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#get_channels_tr38901) · [Python](quad
 ### Declaration:
 ```cpp
 std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
-    const arrayant<double> &bs_array,
-    const arrayant<double> &ut_array,
+    const std::vector<arrayant<double>> &bs_array,
+    const std::vector<arrayant<double>> &ut_array,
     const std::string &scenario,
     const double_list &center_freq = {3.5e9},
     arma::uword n_ut = 1,
@@ -3503,8 +3503,9 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
 ```
 
 ### Inputs:
-- **`bs_array`** — BS antenna array, valid ([arrayant](#arrayant)); every sector uses it, turned to the sector heading
-- **`ut_array`** — UT antenna array, valid ([arrayant](#arrayant))
+- **`bs_array`** — BS antenna array, valid ([arrayant](#arrayant)), or one per frequency; every sector uses it, turned to the sector
+  heading; `[1 or n_freq]`
+- **`ut_array`** — UT antenna array, valid, or one per frequency; `[1 or n_freq]`
 - **`scenario`** — `"UMa"`, `"UMi"`, `"RMa"`, `"SMa"`, `"InH_Open"`, `"InH_Mixed"`, `"InF_SL"`, `"InF_DL"`,
   `"InF_SH"`, `"InF_DH"` or `"InF_HH"`; also with the prefix `"38.901_"`
 - **`center_freq`** *(optional)* — Carrier frequencies in Hz, ascending; one set of channels per frequency;
@@ -3569,8 +3570,8 @@ Simulation settings:
 ```cpp
 const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 4, 1, 1});
 const auto ut = quadriga_lib::generate_antenna<double>("xpol");
-auto chan = quadriga_lib::get_channels_tr38901(bs, ut, "UMa", {3.5e9}, 10, 1);   // 19 sites, 10 UTs per cell
-auto c2 = quadriga_lib::get_channels_tr38901(bs, ut, "UMi", 3.5e9, 10, 1, {}, 0, {}, {}, {}, {}, 0.1);   // one site, 100 ms
+auto chan = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 10, 1);   // 19 sites, 10 UTs per cell
+auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}, 0, {}, {}, {}, {}, 0.1);   // one site, 100 ms
 ```
 
 ### Notes:
@@ -3590,7 +3591,7 @@ auto c2 = quadriga_lib::get_channels_tr38901(bs, ut, "UMi", 3.5e9, 10, 1, {}, 0,
   `n_ut` UTs are dropped in each cell (`n_ut_total` = `n_ut` × the number of BS sectors); with the wrap-around, the
   outer cells see the interference of a large network, also with one site
 - **Serving sector**: the BS sector with the highest coupling gain (`"large_scale"`, TR 38.901 Table 7.8-1) or RSRP
-  (`"rsrp"`, Table 7.8-2) at the first frequency and for the first BS port with non-zero weights (no beam selection),
+  (`"rsrp"`, Table 7.8-2) at the first frequency, with its arrays and the first BS port with non-zero weights (no beam selection),
   see [attach_terminals](#attach_terminals). `links` = `"all"` generates the rays of all links once; the others generate only those to
   the serving sites, and with `"rsrp"` the attachment first generates the rays of all links in batches and discards
   them: about 1/n_site more ray generation than `"all"` (5 % with 19 sites), while only the rays to the serving
@@ -3599,6 +3600,8 @@ auto c2 = quadriga_lib::get_channels_tr38901(bs, ut, "UMi", 3.5e9, 10, 1, {}, 0,
   the clusters stay, the phases follow the motion (mobility `"phase"` of [get_channels_from_rays](#get_channels_from_rays))
 - **Several frequencies**: the clusters come from the same random values at all frequencies, scaled by the spreads of
   each frequency (method `"38.901_MF"`, TR 38.901 clause 7.6.5)
+- **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in metres; a grip array
+  holds the loss of its own band); one array per frequency sets each band, as [set_antenna](#set_antenna) with `center_freq`
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
   members and the name; `index` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`

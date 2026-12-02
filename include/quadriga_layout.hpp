@@ -313,8 +313,8 @@ namespace quadriga_lib
     // - One channel per UT and frequency (or per BS sector, UT and frequency); the serving sector as by attach_terminals
     // - The layout tuples are those of generate_layout; layout_out returns the layout with its links, for the manual path
     std::vector<channel<double>> get_channels_tr38901(
-        const arrayant<double> &bs_array,                    // BS array, used by all sectors
-        const arrayant<double> &ut_array,                    // UT array
+        const std::vector<arrayant<double>> &bs_array,       // BS array, used by all sectors; one for all bands or one per frequency, [1 or n_freq]
+        const std::vector<arrayant<double>> &ut_array,       // UT array; one for all bands or one per frequency, [1 or n_freq]
         const std::string &scenario,                         // Family "UMa", "UMi", "RMa", "SMa", "InH_Open", "InH_Mixed", "InF_SL", ...; also as preset name "38.901_UMa"
         const double_list &center_freq = {3.5e9},            // Frequencies in [Hz], [n_freq]; more than one: method "38.901_MF"
         arma::uword n_ut = 1,                                // UTs per cell

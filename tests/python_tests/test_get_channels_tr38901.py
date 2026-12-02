@@ -114,6 +114,38 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(TypeError, "Input 'oxygen' must be a bool or None."):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", oxygen=1)
 
+    def test_arrays_per_frequency(self):
+        # A list with one array per frequency: per-band grip losses of TR 38.901 Table 7.6.14.2-2 (grip 3, location 4:
+        # 7.8 dB at 7 GHz, 3.3 dB at 15 GHz) against the UT without grip; a dict, a list of one dict and the same dict per
+        # frequency give the same channels
+        kw = dict(n_ut=1, seed=17, grid=[0])
+        fc = [7e9, 15e9]
+        ut = lambda f, g: quadriga_lib.arrayant.generate_antenna("3GPP-UT", 30.0, center_freq=f, locations=[4], grip=g)
+        c0, g0, _, _ = quadriga_lib.channel.tr38901(self.bs, ut(7e9, 0), "UMi", fc, **kw)
+        c1, g1, _, _ = quadriga_lib.channel.tr38901([self.bs], [ut(7e9, 3), ut(15e9, 3)], "UMi", fc, **kw)
+        c2 = quadriga_lib.channel.tr38901(self.bs, ut(7e9, 3), "UMi", fc, **kw)[0]  # one grip array: its own band at both
+        self.assertEqual(len(c1), 6)
+        self.assertEqual(len(c2), 6)
+        for c in range(6):
+            p = [np.sum(np.abs(x[c]["coeff"][0]) ** 2) for x in (c0, c1, c2)]
+            npt.assert_allclose(10 * np.log10(p[1] / p[0]), -(7.8 if c < 3 else 3.3), rtol=0, atol=1e-9)
+            npt.assert_allclose(10 * np.log10(p[2] / p[0]), -7.8, rtol=0, atol=1e-9)
+        npt.assert_allclose(g1, g0 - 7.8, rtol=0, atol=1e-9)
+        ref = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", fc, **kw)[0]
+        for bs, ut_a in (([self.bs], (self.ut,)), ([self.bs, self.bs], [self.ut, self.ut])):
+            ch = quadriga_lib.channel.tr38901(bs, ut_a, "UMa", fc, **kw)[0]
+            self.assertEqual(len(ch), len(ref))
+            for a, b in zip(ch, ref):
+                npt.assert_allclose(a["coeff"][0], b["coeff"][0], rtol=0, atol=1e-12 * np.max(np.abs(b["coeff"][0])))
+        with self.assertRaisesRegex(ValueError, r"Input 'bs_array' must hold one array or one per frequency \(2\), but holds 3."):
+            quadriga_lib.channel.tr38901([self.bs] * 3, self.ut, "UMa", fc, **kw)
+        with self.assertRaisesRegex(ValueError, r"Input 'ut_array' must hold one array or one per frequency \(2\), but holds 0."):
+            quadriga_lib.channel.tr38901(self.bs, [], "UMa", fc, **kw)
+        with self.assertRaisesRegex(ValueError, "Input 'ut_array' must be an arrayant dict or a list of arrayant dicts, one per frequency."):
+            quadriga_lib.channel.tr38901(self.bs, [self.ut, 5], "UMa", fc, **kw)
+        with self.assertRaisesRegex(ValueError, "Input 'bs_array' must be an arrayant dict or a list of arrayant dicts, one per frequency."):
+            quadriga_lib.channel.tr38901("3gpp", self.ut, "UMa", fc, **kw)
+
     def test_defaults_and_keywords(self):
         # Positional center_freq; the default is 3.5 GHz; other optional arguments are keyword-only; None = default
         chan = quadriga_lib.channel.tr38901(self.bs, self.ut, "InH_Open", None, seed=1, spacing=None, grid=None, area=None, bs=None, ut=None,

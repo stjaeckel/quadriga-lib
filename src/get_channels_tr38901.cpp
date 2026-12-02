@@ -62,8 +62,8 @@ Generate the channels of a TR 38.901 scenario in one call
 ## Declaration:
 ```
 std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
-    const arrayant<double> &bs_array,
-    const arrayant<double> &ut_array,
+    const std::vector<arrayant<double>> &bs_array,
+    const std::vector<arrayant<double>> &ut_array,
     const std::string &scenario,
     const double_list &center_freq = {3.5e9},
     arma::uword n_ut = 1,
@@ -90,8 +90,9 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
 ```
 
 ## Inputs:
-- **`bs_array`** — BS antenna array, valid ([[arrayant]]); every sector uses it, turned to the sector heading
-- **`ut_array`** — UT antenna array, valid ([[arrayant]])
+- **`bs_array`** — BS antenna array, valid ([[arrayant]]), or one per frequency; every sector uses it, turned to the sector
+  heading; `[1 or n_freq]`
+- **`ut_array`** — UT antenna array, valid, or one per frequency; `[1 or n_freq]`
 - **`scenario`** — `"UMa"`, `"UMi"`, `"RMa"`, `"SMa"`, `"InH_Open"`, `"InH_Mixed"`, `"InF_SL"`, `"InF_DL"`,
   `"InF_SH"`, `"InF_DH"` or `"InF_HH"`; also with the prefix `"38.901_"`
 - **`center_freq`** *(optional)* — Carrier frequencies in Hz, ascending; one set of channels per frequency;
@@ -156,8 +157,8 @@ Simulation settings:
 ```
 const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 4, 1, 1});
 const auto ut = quadriga_lib::generate_antenna<double>("xpol");
-auto chan = quadriga_lib::get_channels_tr38901(bs, ut, "UMa", {3.5e9}, 10, 1);   // 19 sites, 10 UTs per cell
-auto c2 = quadriga_lib::get_channels_tr38901(bs, ut, "UMi", 3.5e9, 10, 1, {}, 0, {}, {}, {}, {}, 0.1);   // one site, 100 ms
+auto chan = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 10, 1);   // 19 sites, 10 UTs per cell
+auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}, 0, {}, {}, {}, {}, 0.1);   // one site, 100 ms
 ```
 
 ## Notes:
@@ -177,7 +178,7 @@ auto c2 = quadriga_lib::get_channels_tr38901(bs, ut, "UMi", 3.5e9, 10, 1, {}, 0,
   `n_ut` UTs are dropped in each cell (`n_ut_total` = `n_ut` × the number of BS sectors); with the wrap-around, the
   outer cells see the interference of a large network, also with one site
 - **Serving sector**: the BS sector with the highest coupling gain (`"large_scale"`, TR 38.901 Table 7.8-1) or RSRP
-  (`"rsrp"`, Table 7.8-2) at the first frequency and for the first BS port with non-zero weights (no beam selection),
+  (`"rsrp"`, Table 7.8-2) at the first frequency, with its arrays and the first BS port with non-zero weights (no beam selection),
   see [[attach_terminals]]. `links` = `"all"` generates the rays of all links once; the others generate only those to
   the serving sites, and with `"rsrp"` the attachment first generates the rays of all links in batches and discards
   them: about 1/n_site more ray generation than `"all"` (5 % with 19 sites), while only the rays to the serving
@@ -186,6 +187,8 @@ auto c2 = quadriga_lib::get_channels_tr38901(bs, ut, "UMi", 3.5e9, 10, 1, {}, 0,
   the clusters stay, the phases follow the motion (mobility `"phase"` of [[get_channels_from_rays]])
 - **Several frequencies**: the clusters come from the same random values at all frequencies, scaled by the spreads of
   each frequency (method `"38.901_MF"`, TR 38.901 clause 7.6.5)
+- **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in metres; a grip array
+  holds the loss of its own band); one array per frequency sets each band, as [[set_antenna]] with `center_freq`
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
   members and the name; `index` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`
@@ -201,7 +204,7 @@ auto c2 = quadriga_lib::get_channels_tr38901(bs, ut, "UMi", 3.5e9, 10, 1, {}, 0,
 MD!*/
 
 std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
-    const arrayant<double> &bs_array, const arrayant<double> &ut_array, const std::string &scenario, const double_list &center_freq_in,
+    const std::vector<arrayant<double>> &bs_array, const std::vector<arrayant<double>> &ut_array, const std::string &scenario, const double_list &center_freq_in,
     arma::uword n_ut, arma::sword seed, const double_list &spacing_in, const double_list &grid_in, const double_list &area_in, const double_list &bs_in,
     const double_list &ut_in, const double_list &indoor_in, const double_list &time_grid_in, const std::string &los, const std::string &output,
     const std::string &attach, const std::string &links, bool link_gain, bool uplink, bool oxygen, double o2i_low,
@@ -217,10 +220,15 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     const arma::vec &time_grid = time_grid_in.vec();
     
     for (const auto &[a, name] : {std::make_pair(&bs_array, "bs_array"), std::make_pair(&ut_array, "ut_array")})
-        if (const std::string e = a->is_valid(); !e.empty())
-            throw std::invalid_argument("Input '" + std::string(name) + "': " + e);
+        for (size_t k = 0; k < a->size(); ++k)
+            if (const std::string e = (*a)[k].is_valid(); !e.empty())
+                throw std::invalid_argument((a->size() > 1 ? "Entry " + std::to_string(k) + ": " : std::string()) + "Input '" + name + "': " + e);
     if (center_freq.is_empty())
         throw std::invalid_argument("Input 'center_freq' must not be empty.");
+    for (const auto &[a, name] : {std::make_pair(&bs_array, "bs_array"), std::make_pair(&ut_array, "ut_array")})
+        if (a->size() != 1 && a->size() != center_freq.n_elem)
+            throw std::invalid_argument("Input '" + std::string(name) + "' must hold one array or one per frequency (" + std::to_string(center_freq.n_elem) +
+                                        "), but holds " + std::to_string(a->size()) + ".");
     if (n_ut == 0)
         throw std::invalid_argument("Input 'n_ut' must be at least 1.");
     if (time_grid.n_elem > 2)
@@ -256,8 +264,12 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         throw std::invalid_argument("Input 'los' cannot be 'nlos' for 'InF_HH', which is always LOS.");
 
     layout L = generate_layout(preset, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, {}, true, seed);
-    set_antenna(L, bs_array, false);
-    set_antenna(L, ut_array, true);
+    for (const auto &[a, rx] : {std::make_pair(&bs_array, false), std::make_pair(&ut_array, true)})
+        if (a->size() == 1) // One array for all bands
+            set_antenna(L, (*a)[0], rx);
+        else
+            for (arma::uword k = 0; k < center_freq.n_elem; ++k)
+                set_antenna(L, (*a)[k], rx, {}, center_freq[k]);
     init_link_states(L, center_freq.n_elem > 1 ? "38.901_MF" : "38.901", std::isnan(o2i_low) ? arma::vec() : arma::vec{o2i_low}, false,
                      2.0e9, "", -1, config_dirs);
     if (los != "auto")
@@ -271,10 +283,11 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         rays = generate_rays(L);
     arma::uvec site;
     arma::mat g;
+    const arrayant<double> &bs0 = bs_array[0]; // The array of the first frequency, at which the attachment is evaluated
     arma::uword i_tx_port = 0; // The first BS port with non-zero weights; without one, attach_terminals throws
-    while (i_tx_port < bs_array.port_weights.n_cols && arma::abs(bs_array.port_weights.col(i_tx_port)).max() == 0.0)
+    while (i_tx_port < bs0.port_weights.n_cols && arma::abs(bs0.port_weights.col(i_tx_port)).max() == 0.0)
         ++i_tx_port;
-    if (i_tx_port >= bs_array.port_weights.n_cols) // None, or empty port weights (identity)
+    if (i_tx_port >= bs0.port_weights.n_cols) // None, or empty port weights (identity)
         i_tx_port = 0;
     const arma::uvec node = attach_terminals(L, attach, rays, 0, i_tx_port, oxygen, &site, &g);
     const layout_links &K = L.links;

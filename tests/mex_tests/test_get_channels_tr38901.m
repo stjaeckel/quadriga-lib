@@ -88,6 +88,30 @@ for n = 1 : 3
 end
 assertTrue( all( gains{3}(:) < gains{1}(:) ) );
 
+%% One array per frequency as a struct array: the grip loss of each band (TR 38.901 Table 7.6.14.2-2, grip 3, location 4:
+% 7.8 dB at 7 GHz, 3.3 dB at 15 GHz) against the UT without grip; one struct or the same struct per frequency agree
+u0 = quadriga_lib.generate_antenna( '3GPP-UT', 30, 7e9, [], [], [], [], [], [], [], 4, 0 );
+u7 = quadriga_lib.generate_antenna( '3GPP-UT', 30, 7e9, [], [], [], [], [], [], [], 4, 3 );
+u15 = quadriga_lib.generate_antenna( '3GPP-UT', 30, 15e9, [], [], [], [], [], [], [], 4, 3 );
+[ c0, g0 ] = quadriga_lib.get_channels_tr38901( bs, u0, 'UMi', [ 7e9, 15e9 ], 1, 17, [], 0 );
+[ c1, g1 ] = quadriga_lib.get_channels_tr38901( bs, [ u7, u15 ], 'UMi', [ 7e9, 15e9 ], 1, 17, [], 0 );
+assertEqual( size( c1 ), [ 1, 6 ] );
+loss = [ 7.8, 7.8, 7.8, 3.3, 3.3, 3.3 ];
+for n = 1 : 6
+    ratio = sum( abs( c1(n).coeff(:) ).^2 ) / sum( abs( c0(n).coeff(:) ).^2 );
+    assertElementsAlmostEqual( 10 * log10( ratio ), -loss(n), 'absolute', 1e-9 );
+end
+assertElementsAlmostEqual( g1, g0 - 7.8, 'absolute', 1e-9 );
+c2 = quadriga_lib.get_channels_tr38901( [ bs, bs ], [ ut, ut ], 'UMa', [ 3.5e9, 28e9 ], 1, 5, [], 0 );
+c3 = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', [ 3.5e9, 28e9 ], 1, 5, [], 0 );
+for n = 1 : 6
+    assertTrue( max( abs( c2(n).coeff(:) - c3(n).coeff(:) ) ) <= 1e-12 * max( abs( c3(n).coeff(:) ) ) );
+end
+assert_throws( @() quadriga_lib.get_channels_tr38901( [ bs, bs, bs ], ut, 'UMa', [ 3.5e9, 28e9 ], 1, 5, [], 0 ), ...
+    'Input ''bs_array'' must hold one array or one per frequency (2), but holds 3.' );                                % C++
+assert_throws( @() quadriga_lib.get_channels_tr38901( bs, [ ut, ut ], 'UMa', 3.5e9, 1, 5, [], 0 ), ...
+    'Input ''ut_array'' must hold one array or one per frequency (1), but holds 2.' );                                % C++
+
 %% Defaults: 3.5 GHz, one UT per cell of the 12 InH cells
 h = quadriga_lib.get_channels_tr38901( bs, ut, 'InH_Open', [], [], 1 );
 assertEqual( size( h ), [ 1, 12 ] );

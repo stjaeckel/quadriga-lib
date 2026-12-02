@@ -2402,8 +2402,9 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_tr38901) · [Python](quadrig
 ```
 
 ### Inputs:
-- **`bs_array`** — BS antenna array, struct, fields in [generate_antenna](#generate_antenna); every sector uses it, turned to the sector heading
-- **`ut_array`** — UT antenna array, struct, fields in [generate_antenna](#generate_antenna)
+- **`bs_array`** — BS antenna array, struct, fields in [generate_antenna](#generate_antenna), or a struct array with one per frequency; every
+  sector uses it, turned to the sector heading
+- **`ut_array`** — UT antenna array, struct, or a struct array with one per frequency
 - **`scenario`** — `'UMa'`, `'UMi'`, `'RMa'`, `'SMa'`, `'InH_Open'`, `'InH_Mixed'`, `'InF_SL'`, `'InF_DL'`,
   `'InF_SH'`, `'InF_DH'` or `'InF_HH'`; also with the prefix `'38.901_'`
 - **`center_freq`** — Carrier frequencies in Hz, ascending; one set of channels per frequency; default: 3.5e9;
@@ -2487,7 +2488,7 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, []
   `n_ut` UTs are dropped in each cell (`n_ut_total` = `n_ut` × the number of BS sectors); with the wrap-around, the
   outer cells see the interference of a large network, also with one site
 - **Serving sector**: the BS sector with the highest coupling gain (`'large_scale'`, TR 38.901 Table 7.8-1) or RSRP
-  (`'rsrp'`, Table 7.8-2) at the first frequency and for the first BS port with non-zero weights (no beam selection),
+  (`'rsrp'`, Table 7.8-2) at the first frequency, with its arrays and the first BS port with non-zero weights (no beam selection),
   see [attach_terminals](#attach_terminals). `links` = `'all'` generates the rays of all links once; the others generate only those to
   the serving sites, and with `'rsrp'` the attachment first generates the rays of all links in batches and discards
   them: about 1/n_site more ray generation than `'all'` (5 % with 19 sites), while only the rays to the serving
@@ -2496,6 +2497,8 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, []
   the clusters stay, the phases follow the motion (mobility `'phase'` of [get_channels_from_rays](#get_channels_from_rays))
 - **Several frequencies**: the clusters come from the same random values at all frequencies, scaled by the spreads of
   each frequency (method `'38.901_MF'`, TR 38.901 clause 7.6.5)
+- **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in metres; a grip array
+  holds the loss of its own band); one array per frequency sets each band, as [set_antenna](#set_antenna) with `center_freq`
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
   members and the name; `index` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`
