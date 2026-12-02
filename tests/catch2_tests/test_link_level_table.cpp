@@ -1,0 +1,583 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
+// Part of quadriga-lib — see LICENSE for terms.
+
+// Table of the link-level channel models (qd_link_level_get_table): CDL and TDL tables of TR 38.901 clause 7.7, delay
+// scaling, K-factor, beams (rectangular mask of 7.7.4), delay window and power normalisation
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include "quadriga_lib.hpp"
+#include "qd_helpers_channel.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace
+{
+    // Transcription of TR 38.901 v19.5.0, Tables 7.7.1-1 to 7.7.1-5 (CDL) and 7.7.2-1 to 7.7.2-5 (TDL), by column; the
+    // TDL entries carry the angles and cluster parameters of the CDL model of the same letter
+    struct ref_model
+    {
+        std::string name;
+        bool los; // First row is the LOS path
+        std::vector<double> delay, pdB, aod, aoa, zod, zoa;
+        std::vector<double> width; // c_ASD, c_ASA, c_ZSD, c_ZSA in [deg]
+        double xpr_dB;
+    };
+
+    const std::vector<ref_model> ref_models = {
+    {"CDL-A", false, {0, 0.3819, 0.4025, 0.5868, 0.461, 0.5375, 0.6708, 0.575, 0.7618, 1.5375, 1.8978, 2.2242, 2.1718, 2.4942, 2.5119, 3.0582, 4.081, 4.4579, 4.5695, 4.7966, 5.0066, 5.3043, 9.6586},
+     {-13.4, 0, -2.2, -4, -6, -8.2, -9.9, -10.5, -7.5, -15.9, -6.6, -16.7, -12.4, -15.2, -10.8, -11.3, -12.7, -16.2, -18.3, -18.9, -16.6, -19.9, -29.7},
+     {-178.1, -4.2, -4.2, -4.2, 90.2, 90.2, 90.2, 121.5, -81.7, 158.4, -83, 134.8, -153, -172, -129.9, -136, 165.4, 148.4, 132.7, -118.6, -154.1, 126.5, -56.2},
+     {51.3, -152.7, -152.7, -152.7, 76.6, 76.6, 76.6, -1.8, -41.9, 94.2, 51.9, -115.9, 26.6, 76.6, -7, -23, -47.2, 110.4, 144.5, 155.3, 102, -151.8, 55.2},
+     {50.2, 93.2, 93.2, 93.2, 122, 122, 122, 150.2, 55.2, 26.4, 126.4, 171.6, 151.4, 157.2, 47.2, 40.4, 43.3, 161.8, 10.8, 16.7, 171.7, 22.7, 144.9},
+     {125.4, 91.3, 91.3, 91.3, 94, 94, 94, 47.1, 56, 30.1, 58.8, 26, 49.2, 143.1, 117.4, 122.7, 123.2, 32.6, 27.2, 15.2, 146, 150.7, 156.1},
+     {5, 11, 3, 3}, 10},
+    {"TDL-A", false, {0, 0.3819, 0.4025, 0.5868, 0.461, 0.5375, 0.6708, 0.575, 0.7618, 1.5375, 1.8978, 2.2242, 2.1718, 2.4942, 2.5119, 3.0582, 4.081, 4.4579, 4.5695, 4.7966, 5.0066, 5.3043, 9.6586},
+     {-13.4, 0, -2.2, -4, -6, -8.2, -9.9, -10.5, -7.5, -15.9, -6.6, -16.7, -12.4, -15.2, -10.8, -11.3, -12.7, -16.2, -18.3, -18.9, -16.6, -19.9, -29.7},
+     {-178.1, -4.2, -4.2, -4.2, 90.2, 90.2, 90.2, 121.5, -81.7, 158.4, -83, 134.8, -153, -172, -129.9, -136, 165.4, 148.4, 132.7, -118.6, -154.1, 126.5, -56.2},
+     {51.3, -152.7, -152.7, -152.7, 76.6, 76.6, 76.6, -1.8, -41.9, 94.2, 51.9, -115.9, 26.6, 76.6, -7, -23, -47.2, 110.4, 144.5, 155.3, 102, -151.8, 55.2},
+     {50.2, 93.2, 93.2, 93.2, 122, 122, 122, 150.2, 55.2, 26.4, 126.4, 171.6, 151.4, 157.2, 47.2, 40.4, 43.3, 161.8, 10.8, 16.7, 171.7, 22.7, 144.9},
+     {125.4, 91.3, 91.3, 91.3, 94, 94, 94, 47.1, 56, 30.1, 58.8, 26, 49.2, 143.1, 117.4, 122.7, 123.2, 32.6, 27.2, 15.2, 146, 150.7, 156.1},
+     {5, 11, 3, 3}, 10},
+    {"CDL-B", false, {0, 0.1072, 0.2155, 0.2095, 0.287, 0.2986, 0.3752, 0.5055, 0.3681, 0.3697, 0.57, 0.5283, 1.1021, 1.2756, 1.5474, 1.7842, 2.0169, 2.8294, 3.0219, 3.6187, 4.1067, 4.279, 4.7834},
+     {0, -2.2, -4, -3.2, -9.8, -1.2, -3.4, -5.2, -7.6, -3, -8.9, -9, -4.8, -5.7, -7.5, -1.9, -7.6, -12.2, -9.8, -11.4, -14.9, -9.2, -11.3},
+     {9.3, 9.3, 9.3, -34.1, -65.4, -11.4, -11.4, -11.4, -67.2, 52.5, -72, 74.3, -52.2, -50.5, 61.4, 30.6, -72.5, -90.6, -77.6, -82.6, -103.6, 75.6, -77.6},
+     {-173.3, -173.3, -173.3, 125.5, -88, 155.1, 155.1, 155.1, -89.8, 132.1, -83.6, 95.3, 103.7, -87.8, -92.5, -139.1, -90.6, 58.6, -79, 65.8, 52.7, 88.7, -60.4},
+     {105.8, 105.8, 105.8, 115.3, 119.3, 103.2, 103.2, 103.2, 118.2, 102, 100.4, 98.3, 103.4, 102.5, 101.4, 103, 100, 115.2, 100.5, 119.6, 118.7, 117.8, 115.7},
+     {78.9, 78.9, 78.9, 63.3, 59.9, 67.5, 67.5, 67.5, 82.6, 66.3, 61.6, 58, 78.2, 82, 62.4, 78, 60.9, 82.9, 60.8, 57.3, 59.9, 60.1, 62.3},
+     {10, 22, 3, 7}, 8},
+    {"TDL-B", false, {0, 0.1072, 0.2155, 0.2095, 0.287, 0.2986, 0.3752, 0.5055, 0.3681, 0.3697, 0.57, 0.5283, 1.1021, 1.2756, 1.5474, 1.7842, 2.0169, 2.8294, 3.0219, 3.6187, 4.1067, 4.279, 4.7834},
+     {0, -2.2, -4, -3.2, -9.8, -1.2, -3.4, -5.2, -7.6, -3, -8.9, -9, -4.8, -5.7, -7.5, -1.9, -7.6, -12.2, -9.8, -11.4, -14.9, -9.2, -11.3},
+     {9.3, 9.3, 9.3, -34.1, -65.4, -11.4, -11.4, -11.4, -67.2, 52.5, -72, 74.3, -52.2, -50.5, 61.4, 30.6, -72.5, -90.6, -77.6, -82.6, -103.6, 75.6, -77.6},
+     {-173.3, -173.3, -173.3, 125.5, -88, 155.1, 155.1, 155.1, -89.8, 132.1, -83.6, 95.3, 103.7, -87.8, -92.5, -139.1, -90.6, 58.6, -79, 65.8, 52.7, 88.7, -60.4},
+     {105.8, 105.8, 105.8, 115.3, 119.3, 103.2, 103.2, 103.2, 118.2, 102, 100.4, 98.3, 103.4, 102.5, 101.4, 103, 100, 115.2, 100.5, 119.6, 118.7, 117.8, 115.7},
+     {78.9, 78.9, 78.9, 63.3, 59.9, 67.5, 67.5, 67.5, 82.6, 66.3, 61.6, 58, 78.2, 82, 62.4, 78, 60.9, 82.9, 60.8, 57.3, 59.9, 60.1, 62.3},
+     {10, 22, 3, 7}, 8},
+    {"CDL-C", false, {0, 0.2099, 0.2219, 0.2329, 0.2176, 0.6366, 0.6448, 0.656, 0.6584, 0.7935, 0.8213, 0.9336, 1.2285, 1.3083, 2.1704, 2.7105, 4.2589, 4.6003, 5.4902, 5.6077, 6.3065, 6.6374, 7.0427, 8.6523},
+     {-4.4, -1.2, -3.5, -5.2, -2.5, 0, -2.2, -3.9, -7.4, -7.1, -10.7, -11.1, -5.1, -6.8, -8.7, -13.2, -13.9, -13.9, -15.8, -17.1, -16, -15.7, -21.6, -22.8},
+     {-46.6, -22.8, -22.8, -22.8, -40.7, 0.3, 0.3, 0.3, 73.1, -64.5, 80.2, -97.1, -55.3, -64.3, -78.5, 102.7, 99.2, 88.8, -101.9, 92.2, 93.3, 106.6, 119.5, -123.8},
+     {-101, 120, 120, 120, -127.5, 170.4, 170.4, 170.4, 55.4, 66.5, -48.1, 46.9, 68.1, -68.7, 81.5, 30.7, -16.4, 3.8, -13.7, 9.7, 5.6, 0.7, -21.9, 33.6},
+     {97.2, 98.6, 98.6, 98.6, 100.6, 99.2, 99.2, 99.2, 105.2, 95.3, 106.1, 93.5, 103.7, 104.2, 93, 104.2, 94.9, 93.1, 92.2, 106.7, 93, 92.9, 105.2, 107.8},
+     {87.6, 72.1, 72.1, 72.1, 70.1, 75.3, 75.3, 75.3, 67.4, 63.8, 71.4, 60.5, 90.6, 60.1, 61, 100.7, 62.3, 66.7, 52.9, 61.8, 51.9, 61.7, 58, 57},
+     {2, 15, 3, 7}, 7},
+    {"TDL-C", false, {0, 0.2099, 0.2219, 0.2329, 0.2176, 0.6366, 0.6448, 0.656, 0.6584, 0.7935, 0.8213, 0.9336, 1.2285, 1.3083, 2.1704, 2.7105, 4.2589, 4.6003, 5.4902, 5.6077, 6.3065, 6.6374, 7.0427, 8.6523},
+     {-4.4, -1.2, -3.5, -5.2, -2.5, 0, -2.2, -3.9, -7.4, -7.1, -10.7, -11.1, -5.1, -6.8, -8.7, -13.2, -13.9, -13.9, -15.8, -17.1, -16, -15.7, -21.6, -22.8},
+     {-46.6, -22.8, -22.8, -22.8, -40.7, 0.3, 0.3, 0.3, 73.1, -64.5, 80.2, -97.1, -55.3, -64.3, -78.5, 102.7, 99.2, 88.8, -101.9, 92.2, 93.3, 106.6, 119.5, -123.8},
+     {-101, 120, 120, 120, -127.5, 170.4, 170.4, 170.4, 55.4, 66.5, -48.1, 46.9, 68.1, -68.7, 81.5, 30.7, -16.4, 3.8, -13.7, 9.7, 5.6, 0.7, -21.9, 33.6},
+     {97.2, 98.6, 98.6, 98.6, 100.6, 99.2, 99.2, 99.2, 105.2, 95.3, 106.1, 93.5, 103.7, 104.2, 93, 104.2, 94.9, 93.1, 92.2, 106.7, 93, 92.9, 105.2, 107.8},
+     {87.6, 72.1, 72.1, 72.1, 70.1, 75.3, 75.3, 75.3, 67.4, 63.8, 71.4, 60.5, 90.6, 60.1, 61, 100.7, 62.3, 66.7, 52.9, 61.8, 51.9, 61.7, 58, 57},
+     {2, 15, 3, 7}, 7},
+    {"CDL-D", true, {0, 0, 0.035, 0.612, 1.363, 1.405, 1.804, 2.596, 1.775, 4.042, 7.937, 9.424, 9.708, 12.525},
+     {-0.2, -13.5, -18.8, -21, -22.8, -17.9, -20.1, -21.9, -22.9, -27.8, -23.6, -24.8, -30, -27.7},
+     {0, 0, 89.2, 89.2, 89.2, 13, 13, 13, 34.6, -64.5, -32.9, 52.6, -132.1, 77.2},
+     {-180, -180, 89.2, 89.2, 89.2, 163, 163, 163, -137, 74.5, 127.7, -119.6, -9.1, -83.8},
+     {98.5, 98.5, 85.5, 85.5, 85.5, 97.5, 97.5, 97.5, 98.5, 88.4, 91.3, 103.8, 80.3, 86.5},
+     {81.5, 81.5, 86.9, 86.9, 86.9, 79.4, 79.4, 79.4, 78.2, 73.6, 78.3, 87, 70.6, 72.9},
+     {5, 8, 3, 3}, 11},
+    {"TDL-D", true, {0, 0, 0.035, 0.612, 1.363, 1.405, 1.804, 2.596, 1.775, 4.042, 7.937, 9.424, 9.708, 12.525},
+     {-0.2, -13.5, -18.8, -21, -22.8, -17.9, -20.1, -21.9, -22.9, -27.8, -23.6, -24.8, -30, -27.7},
+     {0, 0, 89.2, 89.2, 89.2, 13, 13, 13, 34.6, -64.5, -32.9, 52.6, -132.1, 77.2},
+     {-180, -180, 89.2, 89.2, 89.2, 163, 163, 163, -137, 74.5, 127.7, -119.6, -9.1, -83.8},
+     {98.5, 98.5, 85.5, 85.5, 85.5, 97.5, 97.5, 97.5, 98.5, 88.4, 91.3, 103.8, 80.3, 86.5},
+     {81.5, 81.5, 86.9, 86.9, 86.9, 79.4, 79.4, 79.4, 78.2, 73.6, 78.3, 87, 70.6, 72.9},
+     {5, 8, 3, 3}, 11},
+    {"CDL-E", true, {0, 0, 0.5133, 0.544, 0.563, 0.544, 0.7112, 1.9092, 1.9293, 1.9589, 2.6426, 3.7136, 5.4524, 12.0034, 20.6419},
+     {-0.03, -22.03, -15.8, -18.1, -19.8, -22.9, -22.4, -18.6, -20.8, -22.6, -22.3, -25.6, -20.2, -29.8, -29.2},
+     {0, 0, 57.5, 57.5, 57.5, -20.1, 16.2, 9.3, 9.3, 9.3, 19, 32.7, 0.5, 55.9, 57.6},
+     {-180, -180, 18.2, 18.2, 18.2, 101.8, 112.9, -155.5, -155.5, -155.5, -143.3, -94.7, 147, -36.2, -26},
+     {99.6, 99.6, 104.2, 104.2, 104.2, 99.4, 100.8, 98.8, 98.8, 98.8, 100.8, 96.4, 98.9, 95.6, 104.6},
+     {80.4, 80.4, 80.4, 80.4, 80.4, 80.8, 86.3, 82.7, 82.7, 82.7, 82.9, 88, 81, 88.6, 78.3},
+     {5, 11, 3, 7}, 8},
+    {"TDL-E", true, {0, 0, 0.5133, 0.544, 0.563, 0.544, 0.7112, 1.9092, 1.9293, 1.9589, 2.6426, 3.7136, 5.4524, 12.0034, 20.6519},
+     {-0.03, -22.03, -15.8, -18.1, -19.8, -22.9, -22.4, -18.6, -20.8, -22.6, -22.3, -25.6, -20.2, -29.8, -29.2},
+     {0, 0, 57.5, 57.5, 57.5, -20.1, 16.2, 9.3, 9.3, 9.3, 19, 32.7, 0.5, 55.9, 57.6},
+     {-180, -180, 18.2, 18.2, 18.2, 101.8, 112.9, -155.5, -155.5, -155.5, -143.3, -94.7, 147, -36.2, -26},
+     {99.6, 99.6, 104.2, 104.2, 104.2, 99.4, 100.8, 98.8, 98.8, 98.8, 100.8, 96.4, 98.9, 95.6, 104.6},
+     {80.4, 80.4, 80.4, 80.4, 80.4, 80.8, 86.3, 82.7, 82.7, 82.7, 82.9, 88, 81, 88.6, 78.3},
+     {5, 11, 3, 7}, 8},
+    };
+
+    const ref_model &ref_of(const std::string &name)
+    {
+        for (const auto &m : ref_models)
+            if (m.name == name)
+                return m;
+        throw std::invalid_argument("no reference for " + name);
+    }
+
+    arma::vec ref_power(const ref_model &m) // Linear table powers
+    {
+        arma::vec p(m.pdB.size());
+        for (size_t i = 0; i < m.pdB.size(); ++i)
+            p[i] = std::pow(10.0, 0.1 * m.pdB[i]);
+        return p;
+    }
+
+    double rms_ds(const arma::vec &d, const arma::vec &p) // RMS delay spread, explicit sums
+    {
+        double s = 0.0, m = 0.0, v = 0.0;
+        for (arma::uword i = 0; i < d.n_elem; ++i)
+            s += p[i], m += p[i] * d[i];
+        m /= s;
+        for (arma::uword i = 0; i < d.n_elem; ++i)
+            v += p[i] * (d[i] - m) * (d[i] - m);
+        return std::sqrt(v / s);
+    }
+
+    double k_dB(const qd_link_level_table &t) // LOS power over all fading power in [dB]
+    {
+        double l = 0.0, f = 0.0;
+        for (arma::uword i = 0; i < t.power.n_elem; ++i)
+            (t.type[i] == 0 ? l : f) += t.power[i];
+        return 10.0 * std::log10(l / f);
+    }
+
+    bool tdl_of(const std::string &name) { return name.substr(0, 3) == "TDL"; }
+
+    qd_link_level_table get(const std::string &name, arma::vec ds_kf = {}, bool normalize = true, arma::vec tx = {},
+                            arma::vec rx = {}, arma::vec dir = {}, arma::vec window = {})
+    {
+        return qd_link_level_get_table(name, tdl_of(name), ds_kf, tx, rx, dir, window, normalize);
+    }
+
+    bool rel_eq(double a, double b, double tol) { return std::abs(a - b) <= tol * std::max(std::abs(a), std::abs(b)); }
+
+    // 1-based table rows of the rows of 'sub', found in 'full' (both with normalize = false) by equal delay, power, type
+    // and angles
+    std::vector<arma::uword> rows_of(const qd_link_level_table &full, const qd_link_level_table &sub)
+    {
+        std::vector<arma::uword> r;
+        for (arma::uword j = 0; j < sub.delay.n_elem; ++j)
+            for (arma::uword i = 0; i < full.delay.n_elem; ++i)
+                if (rel_eq(full.delay[i], sub.delay[j], 1e-12) && rel_eq(full.power[i], sub.power[j], 1e-12) &&
+                    full.type[i] == sub.type[j] && arma::approx_equal(full.angles.row(i), sub.angles.row(j), "absdiff", 1e-12))
+                    r.push_back(i + 1);
+        return r;
+    }
+
+    // Independent mask: the beam direction is folded to |elevation| <= 90 deg, the row direction is projected on the
+    // beam axis b, the horizontal axis u = (-sin az, cos az, 0) and the axis w = b x u; returns the local azimuth and
+    // elevation in [deg]
+    void local_angles(double az, double el, double az0, double el0, double &la, double &le)
+    {
+        const double d = arma::datum::pi / 180.0;
+        if (el0 > 90.0)
+            el0 = 180.0 - el0, az0 += 180.0;
+        else if (el0 < -90.0)
+            el0 = -180.0 - el0, az0 += 180.0;
+        const double v[3] = {std::cos(el * d) * std::cos(az * d), std::cos(el * d) * std::sin(az * d), std::sin(el * d)};
+        const double b[3] = {std::cos(el0 * d) * std::cos(az0 * d), std::cos(el0 * d) * std::sin(az0 * d), std::sin(el0 * d)};
+        const double u[3] = {-std::sin(az0 * d), std::cos(az0 * d), 0.0};
+        const double w[3] = {b[1] * u[2] - b[2] * u[1], b[2] * u[0] - b[0] * u[2], b[0] * u[1] - b[1] * u[0]};
+        const double x = v[0] * b[0] + v[1] * b[1] + v[2] * b[2];
+        const double y = v[0] * u[0] + v[1] * u[1] + v[2] * u[2];
+        const double z = v[0] * w[0] + v[1] * w[1] + v[2] * w[2];
+        la = std::atan2(y, x) / d, le = std::asin(std::max(-1.0, std::min(1.0, z))) / d;
+    }
+
+    // 1-based rows of model 'name' inside the beams (tx/rx: widths {az, el}, 0 = no beam; dir: {AOD, AOA, EOD, EOA}
+    // with NaN = strongest row), from the transcription; 'kf' scales the fading powers for the strongest row
+    std::vector<arma::uword> ref_rows(const std::string &name, double tx_az, double tx_el, double rx_az, double rx_el,
+                                      std::vector<double> dir, double kf = arma::datum::nan)
+    {
+        const ref_model &m = ref_of(name);
+        arma::vec p = ref_power(m);
+        if (!std::isnan(kf))
+        {
+            const double km = 10.0 * std::log10(p[0] / (arma::accu(p) - p[0]));
+            p.tail(p.n_elem - 1) *= std::pow(10.0, 0.1 * (km - kf));
+        }
+        const arma::uword s = p.index_max();
+        const double def[4] = {m.aod[s], m.aoa[s], 90.0 - m.zod[s], 90.0 - m.zoa[s]};
+        for (int k = 0; k < 4; ++k)
+            dir[k] = std::isnan(dir[k]) ? def[k] : dir[k];
+        std::vector<arma::uword> r;
+        for (size_t i = 0; i < m.delay.size(); ++i)
+        {
+            double la, le;
+            bool in = true;
+            if (tx_az > 0.0)
+            {
+                local_angles(m.aod[i], 90.0 - m.zod[i], dir[0], dir[2], la, le);
+                in = in && std::abs(la) <= 0.5 * tx_az + 1e-7 && std::abs(le) <= 0.5 * tx_el + 1e-7;
+            }
+            if (rx_az > 0.0)
+            {
+                local_angles(m.aoa[i], 90.0 - m.zoa[i], dir[1], dir[3], la, le);
+                in = in && std::abs(la) <= 0.5 * rx_az + 1e-7 && std::abs(le) <= 0.5 * rx_el + 1e-7;
+            }
+            if (in)
+                r.push_back(i + 1);
+        }
+        return r;
+    }
+
+    const double NaN = arma::datum::nan, Inf = arma::datum::inf;
+    const std::vector<std::string> all_models = {"CDL-A", "CDL-B", "CDL-C", "CDL-D", "CDL-E",
+                                                 "TDL-A", "TDL-B", "TDL-C", "TDL-D", "TDL-E"};
+}
+
+TEST_CASE("qd_link_level_get_table - Table values")
+{
+    // Row counts and the two E delays of the transcription itself
+    CHECK(ref_of("CDL-A").delay.size() == 23);
+    CHECK(ref_of("CDL-B").delay.size() == 23);
+    CHECK(ref_of("CDL-C").delay.size() == 24);
+    CHECK(ref_of("CDL-D").delay.size() == 14);
+    CHECK(ref_of("CDL-E").delay.size() == 15);
+    CHECK(ref_of("CDL-E").delay.back() == 20.6419);
+    CHECK(ref_of("TDL-E").delay.back() == 20.6519);
+
+    for (const auto &name : all_models)
+    {
+        const ref_model &m = ref_of(name);
+        const arma::uword n = (arma::uword)m.delay.size();
+        const qd_link_level_table t = get(name, {1.0}, false); // ds = 1 s: delays = table delays / table delay spread
+        const arma::vec p = ref_power(m);
+        const arma::vec d(m.delay);
+        const double ds_tab = rms_ds(d, p);
+
+        REQUIRE(t.delay.n_elem == n);
+        REQUIRE(t.power.n_elem == n);
+        REQUIRE(t.type.n_elem == n);
+        REQUIRE(t.angles.n_rows == n);
+        REQUIRE(t.angles.n_cols == 4);
+        for (arma::uword i = 0; i < n; ++i)
+        {
+            CHECK(t.type[i] == ((i == 0 && m.los) ? 0u : 2u));
+            CHECK(std::abs(t.delay[i] - m.delay[i] / ds_tab) <= 1e-12 * (1.0 + t.delay[i]));
+            CHECK(rel_eq(t.power[i], p[i], 1e-13));
+            CHECK(std::abs(t.angles(i, 0) - m.aod[i]) <= 1e-12);
+            CHECK(std::abs(t.angles(i, 1) - m.aoa[i]) <= 1e-12);
+            CHECK(std::abs(t.angles(i, 2) - (90.0 - m.zod[i])) <= 1e-12);
+            CHECK(std::abs(t.angles(i, 3) - (90.0 - m.zoa[i])) <= 1e-12);
+        }
+        REQUIRE(t.width.n_elem == 4);
+        for (arma::uword k = 0; k < 4; ++k)
+            CHECK(t.width[k] == m.width[k]);
+        CHECK(t.xpr_dB == m.xpr_dB);
+    }
+}
+
+TEST_CASE("qd_link_level_get_table - Delay spread, K-factor and power")
+{
+    for (const auto &name : all_models)
+    {
+        const ref_model &m = ref_of(name);
+        const arma::vec p = ref_power(m);
+
+        // Default ds = 100 ns, given ds, and NaN as the default; sum 1, or the table sum
+        for (double ds : {NaN, 100e-9, 300e-9, 2.5e-6})
+            for (bool normalize : {true, false})
+            {
+                const qd_link_level_table t = get(name, {ds}, normalize);
+                const double want = std::isnan(ds) ? 100e-9 : ds;
+                CHECK(rel_eq(rms_ds(t.delay, t.power), want, 1e-12));
+                CHECK(rel_eq(arma::accu(t.power), normalize ? 1.0 : arma::accu(p), 1e-13));
+            }
+        const qd_link_level_table t0 = get(name), t1 = get(name, {NaN, NaN});
+        CHECK(rel_eq(rms_ds(t0.delay, t0.power), 100e-9, 1e-12));
+        CHECK(arma::approx_equal(t0.delay, t1.delay, "reldiff", 1e-12));
+
+        if (!m.los)
+            continue;
+
+        // K = kf_dB over all fading power; delay spread = ds; the LOS power does not change with normalize = false
+        const double km = 10.0 * std::log10(p[0] / (arma::accu(p) - p[0]));
+        CHECK(std::abs(k_dB(t0) - km) < 1e-9);
+        for (double kf : {-10.0, 0.0, 6.0, 12.0, 20.0, 60.0, 120.0, 159.5, -159.5})
+            for (bool normalize : {true, false})
+            {
+                const qd_link_level_table t = get(name, {300e-9, kf}, normalize);
+                REQUIRE(t.delay.n_elem == p.n_elem);
+                CHECK(std::abs(k_dB(t) - kf) < 1e-9);
+                CHECK(rel_eq(rms_ds(t.delay, t.power), 300e-9, 1e-12));
+                if (normalize)
+                    CHECK(rel_eq(arma::accu(t.power), 1.0, 1e-13));
+                else
+                {
+                    CHECK(rel_eq(t.power[0], p[0], 1e-14));
+                    CHECK(rel_eq(t.power[1], p[1] * std::pow(10.0, 0.1 * (km - kf)), 1e-12));
+                }
+            }
+
+        // The limit is exactly 10 lg 2^53 dB: at it, one side is removed; 1e-3 dB before it, both are kept
+        const double limit = 530.0 * std::log10(2.0);
+        CHECK(get(name, {NaN, limit}).delay.n_elem == 1);
+        CHECK(get(name, {NaN, limit - 1e-3}).delay.n_elem == p.n_elem);
+        CHECK(get(name, {NaN, -limit}).delay.n_elem == p.n_elem - 1);
+        CHECK(get(name, {NaN, -limit + 1e-3}).delay.n_elem == p.n_elem);
+
+        // Beyond +160 dB: only the LOS row at delay 0, whatever ds
+        for (double kf : {159.6, 4000.0, Inf})
+            for (bool normalize : {true, false})
+            {
+                const qd_link_level_table t = get(name, {1e-6, kf}, normalize);
+                REQUIRE(t.delay.n_elem == 1);
+                CHECK(t.type[0] == 0);
+                CHECK(t.delay[0] == 0.0);
+                CHECK(rel_eq(t.power[0], normalize ? 1.0 : p[0], 1e-14));
+                CHECK(arma::approx_equal(t.angles.row(0), get(name).angles.row(0), "absdiff", 1e-12));
+            }
+
+        // Below -160 dB: no LOS row; with normalize = false, the fading power grows until it is infinite
+        for (double kf : {-159.6, -4000.0, -Inf})
+        {
+            const qd_link_level_table t = get(name, {300e-9, kf});
+            REQUIRE(t.delay.n_elem == p.n_elem - 1);
+            CHECK(arma::all(t.type == 2u));
+            CHECK(rel_eq(rms_ds(t.delay, t.power), 300e-9, 1e-12));
+            CHECK(rel_eq(arma::accu(t.power), 1.0, 1e-13));
+            for (arma::uword i = 0; i < t.power.n_elem; ++i)
+                CHECK(rel_eq(t.power[i] / t.power[0], p[i + 1] / p[1], 1e-12));
+        }
+        const qd_link_level_table tn = get(name, {300e-9, -159.6}, false);
+        REQUIRE(tn.delay.n_elem == p.n_elem - 1);
+        CHECK(rel_eq(tn.power[0], p[1] * std::pow(10.0, 0.1 * (km + 159.6)), 1e-12));
+        for (double kf : {-4000.0, -Inf})
+            REQUIRE_THROWS_WITH(get(name, {300e-9, kf}, false),
+                                "Input 'ds_kf' gives a 'kf_dB' that makes the fading power infinite with 'normalize' = false.");
+    }
+}
+
+TEST_CASE("qd_link_level_get_table - Beams")
+{
+    // Without a beam, or with a beam without limits, nothing changes
+    for (const auto &name : {"TDL-A", "TDL-C", "TDL-D", "TDL-E"})
+    {
+        const qd_link_level_table t = get(name, {200e-9});
+        for (const arma::vec &b : {arma::vec{360.0, 180.0}, arma::vec{400.0}, arma::vec{1000.0, 500.0}})
+        {
+            const qd_link_level_table tx = get(name, {200e-9}, true, b), rx = get(name, {200e-9}, true, {}, b),
+                                      both = get(name, {200e-9}, true, b, b, {10.0, -20.0, 5.0, 3.0});
+            for (const auto *u : {&tx, &rx, &both})
+            {
+                CHECK(arma::approx_equal(u->delay, t.delay, "absdiff", 1e-12));
+                CHECK(arma::approx_equal(u->power, t.power, "reldiff", 1e-14));
+                CHECK(arma::approx_equal(u->angles, t.angles, "absdiff", 1e-12));
+            }
+        }
+    }
+
+    // 60 deg at the Tx, CDL-C: exactly clusters 2 to 4 and 6 to 8 (closest rows 7.2 deg inside the edge)
+    const qd_link_level_table c_full = get("TDL-C", {}, false);
+    const qd_link_level_table c_tx = get("TDL-C", {}, false, {60.0});
+    CHECK(rows_of(c_full, c_tx) == std::vector<arma::uword>{2, 3, 4, 6, 7, 8});
+
+    // 60 deg at the Rx, CDL-B: rows 1 to 3 and 6 to 8; rows 6 to 8 are 0.2 deg inside the edge, a wrong tilt sign or
+    // plain angle differences keep only rows 1 to 3
+    const qd_link_level_table b_full = get("TDL-B", {}, false);
+    CHECK(rows_of(b_full, get("TDL-B", {}, false, {}, {60.0})) == std::vector<arma::uword>{1, 2, 3, 6, 7, 8});
+
+    // CDL-E with K = -10 dB: cluster 2 (row 3) is the strongest row and the default direction
+    const qd_link_level_table e_full = get("TDL-E", {NaN, -10.0}, false);
+    const qd_link_level_table e_tx = get("TDL-E", {NaN, -10.0}, false, {60.0});
+    CHECK(e_full.power.index_max() == 2);
+    CHECK(rows_of(e_full, e_tx) == ref_rows("TDL-E", 60.0, 60.0, 0.0, 0.0, {NaN, NaN, NaN, NaN}, -10.0));
+    CHECK(rows_of(e_full, e_tx) == std::vector<arma::uword>{3, 4, 5, 12, 14, 15});
+
+    // Different widths in azimuth and elevation, Tx, Rx and both, directions above and below the horizon and beyond
+    // 90 deg, against the independent mask; each case keeps a part of the rows, and a sign error in heading or tilt,
+    // swapped widths, swapped ends or plain angle differences change the rows of each case (checked during development)
+    struct beam_case
+    {
+        const char *name;
+        double tx_az, tx_el, rx_az, rx_el;
+        std::vector<double> dir;
+    };
+    const std::vector<beam_case> cases = {
+        {"TDL-C", 70.0, 90.0, 0.0, 0.0, {-110.0, NaN, 35.0, NaN}},     // Tx above the horizon
+        {"TDL-A", 70.0, 140.0, 0.0, 0.0, {70.0, NaN, -40.0, NaN}},     // Tx below
+        {"TDL-B", 50.0, 20.0, 0.0, 0.0, {-60.0, NaN, -20.0, NaN}},     // Tx below
+        {"TDL-B", 0.0, 0.0, 140.0, 30.0, {NaN, -150.0, NaN, 51.0}},    // Rx above
+        {"TDL-B", 0.0, 0.0, 90.0, 30.0, {NaN, 100.0, NaN, 30.0}},      // Rx above
+        {"TDL-A", 0.0, 0.0, 50.0, 140.0, {NaN, 110.0, NaN, -38.0}},    // Rx below
+        {"TDL-E", 40.0, 100.0, 90.0, 20.0, {-10.0, NaN, 16.0, NaN}},   // Both, Rx at the strongest row
+        {"TDL-C", 70.0, 10.0, 100.0, 45.0, {NaN, NaN, NaN, NaN}},      // Both at the strongest row
+        {"TDL-A", 140.0, 30.0, 0.0, 0.0, {-80.0, NaN, -107.0, NaN}},   // Tx beyond -90 deg
+        {"TDL-A", 100.0, 60.0, 0.0, 0.0, {30.0, NaN, 120.0, NaN}},     // Tx beyond 90 deg
+        {"TDL-A", 0.0, 0.0, 40.0, 80.0, {NaN, 60.0, NaN, 100.0}}};     // Rx beyond 90 deg
+    for (const auto &c : cases)
+    {
+        const arma::vec tx = c.tx_az > 0.0 ? arma::vec{c.tx_az, c.tx_el} : arma::vec();
+        const arma::vec rx = c.rx_az > 0.0 ? arma::vec{c.rx_az, c.rx_el} : arma::vec();
+        const qd_link_level_table full = get(c.name, {}, false), t = get(c.name, {}, false, tx, rx, arma::vec(c.dir));
+        const std::vector<arma::uword> want = ref_rows(c.name, c.tx_az, c.tx_el, c.rx_az, c.rx_el, c.dir);
+        CHECK(want.size() > 0);
+        CHECK(want.size() < full.delay.n_elem);
+        CHECK(rows_of(full, t) == want);
+    }
+
+    // Edges are included: a row exactly on the elevation edge (same azimuth) and on the azimuth edge (width from the
+    // independent mask) is kept, and removed 1e-6 deg inside
+    {
+        const ref_model &m = ref_of("TDL-A");
+        const qd_link_level_table full = get("TDL-A", {}, false);
+        const double az = m.aod[9], el = 90.0 - m.zod[9]; // Row 10
+        const arma::vec dir = {az, NaN, el - 10.0, NaN};
+        CHECK(rows_of(full, get("TDL-A", {}, false, {360.0, 20.0}, {}, dir)) == ref_rows("TDL-A", 360.0, 20.0, 0.0, 0.0, {az, NaN, el - 10.0, NaN}));
+        auto has = [](const std::vector<arma::uword> &r, arma::uword k)
+        { return std::find(r.begin(), r.end(), k) != r.end(); };
+        CHECK(has(rows_of(full, get("TDL-A", {}, false, {360.0, 20.0}, {}, dir)), 10));
+        CHECK(!has(rows_of(full, get("TDL-A", {}, false, {360.0, 20.0 - 1e-6}, {}, dir)), 10));
+
+        double la, le;
+        const arma::vec dir2 = {az + 17.0, NaN, el + 3.0, NaN};
+        local_angles(az, el, az + 17.0, el + 3.0, la, le);
+        const double w = 2.0 * std::abs(la);
+        CHECK(has(rows_of(full, get("TDL-A", {}, false, {w, 179.0}, {}, dir2)), 10));
+        CHECK(!has(rows_of(full, get("TDL-A", {}, false, {w - 1e-6, 179.0}, {}, dir2)), 10));
+
+        // A tolerance of 1e-9 rad (5.7e-8 deg): a row 3e-8 deg outside the edge is kept, in azimuth and in elevation
+        CHECK(has(rows_of(full, get("TDL-A", {}, false, {w - 6e-8, 179.0}, {}, dir2)), 10));
+        CHECK(has(rows_of(full, get("TDL-A", {}, false, {360.0, 20.0 - 6e-8}, {}, dir)), 10));
+    }
+
+    // Wrapping at +-180 deg: a beam at AOD 175 deg keeps row 1 at AOD -178.1 deg
+    {
+        const qd_link_level_table full = get("TDL-A", {}, false);
+        const std::vector<double> dir = {175.0, NaN, 90.0 - 50.2, NaN};
+        const std::vector<arma::uword> r = rows_of(full, get("TDL-A", {}, false, {20.0, 180.0}, {}, arma::vec(dir)));
+        CHECK(r == ref_rows("TDL-A", 20.0, 180.0, 0.0, 0.0, dir));
+        CHECK(std::find(r.begin(), r.end(), 1) != r.end());
+    }
+
+    // Raw powers keep the loss; delays, K and the delay spread are not recalculated; LOS row removed by a beam
+    {
+        const qd_link_level_table full = get("TDL-D", {100e-9, 12.0}, false);
+        const qd_link_level_table t = get("TDL-D", {100e-9, 12.0}, false, {}, {60.0, 30.0}, {NaN, 89.2, NaN, 3.1});
+        const std::vector<arma::uword> r = rows_of(full, t);
+        CHECK(r == ref_rows("TDL-D", 0.0, 0.0, 60.0, 30.0, {NaN, 89.2, NaN, 3.1}, 12.0));
+        CHECK(r.size() >= 3);
+        CHECK(r.size() < full.delay.n_elem - 1);
+        CHECK(arma::all(t.type == 2u));
+        CHECK(arma::accu(t.power) < arma::accu(full.power));
+        const qd_link_level_table tn = get("TDL-D", {100e-9, 12.0}, true, {}, {60.0, 30.0}, {NaN, 89.2, NaN, 3.1});
+        CHECK(rel_eq(arma::accu(tn.power), 1.0, 1e-13));
+        CHECK(arma::approx_equal(tn.delay, t.delay, "reldiff", 1e-12));
+        CHECK(std::abs(rms_ds(tn.delay, tn.power) - 100e-9) > 1e-9);
+    }
+
+    // No row left
+    REQUIRE_THROWS_WITH(get("TDL-A", {}, true, {1.0}, {}, {0.0, NaN, -80.0, NaN}),
+                        "Inputs 'tx_beam_deg' and 'rx_beam_deg' leave no path with power > 0.");
+
+    // Error rules
+    const std::string wmsg = "' must be empty or hold 1 or 2 finite widths > 0 in [deg].";
+    for (const arma::vec &b : {arma::vec{0.0}, arma::vec{-1.0}, arma::vec{NaN}, arma::vec{Inf}, arma::vec{30.0, 0.0},
+                               arma::vec{30.0, NaN}, arma::vec{10.0, 20.0, 30.0}})
+    {
+        REQUIRE_THROWS_WITH(get("TDL-A", {}, true, b), "Input 'tx_beam_deg" + wmsg);
+        REQUIRE_THROWS_WITH(get("TDL-A", {}, true, {}, b), "Input 'rx_beam_deg" + wmsg);
+    }
+    const arma::vec b30 = {30.0};
+    REQUIRE_THROWS_WITH(get("TDL-A", {}, true, b30, b30, {1.0, 2.0, 3.0, 4.0, 5.0}),
+                        "Input 'beam_dir_deg' must have at most 4 entries: {AOD, AOA, EOD, EOA}.");
+    for (double x : {Inf, -Inf})
+        REQUIRE_THROWS_WITH(get("TDL-A", {}, true, b30, b30, {0.0, x, 0.0, 0.0}),
+                            "Input 'beam_dir_deg' must hold finite values or NaN.");
+    REQUIRE_THROWS_WITH(get("TDL-A", {}, true, b30, b30, {10.0}), "Input 'beam_dir_deg' must give AOD and EOD together.");
+    REQUIRE_THROWS_WITH(get("TDL-A", {}, true, b30, b30, {NaN, NaN, 10.0}), "Input 'beam_dir_deg' must give AOD and EOD together.");
+    REQUIRE_THROWS_WITH(get("TDL-A", {}, true, b30, b30, {NaN, 10.0}), "Input 'beam_dir_deg' must give AOA and EOA together.");
+    REQUIRE_THROWS_WITH(get("TDL-A", {}, true, b30, b30, {NaN, NaN, NaN, 10.0}), "Input 'beam_dir_deg' must give AOA and EOA together.");
+    REQUIRE_THROWS_WITH(get("TDL-A", {}, true, {}, b30, {10.0, NaN, 10.0}),
+                        "Input 'beam_dir_deg' gives a Tx direction, but 'tx_beam_deg' is empty.");
+    REQUIRE_THROWS_WITH(get("TDL-A", {}, true, b30, {}, {NaN, 10.0, NaN, 10.0}),
+                        "Input 'beam_dir_deg' gives an Rx direction, but 'rx_beam_deg' is empty.");
+    REQUIRE_THROWS_WITH(get("TDL-A", {}, true, {}, {}, {10.0, NaN, 10.0}),
+                        "Input 'beam_dir_deg' gives a Tx direction, but 'tx_beam_deg' is empty.");
+    CHECK_NOTHROW(get("TDL-A", {}, true, b30, b30, {NaN, NaN, NaN, NaN}));
+    CHECK_NOTHROW(get("TDL-A", {}, true, {}, {}, {NaN, NaN}));
+
+    // Beams never meet the CDL models (angle scaling)
+    CHECK_THROWS_AS(qd_link_level_get_table("CDL-A", false, {}, b30, {}, {}, {}, true), std::logic_error);
+    CHECK_THROWS_AS(qd_link_level_get_table("CDL-A", false, {}, {}, b30, {}, {}, true), std::logic_error);
+    CHECK_THROWS_AS(qd_link_level_get_table("CDL-A", false, {}, {}, {}, {NaN}, {}, true), std::logic_error);
+}
+
+TEST_CASE("qd_link_level_get_table - Window")
+{
+    for (const auto &name : {"CDL-C", "TDL-E", "CDL-D"})
+    {
+        const qd_link_level_table full = get(name, {300e-9}, true), raw = get(name, {300e-9}, false);
+        const arma::uword n = full.delay.n_elem;
+        const arma::vec sorted = arma::sort(full.delay);
+        const double t0 = sorted[2], t1 = sorted[n - 4]; // Limits taken from returned delays
+
+        const qd_link_level_table t = get(name, {300e-9}, true, {}, {}, {}, {t0, t1});
+        const qd_link_level_table tr = get(name, {300e-9}, false, {}, {}, {}, {t0, t1});
+        std::vector<arma::uword> want;
+        for (arma::uword i = 0; i < n; ++i)
+            if (full.delay[i] >= t0 && full.delay[i] <= t1)
+                want.push_back(i + 1);
+        CHECK(want.size() < n);
+        CHECK(rows_of(raw, tr) == want); // Both limits included, delays unchanged
+        REQUIRE(t.delay.n_elem == want.size());
+        CHECK(rel_eq(arma::accu(t.power), 1.0, 1e-13));
+        CHECK(arma::approx_equal(t.delay, tr.delay, "reldiff", 1e-12));
+        for (arma::uword j = 0; j < t.power.n_elem; ++j)
+            CHECK(rel_eq(t.power[j] / t.power[0], tr.power[j] / tr.power[0], 1e-13)); // Power ratios unchanged
+        CHECK(arma::accu(tr.power) < arma::accu(raw.power));                         // The removed power stays lost
+
+        // Window around a single delay; the full window; nothing left
+        const qd_link_level_table one = get(name, {300e-9}, true, {}, {}, {}, {t0, t0});
+        CHECK(arma::approx_equal(one.delay, arma::vec(one.delay.n_elem, arma::fill::value(t0)), "reldiff", 1e-12));
+        CHECK(rel_eq(arma::accu(one.power), 1.0, 1e-13));
+        CHECK(get(name, {300e-9}, true, {}, {}, {}, {0.0, sorted[n - 1]}).delay.n_elem == n);
+        REQUIRE_THROWS_WITH(get(name, {300e-9}, true, {}, {}, {}, {sorted[n - 1] * 1.001, sorted[n - 1] * 2.0}),
+                            "Input 'window' leaves no path with power > 0.");
+    }
+
+    // Window and beam together: the beam points at the strongest row (row 6 of CDL-C) before the window removes it, so
+    // the window keeps rows 2 to 4 of the beam; with the window first, the beam would point at row 2 and keep 1 to 5
+    {
+        const qd_link_level_table full = get("TDL-C", {}, false);
+        const qd_link_level_table t = get("TDL-C", {}, false, {60.0}, {}, {}, {0.0, full.delay[3]});
+        CHECK(rows_of(full, t) == std::vector<arma::uword>{2, 3, 4});
+    }
+
+    // The LOS row is kept by a window from 0, with its type and angles
+    {
+        const qd_link_level_table full = get("CDL-D", {}, false);
+        const qd_link_level_table t = get("CDL-D", {}, false, {}, {}, {}, {0.0, full.delay[4]});
+        const std::vector<arma::uword> r = rows_of(full, t);
+        CHECK(r.size() > 1);
+        CHECK(r.front() == 1);
+        CHECK(t.type[0] == 0);
+    }
+
+    // Window and beam together: the window acts on the rows the beam kept
+    const qd_link_level_table tb = get("TDL-C", {}, false, {60.0}), tw = get("TDL-C", {}, false, {60.0}, {}, {}, {0.0, 30e-9});
+    CHECK(tw.delay.n_elem < tb.delay.n_elem);
+    CHECK(arma::all(tw.delay <= 30e-9));
+
+    const std::string msg = "Input 'window' must be empty or hold 2 finite values {start, end} in [s] with 0 <= start <= end.";
+    for (const arma::vec &w : {arma::vec{1e-9}, arma::vec{0.0, 1e-9, 2e-9}, arma::vec{-1e-9, 1e-9}, arma::vec{2e-9, 1e-9},
+                               arma::vec{NaN, 1e-9}, arma::vec{0.0, Inf}})
+        REQUIRE_THROWS_WITH(get("TDL-A", {}, true, {}, {}, {}, w), msg);
+}
+
+TEST_CASE("qd_link_level_get_table - Model names and ds_kf")
+{
+    const std::string cdl = "Input 'model' must be one of 'CDL-A', 'CDL-B', 'CDL-C', 'CDL-D', 'CDL-E'.";
+    const std::string tdl = "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E'.";
+    for (const auto &name : {"CDL-F", "cdl-a", "TDL-A", "CDL", ""})
+        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, false, {}, {}, {}, {}, {}, true), cdl);
+    for (const auto &name : {"TDL-F", "tdl-a", "CDL-A", "TDL-A "})
+        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, true, {}, {}, {}, {}, {}, true), tdl);
+
+    REQUIRE_THROWS_WITH(get("CDL-A", {1e-7, 1.0, 2.0}), "Input 'ds_kf' must have at most 2 entries: {ds, kf_dB}.");
+    for (double ds : {0.0, -1e-7, Inf, -Inf})
+        REQUIRE_THROWS_WITH(get("TDL-D", {ds}), "Input 'ds_kf' must hold a finite delay spread 'ds' > 0, or NaN.");
+    for (const auto &name : {"CDL-A", "CDL-B", "CDL-C", "TDL-A", "TDL-B", "TDL-C"})
+        for (double kf : {0.0, Inf, -Inf})
+            REQUIRE_THROWS_WITH(get(name, {NaN, kf}), "Input 'ds_kf' must not set 'kf_dB' for '" + std::string(name) +
+                                                          "', which has no LOS path.");
+    CHECK_NOTHROW(get("CDL-A", {NaN, NaN}));
+}
