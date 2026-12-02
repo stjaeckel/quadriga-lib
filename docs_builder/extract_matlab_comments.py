@@ -20,14 +20,20 @@ def plain_links(line):
 def markdown_converter(content_md):
     lines = content_md.split('\n')
     content_mat = []
+    in_code = False
 
     for ind, line in enumerate(lines):
+        # Fence lines are left out; the lines between them are code and are kept as written
+        if line.startswith('```'):
+            in_code = not in_code
+            continue
+        if in_code:
+            content_mat.append('%   ' + line)
+            continue
         line = plain_links(line)
         # Check if line starts with a heading syntax (e.g., #, ##, ###, etc.)
         if ind < 2:
             content_mat.append('% ' + line)
-        elif line.startswith('```'):
-            line = line.replace('`', '')
         elif line.startswith('#'):
             line = line.replace('#', '')
             line = line.replace('<br>', '')
