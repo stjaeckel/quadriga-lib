@@ -456,9 +456,9 @@ TEST_CASE("get_channels_tr38901 - seeds repeat a call; indoor presets and preset
     quadriga_lib::layout L1, L2;
     const auto a = call(17, nullptr), b = call(17, nullptr);
     CHECK(a.size() == 12);
-    CHECK(diff(a, b, 0.0) == "");
+    CHECK(diff(a, b) == "");
     const auto c = call(-1, &L1), d = call(L1.seed, &L2); // The seed in layout_out repeats a call with seed -1
-    CHECK(diff(c, d, 0.0) == "");
+    CHECK(diff(c, d) == "");
     CHECK(qd_layout_diff(L1, L2) == "");
     CHECK(quadriga_lib::get_channels_tr38901(bs(), ut(), "38.901_RMa", {3.5e9}, 1, 2, {}, {0.0}).size() == 3);
 }
