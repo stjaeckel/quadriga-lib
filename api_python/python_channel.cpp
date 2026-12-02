@@ -316,4 +316,10 @@ void quadriga_lib_channel(py::module_ &m)
           py::kw_only(),
           py::arg("include_los") = false,
           py::arg("window_size") = 0.01);
+
+    m.def("calc_eigenvalues", &calc_eigenvalues,
+          py::arg("hmat").none(false),
+          py::kw_only(),
+          py::arg("group_size") = 12,
+          py::arg("tx_side") = false);
 }

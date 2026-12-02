@@ -4,7 +4,7 @@
 
 // Channel coefficient tools on fuzzed coefficient and delay cubes (consistent or mismatched sizes): quantize_delays
 // (also with outputs that alias inputs), freq_response and freq_response_mf (single and vector forms), with the
-// available kernels
+// available kernels; calc_eigenvalues on cubes of equal or different sizes, with any group size, on both sides
 
 #include "fuzz_target.hpp"
 
@@ -104,6 +104,22 @@ static void run(fz::input &in)
             v.resize(in.size(3));
         fz::clean([&] { quadriga_lib::freq_response_mf(b_cf, b_dl, freq, freq_new, v,
                                                        remove_phase, fz::opt((out_mask & 32), i_snap), use_kernel); });
+    }
+
+    // calc_eigenvalues with very small to very large entries; one snapshot sometimes has another size
+    {
+        const arma::uword n_carrier = in.size(24);
+        using lim = std::numeric_limits<T>;
+        const T scales[] = {T(1), std::sqrt(lim::min()), std::sqrt(lim::denorm_min()), lim::min(), std::sqrt(lim::max()), lim::max()};
+        std::vector<arma::Cube<std::complex<T>>> hmat(in.size(3));
+        for (auto &h : hmat)
+            h = in.cx_cube<T>(n_rx, n_tx, n_carrier) * in.PickValueInArray(scales);
+        if (!hmat.empty() && in.ConsumeIntegralInRange<int>(0, 7) == 0)
+            hmat.back() = in.cx_cube<T>(in.size(4), in.size(4), in.size(24));
+        const arma::uword any = in.size(25), largest = std::numeric_limits<arma::uword>::max();
+        const arma::uword group_size = in.PickValueInArray({arma::uword(0), arma::uword(1), arma::uword(2), arma::uword(12), n_carrier, any, largest});
+        for (const bool tx_side : {false, true})
+            fz::clean([&] { quadriga_lib::calc_eigenvalues(hmat, group_size, tx_side); });
     }
 }
 

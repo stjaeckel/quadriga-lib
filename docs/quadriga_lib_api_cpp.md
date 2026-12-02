@@ -130,6 +130,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 | [calc_angular_spread](#calc_angular_spread) | Channel data and processing | Calculate the azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths |
 | [calc_channel_gain](#calc_channel_gain) | Channel data and processing | Calculate the channel gain of each snapshot, the power summed over all paths and antenna pairs |
 | [calc_delay_spread](#calc_delay_spread) | Channel data and processing | Calculate the RMS delay spread of each CIR from its path delays and powers |
+| [calc_eigenvalues](#calc_eigenvalues) | Channel data and processing | Calculate the eigenvalues of the channel covariance for groups of subcarriers |
 | [calc_rician_k_factor](#calc_rician_k_factor) | Channel data and processing | Calculate the Rician K-factor of each CIR, the ratio of the LOS to the NLOS power |
 | [calc_xpr](#calc_xpr) | Channel data and processing | Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the circular polarization basis |
 | [crossfade_segments](#crossfade_segments) | Channel data and processing | Join the channels of consecutive segments of one link by a cross-fade |
@@ -1397,7 +1398,7 @@ and show the paths in 3D. The channels themselves come from the functions of sec
 3. Compute the frequency response at the subcarriers with [freq_response](#freq_response), or with [freq_response_mf](#freq_response_mf) for
    coefficients sampled at several frequencies
 4. Evaluate the channels: [calc_channel_gain](#calc_channel_gain), [calc_delay_spread](#calc_delay_spread), [calc_angular_spread](#calc_angular_spread),
-   [calc_rician_k_factor](#calc_rician_k_factor), [calc_xpr](#calc_xpr)
+   [calc_rician_k_factor](#calc_rician_k_factor), [calc_xpr](#calc_xpr), or their frequency responses: [calc_eigenvalues](#calc_eigenvalues)
 5. Store them with [hdf5_write_channel](#hdf5_write_channel), or show the paths with [export_channel_obj](#export_channel_obj)
 
 **Terms** (full list in the [Glossary](#glossary)):
@@ -1432,7 +1433,7 @@ applied.
 | Path files (QRT) | [qrt_file_init](#qrt_file_init), [qrt_file_append](#qrt_file_append), [qrt_paths_from_scatterers](#qrt_paths_from_scatterers), [qrt_file_parse](#qrt_file_parse), [qrt_file_read](#qrt_file_read), [qrt_file_read_raw](#qrt_file_read_raw), [qrt_read_cache_init](#qrt_read_cache_init) |
 | Frequency response | [freq_response](#freq_response), [freq_response_mf](#freq_response_mf) |
 | Process | [quantize_delays](#quantize_delays), [crossfade_segments](#crossfade_segments) |
-| Statistics | [calc_channel_gain](#calc_channel_gain), [calc_delay_spread](#calc_delay_spread), [calc_angular_spread](#calc_angular_spread), [calc_rician_k_factor](#calc_rician_k_factor), [calc_xpr](#calc_xpr) |
+| Statistics | [calc_channel_gain](#calc_channel_gain), [calc_delay_spread](#calc_delay_spread), [calc_angular_spread](#calc_angular_spread), [calc_rician_k_factor](#calc_rician_k_factor), [calc_xpr](#calc_xpr), [calc_eigenvalues](#calc_eigenvalues) |
 | Show | [export_channel_obj](#export_channel_obj) |
 
 **Conventions.** Coefficients and delays are given per snapshot as a `std::vector` of cubes. [freq_response](#freq_response),
@@ -1630,6 +1631,60 @@ arma::Col<dtype> quadriga_lib::calc_delay_spread(
 ### See also:
 - [quantize_delays](#quantize_delays) (delays on a tap grid with interpolation)
 - [calc_angular_spread](#calc_angular_spread) (angular spreads)
+
+---
+<a id="calc_eigenvalues"></a>
+## calc_eigenvalues
+Calculate the eigenvalues of the channel covariance for groups of subcarriers
+
+Also in: [MATLAB](quadriga_lib_api_mex.md#calc_eigenvalues) · [Python](quadriga_lib_api_python.md#calc_eigenvalues)
+
+- The eigenvalues show how the power of a MIMO channel is spread over its spatial layers. 3GPP TR 38.901 calls them
+  "PRB singular values", but they are powers, not amplitudes
+- Each group holds $K$ consecutive subcarriers with the channel matrices $H_k$. Its covariance is a mean over the
+  subcarriers; the mean of $H_k$ is not subtracted:
+
+  | `tx_side` | Covariance | `n_eig` |
+  | --------- | ---------- | ------- |
+  | `false` (Rx side) | $\frac{1}{K} \sum_k H_k H_k^H$ | `n_rx` |
+  | `true` (Tx side) | $\frac{1}{K} \sum_k H_k^H H_k$ | `n_tx` |
+
+- All `n_eig` eigenvalues are returned, zeros included: linear powers in descending order, not normalized
+
+### Declaration:
+```cpp
+arma::Cube<dtype> quadriga_lib::calc_eigenvalues(
+        const std::vector<arma::Cube<std::complex<dtype>>> &hmat,
+        arma::uword group_size = 12,
+        bool tx_side = false);
+```
+
+### Inputs:
+- **`hmat`** — Frequency response, as [freq_response](#freq_response) and [freq_response_mf](#freq_response_mf) return it; `n_snap` cubes
+  `[n_rx, n_tx, n_carrier]` of the same size, not empty
+- **`group_size`** *(optional)* — Subcarriers per group, a divisor of `n_carrier`: 12 = one PRB, 1 = per subcarrier,
+  0 = all in one group
+- **`tx_side`** *(optional)* — `false` = Rx side, `true` = Tx side
+
+### Returns:
+- Eigenvalues; `[n_eig, n_group, n_snap]` with `n_group = n_carrier / group_size`, or 1 for `group_size = 0`
+
+### Notes:
+- **Side:** for one subcarrier, both sides have the same non-zero eigenvalues; for the mean over several, they
+  generally differ. Transposing the channel swaps the sides: for the uplink of [get_channels_tr38901](#get_channels_tr38901)
+  (`uplink = true`), the other `tx_side` gives the downlink values
+- **Rank:** a group has up to min(`n_eig`, $K$ · ports of the other side) non-zero eigenvalues, which can be more than
+  min(`n_rx`, `n_tx`)
+- **TR 38.901 calibration** (v19.5.0, Tables 7.8-2, 7.8-4 and 7.8-6A to C): use channels with `link_gain = false` and
+  12 contiguous subcarriers per PRB, and plot 10 log10 of the values or of their ratios to the largest one; the TR does
+  not name the side. Tables 7.8-6A to C use min(BS ports, UT ports) values: all of the side with fewer ports, or the same
+  number of largest values of the other side (generally different values)
+- Covariances and eigenvalues are computed in double precision
+- NaN and Inf entries are not checked: all values of a group with such an entry are NaN, other groups are unaffected
+
+### See also:
+- [freq_response](#freq_response), [freq_response_mf](#freq_response_mf) (frequency response)
+- [get_channels_tr38901](#get_channels_tr38901) (channels of the TR 38.901 scenarios)
 
 ---
 <a id="calc_rician_k_factor"></a>
@@ -1917,6 +1972,7 @@ void quadriga_lib::freq_response(
 
 ### See also:
 - [freq_response_mf](#freq_response_mf) (multi-frequency channel, absolute carrier frequencies)
+- [calc_eigenvalues](#calc_eigenvalues) (eigenvalues of the channel covariance)
 - [get_channels_spherical](#get_channels_spherical) (coefficients and delays)
 - [quantize_delays](#quantize_delays) (delays on a tap grid, for time-domain processing)
 
@@ -1993,6 +2049,7 @@ void quadriga_lib::freq_response_mf(
 
 ### See also:
 - [freq_response](#freq_response) (single-frequency coefficients, carriers relative to the bandwidth)
+- [calc_eigenvalues](#calc_eigenvalues) (eigenvalues of the channel covariance)
 - [get_channels_multifreq](#get_channels_multifreq) (multi-frequency channel)
 
 ---

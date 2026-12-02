@@ -118,7 +118,7 @@ Known undefined behaviour is also skipped while fuzzing: the runner turns its en
 | `fz_interpolate_pattern` | Antenna array, angles | `interpolate_pattern` (single and vector form) |
 | `fz_arrayant_edit` | Antenna array | The `arrayant` functions and members in a fuzzed order, the vector overloads of the arrayant functions, `qdant_write` and `qdant_read` |
 | `fz_get_channels` | Antenna arrays, paths | `get_channels_spherical`, `get_channels_planar` (also the vector forms), `get_channels_irs`, `get_channels_multifreq` |
-| `fz_channel_tools` | Coefficients, delays | `quantize_delays`, the `freq_response` functions |
+| `fz_channel_tools` | Coefficients, delays, frequency responses | `quantize_delays`, the `freq_response` functions, `calc_eigenvalues` |
 | `fz_hdf5_write` | Channel object | `channel` member functions, the HDF5 writers, then the HDF5 readers on the written file |
 | `fz_sos` | Frequencies, phases, ACF tables | The `sos_*` functions |
 | `fz_ray_intersect` | Rays, meshes, points | `ray_triangle_intersect`, `ray_point_intersect`, `subdivide_rays` |

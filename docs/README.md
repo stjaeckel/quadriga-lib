@@ -27,7 +27,7 @@ Version 0.12.5. Every page of quadriga-lib.org has a Markdown version; the API r
 ## API sections
 - [C++: General usage notes](api/cpp/general-usage-notes.md)
 - [C++: Antennas, transducers and patterns](api/cpp/antennas-transducers-and-patterns.md): 17 functions
-- [C++: Channel data and processing](api/cpp/channel-data-and-processing.md): 26 functions
+- [C++: Channel data and processing](api/cpp/channel-data-and-processing.md): 27 functions
 - [C++: Channel generators](api/cpp/channel-generators.md): 6 functions
 - [C++: Geometry-based stochastic model](api/cpp/geometry-based-stochastic-model.md): 17 functions
 - [C++: Math functions](api/cpp/math-functions.md): 10 functions
@@ -37,7 +37,7 @@ Version 0.12.5. Every page of quadriga-lib.org has a Markdown version; the API r
 - [C++: Sum-of-sinusoids random number generator](api/cpp/sum-of-sinusoids-random-number-generator.md): 14 functions
 - [MATLAB / Octave: General usage notes](api/mex/general-usage-notes.md)
 - [MATLAB / Octave: Antennas, transducers and patterns](api/mex/antennas-transducers-and-patterns.md): 13 functions
-- [MATLAB / Octave: Channel data and processing](api/mex/channel-data-and-processing.md): 19 functions
+- [MATLAB / Octave: Channel data and processing](api/mex/channel-data-and-processing.md): 20 functions
 - [MATLAB / Octave: Channel generators](api/mex/channel-generators.md): 6 functions
 - [MATLAB / Octave: Geometry-based stochastic model](api/mex/geometry-based-stochastic-model.md): 16 functions
 - [MATLAB / Octave: Math functions](api/mex/math-functions.md): 6 functions
@@ -47,7 +47,7 @@ Version 0.12.5. Every page of quadriga-lib.org has a Markdown version; the API r
 - [MATLAB / Octave: Sum-of-sinusoids random number generator](api/mex/sum-of-sinusoids-random-number-generator.md): 14 functions
 - [Python: General usage notes](api/python/general-usage-notes.md)
 - [Python: Antennas, transducers and patterns](api/python/antennas-transducers-and-patterns.md): 13 functions
-- [Python: Channel data and processing](api/python/channel-data-and-processing.md): 19 functions
+- [Python: Channel data and processing](api/python/channel-data-and-processing.md): 20 functions
 - [Python: Channel generators](api/python/channel-generators.md): 6 functions
 - [Python: Geometry-based stochastic model](api/python/geometry-based-stochastic-model.md): 16 functions
 - [Python: Math functions](api/python/math-functions.md): 6 functions

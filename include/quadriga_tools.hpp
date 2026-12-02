@@ -96,6 +96,15 @@ namespace quadriga_lib
         bool include_los = false,                         // Include the LOS path(s) in the XPR calculation
         double window_size = 0.01);                       // LOS window size in meters, paths with path_length <= dTR + window_size are excluded
 
+    // Calculate the eigenvalues of the channel covariance for groups of subcarriers
+    // - Mean of H * H^H (Rx side) or H^H * H (Tx side) over the subcarriers of a group, the mean of H is not subtracted
+    // - Returns one value per port of the chosen side, linear powers, descending, not normalized; [n_eig, n_group, n_snap]
+    template <typename dtype> // float or double
+    arma::Cube<dtype> calc_eigenvalues(                              // [n_eig, n_group, n_snap]
+        const std::vector<arma::Cube<std::complex<dtype>>> &hmat,    // n_snap cubes [n_rx, n_tx, n_carrier]
+        arma::uword group_size = 12,                                 // Subcarriers per group (12 = one PRB, 1 = per subcarrier), 0 = all in one group
+        bool tx_side = false);                                       // false = Rx side, true = Tx side
+
     // ---- Site-specific simulation tools ----
 
     // Generate colormap

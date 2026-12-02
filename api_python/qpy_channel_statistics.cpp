@@ -292,3 +292,62 @@ py::tuple calc_rician_k_factor(py::list powers,
 
     return py::make_tuple(kf_py, pg_py);
 }
+
+/*!MD
+# calc_eigenvalues
+Calculate the eigenvalues of the channel covariance for groups of subcarriers
+
+- The eigenvalues show how the power of a MIMO channel is spread over its spatial layers. 3GPP TR 38.901 calls them
+  "PRB singular values", but they are powers, not amplitudes
+- Each group holds $K$ consecutive subcarriers with the channel matrices $H_k$. Its covariance is a mean over the
+  subcarriers; the mean of $H_k$ is not subtracted:
+
+  | `tx_side` | Covariance | `n_eig` |
+  | --------- | ---------- | ------- |
+  | `False` (Rx side) | $\frac{1}{K} \sum_k H_k H_k^H$ | `n_rx` |
+  | `True` (Tx side) | $\frac{1}{K} \sum_k H_k^H H_k$ | `n_tx` |
+
+- All `n_eig` eigenvalues are returned, zeros included: linear powers in descending order, not normalized
+
+## Usage:
+```
+ev = quadriga_lib.channel.calc_eigenvalues( hmat, *, group_size, tx_side )
+```
+
+## Inputs:
+- **`hmat`** — Complex frequency response, as [[freq_response]] and [[freq_response_mf]] return it;
+  `(n_rx, n_tx, n_carrier)` or `(n_rx, n_tx, n_carrier, n_snap)`, not empty; missing trailing dimensions are 1; real
+  input is accepted
+- **`group_size`** — Subcarriers per group, a divisor of `n_carrier`: 12 = one PRB, 1 = per subcarrier, 0 = all in one
+  group; default: 12
+- **`tx_side`** — `False` = Rx side, `True` = Tx side; default: `False`
+
+## Output:
+- **`ev`** — Eigenvalues; always `(n_eig, n_group, n_snap)` with `n_group = n_carrier / group_size`, or 1 for
+  `group_size = 0`
+
+## Notes:
+- **Side:** for one subcarrier, both sides have the same non-zero eigenvalues; for the mean over several, they
+  generally differ. Transposing the channel swaps the sides: for the uplink of [[channel.tr38901]]
+  (`uplink = True`), the other `tx_side` gives the downlink values
+- **Rank:** a group has up to min(`n_eig`, $K$ · ports of the other side) non-zero eigenvalues, which can be more than
+  min(`n_rx`, `n_tx`)
+- **TR 38.901 calibration** (v19.5.0, Tables 7.8-2, 7.8-4 and 7.8-6A to C): use channels with `link_gain = False` and
+  12 contiguous subcarriers per PRB, and plot 10 log10 of the values or of their ratios to the largest one; the TR does
+  not name the side. Tables 7.8-6A to C use min(BS ports, UT ports) values: all of the side with fewer ports, or the same
+  number of largest values of the other side (generally different values)
+- NaN and Inf entries are not checked: all values of a group with such an entry are NaN, other groups are unaffected
+
+## See also:
+- [[freq_response]], [[freq_response_mf]] (frequency response)
+- [[channel.tr38901]] (channels of the TR 38.901 scenarios)
+MD!*/
+
+py::array_t<double> calc_eigenvalues(const py::array_t<std::complex<double>> &hmat,
+                                     arma::uword group_size,
+                                     const py::handle &tx_side)
+{
+    const auto hmat_a = qd_python_numpy2arma_vecCube(hmat, true);
+    const arma::cube ev = quadriga_lib::calc_eigenvalues<double>(hmat_a, group_size, qd_python_flag(tx_side, false, "tx_side"));
+    return qd_python_copy2numpy(&ev);
+}

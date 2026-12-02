@@ -62,6 +62,7 @@ hmat = quadriga_lib.freq_response_mf( coeff, delay, freq, freq_new, remove_delay
 
 ## See also:
 - [[freq_response]] (single-frequency coefficients, carriers relative to the bandwidth)
+- [[calc_eigenvalues]] (eigenvalues of the channel covariance)
 - [[get_channels_multifreq]] (multi-frequency channel)
 MD!*/
 
