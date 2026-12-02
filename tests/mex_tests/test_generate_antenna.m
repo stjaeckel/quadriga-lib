@@ -27,7 +27,7 @@ assertEqual( ans, ant );
 %% Omitted and [] inputs give the defaults, at every position
 ref = quadriga_lib.generate_antenna( 'omni' );
 assertEqual( size(ref.e_theta), [19, 37] );                                       % res default 10 for omni
-for k = 1 : 12
+for k = 1 : 13
     args = cell(1, k);
     assertEqual( quadriga_lib.generate_antenna( 'omni', args{:} ), ref );
 end
@@ -91,7 +91,7 @@ assertEqual( size(a.e_theta, 3), 1 );
 
 %% Errors
 assert_throws( @() quadriga_lib.generate_antenna(), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.generate_antenna( 'omni', [], [], [], [], [], [], [], [], [], [], [], [], [] ), ...
+assert_throws( @() quadriga_lib.generate_antenna( 'omni', [], [], [], [], [], [], [], [], [], [], [], [], [], [] ), ...
     'Wrong number of input arguments.' );
 assert_throws( @() out2( 'omni' ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.generate_antenna( 'omni', [10, 20] ), 'Input ''res'' must be a scalar.' );
@@ -128,6 +128,30 @@ assertEqual( size(a.e_theta, 3), 2 );
 assertElementsAlmostEqual( a.element_pos, [0.1, -0.1; 0.05, -0.05; 0, 0], 'absolute', 1e-12 );
 a = quadriga_lib.generate_antenna( '3GPP-CPE', 30, [], [], [], [], [], [], [], [], 7 );
 assertElementsAlmostEqual( a.element_pos, [0; 0.1; 0.1], 'absolute', 1e-12 );
+
+%% grip (position 14): TR 38.901 Table 7.6.14.2-2, one hand, 1 to 8.4 GHz; [] is 0
+ref = quadriga_lib.generate_antenna( '3GPP-UT', 30, 7e9, [], [], [], [], [], [], [], [1, 7, 3, 5] );
+a = quadriga_lib.generate_antenna( '3GPP-UT', 30, 7e9, [], [], [], [], [], [], [], [1, 7, 3, 5], [], false, 1 );
+s = reshape( 10.^( -[0.7, 0.7, 3.3, 10.8] / 20 ), 1, 1, 4 );
+assertElementsAlmostEqual( a.e_theta, ref.e_theta .* s, 'absolute', 1e-12 );
+assertElementsAlmostEqual( a.e_phi, ref.e_phi .* s, 'absolute', 1e-12 );
+assertElementsAlmostEqual( a.element_pos, ref.element_pos, 'absolute', 1e-12 );
+for g = { [], 0 }                                                                       % [] and 0: no grip
+    b = quadriga_lib.generate_antenna( '3GPP-UT', 30, 7e9, [], [], [], [], [], [], [], [1, 7, 3, 5], [], false, g{1} );
+    assertElementsAlmostEqual( b.e_theta, ref.e_theta, 'absolute', 1e-12 );
+end
+b = quadriga_lib.generate_antenna( '3GPP-UT', 30, 7e9, [], [], [], [], [], [], [], [1, 7, 3, 5], [], false, uint8(1) );
+assertElementsAlmostEqual( b.e_theta, a.e_theta, 'absolute', 1e-12 );
+assert_throws( @() quadriga_lib.generate_antenna( '3GPP-UT', 30, 7e9, [], [], [], [], [], [], [], [], [], false, -1 ), ...
+    'Input ''grip'' must be a non-negative integer.' );
+assert_throws( @() quadriga_lib.generate_antenna( '3GPP-UT', 30, 7e9, [], [], [], [], [], [], [], [], [], false, 1.5 ), ...
+    'Input ''grip'' must be a non-negative integer.' );
+assert_throws( @() quadriga_lib.generate_antenna( '3GPP-UT', 30, 7e9, [], [], [], [], [], [], [], [], [], false, [1, 2] ), ...
+    'Input ''grip'' must be a scalar.' );
+assert_throws( @() quadriga_lib.generate_antenna( '3GPP', 30, 7e9, [], [], [], [], [], [], [], [], [], false, 1 ), ...
+    'Input ''grip'' is not used by type ''3GPP''.' );                                                   % C++
+assert_throws( @() quadriga_lib.generate_antenna( '3GPP-UT', 30, [], [], [], [], [], [], [], [], [], [], false, 1 ), ...
+    '''center_freq'' is 299792458 Hz' );                                                                % C++, default frequency
 
 end
 

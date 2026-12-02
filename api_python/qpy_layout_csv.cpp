@@ -106,7 +106,8 @@ layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, cent
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `None` = from the files;
   `(n_freq,)`; default: None
 - **`eval_antennas`** — `True`: generate the antennas; `False`: `antenna` stays empty, `antenna_args` and `i_antenna`
-  are kept, and the nodes use the generic antenna until [[eval_antennas]] is called; default: `True`
+  are kept, and the nodes use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays
+  and antennas with a `grip`, which the channel functions and [[attach_terminals]] reject; default: `True`
 
 ## Outputs:
 - **`layout`** — The layout dict, which all functions of this section take and return; `name` and `links` are empty.
@@ -166,8 +167,8 @@ layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, cent
 ## Notes:
 - **Errors**: a violation of the format and a layout that is not valid raise a `RuntimeError` with the file name, the
   line and the column (see [Reading](formats.html#layout-csv-reading)); with `eval_antennas`, so do a line that
-  [[generate_antenna]] rejects, a QDANT file that cannot be read and an array spaced in wavelengths in a layout without
-  frequencies
+  [[generate_antenna]] rejects, a QDANT file that cannot be read, and an array spaced in wavelengths or an antenna
+  with a `grip` in a layout without frequencies
 - **Validity**: the functions that need a valid layout check both node dicts (sizes, `offset`, finite positions and
   orientations, names, ranges and the rules of the [columns](formats.html#layout-csv-columns)) and `links`, the values
   that the nodes of one site or terminal share ([Nodes and rows](formats.html#layout-csv-rows)), the antenna lists (a

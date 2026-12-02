@@ -9,6 +9,7 @@
 #include "quadriga_lib.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_arrayant.hpp"
+#include "qd_csv.hpp"
 
 // Throws unless the center frequency is positive and finite
 static void qd_check_center_freq(double center_freq)
@@ -514,14 +515,41 @@ static quadriga_lib::arrayant<dtype> qd_generate_panel_array(bool tr_element, co
     return qd_arrayant_panel(elem, center_freq, q, apply_weights);
 }
 
+// Power loss in dB of the grips of TR 38.901 Table 7.6.14.2-2: [grip 1 to 3][band: below 1 GHz, 1 to 8.4 GHz, 14.5 to
+// 15.5 GHz][location label 1 to 8]; NaN: no value in the TR
+static const double qd_grip_loss_dB[3][3][8] = {
+    {{NAN, NAN, NAN, 13.6, NAN, NAN, NAN, 2.4}, {0.7, 4.1, 3.3, 7.2, 10.8, 9.1, 0.7, 0.6}, {1.0, 2.4, 3.8, 3.6, 3.8, 2.4, 1.0, 1.0}},
+    {{NAN, NAN, NAN, 5.8, NAN, NAN, NAN, 5.6}, {11.0, 1.1, 10.5, 5.6, 1.5, 1.4, 1.3, 6.2}, {3.8, 3.8, 3.8, 2.6, 1.0, 1.0, 1.0, 2.6}},
+    {{NAN, NAN, NAN, 15.1, NAN, NAN, NAN, 4.9}, {3.7, 4.6, 4.3, 7.8, 11.7, 10.1, 2.9, 4.2}, {4.0, 3.7, 3.3, 3.3, 3.3, 3.7, 4.0, 4.0}}};
+
+// Field factors 10^(-L/20) of the grip loss L of each label (grip 1 to 3) at center_freq; throws outside the bands of
+// the table, and below 1 GHz for labels other than 4 and 8
+static arma::vec qd_grip_factors(arma::uword grip, double center_freq, const arma::uvec &labels)
+{
+    const int band = center_freq < 1.0e9 ? 0 : (center_freq <= 8.4e9 ? 1 : (center_freq >= 14.5e9 && center_freq <= 15.5e9 ? 2 : -1));
+    const std::string f = qd_csv::format_number(center_freq);
+    if (band < 0)
+        throw std::invalid_argument("Input 'grip' needs a band of TR 38.901 Table 7.6.14.2-2 (below 1 GHz, 1 to 8.4 GHz or 14.5 to 15.5 GHz), but 'center_freq' is " + f + " Hz.");
+    arma::vec s(labels.n_elem);
+    for (arma::uword l = 0; l < labels.n_elem; ++l)
+    {
+        const double L = qd_grip_loss_dB[grip - 1][band][labels[l] - 1];
+        if (std::isnan(L))
+            throw std::invalid_argument("Input 'grip': below 1 GHz ('center_freq' is " + f + " Hz), TR 38.901 Table 7.6.14.2-2 has values only for 'locations' 4 and 8.");
+        s[l] = std::pow(10.0, -0.05 * L);
+    }
+    return s;
+}
+
 // Handheld UT and CPE of TR 38.901 clause 7.3.0: 'P' elements per entry of 'locations', at the TR location labels.
 // Handheld (Fig. 7.3-2, Table A.6-1/-2): each element is rolled about its boresight and turned to the bearing of its
 // location, which is eq. 7.3-6 to 7.3-8 with the pole of the local frame defined. CPE (Fig. 7.3-6 seen from the front):
-// the elements keep their orientation and face +x.
+// the elements keep their orientation and face +x. A grip (handheld, 1 to 3) scales both field components of the
+// elements of each label by the factor of qd_grip_factors at center_freq.
 template <typename dtype>
 static quadriga_lib::arrayant<dtype> qd_generate_device_array(bool handheld, const arma::vec &element, const arma::uvec &pol,
                                                               const quadriga_lib::arrayant<dtype> &pattern, const arma::vec &device_size,
-                                                              const arma::uvec &locations, double res)
+                                                              const arma::uvec &locations, double res, arma::uword grip, double center_freq)
 {
     qd_panel_par q = qd_panel_fill(arma::uvec(), arma::vec(), arma::uvec(), pol, arma::cube());
     if (handheld && q.pol > 1 && (pol.n_elem < 2 || pol[1] == 0)) // Two field patterns of the handheld model are those of Model-2
@@ -551,6 +579,7 @@ static quadriga_lib::arrayant<dtype> qd_generate_device_array(bool handheld, con
     const arma::uvec labels = locations.is_empty() ? arma::uvec(arma::regspace<arma::uvec>(1, n_labels)) : locations;
     if (labels.min() < 1 || labels.max() > n_labels)
         throw std::invalid_argument(std::string("Input 'locations' must have labels from 1 to ") + (handheld ? "8." : "9."));
+    const arma::vec grip_factor = grip == 0 ? arma::vec() : qd_grip_factors(grip, center_freq, labels);
 
     const arma::uword P = elem.n_elements();
     q.M = labels.n_elem, q.MP = labels.n_elem; // One column of elements, placed below
@@ -571,6 +600,11 @@ static quadriga_lib::arrayant<dtype> qd_generate_device_array(bool handheld, con
             quadriga_lib::rotate_pattern(ant, orientation, 3, arma::regspace<arma::uvec>(P * l, P * l + P - 1));
         }
         ant.element_pos.cols(P * l, P * l + P - 1).each_col() = arma::Col<dtype>{dtype(x), dtype(y), dtype(z)};
+        if (grip != 0)
+        {
+            ant.e_theta.slices(P * l, P * l + P - 1) *= dtype(grip_factor[l]);
+            ant.e_phi.slices(P * l, P * l + P - 1) *= dtype(grip_factor[l]);
+        }
     }
     qd_arrayant_mark_valid(ant);
     return ant;
@@ -629,7 +663,8 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
     const double_list &device_size = {},
     const uint_list &locations = {},
     const quadriga_lib::arrayant<dtype> &pattern = quadriga_lib::arrayant<dtype>(),
-    bool apply_weights = false);
+    bool apply_weights = false,
+    arma::uword grip = 0);
 ```
 
 ## Inputs:
@@ -643,7 +678,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
    | `custom`                     | One element with given beamwidths, peak gain equal to its directivity      | `element`                                                                          |
    | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
    | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
-   | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
+   | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`, `grip`                    |
    | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
 - **`res`** *(optional)* — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has
   `floor(360 / res)` azimuth and `floor(180 / res)` elevation steps; NaN or <= 0: 10° for `iso` and `xpol`, 1°
@@ -686,6 +721,8 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   element of the type; for `3GPP-UT`, a `pattern` on an irregular grid is first resampled to a regular one
 - **`apply_weights`** *(optional)* — If `true`, combine each port into one pattern at its sub-array center, without the
   ports of disabled beams; needs no memory for the element patterns
+- **`grip`** *(optional)* — Grip of a handheld UT (`3GPP-UT`, TR 38.901 clause 7.6.14.2): 0 = none, 1 = one hand,
+  2 = dual hand, 3 = head and one hand; a code, not an index; default 0
 
 ## Returns:
 - `quadriga_lib::arrayant<dtype>` — Antenna array object; panel arrays have `P·M·N·Mg·Ng` elements and
@@ -707,6 +744,9 @@ auto fr2 = quadriga_lib::generate_antenna("3GPP", 1.0, 28.0e9, {}, {16, 16}, {},
 
 // Handheld UT at the locations (1, 7, 3, 5) of Table 7.8-2A, Config B
 auto ut = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {1, 7, 3, 5});
+
+// The same UT held in one hand (TR 38.901 clause 7.6.14.2)
+auto ut_hand = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {1, 7, 3, 5}, {}, false, 1);
 ```
 
 ## Notes:
@@ -737,6 +777,14 @@ auto ut = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, 
   their default model are the TR model (eq. 7.3-6 to 7.3-8), other values are extensions. For an element symmetric
   under a 180° roll (every `element` tuple), the other z'' direction of Fig. 7.3-7 is the same antenna with a negated
   port weight
+- **Grip loss** (`3GPP-UT`, TR 38.901 clause 7.6.14.2): a hand or head next to the device attenuates the antenna at
+  each location by the power loss L of Table 7.6.14.2-2 for the grip and the band of `center_freq`: below 1 GHz (only
+  locations 4 and 8, the two-antenna device of the TR; one of them or repeats are an extension), 1 to 8.4 GHz, or 14.5
+  to 15.5 GHz, limits included. Other frequencies and, below 1 GHz, other locations throw. Both field components of
+  each element at a location are scaled by $10^{-L/20}$, so the gain drops by L, while directivity, positions and port
+  weights stay. The default `center_freq` (299792458 Hz, also for NaN) is below 1 GHz. An array holds the loss of its
+  own `center_freq`; in a layout, [[set_antenna]] with `grip` generates one array per band. The device orientation of
+  a grip is set separately (recipe in [[set_antenna]])
 - **`3GPP-CPE`**: `P` elements at each entry of `locations` (Fig. 7.3-6 seen from the front, in the y-z plane), facing
   +x. TR 38.901 defines no CPE element; the default is the UE element of TR 38.803 Table 5.2.3.3-1
 
@@ -754,7 +802,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
                                                              const double_list &element_in, const uint_list &panel_in, const double_list &spacing_in,
                                                              const uint_list &pol_in, const uint_list &ports_in, const double_cube &steer_in,
                                                              const double_list &device_size_in, const uint_list &locations_in, const arrayant<dtype> &pattern,
-                                                             bool apply_weights)
+                                                             bool apply_weights, arma::uword grip)
 {
     const arma::vec &element = element_in.vec();
     const arma::vec &spacing = spacing_in.vec();
@@ -767,10 +815,10 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
     const arma::cube &steer = steer_in.get(steer_buf);
     
     // Inputs per type, as bit masks over the optional inputs below
-    const char *name[10] = {"panel", "spacing", "ports", "pol", "steer", "element", "pattern", "apply_weights", "device_size", "locations"};
-    const bool given[10] = {!panel.is_empty(), !spacing.is_empty(), !ports.is_empty(), !pol.is_empty(), !steer.is_empty(),
-                            !element.is_empty(), pattern.n_elements() != 0, apply_weights, !device_size.is_empty(), !locations.is_empty()};
-    const unsigned ula = 0xDF, tgpp = 0xFF, device = 0x8 | 0x20 | 0x40 | 0x100 | 0x200;
+    const char *name[11] = {"panel", "spacing", "ports", "pol", "steer", "element", "pattern", "apply_weights", "device_size", "locations", "grip"};
+    const bool given[11] = {!panel.is_empty(), !spacing.is_empty(), !ports.is_empty(), !pol.is_empty(), !steer.is_empty(),
+                            !element.is_empty(), pattern.n_elements() != 0, apply_weights, !device_size.is_empty(), !locations.is_empty(), grip != 0};
+    const unsigned ula = 0xDF, tgpp = 0xFF, device = 0x8 | 0x20 | 0x40 | 0x100 | 0x200, ut = device | 0x400;
     const bool handheld = type == "3GPP-UT" || type == "3gpp-ut", cpe = type == "3GPP-CPE" || type == "3gpp-cpe";
     unsigned uses;
     const bool iso = type == "iso" || type == "omni";
@@ -783,10 +831,12 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
     else if (type == "3GPP" || type == "3gpp")
         uses = tgpp;
     else if (handheld || cpe)
-        uses = device;
+        uses = handheld ? ut : device;
     else
         throw std::invalid_argument("Input 'type' has an unsupported value '" + type + "'.");
-    for (unsigned i = 0; i < 10; ++i)
+    if (grip > 3)
+        throw std::invalid_argument("Input 'grip' must be 0 (none), 1 (one hand), 2 (dual hand) or 3 (head and one hand).");
+    for (unsigned i = 0; i < 11; ++i)
         if (given[i] && !(uses & (1u << i)))
             throw std::invalid_argument(std::string("Input '") + name[i] + "' is not used by type '" + type + "'.");
 
@@ -817,7 +867,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
         ant.name = "ula";
     }
     else if (handheld || cpe)
-        ant = qd_generate_device_array<dtype>(handheld, element, pol, pattern, device_size, locations, res);
+        ant = qd_generate_device_array<dtype>(handheld, element, pol, pattern, device_size, locations, res, grip, center_freq);
     else
         ant = qd_generate_panel_array<dtype>(true, panel, center_freq, spacing, ports, pol, steer, element, pattern, res, apply_weights);
 
@@ -829,13 +879,13 @@ template quadriga_lib::arrayant<float> quadriga_lib::generate_antenna(const std:
                                                                       const double_list &element, const uint_list &panel, const double_list &spacing,
                                                                       const uint_list &pol, const uint_list &ports, const double_cube &steer,
                                                                       const double_list &device_size, const uint_list &locations, const arrayant<float> &pattern,
-                                                                      bool apply_weights);
+                                                                      bool apply_weights, arma::uword grip);
 
 template quadriga_lib::arrayant<double> quadriga_lib::generate_antenna(const std::string &type, double res, double center_freq,
                                                                        const double_list &element, const uint_list &panel, const double_list &spacing,
                                                                        const uint_list &pol, const uint_list &ports, const double_cube &steer,
                                                                        const double_list &device_size, const uint_list &locations, const arrayant<double> &pattern,
-                                                                       bool apply_weights);
+                                                                       bool apply_weights, arma::uword grip);
 
 /*!MD
 # generate_irs

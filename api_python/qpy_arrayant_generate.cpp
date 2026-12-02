@@ -39,7 +39,7 @@ ant = quadriga_lib.arrayant.generate_antenna( '3GPP', res, *, center_freq, eleme
 
 # Handheld UT and CPE
 ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, element, pol, device_size, \
-    locations, pattern, strict )
+    locations, pattern, grip, strict )
 ```
 
 ## Inputs:
@@ -53,7 +53,7 @@ ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, el
    | `custom`                     | One element with given beamwidths, peak gain equal to its directivity      | `element`                                                                          |
    | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
    | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
-   | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
+   | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`, `grip`                    |
    | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
 - **`res`** — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has `floor(360 / res)` azimuth
   and `floor(180 / res)` elevation steps; NaN or <= 0: the default; ignored if `pattern` is given; default: 10 for
@@ -98,6 +98,8 @@ ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, el
   element of the type)
 - **`apply_weights`** — If `True`, combine each port into one pattern at its sub-array center, without the ports of
   disabled beams; needs no memory for the element patterns; default: `False`
+- **`grip`** — Grip of a handheld UT (`3GPP-UT`, TR 38.901 clause 7.6.14.2): 0 = none, 1 = one hand, 2 = dual hand,
+  3 = head and one hand; a code, not an index; int; default: 0
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `pattern`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
 
@@ -155,6 +157,14 @@ w = ant['port_weights'][:, 2*(1 + 3*1):][:, :2]   # both polarizations of beam 1
   their default model are the TR model (eq. 7.3-6 to 7.3-8), other values are extensions. For an element symmetric
   under a 180° roll (every `element` tuple), the other z'' direction of Fig. 7.3-7 is the same antenna with a negated
   port weight
+- **Grip loss** (`3GPP-UT`, TR 38.901 clause 7.6.14.2): a hand or head next to the device attenuates the antenna at
+  each location by the power loss L of Table 7.6.14.2-2 for the grip and the band of `center_freq`: below 1 GHz (only
+  locations 4 and 8, the two-antenna device of the TR; one of them or repeats are an extension), 1 to 8.4 GHz, or 14.5
+  to 15.5 GHz, limits included. Other frequencies and, below 1 GHz, other locations raise an error. Both field
+  components of each element at a location are scaled by $10^{-L/20}$, so the gain drops by L, while directivity,
+  positions and port weights stay. The default `center_freq` (299792458 Hz, also for NaN) is below 1 GHz. An array
+  holds the loss of its own `center_freq`; in a layout, [[set_antenna]] with `grip` generates one array per band. The
+  device orientation of a grip is set separately (recipe in [[set_antenna]])
 - **`3GPP-CPE`**: `P` elements at each entry of `locations` (Fig. 7.3-6 seen from the front, in the y-z plane), facing
   +x. TR 38.901 defines no CPE element; the default is the UE element of TR 38.803 Table 5.2.3.3-1
 
@@ -179,6 +189,7 @@ py::dict generate_antenna(const std::string &type,
                           const py::handle &locations,
                           const py::handle &pattern,
                           const py::handle &apply_weights,
+                          arma::uword grip,
                           const py::handle &strict)
 {
     // None is an empty container (not given); the C++ function fills the defaults per type
@@ -211,7 +222,7 @@ py::dict generate_antenna(const std::string &type,
     const bool apply_weights_b = qd_python_flag(apply_weights, false, "apply_weights");
 
     const auto ant = quadriga_lib::generate_antenna<double>(type, res, center_freq, element_a, panel_a, spacing_a, pol_a, ports_a,
-                                                             steer_a, device_size_a, locations_a, pattern_a, apply_weights_b);
+                                                             steer_a, device_size_a, locations_a, pattern_a, apply_weights_b, grip);
     return qd_python_arrayant2dict(ant);
 }
 

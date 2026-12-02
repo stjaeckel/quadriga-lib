@@ -98,7 +98,8 @@ Read the Tx and Rx CSV files of a layout
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `[]` = from the files; default:
   `[]`; `[n_freq]`
 - **`eval_antennas`** — `true`: generate the antennas; `false`: `antenna` stays empty, `antenna_args` and `i_antenna`
-  are kept, and the nodes use the generic antenna until [[eval_antennas]] is called; default: `true`
+  are kept, and the nodes use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays
+  and antennas with a `grip`, which the channel functions and [[attach_terminals]] reject; default: `true`
 
 ## Outputs:
 - **`layout`** — The layout, a 1x1 struct, which all functions of this section take and return; `name` and `links` are
@@ -170,8 +171,8 @@ Read the Tx and Rx CSV files of a layout
 ## Notes:
 - **Errors**: a violation of the format and a layout that is not valid raise an error with the file name, the line and
   the column (see [Reading](formats.html#layout-csv-reading)); with `eval_antennas`, so do a line that
-  [[generate_antenna]] rejects, a QDANT file that cannot be read and an array spaced in wavelengths in a layout without
-  frequencies
+  [[generate_antenna]] rejects, a QDANT file that cannot be read, and an array spaced in wavelengths or an antenna
+  with a `grip` in a layout without frequencies
 - **Validity**: a valid layout, which the functions of this section check, has node structs with fitting sizes, a
   fitting `offset`, finite positions and orientations, valid names and values in range, and follows the rules of the
   [Layout CSV files](formats.html#layout-csv-columns) for `time`, `speed`, `direction`, `floor` and `d2d_in` and for the

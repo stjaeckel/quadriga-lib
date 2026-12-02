@@ -327,9 +327,9 @@ channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i
   snapshot, that of a car UT at the first row of the terminal for its whole track, TR 38.901 eq. 7.4-4). A link whose
   ends do not move is evaluated once
 - **Antennas**: [[gbsm.single_link_channel]] with the node antennas at the frequency (entry `i_freq` of the list of
-  bands of the antenna in `layout["antenna"]`, or entry 0 for all bands) and the Tx positions moved by the wrap image of
-  the link. Nodes without an antenna and antennas that are not evaluated use the generic antenna; an antenna spaced in
-  wavelengths that is not evaluated raises an error
+  bands of the antenna in `layout["antenna"]`, or entry 0 for all bands) and the Tx positions moved by the wrap image
+  of the link. Nodes without an antenna and antennas that are not evaluated use the generic antenna; an antenna spaced
+  in wavelengths or with a `grip` that is not evaluated raises an error
 - **Frequencies**: rays with `n_freq` entries are used as entry `i_freq` (TR methods), rays with one entry at frequency
   `i_freq` (`"quadriga"`)
 - **Segments**: the snapshots of a segment are those whose row (see [[sample_track]]) is in it; each segment also covers

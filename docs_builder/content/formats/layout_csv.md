@@ -103,12 +103,12 @@ What an empty cell means depends on the class of the column:
 ## Antennas {#layout-csv-antennas}
 
 - `antenna` sets the type: a type of `generate_antenna` (`iso`, `xpol`, `dipole`, `3GPP`, `3GPP-UT`, ...), `qdant` for an array read from a QDANT file, or `none` for no antenna. A node without antenna cells uses the generic antenna, two co-located isotropic elements with vertical and horizontal polarization.
-- The other inputs of `generate_antenna` are columns of the same name and meaning: `res`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `apply_weights` (0 or 1), `device_size`, `locations`. An empty cell takes the default of `generate_antenna`. A value in a column that the node's antenna type does not use is an error; leave that cell empty. `pattern` has no column.
+- The other inputs of `generate_antenna` are columns of the same name and meaning: `res`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `apply_weights` (0 or 1), `device_size`, `locations`, `grip` (0 to 3, only `3GPP-UT`). An empty cell takes the default of `generate_antenna`. A value in a column that the node's antenna type does not use is an error; leave that cell empty. `pattern` has no column.
 - Tuples are list cells (`panel` `"4,4,1,2"`). `steer` is a matrix cell with one beam per `;`-part: `steer` `"12,0,0;6,0,-3"` gives every panel two beams (tilt, pan, gain); an array with different beams per panel is set with the array form of `set_antenna` (Python, MATLAB: `set_antenna_array`) or read from a QDANT file.
 - `qdant`: `qdant_file` is the file, absolute or relative to the folder of the CSV file, `qdant_id` the 1-based entry (default 1). The array is used as stored, for all bands.
 - An extra sector without antenna cells has the antenna of sector 0; `none` gives it no antenna.
 - Nodes with equal antenna cells share one antenna of the layout.
-- Without a `center_freq`, the antenna is generated once per band at its frequency, so that an array spaced in wavelengths keeps its spacing in each band.
+- Without a `center_freq`, the antenna is generated once per band at its frequency, so that an array spaced in wavelengths keeps its spacing in each band and a `grip` has the loss of each band. In a layout without frequencies, generating such an antenna is an error.
 - Large arrays need much memory on the default 1° grid of `generate_antenna`: `3GPP` with `panel` `"16,16,1,4"` holds about 2 GB per band. A `res` column with a coarser grid, or reading without generating the antennas, avoids this.
 
 ## Bands {#layout-csv-bands}

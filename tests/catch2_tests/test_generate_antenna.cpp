@@ -7,7 +7,8 @@
 // TR 38.901 panel arrays (generate_antenna types 3GPP, ula) against closed forms written
 // independently of the library's loop: the Table 7.3-1 shape, Model-1 (eq. 7.3-3) and Model-2 (eq. 7.3-4/7.3-5), the
 // element positions and the sub-array weights of eq. 7.3-1 for the calibration configurations of Tables 7.8-2, 7.8-2A,
-// 7.8-6A and 7.8-6C; the kept elements against the combined ports; the beam directions of tilt and pan; the fill rules
+// 7.8-6A and 7.8-6C; the grip loss of the handheld UT against Table 7.6.14.2-2 typed from the TR; the kept elements
+// against the combined ports; the beam directions of tilt and pan; the fill rules
 // of the tuples (exact) and the input validation; the weights, gain and inputs of generate_irs (its links are in
 // test_get_channels_irs.cpp).
 
@@ -1231,4 +1232,129 @@ TEST_CASE("generate_antenna 3GPP-UT and 3GPP-CPE - input validation")
     REQUIRE_THROWS_WITH(quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, NAN, {}, {}, {}, {2}, {}, {}, {}, {}, two), "Input 'pol' must be [1, 1] for a 'pattern' with more than one element.");
     REQUIRE(quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, NAN, {}, {}, {}, {}, {}, {}, {}, {}, two).n_elements() == 16);
     REQUIRE_THROWS_WITH(quadriga_lib::generate_antenna<float>("3GPP-CPE", 30.0, NAN, {}, {}, {}, {}, {}, {}, {0.0, 1e300, 1e300}), "Input 'device_size' must be finite and >= 0.");
+}
+
+// TR 38.901 Table 7.6.14.2-2, typed from the TR: power loss in dB per grip (1 to 3), band (below 1 GHz, 1 to 8.4 GHz,
+// 14.5 to 15.5 GHz) and location label 1 to 8; NaN: no value in the TR
+static const double grip_loss_dB[3][3][8] = {
+    {{qd_nan, qd_nan, qd_nan, 13.6, qd_nan, qd_nan, qd_nan, 2.4}, {0.7, 4.1, 3.3, 7.2, 10.8, 9.1, 0.7, 0.6}, {1.0, 2.4, 3.8, 3.6, 3.8, 2.4, 1.0, 1.0}},
+    {{qd_nan, qd_nan, qd_nan, 5.8, qd_nan, qd_nan, qd_nan, 5.6}, {11.0, 1.1, 10.5, 5.6, 1.5, 1.4, 1.3, 6.2}, {3.8, 3.8, 3.8, 2.6, 1.0, 1.0, 1.0, 2.6}},
+    {{qd_nan, qd_nan, qd_nan, 15.1, qd_nan, qd_nan, qd_nan, 4.9}, {3.7, 4.6, 4.3, 7.8, 11.7, 10.1, 2.9, 4.2}, {4.0, 3.7, 3.3, 3.3, 3.3, 3.7, 4.0, 4.0}}};
+
+// Handheld UT on a 30 degree grid with a grip
+template <typename dtype = double>
+static quadriga_lib::arrayant<dtype> ut_grip(double fc, const arma::uvec &loc, arma::uword grip, const arma::uvec &pol = {},
+                                             const quadriga_lib::arrayant<dtype> &pattern = quadriga_lib::arrayant<dtype>())
+{
+    return quadriga_lib::generate_antenna<dtype>("3GPP-UT", 30.0, fc, {}, {}, {}, pol, {}, {}, {}, loc, pattern, false, grip);
+}
+
+// Largest difference of the fields of 'g' from the fields of 'ref' times 10^(-L/20), with L the loss of the label of each
+// element (P elements per label), relative to the peak field of 'ref'; geometry: largest difference of the positions,
+// weights, grids and center frequency
+template <typename dtype>
+static double grip_error(const quadriga_lib::arrayant<dtype> &g, const quadriga_lib::arrayant<double> &ref, const arma::uvec &loc,
+                         arma::uword grip, int band, double &geometry)
+{
+    geometry = qd_inf;
+    const arma::uword P = ref.n_elements() / loc.n_elem;
+    if (g.n_elements() != ref.n_elements() || arma::size(g.e_theta) != arma::size(ref.e_theta))
+        return qd_inf;
+    geometry = std::max({(double)arma::abs(arma::conv_to<arma::mat>::from(g.element_pos) - ref.element_pos).max(),
+                         (double)arma::abs(arma::conv_to<arma::cx_mat>::from(g.port_weights) - ref.port_weights).max(),
+                         (double)arma::abs(arma::conv_to<arma::vec>::from(g.azimuth_grid) - ref.azimuth_grid).max(),
+                         (double)arma::abs(arma::conv_to<arma::vec>::from(g.elevation_grid) - ref.elevation_grid).max(),
+                         std::abs((double)g.center_freq - (double)ref.center_freq) / (double)ref.center_freq});
+    const double peak = std::max(arma::abs(ref.e_theta).max(), arma::abs(ref.e_phi).max());
+    double d = 0.0;
+    for (arma::uword e = 0; e < ref.n_elements(); ++e)
+    {
+        const double s = std::pow(10.0, -0.05 * grip_loss_dB[grip - 1][band][loc[e / P] - 1]);
+        for (arma::uword k = 0; k < ref.e_theta.n_rows * ref.e_theta.n_cols; ++k)
+            d = std::max({d, std::abs(cxd(g.e_theta.slice_memptr(e)[k]) - s * ref.e_theta.slice_memptr(e)[k]),
+                          std::abs(cxd(g.e_phi.slice_memptr(e)[k]) - s * ref.e_phi.slice_memptr(e)[k])});
+    }
+    return d / peak;
+}
+
+TEST_CASE("generate_antenna 3GPP-UT - grip loss of TR 38.901 Table 7.6.14.2-2")
+{
+    const double fc[3] = {0.9e9, 7.0e9, 15.0e9};
+    double geo = 0.0;
+
+    SECTION("All table values, one and two polarizations; directivity and geometry are unchanged")
+    {
+        for (arma::uword grip = 1; grip <= 3; ++grip)
+            for (int band = 0; band < 3; ++band)
+                for (arma::uword P : {1, 2})
+                {
+                    const arma::uvec loc = band == 0 ? arma::uvec{4, 8} : arma::uvec{1, 2, 3, 4, 5, 6, 7, 8};
+                    const auto ref = ut_grip(fc[band], loc, 0, {P}), g = ut_grip(fc[band], loc, grip, {P});
+                    INFO("grip " << grip << ", band " << band << ", P = " << P);
+                    CHECK(grip_error(g, ref, loc, grip, band, geo) < 1e-12);
+                    CHECK(geo < 1e-12);
+                    // Both field components carry the pattern, so a loss of one of them shows
+                    CHECK(arma::abs(ref.e_theta).max() > 0.1);
+                    CHECK(arma::abs(ref.e_phi).max() > 0.1);
+                    CHECK(arma::abs(quadriga_lib::calc_directivity(g) - quadriga_lib::calc_directivity(ref)).max() < 1e-9);
+                    CHECK(g.name == ref.name);
+                }
+    }
+    SECTION("Reordered and repeated labels, slanted polarizations and a user pattern")
+    {
+        const arma::uvec loc = {5, 1, 7, 7, 3};
+        CHECK(grip_error(ut_grip(7.0e9, loc, 2, {3}), ut_grip(7.0e9, loc, 0, {3}), loc, 2, 1, geo) < 1e-12);
+        CHECK(geo < 1e-12);
+        const auto beam = quadriga_lib::generate_antenna<double>("custom", 30.0, NAN, {60.0, 60.0});
+        const arma::uvec loc2 = {6, 2, 6};
+        CHECK(grip_error(ut_grip(15.0e9, loc2, 3, {}, beam), ut_grip(15.0e9, loc2, 0, {}, beam), loc2, 3, 2, geo) < 1e-12);
+        CHECK(geo < 1e-12);
+    }
+    SECTION("Float, and grip 0 is no grip")
+    {
+        const arma::uvec all = {1, 2, 3, 4, 5, 6, 7, 8};
+        CHECK(grip_error(ut_grip<float>(7.0e9, all, 1), ut_grip(7.0e9, all, 0), all, 1, 1, geo) < 1e-5);
+        CHECK(geo < 1e-6);
+        CHECK(max_diff(ut_grip(7.0e9, all, 0), quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, 7.0e9)) < 1e-12);
+        CHECK(max_diff(quadriga_lib::generate_antenna<double>("3GPP", 30.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {}, {}, false, 0),
+                       quadriga_lib::generate_antenna<double>("3GPP", 30.0, 7.0e9)) < 1e-12);
+    }
+    SECTION("Band limits and the default frequency")
+    {
+        const arma::uvec one = {1}, low = {4, 8};
+        // 1 GHz is in the second band; 8.4, 14.5 and 15.5 GHz are included
+        const double edge[4] = {1.0e9, 8.4e9, 14.5e9, 15.5e9};
+        for (int i = 0; i < 4; ++i)
+        {
+            INFO("fc = " << edge[i]);
+            CHECK(grip_error(ut_grip(edge[i], one, 1), ut_grip(edge[i], one, 0), one, 1, i < 2 ? 1 : 2, geo) < 1e-12);
+        }
+        const double below = std::nextafter(1.0e9, 0.0);
+        CHECK(grip_error(ut_grip(below, low, 3), ut_grip(below, low, 0), low, 3, 0, geo) < 1e-12);
+        for (const double f : {std::nextafter(8.4e9, qd_inf), std::nextafter(14.5e9, 0.0), std::nextafter(15.5e9, qd_inf)})
+            CHECK_THROWS_WITH(ut_grip(f, one, 1), Catch::Matchers::StartsWith("Input 'grip' needs a band of TR 38.901 Table 7.6.14.2-2"));
+        // The default frequency 299792458 Hz (also NaN) is below 1 GHz
+        for (const double f : {qd_nan, 299792458.0})
+            CHECK(grip_error(ut_grip(f, low, 2), ut_grip(f, low, 0), low, 2, 0, geo) < 1e-12);
+        const auto dflt = quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, 299792458.0, {}, {}, {}, {}, {}, {}, {}, low, {}, false, 1);
+        CHECK(grip_error(dflt, ut_grip(299792458.0, low, 0), low, 1, 0, geo) < 1e-12);
+    }
+    SECTION("Errors")
+    {
+        const std::string low = "Input 'grip': below 1 GHz ('center_freq' is 299792458 Hz), TR 38.901 Table 7.6.14.2-2 has values only for 'locations' 4 and 8.";
+        CHECK_THROWS_WITH(ut_grip(qd_nan, {}, 1), low);
+        CHECK_THROWS_WITH(quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, NAN, {}, {}, {}, {}, {}, {}, {}, {}, {}, false, 3), low);
+        CHECK_THROWS_WITH(ut_grip(0.7e9, {4, 1}, 1), "Input 'grip': below 1 GHz ('center_freq' is 700000000 Hz), TR 38.901 Table 7.6.14.2-2 has values only for 'locations' 4 and 8.");
+        CHECK_THROWS_WITH(ut_grip(10.0e9, {}, 2), "Input 'grip' needs a band of TR 38.901 Table 7.6.14.2-2 (below 1 GHz, 1 to 8.4 GHz or 14.5 to 15.5 GHz), but 'center_freq' is 10000000000 Hz.");
+        CHECK_THROWS_WITH(ut_grip(7.0e9, {}, 4), "Input 'grip' must be 0 (none), 1 (one hand), 2 (dual hand) or 3 (head and one hand).");
+        for (const char *type : {"3GPP", "3GPP-CPE", "3gpp-cpe", "omni", "custom"})
+        {
+            INFO(type);
+            CHECK_THROWS_WITH(quadriga_lib::generate_antenna<double>(type, 30.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {}, {}, false, 1),
+                              std::string("Input 'grip' is not used by type '") + type + "'.");
+        }
+        CHECK_NOTHROW(ut_grip(7.0e9, {}, 3));
+        CHECK_NOTHROW(quadriga_lib::generate_antenna<double>("3gpp-ut", 30.0, 15.0e9, {}, {}, {}, {}, {}, {}, {}, {}, {}, false, 3));
+        CHECK_NOTHROW(quadriga_lib::generate_antenna<double>("3GPP-CPE", 30.0, 20.0e9, {}, {}, {}, {}, {}, {}, {}, {}, {}, false, 0));
+    }
 }

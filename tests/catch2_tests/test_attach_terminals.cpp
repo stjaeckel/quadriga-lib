@@ -17,6 +17,7 @@
 //  - oxygen loss: TR 38.901 eq. (7.6-1) without an extra tau_Delta, the values of Table 7.6.1-1 as numbers in the cases,
 //    over the LOS distance to the wrap image (large scale) or the length |rx - tx| + c delay of each ray (RSRP)
 //  - serving node: brute-force maximum over the gains, ties to the lowest index
+//  - grip loss: the same layout without a grip, the loss of TR 38.901 Table 7.6.14.2-2 as numbers in the case
 // Tolerances: 4.4e-12 dB (1e-12 relative of the linear value) where the oracle takes the same arithmetic; the closed
 // forms of the 3GPP element are compared within 0.01 dB for the linear interpolation of the 1 deg pattern grid (largest
 // error found 0.0013 dB).
@@ -767,4 +768,66 @@ TEST_CASE("attach_terminals - input validation")
         quadriga_lib::init_link_states(M);
         CHECK(msg(M, "large_scale", {}, 0, 0) == "Input 'layout' has no Tx nodes.");
     }
+}
+
+TEST_CASE("attach_terminals and get_channels_from_rays - the grip loss of each band")
+{
+    // A UT with one antenna location (co-located elements) at 7 and 15 GHz: with a grip, the ray powers of each band and
+    // the gains of both rules are those without a grip times the loss of that band (TR 38.901 Table 7.6.14.2-2, one
+    // hand, location 4: 7.2 dB at 7 GHz, 3.6 dB at 15 GHz)
+    const double loss_dB[2] = {7.2, 3.6};
+    quadriga_lib::layout A = two_sites(arma::mat{{120.0, 300.0}, {40.0, -60.0}, {1.5, 1.5}}, {7e9, 15e9});
+    quadriga_lib::init_link_states(A);
+    quadriga_lib::layout B = A;
+    quadriga_lib::set_antenna(A, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}}, true);
+    quadriga_lib::set_antenna(B, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, true);
+    REQUIRE(A.antenna.size() == 1);
+    CHECK(A.antenna[0].size() == 1);
+    REQUIRE(B.antenna.size() == 1);
+    CHECK(B.antenna[0].size() == 2);
+    const rays_t rays = quadriga_lib::generate_rays(A);
+
+    arma::umat ia, ib;
+    const auto ca = quadriga_lib::get_channels_from_rays(A, rays, {}, {}, "rays", &ia);
+    const auto cb = quadriga_lib::get_channels_from_rays(B, rays, {}, {}, "rays", &ib);
+    REQUIRE(ca.size() == cb.size());
+    REQUIRE(ca.size() == 12); // 3 Tx nodes, 2 Rx nodes, 2 bands
+    CHECK(arma::all(arma::vectorise(ia == ib)));
+    bool both[2] = {false, false};
+    for (size_t c = 0; c < ca.size(); ++c)
+    {
+        const arma::uword k = ia(2, c);
+        both[k] = true;
+        const double s = std::pow(10.0, -0.1 * loss_dB[k]);
+        REQUIRE(ca[c].coeff.size() == cb[c].coeff.size());
+        for (size_t t = 0; t < ca[c].coeff.size(); ++t)
+        {
+            const arma::cube pa = arma::square(arma::abs(ca[c].coeff[t])), pb = arma::square(arma::abs(cb[c].coeff[t]));
+            REQUIRE(arma::size(pa) == arma::size(pb));
+            INFO("channel " << c << ", band " << k);
+            CHECK(pa.max() > 0.0);
+            CHECK(arma::abs(pb - s * pa).max() <= 1e-12 * pa.max());
+        }
+    }
+    CHECK((both[0] && both[1]));
+
+    for (arma::uword k = 0; k < 2; ++k)
+        for (const char *rule : {"large_scale", "rsrp"})
+        {
+            arma::mat ga, gb;
+            const arma::uvec sa = quadriga_lib::attach_terminals(A, rule, rays, nullptr, &ga, k);
+            const arma::uvec sb = quadriga_lib::attach_terminals(B, rule, rays, nullptr, &gb, k);
+            INFO(rule << ", band " << k);
+            CHECK(qd_layout_same_int(sa, sb));
+            CHECK(arma::abs(gb - ga + loss_dB[k]).max() < 1e-9);
+        }
+
+    // Not evaluated: the generic antenna would drop the loss, so both functions throw
+    quadriga_lib::set_antenna(B, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}, {"grip", {2.0}}}, true, {1}, NAN, false);
+    const std::string msg = "Rx node 'UT2' (sector 0): its antenna has a grip loss and is not evaluated; call 'eval_antennas' of the layout.";
+    CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_from_rays(B, rays); }) == msg);
+    for (const char *rule : {"large_scale", "rsrp"})
+        CHECK(qd_layout_throws([&] { quadriga_lib::attach_terminals(B, rule, rays); }) == msg);
+    B.eval_antennas();
+    CHECK_NOTHROW(quadriga_lib::get_channels_from_rays(B, rays));
 }

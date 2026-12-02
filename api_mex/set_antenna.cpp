@@ -33,8 +33,8 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, rx, i_node, center_
   `.qdant` (any case), absolute or relative to the current folder; or `'none'` (no antenna, for all bands, without
   `args`)
 - **`args`** — Struct with the arguments of [[generate_antenna]] as fields, with the meaning given there: `res`,
-  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `device_size`, `locations` as numbers,
-  vectors or matrices in the shapes given there (`steer`: one matrix for all panels), `apply_weights` as
+  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `device_size`, `locations`, `grip` as
+  numbers, vectors or matrices in the shapes given there (`steer`: one matrix for all panels), `apply_weights` as
   0 or 1; a field that the type does not use raises an error; `pattern` is not available (an array built with it is set
   with [[set_antenna_array]]); the field `center_freq` is the same as the argument; e.g.
   `struct( 'panel', [4 4 1 2], 'pol', 3 )`. For a QDANT file only `id`, the 1-based entry of the file (default 1).
@@ -47,7 +47,8 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, rx, i_node, center_
 - **`center_freq`** — Band in [Hz], positive; NaN = one antenna for all bands; with `i_antenna`, a band of the layout,
   which the nodes take from the given entries; default: NaN
 - **`evaluate`** — `true`: generate all antennas of the layout that are not evaluated yet; `false`: none, the nodes of
-  new antennas use the generic antenna until [[eval_antennas]] is called; default: `true`
+  new antennas use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays and antennas
+  with a `grip`, which the channel functions and [[attach_terminals]] reject; default: `true`
 
 ## Outputs:
 - **`layout_out`** — The layout with the new antenna lists and `i_antenna`
@@ -69,8 +70,10 @@ layout = quadriga_lib.set_antenna( layout, 2, true, [ 1, 2 ] );
   later
 - **Antenna lists**: after the call, equal descriptions share one entry, entries are numbered in order of first use (Tx
   nodes first), and entries that no node uses are removed, so `i_antenna` of other nodes can change
-- **Deferred evaluation**: an array spaced in wavelengths (`ula`, `3GPP` with several element positions) in
-  a layout without frequencies is generated only when a frequency is set; its nodes use the generic antenna meanwhile
+- **Deferred evaluation**: an array spaced in wavelengths (`ula`, `3GPP` with several element positions) or an antenna
+  with a `grip` in a layout without frequencies is generated only when a frequency is set; until then, the channel
+  functions and [[attach_terminals]] reject its nodes. An antenna with a `grip` has one array per band, also when its
+  elements are co-located
 - **QDANT file**: stored as a normalised absolute path; [[layout_csv_write]] writes it relative to the CSV file. The
   array is used as stored, not rescaled to the frequency of a band. A missing or unreadable file raises an error;
   without evaluation, an entry that the file does not have raises an error when the antennas are evaluated
@@ -78,6 +81,29 @@ layout = quadriga_lib.set_antenna( layout, 2, true, [ 1, 2 ] );
   the other forms; the generic antenna (0) applies to all bands only. A node listed twice in `i_node` with different
   entries raises an error
 - The C++ in/out argument `layout` is split into `layout_in` / `layout_out`, so that the input stays unchanged
+- **Grips** (TR 38.901 clause 7.6.14.2): the library does not draw them. The recipe below gives 90 % of the UTs a grip
+  with the probabilities of Table 7.6.14.2-1 (one hand 58 %, dual hand 29 %, head and one hand 13 %) and sets the tilt
+  (β) and bank (γ) of Table 7.8-6C for each grip (note 3 of that table cites Table 7.5.14-1 instead); the headings
+  stay uniformly distributed. It applies to point drops with one node per terminal. Run it before [[attach_terminals]]
+  with rule `rsrp` and before the channel stage
+
+```
+layout = quadriga_lib.generate_layout( '38.901_UMi', 10, 7e9, [], [], [], [], [], [], [], true, 1 );
+n = numel( layout.rx.name );                                   % one row per UT
+rng( 1 );
+a = rand( n, 1 ); b = rand( n, 1 );
+grip = 1 + ( b >= 0.58 ) + ( b >= 0.87 );                     % one hand, dual hand, head and one hand
+grip( a >= 0.9 ) = 0;                                          % 10 % without a grip
+for g = 0 : 3
+    idx = find( grip == g );
+    if ~isempty( idx )                                         % [] selects all nodes
+        layout = quadriga_lib.set_antenna( layout, '3GPP-UT', struct( 'locations', [1 7 3 5], 'grip', g ), true, idx );
+    end
+end
+bank = [0 0 45 0]; tilt = [45 45 0 90];
+layout.rx.orientation(1, :) = deg2rad( bank( grip + 1 ) );
+layout.rx.orientation(2, :) = deg2rad( tilt( grip + 1 ) );
+```
 
 ## See also:
 - [[generate_antenna]] (the meaning of the arguments)

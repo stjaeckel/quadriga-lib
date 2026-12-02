@@ -38,7 +38,7 @@ The inventory is useful only while it matches the code, so a change that adds, r
 
 The large-scale model, the cluster and ray steps of clause 7.5, path loss, LOS probability and O2I loss, and most of the clause 7.6 components that act on a single link are implemented. The layout pipeline (`generate_layout`, `init_link_states`, `generate_rays`, `get_channels_from_rays`) runs the whole chain for the TR scenarios. The scenario files hold the v19.5.0 table values: no number in Tables 7.5-6 and 7.5-7 to 7.5-12 differs from the TR, and the path-loss, correlation-distance, absolute-TOA, cluster-count and polarisation-variability values match as well.
 
-Not implemented: the link-level CDL and TDL models (7.7, only building blocks), blockage models A and B (7.6.4), mobility procedures A and B (7.6.3.2), the NLOS part of the near-field model (7.6.13), spatial non-stationarity (7.6.14), the 7.6.2.2 large-bandwidth ray model for the TR methods, mobile scatterers (7.6.10), the ISAC model (7.9), and the stochastic part of the map-based hybrid model (clause 8 steps 4–12). The deterministic part of clause 8 is covered by the library's ray tracer. A study compares the library with the 3GPP calibrations (3.8). Against R1-2506406, all 82 compared medians (large scale, configurations 1, 2 and 3B) are in the range of the sources and 76 are within the tolerance of the study; the six others are in configuration 3B. Older campaigns differ more, in part because the TR changed, and some differences remain unexplained. Sample directions of the handheld UT patterns (Table 7.8-2A, metric 5) are tested separately; no automatic test compares channel results with the calibration curves.
+Not implemented: the link-level CDL and TDL models (7.7, only building blocks), blockage models A and B (7.6.4), mobility procedures A and B (7.6.3.2), the NLOS part of the near-field model (7.6.13), spatial non-stationarity at the TRP (7.6.14.1; the UT grips of 7.6.14.2 are implemented), the 7.6.2.2 large-bandwidth ray model for the TR methods, mobile scatterers (7.6.10), the ISAC model (7.9), and the stochastic part of the map-based hybrid model (clause 8 steps 4–12). The deterministic part of clause 8 is covered by the library's ray tracer. A study compares the library with the 3GPP calibrations (3.8). Against R1-2506406, all 82 compared medians (large scale, configurations 1, 2 and 3B) are in the range of the sources and 76 are within the tolerance of the study; the six others are in configuration 3B. Older campaigns differ more, in part because the TR changed, and some differences remain unexplained. Sample directions of the handheld UT patterns (Table 7.8-2A, metric 5) are tested separately; no automatic test compares channel results with the calibration curves.
 
 Main drifts in implemented features (details in the rows):
 
@@ -58,9 +58,9 @@ Rows per clause (a "Yes" row may still carry a drift; see the comments):
 | 7.3 Antenna modelling (3.3) | 8 | 8 | 0 | 0 | 0 |
 | 7.4 Path loss, LOS probability, penetration (3.4) | 20 | 17 | 3 | 0 | 0 |
 | 7.5 Fast fading model incl. parameter tables (3.5) | 46 | 44 | 1 | 1 | 0 |
-| 7.6 Additional modelling components (3.6) | 36 | 18 | 3 | 14 | 1 |
+| 7.6 Additional modelling components (3.6) | 36 | 19 | 3 | 13 | 1 |
 | 7.7 Link-level models (3.7) | 16 | 1 | 8 | 7 | 0 |
-| 7.8 Calibration (3.8) | 14 | 5 | 7 | 2 | 0 |
+| 7.8 Calibration (3.8) | 14 | 5 | 8 | 1 | 0 |
 | 7.9 ISAC (3.9) | 23 | 0 | 8 | 15 | 0 |
 | 8 Map-based hybrid model (4) | 23 | 9 | 5 | 8 | 1 |
 | Annex A (5) | 6 | 2 | 3 | 1 | 0 |
@@ -307,7 +307,7 @@ The scenario files hold the values of Table 7.5-6 and Tables 7.5-7 to 7.5-12; th
 |---|---|---|---|---|
 | SNS at the TRP, blocker-based | 7.6.14.1, eq. 7.6-52 | No | – | |
 | SNS at the TRP, stochastic visibility regions | 7.6.14.1, eq. 7.6-53 to 7.6-58 | No | – | `SNS_*` keys match the tables but are not read (`src/qd_scenpar.cpp:957`). |
-| SNS at the UT (grip attenuation) | 7.6.14.2, Tables 7.6.14.2-1/-2 | No | – | Could be expressed as per-element gains of the UT `arrayant`. |
+| SNS at the UT (grip attenuation) | 7.6.14.2, Tables 7.6.14.2-1/-2 | Yes | `generate_antenna` type `3GPP-UT` with `grip` (losses in `qd_grip_factors`, `src/generate_antenna.cpp`); `set_antenna` and the layout CSV column `grip` (one array per band in `qd_eval`, `src/qd_layout.cpp`) | All values of Table 7.6.14.2-2; bands below 1 GHz (locations 4 and 8 only), 1 to 8.4 GHz and 14.5 to 15.5 GHz, others throw. The random choice of Table 7.6.14.2-1 (90 % of the UTs, 58/29/13 %) is made by the caller; the `set_antenna` docs give a recipe with the orientations of Table 7.8-6C. Tested against the table in `tests/catch2_tests/test_generate_antenna.cpp`, through the layout in `test_set_antenna.cpp` and `test_attach_terminals.cpp`. |
 
 #### 3.6.15 Number of cluster variability model (7.6.15)
 
@@ -371,7 +371,7 @@ The [calibration study](../tools/calibration_study/report.md) compares the libra
 | Large bandwidth and large array | Table 7.8-4 | Partial | `ssf_rays`, `calc_eigenvalues` | `calc_eigenvalues` gives the PRB singular values. **Drift:** `NumSubPaths` = 40 gives fixed offsets with equal powers, not the 7.6.2.2 random model. |
 | Spatial consistency | Table 7.8-5 | Partial | `gbsm_init_phases`, `gbsm_draw` | Fields exist; Procedure A/B does not. Metrics 3 to 6 of configuration 1 were compared with R1-1700990 (UMi, 30 GHz, one site with three sectors); metrics 1 and 2 (coupling loss, SINR) were not. For the third cluster, the delay correlation is in the range of the sources at all distances, and so is the LOS-state correlation. The real-valued AOA correlation of the third cluster slot is below that range from 3 m (marginally) to 8 m. With the cluster sorted by delay, it is below the range from 1 to 12 m; the circular correlation of the cluster slot is in the range at all distances. Metric 6 is not reproduced: the path phase removes the correlation, and with the UT setting of the TR (β = 90°, random headings) it stays below 0.04 even without this phase (calibration study, section 5.6). The study used a minimum distance of 10 m instead of 0 m for indoor drops, and one three-sector site, whereas the table says "single cell". |
 | Blockage | Table 7.8-6 | No | – | |
-| Near field, SNS at BS and UT | Tables 7.8-6A to 7.8-6C | No | – | Keys stored, not used. |
+| Near field, SNS at BS and UT | Tables 7.8-6A to 7.8-6C | Partial | UT grip setup of Table 7.8-6C: `grip` of `generate_antenna`, recipe in the `set_antenna` docs | Only the UT grips of Table 7.8-6C; near field and BS SNS: keys stored, not used. The calibration study does not cover the grips; #113 gives a prototype comparison with R1-2506406 (per-port medians about 2.2 dB above the sources). |
 
 #### 3.8.4 Calibration of the indoor factory scenario (7.8.4)
 

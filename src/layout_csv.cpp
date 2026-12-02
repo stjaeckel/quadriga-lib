@@ -56,7 +56,8 @@ quadriga_lib::layout quadriga_lib::layout_csv_read(
 - **`center_freq`** *(optional)* — Simulation frequencies in [Hz], strictly ascending and positive; empty = from the
   files; `[n_freq]`
 - **`eval_antennas`** *(optional)* — `true`: generate the antennas; `false`: `antenna` stays empty, `antenna_args` and
-  `i_antenna` are kept, and the nodes use the generic antenna until `layout.eval_antennas()` is called
+  `i_antenna` are kept, and the nodes use the generic antenna until `layout.eval_antennas()` is called, except `ula`
+  and `3GPP` arrays and antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
 
 ## Outputs:
 - **`extra_tx`**, **`extra_rx`** *(optional)* — Names of the unknown columns of the Tx and Rx file, in file order;
@@ -66,10 +67,10 @@ quadriga_lib::layout quadriga_lib::layout_csv_read(
 - `quadriga_lib::layout` — The layout; `name` and `links` are empty
 
 ## Notes:
-- **Errors**: a violation of the format and a layout that is not valid ([[layout]]) throw `std::runtime_error` with the
-  file name, the line and the column (see [Reading](formats.html#layout-csv-reading)); with `eval_antennas`, so do a
-  line that [[generate_antenna]] rejects, a QDANT file that cannot be read and an array spaced in wavelengths in a
-  layout without frequencies
+- **Errors**: a violation of the format and a layout that is not valid ([[layout]]) throw `std::runtime_error` with
+  the file name, the line and the column (see [Reading](formats.html#layout-csv-reading)); with `eval_antennas`, so do
+  a line that [[generate_antenna]] rejects, a QDANT file that cannot be read, and an array spaced in wavelengths or an
+  antenna with a `grip` in a layout without frequencies
 - **Antennas**: equal descriptions share one entry of the antenna lists, Tx nodes first; a relative `qdant_file` is
   stored as a normalised absolute path
 - **Memory**: large arrays on the default 1° grid need much memory ([Antennas](formats.html#layout-csv-antennas)); give

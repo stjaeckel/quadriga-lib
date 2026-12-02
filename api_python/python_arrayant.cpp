@@ -77,6 +77,7 @@ void quadriga_lib_arrayant(py::module_ &m)
           py::arg("locations") = py::none(),
           py::arg("pattern") = py::none(),
           py::arg("apply_weights") = false,
+          py::arg("grip") = 0,
           py::arg("strict") = py::none());
 
     m.def("generate_irs", &generate_irs,

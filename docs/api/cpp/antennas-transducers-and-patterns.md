@@ -417,7 +417,8 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
     const double_list &device_size = {},
     const uint_list &locations = {},
     const quadriga_lib::arrayant<dtype> &pattern = quadriga_lib::arrayant<dtype>(),
-    bool apply_weights = false);
+    bool apply_weights = false,
+    arma::uword grip = 0);
 ```
 
 ### Inputs:
@@ -431,7 +432,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
    | `custom`                     | One element with given beamwidths, peak gain equal to its directivity      | `element`                                                                          |
    | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
    | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
-   | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
+   | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `pattern`, `device_size`, `locations`, `grip`                    |
    | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `pattern`, `device_size`, `locations`                            |
 - **`res`** *(optional)* — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has
   `floor(360 / res)` azimuth and `floor(180 / res)` elevation steps; NaN or <= 0: 10° for `iso` and `xpol`, 1°
@@ -474,6 +475,8 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   element of the type; for `3GPP-UT`, a `pattern` on an irregular grid is first resampled to a regular one
 - **`apply_weights`** *(optional)* — If `true`, combine each port into one pattern at its sub-array center, without the
   ports of disabled beams; needs no memory for the element patterns
+- **`grip`** *(optional)* — Grip of a handheld UT (`3GPP-UT`, TR 38.901 clause 7.6.14.2): 0 = none, 1 = one hand,
+  2 = dual hand, 3 = head and one hand; a code, not an index; default 0
 
 ### Returns:
 - `quadriga_lib::arrayant<dtype>` — Antenna array object; panel arrays have `P·M·N·Mg·Ng` elements and
@@ -495,6 +498,9 @@ auto fr2 = quadriga_lib::generate_antenna("3GPP", 1.0, 28.0e9, {}, {16, 16}, {},
 
 // Handheld UT at the locations (1, 7, 3, 5) of Table 7.8-2A, Config B
 auto ut = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {1, 7, 3, 5});
+
+// The same UT held in one hand (TR 38.901 clause 7.6.14.2)
+auto ut_hand = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {1, 7, 3, 5}, {}, false, 1);
 ```
 
 ### Notes:
@@ -525,6 +531,14 @@ auto ut = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, 
   their default model are the TR model (eq. 7.3-6 to 7.3-8), other values are extensions. For an element symmetric
   under a 180° roll (every `element` tuple), the other z'' direction of Fig. 7.3-7 is the same antenna with a negated
   port weight
+- **Grip loss** (`3GPP-UT`, TR 38.901 clause 7.6.14.2): a hand or head next to the device attenuates the antenna at
+  each location by the power loss L of Table 7.6.14.2-2 for the grip and the band of `center_freq`: below 1 GHz (only
+  locations 4 and 8, the two-antenna device of the TR; one of them or repeats are an extension), 1 to 8.4 GHz, or 14.5
+  to 15.5 GHz, limits included. Other frequencies and, below 1 GHz, other locations throw. Both field components of
+  each element at a location are scaled by $10^{-L/20}$, so the gain drops by L, while directivity, positions and port
+  weights stay. The default `center_freq` (299792458 Hz, also for NaN) is below 1 GHz. An array holds the loss of its
+  own `center_freq`; in a layout, [set_antenna](network-layouts-and-mobility.md#set_antenna) with `grip` generates one array per band. The device orientation of
+  a grip is set separately (recipe in [set_antenna](network-layouts-and-mobility.md#set_antenna))
 - **`3GPP-CPE`**: `P` elements at each entry of `locations` (Fig. 7.3-6 seen from the front, in the y-z plane), facing
   +x. TR 38.901 defines no CPE element; the default is the UE element of TR 38.803 Table 5.2.3.3-1
 

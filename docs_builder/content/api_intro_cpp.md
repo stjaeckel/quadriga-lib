@@ -80,6 +80,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 - `steer_tx`, `steer_rx`: directions `[tilt, pan]` of the two ends of an IRS link as in `steer`, in the local frame of the IRS, one row per codebook entry.
 - `device_size`: `[X, Y, Z]` in m: depth, width and height of a UT device (TR 38.901 clause 7.3.0); the default depends on the device type.
 - `locations`: candidate antenna locations of a UT device as the labels of the TR figures, 1-based in all APIs because they are names, not indices; default all.
+- `grip`: the grip of a handheld UT (TR 38.901 clause 7.6.14.2) as a code, not an index: 0 none, 1 one hand, 2 dual hand, 3 head and one hand; it attenuates each antenna location by the loss of the band, so a layout holds one array per band for it.
 
 **Network layouts and mobility**
 

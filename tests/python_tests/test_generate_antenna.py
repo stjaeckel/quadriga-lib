@@ -239,6 +239,31 @@ class test_case(unittest.TestCase):
         out = f("3gpp", panel=2, pattern=dict(pat, foo=1), strict=False)
         self.assertEqual(out["e_theta"].shape, f("3gpp", panel=2, pattern=pat)["e_theta"].shape)
 
+    def test_grip(self):
+        f = quadriga_lib.arrayant.generate_antenna
+        loc = [1, 7, 3, 5]
+        ref = f("3GPP-UT", 30, center_freq=7e9, locations=loc)
+        a = f("3GPP-UT", 30, center_freq=7e9, locations=loc, grip=1)  # one hand, 1 to 8.4 GHz: TR 38.901 Table 7.6.14.2-2
+        s = 10 ** (-np.array([0.7, 0.7, 3.3, 10.8]) / 20)
+        tol = 1e-12 * np.abs(ref["e_theta"]).max()
+        npt.assert_allclose(a["e_theta"], ref["e_theta"] * s, atol=tol, rtol=0)
+        npt.assert_allclose(a["e_phi"], ref["e_phi"] * s, atol=tol, rtol=0)
+        npt.assert_allclose(a["element_pos"], ref["element_pos"], atol=1e-12, rtol=0)
+        for g in (0, np.int64(0), np.uint8(0)):  # the default
+            b = f("3GPP-UT", 30, center_freq=7e9, locations=loc, grip=g)
+            for key in ("e_theta", "e_phi", "element_pos", "port_weights"):
+                npt.assert_allclose(b[key], ref[key], atol=1e-12, rtol=0)
+        npt.assert_allclose(f("3GPP-UT", 30, center_freq=7e9, locations=loc, grip=np.int32(1))["e_theta"], a["e_theta"], atol=tol, rtol=0)
+        for bad in (-1, 1.5, "1", None, [1]):  # a native integer scalar
+            with self.assertRaises(TypeError):
+                f("3GPP-UT", 30, center_freq=7e9, grip=bad)
+        with self.assertRaises(ValueError) as ctx:  # C++
+            f("3GPP-UT", 30, grip=1)
+        self.assertIn("'center_freq' is 299792458 Hz", str(ctx.exception))
+        with self.assertRaises(ValueError) as ctx:
+            f("3GPP", 30, center_freq=7e9, grip=1)
+        self.assertIn("Input 'grip' is not used by type '3GPP'.", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

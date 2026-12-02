@@ -286,7 +286,8 @@ namespace quadriga_lib
         const double_list &device_size = {},                // [X, Y, Z] in m (3GPP-UT, 3GPP-CPE)
         const uint_list &locations = {},                    // TR location labels, 1-based (3GPP-UT 1 to 8, 3GPP-CPE 1 to 9)
         const arrayant<dtype> &pattern = arrayant<dtype>(), // Element pattern (ula, 3GPP, 3GPP-UT, 3GPP-CPE)
-        bool apply_weights = false);                        // Apply the port weights, one pattern per port (ula, 3GPP)
+        bool apply_weights = false,                         // Apply the port weights, one pattern per port (ula, 3GPP)
+        arma::uword grip = 0);                              // Grip loss of TR 38.901 clause 7.6.14.2 (3GPP-UT): 0 none, 1 one hand, 2 dual hand, 3 head and one hand
 
     // Generate a passive reflecting surface (IRS) with a codebook for get_channels_irs
     // - Each end (Tx, Rx) is given by positions (spherical wave) or by directions in the local frame of the IRS (plane wave)

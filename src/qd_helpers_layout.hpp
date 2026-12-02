@@ -55,25 +55,29 @@ enum : unsigned
     t_custom = 2,
     t_ula = 4,
     t_3gpp = 8,
-    t_device = 16,   // 3GPP-UT, 3GPP-CPE
-    t_qdant = 32,    // the antenna is read from a QDANT file
-    t_all = 63,      // the types above
-    t_none = 64      // 'none': no antenna (i_antenna = 0); takes no other antenna column
+    t_ut = 16,       // 3GPP-UT
+    t_cpe = 32,      // 3GPP-CPE
+    t_device = t_ut | t_cpe,
+    t_qdant = 64,    // the antenna is read from a QDANT file
+    t_all = 127,     // the types above
+    t_none = 128     // 'none': no antenna (i_antenna = 0); takes no other antenna column
 };
 
-// The arguments of generate_antenna that have a column: name, kind of value, generator types that use it. A new
-// argument is one line here; it is a column after 'qdant_id', for the antenna lines and for the reader and writer
+// The arguments of generate_antenna that have a column: name, kind of value, generator types that use it, range of a
+// number. A new argument is one line here; it is a column after 'qdant_id', for the antenna lines and for the reader
+// and writer
 #define QD_LAYOUT_ANTENNA_ARGS(X)                                                 \
-    X(res, number, t_all & ~t_qdant)                                              \
-    X(element, list, t_custom | t_3gpp | t_device)                                \
-    X(panel, int_list, t_ula | t_3gpp)                                            \
-    X(spacing, list, t_ula | t_3gpp)                                              \
-    X(pol, int_list, t_ula | t_3gpp | t_device)                                   \
-    X(ports, int_list, t_ula | t_3gpp)                                            \
-    X(steer, matrix, t_ula | t_3gpp)                                              \
-    X(apply_weights, flag, t_ula | t_3gpp)                                        \
-    X(device_size, list, t_device)                                                \
-    X(locations, int_list, t_device)
+    X(res, number, t_all & ~t_qdant, -inf, inf)                                   \
+    X(element, list, t_custom | t_3gpp | t_device, -inf, inf)                     \
+    X(panel, int_list, t_ula | t_3gpp, -inf, inf)                                 \
+    X(spacing, list, t_ula | t_3gpp, -inf, inf)                                   \
+    X(pol, int_list, t_ula | t_3gpp | t_device, -inf, inf)                        \
+    X(ports, int_list, t_ula | t_3gpp, -inf, inf)                                 \
+    X(steer, matrix, t_ula | t_3gpp, -inf, inf)                                   \
+    X(apply_weights, flag, t_ula | t_3gpp, -inf, inf)                             \
+    X(device_size, list, t_device, -inf, inf)                                     \
+    X(locations, int_list, t_device, -inf, inf)                                   \
+    X(grip, integer, t_ut, 0.0, 3.0)
 
 // Columns in the order of the table; the antenna columns are the last ones, from c_center_freq
 enum col_id : int
@@ -82,7 +86,7 @@ enum col_id : int
     c_scenario, c_indoor, c_floor, c_d2d_in, c_d_clutter, c_r_clutter, c_h_clutter, c_scenpar, c_wrap, c_seed,
     c_layout_seed, c_cell, c_pairing, c_relative,
     c_center_freq, c_antenna, c_qdant_file, c_qdant_id,
-#define QD_LAYOUT_X(name, kind, types) c_##name,
+#define QD_LAYOUT_X(name, kind, types, lo, hi) c_##name,
     QD_LAYOUT_ANTENNA_ARGS(QD_LAYOUT_X)
 #undef QD_LAYOUT_X
     n_col
@@ -151,7 +155,7 @@ static const column table[n_col] = {
     {"qdant_file", col_class::fixed, col_kind::text, col_side::both, 1.0, 0.0, -inf, inf, t_qdant},
     {"qdant_id", col_class::fixed, col_kind::integer, col_side::both, 1.0, 1.0, 1.0, 2147483647.0, t_qdant},
 // The arguments of generate_antenna (a flag is 0 or 1)
-#define QD_LAYOUT_X(name, kind, types) {#name, col_class::fixed, col_kind::kind, col_side::both, 1.0, nan, -inf, inf, types},
+#define QD_LAYOUT_X(name, kind, types, lo, hi) {#name, col_class::fixed, col_kind::kind, col_side::both, 1.0, nan, lo, hi, types},
     QD_LAYOUT_ANTENNA_ARGS(QD_LAYOUT_X)
 #undef QD_LAYOUT_X
 };
@@ -181,8 +185,10 @@ static inline unsigned antenna_type_mask(const std::string &type)
         return t_ula;
     if (type == "3GPP" || type == "3gpp")
         return t_3gpp;
-    if (type == "3GPP-UT" || type == "3gpp-ut" || type == "3GPP-CPE" || type == "3gpp-cpe")
-        return t_device;
+    if (type == "3GPP-UT" || type == "3gpp-ut")
+        return t_ut;
+    if (type == "3GPP-CPE" || type == "3gpp-cpe")
+        return t_cpe;
     if (type == "qdant")
         return t_qdant;
     if (type == "none")
@@ -222,6 +228,14 @@ static inline antenna_cells parse_antenna_line(const std::string &line, const st
             a[(size_t)(id - c_center_freq)] = cells[k];
     }
     return a;
+}
+
+// True if the cells of an antenna line have a grip other than 0 (the loss of a UT grip depends on the band)
+static inline bool has_grip(const antenna_cells &a)
+{
+    const std::string &g = a[(size_t)(c_grip - c_center_freq)];
+    double v = 0.0;
+    return !g.empty() && qd_csv::parse_number(g, v) == qd_csv::number_status::ok && v != 0.0;
 }
 
 static inline std::string join_antenna_line(const antenna_cells &cells, const std::vector<std::string> &cols)

@@ -183,6 +183,20 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Input 'type' must be an antenna type"):  # C++
             quadriga_lib.layout.set_antenna(L, "nope")
 
+    def test_grip(self):
+        L2 = quadriga_lib.layout.set_antenna(self.L, "3GPP-UT", {"res": 30, "locations": [4], "grip": 1}, rx=True)
+        self.assertEqual(L2["antenna_cols"], ["antenna", "res", "locations", "grip"])
+        self.assertEqual(L2["antenna_args"], [["3GPP-UT,30,4,1"]])
+        self.assertEqual([len(a) for a in L2["antenna"]], [2])  # one array per band, also for one location
+        ref = quadriga_lib.arrayant.generate_antenna("3GPP-UT", 30, center_freq=3.5e9, locations=[4], grip=1)
+        npt.assert_allclose(L2["antenna"][0][1]["e_theta"], ref["e_theta"], atol=1e-12, rtol=0)
+        with self.assertRaises(ValueError) as ctx:
+            quadriga_lib.layout.set_antenna(self.L, "3GPP-CPE", {"grip": 1}, rx=True, evaluate=False)
+        self.assertIn("the argument 'grip' is not used by the antenna type '3GPP-CPE'", str(ctx.exception))
+        with self.assertRaises(ValueError) as ctx:
+            quadriga_lib.layout.set_antenna(self.L, "3GPP-UT", {"grip": 1.5}, rx=True, evaluate=False)
+        self.assertIn("'grip' must be an integer from 0 to 3.", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

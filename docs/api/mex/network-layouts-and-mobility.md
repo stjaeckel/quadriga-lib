@@ -247,12 +247,14 @@ layout_out = quadriga_lib.eval_antennas( layout_in, center_freq );
   is its index, 0 the generic antenna. No line or an empty line is an array without description (set with
   [set_antenna_array](#set_antenna_array)); a line without antenna type is a band that is not set yet
 - **Evaluation**: a line for all bands is generated once per band at its frequency, so that an array spaced in
-  wavelengths keeps its spacing (an array of co-located elements is stored once for all bands); a line of a band at the
-  frequency of that band; a `qdant` line is read as stored. Until an antenna is evaluated (its entry of `antenna` holds
-  no arrays, or an array without elements), its nodes use the generic antenna
+  wavelengths keeps its spacing (an array of co-located elements is stored once for all bands, unless it has a `grip`,
+  whose loss depends on the band); a line of a band at the frequency of that band; a `qdant` line is read as stored.
+  Until an antenna is evaluated (its entry of `antenna` holds no arrays, or an array without elements), its nodes use
+  the generic antenna, except `ula` and `3GPP` arrays and antennas with a `grip`, which the channel functions and
+  [attach_terminals](#attach_terminals) reject
 - **New frequencies**: arrays without a description are kept and must fit the new list
-- **Errors**: a band without description and an array spaced in wavelengths in a layout without frequencies raise an
-  error; the message names the node
+- **Errors**: a band without description, and an array spaced in wavelengths or an antenna with a `grip` in a layout
+  without frequencies raise an error; the message names the node
 - This is the member function `eval_antennas` of the C++ layout class; its in/out argument `layout` is split into
   `layout_in` / `layout_out`, so that the input stays unchanged
 
@@ -633,10 +635,10 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#get_channels_from_rays) ·
   [lsp_generate](geometry-based-stochastic-model.md#lsp_generate) from [gbsm_draw](geometry-based-stochastic-model.md#gbsm_draw) of the `'lsf'` set at the snapshot, and the O2I loss of [o2i_loss](geometry-based-stochastic-model.md#o2i_loss) for building
   and car UTs with the model of the link state (the deviation of a building UT at the snapshot, that of a car UT at the
   first row of the terminal for its whole track, TR 38.901 eq. 7.4-4). A link whose ends do not move is evaluated once
-- **Antennas**: [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel) with the node antennas at the frequency (entry `i_freq` of the `1xN` struct
-  array of the antenna in `layout.antenna`, or its one entry for all bands) and the Tx positions moved by the wrap image
-  of the link. Nodes without an antenna and antennas that are not evaluated use the generic antenna; an antenna spaced
-  in wavelengths that is not evaluated raises an error
+- **Antennas**: [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel) with the node antennas at the frequency (entry `i_freq` of the `1xN`
+  struct array of the antenna in `layout.antenna`, or its one entry for all bands) and the Tx positions moved by the
+  wrap image of the link. Nodes without an antenna and antennas that are not evaluated use the generic antenna; an
+  antenna spaced in wavelengths or with a `grip` that is not evaluated raises an error
 - **Frequencies**: rays with `n_freq` entries are used as entry `i_freq` (TR methods), rays with one entry at frequency
   `i_freq` (`'quadriga'`)
 - **Segments**: the snapshots of a segment are those whose row (see [sample_track](#sample_track)) is in it; each segment also covers
@@ -833,7 +835,8 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#layout_csv_read) · [Pytho
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `[]` = from the files; default:
   `[]`; `[n_freq]`
 - **`eval_antennas`** — `true`: generate the antennas; `false`: `antenna` stays empty, `antenna_args` and `i_antenna`
-  are kept, and the nodes use the generic antenna until [eval_antennas](#eval_antennas) is called; default: `true`
+  are kept, and the nodes use the generic antenna until [eval_antennas](#eval_antennas) is called, except `ula` and `3GPP` arrays
+  and antennas with a `grip`, which the channel functions and [attach_terminals](#attach_terminals) reject; default: `true`
 
 ### Outputs:
 - **`layout`** — The layout, a 1x1 struct, which all functions of this section take and return; `name` and `links` are
@@ -905,8 +908,8 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#layout_csv_read) · [Pytho
 ### Notes:
 - **Errors**: a violation of the format and a layout that is not valid raise an error with the file name, the line and
   the column (see [Reading](../../formats/layout_csv.md#layout-csv-reading)); with `eval_antennas`, so do a line that
-  [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna) rejects, a QDANT file that cannot be read and an array spaced in wavelengths in a layout without
-  frequencies
+  [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna) rejects, a QDANT file that cannot be read, and an array spaced in wavelengths or an antenna
+  with a `grip` in a layout without frequencies
 - **Validity**: a valid layout, which the functions of this section check, has node structs with fitting sizes, a
   fitting `offset`, finite positions and orientations, valid names and values in range, and follows the rules of the
   [Layout CSV files](../../formats/layout_csv.md#layout-csv-columns) for `time`, `speed`, `direction`, `floor` and `d2d_in` and for the
@@ -1047,8 +1050,8 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, rx, i_node, center_
   `.qdant` (any case), absolute or relative to the current folder; or `'none'` (no antenna, for all bands, without
   `args`)
 - **`args`** — Struct with the arguments of [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna) as fields, with the meaning given there: `res`,
-  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `device_size`, `locations` as numbers,
-  vectors or matrices in the shapes given there (`steer`: one matrix for all panels), `apply_weights` as
+  `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `device_size`, `locations`, `grip` as
+  numbers, vectors or matrices in the shapes given there (`steer`: one matrix for all panels), `apply_weights` as
   0 or 1; a field that the type does not use raises an error; `pattern` is not available (an array built with it is set
   with [set_antenna_array](#set_antenna_array)); the field `center_freq` is the same as the argument; e.g.
   `struct( 'panel', [4 4 1 2], 'pol', 3 )`. For a QDANT file only `id`, the 1-based entry of the file (default 1).
@@ -1061,7 +1064,8 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, rx, i_node, center_
 - **`center_freq`** — Band in [Hz], positive; NaN = one antenna for all bands; with `i_antenna`, a band of the layout,
   which the nodes take from the given entries; default: NaN
 - **`evaluate`** — `true`: generate all antennas of the layout that are not evaluated yet; `false`: none, the nodes of
-  new antennas use the generic antenna until [eval_antennas](#eval_antennas) is called; default: `true`
+  new antennas use the generic antenna until [eval_antennas](#eval_antennas) is called, except `ula` and `3GPP` arrays and antennas
+  with a `grip`, which the channel functions and [attach_terminals](#attach_terminals) reject; default: `true`
 
 ### Outputs:
 - **`layout_out`** — The layout with the new antenna lists and `i_antenna`
@@ -1083,8 +1087,10 @@ layout = quadriga_lib.set_antenna( layout, 2, true, [ 1, 2 ] );
   later
 - **Antenna lists**: after the call, equal descriptions share one entry, entries are numbered in order of first use (Tx
   nodes first), and entries that no node uses are removed, so `i_antenna` of other nodes can change
-- **Deferred evaluation**: an array spaced in wavelengths (`ula`, `3GPP` with several element positions) in
-  a layout without frequencies is generated only when a frequency is set; its nodes use the generic antenna meanwhile
+- **Deferred evaluation**: an array spaced in wavelengths (`ula`, `3GPP` with several element positions) or an antenna
+  with a `grip` in a layout without frequencies is generated only when a frequency is set; until then, the channel
+  functions and [attach_terminals](#attach_terminals) reject its nodes. An antenna with a `grip` has one array per band, also when its
+  elements are co-located
 - **QDANT file**: stored as a normalised absolute path; [layout_csv_write](#layout_csv_write) writes it relative to the CSV file. The
   array is used as stored, not rescaled to the frequency of a band. A missing or unreadable file raises an error;
   without evaluation, an entry that the file does not have raises an error when the antennas are evaluated
@@ -1092,6 +1098,29 @@ layout = quadriga_lib.set_antenna( layout, 2, true, [ 1, 2 ] );
   the other forms; the generic antenna (0) applies to all bands only. A node listed twice in `i_node` with different
   entries raises an error
 - The C++ in/out argument `layout` is split into `layout_in` / `layout_out`, so that the input stays unchanged
+- **Grips** (TR 38.901 clause 7.6.14.2): the library does not draw them. The recipe below gives 90 % of the UTs a grip
+  with the probabilities of Table 7.6.14.2-1 (one hand 58 %, dual hand 29 %, head and one hand 13 %) and sets the tilt
+  (β) and bank (γ) of Table 7.8-6C for each grip (note 3 of that table cites Table 7.5.14-1 instead); the headings
+  stay uniformly distributed. It applies to point drops with one node per terminal. Run it before [attach_terminals](#attach_terminals)
+  with rule `rsrp` and before the channel stage
+
+```matlab
+layout = quadriga_lib.generate_layout( '38.901_UMi', 10, 7e9, [], [], [], [], [], [], [], true, 1 );
+n = numel( layout.rx.name );                                   % one row per UT
+rng( 1 );
+a = rand( n, 1 ); b = rand( n, 1 );
+grip = 1 + ( b >= 0.58 ) + ( b >= 0.87 );                     % one hand, dual hand, head and one hand
+grip( a >= 0.9 ) = 0;                                          % 10 % without a grip
+for g = 0 : 3
+    idx = find( grip == g );
+    if ~isempty( idx )                                         % [] selects all nodes
+        layout = quadriga_lib.set_antenna( layout, '3GPP-UT', struct( 'locations', [1 7 3 5], 'grip', g ), true, idx );
+    end
+end
+bank = [0 0 45 0]; tilt = [45 45 0 90];
+layout.rx.orientation(1, :) = deg2rad( bank( grip + 1 ) );
+layout.rx.orientation(2, :) = deg2rad( tilt( grip + 1 ) );
+```
 
 ### See also:
 - [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna) (the meaning of the arguments)

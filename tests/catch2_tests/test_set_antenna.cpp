@@ -6,8 +6,9 @@
 // of layout_csv_write: arguments reach generate_antenna; one line for all bands is generated per band (an array spaced
 // in wavelengths keeps its spacing in each band, co-located elements give one array); per-band calls copy a shared
 // antenna, add frequencies and leave nodes incomplete until all bands are set; equal text is one antenna; columns are
-// merged; a spaced array without a frequency is deferred; evaluated arrays go to <stem>_<k>.qdant files, which read back,
-// and a second write to the same names keeps the referenced files and deletes only unreferenced <stem>_<k>.qdant files.
+// merged; a spaced array without a frequency is deferred, and so is an antenna with a grip loss, which has one array
+// per band; evaluated arrays go to <stem>_<k>.qdant files, which read back, and a second write to the same names
+// keeps the referenced files and deletes only unreferenced <stem>_<k>.qdant files.
 //
 // Oracles: arrays from direct calls of generate_antenna with the same arguments (the function that set_antenna feeds),
 // element spacings from the wavelength c / f, antenna lines and file texts typed by hand, arrays written with qdant_write
@@ -1057,4 +1058,148 @@ TEST_CASE("set_antenna - input validation of the QDANT form")
     REQUIRE(qd_layout_throws([&] { quadriga_lib::set_antenna(N, dir.path("meas.qdant"), args_t{{"id", {3.0}}}, true, {}, NAN, false); }).empty());
     CHECK(N.antenna_args.size() == 1);
     CHECK(has(qd_layout_throws([&] { N.eval_antennas(); }), "QDANT file"));
+}
+
+namespace
+{
+// Handheld UT on a 30 degree grid with a grip, as generate_antenna gives it
+ant_t ut_grip(double fc, const arma::uvec &loc, arma::uword grip)
+{
+    return quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, fc, {}, {}, {}, {}, {}, {}, {}, loc, {}, false, grip);
+}
+} // namespace
+
+TEST_CASE("set_antenna - a grip antenna has one array per band and waits for a frequency")
+{
+    // Two bands; a single location is co-located, but its loss depends on the band
+    quadriga_lib::layout L = qd_layout_build();
+    L.center_freq = {7e9, 15e9};
+    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, true, {0});
+    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {1.0, 7.0}}, {"grip", {2.0}}}, true, {1});
+    CHECK(L.antenna_cols == std::vector<std::string>{"antenna", "res", "locations", "grip"});
+    CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"3GPP-UT,30,4,1"}, {"3GPP-UT,30,\"1,7\",2"}});
+    CHECK(L.is_valid() == "");
+    REQUIRE(L.antenna.size() == 2);
+    REQUIRE(L.antenna[0].size() == 2);
+    REQUIRE(L.antenna[1].size() == 2);
+    for (size_t b = 0; b < 2; ++b)
+    {
+        CHECK(qd_layout_diff_array(L.antenna[0][b], ut_grip(L.center_freq[b], {4}, 1), gen_tol) == "");
+        CHECK(qd_layout_diff_array(L.antenna[1][b], ut_grip(L.center_freq[b], {1, 7}, 2), gen_tol) == "");
+    }
+
+    // Grip 0 adds no restriction: stored as given, one array for co-located elements, generated without a frequency
+    quadriga_lib::layout Z = qd_layout_build();
+    Z.center_freq = {7e9, 15e9};
+    quadriga_lib::set_antenna(Z, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {0.0}}}, true);
+    CHECK(Z.antenna_args == std::vector<std::vector<std::string>>{{"3GPP-UT,30,4,0"}});
+    REQUIRE(Z.antenna.size() == 1);
+    CHECK(Z.antenna[0].size() == 1);
+    quadriga_lib::layout Z0 = qd_layout_build();
+    quadriga_lib::set_antenna(Z0, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0, 8.0}}, {"grip", {0.0}}}, true);
+    REQUIRE(Z0.antenna.size() == 1);
+    REQUIRE(Z0.antenna[0].size() == 1);
+    CHECK(qd_layout_diff_array(Z0.antenna[0][0], ut_grip(NAN, {4, 8}, 0), gen_tol) == "");
+
+    // A band added later: the grip antenna gets an array for it, a co-located antenna without grip keeps one array
+    quadriga_lib::layout M = qd_layout_build();
+    M.center_freq = {7e9};
+    quadriga_lib::set_antenna(M, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {3.0}}}, true, {0});
+    quadriga_lib::set_antenna(M, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}}, true, {1});
+    REQUIRE(M.antenna.size() == 2);
+    CHECK(M.antenna[0].size() == 1);
+    quadriga_lib::set_antenna(M, "omni", args_t{{"res", {30.0}}}, false, {}, 15e9);
+    CHECK(arma::all(M.rx.i_antenna == arma::u32_vec{2, 3}));
+    REQUIRE(M.antenna.size() == 3);
+    REQUIRE(M.antenna[1].size() == 2);
+    CHECK(qd_layout_diff_array(M.antenna[1][0], ut_grip(7e9, {4}, 3), gen_tol) == "");
+    CHECK(qd_layout_diff_array(M.antenna[1][1], ut_grip(15e9, {4}, 3), gen_tol) == "");
+    CHECK(M.antenna[2].size() == 1);
+    // Also without evaluation: the array of the old band is not kept for both bands
+    quadriga_lib::layout M2 = qd_layout_build();
+    M2.center_freq = {7e9};
+    quadriga_lib::set_antenna(M2, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {3.0}}}, true);
+    REQUIRE(M2.antenna.size() == 1);
+    quadriga_lib::set_antenna(M2, "omni", args_t{{"res", {30.0}}}, false, {}, 15e9, false);
+    quadriga_lib::set_antenna(M2, "omni", args_t{{"res", {30.0}}}, false, {}, 7e9, false);
+    CHECK((M2.antenna.empty() || M2.antenna[1].empty())); // Not evaluated; the channel functions reject it until eval_antennas
+    M2.eval_antennas();
+    REQUIRE(M2.antenna[1].size() == 2);
+    CHECK(qd_layout_diff_array(M2.antenna[1][1], ut_grip(15e9, {4}, 3), gen_tol) == "");
+
+    // The member center_freq edited after the evaluation: eval_antennas does not keep the array of one band for both
+    quadriga_lib::layout E = qd_layout_build();
+    E.center_freq = {7e9};
+    quadriga_lib::set_antenna(E, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, true);
+    REQUIRE(E.antenna.size() == 1);
+    REQUIRE(E.antenna[0].size() == 1);
+    E.center_freq = {7e9, 15e9};
+    E.eval_antennas();
+    REQUIRE(E.antenna[0].size() == 2);
+    CHECK(qd_layout_diff_array(E.antenna[0][1], ut_grip(15e9, {4}, 1), gen_tol) == "");
+
+    // No frequency: the generation waits, also for labels that the default frequency would accept
+    quadriga_lib::layout N = qd_layout_build();
+    quadriga_lib::set_antenna(N, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0, 8.0}}, {"grip", {1.0}}}, true, {1});
+    CHECK(N.center_freq.is_empty());
+    CHECK(N.is_valid() == "");
+    CHECK((N.antenna.empty() || N.antenna[0].empty()));
+    CHECK(qd_layout_throws([&] { N.eval_antennas(); }) ==
+          "Rx node 'UT2', sector 0: the antenna has a grip loss, which depends on the band, but the layout has no frequency; set 'center_freq'.");
+    N.eval_antennas(arma::vec{0.9e9});
+    REQUIRE(N.antenna.size() == 1);
+    REQUIRE(N.antenna[0].size() == 1);
+    CHECK(qd_layout_diff_array(N.antenna[0][0], ut_grip(0.9e9, {4, 8}, 1), gen_tol) == "");
+
+    // A band without loss values: the call throws with the node and the frequency, and changes nothing
+    quadriga_lib::layout U = qd_layout_build();
+    U.center_freq = {7e9, 10e9};
+    quadriga_lib::set_antenna(U, "dipole", args_t{{"res", {30.0}}}, true);
+    const quadriga_lib::layout before = U;
+    CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(U, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, true, {1}); }) ==
+          "Rx node 'UT2', sector 0: the band 10000000000 Hz: Input 'grip' needs a band of TR 38.901 Table 7.6.14.2-2 (below 1 GHz, 1 to 8.4 GHz or "
+          "14.5 to 15.5 GHz), but 'center_freq' is 10000000000 Hz.");
+    CHECK(qd_layout_diff(U, before) == "");
+    CHECK(U.antenna_args == before.antenna_args);
+    CHECK(arma::all(U.rx.i_antenna == before.rx.i_antenna));
+    REQUIRE(U.antenna.size() == 1);
+    CHECK(qd_layout_diff_array(U.antenna[0][0], before.antenna[0][0]) == "");
+}
+
+TEST_CASE("set_antenna - grip: written and read back, CPE and argument errors")
+{
+    qd_layout_files dir("set_antenna_grip");
+    quadriga_lib::layout L = qd_layout_build();
+    L.center_freq = {7e9, 15e9};
+    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {1.0, 4.0}}, {"grip", {2.0}}}, true);
+    quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L);
+    const std::string text = dir.read("rx.csv");
+    CHECK(has(text, "antenna,res,locations,grip"));
+    const quadriga_lib::layout M = quadriga_lib::layout_csv_read(dir.path("tx.csv"), dir.path("rx.csv"));
+    CHECK(M.antenna_args == L.antenna_args);
+    CHECK(M.antenna_cols == L.antenna_cols);
+    REQUIRE(M.antenna.size() == 1);
+    REQUIRE(M.antenna[0].size() == 2);
+    for (size_t b = 0; b < 2; ++b)
+        CHECK(qd_layout_diff_array(M.antenna[0][b], L.antenna[0][b], gen_tol) == "");
+
+    // The CPE shares the device type, but has no grip: rejected when set and when read, also without evaluation
+    quadriga_lib::layout C = qd_layout_build();
+    for (const double g : {1.0, 0.0})
+        CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(C, "3GPP-CPE", args_t{{"grip", {g}}}, true, {}, NAN, false); }) ==
+              "Input 'args': the argument 'grip' is not used by the antenna type '3GPP-CPE'.");
+    const std::string rx = dir.write("cpe.csv", "name,x,y,z,center_freq,antenna,grip\nCPE1,0,0,1.5,7e9,3GPP-CPE,1\n");
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read("", rx, {}, false); }), "is not used by the antenna type '3GPP-CPE'"));
+    const std::string bad = dir.write("bad.csv", "name,x,y,z,center_freq,antenna,grip\nUT1,0,0,1.5,7e9,3GPP-UT,4\n");
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read("", bad, {}, false); }), "outside the allowed range"));
+    const std::string ok = dir.write("ok.csv", "name,x,y,z,center_freq,antenna,res,grip\nUT1,0,0,1.5,7e9,3GPP-UT,30,3\n");
+    const quadriga_lib::layout K = quadriga_lib::layout_csv_read("", ok);
+    REQUIRE(K.antenna.size() == 1);
+    CHECK(qd_layout_diff_array(K.antenna[0][0], ut_grip(7e9, {}, 3), gen_tol) == "");
+
+    for (const arma::mat &v : {arma::mat{4.0}, arma::mat{1.5}, arma::mat{-1.0}, arma::mat{1.0, 2.0}, arma::mat{arma::datum::nan}})
+        CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(C, "3GPP-UT", args_t{{"grip", v}}, true, {}, NAN, false); }) ==
+              "Input 'args': 'grip' must be an integer from 0 to 3.");
+    CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(C, "3GPP", args_t{{"grip", {1.0}}}, true, {}, NAN, false); }) ==
+          "Input 'args': the argument 'grip' is not used by the antenna type '3GPP'.");
 }

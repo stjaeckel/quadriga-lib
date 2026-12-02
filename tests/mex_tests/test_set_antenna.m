@@ -82,6 +82,18 @@ assertEqual( L12.rx.i_antenna, uint32( [ 0; 0 ] ) );
 L13 = quadriga_lib.set_antenna( L9, 2, false, 1, 3.5e9 );                     % one band of Tx node 1 from entry 2
 assertEqual( L13.antenna_args{ L13.tx.i_antenna(1) }, { '2e9,3GPP,"2,2,1,2"'; '3.5e9,dipole,' } );
 
+%% grip: one array per band, also for one location; not for the CPE
+G = quadriga_lib.set_antenna( L, '3GPP-UT', struct( 'res', 30, 'locations', 4, 'grip', 1 ), true );
+assertEqual( G.antenna_cols, { 'antenna'; 'res'; 'locations'; 'grip' } );
+assertEqual( G.antenna_args, { { '3GPP-UT,30,4,1' } } );
+assertEqual( size( G.antenna{1} ), [ 1, 2 ] );
+ref = quadriga_lib.generate_antenna( '3GPP-UT', 30, 3.5e9, [], [], [], [], [], [], [], 4, [], false, 1 );
+assertElementsAlmostEqual( G.antenna{1}(2).e_theta, ref.e_theta, 'absolute', 1e-12 );
+assert_throws( @() quadriga_lib.set_antenna( L, '3GPP-CPE', struct( 'grip', 1 ), true, [], NaN, false ), ...
+    'the argument ''grip'' is not used by the antenna type ''3GPP-CPE''' );                                        % C++
+assert_throws( @() quadriga_lib.set_antenna( L, '3GPP-UT', struct( 'grip', 1.5 ), true, [], NaN, false ), ...
+    '''grip'' must be an integer from 0 to 3.' );                                                                  % C++
+
 %% Outputs: none
 quadriga_lib.set_antenna( L, '3GPP', struct( 'panel', [ 2, 2, 1, 2 ] ) );
 assertTrue( isequaln( ans, L2 ) );

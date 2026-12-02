@@ -1254,7 +1254,8 @@ class qd_pipe
 
 // The array of node i of a side at frequency k: inner entry k of its antenna, entry 0 of one for all bands, or the
 // generic antenna for a node without antenna and for an antenna that is not evaluated. An antenna spaced in wavelengths
-// that is not evaluated throws: its size in metres is not defined
+// that is not evaluated throws: its size in metres is not defined; so does one with a grip, whose loss the generic
+// antenna would drop
 const quadriga_lib::arrayant<double> *qd_array(const quadriga_lib::layout &L, const quadriga_lib::layout_nodes &N, const char *side, arma::uword i,
                                                arma::uword k, const std::vector<quadriga_lib::arrayant<double>> &xpol)
 {
@@ -1273,10 +1274,12 @@ const quadriga_lib::arrayant<double> *qd_array(const quadriga_lib::layout &L, co
         const auto &lines = L.antenna_args[a - 1];
         const std::string &line = lines.size() == 1 ? lines[0] : lines[k];
         const unsigned spaced = qd_layout::t_ula | qd_layout::t_3gpp;
-        if (!line.empty() &&
-            (qd_layout::antenna_type_mask(qd_layout::parse_antenna_line(line, L.antenna_cols)[qd_layout::c_antenna - qd_layout::c_center_freq]) & spaced))
-            throw std::invalid_argument(std::string(side) + " node '" + N.name[i] + "' (sector " + std::to_string(N.sector[i]) +
-                                        "): its antenna is spaced in wavelengths and not evaluated; call 'eval_antennas' of the layout.");
+        const qd_layout::antenna_cells cells = line.empty() ? qd_layout::antenna_cells() : qd_layout::parse_antenna_line(line, L.antenna_cols);
+        const std::string who = std::string(side) + " node '" + N.name[i] + "' (sector " + std::to_string(N.sector[i]) + "): its antenna ";
+        if (qd_layout::antenna_type_mask(cells[qd_layout::c_antenna - qd_layout::c_center_freq]) & spaced)
+            throw std::invalid_argument(who + "is spaced in wavelengths and not evaluated; call 'eval_antennas' of the layout.");
+        if (qd_layout::has_grip(cells))
+            throw std::invalid_argument(who + "has a grip loss and is not evaluated; call 'eval_antennas' of the layout.");
     }
     return &xpol[k];
 }
@@ -1941,8 +1944,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   ends do not move is evaluated once
 - **Antennas**: [[gbsm_single_link_channel]] with the antenna of each node at the frequency (its band `i_freq` in
   `layout.antenna`, or its only entry for all bands) and the Tx positions moved by the wrap image of the link. Nodes
-  without an antenna and antennas that are not evaluated use the generic antenna; an antenna spaced in wavelengths that
-  is not evaluated throws
+  without an antenna and antennas that are not evaluated use the generic antenna; an antenna spaced in wavelengths or
+  with a `grip` that is not evaluated throws
 - **Frequencies**: rays with `n_freq` entries are used as entry `i_freq` (TR methods), rays with one entry at frequency
   `i_freq` (`"quadriga"`)
 - **Segments**: the snapshots of a segment are those whose row (see [[sample_track]]) is in it; each segment also covers

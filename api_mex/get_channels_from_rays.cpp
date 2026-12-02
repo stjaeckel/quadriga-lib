@@ -62,10 +62,10 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   [[lsp_generate]] from [[gbsm_draw]] of the `'lsf'` set at the snapshot, and the O2I loss of [[o2i_loss]] for building
   and car UTs with the model of the link state (the deviation of a building UT at the snapshot, that of a car UT at the
   first row of the terminal for its whole track, TR 38.901 eq. 7.4-4). A link whose ends do not move is evaluated once
-- **Antennas**: [[gbsm_single_link_channel]] with the node antennas at the frequency (entry `i_freq` of the `1xN` struct
-  array of the antenna in `layout.antenna`, or its one entry for all bands) and the Tx positions moved by the wrap image
-  of the link. Nodes without an antenna and antennas that are not evaluated use the generic antenna; an antenna spaced
-  in wavelengths that is not evaluated raises an error
+- **Antennas**: [[gbsm_single_link_channel]] with the node antennas at the frequency (entry `i_freq` of the `1xN`
+  struct array of the antenna in `layout.antenna`, or its one entry for all bands) and the Tx positions moved by the
+  wrap image of the link. Nodes without an antenna and antennas that are not evaluated use the generic antenna; an
+  antenna spaced in wavelengths or with a `grip` that is not evaluated raises an error
 - **Frequencies**: rays with `n_freq` entries are used as entry `i_freq` (TR methods), rays with one entry at frequency
   `i_freq` (`'quadriga'`)
 - **Segments**: the snapshots of a segment are those whose row (see [[sample_track]]) is in it; each segment also covers
