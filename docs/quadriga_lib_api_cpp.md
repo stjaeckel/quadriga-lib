@@ -36,7 +36,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 - Limits: `max_<things>` / `min_<things>` limit a count, e.g. `max_interactions`, `max_paths`, `min_segments`; a limit on a value names the quantity, e.g. `max_path_length`.
 - Selectors: `i_<dimension>`, the index or indices of the items to use along one dimension, e.g. `i_element`, `i_snap`, `i_freq`, `i_cir`; for a copy, `i_source` and `i_target`. C++: selectors and the count and code tuples (below) are `quadriga_lib::uint_list`, which takes a `uvec`, a single value (`0` is index 0), a brace list, or a `std::vector` or Armadillo vector of any integer or floating-point type; a negative, fractional or non-finite value throws.
 - Real-valued lists (C++): parameter tuples, frequency lists and values given once or per item are `quadriga_lib::double_list`, which takes a `vec`, a single value (`3.5e9`), a brace list, or a `std::vector` or Armadillo vector of any integer or floating-point type; the values are kept as they are, NaN and Inf included; functions that compute in float round them to float. Positions, orientations and small tables are `quadriga_lib::double_mat`, and with slices, such as `steer` of `generate_antenna`, `quadriga_lib::double_cube`. They take an Armadillo matrix or expression of any number type (`double_cube`: also a cube), a brace list (one row) or nested brace lists (rows of equal length, else they throw); a `vec` is a column, i.e. one value per row. A position or orientation of size `[3, n]` can also be one row `[1, 3]`, e.g. `{0, 0, 1.5}`. Float and double matrices are used without a copy where the function computes in that type.
-- Index arrays: `<thing>_ind`, indices into other data, e.g. `obj_ind`, `mtl_ind`, `sub_mesh_ind`, `hit_ind`.
+- Index arrays: `<thing>_ind`, indices into other data, e.g. `obj_ind`, `mtl_ind`, `sub_mesh_ind`, `hit_ind`. The per-item indices of a layout use the `i_` form instead: `layout.links.i_tx`, `i_rx` and `i_segment`, and `i_tx_node` and `i_site` of the layout functions.
 - Identifiers: `<thing>_id`, e.g. `channel_id`, `gpu_id`.
 - Flags: a `bool` is named for what `true` does, never negated, and one concept has one name, e.g. `wrapping`, `uplink` (`true` = reverse link, e.g. in `qrt_file_read` the origin is the receiver).
 - Not given / all: an omitted optional input (C++ an empty container, or `nullptr` for an input passed by pointer, MATLAB / Octave `[]`, Python `None`), never a value inside an index or ID range. Special values kept: `seed = -1` (system random device), `set_id = -1` (shared set; MATLAB / Octave `0`, the 1-based form of -1), `qdant_write` `id = 0` (append with a new ID), and `0` = unlimited for count limits.
@@ -5658,11 +5658,11 @@ arma::uvec quadriga_lib::attach_terminals(
     const layout &layout,
     const std::string &rule = "large_scale",
     const std::vector<std::vector<gbsm_rays>> &rays = {},
-    arma::uvec *site = nullptr,
-    arma::mat *gain_dB = nullptr,
     arma::uword i_freq = 0,
-    arma::uword tx_port = 0,
-    bool oxygen = false);
+    arma::uword i_tx_port = 0,
+    bool oxygen = false,
+    arma::uvec *i_site = nullptr,
+    arma::mat *gain_dB = nullptr);
 ```
 
 ### Inputs:
@@ -5671,24 +5671,24 @@ arma::uvec quadriga_lib::attach_terminals(
 - **`rays`** *(optional)* — `"rsrp"`: rays of all links from [generate_rays](#generate_rays), possibly edited; omitted = generated
   (Notes); `[n_link][1 or n_freq]`
 - **`i_freq`** *(optional)* — Frequency index, 0-based
-- **`tx_port`** *(optional)* — Port of the Tx antennas, 0-based
+- **`i_tx_port`** *(optional)* — Port of the Tx antennas, 0-based
 - **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
 
 ### Outputs:
-- **`site`** *(optional)* — Serving site per terminal, 0-based; `[n_rx_terminal]`
+- **`i_site`** *(optional)* — Serving site per terminal, 0-based; `[n_rx_terminal]`
 - **`gain_dB`** *(optional)* — Coupling gain or RSRP in [dB]; `[n_rx_terminal, n_tx_node]`
 
 ### Returns:
-- Serving Tx node per terminal, 0-based; `[n_rx_terminal]`
+- Serving Tx node per terminal, `i_tx_node`, 0-based; `[n_rx_terminal]`
 
 ### Example:
 ```cpp
 quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", 1, {3.5e9});
 quadriga_lib::init_link_states(L);
-arma::uvec site;
-arma::uvec node = quadriga_lib::attach_terminals(L, "large_scale", {}, &site);
-auto chan = quadriga_lib::get_channels_layout(L, {}, "taps", "", nullptr, "auto", 0.5, -1, {}, true, node);   // serving sectors
-L.pairing = arma::join_cols(site.t(), arma::regspace<arma::urowvec>(0, site.n_elem - 1));
+arma::uvec i_site;
+arma::uvec i_tx_node = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, false, &i_site);
+auto chan = quadriga_lib::get_channels_layout(L, {}, "taps", "", nullptr, "auto", 0.5, -1, {}, true, i_tx_node);   // serving sectors
+L.pairing = arma::join_cols(i_site.t(), arma::regspace<arma::urowvec>(0, i_site.n_elem - 1));
 auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the serving sites
 ```
 
@@ -5709,16 +5709,16 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
   twice. `"large_scale"` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
   TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
   Set `oxygen` the same in the channel functions
-- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `tx_port` only (default: the first polarization, sub-array
+- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `i_tx_port` only (default: the first polarization, sub-array
   and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below
   one co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam)
-  has the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call throws
+  has the gain -Inf; if `i_tx_port` is such a port at all Tx nodes, the call throws
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 0
 - **SIR and SINR** of a terminal with one Rx node (metric 2 of TR 38.901 Tables 7.8-1 and 7.8-2; with several Rx
   nodes, `gain_dB` holds the best one for each Tx node): with $g_n = 10^{0.1 G_n}$ for the values $G_n$ of the terminal
   in `gain_dB` (-Inf gives $g_n = 0$), its serving node $s$ and all nodes transmitting with power $P$ on
-  `tx_port`, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise
+  `i_tx_port`, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise
   power $N$ in dBm is -174 + 10 log10(bandwidth in Hz) + noise figure in dB; $P$ and $N$ are linear in the same unit.
   Without links, the SIR is NaN. For unequal powers, use $P_n g_n$ for $g_n$, also to choose $s$, and $N$ for $N/P$
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site,

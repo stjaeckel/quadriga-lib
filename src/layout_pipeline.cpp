@@ -2159,11 +2159,11 @@ arma::uvec quadriga_lib::attach_terminals(
     const layout &layout,
     const std::string &rule = "large_scale",
     const std::vector<std::vector<gbsm_rays>> &rays = {},
-    arma::uvec *site = nullptr,
-    arma::mat *gain_dB = nullptr,
     arma::uword i_freq = 0,
-    arma::uword tx_port = 0,
-    bool oxygen = false);
+    arma::uword i_tx_port = 0,
+    bool oxygen = false,
+    arma::uvec *i_site = nullptr,
+    arma::mat *gain_dB = nullptr);
 ```
 
 ## Inputs:
@@ -2172,24 +2172,24 @@ arma::uvec quadriga_lib::attach_terminals(
 - **`rays`** *(optional)* — `"rsrp"`: rays of all links from [[generate_rays]], possibly edited; omitted = generated
   (Notes); `[n_link][1 or n_freq]`
 - **`i_freq`** *(optional)* — Frequency index, 0-based
-- **`tx_port`** *(optional)* — Port of the Tx antennas, 0-based
+- **`i_tx_port`** *(optional)* — Port of the Tx antennas, 0-based
 - **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
 
 ## Outputs:
-- **`site`** *(optional)* — Serving site per terminal, 0-based; `[n_rx_terminal]`
+- **`i_site`** *(optional)* — Serving site per terminal, 0-based; `[n_rx_terminal]`
 - **`gain_dB`** *(optional)* — Coupling gain or RSRP in [dB]; `[n_rx_terminal, n_tx_node]`
 
 ## Returns:
-- Serving Tx node per terminal, 0-based; `[n_rx_terminal]`
+- Serving Tx node per terminal, `i_tx_node`, 0-based; `[n_rx_terminal]`
 
 ## Example:
 ```
 quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", 1, {3.5e9});
 quadriga_lib::init_link_states(L);
-arma::uvec site;
-arma::uvec node = quadriga_lib::attach_terminals(L, "large_scale", {}, &site);
-auto chan = quadriga_lib::get_channels_layout(L, {}, "taps", "", nullptr, "auto", 0.5, -1, {}, true, node);   // serving sectors
-L.pairing = arma::join_cols(site.t(), arma::regspace<arma::urowvec>(0, site.n_elem - 1));
+arma::uvec i_site;
+arma::uvec i_tx_node = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, false, &i_site);
+auto chan = quadriga_lib::get_channels_layout(L, {}, "taps", "", nullptr, "auto", 0.5, -1, {}, true, i_tx_node);   // serving sectors
+L.pairing = arma::join_cols(i_site.t(), arma::regspace<arma::urowvec>(0, i_site.n_elem - 1));
 auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the serving sites
 ```
 
@@ -2210,16 +2210,16 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
   twice. `"large_scale"` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
   TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
   Set `oxygen` the same in the channel functions
-- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `tx_port` only (default: the first polarization, sub-array
+- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `i_tx_port` only (default: the first polarization, sub-array
   and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below
   one co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam)
-  has the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call throws
+  has the gain -Inf; if `i_tx_port` is such a port at all Tx nodes, the call throws
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 0
 - **SIR and SINR** of a terminal with one Rx node (metric 2 of TR 38.901 Tables 7.8-1 and 7.8-2; with several Rx
   nodes, `gain_dB` holds the best one for each Tx node): with $g_n = 10^{0.1 G_n}$ for the values $G_n$ of the terminal
   in `gain_dB` (-Inf gives $g_n = 0$), its serving node $s$ and all nodes transmitting with power $P$ on
-  `tx_port`, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise
+  `i_tx_port`, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise
   power $N$ in dBm is -174 + 10 log10(bandwidth in Hz) + noise figure in dB; $P$ and $N$ are linear in the same unit.
   Without links, the SIR is NaN. For unequal powers, use $P_n g_n$ for $g_n$, also to choose $s$, and $N$ for $N/P$
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site,
@@ -2234,7 +2234,7 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
 MD!*/
 
 arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::string &rule, const std::vector<std::vector<gbsm_rays>> &rays,
-                                          arma::uvec *site, arma::mat *gain_dB, arma::uword i_freq, arma::uword tx_port, bool oxygen)
+                                          arma::uword i_freq, arma::uword i_tx_port, bool oxygen, arma::uvec *i_site, arma::mat *gain_dB)
 {
     const bool rsrp = rule == "rsrp";
     if (!rsrp && rule != "large_scale")
@@ -2254,8 +2254,8 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
     }
     if (n_term == 0) // no terminals: empty outputs
     {
-        if (site != nullptr)
-            site->set_size(0);
+        if (i_site != nullptr)
+            i_site->set_size(0);
         if (gain_dB != nullptr)
             gain_dB->set_size(0, n_tx);
         return arma::uvec();
@@ -2270,13 +2270,13 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
     for (arma::uword i = 0; i < n_tx; ++i)
     {
         atx[i] = qd_array(layout, layout.tx, "Tx", i, i_freq, xpol);
-        if (tx_port >= atx[i]->n_ports())
-            throw std::invalid_argument("Input 'tx_port' must select one of the " + std::to_string(atx[i]->n_ports()) + " ports of the antenna of Tx node '" +
+        if (i_tx_port >= atx[i]->n_ports())
+            throw std::invalid_argument("Input 'i_tx_port' must select one of the " + std::to_string(atx[i]->n_ports()) + " ports of the antenna of Tx node '" +
                                         layout.tx.name[i] + "' (sector " + std::to_string(layout.tx.sector[i]) + ").");
     }
     if (std::all_of(atx.begin(), atx.end(), [&](const arrayant<double> *a) // Empty port weights are the identity
-                    { return !a->port_weights.is_empty() && arma::abs(a->port_weights.col(tx_port)).max() == 0.0; }))
-        throw std::invalid_argument("Input 'tx_port' selects a port with zero weights at all Tx nodes.");
+                    { return !a->port_weights.is_empty() && arma::abs(a->port_weights.col(i_tx_port)).max() == 0.0; }))
+        throw std::invalid_argument("Input 'i_tx_port' selects a port with zero weights at all Tx nodes.");
     for (arma::uword i = 0; i < n_rx; ++i)
         arx[i] = qd_array(layout, layout.rx, "Rx", i, i_freq, xpol);
 
@@ -2362,7 +2362,7 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
                           qd_named("Channel '" + qd_node_name(layout.tx, i) + "_" + qd_node_name(layout.rx, r) + "': ", [&]
                                    {
                                        if (!rsrp)
-                                           V(r, i) = lg[l] + 10.0 * std::log10(qd_los_gain(*atx[i], *arx[r], T, otx.col(i), R, orx.col(r), layout.center_freq[i_freq], tx_port)) -
+                                           V(r, i) = lg[l] + 10.0 * std::log10(qd_los_gain(*atx[i], *arx[r], T, otx.col(i), R, orx.col(r), layout.center_freq[i_freq], i_tx_port)) -
                                                      alpha * qd_gbsm_dist(T.memptr(), R.memptr()) / 1000.0;
                                        else
                                        {
@@ -2371,7 +2371,7 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
                                            const gbsm_rays &ray = per_freq ? y[i_freq] : y[0];
                                            const channel<double> ch = gbsm_single_link_channel(*atx[i], *arx[r], ray, lg[l], "phase", "rays",
                                                                                                per_freq ? 0 : i_freq, T, R, otx.col(i), orx.col(r), {}, oxygen);
-                                           V(r, i) = 10.0 * std::log10(qd_rsrp(ch, tx_port));
+                                           V(r, i) = 10.0 * std::log10(qd_rsrp(ch, i_tx_port));
                                        }
                                    });
                       });
@@ -2389,11 +2389,11 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
         for (arma::uword i = 1; i < n_tx; ++i)
             if (G(t, i) > G(t, serving[t]))
                 serving[t] = i;
-    if (site != nullptr)
+    if (i_site != nullptr)
     {
-        site->set_size(n_term);
+        i_site->set_size(n_term);
         for (size_t t = 0; t < n_term; ++t)
-            (*site)[t] = (arma::uword)P.S.site_of_tx[serving[t]];
+            (*i_site)[t] = (arma::uword)P.S.site_of_tx[serving[t]];
     }
     if (gain_dB != nullptr)
     {

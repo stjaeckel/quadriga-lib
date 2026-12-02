@@ -87,7 +87,7 @@ TEST_CASE("get_channels_tr38901 - the manual path with the same seed")
     quadriga_lib::init_link_states(L, "38.901");
     arma::uvec site;
     arma::mat g;
-    const arma::uvec node = quadriga_lib::attach_terminals(L, "large_scale", {}, &site, &g);
+    const arma::uvec node = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, false, &site, &g);
     L.pairing = arma::join_cols(site.t(), arma::regspace<arma::urowvec>(0, site.n_elem - 1));
 
     REQUIRE(node.n_elem == 3 * n_ut);
@@ -122,8 +122,7 @@ TEST_CASE("get_channels_tr38901 - the first BS port with non-zero weights select
             std::vector<quadriga_lib::channel<double>> ch;
             REQUIRE_NOTHROW(ch = quadriga_lib::get_channels_tr38901(a, ut(), "UMa", {3.5e9}, 2, 7, {}, {0.0}, {}, {}, {}, {}, {}, "auto", "taps",
                                                                     rule, links, true, false, false, NAN, {}, &gain, nullptr, &index));
-            const arma::uvec node = quadriga_lib::attach_terminals(L, rule, rule == "rsrp" ? quadriga_lib::generate_rays(L) : std::vector<std::vector<quadriga_lib::gbsm_rays>>(),
-                                                                   nullptr, &g, 0, 1);
+            const arma::uvec node = quadriga_lib::attach_terminals(L, rule, rule == "rsrp" ? quadriga_lib::generate_rays(L) : std::vector<std::vector<quadriga_lib::gbsm_rays>>(), 0, 1, false, nullptr, &g);
             CHECK(arma::approx_equal(gain, g, "absdiff", 1e-9));
             if (links == "serving")
                 for (arma::uword c = 0; c < index.n_cols; ++c)
@@ -261,7 +260,7 @@ TEST_CASE("get_channels_tr38901 - the RSRP rule as attach_terminals with the ray
         const auto c2 = quadriga_lib::get_channels_tr38901(bs(), ut(), "UMa", {60.0e9}, 1, 3, {}, {0.0}, {}, {}, {}, {}, {}, "auto", "taps", "rsrp",
                                                            links, true, false, oxygen, NAN, {}, &gain2, &L2, &index);
         const auto rays = quadriga_lib::generate_rays(L2);
-        const arma::uvec n2 = quadriga_lib::attach_terminals(L2, "rsrp", rays, nullptr, &g2, 0, 0, oxygen);
+        const arma::uvec n2 = quadriga_lib::attach_terminals(L2, "rsrp", rays, 0, 0, oxygen, nullptr, &g2);
         CHECK(arma::approx_equal(gain2, g2, "absdiff", 1e-10));
         const auto ref = quadriga_lib::get_channels_from_rays(L2, rays, {}, {}, "taps", &idx, "auto", oxygen, false, 0.5, true,
                                                               links == "serving" ? n2 : arma::uvec());
@@ -348,7 +347,7 @@ TEST_CASE("get_channels_tr38901 - oxygen in the attachment and the channels, off
             arma::mat g;
             arma::umat idx, idx_ref;
             quadriga_lib::layout M = L, Lo;
-            node[on] = quadriga_lib::attach_terminals(L, rule, rays, &site, &gain[on], 0, 0, on == 1);
+            node[on] = quadriga_lib::attach_terminals(L, rule, rays, 0, 0, on == 1, &site, &gain[on]);
             M.pairing = arma::join_cols(site.t(), arma::regspace<arma::urowvec>(0, site.n_elem - 1));
             ref[on] = manual(on == 1, true, node[on], &idx_ref);
             REQUIRE(ref[on].size() == 7 * fc.n_elem);

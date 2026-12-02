@@ -57,7 +57,7 @@ def run(n_drop, n_ut, seed0, setting="random"):
         links = L["links"]
         order = np.argsort(links["i_rx"])
         x = np.array([third_cluster(rays[k][0]) for k in order])
-        node, site, _ = qd.layout.attach_terminals(L, rule="rsrp", rays=rays, tx_port=0)
+        node, site, _ = qd.layout.attach_terminals(L, rule="rsrp", rays=rays, i_tx_port=0)
         chan, index = qd.layout.get_channels_from_rays(L, rays, output="rays", link_gain=False)
         n = len(node)
         h = np.zeros((2, n), complex)

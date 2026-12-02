@@ -176,7 +176,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("rule") = "large_scale",
           py::arg("rays") = py::none(),
           py::arg("i_freq") = 0,
-          py::arg("tx_port") = 0,
+          py::arg("i_tx_port") = 0,
           py::arg("oxygen") = false,
           py::arg("strict") = py::none());
 

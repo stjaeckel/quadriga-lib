@@ -69,8 +69,8 @@ def oxygen():
     rays = qd.layout.generate_rays(layout)
     lossy = [[cal_lib.apply_oxygen(r[0], c["fc"])] for r in rays]
     loss = np.array([10.0 * np.log10(a[0]["power"].sum() / b[0]["power"].sum()) for a, b in zip(rays, lossy)])
-    node0, _, _ = qd.layout.attach_terminals(layout, rule="rsrp", rays=rays, tx_port=0)
-    node1, site, _ = qd.layout.attach_terminals(layout, rule="rsrp", rays=lossy, tx_port=0)
+    node0, _, _ = qd.layout.attach_terminals(layout, rule="rsrp", rays=rays, i_tx_port=0)
+    node1, site, _ = qd.layout.attach_terminals(layout, rule="rsrp", rays=lossy, i_tx_port=0)
     serving = np.asarray(layout["links"]["i_tx"]) == site[layout["links"]["i_rx"]]
     q = lambda x: np.percentile(x, [5, 50, 95]).round(2).tolist()
     return dict(serving_loss_dB_p5_p50_p95=q(loss[serving]), all_loss_dB_p5_p50_p95=q(loss),

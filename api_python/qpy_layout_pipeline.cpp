@@ -391,7 +391,8 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
 
 ## Usage:
 ```
-node, site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, rays, i_freq, tx_port, oxygen, strict )
+i_tx_node, i_site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, rays, i_freq, i_tx_port, oxygen, \
+    strict )
 ```
 
 ## Inputs:
@@ -401,15 +402,15 @@ node, site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, ray
 - **`rays`** — `"rsrp"`: rays of all links from [[generate_rays]], possibly edited; `None` or `[]` = generated (Notes);
   list of `n_link` lists of `N` ray dicts (a ray dict alone for a link with one), `N = 1` or `n_freq`; default: None
 - **`i_freq`** — Frequency index into `layout["center_freq"]`, 0-based; default: 0
-- **`tx_port`** — Port of the Tx antennas, 0-based; default: 0
+- **`i_tx_port`** — Port of the Tx antennas, 0-based; default: 0
 - **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes); default:
   `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`node`** — Serving Tx node per terminal, 0-based; int64; `(n_rx_terminal,)`
-- **`site`** — Serving site per terminal, 0-based; int64; `(n_rx_terminal,)`
+- **`i_tx_node`** — Serving Tx node per terminal, 0-based; int64; `(n_rx_terminal,)`
+- **`i_site`** — Serving site per terminal, 0-based; int64; `(n_rx_terminal,)`
 - **`gain_dB`** — Coupling gain or RSRP in [dB]; `(n_rx_terminal, n_tx_node)`
 
 ## Example:
@@ -418,10 +419,10 @@ import numpy as np
 import quadriga_lib as qd
 layout = qd.layout.generate_layout( "38.901_UMa", 1, [3.5e9] )
 layout = qd.layout.init_link_states( layout )
-node, site, gain_dB = qd.layout.attach_terminals( layout )
-chan, index = qd.layout.get_channels_layout( layout, tx_node=node )   # serving sectors
-layout["pairing"] = np.vstack( (site, np.arange( len( site ) )) )
-chan_site, index_site = qd.layout.get_channels_layout( layout )       # all sectors of the serving sites
+i_tx_node, i_site, gain_dB = qd.layout.attach_terminals( layout )
+chan, index = qd.layout.get_channels_layout( layout, tx_node=i_tx_node )   # serving sectors
+layout["pairing"] = np.vstack( (i_site, np.arange( len( i_site ) )) )
+chan_site, index_site = qd.layout.get_channels_layout( layout )            # all sectors of the serving sites
 ```
 
 ## Notes:
@@ -441,16 +442,16 @@ chan_site, index_site = qd.layout.get_channels_layout( layout )       # all sect
   twice. `"large_scale"` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
   TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
   Set `oxygen` the same in the channel functions
-- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `tx_port` only (default: the first polarization, sub-array
+- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `i_tx_port` only (default: the first polarization, sub-array
   and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below
   one co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam)
-  has the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call raises an error
+  has the gain -Inf; if `i_tx_port` is such a port at all Tx nodes, the call raises an error
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 0
 - **SIR and SINR** of a terminal with one Rx node (metric 2 of TR 38.901 Tables 7.8-1 and 7.8-2; with several Rx
   nodes, `gain_dB` holds the best one for each Tx node): with $g_n = 10^{0.1 G_n}$ for the values $G_n$ of the terminal
   in `gain_dB` (-Inf gives $g_n = 0$), its serving node $s$ and all nodes transmitting with power $P$ on
-  `tx_port`, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise
+  `i_tx_port`, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise
   power $N$ in dBm is -174 + 10 log10(bandwidth in Hz) + noise figure in dB; $P$ and $N$ are linear in the same unit.
   Without links, the SIR is NaN. For unequal powers, use $P_n g_n$ for $g_n$, also to choose $s$, and $N$ for $N/P$
 - **Pairing**: `layout["pairing"]` holds pairs of site and terminal, so the Example links all sectors of the serving
@@ -467,7 +468,7 @@ py::tuple attach_terminals(const py::dict &layout,
                            const std::string &rule,
                            py::handle rays,
                            arma::uword i_freq,
-                           arma::uword tx_port,
+                           arma::uword i_tx_port,
                            py::handle oxygen,
                            const py::handle &strict)
 {
@@ -475,11 +476,11 @@ py::tuple attach_terminals(const py::dict &layout,
     const auto rays_v = qd_pl_list2rays(rays, "rays", strict);
     const bool oxygen_b = qd_python_flag(oxygen, false, "oxygen");
 
-    arma::uvec site;
+    arma::uvec i_site;
     arma::mat gain_dB;
-    const arma::uvec node = quadriga_lib::attach_terminals(lay, rule, rays_v, &site, &gain_dB, i_freq, tx_port, oxygen_b);
-    return py::make_tuple(qd_python_copy2numpy<arma::uword, py::ssize_t>(&node),
-                          qd_python_copy2numpy<arma::uword, py::ssize_t>(&site), qd_python_copy2numpy(&gain_dB));
+    const arma::uvec i_tx_node = quadriga_lib::attach_terminals(lay, rule, rays_v, i_freq, i_tx_port, oxygen_b, &i_site, &gain_dB);
+    return py::make_tuple(qd_python_copy2numpy<arma::uword, py::ssize_t>(&i_tx_node),
+                          qd_python_copy2numpy<arma::uword, py::ssize_t>(&i_site), qd_python_copy2numpy(&gain_dB));
 }
 
 /*!MD

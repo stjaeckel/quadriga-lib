@@ -98,7 +98,7 @@ def run_case(name, c, n_drop, n_total, seed0):
         if kind in ("large", "inf"):
             node, site, gain = qd.layout.attach_terminals(L, rule="large_scale")
         else:
-            node, site, gain = qd.layout.attach_terminals(L, rule="rsrp", rays=rays, tx_port=0)
+            node, site, gain = qd.layout.attach_terminals(L, rule="rsrp", rays=rays, i_tx_port=0)
         lap("attach", t0)
 
         t0 = time.perf_counter()

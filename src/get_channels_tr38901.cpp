@@ -271,12 +271,12 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         rays = generate_rays(L);
     arma::uvec site;
     arma::mat g;
-    arma::uword tx_port = 0; // The first BS port with non-zero weights; without one, attach_terminals throws
-    while (tx_port < bs_array.port_weights.n_cols && arma::abs(bs_array.port_weights.col(tx_port)).max() == 0.0)
-        ++tx_port;
-    if (tx_port >= bs_array.port_weights.n_cols) // None, or empty port weights (identity)
-        tx_port = 0;
-    const arma::uvec node = attach_terminals(L, attach, rays, &site, &g, 0, tx_port, oxygen);
+    arma::uword i_tx_port = 0; // The first BS port with non-zero weights; without one, attach_terminals throws
+    while (i_tx_port < bs_array.port_weights.n_cols && arma::abs(bs_array.port_weights.col(i_tx_port)).max() == 0.0)
+        ++i_tx_port;
+    if (i_tx_port >= bs_array.port_weights.n_cols) // None, or empty port weights (identity)
+        i_tx_port = 0;
+    const arma::uvec node = attach_terminals(L, attach, rays, 0, i_tx_port, oxygen, &site, &g);
     const layout_links &K = L.links;
     std::vector<arma::uword> sel;
     for (arma::uword l = 0; l < K.n_link(); ++l)

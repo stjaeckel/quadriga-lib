@@ -104,7 +104,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#attach_terminals) · [Pyth
 
 ### Usage:
 ```matlab
-[ node, site, gain_dB ] = quadriga_lib.attach_terminals( layout, rule, rays, i_freq, tx_port, oxygen );
+[ i_tx_node, i_site, gain_dB ] = quadriga_lib.attach_terminals( layout, rule, rays, i_freq, i_tx_port, oxygen );
 ```
 
 ### Inputs:
@@ -114,20 +114,20 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#attach_terminals) · [Pyth
 - **`rays`** — `'rsrp'`: rays of all links from [generate_rays](#generate_rays), possibly edited; `{}` or `[]` = generated (Notes);
   cell array `[n_link, 1]` of `1xN` struct arrays, `N = 1` or `n_freq`; default: `{}`
 - **`i_freq`** — Frequency index into `layout.center_freq`, 1-based; default: 1
-- **`tx_port`** — Port of the Tx antennas, 1-based; default: 1
+- **`i_tx_port`** — Port of the Tx antennas, 1-based; default: 1
 - **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes); default:
   false
 
 ### Outputs:
-- **`node`** — Serving Tx node per terminal, 1-based; uint64; `[n_rx_terminal, 1]`
-- **`site`** — Serving site per terminal, 1-based; uint64; `[n_rx_terminal, 1]`
+- **`i_tx_node`** — Serving Tx node per terminal, 1-based; uint64; `[n_rx_terminal, 1]`
+- **`i_site`** — Serving site per terminal, 1-based; uint64; `[n_rx_terminal, 1]`
 - **`gain_dB`** — Coupling gain or RSRP in [dB]; `[n_rx_terminal, n_tx_node]`
 
 ### Example:
 ```matlab
-[ node, site ] = quadriga_lib.attach_terminals( layout, 'large_scale' );
-chan = quadriga_lib.get_channels_layout( layout, [], 'taps', '', 'auto', 0.5, -1, {}, true, node );   % serving sectors
-layout.pairing = [ site.'; 1:numel( site ) ];
+[ i_tx_node, i_site ] = quadriga_lib.attach_terminals( layout, 'large_scale' );
+chan = quadriga_lib.get_channels_layout( layout, [], 'taps', '', 'auto', 0.5, -1, {}, true, i_tx_node );   % serving sectors
+layout.pairing = [ i_site.'; 1:numel( i_site ) ];
 chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the serving sites
 ```
 
@@ -148,16 +148,16 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
   twice. `'large_scale'` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
   TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
   Set `oxygen` the same in the channel functions
-- **Ports**: both rules take `abs(h)^2` of Tx port `tx_port` only (default: the first polarization, sub-array and
+- **Ports**: both rules take `abs(h)^2` of Tx port `i_tx_port` only (default: the first polarization, sub-array and
   beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below one
   co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam) has
-  the gain -Inf; if `tx_port` is such a port at all Tx nodes, the call raises an error
+  the gain -Inf; if `i_tx_port` is such a port at all Tx nodes, the call raises an error
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
   propagation link (co-located) has -Inf; a terminal without any link gets node 1
 - **SIR and SINR** of a terminal with one Rx node (metric 2 of TR 38.901 Tables 7.8-1 and 7.8-2; with several Rx
   nodes, `gain_dB` holds the best one for each Tx node): with $g_n = 10^{0.1 G_n}$ for the values $G_n$ of the terminal
   in `gain_dB` (-Inf gives $g_n = 0$), its serving node $s$ and all nodes transmitting with power $P$ on
-  `tx_port`, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise
+  `i_tx_port`, $\mathrm{SIR} = g_s / \sum_{n \neq s} g_n$ and $\mathrm{SINR} = g_s / (\sum_{n \neq s} g_n + N/P)$. The noise
   power $N$ in dBm is -174 + 10 log10(bandwidth in Hz) + noise figure in dB; $P$ and $N$ are linear in the same unit.
   Without links, the SIR is NaN. For unequal powers, use $P_n g_n$ for $g_n$, also to choose $s$, and $N$ for $N/P$
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site,

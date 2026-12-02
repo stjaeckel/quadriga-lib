@@ -112,9 +112,9 @@ assert_throws( @() out4( L2 ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.attach_terminals( 1 ), 'Input ''layout'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', 5 ), 'Input ''rays'' must be a cell array of struct arrays.' );
 assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', {}, 0 ), 'Input ''i_freq'' cannot be 0 (1-based index).' );
-assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', {}, 1, 0 ), 'Input ''tx_port'' cannot be 0 (1-based index).' );
+assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', {}, 1, 0 ), 'Input ''i_tx_port'' cannot be 0 (1-based index).' );
 assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', {}, 3 ), 'Input ''i_freq'' must select one of the 2 frequencies of the layout.' );   % C++
-assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', {}, 1, 3 ), 'Input ''tx_port'' must select one of the 2 ports' );                        % C++
+assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', {}, 1, 3 ), 'Input ''i_tx_port'' must select one of the 2 ports' );                        % C++
 assert_throws( @() quadriga_lib.attach_terminals( L2, 'foo' ), 'Input ''rule'' must be ''large_scale'' or ''rsrp''.' );                                                 % C++
 assert_throws( @() quadriga_lib.attach_terminals( L2, 'rsrp', rays(1:end-1) ), 'Input ''rays'' must be empty or hold the rays of all links' );                         % C++
 

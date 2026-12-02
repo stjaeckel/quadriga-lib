@@ -285,18 +285,18 @@ namespace quadriga_lib
         bool link_gain = true,                               // false: no path loss, O2I loss and shadow fading in the coefficients
         const arma::uvec &tx_node = arma::uvec());           // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
 
-    // Serving Tx node of each terminal by the large-scale gain or by RSRP; returns the Tx node per Rx terminal, 0-based, [n_rx_terminal]
+    // Serving Tx node of each terminal by the large-scale gain or by RSRP; returns the Tx node per Rx terminal (i_tx_node), 0-based, [n_rx_terminal]
     // - Evaluates all sites at the first position of each node and ignores layout.pairing; a terminal with several nodes
     //   takes the highest value of its nodes, a tie the lowest Tx node index
     arma::uvec attach_terminals(
         const layout &layout,                                    // Layout with links from init_link_states
         const std::string &rule = "large_scale",                 // "large_scale" or "rsrp"
         const std::vector<std::vector<gbsm_rays>> &rays = {},    // "rsrp": rays of all links from generate_rays; empty = generated in batches; "large_scale": unused
-        arma::uvec *site = nullptr,                              // Optional output: serving site per Rx terminal, 0-based, [n_rx_terminal]
-        arma::mat *gain_dB = nullptr,                            // Optional output: coupling gain or RSRP in [dB], [n_rx_terminal, n_tx_node]
         arma::uword i_freq = 0,                                  // Frequency index into layout.center_freq, 0-based
-        arma::uword tx_port = 0,                                 // Port of the Tx antennas, 0-based
-        bool oxygen = false);                                    // Include the oxygen absorption (TR 38.901 clause 7.6.1) in the gains
+        arma::uword i_tx_port = 0,                               // Port of the Tx antennas, 0-based
+        bool oxygen = false,                                     // Include the oxygen absorption (TR 38.901 clause 7.6.1) in the gains
+        arma::uvec *i_site = nullptr,                            // Optional output: serving site per Rx terminal, 0-based, [n_rx_terminal]
+        arma::mat *gain_dB = nullptr);                           // Optional output: coupling gain or RSRP in [dB], [n_rx_terminal, n_tx_node]
 
     // Write the rays of a layout with their link gain to a QRT file; returns the x-y shift of the local coordinates in [m], [2]
     // - One origin per site, one destination per terminal, one CIR per row of the terminal; the file holds local
