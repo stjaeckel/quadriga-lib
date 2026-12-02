@@ -54,8 +54,8 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 
 **Link-level channel models (TR 38.901 clause 7.7)**
 
-- Model table: the fixed clusters of a CDL model with their delays, powers and angles; a call scales it and returns one path per row, the LOS path first where the model has one.
-- Angle tuples (`spread_deg`, `mean_deg`): the order {AOD, AOA, EOD, EOA} of the TR tables, in degrees, elevation = 90° − zenith angle; `channel::path_angles` uses {AOD, EOD, AOA, EOA} in rad. NaN or a missing trailing entry: not given.
+- Model table: the fixed clusters of a CDL model or taps of a TDL model with their delays, powers and angles (a TDL model has the angles of the CDL model of the same letter); a call scales it and returns one path per row, the LOS path first where the model has one.
+- Angle tuples (`spread_deg`, `mean_deg`, `beam_dir_deg`): the order {AOD, AOA, EOD, EOA} of the TR tables, in degrees, elevation = 90° − zenith angle; `channel::path_angles` uses {AOD, EOD, AOA, EOA} in rad. NaN or a missing trailing entry: not given.
 - `ds_kf`: the scalar parameters {ds, kf_dB}, the RMS delay spread in s and the K-factor in dB (LOS power over the sum of all fading powers), without a unit suffix in the name, like the antenna tuples. NaN or a missing entry selects the model default.
 
 **Positions and orientations**

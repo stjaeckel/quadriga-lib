@@ -101,6 +101,7 @@ chan = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-D', 3.5e9, 1, 1, [100e-9, 12]
 ## See also:
 - [[hdf5_read_channel]] (the fields of the channels)
 - [[freq_response]] (frequency response of the channels at given subcarriers)
+- [[get_channels_tdl]] (the TDL models without antenna arrays)
 - [[get_channels_tr38901]] (channels of the TR 38.901 scenarios with a network layout)
 - [[channel_reverse]] (the uplink)
 MD!*/

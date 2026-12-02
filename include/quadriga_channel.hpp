@@ -794,6 +794,30 @@ namespace quadriga_lib
         bool keep_los = false,                 // Keep the LOS direction (eq. 7.7-6); models with a LOS row only
         bool scale_rays = false);              // Scale the cluster widths by the same factors as the angles
 
+    // Generate the channels of a TDL model of TR 38.901 clause 7.7.2
+    // - One channel per realisation; independent fading per path and port pair, the LOS path of TDL-D and TDL-E at 0.7 max_doppler
+    // - All inputs describe the downlink (the BS is the Tx); uplink reverses the finished channel
+    std::vector<channel<double>> get_channels_tdl(
+        const std::string &model,                         // "TDL-A" to "TDL-E"
+        arma::uword n_tx = 1,                             // Number of Tx ports, >= 1
+        arma::uword n_rx = 1,                             // Number of Rx ports, >= 1
+        double center_freq = 3.5e9,                       // Carrier frequency in [Hz], finite, > 0; only stored in the channel
+        arma::uword n_drop = 1,                           // Number of independent realisations, >= 1
+        arma::sword seed = -1,                            // Seed >= 0; -1 = system random device
+        const double_list &ds_kf = {},                    // {ds, kf_dB}, as get_channels_cdl
+        const double_list &time_grid = {},                // {T, dt} in [s], as get_channels_cdl
+        double max_doppler = 0.0,                         // Maximum Doppler shift f_D in [Hz], finite, >= 0; 0 = static fading
+        double doppler_shift = 0.0,                       // Doppler shift of all paths f_s in [Hz], finite; 0 = none
+        const arma::cx_cube &corr = arma::cx_cube(),      // Spatial correlation of the fading part; must be empty in this version
+        const arma::cx_mat &los_matrix = arma::cx_mat(),  // LOS matrix, [n_rx, n_tx]; empty = all ones
+        const double_list &tx_beam_deg = {},              // Tx beam: full widths {azimuth, elevation} in [deg], > 0, one value = both; empty = isotropic
+        const double_list &rx_beam_deg = {},              // Rx beam, as tx_beam_deg
+        const double_list &beam_dir_deg = {},             // Beam directions {AOD, AOA, EOD, EOA} in [deg]; not given = strongest row
+        const double_list &window = {},                   // Delay window {start, end} in [s], as get_channels_cdl
+        arma::uword n_sin = 32,                           // Number of waves per fading process, >= 1
+        bool uplink = false,                              // Return the reversed channel; all inputs describe the downlink
+        bool normalize = true);                           // Scale the powers to sum 1 (incl. LOS); false = table powers
+
 }
 
 #endif

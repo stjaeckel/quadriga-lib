@@ -58,8 +58,8 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 
 **Link-level channel models (TR 38.901 clause 7.7)**
 
-- Model table: the fixed clusters of a CDL model with their delays, powers and angles; a call scales it and returns one path per row, the LOS path first where the model has one.
-- Angle tuples (`spread_deg`, `mean_deg`): the order {AOD, AOA, EOD, EOA} of the TR tables, in degrees, elevation = 90° − zenith angle; `channel::path_angles` uses {AOD, EOD, AOA, EOA} in rad. NaN or a missing trailing entry: not given.
+- Model table: the fixed clusters of a CDL model or taps of a TDL model with their delays, powers and angles (a TDL model has the angles of the CDL model of the same letter); a call scales it and returns one path per row, the LOS path first where the model has one.
+- Angle tuples (`spread_deg`, `mean_deg`, `beam_dir_deg`): the order {AOD, AOA, EOD, EOA} of the TR tables, in degrees, elevation = 90° − zenith angle; `channel::path_angles` uses {AOD, EOD, AOA, EOA} in rad. NaN or a missing trailing entry: not given.
 - `ds_kf`: the scalar parameters {ds, kf_dB}, the RMS delay spread in s and the K-factor in dB (LOS power over the sum of all fading powers), without a unit suffix in the name, like the antenna tuples. NaN or a missing entry selects the model default.
 
 **Positions and orientations**
@@ -167,6 +167,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 | [get_channels_multifreq](#get_channels_multifreq) | Channel generators | Calculate MIMO channel coefficients and delays for spherical wave propagation at several frequencies |
 | [get_channels_planar](#get_channels_planar) | Channel generators | Calculate MIMO channel coefficients and delays for planar wave propagation |
 | [get_channels_spherical](#get_channels_spherical) | Channel generators | Calculate MIMO channel coefficients and delays for spherical wave propagation |
+| [get_channels_tdl](#get_channels_tdl) | Channel generators | Generate the channels of a TDL model of TR 38.901 |
 | [get_channels_tr38901](#get_channels_tr38901) | Channel generators | Generate the channels of a TR 38.901 scenario in one call |
 | [gbsm_rays](#gbsm_rays) | Geometry-based stochastic model | Class for the ray data of one link (geometry-based stochastic model) |
 | [conf_file_list](#conf_file_list) | Geometry-based stochastic model | List the scenarios defined by the conf files in a set of directories |
@@ -1859,7 +1860,7 @@ void quadriga_lib::channel_reverse(channel<dtype> &chan);
   `ratio` of [gbsm_single_link_channel](#gbsm_single_link_channel)), and the entries `fbs_pos` and `lbs_pos` swap; other entries stay
 
 ### See also:
-- [get_channels_tr38901](#get_channels_tr38901), [get_channels_ieee_indoor](#get_channels_ieee_indoor) and [get_channels_cdl](#get_channels_cdl) (`uplink` reverses the generated channels)
+- [get_channels_tr38901](#get_channels_tr38901), [get_channels_ieee_indoor](#get_channels_ieee_indoor), [get_channels_cdl](#get_channels_cdl) and [get_channels_tdl](#get_channels_tdl) (`uplink` reverses the generated channels)
 - [qrt_file_read](#qrt_file_read) (`uplink` reverses the paths while reading)
 
 ---
@@ -2946,6 +2947,7 @@ given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after thei
 - [get_channels_ieee_indoor](#get_channels_ieee_indoor): complete channels of the IEEE TGn, TGac, TGah and TGax indoor models
 - [get_channels_tr38901](#get_channels_tr38901): complete channels of a 3GPP TR 38.901 scenario (UMa, UMi, RMa, SMa, InH, InF) in one call
 - [get_channels_cdl](#get_channels_cdl): channels of the CDL models of 3GPP TR 38.901 for link-level simulations, with real antenna arrays
+- [get_channels_tdl](#get_channels_tdl): channels of the TDL models of 3GPP TR 38.901 for link-level simulations, with fading per port pair
 
 The paths come from a ray tracer (e.g. [qrt_file_read](#qrt_file_read)), from the geometry-based stochastic model, or from the user.
 For complete channels of a network layout, see [get_channels_layout](#get_channels_layout).
@@ -3069,6 +3071,7 @@ auto c2 = quadriga_lib::get_channels_cdl(bs, ut, "CDL-D", 3.5e9, 1, 1, {100e-9, 
 ### See also:
 - [channel](#channel) (the returned objects)
 - [freq_response](#freq_response) (frequency response of the channels at given subcarriers)
+- [get_channels_tdl](#get_channels_tdl) (the TDL models without antenna arrays)
 - [get_channels_tr38901](#get_channels_tr38901) (channels of the TR 38.901 scenarios with a network layout)
 - [channel_reverse](#channel_reverse) (the uplink)
 
@@ -3186,6 +3189,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
 ### See also:
 - [get_channels_planar](#get_channels_planar) (computes the coefficients)
 - [get_channels_cdl](#get_channels_cdl) (the CDL link-level models of 3GPP TR 38.901)
+- [get_channels_tdl](#get_channels_tdl) (the TDL link-level models of 3GPP TR 38.901)
 - [IEEE 802.11-03/940r4 - TGn Channel Models](https://mentor.ieee.org/802.11/dcn/03/11-03-0940-04-000n-tgn-channel-models.doc)
 - [IEEE 802.11-09/0308r12 - TGac Channel Model Addendum](https://mentor.ieee.org/802.11/dcn/09/11-09-0308-12-00ac-tgac-channel-model-addendum-document.doc)
 - [IEEE 802.11-11/0968r4 - TGah Channel Model](https://mentor.ieee.org/802.11/dcn/11/11-11-0968-04-00ah-channel-model-text.docx)
@@ -3619,6 +3623,110 @@ void quadriga_lib::get_channels_spherical(
 - [qrt_file_read](#qrt_file_read) (path data of many snapshots)
 - [freq_response](#freq_response) (frequency response of the coefficients)
 - [quantize_delays](#quantize_delays) (delays on a tap grid)
+
+---
+<a id="get_channels_tdl"></a>
+## get_channels_tdl
+Generate the channels of a TDL model of TR 38.901
+
+Also in: [MATLAB](quadriga_lib_api_mex.md#get_channels_tdl) · [Python](quadriga_lib_api_python.md#channel.tdl)
+
+- The tapped delay line (TDL) models of 3GPP TR 38.901 clause 7.7.2 for link-level simulations: fixed taps with
+  delays and powers, without antenna arrays. Each tap is one path with its own fading for every pair of Tx and Rx
+  ports; the LOS path of TDL-D and TDL-E is the first one, if it is not removed
+- The table is scaled first: K-factor (eq. 7.7.6-1), delays to the RMS delay spread (7.7.3, LOS included), beams
+  (spatial filter of 7.7.4), delay window, power normalisation; rows without power are removed. Then the fading of
+  each path, port pair and realisation is a sum of waves with the classical Doppler spectrum
+
+### Declaration:
+```cpp
+std::vector<channel<double>> quadriga_lib::get_channels_tdl(
+    const std::string &model,
+    arma::uword n_tx = 1,
+    arma::uword n_rx = 1,
+    double center_freq = 3.5e9,
+    arma::uword n_drop = 1,
+    arma::sword seed = -1,
+    const double_list &ds_kf = {},
+    const double_list &time_grid = {},
+    double max_doppler = 0.0,
+    double doppler_shift = 0.0,
+    const arma::cx_cube &corr = arma::cx_cube(),
+    const arma::cx_mat &los_matrix = arma::cx_mat(),
+    const double_list &tx_beam_deg = {},
+    const double_list &rx_beam_deg = {},
+    const double_list &beam_dir_deg = {},
+    const double_list &window = {},
+    arma::uword n_sin = 32,
+    bool uplink = false,
+    bool normalize = true);
+```
+
+### Inputs:
+- **`model`** — `"TDL-A"` to `"TDL-E"`; D and E have a LOS path
+- **`n_tx`**, **`n_rx`** *(optional)* — Number of Tx (BS) and Rx (UT) ports, >= 1
+- **`center_freq`** *(optional)* — Carrier frequency in Hz, > 0, only stored in the channels; the TR models are meant
+  for 0.5 to 100 GHz (not checked) with a bandwidth of up to 2 GHz
+- **`n_drop`** *(optional)* — Number of independent realisations, >= 1
+- **`seed`** *(optional)* — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system
+  random device
+- **`ds_kf`** *(optional)* — `{ds, kf_dB}`: RMS delay spread in s, > 0, default 100 ns; K-factor in dB, the LOS power
+  over the sum of all fading powers (eq. 7.7.6-2), TDL-D and TDL-E only, default the model value (8.98 and 9.27 dB;
+  the 13.3 and 22 dB of the TR tables describe the first tap only); -Inf removes the LOS path (not with `normalize`
+  = false), Inf leaves only the LOS path; NaN or missing: default
+- **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; omitted =
+  one snapshot
+- **`max_doppler`** *(optional)* — Maximum Doppler shift f_D = v f_c / c in Hz of a UT moving at v, >= 0: the fading
+  paths have the classical spectrum within ±f_D, the LOS path the shift 0.7 f_D; 0 = static fading
+- **`doppler_shift`** *(optional)* — Doppler shift f_s in Hz of all paths, the LOS included, e.g. of a satellite or a
+  frequency offset; a negative value lowers the frequency
+- **`corr`** *(optional)* — Spatial correlation of the fading part; must be empty in this version
+- **`los_matrix`** *(optional)* — LOS coefficients of the port pairs, `[n_rx, n_tx]`, finite, TDL-D and TDL-E only;
+  a magnitude other than 1 changes the K-factor of that pair; omitted = all ones (rank 1)
+- **`tx_beam_deg`** *(optional)* — Tx beam (spatial filter of eq. 7.7-3): full widths `{azimuth, elevation}` in
+  degrees, > 0, one value for both; at least 360 and 180 degrees set no limit. Rows of the CDL model of the same
+  letter whose cluster direction is outside lose their power, edges included; omitted = isotropic
+- **`rx_beam_deg`** *(optional)* — Rx beam, as `tx_beam_deg`
+- **`beam_dir_deg`** *(optional)* — Beam directions `{AOD, AOA, EOD, EOA}` in degrees; per end both angles (AOD and
+  EOD, AOA and EOA) or neither, only for an end with a beam; NaN or missing: the direction of the strongest row
+- **`window`** *(optional)* — Delay window `{start, end}` in s, 0 <= start <= end: rows with a scaled delay outside
+  lose their power, both limits included; omitted = none
+- **`n_sin`** *(optional)* — Number of waves per fading process, >= 1
+- **`uplink`** *(optional)* — Return the uplink (Notes); all inputs, also `n_tx`, `n_rx` and `los_matrix`, still describe
+  the downlink
+- **`normalize`** *(optional)* — true: the path powers sum to 1, LOS included; false: the table powers after the
+  K-factor, also after the beams and the window
+
+### Returns:
+- One [channel](#channel) per realisation, `[n_drop]`, named `"TDL-A_0"`, `"TDL-A_1"`, …:
+  - `coeff` per snapshot `[n_rx, n_tx, n_path]` (uplink `[n_tx, n_rx, n_path]`) and `delay` `[1, 1, n_path]`
+  - `path_gain` `[n_path]`: the path powers of the scaled table
+  - `tx_pos`, `rx_pos` `[3, 1]` (zeros) and `center_freq`; no angles, polarisation or orientations
+
+### Example:
+```cpp
+// TDL-B, 300 ns, 2 x 2 ports, 10 realisations, f_D = 100 Hz over 100 ms
+auto chan = quadriga_lib::get_channels_tdl("TDL-B", 2, 2, 3.5e9, 10, 1, {300e-9}, {0.1, 1e-3}, 100.0);
+// TDL-D with K = 12 dB and a 60 x 30 degree Tx beam pointing at the strongest row
+auto c2 = quadriga_lib::get_channels_tdl("TDL-D", 1, 2, 3.5e9, 1, 1, {100e-9, 12.0}, {}, 0.0, 0.0, {}, {}, {60.0, 30.0});
+```
+
+### Notes:
+- **Fading** (7.7.2): with N = `n_sin` and the path power P, a fading path of a port pair is
+  `sqrt(P / N) · sum_k exp(j (2π f_D t cos(2π (k + u) / N) + φ_k))`, with u in [0, 1) and the phases φ_k
+  drawn anew for each path, port pair and realisation, so they are uncorrelated; averaged over realisations,
+  the autocorrelation is J0(2π f_D τ). The LOS path is `sqrt(P) · los_matrix · exp(j (2π 0.7 f_D t + φ))`, with one random phase φ per
+  realisation for all port pairs. Every coefficient is then multiplied by `exp(j 2π f_s t)`
+- **K-factor and beams**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last TDL-D delay is 416 µs.
+  Beams act after the K-factor and keep the delays, so K and the delay spread can change. With a low K, the strongest
+  row and so the default beam direction can be a fading one (TDL-D below about -4.4 dB, TDL-E below about -6.5 dB)
+- **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift)
+
+### See also:
+- [channel](#channel) (the returned objects)
+- [freq_response](#freq_response) (frequency response of the channels at given subcarriers)
+- [get_channels_cdl](#get_channels_cdl) (the CDL models with antenna arrays)
+- [channel_reverse](#channel_reverse) (the uplink)
 
 ---
 <a id="get_channels_tr38901"></a>

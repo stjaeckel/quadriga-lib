@@ -493,7 +493,7 @@ void quadriga_lib::channel_reverse(channel<dtype> &chan);
   `ratio` of [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel)), and the entries `fbs_pos` and `lbs_pos` swap; other entries stay
 
 ### See also:
-- [get_channels_tr38901](channel-generators.md#get_channels_tr38901), [get_channels_ieee_indoor](channel-generators.md#get_channels_ieee_indoor) and [get_channels_cdl](channel-generators.md#get_channels_cdl) (`uplink` reverses the generated channels)
+- [get_channels_tr38901](channel-generators.md#get_channels_tr38901), [get_channels_ieee_indoor](channel-generators.md#get_channels_ieee_indoor), [get_channels_cdl](channel-generators.md#get_channels_cdl) and [get_channels_tdl](channel-generators.md#get_channels_tdl) (`uplink` reverses the generated channels)
 - [qrt_file_read](#qrt_file_read) (`uplink` reverses the paths while reading)
 
 ---

@@ -501,6 +501,8 @@ struct qd_link_level_table
     arma::mat angles;    // Cluster angles {AOD, AOA, EOD, EOA} in [deg], elevation = 90 - zenith, [n_row, 4]
     arma::vec width;     // Cluster widths {c_ASD, c_ASA, c_ZSD, c_ZSA} in [deg], times s with scale_rays, [4]
     double xpr_dB = 0.0; // Cluster XPR in [dB]
+    bool los_model = false; // The model has a LOS row, also when kf_dB = -Inf or the window removed it
+    arma::uvec row;         // Row of the printed table, 0-based, [n_row]
 };
 
 // Table of a CDL or TDL model: K-factor (eq. 7.7.6-1), delay scaling to the exact RMS delay spread (incl. LOS), angle
