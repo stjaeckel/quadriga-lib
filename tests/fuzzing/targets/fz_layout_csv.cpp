@@ -5,7 +5,8 @@
 // Layout CSV files: layout_csv_read with the fuzz input as the Tx file, as the Rx file and as both, alone and together
 // with a valid file of the other side (so that the pairing, the shared antenna list and the band rules of two files are
 // reached), without and with a given frequency list. A layout that reads must be valid; it is written (compact and with
-// every cell) and read again, and all members that the files hold must be the same (angles within their 15 digits).
+// every cell) and read again, and the members that the files hold must come back within the digits of the files (see
+// the comparison for what it does not cover).
 // The antennas are not evaluated: arbitrary panel sizes would make single runs slow or exhaust the memory. Every node of a
 // layout that reads is also sampled with sample_track, with a fixed list of times and without times (offsets, sizes and the
 // row times of tracks of any shape), and UTs are dropped into the cells of its Tx side with drop_terminals (sites, sectors,
@@ -121,8 +122,15 @@ static void check(const std::string &fn_tx, const std::string &fn_rx, const arma
         {
             std::abort(); // A written layout must read
         }
-        if (!qd_layout_diff(L, M).empty())
-            std::abort(); // Everything the files hold must come back (angles within the digits of the file)
+        // Everything the files hold must come back within the digits of the files (docs_builder/content/formats/layout_csv.md,
+        // section Writing): values and angles within a relative 5e-9 (9 significant digits), here with a margin of 1e-6 of
+        // it for reading the number and converting degree to radian (a few 1e-16); positions and wrap vectors to 1 um and
+        // times to 1 ns: the rounding of 0.5 um (0.5 ns) plus up to half the resolution of the double that is read back,
+        // at most one step. The other members are compared exactly. Not covered: qd_layout_diff compares values below 1
+        // absolutely (within 5e-9), and antenna cells exactly, although the writer keeps 9 digits of their numbers (and
+        // descriptions that agree within 9 digits become one antenna, which changes i_antenna)
+        if (!qd_layout_diff(L, M, 5.0e-9 * (1.0 + 1.0e-6), 1.0e-6, 1.0e-9).empty())
+            std::abort();
     }
 }
 
