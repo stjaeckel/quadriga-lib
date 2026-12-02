@@ -5,44 +5,10 @@
 #include "quadriga_layout.hpp"
 
 #include <cmath>
-#include <any>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
-
-// The uplink of a downlink channel: the ends swapped, coefficients and delays transposed per path (reciprocal channel,
-// no conjugation, so that the Doppler shift stays that of the downlink), the Jones matrices transposed
-static void qd_uplink(quadriga_lib::channel<double> &c)
-{
-    const size_t u = c.name.find('_'); // "<bs>_<ut>"; the preset names have no '_'
-    if (u != std::string::npos)
-        c.name = c.name.substr(u + 1) + "_" + c.name.substr(0, u);
-    for (size_t i = 0; i < c.par_names.size(); ++i) // Entries with one value per end, [Tx, Rx]
-        if (c.par_names[i] == "b_med" || c.par_names[i] == "b_eff" || c.par_names[i] == "limit" || c.par_names[i] == "ratio")
-            if (auto *v = std::any_cast<arma::vec>(&c.par_data[i]); v != nullptr && v->n_elem == 2)
-                std::swap((*v)[0], (*v)[1]);
-    std::swap(c.tx_pos, c.rx_pos);
-    std::swap(c.tx_orientation, c.rx_orientation);
-    std::swap(c.fbs_pos, c.lbs_pos);
-    auto transpose_paths = [](auto &v) // Plain transpose (.st), also of the complex coefficients
-    {
-        for (auto &x : v)
-        {
-            std::decay_t<decltype(x)> t(x.n_cols, x.n_rows, x.n_slices, arma::fill::none);
-            for (arma::uword p = 0; p < x.n_slices; ++p)
-                t.slice(p) = x.slice(p).st();
-            x = std::move(t);
-        }
-    };
-    transpose_paths(c.coeff), transpose_paths(c.delay);
-    for (arma::mat &a : c.path_angles) // {AOD, EOD, AOA, EOA}
-        if (a.n_cols == 4)
-            a = arma::join_rows(a.cols(2, 3), a.cols(0, 1));
-    for (arma::mat &m : c.polmat) // Rows (V rx, V tx), (H rx, V tx), (V rx, H tx), (H rx, H tx), Re and Im each
-        if (m.n_rows == 8)
-            m = arma::join_cols(m.rows(0, 1), m.rows(4, 5), m.rows(2, 3), m.rows(6, 7));
-}
 
 /*!SECTION
 Channel generators
@@ -308,7 +274,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
                                                               false, link_gain, index);
     if (uplink)
         for (auto &c : out)
-            qd_uplink(c);
+            channel_reverse(c);
     if (gain_dB != nullptr)
         *gain_dB = std::move(g);
     if (layout_out != nullptr)

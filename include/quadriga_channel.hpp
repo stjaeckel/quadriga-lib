@@ -65,6 +65,10 @@ namespace quadriga_lib
     template <typename dtype>
     arma::Col<dtype> calc_channel_gain(const channel<dtype> &chan);
 
+    // Reverse the direction of a channel in place: Tx and Rx swapped, e.g. the uplink of a reciprocal downlink
+    template <typename dtype>
+    void channel_reverse(channel<dtype> &chan); // Valid channel, reversed in place
+
     // Join the "rays" channels of consecutive segments of one link by a cross-fade
     // - Segment k starts with the n_overlap[k] ramp snapshots, which are also the last ones of segment k - 1
     // - Level interpolated in dB, clusters exchanged one after another (par_data entries path_type, tap, cluster)

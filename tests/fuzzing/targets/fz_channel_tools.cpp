@@ -4,7 +4,9 @@
 
 // Channel coefficient tools on fuzzed coefficient and delay cubes (consistent or mismatched sizes): quantize_delays
 // (also with outputs that alias inputs), freq_response and freq_response_mf (single and vector forms), with the
-// available kernels; calc_eigenvalues on cubes of equal or different sizes, with any group size, on both sides
+// available kernels; calc_eigenvalues on cubes of equal or different sizes, with any group size, on both sides;
+// channel_reverse on a channel of these cubes with fuzzed interaction counts and per-end par_data entries: a valid
+// channel must not throw, and reversing it twice must give it back
 
 #include "fuzz_target.hpp"
 
@@ -46,6 +48,50 @@ static void run(fz::input &in)
         T exponent = in.ConsumeBool() ? T(1) : in.value<T>();
         int fix_taps = in.ConsumeIntegralInRange<int>(-1, 4);
         fz::clean([&] { quadriga_lib::quantize_delays(icf, idl, *q_cf, *q_dl, tap, max_taps, exponent, fix_taps); });
+    }
+
+    // channel_reverse: the interaction counts address interact_coord; is_valid must catch every mismatch
+    {
+        quadriga_lib::channel<T> c;
+        c.name = in.ConsumeBool() ? "BS1_UT1" : "a_b_c";
+        c.tx_pos = in.mat<T>(in.size(4), in.size(3)), c.rx_pos = in.mat<T>(3, in.size(3));
+        c.coeff = cf, c.delay = dl;
+        if (in.ConsumeBool())
+            for (const auto &x : cf)
+            {
+                const arma::uword n_path = consistent ? x.n_slices : in.size(9);
+                arma::Col<unsigned> n(n_path);
+                for (auto &v : n)
+                    v = (unsigned)in.size(4);
+                c.n_interact.push_back(n);
+                c.interact_coord.push_back(in.mat<T>(in.size(4), consistent ? arma::accu(n) : in.size(16)));
+                c.polmat.push_back(in.mat<T>(consistent ? 8 : in.size(9), n_path));
+                c.path_angles.push_back(in.mat<T>(n_path, consistent ? 4 : in.size(5)));
+                c.fbs_pos.push_back(in.mat<T>(3, n_path)), c.lbs_pos.push_back(in.mat<T>(3, n_path));
+            }
+        if (in.ConsumeBool())
+            c.par_names = {"b_med", "fbs_pos", "lbs_pos"},
+            c.par_data = {std::any(in.col<double>(in.size(3))), std::any(arma::fmat(3, 2, arma::fill::ones)), std::any(arma::fmat(3, 2, arma::fill::zeros))};
+        if (!c.is_valid().empty())
+            fz::clean([&] { quadriga_lib::channel_reverse(c); });
+        else // An exception here is a finding; the values only move, so twice gives the same bits (also NaN)
+        {
+            auto r = c;
+            quadriga_lib::channel_reverse(r), quadriga_lib::channel_reverse(r);
+            auto same_bits = [](const auto &a, const auto &b)
+            {
+                if (a.size() != b.size())
+                    return false;
+                for (size_t s = 0; s < a.size(); ++s)
+                    if (a[s].n_elem != b[s].n_elem || a[s].n_rows != b[s].n_rows ||
+                        (a[s].n_elem != 0 && std::memcmp(a[s].memptr(), b[s].memptr(), a[s].n_elem * sizeof(*a[s].memptr())) != 0))
+                        return false;
+                return true;
+            };
+            if (r.name != c.name || !same_bits(r.coeff, c.coeff) || !same_bits(r.delay, c.delay) || !same_bits(r.polmat, c.polmat) ||
+                !same_bits(r.path_angles, c.path_angles) || !same_bits(r.interact_coord, c.interact_coord) || !same_bits(r.fbs_pos, c.fbs_pos))
+                std::abort();
+        }
     }
 
     // Outputs: nullptr or an object, sometimes with a stale size

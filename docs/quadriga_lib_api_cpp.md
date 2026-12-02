@@ -38,7 +38,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 - Real-valued lists (C++): parameter tuples, frequency lists and values given once or per item are `quadriga_lib::double_list`, which takes a `vec`, a single value (`3.5e9`), a brace list, or a `std::vector` or Armadillo vector of any integer or floating-point type; the values are kept as they are, NaN and Inf included; functions that compute in float round them to float. Positions, orientations and small tables are `quadriga_lib::double_mat`, and with slices, such as `steer` of `generate_antenna`, `quadriga_lib::double_cube`. They take an Armadillo matrix or expression of any number type (`double_cube`: also a cube), a brace list (one row) or nested brace lists (rows of equal length, else they throw); a `vec` is a column, i.e. one value per row. A position or orientation of size `[3, n]` can also be one row `[1, 3]`, e.g. `{0, 0, 1.5}`. Float and double matrices are used without a copy where the function computes in that type.
 - Index arrays: `<thing>_ind`, indices into other data, e.g. `obj_ind`, `mtl_ind`, `sub_mesh_ind`, `hit_ind`. The per-item indices of a layout use the `i_` form instead: `layout.links.i_tx`, `i_rx` and `i_segment`, and `i_tx_node` and `i_site` of the layout functions.
 - Identifiers: `<thing>_id`, e.g. `channel_id`, `gpu_id`.
-- Flags: a `bool` is named for what `true` does, never negated, and one concept has one name, e.g. `wrapping`, `uplink` (`true` = reverse link, e.g. in `qrt_file_read` the origin is the receiver).
+- Flags: a `bool` is named for what `true` does, never negated, and one concept has one name, e.g. `wrapping`, `uplink` (`true` = reverse link, e.g. in `qrt_file_read` the origin is the receiver; `channel_reverse` reverses a channel).
 - Not given / all: an omitted optional input (C++ an empty container, or `nullptr` for an input passed by pointer, MATLAB / Octave `[]`, Python `None`), never a value inside an index or ID range. Special values kept: `seed = -1` (system random device), `set_id = -1` (shared set; MATLAB / Octave `0`, the 1-based form of -1), `qdant_write` `id = 0` (append with a new ID), and `0` = unlimited for count limits.
 - Non-finite inputs: NaN and Inf throw. Exceptions: a function for which a scan of its large data arrays would cost noticeable time may leave them unchecked and then states what non-finite values give; a scalar whose default depends on other inputs defaults to `NaN`, which selects that default; where the quantity is a setting for which <= 0 means "not set" (a size, an angle range, a frequency limit), values <= 0 select it too. A physical model parameter (a ratio, a distance, a spread) throws for values outside its range instead. Each such input documents the rule and the default, e.g. "NaN or <= 0: default 90°".
 - Modes: integer codes (e.g. `usage`, `pol`, `interaction_type`, `normalize_polmat`, `fix_taps`, `axis`) or strings, each documented by its function.
@@ -134,6 +134,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 | [calc_eigenvalues](#calc_eigenvalues) | Channel data and processing | Calculate the eigenvalues of the channel covariance for groups of subcarriers |
 | [calc_rician_k_factor](#calc_rician_k_factor) | Channel data and processing | Calculate the Rician K-factor of each CIR, the ratio of the LOS to the NLOS power |
 | [calc_xpr](#calc_xpr) | Channel data and processing | Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the circular polarization basis |
+| [channel_reverse](#channel_reverse) | Channel data and processing | Reverse the direction of a channel, with Tx and Rx swapped |
 | [crossfade_segments](#crossfade_segments) | Channel data and processing | Join the channels of consecutive segments of one link by a cross-fade |
 | [export_channel_obj](#export_channel_obj) | Channel data and processing | Export propagation paths to a Wavefront OBJ file for 3D visualization |
 | [freq_response](#freq_response) | Channel data and processing | Frequency response of a MIMO channel at the given subcarriers |
@@ -1814,6 +1815,44 @@ void quadriga_lib::calc_xpr(
 ### See also:
 - [calc_rician_k_factor](#calc_rician_k_factor) (LOS and NLOS power with the same LOS window)
 - [get_channels_spherical](#get_channels_spherical) (polarization transfer matrices of the paths)
+
+---
+<a id="channel_reverse"></a>
+## channel_reverse
+Reverse the direction of a channel, with Tx and Rx swapped
+
+Also in: [MATLAB](quadriga_lib_api_mex.md#channel_reverse) · [Python](quadriga_lib_api_python.md#channel.reverse)
+
+- For reciprocal channels, e.g. the uplink of a TDD system from its downlink with the same paths; for FDD, the uplink
+  frequency is generated separately and then reversed
+- The coefficients and delays of each path are transposed without conjugation, so the Doppler shift is the same in
+  both directions. Antenna patterns are not part of the channel: the Tx array of the reversed channel is the Rx array
+  of the given one
+- Applying the function twice gives the original channel
+
+### Declaration:
+```cpp
+void quadriga_lib::channel_reverse(channel<dtype> &chan);
+```
+
+### Input:
+- **`chan`** — Channel, valid (see [channel](#channel)), reversed in place; unchanged when it is not valid
+
+### Notes:
+- **Swapped**: `tx_pos` and `rx_pos`, `tx_orientation` and `rx_orientation`, `fbs_pos` and `lbs_pos`; the
+  departure and arrival columns of `path_angles`, to {AOA, EOA, AOD, EOD}; the cross-polarisation entries of
+  `polmat` (the transpose of each Jones matrix); `coeff` and `delay` become `[n_tx, n_rx, n_path]`, delays
+  `[1, 1, n_path]` stay
+- **Reversed**: the interaction points of each path in `interact_coord`; `n_interact` stays
+- **Unchanged**: `path_gain`, `path_length`, `center_freq`, `initial_position`
+- **`name`**: a name with exactly one `_` is read as `<tx>_<rx>`, as [get_channels_layout](#get_channels_layout) names its channels,
+  and its parts swap; other names stay
+- **`par_data`**: the entries with one value per end, `[Tx, Rx]`, swap their values (`b_med`, `b_eff`, `limit`,
+  `ratio` of [gbsm_single_link_channel](#gbsm_single_link_channel)), and the entries `fbs_pos` and `lbs_pos` swap; other entries stay
+
+### See also:
+- [get_channels_tr38901](#get_channels_tr38901) and [get_channels_ieee_indoor](#get_channels_ieee_indoor) (`uplink` reverses the generated channels)
+- [qrt_file_read](#qrt_file_read) (`uplink` reverses the paths while reading)
 
 ---
 <a id="crossfade_segments"></a>

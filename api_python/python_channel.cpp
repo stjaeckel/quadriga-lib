@@ -11,6 +11,7 @@ namespace py = pybind11;
 #include "qpy_export_channel_obj.cpp"
 #include "qpy_channel_statistics.cpp"
 #include "qpy_crossfade_segments.cpp"
+#include "qpy_channel_reverse.cpp"
 #include "qpy_hdf5.cpp"
 #include "qpy_get_channels.cpp"
 #include "qpy_qrt_file.cpp"
@@ -43,6 +44,12 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("n_overlap") = py::none(),
           py::arg("output") = "taps",
           py::arg("par") = py::none(),
+          py::arg("stack") = false,
+          py::arg("strict") = py::none());
+
+    m.def("reverse", &channel_reverse,
+          py::arg("chan").none(false),
+          py::kw_only(),
           py::arg("stack") = false,
           py::arg("strict") = py::none());
 

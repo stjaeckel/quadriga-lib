@@ -43,6 +43,7 @@ lang: en-US
 | [calc_eigenvalues](#calc_eigenvalues) | Channel data and processing | Calculate the eigenvalues of the channel covariance for groups of subcarriers |
 | [calc_rician_k_factor](#calc_rician_k_factor) | Channel data and processing | Calculate the Rician K-factor of each CIR, the ratio of the LOS to the NLOS power |
 | [calc_xpr](#calc_xpr) | Channel data and processing | Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the circular polarization basis |
+| [channel_reverse](#channel_reverse) | Channel data and processing | Reverse the direction of a channel, with Tx and Rx swapped |
 | [crossfade_segments](#crossfade_segments) | Channel data and processing | Join the channels of consecutive segments of one link by a cross-fade |
 | [export_channel_obj](#export_channel_obj) | Channel data and processing | Export propagation paths to a Wavefront OBJ file for 3D visualization |
 | [freq_response](#freq_response) | Channel data and processing | Frequency response of a MIMO channel at the given subcarriers |
@@ -1269,6 +1270,46 @@ Also in: [C++](quadriga_lib_api_cpp.md#calc_xpr) · [Python](quadriga_lib_api_py
 ### See also:
 - [calc_rician_k_factor](#calc_rician_k_factor) (LOS and NLOS power with the same LOS window)
 - [get_channels_spherical](#get_channels_spherical) (polarization transfer matrices of the paths)
+
+---
+<a id="channel_reverse"></a>
+## channel_reverse
+Reverse the direction of a channel, with Tx and Rx swapped
+
+Also in: [C++](quadriga_lib_api_cpp.md#channel_reverse) · [Python](quadriga_lib_api_python.md#channel.reverse)
+
+- For reciprocal channels, e.g. the uplink of a TDD system from its downlink with the same paths; for FDD, the uplink
+  frequency is generated separately and then reversed
+- The coefficients and delays of each path are transposed without conjugation, so the Doppler shift is the same in
+  both directions. Antenna patterns are not part of the channel: the Tx array of the reversed channel is the Rx array
+  of the given one
+- Applying the function twice gives the original channel
+
+### Usage:
+```matlab
+chan_out = quadriga_lib.channel_reverse( chan );
+```
+
+### Input:
+- **`chan`** — Channels, valid, struct array, fields in [hdf5_read_channel](#hdf5_read_channel)
+
+### Output:
+- **`chan_out`** — The reversed channels, struct array of the size of `chan`
+
+### Notes:
+- **Swapped**: `tx_pos` and `rx_pos`, `tx_orientation` and `rx_orientation`, `fbs_pos` and `lbs_pos`; the
+  departure and arrival columns of `path_angles`, to {AOA, EOA, AOD, EOD}; the cross-polarisation entries of
+  `polmat` (the transpose of each Jones matrix); `coeff` and `delay` become `[n_tx, n_rx, n_path, n_snap]`, delays
+  `[1, 1, n_path, n_snap]` stay
+- **Reversed**: the interaction points of each path in `interact_coord`; `n_interact` stays
+- **Unchanged**: `path_gain`, `path_length`, `center_freq`, `initial_position`
+- **`name`**: a name with exactly one `_` is read as `<tx>_<rx>`, as [get_channels_layout](#get_channels_layout) names its channels,
+  and its parts swap; other names stay
+- The unstructured data `par` of [hdf5_read_channel](#hdf5_read_channel) is not part of the struct and is not swapped
+
+### See also:
+- [get_channels_tr38901](#get_channels_tr38901) and [get_channels_ieee_indoor](#get_channels_ieee_indoor) (`uplink` reverses the generated channels)
+- [qrt_file_read](#qrt_file_read) (`uplink` reverses the paths while reading)
 
 ---
 <a id="crossfade_segments"></a>

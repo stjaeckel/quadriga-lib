@@ -617,19 +617,9 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
             p[2] = Rz;
         }
 
-        if (uplink)
-        {
-            chan_user.tx_pos = std::move(chan_user.rx_pos);
-            chan_user.rx_pos = arma::vec({Tx, Ty, Tz});
-            chan_user.rx_orientation = arma::vec({Tb, Tt, Th});
-            chan_user.tx_orientation = arma::vec({Rb, Rt, Rh});
-        }
-        else
-        {
-            chan_user.tx_pos = arma::vec({Tx, Ty, Tz});
-            chan_user.tx_orientation = arma::vec({Tb, Tt, Th});
-            chan_user.rx_orientation = arma::vec({Rb, Rt, Rh});
-        }
+        chan_user.tx_pos = arma::vec({Tx, Ty, Tz});
+        chan_user.tx_orientation = arma::vec({Tb, Tt, Th});
+        chan_user.rx_orientation = arma::vec({Rb, Rt, Rh});
 
         chan_user.coeff.resize(n_snap);
         chan_user.delay.resize(n_snap);
@@ -637,16 +627,8 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
 
         for (arma::uword i_snap = 0; i_snap < n_snap; ++i_snap)
         {
-            if (uplink)
-            {
-                chan_user.coeff[i_snap].set_size(n_tx, n_rx, n_path_out);
-                chan_user.delay[i_snap].set_size(n_tx, n_rx, n_path_out);
-            }
-            else
-            {
-                chan_user.coeff[i_snap].set_size(n_rx, n_tx, n_path_out);
-                chan_user.delay[i_snap].set_size(n_rx, n_tx, n_path_out);
-            }
+            chan_user.coeff[i_snap].set_size(n_rx, n_tx, n_path_out);
+            chan_user.delay[i_snap].set_size(n_rx, n_tx, n_path_out);
         }
 
         // Extract delays (all sub-paths and all snapshots share same delay)
@@ -655,15 +637,6 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
             for (arma::uword i_path = 0; i_path < n_path_out; ++i_path)
                 std::memcpy(coeff_delay.slice_memptr(i_path), coeff_delay.slice_memptr(i_path * n_subpath), n_rx * n_tx * sizeof(double));
             coeff_delay.resize(n_rx, n_tx, n_path_out);
-        }
-
-        // Downlink to Uplink conversion
-        if (uplink)
-        {
-            arma::cube tmp = std::move(coeff_delay);
-            coeff_delay = arma::cube(n_tx, n_rx, n_path_out, arma::fill::none);
-            for (arma::uword i_path = 0; i_path < n_path_out; ++i_path)
-                coeff_delay.slice(i_path) = tmp.slice(i_path).t();
         }
 
         // Process actual coefficients
@@ -713,13 +686,7 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
                         // Apply amplitude correction to all coefficients
                         cf_sub_sum *= p_amplitude_scale[i_path];
 
-                        if (uplink) // Transpose (reciprocal channel), no conjugation: same Doppler shift as the downlink
-                        {
-                            arma::uword i_trans = (i_link / n_rx) + (i_link % n_rx) * n_tx;
-                            p_cf[i_path * n_rx * n_tx + i_trans] = cf_sub_sum;
-                        }
-                        else
-                            p_cf[i_path * n_rx * n_tx + i_link] = cf_sub_sum;
+                        p_cf[i_path * n_rx * n_tx + i_link] = cf_sub_sum;
                     }
 
                 // write results into pre-sized vectors at this snapshot index
@@ -736,7 +703,12 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
             }
         }
 
-        result.push_back(chan_user);
+        if (uplink) // The reciprocal channel; the name is not of the form <tx>_<rx>
+        {
+            quadriga_lib::channel_reverse(chan_user);
+            chan_user.name = "user_" + std::to_string(i_user);
+        }
+        result.push_back(std::move(chan_user));
     }
 
     return result;

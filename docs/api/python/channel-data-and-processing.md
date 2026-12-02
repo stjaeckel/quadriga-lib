@@ -9,6 +9,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/python_api.html#sec-cha
 | [calc_eigenvalues](#calc_eigenvalues) | Calculate the eigenvalues of the channel covariance for groups of subcarriers |
 | [calc_rician_k_factor](#calc_rician_k_factor) | Calculate the Rician K-factor of each CIR, the ratio of the LOS to the NLOS power |
 | [calc_xpr](#calc_xpr) | Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the circular polarization basis |
+| [channel.reverse](#channel.reverse) | Reverse the direction of a channel, with Tx and Rx swapped |
 | [crossfade_segments](#crossfade_segments) | Join the channels of consecutive segments of one link by a cross-fade |
 | [export_channel_obj](#export_channel_obj) | Export propagation paths to a Wavefront OBJ file for 3D visualization |
 | [freq_response](#freq_response) | Frequency response of a MIMO channel at the given subcarriers |
@@ -342,6 +343,49 @@ xpr, pg = quadriga_lib.channel.calc_xpr( powers, polmat, path_length, tx_pos, rx
 ### See also:
 - [calc_rician_k_factor](#calc_rician_k_factor) (LOS and NLOS power with the same LOS window)
 - [channel.spherical](channel-generators.md#channel.spherical) (polarization transfer matrices of the paths)
+
+---
+<a id="channel.reverse"></a>
+## channel.reverse
+Reverse the direction of a channel, with Tx and Rx swapped
+
+Also in: [C++](../cpp/channel-data-and-processing.md#channel_reverse) · [MATLAB](../mex/channel-data-and-processing.md#channel_reverse)
+
+- For reciprocal channels, e.g. the uplink of a TDD system from its downlink with the same paths; for FDD, the uplink
+  frequency is generated separately and then reversed
+- The coefficients and delays of each path are transposed without conjugation, so the Doppler shift is the same in
+  both directions. Antenna patterns are not part of the channel: the Tx array of the reversed channel is the Rx array
+  of the given one
+- Applying the function twice gives the original channel
+
+### Usage:
+```python
+chan_out = quadriga_lib.channel.reverse( chan, *, stack, strict )
+```
+
+### Inputs:
+- **`chan`** — Channel dict or list of channel dicts, valid, keys in [hdf5_read_channel](#hdf5_read_channel)
+- **`stack`** — Snapshot layout of the output as in [hdf5_read_channel](#hdf5_read_channel); default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `chan`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
+
+### Outputs:
+- **`chan_out`** — The reversed channels, a dict for a dict, a list for a list
+
+### Notes:
+- **Swapped**: `tx_pos` and `rx_pos`, `tx_orientation` and `rx_orientation`, `fbs_pos` and `lbs_pos`; the
+  departure and arrival columns of `path_angles`, to {AOA, EOA, AOD, EOD}; the cross-polarisation entries of
+  `polmat` (the transpose of each Jones matrix); `coeff` and `delay` become `(n_tx, n_rx, n_path)`, delays
+  `(1, 1, n_path)` stay
+- **Reversed**: the interaction points of each path in `interact_coord`; `n_interact` stays
+- **Unchanged**: `path_gain`, `path_length`, `center_freq`, `initial_position`
+- **`name`**: a name with exactly one `_` is read as `<tx>_<rx>`, as [get_channels_layout](network-layouts-and-mobility.md#get_channels_layout) names its channels,
+  and its parts swap; other names stay
+- The unstructured data `par` of [hdf5_read_channel](#hdf5_read_channel) is not part of the dict and is not swapped
+
+### See also:
+- [channel.tr38901](channel-generators.md#channel.tr38901) and [channel.ieee_indoor](channel-generators.md#channel.ieee_indoor) (`uplink` reverses the generated channels)
+- [qrt_file_read](#qrt_file_read) (`uplink` reverses the paths while reading)
 
 ---
 <a id="crossfade_segments"></a>
