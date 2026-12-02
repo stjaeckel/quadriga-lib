@@ -12,7 +12,7 @@ SECTION!*/
 
 /*!MD
 # CALC_ANGULAR_SPREAD
-Calculate the azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths
+Calculate the azimuth and elevation angular spreads of the paths of each CIR
 
 - For one angle $\phi_l$, with the path powers $p_l$ normalized to sum 1 over the paths of a CIR and all deviations
   wrapped to $\pm\pi$, `definition` selects the spread:
@@ -37,7 +37,7 @@ Calculate the azimuth and elevation angular spreads of each CIR, optionally arou
 ## Usage:
 ```
 [ azimuth_spread, elevation_spread, orientation, phi, theta ] = quadriga_lib.calc_angular_spread( ...
-    az, el, powers, wrapping, calc_bank_angle, quantize_deg, definition );
+    az, el, powers, definition, wrapping, calc_bank_angle, quantize_deg );
 ```
 
 ## Inputs:
@@ -45,11 +45,12 @@ Calculate the azimuth and elevation angular spreads of each CIR, optionally arou
 - **`el`** — Path elevations in rad; `[n_path, n_cir]`
 - **`powers`** — Path powers, linear, with a positive sum per CIR; zero-power entries pad CIRs with fewer paths;
   `[n_path, n_cir]`
+- **`definition`** — Definition of the two spreads: `'rms'`, `'25.996'` or `'38.901'`; default: `'rms'` (also for `''`
+  and `[]`)
 - **`wrapping`** — Rotate the paths to the equator before computing the spreads; default: false
 - **`calc_bank_angle`** — Rotate them also about the mean direction, for the largest azimuth
   spread; only with `wrapping`; default: false
 - **`quantize_deg`** — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3; default: 0
-- **`definition`** — Definition of the two spreads: `'rms'`, `'25.996'` or `'38.901'`; default: `'rms'`
 
 ## Outputs:
 - **`azimuth_spread`** — Azimuth spread in rad; `[n_cir, 1]`
@@ -77,10 +78,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::vector<arma::vec> el = qd_mex_matlab2vector_Col<double>(prhs[1], 1, "el");
     const std::vector<arma::vec> powers = qd_mex_matlab2vector_Col<double>(prhs[2], 1, "powers");
 
-    const bool wrapping = (nrhs < 4) ? false : qd_mex_get_scalar<bool>(prhs[3], "wrapping", false);
-    const bool calc_bank_angle = (nrhs < 5) ? false : qd_mex_get_scalar<bool>(prhs[4], "calc_bank_angle", false);
-    const double quantize_deg = (nrhs < 6) ? 0.0 : qd_mex_get_scalar<double>(prhs[5], "quantize_deg", 0.0);
-    const std::string definition = (nrhs < 7) ? std::string("rms") : qd_mex_get_string(prhs[6], "rms", "definition");
+    const std::string definition = (nrhs < 4) ? std::string("rms") : qd_mex_get_string(prhs[3], "rms", "definition");
+    const bool wrapping = (nrhs < 5) ? false : qd_mex_get_scalar<bool>(prhs[4], "wrapping", false);
+    const bool calc_bank_angle = (nrhs < 6) ? false : qd_mex_get_scalar<bool>(prhs[5], "calc_bank_angle", false);
+    const double quantize_deg = (nrhs < 7) ? 0.0 : qd_mex_get_scalar<double>(prhs[6], "quantize_deg", 0.0);
 
     arma::vec azimuth_spread, elevation_spread;
     arma::mat orientation;
@@ -92,8 +93,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     std::vector<arma::vec> *p_theta = (nlhs > 4) ? &theta : nullptr;
 
     CALL_QD(quadriga_lib::calc_angular_spread<double>(
-        az, el, powers, &azimuth_spread, p_es, p_orient, p_phi, p_theta,
-        wrapping, calc_bank_angle, quantize_deg, definition));
+        az, el, powers, definition, &azimuth_spread, p_es, p_orient, p_phi, p_theta,
+        wrapping, calc_bank_angle, quantize_deg));
 
     plhs[0] = qd_mex_copy2matlab(&azimuth_spread);
     if (nlhs > 1)

@@ -214,7 +214,10 @@ class test_case(unittest.TestCase):
         a_s, _, _, _, _ = quadriga_lib.channel.calc_angular_spread(az, el, pw)
         npt.assert_allclose(a_s, [expected["rms"]], atol=1e-10, rtol=0)
 
-        for definition in ["", "circular"]:
+        a_s, _, _, _, _ = quadriga_lib.channel.calc_angular_spread(az, el, pw, definition="")  # Empty: the default
+        npt.assert_allclose(a_s, [expected["rms"]], atol=1e-10, rtol=0)
+
+        for definition in ["circular", "RMS"]:
             with self.assertRaises(ValueError) as ctx:
                 quadriga_lib.channel.calc_angular_spread(az, el, pw, definition=definition)
             self.assertIn("'definition'", str(ctx.exception))

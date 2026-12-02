@@ -10,7 +10,7 @@ SECTION!*/
 
 /*!MD
 # calc_angular_spread
-Calculate the azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths
+Calculate the azimuth and elevation angular spreads of the paths of each CIR
 
 - For one angle $\phi_l$, with the path powers $p_l$ normalized to sum 1 over the paths of a CIR and all deviations
   wrapped to $\pm\pi$, `definition` selects the spread:
@@ -35,19 +35,19 @@ Calculate the azimuth and elevation angular spreads of each CIR, optionally arou
 ## Usage:
 ```
 azimuth_spread, elevation_spread, orientation, phi, theta = quadriga_lib.channel.calc_angular_spread( \
-    az, el, powers, *, wrapping, calc_bank_angle, quantize_deg, definition )
+    az, el, powers, *, definition, wrapping, calc_bank_angle, quantize_deg )
 ```
 
 ## Inputs:
-- **`az`** — Path azimuths in rad; list of `n_cir` arrays `(n_path,)`, at least one CIR and one path per CIR; `n_path`
-  may differ between the CIRs
-- **`el`** — Path elevations in rad; list of `n_cir` arrays `(n_path,)`
-- **`powers`** — Path powers, linear, with a positive sum per CIR; list of `n_cir` arrays `(n_path,)`
+- **`az`** — Path azimuths in rad: list of arrays, one per CIR, each with one value per path; at least one CIR and one
+  path per CIR; the number of paths may differ between the CIRs
+- **`el`** — Path elevations in rad; like `az`
+- **`powers`** — Path powers, linear, with a positive sum per CIR; like `az`
+- **`definition`** — Definition of the two spreads: `"rms"`, `"25.996"` or `"38.901"`; default: `"rms"` (also for `""`)
 - **`wrapping`** — Rotate the paths to the equator before computing the spreads; default: `False`
 - **`calc_bank_angle`** — Rotate them also about the mean direction, for the largest azimuth
   spread; only with `wrapping`; default: `False`
 - **`quantize_deg`** — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3; default: 0.0
-- **`definition`** — Definition of the two spreads: `"rms"`, `"25.996"` or `"38.901"`; default: `"rms"`
 
 ## Outputs:
 - **`azimuth_spread`** — Azimuth spread in rad; `(n_cir,)`
@@ -55,9 +55,8 @@ azimuth_spread, elevation_spread, orientation, phi, theta = quadriga_lib.channel
 - **`orientation`** — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
   direction (a positive tilt points down), zero without `wrapping`; `(3, n_cir)`
 - **`phi`** — Path azimuths in rad in the frame of that antenna (as [[interpolate_pattern]]
-  returns them), the input `az` without `wrapping`; list of `n_cir` arrays `(n_path,)`
-- **`theta`** — Path elevations in rad in that frame, the input `el` without `wrapping`;
-  list of `n_cir` arrays `(n_path,)`
+  returns them), the input `az` without `wrapping`; list of arrays, one per CIR, like `az`
+- **`theta`** — Path elevations in rad in that frame, the input `el` without `wrapping`; like `phi`
 
 ## See also:
 - [[calc_delay_spread]] (delay spread of the same paths)
@@ -67,10 +66,10 @@ MD!*/
 py::tuple calc_angular_spread(py::list az,
                               py::list el,
                               py::list powers,
+                              const std::string &definition,
                               py::handle wrapping,
                               py::handle calc_bank_angle,
-                              double quantize_deg,
-                              const std::string &definition)
+                              double quantize_deg)
 {
     const bool wrapping_b = qd_python_flag(wrapping, false, "wrapping");
     const bool calc_bank_angle_b = qd_python_flag(calc_bank_angle, false, "calc_bank_angle");
@@ -83,9 +82,9 @@ py::tuple calc_angular_spread(py::list az,
     arma::mat orientation;
     std::vector<arma::vec> phi, theta;
 
-    quadriga_lib::calc_angular_spread<double>(az_a, el_a, powers_a,
+    quadriga_lib::calc_angular_spread<double>(az_a, el_a, powers_a, definition,
                                               &azimuth_spread, &elevation_spread, &orientation,
-                                              &phi, &theta, wrapping_b, calc_bank_angle_b, quantize_deg, definition);
+                                              &phi, &theta, wrapping_b, calc_bank_angle_b, quantize_deg);
 
     auto azimuth_spread_py = qd_python_copy2numpy(&azimuth_spread);
     auto elevation_spread_py = qd_python_copy2numpy(&elevation_spread);

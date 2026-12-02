@@ -5,7 +5,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/cpp_api.html#sec-channe
 | Function | Summary |
 | --- | --- |
 | [channel](#channel) | MIMO channel between a transmit and a receive array: coefficients, delays and path data per snapshot, and metadata |
-| [calc_angular_spread](#calc_angular_spread) | Calculate the azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths |
+| [calc_angular_spread](#calc_angular_spread) | Calculate the azimuth and elevation angular spreads of the paths of each CIR |
 | [calc_channel_gain](#calc_channel_gain) | Calculate the channel gain of each snapshot, the power summed over all paths and antenna pairs |
 | [calc_delay_spread](#calc_delay_spread) | Calculate the RMS delay spread of each CIR from its path delays and powers |
 | [calc_eigenvalues](#calc_eigenvalues) | Calculate the eigenvalues of the channel covariance for groups of subcarriers |
@@ -149,7 +149,7 @@ Computations and file I/O on a channel are free functions in this section, e.g. 
 ---
 <a id="calc_angular_spread"></a>
 ## calc_angular_spread
-Calculate the azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths
+Calculate the azimuth and elevation angular spreads of the paths of each CIR
 
 Also in: [MATLAB](../mex/channel-data-and-processing.md#calc_angular_spread) · [Python](../python/channel-data-and-processing.md#calc_angular_spread)
 
@@ -179,6 +179,7 @@ void quadriga_lib::calc_angular_spread(
     const std::vector<arma::Col<dtype>> &az,
     const std::vector<arma::Col<dtype>> &el,
     const std::vector<arma::Col<dtype>> &powers,
+    const std::string &definition = "rms",
     arma::Col<dtype> *azimuth_spread = nullptr,
     arma::Col<dtype> *elevation_spread = nullptr,
     arma::Mat<dtype> *orientation = nullptr,
@@ -186,20 +187,19 @@ void quadriga_lib::calc_angular_spread(
     std::vector<arma::Col<dtype>> *theta = nullptr,
     bool wrapping = false,
     bool calc_bank_angle = false,
-    double quantize_deg = 0.0,
-    const std::string &definition = "rms");
+    double quantize_deg = 0.0);
 ```
 
 ### Inputs:
-- **`az`** — Path azimuths in rad; `[n_cir]` vectors `[n_path]`, at least one CIR and one path per CIR; `n_path` may
-  differ between the CIRs
-- **`el`** — Path elevations in rad; `[n_cir]` vectors `[n_path]`
-- **`powers`** — Path powers, linear, with a positive sum per CIR; `[n_cir]` vectors `[n_path]`
+- **`az`** — Path azimuths in rad: one vector per CIR, each with one value per path; at least one CIR and one path per
+  CIR; the number of paths may differ between the CIRs
+- **`el`** — Path elevations in rad; like `az`
+- **`powers`** — Path powers, linear, with a positive sum per CIR; like `az`
+- **`definition`** *(optional)* — Definition of the two spreads: `"rms"`, `"25.996"` or `"38.901"`; default `"rms"` (also for `""`)
 - **`wrapping`** *(optional)* — Rotate the paths to the equator before computing the spreads
 - **`calc_bank_angle`** *(optional)* — Rotate them also about the mean direction, for the largest azimuth
   spread; only with `wrapping`
 - **`quantize_deg`** *(optional)* — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3
-- **`definition`** *(optional)* — Definition of the two spreads: `"rms"`, `"25.996"` or `"38.901"`
 
 ### Outputs:
 - **`azimuth_spread`** *(optional)* — Azimuth spread in rad; `[n_cir]`
@@ -207,9 +207,8 @@ void quadriga_lib::calc_angular_spread(
 - **`orientation`** *(optional)* — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
   direction (a positive tilt points down), zero without `wrapping`; `[3, n_cir]`
 - **`phi`** *(optional)* — Path azimuths in rad in the frame of that antenna (as [interpolate_pattern](antennas-transducers-and-patterns.md#interpolate_pattern)
-  returns them), the input `az` without `wrapping`; `[n_cir]` vectors `[n_path]`
-- **`theta`** *(optional)* — Path elevations in rad in that frame, the input `el` without `wrapping`;
-  `[n_cir]` vectors `[n_path]`
+  returns them), the input `az` without `wrapping`; one vector per CIR, like `az`
+- **`theta`** *(optional)* — Path elevations in rad in that frame, the input `el` without `wrapping`; like `phi`
 
 ### See also:
 - [calc_delay_spread](#calc_delay_spread) (delay spread of the same paths)

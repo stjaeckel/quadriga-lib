@@ -46,18 +46,18 @@ namespace quadriga_lib
     //   "38.901" = TR 38.901 Annex A.1 (eq. A-1); the rotation does not depend on the definition
     template <typename dtype>
     void calc_angular_spread(
-        const std::vector<arma::Col<dtype>> &az,        // Azimuth angles in [rad], Vector (n_cir) of vectors of length [n_path]
-        const std::vector<arma::Col<dtype>> &el,        // Elevation angles in [rad], Vector (n_cir) of vectors of length [n_path]
-        const std::vector<arma::Col<dtype>> &powers,    // Path powers in [W], Vector (n_cir) of vectors of length [n_path]
+        const std::vector<arma::Col<dtype>> &az,        // Path azimuths in [rad], one vector per CIR, one value per path
+        const std::vector<arma::Col<dtype>> &el,        // Path elevations in [rad], like az
+        const std::vector<arma::Col<dtype>> &powers,    // Path powers in [W], like az
+        const std::string &definition = "rms",          // Definition of the two spreads: "rms" (also ""), "25.996", "38.901"
         arma::Col<dtype> *azimuth_spread = nullptr,     // Azimuth angular spread in [rad], Length [n_cir]
         arma::Col<dtype> *elevation_spread = nullptr,   // Elevation angular spread in [rad], Length [n_cir]
         arma::Mat<dtype> *orientation = nullptr,        // Mean-angle orientation [bank;tilt;heading] in [rad], Size [3, n_cir]
-        std::vector<arma::Col<dtype>> *phi = nullptr,   // Rotated azimuth angles in [rad], Vector (n_cir) of vectors of length [n_path]
-        std::vector<arma::Col<dtype>> *theta = nullptr, // Rotated elevation angles in [rad], Vector (n_cir) of vectors of length [n_path]
+        std::vector<arma::Col<dtype>> *phi = nullptr,   // Rotated azimuth angles in [rad], like az
+        std::vector<arma::Col<dtype>> *theta = nullptr, // Rotated elevation angles in [rad], like az
         bool wrapping = false,                          // Rotate the mean direction to the equator before the spread calculation
         bool calc_bank_angle = false,                   // Compute optimal bank angle analytically (only for wrapping = true)
-        double quantize_deg = 0.0,                      // Angular quantization step in [deg], 0 = disabled
-        const std::string &definition = "rms");         // Definition of the two spreads: "rms", "25.996", "38.901"
+        double quantize_deg = 0.0);                     // Angular quantization step in [deg], 0 = disabled
 
     // Calculate the Rician K-Factor
     // - KF = ratio of signal power in the dominant line-of-sight (LOS) path to the power in the scattered (non-line-of-sight, or NLOS) paths

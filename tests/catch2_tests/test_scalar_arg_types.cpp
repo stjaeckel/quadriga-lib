@@ -71,7 +71,7 @@ static void calls_with_literals()
 
     // quadriga_tools.hpp
     col = quadriga_lib::calc_delay_spread(vcol, vcol, 100, 0);
-    quadriga_lib::calc_angular_spread(vcol, vcol, vcol, &col, &col, &m, &vcol, &vcol, false, false, 1);
+    quadriga_lib::calc_angular_spread(vcol, vcol, vcol, "rms", &col, &col, &m, &vcol, &vcol, false, false, 1);
     quadriga_lib::calc_rician_k_factor(vcol, vcol, m, m, &col, &col, 0.01);
     quadriga_lib::calc_xpr(vcol, vm, vcol, m, m, &m2, &col, false, 0.01);
     quadriga_lib::calc_diffraction_gain(m, m, m, ui, prop, 3.5e9);

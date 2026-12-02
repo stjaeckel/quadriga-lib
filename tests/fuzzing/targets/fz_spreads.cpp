@@ -107,9 +107,9 @@ static void run(fz::input &in)
                                            ? in.ConsumeRandomLengthString(8)
                                            : in.PickValueInArray<std::string>({"rms", "25.996", "38.901"});
         fz::clean([&]
-                  { quadriga_lib::calc_angular_spread<T>(az, el, powers, (mask & 1) ? &as : nullptr, (mask & 2) ? &es : nullptr,
+                  { quadriga_lib::calc_angular_spread<T>(az, el, powers, definition, (mask & 1) ? &as : nullptr, (mask & 2) ? &es : nullptr,
                                                                  (mask & 4) ? &orientation : nullptr, (mask & 8) ? &phi : nullptr,
-                                                                 (mask & 16) ? &theta : nullptr, wrapping, calc_bank_angle, quantize_deg, definition); });
+                                                                 (mask & 16) ? &theta : nullptr, wrapping, calc_bank_angle, quantize_deg); });
     }
 
     // Rician K-factor and cross-polarization ratio

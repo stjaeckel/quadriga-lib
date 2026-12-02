@@ -4,7 +4,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/mex_api.html#sec-channe
 
 | Function | Summary |
 | --- | --- |
-| [calc_angular_spread](#calc_angular_spread) | Calculate the azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths |
+| [calc_angular_spread](#calc_angular_spread) | Calculate the azimuth and elevation angular spreads of the paths of each CIR |
 | [calc_delay_spread](#calc_delay_spread) | Calculate the RMS delay spread of each CIR from its path delays and powers |
 | [calc_eigenvalues](#calc_eigenvalues) | Calculate the eigenvalues of the channel covariance for groups of subcarriers |
 | [calc_rician_k_factor](#calc_rician_k_factor) | Calculate the Rician K-factor of each CIR, the ratio of the LOS to the NLOS power |
@@ -100,7 +100,7 @@ slot indices of the HDF5 files and the CIR and origin indices of the QRT files.
 ---
 <a id="calc_angular_spread"></a>
 ## calc_angular_spread
-Calculate the azimuth and elevation angular spreads of each CIR, optionally around the mean direction of its paths
+Calculate the azimuth and elevation angular spreads of the paths of each CIR
 
 Also in: [C++](../cpp/channel-data-and-processing.md#calc_angular_spread) · [Python](../python/channel-data-and-processing.md#calc_angular_spread)
 
@@ -127,7 +127,7 @@ Also in: [C++](../cpp/channel-data-and-processing.md#calc_angular_spread) · [Py
 ### Usage:
 ```matlab
 [ azimuth_spread, elevation_spread, orientation, phi, theta ] = quadriga_lib.calc_angular_spread( ...
-    az, el, powers, wrapping, calc_bank_angle, quantize_deg, definition );
+    az, el, powers, definition, wrapping, calc_bank_angle, quantize_deg );
 ```
 
 ### Inputs:
@@ -135,11 +135,12 @@ Also in: [C++](../cpp/channel-data-and-processing.md#calc_angular_spread) · [Py
 - **`el`** — Path elevations in rad; `[n_path, n_cir]`
 - **`powers`** — Path powers, linear, with a positive sum per CIR; zero-power entries pad CIRs with fewer paths;
   `[n_path, n_cir]`
+- **`definition`** — Definition of the two spreads: `'rms'`, `'25.996'` or `'38.901'`; default: `'rms'` (also for `''`
+  and `[]`)
 - **`wrapping`** — Rotate the paths to the equator before computing the spreads; default: false
 - **`calc_bank_angle`** — Rotate them also about the mean direction, for the largest azimuth
   spread; only with `wrapping`; default: false
 - **`quantize_deg`** — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3; default: 0
-- **`definition`** — Definition of the two spreads: `'rms'`, `'25.996'` or `'38.901'`; default: `'rms'`
 
 ### Outputs:
 - **`azimuth_spread`** — Azimuth spread in rad; `[n_cir, 1]`
