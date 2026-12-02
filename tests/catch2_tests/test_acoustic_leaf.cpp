@@ -405,7 +405,11 @@ TEST_CASE("ray_progress - a leaf on a box of air at every frequency of a band", 
     {
         PalF pal;
         for (const auto &kv : Pd)
-            pal[kv.first] = std::vector<float>(kv.second.begin(), kv.second.end());
+        {
+            std::vector<float> &v = pal[kv.first];
+            for (double x : kv.second)
+                v.push_back(static_cast<float>(x)); // explicit narrowing (the range constructor warns in MSVC)
+        }
         const size_t nf = fa.size();
         arma::fmat mesh;
         arma::uvec mi;

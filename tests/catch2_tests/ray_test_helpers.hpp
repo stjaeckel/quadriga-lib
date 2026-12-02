@@ -2019,7 +2019,11 @@ namespace ub
         typedef arma::Col<T> V;
         std::unordered_map<std::string, std::vector<T>> p;
         for (const auto &kv : pal)
-            p[kv.first] = std::vector<T>(kv.second.begin(), kv.second.end());
+        {
+            std::vector<T> &v = p[kv.first];
+            for (double x : kv.second)
+                v.push_back(static_cast<T>(x)); // explicit narrowing (the range constructor warns in MSVC)
+        }
         M o = arma::conv_to<M>::from(orig), d = arma::conv_to<M>::from(dest), ms = arma::conv_to<M>::from(mesh);
         M fbs, sbs, oN, dN, fN, sN, xp, nv, pd, tv, td, tvN, tdN;
         V gain, fang;
