@@ -795,7 +795,7 @@ namespace quadriga_lib
         bool scale_rays = false);              // Scale the cluster widths by the same factors as the angles
 
     // Generate the channels of a TDL model of TR 38.901 clause 7.7.2
-    // - One channel per realisation; independent fading per path and port pair, the LOS path of TDL-D and TDL-E at 0.7 max_doppler
+    // - One channel per realisation; fading per path and port pair, independent or with the spatial correlation corr; the LOS path of TDL-D and TDL-E at 0.7 max_doppler
     // - All inputs describe the downlink (the BS is the Tx); uplink reverses the finished channel
     std::vector<channel<double>> get_channels_tdl(
         const std::string &model,                         // "TDL-A" to "TDL-E"
@@ -808,7 +808,7 @@ namespace quadriga_lib
         const double_list &time_grid = {},                // {T, dt} in [s], as get_channels_cdl
         double max_doppler = 0.0,                         // Maximum Doppler shift f_D in [Hz], finite, >= 0; 0 = static fading
         double doppler_shift = 0.0,                       // Doppler shift of all paths f_s in [Hz], finite; 0 = none
-        const arma::cx_cube &corr = arma::cx_cube(),      // Spatial correlation of the fading part; must be empty in this version
+        const arma::cx_cube &corr = arma::cx_cube(),      // Spatial correlation of the fading part, [n_rx*n_tx, n_rx*n_tx, 1 or n_path]; empty = independent
         const arma::cx_mat &los_matrix = arma::cx_mat(),  // LOS matrix, [n_rx, n_tx]; empty = all ones
         const double_list &tx_beam_deg = {},              // Tx beam: full widths {azimuth, elevation} in [deg], > 0, one value = both; empty = isotropic
         const double_list &rx_beam_deg = {},              // Rx beam, as tx_beam_deg
@@ -817,6 +817,15 @@ namespace quadriga_lib
         arma::uword n_sin = 32,                           // Number of waves per fading process, >= 1
         bool uplink = false,                              // Return the reversed channel; all inputs describe the downlink
         bool normalize = true);                           // Scale the powers to sum 1 (incl. LOS); false = table powers
+
+    // MIMO correlation matrix of TS 36.101 and TS 38.101-4 for get_channels_tdl, in library port order
+    // - Ports of each end in the order of generate_antenna: polarisation first, then rows, then columns; always the downlink
+    arma::cx_cube spatial_correlation(  // Returns: correlation matrix, [n_rx*n_tx, n_rx*n_tx, 1]
+        const uint_list &bs_ports,     // BS ports {M_P, N_P, P}: per column (vertical), per row (horizontal), polarisations (1 or 2)
+        const uint_list &ut_ports,     // UT ports {M_P, N_P, P}
+        const double_list &alpha = {}, // BS correlation {vertical, horizontal}, in [0, 1]; one value: both; empty = 0
+        const double_list &beta = {},  // UT correlation {vertical, horizontal}, in [0, 1]; one value: both; empty = 0
+        double gamma = 0.0);           // Cross-polar correlation, in [-1, 1]; used for 2 BS polarisations
 
 }
 

@@ -14,50 +14,6 @@
 #include <string>
 #include <vector>
 
-// Cyclic Jacobi method for the eigenvalues of the Hermitian positive semidefinite matrix A [n, n] with the given
-// (finite) trace (Golub and Van Loan, Matrix Computations). They replace the diagonal of A, in no particular order.
-// - Elements up to eps * trace / n are not rotated. The largest eigenvalue is at least trace / n, so the elements left
-//   change an eigenvalue by at most n * eps times the largest one. The threshold is at least the smallest normal double
-//   (rotations of subnormal elements may not converge), which can add n times that double to the error
-// - The limit of 50 sweeps ensures that the function returns; probes with n up to 128 needed at most 21
-static void qd_jacobi_eigenvalues(arma::cx_mat &A, double trace)
-{
-    const arma::uword n = A.n_rows;
-    const double tol = std::max(std::numeric_limits<double>::epsilon() * trace / (double)n, std::numeric_limits<double>::min());
-    bool rotated = true;
-    for (int sweep = 0; sweep < 50 && rotated; ++sweep)
-    {
-        rotated = false;
-        for (arma::uword q = 1; q < n; ++q)
-            for (arma::uword p = 0; p < q; ++p)
-            {
-                std::complex<double> *a_p = A.colptr(p), *a_q = A.colptr(q);
-                const double g = std::abs(a_q[p]);
-                if (g <= tol)
-                    continue;
-                rotated = true;
-
-                // Rotation that makes A(p, q) zero: its phase (w), then a real rotation (c, s)
-                const std::complex<double> w = std::conj(a_q[p]) / g;
-                const double app = a_p[p].real(), aqq = a_q[q].real(), theta = (aqq - app) / (2.0 * g);
-                const double t = (theta < 0.0 ? -1.0 : 1.0) / (std::abs(theta) + std::sqrt(theta * theta + 1.0));
-                const double c = 1.0 / std::sqrt(t * t + 1.0), s = t * c;
-                for (arma::uword k = 0; k < n; ++k)
-                    if (k != p && k != q)
-                    {
-                        const std::complex<double> x = a_p[k], y = qd_cmul(a_q[k], w);
-                        a_p[k] = c * x - s * y;
-                        a_q[k] = s * x + c * y;
-                        A.at(p, k) = std::conj(a_p[k]);
-                        A.at(q, k) = std::conj(a_q[k]);
-                    }
-                a_p[p] = app - t * g;
-                a_q[q] = aqq + t * g;
-                a_p[q] = a_q[p] = 0.0;
-            }
-    }
-}
-
 /*!SECTION
 Channel data and processing
 SECTION!*/

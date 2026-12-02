@@ -222,6 +222,14 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("normalize") = true,
           py::arg("stack") = false);
 
+    m.def("spatial_correlation", &spatial_correlation,
+          py::arg("bs_ports").none(false),
+          py::arg("ut_ports").none(false),
+          py::kw_only(),
+          py::arg("alpha") = py::none(),
+          py::arg("beta") = py::none(),
+          py::arg("gamma") = 0.0);
+
     m.def("irs", &get_channels_irs,
           py::arg("tx_array").none(false),
           py::arg("rx_array").none(false),

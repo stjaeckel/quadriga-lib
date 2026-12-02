@@ -473,6 +473,124 @@ static inline std::complex<dtype> qd_cmul(std::complex<dtype> a, std::complex<dt
     return {a.real() * b.real() - a.imag() * b.imag(), a.real() * b.imag() + a.imag() * b.real()};
 }
 
+// ---- Hermitian eigenvalues and roots ----
+
+// Cyclic Jacobi method for the eigenvalues of the Hermitian positive semidefinite matrix A [n, n] with the given
+// (finite) trace (Golub and Van Loan, Matrix Computations). They replace the diagonal of A, in no particular order.
+// If V is given, it is set to the eigenvectors [n, n]: A_in = V diag(A_out) V^H, column i belongs to A_out(i, i).
+// - Elements up to eps * trace / n are not rotated. The largest eigenvalue is at least trace / n, so the elements left
+//   change an eigenvalue by at most n * eps times the largest one. The threshold is at least the smallest normal double
+//   (rotations of subnormal elements may not converge), which can add n times that double to the error
+// - The limit of 50 sweeps ensures that the function returns; probes with n up to 512 needed at most 29
+static inline void qd_jacobi_eigenvalues(arma::cx_mat &A, double trace, arma::cx_mat *V = nullptr)
+{
+    const arma::uword n = A.n_rows;
+    const double tol = std::max(std::numeric_limits<double>::epsilon() * trace / (double)n, std::numeric_limits<double>::min());
+    if (V != nullptr)
+        V->eye(n, n);
+    bool rotated = true;
+    for (int sweep = 0; sweep < 50 && rotated; ++sweep)
+    {
+        rotated = false;
+        for (arma::uword q = 1; q < n; ++q)
+            for (arma::uword p = 0; p < q; ++p)
+            {
+                std::complex<double> *a_p = A.colptr(p), *a_q = A.colptr(q);
+                const double g = std::abs(a_q[p]);
+                if (g <= tol)
+                    continue;
+                rotated = true;
+
+                // Rotation J that makes A(p, q) zero, A = J^H A J: its phase (w), then a real rotation (c, s);
+                // column p of J is (c, -s w) and column q is (s, c w) in the rows p and q
+                const std::complex<double> w = std::conj(a_q[p]) / g;
+                const double app = a_p[p].real(), aqq = a_q[q].real(), theta = (aqq - app) / (2.0 * g);
+                const double t = (theta < 0.0 ? -1.0 : 1.0) / (std::abs(theta) + std::sqrt(theta * theta + 1.0));
+                const double c = 1.0 / std::sqrt(t * t + 1.0), s = t * c;
+                for (arma::uword k = 0; k < n; ++k)
+                    if (k != p && k != q)
+                    {
+                        const std::complex<double> x = a_p[k], y = qd_cmul(a_q[k], w);
+                        a_p[k] = c * x - s * y;
+                        a_q[k] = s * x + c * y;
+                        A.at(p, k) = std::conj(a_p[k]);
+                        A.at(q, k) = std::conj(a_q[k]);
+                    }
+                a_p[p] = app - t * g;
+                a_q[q] = aqq + t * g;
+                a_p[q] = a_q[p] = 0.0;
+                if (V != nullptr) // V = V J
+                {
+                    std::complex<double> *v_p = V->colptr(p), *v_q = V->colptr(q);
+                    for (arma::uword k = 0; k < n; ++k)
+                    {
+                        const std::complex<double> x = v_p[k], y = qd_cmul(v_q[k], w);
+                        v_p[k] = c * x - s * y;
+                        v_q[k] = s * x + c * y;
+                    }
+                }
+            }
+    }
+}
+
+// Hermitian root L of a Hermitian positive semidefinite matrix R [n, n] (column-major): L = L^H and L L^H = R, from the
+// eigenvalue decomposition (R + R^H) / 2 = V D V^H as L = V sqrt(D) V^H. Unlike V sqrt(D), it depends continuously on R,
+// also when eigenvalues are equal. Throws std::invalid_argument, with 'input' (e.g. "Input 'corr'") at the start of the
+// message, unless R is finite and Hermitian within 1e-6 times its largest diagonal value d_max, d_max > 0 (also 0 with
+// 'may_be_zero') and no eigenvalue is below -1e-3 d_max. Negative eigenvalues above that, e.g. of matrices rounded to 4
+// digits, are set to 0. For valid R, L L^H matches (R + R^H) / 2 within about n eps d_max. The decomposition works on
+// R / d_max, so that the threshold of the Jacobi method does not depend on the scale of R
+static inline arma::cx_mat qd_hermitian_root(const std::complex<double> *R, arma::uword n, const std::string &input,
+                                             bool may_be_zero = false)
+{
+    double d_max = -std::numeric_limits<double>::infinity(), trace = 0.0;
+    for (arma::uword i = 0; i < n * n; ++i)
+        if (!std::isfinite(R[i].real()) || !std::isfinite(R[i].imag()))
+            throw std::invalid_argument(input + " must hold finite values.");
+    for (arma::uword i = 0; i < n; ++i)
+        d_max = std::max(d_max, R[i * n + i].real()), trace += R[i * n + i].real();
+    if (!(d_max > 0.0 || (may_be_zero && d_max == 0.0)))
+        throw std::invalid_argument(input + " must have a positive diagonal value.");
+    const std::string not_psd = input + " must be positive semidefinite: an eigenvalue is below -1e-3 times its largest diagonal value.";
+    if (d_max == 0.0) // A positive semidefinite matrix with a zero diagonal is zero
+    {
+        for (arma::uword i = 0; i < n * n; ++i)
+            if (R[i] != 0.0)
+                throw std::invalid_argument(not_psd);
+        return arma::cx_mat(n, n, arma::fill::zeros);
+    }
+
+    arma::cx_mat A(n, n, arma::fill::none), V;
+    for (arma::uword b = 0; b < n; ++b)
+        for (arma::uword a = 0; a < n; ++a)
+        {
+            const std::complex<double> x = R[b * n + a], y = std::conj(R[a * n + b]);
+            if (std::abs(x - y) > 1e-6 * d_max)
+                throw std::invalid_argument(input + " must be Hermitian within 1e-6 times its largest diagonal value.");
+            A.at(a, b) = 0.5 * (x + y) / d_max;
+        }
+    qd_jacobi_eigenvalues(A, std::max(trace / d_max, 1.0), &V);
+
+    arma::cx_mat W = V, L(n, n, arma::fill::zeros); // W = V sqrt(D)
+    for (arma::uword k = 0; k < n; ++k)
+    {
+        const double d = A.at(k, k).real();
+        if (d < -1e-3)
+            throw std::invalid_argument(not_psd);
+        W.col(k) *= std::sqrt(std::max(d, 0.0) * d_max);
+    }
+    for (arma::uword b = 0; b < n; ++b) // L = W V^H
+        for (arma::uword k = 0; k < n; ++k)
+        {
+            const std::complex<double> v = std::conj(V.at(b, k));
+            const std::complex<double> *w = W.colptr(k);
+            std::complex<double> *l = L.colptr(b);
+            for (arma::uword a = 0; a < n; ++a)
+                l[a] += qd_cmul(w[a], v);
+        }
+    return L;
+}
+
 // ---- Physical constants and air absorption ----
 
 // Speed of sound in air [m/s], the one value used for acoustics throughout the library

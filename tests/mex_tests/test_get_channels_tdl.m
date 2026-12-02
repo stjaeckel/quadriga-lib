@@ -4,8 +4,8 @@
 
 function test_get_channels_tdl
 % MEX interface test for quadriga_lib.get_channels_tdl.
-% Scope: argument and output handling, the channel struct array, optional inputs, uplink, seeds, error paths, and
-% closed-form LOS and Doppler-shift checks. The fading statistics are tested in the Catch2 suite
+% Scope: argument and output handling, the channel struct array, optional inputs, the corr forms (2D and 3D, real and
+% complex), uplink, seeds, error paths, and closed-form LOS and Doppler-shift checks. The fading statistics are tested in the Catch2 suite
 % (test_get_channels_tdl.cpp).
 
 %% Basic call: one realisation, one snapshot, one path per table row, delays [1, 1, n_path]
@@ -76,6 +76,37 @@ a = quadriga_lib.get_channels_tdl( 'TDL-A', 2, 2, 3.5e9, 1, 1, [], 1e-3, 100 );
 b = quadriga_lib.get_channels_tdl( 'TDL-A', 2, 2, 3.5e9, 1, 1, [], 1e-3, 100, 0, [], [], [], [], [], [], 32 );
 assertElementsAlmostEqual( a.coeff, b.coeff, 'absolute', 1e-14 );                                       % Default: 32 waves
 
+%% corr: the identity gives the channel without corr; a real matrix and the same as a complex 3D array give the same
+% channel; one slice per path with an unused LOS slice; corr changes the fading paths, not the LOS path
+ref = quadriga_lib.get_channels_tdl( 'TDL-D', 2, 2, 3.5e9, 2, 3, [], 1e-3, 20 );
+R = [ 1, 0.5, 0.2, 0.1; 0.5, 1, 0.3, 0.2; 0.2, 0.3, 1, 0.4; 0.1, 0.2, 0.4, 1 ];
+c = quadriga_lib.get_channels_tdl( 'TDL-D', 2, 2, 3.5e9, 2, 3, [], 1e-3, 20, 0, eye(4) );
+assertElementsAlmostEqual( c(2).coeff, ref(2).coeff, 'absolute', 1e-12 );
+c = quadriga_lib.get_channels_tdl( 'TDL-D', 2, 2, 3.5e9, 2, 3, [], 1e-3, 20, 0, complex( eye(4) ) );
+assertElementsAlmostEqual( c(2).coeff, ref(2).coeff, 'absolute', 1e-12 );
+a = quadriga_lib.get_channels_tdl( 'TDL-D', 2, 2, 3.5e9, 2, 3, [], 1e-3, 20, 0, R );
+b = quadriga_lib.get_channels_tdl( 'TDL-D', 2, 2, 3.5e9, 2, 3, [], 1e-3, 20, 0, complex( R ) );
+assertElementsAlmostEqual( a(2).coeff, b(2).coeff, 'absolute', 1e-12 );
+assertElementsAlmostEqual( a(2).coeff(:, :, 1, :), ref(2).coeff(:, :, 1, :), 'absolute', 1e-12 );
+assertTrue( max( abs( reshape( a(2).coeff(:, :, 2:end, :) - ref(2).coeff(:, :, 2:end, :), [], 1 ) ) ) > 1e-3 );
+Rp = repmat( complex( R ), [1, 1, 14] );
+Rp(:, :, 1) = 0;
+c = quadriga_lib.get_channels_tdl( 'TDL-D', 2, 2, 3.5e9, 2, 3, [], 1e-3, 20, 0, Rp );
+assertElementsAlmostEqual( c(2).coeff, a(2).coeff, 'absolute', 1e-12 );
+
+%% corr in closed form: R = [1, r; conj(r), 1] has the root L = [a, b r / |r|; b conj(r) / |r|, a] with
+% a, b = (sqrt(1 + |r|) +- sqrt(1 - |r|)) / 2; each path with corr is L times the same path without it
+r = 0.3 + 0.4i;
+m = abs( r );
+a = ( sqrt( 1 + m ) + sqrt( 1 - m ) ) / 2;
+b = ( sqrt( 1 + m ) - sqrt( 1 - m ) ) / 2;
+L2 = [ a, b * r / m; b * conj( r ) / m, a ];
+x = quadriga_lib.get_channels_tdl( 'TDL-A', 1, 2, 3.5e9, 1, 14, [], 2e-3, 40 );
+y = quadriga_lib.get_channels_tdl( 'TDL-A', 1, 2, 3.5e9, 1, 14, [], 2e-3, 40, 0, [ 1, r; conj( r ), 1 ] );
+for s = 1 : 3
+    assertElementsAlmostEqual( squeeze( y.coeff(:, 1, :, s) ), L2 * squeeze( x.coeff(:, 1, :, s) ), 'absolute', 1e-12 );
+end
+
 %% Uplink: the transposed downlink, same name; n_tx, n_rx and los_matrix describe the downlink
 L = [ 1, 0.5i, -0.8+0.3i; 0.2-0.1i, 1.5, -1i ];
 dl = quadriga_lib.get_channels_tdl( 'TDL-E', 3, 2, 3.5e9, 2, 9, [], 1e-3, 20, 50, [], L );
@@ -121,7 +152,10 @@ assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-A', 0 ), 'Input ''n_tx'' 
 assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-A', 1, 1, 3.5e9, 1, 1, [], [], -1 ), ...
     'Input ''max_doppler'' must be finite and >= 0.' );                                                         % C++
 assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-A', 1, 1, 3.5e9, 1, 1, [], [], 0, 0, eye(2) ), ...
-    'Input ''corr'' must be empty.' );                                                                          % C++
+    'Input ''corr'' must be empty or of size [1, 1, 1] or [1, 1, 23] (port pairs, paths).' );                   % C++
+Rp(1, 2, 1) = 1; Rp(2, 1, 1) = 1;
+assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-D', 2, 2, 3.5e9, 1, 1, [], [], 0, 0, Rp ), ...
+    'Entry 1: Input ''corr'' must be positive semidefinite' );                                                  % 1-based
 assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-A', 3, 2, 3.5e9, 1, 1, [], [], 0, 0, [], L ), ...
     'Input ''los_matrix'' must be empty for ''TDL-A'', which has no LOS path.' );                               % C++
 assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-D', 2, 3, 3.5e9, 1, 1, [], [], 0, 0, [], L ), ...

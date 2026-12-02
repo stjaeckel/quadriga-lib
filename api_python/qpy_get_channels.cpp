@@ -131,7 +131,8 @@ given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after thei
 - [[channel.ieee_indoor]]: complete channels of the IEEE TGn, TGac, TGah and TGax indoor models
 - [[channel.tr38901]]: complete channels of a 3GPP TR 38.901 scenario (UMa, UMi, RMa, SMa, InH, InF) in one call
 - [[channel.cdl]]: channels of the CDL models of 3GPP TR 38.901 for link-level simulations, with real antenna arrays
-- [[channel.tdl]]: channels of the TDL models of 3GPP TR 38.901 for link-level simulations, with fading per port pair
+- [[channel.tdl]]: channels of the TDL models of 3GPP TR 38.901 for link-level simulations, with fading per port pair,
+  optionally correlated with a matrix from [[channel.spatial_correlation]]
 
 The paths come from a ray tracer (e.g. [[qrt_file_read]]), from the geometry-based stochastic model, or from the user.
 For complete channels of a network layout, see [[get_channels_layout]].<br><br>

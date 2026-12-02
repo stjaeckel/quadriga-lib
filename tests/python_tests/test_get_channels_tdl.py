@@ -3,8 +3,8 @@
 # Part of quadriga-lib — see LICENSE for terms.
 
 # Python interface test for quadriga_lib.channel.tdl.
-# Scope: argument and output handling, defaults, keywords, stack, uplink, seeds, error paths, and closed-form LOS and
-# Doppler-shift checks. The fading statistics are tested in the Catch2 suite (test_get_channels_tdl.cpp).
+# Scope: argument and output handling, defaults, keywords, stack, uplink, seeds, the corr forms (2D and 3D, real and
+# complex), error paths, and closed-form LOS and Doppler-shift checks. The fading statistics are tested in the Catch2 suite (test_get_channels_tdl.cpp).
 
 import sys
 import os
@@ -105,6 +105,40 @@ class test_case(unittest.TestCase):
         quadriga_lib.channel.tdl("TDL-A", corr=None)
         quadriga_lib.channel.tdl("TDL-A", corr=np.zeros((0, 0)))
 
+    def test_corr(self):
+        # 2D and 3D, real and complex: the identity gives the channel without corr; a real matrix and the same as a
+        # complex 3D array give the same channel; one slice per path; corr changes the fading paths, not the LOS path
+        kw = dict(n_drop=2, seed=3, time_grid=[1e-3], max_doppler=20)
+        ref = quadriga_lib.channel.tdl("TDL-D", 2, 2, **kw)
+        R = np.array([[1.0, 0.5, 0.2, 0.1], [0.5, 1.0, 0.3, 0.2], [0.2, 0.3, 1.0, 0.4], [0.1, 0.2, 0.4, 1.0]])
+        R_in = R.copy()
+        for corr in (np.eye(4), np.eye(4, dtype=complex)[:, :, None]):
+            c = quadriga_lib.channel.tdl("TDL-D", 2, 2, corr=corr, **kw)
+            npt.assert_allclose(c[1]["coeff"][1], ref[1]["coeff"][1], atol=1e-12, rtol=0)
+        a = quadriga_lib.channel.tdl("TDL-D", 2, 2, corr=R, **kw)
+        b = quadriga_lib.channel.tdl("TDL-D", 2, 2, corr=R.astype(complex)[:, :, None], **kw)
+        npt.assert_array_equal(R, R_in)                                                  # Input not modified
+        npt.assert_allclose(a[1]["coeff"][1], b[1]["coeff"][1], atol=1e-12, rtol=0)
+        npt.assert_allclose(a[1]["coeff"][1][:, :, 0], ref[1]["coeff"][1][:, :, 0], atol=1e-12, rtol=0)
+        self.assertGreater(np.max(np.abs(a[1]["coeff"][1][:, :, 1:] - ref[1]["coeff"][1][:, :, 1:])), 1e-3)
+        Rp = np.repeat(R[:, :, None], 14, axis=2) * (1 + 0j)
+        Rp[:, :, 0] = 0                                                                  # LOS slice: not used
+        c = quadriga_lib.channel.tdl("TDL-D", 2, 2, corr=Rp, **kw)
+        npt.assert_allclose(c[1]["coeff"][1], a[1]["coeff"][1], atol=1e-12, rtol=0)
+
+    def test_corr_closed_form(self):
+        # R = [1, r; conj(r), 1] has the root L = [a, b r / |r|; b conj(r) / |r|, a], a, b = (sqrt(1 + |r|) +- sqrt(1 - |r|)) / 2;
+        # each path with corr is L times the same path without it (a transposed or conjugated corr fails)
+        r = 0.3 + 0.4j
+        m = abs(r)
+        a, b = (np.sqrt(1 + m) + np.sqrt(1 - m)) / 2, (np.sqrt(1 + m) - np.sqrt(1 - m)) / 2
+        L = np.array([[a, b * r / m], [b * np.conj(r) / m, a]])
+        kw = dict(seed=14, time_grid=[2e-3], max_doppler=40)
+        x = quadriga_lib.channel.tdl("TDL-A", 1, 2, **kw)[0]["coeff"]
+        y = quadriga_lib.channel.tdl("TDL-A", 1, 2, corr=np.array([[1, r], [np.conj(r), 1]]), **kw)[0]["coeff"]
+        for s in range(3):
+            npt.assert_allclose(y[s][:, 0, :], L @ x[s][:, 0, :], atol=1e-12, rtol=0)
+
     def test_uplink(self):
         # Same seed: the transposed downlink, the same name; n_tx, n_rx and los_matrix describe the downlink
         L = np.array([[1.0, 0.5j, -0.8 + 0.3j], [0.2 - 0.1j, 1.5, -1j]])
@@ -134,7 +168,10 @@ class test_case(unittest.TestCase):
             (dict(model="TDL-A", seed=-2), "Input 'seed' must be >= 0, or -1 for the system random device."),
             (dict(model="TDL-A", max_doppler=-1.0), "Input 'max_doppler' must be finite and >= 0."),
             (dict(model="TDL-A", doppler_shift=np.inf), "Input 'doppler_shift' must be finite."),
-            (dict(model="TDL-A", corr=np.eye(2, dtype=complex)), "Input 'corr' must be empty."),
+            (dict(model="TDL-A", corr=np.eye(2, dtype=complex)),
+             "Input 'corr' must be empty or of size [1, 1, 1] or [1, 1, 23] (port pairs, paths)."),
+            (dict(model="TDL-A", n_rx=2, corr=np.array([[1.0, 0.5j], [0.5j, 1.0]])),
+             "Input 'corr' must be Hermitian within 1e-6 times its largest diagonal value."),
             (dict(model="TDL-A", n_tx=3, n_rx=2, los_matrix=L),
              "Input 'los_matrix' must be empty for 'TDL-A', which has no LOS path."),
             (dict(model="TDL-D", n_tx=2, n_rx=3, los_matrix=L), "Input 'los_matrix' must be empty or of size [n_rx, n_tx]."),

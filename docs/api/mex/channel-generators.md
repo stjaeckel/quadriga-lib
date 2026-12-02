@@ -12,6 +12,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/mex_api.html#sec-channe
 | [get_channels_spherical](#get_channels_spherical) | Calculate MIMO channel coefficients and delays for spherical wave propagation |
 | [get_channels_tdl](#get_channels_tdl) | Generate the channels of a TDL model of TR 38.901 |
 | [get_channels_tr38901](#get_channels_tr38901) | Generate the channels of a TR 38.901 scenario in one call |
+| [spatial_correlation](#spatial_correlation) | MIMO correlation matrix of TS 36.101 and TS 38.101-4 for the TDL models |
 
 The functions of this section compute the channel coefficients of a link from its propagation paths and the antenna
 arrays at both ends. They apply the antenna patterns, the polarization and the motion of the antennas, and return the
@@ -30,7 +31,8 @@ given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after thei
 - [get_channels_ieee_indoor](#get_channels_ieee_indoor): complete channels of the IEEE TGn, TGac, TGah and TGax indoor models
 - [get_channels_tr38901](#get_channels_tr38901): complete channels of a 3GPP TR 38.901 scenario (UMa, UMi, RMa, SMa, InH, InF) in one call
 - [get_channels_cdl](#get_channels_cdl): channels of the CDL models of 3GPP TR 38.901 for link-level simulations, with real antenna arrays
-- [get_channels_tdl](#get_channels_tdl): channels of the TDL models of 3GPP TR 38.901 for link-level simulations, with fading per port pair
+- [get_channels_tdl](#get_channels_tdl): channels of the TDL models of 3GPP TR 38.901 for link-level simulations, with fading per port pair,
+  optionally correlated with a matrix from [spatial_correlation](#spatial_correlation)
 
 The paths come from a ray tracer (e.g. [qrt_file_read](channel-data-and-processing.md#qrt_file_read)), from the geometry-based stochastic model, or from the user.
 For complete channels of a network layout, see [get_channels_layout](network-layouts-and-mobility.md#get_channels_layout).
@@ -563,7 +565,8 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_tdl) · [Python](../pyt
   ports; the LOS path of TDL-D and TDL-E is the first one, if it is not removed
 - The table is scaled first: K-factor (eq. 7.7.6-1), delays to the RMS delay spread (7.7.3, LOS included), beams
   (spatial filter of 7.7.4), delay window, power normalisation; rows without power are removed. Then the fading of
-  each path, port pair and realisation is a sum of waves with the classical Doppler spectrum
+  each path, port pair and realisation is a sum of waves with the classical Doppler spectrum, optionally correlated
+  between the port pairs (7.7.5.2)
 
 ### Usage:
 ```matlab
@@ -590,7 +593,11 @@ chan = quadriga_lib.get_channels_tdl( model, n_tx, n_rx, center_freq, n_drop, se
   the classical spectrum within ±f_D, the LOS path the shift 0.7 f_D; 0 = static fading; default: 0
 - **`doppler_shift`** — Doppler shift f_s in Hz of all paths, the LOS included, e.g. of a satellite or a frequency
   offset; a negative value lowers the frequency; default: 0
-- **`corr`** — Spatial correlation of the fading part; must be empty in this version; default: `[]`
+- **`corr`** — Spatial correlation of the fading part (Notes), `[n_pair, n_pair]` for all paths or
+  `[n_pair, n_pair, n_path]` per path of the returned channel, `n_pair = n_rx · n_tx`, real or complex:
+  R(a, b) = E[h_a · conj(h_b)] of the port pairs a = `i_rx + n_rx · (i_tx - 1)` (1-based); finite, Hermitian and
+  positive semidefinite, e.g. from [spatial_correlation](#spatial_correlation); the slice of the LOS path is not used and may be zero;
+  default: `[]` (independent)
 - **`los_matrix`** — LOS coefficients of the port pairs, `[n_rx, n_tx]`, real or complex, finite, TDL-D and TDL-E only;
   a magnitude other than 1 changes the K-factor of that pair; default: `[]` (all ones, rank 1)
 - **`tx_beam_deg`** — Tx beam (spatial filter of eq. 7.7-3): full widths `[azimuth, elevation]` in degrees, > 0, one
@@ -602,8 +609,8 @@ chan = quadriga_lib.get_channels_tdl( model, n_tx, n_rx, center_freq, n_drop, se
 - **`window`** — Delay window `[start, end]` in s, 0 <= start <= end: rows with a scaled delay outside lose their
   power, both limits included; default: `[]` (none)
 - **`n_sin`** — Number of waves per fading process, >= 1; default: 32
-- **`uplink`** — Return the uplink (Notes); all inputs, also `n_tx`, `n_rx` and `los_matrix`, still describe the
-  downlink; default: false
+- **`uplink`** — Return the uplink (Notes); all inputs, also `n_tx`, `n_rx`, `corr` and `los_matrix`, still describe
+  the downlink; default: false
 - **`normalize`** — true: the path powers sum to 1, LOS included; false: the table powers after the K-factor, also
   after the beams and the window; default: true
 
@@ -625,9 +632,13 @@ chan = quadriga_lib.get_channels_tdl( 'TDL-D', 1, 2, 3.5e9, 1, 1, [100e-9, 12], 
 ### Notes:
 - **Fading** (7.7.2): with N = `n_sin` and the path power P, a fading path of a port pair is
   `sqrt(P / N) · sum_k exp(j (2π f_D t cos(2π (k + u) / N) + φ_k))`, with u in [0, 1) and the phases φ_k
-  drawn anew for each path, port pair and realisation, so they are uncorrelated; averaged over realisations,
-  the autocorrelation is J0(2π f_D τ). The LOS path is `sqrt(P) · los_matrix · exp(j (2π 0.7 f_D t + φ))`, with one random phase φ per
+  drawn anew for each path, port pair and realisation, so they are uncorrelated without `corr`; averaged over
+  realisations, the autocorrelation is J0(2π f_D τ). The LOS path is `sqrt(P) · los_matrix · exp(j (2π 0.7 f_D t + φ))`, with one random phase φ per
   realisation for all port pairs. Every coefficient is then multiplied by `exp(j 2π f_s t)`
+- **Spatial correlation**: with `corr`, the vector of the port pairs of each fading path is multiplied by the
+  Hermitian root L of R (L · L^H = R); the LOS path is not changed. A diagonal other than 1 also sets the relative power
+  of the port pairs. R must be Hermitian within 1e-6 times its largest diagonal value; eigenvalues down to -1e-3 times
+  that value, e.g. of the TS matrices printed with 4 digits, are set to 0
 - **K-factor and beams**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last TDL-D delay is 416 µs.
   Beams act after the K-factor and keep the delays, so K and the delay spread can change. With a low K, the strongest
   row and so the default beam direction can be a fading one (TDL-D below about -4.4 dB, TDL-E below about -6.5 dB)
@@ -637,6 +648,7 @@ chan = quadriga_lib.get_channels_tdl( 'TDL-D', 1, 2, 3.5e9, 1, 1, [100e-9, 12], 
 - [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel) (the fields of the channels)
 - [freq_response](channel-data-and-processing.md#freq_response) (frequency response of the channels at given subcarriers)
 - [get_channels_cdl](#get_channels_cdl) (the CDL models with antenna arrays)
+- [spatial_correlation](#spatial_correlation) (the correlation matrices of TS 36.101 and TS 38.101-4 for `corr`)
 - [channel_reverse](channel-data-and-processing.md#channel_reverse) (the uplink)
 
 ---
@@ -773,3 +785,77 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, []
 - [get_channels_layout](network-layouts-and-mobility.md#get_channels_layout) (channels of any layout)
 - [get_channels_ieee_indoor](#get_channels_ieee_indoor) (the IEEE indoor models)
 - [get_channels_cdl](#get_channels_cdl) (the CDL link-level models)
+
+---
+<a id="spatial_correlation"></a>
+## spatial_correlation
+MIMO correlation matrix of TS 36.101 and TS 38.101-4 for the TDL models
+
+Also in: [C++](../cpp/channel-generators.md#spatial_correlation) · [Python](../python/channel-generators.md#channel.spatial_correlation)
+
+- The spatial correlation matrix R_spat of the 3GPP test specifications (TS 36.101 and TS 38.101-4, Annex B) for
+  uniform linear and cross-polarised panel arrays at the BS and the UT, as input `corr` of [get_channels_tdl](#get_channels_tdl)
+  (TR 38.901 clause 7.7.5.2)
+- Ports of each end in the order of the [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna) panels: the polarisation varies fastest, then the row
+  (`M_P`), then the column (`N_P`). A port pair has the 1-based index `i_ut + n_ut · (i_bs - 1)`, the order of a
+  downlink `coeff` slice (`i_rx + n_rx · (i_tx - 1)`). The TS number the antennas with the polarisation slowest and,
+  in 2D arrays, the column fastest, so their printed matrices list the pairs in another order
+- For the pairs of the BS port (p, m, n) and the UT port (q, k, l), and of (p', m', n') and (q', k', l'), with M, N, K
+  and L rows and columns at the BS and the UT:
+  $R = \alpha_V^{((m-m')/(M-1))^2} \alpha_H^{((n-n')/(N-1))^2} \beta_V^{((k-k')/(K-1))^2} \beta_H^{((l-l')/(L-1))^2} g$,
+  with a factor 1 for a dimension of size 1; g = 0 for q ≠ q', g = 1 for q = q' and p = p', otherwise g = −γ for the
+  first and +γ for the second UT polarisation
+- The matrix describes the downlink (the BS is the Tx). The `uplink` of [get_channels_tdl](#get_channels_tdl) reverses the finished
+  channel, whose pairs then have the index `i_bs + n_bs · (i_ut - 1)`; this gives the uplink matrices of TS 36.104
+  and TS 38.104 with the pairs reordered
+
+### Usage:
+```matlab
+R = quadriga_lib.spatial_correlation( bs_ports, ut_ports, alpha, beta, gamma );
+```
+
+### Inputs:
+- **`bs_ports`** — BS ports `[M_P, N_P, P]`: per column (vertical), per row (horizontal), and the number of
+  polarisations, 1 or 2 (not the `pol` code of [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna)); missing or zero entries are 1; (N1, N2, P) in
+  the TS; at most 4096 port pairs together with `ut_ports`
+- **`ut_ports`** — UT ports `[M_P, N_P, P]`, as `bs_ports`
+- **`alpha`** — BS correlation `[vertical, horizontal]` (α1 and α2 in the TS), in [0, 1]; one value
+  for both; default: `[]` (0)
+- **`beta`** — UT correlation `[vertical, horizontal]`, in [0, 1]; one value for both; default: `[]` (0)
+- **`gamma`** — Cross-polar correlation γ between the two BS polarisations, in [−1, 1]; no effect with one
+  BS polarisation; default: 0
+
+### Output:
+- **`R`** — Correlation matrix `[n_pair, n_pair]`, `n_pair = n_bs · n_ut`, complex with imaginary part 0 (Octave: real)
+
+### Example:
+```matlab
+% Cross-polarised high correlation of TS 38.101-4, 8 BS ports (4 rows, 2 polarisations) and 2 UT ports
+R = quadriga_lib.spatial_correlation( [4, 1, 2], [1, 1, 2], 0.9, 0.9, 0.3 );
+chan = quadriga_lib.get_channels_tdl( 'TDL-A', 8, 2, 3.5e9, 1, 1, 30e-9, [1, 1e-3], 10, 0, R );
+% Uplink with the medium correlation of TS 38.104, 4 BS ports and 2 UT ports: the inputs describe the downlink
+R_ul = quadriga_lib.spatial_correlation( 4, 2, 0.9, 0.3 );
+ul = quadriga_lib.get_channels_tdl( 'TDL-A', 4, 2, 3.5e9, 1, 1, [], [], 0, 0, R_ul, [], [], [], [], [], 32, true );
+```
+
+### Notes:
+- **Levels of the TS** (α at the BS, β at the UT):
+
+  | Level | α | β | γ | Arrays, direction | Source |
+  | --- | --- | --- | --- | --- | --- |
+  | Low | 0 | 0 | | linear, both | TS 36.101, 36.104, 38.101-4, 38.104 |
+  | Medium | 0.3 | 0.9 | | linear, downlink | TS 36.101, 38.101-4 |
+  | Medium | 0.9 | 0.3 | | linear, uplink | TS 36.104, 38.104 |
+  | Medium A | 0.3 | 0.3874 | | linear, downlink | TS 36.101, 38.101-4 |
+  | Medium B | 0.3 | 0.005154 | | linear, downlink | TS 36.101, 38.101-4 |
+  | Medium C | 0 | 0.07179 | | linear, downlink | TS 38.101-4 |
+  | High | 0.9 | 0.9 | | linear, both | TS 36.101, 36.104, 38.101-4, 38.104 |
+  | Medium (TS 36.101: Medium A) | 0.3 | 0.6 | 0.2 | cross-polarised, downlink | TS 36.101, 38.101-4 |
+  | High | 0.9 | 0.9 | 0.3 | cross-polarised, downlink | TS 36.101, 38.101-4 |
+  | Low | 0 | 0 | 0 | cross-polarised, uplink (the only level) | TS 36.104, 38.104 |
+- **Rounding**: the TS print the matrices with 4 digits and regularise some of them as (R + a I) / (1 + a), so that
+  they stay positive semidefinite; the values returned here are not rounded and need no regularisation
+
+### See also:
+- [get_channels_tdl](#get_channels_tdl) (the TDL channels with this correlation)
+- [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna) (the port order of the panel arrays)

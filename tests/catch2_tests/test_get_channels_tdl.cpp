@@ -6,7 +6,9 @@
 // (mean power per path, kurtosis 2 - 1/N of a sum of N waves, autocorrelation J0, independence between paths, port
 // pairs and realisations, static fading), the LOS path (power, 0.7 f_D rotation, los_matrix, random phase), the
 // K-factor, the profile (delays, powers, names, beams), doppler_shift, seeds, threads, the uplink, the use with
-// freq_response and HDF5, and the input checks.
+// freq_response and HDF5, and the input checks. The spatial correlation 'corr': its Hermitian root (qd_hermitian_root,
+// checked with explicit loops), its stability for singular matrices with repeated eigenvalues, and the sample covariance
+// of the channel against R(a, b) = E[h_a conj(h_b)], also per path and for the uplink.
 // Statistical checks use fixed seeds, averages over realisations at fixed times and limits of 5 standard errors,
 // estimated from the samples.
 
@@ -39,6 +41,7 @@ namespace
         arma::sword seed = 1;
         std::vector<double> ds_kf, time_grid;
         double fd = 0.0, fs = 0.0;
+        arma::cx_cube corr;
         arma::cx_mat los;
         std::vector<double> tx_beam, rx_beam, beam_dir, window;
         arma::uword n_sin = 32;
@@ -48,7 +51,7 @@ namespace
     std::vector<tdl_chan> tdl_run(const tdl_args &a)
     {
         return quadriga_lib::get_channels_tdl(a.model, a.n_tx, a.n_rx, 3.5e9, a.n_drop, a.seed, a.ds_kf, a.time_grid, a.fd,
-                                              a.fs, arma::cx_cube(), a.los, a.tx_beam, a.rx_beam, a.beam_dir, a.window,
+                                              a.fs, a.corr, a.los, a.tx_beam, a.rx_beam, a.beam_dir, a.window,
                                               a.n_sin, a.uplink, a.normalize);
     }
 
@@ -86,6 +89,62 @@ namespace
     // Non-symmetric LOS matrix [n_rx = 2, n_tx = 3] and its transposed use [3, 2]
     const arma::cx_mat tdl_los23 = {{cplx(1.0, 0.0), cplx(0.0, 0.5), cplx(-0.8, 0.3)},
                                     {cplx(0.2, -0.1), cplx(1.5, 0.0), cplx(0.0, -1.0)}};
+
+    // Complex matrix with the real part re
+    arma::cx_mat tdl_cx(const arma::mat &re) { return arma::cx_mat(re, arma::mat(arma::size(re), arma::fill::zeros)); }
+
+    // B B^H by explicit loops (the test binary links no BLAS)
+    arma::cx_mat tdl_bbh(const arma::cx_mat &B)
+    {
+        arma::cx_mat R(B.n_rows, B.n_rows, arma::fill::zeros);
+        for (arma::uword a = 0; a < B.n_rows; ++a)
+            for (arma::uword b = 0; b < B.n_rows; ++b)
+                for (arma::uword k = 0; k < B.n_cols; ++k)
+                    R(a, b) += B(a, k) * std::conj(B(b, k));
+        return R;
+    }
+
+    // Kronecker product A (x) B by explicit loops: index i_b + n_b * i_a, i.e. the pair index i_rx + n_rx * i_tx for A = R_tx
+    arma::cx_mat tdl_kron(const arma::cx_mat &A, const arma::cx_mat &B)
+    {
+        arma::cx_mat R(A.n_rows * B.n_rows, A.n_cols * B.n_cols);
+        for (arma::uword i = 0; i < A.n_rows; ++i)
+            for (arma::uword j = 0; j < A.n_cols; ++j)
+                for (arma::uword k = 0; k < B.n_rows; ++k)
+                    for (arma::uword l = 0; l < B.n_cols; ++l)
+                        R(k + B.n_rows * i, l + B.n_cols * j) = A(i, j) * B(k, l);
+        return R;
+    }
+
+    // Complex positive definite 4 x 4 matrix with distinct off-diagonal values (magnitudes and phases) and a diagonal
+    // other than 1, so that a missing conjugate or a wrong pair order changes the covariance
+    const arma::cx_mat tdl_R4 = tdl_bbh(arma::cx_mat{{cplx(1.0, 0.0), cplx(0.5, 0.5), cplx(0.0, 0.0), cplx(0.0, -0.3)},
+                                                     {cplx(0.2, 0.0), cplx(1.0, 0.0), cplx(0.4, -0.2), cplx(0.0, 0.0)},
+                                                     {cplx(0.0, -0.4), cplx(0.1, 0.0), cplx(0.8, 0.0), cplx(0.3, 0.0)},
+                                                     {cplx(0.0, 0.0), cplx(0.0, 0.6), cplx(-0.2, 0.0), cplx(0.9, 0.0)}});
+
+    // Sample covariance of the fading paths: h_a conj(h_b) / P of the given paths of all realisations at snapshot 0,
+    // real and imaginary part against R(a, b) within 5 standard errors; a and b index the elements of one coeff slice
+    void tdl_check_cov(const std::vector<tdl_chan> &c, const std::vector<arma::uword> &paths, const arma::cx_mat &R)
+    {
+        const arma::uword n = R.n_rows;
+        REQUIRE(c[0].coeff[0].n_rows * c[0].coeff[0].n_cols == n);
+        for (arma::uword a = 0; a < n; ++a)
+            for (arma::uword b = 0; b < n; ++b)
+            {
+                std::vector<double> re, im;
+                for (const auto &d : c)
+                    for (arma::uword p : paths)
+                    {
+                        const cplx *h = d.coeff[0].slice_memptr(p);
+                        const cplx v = h[a] * std::conj(h[b]) / d.path_gain[0][p];
+                        re.push_back(v.real()), im.push_back(v.imag());
+                    }
+                CAPTURE(a, b);
+                tdl_check_mean(re, R(a, b).real());
+                tdl_check_mean(im, R(a, b).imag());
+            }
+    }
 }
 
 TEST_CASE("get_channels_tdl - Mean power per path and independence of the fading")
@@ -528,6 +587,8 @@ TEST_CASE("get_channels_tdl - Seeds, realisations and threads")
     // A size above the parallel limit, then one thread: the same channels
     a.n_drop = 6, a.time_grid = {0.2}, a.n_tx = 4;
     a.los = arma::cx_mat(2, 4, arma::fill::ones);
+    const arma::cx_mat R8 = tdl_kron(tdl_R4, arma::cx_mat(arma::mat{{1.0, 0.5}, {0.5, 1.0}}, arma::mat{{0.0, 0.2}, {-0.2, 0.0}}));
+    a.corr = arma::cx_cube(R8.memptr(), 8, 8, 1);
     const auto par = tdl_run(a);
     const int n_threads = omp_get_max_threads();
     omp_set_num_threads(1);
@@ -571,6 +632,225 @@ TEST_CASE("get_channels_tdl - Uplink")
             CHECK(arma::approx_equal(ul[d].path_gain[s], dl[d].path_gain[s], "absdiff", 0.0));
         }
     }
+}
+
+TEST_CASE("get_channels_tdl - Hermitian root of corr")
+{
+    using Catch::Matchers::Equals;
+    const double NaN = arma::datum::nan, Inf = arma::datum::inf;
+    auto root = [](const arma::cx_mat &R, bool may_be_zero = false)
+    { return qd_hermitian_root(R.memptr(), R.n_rows, "Input 'R'", may_be_zero); };
+
+    // L L^H against (R + R^H) / 2 and L against L^H, by explicit loops, relative to the largest diagonal value
+    auto check = [&](const arma::cx_mat &R, double limit)
+    {
+        const arma::cx_mat L = root(R);
+        REQUIRE(L.n_rows == R.n_rows);
+        REQUIRE(L.n_cols == R.n_rows);
+        double d_max = 0.0, e_r = 0.0, e_h = 0.0;
+        for (arma::uword a = 0; a < R.n_rows; ++a)
+            d_max = std::max(d_max, R(a, a).real());
+        for (arma::uword a = 0; a < R.n_rows; ++a)
+            for (arma::uword b = 0; b < R.n_rows; ++b)
+            {
+                cplx s = 0.0;
+                for (arma::uword k = 0; k < R.n_rows; ++k)
+                    s += L(a, k) * std::conj(L(b, k));
+                e_r = std::max(e_r, std::abs(s - 0.5 * (R(a, b) + std::conj(R(b, a)))));
+                e_h = std::max(e_h, std::abs(L(a, b) - std::conj(L(b, a))));
+            }
+        CAPTURE(R.n_rows, e_r / d_max, e_h / std::sqrt(d_max));
+        CHECK(e_r <= limit * d_max);
+        CHECK(e_h <= 1e-12 * std::sqrt(d_max)); // L scales with sqrt(R)
+        return L;
+    };
+
+    const arma::cx_mat I3 = arma::eye<arma::cx_mat>(3, 3);
+    CHECK(arma::approx_equal(check(I3, 1e-10), I3, "absdiff", 1e-14));
+    check(tdl_cx(2.5 * arma::mat(1, 1, arma::fill::ones)), 1e-10);
+    check(tdl_cx(arma::mat({{2.0, 0.5, -0.3}, {0.5, 1.0, 0.2}, {-0.3, 0.2, 0.7}})), 1e-10);
+    check(tdl_R4, 1e-10);
+    check(tdl_R4 * 1e-6, 1e-10);
+    const arma::cx_mat B42 = {{cplx(1.0, 0.2), cplx(0.0, 0.5)}, {cplx(0.3, 0.0), cplx(1.0, -0.4)},
+                              {cplx(-0.5, 0.5), cplx(0.2, 0.0)}, {cplx(0.0, -1.0), cplx(0.7, 0.1)}};
+    check(tdl_bbh(B42), 1e-10); // Complex, rank 2
+    const arma::cx_mat ones4(4, 4, arma::fill::ones); // Singular: L = ones / 2
+    CHECK(arma::approx_equal(check(ones4, 1e-10), ones4 * 0.5, "absdiff", 1e-12));
+
+    // ULA High 4 x 4 of TS 38.101-4 (alpha = beta = 0.9, 16 x 16 pairs) rounded to 4 digits: slightly indefinite, the
+    // negative eigenvalues are set to 0, so L L^H differs by up to 1e-3 of the largest diagonal value
+    arma::cx_mat T4(4, 4);
+    for (arma::uword i = 0; i < 4; ++i)
+        for (arma::uword j = 0; j < 4; ++j)
+            T4(i, j) = std::pow(0.9, std::pow(((double)i - (double)j) / 3.0, 2.0));
+    arma::cx_mat R16 = tdl_kron(T4, T4);
+    for (auto &x : R16)
+        x = std::round(x.real() * 1e4) * 1e-4;
+    check(R16, 1e-3);
+
+    // Errors and the tolerances of the checks
+    const std::string psd = "Input 'R' must be positive semidefinite: an eigenvalue is below -1e-3 times its largest diagonal value.";
+    const std::string herm = "Input 'R' must be Hermitian within 1e-6 times its largest diagonal value.";
+    REQUIRE_THROWS_WITH(root(tdl_cx(arma::mat({{1.0, 2.0}, {2.0, 1.0}}))), Equals(psd));
+    REQUIRE_NOTHROW(root(tdl_cx(arma::mat({{1.0, 1.0005}, {1.0005, 1.0}})))); // -5e-4
+    REQUIRE_THROWS_WITH(root(tdl_cx(arma::mat({{1.0, 1.002}, {1.002, 1.0}}))), Equals(psd)); // -2e-3
+    REQUIRE_THROWS_WITH(root(tdl_cx(arma::mat({{1.0, 0.5 + 1e-4}, {0.5, 1.0}}))), Equals(herm));
+    check(tdl_cx(arma::mat({{1.0, 0.5 + 5e-7}, {0.5, 1.0}})), 1e-10); // L L^H = (R + R^H) / 2
+    arma::cx_mat I4 = arma::eye<arma::cx_mat>(4, 4);
+    I4(0, 1) = 2e-6; // Above 1e-6 of the largest diagonal value, below 1e-6 of the trace
+    REQUIRE_THROWS_WITH(root(I4), Equals(herm));
+    check(ones4 * 1e-310, 1e-10); // Subnormal values
+    REQUIRE_THROWS_WITH(root(arma::cx_mat{{cplx(1.0, 0.0), cplx(0.0, 0.5)}, {cplx(0.0, 0.5), cplx(1.0, 0.0)}}), Equals(herm));
+    REQUIRE_THROWS_WITH(root(arma::cx_mat{{cplx(1.0, 0.1), cplx(0.0, 0.0)}, {cplx(0.0, 0.0), cplx(1.0, 0.0)}}), Equals(herm));
+    for (double v : {NaN, Inf})
+        REQUIRE_THROWS_WITH(root(arma::cx_mat{{cplx(1.0, 0.0), cplx(v, 0.0)}, {cplx(0.0, 0.0), cplx(1.0, 0.0)}}),
+                            Equals("Input 'R' must hold finite values."));
+    const std::string pos = "Input 'R' must have a positive diagonal value.";
+    REQUIRE_THROWS_WITH(root(arma::cx_mat(2, 2, arma::fill::zeros)), Equals(pos));
+    REQUIRE_THROWS_WITH(root(tdl_cx(-arma::mat(1, 1, arma::fill::ones))), Equals(pos));
+    CHECK(arma::abs(root(arma::cx_mat(2, 2, arma::fill::zeros), true)).max() == 0.0); // Allowed for the LOS slice
+    REQUIRE_THROWS_WITH(root(tdl_cx(arma::mat({{0.0, 0.1}, {0.1, 0.0}})), true), Equals(psd));
+    REQUIRE_THROWS_WITH(root(tdl_cx(arma::mat({{0.0, 1e-17}, {1e-17, 0.0}})), true), Equals(psd));
+}
+
+TEST_CASE("get_channels_tdl - corr of a singular matrix with repeated eigenvalues is stable")
+{
+    // R = ones(2, 2) (x) I(2) has the eigenvalues 2, 2, 0, 0. A Hermitian change of 1e-14 can turn the eigenvectors
+    // within an eigenspace, but the Hermitian root changes by at most about sqrt(1e-14) = 1e-7
+    tdl_args a;
+    a.n_tx = 2, a.n_rx = 2, a.n_drop = 2, a.seed = 5, a.time_grid = {2e-3}, a.fd = 50.0;
+    const arma::cx_mat R = tdl_kron(arma::cx_mat(2, 2, arma::fill::ones), arma::eye<arma::cx_mat>(2, 2));
+    arma::cx_mat E(4, 4);
+    for (arma::uword i = 0; i < 4; ++i)
+        for (arma::uword j = 0; j <= i; ++j)
+        {
+            E(i, j) = i == j ? cplx(0.3 * (double)i - 0.5, 0.0) : cplx(0.7 - 0.2 * (double)i, 0.4 * (double)j - 0.3);
+            E(j, i) = std::conj(E(i, j));
+        }
+    a.corr = arma::cx_cube(R.memptr(), 4, 4, 1);
+    const auto x = tdl_run(a);
+    const arma::cx_mat R2 = R + 1e-14 * E;
+    a.corr = arma::cx_cube(R2.memptr(), 4, 4, 1);
+    const auto y = tdl_run(a);
+    double d = 0.0;
+    for (arma::uword i = 0; i < 2; ++i)
+        for (arma::uword s = 0; s < 3; ++s)
+            d = std::max(d, arma::abs(x[i].coeff[s] - y[i].coeff[s]).max());
+    CAPTURE(d);
+    CHECK(d < 1e-5);
+}
+
+TEST_CASE("get_channels_tdl - Spatial correlation of the fading paths")
+{
+    // One slice for all paths: R(a, b) = E[h_a conj(h_b)] / P over the 2000 realisations and 23 paths of TDL-A
+    tdl_args a;
+    a.n_tx = 2, a.n_rx = 2, a.n_drop = 2000, a.seed = 11;
+    a.corr = arma::cx_cube(tdl_R4.memptr(), 4, 4, 1);
+    {
+        const auto c = tdl_run(a);
+        std::vector<arma::uword> paths(23);
+        for (arma::uword p = 0; p < 23; ++p)
+            paths[p] = p;
+        tdl_check_cov(c, paths, tdl_R4);
+    }
+
+    // One slice per path: the window keeps 3 paths, each with its own matrix; one with a diagonal other than 1
+    a.n_drop = 4000, a.window = {0.0, 41e-9};
+    arma::cx_cube R(4, 4, 3);
+    R.slice(0) = tdl_R4;
+    R.slice(1) = tdl_kron(tdl_cx(arma::mat({{1.0, 0.7}, {0.7, 1.0}})),
+                          tdl_cx(arma::mat({{1.0, 0.4}, {0.4, 1.0}})));
+    R.slice(2) = arma::cx_mat(arma::mat{{2.0, 0.0, 0.0, 0.0}, {0.0, 0.5, 0.0, 0.0}, {0.0, 0.0, 1.0, 0.0}, {0.0, 0.0, 0.0, 1.5}},
+                              arma::mat{{0.0, 0.6, 0.0, 0.0}, {-0.6, 0.0, 0.0, 0.0}, {0.0, 0.0, 0.0, 0.0}, {0.0, 0.0, 0.0, 0.0}});
+    a.corr = R;
+    {
+        const auto c = tdl_run(a);
+        REQUIRE(c[0].coeff[0].n_slices == 3);
+        for (arma::uword p = 0; p < 3; ++p)
+            tdl_check_cov(c, {p}, R.slice(p));
+    }
+
+    // Identity: the channel without corr; TDL-D: the LOS path does not change, the fading paths do
+    tdl_args b;
+    b.model = "TDL-D", b.n_tx = 2, b.n_rx = 2, b.n_drop = 2, b.seed = 12, b.time_grid = {2e-3}, b.fd = 30.0;
+    const auto x = tdl_run(b);
+    b.corr = arma::cx_cube(4, 4, 1, arma::fill::zeros);
+    b.corr.slice(0).eye();
+    const auto y = tdl_run(b);
+    b.corr = arma::cx_cube(tdl_R4.memptr(), 4, 4, 1);
+    const auto z = tdl_run(b);
+    for (arma::uword i = 0; i < 2; ++i)
+        for (arma::uword s = 0; s < 3; ++s)
+        {
+            CHECK(arma::approx_equal(y[i].coeff[s], x[i].coeff[s], "absdiff", 1e-12));
+            CHECK(arma::approx_equal(z[i].coeff[s].slice(0), x[i].coeff[s].slice(0), "absdiff", 1e-12));
+            CHECK(arma::abs(z[i].coeff[s].slice(1) - x[i].coeff[s].slice(1)).max() > 1e-3);
+        }
+
+    // Closed form for 2 port pairs: R = [1, r; conj(r), 1] has the root L = [a, b r / |r|; b conj(r) / |r|, a] with
+    // a, b = (sqrt(1 + |r|) +- sqrt(1 - |r|)) / 2; each path with corr is L times the same path without it
+    {
+        tdl_args c;
+        c.n_rx = 2, c.seed = 14, c.time_grid = {2e-3}, c.fd = 40.0;
+        const auto u = tdl_run(c);
+        const cplx r(0.3, 0.4);
+        const double m = std::abs(r), ca = 0.5 * (std::sqrt(1.0 + m) + std::sqrt(1.0 - m)), cb = 0.5 * (std::sqrt(1.0 + m) - std::sqrt(1.0 - m));
+        const arma::cx_mat R2 = {{cplx(1.0, 0.0), r}, {std::conj(r), cplx(1.0, 0.0)}};
+        const arma::cx_mat L2 = {{cplx(ca, 0.0), cb * r / m}, {cb * std::conj(r) / m, cplx(ca, 0.0)}};
+        c.corr = arma::cx_cube(R2.memptr(), 2, 2, 1);
+        const auto v = tdl_run(c);
+        for (arma::uword s = 0; s < 3; ++s)
+            for (arma::uword p = 0; p < 23; ++p)
+            {
+                const arma::cx_vec x(u[0].coeff[s].slice_memptr(p), 2), y(v[0].coeff[s].slice_memptr(p), 2);
+                CHECK(std::abs(y[0] - (L2(0, 0) * x[0] + L2(0, 1) * x[1])) < 1e-12);
+                CHECK(std::abs(y[1] - (L2(1, 0) * x[0] + L2(1, 1) * x[1])) < 1e-12);
+            }
+    }
+
+    // Only the LOS path left (kf_dB = Inf): one all-zero slice is its LOS slice; kf_dB = -Inf removes it (13 slices)
+    {
+        tdl_args c;
+        c.model = "TDL-D", c.n_tx = 2, c.n_rx = 2, c.ds_kf = {NAN, INFINITY};
+        c.corr = arma::cx_cube(4, 4, 1, arma::fill::zeros);
+        REQUIRE(tdl_run(c)[0].coeff[0].n_slices == 1);
+        c.ds_kf = {NAN, -INFINITY}, c.corr = arma::cx_cube(4, 4, 13, arma::fill::zeros);
+        for (arma::uword p = 0; p < 13; ++p)
+            c.corr.slice(p) = tdl_R4;
+        REQUIRE(tdl_run(c)[0].coeff[0].n_slices == 13);
+    }
+
+    // One slice per path with TDL-D: the LOS slice may be all zero; it is checked but not used
+    b.corr = arma::cx_cube(4, 4, 14, arma::fill::zeros);
+    for (arma::uword p = 1; p < 14; ++p)
+        b.corr.slice(p) = tdl_R4;
+    const auto w = tdl_run(b);
+    for (arma::uword i = 0; i < 2; ++i)
+        for (arma::uword s = 0; s < 3; ++s)
+            CHECK(arma::approx_equal(w[i].coeff[s], z[i].coeff[s], "absdiff", 1e-12));
+}
+
+TEST_CASE("get_channels_tdl - Uplink with corr")
+{
+    // corr describes the downlink, pair i_rx + n_rx i_tx; the uplink element i_tx + n_tx i_rx has the same fading
+    tdl_args a;
+    a.n_tx = 3, a.n_rx = 2, a.n_drop = 1000, a.seed = 13, a.uplink = true;
+    const arma::cx_mat Rtx = {{cplx(1.0, 0.0), cplx(0.5, 0.3), cplx(0.1, -0.2)},
+                              {cplx(0.5, -0.3), cplx(1.2, 0.0), cplx(0.0, 0.4)},
+                              {cplx(0.1, 0.2), cplx(0.0, -0.4), cplx(0.8, 0.0)}};
+    const arma::cx_mat Rrx = {{cplx(1.0, 0.0), cplx(0.0, 0.6)}, {cplx(0.0, -0.6), cplx(1.0, 0.0)}};
+    const arma::cx_mat R = tdl_kron(Rtx, Rrx) + 0.3 * tdl_kron(arma::eye<arma::cx_mat>(3, 3), arma::cx_mat(2, 2, arma::fill::ones));
+    a.corr = arma::cx_cube(R.memptr(), 6, 6, 1);
+    const auto c = tdl_run(a);
+    REQUIRE(c[0].coeff[0].n_rows == 3);
+    arma::cx_mat R_ul(6, 6);
+    for (arma::uword u = 0; u < 6; ++u)
+        for (arma::uword v = 0; v < 6; ++v)
+            R_ul(u, v) = R(u / 3 + 2 * (u % 3), v / 3 + 2 * (v % 3)); // Uplink u = i_tx + 3 i_rx, downlink i_rx + 2 i_tx
+    std::vector<arma::uword> paths(23);
+    for (arma::uword p = 0; p < 23; ++p)
+        paths[p] = p;
+    tdl_check_cov(c, paths, R_ul);
 }
 
 TEST_CASE("get_channels_tdl - Use with freq_response and HDF5")
@@ -648,7 +928,39 @@ TEST_CASE("get_channels_tdl - input validation")
         REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 0), Equals("Input 'n_drop' must be at least 1."));
         REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, -2), Equals("Input 'seed' must be >= 0, or -1 for the system random device."));
     }
-    SECTION("time_grid, max_doppler, doppler_shift, corr, n_sin")
+    SECTION("corr")
+    {
+        const arma::cx_cube I1(1, 1, 1, arma::fill::ones);
+        REQUIRE_NOTHROW(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, I1));
+        REQUIRE_NOTHROW(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, arma::cx_cube(1, 1, 23, arma::fill::ones)));
+        const std::string size = "Input 'corr' must be empty or of size [2, 2, 1] or [2, 2, 23] (port pairs, paths).";
+        REQUIRE_THROWS_WITH(call("TDL-A", 1, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, I1), Equals(size));
+        REQUIRE_THROWS_WITH(call("TDL-A", 1, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, arma::cx_cube(2, 1, 1, arma::fill::ones)), Equals(size));
+        REQUIRE_THROWS_WITH(call("TDL-A", 1, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, arma::cx_cube(2, 2, 2, arma::fill::ones)), Equals(size));
+        arma::cx_cube R(2, 2, 1, arma::fill::zeros);
+        R.slice(0).eye();
+        R(0, 1, 0) = cplx(NaN, 0.0);
+        REQUIRE_THROWS_WITH(call("TDL-A", 1, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, R), Equals("Input 'corr' must hold finite values."));
+        R(0, 1, 0) = cplx(0.0, 0.5);
+        REQUIRE_THROWS_WITH(call("TDL-A", 1, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, R),
+                            Equals("Input 'corr' must be Hermitian within 1e-6 times its largest diagonal value."));
+        R(1, 0, 0) = cplx(0.0, -2.0), R(0, 1, 0) = cplx(0.0, 2.0);
+        REQUIRE_THROWS_WITH(call("TDL-A", 1, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, R),
+                            Equals("Input 'corr' must be positive semidefinite: an eigenvalue is below -1e-3 times its largest diagonal value."));
+
+        // One slice per path: the message names the slice; the LOS slice of TDL-D may be all zero, but it is checked
+        arma::cx_cube Rp(2, 2, 14, arma::fill::zeros);
+        for (arma::uword p = 1; p < 14; ++p)
+            Rp.slice(p).eye();
+        REQUIRE_NOTHROW(call("TDL-D", 1, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, Rp));
+        Rp(0, 1, 0) = Rp(1, 0, 0) = 1.0;
+        REQUIRE_THROWS_WITH(call("TDL-D", 1, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, Rp),
+                            Equals("Entry 0: Input 'corr' must be positive semidefinite: an eigenvalue is below -1e-3 times its largest diagonal value."));
+        Rp(0, 1, 0) = Rp(1, 0, 0) = 0.0;
+        Rp.slice(3).zeros();
+        REQUIRE_THROWS_WITH(call("TDL-D", 1, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, Rp), Equals("Entry 3: Input 'corr' must have a positive diagonal value."));
+    }
+    SECTION("time_grid, max_doppler, doppler_shift, n_sin")
     {
         REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {1.0, 0.1, 0.0}),
                             Equals("Input 'time_grid' must have at most 2 entries: [observation_time, update_interval]."));
@@ -658,8 +970,6 @@ TEST_CASE("get_channels_tdl - input validation")
             REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, f), Equals("Input 'max_doppler' must be finite and >= 0."));
         for (double f : {NaN, Inf, -Inf})
             REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, f), Equals("Input 'doppler_shift' must be finite."));
-        REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, arma::cx_cube(1, 1, 1, arma::fill::ones)),
-                            Equals("Input 'corr' must be empty."));
         REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, no_los, {}, {}, {}, {}, 0),
                             Equals("Input 'n_sin' must be at least 1."));
     }

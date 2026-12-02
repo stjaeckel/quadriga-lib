@@ -10,6 +10,7 @@
 #include "qd_helpers_channel.hpp"
 #include "qd_helpers_gbsm.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <complex>
@@ -715,7 +716,8 @@ Generate the channels of a TDL model of TR 38.901
   ports; the LOS path of TDL-D and TDL-E is the first one, if it is not removed
 - The table is scaled first: K-factor (eq. 7.7.6-1), delays to the RMS delay spread (7.7.3, LOS included), beams
   (spatial filter of 7.7.4), delay window, power normalisation; rows without power are removed. Then the fading of
-  each path, port pair and realisation is a sum of waves with the classical Doppler spectrum
+  each path, port pair and realisation is a sum of waves with the classical Doppler spectrum, optionally correlated
+  between the port pairs (7.7.5.2)
 
 ## Declaration:
 ```
@@ -759,7 +761,10 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
   paths have the classical spectrum within ±f_D, the LOS path the shift 0.7 f_D; 0 = static fading
 - **`doppler_shift`** *(optional)* — Doppler shift f_s in Hz of all paths, the LOS included, e.g. of a satellite or a
   frequency offset; a negative value lowers the frequency
-- **`corr`** *(optional)* — Spatial correlation of the fading part; must be empty in this version
+- **`corr`** *(optional)* — Spatial correlation of the fading part (Notes), `[n_pair, n_pair, 1]` for all paths or
+  `[n_pair, n_pair, n_path]` per path of the returned channel, `n_pair = n_rx · n_tx`: R(a, b) = E[h_a · conj(h_b)] of the
+  port pairs a = `i_rx + n_rx · i_tx` (0-based); finite, Hermitian and positive semidefinite, e.g. from [[spatial_correlation]];
+  the slice of the LOS path is not used and may be zero; omitted = independent
 - **`los_matrix`** *(optional)* — LOS coefficients of the port pairs, `[n_rx, n_tx]`, finite, TDL-D and TDL-E only;
   a magnitude other than 1 changes the K-factor of that pair; omitted = all ones (rank 1)
 - **`tx_beam_deg`** *(optional)* — Tx beam (spatial filter of eq. 7.7-3): full widths `{azimuth, elevation}` in
@@ -771,8 +776,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 - **`window`** *(optional)* — Delay window `{start, end}` in s, 0 <= start <= end: rows with a scaled delay outside
   lose their power, both limits included; omitted = none
 - **`n_sin`** *(optional)* — Number of waves per fading process, >= 1
-- **`uplink`** *(optional)* — Return the uplink (Notes); all inputs, also `n_tx`, `n_rx` and `los_matrix`, still describe
-  the downlink
+- **`uplink`** *(optional)* — Return the uplink (Notes); all inputs, also `n_tx`, `n_rx`, `corr` and `los_matrix`, still
+  describe the downlink
 - **`normalize`** *(optional)* — true: the path powers sum to 1, LOS included; false: the table powers after the
   K-factor, also after the beams and the window
 
@@ -793,9 +798,14 @@ auto c2 = quadriga_lib::get_channels_tdl("TDL-D", 1, 2, 3.5e9, 1, 1, {100e-9, 12
 ## Notes:
 - **Fading** (7.7.2): with N = `n_sin` and the path power P, a fading path of a port pair is
   `sqrt(P / N) · sum_k exp(j (2π f_D t cos(2π (k + u) / N) + φ_k))`, with u in [0, 1) and the phases φ_k
-  drawn anew for each path, port pair and realisation, so they are uncorrelated; averaged over realisations,
-  the autocorrelation is J0(2π f_D τ). The LOS path is `sqrt(P) · los_matrix · exp(j (2π 0.7 f_D t + φ))`, with one random phase φ per
+  drawn anew for each path, port pair and realisation, so they are uncorrelated without `corr`; averaged over
+  realisations, the autocorrelation is J0(2π f_D τ). The LOS path is `sqrt(P) · los_matrix · exp(j (2π 0.7 f_D t + φ))`, with one random phase φ per
   realisation for all port pairs. Every coefficient is then multiplied by `exp(j 2π f_s t)`
+- **Spatial correlation**: with `corr`, the vector of the port pairs of each fading path is multiplied by the
+  Hermitian root L of R (L · L^H = R); the LOS path is not changed. A diagonal other than 1 also sets the relative power
+  of the port pairs. R must be Hermitian within 1e-6 times its largest diagonal value; eigenvalues down to -1e-3 times
+  that value, e.g. of the TS matrices printed with 4 digits, are set to 0. A complex matrix `R` `[n, n]` is passed as
+  `arma::cx_cube(R.memptr(), n, n, 1)`
 - **K-factor and beams**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last TDL-D delay is 416 µs.
   Beams act after the K-factor and keep the delays, so K and the delay spread can change. With a low K, the strongest
   row and so the default beam direction can be a fading one (TDL-D below about -4.4 dB, TDL-E below about -6.5 dB)
@@ -805,6 +815,7 @@ auto c2 = quadriga_lib::get_channels_tdl("TDL-D", 1, 2, 3.5e9, 1, 1, {100e-9, 12
 - [[channel]] (the returned objects)
 - [[freq_response]] (frequency response of the channels at given subcarriers)
 - [[get_channels_cdl]] (the CDL models with antenna arrays)
+- [[spatial_correlation]] (the correlation matrices of TS 36.101 and TS 38.101-4 for `corr`)
 - [[channel_reverse]] (the uplink)
 MD!*/
 
@@ -833,8 +844,6 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tdl(const 
         throw std::invalid_argument("Input 'max_doppler' must be finite and >= 0.");
     if (!std::isfinite(doppler_shift))
         throw std::invalid_argument("Input 'doppler_shift' must be finite.");
-    if (corr.n_elem != 0)
-        throw std::invalid_argument("Input 'corr' must be empty.");
     if (n_sin == 0)
         throw std::invalid_argument("Input 'n_sin' must be at least 1.");
 
@@ -853,6 +862,26 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tdl(const 
     const double pi = arma::datum::pi;
     const arma::uword n_path = t.power.n_elem, n_pair = n_rx * n_tx, n_snap = times.n_elem > 0 ? times.n_elem : 1;
     const arma::vec T = times.n_elem > 0 ? times : arma::vec{0.0};
+
+    // Spatial correlation (7.7.5.2): the Hermitian root L of each slice, L L^H = R, for the fading paths; the slice of
+    // the LOS path is only checked
+    std::vector<arma::cx_mat> L_corr; // Empty: independent fading; else one root for all paths or one per path
+    if (corr.n_elem != 0)
+    {
+        if (corr.n_rows != n_pair || corr.n_cols != n_pair || (corr.n_slices != 1 && corr.n_slices != n_path))
+        {
+            const std::string n = std::to_string(n_pair);
+            throw std::invalid_argument("Input 'corr' must be empty or of size [" + n + ", " + n + ", 1] or [" + n + ", " + n +
+                                        ", " + std::to_string(n_path) + "] (port pairs, paths).");
+        }
+        for (arma::uword s = 0; s < corr.n_slices; ++s)
+        {
+            const bool los = corr.n_slices == n_path && t.type[s] == 0;
+            const std::string input = corr.n_slices > 1 ? "Entry " + std::to_string(s) + ": Input 'corr'" : "Input 'corr'";
+            arma::cx_mat L = qd_hermitian_root(corr.slice_memptr(s), n_pair, input, los);
+            L_corr.push_back(los ? arma::cx_mat() : L);
+        }
+    }
 
     // Random numbers: one seed per realisation (the raw outputs of one generator in order, so that realisation i does
     // not depend on n_drop); per realisation, the LOS phase first, then one seed per row of the printed table, so that
@@ -884,10 +913,12 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tdl(const 
 
     // Coefficients per realisation and path (7.7.2): a fading path is a sum of n_sin waves per port pair with the
     // angles 2 pi (k + u) / N and random phases; the LOS path rotates with 0.7 f_D and the random phase of the
-    // realisation; every coefficient is multiplied by exp(j 2 pi f_s t). In parallel from 1e4 wave samples (measured:
+    // realisation; every coefficient is multiplied by exp(j 2 pi f_s t). With corr, the vector of the port pairs of a
+    // fading path is multiplied by L at each snapshot. In parallel from 1e4 wave samples or products by L (measured:
     // about 27 ns per sample on one thread, 32 threads 10 to 20 times faster from about 3000 samples)
     const double w_s = 2.0 * pi * doppler_shift, w_los = 2.0 * pi * 0.7 * max_doppler;
-    const double work = (double)n_drop * (double)n_path * (double)n_pair * (double)n_snap * (double)n_sin;
+    const double work = (double)n_drop * (double)n_path * (double)n_pair * (double)n_snap *
+                        ((double)n_sin + (L_corr.empty() ? 0.0 : (double)n_pair));
     qd_batch_loop(n_drop * n_path, n_drop * n_path > 1 && work >= 1.0e4, nullptr, [&](size_t k)
     {
         const arma::uword r = k / n_path, p = k % n_path;
@@ -923,6 +954,22 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tdl(const 
                 coeff[s].slice_memptr(p)[q] = a * h;
             }
         }
+        if (L_corr.empty())
+            return;
+        const arma::cx_mat &Lp = L_corr[L_corr.size() == 1 ? 0 : p];
+        std::vector<std::complex<double>> h(n_pair);
+        for (arma::uword s = 0; s < n_snap; ++s) // x = L h
+        {
+            std::complex<double> *x = coeff[s].slice_memptr(p);
+            std::copy(x, x + n_pair, h.begin());
+            std::fill(x, x + n_pair, std::complex<double>(0.0));
+            for (arma::uword b = 0; b < n_pair; ++b)
+            {
+                const std::complex<double> *l = Lp.colptr(b);
+                for (arma::uword a = 0; a < n_pair; ++a)
+                    x[a] += qd_cmul(l[a], h[b]);
+            }
+        }
     });
 
     for (arma::uword i = 0; i < n_drop; ++i)
@@ -932,4 +979,140 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tdl(const 
         out[i].name = model + "_" + std::to_string(i); // After the reversal, which swaps the two parts of a name
     }
     return out;
+}
+
+/*!MD
+# spatial_correlation
+MIMO correlation matrix of TS 36.101 and TS 38.101-4 for the TDL models
+
+- The spatial correlation matrix R_spat of the 3GPP test specifications (TS 36.101 and TS 38.101-4, Annex B) for
+  uniform linear and cross-polarised panel arrays at the BS and the UT, as input `corr` of [[get_channels_tdl]]
+  (TR 38.901 clause 7.7.5.2)
+- Ports of each end in the order of the [[generate_antenna]] panels: the polarisation varies fastest, then the row
+  (`M_P`), then the column (`N_P`). A port pair has the 0-based index `i_ut + n_ut · i_bs`, the order of a downlink
+  `coeff` slice (`i_rx + n_rx · i_tx`). The TS number the antennas with the polarisation slowest and, in 2D arrays,
+  the column fastest, so their printed matrices list the pairs in another order
+- For the pairs of the BS port (p, m, n) and the UT port (q, k, l), and of (p', m', n') and (q', k', l'), with M, N, K
+  and L rows and columns at the BS and the UT:
+  $R = \alpha_V^{((m-m')/(M-1))^2} \alpha_H^{((n-n')/(N-1))^2} \beta_V^{((k-k')/(K-1))^2} \beta_H^{((l-l')/(L-1))^2} g$,
+  with a factor 1 for a dimension of size 1; g = 0 for q ≠ q', g = 1 for q = q' and p = p', otherwise g = −γ for the
+  first and +γ for the second UT polarisation
+- The matrix describes the downlink (the BS is the Tx). The `uplink` of [[get_channels_tdl]] reverses the finished
+  channel, whose pairs then have the index `i_bs + n_bs · i_ut`; this gives the uplink matrices of TS 36.104 and
+  TS 38.104 with the pairs reordered
+
+## Declaration:
+```
+arma::cx_cube quadriga_lib::spatial_correlation(
+    const uint_list &bs_ports,
+    const uint_list &ut_ports,
+    const double_list &alpha = {},
+    const double_list &beta = {},
+    double gamma = 0.0);
+```
+
+## Inputs:
+- **`bs_ports`** — BS ports `{M_P, N_P, P}`: per column (vertical), per row (horizontal), and the number of
+  polarisations, 1 or 2 (not the `pol` code of [[generate_antenna]]); missing or zero entries are 1; (N1, N2, P) in
+  the TS; at most 4096 port pairs together with `ut_ports`
+- **`ut_ports`** — UT ports `{M_P, N_P, P}`, as `bs_ports`
+- **`alpha`** *(optional)* — BS correlation `{vertical, horizontal}` (α1 and α2 in the TS), in [0, 1]; one value
+  for both; omitted = 0
+- **`beta`** *(optional)* — UT correlation `{vertical, horizontal}`, in [0, 1]; one value for both; omitted = 0
+- **`gamma`** *(optional)* — Cross-polar correlation γ between the two BS polarisations, in [−1, 1]; no effect with one
+  BS polarisation
+
+## Returns:
+- Correlation matrix `[n_pair, n_pair, 1]`, `n_pair = n_bs · n_ut`, with imaginary part 0
+
+## Example:
+```
+// Cross-polarised high correlation of TS 38.101-4, 8 BS ports (4 rows, 2 polarisations) and 2 UT ports
+const arma::cx_cube R = quadriga_lib::spatial_correlation({4, 1, 2}, {1, 1, 2}, 0.9, 0.9, 0.3);
+auto chan = quadriga_lib::get_channels_tdl("TDL-A", 8, 2, 3.5e9, 1, 1, {30e-9}, {1.0, 1e-3}, 10.0, 0.0, R);
+// Uplink with the medium correlation of TS 38.104, 4 BS ports and 2 UT ports: the inputs describe the downlink
+const arma::cx_cube R_ul = quadriga_lib::spatial_correlation({4}, {2}, 0.9, 0.3);
+auto ul = quadriga_lib::get_channels_tdl("TDL-A", 4, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, R_ul, {}, {}, {}, {}, {}, 32, true);
+```
+
+## Notes:
+- **Levels of the TS** (α at the BS, β at the UT):
+
+  | Level | α | β | γ | Arrays, direction | Source |
+  | --- | --- | --- | --- | --- | --- |
+  | Low | 0 | 0 | | linear, both | TS 36.101, 36.104, 38.101-4, 38.104 |
+  | Medium | 0.3 | 0.9 | | linear, downlink | TS 36.101, 38.101-4 |
+  | Medium | 0.9 | 0.3 | | linear, uplink | TS 36.104, 38.104 |
+  | Medium A | 0.3 | 0.3874 | | linear, downlink | TS 36.101, 38.101-4 |
+  | Medium B | 0.3 | 0.005154 | | linear, downlink | TS 36.101, 38.101-4 |
+  | Medium C | 0 | 0.07179 | | linear, downlink | TS 38.101-4 |
+  | High | 0.9 | 0.9 | | linear, both | TS 36.101, 36.104, 38.101-4, 38.104 |
+  | Medium (TS 36.101: Medium A) | 0.3 | 0.6 | 0.2 | cross-polarised, downlink | TS 36.101, 38.101-4 |
+  | High | 0.9 | 0.9 | 0.3 | cross-polarised, downlink | TS 36.101, 38.101-4 |
+  | Low | 0 | 0 | 0 | cross-polarised, uplink (the only level) | TS 36.104, 38.104 |
+- **Rounding**: the TS print the matrices with 4 digits and regularise some of them as (R + a I) / (1 + a), so that
+  they stay positive semidefinite; the values returned here are not rounded and need no regularisation
+
+## See also:
+- [[get_channels_tdl]] (the TDL channels with this correlation)
+- [[generate_antenna]] (the port order of the panel arrays)
+MD!*/
+
+arma::cx_cube quadriga_lib::spatial_correlation(const uint_list &bs_ports, const uint_list &ut_ports, const double_list &alpha,
+                                                const double_list &beta, double gamma)
+{
+    // Ports {M_P, N_P, P} of an end, missing or zero entries are 1; correlations {vertical, horizontal}, one value: both
+    auto ports = [](const uint_list &x, const char *name)
+    {
+        const arma::uvec &v = x.vec();
+        arma::uvec p = {1, 1, 1};
+        for (arma::uword i = 0; i < v.n_elem && i < 3; ++i)
+            p[i] = v[i] == 0 ? 1 : v[i];
+        if (v.n_elem > 3 || p[2] > 2)
+            throw std::invalid_argument("Input '" + std::string(name) + "' must hold at most 3 entries {M_P, N_P, P}, with P = 1 or 2.");
+        return p;
+    };
+    auto corr = [](const double_list &x, const char *name)
+    {
+        const arma::vec &v = x.vec();
+        if (v.n_elem > 2 || arma::any(v < 0.0 || v > 1.0) || v.has_nan())
+            throw std::invalid_argument("Input '" + std::string(name) + "' must be empty or hold 1 or 2 values in [0, 1].");
+        return v.n_elem == 0 ? arma::vec{0.0, 0.0} : arma::vec{v[0], v[v.n_elem - 1]};
+    };
+    const arma::uvec bs = ports(bs_ports, "bs_ports"), ut = ports(ut_ports, "ut_ports");
+    if ((double)bs[0] * (double)bs[1] * (double)bs[2] * (double)ut[0] * (double)ut[1] * (double)ut[2] > 4096.0) // 256 MiB
+        throw std::invalid_argument("Inputs 'bs_ports' and 'ut_ports' must give at most 4096 port pairs.");
+    const arma::vec a = corr(alpha, "alpha"), b = corr(beta, "beta");
+    if (!(gamma >= -1.0 && gamma <= 1.0))
+        throw std::invalid_argument("Input 'gamma' must be finite and in [-1, 1].");
+
+    // Correlation of the indices i and j of a dimension of size N: c^(((i - j) / (N - 1))^2), 1 for i = j (0^0 = 1)
+    auto f = [](double c, arma::uword i, arma::uword j, arma::uword N)
+    {
+        if (i == j)
+            return 1.0;
+        const double d = ((double)i - (double)j) / (double)(N - 1);
+        return std::pow(c, d * d);
+    };
+
+    // Port i of an end {M, N, P} in the order of generate_antenna: polarisation i % P, row (i / P) % M, column i / (P M).
+    // R of the pairs (BS port x, UT port y) and (x', y'), pair index y + n_ut x, is the product of the four Toeplitz
+    // factors and g: 0 for different UT polarisations, 1 for equal BS polarisations, else -gamma for the first UT
+    // polarisation and +gamma for the second (TS 38.101-4 and TS 36.101, cross-polarised arrays)
+    const arma::uword n_bs = bs[0] * bs[1] * bs[2], n_ut = ut[0] * ut[1] * ut[2], n = n_bs * n_ut;
+    arma::cx_cube R(n, n, 1, arma::fill::zeros);
+    for (arma::uword x2 = 0; x2 < n_bs; ++x2)
+        for (arma::uword y2 = 0; y2 < n_ut; ++y2)
+            for (arma::uword x = 0; x < n_bs; ++x)
+                for (arma::uword y = 0; y < n_ut; ++y)
+                {
+                    const arma::uword p = x % bs[2], p2 = x2 % bs[2], q = y % ut[2], q2 = y2 % ut[2];
+                    if (q != q2)
+                        continue;
+                    const double g = p == p2 ? 1.0 : (q == 0 ? -gamma : gamma);
+                    R(y + n_ut * x, y2 + n_ut * x2, 0) =
+                        g * f(a[0], (x / bs[2]) % bs[0], (x2 / bs[2]) % bs[0], bs[0]) * f(a[1], x / (bs[2] * bs[0]), x2 / (bs[2] * bs[0]), bs[1]) *
+                        f(b[0], (y / ut[2]) % ut[0], (y2 / ut[2]) % ut[0], ut[0]) * f(b[1], y / (ut[2] * ut[0]), y2 / (ut[2] * ut[0]), ut[1]);
+                }
+    return R;
 }
