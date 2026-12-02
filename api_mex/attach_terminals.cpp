@@ -30,8 +30,8 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
 - **`layout`** — Layout struct with links from [[init_link_states]]; fields in [[layout_csv_read]]; Tx nodes required if
   there are terminals
 - **`rule`** — `'large_scale'` or `'rsrp'`; default: `'large_scale'`
-- **`rays`** — `'rsrp'`: rays of all links from [[generate_rays]], possibly edited, required; cell array `[n_link, 1]`
-  of `1xN` struct arrays, `N = 1` or `n_freq`; default: `{}`
+- **`rays`** — `'rsrp'`: rays of all links from [[generate_rays]], possibly edited; `{}` or `[]` = generated (Notes);
+  cell array `[n_link, 1]` of `1xN` struct arrays, `N = 1` or `n_freq`; default: `{}`
 - **`i_freq`** — Frequency index into `layout.center_freq`, 1-based; default: 1
 - **`tx_port`** — Port of the Tx antennas, 1-based; default: 1
 - **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes); default:
@@ -58,6 +58,10 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
   gives it; no rays
 - **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of `abs(h)^2` over the rays of [[gbsm_single_link_channel]]
   (`output = 'rays'`, mobility `'phase'`), link gain included, transmit power 1
+- **Rays**: without `rays`, `'rsrp'` generates the rays of the first segment of each link, at all frequencies of the
+  layout and at the cost of one [[generate_rays]] call, from the current `layout.links` (also when edited), in batches
+  of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
+  twice when the channels need them anyway
 - **Oxygen** (`oxygen`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `'rsrp'`
   attenuates each ray over its path length, as the channel functions do; rays that are already attenuated get the loss
   twice. `'large_scale'` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the

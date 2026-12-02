@@ -2487,8 +2487,10 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, []
   outer cells see the interference of a large network, also with one site
 - **Serving sector**: the BS sector with the highest coupling gain (`'large_scale'`, TR 38.901 Table 7.8-1) or RSRP
   (`'rsrp'`, Table 7.8-2) at the first frequency and for the first BS port with non-zero weights (no beam selection),
-  see [attach_terminals](#attach_terminals); `'rsrp'` and `links` = `'all'` generate the rays of all links, the others only those to
-  the serving sites
+  see [attach_terminals](#attach_terminals). `links` = `'all'` generates the rays of all links once; the others generate only those to
+  the serving sites, and with `'rsrp'` the attachment first generates the rays of all links in batches and discards
+  them: about 1/n_site more ray generation than `'all'` (5 % with 19 sites), while only the rays to the serving
+  sites are held
 - **Time evolution**: the UTs move from their drop position along their direction at their speed; delays and angles of
   the clusters stay, the phases follow the motion (mobility `'phase'` of [get_channels_from_rays](#get_channels_from_rays))
 - **Several frequencies**: the clusters come from the same random values at all frequencies, scaled by the spreads of
@@ -4021,8 +4023,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#attach_terminals) · [Python](quadriga_li
 - **`layout`** — Layout struct with links from [init_link_states](#init_link_states); fields in [layout_csv_read](#layout_csv_read); Tx nodes required if
   there are terminals
 - **`rule`** — `'large_scale'` or `'rsrp'`; default: `'large_scale'`
-- **`rays`** — `'rsrp'`: rays of all links from [generate_rays](#generate_rays), possibly edited, required; cell array `[n_link, 1]`
-  of `1xN` struct arrays, `N = 1` or `n_freq`; default: `{}`
+- **`rays`** — `'rsrp'`: rays of all links from [generate_rays](#generate_rays), possibly edited; `{}` or `[]` = generated (Notes);
+  cell array `[n_link, 1]` of `1xN` struct arrays, `N = 1` or `n_freq`; default: `{}`
 - **`i_freq`** — Frequency index into `layout.center_freq`, 1-based; default: 1
 - **`tx_port`** — Port of the Tx antennas, 1-based; default: 1
 - **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes); default:
@@ -4049,6 +4051,10 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
   gives it; no rays
 - **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of `abs(h)^2` over the rays of [gbsm_single_link_channel](#gbsm_single_link_channel)
   (`output = 'rays'`, mobility `'phase'`), link gain included, transmit power 1
+- **Rays**: without `rays`, `'rsrp'` generates the rays of the first segment of each link, at all frequencies of the
+  layout and at the cost of one [generate_rays](#generate_rays) call, from the current `layout.links` (also when edited), in batches
+  of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
+  twice when the channels need them anyway
 - **Oxygen** (`oxygen`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `'rsrp'`
   attenuates each ray over its path length, as the channel functions do; rays that are already attenuated get the loss
   twice. `'large_scale'` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the

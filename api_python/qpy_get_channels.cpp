@@ -1084,8 +1084,10 @@ H = qd.channel.freq_response( chan[0]["coeff"], chan[0]["delay"], np.linspace(0,
   outer cells see the interference of a large network, also with one site
 - **Serving sector**: the BS sector with the highest coupling gain (`"large_scale"`, TR 38.901 Table 7.8-1) or RSRP
   (`"rsrp"`, Table 7.8-2) at the first frequency and for the first BS port with non-zero weights (no beam selection),
-  see [[attach_terminals]]; `"rsrp"` and `links` = `"all"` generate the rays of all links, the others only those to
-  the serving sites
+  see [[attach_terminals]]. `links` = `"all"` generates the rays of all links once; the others generate only those to
+  the serving sites, and with `"rsrp"` the attachment first generates the rays of all links in batches and discards
+  them: about 1/n_site more ray generation than `"all"` (5 % with 19 sites), while only the rays to the serving
+  sites are held
 - **Time evolution**: the UTs move from their drop position along their direction at their speed; delays and angles of
   the clusters stay, the phases follow the motion (mobility `"phase"` of [[get_channels_from_rays]])
 - **Several frequencies**: the clusters come from the same random values at all frequencies, scaled by the spreads of

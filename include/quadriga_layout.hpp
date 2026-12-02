@@ -291,7 +291,7 @@ namespace quadriga_lib
     arma::uvec attach_terminals(
         const layout &layout,                                    // Layout with links from init_link_states
         const std::string &rule = "large_scale",                 // "large_scale" or "rsrp"
-        const std::vector<std::vector<gbsm_rays>> &rays = {},    // "rsrp": rays of all links from generate_rays, required; "large_scale": unused
+        const std::vector<std::vector<gbsm_rays>> &rays = {},    // "rsrp": rays of all links from generate_rays; empty = generated in batches; "large_scale": unused
         arma::uvec *site = nullptr,                              // Optional output: serving site per Rx terminal, 0-based, [n_rx_terminal]
         arma::mat *gain_dB = nullptr,                            // Optional output: coupling gain or RSRP in [dB], [n_rx_terminal, n_tx_node]
         arma::uword i_freq = 0,                                  // Frequency index into layout.center_freq, 0-based

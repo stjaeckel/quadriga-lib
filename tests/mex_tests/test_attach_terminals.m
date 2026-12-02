@@ -64,6 +64,27 @@ for i_freq = 1 : 2
 end
 assertTrue( all( off(:) - on(:) > 15 * d(:) / 1000 - 1e-10 ) );                  % no path is shorter than the LOS distance
 
+%% 'rsrp' without rays ({}, [] or not given): generated, the values of the call with the rays of generate_rays
+for i_freq = 1 : 2                                                              % 3.5 GHz without, 60 GHz with oxygen
+    oxygen = i_freq == 2;
+    [ n0, s0, g0 ] = quadriga_lib.attach_terminals( Lo, 'rsrp', rays_o, i_freq, 1, oxygen );
+    for e = { {}, [] }
+        [ n1, s1, g1 ] = quadriga_lib.attach_terminals( Lo, 'rsrp', e{1}, i_freq, 1, oxygen );
+        assertEqual( n1, n0 );
+        assertEqual( s1, s0 );
+        assertElementsAlmostEqual( g1, g0, 'absolute', 1e-10 );
+    end
+end
+[ ~, ~, g1 ] = quadriga_lib.attach_terminals( L2, 'rsrp' );
+assertElementsAlmostEqual( g1, rsrp, 'absolute', 1e-10 );
+write_text( fn_tx, 'name,x,y,z,scenario\nA,0,0,25,UMa\n' );                   % a terminal at the only site: no link
+write_text( fn_rx, 'name,x,y,z,indoor\nU1,0,0,25,0\n' );
+Le = quadriga_lib.init_link_states( quadriga_lib.layout_csv_read( fn_tx, fn_rx, 3.5e9 ), '38.901', [], false, 2e9, '', 5 );
+[ ne, se, ge ] = quadriga_lib.attach_terminals( Le, 'rsrp' );
+assertEqual( ne, uint64( 1 ) );                                                 % node 1, gain -Inf
+assertEqual( se, uint64( 1 ) );
+assertEqual( ge, -Inf );
+
 %% Unknown fields in the nested rays
 rays_x = rays;
 rays_x{1}(1).foo = 1;
@@ -95,7 +116,7 @@ assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', {}, 1, 0 ),
 assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', {}, 3 ), 'Input ''i_freq'' must select one of the 2 frequencies of the layout.' );   % C++
 assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', {}, 1, 3 ), 'Input ''tx_port'' must select one of the 2 ports' );                        % C++
 assert_throws( @() quadriga_lib.attach_terminals( L2, 'foo' ), 'Input ''rule'' must be ''large_scale'' or ''rsrp''.' );                                                 % C++
-assert_throws( @() quadriga_lib.attach_terminals( L2, 'rsrp' ), 'Input ''rays'' must hold the rays of all links' );                                                  % C++
+assert_throws( @() quadriga_lib.attach_terminals( L2, 'rsrp', rays(1:end-1) ), 'Input ''rays'' must be empty or hold the rays of all links' );                         % C++
 
 end
 

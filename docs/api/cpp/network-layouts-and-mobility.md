@@ -285,7 +285,8 @@ arma::uvec quadriga_lib::attach_terminals(
 ### Inputs:
 - **`layout`** — Layout with links from [init_link_states](#init_link_states); Tx nodes required if there are terminals
 - **`rule`** *(optional)* — `"large_scale"` or `"rsrp"`
-- **`rays`** *(optional)* — `"rsrp"`: rays of all links from [generate_rays](#generate_rays), possibly edited; `[n_link][1 or n_freq]`
+- **`rays`** *(optional)* — `"rsrp"`: rays of all links from [generate_rays](#generate_rays), possibly edited; omitted = generated
+  (Notes); `[n_link][1 or n_freq]`
 - **`i_freq`** *(optional)* — Frequency index, 0-based
 - **`tx_port`** *(optional)* — Port of the Tx antennas, 0-based
 - **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
@@ -316,6 +317,10 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
   gives it; no rays
 - **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
   [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel) (`output = "rays"`, mobility `"phase"`), link gain included, transmit power 1
+- **Rays**: without `rays`, `"rsrp"` generates the rays of the first segment of each link, at all frequencies of the
+  layout and at the cost of one [generate_rays](#generate_rays) call, from the current `layout.links` (also when edited), in batches
+  of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
+  twice when the channels need them anyway
 - **Oxygen** (`oxygen`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `"rsrp"`
   attenuates each ray over its path length, as the channel functions do; rays that are already attenuated get the loss
   twice. `"large_scale"` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the

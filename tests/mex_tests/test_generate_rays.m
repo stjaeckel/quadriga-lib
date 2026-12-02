@@ -67,6 +67,15 @@ assertEqual( rq{1}.center_freq, [ 2e9; 3.5e9 ] );
 assertEqual( size( rq{1}.power ), [ numel( rq{1}.delay ), 2 ] );
 assertEqual( size( rq{1}.fbs_pos ), [ 3, numel( rq{1}.delay ) ] );
 
+%% Empty result: a terminal at the position of the only site has no propagation link
+write_text( fn_tx, 'name,x,y,z,scenario\nA,0,0,25,UMa\n' );
+write_text( fn_rx, 'name,x,y,z,indoor\nU1,0,0,25,0\n' );
+Le = quadriga_lib.init_link_states( quadriga_lib.layout_csv_read( fn_tx, fn_rx, 2e9 ), '38.901', [], false, 2e9, '', 5 );
+assertEqual( numel( Le.links.i_tx ), 0 );
+re = quadriga_lib.generate_rays( Le );
+assertTrue( iscell( re ) );
+assertEqual( size( re ), [ 0, 1 ] );
+
 %% Outputs: none
 quadriga_lib.generate_rays( L2, 1 );
 assertTrue( isequaln( ans, rays(1) ) );

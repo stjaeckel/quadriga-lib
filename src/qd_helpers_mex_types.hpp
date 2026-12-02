@@ -992,16 +992,18 @@ inline std::vector<std::vector<quadriga_lib::gbsm_rays>> qd_mex_cell2rays(const 
     return rays;
 }
 
-// rays[n_link][n_obj] -> cell array (n_link x 1) of 1 x n_obj struct arrays with the fields of ssf_rays
-inline mxArray *qd_mex_rays2cell(const std::vector<std::vector<quadriga_lib::gbsm_rays>> &rays)
+// rays[n_link][n_obj] -> cell array (n_link x 1) of 1 x n_obj struct arrays with the fields of ssf_rays; each link is
+// released after its conversion, so that the rays and their copies are not held twice
+inline mxArray *qd_mex_rays2cell(std::vector<std::vector<quadriga_lib::gbsm_rays>> &&rays)
 {
     mxArray *cell = mxCreateCellMatrix((mwSize)rays.size(), 1);
     for (size_t l = 0; l < rays.size(); ++l)
     {
-        mxArray *s = qd_mex_make_struct(qd_mex_gbsm_rays_fields, rays[l].size());
-        for (size_t f = 0; f < rays[l].size(); ++f)
+        const std::vector<quadriga_lib::gbsm_rays> link = std::move(rays[l]);
+        mxArray *s = qd_mex_make_struct(qd_mex_gbsm_rays_fields, link.size());
+        for (size_t f = 0; f < link.size(); ++f)
         {
-            const auto &r = rays[l][f];
+            const auto &r = link[f];
             auto set = [&](const char *name, mxArray *a) { qd_mex_set_field(s, name, a, f); };
             set("method", mxCreateString(r.method.c_str()));
             set("tx_pos", qd_mex_copy2matlab_keep_shape(r.tx_pos));

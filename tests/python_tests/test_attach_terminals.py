@@ -117,6 +117,30 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(TypeError, "Input 'oxygen' must be a bool or None"):
             f(L, oxygen=1)
 
+    def test_rsrp_without_rays(self):
+        # Omitted rays (None, [], or not given) are generated: the values of the call with the rays of generate_rays, also
+        # with i_freq and oxygen (3.5 and 60 GHz)
+        f = quadriga_lib.layout.attach_terminals
+        L = quadriga_lib.layout.init_link_states(dict(self.L, center_freq=np.array([3.5e9, 60e9])), seed=5)
+        rays = quadriga_lib.layout.generate_rays(L)
+        for i_freq, oxygen, empties in ((0, False, (None, [], "omitted")), (1, True, (None,))):
+            ref = f(L, rule="rsrp", rays=rays, i_freq=i_freq, oxygen=oxygen)
+            for empty in empties:
+                kw = {} if empty == "omitted" else {"rays": empty}
+                node, site, gain_dB = f(L, rule="rsrp", i_freq=i_freq, oxygen=oxygen, **kw)
+                npt.assert_array_equal(node, ref[0])
+                npt.assert_array_equal(site, ref[1])
+                npt.assert_allclose(gain_dB, ref[2], rtol=0, atol=1e-10)
+        # A terminal at the position of the only site has no link: node 0, gain -Inf
+        fn_tx, fn_rx = os.path.join(self.tmp.name, "tx1.csv"), os.path.join(self.tmp.name, "rx1.csv")
+        write_text(fn_tx, "name,x,y,z,scenario\nA,0,0,25,UMa\n")
+        write_text(fn_rx, "name,x,y,z,indoor\nU1,0,0,25,0\n")
+        Le = quadriga_lib.layout.init_link_states(quadriga_lib.layout.csv_read(fn_tx, fn_rx, center_freq=[3.5e9])[0], seed=5)
+        node, site, gain_dB = f(Le, rule="rsrp")
+        npt.assert_array_equal(node, [0])
+        npt.assert_array_equal(site, [0])
+        self.assertTrue(np.isneginf(gain_dB[0, 0]))
+
     def test_input_is_not_modified(self):
         L2 = self.L2
         rays = quadriga_lib.layout.generate_rays(L2)
@@ -142,8 +166,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.attach_terminals(L2, tx_port=3)
         with self.assertRaisesRegex(ValueError, "rule"):  # C++
             quadriga_lib.layout.attach_terminals(L2, rule="foo")
-        with self.assertRaisesRegex(ValueError, "rays"):  # C++: rsrp needs the rays of all links
-            quadriga_lib.layout.attach_terminals(L2, rule="rsrp")
+        with self.assertRaisesRegex(ValueError, r"Input 'rays' must be empty or hold the rays of all links"):  # C++
+            quadriga_lib.layout.attach_terminals(L2, rule="rsrp", rays=quadriga_lib.layout.generate_rays(L2)[:-1])
 
 
 if __name__ == "__main__":

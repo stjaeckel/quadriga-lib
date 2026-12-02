@@ -121,6 +121,16 @@ class test_case(unittest.TestCase):
         self.assertEqual(r["power"].shape, (r["delay"].size, 2))
         self.assertEqual(r["fbs_pos"].shape, (3, r["delay"].size))  # always with scatterers
 
+    def test_empty_result(self):
+        # A terminal at the position of the only site has no propagation link: an empty list
+        write_text(self.fn_tx, "name,x,y,z,scenario\nA,0,0,25,UMa\n")
+        write_text(self.fn_rx, "name,x,y,z,indoor\nU1,0,0,25,0\n")
+        L = quadriga_lib.layout.init_link_states(quadriga_lib.layout.csv_read(self.fn_tx, self.fn_rx, center_freq=[2e9])[0], seed=5)
+        self.assertEqual(len(L["links"]["i_tx"]), 0)
+        rays = quadriga_lib.layout.generate_rays(L)
+        self.assertIsInstance(rays, list)
+        self.assertEqual(len(rays), 0)
+
     def test_errors(self):
         L2 = quadriga_lib.layout.init_link_states(self.L, seed=5)
         with self.assertRaisesRegex(TypeError, "incompatible function arguments"):  # i_link is keyword-only

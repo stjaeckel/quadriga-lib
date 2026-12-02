@@ -1670,6 +1670,10 @@ double qd_los_gain(const quadriga_lib::arrayant<double> &ta, const quadriga_lib:
 // panel), 2x at 32 pairs for the panel; the RSRP of a pair about 0.4 ms (full TR ray sets), 2x at 4 pairs
 constexpr size_t qd_par_attach_ls = 32;
 constexpr size_t qd_par_attach_rsrp = 4;
+// Links per batch of the rays that attach_terminals generates for "rsrp" without rays. UMa drop at 6 GHz (10,830 links in
+// 232 groups of 1 to 426 links), 32 threads: 5.4 s and a peak of 1.95 GB, against 5.2 s and 2.25 GB in one batch and
+// 5.9 s and 1.83 GB with 2048 links (batches of few groups leave threads idle); one thread: 0.29 GB, 0.52 GB in one batch
+constexpr size_t qd_attach_batch = 4096;
 // Positions [3, n] in the local coordinates of a QRT export: x and y minus the shift
 arma::mat qd_local(arma::mat X, const arma::vec &shift)
 {
@@ -2165,7 +2169,8 @@ arma::uvec quadriga_lib::attach_terminals(
 ## Inputs:
 - **`layout`** — Layout with links from [[init_link_states]]; Tx nodes required if there are terminals
 - **`rule`** *(optional)* — `"large_scale"` or `"rsrp"`
-- **`rays`** *(optional)* — `"rsrp"`: rays of all links from [[generate_rays]], possibly edited; `[n_link][1 or n_freq]`
+- **`rays`** *(optional)* — `"rsrp"`: rays of all links from [[generate_rays]], possibly edited; omitted = generated
+  (Notes); `[n_link][1 or n_freq]`
 - **`i_freq`** *(optional)* — Frequency index, 0-based
 - **`tx_port`** *(optional)* — Port of the Tx antennas, 0-based
 - **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
@@ -2196,6 +2201,10 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
   gives it; no rays
 - **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
   [[gbsm_single_link_channel]] (`output = "rays"`, mobility `"phase"`), link gain included, transmit power 1
+- **Rays**: without `rays`, `"rsrp"` generates the rays of the first segment of each link, at all frequencies of the
+  layout and at the cost of one [[generate_rays]] call, from the current `layout.links` (also when edited), in batches
+  of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
+  twice when the channels need them anyway
 - **Oxygen** (`oxygen`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `"rsrp"`
   attenuates each ray over its path length, as the channel functions do; rays that are already attenuated get the loss
   twice. `"large_scale"` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
@@ -2236,10 +2245,11 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
     const size_t n_term = P.S.n_term, n_site = P.S.n_site;
     if (i_freq >= n_freq)
         throw std::invalid_argument("Input 'i_freq' must select one of the " + std::to_string(n_freq) + " frequencies of the layout.");
-    if (rsrp)
+    const bool own = rsrp && rays.empty(); // the rays are generated here
+    if (rsrp && !own)
     {
         if (rays.size() != n_link)
-            throw std::invalid_argument("Input 'rays' must hold the rays of all links of the layout (from 'generate_rays') for the rule 'rsrp'.");
+            throw std::invalid_argument("Input 'rays' must be empty or hold the rays of all links of the layout (from 'generate_rays').");
         qd_check_rays(layout, rays);
     }
     if (n_term == 0) // no terminals: empty outputs
@@ -2301,37 +2311,71 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
                       lg[l] = g(0, i_freq);
                   });
 
-    // Value of each pair of a Tx node and an Rx node with a link, [n_rx, n_tx]; oxygen absorption over the LOS distance
-    // (large scale) or over the length of each ray (RSRP)
+    // Batches of the first-segment links: own rays are generated for one batch at a time and dropped after it, whole groups
+    // of up to qd_attach_batch links together, a larger group split; given rays and "large_scale" use one batch
+    std::vector<std::vector<arma::uword>> batch;
+    if (own)
+        for (const auto &G : P.groups)
+        {
+            std::vector<arma::uword> s; // the first-segment links of the group
+            for (arma::uword l : G.links)
+                if (K.i_segment[l] == 0)
+                    s.push_back(l);
+            for (size_t j = 0; j < s.size(); j += qd_attach_batch)
+            {
+                const size_t n = std::min(qd_attach_batch, s.size() - j);
+                if (batch.empty() || batch.back().size() + n > qd_attach_batch)
+                    batch.emplace_back();
+                batch.back().insert(batch.back().end(), s.begin() + (std::ptrdiff_t)j, s.begin() + (std::ptrdiff_t)(j + n));
+            }
+        }
+    else
+        batch.push_back(all);
+
+    // Value of each pair of a Tx node and an Rx node with a link, [n_rx, n_tx], per batch of its link; oxygen absorption
+    // over the LOS distance (large scale) or over the length of each ray (RSRP)
     const double alpha = oxygen ? qd_gbsm_oxygen(layout.center_freq[i_freq]) : 0.0; // [dB/km]
     arma::mat V(n_rx, n_tx);
-    const size_t n_pair = (size_t)(n_rx * n_tx);
-    qd_batch_loop(n_pair, n_pair >= (rsrp ? qd_par_attach_rsrp : qd_par_attach_ls), nullptr, [&](size_t c)
-                  {
-                      const arma::uword r = (arma::uword)(c % n_rx), i = (arma::uword)(c / n_rx);
-                      const arma::uword l = link[P.S.site_of_tx[i] * n_term + P.S.term_of_rx[r]];
-                      if (l == n_link)
+    std::vector<arma::uword> b_of(n_link, 0), at(n_link, 0); // Batch of a link and its position in the batch
+    for (size_t b = 0; b < batch.size(); ++b)
+        for (size_t j = 0; j < batch[b].size(); ++j)
+            b_of[batch[b][j]] = (arma::uword)b, at[batch[b][j]] = (arma::uword)j;
+    std::vector<std::vector<size_t>> pairs(batch.size());
+    for (size_t c = 0; c < (size_t)(n_rx * n_tx); ++c)
+    {
+        const arma::uword l = link[P.S.site_of_tx[c / n_rx] * n_term + P.S.term_of_rx[c % n_rx]];
+        if (l == n_link)
+            V(c % n_rx, c / n_rx) = -arma::datum::inf;
+        else
+            pairs[b_of[l]].push_back(c);
+    }
+    for (size_t b = 0; b < batch.size(); ++b)
+    {
+        const std::vector<std::vector<gbsm_rays>> gen = own ? P.rays(batch[b], false) : std::vector<std::vector<gbsm_rays>>();
+        const std::vector<size_t> &cs = pairs[b];
+        qd_batch_loop(cs.size(), cs.size() >= (rsrp ? qd_par_attach_rsrp : qd_par_attach_ls), nullptr, [&](size_t q)
                       {
-                          V(r, i) = -arma::datum::inf;
-                          return;
-                      }
-                      const arma::mat T = P.groups[P.group[l]].tx, R = P.rx0(l);
-                      qd_named("Channel '" + qd_node_name(layout.tx, i) + "_" + qd_node_name(layout.rx, r) + "': ", [&]
-                               {
-                                   if (!rsrp)
-                                       V(r, i) = lg[l] + 10.0 * std::log10(qd_los_gain(*atx[i], *arx[r], T, otx.col(i), R, orx.col(r), layout.center_freq[i_freq], tx_port)) -
-                                                 alpha * qd_gbsm_dist(T.memptr(), R.memptr()) / 1000.0;
-                                   else
+                          const size_t c = cs[q];
+                          const arma::uword r = (arma::uword)(c % n_rx), i = (arma::uword)(c / n_rx);
+                          const arma::uword l = link[P.S.site_of_tx[i] * n_term + P.S.term_of_rx[r]];
+                          const arma::mat T = P.groups[P.group[l]].tx, R = P.rx0(l);
+                          qd_named("Channel '" + qd_node_name(layout.tx, i) + "_" + qd_node_name(layout.rx, r) + "': ", [&]
                                    {
-                                       const auto &y = rays[l];
-                                       const bool per_freq = y.size() == n_freq; // as in stage 3
-                                       const gbsm_rays &ray = per_freq ? y[i_freq] : y[0];
-                                       const channel<double> ch = gbsm_single_link_channel(*atx[i], *arx[r], ray, lg[l], "phase", "rays",
-                                                                                           per_freq ? 0 : i_freq, T, R, otx.col(i), orx.col(r), {}, oxygen);
-                                       V(r, i) = 10.0 * std::log10(qd_rsrp(ch, tx_port));
-                                   }
-                               });
-                  });
+                                       if (!rsrp)
+                                           V(r, i) = lg[l] + 10.0 * std::log10(qd_los_gain(*atx[i], *arx[r], T, otx.col(i), R, orx.col(r), layout.center_freq[i_freq], tx_port)) -
+                                                     alpha * qd_gbsm_dist(T.memptr(), R.memptr()) / 1000.0;
+                                       else
+                                       {
+                                           const auto &y = own ? gen[at[l]] : rays[l];
+                                           const bool per_freq = y.size() == n_freq; // as in stage 3
+                                           const gbsm_rays &ray = per_freq ? y[i_freq] : y[0];
+                                           const channel<double> ch = gbsm_single_link_channel(*atx[i], *arx[r], ray, lg[l], "phase", "rays",
+                                                                                               per_freq ? 0 : i_freq, T, R, otx.col(i), orx.col(r), {}, oxygen);
+                                           V(r, i) = 10.0 * std::log10(qd_rsrp(ch, tx_port));
+                                       }
+                                   });
+                      });
+    }
 
     // The highest value of the nodes of each terminal; the serving node, ties to the lowest index
     arma::mat G(n_term, n_tx);

@@ -72,5 +72,5 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     std::vector<std::vector<quadriga_lib::gbsm_rays>> rays;
     CALL_QD(rays = quadriga_lib::generate_rays(layout, i_link, scatterers));
 
-    plhs[0] = qd_mex_rays2cell(rays);
+    plhs[0] = qd_mex_rays2cell(std::move(rays));
 }

@@ -209,6 +209,25 @@ arma::uvec argmax_rows(const arma::mat &g)
 }
 
 arma::mat uts() { return arma::mat{{120.0, 300.0, -150.0, 500.0}, {40.0, -60.0, 80.0, 0.0}, {1.5, 1.5, 1.5, 25.0}}; }
+
+// "rsrp" without rays against the call with the rays of generate_rays: the gains within 1e-10 dB (the bound of the issue,
+// far above the rounding of other compilers and code paths) with the same -Inf entries, equal nodes and sites; returns
+// the gains
+arma::mat same_without_rays(const quadriga_lib::layout &L, arma::uword k, bool oxygen)
+{
+    arma::uvec s0, s1;
+    arma::mat g0, g1;
+    const arma::uvec n0 = quadriga_lib::attach_terminals(L, "rsrp", quadriga_lib::generate_rays(L), &s0, &g0, k, 0, oxygen);
+    const arma::uvec n1 = quadriga_lib::attach_terminals(L, "rsrp", {}, &s1, &g1, k, 0, oxygen);
+    CHECK(qd_layout_same_int(n0, n1));
+    CHECK(qd_layout_same_int(s0, s1));
+    REQUIRE(arma::size(g0) == arma::size(g1));
+    arma::uword bad = 0;
+    for (arma::uword i = 0; i < g0.n_elem; ++i)
+        bad += (g0[i] == g1[i] || std::abs(g0[i] - g1[i]) <= 1e-10) ? 0 : 1;
+    CHECK(bad == 0);
+    return g1;
+}
 } // namespace
 
 TEST_CASE("attach_terminals - the large-scale gain is the link gain plus the LOS antenna gain")
@@ -686,7 +705,80 @@ TEST_CASE("attach_terminals - pairing is ignored and the result stored as pairin
         CHECK(site_of_node(idx(0, c)) == site(idx(1, c)));
 }
 
-TEST_CASE("attach_terminals - an empty Rx side gives empty outputs")
+TEST_CASE("attach_terminals - RSRP without rays: wrap-around, panels, co-located pairs, methods, frequencies and oxygen")
+{
+    // qd_layout_sectors (sites with 3 and 2 sectors, UT1 with two panels, 5 clusters of 4 rays) at 28 and 60 GHz (oxygen
+    // 0 and 15 dB/km), with the wrap vector (600, 0) and UT4 at the position of BS2 (no link: -Inf to its sectors)
+    quadriga_lib::layout L = qd_layout_sectors();
+    L.rx = qd_layout_points({"UT1", "UT2", "UT1", "UT3", "UT4"}, {0, 0, 1, 0, 0},
+                            arma::mat{{120.0, -90.0, 120.0, 260.0, 400.0}, {40.0, 150.0, 40.0, -70.0, 30.0}, {1.5, 1.5, 1.5, 1.5, 20.0}},
+                            arma::vec{0.0, 0.0, 2.0, 0.0, 0.0});
+    L.rx.indoor = {0, 0, 0, 0, 0};
+    L.center_freq = {28.0e9, 60.0e9};
+    L.wrap = arma::mat(arma::vec{600.0, 0.0}); // UT2 is nearer the image of BS2 at (-200, 30)
+    for (const char *method : {"38.901", "38.901_MF", "quadriga"})
+    {
+        quadriga_lib::init_link_states(L, method);
+        REQUIRE(link_of(L.links, 1, 3) == L.links.n_link());
+        REQUIRE(arma::any(L.links.image != 0));
+        for (arma::uword k = 0; k < 2; ++k)
+            for (bool oxygen : {false, true})
+            {
+                const arma::mat g = same_without_rays(L, k, oxygen);
+                CHECK(std::isinf(g(3, 1)));
+                CHECK(std::isinf(g(3, 3)));
+                CHECK(std::isfinite(g(3, 0)));
+            }
+    }
+}
+
+TEST_CASE("attach_terminals - RSRP without rays: tracks of several segments and edited link states")
+{
+    // Terminals on tracks of two segments (LOS, then NLOS) for each method: only the first segment counts. Flipping the
+    // LOS state of the link of UT2 (terminal 1) to BS1 changes its gains to the sectors of BS1, and the call follows the
+    // edited links
+    quadriga_lib::layout L = qd_layout_sector_tracks(60.0e9);
+    for (const char *method : {"38.901", "38.901_MF", "quadriga"})
+    {
+        quadriga_lib::init_link_states(L, method);
+        REQUIRE(arma::any(L.links.i_segment != 0));
+        for (bool oxygen : {false, true})
+            same_without_rays(L, 0, oxygen);
+    }
+
+    L = qd_layout_sectors();
+    quadriga_lib::init_link_states(L);
+    const arma::mat g = same_without_rays(L, 0, false);
+    const arma::uword l = link_of(L.links, 0, 1);
+    L.links.los[l] = 1 - L.links.los[l];
+    const arma::mat h = same_without_rays(L, 0, false);
+    for (arma::uword i : {0, 2, 4}) // the sectors of BS1
+        CHECK(std::abs(h(1, i) - g(1, i)) > 0.01);
+    for (arma::uword i : {1, 3})
+        CHECK(std::abs(h(1, i) - g(1, i)) < 1e-10);
+}
+
+TEST_CASE("attach_terminals - RSRP without rays: more links than one batch")
+{
+    // Site BS1 of two_sites alone with 4200 outdoor LOS terminals on a line: one group of 4200 first-segment links, more
+    // than a batch of 4096 links, so the group is split over two batches
+    arma::mat ut(3, 4200);
+    for (arma::uword i = 0; i < ut.n_cols; ++i)
+        ut(0, i) = 20.0 + 0.1 * (double)i, ut(1, i) = 30.0 + 10.0 * std::sin(0.1 * (double)i), ut(2, i) = 1.5;
+    quadriga_lib::layout L = two_sites(ut);
+    L.tx = qd_layout_points({"BS1"}, {0}, arma::mat(arma::vec{0.0, 0.0, 25.0}), arma::vec{0.0});
+    L.tx.scenario = {"UMa"};
+    for (const auto &kv : small_sets)
+        L.tx.scenpar_override[kv.first] = arma::vec{kv.second};
+    L.rx.scenario.assign(ut.n_cols, "UMa_LOS");
+    L.rx.indoor.zeros(ut.n_cols);
+    quadriga_lib::init_link_states(L);
+    REQUIRE(L.links.n_link() == ut.n_cols);
+    REQUIRE(arma::all(L.links.i_conf == L.links.i_conf[0]));
+    same_without_rays(L, 0, false);
+}
+
+TEST_CASE("attach_terminals - an empty Rx side gives empty outputs, a terminal without links node 0")
 {
     quadriga_lib::layout L = two_sites(uts().cols(0, 0));
     L.rx = quadriga_lib::layout_nodes();
@@ -699,6 +791,16 @@ TEST_CASE("attach_terminals - an empty Rx side gives empty outputs")
     CHECK(g.n_rows == 0);
     CHECK(g.n_cols == 3);
     CHECK(quadriga_lib::attach_terminals(L, "rsrp", {}, &site, &g).n_elem == 0);
+
+    // A terminal at the position of the only site has no link: no rays, node 0, the gain -Inf
+    L = two_sites(arma::mat(arma::vec{0.0, 0.0, 25.0}));
+    L.tx = qd_layout_points({"BS1"}, {0}, arma::mat(arma::vec{0.0, 0.0, 25.0}), arma::vec{0.0});
+    L.tx.scenario = {"UMa"};
+    quadriga_lib::init_link_states(L);
+    REQUIRE(L.links.n_link() == 0);
+    CHECK(quadriga_lib::attach_terminals(L, "rsrp", {}, &site, &g)(0) == 0);
+    CHECK(site(0) == 0);
+    CHECK(std::isinf(g(0, 0)));
 }
 
 TEST_CASE("attach_terminals - parallel and serial runs agree")
@@ -745,10 +847,10 @@ TEST_CASE("attach_terminals - input validation")
     }
     SECTION("rays")
     {
-        CHECK(msg(L, "rsrp", {}, 0, 0) == "Input 'rays' must hold the rays of all links of the layout (from 'generate_rays') for the rule 'rsrp'.");
+        CHECK(msg(L, "rsrp", {}, 0, 0) == ""); // generated
         auto r = rays;
         r.pop_back();
-        CHECK(msg(L, "rsrp", r, 0, 0) == "Input 'rays' must hold the rays of all links of the layout (from 'generate_rays') for the rule 'rsrp'.");
+        CHECK(msg(L, "rsrp", r, 0, 0) == "Input 'rays' must be empty or hold the rays of all links of the layout (from 'generate_rays').");
         r = rays;
         r[1].pop_back();
         r[1].push_back(r[1][0]); // frequency 0 in place of 1

@@ -1263,12 +1263,14 @@ static inline py::dict qd_pl_rays2dict(const quadriga_lib::gbsm_rays &r)
     return d;
 }
 
-// rays[n_link][n_obj] -> list of lists of ray dicts
-static inline py::list qd_pl_rays2list(const std::vector<std::vector<quadriga_lib::gbsm_rays>> &rays)
+// rays[n_link][n_obj] -> list of lists of ray dicts; each link is released after its conversion, so that the rays and
+// their copies are not held twice
+static inline py::list qd_pl_rays2list(std::vector<std::vector<quadriga_lib::gbsm_rays>> &&rays)
 {
     py::list out;
-    for (const auto &link : rays)
+    for (auto &entry : rays)
     {
+        const std::vector<quadriga_lib::gbsm_rays> link = std::move(entry);
         py::list l;
         for (const auto &r : link)
             l.append(qd_pl_rays2dict(r));

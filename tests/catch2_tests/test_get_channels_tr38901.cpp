@@ -251,14 +251,23 @@ TEST_CASE("get_channels_tr38901 - forced LOS and NLOS states")
 
 TEST_CASE("get_channels_tr38901 - the RSRP rule as attach_terminals with the rays of all links")
 {
-    arma::mat gain;
-    quadriga_lib::layout Lo;
-    const auto ch = quadriga_lib::get_channels_tr38901(bs(), ut(), "UMa", {3.5e9}, 2, 3, {}, {0.0}, {}, {}, {}, {}, {}, "auto", "taps", "rsrp", "serving",
-                                                       true, false, false, NAN, {}, &gain, &Lo);
-    arma::mat g;
-    const arma::uvec node = quadriga_lib::attach_terminals(Lo, "rsrp", quadriga_lib::generate_rays(Lo), nullptr, &g);
-    CHECK(arma::approx_equal(gain, g, "absdiff", 1e-12));
-    CHECK(diff(ch, serving(Lo, node)) == "");
+    // Each choice of links at 60 GHz, with oxygen and for "serving" also without, against the manual path: attach_terminals
+    // and get_channels_from_rays with the rays of all links (one site of 3 sectors, 3 UTs; several sites: the oxygen case)
+    for (const auto &[links, oxygen] : std::vector<std::pair<std::string, bool>>{{"serving", false}, {"serving", true}, {"site", true}, {"all", true}})
+    {
+        arma::mat gain2, g2;
+        arma::umat index, idx;
+        quadriga_lib::layout L2;
+        const auto c2 = quadriga_lib::get_channels_tr38901(bs(), ut(), "UMa", {60.0e9}, 1, 3, {}, {0.0}, {}, {}, {}, {}, {}, "auto", "taps", "rsrp",
+                                                           links, true, false, oxygen, NAN, {}, &gain2, &L2, &index);
+        const auto rays = quadriga_lib::generate_rays(L2);
+        const arma::uvec n2 = quadriga_lib::attach_terminals(L2, "rsrp", rays, nullptr, &g2, 0, 0, oxygen);
+        CHECK(arma::approx_equal(gain2, g2, "absdiff", 1e-10));
+        const auto ref = quadriga_lib::get_channels_from_rays(L2, rays, {}, {}, "taps", &idx, "auto", oxygen, false, 0.5, true,
+                                                              links == "serving" ? n2 : arma::uvec());
+        CHECK(diff(c2, ref) == "");
+        CHECK(qd_layout_same_int(index, idx));
+    }
 }
 
 TEST_CASE("get_channels_tr38901 - link_gain false, the output rays and the uplink")
