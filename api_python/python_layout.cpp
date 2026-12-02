@@ -104,6 +104,16 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("evaluate") = true,
           py::arg("strict") = py::none());
 
+    m.def("set_grip", &set_grip,
+          py::arg("layout_in"),
+          py::arg("args") = py::none(),
+          py::kw_only(),
+          py::arg("i_node") = py::none(),
+          py::arg("share") = py::none(),
+          py::arg("orientation") = true,
+          py::arg("seed") = -1,
+          py::arg("strict") = py::none());
+
     m.def("set_antenna_array", &set_antenna_array,
           py::arg("layout_in"),
           py::arg("array"),

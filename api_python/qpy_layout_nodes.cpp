@@ -83,29 +83,12 @@ layout = qd.layout.set_antenna( layout, 2, rx=True, i_node=[0, 1] )
   the other forms; the generic antenna (0) applies to all bands only. A node listed twice in `i_node` with different
   entries raises an error. The C++ index form is an overload of `set_antenna`; here the type of `type` selects it
 - **`layout_in` / `layout_out`**: the C++ in/out argument `layout` is split, so that the input stays unchanged
-- **Grips** (TR 38.901 clause 7.6.14.2): the library does not draw them. The recipe below gives 90 % of the UTs a grip
-  with the probabilities of Table 7.6.14.2-1 (one hand 58 %, dual hand 29 %, head and one hand 13 %) and sets the tilt
-  (β) and bank (γ) of Table 7.8-6C for each grip (note 3 of that table cites Table 7.5.14-1 instead); the headings
-  stay uniformly distributed. It applies to point drops with one node per terminal. Run it before [[attach_terminals]]
-  with rule `rsrp` and before the channel stage
-
-```
-import numpy as np
-import quadriga_lib as qd
-layout = qd.layout.generate_layout( "38.901_UMi", 10, [7e9], seed=1 )
-n = len(layout["rx"]["name"])  # one row per UT
-rng = np.random.default_rng(1)
-grip = np.where(rng.random(n) < 0.9, rng.choice([1, 2, 3], n, p=[0.58, 0.29, 0.13]), 0)
-for g in range(4):
-    idx = np.flatnonzero(grip == g)
-    if idx.size > 0:  # an empty i_node selects all nodes
-        layout = qd.layout.set_antenna( layout, "3GPP-UT", {"locations": [1, 7, 3, 5], "grip": g}, rx=True, i_node=idx )
-layout["rx"]["orientation"][0] = np.radians([0, 0, 45, 0])[grip]
-layout["rx"]["orientation"][1] = np.radians([45, 45, 0, 90])[grip]
-```
+- **Grips** (TR 38.901 clause 7.6.14.2): [[set_grip]] draws them for the terminals of a layout and sets their
+  orientations; `grip` in `args` gives the chosen nodes one grip
 
 ## See also:
 - [[generate_antenna]] (the meaning of the arguments)
+- [[set_grip]] (draws UT grips)
 - [[qdant_read]] (reads the entries of a QDANT file)
 - [[eval_antennas]] (generates antennas that are not evaluated yet)
 - [[layout.csv_write]] (writes the lines and exports the arrays)
@@ -138,6 +121,93 @@ py::dict set_antenna(const py::dict &layout_in,
         quadriga_lib::set_antenna(lay, quadriga_lib::uint_list(i_antenna), rx_b, i_node_a, center_freq);
     }
     return qd_python_layout2dict(lay);
+}
+
+/*!MD
+# set_grip
+Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orientation
+
+- Draws one of the grips of TR 38.901 clause 7.6.14.2 for each terminal (the Rx nodes of one name): none, one hand,
+  dual hand, or head and one hand. The antenna of its nodes becomes a `3GPP-UT` handheld with the loss of that grip
+  ([[generate_antenna]]), and optionally its tilt and bank become those that the TR assumes for the grip
+- One antenna line for all bands: all bands of a terminal have the same grip, each band the losses of its frequency
+
+## Usage:
+```
+layout_out, grip = quadriga_lib.layout.set_grip( layout_in, args, *, i_node, share, orientation, seed, strict )
+```
+
+## Inputs:
+- **`layout_in`** — Layout dict, keys in [[layout.csv_read]]
+- **`args`** — Dict with the arguments of the `3GPP-UT` antenna, as in [[set_antenna]], e.g.
+  `{"locations": [1, 7, 3, 5]}`; without `grip` and `center_freq`; default: `None`
+- **`i_node`** — Rx node indices, 0-based, int or `(n,)`; all nodes with the name of a given node are set;
+  `None`: all; default: `None`
+- **`share`** — Weights of no grip, one hand, dual hand, and head and one hand, `(4,)`, >= 0 with a positive sum,
+  normalised; `None`: 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %, 13 %);
+  e.g. `[0, 0, 1, 0]` gives all terminals the dual-hand grip; default: `None`
+- **`orientation`** — `True`: tilt and bank of the grip on all rows of the nodes, heading kept; `False`:
+  orientations unchanged; default: `True`
+- **`seed`** — Seed >= 0; -1 = `layout_in["seed"]` if it is set, else the system random device; default: -1
+- **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
+  decides (missing: reject); default: `None`
+
+## Outputs:
+- **`layout_out`** — The layout with the new antennas and orientations
+- **`grip`** — Grip of each Rx node, 0 = none, 1 = one hand, 2 = dual hand, 3 = head and one hand, `(n_rx_node,)`; nodes
+  that the call does not set report the grip of their antenna line (of the first band), 0 if it has none
+
+## Example:
+```
+import quadriga_lib as qd
+layout = qd.layout.generate_layout( "38.901_UMi", 10, [7e9], seed=1 )   # UT side non-stationarity, Table 7.8-6C
+layout, grip = qd.layout.set_grip( layout, {"locations": [1, 7, 3, 5]} )
+```
+
+## Notes:
+- **Orientation**: tilt (β) and bank (γ) of TR 38.901 clause 7.3 and Table 7.8-6C, which assume them for the
+  calibration; the heading stays, e.g. the uniform heading of [[generate_layout]]. On a node with `relative = 1`, they
+  are relative to the direction of motion
+
+| Grip | Tilt | Bank |
+| ---- | ---- | ---- |
+| 0, none | 45° | 0° |
+| 1, one hand | 45° | 0° |
+| 2, dual hand | 0° | 45° |
+| 3, head and one hand | 90° | 0° |
+
+- **Draws**: one uniform draw per terminal from a stream of its own, seeded with the seed and the terminal name, so a
+  terminal keeps its grip when others are added or left out. The grip stays the same along a track
+- **Bands**: grips 1 to 3 need frequencies in the bands of TR Table 7.6.14.2-2 ([[generate_antenna]]); other bands
+  raise an error (the message names the input `grip` of generate_antenna); grip 0 has no loss and works at any frequency. In a layout
+  without frequencies, the antennas are generated when a frequency is set
+- **Device**: the losses belong to the handheld of clause 7.3 (15 cm × 7 cm); another `device_size` keeps the losses of
+  each location
+- Replaces the antennas of the chosen terminals. Antennas and orientations are not part of the link states: call it
+  before [[attach_terminals]] with rule `"rsrp"` and before the channel stage; existing links stay valid
+- **Order**: [[generate_track]] and [[set_orientation]] reset tilt and bank, so call set_grip after them; like
+  [[set_antenna]], it also generates the other antennas of the layout that are not evaluated yet
+- **`layout_in` / `layout_out`**: the C++ in/out argument `layout` is split, so that the input stays unchanged
+
+## See also:
+- [[generate_antenna]] (the grip losses)
+- [[set_antenna]] (sets one antenna, also with a fixed grip)
+- [[set_orientation]] (orientation from the motion)
+MD!*/
+py::tuple set_grip(const py::dict &layout_in,
+                   py::handle args,
+                   py::handle i_node,
+                   py::handle share,
+                   py::handle orientation,
+                   long long seed,
+                   const py::handle &strict)
+{
+    auto lay = qd_python_dict2layout(layout_in, false, "layout_in", strict);
+    const auto i_node_a = qd_python_numpy2arma_Col<arma::uword>(i_node, true, false, "i_node");
+    const auto share_a = qd_python_numpy2arma_Col<double>(share, true, false, "share");
+    const bool orientation_b = qd_python_flag(orientation, true, "orientation");
+    const arma::uvec grip = quadriga_lib::set_grip(lay, qd_pl_args(args, "args"), i_node_a, share_a, orientation_b, (arma::sword)seed);
+    return py::make_tuple(qd_python_layout2dict(lay), qd_python_copy2numpy<arma::uword, py::ssize_t>(&grip));
 }
 
 /*!MD

@@ -414,7 +414,7 @@ w = ant.port_weights(:, 2*(1 + 3*1) + (1:2));     % both polarizations of beam 2
   components of each element at a location are scaled by `10^(-L/20)`, so the gain drops by L, while directivity,
   positions and port weights stay. The default `center_freq` (299792458 Hz, also for NaN) is below 1 GHz. An array
   holds the loss of its own `center_freq`; in a layout, [set_antenna](network-layouts-and-mobility.md#set_antenna) with `grip` generates one array per band. The
-  device orientation of a grip is set separately (recipe in [set_antenna](network-layouts-and-mobility.md#set_antenna))
+  device orientation of a grip is set separately; [set_grip](network-layouts-and-mobility.md#set_grip) draws the grips of a layout and sets both
 - **`3GPP-CPE`**: `P` elements at each entry of `locations` (Fig. 7.3-6 seen from the front, in the y-z plane), facing
   +x. TR 38.901 defines no CPE element; the default is the UE element of TR 38.803 Table 5.2.3.3-1
 

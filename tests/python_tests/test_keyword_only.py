@@ -53,6 +53,7 @@ POSITIONAL_OPTIONAL = {
     "gbsm.scenpar_validate": ("scenpar_in",),
     "layout.generate_layout": ("n_ut", "center_freq"),
     "layout.set_antenna": ("args",),
+    "layout.set_grip": ("args",),
     "sos.preset": ("dist_decorr",),
     "sos.val": ("pos_b",),
     "sos.rand": ("pos_b",),

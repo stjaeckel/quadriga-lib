@@ -153,6 +153,17 @@ namespace quadriga_lib
         const uint_list &i_node = {},                                  // Node indices, 0-based; empty = all nodes of the side
         double center_freq = NAN);                                     // Band in [Hz] of the layout; NaN = all bands
 
+    // Draw a grip (TR 38.901 clause 7.6.14.2) for each terminal and set its 3GPP-UT antenna and orientation; returns the grip of each Rx node
+    // - The call applies to all Rx nodes with the name of a given node; the antenna is one line for all bands, so each band
+    //   gets the losses of its frequency
+    arma::uvec set_grip(
+        layout &layout,                                                // Layout, updated in place
+        const std::unordered_map<std::string, arma::mat> &args = {},   // Arguments of the 3GPP-UT antenna as in set_antenna, without "grip"
+        const uint_list &i_node = {},                                  // Rx node indices, 0-based; empty = all
+        const double_list &share = {},                                 // Weights of no grip, one hand, dual hand, head and one hand, [4]; empty = 0.1, 0.522, 0.261, 0.117
+        bool orientation = true,                                       // true: tilt and bank of TR Table 7.8-6C on all rows, heading kept
+        arma::sword seed = -1);                                        // Seed; -1 = layout.seed if set, else the system random device
+
     // ---- Tracks: sampling, generation and orientation ----
 
     // Positions and orientations of one node at the snapshot times

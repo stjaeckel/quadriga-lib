@@ -31,7 +31,8 @@ store them in files, move the nodes along tracks and compute the channels of all
 2. Set the frequencies `layout.center_freq` (or give them to [[generate_layout]]) and the antennas ([[set_antenna]],
    [[set_antenna_array]]); [[eval_antennas]] generates the antennas for new frequencies
 3. Optionally, move the nodes: [[generate_track]] creates tracks, [[set_orientation]] turns the antennas along the
-   motion, [[sample_track]] gives the positions at given times
+   motion, [[sample_track]] gives the positions at given times; [[set_grip]] gives handheld UTs the grips of TR 38.901
+   (antenna and orientation) and comes after the first two, which reset tilt and bank
 4. Compute the channels with [[get_channels_layout]]
 5. Store the layout with [[layout_csv_write]]
 

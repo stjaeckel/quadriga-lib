@@ -81,32 +81,12 @@ layout = quadriga_lib.set_antenna( layout, 2, true, [ 1, 2 ] );
   the other forms; the generic antenna (0) applies to all bands only. A node listed twice in `i_node` with different
   entries raises an error
 - The C++ in/out argument `layout` is split into `layout_in` / `layout_out`, so that the input stays unchanged
-- **Grips** (TR 38.901 clause 7.6.14.2): the library does not draw them. The recipe below gives 90 % of the UTs a grip
-  with the probabilities of Table 7.6.14.2-1 (one hand 58 %, dual hand 29 %, head and one hand 13 %) and sets the tilt
-  (β) and bank (γ) of Table 7.8-6C for each grip (note 3 of that table cites Table 7.5.14-1 instead); the headings
-  stay uniformly distributed. It applies to point drops with one node per terminal. Run it before [[attach_terminals]]
-  with rule `rsrp` and before the channel stage
-
-```
-layout = quadriga_lib.generate_layout( '38.901_UMi', 10, 7e9, [], [], [], [], [], [], [], true, 1 );
-n = numel( layout.rx.name );                                   % one row per UT
-rng( 1 );
-a = rand( n, 1 ); b = rand( n, 1 );
-grip = 1 + ( b >= 0.58 ) + ( b >= 0.87 );                     % one hand, dual hand, head and one hand
-grip( a >= 0.9 ) = 0;                                          % 10 % without a grip
-for g = 0 : 3
-    idx = find( grip == g );
-    if ~isempty( idx )                                         % [] selects all nodes
-        layout = quadriga_lib.set_antenna( layout, '3GPP-UT', struct( 'locations', [1 7 3 5], 'grip', g ), true, idx );
-    end
-end
-bank = [0 0 45 0]; tilt = [45 45 0 90];
-layout.rx.orientation(1, :) = deg2rad( bank( grip + 1 ) );
-layout.rx.orientation(2, :) = deg2rad( tilt( grip + 1 ) );
-```
+- **Grips** (TR 38.901 clause 7.6.14.2): [[set_grip]] draws them for the terminals of a layout and sets their
+  orientations; `grip` in `args` gives the chosen nodes one grip
 
 ## See also:
 - [[generate_antenna]] (the meaning of the arguments)
+- [[set_grip]] (draws UT grips)
 - [[qdant_read]] (reads the entries of a QDANT file)
 - [[eval_antennas]] (generates the antennas)
 - [[layout_csv_write]] (writes the descriptions and exports the arrays)

@@ -48,7 +48,8 @@ store them in files, move the nodes along tracks and compute the channels of all
    [[layout_csv_read]] from two CSV files; [[drop_terminals]] drops new UTs into the cells of the Tx nodes
 2. Set the frequencies `layout.center_freq` (or give them to [[generate_layout]]) and the antennas ([[set_antenna]])
 3. Optionally, move the nodes: [[generate_track]] creates tracks, [[set_orientation]] turns the antennas along the
-   motion, [[sample_track]] gives the positions at given times
+   motion, [[sample_track]] gives the positions at given times; [[set_grip]] gives handheld UTs the grips of TR 38.901
+   (antenna and orientation) and comes after the first two, which reset tilt and bank
 4. Compute the channels with [[get_channels_layout]]
 5. Store the layout with [[layout_csv_write]]
 
@@ -1317,32 +1318,12 @@ quadriga_lib::set_antenna(L, arma::uvec{2}, true, {0, 1});
   does a literal `0` or `{}` with only two arguments; pass a number, a variable, an `arma::uvec` or a `uint_list`, e.g.
   `uint_list(0)` or `arma::uvec{0}` to reset nodes to the generic antenna
 - A failed call leaves the layout unchanged
-- **Grips** (TR 38.901 clause 7.6.14.2): the library does not draw them. The recipe below gives 90 % of the UTs a grip
-  with the probabilities of Table 7.6.14.2-1 (one hand 58 %, dual hand 29 %, head and one hand 13 %) and sets the tilt
-  (β) and bank (γ) of Table 7.8-6C for each grip (note 3 of that table cites Table 7.5.14-1 instead); the headings
-  stay uniformly distributed. It applies to point drops with one node per terminal. Run it before [[attach_terminals]]
-  with rule `rsrp` and before the channel stage
-
-```
-auto layout = quadriga_lib::generate_layout("38.901_UMi", 10, {7e9}, {}, {}, {}, {}, {}, {}, {}, true, 1);
-const double deg = arma::datum::pi / 180.0, bank[4] = {0.0, 0.0, 45.0, 0.0}, tilt[4] = {45.0, 45.0, 0.0, 90.0};
-std::mt19937_64 rng(1);
-std::uniform_real_distribution<double> u(0.0, 1.0);
-std::vector<std::vector<arma::uword>> idx(4); // Rx nodes per grip; one row per UT
-for (arma::uword i = 0; i < layout.rx.n_node(); ++i)
-{
-    const double a = u(rng), b = u(rng);
-    const arma::uword g = a < 0.9 ? (b < 0.58 ? 1 : (b < 0.87 ? 2 : 3)) : 0;
-    idx[g].push_back(i);
-    layout.rx.orientation(0, i) = bank[g] * deg, layout.rx.orientation(1, i) = tilt[g] * deg;
-}
-for (arma::uword g = 0; g < 4; ++g)
-    if (!idx[g].empty()) // An empty i_node selects all nodes
-        quadriga_lib::set_antenna(layout, "3GPP-UT", {{"locations", {1, 7, 3, 5}}, {"grip", {double(g)}}}, true, idx[g]);
-```
+- **Grips** (TR 38.901 clause 7.6.14.2): [[set_grip]] draws them for the terminals of a layout and sets their
+  orientations; `grip` in `args` gives the chosen nodes one grip
 
 ## See also:
 - [[generate_antenna]] (the meaning of the arguments)
+- [[set_grip]] (draws UT grips)
 - [[qdant_read]] (reads the entries of a QDANT file)
 - [[layout]] (the antenna lists and the member function `eval_antennas`)
 - [[layout_csv_write]] (writes the lines and exports the arrays)
@@ -1486,4 +1467,163 @@ void quadriga_lib::set_antenna(quadriga_lib::layout &layout, const uint_list &i_
             entry[n] = e, seen[n] = 1;
         }
     qd_set_antenna(layout, nullptr, nullptr, rx, i_node, center_freq, 1, &entry);
+}
+
+/*!MD
+# set_grip
+Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orientation
+
+- Draws one of the grips of TR 38.901 clause 7.6.14.2 for each terminal (the Rx nodes of one name): none, one hand,
+  dual hand, or head and one hand. The antenna of its nodes becomes a `3GPP-UT` handheld with the loss of that grip
+  ([[generate_antenna]]), and optionally its tilt and bank become those that the TR assumes for the grip
+- One antenna line for all bands: all bands of a terminal have the same grip, each band the losses of its frequency
+- Returns the grip of each Rx node
+
+## Declaration:
+```
+arma::uvec quadriga_lib::set_grip(
+    quadriga_lib::layout &layout,
+    const std::unordered_map<std::string, arma::mat> &args = {},
+    const uint_list &i_node = {},
+    const double_list &share = {},
+    bool orientation = true,
+    arma::sword seed = -1);
+```
+
+## Inputs:
+- **`layout`** — Layout, updated in place
+- **`args`** *(optional)* — Arguments of the `3GPP-UT` antenna by name, as in [[set_antenna]], e.g.
+  `{{"locations", {1, 7, 3, 5}}}`; without `grip` and `center_freq`
+- **`i_node`** *(optional)* — Rx node indices, 0-based; all nodes with the name of a given node are set; empty: all
+- **`share`** *(optional)* — Weights of no grip, one hand, dual hand, and head and one hand, 4 values >= 0 with a
+  positive sum, normalised; empty: 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %,
+  13 %); e.g. `{0, 0, 1, 0}` gives all terminals the dual-hand grip
+- **`orientation`** *(optional)* — `true`: tilt and bank of the grip on all rows of the nodes, heading kept;
+  `false`: orientations unchanged
+- **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else the system random device
+
+## Output:
+- **`grip`** — Grip of each Rx node, 0 = none, 1 = one hand, 2 = dual hand, 3 = head and one hand, `[n_rx_node]`;
+  nodes that the call does not set report the grip of their antenna line (of the first band), 0 if it has none
+
+## Example:
+```
+// UT side spatial non-stationarity of TR 38.901 Table 7.8-6C, config A
+auto layout = quadriga_lib::generate_layout("38.901_UMi", 10, {7e9}, {}, {}, {}, {}, {}, {}, {}, true, 1);
+arma::uvec grip = quadriga_lib::set_grip(layout, {{"locations", {1, 7, 3, 5}}});
+```
+
+## Notes:
+- **Orientation**: tilt (β) and bank (γ) of TR 38.901 clause 7.3 and Table 7.8-6C, which assume them for the
+  calibration; the heading stays, e.g. the uniform heading of [[generate_layout]]. On a node with `relative = 1`, they
+  are relative to the direction of motion
+
+| Grip | Tilt | Bank |
+| ---- | ---- | ---- |
+| 0, none | 45° | 0° |
+| 1, one hand | 45° | 0° |
+| 2, dual hand | 0° | 45° |
+| 3, head and one hand | 90° | 0° |
+
+- **Draws**: one uniform draw per terminal from a stream of its own, seeded with the seed and the terminal name, so a
+  terminal keeps its grip when others are added or left out. The grip stays the same along a track
+- **Bands**: grips 1 to 3 need frequencies in the bands of TR Table 7.6.14.2-2 ([[generate_antenna]]); other bands
+  throw (the message names the input `grip` of generate_antenna); grip 0 has no loss and works at any frequency. In a layout
+  without frequencies, the antennas are generated when a frequency is set
+- **Device**: the losses belong to the handheld of clause 7.3 (15 cm × 7 cm); another `device_size` keeps the losses of
+  each location
+- Replaces the antennas of the chosen terminals. Antennas and orientations are not part of the link states: call it
+  before [[attach_terminals]] with rule `rsrp` and before the channel stage; existing `layout.links` stay valid
+- **Order**: [[generate_track]] and [[set_orientation]] reset tilt and bank, so call set_grip after them; like
+  [[set_antenna]], it also generates the other antennas of the layout that are not evaluated yet
+- A failed call leaves the layout unchanged
+
+## See also:
+- [[generate_antenna]] (the grip losses)
+- [[set_antenna]] (sets one antenna, also with a fixed grip)
+- [[set_orientation]] (orientation from the motion)
+MD!*/
+
+arma::uvec quadriga_lib::set_grip(quadriga_lib::layout &layout, const std::unordered_map<std::string, arma::mat> &args, const uint_list &i_node,
+                                  const double_list &share, bool orientation, arma::sword seed)
+{
+    if (args.count("grip"))
+        throw std::invalid_argument("Input 'args' must not hold 'grip'; set_grip draws it.");
+    if (args.count("center_freq"))
+        throw std::invalid_argument("Input 'args' must not hold 'center_freq'; the antenna applies to all bands.");
+    const arma::vec &w_in = share.vec();
+    if (!w_in.is_empty() && w_in.n_elem != 4)
+        throw std::invalid_argument("Input 'share' must have 4 entries (no grip, one hand, dual hand, head and one hand).");
+    const arma::vec w = w_in.is_empty() ? arma::vec{0.1, 0.522, 0.261, 0.117} : w_in;
+    double cum[4], sum = 0.0;
+    for (arma::uword g = 0; g < 4; ++g)
+    {
+        if (!(std::isfinite(w[g]) && w[g] >= 0.0))
+            throw std::invalid_argument("Input 'share' must be finite and >= 0, with a positive sum.");
+        cum[g] = (sum += w[g]);
+    }
+    if (!(sum > 0.0))
+        throw std::invalid_argument("Input 'share' must be finite and >= 0, with a positive sum.");
+    if (seed < -1)
+        throw std::invalid_argument("Input 'seed' must be >= 0 or -1.");
+    const layout_nodes &R = layout.rx;
+    if (const std::string msg = R.is_valid(); !msg.empty())
+        throw std::invalid_argument("Input 'layout': the Rx nodes are not valid: " + msg);
+    const arma::uword n_node = R.n_node();
+    const arma::uvec &in = i_node.vec();
+    for (arma::uword v : in)
+        if (v >= n_node)
+            throw std::invalid_argument("Input 'i_node' has an index outside the nodes of the Rx side.");
+
+    // The chosen terminals and the grip of each: one uniform draw from the stream "grip|<terminal name>"
+    std::unordered_set<std::string> chosen;
+    for (arma::uword k = 0, n = in.is_empty() ? n_node : in.n_elem; k < n; ++k)
+        chosen.insert(R.name[in.is_empty() ? k : in[k]]);
+    arma::sword base = seed >= 0 ? seed : layout.seed;
+    if (base < 0)
+        base = (arma::sword)(qd_rng(-1)() & 0x7FFFFFFFFFFFFFFFULL);
+    std::vector<std::vector<arma::uword>> nodes(4);
+    std::vector<int> grip_of(n_node, -1);
+    for (arma::uword i = 0; i < n_node; ++i)
+        if (chosen.count(R.name[i])) // The nodes of one terminal share the stream, so they get the same grip
+        {
+            const double u = qd_layout::hash_rng(qd_layout_seed_hash(base, "grip|" + R.name[i])).uniform() * sum;
+            int g = 0;
+            while (g < 3 && u >= cum[g]) // A grip of weight 0 has an empty interval
+                ++g;
+            grip_of[i] = g;
+            nodes[(size_t)g].push_back(i);
+        }
+
+    // Antennas and orientations on a copy, so that a failed call leaves the layout unchanged
+    quadriga_lib::layout L = layout;
+    const double deg = arma::datum::pi / 180.0, tilt[4] = {45.0, 45.0, 0.0, 90.0}, bank[4] = {0.0, 0.0, 45.0, 0.0};
+    for (size_t g = 0; g < 4; ++g)
+    {
+        if (nodes[g].empty()) // An empty i_node would select all nodes
+            continue;
+        std::unordered_map<std::string, arma::mat> a = args;
+        a["grip"] = arma::mat{(double)g};
+        quadriga_lib::set_antenna(L, "3GPP-UT", a, true, arma::uvec(nodes[g]));
+    }
+    if (orientation)
+        for (arma::uword i = 0; i < n_node; ++i)
+            if (grip_of[i] >= 0)
+                for (arma::uword r = L.rx.offset[i], r_end = r + L.rx.n_row(i); r < r_end; ++r)
+                    L.rx.orientation(0, r) = bank[grip_of[i]] * deg, L.rx.orientation(1, r) = tilt[grip_of[i]] * deg;
+
+    // The grip of each node from its antenna line
+    arma::uvec out(n_node, arma::fill::zeros);
+    for (arma::uword i = 0; i < n_node; ++i)
+    {
+        const arma::u32 e = L.rx.i_antenna[i];
+        if (e == 0 || e > L.antenna_args.size() || L.antenna_args[e - 1].empty())
+            continue;
+        const std::string g = qd_layout::parse_antenna_line(L.antenna_args[e - 1][0], L.antenna_cols)[(size_t)(qd_layout::c_grip - qd_layout::c_center_freq)];
+        double v = 0.0;
+        if (!g.empty() && qd_csv::parse_number(g, v) == qd_csv::number_status::ok && v > 0.0)
+            out[i] = (arma::uword)v;
+    }
+    layout = std::move(L);
+    return out;
 }

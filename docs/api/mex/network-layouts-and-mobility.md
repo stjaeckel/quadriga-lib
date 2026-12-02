@@ -19,6 +19,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/mex_api.html#sec-networ
 | [sample_track](#sample_track) | Positions and orientations of a node at snapshot times |
 | [set_antenna](#set_antenna) | Set the antenna of layout nodes from the arguments of generate_antenna, a QDANT file, or by index |
 | [set_antenna_array](#set_antenna_array) | Set the antenna of layout nodes from an evaluated array |
+| [set_grip](#set_grip) | Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orientation |
 | [set_orientation](#set_orientation) | Set the orientation of nodes from their motion, or to a given value |
 
 A **layout** describes a radio network for channel simulation: the transmitters (Tx) and receivers (Rx), where they are
@@ -41,7 +42,8 @@ store them in files, move the nodes along tracks and compute the channels of all
 2. Set the frequencies `layout.center_freq` (or give them to [generate_layout](#generate_layout)) and the antennas ([set_antenna](#set_antenna),
    [set_antenna_array](#set_antenna_array)); [eval_antennas](#eval_antennas) generates the antennas for new frequencies
 3. Optionally, move the nodes: [generate_track](#generate_track) creates tracks, [set_orientation](#set_orientation) turns the antennas along the
-   motion, [sample_track](#sample_track) gives the positions at given times
+   motion, [sample_track](#sample_track) gives the positions at given times; [set_grip](#set_grip) gives handheld UTs the grips of TR 38.901
+   (antenna and orientation) and comes after the first two, which reset tilt and bank
 4. Compute the channels with [get_channels_layout](#get_channels_layout)
 5. Store the layout with [layout_csv_write](#layout_csv_write)
 
@@ -1102,32 +1104,12 @@ layout = quadriga_lib.set_antenna( layout, 2, true, [ 1, 2 ] );
   the other forms; the generic antenna (0) applies to all bands only. A node listed twice in `i_node` with different
   entries raises an error
 - The C++ in/out argument `layout` is split into `layout_in` / `layout_out`, so that the input stays unchanged
-- **Grips** (TR 38.901 clause 7.6.14.2): the library does not draw them. The recipe below gives 90 % of the UTs a grip
-  with the probabilities of Table 7.6.14.2-1 (one hand 58 %, dual hand 29 %, head and one hand 13 %) and sets the tilt
-  (β) and bank (γ) of Table 7.8-6C for each grip (note 3 of that table cites Table 7.5.14-1 instead); the headings
-  stay uniformly distributed. It applies to point drops with one node per terminal. Run it before [attach_terminals](#attach_terminals)
-  with rule `rsrp` and before the channel stage
-
-```matlab
-layout = quadriga_lib.generate_layout( '38.901_UMi', 10, 7e9, [], [], [], [], [], [], [], true, 1 );
-n = numel( layout.rx.name );                                   % one row per UT
-rng( 1 );
-a = rand( n, 1 ); b = rand( n, 1 );
-grip = 1 + ( b >= 0.58 ) + ( b >= 0.87 );                     % one hand, dual hand, head and one hand
-grip( a >= 0.9 ) = 0;                                          % 10 % without a grip
-for g = 0 : 3
-    idx = find( grip == g );
-    if ~isempty( idx )                                         % [] selects all nodes
-        layout = quadriga_lib.set_antenna( layout, '3GPP-UT', struct( 'locations', [1 7 3 5], 'grip', g ), true, idx );
-    end
-end
-bank = [0 0 45 0]; tilt = [45 45 0 90];
-layout.rx.orientation(1, :) = deg2rad( bank( grip + 1 ) );
-layout.rx.orientation(2, :) = deg2rad( tilt( grip + 1 ) );
-```
+- **Grips** (TR 38.901 clause 7.6.14.2): [set_grip](#set_grip) draws them for the terminals of a layout and sets their
+  orientations; `grip` in `args` gives the chosen nodes one grip
 
 ### See also:
 - [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna) (the meaning of the arguments)
+- [set_grip](#set_grip) (draws UT grips)
 - [qdant_read](antennas-transducers-and-patterns.md#qdant_read) (reads the entries of a QDANT file)
 - [eval_antennas](#eval_antennas) (generates the antennas)
 - [layout_csv_write](#layout_csv_write) (writes the descriptions and exports the arrays)
@@ -1176,6 +1158,76 @@ layout = quadriga_lib.set_antenna_array( layout, quadriga_lib.qdant_read( 'hands
 - [set_antenna](#set_antenna) (sets the antenna from the arguments of generate_antenna)
 - [qdant_read](antennas-transducers-and-patterns.md#qdant_read) (reads an array from a QDANT file)
 - [layout_csv_write](#layout_csv_write) (exports the array)
+
+---
+<a id="set_grip"></a>
+## set_grip
+Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orientation
+
+Also in: [C++](../cpp/network-layouts-and-mobility.md#set_grip) · [Python](../python/network-layouts-and-mobility.md#set_grip)
+
+- Draws one of the grips of TR 38.901 clause 7.6.14.2 for each terminal (the Rx nodes of one name): none, one hand,
+  dual hand, or head and one hand. The antenna of its nodes becomes a `3GPP-UT` handheld with the loss of that grip
+  ([generate_antenna](antennas-transducers-and-patterns.md#generate_antenna)), and optionally its tilt and bank become those that the TR assumes for the grip
+- One antenna line for all bands: all bands of a terminal have the same grip, each band the losses of its frequency
+
+### Usage:
+```matlab
+[ layout_out, grip ] = quadriga_lib.set_grip( layout_in, args, i_node, share, orientation, seed );
+```
+
+### Inputs:
+- **`layout_in`** — Layout struct, fields in [layout_csv_read](#layout_csv_read)
+- **`args`** — Struct with the arguments of the `3GPP-UT` antenna, as in [set_antenna](#set_antenna), e.g.
+  `struct( 'locations', [1 7 3 5] )`; without `grip` and `center_freq`; default: `[]` (none)
+- **`i_node`** — Rx node indices, 1-based; all nodes with the name of a given node are set; `[]` = all; default: `[]`
+- **`share`** — Weights of no grip, one hand, dual hand, and head and one hand, 4 values >= 0 with a positive sum,
+  normalised; `[]` = 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %, 13 %); e.g.
+  `[0 0 1 0]` gives all terminals the dual-hand grip; default: `[]`
+- **`orientation`** — `true`: tilt and bank of the grip on all rows of the nodes, heading kept; `false`: orientations
+  unchanged; default: `true`
+- **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else the system random device; default: -1
+
+### Outputs:
+- **`layout_out`** — The layout with the new antennas and orientations
+- **`grip`** — Grip of each Rx node, 0 = none, 1 = one hand, 2 = dual hand, 3 = head and one hand, `[n_rx_node, 1]`;
+  nodes that the call does not set report the grip of their antenna line (of the first band), 0 if it has none
+
+### Example:
+```matlab
+layout = quadriga_lib.generate_layout( '38.901_UMi', 10, 7e9, [], [], [], [], [], [], [], true, 1 );  % Table 7.8-6C
+[ layout, grip ] = quadriga_lib.set_grip( layout, struct( 'locations', [1 7 3 5] ) );
+```
+
+### Notes:
+- **Orientation**: tilt (β) and bank (γ) of TR 38.901 clause 7.3 and Table 7.8-6C, which assume them for the
+  calibration; the heading stays, e.g. the uniform heading of [generate_layout](#generate_layout). On a node with `relative = 1`, they
+  are relative to the direction of motion
+
+| Grip | Tilt | Bank |
+| ---- | ---- | ---- |
+| 0, none | 45° | 0° |
+| 1, one hand | 45° | 0° |
+| 2, dual hand | 0° | 45° |
+| 3, head and one hand | 90° | 0° |
+
+- **Draws**: one uniform draw per terminal from a stream of its own, seeded with the seed and the terminal name, so a
+  terminal keeps its grip when others are added or left out. The grip stays the same along a track
+- **Bands**: grips 1 to 3 need frequencies in the bands of TR Table 7.6.14.2-2 ([generate_antenna](antennas-transducers-and-patterns.md#generate_antenna)); other bands
+  raise an error (the message names the input `grip` of generate_antenna); grip 0 has no loss and works at any frequency. In a layout
+  without frequencies, the antennas are generated when a frequency is set
+- **Device**: the losses belong to the handheld of clause 7.3 (15 cm × 7 cm); another `device_size` keeps the losses of
+  each location
+- Replaces the antennas of the chosen terminals. Antennas and orientations are not part of the link states: call it
+  before [attach_terminals](#attach_terminals) with rule `'rsrp'` and before the channel stage; existing links stay valid
+- **Order**: [generate_track](#generate_track) and [set_orientation](#set_orientation) reset tilt and bank, so call set_grip after them; like
+  [set_antenna](#set_antenna), it also generates the other antennas of the layout that are not evaluated yet
+- The C++ in/out argument `layout` is split into `layout_in` / `layout_out`, so that the input stays unchanged
+
+### See also:
+- [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna) (the grip losses)
+- [set_antenna](#set_antenna) (sets one antenna, also with a fixed grip)
+- [set_orientation](#set_orientation) (orientation from the motion)
 
 ---
 <a id="set_orientation"></a>
