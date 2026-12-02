@@ -25,7 +25,7 @@ Generate indoor MIMO channels of the IEEE TGn, TGac, TGah and TGax models
 chan = quadriga_lib.get_channels_ieee_indoor( ap_array, sta_array, channel_type, center_freq, ...
     tap_spacing, n_users, observation_time, update_interval, speed_station_kmh, speed_env_kmh, ...
     dist, n_floors, uplink, offset_angles_deg, n_subpath, doppler_effect, seed, ...
-    kf, xpr_nlos, sf_std_los_dB, sf_std_nlos_dB, dist_breakpoint, n_walls, wall_loss_dB );
+    kf_dB, xpr_nlos_dB, sf_std_los_dB, sf_std_nlos_dB, dist_breakpoint, n_walls, wall_loss_dB );
 ```
 
 ## Inputs:
@@ -50,8 +50,9 @@ chan = quadriga_lib.get_channels_ieee_indoor( ap_array, sta_array, channel_type,
   km/h for model F; finite, >= 0; 0 disables it; default: 50
 - **`seed`** — Seed of the random numbers; -1: the system random device; other values give the same channels on all
   platforms; default: -1
-- **`kf`** — Ricean K-factor of the first tap, linear, finite, >= 0; default: `NaN` (model default, Notes)
-- **`xpr_nlos`** — Cross-polarization ratio of the NLOS paths, linear, finite, > 0; default: `NaN` (model default)
+- **`kf_dB`** — Ricean K-factor of the first tap in dB; -Inf and Inf allowed; default: `NaN` (model default, Notes)
+- **`xpr_nlos_dB`** — Cross-polarization ratio of the NLOS paths in dB; Inf: no cross-polar power, -Inf: only
+  cross-polar power; default: `NaN` (model default)
 - **`sf_std_los_dB`**, **`sf_std_nlos_dB`** — Standard deviation of the shadow fading in dB below and above the
   breakpoint distance, finite, >= 0; default: `NaN` (model default)
 - **`dist_breakpoint`** — Breakpoint distance in m, finite, > 0; default: `NaN` (model default)
@@ -66,17 +67,18 @@ chan = quadriga_lib.get_channels_ieee_indoor( ap_array, sta_array, channel_type,
   model
 
 ## Notes:
-- **Model defaults** (`NaN` in the override inputs), with the LOS shadow fading 3 dB and the NLOS XPR 2 (3 dB) for all
-  models; below 1 GHz (TGah) both shadow fading values are 1 dB lower:
+- **Model defaults** (`NaN` in the override inputs), with the LOS shadow fading 3 dB and the NLOS XPR 3.01 dB (linear 2)
+  for all models; below 1 GHz (TGah) both shadow fading values are 1 dB lower:
 
   | Model | A | B | C | D | E | F |
   | --- | --- | --- | --- | --- | --- | --- |
-  | KF, linear | 1 | 1 | 1 | 2 | 4 | 4 |
+  | KF in dB (linear) | 0 (1) | 0 (1) | 0 (1) | 3.01 (2) | 6.02 (4) | 6.02 (4) |
   | Breakpoint distance in m | 5 | 5 | 5 | 10 | 20 | 30 |
   | NLOS shadow fading in dB | 4 | 4 | 5 | 5 | 6 | 6 |
 
-- **LOS**: a user has a LOS path below the breakpoint distance on the floor of the AP, and always when `kf` is given;
-  the KF splits the power of the first tap between the LOS path and the first NLOS cluster
+- **LOS**: a user has a LOS path below the breakpoint distance on the floor of the AP, and when `kf_dB` is given;
+  the KF splits the power of the first tap between the LOS path and the first NLOS cluster; a path left with
+  practically no power (`kf_dB` beyond about ±140 dB, e.g. -Inf: the LOS path) is not returned
 - **Paths**: one per tap of the model tables with non-zero power, plus the LOS path; each tap sums `n_subpath` sub-paths
   with Laplacian angular spreads. Below 10 ns `tap_spacing`, the taps are interpolated (TGac)
 - **Path loss** in dB at the distance $d$ = `dist`: $20 \lg(4\pi f_c / c) + 20 \lg d$ below the breakpoint distance
@@ -131,8 +133,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::uword n_subpath = (nrhs < 15) ? 20 : qd_mex_get_scalar<arma::uword>(prhs[14], "n_subpath", 20);
     double doppler_effect = (nrhs < 16) ? 50.0 : qd_mex_get_scalar<double>(prhs[15], "doppler_effect", 50.0);
     const arma::sword seed = (nrhs < 17) ? -1 : (arma::sword)qd_mex_get_seed(prhs[16]);
-    double kf = (nrhs < 18) ? NAN : qd_mex_get_scalar<double>(prhs[17], "kf", NAN);
-    double xpr_nlos = (nrhs < 19) ? NAN : qd_mex_get_scalar<double>(prhs[18], "xpr_nlos", NAN);
+    double kf_dB = (nrhs < 18) ? NAN : qd_mex_get_scalar<double>(prhs[17], "kf_dB", NAN);
+    double xpr_nlos_dB = (nrhs < 19) ? NAN : qd_mex_get_scalar<double>(prhs[18], "xpr_nlos_dB", NAN);
     double sf_std_los_dB = (nrhs < 20) ? NAN : qd_mex_get_scalar<double>(prhs[19], "sf_std_los_dB", NAN);
     double sf_std_nlos_dB = (nrhs < 21) ? NAN : qd_mex_get_scalar<double>(prhs[20], "sf_std_nlos_dB", NAN);
     double dist_breakpoint = (nrhs < 22) ? NAN : qd_mex_get_scalar<double>(prhs[21], "dist_breakpoint", NAN);
@@ -145,7 +147,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     CALL_QD(chan = quadriga_lib::get_channels_ieee_indoor(ant_tx, ant_rx, channel_type, center_freq, tap_spacing, n_users,
                                                           observation_time, update_interval, speed_station_kmh, speed_env_kmh,
                                                           dist, n_floors, uplink, offset_angles_deg, n_subpath, doppler_effect,
-                                                          seed, kf, xpr_nlos, sf_std_los_dB, sf_std_nlos_dB, dist_breakpoint,
+                                                          seed, kf_dB, xpr_nlos_dB, sf_std_los_dB, sf_std_nlos_dB, dist_breakpoint,
                                                           n_walls, wall_loss_dB));
 
     plhs[0] = qd_mex_channel2struct(chan);

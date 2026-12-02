@@ -950,7 +950,7 @@ TEST_CASE("IEEE Chan - Doppler sign of a moving station matches get_channels_sph
     {
         // Model A with a large K-factor: path 0 is the LOS path
         auto chan = quadriga_lib::get_channels_ieee_indoor(ap, sta, "A", fc, 10e-9, 1, 0.01, dt, v_kmh, 0.0, {50.0}, {0},
-                                                           uplink, offsets, 20, 0.0, 11, 1.0e6);
+                                                           uplink, offsets, 20, 0.0, 11, 60.0);
         const auto &c = chan[0];
         REQUIRE(c.n_snap() == 11);
 
@@ -1053,38 +1053,148 @@ TEST_CASE("IEEE Chan - Number of paths does not depend on distance, floors and w
 
 TEST_CASE("IEEE Chan - Override rules")
 {
-    // NaN selects the model default. kf and the SF spreads must otherwise be finite and >= 0, xpr_nlos and
-    // dist_breakpoint finite and > 0 (XPR = 0 or Inf has no Jones matrix, a zero breakpoint gives log10(0)).
+    // NaN selects the model default. kf_dB and xpr_nlos_dB accept every other value, +-Inf included. The SF spreads
+    // must otherwise be finite and >= 0, dist_breakpoint finite and > 0 (a zero breakpoint gives log10(0)).
     auto omni = quadriga_lib::generate_antenna<double>("omni", 10.0);
     const double nan = arma::datum::nan, inf = arma::datum::inf;
-    auto run = [&](double kf, double xpr, double sf_los, double sf_nlos, double dbp)
+    auto run = [&](double kf_dB, double xpr_dB, double sf_los, double sf_nlos, double dbp)
     {
         return quadriga_lib::get_channels_ieee_indoor(omni, omni, "B", 5.25e9, 10e-9, 1, 0.0, 1e-3, 0.0, 1.2, {8.0}, {0},
-                                                      false, {}, 20, 50.0, 7, kf, xpr, sf_los, sf_nlos, dbp);
+                                                      false, {}, 20, 50.0, 7, kf_dB, xpr_dB, sf_los, sf_nlos, dbp);
     };
 
     for (double v : {-1.0, inf, -inf})
     {
         INFO("v " << v);
-        CHECK_THROWS_AS(run(v, nan, nan, nan, nan), std::invalid_argument);
-        CHECK_THROWS_AS(run(nan, v, nan, nan, nan), std::invalid_argument);
         CHECK_THROWS_AS(run(nan, nan, v, nan, nan), std::invalid_argument);
         CHECK_THROWS_AS(run(nan, nan, nan, v, nan), std::invalid_argument);
         CHECK_THROWS_AS(run(nan, nan, nan, nan, v), std::invalid_argument);
     }
-    CHECK_THROWS_AS(run(nan, 0.0, nan, nan, nan), std::invalid_argument);
     CHECK_THROWS_AS(run(nan, nan, nan, nan, 0.0), std::invalid_argument);
-    CHECK_NOTHROW(run(0.0, nan, 0.0, 0.0, nan));
+    CHECK_NOTHROW(run(nan, nan, 0.0, 0.0, nan));
 
-    for (double xpr : {1.0e-6, 1.0e6})
+    for (double v : {-1.0, 0.0, -60.0, 60.0, inf, -inf})
     {
-        auto ch = run(nan, xpr, nan, nan, nan);
+        INFO("v " << v);
+        std::vector<quadriga_lib::channel<double>> ch;
+        REQUIRE_NOTHROW(ch = run(v, nan, nan, nan, nan));
+        CHECK(ch[0].coeff[0].is_finite());
+        REQUIRE_NOTHROW(ch = run(nan, v, nan, nan, nan));
         CHECK(ch[0].coeff[0].is_finite());
     }
 
-    // NaN equals the model default (model B: XPR 2, breakpoint 5 m)
-    auto ch_nan = run(nan, nan, nan, nan, nan), ch_def = run(nan, 2.0, nan, nan, 5.0);
-    CHECK(arma::approx_equal(ch_nan[0].coeff[0], ch_def[0].coeff[0], "absdiff", 0.0));
+    // NaN equals the model default (model B: XPR 10 lg 2 = 3.01 dB, breakpoint 5 m); the XPR passes through dB, so the
+    // coefficients agree within rounding
+    auto ch_nan = run(nan, nan, nan, nan, nan), ch_def = run(nan, 10.0 * std::log10(2.0), nan, nan, 5.0);
+    const double scale = arma::abs(ch_nan[0].coeff[0]).max();
+    CHECK(arma::approx_equal(ch_nan[0].coeff[0], ch_def[0].coeff[0], "absdiff", 1e-12 * scale));
+}
+
+TEST_CASE("IEEE Chan - Infinite and extreme K-factor and XPR in dB")
+{
+    // kf_dB = -Inf gives the LOS path no power and Inf the first NLOS tap; that path is left out, and the tap power
+    // goes to the other one. +-4000 dB overflow or underflow to the same linear values. xpr_nlos_dB = Inf gives no
+    // cross-polar power, -Inf only cross-polar power. All give finite coefficients, delays and path gains.
+    auto xpol = quadriga_lib::generate_antenna<double>("xpol", 10.0);
+    const double nan = arma::datum::nan, inf = arma::datum::inf;
+    struct row
+    {
+        const char *m;
+        arma::uword n_los;
+    };
+    for (const row &t : {row{"A", 2}, row{"B", 13}, row{"D", 28}, row{"F", 42}})
+        for (double obs : {0.0, 0.01})
+        {
+            INFO("model " << t.m << ", observation_time " << obs);
+            const arma::uword n_snap = obs == 0.0 ? 1 : 11;
+            auto run = [&](double kf_dB, double xpr_dB)
+            {
+                return quadriga_lib::get_channels_ieee_indoor(xpol, xpol, t.m, 5.25e9, 10e-9, 1, obs, 1e-3, 3.0, 1.2, {3.0},
+                                                              {0}, false, {}, 20, 50.0, 7, kf_dB, xpr_dB)[0];
+            };
+            auto check = [&](const quadriga_lib::channel<double> &c, arma::uword n_path)
+            {
+                REQUIRE(c.n_snap() == n_snap);
+                for (arma::uword s = 0; s < n_snap; ++s)
+                {
+                    CHECK(c.coeff[s].n_slices == n_path);
+                    CHECK(c.delay[s].n_slices == n_path);
+                    CHECK(c.path_gain[s].n_elem == n_path);
+                    CHECK(c.coeff[s].is_finite());
+                    CHECK(c.delay[s].is_finite());
+                    CHECK(c.path_gain[s].is_finite());
+                    CHECK(arma::all(c.path_gain[s] > 0.0)); // no path without power is left
+                }
+            };
+
+            const auto ref = run(nan, nan);
+            check(ref, t.n_los);
+            for (double kf_dB : {-inf, -4000.0, 4000.0, inf})
+            {
+                INFO("kf_dB " << kf_dB);
+                const auto c = run(kf_dB, nan);
+                check(c, t.n_los - 1);
+
+                // Path 0 holds the whole first tap; the other paths are unchanged
+                if (obs == 0.0)
+                {
+                    const arma::vec &g = c.path_gain[0], &g0 = ref.path_gain[0];
+                    CHECK(std::abs(g(0) / (g0(0) + g0(1)) - 1.0) < 1e-12);
+                    if (t.n_los > 2)
+                        CHECK(arma::approx_equal(g.tail(t.n_los - 2), g0.tail(t.n_los - 2), "reldiff", 1e-12));
+                }
+
+                // Path 0 is the LOS path for K = Inf (no cross-polar coupling), an NLOS tap for K = 0
+                const arma::cx_mat H = c.coeff[0].slice(0);
+                const double co = std::abs(H(0, 0)), cross = std::abs(H(1, 0)) + std::abs(H(0, 1));
+                if (kf_dB > 0.0)
+                    CHECK(cross < 1e-12 * co);
+                else
+                    CHECK(cross > 1e-3 * co);
+            }
+            for (double xpr_dB : {-inf, -4000.0, 4000.0, inf})
+            {
+                INFO("xpr_nlos_dB " << xpr_dB);
+                check(run(nan, xpr_dB), t.n_los);
+            }
+
+            // Finite values: a path is removed only when its power is practically zero (about 140 dB below the rest)
+            for (double kf_dB : {-100.0, 100.0})
+                check(run(kf_dB, nan), t.n_los);
+            for (double kf_dB : {-200.0, 200.0})
+                check(run(kf_dB, nan), t.n_los - 1);
+
+            // Values beyond the double range act like the matching infinity
+            for (double s : {-1.0, 1.0})
+            {
+                const auto a = run(s * 4000.0, s * 4000.0), b = run(s * inf, s * inf);
+                for (arma::uword i = 0; i < n_snap; ++i)
+                    CHECK(arma::approx_equal(a.coeff[i], b.coeff[i], "absdiff", 1e-12 * arma::abs(b.coeff[i]).max()));
+            }
+        }
+}
+
+TEST_CASE("IEEE Chan - Infinite K-factor and XPR with tap interpolation and several users")
+{
+    // TGac: 2.5 ns tap spacing, two users (the second beyond the breakpoint); infinite values give finite channels
+    auto xpol = quadriga_lib::generate_antenna<double>("xpol", 10.0);
+    const double inf = arma::datum::inf;
+    for (double v : {-inf, inf})
+    {
+        INFO("v " << v);
+        auto ch = quadriga_lib::get_channels_ieee_indoor(xpol, xpol, "D", 5.25e9, 2.5e-9, 2, 0.003, 1e-3, 3.0, 1.2,
+                                                         {3.0, 40.0}, {0}, false, {}, 20, 50.0, 7, v, v);
+        REQUIRE(ch.size() == 2);
+        for (const auto &c : ch)
+            for (arma::uword s = 0; s < c.n_snap(); ++s)
+            {
+                CHECK(c.coeff[s].is_finite());
+                CHECK(c.delay[s].is_finite());
+                CHECK(c.path_gain[s].is_finite());
+                CHECK(arma::all(c.path_gain[s] > 0.0));
+            }
+        CHECK(ch[0].n_path()[0] == ch[1].n_path()[0]); // kf_dB given: both users have the same paths
+    }
 }
 
 TEST_CASE("IEEE Chan - Non-finite observation time and update interval")

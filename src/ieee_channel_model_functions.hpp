@@ -35,8 +35,8 @@ static void qd_ieee_indoor_param(arma::mat &rx_pos,                      // Outp
                                  arma::mat offset_angles = {},           // Offset angles in degree for MU-MIMO channels, empty (TGac auto for n_users > 1), Size: [4, n_users] with rows: AoD LOS, AoD NLOS, AoA LOS, AoA NLOS
                                  arma::uword n_subpath = 20,             // Number of sub-paths per path and cluster for Laplacian AS mapping
                                  arma::sword seed = -1,                  // Numeric seed; -1 seeds from the system random device
-                                 double KF_linear_overwrite = NAN,       // Overwrites the default KF (linear scale)
-                                 double XPR_NLOS_linear_overwrite = NAN, // Overwrites the default cross-polarization ratio (linear scale) for NLOS paths
+                                 double KF_dB_overwrite = NAN,           // Overwrites the default KF in dB; -Inf and Inf allowed
+                                 double XPR_NLOS_dB_overwrite = NAN,     // Overwrites the default NLOS cross-polarization ratio in dB; -Inf and Inf allowed
                                  double SF_std_dB_LOS_overwrite = NAN,   // Overwrites the default shadow fading STD for LOS channels in dB
                                  double SF_std_dB_NLOS_overwrite = NAN,  // Overwrites the default shadow fading STD for NLOS channels in dB
                                  double dBP_m_overwrite = NAN,           // Overwrites the default breakpoint distance in meters
@@ -279,9 +279,11 @@ static void qd_ieee_indoor_param(arma::mat &rx_pos,                      // Outp
     if (CarrierFreq_Hz < 1.0e9)
         SF_std_dB_LOS -= 1.0, SF_std_dB_NLOS -= 1.0;
 
-    // Override rules: NAN selects the model default; any other value must be finite and >= 0 (KF, SF spreads) or > 0
-    // (XPR, breakpoint distance). An infinite KF removes all NLOS paths, an infinite SF spread gives NaN path powers,
-    // XPR = 0 or Inf has no Jones matrix and a zero breakpoint gives log10(0).
+    // Override rules: NAN selects the model default. KF and XPR are in dB and take any other value: -Inf and Inf, and
+    // finite values whose linear value underflows to 0 or overflows to Inf, give the limits of the power split (KF -Inf:
+    // no LOS power, Inf: no power in the first NLOS tap; XPR Inf: no cross-polar power, -Inf: only cross-polar power).
+    // The SF spreads must be finite and >= 0 and the breakpoint distance finite and > 0: an infinite SF spread gives NaN
+    // path powers and a zero breakpoint gives log10(0).
     auto apply_override = [](double value, double model_default, bool positive, const char *name)
     {
         if (std::isnan(value))
@@ -291,10 +293,12 @@ static void qd_ieee_indoor_param(arma::mat &rx_pos,                      // Outp
                                         (positive ? "> 0." : ">= 0."));
         return value;
     };
-    KF_linear = apply_override(KF_linear_overwrite, KF_linear, false, "kf");
+    if (!std::isnan(KF_dB_overwrite))
+        KF_linear = std::pow(10.0, 0.1 * KF_dB_overwrite);
+    if (!std::isnan(XPR_NLOS_dB_overwrite))
+        XPR_NLOS_linear = std::pow(10.0, 0.1 * XPR_NLOS_dB_overwrite);
     SF_std_dB_LOS = apply_override(SF_std_dB_LOS_overwrite, SF_std_dB_LOS, false, "sf_std_los_dB");
     SF_std_dB_NLOS = apply_override(SF_std_dB_NLOS_overwrite, SF_std_dB_NLOS, false, "sf_std_nlos_dB");
-    XPR_NLOS_linear = apply_override(XPR_NLOS_linear_overwrite, XPR_NLOS_linear, true, "xpr_nlos");
     dBP_m = apply_override(dBP_m_overwrite, dBP_m, true, "dist_breakpoint");
 
     // Get the number of paths and clusters
@@ -543,15 +547,12 @@ static void qd_ieee_indoor_param(arma::mat &rx_pos,                      // Outp
     };
 
     // NLOS Jones matrix (linear basis) with common random path phase.
-    // Input: XPR (linear H↔V cross-pol ratio). Uses maximal quadrature (±90°) to include linear→circular leakage.
+    // Input: XPR (linear H↔V cross-pol ratio, 0 to Inf). Uses maximal quadrature (±90°) to include linear→circular leakage.
     auto get_Jones_matrix = [&](double XPR_lin,  // Cross-polarization ratio, linear scale
                                 double *M_local) // Output: interleaved Re,Im; col-major: (J11,J21 ; J12,J22), rows rx, columns tx, length 8
     {
-        if (!M_local || XPR_lin <= 0.0)
-            return;
-
-        const double alpha = std::sqrt(XPR_lin / (1.0 + XPR_lin)); // co-pol magnitude
-        const double beta = std::sqrt(1.0 / (1.0 + XPR_lin));      // cross-pol magnitude
+        const double alpha = std::sqrt(1.0 / (1.0 + 1.0 / XPR_lin)); // co-pol magnitude, 0 at XPR = 0, 1 at Inf
+        const double beta = std::sqrt(1.0 / (1.0 + XPR_lin));        // cross-pol magnitude
 
         const double phi0 = V_2PI * qd_rng_uniform(rng);  // common path phase
         const double theta = V_2PI * qd_rng_uniform(rng); // Shared absolute phase for both columns
@@ -704,9 +705,10 @@ static void qd_ieee_indoor_param(arma::mat &rx_pos,                      // Outp
         arma::vec pdp_linear(n_path_out, arma::fill::ones);
 
         // Add LOS path for small distances below break-point, only when RX is on the same floor
-        bool has_los = (Dist_m[i_user] < dBP_m && n_floors[i_user] == 0) || !std::isnan(KF_linear_overwrite);
-        double K_los = has_los ? KF_linear / (KF_linear + 1.0) : 0.0;
-        double K_nlos = has_los ? 1.0 / (KF_linear + 1.0) : 1.0;
+        // A given KF adds the LOS path; KF = 0 leaves it without power, KF = Inf the first NLOS tap; both are removed below
+        bool has_los = (Dist_m[i_user] < dBP_m && n_floors[i_user] == 0) || !std::isnan(KF_dB_overwrite);
+        double K_los = has_los ? 1.0 / (1.0 + 1.0 / KF_linear) : 0.0;
+        double K_nlos = has_los ? 1.0 / (1.0 + KF_linear) : 1.0;
         pdp_linear[0] = K_los * dB_2_linear(power_clst_dB[0]);
 
         // Generate LOS path

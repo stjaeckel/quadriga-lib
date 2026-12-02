@@ -762,8 +762,8 @@ namespace quadriga_lib
         arma::uword n_subpath = 20,                       // Number of sub-paths per path and cluster for Laplacian AS mapping
         double doppler_effect = 50.0,                     // Special Doppler effects in models D, E (fluorescent lights, value = mains freq. in Hz) and F (moving vehicle speed in km/h), >= 0, 0 = off
         arma::sword seed = -1,                            // Numeric seed, optional, value -1 disabled seed and uses system random device
-        double kf = NAN,                                  // Overrides the default KF (linear scale); NAN = default, else finite and >= 0
-        double xpr_nlos = NAN,                            // Overrides the default cross-polarization ratio (linear scale) for NLOS paths; NAN = default, else finite and > 0
+        double kf_dB = NAN,                               // Overrides the default KF in dB; NAN = default; -Inf and Inf allowed
+        double xpr_nlos_dB = NAN,                         // Overrides the default cross-polarization ratio in dB for NLOS paths; NAN = default; -Inf and Inf allowed
         double sf_std_los_dB = NAN,                       // Overrides the default shadow fading STD for LOS channels in dB; NAN = default, else finite and >= 0
         double sf_std_nlos_dB = NAN,                      // Overrides the default shadow fading STD for NLOS channels in dB; NAN = default, else finite and >= 0
         double dist_breakpoint = NAN,                     // Overrides the default breakpoint distance in meters; NAN = default, else finite and > 0

@@ -43,8 +43,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
     arma::uword n_subpath = 20,
     double doppler_effect = 50.0,
     arma::sword seed = -1,
-    double kf = NAN,
-    double xpr_nlos = NAN,
+    double kf_dB = NAN,
+    double xpr_nlos_dB = NAN,
     double sf_std_los_dB = NAN,
     double sf_std_nlos_dB = NAN,
     double dist_breakpoint = NAN,
@@ -73,8 +73,9 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
   speed in km/h for model F; finite, >= 0; 0 disables it
 - **`seed`** *(optional)* — Seed of the random numbers; -1: the system random device; other values give the same
   channels on all platforms
-- **`kf`** *(optional)* — Ricean K-factor of the first tap, linear, finite, >= 0; NaN: model default (Notes)
-- **`xpr_nlos`** *(optional)* — Cross-polarization ratio of the NLOS paths, linear, finite, > 0; NaN: model default
+- **`kf_dB`** *(optional)* — Ricean K-factor of the first tap in dB; -Inf and Inf allowed; NaN: model default (Notes)
+- **`xpr_nlos_dB`** *(optional)* — Cross-polarization ratio of the NLOS paths in dB; Inf: no cross-polar power,
+  -Inf: only cross-polar power; NaN: model default
 - **`sf_std_los_dB`**, **`sf_std_nlos_dB`** *(optional)* — Standard deviation of the shadow fading in dB below and above
   the breakpoint distance, finite, >= 0; NaN: model default
 - **`dist_breakpoint`** *(optional)* — Breakpoint distance in m, finite, > 0; NaN: model default
@@ -88,17 +89,18 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
   fading, whose mean over the snapshots is the power of the model
 
 ## Notes:
-- **Model defaults** (`NaN` in the override inputs), with the LOS shadow fading 3 dB and the NLOS XPR 2 (3 dB) for all
-  models; below 1 GHz (TGah) both shadow fading values are 1 dB lower:
+- **Model defaults** (`NaN` in the override inputs), with the LOS shadow fading 3 dB and the NLOS XPR 3.01 dB (linear 2)
+  for all models; below 1 GHz (TGah) both shadow fading values are 1 dB lower:
 
   | Model | A | B | C | D | E | F |
   | --- | --- | --- | --- | --- | --- | --- |
-  | KF, linear | 1 | 1 | 1 | 2 | 4 | 4 |
+  | KF in dB (linear) | 0 (1) | 0 (1) | 0 (1) | 3.01 (2) | 6.02 (4) | 6.02 (4) |
   | Breakpoint distance in m | 5 | 5 | 5 | 10 | 20 | 30 |
   | NLOS shadow fading in dB | 4 | 4 | 5 | 5 | 6 | 6 |
 
-- **LOS**: a user has a LOS path below the breakpoint distance on the floor of the AP, and always when `kf` is given;
-  the KF splits the power of the first tap between the LOS path and the first NLOS cluster
+- **LOS**: a user has a LOS path below the breakpoint distance on the floor of the AP, and when `kf_dB` is given;
+  the KF splits the power of the first tap between the LOS path and the first NLOS cluster; a path left with
+  practically no power (`kf_dB` beyond about ±140 dB, e.g. -Inf: the LOS path) is not returned
 - **Paths**: one per tap of the model tables with non-zero power, plus the LOS path; each tap sums `n_subpath` sub-paths
   with Laplacian angular spreads. Below 10 ns `tap_spacing`, the taps are interpolated (TGac)
 - **Path loss** in dB at the distance $d$ = `dist`: $20 \lg(4\pi f_c / c) + 20 \lg d$ below the breakpoint distance
@@ -144,8 +146,8 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
                                        arma::uword n_subpath,
                                        double doppler_effect,
                                        arma::sword seed,
-                                       double kf,
-                                       double xpr_nlos,
+                                       double kf_dB,
+                                       double xpr_nlos_dB,
                                        double sf_std_los_dB,
                                        double sf_std_nlos_dB,
                                        double dist_breakpoint,
@@ -202,7 +204,7 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
 
     qd_ieee_indoor_param(rx_pos, rx_orientation, aod, aoa, pow, delay, M,
                          channel_type, center_freq, tap_spacing, n_users, dist, n_floors, offset_angles_deg, n_subpath, seed,
-                         kf, xpr_nlos, sf_std_los_dB, sf_std_nlos_dB, dist_breakpoint, n_walls, wall_loss_dB);
+                         kf_dB, xpr_nlos_dB, sf_std_los_dB, sf_std_nlos_dB, dist_breakpoint, n_walls, wall_loss_dB);
 
     arma::uword n_tx = ap_array.n_ports();
     arma::uword n_rx = sta_array.n_ports();

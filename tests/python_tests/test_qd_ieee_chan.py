@@ -583,19 +583,68 @@ class test_case(unittest.TestCase):
                 channel.ieee_indoor(ant, ant, 'B', **{name: 2.5})
 
     def test_override_default_rules(self):
-        """NaN selects the default; kf and the SF spreads must be >= 0, xpr_nlos and dist_breakpoint > 0."""
+        """NaN selects the default; the SF spreads must be >= 0, dist_breakpoint > 0; the old linear names fail."""
         ant = arrayant.generate_antenna('omni')
-        for name in ('kf', 'sf_std_los_dB', 'sf_std_nlos_dB', 'xpr_nlos', 'dist_breakpoint'):
+        for name in ('sf_std_los_dB', 'sf_std_nlos_dB', 'dist_breakpoint'):
             for v in (-1.0, np.inf):
                 with self.assertRaisesRegex(ValueError, name):
                     channel.ieee_indoor(ant, ant, 'B', **{name: v})
-        for name in ('xpr_nlos', 'dist_breakpoint'):
-            with self.assertRaisesRegex(ValueError, name):
-                channel.ieee_indoor(ant, ant, 'B', **{name: 0.0})
+        with self.assertRaisesRegex(ValueError, 'dist_breakpoint'):
+            channel.ieee_indoor(ant, ant, 'B', dist_breakpoint=0.0)
+        for name in ('kf', 'xpr_nlos'):
+            with self.assertRaises(TypeError):
+                channel.ieee_indoor(ant, ant, 'B', **{name: 2.0})
         ref = channel.ieee_indoor(ant, ant, 'B', dist=np.array([8.0]), seed=4)[0]
-        c = channel.ieee_indoor(ant, ant, 'B', dist=np.array([8.0]), seed=4, xpr_nlos=2.0, dist_breakpoint=5.0)[0]
-        npt.assert_array_equal(c['coeff'][0], ref['coeff'][0])
-        npt.assert_array_equal(c['path_gain'][0], ref['path_gain'][0])
+        c = channel.ieee_indoor(ant, ant, 'B', dist=np.array([8.0]), seed=4, xpr_nlos_dB=10.0 * np.log10(2.0),
+                                dist_breakpoint=5.0)[0]
+        npt.assert_allclose(c['coeff'][0], ref['coeff'][0], rtol=0, atol=1e-12 * np.abs(ref['coeff'][0]).max())
+        npt.assert_allclose(c['path_gain'][0], ref['path_gain'][0], rtol=1e-12, atol=0)
+
+    def test_kf_and_xpr_in_dB(self):
+        """kf_dB splits the first tap 10^(K/10) : 1; -Inf removes the LOS path; infinite values give finite channels."""
+        ant = arrayant.generate_antenna('xpol')
+        kw = dict(dist=np.array([3.0]), seed=4)
+        ref = channel.ieee_indoor(ant, ant, 'B', **kw)[0]
+        g0 = _path_gain_at(ref)
+        self.assertEqual(g0.size, 13)                                       # LOS and 12 NLOS paths
+
+        g = _path_gain_at(channel.ieee_indoor(ant, ant, 'B', kf_dB=6.0, **kw)[0])
+        npt.assert_allclose(g[0] / g[1], 10.0 ** 0.6, rtol=1e-12)
+        npt.assert_allclose(g[0] + g[1], g0[0] + g0[1], rtol=1e-12)
+
+        # -Inf: no LOS path and no path without power; the first NLOS path holds the whole first tap
+        c = channel.ieee_indoor(ant, ant, 'B', kf_dB=-np.inf, **kw)[0]
+        g = _path_gain_at(c)
+        self.assertEqual(g.size, 12)
+        self.assertTrue(np.all(g > 0))
+        npt.assert_allclose(g[0], g0[0] + g0[1], rtol=1e-12)
+        H = _coeff_at(c)[:, :, 0]
+        self.assertGreater(abs(H[1, 0]) + abs(H[0, 1]), 1e-3 * abs(H[0, 0]))  # cross-polar power: not the LOS path
+
+        # Beyond the breakpoint (8 m), a given kf_dB adds the LOS path, and -Inf leaves it out again
+        kw8 = dict(dist=np.array([8.0]), seed=4)
+        self.assertEqual(_n_path(channel.ieee_indoor(ant, ant, 'B', **kw8)[0]), 12)
+        g = _path_gain_at(channel.ieee_indoor(ant, ant, 'B', kf_dB=6.0, **kw8)[0])
+        self.assertEqual(g.size, 13)
+        npt.assert_allclose(g[0] / g[1], 10.0 ** 0.6, rtol=1e-12)
+        g = _path_gain_at(channel.ieee_indoor(ant, ant, 'B', kf_dB=-np.inf, **kw8)[0])
+        self.assertEqual(g.size, 12)
+        self.assertTrue(np.all(g > 0))
+
+        # xpr_nlos_dB = Inf: no cross-polar power in the NLOS paths; -Inf: no co-polar power
+        H = _coeff_at(channel.ieee_indoor(ant, ant, 'B', xpr_nlos_dB=np.inf, **kw8)[0])
+        self.assertLess(np.abs(H[1, 0]).max() + np.abs(H[0, 1]).max(), 1e-12 * np.abs(H[0, 0]).max())
+        H = _coeff_at(channel.ieee_indoor(ant, ant, 'B', xpr_nlos_dB=-np.inf, **kw8)[0])
+        self.assertLess(np.abs(H[0, 0]).max() + np.abs(H[1, 1]).max(), 1e-12 * np.abs(H[1, 0]).max())
+
+        for kf_dB, xpr_dB in ((np.inf, np.nan), (np.nan, np.inf), (np.nan, -np.inf), (-4000.0, 4000.0)):
+            c = channel.ieee_indoor(ant, ant, 'B', observation_time=0.01, kf_dB=kf_dB, xpr_nlos_dB=xpr_dB, **kw)[0]
+            self.assertEqual(_n_snap(c), 11)
+            for s in range(11):
+                self.assertTrue(np.all(np.isfinite(_coeff_at(c, s))))
+                self.assertTrue(np.all(np.isfinite(_delay_at(c, s))))
+                self.assertTrue(np.all(np.isfinite(_path_gain_at(c, s))))
+                self.assertEqual(_n_path(c, s), 13 if np.isnan(kf_dB) else 12)
 
 if __name__ == '__main__':
     unittest.main()

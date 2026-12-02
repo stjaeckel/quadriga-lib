@@ -356,14 +356,55 @@ for s = 1:6
 end
 assertElementsAlmostEqual(max_err, 0, 'absolute', 1e-10);
 
-% Override rules: the model defaults passed explicitly match []; out-of-range values throw; errors name the argument
+% Override rules: the model defaults passed explicitly match [] (the XPR in dB within rounding); out-of-range values
+% throw; errors name the argument
 ant = quadriga_lib.generate_antenna('omni');
-assertExceptionThrown(@() call_ieee(ant, ant, 'B', 'kf', -1), 'quadriga_lib:CPPerror');
-assertExceptionThrown(@() call_ieee(ant, ant, 'B', 'xpr_nlos', 0), 'quadriga_lib:CPPerror');
+assertExceptionThrown(@() call_ieee(ant, ant, 'B', 'sf_std_los_dB', -1), 'quadriga_lib:CPPerror');
 c0 = call_ieee(ant, ant, 'B', 'dist', 8, 'seed', 4);
-c1 = call_ieee(ant, ant, 'B', 'dist', 8, 'seed', 4, 'xpr_nlos', 2, 'dist_breakpoint', 5);
-assertEqual(c1.coeff, c0.coeff);
-assertEqual(c1.path_gain, c0.path_gain);
+c1 = call_ieee(ant, ant, 'B', 'dist', 8, 'seed', 4, 'xpr_nlos_dB', 10*log10(2), 'dist_breakpoint', 5);
+assertElementsAlmostEqual(c1.coeff, c0.coeff, 'absolute', 1e-12 * max(abs(c0.coeff(:))));
+assertElementsAlmostEqual(c1.path_gain, c0.path_gain, 'relative', 1e-12);
+
+% K-factor and XPR in dB: kf_dB splits the first tap 10^(K/10) : 1; -Inf leaves no LOS path and no path without power;
+% infinite values give finite channels over several snapshots
+ant = quadriga_lib.generate_antenna('xpol');
+c0 = call_ieee(ant, ant, 'B', 'dist', 3, 'seed', 4);
+g0 = c0.path_gain(:);
+assertEqual(numel(g0), 13);
+c1 = call_ieee(ant, ant, 'B', 'dist', 3, 'seed', 4, 'kf_dB', 6);
+assertElementsAlmostEqual(c1.path_gain(1) / c1.path_gain(2), 10^0.6, 'relative', 1e-12);
+c1 = call_ieee(ant, ant, 'B', 'dist', 3, 'seed', 4, 'kf_dB', -Inf);
+g = c1.path_gain(:);
+assertEqual(numel(g), 12);
+assertTrue(all(g > 0));
+assertElementsAlmostEqual(g(1), g0(1) + g0(2), 'relative', 1e-12);
+H = c1.coeff(:, :, 1, 1);
+assertTrue(abs(H(2, 1)) + abs(H(1, 2)) > 1e-3 * abs(H(1, 1)));   % cross-polar power: not the LOS path
+% Beyond the breakpoint (8 m), a given kf_dB adds the LOS path, and -Inf leaves it out again
+c1 = call_ieee(ant, ant, 'B', 'dist', 8, 'seed', 4);
+assertEqual(size(c1.coeff, 3), 12);
+c1 = call_ieee(ant, ant, 'B', 'dist', 8, 'seed', 4, 'kf_dB', 6);
+assertEqual(numel(c1.path_gain), 13);
+assertElementsAlmostEqual(c1.path_gain(1) / c1.path_gain(2), 10^0.6, 'relative', 1e-12);
+c1 = call_ieee(ant, ant, 'B', 'dist', 8, 'seed', 4, 'kf_dB', -Inf);
+assertEqual(numel(c1.path_gain), 12);
+assertTrue(all(c1.path_gain(:) > 0));
+
+% xpr_nlos_dB = Inf: no cross-polar power in the NLOS paths; -Inf: no co-polar power
+c1 = call_ieee(ant, ant, 'B', 'dist', 8, 'seed', 4, 'xpr_nlos_dB', Inf);
+H = c1.coeff;
+assertTrue(max(abs(H(2, 1, :))) + max(abs(H(1, 2, :))) < 1e-12 * max(abs(H(1, 1, :))));
+c1 = call_ieee(ant, ant, 'B', 'dist', 8, 'seed', 4, 'xpr_nlos_dB', -Inf);
+H = c1.coeff;
+assertTrue(max(abs(H(1, 1, :))) + max(abs(H(2, 2, :))) < 1e-12 * max(abs(H(2, 1, :))));
+
+v = [Inf, NaN; NaN, Inf; NaN, -Inf; -4000, 4000];
+for k = 1:size(v, 1)
+    c1 = call_ieee(ant, ant, 'B', 'dist', 3, 'seed', 4, 'observation_time', 0.01, 'kf_dB', v(k, 1), 'xpr_nlos_dB', v(k, 2));
+    assertEqual(size(c1.coeff, 4), 11);
+    assertEqual(size(c1.coeff, 3), 13 - ~isnan(v(k, 1)));
+    assertTrue(all(isfinite(c1.coeff(:))) && all(isfinite(c1.delay(:))) && all(isfinite(c1.path_gain(:))));
+end
 msg = '';
 try
     call_ieee(ant, ant, 'B', 'dist_breakpoint', 0);
@@ -393,8 +434,8 @@ p.offset_angles_deg = [];
 p.n_subpath = [];
 p.doppler_effect = [];
 p.seed = [];
-p.kf = [];
-p.xpr_nlos = [];
+p.kf_dB = [];
+p.xpr_nlos_dB = [];
 p.sf_std_los_dB = [];
 p.sf_std_nlos_dB = [];
 p.dist_breakpoint = [];
@@ -420,7 +461,7 @@ chan = quadriga_lib.get_channels_ieee_indoor( ...
     p.speed_station_kmh, p.speed_env_kmh, ...
     p.dist, p.n_floors, p.uplink, ...
     p.offset_angles_deg, p.n_subpath, p.doppler_effect, p.seed, ...
-    p.kf, p.xpr_nlos, ...
+    p.kf_dB, p.xpr_nlos_dB, ...
     p.sf_std_los_dB, p.sf_std_nlos_dB, p.dist_breakpoint, ...
     p.n_walls, p.wall_loss_dB);
 

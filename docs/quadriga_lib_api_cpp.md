@@ -40,7 +40,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 - Identifiers: `<thing>_id`, e.g. `channel_id`, `gpu_id`.
 - Flags: a `bool` is named for what `true` does, never negated, and one concept has one name, e.g. `wrapping`, `uplink` (`true` = reverse link, e.g. in `qrt_file_read` the origin is the receiver; `channel_reverse` reverses a channel).
 - Not given / all: an omitted optional input (C++ an empty container, or `nullptr` for an input passed by pointer, MATLAB / Octave `[]`, Python `None`), never a value inside an index or ID range. Special values kept: `seed = -1` (system random device), `set_id = -1` (shared set; MATLAB / Octave `0`, the 1-based form of -1), `qdant_write` `id = 0` (append with a new ID), and `0` = unlimited for count limits.
-- Non-finite inputs: NaN and Inf throw. Exceptions: a function for which a scan of its large data arrays would cost noticeable time may leave them unchecked and then states what non-finite values give; a scalar whose default depends on other inputs defaults to `NaN`, which selects that default; where the quantity is a setting for which <= 0 means "not set" (a size, an angle range, a frequency limit), values <= 0 select it too. A physical model parameter (a ratio, a distance, a spread) throws for values outside its range instead. Each such input documents the rule and the default, e.g. "NaN or <= 0: default 90°".
+- Non-finite inputs: NaN and Inf throw. Exceptions: a function for which a scan of its large data arrays would cost noticeable time may leave them unchecked and then states what non-finite values give; a scalar whose default depends on other inputs defaults to `NaN`, which selects that default; where the quantity is a setting for which <= 0 means "not set" (a size, an angle range, a frequency limit), values <= 0 select it too; a value in dB may be -Inf or Inf where the linear values 0 and Inf are valid (a K-factor, an XPR). A physical model parameter (a ratio, a distance, a spread) throws for values outside its range instead. Each such input documents the rule and the default, e.g. "NaN or <= 0: default 90°".
 - Modes: integer codes (e.g. `usage`, `pol`, `interaction_type`, `normalize_polmat`, `fix_taps`, `axis`) or strings, each documented by its function.
 - Results (C++): a function with one mandatory result returns it, e.g. `arma::vec ds = calc_delay_spread(delays, powers);`; its optional results are pointer arguments. Large results (e.g. `gbsm_draw`, `sos_val`, the `get_channels_*` functions) and the results of functions with several mandatory results are output arguments, so that the wrappers can write into MATLAB / numpy memory without a copy. Also returned are objects from readers, generators and factories (`arrayant`, `channel`, meshes, colormaps, path lists), a count, status or read object (also next to output arguments, e.g. `obj_file_read`, `qdant_read`, `hdf5_read_layout`), and a single computed scalar (e.g. `sos_calc_mse`).
 
@@ -2988,8 +2988,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
     arma::uword n_subpath = 20,
     double doppler_effect = 50.0,
     arma::sword seed = -1,
-    double kf = NAN,
-    double xpr_nlos = NAN,
+    double kf_dB = NAN,
+    double xpr_nlos_dB = NAN,
     double sf_std_los_dB = NAN,
     double sf_std_nlos_dB = NAN,
     double dist_breakpoint = NAN,
@@ -3018,8 +3018,9 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
   speed in km/h for model F; finite, >= 0; 0 disables it
 - **`seed`** *(optional)* — Seed of the random numbers; -1: the system random device; other values give the same
   channels on all platforms
-- **`kf`** *(optional)* — Ricean K-factor of the first tap, linear, finite, >= 0; NaN: model default (Notes)
-- **`xpr_nlos`** *(optional)* — Cross-polarization ratio of the NLOS paths, linear, finite, > 0; NaN: model default
+- **`kf_dB`** *(optional)* — Ricean K-factor of the first tap in dB; -Inf and Inf allowed; NaN: model default (Notes)
+- **`xpr_nlos_dB`** *(optional)* — Cross-polarization ratio of the NLOS paths in dB; Inf: no cross-polar power,
+  -Inf: only cross-polar power; NaN: model default
 - **`sf_std_los_dB`**, **`sf_std_nlos_dB`** *(optional)* — Standard deviation of the shadow fading in dB below and above
   the breakpoint distance, finite, >= 0; NaN: model default
 - **`dist_breakpoint`** *(optional)* — Breakpoint distance in m, finite, > 0; NaN: model default
@@ -3033,17 +3034,18 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
   fading, whose mean over the snapshots is the power of the model
 
 ### Notes:
-- **Model defaults** (`NaN` in the override inputs), with the LOS shadow fading 3 dB and the NLOS XPR 2 (3 dB) for all
-  models; below 1 GHz (TGah) both shadow fading values are 1 dB lower:
+- **Model defaults** (`NaN` in the override inputs), with the LOS shadow fading 3 dB and the NLOS XPR 3.01 dB (linear 2)
+  for all models; below 1 GHz (TGah) both shadow fading values are 1 dB lower:
 
   | Model | A | B | C | D | E | F |
   | --- | --- | --- | --- | --- | --- | --- |
-  | KF, linear | 1 | 1 | 1 | 2 | 4 | 4 |
+  | KF in dB (linear) | 0 (1) | 0 (1) | 0 (1) | 3.01 (2) | 6.02 (4) | 6.02 (4) |
   | Breakpoint distance in m | 5 | 5 | 5 | 10 | 20 | 30 |
   | NLOS shadow fading in dB | 4 | 4 | 5 | 5 | 6 | 6 |
 
-- **LOS**: a user has a LOS path below the breakpoint distance on the floor of the AP, and always when `kf` is given;
-  the KF splits the power of the first tap between the LOS path and the first NLOS cluster
+- **LOS**: a user has a LOS path below the breakpoint distance on the floor of the AP, and when `kf_dB` is given;
+  the KF splits the power of the first tap between the LOS path and the first NLOS cluster; a path left with
+  practically no power (`kf_dB` beyond about ±140 dB, e.g. -Inf: the LOS path) is not returned
 - **Paths**: one per tap of the model tables with non-zero power, plus the LOS path; each tap sums `n_subpath` sub-paths
   with Laplacian angular spreads. Below 10 ns `tap_spacing`, the taps are interpolated (TGac)
 - **Path loss** in dB at the distance $d$ = `dist`: $20 \lg(4\pi f_c / c) + 20 \lg d$ below the breakpoint distance

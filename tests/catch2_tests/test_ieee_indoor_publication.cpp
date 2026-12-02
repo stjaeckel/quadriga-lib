@@ -320,19 +320,41 @@ TEST_CASE("IEEE indoor publication - Sec. 3.5: sub-path mapping")
     CHECK(std::abs(std::sqrt(sum_prod(w, dd % dd)) - 14.4) < 1e-9);
     CHECK(std::abs(std::sqrt(sum_prod(w, da % da)) - 14.4) < 1e-9);
     CHECK(arma::all(w > 0.0));
+
+    // kf_dB splits the first tap: LOS : NLOS = 10^(K / 10); -Inf leaves no LOS path and Inf no first NLOS path, and the
+    // whole tap goes to the remaining path. Default K = 1: the same tap power.
+    const double P1 = arma::accu(p.pow[0].col(0)) + arma::accu(p.pow[0].col(1));
+    for (double K_dB : {-10.0, 0.0, 6.0, 20.0})
+    {
+        qd_ieee_indoor_param(p.rx_pos, p.rx_orientation, p.aod, p.aoa, p.pow, p.delay, p.M, "B", 2.4e9, 10e-9, 1, {3.0},
+                             {0}, {}, 20, 9, K_dB, NAN, 0.0, 0.0);
+        REQUIRE(p.pow[0].n_cols == 13);
+        double K = arma::accu(p.pow[0].col(0)) / arma::accu(p.pow[0].col(1));
+        CHECK(std::abs(K / std::pow(10.0, 0.1 * K_dB) - 1.0) < 1e-12);
+    }
+    for (double K_dB : {-INFINITY, INFINITY})
+    {
+        qd_ieee_indoor_param(p.rx_pos, p.rx_orientation, p.aod, p.aoa, p.pow, p.delay, p.M, "B", 2.4e9, 10e-9, 1, {3.0},
+                             {0}, {}, 20, 9, K_dB, NAN, 0.0, 0.0);
+        REQUIRE(p.pow[0].n_cols == 12);
+        CHECK(std::abs(arma::accu(p.pow[0].col(0)) / P1 - 1.0) < 1e-12);
+        CHECK((arma::accu(p.pow[0].col(0).tail(19)) == 0.0) == (K_dB > 0.0)); // LOS: one sub-path
+        CHECK(arma::all(arma::sum(p.pow[0], 0) > 0.0));
+    }
 }
 
 TEST_CASE("IEEE indoor publication - Sec. 3.6: polarisation model")
 {
-    // M = g [alpha, j beta; -j beta, alpha], alpha^2 = X / (1 + X), beta^2 = 1 / (1 + X): linear XPR = X exactly,
+    // M = g [alpha, j beta; -j beta, alpha], alpha^2 = 1 / (1 + 1 / X), beta^2 = 1 / (1 + X): linear XPR = X exactly,
     // quadrature between co- and cross-polar terms, axial ratio sqrt(X).
     // The report also claims XPR_circ = X. In the code U M U^H is diagonal (no cross-circular coupling); the two
     // circular polarisations get |alpha + beta|^2 and |alpha - beta|^2 (33.97 = 15.3 dB apart for X = 2).
-    for (double X : {2.0, 10.0})
+    for (double X_dB : {10.0 * std::log10(2.0), 10.0})
     {
         ieee_param p;
         qd_ieee_indoor_param(p.rx_pos, p.rx_orientation, p.aod, p.aoa, p.pow, p.delay, p.M, "B", 2.4e9, 10e-9, 1, {20.0}, {0},
-                             {}, 20, 4, NAN, X);
+                             {}, 20, 4, NAN, X_dB);
+        double X = std::pow(10.0, 0.1 * X_dB);
         double a = std::sqrt(X / (1.0 + X)), b = std::sqrt(1.0 / (1.0 + X));
         double r = 1.0 / std::sqrt(2.0);
         double e_lin = 0.0, e_quad = 0.0, e_off = 0.0, e_diag = 0.0;
@@ -361,6 +383,24 @@ TEST_CASE("IEEE indoor publication - Sec. 3.6: polarisation model")
         CHECK(e_quad < 1e-12);
         CHECK(e_off < 1e-12);
         CHECK(e_diag < 1e-12);
+    }
+
+    // XPR = Inf: no cross-polar power; -Inf: only cross-polar power, both entries with unit magnitude
+    for (double X_dB : {INFINITY, -INFINITY})
+    {
+        ieee_param p;
+        qd_ieee_indoor_param(p.rx_pos, p.rx_orientation, p.aod, p.aoa, p.pow, p.delay, p.M, "B", 2.4e9, 10e-9, 1, {20.0}, {0},
+                             {}, 20, 4, NAN, X_dB);
+        const double co = X_dB > 0.0 ? 1.0 : 0.0;
+        double e = 0.0;
+        for (arma::uword i = 0; i < p.M[0].n_slices; ++i)
+            for (arma::uword s = 0; s < p.M[0].n_cols; ++s)
+            {
+                const double *m = p.M[0].slice_colptr(i, s);
+                e = std::max(e, std::abs(std::abs(cx(m[0], m[1])) - co) + std::abs(std::abs(cx(m[6], m[7])) - co) +
+                                    std::abs(std::abs(cx(m[2], m[3])) - (1.0 - co)) + std::abs(std::abs(cx(m[4], m[5])) - (1.0 - co)));
+            }
+        CHECK(e < 1e-12);
     }
 }
 
