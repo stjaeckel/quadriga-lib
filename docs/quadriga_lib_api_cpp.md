@@ -5647,7 +5647,7 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#attach_terminals) · [Python](quadriga
 
 - Evaluates every Tx node for each terminal and returns the one with the highest coupling gain (`"large_scale"`) or the
   highest RSRP (`"rsrp"`), with its site and the gains of all nodes
-- Pass the result as `tx_node` to [get_channels_layout](#get_channels_layout) or [get_channels_from_rays](#get_channels_from_rays) to compute only the channels of
+- Pass the result as `i_tx_node` to [get_channels_layout](#get_channels_layout) or [get_channels_from_rays](#get_channels_from_rays) to compute only the channels of
   the serving Tx nodes, or link each terminal to its serving site in `layout.pairing` (see Example) for all its sectors
 - One call attaches at one frequency, `layout.center_freq[i_freq]`, the first band by default; this suits offloading
   scenarios, where the higher bands serve as data pipes. The result is one serving Tx node per terminal
@@ -5687,7 +5687,7 @@ quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", 1, {3.5e9})
 quadriga_lib::init_link_states(L);
 arma::uvec i_site;
 arma::uvec i_tx_node = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, false, &i_site);
-auto chan = quadriga_lib::get_channels_layout(L, {}, "taps", "", nullptr, "auto", 0.5, -1, {}, true, i_tx_node);   // serving sectors
+auto chan = quadriga_lib::get_channels_layout(L, i_tx_node);   // serving sectors
 L.pairing = arma::join_cols(i_site.t(), arma::regspace<arma::urowvec>(0, i_site.n_elem - 1));
 auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the serving sites
 ```
@@ -5722,9 +5722,9 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
   power $N$ in dBm is -174 + 10 log10(bandwidth in Hz) + noise figure in dB; $P$ and $N$ are linear in the same unit.
   Without links, the SIR is NaN. For unequal powers, use $P_n g_n$ for $g_n$, also to choose $s$, and $N$ for $N/P$
 - **Pairing**: `layout.pairing` holds pairs of site and terminal, so the Example links all sectors of the serving site,
-  while `tx_node` of the channel functions selects the serving sector; given together, the pairs of a terminal must
+  while `i_tx_node` of the channel functions selects the serving sector; given together, the pairs of a terminal must
   include the site of its Tx node. For multi-connectivity, `layout.pairing` may list several sites per terminal, e.g.
-  all sites within a margin of the best value in `gain_dB`, and without `tx_node` the channel functions compute the
+  all sites within a margin of the best value in `gain_dB`, and without `i_tx_node` the channel functions compute the
   links to all of them
 
 ### See also:
@@ -6145,7 +6145,7 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#get_channels_from_rays) · [Python](qu
   from the layout in one call. Applies the antennas of the nodes, the motion along their tracks and the link gain to the
   rays of [generate_rays](#generate_rays), and returns one channel per Tx node, Rx node and frequency
 - Only the channel links of the given propagation links and of the pairs in `layout.pairing` (empty: all) are computed;
-  the sectors of a site share the rays of their propagation link; `tx_node` selects one Tx node per terminal
+  the sectors of a site share the rays of their propagation link; `i_tx_node` selects one Tx node per terminal
 - Tracks with several segments are joined by the cross-fade of [crossfade_segments](#crossfade_segments), over a ramp centred on the
   first row of each new segment
 
@@ -6155,15 +6155,15 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
     const layout &layout,
     const std::vector<std::vector<gbsm_rays>> &rays,
     const uint_list &i_link = {},
+    const uint_list &i_tx_node = {},
     const double_list &times = {},
     const std::string &output = "taps",
-    arma::umat *index = nullptr,
     const std::string &mobility = "auto",
+    double overlap = 0.5,
     bool oxygen = false,
     bool use_absolute_delays = false,
-    double overlap = 0.5,
     bool link_gain = true,
-    const arma::uvec &tx_node = arma::uvec());
+    arma::umat *index = nullptr);
 ```
 
 ### Inputs:
@@ -6172,19 +6172,19 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
 - **`rays`** — Rays of the links from [generate_rays](#generate_rays), possibly edited, with the frequencies of the layout;
   `[n_out][1 or n_freq]`
 - **`i_link`** *(optional)* — The propagation links of `rays`, 0-based; omitted = all links; `[n_out]`
+- **`i_tx_node`** *(optional)* — Tx node of each Rx terminal, 0-based, e.g. from [attach_terminals](#attach_terminals); omitted = all Tx
+  nodes; `[n_rx_terminal]`
 - **`times`** *(optional)* — Snapshot times in [s], finite, the same for all nodes; omitted = one snapshot per row;
   `[n_snap]`
 - **`output`** *(optional)* — `"taps"` or `"rays"`, see [gbsm_single_link_channel](#gbsm_single_link_channel)
 - **`mobility`** *(optional)* — `"phase"`, `"drift"` (needs rays with scatterers) or `"auto"` (phase for the TR methods,
   drift for `"quadriga"`)
-- **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1
-- **`use_absolute_delays`** *(optional)* — Include the LOS delay in all delays
 - **`overlap`** *(optional)* — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [crossfade_segments](#crossfade_segments)
+- **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1
+- **`use_absolute_delays`** *(optional)* — Include the LOS delay in all delays
 - **`link_gain`** *(optional)* — false: the link gain is left out (0 dB), so the coefficients have no path loss, O2I loss
   and shadow fading; the K-factor ratio stays
-- **`tx_node`** *(optional)* — Tx node of each Rx terminal, 0-based, e.g. from [attach_terminals](#attach_terminals); omitted = all Tx
-  nodes; `[n_rx_terminal]`
 
 ### Output:
 - **`index`** *(optional)* — Tx node, Rx node and frequency index of each channel, 0-based; `[3, n_channel]`
@@ -6215,7 +6215,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   `times`
 - **Relative delays**: in `"phase"` the paths of each segment relative to its own LOS, in `"drift"` relative to the LOS
   at the snapshot
-- **Selected Tx nodes**: `tx_node` keeps only the channels between the Tx node of each terminal and all its Rx nodes,
+- **Selected Tx nodes**: `i_tx_node` keeps only the channels between the Tx node of each terminal and all its Rx nodes,
   for the whole track (no handover), and combines with `i_link` and `layout.pairing`. A terminal without pairs in a
   non-empty `layout.pairing`, or without a given propagation link to the site of its Tx node, has no channel; a terminal
   with pairs, but none with that site, throws. For several Tx nodes per terminal, call the function once for each with
@@ -6233,7 +6233,7 @@ Channel coefficients of a layout in one call
 Also in: [MATLAB](quadriga_lib_api_mex.md#get_channels_layout) · [Python](quadriga_lib_api_python.md#get_channels_layout)
 
 - Computes the channels in one call from the layout: one channel per Tx node, Rx node and frequency, for the pairs in
-  `layout.pairing` (empty: all pairs); `tx_node` selects one Tx node per terminal; [get_channels_from_rays](#get_channels_from_rays) is the
+  `layout.pairing` (empty: all pairs); `i_tx_node` selects one Tx node per terminal; [get_channels_from_rays](#get_channels_from_rays) is the
   third stage alone, from given rays
 - Supports tracks (with times or speeds), point drops that move with their speed, tracks of several segments, joined by
   the cross-fade of [crossfade_segments](#crossfade_segments), and both output forms, `"taps"` and `"rays"`
@@ -6246,36 +6246,36 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#get_channels_layout) · [Python](quadr
 ```cpp
 std::vector<channel<double>> quadriga_lib::get_channels_layout(
     const layout &layout,
+    const uint_list &i_tx_node = {},
     const double_list &times = {},
     const std::string &output = "taps",
-    const std::string &method = "",
-    arma::umat *index = nullptr,
     const std::string &mobility = "auto",
     double overlap = 0.5,
+    bool oxygen = false,
+    bool link_gain = true,
+    const std::string &method = "",
     arma::sword seed = -1,
     const std::vector<std::string> &config_dirs = {},
-    bool link_gain = true,
-    const arma::uvec &tx_node = arma::uvec(),
-    bool oxygen = false);
+    arma::umat *index = nullptr);
 ```
 
 ### Inputs:
 - **`layout`** — Layout with `center_freq`; antennas as evaluated in `layout.antenna`, nodes without one use the generic
   antenna (see [get_channels_from_rays](#get_channels_from_rays))
+- **`i_tx_node`** *(optional)* — Tx node of each Rx terminal, 0-based, e.g. from [attach_terminals](#attach_terminals); omitted = all Tx
+  nodes; `[n_rx_terminal]`
 - **`times`** *(optional)* — Snapshot times in [s]; omitted = one snapshot per row; `[n_snap]`
 - **`output`** *(optional)* — `"taps"` or `"rays"`
-- **`method`** *(optional)* — `"38.901"`, `"38.901_MF"` or `"quadriga"`; omitted = the method of filled links, else
-  `"38.901"`; another method than that of filled links throws
 - **`mobility`** *(optional)* — `"phase"`, `"drift"` or `"auto"`
 - **`overlap`** *(optional)* — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [crossfade_segments](#crossfade_segments)
-- **`seed`** *(optional)* — Master seed for empty links, as in [init_link_states](#init_link_states); with filled links only -1
-- **`config_dirs`** *(optional)* — Folders of user conf files for empty links, searched before the shipped folder
-- **`link_gain`** *(optional)* — false: without the link gain, as in [get_channels_from_rays](#get_channels_from_rays)
-- **`tx_node`** *(optional)* — Tx node of each Rx terminal, 0-based, e.g. from [attach_terminals](#attach_terminals); omitted = all Tx
-  nodes; `[n_rx_terminal]`
 - **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays
   with `link_gain` = false
+- **`link_gain`** *(optional)* — false: without the link gain, as in [get_channels_from_rays](#get_channels_from_rays)
+- **`method`** *(optional)* — `"38.901"`, `"38.901_MF"` or `"quadriga"`; omitted = the method of filled links, else
+  `"38.901"`; another method than that of filled links throws
+- **`seed`** *(optional)* — Master seed for empty links, as in [init_link_states](#init_link_states); with filled links only -1
+- **`config_dirs`** *(optional)* — Folders of user conf files for empty links, searched before the shipped folder
 
 ### Output:
 - **`index`** *(optional)* — Tx node, Rx node and frequency index of each channel, 0-based; `[3, n_channel]`
@@ -6295,8 +6295,8 @@ auto channels = quadriga_lib::get_channels_layout(L);
 - **Link states**: `layout.links` holds none when `layout.links.method` is empty, e.g. after `layout.links.reset()`.
   With link states, `seed` and `config_dirs` are not used. A layout without linked pairs gives an empty result
 - **Scatterers**: the mobility `"drift"` (also `"auto"` with `"quadriga"`) solves the scatterers
-- **Selected Tx nodes**: `tx_node` selects the channels as in [get_channels_from_rays](#get_channels_from_rays); rays are generated only for
-  the links of each terminal to the site of its Tx node. With `tx_node` from [attach_terminals](#attach_terminals), pass the same
+- **Selected Tx nodes**: `i_tx_node` selects the channels as in [get_channels_from_rays](#get_channels_from_rays); rays are generated only for
+  the links of each terminal to the site of its Tx node. With `i_tx_node` from [attach_terminals](#attach_terminals), pass the same
   layout with its link states; link states drawn in this call can differ, e.g. with another seed
 
 ### See also:

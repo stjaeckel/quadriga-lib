@@ -291,8 +291,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     arma::vec times;
     if (t_obs > 0.0)
         times = arma::regspace(0.0, std::floor(t_obs / t_upd * (1.0 + 1e-12))) * t_upd; // 0.3 / 0.1 is 2.9999999999999996
-    std::vector<channel<double>> out = get_channels_from_rays(L, rays, sel, times, output, index, "auto", oxygen, false, 0.5, link_gain,
-                                                              links == "serving" ? node : arma::uvec());
+    std::vector<channel<double>> out = get_channels_from_rays(L, rays, sel, links == "serving" ? node : arma::uvec(), times, output, "auto", 0.5, oxygen,
+                                                              false, link_gain, index);
     if (uplink)
         for (auto &c : out)
             qd_uplink(c);

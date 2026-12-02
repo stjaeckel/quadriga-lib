@@ -18,14 +18,14 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   from the layout in one call. Applies the antennas of the nodes, the motion along their tracks and the link gain to the
   rays of [[generate_rays]], and returns one channel per Tx node, Rx node and frequency
 - Only the channel links of the given propagation links and of the pairs in `layout.pairing` (empty: all) are computed;
-  the sectors of a site share the rays of their propagation link; `tx_node` selects one Tx node per terminal
+  the sectors of a site share the rays of their propagation link; `i_tx_node` selects one Tx node per terminal
 - Tracks with several segments are joined by the cross-fade of [[crossfade_segments]], over a ramp centred on the
   first row of each new segment
 
 ## Usage:
 ```
-[ channels, index ] = quadriga_lib.get_channels_from_rays( layout, rays, i_link, times, output, mobility, ...
-    oxygen, use_absolute_delays, overlap, link_gain, tx_node );
+[ channels, index ] = quadriga_lib.get_channels_from_rays( layout, rays, i_link, i_tx_node, times, output, ...
+    mobility, overlap, oxygen, use_absolute_delays, link_gain );
 ```
 
 ## Inputs:
@@ -34,19 +34,19 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
 - **`rays`** — Rays of the links from [[generate_rays]], possibly edited, with the frequencies of the layout; cell array
   `[n_out, 1]` of `1xN` struct arrays, `N = 1` or `n_freq`
 - **`i_link`** — The propagation links of `rays`, 1-based; `[]` = all links; default: `[]`; `[n_out]`
+- **`i_tx_node`** — Tx node of each Rx terminal, 1-based, e.g. from [[attach_terminals]]; `[]` = all Tx nodes; default:
+  `[]`; `[n_rx_terminal]`
 - **`times`** — Snapshot times in [s], finite, the same for all nodes; `[]` = one snapshot per row; default: `[]`;
   `[n_snap]`
 - **`output`** — `'taps'` or `'rays'`, see [[gbsm_single_link_channel]]; default: `'taps'`
 - **`mobility`** — `'phase'`, `'drift'` (needs rays with scatterers) or `'auto'` (phase for the TR methods, drift for
   `'quadriga'`); default: `'auto'`
-- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; default: `false`
-- **`use_absolute_delays`** — Include the LOS delay in all delays; default: `false`
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
+- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; default: `false`
+- **`use_absolute_delays`** — Include the LOS delay in all delays; default: `false`
 - **`link_gain`** — false: the link gain is left out (0 dB), so the coefficients have no path loss, O2I loss and
   shadow fading; the K-factor ratio stays; default: true
-- **`tx_node`** — Tx node of each Rx terminal, 1-based, e.g. from [[attach_terminals]]; `[]` = all Tx nodes; default:
-  `[]`; `[n_rx_terminal]`
 
 ## Outputs:
 - **`channels`** — Channels, struct array, fields in [[hdf5_read_channel]]; `[1, n_channel]`
@@ -74,7 +74,7 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   `times`
 - **Relative delays**: in `'phase'` the paths of each segment relative to its own LOS, in `'drift'` relative to the LOS
   at the snapshot
-- **Selected Tx nodes**: `tx_node` keeps only the channels between the Tx node of each terminal and all its Rx nodes,
+- **Selected Tx nodes**: `i_tx_node` keeps only the channels between the Tx node of each terminal and all its Rx nodes,
   for the whole track (no handover), and combines with `i_link` and `layout.pairing`. A terminal without pairs in a
   non-empty `layout.pairing`, or without a given propagation link to the site of its Tx node, has no channel; a terminal
   with pairs, but none with that site, raises an error. For several Tx nodes per terminal, call the function once for
@@ -95,21 +95,21 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     const quadriga_lib::layout layout = qd_mex_struct2layout(prhs[0], false, "layout");
     const auto rays = qd_mex_cell2rays(prhs[1], "rays");
-    const arma::uvec i_link = (nrhs < 3) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[2], "i_link"); // 1-based -> 0-based
-    const arma::vec times = (nrhs < 4) ? arma::vec() : qd_mex_get_Col<double>(prhs[3], false, "times");
-    const std::string output = (nrhs < 5) ? std::string("taps") : qd_mex_get_string(prhs[4], "taps", "output");
-    const std::string mobility = (nrhs < 6) ? std::string("auto") : qd_mex_get_string(prhs[5], "auto", "mobility");
-    const bool oxygen = (nrhs < 7) ? false : qd_mex_get_scalar<bool>(prhs[6], "oxygen", false);
-    const bool use_absolute_delays = (nrhs < 8) ? false : qd_mex_get_scalar<bool>(prhs[7], "use_absolute_delays", false);
-    const double overlap = (nrhs < 9) ? 0.5 : qd_mex_get_scalar<double>(prhs[8], "overlap", 0.5);
-    const bool link_gain = (nrhs < 10) ? true : qd_mex_get_scalar<bool>(prhs[9], "link_gain", true);
-    const arma::uvec tx_node = (nrhs < 11) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[10], "tx_node"); // 1-based -> 0-based
+    const arma::uvec i_link = (nrhs < 3) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[2], "i_link");          // 1-based -> 0-based
+    const arma::uvec i_tx_node = (nrhs < 4) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[3], "i_tx_node"); // 1-based -> 0-based
+    const arma::vec times = (nrhs < 5) ? arma::vec() : qd_mex_get_Col<double>(prhs[4], false, "times");
+    const std::string output = (nrhs < 6) ? std::string("taps") : qd_mex_get_string(prhs[5], "taps", "output");
+    const std::string mobility = (nrhs < 7) ? std::string("auto") : qd_mex_get_string(prhs[6], "auto", "mobility");
+    const double overlap = (nrhs < 8) ? 0.5 : qd_mex_get_scalar<double>(prhs[7], "overlap", 0.5);
+    const bool oxygen = (nrhs < 9) ? false : qd_mex_get_scalar<bool>(prhs[8], "oxygen", false);
+    const bool use_absolute_delays = (nrhs < 10) ? false : qd_mex_get_scalar<bool>(prhs[9], "use_absolute_delays", false);
+    const bool link_gain = (nrhs < 11) ? true : qd_mex_get_scalar<bool>(prhs[10], "link_gain", true);
 
     std::vector<quadriga_lib::channel<double>> channels;
     arma::umat index;
     arma::umat *p_index = (nlhs > 1) ? &index : nullptr;
-    CALL_QD(channels = quadriga_lib::get_channels_from_rays(layout, rays, i_link, times, output, p_index, mobility, oxygen, use_absolute_delays, overlap, link_gain,
-                                                            tx_node));
+    CALL_QD(channels = quadriga_lib::get_channels_from_rays(layout, rays, i_link, i_tx_node, times, output, mobility, overlap, oxygen, use_absolute_delays,
+                                                            link_gain, p_index));
 
     plhs[0] = qd_mex_channel2struct(channels);
     if (nlhs > 1)

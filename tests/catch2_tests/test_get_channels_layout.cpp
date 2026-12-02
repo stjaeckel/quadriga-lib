@@ -5,7 +5,7 @@
 // Tests of get_channels_layout, the one call from a layout to channel coefficients, of the O2I loss of the link gain
 // of get_channels_from_rays along a track, and of the rules that tie the stages together: the manual path
 // (init_link_states, generate_rays, get_channels_from_rays) as oracle of the one call, the stale-link hash, edited link
-// states, pairing, dual mobility, per-band antennas, layouts read back from CSV files, the link_gain switch, tx_node
+// states, pairing, dual mobility, per-band antennas, layouts read back from CSV files, the link_gain switch, i_tx_node
 // (reference: the part of the call with all Tx nodes that belongs to the selected Tx nodes) and oxygen.
 // Oracles: the manual path; the exact names of the conf files (an edited LOS state equals the state fixed by name);
 // the Doppler phase -2 pi (v_rx - v_tx) t / lambda of a LOS path between two ends that move along the LOS direction.
@@ -73,7 +73,7 @@ std::vector<quadriga_lib::channel<double>> manual(quadriga_lib::layout L, const 
 {
     if (L.links.empty())
         quadriga_lib::init_link_states(L, method);
-    return quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), {}, times, "taps", index);
+    return quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), {}, {}, times, "taps", "auto", 0.5, false, false, true, index);
 }
 
 const std::string stale = "The layout has changed since 'init_link_states': call 'init_link_states' again.";
@@ -84,7 +84,7 @@ TEST_CASE("get_channels_layout - input validation")
     quadriga_lib::layout L = small();
     auto thr = [&](const std::string &output, const std::string &method, const std::string &mobility, double overlap, arma::sword seed,
                    const std::string &msg)
-    { CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_layout(L, {}, output, method, nullptr, mobility, overlap, seed); }) == msg); };
+    { CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_layout(L, {}, {}, output, mobility, overlap, false, true, method, seed); }) == msg); };
     CHECK_NOTHROW(quadriga_lib::get_channels_layout(L));
     thr("tap", "", "auto", 0.5, -1, "Input 'output' must be 'taps' or 'rays'.");
     thr("taps", "", "fast", 0.5, -1, "Input 'mobility' must be 'phase', 'drift' or 'auto'.");
@@ -96,7 +96,7 @@ TEST_CASE("get_channels_layout - input validation")
     quadriga_lib::init_link_states(L);
     thr("taps", "quadriga", "auto", 0.5, -1, "Input 'method' is 'quadriga', but the links of the layout were drawn for '38.901'.");
     thr("taps", "", "auto", 0.5, 5, "Input 'seed' must be -1 when the links of the layout are filled.");
-    CHECK_NOTHROW(quadriga_lib::get_channels_layout(L, {}, "taps", "38.901"));
+    CHECK_NOTHROW(quadriga_lib::get_channels_layout(L, {}, {}, "taps", "auto", 0.5, false, true, "38.901"));
 }
 
 TEST_CASE("get_channels_layout - empty links: the result of the manual path, the layout unchanged")
@@ -108,7 +108,7 @@ TEST_CASE("get_channels_layout - empty links: the result of the manual path, the
     for (const char *method : {"38.901", "quadriga"})
     {
         arma::umat idx, idx_m;
-        const auto ch = quadriga_lib::get_channels_layout(L, times, "taps", method, &idx);
+        const auto ch = quadriga_lib::get_channels_layout(L, {}, times, "taps", "auto", 0.5, false, true, method, -1, {}, &idx);
         CHECK(diff(ch, manual(L, times, method, &idx_m)) == "");
         CHECK(qd_layout_same_int(idx, idx_m));
         CHECK(ch.size() == 4); // pairing selects 2 + 1 + 1 channel links
@@ -119,8 +119,8 @@ TEST_CASE("get_channels_layout - empty links: the result of the manual path, the
     // A seed argument: the same as a layout with that seed
     quadriga_lib::layout M = L;
     M.seed = 17;
-    CHECK(diff(quadriga_lib::get_channels_layout(L, {}, "taps", "", nullptr, "auto", 0.5, 17), manual(M)) == "");
-    CHECK(diff(quadriga_lib::get_channels_layout(L, {}, "taps", "", nullptr, "auto", 0.5, 17), manual(L)) != "");
+    CHECK(diff(quadriga_lib::get_channels_layout(L, {}, {}, "taps", "auto", 0.5, false, true, "", 17), manual(M)) == "");
+    CHECK(diff(quadriga_lib::get_channels_layout(L, {}, {}, "taps", "auto", 0.5, false, true, "", 17), manual(L)) != "");
 }
 
 TEST_CASE("get_channels_layout - an empty Tx or Rx side gives empty results")
@@ -134,7 +134,7 @@ TEST_CASE("get_channels_layout - an empty Tx or Rx side gives empty results")
             L.rx = quadriga_lib::layout_nodes();
         CHECK(L.is_valid().empty());
         arma::umat idx;
-        CHECK(quadriga_lib::get_channels_layout(L, {}, "taps", "", &idx).empty());
+        CHECK(quadriga_lib::get_channels_layout(L, {}, {}, "taps", "auto", 0.5, false, true, "", -1, {}, &idx).empty());
         CHECK(idx.n_rows == 3);
         CHECK(idx.n_cols == 0);
         quadriga_lib::init_link_states(L);
@@ -226,11 +226,11 @@ TEST_CASE("get_channels_layout - stale links throw after each hashed member chan
 TEST_CASE("get_channels_layout - drift requests scatterers")
 {
     quadriga_lib::layout L = small();
-    const auto ch = quadriga_lib::get_channels_layout(L, arma::vec{0.0, 0.1}, "taps", "38.901", nullptr, "drift");
+    const auto ch = quadriga_lib::get_channels_layout(L, {}, arma::vec{0.0, 0.1}, "taps", "drift", 0.5, false, true, "38.901");
     REQUIRE(ch.size() == 12);
     CHECK(qd_layout_par<arma::fmat>(ch[0], "fbs_pos").n_cols > 0);
     quadriga_lib::init_link_states(L);
-    CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), {}, {}, "taps", nullptr, "drift"); })
+    CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), {}, {}, {}, "taps", "drift"); })
               .find("solve the scatterers first") != std::string::npos);
 }
 
@@ -260,7 +260,7 @@ TEST_CASE("get_channels_layout - dual mobility gives the relative Doppler of bot
         CHECK(L.links.image[0] == (los ? 1u : 0u));
         const auto rays = quadriga_lib::generate_rays(L);
         const quadriga_lib::gbsm_rays &y = rays[0][0];
-        const auto ch = quadriga_lib::get_channels_from_rays(L, rays, {}, arma::vec{0.0, dt}, "rays", nullptr, "phase");
+        const auto ch = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, arma::vec{0.0, dt}, "rays", "phase");
         REQUIRE(ch.size() == 1);
         const auto &c = ch[0];
         CHECK(std::abs(c.tx_pos(0, 0) - (los ? 200.0 : 0.0)) < 1e-12); // the virtual site
@@ -329,7 +329,7 @@ TEST_CASE("get_channels_layout - per-band arrays with different ports reach the 
     quadriga_lib::set_antenna(L, "3gpp", {{"panel", {2, 1, 1, 1}}}, false, {}, 3.5e9);
     quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 1, 1, 1}}}, false, {}, 28e9);
     arma::umat idx;
-    const auto ch = quadriga_lib::get_channels_layout(L, {}, "taps", "", &idx);
+    const auto ch = quadriga_lib::get_channels_layout(L, {}, {}, "taps", "auto", 0.5, false, true, "", -1, {}, &idx);
     REQUIRE(ch.size() == 24);
     for (size_t c = 0; c < ch.size(); ++c)
     {
@@ -346,11 +346,11 @@ TEST_CASE("get_channels_layout - parallel and serial runs agree")
     L.rx.indoor.reset();
     L.rx.speed = {0.0, 1.0, 0.0, 2.0};
     const arma::vec times = {0.0, 0.5};
-    const auto par = quadriga_lib::get_channels_layout(L, times);
+    const auto par = quadriga_lib::get_channels_layout(L, {}, times);
 #ifdef _OPENMP
     const int n = omp_get_max_threads();
     omp_set_num_threads(1);
-    const auto ser = quadriga_lib::get_channels_layout(L, times);
+    const auto ser = quadriga_lib::get_channels_layout(L, {}, times);
     omp_set_num_threads(n);
     CHECK(diff(par, ser, 1e-12) == "");
 #endif
@@ -442,7 +442,7 @@ TEST_CASE("get_channels_from_rays - link_gain false leaves out the link gain")
     quadriga_lib::init_link_states(L);
     const auto rays = quadriga_lib::generate_rays(L);
     const auto on = quadriga_lib::get_channels_from_rays(L, rays);
-    const auto off = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, "taps", nullptr, "auto", false, false, 0.5, false);
+    const auto off = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "taps", "auto", 0.5, false, false, false);
     REQUIRE(on.size() == off.size());
     for (size_t c = 0; c < on.size(); ++c)
     {
@@ -460,10 +460,10 @@ TEST_CASE("get_channels_from_rays - link_gain false leaves out the link gain")
         }
     }
     // The one call passes the switch on
-    CHECK(diff(quadriga_lib::get_channels_layout(L, {}, "taps", "", nullptr, "auto", 0.5, -1, {}, false), off) == "");
+    CHECK(diff(quadriga_lib::get_channels_layout(L, {}, {}, "taps", "auto", 0.5, false, false), off) == "");
 }
 
-TEST_CASE("get_channels_layout - tx_node gives the channels of the manual path and of the call with all Tx nodes")
+TEST_CASE("get_channels_layout - i_tx_node gives the channels of the manual path and of the call with all Tx nodes")
 {
     const arma::uvec tx_node = {3, 0, 4}; // UT1: BS2:1, UT2: BS1:0, UT3: BS1:2
     for (const char *method : {"38.901", "quadriga"})
@@ -475,23 +475,25 @@ TEST_CASE("get_channels_layout - tx_node gives the channels of the manual path a
             quadriga_lib::layout K = L; // with links
             quadriga_lib::init_link_states(K, method);
             arma::umat idx_all, idx, idx_ref, idx_manual;
-            const auto all = quadriga_lib::get_channels_layout(L, {}, "taps", method, &idx_all);
+            const auto all = quadriga_lib::get_channels_layout(L, {}, {}, "taps", "auto", 0.5, false, true, method, -1, {}, &idx_all);
             const auto ref = qd_layout_serving(L, all, idx_all, tx_node, idx_ref);
             REQUIRE(ref.size() == (paired ? 6u : 8u));
-            const auto man = quadriga_lib::get_channels_from_rays(K, quadriga_lib::generate_rays(K), {}, {}, "taps", &idx_manual, "auto", false, false,
-                                                                  0.5, true, tx_node);
+            const auto man = quadriga_lib::get_channels_from_rays(K, quadriga_lib::generate_rays(K), {}, tx_node, {}, "taps", "auto", 0.5, false,
+                                                                  false, true, &idx_manual);
             for (const quadriga_lib::layout *X : {&L, &K}) // empty and filled links
             {
-                const auto ch = quadriga_lib::get_channels_layout(*X, {}, "taps", method, &idx, "auto", 0.5, -1, {}, true, tx_node);
+                const auto ch = quadriga_lib::get_channels_layout(*X, tx_node, {}, "taps", "auto", 0.5, false, true, method, -1, {}, &idx);
                 CHECK(qd_layout_diff_channels(ch, ref) == "");
                 CHECK(qd_layout_diff_channels(ch, man) == "");
                 CHECK(qd_layout_same_int(idx, idx_ref));
                 CHECK(qd_layout_same_int(idx, idx_manual));
             }
+            if (!paired) // A hand-typed list
+                CHECK(qd_layout_diff_channels(quadriga_lib::get_channels_layout(K, {3, 0, 4}, {}, "taps", "auto", 0.5, false, true, method), ref) == "");
         }
 }
 
-TEST_CASE("get_channels_layout - tx_node on a track with two segments and all options")
+TEST_CASE("get_channels_layout - i_tx_node on a track with two segments and all options")
 {
     // Other values than the default for the options
     quadriga_lib::layout L = qd_layout_sector_tracks(3.5e9);
@@ -499,11 +501,11 @@ TEST_CASE("get_channels_layout - tx_node on a track with two segments and all op
     const arma::vec times = arma::regspace(0.0, 0.5, 7.0);
     const arma::uvec tx_node = {4, 1};
     arma::umat idx_all, idx, idx_ref;
-    const auto all = quadriga_lib::get_channels_layout(L, times, "rays", "", &idx_all, "drift", 0.25, -1, {}, false);
-    const auto man = quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L, {}, true), {}, times, "rays", nullptr, "drift", false,
-                                                          false, 0.25, false, tx_node);
+    const auto all = quadriga_lib::get_channels_layout(L, {}, times, "rays", "drift", 0.25, false, false, "", -1, {}, &idx_all);
+    const auto man = quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L, {}, true), {}, tx_node, times, "rays", "drift", 0.25,
+                                                          false, false, false);
     auto call = [&](const char *output, const char *mobility, double overlap, bool link_gain)
-    { return quadriga_lib::get_channels_layout(L, times, output, "", &idx, mobility, overlap, -1, {}, link_gain, tx_node); };
+    { return quadriga_lib::get_channels_layout(L, tx_node, times, output, mobility, overlap, false, link_gain, "", -1, {}, &idx); };
     const auto ch = call("rays", "drift", 0.25, false);
     REQUIRE(ch.size() == 2);
     CHECK(ch[0].n_snap() == 15);
@@ -532,16 +534,14 @@ TEST_CASE("get_channels_layout - oxygen gives the channels of the manual path, w
         {
             auto manual_o2 = [&](bool oxygen)
             {
-                return quadriga_lib::get_channels_from_rays(K, rays, {}, {}, "taps", nullptr, "auto", oxygen, false, 0.5, link_gain, tx_node);
+                return quadriga_lib::get_channels_from_rays(K, rays, {}, tx_node, {}, "taps", "auto", 0.5, oxygen, false, link_gain);
             };
             const auto off = manual_o2(false), on = manual_o2(true);
             REQUIRE(on.size() == 8); // 4 Rx nodes at 2 frequencies
             for (const quadriga_lib::layout *X : {&L, &K}) // empty and filled links
             {
-                CHECK(qd_layout_diff_channels(quadriga_lib::get_channels_layout(*X, {}, "taps", method, nullptr, "auto", 0.5, -1, {}, link_gain,
-                                                                                tx_node), off) == "");
-                CHECK(qd_layout_diff_channels(quadriga_lib::get_channels_layout(*X, {}, "taps", method, nullptr, "auto", 0.5, -1, {}, link_gain,
-                                                                                tx_node, true), on) == "");
+                CHECK(qd_layout_diff_channels(quadriga_lib::get_channels_layout(*X, tx_node, {}, "taps", "auto", 0.5, false, link_gain, method), off) == "");
+                CHECK(qd_layout_diff_channels(quadriga_lib::get_channels_layout(*X, tx_node, {}, "taps", "auto", 0.5, true, link_gain, method), on) == "");
             }
             for (size_t c = 0; c < 8; ++c)
                 CHECK((qd_layout_diff_channels({on[c]}, {off[c]}) == "") == (c < 4));
@@ -555,26 +555,26 @@ TEST_CASE("get_channels_layout - oxygen on a track with two segments, all Tx nod
     quadriga_lib::init_link_states(L);
     const auto rays = quadriga_lib::generate_rays(L, {}, true);
     auto manual_o2 = [&](bool oxygen)
-    { return quadriga_lib::get_channels_from_rays(L, rays, {}, {}, "rays", nullptr, "drift", oxygen); };
-    const auto ch = quadriga_lib::get_channels_layout(L, {}, "rays", "", nullptr, "drift", 0.5, -1, {}, true, arma::uvec(), true);
+    { return quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, oxygen); };
+    const auto ch = quadriga_lib::get_channels_layout(L, arma::uvec(), {}, "rays", "drift", 0.5, true);
     REQUIRE(ch.size() == 10);
     CHECK(qd_layout_diff_channels(ch, manual_o2(true)) == "");
     CHECK(qd_layout_diff_channels(ch, manual_o2(false)) != "");
 }
 
-TEST_CASE("get_channels_layout - errors of tx_node, with and without link states")
+TEST_CASE("get_channels_layout - errors of i_tx_node, with and without link states")
 {
     quadriga_lib::layout L = qd_layout_sectors();
     L.pairing = arma::umat{{0, 0, 0}, {0, 1, 2}}; // UT1 is linked to BS1 only
     for (int filled = 0; filled < 2; ++filled)
     {
         auto thr = [&](const arma::uvec &tx_node)
-        { return qd_layout_throws([&] { quadriga_lib::get_channels_layout(L, {}, "taps", "", nullptr, "auto", 0.5, -1, {}, true, tx_node); }); };
-        CHECK(thr({3, 0, 4}) == "Terminal 'UT1': 'pairing' of the layout does not link it to the site 'BS2' of its Tx node in 'tx_node'.");
-        CHECK(thr({2, 0, 1}) == "Terminal 'UT3': 'pairing' of the layout does not link it to the site 'BS2' of its Tx node in 'tx_node'.");
-        CHECK(thr({2, 0}) == "Input 'tx_node' must be empty or have one entry per Rx terminal.");
-        CHECK(thr({2, 0, 4, 4}) == "Input 'tx_node' must be empty or have one entry per Rx terminal.");
-        CHECK(thr({2, 0, 5}) == "Entry 2: Input 'tx_node' must be the index of a Tx node.");
+        { return qd_layout_throws([&] { quadriga_lib::get_channels_layout(L, tx_node); }); };
+        CHECK(thr({3, 0, 4}) == "Terminal 'UT1': 'pairing' of the layout does not link it to the site 'BS2' of its Tx node in 'i_tx_node'.");
+        CHECK(thr({2, 0, 1}) == "Terminal 'UT3': 'pairing' of the layout does not link it to the site 'BS2' of its Tx node in 'i_tx_node'.");
+        CHECK(thr({2, 0}) == "Input 'i_tx_node' must be empty or have one entry per Rx terminal.");
+        CHECK(thr({2, 0, 4, 4}) == "Input 'i_tx_node' must be empty or have one entry per Rx terminal.");
+        CHECK(thr({2, 0, 5}) == "Entry 2: Input 'i_tx_node' must be the index of a Tx node.");
         quadriga_lib::init_link_states(L);
     }
 }

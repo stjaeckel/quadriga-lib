@@ -105,7 +105,7 @@ class test_case(unittest.TestCase):
             node, _, g = quadriga_lib.layout.attach_terminals(layout, oxygen=flag)
             npt.assert_allclose(gain_dB, g, rtol=0, atol=1e-10)
             npt.assert_array_equal(index[0], node)
-            ref = quadriga_lib.layout.get_channels_layout(layout, tx_node=node, oxygen=flag)[0]
+            ref = quadriga_lib.layout.get_channels_layout(layout, i_tx_node=node, oxygen=flag)[0]
             self.assertEqual([c["name"] for c in chan], [c["name"] for c in ref])  # still the downlink
             for a, b in zip(chan, ref):
                 npt.assert_allclose(a["coeff"][0], b["coeff"][0], rtol=0, atol=1e-12 * np.max(np.abs(b["coeff"][0])))

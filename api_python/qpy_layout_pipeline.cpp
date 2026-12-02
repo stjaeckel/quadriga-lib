@@ -13,7 +13,7 @@ SECTION!*/
 Channel coefficients of a layout in one call
 
 - Computes the channels in one call from the layout: one channel per Tx node, Rx node and frequency, for the pairs in
-  `layout["pairing"]` (empty: all pairs); `tx_node` selects one Tx node per terminal; [[get_channels_from_rays]] is the
+  `layout["pairing"]` (empty: all pairs); `i_tx_node` selects one Tx node per terminal; [[get_channels_from_rays]] is the
   third stage alone, from given rays
 - Supports tracks (with times or speeds), point drops that move with their speed, tracks of several segments, joined by
   the cross-fade of [[crossfade_segments]], and both output forms, `"taps"` and `"rays"`
@@ -24,28 +24,28 @@ Channel coefficients of a layout in one call
 
 ## Usage:
 ```
-channels, index = quadriga_lib.layout.get_channels_layout( layout, *, times, output, method, mobility, overlap, \
-    seed, config_dirs, link_gain, tx_node, oxygen, stack, strict )
+channels, index = quadriga_lib.layout.get_channels_layout( layout, *, i_tx_node, times, output, mobility, overlap, \
+    oxygen, link_gain, method, seed, config_dirs, stack, strict )
 ```
 
 ## Inputs:
 - **`layout`** — Layout dict with `center_freq`; keys in [[layout.csv_read]]; antennas as evaluated in
   `layout["antenna"]`, nodes without one use the generic antenna (see [[get_channels_from_rays]])
+- **`i_tx_node`** — Tx node of each Rx terminal, 0-based, e.g. from [[attach_terminals]]; `None` = all Tx nodes; default:
+  None; `(n_rx_terminal,)`
 - **`times`** — Snapshot times in [s]; `None` = one snapshot per row; default: None; `(n_snap,)`
 - **`output`** — `"taps"` or `"rays"`; default: `"taps"`
-- **`method`** — `"38.901"`, `"38.901_MF"` or `"quadriga"`; `""` = the method of filled links, else `"38.901"`; another
-  method than that of filled links raises an error; default: `""`
 - **`mobility`** — `"phase"`, `"drift"` or `"auto"`; default: `"auto"`
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
+- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays with
+  `link_gain=False`; default: `False`
+- **`link_gain`** — `False`: without the link gain, as in [[get_channels_from_rays]]; default: `True`
+- **`method`** — `"38.901"`, `"38.901_MF"` or `"quadriga"`; `""` = the method of filled links, else `"38.901"`; another
+  method than that of filled links raises an error; default: `""`
 - **`seed`** — Master seed for empty links, as in [[init_link_states]]; with filled links only -1; default: -1
 - **`config_dirs`** — Folders of user conf files for empty links, searched before the shipped folder; str or list of
   str; default: None
-- **`link_gain`** — `False`: without the link gain, as in [[get_channels_from_rays]]; default: `True`
-- **`tx_node`** — Tx node of each Rx terminal, 0-based, e.g. from [[attach_terminals]]; `None` = all Tx nodes; default:
-  None; `(n_rx_terminal,)`
-- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays with
-  `link_gain=False`; default: `False`
 - **`stack`** — Snapshot layout of the channels as in [[hdf5_read_channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
@@ -69,8 +69,8 @@ channels, index = qd.layout.get_channels_layout( layout )
   `layout["links"] = {}`. With link states, `seed` and `config_dirs` are not used. A layout without linked pairs gives
   an empty result
 - **Scatterers**: the mobility `"drift"` (also `"auto"` with `"quadriga"`) solves the scatterers
-- **Selected Tx nodes**: `tx_node` selects the channels as in [[get_channels_from_rays]]; rays are generated only for
-  the links of each terminal to the site of its Tx node. With `tx_node` from [[attach_terminals]], pass the same
+- **Selected Tx nodes**: `i_tx_node` selects the channels as in [[get_channels_from_rays]]; rays are generated only for
+  the links of each terminal to the site of its Tx node. With `i_tx_node` from [[attach_terminals]], pass the same
   layout with its link states; link states drawn in this call can differ, e.g. with another seed
 
 ## See also:
@@ -78,30 +78,30 @@ channels, index = qd.layout.get_channels_layout( layout )
 - [[generate_layout]] (layouts of the TR scenarios)
 MD!*/
 py::tuple get_channels_layout(const py::dict &layout,
+                              py::handle i_tx_node,
                               py::handle times,
                               const std::string &output,
-                              const std::string &method,
                               const std::string &mobility,
                               double overlap,
+                              py::handle oxygen,
+                              py::handle link_gain,
+                              const std::string &method,
                               long long seed,
                               py::handle config_dirs,
-                              py::handle link_gain,
-                              py::handle tx_node,
-                              py::handle oxygen,
                               py::handle stack,
                               const py::handle &strict)
 {
     const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
+    const auto i_tx_node_a = qd_python_numpy2arma_Col<arma::uword>(i_tx_node, true, false, "i_tx_node");
     const auto times_a = qd_python_numpy2arma_Col<double>(times, true);
-    const auto config_dirs_v = qd_pl_config_dirs(config_dirs);
-    const bool link_gain_b = qd_python_flag(link_gain, true, "link_gain");
-    const auto tx_node_a = qd_python_numpy2arma_Col<arma::uword>(tx_node, true, false, "tx_node");
     const bool oxygen_b = qd_python_flag(oxygen, false, "oxygen");
+    const bool link_gain_b = qd_python_flag(link_gain, true, "link_gain");
+    const auto config_dirs_v = qd_pl_config_dirs(config_dirs);
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
     arma::umat index;
-    const auto chan = quadriga_lib::get_channels_layout(lay, times_a, output, method, &index, mobility, overlap,
-                                                        (arma::sword)seed, config_dirs_v, link_gain_b, tx_node_a, oxygen_b);
+    const auto chan = quadriga_lib::get_channels_layout(lay, i_tx_node_a, times_a, output, mobility, overlap, oxygen_b, link_gain_b, method,
+                                                        (arma::sword)seed, config_dirs_v, &index);
     return py::make_tuple(qd_python_channel2list(chan, false, stack_b), qd_python_copy2numpy<arma::uword, py::ssize_t>(&index));
 }
 
@@ -277,14 +277,14 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   from the layout in one call. Applies the antennas of the nodes, the motion along their tracks and the link gain to the
   rays of [[generate_rays]], and returns one channel per Tx node, Rx node and frequency
 - Only the channel links of the given propagation links and of the pairs in `layout["pairing"]` (empty: all) are
-  computed; the sectors of a site share the rays of their propagation link; `tx_node` selects one Tx node per terminal
+  computed; the sectors of a site share the rays of their propagation link; `i_tx_node` selects one Tx node per terminal
 - Tracks with several segments are joined by the cross-fade of [[crossfade_segments]], over a ramp centred on the
   first row of each new segment
 
 ## Usage:
 ```
-channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i_link, times, output, mobility, oxygen, \
-    use_absolute_delays, overlap, link_gain, tx_node, stack, strict )
+channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i_link, i_tx_node, times, output, \
+    mobility, overlap, oxygen, use_absolute_delays, link_gain, stack, strict )
 ```
 
 ## Inputs:
@@ -293,19 +293,19 @@ channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i
 - **`rays`** — Rays of the links from [[generate_rays]], possibly edited, with the frequencies of the layout; list of
   `n_out` lists of `N` ray dicts (a ray dict alone for a link with one), `N = 1` or `n_freq`
 - **`i_link`** — The propagation links of `rays`, 0-based; `None` = all links; default: None; `(n_out,)`
+- **`i_tx_node`** — Tx node of each Rx terminal, 0-based, e.g. from [[attach_terminals]]; `None` = all Tx nodes; default:
+  None; `(n_rx_terminal,)`
 - **`times`** — Snapshot times in [s], finite, the same for all nodes; `None` = one snapshot per row; default: None;
   `(n_snap,)`
 - **`output`** — `"taps"` or `"rays"`, see [[gbsm.single_link_channel]]; default: `"taps"`
 - **`mobility`** — `"phase"`, `"drift"` (needs rays with scatterers) or `"auto"` (phase for the TR methods, drift for
   `"quadriga"`); default: `"auto"`
-- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; default: `False`
-- **`use_absolute_delays`** — Include the LOS delay in all delays; default: `False`
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
+- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; default: `False`
+- **`use_absolute_delays`** — Include the LOS delay in all delays; default: `False`
 - **`link_gain`** — `False`: the link gain is left out (0 dB), so the coefficients have no path loss, O2I loss and
   shadow fading; the K-factor ratio stays; default: `True`
-- **`tx_node`** — Tx node of each Rx terminal, 0-based, e.g. from [[attach_terminals]]; `None` = all Tx nodes; default:
-  None; `(n_rx_terminal,)`
 - **`stack`** — Snapshot layout of the channels as in [[hdf5_read_channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
@@ -337,7 +337,7 @@ channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i
   `times`
 - **Relative delays**: in `"phase"` the paths of each segment relative to its own LOS, in `"drift"` relative to the LOS
   at the snapshot
-- **Selected Tx nodes**: `tx_node` keeps only the channels between the Tx node of each terminal and all its Rx nodes,
+- **Selected Tx nodes**: `i_tx_node` keeps only the channels between the Tx node of each terminal and all its Rx nodes,
   for the whole track (no handover), and combines with `i_link` and `layout["pairing"]`. A terminal without pairs in a
   non-empty `layout["pairing"]`, or without a given propagation link to the site of its Tx node, has no channel; a
   terminal with pairs, but none with that site, raises an error. For several Tx nodes per terminal, call the function
@@ -350,30 +350,30 @@ MD!*/
 py::tuple get_channels_from_rays(const py::dict &layout,
                             const py::handle &rays,
                             py::handle i_link,
+                            py::handle i_tx_node,
                             py::handle times,
                             const std::string &output,
                             const std::string &mobility,
+                            double overlap,
                             py::handle oxygen,
                             py::handle use_absolute_delays,
-                            double overlap,
                             py::handle link_gain,
-                            py::handle tx_node,
                             py::handle stack,
                             const py::handle &strict)
 {
     const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
     const auto rays_v = qd_pl_list2rays(rays, "rays", strict);
     const auto i_link_a = qd_python_numpy2arma_Col<arma::uword>(i_link, true, false, "i_link");
+    const auto i_tx_node_a = qd_python_numpy2arma_Col<arma::uword>(i_tx_node, true, false, "i_tx_node");
     const auto times_a = qd_python_numpy2arma_Col<double>(times, true);
     const bool oxygen_b = qd_python_flag(oxygen, false, "oxygen");
     const bool use_absolute_delays_b = qd_python_flag(use_absolute_delays, false, "use_absolute_delays");
     const bool link_gain_b = qd_python_flag(link_gain, true, "link_gain");
-    const auto tx_node_a = qd_python_numpy2arma_Col<arma::uword>(tx_node, true, false, "tx_node");
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
     arma::umat index;
-    const auto chan = quadriga_lib::get_channels_from_rays(lay, rays_v, i_link_a, times_a, output, &index, mobility, oxygen_b,
-                                                      use_absolute_delays_b, overlap, link_gain_b, tx_node_a);
+    const auto chan = quadriga_lib::get_channels_from_rays(lay, rays_v, i_link_a, i_tx_node_a, times_a, output, mobility, overlap, oxygen_b,
+                                                      use_absolute_delays_b, link_gain_b, &index);
     return py::make_tuple(qd_python_channel2list(chan, false, stack_b), qd_python_copy2numpy<arma::uword, py::ssize_t>(&index));
 }
 
@@ -383,7 +383,7 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
 
 - Evaluates every Tx node for each terminal and returns the one with the highest coupling gain (`"large_scale"`) or the
   highest RSRP (`"rsrp"`), with its site and the gains of all nodes
-- Pass the result as `tx_node` to [[get_channels_layout]] or [[get_channels_from_rays]] to compute only the channels of
+- Pass the result as `i_tx_node` to [[get_channels_layout]] or [[get_channels_from_rays]] to compute only the channels of
   the serving Tx nodes, or link each terminal to its serving site in `layout["pairing"]` (see Example) for all its
   sectors
 - One call attaches at one frequency, `layout["center_freq"][i_freq]`, the first band by default; this suits offloading
@@ -420,9 +420,9 @@ import quadriga_lib as qd
 layout = qd.layout.generate_layout( "38.901_UMa", 1, [3.5e9] )
 layout = qd.layout.init_link_states( layout )
 i_tx_node, i_site, gain_dB = qd.layout.attach_terminals( layout )
-chan, index = qd.layout.get_channels_layout( layout, tx_node=i_tx_node )   # serving sectors
+chan, index = qd.layout.get_channels_layout( layout, i_tx_node=i_tx_node )   # serving sectors
 layout["pairing"] = np.vstack( (i_site, np.arange( len( i_site ) )) )
-chan_site, index_site = qd.layout.get_channels_layout( layout )            # all sectors of the serving sites
+chan_site, index_site = qd.layout.get_channels_layout( layout )              # all sectors of the serving sites
 ```
 
 ## Notes:
@@ -455,9 +455,9 @@ chan_site, index_site = qd.layout.get_channels_layout( layout )            # all
   power $N$ in dBm is -174 + 10 log10(bandwidth in Hz) + noise figure in dB; $P$ and $N$ are linear in the same unit.
   Without links, the SIR is NaN. For unequal powers, use $P_n g_n$ for $g_n$, also to choose $s$, and $N$ for $N/P$
 - **Pairing**: `layout["pairing"]` holds pairs of site and terminal, so the Example links all sectors of the serving
-  site, while `tx_node` of the channel functions selects the serving sector; given together, the pairs of a terminal
+  site, while `i_tx_node` of the channel functions selects the serving sector; given together, the pairs of a terminal
   must include the site of its Tx node. For multi-connectivity, `layout["pairing"]` may list several sites per terminal,
-  e.g. all sites within a margin of the best value in `gain_dB`, and without `tx_node` the channel functions compute the
+  e.g. all sites within a margin of the best value in `gain_dB`, and without `i_tx_node` the channel functions compute the
   links to all of them
 
 ## See also:

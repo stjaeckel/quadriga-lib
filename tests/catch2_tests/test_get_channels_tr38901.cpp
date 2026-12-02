@@ -63,7 +63,7 @@ std::vector<quadriga_lib::channel<double>> serving(const quadriga_lib::layout &L
                                                    const std::string &output = "taps")
 {
     arma::umat idx;
-    auto all = quadriga_lib::get_channels_layout(L, times, output, "", &idx);
+    auto all = quadriga_lib::get_channels_layout(L, {}, times, output, "auto", 0.5, false, true, "", -1, {}, &idx);
     std::vector<quadriga_lib::channel<double>> out;
     for (arma::uword c = 0; c < idx.n_cols; ++c)
         if (idx(0, c) == node[idx(1, c)])
@@ -122,7 +122,8 @@ TEST_CASE("get_channels_tr38901 - the first BS port with non-zero weights select
             std::vector<quadriga_lib::channel<double>> ch;
             REQUIRE_NOTHROW(ch = quadriga_lib::get_channels_tr38901(a, ut(), "UMa", {3.5e9}, 2, 7, {}, {0.0}, {}, {}, {}, {}, {}, "auto", "taps",
                                                                     rule, links, true, false, false, NAN, {}, &gain, nullptr, &index));
-            const arma::uvec node = quadriga_lib::attach_terminals(L, rule, rule == "rsrp" ? quadriga_lib::generate_rays(L) : std::vector<std::vector<quadriga_lib::gbsm_rays>>(), 0, 1, false, nullptr, &g);
+            const arma::uvec node = quadriga_lib::attach_terminals(L, rule, rule == "rsrp" ? quadriga_lib::generate_rays(L) : std::vector<std::vector<quadriga_lib::gbsm_rays>>(),
+                                                                   0, 1, false, nullptr, &g);
             CHECK(arma::approx_equal(gain, g, "absdiff", 1e-9));
             if (links == "serving")
                 for (arma::uword c = 0; c < index.n_cols; ++c)
@@ -186,7 +187,7 @@ TEST_CASE("get_channels_tr38901 - links: the serving sector, the sectors of its 
     // "all": the channels of get_channels_layout of the returned layout (empty pairing), BS node fastest, then UT
     CHECK(L3.pairing.is_empty());
     arma::umat ia;
-    CHECK(diff(all, quadriga_lib::get_channels_layout(L3, {}, "taps", "", &ia)) == "");
+    CHECK(diff(all, quadriga_lib::get_channels_layout(L3, {}, {}, "taps", "auto", 0.5, false, true, "", -1, {}, &ia)) == "");
     CHECK(arma::all(arma::vectorise(i3 == ia)));
     for (arma::uword u = 0; u < 14; ++u) // The serving channels are among them
     {
@@ -262,8 +263,8 @@ TEST_CASE("get_channels_tr38901 - the RSRP rule as attach_terminals with the ray
         const auto rays = quadriga_lib::generate_rays(L2);
         const arma::uvec n2 = quadriga_lib::attach_terminals(L2, "rsrp", rays, 0, 0, oxygen, nullptr, &g2);
         CHECK(arma::approx_equal(gain2, g2, "absdiff", 1e-10));
-        const auto ref = quadriga_lib::get_channels_from_rays(L2, rays, {}, {}, "taps", &idx, "auto", oxygen, false, 0.5, true,
-                                                              links == "serving" ? n2 : arma::uvec());
+        const auto ref = quadriga_lib::get_channels_from_rays(L2, rays, {}, links == "serving" ? n2 : arma::uvec(), {}, "taps", "auto", 0.5, oxygen,
+                                                              false, true, &idx);
         CHECK(diff(c2, ref) == "");
         CHECK(qd_layout_same_int(index, idx));
     }
@@ -331,7 +332,7 @@ TEST_CASE("get_channels_tr38901 - oxygen in the attachment and the channels, off
         const auto rays = quadriga_lib::generate_rays(L);
         auto manual = [&](bool oxygen, bool link_gain, const arma::uvec &node, arma::umat *idx = nullptr)
         {
-            return quadriga_lib::get_channels_from_rays(L, rays, {}, {}, "taps", idx, "auto", oxygen, false, 0.5, link_gain, node);
+            return quadriga_lib::get_channels_from_rays(L, rays, {}, node, {}, "taps", "auto", 0.5, oxygen, false, link_gain, idx);
         };
         auto call = [&](bool link_gain, bool oxygen, arma::mat *gain, quadriga_lib::layout *Lo, arma::umat *idx)
         {

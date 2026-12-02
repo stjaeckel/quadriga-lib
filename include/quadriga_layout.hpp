@@ -238,17 +238,17 @@ namespace quadriga_lib
     // - One channel per Tx node, Rx node and frequency of the linked pairs: Tx node fastest, then Rx node, then frequency
     std::vector<channel<double>> get_channels_layout(
         const layout &layout,                                // Layout with frequencies; antennas evaluated or the generic antenna
+        const uint_list &i_tx_node = {},                     // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
         const double_list &times = {},                       // Snapshot times in [s], [n_snap]; empty = one snapshot per row
         const std::string &output = "taps",                  // "taps" or "rays"
-        const std::string &method = "",                      // "38.901", "38.901_MF" or "quadriga"; "" = method of layout.links, else "38.901"
-        arma::umat *index = nullptr,                         // Optional output: Tx node, Rx node and frequency index of each channel, 0-based, [3, n_channel]
         const std::string &mobility = "auto",                // "phase", "drift" or "auto" (phase for the TR methods, drift for quadriga)
         double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
+        bool oxygen = false,                                 // Oxygen absorption (TR 38.901 clause 7.6.1), also without the link gain
+        bool link_gain = true,                               // false: no path loss, O2I loss and shadow fading in the coefficients
+        const std::string &method = "",                      // "38.901", "38.901_MF" or "quadriga"; "" = method of layout.links, else "38.901"
         arma::sword seed = -1,                               // Master seed if layout.links is empty; -1 = layout.seed, else the system random device
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder; unused with filled links
-        bool link_gain = true,                               // false: no path loss, O2I loss and shadow fading in the coefficients
-        const arma::uvec &tx_node = arma::uvec(),            // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
-        bool oxygen = false);                                // Oxygen absorption (TR 38.901 clause 7.6.1), also without the link gain
+        arma::umat *index = nullptr);                        // Optional output: Tx node, Rx node and frequency index of each channel, 0-based, [3, n_channel]
 
     // Stage 1: draw the discrete state of the propagation links (LOS, indoor state, scenario, wrap image, seeds)
     // - Writes layout.links and the master seed used into layout.seed; a failed call leaves the layout unchanged
@@ -275,15 +275,15 @@ namespace quadriga_lib
         const layout &layout,                                // Layout with links from init_link_states
         const std::vector<std::vector<gbsm_rays>> &rays,     // Rays from generate_rays, possibly edited, [n_out][1 or n_freq]
         const uint_list &i_link = {},                        // The propagation links of 'rays', 0-based, [n_out]; empty = all
+        const uint_list &i_tx_node = {},                     // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
         const double_list &times = {},                       // Snapshot times in [s], [n_snap]; empty = one snapshot per row
         const std::string &output = "taps",                  // "taps" or "rays"
-        arma::umat *index = nullptr,                         // Optional output: Tx node, Rx node and frequency index of each channel, 0-based, [3, n_channel]
         const std::string &mobility = "auto",                // "phase", "drift" or "auto"; "drift" needs rays with scatterers
+        double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
         bool oxygen = false,                                 // Oxygen absorption (TR 38.901 clause 7.6.1)
         bool use_absolute_delays = false,                    // Include the LOS delay in all delays
-        double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
         bool link_gain = true,                               // false: no path loss, O2I loss and shadow fading in the coefficients
-        const arma::uvec &tx_node = arma::uvec());           // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
+        arma::umat *index = nullptr);                        // Optional output: Tx node, Rx node and frequency index of each channel, 0-based, [3, n_channel]
 
     // Serving Tx node of each terminal by the large-scale gain or by RSRP; returns the Tx node per Rx terminal (i_tx_node), 0-based, [n_rx_terminal]
     // - Evaluates all sites at the first position of each node and ignores layout.pairing; a terminal with several nodes

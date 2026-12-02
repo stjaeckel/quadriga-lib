@@ -80,7 +80,7 @@ for n = 1 : 3
     [ node, ~, go ] = quadriga_lib.attach_terminals( Lo, 'large_scale', {}, 1, 1, flag );
     assertElementsAlmostEqual( gains{n}, go, 'absolute', 1e-10 );
     assertEqual( io(1, :), node' );
-    ref = quadriga_lib.get_channels_layout( Lo, [], 'taps', '', 'auto', 0.5, -1, {}, true, node, flag );
+    ref = quadriga_lib.get_channels_layout( Lo, node, [], 'taps', 'auto', 0.5, flag );
     assertEqual( { co.name }, { ref.name } );                                   % still the downlink
     for k = 1 : numel( ref )
         assertTrue( max( abs( co(k).coeff(:) - ref(k).coeff(:) ) ) <= 1e-12 * max( abs( ref(k).coeff(:) ) ) );

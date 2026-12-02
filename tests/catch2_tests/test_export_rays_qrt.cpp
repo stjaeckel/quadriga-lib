@@ -149,7 +149,7 @@ double compare_all(const std::string &fn, const quadriga_lib::layout &L, const a
                    size_t &n_empty)
 {
     arma::umat idx;
-    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, "rays", &idx, "drift");
+    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, false, false, true, &idx);
     double worst = 0.0;
     n_compared = 0, n_empty = 0;
     QD_DIAG("\n# diag: export_rays_qrt, file CIR vs stage 3 (error over the bound)\n");
@@ -303,7 +303,7 @@ TEST_CASE("export_rays_qrt - a moved UT from a file has the channel of its rays 
     QD_DIAG("\n# diag: export_rays_qrt, moved UT from the file vs the rays at the drop link gain\n");
     QD_DIAG("tx_node,rx_node,freq,distance_m,link_gain_dB,rel_error\n");
     arma::umat idx;
-    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, "rays", &idx, "drift");
+    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, false, false, true, &idx);
     size_t n_moved = 0;
     for (arma::uword j = 0; j < C.size(); ++j)
     {
@@ -574,7 +574,8 @@ TEST_CASE("export_rays_qrt - each row takes the rays of its segment")
             continue;
         const arma::uword s = L.links.i_tx[l], seg = L.links.i_segment[l];
         arma::umat idx;
-        const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, {rays[l]}, arma::uvec{l}, {}, "rays", &idx, "drift");
+        const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, {rays[l]}, arma::uvec{l}, {}, {}, "rays", "drift", 0.5, false, false,
+                                                                           true, &idx);
         for (arma::uword j = 0; j < C.size(); ++j)
         {
             REQUIRE(C[j].n_snap() == (seg == 0 ? 2u : 1u));

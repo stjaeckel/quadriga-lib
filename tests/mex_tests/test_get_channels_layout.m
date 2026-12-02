@@ -15,7 +15,7 @@ L = make_layout( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
 assertTrue( isempty( L.links.i_tx ) );
 
 %% Basic call: the link states are drawn for this call only; Tx node fastest, then Rx node, then frequency
-[ ch, index ] = quadriga_lib.get_channels_layout( L, [], 'taps', '', 'auto', 0.5, 5 );
+[ ch, index ] = quadriga_lib.get_channels_layout( L, [], [], 'taps', 'auto', 0.5, false, true, '', 5 );
 assertEqual( size( ch ), [ 1, 8 ] );
 assertEqual( { ch.name }, { 'A_U1', 'B_U1', 'A_U2', 'B_U2', 'A_U1', 'B_U1', 'A_U2', 'B_U2' } );
 assertEqual( index, uint64( [ 1, 2, 1, 2, 1, 2, 1, 2; 1, 1, 2, 2, 1, 1, 2, 2; 1, 1, 1, 1, 2, 2, 2, 2 ] ) );
@@ -30,19 +30,19 @@ L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 5 );
 ch2 = quadriga_lib.get_channels_layout( L2 );                                   % the same with filled links
 assertTrue( isequaln( ch2, ch ) );
 
-%% Optional inputs: times, output, method, mobility, overlap, seed, config_dirs
-ch = quadriga_lib.get_channels_layout( L2, [ 0, 1, 2 ] );
+%% Optional inputs: times, output, mobility, overlap, method, seed, config_dirs
+ch = quadriga_lib.get_channels_layout( L2, [], [ 0, 1, 2 ] );
 assertEqual( size( ch(1).coeff, 4 ), 3 );
 assertElementsAlmostEqual( ch(1).rx_pos, [ 100, 100, 100; 0, 2, 4; 1.5, 1.5, 1.5 ], 'absolute', 1e-12 );   % U1 moves 2 m/s north
-ch = quadriga_lib.get_channels_layout( L2, [], 'rays' );
+ch = quadriga_lib.get_channels_layout( L2, [], [], 'rays' );
 assertTrue( isfield( ch, 'path_gain' ) );
-chp = quadriga_lib.get_channels_layout( L2, [ 0, 1 ], 'taps', '38.901', 'phase', 0.2 );
+chp = quadriga_lib.get_channels_layout( L2, [], [ 0, 1 ], 'taps', 'phase', 0.2, false, true, '38.901' );
 assertEqual( size( chp(1).coeff, 4 ), 2 );
-chq = quadriga_lib.get_channels_layout( L, [], 'taps', 'quadriga', 'auto', 0.5, 5 );   % another method needs empty links
+chq = quadriga_lib.get_channels_layout( L, [], [], 'taps', 'auto', 0.5, false, true, 'quadriga', 5 );   % another method needs empty links
 assertEqual( size( chq ), [ 1, 8 ] );
-chs = quadriga_lib.get_channels_layout( L, [], 'taps', '', 'auto', 0.5, 6 );
+chs = quadriga_lib.get_channels_layout( L, [], [], 'taps', 'auto', 0.5, false, true, '', 6 );
 assertFalse( isequal( chs(1).coeff, ch2(1).coeff ) );                     % another seed, other channels
-chd = quadriga_lib.get_channels_layout( L, [], 'taps', '', 'auto', 0.5, 5, {} );
+chd = quadriga_lib.get_channels_layout( L, [], [], 'taps', 'auto', 0.5, false, true, '', 5, {} );
 assertTrue( isequaln( chd, ch2 ) );
 folder = [ tempname(), '_conf' ];
 mkdir( folder );
@@ -50,12 +50,12 @@ cleanup2 = onCleanup( @() rmdir( folder, 's' ) ); %#ok<NASGU>
 copyfile( L2.links.conf_files{2}, fullfile( folder, 'MyUMa.conf' ) );
 Lc = L;
 Lc.tx.scenario = { 'MyUMa'; 'MyUMa' };
-chc = quadriga_lib.get_channels_layout( Lc, [], 'taps', '', 'auto', 0.5, 5, folder );   % a user conf file in config_dirs
+chc = quadriga_lib.get_channels_layout( Lc, [], [], 'taps', 'auto', 0.5, false, true, '', 5, folder );   % a user conf file in config_dirs
 assertEqual( size( chc ), [ 1, 8 ] );
 
 %% Antennas of the layout: an omni-directional Tx antenna has one port
 Lo = quadriga_lib.set_antenna( L, 'omni', [], false );
-ch = quadriga_lib.get_channels_layout( Lo, [], 'taps', '', 'auto', 0.5, 5 );
+ch = quadriga_lib.get_channels_layout( Lo, [], [], 'taps', 'auto', 0.5, false, true, '', 5 );
 assertEqual( size( ch(1).coeff, 2 ), 1 );
 assertEqual( size( ch(1).coeff, 1 ), 2 );
 
@@ -66,13 +66,13 @@ Lp.pairing = [ 2, 1; 1, 2 ];                                                    
 assertEqual( { ch.name }, { 'B_U1', 'A_U2', 'B_U1', 'A_U2' } );                       % terminal U1 first
 assertEqual( index, uint64( [ 2, 1, 2, 1; 1, 2, 1, 2; 1, 1, 2, 2 ] ) );
 
-%% tx_node: one Tx node per terminal, 1-based; the reference is the part of the call with all Tx nodes
+%% i_tx_node: one Tx node per terminal, 1-based; the reference is the part of the call with all Tx nodes
 fn_tx_s = 'test_get_channels_layout_tx_sectors.csv';
 fn_rx_s = 'test_get_channels_layout_rx_sectors.csv';
 cleanup_s = onCleanup( @() delete_files( { fn_tx_s, fn_rx_s } ) ); %#ok<NASGU>
 Ls = make_sectors( fn_tx_s, fn_rx_s, [ 2e9, 3.5e9 ] );
-call = @(M, node) quadriga_lib.get_channels_layout( M, [], 'taps', '', 'auto', 0.5, 5, {}, true, node );
-[ full, index_full ] = quadriga_lib.get_channels_layout( Ls, [], 'taps', '', 'auto', 0.5, 5 );
+call = @(M, node) quadriga_lib.get_channels_layout( M, node, [], 'taps', 'auto', 0.5, false, true, '', 5 );
+[ full, index_full ] = quadriga_lib.get_channels_layout( Ls, [], [], 'taps', 'auto', 0.5, false, true, '', 5 );
 assertEqual( size( full ), [ 1, 24 ] );                                         % 4 Tx nodes, 3 Rx nodes, 2 bands
 assertTrue( max( abs( abs( full(1).coeff(:) ) - abs( full(2).coeff(:) ) ) ) > 0.01 * max( abs( full(1).coeff(:) ) ) );   % the sectors differ
 [ ch, index ] = call( Ls, [ 4; 1 ] );                                           % U1: B:1, U2: A:0
@@ -85,7 +85,7 @@ assertEqual( index_all, index_full );
 assert_same_channels( ch_all, full );
 Lf = quadriga_lib.init_link_states( Ls, '38.901', [], false, 2e9, '', 5 );
 node = quadriga_lib.attach_terminals( Lf );                                     % the output of attach_terminals as it is
-[ ~, index ] = quadriga_lib.get_channels_layout( Lf, [], 'taps', '', 'auto', 0.5, -1, {}, true, node );
+[ ~, index ] = quadriga_lib.get_channels_layout( Lf, node );
 assertEqual( index(1, :), repmat( node( [ 1, 1, 2 ] ).', 1, 2 ) );
 Lsp = Ls;
 Lsp.pairing = [ 2; 1 ];                                                         % U1 with site B, U2 has no pairs
@@ -93,19 +93,19 @@ Lsp.pairing = [ 2; 1 ];                                                         
 assertEqual( index, uint64( [ 4, 4, 4, 4; 1, 2, 1, 2; 1, 1, 2, 2 ] ) );
 Lsp.pairing = [ 1; 1 ];                                                         % U1 with site A only
 assert_throws( @() call( Lsp, [ 4, 1 ] ), 'Terminal ''U1'': ''pairing'' of the layout does not link it to the site ''B''' );              % C++
-assert_throws( @() call( Ls, [ 4, 4, 1 ] ), 'Input ''tx_node'' must be empty or have one entry per Rx terminal.' );                       % C++
-assert_throws( @() call( Ls, [ 4, 5 ] ), 'Entry 2: Input ''tx_node'' must be the index of a Tx node.' );                                  % C++, 1-based
-assert_throws( @() call( Ls, [ 4, 0 ] ), 'Entries in ''tx_node'' cannot be 0 (1-based index).' );
+assert_throws( @() call( Ls, [ 4, 4, 1 ] ), 'Input ''i_tx_node'' must be empty or have one entry per Rx terminal.' );                       % C++
+assert_throws( @() call( Ls, [ 4, 5 ] ), 'Entry 2: Input ''i_tx_node'' must be the index of a Tx node.' );                                  % C++, 1-based
+assert_throws( @() call( Ls, [ 4, 0 ] ), 'Entries in ''i_tx_node'' cannot be 0 (1-based index).' );
 
-%% oxygen (input 11): as get_channels_from_rays with the same flag, 3.5 GHz (no loss) and 60 GHz; off by default
+%% oxygen (input 7): as get_channels_from_rays with the same flag, 3.5 GHz (no loss) and 60 GHz; off by default
 Lx = setfield( Ls, 'center_freq', [ 3.5e9; 60e9 ] ); %#ok<SFLD>
 Lx = quadriga_lib.init_link_states( Lx, '38.901', [], false, 2e9, '', 5 );
 rays = quadriga_lib.generate_rays( Lx );
-ref = @(flag) quadriga_lib.get_channels_from_rays( Lx, rays, [], [], 'taps', 'auto', flag, false, 0.5, true, [ 4; 1 ] );
+ref = @(flag) quadriga_lib.get_channels_from_rays( Lx, rays, [], [ 4; 1 ], [], 'taps', 'auto', 0.5, flag );
 off = ref( false );
 on = ref( true );
 assertEqual( numel( on ), 6 );
-call = @(varargin) quadriga_lib.get_channels_layout( Lx, [], 'taps', '', 'auto', 0.5, -1, {}, true, [ 4; 1 ], varargin{:} );
+call = @(varargin) quadriga_lib.get_channels_layout( Lx, [ 4; 1 ], [], 'taps', 'auto', 0.5, varargin{:} );
 assert_same_channels( call( true ), on );
 assert_same_channels( call(), off );
 assert_same_channels( call( [] ), off );
@@ -123,19 +123,20 @@ assertTrue( isequaln( ans, ch2 ) );
 assertEqual( index2, uint64( [ 1, 2, 1, 2, 1, 2, 1, 2; 1, 1, 2, 2, 1, 1, 2, 2; 1, 1, 1, 1, 2, 2, 2, 2 ] ) );
 
 %% Type handling: single times as a column, int8 seed
-ch = quadriga_lib.get_channels_layout( L, single( [ 0; 1; 2 ] ), 'taps', '', 'auto', 0.5, int8( 5 ) );
+ch = quadriga_lib.get_channels_layout( L, [], single( [ 0; 1; 2 ] ), 'taps', 'auto', 0.5, false, true, '', int8( 5 ) );
 assertEqual( size( ch(1).coeff, 4 ), 3 );
 
 %% Errors
 assert_throws( @() quadriga_lib.get_channels_layout(), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.get_channels_layout( L, [], 'taps', '', 'auto', 0.5, 5, {}, true, [], false, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.get_channels_layout( L, [], [], 'taps', 'auto', 0.5, false, true, '', 5, {}, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out3( L2 ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.get_channels_layout( 1 ), 'Input ''layout'' must be a 1x1 struct.' );
-assert_throws( @() quadriga_lib.get_channels_layout( L, [], 'taps', '', 'auto', 0.5, -2 ), 'Input ''seed'' must be -1 or a non-negative integer.' );
-assert_throws( @() quadriga_lib.get_channels_layout( L, [], 'taps', '', 'auto', 0.5, 5, 5 ), 'Input ''config_dirs'' must be a cell array of strings.' );
-assert_throws( @() quadriga_lib.get_channels_layout( L2, [], 'foo' ), 'Input ''output'' must be ''taps'' or ''rays''.' );               % C++
-assert_throws( @() quadriga_lib.get_channels_layout( L2, [], 'taps', 'quadriga' ), 'but the links of the layout were drawn for ''38.901''' );   % C++
-assert_throws( @() quadriga_lib.get_channels_layout( Lc, [], 'taps', '', 'auto', 0.5, 5 ), 'scenario ''MyUMa'' is neither a scenario family nor a conf file' );   % C++
+assert_throws( @() quadriga_lib.get_channels_layout( L, [], [], 'taps', 'auto', 0.5, false, true, '', -2 ), 'Input ''seed'' must be -1 or a non-negative integer.' );
+assert_throws( @() quadriga_lib.get_channels_layout( L, [], [], 'taps', 'auto', 0.5, false, true, '', 5, 5 ), 'Input ''config_dirs'' must be a cell array of strings.' );
+assert_throws( @() quadriga_lib.get_channels_layout( L2, [], [], 'foo' ), 'Input ''output'' must be ''taps'' or ''rays''.' );               % C++
+assert_throws( @() quadriga_lib.get_channels_layout( L2, [], [], 'taps', 'auto', 2 ), 'Input ''overlap'' must be in [0, 1].' );         % C++, input 6
+assert_throws( @() quadriga_lib.get_channels_layout( L2, [], [], 'taps', 'auto', 0.5, false, true, 'quadriga' ), 'but the links of the layout were drawn for ''38.901''' );   % C++
+assert_throws( @() quadriga_lib.get_channels_layout( Lc, [], [], 'taps', 'auto', 0.5, false, true, '', 5 ), 'scenario ''MyUMa'' is neither a scenario family nor a conf file' );   % C++
 Lp.pairing = [ 0; 1 ];
 assert_throws( @() quadriga_lib.get_channels_layout( Lp ), 'Entries in ''layout.pairing'' cannot be 0 (1-based index).' );
 
@@ -149,7 +150,7 @@ end
 mkdir( fullfile( root, 'data' ) );
 copyfile( fileparts( L2.links.conf_files{2} ), fullfile( root, 'data', 'config' ) );
 addpath( root );
-chm = quadriga_lib.get_channels_layout( L, [], 'taps', '', 'auto', 0.5, 5 );
+chm = quadriga_lib.get_channels_layout( L, [], [], 'taps', 'auto', 0.5, false, true, '', 5 );
 assertTrue( isequaln( chm, ch2 ) );
 % The shipped folder of the copy is searched first: a changed NLOS conf in it changes the channels
 fn_conf = fullfile( root, 'data', 'config', '3GPP_38.901_v19_UMa_NLOS.conf' );
@@ -157,7 +158,7 @@ txt = fileread( fn_conf );
 txt_new = regexprep( txt, '(?m)^DS_mu\s*=\s*-6\.47', 'DS_mu = -7.0' );
 assertFalse( strcmp( txt, txt_new ) );                                          % the edit took effect (else the conf changed)
 write_text( fn_conf, strrep( txt_new, '%', '%%' ) );
-chn = quadriga_lib.get_channels_layout( L, [], 'taps', '', 'auto', 0.5, 5 );
+chn = quadriga_lib.get_channels_layout( L, [], [], 'taps', 'auto', 0.5, false, true, '', 5 );
 assertFalse( isequaln( chn, ch2 ) );
 
 end

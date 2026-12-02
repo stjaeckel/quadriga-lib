@@ -474,10 +474,10 @@ static inline quadriga_lib::layout qd_layout_sector_tracks(double fc)
     return L;
 }
 
-// Reference for 'tx_node': the channels 'ch' (with their 'index', of a call with all Tx nodes) whose Tx node is the entry
-// of 'tx_node' for the terminal of their Rx node, in the same order, and the columns of the index in 'index_out'
+// Reference for 'i_tx_node': the channels 'ch' (with their 'index', of a call with all Tx nodes) whose Tx node is the entry
+// of 'i_tx_node' for the terminal of their Rx node, in the same order, and the columns of the index in 'index_out'
 static inline std::vector<quadriga_lib::channel<double>> qd_layout_serving(const quadriga_lib::layout &L, const std::vector<quadriga_lib::channel<double>> &ch,
-                                                                           const arma::umat &index, const arma::uvec &tx_node, arma::umat &index_out)
+                                                                           const arma::umat &index, const arma::uvec &i_tx_node, arma::umat &index_out)
 {
     std::vector<std::string> terminals; // in order of first appearance
     for (const std::string &n : L.rx.name)
@@ -488,7 +488,7 @@ static inline std::vector<quadriga_lib::channel<double>> qd_layout_serving(const
     for (arma::uword c = 0; c < index.n_cols; ++c)
     {
         const size_t t = (size_t)(std::find(terminals.begin(), terminals.end(), L.rx.name[index(1, c)]) - terminals.begin());
-        if (index(0, c) == tx_node.at(t))
+        if (index(0, c) == i_tx_node.at(t))
             out.push_back(ch.at(c)), cols.push_back(c);
     }
     index_out = index.cols(arma::uvec(cols));

@@ -36,34 +36,34 @@ assertTrue( any( ch(1).delay(:) > 0 ) && all( isfinite( ch(1).coeff(:) ) ) );
 assertTrue( isequaln( ch2, ch ) );
 assertEqual( index2, index );
 
-%% Optional inputs: i_link (1-based, the links of rays), times, output, mobility, oxygen, use_absolute_delays, overlap
+%% Optional inputs: i_link (1-based, the links of rays), times, output, mobility, overlap, oxygen, use_absolute_delays
 [ ch, index ] = quadriga_lib.get_channels_from_rays( L2, rays(1:2), [ 1; 2 ] );        % links 1 and 2: terminal U1 with both sites
 assertEqual( size( ch ), [ 1, 4 ] );
 assertEqual( index, uint64( [ 1, 2, 1, 2; 1, 1, 1, 1; 1, 1, 2, 2 ] ) );
 ch = quadriga_lib.get_channels_from_rays( L2, rays([ 3, 1 ]), [ 3, 1 ] );              % links in another order: the channels follow the nodes
 assertEqual( { ch.name }, { 'A_U1', 'A_U2', 'A_U1', 'A_U2' } );
-ch = quadriga_lib.get_channels_from_rays( L2, rays, [], [ 0, 1, 2 ] );                % U1 moves 2 m/s north: positions at 0, 1, 2 s
+ch = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [ 0, 1, 2 ] );                % U1 moves 2 m/s north: positions at 0, 1, 2 s
 assertEqual( size( ch(1).coeff, 4 ), 3 );
 assertElementsAlmostEqual( ch(1).rx_pos, [ 100, 100, 100; 0, 2, 4; 1.5, 1.5, 1.5 ], 'absolute', 1e-12 );
 assertEqual( ch(3).rx_pos, repmat( [ 900; 0; 1.5 ], 1, 3 ) );                    % a static terminal is repeated
-ch = quadriga_lib.get_channels_from_rays( L2, rays, [], [], 'rays' );
+ch = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'rays' );
 assertTrue( isfield( ch, 'path_gain' ) );
 assertEqual( size( ch(1).path_gain, 1 ), size( ch(1).coeff, 3 ) );
 rs = quadriga_lib.generate_rays( L2, [], true );
-chd = quadriga_lib.get_channels_from_rays( L2, rs, [], [ 0, 1, 2 ], 'taps', 'drift' );  % needs the scatterers
+chd = quadriga_lib.get_channels_from_rays( L2, rs, [], [], [ 0, 1, 2 ], 'taps', 'drift' );  % needs the scatterers
 assertEqual( size( chd(1).coeff, 4 ), 3 );
-chp = quadriga_lib.get_channels_from_rays( L2, rs, [], [ 0, 1, 2 ], 'taps', 'phase' );
+chp = quadriga_lib.get_channels_from_rays( L2, rs, [], [], [ 0, 1, 2 ], 'taps', 'phase' );
 assertEqual( size( chp(1).coeff ), size( chd(1).coeff ) );
-cho = quadriga_lib.get_channels_from_rays( L2, rays, [], [], 'taps', 'auto', true );   % oxygen absorption
+cho = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, true );   % oxygen absorption
 assertEqual( size( cho(1).coeff ), [ 2, 2, n_path ] );
-cha = quadriga_lib.get_channels_from_rays( L2, rays, [], [], 'taps', 'auto', false, true );   % LOS delay in all delays
+cha = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, false, true );   % LOS delay in all delays
 dist = sqrt( 100^2 + 23.5^2 );
 assertElementsAlmostEqual( cha(1).delay(1, 1, 1), dist / 299792458, 'absolute', 1e-15 );
-chv = quadriga_lib.get_channels_from_rays( L2, rays, [], [], 'taps', 'auto', false, false, 0.2 );   % overlap
+chv = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.2 );   % overlap
 assertEqual( size( chv ), [ 1, 8 ] );
-chg = quadriga_lib.get_channels_from_rays( L2, rays, [], [], 'taps', 'auto', false, false, 0.5, false );   % without link gain: far more power
+chg = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, false, false, false );   % without link gain: far more power
 assertTrue( sum( abs( chg(1).coeff(:) ).^2 ) > 1e4 * sum( abs( ch2(1).coeff(:) ).^2 ) );
-assertTrue( isequaln( quadriga_lib.get_channels_layout( L2, [], 'taps', '', 'auto', 0.5, -1, {}, false ), chg ) );
+assertTrue( isequaln( quadriga_lib.get_channels_layout( L2, [], [], 'taps', 'auto', 0.5, false, false ), chg ) );
 L2p = L2;
 L2p.pairing = [ 2; 1 ];                                                         % only the pair (site B, terminal U1): 1-based
 [ ch, index ] = quadriga_lib.get_channels_from_rays( L2p, rays );
@@ -73,17 +73,17 @@ assertEqual( index, uint64( [ 2, 2; 1, 1; 1, 2 ] ) );
 %% Edited rays: powers of 0 give channels without power
 re = rays;
 re{1}(1).power(:) = 0;
-ch = quadriga_lib.get_channels_from_rays( L2, re, [], [], 'rays' );
+ch = quadriga_lib.get_channels_from_rays( L2, re, [], [], [], 'rays' );
 assertEqual( ch(1).path_gain, zeros( size( ch(1).path_gain ) ) );
 assertTrue( any( ch(3).path_gain(:) > 0 ) );
 
-%% tx_node: one Tx node per terminal, 1-based; the reference is the part of the call with all Tx nodes
+%% i_tx_node: one Tx node per terminal, 1-based; the reference is the part of the call with all Tx nodes
 fn_tx_s = 'test_get_channels_from_rays_tx_sectors.csv';
 fn_rx_s = 'test_get_channels_from_rays_rx_sectors.csv';
 cleanup_s = onCleanup( @() delete_files( { fn_tx_s, fn_rx_s } ) ); %#ok<NASGU>
 Ls = quadriga_lib.init_link_states( make_sectors( fn_tx_s, fn_rx_s, [ 2e9, 3.5e9 ] ), '38.901', [], false, 2e9, '', 5 );
 rays_s = quadriga_lib.generate_rays( Ls );
-call = @(M, node) quadriga_lib.get_channels_from_rays( M, rays_s, [], [], 'taps', 'auto', false, false, 0.5, true, node );
+call = @(M, node) quadriga_lib.get_channels_from_rays( M, rays_s, [], node );
 [ full, index_full ] = quadriga_lib.get_channels_from_rays( Ls, rays_s );
 assertEqual( size( full ), [ 1, 24 ] );                                         % 4 Tx nodes, 3 Rx nodes, 2 bands
 assertTrue( max( abs( abs( full(1).coeff(:) ) - abs( full(2).coeff(:) ) ) ) > 0.01 * max( abs( full(1).coeff(:) ) ) );   % the sectors differ
@@ -99,7 +99,7 @@ node = quadriga_lib.attach_terminals( Ls );                                     
 [ ~, index ] = call( Ls, node );
 assertEqual( index(1, :), repmat( node( [ 1, 1, 2 ] ).', 1, 2 ) );
 i_link = find( double( Ls.links.i_rx ) == 2 );                                  % only the links of U2
-[ ~, index ] = quadriga_lib.get_channels_from_rays( Ls, rays_s( i_link ), i_link, [], 'taps', 'auto', false, false, 0.5, true, [ 4, 1 ] );
+[ ~, index ] = quadriga_lib.get_channels_from_rays( Ls, rays_s( i_link ), i_link, [ 4, 1 ] );
 assertEqual( index, uint64( [ 1, 1; 3, 3; 1, 2 ] ) );
 Lsp = Ls;
 Lsp.pairing = [ 2; 1 ];                                                         % U1 with site B, U2 has no pairs
@@ -107,9 +107,9 @@ Lsp.pairing = [ 2; 1 ];                                                         
 assertEqual( index, uint64( [ 4, 4, 4, 4; 1, 2, 1, 2; 1, 1, 2, 2 ] ) );
 Lsp.pairing = [ 1; 1 ];                                                         % U1 with site A only
 assert_throws( @() call( Lsp, [ 4, 1 ] ), 'Terminal ''U1'': ''pairing'' of the layout does not link it to the site ''B''' );              % C++
-assert_throws( @() call( Ls, [ 4, 4, 1 ] ), 'Input ''tx_node'' must be empty or have one entry per Rx terminal.' );                       % C++
-assert_throws( @() call( Ls, [ 4, 5 ] ), 'Entry 2: Input ''tx_node'' must be the index of a Tx node.' );                                  % C++, 1-based
-assert_throws( @() call( Ls, [ 4, 0 ] ), 'Entries in ''tx_node'' cannot be 0 (1-based index).' );
+assert_throws( @() call( Ls, [ 4, 4, 1 ] ), 'Input ''i_tx_node'' must be empty or have one entry per Rx terminal.' );                       % C++
+assert_throws( @() call( Ls, [ 4, 5 ] ), 'Entry 2: Input ''i_tx_node'' must be the index of a Tx node.' );                                  % C++, 1-based
+assert_throws( @() call( Ls, [ 4, 0 ] ), 'Entries in ''i_tx_node'' cannot be 0 (1-based index).' );
 
 %% Outputs: none and fewer
 quadriga_lib.get_channels_from_rays( L2, rays );
@@ -118,7 +118,7 @@ chn = quadriga_lib.get_channels_from_rays( L2, rays );
 assertTrue( isequaln( chn, ch2 ) );
 
 %% Type handling: int32 links, single times as a column, rays with single entries
-ch = quadriga_lib.get_channels_from_rays( L2, rays(1:2), int32( [ 1; 2 ] ), single( [ 0; 1; 2 ] ) );
+ch = quadriga_lib.get_channels_from_rays( L2, rays(1:2), int32( [ 1; 2 ] ), [], single( [ 0; 1; 2 ] ) );
 assertEqual( size( ch ), [ 1, 4 ] );
 assertEqual( size( ch(1).coeff, 4 ), 3 );
 rsg = rays;
@@ -129,7 +129,7 @@ assertEqual( size( ch ), [ 1, 8 ] );
 
 %% Errors
 assert_throws( @() quadriga_lib.get_channels_from_rays( L2 ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.get_channels_from_rays( L2, rays, [], [], 'taps', 'auto', false, false, 0.5, true, [], 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, false, false, true, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out3( L2, rays ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.get_channels_from_rays( 1, rays ), 'Input ''layout'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.get_channels_from_rays( L2, 5 ), 'Input ''rays'' must be a cell array of struct arrays.' );
@@ -139,8 +139,9 @@ bad{1} = rmfield( bad{1}, 'delay' );
 assert_throws( @() quadriga_lib.get_channels_from_rays( L2, bad ), 'Field ''delay'' is missing in ''rays{1}''.' );
 assert_throws( @() quadriga_lib.get_channels_from_rays( L2, rays, 0 ), 'Entries in ''i_link'' cannot be 0 (1-based index).' );
 assert_throws( @() quadriga_lib.get_channels_from_rays( L2, rays, 1 ), 'Input ''rays'' must have one entry per link of ''i_link''.' );               % C++
-assert_throws( @() quadriga_lib.get_channels_from_rays( L2, rays, [], [], 'foo' ), 'Input ''output'' must be ''taps'' or ''rays''.' );               % C++
-assert_throws( @() quadriga_lib.get_channels_from_rays( L2, rays, [], [], 'taps', 'drift' ), 'Mobility ''drift'' needs ''rays.fbs_pos''' );          % C++
+assert_throws( @() quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'foo' ), 'Input ''output'' must be ''taps'' or ''rays''.' );               % C++
+assert_throws( @() quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'drift' ), 'Mobility ''drift'' needs ''rays.fbs_pos''' );          % C++
+assert_throws( @() quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 2 ), 'Input ''overlap'' must be in [0, 1].' );                  % C++, input 8
 assert_throws( @() quadriga_lib.get_channels_from_rays( L, rays ), 'Call ''init_link_states'' first.' );                                          % C++
 L2p.pairing = [ 0; 1 ];
 assert_throws( @() quadriga_lib.get_channels_from_rays( L2p, rays ), 'Entries in ''layout.pairing'' cannot be 0 (1-based index).' );
