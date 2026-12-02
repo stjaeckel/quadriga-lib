@@ -4,15 +4,21 @@
 
 // Link-level channel models of TR 38.901 clause 7.7 (CDL and TDL): model tables and the table of a call
 
+#include "quadriga_channel.hpp"
+#include "quadriga_gbsm.hpp"
 #include "quadriga_tools.hpp"
 #include "qd_helpers_channel.hpp"
+#include "qd_helpers_gbsm.hpp"
 
+#include <cassert>
 #include <cmath>
 #include <complex>
 #include <locale>
 #include <sstream>
 #include <stdexcept>
+#include <random>
 #include <string>
+#include <vector>
 
 // ---- Model tables of TR 38.901 v19.5.0 ----
 // Each row: normalized delay, power in [dB], AOD, AOA, ZOD, ZOA in [deg]. The TDL tables 7.7.2-1 to 7.7.2-5 have the
@@ -441,4 +447,260 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
     const arma::uvec keep = arma::find(t.power > 0.0);
     t.type = t.type.elem(keep), t.delay = t.delay.elem(keep), t.power = t.power.elem(keep), t.angles = t.angles.rows(keep);
     return t;
+}
+
+std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib::arrayant<double> &tx_array,
+                                                             const quadriga_lib::arrayant<double> &rx_array,
+                                                             const qd_link_level_table &t, double center_freq,
+                                                             arma::uword n_drop, arma::sword seed, const arma::vec &times,
+                                                             const arma::vec &tx_velocity, const arma::vec &rx_velocity,
+                                                             const arma::vec &tx_orientation,
+                                                             const arma::vec &rx_orientation)
+{
+    const double d = arma::datum::pi / 180.0, pi = arma::datum::pi;
+    const arma::uword n_row = t.power.n_elem, n_snap = times.n_elem > 0 ? times.n_elem : 1;
+    assert(t.delay.n_elem == n_row && t.type.n_elem == n_row && t.angles.n_rows == n_row && t.width.n_elem == 4);
+    assert(arma::accu(t.type == 0) <= 1);
+
+    // Virtual positions of the ends: from the origin with their velocities
+    const arma::vec T = times.n_elem > 0 ? times : arma::vec{0.0};
+    arma::mat tx_pos(3, n_snap, arma::fill::zeros), rx_pos(3, n_snap, arma::fill::zeros);
+    for (arma::uword s = 0; s < n_snap; ++s)
+        for (arma::uword j = 0; j < 3 && tx_velocity.n_elem == 3; ++j)
+            tx_pos(j, s) = tx_velocity[j] * T[s];
+    for (arma::uword s = 0; s < n_snap; ++s)
+        for (arma::uword j = 0; j < 3 && rx_velocity.n_elem == 3; ++j)
+            rx_pos(j, s) = rx_velocity[j] * T[s];
+
+    // Ray offsets of Table 7.5-3 (+a_k, -a_k) and the amplitude of the cross-polar entries, sqrt(1 / kappa)
+    double o[20];
+    for (int k = 0; k < 10; ++k)
+        o[2 * k] = qd_table_7_5_3[k], o[2 * k + 1] = -qd_table_7_5_3[k];
+    const double a_x = std::sqrt(std::pow(10.0, -0.1 * t.xpr_dB)); // XPR = Inf: 0
+    arma::uword n_ray = 0;
+    for (arma::uword i = 0; i < n_row; ++i)
+        n_ray += t.type[i] == 0 ? 1 : 20;
+
+    // Per-snapshot data of all realisations: profile powers and cluster angles {AOD, EOD, AOA, EOA} in [rad]
+    arma::mat path_angles(n_row, 4);
+    path_angles.col(0) = t.angles.col(0) * d, path_angles.col(1) = t.angles.col(2) * d;
+    path_angles.col(2) = t.angles.col(1) * d, path_angles.col(3) = t.angles.col(3) * d;
+
+    // One seed per realisation: the raw outputs of one generator in order, so that realisation i does not depend on
+    // n_drop
+    std::mt19937_64 rng0 = qd_rng(seed);
+    std::vector<arma::sword> seeds(n_drop);
+    for (auto &s : seeds)
+        s = (arma::sword)(rng0() & 0x7FFFFFFFFFFFFFFFULL);
+
+    // Realisations in parallel from 4 on (measured: 0.5 ms each with 1 x 1 ports and CDL-A, 2.2 times faster with 4
+    // than serial; 6.5 ms each with 32 x 2 ports and CDL-C); each has its own generator, so the result does not
+    // depend on the number of threads
+    std::vector<quadriga_lib::channel<double>> out(n_drop);
+    qd_batch_loop(n_drop, n_drop >= 4, nullptr, [&](size_t r)
+    {
+        std::mt19937_64 rng = qd_rng(seeds[r]);
+        quadriga_lib::gbsm_rays R;
+        R.method = "38.901", R.tx_pos.zeros(3, 1), R.rx_pos.zeros(3, 1), R.center_freq = {center_freq};
+        R.delay.set_size(n_ray), R.power.set_size(n_ray, 1), R.aod.set_size(n_ray), R.eod.set_size(n_ray);
+        R.aoa.set_size(n_ray), R.eoa.set_size(n_ray), R.polmat.zeros(8, n_ray, 1), R.path_type.set_size(n_ray);
+        R.tap.set_size(n_ray);
+        arma::uword q = 0;
+        for (arma::uword i = 0; i < n_row; ++i)
+        {
+            const double aod = t.angles(i, 0), aoa = t.angles(i, 1), eod = t.angles(i, 2), eoa = t.angles(i, 3);
+            if (t.type[i] == 0) // LOS: one ray, diag(1, -1), no random phase
+            {
+                R.delay[q] = t.delay[i], R.power(q, 0) = t.power[i], R.path_type[q] = 0, R.tap[q] = (unsigned)i;
+                R.aod[q] = qd_gbsm_wrap(aod * d), R.aoa[q] = qd_gbsm_wrap(aoa * d), R.eod[q] = eod * d, R.eoa[q] = eoa * d;
+                R.polmat(0, q, 0) = 1.0, R.polmat(6, q, 0) = -1.0;
+                ++q;
+                continue;
+            }
+
+            // Random coupling (step 2): AOA keeps the order of the offsets, AOD, EOD and EOA are shuffled independently
+            int p_aod[20], p_eod[20], p_eoa[20];
+            for (int m = 0; m < 20; ++m)
+                p_aod[m] = m, p_eod[m] = m, p_eoa[m] = m;
+            qd_rng_shuffle(rng, p_aod, 20), qd_rng_shuffle(rng, p_eod, 20), qd_rng_shuffle(rng, p_eoa, 20);
+            for (int m = 0; m < 20; ++m, ++q)
+            {
+                // Step 1: offsets times the cluster widths; elevation = 90 - zenith, so a zenith offset counts negative
+                R.delay[q] = t.delay[i], R.power(q, 0) = t.power[i] / 20.0, R.path_type[q] = 2, R.tap[q] = (unsigned)i;
+                R.aod[q] = qd_gbsm_wrap((aod + t.width[0] * o[p_aod[m]]) * d);
+                R.aoa[q] = qd_gbsm_wrap((aoa + t.width[1] * o[m]) * d);
+                R.eod[q] = (eod - t.width[2] * o[p_eod[m]]) * d; // Not folded: rays may continue over the poles
+                R.eoa[q] = (eoa - t.width[3] * o[p_eoa[m]]) * d;
+
+                // Step 3: four random phases in [-pi, pi), XPR on the cross-polar entries (eq. 7.5-28)
+                const double amp[4] = {1.0, a_x, a_x, 1.0};
+                for (int e = 0; e < 4; ++e)
+                {
+                    const double ph = 2.0 * pi * qd_rng_uniform(rng) - pi;
+                    R.polmat(2 * e, q, 0) = amp[e] * std::cos(ph), R.polmat(2 * e + 1, q, 0) = amp[e] * std::sin(ph);
+                }
+            }
+        }
+
+        // Step 4: coefficients of the moving ends, rays summed per row
+        quadriga_lib::channel<double> &c = out[r];
+        c = quadriga_lib::gbsm_single_link_channel(tx_array, rx_array, R, {0.0}, "phase", "taps", 0, tx_pos, rx_pos,
+                                                   tx_orientation, rx_orientation);
+        c.par_names.clear(), c.par_data.clear(); // The validity report does not apply to a CDL model
+        c.path_gain.assign(n_snap, t.power);
+        c.path_angles.assign(n_snap, path_angles);
+    });
+    return out;
+}
+
+/*!SECTION
+Channel generators
+SECTION!*/
+
+/*!MD
+# get_channels_cdl
+Generate the channels of a CDL model of TR 38.901 with real antenna arrays
+
+- The clustered delay line (CDL) models of 3GPP TR 38.901 clause 7.7.1 for link-level simulations: fixed clusters with
+  delays, powers and angles, seen by the given Tx and Rx arrays. Each row of the model table is one path; the LOS path
+  is the first one of CDL-D and CDL-E
+- The table is scaled first: K-factor (eq. 7.7.6-1), delays to the RMS delay spread (7.7.3, LOS included), angle
+  translation and scaling (7.7.5.1), delay window, power normalisation; rows without power are removed. Then each
+  cluster gets 20 rays with a random coupling of their angles and random polarisation phases, drawn anew for each of
+  the `n_drop` realisations; the ends can move
+
+## Declaration:
+```
+std::vector<channel<double>> quadriga_lib::get_channels_cdl(
+    const arrayant<double> &tx_array,
+    const arrayant<double> &rx_array,
+    const std::string &model,
+    double center_freq = 3.5e9,
+    arma::uword n_drop = 1,
+    arma::sword seed = -1,
+    const double_list &ds_kf = {},
+    const double_list &time_grid = {},
+    const double_mat &tx_velocity = {},
+    const double_mat &rx_velocity = {},
+    const double_mat &tx_orientation = {},
+    const double_mat &rx_orientation = {},
+    const double_list &spread_deg = {},
+    const double_list &mean_deg = {},
+    const double_list &window = {},
+    bool uplink = false,
+    bool normalize = true,
+    bool keep_los = false,
+    bool scale_rays = false);
+```
+
+## Inputs:
+- **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), valid ([[arrayant]]), `n_tx` ports
+- **`rx_array`** — Rx antenna array, the UT (the arrival side), `n_rx` ports
+- **`model`** — `"CDL-A"` to `"CDL-E"`; D and E have a LOS path
+- **`center_freq`** *(optional)* — Carrier frequency in Hz, > 0; the TR models are meant for 0.5 to 100 GHz (not
+  checked) with a bandwidth of up to 2 GHz
+- **`n_drop`** *(optional)* — Number of independent realisations, >= 1
+- **`seed`** *(optional)* — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system
+  random device
+- **`ds_kf`** *(optional)* — `{ds, kf_dB}`: RMS delay spread in s, > 0, default 100 ns; K-factor in dB, the LOS power
+  over the sum of all fading powers (eq. 7.7.6-2), CDL-D and CDL-E only, default the model value (8.98 and 9.27 dB);
+  -Inf removes the LOS path (not with `normalize` = false), Inf leaves only the LOS path; NaN or missing: default
+- **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; omitted =
+  one snapshot
+- **`tx_velocity`**, **`rx_velocity`** *(optional)* — Velocity of each end in m/s, `[3, 1]`; the Doppler shift of a ray
+  is positive when the end moves along its departure (Tx) or arrival (Rx) direction; omitted = 0
+- **`tx_orientation`**, **`rx_orientation`** *(optional)* — Euler angles (bank, tilt, heading) of the arrays in rad,
+  `[3, 1]`; omitted = 0
+- **`spread_deg`** *(optional)* — Cluster angular spreads `{ASD, ASA, ESD, ESA}` in degrees, >= 0 (Annex A.5): the
+  angles are scaled around their mean to reach them; a spread the model cannot reach throws; NaN or missing: not
+  scaled
+- **`mean_deg`** *(optional)* — Cluster mean angles `{AOD, AOA, EOD, EOA}` in degrees (eq. 7.7-5); a mean without a
+  spread shifts the angles; NaN or missing: the model mean
+- **`window`** *(optional)* — Delay window `{start, end}` in s, 0 <= start <= end: rows with a scaled delay outside
+  lose their power, both limits included (our reading of the brick-wall window of 7.7.1); omitted = none
+- **`uplink`** *(optional)* — Return the uplink (Notes); all inputs still describe the downlink
+- **`normalize`** *(optional)* — true: the path powers sum to 1, LOS included; false: the table powers after the
+  K-factor, also after the window
+- **`keep_los`** *(optional)* — Keep the LOS direction while scaling the angles (eq. 7.7-6); CDL-D and CDL-E, not with
+  `mean_deg`
+- **`scale_rays`** *(optional)* — Scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the
+  angles; false: the widths of the table, as in eq. 7.7-5
+
+## Returns:
+- One [[channel]] per realisation, `[n_drop]`, named `"CDL-A_0"`, `"CDL-A_1"`, …:
+  - `coeff` and `delay` per snapshot `[n_rx, n_tx, n_path]` (uplink `[n_tx, n_rx, n_path]`, with `n_tx` and `n_rx`
+    still the ports of `tx_array` and `rx_array`); the TR has one delay per cluster, here the delay of a path is the
+    mean over its rays for each port pair and includes the travel time across the arrays, so it can be slightly
+    negative
+  - `path_gain` `[n_path]`: the path powers of the scaled table; `path_angles` `[n_path, 4]`: its cluster angles in
+    rad, in the channel order `{AOD, EOD, AOA, EOA}`; elevations are not folded and can exceed ±90 degrees
+  - `tx_pos`, `rx_pos` `[3, n_snap]`: virtual positions that start at the origin and move with the velocities; the
+    orientations `[3, n_snap]` and `center_freq`
+
+## Example:
+```
+const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 4}, {}, {3, 1});
+const auto ut = quadriga_lib::generate_antenna<double>("xpol");
+// CDL-C, 300 ns, 100 realisations over 10 ms, UT at 10 m/s
+auto chan = quadriga_lib::get_channels_cdl(bs, ut, "CDL-C", 3.5e9, 100, 1, {300e-9}, {10e-3, 1e-3}, {}, {10.0, 0.0, 0.0});
+// CDL-D with K = 12 dB and an ASD of 5 degrees, LOS direction kept
+auto c2 = quadriga_lib::get_channels_cdl(bs, ut, "CDL-D", 3.5e9, 1, 1, {100e-9, 12.0}, {}, {}, {}, {}, {}, {5.0}, {}, {},
+                                         false, true, true);
+```
+
+## Notes:
+- **Rays** (7.7.1 steps 1 to 4): a fading row has 20 rays of equal power at the offsets of Table 7.5-3 times the
+  cluster widths, without sub-clusters. The LOS path is one ray without a random phase, so it is the same in all
+  realisations. Rays continue over the poles: an elevation beyond 90 degrees is the same direction on the other side
+- **K-factor**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last CDL-D delay is 416 µs.
+  [[calc_rician_k_factor]] counts all power at the LOS delay as LOS, also the fading row at delay 0 of CDL-D and CDL-E,
+  and needs the distance of the ends, which the virtual positions do not have
+- **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift), with the ends
+  swapped in all members. Keep the BS as `tx_array` and set `uplink`; swapping the arrays instead also swaps the angles
+  of the model, which is not the reciprocal channel
+
+## See also:
+- [[channel]] (the returned objects)
+- [[freq_response]] (frequency response of the channels at given subcarriers)
+- [[get_channels_tr38901]] (channels of the TR 38.901 scenarios with a network layout)
+- [[channel_reverse]] (the uplink)
+MD!*/
+
+std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_cdl(const arrayant<double> &tx_array, const arrayant<double> &rx_array,
+                                                                         const std::string &model, double center_freq, arma::uword n_drop,
+                                                                         arma::sword seed, const double_list &ds_kf, const double_list &time_grid,
+                                                                         const double_mat &tx_velocity, const double_mat &rx_velocity,
+                                                                         const double_mat &tx_orientation, const double_mat &rx_orientation,
+                                                                         const double_list &spread_deg, const double_list &mean_deg,
+                                                                         const double_list &window, bool uplink, bool normalize, bool keep_los,
+                                                                         bool scale_rays)
+{
+    qd_arrayant_check_tx_rx(tx_array, rx_array);
+    if (!std::isfinite(center_freq) || center_freq <= 0.0)
+        throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");
+    if (n_drop == 0)
+        throw std::invalid_argument("Input 'n_drop' must be at least 1.");
+    if (seed < -1)
+        throw std::invalid_argument("Input 'seed' must be >= 0, or -1 for the system random device.");
+    const arma::vec times = qd_time_grid(time_grid.vec());
+    auto xyz = [](const double_mat &x, const char *name) // Empty or 3 finite values
+    {
+        const arma::mat m = x.view<double>();
+        if (m.n_elem != 0 && (m.n_elem != 3 || (m.n_rows != 1 && m.n_cols != 1) || !m.is_finite()))
+            throw std::invalid_argument("Input '" + std::string(name) + "' must be empty or hold 3 finite values, [3, 1] or [1, 3].");
+        return m.n_elem == 0 ? arma::vec() : arma::vec(m.memptr(), 3);
+    };
+    const arma::vec tx_v = xyz(tx_velocity, "tx_velocity"), rx_v = xyz(rx_velocity, "rx_velocity");
+    const arma::vec tx_o = xyz(tx_orientation, "tx_orientation"), rx_o = xyz(rx_orientation, "rx_orientation");
+
+    const qd_link_level_table t = qd_link_level_get_table(model, false, ds_kf.vec(), {}, {}, {}, spread_deg.vec(), mean_deg.vec(),
+                                                          window.vec(), normalize, keep_los, scale_rays);
+    std::vector<channel<double>> out = qd_link_level_cdl(tx_array, rx_array, t, center_freq, n_drop, seed, times, tx_v, rx_v, tx_o, rx_o);
+    for (arma::uword i = 0; i < n_drop; ++i)
+    {
+        if (uplink)
+            channel_reverse(out[i]);
+        out[i].name = model + "_" + std::to_string(i); // After the reversal, which swaps the two parts of a name
+    }
+    return out;
 }

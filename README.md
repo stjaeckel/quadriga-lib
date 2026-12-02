@@ -18,6 +18,7 @@ Quadriga-Lib generates channel impulse responses for system-level studies of mob
 ## Features
 
 - **Stochastic channel model (GBSM)**: large-scale and small-scale fading parameters, path loss, LOS probability, O2I loss, and scenario parameters for 3GPP TR 38.901 (configuration files in `data/config/`, installed to `share/quadriga-lib/config/`)
+- **Link-level channel models**: the CDL models of 3GPP TR 38.901 with real antenna arrays, delay and angle scaling, K-factor, delay window and moving ends
 - **IEEE 802.11 (Wi-Fi) indoor channel models**: TGn channel types A to F with the TGac, TGax and TGah extensions (MU-MIMO, floor penetration loss, time-evolving channels)
 - **Spatially consistent random fields**: sum-of-sinusoids generators for correlated random variables
 - **Antenna arrays**: predefined models (isotropic, dipole, ULA, 3GPP panels with several beams, reflecting surfaces), pattern interpolation, rotation, port weights, directivity and beamwidth, QDANT file format

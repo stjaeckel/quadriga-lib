@@ -13,6 +13,7 @@ interp = ["interp_2D"]
 version = ["quadriga_lib_version", "quadriga_lib_has_AVX2", "quadriga_lib_has_CUDA"]
 
 [python_names]
+"channel.cdl" = "get_channels_cdl"
 "channel.ieee_indoor" = "get_channels_ieee_indoor"
 "channel.tr38901" = "get_channels_tr38901"
 "channel.irs" = "get_channels_irs"

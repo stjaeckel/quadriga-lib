@@ -473,6 +473,23 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
                                            const std::vector<const quadriga_lib::channel<double> *> *order_stats,
                                            const arma::uvec &trail0, const arma::uvec &order_trail0, const arma::uvec &n_overlap, bool taps);
 
+// Snapshot times in [s] of the input 'time_grid' = {T, dt} of the channel generators (get_channels_tr38901,
+// get_channels_cdl): 0, dt, 2 dt, ... up to T, dt = 1 ms if omitted; empty or T = 0 gives no times (one snapshot).
+// T / dt is rounded up by 1e-12 relative, since e.g. 0.3 / 0.1 is 2.9999999999999996. Throws std::invalid_argument
+static inline arma::vec qd_time_grid(const arma::vec &time_grid)
+{
+    if (time_grid.n_elem > 2)
+        throw std::invalid_argument("Input 'time_grid' must have at most 2 entries: [observation_time, update_interval].");
+    const double t_obs = time_grid.n_elem > 0 ? time_grid[0] : 0.0, t_upd = time_grid.n_elem > 1 ? time_grid[1] : 1.0e-3;
+    if (!std::isfinite(t_obs) || t_obs < 0.0 || !std::isfinite(t_upd) || t_upd <= 0.0)
+        throw std::invalid_argument("Input 'time_grid' must hold a finite observation time >= 0 and a finite update interval > 0.");
+    if (t_obs / t_upd >= 4294967295.0)
+        throw std::invalid_argument("Input 'time_grid' must give observation_time / update_interval below 2^32 - 1.");
+    if (t_obs == 0.0)
+        return arma::vec();
+    return arma::regspace(0.0, std::floor(t_obs / t_upd * (1.0 + 1e-12))) * t_upd;
+}
+
 // Table of a link-level channel model of TR 38.901 clause 7.7 (CDL or TDL) for one call, see qd_link_level_get_table;
 // one row per path, rows with zero power removed. The angle order {AOD, AOA, EOD, EOA} is that of the TR tables, not
 // that of channel::path_angles ({AOD, EOD, AOA, EOA}).
@@ -499,5 +516,24 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
                                             const arma::vec &beam_dir_deg, const arma::vec &spread_deg,
                                             const arma::vec &mean_deg, const arma::vec &window, bool normalize,
                                             bool keep_los, bool scale_rays);
+
+// CDL channels of a table (TR 38.901 clause 7.7.1, steps 1 to 4), downlink, one per realisation; the caller sets the
+// names and the uplink; defined in link_level_channels.cpp
+// - Fading rows (type 2): 20 rays of equal power with the offsets of Table 7.5-3 times the widths, random coupling
+//   (AOD, EOD and EOA shuffled independently, AOA fixed), four random phases in [-pi, pi) and the XPR; LOS rows
+//   (type 0, at most one): one ray with the polarisation matrix diag(1, -1) and no random phase
+// - Realisation i draws from qd_rng(s_i), with s_i the i-th raw output of qd_rng(seed), sign bit cleared
+// - times: snapshot times in [s], [n_snap], empty = one snapshot at 0; velocities in [m/s] and orientations in [rad],
+//   [3] or empty (0); the ends start at the origin and move with their velocities
+// - Output per realisation: coeff and delay [n_rx, n_tx, n_row] (rows in table order), path_gain = t.power and
+//   path_angles {AOD, EOD, AOA, EOA} in [rad] per snapshot, positions [3, n_snap], no par entries
+// - Trusts its inputs (assertions only)
+std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib::arrayant<double> &tx_array,
+                                                             const quadriga_lib::arrayant<double> &rx_array,
+                                                             const qd_link_level_table &t, double center_freq,
+                                                             arma::uword n_drop, arma::sword seed, const arma::vec &times,
+                                                             const arma::vec &tx_velocity, const arma::vec &rx_velocity,
+                                                             const arma::vec &tx_orientation,
+                                                             const arma::vec &rx_orientation);
 
 #endif

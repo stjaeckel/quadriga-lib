@@ -130,6 +130,7 @@ given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after thei
 - [[channel.irs]]: paths over an intelligent reflecting surface (IRS), from two path sets that meet at the IRS array
 - [[channel.ieee_indoor]]: complete channels of the IEEE TGn, TGac, TGah and TGax indoor models
 - [[channel.tr38901]]: complete channels of a 3GPP TR 38.901 scenario (UMa, UMi, RMa, SMa, InH, InF) in one call
+- [[channel.cdl]]: channels of the CDL models of 3GPP TR 38.901 for link-level simulations, with real antenna arrays
 
 The paths come from a ray tracer (e.g. [[qrt_file_read]]), from the geometry-based stochastic model, or from the user.
 For complete channels of a network layout, see [[get_channels_layout]].<br><br>
@@ -922,6 +923,7 @@ chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, cent
 ## See also:
 - [[channel.planar]] (computes the coefficients)
 - [[hdf5_write_channel]] (store the channels)
+- [[channel.cdl]] (the CDL link-level models of 3GPP TR 38.901)
 - <a target="_blank" rel="noopener noreferrer" href="https://mentor.ieee.org/802.11/dcn/03/11-03-0940-04-000n-tgn-channel-models.doc">IEEE 802.11-03/940r4 - TGn Channel Models</a>
 - <a target="_blank" rel="noopener noreferrer" href="https://mentor.ieee.org/802.11/dcn/09/11-09-0308-12-00ac-tgac-channel-model-addendum-document.doc">IEEE 802.11-09/0308r12 - TGac Channel Model Addendum</a>
 - <a target="_blank" rel="noopener noreferrer" href="https://mentor.ieee.org/802.11/dcn/11/11-11-0968-04-00ah-channel-model-text.docx">IEEE 802.11-11/0968r4 - TGah Channel Model</a>
@@ -1109,6 +1111,7 @@ H = qd.channel.freq_response( chan[0]["coeff"], chan[0]["delay"], np.linspace(0,
 - [[generate_layout]] (the scenario layouts and their inputs in full)
 - [[get_channels_layout]] (channels of any layout)
 - [[channel.ieee_indoor]] (the IEEE indoor models)
+- [[channel.cdl]] (the CDL link-level models)
 MD!*/
 py::tuple get_channels_tr38901(const py::handle &bs_array,
                                const py::handle &ut_array,

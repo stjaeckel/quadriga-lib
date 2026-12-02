@@ -24,6 +24,11 @@
 #include <unordered_map>
 #include <vector>
 
+// Magnitudes a_k of the ray offsets of TR 38.901 Table 7.5-3 (TR ray 2k - 1: +a_k, ray 2k: -a_k), per unit rms
+// cluster spread
+static const double qd_table_7_5_3[10] = {0.0447, 0.1413, 0.2492, 0.3715, 0.5129,
+                                          0.6797, 0.8844, 1.1481, 1.5195, 2.1551};
+
 // Positions as [3, n] on the memory of 'pos', without a copy: [1, 3] (one item) becomes [3, 1], a matrix without
 // elements [3, 0] (no items); any other size is kept and left to qd_gbsm_check_links
 static inline arma::mat qd_gbsm_cols(const arma::mat &pos)

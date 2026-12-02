@@ -57,6 +57,7 @@ lang: en-US
 | [qrt_file_parse](#qrt_file_parse) | Channel data and processing | Read metadata from a QRT file |
 | [qrt_file_read](#qrt_file_read) | Channel data and processing | Read the paths of CIRs from a QRT file |
 | [quantize_delays](#quantize_delays) | Channel data and processing | Map the path delays to a tap grid by two-tap interpolation |
+| [channel.cdl](#channel.cdl) | Channel generators | Generate the channels of a CDL model of TR 38.901 with real antenna arrays |
 | [channel.ieee_indoor](#channel.ieee_indoor) | Channel generators | Generate indoor MIMO channels of the IEEE TGn, TGac, TGah and TGax models |
 | [channel.irs](#channel.irs) | Channel generators | Calculate MIMO channel coefficients and delays for paths over an intelligent reflecting surface |
 | [channel.multifreq](#channel.multifreq) | Channel generators | Calculate MIMO channel coefficients and delays for spherical wave propagation at several frequencies |
@@ -1379,7 +1380,7 @@ chan_out = quadriga_lib.channel.reverse( chan, *, stack, strict )
 - The unstructured data `par` of [hdf5_read_channel](#hdf5_read_channel) is not part of the dict and is not swapped
 
 ### See also:
-- [channel.tr38901](#channel.tr38901) and [channel.ieee_indoor](#channel.ieee_indoor) (`uplink` reverses the generated channels)
+- [channel.tr38901](#channel.tr38901), [channel.ieee_indoor](#channel.ieee_indoor) and [channel.cdl](#channel.cdl) (`uplink` reverses the generated channels)
 - [qrt_file_read](#qrt_file_read) (`uplink` reverses the paths while reading)
 
 ---
@@ -2082,6 +2083,7 @@ given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after thei
 - [channel.irs](#channel.irs): paths over an intelligent reflecting surface (IRS), from two path sets that meet at the IRS array
 - [channel.ieee_indoor](#channel.ieee_indoor): complete channels of the IEEE TGn, TGac, TGah and TGax indoor models
 - [channel.tr38901](#channel.tr38901): complete channels of a 3GPP TR 38.901 scenario (UMa, UMi, RMa, SMa, InH, InF) in one call
+- [channel.cdl](#channel.cdl): channels of the CDL models of 3GPP TR 38.901 for link-level simulations, with real antenna arrays
 
 The paths come from a ray tracer (e.g. [qrt_file_read](#qrt_file_read)), from the geometry-based stochastic model, or from the user.
 For complete channels of a network layout, see [get_channels_layout](#get_channels_layout).
@@ -2100,6 +2102,109 @@ dicts ([generate_antenna](#generate_antenna)); the coefficients are returned as 
   relative to the LOS path
 - **Vector form**: [channel.planar](#channel.planar) and [channel.spherical](#channel.spherical) take the path inputs of several snapshots as lists of
   arrays, one per snapshot, and return lists
+
+---
+<a id="channel.cdl"></a>
+## channel.cdl
+Generate the channels of a CDL model of TR 38.901 with real antenna arrays
+
+Also in: [C++](quadriga_lib_api_cpp.md#get_channels_cdl) · [MATLAB](quadriga_lib_api_mex.md#get_channels_cdl)
+
+- The clustered delay line (CDL) models of 3GPP TR 38.901 clause 7.7.1 for link-level simulations: fixed clusters with
+  delays, powers and angles, seen by the given Tx and Rx arrays. Each row of the model table is one path; the LOS path
+  is the first one of CDL-D and CDL-E
+- The table is scaled first: K-factor (eq. 7.7.6-1), delays to the RMS delay spread (7.7.3, LOS included), angle
+  translation and scaling (7.7.5.1), delay window, power normalisation; rows without power are removed. Then each
+  cluster gets 20 rays with a random coupling of their angles and random polarisation phases, drawn anew for each of
+  the `n_drop` realisations; the ends can move
+
+### Usage:
+```python
+chan = quadriga_lib.channel.cdl( tx_array, rx_array, model, center_freq, *, n_drop, seed, ds_kf, time_grid, \
+    tx_velocity, rx_velocity, tx_orientation, rx_orientation, spread_deg, mean_deg, window, uplink, normalize, \
+    keep_los, scale_rays, stack, strict )
+```
+
+### Inputs:
+- **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), arrayant dict, keys in
+  [generate_antenna](#generate_antenna), `n_tx` ports
+- **`rx_array`** — Rx antenna array, the UT (the arrival side), arrayant dict, `n_rx` ports
+- **`model`** — `"CDL-A"` to `"CDL-E"`; D and E have a LOS path
+- **`center_freq`** — Carrier frequency in Hz, > 0; the TR models are meant for 0.5 to 100 GHz (not checked) with a
+  bandwidth of up to 2 GHz; default: 3.5e9
+- **`n_drop`** — Number of independent realisations, >= 1; default: 1
+- **`seed`** — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system random device;
+  default: -1
+- **`ds_kf`** — `[ds, kf_dB]` or `ds`: RMS delay spread in s, > 0, default 100 ns; K-factor in dB, the LOS power over
+  the sum of all fading powers (eq. 7.7.6-2), CDL-D and CDL-E only, default the model value (8.98 and 9.27 dB); -inf
+  removes the LOS path (not with `normalize=False`), inf leaves only the LOS path; nan or missing: default; default:
+  None
+- **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; `None` = one snapshot;
+  default: None
+- **`tx_velocity`**, **`rx_velocity`** — Velocity of each end in m/s, 3 values; the Doppler shift of a ray is positive
+  when the end moves along its departure (Tx) or arrival (Rx) direction; default: None (0)
+- **`tx_orientation`**, **`rx_orientation`** — Euler angles (bank, tilt, heading) of the arrays in rad, 3 values;
+  default: None (0)
+- **`spread_deg`** — Cluster angular spreads `[ASD, ASA, ESD, ESA]` in degrees, >= 0 (Annex A.5): the angles are
+  scaled around their mean to reach them; a spread the model cannot reach raises; nan or missing: not scaled;
+  default: None
+- **`mean_deg`** — Cluster mean angles `[AOD, AOA, EOD, EOA]` in degrees (eq. 7.7-5); a mean without a spread shifts
+  the angles; nan or missing: the model mean; default: None
+- **`window`** — Delay window `[start, end]` in s, 0 <= start <= end: rows with a scaled delay outside lose their power,
+  both limits included (our reading of the brick-wall window of 7.7.1); default: None (none)
+- **`uplink`** — Return the uplink (Notes); all inputs still describe the downlink; default: `False`
+- **`normalize`** — `True`: the path powers sum to 1, LOS included; `False`: the table powers after the K-factor, also
+  after the window; default: `True`
+- **`keep_los`** — Keep the LOS direction while scaling the angles (eq. 7.7-6); CDL-D and CDL-E, not with
+  `mean_deg`; default: `False`
+- **`scale_rays`** — Scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the angles;
+  `False`: the widths of the table, as in eq. 7.7-5; default: `False`
+- **`stack`** — Snapshot layout of the channels as in [hdf5_read_channel](#hdf5_read_channel); default: `False`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
+
+### Output:
+- **`chan`** — One channel dict per realisation, a list of `n_drop`, keys in [hdf5_read_channel](#hdf5_read_channel), named `"CDL-A_0"`,
+  `"CDL-A_1"`, …:
+  - `coeff` and `delay` lists of `n_snap` arrays `(n_rx, n_tx, n_path)` (one array with `stack`; uplink
+    `(n_tx, n_rx, n_path)`, with `n_tx` and `n_rx` still the ports of `tx_array` and `rx_array`); the TR has one
+    delay per cluster, here the delay of a path is the mean over its rays for each port pair and includes the travel
+    time across the arrays, so it can be slightly negative
+  - `path_gain` `(n_path,)` per snapshot: the path powers of the scaled table; `path_angles` `(n_path, 4)` per
+    snapshot: its cluster angles in rad, in the channel order `[AOD, EOD, AOA, EOA]`; elevations are not folded and
+    can exceed ±90 degrees
+  - `tx_pos`, `rx_pos` `(3, n_snap)`: virtual positions that start at the origin and move with the velocities; the
+    orientations `(3, n_snap)` and `center_freq`
+
+### Example:
+```python
+import quadriga_lib as qd
+bs = qd.arrayant.generate_antenna( "3gpp", 10.0, center_freq=3.5e9, panel=[4, 4], pol=[3, 1] )
+ut = qd.arrayant.generate_antenna( "xpol" )
+# CDL-C, 300 ns, 100 realisations over 10 ms, UT at 10 m/s
+chan = qd.channel.cdl( bs, ut, "CDL-C", 3.5e9, n_drop=100, seed=1, ds_kf=300e-9, time_grid=[10e-3, 1e-3],
+                       rx_velocity=[10, 0, 0] )
+# CDL-D with K = 12 dB and an ASD of 5 degrees, LOS direction kept
+chan = qd.channel.cdl( bs, ut, "CDL-D", 3.5e9, ds_kf=[100e-9, 12], spread_deg=[5], keep_los=True )
+angles = chan[0]["path_angles"][0]                     # (n_path, 4), [AOD, EOD, AOA, EOA] in rad
+```
+
+### Notes:
+- **Rays** (7.7.1 steps 1 to 4): a fading row has 20 rays of equal power at the offsets of Table 7.5-3 times the
+  cluster widths, without sub-clusters. The LOS path is one ray without a random phase, so it is the same in all
+  realisations. Rays continue over the poles: an elevation beyond 90 degrees is the same direction on the other side
+- **K-factor**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last CDL-D delay is 416 µs.
+  [calc_rician_k_factor](#calc_rician_k_factor) counts all power at the LOS delay as LOS, also the fading row at delay 0 of CDL-D and CDL-E,
+  and needs the distance of the ends, which the virtual positions do not have
+- **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift), with the ends
+  swapped in all members. Keep the BS as `tx_array` and set `uplink`; swapping the arrays instead also swaps the angles
+  of the model, which is not the reciprocal channel
+
+### See also:
+- [hdf5_read_channel](#hdf5_read_channel) (the keys of the channels)
+- [freq_response](#freq_response) (frequency response of the channels at given subcarriers)
+- [channel.tr38901](#channel.tr38901) (channels of the TR 38.901 scenarios with a network layout)
+- [channel.reverse](#channel.reverse) (the uplink)
 
 ---
 <a id="channel.ieee_indoor"></a>
@@ -2201,6 +2306,7 @@ chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, cent
 ### See also:
 - [channel.planar](#channel.planar) (computes the coefficients)
 - [hdf5_write_channel](#hdf5_write_channel) (store the channels)
+- [channel.cdl](#channel.cdl) (the CDL link-level models of 3GPP TR 38.901)
 - [IEEE 802.11-03/940r4 - TGn Channel Models](https://mentor.ieee.org/802.11/dcn/03/11-03-0940-04-000n-tgn-channel-models.doc)
 - [IEEE 802.11-09/0308r12 - TGac Channel Model Addendum](https://mentor.ieee.org/802.11/dcn/09/11-09-0308-12-00ac-tgac-channel-model-addendum-document.doc)
 - [IEEE 802.11-11/0968r4 - TGah Channel Model](https://mentor.ieee.org/802.11/dcn/11/11-11-0968-04-00ah-channel-model-text.docx)
@@ -2677,6 +2783,7 @@ H = qd.channel.freq_response( chan[0]["coeff"], chan[0]["delay"], np.linspace(0,
 - [generate_layout](#generate_layout) (the scenario layouts and their inputs in full)
 - [get_channels_layout](#get_channels_layout) (channels of any layout)
 - [channel.ieee_indoor](#channel.ieee_indoor) (the IEEE indoor models)
+- [channel.cdl](#channel.cdl) (the CDL link-level models)
 
 ---
 

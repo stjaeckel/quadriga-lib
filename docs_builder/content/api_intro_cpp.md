@@ -52,6 +52,12 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 
 - `tap_spacing`: spacing of the delay taps in seconds; scalar.
 
+**Link-level channel models (TR 38.901 clause 7.7)**
+
+- Model table: the fixed clusters of a CDL model with their delays, powers and angles; a call scales it and returns one path per row, the LOS path first where the model has one.
+- Angle tuples (`spread_deg`, `mean_deg`): the order {AOD, AOA, EOD, EOA} of the TR tables, in degrees, elevation = 90° − zenith angle; `channel::path_angles` uses {AOD, EOD, AOA, EOA} in rad. NaN or a missing trailing entry: not given.
+- `ds_kf`: the scalar parameters {ds, kf_dB}, the RMS delay spread in s and the K-factor in dB (LOS power over the sum of all fading powers), without a unit suffix in the name, like the antenna tuples. NaN or a missing entry selects the model default.
+
 **Positions and orientations**
 
 - `tx_pos`, `rx_pos`, `irs_pos`, `orig_pos`: positions in GCS in meters; `tx_orientation`, `rx_orientation`, `irs_orientation`, `orig_orientation`: Euler angles (bank, tilt, heading) in rad. C++: `double_mat` inputs and `arma::Mat` outputs, `[3, 1]` for one item (inputs also take `[1, 3]`), `[3, n]` for many (e.g. one per snapshot); MATLAB / Octave and Python: a 3-element vector for one item. Exceptions with one row per item, `[n, 3]`: the ray-tracing state, meshes, point clouds, QRT CIR and origin position lists (`qrt_file_init`, `qrt_file_parse`), and sum-of-sinusoids positions.

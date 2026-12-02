@@ -14,6 +14,7 @@ namespace py = pybind11;
 #include "qpy_channel_reverse.cpp"
 #include "qpy_hdf5.cpp"
 #include "qpy_get_channels.cpp"
+#include "qpy_link_level.cpp"
 #include "qpy_qrt_file.cpp"
 #include "qpy_quantize_delays.cpp"
 
@@ -171,6 +172,30 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("oxygen") = false,
           py::arg("o2i_low") = NAN,
           py::arg("config_dirs") = py::none(),
+          py::arg("stack") = false,
+          py::arg("strict") = py::none());
+
+    m.def("cdl", &get_channels_cdl,
+          py::arg("tx_array"),
+          py::arg("rx_array"),
+          py::arg("model"),
+          py::arg("center_freq") = 3.5e9,
+          py::kw_only(),
+          py::arg("n_drop") = 1,
+          py::arg("seed") = -1,
+          py::arg("ds_kf") = py::none(),
+          py::arg("time_grid") = py::none(),
+          py::arg("tx_velocity") = py::none(),
+          py::arg("rx_velocity") = py::none(),
+          py::arg("tx_orientation") = py::none(),
+          py::arg("rx_orientation") = py::none(),
+          py::arg("spread_deg") = py::none(),
+          py::arg("mean_deg") = py::none(),
+          py::arg("window") = py::none(),
+          py::arg("uplink") = false,
+          py::arg("normalize") = true,
+          py::arg("keep_los") = false,
+          py::arg("scale_rays") = false,
           py::arg("stack") = false,
           py::arg("strict") = py::none());
 

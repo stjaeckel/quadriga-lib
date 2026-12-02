@@ -140,6 +140,7 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, []
 - [[generate_layout]] (the scenario layouts and their inputs in full)
 - [[get_channels_layout]] (channels of any layout)
 - [[get_channels_ieee_indoor]] (the IEEE indoor models)
+- [[get_channels_cdl]] (the CDL link-level models)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

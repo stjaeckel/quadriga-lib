@@ -16,11 +16,6 @@
 #include <utility>
 #include <vector>
 
-// Magnitudes a_k of the ray offsets of TR 38.901 Table 7.5-3 (TR ray 2k - 1: +a_k, ray 2k: -a_k), per unit rms
-// cluster spread
-static const double qd_table_7_5_3[10] = {0.0447, 0.1413, 0.2492, 0.3715, 0.5129,
-                                          0.6797, 0.8844, 1.1481, 1.5195, 2.1551};
-
 // Ray offsets alpha_m of M rays per unit cluster spread, ascending
 // - M = 20: the 20 values of Table 7.5-3
 // - M < 20: the first M values o of the reordered table of QuaDRiGa-NG, alpha = (o - mean(o)) / rms(o - mean(o));

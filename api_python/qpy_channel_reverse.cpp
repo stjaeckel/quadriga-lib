@@ -45,7 +45,7 @@ chan_out = quadriga_lib.channel.reverse( chan, *, stack, strict )
 - The unstructured data `par` of [[hdf5_read_channel]] is not part of the dict and is not swapped
 
 ## See also:
-- [[channel.tr38901]] and [[channel.ieee_indoor]] (`uplink` reverses the generated channels)
+- [[channel.tr38901]], [[channel.ieee_indoor]] and [[channel.cdl]] (`uplink` reverses the generated channels)
 - [[qrt_file_read]] (`uplink` reverses the paths while reading)
 MD!*/
 py::object channel_reverse(const py::handle &chan, py::handle stack, const py::handle &strict)

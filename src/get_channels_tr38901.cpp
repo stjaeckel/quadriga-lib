@@ -3,6 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "quadriga_layout.hpp"
+#include "qd_helpers_channel.hpp"
 
 #include <cmath>
 #include <stdexcept>
@@ -167,6 +168,7 @@ auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}
 - [[generate_layout]] (the scenario layouts and their inputs in full)
 - [[get_channels_layout]] (channels of any layout)
 - [[get_channels_ieee_indoor]] (the IEEE indoor models)
+- [[get_channels_cdl]] (the CDL link-level models)
 MD!*/
 
 std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
@@ -197,13 +199,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
                                         "), but holds " + std::to_string(a->size()) + ".");
     if (n_ut == 0)
         throw std::invalid_argument("Input 'n_ut' must be at least 1.");
-    if (time_grid.n_elem > 2)
-        throw std::invalid_argument("Input 'time_grid' must have at most 2 entries: [observation_time, update_interval].");
-    const double t_obs = time_grid.n_elem > 0 ? time_grid[0] : 0.0, t_upd = time_grid.n_elem > 1 ? time_grid[1] : 1.0e-3;
-    if (!std::isfinite(t_obs) || t_obs < 0.0 || !std::isfinite(t_upd) || t_upd <= 0.0)
-        throw std::invalid_argument("Input 'time_grid' must hold a finite observation time >= 0 and a finite update interval > 0.");
-    if (t_obs / t_upd >= 4294967295.0)
-        throw std::invalid_argument("Input 'time_grid' must give observation_time / update_interval below 2^32 - 1.");
+    const arma::vec times = qd_time_grid(time_grid);
     if (los != "auto" && los != "los" && los != "nlos")
         throw std::invalid_argument("Input 'los' must be 'auto', 'los' or 'nlos'.");
     if (output != "taps" && output != "rays")
@@ -267,9 +263,6 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         rays = generate_rays(L, sel);
     }
 
-    arma::vec times;
-    if (t_obs > 0.0)
-        times = arma::regspace(0.0, std::floor(t_obs / t_upd * (1.0 + 1e-12))) * t_upd; // 0.3 / 0.1 is 2.9999999999999996
     std::vector<channel<double>> out = get_channels_from_rays(L, rays, sel, links == "serving" ? node : arma::uvec(), times, output, "auto", 0.5, oxygen,
                                                               false, link_gain, index);
     if (uplink)

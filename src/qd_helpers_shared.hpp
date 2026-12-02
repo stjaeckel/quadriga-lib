@@ -367,6 +367,18 @@ static inline double qd_rng_normal(std::mt19937_64 &rng)
     return std::sqrt(-2.0 * std::log(u1)) * std::cos(6.283185307179586 * u2);
 }
 
+// Shuffles x[0 .. n-1] in place (Fisher-Yates, from the last element down), one uniform draw per element after the
+// first
+template <typename T>
+static inline void qd_rng_shuffle(std::mt19937_64 &rng, T *x, size_t n)
+{
+    for (size_t i = n; i > 1; --i)
+    {
+        const size_t j = std::min((size_t)(qd_rng_uniform(rng) * (double)i), i - 1); // 0 ... i-1
+        std::swap(x[i - 1], x[j]);
+    }
+}
+
 // Linear interpolation of a table y(x) at x0 (e.g. an ACF table y = acf at the distances x = dist), the last value
 // is used beyond the last sample point and the first value below the first sample point; 'x' must increase strictly
 static inline double qd_interp_linear(const double *y, const double *x, size_t n, double x0)

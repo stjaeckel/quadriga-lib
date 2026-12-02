@@ -38,7 +38,7 @@ The inventory is useful only while it matches the code, so a change that adds, r
 
 The large-scale model, the cluster and ray steps of clause 7.5, path loss, LOS probability and O2I loss, and most of the clause 7.6 components that act on a single link are implemented. The layout pipeline (`generate_layout`, `init_link_states`, `generate_rays`, `get_channels_from_rays`) runs the whole chain for the TR scenarios. The scenario files hold the v19.5.0 table values: no number in Tables 7.5-6 and 7.5-7 to 7.5-12 differs from the TR, and the path-loss, correlation-distance, absolute-TOA, cluster-count and polarisation-variability values match as well.
 
-Not implemented: the link-level CDL and TDL models (7.7, only building blocks), blockage models A and B (7.6.4), mobility procedures A and B (7.6.3.2), the NLOS part of the near-field model (7.6.13), spatial non-stationarity at the TRP (7.6.14.1; the UT grips of 7.6.14.2 are implemented), the 7.6.2.2 large-bandwidth ray model for the TR methods, mobile scatterers (7.6.10), the ISAC model (7.9), and the stochastic part of the map-based hybrid model (clause 8 steps 4–12). The deterministic part of clause 8 is covered by the library's ray tracer. A study compares the library with the 3GPP calibrations (3.8). Against R1-2506406, all 82 compared medians (large scale, configurations 1, 2 and 3B) are in the range of the sources and 76 are within the tolerance of the study; the six others are in configuration 3B. Older campaigns differ more, in part because the TR changed, and some differences remain unexplained. Sample directions of the handheld UT patterns (Table 7.8-2A, metric 5) are tested separately; no automatic test compares channel results with the calibration curves.
+Not implemented: the link-level TDL models (7.7.2, 7.7.5.2; the CDL models of 7.7.1 are implemented), blockage models A and B (7.6.4), mobility procedures A and B (7.6.3.2), the NLOS part of the near-field model (7.6.13), spatial non-stationarity at the TRP (7.6.14.1; the UT grips of 7.6.14.2 are implemented), the 7.6.2.2 large-bandwidth ray model for the TR methods, mobile scatterers (7.6.10), the ISAC model (7.9), and the stochastic part of the map-based hybrid model (clause 8 steps 4–12). The deterministic part of clause 8 is covered by the library's ray tracer. A study compares the library with the 3GPP calibrations (3.8). Against R1-2506406, all 82 compared medians (large scale, configurations 1, 2 and 3B) are in the range of the sources and 76 are within the tolerance of the study; the six others are in configuration 3B. Older campaigns differ more, in part because the TR changed, and some differences remain unexplained. Sample directions of the handheld UT patterns (Table 7.8-2A, metric 5) are tested separately; no automatic test compares channel results with the calibration curves.
 
 Main drifts in implemented features (details in the rows):
 
@@ -59,11 +59,11 @@ Rows per clause (a "Yes" row may still carry a drift; see the comments):
 | 7.4 Path loss, LOS probability, penetration (3.4) | 20 | 17 | 3 | 0 | 0 |
 | 7.5 Fast fading model incl. parameter tables (3.5) | 46 | 44 | 1 | 1 | 0 |
 | 7.6 Additional modelling components (3.6) | 36 | 19 | 3 | 13 | 1 |
-| 7.7 Link-level models (3.7) | 16 | 1 | 8 | 7 | 0 |
+| 7.7 Link-level models (3.7) | 16 | 8 | 5 | 3 | 0 |
 | 7.8 Calibration (3.8) | 14 | 5 | 8 | 1 | 0 |
 | 7.9 ISAC (3.9) | 23 | 0 | 8 | 15 | 0 |
 | 8 Map-based hybrid model (4) | 23 | 9 | 5 | 8 | 1 |
-| Annex A (5) | 6 | 2 | 3 | 1 | 0 |
+| Annex A (5) | 6 | 3 | 3 | 0 | 0 |
 
 ## 3. Inventory: clause 7, channel models for 0.5–100 GHz
 
@@ -177,7 +177,7 @@ Rows per clause (a "Yes" row may still carry a drift; see the comments):
 | Step 7: AOA/AOD with C_φ | 7.5 step 7, eq. 7.5-9 to 7.5-12, Table 7.5-2 | Yes | `qd_ssf_tr` (`src/ssf_clusters.cpp:73`; mapping `:88`, LOS alignment `:94`) | C_φ interpolated between table entries, constant outside (D5, A8). **Drift:** the K ≥ −5 dB limit also enters the LOS factor of 7.5-10 (W2). C_φ uses the cluster count before the −25 dB removal; the TR does not say which count (from reading, not measured). |
 | Step 7: ZOA with C_θ, O2I ZOA = 90° | 7.5 step 7, eq. 7.5-14 to 7.5-17, Table 7.5-4 | Yes | `qd_ssf_tr` (`src/ssf_clusters.cpp:82`, `:88`); O2I centre `:644` | C_θ as C_φ; non-monotonic entries used as given (A8). The caller passes the `o2i` flag per link (the layout pipeline does); the O2I file alone does not set 90°. |
 | Step 7: ZOD with μ_offset,ZOD (CR 0043) | 7.5 step 7, eq. 7.5-19 | Yes | `qd_ssf_tr`; offset applied `src/ssf_clusters.cpp:643` | `eod_offset_deg` from `lsp_generate`, passed by the caller or the layout pipeline (omitted = 0). Applied in NLOS only; LOS follows 7.5-17 without offset, as in v19.5. |
-| Step 7: ray offset angles | 7.5 step 7, eq. 7.5-13, 7.5-18, 7.5-20, Table 7.5-3 | Yes | `ssf_rays` (`src/ssf_rays.cpp:180`; table `:21`, c_ZSD `:434`, angles `:488`); conf `PerClusterAS_*`, `PerClusterES_A`, `PerClusterES_D_scale` | c_ZSD = 3/8·10^μ_lgZSD from `lsp_mu` slice 5 (A18). Table 7.5-3 at M = 20; other M use a deterministic non-TR rule (W24). |
+| Step 7: ray offset angles | 7.5 step 7, eq. 7.5-13, 7.5-18, 7.5-20, Table 7.5-3 | Yes | `ssf_rays` (`src/ssf_rays.cpp:180`; table `src/qd_helpers_gbsm.hpp:29`, c_ZSD `:434`, angles `:488`); conf `PerClusterAS_*`, `PerClusterES_A`, `PerClusterES_D_scale` | c_ZSD = 3/8·10^μ_lgZSD from `lsp_mu` slice 5 (A18). Table 7.5-3 at M = 20; other M use a deterministic non-TR rule (W24). |
 | Step 7: zenith wrap | 7.5 step 7 | Yes | `qd_gbsm_elev` (`src/qd_helpers_gbsm.hpp:71`); ray fold `src/ssf_rays.cpp:332` | **Drift (rare cases):** the same fold is applied to ZOD, which the TR states for ZOA only, and the azimuth is not flipped (ssf_notes A12, A23, D5; `test_ssf_clusters.cpp:454`). |
 | Step 8: random coupling of rays | 7.5 step 8 | Yes | `ssf_rays` (`src/ssf_rays.cpp:453`) | Rank fields give independent random permutations within each cluster and sub-cluster, the TR's joint distribution (A20). Spatially consistent, kept per drop (D14). |
 | Step 9: per-ray XPR | 7.5 step 9, eq. 7.5-21 | Yes | `ssf_rays` (`src/ssf_rays.cpp:532`) | μ, σ from `lsp_mu`/`lsp_sigma` slice 7 in dB. `pol_model = "quadriga"` is a non-TR option. |
@@ -325,22 +325,22 @@ The scenario files hold the values of Table 7.5-6 and Tables 7.5-7 to 7.5-12; th
 
 | Feature | TR ref | Covered | Function, location | Comment |
 |---|---|---|---|---|
-| CDL-A to CDL-E tables | 7.7.1, Tables 7.7.1-1 to 7.7.1-5 | No | – | No tables or presets. |
-| CDL step 1: ray angles | 7.7.1 step 1, eq. 7.7-0a | Partial | `ssf_rays` (`src/ssf_rays.cpp:180`; offsets `:30`) | The caller can pass the tabulated clusters as cluster cubes (elevations, rad, linear powers, LOS in slot 0) and the CDL c_ASD, c_ASA, c_ZSA, c_ZSD as `PerCluster*` keys (ssf_notes D10). Untested route (from reading, not measured). |
-| CDL step 2: random coupling | 7.7.1 step 2 | Partial | `ssf_rays` (`src/ssf_rays.cpp:453`) | **Drift:** with M = 20 and the TR methods the two strongest clusters are always split into sub-clusters (delays +1.28·c_DS, +2.56·c_DS, coupling within sub-clusters); CDL treats all clusters as unsplit. No option turns this off (from reading, not measured). |
-| CDL step 3: per-ray XPR | 7.7.1 step 3, eq. 7.7-0b | Partial | `ssf_rays` (`src/ssf_rays.cpp:532`) | Fixed CDL XPR via μ = table value and σ = 0 supplied by the caller. |
-| CDL step 4: coefficients | 7.7.1 step 4 | Partial | `gbsm_single_link_channel` (`src/gbsm_single_link_channel.cpp:118`) | Mobility `phase` with the ray data; the step-2 drift applies. |
-| Brick-wall window | 7.7.1 | No | – | |
+| CDL-A to CDL-E tables | 7.7.1, Tables 7.7.1-1 to 7.7.1-5 | Yes | `get_channels_cdl` (`src/link_level_channels.cpp:28`; table `:267`) | As printed; one path per row, the LOS row first in CDL-D and CDL-E. Test against a transcription `tests/catch2_tests/test_link_level_table.cpp:226`. |
+| CDL step 1: ray angles | 7.7.1 step 1, eq. 7.7-0a | Yes | `get_channels_cdl` (`src/link_level_channels.cpp:528`) | Offsets of Table 7.5-3 times the cluster widths (scaled with `scale_rays`); elevations are not folded, so rays continue over the poles. Tests `tests/catch2_tests/test_get_channels_cdl.cpp:240`, `:444`. |
+| CDL step 2: random coupling | 7.7.1 step 2 | Yes | `get_channels_cdl` (`src/link_level_channels.cpp:521`) | AOA keeps the offset order, AOD, EOD and EOA are shuffled independently per row and realisation; no sub-clusters. Test of the mean over the 20 × 20 offsets `tests/catch2_tests/test_get_channels_cdl.cpp:309`. |
+| CDL step 3: per-ray XPR | 7.7.1 step 3, eq. 7.7-0b | Yes | `get_channels_cdl` (`src/link_level_channels.cpp:535`) | The XPR of the model on the cross-polar entries, four random phases per ray (eq. 7.5-28). Test `tests/catch2_tests/test_get_channels_cdl.cpp:377`. |
+| CDL step 4: coefficients | 7.7.1 step 4 | Yes | `get_channels_cdl` via `gbsm_single_link_channel` (`src/link_level_channels.cpp:545`) | Mobility `phase`, rays summed per row; the LOS ray has no random phase. Delays per port pair (mean over the rays, with the travel time across the arrays). Tests `tests/catch2_tests/test_get_channels_cdl.cpp:187`, `:419`. |
+| Brick-wall window | 7.7.1 | Yes | `window` of `get_channels_cdl` (`src/link_level_channels.cpp:435`) | Read as a window on the scaled delays, both limits included; the TR does not say what it limits. Test `tests/catch2_tests/test_link_level_table.cpp:504`. |
 | TDL-A to TDL-E tables | 7.7.2, Tables 7.7.2-1 to 7.7.2-5 | No | – | `get_channels_ieee_indoor` is the IEEE TGn model; `quantize_delays` (`src/qd_channel_quantize_delays.cpp:232`) maps paths to a tap grid. Neither is TR TDL. |
 | Jakes Doppler spectrum per tap, Ricean first tap | 7.7.2 | No | – | Doppler always comes from ray geometry. |
-| Delay scaling | 7.7.3, eq. 7.7-1, Tables 7.7.3-1/-2 | No | – | The caller can scale cluster delays of the CDL route. |
+| Delay scaling | 7.7.3, eq. 7.7-1, Tables 7.7.3-1/-2 | Partial | `ds` of `ds_kf` in `get_channels_cdl` (`src/link_level_channels.cpp:377`) | The delays are normalised to the exact RMS delay spread (LOS included), also after a change of K. TDL models: not yet. Test `tests/catch2_tests/test_link_level_table.cpp:268`. |
 | Spatial filter: isotropic | 7.7.4.1, eq. 7.7-2 | Yes | `generate_antenna` type `iso` (`src/generate_antenna.cpp:160`) | |
 | Spatial filter: rectangular mask | 7.7.4.1, eq. 7.7-3 | Partial | `arrayant` class | No generator; the caller fills a 0/1 pattern. |
 | Spatial filter: ITU-R M.2135 pattern | 7.7.4.1, Fig. 7.7.4-2 | Partial | `generate_antenna` type `3GPP` (`src/generate_antenna.cpp:281`) | The library element is the 7.3 pattern, not the M.2135 sector pattern (from reading, not measured). |
 | Spatial filter: generation procedure | 7.7.4.2, eq. 7.7-4 | Partial | `interpolate_pattern` (`src/interpolate_pattern.cpp:246`); `rotate_pattern` (`src/pattern_transform.cpp`) | Building blocks only; no function applies 7.7-4 or picks the dominant direction. |
-| CDL angle translation and scaling | 7.7.5.1, eq. 7.7-5 to 7.7-6b, Table 7.7.5.1-1 | No | – | |
+| CDL angle translation and scaling | 7.7.5.1, eq. 7.7-5 to 7.7-6b, Table 7.7.5.1-1 | Yes | `spread_deg`, `mean_deg`, `keep_los`, `scale_rays` of `get_channels_cdl` (`src/link_level_channels.cpp:383`) | Scale factors computed (Annex A.5) on the centred cluster angles, not taken from Table 7.7.5.1-1; cluster widths fixed by default (`scale_rays`). Tests `tests/catch2_tests/test_link_level_table.cpp:646`, `:708`. |
 | TDL correlation matrix | 7.7.5.2 | No | – | |
-| K-factor of CDL/TDL-D and -E | 7.7.6, eq. 7.7.6-1, 7.7.6-2 | Partial | `gbsm_single_link_channel` `kf_ratio` → `ssf_paths` (`src/ssf_paths.cpp:193`) | API: ratio K_desired/K_model. **Drift:** the library keeps the LOS + NLOS sum where the TR keeps the LOS power (same K, different total gain), and the delay renormalisation to DS = 1 is missing (from reading, not measured). |
+| K-factor of CDL/TDL-D and -E | 7.7.6, eq. 7.7.6-1, 7.7.6-2 | Partial | `kf_dB` of `ds_kf` in `get_channels_cdl` (`src/link_level_channels.cpp:358`) | The fading powers change, the LOS power stays (eq. 7.7.6-1), and the delays are renormalised; ±Inf removes the LOS or the fading rows. TDL models: not yet. Test `tests/catch2_tests/test_link_level_table.cpp:268`. |
 
 ### 3.8 Channel model calibration (7.8)
 
@@ -477,7 +477,7 @@ The deterministic part of clause 8 maps onto the library's ray tracer: `obj_file
 | Mean angle | A.2, eq. A-2 | Partial | `calc_angular_spread` (internal mean `:20`; `orientation` output) | A-2 is computed internally but not output; with wrapping on, `orientation` is a 3D mean direction, equal to A-2 only for equal elevations (from reading, not measured). |
 | Cluster angular spread incl. LOS | A.3, eq. A-3 | Partial | `calc_angular_spread` | The caller passes the cluster angles plus the LOS path, with `definition = "38.901"`. |
 | Cluster mean angle incl. LOS | A.4, eq. A-4 | Partial | as A.2 | |
-| CDL AS scaling factor | A.5, eq. A-5, A-6 | No | – | |
+| CDL AS scaling factor | A.5, eq. A-5, A-6 | Yes | `spread_deg` of `get_channels_cdl` (`src/link_level_channels.cpp:217`) | The smallest factor that reaches the spread (eq. A-6 is not monotonic); an unreachable spread throws. Test `tests/catch2_tests/test_link_level_table.cpp:646`. |
 | Handheld UT antenna positions and orientations | A.6, Tables A.6-1/-2 | Yes | `generate_antenna` type `3GPP-UT` | Positions tested within 1e-12 m, bearings within 0.05° of the tables (computed from the geometry for every device size). |
 
 ## 6. Proposed runs to confirm drifts and check open points
@@ -518,8 +518,6 @@ Link level, calibration, Annex A:
 
 - **Angular spread definition (5):** `calc_angular_spread` agrees with the closed forms of the three definitions (`tests/catch2_tests/test_calc_angular_spread.cpp:483`). The study gives p50 and p95 of the three definitions for the UMa ASA and p50 for the InH ASA (serving links at 6 GHz; report section 8.1). The comparison of ASA and ASD at p5, p50 and p95 for 1000 UMa and UMi NLOS links is still to be run.
 - **Mean angle (5):** with wrapping on, compare the `orientation` heading with A-2 for paths at elevations 0° and 60°.
-- **CDL route (3.7):** CDL-A through `ssf_rays` → `gbsm_single_link_channel` (`rays`); check the normalised DS and the effect of the forced sub-cluster split.
-- **CDL K-factor (3.7):** CDL-D with `kf_ratio`; compare ray powers with eq. 7.7.6-1 (same K, total power kept instead of LOS power, delays not renormalised).
 - **Full calibration (3.8.2):** configurations 1, 2 and 3B were compared (study sections 3 and 4.1, TR 25.996 angular spread). Still to be run: the optional configuration 4 (Table 7.8-2A). R1-2506406 has 3 to 5 sources for it at 7 GHz (2 to 4 for the eigenvalues) and one at 15 GHz. The study leaves this configuration out and publishes no curves for it.
 
 Ray tracer and clause 8:

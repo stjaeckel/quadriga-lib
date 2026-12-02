@@ -770,6 +770,30 @@ namespace quadriga_lib
         const uint_list &n_walls = {},                   // Number of walls per user (TGax), [n_users] or [1]; empty = 0
         double wall_loss_dB = 5.0);                       // Penetration loss for a single wall in dB; TGax defines 5.0 (default) or 7.0
 
+    // Generate the channels of a CDL model of TR 38.901 clause 7.7.1 with real antenna arrays
+    // - One channel per realisation; the model table is scaled by ds_kf, spread_deg, mean_deg and window first
+    // - Angle tuples {AOD, AOA, EOD, EOA} in [deg], elevation = 90 - zenith (unlike channel::path_angles)
+    std::vector<channel<double>> get_channels_cdl(
+        const arrayant<double> &tx_array,      // Tx antenna array (departure side of the tables)
+        const arrayant<double> &rx_array,      // Rx antenna array (arrival side of the tables)
+        const std::string &model,              // "CDL-A" to "CDL-E"
+        double center_freq = 3.5e9,            // Carrier frequency in [Hz], finite, > 0
+        arma::uword n_drop = 1,                // Number of independent realisations, >= 1
+        arma::sword seed = -1,                 // Seed >= 0; -1 = system random device
+        const double_list &ds_kf = {},         // {ds, kf_dB}: RMS delay spread in [s], > 0, and K-factor in [dB], LOS over all fading power, may be +-Inf; NaN or missing = model default
+        const double_list &time_grid = {},     // {T, dt} in [s], as get_channels_tr38901; empty = one snapshot
+        const double_mat &tx_velocity = {},    // Tx velocity in [m/s], [3, 1] or [1, 3]; empty = 0
+        const double_mat &rx_velocity = {},    // Rx velocity in [m/s], [3, 1] or [1, 3]; empty = 0
+        const double_mat &tx_orientation = {}, // Tx Euler angles (bank, tilt, heading) in [rad], [3, 1] or [1, 3]; empty = 0
+        const double_mat &rx_orientation = {}, // Rx Euler angles (bank, tilt, heading) in [rad], [3, 1] or [1, 3]; empty = 0
+        const double_list &spread_deg = {},    // Cluster angular spreads {ASD, ASA, ESD, ESA} in [deg], >= 0
+        const double_list &mean_deg = {},      // Cluster mean angles {AOD, AOA, EOD, EOA} in [deg]
+        const double_list &window = {},        // Delay window {start, end} in [s], 0 <= start <= end, both included; empty = none
+        bool uplink = false,                   // Return the reversed channel; all inputs describe the downlink
+        bool normalize = true,                 // Scale the powers to sum 1 (incl. LOS); false = table powers
+        bool keep_los = false,                 // Keep the LOS direction (eq. 7.7-6); models with a LOS row only
+        bool scale_rays = false);              // Scale the cluster widths by the same factors as the angles
+
 }
 
 #endif
