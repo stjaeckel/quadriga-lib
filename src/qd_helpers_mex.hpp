@@ -737,11 +737,16 @@ inline void qd_mex_get_complex_CubeVec(const mxArray *input, const std::string &
 // Read a vector of 1-based indices (MATLAB) and return them 0-based (C++), as a copy
 // - Returns an empty vector for empty input
 // - A 0 raises "Entries in 'x' cannot be 0 (1-based index)."; NaN, Inf, fractional, negative or too large values
-//   raise "Entries in 'x' must be integers from 1 to <max>."
+//   raise "Entries in 'x' must be integers from 1 to <max>."; a logical array (a mask) raises an error
 template <typename dtype = arma::uword>
 inline arma::Col<dtype> qd_mex_get_index_Col(const mxArray *input, const std::string &var_name)
 {
     static_assert(std::is_integral_v<dtype> && std::is_unsigned_v<dtype>, "qd_mex_get_index_Col: unsigned integer types only.");
+    if (mxIsLogical(input)) // true would be read as the index 1, so a mask of all true would pick the first entry only
+    {
+        const std::string msg = "Input '" + var_name + "' must hold 1-based indices, not a logical mask; use find(mask).";
+        mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s", msg.c_str());
+    }
     const size_t n_data = qd_mex_get_dims(input, var_name)[4]; // Not a structured binding: C++17 lambdas cannot capture those
     if (n_data == 0)
         return arma::Col<dtype>();

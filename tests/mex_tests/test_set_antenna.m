@@ -32,6 +32,12 @@ assertEqual( size( L2.antenna{1}(2).element_pos ), [ 3, 8 ] );
 assertEqual( L.tx.i_antenna, uint32( [ 0; 0 ] ) );                              % the input stays unchanged
 assertTrue( isempty( L.antenna ) );
 
+%% A logical mask is not an index list (true would be read as node 1); the shared index reader rejects it
+assert_throws( @() quadriga_lib.set_antenna( L, 'omni', [], true, true( 1, 2 ) ), ...
+    'Input ''i_node'' must hold 1-based indices, not a logical mask; use find(mask).' );
+assert_throws( @() quadriga_lib.set_orientation( L.rx, [], logical( [ 1 0 ] ) ), ...
+    'Input ''i_node'' must hold 1-based indices, not a logical mask; use find(mask).' );
+
 %% Optional inputs: rx and 1-based nodes, a band, evaluate
 L3 = quadriga_lib.set_antenna( L, '3GPP', struct( 'panel', [ 2, 2, 1, 2 ] ), true, 2 );
 assertEqual( L3.rx.i_antenna, uint32( [ 0; 1 ] ) );
