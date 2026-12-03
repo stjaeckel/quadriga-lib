@@ -81,6 +81,24 @@ def test_api_page(site):
     assert "<dt>V_re, V_im</dt>" in mex and 'id="arrayant_interpolate"' in mex
 
 
+def test_named_block_entry_and_navigation(named_repo, run_site):
+    code, out = run_site(named_repo)
+    assert code == 0, out
+    mex = (named_repo / "website/mex_api.html").read_text(encoding="utf-8")
+    assert '<article class="fn-entry named" id="arrayant">' in mex and '<article class="fn-entry" id="arrayant_interpolate">' in mex
+    assert '<h3>Arrayant struct</h3><a class="anchor" href="#arrayant"' in mex
+    assert 'href="cpp_api.html#arrayant">C++</a>' in mex and 'href="python_api.html#arrayant">Python</a>' in mex
+    assert ('<li><a href="#sec-array-antenna-functions">Section overview</a></li><li class="fn named"><a href="#arrayant">'
+            'Arrayant struct</a></li><li class="fn"><a href="#arrayant_interpolate">') in mex
+    assert '<span class="count">1</span>' in mex  # the count is the number of functions
+    assert mex.index("Overview of the array") < mex.index('id="arrayant"') < mex.index('id="arrayant_interpolate"')
+    entry = mex[mex.index('<article class="fn-entry named" id="arrayant">'):]
+    assert "fn-brief" not in entry[:entry.index("</article>")]  # a named block has no summary line
+    assert 'fields in <a href="#arrayant">arrayant</a>' in mex
+    cpp = (named_repo / "website/cpp_api.html").read_text(encoding="utf-8")
+    assert 'href="mex_api.html#arrayant">MATLAB</a>' in cpp and 'href="python_api.html#arrayant">Python</a>' in cpp
+
+
 def test_sub_block_label_as_inline_markdown(mini_repo, run_site):
     src = mini_repo / "src/qd_tools.cpp"
     src.write_text(src.read_text(encoding="utf-8").replace("## Inputs:", "## Inputs (required when `ant` is `[]`):"),

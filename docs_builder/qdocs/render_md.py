@@ -291,6 +291,12 @@ def function_lines(f, location):
     return out
 
 
+def named_lines(n, location):
+    """A named section description: anchor, '## title', the counterpart line and the body."""
+    out = ["---", '<a id="%s"></a>' % n.name, "## " + n.title]
+    return _join(out, [counterpart_line(n, location)], _part(n.body, location, n.lang))
+
+
 def _brief(f, location):
     return _cell(" ".join(_part(f.brief, location, f.lang)))
 
@@ -309,7 +315,7 @@ def full_api(page):
     out = _join(out, index)
     for sec in page.sections:
         out = _join(out, ["---"], ['<a id="sec-%s"></a>' % sec.slug, "# " + sec.title],
-                    *[_part(d, loc, lang) for d in sec.descs])
+                    *[_part(d, loc, lang) for d in sec.descs], *[named_lines(n, loc) for n in sec.named])
         for f in sec.functions:
             out = _join(out, function_lines(f, loc))
     return _text(out)
@@ -320,8 +326,10 @@ def section_file(page, sec):
     loc = "api/%s/%s.md" % (page.lang, sec.slug)
     web = "%s/%s_api.html#sec-%s" % (config.SITE_BASE_URL, page.lang, sec.slug)
     index = ["| Function | Summary |", "| --- | --- |"]
+    index += ["| [%s](#%s) | |" % (_cell(n.title), n.name) for n in sec.named]
     index += ["| [%s](#%s) | %s |" % (f.name, f.name, _brief(f, loc)) for f in sec.functions]
-    out = _join(twin_header(sec.title, web, []), index, *[_part(d, loc, page.lang) for d in sec.descs])
+    out = _join(twin_header(sec.title, web, []), index, *[_part(d, loc, page.lang) for d in sec.descs],
+                *[named_lines(n, loc) for n in sec.named])
     for f in sec.functions:
         out = _join(out, function_lines(f, loc))
     return _text(out)
@@ -399,6 +407,7 @@ def check_parts(model, diag):
         parts = [(page.intro.path, page.intro.body_line, page.intro.body)]
         for sec in page.sections:
             parts += [(d.path, d.line, d.lines) for d in sec.descs]
+            parts += [(n.body.path, n.body.line, n.body.lines) for n in sec.named]
             for f in sec.functions:
                 parts += [(p.path, p.line, p.lines) for p in [f.brief, f.intro]]
                 parts += [(s.heading.path, s.heading.line, s.heading.lines + s.content.lines) for s in f.subblocks]
@@ -406,7 +415,7 @@ def check_parts(model, diag):
             code_mask(lines, diag, path, first)
             for i, name, member in wikilinks(lines):
                 if not links.resolve(lang, name, member):
-                    diag.error(path, first + i, "E-link: [[%s]] matches no function on the %s API page"
+                    diag.error(path, first + i, "E-link: [[%s]] matches no function or named section description on the %s API page"
                                % (("." if member else "") + name, lang))
     for page in list(model["pages"].values()) + model["formats"]:
         code_mask(page.body, diag, page.path, page.body_line)

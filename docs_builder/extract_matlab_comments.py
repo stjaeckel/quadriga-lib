@@ -7,17 +7,28 @@ Usage: python3 extract_matlab_comments.py <mex source .cpp> <output .m>
 Standard library only; runs on Python 3.10 and on Windows.
 """
 
+import os
 import sys
 import re
 
+SITE_BASE_URL = "http://quadriga-lib.org"  # equals SITE_BASE_URL of docs_builder/qdocs/config.py (tested)
 
-def plain_links(line):
-    """[[name]] and .[[name]] become the name, [text](url) becomes 'text (url)'."""
-    line = re.sub(r"\[\[([^\[\]]+)\]\]", r"\1", line)
+
+def plain_links(line, mex_dir):
+    """[[name]] and .[[name]] become the name if mex_dir holds <name in lower case>.cpp (a MEX function);
+    otherwise the name is a named section description and the link becomes 'name (<URL of its entry>)'.
+    [text](url) becomes 'text (url)'."""
+    def wiki(m):
+        name = m.group(1)
+        if os.path.isfile(os.path.join(mex_dir, name.lower() + ".cpp")):
+            return name
+        return "%s (%s/mex_api.html#%s)" % (name, SITE_BASE_URL, name.lower())
+
+    line = re.sub(r"\[\[([^\[\]]+)\]\]", wiki, line)
     return re.sub(r"\[([^\]]*)\]\(([^)\s]*)\)", r"\1 (\2)", line)
 
 
-def markdown_converter(content_md):
+def markdown_converter(content_md, mex_dir):
     lines = content_md.split('\n')
     content_mat = []
     in_code = False
@@ -30,19 +41,21 @@ def markdown_converter(content_md):
         if in_code:
             content_mat.append('%   ' + line)
             continue
-        line = plain_links(line)
-        # Check if line starts with a heading syntax (e.g., #, ##, ###, etc.)
+        # Check if line starts with a heading syntax (e.g., #, ##, ###, etc.); the '#' go before the links
+        # become URLs, which hold a '#'
         if ind < 2:
-            content_mat.append('% ' + line)
+            content_mat.append('% ' + plain_links(line, mex_dir))
         elif line.startswith('#'):
             line = line.replace('#', '')
             line = line.replace('<br>', '')
-            content_mat.append('%' + line)
+            content_mat.append('%' + plain_links(line, mex_dir))
         elif line.lstrip().startswith('|'):
+            line = plain_links(line, mex_dir)
             line = line.replace('*', ' ')
             line = line.replace('`', ' ')
             content_mat.append('%   ' + line)
         else:
+            line = plain_links(line, mex_dir)
             line = line.replace('<br>', '')
             line = line.replace('*', '')
             line = line.replace('`', '')
@@ -67,7 +80,7 @@ def extract_matlab_comments(mex_filename, m_filename):
 
     # Extract MATLAB comments
     md_comments = content[start_index + len(start_tag):end_index].strip()
-    matlab_comments = markdown_converter(md_comments)
+    matlab_comments = markdown_converter(md_comments, os.path.dirname(os.path.abspath(mex_filename)))
 
     disclaimer = """
 %

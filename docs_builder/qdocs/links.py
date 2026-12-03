@@ -97,6 +97,27 @@ def match_families(api, toml_path, diag, root):
                 f.counterparts["cpp"] = names[0]
         for n in names:
             cpp[n].counterparts = {k: g.name for k, g in fam.items()}
+    match_named(api)
+
+
+def match_named(api):
+    """Counterparts of the named section descriptions: the MATLAB and Python blocks of one id link each other and
+    the C++ entry (function, class or named block) of that name, which links the blocks instead of a family's functions
+    in their languages."""
+    cpp = {f.name: f for sec in api["cpp"].sections for f in sec.functions + sec.named}
+    blocks = {}
+    for lang in ("mex", "python"):
+        for sec in api[lang].sections:
+            for n in sec.named:
+                blocks.setdefault(n.name, {}).setdefault(lang, n)
+    for key, fam in blocks.items():
+        target = key if key in cpp else None
+        for lang, n in fam.items():
+            n.counterparts = {k: g.name for k, g in fam.items() if k != lang}
+            if target:
+                n.counterparts["cpp"] = target
+        if target:
+            cpp[target].counterparts.update({k: g.name for k, g in fam.items()})
 
 
 def set_index(api, diag):
@@ -118,6 +139,11 @@ def set_index(api, diag):
             add("sec-" + sec.slug, (sec.slug, True), sec.path, sec.line)
             for f in sec.functions:
                 add(f.name, (sec.slug, False), f.path, f.line)
+        for sec in page.sections:
+            for n in sec.named:
+                if n.name in config.RESERVED_IDS:
+                    diag.error(n.path, n.line, "E-anchor: id '%s' is reserved for the page templates" % n.name)
+                add(n.name, (sec.slug, False), n.path, n.line)
 
 
 def set_formats(formats):

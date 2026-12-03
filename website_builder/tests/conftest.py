@@ -36,6 +36,40 @@ def _run(main, root, args):
     return code, out.getvalue()
 
 
+NAMED_MEX = """// Test fixture
+
+/*!SECTION
+Array antenna functions
+SECTION!*/
+
+/*!SECTION_DESC
+# arrayant
+Arrayant struct
+
+- Fields as in the C++ class; read by [[arrayant_interpolate]]
+SECTION_DESC!*/
+
+/*!SECTION_DESC
+Overview of the array antenna functions, after the named block in the file.
+SECTION_DESC!*/
+"""
+
+NAMED_PYTHON = NAMED_MEX.replace("Arrayant struct", "Arrayant dict").replace(
+    "Fields", "Keys").replace("[[arrayant_interpolate]]", "[[interpolate]]")
+
+
+@pytest.fixture
+def named_repo(mini_repo):
+    """mini_repo with a named section description 'arrayant' in MATLAB and Python, and a
+    MATLAB input that links it; the C++ class 'arrayant' is its counterpart."""
+    (mini_repo / "api_mex" / "arrayant_types.cpp").write_text(NAMED_MEX, encoding="utf-8")
+    (mini_repo / "api_python" / "qpy_arrayant_types.cpp").write_text(NAMED_PYTHON, encoding="utf-8")
+    f = mini_repo / "api_mex" / "arrayant_interpolate.cpp"
+    f.write_text(f.read_text(encoding="utf-8").replace("field layout as in [[version]]", "fields in [[arrayant]]"),
+                 encoding="utf-8")
+    return mini_repo
+
+
 @pytest.fixture
 def run_docs():
     """run_docs(root, *args) -> (exit code, output) of 'build.py docs' (args default to none)."""

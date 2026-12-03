@@ -5,6 +5,8 @@
 
 import re
 
+import pytest
+
 from qdocs import cli, config, docblocks
 
 
@@ -269,3 +271,67 @@ def test_tilde_fences(tmp_path):
     assert errors(diag) == [] and len(page.sections[0].functions[0].subblocks) == 1
     _, diag = parse(tmp_path / "open", "cpp", SECTION + md("# f", "B", "## Declaration:", "~~~", "x", "```"))
     assert error_ids(diag) == [(8, "E-fence")]
+
+
+# ---------- Named section descriptions ----------
+
+def desc(*lines):
+    return "/*!SECTION_DESC\n" + "\n".join(lines) + "\nSECTION_DESC!*/\n"
+
+
+def parse_files(tmp_path, lang, files):
+    folder = tmp_path / config.SOURCE_DIRS[lang]
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, text in files.items():
+        (folder / name).write_text(text, encoding="utf-8")
+    diag = cli.Diagnostics()
+    return docblocks.read_api(tmp_path, lang, None, diag), diag
+
+
+def test_named_section_desc_order(tmp_path):
+    """Unnamed blocks first, in file-name order; named blocks after them, by file name and position."""
+    page, diag = parse_files(tmp_path, "mex", {
+        "a.cpp": SECTION + desc("# second", "Second block", "", "Body 2") + desc("# third", "Third block", "Body 3"),
+        "b.cpp": SECTION + desc("Overview from b"),
+        "0.cpp": SECTION + desc("# first", "First block", "Body 1") + desc("Overview from 0")})
+    assert errors(diag) == []
+    sec = page.sections[0]
+    assert [d.lines for d in sec.descs] == [["Overview from 0"], ["Overview from b"]]
+    got = [(n.lang, n.name, n.title, n.body.lines, n.path, n.line, n.body.line) for n in sec.named]
+    assert got == [("mex", "first", "First block", ["Body 1"], "api_mex/0.cpp", 5, 7),
+                   ("mex", "second", "Second block", ["", "Body 2"], "api_mex/a.cpp", 5, 7),
+                   ("mex", "third", "Third block", ["Body 3"], "api_mex/a.cpp", 11, 13)]
+    assert sec.named[0].counterparts == {}
+
+
+@pytest.mark.parametrize("lines", [["# Channel", "Title", "Body"], ["# 1x", "Title", "Body"], ["# a-b", "Title"], ["# x y", "Title"], ["# x"],
+                                   ["# x", "", "Body"], ["# x", "   ", "Body"]])
+def test_named_section_desc_e_name(tmp_path, lines):
+    page, diag = parse(tmp_path, "cpp", SECTION + desc(*lines))
+    assert error_ids(diag) == [(5, "E-name")]
+    assert page.sections[0].named == [] and page.sections[0].descs == []
+
+
+@pytest.mark.parametrize("body, expected", [
+    (["# x", "```", "code"], [(6, "E-name")]),              # the title is plain text
+    (["# x", "Title", "```", "code"], [(7, "E-fence")]),    # unclosed fence in the body
+    (["# x", "Title", "## Sub", "text"], [(7, "E-heading")]),  # no ## heading below the title
+    (["# x", "Title", "# Top", "text"], [(7, "E-heading")]),
+    (["# x", "Title", "Text", "> quote"], [(8, "E-wrap")]),    # the description checks run on the body
+])
+def test_named_section_desc_body_errors(tmp_path, body, expected):
+    page, diag = parse(tmp_path, "cpp", SECTION + desc(*body))
+    assert error_ids(diag) == expected
+
+
+@pytest.mark.parametrize("title", ["Title `code`", "See [[f]]", "**Bold**", "<b>Bold</b>", "# Title"])
+def test_named_section_desc_title_is_plain_text(tmp_path, title):
+    page, diag = parse(tmp_path, "cpp", SECTION + desc("# x", title, "Body"))
+    assert error_ids(diag) == [(6, "E-name")]
+
+
+def test_named_section_desc_leading_blank_line_and_fenced_hash(tmp_path):
+    page, diag = parse(tmp_path, "python", SECTION + desc("", "# x", "Title", "```", "# a comment", "```"))
+    assert errors(diag) == []
+    n = page.sections[0].named[0]
+    assert (n.name, n.title, n.line, page.sections[0].descs) == ("x", "Title", 6, [])

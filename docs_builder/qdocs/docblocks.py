@@ -16,6 +16,13 @@ OPEN = {"/*!SECTION": "SECTION", "/*!SECTION_DESC": "SECTION_DESC", "/*!MD": "MD
 CLOSE = {"SECTION": "SECTION!*/", "SECTION_DESC": "SECTION_DESC!*/", "MD": "MD!*/"}
 
 NAME_RE = re.compile(r"^# (\.?[A-Za-z_][A-Za-z0-9_.]*)(<\+\+>)?$")
+DESC_NAME_RE = re.compile(r"^# ([a-z_][a-z0-9_]*)$")
+DESC_NAME_MESSAGE = ("E-name: the first line of a named /*!SECTION_DESC block must be '# id' (lower case), "
+                     "the second its title")
+DESC_TITLE_MESSAGE = "E-name: the title of a named /*!SECTION_DESC block is plain text, without Markdown, links or HTML"
+_TITLE_MARKUP_RE = re.compile(r"[`*\[\]<>]|^#")
+DESC_HEADING_MESSAGE = "E-heading: no '#' or '##' heading in a named section description (it would sit at the level " \
+                       "of its title); use bold lead-ins"
 
 CODE_LABELS = {"Declaration", "Declarations", "Usage", "Example", "Examples"}
 PARAM_LABELS = {"Input", "Inputs", "Output", "Outputs", "Attributes", "Arguments", "Input Arguments",
@@ -73,14 +80,27 @@ class Function:
 
 
 @dataclass
+class NamedDesc:
+    """A /*!SECTION_DESC block with a name line: a data structure or another part a reader jumps to."""
+    lang: str
+    name: str           # the id = anchor, lower case
+    title: str          # plain text
+    body: Part
+    path: str
+    line: int           # the "# id" line
+    counterparts: dict = field(default_factory=dict)  # lang -> anchor of the counterpart there
+
+
+@dataclass
 class Section:
     lang: str
     title: str
     slug: str
-    descs: list         # Parts of the SECTION_DESC blocks, in file-name order
+    descs: list         # Parts of the unnamed SECTION_DESC blocks (the overview), in file-name order
     functions: list
     path: str           # where the section first appears
     line: int
+    named: list = field(default_factory=list)  # NamedDesc, by file name and position
 
 
 @dataclass
@@ -358,6 +378,27 @@ def parse_function(lang, path, first, lines, diag):
     return Function(lang, name, path, first, brief, intro, subs)
 
 
+def parse_named_desc(lang, path, first, lines, diag):
+    """Parse a /*!SECTION_DESC block whose first line starts with '# '; return a NamedDesc or None after an error."""
+    m = DESC_NAME_RE.match(lines[0])
+    if not m or len(lines) < 2 or not lines[1].strip():
+        diag.error(path, first, DESC_NAME_MESSAGE)
+        return None
+    if _TITLE_MARKUP_RE.search(lines[1].strip()):
+        diag.error(path, first + 1, DESC_TITLE_MESSAGE)
+        return None
+    body = lines[2:]
+    states, opener = fence_states(body)
+    if opener is not None:
+        diag.error(path, first + 2 + opener, FENCE_MESSAGE)
+        return None
+    heads = [k for k, ln in enumerate(body) if not states[k] and re.match(r"^##?(\s|$)", ln)]
+    for k in heads:
+        diag.error(path, first + 2 + k, DESC_HEADING_MESSAGE)
+    block_errors(body, path, first + 2, diag)
+    return NamedDesc(lang, m.group(1), lines[1].strip(), Part(path, first + 2, body), path, first)
+
+
 def read_api(root, lang, intro, diag):
     """Parse the doc blocks of one language into an ApiPage (sections sorted, functions sorted)."""
     folder = config.SOURCE_DIRS[lang]
@@ -385,7 +426,12 @@ def read_api(root, lang, intro, diag):
             sec = sections[title] = Section(lang, title, links.slug(title), [], [],
                                              path, secs[0][1] - 1)
         for kind, first, lines in others:
-            if kind == "SECTION_DESC":
+            lead = next((k for k, ln in enumerate(lines) if ln.strip()), 0)  # blank lines before the name line
+            if kind == "SECTION_DESC" and lines and lines[lead].startswith("# "):
+                named = parse_named_desc(lang, path, first + lead, lines[lead:], diag)
+                if named:
+                    sec.named.append(named)
+            elif kind == "SECTION_DESC":
                 _, opener = fence_states(lines)
                 if opener is not None:
                     diag.error(path, first + opener, FENCE_MESSAGE)

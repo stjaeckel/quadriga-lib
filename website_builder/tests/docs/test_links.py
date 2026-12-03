@@ -57,6 +57,84 @@ def test_e_anchor(mini_repo, run_docs):
     assert code == 1 and re.search(r"src/qd_tools.cpp:\d+: error: E-anchor:", out)
 
 
+def named(model, lang, name):
+    return next(n for s in model["api"][lang].sections for n in s.named if n.name == name)
+
+
+def test_named_blocks_resolve(named_repo):
+    model, mapping, diag = build(named_repo)
+    assert diag.errors == 0, diag.lines
+    assert links.resolve("mex", "arrayant", False) == "arrayant"
+    assert links.resolve("mex", "ARRAYANT", False) == "arrayant"
+    assert links.resolve("python", "arrayant", False) == "arrayant"
+    assert links.resolve("cpp", "arrayant", False) == "arrayant"  # the class
+    assert b"fields in [arrayant](#arrayant)" in mapping["api/mex/array-antenna-functions.md"]
+    assert b"fields in [arrayant](#arrayant)" in mapping["quadriga_lib_api_mex.md"]
+
+
+def test_named_block_e_link(named_repo, run_docs):
+    """A wrong link in a named body is E-link; a block id does not resolve on another language's page."""
+    f = named_repo / "api_python" / "qpy_arrayant_types.cpp"
+    f.write_text(f.read_text(encoding="utf-8").replace("[[interpolate]]", "[[arrayant_interpolate]]"), encoding="utf-8")
+    f = named_repo / "api_python" / "qpy_components.cpp"
+    f.write_text(f.read_text(encoding="utf-8").replace("Returns the compiled components",
+                                                       "Returns the compiled components\n\n- See [[nowhere]]"),
+                 encoding="utf-8")
+    code, out = run_docs(named_repo)
+    assert code == 1
+    assert "api_python/qpy_arrayant_types.cpp:11: error: E-link: [[arrayant_interpolate]]" in out
+    assert out.count("E-link") == 2, out
+
+
+@pytest.mark.parametrize("change, where", [
+    (("api_mex/arrayant_types.cpp", "# arrayant", "# version"), "api_mex/arrayant_types.cpp:8"),  # a function
+    (("api_mex/arrayant_types.cpp", "# arrayant", "# open"), "api_mex/arrayant_types.cpp:8"),     # a reserved id
+    (("api_mex/zz.cpp", None, "/*!SECTION\nMiscellaneous / Tools\nSECTION!*/\n\n/*!SECTION_DESC\n"
+                              "# arrayant\nOther\nSECTION_DESC!*/\n"), "api_mex/zz.cpp:6"),       # another block
+])
+def test_named_block_e_anchor(named_repo, run_docs, change, where):
+    path, old, new = change
+    f = named_repo / path
+    f.write_text(f.read_text(encoding="utf-8").replace(old, new) if old else new, encoding="utf-8")
+    code, out = run_docs(named_repo)
+    assert code == 1 and where + ": error: E-anchor:" in out, out
+
+
+def test_named_block_counterparts(named_repo):
+    model, _, diag = build(named_repo)
+    assert diag.errors == 0, diag.lines
+    assert named(model, "mex", "arrayant").counterparts == {"python": "arrayant", "cpp": "arrayant"}
+    assert named(model, "python", "arrayant").counterparts == {"mex": "arrayant", "cpp": "arrayant"}
+    assert fn(model, "cpp", "arrayant").counterparts == {"mex": "arrayant", "python": "arrayant"}
+    # A family that maps a wrapper function to the class: the function keeps its link, the class links the blocks
+    (named_repo / "docs_builder/content/api_matching.toml").write_text(
+        '[families]\narrayant_interpolate = ["arrayant"]\n\n[python_names]\ninterpolate = "arrayant_interpolate"\n',
+        encoding="utf-8")
+    model, _, diag = build(named_repo)
+    assert diag.errors == 0, diag.lines
+    assert fn(model, "mex", "arrayant_interpolate").counterparts == {"python": "interpolate", "cpp": "arrayant"}
+    assert fn(model, "cpp", "arrayant").counterparts == {"mex": "arrayant", "python": "arrayant"}
+    # Without the Python block: the class keeps the family's Python link
+    (named_repo / "api_python" / "qpy_arrayant_types.cpp").unlink()
+    model, _, _ = build(named_repo)
+    assert named(model, "mex", "arrayant").counterparts == {"cpp": "arrayant"}
+    assert fn(model, "cpp", "arrayant").counterparts == {"mex": "arrayant", "python": "interpolate"}
+
+
+def test_named_block_counterparts_cpp_block(named_repo):
+    """A C++ named block of the same id is the C++ counterpart too."""
+    (named_repo / "src" / "qd_coords.cpp").write_text(
+        "/*!SECTION\nArray antenna class\nSECTION!*/\n\n/*!SECTION_DESC\n# coords\nCoordinates\n\nText\nSECTION_DESC!*/\n",
+        encoding="utf-8")
+    f = named_repo / "api_mex" / "arrayant_types.cpp"
+    f.write_text(f.read_text(encoding="utf-8") + "\n/*!SECTION_DESC\n# coords\nCoordinates\n\nText\nSECTION_DESC!*/\n",
+                 encoding="utf-8")
+    model, _, diag = build(named_repo)
+    assert diag.errors == 0, diag.lines
+    assert named(model, "mex", "coords").counterparts == {"cpp": "coords"}
+    assert named(model, "cpp", "coords").counterparts == {"mex": "coords"}
+
+
 def test_families_and_mapping_order(mini_repo):
     model, _, diag = build(mini_repo)
     assert diag.errors == 0

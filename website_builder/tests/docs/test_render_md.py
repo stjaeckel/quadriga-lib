@@ -111,6 +111,30 @@ def test_cross_language_lines(docs):
     assert "Not in: MATLAB, Python" in docs["quadriga_lib_api_cpp.md"]
 
 
+def test_named_block_twins(named_repo):
+    diag = cli.Diagnostics()
+    _, mapping = cli.build_docs(named_repo, diag)
+    assert diag.errors == 0, diag.lines
+    sec = mapping["api/mex/array-antenna-functions.md"].decode("utf-8")
+    block = ('---\n<a id="arrayant"></a>\n## Arrayant struct\n\nAlso in: [C++](../cpp/array-antenna-class.md#arrayant) · '
+             '[Python](../python/array-antenna-functions.md#arrayant)\n\n'
+             '- Fields as in the C++ class; read by [arrayant_interpolate](#arrayant_interpolate)\n')
+    assert block in sec
+    assert "| [Arrayant struct](#arrayant) | |\n| [arrayant_interpolate](#arrayant_interpolate) |" in sec
+    assert sec.index("Overview of the array") < sec.index(block) < sec.index('<a id="arrayant_interpolate"></a>')
+    full = mapping["quadriga_lib_api_mex.md"].decode("utf-8")
+    assert '<a id="arrayant"></a>\n## Arrayant struct\n\nAlso in: [C++](quadriga_lib_api_cpp.md#arrayant)' in full
+    assert full.index("Overview of the array") < full.index('<a id="arrayant"></a>') < full.index('<a id="arrayant_interpolate"></a>')
+    start = full.index("# Function Index")
+    index = full[start:full.index('<a id="sec-', start)]
+    assert "Arrayant" not in index and "arrayant_interpolate" in index  # functions only
+    cpp = mapping["quadriga_lib_api_cpp.md"].decode("utf-8")
+    assert ("## arrayant\nClass for storing array antenna models\n\nAlso in: [MATLAB](quadriga_lib_api_mex.md#arrayant)"
+            " · [Python](quadriga_lib_api_python.md#arrayant)") in cpp
+    py = mapping["api/python/array-antenna-functions.md"].decode("utf-8")
+    assert "## Arrayant dict\n\nAlso in: [C++](../cpp/array-antenna-class.md#arrayant) · [MATLAB](../mex/" in py
+
+
 def test_llms_absolute_and_readme_relative(docs):
     llms, readme = docs["llms.txt"], docs["README.md"]
     assert re.findall(r"\]\((?!http)[^)]*\)", llms) == []

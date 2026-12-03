@@ -102,7 +102,7 @@ docs: <N> errors, <M> warnings, <K> gaps
 python3 docs_builder/extract_matlab_comments.py api_mex/<name>.cpp <build folder>/+quadriga_lib/<name>.m
 ```
 
-CMake calls it once per MEX source in the target `mex_documentation` (`CMakeLists.txt`, section "MEX Documentation"; the target exists with `ENABLE_MEX_DOC=ON` and `ENABLE_PYTHON=ON`, because the MATLAB help needs Python). It takes the first `/*!MD` block of the file and prefixes each line with `%`. Fence lines are left out, and the code lines between them are kept as written. On every other line it replaces `[[name]]` by `name` and `[text](url)` by `text (url)`. The first two lines (name and summary) stay otherwise as written. In headings it removes the `#` characters and `<br>`; in table rows it replaces `*` and backticks by spaces; in all other lines it removes `<br>`, `*` and backticks and replaces a raw `<a href="...">text</a>` by its text. Then it appends the licence text. The result is the MATLAB / Octave `help` text. The script uses only the standard library, runs on Python 3.10 and on Windows, and does not import `qdocs`. Keep it that way.
+CMake calls it once per MEX source in the target `mex_documentation` (`CMakeLists.txt`, section "MEX Documentation"; the target exists with `ENABLE_MEX_DOC=ON` and `ENABLE_PYTHON=ON`, because the MATLAB help needs Python). It takes the first `/*!MD` block of the file and prefixes each line with `%`. Fence lines are left out, and the code lines between them are kept as written. On every other line it replaces `[[name]]` by `name` when the folder of the source file holds `<name in lower case>.cpp` (a MEX function), and otherwise, for a named section description, by `name (http://quadriga-lib.org/mex_api.html#<name in lower case>)`; it replaces `[text](url)` by `text (url)`. The base URL is a constant in the script, which a test compares with the builder's. The first two lines (name and summary) stay otherwise as written. In headings it removes the `#` characters and `<br>`; in table rows it replaces `*` and backticks by spaces; in all other lines it removes `<br>`, `*` and backticks and replaces a raw `<a href="...">text</a>` by its text. Then it appends the licence text. The result is the MATLAB / Octave `help` text. The script uses only the standard library, runs on Python 3.10 and on Windows, and does not import `qdocs`. Keep it that way.
 
 ## Content pages
 
@@ -242,6 +242,12 @@ SECTION!*/
 Text that describes the whole section.
 SECTION_DESC!*/
 
+/*!SECTION_DESC
+# channel
+Channel struct
+Text about one part of the section, such as a data structure.
+SECTION_DESC!*/
+
 /*!MD
 # function_name
 One-line summary
@@ -254,7 +260,7 @@ MD!*/
 ```
 
 - `/*!SECTION`: exactly one per file that has blocks; it holds one non-empty line, the section title. Files with the same title form one section. Sections are sorted by title on the page; a new title makes a new section.
-- `/*!SECTION_DESC`: optional, any number per section; on the page they follow each other in file-name order below the section heading.
+- `/*!SECTION_DESC`: optional, any number per section, in any of its files. A block without a name line is overview text. A block whose first line starts with `# ` is named: line 1 is `# id` with the id matching `[a-z_][a-z0-9_]*` (lower case, so that the anchor is the same in all three APIs), line 2 the title (one non-empty line of plain text, without Markdown, links or HTML), the body follows; blank lines before the name line are ignored; the body has no `#` or `##` headings, use bold lead-ins. On the page the overview blocks come first below the section heading, then each named block as an entry with its title as heading, then the functions; both kinds keep file-name order, then their order in the file. Named blocks are listed in the navigation and in the function table of the section file, not in the "Function Index" of the full API file.
 - `/*!MD`: one function. Line 1 is the name line, `# name` with nothing else: the name matches `\.?[A-Za-z_][A-Za-z0-9_.]*`, a leading `.` marks a member function (`# .is_valid`), a trailing `<++>` is accepted and ignored. Line 2 is the one-line summary (the brief): it appears in the function tables of the Markdown files and below the function heading. The description follows up to the first sub-block heading. Within a section, class blocks come first, then the functions by name, member functions last.
 
 ### Sub-blocks
@@ -293,14 +299,14 @@ The Markdown files keep every item as written; only the website splits it into n
 
 ### Links
 
-- `[[name]]` links to the function `name` on the same API page, by the name exactly as in its name line (`[[generate_antenna]]`, `[[sos.val]]`), without a `quadriga_lib.` prefix; `.[[name]]` links to the member function `.name` (C++). MATLAB names are compared in lower case. Nothing else is tried: a name that matches no function on that page stops the build (`E-link`). To link a function on another API page, write the site-root link, for example `[generate_antenna](cpp_api.html#generate_antenna)` or `<a href="python_api.html#arrayant.generate_antenna">...</a>`; such links work from doc blocks and content pages and are checked like every other link.
+- `[[name]]` links to the function or named section description `name` on the same API page, by the name exactly as in its name line (`[[generate_antenna]]`, `[[sos.val]]`), without a `quadriga_lib.` prefix; `.[[name]]` links to the member function `.name` (C++). MATLAB names are compared in lower case. Nothing else is tried: a name that matches nothing on that page stops the build (`E-link`). To link a function on another API page, write the site-root link, for example `[generate_antenna](cpp_api.html#generate_antenna)` or `<a href="python_api.html#arrayant.generate_antenna">...</a>`; such links work from doc blocks and content pages and are checked like every other link.
 - Links to other pages and files are written relative to the site root, as on the website: `formats.html#qdant`, `faq.html#cite`, `publications/x.pdf`. Absolute links to `http://quadriga-lib.org/...` (with or without `www.`, http or https) are treated the same; links below `download/` and `releases/` stay absolute. Every such link and its anchor is checked: a wrong anchor stops the build.
 - A raw `<a href="U">text</a>` in a doc block works like `[text](U)`; `target` and `rel` are dropped. A `<br>` at the end of a line becomes a line break when the next line continues the paragraph, and is dropped at the end of a paragraph.
 - Inside code spans and fences nothing is rewritten.
 
 ### Anchors
 
-The id of a function is its name on the page, exactly: `interpolate_pattern`, `.is_valid`, `generate_antenna` (MATLAB, lower case), `sos.acf_2d`. A section's id is `sec-<slug>`, the slug of its title: "Miscellaneous / Tools" gives `sec-miscellaneous-tools` and the file `api/<lang>/miscellaneous-tools.md`. Headings on content pages get the slug of their text unless `{#id}` sets another one (see [File format](#file-format)); there are no other ids. Renaming a section or a function changes its ids and breaks links to it from outside. Two equal ids on one page stop the build (`E-anchor`).
+The id of a function is its name on the page, exactly: `interpolate_pattern`, `.is_valid`, `generate_antenna` (MATLAB, lower case), `sos.acf_2d`. The id of a named section description is the id in its name line. A section's id is `sec-<slug>`, the slug of its title: "Miscellaneous / Tools" gives `sec-miscellaneous-tools` and the file `api/<lang>/miscellaneous-tools.md`. Headings on content pages get the slug of their text unless `{#id}` sets another one (see [File format](#file-format)); there are no other ids. Renaming a section or a function changes its ids and breaks links to it from outside. Two equal ids on one page, or a named section description with an id the templates use (`RESERVED_IDS` in `qdocs/config.py`), stop the build (`E-anchor`).
 
 ### Cross-language buttons
 
@@ -317,6 +323,8 @@ version = ["quadriga_lib_version", "quadriga_lib_has_AVX2", "quadriga_lib_has_CU
 ```
 
 Add an entry when a new MATLAB or Python wrapper calls a C++ function with a different name. List the C++ functions the wrappers call to carry out their operation, not helpers for validation, sizing or set-up. The first function listed is the target of the C++ button on the MATLAB and Python pages; put the single-item function before its differently named vector variant. All listed C++ functions link back to the family. An unknown family, an unknown C++ name, an unknown Python name in `[python_names]` or a C++ function in two families stops the build. Overloads that share one name (for example the vector form of a function on a `std::vector` of arrayants) are one C++ function and need no entry.
+
+Named section descriptions are matched by their id and need no entry: the MATLAB and Python blocks of one id link each other and the C++ function, class or named block of that name (the `channel` blocks link the C++ class `channel`). That C++ entry links back to the blocks in their languages, also when a family lists it.
 
 ### Formulas
 
@@ -342,15 +350,15 @@ Errors stop the build; nothing is written. Warnings are printed and do not stop 
 |------------|------|----------|-------|-----|
 | `E-delim-open` | error | docs | An opening delimiter has no closing delimiter of its kind before the next opening delimiter or the end of the file. | Add the closing line (`MD!*/`, `SECTION!*/`, `SECTION_DESC!*/`) on its own, without spaces. |
 | `E-section-count` | error | docs | A file with `/*!MD` or `/*!SECTION_DESC` blocks has no `/*!SECTION` block or more than one, or the `/*!SECTION` block is not exactly one non-empty line. | One `/*!SECTION` block per file, holding only the section title. |
-| `E-name` | error | docs | The first line of an `/*!MD` block is not `# name`. | Write `# name` (member: `# .name`) and nothing else on the line. |
+| `E-name` | error | docs | The first line of an `/*!MD` block is not `# name`, or a `/*!SECTION_DESC` block starts with `# ` and its first line is not `# id` with a lower-case id or its second line (the title) is missing, empty or holds Markdown, links or HTML. | Write `# name` (member: `# .name`) and nothing else on the line; in a named section description `# id`, then the title. |
 | `E-fence` | error | docs | A code fence is not closed within its part (the summary line, the body of an `/*!MD` block, an `/*!SECTION_DESC` block, the body of a content page). | Close it with a line of at least as many backticks (or `~`) as the opener. |
 | `E-required` | error | docs | A required sub-block is missing. | Add `## Declaration:` (C++) or `## Usage:` (MATLAB, Python). |
-| `E-link` | error | docs | `[[name]]` matches no function on the API page of the same language. | Correct the name, use `.[[name]]` for a member function, or remove the link. |
-| `E-anchor` | error | docs | Two equal ids on one page: function names, section ids, heading ids or publication group ids (on the formats page across all format files). | Rename one, or give a heading an explicit `{#id}`. |
+| `E-link` | error | docs | `[[name]]` matches no function or named section description on the API page of the same language. | Correct the name, use `.[[name]]` for a member function, or remove the link. |
+| `E-anchor` | error | docs | Two equal ids on one page: function names, ids of named section descriptions, section ids, heading ids or publication group ids (on the formats page across all format files); or a named section description with a reserved id. | Rename one, or give a heading an explicit `{#id}`. |
 | `E-gap` | error | docs, website | A gap marker `%%GAP:` is not closed with `%%` on the same line (`docs` checks `docs_builder/content/`, the website build also `website_builder/content/` and the templates). | Close it on the same line. |
 | `E-table` | error | docs | A table and the text next to it have no blank line between them. | Add the blank line. |
 | `E-wrap` | error | docs | A wrapped line starts with `>` or `+ `. | Move the line break. |
-| `E-heading` | error | docs | In a doc block or on a content page, a text line underlined with `=` or `-` (setext heading) or a `#` heading that does not start in column 0; on a content page also a `#` heading in the body. The website build also reports a heading in a notebook cell that is not written as `## text` in column 0. | Write it as `## text` or `### text` at the start of the line; put a blank line before a `---` rule; the page title belongs in the front matter. |
+| `E-heading` | error | docs | In a doc block or on a content page, a text line underlined with `=` or `-` (setext heading) or a `#` heading that does not start in column 0; on a content page also a `#` heading in the body; in the body of a named section description also a `#` or `##` heading. The website build also reports a heading in a notebook cell that is not written as `## text` in column 0. | Write it as `## text` or `### text` at the start of the line; put a blank line before a `---` rule; the page title belongs in the front matter. |
 | `param-item` | warning | docs | An item in a parameter sub-block does not have the form ``- **`name`** — text``. | Rewrite the item; otherwise it is shown as a note row. |
 | `param-separator` | warning | docs | A parameter entry uses ` - ` or ` – ` instead of ` — `. | Use the em dash. |
 | `code-span` | warning | docs | A backtick run has no closing run in its paragraph. | Close the code span or escape the backtick. |
@@ -412,7 +420,7 @@ Every page of the website that has a Markdown version (a twin) links to it in th
 - Each twin starts with `# title`, then `Quadriga-Lib <version> · Web page: <URL>`, then an index table of its `##` headings when it has at least two (with a column of `###` links on content pages), then the lead and the body.
 - The text is copied line by line. Only these change: sub-block headings move one level down; `{...}` after headings is removed; fences without info string get the page language; `[[name]]`, raw `<a href>` links and trailing `<br>` become Markdown; link URLs are rewritten for the twin's location; gap markers are removed. Formulas, tables, note boxes and parameter items stay as written.
 - Anchors: every function, section and heading gets an explicit `<a id="..."></a>` line before it, with the same ids as the HTML page (for a section `<a id="sec-<slug>"></a>`). So `#generate_antenna`, `#sec-channel-functions` and `faq.md#cite` work in both formats, and links between twins use these ids. When you change how anchors are written, check on GitHub that a function link with a `.` (such as `#.is_valid`) still resolves.
-- Every function has the line "Also in: [C++](...) · [Python](...)" or "Not in: C++, Python" with the same information as the buttons on the website. "Not in" names a language without a counterpart; the line is never left out.
+- Every function and named section description has the line "Also in: [C++](...) · [Python](...)" or "Not in: C++, Python" with the same information as the buttons on the website. "Not in" names a language without a counterpart; the line is never left out.
 - `quadriga_lib_api_<lang>.md` has YAML front matter (title with the version, author, language), the general usage notes, a "Function Index" table (Function, Section, Summary) and then every section and function. Agents should read the index and then fetch only the section file `api/<lang>/<slug>.md`.
 - Links to website pages without a twin (the landing page, the Impressum) and to site files outside `docs/` (publications, the skill, the material model, the tutorials) are absolute `http://quadriga-lib.org/...` links in `docs/`.
 - `llms.txt` (format of llmstxt.org) lists the content pages, every data format, the three full API files and every API section with its number of functions, with absolute links; it is served at `http://quadriga-lib.org/llms.txt`. `docs/README.md` is the same list with relative links and a note that the files are generated.

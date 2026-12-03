@@ -252,6 +252,7 @@ math { font-family: "Latin Modern Math", "STIX Two Math", "Cambria Math", math; 
 .idx a { display: block; padding: 5px 8px; text-decoration: none; color: var(--fg); border-radius: 4px; }
 .idx a:hover { background: var(--surface); }
 .idx .fn a { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); padding-left: 20px; overflow-wrap: anywhere; }
+.idx .fn.named a { font-family: var(--font-sans); }  /* titles of named section descriptions are text, not names */
 .idx .fn a:hover { color: var(--fg); }
 .idx .sub a { padding-left: 20px; }  /* sub-headings of text pages: text font, indented */
 .idx a.current, .idx .fn a.current { color: var(--link); background: var(--pitch); font-weight: 600; }
@@ -280,6 +281,7 @@ math { font-family: "Latin Modern Math", "STIX Two Math", "Cambria Math", math; 
 .fn-entry > * + * { margin-top: var(--s3); }
 .fn-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s3); }
 .fn-head h3 { font-family: var(--font-mono); font-size: 1.375rem; font-weight: 500; overflow-wrap: anywhere; }
+.fn-entry.named .fn-head h3 { font-family: var(--font-sans); }
 .fn-head .anchor { color: var(--muted); text-decoration: none; font-weight: 400; opacity: 0; }
 .fn-head:hover .anchor, .fn-head .anchor:focus { opacity: 1; }
 .fn-brief { font-size: var(--fs-lg); }

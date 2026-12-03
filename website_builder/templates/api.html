@@ -18,7 +18,7 @@
 {% if s.desc %}
 <div class="section-desc">{{ s.desc }}</div>
 {% endif %}
-{% for f in s.functions %}
+{% for f in s.named + s.functions %}
 {% include "_fn_entry.html" %}
 {% endfor %}
 </section>

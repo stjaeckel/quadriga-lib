@@ -278,8 +278,16 @@ def _function(ctx, f, sec):
             else:
                 items.append({"rows": None, "html": frag(it)})
         subs.append({"label": label(sub), "parts": items})
-    return {"name": f.name, "pills": _pills(f, f.lang, ctx.location), "md": "api/%s/%s.md" % (f.lang, sec.slug),
-            "brief": frag(f.brief, tight=True), "intro": frag(f.intro), "subs": subs}
+    return {"name": f.name, "heading": f.name, "named": False, "pills": _pills(f, f.lang, ctx.location),
+            "md": "api/%s/%s.md" % (f.lang, sec.slug), "brief": frag(f.brief, tight=True), "intro": frag(f.intro),
+            "subs": subs}
+
+
+def _named(ctx, n, sec):
+    """A named section description, shown like a function entry: title as heading, pills, body."""
+    return {"name": n.name, "heading": n.title, "named": True, "pills": _pills(n, n.lang, ctx.location),
+            "md": "api/%s/%s.md" % (n.lang, sec.slug), "brief": None,
+            "intro": ctx.fragment(n.body.lines, "docblock", n.path, n.body.line, n.lang), "subs": []}
 
 
 def api_page(ctx, page):
@@ -288,6 +296,7 @@ def api_page(ctx, page):
     for sec in page.sections:
         desc = Markup("").join(ctx.fragment(d.lines, "docblock", d.path, d.line, lang) for d in sec.descs)
         sections.append({"title": sec.title, "slug": sec.slug, "desc": desc,
+                         "named": [_named(ctx, n, sec) for n in sec.named],
                          "functions": [_function(ctx, f, sec) for f in sec.functions]})
     return {"lang": lang, "display": config.LANG_TITLE[lang], "title": intro.title, "description": intro.description,
             "lead": ctx.inline(intro.lead, intro.path, lang), "others": [x for x in config.LANGS if x != lang],

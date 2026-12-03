@@ -1,7 +1,9 @@
-<article class="fn-entry" id="{{ f.name }}">
-<div class="fn-head"><h3>{{ f.name }}</h3><a class="anchor" href="#{{ f.name }}" aria-label="Link to {{ f.name }}">#</a></div>
+<article class="fn-entry{% if f.named %} named{% endif %}" id="{{ f.name }}">
+<div class="fn-head"><h3>{{ f.heading }}</h3><a class="anchor" href="#{{ f.name }}" aria-label="Link to {{ f.name }}">#</a></div>
 <div class="fn-langs"><span class="lbl">Also in</span>{% for label, href, here in f.pills %}{% if here %}<a class="pill" aria-current="page" href="{{ href }}">{{ label }}</a>{% elif href %}<a class="pill" href="{{ href }}">{{ label }}</a>{% else %}<span class="pill none" title="No {{ label }} counterpart">{{ label }} –</span>{% endif %}{% endfor %}<a class="md" href="{{ root }}{{ f.md }}">Markdown</a></div>
+{% if f.brief %}
 <p class="fn-brief">{{ f.brief }}</p>
+{% endif %}
 {{ f.intro }}
 {% for s in f.subs %}
 <h4>{{ s.label }}</h4>
