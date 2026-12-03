@@ -5,64 +5,271 @@
 
 Usage: python3 extract_matlab_comments.py <mex source .cpp> <output .m>
 Standard library only; runs on Python 3.10 and on Windows.
+Tables become aligned text columns, formulas Unicode text (docs_builder/README.md, "Formulas in the MATLAB help").
 """
 
 import os
 import sys
 import re
+import textwrap
+import unicodedata
 
 SITE_BASE_URL = "http://quadriga-lib.org"  # equals SITE_BASE_URL of docs_builder/qdocs/config.py (tested)
+HELP_WIDTH = 120  # line length of the help text, prefix included
+
+# The LaTeX subset: commands without arguments and their text
+_GREEK = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau upsilon phi chi psi " \
+         "omega Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega"
+SYMBOLS = {"\\" + g: c for g, c in zip(_GREEK.split(), "αβγδεζηθικλμνξπρστυφχψωΓΔΘΛΞΠΣΥΦΨΩ")}
+SYMBOLS.update({
+    "\\varphi": "φ", "\\phi": "φ", "\\vartheta": "ϑ", "\\varepsilon": "ε", "\\ell": "ℓ",
+    "\\cdot": "·", "\\times": "×", "\\pm": "±", "\\le": "≤", "\\leq": "≤", "\\ge": "≥", "\\geq": "≥",
+    "\\neq": "≠", "\\ne": "≠", "\\approx": "≈", "\\sim": "~", "\\in": "∈", "\\to": "→", "\\sum": "∑",
+    "\\infty": "∞", "\\dots": "…", "\\ldots": "…", "\\cdots": "…",
+    "\\lfloor": "⌊", "\\rfloor": "⌋", "\\lceil": "⌈", "\\rceil": "⌉", "\\lvert": "\x03", "\\rvert": "\x04",
+    "\\{": "{", "\\}": "}", "\\%": "%", "\\,": " ", "\\;": " ", "\\:": " ", "\\ ": " ", "\\!": "",
+    "\\quad": "\x02\x02", "\\qquad": "\x02\x02\x02\x02", "\\left": "", "\\right": ""})
+FUNCTIONS = {"\\" + f for f in "sin cos tan exp log ln lg arg max min".split()}  # written as their name
+ARG1 = {"\\mathbf", "\\mathrm", "\\text", "\\operatorname", "\\sqrt", "\\hat", "\\bar", "\\tilde"}
+ARG2 = {"\\frac", "\\tfrac", "\\dfrac"}
+COMMANDS = set(SYMBOLS) | FUNCTIONS | ARG1 | ARG2
+_ACCENTS = {"\\hat": "\N{COMBINING CIRCUMFLEX ACCENT}", "\\bar": "\N{COMBINING MACRON}",
+            "\\tilde": "\N{COMBINING TILDE}"}
+
+_TOKEN_RE = re.compile(r"\\[A-Za-z]+|\\.|\s+|.", re.S)
+COMMAND_RE = re.compile(r"\\(?:[A-Za-z]+|.)")
+_CODE_RE = re.compile(r"(`+)(.+?)(?<!`)\1(?!`)")
+# $$...$$, or $...$ with no space inside the dollars and no digit outside them (as the docs builder reads them)
+_MATH_RE = re.compile(r"\$\$(.+?)\$\$|(?<![\\\d$])\$(?![\s$])((?:\\.|[^\\$])+?)(?<![\s\\])\$(?![\d$])")
+# A $ left in the text that would open a formula: a formula not closed on its line
+_OPEN_RE = re.compile(r"(?<![\\$])\$(?![\s\d])")
+_TABLE_RE = re.compile(r"^\s*\|")
+_DELIMITER_RE = re.compile(r"^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
+
+
+def _arg(tokens, i):
+    """The next argument (a group or one atom) as text, and the index after it."""
+    while i < len(tokens) and tokens[i].isspace():
+        i += 1
+    if i == len(tokens):  # a command or script without its argument
+        return "", i
+    if tokens[i] == "{":
+        return _parse(tokens, i + 1, "}")
+    return _atom(tokens, i)
+
+
+def _term(s):
+    """s in parentheses if it holds more than one term: a space or an operator outside brackets."""
+    depth = 0
+    for c in s.strip():
+        depth += (c in "([{⌊⌈\x03") - (c in ")]}⌋⌉\x04")
+        if depth == 0 and (c.isspace() or c in "+-·×/=<>≤≥±,"):
+            return "(" + s.strip() + ")"
+    return s.strip()
+
+
+def _scripted(s, tokens, i):
+    """s in parentheses if a sub- or superscript follows it, so that the script covers all of it."""
+    return "(" + s + ")" if i < len(tokens) and tokens[i] in "_^" else s
+
+
+def _atom(tokens, i):
+    t = tokens[i]
+    if t == "{":
+        return _parse(tokens, i + 1, "}")
+    if t in "_^":
+        a, i = _arg(tokens, i + 1)
+        plain = a.replace("\x01", "")
+        bare = len(plain) == 1 or (plain.isdigit() if t == "^" else plain.isalnum())
+        return t + (plain if bare else "{" + a + "}") + "\x01", i  # a space if a letter follows the script
+    if t in ARG2:
+        a, i = _arg(tokens, i + 1)
+        b, i = _arg(tokens, i)
+        return _scripted(_term(a) + "/" + _term(b), tokens, i), i
+    if t in ARG1:
+        a, i = _arg(tokens, i + 1)
+        if t == "\\sqrt":
+            return _scripted("√" + _term(a), tokens, i), i
+        if t in _ACCENTS:
+            return a[:1] + _ACCENTS[t] + a[1:], i
+        return a, i
+    if t in FUNCTIONS:  # \x01: a space where a letter or digit touches the name, also after its scripts
+        name, i = "\x01" + t[1:], i + 1
+        while i < len(tokens) and tokens[i] in "_^":
+            script, i = _atom(tokens, i)
+            name += script
+        return name + "\x01", i
+    return SYMBOLS.get(t, " " if t.isspace() else t), i + 1
+
+
+def _parse(tokens, i, stop=None):
+    out = ""
+    while i < len(tokens) and tokens[i] != stop:
+        piece, i = _atom(tokens, i)
+        out += piece
+    return out, i + 1
+
+
+def latex_to_text(tex):
+    """Unicode text of a LaTeX formula; commands outside the subset stay as written."""
+    s = _parse(_TOKEN_RE.findall(tex), 0)[0]
+    s = re.sub(r"(?<=[\w}])\x01+(?=\w)", " ", s).replace("\x01", "")
+    s = re.sub(r"\s+", " ", s)
+    s = re.sub(r" ?(\x02+) ?", r"\1", s).replace("\x02", " ")
+    s = re.sub(r"([(\[{⌊⌈\x03]) ", r"\1", s)
+    s = re.sub(r" ([)\]}⌋⌉\x04])", r"\1", s)
+    return s.replace("\x03", "|").replace("\x04", "|").strip()
+
+
+def inline_parts(line):
+    """[(kind, text)] of one line: "code" (a code span without its backticks), "math" (the TeX of a formula), "text"."""
+    parts = []
+    for k, piece in enumerate(_CODE_RE.split(line)):
+        if k % 3 == 2:
+            parts.append(("code", piece))
+        elif k % 3 == 0:
+            for j, sub in enumerate(_MATH_RE.split(piece)):
+                if j % 3 == 0:
+                    parts.append(("text", sub))
+                elif sub is not None:
+                    parts.append(("math", sub))
+    return parts
+
+
+def plain_text(line):
+    """A line of the help: code spans as written, formulas as Unicode text, Markdown markup removed."""
+    out = ""
+    for kind, s in inline_parts(line):
+        if kind == "text":
+            s = s.replace('<br>', '').replace('*', '')
+            s = re.sub(r'\\([!-/:-@\[-`{-~])', r'\1', s)
+        out += latex_to_text(s) if kind == "math" else s
+    return out
+
+
+def blocks(lines):
+    """[(kind, first, end)] of the body lines: "code" (a fence with its lines), "table", "display" (a $$...$$ formula,
+    may span lines), "line"."""
+    out, i = [], 0
+    while i < len(lines):
+        ln, j = lines[i], i + 1
+        if ln.startswith('```'):
+            while j < len(lines) and not lines[j].startswith('```'):
+                j += 1
+            out.append(("code", i, min(j + 1, len(lines))))
+            i = j + 1
+            continue
+        if _TABLE_RE.match(ln) and j < len(lines) and _DELIMITER_RE.match(lines[j]):
+            while j < len(lines) and _TABLE_RE.match(lines[j]):
+                j += 1
+            out.append(("table", i, j))
+        elif ln.lstrip().startswith("$$"):
+            rest = [ln.lstrip()[2:]] + lines[j:]
+            k = next((k for k, r in enumerate(rest) if "$$" in r or (k and r.startswith('```'))), None)  # closes it
+            if k is not None and rest[k].rstrip().endswith("$$") and rest[k].count("$$") == 1:
+                j = i + k + 1
+                out.append(("display", i, j))
+            else:  # not closed, or text after the closing $$: read as a line
+                out.append(("line", i, j))
+        else:
+            out.append(("line", i, j))
+        i = j
+    return out
+
+
+def formula_commands(lines):
+    """(line index, command) of every LaTeX command in the formulas of lines, outside code; "$" for a formula that is
+    not closed on its line (the help would show it as LaTeX)."""
+    out = []
+    for kind, first, end in blocks(lines):
+        if kind == "display":
+            out += [(first + k, c) for k, ln in enumerate(lines[first:end]) for c in COMMAND_RE.findall(ln)]
+        elif kind != "code":
+            for k in range(first, end):
+                texts = _cells(lines[k]) if kind == "table" else [lines[k]]  # the help reads a table by cells
+                parts = [p for t in texts for p in inline_parts(t)]
+                out += [(k, c) for kind2, s in parts if kind2 == "math" for c in COMMAND_RE.findall(s)]
+                out += [(k, "$")] if any(kind2 == "text" and _OPEN_RE.search(s) for kind2, s in parts) else []
+    return out
+
+
+def _width(s):
+    return sum(not unicodedata.combining(c) for c in s)
+
+
+def _cells(row):
+    row = row.strip()
+    row = row[1:] if row.startswith("|") else row
+    row = row[:-1] if row.endswith("|") and not row.endswith("\\|") else row
+    return [c.strip().replace("\\|", "|").replace("<br>", " ") for c in re.split(r"(?<!\\)\|", row)]
+
+
+def render_table(rows, mex_dir):
+    """Help lines of a Markdown table: aligned columns, or one block of 'column: value' lines per row if wider than
+    HELP_WIDTH."""
+    indent = " " * (len(rows[0]) - len(rows[0].lstrip()))
+    head = [plain_text(plain_links(c, mex_dir)) for c in _cells(rows[0])]
+    align = [(c.startswith(":") and c.endswith(":")) * "c" or c.endswith(":") * "r" for c in _cells(rows[1])]
+    align += [""] * (len(head) - len(align))
+    body = [([plain_text(plain_links(c, mex_dir)) for c in _cells(r)] + [""] * len(head))[:len(head)] for r in rows[2:]]
+    widths = [max(_width(r[k]) for r in [head] + body) for k in range(len(head))]
+    if 4 + len(indent) + sum(widths) + 2 * (len(widths) - 1) <= HELP_WIDTH:
+        def pad(s, w, a):
+            n = w - _width(s)
+            left = n // 2 if a == "c" else n if a == "r" else 0
+            return " " * left + s + " " * (n - left)
+        out = [indent + "  ".join(pad(c, w, a) for c, w, a in zip(r, widths, align)).rstrip() for r in [head] + body]
+        out.insert(1, indent + "  ".join("-" * w for w in widths))
+        return out
+    out = []
+    for r in body:
+        out += [""] if out else []
+        for h, v in zip(head, r):
+            if v:
+                out += textwrap.wrap(h + ": " + v if h else v, HELP_WIDTH - 4, initial_indent=indent,
+                                     subsequent_indent=indent + "    ", break_long_words=False, break_on_hyphens=False)
+    return out
 
 
 def plain_links(line, mex_dir):
     """[[name]] and .[[name]] become the name if mex_dir holds <name in lower case>.cpp (a MEX function);
     otherwise the name is a named section description and the link becomes 'name (<URL of its entry>)'.
-    [text](url) becomes 'text (url)'."""
+    [text](url) and a raw <a ... href="url">text</a> become 'text (url)', with the site URL before a url relative to the
+    site root (not before one that starts with '#' or '../')."""
     def wiki(m):
         name = m.group(1)
         if os.path.isfile(os.path.join(mex_dir, name.lower() + ".cpp")):
             return name
         return "%s (%s/mex_api.html#%s)" % (name, SITE_BASE_URL, name.lower())
 
+    def link(text, url):
+        return "%s (%s)" % (text, url if re.match(r"[a-z]+:|#|\.\./", url) else SITE_BASE_URL + "/" + url)
+
     line = re.sub(r"\[\[([^\[\]]+)\]\]", wiki, line)
-    return re.sub(r"\[([^\]]*)\]\(([^)\s]*)\)", r"\1 (\2)", line)
+    line = re.sub(r'<a [^>]*href="([^"]*)"[^>]*>([^<]*)</a>', lambda m: link(m.group(2), m.group(1)), line)
+    return re.sub(r"\[([^\]]*)\]\(([^)\s]*)\)", lambda m: link(m.group(1), m.group(2)), line)
 
 
 def markdown_converter(content_md, mex_dir):
     lines = content_md.split('\n')
-    content_mat = []
-    in_code = False
-
-    for ind, line in enumerate(lines):
-        # Fence lines are left out; the lines between them are code and are kept as written
-        if line.startswith('```'):
-            in_code = not in_code
-            continue
-        if in_code:
-            content_mat.append('%   ' + line)
-            continue
-        # Check if line starts with a heading syntax (e.g., #, ##, ###, etc.); the '#' go before the links
-        # become URLs, which hold a '#'
-        if ind < 2:
-            content_mat.append('% ' + plain_links(line, mex_dir))
-        elif line.startswith('#'):
-            line = line.replace('#', '')
-            line = line.replace('<br>', '')
-            content_mat.append('%' + plain_links(line, mex_dir))
-        elif line.lstrip().startswith('|'):
-            line = plain_links(line, mex_dir)
-            line = line.replace('*', ' ')
-            line = line.replace('`', ' ')
-            content_mat.append('%   ' + line)
+    content_mat = ['% ' + plain_links(line, mex_dir) for line in lines[:2]]  # name and summary as written
+    body = lines[2:]
+    for kind, first, end in blocks(body):
+        line = body[first]
+        if kind == "code":  # fence lines are left out; the lines between them are kept as written
+            content_mat += ['%   ' + ln for ln in body[first + 1:end] if not ln.startswith('```')]
+        elif kind == "table":
+            content_mat += ['%   ' + ln for ln in render_table(body[first:end], mex_dir)]
+        elif kind == "display":
+            tex = " ".join(ln.strip() for ln in body[first:end])[2:-2]
+            indent = len(line) - len(line.lstrip())
+            content_mat.append('%   ' + " " * (indent + 4) + latex_to_text(tex))
+        elif line.startswith('#'):  # the '#' go before the links become URLs, which hold a '#'
+            content_mat.append('%' + plain_links(line.replace('#', '').replace('<br>', ''), mex_dir))
         else:
-            line = plain_links(line, mex_dir)
-            line = line.replace('<br>', '')
-            line = line.replace('*', '')
-            line = line.replace('`', '')
-            line = re.sub(r'<a href=[^>]*>([^<]*)<\/a>', r'\1', line)
-            content_mat.append('%   ' + line)
-   
+            content_mat.append('%   ' + plain_text(plain_links(line, mex_dir)))
     return '\n'.join(content_mat)
+
 
 def extract_matlab_comments(mex_filename, m_filename):
     with open(mex_filename, 'r', encoding='utf-8') as file:

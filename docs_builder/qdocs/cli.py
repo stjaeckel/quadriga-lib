@@ -124,6 +124,7 @@ def build_docs(root, diag):
     links.set_index(model["api"], diag)
     links.set_formats(model["formats"])
     render_md.check_parts(model, diag)
+    checks.check_mex_latex(model, diag)
     diag.gaps.extend(prose.gap_scan(root, [config.DOCS_CONTENT], diag))
     if diag.errors:
         return model, {}

@@ -6,6 +6,8 @@
 import posixpath
 import re
 
+import extract_matlab_comments  # docs_builder/, which holds qdocs, is on the path
+
 from . import links, render_md
 
 # The explicit anchors that the twins carry, one per id
@@ -67,3 +69,18 @@ def check_markdown(mapping, scope, diag, paths=None, left_out=None):
                 diag.error(*where, "link target missing: %s" % url)
             elif frag and (file_part.endswith(".html") or file_part in paths) and frag not in collect_ids(mapping, file_part, cache):
                 diag.error(*where, "anchor missing: %s (no id '%s' in %s)" % (url, frag, file_part))
+
+
+LATEX_MESSAGE = "E-latex: '%s' is not in the LaTeX subset of the MATLAB help (docs_builder/README.md, " \
+                "\"Formulas in the MATLAB help\")"
+OPEN_MESSAGE = "E-latex: a formula is not closed on this line; the MATLAB help would show it as LaTeX (do not wrap a formula)"
+
+
+def check_mex_latex(model, diag):
+    """E-latex for each command in a formula of a MEX doc block that the MATLAB help generator does not render."""
+    for path, first, lines in render_md.api_parts(model["api"]["mex"], intro=False):
+        for i, command in extract_matlab_comments.formula_commands(lines):
+            if command == "$":
+                diag.error(path, first + i, OPEN_MESSAGE)
+            elif command not in extract_matlab_comments.COMMANDS:
+                diag.error(path, first + i, LATEX_MESSAGE % command)

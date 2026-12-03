@@ -33,7 +33,7 @@ def test_entry_point_and_usage_errors(mini_repo):
 
 
 def test_imports_are_standard_library():
-    allowed = set(sys.stdlib_module_names) | {"qdocs", "tomllib", "tomli"}
+    allowed = set(sys.stdlib_module_names) | {"qdocs", "extract_matlab_comments", "tomllib", "tomli"}
     files = sorted(DOCS_BUILDER.rglob("*.py"))
     assert DOCS_BUILDER / "build.py" in files and DOCS_BUILDER / "qdocs" / "cli.py" in files
     for path in files:

@@ -401,17 +401,22 @@ def index_file(model, location):
     return _text(out)
 
 
+def api_parts(page, intro=True):
+    """(path, first line, lines) of every source part of an API page; with intro=False without its intro page."""
+    parts = [(page.intro.path, page.intro.body_line, page.intro.body)] if intro else []
+    for sec in page.sections:
+        parts += [(d.path, d.line, d.lines) for d in sec.descs]
+        parts += [(n.body.path, n.body.line, n.body.lines) for n in sec.named]
+        for f in sec.functions:
+            parts += [(p.path, p.line, p.lines) for p in [f.brief, f.intro]]
+            parts += [(s.heading.path, s.heading.line, s.heading.lines + s.content.lines) for s in f.subblocks]
+    return parts
+
+
 def check_parts(model, diag):
     """One pass over every source part of docs/: E-link for unresolved [[name]] and the code-span warning."""
     for lang, page in model["api"].items():
-        parts = [(page.intro.path, page.intro.body_line, page.intro.body)]
-        for sec in page.sections:
-            parts += [(d.path, d.line, d.lines) for d in sec.descs]
-            parts += [(n.body.path, n.body.line, n.body.lines) for n in sec.named]
-            for f in sec.functions:
-                parts += [(p.path, p.line, p.lines) for p in [f.brief, f.intro]]
-                parts += [(s.heading.path, s.heading.line, s.heading.lines + s.content.lines) for s in f.subblocks]
-        for path, first, lines in parts:
+        for path, first, lines in api_parts(page):
             code_mask(lines, diag, path, first)
             for i, name, member in wikilinks(lines):
                 if not links.resolve(lang, name, member):
