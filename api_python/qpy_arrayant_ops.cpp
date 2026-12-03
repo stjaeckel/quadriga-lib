@@ -50,7 +50,7 @@ $c$ the propagation speed.<br><br>
 | Task | Functions |
 | ---- | --------- |
 | Create | [[generate_antenna]], [[generate_irs]], [[generate_speaker]], [[qdant_read]] |
-| Evaluate | [[interpolate_pattern]], [[calc_directivity]], [[calc_beamwidth]] |
+| Evaluate | [[interpolate_pattern]], [[calc_directivity]], [[calc_beamwidth]], [[calc_aperture]] |
 | Transform | [[apply_port_weights]], [[rotate_pattern]] |
 | Edit and combine | [[join_arrays]], [[copy_element]] |
 | Store, show | [[qdant_write]], [[export_pattern_obj]] |
@@ -210,6 +210,54 @@ py::array_t<double> calc_directivity(const py::dict &arrayant,
     // Multi-frequency: 2D output (n_out, n_freq)
     const arma::mat directivity_dBi = quadriga_lib::calc_directivity(ant_multi, i_el);
     return qd_python_copy2numpy(&directivity_dBi);
+}
+
+/*!MD
+# calc_aperture
+Size of an antenna array in m in its horizontal and vertical dimension
+
+- The span of the element positions between the outer element centres: `D_h` along the local y-axis, `D_v` along the
+  local z-axis; a single element gives 0
+- The array size of TR 38.901 eq. (7.6-8), from which [[init_link_states]] sets the number of rays of the `_LB`
+  methods
+
+## Usage:
+```
+size_m = quadriga_lib.arrayant.calc_aperture( arrayant, *, strict )
+```
+
+## Inputs:
+- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
+
+## Output:
+- **`size_m`** — `[D_h, D_v]` in m; `(2,)`, 4D input `(2, n_freq)`
+
+## Example:
+```
+bs = qd.arrayant.generate_antenna("3gpp", 10.0, center_freq=3.5e9, panel=[4, 4])
+
+# 4 x 4 elements at lambda / 2: 1.5 lambda in both dimensions
+size_m = qd.arrayant.calc_aperture(bs)
+```
+
+## See also:
+- [[generate_antenna]] (arrays with element positions)
+- [[init_link_states]] (number of rays from the bandwidth and the BS array)
+MD!*/
+
+py::array_t<double> calc_aperture(const py::dict &arrayant, const py::handle &strict)
+{
+    // Validated by the C++ function
+    const auto ant_multi = qd_python_dict2arrayant_multi(arrayant, "arrayant", strict, true, false, false, false);
+    if (ant_multi.size() == 1) // Single frequency: 1D output (2,)
+    {
+        const arma::vec size_m = quadriga_lib::calc_aperture(ant_multi[0]);
+        return qd_python_copy2numpy(&size_m);
+    }
+    const arma::mat size_m = quadriga_lib::calc_aperture(ant_multi);
+    return qd_python_copy2numpy(&size_m);
 }
 
 /*!MD

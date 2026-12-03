@@ -87,6 +87,35 @@ static inline void qd_gbsm_check_links(const arma::mat *tx_pos, const arma::mat 
         throw std::invalid_argument("Input 'tx_pos' must be finite.");
 }
 
+// The methods of the GBSM chain as flags: tr = "38.901" or "38.901_LB" (clusters per frequency), mf = "38.901_MF" or
+// "38.901_MF_LB" (TR 38.901 clause 7.6.5.1), qd = "quadriga", lb = one of the _LB methods (clause 7.6.2.2); any other
+// string throws std::invalid_argument naming the input 'name'; qd_gbsm_method_known checks without throwing
+// Used by:
+// - gbsm_rays_from_paths.cpp (qd_gbsm_method)
+// - layout_pipeline.cpp (both)
+// - qd_gbsm_rays.cpp (qd_gbsm_method_known)
+// - ssf_clusters.cpp, ssf_rays.cpp (qd_gbsm_method)
+static inline bool qd_gbsm_method_known(const std::string &method)
+{
+    return method == "38.901" || method == "38.901_MF" || method == "38.901_LB" || method == "38.901_MF_LB" || method == "quadriga";
+}
+struct qd_gbsm_method_t
+{
+    bool tr = false, mf = false, qd = false, lb = false;
+};
+static inline qd_gbsm_method_t qd_gbsm_method(const std::string &method, const std::string &name = "method")
+{
+    qd_gbsm_method_t m;
+    m.lb = method == "38.901_LB" || method == "38.901_MF_LB";
+    m.tr = method == "38.901" || method == "38.901_LB";
+    m.mf = method == "38.901_MF" || method == "38.901_MF_LB";
+    m.qd = method == "quadriga";
+    if (!qd_gbsm_method_known(method))
+        throw std::invalid_argument("Input '" + name +
+                                    "' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'.");
+    return m;
+}
+
 // Azimuth in [rad] wrapped to [-pi, pi)
 // Used by:
 // - qd_helpers_channel.cpp (qd_link_level_cdl)

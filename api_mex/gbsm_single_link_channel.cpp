@@ -24,7 +24,8 @@ Channel coefficients of one link at one frequency over one segment
   per call); LOS and GR taps are present whenever `rays` holds them, also at zero power. The delay of a tap per
   element pair is the mean of the rays' delays weighted by `rays.power` at `i_freq` (equal weights where they sum to
   0)
-- `'taps'` is exact at the phase center for the TR methods (the rays of a tap share one delay); for `'quadriga'` only
+- `'taps'` is exact at the phase center for `'38.901'` and `'38.901_MF'` (the rays of a tap share one delay); for
+  `'quadriga'` and the `_LB` methods only
   at the carrier: a tap sums rays of different delays and is frequency-selective within the band, so use `'rays'` for
   wide bands. `'rays'`: one path per kept ray in ray order, exact at any bandwidth; the path data are those of
   `ssf_paths` at the snapshot for these rays

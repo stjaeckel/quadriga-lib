@@ -57,6 +57,7 @@ messages pass through, also for fields the function does not use. A field `Subpa
 | --- | --- | --- |
 | `'38.901'` | `'lsf'`; `'cluster'` 0 and one per frequency; `'ray'` one per frequency | per frequency `k`: [[ssf_clusters]] and [[ssf_rays]] (`i_freq = 1`) with slice `k` of all per-frequency inputs (`center_freq`, `lsp`, `lsp_mu`, `lsp_sigma`, `rnd_freq`, `rnd_ray`, `eod_offset_deg`, `gr_eps`) |
 | `'38.901_MF'` | as `'38.901'` | [[lsp_generate]] at the anchor frequency with the same `rnd` gives `lsp_anchor`; [[ssf_clusters]] once; [[ssf_rays]] per frequency `k` with `i_freq = k` |
+| `'38.901_LB'`, `'38.901_MF_LB'` | as `'38.901'` | as `'38.901'` and `'38.901_MF'`; the ray model of TR 38.901 clause 7.6.2.2 (table in [[ssf_rays]]), `NumSubPaths` rays per cluster |
 | `'quadriga'` | `'lsf'`; `'cluster'` 0; `'ray'` 0 | [[ssf_clusters]] and [[ssf_rays]] once for all frequencies |
 
 For moved positions, evaluate [[gbsm_draw]] (`'lsf'`), [[path_loss]], [[lsp_generate]] and for indoor UTs [[o2i_loss]]
@@ -94,13 +95,15 @@ or be filled directly (fields in [[gbsm_rays]]); continue with step 6.<br><br>
 with s the slot and i the sub-cluster (0, 1, 2) of a split cluster, else 0 (LOS 0, GR 3, the first NLOS cluster 3
 without and 6 with GR). Both are labels, not indices: the wrappers do not shift them.<br><br>
 
-**Model properties.** UTs closer than `SC_lambda` get correlated clusters and rays (TR 38.901 clause 7.6.3.1). In the TR
-methods, the tap fading of separately dropped UTs then stays correlated over metres instead of a few wavelengths
-(tap-power correlation 0.5 at about 0.3·`SC_lambda`, 0.1 at 0.8·`SC_lambda`); `'quadriga'` avoids this. In all methods,
+**Model properties.** UTs closer than `SC_lambda` get correlated clusters and rays (TR 38.901 clause 7.6.3.1). In `'38.901'` and `'38.901_MF'`, the tap
+fading of separately dropped UTs then stays correlated over metres instead of a few wavelengths
+(tap-power correlation 0.5 at about 0.3·`SC_lambda`, 0.1 at 0.8·`SC_lambda`); `'quadriga'` and the `_LB` methods, whose ray delays change over
+about 1.6·c·c_DS/c_ASA, avoid this from about two wavelengths on (with the preset `Exp256`, nearer UTs decorrelate
+faster than a moved UT). In all methods,
 the cluster delays and angles of separately dropped UTs change faster than for a moved UT, so their single-frequency
 channel and Doppler are wrong at small distances: for close UTs, drop once and move them with [[ssf_paths]] or
-[[gbsm_single_link_channel]]. Across bands, `'quadriga'` uses one ray set, so the fading is correlated; the TR methods
-draw coupling, XPR and phases per frequency, so it is independent, also with `'38.901_MF'`, which keeps the delays and
+[[gbsm_single_link_channel]]. Across bands, `'quadriga'` uses one ray set, so the fading is correlated; the TR methods draw coupling, XPR and phases per frequency
+(the `_LB` methods also the ray offsets and delays), so it is independent, also with `'38.901_MF'`, which keeps the delays and
 angles. The coefficients of all paths include the phase −2π·`path_length`/λ. TR 38.901 eq. (7.5-22) has no such phase
 for NLOS rays, so the single-frequency channels of nearby, separately dropped UTs are less correlated than in the TR.
 For metric 6 of Table 7.8-5 (TR methods), use output `'rays'` and mobility `'phase'` of [[gbsm_single_link_channel]],
@@ -133,7 +136,7 @@ Ray struct
 
 | Field | Class, size | Meaning | Set by |
 | --- | --- | --- | --- |
-| `method` | char | `'38.901'`, `'38.901_MF'` or `'quadriga'`; GR power law and default mobility | all |
+| `method` | char | `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` or `'quadriga'`; GR power law and default mobility | all |
 | `tx_pos`, `rx_pos` | double, `[3, 1]` | Tx and Rx position the ray data refer to in [m] | all |
 | `center_freq` | double, `[n_freq, 1]` | Carrier frequencies in [Hz] | all |
 | `delay` | double, `[n_ray, 1]` | Delays in [s] relative to the LOS delay d3D / c, d3D the Tx-Rx distance | all |

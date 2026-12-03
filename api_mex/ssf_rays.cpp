@@ -13,7 +13,7 @@ SECTION!*/
 
 /*!MD
 # SSF_RAYS
-Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clause 7.6.16)
+Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clauses 7.6.2.2 and 7.6.16)
 
 - Splits the clusters of [[ssf_clusters]] into rays and returns one ray struct per link (fields in [[gbsm_rays]]):
   delays, coefficient powers, angles, polarization transfer matrices with initial phases, path types and tap indices;
@@ -24,39 +24,39 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
   from 1) at `1 + G + (n - 1)·M + m` (`G` = 1 with GR, `M` = `NumSubPaths`); clusters at power 0 keep their rays at
   power 0
 - LOS and GR rays: delay, angles and power of their slot; Jones matrix diag(1, -1) (LOS), GR as in [[ssf_clusters]]
-- NLOS rays: power P_n / `NumSubPaths`; offsets of Table 7.5-3 scaled by the cluster spreads `PerClusterAS_D`,
-  `PerClusterAS_A`, `PerClusterES_A` and the cluster ESD of eq. (7.5-20), `PerClusterES_D_scale`·10^(`lsp_mu` of
-  ESD), or `PerClusterES_D` if the scale is 0; coupling (step 8): within a cluster or sub-cluster, the ray with the k-th
-  smallest value of a quantity's rank block gets the k-th smallest offset, separately for AOD, AOA, EOD and EOA
+- NLOS rays by the method, table below: offsets scaled by the cluster spreads `PerClusterAS_D`, `PerClusterAS_A`,
+  `PerClusterES_A` and the cluster ESD of eq. (7.5-20), `PerClusterES_D_scale`·10^(`lsp_mu` of ESD), or
+  `PerClusterES_D` if the scale is 0; coupling (step 8, not for the `_LB` methods): within a cluster or sub-cluster,
+  the ray with the k-th smallest value of a quantity's rank block gets the k-th smallest offset, separately for AOD,
+  AOA, EOD and EOA
 - c_DS, the cluster DS of Table 7.5-6: `max(PerClusterDS_min, PerClusterDS + PerClusterDS_gamma·lg f')` ns with
   `f' = max(center_freq/1e9, PerClusterDS_fc_min)`; 3.91 ns where `PerClusterDS` = 0
-- `NumSubPaths` other than 20: the offsets of QuaDRiGa-NG (the MATLAB QuaDRiGa fork that uses this library) below 20
-  (mean 0, rms 1), Laplacian quantiles at the rms of Table 7.5-3 above 20; no sub-clusters
 
-| Method | `'38.901'`, `'38.901_MF'` | `'quadriga'` |
-| --- | --- | --- |
-| Frequencies per call | `i_freq` only; slice `i_freq` of `rnd_ray`; `'38.901'` takes one frequency | all; one geometry, per frequency powers, XPR and Jones matrices; the shared `'ray'` set |
-| Ray delays | cluster delay; sub-clusters + 0, 1.28, 2.56 c_DS (Table 7.5-5) | cluster delay + 2·c_DS·(u - mean of u in the cluster), u of block 14; negative delays set to 0 |
-| Taps | sub-cluster of the two strongest clusters (`NumSubPaths` = 20), else cluster | cluster |
-| c_DS, cluster ESD | at frequency `i_freq` | mean over the frequencies |
+| Method | `'38.901'`, `'38.901_MF'` | `'38.901_LB'`, `'38.901_MF_LB'` (clause 7.6.2.2) | `'quadriga'` |
+| --- | --- | --- | --- |
+| Frequencies per call | `i_freq` only; slice `i_freq` of `rnd_ray`; `'38.901'` takes one frequency | as `'38.901'`, `'38.901_MF'` | all; one geometry, per frequency powers, XPR and Jones matrices; the shared `'ray'` set |
+| Offsets | Table 7.5-3, coupled (step 8) | c·α, α = 4·Φ(x) - 2 of blocks 0 to 3 (item 1) | Table 7.5-3, coupled |
+| Angles | offsets added to azimuth and elevation, elevation folded at the poles (step 7) | as `'38.901'` | offset pattern rotated to the cluster direction; equal at elevation 0 |
+| Ray delays | cluster delay; sub-clusters + 0, 1.28, 2.56 c_DS (Table 7.5-5) | cluster delay + 2·c_DS·(u - min of u in the cluster), u of block 14 (item 2) | cluster delay + 2·c_DS·(u - mean of u in the cluster), u of block 14; negative delays set to 0 |
+| Ray powers | P_n / `NumSubPaths` | P_n·w_m / Σ w, w_m = exp(-2·u_m - √2·Σ\|α\|) over the four angles (item 3, eq. (7.6-6) in the form of clause 8.4) | P_n / `NumSubPaths` |
+| Taps | sub-cluster of the two strongest clusters (`NumSubPaths` = 20), else cluster | cluster | cluster |
+| Polarization | XPR and four initial phases per ray (steps 9, 10) | as `'38.901'` | rotation model of QuaDRiGa: one phase, XPR per ray and per cluster |
+| c_DS, cluster ESD | at frequency `i_freq` | at frequency `i_freq` | mean over the frequencies |
 
-| Option | Default (TR) | Alternative (QuaDRiGa-NG) |
-| --- | --- | --- |
-| `angle_model` | `'additive'`: offsets added to azimuth and elevation, elevation folded at the poles (step 7) | `'rotation'`: offset pattern rotated to the cluster direction; equal at elevation 0 |
-| `pol_model` | `'38.901'`: XPR and four initial phases per ray (steps 9, 10) | `'quadriga'`: rotation polarization model of QuaDRiGa, one phase, XPR per ray and per cluster |
-| `pol_variability` | `false` | `true`: clause 7.6.16 on the NLOS rays with std `PolVar_sigma` (field default 0: no effect); `pol_model = '38.901'` only |
-
+- `NumSubPaths` other than 20 (TR offsets): the offsets of QuaDRiGa-NG (the MATLAB QuaDRiGa fork that uses this
+  library) below 20 (mean 0, rms 1), Laplacian quantiles at the rms of Table 7.5-3 above 20; no sub-clusters
 - Sub-clusters (step 11): the two clusters of largest power at frequency `i_freq` (equal powers: lower index first),
   rays at the positions 1-10, 11-16 and 17-20 (TR rays 1-8, 19, 20; 9-12, 17, 18; 13-16); every tap is a contiguous
   block of rays
-- `pol_model = 'quadriga'`: the matrix refers to the end with the larger z, then x, then y (coordinates within 1 mm
+- `_LB` methods: `NumSubPaths` is the number of rays M of eq. (7.6-8); [[init_link_states]] sets it from the
+  bandwidth and the BS array; a tap holds rays of different delays, so wide bands need the rays, not the taps
+- `'quadriga'`: the polarization matrix refers to the end with the larger z, then x, then y (coordinates within 1 mm
   count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get transposed matrices
 
 ## Usage:
 ```
 rays = quadriga_lib.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu, lsp_sigma, delay, ...
-    power, aod, eod, aoa, eoa, rnd_ray, method, i_freq, angle_model, pol_model, gr_eps, ...
-    pol_variability, random_phase );
+    power, aod, eod, aoa, eoa, rnd_ray, method, i_freq, gr_eps, pol_variability, random_phase );
 ```
 
 ## Inputs:
@@ -66,18 +66,20 @@ rays = quadriga_lib.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu,
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`center_freq`** — Carrier frequencies in [Hz]; `[n_freq]`
 - **`lsp`**, **`lsp_mu`**, **`lsp_sigma`** — LSPs, log-domain means and std from [[lsp_generate]], slices and units as
-  there; used: the ESD mean and the XPR mean and std, the XPR LSP for `pol_model = 'quadriga'`; `[n_link, n_freq, 8]`
+  there; used: the ESD mean and the XPR mean and std, the XPR LSP for `'quadriga'`; `[n_link, n_freq, 8]`
 - **`delay`**, **`power`**, **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Cluster delays, powers and angles, outputs 1 to
   6 of [[ssf_clusters]] in this order (`n_slot` slots); `power` `[n_link, n_slot, n_freq]`, the others
-  `[n_link, n_slot, n_freq]` for `'38.901_MF'`, else `[n_link, n_slot, 1]`
+  `[n_link, n_slot, n_freq]` for `'38.901_MF'` and `'38.901_MF_LB'`, else `[n_link, n_slot, 1]`
 - **`rnd_ray`** — `'ray'` sets from [[gbsm_draw]] (`n_gen` columns); TR methods: slice `k` = set `k`,
-  `[n_link, n_gen, n_freq]`; `'quadriga'`: the shared set (`set_id = 0`), `[n_link, n_gen]`
-- **`method`** — Method of [[ssf_clusters]]: `'38.901'`, `'38.901_MF'` or `'quadriga'`; default: `'38.901'`
+  `[n_link, n_gen, n_freq]`, or only the set of `i_freq`, `[n_link, n_gen]`; `'quadriga'`: the shared set (`set_id = 0`),
+  `[n_link, n_gen]`
+- **`method`** — Method of [[ssf_clusters]]: `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` or `'quadriga'`;
+  see the table; default: `'38.901'`
 - **`i_freq`** — TR methods: index into `center_freq`, 1-based; `'quadriga'`: must be 1; default: 1
-- **`angle_model`**, **`pol_model`** — See the option table; default: `'additive'`, `'38.901'`
 - **`gr_eps`** *(optional)* — Complex ground permittivity from [[lsp_generate]]; required if `GR_enabled`, else
   ignored; `[n_link, n_freq]`
-- **`pol_variability`** — TR 7.6.16 polarization power variability, see the option table; default: `false`
+- **`pol_variability`** — TR methods: polarization power variability of clause 7.6.16 on the NLOS rays, with std
+  `PolVar_sigma` (field default 0: no effect); default: `false`
 - **`random_phase`** — `false`: all initial phases 0; default: `true`
 
 ## Output:
@@ -93,7 +95,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 14 || nrhs > 21)
+    if (nrhs < 14 || nrhs > 19)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 1)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -114,13 +116,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::cube rnd_ray = qd_mex_get_Cube<double>(prhs[13], false, "rnd_ray");
     const std::string method = (nrhs < 15) ? std::string("38.901") : qd_mex_get_string(prhs[14], "38.901", "method");
     const arma::uword i_freq = (nrhs < 16) ? 0 : qd_mex_get_index(prhs[15], "i_freq"); // 1-based -> 0-based
-    const std::string angle_model = (nrhs < 17) ? std::string("additive") : qd_mex_get_string(prhs[16], "additive", "angle_model");
-    const std::string pol_model = (nrhs < 18) ? std::string("38.901") : qd_mex_get_string(prhs[17], "38.901", "pol_model");
     arma::cx_mat gr_eps;
-    if (nrhs > 18)
-        qd_mex_get_complex_Mat<double>(prhs[18], "gr_eps", gr_eps, false);
-    const bool pol_variability = (nrhs < 20) ? false : qd_mex_get_scalar<bool>(prhs[19], "pol_variability", false);
-    const bool random_phase = (nrhs < 21) ? true : qd_mex_get_scalar<bool>(prhs[20], "random_phase", true);
+    if (nrhs > 16)
+        qd_mex_get_complex_Mat<double>(prhs[16], "gr_eps", gr_eps, false);
+    const bool pol_variability = (nrhs < 18) ? false : qd_mex_get_scalar<bool>(prhs[17], "pol_variability", false);
+    const bool random_phase = (nrhs < 19) ? true : qd_mex_get_scalar<bool>(prhs[18], "random_phase", true);
 
 
     // Output struct array in MATLAB memory, sizes from a completed copy of 'scenpar'; with an invalid 'scenpar' the
@@ -145,8 +145,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     }
 
     CALL_QD(quadriga_lib::ssf_rays(scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu, lsp_sigma, delay, power, aod,
-                                   eod, aoa, eoa, rnd_ray, rays, method, i_freq, angle_model, pol_model, gr_eps,
-                                   pol_variability, random_phase));
+                                   eod, aoa, eoa, rnd_ray, rays, method, i_freq, gr_eps, pol_variability,
+                                   random_phase));
 
     // The method string cannot be aliased
     for (size_t l = 0; l < rays.size(); ++l)

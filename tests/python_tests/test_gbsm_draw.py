@@ -369,7 +369,7 @@ class test_set_types(unittest.TestCase):
         self.assertIn("Input 'set_type' must be 'lsf', 'cluster' or 'ray'.", str(ctx.exception))
 
     def test_ray(self):
-        # (n_link, 14·N·M + N); center_freq is required by the shared set (set_id = -1) only
+        # (n_link, 14·N·M + N); center_freq is required by the ray sets; set k reads frequency k
         f = quadriga_lib.gbsm.draw
         sr = {"NumClusters": 3, "NumClusters_min": 1, "NumSubPaths": 4, "SC_lambda": 15.0, "PerClusterDS": 11.0,
               "PerClusterDS_gamma": -2.0, "PerClusterAS_A": 22.0}  # N = 2, M = 4
@@ -381,14 +381,19 @@ class test_set_types(unittest.TestCase):
         self.assertFalse(np.array_equal(f(sr, "ray", pr, self.tx_pos, self.rx_pos, center_freq=[28e9]), rr))
         with self.assertRaises(ValueError) as ctx:
             f(sr, "ray", pr, self.tx_pos, self.rx_pos)
-        self.assertIn("Input 'center_freq' is required for the shared 'ray' set.", str(ctx.exception))
+        self.assertIn("Input 'center_freq' is required for the 'ray' sets.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             f(sr, "ray", pr, self.tx_pos, self.rx_pos, center_freq=[np.nan])
         self.assertIn("Input 'center_freq' must be finite and > 0.", str(ctx.exception))
         pk = quadriga_lib.gbsm.init_phases(sr, "ray", seed=7, set_id=1)
-        rk = f(sr, "ray", pk, self.tx_pos, self.rx_pos, set_id=1)  # k >= 0
+        rk = f(sr, "ray", pk, self.tx_pos, self.rx_pos, set_id=1, center_freq=[3.5e9, 6e9])  # k >= 0
         self.assertEqual(rk.shape, (n_link, 114))
-        npt.assert_array_equal(f(sr, "ray", pk, self.tx_pos, self.rx_pos, set_id=1, center_freq=[-1.0, np.nan]), rk)
+        r2 = f(sr, "ray", pk, self.tx_pos, self.rx_pos, set_id=1, center_freq=[28e9, 6e9])  # frequency 1 only
+        npt.assert_array_equal(r2, rk)
+        with self.assertRaises(ValueError) as ctx:
+            f(sr, "ray", pk, self.tx_pos, self.rx_pos, set_id=1, center_freq=[3.5e9])
+        self.assertIn("Input 'set_id' must be below the number of frequencies in 'center_freq' for the 'ray' sets.",
+                      str(ctx.exception))
 
 
 if __name__ == "__main__":

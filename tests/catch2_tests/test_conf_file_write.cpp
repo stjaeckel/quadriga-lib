@@ -441,7 +441,7 @@ TEST_CASE("conf_file_write - layout of a written file")
         "% See: Test reference; Table 5\n"
         "% ==================================================================================================\n"
         "\n"
-        "SC_lambda =            50           % decorrelation distance [m]; 0 = disabled\n"
+        "SC_lambda =            50           % decorrelation distance [m]; 0 = 0.1 m\n"
         "\n"
         "% ==================================================================================================\n"
         "% Parameters for the ground reflection extension\n"
@@ -1041,7 +1041,7 @@ TEST_CASE("conf_file_write - the new keys land in their section and paragraph an
                           vsa = "DS_VS_a =              30           % factor a of the DS term log10(a V/S + b) [1/m]\n",
                           vsb = "DS_VS_b =              32           % offset b of the DS term log10(a V/S + b)\n",
                           ds_sigma = "DS_sigma =             0.19         % delay spread STD [log10(s)]\n",
-                          sc = "SC_lambda =            15           % decorrelation distance [m]; 0 = disabled\n",
+                          sc = "SC_lambda =            15           % decorrelation distance [m]; 0 = 0.1 m\n",
                           ncl = "NumClusters =          13           % number of clusters\n";
 
         CHECK(text.find(sc + "\n" + los + io) != std::string::npos); // the last section here, no blank line after it

@@ -59,7 +59,7 @@ TEST_CASE("gbsm_rays - is_valid reports each failed check")
     using R = quadriga_lib::gbsm_rays;
 
     SECTION("1 method")
-    fails([](R &r) { r.method = "38.901 "; }, "Input 'rays.method' must be '38.901', '38.901_MF' or 'quadriga'.");
+    fails([](R &r) { r.method = "38.901 "; }, "Input 'rays.method' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'.");
     SECTION("2 tx_pos size")
     fails([](R &r) { r.tx_pos.resize(4); }, "Input 'rays.tx_pos' must have 3 elements.");
     SECTION("2 tx_pos finite")

@@ -41,7 +41,7 @@ channels, index = quadriga_lib.layout.get_channels_layout( layout, *, i_tx_node,
 - **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays with
   `link_gain=False`; default: `False`
 - **`link_gain`** — `False`: without the link gain, as in [[get_channels_from_rays]]; default: `True`
-- **`method`** — `"38.901"`, `"38.901_MF"` or `"quadriga"`; `""` = the method of filled links, else `"38.901"`; another
+- **`method`** — `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`; `""` = the method of filled links, else `"38.901"`; another
   method than that of filled links raises an error; default: `""`
 - **`seed`** — Master seed for empty links, as in [[init_link_states]]; with filled links only -1; default: -1
 - **`config_dirs`** — Folders of user conf files for empty links, searched before the shipped folder; str or list of
@@ -118,17 +118,21 @@ Draw the discrete state of the propagation links of a layout (stage 1 of the cha
 ## Usage:
 ```
 layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low, pol_variability, anchor_freq, \
-    sos_preset, seed, config_dirs, strict )
+    bandwidth, n_ray_max, sos_preset, seed, config_dirs, strict )
 ```
 
 ## Inputs:
 - **`layout_in`** — Layout dict, valid, with `center_freq`; keys in [[layout]]
-- **`method`** — `"38.901"`, `"38.901_MF"` (TR 38.901 clause 7.6.5.1) or `"quadriga"`, see [[generate_rays]]; default:
-  `"38.901"`
+- **`method`** — `"38.901"`, `"38.901_MF"` (TR 38.901 clause 7.6.5.1), `"38.901_LB"`, `"38.901_MF_LB"` (clause 7.6.2.2)
+  or `"quadriga"`, see [[ssf_rays]] and [[generate_rays]]; default: `"38.901"`
 - **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1], `(1,)`; the other
   families have one building model; `None` = the share of TR 38.901 Table 7.8-1 (0.5); default: None
 - **`pol_variability`** — Polarization power variability of TR 38.901 clause 7.6.16; TR methods only; default: `False`
-- **`anchor_freq`** — Anchor frequency of `"38.901_MF"` in [Hz]; default: 2e9
+- **`anchor_freq`** — Anchor frequency of `"38.901_MF"` and `"38.901_MF_LB"` in Hz; default: 2e9
+- **`bandwidth`** — Bandwidth in Hz for the number of rays per cluster of the `_LB` methods; 0: only the array size
+  counts; default: 0
+- **`n_ray_max`** — Upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
+  1000; other methods only 100; default: 100
 - **`sos_preset`** — SOS preset of the GBSM random sets, see [[sos.preset]]; `""` = `Exp256` (TR methods), `Comb256`
   (`"quadriga"`); default: `""`
 - **`seed`** — Master seed, >= -1; -1 = `layout_in["seed"]`, if that is -1 one draw of the system random device. The
@@ -172,6 +176,19 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
 - **Random values**: [[sos.rand]] with the preset `Exp256`; each field has its own seed, hashed from the site seed (else
   the layout seed) and a key of its purpose, site, image and family or conf. `gbsm_seed` is the seed of
   [[gbsm.init_phases]]
+- **Rays per cluster** of the `_LB` methods follow TR 38.901 eq. (7.6-8), per site, scenario and
+  frequency:
+  $$ M = \min\left(\max\left(M_t M_\mathrm{AOD}, M_\mathrm{min}\right), M_\mathrm{max}\right), \quad
+  M_t = \lceil 2 c_\mathrm{DS} B \rceil, \quad M_\mathrm{AOD} = \lceil 2 c_\mathrm{ASD} D_h / \lambda \rceil $$
+  - $c_\mathrm{DS}$ in s and $c_\mathrm{ASD}$ in rad from the scenario (Table 7.5-6), $B$ = `bandwidth` in Hz,
+    sparseness 0.5; each factor at least 1
+  - $D_h$: the largest horizontal size ([[calc_aperture]]) of the arrays of the site's nodes; an antenna spaced in
+    wavelengths must be evaluated first (`eval_antennas`), nodes without an array count as 0
+  - $M_\mathrm{min}$ = `NumSubPaths`, $M_\mathrm{max}$ = `n_ray_max`
+  - $M_\mathrm{ZOD}$ is taken as 1: it depends on the link (its ZSD), and in the TR calibration setups it was 1 or did
+    not change $M$; so the count does not depend on the other terminals
+- **Memory** of the ray generation grows with the links per group, $M$ and the number of frequencies: one UMi site with
+  450 links at three frequencies took about 0.7 GB on one thread at $M$ = 100 and 2.2 GB at $M$ = 400
 - **Frequencies**: the TR methods draw the cluster and ray sets of frequency `k` with the index `k` into
   `layout["center_freq"]`, so a frequency inserted below another changes the rays of the higher bands
 - **Layout hash**: covers the positions, names, sectors, frequencies, site seeds, scenarios, the O2I columns, clutter,
@@ -195,6 +212,8 @@ py::dict init_link_states(const py::dict &layout_in,
                           py::handle o2i_low,
                           py::handle pol_variability,
                           double anchor_freq,
+                          double bandwidth,
+                          unsigned long long n_ray_max,
                           const std::string &sos_preset,
                           long long seed,
                           py::handle config_dirs,
@@ -205,7 +224,7 @@ py::dict init_link_states(const py::dict &layout_in,
     const auto config_dirs_v = qd_pl_config_dirs(config_dirs);
 
     quadriga_lib::init_link_states(lay, method, o2i_low_a, qd_python_flag(pol_variability, false, "pol_variability"),
-                                   anchor_freq, sos_preset, (arma::sword)seed, config_dirs_v);
+                                   anchor_freq, bandwidth, (arma::uword)n_ray_max, sos_preset, (arma::sword)seed, config_dirs_v);
     return qd_python_layout2dict(lay);
 }
 
@@ -245,10 +264,10 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers, strict 
   moving site is sampled at the time of the row, without times on the Rx track at the row of the same index. A site with
   more than one row or a speed uses dual mobility; the other sites are not affected
 - **TR methods**: the SOS preset of the links (default `Exp256`), no bias removal, path loss at the geometric distance,
-  `angle_model = "additive"`, `pol_model = "38.901"`, one set of clusters and rays per frequency (`"38.901_MF"`:
-  clusters at the anchor frequency, rays per frequency)
+  one set of clusters and rays per frequency (`"38.901_MF"`, `"38.901_MF_LB"`: clusters at the anchor frequency, rays
+  per frequency)
 - **`"quadriga"`**: bias removal over the positions of all links of the group, the legacy outdoor distance,
-  `"rotation"`, `"quadriga"`, one ray set for all frequencies, always with scatterers
+  the angle and polarization models of QuaDRiGa ([[ssf_rays]]), one ray set for all frequencies, always with scatterers
 - **Edited link states**: the conf and the seed of a link follow from its scenario and the `los` and `indoor` of
   `layout["links"]`; a changed conf uses its hashed seed, an edited `gbsm_seed` is used while the conf is unchanged.
   Building UTs are on the floor of the Rx nodes (else from z) at the distance of the stored O2I inputs, the others on

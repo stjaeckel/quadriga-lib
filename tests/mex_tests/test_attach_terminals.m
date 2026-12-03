@@ -17,7 +17,7 @@ write_text( fn_tx, [ 'name,sector,x,y,z,scenario,heading\n', ...
     'B,0,1000,0,25,UMa,0\n' ] );
 write_text( fn_rx, 'name,x,y,z,indoor\nU1,100,0,1.5,0\nU2,900,0,1.5,0\n' );
 L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
-L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 5 );
+L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 5 );
 
 %% Basic call: the serving Tx node and site of each terminal, 1-based; the coupling gain of all Tx nodes
 [ node, site, gain_dB ] = quadriga_lib.attach_terminals( L2 );
@@ -48,7 +48,7 @@ assertEqual( quadriga_lib.attach_terminals( L3 ), node );
 assertEqual( L2.pairing, zeros( 0, 0, 'uint64' ) );
 
 %% oxygen (input 6): no loss at 3.5 GHz, 15 dB/km over the LOS distance at 60 GHz (large scale); off by default
-Lo = quadriga_lib.init_link_states( setfield( L, 'center_freq', [ 3.5e9; 60e9 ] ), '38.901', [], false, 2e9, '', 5 ); %#ok<SFLD>
+Lo = quadriga_lib.init_link_states( setfield( L, 'center_freq', [ 3.5e9; 60e9 ] ), '38.901', [], false, 2e9, 0, 100, '', 5 ); %#ok<SFLD>
 rays_o = quadriga_lib.generate_rays( Lo );
 d = sqrt( [ 100, 100, 900; 900, 900, 100 ].^2 + 23.5^2 );
 alpha = [ 0, 15 ];
@@ -79,7 +79,7 @@ end
 assertElementsAlmostEqual( g1, rsrp, 'absolute', 1e-10 );
 write_text( fn_tx, 'name,x,y,z,scenario\nA,0,0,25,UMa\n' );                   % a terminal at the only site: no link
 write_text( fn_rx, 'name,x,y,z,indoor\nU1,0,0,25,0\n' );
-Le = quadriga_lib.init_link_states( quadriga_lib.layout_csv_read( fn_tx, fn_rx, 3.5e9 ), '38.901', [], false, 2e9, '', 5 );
+Le = quadriga_lib.init_link_states( quadriga_lib.layout_csv_read( fn_tx, fn_rx, 3.5e9 ), '38.901', [], false, 2e9, 0, 100, '', 5 );
 [ ne, se, ge ] = quadriga_lib.attach_terminals( Le, 'rsrp' );
 assertEqual( ne, uint64( 1 ) );                                                 % node 1, gain -Inf
 assertEqual( se, uint64( 1 ) );

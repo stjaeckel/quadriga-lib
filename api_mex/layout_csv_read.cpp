@@ -153,6 +153,8 @@ Layout struct
 | `method`, `sos_preset` | char | Method and SOS preset as used; an empty `method` means not filled |
 | `anchor_freq` | scalar | Anchor frequency of the multi-frequency model in [Hz], default 2e9 |
 | `pol_variability` | logical | Polarization power variability, default `false` |
+| `bandwidth` | double | Bandwidth in [Hz] for the rays per cluster of the `_LB` methods, default 0 (only the array size counts) |
+| `n_ray_max` | uint64 | Upper limit of the rays per cluster of the `_LB` methods, default 100 |
 | `conf_files` | cell `[n_conf, 1]` of char | Resolved paths of the conf files; empty = not resolved |
 | `layout_hash` | uint64 | Hash of the layout fields that determine the links (see [[init_link_states]]) |
 

@@ -115,6 +115,18 @@ class test_case(unittest.TestCase):
                                                   sos_preset="", seed=np.uint8(5), config_dirs=None)
         self.assertTrue(same(L9, quadriga_lib.layout.init_link_states(L, seed=5)))
         self.assertTrue(same(quadriga_lib.layout.init_link_states(layout_in=L, seed=5, config_dirs=[]), L9))  # the shipped folder is added
+        L10 = quadriga_lib.layout.init_link_states(L, method="38.901_LB", bandwidth=4e8, n_ray_max=50, seed=5)
+        k = L10["links"]
+        self.assertEqual((k["method"], k["bandwidth"], k["n_ray_max"]), ("38.901_LB", 4e8, 50))
+        self.assertEqual((L9["links"]["bandwidth"], L9["links"]["n_ray_max"]), (0.0, 100))
+        # The settings reach generate_rays through the dict: with a wide band the limit sets the rays per cluster
+        n = [len(quadriga_lib.layout.generate_rays(quadriga_lib.layout.init_link_states(L, method="38.901_LB", bandwidth=2e9,
+                                                                                         n_ray_max=m, seed=5))[0][0]["delay"])
+             for m in (7, 9)]
+        self.assertEqual((n[1] - n[0]) % 2, 0)
+        self.assertIn(n[0] - 7 * (n[1] - n[0]) // 2, (1, 2))  # LOS (and GR) plus N clusters of 7 rays
+        with self.assertRaisesRegex(ValueError, "Input 'bandwidth' applies to the methods '38.901_LB' and '38.901_MF_LB' only."):
+            quadriga_lib.layout.init_link_states(L, bandwidth=4e8)
 
     def test_config_dirs(self):
         # A user conf file is found in config_dirs (str, list or tuple); the wrapper adds the shipped folder

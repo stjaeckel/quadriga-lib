@@ -255,13 +255,21 @@ inline std::array<size_t, 5> qd_mex_get_dims(const mxArray *input, const std::st
 }
 
 // Used by qd_mex_get_scalar: reads the one element and casts it to <dtype>; sets "bad" when the value
-// does not fit an integer type (see qd_mex_fits); returns default_value for empty input; more than one element
-// raises "Input 'x' must be a scalar."
+// does not fit an integer type (see qd_mex_fits); returns default_value for an empty numeric or logical input ([]); an
+// empty text, cell or struct raises an error, so that a text in the place of a number is never read as the default;
+// more than one element raises "Input 'x' must be a scalar."
 template <typename dtype>
 inline dtype qd_mex_read_scalar(const mxArray *input, const std::string &var_name, dtype default_value, bool &bad)
 {
     if (mxGetNumberOfElements(input) == 0)
+    {
+        if (mxIsChar(input) || mxIsCell(input) || mxIsStruct(input))
+        {
+            const std::string msg = "Input '" + var_name + "' must be numeric; use [] for the default.";
+            mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s", msg.c_str());
+        }
         return default_value;
+    }
 
     qd_mex_check_input(input, var_name); // Rejects complex and sparse input
     if (mxGetNumberOfElements(input) != 1)

@@ -47,8 +47,10 @@ namespace
     // Link l against the transcription at frequency in.i_freq
     void check_link(const quadriga_lib::gbsm_rays &r, const rays_in_t &in, arma::uword l)
     {
-        const ref_rays_t e = ref_rays_tr(in.sp, in.f, in.cl, in.st, in.rnd, in.fc, l, in.i_freq,
-                                         in.method == "38.901_MF", in.random_phase);
+        const bool mf = in.method == "38.901_MF" || in.method == "38.901_MF_LB";
+        const bool lb = in.method == "38.901_LB" || in.method == "38.901_MF_LB";
+        const ref_rays_t e = lb ? ref_rays_lb(in.sp, in.f, in.cl, in.st, in.rnd, in.fc, l, in.i_freq, mf, in.random_phase)
+                                : ref_rays_tr(in.sp, in.f, in.cl, in.st, in.rnd, in.fc, l, in.i_freq, mf, in.random_phase);
         REQUIRE(r.n_ray() == e.delay.size());
         const arma::vec *ang[4] = {&r.aod, &r.aoa, &r.eod, &r.eoa};
         double d_ang = 0.0, d_rel = 0.0, d_J = 0.0;
@@ -186,6 +188,60 @@ TEST_CASE("ssf_rays - 38.901 matches TR 7.5 steps 7 to 10")
         for (arma::uword l = 0; l < 6; ++l)
             check_link(rays[l], in, l);
     }
+}
+
+TEST_CASE("ssf_rays - 38.901_LB and 38.901_MF_LB match TR 7.6.2.2 items 1 to 3")
+{
+    // All attributes of all rays against ref_rays_lb; M = 1, 20, 40; with and without GR; 38.901_MF_LB at the second
+    // of two frequencies with its own slices
+    struct case_t
+    {
+        const char *scen, *method;
+        bool gr;
+        double M;
+        arma::uword F;
+    };
+    const case_t cases[] = {{"UMi_NLOS", "38.901_LB", false, 20.0, 1}, {"UMa_LOS", "38.901_LB", true, 20.0, 1},
+                            {"UMi_NLOS", "38.901_LB", false, 40.0, 1}, {"UMi_LOS", "38.901_LB", false, 1.0, 1},
+                            {"UMi_NLOS", "38.901_MF_LB", false, 20.0, 2}, {"UMa_LOS", "38.901_MF_LB", true, 7.0, 2}};
+    unsigned seed = 71;
+    for (const auto &c : cases)
+    {
+        INFO("scenario " << c.scen << ", method " << c.method << ", M " << c.M);
+        spmap sp = scen(c.scen, c.gr);
+        sp["NumSubPaths"] = c.M;
+        rays_in_t in = make_rays_in(sp, 5, c.method, seed++, c.F);
+        in.i_freq = c.F - 1;
+        const auto rays = call(in);
+        REQUIRE(rays.size() == 5);
+        for (arma::uword l = 0; l < 5; ++l)
+        {
+            check_link(rays[l], in, l);
+            CHECK(rays[l].method == c.method);
+        }
+    }
+}
+
+TEST_CASE("ssf_rays - 38.901_LB: delays, powers and taps of each cluster")
+{
+    // Direct properties: the earliest ray at the cluster delay, span below 2·c_DS, cluster power kept, one tap per
+    // cluster at 3·slot
+    const rays_in_t in = make_rays_in(scen("UMi_NLOS"), 4, "38.901_LB", 91);
+    const auto rays = call(in);
+    const double c_ds = ref_cds([&] { spmap s = in.sp; quadriga_lib::scenpar_validate(s); return s; }(), in.fc(0));
+    for (arma::uword l = 0; l < 4; ++l)
+        for (arma::uword n = 0; n < in.N; ++n)
+        {
+            const arma::uword s = 1 + in.G + n, i0 = 1 + in.G + n * in.M;
+            const arma::vec d = rays[l].delay.subvec(i0, i0 + in.M - 1);
+            const arma::vec p = rays[l].power.col(0).subvec(i0, i0 + in.M - 1);
+            CHECK(std::abs(d.min() - in.cl.delay(l, s, 0)) < 1e-18);
+            CHECK(d.max() - d.min() < 2.0 * c_ds);
+            CHECK(std::abs(arma::accu(p) - in.cl.power(l, s, 0)) <= 1e-12 * in.cl.power(l, s, 0));
+            CHECK(arma::all(rays[l].tap.subvec(i0, i0 + in.M - 1) == 3 * s));
+            if (in.cl.power(l, s, 0) > 0.0)
+                CHECK(p.max() > 1.5 * p.min()); // unequal powers
+        }
 }
 
 TEST_CASE("ssf_rays - 38.901 splits the two strongest clusters into the sub-clusters of Table 7.5-5")
@@ -748,11 +804,7 @@ TEST_CASE("ssf_rays - input validation")
         auto qd = [](rays_in_t &x) { x.method = "quadriga", x.i_freq = 0, x.rnd = x.rnd.slices(0, 0); };
         std::vector<std::pair<mut_t, std::string>> bad = {
             {[](rays_in_t &x) { x.method = "QuaDRiGa"; },
-             "Input 'method' must be '38.901', '38.901_MF' or 'quadriga'."},
-            {[](rays_in_t &x) { x.angle_model = "Additive"; }, "Input 'angle_model' must be 'additive' or 'rotation'."},
-            {[](rays_in_t &x) { x.pol_model = "TR"; }, "Input 'pol_model' must be '38.901' or 'quadriga'."},
-            {[](rays_in_t &x) { x.pol_model = "quadriga", x.pol_variability = true; },
-             "Input 'pol_variability' requires 'pol_model' = '38.901'."},
+             "Input 'method' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'."},
             {[](rays_in_t &x) { x.sp["NumSubPaths"] = 0.0; },
              "Value of 'NumSubPaths' must be an integer from 1 to 1000."},
             {[](rays_in_t &x) { x.f.rx = x.f.rx.rows(0, 1); }, "Input 'rx_pos' must have 3 rows."},
@@ -773,8 +825,8 @@ TEST_CASE("ssf_rays - input validation")
             {[](rays_in_t &x) { x.cl.power = x.cl.power.cols(0, 5); },
              "Input 'power' must have size [n_link, n_slot, n_freq]."},
             {[](rays_in_t &x) { x.rnd = x.rnd.cols(0, 3370); },
-             "Input 'rnd_ray' must have size [n_link, 3372, n_freq] for the TR methods or [n_link, 3372, 1] for "
-             "'quadriga'."},
+             "Input 'rnd_ray' must have size [n_link, 3372, n_freq] or [n_link, 3372, 1] for the TR methods or "
+             "[n_link, 3372, 1] for 'quadriga'."},
             {[](rays_in_t &x) { x.f.use_eps = false; },
              "Input 'gr_eps' is required when 'GR_enabled' is set."},
             {[](rays_in_t &x) { x.f.eps = x.f.eps.rows(0, 1); }, "Input 'gr_eps' must have size [n_link, n_freq]."},
@@ -788,8 +840,6 @@ TEST_CASE("ssf_rays - input validation")
             {[](rays_in_t &x) { x.st.mu(2, x.i_freq, 5) = NAN; }, "Input 'lsp_mu' must be finite."},
             {[](rays_in_t &x) { x.st.mu(0, x.i_freq, 7) = INFINITY; }, "Input 'lsp_mu' must be finite."},
             {[](rays_in_t &x) { x.st.sigma(1, x.i_freq, 7) = -0.1; }, "Input 'lsp_sigma' must be finite and >= 0."},
-            {[](rays_in_t &x) { x.pol_model = "quadriga", x.f.lsp(1, x.i_freq, 7) = 0.0; },
-             "Input 'lsp' must be finite and > 0."},
             {[](rays_in_t &x) { x.rnd(2, 1000, x.i_freq) = NAN; }, "Input 'rnd_ray' must be finite."}};
         const char *geo[5] = {"delay", "aod", "eod", "aoa", "eoa"};
         for (int a = 0; a < 5; ++a)
@@ -800,8 +850,8 @@ TEST_CASE("ssf_rays - input validation")
                                *c[a] = c[a]->cols(0, 5);
                            },
                            "Input '" + std::string(geo[a]) +
-                               "' must have size [n_link, n_slot, n_freq] for method '38.901_MF', else [n_link, "
-                               "n_slot, 1]."});
+                               "' must have size [n_link, n_slot, n_freq] for the methods '38.901_MF' and "
+                               "'38.901_MF_LB', else [n_link, n_slot, 1]."});
             bad.push_back({[a](rays_in_t &x)
                            {
                                arma::cube *c[5] = {&x.cl.delay, &x.cl.aod, &x.cl.eod, &x.cl.aoa, &x.cl.eoa};
@@ -811,21 +861,24 @@ TEST_CASE("ssf_rays - input validation")
         }
         if (mf)
             bad.push_back({[](rays_in_t &x) { x.cl.delay = x.cl.delay.slices(0, 0); },
-                           "Input 'delay' must have size [n_link, n_slot, n_freq] for method '38.901_MF', else "
-                           "[n_link, n_slot, 1]."});
+                           "Input 'delay' must have size [n_link, n_slot, n_freq] for the methods '38.901_MF' and "
+                           "'38.901_MF_LB', else [n_link, n_slot, 1]."});
         else if (!is_qd) // "quadriga" takes the one-frequency inputs of the "38.901" base as they are
         {
             bad.push_back({[](rays_in_t &x) { x.fc = arma::vec{3.5e9, 28e9}; },
-                           "Input 'center_freq' must have one element for method '38.901'; use '38.901_MF' or 'quadriga' for several "
-                           "frequencies."});
+                           "Input 'center_freq' must have one element for method '38.901'; use a multi-frequency method for "
+                           "several frequencies."});
             bad.push_back({[qd](rays_in_t &x) { qd(x), x.rnd(0, 3371, 0) = 1.5; },
                            "Values of block 14 of 'rnd_ray' must be in [0, 1]."});
         }
         else // all frequencies are used
         {
+            bad.push_back({[](rays_in_t &x) { x.pol_variability = true; },
+                           "Input 'pol_variability' applies to the TR methods only."});
+            bad.push_back({[](rays_in_t &x) { x.f.lsp(1, 0, 7) = 0.0; }, "Input 'lsp' must be finite and > 0."});
             bad.push_back({[](rays_in_t &x) { x.rnd = arma::join_slices(x.rnd, x.rnd); },
-                           "Input 'rnd_ray' must have size [n_link, 3372, n_freq] for the TR methods or [n_link, "
-                           "3372, 1] for 'quadriga'."});
+                           "Input 'rnd_ray' must have size [n_link, 3372, n_freq] or [n_link, 3372, 1] for the TR "
+                           "methods or [n_link, 3372, 1] for 'quadriga'."});
             bad.push_back({[](rays_in_t &x) { x.cl.power(1, 4, 1) = NAN; }, "Input 'power' must be finite and >= 0."});
             bad.push_back({[](rays_in_t &x) { x.st.mu(2, 1, 5) = NAN; }, "Input 'lsp_mu' must be finite."});
             bad.push_back({[](rays_in_t &x) { x.st.sigma(1, 1, 7) = -1.0; },
@@ -844,7 +897,11 @@ TEST_CASE("ssf_rays - input validation")
                     x.rnd(2, 1000, k) = NAN, x.cl.delay(2, 7, k) = NAN;
             },
             [](rays_in_t &x)
-            { x.st.mu(0, x.i_freq, 0) = NAN, x.st.sigma(0, x.i_freq, 3) = NAN, x.f.lsp(1, 0, 7) = NAN; },
+            {
+                x.st.mu(0, x.i_freq, 0) = NAN, x.st.sigma(0, x.i_freq, 3) = NAN;
+                if (x.method != "quadriga") // the TR methods do not read the XPR LSP
+                    x.f.lsp(1, 0, 7) = NAN;
+            },
             [](rays_in_t &x) { x.rnd(0, 3371, x.i_freq) = (x.method == "quadriga") ? 1.0 : 1.5; },
             [](rays_in_t &x) { x.sp["GR_enabled"] = 0.0, x.f.use_eps = false, x.f.rx(2, 1) = -0.1; },
             [](rays_in_t &x) { x.sp["GR_enabled"] = 0.0, x.f.eps = arma::cx_mat(1, 1, arma::fill::zeros); }};
@@ -893,7 +950,7 @@ TEST_CASE("ssf_rays - outputs that alias inputs")
     const arma::vec fc = rays[0].center_freq;
     CHECK_THROWS_AS(quadriga_lib::ssf_rays(in.sp, in.f.tx, in.f.rx, rays[0].center_freq, in.f.lsp, in.st.mu,
                                            in.st.sigma, in.cl.delay, in.cl.power, in.cl.aod, in.cl.eod, in.cl.aoa,
-                                           in.cl.eoa, in.rnd, rays, in.method, 0, "additive", "38.901", in.f.eps),
+                                           in.cl.eoa, in.rnd, rays, in.method, 0, in.f.eps),
                     std::invalid_argument);
     CHECK(arma::approx_equal(rays[0].center_freq, fc, "absdiff", 0.0));
 
@@ -904,4 +961,105 @@ TEST_CASE("ssf_rays - outputs that alias inputs")
     CHECK_THROWS_AS(call(in, rays), std::invalid_argument);
     CHECK(arma::approx_equal(in.f.rx, rx, "absdiff", 0.0));
     r.delay.~Col(), ::new (&r.delay) arma::vec();
+}
+
+TEST_CASE("ssf_rays - 38.901_LB decorrelates the taps of separately dropped UTs (TR 38.901 clause 7.6.2.2 item 2)")
+{
+    // UMi NLOS at 3.5 GHz, Tx at (0, 0, 10), n UT pairs 5 lambda apart at 50 to 300 m, every UT its own drop (one
+    // batch). Tap power per cluster: |sum over its rays of sqrt(P_m)·J_tt·exp(-j·2·pi·(d3D + c·tau_m)/lambda)|^2 / P_n,
+    // correlated over all pairs and clusters. "38.901": the rays of a cluster share their delay and their phases vary
+    // over SC_lambda, so the taps stay correlated; "38.901_LB": the ray delays vary over lambda_tau, so they do not
+    const spmap sp = read_v19("UMi_NLOS");
+    const arma::vec fc = {3.5e9};
+    const double c0 = 299792458.0, lambda = c0 / fc[0], pi = arma::datum::pi;
+    const arma::uword n = 150;
+    qd_uniform U(91);
+    arma::mat rx(3, 2 * n), tx = {0.0, 0.0, 10.0};
+    tx = tx.t();
+    for (arma::uword i = 0; i < n; ++i)
+    {
+        const double phi = U(-pi, pi), r = U(50.0, 300.0), az = U(-pi, pi);
+        rx(0, i) = r * std::cos(phi), rx(1, i) = r * std::sin(phi), rx(2, i) = 1.5;
+        rx(0, n + i) = rx(0, i) + 5.0 * lambda * std::cos(az), rx(1, n + i) = rx(1, i) + 5.0 * lambda * std::sin(az);
+        rx(2, n + i) = 1.5;
+    }
+    auto taps = [&](const std::string &method)
+    {
+        arma::cube ph;
+        arma::mat rnd, rc, rf, rr, eod;
+        arma::cube lsp, mu, sg, D, P, AOD, EOD, AOA, EOA;
+        arma::vec toa;
+        ph = quadriga_lib::gbsm_init_phases(sp, "lsf", 7, -1, "Exp256");
+        quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, rnd, -1, "Exp256");
+        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, arma::mat(), &toa, nullptr, &eod, &mu, &sg);
+        ph = quadriga_lib::gbsm_init_phases(sp, "cluster", 7, -1, "Exp256");
+        quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, rc, -1, "Exp256");
+        ph = quadriga_lib::gbsm_init_phases(sp, "cluster", 7, 0, "Exp256");
+        quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, rf, 0, "Exp256");
+        ph = quadriga_lib::gbsm_init_phases(sp, "ray", 7, 0, "Exp256");
+        quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, rr, 0, "Exp256", {}, fc);
+        quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, method, arma::cube(rf.memptr(), rf.n_rows, rf.n_cols, 1),
+                                   {}, eod, toa);
+        std::vector<quadriga_lib::gbsm_rays> rays;
+        quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, arma::cube(rr.memptr(), rr.n_rows, rr.n_cols, 1),
+                               rays, method);
+        const arma::uword N = (arma::uword)sp.at("NumClusters") - 1, M = (arma::uword)sp.at("NumSubPaths");
+        arma::mat t(2 * n, N);
+        for (arma::uword l = 0; l < 2 * n; ++l)
+        {
+            const double d3 = arma::norm(rx.col(l) - tx);
+            for (arma::uword c = 0; c < N; ++c)
+            {
+                std::complex<double> s = 0.0;
+                double p = 0.0;
+                for (arma::uword m = 0; m < M; ++m)
+                {
+                    const arma::uword i = 1 + c * M + m;
+                    const std::complex<double> J(rays[l].polmat(0, i, 0), rays[l].polmat(1, i, 0));
+                    s += std::sqrt(rays[l].power(i, 0)) * J * std::polar(1.0, -2.0 * pi * (d3 + c0 * rays[l].delay(i)) / lambda);
+                    p += rays[l].power(i, 0);
+                }
+                t(l, c) = p > 0.0 ? std::norm(s) / p : arma::datum::nan;
+            }
+        }
+        // Correlation of the pairs over the clusters with power at both UTs
+        std::vector<double> a, b;
+        for (arma::uword i = 0; i < n; ++i)
+            for (arma::uword c = 0; c < N; ++c)
+                if (std::isfinite(t(i, c)) && std::isfinite(t(n + i, c)))
+                    a.push_back(t(i, c)), b.push_back(t(n + i, c));
+        return arma::as_scalar(arma::cor(arma::vec(a), arma::vec(b)));
+    };
+    const double r_tr = taps("38.901"), r_lb = taps("38.901_LB");
+    QD_DIAG("\n# diag: tap-power correlation of separate drops 5 lambda apart: 38.901 %.3f, 38.901_LB %.3f\n", r_tr, r_lb);
+    INFO("38.901 " << r_tr << ", 38.901_LB " << r_lb);
+    CHECK(r_tr > 0.8);
+    CHECK(std::abs(r_lb) < 0.2);
+}
+
+TEST_CASE("ssf_rays - 38.901_LB checks the range of block 14")
+{
+    rays_in_t x = make_rays_in(scen("UMi_NLOS"), 2, "38.901_LB", 97);
+    const arma::uword b14 = 13 * x.N * x.M + x.N;
+    x.rnd(1, b14 + 3, 0) = 1.0 + 1e-12;
+    std::vector<quadriga_lib::gbsm_rays> rays;
+    CHECK_THROWS_MATCHES(call(x, rays), std::invalid_argument, Message("Values of block 14 of 'rnd_ray' must be in [0, 1]."));
+}
+
+TEST_CASE("ssf_rays - the TR methods take one slice of rnd_ray as the set of i_freq")
+{
+    for (const char *method : {"38.901_MF", "38.901_MF_LB"})
+    {
+        rays_in_t in = make_rays_in(scen("UMa_LOS", true), 3, method, 101, 2);
+        in.i_freq = 1;
+        const auto full = call(in);
+        rays_in_t one = in;
+        one.rnd = in.rnd.slices(1, 1);
+        const auto r1 = call(one);
+        INFO("method " << method);
+        for (arma::uword l = 0; l < 3; ++l)
+            CHECK(same(full[l], r1[l]));
+        one.rnd = in.rnd.slices(0, 0); // another set gives other rays
+        CHECK_FALSE(same(call(one)[0], full[0]));
+    }
 }

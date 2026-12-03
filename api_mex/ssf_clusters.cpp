@@ -67,7 +67,8 @@ Cluster delays, powers and angles of a set of links (TR 38.901 clause 7.5 steps 
   KF (slice 2) >= 0; `'38.901'`: one frequency, call once per frequency; `[n_link, n_freq, 8]`
 - **`rnd`** — Shared cluster set of [[gbsm_draw]] (`'cluster'`, `set_id = 0`), columns 1 to N in [0, 1];
   `[n_link, 9·N]`
-- **`method`** — `'38.901'`, `'38.901_MF'` or `'quadriga'`; default: `'38.901'`
+- **`method`** — `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` (clusters as `'38.901'`, `'38.901_MF'`) or
+  `'quadriga'`; default: `'38.901'`
 - **`rnd_freq`** *(optional)* — Per-frequency cluster sets of [[gbsm_draw]], slice `k` from `set_id = k` (`'38.901'`:
   one slice, the set of the frequency in `lsp`); required by the TR methods; `[n_link, N, n_freq]`
 - **`lsp_anchor`** *(optional)* — LSPs at the anchor frequency (e.g. 2 GHz) from [[lsp_generate]]; required by
@@ -139,7 +140,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     {
         const arma::uword n_link = qd_gbsm_n_link(rx_pos), n_freq = lsp.n_cols;
         const arma::uword n_slot = (arma::uword)sp.at("NumClusters") + (sp.at("GR_enabled") > 0.0 ? 1 : 0);
-        const arma::uword n_fd = (method == "38.901_MF") ? n_freq : 1;
+        const arma::uword n_fd = (method == "38.901_MF" || method == "38.901_MF_LB") ? n_freq : 1;
         arma::cube *out[6] = {&delay, &power, &aod, &eod, &aoa, &eoa};
         for (int k = 0; k < 6 && k < std::max(nlhs, 1); ++k)
             plhs[k] = qd_mex_init_output(out[k], n_link, n_slot, k == 1 ? n_freq : n_fd);

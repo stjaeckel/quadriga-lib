@@ -597,11 +597,12 @@ new sets), and a decorrelation distance of 0 is used as 0.1 m:
 | `"lsf"` | 11 | 0 to 7 DS, KF, SF, ASD, ASA, ESD, ESA, XPR and 8 absolute TOA, Normal(0,1); 9 ground permittivity and 10 UMa environment height hE, Uniform(0,1) | `DS_lambda` ... `XPR_lambda` (0 to 7), `absTOA_lambda` (8), `SC_lambda` (9), `SF_lambda` (10) | [[lsp_generate]] `rnd`, [[path_loss]] `rnd_he` (column 10) |
 | `"cluster"`, -1 | `9·N` | column `b·N + n` for block `b` and NLOS cluster `n`: block 0 delay, Uniform(0,1); blocks 1 to 8 Normal(0,1): 1 to 4 sign of AOD, AOA, EOD, EOA, 5 to 8 offset of the same | `SC_lambda` | [[ssf_clusters]] `rnd` |
 | `"cluster"`, `k` | `N` | cluster shadowing at frequency `k`, Normal(0,1) | `SC_lambda` | [[ssf_clusters]] `rnd_freq`, slice `k` |
-| `"ray"`, -1 or `k` | `14·N·M + N` | blocks 0 to 14, below | `SC_lambda`; block 14 of set -1: 1.6·c·c_DS / `PerClusterAS_A` (in rad), within 0.1 m to 10 km; at the Tx in dual mobility `PerClusterAS_D` in place of `PerClusterAS_A` | [[ssf_rays]] `rnd_ray`: -1 for `"quadriga"`, `k` as slice `k` for the TR methods |
+| `"ray"`, -1 or `k` | `14·N·M + N` | blocks 0 to 14, below | `SC_lambda`; block 14: 1.6·c·c_DS / `PerClusterAS_A` (in rad), within 0.1 m to 10 km, with the c_DS of frequency `k` (set `k`) or the mean c_DS over `center_freq` (set -1); at the Tx in dual mobility `PerClusterAS_D` in place of `PerClusterAS_A` | [[ssf_rays]] `rnd_ray`: -1 for `"quadriga"`, `k` as slice `k` for the TR methods |
 
 A `"ray"` set holds block `b` up to 12 for ray `m` of NLOS cluster `n` in column `b·N·M + n·M + m`: 0 to 3 coupling
 ranks of AOD, AOA, EOD, EOA; 4 XPR; 5 to 8 initial phases θθ, θφ, φθ, φφ; 9 to 12 polarization power variability of
-the same. Block 13, the XPR per cluster, is in column `13·N·M + n`; block 14, the ray delay of `"quadriga"`, in column
+the same. Block 13, the XPR per cluster, is in column `13·N·M + n`; block 14, the ray delay of `"quadriga"` and
+the `_LB` methods, in column
 `13·N·M + N + n·M + m`. All blocks are Normal(0,1) except block 14, Uniform(0,1).
 
 ## Declaration:
@@ -632,9 +633,9 @@ void quadriga_lib::gbsm_draw(
 - **`preset`** *(optional)* — Preset of [[gbsm_init_phases]]; another preset with the same `n_coeff` is not detected
 - **`floor_id`** *(optional)* — Floor number of the UT per link, ground floor 0 (`n_fl - 1` for the UT heights of
   TR 38.901 Table 7.2-1, 0 for outdoor UTs); omitted = floor 0; 2D mode only; `[n_link]`
-- **`center_freq`** *(optional)* — Carrier frequencies in [Hz]; required by the shared `"ray"` set, whose block 14
-  uses their mean c_DS ([[ssf_rays]]): pass the same list as to [[ssf_rays]] (another list gives other `"quadriga"`
-  rays); ignored and not checked for all other sets; `[n_freq]`
+- **`center_freq`** *(optional)* — Carrier frequencies in [Hz]; required by the `"ray"` sets, whose block 14 uses the
+  c_DS of frequency `set_id` (set `k`) or their mean c_DS (shared set): pass the list of the simulation (the shared set:
+  the same list as to [[ssf_rays]]); ignored and not checked for all other sets; `[n_freq]`
 - **`dual_mobility`** *(optional)* — `true`: Tx and Rx both move
 - **`horizontal`** *(optional)* — `true`: 2D mode; `false`: 3D mode
 
@@ -666,7 +667,7 @@ void quadriga_lib::gbsm_draw(const std::unordered_map<std::string, double> &scen
     const arma::mat rx_pos = rx_pos_in.view<double>();
     const arma::vec &center_freq = center_freq_in.vec();
     
-    // Validation, before any output is touched; 'center_freq' is used by the shared "ray" set only
+    // Validation, before any output is touched; 'center_freq' is used by the "ray" sets only
     const bool lsf = set_type == "lsf";
     if (!lsf && set_type != "cluster" && set_type != "ray")
         throw std::invalid_argument("Input 'set_type' must be 'lsf', 'cluster' or 'ray'.");
@@ -693,11 +694,13 @@ void quadriga_lib::gbsm_draw(const std::unordered_map<std::string, double> &scen
         throw std::invalid_argument("Number of elements in 'floor_id' does not match number of columns in 'rx_pos'.");
     if (!floor_id.empty() && !horizontal)
         throw std::invalid_argument("Input 'floor_id' cannot be used with 'horizontal = false': in 3D mode the height separates the floors.");
-    const bool shared_ray = set_type == "ray" && set_id == -1;
-    if (shared_ray && center_freq.empty())
-        throw std::invalid_argument("Input 'center_freq' is required for the shared 'ray' set.");
-    if (shared_ray)
+    const bool ray = set_type == "ray", shared_ray = ray && set_id == -1;
+    if (ray && center_freq.empty())
+        throw std::invalid_argument("Input 'center_freq' is required for the 'ray' sets.");
+    if (ray)
         qd_gbsm_check_fc(center_freq);
+    if (ray && set_id >= (arma::sword)center_freq.n_elem)
+        throw std::invalid_argument("Input 'set_id' must be below the number of frequencies in 'center_freq' for the 'ray' sets.");
     qd_check_alias(&rnd, "rnd", &phase, &tx_pos, &rx_pos, &center_freq);
 
     if (n_link == 0 || n_gen == 0)
@@ -706,18 +709,23 @@ void quadriga_lib::gbsm_draw(const std::unordered_map<std::string, double> &scen
         return;
     }
 
-    // Decorrelation distance of the ray delays (block 14 of the shared "ray" set; TR 38.901 Table 7.5-6)
-    // - lambda_tau = 1.6·c·cDS/cASA, limited to 0.1 m ... 10 km; cDS the mean cluster delay spread over the
-    //   frequencies, cASA the cluster ASA in rad; cDS = 0 gives 0.1 m, cASA = 0 < cDS gives 10 km
-    // - Block 14 of the per-frequency sets uses SC_lambda (0 -> 0.1 m), as all other "ray" generators
+    // Decorrelation distance of the ray delays (block 14 of the "ray" sets; TR 38.901 Table 7.5-6)
+    // - lambda_tau = 1.6·c·cDS/cASA, limited to 0.1 m ... 10 km; cDS the cluster delay spread at frequency set_id
+    //   (set k) or its mean over the frequencies (shared set), cASA the cluster ASA in rad; cDS = 0 gives 0.1 m,
+    //   cASA = 0 < cDS gives 10 km; all other "ray" generators use SC_lambda (0 -> 0.1 m)
     // - Dual mobility: the Tx side uses the cluster ASD in place of the ASA (the rays at the Tx have the departure spread)
-    double lambda_14 = sp.at("SC_lambda") > 0.0 ? sp.at("SC_lambda") : 0.1, lambda_14_tx = lambda_14;
-    if (shared_ray)
+    double lambda_14 = 0.1, lambda_14_tx = 0.1;
+    if (ray)
     {
         double cds = 0.0;
-        for (arma::uword k = 0; k < center_freq.n_elem; ++k)
-            cds += qd_gbsm_cds(sp, center_freq.at(k));
-        cds /= (double)center_freq.n_elem;
+        if (shared_ray)
+        {
+            for (arma::uword k = 0; k < center_freq.n_elem; ++k)
+                cds += qd_gbsm_cds(sp, center_freq.at(k));
+            cds /= (double)center_freq.n_elem;
+        }
+        else
+            cds = qd_gbsm_cds(sp, center_freq.at((arma::uword)set_id));
         auto lambda_tau = [cds](double cas_deg)
         {
             const double cas = cas_deg * 0.017453292519943295;
@@ -729,7 +737,6 @@ void quadriga_lib::gbsm_draw(const std::unordered_map<std::string, double> &scen
         lambda_14_tx = lambda_tau(sp.at("PerClusterAS_D"));
     }
 
-    const bool ray = set_type == "ray";
     const std::vector<qd_gbsm_gen> gen = lsf ? qd_gbsm_gen_lsf(sp)
                                              : (ray ? qd_gbsm_gen_ray(sp, lambda_14, lambda_14_tx) : qd_gbsm_gen_cluster(sp, set_id));
 

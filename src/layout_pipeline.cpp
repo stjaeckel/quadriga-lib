@@ -54,6 +54,8 @@ State of the propagation links of one realisation of a layout
 | `std::string method`, `sos_preset` | | Method and SOS preset as used; an empty `method` means not filled |
 | `double anchor_freq` | scalar | Anchor frequency of the multi-frequency model in [Hz], default 2e9 |
 | `bool pol_variability` | scalar | Polarization power variability, default false |
+| `double bandwidth` | scalar | Bandwidth in [Hz] for the rays per cluster of the `_LB` methods, default 0 (only the array size counts) |
+| `arma::uword n_ray_max` | scalar | Upper limit of the rays per cluster of the `_LB` methods, default 100 |
 | `std::vector<std::string> conf_files` | `[n_conf]` | Resolved paths of the conf files; empty = not resolved |
 | `unsigned long long layout_hash` | scalar | Hash of the layout members that determine the links (see Notes) |
 
@@ -112,6 +114,10 @@ std::string quadriga_lib::layout_links::is_valid() const
         return "Member 'seed' must be >= -1.";
     if (!(anchor_freq > 0.0) || !std::isfinite(anchor_freq))
         return "Member 'anchor_freq' must be positive and finite.";
+    if (!(bandwidth >= 0.0) || !std::isfinite(bandwidth))
+        return "Member 'bandwidth' must be finite and >= 0.";
+    if (n_ray_max < 1 || n_ray_max > 1000)
+        return "Member 'n_ray_max' must be from 1 to 1000.";
     return "";
 }
 
@@ -402,8 +408,7 @@ static unsigned long long qd_links_hash(const quadriga_lib::layout &L)
 // Throws unless 'method' is one of the methods of the channel pipeline
 static void qd_check_method(const std::string &method)
 {
-    if (method != "38.901" && method != "38.901_MF" && method != "quadriga")
-        throw std::invalid_argument("Input 'method' must be '38.901', '38.901_MF' or 'quadriga'.");
+    qd_gbsm_method(method);
 }
 
 // ---- Stage 1: link states ----
@@ -431,7 +436,7 @@ arma::vec qd_o2i_weights(const qd_family &f, const arma::vec &o2i_low)
 
 // Stage 1 into 'K' without changing the layout; get_channels_layout draws local links with it
 static void qd_init_links(const quadriga_lib::layout &L, const std::string &method, const arma::vec &o2i_low, bool pol_variability,
-                          double anchor_freq, const std::string &sos_preset, arma::sword seed, const std::vector<std::string> &config_dirs,
+                          double anchor_freq, double bandwidth, arma::uword n_ray_max, const std::string &sos_preset, arma::sword seed, const std::vector<std::string> &config_dirs,
                           quadriga_lib::layout_links &K)
 {
     // Arguments
@@ -442,6 +447,14 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
         throw std::invalid_argument("Input 'pol_variability' applies to the TR methods only.");
     if (!(anchor_freq > 0.0) || !std::isfinite(anchor_freq))
         throw std::invalid_argument("Input 'anchor_freq' must be positive and finite.");
+    if (!(bandwidth >= 0.0) || !std::isfinite(bandwidth))
+        throw std::invalid_argument("Input 'bandwidth' must be finite and >= 0.");
+    if (bandwidth > 0.0 && !qd_gbsm_method(method).lb)
+        throw std::invalid_argument("Input 'bandwidth' applies to the methods '38.901_LB' and '38.901_MF_LB' only.");
+    if (n_ray_max < 1 || n_ray_max > 1000)
+        throw std::invalid_argument("Input 'n_ray_max' must be from 1 to 1000.");
+    if (n_ray_max != 100 && !qd_gbsm_method(method).lb)
+        throw std::invalid_argument("Input 'n_ray_max' applies to the methods '38.901_LB' and '38.901_MF_LB' only.");
     const std::string preset = !sos_preset.empty() ? sos_preset : (method == "quadriga" ? "Comb256" : "Exp256");
     try
     {
@@ -724,6 +737,7 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
     K.conf_names = conf_names, K.conf_files = conf_files;
     K.o2i_rnd = o2i_rnd, K.o2i_model = o2i_model;
     K.seed = master, K.method = method, K.sos_preset = preset, K.anchor_freq = anchor_freq, K.pol_variability = pol_variability;
+    K.bandwidth = bandwidth, K.n_ray_max = n_ray_max;
     K.layout_hash = qd_links_hash(L);
 }
 
@@ -744,6 +758,8 @@ void quadriga_lib::init_link_states(
     const double_list &o2i_low = {},
     bool pol_variability = false,
     double anchor_freq = 2.0e9,
+    double bandwidth = 0.0,
+    arma::uword n_ray_max = 100,
     const std::string &sos_preset = "",
     arma::sword seed = -1,
     const std::vector<std::string> &config_dirs = {});
@@ -751,12 +767,16 @@ void quadriga_lib::init_link_states(
 
 ## Inputs:
 - **`layout`** — Layout, valid, with `center_freq`; `layout.links` and `layout.seed` are written, the rest is unchanged
-- **`method`** *(optional)* — `"38.901"`, `"38.901_MF"` (TR 38.901 clause 7.6.5.1) or `"quadriga"`, see
-  [[generate_rays]]
+- **`method`** *(optional)* — `"38.901"`, `"38.901_MF"` (TR 38.901 clause 7.6.5.1), `"38.901_LB"`, `"38.901_MF_LB"`
+  (clause 7.6.2.2) or `"quadriga"`, see [[ssf_rays]] and [[generate_rays]]
 - **`o2i_low`** *(optional)* — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1]; omitted:
   the share of TR 38.901 Table 7.8-1 (0.5); the other families have one building model; `[1]`
 - **`pol_variability`** *(optional)* — Polarization power variability of TR 38.901 clause 7.6.16; TR methods only
-- **`anchor_freq`** *(optional)* — Anchor frequency of `"38.901_MF"` in [Hz]
+- **`anchor_freq`** *(optional)* — Anchor frequency of `"38.901_MF"` and `"38.901_MF_LB"` in [Hz]
+- **`bandwidth`** *(optional)* — Bandwidth in [Hz] for the number of rays per cluster of the `_LB` methods; 0: only the
+  array size counts
+- **`n_ray_max`** *(optional)* — Upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq.
+  (7.6-8)), 1 to 1000; other methods only 100
 - **`sos_preset`** *(optional)* — SOS preset of the GBSM random sets, see [[sos_preset]]; omitted: `Exp256` (TR
   methods), `Comb256` (`"quadriga"`)
 - **`seed`** *(optional)* — Master seed, >= -1; -1 = `layout.seed`, if that is -1 one draw of the system random device.
@@ -795,6 +815,19 @@ void quadriga_lib::init_link_states(
 - **Random values**: [[sos_rand]] with the preset `Exp256`; each field has its own seed, hashed from the site seed (else
   the layout seed) and a key of its purpose, site, image and family or conf. `gbsm_seed` is the seed of
   [[gbsm_init_phases]]
+- **Rays per cluster** of the `_LB` methods follow TR 38.901 eq. (7.6-8), per site, scenario and
+  frequency:
+  $$ M = \min\left(\max\left(M_t M_\mathrm{AOD}, M_\mathrm{min}\right), M_\mathrm{max}\right), \quad
+  M_t = \lceil 2 c_\mathrm{DS} B \rceil, \quad M_\mathrm{AOD} = \lceil 2 c_\mathrm{ASD} D_h / \lambda \rceil $$
+  - $c_\mathrm{DS}$ in s and $c_\mathrm{ASD}$ in rad from the scenario (Table 7.5-6), $B$ = `bandwidth` in Hz,
+    sparseness 0.5; each factor at least 1
+  - $D_h$: the largest horizontal size ([[calc_aperture]]) of the arrays of the site's nodes; an antenna spaced in
+    wavelengths must be evaluated first (`eval_antennas`), nodes without an array count as 0
+  - $M_\mathrm{min}$ = `NumSubPaths`, $M_\mathrm{max}$ = `n_ray_max`
+  - $M_\mathrm{ZOD}$ is taken as 1: it depends on the link (its ZSD), and in the TR calibration setups it was 1 or did
+    not change $M$; so the count does not depend on the other terminals
+- **Memory** of the ray generation grows with the links per group, $M$ and the number of frequencies: one UMi site with
+  450 links at three frequencies took about 0.7 GB on one thread at $M$ = 100 and 2.2 GB at $M$ = 400
 - **Frequencies**: the TR methods draw the cluster and ray sets of frequency `k` with the index `k` into
   `layout.center_freq`, so a frequency inserted below another changes the rays of the higher bands
 
@@ -805,11 +838,12 @@ void quadriga_lib::init_link_states(
 MD!*/
 
 void quadriga_lib::init_link_states(layout &layout, const std::string &method, const double_list &o2i_low_in, bool pol_variability, double anchor_freq,
-                                    const std::string &sos_preset, arma::sword seed, const std::vector<std::string> &config_dirs)
+                                    double bandwidth, arma::uword n_ray_max, const std::string &sos_preset, arma::sword seed,
+                                    const std::vector<std::string> &config_dirs)
 {
     const arma::vec &o2i_low = o2i_low_in.vec();
     layout_links K;
-    qd_init_links(layout, method, o2i_low, pol_variability, anchor_freq, sos_preset, seed, config_dirs, K);
+    qd_init_links(layout, method, o2i_low, pol_variability, anchor_freq, bandwidth, n_ray_max, sos_preset, seed, config_dirs, K);
     layout.seed = K.seed;
     layout.links = std::move(K);
 }
@@ -905,6 +939,10 @@ struct qd_conf
     qd_plmap pp;
 };
 
+// The array of node i of a side at frequency k (defined below)
+const quadriga_lib::arrayant<double> *qd_array(const quadriga_lib::layout &L, const quadriga_lib::layout_nodes &N, const char *side, arma::uword i,
+                                               arma::uword k, const std::vector<quadriga_lib::arrayant<double>> &xpol);
+
 // The stages 2 and 3 of one layout with its links: derived confs, seeds and O2I geometry, groups of links with one site,
 // image, conf and seed, cached SOS phases of the "lsf" sets
 class qd_pipe
@@ -914,7 +952,7 @@ class qd_pipe
     const quadriga_lib::layout_links &K;
     qd_sides S;
     arma::mat img;
-    bool qd, mf;
+    bool qd, mf, lb; // lb: an _LB method, NumSubPaths from TR 38.901 eq. (7.6-8)
     arma::uword n_freq;
     std::vector<qd_scen> scen;                    // Per link
     std::vector<const qd_family *> term_fam;      // Per terminal
@@ -950,7 +988,9 @@ class qd_pipe
         if (check_hash && qd_links_hash(L) != K.layout_hash)
             throw std::invalid_argument("The layout has changed since 'init_link_states': call 'init_link_states' again.");
         qd_check_method(K.method);
-        qd = K.method == "quadriga", mf = K.method == "38.901_MF";
+        const qd_gbsm_method_t mt = qd_gbsm_method(K.method);
+        qd = mt.qd, mf = mt.mf;
+        lb = mt.lb;
         n_freq = L.center_freq.n_elem;
         S = qd_make_sides(L);
         img = qd_images(L.wrap);
@@ -1069,6 +1109,29 @@ class qd_pipe
         }
         return G.lsf;
     }
+    // Rays per NLOS cluster of the _LB methods at frequency k, TR 38.901 eq. (7.6-8) with M_ZOD = 1:
+    // min(max(M_t·M_AOD, NumSubPaths), n_ray_max), M_t = ceil(4·k_s·c_DS·B), M_AOD = ceil(4·k_s·c_ASD·D_h/lambda) (c_ASD
+    // in rad), each at least 1, k_s = 0.5; D_h the largest horizontal size of the arrays of the nodes of the site
+    // (calc_aperture), so the count depends on the site, the scenario and the frequency, not on the other links
+    arma::uword n_ray(const grp &G, arma::uword k) const
+    {
+        const qd_spmap &sp = G.sp;
+        const double f = L.center_freq[k], lambda = qd_speed_of_light / f, ks = 0.5;
+        double d_h = 0.0;
+        const std::vector<quadriga_lib::arrayant<double>> xpol(n_freq); // nodes without an array: size 0
+        for (arma::uword i : S.site_nodes[G.site])
+        {
+            const quadriga_lib::arrayant<double> *A = qd_array(L, L.tx, "Tx", i, k, xpol);
+            if (A->n_elements() > 0)
+                d_h = std::max(d_h, quadriga_lib::calc_aperture(*A)[0]);
+        }
+        auto up = [](double x) { return std::max(1.0, std::ceil(x * (1.0 - 1e-12))); }; // ceil, robust to rounding at integers
+        const double m_t = up(4.0 * ks * qd_gbsm_cds(sp, f) * K.bandwidth);
+        const double m_aod = up(4.0 * ks * sp.at("PerClusterAS_D") * arma::datum::pi / 180.0 * d_h / lambda);
+        const double m = std::max(m_t * m_aod, sp.at("NumSubPaths"));
+        return (arma::uword)std::min(m, (double)K.n_ray_max);
+    }
+
     // Rays of the links 'ls' of group g into out[pos[j]]
     void group_rays(arma::uword g, const std::vector<arma::uword> &ls, const std::vector<arma::uword> &pos, bool scatterers,
                     std::vector<std::vector<quadriga_lib::gbsm_rays>> &out)
@@ -1107,14 +1170,16 @@ class qd_pipe
             ph = quadriga_lib::gbsm_init_phases(sp, "ray", G.seed, -1, preset);
             quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, rr, -1, preset, fl, fc, dm, true);
             const arma::cube rnd_ray(rr.memptr(), rr.n_rows, rr.n_cols, 1, false, true);
-            quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, "quadriga", 0, "rotation", "quadriga", gre);
+            quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, "quadriga", 0, gre);
             for (arma::uword j = 0; j < n; ++j)
                 out[pos[j]].assign(1, std::move(rays[j]));
         }
         else
         {
+            // Per-frequency sets: the cluster sets of all frequencies first (the multi-frequency methods draw the clusters
+            // once), then per frequency the "ray" set, used and released; the _LB methods draw it with their own NumSubPaths
             const arma::uword N = (arma::uword)sp.at("NumClusters") - 1;
-            arma::cube rf(n, N, n_freq), rr;
+            arma::cube rf(n, N, n_freq);
             for (arma::uword k = 0; k < n_freq; ++k)
             {
                 arma::mat x;
@@ -1122,39 +1187,38 @@ class qd_pipe
                 quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, x, (arma::sword)k, preset, fl, {}, dm, true);
                 if (N > 0)
                     rf.slice(k) = x;
-                ph = quadriga_lib::gbsm_init_phases(sp, "ray", G.seed, (arma::sword)k, preset);
-                quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, x, (arma::sword)k, preset, fl, {}, dm, true);
-                if (k == 0)
-                    rr.set_size(n, x.n_cols, n_freq);
-                rr.slice(k) = x;
             }
-            for (arma::uword j = 0; j < n; ++j)
-                out[pos[j]].resize(n_freq);
             if (mf)
             {
                 arma::cube la;
                 quadriga_lib::lsp_generate(sp, arma::vec{K.anchor_freq}, tx, rx, rnd, la);
-                quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, "38.901_MF", rf, la, eod, toa, gre, o2i);
-                for (arma::uword k = 0; k < n_freq; ++k)
-                {
-                    quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, "38.901_MF", k, "additive", "38.901",
-                                           gre, K.pol_variability);
-                    for (arma::uword j = 0; j < n; ++j)
-                        out[pos[j]][k] = std::move(rays[j]);
-                }
+                quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, K.method, rf, la, eod, toa, gre, o2i);
             }
-            else
-                for (arma::uword k = 0; k < n_freq; ++k)
+            for (arma::uword j = 0; j < n; ++j)
+                out[pos[j]].resize(n_freq);
+            for (arma::uword k = 0; k < n_freq; ++k)
+            {
+                qd_spmap spk = sp;
+                if (lb)
+                    spk["NumSubPaths"] = (double)n_ray(G, k);
+                arma::mat x;
+                ph = quadriga_lib::gbsm_init_phases(spk, "ray", G.seed, (arma::sword)k, preset);
+                quadriga_lib::gbsm_draw(spk, "ray", ph, tx, rx, x, (arma::sword)k, preset, fl, fc, dm, true);
+                const arma::cube rr(x.memptr(), x.n_rows, x.n_cols, 1, false, true); // the set of frequency k
+                if (mf)
+                    quadriga_lib::ssf_rays(spk, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, K.method, k, gre, K.pol_variability);
+                else
                 {
-                    const arma::cube lk = lsp.cols(k, k), mk = mu.cols(k, k), sk = sg.cols(k, k), rfk = rf.slices(k, k), rrk = rr.slices(k, k);
+                    const arma::cube lk = lsp.cols(k, k), mk = mu.cols(k, k), sk = sg.cols(k, k), rfk = rf.slices(k, k);
                     const arma::mat ek = eod.col(k);
                     const arma::cx_mat grk = gr ? arma::cx_mat(gre.col(k)) : arma::cx_mat();
-                    quadriga_lib::ssf_clusters(sp, tx, rx, lk, rc, D, P, AOD, EOD, AOA, EOA, "38.901", rfk, {}, ek, toa, grk, o2i);
-                    quadriga_lib::ssf_rays(sp, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA, EOA, rrk, rays, "38.901", 0, "additive",
-                                           "38.901", grk, K.pol_variability);
-                    for (arma::uword j = 0; j < n; ++j)
-                        out[pos[j]][k] = std::move(rays[j]);
+                    quadriga_lib::ssf_clusters(sp, tx, rx, lk, rc, D, P, AOD, EOD, AOA, EOA, K.method, rfk, {}, ek, toa, grk, o2i);
+                    quadriga_lib::ssf_rays(spk, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA, EOA, rr, rays, K.method, 0, grk,
+                                           K.pol_variability);
                 }
+                for (arma::uword j = 0; j < n; ++j)
+                    out[pos[j]][k] = std::move(rays[j]);
+            }
         }
         if (scatterers || qd)
             for (arma::uword j = 0; j < n; ++j)
@@ -1860,10 +1924,10 @@ std::vector<std::vector<gbsm_rays>> quadriga_lib::generate_rays(
   moving site is sampled at the time of the row, without times on the Rx track at the row of the same index. A site with
   more than one row or a speed uses dual mobility; the other sites are not affected
 - **TR methods**: the SOS preset of the links (default `Exp256`), no bias removal, path loss at the geometric distance,
-  `angle_model = "additive"`, `pol_model = "38.901"`, one set of clusters and rays per frequency (`"38.901_MF"`:
-  clusters at the anchor frequency, rays per frequency)
+  one set of clusters and rays per frequency (`"38.901_MF"`, `"38.901_MF_LB"`: clusters at the anchor frequency, rays
+  per frequency)
 - **`"quadriga"`**: bias removal over the positions of all links of the group, the legacy outdoor distance,
-  `"rotation"`, `"quadriga"`, one ray set for all frequencies, always with scatterers
+  the angle and polarization models of QuaDRiGa ([[ssf_rays]]), one ray set for all frequencies, always with scatterers
 - **Edited link states**: the conf and the seed of a link follow from its scenario and the `los` and `indoor` of
   `layout.links`; a changed conf uses its hashed seed, an edited `gbsm_seed` is used while the conf is unchanged.
   Building UTs are on the floor of the Rx nodes (else from z) at the distance of the stored O2I inputs, the others on
@@ -2029,7 +2093,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
 - **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays
   with `link_gain` = false
 - **`link_gain`** *(optional)* — false: without the link gain, as in [[get_channels_from_rays]]
-- **`method`** *(optional)* — `"38.901"`, `"38.901_MF"` or `"quadriga"`; omitted = the method of filled links, else
+- **`method`** *(optional)* — `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`; omitted = the method of filled links, else
   `"38.901"`; another method than that of filled links throws
 - **`seed`** *(optional)* — Master seed for empty links, as in [[init_link_states]]; with filled links only -1
 - **`config_dirs`** *(optional)* — Folders of user conf files for empty links, searched before the shipped folder
@@ -2081,7 +2145,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(con
             throw std::invalid_argument("Input 'seed' must be -1 when the links of the layout are filled.");
     }
     else
-        qd_init_links(layout, method.empty() ? "38.901" : method, {}, false, 2.0e9, "", seed, config_dirs, local);
+        qd_init_links(layout, method.empty() ? "38.901" : method, {}, false, 2.0e9, 0.0, 100, "", seed, config_dirs, local);
     qd_pipe P(layout, filled ? layout.links : local, filled);
     const std::vector<char> pair = qd_pairs(P, i_tx_node);
     const bool scatterers = mobility == "drift" || (mobility == "auto" && P.qd);

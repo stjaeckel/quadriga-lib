@@ -75,7 +75,7 @@ SECTION!*/
 
 /*!MD
 # ssf_rays
-Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clause 7.6.16)
+Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clauses 7.6.2.2 and 7.6.16)
 
 - Splits the clusters of [[ssf_clusters]] into rays and writes one [[gbsm_rays]] object per link: delays, coefficient
   powers, angles, polarization transfer matrices with initial phases, path types and tap indices; `fbs_pos`, `lbs_pos`
@@ -85,32 +85,33 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
 - Ray layout per link, fixed per scenario: index 0 LOS, 1 GR (if `GR_enabled`), then ray `m` of NLOS cluster `n` at
   `1 + G + n·M + m` (`G` = 1 with GR, `M` = `NumSubPaths`); clusters at power 0 keep their rays at power 0
 - LOS and GR rays: delay, angles and power of their slot; Jones matrix diag(1, -1) (LOS), GR as in [[ssf_clusters]]
-- NLOS rays: power P_n / `NumSubPaths`; offsets of Table 7.5-3 scaled by the cluster spreads `PerClusterAS_D`,
-  `PerClusterAS_A`, `PerClusterES_A` and the cluster ESD of eq. (7.5-20), `PerClusterES_D_scale`·10^(`lsp_mu` of
-  ESD), or `PerClusterES_D` if the scale is 0; coupling (step 8): within a cluster or sub-cluster, the ray with the k-th
-  smallest value of a quantity's rank block gets the k-th smallest offset, separately for AOD, AOA, EOD and EOA
+- NLOS rays by the method, table below: offsets scaled by the cluster spreads `PerClusterAS_D`, `PerClusterAS_A`,
+  `PerClusterES_A` and the cluster ESD of eq. (7.5-20), `PerClusterES_D_scale`·10^(`lsp_mu` of ESD), or
+  `PerClusterES_D` if the scale is 0; coupling (step 8, not for the `_LB` methods): within a cluster or sub-cluster,
+  the ray with the k-th smallest value of a quantity's rank block gets the k-th smallest offset, separately for AOD,
+  AOA, EOD and EOA
 - c_DS, the cluster DS of Table 7.5-6: `max(PerClusterDS_min, PerClusterDS + PerClusterDS_gamma·lg f')` ns with
   `f' = max(center_freq/1e9, PerClusterDS_fc_min)`; 3.91 ns where `PerClusterDS` = 0
-- `NumSubPaths` other than 20: the offsets of QuaDRiGa-NG (the MATLAB QuaDRiGa fork that uses this library) below 20
-  (mean 0, rms 1), Laplacian quantiles at the rms of Table 7.5-3 above 20; no sub-clusters
 
-| Method | `"38.901"`, `"38.901_MF"` | `"quadriga"` |
-| --- | --- | --- |
-| Frequencies per call | `i_freq` only; slice `i_freq` of `rnd_ray`; `"38.901"` takes one frequency | all; one geometry, per frequency powers, XPR and Jones matrices; the shared "ray" set |
-| Ray delays | cluster delay; sub-clusters + 0, 1.28, 2.56 c_DS (Table 7.5-5) | cluster delay + 2·c_DS·(u - mean of u in the cluster), u of block 14; negative delays set to 0 |
-| Taps | sub-cluster of the two strongest clusters (`NumSubPaths` = 20), else cluster | cluster |
-| c_DS, cluster ESD | at frequency `i_freq` | mean over the frequencies |
+| Method | `"38.901"`, `"38.901_MF"` | `"38.901_LB"`, `"38.901_MF_LB"` (clause 7.6.2.2) | `"quadriga"` |
+| --- | --- | --- | --- |
+| Frequencies per call | `i_freq` only; slice `i_freq` of `rnd_ray`; `"38.901"` takes one frequency | as `"38.901"`, `"38.901_MF"` | all; one geometry, per frequency powers, XPR and Jones matrices; the shared "ray" set |
+| Offsets | Table 7.5-3, coupled (step 8) | c·α, α = 4·Φ(x) - 2 of blocks 0 to 3 (item 1) | Table 7.5-3, coupled |
+| Angles | offsets added to azimuth and elevation, elevation folded at the poles (step 7) | as `"38.901"` | offset pattern rotated to the cluster direction; equal at elevation 0 |
+| Ray delays | cluster delay; sub-clusters + 0, 1.28, 2.56 c_DS (Table 7.5-5) | cluster delay + 2·c_DS·(u - min of u in the cluster), u of block 14 (item 2) | cluster delay + 2·c_DS·(u - mean of u in the cluster), u of block 14; negative delays set to 0 |
+| Ray powers | P_n / `NumSubPaths` | P_n·w_m / Σ w, w_m = exp(-2·u_m - √2·Σ\|α\|) over the four angles (item 3, eq. (7.6-6) in the form of clause 8.4) | P_n / `NumSubPaths` |
+| Taps | sub-cluster of the two strongest clusters (`NumSubPaths` = 20), else cluster | cluster | cluster |
+| Polarization | XPR and four initial phases per ray (steps 9, 10) | as `"38.901"` | rotation model of QuaDRiGa: one phase, XPR per ray and per cluster |
+| c_DS, cluster ESD | at frequency `i_freq` | at frequency `i_freq` | mean over the frequencies |
 
-| Option | Default (TR) | Alternative (QuaDRiGa-NG) |
-| --- | --- | --- |
-| `angle_model` | `"additive"`: offsets added to azimuth and elevation, elevation folded at the poles (step 7) | `"rotation"`: offset pattern rotated to the cluster direction; equal at elevation 0 |
-| `pol_model` | `"38.901"`: XPR and four initial phases per ray (steps 9, 10) | `"quadriga"`: rotation polarization model of QuaDRiGa, one phase, XPR per ray and per cluster |
-| `pol_variability` | `false` | `true`: clause 7.6.16 on the NLOS rays with std `PolVar_sigma` (key default 0: no effect); `pol_model = "38.901"` only |
-
+- `NumSubPaths` other than 20 (TR offsets): the offsets of QuaDRiGa-NG (the MATLAB QuaDRiGa fork that uses this
+  library) below 20 (mean 0, rms 1), Laplacian quantiles at the rms of Table 7.5-3 above 20; no sub-clusters
 - Sub-clusters (step 11): the two clusters of largest power at frequency `i_freq` (equal powers: lower index first),
   rays at the positions 0-9, 10-15 and 16-19 (TR rays 1-8, 19, 20; 9-12, 17, 18; 13-16); every tap is a contiguous
   block of rays
-- `pol_model = "quadriga"`: the matrix refers to the end with the larger z, then x, then y (coordinates within 1 mm
+- `_LB` methods: `NumSubPaths` is the number of rays M of eq. (7.6-8); [[init_link_states]] sets it from the
+  bandwidth and the BS array; a tap holds rays of different delays, so wide bands need the rays, not the taps
+- `"quadriga"`: the polarization matrix refers to the end with the larger z, then x, then y (coordinates within 1 mm
   count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get transposed matrices
 
 ## Declaration:
@@ -133,8 +134,6 @@ void quadriga_lib::ssf_rays(
     std::vector<gbsm_rays> &rays,
     const std::string &method = "38.901",
     arma::uword i_freq = 0,
-    const std::string &angle_model = "additive",
-    const std::string &pol_model = "38.901",
     const arma::cx_mat &gr_eps = arma::cx_mat(),
     bool pol_variability = false,
     bool random_phase = true);
@@ -147,18 +146,21 @@ void quadriga_lib::ssf_rays(
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`center_freq`** — Carrier frequencies in [Hz]; `[n_freq]`
 - **`lsp`**, **`lsp_mu`**, **`lsp_sigma`** — LSPs, log-domain means and std from [[lsp_generate]], slices and units as
-  there; used: the ESD mean and the XPR mean and std, the XPR LSP for `pol_model = "quadriga"`; `[n_link, n_freq, 8]`
+  there; used: the ESD mean and the XPR mean and std, the XPR LSP for `"quadriga"`; `[n_link, n_freq, 8]`
 - **`delay`**, **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Cluster delays and angles from [[ssf_clusters]]
-  (`n_slot` slots); `[n_link, n_slot, n_freq]` for `"38.901_MF"`, else `[n_link, n_slot, 1]`
+  (`n_slot` slots); `[n_link, n_slot, n_freq]` for the multi-frequency methods `"38.901_MF"` and `"38.901_MF_LB"`,
+  else `[n_link, n_slot, 1]`
 - **`power`** — Cluster powers from [[ssf_clusters]]; `[n_link, n_slot, n_freq]`
 - **`rnd_ray`** — `"ray"` sets from [[gbsm_draw]] (`n_gen` columns); TR methods: slice `k` = set `k`,
-  `[n_link, n_gen, n_freq]`; `"quadriga"`: the shared set, `[n_link, n_gen, 1]`
-- **`method`** *(optional)* — Method of [[ssf_clusters]]: `"38.901"`, `"38.901_MF"` or `"quadriga"`
+  `[n_link, n_gen, n_freq]`, or only the set of `i_freq`, `[n_link, n_gen, 1]`; `"quadriga"`: the shared set,
+  `[n_link, n_gen, 1]`
+- **`method`** *(optional)* — Method of [[ssf_clusters]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or
+  `"quadriga"`; see the table
 - **`i_freq`** *(optional)* — TR methods: index into `center_freq`, 0-based; `"quadriga"`: must be 0
-- **`angle_model`**, **`pol_model`** *(optional)* — See the option table
 - **`gr_eps`** *(optional)* — Ground permittivity from [[lsp_generate]]; required if
   `GR_enabled`, else ignored; `[n_link, n_freq]`
-- **`pol_variability`** *(optional)* — TR 7.6.16 polarization power variability, see the option table
+- **`pol_variability`** *(optional)* — TR methods: polarization power variability of clause 7.6.16 on the NLOS rays,
+  with std `PolVar_sigma` (key default 0: no effect)
 - **`random_phase`** *(optional)* — `false`: all initial phases 0
 
 ## Output:
@@ -188,8 +190,6 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
                             std::vector<gbsm_rays> &rays,
                             const std::string &method,
                             arma::uword i_freq,
-                            const std::string &angle_model,
-                            const std::string &pol_model,
                             const arma::cx_mat &gr_eps,
                             bool pol_variability,
                             bool random_phase)
@@ -199,16 +199,11 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
     const arma::vec &center_freq = center_freq_in.vec();
 
     // Validation, before the output is touched
-    const bool m_tr = method == "38.901", m_mf = method == "38.901_MF", m_qd = method == "quadriga";
-    if (!m_tr && !m_mf && !m_qd)
-        throw std::invalid_argument("Input 'method' must be '38.901', '38.901_MF' or 'quadriga'.");
-    if (angle_model != "additive" && angle_model != "rotation")
-        throw std::invalid_argument("Input 'angle_model' must be 'additive' or 'rotation'.");
-    if (pol_model != "38.901" && pol_model != "quadriga")
-        throw std::invalid_argument("Input 'pol_model' must be '38.901' or 'quadriga'.");
-    const bool pol_qd = pol_model == "quadriga";
-    if (pol_variability && pol_qd)
-        throw std::invalid_argument("Input 'pol_variability' requires 'pol_model' = '38.901'.");
+    const qd_gbsm_method_t mt = qd_gbsm_method(method);
+    const bool m_tr = mt.tr, m_mf = mt.mf, m_qd = mt.qd, lb = mt.lb;
+    const bool pol_qd = m_qd; // rotation polarization model of QuaDRiGa
+    if (pol_variability && m_qd)
+        throw std::invalid_argument("Input 'pol_variability' applies to the TR methods only.");
 
     std::unordered_map<std::string, double> sp = scenpar;
     quadriga_lib::scenpar_validate(sp, nullptr, nullptr, true);
@@ -220,7 +215,7 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
     const arma::uword n_link = rx.n_cols, F = center_freq.n_elem, n_slot = 1 + G + N;
     if (m_tr && F > 1)
         throw std::invalid_argument(
-            "Input 'center_freq' must have one element for method '38.901'; use '38.901_MF' or 'quadriga' for several frequencies.");
+            "Input 'center_freq' must have one element for method '" + method + "'; use a multi-frequency method for several frequencies.");
     if (!m_qd && i_freq >= F)
         throw std::invalid_argument("Input 'i_freq' is out of range for " + std::to_string(F) + " frequencies.");
     if (m_qd && i_freq != 0)
@@ -237,14 +232,14 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
     for (const auto &x : geo)
         if (!has_size(*x.first, n_link, n_slot, m_mf ? F : 1))
             throw std::invalid_argument("Input '" + std::string(x.second) +
-                                        "' must have size [n_link, n_slot, n_freq] for method '38.901_MF', else "
-                                        "[n_link, n_slot, 1].");
+                                        "' must have size [n_link, n_slot, n_freq] for the methods '38.901_MF' and "
+                                        "'38.901_MF_LB', else [n_link, n_slot, 1].");
     if (!has_size(power, n_link, n_slot, F))
         throw std::invalid_argument("Input 'power' must have size [n_link, n_slot, n_freq].");
-    if (n_gen == 0 ? rnd_ray.n_elem != 0 : !has_size(rnd_ray, n_link, n_gen, m_qd ? 1 : F))
+    if (n_gen == 0 ? rnd_ray.n_elem != 0 : !(has_size(rnd_ray, n_link, n_gen, 1) || (!m_qd && has_size(rnd_ray, n_link, n_gen, F))))
         throw std::invalid_argument("Input 'rnd_ray' must have size [n_link, " + std::to_string(n_gen) +
-                                    ", n_freq] for the TR methods or [n_link, " + std::to_string(n_gen) +
-                                    ", 1] for 'quadriga'.");
+                                    ", n_freq] or [n_link, " + std::to_string(n_gen) + ", 1] for the TR methods or [n_link, " +
+                                    std::to_string(n_gen) + ", 1] for 'quadriga'.");
     if (G)
         qd_gbsm_check_gr(gr_eps, n_link, F, tx, rx);
 
@@ -272,12 +267,13 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
         for (arma::uword l = 0; l < n_link; ++l)
             if (!(std::isfinite(lsp(l, k, 7)) && lsp(l, k, 7) > 0.0))
                 throw std::invalid_argument("Input 'lsp' must be finite and > 0.");
-    if (n_gen > 0 && !rnd_ray.slice(m_qd ? 0 : i_freq).is_finite())
+    if (n_gen > 0 && !rnd_ray.slice(rnd_ray.n_slices > 1 ? i_freq : 0).is_finite())
         throw std::invalid_argument("Input 'rnd_ray' must be finite.");
     const arma::uword NM = N * M, b14 = 13 * NM + N; // first column of block 14
-    if (m_qd && n_gen > 0)
+    const arma::uword r_slice = rnd_ray.n_slices > 1 ? i_freq : 0; // slice of rnd_ray: set i_freq, or the one slice given
+    if ((m_qd || lb) && n_gen > 0)
     {
-        const arma::mat x = rnd_ray.slice(0).cols(b14, n_gen - 1);
+        const arma::mat x = rnd_ray.slice(r_slice).cols(b14, n_gen - 1);
         if (arma::any(arma::vectorise(x) < 0.0) || arma::any(arma::vectorise(x) > 1.0))
             throw std::invalid_argument("Values of block 14 of 'rnd_ray' must be in [0, 1].");
     }
@@ -322,8 +318,8 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
     for (arma::uword k = k0; k <= k1; ++k)
         c_ds += qd_gbsm_cds(sp, center_freq(k));
     c_ds /= (double)(k1 - k0 + 1);
-    const bool tx_single = tx.n_cols != n_link, rotation = angle_model == "rotation";
-    const arma::uword Fo = k1 - k0 + 1, r_slice = m_qd ? 0 : i_freq; // output frequencies, slice of rnd_ray
+    const bool tx_single = tx.n_cols != n_link, rotation = m_qd; // angle model of QuaDRiGa
+    const arma::uword Fo = k1 - k0 + 1; // output frequencies
 
     // Elevation in [rad] of the zenith angle 90 deg - el_c + off (in [deg]), folded at 180 deg (used for ZOA and ZOD)
     auto fold = [d2r](double el_c, double off)
@@ -402,7 +398,7 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
         // Split (TR 38.901 clause 7.5 step 11, TR methods with M = 20 only): the two clusters of the largest
         // coefficient power > 0 at frequency i_freq, equal powers in cluster order
         arma::uword split_a = N, split_b = N; // N = none
-        for (arma::uword n = 0; n < N && M == 20 && !m_qd; ++n)
+        for (arma::uword n = 0; n < N && M == 20 && !m_qd && !lb; ++n)
         {
             const double p = power(l, 1 + G + n, i_freq);
             if (!(p > 0.0))
@@ -436,7 +432,7 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
         auto x = [&](arma::uword b, arma::uword n, arma::uword m)
         { return xr[b * NM + n * M + m]; };
         std::vector<arma::uword> order(M);
-        std::vector<double> alpha(4 * M); // offset per rank block and ray position
+        std::vector<double> alpha(4 * M), w(lb ? M : 0); // offset per rank block and ray position; _LB ray weights
 
         for (arma::uword n = 0; n < N; ++n)
         {
@@ -446,7 +442,7 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
             // Coupling (step 8): within each group of ray positions, the ray with the k-th smallest value of the
             // rank block gets the k-th smallest offset of the group (equal values: lower position first)
             const arma::uword n_grp = split ? 3 : 1, first[3] = {0, 10, 16}, size[3] = {split ? 10 : M, 6, 4};
-            for (arma::uword q = 0; q < 4; ++q)
+            for (arma::uword q = 0; q < 4 && !lb; ++q)
                 for (arma::uword i = 0; i < n_grp; ++i)
                 {
                     const std::vector<double> &A = split ? off_sub[i] : off_all;
@@ -466,6 +462,25 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
                 tau_mean += 2.0 * c_ds * xr[b14 + n * M + m];
             tau_mean /= (double)M;
 
+            // _LB methods (TR 38.901 clause 7.6.2.2 items 1 to 3): offsets alpha = 4·Phi(x) - 2 of blocks 0 to 3,
+            // U(-2, 2), in place of the coupled table offsets; delays tau'' = 2·c_DS·u (u of block 14) minus the
+            // cluster minimum; ray powers P_n·w_m / sum(w) with w_m = exp(-tau''_m / c_DS - sqrt(2)·(sum of abs(alpha)
+            // over the four angles)), the form of clause 8.4 for eq. (7.6-6); tau''_m / c_DS = 2·u_m also for c_DS = 0
+            double u_min = 1.0, w_sum = 0.0;
+            for (arma::uword m = 0; m < M && lb; ++m)
+                u_min = std::min(u_min, xr[b14 + n * M + m]);
+            for (arma::uword m = 0; m < M && lb; ++m)
+            {
+                double s_abs = 0.0;
+                for (arma::uword q = 0; q < 4; ++q)
+                {
+                    const double a = std::erfc(-x(q, n, m) * sqrt_half) * 2.0 - 2.0;
+                    alpha[q * M + m] = a, s_abs += std::abs(a);
+                }
+                w[m] = std::exp(-2.0 * xr[b14 + n * M + m] - std::sqrt(2.0) * s_abs);
+                w_sum += w[m];
+            }
+
             for (arma::uword m = 0; m < M; ++m)
             {
                 const arma::uword i = 1 + G + n * M + m, sub = split ? (m < 10 ? 0 : (m < 16 ? 1 : 2)) : 0;
@@ -473,11 +488,13 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
                 // Delay (TR methods: eq. (7.5-26), Table 7.5-5), tap, power P_n / M
                 if (m_qd)
                     r.delay(i) = std::max(delay(l, s, g) + (2.0 * c_ds * xr[b14 + n * M + m] - tau_mean), 0.0);
+                else if (lb)
+                    r.delay(i) = delay(l, s, g) + 2.0 * c_ds * (xr[b14 + n * M + m] - u_min);
                 else
                     r.delay(i) = delay(l, s, g) + (sub == 0 ? 0.0 : (sub == 1 ? 1.28 : 2.56)) * c_ds;
                 r.tap(i) = (unsigned)(3 * s + sub), r.path_type(i) = 2;
                 for (arma::uword k = k0; k <= k1; ++k)
-                    r.power(i, k - k0) = power(l, s, k) / (double)M;
+                    r.power(i, k - k0) = lb ? power(l, s, k) * w[m] / w_sum : power(l, s, k) / (double)M;
 
                 // Angles (step 7, eqs. (7.5-13), (7.5-18), (7.5-20)): offsets c·alpha_m in [deg]
                 if (rotation)

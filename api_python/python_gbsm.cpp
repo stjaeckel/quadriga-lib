@@ -146,8 +146,6 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::kw_only(),
           py::arg("method") = "38.901",
           py::arg("i_freq") = 0,
-          py::arg("angle_model") = "additive",
-          py::arg("pol_model") = "38.901",
           py::arg("gr_eps") = py::none(),
           py::arg("pol_variability") = false,
           py::arg("random_phase") = true);

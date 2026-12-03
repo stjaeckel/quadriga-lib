@@ -16,7 +16,7 @@ cleanup = onCleanup( @() delete_files( { fn_tx, fn_rx, fn_q1, fn_q2, [ fn_q1, '.
 write_text( fn_tx, 'name,x,y,z,scenario\nA,0,0,25,UMa\nB,1000,0,25,UMa\n' );
 write_text( fn_rx, 'name,x,y,z,indoor\nU1,100,0,1.5,0\nU2,900,0,1.5,0\n' );
 L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, 3.5e9 );
-L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 5 );
+L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 5 );
 
 %% Basic call: the shift of the local coordinates (centroid of the sites and the CIR positions in x and y)
 shift = quadriga_lib.export_rays_qrt( fn_q1, L2 );
@@ -66,7 +66,7 @@ assert_throws( @() quadriga_lib.export_rays_qrt( fn_q1, 1 ), 'Input ''layout'' m
 assert_throws( @() quadriga_lib.export_rays_qrt( fn_q1, L2, 5 ), 'Input ''rays'' must be a cell array of struct arrays.' );
 assert_throws( @() quadriga_lib.export_rays_qrt( fn_q1, L ), 'Call ''init_link_states'' first.' );                      % C++
 Lf = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
-Lf = quadriga_lib.init_link_states( Lf, '38.901', [], false, 2e9, '', 5 );
+Lf = quadriga_lib.init_link_states( Lf, '38.901', [], false, 2e9, 0, 100, '', 5 );
 assert_throws( @() quadriga_lib.export_rays_qrt( fn_q1, Lf ), 'exports one frequency' );                                % C++
 
 end

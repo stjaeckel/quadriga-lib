@@ -100,6 +100,18 @@ namespace quadriga_lib
         const std::vector<arrayant<dtype>> &arrayant_vec, // Non-empty vector that passes is_valid
         const uint_list &i_element = {});                 // Optional: 0-based element indices, duplicates allowed; empty = all; [n_out]
 
+    // Size of the array in [m]: span of the element positions in the local y (horizontal) and z (vertical) directions
+    // - Returns [D_h, D_v]; [2]
+    template <typename dtype>
+    arma::Col<dtype> calc_aperture(
+        const arrayant<dtype> &ant); // Valid arrayant
+
+    // Vector form: the same for each entry of a multi-frequency vector
+    // - Returns [D_h, D_v] per entry; [2, n_freq]
+    template <typename dtype>
+    arma::Mat<dtype> calc_aperture(
+        const std::vector<arrayant<dtype>> &arrayant_vec); // Non-empty vector that passes is_valid
+
     // Apply the port weights: sum the element patterns, with the phase of the element positions, into one pattern per port
     // - Returns a new arrayant with n_ports elements and identity port weights, at the origin or with center_ports at the port centers
     template <typename dtype>

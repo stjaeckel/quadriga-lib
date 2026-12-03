@@ -19,11 +19,11 @@ phase = quadriga_lib.gbsm_init_phases( sp, 'lsf', 5 );
     quadriga_lib.gbsm_draw( sp, 'lsf', phase, tx_pos, rx_pos ) );
 rnd = quadriga_lib.gbsm_draw( sp, 'cluster', quadriga_lib.gbsm_init_phases( sp, 'cluster', 5 ), tx_pos, rx_pos );
 rf = quadriga_lib.gbsm_draw( sp, 'cluster', quadriga_lib.gbsm_init_phases( sp, 'cluster', 5, 1 ), tx_pos, rx_pos, 1 );
-rr = quadriga_lib.gbsm_draw( sp, 'ray', quadriga_lib.gbsm_init_phases( sp, 'ray', 5, 1 ), tx_pos, rx_pos, 1 );
+rr = quadriga_lib.gbsm_draw( sp, 'ray', quadriga_lib.gbsm_init_phases( sp, 'ray', 5, 1 ), tx_pos, rx_pos, 1, ...
+    [], [], fc );
 [ d, p, aod, eod, aoa, eoa ] = quadriga_lib.ssf_clusters( sp, tx_pos, rx_pos, lsp, rnd, '38.901', rf, [], [], [], ...
     gre );
-rays = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rr, '38.901', 1, ...
-    [], [], gre );
+rays = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rr, '38.901', 1, gre );
 rays = quadriga_lib.ssf_scatterers( rays );
 kept = find( any( rays.power > 0, 2 ) | rays.path_type < 2 );                 % LOS, GR and NLOS rays with power
 n_path = numel( kept );

@@ -159,6 +159,8 @@ Layout dict
 | `method`, `sos_preset` | str | Method and SOS preset as used; an empty `method` means not filled |
 | `anchor_freq` | float | Anchor frequency of the multi-frequency model in [Hz], default 2e9 |
 | `pol_variability` | bool | Polarization power variability, default `False` |
+| `bandwidth` | float | Bandwidth in Hz for the rays per cluster of the `_LB` methods, default 0 (only the array size counts) |
+| `n_ray_max` | int | Upper limit of the rays per cluster of the `_LB` methods, default 100 |
 | `conf_files` | list of str | Resolved paths of the conf files; empty = not resolved |
 | `layout_hash` | int | Hash of the layout members that determine the links (see [[init_link_states]]) |
 

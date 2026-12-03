@@ -494,3 +494,72 @@ arma::Mat<dtype> quadriga_lib::calc_directivity(const std::vector<arrayant<dtype
 
 template arma::Mat<float> quadriga_lib::calc_directivity(const std::vector<arrayant<float>> &, const uint_list &);
 template arma::Mat<double> quadriga_lib::calc_directivity(const std::vector<arrayant<double>> &, const uint_list &);
+
+/*!MD
+# calc_aperture
+Size of an antenna array in [m] in its horizontal and vertical dimension
+
+- The span of the element positions between the outer element centres: `D_h` along the local y-axis, `D_v` along the
+  local z-axis; a single element gives 0
+- The array size of TR 38.901 eq. (7.6-8), from which [[init_link_states]] sets the number of rays of the `_LB`
+  methods
+
+## Declarations:
+```
+arma::Col<dtype> quadriga_lib::calc_aperture(
+    const arrayant<dtype> &ant);
+
+arma::Mat<dtype> quadriga_lib::calc_aperture(
+    const std::vector<arrayant<dtype>> &arrayant_vec);
+```
+
+## Inputs:
+- **`ant`** — Valid arrayant
+- **`arrayant_vec`** — Vector form: non-empty vector of `n_freq` arrayant objects that passes [[is_valid]]; column
+  `i_freq` of the output holds the size of `arrayant_vec[i_freq]`
+
+## Returns:
+- `[D_h, D_v]` in [m]; `[2]`, vector form `[2, n_freq]`
+
+## Example:
+```
+const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 4});
+
+// 4 x 4 elements at lambda / 2: 1.5 lambda in both dimensions
+arma::vec size_m = quadriga_lib::calc_aperture(bs);
+```
+
+## See also:
+- [[generate_antenna]] (arrays with element positions)
+- [[init_link_states]] (number of rays from the bandwidth and the BS array)
+MD!*/
+
+template <typename dtype>
+arma::Col<dtype> quadriga_lib::calc_aperture(const arrayant<dtype> &ant)
+{
+    const std::string error_message = qd_arrayant_is_valid_quick(ant);
+    if (!error_message.empty())
+        throw std::invalid_argument("Input 'ant' is not valid: " + error_message);
+    arma::Col<dtype> size(2, arma::fill::zeros);
+    if (ant.element_pos.n_cols > 0)
+        for (arma::uword i = 0; i < 2; ++i)
+            size[i] = ant.element_pos.row(i + 1).max() - ant.element_pos.row(i + 1).min();
+    return size;
+}
+
+template arma::Col<float> quadriga_lib::calc_aperture(const arrayant<float> &);
+template arma::Col<double> quadriga_lib::calc_aperture(const arrayant<double> &);
+
+template <typename dtype>
+arma::Mat<dtype> quadriga_lib::calc_aperture(const std::vector<arrayant<dtype>> &arrayant_vec)
+{
+    if (arrayant_vec.empty())
+        throw std::invalid_argument("Input 'arrayant_vec' must not be empty.");
+    arma::Mat<dtype> size(2, arrayant_vec.size());
+    for (size_t k = 0; k < arrayant_vec.size(); ++k)
+        size.col(k) = calc_aperture(arrayant_vec[k]);
+    return size;
+}
+
+template arma::Mat<float> quadriga_lib::calc_aperture(const std::vector<arrayant<float>> &);
+template arma::Mat<double> quadriga_lib::calc_aperture(const std::vector<arrayant<double>> &);

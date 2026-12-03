@@ -393,6 +393,60 @@ namespace
         return r;
     }
 
+    // Expected ray data of one link of ssf_rays with the methods "38.901_LB" and "38.901_MF_LB" (TR 38.901 clause
+    // 7.6.2.2 items 1 to 3); LOS, GR, polarisation and initial phases as ref_rays_tr, no sub-clusters, no coupling
+    // - Item 1: alpha = 4·Phi(x) - 2 of the Normal values x of blocks 0 to 3 (U(-2, 2)), offsets c·alpha in [deg]
+    // - Item 2: tau'' = 2·c_DS·u with u of block 14; ray delay tau_n + tau'' - min(tau'') over the cluster; tap 3·slot
+    // - Item 3, clause 8.4 form of eq. (7.6-6): P_m = P_n·w_m / sum(w), w_m = exp(-tau''_m / c_DS)·exp(-sqrt(2)·sum of
+    //   abs(alpha) over the four angles), with tau'' / c_DS = 2·u (also for c_DS = 0)
+    ref_rays_t ref_rays_lb(const spmap &scenpar, const fix_t &f, const out_t &cl, const lsp_stats_t &st,
+                           const arma::cube &rnd, const arma::vec &fc, arma::uword l, arma::uword k, bool mf,
+                           bool random_phase = true)
+    {
+        ref_rays_t r = ref_rays_tr(scenpar, f, cl, st, rnd, fc, l, k, mf, random_phase); // LOS, GR, Jones matrices
+        spmap sp = scenpar;
+        quadriga_lib::scenpar_validate(sp);
+        const arma::uword N = (arma::uword)sp.at("NumClusters") - 1, M = (arma::uword)sp.at("NumSubPaths");
+        const arma::uword G = sp.at("GR_enabled") > 0.0 ? 1 : 0, g = mf ? k : 0, NM = N * M;
+        const double c_ds = ref_cds(sp, fc(k)), d2r = pi / 180.0;
+        const double c[4] = {sp.at("PerClusterAS_D"), sp.at("PerClusterAS_A"),
+                             sp.at("PerClusterES_D_scale") > 0.0
+                                 ? sp.at("PerClusterES_D_scale") * std::pow(10.0, st.mu(l, k, 5))
+                                 : sp.at("PerClusterES_D"),
+                             sp.at("PerClusterES_A")};
+        const arma::cube *cang[4] = {&cl.aod, &cl.aoa, &cl.eod, &cl.eoa};
+        for (arma::uword n = 0; n < N; ++n)
+        {
+            const arma::uword s = 1 + G + n;
+            auto u = [&](arma::uword m) { return rnd(l, 13 * NM + N + n * M + m, k); };
+            double u_min = 1.0;
+            for (arma::uword m = 0; m < M; ++m)
+                u_min = std::min(u_min, u(m));
+            std::vector<double> w(M);
+            double w_sum = 0.0;
+            for (arma::uword m = 0; m < M; ++m)
+            {
+                const arma::uword ray = 1 + G + n * M + m;
+                r.delay[ray] = cl.delay(l, s, g) + 2.0 * c_ds * (u(m) - u_min);
+                r.tap[ray] = 3 * s;
+                double sum_abs = 0.0;
+                for (arma::uword q = 0; q < 4; ++q)
+                {
+                    const double x = rnd(l, q * NM + n * M + m, k);
+                    const double alpha = 4.0 * 0.5 * std::erfc(-x / std::sqrt(2.0)) - 2.0;
+                    sum_abs += std::abs(alpha);
+                    const double centre_deg = (*cang[q])(l, s, g) / d2r, off_deg = c[q] * alpha;
+                    r.ang[q][ray] = q < 2 ? wrap_rad((centre_deg + off_deg) * d2r) : zen2elev(90.0 - centre_deg + off_deg);
+                }
+                w[m] = std::exp(-2.0 * u(m)) * std::exp(-std::sqrt(2.0) * sum_abs);
+                w_sum += w[m];
+            }
+            for (arma::uword m = 0; m < M; ++m)
+                r.power[1 + G + n * M + m] = cl.power(l, s, k) * w[m] / w_sum;
+        }
+        return r;
+    }
+
     // All inputs of one ssf_rays call: scenario, fixture, clusters of ssf_clusters, LSP statistics, "ray" values,
     // frequencies and options
     struct rays_in_t
@@ -403,7 +457,7 @@ namespace
         lsp_stats_t st;
         arma::cube rnd;
         arma::vec fc;
-        std::string method = "38.901", angle_model = "additive", pol_model = "38.901";
+        std::string method = "38.901";
         arma::uword i_freq = 0, N = 0, M = 0, G = 0;
         bool pol_variability = false, random_phase = true;
     };
@@ -433,8 +487,7 @@ namespace
         const bool e = in.f.use_eps;
         quadriga_lib::ssf_rays(in.sp, in.f.tx, in.f.rx, in.fc, in.f.lsp, in.st.mu, in.st.sigma, in.cl.delay,
                                in.cl.power, in.cl.aod, in.cl.eod, in.cl.aoa, in.cl.eoa, in.rnd, rays, in.method,
-                               in.i_freq, in.angle_model, in.pol_model, e ? in.f.eps : arma::cx_mat(),
-                               in.pol_variability, in.random_phase);
+                               in.i_freq, e ? in.f.eps : arma::cx_mat(), in.pol_variability, in.random_phase);
     }
 
     std::vector<quadriga_lib::gbsm_rays> call(const rays_in_t &in)
@@ -471,25 +524,22 @@ namespace
     // - Delays: tau'' = 2·c_DS'·u with u of block 14 and c_DS' the mean of c_DS (Table 7.5-6) over fc; tau' = tau''
     //   minus its mean over the rays of the cluster; tau = max(tau_slot + tau', 0)
     // - c_ZSD: the mean of eq. (7.5-20) over fc
-    // - angle_model "additive": as ref_rays_tr; "rotation": the direction of azimuth c_az·alpha_az and elevation
-    //   -c_el·alpha_el, rotated about the y-axis by -el_c and then about the z-axis by phi_c (cluster angles)
-    // - pol_model "38.901": eqs. (7.5-21), (7.5-28) with the XPR mean and std of each frequency; pol_variability:
-    //   eta of clause 7.6.16 from blocks 9 to 12 (eqs. (7.6-61), (7.6-62), std PolVar_sigma)
-    // - pol_model "quadriga" (rotation model of QuaDRiGa-NG): X = 10·lg(XPR LSP) + 0.1·sigma·x with x of block 4
+    // - Angles (rotation model): the direction of azimuth c_az·alpha_az and elevation -c_el·alpha_el, rotated about
+    //   the y-axis by -el_c and then about the z-axis by phi_c (cluster angles)
+    // - Polarization (rotation model of QuaDRiGa-NG): X = 10·lg(XPR LSP) + 0.1·sigma·x with x of block 4
     //   (per ray) or 13 (per cluster); gamma = atan(10^(-X_ray/20)), kappa = atan(10^(-X_cluster/20)); J = e^(j·Phi)·
     //   [[cos(gamma)·e^(-j·kappa), sin(gamma)·e^(j·kappa)], [sin(gamma)·e^(-j·kappa), -cos(gamma)·e^(j·kappa)]],
     //   transposed when the Rx is the owner end: the end of larger z, then x, then y, ties within 1 mm; Tx if all tie
     std::vector<ref_rays_t> ref_rays_qd(const spmap &scenpar, const fix_t &f, const out_t &cl, const lsp_stats_t &st,
                                         const arma::cube &rnd, const arma::vec &fc, arma::uword l,
-                                        const std::string &angle_model, const std::string &pol_model,
-                                        bool pol_variability, bool random_phase = true)
+                                        bool random_phase = true)
     {
         spmap sp = scenpar;
         quadriga_lib::scenpar_validate(sp);
         const arma::uword N = (arma::uword)sp.at("NumClusters") - 1, M = (arma::uword)sp.at("NumSubPaths");
         const arma::uword G = sp.at("GR_enabled") > 0.0 ? 1 : 0, NM = N * M, n_ray = 1 + G + NM, F = fc.n_elem;
         const arma::uword t = (f.tx.n_cols == 1) ? 0 : l;
-        const double d2r = pi / 180.0, s_pv = sp.at("PolVar_sigma");
+        const double d2r = pi / 180.0;
         double c_ds = 0.0, c_zsd = 0.0;
         for (arma::uword k = 0; k < F; ++k)
         {
@@ -549,12 +599,6 @@ namespace
                 for (arma::uword e = 0; e < 2; ++e) // e = 0 departure (AOD, ZOD), 1 arrival (AOA, ZOA)
                 {
                     const double az_c = (*cang[e])(l, s, 0), el_c = (*cang[2 + e])(l, s, 0);
-                    if (angle_model == "additive")
-                    {
-                        r.ang[e][ray] = wrap_rad(az_c + c[e] * alpha[e] * d2r);
-                        r.ang[2 + e][ray] = zen2elev(90.0 - el_c / d2r + c[2 + e] * alpha[2 + e]);
-                        continue;
-                    }
                     const double a = c[e] * alpha[e] * d2r, b = -c[2 + e] * alpha[2 + e] * d2r;
                     const double v[3] = {std::cos(b) * std::cos(a), std::cos(b) * std::sin(a), std::sin(b)};
                     const double v1[3] = {std::cos(el_c) * v[0] - std::sin(el_c) * v[2], v[1],
@@ -590,25 +634,6 @@ namespace
                     const arma::uword ray = 1 + G + n * M + m;
                     std::complex<double> *J = &o.J[4 * ray]; // tt, tp, pt, pp
                     o.power[ray] = cl.power(l, 1 + G + n, k) / (double)M;
-                    if (pol_model == "38.901")
-                    {
-                        const double X = st.mu(l, k, 7) + st.sigma(l, k, 7) * x(4 * NM + n * M + m);
-                        const double ik = std::pow(10.0, -X / 10.0);
-                        double eta[4] = {1.0, 1.0, 1.0, 1.0}; // tt, tp, pt, pp: blocks 9, 10, 11, 12
-                        if (pol_variability)
-                        {
-                            for (int b = 0; b < 4; ++b)
-                                eta[b] = std::pow(10.0, s_pv * x((9 + b) * NM + n * M + m) / 10.0);
-                            const double nrm = (2.0 + 2.0 * ik) / (eta[0] + eta[3] + (eta[1] + eta[2]) * ik);
-                            for (double &e : eta)
-                                e *= nrm;
-                        }
-                        J[0] = std::polar(std::sqrt(eta[0]), phase(5, n, m));
-                        J[1] = std::polar(std::sqrt(eta[1] * ik), phase(6, n, m));
-                        J[2] = std::polar(std::sqrt(eta[2] * ik), phase(7, n, m));
-                        J[3] = std::polar(std::sqrt(eta[3]), phase(8, n, m));
-                        continue;
-                    }
                     const double mu = 10.0 * std::log10(f.lsp(l, k, 7)), sg = 0.1 * st.sigma(l, k, 7);
                     const double gam = std::atan(std::pow(10.0, -(mu + sg * x(4 * NM + n * M + m)) / 20.0));
                     const double kap = std::atan(std::pow(10.0, -(mu + sg * x(13 * NM + n)) / 20.0));

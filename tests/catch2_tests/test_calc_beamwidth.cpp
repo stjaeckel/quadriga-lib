@@ -298,3 +298,31 @@ TEST_CASE("Arrayant calc_beamwidth and calc_directivity - Input validation")
         }
     }
 }
+
+TEST_CASE("Arrayant calc_aperture - Span of the element positions")
+{
+    // Hand-set positions: D_h is the span in y, D_v in z, x does not count; one element gives 0
+    auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
+    quadriga_lib::copy_element(ant, 0, {1, 2});
+    ant.element_pos = arma::mat({{0.0, 0.0, 0.0}, {0.0, -0.2, 0.1}, {0.3, 0.5, -0.4}}).t();
+    const arma::vec s = quadriga_lib::calc_aperture(ant);
+    REQUIRE(s.n_elem == 2);
+    CHECK(std::abs(s[0] - 0.7) < 1e-12);
+    CHECK(std::abs(s[1] - 0.5) < 1e-12);
+    CHECK(arma::all(quadriga_lib::calc_aperture(quadriga_lib::generate_antenna<double>("omni", 10.0)) == 0.0));
+
+    // 3GPP panel of 4 rows and 8 columns at lambda / 2: 3.5 lambda wide, 1.5 lambda high; vector form per entry
+    const double lam = 299792458.0 / 3.5e9;
+    const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 8});
+    const arma::vec b = quadriga_lib::calc_aperture(bs);
+    CHECK(std::abs(b[0] - 3.5 * lam) < 1e-9);
+    CHECK(std::abs(b[1] - 1.5 * lam) < 1e-9);
+    const arma::mat v = quadriga_lib::calc_aperture(std::vector<quadriga_lib::arrayant<double>>{ant, bs});
+    REQUIRE(arma::size(v) == arma::size(2, 2));
+    CHECK(arma::approx_equal(v.col(0), s, "absdiff", 0.0));
+    CHECK(arma::approx_equal(v.col(1), b, "absdiff", 0.0));
+
+    quadriga_lib::arrayant<double> bad;
+    CHECK_THROWS_AS(quadriga_lib::calc_aperture(bad), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::calc_aperture(std::vector<quadriga_lib::arrayant<double>>{}), std::invalid_argument);
+}

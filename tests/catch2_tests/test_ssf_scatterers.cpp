@@ -346,7 +346,7 @@ TEST_CASE("ssf_scatterers - input validation")
     {
         rays_t r = base;
         r.method = "quadriga2";
-        CHECK(msg(r, 2.0) == "Input 'rays.method' must be '38.901', '38.901_MF' or 'quadriga'.");
+        CHECK(msg(r, 2.0) == "Input 'rays.method' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'.");
         r = base, r.polmat.zeros(8, 2, 2);
         CHECK(msg(r, 2.0) == "Input 'rays.polmat' must have size [8, n_ray, n_freq].");
         CHECK(msg(rays_t(), 2.0) == "Input 'rays.tx_pos' must have 3 elements.");

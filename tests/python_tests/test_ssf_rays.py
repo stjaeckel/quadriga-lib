@@ -38,7 +38,7 @@ def lsps(sp, fc):
 
 def cset(sp, set_type, k):
     # Per-frequency random set k (0-based set id)
-    return gbsm.draw(sp, set_type, gbsm.init_phases(sp, set_type, seed=7, set_id=k), TX, RX, set_id=k)
+    return gbsm.draw(sp, set_type, gbsm.init_phases(sp, set_type, seed=7, set_id=k), TX, RX, set_id=k, center_freq=FC)
 
 
 class test_case(unittest.TestCase):
@@ -114,18 +114,14 @@ class test_case(unittest.TestCase):
         cm = self.cm
         r2 = gbsm.ssf_rays(scenpar=self.sp, tx_pos=TX, rx_pos=RX, center_freq=FC, lsp=self.lsp, lsp_mu=self.mu,
                            lsp_sigma=self.sig, delay=cm[0], power=cm[1], aod=cm[2], eod=cm[3], aoa=cm[4], eoa=cm[5],
-                           rnd_ray=self.rr, method="38.901_MF", i_freq=1, angle_model="additive",
-                           pol_model="38.901", gr_eps=self.gr_eps, pol_variability=False, random_phase=True)
+                           rnd_ray=self.rr, method="38.901_MF", i_freq=1, gr_eps=self.gr_eps,
+                           pol_variability=False, random_phase=True)
         npt.assert_array_equal(r2[2]["polmat"], r1[2]["polmat"])
 
     def test_optional_inputs(self):
         r0 = self.mf()
         r1 = self.mf(pol_variability=None, random_phase=None)
         npt.assert_array_equal(r1[2]["polmat"], r0[2]["polmat"])
-        r = self.mf(angle_model="rotation")
-        self.assertGreater(np.max(np.abs(r[2]["eod"] - r0[2]["eod"])), 1e-6)
-        r = self.mf(pol_model="quadriga")
-        self.assertGreater(np.max(np.abs(r[2]["polmat"] - r0[2]["polmat"])), 1e-6)
         r = self.mf(pol_variability=True)
         self.assertGreater(np.max(np.abs(r[2]["polmat"] - r0[2]["polmat"])), 1e-6)
         npt.assert_array_equal(r[2]["delay"], r0[2]["delay"])
@@ -137,6 +133,24 @@ class test_case(unittest.TestCase):
                            *[c[:, :, :1] for c in cl[:6]], self.rr[:, :, :1], gr_eps=self.gr_eps[:, :1])
         self.assertEqual(rd[0]["method"], "38.901")
         npt.assert_array_equal(rd[0]["center_freq"], FC[:1])
+
+    def test_large_bandwidth_methods(self):
+        # 38.901_MF_LB: same inputs as 38.901_MF; one tap per cluster, cluster powers kept, unequal ray powers
+        rf = np.stack([cset(self.sp, "cluster", k) for k in range(2)], 2)
+        rnd = gbsm.draw(self.sp, "cluster", gbsm.init_phases(self.sp, "cluster", seed=7), TX, RX)
+        cm = gbsm.ssf_clusters(self.sp, TX, RX, self.lsp, rnd, method="38.901_MF_LB", rnd_freq=rf,
+                               lsp_anchor=lsps(self.sp, np.array([2e9]))[0], gr_eps=self.gr_eps)  # as "38.901_MF"
+        for a, b in zip(cm[:6], self.cm[:6]):
+            npt.assert_array_equal(a, b)
+        r = gbsm.ssf_rays(self.sp, TX, RX, FC, self.lsp, self.mu, self.sig, *cm[:6], self.rr, method="38.901_MF_LB",
+                          i_freq=1, gr_eps=self.gr_eps)
+        M, N = int(self.sp["NumSubPaths"]), int(self.sp["NumClusters"]) - 1
+        for l in range(3):
+            self.assertEqual(r[l]["method"], "38.901_MF_LB")
+            p = r[l]["power"][2:, 0].reshape(N, M)
+            npt.assert_allclose(p.sum(1), cm[1][l, 2:, 1], rtol=1e-12, atol=0)
+            npt.assert_array_equal(r[l]["tap"][2:].reshape(N, M), np.repeat(3 * np.arange(2, N + 2)[:, None], M, 1))
+            self.assertGreater(np.max(p[0]), 1.5 * np.min(p[0]))
 
     def test_array_handling(self):
         tx = np.asfortranarray(TX.astype(np.float32))
@@ -166,6 +180,9 @@ class test_case(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps[:, :, None, None])
         self.assertIn("Input 'gr_eps' must have size (n_link, n_freq).", str(ctx.exception))
+        with self.assertRaises(ValueError) as ctx:
+            gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps, pol_variability=True)
+        self.assertIn("Input 'pol_variability' applies to the TR methods only.", str(ctx.exception))
         with self.assertRaises(TypeError):
             gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps, random_phase=2.5)
         with self.assertRaises(TypeError):

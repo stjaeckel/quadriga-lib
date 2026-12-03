@@ -35,7 +35,7 @@ def make_rays():
     lsp, _, gr_eps, _, mu, sig = gbsm.lsp_generate(sp, FC, TX, RX, gbsm.draw(sp, "lsf", phase, TX, RX))
     rnd = gbsm.draw(sp, "cluster", gbsm.init_phases(sp, "cluster", seed=5), TX, RX)
     rf = gbsm.draw(sp, "cluster", gbsm.init_phases(sp, "cluster", seed=5, set_id=0), TX, RX, set_id=0)
-    rr = gbsm.draw(sp, "ray", gbsm.init_phases(sp, "ray", seed=5, set_id=0), TX, RX, set_id=0)
+    rr = gbsm.draw(sp, "ray", gbsm.init_phases(sp, "ray", seed=5, set_id=0), TX, RX, set_id=0, center_freq=FC)
     cl = gbsm.ssf_clusters(sp, TX, RX, lsp, rnd, method="38.901", rnd_freq=rf, gr_eps=gr_eps)
     rays = gbsm.ssf_rays(sp, TX, RX, FC, lsp, mu, sig, *cl[:6], rr[:, :, None], gr_eps=gr_eps)
     return gbsm.ssf_scatterers(rays[0])[0]

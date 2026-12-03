@@ -40,12 +40,12 @@ Random sets, with `N = NumClusters - 1`, `M = NumSubPaths`, columns from 1 and b
 | `'lsf'` | 11 | 1 to 8 DS, KF, SF, ASD, ASA, ESD, ESA, XPR and 9 absolute TOA, Normal(0,1); 10 ground permittivity and 11 UMa environment height hE, Uniform(0,1) | `DS_lambda` ... `XPR_lambda` (1 to 8), `absTOA_lambda` (9), `SC_lambda` (10), `SF_lambda` (11) | [[lsp_generate]] `rnd`, [[path_loss]] `rnd_he` (column 11) |
 | `'cluster'`, 0 | `9·N` | column `b·N + n` for block `b` and NLOS cluster `n` (from 1): block 0 delay, Uniform(0,1); blocks 1 to 8 Normal(0,1): 1 to 4 sign of AOD, AOA, EOD, EOA, 5 to 8 offset of the same | `SC_lambda` | [[ssf_clusters]] `rnd` |
 | `'cluster'`, `k` | `N` | cluster shadowing at frequency `k`, Normal(0,1) | `SC_lambda` | [[ssf_clusters]] `rnd_freq`, slice `k` |
-| `'ray'`, 0 or `k` | `14·N·M + N` | blocks 0 to 14, below | `SC_lambda`; block 14 of set 0: 1.6·c·c_DS / `PerClusterAS_A` (in rad), within 0.1 m to 10 km; at the Tx in dual mobility `PerClusterAS_D` in place of `PerClusterAS_A` | [[ssf_rays]] `rnd_ray`: 0 for `'quadriga'`, `k` as slice `k` for the TR methods |
+| `'ray'`, 0 or `k` | `14·N·M + N` | blocks 0 to 14, below | `SC_lambda`; block 14: 1.6·c·c_DS / `PerClusterAS_A` (in rad), within 0.1 m to 10 km, with the c_DS of frequency `k` (set `k`) or the mean c_DS over `center_freq` (set 0); at the Tx in dual mobility `PerClusterAS_D` in place of `PerClusterAS_A` | [[ssf_rays]] `rnd_ray`: 0 for `'quadriga'`, `k` as slice `k` for the TR methods |
 
 A `'ray'` set holds block `b` up to 12 for ray `m` of NLOS cluster `n` (both from 1) in column
 `b·N·M + (n - 1)·M + m`: 0 to 3 coupling ranks of AOD, AOA, EOD, EOA; 4 XPR; 5 to 8 initial phases θθ, θφ, φθ, φφ; 9 to
-12 polarization power variability of the same. Block 13, the XPR per cluster, is in column `13·N·M + n`; block 14, the
-ray delay of `'quadriga'`, in column `13·N·M + N + (n - 1)·M + m`. All blocks are Normal(0,1) except block 14,
+12 polarization power variability of the same. Block 13, the XPR per cluster, is in column `13·N·M + n`; block 14, the ray delay of `'quadriga'` and
+the `_LB` methods, in column `13·N·M + N + (n - 1)·M + m`. All blocks are Normal(0,1) except block 14,
 Uniform(0,1).
 
 ## Usage:
@@ -67,9 +67,9 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, phase, tx_pos, rx_pos, set_id, 
   `'Comb256'`
 - **`floor_id`** — Floor number of the UT per link, ground floor 0 (a label, not shifted; `n_fl - 1` for the UT heights
   of TR 38.901 Table 7.2-1, 0 for outdoor UTs); 2D mode only; `[n_link]`; default: all 0
-- **`center_freq`** *(optional)* — Carrier frequencies in [Hz]; required by the shared `'ray'` set, whose block 14 uses
-  their mean c_DS ([[ssf_rays]]): pass the same list as to [[ssf_rays]] (another list gives other `'quadriga'` rays);
-  ignored and not checked for all other sets; `[n_freq]`
+- **`center_freq`** *(optional)* — Carrier frequencies in [Hz]; required by the `'ray'` sets, whose block 14 uses the c_DS
+  of frequency `set_id` (set `k`) or their mean c_DS (shared set): pass the list of the simulation (the shared set: the
+  same list as to [[ssf_rays]]); ignored and not checked for all other sets; `[n_freq]`
 - **`dual_mobility`** — `true`: Tx and Rx both move; default: false
 - **`horizontal`** — `true`: 2D mode; `false`: 3D mode; default: true
 

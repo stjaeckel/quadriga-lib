@@ -244,7 +244,7 @@ assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', pc, tx_pos, rx_pos, 0, [], [
 assert_throws( @() quadriga_lib.gbsm_draw( sp, 'rays', ph, tx_pos, rx_pos ), ...
     'Input ''set_type'' must be ''lsf'', ''cluster'' or ''ray''.' );                               % C++
 
-%% Set type 'ray': [n_link, 14·N·M + N]; center_freq is required by the shared set (set_id = 0) only
+%% Set type 'ray': [n_link, 14·N·M + N]; center_freq is required by the ray sets; set k reads frequency k
 sr = struct( 'NumClusters', 3, 'NumClusters_min', 1, 'NumSubPaths', 4, 'SC_lambda', 15, ...
     'PerClusterDS', 11, 'PerClusterDS_gamma', -2, 'PerClusterAS_A', 22 );            % N = 2, M = 4
 n_link = size( rx_pos, 2 );
@@ -255,13 +255,15 @@ assertTrue( all( all( rr(:, 107:114) > 0 & rr(:, 107:114) < 1 ) ) );            
 assertTrue( max(max(abs(rr(:, 1:106)))) < 6 && std(rr(:)) > 0.1 );
 assertFalse( isequal( quadriga_lib.gbsm_draw( sr, 'ray', pr, tx_pos, rx_pos, 0, [], [], 28e9 ), rr ) );
 assert_throws( @() quadriga_lib.gbsm_draw( sr, 'ray', pr, tx_pos, rx_pos ), ...
-    'Input ''center_freq'' is required for the shared ''ray'' set.' );                       % C++
+    'Input ''center_freq'' is required for the ''ray'' sets.' );                             % C++
 assert_throws( @() quadriga_lib.gbsm_draw( sr, 'ray', pr, tx_pos, rx_pos, 0, [], [], -1 ), ...
     'Input ''center_freq'' must be finite and > 0.' );                                      % C++
 pk = quadriga_lib.gbsm_init_phases( sr, 'ray', 7, 2 );
-rk = quadriga_lib.gbsm_draw( sr, 'ray', pk, tx_pos, rx_pos, 2 );                         % k >= 1
+rk = quadriga_lib.gbsm_draw( sr, 'ray', pk, tx_pos, rx_pos, 2, [], [], [ 3.5e9, 6e9 ] );   % k >= 1
 assertEqual( size(rk), [n_link, 114] );
-assertEqual( quadriga_lib.gbsm_draw( sr, 'ray', pk, tx_pos, rx_pos, 2, [], [], [ -1, NaN ] ), rk );
+assertEqual( quadriga_lib.gbsm_draw( sr, 'ray', pk, tx_pos, rx_pos, 2, [], [], [ 28e9, 6e9 ] ), rk );  % frequency 2
+assert_throws( @() quadriga_lib.gbsm_draw( sr, 'ray', pk, tx_pos, rx_pos, 2, [], [], 3.5e9 ), ...
+    'Input ''set_id'' must be below the number of frequencies' );                       % C++
 assert_throws( @() quadriga_lib.gbsm_draw( sr, 'ray', pk, tx_pos, rx_pos, -1 ), msg_set );
 
 end

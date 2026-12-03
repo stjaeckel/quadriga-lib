@@ -47,7 +47,7 @@ $c$ the propagation speed.<br><br>
 | Task | Functions |
 | ---- | --------- |
 | Create | [[generate_antenna]], [[generate_irs]], [[generate_speaker]], [[qdant_read]] |
-| Evaluate | [[interpolate_pattern]], [[calc_directivity]], [[calc_beamwidth]] |
+| Evaluate | [[interpolate_pattern]], [[calc_directivity]], [[calc_beamwidth]], [[calc_aperture]] |
 | Transform | [[apply_port_weights]], [[rotate_pattern]] |
 | Edit and combine | [[join_arrays]], [[copy_element]] |
 | Store, show | [[qdant_write]], [[export_pattern_obj]] |

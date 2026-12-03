@@ -89,7 +89,7 @@ TEST_CASE("get_channels_layout - input validation")
     thr("tap", "", "auto", 0.5, -1, "Input 'output' must be 'taps' or 'rays'.");
     thr("taps", "", "fast", 0.5, -1, "Input 'mobility' must be 'phase', 'drift' or 'auto'.");
     thr("taps", "", "auto", -0.1, -1, "Input 'overlap' must be in [0, 1].");
-    thr("taps", "38.9", "auto", 0.5, -1, "Input 'method' must be '38.901', '38.901_MF' or 'quadriga'.");
+    thr("taps", "38.9", "auto", 0.5, -1, "Input 'method' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'.");
     L.center_freq.reset();
     thr("taps", "", "auto", 0.5, -1, "Member 'center_freq' of 'layout' must not be empty; set the simulation frequencies.");
     L = small();
@@ -294,7 +294,7 @@ TEST_CASE("get_channels_layout - a restored copy of the links is used")
     quadriga_lib::init_link_states(L);
     const quadriga_lib::layout_links A = L.links;
     const auto ra = quadriga_lib::generate_rays(L);
-    quadriga_lib::init_link_states(L, "38.901", {}, false, 2e9, "", 99);
+    quadriga_lib::init_link_states(L, "38.901", {}, false, 2e9, 0.0, 100, "", 99);
     CHECK(L.seed == 99);
     CHECK(qd_layout_diff_rays(quadriga_lib::generate_rays(L, 0)[0][0], ra[0][0], 1e-12) != "");
     L.links = A;

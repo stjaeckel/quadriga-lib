@@ -12,7 +12,7 @@
 // the seed rule (slice 0 equals sos_init_phases with the derived seed); the mirror map of slice 1; the independence of
 // the sets from each other and from the "cluster" sets; the input validation.
 // gbsm_draw ("ray") pins down: the values in single mobility, the decorrelation distances (SC_lambda for blocks 0 to
-// 13 and for block 14 of a per-frequency set, lambda_tau for block 14 of the shared set, also with SC_lambda = 0,
+// 13, lambda_tau for block 14 (of the frequency list for the shared set, of frequency k for set k), also with SC_lambda = 0,
 // and the guards of lambda_tau), the Uniform map of block 14, the swap reciprocity, the marginal distributions, the
 // use of center_freq, sizes and the input validation.
 // Oracles, independent of the functions:
@@ -277,8 +277,8 @@ TEST_CASE("gbsm_draw - ray: single mobility values equal the sum of sinusoids")
     const arma::uword N = 2, M = 3, NM = 6, n_gen = 86;
     const auto sp = scen(2.0, 3.0, 15.0);
     const arma::mat rx = rx5(), tx = arma::vec{10.0, 20.0, 25.0};
-    const arma::vec fc = {3.5e9};
-    const double lt = lambda_tau(sp, fc);
+    const arma::vec fc = {3.5e9, 28e9};
+    const double lt = lambda_tau(sp, fc); // the cluster DS of scen does not depend on the frequency
 
     QD_DIAG("\n# diag: gbsm_draw ray single mobility (2D) against ref_sos, max abs difference\nset,blocks_0_13,block_14\n");
     for (arma::sword set : {-1, 1})
@@ -289,7 +289,7 @@ TEST_CASE("gbsm_draw - ray: single mobility values equal the sum of sinusoids")
         REQUIRE(rnd.n_rows == 5);
         REQUIRE(rnd.n_cols == n_gen);
         const double d_normal = max_dev(rnd, phase, rx, 15.0, 0, 13 * NM + N, false);
-        const double d_uniform = max_dev(rnd, phase, rx, set < 0 ? lt : 15.0, 13 * NM + N, n_gen, true);
+        const double d_uniform = max_dev(rnd, phase, rx, lt, 13 * NM + N, n_gen, true);
         QD_DIAG("%lld,%.3e,%.3e\n", (long long)set, d_normal, d_uniform);
         INFO("set " << set);
         CHECK(d_normal < 2e-5);
@@ -302,23 +302,25 @@ TEST_CASE("gbsm_draw - ray: single mobility values equal the sum of sinusoids")
     }
 }
 
-TEST_CASE("gbsm_draw - ray: block 14 of the shared set uses lambda_tau")
+TEST_CASE("gbsm_draw - ray: block 14 uses lambda_tau")
 {
     const arma::mat rx = rx5(), tx = arma::vec{10.0, 20.0, 25.0};
     const arma::uword N = 2, M = 2, NM = 4, b14 = 13 * NM + N, n_gen = 58;
 
-    // Shared block 14 at lambda_tau and blocks 0 to 13 at SC_lambda; per-frequency block 14 at SC_lambda
-    auto check_set = [&](const std::unordered_map<std::string, double> &sp, const arma::vec &fc, double lt, double sc)
+    // Blocks 0 to 13 at SC_lambda; block 14 of the shared set at lambda_tau of the list, of set k at lambda_tau of
+    // frequency k
+    auto check_set = [&](const std::unordered_map<std::string, double> &sp, const arma::vec &fc, double sc)
     {
-        for (arma::sword set : {-1, 0})
+        for (arma::sword set = -1; set < (arma::sword)fc.n_elem; ++set)
         {
+            const double lt = set < 0 ? lambda_tau(sp, fc) : lambda_tau(sp, arma::vec{fc((arma::uword)set)});
             const arma::cube phase = make_phase(N, M, 81 + set);
             arma::mat rnd;
             quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, rnd, set, "Comb256", {}, fc);
             REQUIRE(rnd.n_cols == n_gen);
             INFO("set " << set << ", lambda_tau " << lt << ", SC_lambda " << sc);
             CHECK(max_dev(rnd, phase, rx, sc, 0, b14, false) < 2e-5);
-            CHECK(max_dev(rnd, phase, rx, set < 0 ? lt : sc, b14, n_gen, true) < 1e-5);
+            CHECK(max_dev(rnd, phase, rx, lt, b14, n_gen, true) < 1e-5);
         }
     };
 
@@ -338,33 +340,33 @@ TEST_CASE("gbsm_draw - ray: block 14 of the shared set uses lambda_tau")
         QD_DIAG("%s,%g,%.6f\n", files[i], sp.at("PerClusterDS_fc_min"), lt);
         INFO("file " << files[i] << ", PerClusterDS_fc_min " << sp.at("PerClusterDS_fc_min"));
         CHECK(std::abs(lt - expected[i]) < 5e-5);
-        check_set(sp, freqs[i], lt, sp.at("SC_lambda"));
+        check_set(sp, freqs[i], sp.at("SC_lambda"));
     }
 
-    // SC_lambda = 0: blocks 0 to 13 and per-frequency block 14 at 0.1 m, shared block 14 at lambda_tau
+    // SC_lambda = 0: blocks 0 to 13 at 0.1 m, block 14 at lambda_tau
     const arma::vec f35 = {3.5e9};
     auto sp = scen(2.0, 2.0, 0.0);
-    check_set(sp, f35, lambda_tau(sp, f35), 0.1);
+    check_set(sp, f35, 0.1);
 
     // Guards: cASA = 0 gives 10 km; cDS = 0 (1 ns - 1 ns·lg(10 GHz)) gives 0.1 m
     sp = scen(2.0, 2.0, 12.0);
     sp["PerClusterAS_A"] = 0.0;
     CHECK(lambda_tau(sp, f35) == 1e4);
-    check_set(sp, f35, 1e4, 12.0);
+    check_set(sp, f35, 12.0);
     sp = scen(2.0, 2.0, 12.0);
     sp["PerClusterDS"] = 1.0, sp["PerClusterDS_gamma"] = -1.0, sp["PerClusterDS_min"] = 0.0;
     const arma::vec f10 = {10e9};
     CHECK(lambda_tau(sp, f10) == 0.1);
-    check_set(sp, f10, 0.1, 12.0);
+    check_set(sp, f10, 12.0);
 
     // Clamps of 1.6·c·cDS/cASA at cDS = 11 ns: cASA = 1e4 deg gives 0.030 m (-> 0.1 m), 1e-4 deg 3.0e6 m (-> 10 km)
     sp = scen(2.0, 2.0, 12.0);
     sp["PerClusterAS_A"] = 1e4;
     CHECK(lambda_tau(sp, f35) == 0.1);
-    check_set(sp, f35, 0.1, 12.0);
+    check_set(sp, f35, 12.0);
     sp["PerClusterAS_A"] = 1e-4;
     CHECK(lambda_tau(sp, f35) == 1e4);
-    check_set(sp, f35, 1e4, 12.0);
+    check_set(sp, f35, 12.0);
 }
 
 TEST_CASE("gbsm_draw - ray: swapping Tx and Rx exchanges the mirror blocks")
@@ -374,7 +376,7 @@ TEST_CASE("gbsm_draw - ray: swapping Tx and Rx exchanges the mirror blocks")
     const arma::uword N = 2, M = 3;
     auto sp = scen(2.0, 3.0, 12.0);
     sp["PerClusterAS_D"] = sp.at("PerClusterAS_A");
-    const arma::vec fc = {3.5e9};
+    const arma::vec fc = {3.5e9, 6e9, 28e9};
     const arma::mat A = rx5();
     arma::mat B = rx5() * 0.7 + 20.0;
     B.row(2).fill(25.0);
@@ -438,7 +440,7 @@ TEST_CASE("gbsm_draw - ray: marginal distributions")
     }
 }
 
-TEST_CASE("gbsm_draw - ray: center_freq is required by the shared set and ignored otherwise")
+TEST_CASE("gbsm_draw - ray: center_freq is required by the ray sets; set k reads frequency k")
 {
     const arma::uword N = 2, M = 3, b14 = 13 * N * M + N;
     auto sp = scen(2.0, 3.0, 12.0);
@@ -448,7 +450,7 @@ TEST_CASE("gbsm_draw - ray: center_freq is required by the shared set and ignore
 
     arma::mat a, b;
     CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, a), std::invalid_argument,
-                         Message("Input 'center_freq' is required for the shared 'ray' set."));
+                         Message("Input 'center_freq' is required for the 'ray' sets."));
 
     // Shared set: another frequency list changes block 14 only
     const arma::vec f1 = {3.5e9}, f2 = {3.5e9, 28e9};
@@ -459,15 +461,19 @@ TEST_CASE("gbsm_draw - ray: center_freq is required by the shared set and ignore
     for (arma::uword g = b14; g < a.n_cols; ++g)
         CHECK(arma::all(a.col(g) != b.col(g)));
 
-    // Per-frequency set: not read, not checked
-    arma::mat ref;
-    quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, ref, 4);
-    for (const arma::vec &fc : {arma::vec{}, arma::vec{-1.0, NAN}, arma::vec{3.5e9}, arma::vec{28e9}})
-    {
-        arma::mat c;
-        CHECK_NOTHROW(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, c, 4, "Comb256", {}, fc));
-        CHECK(qd_equal(c, ref));
-    }
+    // Per-frequency set 4: only frequency 4 changes block 14; set_id beyond the list throws
+    const arma::vec g1 = {1e9, 2e9, 3e9, 4e9, 3.5e9}, g2 = {5e9, 6e9, 7e9, 8e9, 3.5e9}, g3 = {1e9, 2e9, 3e9, 4e9, 28e9};
+    arma::mat c1, c2, c3;
+    quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, c1, 4, "Comb256", {}, g1);
+    quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, c2, 4, "Comb256", {}, g2);
+    quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, c3, 4, "Comb256", {}, g3);
+    CHECK(qd_equal(c1, c2));
+    CHECK(qd_equal(arma::mat(c1.cols(0, b14 - 1)), arma::mat(c3.cols(0, b14 - 1))));
+    for (arma::uword g = b14; g < c1.n_cols; ++g)
+        CHECK(arma::all(c1.col(g) != c3.col(g)));
+    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, c1, 4, "Comb256", {}, f2),
+                         std::invalid_argument,
+                         Message("Input 'set_id' must be below the number of frequencies in 'center_freq' for the 'ray' sets."));
 }
 
 TEST_CASE("gbsm_draw - ray: n_link = 0 and N = 0")
@@ -482,11 +488,11 @@ TEST_CASE("gbsm_draw - ray: n_link = 0 and N = 0")
     CHECK(rnd.n_rows == 0);
     CHECK(rnd.n_cols == 86);
     rnd.ones(4, 4);
-    quadriga_lib::gbsm_draw(sp, "ray", phase, rx0, rx0, rnd, 1, "Comb256", {}, {}, true);
+    quadriga_lib::gbsm_draw(sp, "ray", phase, rx0, rx0, rnd, 1, "Comb256", {}, arma::vec{3.5e9, 28e9}, true);
     CHECK(rnd.n_rows == 0);
     CHECK(rnd.n_cols == 86);
 
-    // N = 0: empty sets; the shared set still requires center_freq
+    // N = 0: empty sets; the ray sets still require center_freq
     const auto sp0 = scen(0.0, 3.0, 12.0);
     arma::cube ph0, empty;
     ph0 = quadriga_lib::gbsm_init_phases(sp0, "ray", 3);
@@ -497,12 +503,12 @@ TEST_CASE("gbsm_draw - ray: n_link = 0 and N = 0")
         CHECK(rnd.n_rows == 5);
         CHECK(rnd.n_cols == 0);
         rnd.ones(4, 4);
-        quadriga_lib::gbsm_draw(sp0, "ray", *p, tx1, rx, rnd, 0);
+        quadriga_lib::gbsm_draw(sp0, "ray", *p, tx1, rx, rnd, 0, "Comb256", {}, fc);
         CHECK(rnd.n_rows == 5);
         CHECK(rnd.n_cols == 0);
     }
     CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp0, "ray", ph0, tx1, rx, rnd), std::invalid_argument,
-                         Message("Input 'center_freq' is required for the shared 'ray' set."));
+                         Message("Input 'center_freq' is required for the 'ray' sets."));
 }
 
 TEST_CASE("gbsm_draw - ray: input validation")
@@ -535,10 +541,10 @@ TEST_CASE("gbsm_draw - ray: input validation")
     // Checks 10 and 11; the output is untouched on error
     arma::mat keep(2, 2, arma::fill::ones);
     CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, keep), std::invalid_argument,
-                         Message("Input 'center_freq' is required for the shared 'ray' set."));
+                         Message("Input 'center_freq' is required for the 'ray' sets."));
     const arma::vec f_empty; // an empty 'center_freq' is an omitted one
     CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, keep, -1, "Comb256", {}, f_empty),
-                         std::invalid_argument, Message("Input 'center_freq' is required for the shared 'ray' set."));
+                         std::invalid_argument, Message("Input 'center_freq' is required for the 'ray' sets."));
     for (const arma::vec &f : {arma::vec{3.5e9, 0.0}, arma::vec{-1.0}, arma::vec{NAN}, arma::vec{INFINITY}})
         CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, keep, -1, "Comb256", {}, f),
                              std::invalid_argument, Message("Input 'center_freq' must be finite and > 0."));

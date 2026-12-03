@@ -190,7 +190,7 @@ namespace quadriga_lib
     // see the set table in the gbsm_draw documentation
 
     // Cluster delays, powers and angles of a set of links (TR 38.901 clause 7.5 steps 5 to 7)
-    // - Methods "38.901", "38.901_MF" (clause 7.6.5.1), "quadriga"
+    // - Methods "38.901", "38.901_MF" (clause 7.6.5.1), "quadriga"; "38.901_LB" and "38.901_MF_LB" as "38.901" and "38.901_MF"
     // - Slots: 0 = LOS path, 1 = ground reflection if GR_enabled, then the N NLOS clusters
     void ssf_clusters(
         const std::unordered_map<std::string, double> &scenpar, // Scenario parameters
@@ -204,9 +204,9 @@ namespace quadriga_lib
         arma::cube &eod,                                        // Output: Elevation of departure in [rad], [n_link, n_slot, n_freq] for 38.901_MF, else [n_link, n_slot, 1]
         arma::cube &aoa,                                        // Output: Azimuth of arrival in [rad], [n_link, n_slot, n_freq] for 38.901_MF, else [n_link, n_slot, 1]
         arma::cube &eoa,                                        // Output: Elevation of arrival in [rad], [n_link, n_slot, n_freq] for 38.901_MF, else [n_link, n_slot, 1]
-        const std::string &method = "38.901",                   // "38.901", "38.901_MF" or "quadriga"
-        const arma::cube &rnd_freq = arma::cube(),              // Optional: Per-frequency cluster sets from gbsm_draw ("cluster", set_id = k), [n_link, N, n_freq]; required by 38.901, 38.901_MF
-        const arma::cube &lsp_anchor = arma::cube(),            // Optional: LSPs at the anchor frequency, [n_link, 1, 8]; required by 38.901_MF
+        const std::string &method = "38.901",                   // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
+        const arma::cube &rnd_freq = arma::cube(),              // Optional: Per-frequency cluster sets from gbsm_draw ("cluster", set_id = k), [n_link, N, n_freq]; required by the TR methods
+        const arma::cube &lsp_anchor = arma::cube(),            // Optional: LSPs at the anchor frequency, [n_link, 1, 8]; required by 38.901_MF, 38.901_MF_LB
         const arma::mat &eod_offset_deg = arma::mat(),          // Optional: EoD offset in [deg] from lsp_generate, positive = up, [n_link, n_freq]; empty = 0
         const arma::vec &abs_toa = arma::vec(),                 // Optional: Absolute TOA offset in [s] from lsp_generate, [n_link]; required by quadriga in NLOS if absTOA_mu > -30
         const arma::cx_mat &gr_eps = arma::cx_mat(),            // Optional: Ground permittivity from lsp_generate, [n_link, n_freq]; required if GR_enabled
@@ -221,7 +221,7 @@ namespace quadriga_lib
     class gbsm_rays
     {
     public:
-        std::string method = "38.901"; // Method of the ray data: "38.901", "38.901_MF" or "quadriga"; sets the GR power law and the default mobility
+        std::string method = "38.901"; // Method of the ray data: a method of ssf_rays; sets the GR power law and the default mobility
         arma::mat tx_pos;              // Tx position the ray data refer to in [m], 3 elements, [3, 1] as written by the library
         arma::mat rx_pos;              // Rx position the ray data refer to in [m], 3 elements, [3, 1] as written by the library
         arma::vec center_freq;         // Carrier frequencies in [Hz], [n_freq]
@@ -253,8 +253,8 @@ namespace quadriga_lib
     void ssf_scatterers(gbsm_rays &rays,       // Ray data of one link
                         double d_min = 2.0);   // Minimum distance of the scatterers to both ends in [m], > 0
 
-    // Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clause 7.6.16)
-    // - One geometry per call: "38.901" and "38.901_MF" compute frequency 'i_freq' (with slice i_freq of 'rnd_ray');
+    // Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clauses 7.6.2.2 and 7.6.16)
+    // - One geometry per call: the TR methods compute frequency 'i_freq' (with slice i_freq of 'rnd_ray');
     //   "quadriga" all frequencies; all other inputs as ssf_clusters and lsp_generate return them
     // - A pure function of the clusters, the LSPs and the random values: no seed, batch-independent
     void ssf_rays(
@@ -271,14 +271,12 @@ namespace quadriga_lib
         const arma::cube &eod,                                  // Cluster EOD from ssf_clusters, size as 'delay'
         const arma::cube &aoa,                                  // Cluster AOA from ssf_clusters, size as 'delay'
         const arma::cube &eoa,                                  // Cluster EOA from ssf_clusters, size as 'delay'
-        const arma::cube &rnd_ray,                              // "ray" sets from gbsm_draw, [n_link, n_gen, n_freq] (TR methods: slice k = set k) or [n_link, n_gen, 1] (quadriga: set -1)
+        const arma::cube &rnd_ray,                              // "ray" sets from gbsm_draw, [n_link, n_gen, n_freq] (TR methods: slice k = set k), [n_link, n_gen, 1] (TR methods: set i_freq; quadriga: set -1)
         std::vector<gbsm_rays> &rays,                           // Output: Ray data, n_link entries; fbs_pos, lbs_pos, fallback empty
-        const std::string &method = "38.901",                   // Method of ssf_clusters: "38.901", "38.901_MF" or "quadriga"
+        const std::string &method = "38.901",                   // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
         arma::uword i_freq = 0,                                 // TR methods: index into center_freq and slice of rnd_ray, 0-based; quadriga: must be 0
-        const std::string &angle_model = "additive",            // "additive" (TR, elevation fold) or "rotation" (3-D rotation of the offsets)
-        const std::string &pol_model = "38.901",                // "38.901" (kappa, four phases) or "quadriga" (rotation model)
         const arma::cx_mat &gr_eps = arma::cx_mat(),            // Optional: Ground permittivity from lsp_generate, [n_link, n_freq]; required if GR_enabled
-        bool pol_variability = false,                           // TR 7.6.16 polarisation power variability; pol_model "38.901" only
+        bool pol_variability = false,                           // TR 7.6.16 polarisation power variability; TR methods only
         bool random_phase = true);                              // false: all initial phases 0
 
     // Antenna-free paths of one link at one position

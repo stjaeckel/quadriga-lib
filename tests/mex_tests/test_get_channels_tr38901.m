@@ -41,6 +41,13 @@ assertEqual( size( gt ), [ 3, 1 ] );
 assertEqual( Lt.tx.pos, L.tx.pos );
 assertEqual( Lt.rx.pos, L.rx.pos );
 
+%% Method and bandwidth: the method reaches the links
+[ ~, ~, Lm ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], '38.901_LB', [], ...
+    [], [], [], [], [], [], [], 4e8, 40 );
+assertEqual( Lm.links.method, '38.901_LB' );
+assertEqual( Lm.links.bandwidth, 4e8 );
+assertEqual( double( Lm.links.n_ray_max ), 40 );
+
 %% Optional inputs, also as []
 a = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', [ 3.5e9, 28e9 ], 1, 5, [], 0 );
 assertEqual( size( a ), [ 1, 6 ] );
@@ -48,30 +55,30 @@ assertEqual( a(4).center_freq, 28e9 );
 b = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [NaN, NaN, 10], [], [ 0.01, 5e-3 ] );
 assertEqual( size( b(1).coeff, 4 ), 3 );
 assertElementsAlmostEqual( norm( b(1).rx_pos(:, 3) - b(1).rx_pos(:, 1) ), 0.1, 'absolute', 1e-9 );
-[ c, ~, Lc ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], 'nlos', 'rays', [], [], false );
+[ c, ~, Lc ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], '', 'nlos', 'rays', [], [], false );
 assertTrue( all( Lc.links.los == 0 ) );
 assertTrue( isfield( c, 'path_gain' ) );
-c_on = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], 'nlos', 'rays' );
+c_on = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], '', 'nlos', 'rays' );
 assertTrue( sum( abs( c(1).coeff(:) ).^2 ) > 1e4 * sum( abs( c_on(1).coeff(:) ).^2 ) );   % no path loss
-[ ~, gd, Ld ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], 0, [], [], [], 'rsrp' );
+[ ~, gd, Ld ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], 0, [], '', [], [], 'rsrp' );
 assertTrue( all( Ld.rx.indoor == 0 ) );
 [ ~, gl ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], 0 );
 assertTrue( any( abs( gd(:) - gl(:) ) > 1e-6 ) );                               % RSRP and coupling gain differ
-[ ~, o0 ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 5, [], 0, [], [], [], 1, [], [], [], [], [], [], [], [], 0 );   % input 21
-[ ~, o1 ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 5, [], 0, [], [], [], 1, [], [], [], [], [], [], [], [], 1 );
+[ ~, o0 ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 5, [], 0, [], [], [], 1, [], '', [], [], [], [], [], [], [], 0 );   % input 22
+[ ~, o1 ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 5, [], 0, [], [], [], 1, [], '', [], [], [], [], [], [], [], 1 );
 assertTrue( all( o1(:) > o0(:) ) );                                             % the low-loss building model at all UTs
-f = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], [], [], [], [], [], true, [], [], {} );
-[ s, ~, ~, is ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], [], [], [], 'site' );
+f = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], '', [], [], [], [], [], true, [], [], 0, 100, {} );
+[ s, ~, ~, is ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], '', [], [], [], 'site' );
 assertEqual( size( s ), [ 1, 9 ] );                                             % 3 sectors of the serving site per UT
 assertEqual( is(2, :), uint64( [ 1, 1, 1, 2, 2, 2, 3, 3, 3 ] ) );
-s = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], [], [], [], 'all' );
+s = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], '', [], [], [], 'all' );
 assertEqual( size( s ), [ 1, 9 ] );                                             % one site: all = site
 g = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0 );
 assertEqual( f(1).tx_pos, g(1).rx_pos );
 assertElementsAlmostEqual( f(1).coeff(:, :, 1), g(1).coeff(:, :, 1).', 'absolute', 0 );
 
 %% oxygen (input 20), 60 GHz: gain_dB and the channels as attach_terminals and get_channels_layout; off by default
-call = @(varargin) quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 60e9, 1, 5, [], 0, [], [], [], [], [], 'auto', 'taps', 'large_scale', 'serving', true, false, varargin{:} );
+call = @(varargin) quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 60e9, 1, 5, [], 0, [], [], [], [], [], '', 'auto', 'taps', 'large_scale', 'serving', true, false, varargin{:} );
 args = { {}, { [] }, { true } };
 gains = cell( 1, 3 );
 for n = 1 : 3
@@ -127,14 +134,15 @@ assertEqual( size( k ), [ 1, 6 ] );
 
 %% Errors
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 1, [], 0, [], [], [], [], [], 'auto', 'taps', 'large_scale', 'serving', true, false, false, NaN, {}, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 1, [], 0, [], [], [], [], [], '', 'auto', 'taps', 'large_scale', 'serving', true, false, false, NaN, 0, 100, {}, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() call( [ true, false ] ), 'Input ''oxygen'' must be a scalar.' );
 assert_throws( @() call( 'y' ), 'Input ''oxygen'' has an unsupported data type.' );
-assert_throws( @() call( false, 2 ), 'Input ''o2i_low'' must be in [0, 1], or NaN.' );                                % C++, input 21
-assert_throws( @() call( false, NaN, 5 ), 'Input ''config_dirs'' must be a cell array of strings.' );                  % input 22
+assert_throws( @() call( false, 2 ), 'Input ''o2i_low'' must be in [0, 1], or NaN.' );                                % C++, input 22
+assert_throws( @() call( false, NaN, 4e8 ), 'Input ''bandwidth'' applies to the methods' );                           % C++, input 23
+assert_throws( @() call( false, NaN, 0, 100, 5 ), 'Input ''config_dirs'' must be a cell array of strings.' );          % input 25
 assert_throws( @() out5( bs, ut, 'UMa' ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 1, [], 0, [], [], [], [], [ 1, 2, 3 ] ), 'Input ''time_grid'' must have at most 2 entries' );   % C++
-assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 1, [], 0, [], [], [], [], [], 'LOS' ), 'Input ''los'' must be ''auto'', ''los'' or ''nlos''.' );    % C++
+assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 1, [], 0, [], [], [], [], [], '', 'LOS' ), 'Input ''los'' must be ''auto'', ''los'' or ''nlos''.' );    % C++
 
 end
 

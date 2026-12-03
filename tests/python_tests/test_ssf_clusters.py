@@ -236,7 +236,7 @@ class test_case(unittest.TestCase):
         self.assertIn("Input 'rnd_freq' is required for method '38.901'.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             f(self.sp, TX, RX, self.lsp, self.rnd, method="other")
-        self.assertIn("Input 'method' must be '38.901', '38.901_MF' or 'quadriga'.", str(ctx.exception))
+        self.assertIn("Input 'method' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             f(self.sp, TX, RX, self.lsp, self.rnd[:, 1:], method="quadriga")
         self.assertIn("Input 'rnd' must have size [n_link, 108].", str(ctx.exception))

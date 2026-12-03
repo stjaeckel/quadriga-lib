@@ -15,7 +15,7 @@ L = make_layout( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
 assertTrue( isempty( L.links.i_tx ) );
 
 %% Basic call: one link per site and terminal, terminal-major, 1-based indices
-L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 5 );
+L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 5 );
 k = L2.links;
 assertEqual( L2.seed, int64( 5 ) );
 assertEqual( k.seed, int64( 5 ) );
@@ -49,23 +49,36 @@ assertEqual( L2.tx, L.tx );                                                     
 assertTrue( isempty( L.links.i_tx ) );                                          % the input stays unchanged
 
 %% The links are a function of the seed; a drawn seed is stored
-L3 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 5 );
+L3 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 5 );
 assertTrue( isequaln( L3, L2 ) );
 L4 = quadriga_lib.init_link_states( L );
 assertTrue( L4.seed >= 0 );
 assertEqual( L4.links.seed, L4.seed );
-L5 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', L4.seed );
+L5 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', L4.seed );
 assertTrue( isequaln( L5.links, L4.links ) );
-L6 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 6 );
+L6 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 6 );
 assertFalse( isequal( L6.links.gbsm_seed, L2.links.gbsm_seed ) );
 
-%% Optional inputs: method, o2i_low, pol_variability, anchor_freq, sos_preset
-L7 = quadriga_lib.init_link_states( L, '38.901_MF', 0.5, true, 3e9, 'Comb256', 5 );
+%% Optional inputs: method, o2i_low, pol_variability, anchor_freq, bandwidth, n_ray_max, sos_preset
+Lb = quadriga_lib.init_link_states( L, '38.901_MF_LB', [], false, 2e9, 4e8, 50, '', 5 );
+assertEqual( Lb.links.method, '38.901_MF_LB' );
+assertEqual( Lb.links.bandwidth, 4e8 );
+assertEqual( double( Lb.links.n_ray_max ), 50 );
+assert_throws( @() quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 5 ), ...
+    'Input ''bandwidth'' must be numeric; use [] for the default.' );          % an old call with the preset in this place
+n = zeros( 1, 2 );                                                              % the settings reach generate_rays
+for m = [ 7, 9 ]
+    r = quadriga_lib.generate_rays( quadriga_lib.init_link_states( L, '38.901_LB', [], false, 2e9, 2e9, m, '', 5 ) );
+    n( (m - 5) / 2 ) = numel( r{1}(1).delay );
+end
+assertEqual( mod( n(2) - n(1), 2 ), 0 );
+assertTrue( any( n(1) - 7 * ( n(2) - n(1) ) / 2 == [ 1, 2 ] ) );
+L7 = quadriga_lib.init_link_states( L, '38.901_MF', 0.5, true, 3e9, 0, 100, 'Comb256', 5 );
 assertEqual( L7.links.method, '38.901_MF' );
 assertEqual( L7.links.pol_variability, true );
 assertEqual( L7.links.anchor_freq, 3e9 );
 assertEqual( L7.links.sos_preset, 'Comb256' );
-L8 = quadriga_lib.init_link_states( L, 'quadriga', [], false, 2e9, '', 5 );
+L8 = quadriga_lib.init_link_states( L, 'quadriga', [], false, 2e9, 0, 100, '', 5 );
 assertEqual( L8.links.method, 'quadriga' );
 assertEqual( L8.links.sos_preset, 'Comb256' );                                  % the default of this method
 assertEqual( L2.links.sos_preset, 'Exp256' );
@@ -77,34 +90,34 @@ cleanup2 = onCleanup( @() rmdir( folder, 's' ) ); %#ok<NASGU>
 copyfile( k.conf_files{2}, fullfile( folder, 'MyUMa.conf' ) );
 Lc = L;
 Lc.tx.scenario = { 'MyUMa'; 'MyUMa' };
-Lc2 = quadriga_lib.init_link_states( Lc, '38.901', [], false, 2e9, '', 5, folder );
+Lc2 = quadriga_lib.init_link_states( Lc, '38.901', [], false, 2e9, 0, 100, '', 5, folder );
 assertEqual( Lc2.links.conf_names, { 'MyUMa' } );
 assertEqual( numel( Lc2.links.conf_files ), 1 );
 assertEqual( exist( Lc2.links.conf_files{1}, 'file' ), 2 );
 assertTrue( ~isempty( strfind( Lc2.links.conf_files{1}, 'MyUMa.conf' ) ) );     %#ok<STREMP>
-Lc3 = quadriga_lib.init_link_states( Lc, '38.901', [], false, 2e9, '', 5, { 'does_not_exist_folder', folder } );
+Lc3 = quadriga_lib.init_link_states( Lc, '38.901', [], false, 2e9, 0, 100, '', 5, { 'does_not_exist_folder', folder } );
 assertTrue( isequaln( Lc3, Lc2 ) );
-Lc4 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 5, {} );   % the scenario family UMa needs the shipped folder only
+Lc4 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 5, {} );   % the scenario family UMa needs the shipped folder only
 assertTrue( isequaln( Lc4, L2 ) );
 
 %% Outputs: none
-quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 5 );
+quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 5 );
 assertTrue( isequaln( ans, L2 ) );
 
 %% Type handling: single and uint8 arguments
-L9 = quadriga_lib.init_link_states( L, '38.901', single( [] ), 0, single( 2e9 ), '', uint8( 5 ) );
+L9 = quadriga_lib.init_link_states( L, '38.901', single( [] ), 0, single( 2e9 ), 0, 100, '', uint8( 5 ) );
 assertTrue( isequaln( L9, L2 ) );
 
 %% Errors
 assert_throws( @() quadriga_lib.init_link_states(), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 5, {}, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 5, {}, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out2( L ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.init_link_states( 1 ), 'Input ''layout_in'' must be a 1x1 struct.' );
-assert_throws( @() quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', -2 ), 'Input ''seed'' must be -1 or a non-negative integer.' );
-assert_throws( @() quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 5, 5 ), 'Input ''config_dirs'' must be a cell array of strings.' );
-assert_throws( @() quadriga_lib.init_link_states( L, 'foo' ), 'Input ''method'' must be ''38.901'', ''38.901_MF'' or ''quadriga''.' );   % C++
+assert_throws( @() quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', -2 ), 'Input ''seed'' must be -1 or a non-negative integer.' );
+assert_throws( @() quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 5, 5 ), 'Input ''config_dirs'' must be a cell array of strings.' );
+assert_throws( @() quadriga_lib.init_link_states( L, 'foo' ), 'Input ''method'' must be ''38.901'', ''38.901_MF'', ''38.901_LB'', ''38.901_MF_LB'' or ''quadriga''.' );   % C++
 assert_throws( @() quadriga_lib.init_link_states( L, '38.901', 2 ), 'Input ''o2i_low'' must be empty or one value in [0, 1].' );   % C++
-assert_throws( @() quadriga_lib.init_link_states( Lc, '38.901', [], false, 2e9, '', 5 ), 'scenario ''MyUMa'' is neither a scenario family nor a conf file' );   % C++
+assert_throws( @() quadriga_lib.init_link_states( Lc, '38.901', [], false, 2e9, 0, 100, '', 5 ), 'scenario ''MyUMa'' is neither a scenario family nor a conf file' );   % C++
 L0 = quadriga_lib.layout_csv_read( fn_tx, fn_rx );
 assert_throws( @() quadriga_lib.init_link_states( L0 ), 'Member ''center_freq'' of ''layout'' must not be empty' );   % C++
 
@@ -118,7 +131,7 @@ end
 mkdir( fullfile( root, 'data' ) );
 copyfile( fileparts( k.conf_files{2} ), fullfile( root, 'data', 'config' ) );
 addpath( root );
-Lm = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 5 );
+Lm = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 5 );
 assertEqual( strncmp( Lm.links.conf_files{2}, root, numel( root ) ), true );
 assertTrue( isequaln( Lm.links.conf_names, L2.links.conf_names ) );
 assertEqual( Lm.links.i_conf, L2.links.i_conf );

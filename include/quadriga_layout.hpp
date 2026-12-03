@@ -70,6 +70,8 @@ namespace quadriga_lib
         std::string method, sos_preset;                   // Method and SOS preset as used
         double anchor_freq = 2.0e9;                       // Anchor frequency of the multi-frequency model in [Hz]
         bool pol_variability = false;                     // Polarization power variability
+        double bandwidth = 0.0;                           // Bandwidth in [Hz] for the rays per cluster of the _LB methods; 0 = array size only
+        arma::uword n_ray_max = 100;                      // Upper limit of the rays per cluster of the _LB methods
         std::vector<std::string> conf_files;              // Resolved paths of the conf files, [n_conf]
         unsigned long long layout_hash = 0;               // Hash of all layout members that determine the links
 
@@ -256,7 +258,7 @@ namespace quadriga_lib
         double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
         bool oxygen = false,                                 // Oxygen absorption (TR 38.901 clause 7.6.1), also without the link gain
         bool link_gain = true,                               // false: no path loss, O2I loss and shadow fading in the coefficients
-        const std::string &method = "",                      // "38.901", "38.901_MF" or "quadriga"; "" = method of layout.links, else "38.901"
+        const std::string &method = "",                      // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"; "" = method of layout.links, else "38.901"
         arma::sword seed = -1,                               // Master seed if layout.links is empty; -1 = layout.seed, else the system random device
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder; unused with filled links
         arma::umat *index = nullptr);                        // Optional output: Tx node, Rx node and frequency index of each channel, 0-based, [3, n_channel]
@@ -265,10 +267,12 @@ namespace quadriga_lib
     // - Writes layout.links and the master seed used into layout.seed; a failed call leaves the layout unchanged
     void init_link_states(
         layout &layout,                                      // Layout, links and seed updated in place
-        const std::string &method = "38.901",                // "38.901", "38.901_MF" or "quadriga"
+        const std::string &method = "38.901",                // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
         const double_list &o2i_low = {},                     // Share of the low-loss building model, [1]; empty = family value
         bool pol_variability = false,                        // Polarization power variability (TR 38.901 clause 7.6.16); TR methods only
-        double anchor_freq = 2.0e9,                          // Anchor frequency of "38.901_MF" in [Hz]
+        double anchor_freq = 2.0e9,                          // Anchor frequency of "38.901_MF" and "38.901_MF_LB" in [Hz]
+        double bandwidth = 0.0,                              // Bandwidth in [Hz] for the rays per cluster of the _LB methods (TR 38.901 eq. (7.6-8)); 0 = array size only
+        arma::uword n_ray_max = 100,                         // Upper limit of the rays per cluster (M_max of eq. (7.6-8)), 1 to 1000
         const std::string &sos_preset = "",                  // SOS preset of the GBSM sets; "" = Exp256 for the TR methods, Comb256 for quadriga
         arma::sword seed = -1,                               // Master seed; -1 = layout.seed, else the system random device
         const std::vector<std::string> &config_dirs = {});   // Folders of user conf files, searched before the shipped folder
@@ -327,7 +331,7 @@ namespace quadriga_lib
         const std::vector<arrayant<double>> &bs_array,       // BS array, used by all sectors; one for all bands or one per frequency, [1 or n_freq]
         const std::vector<arrayant<double>> &ut_array,       // UT array; one for all bands or one per frequency, [1 or n_freq]
         const std::string &scenario,                         // Family "UMa", "UMi", "RMa", "SMa", "InH_Open", "InH_Mixed", "InF_SL", ...; also as preset name "38.901_UMa"
-        const double_list &center_freq = {3.5e9},            // Frequencies in [Hz], [n_freq]; more than one: method "38.901_MF"
+        const double_list &center_freq = {3.5e9},            // Frequencies in [Hz], [n_freq]
         arma::uword n_ut = 1,                                // UTs per cell
         arma::sword seed = -1,                               // Seed of the drop and the channels; -1 = system random device
         const double_list &spacing = {},                     // [d_x, d_y] in [m]; hexagonal: d_x = ISD (generate_layout)
@@ -337,6 +341,7 @@ namespace quadriga_lib
         const double_list &ut = {},                          // [height, min 2D distance, speed, bank, tilt, heading] in [m], [m], [m/s], [deg] (generate_layout)
         const double_list &indoor = {},                      // [indoor ratio, min floors, max floors, floor height in [m]] (generate_layout)
         const double_list &time_grid = {},                   // [observation_time, update_interval] in [s]; empty = one snapshot; one entry: interval 1 ms
+        const std::string &method = "",                      // A method of ssf_rays; "" = "38.901" for one frequency, "38.901_MF" for several
         const std::string &los = "auto",                     // "auto", "los" or "nlos"
         const std::string &output = "taps",                  // "taps" or "rays"
         const std::string &attach = "large_scale",           // Serving sector by "large_scale" or "rsrp"
@@ -345,6 +350,8 @@ namespace quadriga_lib
         bool uplink = false,                                 // Return the uplink, with the UT as Tx
         bool oxygen = false,                                 // Oxygen absorption (TR 38.901 clause 7.6.1) in the attachment and the channels
         double o2i_low = NAN,                                // Share of the low-loss building model, 0 to 1; NaN = family value
+        double bandwidth = 0.0,                              // Bandwidth in [Hz] for the rays per cluster of the _LB methods (init_link_states); 0 = array size only
+        arma::uword n_ray_max = 100,                         // Upper limit of the rays per cluster of the _LB methods
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder
         arma::mat *gain_dB = nullptr,                        // Optional output: coupling gain or RSRP in [dB], [n_ut_total, n_bs_node]
         layout *layout_out = nullptr,                        // Optional output: the layout with links and pairing

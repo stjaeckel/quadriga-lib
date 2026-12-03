@@ -5,6 +5,12 @@
 function test_calc_directivity
 % MEX interface test for quadriga_lib.calc_directivity.
 
+% calc_aperture: 3GPP panel of 4 rows and 8 columns at lambda / 2, 3.5 lambda wide and 1.5 lambda high
+lam = 299792458 / 3.5e9;
+bs = quadriga_lib.generate_antenna( '3gpp', 10, 3.5e9, [], [4, 8] );
+assertElementsAlmostEqual( quadriga_lib.calc_aperture( bs ), [ 3.5 * lam; 1.5 * lam ], 'absolute', 1e-9 );
+assertEqual( size( quadriga_lib.calc_aperture( [ bs, bs ] ) ), [ 2, 2 ] );
+
 ant = quadriga_lib.generate_antenna('dipole');
 directivity = quadriga_lib.calc_directivity(ant);
 assertElementsAlmostEqual( directivity, 1.760964, 'absolute', 1e-6 );

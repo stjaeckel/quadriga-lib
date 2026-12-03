@@ -54,7 +54,7 @@ Class for the ray data of one link (geometry-based stochastic model)
 ## Attributes:
 | Attribute | Type, size | Meaning | Set by |
 | --- | --- | --- | --- |
-| `method` | `std::string`, default `"38.901"` | `"38.901"`, `"38.901_MF"` or `"quadriga"`; GR power law and default mobility | all |
+| `method` | `std::string`, default `"38.901"` | `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`; GR power law and default mobility | all |
 | `tx_pos`, `rx_pos` | `arma::mat`, 3 elements; `[3, 1]` as written by the library | Tx and Rx position the ray data refer to in [m] | all |
 | `center_freq` | `arma::vec`, `[n_freq]` | Carrier frequencies in [Hz] | all |
 | `delay` | `arma::vec`, `[n_ray]` | Delays in [s] relative to the LOS delay d3D / c, d3D the Tx-Rx distance | all |
@@ -116,8 +116,8 @@ std::string quadriga_lib::gbsm_rays::is_valid() const
 {
     const arma::uword n = n_ray(), nf = n_freq();
 
-    if (method != "38.901" && method != "38.901_MF" && method != "quadriga")
-        return "Input 'rays.method' must be '38.901', '38.901_MF' or 'quadriga'.";
+    if (!qd_gbsm_method_known(method))
+        return "Input 'rays.method' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'.";
     const std::pair<std::string, const arma::mat *> pos[2] = {{"tx_pos", &tx_pos}, {"rx_pos", &rx_pos}};
     for (const auto &p : pos)
     {

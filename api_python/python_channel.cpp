@@ -164,6 +164,7 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("ut") = py::none(),
           py::arg("indoor") = py::none(),
           py::arg("time_grid") = py::none(),
+          py::arg("method") = "",
           py::arg("los") = "auto",
           py::arg("output") = "taps",
           py::arg("attach") = "large_scale",
@@ -172,6 +173,8 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("uplink") = false,
           py::arg("oxygen") = false,
           py::arg("o2i_low") = NAN,
+          py::arg("bandwidth") = 0.0,
+          py::arg("n_ray_max") = 100,
           py::arg("config_dirs") = py::none(),
           py::arg("stack") = false,
           py::arg("strict") = py::none());

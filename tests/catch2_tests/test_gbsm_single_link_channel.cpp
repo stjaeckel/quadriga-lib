@@ -859,7 +859,7 @@ TEST_CASE("gbsm_single_link_channel - input validation")
         msg("Input 'rx_array' is not valid: " + m, omni, bad, r, lg, "auto", "taps", 0);
         rays_t x = r;
         x.method = "x";
-        msg("Input 'rays.method' must be '38.901', '38.901_MF' or 'quadriga'.", omni, omni, x, lg, "auto", "taps", 0);
+        msg("Input 'rays.method' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'.", omni, omni, x, lg, "auto", "taps", 0);
     }
     SECTION("options")
     {

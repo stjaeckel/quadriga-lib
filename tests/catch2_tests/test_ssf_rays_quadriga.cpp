@@ -4,10 +4,10 @@
 
 // Diagnostic output: off by default. QD_DIAG_GBSM=1 prints the tables of this file (see qd_test_diag.hpp).
 
-// Tests of ssf_rays with the method "quadriga" (one geometry for all frequencies, QuaDRiGa ray delays), the rotation
-// angle model, the rotation polarisation model of QuaDRiGa-NG with its owner end and the polarisation power
-// variability of TR 38.901 clause 7.6.16; swap reciprocity of both polarisation models with dual-mobility random
-// values; the input checks of these options.
+// Tests of ssf_rays with the method "quadriga" (one geometry for all frequencies, QuaDRiGa ray delays, the rotation
+// angle model, the rotation polarisation model of QuaDRiGa-NG with its owner end), the polarisation power variability
+// of TR 38.901 clause 7.6.16 with the TR methods; swap reciprocity of the TR methods and "quadriga" with dual-mobility
+// random values; the input checks of "quadriga".
 // Oracles: ref_rays_qd of qd_test_rays.hpp (typed from the model description), closed forms in the cases (zero-mean
 // delays, great-circle distances, eta of eqs. (7.6-61), (7.6-62), unitarity). Inputs: clusters of ssf_clusters on
 // make_fix (qd_test_ssf.hpp), make_lsp_stats and make_rnd_ray; the swap and diagnostic cases use the library's random
@@ -48,8 +48,7 @@ namespace
     // Link l of a "quadriga" call against ref_rays_qd at all frequencies
     void check_qd(const quadriga_lib::gbsm_rays &r, const rays_in_t &in, arma::uword l)
     {
-        const std::vector<ref_rays_t> e = ref_rays_qd(in.sp, in.f, in.cl, in.st, in.rnd, in.fc, l, in.angle_model,
-                                                      in.pol_model, in.pol_variability, in.random_phase);
+        const std::vector<ref_rays_t> e = ref_rays_qd(in.sp, in.f, in.cl, in.st, in.rnd, in.fc, l, in.random_phase);
         const arma::uword F = in.fc.n_elem;
         REQUIRE(r.n_ray() == e[0].delay.size());
         REQUIRE(r.n_freq() == F);
@@ -74,8 +73,7 @@ namespace
                     d_J = std::max(d_J, std::abs(jones(r, j, i, k) - J[j]));
             }
         }
-        QD_DIAG("%s,%s,%llu,%llu,%.3e,%.3e,%.3e\n", in.angle_model.c_str(), in.pol_model.c_str(),
-                (unsigned long long)F, (unsigned long long)l, d_rel, d_ang, d_J);
+        QD_DIAG("%llu,%llu,%.3e,%.3e,%.3e\n", (unsigned long long)F, (unsigned long long)l, d_rel, d_ang, d_J);
         CHECK(d_rel < 1e-12);
         CHECK(d_ang < 1e-12);
         CHECK(d_J < 1e-12);
@@ -95,28 +93,22 @@ TEST_CASE("ssf_rays - quadriga matches the algorithm at one and several frequenc
 {
     // UMi NLOS at 3.5 GHz; UMa NLOS (c_DS depends on the frequency) at 3.5 and 28 GHz with the ground reflection
     QD_DIAG("\n# diag: quadriga against the transcription (max relative delay/power error, angle, Jones)\n");
-    QD_DIAG("angle_model,pol_model,n_freq,link,d_rel,d_ang,d_J\n");
+    QD_DIAG("n_freq,link,d_rel,d_ang,d_J\n");
     struct cfg_t
     {
         const char *name;
         arma::uword F;
-        const char *angle, *pol;
-        bool var, rp;
+        bool rp;
     };
-    const cfg_t cfg[6] = {{"UMi_NLOS", 1, "additive", "38.901", false, true},
-                          {"UMi_NLOS", 1, "rotation", "quadriga", false, true},
-                          {"UMa_NLOS", 2, "additive", "38.901", true, true},
-                          {"UMa_NLOS", 2, "rotation", "quadriga", false, true},
-                          {"UMa_NLOS", 2, "rotation", "38.901", false, false},
-                          {"UMa_NLOS", 2, "additive", "quadriga", false, false}};
+    const cfg_t cfg[3] = {{"UMi_NLOS", 1, true}, {"UMa_NLOS", 2, true}, {"UMa_NLOS", 2, false}};
     unsigned seed = 201;
     for (const cfg_t &c : cfg)
     {
         rays_in_t in = make_rays_in(scen(c.name, c.F == 2), 5, "quadriga", seed++, c.F);
-        in.angle_model = c.angle, in.pol_model = c.pol, in.pol_variability = c.var, in.random_phase = c.rp;
+        in.random_phase = c.rp;
         set_xpr(in, seed++);
         const auto rays = call(in);
-        INFO(c.name << ", " << c.F << " frequencies, " << c.angle << ", " << c.pol << ", eta " << c.var);
+        INFO(c.name << ", " << c.F << " frequencies, random phase " << c.rp);
         REQUIRE(rays.size() == 5);
         for (arma::uword l = 0; l < 5; ++l)
         {
@@ -191,13 +183,7 @@ TEST_CASE("ssf_rays - quadriga shares the geometry and the phases across frequen
     // UMa NLOS with the ground reflection at 3.5 and 28 GHz
     rays_in_t in = make_rays_in(scen("UMa_NLOS", true), 4, "quadriga", 221, 2);
     set_xpr(in, 222);
-    for (const char *pol : {"38.901", "quadriga"})
-        for (bool var : {false, true})
-        {
-            if (var && std::string(pol) == "quadriga")
-                continue;
-            INFO("pol_model " << pol << ", eta " << var);
-            in.pol_model = pol, in.pol_variability = var;
+    {
             const auto rays = call(in);
 
             // Inputs of frequency 1 equal to those of frequency 0: equal powers and Jones matrices
@@ -231,25 +217,24 @@ TEST_CASE("ssf_rays - quadriga shares the geometry and the phases across frequen
                 CHECK(arma::all(arma::vectorise(a.polmat.slice(0) == b.polmat.slice(0))));
                 CHECK(arma::all(a.power.col(0) == b.power.col(0)));
                 CHECK(arma::any(arma::vectorise(a.polmat.slice(1) != b.polmat.slice(1))));
-                if (std::string(pol) == "38.901" && !var) // tt carries only the shared initial phase
-                    for (arma::uword i = 2; i < a.n_ray(); ++i)
-                        CHECK(jones(a, 0, i, 0) == jones(a, 0, i, 1));
             }
         }
 }
 
 TEST_CASE("ssf_rays - rotation angle model equals additive at the horizon and keeps the on-sphere distances")
 {
-    // Cluster elevations 0: both models equal. Cluster elevations 0.7 and -1.2 rad: the rotation model keeps the
-    // great-circle distance of each ray to its cluster centre (that of elevation 0), the additive model does not
-    for (const char *method : {"38.901", "quadriga"})
+    // "quadriga" (rotation model) and "38.901" (additive model) on the same inputs, one frequency and M = 10 (no
+    // sub-clusters, the same coupled offsets). Cluster elevations 0: both models equal. Cluster elevations 0.7 and
+    // -1.2 rad: the rotation model keeps the great-circle distance of each ray to its cluster centre (that of
+    // elevation 0), the additive model does not
     {
-        INFO("method " << method);
-        rays_in_t in = make_rays_in(scen("UMi_NLOS"), 3, method, 231);
+        spmap sp = scen("UMi_NLOS");
+        sp["NumSubPaths"] = 10.0;
+        rays_in_t in = make_rays_in(sp, 3, "quadriga", 231);
         auto with_el = [&](double el, const char *model)
         {
             rays_in_t x = in;
-            x.cl.eod.fill(el), x.cl.eoa.fill(-el), x.angle_model = model;
+            x.cl.eod.fill(el), x.cl.eoa.fill(-el), x.method = std::string(model) == "rotation" ? "quadriga" : "38.901";
             return call(x);
         };
         auto dist = [&](const quadriga_lib::gbsm_rays &r, arma::uword l, arma::uword i, bool arrival, double el)
@@ -311,7 +296,6 @@ TEST_CASE("ssf_rays - rotation polarisation model is QuaDRiGa-NG's matrix with t
                            {0.0009, -3.0, 0.0, false},      // 0.9 mm: z ties, x decides
                            {-0.0009, 3.0, 0.0, true}};
     rays_in_t in = make_rays_in(scen("UMi_NLOS"), 12, "quadriga", 241);
-    in.pol_model = "quadriga";
     set_xpr(in, 242);
     for (arma::uword l = 0; l < 12; ++l)
     {
@@ -403,7 +387,7 @@ TEST_CASE("ssf_rays - polarisation variability follows TR 7.6.16")
     }
 }
 
-TEST_CASE("ssf_rays - both polarisation models are swap-reciprocal for mirrored inputs")
+TEST_CASE("ssf_rays - TR and quadriga rays are swap-reciprocal for mirrored inputs")
 {
     // UMi NLOS with the ground reflection and equal cluster spreads at both ends; the cluster and ray sets drawn with
     // dual mobility at the swapped positions, the LSPs mirrored. Swapping Tx and Rx exchanges departure and arrival
@@ -443,16 +427,14 @@ TEST_CASE("ssf_rays - both polarisation models are swap-reciprocal for mirrored 
             const arma::cube &o = (c == &sb.mu) ? sa.mu : sa.sigma;
             c->slice(3) = o.slice(4), c->slice(4) = o.slice(3), c->slice(5) = o.slice(6), c->slice(6) = o.slice(5);
         }
-        for (const char *angle : {"additive", "rotation"})
-            for (int p = 0; p < 3; ++p) // TR model, TR model with eta, rotation model
+        for (int p = 0; p < (qd ? 1 : 2); ++p) // TR methods: without and with eta
             {
-                const std::string pol = p < 2 ? "38.901" : "quadriga";
-                INFO(method << ", " << angle << ", " << pol << ", eta " << (p == 1));
+                INFO(method << ", eta " << (p == 1));
                 std::vector<quadriga_lib::gbsm_rays> A, B;
                 quadriga_lib::ssf_rays(sp, a.tx, a.rx, fc, a.lsp, sa.mu, sa.sigma, ca.delay, ca.power, ca.aod, ca.eod,
-                                       ca.aoa, ca.eoa, ra, A, method, 0, angle, pol, a.eps, p == 1);
+                                       ca.aoa, ca.eoa, ra, A, method, 0, a.eps, p == 1);
                 quadriga_lib::ssf_rays(sp, b.tx, b.rx, fc, b.lsp, sb.mu, sb.sigma, cb.delay, cb.power, cb.aod, cb.eod,
-                                       cb.aoa, cb.eoa, rb, B, method, 0, angle, pol, b.eps, p == 1);
+                                       cb.aoa, cb.eoa, rb, B, method, 0, b.eps, p == 1);
                 double d_ang = 0.0, d_rel = 0.0, d_M = 0.0;
                 for (arma::uword l = 0; l < 6; ++l)
                     for (arma::uword i = 0; i < A[l].n_ray(); ++i)
@@ -468,8 +450,8 @@ TEST_CASE("ssf_rays - both polarisation models are swap-reciprocal for mirrored 
                         for (arma::uword e = 0; e < 4; ++e)
                             d_M = std::max(d_M, std::abs(jones(B[l], e, i, 0) - jones(A[l], tr[e], i, 0)));
                     }
-                QD_DIAG("# diag: swap %s %s %s eta %d: delay/power %.2e, angle %.2e rad, M %.2e\n", method, angle,
-                        pol.c_str(), p == 1, d_rel, d_ang, d_M);
+                QD_DIAG("# diag: swap %s eta %d: delay/power %.2e, angle %.2e rad, M %.2e\n", method, p == 1, d_rel,
+                        d_ang, d_M);
                 CHECK(d_rel < 1e-12);
                 CHECK(d_ang < 1e-10);
                 CHECK(d_M < 1e-12);
@@ -484,10 +466,9 @@ TEST_CASE("ssf_rays - quadriga input validation")
     const arma::uword NM = base.N * base.M, b14 = 13 * NM + base.N;
     const std::vector<std::pair<void (*)(rays_in_t &), std::string>> bad = {
         {[](rays_in_t &x) { x.i_freq = 1; }, "Input 'i_freq' must select the first frequency for method 'quadriga'."},
-        {[](rays_in_t &x) { x.pol_model = "quadriga", x.pol_variability = true; },
-         "Input 'pol_variability' requires 'pol_model' = '38.901'."},
-        {[](rays_in_t &x) { x.pol_model = "quadriga", x.f.lsp(2, 1, 7) = 0.0; }, "Input 'lsp' must be finite and > 0."},
-        {[](rays_in_t &x) { x.pol_model = "quadriga", x.f.lsp(0, 0, 7) = NAN; },
+        {[](rays_in_t &x) { x.pol_variability = true; }, "Input 'pol_variability' applies to the TR methods only."},
+        {[](rays_in_t &x) { x.f.lsp(2, 1, 7) = 0.0; }, "Input 'lsp' must be finite and > 0."},
+        {[](rays_in_t &x) { x.f.lsp(0, 0, 7) = NAN; },
          "Input 'lsp' must be finite and > 0."}};
     for (size_t i = 0; i < bad.size(); ++i)
     {
@@ -504,9 +485,9 @@ TEST_CASE("ssf_rays - quadriga input validation")
                              Message("Values of block 14 of 'rnd_ray' must be in [0, 1]."));
     }
 
-    // Accepted: block 14 at 0 and 1; the XPR LSP at 0 with the TR model; pol_variability with the TR model
+    // Accepted: block 14 at 0 and 1
     rays_in_t x = base;
-    x.rnd(0, b14, 0) = 0.0, x.rnd(2, x.rnd.n_cols - 1, 0) = 1.0, x.f.lsp(1, 1, 7) = 0.0, x.pol_variability = true;
+    x.rnd(0, b14, 0) = 0.0, x.rnd(2, x.rnd.n_cols - 1, 0) = 1.0;
     CHECK_NOTHROW(call(x));
 }
 

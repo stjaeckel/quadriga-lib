@@ -24,8 +24,8 @@ Generate the channels of a TR 38.901 scenario in one call
 ## Usage:
 ```
 [ chan, gain_dB, layout, index ] = quadriga_lib.get_channels_tr38901( bs_array, ut_array, scenario, ...
-    center_freq, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, los, output, attach, links, ...
-    link_gain, uplink, oxygen, o2i_low, config_dirs );
+    center_freq, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, los, output, ...
+    attach, links, link_gain, uplink, oxygen, o2i_low, bandwidth, n_ray_max, config_dirs );
 ```
 
 ## Inputs:
@@ -58,6 +58,9 @@ Simulation settings:
 
 - **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T, while the UTs move; `dt`
   defaults to 1 ms, e.g. `0.1` = 101 snapshots over 100 ms; `[]` = one snapshot (static channel); default: `[]`
+- **`method`** — Channel model method, see [[ssf_rays]]: `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'`
+  (large bandwidths and arrays, TR 38.901 clause 7.6.2.2) or `'quadriga'`; `''` = `'38.901'` for one frequency,
+  `'38.901_MF'` for several; default: `''`
 - **`los`** — `'auto'`: LOS or NLOS as drawn from the LOS probability of the scenario; `'los'` or `'nlos'`: that state for
   all links, also of the UTs in buildings and to the other sectors, so it can change the serving sector (`'InF_HH'` is
   always LOS); default: `'auto'`
@@ -74,6 +77,8 @@ Simulation settings:
   `link_gain` = false; default: false
 - **`o2i_low`** — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   NaN = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF; default: NaN
+- **`bandwidth`**, **`n_ray_max`** — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB` methods only (an error otherwise), from which the number of rays follows (see [[init_link_states]]); 0 = only the
+  array size counts; wide bands need `output` = `'rays'`: a tap sums rays of different delays; default: 0, 100
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: `{}`
 
 ## Outputs:
@@ -121,9 +126,10 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, []
   them: about 1/n_site more ray generation than `'all'` (5 % with 19 sites), while only the rays to the serving
   sites are held
 - **Time evolution**: the UTs move from their drop position along their direction at their speed; delays and angles of
-  the clusters stay, the phases follow the motion (mobility `'phase'` of [[get_channels_from_rays]])
-- **Several frequencies**: the clusters come from the same random values at all frequencies, scaled by the spreads of
-  each frequency (method `'38.901_MF'`, TR 38.901 clause 7.6.5)
+  the clusters stay, the phases follow the motion (mobility `'phase'` of [[get_channels_from_rays]]; `'quadriga'`:
+  `'drift'`, with fixed scatterers)
+- **Several frequencies**: by default, the clusters come from the same random values at all frequencies, scaled by the
+  spreads of each frequency (method `'38.901_MF'`, TR 38.901 clause 7.6.5)
 - **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in metres; a grip array
   holds the loss of its own band); one array per frequency sets each band, as [[set_antenna]] with `center_freq`
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
@@ -145,7 +151,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 3 || nrhs > 22)
+    if (nrhs < 3 || nrhs > 25)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 4)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -163,22 +169,26 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec ut = qd_mex_layout_vec(nrhs, prhs, 10, "ut");
     const arma::vec indoor = qd_mex_layout_vec(nrhs, prhs, 11, "indoor");
     const arma::vec time_grid = qd_mex_layout_vec(nrhs, prhs, 12, "time_grid");
-    const std::string los = (nrhs < 14) ? std::string("auto") : qd_mex_get_string(prhs[13], "auto", "los");
-    const std::string output = (nrhs < 15) ? std::string("taps") : qd_mex_get_string(prhs[14], "taps", "output");
-    const std::string attach = (nrhs < 16) ? std::string("large_scale") : qd_mex_get_string(prhs[15], "large_scale", "attach");
-    const std::string links = (nrhs < 17) ? std::string("serving") : qd_mex_get_string(prhs[16], "serving", "links");
-    const bool link_gain = (nrhs < 18) ? true : qd_mex_get_scalar<bool>(prhs[17], "link_gain", true);
-    const bool uplink = (nrhs < 19) ? false : qd_mex_get_scalar<bool>(prhs[18], "uplink", false);
-    const bool oxygen = (nrhs < 20) ? false : qd_mex_get_scalar<bool>(prhs[19], "oxygen", false);
-    const double o2i_low = (nrhs < 21) ? NAN : qd_mex_get_scalar<double>(prhs[20], "o2i_low", NAN);
-    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 22) ? nullptr : prhs[21]);
+    const std::string method = (nrhs < 14) ? std::string() : qd_mex_get_string(prhs[13], "", "method");
+    const std::string los = (nrhs < 15) ? std::string("auto") : qd_mex_get_string(prhs[14], "auto", "los");
+    const std::string output = (nrhs < 16) ? std::string("taps") : qd_mex_get_string(prhs[15], "taps", "output");
+    const std::string attach = (nrhs < 17) ? std::string("large_scale") : qd_mex_get_string(prhs[16], "large_scale", "attach");
+    const std::string links = (nrhs < 18) ? std::string("serving") : qd_mex_get_string(prhs[17], "serving", "links");
+    const bool link_gain = (nrhs < 19) ? true : qd_mex_get_scalar<bool>(prhs[18], "link_gain", true);
+    const bool uplink = (nrhs < 20) ? false : qd_mex_get_scalar<bool>(prhs[19], "uplink", false);
+    const bool oxygen = (nrhs < 21) ? false : qd_mex_get_scalar<bool>(prhs[20], "oxygen", false);
+    const double o2i_low = (nrhs < 22) ? NAN : qd_mex_get_scalar<double>(prhs[21], "o2i_low", NAN);
+    const double bandwidth = (nrhs < 23) ? 0.0 : qd_mex_get_scalar<double>(prhs[22], "bandwidth", 0.0);
+    const arma::uword n_ray_max = (nrhs < 24) ? 100 : qd_mex_get_scalar<arma::uword>(prhs[23], "n_ray_max", 100);
+    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 25) ? nullptr : prhs[24]);
 
     std::vector<quadriga_lib::channel<double>> chan;
     arma::mat gain_dB;
     quadriga_lib::layout layout;
     arma::umat index;
     CALL_QD(chan = quadriga_lib::get_channels_tr38901(bs_array, ut_array, scenario, center_freq, n_ut, seed, spacing, grid, area, bs, ut,
-                                                      indoor, time_grid, los, output, attach, links, link_gain, uplink, oxygen, o2i_low, config_dirs,
+                                                      indoor, time_grid, method, los, output, attach, links, link_gain, uplink, oxygen, o2i_low,
+                                                      bandwidth, n_ray_max, config_dirs,
                                                       (nlhs > 1) ? &gain_dB : nullptr, (nlhs > 2) ? &layout : nullptr,
                                                       (nlhs > 3) ? &index : nullptr));
 

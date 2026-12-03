@@ -12,7 +12,7 @@ fn_tx = 'test_generate_rays_tx.csv';
 fn_rx = 'test_generate_rays_rx.csv';
 cleanup = onCleanup( @() delete_files( { fn_tx, fn_rx } ) ); %#ok<NASGU>
 L = make_layout( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
-L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 5 );
+L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 5 );
 fields = { 'method', 'tx_pos', 'rx_pos', 'center_freq', 'delay', 'power', 'aod', 'eod', 'aoa', 'eoa', 'polmat', 'path_type', 'tap', ...
     'gr_eps', 'fbs_pos', 'lbs_pos', 'fallback' };
 
@@ -58,7 +58,7 @@ rs = quadriga_lib.generate_rays( L2, [], false );
 assertTrue( isequaln( rs, rays ) );
 
 %% quadriga method: one object with all frequencies per link, with scatterers
-Lq = quadriga_lib.init_link_states( L, 'quadriga', [], false, 2e9, '', 5 );
+Lq = quadriga_lib.init_link_states( L, 'quadriga', [], false, 2e9, 0, 100, '', 5 );
 rq = quadriga_lib.generate_rays( Lq, 1 );
 assertEqual( size( rq ), [ 1, 1 ] );
 assertEqual( size( rq{1} ), [ 1, 1 ] );
@@ -70,7 +70,7 @@ assertEqual( size( rq{1}.fbs_pos ), [ 3, numel( rq{1}.delay ) ] );
 %% Empty result: a terminal at the position of the only site has no propagation link
 write_text( fn_tx, 'name,x,y,z,scenario\nA,0,0,25,UMa\n' );
 write_text( fn_rx, 'name,x,y,z,indoor\nU1,0,0,25,0\n' );
-Le = quadriga_lib.init_link_states( quadriga_lib.layout_csv_read( fn_tx, fn_rx, 2e9 ), '38.901', [], false, 2e9, '', 5 );
+Le = quadriga_lib.init_link_states( quadriga_lib.layout_csv_read( fn_tx, fn_rx, 2e9 ), '38.901', [], false, 2e9, 0, 100, '', 5 );
 assertEqual( numel( Le.links.i_tx ), 0 );
 re = quadriga_lib.generate_rays( Le );
 assertTrue( iscell( re ) );

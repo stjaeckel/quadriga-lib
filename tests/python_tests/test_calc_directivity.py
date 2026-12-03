@@ -30,6 +30,17 @@ def _stack_multi_freq(ant, n_freq):
 
 class test_calc_directivity(unittest.TestCase):
 
+    def test_calc_aperture(self):
+        # 3GPP panel of 4 rows and 8 columns at lambda / 2: 3.5 lambda wide, 1.5 lambda high; 4D input per frequency
+        lam = 299792458.0 / 3.5e9
+        bs = quadriga_lib.arrayant.generate_antenna('3gpp', 10.0, center_freq=3.5e9, panel=[4, 8])
+        s = quadriga_lib.arrayant.calc_aperture(bs)
+        self.assertEqual(s.shape, (2,))
+        npt.assert_allclose(s, [3.5 * lam, 1.5 * lam], rtol=0, atol=1e-9)
+        npt.assert_array_equal(quadriga_lib.arrayant.calc_aperture(quadriga_lib.arrayant.generate_antenna('omni')), [0, 0])
+        with self.assertRaises(TypeError):
+            quadriga_lib.arrayant.calc_aperture(bs, 1)
+
     def test_dipole_default(self):
         # Short dipole: known directivity ≈ 1.76 dBi
         ant = quadriga_lib.arrayant.generate_antenna('dipole')

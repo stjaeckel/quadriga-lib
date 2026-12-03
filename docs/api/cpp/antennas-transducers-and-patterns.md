@@ -6,6 +6,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/cpp_api.html#sec-antenn
 | --- | --- |
 | [arrayant](#arrayant) | Class for storing and manipulating an array of antenna or acoustic elements |
 | [apply_port_weights](#apply_port_weights) | Apply the port weights of an antenna array: one pattern per port |
+| [calc_aperture](#calc_aperture) | Size of an antenna array in [m] in its horizontal and vertical dimension |
 | [calc_beamwidth](#calc_beamwidth) | Calculate the beamwidth and pointing angles of the elements of an antenna array in degrees |
 | [calc_directivity](#calc_directivity) | Calculate the directivity in dBi of the elements of an antenna array |
 | [copy_element](#copy_element) | Copy a single element of an antenna array to one or more destination slots |
@@ -60,7 +61,7 @@ $c$ the propagation speed.
 | Task | Functions |
 | ---- | --------- |
 | Create | [generate_antenna](#generate_antenna), [generate_irs](#generate_irs), [generate_speaker](#generate_speaker), [qdant_read](#qdant_read) |
-| Evaluate | [interpolate_pattern](#interpolate_pattern), [calc_directivity](#calc_directivity), [calc_beamwidth](#calc_beamwidth) |
+| Evaluate | [interpolate_pattern](#interpolate_pattern), [calc_directivity](#calc_directivity), [calc_beamwidth](#calc_beamwidth), [calc_aperture](#calc_aperture) |
 | Transform | [apply_port_weights](#apply_port_weights), [rotate_pattern](#rotate_pattern), [trim_pattern](#trim_pattern) |
 | Edit and combine | [join_arrays](#join_arrays), [copy_element](#copy_element), [set_element_pos](#set_element_pos) |
 | Check, store, show | [is_valid](#is_valid), [qdant_write](#qdant_write), [export_pattern_obj](#export_pattern_obj) |
@@ -181,6 +182,47 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
 - [interpolate_pattern](#interpolate_pattern) (evaluates the element patterns without the port weights)
 - [calc_directivity](#calc_directivity), [calc_beamwidth](#calc_beamwidth) (work per element, so they measure the port patterns of the result)
 - [rotate_pattern](#rotate_pattern) (turns the combined pattern)
+
+---
+<a id="calc_aperture"></a>
+## calc_aperture
+Size of an antenna array in [m] in its horizontal and vertical dimension
+
+Also in: [MATLAB](../mex/antennas-transducers-and-patterns.md#calc_aperture) · [Python](../python/antennas-transducers-and-patterns.md#calc_aperture)
+
+- The span of the element positions between the outer element centres: `D_h` along the local y-axis, `D_v` along the
+  local z-axis; a single element gives 0
+- The array size of TR 38.901 eq. (7.6-8), from which [init_link_states](network-layouts-and-mobility.md#init_link_states) sets the number of rays of the `_LB`
+  methods
+
+### Declarations:
+```cpp
+arma::Col<dtype> quadriga_lib::calc_aperture(
+    const arrayant<dtype> &ant);
+
+arma::Mat<dtype> quadriga_lib::calc_aperture(
+    const std::vector<arrayant<dtype>> &arrayant_vec);
+```
+
+### Inputs:
+- **`ant`** — Valid arrayant
+- **`arrayant_vec`** — Vector form: non-empty vector of `n_freq` arrayant objects that passes [is_valid](#is_valid); column
+  `i_freq` of the output holds the size of `arrayant_vec[i_freq]`
+
+### Returns:
+- `[D_h, D_v]` in [m]; `[2]`, vector form `[2, n_freq]`
+
+### Example:
+```cpp
+const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 4});
+
+// 4 x 4 elements at lambda / 2: 1.5 lambda in both dimensions
+arma::vec size_m = quadriga_lib::calc_aperture(bs);
+```
+
+### See also:
+- [generate_antenna](#generate_antenna) (arrays with element positions)
+- [init_link_states](network-layouts-and-mobility.md#init_link_states) (number of rays from the bandwidth and the BS array)
 
 ---
 <a id="calc_beamwidth"></a>

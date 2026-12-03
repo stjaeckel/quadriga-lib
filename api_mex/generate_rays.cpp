@@ -44,10 +44,10 @@ rays = quadriga_lib.generate_rays( layout, i_link, scatterers );
   moving site is sampled at the time of the row, without times on the Rx track at the row of the same index. A site with
   more than one row or a speed uses dual mobility; the other sites are not affected
 - **TR methods**: the SOS preset of the links (default `Exp256`), no bias removal, path loss at the geometric distance,
-  `angle_model = 'additive'`, `pol_model = '38.901'`, one set of clusters and rays per frequency (`'38.901_MF'`:
-  clusters at the anchor frequency, rays per frequency)
+  one set of clusters and rays per frequency (`'38.901_MF'`, `'38.901_MF_LB'`: clusters at the anchor frequency, rays
+  per frequency)
 - **`'quadriga'`**: bias removal over the positions of all links of the group, the legacy outdoor distance,
-  `'rotation'`, `'quadriga'`, one ray set for all frequencies, always with scatterers
+  the angle and polarization models of QuaDRiGa ([[ssf_rays]]), one ray set for all frequencies, always with scatterers
 - **Edited link states**: the conf and the seed of a link follow from its scenario and the `los` and `indoor` of
   `layout.links`; a changed conf uses its hashed seed, an edited `gbsm_seed` is used while the conf is unchanged.
   Building UTs are on the floor of the Rx nodes (else from z) at the distance of the stored O2I inputs, the others on

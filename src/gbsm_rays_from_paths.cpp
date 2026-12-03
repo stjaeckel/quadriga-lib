@@ -107,8 +107,7 @@ void quadriga_lib::gbsm_rays_from_paths(const double_list &center_freq_in,
         throw std::invalid_argument("Input 'polmat' must have size [8, n_path, n_freq].");
     if (!polmat.is_finite())
         throw std::invalid_argument("Input 'polmat' must be finite.");
-    if (method != "38.901" && method != "38.901_MF" && method != "quadriga")
-        throw std::invalid_argument("Input 'method' must be '38.901', '38.901_MF' or 'quadriga'.");
+    qd_gbsm_method(method);
 
     const double *T = tx_pos.memptr(), *R = rx_pos.memptr(), d3D = qd_gbsm_dist(T, R);
 

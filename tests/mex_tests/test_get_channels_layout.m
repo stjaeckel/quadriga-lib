@@ -26,7 +26,7 @@ assertEqual( size( ch(1).coeff, 1 ), 2 );                                    % g
 assertEqual( size( ch(1).coeff, 2 ), 2 );
 assertFalse( isfield( ch, 'path_gain' ) );
 assertTrue( isempty( L.links.i_tx ) );                                          % the layout is unchanged
-L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 5 );
+L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 5 );
 ch2 = quadriga_lib.get_channels_layout( L2 );                                   % the same with filled links
 assertTrue( isequaln( ch2, ch ) );
 
@@ -83,7 +83,7 @@ assert_same_channels( call( Ls, int32( [ 4, 1 ] ) ), ch );                      
 [ ch_all, index_all ] = call( Ls, [] );                                         % [] = all Tx nodes
 assertEqual( index_all, index_full );
 assert_same_channels( ch_all, full );
-Lf = quadriga_lib.init_link_states( Ls, '38.901', [], false, 2e9, '', 5 );
+Lf = quadriga_lib.init_link_states( Ls, '38.901', [], false, 2e9, 0, 100, '', 5 );
 node = quadriga_lib.attach_terminals( Lf );                                     % the output of attach_terminals as it is
 [ ~, index ] = quadriga_lib.get_channels_layout( Lf, node );
 assertEqual( index(1, :), repmat( node( [ 1, 1, 2 ] ).', 1, 2 ) );
@@ -99,7 +99,7 @@ assert_throws( @() call( Ls, [ 4, 0 ] ), 'Entries in ''i_tx_node'' cannot be 0 (
 
 %% oxygen (input 7): as get_channels_from_rays with the same flag, 3.5 GHz (no loss) and 60 GHz; off by default
 Lx = setfield( Ls, 'center_freq', [ 3.5e9; 60e9 ] ); %#ok<SFLD>
-Lx = quadriga_lib.init_link_states( Lx, '38.901', [], false, 2e9, '', 5 );
+Lx = quadriga_lib.init_link_states( Lx, '38.901', [], false, 2e9, 0, 100, '', 5 );
 rays = quadriga_lib.generate_rays( Lx );
 ref = @(flag) quadriga_lib.get_channels_from_rays( Lx, rays, [], [ 4; 1 ], [], 'taps', 'auto', 0.5, flag );
 off = ref( false );

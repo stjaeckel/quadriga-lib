@@ -166,7 +166,7 @@ static const qd_scenpar_key qd_scenpar_keys[] = {
     {"absTOA_sigma", 0.0, QD_REAL, -1, -1, 6, 1, "absolute time of arrival offset reference STD [log10(s)]"},
     {"absTOA_lambda", 0.0, QD_NONNEG, -1, -1, 6, 1, "absolute time of arrival offset decorrelation distance [m]"},
     {"LOS_scatter_radius", 0.0, QD_NONNEG, -1, -1, 3, 1, "not used"},
-    {"SC_lambda", 0.0, QD_NONNEG, -1, -1, 4, 1, "decorrelation distance [m]; 0 = disabled"},
+    {"SC_lambda", 0.0, QD_NONNEG, -1, -1, 4, 1, "decorrelation distance [m]; 0 = 0.1 m"},
     {"LNS_ksi", 3.0, QD_NONNEG, -1, -1, 3, 2, "per cluster shadowing STD [dB]"},
     {"GR_enabled", 0.0, QD_NONNEG, -1, -1, 5, 1, "Enables the explicit ground reflection model"},
     {"asD_ds", 0.0, QD_CORR, 0, 3, 2, 1, "DS vs. ASD"},
@@ -664,6 +664,7 @@ through, also for keys the function does not use.<br><br>
 | --- | --- | --- |
 | `"38.901"` | `"lsf"`; `"cluster"` -1 and one per frequency; `"ray"` one per frequency | per frequency `k`: [[ssf_clusters]] and [[ssf_rays]] (`i_freq = 0`) with slice `k` of all per-frequency inputs (`center_freq`, `lsp`, `lsp_mu`, `lsp_sigma`, `rnd_freq`, `rnd_ray`, `eod_offset_deg`, `gr_eps`) |
 | `"38.901_MF"` | as `"38.901"` | [[lsp_generate]] at the anchor frequency with the same `rnd` gives `lsp_anchor`; [[ssf_clusters]] once; [[ssf_rays]] per frequency `k` with `i_freq = k` |
+| `"38.901_LB"`, `"38.901_MF_LB"` | as `"38.901"` | as `"38.901"` and `"38.901_MF"`; the ray model of TR 38.901 clause 7.6.2.2 (table in [[ssf_rays]]), `NumSubPaths` rays per cluster |
 | `"quadriga"` | `"lsf"`; `"cluster"` -1; `"ray"` -1 | [[ssf_clusters]] and [[ssf_rays]] once for all frequencies |
 
 For moved positions, evaluate [[gbsm_draw]] (`"lsf"`), [[path_loss]], [[lsp_generate]] and for indoor UTs
@@ -700,13 +701,15 @@ KF(drop) from slice 1 of `lsp`. Ray data can also come from path data, with [[gb
 i, with i the sub-cluster (0, 1, 2) of a split cluster and 0 otherwise: LOS 0, GR 3 if enabled, NLOS cluster `n` (from
 0) 3·(1 + G + n) + i with G = 1 if GR is enabled (without GR the first cluster has 3).<br><br>
 
-**Model properties.** UTs closer than `SC_lambda` get correlated clusters and rays (TR 38.901 clause 7.6.3.1). In the
-TR methods, the tap fading of separately dropped UTs then stays correlated over metres instead of a few wavelengths
-(tap-power correlation 0.5 at about 0.3·`SC_lambda`, 0.1 at 0.8·`SC_lambda`); `"quadriga"` avoids this. In all
-methods, the cluster delays and angles of separately dropped UTs change faster than for a moved UT, so their
+**Model properties.** UTs closer than `SC_lambda` get correlated clusters and rays (TR 38.901 clause 7.6.3.1). In `"38.901"` and `"38.901_MF"`, the tap
+fading of separately dropped UTs then stays correlated over metres instead of a few wavelengths
+(tap-power correlation 0.5 at about 0.3·`SC_lambda`, 0.1 at 0.8·`SC_lambda`); `"quadriga"` and the `_LB` methods, whose ray delays change over
+about 1.6·c·c_DS/c_ASA, avoid this from about two wavelengths on (with the preset `Exp256`, nearer UTs decorrelate
+faster than a moved UT). In all methods, the cluster delays and angles of separately dropped UTs change faster than for a moved UT, so their
 single-frequency channel and Doppler are wrong at small distances: for close UTs, drop once and move them with
 [[ssf_paths]] or [[gbsm_single_link_channel]]. Across bands, `"quadriga"` uses one ray set, so the fading is correlated;
-the TR methods draw coupling, XPR and phases per frequency, so it is independent, also with `"38.901_MF"`, which keeps
+the TR methods draw coupling, XPR and phases per frequency
+(the `_LB` methods also the ray offsets and delays), so it is independent, also with `"38.901_MF"`, which keeps
 the delays and angles. The coefficients of all paths include the phase −2π·`path_length`/λ. TR 38.901 eq. (7.5-22) has
 no such phase for NLOS rays, so the single-frequency channels of nearby, separately dropped UTs are less correlated than
 in the TR. For metric 6 of Table 7.8-5 (TR methods), use output `"rays"` and mobility `"phase"` of

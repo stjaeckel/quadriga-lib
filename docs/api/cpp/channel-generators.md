@@ -959,6 +959,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     const double_list &ut = {},
     const double_list &indoor = {},
     const double_list &time_grid = {},
+    const std::string &method = "",
     const std::string &los = "auto",
     const std::string &output = "taps",
     const std::string &attach = "large_scale",
@@ -967,6 +968,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     bool uplink = false,
     bool oxygen = false,
     double o2i_low = NAN,
+    double bandwidth = 0.0,
+    arma::uword n_ray_max = 100,
     const std::vector<std::string> &config_dirs = {},
     arma::mat *gain_dB = nullptr,
     layout *layout_out = nullptr,
@@ -1003,6 +1006,9 @@ Simulation settings:
 
 - **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T, while the UTs move; `dt`
   defaults to 1 ms, e.g. `0.1` = 101 snapshots over 100 ms; omitted = one snapshot (static channel)
+- **`method`** *(optional)* — Channel model method, see [ssf_rays](geometry-based-stochastic-model.md#ssf_rays): `"38.901"`, `"38.901_MF"`, `"38.901_LB"`,
+  `"38.901_MF_LB"` (large bandwidths and arrays, TR 38.901 clause 7.6.2.2) or `"quadriga"`; `""` = `"38.901"` for one
+  frequency, `"38.901_MF"` for several
 - **`los`** *(optional)* — `"auto"`: LOS or NLOS as drawn from the LOS probability of the scenario; `"los"` or `"nlos"`: that state for
   all links, also of the UTs in buildings and to the other sectors, so it can change the serving sector (`"InF_HH"` is
   always LOS)
@@ -1019,6 +1025,9 @@ Simulation settings:
   `link_gain` = false
 - **`o2i_low`** *(optional)* — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   NAN = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF
+- **`bandwidth`**, **`n_ray_max`** *(optional)* — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB`
+  methods only (an error otherwise), from which the number of rays follows (see [init_link_states](network-layouts-and-mobility.md#init_link_states)); 0 = only the
+  array size counts; wide bands need `output` = `"rays"`: a tap sums rays of different delays
 - **`config_dirs`** *(optional)* — Folders with own scenario files (`.conf`), searched before the shipped ones
 
 ### Outputs:
@@ -1068,9 +1077,10 @@ auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}
   them: about 1/n_site more ray generation than `"all"` (5 % with 19 sites), while only the rays to the serving
   sites are held
 - **Time evolution**: the UTs move from their drop position along their direction at their speed; delays and angles of
-  the clusters stay, the phases follow the motion (mobility `"phase"` of [get_channels_from_rays](network-layouts-and-mobility.md#get_channels_from_rays))
-- **Several frequencies**: the clusters come from the same random values at all frequencies, scaled by the spreads of
-  each frequency (method `"38.901_MF"`, TR 38.901 clause 7.6.5)
+  the clusters stay, the phases follow the motion (mobility `"phase"` of [get_channels_from_rays](network-layouts-and-mobility.md#get_channels_from_rays); `"quadriga"`:
+  `"drift"`, with fixed scatterers)
+- **Several frequencies**: by default, the clusters come from the same random values at all frequencies, scaled by the
+  spreads of each frequency (method `"38.901_MF"`, TR 38.901 clause 7.6.5)
 - **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in metres; a grip array
   holds the loss of its own band); one array per frequency sets each band, as [set_antenna](network-layouts-and-mobility.md#set_antenna) with `center_freq`
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all

@@ -12,7 +12,7 @@ fn_tx = 'test_get_channels_from_rays_tx.csv';
 fn_rx = 'test_get_channels_from_rays_rx.csv';
 cleanup = onCleanup( @() delete_files( { fn_tx, fn_rx } ) ); %#ok<NASGU>
 L = make_layout( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
-L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, '', 5 );
+L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 5 );
 rays = quadriga_lib.generate_rays( L2 );
 
 %% Basic call: Tx node fastest, then Rx node, then frequency; 1-based indices
@@ -81,7 +81,7 @@ assertTrue( any( ch(3).path_gain(:) > 0 ) );
 fn_tx_s = 'test_get_channels_from_rays_tx_sectors.csv';
 fn_rx_s = 'test_get_channels_from_rays_rx_sectors.csv';
 cleanup_s = onCleanup( @() delete_files( { fn_tx_s, fn_rx_s } ) ); %#ok<NASGU>
-Ls = quadriga_lib.init_link_states( make_sectors( fn_tx_s, fn_rx_s, [ 2e9, 3.5e9 ] ), '38.901', [], false, 2e9, '', 5 );
+Ls = quadriga_lib.init_link_states( make_sectors( fn_tx_s, fn_rx_s, [ 2e9, 3.5e9 ] ), '38.901', [], false, 2e9, 0, 100, '', 5 );
 rays_s = quadriga_lib.generate_rays( Ls );
 call = @(M, node) quadriga_lib.get_channels_from_rays( M, rays_s, [], node );
 [ full, index_full ] = quadriga_lib.get_channels_from_rays( Ls, rays_s );

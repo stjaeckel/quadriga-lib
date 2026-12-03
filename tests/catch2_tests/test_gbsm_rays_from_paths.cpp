@@ -483,7 +483,7 @@ TEST_CASE("gbsm_rays_from_paths - input validation")
     }
     SECTION("method")
     {
-        fails([](in_t &in) { in.method = "38.901-MF"; }, "Input 'method' must be '38.901', '38.901_MF' or 'quadriga'.");
+        fails([](in_t &in) { in.method = "38.901-MF"; }, "Input 'method' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'.");
     }
     SECTION("path_type")
     {

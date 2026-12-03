@@ -23,17 +23,21 @@ Draw the discrete state of the propagation links of a layout (stage 1 of the cha
 ## Usage:
 ```
 layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_variability, anchor_freq, ...
-    sos_preset, seed, config_dirs );
+    bandwidth, n_ray_max, sos_preset, seed, config_dirs );
 ```
 
 ## Inputs:
 - **`layout_in`** — Layout struct, valid, with `center_freq`; fields in [[layout]]
-- **`method`** — `'38.901'`, `'38.901_MF'` (TR 38.901 clause 7.6.5.1) or `'quadriga'`, see [[generate_rays]]; default:
-  `'38.901'`
+- **`method`** — `'38.901'`, `'38.901_MF'` (TR 38.901 clause 7.6.5.1), `'38.901_LB'`, `'38.901_MF_LB'` (clause 7.6.2.2)
+  or `'quadriga'`, see [[ssf_rays]] and [[generate_rays]]; default: `'38.901'`
 - **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1]; the other families have
   one building model; `[]` = the share of TR 38.901 Table 7.8-1 (0.5); default: `[]`
 - **`pol_variability`** — Polarization power variability of TR 38.901 clause 7.6.16; TR methods only; default: `false`
-- **`anchor_freq`** — Anchor frequency of `'38.901_MF'` in [Hz]; default: 2e9
+- **`anchor_freq`** — Anchor frequency of `'38.901_MF'` and `'38.901_MF_LB'` in [Hz]; default: 2e9
+- **`bandwidth`** — Bandwidth in [Hz] for the number of rays per cluster of the `_LB` methods; 0: only the array size
+  counts; default: 0
+- **`n_ray_max`** — Upper limit of the rays per cluster of the `_LB` methods (M_max of TR 38.901 eq. (7.6-8)), 1 to
+  1000; other methods only 100; default: 100
 - **`sos_preset`** — SOS preset of the GBSM random sets, see [[sos_preset]]; `''` = `Exp256` (TR methods), `Comb256`
   (`'quadriga'`); default: `''`
 - **`seed`** — Master seed, >= -1; -1 = `layout_in.seed`, if that is -1 one draw of the system random device; default:
@@ -76,6 +80,19 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
 - **Random values**: [[sos_rand]] with the preset `Exp256`; each field has its own seed, hashed from the site seed (else
   the layout seed) and a key of its purpose, site, image and family or conf. `gbsm_seed` is the seed of
   [[gbsm_init_phases]]
+- **Rays per cluster** of the `_LB` methods follow TR 38.901 eq. (7.6-8), per site, scenario and
+  frequency:
+  $$ M = \min\left(\max\left(M_t M_\mathrm{AOD}, M_\mathrm{min}\right), M_\mathrm{max}\right), \quad
+  M_t = \lceil 2 c_\mathrm{DS} B \rceil, \quad M_\mathrm{AOD} = \lceil 2 c_\mathrm{ASD} D_h / \lambda \rceil $$
+  - $c_\mathrm{DS}$ in s and $c_\mathrm{ASD}$ in rad from the scenario (Table 7.5-6), $B$ = `bandwidth` in Hz,
+    sparseness 0.5; each factor at least 1
+  - $D_h$: the largest horizontal size ([[calc_aperture]]) of the arrays of the site's nodes; an antenna spaced in
+    wavelengths must be evaluated first (`eval_antennas`), nodes without an array count as 0
+  - $M_\mathrm{min}$ = `NumSubPaths`, $M_\mathrm{max}$ = `n_ray_max`
+  - $M_\mathrm{ZOD}$ is taken as 1: it depends on the link (its ZSD), and in the TR calibration setups it was 1 or did
+    not change $M$; so the count does not depend on the other terminals
+- **Memory** of the ray generation grows with the links per group, $M$ and the number of frequencies: one UMi site with
+  450 links at three frequencies took about 0.7 GB on one thread at $M$ = 100 and 2.2 GB at $M$ = 400
 - **Frequencies**: the TR methods draw the cluster and ray sets of frequency `k` with the index `k` into
   `layout.center_freq`, so a frequency inserted below another changes the rays of the higher bands
 - **Layout hash**: `links.layout_hash` covers the positions, names, sectors, frequencies, site seeds, scenarios, the O2I
@@ -97,7 +114,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 1 || nrhs > 8)
+    if (nrhs < 1 || nrhs > 10)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 1)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -107,11 +124,14 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec o2i_low = (nrhs < 3) ? arma::vec() : qd_mex_get_Col<double>(prhs[2], false, "o2i_low");
     const bool pol_variability = (nrhs < 4) ? false : qd_mex_get_scalar<bool>(prhs[3], "pol_variability", false);
     const double anchor_freq = (nrhs < 5) ? 2.0e9 : qd_mex_get_scalar<double>(prhs[4], "anchor_freq", 2.0e9);
-    const std::string sos_preset = (nrhs < 6) ? std::string() : qd_mex_get_string(prhs[5], "", "sos_preset");
-    const arma::sword seed = (nrhs < 7) ? -1 : (arma::sword)qd_mex_get_seed(prhs[6], "seed");
-    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 8) ? nullptr : prhs[7]);
+    const double bandwidth = (nrhs < 6) ? 0.0 : qd_mex_get_scalar<double>(prhs[5], "bandwidth", 0.0);
+    const arma::uword n_ray_max = (nrhs < 7) ? 100 : qd_mex_get_scalar<arma::uword>(prhs[6], "n_ray_max", 100);
+    const std::string sos_preset = (nrhs < 8) ? std::string() : qd_mex_get_string(prhs[7], "", "sos_preset");
+    const arma::sword seed = (nrhs < 9) ? -1 : (arma::sword)qd_mex_get_seed(prhs[8], "seed");
+    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 10) ? nullptr : prhs[9]);
 
-    CALL_QD(quadriga_lib::init_link_states(layout, method, o2i_low, pol_variability, anchor_freq, sos_preset, seed, config_dirs));
+    CALL_QD(quadriga_lib::init_link_states(layout, method, o2i_low, pol_variability, anchor_freq, bandwidth, n_ray_max, sos_preset,
+                                           seed, config_dirs));
 
     plhs[0] = qd_mex_layout2struct(layout);
 }

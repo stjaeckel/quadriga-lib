@@ -415,7 +415,8 @@ void quadriga_lib::ssf_clusters(
   KF (slice 1) >= 0; `"38.901"`: one frequency, call once per frequency; `[n_link, n_freq, 8]`
 - **`rnd`** — Shared cluster set of [[gbsm_draw]] (`"cluster"`, `set_id = -1`), columns 0 to N-1 in [0, 1];
   `[n_link, 9·N]`
-- **`method`** *(optional)* — `"38.901"` (default), `"38.901_MF"` or `"quadriga"`
+- **`method`** *(optional)* — `"38.901"` (default), `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` (clusters as `"38.901"`, `"38.901_MF"`) or
+  `"quadriga"`
 - **`rnd_freq`** *(optional)* — Per-frequency cluster sets of [[gbsm_draw]], slice `k` from `set_id = k`
   (`"38.901"`: one slice, the set of the frequency in `lsp`); required by the TR methods; `[n_link, N, n_freq]`
 - **`lsp_anchor`** *(optional)* — LSPs at the anchor frequency (e.g. 2 GHz) from [[lsp_generate]]; required by
@@ -469,9 +470,8 @@ void quadriga_lib::ssf_clusters(const std::unordered_map<std::string, double> &s
     const arma::mat tx_pos = tx_pos_in.view<double>();
     const arma::mat rx_pos = rx_pos_in.view<double>();
     // Validation, before any output is touched
-    const bool m_tr = method == "38.901", m_mf = method == "38.901_MF", m_qd = method == "quadriga";
-    if (!m_tr && !m_mf && !m_qd)
-        throw std::invalid_argument("Input 'method' must be '38.901', '38.901_MF' or 'quadriga'.");
+    const qd_gbsm_method_t mt = qd_gbsm_method(method);
+    const bool m_tr = mt.tr, m_mf = mt.mf, m_qd = mt.qd;
     const arma::mat tx = qd_gbsm_cols(tx_pos), rx = qd_gbsm_cols(rx_pos);
     qd_gbsm_check_links(&tx, &rx);
     const arma::uword n_link = rx.n_cols;
@@ -497,7 +497,7 @@ void quadriga_lib::ssf_clusters(const std::unordered_map<std::string, double> &s
         throw std::invalid_argument("K-factor in 'lsp' must be >= 0.");
     if (m_tr && F > 1)
         throw std::invalid_argument(
-            "Input 'lsp' must have one frequency (n_freq = 1) for method '38.901'; use '38.901_MF' or 'quadriga' for several frequencies.");
+            "Input 'lsp' must have one frequency (n_freq = 1) for method '" + method + "'; use a multi-frequency method for several frequencies.");
 
     if (N == 0 ? rnd.n_elem != 0 : (rnd.n_rows != n_link || rnd.n_cols != 9 * N))
         throw std::invalid_argument("Input 'rnd' must have size [n_link, " + std::to_string(9 * N) + "].");
@@ -520,7 +520,7 @@ void quadriga_lib::ssf_clusters(const std::unordered_map<std::string, double> &s
     if (m_mf && N > 0)
     {
         if (lsp_anchor.empty() && n_link > 0)
-            throw std::invalid_argument("Input 'lsp_anchor' is required for method '38.901_MF'.");
+            throw std::invalid_argument("Input 'lsp_anchor' is required for method '" + method + "'.");
         if (!lsp_anchor.empty() && (lsp_anchor.n_rows != n_link || lsp_anchor.n_cols != 1 || lsp_anchor.n_slices != 8))
             throw std::invalid_argument("Input 'lsp_anchor' must have size [n_link, 1, 8].");
         if (!lsp_anchor.is_finite())
