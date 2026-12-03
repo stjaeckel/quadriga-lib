@@ -708,32 +708,33 @@ static inline std::array<size_t, 9> qd_python_integers_convert(const py::handle 
 
     // Object entries must be whole real numbers (numbers.Real or Decimal, not bool or timedelta64); the cast below
     // would cut off fractions. Python integers are read exactly, also beyond 2^53.
+    bool negative = false; // NumPy 1 casts a negative Python integer to uint64 with a warning only
     if (kind == 'O')
     {
         const py::object real = py::module_::import("numbers").attr("Real");
         const py::object decimal = py::module_::import("decimal").attr("Decimal");
         const py::object timedelta = py::module_::import("numpy").attr("timedelta64");
         py::list ints; // the values as Python integers, so that the casts below are exact or fail (np.int64(-1) would wrap)
+        const py::int_ zero(0);
         for (const py::handle v : arr.attr("ravel")())
         {
-            if (PyLong_Check(v.ptr()) && !PyBool_Check(v.ptr()))
+            py::object i = py::reinterpret_borrow<py::object>(v);
+            if (!PyLong_Check(v.ptr()) || PyBool_Check(v.ptr()))
             {
-                ints.append(v);
-                continue;
+                bool ok = !PyBool_Check(v.ptr()) && !py::isinstance(v, timedelta) &&
+                          (py::isinstance(v, real) || py::isinstance(v, decimal));
+                try
+                {
+                    ok = ok && v.equal(i = py::int_(i)); // NaN and inf raise
+                }
+                catch (const py::error_already_set &)
+                {
+                    ok = false;
+                }
+                if (!ok)
+                    throw range_error();
             }
-            py::object i;
-            bool ok = !PyBool_Check(v.ptr()) && !py::isinstance(v, timedelta) &&
-                      (py::isinstance(v, real) || py::isinstance(v, decimal));
-            try
-            {
-                ok = ok && v.equal(i = py::int_(py::reinterpret_borrow<py::object>(v))); // NaN and inf raise
-            }
-            catch (const py::error_already_set &)
-            {
-                ok = false;
-            }
-            if (!ok)
-                throw range_error();
+            negative = negative || i < zero;
             ints.append(i);
         }
         arr = py::module_::import("numpy").attr("array")(ints, py::arg("dtype") = "O").attr("reshape")(arr.attr("shape"));
@@ -742,7 +743,7 @@ static inline std::array<size_t, 9> qd_python_integers_convert(const py::handle 
     if (kind == 'i' || kind == 'O')
         if (auto s = py::array_t<long long, F>::ensure(arr))
             return qd_python_integers_write<dtype, long long>(s, alloc, var_name);
-    if (kind == 'u' || kind == 'O')
+    if (kind == 'u' || (kind == 'O' && !negative))
         if (auto u = py::array_t<unsigned long long, F>::ensure(arr))
             return qd_python_integers_write<dtype, unsigned long long>(u, alloc, var_name);
     if (kind == 'f')

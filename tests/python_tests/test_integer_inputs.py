@@ -45,8 +45,11 @@ class test_case(unittest.TestCase):
         for source in (big, tuple(big), np.array(big, dtype=np.int64), np.array(big, dtype=np.uint64)):
             _, mtl = quadriga_lib.RTtools.subdivide_triangles(1, np.tile(self.tri, (4, 1)), source)
             npt.assert_array_equal(mtl, big)
+        for source in ([0, 2**63], [2**63, 2**64 - 1], np.array([2**63, 2**64 - 1], dtype=object)):
+            _, mtl = quadriga_lib.RTtools.subdivide_triangles(1, np.tile(self.tri, (2, 1)), source)
+            npt.assert_array_equal(mtl.view(np.uint64), np.array(source, dtype=np.uint64))  # int64 output
         for bad, value in (([2**64], "18446744073709551615"), ([-1], "from 0"), ([2**63, 2**64 + 1], "18446744073709551615"),
-                           ([np.int64(-1), 2**63], "from 0")):
+                           ([np.int64(-1), 2**63], "from 0"), ([-1, 2**63], "from 0")):
             with self.assertRaises(ValueError) as ctx:
                 quadriga_lib.RTtools.subdivide_triangles(1, self.tri, bad)
             self.assertIn("mtl_ind", str(ctx.exception))
