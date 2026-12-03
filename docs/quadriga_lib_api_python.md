@@ -2487,11 +2487,11 @@ chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, cent
   (missing: reject); default: `None`
 
 ### Output:
-- **`chan`** — Channels, list of `n_users` dicts, keys in [channel](#channel): `name` (`"user_<i>"`), `center_freq`,
-  `initial_position`, the positions and orientations (station positions `(3, n_snap)`), `coeff` and `delay`
-  `(n_rx, n_tx, n_path)` per snapshot (downlink `(n_sta, n_ap, n_path)`) and `path_gain` `(n_path,)` per snapshot: the
-  path powers without antennas, with path loss and shadow fading, whose mean over the snapshots is the power of the
-  model
+- **`chan`** — Channels, list of `n_users` dicts, keys in [channel](#channel): `name` (`"AP1_STA<i>"`, uplink
+  `"STA<i>_AP1"`, users from 1), `center_freq`, `initial_position`, the positions and orientations (station positions
+  `(3, n_snap)`), `coeff` and `delay` `(n_rx, n_tx, n_path)` per snapshot (downlink `(n_sta, n_ap, n_path)`) and
+  `path_gain` `(n_path,)` per snapshot: the path powers without antennas, with path loss and shadow fading, whose mean
+  over the snapshots is the power of the model
 
 ### Notes:
 - **Model defaults** (`NaN` in the override inputs), with the LOS shadow fading 3 dB and the NLOS XPR 3.01 dB (linear 2)

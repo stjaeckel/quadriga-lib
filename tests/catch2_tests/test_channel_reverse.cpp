@@ -279,14 +279,24 @@ TEST_CASE("channel_reverse - the reversed paths give the uplink of get_channels_
     }
 }
 
-TEST_CASE("channel_reverse - the IEEE uplink keeps the user names")
+TEST_CASE("channel_reverse - the IEEE uplink reverses the downlink names")
 {
     const auto ant = quadriga_lib::generate_antenna<double>("omni");
-    const auto ul = quadriga_lib::get_channels_ieee_indoor(ant, ant, "B", 5.25e9, 10.0e-9, 2, 0.0, 0.1, 1.2, 1.2, {},
+    const auto dl = quadriga_lib::get_channels_ieee_indoor(ant, ant, "B", 5.25e9, 10.0e-9, 3, 0.0, 0.1, 1.2, 1.2, {},
+                                                           {}, false, {}, 2, 50.0, 7);
+    const auto ul = quadriga_lib::get_channels_ieee_indoor(ant, ant, "B", 5.25e9, 10.0e-9, 3, 0.0, 0.1, 1.2, 1.2, {},
                                                            {}, true, {}, 2, 50.0, 7);
-    REQUIRE(ul.size() == 2);
-    CHECK(ul[0].name == "user_0");
-    CHECK(ul[1].name == "user_1");
+    REQUIRE(dl.size() == 3);
+    REQUIRE(ul.size() == 3);
+    for (size_t i = 0; i < 3; ++i)
+    {
+        const std::string sta = "STA" + std::to_string(i + 1);
+        CHECK(dl[i].name == "AP1_" + sta);
+        CHECK(ul[i].name == sta + "_AP1");
+        auto r = dl[i];
+        quadriga_lib::channel_reverse(r);
+        CHECK(ul[i].name == r.name);
+    }
 }
 
 TEST_CASE("channel_reverse - input validation")

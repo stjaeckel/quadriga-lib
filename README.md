@@ -257,6 +257,8 @@ The Python and MATLAB / Octave functions reject unknown keys or fields in the di
 
 The Python index, count and label inputs reject bool values, fractional `Decimal` and `Fraction` values, fractions in object arrays, and complex, string, date and time values with a `ValueError`; before, `np.array([True, False])` was read as the indices 1, 0 and `np.array([1.9], dtype=object)` as the index 1.
 
+The IEEE indoor channels of `get_channels_ieee_indoor` (Python `channel.ieee_indoor`) are named `AP1_STA<i>` for the downlink to user i (from 1) and `STA<i>_AP1` for the uplink, like the layout channels, instead of `user_<i>` (from 0).
+
 ## Repository layout
 
 | Folder          | Content                                                                         |

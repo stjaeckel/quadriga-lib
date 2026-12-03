@@ -420,6 +420,8 @@ class test_case(unittest.TestCase):
 
         self.assertEqual(len(chan_dl), 2)
         self.assertEqual(len(chan_ul), 2)
+        self.assertEqual(chan_dl[1]["name"], "AP1_STA2")
+        self.assertEqual(chan_ul[1]["name"], "STA2_AP1")
 
         # User 0 only — same property holds per user
         n_snap = _n_snap(chan_dl[0])

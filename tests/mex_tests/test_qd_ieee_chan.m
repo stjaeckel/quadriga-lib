@@ -13,7 +13,7 @@ function test_qd_ieee_chan
 % - Wall penetration loss (default 5 dB, custom 7 dB, per-user vector)
 % - TGax floor penetration loss formula (n=2,3,4 vs n=1 reference)
 % - Doppler shift on the LOS path (moving station)
-% - Uplink-downlink reciprocity (time-domain)
+% - Uplink-downlink reciprocity (time-domain), channel names
 
 
 %% 1) Type A, single user, cross-polarised antenna
@@ -324,6 +324,8 @@ chan_ul = call_ieee(ant, ant, 'F', 'uplink', true,  common{:});
 
 assertEqual(numel(chan_dl), 2);
 assertEqual(numel(chan_ul), 2);
+assertEqual(chan_dl(2).name, 'AP1_STA2');
+assertEqual(chan_ul(2).name, 'STA2_AP1');
 
 sz_dl = size(chan_dl(1).coeff);
 sz_ul = size(chan_ul(1).coeff);

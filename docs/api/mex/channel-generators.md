@@ -256,11 +256,11 @@ chan = quadriga_lib.get_channels_ieee_indoor( ap_array, sta_array, channel_type,
 - **`wall_loss_dB`** — Loss of one wall in dB, finite; TGax: 5 or 7; default: 5
 
 ### Output:
-- **`chan`** — Channels, struct array `[1, n_users]`, fields in [channel](channel-data-and-processing.md#channel): `name` (`'user_<i>'`, 0-based),
-  `center_freq`, the positions and orientations (station positions `[3, n_snap]`), `coeff`, `delay`
-  `[n_rx, n_tx, n_path, n_snap]` (downlink `[n_sta, n_ap, n_path, n_snap]`) and `path_gain` `[n_path, n_snap]`: the
-  path powers without antennas, with path loss and shadow fading, whose mean over the snapshots is the power of the
-  model
+- **`chan`** — Channels, struct array `[1, n_users]`, fields in [channel](channel-data-and-processing.md#channel): `name` (`'AP1_STA<i>'`, uplink
+  `'STA<i>_AP1'`, users from 1), `center_freq`, the positions and orientations (station positions `[3, n_snap]`),
+  `coeff`, `delay` `[n_rx, n_tx, n_path, n_snap]` (downlink `[n_sta, n_ap, n_path, n_snap]`) and `path_gain`
+  `[n_path, n_snap]`: the path powers without antennas, with path loss and shadow fading, whose mean over the snapshots
+  is the power of the model
 
 ### Notes:
 - **Model defaults** (`NaN` in the override inputs), with the LOS shadow fading 3 dB and the NLOS XPR 3.01 dB (linear 2)
