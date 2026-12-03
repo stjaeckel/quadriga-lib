@@ -109,9 +109,9 @@ Layout dict
 | `links` | dict | Link states of the current realisation, keys below; `{}` = none |
 | `seed` | int | Seed of the layout, -1 = not set |
 | `center_freq` | `(n_freq,)` | Simulation frequencies (bands) in [Hz], strictly ascending |
+| `antenna` | list `[n_antenna]` of lists | Evaluated arrays ([[arrayant]]), one for all bands or one per band; empty = not evaluated |
 | `antenna_cols` | list of str | Names of the antenna columns of the lines in `antenna_args` |
 | `antenna_args` | list `[n_antenna]` of lists of str | Antenna descriptions, one line for all bands or one per band (see [[eval_antennas]]) |
-| `antenna` | list `[n_antenna]` of lists | Evaluated arrays ([[arrayant]]), one for all bands or one per band; empty = not evaluated |
 | `wrap` | `(2, 1)` or `(2, 2)` | Lattice vectors of the wrap-around in [m], one per column (see Notes); empty = none |
 | `pairing` | int64, `(2, n_pair)` | Site index and terminal index of the linked pairs, 0-based; empty = all pairs |
 
@@ -169,7 +169,17 @@ Layout dict
   notes](python_api.html#sec-general-usage-notes)); each nested dict has its own `strict`
 - **Wrap vectors**: two vectors form a reduced basis,
   $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
-  $\pm(a_1 - a_2)$ are the nearest images; the Notes of [[layout.csv_read]] explain the wrap-around
+  $\pm(a_1 - a_2)$ are the nearest images
+- **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
+  surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
+  link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
+  the channel generation treats as a site of its own (TR 38.901 Table 7.8-1: geographical distance based wrapping;
+  clause 7.5, step 1). Every terminal then has neighbours on all sides, as in the middle of a network. One vector
+  repeats the cluster along one direction, e.g. along a road
+- **Validity**: the functions that need a valid layout check both node dicts (sizes, `offset`, finite positions and
+  orientations, names, ranges and the rules of the [columns](formats.html#layout-csv-columns)) and `links`, the values
+  that the nodes of one site or terminal share ([Nodes and rows](formats.html#layout-csv-rows)), the antenna lists (a
+  node with a band that is not set is reported), the frequencies, `wrap` and `pairing`
 SECTION_DESC!*/
 
 /*!MD
@@ -203,16 +213,6 @@ layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, cent
   line and the column (see [Reading](formats.html#layout-csv-reading)); with `eval_antennas`, so do a line that
   [[generate_antenna]] rejects, a QDANT file that cannot be read, and an array spaced in wavelengths or an antenna
   with a `grip` in a layout without frequencies
-- **Validity**: the functions that need a valid layout check both node dicts (sizes, `offset`, finite positions and
-  orientations, names, ranges and the rules of the [columns](formats.html#layout-csv-columns)) and `links`, the values
-  that the nodes of one site or terminal share ([Nodes and rows](formats.html#layout-csv-rows)), the antenna lists (a
-  node with a band that is not set is reported), the frequencies, `wrap` and `pairing`
-- **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
-  surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
-  link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
-  the channel generation treats as a site of its own (TR 38.901 Table 7.8-1: geographical distance based wrapping;
-  clause 7.5, step 1). Every terminal then has neighbours on all sides, as in the middle of a network. One vector
-  repeats the cluster along one direction, e.g. along a road
 - **Antennas**: equal descriptions share one entry of the antenna lists, Tx nodes first; a relative `qdant_file` is
   stored as a normalised absolute path
 - **Memory**: large arrays on the default 1° grid need much memory ([Antennas](formats.html#layout-csv-antennas)); give

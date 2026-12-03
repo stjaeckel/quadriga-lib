@@ -88,7 +88,7 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#arrayant) · [MATLAB]
 | `elevation_grid` | `(n_elevation,)` | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
 | `element_pos` | `(3, n_elements)` or empty | Element (x, y, z) positions relative to the phase center, in m |
 | `port_weights` | `(n_elements, n_ports)` or empty | Port weights, complex |
-| `center_freq` | scalar; inputs accept `(1,)` | Center frequency in Hz |
+| `center_freq` | scalar; `(n_freq,)` for a multi-frequency array | Center frequency in Hz |
 | `name` | str | Name of the antenna array object |
 
 - **Inputs**: `e_theta`, `e_phi`, `azimuth_grid` and `elevation_grid` are mandatory; the others are optional (defaults:

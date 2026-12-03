@@ -103,9 +103,9 @@ Layout struct
 | `links` | struct | Link states of the current realisation, fields below; `[]` = none |
 | `seed` | int64 scalar | Seed of the layout, -1 = not set |
 | `center_freq` | `[n_freq, 1]` | Simulation frequencies (bands) in [Hz], strictly ascending |
+| `antenna` | cell `[n_antenna, 1]` of 1xN struct arrays | Evaluated arrays ([[arrayant]]), N = 0 (not evaluated), 1 (all bands) or `n_freq` |
 | `antenna_cols` | cell `[n_col, 1]` of char | Names of the antenna columns of the lines in `antenna_args` |
 | `antenna_args` | cell `[n_antenna, 1]` of cells of char | Antenna descriptions, one line for all bands or one per band (see [[eval_antennas]]) |
-| `antenna` | cell `[n_antenna, 1]` of 1xN struct arrays | Evaluated arrays ([[arrayant]]), N = 0 (not evaluated), 1 (all bands) or `n_freq` |
 | `wrap` | `[2, 1]` or `[2, 2]` | Lattice vectors of the wrap-around in [m], one per column (see Notes); empty = none |
 | `pairing` | uint64, `[2, n_pair]` | Site index and terminal index of the linked pairs, 1-based; empty = all pairs |
 
@@ -163,7 +163,18 @@ Layout struct
   has its own `strict`
 - **Wrap vectors**: two vectors form a reduced basis,
   $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
-  $\pm(a_1 - a_2)$ are the nearest images; the Notes of [[layout_csv_read]] explain the wrap-around
+  $\pm(a_1 - a_2)$ are the nearest images
+- **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
+  surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
+  link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
+  the channel generation treats as a site of its own (TR 38.901 Table 7.8-1: geographical distance based wrapping;
+  clause 7.5, step 1). Every terminal then has neighbours on all sides, as in the middle of a network. One vector
+  repeats the cluster along one direction, e.g. along a road
+- **Validity**: a valid layout, which the functions of this section check, has node structs with fitting sizes, a
+  fitting `offset`, finite positions and orientations, valid names and values in range, and follows the rules of the
+  [Layout CSV files](formats.html#layout-csv-columns) for `time`, `speed`, `direction`, `floor` and `d2d_in` and for the
+  values that the nodes of one site or terminal share ([Nodes and rows](formats.html#layout-csv-rows)); the antenna
+  lists (a node with a band that is not set is reported), the frequencies, `wrap`, `pairing` and `links` are checked too
 SECTION_DESC!*/
 
 /*!MD
@@ -198,17 +209,6 @@ Read the Tx and Rx CSV files of a layout
   the column (see [Reading](formats.html#layout-csv-reading)); with `eval_antennas`, so do a line that
   [[generate_antenna]] rejects, a QDANT file that cannot be read, and an array spaced in wavelengths or an antenna
   with a `grip` in a layout without frequencies
-- **Validity**: a valid layout, which the functions of this section check, has node structs with fitting sizes, a
-  fitting `offset`, finite positions and orientations, valid names and values in range, and follows the rules of the
-  [Layout CSV files](formats.html#layout-csv-columns) for `time`, `speed`, `direction`, `floor` and `d2d_in` and for the
-  values that the nodes of one site or terminal share ([Nodes and rows](formats.html#layout-csv-rows)); the antenna
-  lists (a node with a band that is not set is reported), the frequencies, `wrap`, `pairing` and `links` are checked too
-- **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
-  surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
-  link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
-  the channel generation treats as a site of its own (TR 38.901 Table 7.8-1: geographical distance based wrapping;
-  clause 7.5, step 1). Every terminal then has neighbours on all sides, as in the middle of a network. One vector
-  repeats the cluster along one direction, e.g. along a road
 - **Antennas**: equal descriptions share one entry of the antenna lists, Tx nodes first; a relative `qdant_file` is
   stored as a normalised absolute path
 - **Memory**: large arrays on the default 1° grid need much memory ([Antennas](formats.html#layout-csv-antennas)); give

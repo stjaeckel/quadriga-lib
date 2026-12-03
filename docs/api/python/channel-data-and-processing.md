@@ -110,7 +110,7 @@ Also in: [C++](../cpp/channel-data-and-processing.md#channel) · [MATLAB](../mex
   [hdf5_write_channel](#hdf5_write_channel), [channel.reverse](#channel.reverse), [crossfade_segments](#crossfade_segments) and [export_channel_obj](#export_channel_obj)
 - A channel is a dict with the member names of the C++ class `channel`; several channels are a list of dicts. A key
   exists if the channel has the member. A member with one entry per snapshot is a list of arrays, one per snapshot, or,
-  with `stack = True` ([hdf5_read_channel](#hdf5_read_channel) and the channel generators), one array with the snapshot on the last axis,
+  with `stack = True` of the functions that return channels, one array with the snapshot on the last axis,
   zero-padded to the largest number of paths; as input, each key may have either form
 - The unstructured data (metadata) is not part of the dict: [hdf5_read_channel](#hdf5_read_channel) and [hdf5_write_channel](#hdf5_write_channel) take and
   return it as a list `par` with one dict per channel, one key per dataset
@@ -135,8 +135,9 @@ Also in: [C++](../cpp/channel-data-and-processing.md#channel) · [MATLAB](../mex
 | `interact_coord` | list of `(3, sum(n_interact))` | `(3, max(sum(n_interact)), n_snap)` | Interaction points of the paths in m, in path order |
 | `initial_position` | int | as left | 0-based index of the reference snapshot, mainly for internal use |
 
-- **Inputs**: unknown keys raise `ValueError` unless `strict` is `False` (argument of the call or key of the dict; see
-  [General usage notes](general-usage-notes.md))
+- **Inputs**: all keys are optional, a missing key is an empty member; unknown keys raise `ValueError` unless
+  `strict` is `False` (argument of the call or key of the dict; see [General usage
+  notes](python_api.html#sec-general-usage-notes))
 
 ---
 <a id="calc_angular_spread"></a>

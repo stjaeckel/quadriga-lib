@@ -113,8 +113,8 @@ Channel struct
 | `interact_coord` | `[3, max(sum(n_interact)), n_snap]` | Interaction points of the paths in m, in path order |
 | `initial_position` | int32 scalar | 1-based index of the reference snapshot, mainly for internal use; a missing field means 1 |
 
-- **Inputs**: unknown fields are an error unless the field `strict` is `false` (see [General usage
-  notes](mex_api.html#sec-general-usage-notes))
+- **Inputs**: all fields are optional, a missing field is an empty member; unknown fields are an error unless the field
+  `strict` is `false` (see [General usage notes](mex_api.html#sec-general-usage-notes))
 SECTION_DESC!*/
 
 /*!MD

@@ -176,7 +176,7 @@ pos, ori, i_row = qd.layout.sample_track( layout["rx"], 0, np.arange(0, 1.01, 0.
   the next row (the last step repeated at the end); a step of zero length takes the previous direction, at the start the
   next one that exists. The stored orientation is interpolated first, then rotated by the motion
 - **Checks**: members of `nodes` with sizes that do not fit, and a `direction` on a track, raise a `ValueError`;
-  the other rules of a valid layout ([[layout.csv_read]]) are not checked
+  the other rules of a valid layout ([[layout]]) are not checked
 
 ## See also:
 - [[generate_track]] (creates tracks)

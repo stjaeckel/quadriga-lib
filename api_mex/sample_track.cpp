@@ -59,7 +59,7 @@ layout = quadriga_lib.layout_csv_read( 'tx.csv', 'rx.csv' );
   the next row (the last step repeated at the end); a step of zero length takes the previous direction, at the start the
   next one that exists. The stored orientation is interpolated first, then rotated by the motion
 - **Checks**: fields of `nodes` with sizes that do not fit, and a `direction` on a track, raise an error; the other
-  rules of a valid layout ([[layout_csv_read]]) are not checked
+  rules of a valid layout ([[layout]]) are not checked
 
 ## See also:
 - [[generate_track]] (creates tracks)

@@ -1080,8 +1080,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#channel) · [Python](quadriga_lib_api_pyt
 | `interact_coord` | `[3, max(sum(n_interact)), n_snap]` | Interaction points of the paths in m, in path order |
 | `initial_position` | int32 scalar | 1-based index of the reference snapshot, mainly for internal use; a missing field means 1 |
 
-- **Inputs**: unknown fields are an error unless the field `strict` is `false` (see [General usage
-  notes](mex_api.html#sec-general-usage-notes))
+- **Inputs**: all fields are optional, a missing field is an empty member; unknown fields are an error unless the field
+  `strict` is `false` (see [General usage notes](#sec-general-usage-notes))
 
 ---
 <a id="calc_angular_spread"></a>
@@ -4515,9 +4515,9 @@ Also in: [C++](quadriga_lib_api_cpp.md#layout) · [Python](quadriga_lib_api_pyth
 | `links` | struct | Link states of the current realisation, fields below; `[]` = none |
 | `seed` | int64 scalar | Seed of the layout, -1 = not set |
 | `center_freq` | `[n_freq, 1]` | Simulation frequencies (bands) in [Hz], strictly ascending |
+| `antenna` | cell `[n_antenna, 1]` of 1xN struct arrays | Evaluated arrays ([arrayant](#arrayant)), N = 0 (not evaluated), 1 (all bands) or `n_freq` |
 | `antenna_cols` | cell `[n_col, 1]` of char | Names of the antenna columns of the lines in `antenna_args` |
 | `antenna_args` | cell `[n_antenna, 1]` of cells of char | Antenna descriptions, one line for all bands or one per band (see [eval_antennas](#eval_antennas)) |
-| `antenna` | cell `[n_antenna, 1]` of 1xN struct arrays | Evaluated arrays ([arrayant](#arrayant)), N = 0 (not evaluated), 1 (all bands) or `n_freq` |
 | `wrap` | `[2, 1]` or `[2, 2]` | Lattice vectors of the wrap-around in [m], one per column (see Notes); empty = none |
 | `pairing` | uint64, `[2, n_pair]` | Site index and terminal index of the linked pairs, 1-based; empty = all pairs |
 
@@ -4575,7 +4575,18 @@ Also in: [C++](quadriga_lib_api_cpp.md#layout) · [Python](quadriga_lib_api_pyth
   has its own `strict`
 - **Wrap vectors**: two vectors form a reduced basis,
   $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
-  $\pm(a_1 - a_2)$ are the nearest images; the Notes of [layout_csv_read](#layout_csv_read) explain the wrap-around
+  $\pm(a_1 - a_2)$ are the nearest images
+- **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
+  surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
+  link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
+  the channel generation treats as a site of its own (TR 38.901 Table 7.8-1: geographical distance based wrapping;
+  clause 7.5, step 1). Every terminal then has neighbours on all sides, as in the middle of a network. One vector
+  repeats the cluster along one direction, e.g. along a road
+- **Validity**: a valid layout, which the functions of this section check, has node structs with fitting sizes, a
+  fitting `offset`, finite positions and orientations, valid names and values in range, and follows the rules of the
+  [Layout CSV files](formats/layout_csv.md#layout-csv-columns) for `time`, `speed`, `direction`, `floor` and `d2d_in` and for the
+  values that the nodes of one site or terminal share ([Nodes and rows](formats/layout_csv.md#layout-csv-rows)); the antenna
+  lists (a node with a band that is not set is reported), the frequencies, `wrap`, `pairing` and `links` are checked too
 
 ---
 <a id="attach_terminals"></a>
@@ -4879,8 +4890,8 @@ layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) 
   $y = (q / 2 + r)\, d$ with the ISD $d$, ordered by ring and then by azimuth in (-30°, 330°]. The wrap vectors
   $a_1 = (\sqrt{3}\, n d / 2, \ (3 n / 2 + 1)\, d)$ and $a_2$, $a_1$ turned by 60°, make the cluster tile the plane.
   With the wrap-around, each link uses the copy of its site nearest to the first position of the terminal, kept for the
-  whole track, so that the cells at the edge get the interference of a large network (TR 38.901 Table 7.8-1; see the
-  Notes of [layout_csv_read](#layout_csv_read))
+  whole track, so that the cells at the edge get the interference of a large network (TR 38.901 Table 7.8-1; see
+  [layout](#layout))
 - **`38.901_SMa`**: mechanical tilt 5° at ISD 1299 m and 2° at 1732 m (other ISDs: that of the nearer one); option
   `p_residential` (0.9)
 - **Indoor presets**: centred at the origin, one sector, no wrap-around; the BSs form a lattice centred in the hall,
@@ -5345,17 +5356,6 @@ Also in: [C++](quadriga_lib_api_cpp.md#layout_csv_read) · [Python](quadriga_lib
   the column (see [Reading](formats/layout_csv.md#layout-csv-reading)); with `eval_antennas`, so do a line that
   [generate_antenna](#generate_antenna) rejects, a QDANT file that cannot be read, and an array spaced in wavelengths or an antenna
   with a `grip` in a layout without frequencies
-- **Validity**: a valid layout, which the functions of this section check, has node structs with fitting sizes, a
-  fitting `offset`, finite positions and orientations, valid names and values in range, and follows the rules of the
-  [Layout CSV files](formats/layout_csv.md#layout-csv-columns) for `time`, `speed`, `direction`, `floor` and `d2d_in` and for the
-  values that the nodes of one site or terminal share ([Nodes and rows](formats/layout_csv.md#layout-csv-rows)); the antenna
-  lists (a node with a band that is not set is reported), the frequencies, `wrap`, `pairing` and `links` are checked too
-- **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
-  surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
-  link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
-  the channel generation treats as a site of its own (TR 38.901 Table 7.8-1: geographical distance based wrapping;
-  clause 7.5, step 1). Every terminal then has neighbours on all sides, as in the middle of a network. One vector
-  repeats the cluster along one direction, e.g. along a road
 - **Antennas**: equal descriptions share one entry of the antenna lists, Tx nodes first; a relative `qdant_file` is
   stored as a normalised absolute path
 - **Memory**: large arrays on the default 1° grid need much memory ([Antennas](formats/layout_csv.md#layout-csv-antennas)); give
@@ -5453,7 +5453,7 @@ layout = quadriga_lib.layout_csv_read( 'tx.csv', 'rx.csv' );
   the next row (the last step repeated at the end); a step of zero length takes the previous direction, at the start the
   next one that exists. The stored orientation is interpolated first, then rotated by the motion
 - **Checks**: fields of `nodes` with sizes that do not fit, and a `direction` on a track, raise an error; the other
-  rules of a valid layout ([layout_csv_read](#layout_csv_read)) are not checked
+  rules of a valid layout ([layout](#layout)) are not checked
 
 ### See also:
 - [generate_track](#generate_track) (creates tracks)
