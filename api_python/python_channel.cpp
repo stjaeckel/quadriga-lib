@@ -196,6 +196,7 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("normalize") = true,
           py::arg("keep_los") = false,
           py::arg("scale_rays") = false,
+          py::arg("return_corr") = false,
           py::arg("stack") = false,
           py::arg("strict") = py::none());
 

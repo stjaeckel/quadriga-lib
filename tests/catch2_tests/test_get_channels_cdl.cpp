@@ -752,3 +752,199 @@ TEST_CASE("get_channels_cdl - input validation")
                             Equals("Input 'window' leaves no path with power > 0."));
     }
 }
+
+namespace
+{
+    // Mean of g g^H over the 20 x 20 offset directions of a row (TR 38.901 Table 7.5-3) for elements of the "iso"
+    // pattern at the positions 'pos' [3, n] in [m] (vertical polarisation, unit pattern, phase exp(j k0 u . p)):
+    // the closed form of one end of corr for XPR = Inf
+    arma::cx_mat cdl_iso_cov(const arma::mat &pos, double az, double el, double c_az, double c_el)
+    {
+        const std::vector<double> o = cdl_offsets();
+        const arma::uword n = pos.n_cols;
+        arma::cx_mat R(n, n, arma::fill::zeros);
+        for (int i = 0; i < 20; ++i)
+            for (int k = 0; k < 20; ++k)
+            {
+                const arma::vec u = cdl_dir((az + c_az * o[i]) * cdl_d2r, (el - c_el * o[k]) * cdl_d2r);
+                arma::cx_vec g(n);
+                for (arma::uword e = 0; e < n; ++e)
+                    g[e] = std::polar(1.0, cdl_k0 * cdl_dot(u, pos.col(e)));
+                R += g * g.t() / 400.0;
+            }
+        return R;
+    }
+}
+
+TEST_CASE("get_channels_cdl - corr against the closed form")
+{
+    // Two vertical isotropic Tx elements 1.5 wavelengths apart along y and one Rx element, XPR = Inf: corr is the mean
+    // of g g^H of the Tx over the 400 departure directions of each row, times 1 from the Rx; the arrival angles and
+    // widths do not matter. Exact by construction (sums of 400 phasors): limit 1e-12
+    const double lambda = cdl_c0 / cdl_fc;
+    const arma::mat pt = {{0.0, 0.0}, {0.0, 1.5 * lambda}, {0.0, 0.0}};
+    const cdl_ant tx = cdl_array("iso", pt), rx = cdl_array("iso", arma::mat(3, 1, arma::fill::zeros));
+    const auto t = cdl_table({{2, 10e-9, 0.6, 30.0, -70.0, 12.0, -20.0}, {2, 50e-9, 0.4, -120.0, 40.0, -25.0, 15.0}},
+                             {5.0, 11.0, 7.0, 9.0});
+    arma::cx_cube corr;
+    qd_link_level_cdl(tx, rx, t, cdl_fc, 1, 1, {}, {}, {}, {}, {}, &corr);
+    REQUIRE(corr.n_rows == 2);
+    REQUIRE(corr.n_cols == 2);
+    REQUIRE(corr.n_slices == 2);
+    for (arma::uword n = 0; n < 2; ++n)
+    {
+        CAPTURE(n);
+        const arma::cx_mat ref = cdl_iso_cov(pt, t.angles(n, 0), t.angles(n, 2), 5.0, 7.0);
+        CHECK(std::abs(ref(0, 1)) < 0.9); // The widths decorrelate the elements
+        CHECK(arma::approx_equal(corr.slice(n), ref, "absdiff", 1e-12));
+    }
+
+    // Mirrored: one Tx element and two Rx elements displaced in all three directions, so that both arrival widths
+    // matter: the mean of g g^H of the Rx over the 400 arrival directions
+    const arma::mat pr = {{0.0, 0.7 * lambda}, {0.0, -0.9 * lambda}, {0.0, 1.1 * lambda}};
+    qd_link_level_cdl(rx, cdl_array("iso", pr), t, cdl_fc, 1, 1, {}, {}, {}, {}, {}, &corr);
+    REQUIRE(corr.n_rows == 2);
+    REQUIRE(corr.n_slices == 2);
+    for (arma::uword n = 0; n < 2; ++n)
+    {
+        CAPTURE(n);
+        const arma::cx_mat ref = cdl_iso_cov(pr, t.angles(n, 1), t.angles(n, 3), 11.0, 9.0);
+        CHECK(std::abs(ref(0, 1)) < 0.9);
+        CHECK(arma::approx_equal(corr.slice(n), ref, "absdiff", 1e-12));
+    }
+
+    // Widths 0: all rays of a row share one direction, so each slice is v v^H (rank 1); 3 x 2 elements at arbitrary
+    // positions
+    const cdl_ant t3 = cdl_array("iso", {{0.0, 0.041, -0.017}, {0.0, -0.023, 0.036}, {0.0, 0.012, 0.029}});
+    const cdl_ant r2 = cdl_array("iso", {{0.0, -0.034}, {0.0, 0.019}, {0.0, -0.027}});
+    const auto t0 = cdl_table({{2, 11e-9, 0.7, 47.0, -102.0, 13.0, 24.0}, {2, 63e-9, 0.3, -133.0, 58.0, -31.0, 107.0}});
+    qd_link_level_cdl(t3, r2, t0, cdl_fc, 1, 1, {}, {}, {}, {}, {}, &corr);
+    REQUIRE(corr.n_rows == 6);
+    REQUIRE(corr.n_slices == 2);
+    for (arma::uword n = 0; n < 2; ++n)
+    {
+        CAPTURE(n);
+        const arma::cx_vec v = corr.slice(n).col(0) / std::sqrt(std::real(corr(0, 0, n)));
+        CHECK(std::abs(corr(0, 0, n) - 1.0) < 1e-12);
+        CHECK(arma::approx_equal(corr.slice(n), v * v.t(), "absdiff", 1e-12));
+    }
+}
+
+TEST_CASE("get_channels_cdl - corr against the covariance of the realisations")
+{
+    // Independent check of the closed form against the channels themselves. Tx: four +-45 deg elements on two
+    // positions, rotated, with 4 x 4 complex port weights; Rx: co-located V and H elements moved apart, rotated, with
+    // 2 x 2 complex port weights; neither weight matrix is symmetric. Row 0 arrives from an elevation of 105 deg (beyond
+    // the pole), XPR 4 dB. The sample covariance of h_n / sqrt(P_n) over N = 4000 realisations of one call matches corr
+    // within 5 standard errors per real and imaginary part: 2 rows x 64 entries, 2 x 128 - 16 = 240 comparisons (the
+    // imaginary parts of the diagonals are 0 in both). Largest deviation of the correct code: 2.7 standard errors.
+    // Planted faults in corr and the largest deviation they reach (in standard errors; 61 to 124 of the 240
+    // comparisons fail for each): Kronecker order swapped 173, conjugate missing (G G^T) 142, port weights conjugated
+    // 215 or transposed 203, 1 / kappa on the co-polar instead of the cross-polar terms 76, one Kronecker product
+    // kron(T_v + T_h, R_v + R_h) (1 + 1 / kappa) / 2 instead of the sum over the polarisations 38
+    cdl_ant tx = cdl_tx_xpol(), rx = cdl_rx_xpol();
+    auto weights = [](const arma::mat &a, const arma::mat &ph) { return arma::cx_mat(a % arma::cos(ph), a % arma::sin(ph)); };
+    tx.port_weights = weights({{1.0, 0.0, 0.2, 0.0}, {0.5, 1.0, 0.0, 0.3}, {0.0, 0.4, 1.0, 0.0}, {0.0, 0.0, 0.6, 1.0}},
+                              {{0.0, 0.3, 1.1, 0.0}, {0.9, -0.4, 0.0, 2.0}, {0.0, 1.7, 0.2, 0.0}, {0.0, 0.0, -1.3, 0.8}});
+    rx.port_weights = weights({{1.0, 0.0}, {0.7, 1.0}}, {{0.0, 0.0}, {1.2, -0.5}});
+    const auto t = cdl_table({{2, 20e-9, 0.7, 25.0, -60.0, 10.0, 105.0}, {2, 80e-9, 0.3, -110.0, 35.0, -20.0, 30.0}},
+                             {5.0, 10.0, 3.0, 7.0}, 4.0);
+    const arma::uword N = 4000, n_pair = 8;
+    arma::cx_cube corr;
+    const auto ch = qd_link_level_cdl(tx, rx, t, cdl_fc, N, 21, {}, {}, {}, cdl_tx_ori, cdl_rx_ori, &corr);
+    REQUIRE(ch.size() == N);
+    REQUIRE(corr.n_rows == n_pair);
+    REQUIRE(corr.n_slices == 2);
+    double z_max = 0.0;
+    arma::uword n_cmp = 0;
+    for (arma::uword n = 0; n < 2; ++n)
+    {
+        arma::cx_mat S(n_pair, n_pair, arma::fill::zeros);
+        arma::mat Q_re(n_pair, n_pair, arma::fill::zeros), Q_im(n_pair, n_pair, arma::fill::zeros);
+        for (arma::uword r = 0; r < N; ++r)
+        {
+            const arma::cx_vec h = arma::vectorise(ch[r].coeff[0].slice(n)) / std::sqrt(t.power[n]);
+            const arma::cx_mat x = h * h.t();
+            S += x, Q_re += arma::square(arma::real(x)), Q_im += arma::square(arma::imag(x));
+        }
+        S /= (double)N, Q_re /= (double)N, Q_im /= (double)N;
+        for (arma::uword a = 0; a < n_pair; ++a)
+            for (arma::uword b = 0; b < n_pair; ++b)
+            {
+                const double se_re = std::sqrt((Q_re(a, b) - std::pow(S(a, b).real(), 2)) / (double)N);
+                const double z_re = std::abs(S(a, b).real() - corr(a, b, n).real()) / se_re;
+                CHECK(z_re < 5.0);
+                ++n_cmp, z_max = std::max(z_max, z_re);
+                if (a == b)
+                {
+                    CHECK(std::abs(corr(a, b, n).imag()) < 1e-12);
+                    continue;
+                }
+                const double se_im = std::sqrt((Q_im(a, b) - std::pow(S(a, b).imag(), 2)) / (double)N);
+                const double z_im = std::abs(S(a, b).imag() - corr(a, b, n).imag()) / se_im;
+                CHECK(z_im < 5.0);
+                ++n_cmp, z_max = std::max(z_max, z_im);
+            }
+    }
+    CHECK(n_cmp == 240);
+    UNSCOPED_INFO("largest deviation in standard errors: " << z_max);
+    CHECK(z_max < 5.0);
+}
+
+TEST_CASE("get_channels_cdl - corr of the LOS path, invariance and use with get_channels_tdl")
+{
+    const cdl_ant tx = cdl_tx_xpol(), rx = cdl_rx_xpol();
+
+    // LOS slice of CDL-D: vec(l) vec(l)^H, with l the LOS coefficients at the first snapshot over sqrt(P_LOS) (the
+    // line of the docs), which is the closed-form LOS response at t = 0 (LOS row: AOD 0, AOA -180, EOD -8.5,
+    // EOA 8.5 deg, delay 0)
+    arma::cx_cube corr;
+    const auto ch = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 3, {}, {2e-3, 1e-3}, cdl_tx_v, cdl_rx_v,
+                                                   cdl_tx_ori, cdl_rx_ori, {}, {}, {}, false, true, false, false, &corr);
+    REQUIRE(corr.n_rows == 8);
+    REQUIRE(corr.n_slices == 14);
+    const arma::cx_mat l = ch[0].coeff[0].slice(0) / std::sqrt(ch[0].path_gain[0][0]);
+    const arma::cx_cube ref = cdl_los(tx, rx, 1.0, 0.0, -8.5 * cdl_d2r, -cdl_pi, 8.5 * cdl_d2r, 0.0, cdl_tx_ori, cdl_rx_ori,
+                                      {}, {}, arma::vec{0.0});
+    CHECK(cdl_rel_err(arma::cx_cube(l.memptr(), 2, 4, 1), ref) < 1e-9);
+    const arma::cx_vec v = arma::vectorise(ref.slice(0));
+    CHECK(arma::approx_equal(corr.slice(0), v * v.t(), "absdiff", 1e-9));
+
+    // The channels do not change when corr is requested; corr does not depend on the seed, n_drop, the time grid,
+    // the velocities or the uplink
+    const auto ch0 = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 3, {}, {2e-3, 1e-3}, cdl_tx_v, cdl_rx_v,
+                                                    cdl_tx_ori, cdl_rx_ori);
+    for (arma::uword s = 0; s < 3; ++s)
+        CHECK(arma::approx_equal(ch[0].coeff[s], ch0[0].coeff[s], "absdiff", 1e-14));
+    arma::cx_cube c1;
+    const auto ul = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 3, 8, {}, {}, {}, {}, cdl_tx_ori, cdl_rx_ori,
+                                                   {}, {}, {}, true, true, false, false, &c1);
+    REQUIRE(ul[0].coeff[0].n_rows == 4);
+    CHECK(arma::approx_equal(c1, corr, "absdiff", 1e-12));
+#ifdef _OPENMP
+    // Rows in parallel and on one thread: the same corr
+    const int n_threads = omp_get_max_threads();
+    omp_set_num_threads(1);
+    quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 3, {}, {}, {}, {}, cdl_tx_ori, cdl_rx_ori, {}, {}, {}, false,
+                                   true, false, false, &c1);
+    omp_set_num_threads(n_threads);
+    CHECK(arma::approx_equal(c1, corr, "absdiff", 1e-12));
+#endif
+
+    // One slice per path of the returned channel, also when rows are removed
+    const auto c_inf = quadriga_lib::get_channels_cdl(tx, rx, "CDL-D", cdl_fc, 1, 1, {arma::datum::nan, -arma::datum::inf},
+                                                      {}, {}, {}, {}, {}, {}, {}, {}, false, true, false, false, &c1);
+    CHECK(c1.n_slices == 13);
+    CHECK(c1.n_slices == c_inf[0].coeff[0].n_slices);
+    const auto c_win = quadriga_lib::get_channels_cdl(tx, rx, "CDL-C", cdl_fc, 1, 1, {}, {}, {}, {}, {}, {}, {}, {},
+                                                      {0.0, 300e-9}, false, true, false, false, &c1);
+    CHECK(c1.n_slices < 24);
+    CHECK(c1.n_slices == c_win[0].coeff[0].n_slices);
+
+    // get_channels_tdl with the TDL of the same letter and the same ds_kf takes corr and the LOS matrix l
+    const auto td = quadriga_lib::get_channels_tdl("TDL-D", 4, 2, cdl_fc, 2, 1, {}, {}, 0.0, 0.0, corr, l);
+    CHECK(td[0].coeff[0].n_slices == 14);
+    const auto tc = quadriga_lib::get_channels_tdl("TDL-C", 4, 2, cdl_fc, 2, 1, {}, {}, 0.0, 0.0, c1, {}, {}, {}, {},
+                                                   {0.0, 300e-9});
+    CHECK(tc[0].coeff[0].n_slices == c1.n_slices);
+}

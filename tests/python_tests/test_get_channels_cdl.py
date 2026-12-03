@@ -138,6 +138,31 @@ class test_case(unittest.TestCase):
                 npt.assert_allclose(u["coeff"][s], np.transpose(d["coeff"][s], (1, 0, 2)), atol=1e-14)
                 npt.assert_allclose(u["path_angles"][s][:, [2, 3, 0, 1]], d["path_angles"][s], atol=0)
 
+    def test_corr(self):
+        # return_corr: (chan, corr) with corr complex (n_pair, n_pair, n_path); without it, chan alone; the same channels
+        chan = quadriga_lib.channel.cdl(self.bs, self.ut, "CDL-D", seed=4, time_grid=[2e-3], rx_velocity=[3, 0, 0])
+        self.assertIsInstance(chan, list)
+        out = quadriga_lib.channel.cdl(self.bs, self.ut, "CDL-D", seed=4, time_grid=[2e-3], rx_velocity=[3, 0, 0],
+                                       return_corr=True)
+        self.assertIsInstance(out, tuple)
+        self.assertEqual(len(out), 2)
+        c, corr = out
+        self.assertEqual(corr.shape, (8, 8, 14))
+        self.assertEqual(corr.dtype, np.complex128)
+        npt.assert_allclose(c[0]["coeff"][1], chan[0]["coeff"][1], atol=1e-14)
+        npt.assert_allclose(corr, np.conj(np.transpose(corr, (1, 0, 2))), atol=1e-14)
+        self.assertIsInstance(quadriga_lib.channel.cdl(self.bs, self.ut, "CDL-D", return_corr=None), list)
+        # LOS slice: vec(l) vec(l)^H with l from the line of the docs (column-major vec, pair i_rx + n_rx i_tx)
+        l = c[0]["coeff"][0][:, :, 0] / np.sqrt(c[0]["path_gain"][0][0])
+        v = l.flatten(order="F")
+        npt.assert_allclose(corr[:, :, 0], np.outer(v, np.conj(v)), atol=1e-12)
+        # Uplink and another seed: the same corr (it describes the downlink)
+        _, corr_ul = quadriga_lib.channel.cdl(self.bs, self.ut, "CDL-D", seed=5, uplink=True, return_corr=True)
+        npt.assert_allclose(corr_ul, corr, atol=1e-12)
+        # The TDL of the same letter takes corr and l
+        t = quadriga_lib.channel.tdl("TDL-D", 4, 2, n_drop=2, seed=1, corr=corr, los_matrix=l)
+        self.assertEqual(t[0]["coeff"][0].shape, (2, 4, 14))
+
     def test_defaults(self):
         # Without a seed, two calls differ (seed -1); unknown dict keys are rejected unless strict=False
         a = quadriga_lib.channel.cdl(self.bs, self.ut, "CDL-A")[0]["coeff"][0]

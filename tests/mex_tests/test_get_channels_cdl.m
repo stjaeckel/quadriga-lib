@@ -114,11 +114,26 @@ assertEqual( size( c2 ), [ 1, 2 ] );
 assertElementsAlmostEqual( c2(2).coeff, c(2).coeff, 'absolute', 1e-12 );
 assertElementsAlmostEqual( c2(2).rx_pos, c(2).rx_pos, 'absolute', 1e-15 );
 
+%% Spatial correlation: second output, complex [n_pair, n_pair, n_path]; one and two outputs give the same channels
+c1 = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-D', 3.5e9, 1, 4, [], 2e-3, [], [3, 0, 0] );
+[ c2, corr ] = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-D', 3.5e9, 1, 4, [], 2e-3, [], [3, 0, 0] );
+assertEqual( size( corr ), [ 8, 8, 14 ] );
+assertElementsAlmostEqual( c2.coeff, c1.coeff, 'absolute', 1e-14 );
+assertElementsAlmostEqual( corr, conj( permute( corr, [2, 1, 3] ) ), 'absolute', 1e-14 );
+% LOS slice: vec(l) vec(l)' with l from the line of the docs
+l = c2.coeff(:,:,1,1) / sqrt( c2.path_gain(1,1) );
+assertElementsAlmostEqual( corr(:,:,1), l(:) * l(:)', 'absolute', 1e-12 );
+% Uplink and another seed: the same corr; the TDL of the same letter takes corr and l
+[ ~, corr_ul ] = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-D', 3.5e9, 1, 5, [], [], [], [], [], [], [], [], [], true );
+assertElementsAlmostEqual( corr_ul, corr, 'absolute', 1e-12 );
+t = quadriga_lib.get_channels_tdl( 'TDL-D', 4, 2, 3.5e9, 2, 1, [], [], 0, 0, corr, l );
+assertEqual( size( t(1).coeff ), [ 2, 4, 14 ] );
+
 %% Errors
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso ), 'Wrong number of input arguments.' );
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, 1, 1, [], [], [], [], [], [], [], [], [], ...
     false, true, false, false, 1 ), 'Wrong number of input arguments.' );
-assert_throws( @() out2( iso, iso, 'CDL-A' ), 'Wrong number of output arguments.' );
+assert_throws( @() out3( iso, iso, 'CDL-A' ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 5 ), 'Input ''model'' must be a string' );
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, -1 ), ...
     'Input ''n_drop'' must be a non-negative integer.' );
@@ -140,9 +155,9 @@ assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, 1, 1
 
 end
 
-% Request 2 outputs so that the output-count guard fires
-function out2(varargin)
-[~, ~] = quadriga_lib.get_channels_cdl( varargin{:} ); %#ok<ASGLU>
+% Request 3 outputs so that the output-count guard fires
+function out3(varargin)
+[~, ~, ~] = quadriga_lib.get_channels_cdl( varargin{:} ); %#ok<ASGLU>
 end
 
 % Assert that fn() raises an error whose message contains expected (substring).

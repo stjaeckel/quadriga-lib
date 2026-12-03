@@ -56,8 +56,8 @@ chan = quadriga_lib.get_channels_tdl( model, n_tx, n_rx, center_freq, n_drop, se
 - **`corr`** — Spatial correlation of the fading part (Notes), `[n_pair, n_pair]` for all paths or
   `[n_pair, n_pair, n_path]` per path of the returned channel, `n_pair = n_rx · n_tx`, real or complex:
   R(a, b) = E[h_a · conj(h_b)] of the port pairs a = `i_rx + n_rx · (i_tx - 1)` (1-based); finite, Hermitian and
-  positive semidefinite, e.g. from [[spatial_correlation]]; the slice of the LOS path is not used and may be zero;
-  default: `[]` (independent)
+  positive semidefinite, e.g. from [[spatial_correlation]] or the output `corr` of [[get_channels_cdl]]; the slice of
+  the LOS path is not used and may be zero; default: `[]` (independent)
 - **`los_matrix`** — LOS coefficients of the port pairs, `[n_rx, n_tx]`, real or complex, finite, models with a LOS
   path only; a magnitude other than 1 changes the K-factor of that pair; default: `[]` (all ones, rank 1)
 - **`tx_beam_deg`** — Tx beam (spatial filter of eq. 7.7-3): full widths `[azimuth, elevation]` in degrees, > 0, one
@@ -101,12 +101,14 @@ chan = quadriga_lib.get_channels_tdl( 'NTN-TDL-A', 1, 2, 2e9, 1, 1, 50e-9, [1e-3
   realisations, the autocorrelation is J0(2π f_D τ). The LOS path is `sqrt(P) · los_matrix · exp(j (2π 0.7 f_D t + φ))`, with one random phase φ per
   realisation for all port pairs. Every coefficient is then multiplied by `exp(j 2π f_s t)`
 - **Spatial correlation**: with `corr`, the vector of the port pairs of each fading path is multiplied by the
-  Hermitian root L of R (L · L^H = R); the LOS path is not changed. A diagonal other than 1 also sets the relative power
-  of the port pairs. R must be Hermitian within 1e-6 times its largest diagonal value; eigenvalues down to -1e-3 times
+  Hermitian root L of R (L · L^H = R); the LOS path is not changed. A diagonal other than 1 also sets the power
+  of the port pairs, e.g. the array gains of a `corr` from [[get_channels_cdl]]. R must be Hermitian within 1e-6 times its
+  largest diagonal value; eigenvalues down to -1e-3 times
   that value, e.g. of the TS matrices printed with 4 digits, are set to 0
 - **K-factor and beams**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last TDL-D delay is 416 µs.
   Beams act after the K-factor and keep the delays, so K and the delay spread can change. With a low K, the strongest
-  row and so the default beam direction can be a fading one (TDL-D below about -4.4 dB, TDL-E below about -6.5 dB)
+  row and so the default beam direction can be a fading one (TDL-D below about -4.4 dB, TDL-E below about -6.5 dB).
+  Beams together with a `corr` from [[get_channels_cdl]] count the arrays twice
 - **NTN** (TR 38.811 clause 6.9.2): the NTN-TDL tables hold a satellite elevation of 50 degrees; `ds_kf` for a band,
   scenario and elevation comes from TR 38.811 clause 6.7.2. The beams act on the NTN-CDL rows at this elevation; all
   their departures are equal, so a Tx beam keeps all rows or none. The motion of the satellite shifts all paths by

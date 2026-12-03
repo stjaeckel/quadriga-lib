@@ -532,6 +532,7 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
 //   [3] or empty (0); the ends start at the origin and move with their velocities
 // - Output per realisation: coeff and delay [n_rx, n_tx, n_row] (rows in table order), path_gain = t.power and
 //   path_angles {AOD, EOD, AOA, EOA} in [rad] per snapshot, positions [3, n_snap], no par entries
+// - corr: the spatial correlation of get_channels_cdl, [n_rx*n_tx, n_rx*n_tx, n_row]; nullptr = not computed
 // - Trusts its inputs (assertions only)
 std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib::arrayant<double> &tx_array,
                                                              const quadriga_lib::arrayant<double> &rx_array,
@@ -539,6 +540,7 @@ std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib:
                                                              arma::uword n_drop, arma::sword seed, const arma::vec &times,
                                                              const arma::vec &tx_velocity, const arma::vec &rx_velocity,
                                                              const arma::vec &tx_orientation,
-                                                             const arma::vec &rx_orientation);
+                                                             const arma::vec &rx_orientation,
+                                                             arma::cx_cube *corr = nullptr);
 
 #endif

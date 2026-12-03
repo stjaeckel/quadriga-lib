@@ -792,7 +792,8 @@ namespace quadriga_lib
         bool uplink = false,                   // Return the reversed channel; all inputs describe the downlink
         bool normalize = true,                 // Scale the powers to sum 1 (incl. LOS); false = table powers
         bool keep_los = false,                 // Keep the LOS direction (eq. 7.7-6); models with a LOS row only
-        bool scale_rays = false);              // Scale the cluster widths by the same factors as the angles
+        bool scale_rays = false,               // Scale the cluster widths by the same factors as the angles
+        arma::cx_cube *corr = nullptr);        // Output: spatial correlation per path, [n_rx*n_tx, n_rx*n_tx, n_path]
 
     // Generate the channels of a TDL model of TR 38.901 clause 7.7.2 or TR 38.811 clause 6.9.2, or a 3GPP test profile
     // - One channel per realisation; fading per path and port pair, independent or with the spatial correlation corr; the LOS path at 0.7 max_doppler

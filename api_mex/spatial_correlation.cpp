@@ -16,7 +16,7 @@ MIMO correlation matrix of TS 36.101 and TS 38.101-4 for the TDL models
 
 - The spatial correlation matrix R_spat of the 3GPP test specifications (TS 36.101 and TS 38.101-4, Annex B) for
   uniform linear and cross-polarised panel arrays at the BS and the UT, as input `corr` of [[get_channels_tdl]]
-  (TR 38.901 clause 7.7.5.2)
+  (TR 38.901 clause 7.7.5.2); the matrices of real arrays come from the output `corr` of [[get_channels_cdl]]
 - Ports of each end in the order of the [[generate_antenna]] panels: the polarisation varies fastest, then the row
   (`M_P`), then the column (`N_P`). A port pair has the 1-based index `i_ut + n_ut · (i_bs - 1)`, the order of a
   downlink `coeff` slice (`i_rx + n_rx · (i_tx - 1)`). The TS number the antennas with the polarisation slowest and,
@@ -79,6 +79,7 @@ ul = quadriga_lib.get_channels_tdl( 'TDL-A', 4, 2, 3.5e9, 1, 1, [], [], 0, 0, R_
 
 ## See also:
 - [[get_channels_tdl]] (the TDL channels with this correlation)
+- [[get_channels_cdl]] (the correlation of a CDL model between real arrays)
 - [[generate_antenna]] (the port order of the panel arrays)
 MD!*/
 
