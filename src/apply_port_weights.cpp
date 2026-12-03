@@ -13,6 +13,34 @@
 #include <string>
 #include <vector>
 
+// Check if elements of a vector are in a specific range; NaN is out of range
+// With check_sorted, the values must also be strictly increasing
+template <typename dtype>
+static inline bool qd_in_range(const dtype *data, size_t n_elem, dtype min, dtype max, bool inclusive = true, bool check_sorted = false)
+{
+    if (inclusive)
+    {
+        for (size_t i = 0; i < n_elem; ++i)
+        {
+            if (!(data[i] >= min && data[i] <= max))
+                return false;
+            if (check_sorted && i != 0 && data[i] <= data[i - 1])
+                return false;
+        }
+    }
+    else
+    {
+        for (size_t i = 0; i < n_elem; ++i)
+        {
+            if (!(data[i] > min && data[i] < max))
+                return false;
+            if (check_sorted && i != 0 && data[i] <= data[i - 1])
+                return false;
+        }
+    }
+    return true;
+}
+
 // Power-weighted center of the elements of each port, [3, n_ports]; a port without finite power stays at the origin
 template <typename dtype>
 static arma::Mat<dtype> qd_port_centers(const arma::Mat<dtype> &element_pos, const arma::Mat<std::complex<dtype>> &pw)

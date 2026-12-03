@@ -37,25 +37,6 @@ static inline void qd_crossp(dtype vx, dtype vy, dtype vz,    // Vector V
     }
 }
 
-// Dot product of V and K, optionally divided by |V| |K| (unchanged if one of them has zero length)
-template <typename dtype>
-static inline dtype qd_dotp(dtype vx, dtype vy, dtype vz, // Vector V
-                         dtype kx, dtype ky, dtype kz, // Vector K
-                         bool normalize = false)
-{
-    dtype dot = vx * kx + vy * ky + vz * kz;
-
-    if (normalize)
-    {
-        dtype v_mag = std::sqrt(vx * vx + vy * vy + vz * vz);
-        dtype k_mag = std::sqrt(kx * kx + ky * ky + kz * kz);
-        if (v_mag > 0 && k_mag > 0)
-            dot /= (v_mag * k_mag);
-    }
-
-    return dot;
-}
-
 // Normalizes (x, y, z) with the reciprocal of its length above 2e-7, else sets it to (1, 0, 0); returns the length
 static inline double qd_normalize(double &x, double &y, double &z)
 {

@@ -325,14 +325,6 @@ static inline void qd_rotate_inplace(dtype bank, dtype tilt, dtype heading, dtyp
     }
 }
 
-// Scales data[0 .. N-1] by 'scalar'
-template <typename dtype>
-static inline void qd_multiply_scalar(dtype scalar, dtype *data, size_t N)
-{
-    for (size_t i = 0; i < N; ++i)
-        data[i] *= scalar;
-}
-
 // ---- Portable random numbers ----
 // The draws are computed from the raw output of std::mt19937_64, whose sequence the C++ standard fixes. No
 // distribution class of the standard library is used, as their algorithms differ between platforms, so a seed gives

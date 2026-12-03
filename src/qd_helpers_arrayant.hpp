@@ -19,34 +19,6 @@
 #include <string>
 #include <vector>
 
-// Check if elements of a vector are in a specific range; NaN is out of range
-// With check_sorted, the values must also be strictly increasing
-template <typename dtype>
-static inline bool qd_in_range(const dtype *data, size_t n_elem, dtype min, dtype max, bool inclusive = true, bool check_sorted = false)
-{
-    if (inclusive)
-    {
-        for (size_t i = 0; i < n_elem; ++i)
-        {
-            if (!(data[i] >= min && data[i] <= max))
-                return false;
-            if (check_sorted && i != 0 && data[i] <= data[i - 1])
-                return false;
-        }
-    }
-    else
-    {
-        for (size_t i = 0; i < n_elem; ++i)
-        {
-            if (!(data[i] > min && data[i] < max))
-                return false;
-            if (check_sorted && i != 0 && data[i] <= data[i - 1])
-                return false;
-        }
-    }
-    return true;
-}
-
 // Grid resolution in degrees for the pattern generators: NaN and values <= 0 select the default; infinite values and
 // values below 0.1 deg (a 0.1 deg grid has 3601 x 1801 samples per element) or above 90 deg throw
 template <typename dtype>

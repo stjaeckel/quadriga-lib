@@ -9,6 +9,25 @@
 #include <cmath>
 #include <stdexcept>
 
+// Dot product of V and K, optionally divided by |V| |K| (unchanged if one of them has zero length)
+template <typename dtype>
+static inline dtype qd_dotp(dtype vx, dtype vy, dtype vz, // Vector V
+                         dtype kx, dtype ky, dtype kz, // Vector K
+                         bool normalize = false)
+{
+    dtype dot = vx * kx + vy * ky + vz * kz;
+
+    if (normalize)
+    {
+        dtype v_mag = std::sqrt(vx * vx + vy * vy + vz * vz);
+        dtype k_mag = std::sqrt(kx * kx + ky * ky + kz * kz);
+        if (v_mag > 0 && k_mag > 0)
+            dot /= (v_mag * k_mag);
+    }
+
+    return dot;
+}
+
 /*!SECTION
 Site-specific simulation tools
 SECTION!*/

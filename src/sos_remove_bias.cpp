@@ -8,9 +8,27 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+// Normalization of the reciprocal two-device value in double precision, as used by sos_remove_bias (sos_val computes c
+// with its kernel): 1 / sqrt( 2 + 2·c ), c = (1/N) · sum_n cos( 2·pi·df_n·d ), df_n = f_n - f_p(n), d = (dx, dy, dz) =
+// first minus second position; exactly even in d; NaN where 2 + 2·c <= 1e-6 (c = -1, tables with few sinusoids), as
+// in sos_val
+static inline double qd_sos_pair_weight(const double *dfx, const double *dfy, const double *dfz, size_t n_coeff,
+                                        double dx, double dy, double dz)
+{
+    double c = 0.0;
+    for (size_t n = 0; n < n_coeff; ++n)
+    {
+        const double t = std::remainder(dfx[n] * dx + dfy[n] * dy + dfz[n] * dz, 1.0);
+        c += std::cos(6.283185307179586 * std::abs(t));
+    }
+    const double v = 2.0 + 2.0 * c / (double)n_coeff;
+    return (v > 1.0e-6) ? 1.0 / std::sqrt(v) : std::numeric_limits<double>::quiet_NaN();
+}
 
 /*!SECTION
 Sum-of-sinusoids random number generator
