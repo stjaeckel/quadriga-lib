@@ -167,3 +167,27 @@ def test_unclosed_display_stops_at_a_fence():
     lines = [r"$$ a + \foo", "```", "x $$", "```", "| h | i | j |", "|---|---|---|", r"| $x | y$ | $z |"]
     assert [b[0] for b in emc.blocks(lines)] == ["line", "code", "table"]
     assert emc.formula_commands(lines) == [(0, "$"), (6, "$")], "one report per line"
+
+
+
+def test_wrapped_code_span(tmp_path):
+    md = ("- Text with `a long\n"
+          "  span` and `$x$ * 2` end, `b`\n"
+          "- Next `item")
+    assert help_lines(md, tmp_path) == ["- Text with a long", "  span and $x$ * 2 end, b", "- Next item"]
+    assert help_lines("- one `a\n- two * x` b", tmp_path) == ["- one a", "- two  x b"], "no span across list items"
+    assert emc.formula_commands(["text `a", r"$\foo$ b` c $\bar x$"]) == [(1, r"\bar")]
+
+
+def test_summary_line_without_markup(tmp_path):
+    lines = emc.markdown_converter("# F\nRead a `.obj` file with $\\alpha$\n", str(tmp_path)).split("\n")
+    assert lines[:2] == ["% # F", "% Read a .obj file with α"]
+
+
+
+def test_code_span_ends_at_other_blocks(tmp_path):
+    md = ("Open `a\n| A | B |\n|---|---|\n| `x` | y |\nText `b\n## Head `c:\nEnd `d`\n"
+          "x ``a` y\n\n" r"a \` b `c` d")
+    lines = emc.markdown_converter("# F\nBrief\n" + md, str(tmp_path)).split("\n")[2:]
+    assert lines == ["%   Open a", "%   A  B", "%   -  -", "%   x  y", "%   Text b", "% Head c:", "%   End d",
+                     "%   x a y", "%   ", "%   a ` b c d"]

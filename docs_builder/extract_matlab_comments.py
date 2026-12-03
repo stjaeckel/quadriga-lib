@@ -38,12 +38,13 @@ _ACCENTS = {"\\hat": "\N{COMBINING CIRCUMFLEX ACCENT}", "\\bar": "\N{COMBINING M
 
 _TOKEN_RE = re.compile(r"\\[A-Za-z]+|\\.|\s+|.", re.S)
 COMMAND_RE = re.compile(r"\\(?:[A-Za-z]+|.)")
-_CODE_RE = re.compile(r"(`+)(.+?)(?<!`)\1(?!`)")
+_CODE_RE = re.compile(r"(?<![\\`])(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)  # a code span may run over line ends
 # $$...$$, or $...$ with no space inside the dollars and no digit outside them (as the docs builder reads them)
-_MATH_RE = re.compile(r"\$\$(.+?)\$\$|(?<![\\\d$])\$(?![\s$])((?:\\.|[^\\$])+?)(?<![\s\\])\$(?![\d$])")
+_MATH_RE = re.compile(r"\$\$(.+?)\$\$|(?<![\\\d$])\$(?![\s$])((?:\\.|[^\\$\n])+?)(?<![\s\\])\$(?![\d$])")
 # A $ left in the text that would open a formula: a formula not closed on its line
 _OPEN_RE = re.compile(r"(?<![\\$])\$(?![\s\d])")
 _TABLE_RE = re.compile(r"^\s*\|")
+_LIST_RE = re.compile(r"^\s*(?:[-*+]|\d{1,9}[.)])\s")
 _DELIMITER_RE = re.compile(r"^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
 
 
@@ -136,15 +137,30 @@ def inline_parts(line):
     return parts
 
 
-def plain_text(line):
-    """A line of the help: code spans as written, formulas as Unicode text, Markdown markup removed."""
+def paragraph_parts(lines):
+    """inline_parts of the lines of one paragraph, per line; a code span may run over a line end."""
+    out = [[]]
+    for kind, s in inline_parts("\n".join(lines)):
+        for k, piece in enumerate(s.split("\n")):
+            if k:
+                out.append([])
+            out[-1].append((kind, piece))
+    return out
+
+
+def _plain(parts):
     out = ""
-    for kind, s in inline_parts(line):
+    for kind, s in parts:
         if kind == "text":
-            s = s.replace('<br>', '').replace('*', '')
+            s = re.sub(r'(?<!\\)`', '', s.replace('<br>', '').replace('*', ''))  # also a backtick without its pair
             s = re.sub(r'\\([!-/:-@\[-`{-~])', r'\1', s)
         out += latex_to_text(s) if kind == "math" else s
     return out
+
+
+def plain_text(line):
+    """A line of the help: code spans as written, formulas as Unicode text, Markdown markup removed."""
+    return _plain(inline_parts(line))
 
 
 def blocks(lines):
@@ -171,7 +187,11 @@ def blocks(lines):
                 out.append(("display", i, j))
             else:  # not closed, or text after the closing $$: read as a line
                 out.append(("line", i, j))
-        else:
+        else:  # a paragraph: up to a blank line, a heading, a list item or another block
+            while ln.strip() and not ln.startswith("#") and j < len(lines) and lines[j].strip() and \
+                    not lines[j].startswith(("#", "```")) and not lines[j].lstrip().startswith(("|", "$$")) and \
+                    not _LIST_RE.match(lines[j]):
+                j += 1
             out.append(("line", i, j))
         i = j
     return out
@@ -185,9 +205,10 @@ def formula_commands(lines):
         if kind == "display":
             out += [(first + k, c) for k, ln in enumerate(lines[first:end]) for c in COMMAND_RE.findall(ln)]
         elif kind != "code":
+            para = paragraph_parts(lines[first:end]) if kind == "line" else None
             for k in range(first, end):
                 texts = _cells(lines[k]) if kind == "table" else [lines[k]]  # the help reads a table by cells
-                parts = [p for t in texts for p in inline_parts(t)]
+                parts = para[k - first] if para else [p for t in texts for p in inline_parts(t)]
                 out += [(k, c) for kind2, s in parts if kind2 == "math" for c in COMMAND_RE.findall(s)]
                 out += [(k, "$")] if any(kind2 == "text" and _OPEN_RE.search(s) for kind2, s in parts) else []
     return out
@@ -252,7 +273,7 @@ def plain_links(line, mex_dir):
 
 def markdown_converter(content_md, mex_dir):
     lines = content_md.split('\n')
-    content_mat = ['% ' + plain_links(line, mex_dir) for line in lines[:2]]  # name and summary as written
+    content_mat = ['% ' + lines[0], '% ' + plain_text(plain_links(lines[1], mex_dir))] if len(lines) > 1 else ['% ' + lines[0]]
     body = lines[2:]
     for kind, first, end in blocks(body):
         line = body[first]
@@ -265,9 +286,10 @@ def markdown_converter(content_md, mex_dir):
             indent = len(line) - len(line.lstrip())
             content_mat.append('%   ' + " " * (indent + 4) + latex_to_text(tex))
         elif line.startswith('#'):  # the '#' go before the links become URLs, which hold a '#'
-            content_mat.append('%' + plain_links(line.replace('#', '').replace('<br>', ''), mex_dir))
+            content_mat.append('%' + plain_text(plain_links(line.replace('#', ''), mex_dir)))
         else:
-            content_mat.append('%   ' + plain_text(plain_links(line, mex_dir)))
+            linked = [plain_links(ln, mex_dir) for ln in body[first:end]]
+            content_mat += ['%   ' + _plain(parts) for parts in paragraph_parts(linked)]
     return '\n'.join(content_mat)
 
 
