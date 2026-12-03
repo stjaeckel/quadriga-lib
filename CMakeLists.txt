@@ -716,6 +716,11 @@ if (ENABLE_TESTS)
         target_compile_definitions(test_obj PRIVATE BUILD_WITH_AVX2=1)
     endif()
 
+    # The same for the CUDA kernel tests, which compare CUDA with GENERIC under #ifdef BUILD_WITH_CUDA
+    if(BUILD_WITH_CUDA)
+        target_compile_definitions(test_obj PRIVATE BUILD_WITH_CUDA=1)
+    endif()
+
     # As in the library: nothing links BLAS or LAPACK, so Armadillo must not emit calls to them
     target_compile_definitions(test_obj PRIVATE ARMA_DONT_USE_BLAS ARMA_DONT_USE_LAPACK)
 
