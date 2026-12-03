@@ -14,9 +14,9 @@ SECTION!*/
 # SCENPAR_VALIDATE
 Validate scenario parameters and complete them with default values
 
-- Checks scenario parameters, e.g. ones built in code, and adds every missing field with its default value, so that
-  `scenpar_out` has all 171 fields: the 138 numeric fields of QuaDRiGa and 33 fields for TR 38.901 v19.5.0, which have
-  no effect at their default of 0. An empty input (`[]` or a struct without fields) gives the complete default set
+- Checks scenario parameters, e.g. ones built in code, and adds every missing field with its default value, so
+  that `scenpar_out` has all 171 [scenario keys](formats.html#conf-keys) as fields. An empty
+  input (`[]` or a struct without fields) gives the complete default set
 - A name that is not one of the fields is an error, also with `validate = false`
 - Value checks with `validate = true`; `NaN` is an error for every field:
   - Integer from 1 to 1000: `NumClusters`, `NumSubPaths`
@@ -34,7 +34,6 @@ Validate scenario parameters and complete them with default values
   - `NumClusters_min` must not exceed `NumClusters`
   - `NF_alpha` and `NF_beta` must be both 0 or both > 0
   - `DS_VS_a` and `DS_VS_b` must not both be 0 if `DS_VS` is > 0
-- `LOS_scatter_radius`, `NF_*` and `SNS_*` are checked but not used by any function of this version
 
 ## Usage:
 ```

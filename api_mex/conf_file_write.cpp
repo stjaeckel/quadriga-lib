@@ -14,17 +14,17 @@ SECTION!*/
 # CONF_FILE_WRITE
 Write a QuaDRiGa scenario configuration file
 
-- Writes scenario parameters, path-loss parameters and short names in the layout of the conf files
-  of QuaDRiGa; every written file passes [[conf_file_read]] with `validate = true`, without ignored
-  keys and with the same values bit for bit
-- The header has the scenario name (the file name without `.conf`), `ref`, the validity range and
-  the short names. Up to 10 sections follow, each with an optional line `% See: ref; ref_sec` and,
-  for the LSPs and the path-loss model, the formulas as comments; the `plpar` fields are written in
-  struct order. Sections by entry of `ref_sec`: 1 large-scale distributions, 2 large-scale
-  decorrelation distances, 3 inter-parameter correlations, 4 model parameters, 5 small-scale
-  decorrelation distance, 6 ground reflection, 7 absolute TOA, 8 path-loss model, 9 EoD offset, 10
-  optional modelling components; 1 to 8 are those of QuaDRiGa, so its 8 section references can be
-  passed unchanged
+- Writes scenario parameters, path-loss parameters and short names to a
+  [scenario conf file](formats.html#conf), in the layout of the conf
+  files of QuaDRiGa; every written file passes [[conf_file_read]] with `validate = true`, without
+  ignored keys and with the same values bit for bit
+- The header has the scenario name, `ref`, the validity range and the short names. Up to 10 sections
+  follow, each with an optional line `% See: ref; ref_sec` and, for the LSPs and the path-loss
+  model, the formulas as comments; the `plpar` fields are written in struct order. Sections by entry
+  of `ref_sec`: 1 large-scale distributions, 2 large-scale decorrelation distances, 3
+  inter-parameter correlations, 4 model parameters, 5 small-scale decorrelation distance, 6 ground
+  reflection, 7 absolute TOA, 8 path-loss model, 9 EoD offset, 10 optional modelling components; 1
+  to 8 are those of QuaDRiGa, so its 8 section references can be passed unchanged
 - Numbers are written independent of the locale; `Inf`, `-Inf` and `-0` are kept
 - `write_defaults = false`: only fields whose value differs from the default (bit for bit); a
   section without a written field is left out

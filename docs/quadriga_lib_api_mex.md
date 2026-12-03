@@ -3036,17 +3036,13 @@ the spatial consistency of clause 7.6.3, oxygen absorption (clause 7.6.1) and po
 7.6.16); [gbsm_single_link_channel](#gbsm_single_link_channel) computes the coefficients of step 11 with the antennas.
 
 **Scenario parameters.** A scenario is a struct of numeric fields (`scenpar`), a path-loss struct (`plpar`: the field
-`model` and the model parameters) and optional short names, read from a conf file by [conf_file_read](#conf_file_read). 23 files for TR
-38.901 v19.5.0 come with the library, one per scenario and LOS and indoor state (e.g. `3GPP_38.901_v19_UMa_LOS`,
-`_NLOS`, `_LOS_O2I`, `_NLOS_O2I`; InH is `Indoor`, InF NLOS has one file per clutter type), in `data/config` of the
-source tree and in `share/quadriga-lib/config` of an installed package; [conf_file_list](#conf_file_list) lists them after the caller's
-folders, and [conf_file_read](#conf_file_read) reads one by its name. The MEX files find this folder next to their own folder
-`+quadriga_lib`, also after the installation was moved. Their comments give the meaning and unit of each key;
-[conf_file_write](#conf_file_write) with `write_defaults = true` writes the complete default set with these comments. Every function
-that takes `scenpar` accepts the struct of [conf_file_read](#conf_file_read) or [scenpar_validate](#scenpar_validate) or any subset of its fields (`[]`
-= all defaults), completes a copy with the defaults of missing fields and validates it with [scenpar_validate](#scenpar_validate), whose
-messages pass through, also for fields the function does not use. A field `SubpathMethod` (QuaDRiGa's structs) must be
-`'legacy'`.
+`model` and the model parameters) and optional short names, read from a conf file by [conf_file_read](#conf_file_read);
+[Scenario conf files](formats/conf.md) describes the format, the shipped files and the keys. The MEX files find the
+folder of the shipped files next to their own folder `+quadriga_lib`, also after the installation was moved. Every
+function that takes `scenpar` accepts the struct of [conf_file_read](#conf_file_read) or [scenpar_validate](#scenpar_validate) or any subset of its
+fields (`[]` = all defaults), completes a copy with the defaults of missing fields and validates it with
+[scenpar_validate](#scenpar_validate), whose messages pass through, also for fields the function does not use. A field `SubpathMethod`
+(QuaDRiGa's structs) must be `'legacy'`.
 
 **Workflow** for one drop of a set of links (terms: see Terms below):
 
@@ -3186,9 +3182,10 @@ List the scenarios defined by the conf files in a set of directories
 
 Also in: [C++](quadriga_lib_api_cpp.md#conf_file_list) · [Python](quadriga_lib_api_python.md#conf_file_list)
 
-- Lists the regular files and symbolic links to regular files named `<scenario>.conf`
-  (case-sensitive, non-empty scenario name) in each directory, not recursive: the directories in the
-  given order, the files of one directory in byte-wise sorted order of their names
+- Lists the [scenario conf files](formats/conf.md) in each directory:
+  the regular files and symbolic links to regular files named `<scenario>.conf` (case-sensitive,
+  non-empty scenario name), not recursive: the directories in the given order, the files of one
+  directory in byte-wise sorted order of their names
 - A file name found in an earlier directory is skipped, so a local folder can override the files of
   a shared one
 - With `include_shipped = true` the folder of the conf files that come with the library is searched
@@ -3230,27 +3227,12 @@ Read and validate a QuaDRiGa scenario configuration file
 
 Also in: [C++](quadriga_lib_api_cpp.md#conf_file_read) · [Python](quadriga_lib_api_python.md#conf_file_read)
 
-- A conf file has one `Key = value` assignment per line; `%` starts a comment; blank lines, LF or
-  CRLF line ends and a UTF-8 byte order mark at the start are accepted; keys are case-sensitive
-  names of `A-Z`, `a-z`, `0-9` and `_`
-- Three kinds of keys:
-  - the numeric scenario parameters (see [scenpar_validate](#scenpar_validate)), one number each; keys that are not
-    in the file have their default value
-  - `PL_` keys: `PL_model` has one name, the others one or more numbers separated by white space
-  - `ShortName`: an alias of the scenario, one name; can occur several times with different values
-- Any other key is reported in `ignored_keys` and its value is not examined; this includes the
-  QuaDRiGa key `GR_epsilon` (the complex ground permittivity comes from [lsp_generate](#lsp_generate)). A key
-  stated more than once has its last value
-- The line `SubpathMethod = legacy` of QuaDRiGa's files is accepted and ignored; another value of
-  `SubpathMethod` is an error, also with `validate = false`
-- Numbers are decimal with an optional sign, decimal point and exponent (`-6.28`, `.5`, `6.2e-07`),
-  read independent of the locale; `Inf`, `+Inf` and `-Inf` in any case
+- Reads a [scenario conf file](formats/conf.md): the numeric scenario
+  keys, the path-loss parameters and the short names
 - An error is raised if the file cannot be opened or is a directory, or if `fn` is a name (see Inputs)
   that is not a shipped scenario
-- An error with file name and line number for a line that is not blank, not a comment and not a
-  well-formed assignment (no `=`, not one name before the `=`, a missing value, a word where a
-  number is required or the reverse, text after the value, `NaN`, a number beyond the range of a
-  double, a `PL_` key without a name, a `ShortName` value stated twice), and with `validate = true`
+- An error with file name and line number for a line that does not follow the
+  [conf file syntax](formats/conf.md#conf-syntax), and with `validate = true`
   for a value that fails [scenpar_validate](#scenpar_validate)
 - The outputs differ from C++: the path-loss model `pl_model` is the field `model` of `plpar`, the C++
   outputs `key_order` and `pl_order` set the order of the fields, and `lsp_xcorr_pd` is called `lsp_xcorr_chk`
@@ -3295,17 +3277,17 @@ Write a QuaDRiGa scenario configuration file
 
 Also in: [C++](quadriga_lib_api_cpp.md#conf_file_write) · [Python](quadriga_lib_api_python.md#conf_file_write)
 
-- Writes scenario parameters, path-loss parameters and short names in the layout of the conf files
-  of QuaDRiGa; every written file passes [conf_file_read](#conf_file_read) with `validate = true`, without ignored
-  keys and with the same values bit for bit
-- The header has the scenario name (the file name without `.conf`), `ref`, the validity range and
-  the short names. Up to 10 sections follow, each with an optional line `% See: ref; ref_sec` and,
-  for the LSPs and the path-loss model, the formulas as comments; the `plpar` fields are written in
-  struct order. Sections by entry of `ref_sec`: 1 large-scale distributions, 2 large-scale
-  decorrelation distances, 3 inter-parameter correlations, 4 model parameters, 5 small-scale
-  decorrelation distance, 6 ground reflection, 7 absolute TOA, 8 path-loss model, 9 EoD offset, 10
-  optional modelling components; 1 to 8 are those of QuaDRiGa, so its 8 section references can be
-  passed unchanged
+- Writes scenario parameters, path-loss parameters and short names to a
+  [scenario conf file](formats/conf.md), in the layout of the conf
+  files of QuaDRiGa; every written file passes [conf_file_read](#conf_file_read) with `validate = true`, without
+  ignored keys and with the same values bit for bit
+- The header has the scenario name, `ref`, the validity range and the short names. Up to 10 sections
+  follow, each with an optional line `% See: ref; ref_sec` and, for the LSPs and the path-loss
+  model, the formulas as comments; the `plpar` fields are written in struct order. Sections by entry
+  of `ref_sec`: 1 large-scale distributions, 2 large-scale decorrelation distances, 3
+  inter-parameter correlations, 4 model parameters, 5 small-scale decorrelation distance, 6 ground
+  reflection, 7 absolute TOA, 8 path-loss model, 9 EoD offset, 10 optional modelling components; 1
+  to 8 are those of QuaDRiGa, so its 8 section references can be passed unchanged
 - Numbers are written independent of the locale; `Inf`, `-Inf` and `-0` are kept
 - `write_defaults = false`: only fields whose value differs from the default (bit for bit); a
   section without a written field is left out
@@ -3877,9 +3859,9 @@ Validate scenario parameters and complete them with default values
 
 Also in: [C++](quadriga_lib_api_cpp.md#scenpar_validate) · [Python](quadriga_lib_api_python.md#scenpar_validate)
 
-- Checks scenario parameters, e.g. ones built in code, and adds every missing field with its default value, so that
-  `scenpar_out` has all 171 fields: the 138 numeric fields of QuaDRiGa and 33 fields for TR 38.901 v19.5.0, which have
-  no effect at their default of 0. An empty input (`[]` or a struct without fields) gives the complete default set
+- Checks scenario parameters, e.g. ones built in code, and adds every missing field with its default value, so
+  that `scenpar_out` has all 171 [scenario keys](formats/conf.md#conf-keys) as fields. An empty
+  input (`[]` or a struct without fields) gives the complete default set
 - A name that is not one of the fields is an error, also with `validate = false`
 - Value checks with `validate = true`; `NaN` is an error for every field:
   - Integer from 1 to 1000: `NumClusters`, `NumSubPaths`
@@ -3897,7 +3879,6 @@ Also in: [C++](quadriga_lib_api_cpp.md#scenpar_validate) · [Python](quadriga_li
   - `NumClusters_min` must not exceed `NumClusters`
   - `NF_alpha` and `NF_beta` must be both 0 or both > 0
   - `DS_VS_a` and `DS_VS_b` must not both be 0 if `DS_VS` is > 0
-- `LOS_scatter_radius`, `NF_*` and `SNS_*` are checked but not used by any function of this version
 
 ### Usage:
 ```matlab

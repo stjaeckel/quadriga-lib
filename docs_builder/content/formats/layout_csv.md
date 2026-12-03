@@ -86,7 +86,7 @@ What an empty cell means depends on the class of the column:
 | `floor` | Held | | Floor number from 1; -1 (default): derived from `z` |
 | `d2d_in` | Held | m | Indoor 2D distance, >= 0; NaN (default): drawn |
 | `d_clutter`, `r_clutter`, `h_clutter` | Fixed, Tx file | m, 1, m | Clutter size, density and height of the InF scenarios; default: that of the model |
-| `scenpar.<key>` | Fixed, Tx file | as the key | Overrides one scenario parameter for the links of the site, e.g. `scenpar.DS_VS` |
+| `scenpar.<key>` | Fixed, Tx file | as the key | Overrides one scenario parameter for the links of the site, e.g. `scenpar.DS_VS`; the keys are listed in [Scenario conf files](formats.html#conf-keys) |
 | `seed` | Fixed, Tx file | | Seed of the site, >= -1; -1 (default): derived from the layout seed and the site name |
 | `layout_seed` | Fixed, Tx file | | Seed of the layout, >= -1; all cells equal |
 | `wrap` | Fixed, Tx file | m | Lattice vectors of the wrap-around (the site cluster is repeated by them, and each link uses the copy of its site nearest to the first position of the terminal, kept for the whole track; see the class `layout`), one per matrix row: `"ax,ay"` or `"ax,ay;bx,by"`; all cells equal |

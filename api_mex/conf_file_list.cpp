@@ -15,9 +15,10 @@ SECTION!*/
 # CONF_FILE_LIST
 List the scenarios defined by the conf files in a set of directories
 
-- Lists the regular files and symbolic links to regular files named `<scenario>.conf`
-  (case-sensitive, non-empty scenario name) in each directory, not recursive: the directories in the
-  given order, the files of one directory in byte-wise sorted order of their names
+- Lists the [scenario conf files](formats.html#conf) in each directory:
+  the regular files and symbolic links to regular files named `<scenario>.conf` (case-sensitive,
+  non-empty scenario name), not recursive: the directories in the given order, the files of one
+  directory in byte-wise sorted order of their names
 - A file name found in an earlier directory is skipped, so a local folder can override the files of
   a shared one
 - With `include_shipped = true` the folder of the conf files that come with the library is searched

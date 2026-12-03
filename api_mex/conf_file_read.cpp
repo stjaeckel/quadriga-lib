@@ -20,17 +20,13 @@ the spatial consistency of clause 7.6.3, oxygen absorption (clause 7.6.1) and po
 7.6.16); [[gbsm_single_link_channel]] computes the coefficients of step 11 with the antennas.<br><br>
 
 **Scenario parameters.** A scenario is a struct of numeric fields (`scenpar`), a path-loss struct (`plpar`: the field
-`model` and the model parameters) and optional short names, read from a conf file by [[conf_file_read]]. 23 files for TR
-38.901 v19.5.0 come with the library, one per scenario and LOS and indoor state (e.g. `3GPP_38.901_v19_UMa_LOS`,
-`_NLOS`, `_LOS_O2I`, `_NLOS_O2I`; InH is `Indoor`, InF NLOS has one file per clutter type), in `data/config` of the
-source tree and in `share/quadriga-lib/config` of an installed package; [[conf_file_list]] lists them after the caller's
-folders, and [[conf_file_read]] reads one by its name. The MEX files find this folder next to their own folder
-`+quadriga_lib`, also after the installation was moved. Their comments give the meaning and unit of each key;
-[[conf_file_write]] with `write_defaults = true` writes the complete default set with these comments. Every function
-that takes `scenpar` accepts the struct of [[conf_file_read]] or [[scenpar_validate]] or any subset of its fields (`[]`
-= all defaults), completes a copy with the defaults of missing fields and validates it with [[scenpar_validate]], whose
-messages pass through, also for fields the function does not use. A field `SubpathMethod` (QuaDRiGa's structs) must be
-`'legacy'`.<br><br>
+`model` and the model parameters) and optional short names, read from a conf file by [[conf_file_read]];
+[Scenario conf files](formats.html#conf) describes the format, the shipped files and the keys. The MEX files find the
+folder of the shipped files next to their own folder `+quadriga_lib`, also after the installation was moved. Every
+function that takes `scenpar` accepts the struct of [[conf_file_read]] or [[scenpar_validate]] or any subset of its
+fields (`[]` = all defaults), completes a copy with the defaults of missing fields and validates it with
+[[scenpar_validate]], whose messages pass through, also for fields the function does not use. A field `SubpathMethod`
+(QuaDRiGa's structs) must be `'legacy'`.<br><br>
 
 **Workflow** for one drop of a set of links (terms: see Terms below):
 
@@ -167,27 +163,12 @@ SECTION_DESC!*/
 # CONF_FILE_READ
 Read and validate a QuaDRiGa scenario configuration file
 
-- A conf file has one `Key = value` assignment per line; `%` starts a comment; blank lines, LF or
-  CRLF line ends and a UTF-8 byte order mark at the start are accepted; keys are case-sensitive
-  names of `A-Z`, `a-z`, `0-9` and `_`
-- Three kinds of keys:
-  - the numeric scenario parameters (see [[scenpar_validate]]), one number each; keys that are not
-    in the file have their default value
-  - `PL_` keys: `PL_model` has one name, the others one or more numbers separated by white space
-  - `ShortName`: an alias of the scenario, one name; can occur several times with different values
-- Any other key is reported in `ignored_keys` and its value is not examined; this includes the
-  QuaDRiGa key `GR_epsilon` (the complex ground permittivity comes from [[lsp_generate]]). A key
-  stated more than once has its last value
-- The line `SubpathMethod = legacy` of QuaDRiGa's files is accepted and ignored; another value of
-  `SubpathMethod` is an error, also with `validate = false`
-- Numbers are decimal with an optional sign, decimal point and exponent (`-6.28`, `.5`, `6.2e-07`),
-  read independent of the locale; `Inf`, `+Inf` and `-Inf` in any case
+- Reads a [scenario conf file](formats.html#conf): the numeric scenario
+  keys, the path-loss parameters and the short names
 - An error is raised if the file cannot be opened or is a directory, or if `fn` is a name (see Inputs)
   that is not a shipped scenario
-- An error with file name and line number for a line that is not blank, not a comment and not a
-  well-formed assignment (no `=`, not one name before the `=`, a missing value, a word where a
-  number is required or the reverse, text after the value, `NaN`, a number beyond the range of a
-  double, a `PL_` key without a name, a `ShortName` value stated twice), and with `validate = true`
+- An error with file name and line number for a line that does not follow the
+  [conf file syntax](formats.html#conf-syntax), and with `validate = true`
   for a value that fails [[scenpar_validate]]
 - The outputs differ from C++: the path-loss model `pl_model` is the field `model` of `plpar`, the C++
   outputs `key_order` and `pl_order` set the order of the fields, and `lsp_xcorr_pd` is called `lsp_xcorr_chk`

@@ -18,6 +18,7 @@ Version 0.12.5. Every page of quadriga-lib.org has a Markdown version; the API r
 - [Layout CSV files](formats/layout_csv.md): Two CSV files that hold a network layout: the Tx and Rx nodes with their tracks, scenarios and antennas
 - [HDF5 channel files](formats/hdf5_channel.md): HDF5 file of channels with antennas: a grid of storage places, one channel with coefficients, delays, path data and metadata in each
 - [QRT path files](formats/qrt.md): Binary file of propagation paths without antennas, from ray tracing or the GBSM: one block of paths per origin (Tx) for a list of CIR positions
+- [Scenario conf files](formats/conf.md): Text file of one GBSM scenario in one LOS and indoor state: scenario keys, path-loss model and short names
 
 ## API reference
 - [C++ API, complete](quadriga_lib_api_cpp.md)
