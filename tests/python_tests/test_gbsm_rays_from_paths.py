@@ -124,7 +124,7 @@ class test_case(unittest.TestCase):
         self.assertIn("Input 'lbs_pos' must have z = 0", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             gbsm.rays_from_paths(*self.args, tap=[-1, 0, 1])
-        self.assertIn("Entries in 'tap' must be integers from 0 to 4294967295.", str(ctx.exception))
+        self.assertIn("Input 'tap' must contain integers from 0 to 4294967295.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             gbsm.rays_from_paths(self.fc * 0, *self.args[1:])
         self.assertIn("Input 'center_freq' must be finite and > 0.", str(ctx.exception))
@@ -134,6 +134,14 @@ class test_case(unittest.TestCase):
             gbsm.rays_from_paths(*self.args[:7], None)
         with self.assertRaises(TypeError):
             gbsm.rays_from_paths(*self.args, foo=1)
+
+    def test_label_inputs(self):
+        # Labels are checked like integer inputs: bool, complex and string values raise ValueError
+        for bad in (np.array([False, True, True]), np.array([0, 1 + 0j, 2]), [0, True, 2], np.array(["0", "1", "2"])):
+            with self.subTest(tap=bad):
+                with self.assertRaises(ValueError) as ctx:
+                    gbsm.rays_from_paths(*self.args, tap=bad)
+                self.assertIn("Input 'tap' must contain integers from 0 to 4294967295.", str(ctx.exception))
 
 
 if __name__ == "__main__":

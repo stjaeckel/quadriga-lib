@@ -255,7 +255,7 @@ The MATLAB / Octave functions take and return complex data as one complex array 
 
 The Python and MATLAB / Octave functions reject unknown keys or fields in the dicts and structs of arrayants and channels, as they did for rays and layouts, so misspelled and outdated names (e.g. `port_weights_re`) are no longer ignored. To keep own entries, set `strict` to `False` / `false` in the dict or struct, or pass `strict=False` to the Python function.
 
-The Python index inputs reject bool values, fractional `Decimal` and `Fraction` values, fractions in object arrays, and complex, string, date and time values with a `ValueError`; before, `np.array([True, False])` was read as the indices 1, 0 and `np.array([1.9], dtype=object)` as the index 1.
+The Python index, count and label inputs reject bool values, fractional `Decimal` and `Fraction` values, fractions in object arrays, and complex, string, date and time values with a `ValueError`; before, `np.array([True, False])` was read as the indices 1, 0 and `np.array([1.9], dtype=object)` as the index 1.
 
 ## Repository layout
 

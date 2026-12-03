@@ -131,7 +131,7 @@ class test_case(unittest.TestCase):
         self.assertIn("Entry 'method' of 'rays' must be a str.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             gbsm.ssf_scatterers(dict(r, tap=-np.ones(self.n_ray)))
-        self.assertIn("Entries in 'rays.tap' must be integers from 0 to 4294967295.", str(ctx.exception))
+        self.assertIn("Input 'rays.tap' must contain integers from 0 to 4294967295.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             gbsm.ssf_scatterers(dict(r, delay=np.full(self.n_ray, np.nan)))
         self.assertIn("Input 'rays.delay' must be finite.", str(ctx.exception))

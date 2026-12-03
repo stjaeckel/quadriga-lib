@@ -747,21 +747,11 @@ static const char *const qd_python_gbsm_rays_keys[] = {
 static constexpr size_t qd_python_gbsm_rays_n_required = 13; // "method" to "tap"
 
 // Labels, codes or counts (non-negative integers, no index shift) -> u32_vec; None gives an empty vector
-// - A uint32 ndarray is aliased (read-only rules of qd_python_numpy2arma_Col); anything else is read as float (exact
-//   below 2^53) and every entry must be an integer from 0 to 2^32 - 1, else std::invalid_argument naming 'name'
+// - A uint32 ndarray is aliased (read-only rules of qd_python_numpy2arma_Col); other inputs are checked like integer
+//   inputs (qd_python_integers_convert), with std::invalid_argument naming 'name'
 static inline arma::u32_vec qd_python_u32_entries(const py::handle &obj, const std::string &name)
 {
-    if (py::isinstance<py::array_t<unsigned>>(obj))
-        return qd_python_numpy2arma_Col<unsigned>(obj, true);
-    const arma::vec in = qd_python_numpy2arma_Col<double>(obj, true);
-    arma::u32_vec out(in.n_elem);
-    for (arma::uword i = 0; i < in.n_elem; ++i)
-    {
-        if (!(in[i] >= 0.0 && in[i] < 4294967296.0 && in[i] == std::floor(in[i])))
-            throw std::invalid_argument("Entries in '" + name + "' must be integers from 0 to 4294967295.");
-        out[i] = (unsigned)in[i];
-    }
-    return out;
+    return qd_python_numpy2arma_Col<unsigned>(obj, true, false, name);
 }
 
 // Dict -> gbsm_rays, aliasing the numpy memory where dtype and layout allow (read-only)
