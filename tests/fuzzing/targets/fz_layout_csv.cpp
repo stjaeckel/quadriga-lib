@@ -5,8 +5,8 @@
 // Layout CSV files: layout_csv_read with the fuzz input as the Tx file, as the Rx file and as both, alone and together
 // with a valid file of the other side (so that the pairing, the shared antenna list and the band rules of two files are
 // reached), without and with a given frequency list. A layout that reads must be valid; it is written (compact and with
-// every cell) and read again, and the members that the files hold must come back within the digits of the files (see
-// the comparison for what it does not cover).
+// every cell) and read again, and the members that the files hold must come back within the digits of the files, the
+// antenna cells as the writer rewrites them.
 // The antennas are not evaluated: arbitrary panel sizes would make single runs slow or exhaust the memory. Every node of a
 // layout that reads is also sampled with sample_track, with a fixed list of times and without times (offsets, sizes and the
 // row times of tracks of any shape), and UTs are dropped into the cells of its Tx side with drop_terminals (sites, sectors,
@@ -15,6 +15,7 @@
 #include "fuzz_target.hpp"
 #include "quadriga_layout.hpp"
 #include "../../catch2_tests/qd_test_layout.hpp" // qd_layout_diff: the members that the files hold
+#include "qd_helpers_layout.hpp"                  // the column table and the antenna lines
 
 #include <cstdlib>
 #include <string>
@@ -38,6 +39,9 @@ void fuzz_seeds(const fz::seeds &s)
     s.text("qdant.csv", "name,x,y,z,antenna,qdant_file,qdant_id\nBS,0,0,25,qdant,../ants.qdant,2\nBS2,1,0,25,qdant,ants.qdant,\n");
     s.text("time.csv", "name,x,y,z,time,indoor,d2d_in,floor,relative,scenpar.DS_VS\nA,0,0,0,0,1,12,2,1,0.2\nA,1,0,0,2.5,0,NaN,1,,\nB,5,5,5,,,,,,\n");
     s.text("small.csv", "name,x,y,z,speed,d2d_in,d_clutter,scenpar.DS_VS\nA,0,0,0,0.1000000049,1.23456789e-6,1.23456789e-6,0.2000000049\nA,1,0,0,0.1000000149\nB,1,0,0,,,,1.23456789e-7\nC,2,0,0,,,,Inf\n");
+    s.text("antenna_digits.csv", "name,x,y,z,antenna,element\nB,0,0,25,3gpp,\"65.00000000001,65,30,30,8\"\n");
+    s.text("antenna_cells.csv", "name,x,y,z,antenna,element,steer\nB,0,0,25,3gpp,\"65.0,65,30,30,8.00000000001\",\"6,0;1.00000000001,2\"\n");
+    s.text("antenna_merge.csv", "name,x,y,z,antenna,spacing\nB,0,0,25,3gpp,\"0.5,0.5,2,2.5\"\nC,9,0,25,3gpp,\"0.50000000001,0.5,2,2.5\"\n");
     s.text("misc.csv", "\xEF\xBB\xBFname,sector,x,y,z,foo\r\n# c\r\n\"A, \"\"1\"\"\",0,1,2,3,x\r\n\"A, \"\"1\"\"\",1,,,,\r\nB,0,1,1,1\r\n");
 }
 
@@ -87,6 +91,65 @@ static void drop_all(const quadriga_lib::layout &L)
     }
 }
 
+// An antenna line as the writer rewrites it: in the cells of number, list and matrix columns, each number that changes
+// when written with 9 significant digits is written with 9; text, integer and flag cells stay exact. This mirrors
+// set_antenna_cells and qd_fmt9_text in src/layout_csv.cpp; it is a copy because these are internal to that file, and so
+// that a fault in the writer's rewrite does not also change the expected text
+static std::string fmt9_line(const std::string &line, const std::vector<std::string> &cols)
+{
+    using namespace qd_layout;
+    antenna_cells a = parse_antenna_line(line, cols);
+    for (int k = 0; k < n_antenna_col; ++k)
+    {
+        const col_kind kind = column_of(c_center_freq + k).kind;
+        if (kind != col_kind::number && kind != col_kind::list && kind != col_kind::matrix)
+            continue;
+        const std::string cell = a[(size_t)k];
+        std::string &out = a[(size_t)k];
+        out.clear();
+        for (size_t pos = 0;;)
+        {
+            const size_t end = std::min(cell.find_first_of(",;", pos), cell.size());
+            const std::string t = cell.substr(pos, end - pos);
+            double v = 0.0, w = 0.0;
+            const std::string f = qd_csv::parse_number(t, v) == qd_csv::number_status::ok ? format_value(v, 9) : t;
+            out += f != t && qd_csv::parse_number(f, w) == qd_csv::number_status::ok && w != v ? f : t;
+            if (end == cell.size())
+                break;
+            out += cell[end];
+            pos = end + 1;
+        }
+    }
+    return join_antenna_line(a, cols);
+}
+
+// The antennas of the read-back M against the layout L that was written: each node's antenna through its description,
+// the lines of L after the rewrite of the writer (descriptions that the rewrite makes equal are one entry of M)
+static bool same_antennas(const quadriga_lib::layout &L, const quadriga_lib::layout &M)
+{
+    if (L.antenna_cols != M.antenna_cols)
+        return false;
+    for (bool tx : {true, false})
+    {
+        const arma::u32_vec &a = tx ? L.tx.i_antenna : L.rx.i_antenna, &b = tx ? M.tx.i_antenna : M.rx.i_antenna;
+        if (a.n_elem != b.n_elem)
+            return false;
+        for (arma::uword i = 0; i < a.n_elem; ++i)
+        {
+            if ((a[i] == 0) != (b[i] == 0))
+                return false;
+            if (a[i] == 0)
+                continue;
+            std::vector<std::string> lines = L.antenna_args.at(a[i] - 1);
+            for (std::string &line : lines)
+                line = line.empty() ? line : fmt9_line(line, L.antenna_cols);
+            if (lines != M.antenna_args.at(b[i] - 1))
+                return false;
+        }
+    }
+    return true;
+}
+
 static void check(const std::string &fn_tx, const std::string &fn_rx, const arma::vec &freq)
 {
     quadriga_lib::layout L;
@@ -127,10 +190,10 @@ static void check(const std::string &fn_tx, const std::string &fn_rx, const arma
         // section Writing): values and angles within a relative 5e-9 (9 significant digits, also below 1), here with a
         // margin of 1e-6 of it for reading the number and converting degree to radian (a few 1e-16); positions and wrap
         // vectors to 1 um and times to 1 ns: the rounding of 0.5 um (0.5 ns) plus up to half the resolution of the double
-        // that is read back, at most one step. The other members are compared exactly. Not covered: antenna cells are
-        // compared exactly, although the writer keeps 9 digits of their numbers (and descriptions that agree within 9
-        // digits become one antenna, which changes i_antenna)
-        if (!qd_layout_diff(L, M, 5.0e-9 * (1.0 + 1.0e-6), 1.0e-6, 1.0e-9, true).empty())
+        // that is read back, at most one step. The antennas are compared by same_antennas, the other members exactly
+        quadriga_lib::layout X = L;
+        X.antenna_args = M.antenna_args, X.tx.i_antenna = M.tx.i_antenna, X.rx.i_antenna = M.rx.i_antenna;
+        if (!same_antennas(L, M) || !qd_layout_diff(X, M, 5.0e-9 * (1.0 + 1.0e-6), 1.0e-6, 1.0e-9, true).empty())
             std::abort();
     }
 }
