@@ -6262,6 +6262,12 @@ Also in: [C++](quadriga_lib_api_cpp.md#ray_mesh_interact) · Not in: Python
   `compact = false` (default) all rays are kept and no-hit rays pass through unchanged
 - Output direction encoding (spherical/Cartesian) matches input `tridir` format
 - Overlapping mesh geometry must be avoided (materials are transparent to radio waves)
+- Thin sheets: a material with `thk > 0` makes its faces sheets, a face standing for a layer of that thickness. A
+  crossing is one event with the internal multiple-reflection series summed in closed form. Two co-located sheets of
+  different materials are a stack, traversed in the order their normals give (the layer hit on its front side first);
+  two coincident sheets of one material are one sheet (a double-sided export). At most two co-located faces form a
+  stack; a third layer is a separate event. A closed body of a sheet material is a hollow box. `thk = 0`, or no `thk`
+  column, gives the traced solid.
 - Types 3–5 (scalar) use a single TE-only coefficient, suitable for acoustic simulation with
   impedance-mapped material parameters (ε derived from Z); total internal reflection is handled as
   in the EM path
@@ -6296,19 +6302,21 @@ Also in: [C++](quadriga_lib_api_cpp.md#ray_mesh_interact) · Not in: Python
   transparent pass-through; logical; default: false
 
 ### Outputs:
-- **`origN`** — New origins after interaction (offset 0.001 m along travel direction); `[n_rayN, 3]`
-- **`destN`** — New destinations accounting for direction change; `[n_rayN, 3]`
+- **`origN`** — New origins, nudged off the face along the travel direction by 8 float ULP of the hit point's
+  coordinate magnitude (past the SBS of a co-located pair, except for reflection); `[n_rayN, 3]`
+- **`destN`** — New destinations along the outgoing direction; `[n_rayN, 3]`
 - **`fbsN`**, **`sbsN`** — First/second interaction points in GCS; `[n_rayN, 3]`
-- **`gainN`** — Interaction gain (linear scale); averaged over TE/TM polarizations for types 0–2,
-  single TE coefficient for types 3–5; `[n_rayN, 1]`
+- **`gainN`** — Linear power gain of the interaction, derived from `polmatN`; `[n_rayN, 1]`
 - **`polmatN`** — For types 0–2: polarization transfer matrix, interleaved complex, column-major
   `[ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH]`, labels `<out><in>` (= `<rx><tx>`); includes interaction gain, TE/TM coefficients,
-  incidence plane orientation; excludes in-medium attenuation and FSPL; `[8, n_rayN]`. For types
-  3–5 (scalar): `[Re Im]` where Re+jIm is the scalar pressure coefficient; `[2, n_rayN]`
+  incidence plane orientation; excludes the loss inside a traced solid and FSPL; `[8, n_rayN]`. For types
+  3–5 (scalar): `[Re Im]` where Re+jIm is the scalar pressure coefficient; `[2, n_rayN]`. A transmitted coefficient
+  includes the entered material's interface gain; a sheet's composite includes the loss and the mass term of its layer.
 - **`trivecN`**, **`tridirN`** — Updated beam geometry/direction (format matches input); empty if
   `trivec`/`tridir` not provided
-- **`fbs_angleN`** — Incidence angle at FBS; `[n_rayN, 1]`
-- **`thicknessN`** — Material thickness (FBS-to-SBS distance); `[n_rayN, 1]`
+- **`fbs_angleN`** — Incidence angle at FBS in rad, the angle to the face (≥ 0 for a front-side hit); `[n_rayN, 1]`
+- **`thicknessN`** — Geometric FBS-to-SBS distance; `[n_rayN, 1]`. Unrelated to the material `thk` column:
+  this is what the mesh measured, `thk` is what the material table authored.
 - **`edge_lengthN`** — Max edge length of ray tube triangle at new origin (Inf if partial hit);
   requires the `trivec` and `tridir` inputs, returns all zeros without them; `[n_rayN, 1]`
 - **`normal_vecN`** — FBS and SBS normal vectors `[Nx_F Ny_F Nz_F Nx_S Ny_S Nz_S]`; `[n_rayN, 6]`
@@ -6316,26 +6324,43 @@ Also in: [C++](quadriga_lib_api_cpp.md#ray_mesh_interact) · Not in: Python
    |  Bit | Meaning                                                                 |
    | :--: | ----------------------------------------------------------------------- |
    |   0  | OK flag (0 = no valid interaction / undefined)                          |
-   |   1  | Front-side flag (1 = front: o→i or M2 hit first; 0 = back: i→o or M1)   |
+   |   1  | Front-side flag — meaning depends on bits 2 and 6, see below            |
    |   2  | Co-located FBS/SBS flag (1 = single point, required for media-to-media) |
    |   3  | Same-direction flag (FBS and SBS normals point the same way)            |
    |   4  | Corner-hit flag (FBS/SBS faces not parallel)                            |
    |   5  | Total-reflection flag (also set when a transmission factor forced it)   |
+   |   6  | Thin-sheet flag (at least one of FBS/SBS is a `thk > 0` material)       |
+
+   Bit 1 by context:
+   | Context                                     | Bit 1 = 1 means                               |
+   | ------------------------------------------- | --------------------------------------------- |
+   | Solid (bit 6 = 0)                           | Front-side hit on FBS (o→i, or M2 hit first)  |
+   | Isolated sheet (bit 6 = 1, bit 2 = 0)       | Front-side hit on FBS; informational only     |
+   | Sheet glued to a solid (exactly one sheet)  | Front-side hit on the **solid** face          |
+   | Two co-located sheets                       | FBS traversed first (0 = SBS traversed first) |
 
    Reachable composite values (add 32 for the total-reflection variant):
-   | Code  |  TIR  | Description                                         |
-   | :---: | :---: | --------------------------------------------------- |
-   |   0   |   —   | No hit                                              |
-   |   1   |  33   | Single hit, inside→outside (exit)                   |
-   |   3   |  35   | Single hit, outside→inside (entry)                  |
-   |   5   |  37   | Media-to-media, M1 (current, back) hit first        |
-   |   7   |  39   | Media-to-media, M2 (next, front) hit first          |
-   |  13   |  45   | Overlapping faces, inside-inside→outside            |
-   |  15   |  47   | Overlapping faces, outside→inside-inside            |
-   |  21   |  53   | Corner hit, inside→outside→inside                   |
-   |  23   |  55   | Corner hit, outside→inside→outside                  |
-   |  29   |  61   | Corner hit, inside-inside→outside                   |
-   |  31   |  63   | Corner hit, outside→inside-inside                   |
+   | Code  |  TIR  | Description                                                                        |
+   | :---: | :---: | ---------------------------------------------------------------------------------- |
+   |   0   |   —   | No hit                                                                             |
+   |   1   |  33   | Single hit, inside→outside (exit)                                                  |
+   |   3   |  35   | Single hit, outside→inside (entry)                                                 |
+   |   5   |  37   | Media-to-media, M1 (current, back) hit first                                       |
+   |   7   |  39   | Media-to-media, M2 (next, front) hit first                                         |
+   |  13   |  45   | Overlapping faces, inside-inside→outside                                           |
+   |  15   |  47   | Overlapping faces, outside→inside-inside                                           |
+   |  21   |  53   | Corner hit, inside→outside→inside                                                  |
+   |  23   |  55   | Corner hit, outside→inside→outside                                                 |
+   |  29   |  61   | Corner hit, inside-inside→outside                                                  |
+   |  31   |  63   | Corner hit, outside→inside-inside                                                  |
+   |  65   |   —   | Isolated sheet, back-side hit; or a sheet at a corner with SBS dropped             |
+   |  67   |   —   | Isolated sheet, front-side hit; or a sheet at a corner with SBS dropped            |
+   |  69   |  101  | Glued exit (solid→sheet→air); or a stack with SBS first; or a collapsed duplicate  |
+   |  71   |  103  | Glued entry (air→sheet→solid); or a stack with FBS first; or a collapsed duplicate |
+   |  79   |   —   | Two-sheet stack with an ill-posed order (geometric FBS→SBS fallback was used)      |
+
+   Codes 69 and 71 each stand for three cases, told apart by the materials of the two faces. Total reflection occurs
+   with bit 6 only for a glued pair. Bit 7 is unused.
 - **`path_dirN`** — Refraction-correct continuation direction: mirror for types 0/3, Snell direction
   for types 1/2/4/5; for undeviated transmission (types 1/4) this is the refracted direction, which
   differs from the geometric continuation used for `origN`/`destN`; `[n_rayN, 3]`
