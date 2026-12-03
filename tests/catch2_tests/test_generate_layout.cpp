@@ -786,10 +786,10 @@ TEST_CASE("generate_layout - seeds and determinism")
     const auto I = gen("38.901_InF_SH", 1);
     quadriga_lib::layout_csv_write(F.path("tx.csv"), F.path("rx.csv"), A);
     const auto A2 = quadriga_lib::layout_csv_read(F.path("tx.csv"), F.path("rx.csv"), {}, false);
-    CHECK(qd_layout_diff(A, A2, 1.0e-8, 0.5e-6, 0.5e-9) == ""); // 9 significant digits, positions 1 um
+    CHECK(qd_layout_diff(A, A2, 1.0e-8, 0.5e-6, 0.5e-9, true) == ""); // 9 significant digits, positions 1 um
     quadriga_lib::layout_csv_write(F.path("tx.csv"), F.path("rx.csv"), I);
     const auto I2 = quadriga_lib::layout_csv_read(F.path("tx.csv"), F.path("rx.csv"), {}, false);
-    CHECK(qd_layout_diff(I, I2, 1.0e-8, 0.5e-6, 0.5e-9) == "");
+    CHECK(qd_layout_diff(I, I2, 1.0e-8, 0.5e-6, 0.5e-9, true) == "");
 }
 
 TEST_CASE("generate_layout - center_freq is stored")

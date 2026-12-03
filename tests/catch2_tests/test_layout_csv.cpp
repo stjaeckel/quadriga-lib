@@ -610,7 +610,7 @@ TEST_CASE("layout_csv_write - compact files of computed tracks are stable")
     quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L);
     const std::string tx = dir.read("tx.csv"), rx = dir.read("rx.csv");
     const auto L2 = quadriga_lib::layout_csv_read(dir.path("tx.csv"), dir.path("rx.csv"), {}, false);
-    CHECK(qd_layout_diff(L, L2, 1.0e-8, 0.5e-6, 0.5e-9) == "");
+    CHECK(qd_layout_diff(L, L2, 1.0e-8, 0.5e-6, 0.5e-9, true) == "");
     quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L2);
     CHECK(dir.read("tx.csv") == tx);
     CHECK(dir.read("rx.csv") == rx);
@@ -778,15 +778,15 @@ TEST_CASE("layout_csv_read - read, write and read again")
 {
     qd_layout_files dir("roundtrip");
     const std::string tx = "name,sector,x,y,z,heading,tilt,center_freq,antenna,element,panel,spacing,pol,steer,seed,layout_seed,wrap,d_clutter,scenpar.DS_VS,scenario,note\n"
-                           "BS1,0,0,0,25,33.3,10,3.5e9,3gpp,\"65,65,30,30,8\",\"4,4,1,2\",\"0.5,0.5,2,2.5\",\"3,2\",\"6,0\",11,9,\"100,0;0,200\",5,0.25,UMa,hello\n"
+                           "BS1,0,0,0,25,33.3,10,3.5e9,3gpp,\"65,65,30,30,8\",\"4,4,1,2\",\"0.5,0.5,2,2.5\",\"3,2\",\"6,0\",11,9,\"100,0;0,200\",1.23456789e-6,0.2000000049,UMa,hello\n"
                            "BS1,0,,,,,,28e9,3gpp,,\"8,8,1,4\"\n"
                            "BS1,1,,,,153.3\n"
-                           "BS2,0,500,0,25,359.123456789012345,0,3.5e9,dipole,,,,,,,,,,,UMi\n"
+                           "BS2,0,500,0,25,359.123456789012345,0,3.5e9,dipole,,,,,,,,,,1.23456789e-7,UMi\n"
                            "BS2,,,,,,,28e9\n"
                            "BS3,0,1000,0,25,0.1234567890123,,,omni\n";
     const std::string rx = "name,x,y,z,heading,speed,direction_az,direction_el,time,indoor,floor,d2d_in,scenario,antenna,locations,pairing,relative\n"
-                           "UT1,10,20,1.5,45.5,0.833,120,-5,,,,,UMa,3gpp-ut,\"1,7,3\",\"BS1,BS2\",\n"
-                           "UT2,0,0,1.5,0,,,,0,1,2,12.5,UMa,,,BS3,1\n"
+                           "UT1,10,20,1.5,45.5,0.1000000049,120,-5,,,,,UMa,3gpp-ut,\"1,7,3\",\"BS1,BS2\",\n"
+                           "UT2,0,0,1.5,0,,,,0,1,2,1.23456789e-6,UMa,,,BS3,1\n"
                            "UT2,5,0,1.5,,,,,1,0,1,NaN,UMa_NLOS\n"
                            "UT2,5,5,1.5,90,,,,2.5\n"
                            "UT3,7,7,0,,2,10,,,,,,,omni,,,\n";
@@ -796,7 +796,7 @@ TEST_CASE("layout_csv_read - read, write and read again")
         REQUIRE(L.is_valid() == "");
         quadriga_lib::layout_csv_write(dir.path("tx_w.csv"), dir.path("rx_w.csv"), L, compact);
         const quadriga_lib::layout L2 = quadriga_lib::layout_csv_read(dir.path("tx_w.csv"), dir.path("rx_w.csv"), {}, false);
-        CHECK(qd_layout_diff(L, L2, 1.0e-8, 0.5e-6, 0.5e-9) == ""); // 9 significant digits, 1 um, 1 ns
+        CHECK(qd_layout_diff(L, L2, 1.0e-8, 0.5e-6, 0.5e-9, true) == ""); // 9 significant digits (also below 1), 1 um, 1 ns
         // The second cycle gives the same text
         const std::string text_tx = dir.read("tx_w.csv"), text_rx = dir.read("rx_w.csv");
         quadriga_lib::layout_csv_write(dir.path("tx_w.csv"), dir.path("rx_w.csv"), L2, compact);
@@ -804,6 +804,9 @@ TEST_CASE("layout_csv_read - read, write and read again")
         CHECK(dir.read("rx_w.csv") == text_rx);
     }
     const quadriga_lib::layout L = read_text(dir, tx, rx);
+    quadriga_lib::layout M = L; // The bound of the round trip is relative also below 1: 0.1 against the speed 0.1000000049
+    M.rx.speed[0] = 0.1;
+    CHECK(qd_layout_diff(L, M, 1.0e-8, 0.5e-6, 0.5e-9, true) == "rx.speed");
     CHECK(L.seed == 9);
     CHECK(arma::approx_equal(L.center_freq, arma::vec{3.5e9, 28e9}, "absdiff", 0.0));
     CHECK(std::abs(L.tx.orientation(2, 0) - 33.3 * D) < 1e-14);

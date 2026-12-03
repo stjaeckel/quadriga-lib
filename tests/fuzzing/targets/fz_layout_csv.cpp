@@ -37,6 +37,7 @@ void fuzz_seeds(const fz::seeds &s)
     s.text("pairing.csv", "name,x,y,z,pairing,relative,seed\n\"a,b\",0,0,0,,,9007199254740993\nU,1,1,1,\"a,b\",1,\nV,0,0,0,,,\n");
     s.text("qdant.csv", "name,x,y,z,antenna,qdant_file,qdant_id\nBS,0,0,25,qdant,../ants.qdant,2\nBS2,1,0,25,qdant,ants.qdant,\n");
     s.text("time.csv", "name,x,y,z,time,indoor,d2d_in,floor,relative,scenpar.DS_VS\nA,0,0,0,0,1,12,2,1,0.2\nA,1,0,0,2.5,0,NaN,1,,\nB,5,5,5,,,,,,\n");
+    s.text("small.csv", "name,x,y,z,speed,d2d_in,d_clutter,scenpar.DS_VS\nA,0,0,0,0.1000000049,1.23456789e-6,1.23456789e-6,0.2000000049\nA,1,0,0,0.1000000149\nB,1,0,0,,,,1.23456789e-7\nC,2,0,0,,,,Inf\n");
     s.text("misc.csv", "\xEF\xBB\xBFname,sector,x,y,z,foo\r\n# c\r\n\"A, \"\"1\"\"\",0,1,2,3,x\r\n\"A, \"\"1\"\"\",1,,,,\r\nB,0,1,1,1\r\n");
 }
 
@@ -123,13 +124,13 @@ static void check(const std::string &fn_tx, const std::string &fn_rx, const arma
             std::abort(); // A written layout must read
         }
         // Everything the files hold must come back within the digits of the files (docs_builder/content/formats/layout_csv.md,
-        // section Writing): values and angles within a relative 5e-9 (9 significant digits), here with a margin of 1e-6 of
-        // it for reading the number and converting degree to radian (a few 1e-16); positions and wrap vectors to 1 um and
-        // times to 1 ns: the rounding of 0.5 um (0.5 ns) plus up to half the resolution of the double that is read back,
-        // at most one step. The other members are compared exactly. Not covered: qd_layout_diff compares values below 1
-        // absolutely (within 5e-9), and antenna cells exactly, although the writer keeps 9 digits of their numbers (and
-        // descriptions that agree within 9 digits become one antenna, which changes i_antenna)
-        if (!qd_layout_diff(L, M, 5.0e-9 * (1.0 + 1.0e-6), 1.0e-6, 1.0e-9).empty())
+        // section Writing): values and angles within a relative 5e-9 (9 significant digits, also below 1), here with a
+        // margin of 1e-6 of it for reading the number and converting degree to radian (a few 1e-16); positions and wrap
+        // vectors to 1 um and times to 1 ns: the rounding of 0.5 um (0.5 ns) plus up to half the resolution of the double
+        // that is read back, at most one step. The other members are compared exactly. Not covered: antenna cells are
+        // compared exactly, although the writer keeps 9 digits of their numbers (and descriptions that agree within 9
+        // digits become one antenna, which changes i_antenna)
+        if (!qd_layout_diff(L, M, 5.0e-9 * (1.0 + 1.0e-6), 1.0e-6, 1.0e-9, true).empty())
             std::abort();
     }
 }

@@ -8,8 +8,8 @@
 //                    it, 'write' writes a text file and returns its path
 // qd_layout_throws:  message of the std::exception that a call throws, "" if it does not throw
 // qd_layout_diff:    first difference between two layouts (empty string if equal); numbers within 'tol' relative to
-//                    their magnitude, absolute below 1, positions and wrap vectors within 'tol_pos' and times within
-//                    'tol_time' (after a round trip through a file: 1e-8, 0.5e-6 m and 0.5e-9 s)
+//                    their magnitude, absolute below 1 unless 'relative', positions and wrap vectors within 'tol_pos'
+//                    and times within 'tol_time' (after a round trip through a file: 1e-8, 0.5e-6 m, 0.5e-9 s, relative)
 // qd_layout_build:   Tx: site "BS1" with sectors 0 and 1 (one position, orientations 0 and 120 deg), site "BS2" with
 //                    one row; Rx: terminal "UT1" with a three-row track, "UT2" a point drop with speed and direction
 // qd_layout_diff_array: first difference between two antenna arrays; numbers within 'tol' times the largest magnitude
@@ -42,6 +42,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <string>
 #include <any>
 #include <stdexcept>
@@ -88,14 +89,18 @@ static std::string qd_layout_throws(F f)
     return "";
 }
 
-static inline bool qd_layout_same_mat(const arma::mat &a, const arma::mat &b, double tol)
+// Equal within 'tol' times the larger magnitude, at least 1 (absolute below 1); 'relative': down to the smallest normal
+// double (the digits of a file); NaN equals NaN, an infinity only itself
+static inline bool qd_layout_same_mat(const arma::mat &a, const arma::mat &b, double tol, bool relative = false)
 {
+    const double least = relative ? std::numeric_limits<double>::min() : 1.0;
     if (a.n_elem == 0 && b.n_elem == 0) // Empty is empty, whatever its shape
         return true;
     if (a.n_rows != b.n_rows || a.n_cols != b.n_cols)
         return false;
     for (arma::uword i = 0; i < a.n_elem; ++i)
-        if (!(a[i] == b[i] || (std::isnan(a[i]) && std::isnan(b[i])) || std::abs(a[i] - b[i]) <= tol * std::max({1.0, std::abs(a[i]), std::abs(b[i])})))
+        if (!(a[i] == b[i] || (std::isnan(a[i]) && std::isnan(b[i])) ||
+              (std::isfinite(a[i]) && std::isfinite(b[i]) && std::abs(a[i] - b[i]) <= tol * std::max({least, std::abs(a[i]), std::abs(b[i])}))))
             return false;
     return true;
 }
@@ -139,7 +144,7 @@ static inline bool qd_layout_same_angle(const arma::mat &a, const arma::mat &b, 
 }
 
 static inline std::string qd_layout_diff_nodes(const quadriga_lib::layout_nodes &a, const quadriga_lib::layout_nodes &b, double tol = 0.0,
-                                               double tol_pos = 0.0, double tol_time = 0.0)
+                                               double tol_pos = 0.0, double tol_time = 0.0, bool relative = false)
 {
     if (a.name != b.name)
         return "name";
@@ -155,7 +160,7 @@ static inline std::string qd_layout_diff_nodes(const quadriga_lib::layout_nodes 
         return "orientation";
     if (!qd_layout_same_angle(a.direction, b.direction, tol))
         return "direction";
-    if (!qd_layout_same_mat(a.speed, b.speed, tol))
+    if (!qd_layout_same_mat(a.speed, b.speed, tol, relative))
         return "speed";
     if (!qd_layout_same_abs(a.time, b.time, tol_time))
         return "time";
@@ -165,16 +170,16 @@ static inline std::string qd_layout_diff_nodes(const quadriga_lib::layout_nodes 
         return "indoor";
     if (!qd_layout_same_int(a.floor, b.floor))
         return "floor";
-    if (!qd_layout_same_mat(a.d2d_in, b.d2d_in, tol))
+    if (!qd_layout_same_mat(a.d2d_in, b.d2d_in, tol, relative))
         return "d2d_in";
-    if (!qd_layout_same_mat(a.clutter, b.clutter, tol))
+    if (!qd_layout_same_mat(a.clutter, b.clutter, tol, relative))
         return "clutter";
     if (a.scenpar_override.size() != b.scenpar_override.size())
         return "scenpar_override";
     for (const auto &kv : a.scenpar_override)
     {
         const auto it = b.scenpar_override.find(kv.first);
-        if (it == b.scenpar_override.end() || !qd_layout_same_mat(kv.second, it->second, tol))
+        if (it == b.scenpar_override.end() || !qd_layout_same_mat(kv.second, it->second, tol, relative))
             return "scenpar_override";
     }
     if (!qd_layout_same_int(a.seed, b.seed))
@@ -190,17 +195,17 @@ static inline std::string qd_layout_diff_nodes(const quadriga_lib::layout_nodes 
 
 // First difference of the members that the CSV files hold ("" = equal); not compared: name and links
 static inline std::string qd_layout_diff(const quadriga_lib::layout &a, const quadriga_lib::layout &b, double tol = 0.0, double tol_pos = 0.0,
-                                         double tol_time = 0.0)
+                                         double tol_time = 0.0, bool relative = false)
 {
-    std::string s = qd_layout_diff_nodes(a.tx, b.tx, tol, tol_pos, tol_time);
+    std::string s = qd_layout_diff_nodes(a.tx, b.tx, tol, tol_pos, tol_time, relative);
     if (!s.empty())
         return "tx." + s;
-    s = qd_layout_diff_nodes(a.rx, b.rx, tol, tol_pos, tol_time);
+    s = qd_layout_diff_nodes(a.rx, b.rx, tol, tol_pos, tol_time, relative);
     if (!s.empty())
         return "rx." + s;
     if (a.seed != b.seed)
         return "seed";
-    if (!qd_layout_same_mat(a.center_freq, b.center_freq, tol))
+    if (!qd_layout_same_mat(a.center_freq, b.center_freq, tol, relative))
         return "center_freq";
     if (a.antenna_cols != b.antenna_cols)
         return "antenna_cols";
