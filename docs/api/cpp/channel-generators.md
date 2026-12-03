@@ -180,9 +180,10 @@ auto c4 = quadriga_lib::get_channels_tdl("TDL-C", 32, 2, 3.5e9, 1, 1, {300e-9}, 
   EOD are -70 degrees and the arrivals 20 degrees higher; without a ZSA request, or with `keep_los`, the LOS arrives at
   70 degrees. A given EOA mean is the final mean, without the shift (eq. 6.9-2 read literally would subtract
   α - 50 degrees from it too). TR 38.811 mirrors a ZOA beyond 180 degrees (360 degrees - ZOA); here the rays continue
-  over the pole as for TR 38.901, e.g. the arrivals of NTN-CDL-A cluster 2 from 73 degrees. DS, ASA, ZSA and K for a
-  band, scenario and elevation come from TR 38.811 clause 6.7.2; a moving satellite gives its Doppler shift through
-  `tx_velocity`, e.g. [v_sat · R / (R + h), 0, 0] for the value of TR 38.811 clause 6.9.2 (Notes of
+  over the pole as for TR 38.901; e.g. above about 73 degrees satellite elevation, the cluster-2 arrivals of NTN-CDL-A
+  pass the zenith (ZOA < 0), which the TR 38.811 rule does not cover. DS, ASA, ZSA and K for a band, scenario and
+  elevation come from TR 38.811 clause 6.7.2; a moving satellite gives its Doppler shift through `tx_velocity`, e.g.
+  [v_sat · R / (R + h), 0, 0] for the value of TR 38.811 clause 6.9.2 (Notes of
   [get_channels_tdl](#get_channels_tdl))
 - **Spatial correlation** `corr`: the exact mean of h · h^H / P over the random coupling and phases of the rays: for
   each pair of polarisations, the Kronecker product of the Tx and the Rx port covariances over the ray directions of
@@ -297,7 +298,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
 
 - **LOS**: a user has a LOS path below the breakpoint distance on the floor of the AP, and when `kf_dB` is given;
   the KF splits the power of the first tap between the LOS path and the first NLOS cluster; a path left with
-  practically no power (`kf_dB` beyond about ±140 dB, e.g. -Inf: the LOS path) is not returned
+  practically no power (`kf_dB` beyond about ±130 to ±140 dB, depending on the model, e.g. -Inf: the LOS path) is not
+  returned
 - **Paths**: one per tap of the model tables with non-zero power, plus the LOS path; each tap sums `n_subpath` sub-paths
   with Laplacian angular spreads. Below 10 ns `tap_spacing`, the taps are interpolated (TGac)
 - **Path loss** in dB at the distance $d$ = `dist`: $20 \lg(4\pi f_c / c) + 20 \lg d$ below the breakpoint distance
@@ -886,7 +888,8 @@ auto c4 = quadriga_lib::get_channels_tdl("NTN-TDL-A", 1, 2, 2e9, 1, 1, {50e-9}, 
   in Hz: `max_doppler` = 10, 70 or 200. TS 38.101-4 derived its profiles from TDL-A to TDL-D with delays rounded to 5 ns
   (2 ns for TDLA10 and TDLD10), merged taps and powers rounded to 0.1 dB, so TDLA30 has 12 taps, where `"TDL-A"` with
   `ds_kf` = 30 ns has 23 at other delays. TS 38.101-5 derived NTN-TDLA100 and NTN-TDLC5 from NTN-TDL-A and NTN-TDL-C in
-  the same way, with delays rounded to 5 ns; NTN-TDLC5 corresponds to NTN-TDL-C with K = 8.05 dB, not its default 10 dB.
+  the same way, with delays rounded to 5 ns; NTN-TDLC5 corresponds to NTN-TDL-C with K = 8.07 dB (TS 38.101-5
+  derived it at 8.05 dB), not its default 10 dB.
   The first tap of TDLD30, TDLD10 and NTN-TDLC5 (Ricean in the TS) is a LOS path and a fading path at delay 0; the TS
   give no LOS Doppler shift, so the 0.7 f_D of TR 38.901 is used. TS 38.101-4 and TS 38.101-5 take the LOS matrix from
   their static channel, in TS 38.101-4 [1 j; 1 −j] for 2 x 2 ports (Example); for more ports, reorder the TS matrix to
@@ -1107,9 +1110,9 @@ arma::cx_cube quadriga_lib::spatial_correlation(
 
 ### Example:
 ```cpp
-// Cross-polarised high correlation of TS 38.101-4, 8 BS ports (4 rows, 2 polarisations) and 2 UT ports
+// TDLA30-10 with the cross-polarised high correlation, 8 BS and 2 UT ports
 const arma::cx_cube R = quadriga_lib::spatial_correlation({4, 1, 2}, {1, 1, 2}, 0.9, 0.9, 0.3);
-auto chan = quadriga_lib::get_channels_tdl("TDL-A", 8, 2, 3.5e9, 1, 1, {30e-9}, {1.0, 1e-3}, 10.0, 0.0, R);
+auto chan = quadriga_lib::get_channels_tdl("TDLA30", 8, 2, 3.5e9, 1, 1, {}, {1.0, 1e-3}, 10.0, 0.0, R);
 // Uplink with the medium correlation of TS 38.104, 4 BS ports and 2 UT ports: the inputs describe the downlink
 const arma::cx_cube R_ul = quadriga_lib::spatial_correlation({4}, {2}, 0.9, 0.3);
 auto ul = quadriga_lib::get_channels_tdl("TDL-A", 4, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, R_ul, {}, {}, {}, {}, {}, 32, true);

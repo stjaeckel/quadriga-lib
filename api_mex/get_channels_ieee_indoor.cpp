@@ -78,7 +78,8 @@ chan = quadriga_lib.get_channels_ieee_indoor( ap_array, sta_array, channel_type,
 
 - **LOS**: a user has a LOS path below the breakpoint distance on the floor of the AP, and when `kf_dB` is given;
   the KF splits the power of the first tap between the LOS path and the first NLOS cluster; a path left with
-  practically no power (`kf_dB` beyond about ±140 dB, e.g. -Inf: the LOS path) is not returned
+  practically no power (`kf_dB` beyond about ±130 to ±140 dB, depending on the model, e.g. -Inf: the LOS path) is not
+  returned
 - **Paths**: one per tap of the model tables with non-zero power, plus the LOS path; each tap sums `n_subpath` sub-paths
   with Laplacian angular spreads. Below 10 ns `tap_spacing`, the taps are interpolated (TGac)
 - **Path loss** in dB at the distance $d$ = `dist`: $20 \lg(4\pi f_c / c) + 20 \lg d$ below the breakpoint distance

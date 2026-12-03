@@ -87,7 +87,8 @@ chan, corr = quadriga_lib.channel.cdl( ..., return_corr=True )
     orientations `(3, n_snap)` and `center_freq`
 - **`corr`** — With `return_corr`: the spatial correlation of each path between the arrays (Notes), complex
   `(n_pair, n_pair, n_path)`, `n_pair = n_rx · n_tx`: R(a, b) = E[h_a · conj(h_b)] over the path power, for the port
-  pairs a = `i_rx + n_rx · i_tx` (0-based) of the downlink, also with `uplink`; the input `corr` of [[channel.tdl]]
+  pairs a = `i_rx + n_rx · i_tx` (0-based, column-major: `coeff[0][:, :, n].reshape(-1, order="F")`) of the
+  downlink, also with `uplink`; the input `corr` of [[channel.tdl]]
 
 ## Example:
 ```
@@ -125,9 +126,10 @@ chan = qd.channel.tdl( "TDL-C", 32, 2, ds_kf=300e-9, time_grid=[1, 1e-3], max_do
   EOD are -70 degrees and the arrivals 20 degrees higher; without a ZSA request, or with `keep_los`, the LOS arrives at
   70 degrees. A given EOA mean is the final mean, without the shift (eq. 6.9-2 read literally would subtract
   α - 50 degrees from it too). TR 38.811 mirrors a ZOA beyond 180 degrees (360 degrees - ZOA); here the rays continue
-  over the pole as for TR 38.901, e.g. the arrivals of NTN-CDL-A cluster 2 from 73 degrees. DS, ASA, ZSA and K for a
-  band, scenario and elevation come from TR 38.811 clause 6.7.2; a moving satellite gives its Doppler shift through
-  `tx_velocity`, e.g. [v_sat · R / (R + h), 0, 0] for the value of TR 38.811 clause 6.9.2 (Notes of [[channel.tdl]])
+  over the pole as for TR 38.901; e.g. above about 73 degrees satellite elevation, the cluster-2 arrivals of NTN-CDL-A
+  pass the zenith (ZOA < 0), which the TR 38.811 rule does not cover. DS, ASA, ZSA and K for a band, scenario and
+  elevation come from TR 38.811 clause 6.7.2; a moving satellite gives its Doppler shift through `tx_velocity`, e.g.
+  [v_sat · R / (R + h), 0, 0] for the value of TR 38.811 clause 6.9.2 (Notes of [[channel.tdl]])
 - **Spatial correlation** `corr`: the exact mean of h · h^H / P over the random coupling and phases of the rays: for
   each pair of polarisations, the Kronecker product of the Tx and the Rx port covariances over the ray directions of
   the cluster, the cross-polar pairs weighted by 1 / XPR. The diagonal holds the array gains, so it is not 1 in
@@ -239,9 +241,10 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
   frequency offset; a negative value lowers the frequency; default: 0
 - **`corr`** — Spatial correlation of the fading part (Notes), `(n_pair, n_pair)` for all paths or
   `(n_pair, n_pair, n_path)` per path of the returned channel, `n_pair = n_rx · n_tx`, real or complex:
-  R(a, b) = E[h_a · conj(h_b)] of the port pairs a = `i_rx + n_rx · i_tx` (0-based); finite, Hermitian and positive
-  semidefinite, e.g. from [[channel.spatial_correlation]] or the output `corr` of [[channel.cdl]]; the slice of the LOS
-  path is not used and may be zero; default: None (independent)
+  R(a, b) = E[h_a · conj(h_b)] of the port pairs a = `i_rx + n_rx · i_tx` (0-based, column-major:
+  `coeff[0][:, :, n].reshape(-1, order="F")`); finite, Hermitian and positive semidefinite, e.g. from
+  [[channel.spatial_correlation]] or the output `corr` of [[channel.cdl]]; the slice of the LOS path is not used and
+  may be zero; default: None (independent)
 - **`los_matrix`** — LOS coefficients of the port pairs, `(n_rx, n_tx)`, real or complex, finite, models with a LOS
   path only; a magnitude other than 1 changes the K-factor of that pair; default: None (all ones, rank 1)
 - **`tx_beam_deg`** — Tx beam (spatial filter of eq. 7.7-3): full widths `[azimuth, elevation]` in degrees, > 0, one
@@ -312,8 +315,9 @@ chan = qd.channel.tdl( "NTN-TDL-A", 1, 2, center_freq=2e9, ds_kf=50e-9, time_gri
   in Hz: `max_doppler=10`, `70` or `200`. TS 38.101-4 derived its profiles from TDL-A to TDL-D with delays rounded to
   5 ns (2 ns for TDLA10 and TDLD10), merged taps and powers rounded to 0.1 dB, so TDLA30 has 12 taps, where `"TDL-A"`
   with `ds_kf=30e-9` has 23 at other delays. TS 38.101-5 derived NTN-TDLA100 and NTN-TDLC5 from NTN-TDL-A and NTN-TDL-C
-  in the same way, with delays rounded to 5 ns; NTN-TDLC5 corresponds to NTN-TDL-C with K = 8.05 dB, not its default
-  10 dB. The first tap of TDLD30, TDLD10 and NTN-TDLC5 (Ricean in the TS) is a LOS path and a fading path at delay 0;
+  in the same way, with delays rounded to 5 ns; NTN-TDLC5 corresponds to NTN-TDL-C with K = 8.07 dB (TS 38.101-5
+  derived it at 8.05 dB), not its default 10 dB.
+  The first tap of TDLD30, TDLD10 and NTN-TDLC5 (Ricean in the TS) is a LOS path and a fading path at delay 0;
   the TS give no LOS Doppler shift, so the 0.7 f_D of TR 38.901 is used. TS 38.101-4 and TS 38.101-5 take the LOS matrix
   from their static channel, in TS 38.101-4 [1 j; 1 −j] for 2 x 2 ports (Example); for more ports, reorder the TS matrix
   to the port order of `corr` (polarisation fastest, see [[channel.spatial_correlation]])
@@ -370,8 +374,9 @@ MIMO correlation matrix of TS 36.101 and TS 38.101-4 for the TDL models
   (TR 38.901 clause 7.7.5.2); the matrices of real arrays come from the output `corr` of [[channel.cdl]]
 - Ports of each end in the order of the [[generate_antenna]] panels: the polarisation varies fastest, then the row
   (`M_P`), then the column (`N_P`). A port pair has the 0-based index `i_ut + n_ut · i_bs`, the order of a downlink
-  `coeff` slice (`i_rx + n_rx · i_tx`). The TS number the antennas with the polarisation slowest and, in 2D arrays,
-  the column fastest, so their printed matrices list the pairs in another order
+  `coeff` slice (`i_rx + n_rx · i_tx`, column-major: `coeff[0][:, :, n].reshape(-1, order="F")`). The TS number
+  the antennas with the polarisation slowest and, in 2D arrays, the column fastest, so their printed matrices list the
+  pairs in another order
 - For the pairs of the BS port (p, m, n) and the UT port (q, k, l), and of (p', m', n') and (q', k', l'), with M, N, K
   and L rows and columns at the BS and the UT:
   $R = \alpha_V^{((m-m')/(M-1))^2} \alpha_H^{((n-n')/(N-1))^2} \beta_V^{((k-k')/(K-1))^2} \beta_H^{((l-l')/(L-1))^2} g$,
@@ -404,9 +409,9 @@ R = quadriga_lib.channel.spatial_correlation( bs_ports, ut_ports, *, alpha, beta
 ```
 import quadriga_lib as qd
 
-# Cross-polarised high correlation of TS 38.101-4, 8 BS ports (4 rows, 2 polarisations) and 2 UT ports
+# TDLA30-10 with the cross-polarised high correlation, 8 BS and 2 UT ports
 R = qd.channel.spatial_correlation( [4, 1, 2], [1, 1, 2], alpha=0.9, beta=0.9, gamma=0.3 )
-chan = qd.channel.tdl( "TDL-A", 8, 2, ds_kf=30e-9, time_grid=[1, 1e-3], max_doppler=10, corr=R )
+chan = qd.channel.tdl( "TDLA30", 8, 2, time_grid=[1, 1e-3], max_doppler=10, corr=R )
 
 # Uplink with the medium correlation of TS 38.104, 4 BS ports and 2 UT ports: the inputs describe the downlink
 R_ul = qd.channel.spatial_correlation( [4], [2], alpha=0.9, beta=0.3 )

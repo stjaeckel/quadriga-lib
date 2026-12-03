@@ -119,9 +119,10 @@ chan = quadriga_lib.get_channels_tdl( 'TDL-C', 32, 2, 3.5e9, 1, 1, 300e-9, [1, 1
   EOD are -70 degrees and the arrivals 20 degrees higher; without a ZSA request, or with `keep_los`, the LOS arrives at
   70 degrees. A given EOA mean is the final mean, without the shift (eq. 6.9-2 read literally would subtract
   α - 50 degrees from it too). TR 38.811 mirrors a ZOA beyond 180 degrees (360 degrees - ZOA); here the rays continue
-  over the pole as for TR 38.901, e.g. the arrivals of NTN-CDL-A cluster 2 from 73 degrees. DS, ASA, ZSA and K for a
-  band, scenario and elevation come from TR 38.811 clause 6.7.2; a moving satellite gives its Doppler shift through
-  `tx_velocity`, e.g. [v_sat · R / (R + h), 0, 0] for the value of TR 38.811 clause 6.9.2 (Notes of
+  over the pole as for TR 38.901; e.g. above about 73 degrees satellite elevation, the cluster-2 arrivals of NTN-CDL-A
+  pass the zenith (ZOA < 0), which the TR 38.811 rule does not cover. DS, ASA, ZSA and K for a band, scenario and
+  elevation come from TR 38.811 clause 6.7.2; a moving satellite gives its Doppler shift through `tx_velocity`, e.g.
+  [v_sat · R / (R + h), 0, 0] for the value of TR 38.811 clause 6.9.2 (Notes of
   [[get_channels_tdl]])
 - **Spatial correlation** `corr`: the exact mean of h · h^H / P over the random coupling and phases of the rays: for
   each pair of polarisations, the Kronecker product of the Tx and the Rx port covariances over the ray directions of

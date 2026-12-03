@@ -51,9 +51,9 @@ R = quadriga_lib.spatial_correlation( bs_ports, ut_ports, alpha, beta, gamma );
 
 ## Example:
 ```
-% Cross-polarised high correlation of TS 38.101-4, 8 BS ports (4 rows, 2 polarisations) and 2 UT ports
+% TDLA30-10 with the cross-polarised high correlation, 8 BS and 2 UT ports
 R = quadriga_lib.spatial_correlation( [4, 1, 2], [1, 1, 2], 0.9, 0.9, 0.3 );
-chan = quadriga_lib.get_channels_tdl( 'TDL-A', 8, 2, 3.5e9, 1, 1, 30e-9, [1, 1e-3], 10, 0, R );
+chan = quadriga_lib.get_channels_tdl( 'TDLA30', 8, 2, 3.5e9, 1, 1, [], [1, 1e-3], 10, 0, R );
 % Uplink with the medium correlation of TS 38.104, 4 BS ports and 2 UT ports: the inputs describe the downlink
 R_ul = quadriga_lib.spatial_correlation( 4, 2, 0.9, 0.3 );
 ul = quadriga_lib.get_channels_tdl( 'TDL-A', 4, 2, 3.5e9, 1, 1, [], [], 0, 0, R_ul, [], [], [], [], [], 32, true );
