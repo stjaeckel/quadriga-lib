@@ -27,7 +27,7 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
 ```
 
 ## Inputs:
-- **`layout`** — Layout struct with links from [[init_link_states]]; fields in [[layout_csv_read]]; Tx nodes required if
+- **`layout`** — Layout struct with links from [[init_link_states]]; fields in [[layout]]; Tx nodes required if
   there are terminals
 - **`rule`** — `'large_scale'` or `'rsrp'`; default: `'large_scale'`
 - **`rays`** — `'rsrp'`: rays of all links from [[generate_rays]], possibly edited; `{}` or `[]` = generated (Notes);

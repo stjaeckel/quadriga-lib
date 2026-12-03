@@ -73,7 +73,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [[generate_antenna]]; `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [[arrayant]]; `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; 3 elements; vector form: 3 elements (all snapshots) or
   `[3, n_snap]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,

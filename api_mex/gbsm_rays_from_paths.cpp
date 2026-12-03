@@ -14,7 +14,7 @@ SECTION!*/
 # GBSM_RAYS_FROM_PATHS
 Ray data of one link from path data (positions, gains, lengths, polarization), e.g. read with qrt_file_read
 
-- Returns the ray struct of [[ssf_rays]] (`fallback` empty) from path data in the names and order of [[qrt_file_read]],
+- Returns the ray struct ([[gbsm_rays]]) (`fallback` empty) from path data in the names and order of [[qrt_file_read]],
   read with `normalize_polmat = true` (`uplink = true` gives the reverse link; `normalize_polmat = false` leaves only
   the free-space gain in `power`)
 - `delay` = (path length - Tx-Rx distance) / c, `power` = path gain. Angles point from the Tx to the first of
@@ -46,7 +46,7 @@ rays = quadriga_lib.gbsm_rays_from_paths( center_freq, tx_pos, rx_pos, fbs_pos, 
   recomputed, i.e. in the mobility `drift` at moved ends; `[n_freq]`
 
 ## Output:
-- **`rays`** — Ray struct with `n_ray = n_path`, see [[ssf_rays]]; use with `link_gain_dB = 0` and without `kf_ratio`
+- **`rays`** — Ray struct with `n_ray = n_path`, see [[gbsm_rays]]; use with `link_gain_dB = 0` and without `kf_ratio`
 
 ## See also:
 - [[qrt_file_read]] (source of the path data)

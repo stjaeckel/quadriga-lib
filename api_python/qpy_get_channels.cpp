@@ -141,7 +141,7 @@ For complete channels of a network layout, see [[get_channels_layout]].<br><br>
 
 All functions of this section are in the submodule `quadriga_lib.channel`, without the prefix `get_channels_` of their
 C++ and MATLAB names: `get_channels_spherical` is called as `quadriga_lib.channel.spherical`. The arrays are arrayant
-dicts ([[generate_antenna]]); the coefficients are returned as complex arrays.<br><br>
+dicts ([[arrayant]]); the coefficients are returned as complex arrays.<br><br>
 
 **Terms** (full list in the [Glossary](cpp_api.html#glossary)):
 
@@ -183,7 +183,7 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, arrayant dict with 3D patterns, keys in [[generate_antenna]];
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, arrayant dict with 3D patterns, keys in [[arrayant]];
   `n_tx` and `n_rx` ports; a 4D (multi-frequency) dict raises `ValueError` (use [[channel.multifreq]])
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `(3,)`; vector form: `(3,)` or `(3, 1)` (all
   snapshots) or `(3, n_snap)`
@@ -361,7 +361,7 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, arrayant dict with 3D patterns, keys in [[generate_antenna]];
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, arrayant dict with 3D patterns, keys in [[arrayant]];
   `n_tx` and `n_rx` ports; a 4D (multi-frequency) dict raises `ValueError` (use [[channel.multifreq]])
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `(3,)`; vector form: `(3,)` or `(3, 1)` (all
   snapshots) or `(3, n_snap)`
@@ -546,7 +546,7 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency array, arrayant dict, keys in [[generate_antenna]]: 4D
+- **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency array, arrayant dict, keys in [[arrayant]]: 4D
   patterns with the frequency on the last axis and `center_freq` `(n,)`, or 3D patterns for one frequency; port
   weights 2D (all frequencies) or 3D `(n_elements, n_ports, n)`; frequencies in any order; `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `(3,)`
@@ -679,7 +679,7 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, arrayant dict, keys in [[generate_antenna]]; `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, arrayant dict, keys in [[arrayant]]; `n_tx` and `n_rx` ports
 - **`irs_array`** — IRS array with `n_irs` elements, arrayant dict, valid, with port weights `(n_irs, n_codebook)` that
   hold the reflection weights; its patterns serve both segments unless `irs_array_2` is given
 - **`tx_pos`**, **`rx_pos`**, **`irs_pos`** — Tx, Rx and IRS position in m, finite; `(3,)`
@@ -851,7 +851,7 @@ chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, cent
 ```
 
 ## Inputs:
-- **`ap_array`**, **`sta_array`** — AP and station array, arrayant dict, keys in [[generate_antenna]]; `n_ap` and
+- **`ap_array`**, **`sta_array`** — AP and station array, arrayant dict, keys in [[arrayant]]; `n_ap` and
   `n_sta` ports
 - **`channel_type`** — Model: `"A"`, `"B"`, `"C"`, `"D"`, `"E"` or `"F"`
 - **`center_freq`** — Carrier frequency in Hz, finite, above 100 MHz; default: 5.25e9
@@ -882,12 +882,12 @@ chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, cent
 - **`n_walls`** — Walls between AP and station per user (TGax), integers; one value or `(n_users,)`; default: `None`
   (0)
 - **`wall_loss_dB`** — Loss of one wall in dB, finite; TGax: 5 or 7; default: 5.0
-- **`stack`** — Snapshot layout of the channels as in [[hdf5_read_channel]]; default: `False`
+- **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ## Output:
-- **`chan`** — Channels, list of `n_users` dicts, keys in [[hdf5_read_channel]]: `name` (`"user_<i>"`), `center_freq`,
+- **`chan`** — Channels, list of `n_users` dicts, keys in [[channel]]: `name` (`"user_<i>"`), `center_freq`,
   `initial_position`, the positions and orientations (station positions `(3, n_snap)`), `coeff` and `delay`
   `(n_rx, n_tx, n_path)` per snapshot (downlink `(n_sta, n_ap, n_path)`) and `path_gain` `(n_path,)` per snapshot: the
   path powers without antennas, with path loss and shadow fading, whose mean over the snapshots is the power of the
@@ -1002,7 +1002,7 @@ chan, gain_dB, layout, index = quadriga_lib.channel.tr38901( bs_array, ut_array,
 ```
 
 ## Inputs:
-- **`bs_array`** — BS antenna array, arrayant dict, keys in [[generate_antenna]], or a list of them with one per frequency;
+- **`bs_array`** — BS antenna array, arrayant dict, keys in [[arrayant]], or a list of them with one per frequency;
   every sector uses it, turned to the sector heading
 - **`ut_array`** — UT antenna array, arrayant dict, or a list of them with one per frequency
 - **`scenario`** — `"UMa"`, `"UMi"`, `"RMa"`, `"SMa"`, `"InH_Open"`, `"InH_Mixed"`, `"InF_SL"`, `"InF_DL"`,
@@ -1048,12 +1048,12 @@ Simulation settings:
 - **`o2i_low`** — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   nan = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF; default: nan
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: None
-- **`stack`** — Snapshot layout of the channels as in [[hdf5_read_channel]]; default: `False`
+- **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`chan`** — Channels as channel dicts, keys in [[hdf5_read_channel]]; what taps and rays hold: [[gbsm.single_link_channel]]
+- **`chan`** — Channels as channel dicts, keys in [[channel]]; what taps and rays hold: [[gbsm.single_link_channel]]
   - `"serving"`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan[i_ut + i_freq * n_ut_total]`, 0-based
   - `"site"`, `"all"`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
     then those of the next UT, then the next frequency; `index` names the BS sector, UT and frequency of each channel
@@ -1063,7 +1063,7 @@ Simulation settings:
   - Coefficients and delays lists of `n_snap` arrays `(n_ut_port, n_bs_port, n_tap)` (one array with `stack`) (downlink; `uplink` swaps the first two)
 - **`gain_dB`** — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
   [[attach_terminals]]); `(n_ut_total, n_bs_node)`
-- **`layout`** — The simulated layout: BS and UT positions, link states, pairing; keys in [[layout.csv_read]]
+- **`layout`** — The simulated layout: BS and UT positions, link states, pairing; keys in [[layout]]
 - **`index`** — BS sector (node), UT and frequency of each channel, 0-based; int64; `(3, n_channel)`
 
 ## Example:
@@ -1112,7 +1112,7 @@ H = qd.channel.freq_response( chan[0]["coeff"], chan[0]["delay"], np.linspace(0,
   `links` = `"all"` multiplies it by the number of BS sectors; `"site"` by the sectors per site (3)
 
 ## See also:
-- [[hdf5_read_channel]] (the keys of the channels)
+- [[channel]] (the keys of the channels)
 - [[freq_response]] (frequency response of the channels at given subcarriers)
 - [[generate_layout]] (the scenario layouts and their inputs in full)
 - [[get_channels_layout]] (channels of any layout)

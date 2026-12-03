@@ -24,8 +24,8 @@ layout_out = quadriga_lib.set_antenna_array( layout_in, array, rx, i_node, cente
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout struct, fields in [[layout_csv_read]]; its antenna lists must fit its nodes and frequencies
-- **`array`** — Valid single-frequency array, 1x1 struct, fields as in [[generate_antenna]]
+- **`layout_in`** — Layout struct, fields in [[layout]]; its antenna lists must fit its nodes and frequencies
+- **`array`** — Valid single-frequency array, 1x1 struct, fields in [[arrayant]]
 - **`rx`** — `false`: set the antenna of Tx nodes (`layout_in.tx`); `true`: of Rx nodes (`layout_in.rx`); default:
   `false`
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by `rx`, 1-based; `[]` = all of them; default: `[]`

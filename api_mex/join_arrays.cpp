@@ -26,7 +26,7 @@ arrayant_out = quadriga_lib.join_arrays( arrayant_in1, arrayant_in2 );
 ```
 
 ## Inputs:
-- **`arrayant_in1`** — First array; arrayant struct ([[generate_antenna]]), or 1xN struct array for a multi-frequency
+- **`arrayant_in1`** — First array; arrayant struct ([[arrayant]]), or 1xN struct array for a multi-frequency
   array; its elements come first in the output
 - **`arrayant_in2`** — Second array with the same sampling grids; a struct array needs as many entries as the first and
   matching `center_freq` values at each index

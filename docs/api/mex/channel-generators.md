@@ -76,7 +76,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_cdl) · [Python](../pyt
 ```
 
 ### Inputs:
-- **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), struct, fields in [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna),
+- **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), struct, fields in [arrayant](antennas-transducers-and-patterns.md#arrayant),
   `n_tx` ports
 - **`rx_array`** — Rx antenna array, the UT (the arrival side), struct, `n_rx` ports
 - **`model`** — `'CDL-A'` to `'CDL-E'` of TR 38.901 (D and E have a LOS path), `'NTN-CDL-A'` to `'NTN-CDL-D'` of
@@ -114,7 +114,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_cdl) · [Python](../pyt
   the widths of the table, as in eq. 7.7-5; default: false
 
 ### Outputs:
-- **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel), named
+- **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [channel](channel-data-and-processing.md#channel), named
   `'CDL-A_0'`, `'CDL-A_1'`, …:
   - `coeff` and `delay` `[n_rx, n_tx, n_path, n_snap]` (uplink `[n_tx, n_rx, n_path, n_snap]`, with `n_tx` and
     `n_rx` still the ports of `tx_array` and `rx_array`); the TR has one delay per cluster, here the delay of a path
@@ -194,7 +194,7 @@ chan = quadriga_lib.get_channels_tdl( 'TDL-C', 32, 2, 3.5e9, 1, 1, 300e-9, [1, 1
     LOS path: without its first slice)
 
 ### See also:
-- [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel) (the fields of the channels)
+- [channel](channel-data-and-processing.md#channel) (the fields of the channels)
 - [freq_response](channel-data-and-processing.md#freq_response) (frequency response of the channels at given subcarriers)
 - [get_channels_tdl](#get_channels_tdl) (the TDL models without antenna arrays)
 - [get_channels_tr38901](#get_channels_tr38901) (channels of the TR 38.901 scenarios with a network layout)
@@ -224,7 +224,7 @@ chan = quadriga_lib.get_channels_ieee_indoor( ap_array, sta_array, channel_type,
 ```
 
 ### Inputs:
-- **`ap_array`**, **`sta_array`** — AP and station array, struct, fields in [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna); `n_ap` and `n_sta`
+- **`ap_array`**, **`sta_array`** — AP and station array, struct, fields in [arrayant](antennas-transducers-and-patterns.md#arrayant); `n_ap` and `n_sta`
   ports
 - **`channel_type`** — Model: `'A'`, `'B'`, `'C'`, `'D'`, `'E'` or `'F'`
 - **`center_freq`** — Carrier frequency in Hz, finite, above 100 MHz; default: 5.25e9
@@ -255,7 +255,7 @@ chan = quadriga_lib.get_channels_ieee_indoor( ap_array, sta_array, channel_type,
 - **`wall_loss_dB`** — Loss of one wall in dB, finite; TGax: 5 or 7; default: 5
 
 ### Output:
-- **`chan`** — Channels, struct array `[1, n_users]`, fields in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel): `name` (`'user_<i>'`, 0-based),
+- **`chan`** — Channels, struct array `[1, n_users]`, fields in [channel](channel-data-and-processing.md#channel): `name` (`'user_<i>'`, 0-based),
   `center_freq`, the positions and orientations (station positions `[3, n_snap]`), `coeff`, `delay`
   `[n_rx, n_tx, n_path, n_snap]` (downlink `[n_sta, n_ap, n_path, n_snap]`) and `path_gain` `[n_path, n_snap]`: the
   path powers without antennas, with path loss and shadow fading, whose mean over the snapshots is the power of the
@@ -335,7 +335,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_irs) · [Python](../pyt
 ```
 
 ### Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna); `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [arrayant](antennas-transducers-and-patterns.md#arrayant); `n_tx` and `n_rx` ports
 - **`irs_array`** — IRS array with `n_irs` elements, struct, valid, with port weights `[n_irs, n_codebook]` that hold
   the reflection weights; its patterns serve both segments unless `irs_array_2` is given
 - **`tx_pos`**, **`rx_pos`**, **`irs_pos`** — Tx, Rx and IRS position in m, finite; 3 elements
@@ -405,7 +405,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_multifreq) · [Python](
 
 ### Inputs:
 - **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency array, struct array `[1, n]` with one entry per frequency
-  in any order, fields in [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna), valid, at least one entry; `n_tx` and `n_rx` ports
+  in any order, fields in [arrayant](antennas-transducers-and-patterns.md#arrayant), valid, at least one entry; `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; 3 elements
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; 3 elements
@@ -475,7 +475,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_planar) · [Python](../
 ```
 
 ### Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna); `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [arrayant](antennas-transducers-and-patterns.md#arrayant); `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; 3 elements; vector form: 3 elements (all snapshots) or
   `[3, n_snap]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
@@ -553,7 +553,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_spherical) · [Python](
 ```
 
 ### Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna); `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [arrayant](antennas-transducers-and-patterns.md#arrayant); `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; 3 elements; vector form: 3 elements (all snapshots) or
   `[3, n_snap]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
@@ -677,7 +677,7 @@ chan = quadriga_lib.get_channels_tdl( model, n_tx, n_rx, center_freq, n_drop, se
   after the beams and the window; default: true
 
 ### Output:
-- **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel), named
+- **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [channel](channel-data-and-processing.md#channel), named
   `'TDL-A_0'`, `'TDL-A_1'`, … (`'TDLA30_0'`, … for TDLA30):
   - `coeff` `[n_rx, n_tx, n_path, n_snap]` (uplink `[n_tx, n_rx, n_path, n_snap]`) and `delay` `[1, 1, n_path, n_snap]`
   - `path_gain` `[n_path, n_snap]`: the path powers of the scaled table
@@ -744,7 +744,7 @@ chan = quadriga_lib.get_channels_tdl( 'NTN-TDL-A', 1, 2, 2e9, 1, 1, 50e-9, [1e-3
 - **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift)
 
 ### See also:
-- [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel) (the fields of the channels)
+- [channel](channel-data-and-processing.md#channel) (the fields of the channels)
 - [freq_response](channel-data-and-processing.md#freq_response) (frequency response of the channels at given subcarriers)
 - [get_channels_cdl](#get_channels_cdl) (the CDL models with antenna arrays)
 - [spatial_correlation](channel-data-and-processing.md#spatial_correlation) (the correlation matrices of TS 36.101 and TS 38.101-4 for `corr`)
@@ -772,7 +772,7 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_tr38901) · [Python](..
 ```
 
 ### Inputs:
-- **`bs_array`** — BS antenna array, struct, fields in [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna), or a struct array with one per frequency; every
+- **`bs_array`** — BS antenna array, struct, fields in [arrayant](antennas-transducers-and-patterns.md#arrayant), or a struct array with one per frequency; every
   sector uses it, turned to the sector heading
 - **`ut_array`** — UT antenna array, struct, or a struct array with one per frequency
 - **`scenario`** — `'UMa'`, `'UMi'`, `'RMa'`, `'SMa'`, `'InH_Open'`, `'InH_Mixed'`, `'InF_SL'`, `'InF_DL'`,
@@ -820,7 +820,7 @@ Simulation settings:
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: `{}`
 
 ### Outputs:
-- **`chan`** — Channels as struct array, fields in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel); what taps and rays hold: [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel)
+- **`chan`** — Channels as struct array, fields in [channel](channel-data-and-processing.md#channel); what taps and rays hold: [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel)
   - `'serving'`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan(i_ut + (i_freq - 1) * n_ut_total)`, 1-based
   - `'site'`, `'all'`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
     then those of the next UT, then the next frequency; `index` names the BS sector, UT and frequency of each channel
@@ -830,7 +830,7 @@ Simulation settings:
   - Coefficients and delays `[n_ut_port, n_bs_port, n_tap, n_snap]` (downlink; `uplink` swaps the first two)
 - **`gain_dB`** — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
   [attach_terminals](network-layouts-and-mobility.md#attach_terminals)); `[n_ut_total, n_bs_node]`
-- **`layout`** — The simulated layout: BS and UT positions, link states, pairing; fields in [layout_csv_read](network-layouts-and-mobility.md#layout_csv_read)
+- **`layout`** — The simulated layout: BS and UT positions, link states, pairing; fields in [layout](network-layouts-and-mobility.md#layout)
 - **`index`** — BS sector (node), UT and frequency of each channel, 1-based; uint64; `[3, n_channel]`
 
 ### Example:
@@ -878,7 +878,7 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, []
   `config_dirs`
 
 ### See also:
-- [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel) (the fields of the channels)
+- [channel](channel-data-and-processing.md#channel) (the fields of the channels)
 - [freq_response](channel-data-and-processing.md#freq_response) (frequency response of the channels at given subcarriers)
 - [generate_layout](network-layouts-and-mobility.md#generate_layout) (the scenario layouts and their inputs in full)
 - [get_channels_layout](network-layouts-and-mobility.md#get_channels_layout) (channels of any layout)

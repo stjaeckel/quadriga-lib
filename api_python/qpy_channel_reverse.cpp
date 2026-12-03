@@ -25,8 +25,8 @@ chan_out = quadriga_lib.channel.reverse( chan, *, stack, strict )
 ```
 
 ## Inputs:
-- **`chan`** — Channel dict or list of channel dicts, valid, keys in [[hdf5_read_channel]]
-- **`stack`** — Snapshot layout of the output as in [[hdf5_read_channel]]; default: `False`
+- **`chan`** — Channel dict or list of channel dicts, valid, keys in [[channel]]
+- **`stack`** — Snapshot layout of the output as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `chan`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
 

@@ -29,7 +29,7 @@ chan = quadriga_lib.get_channels_ieee_indoor( ap_array, sta_array, channel_type,
 ```
 
 ## Inputs:
-- **`ap_array`**, **`sta_array`** — AP and station array, struct, fields in [[generate_antenna]]; `n_ap` and `n_sta`
+- **`ap_array`**, **`sta_array`** — AP and station array, struct, fields in [[arrayant]]; `n_ap` and `n_sta`
   ports
 - **`channel_type`** — Model: `'A'`, `'B'`, `'C'`, `'D'`, `'E'` or `'F'`
 - **`center_freq`** — Carrier frequency in Hz, finite, above 100 MHz; default: 5.25e9
@@ -60,7 +60,7 @@ chan = quadriga_lib.get_channels_ieee_indoor( ap_array, sta_array, channel_type,
 - **`wall_loss_dB`** — Loss of one wall in dB, finite; TGax: 5 or 7; default: 5
 
 ## Output:
-- **`chan`** — Channels, struct array `[1, n_users]`, fields in [[hdf5_read_channel]]: `name` (`'user_<i>'`, 0-based),
+- **`chan`** — Channels, struct array `[1, n_users]`, fields in [[channel]]: `name` (`'user_<i>'`, 0-based),
   `center_freq`, the positions and orientations (station positions `[3, n_snap]`), `coeff`, `delay`
   `[n_rx, n_tx, n_path, n_snap]` (downlink `[n_sta, n_ap, n_path, n_snap]`) and `path_gain` `[n_path, n_snap]`: the
   path powers without antennas, with path loss and shadow fading, whose mean over the snapshots is the power of the

@@ -99,22 +99,8 @@ ant = quadriga_lib.generate_antenna( '3GPP-UT', res, center_freq, element, [], [
   disabled beams; needs no memory for the element patterns; default: `false`
 
 ## Output:
-- **`ant`** — Arrayant struct; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·n_beams·Mg·Ng` ports
-  (`ula`, `3GPP`); with `apply_weights`, one element per active port. Fields:<br><br>
-   | Field            | Description                                               | Size                                   |
-   | ---------------- | --------------------------------------------------------- | -------------------------------------- |
-   | `e_theta`        | e-theta field component, complex                          | `[n_elevation, n_azimuth, n_elements]` |
-   | `e_phi`          | e-phi field component, complex                            | `[n_elevation, n_azimuth, n_elements]` |
-   | `azimuth_grid`   | Azimuth angles in rad, -π to π, strictly increasing       | `[1, n_azimuth]`                       |
-   | `elevation_grid` | Elevation angles in rad, -π/2 to π/2, strictly increasing | `[1, n_elevation]`                     |
-   | `element_pos`    | Element (x,y,z) positions in meters                       | `[3, n_elements]`                      |
-   | `port_weights`   | Port weights, complex                                     | `[n_elements, n_ports]`                |
-   | `center_freq`    | Center frequency in Hz                                    | scalar                                 |
-   | `name`           | Name of the antenna array object                          | string                                 |
-
-   As an input to other functions, the fields `e_theta`, `e_phi`, `azimuth_grid`, `elevation_grid` are mandatory;
-   the others are optional (defaults: identity port weights, zero positions, 299792458 Hz). Real arrays are accepted
-   for the complex fields.
+- **`ant`** — Arrayant struct, fields in [[arrayant]]; panel arrays have `P·M·N·Mg·Ng` elements and
+  `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with `apply_weights`, one element per active port
 
 ## Example:
 ```

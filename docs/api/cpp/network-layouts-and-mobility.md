@@ -92,7 +92,7 @@ file format is described in [Layout CSV files](../../formats/layout_csv.md).
 ## layout
 Class for a network layout: Tx and Rx nodes, antennas, frequencies and link states
 
-Also in: [MATLAB](../mex/network-layouts-and-mobility.md#eval_antennas) · [Python](../python/network-layouts-and-mobility.md#eval_antennas)
+Also in: [MATLAB](../mex/network-layouts-and-mobility.md#layout) · [Python](../python/network-layouts-and-mobility.md#layout)
 
 - Holds the Tx nodes `tx` and the Rx nodes `rx` (each a [layout_nodes](#layout_nodes) table), the antennas they use, the simulation
   frequencies and the link states of one realisation
@@ -168,14 +168,14 @@ Not in: MATLAB, Python
 | --------- | ---- | ----------- |
 | `arma::u32_vec i_tx`, `i_rx`, `i_segment` | `[n_link]` | Site, terminal and segment of each link, 0-based |
 | `arma::u32_vec image` | `[n_link]` | Wrap image of the site, 0 = the real site |
-| `arma::u32_vec i_conf` | `[n_link]` | Index into `conf_names`, from scenario, LOS and indoor state |
+| `arma::u32_vec i_conf` | `[n_link]` | Index into `conf_names`, 0-based, from scenario, LOS and indoor state |
 | `std::vector<std::string> conf_names` | `[n_conf]` | Resolved conf names |
 | `arma::u32_vec los` | `[n_link]` | 1 = line of sight |
 | `arma::s32_vec indoor` | `[n_link]` | Indoor state at the start of the segment, as in [layout_nodes](#layout_nodes) |
 | `arma::u32_vec floor_id` | `[n_link]` | Floor number - 1, 0 outdoors, of the drawn state |
 | `arma::vec d2d_in` | `[n_link]` | Indoor 2D distance in [m] of the drawn state |
 | `arma::mat o2i_rnd` | `[n_terminal, 4]` | Random inputs of [o2i_loss](geometry-based-stochastic-model.md#o2i_loss) |
-| `arma::u32_vec o2i_model` | `[n_terminal]` | Building O2I model, index into the list of the family; for every terminal of a family with O2I, also outdoors |
+| `arma::u32_vec o2i_model` | `[n_terminal]` | Building O2I model, 0-based index into the list of the family; for every terminal of a family with O2I, also outdoors |
 | `arma::s64_vec gbsm_seed` | `[n_link]` | Seed of the random phases; equal for one site, image and conf |
 | `arma::sword seed` | scalar | Master seed, the base of the random values of all stages; -1 = not set |
 | `std::string method`, `sos_preset` | | Method and SOS preset as used; an empty `method` means not filled |

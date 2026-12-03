@@ -33,7 +33,7 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
 ```
 
 ## Inputs:
-- **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), struct, fields in [[generate_antenna]],
+- **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), struct, fields in [[arrayant]],
   `n_tx` ports
 - **`rx_array`** — Rx antenna array, the UT (the arrival side), struct, `n_rx` ports
 - **`model`** — `'CDL-A'` to `'CDL-E'` of TR 38.901 (D and E have a LOS path), `'NTN-CDL-A'` to `'NTN-CDL-D'` of
@@ -71,7 +71,7 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
   the widths of the table, as in eq. 7.7-5; default: false
 
 ## Outputs:
-- **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [[hdf5_read_channel]], named
+- **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [[channel]], named
   `'CDL-A_0'`, `'CDL-A_1'`, …:
   - `coeff` and `delay` `[n_rx, n_tx, n_path, n_snap]` (uplink `[n_tx, n_rx, n_path, n_snap]`, with `n_tx` and
     `n_rx` still the ports of `tx_array` and `rx_array`); the TR has one delay per cluster, here the delay of a path
@@ -151,7 +151,7 @@ chan = quadriga_lib.get_channels_tdl( 'TDL-C', 32, 2, 3.5e9, 1, 1, 300e-9, [1, 1
     LOS path: without its first slice)
 
 ## See also:
-- [[hdf5_read_channel]] (the fields of the channels)
+- [[channel]] (the fields of the channels)
 - [[freq_response]] (frequency response of the channels at given subcarriers)
 - [[get_channels_tdl]] (the TDL models without antenna arrays)
 - [[get_channels_tr38901]] (channels of the TR 38.901 scenarios with a network layout)

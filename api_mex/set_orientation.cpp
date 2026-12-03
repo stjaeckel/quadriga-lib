@@ -26,7 +26,7 @@ nodes_out = quadriga_lib.set_orientation( nodes_in, orientation, i_node, force )
 ```
 
 ## Inputs:
-- **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`); fields in [[layout_csv_read]]
+- **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`); fields in [[layout]]
 - **`orientation`** — Bank, tilt, heading in [rad], 3 finite values; `[]` = 0; default: `[]`
 - **`i_node`** — Node indices, 1-based; `[]` = all nodes; default: `[]`
 - **`force`** — `false`: orientation from the motion of tracks, plus `orientation` as offset; `true`: `orientation` on

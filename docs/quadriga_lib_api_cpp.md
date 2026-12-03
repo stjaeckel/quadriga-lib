@@ -326,19 +326,20 @@ Arrays are stored in the [QDANT file format](formats/qdant.md).
 ## arrayant
 Class for storing and manipulating an array of antenna or acoustic elements
 
-Not in: MATLAB, Python
+Also in: [MATLAB](quadriga_lib_api_mex.md#arrayant) · [Python](quadriga_lib_api_python.md#arrayant)
 
-- All functions give the same results for an empty `element_pos` and empty port weights as for zeros and identity,
-  except the IRS array of [get_channels_irs](#get_channels_irs), whose port weights hold the IRS weights and must be given
-- In a multi-frequency vector all entries use the same form, either empty or given (see [is_valid](#is_valid))
+- An antenna or acoustic array: the patterns of its elements on an azimuth and elevation grid, the element positions
+  and the port weights (section overview, "Terms")
+- Created by [generate_antenna](#generate_antenna), [generate_irs](#generate_irs), [generate_speaker](#generate_speaker) and [qdant_read](#qdant_read); the other functions of
+  this section and the channel functions take it; a multi-frequency array is a `std::vector` of arrayants
 
 ### Attributes:
 | Attribute                                     | Size                                   | Description                                                    |
 | --------------------------------------------- | -------------------------------------- | -------------------------------------------------------------- |
 | `arma::Cube<std::complex<dtype>> e_theta`     | `[n_elevation, n_azimuth, n_elements]` | e-theta (vertical) field                                       |
 | `arma::Cube<std::complex<dtype>> e_phi`       | `[n_elevation, n_azimuth, n_elements]` | e-phi (horizontal) field                                       |
-| `arma::Col<dtype> azimuth_grid`               | `[n_azimuth]`                          | Azimuth angles in rad, in [-pi, pi], strictly increasing       |
-| `arma::Col<dtype> elevation_grid`             | `[n_elevation]`                        | Elevation angles in rad, in [-pi/2, pi/2], strictly increasing |
+| `arma::Col<dtype> azimuth_grid`               | `[n_azimuth]`                          | Azimuth angles in rad, in $[-\pi, \pi]$, strictly increasing |
+| `arma::Col<dtype> elevation_grid`             | `[n_elevation]`                        | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
 | `arma::Mat<dtype> element_pos`                | `[3, n_elements]` or empty             | Element positions relative to the phase center, in m           |
 | `arma::Mat<std::complex<dtype>> port_weights` | `[n_elements, n_ports]` or empty       | Port weights                                                   |
 | `dtype center_freq`                           | scalar                                 | Center frequency in Hz; default 299792458                      |
@@ -356,6 +357,11 @@ Not in: MATLAB, Python
 | `.is_valid()`                                             | `std::string`: empty if the object is valid, else an error message                                                                                                  |
 
 ### Notes:
+- **Empty members**: all functions give the same results for an empty `element_pos` and empty port weights as for
+  zeros and identity, except the IRS array of [get_channels_irs](#get_channels_irs), whose port weights hold the IRS weights and must be
+  given
+- **Multi-frequency**: in a multi-frequency vector all entries use the same form, either empty or given (see
+  [is_valid](#is_valid))
 - **Value range**: field values and port weights must be finite with magnitudes below about 1e18; larger values overflow
   in the interpolation and in the channel functions and give NaN results
 - **Validation**: `is_valid()` always checks the data: sizes of all members, ranges and order of the angle grids, sizes
@@ -1473,10 +1479,14 @@ entry per snapshot or slot.
 ## channel
 MIMO channel between a transmit and a receive array: coefficients, delays and path data per snapshot, and metadata
 
-Not in: MATLAB, Python
+Also in: [MATLAB](quadriga_lib_api_mex.md#channel) · [Python](quadriga_lib_api_python.md#channel)
 
 - The data of one link (section description, "What a channel holds"); the fields are public and set directly, e.g.
   from [get_channels_spherical](#get_channels_spherical), or read with [hdf5_read_channel](#hdf5_read_channel) and [qrt_file_read](#qrt_file_read)
+- Returned by [get_channels_layout](#get_channels_layout), [get_channels_tr38901](#get_channels_tr38901), [get_channels_cdl](#get_channels_cdl), [get_channels_tdl](#get_channels_tdl),
+  [get_channels_ieee_indoor](#get_channels_ieee_indoor), [get_channels_from_rays](#get_channels_from_rays) and [gbsm_single_link_channel](#gbsm_single_link_channel), read by
+  [hdf5_read_channel](#hdf5_read_channel); taken by [hdf5_write_channel](#hdf5_write_channel), [channel_reverse](#channel_reverse), [crossfade_segments](#crossfade_segments),
+  [export_channel_obj](#export_channel_obj) and [calc_channel_gain](#calc_channel_gain)
 - Snapshot fields are `std::vector` with one entry per snapshot; an empty field is not present. `n_snap` is the largest
   number of entries of any field; positions and orientations with one column apply to all snapshots
 - `.is_valid()` checks the sizes; the functions that take a channel check it first
@@ -1491,7 +1501,7 @@ Not in: MATLAB, Python
 | `arma::Mat<dtype> tx_orientation` | `[3, 1]`, `[3, n_snap]` or `[]` | Transmitter orientation, Euler angles (bank, tilt, heading) in rad |
 | `arma::Mat<dtype> rx_orientation` | `[3, 1]`, `[3, n_snap]` or `[]` | Receiver orientation, Euler angles (bank, tilt, heading) in rad |
 | `std::vector<arma::Cube<std::complex<dtype>>> coeff` | per snapshot `[n_rx, n_tx, n_path]` | Coefficients; `n_rx` and `n_tx` equal in all snapshots |
-| `std::vector<arma::Cube<dtype>> delay` | per snapshot `[n_rx, n_tx, n_path]` or `[1, 1, n_path]` | Delays in s; `[1, 1, n_path]` without coefficients |
+| `std::vector<arma::Cube<dtype>> delay` | per snapshot `[n_rx, n_tx, n_path]` or `[1, 1, n_path]` | Delays in s, per antenna pair or shared by all pairs; a channel without coefficients has shared delays only |
 | `std::vector<arma::Col<dtype>> path_gain` | per snapshot `[n_path]` | Path gain, linear, without antennas |
 | `std::vector<arma::Col<dtype>> path_length` | per snapshot `[n_path]` | Path length in m from the Tx to the Rx phase center |
 | `std::vector<arma::Mat<dtype>> polmat` | per snapshot `[8, n_path]` | Polarization transfer matrices, interleaved real and imaginary parts |
@@ -4204,18 +4214,12 @@ in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads 
 ## gbsm_rays
 Class for the ray data of one link (geometry-based stochastic model)
 
-Not in: MATLAB, Python
+Also in: [MATLAB](quadriga_lib_api_mex.md#gbsm_rays) · [Python](quadriga_lib_api_python.md#gbsm_rays)
 
 - Antenna-free rays of one link at one drop: delays, powers, angles and polarization transfer matrices, with the
   positions the data refer to; written by [ssf_rays](#ssf_rays) and [gbsm_rays_from_paths](#gbsm_rays_from_paths), completed by
   [ssf_scatterers](#ssf_scatterers), read by [ssf_paths](#ssf_paths) and [gbsm_single_link_channel](#gbsm_single_link_channel), which call `is_valid()` first
 - Plain data: the class does not normalize or reorder; later versions append attributes, so set them by name
-- An object has scatterers when `fbs_pos` has `n_ray` columns (an empty object counts as having them)
-- Rays added from another source take tap indices the object does not use; at most one LOS and one GR ray (checked by
-  `is_valid()`) and one `method` for all rays. [ssf_scatterers](#ssf_scatterers) overwrites given scatterers, so solve rays without
-  scatterers in a separate object and concatenate the attributes
-- Extreme but finite inputs (e.g. an XPR of 1000 dB, `kf_ratio` or positions near the range of double) can give
-  non-finite attributes or outputs; the consumer's `is_valid()` message then names the attribute, not the input
 
 ### Attributes:
 | Attribute | Type, size | Meaning | Set by |
@@ -4244,6 +4248,16 @@ Not in: MATLAB, Python
 | `b_eff(i_freq = 0)` | `arma::vec` `[2]`, Tx and Rx in [m]: `sqrt(sum P / sum(P / b²))` over the rays with power `P > 0` at frequency `i_freq`, with `b` the end-to-scatterer distance (NLOS), d3D (LOS) or the GR path length (GR); validity scale of the mobility `phase`; NaN without scatterers or power |
 
 - `b_med` and `b_eff` throw the `is_valid()` message for an invalid object and an error for `i_freq >= n_freq()`
+
+### Notes:
+- **Scatterers**: an object has scatterers when `fbs_pos` has `n_ray` columns (an empty object counts as having
+  them). [ssf_scatterers](#ssf_scatterers) overwrites given scatterers, so solve rays without scatterers in a separate object and
+  concatenate the attributes
+- **Rays from another source** take tap indices the object does not use; at most one LOS and one GR ray (checked by
+  `is_valid()`) and one `method` for all rays
+- **Extreme inputs**: extreme but finite inputs (e.g. an XPR of 1000 dB, `kf_ratio` or positions near the range of
+  double) can give non-finite attributes or outputs; the consumer's `is_valid()` message then names the attribute, not
+  the input
 
 ### See also:
 - [ssf_rays](#ssf_rays) (ray data of a set of links)
@@ -5951,7 +5965,7 @@ file format is described in [Layout CSV files](formats/layout_csv.md).
 ## layout
 Class for a network layout: Tx and Rx nodes, antennas, frequencies and link states
 
-Also in: [MATLAB](quadriga_lib_api_mex.md#eval_antennas) · [Python](quadriga_lib_api_python.md#eval_antennas)
+Also in: [MATLAB](quadriga_lib_api_mex.md#layout) · [Python](quadriga_lib_api_python.md#layout)
 
 - Holds the Tx nodes `tx` and the Rx nodes `rx` (each a [layout_nodes](#layout_nodes) table), the antennas they use, the simulation
   frequencies and the link states of one realisation
@@ -6027,14 +6041,14 @@ Not in: MATLAB, Python
 | --------- | ---- | ----------- |
 | `arma::u32_vec i_tx`, `i_rx`, `i_segment` | `[n_link]` | Site, terminal and segment of each link, 0-based |
 | `arma::u32_vec image` | `[n_link]` | Wrap image of the site, 0 = the real site |
-| `arma::u32_vec i_conf` | `[n_link]` | Index into `conf_names`, from scenario, LOS and indoor state |
+| `arma::u32_vec i_conf` | `[n_link]` | Index into `conf_names`, 0-based, from scenario, LOS and indoor state |
 | `std::vector<std::string> conf_names` | `[n_conf]` | Resolved conf names |
 | `arma::u32_vec los` | `[n_link]` | 1 = line of sight |
 | `arma::s32_vec indoor` | `[n_link]` | Indoor state at the start of the segment, as in [layout_nodes](#layout_nodes) |
 | `arma::u32_vec floor_id` | `[n_link]` | Floor number - 1, 0 outdoors, of the drawn state |
 | `arma::vec d2d_in` | `[n_link]` | Indoor 2D distance in [m] of the drawn state |
 | `arma::mat o2i_rnd` | `[n_terminal, 4]` | Random inputs of [o2i_loss](#o2i_loss) |
-| `arma::u32_vec o2i_model` | `[n_terminal]` | Building O2I model, index into the list of the family; for every terminal of a family with O2I, also outdoors |
+| `arma::u32_vec o2i_model` | `[n_terminal]` | Building O2I model, 0-based index into the list of the family; for every terminal of a family with O2I, also outdoors |
 | `arma::s64_vec gbsm_seed` | `[n_link]` | Seed of the random phases; equal for one site, image and conf |
 | `arma::sword seed` | scalar | Master seed, the base of the random values of all stages; -1 = not set |
 | `std::string method`, `sos_preset` | | Method and SOS preset as used; an empty `method` means not filled |

@@ -147,7 +147,7 @@ lang: en-US
 # Antennas, transducers and patterns
 
 The functions of this section create, inspect, transform and store antenna and acoustic arrays. They share one data
-structure, the arrayant struct (fields in [generate_antenna](#generate_antenna)): complex polarimetric patterns of the elements on an
+structure, the arrayant struct (fields in [arrayant](#arrayant)): complex polarimetric patterns of the elements on an
 azimuth and elevation grid, the element positions and the port weights. The channel functions take it as transmit and
 receive antenna.
 
@@ -190,6 +190,35 @@ speed.
 Arrays are stored in the [QDANT file format](formats/qdant.md).
 
 ---
+<a id="arrayant"></a>
+## Arrayant struct
+
+Also in: [C++](quadriga_lib_api_cpp.md#arrayant) · [Python](quadriga_lib_api_python.md#arrayant)
+
+- An antenna or acoustic array: the patterns of its elements on an azimuth and elevation grid, the element positions
+  and the port weights (see **Terms** above)
+- Created by [generate_antenna](#generate_antenna), [generate_irs](#generate_irs), [generate_speaker](#generate_speaker) and [qdant_read](#qdant_read); the other functions of
+  this section and the channel functions take it
+- A multi-frequency array is a 1xN struct array of such structs (see **Multi-frequency array** above)
+
+| Field | Size | Description |
+| --- | --- | --- |
+| `e_theta` | `[n_elevation, n_azimuth, n_elements]` | e-theta (vertical) field component, complex |
+| `e_phi` | `[n_elevation, n_azimuth, n_elements]` | e-phi (horizontal) field component, complex |
+| `azimuth_grid` | `[1, n_azimuth]` | Azimuth angles in rad, in $[-\pi, \pi]$, strictly increasing |
+| `elevation_grid` | `[1, n_elevation]` | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
+| `element_pos` | `[3, n_elements]` or empty | Element (x, y, z) positions relative to the phase center, in m |
+| `port_weights` | `[n_elements, n_ports]` or empty | Port weights, complex |
+| `center_freq` | scalar | Center frequency in Hz |
+| `name` | char | Name of the antenna array object |
+
+- **Inputs**: `e_theta`, `e_phi`, `azimuth_grid` and `elevation_grid` are mandatory; the others are optional (defaults:
+  identity port weights, zero positions, 299792458 Hz). Real arrays are accepted for the complex fields. Unknown fields
+  are an error unless the field `strict` is `false` (see [General usage notes](#sec-general-usage-notes))
+- **Empty fields**: all functions give the same results for an empty `element_pos` and empty port weights as for zeros
+  and identity, except the IRS array of [get_channels_irs](#get_channels_irs), whose port weights hold the IRS weights and must be given
+
+---
 <a id="apply_port_weights"></a>
 ## apply_port_weights
 Apply the port weights of an antenna array: one pattern per port
@@ -209,7 +238,7 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
 ```
 
 ### Inputs:
-- **`arrayant_in`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency array
+- **`arrayant_in`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array
 - **`freq_new`** — Output frequencies in Hz, positive and finite; a 1x1 struct has one pattern, so that only the phase
   of the element positions follows `freq_new`; `[n_freq_new]`; default: the `center_freq` of the entries, one output per
   entry
@@ -256,7 +285,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#calc_beamwidth) · [Python](quadriga_lib_
 ```
 
 ### Inputs:
-- **`arrayant`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency array with `n_freq`
+- **`arrayant`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array with `n_freq`
   entries
 - **`i_element`** — Element indices, 1-based, duplicates allowed; `[n_out]`; default: all elements
 - **`threshold_dB`** — Threshold below the peak in dB, positive and finite; use 3 for widths defined at 3 dB, as in
@@ -302,7 +331,7 @@ directivity_dBi = quadriga_lib.calc_directivity( arrayant, i_element );
 ```
 
 ### Inputs:
-- **`arrayant`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency array with `n_freq`
+- **`arrayant`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array with `n_freq`
   entries
 - **`i_element`** — Element indices, 1-based, duplicates allowed; `[n_out]`; default: all elements
 
@@ -337,7 +366,7 @@ arrayant_out = quadriga_lib.copy_element( arrayant_in, i_source, i_target );
 ```
 
 ### Inputs:
-- **`arrayant_in`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency array; the same
+- **`arrayant_in`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array; the same
   copy is made in every entry
 - **`i_source`** — Index of the element to copy, 1-based, at most `n_elements`; scalar, or `[n_copy]` for pairwise
   copies from `i_source(k)` to `i_target(k)`
@@ -373,7 +402,7 @@ quadriga_lib.export_pattern_obj( fn, arrayant, directivity_range_dB, colormap, o
 ### Inputs:
 - **`fn`** — Output OBJ file name, must end in `.obj`; the colormap is written to a `.mtl` file of the same name;
   existing files are overwritten
-- **`arrayant`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency array; the exported
+- **`arrayant`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array; the exported
   elements must have finite field values and must not be zero in all directions
 - **`directivity_range_dB`** — Range of the plot below the peak in dB, finite and not 0; the sign is ignored; default:
   30
@@ -483,22 +512,8 @@ ant = quadriga_lib.generate_antenna( '3GPP-UT', res, center_freq, element, [], [
   disabled beams; needs no memory for the element patterns; default: `false`
 
 ### Output:
-- **`ant`** — Arrayant struct; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·n_beams·Mg·Ng` ports
-  (`ula`, `3GPP`); with `apply_weights`, one element per active port. Fields:
-   | Field            | Description                                               | Size                                   |
-   | ---------------- | --------------------------------------------------------- | -------------------------------------- |
-   | `e_theta`        | e-theta field component, complex                          | `[n_elevation, n_azimuth, n_elements]` |
-   | `e_phi`          | e-phi field component, complex                            | `[n_elevation, n_azimuth, n_elements]` |
-   | `azimuth_grid`   | Azimuth angles in rad, -π to π, strictly increasing       | `[1, n_azimuth]`                       |
-   | `elevation_grid` | Elevation angles in rad, -π/2 to π/2, strictly increasing | `[1, n_elevation]`                     |
-   | `element_pos`    | Element (x,y,z) positions in meters                       | `[3, n_elements]`                      |
-   | `port_weights`   | Port weights, complex                                     | `[n_elements, n_ports]`                |
-   | `center_freq`    | Center frequency in Hz                                    | scalar                                 |
-   | `name`           | Name of the antenna array object                          | string                                 |
-
-   As an input to other functions, the fields `e_theta`, `e_phi`, `azimuth_grid`, `elevation_grid` are mandatory;
-   the others are optional (defaults: identity port weights, zero positions, 299792458 Hz). Real arrays are accepted
-   for the complex fields.
+- **`ant`** — Arrayant struct, fields in [arrayant](#arrayant); panel arrays have `P·M·N·Mg·Ng` elements and
+  `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with `apply_weights`, one element per active port
 
 ### Example:
 ```matlab
@@ -599,7 +614,7 @@ irs = quadriga_lib.generate_irs( res, center_freq, element, panel, spacing, pol,
   `[1, 2]`; one column: pan 0; default: `[]`
 
 ### Output:
-- **`irs`** — Arrayant struct (fields as in [generate_antenna](#generate_antenna)) with `P·M·N·Mg·Ng` elements and port weights
+- **`irs`** — Arrayant struct (fields in [arrayant](#arrayant)) with `P·M·N·Mg·Ng` elements and port weights
   `[n_elements, n_codebook]`; the polarizations at a position have the same weight
 
 ### Example:
@@ -676,8 +691,8 @@ arrayant = quadriga_lib.generate_speaker( driver_type, radius, lower_cutoff, upp
   `floor(360 / r)` azimuth and `floor(180 / r)` elevation steps; default: 5
 
 ### Output:
-- **`arrayant`** — Struct array with one arrayant per frequency, with `center_freq` set to that frequency; fields as in
-  [generate_antenna](#generate_antenna); `[1, n_freq]`
+- **`arrayant`** — Struct array with one arrayant per frequency, with `center_freq` set to that frequency; fields in
+  [arrayant](#arrayant); `[1, n_freq]`
 
 ### Notes:
 - **Frequency response**: a Butterworth-style bandpass, -3 dB at the cutoffs, scaled by the sensitivity S =
@@ -732,7 +747,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#interpolate_pattern) · [Python](quadriga
 ```
 
 ### Inputs:
-- **`arrayant`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency array; entries need
+- **`arrayant`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array; entries need
   not be sorted by frequency
 - **`azimuth`** — Azimuth angles in GCS in rad; one row: the same angles for all outputs (planar wave), `n_out` rows:
   one angle per output (spherical wave); `[1, n_ang]` or `[n_out, n_ang]`
@@ -804,7 +819,7 @@ arrayant_out = quadriga_lib.join_arrays( arrayant_in1, arrayant_in2 );
 ```
 
 ### Inputs:
-- **`arrayant_in1`** — First array; arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency
+- **`arrayant_in1`** — First array; arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency
   array; its elements come first in the output
 - **`arrayant_in2`** — Second array with the same sampling grids; a struct array needs as many entries as the first and
   matching `center_freq` values at each index
@@ -848,7 +863,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#qdant_read) · [Python](quadriga_lib_api_
   has no layout; several entries must then form a multi-frequency array, otherwise an error asks to pass `ids`
 
 ### Outputs:
-- **`ant`** — Arrayant struct ([generate_antenna](#generate_antenna)) for one entry, 1xN struct array for several
+- **`ant`** — Arrayant struct ([arrayant](#arrayant)) for one entry, 1xN struct array for several
 - **`layout`** — The file's layout matrix of entry IDs (0 = empty slot); uint32
 
 ### Notes:
@@ -881,7 +896,7 @@ id_in_file = quadriga_lib.qdant_write( fn, arrayant, id, layout );
 ### Inputs:
 - **`fn`** — Output QDANT file name, must not be empty; an existing file is updated; struct array: the file must not
   exist (raises an error and leaves the file unchanged)
-- **`arrayant`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array, written with the sequential IDs
+- **`arrayant`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array, written with the sequential IDs
   `1, 2, ..., N` and an `[N, 1]` layout of these IDs
 - **`id`** — Target ID in the file; an entry with this ID is replaced; 0 appends with `max_existing_id + 1`, or 1 in a
   new file; struct array: must be 0 or omitted; default: 0
@@ -926,7 +941,7 @@ arrayant_out = quadriga_lib.rotate_pattern(arrayant_in, orientation, usage, i_el
 ```
 
 ### Inputs:
-- **`arrayant_in`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency array
+- **`arrayant_in`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array
 - **`orientation`** — Euler angles (bank, tilt, heading) in rad, finite; a positive tilt turns the main beam down, as in
   3GPP TR 38.901; 3 elements
 - **`usage`** — Rotation mode; default: 0. Modes 0 and 1 adjust the sampling grid of non-uniformly sampled patterns,
@@ -963,20 +978,13 @@ channels in files, turn them into frequency responses, prepare them for link-lev
 and show the paths in 3D. The channels themselves come from the functions of section "Channel generators" or from
 [get_channels_layout](#get_channels_layout).
 
-**What a channel holds** (a struct, fields in [hdf5_read_channel](#hdf5_read_channel)):
+**What a channel holds** (a struct, fields in [channel](#channel)):
 
 - The positions and orientations of the transmitter and the receiver, per snapshot or fixed
 - The complex **coefficients** `coeff` and the **delays** `delay`, `[n_rx, n_tx, n_path, n_snap]`
 - Optionally, antenna-independent path data: path gain, path length, polarization transfer matrix, angles, scatterer
   positions and the interaction points of ray-traced paths
 - Unstructured metadata: named values of any type
-
-**In MATLAB / Octave:**
-
-- Several channels are a 1xN struct array. A field with one entry per snapshot is one array with the snapshot on the
-  last dimension, zero-padded where the number of paths differs between snapshots
-- [hdf5_read_channel](#hdf5_read_channel) and [hdf5_write_channel](#hdf5_write_channel) take and return the unstructured data as a struct array `par` of
-  the size of the channel struct array, one field per dataset
 
 **Typical workflow:**
 
@@ -1029,6 +1037,47 @@ applied.
 **Conventions.** Coefficients and delays of several snapshots are one array with the snapshot on the last dimension,
 as in the channel struct, or cell arrays with one array per snapshot ([freq_response](#freq_response)). Indices are 1-based, also the
 slot indices of the HDF5 files and the CIR and origin indices of the QRT files.
+
+---
+<a id="channel"></a>
+## Channel struct
+
+Also in: [C++](quadriga_lib_api_cpp.md#channel) · [Python](quadriga_lib_api_python.md#channel)
+
+- MIMO channel between a transmit and a receive array: coefficients, delays and path data per snapshot (see **What a
+  channel holds** above)
+- Returned by [get_channels_layout](#get_channels_layout), [get_channels_tr38901](#get_channels_tr38901), [get_channels_cdl](#get_channels_cdl), [get_channels_tdl](#get_channels_tdl),
+  [get_channels_ieee_indoor](#get_channels_ieee_indoor), [get_channels_from_rays](#get_channels_from_rays) and [gbsm_single_link_channel](#gbsm_single_link_channel), read from a file by
+  [hdf5_read_channel](#hdf5_read_channel); taken by [hdf5_write_channel](#hdf5_write_channel), [channel_reverse](#channel_reverse), [crossfade_segments](#crossfade_segments) and
+  [export_channel_obj](#export_channel_obj)
+- Several channels are a 1xN struct array. A field with one entry per snapshot is one array with the snapshot on the
+  last dimension, zero-padded where the number of paths differs between snapshots; `n_path` is the largest number of
+  paths of the snapshots. A field exists if a channel of the array has the member; the other channels get an empty value
+- The unstructured data (metadata) is not part of the struct: [hdf5_read_channel](#hdf5_read_channel) and [hdf5_write_channel](#hdf5_write_channel) take
+  and return it as a struct array `par` of the size of the channel struct array, one field per dataset
+
+| Field | Size | Description |
+| --- | --- | --- |
+| `name` | char, at most 255 characters | Name of the channel |
+| `center_freq` | scalar or `[n_snap, 1]` | Center frequency in Hz |
+| `tx_pos` | `[3, 1]` or `[3, n_snap]` | Transmitter positions in m |
+| `rx_pos` | `[3, 1]` or `[3, n_snap]` | Receiver positions in m |
+| `tx_orientation` | `[3, 1]`, `[3, n_snap]` or `[]` | Transmitter orientation, Euler angles (bank, tilt, heading) in rad |
+| `rx_orientation` | `[3, 1]`, `[3, n_snap]` or `[]` | Receiver orientation, Euler angles (bank, tilt, heading) in rad |
+| `coeff` | `[n_rx, n_tx, n_path, n_snap]` | Coefficients, complex |
+| `delay` | `[n_rx, n_tx, n_path, n_snap]` or `[1, 1, n_path, n_snap]` | Delays in s, per antenna pair or shared by all pairs; a channel without coefficients has shared delays only |
+| `path_gain` | `[n_path, n_snap]` | Path gain, linear, without antennas |
+| `path_length` | `[n_path, n_snap]` | Path length in m from the Tx to the Rx phase center |
+| `polmat` | `[8, n_path, n_snap]` | Polarization transfer matrices, interleaved real and imaginary parts |
+| `path_angles` | `[n_path, 4, n_snap]` | Departure and arrival angles (AOD, EOD, AOA, EOA) in rad |
+| `fbs_pos` | `[3, n_path, n_snap]` | First-bounce scatterer positions in m |
+| `lbs_pos` | `[3, n_path, n_snap]` | Last-bounce scatterer positions in m |
+| `n_interact` | uint32, `[n_path, n_snap]` | Number of interactions of each path, 0 = LOS; with `interact_coord` |
+| `interact_coord` | `[3, max(sum(n_interact)), n_snap]` | Interaction points of the paths in m, in path order |
+| `initial_position` | int32 scalar | 1-based index of the reference snapshot, mainly for internal use; a missing field means 1 |
+
+- **Inputs**: unknown fields are an error unless the field `strict` is `false` (see [General usage
+  notes](mex_api.html#sec-general-usage-notes))
 
 ---
 <a id="calc_angular_spread"></a>
@@ -1296,7 +1345,7 @@ chan_out = quadriga_lib.channel_reverse( chan );
 ```
 
 ### Input:
-- **`chan`** — Channels, valid, struct array, fields in [hdf5_read_channel](#hdf5_read_channel)
+- **`chan`** — Channels, valid, struct array, fields in [channel](#channel)
 
 ### Output:
 - **`chan_out`** — The reversed channels, struct array of the size of `chan`
@@ -1336,7 +1385,7 @@ channel = quadriga_lib.crossfade_segments( segments, n_overlap, output, par );
 ### Inputs:
 - **`segments`** — Channels of one link in track order, valid, with coefficients and path gains (`'rays'`), the same
   number of paths in every snapshot, equal `n_rx`, `n_tx` and `center_freq` (at most one value); struct array, fields
-  in [hdf5_read_channel](#hdf5_read_channel); `[1, n_segment]`
+  in [channel](#channel); `[1, n_segment]`
 - **`n_overlap`** — Number of snapshots at the start of each segment that are also the last snapshots of the preceding
   segment (computed at the same positions); they form the ramp. Entry 1 is 0, at most the snapshots of the preceding
   segment after its own shared ones; `[]`: the snapshots whose Tx and Rx positions match (within 1 µm), an error where
@@ -1347,7 +1396,7 @@ channel = quadriga_lib.crossfade_segments( segments, n_overlap, output, par );
   `[]` = all paths NLOS, each its own cluster; default: `[]`
 
 ### Outputs:
-- **`channel`** — The joined channel, 1x1 struct, fields in [hdf5_read_channel](#hdf5_read_channel); `par` is not carried
+- **`channel`** — The joined channel, 1x1 struct, fields in [channel](#channel); `par` is not carried
 
 ### Notes:
 - **Snapshots**: segment $k$ starts with the `n_overlap(k)` snapshots of the ramp, which are also the last ones of
@@ -1405,7 +1454,7 @@ quadriga_lib.export_channel_obj( fn, chan, max_paths, gain_max_dB, gain_min_dB, 
 
 ### Inputs:
 - **`fn`** — Path of the OBJ file, ending in `.obj`
-- **`chan`** — Channel; 1x1 struct with the fields of [hdf5_read_channel](#hdf5_read_channel); needs `rx_pos`, `tx_pos`,
+- **`chan`** — Channel; 1x1 struct, fields in [channel](#channel); needs `rx_pos`, `tx_pos`,
   `center_freq`, `n_interact`, `interact_coord` and `coeff` with `delay`, or `polmat`; columns of
   `interact_coord` beyond `sum(n_interact)` are ignored
 - **`max_paths`** — Number of the strongest paths per snapshot to export; 0 = all; default: 0
@@ -1431,7 +1480,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#freq_response) · [Python](quadriga_lib_a
   offset $f_k$ = `bandwidth` · `pilot_grid(k)` from the carrier
 - One snapshot is a 3D array; several snapshots are cell arrays with one array per snapshot (`coeff` and `delay`
   of the same length), computed in parallel; the number of paths may differ between them
-- A channel struct of [hdf5_read_channel](#hdf5_read_channel) holds the snapshots on the 4th dimension, zero-padded;
+- A channel struct ([channel](#channel)) holds the snapshots on the 4th dimension, zero-padded;
   `num2cell(ch.coeff, [1 2 3])`, and the same for `delay`, gives the cell arrays (the zero-padded paths do not change
   the result)
 - For a multi-frequency channel and absolute carrier frequencies, use [freq_response_mf](#freq_response_mf)
@@ -1577,26 +1626,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#hdf5_read_channel) · [Python](quadriga_l
   has snapshots; `[n_out, 1]`; default: `[]` (all snapshots)
 
 ### Outputs:
-- **`chan`** — Channels, one per selected slot that holds data; struct array `[1, n_chan]` with the fields:
-  | Field | Description | Class / size |
-  | ----- | ----------- | ------------ |
-  | `name` | Channel name | char |
-  | `tx_pos`, `rx_pos` | Tx and Rx positions in m | `[3, 1]` (fixed) or `[3, n_snap]` |
-  | `tx_orientation`, `rx_orientation` | Tx and Rx orientations (bank, tilt, heading) in rad | `[3, 1]` (fixed) or `[3, n_snap]` |
-  | `coeff` | Complex coefficients | `[n_rx, n_tx, n_path, n_snap]` |
-  | `delay` | Delays in s | `[n_rx, n_tx, n_path, n_snap]` or `[1, 1, n_path, n_snap]` |
-  | `path_gain` | Path gain without antennas, linear | `[n_path, n_snap]` |
-  | `path_length` | Path length in m | `[n_path, n_snap]` |
-  | `polmat` | Polarization transfer matrix (Glossary) | `[8, n_path, n_snap]` |
-  | `path_angles` | AOD, EOD, AOA, EOA in rad | `[n_path, 4, n_snap]` |
-  | `fbs_pos`, `lbs_pos` | First- and last-bounce scatterer positions in m | `[3, n_path, n_snap]` |
-  | `n_interact` | Number of interaction points per path, 0 = LOS | uint32, `[n_path, n_snap]` |
-  | `interact_coord` | Interaction points of all paths, concatenated | `[3, max(sum(n_interact)), n_snap]` |
-  | `center_freq` | Center frequency in Hz | scalar or `[n_snap, 1]` |
-  | `initial_position` | Reference snapshot, 1-based; a missing field means 1 | int32 scalar |
-
-  `n_path` is the largest number of paths of the snapshots; smaller snapshots are zero-padded. A field exists if a
-  channel of the selection has it; the other channels get an empty value
+- **`chan`** — Channels, one per selected slot that holds data; struct array `[1, n_chan]`, fields in [channel](#channel). A
+  field exists if a channel of the selection has it; the other channels get an empty value
 - **`par`** — Unstructured data; struct array `[1, n_chan]` whose fields are the dataset names of all channels
   (without the prefix `par_`); a channel without a dataset gets an empty value; `0x0` struct if no channel has
   unstructured data
@@ -1748,7 +1779,7 @@ code = quadriga_lib.hdf5_write_channel( fn, chan, par, ix, iy, iz, iw );
 
 ### Inputs:
 - **`fn`** — File name
-- **`chan`** — Channels to write, valid; struct array, fields in [hdf5_read_channel](#hdf5_read_channel); `n_chan` entries, at least 1
+- **`chan`** — Channels to write, valid; struct array, fields in [channel](#channel); `n_chan` entries, at least 1
 - **`par`** — Unstructured data; struct array of `n_chan` entries: a field name is a dataset name (stored with the
   prefix `par_`), the values follow the type rules of [hdf5_write_dset](#hdf5_write_dset), empty fields are skipped; default: `[]`
   (none)
@@ -2134,7 +2165,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_cdl) · [Python](quadriga_li
 ```
 
 ### Inputs:
-- **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), struct, fields in [generate_antenna](#generate_antenna),
+- **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), struct, fields in [arrayant](#arrayant),
   `n_tx` ports
 - **`rx_array`** — Rx antenna array, the UT (the arrival side), struct, `n_rx` ports
 - **`model`** — `'CDL-A'` to `'CDL-E'` of TR 38.901 (D and E have a LOS path), `'NTN-CDL-A'` to `'NTN-CDL-D'` of
@@ -2172,7 +2203,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_cdl) · [Python](quadriga_li
   the widths of the table, as in eq. 7.7-5; default: false
 
 ### Outputs:
-- **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [hdf5_read_channel](#hdf5_read_channel), named
+- **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [channel](#channel), named
   `'CDL-A_0'`, `'CDL-A_1'`, …:
   - `coeff` and `delay` `[n_rx, n_tx, n_path, n_snap]` (uplink `[n_tx, n_rx, n_path, n_snap]`, with `n_tx` and
     `n_rx` still the ports of `tx_array` and `rx_array`); the TR has one delay per cluster, here the delay of a path
@@ -2252,7 +2283,7 @@ chan = quadriga_lib.get_channels_tdl( 'TDL-C', 32, 2, 3.5e9, 1, 1, 300e-9, [1, 1
     LOS path: without its first slice)
 
 ### See also:
-- [hdf5_read_channel](#hdf5_read_channel) (the fields of the channels)
+- [channel](#channel) (the fields of the channels)
 - [freq_response](#freq_response) (frequency response of the channels at given subcarriers)
 - [get_channels_tdl](#get_channels_tdl) (the TDL models without antenna arrays)
 - [get_channels_tr38901](#get_channels_tr38901) (channels of the TR 38.901 scenarios with a network layout)
@@ -2282,7 +2313,7 @@ chan = quadriga_lib.get_channels_ieee_indoor( ap_array, sta_array, channel_type,
 ```
 
 ### Inputs:
-- **`ap_array`**, **`sta_array`** — AP and station array, struct, fields in [generate_antenna](#generate_antenna); `n_ap` and `n_sta`
+- **`ap_array`**, **`sta_array`** — AP and station array, struct, fields in [arrayant](#arrayant); `n_ap` and `n_sta`
   ports
 - **`channel_type`** — Model: `'A'`, `'B'`, `'C'`, `'D'`, `'E'` or `'F'`
 - **`center_freq`** — Carrier frequency in Hz, finite, above 100 MHz; default: 5.25e9
@@ -2313,7 +2344,7 @@ chan = quadriga_lib.get_channels_ieee_indoor( ap_array, sta_array, channel_type,
 - **`wall_loss_dB`** — Loss of one wall in dB, finite; TGax: 5 or 7; default: 5
 
 ### Output:
-- **`chan`** — Channels, struct array `[1, n_users]`, fields in [hdf5_read_channel](#hdf5_read_channel): `name` (`'user_<i>'`, 0-based),
+- **`chan`** — Channels, struct array `[1, n_users]`, fields in [channel](#channel): `name` (`'user_<i>'`, 0-based),
   `center_freq`, the positions and orientations (station positions `[3, n_snap]`), `coeff`, `delay`
   `[n_rx, n_tx, n_path, n_snap]` (downlink `[n_sta, n_ap, n_path, n_snap]`) and `path_gain` `[n_path, n_snap]`: the
   path powers without antennas, with path loss and shadow fading, whose mean over the snapshots is the power of the
@@ -2393,7 +2424,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_irs) · [Python](quadriga_li
 ```
 
 ### Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [generate_antenna](#generate_antenna); `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [arrayant](#arrayant); `n_tx` and `n_rx` ports
 - **`irs_array`** — IRS array with `n_irs` elements, struct, valid, with port weights `[n_irs, n_codebook]` that hold
   the reflection weights; its patterns serve both segments unless `irs_array_2` is given
 - **`tx_pos`**, **`rx_pos`**, **`irs_pos`** — Tx, Rx and IRS position in m, finite; 3 elements
@@ -2463,7 +2494,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_multifreq) · [Python](quadr
 
 ### Inputs:
 - **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency array, struct array `[1, n]` with one entry per frequency
-  in any order, fields in [generate_antenna](#generate_antenna), valid, at least one entry; `n_tx` and `n_rx` ports
+  in any order, fields in [arrayant](#arrayant), valid, at least one entry; `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; 3 elements
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; 3 elements
@@ -2533,7 +2564,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_planar) · [Python](quadriga
 ```
 
 ### Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [generate_antenna](#generate_antenna); `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [arrayant](#arrayant); `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; 3 elements; vector form: 3 elements (all snapshots) or
   `[3, n_snap]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
@@ -2611,7 +2642,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_spherical) · [Python](quadr
 ```
 
 ### Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [generate_antenna](#generate_antenna); `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [arrayant](#arrayant); `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; 3 elements; vector form: 3 elements (all snapshots) or
   `[3, n_snap]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
@@ -2735,7 +2766,7 @@ chan = quadriga_lib.get_channels_tdl( model, n_tx, n_rx, center_freq, n_drop, se
   after the beams and the window; default: true
 
 ### Output:
-- **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [hdf5_read_channel](#hdf5_read_channel), named
+- **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [channel](#channel), named
   `'TDL-A_0'`, `'TDL-A_1'`, … (`'TDLA30_0'`, … for TDLA30):
   - `coeff` `[n_rx, n_tx, n_path, n_snap]` (uplink `[n_tx, n_rx, n_path, n_snap]`) and `delay` `[1, 1, n_path, n_snap]`
   - `path_gain` `[n_path, n_snap]`: the path powers of the scaled table
@@ -2802,7 +2833,7 @@ chan = quadriga_lib.get_channels_tdl( 'NTN-TDL-A', 1, 2, 2e9, 1, 1, 50e-9, [1e-3
 - **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift)
 
 ### See also:
-- [hdf5_read_channel](#hdf5_read_channel) (the fields of the channels)
+- [channel](#channel) (the fields of the channels)
 - [freq_response](#freq_response) (frequency response of the channels at given subcarriers)
 - [get_channels_cdl](#get_channels_cdl) (the CDL models with antenna arrays)
 - [spatial_correlation](#spatial_correlation) (the correlation matrices of TS 36.101 and TS 38.101-4 for `corr`)
@@ -2830,7 +2861,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_tr38901) · [Python](quadrig
 ```
 
 ### Inputs:
-- **`bs_array`** — BS antenna array, struct, fields in [generate_antenna](#generate_antenna), or a struct array with one per frequency; every
+- **`bs_array`** — BS antenna array, struct, fields in [arrayant](#arrayant), or a struct array with one per frequency; every
   sector uses it, turned to the sector heading
 - **`ut_array`** — UT antenna array, struct, or a struct array with one per frequency
 - **`scenario`** — `'UMa'`, `'UMi'`, `'RMa'`, `'SMa'`, `'InH_Open'`, `'InH_Mixed'`, `'InF_SL'`, `'InF_DL'`,
@@ -2878,7 +2909,7 @@ Simulation settings:
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: `{}`
 
 ### Outputs:
-- **`chan`** — Channels as struct array, fields in [hdf5_read_channel](#hdf5_read_channel); what taps and rays hold: [gbsm_single_link_channel](#gbsm_single_link_channel)
+- **`chan`** — Channels as struct array, fields in [channel](#channel); what taps and rays hold: [gbsm_single_link_channel](#gbsm_single_link_channel)
   - `'serving'`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan(i_ut + (i_freq - 1) * n_ut_total)`, 1-based
   - `'site'`, `'all'`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
     then those of the next UT, then the next frequency; `index` names the BS sector, UT and frequency of each channel
@@ -2888,7 +2919,7 @@ Simulation settings:
   - Coefficients and delays `[n_ut_port, n_bs_port, n_tap, n_snap]` (downlink; `uplink` swaps the first two)
 - **`gain_dB`** — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
   [attach_terminals](#attach_terminals)); `[n_ut_total, n_bs_node]`
-- **`layout`** — The simulated layout: BS and UT positions, link states, pairing; fields in [layout_csv_read](#layout_csv_read)
+- **`layout`** — The simulated layout: BS and UT positions, link states, pairing; fields in [layout](#layout)
 - **`index`** — BS sector (node), UT and frequency of each channel, 1-based; uint64; `[3, n_channel]`
 
 ### Example:
@@ -2936,7 +2967,7 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, []
   `config_dirs`
 
 ### See also:
-- [hdf5_read_channel](#hdf5_read_channel) (the fields of the channels)
+- [channel](#channel) (the fields of the channels)
 - [freq_response](#freq_response) (frequency response of the channels at given subcarriers)
 - [generate_layout](#generate_layout) (the scenario layouts and their inputs in full)
 - [get_channels_layout](#get_channels_layout) (channels of any layout)
@@ -2998,7 +3029,7 @@ messages pass through, also for fields the function does not use. A field `Subpa
 For moved positions, evaluate [gbsm_draw](#gbsm_draw) (`'lsf'`), [path_loss](#path_loss), [lsp_generate](#lsp_generate) and for indoor UTs [o2i_loss](#o2i_loss)
 again with the same SOS phases: they give the link gain (see Terms) and `kf_ratio` = KF(position) / KF(drop) from
 slice 2 of `lsp`. Ray structs can also come from path data, with [gbsm_rays_from_paths](#gbsm_rays_from_paths) (e.g. of [qrt_file_read](#qrt_file_read)),
-or be filled directly (fields in [ssf_rays](#ssf_rays)); continue with step 6.
+or be filled directly (fields in [gbsm_rays](#gbsm_rays)); continue with step 6.
 
 **Terms.** TR 38.901 names where they exist; QuaDRiGa names are marked:
 
@@ -3055,6 +3086,46 @@ conf-file keys): in rad in the GCS, azimuth in [-pi, pi), elevation in [-pi/2, p
 [gbsm_draw](#gbsm_draw)) and `method = 'quadriga'` of [gbsm_rays_from_paths](#gbsm_rays_from_paths); QuaDRiGa variants are options. Units: frequencies
 in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in degrees; conf-file
 keys and `scenpar` fields have the units of the file comments (e.g. `PerClusterDS` in ns).
+
+---
+<a id="gbsm_rays"></a>
+## Ray struct
+
+Also in: [C++](quadriga_lib_api_cpp.md#gbsm_rays) · [Python](quadriga_lib_api_python.md#gbsm_rays)
+
+- Antenna-free rays of one link at one drop: delays, powers, angles and polarization transfer matrices, with the
+  positions the data refer to
+- Written by [ssf_rays](#ssf_rays) and [gbsm_rays_from_paths](#gbsm_rays_from_paths), completed by [ssf_scatterers](#ssf_scatterers), read by [ssf_paths](#ssf_paths) and
+  [gbsm_single_link_channel](#gbsm_single_link_channel); [ssf_rays](#ssf_rays) returns a 1xN struct array with one struct per link, [generate_rays](#generate_rays) a
+  cell array with one 1xN struct array per link (one struct per frequency object)
+
+| Field | Class, size | Meaning | Set by |
+| --- | --- | --- | --- |
+| `method` | char | `'38.901'`, `'38.901_MF'` or `'quadriga'`; GR power law and default mobility | all |
+| `tx_pos`, `rx_pos` | double, `[3, 1]` | Tx and Rx position the ray data refer to in [m] | all |
+| `center_freq` | double, `[n_freq, 1]` | Carrier frequencies in [Hz] | all |
+| `delay` | double, `[n_ray, 1]` | Delays in [s] relative to the LOS delay d3D / c, d3D the Tx-Rx distance | all |
+| `power` | double, `[n_ray, n_freq]` | Coefficient powers (linear) without link gain; data from paths: path gain | all |
+| `aod`, `eod`, `aoa`, `eoa` | double, `[n_ray, 1]` | Departure and arrival azimuth and elevation in [rad], GCS | all |
+| `polmat` | double, `[8, n_ray, n_freq]` | Polarization transfer matrices incl. initial phases, rows as in [get_channels_planar](#get_channels_planar) | all |
+| `path_type` | uint32, `[n_ray, 1]` | 0 = LOS, 1 = GR, 2 = NLOS | all |
+| `tap` | uint32, `[n_ray, 1]` | Tap index; rays with equal index form one tap | all |
+| `gr_eps` | complex double, `[n_freq, 1]` or empty | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | [ssf_rays](#ssf_rays), [gbsm_rays_from_paths](#gbsm_rays_from_paths) |
+| `fbs_pos`, `lbs_pos` | double, `[3, n_ray]` or empty | First- and last-bounce scatterer positions in [m] | [ssf_scatterers](#ssf_scatterers), [gbsm_rays_from_paths](#gbsm_rays_from_paths) |
+| `fallback` | uint32, `[n_ray, 1]` or empty | 1 = ray lengthened by the solver fallback | [ssf_scatterers](#ssf_scatterers) |
+
+- **Inputs and outputs**: on output all fields are present, empty where not set. As input, the fields set by all are
+  required and the others may be missing (then empty); integer fields accept any real class. Unknown fields are an
+  error unless the field `strict` is `false` (see [General usage notes](#sec-general-usage-notes))
+- **Codes**: `path_type` and `tap` are codes, not indices, so they are not shifted to 1-based
+- **Scatterers**: a struct has scatterers when `fbs_pos` has `n_ray` columns (a struct with no rays counts as having
+  them). [ssf_scatterers](#ssf_scatterers) overwrites given scatterers, so solve rays without scatterers separately and concatenate
+  the fields
+- **Rays from another source** take tap indices the struct does not use; at most one LOS and one GR ray and one
+  `method` for all rays
+- **Extreme inputs**: extreme but finite inputs (e.g. an XPR of 1000 dB, `kf_ratio` or positions near the range of
+  double) can give non-finite fields or outputs; the error message of the function that reads the struct then names
+  the field, not the input
 
 ---
 <a id="conf_file_list"></a>
@@ -3350,7 +3421,7 @@ Ray data of one link from path data (positions, gains, lengths, polarization), e
 
 Also in: [C++](quadriga_lib_api_cpp.md#gbsm_rays_from_paths) · [Python](quadriga_lib_api_python.md#gbsm.rays_from_paths)
 
-- Returns the ray struct of [ssf_rays](#ssf_rays) (`fallback` empty) from path data in the names and order of [qrt_file_read](#qrt_file_read),
+- Returns the ray struct ([gbsm_rays](#gbsm_rays)) (`fallback` empty) from path data in the names and order of [qrt_file_read](#qrt_file_read),
   read with `normalize_polmat = true` (`uplink = true` gives the reverse link; `normalize_polmat = false` leaves only
   the free-space gain in `power`)
 - `delay` = (path length - Tx-Rx distance) / c, `power` = path gain. Angles point from the Tx to the first of
@@ -3382,7 +3453,7 @@ rays = quadriga_lib.gbsm_rays_from_paths( center_freq, tx_pos, rx_pos, fbs_pos, 
   recomputed, i.e. in the mobility `drift` at moved ends; `[n_freq]`
 
 ### Output:
-- **`rays`** — Ray struct with `n_ray = n_path`, see [ssf_rays](#ssf_rays); use with `link_gain_dB = 0` and without `kf_ratio`
+- **`rays`** — Ray struct with `n_ray = n_path`, see [gbsm_rays](#gbsm_rays); use with `link_gain_dB = 0` and without `kf_ratio`
 
 ### See also:
 - [qrt_file_read](#qrt_file_read) (source of the path data)
@@ -3427,9 +3498,9 @@ Also in: [C++](quadriga_lib_api_cpp.md#gbsm_single_link_channel) · [Python](qua
 ```
 
 ### Inputs:
-- **`tx_array`**, **`rx_array`** — Structs containing the arrayant data with `n_tx` and `n_rx` ports; field layout
-  as documented in [generate_antenna](#generate_antenna)
-- **`rays`** — Ray struct of the link, see [ssf_rays](#ssf_rays); `[1, 1]` struct
+- **`tx_array`**, **`rx_array`** — Structs containing the arrayant data with `n_tx` and `n_rx` ports; fields in
+  [arrayant](#arrayant)
+- **`rays`** — Ray struct of the link, see [gbsm_rays](#gbsm_rays); `[1, 1]` struct
 - **`link_gain_dB`** — Link gain (see Terms) at `rays.center_freq(i_freq)` in [dB]; `[n_snap]` or `[1]`
 - **`mobility`** — `'phase'`, `'drift'` or `'auto'` (see Terms; `'auto'` is `'drift'` for `'quadriga'` rays, which then
   need [ssf_scatterers](#ssf_scatterers)); default: `'auto'`
@@ -3446,7 +3517,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#gbsm_single_link_channel) · [Python](qua
   `false`
 
 ### Outputs:
-- **`chan`** — Channel struct, layout as documented in [hdf5_read_channel](#hdf5_read_channel): `center_freq` scalar;
+- **`chan`** — Channel struct, fields in [channel](#channel): `center_freq` scalar;
   `tx_pos`, `rx_pos` (the snapshot positions), `tx_orientation`, `rx_orientation` `[3, n_snap]`;
   `coeff`, `delay` `[n_rx, n_tx, n_tap, n_snap]` (`'taps'`) or `[n_rx, n_tx, n_path, n_snap]`
   (`'rays'`); `'rays'` also `path_gain`, `path_length`, `polmat`, `path_angles` and in `'drift'`
@@ -3470,7 +3541,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#gbsm_single_link_channel) · [Python](qua
 | `ratio_total` | scalar | `sqrt(ratio(1)² + ratio(2)²)`; valid up to 1 |
 
 ### See also:
-- [ssf_rays](#ssf_rays) (the ray struct)
+- [gbsm_rays](#gbsm_rays) (the ray struct)
 - [ssf_paths](#ssf_paths) (paths of one link at one position, validity limits)
 - [ssf_scatterers](#ssf_scatterers) (scatterers for `'drift'`, `b_med` and `b_eff`)
 - [gbsm_rays_from_paths](#gbsm_rays_from_paths) (ray data from path data)
@@ -3935,7 +4006,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#ssf_paths) · [Python](quadriga_lib_api_p
 ```
 
 ### Inputs:
-- **`rays`** — Ray struct of the link, see [ssf_rays](#ssf_rays); `[1, 1]` struct
+- **`rays`** — Ray struct of the link, see [gbsm_rays](#gbsm_rays); `[1, 1]` struct
 - **`link_gain_dB`** — Link gain (see Terms) at the position in [dB], per frequency; 0 for data from paths; `[n_freq]`
 - **`mobility`** — `'phase'`, `'drift'` or `'auto'` (see Terms; `'auto'` is `'drift'` for `'quadriga'` rays, which then
   need [ssf_scatterers](#ssf_scatterers)); default: `'auto'`
@@ -3964,8 +4035,8 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
 
 Also in: [C++](quadriga_lib_api_cpp.md#ssf_rays) · [Python](quadriga_lib_api_python.md#ssf_rays)
 
-- Splits the clusters of [ssf_clusters](#ssf_clusters) into rays and returns one ray struct per link (fields below): delays,
-  coefficient powers, angles, polarization transfer matrices with initial phases, path types and tap indices;
+- Splits the clusters of [ssf_clusters](#ssf_clusters) into rays and returns one ray struct per link (fields in [gbsm_rays](#gbsm_rays)):
+  delays, coefficient powers, angles, polarization transfer matrices with initial phases, path types and tap indices;
   `fbs_pos`, `lbs_pos` and `fallback` stay empty (see [ssf_scatterers](#ssf_scatterers))
 - A pure function of the clusters, the LSPs and the random values, without a seed: a link does not depend on the other
   links of the call
@@ -4000,29 +4071,6 @@ Also in: [C++](quadriga_lib_api_cpp.md#ssf_rays) · [Python](quadriga_lib_api_py
   block of rays
 - `pol_model = 'quadriga'`: the matrix refers to the end with the larger z, then x, then y (coordinates within 1 mm
   count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get transposed matrices
-
-### Ray struct:
-One link at one drop. All fields are present on output (empty where empty). As input, missing optional fields are
-empty, other missing fields and (unless the field `strict` is `false`) unknown fields are an error; integer fields
-accept any real class. The struct has scatterers when `fbs_pos` has `n_ray` columns (a struct with no rays counts as
-having them). Rays added from another source take tap indices the struct does not use; at most one LOS and one GR ray
-and one `method` for all rays. [ssf_scatterers](#ssf_scatterers) overwrites given scatterers, so solve rays without scatterers
-separately and concatenate the fields.
-
-| Field | Size | Type | Meaning | Required |
-| --- | --- | --- | --- | --- |
-| `method` | string | char | `'38.901'`, `'38.901_MF'` or `'quadriga'`; GR power law and default mobility | yes |
-| `tx_pos`, `rx_pos` | `[3, 1]` | double | Tx and Rx position the ray data refer to in [m] | yes |
-| `center_freq` | `[n_freq, 1]` | double | Carrier frequencies in [Hz] | yes |
-| `delay` | `[n_ray, 1]` | double | Delays in [s] relative to the LOS delay d3D / c, d3D the Tx-Rx distance | yes |
-| `power` | `[n_ray, n_freq]` | double | Coefficient powers (linear) without link gain; data from paths: path gain | yes |
-| `aod`, `eod`, `aoa`, `eoa` | `[n_ray, 1]` | double | Departure and arrival azimuth and elevation in [rad], GCS | yes |
-| `polmat` | `[8, n_ray, n_freq]` | double | Polarization transfer matrices incl. initial phases, rows as in [get_channels_planar](#get_channels_planar) | yes |
-| `path_type` | `[n_ray, 1]` | uint32 | 0 = LOS, 1 = GR, 2 = NLOS (a code, not shifted) | yes |
-| `tap` | `[n_ray, 1]` | uint32 | Tap index (a code, not shifted); rays with equal index form one tap | yes |
-| `gr_eps` | `[n_freq, 1]` or empty | complex double | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | no |
-| `fbs_pos`, `lbs_pos` | `[3, n_ray]` or empty | double | First- and last-bounce scatterer positions in [m] | no |
-| `fallback` | `[n_ray, 1]` or empty | uint32 | 1 = ray lengthened by the solver fallback | no |
 
 ### Usage:
 ```matlab
@@ -4093,7 +4141,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#ssf_scatterers) · [Python](quadriga_lib_
 ```
 
 ### Inputs:
-- **`rays`** — Ray struct of one link, see [ssf_rays](#ssf_rays); `[1, 1]` struct
+- **`rays`** — Ray struct of one link, see [gbsm_rays](#gbsm_rays); `[1, 1]` struct
 - **`d_min`** — Minimum distance of the scatterers to both ends in [m], finite and > 0; default: 2
 
 ### Outputs:
@@ -4372,7 +4420,7 @@ A **layout** describes a radio network for channel simulation: the transmitters 
 and how they move, which antenna each one has and which scenario applies. The functions of this section create layouts,
 store them in files, move the nodes along tracks and compute the channels of all Tx-Rx pairs.
 
-**What a layout holds** (a struct, fields in [layout_csv_read](#layout_csv_read)):
+**What a layout holds** (a struct, fields in [layout](#layout)):
 
 - The **Tx nodes** in `layout.tx` (base stations, access points) and the **Rx nodes** in `layout.rx` (user terminals,
   stations), each a struct of flat arrays. A node has a name, a sector number, an antenna and one or more rows:
@@ -4437,6 +4485,93 @@ Random values follow from the seeds and the positions, not from the order of eva
 threads. The file format is described in [Layout CSV files](formats/layout_csv.md).
 
 ---
+<a id="layout"></a>
+## Layout struct
+
+Also in: [C++](quadriga_lib_api_cpp.md#layout) · [Python](quadriga_lib_api_python.md#layout)
+
+- A network layout: the Tx nodes `layout.tx` and the Rx nodes `layout.rx`, the antennas they use, the simulation
+  frequencies and the link states `layout.links` of one realisation (see **What a layout holds** above)
+- Created by [generate_layout](#generate_layout) or [layout_csv_read](#layout_csv_read), stored by [layout_csv_write](#layout_csv_write); the other functions of this
+  section take it or its node structs `tx`, `rx`, and those that change it return it
+- A 1x1 struct. `tx` and `rx` are structs of flat arrays, one table of nodes each: per-node fields have one entry per
+  node, per-row fields one per row; the fields are the columns of the [Layout CSV
+  files](formats.html#layout-csv-columns)
+- `links` is written by [init_link_states](#init_link_states) and read by the later stages, one entry per propagation link (one site,
+  one terminal, one segment); it is not stored in the CSV files
+
+**Fields of `layout`:**
+
+| Field | Size | Description |
+| --- | --- | --- |
+| `name` | char | Name of the layout; not stored in the CSV files |
+| `tx`, `rx` | struct | Tx nodes (BS, AP) and Rx nodes (UT, STA), fields below |
+| `links` | struct | Link states of the current realisation, fields below; `[]` = none |
+| `seed` | int64 scalar | Seed of the layout, -1 = not set |
+| `center_freq` | `[n_freq, 1]` | Simulation frequencies (bands) in [Hz], strictly ascending |
+| `antenna_cols` | cell `[n_col, 1]` of char | Names of the antenna columns of the lines in `antenna_args` |
+| `antenna_args` | cell `[n_antenna, 1]` of cells of char | Antenna descriptions, one line for all bands or one per band (see [eval_antennas](#eval_antennas)) |
+| `antenna` | cell `[n_antenna, 1]` of 1xN struct arrays | Evaluated arrays ([arrayant](#arrayant)), N = 0 (not evaluated), 1 (all bands) or `n_freq` |
+| `wrap` | `[2, 1]` or `[2, 2]` | Lattice vectors of the wrap-around in [m], one per column (see Notes); empty = none |
+| `pairing` | uint64, `[2, n_pair]` | Site index and terminal index of the linked pairs, 1-based; empty = all pairs |
+
+**Fields of the node structs `layout.tx` and `layout.rx`:**
+
+| Field | Size | Description |
+| --- | --- | --- |
+| `name` | cell `[n_node, 1]` of char | Site or terminal name, 1 to 255 bytes, without comma, semicolon, quote and line break, and without leading or trailing blank |
+| `sector` | uint32, `[n_node, 1]` | Sector number; (`name`, `sector`) is unique |
+| `i_antenna` | uint32, `[n_node, 1]` | Antenna: 1-based index into the antenna lists of the layout, 0 = generic antenna |
+| `offset` | uint64, `[n_node, 1]` | First row of each node, 1-based |
+| `pos` | `[3, n_row]` | Positions in [m] |
+| `orientation` | `[3, n_row]` | Bank, tilt, heading in [rad] |
+| `direction` | `[2, n_row]` | Azimuth, elevation of travel in [rad]; NaN azimuth = along the orientation; NaN on all rows of a track; empty = all NaN |
+| `speed` | `[n_row, 1]` | Speed in [m/s] from this row on; empty = 0 |
+| `time` | `[n_row, 1]` | Time in [s]; NaN on all rows of a node = not given; empty = none |
+| `scenario` | cell `[n_row, 1]` of char | Scenario family or conf name, `''` = none; empty = none |
+| `indoor` | int32, `[n_row, 1]` | -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1 |
+| `floor` | int32, `[n_row, 1]` | Floor number from 1, -1 = from z; empty = all -1 |
+| `d2d_in` | `[n_row, 1]` | Indoor 2D distance in [m], NaN = draw; empty = all NaN |
+| `clutter` | `[3, n_node]` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN |
+| `scenpar_override` | struct, each field `[n_node, 1]` | Overrides of scenario parameters, one field per key, NaN = none |
+| `seed` | int64, `[n_node, 1]` | Seed of the site, -1 = derived from the seed of the layout; empty = all -1 |
+| `relative` | uint32, `[n_node, 1]` | 1 = orientation relative to the direction of motion; empty = all 0 |
+| `cell` | uint32, `[n_node, 1]` | Tx nodes only: 0 = the site has no drop cells of its own ([drop_terminals](#drop_terminals)); empty = all 1 |
+| `extra_names` | cell `[n_extra, 1]` of char | Names of unknown CSV columns |
+| `extra` | cell `[n_extra, 1]` of cells `[n_row, 1]` | Their cells as text |
+
+**Fields of `layout.links`:**
+
+| Field | Size | Description |
+| --- | --- | --- |
+| `i_tx`, `i_rx`, `i_segment` | uint32, `[n_link, 1]` | Site, terminal and segment of each link, 1-based |
+| `image` | uint32, `[n_link, 1]` | Wrap image of the site, 0 = the real site |
+| `i_conf` | uint32, `[n_link, 1]` | Index into `conf_names`, 1-based, from scenario, LOS and indoor state |
+| `conf_names` | cell `[n_conf, 1]` of char | Resolved conf names |
+| `los` | uint32, `[n_link, 1]` | 1 = line of sight |
+| `indoor` | int32, `[n_link, 1]` | Indoor state at the start of the segment, as in the node structs |
+| `floor_id` | uint32, `[n_link, 1]` | Floor number - 1, 0 outdoors, of the drawn state |
+| `d2d_in` | `[n_link, 1]` | Indoor 2D distance in [m] of the drawn state |
+| `o2i_rnd` | `[n_terminal, 4]` | Random inputs of [o2i_loss](#o2i_loss) |
+| `o2i_model` | uint32, `[n_terminal, 1]` | Building O2I model, 1-based index into the list of the family; for every terminal of a family with O2I, also outdoors |
+| `gbsm_seed` | int64, `[n_link, 1]` | Seed of the random phases; equal for one site, image and conf |
+| `seed` | int64 scalar | Master seed, the base of the random values of all stages; -1 = not set |
+| `method`, `sos_preset` | char | Method and SOS preset as used; an empty `method` means not filled |
+| `anchor_freq` | scalar | Anchor frequency of the multi-frequency model in [Hz], default 2e9 |
+| `pol_variability` | logical | Polarization power variability, default `false` |
+| `conf_files` | cell `[n_conf, 1]` of char | Resolved paths of the conf files; empty = not resolved |
+| `layout_hash` | uint64 | Hash of the layout fields that determine the links (see [init_link_states](#init_link_states)) |
+
+- **Rows of a node**: the rows of node `i` are `offset(i)` to `offset(i+1) - 1` (the last node to the end), so each
+  node has at least one row
+- **Inputs**: a field that is missing or empty takes the value of an empty member. Unknown fields are an error unless
+  the field `strict` is `false` (see [General usage notes](#sec-general-usage-notes)); each nested struct
+  has its own `strict`
+- **Wrap vectors**: two vectors form a reduced basis,
+  $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
+  $\pm(a_1 - a_2)$ are the nearest images; the Notes of [layout_csv_read](#layout_csv_read) explain the wrap-around
+
+---
 <a id="attach_terminals"></a>
 ## attach_terminals
 Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
@@ -4456,7 +4591,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#attach_terminals) · [Python](quadriga_li
 ```
 
 ### Inputs:
-- **`layout`** — Layout struct with links from [init_link_states](#init_link_states); fields in [layout_csv_read](#layout_csv_read); Tx nodes required if
+- **`layout`** — Layout struct with links from [init_link_states](#init_link_states); fields in [layout](#layout); Tx nodes required if
   there are terminals
 - **`rule`** — `'large_scale'` or `'rsrp'`; default: `'large_scale'`
 - **`rays`** — `'rsrp'`: rays of all links from [generate_rays](#generate_rays), possibly edited; `{}` or `[]` = generated (Notes);
@@ -4537,7 +4672,7 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, o
 ```
 
 ### Inputs:
-- **`layout_in`** — Valid layout struct, fields in [layout_csv_read](#layout_csv_read); the sectors of one site need different headings
+- **`layout_in`** — Valid layout struct, fields in [layout](#layout); the sectors of one site need different headings
 - **`n_ut`** — UTs per cell (`per_cell`) or in total, at most 1e7 in total; 0 = no UTs
 - **`bounds`** — `[x_min, x_max, y_min, y_max]` in [m], finite, `x_min < x_max`, `y_min < y_max`; required unless
   `layout_in.wrap` has two vectors; default: `[]`
@@ -4586,7 +4721,7 @@ layout_out = quadriga_lib.eval_antennas( layout_in, center_freq );
 ```
 
 ### Inputs:
-- **`layout_in`** — Layout struct, fields in [layout_csv_read](#layout_csv_read)
+- **`layout_in`** — Layout struct, fields in [layout](#layout)
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; replaces `layout_in.center_freq`
   and regenerates all descriptions; `[]` = keep `layout_in.center_freq`; default: `[]`; `[n_freq]`
 
@@ -4638,7 +4773,7 @@ shift = quadriga_lib.export_rays_qrt( fn, layout, rays );
 - **`fn`** — QRT file, replaced if it exists
 - **`layout`** — Layout struct with links from [init_link_states](#init_link_states): one frequency for the TR methods (`'quadriga'`: 1
   to 127), Tx nodes with one row and no speed, no wrap-around, each terminal paired with a site and no row of a terminal
-  at a site position; fields in [layout_csv_read](#layout_csv_read)
+  at a site position; fields in [layout](#layout)
 - **`rays`** — Rays of all links from [generate_rays](#generate_rays), possibly edited, one object with all frequencies per link; `{}`
   = generated for batches of sites with up to 256 links, which bounds the memory; cell array `[n_link, 1]` of 1x1
   structs; default: `{}`
@@ -4723,7 +4858,7 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
 - **`seed`** — Seed >= 0; -1 = system random device; default: -1
 
 ### Outputs:
-- **`layout`** — Layout struct, fields in [layout_csv_read](#layout_csv_read)
+- **`layout`** — Layout struct, fields in [layout](#layout)
 
 ### Example:
 ```matlab
@@ -4815,7 +4950,7 @@ rays = quadriga_lib.generate_rays( layout, i_link, scatterers );
 ```
 
 ### Inputs:
-- **`layout`** — Layout struct with links from [init_link_states](#init_link_states); fields in [layout_csv_read](#layout_csv_read); raises an error if a
+- **`layout`** — Layout struct with links from [init_link_states](#init_link_states); fields in [layout](#layout); raises an error if a
   member that determines the links changed since then, or if the sizes of its members do not match
 - **`i_link`** — Propagation links, 1-based, without repetition; `[]` = all (none for links without entries); default:
   `[]`; `[n_out]`
@@ -4823,7 +4958,7 @@ rays = quadriga_lib.generate_rays( layout, i_link, scatterers );
 
 ### Outputs:
 - **`rays`** — Rays per link and frequency, a cell array `[n_out, 1]` of `1xN` struct arrays with the fields of
-  [ssf_rays](#ssf_rays), `N = n_freq` with one frequency each for the TR methods, `N = 1` with all frequencies for `'quadriga'`
+  [gbsm_rays](#gbsm_rays), `N = n_freq` with one frequency each for the TR methods, `N = 1` with all frequencies for `'quadriga'`
 
 ### Notes:
 - **Chain**: [gbsm_init_phases](#gbsm_init_phases) and [gbsm_draw](#gbsm_draw) of the random sets, [path_loss](#path_loss) (for `rnd_he` and the SF standard
@@ -4868,7 +5003,7 @@ nodes_out = quadriga_lib.generate_track( nodes_in, i_node, type, length, speed, 
 ```
 
 ### Inputs:
-- **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`); fields in [layout_csv_read](#layout_csv_read)
+- **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`); fields in [layout](#layout)
 - **`i_node`** — Node indices, 1-based; `[]` = append a new node
 - **`type`** — Type of the track, not case sensitive:
   - `point`: a point drop with `speed` and a horizontal `direction`; the rows after the first are removed; `length` is
@@ -4954,7 +5089,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_from_rays) · [Python](quadr
 ```
 
 ### Inputs:
-- **`layout`** — Layout struct with links from [init_link_states](#init_link_states); fields in [layout_csv_read](#layout_csv_read); raises an error if a
+- **`layout`** — Layout struct with links from [init_link_states](#init_link_states); fields in [layout](#layout); raises an error if a
   member that determines the links changed since then
 - **`rays`** — Rays of the links from [generate_rays](#generate_rays), possibly edited, with the frequencies of the layout; cell array
   `[n_out, 1]` of `1xN` struct arrays, `N = 1` or `n_freq`
@@ -4974,7 +5109,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_from_rays) · [Python](quadr
   shadow fading; the K-factor ratio stays; default: true
 
 ### Outputs:
-- **`channels`** — Channels, struct array, fields in [hdf5_read_channel](#hdf5_read_channel); `[1, n_channel]`
+- **`channels`** — Channels, struct array, fields in [channel](#channel); `[1, n_channel]`
 - **`index`** — Tx node, Rx node and frequency index of each channel, 1-based; uint64; `[3, n_channel]`
 
 ### Notes:
@@ -5034,7 +5169,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_layout) · [Python](quadriga
 ```
 
 ### Inputs:
-- **`layout`** — Layout struct with `center_freq`; fields in [layout_csv_read](#layout_csv_read); antennas as evaluated in
+- **`layout`** — Layout struct with `center_freq`; fields in [layout](#layout); antennas as evaluated in
   `layout.antenna`, nodes without one use the generic antenna (see [get_channels_from_rays](#get_channels_from_rays))
 - **`i_tx_node`** — Tx node of each Rx terminal, 1-based, e.g. from [attach_terminals](#attach_terminals); `[]` = all Tx nodes; default:
   `[]`; `[n_rx_terminal]`
@@ -5054,7 +5189,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_layout) · [Python](quadriga
 
 ### Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; struct array, fields in
-  [hdf5_read_channel](#hdf5_read_channel); `[1, n_channel]`
+  [channel](#channel); `[1, n_channel]`
 - **`index`** — Tx node, Rx node and frequency index of each channel, 1-based; uint64; `[3, n_channel]`
 
 ### Example:
@@ -5087,7 +5222,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#init_link_states) · [Python](quadriga_li
 
 - Draws for each propagation link (one site, one terminal, one segment) the state that the later stages need: the wrap
   image, the scenario and conf file, the LOS and indoor state and the seeds, stored in `layout_out.links` (fields in
-  [layout_csv_read](#layout_csv_read))
+  [layout](#layout))
 - The states follow from the seeds and the positions, so adding a terminal does not change the states of the others
 - `layout.pairing` does not limit the links; it selects at the output of the channel functions
 
@@ -5098,7 +5233,7 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
 ```
 
 ### Inputs:
-- **`layout_in`** — Layout struct, valid, with `center_freq`; fields in [layout_csv_read](#layout_csv_read)
+- **`layout_in`** — Layout struct, valid, with `center_freq`; fields in [layout](#layout)
 - **`method`** — `'38.901'`, `'38.901_MF'` (TR 38.901 clause 7.6.5.1) or `'quadriga'`, see [generate_rays](#generate_rays); default:
   `'38.901'`
 - **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1]; the other families have
@@ -5191,69 +5326,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#layout_csv_read) · [Python](quadriga_lib
   and antennas with a `grip`, which the channel functions and [attach_terminals](#attach_terminals) reject; default: `true`
 
 ### Outputs:
-- **`layout`** — The layout, a 1x1 struct, which all functions of this section take and return; `name` and `links` are
-  empty. Angles in rad; `offset`, `pairing`, `i_tx`, `i_rx`, `i_segment`, `i_conf` and `o2i_model` are 1-based. A field
-  that is missing or empty in an input struct takes the value of an empty member; unknown fields are an error unless
-  the field `strict` is `false`.
-
-  Fields of `layout`:
-  - `name` — Name of the layout; not stored in the CSV files; String
-  - `tx`, `rx` — Tx nodes (BS, AP) and Rx nodes (UT, STA), fields below; Struct
-  - `links` — Link states of the current realisation, fields below; `[]` = none; Struct
-  - `seed` — Seed of the layout, -1 = not set; int64, scalar
-  - `center_freq` — Simulation frequencies (bands) in [Hz], strictly ascending; `[n_freq, 1]`
-  - `antenna_cols` — Names of the antenna columns of the lines in `antenna_args`; Cell of strings
-  - `antenna_args` — Antenna descriptions, one line for all bands or one per band (see [eval_antennas](#eval_antennas)); Cell of cells
-    of strings
-  - `antenna` — Evaluated arrays, entry `k` a 1xN struct array as in [generate_antenna](#generate_antenna), N = 0 (not evaluated), 1 (all
-    bands) or `n_freq`; Cell `[n_antenna, 1]`
-  - `wrap` — Lattice vectors of the wrap-around in [m], one per column (see Notes); two vectors form a reduced basis,
-    `0 <= a1·a2 <= min(abs(a1)^2, abs(a2)^2) / 2`, so that ±a1, ±a2 and ±(a1 - a2) are the nearest images; empty = none;
-    `[2, 1]` or `[2, 2]`
-  - `pairing` — Site index and terminal index of the linked pairs; empty = all pairs; uint64, `[2, n_pair]`
-
-  Fields of the node structs `layout.tx` and `layout.rx`:
-  - `name` — Site or terminal name, 1 to 255 bytes, without comma, semicolon, quote and line break, and without leading
-    or trailing blank; Cell `[n_node, 1]`
-  - `sector` — Sector number; (`name`, `sector`) is unique; uint32, `[n_node, 1]`
-  - `i_antenna` — Antenna: index into the antenna lists of the layout, 0 = generic antenna; uint32, `[n_node, 1]`
-  - `offset` — First row of each node; the rows of node `i` are `offset(i)` to `offset(i+1) - 1` (the last node to the
-    end); uint64, `[n_node, 1]`
-  - `pos` — Positions in [m]; `[3, n_row]`
-  - `orientation` — Bank, tilt, heading in [rad]; `[3, n_row]`
-  - `direction` — Azimuth, elevation of travel in [rad]; NaN azimuth = along the orientation; NaN on all rows of a
-    track; empty = all NaN; `[2, n_row]`
-  - `speed` — Speed in [m/s] from this row on; empty = 0; `[n_row, 1]`
-  - `time` — Time in [s]; NaN on all rows of a node = not given; empty = none; `[n_row, 1]`
-  - `scenario` — Scenario family or conf name, `''` = none; empty = none; Cell `[n_row, 1]`
-  - `indoor` — -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1; int32, `[n_row, 1]`
-  - `floor` — Floor number from 1, -1 = from z; empty = all -1; int32, `[n_row, 1]`
-  - `d2d_in` — Indoor 2D distance in [m], NaN = draw; empty = all NaN; `[n_row, 1]`
-  - `clutter` — `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN; `[3, n_node]`
-  - `scenpar_override` — Overrides of scenario parameters, one field per key, NaN = none; Struct of `[n_node, 1]`
-  - `seed` — Seed of the site, -1 = derived from the seed of the layout; empty = all -1; int64, `[n_node, 1]`
-  - `relative` — 1 = orientation relative to the direction of motion; empty = all 0; uint32, `[n_node, 1]`
-  - `cell` — Tx nodes only: 0 = the site has no drop cells of its own ([drop_terminals](#drop_terminals)); empty = all 1; uint32,
-    `[n_node, 1]`
-  - `extra_names`, `extra` — Names of unknown CSV columns and their cells as text; Cell `[n_extra, 1]` of cells
-    `[n_row, 1]`
-
-  Fields of `layout.links`:
-  - `i_tx`, `i_rx`, `i_segment` — Site, terminal and segment of each link; uint32, `[n_link, 1]`
-  - `image` — Wrap image of the site, 0 = the real site; uint32, `[n_link, 1]`
-  - `i_conf`, `conf_names` — Index into `conf_names`, from scenario, LOS and indoor state; resolved conf names; uint32,
-    `[n_link, 1]`; cell
-  - `los`, `indoor`, `floor_id`, `d2d_in` — 1 = line of sight; indoor state at the start of the segment, as in the
-    nodes; floor number - 1 (0 outdoors) and indoor 2D distance in [m] of the drawn state; `[n_link, 1]`
-  - `o2i_rnd`, `o2i_model` — Random inputs of [o2i_loss](#o2i_loss); building O2I model, index into the list of the family, for
-    every terminal of a family with O2I, also outdoors; `[n_terminal, 4]`; uint32, `[n_terminal, 1]`
-  - `gbsm_seed`, `seed` — Seed of the random phases, equal for one site, image and conf; master seed, the base of the
-    random values of all stages, -1 = not set; int64, `[n_link, 1]`; scalar
-  - `method`, `sos_preset`, `anchor_freq`, `pol_variability` — Method and SOS preset as used (an empty `method` means
-    not filled); anchor frequency of the multi-frequency model in [Hz]; polarization power variability; Strings, scalar,
-    logical
-  - `conf_files`, `layout_hash` — Resolved paths of the conf files, empty = not resolved; hash of the layout fields that
-    determine the links (see [init_link_states](#init_link_states)); Cell; uint64
+- **`layout`** — The layout, a 1x1 struct, fields in [layout](#layout); `name` and `links` are empty
 - **`extra_tx`**, **`extra_rx`** — Names of the unknown columns of the Tx and Rx file, in file order; cell array of
   strings; `[n_extra, 1]`
 
@@ -5304,7 +5377,7 @@ quadriga_lib.layout_csv_write( fn_tx, fn_rx, layout, compact );
 ### Inputs:
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files; `''` = not written; different files (also if the paths are spelled
   differently)
-- **`layout`** — Layout struct, must be valid; fields in [layout_csv_read](#layout_csv_read)
+- **`layout`** — Layout struct, must be valid; fields in [layout](#layout)
 - **`compact`** — `true`: cells that the reader fills in are left empty; `false`: every cell is written; default: `true`
 
 ### Notes:
@@ -5336,7 +5409,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#sample_track) · [Python](quadriga_lib_ap
 ```
 
 ### Inputs:
-- **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`); fields in [layout_csv_read](#layout_csv_read)
+- **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`); fields in [layout](#layout)
 - **`i_node`** — Node index, 1-based
 - **`times`** — Snapshot times in [s], finite; `[]` = one snapshot per row; `[n_snap]`
 
@@ -5397,7 +5470,7 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, rx, i_node, center_
 ```
 
 ### Inputs:
-- **`layout_in`** — Layout struct, fields in [layout_csv_read](#layout_csv_read); its antenna lists must fit its nodes and frequencies
+- **`layout_in`** — Layout struct, fields in [layout](#layout); its antenna lists must fit its nodes and frequencies
 - **`type`** — Antenna type of [generate_antenna](#generate_antenna), e.g. `'3GPP'`, `'dipole'`; a QDANT file, i.e. a name ending in
   `.qdant` (any case), absolute or relative to the current folder; or `'none'` (no antenna, for all bands, without
   `args`)
@@ -5478,8 +5551,8 @@ layout_out = quadriga_lib.set_antenna_array( layout_in, array, rx, i_node, cente
 ```
 
 ### Inputs:
-- **`layout_in`** — Layout struct, fields in [layout_csv_read](#layout_csv_read); its antenna lists must fit its nodes and frequencies
-- **`array`** — Valid single-frequency array, 1x1 struct, fields as in [generate_antenna](#generate_antenna)
+- **`layout_in`** — Layout struct, fields in [layout](#layout); its antenna lists must fit its nodes and frequencies
+- **`array`** — Valid single-frequency array, 1x1 struct, fields in [arrayant](#arrayant)
 - **`rx`** — `false`: set the antenna of Tx nodes (`layout_in.tx`); `true`: of Rx nodes (`layout_in.rx`); default:
   `false`
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by `rx`, 1-based; `[]` = all of them; default: `[]`
@@ -5523,7 +5596,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#set_grip) · [Python](quadriga_lib_api_py
 ```
 
 ### Inputs:
-- **`layout_in`** — Layout struct, fields in [layout_csv_read](#layout_csv_read)
+- **`layout_in`** — Layout struct, fields in [layout](#layout)
 - **`args`** — Struct with the arguments of the `3GPP-UT` antenna, as in [set_antenna](#set_antenna), e.g.
   `struct( 'locations', [1 7 3 5] )`; without `grip` and `center_freq`; default: `[]` (none)
 - **`i_node`** — Rx node indices, 1-based; all nodes with the name of a given node are set; `[]` = all; default: `[]`
@@ -5594,7 +5667,7 @@ nodes_out = quadriga_lib.set_orientation( nodes_in, orientation, i_node, force )
 ```
 
 ### Inputs:
-- **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`); fields in [layout_csv_read](#layout_csv_read)
+- **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`); fields in [layout](#layout)
 - **`orientation`** — Bank, tilt, heading in [rad], 3 finite values; `[]` = 0; default: `[]`
 - **`i_node`** — Node indices, 1-based; `[]` = all nodes; default: `[]`
 - **`force`** — `false`: orientation from the motion of tracks, plus `orientation` as offset; `true`: `orientation` on

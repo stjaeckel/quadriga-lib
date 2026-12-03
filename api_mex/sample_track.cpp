@@ -25,7 +25,7 @@ Positions and orientations of a node at snapshot times
 ```
 
 ## Inputs:
-- **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`); fields in [[layout_csv_read]]
+- **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`); fields in [[layout]]
 - **`i_node`** — Node index, 1-based
 - **`times`** — Snapshot times in [s], finite; `[]` = one snapshot per row; `[n_snap]`
 

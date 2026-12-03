@@ -29,7 +29,7 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
 ```
 
 ## Inputs:
-- **`layout`** — Layout struct with links from [[init_link_states]]; fields in [[layout_csv_read]]; raises an error if a
+- **`layout`** — Layout struct with links from [[init_link_states]]; fields in [[layout]]; raises an error if a
   member that determines the links changed since then
 - **`rays`** — Rays of the links from [[generate_rays]], possibly edited, with the frequencies of the layout; cell array
   `[n_out, 1]` of `1xN` struct arrays, `N = 1` or `n_freq`
@@ -49,7 +49,7 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   shadow fading; the K-factor ratio stays; default: true
 
 ## Outputs:
-- **`channels`** — Channels, struct array, fields in [[hdf5_read_channel]]; `[1, n_channel]`
+- **`channels`** — Channels, struct array, fields in [[channel]]; `[1, n_channel]`
 - **`index`** — Tx node, Rx node and frequency index of each channel, 1-based; uint64; `[3, n_channel]`
 
 ## Notes:

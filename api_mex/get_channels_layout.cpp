@@ -31,7 +31,7 @@ Channel coefficients of a layout in one call
 ```
 
 ## Inputs:
-- **`layout`** — Layout struct with `center_freq`; fields in [[layout_csv_read]]; antennas as evaluated in
+- **`layout`** — Layout struct with `center_freq`; fields in [[layout]]; antennas as evaluated in
   `layout.antenna`, nodes without one use the generic antenna (see [[get_channels_from_rays]])
 - **`i_tx_node`** — Tx node of each Rx terminal, 1-based, e.g. from [[attach_terminals]]; `[]` = all Tx nodes; default:
   `[]`; `[n_rx_terminal]`
@@ -51,7 +51,7 @@ Channel coefficients of a layout in one call
 
 ## Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; struct array, fields in
-  [[hdf5_read_channel]]; `[1, n_channel]`
+  [[channel]]; `[1, n_channel]`
 - **`index`** — Tx node, Rx node and frequency index of each channel, 1-based; uint64; `[3, n_channel]`
 
 ## Example:

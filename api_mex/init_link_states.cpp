@@ -16,7 +16,7 @@ Draw the discrete state of the propagation links of a layout (stage 1 of the cha
 
 - Draws for each propagation link (one site, one terminal, one segment) the state that the later stages need: the wrap
   image, the scenario and conf file, the LOS and indoor state and the seeds, stored in `layout_out.links` (fields in
-  [[layout_csv_read]])
+  [[layout]])
 - The states follow from the seeds and the positions, so adding a terminal does not change the states of the others
 - `layout.pairing` does not limit the links; it selects at the output of the channel functions
 
@@ -27,7 +27,7 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout struct, valid, with `center_freq`; fields in [[layout_csv_read]]
+- **`layout_in`** — Layout struct, valid, with `center_freq`; fields in [[layout]]
 - **`method`** — `'38.901'`, `'38.901_MF'` (TR 38.901 clause 7.6.5.1) or `'quadriga'`, see [[generate_rays]]; default:
   `'38.901'`
 - **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1]; the other families have

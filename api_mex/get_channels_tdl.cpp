@@ -77,7 +77,7 @@ chan = quadriga_lib.get_channels_tdl( model, n_tx, n_rx, center_freq, n_drop, se
   after the beams and the window; default: true
 
 ## Output:
-- **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [[hdf5_read_channel]], named
+- **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [[channel]], named
   `'TDL-A_0'`, `'TDL-A_1'`, … (`'TDLA30_0'`, … for TDLA30):
   - `coeff` `[n_rx, n_tx, n_path, n_snap]` (uplink `[n_tx, n_rx, n_path, n_snap]`) and `delay` `[1, 1, n_path, n_snap]`
   - `path_gain` `[n_path, n_snap]`: the path powers of the scaled table
@@ -144,7 +144,7 @@ chan = quadriga_lib.get_channels_tdl( 'NTN-TDL-A', 1, 2, 2e9, 1, 1, 50e-9, [1e-3
 - **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift)
 
 ## See also:
-- [[hdf5_read_channel]] (the fields of the channels)
+- [[channel]] (the fields of the channels)
 - [[freq_response]] (frequency response of the channels at given subcarriers)
 - [[get_channels_cdl]] (the CDL models with antenna arrays)
 - [[spatial_correlation]] (the correlation matrices of TS 36.101 and TS 38.101-4 for `corr`)

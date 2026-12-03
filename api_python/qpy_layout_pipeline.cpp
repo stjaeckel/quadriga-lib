@@ -29,7 +29,7 @@ channels, index = quadriga_lib.layout.get_channels_layout( layout, *, i_tx_node,
 ```
 
 ## Inputs:
-- **`layout`** — Layout dict with `center_freq`; keys in [[layout.csv_read]]; antennas as evaluated in
+- **`layout`** — Layout dict with `center_freq`; keys in [[layout]]; antennas as evaluated in
   `layout["antenna"]`, nodes without one use the generic antenna (see [[get_channels_from_rays]])
 - **`i_tx_node`** — Tx node of each Rx terminal, 0-based, e.g. from [[attach_terminals]]; `None` = all Tx nodes; default:
   None; `(n_rx_terminal,)`
@@ -46,13 +46,13 @@ channels, index = quadriga_lib.layout.get_channels_layout( layout, *, i_tx_node,
 - **`seed`** — Master seed for empty links, as in [[init_link_states]]; with filled links only -1; default: -1
 - **`config_dirs`** — Folders of user conf files for empty links, searched before the shipped folder; str or list of
   str; default: None
-- **`stack`** — Snapshot layout of the channels as in [[hdf5_read_channel]]; default: `False`
+- **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ## Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; list of channel dicts, keys in
-  [[hdf5_read_channel]]
+  [[channel]]
 - **`index`** — Tx node, Rx node and frequency index of each channel, 0-based; int64; `(3, n_channel)`
 
 ## Example:
@@ -111,7 +111,7 @@ Draw the discrete state of the propagation links of a layout (stage 1 of the cha
 
 - Draws for each propagation link (one site, one terminal, one segment) the state that the later stages need: the wrap
   image, the scenario and conf file, the LOS and indoor state and the seeds, stored in `layout["links"]` (keys in
-  [[layout.csv_read]])
+  [[layout]])
 - The states follow from the seeds and the positions, so adding a terminal does not change the states of the others
 - `layout["pairing"]` does not limit the links; it selects at the output of the channel functions
 
@@ -122,7 +122,7 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout dict, valid, with `center_freq`; keys in [[layout.csv_read]]
+- **`layout_in`** — Layout dict, valid, with `center_freq`; keys in [[layout]]
 - **`method`** — `"38.901"`, `"38.901_MF"` (TR 38.901 clause 7.6.5.1) or `"quadriga"`, see [[generate_rays]]; default:
   `"38.901"`
 - **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1], `(1,)`; the other
@@ -188,7 +188,7 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
 ## See also:
 - [[generate_rays]], [[get_channels_from_rays]] (stages 2 and 3)
 - [[get_channels_layout]] (all stages in one call)
-- [[layout.csv_read]] (the keys of `layout["links"]`)
+- [[layout]] (the keys of `layout["links"]`)
 MD!*/
 py::dict init_link_states(const py::dict &layout_in,
                           const std::string &method,
@@ -225,7 +225,7 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers, strict 
 ```
 
 ## Inputs:
-- **`layout`** — Layout dict with links from [[init_link_states]]; keys in [[layout.csv_read]]; raises an error if a
+- **`layout`** — Layout dict with links from [[init_link_states]]; keys in [[layout]]; raises an error if a
   member that determines the links changed since then, or if the sizes of its members do not match
 - **`i_link`** — Propagation links, 0-based, without repetition; `None` = all (none for links without entries); default:
   None; `(n_out,)`
@@ -234,7 +234,7 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers, strict 
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`rays`** — Rays per link and frequency, a list of `n_out` lists of `N` ray dicts with the keys of [[ssf_rays]],
+- **`rays`** — Rays per link and frequency, a list of `n_out` lists of `N` ray dicts, keys in [[gbsm_rays]],
   `N = n_freq` with one frequency each for the TR methods, `N = 1` with all frequencies for `"quadriga"`
 
 ## Notes:
@@ -288,7 +288,7 @@ channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i
 ```
 
 ## Inputs:
-- **`layout`** — Layout dict with links from [[init_link_states]]; keys in [[layout.csv_read]]; raises an error if a
+- **`layout`** — Layout dict with links from [[init_link_states]]; keys in [[layout]]; raises an error if a
   member that determines the links changed since then
 - **`rays`** — Rays of the links from [[generate_rays]], possibly edited, with the frequencies of the layout; list of
   `n_out` lists of `N` ray dicts (a ray dict alone for a link with one), `N = 1` or `n_freq`
@@ -306,12 +306,12 @@ channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i
 - **`use_absolute_delays`** — Include the LOS delay in all delays; default: `False`
 - **`link_gain`** — `False`: the link gain is left out (0 dB), so the coefficients have no path loss, O2I loss and
   shadow fading; the K-factor ratio stays; default: `True`
-- **`stack`** — Snapshot layout of the channels as in [[hdf5_read_channel]]; default: `False`
+- **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`channels`** — Channels; list of channel dicts, keys in [[hdf5_read_channel]]
+- **`channels`** — Channels; list of channel dicts, keys in [[channel]]
 - **`index`** — Tx node, Rx node and frequency index of each channel, 0-based; int64; `(3, n_channel)`
 
 ## Notes:
@@ -397,7 +397,7 @@ i_tx_node, i_site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, ru
 
 ## Inputs:
 - **`layout`** — Layout dict with links from [[init_link_states]], Tx nodes required if there are terminals; keys in
-  [[layout.csv_read]]
+  [[layout]]
 - **`rule`** — `"large_scale"` or `"rsrp"`; default: `"large_scale"`
 - **`rays`** — `"rsrp"`: rays of all links from [[generate_rays]], possibly edited; `None` or `[]` = generated (Notes);
   list of `n_link` lists of `N` ray dicts (a ray dict alone for a link with one), `N = 1` or `n_freq`; default: None
@@ -504,7 +504,7 @@ shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays, strict )
 - **`fn`** — QRT file, str or path-like, replaced if it exists
 - **`layout`** — Layout dict with links from [[init_link_states]]: one frequency for the TR methods (`"quadriga"`: 1 to
   127), Tx nodes with one row and no speed, no wrap-around, each terminal paired with a site and no row of a terminal at
-  a site position; keys in [[layout.csv_read]]
+  a site position; keys in [[layout]]
 - **`rays`** — Rays of all links from [[generate_rays]], possibly edited, one object with all frequencies per link;
   `None` = generated for batches of sites with up to 256 links, which bounds the memory; list of `n_link` lists of one
   ray dict (or the ray dicts alone); default: None

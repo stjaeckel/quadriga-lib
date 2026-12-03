@@ -15,7 +15,7 @@ A **layout** describes a radio network for channel simulation: the transmitters 
 and how they move, which antenna each one has and which scenario applies. The functions of this section create layouts,
 store them in files, move the nodes along tracks and compute the channels of all Tx-Rx pairs.
 
-**What a layout holds** (a struct, fields in [[layout_csv_read]]):
+**What a layout holds** (a struct, fields in [[layout]]):
 
 - The **Tx nodes** in `layout.tx` (base stations, access points) and the **Rx nodes** in `layout.rx` (user terminals,
   stations), each a struct of flat arrays. A node has a name, a sector number, an antenna and one or more rows:
@@ -80,6 +80,92 @@ Random values follow from the seeds and the positions, not from the order of eva
 threads. The file format is described in [Layout CSV files](formats.html#layout_csv).
 SECTION_DESC!*/
 
+/*!SECTION_DESC
+# layout
+Layout struct
+
+- A network layout: the Tx nodes `layout.tx` and the Rx nodes `layout.rx`, the antennas they use, the simulation
+  frequencies and the link states `layout.links` of one realisation (see **What a layout holds** above)
+- Created by [[generate_layout]] or [[layout_csv_read]], stored by [[layout_csv_write]]; the other functions of this
+  section take it or its node structs `tx`, `rx`, and those that change it return it
+- A 1x1 struct. `tx` and `rx` are structs of flat arrays, one table of nodes each: per-node fields have one entry per
+  node, per-row fields one per row; the fields are the columns of the [Layout CSV
+  files](formats.html#layout-csv-columns)
+- `links` is written by [[init_link_states]] and read by the later stages, one entry per propagation link (one site,
+  one terminal, one segment); it is not stored in the CSV files
+
+**Fields of `layout`:**
+
+| Field | Size | Description |
+| --- | --- | --- |
+| `name` | char | Name of the layout; not stored in the CSV files |
+| `tx`, `rx` | struct | Tx nodes (BS, AP) and Rx nodes (UT, STA), fields below |
+| `links` | struct | Link states of the current realisation, fields below; `[]` = none |
+| `seed` | int64 scalar | Seed of the layout, -1 = not set |
+| `center_freq` | `[n_freq, 1]` | Simulation frequencies (bands) in [Hz], strictly ascending |
+| `antenna_cols` | cell `[n_col, 1]` of char | Names of the antenna columns of the lines in `antenna_args` |
+| `antenna_args` | cell `[n_antenna, 1]` of cells of char | Antenna descriptions, one line for all bands or one per band (see [[eval_antennas]]) |
+| `antenna` | cell `[n_antenna, 1]` of 1xN struct arrays | Evaluated arrays ([[arrayant]]), N = 0 (not evaluated), 1 (all bands) or `n_freq` |
+| `wrap` | `[2, 1]` or `[2, 2]` | Lattice vectors of the wrap-around in [m], one per column (see Notes); empty = none |
+| `pairing` | uint64, `[2, n_pair]` | Site index and terminal index of the linked pairs, 1-based; empty = all pairs |
+
+**Fields of the node structs `layout.tx` and `layout.rx`:**
+
+| Field | Size | Description |
+| --- | --- | --- |
+| `name` | cell `[n_node, 1]` of char | Site or terminal name, 1 to 255 bytes, without comma, semicolon, quote and line break, and without leading or trailing blank |
+| `sector` | uint32, `[n_node, 1]` | Sector number; (`name`, `sector`) is unique |
+| `i_antenna` | uint32, `[n_node, 1]` | Antenna: 1-based index into the antenna lists of the layout, 0 = generic antenna |
+| `offset` | uint64, `[n_node, 1]` | First row of each node, 1-based |
+| `pos` | `[3, n_row]` | Positions in [m] |
+| `orientation` | `[3, n_row]` | Bank, tilt, heading in [rad] |
+| `direction` | `[2, n_row]` | Azimuth, elevation of travel in [rad]; NaN azimuth = along the orientation; NaN on all rows of a track; empty = all NaN |
+| `speed` | `[n_row, 1]` | Speed in [m/s] from this row on; empty = 0 |
+| `time` | `[n_row, 1]` | Time in [s]; NaN on all rows of a node = not given; empty = none |
+| `scenario` | cell `[n_row, 1]` of char | Scenario family or conf name, `''` = none; empty = none |
+| `indoor` | int32, `[n_row, 1]` | -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1 |
+| `floor` | int32, `[n_row, 1]` | Floor number from 1, -1 = from z; empty = all -1 |
+| `d2d_in` | `[n_row, 1]` | Indoor 2D distance in [m], NaN = draw; empty = all NaN |
+| `clutter` | `[3, n_node]` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN |
+| `scenpar_override` | struct, each field `[n_node, 1]` | Overrides of scenario parameters, one field per key, NaN = none |
+| `seed` | int64, `[n_node, 1]` | Seed of the site, -1 = derived from the seed of the layout; empty = all -1 |
+| `relative` | uint32, `[n_node, 1]` | 1 = orientation relative to the direction of motion; empty = all 0 |
+| `cell` | uint32, `[n_node, 1]` | Tx nodes only: 0 = the site has no drop cells of its own ([[drop_terminals]]); empty = all 1 |
+| `extra_names` | cell `[n_extra, 1]` of char | Names of unknown CSV columns |
+| `extra` | cell `[n_extra, 1]` of cells `[n_row, 1]` | Their cells as text |
+
+**Fields of `layout.links`:**
+
+| Field | Size | Description |
+| --- | --- | --- |
+| `i_tx`, `i_rx`, `i_segment` | uint32, `[n_link, 1]` | Site, terminal and segment of each link, 1-based |
+| `image` | uint32, `[n_link, 1]` | Wrap image of the site, 0 = the real site |
+| `i_conf` | uint32, `[n_link, 1]` | Index into `conf_names`, 1-based, from scenario, LOS and indoor state |
+| `conf_names` | cell `[n_conf, 1]` of char | Resolved conf names |
+| `los` | uint32, `[n_link, 1]` | 1 = line of sight |
+| `indoor` | int32, `[n_link, 1]` | Indoor state at the start of the segment, as in the node structs |
+| `floor_id` | uint32, `[n_link, 1]` | Floor number - 1, 0 outdoors, of the drawn state |
+| `d2d_in` | `[n_link, 1]` | Indoor 2D distance in [m] of the drawn state |
+| `o2i_rnd` | `[n_terminal, 4]` | Random inputs of [[o2i_loss]] |
+| `o2i_model` | uint32, `[n_terminal, 1]` | Building O2I model, 1-based index into the list of the family; for every terminal of a family with O2I, also outdoors |
+| `gbsm_seed` | int64, `[n_link, 1]` | Seed of the random phases; equal for one site, image and conf |
+| `seed` | int64 scalar | Master seed, the base of the random values of all stages; -1 = not set |
+| `method`, `sos_preset` | char | Method and SOS preset as used; an empty `method` means not filled |
+| `anchor_freq` | scalar | Anchor frequency of the multi-frequency model in [Hz], default 2e9 |
+| `pol_variability` | logical | Polarization power variability, default `false` |
+| `conf_files` | cell `[n_conf, 1]` of char | Resolved paths of the conf files; empty = not resolved |
+| `layout_hash` | uint64 | Hash of the layout fields that determine the links (see [[init_link_states]]) |
+
+- **Rows of a node**: the rows of node `i` are `offset(i)` to `offset(i+1) - 1` (the last node to the end), so each
+  node has at least one row
+- **Inputs**: a field that is missing or empty takes the value of an empty member. Unknown fields are an error unless
+  the field `strict` is `false` (see [General usage notes](mex_api.html#sec-general-usage-notes)); each nested struct
+  has its own `strict`
+- **Wrap vectors**: two vectors form a reduced basis,
+  $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
+  $\pm(a_1 - a_2)$ are the nearest images; the Notes of [[layout_csv_read]] explain the wrap-around
+SECTION_DESC!*/
+
 /*!MD
 # LAYOUT_CSV_READ
 Read the Tx and Rx CSV files of a layout
@@ -103,69 +189,7 @@ Read the Tx and Rx CSV files of a layout
   and antennas with a `grip`, which the channel functions and [[attach_terminals]] reject; default: `true`
 
 ## Outputs:
-- **`layout`** — The layout, a 1x1 struct, which all functions of this section take and return; `name` and `links` are
-  empty. Angles in rad; `offset`, `pairing`, `i_tx`, `i_rx`, `i_segment`, `i_conf` and `o2i_model` are 1-based. A field
-  that is missing or empty in an input struct takes the value of an empty member; unknown fields are an error unless
-  the field `strict` is `false`.
-
-  Fields of `layout`:
-  - `name` — Name of the layout; not stored in the CSV files; String
-  - `tx`, `rx` — Tx nodes (BS, AP) and Rx nodes (UT, STA), fields below; Struct
-  - `links` — Link states of the current realisation, fields below; `[]` = none; Struct
-  - `seed` — Seed of the layout, -1 = not set; int64, scalar
-  - `center_freq` — Simulation frequencies (bands) in [Hz], strictly ascending; `[n_freq, 1]`
-  - `antenna_cols` — Names of the antenna columns of the lines in `antenna_args`; Cell of strings
-  - `antenna_args` — Antenna descriptions, one line for all bands or one per band (see [[eval_antennas]]); Cell of cells
-    of strings
-  - `antenna` — Evaluated arrays, entry `k` a 1xN struct array as in [[generate_antenna]], N = 0 (not evaluated), 1 (all
-    bands) or `n_freq`; Cell `[n_antenna, 1]`
-  - `wrap` — Lattice vectors of the wrap-around in [m], one per column (see Notes); two vectors form a reduced basis,
-    `0 <= a1·a2 <= min(abs(a1)^2, abs(a2)^2) / 2`, so that ±a1, ±a2 and ±(a1 - a2) are the nearest images; empty = none;
-    `[2, 1]` or `[2, 2]`
-  - `pairing` — Site index and terminal index of the linked pairs; empty = all pairs; uint64, `[2, n_pair]`
-
-  Fields of the node structs `layout.tx` and `layout.rx`:
-  - `name` — Site or terminal name, 1 to 255 bytes, without comma, semicolon, quote and line break, and without leading
-    or trailing blank; Cell `[n_node, 1]`
-  - `sector` — Sector number; (`name`, `sector`) is unique; uint32, `[n_node, 1]`
-  - `i_antenna` — Antenna: index into the antenna lists of the layout, 0 = generic antenna; uint32, `[n_node, 1]`
-  - `offset` — First row of each node; the rows of node `i` are `offset(i)` to `offset(i+1) - 1` (the last node to the
-    end); uint64, `[n_node, 1]`
-  - `pos` — Positions in [m]; `[3, n_row]`
-  - `orientation` — Bank, tilt, heading in [rad]; `[3, n_row]`
-  - `direction` — Azimuth, elevation of travel in [rad]; NaN azimuth = along the orientation; NaN on all rows of a
-    track; empty = all NaN; `[2, n_row]`
-  - `speed` — Speed in [m/s] from this row on; empty = 0; `[n_row, 1]`
-  - `time` — Time in [s]; NaN on all rows of a node = not given; empty = none; `[n_row, 1]`
-  - `scenario` — Scenario family or conf name, `''` = none; empty = none; Cell `[n_row, 1]`
-  - `indoor` — -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1; int32, `[n_row, 1]`
-  - `floor` — Floor number from 1, -1 = from z; empty = all -1; int32, `[n_row, 1]`
-  - `d2d_in` — Indoor 2D distance in [m], NaN = draw; empty = all NaN; `[n_row, 1]`
-  - `clutter` — `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN; `[3, n_node]`
-  - `scenpar_override` — Overrides of scenario parameters, one field per key, NaN = none; Struct of `[n_node, 1]`
-  - `seed` — Seed of the site, -1 = derived from the seed of the layout; empty = all -1; int64, `[n_node, 1]`
-  - `relative` — 1 = orientation relative to the direction of motion; empty = all 0; uint32, `[n_node, 1]`
-  - `cell` — Tx nodes only: 0 = the site has no drop cells of its own ([[drop_terminals]]); empty = all 1; uint32,
-    `[n_node, 1]`
-  - `extra_names`, `extra` — Names of unknown CSV columns and their cells as text; Cell `[n_extra, 1]` of cells
-    `[n_row, 1]`
-
-  Fields of `layout.links`:
-  - `i_tx`, `i_rx`, `i_segment` — Site, terminal and segment of each link; uint32, `[n_link, 1]`
-  - `image` — Wrap image of the site, 0 = the real site; uint32, `[n_link, 1]`
-  - `i_conf`, `conf_names` — Index into `conf_names`, from scenario, LOS and indoor state; resolved conf names; uint32,
-    `[n_link, 1]`; cell
-  - `los`, `indoor`, `floor_id`, `d2d_in` — 1 = line of sight; indoor state at the start of the segment, as in the
-    nodes; floor number - 1 (0 outdoors) and indoor 2D distance in [m] of the drawn state; `[n_link, 1]`
-  - `o2i_rnd`, `o2i_model` — Random inputs of [[o2i_loss]]; building O2I model, index into the list of the family, for
-    every terminal of a family with O2I, also outdoors; `[n_terminal, 4]`; uint32, `[n_terminal, 1]`
-  - `gbsm_seed`, `seed` — Seed of the random phases, equal for one site, image and conf; master seed, the base of the
-    random values of all stages, -1 = not set; int64, `[n_link, 1]`; scalar
-  - `method`, `sos_preset`, `anchor_freq`, `pol_variability` — Method and SOS preset as used (an empty `method` means
-    not filled); anchor frequency of the multi-frequency model in [Hz]; polarization power variability; Strings, scalar,
-    logical
-  - `conf_files`, `layout_hash` — Resolved paths of the conf files, empty = not resolved; hash of the layout fields that
-    determine the links (see [[init_link_states]]); Cell; uint64
+- **`layout`** — The layout, a 1x1 struct, fields in [[layout]]; `name` and `links` are empty
 - **`extra_tx`**, **`extra_rx`** — Names of the unknown columns of the Tx and Rx file, in file order; cell array of
   strings; `[n_extra, 1]`
 

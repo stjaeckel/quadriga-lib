@@ -4,6 +4,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/mex_api.html#sec-antenn
 
 | Function | Summary |
 | --- | --- |
+| [Arrayant struct](#arrayant) | |
 | [apply_port_weights](#apply_port_weights) | Apply the port weights of an antenna array: one pattern per port |
 | [calc_beamwidth](#calc_beamwidth) | Calculate the beamwidth and pointing angles of the elements of an antenna array in degrees |
 | [calc_directivity](#calc_directivity) | Calculate the directivity in dBi of the elements of an antenna array |
@@ -19,7 +20,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/mex_api.html#sec-antenn
 | [rotate_pattern](#rotate_pattern) | Rotate the patterns of an antenna array using Euler rotations |
 
 The functions of this section create, inspect, transform and store antenna and acoustic arrays. They share one data
-structure, the arrayant struct (fields in [generate_antenna](#generate_antenna)): complex polarimetric patterns of the elements on an
+structure, the arrayant struct (fields in [arrayant](#arrayant)): complex polarimetric patterns of the elements on an
 azimuth and elevation grid, the element positions and the port weights. The channel functions take it as transmit and
 receive antenna.
 
@@ -62,6 +63,35 @@ speed.
 Arrays are stored in the [QDANT file format](../../formats/qdant.md).
 
 ---
+<a id="arrayant"></a>
+## Arrayant struct
+
+Also in: [C++](../cpp/antennas-transducers-and-patterns.md#arrayant) · [Python](../python/antennas-transducers-and-patterns.md#arrayant)
+
+- An antenna or acoustic array: the patterns of its elements on an azimuth and elevation grid, the element positions
+  and the port weights (see **Terms** above)
+- Created by [generate_antenna](#generate_antenna), [generate_irs](#generate_irs), [generate_speaker](#generate_speaker) and [qdant_read](#qdant_read); the other functions of
+  this section and the channel functions take it
+- A multi-frequency array is a 1xN struct array of such structs (see **Multi-frequency array** above)
+
+| Field | Size | Description |
+| --- | --- | --- |
+| `e_theta` | `[n_elevation, n_azimuth, n_elements]` | e-theta (vertical) field component, complex |
+| `e_phi` | `[n_elevation, n_azimuth, n_elements]` | e-phi (horizontal) field component, complex |
+| `azimuth_grid` | `[1, n_azimuth]` | Azimuth angles in rad, in $[-\pi, \pi]$, strictly increasing |
+| `elevation_grid` | `[1, n_elevation]` | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
+| `element_pos` | `[3, n_elements]` or empty | Element (x, y, z) positions relative to the phase center, in m |
+| `port_weights` | `[n_elements, n_ports]` or empty | Port weights, complex |
+| `center_freq` | scalar | Center frequency in Hz |
+| `name` | char | Name of the antenna array object |
+
+- **Inputs**: `e_theta`, `e_phi`, `azimuth_grid` and `elevation_grid` are mandatory; the others are optional (defaults:
+  identity port weights, zero positions, 299792458 Hz). Real arrays are accepted for the complex fields. Unknown fields
+  are an error unless the field `strict` is `false` (see [General usage notes](general-usage-notes.md))
+- **Empty fields**: all functions give the same results for an empty `element_pos` and empty port weights as for zeros
+  and identity, except the IRS array of [get_channels_irs](channel-generators.md#get_channels_irs), whose port weights hold the IRS weights and must be given
+
+---
 <a id="apply_port_weights"></a>
 ## apply_port_weights
 Apply the port weights of an antenna array: one pattern per port
@@ -81,7 +111,7 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
 ```
 
 ### Inputs:
-- **`arrayant_in`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency array
+- **`arrayant_in`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array
 - **`freq_new`** — Output frequencies in Hz, positive and finite; a 1x1 struct has one pattern, so that only the phase
   of the element positions follows `freq_new`; `[n_freq_new]`; default: the `center_freq` of the entries, one output per
   entry
@@ -128,7 +158,7 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#calc_beamwidth) · [P
 ```
 
 ### Inputs:
-- **`arrayant`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency array with `n_freq`
+- **`arrayant`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array with `n_freq`
   entries
 - **`i_element`** — Element indices, 1-based, duplicates allowed; `[n_out]`; default: all elements
 - **`threshold_dB`** — Threshold below the peak in dB, positive and finite; use 3 for widths defined at 3 dB, as in
@@ -174,7 +204,7 @@ directivity_dBi = quadriga_lib.calc_directivity( arrayant, i_element );
 ```
 
 ### Inputs:
-- **`arrayant`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency array with `n_freq`
+- **`arrayant`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array with `n_freq`
   entries
 - **`i_element`** — Element indices, 1-based, duplicates allowed; `[n_out]`; default: all elements
 
@@ -209,7 +239,7 @@ arrayant_out = quadriga_lib.copy_element( arrayant_in, i_source, i_target );
 ```
 
 ### Inputs:
-- **`arrayant_in`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency array; the same
+- **`arrayant_in`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array; the same
   copy is made in every entry
 - **`i_source`** — Index of the element to copy, 1-based, at most `n_elements`; scalar, or `[n_copy]` for pairwise
   copies from `i_source(k)` to `i_target(k)`
@@ -245,7 +275,7 @@ quadriga_lib.export_pattern_obj( fn, arrayant, directivity_range_dB, colormap, o
 ### Inputs:
 - **`fn`** — Output OBJ file name, must end in `.obj`; the colormap is written to a `.mtl` file of the same name;
   existing files are overwritten
-- **`arrayant`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency array; the exported
+- **`arrayant`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array; the exported
   elements must have finite field values and must not be zero in all directions
 - **`directivity_range_dB`** — Range of the plot below the peak in dB, finite and not 0; the sign is ignored; default:
   30
@@ -355,22 +385,8 @@ ant = quadriga_lib.generate_antenna( '3GPP-UT', res, center_freq, element, [], [
   disabled beams; needs no memory for the element patterns; default: `false`
 
 ### Output:
-- **`ant`** — Arrayant struct; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·n_beams·Mg·Ng` ports
-  (`ula`, `3GPP`); with `apply_weights`, one element per active port. Fields:
-   | Field            | Description                                               | Size                                   |
-   | ---------------- | --------------------------------------------------------- | -------------------------------------- |
-   | `e_theta`        | e-theta field component, complex                          | `[n_elevation, n_azimuth, n_elements]` |
-   | `e_phi`          | e-phi field component, complex                            | `[n_elevation, n_azimuth, n_elements]` |
-   | `azimuth_grid`   | Azimuth angles in rad, -π to π, strictly increasing       | `[1, n_azimuth]`                       |
-   | `elevation_grid` | Elevation angles in rad, -π/2 to π/2, strictly increasing | `[1, n_elevation]`                     |
-   | `element_pos`    | Element (x,y,z) positions in meters                       | `[3, n_elements]`                      |
-   | `port_weights`   | Port weights, complex                                     | `[n_elements, n_ports]`                |
-   | `center_freq`    | Center frequency in Hz                                    | scalar                                 |
-   | `name`           | Name of the antenna array object                          | string                                 |
-
-   As an input to other functions, the fields `e_theta`, `e_phi`, `azimuth_grid`, `elevation_grid` are mandatory;
-   the others are optional (defaults: identity port weights, zero positions, 299792458 Hz). Real arrays are accepted
-   for the complex fields.
+- **`ant`** — Arrayant struct, fields in [arrayant](#arrayant); panel arrays have `P·M·N·Mg·Ng` elements and
+  `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with `apply_weights`, one element per active port
 
 ### Example:
 ```matlab
@@ -471,7 +487,7 @@ irs = quadriga_lib.generate_irs( res, center_freq, element, panel, spacing, pol,
   `[1, 2]`; one column: pan 0; default: `[]`
 
 ### Output:
-- **`irs`** — Arrayant struct (fields as in [generate_antenna](#generate_antenna)) with `P·M·N·Mg·Ng` elements and port weights
+- **`irs`** — Arrayant struct (fields in [arrayant](#arrayant)) with `P·M·N·Mg·Ng` elements and port weights
   `[n_elements, n_codebook]`; the polarizations at a position have the same weight
 
 ### Example:
@@ -548,8 +564,8 @@ arrayant = quadriga_lib.generate_speaker( driver_type, radius, lower_cutoff, upp
   `floor(360 / r)` azimuth and `floor(180 / r)` elevation steps; default: 5
 
 ### Output:
-- **`arrayant`** — Struct array with one arrayant per frequency, with `center_freq` set to that frequency; fields as in
-  [generate_antenna](#generate_antenna); `[1, n_freq]`
+- **`arrayant`** — Struct array with one arrayant per frequency, with `center_freq` set to that frequency; fields in
+  [arrayant](#arrayant); `[1, n_freq]`
 
 ### Notes:
 - **Frequency response**: a Butterworth-style bandpass, -3 dB at the cutoffs, scaled by the sensitivity S =
@@ -604,7 +620,7 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#interpolate_pattern) 
 ```
 
 ### Inputs:
-- **`arrayant`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency array; entries need
+- **`arrayant`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array; entries need
   not be sorted by frequency
 - **`azimuth`** — Azimuth angles in GCS in rad; one row: the same angles for all outputs (planar wave), `n_out` rows:
   one angle per output (spherical wave); `[1, n_ang]` or `[n_out, n_ang]`
@@ -676,7 +692,7 @@ arrayant_out = quadriga_lib.join_arrays( arrayant_in1, arrayant_in2 );
 ```
 
 ### Inputs:
-- **`arrayant_in1`** — First array; arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency
+- **`arrayant_in1`** — First array; arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency
   array; its elements come first in the output
 - **`arrayant_in2`** — Second array with the same sampling grids; a struct array needs as many entries as the first and
   matching `center_freq` values at each index
@@ -720,7 +736,7 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#qdant_read) · [Pytho
   has no layout; several entries must then form a multi-frequency array, otherwise an error asks to pass `ids`
 
 ### Outputs:
-- **`ant`** — Arrayant struct ([generate_antenna](#generate_antenna)) for one entry, 1xN struct array for several
+- **`ant`** — Arrayant struct ([arrayant](#arrayant)) for one entry, 1xN struct array for several
 - **`layout`** — The file's layout matrix of entry IDs (0 = empty slot); uint32
 
 ### Notes:
@@ -753,7 +769,7 @@ id_in_file = quadriga_lib.qdant_write( fn, arrayant, id, layout );
 ### Inputs:
 - **`fn`** — Output QDANT file name, must not be empty; an existing file is updated; struct array: the file must not
   exist (raises an error and leaves the file unchanged)
-- **`arrayant`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array, written with the sequential IDs
+- **`arrayant`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array, written with the sequential IDs
   `1, 2, ..., N` and an `[N, 1]` layout of these IDs
 - **`id`** — Target ID in the file; an entry with this ID is replaced; 0 appends with `max_existing_id + 1`, or 1 in a
   new file; struct array: must be 0 or omitted; default: 0
@@ -798,7 +814,7 @@ arrayant_out = quadriga_lib.rotate_pattern(arrayant_in, orientation, usage, i_el
 ```
 
 ### Inputs:
-- **`arrayant_in`** — Arrayant struct ([generate_antenna](#generate_antenna)), or 1xN struct array for a multi-frequency array
+- **`arrayant_in`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array
 - **`orientation`** — Euler angles (bank, tilt, heading) in rad, finite; a positive tilt turns the main beam down, as in
   3GPP TR 38.901; 3 elements
 - **`usage`** — Rotation mode; default: 0. Modes 0 and 1 adjust the sampling grid of non-uniformly sampled patterns,

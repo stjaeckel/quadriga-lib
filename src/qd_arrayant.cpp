@@ -67,17 +67,18 @@ SECTION_DESC!*/
 # arrayant<++>
 Class for storing and manipulating an array of antenna or acoustic elements
 
-- All functions give the same results for an empty `element_pos` and empty port weights as for zeros and identity,
-  except the IRS array of [[get_channels_irs]], whose port weights hold the IRS weights and must be given
-- In a multi-frequency vector all entries use the same form, either empty or given (see [[is_valid]])
+- An antenna or acoustic array: the patterns of its elements on an azimuth and elevation grid, the element positions
+  and the port weights (section overview, "Terms")
+- Created by [[generate_antenna]], [[generate_irs]], [[generate_speaker]] and [[qdant_read]]; the other functions of
+  this section and the channel functions take it; a multi-frequency array is a `std::vector` of arrayants
 
 ## Attributes:<br>
 | Attribute                                     | Size                                   | Description                                                    |
 | --------------------------------------------- | -------------------------------------- | -------------------------------------------------------------- |
 | `arma::Cube<std::complex<dtype>> e_theta`     | `[n_elevation, n_azimuth, n_elements]` | e-theta (vertical) field                                       |
 | `arma::Cube<std::complex<dtype>> e_phi`       | `[n_elevation, n_azimuth, n_elements]` | e-phi (horizontal) field                                       |
-| `arma::Col<dtype> azimuth_grid`               | `[n_azimuth]`                          | Azimuth angles in rad, in [-pi, pi], strictly increasing       |
-| `arma::Col<dtype> elevation_grid`             | `[n_elevation]`                        | Elevation angles in rad, in [-pi/2, pi/2], strictly increasing |
+| `arma::Col<dtype> azimuth_grid`               | `[n_azimuth]`                          | Azimuth angles in rad, in $[-\pi, \pi]$, strictly increasing |
+| `arma::Col<dtype> elevation_grid`             | `[n_elevation]`                        | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
 | `arma::Mat<dtype> element_pos`                | `[3, n_elements]` or empty             | Element positions relative to the phase center, in m           |
 | `arma::Mat<std::complex<dtype>> port_weights` | `[n_elements, n_ports]` or empty       | Port weights                                                   |
 | `dtype center_freq`                           | scalar                                 | Center frequency in Hz; default 299792458                      |
@@ -95,6 +96,11 @@ Class for storing and manipulating an array of antenna or acoustic elements
 | `.is_valid()`                                             | `std::string`: empty if the object is valid, else an error message                                                                                                  |
 
 ## Notes:
+- **Empty members**: all functions give the same results for an empty `element_pos` and empty port weights as for
+  zeros and identity, except the IRS array of [[get_channels_irs]], whose port weights hold the IRS weights and must be
+  given
+- **Multi-frequency**: in a multi-frequency vector all entries use the same form, either empty or given (see
+  [[is_valid]])
 - **Value range**: field values and port weights must be finite with magnitudes below about 1e18; larger values overflow
   in the interpolation and in the channel functions and give NaN results
 - **Validation**: `is_valid()` always checks the data: sizes of all members, ranges and order of the angle grids, sizes

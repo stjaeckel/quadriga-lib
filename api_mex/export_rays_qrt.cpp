@@ -31,7 +31,7 @@ shift = quadriga_lib.export_rays_qrt( fn, layout, rays );
 - **`fn`** — QRT file, replaced if it exists
 - **`layout`** — Layout struct with links from [[init_link_states]]: one frequency for the TR methods (`'quadriga'`: 1
   to 127), Tx nodes with one row and no speed, no wrap-around, each terminal paired with a site and no row of a terminal
-  at a site position; fields in [[layout_csv_read]]
+  at a site position; fields in [[layout]]
 - **`rays`** — Rays of all links from [[generate_rays]], possibly edited, one object with all frequencies per link; `{}`
   = generated for batches of sites with up to 256 links, which bounds the memory; cell array `[n_link, 1]` of 1x1
   structs; default: `{}`

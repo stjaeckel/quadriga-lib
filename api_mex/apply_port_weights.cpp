@@ -10,7 +10,7 @@ SECTION!*/
 
 /*!SECTION_DESC
 The functions of this section create, inspect, transform and store antenna and acoustic arrays. They share one data
-structure, the arrayant struct (fields in [[generate_antenna]]): complex polarimetric patterns of the elements on an
+structure, the arrayant struct (fields in [[arrayant]]): complex polarimetric patterns of the elements on an
 azimuth and elevation grid, the element positions and the port weights. The channel functions take it as transmit and
 receive antenna.<br><br>
 
@@ -53,6 +53,34 @@ speed.<br><br>
 Arrays are stored in the [QDANT file format](formats.html#qdant).
 SECTION_DESC!*/
 
+/*!SECTION_DESC
+# arrayant
+Arrayant struct
+
+- An antenna or acoustic array: the patterns of its elements on an azimuth and elevation grid, the element positions
+  and the port weights (see **Terms** above)
+- Created by [[generate_antenna]], [[generate_irs]], [[generate_speaker]] and [[qdant_read]]; the other functions of
+  this section and the channel functions take it
+- A multi-frequency array is a 1xN struct array of such structs (see **Multi-frequency array** above)
+
+| Field | Size | Description |
+| --- | --- | --- |
+| `e_theta` | `[n_elevation, n_azimuth, n_elements]` | e-theta (vertical) field component, complex |
+| `e_phi` | `[n_elevation, n_azimuth, n_elements]` | e-phi (horizontal) field component, complex |
+| `azimuth_grid` | `[1, n_azimuth]` | Azimuth angles in rad, in $[-\pi, \pi]$, strictly increasing |
+| `elevation_grid` | `[1, n_elevation]` | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
+| `element_pos` | `[3, n_elements]` or empty | Element (x, y, z) positions relative to the phase center, in m |
+| `port_weights` | `[n_elements, n_ports]` or empty | Port weights, complex |
+| `center_freq` | scalar | Center frequency in Hz |
+| `name` | char | Name of the antenna array object |
+
+- **Inputs**: `e_theta`, `e_phi`, `azimuth_grid` and `elevation_grid` are mandatory; the others are optional (defaults:
+  identity port weights, zero positions, 299792458 Hz). Real arrays are accepted for the complex fields. Unknown fields
+  are an error unless the field `strict` is `false` (see [General usage notes](mex_api.html#sec-general-usage-notes))
+- **Empty fields**: all functions give the same results for an empty `element_pos` and empty port weights as for zeros
+  and identity, except the IRS array of [[get_channels_irs]], whose port weights hold the IRS weights and must be given
+SECTION_DESC!*/
+
 /*!MD
 # APPLY_PORT_WEIGHTS
 Apply the port weights of an antenna array: one pattern per port
@@ -70,7 +98,7 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
 ```
 
 ## Inputs:
-- **`arrayant_in`** — Arrayant struct ([[generate_antenna]]), or 1xN struct array for a multi-frequency array
+- **`arrayant_in`** — Arrayant struct ([[arrayant]]), or 1xN struct array for a multi-frequency array
 - **`freq_new`** — Output frequencies in Hz, positive and finite; a 1x1 struct has one pattern, so that only the phase
   of the element positions follows `freq_new`; `[n_freq_new]`; default: the `center_freq` of the entries, one output per
   entry

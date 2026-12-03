@@ -26,7 +26,7 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, o
 ```
 
 ## Inputs:
-- **`layout_in`** — Valid layout struct, fields in [[layout_csv_read]]; the sectors of one site need different headings
+- **`layout_in`** — Valid layout struct, fields in [[layout]]; the sectors of one site need different headings
 - **`n_ut`** — UTs per cell (`per_cell`) or in total, at most 1e7 in total; 0 = no UTs
 - **`bounds`** — `[x_min, x_max, y_min, y_max]` in [m], finite, `x_min < x_max`, `y_min < y_max`; required unless
   `layout_in.wrap` has two vectors; default: `[]`

@@ -62,7 +62,7 @@ messages pass through, also for fields the function does not use. A field `Subpa
 For moved positions, evaluate [[gbsm_draw]] (`'lsf'`), [[path_loss]], [[lsp_generate]] and for indoor UTs [[o2i_loss]]
 again with the same SOS phases: they give the link gain (see Terms) and `kf_ratio` = KF(position) / KF(drop) from
 slice 2 of `lsp`. Ray structs can also come from path data, with [[gbsm_rays_from_paths]] (e.g. of [[qrt_file_read]]),
-or be filled directly (fields in [[ssf_rays]]); continue with step 6.<br><br>
+or be filled directly (fields in [[gbsm_rays]]); continue with step 6.<br><br>
 
 **Terms.** TR 38.901 names where they exist; QuaDRiGa names are marked:
 
@@ -119,6 +119,45 @@ conf-file keys): in rad in the GCS, azimuth in [-pi, pi), elevation in [-pi/2, p
 [[gbsm_draw]]) and `method = 'quadriga'` of [[gbsm_rays_from_paths]]; QuaDRiGa variants are options. Units: frequencies
 in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in degrees; conf-file
 keys and `scenpar` fields have the units of the file comments (e.g. `PerClusterDS` in ns).
+SECTION_DESC!*/
+
+/*!SECTION_DESC
+# gbsm_rays
+Ray struct
+
+- Antenna-free rays of one link at one drop: delays, powers, angles and polarization transfer matrices, with the
+  positions the data refer to
+- Written by [[ssf_rays]] and [[gbsm_rays_from_paths]], completed by [[ssf_scatterers]], read by [[ssf_paths]] and
+  [[gbsm_single_link_channel]]; [[ssf_rays]] returns a 1xN struct array with one struct per link, [[generate_rays]] a
+  cell array with one 1xN struct array per link (one struct per frequency object)
+
+| Field | Class, size | Meaning | Set by |
+| --- | --- | --- | --- |
+| `method` | char | `'38.901'`, `'38.901_MF'` or `'quadriga'`; GR power law and default mobility | all |
+| `tx_pos`, `rx_pos` | double, `[3, 1]` | Tx and Rx position the ray data refer to in [m] | all |
+| `center_freq` | double, `[n_freq, 1]` | Carrier frequencies in [Hz] | all |
+| `delay` | double, `[n_ray, 1]` | Delays in [s] relative to the LOS delay d3D / c, d3D the Tx-Rx distance | all |
+| `power` | double, `[n_ray, n_freq]` | Coefficient powers (linear) without link gain; data from paths: path gain | all |
+| `aod`, `eod`, `aoa`, `eoa` | double, `[n_ray, 1]` | Departure and arrival azimuth and elevation in [rad], GCS | all |
+| `polmat` | double, `[8, n_ray, n_freq]` | Polarization transfer matrices incl. initial phases, rows as in [[get_channels_planar]] | all |
+| `path_type` | uint32, `[n_ray, 1]` | 0 = LOS, 1 = GR, 2 = NLOS | all |
+| `tap` | uint32, `[n_ray, 1]` | Tap index; rays with equal index form one tap | all |
+| `gr_eps` | complex double, `[n_freq, 1]` or empty | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | [[ssf_rays]], [[gbsm_rays_from_paths]] |
+| `fbs_pos`, `lbs_pos` | double, `[3, n_ray]` or empty | First- and last-bounce scatterer positions in [m] | [[ssf_scatterers]], [[gbsm_rays_from_paths]] |
+| `fallback` | uint32, `[n_ray, 1]` or empty | 1 = ray lengthened by the solver fallback | [[ssf_scatterers]] |
+
+- **Inputs and outputs**: on output all fields are present, empty where not set. As input, the fields set by all are
+  required and the others may be missing (then empty); integer fields accept any real class. Unknown fields are an
+  error unless the field `strict` is `false` (see [General usage notes](mex_api.html#sec-general-usage-notes))
+- **Codes**: `path_type` and `tap` are codes, not indices, so they are not shifted to 1-based
+- **Scatterers**: a struct has scatterers when `fbs_pos` has `n_ray` columns (a struct with no rays counts as having
+  them). [[ssf_scatterers]] overwrites given scatterers, so solve rays without scatterers separately and concatenate
+  the fields
+- **Rays from another source** take tap indices the struct does not use; at most one LOS and one GR ray and one
+  `method` for all rays
+- **Extreme inputs**: extreme but finite inputs (e.g. an XPR of 1000 dB, `kf_ratio` or positions near the range of
+  double) can give non-finite fields or outputs; the error message of the function that reads the struct then names
+  the field, not the input
 SECTION_DESC!*/
 
 /*!MD

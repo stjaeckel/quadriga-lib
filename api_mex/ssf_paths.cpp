@@ -57,7 +57,7 @@ Antenna-free paths of one link at one position
 ```
 
 ## Inputs:
-- **`rays`** — Ray struct of the link, see [[ssf_rays]]; `[1, 1]` struct
+- **`rays`** — Ray struct of the link, see [[gbsm_rays]]; `[1, 1]` struct
 - **`link_gain_dB`** — Link gain (see Terms) at the position in [dB], per frequency; 0 for data from paths; `[n_freq]`
 - **`mobility`** — `'phase'`, `'drift'` or `'auto'` (see Terms; `'auto'` is `'drift'` for `'quadriga'` rays, which then
   need [[ssf_scatterers]]); default: `'auto'`

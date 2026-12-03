@@ -4,6 +4,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/python_api.html#sec-ant
 
 | Function | Summary |
 | --- | --- |
+| [Arrayant dict](#arrayant) | |
 | [apply_port_weights](#apply_port_weights) | Apply the port weights of an antenna array: one pattern per port |
 | [calc_beamwidth](#calc_beamwidth) | Calculate the beamwidth and pointing angles of the elements of an antenna array in degrees |
 | [calc_directivity](#calc_directivity) | Calculate the directivity in dBi of the elements of an antenna array |
@@ -19,7 +20,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/python_api.html#sec-ant
 | [rotate_pattern](#rotate_pattern) | Rotate the patterns of an antenna array using Euler rotations |
 
 The functions of this section create, inspect, transform and store antenna and acoustic arrays. They share one data
-structure, the arrayant dict (keys in [generate_antenna](#generate_antenna)): complex polarimetric patterns of the elements on an azimuth
+structure, the arrayant dict (keys in [arrayant](#arrayant)): complex polarimetric patterns of the elements on an azimuth
 and elevation grid, the element positions and the port weights. The channel functions take it as transmit and receive
 antenna.
 
@@ -67,6 +68,37 @@ $c$ the propagation speed.
 Arrays are stored in the [QDANT file format](../../formats/qdant.md).
 
 ---
+<a id="arrayant"></a>
+## Arrayant dict
+
+Also in: [C++](../cpp/antennas-transducers-and-patterns.md#arrayant) · [MATLAB](../mex/antennas-transducers-and-patterns.md#arrayant)
+
+- An antenna or acoustic array: the patterns of its elements on an azimuth and elevation grid, the element positions
+  and the port weights (see **Terms** above)
+- Created by [generate_antenna](#generate_antenna), [generate_irs](#generate_irs), [generate_speaker](#generate_speaker) and [qdant_read](#qdant_read); the other functions of
+  this section and the channel functions take it
+- A multi-frequency array is one dict with the frequency as fourth axis of the patterns (see **Multi-frequency array**
+  above)
+
+| Key | Shape | Description |
+| --- | --- | --- |
+| `e_theta` | `(n_elevation, n_azimuth, n_elements)` | e-theta (vertical) field component, complex |
+| `e_phi` | `(n_elevation, n_azimuth, n_elements)` | e-phi (horizontal) field component, complex |
+| `azimuth_grid` | `(n_azimuth,)` | Azimuth angles in rad, in $[-\pi, \pi]$, strictly increasing |
+| `elevation_grid` | `(n_elevation,)` | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
+| `element_pos` | `(3, n_elements)` or empty | Element (x, y, z) positions relative to the phase center, in m |
+| `port_weights` | `(n_elements, n_ports)` or empty | Port weights, complex |
+| `center_freq` | scalar; inputs accept `(1,)` | Center frequency in Hz |
+| `name` | str | Name of the antenna array object |
+
+- **Inputs**: `e_theta`, `e_phi`, `azimuth_grid` and `elevation_grid` are mandatory; the others are optional (defaults:
+  identity port weights, zero positions, 299792458 Hz). Real arrays are accepted for the complex keys. Unknown keys
+  raise `ValueError` unless `strict` is `False` (argument of the call or key of the dict; see [General usage
+  notes](python_api.html#sec-general-usage-notes))
+- **Empty keys**: all functions give the same results for an empty `element_pos` and empty port weights as for zeros
+  and identity, except the IRS array of [channel.irs](channel-generators.md#channel.irs), whose port weights hold the IRS weights and must be given
+
+---
 <a id="apply_port_weights"></a>
 ## apply_port_weights
 Apply the port weights of an antenna array: one pattern per port
@@ -98,7 +130,7 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, center_ports=
 ```
 
 ### Inputs:
-- **`arrayant`** — Arrayant dict ([generate_antenna](#generate_antenna)); 4D pattern arrays hold a multi-frequency array
+- **`arrayant`** — Arrayant dict ([arrayant](#arrayant)); 4D pattern arrays hold a multi-frequency array
 - **`freq_new`** — Output frequencies in Hz, positive and finite; a scalar <= 0 counts as not given; a 3D input has one
   pattern, so that only the phase of the element positions follows `freq_new`; scalar or `(n_freq_new,)`; default:
   `None` (the `center_freq` of the entries, one output per entry)
@@ -147,7 +179,7 @@ beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg = \
 ```
 
 ### Inputs:
-- **`arrayant`** — Arrayant dict ([generate_antenna](#generate_antenna)); 4D pattern arrays hold a multi-frequency array; only the
+- **`arrayant`** — Arrayant dict ([arrayant](#arrayant)); 4D pattern arrays hold a multi-frequency array; only the
   pattern arrays and the grids are needed
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements)
 - **`threshold_dB`** — Threshold below the peak in dB, positive and finite; use 3 for widths defined at 3 dB, as in
@@ -195,7 +227,7 @@ directivity_dBi = quadriga_lib.arrayant.calc_directivity( arrayant, *, i_element
 ```
 
 ### Inputs:
-- **`arrayant`** — Arrayant dict ([generate_antenna](#generate_antenna)); 4D pattern arrays hold a multi-frequency array; only the
+- **`arrayant`** — Arrayant dict ([arrayant](#arrayant)); 4D pattern arrays hold a multi-frequency array; only the
   pattern arrays and the grids are needed
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements)
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -241,7 +273,7 @@ arrayant_out = quadriga_lib.arrayant.copy_element( arrayant, [0, 1], [2, 3] )
 ```
 
 ### Inputs:
-- **`arrayant`** — Arrayant dict ([generate_antenna](#generate_antenna)); 4D pattern arrays hold a multi-frequency array; the same copy
+- **`arrayant`** — Arrayant dict ([arrayant](#arrayant)); 4D pattern arrays hold a multi-frequency array; the same copy
   is made at every frequency
 - **`i_source`** — Index of the element to copy, 0-based, below `n_elements`; int, or list or array `(n_copy,)` for
   pairwise copies from `i_source[k]` to `i_target[k]`
@@ -279,7 +311,7 @@ quadriga_lib.arrayant.export_pattern_obj( fn, arrayant, *, directivity_range_dB,
 ### Inputs:
 - **`fn`** — Output OBJ file name, must end in `.obj`; the colormap is written to a `.mtl` file of the same name;
   existing files are overwritten
-- **`arrayant`** — Arrayant dict ([generate_antenna](#generate_antenna)); 4D pattern arrays hold a multi-frequency array; the exported
+- **`arrayant`** — Arrayant dict ([arrayant](#arrayant)); 4D pattern arrays hold a multi-frequency array; the exported
   elements must have finite field values and must not be zero in all directions
 - **`directivity_range_dB`** — Range of the plot below the peak in dB, finite and not 0; the sign is ignored; default:
   30.0
@@ -396,18 +428,8 @@ ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, el
   decides (missing: reject); default: `None`
 
 ### Output:
-- **`ant`** — Arrayant dict; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·n_beams·Mg·Ng` ports
-  (`ula`, `3GPP`); with `apply_weights`, one element per active port. Keys:
-   | Key              | Description                                               | Shape                                  |
-   | ---------------- | --------------------------------------------------------- | -------------------------------------- |
-   | `e_theta`        | e-theta field component, complex                          | `(n_elevation, n_azimuth, n_elements)` |
-   | `e_phi`          | e-phi field component, complex                            | `(n_elevation, n_azimuth, n_elements)` |
-   | `azimuth_grid`   | Azimuth angles in rad, -π to π, strictly increasing       | `(n_azimuth,)`                         |
-   | `elevation_grid` | Elevation angles in rad, -π/2 to π/2, strictly increasing | `(n_elevation,)`                       |
-   | `element_pos`    | Element (x,y,z) positions in meters                       | `(3, n_elements)`                      |
-   | `port_weights`   | Port weights, complex                                     | `(n_elements, n_ports)`                |
-   | `center_freq`    | Center frequency in Hz; inputs accept `(1,)`              | scalar                                 |
-   | `name`           | Name of the antenna array object                          | str                                    |
+- **`ant`** — Arrayant dict, keys in [arrayant](#arrayant); panel arrays have `P·M·N·Mg·Ng` elements and
+  `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with `apply_weights`, one element per active port
 
 ### Example:
 ```python
@@ -512,7 +534,7 @@ irs = quadriga_lib.arrayant.generate_irs( *, res, center_freq, element, panel, s
   `(2,)`; one column: pan 0; default: `None`
 
 ### Output:
-- **`irs`** — Arrayant dict (keys as in [generate_antenna](#generate_antenna)) with `P·M·N·Mg·Ng` elements and port weights
+- **`irs`** — Arrayant dict (keys in [arrayant](#arrayant)) with `P·M·N·Mg·Ng` elements and port weights
   `(n_elements, n_codebook)`; the polarizations at a position have the same weight
 
 ### Example:
@@ -590,7 +612,7 @@ speaker = quadriga_lib.arrayant.generate_speaker( driver_type, *, radius, lower_
   `floor(360 / r)` azimuth and `floor(180 / r)` elevation steps; default: 5
 
 ### Output:
-- **`speaker`** — Arrayant dict ([generate_antenna](#generate_antenna)) with pattern arrays `(n_elevation, n_azimuth, 1, n_freq)` and
+- **`speaker`** — Arrayant dict ([arrayant](#arrayant)) with pattern arrays `(n_elevation, n_azimuth, 1, n_freq)` and
   `center_freq` `(n_freq,)`; for `n_freq = 1` the pattern arrays are 3D and `center_freq` is a float
 
 ### Notes:
@@ -649,7 +671,7 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 ```
 
 ### Inputs:
-- **`arrayant`** — Arrayant dict ([generate_antenna](#generate_antenna)); 4D pattern arrays hold a multi-frequency array; entries need
+- **`arrayant`** — Arrayant dict ([arrayant](#arrayant)); 4D pattern arrays hold a multi-frequency array; entries need
   not be sorted by frequency
 - **`azimuth`** — Azimuth angles in GCS in rad; one row: the same angles for all outputs (planar wave), `n_out` rows:
   one angle per output (spherical wave); `(1, n_ang)` or `(n_out, n_ang)`
@@ -731,7 +753,7 @@ arrayant_out = quadriga_lib.arrayant.join_arrays( arrayant1, arrayant2, *, stric
 ```
 
 ### Inputs:
-- **`arrayant1`** — First array; arrayant dict ([generate_antenna](#generate_antenna)), 3D or 4D (multi-frequency) pattern arrays; its
+- **`arrayant1`** — First array; arrayant dict ([arrayant](#arrayant)), 3D or 4D (multi-frequency) pattern arrays; its
   elements come first in the output
 - **`arrayant2`** — Second array with the same sampling grids; 4D input needs as many frequency entries as the first and
   matching `center_freq` values at each index
@@ -778,7 +800,7 @@ ant_list, layout = quadriga_lib.arrayant.qdant_read( fn, [3, 1, 3] )
   multi-frequency array, otherwise an error asks to pass `ids`)
 
 ### Outputs:
-- **`ant`** — Arrayant dict ([generate_antenna](#generate_antenna)) with 3D pattern arrays for an int; a list of such dicts for a list or
+- **`ant`** — Arrayant dict ([arrayant](#arrayant)) with 3D pattern arrays for an int; a list of such dicts for a list or
   array; with `ids=None`, a 3D dict for one entry and a 4D multi-frequency dict for several
 - **`layout`** — The file's layout matrix of entry IDs (0 = empty slot); int64
 
@@ -817,7 +839,7 @@ quadriga_lib.arrayant.qdant_write( fn, arrayant )
 ### Inputs:
 - **`fn`** — Output QDANT file name, must not be empty; an existing file is updated; 4D input: the file must not exist
   (raises `RuntimeError` and leaves the file unchanged)
-- **`arrayant`** — Arrayant dict ([generate_antenna](#generate_antenna)); 4D pattern arrays hold a multi-frequency array, written with
+- **`arrayant`** — Arrayant dict ([arrayant](#arrayant)); 4D pattern arrays hold a multi-frequency array, written with
   the sequential IDs `1, 2, ..., n_freq` and an `(n_freq, 1)` layout of these IDs
 - **`id`** — Target ID in the file; an entry with this ID is replaced; 0 appends with `max_existing_id + 1`, or 1 in a
   new file; ignored for 4D input; default: 0
@@ -864,7 +886,7 @@ arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, u
 ```
 
 ### Inputs:
-- **`arrayant`** — Arrayant dict ([generate_antenna](#generate_antenna)); 4D pattern arrays hold a multi-frequency array
+- **`arrayant`** — Arrayant dict ([arrayant](#arrayant)); 4D pattern arrays hold a multi-frequency array
 - **`orientation`** — Euler angles (bank, tilt, heading) in rad, finite; a positive tilt turns the main beam down, as in
   3GPP TR 38.901; 3 elements
 - **`usage`** — Rotation mode; default: 0. Modes 0 and 1 adjust the sampling grid of non-uniformly sampled patterns,

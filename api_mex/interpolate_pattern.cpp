@@ -30,7 +30,7 @@ Interpolate the polarimetric field pattern of an antenna array at given azimuth 
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant struct ([[generate_antenna]]), or 1xN struct array for a multi-frequency array; entries need
+- **`arrayant`** — Arrayant struct ([[arrayant]]), or 1xN struct array for a multi-frequency array; entries need
   not be sorted by frequency
 - **`azimuth`** — Azimuth angles in GCS in rad; one row: the same angles for all outputs (planar wave), `n_out` rows:
   one angle per output (spherical wave); `[1, n_ang]` or `[n_out, n_ang]`

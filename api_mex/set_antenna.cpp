@@ -28,7 +28,7 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, rx, i_node, center_
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout struct, fields in [[layout_csv_read]]; its antenna lists must fit its nodes and frequencies
+- **`layout_in`** — Layout struct, fields in [[layout]]; its antenna lists must fit its nodes and frequencies
 - **`type`** — Antenna type of [[generate_antenna]], e.g. `'3GPP'`, `'dipole'`; a QDANT file, i.e. a name ending in
   `.qdant` (any case), absolute or relative to the current folder; or `'none'` (no antenna, for all bands, without
   `args`)

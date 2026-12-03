@@ -47,7 +47,7 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [[generate_antenna]]; `n_tx` and `n_rx` ports
+- **`tx_array`**, **`rx_array`** — Tx and Rx array, struct, fields in [[arrayant]]; `n_tx` and `n_rx` ports
 - **`irs_array`** — IRS array with `n_irs` elements, struct, valid, with port weights `[n_irs, n_codebook]` that hold
   the reflection weights; its patterns serve both segments unless `irs_array_2` is given
 - **`tx_pos`**, **`rx_pos`**, **`irs_pos`** — Tx, Rx and IRS position in m, finite; 3 elements

@@ -15,7 +15,7 @@ channels in files, turn them into frequency responses, prepare them for link-lev
 and show the paths in 3D. The channels themselves come from the functions of section "Channel generators" or from
 [[get_channels_layout]].<br><br>
 
-**What a channel holds** (a dict, keys in [[hdf5_read_channel]]):
+**What a channel holds** (a dict, keys in [[channel]]):
 
 - The positions and orientations of the transmitter and the receiver, per snapshot or fixed
 - The complex **coefficients** `coeff` and the **delays** `delay` of each snapshot, `(n_rx, n_tx, n_path)`
@@ -26,11 +26,6 @@ and show the paths in 3D. The channels themselves come from the functions of sec
 **In Python:**
 
 - The functions are in the submodule `quadriga_lib.channel`, e.g. `quadriga_lib.channel.hdf5_read_channel`
-- A channel is a dict with the member names of the C++ class `channel`; several channels are a list of dicts. A member
-  with one entry per snapshot is a list of arrays, one per snapshot, or, with `stack = True` of [[hdf5_read_channel]],
-  one array with the snapshot on the last axis, zero-padded where the number of paths differs
-- [[hdf5_read_channel]] and [[hdf5_write_channel]] take and return the unstructured data as a list `par` with one
-  dict per channel, one key per dataset
 
 **Typical workflow:**
 
@@ -82,6 +77,46 @@ applied.
 
 **Conventions.** Coefficients and delays of several snapshots are lists with one array per snapshot. Indices are
 0-based.
+SECTION_DESC!*/
+
+/*!SECTION_DESC
+# channel
+Channel dict
+
+- MIMO channel between a transmit and a receive array: coefficients, delays and path data per snapshot (see **What a
+  channel holds** above)
+- Returned by [[get_channels_layout]], [[channel.tr38901]], [[channel.cdl]], [[channel.tdl]], [[channel.ieee_indoor]],
+  [[get_channels_from_rays]] and [[gbsm.single_link_channel]], read from a file by [[hdf5_read_channel]]; taken by
+  [[hdf5_write_channel]], [[channel.reverse]], [[crossfade_segments]] and [[export_channel_obj]]
+- A channel is a dict with the member names of the C++ class `channel`; several channels are a list of dicts. A key
+  exists if the channel has the member. A member with one entry per snapshot is a list of arrays, one per snapshot, or,
+  with `stack = True` ([[hdf5_read_channel]] and the channel generators), one array with the snapshot on the last axis,
+  zero-padded to the largest number of paths; as input, each key may have either form
+- The unstructured data (metadata) is not part of the dict: [[hdf5_read_channel]] and [[hdf5_write_channel]] take and
+  return it as a list `par` with one dict per channel, one key per dataset
+
+| Key | Shape, `stack = False` | Shape, `stack = True` | Description |
+| --- | --- | --- | --- |
+| `name` | str, at most 255 characters | as left | Name of the channel |
+| `center_freq` | `(1,)` or `(n_snap,)` | as left | Center frequency in Hz |
+| `tx_pos` | `(3, 1)` or `(3, n_snap)` | as left | Transmitter positions in m |
+| `rx_pos` | `(3, 1)` or `(3, n_snap)` | as left | Receiver positions in m |
+| `tx_orientation` | `(3, 1)` or `(3, n_snap)` | as left | Transmitter orientation, Euler angles (bank, tilt, heading) in rad |
+| `rx_orientation` | `(3, 1)` or `(3, n_snap)` | as left | Receiver orientation, Euler angles (bank, tilt, heading) in rad |
+| `coeff` | list of `(n_rx, n_tx, n_path)` | `(n_rx, n_tx, n_path, n_snap)` | Coefficients, complex128; `n_rx` and `n_tx` equal in all snapshots |
+| `delay` | list of `(n_rx, n_tx, n_path)` or `(1, 1, n_path)` | `(n_rx, n_tx, n_path, n_snap)` or `(1, 1, n_path, n_snap)` | Delays in s, per antenna pair or shared by all pairs; a channel without coefficients has shared delays only |
+| `path_gain` | list of `(n_path,)` | `(n_path, n_snap)` | Path gain, linear, without antennas |
+| `path_length` | list of `(n_path,)` | `(n_path, n_snap)` | Path length in m from the Tx to the Rx phase center |
+| `polmat` | list of `(8, n_path)` | `(8, n_path, n_snap)` | Polarization transfer matrices, interleaved real and imaginary parts |
+| `path_angles` | list of `(n_path, 4)` | `(n_path, 4, n_snap)` | Departure and arrival angles (AOD, EOD, AOA, EOA) in rad |
+| `fbs_pos` | list of `(3, n_path)` | `(3, n_path, n_snap)` | First-bounce scatterer positions in m |
+| `lbs_pos` | list of `(3, n_path)` | `(3, n_path, n_snap)` | Last-bounce scatterer positions in m |
+| `n_interact` | list of `(n_path,)` | `(n_path, n_snap)` | Number of interactions of each path, 0 = LOS, int64; with `interact_coord` |
+| `interact_coord` | list of `(3, sum(n_interact))` | `(3, max(sum(n_interact)), n_snap)` | Interaction points of the paths in m, in path order |
+| `initial_position` | int | as left | 0-based index of the reference snapshot, mainly for internal use |
+
+- **Inputs**: unknown keys raise `ValueError` unless `strict` is `False` (argument of the call or key of the dict; see
+  [General usage notes](python_api.html#sec-general-usage-notes))
 SECTION_DESC!*/
 
 /*!MD
@@ -142,26 +177,7 @@ chan, par = quadriga_lib.channel.hdf5_read_channel( fn, ix, iy, iz, iw, *, i_sna
   snapshot on the last axis, zero-padded to the largest number of paths; default: `False`
 
 ## Outputs:
-- **`chan`** — Channels, one per selected slot that holds data; list of dicts with the keys:<br><br>
-  | Key | Description | Shape `stack = False` | Shape `stack = True` |
-  | --- | ----------- | --------------------- | -------------------- |
-  | `name` | Channel name | str | str |
-  | `tx_pos`, `rx_pos` | Tx and Rx positions in m | `(3, 1)` (fixed) or `(3, n_snap)` | as left |
-  | `tx_orientation`, `rx_orientation` | Tx and Rx orientations (bank, tilt, heading) in rad | `(3, 1)` (fixed) or `(3, n_snap)` | as left |
-  | `coeff` | Coefficients; complex128 | list of `(n_rx, n_tx, n_path)` | `(n_rx, n_tx, n_path, n_snap)` |
-  | `delay` | Delays in s | list of `(n_rx, n_tx, n_path)` or `(1, 1, n_path)` | `(n_rx, n_tx, n_path, n_snap)` or `(1, 1, n_path, n_snap)` |
-  | `path_gain` | Path gain without antennas, linear | list of `(n_path,)` | `(n_path, n_snap)` |
-  | `path_length` | Path length in m | list of `(n_path,)` | `(n_path, n_snap)` |
-  | `polmat` | Polarization transfer matrix (Glossary) | list of `(8, n_path)` | `(8, n_path, n_snap)` |
-  | `path_angles` | AOD, EOD, AOA, EOA in rad | list of `(n_path, 4)` | `(n_path, 4, n_snap)` |
-  | `fbs_pos`, `lbs_pos` | First- and last-bounce scatterer positions in m | list of `(3, n_path)` | `(3, n_path, n_snap)` |
-  | `n_interact` | Number of interaction points per path, 0 = LOS; int64 | list of `(n_path,)` | `(n_path, n_snap)` |
-  | `interact_coord` | Interaction points of all paths, concatenated | list of `(3, sum(n_interact))` | `(3, max(sum(n_interact)), n_snap)` |
-  | `center_freq` | Center frequency in Hz | `(1,)` or `(n_snap,)` | as left |
-  | `initial_position` | Reference snapshot, 0-based | int | int |
-
-  `n_path` may differ between the snapshots; `stack = True` zero-pads to the largest one. A key exists if the channel
-  has the member
+- **`chan`** — Channels, one per selected slot that holds data; list of dicts, keys in [[channel]]
 - **`par`** — Unstructured data, one dict per entry of `chan` (empty if the slot has none); keys are the dataset
   names without the prefix `par_`, values as [[hdf5_read_dset]] returns them
 
@@ -405,7 +421,7 @@ code = quadriga_lib.channel.hdf5_write_channel( fn, chan, par, ix, iy, iz, iw, *
 ## Inputs:
 - **`fn`** — File name, str or path-like
 - **`chan`** — Channels to write, valid; a channel dict or a non-empty list of `n_chan` dicts, keys in
-  [[hdf5_read_channel]]. Members with one entry per snapshot as a list of arrays or as one array with the snapshot on
+  [[channel]]. Members with one entry per snapshot as a list of arrays or as one array with the snapshot on
   the last axis (`stack = True` of [[hdf5_read_channel]]), detected per key; the coefficients as complex `coeff`
 - **`par`** — Unstructured data; a dict or a list of `n_chan` dicts: a key is a dataset name (stored with the prefix
   `par_`), the values follow the type rules of [[hdf5_write_dset]], `None` values are skipped; default: `None`

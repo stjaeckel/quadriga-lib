@@ -15,8 +15,8 @@ SECTION!*/
 # SSF_RAYS
 Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clause 7.6.16)
 
-- Splits the clusters of [[ssf_clusters]] into rays and returns one ray struct per link (fields below): delays,
-  coefficient powers, angles, polarization transfer matrices with initial phases, path types and tap indices;
+- Splits the clusters of [[ssf_clusters]] into rays and returns one ray struct per link (fields in [[gbsm_rays]]):
+  delays, coefficient powers, angles, polarization transfer matrices with initial phases, path types and tap indices;
   `fbs_pos`, `lbs_pos` and `fallback` stay empty (see [[ssf_scatterers]])
 - A pure function of the clusters, the LSPs and the random values, without a seed: a link does not depend on the other
   links of the call
@@ -51,29 +51,6 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
   block of rays
 - `pol_model = 'quadriga'`: the matrix refers to the end with the larger z, then x, then y (coordinates within 1 mm
   count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get transposed matrices
-
-## Ray struct:
-One link at one drop. All fields are present on output (empty where empty). As input, missing optional fields are
-empty, other missing fields and (unless the field `strict` is `false`) unknown fields are an error; integer fields
-accept any real class. The struct has scatterers when `fbs_pos` has `n_ray` columns (a struct with no rays counts as
-having them). Rays added from another source take tap indices the struct does not use; at most one LOS and one GR ray
-and one `method` for all rays. [[ssf_scatterers]] overwrites given scatterers, so solve rays without scatterers
-separately and concatenate the fields.
-
-| Field | Size | Type | Meaning | Required |
-| --- | --- | --- | --- | --- |
-| `method` | string | char | `'38.901'`, `'38.901_MF'` or `'quadriga'`; GR power law and default mobility | yes |
-| `tx_pos`, `rx_pos` | `[3, 1]` | double | Tx and Rx position the ray data refer to in [m] | yes |
-| `center_freq` | `[n_freq, 1]` | double | Carrier frequencies in [Hz] | yes |
-| `delay` | `[n_ray, 1]` | double | Delays in [s] relative to the LOS delay d3D / c, d3D the Tx-Rx distance | yes |
-| `power` | `[n_ray, n_freq]` | double | Coefficient powers (linear) without link gain; data from paths: path gain | yes |
-| `aod`, `eod`, `aoa`, `eoa` | `[n_ray, 1]` | double | Departure and arrival azimuth and elevation in [rad], GCS | yes |
-| `polmat` | `[8, n_ray, n_freq]` | double | Polarization transfer matrices incl. initial phases, rows as in [[get_channels_planar]] | yes |
-| `path_type` | `[n_ray, 1]` | uint32 | 0 = LOS, 1 = GR, 2 = NLOS (a code, not shifted) | yes |
-| `tap` | `[n_ray, 1]` | uint32 | Tap index (a code, not shifted); rays with equal index form one tap | yes |
-| `gr_eps` | `[n_freq, 1]` or empty | complex double | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | no |
-| `fbs_pos`, `lbs_pos` | `[3, n_ray]` or empty | double | First- and last-bounce scatterer positions in [m] | no |
-| `fallback` | `[n_ray, 1]` or empty | uint32 | 1 = ray lengthened by the solver fallback | no |
 
 ## Usage:
 ```

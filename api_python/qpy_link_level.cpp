@@ -35,7 +35,7 @@ chan, corr = quadriga_lib.channel.cdl( ..., return_corr=True )
 
 ## Inputs:
 - **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), arrayant dict, keys in
-  [[generate_antenna]], `n_tx` ports
+  [[arrayant]], `n_tx` ports
 - **`rx_array`** — Rx antenna array, the UT (the arrival side), arrayant dict, `n_rx` ports
 - **`model`** — `"CDL-A"` to `"CDL-E"` of TR 38.901 (D and E have a LOS path), `"NTN-CDL-A"` to `"NTN-CDL-D"` of
   TR 38.811 (C and D have a LOS path)
@@ -71,12 +71,12 @@ chan, corr = quadriga_lib.channel.cdl( ..., return_corr=True )
 - **`scale_rays`** — Scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the angles;
   `False`: the widths of the table, as in eq. 7.7-5; default: `False`
 - **`return_corr`** — Also compute and return `corr` (Notes); default: `False`
-- **`stack`** — Snapshot layout of the channels as in [[hdf5_read_channel]]; default: `False`
+- **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`chan`** — One channel dict per realisation, a list of `n_drop`, keys in [[hdf5_read_channel]], named `"CDL-A_0"`,
+- **`chan`** — One channel dict per realisation, a list of `n_drop`, keys in [[channel]], named `"CDL-A_0"`,
   `"CDL-A_1"`, …:
   - `coeff` and `delay` lists of `n_snap` arrays `(n_rx, n_tx, n_path)` (one array with `stack`; uplink
     `(n_tx, n_rx, n_path)`, with `n_tx` and `n_rx` still the ports of `tx_array` and `rx_array`); the TR has one
@@ -157,7 +157,7 @@ chan = qd.channel.tdl( "TDL-C", 32, 2, ds_kf=300e-9, time_grid=[1, 1e-3], max_do
     first slice)
 
 ## See also:
-- [[hdf5_read_channel]] (the keys of the channels)
+- [[channel]] (the keys of the channels)
 - [[freq_response]] (frequency response of the channels at given subcarriers)
 - [[channel.tdl]] (the TDL models without antenna arrays)
 - [[channel.tr38901]] (channels of the TR 38.901 scenarios with a network layout)
@@ -273,10 +273,10 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
   the downlink; default: `False`
 - **`normalize`** — `True`: the path powers sum to 1, LOS included; `False`: the table powers after the K-factor,
   also after the beams and the window; default: `True`
-- **`stack`** — Snapshot layout of the channels as in [[hdf5_read_channel]]; default: `False`
+- **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
 
 ## Output:
-- **`chan`** — One channel dict per realisation, a list of `n_drop`, keys in [[hdf5_read_channel]], named `"TDL-A_0"`,
+- **`chan`** — One channel dict per realisation, a list of `n_drop`, keys in [[channel]], named `"TDL-A_0"`,
   `"TDL-A_1"`, … (`"TDLA30_0"`, … for TDLA30):
   - `coeff` lists of `n_snap` arrays `(n_rx, n_tx, n_path)` (one array with `stack`; uplink `(n_tx, n_rx, n_path)`)
     and `delay` arrays `(1, 1, n_path)`
@@ -347,7 +347,7 @@ chan = qd.channel.tdl( "NTN-TDL-A", 1, 2, center_freq=2e9, ds_kf=50e-9, time_gri
 - **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift)
 
 ## See also:
-- [[hdf5_read_channel]] (the keys of the channels)
+- [[channel]] (the keys of the channels)
 - [[freq_response]] (frequency response of the channels at given subcarriers)
 - [[channel.cdl]] (the CDL models with antenna arrays)
 - [[channel.spatial_correlation]] (the correlation matrices of TS 36.101 and TS 38.101-4 for `corr`)

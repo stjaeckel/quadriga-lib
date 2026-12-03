@@ -22,7 +22,7 @@ directivity_dBi = quadriga_lib.calc_directivity( arrayant, i_element );
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant struct ([[generate_antenna]]), or 1xN struct array for a multi-frequency array with `n_freq`
+- **`arrayant`** — Arrayant struct ([[arrayant]]), or 1xN struct array for a multi-frequency array with `n_freq`
   entries
 - **`i_element`** — Element indices, 1-based, duplicates allowed; `[n_out]`; default: all elements
 

@@ -4,6 +4,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/mex_api.html#sec-channe
 
 | Function | Summary |
 | --- | --- |
+| [Channel struct](#channel) | |
 | [calc_angular_spread](#calc_angular_spread) | Calculate the azimuth and elevation angular spreads of the paths of each CIR |
 | [calc_delay_spread](#calc_delay_spread) | Calculate the RMS delay spread of each CIR from its path delays and powers |
 | [calc_eigenvalues](#calc_eigenvalues) | Calculate the eigenvalues of the channel covariance for groups of subcarriers |
@@ -33,20 +34,13 @@ channels in files, turn them into frequency responses, prepare them for link-lev
 and show the paths in 3D. The channels themselves come from the functions of section "Channel generators" or from
 [get_channels_layout](network-layouts-and-mobility.md#get_channels_layout).
 
-**What a channel holds** (a struct, fields in [hdf5_read_channel](#hdf5_read_channel)):
+**What a channel holds** (a struct, fields in [channel](#channel)):
 
 - The positions and orientations of the transmitter and the receiver, per snapshot or fixed
 - The complex **coefficients** `coeff` and the **delays** `delay`, `[n_rx, n_tx, n_path, n_snap]`
 - Optionally, antenna-independent path data: path gain, path length, polarization transfer matrix, angles, scatterer
   positions and the interaction points of ray-traced paths
 - Unstructured metadata: named values of any type
-
-**In MATLAB / Octave:**
-
-- Several channels are a 1xN struct array. A field with one entry per snapshot is one array with the snapshot on the
-  last dimension, zero-padded where the number of paths differs between snapshots
-- [hdf5_read_channel](#hdf5_read_channel) and [hdf5_write_channel](#hdf5_write_channel) take and return the unstructured data as a struct array `par` of
-  the size of the channel struct array, one field per dataset
 
 **Typical workflow:**
 
@@ -99,6 +93,47 @@ applied.
 **Conventions.** Coefficients and delays of several snapshots are one array with the snapshot on the last dimension,
 as in the channel struct, or cell arrays with one array per snapshot ([freq_response](#freq_response)). Indices are 1-based, also the
 slot indices of the HDF5 files and the CIR and origin indices of the QRT files.
+
+---
+<a id="channel"></a>
+## Channel struct
+
+Also in: [C++](../cpp/channel-data-and-processing.md#channel) · [Python](../python/channel-data-and-processing.md#channel)
+
+- MIMO channel between a transmit and a receive array: coefficients, delays and path data per snapshot (see **What a
+  channel holds** above)
+- Returned by [get_channels_layout](network-layouts-and-mobility.md#get_channels_layout), [get_channels_tr38901](channel-generators.md#get_channels_tr38901), [get_channels_cdl](channel-generators.md#get_channels_cdl), [get_channels_tdl](channel-generators.md#get_channels_tdl),
+  [get_channels_ieee_indoor](channel-generators.md#get_channels_ieee_indoor), [get_channels_from_rays](network-layouts-and-mobility.md#get_channels_from_rays) and [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel), read from a file by
+  [hdf5_read_channel](#hdf5_read_channel); taken by [hdf5_write_channel](#hdf5_write_channel), [channel_reverse](#channel_reverse), [crossfade_segments](#crossfade_segments) and
+  [export_channel_obj](#export_channel_obj)
+- Several channels are a 1xN struct array. A field with one entry per snapshot is one array with the snapshot on the
+  last dimension, zero-padded where the number of paths differs between snapshots; `n_path` is the largest number of
+  paths of the snapshots. A field exists if a channel of the array has the member; the other channels get an empty value
+- The unstructured data (metadata) is not part of the struct: [hdf5_read_channel](#hdf5_read_channel) and [hdf5_write_channel](#hdf5_write_channel) take
+  and return it as a struct array `par` of the size of the channel struct array, one field per dataset
+
+| Field | Size | Description |
+| --- | --- | --- |
+| `name` | char, at most 255 characters | Name of the channel |
+| `center_freq` | scalar or `[n_snap, 1]` | Center frequency in Hz |
+| `tx_pos` | `[3, 1]` or `[3, n_snap]` | Transmitter positions in m |
+| `rx_pos` | `[3, 1]` or `[3, n_snap]` | Receiver positions in m |
+| `tx_orientation` | `[3, 1]`, `[3, n_snap]` or `[]` | Transmitter orientation, Euler angles (bank, tilt, heading) in rad |
+| `rx_orientation` | `[3, 1]`, `[3, n_snap]` or `[]` | Receiver orientation, Euler angles (bank, tilt, heading) in rad |
+| `coeff` | `[n_rx, n_tx, n_path, n_snap]` | Coefficients, complex |
+| `delay` | `[n_rx, n_tx, n_path, n_snap]` or `[1, 1, n_path, n_snap]` | Delays in s, per antenna pair or shared by all pairs; a channel without coefficients has shared delays only |
+| `path_gain` | `[n_path, n_snap]` | Path gain, linear, without antennas |
+| `path_length` | `[n_path, n_snap]` | Path length in m from the Tx to the Rx phase center |
+| `polmat` | `[8, n_path, n_snap]` | Polarization transfer matrices, interleaved real and imaginary parts |
+| `path_angles` | `[n_path, 4, n_snap]` | Departure and arrival angles (AOD, EOD, AOA, EOA) in rad |
+| `fbs_pos` | `[3, n_path, n_snap]` | First-bounce scatterer positions in m |
+| `lbs_pos` | `[3, n_path, n_snap]` | Last-bounce scatterer positions in m |
+| `n_interact` | uint32, `[n_path, n_snap]` | Number of interactions of each path, 0 = LOS; with `interact_coord` |
+| `interact_coord` | `[3, max(sum(n_interact)), n_snap]` | Interaction points of the paths in m, in path order |
+| `initial_position` | int32 scalar | 1-based index of the reference snapshot, mainly for internal use; a missing field means 1 |
+
+- **Inputs**: unknown fields are an error unless the field `strict` is `false` (see [General usage
+  notes](mex_api.html#sec-general-usage-notes))
 
 ---
 <a id="calc_angular_spread"></a>
@@ -366,7 +401,7 @@ chan_out = quadriga_lib.channel_reverse( chan );
 ```
 
 ### Input:
-- **`chan`** — Channels, valid, struct array, fields in [hdf5_read_channel](#hdf5_read_channel)
+- **`chan`** — Channels, valid, struct array, fields in [channel](#channel)
 
 ### Output:
 - **`chan_out`** — The reversed channels, struct array of the size of `chan`
@@ -406,7 +441,7 @@ channel = quadriga_lib.crossfade_segments( segments, n_overlap, output, par );
 ### Inputs:
 - **`segments`** — Channels of one link in track order, valid, with coefficients and path gains (`'rays'`), the same
   number of paths in every snapshot, equal `n_rx`, `n_tx` and `center_freq` (at most one value); struct array, fields
-  in [hdf5_read_channel](#hdf5_read_channel); `[1, n_segment]`
+  in [channel](#channel); `[1, n_segment]`
 - **`n_overlap`** — Number of snapshots at the start of each segment that are also the last snapshots of the preceding
   segment (computed at the same positions); they form the ramp. Entry 1 is 0, at most the snapshots of the preceding
   segment after its own shared ones; `[]`: the snapshots whose Tx and Rx positions match (within 1 µm), an error where
@@ -417,7 +452,7 @@ channel = quadriga_lib.crossfade_segments( segments, n_overlap, output, par );
   `[]` = all paths NLOS, each its own cluster; default: `[]`
 
 ### Outputs:
-- **`channel`** — The joined channel, 1x1 struct, fields in [hdf5_read_channel](#hdf5_read_channel); `par` is not carried
+- **`channel`** — The joined channel, 1x1 struct, fields in [channel](#channel); `par` is not carried
 
 ### Notes:
 - **Snapshots**: segment $k$ starts with the `n_overlap(k)` snapshots of the ramp, which are also the last ones of
@@ -475,7 +510,7 @@ quadriga_lib.export_channel_obj( fn, chan, max_paths, gain_max_dB, gain_min_dB, 
 
 ### Inputs:
 - **`fn`** — Path of the OBJ file, ending in `.obj`
-- **`chan`** — Channel; 1x1 struct with the fields of [hdf5_read_channel](#hdf5_read_channel); needs `rx_pos`, `tx_pos`,
+- **`chan`** — Channel; 1x1 struct, fields in [channel](#channel); needs `rx_pos`, `tx_pos`,
   `center_freq`, `n_interact`, `interact_coord` and `coeff` with `delay`, or `polmat`; columns of
   `interact_coord` beyond `sum(n_interact)` are ignored
 - **`max_paths`** — Number of the strongest paths per snapshot to export; 0 = all; default: 0
@@ -501,7 +536,7 @@ Also in: [C++](../cpp/channel-data-and-processing.md#freq_response) · [Python](
   offset $f_k$ = `bandwidth` · `pilot_grid(k)` from the carrier
 - One snapshot is a 3D array; several snapshots are cell arrays with one array per snapshot (`coeff` and `delay`
   of the same length), computed in parallel; the number of paths may differ between them
-- A channel struct of [hdf5_read_channel](#hdf5_read_channel) holds the snapshots on the 4th dimension, zero-padded;
+- A channel struct ([channel](#channel)) holds the snapshots on the 4th dimension, zero-padded;
   `num2cell(ch.coeff, [1 2 3])`, and the same for `delay`, gives the cell arrays (the zero-padded paths do not change
   the result)
 - For a multi-frequency channel and absolute carrier frequencies, use [freq_response_mf](#freq_response_mf)
@@ -647,26 +682,8 @@ Also in: [C++](../cpp/channel-data-and-processing.md#hdf5_read_channel) · [Pyth
   has snapshots; `[n_out, 1]`; default: `[]` (all snapshots)
 
 ### Outputs:
-- **`chan`** — Channels, one per selected slot that holds data; struct array `[1, n_chan]` with the fields:
-  | Field | Description | Class / size |
-  | ----- | ----------- | ------------ |
-  | `name` | Channel name | char |
-  | `tx_pos`, `rx_pos` | Tx and Rx positions in m | `[3, 1]` (fixed) or `[3, n_snap]` |
-  | `tx_orientation`, `rx_orientation` | Tx and Rx orientations (bank, tilt, heading) in rad | `[3, 1]` (fixed) or `[3, n_snap]` |
-  | `coeff` | Complex coefficients | `[n_rx, n_tx, n_path, n_snap]` |
-  | `delay` | Delays in s | `[n_rx, n_tx, n_path, n_snap]` or `[1, 1, n_path, n_snap]` |
-  | `path_gain` | Path gain without antennas, linear | `[n_path, n_snap]` |
-  | `path_length` | Path length in m | `[n_path, n_snap]` |
-  | `polmat` | Polarization transfer matrix (Glossary) | `[8, n_path, n_snap]` |
-  | `path_angles` | AOD, EOD, AOA, EOA in rad | `[n_path, 4, n_snap]` |
-  | `fbs_pos`, `lbs_pos` | First- and last-bounce scatterer positions in m | `[3, n_path, n_snap]` |
-  | `n_interact` | Number of interaction points per path, 0 = LOS | uint32, `[n_path, n_snap]` |
-  | `interact_coord` | Interaction points of all paths, concatenated | `[3, max(sum(n_interact)), n_snap]` |
-  | `center_freq` | Center frequency in Hz | scalar or `[n_snap, 1]` |
-  | `initial_position` | Reference snapshot, 1-based; a missing field means 1 | int32 scalar |
-
-  `n_path` is the largest number of paths of the snapshots; smaller snapshots are zero-padded. A field exists if a
-  channel of the selection has it; the other channels get an empty value
+- **`chan`** — Channels, one per selected slot that holds data; struct array `[1, n_chan]`, fields in [channel](#channel). A
+  field exists if a channel of the selection has it; the other channels get an empty value
 - **`par`** — Unstructured data; struct array `[1, n_chan]` whose fields are the dataset names of all channels
   (without the prefix `par_`); a channel without a dataset gets an empty value; `0x0` struct if no channel has
   unstructured data
@@ -818,7 +835,7 @@ code = quadriga_lib.hdf5_write_channel( fn, chan, par, ix, iy, iz, iw );
 
 ### Inputs:
 - **`fn`** — File name
-- **`chan`** — Channels to write, valid; struct array, fields in [hdf5_read_channel](#hdf5_read_channel); `n_chan` entries, at least 1
+- **`chan`** — Channels to write, valid; struct array, fields in [channel](#channel); `n_chan` entries, at least 1
 - **`par`** — Unstructured data; struct array of `n_chan` entries: a field name is a dataset name (stored with the
   prefix `par_`), the values follow the type rules of [hdf5_write_dset](#hdf5_write_dset), empty fields are skipped; default: `[]`
   (none)

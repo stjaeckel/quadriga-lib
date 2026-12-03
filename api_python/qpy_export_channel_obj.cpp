@@ -29,7 +29,7 @@ quadriga_lib.channel.export_channel_obj( fn, chan, *, max_paths, gain_max_dB, ga
 
 ## Inputs:
 - **`fn`** — Path of the OBJ file, ending in `.obj`; str or path-like
-- **`chan`** — Channel; dict with the keys of [[hdf5_read_channel]], list or stacked layout; needs `rx_pos`,
+- **`chan`** — Channel; dict, keys in [[channel]], list or stacked layout; needs `rx_pos`,
   `tx_pos`, `center_freq`, `n_interact`, `interact_coord` and `coeff` with `delay`, or `polmat`; in the stacked
   layout, columns of `interact_coord` beyond `sum(n_interact)` are ignored
 - **`max_paths`** — Number of the strongest paths per snapshot to export; 0 = all; default: 0

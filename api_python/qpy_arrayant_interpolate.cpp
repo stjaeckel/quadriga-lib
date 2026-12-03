@@ -33,7 +33,7 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant dict ([[generate_antenna]]); 4D pattern arrays hold a multi-frequency array; entries need
+- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array; entries need
   not be sorted by frequency
 - **`azimuth`** — Azimuth angles in GCS in rad; one row: the same angles for all outputs (planar wave), `n_out` rows:
   one angle per output (spherical wave); `(1, n_ang)` or `(n_out, n_ang)`

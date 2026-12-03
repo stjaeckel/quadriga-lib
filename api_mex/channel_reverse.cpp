@@ -27,7 +27,7 @@ chan_out = quadriga_lib.channel_reverse( chan );
 ```
 
 ## Input:
-- **`chan`** — Channels, valid, struct array, fields in [[hdf5_read_channel]]
+- **`chan`** — Channels, valid, struct array, fields in [[channel]]
 
 ## Output:
 - **`chan_out`** — The reversed channels, struct array of the size of `chan`

@@ -29,7 +29,7 @@ nodes_out = quadriga_lib.generate_track( nodes_in, i_node, type, length, speed, 
 ```
 
 ## Inputs:
-- **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`); fields in [[layout_csv_read]]
+- **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`); fields in [[layout]]
 - **`i_node`** — Node indices, 1-based; `[]` = append a new node
 - **`type`** — Type of the track, not case sensitive:
   - `point`: a point drop with `speed` and a horizontal `direction`; the rows after the first are removed; `length` is

@@ -25,7 +25,7 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_no
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout dict, keys in [[layout.csv_read]]; its antenna lists must fit its nodes and frequencies
+- **`layout_in`** — Layout dict, keys in [[layout]]; its antenna lists must fit its nodes and frequencies
 - **`type`** — Antenna type of [[generate_antenna]], str, e.g. `"3GPP"`, `"dipole"`; a QDANT file, str or path-like,
   i.e. a name ending in `.qdant` (any case), absolute or relative to the current folder; `"none"` (no antenna, for all
   bands, without `args`); or antenna entries of the layout, int or `(n,)`, 1-based as `i_antenna` of the nodes, 0 =
@@ -138,7 +138,7 @@ layout_out, grip = quadriga_lib.layout.set_grip( layout_in, args, *, i_node, sha
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout dict, keys in [[layout.csv_read]]
+- **`layout_in`** — Layout dict, keys in [[layout]]
 - **`args`** — Dict with the arguments of the `3GPP-UT` antenna, as in [[set_antenna]], e.g.
   `{"locations": [1, 7, 3, 5]}`; without `grip` and `center_freq`; default: `None`
 - **`i_node`** — Rx node indices, 0-based, int or `(n,)`; all nodes with the name of a given node are set;
@@ -224,8 +224,8 @@ layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, rx, i_n
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout dict, keys in [[layout.csv_read]]; its antenna lists must fit its nodes and frequencies
-- **`array`** — Valid single-frequency array, dict as in [[generate_antenna]]
+- **`layout_in`** — Layout dict, keys in [[layout]]; its antenna lists must fit its nodes and frequencies
+- **`array`** — Valid single-frequency array, dict, keys in [[arrayant]]
 - **`rx`** — `False`: set the antenna of Tx nodes (`layout_in["tx"]`); `True`: of Rx nodes (`layout_in["rx"]`);
   default: `False`
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by `rx`, 0-based; int or `(n,)`; `None`: all of them;
@@ -287,7 +287,7 @@ layout_out = quadriga_lib.layout.eval_antennas( layout_in, *, center_freq, stric
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout dict, keys in [[layout.csv_read]]
+- **`layout_in`** — Layout dict, keys in [[layout]]
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `None` = keep
   `layout_in["center_freq"]`; `(n_freq,)`; default: None
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides

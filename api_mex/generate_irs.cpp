@@ -51,7 +51,7 @@ irs = quadriga_lib.generate_irs( res, center_freq, element, panel, spacing, pol,
   `[1, 2]`; one column: pan 0; default: `[]`
 
 ## Output:
-- **`irs`** — Arrayant struct (fields as in [[generate_antenna]]) with `P·M·N·Mg·Ng` elements and port weights
+- **`irs`** — Arrayant struct (fields in [[arrayant]]) with `P·M·N·Mg·Ng` elements and port weights
   `[n_elements, n_codebook]`; the polarizations at a position have the same weight
 
 ## Example:

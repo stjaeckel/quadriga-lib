@@ -25,7 +25,7 @@ channel = quadriga_lib.channel.crossfade_segments( segments, *, n_overlap, outpu
 ## Inputs:
 - **`segments`** — Channels of one link in track order, valid, with coefficients and path gains (`"rays"`), the same
   number of paths in every snapshot, equal `n_rx`, `n_tx` and `center_freq` (at most one value); list of channel
-  dicts, keys in [[hdf5_read_channel]]
+  dicts, keys in [[channel]]
 - **`n_overlap`** — Number of snapshots at the start of each segment that are also the last snapshots of the preceding
   segment (computed at the same positions); they form the ramp. The first entry is 0, at most the snapshots of the
   preceding segment after its own shared ones; `None`: the snapshots whose Tx and Rx positions match (within 1 µm), an
@@ -34,12 +34,12 @@ channel = quadriga_lib.channel.crossfade_segments( segments, *, n_overlap, outpu
 - **`par`** — Unstructured data of the segments: list of dicts, one per segment, with the keys `tap`, `path_type` and
   `cluster` (uint32, one value per path, see Notes); a list that is given must have one of these keys (other keys are
   ignored); `None` = all paths NLOS, each its own cluster; default: None
-- **`stack`** — Snapshot layout of the channel as in [[hdf5_read_channel]]; default: `False`
+- **`stack`** — Snapshot layout of the channel as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `segments`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
 
 ## Outputs:
-- **`channel`** — The joined channel, dict, keys in [[hdf5_read_channel]]
+- **`channel`** — The joined channel, dict, keys in [[channel]]
 
 ## Notes:
 - **Snapshots**: segment $k$ starts with the `n_overlap[k]` snapshots of the ramp, which are also the last ones of

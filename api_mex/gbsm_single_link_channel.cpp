@@ -45,9 +45,9 @@ Channel coefficients of one link at one frequency over one segment
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Structs containing the arrayant data with `n_tx` and `n_rx` ports; field layout
-  as documented in [[generate_antenna]]
-- **`rays`** — Ray struct of the link, see [[ssf_rays]]; `[1, 1]` struct
+- **`tx_array`**, **`rx_array`** — Structs containing the arrayant data with `n_tx` and `n_rx` ports; fields in
+  [[arrayant]]
+- **`rays`** — Ray struct of the link, see [[gbsm_rays]]; `[1, 1]` struct
 - **`link_gain_dB`** — Link gain (see Terms) at `rays.center_freq(i_freq)` in [dB]; `[n_snap]` or `[1]`
 - **`mobility`** — `'phase'`, `'drift'` or `'auto'` (see Terms; `'auto'` is `'drift'` for `'quadriga'` rays, which then
   need [[ssf_scatterers]]); default: `'auto'`
@@ -64,7 +64,7 @@ Channel coefficients of one link at one frequency over one segment
   `false`
 
 ## Outputs:
-- **`chan`** — Channel struct, layout as documented in [[hdf5_read_channel]]: `center_freq` scalar;
+- **`chan`** — Channel struct, fields in [[channel]]: `center_freq` scalar;
   `tx_pos`, `rx_pos` (the snapshot positions), `tx_orientation`, `rx_orientation` `[3, n_snap]`;
   `coeff`, `delay` `[n_rx, n_tx, n_tap, n_snap]` (`'taps'`) or `[n_rx, n_tx, n_path, n_snap]`
   (`'rays'`); `'rays'` also `path_gain`, `path_length`, `polmat`, `path_angles` and in `'drift'`
@@ -88,7 +88,7 @@ Channel coefficients of one link at one frequency over one segment
 | `ratio_total` | scalar | `sqrt(ratio(1)² + ratio(2)²)`; valid up to 1 |
 
 ## See also:
-- [[ssf_rays]] (the ray struct)
+- [[gbsm_rays]] (the ray struct)
 - [[ssf_paths]] (paths of one link at one position, validity limits)
 - [[ssf_scatterers]] (scatterers for `'drift'`, `b_med` and `b_eff`)
 - [[gbsm_rays_from_paths]] (ray data from path data)

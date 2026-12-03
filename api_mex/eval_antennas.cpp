@@ -24,7 +24,7 @@ layout_out = quadriga_lib.eval_antennas( layout_in, center_freq );
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout struct, fields in [[layout_csv_read]]
+- **`layout_in`** — Layout struct, fields in [[layout]]
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; replaces `layout_in.center_freq`
   and regenerates all descriptions; `[]` = keep `layout_in.center_freq`; default: `[]`; `[n_freq]`
 

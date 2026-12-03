@@ -12,7 +12,7 @@ SECTION!*/
 # gbsm.rays_from_paths
 Ray data of one link from path data (positions, gains, lengths, polarization), e.g. read with qrt_file_read
 
-- Returns the ray dict of [[ssf_rays]] (`fallback` empty) from path data in the names and order of [[qrt_file_read]],
+- Returns the ray dict ([[gbsm_rays]]) (`fallback` empty) from path data in the names and order of [[qrt_file_read]],
   read with `normalize_polmat = True` (`uplink = True` gives the reverse link; `normalize_polmat = False` leaves only
   the free-space gain in `power`)
 - `delay` = (path length - Tx-Rx distance) / c, `power` = path gain. Angles point from the Tx to the first of
@@ -45,7 +45,7 @@ rays = quadriga_lib.gbsm.rays_from_paths( center_freq, tx_pos, rx_pos, fbs_pos, 
   in the mobility `drift` at moved ends; `(n_freq,)`; default: None (also if empty)
 
 ## Output:
-- **`rays`** — Ray dict with `n_ray = n_path`, see [[ssf_rays]]; use with `link_gain_dB = 0` and without `kf_ratio`
+- **`rays`** — Ray dict with `n_ray = n_path`, see [[gbsm_rays]]; use with `link_gain_dB = 0` and without `kf_ratio`
 
 ## See also:
 - [[qrt_file_read]] (source of the path data)
@@ -131,9 +131,9 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
 ```
 
 ## Inputs:
-- **`tx_array`**, **`rx_array`** — Dicts containing the arrayant data with `n_tx` and `n_rx` ports; layout as
-  documented in [[generate_antenna]]
-- **`rays`** — Ray dict of the link, see [[ssf_rays]]
+- **`tx_array`**, **`rx_array`** — Dicts containing the arrayant data with `n_tx` and `n_rx` ports; keys in
+  [[arrayant]]
+- **`rays`** — Ray dict of the link, see [[gbsm_rays]]
 - **`link_gain_dB`** — Link gain (see Terms) at frequency `i_freq` of `rays` in dB; float, `(1,)` or `(n_snap,)`
 - **`mobility`** — `"phase"`, `"drift"` or `"auto"` (see Terms; `"auto"` is `"drift"` for `"quadriga"` rays, which then
   need [[ssf_scatterers]]); default: `"auto"`
@@ -148,12 +148,12 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
 - **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`; default: `False`
 - **`use_absolute_delays`** — Include the LOS delay in all delays (`"phase"`: of the ray-data positions); default:
   `False`
-- **`stack`** — Snapshot layout of `chan` as in [[hdf5_read_channel]]; default: `False`
+- **`stack`** — Snapshot layout of `chan` as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`chan`** — Channel dict, layout as documented in [[hdf5_read_channel]]: `center_freq` `(1,)`;
+- **`chan`** — Channel dict, keys in [[channel]]: `center_freq` `(1,)`;
   `tx_pos`, `rx_pos` (the snapshot positions), `tx_orientation`, `rx_orientation` `(3, n_snap)`; per
   snapshot `coeff`, `delay` `(n_rx, n_tx, n_tap)` (`"taps"`) or `(n_rx, n_tx, n_path)` (`"rays"`); `"rays"` also
   `path_gain`, `path_length`, `polmat`, `path_angles` and in `"drift"` `fbs_pos`, `lbs_pos`
@@ -176,7 +176,7 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
 | `ratio_total` | scalar | `sqrt(ratio[0]² + ratio[1]²)`; valid up to 1 |
 
 ## See also:
-- [[ssf_rays]] (the ray dict)
+- [[gbsm_rays]] (the ray dict)
 - [[ssf_paths]] (paths of one link at one position, validity limits)
 - [[ssf_scatterers]] (scatterers for `"drift"`, `b_med` and `b_eff`)
 - [[gbsm.rays_from_paths]] (ray data from path data)

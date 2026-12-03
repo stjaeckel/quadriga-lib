@@ -105,10 +105,14 @@ entry per snapshot or slot.
 ## channel
 MIMO channel between a transmit and a receive array: coefficients, delays and path data per snapshot, and metadata
 
-Not in: MATLAB, Python
+Also in: [MATLAB](../mex/channel-data-and-processing.md#channel) · [Python](../python/channel-data-and-processing.md#channel)
 
 - The data of one link (section description, "What a channel holds"); the fields are public and set directly, e.g.
   from [get_channels_spherical](channel-generators.md#get_channels_spherical), or read with [hdf5_read_channel](#hdf5_read_channel) and [qrt_file_read](#qrt_file_read)
+- Returned by [get_channels_layout](network-layouts-and-mobility.md#get_channels_layout), [get_channels_tr38901](channel-generators.md#get_channels_tr38901), [get_channels_cdl](channel-generators.md#get_channels_cdl), [get_channels_tdl](channel-generators.md#get_channels_tdl),
+  [get_channels_ieee_indoor](channel-generators.md#get_channels_ieee_indoor), [get_channels_from_rays](network-layouts-and-mobility.md#get_channels_from_rays) and [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel), read by
+  [hdf5_read_channel](#hdf5_read_channel); taken by [hdf5_write_channel](#hdf5_write_channel), [channel_reverse](#channel_reverse), [crossfade_segments](#crossfade_segments),
+  [export_channel_obj](#export_channel_obj) and [calc_channel_gain](#calc_channel_gain)
 - Snapshot fields are `std::vector` with one entry per snapshot; an empty field is not present. `n_snap` is the largest
   number of entries of any field; positions and orientations with one column apply to all snapshots
 - `.is_valid()` checks the sizes; the functions that take a channel check it first
@@ -123,7 +127,7 @@ Not in: MATLAB, Python
 | `arma::Mat<dtype> tx_orientation` | `[3, 1]`, `[3, n_snap]` or `[]` | Transmitter orientation, Euler angles (bank, tilt, heading) in rad |
 | `arma::Mat<dtype> rx_orientation` | `[3, 1]`, `[3, n_snap]` or `[]` | Receiver orientation, Euler angles (bank, tilt, heading) in rad |
 | `std::vector<arma::Cube<std::complex<dtype>>> coeff` | per snapshot `[n_rx, n_tx, n_path]` | Coefficients; `n_rx` and `n_tx` equal in all snapshots |
-| `std::vector<arma::Cube<dtype>> delay` | per snapshot `[n_rx, n_tx, n_path]` or `[1, 1, n_path]` | Delays in s; `[1, 1, n_path]` without coefficients |
+| `std::vector<arma::Cube<dtype>> delay` | per snapshot `[n_rx, n_tx, n_path]` or `[1, 1, n_path]` | Delays in s, per antenna pair or shared by all pairs; a channel without coefficients has shared delays only |
 | `std::vector<arma::Col<dtype>> path_gain` | per snapshot `[n_path]` | Path gain, linear, without antennas |
 | `std::vector<arma::Col<dtype>> path_length` | per snapshot `[n_path]` | Path length in m from the Tx to the Rx phase center |
 | `std::vector<arma::Mat<dtype>> polmat` | per snapshot `[8, n_path]` | Polarization transfer matrices, interleaved real and imaginary parts |

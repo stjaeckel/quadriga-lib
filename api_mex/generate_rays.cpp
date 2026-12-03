@@ -26,7 +26,7 @@ rays = quadriga_lib.generate_rays( layout, i_link, scatterers );
 ```
 
 ## Inputs:
-- **`layout`** — Layout struct with links from [[init_link_states]]; fields in [[layout_csv_read]]; raises an error if a
+- **`layout`** — Layout struct with links from [[init_link_states]]; fields in [[layout]]; raises an error if a
   member that determines the links changed since then, or if the sizes of its members do not match
 - **`i_link`** — Propagation links, 1-based, without repetition; `[]` = all (none for links without entries); default:
   `[]`; `[n_out]`
@@ -34,7 +34,7 @@ rays = quadriga_lib.generate_rays( layout, i_link, scatterers );
 
 ## Outputs:
 - **`rays`** — Rays per link and frequency, a cell array `[n_out, 1]` of `1xN` struct arrays with the fields of
-  [[ssf_rays]], `N = n_freq` with one frequency each for the TR methods, `N = 1` with all frequencies for `'quadriga'`
+  [[gbsm_rays]], `N = n_freq` with one frequency each for the TR methods, `N = 1` with all frequencies for `'quadriga'`
 
 ## Notes:
 - **Chain**: [[gbsm_init_phases]] and [[gbsm_draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard

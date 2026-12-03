@@ -23,7 +23,7 @@ arrayant_out = quadriga_lib.rotate_pattern(arrayant_in, orientation, usage, i_el
 ```
 
 ## Inputs:
-- **`arrayant_in`** — Arrayant struct ([[generate_antenna]]), or 1xN struct array for a multi-frequency array
+- **`arrayant_in`** — Arrayant struct ([[arrayant]]), or 1xN struct array for a multi-frequency array
 - **`orientation`** — Euler angles (bank, tilt, heading) in rad, finite; a positive tilt turns the main beam down, as in
   3GPP TR 38.901; 3 elements
 - **`usage`** — Rotation mode; default: 0. Modes 0 and 1 adjust the sampling grid of non-uniformly sampled patterns,

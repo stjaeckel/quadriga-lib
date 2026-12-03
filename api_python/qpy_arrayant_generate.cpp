@@ -104,18 +104,8 @@ ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, el
   decides (missing: reject); default: `None`
 
 ## Output:
-- **`ant`** — Arrayant dict; panel arrays have `P·M·N·Mg·Ng` elements and `P·M_P·N_P·n_beams·Mg·Ng` ports
-  (`ula`, `3GPP`); with `apply_weights`, one element per active port. Keys:<br><br>
-   | Key              | Description                                               | Shape                                  |
-   | ---------------- | --------------------------------------------------------- | -------------------------------------- |
-   | `e_theta`        | e-theta field component, complex                          | `(n_elevation, n_azimuth, n_elements)` |
-   | `e_phi`          | e-phi field component, complex                            | `(n_elevation, n_azimuth, n_elements)` |
-   | `azimuth_grid`   | Azimuth angles in rad, -π to π, strictly increasing       | `(n_azimuth,)`                         |
-   | `elevation_grid` | Elevation angles in rad, -π/2 to π/2, strictly increasing | `(n_elevation,)`                       |
-   | `element_pos`    | Element (x,y,z) positions in meters                       | `(3, n_elements)`                      |
-   | `port_weights`   | Port weights, complex                                     | `(n_elements, n_ports)`                |
-   | `center_freq`    | Center frequency in Hz; inputs accept `(1,)`              | scalar                                 |
-   | `name`           | Name of the antenna array object                          | str                                    |
+- **`ant`** — Arrayant dict, keys in [[arrayant]]; panel arrays have `P·M·N·Mg·Ng` elements and
+  `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with `apply_weights`, one element per active port
 
 ## Example:
 ```
@@ -268,7 +258,7 @@ irs = quadriga_lib.arrayant.generate_irs( *, res, center_freq, element, panel, s
   `(2,)`; one column: pan 0; default: `None`
 
 ## Output:
-- **`irs`** — Arrayant dict (keys as in [[generate_antenna]]) with `P·M·N·Mg·Ng` elements and port weights
+- **`irs`** — Arrayant dict (keys in [[arrayant]]) with `P·M·N·Mg·Ng` elements and port weights
   `(n_elements, n_codebook)`; the polarizations at a position have the same weight
 
 ## Example:
@@ -384,7 +374,7 @@ speaker = quadriga_lib.arrayant.generate_speaker( driver_type, *, radius, lower_
   `floor(360 / r)` azimuth and `floor(180 / r)` elevation steps; default: 5
 
 ## Output:
-- **`speaker`** — Arrayant dict ([[generate_antenna]]) with pattern arrays `(n_elevation, n_azimuth, 1, n_freq)` and
+- **`speaker`** — Arrayant dict ([[arrayant]]) with pattern arrays `(n_elevation, n_azimuth, 1, n_freq)` and
   `center_freq` `(n_freq,)`; for `n_freq = 1` the pattern arrays are 3D and `center_freq` is a float
 
 ## Notes:

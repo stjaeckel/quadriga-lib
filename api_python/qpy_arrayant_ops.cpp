@@ -10,7 +10,7 @@ SECTION!*/
 
 /*!SECTION_DESC
 The functions of this section create, inspect, transform and store antenna and acoustic arrays. They share one data
-structure, the arrayant dict (keys in [[generate_antenna]]): complex polarimetric patterns of the elements on an azimuth
+structure, the arrayant dict (keys in [[arrayant]]): complex polarimetric patterns of the elements on an azimuth
 and elevation grid, the element positions and the port weights. The channel functions take it as transmit and receive
 antenna.<br><br>
 
@@ -58,6 +58,36 @@ $c$ the propagation speed.<br><br>
 Arrays are stored in the [QDANT file format](formats.html#qdant).
 SECTION_DESC!*/
 
+/*!SECTION_DESC
+# arrayant
+Arrayant dict
+
+- An antenna or acoustic array: the patterns of its elements on an azimuth and elevation grid, the element positions
+  and the port weights (see **Terms** above)
+- Created by [[generate_antenna]], [[generate_irs]], [[generate_speaker]] and [[qdant_read]]; the other functions of
+  this section and the channel functions take it
+- A multi-frequency array is one dict with the frequency as fourth axis of the patterns (see **Multi-frequency array**
+  above)
+
+| Key | Shape | Description |
+| --- | --- | --- |
+| `e_theta` | `(n_elevation, n_azimuth, n_elements)` | e-theta (vertical) field component, complex |
+| `e_phi` | `(n_elevation, n_azimuth, n_elements)` | e-phi (horizontal) field component, complex |
+| `azimuth_grid` | `(n_azimuth,)` | Azimuth angles in rad, in $[-\pi, \pi]$, strictly increasing |
+| `elevation_grid` | `(n_elevation,)` | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
+| `element_pos` | `(3, n_elements)` or empty | Element (x, y, z) positions relative to the phase center, in m |
+| `port_weights` | `(n_elements, n_ports)` or empty | Port weights, complex |
+| `center_freq` | scalar; inputs accept `(1,)` | Center frequency in Hz |
+| `name` | str | Name of the antenna array object |
+
+- **Inputs**: `e_theta`, `e_phi`, `azimuth_grid` and `elevation_grid` are mandatory; the others are optional (defaults:
+  identity port weights, zero positions, 299792458 Hz). Real arrays are accepted for the complex keys. Unknown keys
+  raise `ValueError` unless `strict` is `False` (argument of the call or key of the dict; see [General usage
+  notes](python_api.html#sec-general-usage-notes))
+- **Empty keys**: all functions give the same results for an empty `element_pos` and empty port weights as for zeros
+  and identity, except the IRS array of [[channel.irs]], whose port weights hold the IRS weights and must be given
+SECTION_DESC!*/
+
 /*!MD
 # calc_beamwidth
 Calculate the beamwidth and pointing angles of the elements of an antenna array in degrees
@@ -73,7 +103,7 @@ beamwidth_az_deg, beamwidth_el_deg, az_point_ang_deg, el_point_ang_deg = \
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant dict ([[generate_antenna]]); 4D pattern arrays hold a multi-frequency array; only the
+- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array; only the
   pattern arrays and the grids are needed
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements)
 - **`threshold_dB`** — Threshold below the peak in dB, positive and finite; use 3 for widths defined at 3 dB, as in
@@ -143,7 +173,7 @@ directivity_dBi = quadriga_lib.arrayant.calc_directivity( arrayant, *, i_element
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant dict ([[generate_antenna]]); 4D pattern arrays hold a multi-frequency array; only the
+- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array; only the
   pattern arrays and the grids are needed
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements)
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -211,7 +241,7 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, center_ports=
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant dict ([[generate_antenna]]); 4D pattern arrays hold a multi-frequency array
+- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array
 - **`freq_new`** — Output frequencies in Hz, positive and finite; a scalar <= 0 counts as not given; a 3D input has one
   pattern, so that only the phase of the element positions follows `freq_new`; scalar or `(n_freq_new,)`; default:
   `None` (the `center_freq` of the entries, one output per entry)
@@ -295,7 +325,7 @@ arrayant_out = quadriga_lib.arrayant.join_arrays( arrayant1, arrayant2, *, stric
 ```
 
 ## Inputs:
-- **`arrayant1`** — First array; arrayant dict ([[generate_antenna]]), 3D or 4D (multi-frequency) pattern arrays; its
+- **`arrayant1`** — First array; arrayant dict ([[arrayant]]), 3D or 4D (multi-frequency) pattern arrays; its
   elements come first in the output
 - **`arrayant2`** — Second array with the same sampling grids; 4D input needs as many frequency entries as the first and
   matching `center_freq` values at each index
@@ -360,7 +390,7 @@ arrayant_out = quadriga_lib.arrayant.copy_element( arrayant, [0, 1], [2, 3] )
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant dict ([[generate_antenna]]); 4D pattern arrays hold a multi-frequency array; the same copy
+- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array; the same copy
   is made at every frequency
 - **`i_source`** — Index of the element to copy, 0-based, below `n_elements`; int, or list or array `(n_copy,)` for
   pairwise copies from `i_source[k]` to `i_target[k]`
@@ -420,7 +450,7 @@ arrayant_out = quadriga_lib.arrayant.rotate_pattern( arrayant, orientation, *, u
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant dict ([[generate_antenna]]); 4D pattern arrays hold a multi-frequency array
+- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array
 - **`orientation`** — Euler angles (bank, tilt, heading) in rad, finite; a positive tilt turns the main beam down, as in
   3GPP TR 38.901; 3 elements
 - **`usage`** — Rotation mode; default: 0. Modes 0 and 1 adjust the sampling grid of non-uniformly sampled patterns,

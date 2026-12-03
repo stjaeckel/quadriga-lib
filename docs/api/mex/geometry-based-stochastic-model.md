@@ -4,6 +4,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/mex_api.html#sec-geomet
 
 | Function | Summary |
 | --- | --- |
+| [Ray struct](#gbsm_rays) | |
 | [conf_file_list](#conf_file_list) | List the scenarios defined by the conf files in a set of directories |
 | [conf_file_read](#conf_file_read) | Read and validate a QuaDRiGa scenario configuration file |
 | [conf_file_write](#conf_file_write) | Write a QuaDRiGa scenario configuration file |
@@ -71,7 +72,7 @@ messages pass through, also for fields the function does not use. A field `Subpa
 For moved positions, evaluate [gbsm_draw](#gbsm_draw) (`'lsf'`), [path_loss](#path_loss), [lsp_generate](#lsp_generate) and for indoor UTs [o2i_loss](#o2i_loss)
 again with the same SOS phases: they give the link gain (see Terms) and `kf_ratio` = KF(position) / KF(drop) from
 slice 2 of `lsp`. Ray structs can also come from path data, with [gbsm_rays_from_paths](#gbsm_rays_from_paths) (e.g. of [qrt_file_read](channel-data-and-processing.md#qrt_file_read)),
-or be filled directly (fields in [ssf_rays](#ssf_rays)); continue with step 6.
+or be filled directly (fields in [gbsm_rays](#gbsm_rays)); continue with step 6.
 
 **Terms.** TR 38.901 names where they exist; QuaDRiGa names are marked:
 
@@ -128,6 +129,46 @@ conf-file keys): in rad in the GCS, azimuth in [-pi, pi), elevation in [-pi/2, p
 [gbsm_draw](#gbsm_draw)) and `method = 'quadriga'` of [gbsm_rays_from_paths](#gbsm_rays_from_paths); QuaDRiGa variants are options. Units: frequencies
 in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in degrees; conf-file
 keys and `scenpar` fields have the units of the file comments (e.g. `PerClusterDS` in ns).
+
+---
+<a id="gbsm_rays"></a>
+## Ray struct
+
+Also in: [C++](../cpp/geometry-based-stochastic-model.md#gbsm_rays) · [Python](../python/geometry-based-stochastic-model.md#gbsm_rays)
+
+- Antenna-free rays of one link at one drop: delays, powers, angles and polarization transfer matrices, with the
+  positions the data refer to
+- Written by [ssf_rays](#ssf_rays) and [gbsm_rays_from_paths](#gbsm_rays_from_paths), completed by [ssf_scatterers](#ssf_scatterers), read by [ssf_paths](#ssf_paths) and
+  [gbsm_single_link_channel](#gbsm_single_link_channel); [ssf_rays](#ssf_rays) returns a 1xN struct array with one struct per link, [generate_rays](network-layouts-and-mobility.md#generate_rays) a
+  cell array with one 1xN struct array per link (one struct per frequency object)
+
+| Field | Class, size | Meaning | Set by |
+| --- | --- | --- | --- |
+| `method` | char | `'38.901'`, `'38.901_MF'` or `'quadriga'`; GR power law and default mobility | all |
+| `tx_pos`, `rx_pos` | double, `[3, 1]` | Tx and Rx position the ray data refer to in [m] | all |
+| `center_freq` | double, `[n_freq, 1]` | Carrier frequencies in [Hz] | all |
+| `delay` | double, `[n_ray, 1]` | Delays in [s] relative to the LOS delay d3D / c, d3D the Tx-Rx distance | all |
+| `power` | double, `[n_ray, n_freq]` | Coefficient powers (linear) without link gain; data from paths: path gain | all |
+| `aod`, `eod`, `aoa`, `eoa` | double, `[n_ray, 1]` | Departure and arrival azimuth and elevation in [rad], GCS | all |
+| `polmat` | double, `[8, n_ray, n_freq]` | Polarization transfer matrices incl. initial phases, rows as in [get_channels_planar](channel-generators.md#get_channels_planar) | all |
+| `path_type` | uint32, `[n_ray, 1]` | 0 = LOS, 1 = GR, 2 = NLOS | all |
+| `tap` | uint32, `[n_ray, 1]` | Tap index; rays with equal index form one tap | all |
+| `gr_eps` | complex double, `[n_freq, 1]` or empty | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | [ssf_rays](#ssf_rays), [gbsm_rays_from_paths](#gbsm_rays_from_paths) |
+| `fbs_pos`, `lbs_pos` | double, `[3, n_ray]` or empty | First- and last-bounce scatterer positions in [m] | [ssf_scatterers](#ssf_scatterers), [gbsm_rays_from_paths](#gbsm_rays_from_paths) |
+| `fallback` | uint32, `[n_ray, 1]` or empty | 1 = ray lengthened by the solver fallback | [ssf_scatterers](#ssf_scatterers) |
+
+- **Inputs and outputs**: on output all fields are present, empty where not set. As input, the fields set by all are
+  required and the others may be missing (then empty); integer fields accept any real class. Unknown fields are an
+  error unless the field `strict` is `false` (see [General usage notes](general-usage-notes.md))
+- **Codes**: `path_type` and `tap` are codes, not indices, so they are not shifted to 1-based
+- **Scatterers**: a struct has scatterers when `fbs_pos` has `n_ray` columns (a struct with no rays counts as having
+  them). [ssf_scatterers](#ssf_scatterers) overwrites given scatterers, so solve rays without scatterers separately and concatenate
+  the fields
+- **Rays from another source** take tap indices the struct does not use; at most one LOS and one GR ray and one
+  `method` for all rays
+- **Extreme inputs**: extreme but finite inputs (e.g. an XPR of 1000 dB, `kf_ratio` or positions near the range of
+  double) can give non-finite fields or outputs; the error message of the function that reads the struct then names
+  the field, not the input
 
 ---
 <a id="conf_file_list"></a>
@@ -423,7 +464,7 @@ Ray data of one link from path data (positions, gains, lengths, polarization), e
 
 Also in: [C++](../cpp/geometry-based-stochastic-model.md#gbsm_rays_from_paths) · [Python](../python/geometry-based-stochastic-model.md#gbsm.rays_from_paths)
 
-- Returns the ray struct of [ssf_rays](#ssf_rays) (`fallback` empty) from path data in the names and order of [qrt_file_read](channel-data-and-processing.md#qrt_file_read),
+- Returns the ray struct ([gbsm_rays](#gbsm_rays)) (`fallback` empty) from path data in the names and order of [qrt_file_read](channel-data-and-processing.md#qrt_file_read),
   read with `normalize_polmat = true` (`uplink = true` gives the reverse link; `normalize_polmat = false` leaves only
   the free-space gain in `power`)
 - `delay` = (path length - Tx-Rx distance) / c, `power` = path gain. Angles point from the Tx to the first of
@@ -455,7 +496,7 @@ rays = quadriga_lib.gbsm_rays_from_paths( center_freq, tx_pos, rx_pos, fbs_pos, 
   recomputed, i.e. in the mobility `drift` at moved ends; `[n_freq]`
 
 ### Output:
-- **`rays`** — Ray struct with `n_ray = n_path`, see [ssf_rays](#ssf_rays); use with `link_gain_dB = 0` and without `kf_ratio`
+- **`rays`** — Ray struct with `n_ray = n_path`, see [gbsm_rays](#gbsm_rays); use with `link_gain_dB = 0` and without `kf_ratio`
 
 ### See also:
 - [qrt_file_read](channel-data-and-processing.md#qrt_file_read) (source of the path data)
@@ -500,9 +541,9 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#gbsm_single_link_channe
 ```
 
 ### Inputs:
-- **`tx_array`**, **`rx_array`** — Structs containing the arrayant data with `n_tx` and `n_rx` ports; field layout
-  as documented in [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna)
-- **`rays`** — Ray struct of the link, see [ssf_rays](#ssf_rays); `[1, 1]` struct
+- **`tx_array`**, **`rx_array`** — Structs containing the arrayant data with `n_tx` and `n_rx` ports; fields in
+  [arrayant](antennas-transducers-and-patterns.md#arrayant)
+- **`rays`** — Ray struct of the link, see [gbsm_rays](#gbsm_rays); `[1, 1]` struct
 - **`link_gain_dB`** — Link gain (see Terms) at `rays.center_freq(i_freq)` in [dB]; `[n_snap]` or `[1]`
 - **`mobility`** — `'phase'`, `'drift'` or `'auto'` (see Terms; `'auto'` is `'drift'` for `'quadriga'` rays, which then
   need [ssf_scatterers](#ssf_scatterers)); default: `'auto'`
@@ -519,7 +560,7 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#gbsm_single_link_channe
   `false`
 
 ### Outputs:
-- **`chan`** — Channel struct, layout as documented in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel): `center_freq` scalar;
+- **`chan`** — Channel struct, fields in [channel](channel-data-and-processing.md#channel): `center_freq` scalar;
   `tx_pos`, `rx_pos` (the snapshot positions), `tx_orientation`, `rx_orientation` `[3, n_snap]`;
   `coeff`, `delay` `[n_rx, n_tx, n_tap, n_snap]` (`'taps'`) or `[n_rx, n_tx, n_path, n_snap]`
   (`'rays'`); `'rays'` also `path_gain`, `path_length`, `polmat`, `path_angles` and in `'drift'`
@@ -543,7 +584,7 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#gbsm_single_link_channe
 | `ratio_total` | scalar | `sqrt(ratio(1)² + ratio(2)²)`; valid up to 1 |
 
 ### See also:
-- [ssf_rays](#ssf_rays) (the ray struct)
+- [gbsm_rays](#gbsm_rays) (the ray struct)
 - [ssf_paths](#ssf_paths) (paths of one link at one position, validity limits)
 - [ssf_scatterers](#ssf_scatterers) (scatterers for `'drift'`, `b_med` and `b_eff`)
 - [gbsm_rays_from_paths](#gbsm_rays_from_paths) (ray data from path data)
@@ -1008,7 +1049,7 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#ssf_paths) · [Python](
 ```
 
 ### Inputs:
-- **`rays`** — Ray struct of the link, see [ssf_rays](#ssf_rays); `[1, 1]` struct
+- **`rays`** — Ray struct of the link, see [gbsm_rays](#gbsm_rays); `[1, 1]` struct
 - **`link_gain_dB`** — Link gain (see Terms) at the position in [dB], per frequency; 0 for data from paths; `[n_freq]`
 - **`mobility`** — `'phase'`, `'drift'` or `'auto'` (see Terms; `'auto'` is `'drift'` for `'quadriga'` rays, which then
   need [ssf_scatterers](#ssf_scatterers)); default: `'auto'`
@@ -1037,8 +1078,8 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
 
 Also in: [C++](../cpp/geometry-based-stochastic-model.md#ssf_rays) · [Python](../python/geometry-based-stochastic-model.md#ssf_rays)
 
-- Splits the clusters of [ssf_clusters](#ssf_clusters) into rays and returns one ray struct per link (fields below): delays,
-  coefficient powers, angles, polarization transfer matrices with initial phases, path types and tap indices;
+- Splits the clusters of [ssf_clusters](#ssf_clusters) into rays and returns one ray struct per link (fields in [gbsm_rays](#gbsm_rays)):
+  delays, coefficient powers, angles, polarization transfer matrices with initial phases, path types and tap indices;
   `fbs_pos`, `lbs_pos` and `fallback` stay empty (see [ssf_scatterers](#ssf_scatterers))
 - A pure function of the clusters, the LSPs and the random values, without a seed: a link does not depend on the other
   links of the call
@@ -1073,29 +1114,6 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#ssf_rays) · [Python](.
   block of rays
 - `pol_model = 'quadriga'`: the matrix refers to the end with the larger z, then x, then y (coordinates within 1 mm
   count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get transposed matrices
-
-### Ray struct:
-One link at one drop. All fields are present on output (empty where empty). As input, missing optional fields are
-empty, other missing fields and (unless the field `strict` is `false`) unknown fields are an error; integer fields
-accept any real class. The struct has scatterers when `fbs_pos` has `n_ray` columns (a struct with no rays counts as
-having them). Rays added from another source take tap indices the struct does not use; at most one LOS and one GR ray
-and one `method` for all rays. [ssf_scatterers](#ssf_scatterers) overwrites given scatterers, so solve rays without scatterers
-separately and concatenate the fields.
-
-| Field | Size | Type | Meaning | Required |
-| --- | --- | --- | --- | --- |
-| `method` | string | char | `'38.901'`, `'38.901_MF'` or `'quadriga'`; GR power law and default mobility | yes |
-| `tx_pos`, `rx_pos` | `[3, 1]` | double | Tx and Rx position the ray data refer to in [m] | yes |
-| `center_freq` | `[n_freq, 1]` | double | Carrier frequencies in [Hz] | yes |
-| `delay` | `[n_ray, 1]` | double | Delays in [s] relative to the LOS delay d3D / c, d3D the Tx-Rx distance | yes |
-| `power` | `[n_ray, n_freq]` | double | Coefficient powers (linear) without link gain; data from paths: path gain | yes |
-| `aod`, `eod`, `aoa`, `eoa` | `[n_ray, 1]` | double | Departure and arrival azimuth and elevation in [rad], GCS | yes |
-| `polmat` | `[8, n_ray, n_freq]` | double | Polarization transfer matrices incl. initial phases, rows as in [get_channels_planar](channel-generators.md#get_channels_planar) | yes |
-| `path_type` | `[n_ray, 1]` | uint32 | 0 = LOS, 1 = GR, 2 = NLOS (a code, not shifted) | yes |
-| `tap` | `[n_ray, 1]` | uint32 | Tap index (a code, not shifted); rays with equal index form one tap | yes |
-| `gr_eps` | `[n_freq, 1]` or empty | complex double | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | no |
-| `fbs_pos`, `lbs_pos` | `[3, n_ray]` or empty | double | First- and last-bounce scatterer positions in [m] | no |
-| `fallback` | `[n_ray, 1]` or empty | uint32 | 1 = ray lengthened by the solver fallback | no |
 
 ### Usage:
 ```matlab
@@ -1166,7 +1184,7 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#ssf_scatterers) · [Pyt
 ```
 
 ### Inputs:
-- **`rays`** — Ray struct of one link, see [ssf_rays](#ssf_rays); `[1, 1]` struct
+- **`rays`** — Ray struct of one link, see [gbsm_rays](#gbsm_rays); `[1, 1]` struct
 - **`d_min`** — Minimum distance of the scatterers to both ends in [m], finite and > 0; default: 2
 
 ### Outputs:

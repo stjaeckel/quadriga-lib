@@ -61,7 +61,7 @@ layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacin
 - **`seed`** — Seed >= 0; -1 = system random device; default: -1
 
 ## Outputs:
-- **`layout`** — Layout dict, keys in [[layout.csv_read]]
+- **`layout`** — Layout dict, keys in [[layout]]
 
 ## Example:
 ```
@@ -136,7 +136,7 @@ layout = qd.layout.set_antenna( layout, "3GPP", {"panel": [4, 4, 1, 2]} )
 - [[drop_terminals]] (the same drop for any set of Tx nodes)
 - [[generate_track]] (tracks for the UTs)
 - [[set_antenna]] (antennas of the nodes)
-- [[layout.csv_read]] (the keys of the layout dict)
+- [[layout]] (the keys of the layout dict)
 MD!*/
 py::dict generate_layout(const std::string &type,
                          arma::uword n_ut,
@@ -183,7 +183,7 @@ layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut,
 ```
 
 ## Inputs:
-- **`layout_in`** — Valid layout dict, keys in [[layout.csv_read]]; the sectors of one site need different headings
+- **`layout_in`** — Valid layout dict, keys in [[layout]]; the sectors of one site need different headings
 - **`n_ut`** — UTs per cell (`per_cell`) or in total, at most 10<sup>7</sup> in total; 0 = no UTs; int
 - **`bounds`** — `(x_min, x_max, y_min, y_max)` in [m], finite, `x_min < x_max`, `y_min < y_max`; required unless
   `layout_in["wrap"]` has two vectors; default: `None`

@@ -25,7 +25,7 @@ Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orient
 ```
 
 ## Inputs:
-- **`layout_in`** — Layout struct, fields in [[layout_csv_read]]
+- **`layout_in`** — Layout struct, fields in [[layout]]
 - **`args`** — Struct with the arguments of the `3GPP-UT` antenna, as in [[set_antenna]], e.g.
   `struct( 'locations', [1 7 3 5] )`; without `grip` and `center_freq`; default: `[]` (none)
 - **`i_node`** — Rx node indices, 1-based; all nodes with the name of a given node are set; `[]` = all; default: `[]`

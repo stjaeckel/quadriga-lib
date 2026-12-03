@@ -132,18 +132,12 @@ in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads 
 ## gbsm_rays
 Class for the ray data of one link (geometry-based stochastic model)
 
-Not in: MATLAB, Python
+Also in: [MATLAB](../mex/geometry-based-stochastic-model.md#gbsm_rays) · [Python](../python/geometry-based-stochastic-model.md#gbsm_rays)
 
 - Antenna-free rays of one link at one drop: delays, powers, angles and polarization transfer matrices, with the
   positions the data refer to; written by [ssf_rays](#ssf_rays) and [gbsm_rays_from_paths](#gbsm_rays_from_paths), completed by
   [ssf_scatterers](#ssf_scatterers), read by [ssf_paths](#ssf_paths) and [gbsm_single_link_channel](#gbsm_single_link_channel), which call `is_valid()` first
 - Plain data: the class does not normalize or reorder; later versions append attributes, so set them by name
-- An object has scatterers when `fbs_pos` has `n_ray` columns (an empty object counts as having them)
-- Rays added from another source take tap indices the object does not use; at most one LOS and one GR ray (checked by
-  `is_valid()`) and one `method` for all rays. [ssf_scatterers](#ssf_scatterers) overwrites given scatterers, so solve rays without
-  scatterers in a separate object and concatenate the attributes
-- Extreme but finite inputs (e.g. an XPR of 1000 dB, `kf_ratio` or positions near the range of double) can give
-  non-finite attributes or outputs; the consumer's `is_valid()` message then names the attribute, not the input
 
 ### Attributes:
 | Attribute | Type, size | Meaning | Set by |
@@ -172,6 +166,16 @@ Not in: MATLAB, Python
 | `b_eff(i_freq = 0)` | `arma::vec` `[2]`, Tx and Rx in [m]: `sqrt(sum P / sum(P / b²))` over the rays with power `P > 0` at frequency `i_freq`, with `b` the end-to-scatterer distance (NLOS), d3D (LOS) or the GR path length (GR); validity scale of the mobility `phase`; NaN without scatterers or power |
 
 - `b_med` and `b_eff` throw the `is_valid()` message for an invalid object and an error for `i_freq >= n_freq()`
+
+### Notes:
+- **Scatterers**: an object has scatterers when `fbs_pos` has `n_ray` columns (an empty object counts as having
+  them). [ssf_scatterers](#ssf_scatterers) overwrites given scatterers, so solve rays without scatterers in a separate object and
+  concatenate the attributes
+- **Rays from another source** take tap indices the object does not use; at most one LOS and one GR ray (checked by
+  `is_valid()`) and one `method` for all rays
+- **Extreme inputs**: extreme but finite inputs (e.g. an XPR of 1000 dB, `kf_ratio` or positions near the range of
+  double) can give non-finite attributes or outputs; the consumer's `is_valid()` message then names the attribute, not
+  the input
 
 ### See also:
 - [ssf_rays](#ssf_rays) (ray data of a set of links)

@@ -179,9 +179,9 @@ py::tuple ssf_clusters(py::handle scenpar,
 # ssf_rays
 Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clause 7.6.16)
 
-- Splits the clusters of [[ssf_clusters]] into rays and returns one ray dict per link (keys below): delays, coefficient
-  powers, angles, polarization transfer matrices with initial phases, path types and tap indices; `fbs_pos`, `lbs_pos`
-  and `fallback` stay empty (see [[ssf_scatterers]])
+- Splits the clusters of [[ssf_clusters]] into rays and returns one ray dict per link (keys in [[gbsm_rays]]): delays,
+  coefficient powers, angles, polarization transfer matrices with initial phases, path types and tap indices; `fbs_pos`,
+  `lbs_pos` and `fallback` stay empty (see [[ssf_scatterers]])
 - A pure function of the clusters, the LSPs and the random values, without a seed: a link does not depend on the other
   links of the call
 - Ray layout per link, fixed per scenario: index 0 LOS, 1 GR (if `GR_enabled`), then ray `m` of NLOS cluster `n` at
@@ -214,29 +214,6 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
   block of rays
 - `pol_model = "quadriga"`: the matrix refers to the end with the larger z, then x, then y (coordinates within 1 mm
   count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get transposed matrices
-
-## Ray dict:
-One link at one drop. All keys are present on output (empty where empty). As input, missing optional keys are empty,
-other missing keys and (unless the key `strict` is `False`) unknown keys raise `ValueError`; integer keys accept any
-real dtype. The dict has scatterers when `fbs_pos` has `n_ray` columns (a dict with no rays counts as having them).
-Rays added from another source take tap indices the dict does not use; at most one LOS and one GR ray and one `method`
-for all rays. [[ssf_scatterers]] overwrites given scatterers, so solve rays without scatterers separately and
-concatenate the arrays.
-
-| Key | Shape | Type | Meaning | Required |
-| --- | --- | --- | --- | --- |
-| `method` | — | `str` | `"38.901"`, `"38.901_MF"` or `"quadriga"`; GR power law and default mobility | yes |
-| `tx_pos`, `rx_pos` | `(3,)` | float | Tx and Rx position the ray data refer to in m | yes |
-| `center_freq` | `(n_freq,)` | float | Carrier frequencies in Hz | yes |
-| `delay` | `(n_ray,)` | float | Delays in s relative to the LOS delay d3D / c, d3D the Tx-Rx distance | yes |
-| `power` | `(n_ray, n_freq)` | float | Coefficient powers (linear) without link gain; data from paths: path gain | yes |
-| `aod`, `eod`, `aoa`, `eoa` | `(n_ray,)` | float | Departure and arrival azimuth and elevation in rad, GCS | yes |
-| `polmat` | `(8, n_ray, n_freq)` | float | Polarization transfer matrices incl. initial phases, real, rows as in [[channel.planar]] | yes |
-| `path_type` | `(n_ray,)` | uint32 | 0 = LOS, 1 = GR, 2 = NLOS | yes |
-| `tap` | `(n_ray,)` | uint32 | Tap index; rays with equal index form one tap | yes |
-| `gr_eps` | `(n_freq,)` or empty | complex | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | no |
-| `fbs_pos`, `lbs_pos` | `(3, n_ray)` or empty | float | First- and last-bounce scatterer positions in m | no |
-| `fallback` | `(n_ray,)` or empty | uint32 | 1 = ray lengthened by the solver fallback | no |
 
 ## Usage:
 ```
@@ -402,7 +379,7 @@ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type,
 ```
 
 ## Inputs:
-- **`rays`** — Ray dict of the link, see [[ssf_rays]]
+- **`rays`** — Ray dict of the link, see [[gbsm_rays]]
 - **`link_gain_dB`** — Link gain (see Terms) at the position in dB, per frequency; 0 for data from paths; `(n_freq,)`
 - **`mobility`** — `"phase"`, `"drift"` or `"auto"` (see Terms; `"auto"` is `"drift"` for `"quadriga"` rays, which then
   need [[ssf_scatterers]]); default: `"auto"`
@@ -491,7 +468,7 @@ rays_out, b_med, b_eff = quadriga_lib.gbsm.ssf_scatterers( rays, *, d_min, stric
 ```
 
 ## Inputs:
-- **`rays`** — Ray dict of one link, see [[ssf_rays]]
+- **`rays`** — Ray dict of one link, see [[gbsm_rays]]
 - **`d_min`** — Minimum distance of the scatterers to both ends in m, finite and > 0; default: 2.0
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`

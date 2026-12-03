@@ -29,7 +29,7 @@ Generate the channels of a TR 38.901 scenario in one call
 ```
 
 ## Inputs:
-- **`bs_array`** — BS antenna array, struct, fields in [[generate_antenna]], or a struct array with one per frequency; every
+- **`bs_array`** — BS antenna array, struct, fields in [[arrayant]], or a struct array with one per frequency; every
   sector uses it, turned to the sector heading
 - **`ut_array`** — UT antenna array, struct, or a struct array with one per frequency
 - **`scenario`** — `'UMa'`, `'UMi'`, `'RMa'`, `'SMa'`, `'InH_Open'`, `'InH_Mixed'`, `'InF_SL'`, `'InF_DL'`,
@@ -77,7 +77,7 @@ Simulation settings:
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: `{}`
 
 ## Outputs:
-- **`chan`** — Channels as struct array, fields in [[hdf5_read_channel]]; what taps and rays hold: [[gbsm_single_link_channel]]
+- **`chan`** — Channels as struct array, fields in [[channel]]; what taps and rays hold: [[gbsm_single_link_channel]]
   - `'serving'`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan(i_ut + (i_freq - 1) * n_ut_total)`, 1-based
   - `'site'`, `'all'`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
     then those of the next UT, then the next frequency; `index` names the BS sector, UT and frequency of each channel
@@ -87,7 +87,7 @@ Simulation settings:
   - Coefficients and delays `[n_ut_port, n_bs_port, n_tap, n_snap]` (downlink; `uplink` swaps the first two)
 - **`gain_dB`** — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
   [[attach_terminals]]); `[n_ut_total, n_bs_node]`
-- **`layout`** — The simulated layout: BS and UT positions, link states, pairing; fields in [[layout_csv_read]]
+- **`layout`** — The simulated layout: BS and UT positions, link states, pairing; fields in [[layout]]
 - **`index`** — BS sector (node), UT and frequency of each channel, 1-based; uint64; `[3, n_channel]`
 
 ## Example:
@@ -135,7 +135,7 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, []
   `config_dirs`
 
 ## See also:
-- [[hdf5_read_channel]] (the fields of the channels)
+- [[channel]] (the fields of the channels)
 - [[freq_response]] (frequency response of the channels at given subcarriers)
 - [[generate_layout]] (the scenario layouts and their inputs in full)
 - [[get_channels_layout]] (channels of any layout)

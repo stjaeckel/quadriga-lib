@@ -39,7 +39,7 @@ First- and last-bounce scatterers of the rays of one link (two-bounce solver)
 ```
 
 ## Inputs:
-- **`rays`** — Ray struct of one link, see [[ssf_rays]]; `[1, 1]` struct
+- **`rays`** — Ray struct of one link, see [[gbsm_rays]]; `[1, 1]` struct
 - **`d_min`** — Minimum distance of the scatterers to both ends in [m], finite and > 0; default: 2
 
 ## Outputs:

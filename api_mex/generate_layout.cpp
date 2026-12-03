@@ -63,7 +63,7 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
 - **`seed`** — Seed >= 0; -1 = system random device; default: -1
 
 ## Outputs:
-- **`layout`** — Layout struct, fields in [[layout_csv_read]]
+- **`layout`** — Layout struct, fields in [[layout]]
 
 ## Example:
 ```

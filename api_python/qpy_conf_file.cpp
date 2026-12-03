@@ -139,7 +139,7 @@ messages pass through, also for keys the function does not use. A key `SubpathMe
 For moved positions, evaluate [[gbsm.draw]] (`"lsf"`), [[path_loss]], [[lsp_generate]] and for indoor UTs [[o2i_loss]]
 again with the same SOS phases: they give the link gain (see Terms) and `kf_ratio` = KF(position) / KF(drop) from
 slice 1 of `lsp`. Ray dicts can also come from path data, with [[gbsm.rays_from_paths]] (e.g. of [[qrt_file_read]]), or
-be filled directly (keys in [[ssf_rays]]); continue with step 6.<br><br>
+be filled directly (keys in [[gbsm_rays]]); continue with step 6.<br><br>
 
 **Terms.** TR 38.901 names where they exist; QuaDRiGa names are marked:
 
@@ -196,6 +196,45 @@ conf-file keys): in rad in the GCS, azimuth in [-pi, pi), elevation in [-pi/2, p
 [[gbsm.draw]]) and `method = "quadriga"` of [[gbsm.rays_from_paths]]; QuaDRiGa variants are options. Units: frequencies
 in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in degrees; conf-file
 keys and `scenpar` keys have the units of the file comments (e.g. `PerClusterDS` in ns).
+SECTION_DESC!*/
+
+/*!SECTION_DESC
+# gbsm_rays
+Ray dict
+
+- Antenna-free rays of one link at one drop: delays, powers, angles and polarization transfer matrices, with the
+  positions the data refer to
+- Written by [[ssf_rays]] and [[gbsm.rays_from_paths]], completed by [[ssf_scatterers]], read by [[ssf_paths]] and
+  [[gbsm.single_link_channel]]; [[ssf_rays]] returns a list with one dict per link, [[generate_rays]] a list with one
+  list of dicts per link (one dict per frequency object)
+
+| Key | Type, shape | Meaning | Set by |
+| --- | --- | --- | --- |
+| `method` | str | `"38.901"`, `"38.901_MF"` or `"quadriga"`; GR power law and default mobility | all |
+| `tx_pos`, `rx_pos` | float, `(3,)` | Tx and Rx position the ray data refer to in [m] | all |
+| `center_freq` | float, `(n_freq,)` | Carrier frequencies in [Hz] | all |
+| `delay` | float, `(n_ray,)` | Delays in [s] relative to the LOS delay d3D / c, d3D the Tx-Rx distance | all |
+| `power` | float, `(n_ray, n_freq)` | Coefficient powers (linear) without link gain; data from paths: path gain | all |
+| `aod`, `eod`, `aoa`, `eoa` | float, `(n_ray,)` | Departure and arrival azimuth and elevation in [rad], GCS | all |
+| `polmat` | float, `(8, n_ray, n_freq)` | Polarization transfer matrices incl. initial phases, real, rows as in [[channel.planar]] | all |
+| `path_type` | uint32, `(n_ray,)` | 0 = LOS, 1 = GR, 2 = NLOS | all |
+| `tap` | uint32, `(n_ray,)` | Tap index; rays with equal index form one tap | all |
+| `gr_eps` | complex, `(n_freq,)` or empty | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | [[ssf_rays]], [[gbsm.rays_from_paths]] |
+| `fbs_pos`, `lbs_pos` | float, `(3, n_ray)` or empty | First- and last-bounce scatterer positions in [m] | [[ssf_scatterers]], [[gbsm.rays_from_paths]] |
+| `fallback` | uint32, `(n_ray,)` or empty | 1 = ray lengthened by the solver fallback | [[ssf_scatterers]] |
+
+- **Inputs and outputs**: on output all keys are present, empty where not set. As input, the keys set by all are
+  required and the others may be missing (then empty); integer keys accept any real dtype. Unknown keys raise
+  `ValueError` unless `strict` is `False` (argument of the call or key of the dict; see [General usage
+  notes](python_api.html#sec-general-usage-notes))
+- **Scatterers**: a dict has scatterers when `fbs_pos` has `n_ray` columns (a dict with no rays counts as having
+  them). [[ssf_scatterers]] overwrites given scatterers, so solve rays without scatterers separately and concatenate
+  the arrays
+- **Rays from another source** take tap indices the dict does not use; at most one LOS and one GR ray and one
+  `method` for all rays
+- **Extreme inputs**: extreme but finite inputs (e.g. an XPR of 1000 dB, `kf_ratio` or positions near the range of
+  float) can give non-finite keys or outputs; the error message of the function that reads the dict then names the
+  key, not the input
 SECTION_DESC!*/
 
 /*!MD

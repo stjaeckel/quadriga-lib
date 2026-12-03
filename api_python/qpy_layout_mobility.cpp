@@ -28,7 +28,7 @@ nodes_out = quadriga_lib.layout.generate_track( nodes_in, i_node, type, *, lengt
 
 ## Inputs:
 - **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`); dict, keys in
-  [[layout.csv_read]]
+  [[layout]]
 - **`i_node`** — Node indices, 0-based; int or `(n,)`; `None` or empty: append a new node
 - **`type`** — Type of the track, str, not case sensitive:
   - `point`: a point drop with `speed` and a horizontal `direction`; the rows after the first are removed; `length` is
@@ -96,7 +96,7 @@ layout["rx"] = qd.layout.generate_track( layout["rx"], None, "linear", length=10
 ## See also:
 - [[sample_track]] (snapshots of a track)
 - [[set_orientation]] (orientation from the motion)
-- [[layout.csv_read]] (the keys of a node dict)
+- [[layout]] (the keys of a node dict)
 MD!*/
 py::dict generate_track(const py::dict &nodes_in,
                         const py::handle &i_node,
@@ -139,7 +139,7 @@ pos, orientation, i_row = quadriga_lib.layout.sample_track( nodes, i_node, times
 
 ## Inputs:
 - **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`); dict, keys in
-  [[layout.csv_read]]
+  [[layout]]
 - **`i_node`** — Node index, 0-based; int
 - **`times`** — Snapshot times in [s], finite; `(n_snap,)`; empty = one snapshot per row
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -181,7 +181,7 @@ pos, ori, i_row = qd.layout.sample_track( layout["rx"], 0, np.arange(0, 1.01, 0.
 ## See also:
 - [[generate_track]] (creates tracks)
 - [[set_orientation]] (orientation from the motion)
-- [[layout.csv_read]] (the keys of a node dict)
+- [[layout]] (the keys of a node dict)
 MD!*/
 py::tuple sample_track(const py::dict &nodes,
                        arma::uword i_node,
@@ -215,7 +215,7 @@ nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_nod
 
 ## Inputs:
 - **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`); dict, keys in
-  [[layout.csv_read]]
+  [[layout]]
 - **`orientation`** — Bank, tilt, heading in [rad], 3 finite values, `(3,)`; `None` = 0; default: None
 - **`i_node`** — Node indices, 0-based; int or `(n,)`; `None` = all nodes; default: None
 - **`force`** — `False`: orientation from the motion of tracks, plus `orientation` as offset; `True`: `orientation` on

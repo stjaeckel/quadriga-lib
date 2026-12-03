@@ -29,7 +29,7 @@ quadriga_lib.layout_csv_write( fn_tx, fn_rx, layout, compact );
 ## Inputs:
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files; `''` = not written; different files (also if the paths are spelled
   differently)
-- **`layout`** — Layout struct, must be valid; fields in [[layout_csv_read]]
+- **`layout`** — Layout struct, must be valid; fields in [[layout]]
 - **`compact`** — `true`: cells that the reader fills in are left empty; `false`: every cell is written; default: `true`
 
 ## Notes:

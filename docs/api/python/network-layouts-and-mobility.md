@@ -4,6 +4,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/python_api.html#sec-net
 
 | Function | Summary |
 | --- | --- |
+| [Layout dict](#layout) | |
 | [attach_terminals](#attach_terminals) | Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP |
 | [drop_terminals](#drop_terminals) | Drop UTs into the cells of the Tx nodes of a layout |
 | [eval_antennas](#eval_antennas) | Generate the antenna arrays of a layout from the antenna lines |
@@ -26,7 +27,7 @@ A **layout** describes a radio network for channel simulation: the transmitters 
 and how they move, which antenna each one has and which scenario applies. The functions of this section create layouts,
 store them in files, move the nodes along tracks and compute the channels of all Tx-Rx pairs.
 
-**What a layout holds** (keys in [layout.csv_read](#layout.csv_read)):
+**What a layout holds** (keys in [layout](#layout)):
 
 - The **Tx nodes** in `layout["tx"]` (base stations, access points) and the **Rx nodes** in `layout["rx"]` (user
   terminals, stations), each a dict of flat arrays. A node has a name, a sector number, an antenna and one or more rows:
@@ -40,10 +41,6 @@ store them in files, move the nodes along tracks and compute the channels of all
 - The functions are in the submodule `quadriga_lib.layout`, e.g. `quadriga_lib.layout.generate_layout`;
   `layout_csv_read` and `layout_csv_write` are `layout.csv_read` and `layout.csv_write`. [crossfade_segments](channel-data-and-processing.md#crossfade_segments) is in
   `quadriga_lib.channel`
-- A layout is a dict with the member names of the C++ class `layout`: `tx`, `rx` and `links` are nested dicts,
-  `scenpar_override` is a dict with one array per scenario key
-- `antenna` is a list with one entry per antenna, each a list of arrayant dicts, one per band (the 4D multi-frequency
-  dict of [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna) cannot hold per-band geometry); rays are lists of ray dicts, see [ssf_rays](geometry-based-stochastic-model.md#ssf_rays)
 
 **Typical workflow** (for the channels of a TR 38.901 scenario in one call, see [channel.tr38901](channel-generators.md#channel.tr38901)):
 
@@ -101,6 +98,95 @@ values follow from the seeds and the positions, not from the order of evaluation
 The file format is described in [Layout CSV files](../../formats/layout_csv.md).
 
 ---
+<a id="layout"></a>
+## Layout dict
+
+Also in: [C++](../cpp/network-layouts-and-mobility.md#layout) · [MATLAB](../mex/network-layouts-and-mobility.md#layout)
+
+- A network layout: the Tx nodes `layout["tx"]` and the Rx nodes `layout["rx"]`, the antennas they use, the simulation
+  frequencies and the link states `layout["links"]` of one realisation (see **What a layout holds** above)
+- Created by [generate_layout](#generate_layout) or [layout.csv_read](#layout.csv_read), stored by [layout.csv_write](#layout.csv_write); the other functions of this
+  section take it or its node dicts `tx`, `rx`, and those that change it return it
+- A dict with the member names of the C++ class `layout`. `tx` and `rx` are dicts of flat arrays, one table of nodes
+  each: per-node keys have one entry per node, per-row keys one per row; the keys are the columns of the
+  [Layout CSV files](../../formats/layout_csv.md#layout-csv-columns)
+- `links` is written by [init_link_states](#init_link_states) and read by the later stages, one entry per propagation link (one site,
+  one terminal, one segment); it is not stored in the CSV files
+- `antenna` is a list with one entry per antenna, each a list of arrayant dicts, one per band (the 4D multi-frequency
+  dict of [arrayant](antennas-transducers-and-patterns.md#arrayant) cannot hold per-band geometry)
+
+**Keys of `layout`:**
+
+| Key | Shape | Description |
+| --- | --- | --- |
+| `name` | str | Name of the layout; not stored in the CSV files |
+| `tx`, `rx` | dict | Tx nodes (BS, AP) and Rx nodes (UT, STA), keys below |
+| `links` | dict | Link states of the current realisation, keys below; `{}` = none |
+| `seed` | int | Seed of the layout, -1 = not set |
+| `center_freq` | `(n_freq,)` | Simulation frequencies (bands) in [Hz], strictly ascending |
+| `antenna_cols` | list of str | Names of the antenna columns of the lines in `antenna_args` |
+| `antenna_args` | list `[n_antenna]` of lists of str | Antenna descriptions, one line for all bands or one per band (see [eval_antennas](#eval_antennas)) |
+| `antenna` | list `[n_antenna]` of lists | Evaluated arrays ([arrayant](antennas-transducers-and-patterns.md#arrayant)), one for all bands or one per band; empty = not evaluated |
+| `wrap` | `(2, 1)` or `(2, 2)` | Lattice vectors of the wrap-around in [m], one per column (see Notes); empty = none |
+| `pairing` | int64, `(2, n_pair)` | Site index and terminal index of the linked pairs, 0-based; empty = all pairs |
+
+**Keys of the node dicts `layout["tx"]` and `layout["rx"]`:**
+
+| Key | Shape | Description |
+| --- | --- | --- |
+| `name` | list of str `[n_node]` | Site or terminal name, 1 to 255 bytes, without comma, semicolon, quote and line break, and without leading or trailing blank |
+| `sector` | uint32, `(n_node,)` | Sector number; (`name`, `sector`) is unique |
+| `i_antenna` | uint32, `(n_node,)` | Antenna: 1-based index into the antenna lists of the layout, 0 = generic antenna |
+| `offset` | int64, `(n_node,)` | First row of each node, 0-based |
+| `pos` | `(3, n_row)` | Positions in [m] |
+| `orientation` | `(3, n_row)` | Bank, tilt, heading in [rad] |
+| `direction` | `(2, n_row)` | Azimuth, elevation of travel in [rad]; NaN azimuth = along the orientation; NaN on all rows of a track; empty = all NaN |
+| `speed` | `(n_row,)` | Speed in [m/s] from this row on; empty = 0 |
+| `time` | `(n_row,)` | Time in [s]; NaN on all rows of a node = not given; empty = none |
+| `scenario` | list of str `[n_row]` | Scenario family or conf name, `""` = none; empty = none |
+| `indoor` | int32, `(n_row,)` | -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1 |
+| `floor` | int32, `(n_row,)` | Floor number from 1, -1 = from z; empty = all -1 |
+| `d2d_in` | `(n_row,)` | Indoor 2D distance in [m], NaN = draw; empty = all NaN |
+| `clutter` | `(3, n_node)` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN |
+| `scenpar_override` | dict of `(n_node,)` | Overrides of scenario parameters by key, NaN = none |
+| `seed` | int64, `(n_node,)` | Seed of the site, -1 = derived from the seed of the layout; empty = all -1 |
+| `relative` | uint32, `(n_node,)` | 1 = orientation relative to the direction of motion; empty = all 0 |
+| `cell` | uint32, `(n_node,)` | Tx nodes only: 0 = the site has no drop cells of its own ([drop_terminals](#drop_terminals)); empty = all 1 |
+| `extra_names` | list of str `[n_extra]` | Names of unknown CSV columns |
+| `extra` | list `[n_extra]` of lists `[n_row]` of str | Their cells as text |
+
+**Keys of `layout["links"]`:**
+
+| Key | Shape | Description |
+| --- | --- | --- |
+| `i_tx`, `i_rx`, `i_segment` | uint32, `(n_link,)` | Site, terminal and segment of each link, 0-based |
+| `image` | uint32, `(n_link,)` | Wrap image of the site, 0 = the real site |
+| `i_conf` | uint32, `(n_link,)` | Index into `conf_names`, 0-based, from scenario, LOS and indoor state |
+| `conf_names` | list of str | Resolved conf names |
+| `los` | uint32, `(n_link,)` | 1 = line of sight |
+| `indoor` | int32, `(n_link,)` | Indoor state at the start of the segment, as in the node dicts |
+| `floor_id` | uint32, `(n_link,)` | Floor number - 1, 0 outdoors, of the drawn state |
+| `d2d_in` | `(n_link,)` | Indoor 2D distance in [m] of the drawn state |
+| `o2i_rnd` | `(n_terminal, 4)` | Random inputs of [o2i_loss](geometry-based-stochastic-model.md#o2i_loss) |
+| `o2i_model` | uint32, `(n_terminal,)` | Building O2I model, 0-based index into the list of the family; for every terminal of a family with O2I, also outdoors |
+| `gbsm_seed` | int64, `(n_link,)` | Seed of the random phases; equal for one site, image and conf |
+| `seed` | int | Master seed, the base of the random values of all stages; -1 = not set |
+| `method`, `sos_preset` | str | Method and SOS preset as used; an empty `method` means not filled |
+| `anchor_freq` | float | Anchor frequency of the multi-frequency model in [Hz], default 2e9 |
+| `pol_variability` | bool | Polarization power variability, default `False` |
+| `conf_files` | list of str | Resolved paths of the conf files; empty = not resolved |
+| `layout_hash` | int | Hash of the layout members that determine the links (see [init_link_states](#init_link_states)) |
+
+- **Rows of a node**: the rows of node `i` are `offset[i]` to `offset[i + 1] - 1` (the last node to the end), so each
+  node has at least one row
+- **Inputs**: a key that is missing or None takes the value of an empty member. Unknown keys raise `ValueError` unless
+  `strict` is `False` (argument of the call or key of the dict; see [General usage
+  notes](python_api.html#sec-general-usage-notes)); each nested dict has its own `strict`
+- **Wrap vectors**: two vectors form a reduced basis,
+  $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
+  $\pm(a_1 - a_2)$ are the nearest images; the Notes of [layout.csv_read](#layout.csv_read) explain the wrap-around
+
+---
 <a id="attach_terminals"></a>
 ## attach_terminals
 Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
@@ -123,7 +209,7 @@ i_tx_node, i_site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, ru
 
 ### Inputs:
 - **`layout`** — Layout dict with links from [init_link_states](#init_link_states), Tx nodes required if there are terminals; keys in
-  [layout.csv_read](#layout.csv_read)
+  [layout](#layout)
 - **`rule`** — `"large_scale"` or `"rsrp"`; default: `"large_scale"`
 - **`rays`** — `"rsrp"`: rays of all links from [generate_rays](#generate_rays), possibly edited; `None` or `[]` = generated (Notes);
   list of `n_link` lists of `N` ray dicts (a ray dict alone for a link with one), `N = 1` or `n_freq`; default: None
@@ -210,7 +296,7 @@ layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut,
 ```
 
 ### Inputs:
-- **`layout_in`** — Valid layout dict, keys in [layout.csv_read](#layout.csv_read); the sectors of one site need different headings
+- **`layout_in`** — Valid layout dict, keys in [layout](#layout); the sectors of one site need different headings
 - **`n_ut`** — UTs per cell (`per_cell`) or in total, at most 10<sup>7</sup> in total; 0 = no UTs; int
 - **`bounds`** — `(x_min, x_max, y_min, y_max)` in [m], finite, `x_min < x_max`, `y_min < y_max`; required unless
   `layout_in["wrap"]` has two vectors; default: `None`
@@ -264,7 +350,7 @@ layout_out = quadriga_lib.layout.eval_antennas( layout_in, *, center_freq, stric
 ```
 
 ### Inputs:
-- **`layout_in`** — Layout dict, keys in [layout.csv_read](#layout.csv_read)
+- **`layout_in`** — Layout dict, keys in [layout](#layout)
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `None` = keep
   `layout_in["center_freq"]`; `(n_freq,)`; default: None
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -316,7 +402,7 @@ shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays, strict )
 - **`fn`** — QRT file, str or path-like, replaced if it exists
 - **`layout`** — Layout dict with links from [init_link_states](#init_link_states): one frequency for the TR methods (`"quadriga"`: 1 to
   127), Tx nodes with one row and no speed, no wrap-around, each terminal paired with a site and no row of a terminal at
-  a site position; keys in [layout.csv_read](#layout.csv_read)
+  a site position; keys in [layout](#layout)
 - **`rays`** — Rays of all links from [generate_rays](#generate_rays), possibly edited, one object with all frequencies per link;
   `None` = generated for batches of sites with up to 256 links, which bounds the memory; list of `n_link` lists of one
   ray dict (or the ray dicts alone); default: None
@@ -404,7 +490,7 @@ layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacin
 - **`seed`** — Seed >= 0; -1 = system random device; default: -1
 
 ### Outputs:
-- **`layout`** — Layout dict, keys in [layout.csv_read](#layout.csv_read)
+- **`layout`** — Layout dict, keys in [layout](#layout)
 
 ### Example:
 ```python
@@ -479,7 +565,7 @@ layout = qd.layout.set_antenna( layout, "3GPP", {"panel": [4, 4, 1, 2]} )
 - [drop_terminals](#drop_terminals) (the same drop for any set of Tx nodes)
 - [generate_track](#generate_track) (tracks for the UTs)
 - [set_antenna](#set_antenna) (antennas of the nodes)
-- [layout.csv_read](#layout.csv_read) (the keys of the layout dict)
+- [layout](#layout) (the keys of the layout dict)
 
 ---
 <a id="generate_rays"></a>
@@ -500,7 +586,7 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers, strict 
 ```
 
 ### Inputs:
-- **`layout`** — Layout dict with links from [init_link_states](#init_link_states); keys in [layout.csv_read](#layout.csv_read); raises an error if a
+- **`layout`** — Layout dict with links from [init_link_states](#init_link_states); keys in [layout](#layout); raises an error if a
   member that determines the links changed since then, or if the sizes of its members do not match
 - **`i_link`** — Propagation links, 0-based, without repetition; `None` = all (none for links without entries); default:
   None; `(n_out,)`
@@ -509,7 +595,7 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers, strict 
   (missing: reject); default: `None`
 
 ### Outputs:
-- **`rays`** — Rays per link and frequency, a list of `n_out` lists of `N` ray dicts with the keys of [ssf_rays](geometry-based-stochastic-model.md#ssf_rays),
+- **`rays`** — Rays per link and frequency, a list of `n_out` lists of `N` ray dicts, keys in [gbsm_rays](geometry-based-stochastic-model.md#gbsm_rays),
   `N = n_freq` with one frequency each for the TR methods, `N = 1` with all frequencies for `"quadriga"`
 
 ### Notes:
@@ -556,7 +642,7 @@ nodes_out = quadriga_lib.layout.generate_track( nodes_in, i_node, type, *, lengt
 
 ### Inputs:
 - **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`); dict, keys in
-  [layout.csv_read](#layout.csv_read)
+  [layout](#layout)
 - **`i_node`** — Node indices, 0-based; int or `(n,)`; `None` or empty: append a new node
 - **`type`** — Type of the track, str, not case sensitive:
   - `point`: a point drop with `speed` and a horizontal `direction`; the rows after the first are removed; `length` is
@@ -624,7 +710,7 @@ layout["rx"] = qd.layout.generate_track( layout["rx"], None, "linear", length=10
 ### See also:
 - [sample_track](#sample_track) (snapshots of a track)
 - [set_orientation](#set_orientation) (orientation from the motion)
-- [layout.csv_read](#layout.csv_read) (the keys of a node dict)
+- [layout](#layout) (the keys of a node dict)
 
 ---
 <a id="get_channels_from_rays"></a>
@@ -648,7 +734,7 @@ channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i
 ```
 
 ### Inputs:
-- **`layout`** — Layout dict with links from [init_link_states](#init_link_states); keys in [layout.csv_read](#layout.csv_read); raises an error if a
+- **`layout`** — Layout dict with links from [init_link_states](#init_link_states); keys in [layout](#layout); raises an error if a
   member that determines the links changed since then
 - **`rays`** — Rays of the links from [generate_rays](#generate_rays), possibly edited, with the frequencies of the layout; list of
   `n_out` lists of `N` ray dicts (a ray dict alone for a link with one), `N = 1` or `n_freq`
@@ -666,12 +752,12 @@ channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i
 - **`use_absolute_delays`** — Include the LOS delay in all delays; default: `False`
 - **`link_gain`** — `False`: the link gain is left out (0 dB), so the coefficients have no path loss, O2I loss and
   shadow fading; the K-factor ratio stays; default: `True`
-- **`stack`** — Snapshot layout of the channels as in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel); default: `False`
+- **`stack`** — Snapshot layout of the channels as in [channel](channel-data-and-processing.md#channel); default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ### Outputs:
-- **`channels`** — Channels; list of channel dicts, keys in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel)
+- **`channels`** — Channels; list of channel dicts, keys in [channel](channel-data-and-processing.md#channel)
 - **`index`** — Tx node, Rx node and frequency index of each channel, 0-based; int64; `(3, n_channel)`
 
 ### Notes:
@@ -731,7 +817,7 @@ channels, index = quadriga_lib.layout.get_channels_layout( layout, *, i_tx_node,
 ```
 
 ### Inputs:
-- **`layout`** — Layout dict with `center_freq`; keys in [layout.csv_read](#layout.csv_read); antennas as evaluated in
+- **`layout`** — Layout dict with `center_freq`; keys in [layout](#layout); antennas as evaluated in
   `layout["antenna"]`, nodes without one use the generic antenna (see [get_channels_from_rays](#get_channels_from_rays))
 - **`i_tx_node`** — Tx node of each Rx terminal, 0-based, e.g. from [attach_terminals](#attach_terminals); `None` = all Tx nodes; default:
   None; `(n_rx_terminal,)`
@@ -748,13 +834,13 @@ channels, index = quadriga_lib.layout.get_channels_layout( layout, *, i_tx_node,
 - **`seed`** — Master seed for empty links, as in [init_link_states](#init_link_states); with filled links only -1; default: -1
 - **`config_dirs`** — Folders of user conf files for empty links, searched before the shipped folder; str or list of
   str; default: None
-- **`stack`** — Snapshot layout of the channels as in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel); default: `False`
+- **`stack`** — Snapshot layout of the channels as in [channel](channel-data-and-processing.md#channel); default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ### Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; list of channel dicts, keys in
-  [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel)
+  [channel](channel-data-and-processing.md#channel)
 - **`index`** — Tx node, Rx node and frequency index of each channel, 0-based; int64; `(3, n_channel)`
 
 ### Example:
@@ -788,7 +874,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#init_link_states) · [MATL
 
 - Draws for each propagation link (one site, one terminal, one segment) the state that the later stages need: the wrap
   image, the scenario and conf file, the LOS and indoor state and the seeds, stored in `layout["links"]` (keys in
-  [layout.csv_read](#layout.csv_read))
+  [layout](#layout))
 - The states follow from the seeds and the positions, so adding a terminal does not change the states of the others
 - `layout["pairing"]` does not limit the links; it selects at the output of the channel functions
 
@@ -799,7 +885,7 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
 ```
 
 ### Inputs:
-- **`layout_in`** — Layout dict, valid, with `center_freq`; keys in [layout.csv_read](#layout.csv_read)
+- **`layout_in`** — Layout dict, valid, with `center_freq`; keys in [layout](#layout)
 - **`method`** — `"38.901"`, `"38.901_MF"` (TR 38.901 clause 7.6.5.1) or `"quadriga"`, see [generate_rays](#generate_rays); default:
   `"38.901"`
 - **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1], `(1,)`; the other
@@ -865,7 +951,7 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
 ### See also:
 - [generate_rays](#generate_rays), [get_channels_from_rays](#get_channels_from_rays) (stages 2 and 3)
 - [get_channels_layout](#get_channels_layout) (all stages in one call)
-- [layout.csv_read](#layout.csv_read) (the keys of `layout["links"]`)
+- [layout](#layout) (the keys of `layout["links"]`)
 
 ---
 <a id="layout.csv_read"></a>
@@ -893,58 +979,7 @@ layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, cent
   and antennas with a `grip`, which the channel functions and [attach_terminals](#attach_terminals) reject; default: `True`
 
 ### Outputs:
-- **`layout`** — The layout dict, which all functions of this section take and return; `name` and `links` are empty.
-  Keys of `layout`, of the node dicts `layout["tx"]` and `layout["rx"]` and of `layout["links"]` (a key that is
-  missing or None in an input dict takes the value of an empty member; unknown keys raise `ValueError` unless the key
-  `strict` is `False`). In the node dicts, per-node keys have one entry per node and per-row keys one per row; the
-  rows of node `i` are `offset[i]` to `offset[i + 1] - 1` (the last node to the end); a key may be empty, with the
-  meaning given:
-  | Key | Meaning | Type / Size |
-  | --- | ------- | ----------- |
-  | `name` | Name of the layout; not stored in the CSV files | str |
-  | `tx`, `rx` | Tx nodes (BS, AP) and Rx nodes (UT, STA) | dict |
-  | `links` | Link states of the current realisation, see [init_link_states](#init_link_states); `{}` = none | dict |
-  | `seed` | Seed of the layout, -1 = not set | int |
-  | `center_freq` | Simulation frequencies (bands) in [Hz], strictly ascending | `(n_freq,)` |
-  | `antenna_cols` | Names of the antenna columns of the lines in `antenna_args` | list of str |
-  | `antenna_args` | Antenna descriptions, one line for all bands or one per band (see [eval_antennas](#eval_antennas)) | list `[n_antenna]` of lists of str |
-  | `antenna` | Evaluated arrays as arrayant dicts of [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna), one for all bands or one per band; empty = not evaluated | list `[n_antenna]` of lists |
-  | `wrap` | Lattice vectors of the wrap-around in [m], one per column (see Notes); two vectors form a reduced basis, $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and $\pm(a_1 - a_2)$ are the nearest images; empty = none | `(2, 1)` or `(2, 2)` |
-  | `pairing` | Site index and terminal index of the linked pairs, 0-based; empty = all pairs | int64, `(2, n_pair)` |
-  | `name` (`tx`, `rx`) | Site or terminal name, 1 to 255 bytes, without comma, semicolon, quote and line break, and without leading or trailing blank | list of str `[n_node]` |
-  | `sector` | Sector number; (`name`, `sector`) is unique | uint32, `(n_node,)` |
-  | `i_antenna` | Antenna: 1-based index into the antenna lists of the layout, 0 = generic antenna | uint32, `(n_node,)` |
-  | `offset` | First row of each node, 0-based | int64, `(n_node,)` |
-  | `pos` | Positions in [m] | `(3, n_row)` |
-  | `orientation` | Bank, tilt, heading in [rad] | `(3, n_row)` |
-  | `direction` | Azimuth, elevation of travel in [rad]; NaN azimuth = along the orientation; NaN on all rows of a track; empty = all NaN | `(2, n_row)` |
-  | `speed` | Speed in [m/s] from this row on; empty = 0 | `(n_row,)` |
-  | `time` | Time in [s]; NaN on all rows of a node = not given; empty = none | `(n_row,)` |
-  | `scenario` | Scenario family or conf name, `""` = none; empty = none | list of str `[n_row]` |
-  | `indoor` | -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1 | int32, `(n_row,)` |
-  | `floor` | Floor number from 1, -1 = from z; empty = all -1 | int32, `(n_row,)` |
-  | `d2d_in` | Indoor 2D distance in [m], NaN = draw; empty = all NaN | `(n_row,)` |
-  | `clutter` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN | `(3, n_node)` |
-  | `scenpar_override` | Overrides of scenario parameters by key, NaN = none | dict of `(n_node,)` |
-  | `seed` (`tx`, `rx`) | Seed of the site, -1 = derived from the seed of the layout; empty = all -1 | int64, `(n_node,)` |
-  | `relative` | 1 = orientation relative to the direction of motion; empty = all 0 | uint32, `(n_node,)` |
-  | `cell` | Tx nodes only: 0 = the site has no drop cells of its own ([drop_terminals](#drop_terminals)); empty = all 1 | uint32, `(n_node,)` |
-  | `extra_names`, `extra` | Names of unknown CSV columns and their cells as text | list of str `[n_extra]`; list `[n_extra]` of lists `[n_row]` of str |
-  | `i_tx`, `i_rx`, `i_segment` (`links`) | Site, terminal and segment of each link, 0-based | uint32, `(n_link,)` |
-  | `image` | Wrap image of the site, 0 = the real site | uint32, `(n_link,)` |
-  | `i_conf`, `conf_names` | Index into `conf_names`, from scenario, LOS and indoor state; resolved conf names | uint32, `(n_link,)`; list of str |
-  | `los` | 1 = line of sight | uint32, `(n_link,)` |
-  | `indoor` (`links`) | Indoor state at the start of the segment, as in the node dicts | int32, `(n_link,)` |
-  | `floor_id`, `d2d_in` (`links`) | Floor number - 1, 0 outdoors, and indoor 2D distance in [m] of the drawn state | uint32, `(n_link,)`; `(n_link,)` |
-  | `o2i_rnd` | Random inputs of [o2i_loss](geometry-based-stochastic-model.md#o2i_loss) | `(n_terminal, 4)` |
-  | `o2i_model` | Building O2I model, index into the list of the family; for every terminal of a family with O2I, also outdoors | uint32, `(n_terminal,)` |
-  | `gbsm_seed` | Seed of the random phases; equal for one site, image and conf | int64, `(n_link,)` |
-  | `seed` (`links`) | Master seed, the base of the random values of all stages; -1 = not set | int |
-  | `method`, `sos_preset` | Method and SOS preset as used; an empty `method` means not filled | str |
-  | `anchor_freq` | Anchor frequency of the multi-frequency model in [Hz], default 2e9 | float |
-  | `pol_variability` | Polarization power variability, default `False` | bool |
-  | `conf_files` | Resolved paths of the conf files; empty = not resolved | list of str |
-  | `layout_hash` | Hash of the layout members that determine the links (see [init_link_states](#init_link_states)) | int |
+- **`layout`** — The layout dict, keys in [layout](#layout); `name` and `links` are empty
 - **`extra_tx`**, **`extra_rx`** — Names of the unknown columns of the Tx and Rx file, in file order; list of str
 
 ### Notes:
@@ -994,7 +1029,7 @@ quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, compact, strict )
 ### Inputs:
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files, str or path-like; `""` = not written; different files (also if the
   paths are spelled differently)
-- **`layout`** — Layout dict, must be valid; keys in [layout.csv_read](#layout.csv_read)
+- **`layout`** — Layout dict, must be valid; keys in [layout](#layout)
 - **`compact`** — `True`: cells that the reader fills in are left empty; `False`: every cell is written; default: `True`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
@@ -1029,7 +1064,7 @@ pos, orientation, i_row = quadriga_lib.layout.sample_track( nodes, i_node, times
 
 ### Inputs:
 - **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`); dict, keys in
-  [layout.csv_read](#layout.csv_read)
+  [layout](#layout)
 - **`i_node`** — Node index, 0-based; int
 - **`times`** — Snapshot times in [s], finite; `(n_snap,)`; empty = one snapshot per row
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -1071,7 +1106,7 @@ pos, ori, i_row = qd.layout.sample_track( layout["rx"], 0, np.arange(0, 1.01, 0.
 ### See also:
 - [generate_track](#generate_track) (creates tracks)
 - [set_orientation](#set_orientation) (orientation from the motion)
-- [layout.csv_read](#layout.csv_read) (the keys of a node dict)
+- [layout](#layout) (the keys of a node dict)
 
 ---
 <a id="set_antenna"></a>
@@ -1093,7 +1128,7 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_no
 ```
 
 ### Inputs:
-- **`layout_in`** — Layout dict, keys in [layout.csv_read](#layout.csv_read); its antenna lists must fit its nodes and frequencies
+- **`layout_in`** — Layout dict, keys in [layout](#layout); its antenna lists must fit its nodes and frequencies
 - **`type`** — Antenna type of [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna), str, e.g. `"3GPP"`, `"dipole"`; a QDANT file, str or path-like,
   i.e. a name ending in `.qdant` (any case), absolute or relative to the current folder; `"none"` (no antenna, for all
   bands, without `args`); or antenna entries of the layout, int or `(n,)`, 1-based as `i_antenna` of the nodes, 0 =
@@ -1179,8 +1214,8 @@ layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, rx, i_n
 ```
 
 ### Inputs:
-- **`layout_in`** — Layout dict, keys in [layout.csv_read](#layout.csv_read); its antenna lists must fit its nodes and frequencies
-- **`array`** — Valid single-frequency array, dict as in [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna)
+- **`layout_in`** — Layout dict, keys in [layout](#layout); its antenna lists must fit its nodes and frequencies
+- **`array`** — Valid single-frequency array, dict, keys in [arrayant](antennas-transducers-and-patterns.md#arrayant)
 - **`rx`** — `False`: set the antenna of Tx nodes (`layout_in["tx"]`); `True`: of Rx nodes (`layout_in["rx"]`);
   default: `False`
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by `rx`, 0-based; int or `(n,)`; `None`: all of them;
@@ -1229,7 +1264,7 @@ layout_out, grip = quadriga_lib.layout.set_grip( layout_in, args, *, i_node, sha
 ```
 
 ### Inputs:
-- **`layout_in`** — Layout dict, keys in [layout.csv_read](#layout.csv_read)
+- **`layout_in`** — Layout dict, keys in [layout](#layout)
 - **`args`** — Dict with the arguments of the `3GPP-UT` antenna, as in [set_antenna](#set_antenna), e.g.
   `{"locations": [1, 7, 3, 5]}`; without `grip` and `center_freq`; default: `None`
 - **`i_node`** — Rx node indices, 0-based, int or `(n,)`; all nodes with the name of a given node are set;
@@ -1305,7 +1340,7 @@ nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_nod
 
 ### Inputs:
 - **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`); dict, keys in
-  [layout.csv_read](#layout.csv_read)
+  [layout](#layout)
 - **`orientation`** — Bank, tilt, heading in [rad], 3 finite values, `(3,)`; `None` = 0; default: None
 - **`i_node`** — Node indices, 0-based; int or `(n,)`; `None` = all nodes; default: None
 - **`force`** — `False`: orientation from the motion of tracks, plus `orientation` as offset; `True`: `orientation` on

@@ -27,7 +27,7 @@ channel = quadriga_lib.crossfade_segments( segments, n_overlap, output, par );
 ## Inputs:
 - **`segments`** — Channels of one link in track order, valid, with coefficients and path gains (`'rays'`), the same
   number of paths in every snapshot, equal `n_rx`, `n_tx` and `center_freq` (at most one value); struct array, fields
-  in [[hdf5_read_channel]]; `[1, n_segment]`
+  in [[channel]]; `[1, n_segment]`
 - **`n_overlap`** — Number of snapshots at the start of each segment that are also the last snapshots of the preceding
   segment (computed at the same positions); they form the ramp. Entry 1 is 0, at most the snapshots of the preceding
   segment after its own shared ones; `[]`: the snapshots whose Tx and Rx positions match (within 1 µm), an error where
@@ -38,7 +38,7 @@ channel = quadriga_lib.crossfade_segments( segments, n_overlap, output, par );
   `[]` = all paths NLOS, each its own cluster; default: `[]`
 
 ## Outputs:
-- **`channel`** — The joined channel, 1x1 struct, fields in [[hdf5_read_channel]]; `par` is not carried
+- **`channel`** — The joined channel, 1x1 struct, fields in [[channel]]; `par` is not carried
 
 ## Notes:
 - **Snapshots**: segment $k$ starts with the `n_overlap(k)` snapshots of the ramp, which are also the last ones of

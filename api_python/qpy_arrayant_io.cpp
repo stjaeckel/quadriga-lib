@@ -37,7 +37,7 @@ ant_list, layout = quadriga_lib.arrayant.qdant_read( fn, [3, 1, 3] )
   multi-frequency array, otherwise an error asks to pass `ids`)
 
 ## Outputs:
-- **`ant`** — Arrayant dict ([[generate_antenna]]) with 3D pattern arrays for an int; a list of such dicts for a list or
+- **`ant`** — Arrayant dict ([[arrayant]]) with 3D pattern arrays for an int; a list of such dicts for a list or
   array; with `ids=None`, a 3D dict for one entry and a 4D multi-frequency dict for several
 - **`layout`** — The file's layout matrix of entry IDs (0 = empty slot); int64
 
@@ -131,7 +131,7 @@ quadriga_lib.arrayant.qdant_write( fn, arrayant )
 ## Inputs:
 - **`fn`** — Output QDANT file name, must not be empty; an existing file is updated; 4D input: the file must not exist
   (raises `RuntimeError` and leaves the file unchanged)
-- **`arrayant`** — Arrayant dict ([[generate_antenna]]); 4D pattern arrays hold a multi-frequency array, written with
+- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array, written with
   the sequential IDs `1, 2, ..., n_freq` and an `(n_freq, 1)` layout of these IDs
 - **`id`** — Target ID in the file; an entry with this ID is replaced; 0 appends with `max_existing_id + 1`, or 1 in a
   new file; ignored for 4D input; default: 0
@@ -204,7 +204,7 @@ quadriga_lib.arrayant.export_pattern_obj( fn, arrayant, *, directivity_range_dB,
 ## Inputs:
 - **`fn`** — Output OBJ file name, must end in `.obj`; the colormap is written to a `.mtl` file of the same name;
   existing files are overwritten
-- **`arrayant`** — Arrayant dict ([[generate_antenna]]); 4D pattern arrays hold a multi-frequency array; the exported
+- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array; the exported
   elements must have finite field values and must not be zero in all directions
 - **`directivity_range_dB`** — Range of the plot below the peak in dB, finite and not 0; the sign is ignored; default:
   30.0

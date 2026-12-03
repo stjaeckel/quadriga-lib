@@ -4,6 +4,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/python_api.html#sec-geo
 
 | Function | Summary |
 | --- | --- |
+| [Ray dict](#gbsm_rays) | |
 | [conf_file_list](#conf_file_list) | List the scenarios defined by the conf files in a set of directories |
 | [conf_file_read](#conf_file_read) | Read and validate a QuaDRiGa scenario configuration file |
 | [conf_file_write](#conf_file_write) | Write a QuaDRiGa scenario configuration file |
@@ -74,7 +75,7 @@ messages pass through, also for keys the function does not use. A key `SubpathMe
 For moved positions, evaluate [gbsm.draw](#gbsm.draw) (`"lsf"`), [path_loss](#path_loss), [lsp_generate](#lsp_generate) and for indoor UTs [o2i_loss](#o2i_loss)
 again with the same SOS phases: they give the link gain (see Terms) and `kf_ratio` = KF(position) / KF(drop) from
 slice 1 of `lsp`. Ray dicts can also come from path data, with [gbsm.rays_from_paths](#gbsm.rays_from_paths) (e.g. of [qrt_file_read](channel-data-and-processing.md#qrt_file_read)), or
-be filled directly (keys in [ssf_rays](#ssf_rays)); continue with step 6.
+be filled directly (keys in [gbsm_rays](#gbsm_rays)); continue with step 6.
 
 **Terms.** TR 38.901 names where they exist; QuaDRiGa names are marked:
 
@@ -131,6 +132,46 @@ conf-file keys): in rad in the GCS, azimuth in [-pi, pi), elevation in [-pi/2, p
 [gbsm.draw](#gbsm.draw)) and `method = "quadriga"` of [gbsm.rays_from_paths](#gbsm.rays_from_paths); QuaDRiGa variants are options. Units: frequencies
 in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in degrees; conf-file
 keys and `scenpar` keys have the units of the file comments (e.g. `PerClusterDS` in ns).
+
+---
+<a id="gbsm_rays"></a>
+## Ray dict
+
+Also in: [C++](../cpp/geometry-based-stochastic-model.md#gbsm_rays) · [MATLAB](../mex/geometry-based-stochastic-model.md#gbsm_rays)
+
+- Antenna-free rays of one link at one drop: delays, powers, angles and polarization transfer matrices, with the
+  positions the data refer to
+- Written by [ssf_rays](#ssf_rays) and [gbsm.rays_from_paths](#gbsm.rays_from_paths), completed by [ssf_scatterers](#ssf_scatterers), read by [ssf_paths](#ssf_paths) and
+  [gbsm.single_link_channel](#gbsm.single_link_channel); [ssf_rays](#ssf_rays) returns a list with one dict per link, [generate_rays](network-layouts-and-mobility.md#generate_rays) a list with one
+  list of dicts per link (one dict per frequency object)
+
+| Key | Type, shape | Meaning | Set by |
+| --- | --- | --- | --- |
+| `method` | str | `"38.901"`, `"38.901_MF"` or `"quadriga"`; GR power law and default mobility | all |
+| `tx_pos`, `rx_pos` | float, `(3,)` | Tx and Rx position the ray data refer to in [m] | all |
+| `center_freq` | float, `(n_freq,)` | Carrier frequencies in [Hz] | all |
+| `delay` | float, `(n_ray,)` | Delays in [s] relative to the LOS delay d3D / c, d3D the Tx-Rx distance | all |
+| `power` | float, `(n_ray, n_freq)` | Coefficient powers (linear) without link gain; data from paths: path gain | all |
+| `aod`, `eod`, `aoa`, `eoa` | float, `(n_ray,)` | Departure and arrival azimuth and elevation in [rad], GCS | all |
+| `polmat` | float, `(8, n_ray, n_freq)` | Polarization transfer matrices incl. initial phases, real, rows as in [channel.planar](channel-generators.md#channel.planar) | all |
+| `path_type` | uint32, `(n_ray,)` | 0 = LOS, 1 = GR, 2 = NLOS | all |
+| `tap` | uint32, `(n_ray,)` | Tap index; rays with equal index form one tap | all |
+| `gr_eps` | complex, `(n_freq,)` or empty | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | [ssf_rays](#ssf_rays), [gbsm.rays_from_paths](#gbsm.rays_from_paths) |
+| `fbs_pos`, `lbs_pos` | float, `(3, n_ray)` or empty | First- and last-bounce scatterer positions in [m] | [ssf_scatterers](#ssf_scatterers), [gbsm.rays_from_paths](#gbsm.rays_from_paths) |
+| `fallback` | uint32, `(n_ray,)` or empty | 1 = ray lengthened by the solver fallback | [ssf_scatterers](#ssf_scatterers) |
+
+- **Inputs and outputs**: on output all keys are present, empty where not set. As input, the keys set by all are
+  required and the others may be missing (then empty); integer keys accept any real dtype. Unknown keys raise
+  `ValueError` unless `strict` is `False` (argument of the call or key of the dict; see [General usage
+  notes](python_api.html#sec-general-usage-notes))
+- **Scatterers**: a dict has scatterers when `fbs_pos` has `n_ray` columns (a dict with no rays counts as having
+  them). [ssf_scatterers](#ssf_scatterers) overwrites given scatterers, so solve rays without scatterers separately and concatenate
+  the arrays
+- **Rays from another source** take tap indices the dict does not use; at most one LOS and one GR ray and one
+  `method` for all rays
+- **Extreme inputs**: extreme but finite inputs (e.g. an XPR of 1000 dB, `kf_ratio` or positions near the range of
+  float) can give non-finite keys or outputs; the error message of the function that reads the dict then names the
+  key, not the input
 
 ---
 <a id="conf_file_list"></a>
@@ -417,7 +458,7 @@ Ray data of one link from path data (positions, gains, lengths, polarization), e
 
 Also in: [C++](../cpp/geometry-based-stochastic-model.md#gbsm_rays_from_paths) · [MATLAB](../mex/geometry-based-stochastic-model.md#gbsm_rays_from_paths)
 
-- Returns the ray dict of [ssf_rays](#ssf_rays) (`fallback` empty) from path data in the names and order of [qrt_file_read](channel-data-and-processing.md#qrt_file_read),
+- Returns the ray dict ([gbsm_rays](#gbsm_rays)) (`fallback` empty) from path data in the names and order of [qrt_file_read](channel-data-and-processing.md#qrt_file_read),
   read with `normalize_polmat = True` (`uplink = True` gives the reverse link; `normalize_polmat = False` leaves only
   the free-space gain in `power`)
 - `delay` = (path length - Tx-Rx distance) / c, `power` = path gain. Angles point from the Tx to the first of
@@ -450,7 +491,7 @@ rays = quadriga_lib.gbsm.rays_from_paths( center_freq, tx_pos, rx_pos, fbs_pos, 
   in the mobility `drift` at moved ends; `(n_freq,)`; default: None (also if empty)
 
 ### Output:
-- **`rays`** — Ray dict with `n_ray = n_path`, see [ssf_rays](#ssf_rays); use with `link_gain_dB = 0` and without `kf_ratio`
+- **`rays`** — Ray dict with `n_ray = n_path`, see [gbsm_rays](#gbsm_rays); use with `link_gain_dB = 0` and without `kf_ratio`
 
 ### See also:
 - [qrt_file_read](channel-data-and-processing.md#qrt_file_read) (source of the path data)
@@ -495,9 +536,9 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
 ```
 
 ### Inputs:
-- **`tx_array`**, **`rx_array`** — Dicts containing the arrayant data with `n_tx` and `n_rx` ports; layout as
-  documented in [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna)
-- **`rays`** — Ray dict of the link, see [ssf_rays](#ssf_rays)
+- **`tx_array`**, **`rx_array`** — Dicts containing the arrayant data with `n_tx` and `n_rx` ports; keys in
+  [arrayant](antennas-transducers-and-patterns.md#arrayant)
+- **`rays`** — Ray dict of the link, see [gbsm_rays](#gbsm_rays)
 - **`link_gain_dB`** — Link gain (see Terms) at frequency `i_freq` of `rays` in dB; float, `(1,)` or `(n_snap,)`
 - **`mobility`** — `"phase"`, `"drift"` or `"auto"` (see Terms; `"auto"` is `"drift"` for `"quadriga"` rays, which then
   need [ssf_scatterers](#ssf_scatterers)); default: `"auto"`
@@ -512,12 +553,12 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
 - **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`; default: `False`
 - **`use_absolute_delays`** — Include the LOS delay in all delays (`"phase"`: of the ray-data positions); default:
   `False`
-- **`stack`** — Snapshot layout of `chan` as in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel); default: `False`
+- **`stack`** — Snapshot layout of `chan` as in [channel](channel-data-and-processing.md#channel); default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
 ### Outputs:
-- **`chan`** — Channel dict, layout as documented in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel): `center_freq` `(1,)`;
+- **`chan`** — Channel dict, keys in [channel](channel-data-and-processing.md#channel): `center_freq` `(1,)`;
   `tx_pos`, `rx_pos` (the snapshot positions), `tx_orientation`, `rx_orientation` `(3, n_snap)`; per
   snapshot `coeff`, `delay` `(n_rx, n_tx, n_tap)` (`"taps"`) or `(n_rx, n_tx, n_path)` (`"rays"`); `"rays"` also
   `path_gain`, `path_length`, `polmat`, `path_angles` and in `"drift"` `fbs_pos`, `lbs_pos`
@@ -540,7 +581,7 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
 | `ratio_total` | scalar | `sqrt(ratio[0]² + ratio[1]²)`; valid up to 1 |
 
 ### See also:
-- [ssf_rays](#ssf_rays) (the ray dict)
+- [gbsm_rays](#gbsm_rays) (the ray dict)
 - [ssf_paths](#ssf_paths) (paths of one link at one position, validity limits)
 - [ssf_scatterers](#ssf_scatterers) (scatterers for `"drift"`, `b_med` and `b_eff`)
 - [gbsm.rays_from_paths](#gbsm.rays_from_paths) (ray data from path data)
@@ -983,7 +1024,7 @@ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type,
 ```
 
 ### Inputs:
-- **`rays`** — Ray dict of the link, see [ssf_rays](#ssf_rays)
+- **`rays`** — Ray dict of the link, see [gbsm_rays](#gbsm_rays)
 - **`link_gain_dB`** — Link gain (see Terms) at the position in dB, per frequency; 0 for data from paths; `(n_freq,)`
 - **`mobility`** — `"phase"`, `"drift"` or `"auto"` (see Terms; `"auto"` is `"drift"` for `"quadriga"` rays, which then
   need [ssf_scatterers](#ssf_scatterers)); default: `"auto"`
@@ -1014,9 +1055,9 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
 
 Also in: [C++](../cpp/geometry-based-stochastic-model.md#ssf_rays) · [MATLAB](../mex/geometry-based-stochastic-model.md#ssf_rays)
 
-- Splits the clusters of [ssf_clusters](#ssf_clusters) into rays and returns one ray dict per link (keys below): delays, coefficient
-  powers, angles, polarization transfer matrices with initial phases, path types and tap indices; `fbs_pos`, `lbs_pos`
-  and `fallback` stay empty (see [ssf_scatterers](#ssf_scatterers))
+- Splits the clusters of [ssf_clusters](#ssf_clusters) into rays and returns one ray dict per link (keys in [gbsm_rays](#gbsm_rays)): delays,
+  coefficient powers, angles, polarization transfer matrices with initial phases, path types and tap indices; `fbs_pos`,
+  `lbs_pos` and `fallback` stay empty (see [ssf_scatterers](#ssf_scatterers))
 - A pure function of the clusters, the LSPs and the random values, without a seed: a link does not depend on the other
   links of the call
 - Ray layout per link, fixed per scenario: index 0 LOS, 1 GR (if `GR_enabled`), then ray `m` of NLOS cluster `n` at
@@ -1049,29 +1090,6 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#ssf_rays) · [MATLAB](.
   block of rays
 - `pol_model = "quadriga"`: the matrix refers to the end with the larger z, then x, then y (coordinates within 1 mm
   count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get transposed matrices
-
-### Ray dict:
-One link at one drop. All keys are present on output (empty where empty). As input, missing optional keys are empty,
-other missing keys and (unless the key `strict` is `False`) unknown keys raise `ValueError`; integer keys accept any
-real dtype. The dict has scatterers when `fbs_pos` has `n_ray` columns (a dict with no rays counts as having them).
-Rays added from another source take tap indices the dict does not use; at most one LOS and one GR ray and one `method`
-for all rays. [ssf_scatterers](#ssf_scatterers) overwrites given scatterers, so solve rays without scatterers separately and
-concatenate the arrays.
-
-| Key | Shape | Type | Meaning | Required |
-| --- | --- | --- | --- | --- |
-| `method` | — | `str` | `"38.901"`, `"38.901_MF"` or `"quadriga"`; GR power law and default mobility | yes |
-| `tx_pos`, `rx_pos` | `(3,)` | float | Tx and Rx position the ray data refer to in m | yes |
-| `center_freq` | `(n_freq,)` | float | Carrier frequencies in Hz | yes |
-| `delay` | `(n_ray,)` | float | Delays in s relative to the LOS delay d3D / c, d3D the Tx-Rx distance | yes |
-| `power` | `(n_ray, n_freq)` | float | Coefficient powers (linear) without link gain; data from paths: path gain | yes |
-| `aod`, `eod`, `aoa`, `eoa` | `(n_ray,)` | float | Departure and arrival azimuth and elevation in rad, GCS | yes |
-| `polmat` | `(8, n_ray, n_freq)` | float | Polarization transfer matrices incl. initial phases, real, rows as in [channel.planar](channel-generators.md#channel.planar) | yes |
-| `path_type` | `(n_ray,)` | uint32 | 0 = LOS, 1 = GR, 2 = NLOS | yes |
-| `tap` | `(n_ray,)` | uint32 | Tap index; rays with equal index form one tap | yes |
-| `gr_eps` | `(n_freq,)` or empty | complex | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | no |
-| `fbs_pos`, `lbs_pos` | `(3, n_ray)` or empty | float | First- and last-bounce scatterer positions in m | no |
-| `fallback` | `(n_ray,)` or empty | uint32 | 1 = ray lengthened by the solver fallback | no |
 
 ### Usage:
 ```python
@@ -1145,7 +1163,7 @@ rays_out, b_med, b_eff = quadriga_lib.gbsm.ssf_scatterers( rays, *, d_min, stric
 ```
 
 ### Inputs:
-- **`rays`** — Ray dict of one link, see [ssf_rays](#ssf_rays)
+- **`rays`** — Ray dict of one link, see [gbsm_rays](#gbsm_rays)
 - **`d_min`** — Minimum distance of the scatterers to both ends in m, finite and > 0; default: 2.0
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
