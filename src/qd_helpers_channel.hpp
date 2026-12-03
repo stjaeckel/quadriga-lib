@@ -26,6 +26,9 @@
 // Matrix product X = A^T * B * C
 // - A, C can be nullptr to calculate X = A^T * B or X = B * C
 // - Output does not need to be initialized to 0
+// Used by:
+// - get_channels_spherical.cpp (get_channels_spherical)
+// - qd_helpers_channel.hpp (qd_port_weights_apply_slot)
 template <typename dtype>
 static inline void qd_multiply_3_mat(const dtype *A, // n rows, m columns
                                      const dtype *B, // n rows, o columns
@@ -68,6 +71,8 @@ static inline void qd_multiply_3_mat(const dtype *A, // n rows, m columns
 // Complex matrix product X = A^T * B * C (transpose without conjugation)
 // - A, C can be nullptr (identity)
 // - Output does not need to be initialized to 0
+// Used by:
+// - qd_helpers_channel.hpp (qd_port_weights_apply_slot)
 template <typename dtype>
 static inline void qd_multiply_3_complex_mat(const std::complex<dtype> *A, // n rows, m columns
                                              const std::complex<dtype> *B, // n rows, o columns
@@ -97,6 +102,11 @@ static inline void qd_multiply_3_complex_mat(const std::complex<dtype> *A, // n 
 // Calculates X = abs( A ).^2
 // - Optional normalization of the columns by their sum-power
 // - Returns identity matrix if normalization is true and input A is NULL
+// Used by:
+// - get_channels_irs.cpp (get_channels_irs)
+// - get_channels_multifreq.cpp (get_channels_multifreq)
+// - get_channels_planar.cpp (get_channels_planar)
+// - get_channels_spherical.cpp (get_channels_spherical)
 template <typename dtype>
 static inline void qd_power_mat(size_t n, size_t m,                         // Matrix dimensions (n=rows, m=columns)
                                 dtype *X,                                   // Output X with n rows, m columns
@@ -133,6 +143,9 @@ static inline void qd_power_mat(size_t n, size_t m,                         // M
 
 // Jones product c = Vr * (M_VV * Vt + M_VH * Ht) + Hr * (M_HV * Vt + M_HH * Ht) of one TX-RX element pair;
 // pM holds {Re_VV, Im_VV, Re_HV, Im_HV, Re_VH, Im_VH, Re_HH, Im_HH}, labels <rx><tx>
+// Used by:
+// - get_channels_planar.cpp (get_channels_planar)
+// - qd_helpers_channel.hpp (qd_coeff_combine)
 template <typename dtype>
 static inline std::complex<dtype> qd_jones(std::complex<dtype> Vr, std::complex<dtype> Hr, std::complex<dtype> Vt,
                                            std::complex<dtype> Ht, const dtype *pM)
@@ -143,6 +156,10 @@ static inline std::complex<dtype> qd_jones(std::complex<dtype> Vr, std::complex<
 }
 
 // Coefficient of a path with length dl: c * amplitude * exp(-i * wave_number * dl), the phase taken modulo the wavelength
+// Used by:
+// - get_channels_multifreq.cpp (get_channels_multifreq)
+// - get_channels_planar.cpp (get_channels_planar)
+// - qd_helpers_channel.hpp (qd_coeff_combine)
 template <typename dtype>
 static inline std::complex<dtype> qd_path_phase(std::complex<dtype> c, dtype dl, dtype wave_number, dtype wavelength, dtype amplitude)
 {
@@ -152,6 +169,9 @@ static inline std::complex<dtype> qd_path_phase(std::complex<dtype> c, dtype dl,
 
 // One slice of MIMO channel coefficients (one path, all TX-RX element pairs R): the Jones product of the interpolated
 // patterns (qd_jones) times the path phase, p_coeff[R] = c * path_amplitude * exp(-j * wave_number * fmod(p_delays[R], wavelength))
+// Used by:
+// - get_channels_multifreq.cpp (get_channels_multifreq)
+// - get_channels_spherical.cpp (get_channels_spherical)
 template <typename dtype>
 static inline void qd_coeff_combine(const std::complex<dtype> *pVr, const std::complex<dtype> *pHr, // RX V-pol and H-pol pattern, length n_links
                                     const std::complex<dtype> *pVt, const std::complex<dtype> *pHt, // TX V-pol and H-pol pattern, length n_links
@@ -181,6 +201,9 @@ static inline void qd_coeff_combine(const std::complex<dtype> *pVr, const std::c
 // - dist_rx_tx: distance between the TX and RX phase centres
 // - Returns the output slot of the path whose length is closest to dist_rx_tx, within 0.1 mm (the true LOS path);
 //   0 if there is none
+// Used by:
+// - get_channels_multifreq.cpp (get_channels_multifreq)
+// - get_channels_spherical.cpp (get_channels_spherical)
 template <typename dtype>
 static inline arma::uword qd_channels_spherical_geometry(const arma::Mat<dtype> &tx_el, const arma::Mat<dtype> &rx_el,
                                                          arma::uword n_tx, arma::uword n_rx,
@@ -314,6 +337,9 @@ static inline arma::uword qd_channels_spherical_geometry(const arma::Mat<dtype> 
 
 // True if the port weights ([n_el, n_ports] or empty = identity) are the identity within 1e-6 per real and imaginary
 // part, so that the channel generators can skip them
+// Used by:
+// - get_channels_multifreq.cpp (get_channels_multifreq)
+// - get_channels_spherical.cpp (get_channels_spherical)
 template <typename dtype>
 static inline bool qd_port_weights_is_identity(const arma::Mat<std::complex<dtype>> &port_weights)
 {
@@ -335,6 +361,10 @@ static inline bool qd_port_weights_is_identity(const arma::Mat<std::complex<dtyp
 // - Inputs c_in, dl_in [n_rx, n_tx]; outputs c_out, dl_out [n_rx_ports, n_tx_ports]
 // - The outputs may be the inputs (in place, when the port counts equal the element counts); the result then goes
 //   through 'temp', which is resized as needed
+// Used by:
+// - get_channels_multifreq.cpp (get_channels_multifreq)
+// - get_channels_planar.cpp (get_channels_planar)
+// - get_channels_spherical.cpp (get_channels_spherical)
 template <typename dtype>
 static inline void qd_port_weights_apply_slot(const std::complex<dtype> *rx, const std::complex<dtype> *tx,
                                               const dtype *rx_pwr, const dtype *tx_pwr,
@@ -365,6 +395,9 @@ static inline void qd_port_weights_apply_slot(const std::complex<dtype> *rx, con
 // a work of 64 coefficients (element pairs times output paths, plus 8 per call for its fixed cost; measured on one
 // thread: 3.2 us per call and 0.35 us per coefficient). 8 SISO snapshots with one path each (work 80) run 2x
 // (spherical) and 2.9x (planar) faster than on one thread, 4 snapshots 1.3x (spherical).
+// Used by:
+// - get_channels_planar.cpp (get_channels_planar)
+// - get_channels_spherical.cpp (get_channels_spherical)
 template <typename dtype, typename N>
 static inline bool qd_channels_vec_check(const quadriga_lib::arrayant<dtype> &tx_array, const quadriga_lib::arrayant<dtype> &rx_array,
                                   const arma::Mat<dtype> &tx_pos, const arma::Mat<dtype> &tx_orientation,
@@ -389,6 +422,9 @@ static inline bool qd_channels_vec_check(const quadriga_lib::arrayant<dtype> &tx
 }
 
 // Column s of a position or orientation with 1 or n_snap columns, aliased without copying
+// Used by:
+// - get_channels_planar.cpp (get_channels_planar)
+// - get_channels_spherical.cpp (get_channels_spherical)
 template <typename dtype>
 static inline arma::Mat<dtype> qd_channels_vec_col(const arma::Mat<dtype> &m, size_t s)
 {
@@ -398,6 +434,9 @@ static inline arma::Mat<dtype> qd_channels_vec_col(const arma::Mat<dtype> &m, si
 // Calls 'call(s, coeff_s)' for the snapshots s = 0 ... n_snap - 1 with qd_batch_loop (prefix "Snapshot"), with
 // 'coeff' resized to n_snap; entries that already have the output size are written in place
 // - Inside the parallel region, parallel regions of 'call' run on one thread (one active level by default).
+// Used by:
+// - get_channels_planar.cpp (get_channels_planar)
+// - get_channels_spherical.cpp (get_channels_spherical)
 template <typename dtype, typename F>
 static inline void qd_channels_snapshot_loop(size_t n_snap, bool parallel, std::vector<arma::Cube<std::complex<dtype>>> &coeff, F &&call)
 {
@@ -411,6 +450,8 @@ static inline void qd_channels_snapshot_loop(size_t n_snap, bool parallel, std::
 
 // Codes 10 + k (scalar), 20 + k (arma::Mat), 30 + k (arma::Cube), 40 + k (arma::Col), 50 + k (arma::Row) for the
 // element type E with index k; -1 if 'a' holds none of them
+// Used by:
+// - qd_helpers_channel.hpp (qd_any_type_id)
 template <typename E>
 static inline int qd_any_type_id_elem(const std::any *a, int k, unsigned long long *dims, const void **data)
 {
@@ -430,6 +471,9 @@ static inline int qd_any_type_id_elem(const std::any *a, int k, unsigned long lo
 // Type ID of the value in a std::any (codes of quadriga_lib::any_type_id), its shape and a pointer to its data
 // - dims: optional, 3 values [rows, cols, slices]; vectors give [n_elem, 1, 1], a string [length, 0, 0]
 // - data: optional, the data of the contained object (characters of a string); cast it to the type of the code
+// Used by:
+// - any_type_id.cpp (any_type_id)
+// - qd_channel_hdf5.cpp (qHDF_emit_par)
 static inline int qd_any_type_id(const std::any *a, unsigned long long *dims = nullptr, const void **data = nullptr)
 {
     if (a == nullptr || !a->has_value())
@@ -460,6 +504,9 @@ namespace quadriga_lib
 }
 
 // Column s of a [3, 1 or n] matrix, zeros if empty
+// Used by:
+// - crossfade_segments.cpp (crossfade_segments)
+// - qd_helpers_channel.cpp (qd_crossfade)
 static inline arma::vec qd_xf_col(const arma::mat &M, arma::uword s)
 {
     if (M.is_empty())
@@ -476,6 +523,9 @@ static inline arma::vec qd_xf_col(const arma::mat &M, arma::uword s)
 //   n_overlap[k + 1]) that of transition k + 1
 // - order_stats: as stats with its own trail0 (order_trail0), used for the fade orders only; nullptr = stats
 // - taps: output "taps", else "rays" (data with path gains)
+// Used by:
+// - crossfade_segments.cpp (crossfade_segments)
+// - layout_pipeline.cpp (qd_channels)
 quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib::channel<double> *> &data,
                                            const std::vector<const quadriga_lib::channel<double> *> &stats,
                                            const std::vector<const quadriga_lib::channel<double> *> *order_stats,
@@ -484,6 +534,10 @@ quadriga_lib::channel<double> qd_crossfade(const std::vector<const quadriga_lib:
 // Snapshot times in [s] of the input 'time_grid' = {T, dt} of the channel generators (get_channels_tr38901,
 // get_channels_cdl): 0, dt, 2 dt, ... up to T, dt = 1 ms if omitted; empty or T = 0 gives no times (one snapshot).
 // T / dt is rounded up by 1e-12 relative, since e.g. 0.3 / 0.1 is 2.9999999999999996. Throws std::invalid_argument
+// Used by:
+// - get_channels_cdl.cpp (get_channels_cdl)
+// - get_channels_tdl.cpp (get_channels_tdl)
+// - get_channels_tr38901.cpp (get_channels_tr38901)
 static inline arma::vec qd_time_grid(const arma::vec &time_grid)
 {
     if (time_grid.n_elem > 2)
@@ -524,6 +578,9 @@ struct qd_link_level_table
 // - ds_kf, tx_beam_deg, rx_beam_deg, beam_dir_deg, spread_deg, mean_deg, window, normalize, keep_los, scale_rays: the
 //   public inputs of get_channels_cdl and get_channels_tdl, checked with their messages (std::invalid_argument); beams
 //   with tdl = false and angle inputs with tdl = true throw std::logic_error
+// Used by:
+// - get_channels_cdl.cpp (get_channels_cdl)
+// - get_channels_tdl.cpp (get_channels_tdl)
 qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, const arma::vec &ds_kf,
                                             const arma::vec &tx_beam_deg, const arma::vec &rx_beam_deg,
                                             const arma::vec &beam_dir_deg, const arma::vec &spread_deg,
@@ -542,6 +599,8 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
 //   path_angles {AOD, EOD, AOA, EOA} in [rad] per snapshot, positions [3, n_snap], no par entries
 // - corr: the spatial correlation of get_channels_cdl, [n_rx*n_tx, n_rx*n_tx, n_row]; nullptr = not computed
 // - Trusts its inputs (assertions only)
+// Used by:
+// - get_channels_cdl.cpp (get_channels_cdl)
 std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib::arrayant<double> &tx_array,
                                                              const quadriga_lib::arrayant<double> &rx_array,
                                                              const qd_link_level_table &t, double center_freq,

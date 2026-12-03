@@ -31,6 +31,14 @@ static const double qd_table_7_5_3[10] = {0.0447, 0.1413, 0.2492, 0.3715, 0.5129
 
 // Positions as [3, n] on the memory of 'pos', without a copy: [1, 3] (one item) becomes [3, 1], a matrix without
 // elements [3, 0] (no items); any other size is kept and left to qd_gbsm_check_links
+// Used by:
+// - gbsm_single_link_channel.cpp
+// - lsp_generate.cpp
+// - path_loss.cpp
+// - qd_gbsm_phases.cpp
+// - qd_helpers_gbsm.hpp
+// - ssf_clusters.cpp
+// - ssf_rays.cpp
 static inline arma::mat qd_gbsm_cols(const arma::mat &pos)
 {
     if (pos.n_elem == 0)
@@ -41,6 +49,15 @@ static inline arma::mat qd_gbsm_cols(const arma::mat &pos)
 
 // Number of links of 'rx_pos' as the GBSM functions count them: the columns after qd_gbsm_cols; output sizes of
 // the wrappers
+// Used by:
+// - api_mex/gbsm_draw.cpp
+// - api_mex/lsp_generate.cpp
+// - api_mex/path_loss.cpp
+// - api_mex/ssf_clusters.cpp
+// - api_mex/ssf_rays.cpp
+// - api_python/qpy_gbsm_phases.cpp
+// - api_python/qpy_large_scale.cpp
+// - api_python/qpy_ssf.cpp
 static inline arma::uword qd_gbsm_n_link(const arma::mat &rx_pos)
 {
     return qd_gbsm_cols(rx_pos).n_cols;
@@ -49,6 +66,12 @@ static inline arma::uword qd_gbsm_n_link(const arma::mat &rx_pos)
 // Common validation of the link positions after qd_gbsm_cols, in this order: 3 rows of rx_pos and tx_pos, columns
 // of tx_pos 1 or n_link (when both are given), finite rx_pos and tx_pos; throws std::invalid_argument
 // - nullptr skips the checks of that argument
+// Used by:
+// - lsp_generate.cpp (lsp_generate)
+// - path_loss.cpp (path_loss)
+// - qd_gbsm_phases.cpp (gbsm_init_phases, gbsm_draw)
+// - ssf_clusters.cpp (ssf_clusters)
+// - ssf_rays.cpp (ssf_rays)
 static inline void qd_gbsm_check_links(const arma::mat *tx_pos, const arma::mat *rx_pos)
 {
     if (rx_pos != nullptr && rx_pos->n_rows != 3)
@@ -65,6 +88,10 @@ static inline void qd_gbsm_check_links(const arma::mat *tx_pos, const arma::mat 
 }
 
 // Azimuth in [rad] wrapped to [-pi, pi)
+// Used by:
+// - qd_helpers_channel.cpp (qd_link_level_cdl)
+// - ssf_clusters.cpp (qd_ssf_tr, qd_ssf_mf and 2 more)
+// - ssf_rays.cpp (ssf_rays)
 static inline double qd_gbsm_wrap(double x)
 {
     const double pi = arma::datum::pi;
@@ -73,6 +100,9 @@ static inline double qd_gbsm_wrap(double x)
 
 // Zenith angle in [deg] to elevation in [rad]: wrapped to [0, 360), [180, 360) -> 360 - t (TR 38.901 clause 7.5
 // step 7), elevation = 90 - zenith
+// Used by:
+// - ssf_clusters.cpp (qd_ssf_tr, qd_ssf_mf)
+// - ssf_rays.cpp (ssf_rays)
 static inline double qd_gbsm_elev(double t)
 {
     t -= 360.0 * std::floor(t / 360.0);
@@ -80,6 +110,14 @@ static inline double qd_gbsm_elev(double t)
 }
 
 // Validation of the carrier frequencies in [Hz]: not empty, finite and > 0; throws std::invalid_argument
+// Used by:
+// - gbsm_rays_from_paths.cpp
+// - los_probability.cpp
+// - lsp_generate.cpp
+// - o2i_loss.cpp
+// - path_loss.cpp
+// - qd_gbsm_phases.cpp
+// - ssf_rays.cpp
 static inline void qd_gbsm_check_fc(const arma::vec &center_freq)
 {
     if (center_freq.n_elem == 0)
@@ -90,6 +128,10 @@ static inline void qd_gbsm_check_fc(const arma::vec &center_freq)
 }
 
 // True if all values of the ground permittivity are finite with real part >= 1 and imaginary part >= 0
+// Used by:
+// - gbsm_rays_from_paths.cpp (gbsm_rays_from_paths)
+// - qd_gbsm_rays.cpp (gbsm_rays::is_valid)
+// - qd_helpers_gbsm.hpp (qd_gbsm_check_gr)
 template <typename T>
 static inline bool qd_gbsm_gr_eps_ok(const T &gr_eps)
 {
@@ -99,6 +141,9 @@ static inline bool qd_gbsm_gr_eps_ok(const T &gr_eps)
 
 // Validation of the ground permittivity for 'GR_enabled' (ssf_clusters, ssf_rays): [n_link, n_freq], values as
 // qd_gbsm_gr_eps_ok, and z >= 0 for the positions tx / rx ([3, n]); empty is allowed for zero links
+// Used by:
+// - ssf_clusters.cpp (ssf_clusters)
+// - ssf_rays.cpp (ssf_rays)
 static inline void qd_gbsm_check_gr(const arma::cx_mat &gr_eps, arma::uword n_link, arma::uword n_freq,
                                     const arma::mat &tx, const arma::mat &rx)
 {
@@ -116,6 +161,11 @@ static inline void qd_gbsm_check_gr(const arma::cx_mat &gr_eps, arma::uword n_li
 // std::out_of_range): N = NumClusters - 1 NLOS clusters, M = NumSubPaths rays per cluster, G = 1 if GR_enabled > 0
 // else 0, n_ray = 1 + G + N·M rays per link (LOS, GR, then ray m of cluster n at 1 + G + n·M + m) and
 // n_gen = 14·N·M + N generators of a "ray" set
+// Used by:
+// - qd_gbsm_phases.cpp (qd_gbsm_n_gen, qd_gbsm_gen_ray)
+// - ssf_rays.cpp (ssf_rays)
+// - api_mex/ssf_rays.cpp
+// - api_python/qpy_ssf.cpp (ssf_rays)
 static inline void qd_gbsm_ray_layout(const std::unordered_map<std::string, double> &sp, arma::uword &N,
                                       arma::uword &M, arma::uword &G, arma::uword &n_ray, arma::uword &n_gen)
 {
@@ -129,6 +179,9 @@ static inline void qd_gbsm_ray_layout(const std::unordered_map<std::string, doub
 // Cluster delay spread c_DS in [s] of a completed scenpar at the frequency 'fc' in [Hz] (TR 38.901 Table 7.5-6):
 // 3.91 ns if PerClusterDS = 0 (no value in the TR), else
 // max(PerClusterDS_min, PerClusterDS + PerClusterDS_gamma·lg(max(fc / 1e9, PerClusterDS_fc_min))) ns
+// Used by:
+// - qd_gbsm_phases.cpp (gbsm_draw)
+// - ssf_rays.cpp (ssf_rays)
 static inline double qd_gbsm_cds(const std::unordered_map<std::string, double> &sp, double fc)
 {
     const double ds = sp.at("PerClusterDS");
@@ -142,6 +195,10 @@ static inline double qd_gbsm_cds(const std::unordered_map<std::string, double> &
 // permittivity eps = conj(gr_eps) (eq. (7.6-40)), Tx and Rx heights h_t, h_r >= 0 and the 2D distance d2D in
 // [m]: cos(theta) = -(h_t + h_r)/d_GR' and sin²(theta) = (d2D/d_GR')² with d_GR' = max(d_GR, 1e-5),
 // d_GR = sqrt(d2D² + (h_t + h_r)²); a zero denominator (grazing incidence with eps = 1) gives that coefficient 0
+// Used by:
+// - ssf_clusters.cpp (ssf_clusters)
+// - ssf_paths.cpp (ssf_paths)
+// - ssf_rays.cpp (ssf_rays)
 static inline void qd_gbsm_fresnel(std::complex<double> gr_eps, double h_t, double h_r, double d2D,
                                    std::complex<double> &R_par, std::complex<double> &R_per)
 {
@@ -154,6 +211,9 @@ static inline void qd_gbsm_fresnel(std::complex<double> gr_eps, double h_t, doub
 
 // Oxygen absorption in [dB/km] at the frequency fc in [Hz]: TR 38.901 Table 7.6.1-1 at 52, 53, ..., 68 GHz, linear
 // interpolation, 0 outside
+// Used by:
+// - layout_pipeline.cpp (attach_terminals)
+// - ssf_paths.cpp (ssf_paths)
 static inline double qd_gbsm_oxygen(double fc)
 {
     const double tab[17] = {0.0, 1.0, 2.2, 4.0, 6.6, 9.7, 12.6, 14.6, 15.0, 14.6, 14.3, 10.5, 6.8, 3.9, 1.9, 1.0, 0.0};
@@ -165,12 +225,20 @@ static inline double qd_gbsm_oxygen(double fc)
 }
 
 // Distance of the points a and b in [m], [3] each
+// Used by:
+// - gbsm_rays_from_paths.cpp (gbsm_rays_from_paths)
+// - layout_pipeline.cpp (attach_terminals)
+// - qd_gbsm_rays.cpp (qd_rays_end_dist)
+// - ssf_paths.cpp (ssf_paths)
 static inline double qd_gbsm_dist(const double *a, const double *b)
 {
     return qd_calc_length(a[0], a[1], a[2], b[0], b[1], b[2]);
 }
 
 // Azimuth and elevation in [rad] from O towards the first of the points P that differs from O; 0 if none differs
+// Used by:
+// - gbsm_rays_from_paths.cpp (gbsm_rays_from_paths)
+// - ssf_paths.cpp (ssf_paths)
 static inline void qd_gbsm_direction(const double *O, std::initializer_list<const double *> P, double &az, double &el)
 {
     az = 0.0, el = 0.0;
@@ -185,6 +253,9 @@ static inline void qd_gbsm_direction(const double *O, std::initializer_list<cons
 
 // Specular point G on z = 0 of the ground reflection between T and R (z >= 0): G = T + h_t / (h_t + h_r)·(R' - T)
 // with R' = (R_x, R_y, -R_z); both ends on the ground: the midpoint
+// Used by:
+// - qd_gbsm_rays.cpp (ssf_scatterers)
+// - ssf_paths.cpp (ssf_paths)
 static inline void qd_gbsm_specular_point(const double *T, const double *R, double *G)
 {
     const double h = T[2] + R[2], s = (h > 0.0) ? T[2] / h : 0.5;
@@ -313,6 +384,9 @@ private:
 // Cholesky factorization of a symmetric 8x8 matrix, column-major double[64]: A = L·L^T, L lower triangular with
 // zeros above the diagonal; returns false at the first pivot that is not > 0 (NaN included), L is then incomplete
 // - Only the lower triangle of A is read; the pivots are formed in ascending order
+// Used by:
+// - lsp_generate.cpp (lsp_generate)
+// - qd_scenpar.cpp (qd_scenpar_xcorr)
 static inline bool qd_gbsm_chol8(const double *A, double *L)
 {
     for (int i = 0; i < 64; ++i)
@@ -342,11 +416,19 @@ static inline bool qd_gbsm_chol8(const double *A, double *L)
 
 // Absolute path of the folder of the shipped conf files: the first of the folders 'rel' relative to the folder of 'file',
 // else the folder set by CMake at build time; a folder counts only if it holds a known shipped file; empty if none does
+// Used by:
+// - qd_helpers_mex_types.hpp (qd_mex_conf_dir)
+// - qd_helpers_python_types.hpp (qd_python_conf_dir)
+// - qd_scenpar.cpp (conf_file_read, conf_file_list)
 std::string qd_conf_shipped_dir(const std::string &file = "", const std::vector<std::string> &rel = {});
 
 // Path of the file 'fn' of conf_file_read: 'fn' if it is empty, ends in ".conf" or contains '/' or '\'; else the
 // file of the scenario or short name 'fn' in the folder returned by 'shipped_dir', which is called only then; throws
 // std::invalid_argument if there is none
+// Used by:
+// - qd_scenpar.cpp (conf_file_read)
+// - api_mex/conf_file_read.cpp
+// - api_python/qpy_conf_file.cpp (conf_file_read)
 std::string qd_conf_file_path(const std::string &fn, std::string (*shipped_dir)());
 
 #endif

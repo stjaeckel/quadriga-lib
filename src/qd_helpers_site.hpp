@@ -20,6 +20,13 @@
 constexpr double qd_colocation_dist = 0.001;
 
 // Cross product R = V x K, optionally normalized
+// Used by:
+// - calc_diffraction_gain.cpp (calc_diffraction_gain)
+// - icosphere.cpp (icosphere)
+// - path_to_tube.cpp (path_to_tube)
+// - qd_helpers_site.hpp (qd_face_plane)
+// - ray_commit.cpp (ray_commit)
+// - ray_point_intersect.cpp (ray_point_intersect)
 template <typename dtype>
 static inline void qd_crossp(dtype vx, dtype vy, dtype vz,    // Vector V
                           dtype kx, dtype ky, dtype kz,    // Vector K
@@ -38,6 +45,10 @@ static inline void qd_crossp(dtype vx, dtype vy, dtype vz,    // Vector V
 }
 
 // Normalizes (x, y, z) with the reciprocal of its length above 2e-7, else sets it to (1, 0, 0); returns the length
+// Used by:
+// - qd_helpers_site.hpp (qd_face_plane)
+// - ray_mesh_interact.cpp (tube_vertex_dir, ray_mesh_interact)
+// - ray_subdivide_flag.cpp (ray_subdivide_flag)
 static inline double qd_normalize(double &x, double &y, double &z)
 {
     double len = std::sqrt(x * x + y * y + z * z);
@@ -52,6 +63,9 @@ static inline double qd_normalize(double &x, double &y, double &z)
 }
 
 // Rotates the vector V by the angle theta (rad) around the unit axis K (Rodrigues' rotation formula); result R
+// Used by:
+// - calc_diffraction_gain.cpp (calc_diffraction_gain)
+// - path_to_tube.cpp (path_to_tube)
 static inline void qd_rotate_around_axis(double vx, double vy, double vz,    // Vector V
                                          double kx, double ky, double kz,    // Rotation axis K, normalized
                                          double theta,                       // Rotation angle
@@ -67,6 +81,9 @@ static inline void qd_rotate_around_axis(double vx, double vy, double vz,    // 
 
 // First vertex P and unit normal N of face i_face (1-based) of a mesh [n_mesh, 9] in column-major order; the vertex
 // order sets the direction of the normal
+// Used by:
+// - ray_mesh_interact.cpp (ray_mesh_interact)
+// - ray_subdivide_flag.cpp (ray_subdivide_flag)
 template <typename dtype>
 static inline void qd_face_plane(const dtype *p_mesh, size_t n_mesh, size_t i_face,
                                  double &Px, double &Py, double &Pz, double &Nx, double &Ny, double &Nz)
@@ -80,6 +97,9 @@ static inline void qd_face_plane(const dtype *p_mesh, size_t n_mesh, size_t i_fa
 
 // Longest edge of the triangle tv (three vertices, x y z each), or e0 where that is longer; e0 is a squared length
 // (0 for none, INFINITY marks a vertex without a usable hit)
+// Used by:
+// - ray_mesh_interact.cpp (rmi_no_hit, tube_update)
+// - ray_subdivide_flag.cpp (ray_subdivide_flag)
 static inline double qd_tube_edge_length(const double tv[9], double e0)
 {
     double e = e0, dx, dy, dz, l;
@@ -98,6 +118,9 @@ static inline double qd_tube_edge_length(const double tv[9], double e0)
 // Resolves the kernel selector 'use_kernel' of a function with GENERIC, AVX2 and CUDA kernels: returns 1 (GENERIC),
 // 2 (AVX2) or 3 (CUDA). Auto (0) selects CUDA for at least 500 work items 'n_items' when it is available, else AVX2
 // when it is available. Throws std::invalid_argument for values other than 0 to 3 and for a kernel that is not available.
+// Used by:
+// - ray_point_intersect.cpp (ray_point_intersect)
+// - ray_triangle_intersect.cpp (ray_triangle_intersect)
 static inline int qd_kernel_auto_cuda(int use_kernel, size_t n_items)
 {
     if (use_kernel < 0 || use_kernel > 3)
@@ -116,6 +139,12 @@ static inline int qd_kernel_auto_cuda(int use_kernel, size_t n_items)
 // Checks the 0-based start indices 'sub_ind' [n_sub] of the sub-meshes or sub-clouds of an object with 'n_elem' rows:
 // the first entry is 0, each entry is larger than the one before and below 'n_elem'. 'name' is the argument name,
 // 'elem' names one row in the messages ("mesh face", "point"). Returns n_sub (0 for an empty index).
+// Used by:
+// - mesh_partition.cpp (point_cloud_aabb, triangle_mesh_aabb)
+// - ray_init.cpp (ray_init)
+// - ray_point_intersect.cpp (ray_point_intersect)
+// - ray_progress.cpp (ray_progress)
+// - ray_triangle_intersect.cpp (ray_triangle_intersect)
 static inline arma::uword qd_check_sub_ind(const arma::u32_vec &sub_ind, arma::uword n_elem, const char *name, const char *elem)
 {
     const arma::uword n_sub = sub_ind.n_elem;
@@ -134,6 +163,10 @@ static inline arma::uword qd_check_sub_ind(const arma::u32_vec &sub_ind, arma::u
 
 // Checks the bounding boxes 'aabb' [n_sub, 6] of the 'n_sub' sub-meshes given by 'sub_mesh_ind'; an empty 'aabb' is
 // accepted (computed by the caller)
+// Used by:
+// - ray_init.cpp (ray_init)
+// - ray_progress.cpp (ray_progress)
+// - ray_triangle_intersect.cpp (ray_triangle_intersect)
 template <typename dtype>
 static inline void qd_check_aabb(const arma::Mat<dtype> &aabb, arma::uword n_sub)
 {
@@ -146,6 +179,10 @@ static inline void qd_check_aabb(const arma::Mat<dtype> &aabb, arma::uword n_sub
 }
 
 // Checks that 'mesh' is a non-empty triangle mesh [n_mesh, 9]; returns n_mesh
+// Used by:
+// - ray_commit.cpp (ray_commit)
+// - ray_progress.cpp (ray_progress)
+// - ray_subdivide_flag.cpp (ray_subdivide_flag)
 template <typename dtype>
 static inline arma::uword qd_check_mesh(const arma::Mat<dtype> &mesh)
 {
@@ -159,6 +196,10 @@ static inline arma::uword qd_check_mesh(const arma::Mat<dtype> &mesh)
 // Number of materials n_mtl in the material property columns 'mtl_prop' (the csv_prop output of obj_file_read);
 // empty columns are skipped, all others must have n_mtl entries. With 'state_words', n_mtl is limited to 16383, the
 // 14-bit material index of the state words of ray_state_update.
+// Used by:
+// - ray_commit.cpp (ray_commit)
+// - ray_mesh_interact.cpp (MaterialCols::MaterialCols)
+// - ray_progress.cpp (ray_progress)
 template <typename dtype>
 static inline arma::uword qd_material_count(const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop, bool state_words = true)
 {
@@ -183,6 +224,10 @@ static inline arma::uword qd_material_count(const std::unordered_map<std::string
 
 // Checks the frequencies 'center_freq' [n_freq] of the ray tracer: 1 to 127 values (the path storage layout), all > 0;
 // returns n_freq
+// Used by:
+// - generate_antenna.cpp (qd_generate_panel_array, generate_antenna, generate_irs)
+// - ray_commit.cpp (ray_commit)
+// - ray_progress.cpp (ray_progress)
 static inline arma::uword qd_check_center_freq(const arma::fvec &center_freq)
 {
     const arma::uword n_freq = center_freq.n_elem;
@@ -196,6 +241,9 @@ static inline arma::uword qd_check_center_freq(const arma::fvec &center_freq)
 }
 
 // Checks the ray origins 'orig' [n_ray, 3] of the ray tracer, at most 2^32-1 rays (32-bit ray indices); returns n_ray
+// Used by:
+// - ray_commit.cpp (ray_commit)
+// - ray_progress.cpp (ray_progress)
 static inline arma::uword qd_check_orig(const arma::fmat &orig)
 {
     const arma::uword n_ray = orig.n_rows;
@@ -210,6 +258,9 @@ static inline arma::uword qd_check_orig(const arma::fmat &orig)
 
 // Writes the sequence [sequence_length] repeat_sequence times, each value repeat_value times in a row, converted to
 // dtypeOut; output has sequence_length * repeat_value * repeat_sequence values
+// Used by:
+// - generate_diffraction_paths.cpp (generate_diffraction_paths)
+// - point_inside_mesh.cpp (point_inside_mesh)
 template <typename dtypeIn, typename dtypeOut>
 static inline void qd_repeat_sequence(const dtypeIn *sequence, size_t sequence_length, size_t repeat_value, size_t repeat_sequence, dtypeOut *output)
 {

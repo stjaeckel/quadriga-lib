@@ -16,6 +16,11 @@
 #include <vector>
 
 // Validate an ACF table given as (acf, dist), throws std::invalid_argument
+// Used by:
+// - sos_acf_2d.cpp (sos_acf_2d)
+// - sos_acfi.cpp (sos_acfi)
+// - sos_calc_mse.cpp (sos_calc_mse)
+// - sos_generate.cpp (sos_generate)
 template <typename dtype>
 static inline void qd_sos_check_acf(const arma::Col<dtype> &acf, const arma::Col<dtype> &dist)
 {
@@ -38,6 +43,9 @@ static inline void qd_sos_check_acf(const arma::Col<dtype> &acf, const arma::Col
 
 // Frequencies as separate x, y, z vectors in double, scaled; missing dimensions are 0; with 'perm', row perm[n] goes
 // to element n
+// Used by:
+// - sos_remove_bias.cpp (sos_remove_bias)
+// - sos_val.cpp (sos_val)
 template <typename dtype>
 static inline void qd_sos_split_freq(const arma::Mat<dtype> &spatial_freq, double scale,
                               std::vector<double> &fx, std::vector<double> &fy, std::vector<double> &fz,
@@ -59,15 +67,27 @@ static inline void qd_sos_split_freq(const arma::Mat<dtype> &spatial_freq, doubl
 // Fixed permutation p of the sinusoids for two devices of sos_val, sos_remove_bias and gbsm_draw: the second device uses
 // frequency p(n) in sinusoid n; one cycle through all sinusoids (no fixed point for n_coeff >= 2), a function of n_coeff
 // only (defined in qd_helpers_sos.cpp)
+// Used by:
+// - sos_remove_bias.cpp (sos_remove_bias)
+// - sos_val.cpp (sos_val)
 std::vector<arma::uword> qd_sos_permutation(arma::uword n_coeff);
 
 // Type and number of sinusoids of a preset of sos_preset (defined in qd_helpers_sos.cpp)
 // type: 0 = Exp, 1 = Gauss, 2 = Comb; returns false for a name that is not a preset
+// Used by:
+// - qd_gbsm_phases.cpp (qd_gbsm_n_coeff)
+// - sos_preset.cpp (sos_preset)
+// - sos_rand.cpp (qd_sos_rand_impl)
 bool qd_sos_preset_lookup(const std::string &name, int &type, arma::uword &n_coeff);
 
 // Check that the sample points of an ACF table are equally spaced
 // Tolerance: 1e-4 of the step, but not less than 4 spacings of dtype at the last sample point, which is
 // what the rounding of the sample points themselves can amount to in a long single-precision table
+// Used by:
+// - sos_acf_2d.cpp (sos_acf_2d)
+// - sos_acf_approx.cpp (sos_acf_approx)
+// - sos_calc_mse.cpp (sos_calc_mse)
+// - sos_generate.cpp (sos_generate)
 template <typename dtype>
 static inline bool qd_sos_equally_spaced(const arma::Col<dtype> &dist)
 {
@@ -84,6 +104,10 @@ static inline bool qd_sos_equally_spaced(const arma::Col<dtype> &dist)
 // n_dim = 2: equally spaced on the half circle, azimuth = pi · i / n, uz = 0
 // n_dim = 1: ux = 1
 // Optional outputs az, el: azimuth and elevation angles in [rad]
+// Used by:
+// - sos_calc_mse.cpp (sos_calc_mse)
+// - sos_generate.cpp (sos_generate)
+// - sos_preset.cpp (sos_preset)
 static inline void qd_sos_directions(size_t n, size_t n_dim, double *ux, double *uy, double *uz,
                                      double *az = nullptr, double *el = nullptr)
 {

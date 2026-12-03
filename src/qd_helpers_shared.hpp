@@ -57,6 +57,16 @@
 // as std::invalid_argument if it was one, else as std::runtime_error; the serial loop stops at the first error.
 // std::exception_ptr is not used: it needs a libstdc++ symbol version that the libstdc++ bundled with older MATLAB
 // releases lacks, so the MEX files would not load there.
+// Used by:
+// - freq_response.cpp
+// - get_channels_multifreq.cpp
+// - get_channels_tdl.cpp
+// - layout_pipeline.cpp
+// - mesh_check.cpp
+// - qd_helpers_channel.cpp
+// - qd_helpers_channel.hpp
+// - qd_layout.cpp
+// - api_python/qpy_freq_response.cpp
 template <typename S = void, typename F>
 static inline void qd_batch_loop(size_t n, bool parallel, const char *prefix, F &&f, const arma::uvec *id = nullptr)
 {
@@ -134,6 +144,8 @@ struct qd_has_data<T, std::void_t<decltype(std::declval<const T &>().data()), de
 
 // Byte range [first, first + n_bytes) of the elements of an Armadillo object (Mat, Col, Row, Cube) or a
 // std::vector; n_bytes = 0 for empty objects and for other types
+// Used by:
+// - qd_helpers_shared.hpp (qd_alias)
 template <typename T>
 static inline void qd_mem_range(const T &x, std::uintptr_t &first, std::size_t &n_bytes)
 {
@@ -146,6 +158,8 @@ static inline void qd_mem_range(const T &x, std::uintptr_t &first, std::size_t &
 
 // True if 'a' and 'b' are the same object (compared only when one type converts to the other, e.g. Col and Mat)
 // or if their elements share memory; false if one of them is nullptr
+// Used by:
+// - qd_helpers_shared.hpp (qd_check_alias, qd_check_alias_outputs)
 template <typename A, typename B>
 static inline bool qd_alias(const A *a, const B *b)
 {
@@ -169,6 +183,11 @@ static inline bool qd_alias(const A *a, const B *b)
 }
 
 // Throws std::invalid_argument if output 'out' aliases one of the inputs; nullptr arguments are skipped
+// Used by: 48 files, e.g.:
+// - acdf.cpp
+// - calc_diffraction_gain.cpp
+// - calc_rotation_matrix.cpp
+// - calc_xpr.cpp
 template <typename O, typename... I>
 static inline void qd_check_alias(const O *out, const char *name, const I *...inputs)
 {
@@ -178,6 +197,11 @@ static inline void qd_check_alias(const O *out, const char *name, const I *...in
 }
 
 // Throws std::invalid_argument if two outputs alias each other; nullptr arguments are skipped
+// Used by: 27 files, e.g.:
+// - acdf.cpp
+// - calc_diffraction_gain.cpp
+// - calc_xpr.cpp
+// - coord2path.cpp
 template <typename A, typename B>
 static inline void qd_check_alias_outputs(const A *a, const char *name_a, const B *b, const char *name_b)
 {
@@ -188,6 +212,11 @@ static inline void qd_check_alias_outputs(const A *a, const char *name_a, const 
 
 // Throws std::invalid_argument if one of the outputs out[0 .. N-1] aliases one of the inputs or another output;
 // nullptr arguments are skipped. Example: qd_check_alias_list<arma::mat>({x, y}, {"x", "y"}, in_a, in_b);
+// Used by: 15 files, e.g.:
+// - fastmath_armadillo.cpp
+// - get_channels_irs.cpp
+// - get_channels_planar.cpp
+// - get_channels_spherical.cpp
 template <typename T, std::size_t N, typename... I>
 static inline void qd_check_alias_list(const T *const (&out)[N], const char *const (&name)[N], const I *...inputs)
 {
@@ -200,6 +229,11 @@ static inline void qd_check_alias_list(const T *const (&out)[N], const char *con
 }
 
 // Single position or orientation: checks that it has 3 finite elements ([3, 1] or [1, 3]) and returns its data pointer
+// Used by: 13 files, e.g.:
+// - combine_irs_coord.cpp
+// - coord2path.cpp
+// - gbsm_rays_from_paths.cpp
+// - generate_antenna.cpp
 template <typename dtype>
 static inline const dtype *qd_xyz(const arma::Mat<dtype> &xyz, const char *name)
 {
@@ -214,6 +248,12 @@ static inline const dtype *qd_xyz(const arma::Mat<dtype> &xyz, const char *name)
 // Resolves the kernel selector 'use_kernel' of a function with a GENERIC and an AVX2 kernel whose auto (0) selects AVX2
 // when it is available: returns 1 (GENERIC) or 2 (AVX2). Throws std::invalid_argument for values other than 0, 1, 2
 // and for 2 when the AVX2 kernel is not available (BUILD_WITH_AVX2 and the CPU check)
+// Used by:
+// - fastmath_armadillo.cpp (fast_sincos, fast_asin and 5 more)
+// - freq_response.cpp (freq_response, freq_response_mf)
+// - qd_helpers_arrayant.hpp (qd_interpolate_pattern_kernel)
+// - sos_map.cpp (sos_map)
+// - sos_val.cpp (sos_val)
 static inline int qd_kernel_auto_avx2(int use_kernel)
 {
     if (use_kernel < 0 || use_kernel > 2)
@@ -231,6 +271,11 @@ static inline int qd_kernel_auto_avx2(int use_kernel)
 // Snapshot selection of the batch functions: all n_snap snapshots (0-based) for an empty 'i_snap', else a copy of
 // 'i_snap'; an entry >= n_snap throws std::invalid_argument (the message names no index, so that it reads right in
 // the 0-based and the 1-based interfaces)
+// Used by:
+// - freq_response.cpp (freq_response, freq_response_mf)
+// - api_mex/freq_response_mf.cpp
+// - api_mex/freq_response.cpp
+// - api_python/qpy_freq_response.cpp (qd_python_baseband_read)
 static inline arma::uvec qd_snapshot_list(const arma::uvec &i_snap, size_t n_snap)
 {
     if (i_snap.is_empty())
@@ -242,6 +287,11 @@ static inline arma::uvec qd_snapshot_list(const arma::uvec &i_snap, size_t n_sna
 }
 
 // Distance between the points O and D
+// Used by: 14 files, e.g.:
+// - calc_diffraction_gain.cpp
+// - calc_xpr.cpp
+// - get_channels_irs.cpp
+// - get_channels_multifreq.cpp
 template <typename dtype>
 static inline dtype qd_calc_length(dtype Ox, dtype Oy, dtype Oz, dtype Dx, dtype Dy, dtype Dz)
 {
@@ -253,6 +303,13 @@ static inline dtype qd_calc_length(dtype Ox, dtype Oy, dtype Oz, dtype Dx, dtype
 }
 
 // Rotation matrices from Euler angles [bank, tilt, heading] in rad
+// Used by:
+// - calc_rotation_matrix.cpp (calc_rotation_matrix)
+// - generate_antenna.cpp (qd_irs_end)
+// - generate_track.cpp (euler_to_rot)
+// - qd_helpers_arrayant.cpp (qd_interpolate_pattern_dispatch)
+// - qd_helpers_channel.cpp (qd_ll_beam_mask)
+// - qd_helpers_shared.hpp (qd_rotate_inplace)
 template <typename dtype>
 static inline void qd_rotation_matrix(const dtype *euler_angles_3xN, // Euler angles in rad, [3, N]
                                       dtype *rotation_matrix_9xN,    // Output: rotation matrices, column-major, [9, N]
@@ -297,6 +354,9 @@ static inline void qd_rotation_matrix(const dtype *euler_angles_3xN, // Euler an
 }
 
 // Rotates N points in place by the Euler angles (rad); data3xN is [3, N], or [N, 3] if 'transpose'
+// Used by:
+// - point_inside_mesh.cpp (point_inside_mesh)
+// - qd_helpers_channel.hpp (qd_channels_spherical_geometry)
 template <typename dtype>
 static inline void qd_rotate_inplace(dtype bank, dtype tilt, dtype heading, dtype *data3xN, size_t N, bool transpose = false)
 {
@@ -331,6 +391,17 @@ static inline void qd_rotate_inplace(dtype bank, dtype tilt, dtype heading, dtyp
 // the same values on all platforms (up to the rounding of log and cos).
 
 // Random number generator: a seed >= 0 gives the same stream on all platforms, -1 seeds from the system random device
+// Used by:
+// - generate_layout.cpp
+// - generate_track.cpp
+// - get_channels_tdl.cpp
+// - qd_gbsm_phases.cpp
+// - qd_helpers_channel.cpp
+// - qd_helpers_sos.cpp
+// - qd_layout.cpp
+// - sos_acf_estimate.cpp
+// - sos_generate.cpp
+// - sos_init_phases.cpp
 static inline std::mt19937_64 qd_rng(arma::sword seed)
 {
     std::mt19937_64 rng;
@@ -346,12 +417,29 @@ static inline std::mt19937_64 qd_rng(arma::sword seed)
 }
 
 // Uniform random number in [0, 1) from the upper 53 bits of the generator output
+// Used by:
+// - generate_layout.cpp
+// - generate_track.cpp
+// - get_channels_ieee_indoor.cpp
+// - get_channels_tdl.cpp
+// - ieee_channel_model_functions.hpp
+// - qd_gbsm_phases.cpp
+// - qd_helpers_channel.cpp
+// - qd_helpers_shared.hpp
+// - qd_helpers_sos.cpp
+// - sos_acf_estimate.cpp
+// - sos_generate.cpp
+// - sos_init_phases.cpp
 static inline double qd_rng_uniform(std::mt19937_64 &rng)
 {
     return (double)(rng() >> 11) * (1.0 / 9007199254740992.0);
 }
 
 // Standard normal random number from two uniform draws (Box-Muller, cosine branch)
+// Used by:
+// - generate_track.cpp (street_points)
+// - get_channels_ieee_indoor.cpp (get_channels_ieee_indoor)
+// - ieee_channel_model_functions.hpp (qd_ieee_indoor_param)
 static inline double qd_rng_normal(std::mt19937_64 &rng)
 {
     const double u1 = 1.0 - qd_rng_uniform(rng); // (0, 1], avoids log(0)
@@ -361,6 +449,9 @@ static inline double qd_rng_normal(std::mt19937_64 &rng)
 
 // Shuffles x[0 .. n-1] in place (Fisher-Yates, from the last element down), one uniform draw per element after the
 // first
+// Used by:
+// - get_channels_ieee_indoor.cpp (get_channels_ieee_indoor)
+// - qd_helpers_channel.cpp (qd_link_level_cdl)
 template <typename T>
 static inline void qd_rng_shuffle(std::mt19937_64 &rng, T *x, size_t n)
 {
@@ -373,6 +464,11 @@ static inline void qd_rng_shuffle(std::mt19937_64 &rng, T *x, size_t n)
 
 // Linear interpolation of a table y(x) at x0 (e.g. an ACF table y = acf at the distances x = dist), the last value
 // is used beyond the last sample point and the first value below the first sample point; 'x' must increase strictly
+// Used by:
+// - los_probability.cpp (los_probability)
+// - path_loss.cpp (path_loss)
+// - sos_acfi.cpp (sos_acfi)
+// - ssf_clusters.cpp (qd_ssf_tr)
 static inline double qd_interp_linear(const double *y, const double *x, size_t n, double x0)
 {
     if (x0 >= x[n - 1])
@@ -394,6 +490,10 @@ static inline double qd_interp_linear(const double *y, const double *x, size_t n
 
 // Spherical interpolation X between the complex values A (w = 0) and B (w = 1): the phase is interpolated on the
 // unit circle and the amplitude linearly; near-opposite phases fall back to linear interpolation
+// Used by:
+// - apply_port_weights.cpp (apply_port_weights)
+// - get_channels_multifreq.cpp (qd_interpolate_complex_matrix, get_channels_multifreq)
+// - interpolate_pattern.cpp (interpolate_pattern)
 template <typename dtype>
 static inline void qd_slerp_complex(dtype Ar, dtype Ai, dtype Br, dtype Bi, dtype w, dtype &Xr, dtype &Xi)
 {
@@ -459,6 +559,15 @@ static inline std::complex<dtype> qd_slerp_complex(std::complex<dtype> A, std::c
 }
 
 // Complex product with plain real arithmetic: std::complex operator* adds a NaN check with a library fallback (__mulsc3)
+// Used by:
+// - calc_eigenvalues.cpp
+// - freq_response.cpp
+// - gbsm_single_link_channel.cpp
+// - get_channels_irs.cpp
+// - get_channels_multifreq.cpp
+// - get_channels_tdl.cpp
+// - qd_helpers_channel.hpp
+// - qd_helpers_shared.hpp
 template <typename dtype>
 static inline std::complex<dtype> qd_cmul(std::complex<dtype> a, std::complex<dtype> b)
 {
@@ -474,6 +583,9 @@ static inline std::complex<dtype> qd_cmul(std::complex<dtype> a, std::complex<dt
 //   change an eigenvalue by at most n * eps times the largest one. The threshold is at least the smallest normal double
 //   (rotations of subnormal elements may not converge), which can add n times that double to the error
 // - The limit of 50 sweeps ensures that the function returns; probes with n up to 512 needed at most 29
+// Used by:
+// - calc_eigenvalues.cpp (calc_eigenvalues)
+// - qd_helpers_shared.hpp (qd_hermitian_root)
 static inline void qd_jacobi_eigenvalues(arma::cx_mat &A, double trace, arma::cx_mat *V = nullptr)
 {
     const arma::uword n = A.n_rows;
@@ -532,6 +644,8 @@ static inline void qd_jacobi_eigenvalues(arma::cx_mat &A, double trace, arma::cx
 // 'may_be_zero') and no eigenvalue is below -1e-3 d_max. Negative eigenvalues above that, e.g. of matrices rounded to 4
 // digits, are set to 0. For valid R, L L^H matches (R + R^H) / 2 within about n eps d_max. The decomposition works on
 // R / d_max, so that the threshold of the Jacobi method does not depend on the scale of R
+// Used by:
+// - get_channels_tdl.cpp (get_channels_tdl)
 static inline arma::cx_mat qd_hermitian_root(const std::complex<double> *R, arma::uword n, const std::string &input,
                                              bool may_be_zero = false)
 {
@@ -600,6 +714,9 @@ static constexpr double qd_acoustic_freq_scale = qd_speed_of_light / qd_speed_of
 // Atmospheric absorption coefficient alpha(f) in dB/m according to ISO 9613-1.
 // Defaults: T = 20 degrees Celsius, RH = 50 %, p = 1 atm (indoor sea-level).
 // Input frequency is given in Hertz.
+// Used by:
+// - calc_diffraction_gain.cpp (calc_diffraction_gain)
+// - qd_channel_qrt.cpp (qd_qrt_file_read_impl)
 static inline double qd_iso9613_alpha(double f_Hz,
                                       double T_celsius = 20.0,
                                       double RH_percent = 50.0,
@@ -634,6 +751,9 @@ static inline double qd_iso9613_alpha(double f_Hz,
 // Gain at 1 m distance in dB, i.e. the path-loss reference excluding the 20*log10(d) spreading term.
 // EM mode: FSPL reference, -32.45 - 20*log10(f_GHz). Scalar (acoustic) mode: pure 1/r spreading, 0 dB.
 // Input frequency is given in Hertz.
+// Used by:
+// - calc_diffraction_gain.cpp (calc_diffraction_gain)
+// - qd_channel_qrt.cpp (qd_qrt_file_read_impl, qrt_paths_from_scatterers)
 static inline double qd_gain_at_1m(double f_Hz, bool scalar_mode)
 {
     return scalar_mode ? 0.0 : (-32.45 - 20.0 * std::log10(f_Hz * 1.0e-9));

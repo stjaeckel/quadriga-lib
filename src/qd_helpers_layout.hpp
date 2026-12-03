@@ -34,6 +34,12 @@
 // Seed of one random stream of a layout: the 64-bit FNV-1a hash of the 8 bytes of the base seed (least significant byte
 // first) followed by the bytes of the key, with the sign bit cleared. Equal base seeds and keys give equal seeds on all
 // platforms; the keys name the stream, e.g. "track|<node name>"
+// Used by:
+// - generate_layout.cpp (qd_drop, qd_build_dense_urban, qd_build_roads)
+// - generate_track.cpp (generate_track)
+// - layout_pipeline.cpp (qd_init_links, qd_pipe::qd_pipe)
+// - qd_helpers_layout.hpp (o2i_field, draw_floor)
+// - qd_layout.cpp (set_grip)
 static inline arma::sword qd_layout_seed_hash(arma::sword base_seed, const std::string &key)
 {
     unsigned long long h = 14695981039346656037ULL; // FNV offset basis
@@ -161,9 +167,16 @@ static const column table[n_col] = {
 };
 
 // Entry of the table
+// Used by:
+// - layout_csv.cpp (qd_read_side, layout_csv_read and 2 more)
+// - qd_layout.cpp (qd_cols_with, set_antenna)
 static inline const column &column_of(int id) { return table[id]; }
 
 // Id of the column with this header name, or -1; "scenpar.<key>" with a non-empty key is c_scenpar
+// Used by:
+// - layout_csv.cpp (qd_read_side, qd_compose_side)
+// - qd_helpers_layout.hpp (parse_antenna_line, join_antenna_line)
+// - qd_layout.cpp (layout_nodes::is_valid, layout::is_valid and 4 more)
 static inline int find_column(std::string_view name)
 {
     if (name.size() > 8 && name.substr(0, 8) == "scenpar.")
@@ -175,6 +188,11 @@ static inline int find_column(std::string_view name)
 }
 
 // Bit set of the antenna type of the 'antenna' column (as accepted by generate_antenna, or "qdant"); 0 = unknown
+// Used by:
+// - layout_csv.cpp (qd_plan_export)
+// - layout_pipeline.cpp (qd_array)
+// - qd_helpers_layout.hpp (check_antenna_cells)
+// - qd_layout.cpp (qd_generate, qd_grid_points and 3 more)
 static inline unsigned antenna_type_mask(const std::string &type)
 {
     if (type == "iso" || type == "omni" || type == "xpol" || type == "dipole" || type == "short-dipole" || type == "half-wave-dipole")
@@ -197,6 +215,9 @@ static inline unsigned antenna_type_mask(const std::string &type)
 }
 
 // The cells of an antenna line (CSV text of the antenna columns of a layout) as text
+// Used by:
+// - layout_csv.cpp (qd_compose_side)
+// - qd_helpers_layout.hpp (parse_antenna_line)
 static inline std::vector<std::string> split_antenna_line(const std::string &line, size_t n_cols)
 {
     std::vector<std::string> cells(n_cols);
@@ -217,6 +238,11 @@ static inline std::vector<std::string> split_antenna_line(const std::string &lin
 using antenna_cells = std::array<std::string, n_antenna_col>;
 
 // The cells of a line of the antenna columns 'cols' (names), and the line of cells for 'cols'
+// Used by:
+// - layout_csv.cpp (qd_plan_export)
+// - layout_pipeline.cpp (qd_array)
+// - qd_helpers_layout.hpp (used_antenna_cols, rewrite_antenna_lines)
+// - qd_layout.cpp (qd_line_kind, qd_grid_points and 4 more)
 static inline antenna_cells parse_antenna_line(const std::string &line, const std::vector<std::string> &cols)
 {
     antenna_cells a;
@@ -231,6 +257,9 @@ static inline antenna_cells parse_antenna_line(const std::string &line, const st
 }
 
 // True if the cells of an antenna line have a grip other than 0 (the loss of a UT grip depends on the band)
+// Used by:
+// - layout_pipeline.cpp (qd_array)
+// - qd_layout.cpp (qd_eval, qd_set_antenna)
 static inline bool has_grip(const antenna_cells &a)
 {
     const std::string &g = a[(size_t)(c_grip - c_center_freq)];
@@ -238,6 +267,10 @@ static inline bool has_grip(const antenna_cells &a)
     return !g.empty() && qd_csv::parse_number(g, v) == qd_csv::number_status::ok && v != 0.0;
 }
 
+// Used by:
+// - layout_csv.cpp (qd_plan_export)
+// - qd_helpers_layout.hpp (rewrite_antenna_lines)
+// - qd_layout.cpp (qd_set_antenna)
 static inline std::string join_antenna_line(const antenna_cells &cells, const std::vector<std::string> &cols)
 {
     std::string line;
@@ -251,6 +284,9 @@ static inline std::string join_antenna_line(const antenna_cells &cells, const st
 
 // Names of the antenna columns that some cell of the lines uses, in the order of the table; 'extra' are cells of lines
 // still to come
+// Used by:
+// - layout_csv.cpp (qd_plan_export)
+// - qd_layout.cpp (qd_set_antenna)
 static inline std::vector<std::string> used_antenna_cols(const std::vector<std::vector<std::string>> &args, const std::vector<std::string> &cols,
                                                          const std::vector<antenna_cells> &extra = {})
 {
@@ -274,6 +310,9 @@ static inline std::vector<std::string> used_antenna_cols(const std::vector<std::
 }
 
 // The lines of 'args' rewritten from the columns 'cols' to 'new_cols'
+// Used by:
+// - layout_csv.cpp (qd_plan_export)
+// - qd_layout.cpp (qd_set_antenna)
 static inline void rewrite_antenna_lines(std::vector<std::vector<std::string>> &args, const std::vector<std::string> &cols,
                                          const std::vector<std::string> &new_cols)
 {
@@ -287,6 +326,9 @@ static inline void rewrite_antenna_lines(std::vector<std::vector<std::string>> &
 
 // Number of a cell of column 'id' in class units; throws std::runtime_error with the file, line and column if the cell
 // is not a number of the column or outside its range. Integer columns need integer values
+// Used by:
+// - layout_csv.cpp (qd_read_side)
+// - qd_helpers_layout.hpp (qd_check_antenna_cell, check_antenna_cells)
 static inline double cell_number(const qd_csv::table &T, size_t row, size_t col, int id)
 {
     const column &C = table[id];
@@ -301,6 +343,8 @@ static inline double cell_number(const qd_csv::table &T, size_t row, size_t col,
 }
 
 // Throws unless the text of an antenna cell has the syntax of its kind
+// Used by:
+// - qd_helpers_layout.hpp (check_antenna_cells)
 static inline void qd_check_antenna_cell(const qd_csv::table &T, size_t r, size_t c, int id)
 {
     switch (table[id].kind)
@@ -329,6 +373,9 @@ static inline void qd_check_antenna_cell(const qd_csv::table &T, size_t r, size_
 // Throws std::runtime_error unless the antenna cells of a row of T are a valid antenna description: the type is known,
 // the columns are used by the type, the cells have the syntax of their kind. 'ci' gives the column of T for each
 // column id, -1 = not in T
+// Used by:
+// - layout_csv.cpp (qd_antenna_row)
+// - qd_layout.cpp (layout::is_valid, qd_generate)
 static inline void check_antenna_cells(const qd_csv::table &T, size_t r, const int *ci)
 {
     auto cell = [&](int id) { return ci[id] < 0 ? std::string_view() : T.cell(r, (size_t)ci[id]); };
@@ -361,13 +408,25 @@ static inline void check_antenna_cells(const qd_csv::table &T, size_t r, const i
 // layout::eval_antennas, with the description of each node in the messages ('where_tx', 'where_rx': one text per
 // node, e.g. with file and line; nullptr = "Tx node '<name>', sector <s>"). Declared here, with its code in qd_layout.cpp:
 // it is the entry to the antenna evaluation there (about 600 lines of file-local code)
+// Used by:
+// - layout_csv.cpp (layout_csv_read)
+// - qd_layout.cpp (layout::eval_antennas)
 void eval_antennas(quadriga_lib::layout &L, const arma::vec &center_freq, const std::vector<std::string> *where_tx,
                    const std::vector<std::string> *where_rx);
 
 // True if two frequencies are equal within a relative 1e-6
+// Used by:
+// - layout_csv.cpp (qd_find_band)
+// - layout_pipeline.cpp (qd_check_rays)
+// - qd_layout.cpp (layout::is_valid, qd_set_antenna, eval_antennas)
 static inline bool same_freq(double a, double b) { return std::abs(a - b) <= 1.0e-6 * std::max(std::abs(a), std::abs(b)); }
 
 // Index of the site (or terminal) of each node: nodes with equal names, numbered in order of first appearance
+// Used by:
+// - generate_layout.cpp (qd_drop_sites, qd_build_dense_urban)
+// - layout_csv.cpp (layout_csv_read, qd_compose_side)
+// - layout_pipeline.cpp (qd_make_sides)
+// - qd_layout.cpp (qd_check_groups, layout::is_valid)
 static inline std::vector<size_t> site_of_node(const quadriga_lib::layout_nodes &nodes, size_t *n_site = nullptr)
 {
     std::unordered_map<std::string, size_t> index;
@@ -380,11 +439,17 @@ static inline std::vector<size_t> site_of_node(const quadriga_lib::layout_nodes 
 }
 
 // True if two numbers are equal, with NaN equal to NaN
+// Used by:
+// - layout_csv.cpp (has_value, equal_value, qd_compose_side)
+// - qd_layout.cpp (layout_nodes::is_valid, qd_check_groups)
 static inline bool same_value(double a, double b) { return a == b || (a != a && b != b); }
 
 // Number text of the layout files and antenna lines: plain digits from 1e-3 to below 1e6, else engineering notation
 // with an exponent that is a multiple of 3 ("3.5e9", "28e9", "250e-6"), zero as "0", NaN and Inf as in qd_csv;
 // digits = 0: the shortest text that reads back to the same double, else rounded to that many significant digits
+// Used by:
+// - layout_csv.cpp (qd_fmt9)
+// - qd_layout.cpp (qd_set_antenna, set_antenna)
 static inline std::string format_value(double v, int digits = 0)
 {
     if (!std::isfinite(v))
@@ -451,6 +516,9 @@ struct family
 
 // The table of the families, and the entry of a family name (nullptr if the name is no family). Each translation unit
 // has its own copy of the table, so family pointers must not cross translation units
+// Used by:
+// - layout_pipeline.cpp (qd_resolve, qd_init_links)
+// - qd_helpers_layout.hpp (find_family)
 static inline const std::vector<family> &families()
 {
     // Conf names of the shipped files. LOS models of TR 38.901 Table 7.4.2-1. Building O2I models of clause 7.4.3.1: UMa
@@ -474,6 +542,9 @@ static inline const std::vector<family> &families()
     return T;
 }
 
+// Used by:
+// - generate_layout.cpp (qd_rules_of)
+// - layout_pipeline.cpp (qd_resolve)
 static inline const family *find_family(const std::string &name)
 {
     for (const family &f : families())
@@ -501,6 +572,10 @@ enum o2i_stream : int
 // clauses 7.6.3.1 and 7.6.3.3, all-correlated): sos_rand (sos_randn for s_o2i_dev) with the preset Exp256, seeded with
 // qd_layout_seed_hash(base_seed, "<purpose>|<family>"), with the decorrelation distance 50 m (s_io, s_o2i_class,
 // s_o2i_model), 25 m (s_d2din1, s_d2din2) or 10 m (s_o2i_dev). Returns the values, [n]
+// Used by:
+// - generate_layout.cpp (qd_drop)
+// - layout_pipeline.cpp (qd_init_links, qd_pipe::link_gain)
+// - qd_helpers_layout.hpp (o2i_rnd)
 static inline arma::vec o2i_field(arma::sword base_seed, const std::string &family, int stream, const arma::mat &xy)
 {
     // "io": building or not (the others outdoors or in cars, by family); "o2i_class": SMa residential or commercial;
@@ -525,6 +600,8 @@ static inline arma::vec o2i_field(arma::sword base_seed, const std::string &fami
 
 // The input 'rnd' of o2i_loss of terminals at 'xy' [n, 2]: the fields s_o2i_model, s_d2din1, s_d2din2, s_o2i_dev as
 // columns, [n, 4]
+// Used by:
+// - layout_pipeline.cpp (qd_init_links)
 static inline arma::mat o2i_rnd(arma::sword base_seed, const std::string &family, const arma::mat &xy)
 {
     arma::mat rnd(xy.n_rows, 4);
@@ -535,6 +612,9 @@ static inline arma::mat o2i_rnd(arma::sword base_seed, const std::string &family
 
 // Indoor 2D distance of a building UT from the columns 1 and 2 of 'rnd', as o2i_loss gives it for its building models
 // (TR 38.901 clause 7.4.3.1: the minimum of two uniform variables in [0, d2d_in_max])
+// Used by:
+// - generate_layout.cpp (qd_drop)
+// - layout_pipeline.cpp (qd_o2i_geometry)
 static inline double d2d_in_of(double u1, double u2, double d2d_in_max) { return std::min(u1, u2) * d2d_in_max; }
 
 // Small portable generator for the streams of one UT (SplitMix64): the state starts at the stream seed; each draw adds
@@ -559,6 +639,8 @@ struct hash_rng
 // that seed, two uniform draws u1, u2): the building has N_fl = n_min + floor(u1 (n_max - n_min + 1)) floors and the UT
 // is on floor 1 + floor(u2 N_fl), i.e. N_fl ~ U{n_min ... n_max} and n_fl ~ U{1 ... N_fl} as in TR 36.873 Table 6-1;
 // n_min = n_max = N gives U{1 ... N}
+// Used by:
+// - generate_layout.cpp (qd_drop)
 static inline int draw_floor(arma::sword base_seed, const std::string &family, const std::string &terminal, int n_min, int n_max)
 {
     hash_rng rng(qd_layout_seed_hash(base_seed, "floor|" + family + "|" + terminal));
@@ -568,6 +650,8 @@ static inline int draw_floor(arma::sword base_seed, const std::string &family, c
 }
 
 // Floor of a UT from its height when 'floor' is -1: max(round((z - 1.5) / 3) + 1, 1), the inverse of hUT = 3 (n_fl - 1) + 1.5
+// Used by:
+// - layout_pipeline.cpp (qd_floor)
 static inline int floor_from_z(double z) { return std::max((int)std::floor((z - 1.5) / 3.0 + 0.5) + 1, 1); }
 
 } // namespace qd_layout

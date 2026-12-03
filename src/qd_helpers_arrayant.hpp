@@ -21,6 +21,9 @@
 
 // Grid resolution in degrees for the pattern generators: NaN and values <= 0 select the default; infinite values and
 // values below 0.1 deg (a 0.1 deg grid has 3601 x 1801 samples per element) or above 90 deg throw
+// Used by:
+// - generate_antenna.cpp (qd_arrayant_grid, qd_polarized_element, generate_irs)
+// - generate_speaker.cpp (generate_speaker)
 template <typename dtype>
 static inline dtype qd_arrayant_grid_resolution(dtype res, dtype res_default, const char *name)
 {
@@ -32,6 +35,10 @@ static inline dtype qd_arrayant_grid_resolution(dtype res, dtype res_default, co
 // Inverse of the largest absolute field value of n samples (calc_directivity, export_pattern_obj, trim_pattern);
 // scaling by it keeps the power of double patterns with amplitudes above about 1e154 inside the double range (only
 // called when the unscaled power overflowed)
+// Used by:
+// - export_pattern_obj.cpp (export_pattern_obj)
+// - pattern_metrics.cpp (qd_calc_directivity_element)
+// - pattern_transform.cpp (trim_pattern)
 template <typename dtype>
 static inline double qd_inverse_max_field(const std::complex<dtype> *e_theta, const std::complex<dtype> *e_phi, size_t n)
 {
@@ -50,6 +57,13 @@ static inline double qd_inverse_max_field(const std::complex<dtype> *e_theta, co
 // AVX2 kernel is not available (BUILD_WITH_AVX2 and the CPU check) or when a pattern cube has more than INT_MAX / 2
 // samples (int32 gather offsets of the interleaved real and imaginary parts); n_pattern_values: number of samples of
 // the largest pattern cube
+// Used by:
+// - get_channels_multifreq.cpp (get_channels_multifreq)
+// - get_channels_planar.cpp (get_channels_planar)
+// - get_channels_spherical.cpp (get_channels_spherical)
+// - interpolate_pattern.cpp (interpolate_pattern)
+// - qd_helpers_arrayant.cpp (qd_interpolate_pattern_dispatch)
+// - qd_helpers_channel.hpp (qd_channels_vec_check)
 static inline int qd_interpolate_pattern_kernel(int use_kernel, unsigned long long n_pattern_values)
 {
     const int kernel = qd_kernel_auto_avx2(use_kernel == 0 ? 1 : use_kernel); // Auto selects GENERIC
@@ -60,6 +74,9 @@ static inline int qd_interpolate_pattern_kernel(int use_kernel, unsigned long lo
 
 // Checks the shapes of the angles and of the optional inputs of the interpolation functions (empty
 // optional inputs pass); n_out and n_ang as in interpolate_pattern
+// Used by:
+// - interpolate_pattern.cpp (interpolate_pattern)
+// - qd_helpers_arrayant.cpp (qd_interpolate_pattern_dispatch)
 template <typename dtype>
 static inline void qd_check_interpolation_inputs(const arma::Mat<dtype> &azimuth, const arma::Mat<dtype> &elevation,
                                                  const arma::Cube<dtype> &orientation, const arma::Mat<dtype> &element_pos,
@@ -87,6 +104,13 @@ static inline void qd_check_interpolation_inputs(const arma::Mat<dtype> &azimuth
 //   orientation, the positions and the outputs; n_ang <= INT_MAX; kernel 1 or 2, for 2 as qd_interpolate_pattern_kernel;
 //   throws std::invalid_argument on a violation. With n_ang = 0 it returns after the checks.
 // - All outputs are pre-sized by the caller and completely written; optional outputs may be nullptr
+// Used by:
+// - apply_port_weights.cpp (apply_port_weights)
+// - get_channels_multifreq.cpp (get_channels_multifreq)
+// - get_channels_planar.cpp (get_channels_planar)
+// - get_channels_spherical.cpp (get_channels_spherical)
+// - interpolate_pattern.cpp (interpolate_pattern)
+// - pattern_transform.cpp (rotate_pattern)
 template <typename dtype>
 void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<dtype> &ant, // Valid antenna array with n_elements elements
                                       const arma::Mat<dtype> &azimuth,          // Azimuth angles in GCS in rad; [1, n_ang] or [n_out, n_ang]
@@ -116,6 +140,9 @@ namespace quadriga_lib
 // The cache matches when all pointers are unchanged and the member sizes still fit together (Armadillo can keep a
 // data pointer when a member is resized); empty element_pos (zeros) and port weights (identity) fit.
 // A matching cache does not prove that the values are unchanged.
+// Used by:
+// - qd_arrayant.cpp (arrayant::operator=)
+// - qd_helpers_arrayant.hpp (qd_arrayant_is_valid_quick)
 template <typename dtype>
 static inline bool qd_arrayant_cache_matches(const quadriga_lib::arrayant<dtype> &ant)
 {
@@ -136,6 +163,13 @@ static inline bool qd_arrayant_cache_matches(const quadriga_lib::arrayant<dtype>
 
 // Marks an arrayant as validated: sets the cache to the current data pointers (relaxed atomic stores, so threads that
 // read the object at the same time see either the old or the new mark)
+// Used by:
+// - apply_port_weights.cpp (apply_port_weights)
+// - copy_element.cpp (copy_element)
+// - generate_antenna.cpp (qd_generate_arrayant_iso, qd_generate_arrayant_xpol and 7 more)
+// - generate_speaker.cpp (generate_speaker)
+// - pattern_transform.cpp (trim_pattern)
+// - qd_arrayant.cpp (arrayant::is_valid, arrayant::operator=)
 template <typename dtype>
 static inline void qd_arrayant_mark_valid(const quadriga_lib::arrayant<dtype> &ant)
 {
@@ -146,6 +180,8 @@ static inline void qd_arrayant_mark_valid(const quadriga_lib::arrayant<dtype> &a
 }
 
 // Removes the mark of an arrayant
+// Used by:
+// - qd_arrayant.cpp (arrayant::operator=)
 template <typename dtype>
 static inline void qd_arrayant_clear_mark(const quadriga_lib::arrayant<dtype> &ant)
 {
@@ -156,11 +192,28 @@ static inline void qd_arrayant_clear_mark(const quadriga_lib::arrayant<dtype> &a
 // Full validity check of an arrayant (the checks of arrayant::is_valid), without writing to the object
 // - Returns an empty string if valid or the error message of the first failed check
 // - For library functions that need the full check: read only, so threads may check a shared object at the same time
+// Used by:
+// - apply_port_weights.cpp (apply_port_weights)
+// - copy_element.cpp (copy_element)
+// - pattern_transform.cpp (rotate_pattern, trim_pattern)
+// - qd_arrayant.cpp (arrayant::is_valid, arrayant::operator=, qd_arrayant_vec_validate)
+// - qd_helpers_arrayant.hpp (qd_arrayant_is_valid_quick)
+// - qdant.cpp (qdant_write)
 template <typename dtype>
 std::string qd_arrayant_check(const quadriga_lib::arrayant<dtype> &ant);
 
 // Validity check for library functions: passes at once when the cache matches, else runs the full check
 // - Read only, so threads may check a shared object at the same time
+// Used by:
+// - export_pattern_obj.cpp
+// - get_channels_ieee_indoor.cpp
+// - get_channels_irs.cpp
+// - interpolate_pattern.cpp
+// - join_arrays.cpp
+// - pattern_metrics.cpp
+// - qd_arrayant.cpp
+// - qd_helpers_arrayant.hpp
+// - qdant.cpp
 template <typename dtype>
 static inline std::string qd_arrayant_is_valid_quick(const quadriga_lib::arrayant<dtype> &ant)
 {
@@ -169,6 +222,12 @@ static inline std::string qd_arrayant_is_valid_quick(const quadriga_lib::arrayan
 
 // Validity check of the TX and RX arrays of the channel generators (qd_arrayant_is_valid_quick); throws
 // std::invalid_argument with the message prefixed by "Input 'tx_array' is not valid: " or "Input 'rx_array' is not valid: "
+// Used by:
+// - gbsm_single_link_channel.cpp (gbsm_single_link_channel)
+// - get_channels_cdl.cpp (get_channels_cdl)
+// - get_channels_planar.cpp (get_channels_planar)
+// - get_channels_spherical.cpp (get_channels_spherical)
+// - qd_helpers_channel.hpp (qd_channels_vec_check)
 template <typename dtype>
 static inline void qd_arrayant_check_tx_rx(const quadriga_lib::arrayant<dtype> &tx_array, const quadriga_lib::arrayant<dtype> &rx_array)
 {
@@ -182,6 +241,9 @@ static inline void qd_arrayant_check_tx_rx(const quadriga_lib::arrayant<dtype> &
 
 // Throws std::invalid_argument if one of the outputs out[0 .. N-1] is a data member of 'ant' or shares memory with
 // one; nullptr outputs are skipped
+// Used by:
+// - interpolate_pattern.cpp (interpolate_pattern)
+// - pattern_metrics.cpp (calc_beamwidth)
 template <typename T, std::size_t N, typename dtype>
 static inline void qd_check_alias_arrayant(const T *const (&out)[N], const char *const (&name)[N],
                                            const quadriga_lib::arrayant<dtype> &ant)
@@ -192,10 +254,17 @@ static inline void qd_check_alias_arrayant(const T *const (&out)[N], const char 
 }
 
 // is_valid of a vector with the per-entry check of qd_arrayant_is_valid_quick (read only)
+// Used by:
+// - interpolate_pattern.cpp (interpolate_pattern)
+// - pattern_metrics.cpp (calc_beamwidth, calc_directivity)
+// - pattern_transform.cpp (rotate_pattern)
 template <typename dtype>
 std::string qd_arrayant_vec_is_valid_quick(const std::vector<quadriga_lib::arrayant<dtype>> &arrayant_vec);
 
 // is_valid of a vector with the per-entry full check qd_arrayant_check (read only)
+// Used by:
+// - get_channels_multifreq.cpp (get_channels_multifreq)
+// - join_arrays.cpp (join_arrays)
 template <typename dtype>
 std::string qd_arrayant_vec_check(const std::vector<quadriga_lib::arrayant<dtype>> &arrayant_vec);
 
