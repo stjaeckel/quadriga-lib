@@ -10,10 +10,8 @@
 
 #include <cmath>
 #include <limits>
-#include <random>
 #include <stdexcept>
 #include <type_traits>
-#include <utility>
 #include <vector>
 
 // Positions as separate x, y, z arrays in double; missing dimensions are 0
@@ -90,23 +88,6 @@ static void qd_sos_run_kernel([[maybe_unused]] int kernel, const std::vector<dou
 #endif
     qd_SOS_GENERIC(fx.data(), fy.data(), fz.data(), wc.data(), ws.data(), fx.size(), n_gen, px, py, pz, n_pos, val,
                    gx, gy, gz, b.qx, b.qy, b.qz);
-}
-
-// Fixed permutation of the sinusoids for two devices (declared in qd_helpers_sos.hpp)
-// - Sattolo's algorithm with the uniform stream of qd_rng(2021): one cycle through all sinusoids, so that no sinusoid
-//   is paired with itself (n_coeff >= 2); the same on all platforms, a function of n_coeff only
-std::vector<arma::uword> qd_sos_permutation(arma::uword n_coeff)
-{
-    std::vector<arma::uword> p(n_coeff);
-    for (arma::uword n = 0; n < n_coeff; ++n)
-        p[n] = n;
-    std::mt19937_64 rng = qd_rng(2021);
-    for (arma::uword i = n_coeff; i > 1; --i)
-    {
-        const arma::uword j = (arma::uword)(qd_rng_uniform(rng) * (double)(i - 1)); // 0 ... i - 2
-        std::swap(p[i - 1], p[j]);
-    }
-    return p;
 }
 
 // Calls fn(i0, i1) for consecutive index ranges that cover 0 ... n-1, in parallel for large n.

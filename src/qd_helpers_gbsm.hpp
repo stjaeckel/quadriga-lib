@@ -337,7 +337,7 @@ static inline bool qd_gbsm_chol8(const double *A, double *L)
     return true;
 }
 
-// Conf files (src/qd_scenpar.cpp): the folder of the shipped conf files; the public functions use the folder set by
+// Conf files (src/qd_helpers_gbsm.cpp): the folder of the shipped conf files; the public functions use the folder set by
 // CMake, the wrappers the folder they find at run time
 
 // Absolute path of the folder of the shipped conf files: the first of the folders 'rel' relative to the folder of 'file',

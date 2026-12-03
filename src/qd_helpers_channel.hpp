@@ -459,8 +459,16 @@ namespace quadriga_lib
     class channel;
 }
 
+// Column s of a [3, 1 or n] matrix, zeros if empty
+static inline arma::vec qd_xf_col(const arma::mat &M, arma::uword s)
+{
+    if (M.is_empty())
+        return arma::vec(3, arma::fill::zeros);
+    return M.col(M.n_cols == 1 ? 0 : s);
+}
+
 // Cross-fade of crossfade_segments with the ray statistics given apart from the channel data; defined in
-// crossfade_segments.cpp, used by the layout pipeline
+// qd_helpers_channel.cpp, used by the layout pipeline
 // - data: channels of the segments, "rays" (with path gains) or "taps", one path or tap count per segment, par_data
 //   entries path_type, tap, cluster as in crossfade_segments
 // - stats: "rays" channels with the same clusters, from which the levels, the cluster powers and the spreads are taken:
@@ -508,7 +516,7 @@ struct qd_link_level_table
 // Table of a CDL or TDL model: K-factor (eq. 7.7.6-1), delay scaling to the exact RMS delay spread (incl. LOS), angle
 // translation and scaling (7.7.5.1, Annex A.3 to A.5; NTN: satellite elevation of TR 38.811 clause 6.9.1), beams
 // (rectangular mask of 7.7.4 on the CDL rows of the same letter), delay window, power normalisation; defined in
-// link_level_channels.cpp
+// qd_helpers_channel.cpp
 // - model: "CDL-A" to "CDL-E", "NTN-CDL-A" to "NTN-CDL-D" (tdl = false) or "TDL-A" to "TDL-E", "NTN-TDL-A" to
 //   "NTN-TDL-D" (tdl = true); TDL rows carry the angles, widths and XPR of the CDL model of the same letter. With
 //   tdl = true also the fixed profiles of TS 38.101-4, TS 36.101 and TS 38.101-5 ("TDLA30", ..., "ETU", "NTN-TDLA100",
@@ -523,7 +531,7 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
                                             bool keep_los, bool scale_rays);
 
 // CDL channels of a table (TR 38.901 clause 7.7.1, steps 1 to 4), downlink, one per realisation; the caller sets the
-// names and the uplink; defined in link_level_channels.cpp
+// names and the uplink; defined in qd_helpers_channel.cpp
 // - Fading rows (type 2): 20 rays of equal power with the offsets of Table 7.5-3 times the widths, random coupling
 //   (AOD, EOD and EOA shuffled independently, AOA fixed), four random phases in [-pi, pi) and the XPR; LOS rows
 //   (type 0, at most one): one ray with the polarisation matrix diag(1, -1) and no random phase

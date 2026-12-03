@@ -5,11 +5,6 @@
 #include "quadriga_arrayant.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_arrayant.hpp"
-#include "quadriga_lib_generic_functions.hpp"
-
-#if BUILD_WITH_AVX2
-#include "quadriga_lib_avx2_functions.hpp"
-#endif
 
 #include <algorithm>
 #include <climits>
@@ -19,96 +14,6 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-
-// Checks the shapes of the angles and of the optional inputs of the interpolation functions (empty
-// optional inputs pass); n_out and n_ang as in interpolate_pattern
-template <typename dtype>
-static inline void qd_check_interpolation_inputs(const arma::Mat<dtype> &azimuth, const arma::Mat<dtype> &elevation,
-                                                 const arma::Cube<dtype> &orientation, const arma::Mat<dtype> &element_pos,
-                                                 arma::uword n_out)
-{
-    const arma::uword n_ang = azimuth.n_cols;
-    if (n_ang > (arma::uword)INT_MAX)
-        throw std::invalid_argument("Input 'azimuth' cannot have more than INT_MAX columns.");
-    if (azimuth.n_rows != 1 && azimuth.n_rows != n_out)
-        throw std::invalid_argument("Input 'azimuth' must have 1 or n_out rows.");
-    if (elevation.n_rows != azimuth.n_rows || elevation.n_cols != n_ang)
-        throw std::invalid_argument("Input 'elevation' must have the same size as 'azimuth'.");
-    if (orientation.n_elem != 0 &&
-        (orientation.n_rows != 3 || (orientation.n_cols != 1 && orientation.n_cols != n_out) ||
-         (orientation.n_slices != 1 && orientation.n_slices != n_ang)))
-        throw std::invalid_argument("Input 'orientation' must have size [3, 1, 1], [3, n_out, 1], [3, 1, n_ang] or [3, n_out, n_ang].");
-    if (element_pos.n_elem != 0 && (element_pos.n_rows != 3 || element_pos.n_cols != n_out))
-        throw std::invalid_argument("Input 'element_pos' must have size [3, n_out].");
-}
-
-// Declared in qd_helpers_arrayant.hpp
-template <typename dtype>
-void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<dtype> &ant,
-                                      const arma::Mat<dtype> &azimuth, const arma::Mat<dtype> &elevation,
-                                      const arma::uvec &i_element, const arma::Cube<dtype> &orientation,
-                                      const arma::Mat<dtype> &element_pos,
-                                      arma::Mat<std::complex<dtype>> &V, arma::Mat<std::complex<dtype>> &H,
-                                      arma::Mat<dtype> *dist, arma::Mat<dtype> *azimuth_loc, arma::Mat<dtype> *elevation_loc,
-                                      arma::Mat<dtype> *gamma, int kernel)
-{
-    const arma::uword n_out = i_element.n_elem, n_ang = azimuth.n_cols;
-
-    if (n_out == 0)
-        throw std::invalid_argument("Input 'i_element' cannot be empty.");
-    if (arma::any(i_element >= ant.e_theta.n_slices))
-        throw std::invalid_argument("Input 'i_element' contains an index that is out of range.");
-    if (orientation.n_elem == 0 || element_pos.n_elem == 0)
-        throw std::invalid_argument("Inputs 'orientation' and 'element_pos' cannot be empty.");
-    qd_check_interpolation_inputs(azimuth, elevation, orientation, element_pos, n_out);
-    if (V.n_rows != n_out || V.n_cols != n_ang || H.n_rows != n_out || H.n_cols != n_ang)
-        throw std::invalid_argument("Outputs must have size [n_out, n_ang].");
-    for (const arma::Mat<dtype> *out : {dist, azimuth_loc, elevation_loc, gamma})
-        if (out != nullptr && (out->n_rows != n_out || out->n_cols != n_ang))
-            throw std::invalid_argument("Outputs must have size [n_out, n_ang].");
-    if (kernel != 1 && kernel != 2)
-        throw std::invalid_argument("Kernel must be 1 (GENERIC) or 2 (AVX2).");
-    if (kernel == 2)
-        qd_interpolate_pattern_kernel(2, ant.e_theta.n_elem);
-
-    if (n_ang == 0)
-        return;
-
-    // Transposed rotation matrices, 9 values per orientation column and slice
-    const arma::uword n_rot = orientation.n_cols * orientation.n_slices;
-    arma::Col<dtype> rotation(9 * n_rot, arma::fill::none);
-    qd_rotation_matrix(orientation.memptr(), rotation.memptr(), n_rot, true);
-
-    dtype *p_dist = dist == nullptr ? nullptr : dist->memptr();
-    dtype *p_azimuth_loc = azimuth_loc == nullptr ? nullptr : azimuth_loc->memptr();
-    dtype *p_elevation_loc = elevation_loc == nullptr ? nullptr : elevation_loc->memptr();
-    dtype *p_gamma = gamma == nullptr ? nullptr : gamma->memptr();
-
-    dtype *p_V = (dtype *)V.memptr(), *p_H = (dtype *)H.memptr(); // Interleaved real and imaginary parts
-
-    if (kernel == 2)
-    {
-#if BUILD_WITH_AVX2
-        qd_interpolate_pattern_AVX2<dtype>((const dtype *)ant.e_theta.memptr(), (const dtype *)ant.e_phi.memptr(),
-                                            ant.e_theta.n_rows, ant.e_theta.n_cols,
-                                            ant.azimuth_grid.memptr(), ant.elevation_grid.memptr(),
-                                            azimuth.memptr(), elevation.memptr(), azimuth.n_rows, n_ang,
-                                            rotation.memptr(), orientation.n_cols, orientation.n_slices,
-                                            element_pos.memptr(), i_element.memptr(), n_out,
-                                            p_V, p_H,
-                                            p_dist, p_azimuth_loc, p_elevation_loc, p_gamma);
-#endif
-    }
-    else
-        qd_interpolate_pattern_GENERIC<dtype>((const dtype *)ant.e_theta.memptr(), (const dtype *)ant.e_phi.memptr(),
-                                               ant.e_theta.n_rows, ant.e_theta.n_cols,
-                                               ant.azimuth_grid.memptr(), ant.elevation_grid.memptr(),
-                                               azimuth.memptr(), elevation.memptr(), azimuth.n_rows, n_ang,
-                                               rotation.memptr(), orientation.n_cols, orientation.n_slices,
-                                               element_pos.memptr(), i_element.memptr(), n_out,
-                                               p_V, p_H,
-                                               p_dist, p_azimuth_loc, p_elevation_loc, p_gamma);
-}
 
 /*!SECTION
 Antennas, transducers and patterns
@@ -481,22 +386,6 @@ void quadriga_lib::interpolate_pattern(const std::vector<arrayant<dtype>> &array
         }
     }
 }
-
-template void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<float> &ant,
-                                               const arma::Mat<float> &azimuth, const arma::Mat<float> &elevation,
-                                               const arma::uvec &i_element, const arma::Cube<float> &orientation,
-                                               const arma::Mat<float> &element_pos,
-                                               arma::Mat<std::complex<float>> &V, arma::Mat<std::complex<float>> &H,
-                                               arma::Mat<float> *dist, arma::Mat<float> *azimuth_loc, arma::Mat<float> *elevation_loc,
-                                               arma::Mat<float> *gamma, int kernel);
-
-template void qd_interpolate_pattern_dispatch(const quadriga_lib::arrayant<double> &ant,
-                                               const arma::Mat<double> &azimuth, const arma::Mat<double> &elevation,
-                                               const arma::uvec &i_element, const arma::Cube<double> &orientation,
-                                               const arma::Mat<double> &element_pos,
-                                               arma::Mat<std::complex<double>> &V, arma::Mat<std::complex<double>> &H,
-                                               arma::Mat<double> *dist, arma::Mat<double> *azimuth_loc, arma::Mat<double> *elevation_loc,
-                                               arma::Mat<double> *gamma, int kernel);
 
 template void quadriga_lib::interpolate_pattern(const arrayant<float> &ant, const arma::Mat<float> &azimuth, const arma::Mat<float> &elevation,
                                                  arma::Mat<std::complex<float>> &V, arma::Mat<std::complex<float>> &H,

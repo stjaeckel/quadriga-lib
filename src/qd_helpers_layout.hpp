@@ -360,7 +360,7 @@ static inline void check_antenna_cells(const qd_csv::table &T, size_t r, const i
 
 // layout::eval_antennas, with the description of each node in the messages ('where_tx', 'where_rx': one text per
 // node, e.g. with file and line; nullptr = "Tx node '<name>', sector <s>"). Declared here, with its code in qd_layout.cpp:
-// it is the entry to the antenna evaluation there (about 600 lines), as qd_arrayant_check in qd_helpers_arrayant.hpp
+// it is the entry to the antenna evaluation there (about 600 lines of file-local code)
 void eval_antennas(quadriga_lib::layout &L, const arma::vec &center_freq, const std::vector<std::string> *where_tx,
                    const std::vector<std::string> *where_rx);
 

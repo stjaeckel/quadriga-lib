@@ -86,6 +86,28 @@ static inline int qd_interpolate_pattern_kernel(int use_kernel, unsigned long lo
     return kernel;
 }
 
+// Checks the shapes of the angles and of the optional inputs of the interpolation functions (empty
+// optional inputs pass); n_out and n_ang as in interpolate_pattern
+template <typename dtype>
+static inline void qd_check_interpolation_inputs(const arma::Mat<dtype> &azimuth, const arma::Mat<dtype> &elevation,
+                                                 const arma::Cube<dtype> &orientation, const arma::Mat<dtype> &element_pos,
+                                                 arma::uword n_out)
+{
+    const arma::uword n_ang = azimuth.n_cols;
+    if (n_ang > (arma::uword)INT_MAX)
+        throw std::invalid_argument("Input 'azimuth' cannot have more than INT_MAX columns.");
+    if (azimuth.n_rows != 1 && azimuth.n_rows != n_out)
+        throw std::invalid_argument("Input 'azimuth' must have 1 or n_out rows.");
+    if (elevation.n_rows != azimuth.n_rows || elevation.n_cols != n_ang)
+        throw std::invalid_argument("Input 'elevation' must have the same size as 'azimuth'.");
+    if (orientation.n_elem != 0 &&
+        (orientation.n_rows != 3 || (orientation.n_cols != 1 && orientation.n_cols != n_out) ||
+         (orientation.n_slices != 1 && orientation.n_slices != n_ang)))
+        throw std::invalid_argument("Input 'orientation' must have size [3, 1, 1], [3, n_out, 1], [3, 1, n_ang] or [3, n_out, n_ang].");
+    if (element_pos.n_elem != 0 && (element_pos.n_rows != 3 || element_pos.n_cols != n_out))
+        throw std::invalid_argument("Input 'element_pos' must have size [3, n_out].");
+}
+
 // Interpolates the pattern of 'ant' (interpolate_pattern without its argument handling), for library functions that
 // have validated the arrayant themselves (e.g. with is_valid) and own the outputs
 // - Preconditions, not checked: 'ant' is valid; no output aliases an input, a data member of 'ant' or another output

@@ -792,7 +792,7 @@ elseif(INSTALL_IS_LOCAL)
 else()
     set(QD_CONF_DIR "${CMAKE_INSTALL_PREFIX}/share/quadriga-lib/config")
 endif()
-set_source_files_properties(${CMAKE_SOURCE_DIR}/src/qd_scenpar.cpp PROPERTIES
+set_source_files_properties(${CMAKE_SOURCE_DIR}/src/qd_helpers_gbsm.cpp PROPERTIES
                             COMPILE_DEFINITIONS "QUADRIGA_LIB_CONF_DIR=\"${QD_CONF_DIR}\"")
 
 if(BUILD_STATIC_LIB AND NOT DEFINED SKBUILD_PLATLIB_DIR)

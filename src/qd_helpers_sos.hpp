@@ -58,7 +58,7 @@ static inline void qd_sos_split_freq(const arma::Mat<dtype> &spatial_freq, doubl
 
 // Fixed permutation p of the sinusoids for two devices of sos_val, sos_remove_bias and gbsm_draw: the second device uses
 // frequency p(n) in sinusoid n; one cycle through all sinusoids (no fixed point for n_coeff >= 2), a function of n_coeff
-// only (defined in sos_val.cpp)
+// only (defined in qd_helpers_sos.cpp)
 std::vector<arma::uword> qd_sos_permutation(arma::uword n_coeff);
 
 // Normalization of the reciprocal two-device value in double precision, as used by sos_remove_bias (sos_val computes c
@@ -78,7 +78,7 @@ static inline double qd_sos_pair_weight(const double *dfx, const double *dfy, co
     return (v > 1.0e-6) ? 1.0 / std::sqrt(v) : std::numeric_limits<double>::quiet_NaN();
 }
 
-// Type and number of sinusoids of a preset of sos_preset (defined in sos_preset.cpp)
+// Type and number of sinusoids of a preset of sos_preset (defined in qd_helpers_sos.cpp)
 // type: 0 = Exp, 1 = Gauss, 2 = Comb; returns false for a name that is not a preset
 bool qd_sos_preset_lookup(const std::string &name, int &type, arma::uword &n_coeff);
 
