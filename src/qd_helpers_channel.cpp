@@ -1223,6 +1223,8 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
     ds = std::isnan(ds) ? 100.0e-9 : ds;
     if (!std::isfinite(ds) || ds <= 0.0)
         throw std::invalid_argument("Input 'ds_kf' must hold a finite delay spread 'ds' > 0, or NaN.");
+    if (ds > 1.0e-4)
+        throw std::invalid_argument("Input 'ds_kf' must give 'ds' in s, at most 1e-4, e.g. 300e-9.");
     if (!std::isnan(kf_dB) && !los)
         throw std::invalid_argument("Input 'ds_kf' must not set 'kf_dB' for '" + model + "', which has no LOS path.");
 
@@ -1322,6 +1324,8 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
     // no delay spread to normalise. The fixed profiles keep their delays.
     if (!f)
     {
+        // Threshold Inf: the default leaves out rows 100 dB below the peak, which gives wrong spreads from K about 80 dB
+        // and 0 from 100 dB
         const double ds_model = quadriga_lib::calc_delay_spread<double>({t.delay}, {t.power}, inf)[0];
         if (ds_model > 0.0)
             t.delay *= ds / ds_model;
@@ -1335,6 +1339,7 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
             continue;
         arma::vec a = t.angles.col(k);
         const double mu = qd_ll_mean(a, t.power); // Model mean
+        // A.5 needs centred angles: the printed CDL-B AOA give s = 0.2100 instead of the 0.5417 of Table 7.7.5.1-1
         arma::vec d = a - mu;
         d -= 360.0 * arma::ceil((d - 180.0) / 360.0); // WrapTo180: (-180, 180]
 
@@ -1420,6 +1425,7 @@ std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib:
     const double d = arma::datum::pi / 180.0, pi = arma::datum::pi;
     const arma::uword n_row = t.power.n_elem, n_snap = times.n_elem > 0 ? times.n_elem : 1;
     assert(t.delay.n_elem == n_row && t.type.n_elem == n_row && t.angles.n_rows == n_row && t.width.n_elem == 4);
+    assert(t.row.n_elem == n_row);
     assert(arma::accu(t.type == 0) <= 1);
 
     // Virtual positions of the ends: from the origin with their velocities
@@ -1446,12 +1452,18 @@ std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib:
     path_angles.col(0) = t.angles.col(0) * d, path_angles.col(1) = t.angles.col(2) * d;
     path_angles.col(2) = t.angles.col(1) * d, path_angles.col(3) = t.angles.col(3) * d;
 
-    // One seed per realisation: the raw outputs of one generator in order, so that realisation i does not depend on
-    // n_drop
+    // Random numbers: one seed per realisation (the raw outputs of one generator in order, so that realisation i does
+    // not depend on n_drop); per realisation, one seed per row of the printed table, so that a cluster keeps its random
+    // numbers when the window or the K-factor removes other rows
     std::mt19937_64 rng0 = qd_rng(seed);
-    std::vector<arma::sword> seeds(n_drop);
-    for (auto &s : seeds)
-        s = (arma::sword)(rng0() & 0x7FFFFFFFFFFFFFFFULL);
+    const arma::uword n_seed = t.row.max() + 1;
+    std::vector<arma::sword> row_seed(n_drop * n_seed);
+    for (arma::uword r = 0; r < n_drop; ++r)
+    {
+        std::mt19937_64 rng = qd_rng((arma::sword)(rng0() & 0x7FFFFFFFFFFFFFFFULL));
+        for (arma::uword i = 0; i < n_seed; ++i)
+            row_seed[r * n_seed + i] = (arma::sword)(rng() & 0x7FFFFFFFFFFFFFFFULL);
+    }
 
     // Realisations in parallel from 4 on (measured: 0.5 ms each with 1 x 1 ports and CDL-A, 2.2 times faster with 4
     // than serial; 6.5 ms each with 32 x 2 ports and CDL-C); each has its own generator, so the result does not
@@ -1459,7 +1471,6 @@ std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib:
     std::vector<quadriga_lib::channel<double>> out(n_drop);
     qd_batch_loop(n_drop, n_drop >= 4, nullptr, [&](size_t r)
     {
-        std::mt19937_64 rng = qd_rng(seeds[r]);
         quadriga_lib::gbsm_rays R;
         R.method = "38.901", R.tx_pos.zeros(3, 1), R.rx_pos.zeros(3, 1), R.center_freq = {center_freq};
         R.delay.set_size(n_ray), R.power.set_size(n_ray, 1), R.aod.set_size(n_ray), R.eod.set_size(n_ray);
@@ -1479,6 +1490,7 @@ std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib:
             }
 
             // Random coupling (step 2): AOA keeps the order of the offsets, AOD, EOD and EOA are shuffled independently
+            std::mt19937_64 rng = qd_rng(row_seed[r * n_seed + t.row[i]]);
             int p_aod[20], p_eod[20], p_eoa[20];
             for (int m = 0; m < 20; ++m)
                 p_aod[m] = m, p_eod[m] = m, p_eoa[m] = m;

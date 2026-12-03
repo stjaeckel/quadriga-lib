@@ -92,10 +92,10 @@ chan, corr = quadriga_lib.channel.cdl( ..., return_corr=True )
 - **`n_drop`** — Number of independent realisations, >= 1; default: 1
 - **`seed`** — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system random device;
   default: -1
-- **`ds_kf`** — `[ds, kf_dB]` or `ds`: RMS delay spread in s, > 0, default 100 ns; K-factor in dB, the LOS power over
-  the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (CDL-D 8.98, CDL-E
-  9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -inf removes the LOS path (not with `normalize=False`), inf leaves only the
-  LOS path; nan or missing: default; default: None
+- **`ds_kf`** — `[ds, kf_dB]` or `ds`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns; K-factor in
+  dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model
+  value (CDL-D 8.98, CDL-E 9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -inf removes the LOS path (not with
+  `normalize=False`), inf leaves only the LOS path; nan or missing: default; default: None
 - **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; `None` = one snapshot;
   default: None
 - **`tx_velocity`**, **`rx_velocity`** — Cartesian velocity `[v_x, v_y, v_z]` of each end in m/s in the GCS (speed and
@@ -182,8 +182,9 @@ chan = qd.channel.tdl( "TDL-C", 32, 2, ds_kf=300e-9, time_grid=[1, 1e-3], max_do
     `keep_los`. A given EOA mean is the final mean, without the shift (read literally, the equation would also
     subtract α - 50 degrees from it)
   - Poles: TR 38.811 mirrors a ZOA beyond 180 degrees (360 degrees - ZOA); here the rays continue over the pole as for
-    TR 38.901, e.g. above a satellite elevation of about 73 degrees the cluster-2 arrivals of NTN-CDL-A pass the
-    zenith (ZOA < 0), which the TR 38.811 rule does not cover
+    TR 38.901, e.g. above a satellite elevation of about 73 degrees the cluster-2 arrivals of NTN-CDL-A pass the zenith
+    (ZOA < 0), which the TR 38.811 rule does not cover, and below a satellite elevation of about 44 degrees, cluster 4
+    of NTN-CDL-B passes the nadir, where the mirror rule of TR 38.811 gives another direction
   - DS, ASA, ZSA and K for a band, scenario and elevation come from TR 38.811 clause 6.7.2
   - A moving satellite gives its Doppler shift through `tx_velocity`, e.g. [v_sat · R / (R + h), 0, 0] for the value
     of TR 38.811 clause 6.9.2 (Notes of [channel.tdl](#channel.tdl))
@@ -688,11 +689,11 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
 - **`n_drop`** — Number of independent realisations, >= 1; default: 1
 - **`seed`** — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system random device;
   default: -1
-- **`ds_kf`** — `[ds, kf_dB]` or `ds`: RMS delay spread in s, > 0, default 100 ns; K-factor in dB, the LOS power over
-  the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (TDL-D 8.98, TDL-E
-  9.27, NTN-TDL-C 10.0, NTN-TDL-D 7.0 dB; the K-factors in the notes of the TR tables, e.g. 13.3 dB for TDL-D, describe
-  the first tap only); -inf removes the LOS path (not with `normalize=False`), inf leaves only the LOS path; nan or
-  missing: default; not for the fixed profiles; default: None
+- **`ds_kf`** — `[ds, kf_dB]` or `ds`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns; K-factor in
+  dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model
+  value (TDL-D 8.98, TDL-E 9.27, NTN-TDL-C 10.0, NTN-TDL-D 7.0 dB; the K-factors in the notes of the TR tables, e.g.
+  13.3 dB for TDL-D, describe the first tap only); -inf removes the LOS path (not with `normalize=False`), inf leaves
+  only the LOS path; nan or missing: default; not for the fixed profiles; default: None
 - **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; `None` = one snapshot;
   default: None
 - **`max_doppler`** — Maximum Doppler shift f_D = v f_c / c in Hz of a UT moving at v, >= 0: the fading paths have
@@ -700,11 +701,11 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
 - **`doppler_shift`** — Doppler shift f_s in Hz of all paths, the LOS included, e.g. of a satellite (Notes) or a
   frequency offset; a negative value lowers the frequency; default: 0
 - **`corr`** — Spatial correlation of the fading part (Notes), `(n_pair, n_pair)` for all paths or
-  `(n_pair, n_pair, n_path)` per path of the returned channel, `n_pair = n_rx · n_tx`, real or complex:
-  R(a, b) = E[h_a · conj(h_b)] of the port pairs a = `i_rx + n_rx · i_tx` (0-based, column-major:
-  `coeff[0][:, :, n].reshape(-1, order="F")`); finite, Hermitian and positive semidefinite, e.g. from
-  [channel.spatial_correlation](channel-data-and-processing.md#channel.spatial_correlation) or the output `corr` of [channel.cdl](#channel.cdl); the slice of the LOS path is not used and
-  may be zero; default: None (independent)
+  `(n_pair, n_pair, n_path)` per path of the returned channel, `n_pair = n_rx · n_tx`, n_tx = BS ports, as `bs_ports` of
+  [channel.spatial_correlation](channel-data-and-processing.md#channel.spatial_correlation), real or complex: R(a, b) = E[h_a · conj(h_b)] of the port pairs a =
+  `i_rx + n_rx · i_tx` (0-based, column-major: `coeff[0][:, :, n].reshape(-1, order="F")`); finite, Hermitian and
+  positive semidefinite, e.g. from [channel.spatial_correlation](channel-data-and-processing.md#channel.spatial_correlation) or the output `corr` of [channel.cdl](#channel.cdl); the slice of
+  the LOS path is not used and may be zero; default: None (independent)
 - **`los_matrix`** — LOS coefficients of the port pairs, `(n_rx, n_tx)`, real or complex, finite, models with a LOS
   path only; a magnitude other than 1 changes the K-factor of that pair; default: None (all ones, rank 1)
 - **`tx_beam_deg`** — Tx beam (spatial filter of eq. 7.7-3): full widths `[azimuth, elevation]` in degrees, > 0, one

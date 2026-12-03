@@ -58,7 +58,7 @@ namespace
             for (arma::uword k = 0; k < 4; ++k)
                 t.angles(i, k) = rows[i][3 + k];
         }
-        t.width = width, t.xpr_dB = xpr_dB;
+        t.width = width, t.xpr_dB = xpr_dB, t.row = arma::regspace<arma::uvec>(0, n - 1);
         return t;
     }
 
@@ -584,6 +584,31 @@ TEST_CASE("get_channels_cdl - Seeds and realisations")
             CHECK(arma::approx_equal(a[d].delay[s], b[d].delay[s], "absdiff", 1e-20));
         }
     CHECK(arma::abs(b[0].coeff[0] - b[1].coeff[0]).max() > 1e-3); // Realisations differ
+
+    // A cluster keeps its fading when the window removes other rows, leading or trailing: h / sqrt(P) is the same.
+    // Rows are matched by their row of the printed table; 4 realisations run in parallel
+    {
+        const auto full = quadriga_lib::get_channels_cdl(tx, rx, "CDL-B", cdl_fc, 4, 42, {}, {2e-3}, {}, cdl_rx_v);
+        for (const arma::vec w : {arma::vec{1e-9, 1e-6}, arma::vec{0.0, 150e-9}})
+        {
+            CAPTURE(w.t());
+            const auto win = quadriga_lib::get_channels_cdl(tx, rx, "CDL-B", cdl_fc, 4, 42, {}, {2e-3}, {}, cdl_rx_v, {}, {},
+                                                            {}, {}, {w[0], w[1]});
+            const arma::uvec row = qd_link_level_get_table("CDL-B", false, {}, {}, {}, {}, {}, {}, w, true, false, false).row;
+            REQUIRE(row.n_elem == win[0].coeff[0].n_slices);
+            REQUIRE(row.n_elem < full[0].coeff[0].n_slices);
+            for (arma::uword d = 0; d < 4; ++d)
+                for (arma::uword s = 0; s < 3; ++s)
+                    for (arma::uword i = 0; i < row.n_elem; ++i)
+                    {
+                        const arma::uword k = row[i];
+                        // With a moving end, the delays also depend on the ray angles
+                        CHECK(arma::approx_equal(win[d].delay[s].slice(i), full[d].delay[s].slice(k), "absdiff", 1e-18));
+                        CHECK(arma::approx_equal(win[d].coeff[s].slice(i) / std::sqrt(win[d].path_gain[s][i]),
+                                                 full[d].coeff[s].slice(k) / std::sqrt(full[d].path_gain[s][k]), "absdiff", 1e-12));
+                    }
+        }
+    }
 #ifdef _OPENMP
     // Realisations run in parallel from 4 on: one thread gives the same channels
     const int n_threads = omp_get_max_threads();

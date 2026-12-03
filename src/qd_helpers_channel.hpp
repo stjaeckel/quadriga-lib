@@ -589,10 +589,12 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
 
 // CDL channels of a table (TR 38.901 clause 7.7.1, steps 1 to 4), downlink, one per realisation; the caller sets the
 // names and the uplink; defined in qd_helpers_channel.cpp
-// - Fading rows (type 2): 20 rays of equal power with the offsets of Table 7.5-3 times the widths, random coupling
-//   (AOD, EOD and EOA shuffled independently, AOA fixed), four random phases in [-pi, pi) and the XPR; LOS rows
-//   (type 0, at most one): one ray with the polarisation matrix diag(1, -1) and no random phase
-// - Realisation i draws from qd_rng(s_i), with s_i the i-th raw output of qd_rng(seed), sign bit cleared
+// - Fading rows (type 2): 20 rays of equal power with the offsets of Table 7.5-3 times the widths (not ssf_rays, which
+//   always splits the two strongest clusters), random coupling (AOD, EOD and EOA shuffled independently, AOA fixed),
+//   four random phases in [-pi, pi) and the XPR; LOS rows (type 0, at most one): one ray with the polarisation matrix
+//   diag(1, -1) and no random phase
+// - Realisation i draws from qd_rng(s_i), with s_i the i-th raw output of qd_rng(seed), sign bit cleared: the outputs
+//   of qd_rng(s_i) in order seed the rows of the printed table (t.row), each fading row from its own generator
 // - times: snapshot times in [s], [n_snap], empty = one snapshot at 0; velocities in [m/s] and orientations in [rad],
 //   [3] or empty (0); the ends start at the origin and move with their velocities
 // - Output per realisation: coeff and delay [n_rx, n_tx, n_row] (rows in table order), path_gain = t.power and

@@ -266,7 +266,7 @@ TEST_CASE("qd_link_level_get_table - Table values")
     {
         const ref_model &m = ref_of(name);
         const arma::uword n = (arma::uword)m.delay.size();
-        const qd_link_level_table t = get(name, {1.0}, false); // ds = 1 s: delays = table delays / table delay spread
+        const qd_link_level_table t = get(name, {1e-6}, false); // ds = 1 us: delays in us = table delays / table delay spread
         const arma::vec p = ref_power(m);
         const arma::vec d(m.delay);
         const double ds_tab = rms_ds(d, p);
@@ -279,7 +279,7 @@ TEST_CASE("qd_link_level_get_table - Table values")
         for (arma::uword i = 0; i < n; ++i)
         {
             CHECK(t.type[i] == ((i == 0 && m.los) ? 0u : 2u));
-            CHECK(std::abs(t.delay[i] - m.delay[i] / ds_tab) <= 1e-12 * (1.0 + t.delay[i]));
+            CHECK(std::abs(1e6 * t.delay[i] - m.delay[i] / ds_tab) <= 1e-12 * (1.0 + 1e6 * t.delay[i]));
             CHECK(rel_eq(t.power[i], p[i], 1e-13));
             CHECK(std::abs(t.angles(i, 0) - m.aod[i]) <= 1e-12);
             CHECK(std::abs(t.angles(i, 1) - m.aoa[i]) <= 1e-12);
@@ -625,6 +625,12 @@ TEST_CASE("qd_link_level_get_table - Model names and ds_kf")
     REQUIRE_THROWS_WITH(get("CDL-A", {1e-7, 1.0, 2.0}), "Input 'ds_kf' must have at most 2 entries: {ds, kf_dB}.");
     for (double ds : {0.0, -1e-7, Inf, -Inf})
         REQUIRE_THROWS_WITH(get("TDL-D", {ds}), "Input 'ds_kf' must hold a finite delay spread 'ds' > 0, or NaN.");
+    for (double ds : {1.0001e-4, 300.0}) // A value in ns
+    {
+        REQUIRE_THROWS_WITH(get("CDL-A", {ds}), "Input 'ds_kf' must give 'ds' in s, at most 1e-4, e.g. 300e-9.");
+        REQUIRE_THROWS_WITH(get("TDL-A", {ds}), "Input 'ds_kf' must give 'ds' in s, at most 1e-4, e.g. 300e-9.");
+    }
+    CHECK_NOTHROW(get("CDL-A", {1e-4}));
     for (const auto &name : {"CDL-A", "CDL-B", "CDL-C", "TDL-A", "TDL-B", "TDL-C", "NTN-CDL-A", "NTN-CDL-B", "NTN-TDL-A", "NTN-TDL-B"})
         for (double kf : {0.0, Inf, -Inf})
             REQUIRE_THROWS_WITH(get(name, {NaN, kf}), "Input 'ds_kf' must not set 'kf_dB' for '" + std::string(name) +

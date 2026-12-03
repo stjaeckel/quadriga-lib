@@ -67,11 +67,11 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 - **`n_drop`** *(optional)* — Number of independent realisations, >= 1
 - **`seed`** *(optional)* — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system
   random device
-- **`ds_kf`** *(optional)* — `{ds, kf_dB}`: RMS delay spread in s, > 0, default 100 ns; K-factor in dB, the LOS power
-  over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (TDL-D 8.98,
-  TDL-E 9.27, NTN-TDL-C 10.0, NTN-TDL-D 7.0 dB; the K-factors in the notes of the TR tables, e.g. 13.3 dB for TDL-D,
-  describe the first tap only); -Inf removes the LOS path (not with `normalize` = false), Inf leaves only the LOS path;
-  NaN or missing: default; not for the fixed profiles
+- **`ds_kf`** *(optional)* — `{ds, kf_dB}`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns;
+  K-factor in dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default
+  the model value (TDL-D 8.98, TDL-E 9.27, NTN-TDL-C 10.0, NTN-TDL-D 7.0 dB; the K-factors in the notes of the TR
+  tables, e.g. 13.3 dB for TDL-D, describe the first tap only); -Inf removes the LOS path (not with `normalize` =
+  false), Inf leaves only the LOS path; NaN or missing: default; not for the fixed profiles
 - **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; omitted =
   one snapshot
 - **`max_doppler`** *(optional)* — Maximum Doppler shift f_D = v f_c / c in Hz of a UT moving at v, >= 0: the fading
@@ -79,9 +79,10 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 - **`doppler_shift`** *(optional)* — Doppler shift f_s in Hz of all paths, the LOS included, e.g. of a satellite (Notes)
   or a frequency offset; a negative value lowers the frequency
 - **`corr`** *(optional)* — Spatial correlation of the fading part (Notes), `[n_pair, n_pair, 1]` for all paths or
-  `[n_pair, n_pair, n_path]` per path of the returned channel, `n_pair = n_rx · n_tx`: R(a, b) = E[h_a · conj(h_b)] of the
-  port pairs a = `i_rx + n_rx · i_tx` (0-based); finite, Hermitian and positive semidefinite, e.g. from [[spatial_correlation]]
-  or the output `corr` of [[get_channels_cdl]]; the slice of the LOS path is not used and may be zero; omitted = independent
+  `[n_pair, n_pair, n_path]` per path of the returned channel, `n_pair = n_rx · n_tx`, n_tx = BS ports, as `bs_ports` of
+  [[spatial_correlation]]: R(a, b) = E[h_a · conj(h_b)] of the port pairs a = `i_rx + n_rx · i_tx` (0-based); finite,
+  Hermitian and positive semidefinite, e.g. from [[spatial_correlation]] or the output `corr` of [[get_channels_cdl]];
+  the slice of the LOS path is not used and may be zero; omitted = independent
 - **`los_matrix`** *(optional)* — LOS coefficients of the port pairs, `[n_rx, n_tx]`, finite, models with a LOS path only;
   a magnitude other than 1 changes the K-factor of that pair; omitted = all ones (rank 1)
 - **`tx_beam_deg`** *(optional)* — Tx beam (spatial filter of eq. 7.7-3): full widths `{azimuth, elevation}` in
@@ -270,8 +271,9 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tdl(const 
     // Coefficients per realisation and path (7.7.2): a fading path is a sum of n_sin waves per port pair with the
     // angles 2 pi (k + u) / N and random phases; the LOS path rotates with 0.7 f_D and the random phase of the
     // realisation; every coefficient is multiplied by exp(j 2 pi f_s t). With corr, the vector of the port pairs of a
-    // fading path is multiplied by L at each snapshot. In parallel from 1e4 wave samples or products by L (measured:
-    // about 27 ns per sample on one thread, 32 threads 10 to 20 times faster from about 3000 samples)
+    // fading path is multiplied by L at each snapshot. Not the sos_* generators: all their processes of one call share
+    // the frequencies and stay correlated over long records. In parallel from 1e4 wave samples or products by L
+    // (measured: about 27 ns per sample on one thread, 32 threads 10 to 20 times faster from about 3000 samples)
     const double w_s = 2.0 * pi * doppler_shift, w_los = 2.0 * pi * 0.7 * max_doppler;
     const double work = (double)n_drop * (double)n_path * (double)n_pair * (double)n_snap *
                         ((double)n_sin + (L_corr.empty() ? 0.0 : (double)n_pair));

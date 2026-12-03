@@ -471,8 +471,8 @@ TEST_CASE("get_channels_tdl - TDL rows equal the CDL rows of the same letter")
         if (pre == "NTN-" && l == 'E')
             continue;
         CAPTURE(pre, l);
-        const auto td = qd_link_level_get_table(pre + "TDL-" + l, true, {1.0}, {}, {}, {}, {}, {}, {}, true, false, false);
-        const auto cd = qd_link_level_get_table(pre + "CDL-" + l, false, {1.0}, {}, {}, {}, {}, {}, {}, true, false, false);
+        const auto td = qd_link_level_get_table(pre + "TDL-" + l, true, {1e-6}, {}, {}, {}, {}, {}, {}, true, false, false);
+        const auto cd = qd_link_level_get_table(pre + "CDL-" + l, false, {1e-6}, {}, {}, {}, {}, {}, {}, true, false, false);
         REQUIRE(td.power.n_elem == cd.power.n_elem);
         CHECK(arma::all(td.type == cd.type));
         CHECK(arma::approx_equal(td.power, cd.power, "absdiff", 0.0));

@@ -109,6 +109,8 @@ TEST_CASE("spatial_correlation - gamma with one polarisation at either end")
                              arma::mat{{1.0, 1.0}, {1.0, 1.0}}, "absdiff", 1e-14));
 }
 
+// Not usable as references: TS 38.101-4 v19.4.0 Table B.2.3.1.2-6 (the printed matrix is not symmetric) and
+// B.2.3.2.2-4 (likely sign error in the text of block B)
 TEST_CASE("spatial_correlation - Printed matrices of TS 38.101-4")
 {
     // 3GPP TS 38.101-4 V19.4.0, Table B.2.3.2.2-2 (high spatial correlation, 1D cross-polarised array at the gNB),

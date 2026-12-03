@@ -43,10 +43,10 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
 - **`n_drop`** — Number of independent realisations, >= 1; default: 1
 - **`seed`** — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system random device;
   default: -1
-- **`ds_kf`** — `[ds, kf_dB]`: RMS delay spread in s, > 0, default 100 ns; K-factor in dB, the LOS power over the sum of
-  all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (CDL-D 8.98, CDL-E 9.27,
-  NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -Inf removes the LOS path (not with `normalize` = false), Inf leaves only the LOS
-  path; NaN or missing: default; default: `[]`
+- **`ds_kf`** — `[ds, kf_dB]`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns; K-factor in dB, the
+  LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (CDL-D
+  8.98, CDL-E 9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -Inf removes the LOS path (not with `normalize` = false), Inf
+  leaves only the LOS path; NaN or missing: default; default: `[]`
 - **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; `[]` = one snapshot;
   default: `[]`
 - **`tx_velocity`**, **`rx_velocity`** — Cartesian velocity `[v_x, v_y, v_z]` of each end in m/s in the GCS (speed and
@@ -128,8 +128,9 @@ chan = quadriga_lib.get_channels_tdl( 'TDL-C', 32, 2, 3.5e9, 1, 1, 300e-9, [1, 1
     `keep_los`. A given EOA mean is the final mean, without the shift (read literally, the equation would also
     subtract α - 50 degrees from it)
   - Poles: TR 38.811 mirrors a ZOA beyond 180 degrees (360 degrees - ZOA); here the rays continue over the pole as for
-    TR 38.901, e.g. above a satellite elevation of about 73 degrees the cluster-2 arrivals of NTN-CDL-A pass the
-    zenith (ZOA < 0), which the TR 38.811 rule does not cover
+    TR 38.901, e.g. above a satellite elevation of about 73 degrees the cluster-2 arrivals of NTN-CDL-A pass the zenith
+    (ZOA < 0), which the TR 38.811 rule does not cover, and below a satellite elevation of about 44 degrees, cluster 4
+    of NTN-CDL-B passes the nadir, where the mirror rule of TR 38.811 gives another direction
   - DS, ASA, ZSA and K for a band, scenario and elevation come from TR 38.811 clause 6.7.2
   - A moving satellite gives its Doppler shift through `tx_velocity`, e.g. [v_sat · R / (R + h), 0, 0] for the value
     of TR 38.811 clause 6.9.2 (Notes of [[get_channels_tdl]])
