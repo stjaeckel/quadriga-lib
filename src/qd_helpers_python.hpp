@@ -641,6 +641,8 @@ static inline arma::Cube<dtype> qd_python_numpy2arma_Cube(py::array_t<dtype> &&i
 // of dtype, else std::invalid_argument naming the input.
 // - Integer sources (Python integers, int and uint arrays, also beyond 2^53) are compared and converted exactly; float
 //   sources are exact integers in double. Python integers beyond the 64-bit range are out of range.
+// - Lists, tuples and object arrays: every entry must be a whole real number (int, float, NumPy integer or float
+//   scalar, Decimal, Fraction). Bool, complex, string, datetime64 and timedelta64 values are rejected, also as arrays.
 // - 'alloc(n)' gives the memory for n values (Fortran order) of dtype; the shape of the input is returned
 template <typename dtype>
 static inline std::string qd_python_integer_range(const std::string &var_name)
@@ -685,22 +687,68 @@ template <typename dtype, typename Alloc>
 static inline std::array<size_t, 9> qd_python_integers_convert(const py::handle &obj, Alloc alloc, const std::string &var_name)
 {
     constexpr int F = py::array::f_style | py::array::forcecast;
-    const py::array arr = py::array::ensure(obj); // Python integers: int64, uint64 above 2^63, else the object dtype
-    const char kind = arr ? arr.dtype().kind() : 'f';
-    if (kind == 'i' || kind == 'b' || kind == 'u' || kind == 'O')
+    const auto range_error = [&]() { return std::invalid_argument(qd_python_integer_range<dtype>(var_name)); };
+
+    // Lists and tuples become object arrays, so that NumPy cannot turn [1, True] into int64 before the entries are checked
+    py::array arr;
+    if (py::isinstance<py::list>(obj) || py::isinstance<py::tuple>(obj))
     {
-        if (kind != 'u')
-            if (auto s = py::array_t<long long, F>::ensure(arr))
-                return qd_python_integers_write<dtype, long long>(s, alloc, var_name);
-        if (kind != 'i' && kind != 'b')
-            if (auto u = py::array_t<unsigned long long, F>::ensure(arr))
-                return qd_python_integers_write<dtype, unsigned long long>(u, alloc, var_name);
-        throw std::invalid_argument(qd_python_integer_range<dtype>(var_name)); // an integer beyond 64 bits
+        try
+        {
+            arr = py::module_::import("numpy").attr("asarray")(obj, py::arg("dtype") = "O");
+        }
+        catch (const py::error_already_set &)
+        {
+            throw range_error();
+        }
     }
-    auto src = py::array_t<double, F>::ensure(obj);
-    if (!src)
-        throw std::invalid_argument(qd_python_integer_range<dtype>(var_name)); // e.g. a string or a ragged list
-    return qd_python_integers_write<dtype, double>(src, alloc, var_name);
+    else
+        arr = py::array::ensure(obj); // Python integers: int64, uint64 above 2^63, else the object dtype
+    const char kind = arr ? arr.dtype().kind() : 'V';
+
+    // Object entries must be whole real numbers (numbers.Real or Decimal, not bool or timedelta64); the cast below
+    // would cut off fractions. Python integers are read exactly, also beyond 2^53.
+    if (kind == 'O')
+    {
+        const py::object real = py::module_::import("numbers").attr("Real");
+        const py::object decimal = py::module_::import("decimal").attr("Decimal");
+        const py::object timedelta = py::module_::import("numpy").attr("timedelta64");
+        py::list ints; // the values as Python integers, so that the casts below are exact or fail (np.int64(-1) would wrap)
+        for (const py::handle v : arr.attr("ravel")())
+        {
+            if (PyLong_Check(v.ptr()) && !PyBool_Check(v.ptr()))
+            {
+                ints.append(v);
+                continue;
+            }
+            py::object i;
+            bool ok = !PyBool_Check(v.ptr()) && !py::isinstance(v, timedelta) &&
+                      (py::isinstance(v, real) || py::isinstance(v, decimal));
+            try
+            {
+                ok = ok && v.equal(i = py::int_(py::reinterpret_borrow<py::object>(v))); // NaN and inf raise
+            }
+            catch (const py::error_already_set &)
+            {
+                ok = false;
+            }
+            if (!ok)
+                throw range_error();
+            ints.append(i);
+        }
+        arr = py::module_::import("numpy").attr("array")(ints, py::arg("dtype") = "O").attr("reshape")(arr.attr("shape"));
+    }
+
+    if (kind == 'i' || kind == 'O')
+        if (auto s = py::array_t<long long, F>::ensure(arr))
+            return qd_python_integers_write<dtype, long long>(s, alloc, var_name);
+    if (kind == 'u' || kind == 'O')
+        if (auto u = py::array_t<unsigned long long, F>::ensure(arr))
+            return qd_python_integers_write<dtype, unsigned long long>(u, alloc, var_name);
+    if (kind == 'f')
+        if (auto d = py::array_t<double, F>::ensure(arr))
+            return qd_python_integers_write<dtype, double>(d, alloc, var_name);
+    throw range_error(); // an integer beyond 64 bits; bool, complex, string, date or time values; a ragged list
 }
 
 // py::handle overloads: None gives an empty object; only an ndarray of dtype (the caller's own array) can be aliased

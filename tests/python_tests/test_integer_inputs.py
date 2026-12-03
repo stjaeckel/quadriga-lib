@@ -8,7 +8,10 @@
 
 import sys
 import os
+import tempfile
 import unittest
+from decimal import Decimal
+from fractions import Fraction
 import numpy as np
 import numpy.testing as npt
 
@@ -42,7 +45,8 @@ class test_case(unittest.TestCase):
         for source in (big, tuple(big), np.array(big, dtype=np.int64), np.array(big, dtype=np.uint64)):
             _, mtl = quadriga_lib.RTtools.subdivide_triangles(1, np.tile(self.tri, (4, 1)), source)
             npt.assert_array_equal(mtl, big)
-        for bad, value in (([2**64], "18446744073709551615"), ([-1], "from 0"), ([2**63, 2**64 + 1], "18446744073709551615")):
+        for bad, value in (([2**64], "18446744073709551615"), ([-1], "from 0"), ([2**63, 2**64 + 1], "18446744073709551615"),
+                           ([np.int64(-1), 2**63], "from 0")):
             with self.assertRaises(ValueError) as ctx:
                 quadriga_lib.RTtools.subdivide_triangles(1, self.tri, bad)
             self.assertIn("mtl_ind", str(ctx.exception))
@@ -59,6 +63,46 @@ class test_case(unittest.TestCase):
             quadriga_lib.RTtools.triangle_mesh_aabb(mesh, np.array([0, 2**32]))  # above the uint32 range
         self.assertIn("sub_mesh_ind", str(ctx.exception))
 
+    def test_rejected_kinds(self):
+        # Bool, complex, string, date and time values and fractional entries of lists and object arrays raise ValueError
+        for bad in (np.array([1.9], dtype=object), [Decimal("1.9")], [Fraction(3, 2)], np.array([True, False]), [True],
+                    [1, True], [[1, 2], [True, 0]], np.array([1 + 0j]), np.array(["1"]), ["1"],
+                    np.array([1], dtype="m8[s]"), np.array(["1970-01-02"], dtype="M8[D]"), [np.timedelta64(1, "ns")],
+                    (1, True), [np.complex128(1)], [np.datetime64(1, "D")], [Decimal(2**60) + Decimal("0.5")],
+                    [np.zeros((2, 2)), np.zeros((2, 3))]):
+            with self.subTest(i_source=bad):
+                with self.assertRaises(ValueError) as ctx:
+                    quadriga_lib.arrayant.copy_element(self.ant, bad, [0])
+                self.assertIn("Input 'i_source' must contain integers", str(ctx.exception))
+
+        # Matrix input; each value would be a valid (1, 3) or (2, 3) face list if it were read as integers
+        vert = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
+        with tempfile.TemporaryDirectory() as folder:
+            fn = os.path.join(folder, "t.obj")
+            for bad in (np.array([[0, 1, 1.9]], dtype=object), [[0, 1, Decimal("1.9")]], [[0, 1, Fraction(3, 2)]],
+                        np.array([[True, False, True]]), [[0, 1, True]], [[0, 1, 2], [True, 0, 1]],
+                        np.array([[0, 1, 2 + 0j]]), np.array([["0", "1", "2"]]), [["0", "1", "2"]],
+                        np.array([[0, 1, 2]], dtype="m8[s]"),
+                        np.array([["1970-01-01", "1970-01-02", "1970-01-03"]], dtype="M8[D]")):
+                with self.subTest(face_ind=bad):
+                    with self.assertRaises(ValueError) as ctx:
+                        quadriga_lib.RTtools.obj_file_write(fn, vert_list=vert, face_ind=bad)
+                    self.assertIn("Input 'face_ind' must contain integers", str(ctx.exception))
+            for good in (np.array([[0, 1, 2.0], [2, 1, 0]], dtype=object), [[0, 1, Decimal(2)], [2, 1, 0]]):
+                _, face_ind_out = quadriga_lib.RTtools.obj_file_write(fn, vert_list=vert, face_ind=good)
+                npt.assert_array_equal(face_ind_out, [[0, 1, 2], [2, 1, 0]])
+
+    def test_whole_real_entries(self):
+        # Lists and object arrays of whole real numbers are read with their value
+        ref = quadriga_lib.arrayant.copy_element(self.ant, np.array([1, 2], dtype=np.uint64), [0, 1])["e_theta"]
+        for i_source in (np.array([1.0, 2.0], dtype=object), [Decimal(1), Decimal(2)], [Fraction(2, 2), Fraction(4, 2)],
+                         [np.float32(1), np.float16(2)], [np.int8(1), np.uint16(2)], (1, 2.0)):
+            with self.subTest(i_source=i_source):
+                out = quadriga_lib.arrayant.copy_element(self.ant, i_source, [0, 1])["e_theta"]
+                npt.assert_array_equal(out, ref)
+        for source in ([2**60 + 1], np.array([2**60 + 1], dtype=object), [Decimal(2**60 + 1)]):
+            _, mtl = quadriga_lib.RTtools.subdivide_triangles(1, self.tri, source)
+            npt.assert_array_equal(mtl, np.array([2**60 + 1], dtype=np.uint64))
 
 if __name__ == "__main__":
     unittest.main()
