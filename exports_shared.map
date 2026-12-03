@@ -1,0 +1,40 @@
+# Exports of libquadriga.so (linked with -Wl,--version-script on Linux): the public API, which is the namespace
+# quadriga_lib, and the internal functions that the Python module, the Octave MEX files and test_bin call when they
+# link the shared library. Everything else (kernels, pugixml, lodepng, Armadillo and std instances) stays private.
+# A new internal function used by a wrapper, a test or a fuzz target is added below with its demangled name and user.
+# Names that exist only in some configurations (AVX2, CUDA, Armadillo version) are globs: a glob that matches nothing
+# is no error, while lld rejects an exact name that is not defined.
+{
+    global:
+        # Namespace quadriga_lib: functions and templates, const member functions, typeinfo, its name and vtables
+        _ZN12quadriga_lib*;
+        _ZNK12quadriga_lib*;
+        _ZT[ISV]N12quadriga_lib*;
+
+        # Wrappers (Python, Octave) and tests
+        _Z17qd_conf_file_path*;                 # qd_conf_file_path(std::string const&, std::string (*)()): Python, Octave, test_conf_file_read
+        _Z19qd_conf_shipped_dir*;               # qd_conf_shipped_dir(std::string const&, std::vector<std::string> const&): Python, Octave
+        _Z21qd_qrt_file_read_impl*;             # qd_qrt_file_read_impl<double>(...): Python, Octave, test_qrt_malformed
+
+        # Tests only
+        _Z14qd_RPI_GENERIC*;                    # qd_RPI_GENERIC<float, double>(...): test_ray_point_intersect_internal
+        _Z14qd_RTI_GENERIC*;                    # qd_RTI_GENERIC<float, double>(...): test_ray_triangle_intersect_internal
+        _Z11qd_RPI_AVX2*;                       # qd_RPI_AVX2(...), AVX2 builds: test_ray_point_intersect_internal
+        _Z11qd_RTI_AVX2*;                       # qd_RTI_AVX2<float>(...), AVX2 builds: test_ray_triangle_intersect_internal
+        _Z11qd_RPI_CUDA*;                       # qd_RPI_CUDA(...), CUDA builds: test_ray_point_intersect_internal
+        _Z11qd_RTI_CUDA*;                       # qd_RTI_CUDA<float>(...), CUDA builds: test_ray_triangle_intersect_internal
+        _Z15qd_RPI_assemble*;                   # qd_RPI_assemble(...): test_ray_point_intersect_internal
+        _Z18runtime_AVX2_Check*;                # runtime_AVX2_Check(), AVX2 builds: test_runtime_avx2_check
+        _Z23qd_link_level_get_table*;           # qd_link_level_get_table(...): test_link_level_table, test_get_channels_cdl, test_get_channels_tdl
+        _Z17qd_link_level_cdl*;                 # qd_link_level_cdl(...): test_get_channels_cdl
+        _Z17qd_arrayant_check*;                 # qd_arrayant_check<double>(quadriga_lib::arrayant<double> const&): test_arrayant_is_valid_internal
+        _Z30qd_arrayant_vec_is_valid_quick*;    # qd_arrayant_vec_is_valid_quick<double>(std::vector<...> const&): test_arrayant_is_valid_internal
+        _ZN7lodepng6decode*;                    # lodepng::decode(...): test_write_png
+
+        # User programs: the random number generator of Armadillo 10.4 to 12.6.1 (src/quadriga_lib.cpp), defined only
+        # with these Armadillo versions; arma::mt19937_64_instance with its thread_local init and wrapper functions
+        _ZN4arma19mt19937_64_instanceE*;
+        _ZTHN4arma19mt19937_64_instanceE*;
+        _ZTWN4arma19mt19937_64_instanceE*;
+    local: *;
+};

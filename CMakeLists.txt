@@ -464,6 +464,10 @@ if (BUILD_SHARED_LIB)
     if (NOT ARMADILLO_FOUND)
         add_dependencies(quadriga_shared armadillo_lib)
     endif()
+    if(UNIX AND NOT APPLE) # Export only the public API and the internal functions that wrappers and tests use
+        target_link_options(quadriga_shared PRIVATE -Wl,--version-script,${CMAKE_SOURCE_DIR}/exports_shared.map)
+        set_target_properties(quadriga_shared PROPERTIES LINK_DEPENDS ${CMAKE_SOURCE_DIR}/exports_shared.map)
+    endif()
 endif()
 
 # Ninja starts the jobs with the longest chain of remaining steps first. An extra step after a target with long
@@ -524,6 +528,10 @@ if (BUILD_PYTHON)
         target_link_libraries(quadriga_py PRIVATE shlwapi.lib)
     else()
         set_target_properties(quadriga_py PROPERTIES INSTALL_RPATH "$ORIGIN" BUILD_RPATH "$ORIGIN")
+    endif()
+    if(UNIX AND NOT APPLE) # Export only the entry point
+        target_link_options(quadriga_py PRIVATE -Wl,--version-script,${CMAKE_SOURCE_DIR}/exports_python.map)
+        set_target_properties(quadriga_py PROPERTIES LINK_DEPENDS ${CMAKE_SOURCE_DIR}/exports_python.map)
     endif()
     qd_start_early(quadriga_py)
     message(STATUS "Building Python module: quadriga_lib${PYTHON_EXTENSION_SUFFIX}")
@@ -624,6 +632,9 @@ if(BUILD_OCTAVE)
         set(QD_MEX_EXTRA_LIBS ${CUDA_MEX_LINK_LIBS})       # static: pull CUDA in explicitly
         set(QD_MEX_EXTRA_LDFLAGS "")
     endif()
+    if(UNIX AND NOT APPLE) # Export only the entry point and the markers Octave reads
+        list(APPEND QD_MEX_EXTRA_LDFLAGS -Wl,--version-script,${CMAKE_SOURCE_DIR}/exports_octave.map)
+    endif()
 
     set(MEX_OCTAVE_TARGETS "")
     foreach(mex_src ${API_MEX_FILES})
@@ -638,7 +649,7 @@ if(BUILD_OCTAVE)
                     ${MKOCTFILE_EXECUTABLE} --mex -R2018a -o ${octave_output} "${octave_objects}"
                     -L$<TARGET_FILE_DIR:${QUADRIGA_LINK_TARGET}> -lquadriga
                     ${QD_MEX_EXTRA_LIBS} ${QD_MEX_EXTRA_LDFLAGS} -s
-            DEPENDS mexo ${octave_objects} ${QUADRIGA_LINK_TARGET}
+            DEPENDS mexo ${octave_objects} ${QUADRIGA_LINK_TARGET} ${CMAKE_SOURCE_DIR}/exports_octave.map
             COMMENT "Linking Octave MEX file ${mex_basename}.mex"
             VERBATIM COMMAND_EXPAND_LISTS
         )

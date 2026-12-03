@@ -1,0 +1,11 @@
+# Exports of the Octave MEX files (linked with -Wl,--version-script on Linux): the entry point and the two markers that
+# Octave reads from the stub mkoctfile adds (__mx_has_interleaved_complex__: the file uses interleaved complex data;
+# __octave_mex_soversion__ is a glob, since Octave 8.4 does not define it and lld rejects an undefined exact name).
+# Internal code and the bundled libraries stay private, so that MEX files loaded into one session do not share them.
+{
+    global:
+        mexFunction;
+        __octave_mex_soversion__*;
+        __mx_has_interleaved_complex__;
+    local: *;
+};

@@ -1,0 +1,7 @@
+# Exports of the Python module (linked with -Wl,--version-script on Linux): only the entry point. Internal code and
+# the bundled libraries stay private, so that other code in the process cannot replace or share them.
+{
+    global:
+        PyInit_quadriga_lib;
+    local: *;
+};
