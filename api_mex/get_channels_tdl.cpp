@@ -12,7 +12,7 @@ SECTION!*/
 
 /*!MD
 # GET_CHANNELS_TDL
-Generate the channels of a TDL model of TR 38.901 or a 3GPP test profile
+Generate the channels of a TDL model of TR 38.901 or TR 38.811, or a 3GPP test profile
 
 - The tapped delay line (TDL) models of 3GPP TR 38.901 clause 7.7.2 for link-level simulations: fixed taps with
   delays and powers, without antenna arrays. Each tap is one path with its own fading for every pair of Tx and Rx
@@ -21,7 +21,8 @@ Generate the channels of a TDL model of TR 38.901 or a 3GPP test profile
   (spatial filter of 7.7.4), delay window, power normalisation; rows without power are removed. Then the fading of
   each path, port pair and realisation is a sum of waves with the classical Doppler spectrum, optionally correlated
   between the port pairs (7.7.5.2)
-- Also the fixed test profiles of TS 38.101-4 and TS 36.101 (e.g. TDLA30, EPA), with delays and powers as printed
+- Also the NTN-TDL models of TR 38.811 clause 6.9.2 for satellite links, and the fixed test profiles of TS 38.101-4,
+  TS 36.101 and TS 38.101-5 (e.g. TDLA30, EPA, NTN-TDLA100) with their delays and powers as printed
 
 ## Usage:
 ```
@@ -31,9 +32,10 @@ chan = quadriga_lib.get_channels_tdl( model, n_tx, n_rx, center_freq, n_drop, se
 ```
 
 ## Inputs:
-- **`model`** — `'TDL-A'` to `'TDL-E'` (D and E have a LOS path), or a fixed profile (Notes): `'TDLA30'`, `'TDLB100'`,
-  `'TDLC300'`, `'TDLC60'`, `'TDLD30'`, `'TDLA10'`, `'TDLD10'` of TS 38.101-4 (TDLD30 and TDLD10 have a LOS path),
-  `'EPA'`, `'EVA'`, `'ETU'` of TS 36.101
+- **`model`** — `'TDL-A'` to `'TDL-E'` of TR 38.901 (D and E have a LOS path), `'NTN-TDL-A'` to `'NTN-TDL-D'` of
+  TR 38.811 (C and D have a LOS path), or a fixed profile (Notes): `'TDLA30'`, `'TDLB100'`, `'TDLC300'`, `'TDLC60'`,
+  `'TDLD30'`, `'TDLA10'`, `'TDLD10'` of TS 38.101-4 (TDLD30 and TDLD10 have a LOS path), `'EPA'`, `'EVA'`, `'ETU'` of
+  TS 36.101, `'NTN-TDLA100'`, `'NTN-TDLC5'` of TS 38.101-5 (NTN-TDLC5 has a LOS path)
 - **`n_tx`**, **`n_rx`** — Number of Tx (BS) and Rx (UT) ports, >= 1; default: 1
 - **`center_freq`** — Carrier frequency in Hz, > 0, only stored in the channels; the TR models are meant for 0.5 to
   100 GHz (not checked) with a bandwidth of up to 2 GHz; default: 3.5e9
@@ -41,15 +43,16 @@ chan = quadriga_lib.get_channels_tdl( model, n_tx, n_rx, center_freq, n_drop, se
 - **`seed`** — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system random device;
   default: -1
 - **`ds_kf`** — `[ds, kf_dB]`: RMS delay spread in s, > 0, default 100 ns; K-factor in dB, the LOS power over the sum of
-  all fading powers (eq. 7.7.6-2), TDL-D and TDL-E only, default the model value (8.98 and 9.27 dB; the 13.3 and 22 dB
-  of the TR tables describe the first tap only); -Inf removes the LOS path (not with `normalize` = false), Inf leaves
-  only the LOS path; NaN or missing: default; not for the fixed profiles; default: `[]`
+  all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (TDL-D 8.98, TDL-E 9.27,
+  NTN-TDL-C 10.0, NTN-TDL-D 7.0 dB; the K-factors in the notes of the TR tables, e.g. 13.3 dB for TDL-D, describe the
+  first tap only); -Inf removes the LOS path (not with `normalize` = false), Inf leaves only the LOS path; NaN or
+  missing: default; not for the fixed profiles; default: `[]`
 - **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; `[]` = one snapshot;
   default: `[]`
 - **`max_doppler`** — Maximum Doppler shift f_D = v f_c / c in Hz of a UT moving at v, >= 0: the fading paths have
   the classical spectrum within ±f_D, the LOS path the shift 0.7 f_D; 0 = static fading; default: 0
-- **`doppler_shift`** — Doppler shift f_s in Hz of all paths, the LOS included, e.g. of a satellite or a frequency
-  offset; a negative value lowers the frequency; default: 0
+- **`doppler_shift`** — Doppler shift f_s in Hz of all paths, the LOS included, e.g. of a satellite (Notes) or a
+  frequency offset; a negative value lowers the frequency; default: 0
 - **`corr`** — Spatial correlation of the fading part (Notes), `[n_pair, n_pair]` for all paths or
   `[n_pair, n_pair, n_path]` per path of the returned channel, `n_pair = n_rx · n_tx`, real or complex:
   R(a, b) = E[h_a · conj(h_b)] of the port pairs a = `i_rx + n_rx · (i_tx - 1)` (1-based); finite, Hermitian and
@@ -87,6 +90,8 @@ chan = quadriga_lib.get_channels_tdl( 'TDL-B', 2, 2, 3.5e9, 10, 1, 300e-9, [0.1,
 chan = quadriga_lib.get_channels_tdl( 'TDL-D', 1, 2, 3.5e9, 1, 1, [100e-9, 12], [], 0, 0, [], [], [60, 30] );
 % TDLD30 of TS 38.101-4 with its 2 x 2 LOS matrix, f_D = 75 Hz over 100 ms
 chan = quadriga_lib.get_channels_tdl( 'TDLD30', 2, 2, 28e9, 1, 1, [], [0.1, 1e-3], 75, 0, [], [1, 1j; 1, -1j] );
+% NTN-TDL-A at 2 GHz: a LEO satellite at 600 km seen at 50 degrees (Notes) and a UT at 3 km/h (f_D = 5.56 Hz)
+chan = quadriga_lib.get_channels_tdl( 'NTN-TDL-A', 1, 2, 2e9, 1, 1, 50e-9, [1e-3, 1e-5], 5.56, 29.6e3 );
 ```
 
 ## Notes:
@@ -102,15 +107,24 @@ chan = quadriga_lib.get_channels_tdl( 'TDLD30', 2, 2, 28e9, 1, 1, [], [0.1, 1e-3
 - **K-factor and beams**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last TDL-D delay is 416 µs.
   Beams act after the K-factor and keep the delays, so K and the delay spread can change. With a low K, the strongest
   row and so the default beam direction can be a fading one (TDL-D below about -4.4 dB, TDL-E below about -6.5 dB)
-- **Fixed profiles**: the tables of TS 38.101-4 Annex B.2.1 and TS 36.101 Tables B.2.1-2 to B.2.1-4, with the delays
-  and powers as printed (`normalize` scales the powers to sum 1); `ds_kf` and the beams are errors, all other inputs
-  work. A test case such as TDLA30-10 or EVA70 adds the maximum Doppler shift in Hz: `max_doppler` = 10 or 70. TS 38.101-4 derived
-  its profiles from TDL-A to TDL-D with delays rounded to 5 ns (2 ns for TDLA10 and TDLD10), merged taps and powers
-  rounded to 0.1 dB, so TDLA30 has 12 taps, where `'TDL-A'` with `ds_kf` = 30 ns has 23 at other delays. The first
-  tap of TDLD30 and TDLD10 (Ricean, one of 10 taps in the TS) is a LOS path and a fading path at delay 0; the TS give
-  no LOS Doppler shift, so the 0.7 f_D of TR 38.901 is used. TS 38.101-4 takes the LOS matrix from its static channel,
-  [1 j; 1 −j] for 2 x 2 ports (Example); for more ports, reorder the TS matrix to the port order of `corr`
-  (polarisation fastest, see [[spatial_correlation]])
+- **NTN** (TR 38.811 clause 6.9.2): the NTN-TDL tables hold a satellite elevation of 50 degrees; `ds_kf` for a band,
+  scenario and elevation comes from TR 38.811 clause 6.7.2. The beams act on the NTN-CDL rows at this elevation; all
+  their departures are equal, so a Tx beam keeps all rows or none. The motion of the satellite shifts all paths by
+  `doppler_shift` = (v_sat / c) · (R / (R + h)) · cos α · f_c, with the satellite speed v_sat, the speed of light c, the
+  earth radius R, the altitude h, the satellite elevation α and the carrier frequency f_c; the formula gives the
+  magnitude, positive for an approaching and negative for a receding satellite, e.g. 29.6 kHz for a LEO satellite at
+  h = 600 km (v_sat = 7.5622 km/s, R = 6371 km) at 50 degrees and 2 GHz (Example)
+- **Fixed profiles**: the tables of TS 38.101-4 Annex B.2.1, TS 36.101 Tables B.2.1-2 to B.2.1-4 and TS 38.101-5 Annex
+  B.2.1, with the delays and powers as printed (`normalize` scales the powers to sum 1); `ds_kf` and the beams are
+  errors, all other inputs work. A test case such as TDLA30-10, EVA70 or NTN-TDLA100-200 adds the maximum Doppler shift
+  in Hz: `max_doppler` = 10, 70 or 200. TS 38.101-4 derived its profiles from TDL-A to TDL-D with delays rounded to 5 ns
+  (2 ns for TDLA10 and TDLD10), merged taps and powers rounded to 0.1 dB, so TDLA30 has 12 taps, where `'TDL-A'` with
+  `ds_kf` = 30 ns has 23 at other delays. TS 38.101-5 derived NTN-TDLA100 and NTN-TDLC5 from NTN-TDL-A and NTN-TDL-C in
+  the same way, with delays rounded to 5 ns; NTN-TDLC5 corresponds to NTN-TDL-C with K = 8.05 dB, not its default 10 dB.
+  The first tap of TDLD30, TDLD10 and NTN-TDLC5 (Ricean in the TS) is a LOS path and a fading path at delay 0; the TS
+  give no LOS Doppler shift, so the 0.7 f_D of TR 38.901 is used. TS 38.101-4 and TS 38.101-5 take the LOS matrix from
+  their static channel, in TS 38.101-4 [1 j; 1 −j] for 2 x 2 ports (Example); for more ports, reorder the TS matrix to
+  the port order of `corr` (polarisation fastest, see [[spatial_correlation]])
 - **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift)
 
 ## See also:

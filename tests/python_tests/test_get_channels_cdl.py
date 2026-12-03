@@ -30,7 +30,8 @@ class test_case(unittest.TestCase):
 
     def test_basic(self):
         # Default call: one realisation, one snapshot, 4 BS ports, 2 UT ports, one path per table row
-        for model, n_path in (("CDL-A", 23), ("CDL-B", 23), ("CDL-C", 24), ("CDL-D", 14), ("CDL-E", 15)):
+        for model, n_path in (("CDL-A", 23), ("CDL-B", 23), ("CDL-C", 24), ("CDL-D", 14), ("CDL-E", 15), ("NTN-CDL-A", 3),
+                              ("NTN-CDL-B", 4), ("NTN-CDL-C", 3), ("NTN-CDL-D", 4)):
             chan = quadriga_lib.channel.cdl(self.bs, self.ut, model, seed=1)
             self.assertEqual(len(chan), 1)
             c = chan[0]
@@ -44,6 +45,28 @@ class test_case(unittest.TestCase):
             self.assertEqual(c["path_angles"][0].shape, (n_path, 4))
             npt.assert_allclose(c["center_freq"], 3.5e9)
             npt.assert_array_equal(c["tx_pos"], np.zeros((3, 1)))
+
+    def test_ntn_elevation(self):
+        # NTN-CDL-C at a satellite elevation of 70 deg: all EOD -70 deg, all EOA 20 deg higher than in the table (50 deg)
+        a0 = quadriga_lib.channel.cdl(self.iso, self.iso, "NTN-CDL-C", seed=1)[0]["path_angles"][0]
+        a = quadriga_lib.channel.cdl(self.iso, self.iso, "NTN-CDL-C", seed=1, mean_deg=[np.nan, np.nan, -70])[0]["path_angles"][0]
+        npt.assert_allclose(a[:, 1], np.full(3, np.deg2rad(-70)), atol=1e-14)
+        npt.assert_allclose(a[:, 3], a0[:, 3] + np.deg2rad(20), atol=1e-14)
+        npt.assert_allclose(a[0, 3], np.deg2rad(70), atol=1e-14)
+        # 30 deg: the EOA 20 deg lower; with keep_los and a ZSA request, the LOS arrives at 30 deg; a given EOA mean
+        # is the final mean, without the shift
+        b = quadriga_lib.channel.cdl(self.iso, self.iso, "NTN-CDL-C", seed=1, mean_deg=[np.nan, np.nan, -30])[0]["path_angles"][0]
+        npt.assert_allclose(b[:, 3], a0[:, 3] - np.deg2rad(20), atol=1e-14)
+        k = quadriga_lib.channel.cdl(self.iso, self.iso, "NTN-CDL-C", seed=1, spread_deg=[np.nan, np.nan, np.nan, 2],
+                                     mean_deg=[np.nan, np.nan, -30], keep_los=True)[0]["path_angles"][0]
+        npt.assert_allclose(k[0, 3], np.deg2rad(30), atol=1e-12)
+        m1 = quadriga_lib.channel.cdl(self.iso, self.iso, "NTN-CDL-C", seed=1, mean_deg=[np.nan, np.nan, -70, 35])[0]
+        m2 = quadriga_lib.channel.cdl(self.iso, self.iso, "NTN-CDL-C", seed=1, mean_deg=[np.nan, np.nan, np.nan, 35])[0]
+        npt.assert_allclose(m1["path_angles"][0][:, 3], m2["path_angles"][0][:, 3], atol=1e-14)
+        with self.assertRaises(ValueError) as e:
+            quadriga_lib.channel.cdl(self.iso, self.iso, "NTN-CDL-C", mean_deg=[np.nan, np.nan, 10])
+        self.assertEqual(str(e.exception), "Input 'mean_deg' must hold an EOD in [-90, 0) deg for 'NTN-CDL-C': minus the "
+                                           "satellite elevation, which must be in (0, 90] deg.")
 
     def test_realisations_and_time(self):
         # 3 realisations over 2 ms (3 snapshots); the UT moves along x; seeds repeat and do not depend on n_drop
@@ -134,7 +157,8 @@ class test_case(unittest.TestCase):
 
     def test_errors(self):
         cases = [
-            (dict(model="TDL-A"), "Input 'model' must be one of 'CDL-A', 'CDL-B', 'CDL-C', 'CDL-D', 'CDL-E'."),
+            (dict(model="TDL-A"), "Input 'model' must be one of 'CDL-A', 'CDL-B', 'CDL-C', 'CDL-D', 'CDL-E', 'NTN-CDL-A', "
+                                   "'NTN-CDL-B', 'NTN-CDL-C', 'NTN-CDL-D'."),
             (dict(model="CDL-A", center_freq=0.0), "Input 'center_freq' must be finite and > 0."),
             (dict(model="CDL-A", n_drop=0), "Input 'n_drop' must be at least 1."),
             (dict(model="CDL-A", seed=-2), "Input 'seed' must be >= 0, or -1 for the system random device."),

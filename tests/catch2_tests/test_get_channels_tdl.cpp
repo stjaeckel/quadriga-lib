@@ -2,11 +2,11 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// TDL channels of TR 38.901 clause 7.7.2: get_channels_tdl. Pinned down: the fading statistics over realisations
+// TDL channels of TR 38.901 clause 7.7.2 and TR 38.811 clause 6.9.2: get_channels_tdl. Pinned down: the fading statistics over realisations
 // (mean power per path, kurtosis 2 - 1/N of a sum of N waves, autocorrelation J0, independence between paths, port
 // pairs and realisations, static fading), the LOS path (power, 0.7 f_D rotation, los_matrix, random phase), the
-// K-factor, the profile (delays, powers, names, beams), the fixed profiles of TS 38.101-4 and TS 36.101 (with the LOS
-// matrix of TS 38.101-4), doppler_shift, seeds, threads, the uplink, the use with
+// K-factor, the profile (delays, powers, names, beams), the fixed profiles of TS 38.101-4, TS 36.101 and TS 38.101-5 (with the
+// LOS matrix of TS 38.101-4), doppler_shift, seeds, threads, the uplink, the use with
 // freq_response and HDF5, and the input checks. The spatial correlation 'corr': its Hermitian root (qd_hermitian_root,
 // checked with explicit loops), its stability for singular matrices with repeated eigenvalues, and the sample covariance
 // of the channel against R(a, b) = E[h_a conj(h_b)], also per path and for the uplink.
@@ -413,11 +413,11 @@ TEST_CASE("get_channels_tdl - K-factor over all fading paths")
 
 TEST_CASE("get_channels_tdl - Delays, powers and names from the profile")
 {
-    const char letters[5] = {'A', 'B', 'C', 'D', 'E'};
-    const arma::uword n_path[5] = {23, 23, 24, 14, 15};
-    for (int m = 0; m < 5; ++m)
+    const char *models[9] = {"TDL-A", "TDL-B", "TDL-C", "TDL-D", "TDL-E", "NTN-TDL-A", "NTN-TDL-B", "NTN-TDL-C", "NTN-TDL-D"};
+    const arma::uword n_path[9] = {23, 23, 24, 14, 15, 3, 4, 3, 4};
+    for (int m = 0; m < 9; ++m)
     {
-        const std::string model = std::string("TDL-") + letters[m];
+        const std::string model = models[m];
         CAPTURE(model);
         const qd_link_level_table t = qd_link_level_get_table(model, true, {300e-9}, {}, {}, {}, {}, {}, {}, true, false, false);
         tdl_args a;
@@ -463,20 +463,25 @@ TEST_CASE("get_channels_tdl - Delays, powers and names from the profile")
 TEST_CASE("get_channels_tdl - TDL rows equal the CDL rows of the same letter")
 {
     // Same powers, angles and types; delays the same except the last one of E (20.6519 in TDL-E, 20.6419 in CDL-E).
-    // The delays are normalised to the RMS delay spread of each table, so all E delays differ by one common factor
-    for (char l : {'A', 'B', 'C', 'D', 'E'})
+    // The delays are normalised to the RMS delay spread of each table, so all E delays differ by one common factor. The
+    // NTN TDL models of TR 38.811 have the rows of the NTN CDL model of the same letter, the LOS in C and D
+    for (const std::string pre : {"", "NTN-"})
+        for (char l : {'A', 'B', 'C', 'D', 'E'})
     {
-        CAPTURE(l);
-        const auto td = qd_link_level_get_table(std::string("TDL-") + l, true, {1.0}, {}, {}, {}, {}, {}, {}, true, false, false);
-        const auto cd = qd_link_level_get_table(std::string("CDL-") + l, false, {1.0}, {}, {}, {}, {}, {}, {}, true, false, false);
+        if (pre == "NTN-" && l == 'E')
+            continue;
+        CAPTURE(pre, l);
+        const auto td = qd_link_level_get_table(pre + "TDL-" + l, true, {1.0}, {}, {}, {}, {}, {}, {}, true, false, false);
+        const auto cd = qd_link_level_get_table(pre + "CDL-" + l, false, {1.0}, {}, {}, {}, {}, {}, {}, true, false, false);
         REQUIRE(td.power.n_elem == cd.power.n_elem);
         CHECK(arma::all(td.type == cd.type));
         CHECK(arma::approx_equal(td.power, cd.power, "absdiff", 0.0));
         CHECK(arma::approx_equal(td.angles, cd.angles, "absdiff", 0.0));
-        CHECK(td.los_model == (l == 'D' || l == 'E'));
+        CHECK(arma::approx_equal(td.width, cd.width, "absdiff", 0.0));
+        CHECK(td.los_model == (pre.empty() ? (l == 'D' || l == 'E') : (l == 'C' || l == 'D')));
         CHECK(cd.los_model == td.los_model);
         const arma::uword n = td.delay.n_elem;
-        if (l != 'E')
+        if (l != 'E' || !pre.empty())
             CHECK(arma::approx_equal(td.delay, cd.delay, "reldiff", 1e-14));
         else
         {
@@ -893,12 +898,13 @@ TEST_CASE("get_channels_tdl - Use with freq_response and HDF5")
         CHECK((o->n_elem == 0 || (o->n_rows == 3 && o->n_cols == 1 && arma::all(arma::vectorise(*o) == 0.0))));
 }
 
-TEST_CASE("get_channels_tdl - Fixed profiles of TS 38.101-4 and TS 36.101")
+TEST_CASE("get_channels_tdl - Fixed profiles of TS 38.101-4, TS 36.101 and TS 38.101-5")
 {
     // Names, numbers of paths (LOS rows included), delays and powers from the table, as printed and not scaled
-    const char *names[10] = {"TDLA30", "TDLB100", "TDLC300", "TDLC60", "TDLD30", "TDLA10", "TDLD10", "EPA", "EVA", "ETU"};
-    const arma::uword n_path[10] = {12, 12, 12, 12, 11, 16, 11, 7, 9, 9};
-    for (int m = 0; m < 10; ++m)
+    const char *names[12] = {"TDLA30", "TDLB100", "TDLC300", "TDLC60", "TDLD30", "TDLA10", "TDLD10", "EPA", "EVA", "ETU",
+                             "NTN-TDLA100", "NTN-TDLC5"};
+    const arma::uword n_path[12] = {12, 12, 12, 12, 11, 16, 11, 7, 9, 9, 3, 3};
+    for (int m = 0; m < 12; ++m)
     {
         const std::string model = names[m];
         CAPTURE(model);
@@ -1009,8 +1015,9 @@ TEST_CASE("get_channels_tdl - input validation")
 
     SECTION("model")
     {
-        const std::string msg = "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E', 'TDLA30', 'TDLB100', 'TDLC300', 'TDLC60', 'TDLD30', 'TDLA10', 'TDLD10', 'EPA', 'EVA', 'ETU'.";
+        const std::string msg = "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E', 'NTN-TDL-A', 'NTN-TDL-B', 'NTN-TDL-C', 'NTN-TDL-D', 'TDLA30', 'TDLB100', 'TDLC300', 'TDLC60', 'TDLD30', 'TDLA10', 'TDLD10', 'EPA', 'EVA', 'ETU', 'NTN-TDLA100', 'NTN-TDLC5'.";
         REQUIRE_THROWS_WITH(call("CDL-A"), Equals(msg));
+        REQUIRE_THROWS_WITH(call("NTN-CDL-A"), Equals(msg));
         REQUIRE_THROWS_WITH(call("tdl-a"), Equals(msg));
     }
     SECTION("ports, center_freq, n_drop, seed")
@@ -1119,6 +1126,9 @@ TEST_CASE("get_channels_tdl - input validation")
                             Equals("Input 'beam_dir_deg' must be empty for 'TDLC60', which has no angles."));
         REQUIRE_THROWS_WITH(call("TDLA30", 3, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, tdl_los23),
                             Equals("Input 'los_matrix' must be empty for 'TDLA30', which has no LOS path."));
+        REQUIRE_THROWS_WITH(call("NTN-TDLA100", 3, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, tdl_los23),
+                            Equals("Input 'los_matrix' must be empty for 'NTN-TDLA100', which has no LOS path."));
+        CHECK_NOTHROW(call("NTN-TDLC5", 3, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, tdl_los23));
         REQUIRE_THROWS_WITH(call("EPA", 3, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, tdl_los23),
                             Equals("Input 'los_matrix' must be empty for 'EPA', which has no LOS path."));
     }

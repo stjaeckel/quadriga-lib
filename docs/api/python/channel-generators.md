@@ -4,14 +4,14 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/python_api.html#sec-cha
 
 | Function | Summary |
 | --- | --- |
-| [channel.cdl](#channel.cdl) | Generate the channels of a CDL model of TR 38.901 with real antenna arrays |
+| [channel.cdl](#channel.cdl) | Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna arrays |
 | [channel.ieee_indoor](#channel.ieee_indoor) | Generate indoor MIMO channels of the IEEE TGn, TGac, TGah and TGax models |
 | [channel.irs](#channel.irs) | Calculate MIMO channel coefficients and delays for paths over an intelligent reflecting surface |
 | [channel.multifreq](#channel.multifreq) | Calculate MIMO channel coefficients and delays for spherical wave propagation at several frequencies |
 | [channel.planar](#channel.planar) | Calculate MIMO channel coefficients and delays for planar wave propagation |
 | [channel.spatial_correlation](#channel.spatial_correlation) | MIMO correlation matrix of TS 36.101 and TS 38.101-4 for the TDL models |
 | [channel.spherical](#channel.spherical) | Calculate MIMO channel coefficients and delays for spherical wave propagation |
-| [channel.tdl](#channel.tdl) | Generate the channels of a TDL model of TR 38.901 or a 3GPP test profile |
+| [channel.tdl](#channel.tdl) | Generate the channels of a TDL model of TR 38.901 or TR 38.811, or a 3GPP test profile |
 | [channel.tr38901](#channel.tr38901) | Generate the channels of a TR 38.901 scenario in one call |
 
 The functions of this section compute the channel coefficients of a link from its propagation paths and the antenna
@@ -30,10 +30,11 @@ given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after thei
 - [channel.irs](#channel.irs): paths over an intelligent reflecting surface (IRS), from two path sets that meet at the IRS array
 - [channel.ieee_indoor](#channel.ieee_indoor): complete channels of the IEEE TGn, TGac, TGah and TGax indoor models
 - [channel.tr38901](#channel.tr38901): complete channels of a 3GPP TR 38.901 scenario (UMa, UMi, RMa, SMa, InH, InF) in one call
-- [channel.cdl](#channel.cdl): channels of the CDL models of 3GPP TR 38.901 for link-level simulations, with real antenna arrays
-- [channel.tdl](#channel.tdl): channels of the TDL models of 3GPP TR 38.901 and the test profiles of TS 38.101-4 and
-  TS 36.101 for link-level simulations, with fading per port pair, optionally correlated with a matrix from
-  [channel.spatial_correlation](#channel.spatial_correlation)
+- [channel.cdl](#channel.cdl): channels of the CDL models of 3GPP TR 38.901 and the NTN models of TR 38.811 for link-level
+  simulations, with real antenna arrays
+- [channel.tdl](#channel.tdl): channels of the TDL models of 3GPP TR 38.901 and the NTN models of TR 38.811, and the test profiles
+  of TS 38.101-4, TS 36.101 and TS 38.101-5 for link-level simulations, with fading per port pair, optionally correlated
+  with a matrix from [channel.spatial_correlation](#channel.spatial_correlation)
 
 The paths come from a ray tracer (e.g. [qrt_file_read](channel-data-and-processing.md#qrt_file_read)), from the geometry-based stochastic model, or from the user.
 For complete channels of a network layout, see [get_channels_layout](network-layouts-and-mobility.md#get_channels_layout).
@@ -56,13 +57,15 @@ dicts ([generate_antenna](antennas-transducers-and-patterns.md#generate_antenna)
 ---
 <a id="channel.cdl"></a>
 ## channel.cdl
-Generate the channels of a CDL model of TR 38.901 with real antenna arrays
+Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna arrays
 
 Also in: [C++](../cpp/channel-generators.md#get_channels_cdl) · [MATLAB](../mex/channel-generators.md#get_channels_cdl)
 
 - The clustered delay line (CDL) models of 3GPP TR 38.901 clause 7.7.1 for link-level simulations: fixed clusters with
   delays, powers and angles, seen by the given Tx and Rx arrays. Each row of the model table is one path; the LOS path
   is the first one of CDL-D and CDL-E
+- Also the NTN-CDL models of TR 38.811 clause 6.9.1 for satellite links, at the satellite elevation of the tables
+  (50 degrees) or another one set by `mean_deg` (Notes); the LOS path is the first one of NTN-CDL-C and NTN-CDL-D
 - The table is scaled first: K-factor (eq. 7.7.6-1), delays to the RMS delay spread (7.7.3, LOS included), angle
   translation and scaling (7.7.5.1), delay window, power normalisation; rows without power are removed. Then each
   cluster gets 20 rays with a random coupling of their angles and random polarisation phases, drawn anew for each of
@@ -79,16 +82,17 @@ chan = quadriga_lib.channel.cdl( tx_array, rx_array, model, center_freq, *, n_dr
 - **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), arrayant dict, keys in
   [generate_antenna](antennas-transducers-and-patterns.md#generate_antenna), `n_tx` ports
 - **`rx_array`** — Rx antenna array, the UT (the arrival side), arrayant dict, `n_rx` ports
-- **`model`** — `"CDL-A"` to `"CDL-E"`; D and E have a LOS path
+- **`model`** — `"CDL-A"` to `"CDL-E"` of TR 38.901 (D and E have a LOS path), `"NTN-CDL-A"` to `"NTN-CDL-D"` of
+  TR 38.811 (C and D have a LOS path)
 - **`center_freq`** — Carrier frequency in Hz, > 0; the TR models are meant for 0.5 to 100 GHz (not checked) with a
   bandwidth of up to 2 GHz; default: 3.5e9
 - **`n_drop`** — Number of independent realisations, >= 1; default: 1
 - **`seed`** — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system random device;
   default: -1
 - **`ds_kf`** — `[ds, kf_dB]` or `ds`: RMS delay spread in s, > 0, default 100 ns; K-factor in dB, the LOS power over
-  the sum of all fading powers (eq. 7.7.6-2), CDL-D and CDL-E only, default the model value (8.98 and 9.27 dB); -inf
-  removes the LOS path (not with `normalize=False`), inf leaves only the LOS path; nan or missing: default; default:
-  None
+  the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (CDL-D 8.98, CDL-E
+  9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -inf removes the LOS path (not with `normalize=False`), inf leaves only the
+  LOS path; nan or missing: default; default: None
 - **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; `None` = one snapshot;
   default: None
 - **`tx_velocity`**, **`rx_velocity`** — Velocity of each end in m/s, 3 values; the Doppler shift of a ray is positive
@@ -98,15 +102,16 @@ chan = quadriga_lib.channel.cdl( tx_array, rx_array, model, center_freq, *, n_dr
 - **`spread_deg`** — Cluster angular spreads `[ASD, ASA, ESD, ESA]` in degrees, >= 0 (Annex A.5): the angles are
   scaled around their mean to reach them; a spread the model cannot reach raises; nan or missing: not scaled;
   default: None
-- **`mean_deg`** — Cluster mean angles `[AOD, AOA, EOD, EOA]` in degrees (eq. 7.7-5); a mean without a spread shifts
-  the angles; nan or missing: the model mean; default: None
+- **`mean_deg`** — Cluster mean angles `[AOD, AOA, EOD, EOA]` in degrees (eq. 7.7-5); a mean without a spread shifts the
+  angles; nan or missing: the model mean; NTN models: the EOD entry is minus the satellite elevation (Notes); default:
+  None
 - **`window`** — Delay window `[start, end]` in s, 0 <= start <= end: rows with a scaled delay outside lose their power,
   both limits included (our reading of the brick-wall window of 7.7.1); default: None (none)
 - **`uplink`** — Return the uplink (Notes); all inputs still describe the downlink; default: `False`
 - **`normalize`** — `True`: the path powers sum to 1, LOS included; `False`: the table powers after the K-factor, also
   after the window; default: `True`
-- **`keep_los`** — Keep the LOS direction while scaling the angles (eq. 7.7-6); CDL-D and CDL-E, not with
-  `mean_deg`; default: `False`
+- **`keep_los`** — Keep the LOS direction while scaling the angles (eq. 7.7-6); models with a LOS path, not with
+  `mean_deg` (NTN models: except its EOD entry); default: `False`
 - **`scale_rays`** — Scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the angles;
   `False`: the widths of the table, as in eq. 7.7-5; default: `False`
 - **`stack`** — Snapshot layout of the channels as in [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel); default: `False`
@@ -128,6 +133,7 @@ chan = quadriga_lib.channel.cdl( tx_array, rx_array, model, center_freq, *, n_dr
 
 ### Example:
 ```python
+import numpy as np
 import quadriga_lib as qd
 bs = qd.arrayant.generate_antenna( "3gpp", 10.0, center_freq=3.5e9, panel=[4, 4], pol=[3, 1] )
 ut = qd.arrayant.generate_antenna( "xpol" )
@@ -137,6 +143,8 @@ chan = qd.channel.cdl( bs, ut, "CDL-C", 3.5e9, n_drop=100, seed=1, ds_kf=300e-9,
 # CDL-D with K = 12 dB and an ASD of 5 degrees, LOS direction kept
 chan = qd.channel.cdl( bs, ut, "CDL-D", 3.5e9, ds_kf=[100e-9, 12], spread_deg=[5], keep_los=True )
 angles = chan[0]["path_angles"][0]                     # (n_path, 4), [AOD, EOD, AOA, EOA] in rad
+# NTN-CDL-C seen at a satellite elevation of 70 degrees instead of the 50 degrees of the table
+chan = qd.channel.cdl( bs, ut, "NTN-CDL-C", 3.5e9, ds_kf=50e-9, mean_deg=[np.nan, np.nan, -70] )
 ```
 
 ### Notes:
@@ -149,6 +157,16 @@ angles = chan[0]["path_angles"][0]                     # (n_path, 4), [AOD, EOD,
 - **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift), with the ends
   swapped in all members. Keep the BS as `tx_array` and set `uplink`; swapping the arrays instead also swaps the angles
   of the model, which is not the reciprocal channel
+- **NTN** (TR 38.811 clause 6.9.1): the NTN-CDL tables hold a satellite elevation α of 50 degrees: all departures at
+  AOD 0 and EOD -50 degrees, without a departure spread, so an ASD or ESD in `spread_deg` other than 0 throws. The EOD
+  entry of `mean_deg` is -α, with 0 < α <= 90 degrees: all departure elevations become -α (eq. 6.9-1), and all arrival
+  elevations, the LOS included, move by α - 50 degrees after the other steps (eq. 6.9-2). For example, at 70 degrees all
+  EOD are -70 degrees and the arrivals 20 degrees higher; without a ZSA request, or with `keep_los`, the LOS arrives at
+  70 degrees. A given EOA mean is the final mean, without the shift (eq. 6.9-2 read literally would subtract
+  α - 50 degrees from it too). TR 38.811 mirrors a ZOA beyond 180 degrees (360 degrees - ZOA); here the rays continue
+  over the pole as for TR 38.901, e.g. the arrivals of NTN-CDL-A cluster 2 from 73 degrees. DS, ASA, ZSA and K for a
+  band, scenario and elevation come from TR 38.811 clause 6.7.2; a moving satellite gives its Doppler shift through
+  `tx_velocity`, e.g. [v_sat · R / (R + h), 0, 0] for the value of TR 38.811 clause 6.9.2 (Notes of [channel.tdl](#channel.tdl))
 
 ### See also:
 - [hdf5_read_channel](channel-data-and-processing.md#hdf5_read_channel) (the keys of the channels)
@@ -257,8 +275,8 @@ chan = quadriga_lib.channel.ieee_indoor( ap_array, sta_array, channel_type, cent
 ### See also:
 - [channel.planar](#channel.planar) (computes the coefficients)
 - [hdf5_write_channel](channel-data-and-processing.md#hdf5_write_channel) (store the channels)
-- [channel.cdl](#channel.cdl) (the CDL link-level models of 3GPP TR 38.901)
-- [channel.tdl](#channel.tdl) (the TDL link-level models of 3GPP TR 38.901 and the TS test profiles)
+- [channel.cdl](#channel.cdl) (the CDL link-level models of 3GPP TR 38.901 and TR 38.811)
+- [channel.tdl](#channel.tdl) (the TDL link-level models of 3GPP TR 38.901 and TR 38.811 and the TS test profiles)
 - [IEEE 802.11-03/940r4 - TGn Channel Models](https://mentor.ieee.org/802.11/dcn/03/11-03-0940-04-000n-tgn-channel-models.doc)
 - [IEEE 802.11-09/0308r12 - TGac Channel Model Addendum](https://mentor.ieee.org/802.11/dcn/09/11-09-0308-12-00ac-tgac-channel-model-addendum-document.doc)
 - [IEEE 802.11-11/0968r4 - TGah Channel Model](https://mentor.ieee.org/802.11/dcn/11/11-11-0968-04-00ah-channel-model-text.docx)
@@ -678,7 +696,7 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
 ---
 <a id="channel.tdl"></a>
 ## channel.tdl
-Generate the channels of a TDL model of TR 38.901 or a 3GPP test profile
+Generate the channels of a TDL model of TR 38.901 or TR 38.811, or a 3GPP test profile
 
 Also in: [C++](../cpp/channel-generators.md#get_channels_tdl) · [MATLAB](../mex/channel-generators.md#get_channels_tdl)
 
@@ -689,7 +707,8 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_tdl) · [MATLAB](../mex
   (spatial filter of 7.7.4), delay window, power normalisation; rows without power are removed. Then the fading of
   each path, port pair and realisation is a sum of waves with the classical Doppler spectrum, optionally correlated
   between the port pairs (7.7.5.2)
-- Also the fixed test profiles of TS 38.101-4 and TS 36.101 (e.g. TDLA30, EPA), with delays and powers as printed
+- Also the NTN-TDL models of TR 38.811 clause 6.9.2 for satellite links, and the fixed test profiles of TS 38.101-4,
+  TS 36.101 and TS 38.101-5 (e.g. TDLA30, EPA, NTN-TDLA100) with their delays and powers as printed
 
 ### Usage:
 ```python
@@ -698,9 +717,10 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
 ```
 
 ### Inputs:
-- **`model`** — `"TDL-A"` to `"TDL-E"` (D and E have a LOS path), or a fixed profile (Notes): `"TDLA30"`, `"TDLB100"`,
-  `"TDLC300"`, `"TDLC60"`, `"TDLD30"`, `"TDLA10"`, `"TDLD10"` of TS 38.101-4 (TDLD30 and TDLD10 have a LOS path),
-  `"EPA"`, `"EVA"`, `"ETU"` of TS 36.101
+- **`model`** — `"TDL-A"` to `"TDL-E"` of TR 38.901 (D and E have a LOS path), `"NTN-TDL-A"` to `"NTN-TDL-D"` of
+  TR 38.811 (C and D have a LOS path), or a fixed profile (Notes): `"TDLA30"`, `"TDLB100"`, `"TDLC300"`, `"TDLC60"`,
+  `"TDLD30"`, `"TDLA10"`, `"TDLD10"` of TS 38.101-4 (TDLD30 and TDLD10 have a LOS path), `"EPA"`, `"EVA"`, `"ETU"` of
+  TS 36.101, `"NTN-TDLA100"`, `"NTN-TDLC5"` of TS 38.101-5 (NTN-TDLC5 has a LOS path)
 - **`n_tx`**, **`n_rx`** — Number of Tx (BS) and Rx (UT) ports, >= 1; default: 1
 - **`center_freq`** — Carrier frequency in Hz, > 0, only stored in the channels; the TR models are meant for 0.5 to
   100 GHz (not checked) with a bandwidth of up to 2 GHz; default: 3.5e9
@@ -708,15 +728,16 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
 - **`seed`** — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system random device;
   default: -1
 - **`ds_kf`** — `[ds, kf_dB]` or `ds`: RMS delay spread in s, > 0, default 100 ns; K-factor in dB, the LOS power over
-  the sum of all fading powers (eq. 7.7.6-2), TDL-D and TDL-E only, default the model value (8.98 and 9.27 dB; the
-  13.3 and 22 dB of the TR tables describe the first tap only); -inf removes the LOS path (not with
-  `normalize=False`), inf leaves only the LOS path; nan or missing: default; not for the fixed profiles; default: None
+  the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (TDL-D 8.98, TDL-E
+  9.27, NTN-TDL-C 10.0, NTN-TDL-D 7.0 dB; the K-factors in the notes of the TR tables, e.g. 13.3 dB for TDL-D, describe
+  the first tap only); -inf removes the LOS path (not with `normalize=False`), inf leaves only the LOS path; nan or
+  missing: default; not for the fixed profiles; default: None
 - **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; `None` = one snapshot;
   default: None
 - **`max_doppler`** — Maximum Doppler shift f_D = v f_c / c in Hz of a UT moving at v, >= 0: the fading paths have
   the classical spectrum within ±f_D, the LOS path the shift 0.7 f_D; 0 = static fading; default: 0
-- **`doppler_shift`** — Doppler shift f_s in Hz of all paths, the LOS included, e.g. of a satellite or a frequency
-  offset; a negative value lowers the frequency; default: 0
+- **`doppler_shift`** — Doppler shift f_s in Hz of all paths, the LOS included, e.g. of a satellite (Notes) or a
+  frequency offset; a negative value lowers the frequency; default: 0
 - **`corr`** — Spatial correlation of the fading part (Notes), `(n_pair, n_pair)` for all paths or
   `(n_pair, n_pair, n_path)` per path of the returned channel, `n_pair = n_rx · n_tx`, real or complex:
   R(a, b) = E[h_a · conj(h_b)] of the port pairs a = `i_rx + n_rx · i_tx` (0-based); finite, Hermitian and positive
@@ -759,6 +780,9 @@ chan = qd.channel.tdl( "TDL-D", 1, 2, ds_kf=[100e-9, 12], tx_beam_deg=[60, 30] )
 # TDLD30 of TS 38.101-4 with its 2 x 2 LOS matrix, f_D = 75 Hz over 100 ms
 chan = qd.channel.tdl( "TDLD30", 2, 2, center_freq=28e9, time_grid=[0.1, 1e-3], max_doppler=75,
                        los_matrix=np.array([[1, 1j], [1, -1j]]) )
+# NTN-TDL-A at 2 GHz: a LEO satellite at 600 km seen at 50 degrees (Notes) and a UT at 3 km/h (f_D = 5.56 Hz)
+chan = qd.channel.tdl( "NTN-TDL-A", 1, 2, center_freq=2e9, ds_kf=50e-9, time_grid=[1e-3, 1e-5], max_doppler=5.56,
+                       doppler_shift=29.6e3 )
 ```
 
 ### Notes:
@@ -774,15 +798,24 @@ chan = qd.channel.tdl( "TDLD30", 2, 2, center_freq=28e9, time_grid=[0.1, 1e-3], 
 - **K-factor and beams**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last TDL-D delay is 416 µs.
   Beams act after the K-factor and keep the delays, so K and the delay spread can change. With a low K, the strongest
   row and so the default beam direction can be a fading one (TDL-D below about -4.4 dB, TDL-E below about -6.5 dB)
-- **Fixed profiles**: the tables of TS 38.101-4 Annex B.2.1 and TS 36.101 Tables B.2.1-2 to B.2.1-4, with the delays
-  and powers as printed (`normalize` scales the powers to sum 1); `ds_kf` and the beams are errors, all other inputs
-  work. A test case such as TDLA30-10 or EVA70 adds the maximum Doppler shift in Hz: `max_doppler=10` or `70`. TS 38.101-4 derived
-  its profiles from TDL-A to TDL-D with delays rounded to 5 ns (2 ns for TDLA10 and TDLD10), merged taps and powers
-  rounded to 0.1 dB, so TDLA30 has 12 taps, where `"TDL-A"` with `ds_kf=30e-9` has 23 at other delays. The first
-  tap of TDLD30 and TDLD10 (Ricean, one of 10 taps in the TS) is a LOS path and a fading path at delay 0; the TS give
-  no LOS Doppler shift, so the 0.7 f_D of TR 38.901 is used. TS 38.101-4 takes the LOS matrix from its static channel,
-  [1 j; 1 −j] for 2 x 2 ports (Example); for more ports, reorder the TS matrix to the port order of `corr`
-  (polarisation fastest, see [channel.spatial_correlation](#channel.spatial_correlation))
+- **NTN** (TR 38.811 clause 6.9.2): the NTN-TDL tables hold a satellite elevation of 50 degrees; `ds_kf` for a band,
+  scenario and elevation comes from TR 38.811 clause 6.7.2. The beams act on the NTN-CDL rows at this elevation; all
+  their departures are equal, so a Tx beam keeps all rows or none. The motion of the satellite shifts all paths by
+  `doppler_shift` = (v_sat / c) · (R / (R + h)) · cos α · f_c, with the satellite speed v_sat, the speed of light c, the
+  earth radius R, the altitude h, the satellite elevation α and the carrier frequency f_c; the formula gives the
+  magnitude, positive for an approaching and negative for a receding satellite, e.g. 29.6 kHz for a LEO satellite at
+  h = 600 km (v_sat = 7.5622 km/s, R = 6371 km) at 50 degrees and 2 GHz (Example)
+- **Fixed profiles**: the tables of TS 38.101-4 Annex B.2.1, TS 36.101 Tables B.2.1-2 to B.2.1-4 and TS 38.101-5 Annex
+  B.2.1, with the delays and powers as printed (`normalize` scales the powers to sum 1); `ds_kf` and the beams are
+  errors, all other inputs work. A test case such as TDLA30-10, EVA70 or NTN-TDLA100-200 adds the maximum Doppler shift
+  in Hz: `max_doppler=10`, `70` or `200`. TS 38.101-4 derived its profiles from TDL-A to TDL-D with delays rounded to
+  5 ns (2 ns for TDLA10 and TDLD10), merged taps and powers rounded to 0.1 dB, so TDLA30 has 12 taps, where `"TDL-A"`
+  with `ds_kf=30e-9` has 23 at other delays. TS 38.101-5 derived NTN-TDLA100 and NTN-TDLC5 from NTN-TDL-A and NTN-TDL-C
+  in the same way, with delays rounded to 5 ns; NTN-TDLC5 corresponds to NTN-TDL-C with K = 8.05 dB, not its default
+  10 dB. The first tap of TDLD30, TDLD10 and NTN-TDLC5 (Ricean in the TS) is a LOS path and a fading path at delay 0;
+  the TS give no LOS Doppler shift, so the 0.7 f_D of TR 38.901 is used. TS 38.101-4 and TS 38.101-5 take the LOS matrix
+  from their static channel, in TS 38.101-4 [1 j; 1 −j] for 2 x 2 ports (Example); for more ports, reorder the TS matrix
+  to the port order of `corr` (polarisation fastest, see [channel.spatial_correlation](#channel.spatial_correlation))
 - **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift)
 
 ### See also:

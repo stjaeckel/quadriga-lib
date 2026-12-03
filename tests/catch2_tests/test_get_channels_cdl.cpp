@@ -507,10 +507,10 @@ TEST_CASE("get_channels_cdl - Rays beyond the poles")
 TEST_CASE("get_channels_cdl - Output layout")
 {
     const cdl_ant tx = quadriga_lib::generate_antenna<double>("xpol", 10.0), rx = quadriga_lib::generate_antenna<double>("iso", 10.0);
-    const char *models[5] = {"CDL-A", "CDL-B", "CDL-C", "CDL-D", "CDL-E"};
-    const arma::uword n_path[5] = {23, 23, 24, 14, 15};
+    const char *models[9] = {"CDL-A", "CDL-B", "CDL-C", "CDL-D", "CDL-E", "NTN-CDL-A", "NTN-CDL-B", "NTN-CDL-C", "NTN-CDL-D"};
+    const arma::uword n_path[9] = {23, 23, 24, 14, 15, 3, 4, 3, 4};
     const arma::vec times = {0.0, 1e-3, 2e-3};
-    for (int m = 0; m < 5; ++m)
+    for (int m = 0; m < 9; ++m)
     {
         CAPTURE(m);
         const auto ch = quadriga_lib::get_channels_cdl(tx, rx, models[m], cdl_fc, 2, 3, {}, {2e-3}, cdl_tx_v, cdl_rx_v);
@@ -559,6 +559,16 @@ TEST_CASE("get_channels_cdl - Output layout")
     CHECK(std::abs(los[0].path_gain[0][0] - 1.0) < 1e-14);
     auto nlos = quadriga_lib::get_channels_cdl(tx, rx, "CDL-E", cdl_fc, 1, 3, {NAN, -arma::datum::inf});
     CHECK(nlos[0].coeff[0].n_slices == 14);
+
+    // NTN-CDL-C at a satellite elevation of 70 deg (EOD entry -70 deg of mean_deg): all EOD -70 deg, all EOA 20 deg
+    // higher than in the table, the LOS at 70 deg
+    const auto t50 = qd_link_level_get_table("NTN-CDL-C", false, {}, {}, {}, {}, {}, {}, {}, true, false, false);
+    const auto ntn = quadriga_lib::get_channels_cdl(tx, rx, "NTN-CDL-C", cdl_fc, 1, 3, {}, {}, {}, {}, {}, {}, {}, {NAN, NAN, -70.0});
+    const arma::mat a = ntn[0].path_angles[0];
+    REQUIRE(a.n_rows == 3);
+    CHECK(arma::approx_equal(a.col(1), arma::vec(3, arma::fill::value(-70.0 * cdl_d2r)), "absdiff", 1e-14));
+    CHECK(arma::approx_equal(a.col(3), (t50.angles.col(3) + 20.0) * cdl_d2r, "absdiff", 1e-14));
+    CHECK(std::abs(a(0, 3) - 70.0 * cdl_d2r) < 1e-14);
 }
 
 TEST_CASE("get_channels_cdl - Seeds and realisations")
@@ -681,8 +691,9 @@ TEST_CASE("get_channels_cdl - input validation")
     }
     SECTION("model")
     {
-        const std::string msg = "Input 'model' must be one of 'CDL-A', 'CDL-B', 'CDL-C', 'CDL-D', 'CDL-E'.";
+        const std::string msg = "Input 'model' must be one of 'CDL-A', 'CDL-B', 'CDL-C', 'CDL-D', 'CDL-E', 'NTN-CDL-A', 'NTN-CDL-B', 'NTN-CDL-C', 'NTN-CDL-D'.";
         REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "TDL-A"), Equals(msg));
+        REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "NTN-TDL-A"), Equals(msg));
         REQUIRE_THROWS_WITH(quadriga_lib::get_channels_cdl(iso, iso, "cdl-a"), Equals(msg));
     }
     SECTION("center_freq, n_drop, seed")

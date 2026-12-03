@@ -64,10 +64,11 @@ given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after thei
 - [[get_channels_irs]]: paths over an intelligent reflecting surface (IRS), from two path sets that meet at the IRS array
 - [[get_channels_ieee_indoor]]: complete channels of the IEEE TGn, TGac, TGah and TGax indoor models
 - [[get_channels_tr38901]]: complete channels of a 3GPP TR 38.901 scenario (UMa, UMi, RMa, SMa, InH, InF) in one call
-- [[get_channels_cdl]]: channels of the CDL models of 3GPP TR 38.901 for link-level simulations, with real antenna arrays
-- [[get_channels_tdl]]: channels of the TDL models of 3GPP TR 38.901 and the test profiles of TS 38.101-4 and
-  TS 36.101 for link-level simulations, with fading per port pair, optionally correlated with a matrix from
-  [[spatial_correlation]]
+- [[get_channels_cdl]]: channels of the CDL models of 3GPP TR 38.901 and the NTN models of TR 38.811 for link-level
+  simulations, with real antenna arrays
+- [[get_channels_tdl]]: channels of the TDL models of 3GPP TR 38.901 and the NTN models of TR 38.811, and the test
+  profiles of TS 38.101-4, TS 36.101 and TS 38.101-5 for link-level simulations, with fading per port pair, optionally
+  correlated with a matrix from [[spatial_correlation]]
 
 The paths come from a ray tracer (e.g. [[qrt_file_read]]), from the geometry-based stochastic model, or from the user.
 For complete channels of a network layout, see [[get_channels_layout]].<br><br>

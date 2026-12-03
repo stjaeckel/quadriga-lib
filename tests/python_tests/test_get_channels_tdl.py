@@ -25,7 +25,8 @@ class test_case(unittest.TestCase):
 
     def test_basic(self):
         # Default call: one realisation, one snapshot, one path per table row, delays (1, 1, n_path)
-        for model, n_path in (("TDL-A", 23), ("TDL-B", 23), ("TDL-C", 24), ("TDL-D", 14), ("TDL-E", 15)):
+        for model, n_path in (("TDL-A", 23), ("TDL-B", 23), ("TDL-C", 24), ("TDL-D", 14), ("TDL-E", 15), ("NTN-TDL-A", 3),
+                              ("NTN-TDL-B", 4), ("NTN-TDL-C", 3), ("NTN-TDL-D", 4)):
             chan = quadriga_lib.channel.tdl(model, 4, 2, seed=1)
             self.assertEqual(len(chan), 1)
             c = chan[0]
@@ -43,9 +44,10 @@ class test_case(unittest.TestCase):
         self.assertEqual(c["coeff"][0].shape, (1, 1, 23))
 
     def test_fixed_profiles(self):
-        # Fixed profiles of TS 38.101-4 and TS 36.101: one path per printed row (LOS rows included), delays in ns as printed
+        # Fixed profiles of TS 38.101-4, TS 36.101 and TS 38.101-5: one path per printed row (LOS rows included), delays
+        # in ns as printed
         n_paths = {"TDLA30": 12, "TDLB100": 12, "TDLC300": 12, "TDLC60": 12, "TDLD30": 11, "TDLA10": 16, "TDLD10": 11,
-                   "EPA": 7, "EVA": 9, "ETU": 9}
+                   "EPA": 7, "EVA": 9, "ETU": 9, "NTN-TDLA100": 3, "NTN-TDLC5": 3}
         for model, n_path in n_paths.items():
             c = quadriga_lib.channel.tdl(model, 2, 2, seed=1, ds_kf=[np.nan])[0]
             self.assertEqual(c["name"], model + "_0")
@@ -182,7 +184,7 @@ class test_case(unittest.TestCase):
     def test_errors(self):
         L = np.ones((2, 3))
         cases = [
-            (dict(model="CDL-A"), "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E', 'TDLA30', 'TDLB100', 'TDLC300', 'TDLC60', 'TDLD30', 'TDLA10', 'TDLD10', 'EPA', 'EVA', 'ETU'."),
+            (dict(model="CDL-A"), "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E', 'NTN-TDL-A', 'NTN-TDL-B', 'NTN-TDL-C', 'NTN-TDL-D', 'TDLA30', 'TDLB100', 'TDLC300', 'TDLC60', 'TDLD30', 'TDLA10', 'TDLD10', 'EPA', 'EVA', 'ETU', 'NTN-TDLA100', 'NTN-TDLC5'."),
             (dict(model="TDL-A", n_tx=0), "Input 'n_tx' must be at least 1."),
             (dict(model="TDL-A", center_freq=0.0), "Input 'center_freq' must be finite and > 0."),
             (dict(model="TDL-A", n_drop=0), "Input 'n_drop' must be at least 1."),

@@ -506,11 +506,13 @@ struct qd_link_level_table
 };
 
 // Table of a CDL or TDL model: K-factor (eq. 7.7.6-1), delay scaling to the exact RMS delay spread (incl. LOS), angle
-// translation and scaling (7.7.5.1, Annex A.3 to A.5), beams (rectangular mask of 7.7.4 on the CDL rows of the same
-// letter), delay window, power normalisation; defined in link_level_channels.cpp
-// - model: "CDL-A" to "CDL-E" (tdl = false) or "TDL-A" to "TDL-E" (tdl = true); TDL rows carry the angles, widths and
-//   XPR of the CDL model of the same letter. With tdl = true also the fixed profiles of TS 38.101-4 and TS 36.101 ("TDLA30",
-//   ..., "EPA", "EVA", "ETU"): delays and powers as printed, not scaled, no angles (NaN); ds, kf_dB and beams throw
+// translation and scaling (7.7.5.1, Annex A.3 to A.5; NTN: satellite elevation of TR 38.811 clause 6.9.1), beams
+// (rectangular mask of 7.7.4 on the CDL rows of the same letter), delay window, power normalisation; defined in
+// link_level_channels.cpp
+// - model: "CDL-A" to "CDL-E", "NTN-CDL-A" to "NTN-CDL-D" (tdl = false) or "TDL-A" to "TDL-E", "NTN-TDL-A" to
+//   "NTN-TDL-D" (tdl = true); TDL rows carry the angles, widths and XPR of the CDL model of the same letter. With
+//   tdl = true also the fixed profiles of TS 38.101-4, TS 36.101 and TS 38.101-5 ("TDLA30", ..., "ETU", "NTN-TDLA100",
+//   "NTN-TDLC5"): delays and powers as printed, not scaled, no angles (NaN); ds, kf_dB and beams throw
 // - ds_kf, tx_beam_deg, rx_beam_deg, beam_dir_deg, spread_deg, mean_deg, window, normalize, keep_los, scale_rays: the
 //   public inputs of get_channels_cdl and get_channels_tdl, checked with their messages (std::invalid_argument); beams
 //   with tdl = false and angle inputs with tdl = true throw std::logic_error

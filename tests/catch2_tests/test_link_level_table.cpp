@@ -4,7 +4,8 @@
 
 // Table of the link-level channel models (qd_link_level_get_table): CDL and TDL tables of TR 38.901 clause 7.7, delay
 // scaling, K-factor, angle scaling (7.7.5.1), beams (rectangular mask of 7.7.4), delay window and power normalisation;
-// the fixed TDL profiles of TS 38.101-4 and TS 36.101
+// the fixed TDL profiles of TS 38.101-4 and TS 36.101; the NTN models of TR 38.811 clause 6.9 with the satellite elevation
+// and the NTN profiles of TS 38.101-5
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -102,6 +103,24 @@ namespace
      {99.6, 99.6, 104.2, 104.2, 104.2, 99.4, 100.8, 98.8, 98.8, 98.8, 100.8, 96.4, 98.9, 95.6, 104.6},
      {80.4, 80.4, 80.4, 80.4, 80.4, 80.8, 86.3, 82.7, 82.7, 82.7, 82.9, 88, 81, 88.6, 78.3},
      {5, 11, 3, 7}, 8},
+    // Transcription of TR 38.811 v15.4.0, Tables 6.9.1-1 to 6.9.1-4 (NTN-CDL, satellite elevation 50 deg) and 6.9.2-1 to
+    // 6.9.2-4 (NTN-TDL, the same rows); all departures at AOD 0 and ZOD 140 deg
+    {"NTN-CDL-A", false, {0, 1.0811, 2.8416}, {0, -4.675, -6.482}, {0, 0, 0}, {178.8, -115.7, 111.5}, {140, 140, 140},
+     {35.6, 22.9, 127.4}, {0, 15, 0, 7}, 10},
+    {"NTN-TDL-A", false, {0, 1.0811, 2.8416}, {0, -4.675, -6.482}, {0, 0, 0}, {178.8, -115.7, 111.5}, {140, 140, 140},
+     {35.6, 22.9, 127.4}, {0, 15, 0, 7}, 10},
+    {"NTN-CDL-B", false, {0, 0.7249, 0.741, 5.7392}, {0, -1.973, -4.332, -11.914}, {0, 0, 0, 0}, {-174.6, 144.9, -119.8, -88.8},
+     {140, 140, 140, 140}, {42.2, 63.4, 89.7, 174.1}, {0, 15, 0, 7}, 10},
+    {"NTN-TDL-B", false, {0, 0.7249, 0.741, 5.7392}, {0, -1.973, -4.332, -11.914}, {0, 0, 0, 0}, {-174.6, 144.9, -119.8, -88.8},
+     {140, 140, 140, 140}, {42.2, 63.4, 89.7, 174.1}, {0, 15, 0, 7}, 10},
+    {"NTN-CDL-C", true, {0, 0, 14.8124}, {-0.394, -10.618, -23.373}, {0, 0, 0}, {-180, -180, -75.9}, {140, 140, 140},
+     {40, 40, 87.1}, {0, 11, 0, 7}, 16},
+    {"NTN-TDL-C", true, {0, 0, 14.8124}, {-0.394, -10.618, -23.373}, {0, 0, 0}, {-180, -180, -75.9}, {140, 140, 140},
+     {40, 40, 87.1}, {0, 11, 0, 7}, 16},
+    {"NTN-CDL-D", true, {0, 0, 0.5596, 7.334}, {-0.284, -11.991, -9.887, -16.771}, {0, 0, 0, 0}, {-180, -180, -135.4, -121.5},
+     {140, 140, 140, 140}, {40, 40, 146.2, 136}, {0, 11, 0, 7}, 16},
+    {"NTN-TDL-D", true, {0, 0, 0.5596, 7.334}, {-0.284, -11.991, -9.887, -16.771}, {0, 0, 0, 0}, {-180, -180, -135.4, -121.5},
+     {140, 140, 140, 140}, {40, 40, 146.2, 136}, {0, 11, 0, 7}, 16},
     };
 
     const ref_model &ref_of(const std::string &name)
@@ -139,7 +158,7 @@ namespace
         return 10.0 * std::log10(l / f);
     }
 
-    bool tdl_of(const std::string &name) { return name.substr(0, 3) != "CDL"; } // TDL models and fixed profiles
+    bool tdl_of(const std::string &name) { return name.find("CDL") == std::string::npos; } // TDL models and fixed profiles
 
     qd_link_level_table get(const std::string &name, arma::vec ds_kf = {}, bool normalize = true, arma::vec tx = {},
                             arma::vec rx = {}, arma::vec dir = {}, arma::vec window = {})
@@ -221,7 +240,11 @@ namespace
 
     const double NaN = arma::datum::nan, Inf = arma::datum::inf;
     const std::vector<std::string> all_models = {"CDL-A", "CDL-B", "CDL-C", "CDL-D", "CDL-E",
-                                                 "TDL-A", "TDL-B", "TDL-C", "TDL-D", "TDL-E"};
+                                                 "TDL-A", "TDL-B", "TDL-C", "TDL-D", "TDL-E",
+                                                 "NTN-CDL-A", "NTN-CDL-B", "NTN-CDL-C", "NTN-CDL-D",
+                                                 "NTN-TDL-A", "NTN-TDL-B", "NTN-TDL-C", "NTN-TDL-D"};
+    const std::string msg_cdl = "Input 'model' must be one of 'CDL-A', 'CDL-B', 'CDL-C', 'CDL-D', 'CDL-E', 'NTN-CDL-A', 'NTN-CDL-B', 'NTN-CDL-C', 'NTN-CDL-D'.";
+    const std::string msg_tdl = "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E', 'NTN-TDL-A', 'NTN-TDL-B', 'NTN-TDL-C', 'NTN-TDL-D', 'TDLA30', 'TDLB100', 'TDLC300', 'TDLC60', 'TDLD30', 'TDLA10', 'TDLD10', 'EPA', 'EVA', 'ETU', 'NTN-TDLA100', 'NTN-TDLC5'.";
 }
 
 TEST_CASE("qd_link_level_get_table - Table values")
@@ -234,6 +257,10 @@ TEST_CASE("qd_link_level_get_table - Table values")
     CHECK(ref_of("CDL-E").delay.size() == 15);
     CHECK(ref_of("CDL-E").delay.back() == 20.6419);
     CHECK(ref_of("TDL-E").delay.back() == 20.6519);
+    CHECK(ref_of("NTN-CDL-A").delay.size() == 3);
+    CHECK(ref_of("NTN-CDL-B").delay.size() == 4);
+    CHECK(ref_of("NTN-CDL-C").delay.size() == 3);
+    CHECK(ref_of("NTN-CDL-D").delay.size() == 4);
 
     for (const auto &name : all_models)
     {
@@ -465,6 +492,30 @@ TEST_CASE("qd_link_level_get_table - Beams")
         CHECK(std::abs(rms_ds(tn.delay, tn.power) - 100e-9) > 1e-9);
     }
 
+    // NTN TDL models: the beams act on the NTN-CDL rows at the reference elevation of 50 deg. All departures are equal,
+    // so a Tx beam keeps all rows or none
+    for (const auto &name : {"NTN-TDL-A", "NTN-TDL-B", "NTN-TDL-C", "NTN-TDL-D"})
+    {
+        CAPTURE(name);
+        const qd_link_level_table full = get(name, {}, false);
+        CHECK(rows_of(full, get(name, {}, false, {1.0})).size() == full.delay.n_elem);
+        CHECK(rows_of(full, get(name, {}, false, {1.0}, {}, {0.0, NaN, -50.0, NaN})).size() == full.delay.n_elem);
+        REQUIRE_THROWS_WITH(get(name, {}, false, {10.0}, {}, {20.0, NaN, -50.0, NaN}),
+                            "Inputs 'tx_beam_deg' and 'rx_beam_deg' leave no path with power > 0.");
+    }
+    for (const auto &c : std::vector<beam_case>{{"NTN-TDL-B", 0.0, 0.0, 90.0, 60.0, {NaN, 170.0, NaN, 40.0}},
+                                                {"NTN-TDL-D", 0.0, 0.0, 120.0, 100.0, {NaN, NaN, NaN, NaN}},
+                                                {"NTN-TDL-A", 10.0, 10.0, 80.0, 40.0, {NaN, -170.0, NaN, 50.0}}})
+    {
+        CAPTURE(c.name, c.rx_az, c.rx_el);
+        const arma::vec tx = c.tx_az > 0.0 ? arma::vec{c.tx_az, c.tx_el} : arma::vec();
+        const qd_link_level_table full = get(c.name, {}, false), t = get(c.name, {}, false, tx, {c.rx_az, c.rx_el}, arma::vec(c.dir));
+        const std::vector<arma::uword> want = ref_rows(c.name, c.tx_az, c.tx_el, c.rx_az, c.rx_el, c.dir);
+        CHECK(want.size() > 0);
+        CHECK(want.size() < full.delay.n_elem);
+        CHECK(rows_of(full, t) == want);
+    }
+
     // No row left
     REQUIRE_THROWS_WITH(get("TDL-A", {}, true, {1.0}, {}, {0.0, NaN, -80.0, NaN}),
                         "Inputs 'tx_beam_deg' and 'rx_beam_deg' leave no path with power > 0.");
@@ -566,17 +617,15 @@ TEST_CASE("qd_link_level_get_table - Window")
 
 TEST_CASE("qd_link_level_get_table - Model names and ds_kf")
 {
-    const std::string cdl = "Input 'model' must be one of 'CDL-A', 'CDL-B', 'CDL-C', 'CDL-D', 'CDL-E'.";
-    const std::string tdl = "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E', 'TDLA30', 'TDLB100', 'TDLC300', 'TDLC60', 'TDLD30', 'TDLA10', 'TDLD10', 'EPA', 'EVA', 'ETU'.";
-    for (const auto &name : {"CDL-F", "cdl-a", "TDL-A", "CDL", ""})
-        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, false, {}, {}, {}, {}, {}, {}, {}, true, false, false), cdl);
-    for (const auto &name : {"TDL-F", "tdl-a", "CDL-A", "TDL-A "})
-        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, true, {}, {}, {}, {}, {}, {}, {}, true, false, false), tdl);
+    for (const auto &name : {"CDL-F", "cdl-a", "TDL-A", "CDL", "", "NTN-CDL-E", "ntn-cdl-a", "NTN-TDL-A", "CDL-NTN-A"})
+        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, false, {}, {}, {}, {}, {}, {}, {}, true, false, false), msg_cdl);
+    for (const auto &name : {"TDL-F", "tdl-a", "CDL-A", "TDL-A ", "NTN-TDL-E", "NTN-CDL-A", "NTN-TDLA", "NTN-TDLC5-200"})
+        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, true, {}, {}, {}, {}, {}, {}, {}, true, false, false), msg_tdl);
 
     REQUIRE_THROWS_WITH(get("CDL-A", {1e-7, 1.0, 2.0}), "Input 'ds_kf' must have at most 2 entries: {ds, kf_dB}.");
     for (double ds : {0.0, -1e-7, Inf, -Inf})
         REQUIRE_THROWS_WITH(get("TDL-D", {ds}), "Input 'ds_kf' must hold a finite delay spread 'ds' > 0, or NaN.");
-    for (const auto &name : {"CDL-A", "CDL-B", "CDL-C", "TDL-A", "TDL-B", "TDL-C"})
+    for (const auto &name : {"CDL-A", "CDL-B", "CDL-C", "TDL-A", "TDL-B", "TDL-C", "NTN-CDL-A", "NTN-CDL-B", "NTN-TDL-A", "NTN-TDL-B"})
         for (double kf : {0.0, Inf, -Inf})
             REQUIRE_THROWS_WITH(get(name, {NaN, kf}), "Input 'ds_kf' must not set 'kf_dB' for '" + std::string(name) +
                                                           "', which has no LOS path.");
@@ -881,12 +930,118 @@ TEST_CASE("qd_link_level_get_table - Angle inputs: errors and infinite K")
     }
 }
 
+TEST_CASE("qd_link_level_get_table - NTN models: satellite elevation")
+{
+    using Catch::Matchers::ContainsSubstring;
+
+    // TR 38.811 clause 6.9.1: the tables hold a satellite elevation of 50 deg (all EOD -50 deg). The EOD entry of
+    // mean_deg is minus the satellite elevation alpha: all EOD become -alpha (eq. 6.9-1), and all EOA move by alpha - 50
+    // deg after the other steps (eq. 6.9-2), unless an EOA mean is given, which is then the final mean
+    for (const auto &name : {"NTN-CDL-A", "NTN-CDL-B", "NTN-CDL-C", "NTN-CDL-D"})
+    {
+        CAPTURE(name);
+        const ref_model &m = ref_of(name);
+        const qd_link_level_table t0 = ang(name, {});
+        const arma::uword n = t0.angles.n_rows;
+        CHECK(arma::approx_equal(t0.angles.col(2), arma::vec(n, arma::fill::value(-50.0)), "absdiff", 1e-12));
+        for (arma::uword i = 0; i < n; ++i)
+            CHECK(std::abs(t0.angles(i, 3) - (90.0 - m.zoa[i])) <= 1e-12);
+
+        // Elevation only: EOD -alpha, EOA + (alpha - 50 deg); azimuths and widths unchanged; the LOS arrives at alpha
+        for (double alpha : {70.0, 30.0, 90.0})
+        {
+            CAPTURE(alpha);
+            const qd_link_level_table t = ang(name, {}, at(2, -alpha));
+            CHECK(max_diff(t.angles.col(2), arma::vec(n, arma::fill::value(-alpha)), 2) <= 1e-12);
+            CHECK(max_diff(t.angles.col(3), t0.angles.col(3) + (alpha - 50.0), 3) <= 1e-12);
+            CHECK(max_diff(t.angles.col(0), t0.angles.col(0), 0) <= 1e-12);
+            CHECK(max_diff(t.angles.col(1), t0.angles.col(1), 1) <= 1e-12);
+            CHECK(arma::approx_equal(t.width, t0.width, "absdiff", 0.0));
+            if (m.los)
+                CHECK(std::abs(t.angles(0, 3) - alpha) <= 1e-12);
+        }
+
+        // ASA and ZSA requests at 70 deg: eq. 7.7-5 with the model means, then the EOA shift of 20 deg; the requested
+        // spreads are met and the EOA mean is the model mean + 20 deg
+        const arma::vec sp = {NaN, 5.0, NaN, 2.0};
+        const qd_link_level_table ts = ang(name, sp, at(2, -70.0));
+        for (arma::uword k : {1, 3})
+        {
+            CAPTURE(k);
+            const double s = ts.width[k] / t0.width[k];
+            const arma::vec want = scaled(t0.angles.col(k), t0.power, s, NaN, false) + (k == 3 ? 20.0 : 0.0);
+            CHECK(max_diff(ts.angles.col(k), want, k) <= 1e-9);
+            CHECK(std::abs(a3_spread(ts.angles.col(k), ts.power) - sp[k]) <= 1e-6);
+        }
+        CHECK(std::abs(wrap180(a4_mean(ts.angles.col(3), ts.power) - a4_mean(t0.angles.col(3), t0.power) - 20.0)) <= 1e-9);
+
+        // A given EOA mean is the final mean (eq. 7.7-5), without the shift; the result equals that without the EOD entry
+        for (const arma::vec &spread : {arma::vec{}, sp})
+        {
+            const qd_link_level_table tm = ang(name, spread, {NaN, NaN, -70.0, 35.0});
+            const qd_link_level_table tr = ang(name, spread, {NaN, NaN, NaN, 35.0});
+            CHECK(std::abs(wrap180(a4_mean(tm.angles.col(3), tm.power) - 35.0)) <= 1e-9);
+            CHECK(max_diff(tm.angles.col(3), tr.angles.col(3), 3) <= 1e-12);
+            CHECK(max_diff(tm.angles.col(2), arma::vec(n, arma::fill::value(-70.0)), 2) <= 1e-12);
+        }
+
+        // A departure spread other than 0 cannot be reached (all departures are equal); 0 is accepted
+        REQUIRE_THROWS_WITH(ang(name, at(0, 5.0)), "Input 'spread_deg' asks for an ASD of 5 deg, but '" + std::string(name) +
+                                                       "' reaches at most 0 deg.");
+        REQUIRE_THROWS_WITH(ang(name, at(2, 1.0), at(2, -70.0)), "Input 'spread_deg' asks for an ESD of 1 deg, but '" +
+                                                                    std::string(name) + "' reaches at most 0 deg.");
+        const qd_link_level_table tz = ang(name, {0.0, NaN, 0.0}, at(2, -70.0));
+        CHECK(max_diff(tz.angles.col(2), arma::vec(n, arma::fill::value(-70.0)), 2) <= 1e-12);
+        CHECK(max_diff(tz.angles.col(0), t0.angles.col(0), 0) <= 1e-12);
+
+        // The satellite elevation must be in (0, 90] deg
+        const std::string msg = "Input 'mean_deg' must hold an EOD in [-90, 0) deg for '" + std::string(name) +
+                                "': minus the satellite elevation, which must be in (0, 90] deg.";
+        for (double e : {0.0, -0.0, -91.0, 10.0, 400.0})
+            REQUIRE_THROWS_WITH(ang(name, {}, at(2, e)), msg);
+        CHECK_NOTHROW(ang(name, {}, at(2, -1e-9)));
+    }
+
+    // keep_los (NTN-CDL-C and NTN-CDL-D): allowed with the EOD entry, the LOS arrives at alpha also with a ZSA request;
+    // not with any other mean
+    for (const auto &name : {"NTN-CDL-C", "NTN-CDL-D"})
+    {
+        CAPTURE(name);
+        const qd_link_level_table t0 = ang(name, {});
+        const qd_link_level_table t = ang(name, {NaN, 5.0, NaN, 2.0}, at(2, -70.0), {}, true);
+        CHECK(std::abs(t.angles(0, 3) - 70.0) <= 1e-9);
+        CHECK(std::abs(a3_spread(t.angles.col(3), t.power) - 2.0) <= 1e-6);
+        const arma::vec want = scaled(t0.angles.col(3), t0.power, t.width[3] / t0.width[3], NaN, true) + 20.0;
+        CHECK(max_diff(t.angles.col(3), want, 3) <= 1e-9);
+        CHECK(max_diff(t.angles.col(2), arma::vec(t.angles.n_rows, arma::fill::value(-70.0)), 2) <= 1e-12);
+        const qd_link_level_table tn = ang(name, {NaN, NaN, NaN, 2.0}, at(2, -70.0)); // Without keep_los, the LOS moves
+        CHECK(std::abs(tn.angles(0, 3) - 70.0) > 1e-3);
+        for (arma::uword k : {0, 1, 3})
+            REQUIRE_THROWS_WITH(ang(name, {}, k == 1 ? arma::vec{NaN, 10.0, -70.0} : at(k, 10.0), {}, true),
+                                "Inputs 'keep_los' and 'mean_deg' cannot be combined: 'keep_los' keeps the LOS direction.");
+        REQUIRE_THROWS_WITH(ang(name, {}, {NaN, NaN, -70.0, 60.0}, {}, true),
+                            "Inputs 'keep_los' and 'mean_deg' cannot be combined: 'keep_los' keeps the LOS direction.");
+
+        // kf_dB = Inf: the LOS alone, at EOD -70 and EOA 70 deg
+        const qd_link_level_table tl = ang(name, {}, at(2, -70.0), {NaN, Inf});
+        REQUIRE(tl.angles.n_rows == 1);
+        CHECK(std::abs(tl.angles(0, 2) + 70.0) <= 1e-12);
+        CHECK(std::abs(tl.angles(0, 3) - 70.0) <= 1e-12);
+    }
+
+    // The TR 38.901 models take the EOD entry as an ordinary mean (eq. 7.7-5), without a range check or an EOA shift
+    const qd_link_level_table c0 = ang("CDL-D", {}), c1 = ang("CDL-D", {}, at(2, 10.0));
+    CHECK(std::abs(a4_mean(c1.angles.col(2), c1.power) - 10.0) <= 1e-9);
+    CHECK(arma::approx_equal(c1.angles.col(3), c0.angles.col(3), "absdiff", 0.0));
+}
+
 namespace
 {
     // Transcription of the fixed TDL profiles, delays in [ns] and powers in [dB]: TS 38.101-4 v19.4.0 Annex B.2.1 (Tables
     // B.2.1.1-2 to B.2.1.1-5, B.2.1.2-3, B.2.1.2-5 and B.2.1.2-6; the FR2 Tables B.2.1.2-2 and B.2.1.2-4 repeat TDLA30
-    // and TDLD30) and TS 36.101 v19.6.0 Tables B.2.1-2 to B.2.1-4. The first row of TDLD30 and TDLD10 is the LOS path.
-    // The nominal delay spreads are those of TS 38.101-4 Tables B.2.1.1-1 and B.2.1.2-1 and TS 36.101 Table B.2.1-1.
+    // and TDLD30), TS 36.101 v19.6.0 Tables B.2.1-2 to B.2.1-4 and TS 38.101-5 v20.1.0 Tables B.2.1-2 and B.2.1-3. The
+    // first row of TDLD30, TDLD10 and NTN-TDLC5 is the LOS path. The nominal delay spreads are those of TS 38.101-4
+    // Tables B.2.1.1-1 and B.2.1.2-1, TS 36.101 Table B.2.1-1 and TS 38.101-5 Table B.2.1-1.
     struct ref_profile
     {
         std::string name;
@@ -916,14 +1071,16 @@ namespace
      {0, -1.5, -1.4, -3.6, -0.6, -9.1, -7, -12, -16.9}},
     {"ETU", false, 991, {0, 50, 120, 200, 230, 500, 1600, 2300, 5000},
      {-1, -1, -1, 0, 0, 0, -3, -5, -7}},
+    {"NTN-TDLA100", false, 100, {0, 110, 285}, {0, -4.7, -6.5}},
+    {"NTN-TDLC5", true, 5, {0, 0, 60}, {-0.6, -8.9, -21.5}},
     };
 }
 
 TEST_CASE("qd_link_level_get_table - Fixed profiles")
 {
     // Number of paths, LOS rows included, in the order of ref_profiles
-    const arma::uword n_path[10] = {12, 12, 12, 12, 11, 16, 11, 7, 9, 9};
-    REQUIRE(ref_profiles.size() == 10);
+    const arma::uword n_path[12] = {12, 12, 12, 12, 11, 16, 11, 7, 9, 9, 3, 3};
+    REQUIRE(ref_profiles.size() == 12);
     for (size_t k = 0; k < ref_profiles.size(); ++k)
     {
         const ref_profile &m = ref_profiles[k];
@@ -975,12 +1132,10 @@ TEST_CASE("qd_link_level_get_table - Fixed profiles")
 
 TEST_CASE("qd_link_level_get_table - Fixed profiles: names and errors")
 {
-    const std::string cdl = "Input 'model' must be one of 'CDL-A', 'CDL-B', 'CDL-C', 'CDL-D', 'CDL-E'.";
-    const std::string tdl = "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E', 'TDLA30', 'TDLB100', 'TDLC300', 'TDLC60', 'TDLD30', 'TDLA10', 'TDLD10', 'EPA', 'EVA', 'ETU'.";
-    for (const auto &name : {"TDLA30", "EPA"})
-        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, false, {}, {}, {}, {}, {}, {}, {}, true, false, false), cdl);
-    for (const auto &name : {"tdla30", "TDLA", "TDLA30 ", "EPA5", "TDLA30-10"})
-        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, true, {}, {}, {}, {}, {}, {}, {}, true, false, false), tdl);
+    for (const auto &name : {"TDLA30", "EPA", "NTN-TDLA100"})
+        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, false, {}, {}, {}, {}, {}, {}, {}, true, false, false), msg_cdl);
+    for (const auto &name : {"tdla30", "TDLA", "TDLA30 ", "EPA5", "TDLA30-10", "NTN-TDLA100-200", "NTN-TDLC300"})
+        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, true, {}, {}, {}, {}, {}, {}, {}, true, false, false), msg_tdl);
 
     for (const auto &m : ref_profiles)
     {

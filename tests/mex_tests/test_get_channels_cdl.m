@@ -13,9 +13,9 @@ ut = quadriga_lib.generate_antenna( 'xpol', 10 );
 iso = quadriga_lib.generate_antenna( 'iso', 10 );
 
 %% Basic call: one realisation, one snapshot, one path per table row
-models = { 'CDL-A', 'CDL-B', 'CDL-C', 'CDL-D', 'CDL-E' };
-n_path = [ 23, 23, 24, 14, 15 ];
-for m = 1 : 5
+models = { 'CDL-A', 'CDL-B', 'CDL-C', 'CDL-D', 'CDL-E', 'NTN-CDL-A', 'NTN-CDL-B', 'NTN-CDL-C', 'NTN-CDL-D' };
+n_path = [ 23, 23, 24, 14, 15, 3, 4, 3, 4 ];
+for m = 1 : 9
     chan = quadriga_lib.get_channels_cdl( bs, ut, models{m}, 3.5e9, 1, 1 );
     assertEqual( size( chan ), [ 1, 1 ] );
     assertEqual( chan.name, [ models{m}, '_0' ] );
@@ -26,6 +26,22 @@ for m = 1 : 5
     assertElementsAlmostEqual( sum( chan.path_gain ), 1, 'absolute', 1e-12 );
     assertEqual( size( chan.path_angles ), [ n_path(m), 4 ] );
 end
+
+%% NTN-CDL-C at a satellite elevation of 70 degrees: all EOD -70 degrees, all EOA 20 degrees higher than in the table
+c0 = quadriga_lib.get_channels_cdl( iso, iso, 'NTN-CDL-C', 3.5e9, 1, 1 );
+c1 = quadriga_lib.get_channels_cdl( iso, iso, 'NTN-CDL-C', 3.5e9, 1, 1, [], [], [], [], [], [], [], [NaN, NaN, -70] );
+assertElementsAlmostEqual( c1.path_angles(:, 2), -70 * pi / 180 * ones( 3, 1 ), 'absolute', 1e-14 );
+assertElementsAlmostEqual( c1.path_angles(:, 4), c0.path_angles(:, 4) + 20 * pi / 180, 'absolute', 1e-14 );
+assertElementsAlmostEqual( c1.path_angles(1, 4), 70 * pi / 180, 'absolute', 1e-14 );
+% 30 degrees: the EOA 20 degrees lower; keep_los with a ZSA request: the LOS at 30 degrees; a given EOA mean is final
+c2 = quadriga_lib.get_channels_cdl( iso, iso, 'NTN-CDL-C', 3.5e9, 1, 1, [], [], [], [], [], [], [], [NaN, NaN, -30] );
+assertElementsAlmostEqual( c2.path_angles(:, 4), c0.path_angles(:, 4) - 20 * pi / 180, 'absolute', 1e-14 );
+c3 = quadriga_lib.get_channels_cdl( iso, iso, 'NTN-CDL-C', 3.5e9, 1, 1, [], [], [], [], [], [], [NaN, NaN, NaN, 2], ...
+    [NaN, NaN, -30], [], false, true, true );
+assertElementsAlmostEqual( c3.path_angles(1, 4), 30 * pi / 180, 'absolute', 1e-12 );
+m1 = quadriga_lib.get_channels_cdl( iso, iso, 'NTN-CDL-C', 3.5e9, 1, 1, [], [], [], [], [], [], [], [NaN, NaN, -70, 35] );
+m2 = quadriga_lib.get_channels_cdl( iso, iso, 'NTN-CDL-C', 3.5e9, 1, 1, [], [], [], [], [], [], [], [NaN, NaN, NaN, 35] );
+assertElementsAlmostEqual( m1.path_angles(:, 4), m2.path_angles(:, 4), 'absolute', 1e-14 );
 
 %% Realisations, time grid and seeds; realisation i does not depend on n_drop
 chan = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-C', 3.5e9, 3, 5, 300e-9, 2e-3, [], [10, 0, 0] );
@@ -109,7 +125,10 @@ assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, -1 )
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, 1, 1.5 ), ...
     'Input ''seed'' must be -1 or a non-negative integer.' );
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'TDL-A' ), ...
-    'Input ''model'' must be one of ''CDL-A'', ''CDL-B'', ''CDL-C'', ''CDL-D'', ''CDL-E''.' );                % C++
+    ['Input ''model'' must be one of ''CDL-A'', ''CDL-B'', ''CDL-C'', ''CDL-D'', ''CDL-E'', ''NTN-CDL-A'', ', ...
+    '''NTN-CDL-B'', ''NTN-CDL-C'', ''NTN-CDL-D''.'] );                                                       % C++
+assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'NTN-CDL-C', 3.5e9, 1, 1, [], [], [], [], [], [], [], [NaN, NaN, 0] ), ...
+    'Input ''mean_deg'' must hold an EOD in [-90, 0) deg for ''NTN-CDL-C'': minus the satellite elevation, which must be in (0, 90] deg.' ); % C++
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 0 ), 'Input ''center_freq'' must be finite and > 0.' );     % C++
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, 0 ), 'Input ''n_drop'' must be at least 1.' );   % C++
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, 1, 1, [NaN, 3] ), ...

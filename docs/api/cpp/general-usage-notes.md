@@ -51,9 +51,9 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 
 - `tap_spacing`: spacing of the delay taps in seconds; scalar.
 
-**Link-level channel models (TR 38.901 clause 7.7)**
+**Link-level channel models (TR 38.901 clause 7.7, TR 38.811 clause 6.9)**
 
-- Model table: the fixed clusters of a CDL model or taps of a TDL model with their delays, powers and angles (a TDL model has the angles of the CDL model of the same letter); a call scales it and returns one path per row, the LOS path first where the model has one. A fixed profile (the TDL test profiles of TS 38.101-4 and TS 36.101, e.g. TDLA30, EPA) has the delays and powers as printed and no angles, and is not scaled.
+- Model table: the fixed clusters of a CDL model or taps of a TDL model with their delays, powers and angles (a TDL model has the angles of the CDL model of the same letter); a call scales it and returns one path per row, the LOS path first where the model has one. A fixed profile (the TDL test profiles of TS 38.101-4, TS 36.101 and TS 38.101-5, e.g. TDLA30, EPA, NTN-TDLA100) has the delays and powers as printed and no angles, and is not scaled.
 - Angle tuples (`spread_deg`, `mean_deg`, `beam_dir_deg`): the order {AOD, AOA, EOD, EOA} of the TR tables, in degrees, elevation = 90° − zenith angle; `channel::path_angles` uses {AOD, EOD, AOA, EOA} in rad. NaN or a missing trailing entry: not given.
 - Port pair: one pair of a Tx and an Rx port of a TDL channel, index `i_rx + n_rx · i_tx` (0-based), the order of the elements of one downlink `coeff` slice; the spatial correlation `corr` holds R(a, b) = E[h_a · conj(h_b)] of the pairs a and b.
 - `ds_kf`: the scalar parameters {ds, kf_dB}, the RMS delay spread in s and the K-factor in dB (LOS power over the sum of all fading powers), without a unit suffix in the name, like the antenna tuples. NaN or a missing entry selects the model default.

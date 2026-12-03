@@ -12,11 +12,13 @@ SECTION!*/
 
 /*!MD
 # GET_CHANNELS_CDL
-Generate the channels of a CDL model of TR 38.901 with real antenna arrays
+Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna arrays
 
 - The clustered delay line (CDL) models of 3GPP TR 38.901 clause 7.7.1 for link-level simulations: fixed clusters with
   delays, powers and angles, seen by the given Tx and Rx arrays. Each row of the model table is one path; the LOS path
   is the first one of CDL-D and CDL-E
+- Also the NTN-CDL models of TR 38.811 clause 6.9.1 for satellite links, at the satellite elevation of the tables
+  (50 degrees) or another one set by `mean_deg` (Notes); the LOS path is the first one of NTN-CDL-C and NTN-CDL-D
 - The table is scaled first: K-factor (eq. 7.7.6-1), delays to the RMS delay spread (7.7.3, LOS included), angle
   translation and scaling (7.7.5.1), delay window, power normalisation; rows without power are removed. Then each
   cluster gets 20 rays with a random coupling of their angles and random polarisation phases, drawn anew for each of
@@ -33,15 +35,17 @@ chan = quadriga_lib.get_channels_cdl( tx_array, rx_array, model, center_freq, n_
 - **`tx_array`** — Tx antenna array, the BS (the departure side of the tables), struct, fields in [[generate_antenna]],
   `n_tx` ports
 - **`rx_array`** — Rx antenna array, the UT (the arrival side), struct, `n_rx` ports
-- **`model`** — `'CDL-A'` to `'CDL-E'`; D and E have a LOS path
+- **`model`** — `'CDL-A'` to `'CDL-E'` of TR 38.901 (D and E have a LOS path), `'NTN-CDL-A'` to `'NTN-CDL-D'` of
+  TR 38.811 (C and D have a LOS path)
 - **`center_freq`** — Carrier frequency in Hz, > 0; the TR models are meant for 0.5 to 100 GHz (not checked) with a
   bandwidth of up to 2 GHz; default: 3.5e9
 - **`n_drop`** — Number of independent realisations, >= 1; default: 1
 - **`seed`** — Seed of the random numbers, >= 0; realisation i does not depend on `n_drop`; -1 = system random device;
   default: -1
 - **`ds_kf`** — `[ds, kf_dB]`: RMS delay spread in s, > 0, default 100 ns; K-factor in dB, the LOS power over the sum of
-  all fading powers (eq. 7.7.6-2), CDL-D and CDL-E only, default the model value (8.98 and 9.27 dB); -Inf removes the
-  LOS path (not with `normalize` = false), Inf leaves only the LOS path; NaN or missing: default; default: `[]`
+  all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (CDL-D 8.98, CDL-E 9.27,
+  NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -Inf removes the LOS path (not with `normalize` = false), Inf leaves only the LOS
+  path; NaN or missing: default; default: `[]`
 - **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; `[]` = one snapshot;
   default: `[]`
 - **`tx_velocity`**, **`rx_velocity`** — Velocity of each end in m/s, 3 values; the Doppler shift of a ray is positive
@@ -51,15 +55,16 @@ chan = quadriga_lib.get_channels_cdl( tx_array, rx_array, model, center_freq, n_
 - **`spread_deg`** — Cluster angular spreads `[ASD, ASA, ESD, ESA]` in degrees, >= 0 (Annex A.5): the angles are
   scaled around their mean to reach them; a spread the model cannot reach throws; NaN or missing: not scaled;
   default: `[]`
-- **`mean_deg`** — Cluster mean angles `[AOD, AOA, EOD, EOA]` in degrees (eq. 7.7-5); a mean without a spread shifts
-  the angles; NaN or missing: the model mean; default: `[]`
+- **`mean_deg`** — Cluster mean angles `[AOD, AOA, EOD, EOA]` in degrees (eq. 7.7-5); a mean without a spread shifts the
+  angles; NaN or missing: the model mean; NTN models: the EOD entry is minus the satellite elevation (Notes); default:
+  `[]`
 - **`window`** — Delay window `[start, end]` in s, 0 <= start <= end: rows with a scaled delay outside lose their power,
   both limits included (our reading of the brick-wall window of 7.7.1); default: `[]` (none)
 - **`uplink`** — Return the uplink (Notes); all inputs still describe the downlink; default: false
 - **`normalize`** — true: the path powers sum to 1, LOS included; false: the table powers after the K-factor, also
   after the window; default: true
-- **`keep_los`** — Keep the LOS direction while scaling the angles (eq. 7.7-6); CDL-D and CDL-E, not with
-  `mean_deg`; default: false
+- **`keep_los`** — Keep the LOS direction while scaling the angles (eq. 7.7-6); models with a LOS path, not with
+  `mean_deg` (NTN models: except its EOD entry); default: false
 - **`scale_rays`** — Scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the angles; false:
   the widths of the table, as in eq. 7.7-5; default: false
 
@@ -85,6 +90,9 @@ chan = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-C', 3.5e9, 100, 1, 300e-9, [1
 % CDL-D with K = 12 dB and an ASD of 5 degrees, LOS direction kept
 chan = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-D', 3.5e9, 1, 1, [100e-9, 12], [], [], [], [], [], 5, [], [], ...
     false, true, true );
+% NTN-CDL-C seen at a satellite elevation of 70 degrees instead of the 50 degrees of the table
+chan = quadriga_lib.get_channels_cdl( bs, ut, 'NTN-CDL-C', 3.5e9, 1, 1, 50e-9, [], [], [], [], [], [], ...
+    [NaN, NaN, -70] );
 ```
 
 ## Notes:
@@ -97,6 +105,17 @@ chan = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-D', 3.5e9, 1, 1, [100e-9, 12]
 - **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift), with the ends
   swapped in all members. Keep the BS as `tx_array` and set `uplink`; swapping the arrays instead also swaps the angles
   of the model, which is not the reciprocal channel
+- **NTN** (TR 38.811 clause 6.9.1): the NTN-CDL tables hold a satellite elevation α of 50 degrees: all departures at
+  AOD 0 and EOD -50 degrees, without a departure spread, so an ASD or ESD in `spread_deg` other than 0 throws. The EOD
+  entry of `mean_deg` is -α, with 0 < α <= 90 degrees: all departure elevations become -α (eq. 6.9-1), and all arrival
+  elevations, the LOS included, move by α - 50 degrees after the other steps (eq. 6.9-2). For example, at 70 degrees all
+  EOD are -70 degrees and the arrivals 20 degrees higher; without a ZSA request, or with `keep_los`, the LOS arrives at
+  70 degrees. A given EOA mean is the final mean, without the shift (eq. 6.9-2 read literally would subtract
+  α - 50 degrees from it too). TR 38.811 mirrors a ZOA beyond 180 degrees (360 degrees - ZOA); here the rays continue
+  over the pole as for TR 38.901, e.g. the arrivals of NTN-CDL-A cluster 2 from 73 degrees. DS, ASA, ZSA and K for a
+  band, scenario and elevation come from TR 38.811 clause 6.7.2; a moving satellite gives its Doppler shift through
+  `tx_velocity`, e.g. [v_sat · R / (R + h), 0, 0] for the value of TR 38.811 clause 6.9.2 (Notes of
+  [[get_channels_tdl]])
 
 ## See also:
 - [[hdf5_read_channel]] (the fields of the channels)

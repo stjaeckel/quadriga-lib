@@ -770,13 +770,13 @@ namespace quadriga_lib
         const uint_list &n_walls = {},                   // Number of walls per user (TGax), [n_users] or [1]; empty = 0
         double wall_loss_dB = 5.0);                       // Penetration loss for a single wall in dB; TGax defines 5.0 (default) or 7.0
 
-    // Generate the channels of a CDL model of TR 38.901 clause 7.7.1 with real antenna arrays
+    // Generate the channels of a CDL model of TR 38.901 clause 7.7.1 or TR 38.811 clause 6.9.1 with real antenna arrays
     // - One channel per realisation; the model table is scaled by ds_kf, spread_deg, mean_deg and window first
     // - Angle tuples {AOD, AOA, EOD, EOA} in [deg], elevation = 90 - zenith (unlike channel::path_angles)
     std::vector<channel<double>> get_channels_cdl(
         const arrayant<double> &tx_array,      // Tx antenna array (departure side of the tables)
         const arrayant<double> &rx_array,      // Rx antenna array (arrival side of the tables)
-        const std::string &model,              // "CDL-A" to "CDL-E"
+        const std::string &model,              // "CDL-A" to "CDL-E" or "NTN-CDL-A" to "NTN-CDL-D"
         double center_freq = 3.5e9,            // Carrier frequency in [Hz], finite, > 0
         arma::uword n_drop = 1,                // Number of independent realisations, >= 1
         arma::sword seed = -1,                 // Seed >= 0; -1 = system random device
@@ -787,19 +787,19 @@ namespace quadriga_lib
         const double_mat &tx_orientation = {}, // Tx Euler angles (bank, tilt, heading) in [rad], [3, 1] or [1, 3]; empty = 0
         const double_mat &rx_orientation = {}, // Rx Euler angles (bank, tilt, heading) in [rad], [3, 1] or [1, 3]; empty = 0
         const double_list &spread_deg = {},    // Cluster angular spreads {ASD, ASA, ESD, ESA} in [deg], >= 0
-        const double_list &mean_deg = {},      // Cluster mean angles {AOD, AOA, EOD, EOA} in [deg]
+        const double_list &mean_deg = {},      // Cluster mean angles {AOD, AOA, EOD, EOA} in [deg]; NTN: EOD = -satellite elevation
         const double_list &window = {},        // Delay window {start, end} in [s], 0 <= start <= end, both included; empty = none
         bool uplink = false,                   // Return the reversed channel; all inputs describe the downlink
         bool normalize = true,                 // Scale the powers to sum 1 (incl. LOS); false = table powers
         bool keep_los = false,                 // Keep the LOS direction (eq. 7.7-6); models with a LOS row only
         bool scale_rays = false);              // Scale the cluster widths by the same factors as the angles
 
-    // Generate the channels of a TDL model of TR 38.901 clause 7.7.2 or a 3GPP test profile
-    // - One channel per realisation; fading per path and port pair, independent or with the spatial correlation corr; the LOS path of TDL-D and TDL-E at 0.7 max_doppler
-    // - Fixed profiles of TS 38.101-4 and TS 36.101: delays and powers as printed, no ds_kf and no beams
+    // Generate the channels of a TDL model of TR 38.901 clause 7.7.2 or TR 38.811 clause 6.9.2, or a 3GPP test profile
+    // - One channel per realisation; fading per path and port pair, independent or with the spatial correlation corr; the LOS path at 0.7 max_doppler
+    // - Fixed profiles of TS 38.101-4, TS 36.101 and TS 38.101-5: delays and powers as printed, no ds_kf and no beams
     // - All inputs describe the downlink (the BS is the Tx); uplink reverses the finished channel
     std::vector<channel<double>> get_channels_tdl(
-        const std::string &model,                         // "TDL-A" to "TDL-E", or "TDLA30", "TDLB100", "TDLC300", "TDLC60", "TDLD30", "TDLA10", "TDLD10", "EPA", "EVA", "ETU"
+        const std::string &model,                         // "TDL-A" to "TDL-E", "NTN-TDL-A" to "NTN-TDL-D", or "TDLA30", "TDLB100", "TDLC300", "TDLC60", "TDLD30", "TDLA10", "TDLD10", "EPA", "EVA", "ETU", "NTN-TDLA100", "NTN-TDLC5"
         arma::uword n_tx = 1,                             // Number of Tx ports, >= 1
         arma::uword n_rx = 1,                             // Number of Rx ports, >= 1
         double center_freq = 3.5e9,                       // Carrier frequency in [Hz], finite, > 0; only stored in the channel

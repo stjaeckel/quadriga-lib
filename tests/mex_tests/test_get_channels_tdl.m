@@ -9,9 +9,9 @@ function test_get_channels_tdl
 % (test_get_channels_tdl.cpp).
 
 %% Basic call: one realisation, one snapshot, one path per table row, delays [1, 1, n_path]
-models = { 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E' };
-n_path = [ 23, 23, 24, 14, 15 ];
-for m = 1 : 5
+models = { 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E', 'NTN-TDL-A', 'NTN-TDL-B', 'NTN-TDL-C', 'NTN-TDL-D' };
+n_path = [ 23, 23, 24, 14, 15, 3, 4, 3, 4 ];
+for m = 1 : 9
     chan = quadriga_lib.get_channels_tdl( models{m}, 4, 2, 3.5e9, 1, 1 );
     assertEqual( size( chan ), [ 1, 1 ] );
     assertEqual( chan.name, [ models{m}, '_0' ] );
@@ -24,10 +24,10 @@ for m = 1 : 5
     assertEqual( chan.rx_pos, zeros( 3, 1 ) );
 end
 
-%% Fixed profiles of TS 38.101-4 and TS 36.101: one path per printed row (LOS rows included), delays in ns as printed
-models = { 'TDLA30', 'TDLB100', 'TDLC300', 'TDLC60', 'TDLD30', 'TDLA10', 'TDLD10', 'EPA', 'EVA', 'ETU' };
-n_path = [ 12, 12, 12, 12, 11, 16, 11, 7, 9, 9 ];
-for m = 1 : 10
+%% Fixed profiles of TS 38.101-4, TS 36.101 and TS 38.101-5: one path per printed row (LOS rows included), delays in ns
+models = { 'TDLA30', 'TDLB100', 'TDLC300', 'TDLC60', 'TDLD30', 'TDLA10', 'TDLD10', 'EPA', 'EVA', 'ETU', 'NTN-TDLA100', 'NTN-TDLC5' };
+n_path = [ 12, 12, 12, 12, 11, 16, 11, 7, 9, 9, 3, 3 ];
+for m = 1 : 12
     chan = quadriga_lib.get_channels_tdl( models{m}, 2, 2, 3.5e9, 1, 1, NaN );
     assertEqual( chan.name, [ models{m}, '_0' ] );
     assertEqual( size( chan.coeff ), [ 2, 2, n_path(m) ] );
@@ -167,8 +167,9 @@ assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-A', 1, 1, 3.5e9, 1, 1.5 )
 assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-A', 1, 1, 3.5e9, 1, 1, [], [], 0, 0, [], [], [], [], [], [], 1.5 ), ...
     'Input ''n_sin'' must be a non-negative integer.' );
 assert_throws( @() quadriga_lib.get_channels_tdl( 'CDL-A' ), ...
-    ['Input ''model'' must be one of ''TDL-A'', ''TDL-B'', ''TDL-C'', ''TDL-D'', ''TDL-E'', ''TDLA30'', ''TDLB100'', ', ...
-    '''TDLC300'', ''TDLC60'', ''TDLD30'', ''TDLA10'', ''TDLD10'', ''EPA'', ''EVA'', ''ETU''.'] );               % C++
+    ['Input ''model'' must be one of ''TDL-A'', ''TDL-B'', ''TDL-C'', ''TDL-D'', ''TDL-E'', ''NTN-TDL-A'', ''NTN-TDL-B'', ', ...
+    '''NTN-TDL-C'', ''NTN-TDL-D'', ''TDLA30'', ''TDLB100'', ''TDLC300'', ''TDLC60'', ''TDLD30'', ''TDLA10'', ''TDLD10'', ', ...
+    '''EPA'', ''EVA'', ''ETU'', ''NTN-TDLA100'', ''NTN-TDLC5''.'] );                                          % C++
 assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-A', 0 ), 'Input ''n_tx'' must be at least 1.' );              % C++
 assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-A', 1, 1, 3.5e9, 1, 1, [], [], -1 ), ...
     'Input ''max_doppler'' must be finite and >= 0.' );                                                         % C++
