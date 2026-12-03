@@ -57,7 +57,9 @@ FORCE:
 # Python tests
 test: moxunit-lib
 	$(MAKE) /nologo CMAKE_BUILD_DIR=$(CMAKE_BUILD_DIR) USE_NINJA=$(USE_NINJA) matlab=$(matlab) python=$(python) avx2=$(avx2) tests=ON all
-	$(TEST_BIN)
+	@rem test_bin works in a folder below TMP; the build folder is usually excluded from the virus scan, %TEMP% is not
+	if not exist "$(CMAKE_BUILD_DIR)\test_tmp" mkdir "$(CMAKE_BUILD_DIR)\test_tmp"
+	for %%I in ("$(CMAKE_BUILD_DIR)\test_tmp") do set "TMP=%%~fI" && $(TEST_BIN)
 !IF "$(matlab)" == "ON"
 	matlab -batch "run('tests\quadriga_lib_mex_tests.m');"
 !ENDIF
