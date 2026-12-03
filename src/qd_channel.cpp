@@ -68,6 +68,7 @@ applied.
 | Path files (QRT) | [[qrt_file_init]], [[qrt_file_append]], [[qrt_paths_from_scatterers]], [[qrt_file_parse]], [[qrt_file_read]], [[qrt_file_read_raw]], [[qrt_read_cache_init]] |
 | Frequency response | [[freq_response]], [[freq_response_mf]] |
 | Process | [[quantize_delays]], [[crossfade_segments]] |
+| Correlation matrices for TDL channels | [[spatial_correlation]] |
 | Statistics | [[calc_channel_gain]], [[calc_delay_spread]], [[calc_angular_spread]], [[calc_rician_k_factor]], [[calc_xpr]], [[calc_eigenvalues]] |
 | Show | [[export_channel_obj]] |
 

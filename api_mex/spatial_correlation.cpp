@@ -7,7 +7,7 @@
 #include "qd_helpers_mex.hpp"
 
 /*!SECTION
-Channel generators
+Channel data and processing
 SECTION!*/
 
 /*!MD
@@ -23,7 +23,9 @@ MIMO correlation matrix of TS 36.101 and TS 38.101-4 for the TDL models
   in 2D arrays, the column fastest, so their printed matrices list the pairs in another order
 - For the pairs of the BS port (p, m, n) and the UT port (q, k, l), and of (p', m', n') and (q', k', l'), with M, N, K
   and L rows and columns at the BS and the UT:
-  $R = \alpha_V^{((m-m')/(M-1))^2} \alpha_H^{((n-n')/(N-1))^2} \beta_V^{((k-k')/(K-1))^2} \beta_H^{((l-l')/(L-1))^2} g$,
+
+  $$R = \alpha_V^{((m-m')/(M-1))^2} \alpha_H^{((n-n')/(N-1))^2} \beta_V^{((k-k')/(K-1))^2} \beta_H^{((l-l')/(L-1))^2} g$$
+
   with a factor 1 for a dimension of size 1; g = 0 for q ≠ q', g = 1 for q = q' and p = p', otherwise g = −γ for the
   first and +γ for the second UT polarisation
 - The matrix describes the downlink (the BS is the Tx). The `uplink` of [[get_channels_tdl]] reverses the finished
@@ -54,9 +56,11 @@ R = quadriga_lib.spatial_correlation( bs_ports, ut_ports, alpha, beta, gamma );
 % TDLA30-10 with the cross-polarised high correlation, 8 BS and 2 UT ports
 R = quadriga_lib.spatial_correlation( [4, 1, 2], [1, 1, 2], 0.9, 0.9, 0.3 );
 chan = quadriga_lib.get_channels_tdl( 'TDLA30', 8, 2, 3.5e9, 1, 1, [], [1, 1e-3], 10, 0, R );
-% Uplink with the medium correlation of TS 38.104, 4 BS ports and 2 UT ports: the inputs describe the downlink
+
+% Uplink, medium correlation of TS 38.104, 4 BS and 2 UT ports; the inputs describe the downlink
 R_ul = quadriga_lib.spatial_correlation( 4, 2, 0.9, 0.3 );
-ul = quadriga_lib.get_channels_tdl( 'TDL-A', 4, 2, 3.5e9, 1, 1, [], [], 0, 0, R_ul, [], [], [], [], [], 32, true );
+ul = quadriga_lib.get_channels_tdl( 'TDL-A', 4, 2, 3.5e9, 1, 1, [], [], 0, 0, R_ul, [], [], [], [], ...
+    [], 32, true );
 ```
 
 ## Notes:

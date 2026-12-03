@@ -162,6 +162,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 | [qrt_paths_from_scatterers](#qrt_paths_from_scatterers) | Channel data and processing | Path objects of one CIR from spherical path data, for qrt_file_append |
 | [qrt_read_cache_init](#qrt_read_cache_init) | Channel data and processing | Read the metadata of a QRT file into a cache for repeated reads |
 | [quantize_delays](#quantize_delays) | Channel data and processing | Map the path delays to a tap grid by two-tap interpolation |
+| [spatial_correlation](#spatial_correlation) | Channel data and processing | MIMO correlation matrix of TS 36.101 and TS 38.101-4 for the TDL models |
 | [get_channels_cdl](#get_channels_cdl) | Channel generators | Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna arrays |
 | [get_channels_ieee_indoor](#get_channels_ieee_indoor) | Channel generators | Generate indoor MIMO channels of the IEEE TGn, TGac, TGah and TGax models |
 | [get_channels_irs](#get_channels_irs) | Channel generators | Calculate MIMO channel coefficients and delays for paths over an intelligent reflecting surface |
@@ -170,7 +171,6 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 | [get_channels_spherical](#get_channels_spherical) | Channel generators | Calculate MIMO channel coefficients and delays for spherical wave propagation |
 | [get_channels_tdl](#get_channels_tdl) | Channel generators | Generate the channels of a TDL model of TR 38.901 or TR 38.811, or a 3GPP test profile |
 | [get_channels_tr38901](#get_channels_tr38901) | Channel generators | Generate the channels of a TR 38.901 scenario in one call |
-| [spatial_correlation](#spatial_correlation) | Channel generators | MIMO correlation matrix of TS 36.101 and TS 38.101-4 for the TDL models |
 | [gbsm_rays](#gbsm_rays) | Geometry-based stochastic model | Class for the ray data of one link (geometry-based stochastic model) |
 | [conf_file_list](#conf_file_list) | Geometry-based stochastic model | List the scenarios defined by the conf files in a set of directories |
 | [conf_file_read](#conf_file_read) | Geometry-based stochastic model | Read and validate a QuaDRiGa scenario configuration file |
@@ -1460,6 +1460,7 @@ applied.
 | Path files (QRT) | [qrt_file_init](#qrt_file_init), [qrt_file_append](#qrt_file_append), [qrt_paths_from_scatterers](#qrt_paths_from_scatterers), [qrt_file_parse](#qrt_file_parse), [qrt_file_read](#qrt_file_read), [qrt_file_read_raw](#qrt_file_read_raw), [qrt_read_cache_init](#qrt_read_cache_init) |
 | Frequency response | [freq_response](#freq_response), [freq_response_mf](#freq_response_mf) |
 | Process | [quantize_delays](#quantize_delays), [crossfade_segments](#crossfade_segments) |
+| Correlation matrices for TDL channels | [spatial_correlation](#spatial_correlation) |
 | Statistics | [calc_channel_gain](#calc_channel_gain), [calc_delay_spread](#calc_delay_spread), [calc_angular_spread](#calc_angular_spread), [calc_rician_k_factor](#calc_rician_k_factor), [calc_xpr](#calc_xpr), [calc_eigenvalues](#calc_eigenvalues) |
 | Show | [export_channel_obj](#export_channel_obj) |
 
@@ -2928,6 +2929,90 @@ void quadriga_lib::quantize_delays(
 - [calc_delay_spread](#calc_delay_spread) (delay spread, with an optional delay granularity)
 
 ---
+<a id="spatial_correlation"></a>
+## spatial_correlation
+MIMO correlation matrix of TS 36.101 and TS 38.101-4 for the TDL models
+
+Also in: [MATLAB](quadriga_lib_api_mex.md#spatial_correlation) · [Python](quadriga_lib_api_python.md#channel.spatial_correlation)
+
+- The spatial correlation matrix R_spat of the 3GPP test specifications (TS 36.101 and TS 38.101-4, Annex B) for
+  uniform linear and cross-polarised panel arrays at the BS and the UT, as input `corr` of [get_channels_tdl](#get_channels_tdl)
+  (TR 38.901 clause 7.7.5.2); the matrices of real arrays come from the output `corr` of [get_channels_cdl](#get_channels_cdl)
+- Ports of each end in the order of the [generate_antenna](#generate_antenna) panels: the polarisation varies fastest, then the row
+  (`M_P`), then the column (`N_P`). A port pair has the 0-based index `i_ut + n_ut · i_bs`, the order of a downlink
+  `coeff` slice (`i_rx + n_rx · i_tx`). The TS number the antennas with the polarisation slowest and, in 2D arrays,
+  the column fastest, so their printed matrices list the pairs in another order
+- For the pairs of the BS port (p, m, n) and the UT port (q, k, l), and of (p', m', n') and (q', k', l'), with M, N, K
+  and L rows and columns at the BS and the UT:
+
+  $$R = \alpha_V^{((m-m')/(M-1))^2} \alpha_H^{((n-n')/(N-1))^2} \beta_V^{((k-k')/(K-1))^2} \beta_H^{((l-l')/(L-1))^2} g$$
+
+  with a factor 1 for a dimension of size 1; g = 0 for q ≠ q', g = 1 for q = q' and p = p', otherwise g = −γ for the
+  first and +γ for the second UT polarisation
+- The matrix describes the downlink (the BS is the Tx). The `uplink` of [get_channels_tdl](#get_channels_tdl) reverses the finished
+  channel, whose pairs then have the index `i_bs + n_bs · i_ut`; this gives the uplink matrices of TS 36.104 and
+  TS 38.104 with the pairs reordered
+
+### Declaration:
+```cpp
+arma::cx_cube quadriga_lib::spatial_correlation(
+    const uint_list &bs_ports,
+    const uint_list &ut_ports,
+    const double_list &alpha = {},
+    const double_list &beta = {},
+    double gamma = 0.0);
+```
+
+### Inputs:
+- **`bs_ports`** — BS ports `{M_P, N_P, P}`: per column (vertical), per row (horizontal), and the number of
+  polarisations, 1 or 2 (not the `pol` code of [generate_antenna](#generate_antenna)); missing or zero entries are 1; (N1, N2, P) in
+  the TS; at most 4096 port pairs together with `ut_ports`
+- **`ut_ports`** — UT ports `{M_P, N_P, P}`, as `bs_ports`
+- **`alpha`** *(optional)* — BS correlation `{vertical, horizontal}` (α1 and α2 in the TS), in [0, 1]; one value
+  for both; omitted = 0
+- **`beta`** *(optional)* — UT correlation `{vertical, horizontal}`, in [0, 1]; one value for both; omitted = 0
+- **`gamma`** *(optional)* — Cross-polar correlation γ between the two BS polarisations, in [−1, 1]; no effect with one
+  BS polarisation
+
+### Returns:
+- Correlation matrix `[n_pair, n_pair, 1]`, `n_pair = n_bs · n_ut`, with imaginary part 0
+
+### Example:
+```cpp
+// TDLA30-10 with the cross-polarised high correlation, 8 BS and 2 UT ports
+const arma::cx_cube R = quadriga_lib::spatial_correlation({4, 1, 2}, {1, 1, 2}, 0.9, 0.9, 0.3);
+auto chan = quadriga_lib::get_channels_tdl("TDLA30", 8, 2, 3.5e9, 1, 1, {}, {1.0, 1e-3}, 10.0, 0.0, R);
+
+// Uplink, medium correlation of TS 38.104, 4 BS and 2 UT ports; the inputs describe the downlink
+const arma::cx_cube R_ul = quadriga_lib::spatial_correlation({4}, {2}, 0.9, 0.3);
+auto ul = quadriga_lib::get_channels_tdl("TDL-A", 4, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, R_ul, {}, {}, {},
+                                         {}, {}, 32, true);
+```
+
+### Notes:
+- **Levels of the TS** (α at the BS, β at the UT):
+
+  | Level | α | β | γ | Arrays, direction | Source |
+  | --- | --- | --- | --- | --- | --- |
+  | Low | 0 | 0 | | linear, both | TS 36.101, 36.104, 38.101-4, 38.104 |
+  | Medium | 0.3 | 0.9 | | linear, downlink | TS 36.101, 38.101-4 |
+  | Medium | 0.9 | 0.3 | | linear, uplink | TS 36.104, 38.104 |
+  | Medium A | 0.3 | 0.3874 | | linear, downlink | TS 36.101, 38.101-4 |
+  | Medium B | 0.3 | 0.005154 | | linear, downlink | TS 36.101, 38.101-4 |
+  | Medium C | 0 | 0.07179 | | linear, downlink | TS 38.101-4 |
+  | High | 0.9 | 0.9 | | linear, both | TS 36.101, 36.104, 38.101-4, 38.104 |
+  | Medium (TS 36.101: Medium A) | 0.3 | 0.6 | 0.2 | cross-polarised, downlink | TS 36.101, 38.101-4 |
+  | High | 0.9 | 0.9 | 0.3 | cross-polarised, downlink | TS 36.101, 38.101-4 |
+  | Low | 0 | 0 | 0 | cross-polarised, uplink (the only level) | TS 36.104, 38.104 |
+- **Rounding**: the TS print the matrices with 4 digits and regularise some of them as (R + a I) / (1 + a), so that
+  they stay positive semidefinite; the values returned here are not rounded and need no regularisation
+
+### See also:
+- [get_channels_tdl](#get_channels_tdl) (the TDL channels with this correlation)
+- [get_channels_cdl](#get_channels_cdl) (the correlation of a CDL model between real arrays)
+- [generate_antenna](#generate_antenna) (the port order of the panel arrays)
+
+---
 
 <a id="sec-channel-generators"></a>
 # Channel generators
@@ -2984,6 +3069,7 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#get_channels_cdl) · [Python](quadriga
   translation and scaling (7.7.5.1), delay window, power normalisation; rows without power are removed. Then each
   cluster gets 20 rays with a random coupling of their angles and random polarisation phases, drawn anew for each of
   the `n_drop` realisations; the ends can move
+- Clause, equation and table numbers without a document are those of TR 38.901
 
 ### Declaration:
 ```cpp
@@ -3026,12 +3112,13 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
   only the LOS path; NaN or missing: default
 - **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; omitted =
   one snapshot
-- **`tx_velocity`**, **`rx_velocity`** *(optional)* — Velocity of each end in m/s, `[3, 1]`; the Doppler shift of a ray
-  is positive when the end moves along its departure (Tx) or arrival (Rx) direction; omitted = 0
+- **`tx_velocity`**, **`rx_velocity`** *(optional)* — Cartesian velocity `[v_x, v_y, v_z]` of each end in m/s in the
+  GCS (speed and direction, not angles), `[3, 1]`; the Doppler shift of a ray is positive when the end moves along its
+  departure (Tx) or arrival (Rx) direction; omitted = 0
 - **`tx_orientation`**, **`rx_orientation`** *(optional)* — Euler angles (bank, tilt, heading) of the arrays in rad,
   `[3, 1]`; omitted = 0
-- **`spread_deg`** *(optional)* — Cluster angular spreads `{ASD, ASA, ESD, ESA}` in degrees, >= 0 (Annex A.5): the
-  angles are scaled around their mean to reach them; a spread the model cannot reach throws; NaN or missing: not
+- **`spread_deg`** *(optional)* — Cluster angular spreads `{ASD, ASA, ESD, ESA}` in degrees, >= 0 (TR 38.901 Annex A.5):
+  the angles are scaled around their mean to reach them; a spread the model cannot reach throws; NaN or missing: not
   scaled
 - **`mean_deg`** *(optional)* — Cluster mean angles `{AOD, AOA, EOD, EOA}` in degrees (eq. 7.7-5); a mean without a
   spread shifts the angles; NaN or missing: the model mean; NTN models: the EOD entry is minus the satellite elevation
@@ -3066,19 +3153,25 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
 ```cpp
 const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 4}, {}, {3, 1});
 const auto ut = quadriga_lib::generate_antenna<double>("xpol");
+
 // CDL-C, 300 ns, 100 realisations over 10 ms, UT at 10 m/s
-auto chan = quadriga_lib::get_channels_cdl(bs, ut, "CDL-C", 3.5e9, 100, 1, {300e-9}, {10e-3, 1e-3}, {}, {10.0, 0.0, 0.0});
+auto chan = quadriga_lib::get_channels_cdl(bs, ut, "CDL-C", 3.5e9, 100, 1, {300e-9}, {10e-3, 1e-3}, {},
+                                           {10.0, 0.0, 0.0});
+
 // CDL-D with K = 12 dB and an ASD of 5 degrees, LOS direction kept
-auto c2 = quadriga_lib::get_channels_cdl(bs, ut, "CDL-D", 3.5e9, 1, 1, {100e-9, 12.0}, {}, {}, {}, {}, {}, {5.0}, {}, {},
-                                         false, true, true);
+auto c2 = quadriga_lib::get_channels_cdl(bs, ut, "CDL-D", 3.5e9, 1, 1, {100e-9, 12.0}, {}, {}, {}, {},
+                                         {}, {5.0}, {}, {}, false, true, true);
+
 // NTN-CDL-C seen at a satellite elevation of 70 degrees instead of the 50 degrees of the table
-auto c3 = quadriga_lib::get_channels_cdl(bs, ut, "NTN-CDL-C", 3.5e9, 1, 1, {50e-9}, {}, {}, {}, {}, {}, {},
-                                         {arma::datum::nan, arma::datum::nan, -70.0});
+auto c3 = quadriga_lib::get_channels_cdl(bs, ut, "NTN-CDL-C", 3.5e9, 1, 1, {50e-9}, {}, {}, {}, {}, {},
+                                         {}, {arma::datum::nan, arma::datum::nan, -70.0});
+
 // TDL-C with the spatial correlation of CDL-C between these arrays (32 x 2 ports)
 arma::cx_cube R;
-quadriga_lib::get_channels_cdl(bs, ut, "CDL-C", 3.5e9, 1, 1, {300e-9}, {}, {}, {}, {}, {}, {}, {}, {}, false, true, false,
-                               false, &R);
-auto c4 = quadriga_lib::get_channels_tdl("TDL-C", 32, 2, 3.5e9, 1, 1, {300e-9}, {1.0, 1e-3}, 10.0, 0.0, R);
+quadriga_lib::get_channels_cdl(bs, ut, "CDL-C", 3.5e9, 1, 1, {300e-9}, {}, {}, {}, {}, {}, {}, {}, {},
+                               false, true, false, false, &R);
+auto c4 = quadriga_lib::get_channels_tdl("TDL-C", 32, 2, 3.5e9, 1, 1, {300e-9},
+                                         {1.0, 1e-3}, 10.0, 0.0, R);
 ```
 
 ### Notes:
@@ -3091,31 +3184,35 @@ auto c4 = quadriga_lib::get_channels_tdl("TDL-C", 32, 2, 3.5e9, 1, 1, {300e-9}, 
 - **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift), with the ends
   swapped in all members. Keep the BS as `tx_array` and set `uplink`; swapping the arrays instead also swaps the angles
   of the model, which is not the reciprocal channel
-- **NTN** (TR 38.811 clause 6.9.1): the NTN-CDL tables hold a satellite elevation α of 50 degrees: all departures at
-  AOD 0 and EOD -50 degrees, without a departure spread, so an ASD or ESD in `spread_deg` other than 0 throws. The EOD
-  entry of `mean_deg` is -α, with 0 < α <= 90 degrees: all departure elevations become -α (eq. 6.9-1), and all arrival
-  elevations, the LOS included, move by α - 50 degrees after the other steps (eq. 6.9-2). For example, at 70 degrees all
-  EOD are -70 degrees and the arrivals 20 degrees higher; without a ZSA request, or with `keep_los`, the LOS arrives at
-  70 degrees. A given EOA mean is the final mean, without the shift (eq. 6.9-2 read literally would subtract
-  α - 50 degrees from it too). TR 38.811 mirrors a ZOA beyond 180 degrees (360 degrees - ZOA); here the rays continue
-  over the pole as for TR 38.901; e.g. above about 73 degrees satellite elevation, the cluster-2 arrivals of NTN-CDL-A
-  pass the zenith (ZOA < 0), which the TR 38.811 rule does not cover. DS, ASA, ZSA and K for a band, scenario and
-  elevation come from TR 38.811 clause 6.7.2; a moving satellite gives its Doppler shift through `tx_velocity`, e.g.
-  [v_sat · R / (R + h), 0, 0] for the value of TR 38.811 clause 6.9.2 (Notes of
-  [get_channels_tdl](#get_channels_tdl))
-- **Spatial correlation** `corr`: the exact mean of h · h^H / P over the random coupling and phases of the rays: for
-  each pair of polarisations, the Kronecker product of the Tx and the Rx port covariances over the ray directions of
-  the cluster, the cross-polar pairs weighted by 1 / XPR. The diagonal holds the array gains, so it is not 1 in
-  general. The LOS slice is vec(l) · vec(l)^H, with l the LOS coefficients of the first snapshot over the square root
-  of the LOS power. `corr` does not depend on `n_drop`, `seed`, `time_grid` or the velocities and needs
-  n_pair² · n_path · 16 bytes, e.g. 25 MB for 64 x 4 ports and CDL-C
+- **NTN** (TR 38.811 clause 6.9.1): the NTN-CDL tables hold a satellite elevation α = 50 degrees; the EOD entry of
+  `mean_deg` sets another as -α (0 < α <= 90 degrees):
+  - Departures: all at AOD 0 and EOD -α (TR 38.811 eq. 6.9-1), without a departure spread, so an ASD or ESD in
+    `spread_deg` other than 0 throws
+  - Arrivals: all elevations, the LOS included, move by α - 50 degrees after the other steps (TR 38.811 eq. 6.9-2),
+    e.g. 20 degrees higher at α = 70 degrees, where the LOS arrives at 70 degrees without a ZSA request or with
+    `keep_los`. A given EOA mean is the final mean, without the shift (read literally, the equation would also
+    subtract α - 50 degrees from it)
+  - Poles: TR 38.811 mirrors a ZOA beyond 180 degrees (360 degrees - ZOA); here the rays continue over the pole as for
+    TR 38.901, e.g. above a satellite elevation of about 73 degrees the cluster-2 arrivals of NTN-CDL-A pass the
+    zenith (ZOA < 0), which the TR 38.811 rule does not cover
+  - DS, ASA, ZSA and K for a band, scenario and elevation come from TR 38.811 clause 6.7.2
+  - A moving satellite gives its Doppler shift through `tx_velocity`, e.g. [v_sat · R / (R + h), 0, 0] for the value
+    of TR 38.811 clause 6.9.2 (Notes of [get_channels_tdl](#get_channels_tdl))
+- **Spatial correlation** `corr`: the exact mean of h · h^H / P over the random coupling and phases of the rays
+  - Fading paths: for each pair of polarisations, the Kronecker product of the Tx and the Rx port covariances over the
+    ray directions of the cluster, the cross-polar pairs weighted by 1 / XPR. The diagonal holds the array gains, so it
+    is not 1 in general
+  - LOS path: vec(l) · vec(l)^H, with l the LOS coefficients of the first snapshot over the square root of the LOS power
+  - `corr` does not depend on `n_drop`, `seed`, `time_grid` or the velocities and needs n_pair² · n_path · 16 bytes,
+    e.g. 25 MB for 64 x 4 ports and CDL-C
 - **CDL to TDL**: [get_channels_tdl](#get_channels_tdl) with the TDL of the same letter and the same `ds_kf` and `window` takes
-  `corr` as it is (Example). Its paths then have the spatial covariance of the CDL model with these arrays, but the classical
-  Doppler spectrum instead of that of the cluster directions, and one delay per path. For a model with a LOS path,
-  also pass l of a downlink call as `los_matrix`, `chan[0].coeff[0].slice(0) / std::sqrt(chan[0].path_gain[0][0])`;
-  without it, the LOS path lacks the array gains and the K-factor of the port pairs is wrong. For a fixed profile,
-  such as TDLA30 from CDL-A, pass one slice `[n_pair, n_pair, 1]`: the mean of the slices of the fading paths
-  weighted by their `path_gain`
+  `corr` as it is (Example). Its paths then have the spatial covariance of the CDL model with these arrays, but the
+  classical Doppler spectrum instead of that of the cluster directions, and one delay per path
+  - Models with a LOS path: also pass l of a downlink call as `los_matrix`,
+    `chan[0].coeff[0].slice(0) / std::sqrt(chan[0].path_gain[0][0])`; without it, the LOS path lacks the array gains
+    and the K-factor of the port pairs is wrong
+  - Fixed profile, such as TDLA30 from CDL-A: pass one slice `[n_pair, n_pair, 1]`, the mean of the slices of the
+    fading paths weighted by their `path_gain`
 
 ### See also:
 - [channel](#channel) (the returned objects)
@@ -3690,6 +3787,7 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#get_channels_tdl) · [Python](quadriga
   between the port pairs (7.7.5.2)
 - Also the NTN-TDL models of TR 38.811 clause 6.9.2 for satellite links, and the fixed test profiles of TS 38.101-4,
   TS 36.101 and TS 38.101-5 (e.g. TDLA30, EPA, NTN-TDLA100) with their delays and powers as printed
+- Clause, equation and table numbers without a document are those of TR 38.901
 
 ### Declaration:
 ```cpp
@@ -3768,50 +3866,62 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 ```cpp
 // TDL-B, 300 ns, 2 x 2 ports, 10 realisations, f_D = 100 Hz over 100 ms
 auto chan = quadriga_lib::get_channels_tdl("TDL-B", 2, 2, 3.5e9, 10, 1, {300e-9}, {0.1, 1e-3}, 100.0);
+
 // TDL-D with K = 12 dB and a 60 x 30 degree Tx beam pointing at the strongest row
-auto c2 = quadriga_lib::get_channels_tdl("TDL-D", 1, 2, 3.5e9, 1, 1, {100e-9, 12.0}, {}, 0.0, 0.0, {}, {}, {60.0, 30.0});
+auto c2 = quadriga_lib::get_channels_tdl("TDL-D", 1, 2, 3.5e9, 1, 1, {100e-9, 12.0}, {}, 0.0, 0.0, {},
+                                         {}, {60.0, 30.0});
+
 // TDLD30 of TS 38.101-4 with its 2 x 2 LOS matrix, f_D = 75 Hz over 100 ms
 const arma::cx_mat H = {{1.0, arma::cx_double(0.0, 1.0)}, {1.0, arma::cx_double(0.0, -1.0)}};
 auto c3 = quadriga_lib::get_channels_tdl("TDLD30", 2, 2, 28e9, 1, 1, {}, {0.1, 1e-3}, 75.0, 0.0, {}, H);
-// NTN-TDL-A at 2 GHz: a LEO satellite at 600 km seen at 50 degrees (Notes) and a UT at 3 km/h (f_D = 5.56 Hz)
-auto c4 = quadriga_lib::get_channels_tdl("NTN-TDL-A", 1, 2, 2e9, 1, 1, {50e-9}, {1e-3, 1e-5}, 5.56, 29.6e3);
+
+// NTN-TDL-A at 2 GHz: LEO satellite at 600 km seen at 50 degrees (Notes), UT at 3 km/h (f_D = 5.56 Hz)
+auto c4 = quadriga_lib::get_channels_tdl("NTN-TDL-A", 1, 2, 2e9, 1, 1, {50e-9},
+                                         {1e-3, 1e-5}, 5.56, 29.6e3);
 ```
 
 ### Notes:
-- **Fading** (7.7.2): with N = `n_sin` and the path power P, a fading path of a port pair is
-  `sqrt(P / N) · sum_k exp(j (2π f_D t cos(2π (k + u) / N) + φ_k))`, with u in [0, 1) and the phases φ_k
-  drawn anew for each path, port pair and realisation, so they are uncorrelated without `corr`; averaged over
-  realisations, the autocorrelation is J0(2π f_D τ). The LOS path is `sqrt(P) · los_matrix · exp(j (2π 0.7 f_D t + φ))`, with one random phase φ per
-  realisation for all port pairs. Every coefficient is then multiplied by `exp(j 2π f_s t)`
+- **Fading** (7.7.2), with N = `n_sin` and the path power P:
+  - A fading path of a port pair is `sqrt(P / N) · sum_k exp(j (2π f_D t cos(2π (k + u) / N) + φ_k))`, with u in
+    [0, 1) and the phases φ_k drawn anew for each path, port pair and realisation, so they are uncorrelated without
+    `corr`; averaged over realisations, the autocorrelation is J0(2π f_D τ)
+  - The LOS path is `sqrt(P) · los_matrix · exp(j (2π 0.7 f_D t + φ))`, with one random phase φ per realisation for
+    all port pairs
+  - Every coefficient is then multiplied by `exp(j 2π f_s t)`
 - **Spatial correlation**: with `corr`, the vector of the port pairs of each fading path is multiplied by the
-  Hermitian root L of R (L · L^H = R); the LOS path is not changed. A diagonal other than 1 also sets the power
-  of the port pairs, e.g. the array gains of a `corr` from [get_channels_cdl](#get_channels_cdl). R must be Hermitian within 1e-6 times its
-  largest diagonal value; eigenvalues down to -1e-3 times
-  that value, e.g. of the TS matrices printed with 4 digits, are set to 0. A complex matrix `R` `[n, n]` is passed as
-  `arma::cx_cube(R.memptr(), n, n, 1)`
+  Hermitian root L of R (L · L^H = R); the LOS path is not changed
+  - A diagonal other than 1 also sets the power of the port pairs, e.g. the array gains of a `corr` from
+    [get_channels_cdl](#get_channels_cdl)
+  - R must be Hermitian within 1e-6 times its largest diagonal value; eigenvalues down to -1e-3 times that value,
+    e.g. of the TS matrices printed with 4 digits, are set to 0
+  - A complex matrix `R` `[n, n]` is passed as `arma::cx_cube(R.memptr(), n, n, 1)`
 - **K-factor and beams**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last TDL-D delay is 416 µs.
   Beams act after the K-factor and keep the delays, so K and the delay spread can change. With a low K, the strongest
   row and so the default beam direction can be a fading one (TDL-D below about -4.4 dB, TDL-E below about -6.5 dB).
   Beams together with a `corr` from [get_channels_cdl](#get_channels_cdl) count the arrays twice
-- **NTN** (TR 38.811 clause 6.9.2): the NTN-TDL tables hold a satellite elevation of 50 degrees; `ds_kf` for a band,
-  scenario and elevation comes from TR 38.811 clause 6.7.2. The beams act on the NTN-CDL rows at this elevation; all
-  their departures are equal, so a Tx beam keeps all rows or none. The motion of the satellite shifts all paths by
-  `doppler_shift` = (v_sat / c) · (R / (R + h)) · cos α · f_c, with the satellite speed v_sat, the speed of light c, the
-  earth radius R, the altitude h, the satellite elevation α and the carrier frequency f_c; the formula gives the
-  magnitude, positive for an approaching and negative for a receding satellite, e.g. 29.6 kHz for a LEO satellite at
-  h = 600 km (v_sat = 7.5622 km/s, R = 6371 km) at 50 degrees and 2 GHz (Example)
-- **Fixed profiles**: the tables of TS 38.101-4 Annex B.2.1, TS 36.101 Tables B.2.1-2 to B.2.1-4 and TS 38.101-5 Annex
-  B.2.1, with the delays and powers as printed (`normalize` scales the powers to sum 1); `ds_kf` and the beams are
-  errors, all other inputs work. A test case such as TDLA30-10, EVA70 or NTN-TDLA100-200 adds the maximum Doppler shift
-  in Hz: `max_doppler` = 10, 70 or 200. TS 38.101-4 derived its profiles from TDL-A to TDL-D with delays rounded to 5 ns
-  (2 ns for TDLA10 and TDLD10), merged taps and powers rounded to 0.1 dB, so TDLA30 has 12 taps, where `"TDL-A"` with
-  `ds_kf` = 30 ns has 23 at other delays. TS 38.101-5 derived NTN-TDLA100 and NTN-TDLC5 from NTN-TDL-A and NTN-TDL-C in
-  the same way, with delays rounded to 5 ns; NTN-TDLC5 corresponds to NTN-TDL-C with K = 8.07 dB (TS 38.101-5
-  derived it at 8.05 dB), not its default 10 dB.
-  The first tap of TDLD30, TDLD10 and NTN-TDLC5 (Ricean in the TS) is a LOS path and a fading path at delay 0; the TS
-  give no LOS Doppler shift, so the 0.7 f_D of TR 38.901 is used. TS 38.101-4 and TS 38.101-5 take the LOS matrix from
-  their static channel, in TS 38.101-4 [1 j; 1 −j] for 2 x 2 ports (Example); for more ports, reorder the TS matrix to
-  the port order of `corr` (polarisation fastest, see [spatial_correlation](#spatial_correlation))
+- **NTN** (TR 38.811 clause 6.9.2): the NTN-TDL tables hold a satellite elevation of 50 degrees
+  - `ds_kf` for a band, scenario and elevation comes from TR 38.811 clause 6.7.2
+  - The beams act on the NTN-CDL rows at this elevation; all their departures are equal, so a Tx beam keeps all rows
+    or none
+  - The motion of the satellite shifts all paths by `doppler_shift` = (v_sat / c) · (R / (R + h)) · cos α · f_c, with
+    the satellite speed v_sat, the speed of light c, the earth radius R, the altitude h, the satellite elevation α and
+    the carrier frequency f_c. The formula gives the magnitude, positive for an approaching and negative for a
+    receding satellite, e.g. 29.6 kHz for a LEO satellite at h = 600 km (v_sat = 7.5622 km/s, R = 6371 km) at
+    50 degrees and 2 GHz (Example)
+- **Fixed profiles**: the tables of TS 38.101-4 Annex B.2.1, TS 36.101 Tables B.2.1-2 to B.2.1-4 and TS 38.101-5
+  Annex B.2.1, with the delays and powers as printed (`normalize` scales the powers to sum 1); `ds_kf` and the beams
+  are errors, all other inputs work
+  - A test case such as TDLA30-10, EVA70 or NTN-TDLA100-200 adds `max_doppler` in Hz: 10, 70 or 200
+  - TS 38.101-4 derived its profiles from TDL-A to TDL-D (delays rounded to 5 ns, 2 ns for TDLA10 and TDLD10; taps
+    merged; powers rounded to 0.1 dB), so TDLA30 has 12 taps, where `"TDL-A"` with `ds_kf` = 30 ns has 23 at other
+    delays
+  - TS 38.101-5 derived NTN-TDLA100 and NTN-TDLC5 from NTN-TDL-A and NTN-TDL-C in the same way (delays rounded to
+    5 ns); NTN-TDLC5 corresponds to NTN-TDL-C with K = 8.07 dB (8.05 dB in TS 38.101-5), not its default 10 dB
+  - The first tap of TDLD30, TDLD10 and NTN-TDLC5 (Ricean in the TS) is a LOS path and a fading path at delay 0; the
+    TS give no LOS Doppler shift, so the 0.7 f_D of TR 38.901 is used
+  - TS 38.101-4 and TS 38.101-5 take the LOS matrix from their static channel, in TS 38.101-4 [1 j; 1 −j] for 2 x 2
+    ports (Example); for more ports, reorder the TS matrix to the port order of `corr` (polarisation fastest, see
+    [spatial_correlation](#spatial_correlation))
 - **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift)
 
 ### See also:
@@ -3978,86 +4088,6 @@ auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}
 - [get_channels_layout](#get_channels_layout) (channels of any layout)
 - [get_channels_ieee_indoor](#get_channels_ieee_indoor) (the IEEE indoor models)
 - [get_channels_cdl](#get_channels_cdl) (the CDL link-level models)
-
----
-<a id="spatial_correlation"></a>
-## spatial_correlation
-MIMO correlation matrix of TS 36.101 and TS 38.101-4 for the TDL models
-
-Also in: [MATLAB](quadriga_lib_api_mex.md#spatial_correlation) · [Python](quadriga_lib_api_python.md#channel.spatial_correlation)
-
-- The spatial correlation matrix R_spat of the 3GPP test specifications (TS 36.101 and TS 38.101-4, Annex B) for
-  uniform linear and cross-polarised panel arrays at the BS and the UT, as input `corr` of [get_channels_tdl](#get_channels_tdl)
-  (TR 38.901 clause 7.7.5.2); the matrices of real arrays come from the output `corr` of [get_channels_cdl](#get_channels_cdl)
-- Ports of each end in the order of the [generate_antenna](#generate_antenna) panels: the polarisation varies fastest, then the row
-  (`M_P`), then the column (`N_P`). A port pair has the 0-based index `i_ut + n_ut · i_bs`, the order of a downlink
-  `coeff` slice (`i_rx + n_rx · i_tx`). The TS number the antennas with the polarisation slowest and, in 2D arrays,
-  the column fastest, so their printed matrices list the pairs in another order
-- For the pairs of the BS port (p, m, n) and the UT port (q, k, l), and of (p', m', n') and (q', k', l'), with M, N, K
-  and L rows and columns at the BS and the UT:
-  $R = \alpha_V^{((m-m')/(M-1))^2} \alpha_H^{((n-n')/(N-1))^2} \beta_V^{((k-k')/(K-1))^2} \beta_H^{((l-l')/(L-1))^2} g$,
-  with a factor 1 for a dimension of size 1; g = 0 for q ≠ q', g = 1 for q = q' and p = p', otherwise g = −γ for the
-  first and +γ for the second UT polarisation
-- The matrix describes the downlink (the BS is the Tx). The `uplink` of [get_channels_tdl](#get_channels_tdl) reverses the finished
-  channel, whose pairs then have the index `i_bs + n_bs · i_ut`; this gives the uplink matrices of TS 36.104 and
-  TS 38.104 with the pairs reordered
-
-### Declaration:
-```cpp
-arma::cx_cube quadriga_lib::spatial_correlation(
-    const uint_list &bs_ports,
-    const uint_list &ut_ports,
-    const double_list &alpha = {},
-    const double_list &beta = {},
-    double gamma = 0.0);
-```
-
-### Inputs:
-- **`bs_ports`** — BS ports `{M_P, N_P, P}`: per column (vertical), per row (horizontal), and the number of
-  polarisations, 1 or 2 (not the `pol` code of [generate_antenna](#generate_antenna)); missing or zero entries are 1; (N1, N2, P) in
-  the TS; at most 4096 port pairs together with `ut_ports`
-- **`ut_ports`** — UT ports `{M_P, N_P, P}`, as `bs_ports`
-- **`alpha`** *(optional)* — BS correlation `{vertical, horizontal}` (α1 and α2 in the TS), in [0, 1]; one value
-  for both; omitted = 0
-- **`beta`** *(optional)* — UT correlation `{vertical, horizontal}`, in [0, 1]; one value for both; omitted = 0
-- **`gamma`** *(optional)* — Cross-polar correlation γ between the two BS polarisations, in [−1, 1]; no effect with one
-  BS polarisation
-
-### Returns:
-- Correlation matrix `[n_pair, n_pair, 1]`, `n_pair = n_bs · n_ut`, with imaginary part 0
-
-### Example:
-```cpp
-// TDLA30-10 with the cross-polarised high correlation, 8 BS and 2 UT ports
-const arma::cx_cube R = quadriga_lib::spatial_correlation({4, 1, 2}, {1, 1, 2}, 0.9, 0.9, 0.3);
-auto chan = quadriga_lib::get_channels_tdl("TDLA30", 8, 2, 3.5e9, 1, 1, {}, {1.0, 1e-3}, 10.0, 0.0, R);
-// Uplink with the medium correlation of TS 38.104, 4 BS ports and 2 UT ports: the inputs describe the downlink
-const arma::cx_cube R_ul = quadriga_lib::spatial_correlation({4}, {2}, 0.9, 0.3);
-auto ul = quadriga_lib::get_channels_tdl("TDL-A", 4, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, R_ul, {}, {}, {}, {}, {}, 32, true);
-```
-
-### Notes:
-- **Levels of the TS** (α at the BS, β at the UT):
-
-  | Level | α | β | γ | Arrays, direction | Source |
-  | --- | --- | --- | --- | --- | --- |
-  | Low | 0 | 0 | | linear, both | TS 36.101, 36.104, 38.101-4, 38.104 |
-  | Medium | 0.3 | 0.9 | | linear, downlink | TS 36.101, 38.101-4 |
-  | Medium | 0.9 | 0.3 | | linear, uplink | TS 36.104, 38.104 |
-  | Medium A | 0.3 | 0.3874 | | linear, downlink | TS 36.101, 38.101-4 |
-  | Medium B | 0.3 | 0.005154 | | linear, downlink | TS 36.101, 38.101-4 |
-  | Medium C | 0 | 0.07179 | | linear, downlink | TS 38.101-4 |
-  | High | 0.9 | 0.9 | | linear, both | TS 36.101, 36.104, 38.101-4, 38.104 |
-  | Medium (TS 36.101: Medium A) | 0.3 | 0.6 | 0.2 | cross-polarised, downlink | TS 36.101, 38.101-4 |
-  | High | 0.9 | 0.9 | 0.3 | cross-polarised, downlink | TS 36.101, 38.101-4 |
-  | Low | 0 | 0 | 0 | cross-polarised, uplink (the only level) | TS 36.104, 38.104 |
-- **Rounding**: the TS print the matrices with 4 digits and regularise some of them as (R + a I) / (1 + a), so that
-  they stay positive semidefinite; the values returned here are not rounded and need no regularisation
-
-### See also:
-- [get_channels_tdl](#get_channels_tdl) (the TDL channels with this correlation)
-- [get_channels_cdl](#get_channels_cdl) (the correlation of a CDL model between real arrays)
-- [generate_antenna](#generate_antenna) (the port order of the panel arrays)
 
 ---
 

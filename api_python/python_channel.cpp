@@ -17,6 +17,7 @@ namespace py = pybind11;
 #include "qpy_link_level.cpp"
 #include "qpy_qrt_file.cpp"
 #include "qpy_quantize_delays.cpp"
+#include "qpy_spatial_correlation.cpp"
 
 void quadriga_lib_channel(py::module_ &m)
 {
