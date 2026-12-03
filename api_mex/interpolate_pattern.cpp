@@ -46,7 +46,7 @@ Interpolate the polarimetric field pattern of an antenna array at given azimuth 
 - **`freq_new`** — Target frequencies in Hz, finite; selects the multi-frequency mode; ascending or descending order is
   fastest; `[n_freq]`; default: the center frequencies of the entries in order
 - **`use_kernel`** — Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2 (error if unavailable or if the pattern has more than
-  2^31 - 1 samples); other values raise an error; default: 0
+  $2^{31} - 1$ samples); other values raise an error; default: 0
 
 ## Outputs:
 - **`V`** — Complex e-theta (vertical) field; `[n_out, n_ang]`, multi-frequency mode `[n_out, n_ang, n_freq]`
@@ -65,10 +65,10 @@ Interpolate the polarimetric field pattern of an antenna array at given azimuth 
   linear where the two values have nearly opposite phases or one of them is zero. Target frequencies outside the range
   of the center frequencies take the nearest entry (no extrapolation). Consecutive target frequencies with the same
   bracketing entries reuse the spatial results
-- **Angles**: not range-checked; values outside [-π, π] and [-π/2, π/2] denote the same direction; an elevation beyond
-  ±π/2 crosses the pole, so e-theta and e-phi have the opposite sign of the same direction given in range. NaN or
-  infinite angles give NaN in all outputs of that angle and output, without an error. `azimuth` of size `[1, 0]` or
-  `[n_out, 0]` gives empty outputs; `[]` raises an error
+- **Angles**: not range-checked; values outside $[-\pi, \pi]$ and $[-\pi/2, \pi/2]$ denote the same direction; an
+  elevation beyond $\pm\pi/2$ crosses the pole, so e-theta and e-phi have the opposite sign of the same direction given
+  in range. NaN or infinite angles give NaN in all outputs of that angle and output, without an error. `azimuth` of size
+  `[1, 0]` or `[n_out, 0]` gives empty outputs; `[]` raises an error
 - **Poles**: on a pole of the local frame (a direction along the z-axis of the oriented array) the local azimuth is
   chosen so that the local and the global theta unit vectors agree: the polarization is not rotated there
 - **Kernels**: GENERIC computes in double precision; AVX2 in single precision, with errors of up to about 2e-6 of the

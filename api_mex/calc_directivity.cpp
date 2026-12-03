@@ -12,8 +12,8 @@ SECTION!*/
 # CALC_DIRECTIVITY
 Calculate the directivity in dBi of the elements of an antenna array
 
-- Measures how strongly an element concentrates its power: `D = 10 log10(P_max / P_mean)` with the peak radiation
-  intensity `P_max` and its mean `P_mean` over the sphere; an isotropic radiator has 0 dBi
+- Measures how strongly an element concentrates its power: $D = 10 \log_{10}(P_\mathrm{max} / \bar{P})$ with the peak
+  radiation intensity $P_\mathrm{max}$ and its mean $\bar{P}$ over the sphere; an isotropic radiator has 0 dBi
 - Calculated per element, not per port: the port weights are ignored
 
 ## Usage:

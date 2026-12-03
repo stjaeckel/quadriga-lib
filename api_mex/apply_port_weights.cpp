@@ -18,27 +18,29 @@ receive antenna.<br><br>
 
 - **Element**: one radiator or sensor (antenna element, loudspeaker driver, microphone capsule) with a pattern, a
   position and one row of the port weights
-- **Grid**: azimuth φ in [-π, π], measured from +x toward +y, and elevation θ in [-π/2, π/2], measured from the x-y
-  plane (TR 38.901 uses the zenith angle 90° - θ), both in rad and strictly increasing. Boresight is +x
-- **Pattern**: the direction-dependent far field of an element: F_θ (`e_theta`) along
-  `(sin θ cos φ, sin θ sin φ, -cos θ)`, the zenith-angle unit vector of TR 38.901, which points toward decreasing
-  elevation, and F_φ (`e_phi`) along `(-sin φ, cos φ, 0)`. For an antenna, `|F_θ|² + |F_φ|²` is the linear gain
-  over an isotropic radiator, for a port if its weights have unit power. Ports add isolated element patterns without
-  mutual coupling, so this value can exceed the directivity
+- **Grid**: azimuth $\phi$ in $[-\pi, \pi]$, measured from +x toward +y, and elevation $\theta$ in $[-\pi/2, \pi/2]$,
+  measured from the x-y plane (TR 38.901 uses the zenith angle $90° - \theta$), both in rad and strictly increasing.
+  Boresight is +x
+- **Pattern**: the direction-dependent far field of an element: $F_\theta$ (`e_theta`) along
+  $\hat\theta = (\sin\theta\cos\phi, \sin\theta\sin\phi, -\cos\theta)$, the zenith-angle unit vector of TR 38.901, which
+  points toward decreasing elevation, and $F_\phi$ (`e_phi`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an
+  antenna, $\lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ is the linear gain over an isotropic radiator, for a port
+  if its weights have unit power. Ports add isolated element patterns without mutual coupling, so this value can exceed
+  the directivity
 - **Port**: one signal of the array, one column of the port weights
-- **Port weights**: the fixed complex feed network `w(i,p)` from element i to port p, `[n_elements, n_ports]`. It is not
-  the mutual coupling between elements. Empty means identity (one port per element)
+- **Port weights**: the fixed complex feed network $w_{i,p}$ from element $i$ to port $p$, `[n_elements, n_ports]`. It
+  is not the mutual coupling between elements. Empty means identity (one port per element)
 - **Element position**: local Cartesian coordinates in m, `[3, n_elements]`; empty means all at the origin
 - **Multi-frequency array**: a 1xN struct array, one entry per `center_freq`, with equal grids, element positions and
   port weight sizes. [[interpolate_pattern]] and [[apply_port_weights]] interpolate over frequency between the entries
 
-The field of port p in a direction is the weighted sum of the element fields, each with the phase of its position,
+The field of port $p$ in a direction is the weighted sum of the element fields, each with the phase of its position,
 
-`F_p = Σ_i w(i,p) · F_i · exp(-j 2π f d_i / c)`
+$$F_p = \sum_i w_{i,p} \, F_i \, e^{-j 2\pi f d_i / c}$$
 
-where `d_i = -r · x_i` is the distance of element i at position x_i from the wavefront plane through the origin,
-negative for elements closer to the source, r the unit vector toward the source, f the frequency and c the propagation
-speed.<br><br>
+where $d_i = -\hat{r} \cdot x_i$ is the distance of element $i$ at position $x_i$ from the wavefront plane through the
+origin, negative for elements closer to the source, $\hat{r}$ the unit vector toward the source, $f$ the frequency and
+$c$ the propagation speed.<br><br>
 
 **Functions by task:**
 
@@ -104,12 +106,12 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
   entry
 - **`azimuth_grid_new`** — Output azimuth grid in rad; default: the input grid (of the first entry)
 - **`elevation_grid_new`** — Output elevation grid in rad; default: the input grid (of the first entry)
-- **`propagation_speed`** — Wave propagation speed in m/s, positive and finite; 299792458 is the speed of light for
+- **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; 299792458 is the speed of light for
   radio waves, use about 343 for acoustic arrays (e.g. from [[generate_speaker]]); default: 299792458
-- **`center_ports`** — If `true`, places each port at the power-weighted center of its elements,
-  `sum(|w|² x) / sum(|w|²)`, with the phase referenced there; a port with zero weights stays at the origin. A
-  plane-wave channel is unchanged, and the slower phase over angle makes interpolation of coupled sub-arrays more
-  accurate; default: `false`
+- **`center_ports`** — If `true`, places each port $p$ at the power-weighted center of its elements,
+  $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
+  zero weights stays at the origin. A plane-wave channel is unchanged, and the slower phase over angle makes
+  interpolation of coupled sub-arrays more accurate; default: `false`
 
 ## Output:
 - **`arrayant_out`** — Arrayant struct with `n_ports` elements, each holding the pattern of that port; `name` is kept,

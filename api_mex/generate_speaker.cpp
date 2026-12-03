@@ -43,8 +43,8 @@ arrayant = quadriga_lib.generate_speaker( driver_type, radius, lower_cutoff, upp
 - **`hor_coverage_deg`** — `horn`: horizontal coverage in degrees, below 180, between the -6 dB points at full pattern
   control; NaN or <= 0: 90°; default: NaN
 - **`ver_coverage_deg`** — `horn`: vertical coverage in degrees, below 180, as above; NaN or <= 0: 60°; default: NaN
-- **`horn_control_freq`** — `horn`: frequency in Hz above which the horn controls its pattern; NaN or <= 0: `c / (2π a)`
-  with the speed of sound c and a = `radius`; default: NaN
+- **`horn_control_freq`** — `horn`: frequency in Hz above which the horn controls its pattern; NaN or <= 0:
+  $c / (2\pi a)$ with the speed of sound $c$ and $a$ = `radius`; default: NaN
 - **`baffle_width`** — Baffle width in m, > 0; used by `hemisphere`; default: 0.15
 - **`baffle_height`** — Baffle height in m, > 0; used by `hemisphere`; default: 0.25
 - **`center_freq`** — Frequency samples in Hz, positive and finite; `[n_freq]`; default: third-octave bands
@@ -57,26 +57,26 @@ arrayant = quadriga_lib.generate_speaker( driver_type, radius, lower_cutoff, upp
   [[arrayant]]; `[1, n_freq]`
 
 ## Notes:
-- **Frequency response**: a Butterworth-style bandpass, -3 dB at the cutoffs, scaled by the sensitivity S =
+- **Frequency response**: a Butterworth-style bandpass, -3 dB at the cutoffs, scaled by the sensitivity $S$ =
   `sensitivity_dB` relative to 85 dB SPL:
 
-  `H(f) = 10^((S - 85) / 20) / ( √(1 + (f_l / f)^(2 n_l)) · √(1 + (f / f_u)^(2 n_u)) )`
+  $$H(f) = \frac{10^{(S - 85) / 20}}{\sqrt{1 + (f_l / f)^{2 n_l}} \, \sqrt{1 + (f / f_u)^{2 n_u}}}$$
 
-  with f_l = `lower_cutoff`, f_u = `upper_cutoff` and n_l, n_u the rolloff slopes in dB per octave divided by 6
-- **Driver directivity** D, with the angle α from the forward axis +x (cos α = cos θ cos φ), the wavenumber k = 2π f /
-  c, the speed of sound c = 343 m/s and a = `radius`:
-  - `piston`: `D = 2 J1(x) / x` with `x = k a sin α`, rotationally symmetric about +x
-  - `horn`: `D = 1 - b + b cos^m_h(φ) cos^m_v(θ)` in the front half (φ between -90° and 90°) and `D = 1 - b` behind it,
-    with `b = f² / (f² + f_c²)` and f_c = `horn_control_freq`. The exponents follow from the coverage angle Θ by
-    `cos^m(Θ / 2) = 1/2`
-  - `omni`: D = 1
-- **Enclosure radiation** R:
-  - `monopole`: R = 1
-  - `hemisphere`: `R = 1 - b + b (1 + cos α) / 2` with `b = f² / (f² + f_b²)` and the baffle-step frequency
-    `f_b = c / (π √(W H))`, W = `baffle_width`, H = `baffle_height`; omnidirectional at low and cardioid-like at high
-    frequencies
-  - `dipole`: `R = cos α`, negative in the rear hemisphere
-  - `cardioid`: `R = (1 + cos α) / 2`
+  with $f_l$ = `lower_cutoff`, $f_u$ = `upper_cutoff` and $n_l$, $n_u$ the rolloff slopes in dB per octave divided by 6
+- **Driver directivity** $D$, with the angle $\alpha$ from the forward axis +x ($\cos\alpha = \cos\theta \cos\phi$), the
+  wavenumber $k = 2\pi f / c$, the speed of sound $c$ = 343 m/s and $a$ = `radius`:
+  - `piston`: $D = 2 J_1(x) / x$ with $x = k a \sin\alpha$, rotationally symmetric about +x
+  - `horn`: $D = 1 - b + b \cos^{m_h}\phi \, \cos^{m_v}\theta$ in the front half ($\lvert\phi\rvert < 90°$) and
+    $D = 1 - b$ behind it, with $b = f^2 / (f^2 + f_c^2)$ and $f_c$ = `horn_control_freq`. The exponents follow from the
+    coverage angle $\Theta$ by $\cos^m(\Theta / 2) = 1/2$
+  - `omni`: $D = 1$
+- **Enclosure radiation** $R$:
+  - `monopole`: $R = 1$
+  - `hemisphere`: $R = 1 - b + b (1 + \cos\alpha) / 2$ with $b = f^2 / (f^2 + f_b^2)$ and the baffle-step frequency
+    $f_b = c / (\pi \sqrt{W H})$, $W$ = `baffle_width`, $H$ = `baffle_height`; omnidirectional at low and cardioid-like
+    at high frequencies
+  - `dipole`: $R = \cos\alpha$, negative in the rear hemisphere
+  - `cardioid`: $R = (1 + \cos\alpha) / 2$
 
 ## See also:
 - [[join_arrays]] (builds multi-driver systems)

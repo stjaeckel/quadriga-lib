@@ -43,21 +43,21 @@ layout = quadriga_lib.layout_csv_read( 'tx.csv', 'rx.csv' );
 ```
 
 ## Notes:
-- **Point drop** (one row): `p(t) = p0 + v · t · d` with the speed v of the row and the unit vector d of its direction
-  (azimuth, elevation; an elevation of NaN is 0). Without a direction (NaN azimuth),
-  `d = (cos(β) · cos(α), cos(β) · sin(α), -sin(β))` with the tilt β and the heading α of the orientation; the bank has
-  no effect. The orientation is constant
-- **Track** (several rows): the time of row i is `time`, else it follows from the speed v(i) of the row, `t(1) = 0`,
-  `t(i+1) = t(i) + abs(p(i+1) - p(i)) / v(i)`; a step of zero length with speed 0 takes no time. The position is
+- **Point drop** (one row): $p(t) = p_0 + v t \hat{d}$ with the speed $v$ of the row and the unit vector $\hat{d}$ of
+  its direction (azimuth, elevation; an elevation of NaN is 0). Without a direction (NaN azimuth),
+  $\hat{d} = (\cos\beta \cos\alpha, \cos\beta \sin\alpha, -\sin\beta)$ with the tilt $\beta$ and the heading $\alpha$ of
+  the orientation; the bank has no effect. The orientation is constant
+- **Track** (several rows): the time of row $i$ is `time`, else it follows from the speed $v_i$ of the row, $t_1 = 0$,
+  $t_{i+1} = t_i + \lvert p_{i+1} - p_i \rvert / v_i$; a step of zero length with speed 0 takes no time. The position is
   interpolated linearly in time, bank and heading along the shorter way and the tilt linearly; before the first and
   after the last time, the first and the last row hold. If several rows have the same time, the later row holds at that
   time. The times in `times` need not increase. A track with neither `time` nor a speed raises an error if `times` is
   given; a moving step with speed 0 raises an error
 - **Mounted antennas** (`relative = 1`): the orientation is relative to the direction of motion, and the output is
-  `R_motion · R_orientation`, with bank 0 in `R_motion`. For a point drop, the motion is its direction, which must be
-  given. For a track, it is the direction of the step from the row at or before the snapshot to the next row (the last
-  step repeated at the end); a step of zero length takes the previous direction, at the start the next one that exists.
-  The stored orientation is interpolated first, then rotated by the motion
+  $R_\mathrm{motion} R_\mathrm{orientation}$, with bank 0 in $R_\mathrm{motion}$. For a point drop, the motion is its
+  direction, which must be given. For a track, it is the direction of the step from the row at or before the snapshot to
+  the next row (the last step repeated at the end); a step of zero length takes the previous direction, at the start the
+  next one that exists. The stored orientation is interpolated first, then rotated by the motion
 - **Checks**: fields of `nodes` with sizes that do not fit, and a `direction` on a track, raise an error; the other
   rules of a valid layout ([[layout_csv_read]]) are not checked
 

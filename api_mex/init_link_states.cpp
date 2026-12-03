@@ -54,8 +54,8 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
   (`Indoor_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
   with [[conf_file_list]], the folders of `config_dirs` first
 - **Wrap image**: the image of the site (`layout.wrap`) with the shortest 2D distance to the first position of the
-  terminal, ties to the lowest index in the order 0, +a1, -a1, +a2, -a2, +(a1 - a2), -(a1 - a2); all distances of the
-  link use this virtual site position
+  terminal, ties to the lowest index in the order 0, $+a_1$, $-a_1$, $+a_2$, $-a_2$, $+(a_1 - a_2)$, $-(a_1 - a_2)$; all
+  distances of the link use this virtual site position
 - **O2I state** per terminal, from spatially correlated fields at its first position (TR 38.901 clause 7.6.3.3):
   building UTs with the share of TR 38.901 Table 7.2-1 (0.8 in UMa and UMi), Table 7.2-3 (0.5 in RMa) and Table 7.8-1A
   (0.8 in SMa), the other UTs outdoors or, in RMa and SMa, in cars; residential or commercial building in SMa (0.9); the
@@ -66,7 +66,7 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
   site fixes it for the links to all sites; InH and InF have none
 - **LOS state** per link: a uniform field per site, image and family at the first position of the segment, at the
   `LOS_state_lambda` of the NLOS conf (InF with `d_clutter`: `d_clutter / 2`), below [[los_probability]] at
-  `d2d_out = max(d2d - d2d_in, 0)`; InF-HH is always LOS
+  $d_\mathrm{2D,out} = \max(d_\mathrm{2D} - d_\mathrm{2D,in}, 0)$; InF-HH is always LOS
 - **Segments**: on the Rx nodes, a row whose `scenario` or `indoor` differs from the row before it starts a segment (an
   empty `scenario` differs from an explicit one). A segment has its own propagation links (order: terminal, site,
   segment), LOS state, indoor state, conf and seed, drawn at its first row, with the distances to a moving site at the

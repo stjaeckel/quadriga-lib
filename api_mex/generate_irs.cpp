@@ -18,15 +18,14 @@ Generate a passive reflecting surface (IRS) with a codebook
   - `tx_pos`, `rx_pos`: position in global coordinates (spherical wave, also in the near field), with `irs_pos` and
     `irs_orientation` as in [[get_channels_irs]]
   - `steer_tx`, `steer_rx`: direction in the local frame of the IRS, broadside +x (plane wave)
-- The weights are reflection coefficients, not a feed network. With the gain g in dB, element k at the local position
-  r_k gets
+- The weights are reflection coefficients, not a feed network. With the gain $g$ in dB, element $k$ at the local
+  position $\mathbf{r}_k$ gets
 
-  `w(k) = 10^(g/20) exp(j (φ_tx(k) + φ_rx(k)))`
+  $$w_k = 10^{g/20} \, e^{j(\varphi_{tx,k} + \varphi_{rx,k})}, \quad \varphi_k = \tfrac{2\pi}{\lambda} \left( \lvert \mathbf{p} - \mathbf{r}_k \rvert - \lvert \mathbf{p} \rvert \right) \;\text{or}\; \varphi_k = -\tfrac{2\pi}{\lambda} \, \mathbf{r}_k \cdot \mathbf{u}$$
 
-  with `φ(k) = 2π/λ (|p - r_k| - |p|)` for an end at the local position p or `φ(k) = -2π/λ (r_k · u)` for an end in the
-  direction u. This aligns the propagation phases of the path pair at `center_freq`, but not sign changes of the
-  polarization coupling across the surface (possible in the near field); 0 dB is `|w(k)| = 1`, no
-  loss at the element
+  for an end at the local position $\mathbf{p}$ or in the direction $\mathbf{u}$. This aligns the propagation phases of
+  the path pair at `center_freq`, but not sign changes of the polarization coupling across the surface (possible in the
+  near field); 0 dB is $\lvert w_k \rvert = 1$, no loss at the element
 
 ## Usage:
 ```
@@ -66,14 +65,14 @@ irs = quadriga_lib.generate_irs( [], 28e9, [], [32, 32], [], [], [40; 10; 10], r
   as `tx_pos` and the first-bounce position of segment 2 as `rx_pos`
 - **Use**: only as the IRS array of [[get_channels_irs]]. The weights do not split a port power, so a Tx or Rx antenna
   with these weights has too much gain
-- **Element gain**: the peak gain is the directivity of the element, but at most that of its cell, `4π a_V a_H` with
-  the cell size `a_V` by `a_H` in wavelengths: `d_V` by `d_H`, or for overlapping or interleaved panels the covered
-  area divided by the number of element positions (duplicates count), the same for all elements. The default element
-  is capped up to about 0.53 by 0.53. With capped elements, the surface at 0 dB and normal incidence reflects each
+- **Element gain**: the peak gain is the directivity of the element, but at most that of its cell, $4\pi \, a_V a_H$
+  with the cell size `a_V` by `a_H` in wavelengths: `d_V` by `d_H`, or for overlapping or interleaved panels the covered
+  area divided by the number of element positions (duplicates count), the same for all elements. The default element is
+  capped up to about 0.53 by 0.53. With capped elements, the surface at 0 dB and normal incidence reflects each
   polarization of its elements like a metal plate of the covered area; larger cells reflect less. Other angles follow
-  the element pattern: with the default element, the specular reflection stays within the projected area up to about
-  60° and exceeds it towards grazing, with wide elements or a floor earlier. Mutual coupling is not modelled; a
-  positive `gain` is an active surface
+  the element pattern: with the default element, the specular reflection stays within the projected area up to about 60°
+  and exceeds it towards grazing, with wide elements or a floor earlier. Mutual coupling is not modelled; a positive
+  `gain` is an active surface
 - **Grid**: the patterns are smooth, so 5° is enough; very large surfaces of wide elements can use 10°
 
 ## See also:

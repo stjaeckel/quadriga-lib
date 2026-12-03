@@ -155,27 +155,29 @@ receive antenna.
 
 - **Element**: one radiator or sensor (antenna element, loudspeaker driver, microphone capsule) with a pattern, a
   position and one row of the port weights
-- **Grid**: azimuth φ in [-π, π], measured from +x toward +y, and elevation θ in [-π/2, π/2], measured from the x-y
-  plane (TR 38.901 uses the zenith angle 90° - θ), both in rad and strictly increasing. Boresight is +x
-- **Pattern**: the direction-dependent far field of an element: F_θ (`e_theta`) along
-  `(sin θ cos φ, sin θ sin φ, -cos θ)`, the zenith-angle unit vector of TR 38.901, which points toward decreasing
-  elevation, and F_φ (`e_phi`) along `(-sin φ, cos φ, 0)`. For an antenna, `|F_θ|² + |F_φ|²` is the linear gain
-  over an isotropic radiator, for a port if its weights have unit power. Ports add isolated element patterns without
-  mutual coupling, so this value can exceed the directivity
+- **Grid**: azimuth $\phi$ in $[-\pi, \pi]$, measured from +x toward +y, and elevation $\theta$ in $[-\pi/2, \pi/2]$,
+  measured from the x-y plane (TR 38.901 uses the zenith angle $90° - \theta$), both in rad and strictly increasing.
+  Boresight is +x
+- **Pattern**: the direction-dependent far field of an element: $F_\theta$ (`e_theta`) along
+  $\hat\theta = (\sin\theta\cos\phi, \sin\theta\sin\phi, -\cos\theta)$, the zenith-angle unit vector of TR 38.901, which
+  points toward decreasing elevation, and $F_\phi$ (`e_phi`) along $\hat\phi = (-\sin\phi, \cos\phi, 0)$. For an
+  antenna, $\lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ is the linear gain over an isotropic radiator, for a port
+  if its weights have unit power. Ports add isolated element patterns without mutual coupling, so this value can exceed
+  the directivity
 - **Port**: one signal of the array, one column of the port weights
-- **Port weights**: the fixed complex feed network `w(i,p)` from element i to port p, `[n_elements, n_ports]`. It is not
-  the mutual coupling between elements. Empty means identity (one port per element)
+- **Port weights**: the fixed complex feed network $w_{i,p}$ from element $i$ to port $p$, `[n_elements, n_ports]`. It
+  is not the mutual coupling between elements. Empty means identity (one port per element)
 - **Element position**: local Cartesian coordinates in m, `[3, n_elements]`; empty means all at the origin
 - **Multi-frequency array**: a 1xN struct array, one entry per `center_freq`, with equal grids, element positions and
   port weight sizes. [interpolate_pattern](#interpolate_pattern) and [apply_port_weights](#apply_port_weights) interpolate over frequency between the entries
 
-The field of port p in a direction is the weighted sum of the element fields, each with the phase of its position,
+The field of port $p$ in a direction is the weighted sum of the element fields, each with the phase of its position,
 
-`F_p = Σ_i w(i,p) · F_i · exp(-j 2π f d_i / c)`
+$$F_p = \sum_i w_{i,p} \, F_i \, e^{-j 2\pi f d_i / c}$$
 
-where `d_i = -r · x_i` is the distance of element i at position x_i from the wavefront plane through the origin,
-negative for elements closer to the source, r the unit vector toward the source, f the frequency and c the propagation
-speed.
+where $d_i = -\hat{r} \cdot x_i$ is the distance of element $i$ at position $x_i$ from the wavefront plane through the
+origin, negative for elements closer to the source, $\hat{r}$ the unit vector toward the source, $f$ the frequency and
+$c$ the propagation speed.
 
 **Functions by task:**
 
@@ -244,12 +246,12 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
   entry
 - **`azimuth_grid_new`** — Output azimuth grid in rad; default: the input grid (of the first entry)
 - **`elevation_grid_new`** — Output elevation grid in rad; default: the input grid (of the first entry)
-- **`propagation_speed`** — Wave propagation speed in m/s, positive and finite; 299792458 is the speed of light for
+- **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; 299792458 is the speed of light for
   radio waves, use about 343 for acoustic arrays (e.g. from [generate_speaker](#generate_speaker)); default: 299792458
-- **`center_ports`** — If `true`, places each port at the power-weighted center of its elements,
-  `sum(|w|² x) / sum(|w|²)`, with the phase referenced there; a port with zero weights stays at the origin. A
-  plane-wave channel is unchanged, and the slower phase over angle makes interpolation of coupled sub-arrays more
-  accurate; default: `false`
+- **`center_ports`** — If `true`, places each port $p$ at the power-weighted center of its elements,
+  $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
+  zero weights stays at the origin. A plane-wave channel is unchanged, and the slower phase over angle makes
+  interpolation of coupled sub-arrays more accurate; default: `false`
 
 ### Output:
 - **`arrayant_out`** — Arrayant struct with `n_ports` elements, each holding the pattern of that port; `name` is kept,
@@ -321,8 +323,8 @@ Calculate the directivity in dBi of the elements of an antenna array
 
 Also in: [C++](quadriga_lib_api_cpp.md#calc_directivity) · [Python](quadriga_lib_api_python.md#calc_directivity)
 
-- Measures how strongly an element concentrates its power: `D = 10 log10(P_max / P_mean)` with the peak radiation
-  intensity `P_max` and its mean `P_mean` over the sphere; an isotropic radiator has 0 dBi
+- Measures how strongly an element concentrates its power: $D = 10 \log_{10}(P_\mathrm{max} / \bar{P})$ with the peak
+  radiation intensity $P_\mathrm{max}$ and its mean $\bar{P}$ over the sphere; an isotropic radiator has 0 dBi
 - Calculated per element, not per port: the port weights are ignored
 
 ### Usage:
@@ -409,8 +411,8 @@ quadriga_lib.export_pattern_obj( fn, arrayant, directivity_range_dB, colormap, o
 - **`colormap`** — Colormap name: `jet`, `parula`, `winter`, `hot`, `turbo`, `copper`, `spring`, `cool`, `gray`,
   `autumn` or `summer`; default: `jet`
 - **`object_radius`** — Radius of the surface at the peak in m, positive and finite; default: 1
-- **`icosphere_n_div`** — Subdivisions n of the [icosphere](#icosphere) that carries the surface; higher = finer mesh with 20 n²
-  faces; default: 4
+- **`icosphere_n_div`** — Subdivisions $n$ of the [icosphere](#icosphere) that carries the surface; higher = finer mesh with
+  $20 n^2$ faces; default: 4
 - **`i_element`** — Element indices to export, 1-based; default: all elements
 - **`i_freq`** — Entry of a multi-frequency array to export, 1-based, at most `numel(arrayant)`; default: 1
 
@@ -535,26 +537,29 @@ w = ant.port_weights(:, 2*(1 + 3*1) + (1:2));     % both polarizations of beam 2
   feed network with switched beams. A panel with fewer beams has NaN rows in its slice. A disabled beam keeps its
   ports with zero weights; `apply_weights` leaves them out, and the other ports keep their order. Which ports are
   active and how they share the power is up to the caller
-- **Sub-array weights** (`ula`, `3GPP`; TR 38.901 eq. 7.3-1, extended along y): a port feeds `K = M / M_P` by
-  `L = N / N_P` elements. With tilt θ_t, pan φ_p and gain g, element (k, l), counted from k = 0 and l = 0, gets
+- **Sub-array weights** (`ula`, `3GPP`; TR 38.901 eq. 7.3-1, extended along y): a port feeds $K = M / M_P$ by
+  $L = N / N_P$ elements. With tilt $\theta_t$, pan $\varphi_p$ and gain $g$, element $(k, l)$, counted from $k = 0$ and
+  $l = 0$, gets
 
-  `w(k,l) = 10^(g/20) exp(j 2π ((k - (K-1)/2) d_V sin θ_t - (l - (L-1)/2) d_H cos θ_t sin φ_p)) / √(K L)`
+  $$w_{k,l} = \frac{10^{g/20}}{\sqrt{K L}} \exp\left( j 2\pi \left[ \left(k - \tfrac{K-1}{2}\right) d_V \sin\theta_t - \left(l - \tfrac{L-1}{2}\right) d_H \cos\theta_t \sin\varphi_p \right] \right)$$
 
-  This steers the array factor to azimuth φ_p and elevation -θ_t: a positive tilt points the beam down, a positive pan
-  toward +y. The element pattern can shift the peak of the port pattern slightly
-- **Polarization** (TR 38.901 clause 7.3.2): `pol` 2 has the slants ζ = 0° and 90°, `pol` 3 ζ = +45° and -45°, in this
-  element order. Model-1 turns the element by ζ about its boresight (eq. 7.3-3). Model-2 keeps the power pattern
-  `A' = |F_θ|² + |F_φ|²` and sets `F_θ = √A' cos ζ`, `F_φ = √A' sin ζ` (eq. 7.3-4, 7.3-5)
+  This steers the array factor to azimuth $\varphi_p$ and elevation $-\theta_t$: a positive tilt points the beam down, a
+  positive pan toward +y. The element pattern can shift the peak of the port pattern slightly
+- **Polarization** (TR 38.901 clause 7.3.2): `pol` 2 has the slants $\zeta = 0°$ and $90°$, `pol` 3 $\zeta = +45°$ and
+  $-45°$, in this element order. Model-1 turns the element by $\zeta$ about its boresight (eq. 7.3-3). Model-2 keeps the
+  power pattern $A' = \lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ and sets $F_\theta = \sqrt{A'} \cos\zeta$,
+  $F_\phi = \sqrt{A'} \sin\zeta$ (eq. 7.3-4, 7.3-5)
 - **`3GPP-UT`** (TR 38.901 clause 7.3): `P` elements at each entry of `locations` (Fig. 7.3-2), polarization fastest.
   Each element is rolled about its boresight by 90° (45° for two field patterns: `pol` 2 or a two-element `pattern`) and
-  turned to the bearing `atan2(y, x)` of its location (Tables A.6-1, A.6-2). `pol` 1 and 2 with their default model are
-  the TR model (eq. 7.3-6 to 7.3-8), other values are extensions. For an element symmetric under a 180° roll (every
-  `element` tuple), the other z'' direction of Fig. 7.3-7 is the same antenna with a negated port weight
+  turned to the bearing $\operatorname{atan2}(y, x)$ of its location (Tables A.6-1, A.6-2). `pol` 1 and 2 with their
+  default model are the TR model (eq. 7.3-6 to 7.3-8), other values are extensions. For an element symmetric under a
+  180° roll (every `element` tuple), the other z'' direction of Fig. 7.3-7 is the same antenna with a negated port
+  weight
 - **Grip loss** (`3GPP-UT`, TR 38.901 clause 7.6.14.2): a hand or head next to the device attenuates the antenna at
   each location by the power loss L of Table 7.6.14.2-2 for the grip and the band of `center_freq`: below 1 GHz (only
   locations 4 and 8, the two-antenna device of the TR; one of them or repeats are an extension), 1 to 8.4 GHz, or 14.5
   to 15.5 GHz, limits included. Other frequencies and, below 1 GHz, other locations raise an error. Both field
-  components of each element at a location are scaled by `10^(-L/20)`, so the gain drops by L, while directivity,
+  components of each element at a location are scaled by $10^{-L/20}$, so the gain drops by L, while directivity,
   positions and port weights stay. The default `center_freq` (299792458 Hz, also for NaN) is below 1 GHz. An array
   holds the loss of its own `center_freq`; in a layout, [set_antenna](#set_antenna) with `grip` generates one array per band. The
   device orientation of a grip is set separately; [set_grip](#set_grip) draws the grips of a layout and sets both
@@ -581,15 +586,14 @@ Also in: [C++](quadriga_lib_api_cpp.md#generate_irs) · [Python](quadriga_lib_ap
   - `tx_pos`, `rx_pos`: position in global coordinates (spherical wave, also in the near field), with `irs_pos` and
     `irs_orientation` as in [get_channels_irs](#get_channels_irs)
   - `steer_tx`, `steer_rx`: direction in the local frame of the IRS, broadside +x (plane wave)
-- The weights are reflection coefficients, not a feed network. With the gain g in dB, element k at the local position
-  r_k gets
+- The weights are reflection coefficients, not a feed network. With the gain $g$ in dB, element $k$ at the local
+  position $\mathbf{r}_k$ gets
 
-  `w(k) = 10^(g/20) exp(j (φ_tx(k) + φ_rx(k)))`
+  $$w_k = 10^{g/20} \, e^{j(\varphi_{tx,k} + \varphi_{rx,k})}, \quad \varphi_k = \tfrac{2\pi}{\lambda} \left( \lvert \mathbf{p} - \mathbf{r}_k \rvert - \lvert \mathbf{p} \rvert \right) \;\text{or}\; \varphi_k = -\tfrac{2\pi}{\lambda} \, \mathbf{r}_k \cdot \mathbf{u}$$
 
-  with `φ(k) = 2π/λ (|p - r_k| - |p|)` for an end at the local position p or `φ(k) = -2π/λ (r_k · u)` for an end in the
-  direction u. This aligns the propagation phases of the path pair at `center_freq`, but not sign changes of the
-  polarization coupling across the surface (possible in the near field); 0 dB is `|w(k)| = 1`, no
-  loss at the element
+  for an end at the local position $\mathbf{p}$ or in the direction $\mathbf{u}$. This aligns the propagation phases of
+  the path pair at `center_freq`, but not sign changes of the polarization coupling across the surface (possible in the
+  near field); 0 dB is $\lvert w_k \rvert = 1$, no loss at the element
 
 ### Usage:
 ```matlab
@@ -629,14 +633,14 @@ irs = quadriga_lib.generate_irs( [], 28e9, [], [32, 32], [], [], [40; 10; 10], r
   as `tx_pos` and the first-bounce position of segment 2 as `rx_pos`
 - **Use**: only as the IRS array of [get_channels_irs](#get_channels_irs). The weights do not split a port power, so a Tx or Rx antenna
   with these weights has too much gain
-- **Element gain**: the peak gain is the directivity of the element, but at most that of its cell, `4π a_V a_H` with
-  the cell size `a_V` by `a_H` in wavelengths: `d_V` by `d_H`, or for overlapping or interleaved panels the covered
-  area divided by the number of element positions (duplicates count), the same for all elements. The default element
-  is capped up to about 0.53 by 0.53. With capped elements, the surface at 0 dB and normal incidence reflects each
+- **Element gain**: the peak gain is the directivity of the element, but at most that of its cell, $4\pi \, a_V a_H$
+  with the cell size `a_V` by `a_H` in wavelengths: `d_V` by `d_H`, or for overlapping or interleaved panels the covered
+  area divided by the number of element positions (duplicates count), the same for all elements. The default element is
+  capped up to about 0.53 by 0.53. With capped elements, the surface at 0 dB and normal incidence reflects each
   polarization of its elements like a metal plate of the covered area; larger cells reflect less. Other angles follow
-  the element pattern: with the default element, the specular reflection stays within the projected area up to about
-  60° and exceeds it towards grazing, with wide elements or a floor earlier. Mutual coupling is not modelled; a
-  positive `gain` is an active surface
+  the element pattern: with the default element, the specular reflection stays within the projected area up to about 60°
+  and exceeds it towards grazing, with wide elements or a floor earlier. Mutual coupling is not modelled; a positive
+  `gain` is an active surface
 - **Grid**: the patterns are smooth, so 5° is enough; very large surfaces of wide elements can use 10°
 
 ### See also:
@@ -681,8 +685,8 @@ arrayant = quadriga_lib.generate_speaker( driver_type, radius, lower_cutoff, upp
 - **`hor_coverage_deg`** — `horn`: horizontal coverage in degrees, below 180, between the -6 dB points at full pattern
   control; NaN or <= 0: 90°; default: NaN
 - **`ver_coverage_deg`** — `horn`: vertical coverage in degrees, below 180, as above; NaN or <= 0: 60°; default: NaN
-- **`horn_control_freq`** — `horn`: frequency in Hz above which the horn controls its pattern; NaN or <= 0: `c / (2π a)`
-  with the speed of sound c and a = `radius`; default: NaN
+- **`horn_control_freq`** — `horn`: frequency in Hz above which the horn controls its pattern; NaN or <= 0:
+  $c / (2\pi a)$ with the speed of sound $c$ and $a$ = `radius`; default: NaN
 - **`baffle_width`** — Baffle width in m, > 0; used by `hemisphere`; default: 0.15
 - **`baffle_height`** — Baffle height in m, > 0; used by `hemisphere`; default: 0.25
 - **`center_freq`** — Frequency samples in Hz, positive and finite; `[n_freq]`; default: third-octave bands
@@ -695,26 +699,26 @@ arrayant = quadriga_lib.generate_speaker( driver_type, radius, lower_cutoff, upp
   [arrayant](#arrayant); `[1, n_freq]`
 
 ### Notes:
-- **Frequency response**: a Butterworth-style bandpass, -3 dB at the cutoffs, scaled by the sensitivity S =
+- **Frequency response**: a Butterworth-style bandpass, -3 dB at the cutoffs, scaled by the sensitivity $S$ =
   `sensitivity_dB` relative to 85 dB SPL:
 
-  `H(f) = 10^((S - 85) / 20) / ( √(1 + (f_l / f)^(2 n_l)) · √(1 + (f / f_u)^(2 n_u)) )`
+  $$H(f) = \frac{10^{(S - 85) / 20}}{\sqrt{1 + (f_l / f)^{2 n_l}} \, \sqrt{1 + (f / f_u)^{2 n_u}}}$$
 
-  with f_l = `lower_cutoff`, f_u = `upper_cutoff` and n_l, n_u the rolloff slopes in dB per octave divided by 6
-- **Driver directivity** D, with the angle α from the forward axis +x (cos α = cos θ cos φ), the wavenumber k = 2π f /
-  c, the speed of sound c = 343 m/s and a = `radius`:
-  - `piston`: `D = 2 J1(x) / x` with `x = k a sin α`, rotationally symmetric about +x
-  - `horn`: `D = 1 - b + b cos^m_h(φ) cos^m_v(θ)` in the front half (φ between -90° and 90°) and `D = 1 - b` behind it,
-    with `b = f² / (f² + f_c²)` and f_c = `horn_control_freq`. The exponents follow from the coverage angle Θ by
-    `cos^m(Θ / 2) = 1/2`
-  - `omni`: D = 1
-- **Enclosure radiation** R:
-  - `monopole`: R = 1
-  - `hemisphere`: `R = 1 - b + b (1 + cos α) / 2` with `b = f² / (f² + f_b²)` and the baffle-step frequency
-    `f_b = c / (π √(W H))`, W = `baffle_width`, H = `baffle_height`; omnidirectional at low and cardioid-like at high
-    frequencies
-  - `dipole`: `R = cos α`, negative in the rear hemisphere
-  - `cardioid`: `R = (1 + cos α) / 2`
+  with $f_l$ = `lower_cutoff`, $f_u$ = `upper_cutoff` and $n_l$, $n_u$ the rolloff slopes in dB per octave divided by 6
+- **Driver directivity** $D$, with the angle $\alpha$ from the forward axis +x ($\cos\alpha = \cos\theta \cos\phi$), the
+  wavenumber $k = 2\pi f / c$, the speed of sound $c$ = 343 m/s and $a$ = `radius`:
+  - `piston`: $D = 2 J_1(x) / x$ with $x = k a \sin\alpha$, rotationally symmetric about +x
+  - `horn`: $D = 1 - b + b \cos^{m_h}\phi \, \cos^{m_v}\theta$ in the front half ($\lvert\phi\rvert < 90°$) and
+    $D = 1 - b$ behind it, with $b = f^2 / (f^2 + f_c^2)$ and $f_c$ = `horn_control_freq`. The exponents follow from the
+    coverage angle $\Theta$ by $\cos^m(\Theta / 2) = 1/2$
+  - `omni`: $D = 1$
+- **Enclosure radiation** $R$:
+  - `monopole`: $R = 1$
+  - `hemisphere`: $R = 1 - b + b (1 + \cos\alpha) / 2$ with $b = f^2 / (f^2 + f_b^2)$ and the baffle-step frequency
+    $f_b = c / (\pi \sqrt{W H})$, $W$ = `baffle_width`, $H$ = `baffle_height`; omnidirectional at low and cardioid-like
+    at high frequencies
+  - `dipole`: $R = \cos\alpha$, negative in the rear hemisphere
+  - `cardioid`: $R = (1 + \cos\alpha) / 2$
 
 ### See also:
 - [join_arrays](#join_arrays) (builds multi-driver systems)
@@ -763,7 +767,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#interpolate_pattern) · [Python](quadriga
 - **`freq_new`** — Target frequencies in Hz, finite; selects the multi-frequency mode; ascending or descending order is
   fastest; `[n_freq]`; default: the center frequencies of the entries in order
 - **`use_kernel`** — Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2 (error if unavailable or if the pattern has more than
-  2^31 - 1 samples); other values raise an error; default: 0
+  $2^{31} - 1$ samples); other values raise an error; default: 0
 
 ### Outputs:
 - **`V`** — Complex e-theta (vertical) field; `[n_out, n_ang]`, multi-frequency mode `[n_out, n_ang, n_freq]`
@@ -782,10 +786,10 @@ Also in: [C++](quadriga_lib_api_cpp.md#interpolate_pattern) · [Python](quadriga
   linear where the two values have nearly opposite phases or one of them is zero. Target frequencies outside the range
   of the center frequencies take the nearest entry (no extrapolation). Consecutive target frequencies with the same
   bracketing entries reuse the spatial results
-- **Angles**: not range-checked; values outside [-π, π] and [-π/2, π/2] denote the same direction; an elevation beyond
-  ±π/2 crosses the pole, so e-theta and e-phi have the opposite sign of the same direction given in range. NaN or
-  infinite angles give NaN in all outputs of that angle and output, without an error. `azimuth` of size `[1, 0]` or
-  `[n_out, 0]` gives empty outputs; `[]` raises an error
+- **Angles**: not range-checked; values outside $[-\pi, \pi]$ and $[-\pi/2, \pi/2]$ denote the same direction; an
+  elevation beyond $\pm\pi/2$ crosses the pole, so e-theta and e-phi have the opposite sign of the same direction given
+  in range. NaN or infinite angles give NaN in all outputs of that angle and output, without an error. `azimuth` of size
+  `[1, 0]` or `[n_out, 0]` gives empty outputs; `[]` raises an error
 - **Poles**: on a pole of the local frame (a direction along the z-axis of the oriented array) the local azimuth is
   chosen so that the local and the global theta unit vectors agree: the polarization is not rotated there
 - **Kernels**: GENERIC computes in double precision; AVX2 in single precision, with errors of up to about 2e-6 of the
@@ -4620,8 +4624,8 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
 - **`'large_scale'`** (TR 38.901 Table 7.8-1): the link gain of [get_channels_from_rays](#get_channels_from_rays) plus the gain of one
   unit-gain LOS path through both antennas (port weights, element positions, orientations), as [get_channels_planar](#get_channels_planar)
   gives it; no rays
-- **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of `abs(h)^2` over the rays of [gbsm_single_link_channel](#gbsm_single_link_channel)
-  (`output = 'rays'`, mobility `'phase'`), link gain included, transmit power 1
+- **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
+  [gbsm_single_link_channel](#gbsm_single_link_channel) (`output = 'rays'`, mobility `'phase'`), link gain included, transmit power 1
 - **Rays**: without `rays`, `'rsrp'` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [generate_rays](#generate_rays) call, from the current `layout.links` (also when edited), in batches
   of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
@@ -4631,8 +4635,8 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
   twice. `'large_scale'` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
   TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
   Set `oxygen` the same in the channel functions
-- **Ports**: both rules take `abs(h)^2` of Tx port `i_tx_port` only (default: the first polarization, sub-array and
-  beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below one
+- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `i_tx_port` only (default: the first polarization, sub-array
+  and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below one
   co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam) has
   the gain -Inf; if `i_tx_port` is such a port at all Tx nodes, the call raises an error
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
@@ -4688,7 +4692,8 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, o
   wrap images when `layout_in.wrap` is set. A site with several sectors is split into wedges by the nearest sector
   heading (±60° around each boresight for three sectors at equal spacing)
 - **Drop area**: with two wrap vectors, the wrapped cluster, i.e. the points nearest to image 0 of a site among the
-  images 0, ±a1, ±a2 and ±(a1 - a2); else `bounds`, which is then required. Given bounds limit the drop in both cases
+  images 0, $\pm a_1$, $\pm a_2$ and $\pm(a_1 - a_2)$; else `bounds`, which is then required. Given bounds limit the
+  drop in both cases
 - **Sites without a scenario family** (no scenario, or a conf name): height 1.5 m, no minimum distance unless `ut` entry
   1 gives one, speed 0, no O2I state; their UTs get `indoor` -1, `floor` -1 and `d2d_in` NaN when other UTs have states
 - **Sites with `cell` = 0**, e.g. the micro sites of `M.2412_DenseUrban` config 3, form no cells: with `per_cell`, each
@@ -4867,12 +4872,13 @@ layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) 
 ```
 
 ### Notes:
-- **Hexagonal presets** (2 rings, 3 sectors, wrap-around): site (q, r) with `max(abs(q), abs(r), abs(q + r)) <= n` for n
-  rings is at `x = sqrt(3) · q · d / 2`, `y = (q / 2 + r) · d` with the ISD d, ordered by ring and then by azimuth in
-  (-30°, 330°]. The wrap vectors `a1 = (sqrt(3) · n · d / 2, (3 · n / 2 + 1) · d)` and a2, a1 turned by 60°, make the
-  cluster tile the plane. With the wrap-around, each link uses the copy of its site nearest to the first position of the
-  terminal, kept for the whole track, so that the cells at the edge get the interference of a large network (TR 38.901
-  Table 7.8-1; see the Notes of [layout_csv_read](#layout_csv_read))
+- **Hexagonal presets** (2 rings, 3 sectors, wrap-around): site $(q, r)$ with
+  $\max(\lvert q \rvert, \lvert r \rvert, \lvert q + r \rvert) \le n$ for $n$ rings is at $x = \sqrt{3}\, q d / 2$,
+  $y = (q / 2 + r)\, d$ with the ISD $d$, ordered by ring and then by azimuth in (-30°, 330°]. The wrap vectors
+  $a_1 = (\sqrt{3}\, n d / 2, \ (3 n / 2 + 1)\, d)$ and $a_2$, $a_1$ turned by 60°, make the cluster tile the plane.
+  With the wrap-around, each link uses the copy of its site nearest to the first position of the terminal, kept for the
+  whole track, so that the cells at the edge get the interference of a large network (TR 38.901 Table 7.8-1; see the
+  Notes of [layout_csv_read](#layout_csv_read))
 - **`38.901_SMa`**: mechanical tilt 5° at ISD 1299 m and 2° at 1732 m (other ISDs: that of the nearer one); option
   `p_residential` (0.9)
 - **Indoor presets**: centred at the origin, one sector, no wrap-around; the BSs form a lattice centred in the hall,
@@ -4914,8 +4920,9 @@ layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) 
     Table 6-1), RMa and SMa 35 m, InH 0, InF 1 m. A rejected UT is drawn again with its O2I state, so the d2D-out rule
     lowers the building share slightly below its nominal value; a building UT of UMi and UMa needs d2D >= d2D-in also at
     `ut` min distance 0
-  - Height 1.5 m (InH 1 m, InF-HH 3 m); in UMi and UMa buildings `3 · (n_fl - 1) + 1.5` m with `n_fl ~ U(1, N_fl)`,
-    `N_fl ~ U(4, 8)`; SMa residential buildings 1 or 2 floors, commercial 1 to 5
+  - Height 1.5 m (InH 1 m, InF-HH 3 m); in UMi and UMa buildings $3 (n_\mathrm{fl} - 1) + 1.5$ m with
+    $n_\mathrm{fl} \sim U(1, N_\mathrm{fl})$, $N_\mathrm{fl} \sim U(4, 8)$; SMa residential buildings 1 or 2 floors,
+    commercial 1 to 5
   - Speed 3 km/h, in cars (RMa, SMa) 40 km/h; heading uniform in [0°, 360°), bank and tilt 0; direction uniform in
     azimuth, elevation 0. Calibration orientations by `ut`: TR Table 7.8-2 is tilt 90°, Table 7.8-2A configs B and C
     tilt 45°, config D tilt 0° and heading 0°
@@ -5048,8 +5055,8 @@ layout.rx = quadriga_lib.generate_track( layout.rx, [], 'linear', 100, 1.5, 0, N
 - **Street route** (as `qd_track.generate` of the NG library): straight streets of random length (normal distribution,
   drawn again below `street_length_min`) are separated by crossings. At a crossing the car turns with the probability
   `turn_probability` by about 90° (standard deviation 15°) to the left or right, cutting the corner along a path of
-  length `2 · r · cos(φ / 2)` for the turn angle φ and the `curve_radius` r. The direction stays within 105° of the
-  start direction, so that the car does not drive in circles
+  length $2 r \cos(\varphi / 2)$ for the turn angle $\varphi$ and the `curve_radius` $r$. The direction stays within
+  105° of the start direction, so that the car does not drive in circles
 - **Values of the new rows**: `linear`, `circular` and `street` give tracks of equal `speed` without `direction`,
   oriented along the motion as [set_orientation](#set_orientation) with `force = false`; nodes with `relative = 1` keep the orientation
   of their first row on all rows. `point` keeps the orientation of the node. `scenario`, `indoor`, `floor`, `d2d_in` and
@@ -5117,11 +5124,12 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_from_rays) · [Python](quadr
   sector where all Tx nodes (or all Rx nodes) have sector 0
 - **Snapshots** of both ends from [sample_track](#sample_track) over `times`; a node with one snapshot is repeated to the count of
   the other; two tracks without `times` need equal row counts
-- **Link gain** per snapshot, `G = -PL - L_O2I + 10 · log10(SF)` in dB: the path loss PL of [path_loss](#path_loss) with the
-  random environment height `rnd_he` held at the start of the segment, the shadow fading SF and the K-factor ratio of
-  [lsp_generate](#lsp_generate) from [gbsm_draw](#gbsm_draw) of the `'lsf'` set at the snapshot, and the O2I loss of [o2i_loss](#o2i_loss) for building
-  and car UTs with the model of the link state (the deviation of a building UT at the snapshot, that of a car UT at the
-  first row of the terminal for its whole track, TR 38.901 eq. 7.4-4). A link whose ends do not move is evaluated once
+- **Link gain** per snapshot, $G = -\mathrm{PL} - L_\mathrm{O2I} + 10 \log_{10} \mathrm{SF}$ in dB: the path loss PL of
+  [path_loss](#path_loss) with the random environment height `rnd_he` held at the start of the segment, the shadow fading SF and
+  the K-factor ratio of [lsp_generate](#lsp_generate) from [gbsm_draw](#gbsm_draw) of the `'lsf'` set at the snapshot, and the O2I loss of
+  [o2i_loss](#o2i_loss) for building and car UTs with the model of the link state (the deviation of a building UT at the
+  snapshot, that of a car UT at the first row of the terminal for its whole track, TR 38.901 eq. 7.4-4). A link whose
+  ends do not move is evaluated once
 - **Antennas**: [gbsm_single_link_channel](#gbsm_single_link_channel) with the node antennas at the frequency (entry `i_freq` of the `1xN`
   struct array of the antenna in `layout.antenna`, or its one entry for all bands) and the Tx positions moved by the
   wrap image of the link. Nodes without an antenna and antennas that are not evaluated use the generic antenna; an
@@ -5260,8 +5268,8 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
   (`Indoor_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
   with [conf_file_list](#conf_file_list), the folders of `config_dirs` first
 - **Wrap image**: the image of the site (`layout.wrap`) with the shortest 2D distance to the first position of the
-  terminal, ties to the lowest index in the order 0, +a1, -a1, +a2, -a2, +(a1 - a2), -(a1 - a2); all distances of the
-  link use this virtual site position
+  terminal, ties to the lowest index in the order 0, $+a_1$, $-a_1$, $+a_2$, $-a_2$, $+(a_1 - a_2)$, $-(a_1 - a_2)$; all
+  distances of the link use this virtual site position
 - **O2I state** per terminal, from spatially correlated fields at its first position (TR 38.901 clause 7.6.3.3):
   building UTs with the share of TR 38.901 Table 7.2-1 (0.8 in UMa and UMi), Table 7.2-3 (0.5 in RMa) and Table 7.8-1A
   (0.8 in SMa), the other UTs outdoors or, in RMa and SMa, in cars; residential or commercial building in SMa (0.9); the
@@ -5272,7 +5280,7 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
   site fixes it for the links to all sites; InH and InF have none
 - **LOS state** per link: a uniform field per site, image and family at the first position of the segment, at the
   `LOS_state_lambda` of the NLOS conf (InF with `d_clutter`: `d_clutter / 2`), below [los_probability](#los_probability) at
-  `d2d_out = max(d2d - d2d_in, 0)`; InF-HH is always LOS
+  $d_\mathrm{2D,out} = \max(d_\mathrm{2D} - d_\mathrm{2D,in}, 0)$; InF-HH is always LOS
 - **Segments**: on the Rx nodes, a row whose `scenario` or `indoor` differs from the row before it starts a segment (an
   empty `scenario` differs from an explicit one). A segment has its own propagation links (order: terminal, site,
   segment), LOS state, indoor state, conf and seed, drawn at its first row, with the distances to a moving site at the
@@ -5427,21 +5435,21 @@ layout = quadriga_lib.layout_csv_read( 'tx.csv', 'rx.csv' );
 ```
 
 ### Notes:
-- **Point drop** (one row): `p(t) = p0 + v · t · d` with the speed v of the row and the unit vector d of its direction
-  (azimuth, elevation; an elevation of NaN is 0). Without a direction (NaN azimuth),
-  `d = (cos(β) · cos(α), cos(β) · sin(α), -sin(β))` with the tilt β and the heading α of the orientation; the bank has
-  no effect. The orientation is constant
-- **Track** (several rows): the time of row i is `time`, else it follows from the speed v(i) of the row, `t(1) = 0`,
-  `t(i+1) = t(i) + abs(p(i+1) - p(i)) / v(i)`; a step of zero length with speed 0 takes no time. The position is
+- **Point drop** (one row): $p(t) = p_0 + v t \hat{d}$ with the speed $v$ of the row and the unit vector $\hat{d}$ of
+  its direction (azimuth, elevation; an elevation of NaN is 0). Without a direction (NaN azimuth),
+  $\hat{d} = (\cos\beta \cos\alpha, \cos\beta \sin\alpha, -\sin\beta)$ with the tilt $\beta$ and the heading $\alpha$ of
+  the orientation; the bank has no effect. The orientation is constant
+- **Track** (several rows): the time of row $i$ is `time`, else it follows from the speed $v_i$ of the row, $t_1 = 0$,
+  $t_{i+1} = t_i + \lvert p_{i+1} - p_i \rvert / v_i$; a step of zero length with speed 0 takes no time. The position is
   interpolated linearly in time, bank and heading along the shorter way and the tilt linearly; before the first and
   after the last time, the first and the last row hold. If several rows have the same time, the later row holds at that
   time. The times in `times` need not increase. A track with neither `time` nor a speed raises an error if `times` is
   given; a moving step with speed 0 raises an error
 - **Mounted antennas** (`relative = 1`): the orientation is relative to the direction of motion, and the output is
-  `R_motion · R_orientation`, with bank 0 in `R_motion`. For a point drop, the motion is its direction, which must be
-  given. For a track, it is the direction of the step from the row at or before the snapshot to the next row (the last
-  step repeated at the end); a step of zero length takes the previous direction, at the start the next one that exists.
-  The stored orientation is interpolated first, then rotated by the motion
+  $R_\mathrm{motion} R_\mathrm{orientation}$, with bank 0 in $R_\mathrm{motion}$. For a point drop, the motion is its
+  direction, which must be given. For a track, it is the direction of the step from the row at or before the snapshot to
+  the next row (the last step repeated at the end); a step of zero length takes the previous direction, at the start the
+  next one that exists. The stored orientation is interpolated first, then rotated by the motion
 - **Checks**: fields of `nodes` with sizes that do not fit, and a `direction` on a track, raise an error; the other
   rules of a valid layout ([layout_csv_read](#layout_csv_read)) are not checked
 

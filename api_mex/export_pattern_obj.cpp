@@ -33,8 +33,8 @@ quadriga_lib.export_pattern_obj( fn, arrayant, directivity_range_dB, colormap, o
 - **`colormap`** — Colormap name: `jet`, `parula`, `winter`, `hot`, `turbo`, `copper`, `spring`, `cool`, `gray`,
   `autumn` or `summer`; default: `jet`
 - **`object_radius`** — Radius of the surface at the peak in m, positive and finite; default: 1
-- **`icosphere_n_div`** — Subdivisions n of the [[icosphere]] that carries the surface; higher = finer mesh with 20 n²
-  faces; default: 4
+- **`icosphere_n_div`** — Subdivisions $n$ of the [[icosphere]] that carries the surface; higher = finer mesh with
+  $20 n^2$ faces; default: 4
 - **`i_element`** — Element indices to export, 1-based; default: all elements
 - **`i_freq`** — Entry of a multi-frequency array to export, 1-based, at most `numel(arrayant)`; default: 1
 

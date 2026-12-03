@@ -56,8 +56,8 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
 - **`'large_scale'`** (TR 38.901 Table 7.8-1): the link gain of [[get_channels_from_rays]] plus the gain of one
   unit-gain LOS path through both antennas (port weights, element positions, orientations), as [[get_channels_planar]]
   gives it; no rays
-- **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of `abs(h)^2` over the rays of [[gbsm_single_link_channel]]
-  (`output = 'rays'`, mobility `'phase'`), link gain included, transmit power 1
+- **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
+  [[gbsm_single_link_channel]] (`output = 'rays'`, mobility `'phase'`), link gain included, transmit power 1
 - **Rays**: without `rays`, `'rsrp'` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [[generate_rays]] call, from the current `layout.links` (also when edited), in batches
   of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
@@ -67,8 +67,8 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
   twice. `'large_scale'` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
   TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
   Set `oxygen` the same in the channel functions
-- **Ports**: both rules take `abs(h)^2` of Tx port `i_tx_port` only (default: the first polarization, sub-array and
-  beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below one
+- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `i_tx_port` only (default: the first polarization, sub-array
+  and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below one
   co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam) has
   the gain -Inf; if `i_tx_port` is such a port at all Tx nodes, the call raises an error
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a

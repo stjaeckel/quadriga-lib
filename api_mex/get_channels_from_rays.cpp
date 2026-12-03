@@ -57,11 +57,12 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   sector where all Tx nodes (or all Rx nodes) have sector 0
 - **Snapshots** of both ends from [[sample_track]] over `times`; a node with one snapshot is repeated to the count of
   the other; two tracks without `times` need equal row counts
-- **Link gain** per snapshot, `G = -PL - L_O2I + 10 · log10(SF)` in dB: the path loss PL of [[path_loss]] with the
-  random environment height `rnd_he` held at the start of the segment, the shadow fading SF and the K-factor ratio of
-  [[lsp_generate]] from [[gbsm_draw]] of the `'lsf'` set at the snapshot, and the O2I loss of [[o2i_loss]] for building
-  and car UTs with the model of the link state (the deviation of a building UT at the snapshot, that of a car UT at the
-  first row of the terminal for its whole track, TR 38.901 eq. 7.4-4). A link whose ends do not move is evaluated once
+- **Link gain** per snapshot, $G = -\mathrm{PL} - L_\mathrm{O2I} + 10 \log_{10} \mathrm{SF}$ in dB: the path loss PL of
+  [[path_loss]] with the random environment height `rnd_he` held at the start of the segment, the shadow fading SF and
+  the K-factor ratio of [[lsp_generate]] from [[gbsm_draw]] of the `'lsf'` set at the snapshot, and the O2I loss of
+  [[o2i_loss]] for building and car UTs with the model of the link state (the deviation of a building UT at the
+  snapshot, that of a car UT at the first row of the terminal for its whole track, TR 38.901 eq. 7.4-4). A link whose
+  ends do not move is evaluated once
 - **Antennas**: [[gbsm_single_link_channel]] with the node antennas at the frequency (entry `i_freq` of the `1xN`
   struct array of the antenna in `layout.antenna`, or its one entry for all bands) and the Tx positions moved by the
   wrap image of the link. Nodes without an antenna and antennas that are not evaluated use the generic antenna; an

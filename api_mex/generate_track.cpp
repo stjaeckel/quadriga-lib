@@ -74,8 +74,8 @@ layout.rx = quadriga_lib.generate_track( layout.rx, [], 'linear', 100, 1.5, 0, N
 - **Street route** (as `qd_track.generate` of the NG library): straight streets of random length (normal distribution,
   drawn again below `street_length_min`) are separated by crossings. At a crossing the car turns with the probability
   `turn_probability` by about 90° (standard deviation 15°) to the left or right, cutting the corner along a path of
-  length `2 · r · cos(φ / 2)` for the turn angle φ and the `curve_radius` r. The direction stays within 105° of the
-  start direction, so that the car does not drive in circles
+  length $2 r \cos(\varphi / 2)$ for the turn angle $\varphi$ and the `curve_radius` $r$. The direction stays within
+  105° of the start direction, so that the car does not drive in circles
 - **Values of the new rows**: `linear`, `circular` and `street` give tracks of equal `speed` without `direction`,
   oriented along the motion as [[set_orientation]] with `force = false`; nodes with `relative = 1` keep the orientation
   of their first row on all rows. `point` keeps the orientation of the node. `scenario`, `indoor`, `floor`, `d2d_in` and

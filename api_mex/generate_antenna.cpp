@@ -122,26 +122,29 @@ w = ant.port_weights(:, 2*(1 + 3*1) + (1:2));     % both polarizations of beam 2
   feed network with switched beams. A panel with fewer beams has NaN rows in its slice. A disabled beam keeps its
   ports with zero weights; `apply_weights` leaves them out, and the other ports keep their order. Which ports are
   active and how they share the power is up to the caller
-- **Sub-array weights** (`ula`, `3GPP`; TR 38.901 eq. 7.3-1, extended along y): a port feeds `K = M / M_P` by
-  `L = N / N_P` elements. With tilt θ_t, pan φ_p and gain g, element (k, l), counted from k = 0 and l = 0, gets
+- **Sub-array weights** (`ula`, `3GPP`; TR 38.901 eq. 7.3-1, extended along y): a port feeds $K = M / M_P$ by
+  $L = N / N_P$ elements. With tilt $\theta_t$, pan $\varphi_p$ and gain $g$, element $(k, l)$, counted from $k = 0$ and
+  $l = 0$, gets
 
-  `w(k,l) = 10^(g/20) exp(j 2π ((k - (K-1)/2) d_V sin θ_t - (l - (L-1)/2) d_H cos θ_t sin φ_p)) / √(K L)`
+  $$w_{k,l} = \frac{10^{g/20}}{\sqrt{K L}} \exp\left( j 2\pi \left[ \left(k - \tfrac{K-1}{2}\right) d_V \sin\theta_t - \left(l - \tfrac{L-1}{2}\right) d_H \cos\theta_t \sin\varphi_p \right] \right)$$
 
-  This steers the array factor to azimuth φ_p and elevation -θ_t: a positive tilt points the beam down, a positive pan
-  toward +y. The element pattern can shift the peak of the port pattern slightly
-- **Polarization** (TR 38.901 clause 7.3.2): `pol` 2 has the slants ζ = 0° and 90°, `pol` 3 ζ = +45° and -45°, in this
-  element order. Model-1 turns the element by ζ about its boresight (eq. 7.3-3). Model-2 keeps the power pattern
-  `A' = |F_θ|² + |F_φ|²` and sets `F_θ = √A' cos ζ`, `F_φ = √A' sin ζ` (eq. 7.3-4, 7.3-5)
+  This steers the array factor to azimuth $\varphi_p$ and elevation $-\theta_t$: a positive tilt points the beam down, a
+  positive pan toward +y. The element pattern can shift the peak of the port pattern slightly
+- **Polarization** (TR 38.901 clause 7.3.2): `pol` 2 has the slants $\zeta = 0°$ and $90°$, `pol` 3 $\zeta = +45°$ and
+  $-45°$, in this element order. Model-1 turns the element by $\zeta$ about its boresight (eq. 7.3-3). Model-2 keeps the
+  power pattern $A' = \lvert F_\theta \rvert^2 + \lvert F_\phi \rvert^2$ and sets $F_\theta = \sqrt{A'} \cos\zeta$,
+  $F_\phi = \sqrt{A'} \sin\zeta$ (eq. 7.3-4, 7.3-5)
 - **`3GPP-UT`** (TR 38.901 clause 7.3): `P` elements at each entry of `locations` (Fig. 7.3-2), polarization fastest.
   Each element is rolled about its boresight by 90° (45° for two field patterns: `pol` 2 or a two-element `pattern`) and
-  turned to the bearing `atan2(y, x)` of its location (Tables A.6-1, A.6-2). `pol` 1 and 2 with their default model are
-  the TR model (eq. 7.3-6 to 7.3-8), other values are extensions. For an element symmetric under a 180° roll (every
-  `element` tuple), the other z'' direction of Fig. 7.3-7 is the same antenna with a negated port weight
+  turned to the bearing $\operatorname{atan2}(y, x)$ of its location (Tables A.6-1, A.6-2). `pol` 1 and 2 with their
+  default model are the TR model (eq. 7.3-6 to 7.3-8), other values are extensions. For an element symmetric under a
+  180° roll (every `element` tuple), the other z'' direction of Fig. 7.3-7 is the same antenna with a negated port
+  weight
 - **Grip loss** (`3GPP-UT`, TR 38.901 clause 7.6.14.2): a hand or head next to the device attenuates the antenna at
   each location by the power loss L of Table 7.6.14.2-2 for the grip and the band of `center_freq`: below 1 GHz (only
   locations 4 and 8, the two-antenna device of the TR; one of them or repeats are an extension), 1 to 8.4 GHz, or 14.5
   to 15.5 GHz, limits included. Other frequencies and, below 1 GHz, other locations raise an error. Both field
-  components of each element at a location are scaled by `10^(-L/20)`, so the gain drops by L, while directivity,
+  components of each element at a location are scaled by $10^{-L/20}$, so the gain drops by L, while directivity,
   positions and port weights stay. The default `center_freq` (299792458 Hz, also for NaN) is below 1 GHz. An array
   holds the loss of its own `center_freq`; in a layout, [[set_antenna]] with `grip` generates one array per band. The
   device orientation of a grip is set separately; [[set_grip]] draws the grips of a layout and sets both

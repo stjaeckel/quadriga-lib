@@ -227,8 +227,8 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
 - **`'large_scale'`** (TR 38.901 Table 7.8-1): the link gain of [get_channels_from_rays](#get_channels_from_rays) plus the gain of one
   unit-gain LOS path through both antennas (port weights, element positions, orientations), as [get_channels_planar](channel-generators.md#get_channels_planar)
   gives it; no rays
-- **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of `abs(h)^2` over the rays of [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel)
-  (`output = 'rays'`, mobility `'phase'`), link gain included, transmit power 1
+- **`'rsrp'`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
+  [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel) (`output = 'rays'`, mobility `'phase'`), link gain included, transmit power 1
 - **Rays**: without `rays`, `'rsrp'` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [generate_rays](#generate_rays) call, from the current `layout.links` (also when edited), in batches
   of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
@@ -238,8 +238,8 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
   twice. `'large_scale'` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
   TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
   Set `oxygen` the same in the channel functions
-- **Ports**: both rules take `abs(h)^2` of Tx port `i_tx_port` only (default: the first polarization, sub-array and
-  beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below one
+- **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `i_tx_port` only (default: the first polarization, sub-array
+  and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below one
   co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam) has
   the gain -Inf; if `i_tx_port` is such a port at all Tx nodes, the call raises an error
 - **Choice**: a terminal takes the highest value of its nodes; ties go to the lowest index. A Tx node without a
@@ -295,7 +295,8 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, o
   wrap images when `layout_in.wrap` is set. A site with several sectors is split into wedges by the nearest sector
   heading (±60° around each boresight for three sectors at equal spacing)
 - **Drop area**: with two wrap vectors, the wrapped cluster, i.e. the points nearest to image 0 of a site among the
-  images 0, ±a1, ±a2 and ±(a1 - a2); else `bounds`, which is then required. Given bounds limit the drop in both cases
+  images 0, $\pm a_1$, $\pm a_2$ and $\pm(a_1 - a_2)$; else `bounds`, which is then required. Given bounds limit the
+  drop in both cases
 - **Sites without a scenario family** (no scenario, or a conf name): height 1.5 m, no minimum distance unless `ut` entry
   1 gives one, speed 0, no O2I state; their UTs get `indoor` -1, `floor` -1 and `d2d_in` NaN when other UTs have states
 - **Sites with `cell` = 0**, e.g. the micro sites of `M.2412_DenseUrban` config 3, form no cells: with `per_cell`, each
@@ -474,12 +475,13 @@ layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) 
 ```
 
 ### Notes:
-- **Hexagonal presets** (2 rings, 3 sectors, wrap-around): site (q, r) with `max(abs(q), abs(r), abs(q + r)) <= n` for n
-  rings is at `x = sqrt(3) · q · d / 2`, `y = (q / 2 + r) · d` with the ISD d, ordered by ring and then by azimuth in
-  (-30°, 330°]. The wrap vectors `a1 = (sqrt(3) · n · d / 2, (3 · n / 2 + 1) · d)` and a2, a1 turned by 60°, make the
-  cluster tile the plane. With the wrap-around, each link uses the copy of its site nearest to the first position of the
-  terminal, kept for the whole track, so that the cells at the edge get the interference of a large network (TR 38.901
-  Table 7.8-1; see the Notes of [layout_csv_read](#layout_csv_read))
+- **Hexagonal presets** (2 rings, 3 sectors, wrap-around): site $(q, r)$ with
+  $\max(\lvert q \rvert, \lvert r \rvert, \lvert q + r \rvert) \le n$ for $n$ rings is at $x = \sqrt{3}\, q d / 2$,
+  $y = (q / 2 + r)\, d$ with the ISD $d$, ordered by ring and then by azimuth in (-30°, 330°]. The wrap vectors
+  $a_1 = (\sqrt{3}\, n d / 2, \ (3 n / 2 + 1)\, d)$ and $a_2$, $a_1$ turned by 60°, make the cluster tile the plane.
+  With the wrap-around, each link uses the copy of its site nearest to the first position of the terminal, kept for the
+  whole track, so that the cells at the edge get the interference of a large network (TR 38.901 Table 7.8-1; see the
+  Notes of [layout_csv_read](#layout_csv_read))
 - **`38.901_SMa`**: mechanical tilt 5° at ISD 1299 m and 2° at 1732 m (other ISDs: that of the nearer one); option
   `p_residential` (0.9)
 - **Indoor presets**: centred at the origin, one sector, no wrap-around; the BSs form a lattice centred in the hall,
@@ -521,8 +523,9 @@ layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) 
     Table 6-1), RMa and SMa 35 m, InH 0, InF 1 m. A rejected UT is drawn again with its O2I state, so the d2D-out rule
     lowers the building share slightly below its nominal value; a building UT of UMi and UMa needs d2D >= d2D-in also at
     `ut` min distance 0
-  - Height 1.5 m (InH 1 m, InF-HH 3 m); in UMi and UMa buildings `3 · (n_fl - 1) + 1.5` m with `n_fl ~ U(1, N_fl)`,
-    `N_fl ~ U(4, 8)`; SMa residential buildings 1 or 2 floors, commercial 1 to 5
+  - Height 1.5 m (InH 1 m, InF-HH 3 m); in UMi and UMa buildings $3 (n_\mathrm{fl} - 1) + 1.5$ m with
+    $n_\mathrm{fl} \sim U(1, N_\mathrm{fl})$, $N_\mathrm{fl} \sim U(4, 8)$; SMa residential buildings 1 or 2 floors,
+    commercial 1 to 5
   - Speed 3 km/h, in cars (RMa, SMa) 40 km/h; heading uniform in [0°, 360°), bank and tilt 0; direction uniform in
     azimuth, elevation 0. Calibration orientations by `ut`: TR Table 7.8-2 is tilt 90°, Table 7.8-2A configs B and C
     tilt 45°, config D tilt 0° and heading 0°
@@ -655,8 +658,8 @@ layout.rx = quadriga_lib.generate_track( layout.rx, [], 'linear', 100, 1.5, 0, N
 - **Street route** (as `qd_track.generate` of the NG library): straight streets of random length (normal distribution,
   drawn again below `street_length_min`) are separated by crossings. At a crossing the car turns with the probability
   `turn_probability` by about 90° (standard deviation 15°) to the left or right, cutting the corner along a path of
-  length `2 · r · cos(φ / 2)` for the turn angle φ and the `curve_radius` r. The direction stays within 105° of the
-  start direction, so that the car does not drive in circles
+  length $2 r \cos(\varphi / 2)$ for the turn angle $\varphi$ and the `curve_radius` $r$. The direction stays within
+  105° of the start direction, so that the car does not drive in circles
 - **Values of the new rows**: `linear`, `circular` and `street` give tracks of equal `speed` without `direction`,
   oriented along the motion as [set_orientation](#set_orientation) with `force = false`; nodes with `relative = 1` keep the orientation
   of their first row on all rows. `point` keeps the orientation of the node. `scenario`, `indoor`, `floor`, `d2d_in` and
@@ -724,11 +727,12 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#get_channels_from_rays) ·
   sector where all Tx nodes (or all Rx nodes) have sector 0
 - **Snapshots** of both ends from [sample_track](#sample_track) over `times`; a node with one snapshot is repeated to the count of
   the other; two tracks without `times` need equal row counts
-- **Link gain** per snapshot, `G = -PL - L_O2I + 10 · log10(SF)` in dB: the path loss PL of [path_loss](geometry-based-stochastic-model.md#path_loss) with the
-  random environment height `rnd_he` held at the start of the segment, the shadow fading SF and the K-factor ratio of
-  [lsp_generate](geometry-based-stochastic-model.md#lsp_generate) from [gbsm_draw](geometry-based-stochastic-model.md#gbsm_draw) of the `'lsf'` set at the snapshot, and the O2I loss of [o2i_loss](geometry-based-stochastic-model.md#o2i_loss) for building
-  and car UTs with the model of the link state (the deviation of a building UT at the snapshot, that of a car UT at the
-  first row of the terminal for its whole track, TR 38.901 eq. 7.4-4). A link whose ends do not move is evaluated once
+- **Link gain** per snapshot, $G = -\mathrm{PL} - L_\mathrm{O2I} + 10 \log_{10} \mathrm{SF}$ in dB: the path loss PL of
+  [path_loss](geometry-based-stochastic-model.md#path_loss) with the random environment height `rnd_he` held at the start of the segment, the shadow fading SF and
+  the K-factor ratio of [lsp_generate](geometry-based-stochastic-model.md#lsp_generate) from [gbsm_draw](geometry-based-stochastic-model.md#gbsm_draw) of the `'lsf'` set at the snapshot, and the O2I loss of
+  [o2i_loss](geometry-based-stochastic-model.md#o2i_loss) for building and car UTs with the model of the link state (the deviation of a building UT at the
+  snapshot, that of a car UT at the first row of the terminal for its whole track, TR 38.901 eq. 7.4-4). A link whose
+  ends do not move is evaluated once
 - **Antennas**: [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel) with the node antennas at the frequency (entry `i_freq` of the `1xN`
   struct array of the antenna in `layout.antenna`, or its one entry for all bands) and the Tx positions moved by the
   wrap image of the link. Nodes without an antenna and antennas that are not evaluated use the generic antenna; an
@@ -867,8 +871,8 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
   (`Indoor_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
   with [conf_file_list](geometry-based-stochastic-model.md#conf_file_list), the folders of `config_dirs` first
 - **Wrap image**: the image of the site (`layout.wrap`) with the shortest 2D distance to the first position of the
-  terminal, ties to the lowest index in the order 0, +a1, -a1, +a2, -a2, +(a1 - a2), -(a1 - a2); all distances of the
-  link use this virtual site position
+  terminal, ties to the lowest index in the order 0, $+a_1$, $-a_1$, $+a_2$, $-a_2$, $+(a_1 - a_2)$, $-(a_1 - a_2)$; all
+  distances of the link use this virtual site position
 - **O2I state** per terminal, from spatially correlated fields at its first position (TR 38.901 clause 7.6.3.3):
   building UTs with the share of TR 38.901 Table 7.2-1 (0.8 in UMa and UMi), Table 7.2-3 (0.5 in RMa) and Table 7.8-1A
   (0.8 in SMa), the other UTs outdoors or, in RMa and SMa, in cars; residential or commercial building in SMa (0.9); the
@@ -879,7 +883,7 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
   site fixes it for the links to all sites; InH and InF have none
 - **LOS state** per link: a uniform field per site, image and family at the first position of the segment, at the
   `LOS_state_lambda` of the NLOS conf (InF with `d_clutter`: `d_clutter / 2`), below [los_probability](geometry-based-stochastic-model.md#los_probability) at
-  `d2d_out = max(d2d - d2d_in, 0)`; InF-HH is always LOS
+  $d_\mathrm{2D,out} = \max(d_\mathrm{2D} - d_\mathrm{2D,in}, 0)$; InF-HH is always LOS
 - **Segments**: on the Rx nodes, a row whose `scenario` or `indoor` differs from the row before it starts a segment (an
   empty `scenario` differs from an explicit one). A segment has its own propagation links (order: terminal, site,
   segment), LOS state, indoor state, conf and seed, drawn at its first row, with the distances to a moving site at the
@@ -1034,21 +1038,21 @@ layout = quadriga_lib.layout_csv_read( 'tx.csv', 'rx.csv' );
 ```
 
 ### Notes:
-- **Point drop** (one row): `p(t) = p0 + v · t · d` with the speed v of the row and the unit vector d of its direction
-  (azimuth, elevation; an elevation of NaN is 0). Without a direction (NaN azimuth),
-  `d = (cos(β) · cos(α), cos(β) · sin(α), -sin(β))` with the tilt β and the heading α of the orientation; the bank has
-  no effect. The orientation is constant
-- **Track** (several rows): the time of row i is `time`, else it follows from the speed v(i) of the row, `t(1) = 0`,
-  `t(i+1) = t(i) + abs(p(i+1) - p(i)) / v(i)`; a step of zero length with speed 0 takes no time. The position is
+- **Point drop** (one row): $p(t) = p_0 + v t \hat{d}$ with the speed $v$ of the row and the unit vector $\hat{d}$ of
+  its direction (azimuth, elevation; an elevation of NaN is 0). Without a direction (NaN azimuth),
+  $\hat{d} = (\cos\beta \cos\alpha, \cos\beta \sin\alpha, -\sin\beta)$ with the tilt $\beta$ and the heading $\alpha$ of
+  the orientation; the bank has no effect. The orientation is constant
+- **Track** (several rows): the time of row $i$ is `time`, else it follows from the speed $v_i$ of the row, $t_1 = 0$,
+  $t_{i+1} = t_i + \lvert p_{i+1} - p_i \rvert / v_i$; a step of zero length with speed 0 takes no time. The position is
   interpolated linearly in time, bank and heading along the shorter way and the tilt linearly; before the first and
   after the last time, the first and the last row hold. If several rows have the same time, the later row holds at that
   time. The times in `times` need not increase. A track with neither `time` nor a speed raises an error if `times` is
   given; a moving step with speed 0 raises an error
 - **Mounted antennas** (`relative = 1`): the orientation is relative to the direction of motion, and the output is
-  `R_motion · R_orientation`, with bank 0 in `R_motion`. For a point drop, the motion is its direction, which must be
-  given. For a track, it is the direction of the step from the row at or before the snapshot to the next row (the last
-  step repeated at the end); a step of zero length takes the previous direction, at the start the next one that exists.
-  The stored orientation is interpolated first, then rotated by the motion
+  $R_\mathrm{motion} R_\mathrm{orientation}$, with bank 0 in $R_\mathrm{motion}$. For a point drop, the motion is its
+  direction, which must be given. For a track, it is the direction of the step from the row at or before the snapshot to
+  the next row (the last step repeated at the end); a step of zero length takes the previous direction, at the start the
+  next one that exists. The stored orientation is interpolated first, then rotated by the motion
 - **Checks**: fields of `nodes` with sizes that do not fit, and a `direction` on a track, raise an error; the other
   rules of a valid layout ([layout_csv_read](#layout_csv_read)) are not checked
 
