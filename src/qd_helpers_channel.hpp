@@ -498,8 +498,8 @@ struct qd_link_level_table
     arma::u32_vec type;  // Path type as in gbsm: 0 = LOS, 2 = NLOS (fading), [n_row]
     arma::vec delay;     // Delays in [s], [n_row]
     arma::vec power;     // Linear powers, [n_row]
-    arma::mat angles;    // Cluster angles {AOD, AOA, EOD, EOA} in [deg], elevation = 90 - zenith, [n_row, 4]
-    arma::vec width;     // Cluster widths {c_ASD, c_ASA, c_ZSD, c_ZSA} in [deg], times s with scale_rays, [4]
+    arma::mat angles;    // Cluster angles {AOD, AOA, EOD, EOA} in [deg], elevation = 90 - zenith, [n_row, 4]; NaN = none
+    arma::vec width;     // Cluster widths {c_ASD, c_ASA, c_ZSD, c_ZSA} in [deg], times s with scale_rays, [4]; 0 = none
     double xpr_dB = 0.0; // Cluster XPR in [dB]
     bool los_model = false; // The model has a LOS row, also when kf_dB = -Inf or the window removed it
     arma::uvec row;         // Row of the printed table, 0-based, [n_row]
@@ -509,7 +509,8 @@ struct qd_link_level_table
 // translation and scaling (7.7.5.1, Annex A.3 to A.5), beams (rectangular mask of 7.7.4 on the CDL rows of the same
 // letter), delay window, power normalisation; defined in link_level_channels.cpp
 // - model: "CDL-A" to "CDL-E" (tdl = false) or "TDL-A" to "TDL-E" (tdl = true); TDL rows carry the angles, widths and
-//   XPR of the CDL model of the same letter
+//   XPR of the CDL model of the same letter. With tdl = true also the fixed profiles of TS 38.101-4 and TS 36.101 ("TDLA30",
+//   ..., "EPA", "EVA", "ETU"): delays and powers as printed, not scaled, no angles (NaN); ds, kf_dB and beams throw
 // - ds_kf, tx_beam_deg, rx_beam_deg, beam_dir_deg, spread_deg, mean_deg, window, normalize, keep_los, scale_rays: the
 //   public inputs of get_channels_cdl and get_channels_tdl, checked with their messages (std::invalid_argument); beams
 //   with tdl = false and angle inputs with tdl = true throw std::logic_error

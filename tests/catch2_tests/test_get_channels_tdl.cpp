@@ -5,7 +5,8 @@
 // TDL channels of TR 38.901 clause 7.7.2: get_channels_tdl. Pinned down: the fading statistics over realisations
 // (mean power per path, kurtosis 2 - 1/N of a sum of N waves, autocorrelation J0, independence between paths, port
 // pairs and realisations, static fading), the LOS path (power, 0.7 f_D rotation, los_matrix, random phase), the
-// K-factor, the profile (delays, powers, names, beams), doppler_shift, seeds, threads, the uplink, the use with
+// K-factor, the profile (delays, powers, names, beams), the fixed profiles of TS 38.101-4 and TS 36.101 (with the LOS
+// matrix of TS 38.101-4), doppler_shift, seeds, threads, the uplink, the use with
 // freq_response and HDF5, and the input checks. The spatial correlation 'corr': its Hermitian root (qd_hermitian_root,
 // checked with explicit loops), its stability for singular matrices with repeated eigenvalues, and the sample covariance
 // of the channel against R(a, b) = E[h_a conj(h_b)], also per path and for the uplink.
@@ -892,6 +893,99 @@ TEST_CASE("get_channels_tdl - Use with freq_response and HDF5")
         CHECK((o->n_elem == 0 || (o->n_rows == 3 && o->n_cols == 1 && arma::all(arma::vectorise(*o) == 0.0))));
 }
 
+TEST_CASE("get_channels_tdl - Fixed profiles of TS 38.101-4 and TS 36.101")
+{
+    // Names, numbers of paths (LOS rows included), delays and powers from the table, as printed and not scaled
+    const char *names[10] = {"TDLA30", "TDLB100", "TDLC300", "TDLC60", "TDLD30", "TDLA10", "TDLD10", "EPA", "EVA", "ETU"};
+    const arma::uword n_path[10] = {12, 12, 12, 12, 11, 16, 11, 7, 9, 9};
+    for (int m = 0; m < 10; ++m)
+    {
+        const std::string model = names[m];
+        CAPTURE(model);
+        for (bool normalize : {true, false})
+        {
+            const qd_link_level_table t = qd_link_level_get_table(model, true, {}, {}, {}, {}, {}, {}, {}, normalize, false, false);
+            REQUIRE(t.power.n_elem == n_path[m]);
+            tdl_args a;
+            a.model = model, a.n_tx = 2, a.n_rx = 3, a.n_drop = 2, a.time_grid = {1e-3}, a.fd = 10.0, a.normalize = normalize;
+            const auto ch = tdl_run(a);
+            REQUIRE(ch.size() == 2);
+            for (arma::uword d = 0; d < 2; ++d)
+            {
+                const auto &c = ch[d];
+                CHECK(c.name == model + "_" + std::to_string(d));
+                CHECK(c.is_valid() == "");
+                for (arma::uword s = 0; s < 2; ++s)
+                {
+                    REQUIRE(c.coeff[s].n_rows == 3); REQUIRE(c.coeff[s].n_cols == 2); REQUIRE(c.coeff[s].n_slices == n_path[m]);
+                    CHECK(arma::approx_equal(arma::vec(c.delay[s].memptr(), n_path[m]), t.delay, "absdiff", 0.0));
+                    CHECK(arma::approx_equal(c.path_gain[s], t.power, "absdiff", 0.0));
+                }
+            }
+        }
+        tdl_args u;
+        u.model = model, u.n_tx = 2, u.n_rx = 3, u.uplink = true;
+        const auto c = tdl_run(u)[0];
+        CHECK(c.name == model + "_0");
+        CHECK(c.coeff[0].n_rows == 2);
+    }
+
+    // TDLD30 with the LOS matrix [1 j; 1 -j] of TS 38.101-4 (static propagation, 2 x 2): the LOS coefficient of each pair
+    // is sqrt(P_LOS) times the matrix entry and one common phase, which rotates with 0.7 f_D
+    const arma::cx_mat H = {{cplx(1.0, 0.0), cplx(0.0, 1.0)}, {cplx(1.0, 0.0), cplx(0.0, -1.0)}};
+    tdl_args a;
+    a.model = "TDLD30", a.n_tx = 2, a.n_rx = 2, a.los = H, a.fd = 50.0, a.time_grid = {2e-3};
+    const auto c = tdl_run(a)[0];
+    REQUIRE(c.path_gain[0].n_elem == 11);
+    const double p_los = c.path_gain[0][0];
+    const qd_link_level_table t = qd_link_level_get_table("TDLD30", true, {}, {}, {}, {}, {}, {}, {}, false, false, false);
+    CHECK(std::abs(p_los - std::pow(10.0, -0.02) / arma::accu(t.power)) < 1e-14);
+    const cplx ph0 = c.coeff[0](0, 0, 0) / std::sqrt(p_los);
+    CHECK(std::abs(std::abs(ph0) - 1.0) < 1e-12);
+    for (arma::uword s = 0; s < 3; ++s)
+    {
+        const cplx ph = ph0 * std::polar(1.0, 2.0 * tdl_pi * 0.7 * 50.0 * 1e-3 * (double)s);
+        for (arma::uword r = 0; r < 2; ++r)
+            for (arma::uword x = 0; x < 2; ++x)
+                CHECK(std::abs(c.coeff[s](r, x, 0) - std::sqrt(p_los) * H(r, x) * ph) < 1e-12);
+    }
+
+    // The window and doppler_shift work: TDLA30 from 0 to 100 ns keeps 8 paths; with f_s, every coefficient of TDLD10
+    // is that of the same call without f_s times exp(j 2 pi f_s t), the LOS included
+    tdl_args w;
+    w.model = "TDLA30", w.window = {0.0, 100e-9};
+    CHECK(tdl_run(w)[0].path_gain[0].n_elem == 8);
+    w.model = "TDLB100", w.window = {0.0, 30e-9}; // Limits on printed delays are included
+    CHECK(tdl_run(w)[0].path_gain[0].n_elem == 4);
+    w.model = "EVA", w.window = {30e-9, 150e-9};
+    CHECK(tdl_run(w)[0].path_gain[0].n_elem == 2);
+
+    // max_doppler and corr act on the fixed profiles: the fading changes over time only with f_D > 0, and corr with
+    // all ones (rank 1) gives equal coefficients for both port pairs of every path
+    tdl_args f;
+    f.model = "EPA", f.n_rx = 2, f.time_grid = {1e-3};
+    auto cf = tdl_run(f)[0];
+    CHECK(arma::approx_equal(cf.coeff[1], cf.coeff[0], "absdiff", 0.0));
+    f.fd = 70.0;
+    cf = tdl_run(f)[0];
+    for (arma::uword p = 0; p < 7; ++p)
+        CHECK(std::abs(cf.coeff[1](0, 0, p) - cf.coeff[0](0, 0, p)) > 1e-6);
+    f.corr = arma::cx_cube(2, 2, 1, arma::fill::ones);
+    cf = tdl_run(f)[0];
+    for (arma::uword p = 0; p < 7; ++p)
+        CHECK(std::abs(cf.coeff[0](0, 0, p) - cf.coeff[0](1, 0, p)) < 1e-12);
+    tdl_args b;
+    b.model = "TDLD10", b.n_tx = 2, b.n_rx = 2, b.fd = 20.0, b.time_grid = {4e-3};
+    const auto c0 = tdl_run(b)[0];
+    b.fs = -300.0;
+    const auto c1 = tdl_run(b)[0];
+    for (arma::uword s = 0; s < 5; ++s)
+    {
+        const cplx e = std::polar(1.0, 2.0 * tdl_pi * -300.0 * 1e-3 * (double)s);
+        CHECK(arma::approx_equal(c1.coeff[s], c0.coeff[s] * e, "absdiff", 1e-12));
+    }
+}
+
 TEST_CASE("get_channels_tdl - input validation")
 {
     using Catch::Matchers::Equals;
@@ -915,7 +1009,7 @@ TEST_CASE("get_channels_tdl - input validation")
 
     SECTION("model")
     {
-        const std::string msg = "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E'.";
+        const std::string msg = "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E', 'TDLA30', 'TDLB100', 'TDLC300', 'TDLC60', 'TDLD30', 'TDLA10', 'TDLD10', 'EPA', 'EVA', 'ETU'.";
         REQUIRE_THROWS_WITH(call("CDL-A"), Equals(msg));
         REQUIRE_THROWS_WITH(call("tdl-a"), Equals(msg));
     }
@@ -1004,5 +1098,28 @@ TEST_CASE("get_channels_tdl - input validation")
                             Equals("Input 'window' must be empty or hold 2 finite values {start, end} in [s] with 0 <= start <= end."));
         REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, no_los, {}, {}, {}, {1.0, 2.0}),
                             Equals("Input 'window' leaves no path with power > 0."));
+    }
+    SECTION("fixed profiles")
+    {
+        REQUIRE_NOTHROW(call("TDLD30", 3, 2, 3.5e9, 2, 0, {NaN, NaN}, {1e-3}, 10.0, -5.0, no_corr, tdl_los23, {}, {}, {NaN},
+                             {0.0, 1e-6}, 4, false));
+        arma::cx_cube Rf(4, 4, 7); // One slice per path
+        for (arma::uword p = 0; p < 7; ++p)
+            Rf.slice(p) = tdl_cx(0.5 * arma::mat(4, 4, arma::fill::ones) + 0.5 * arma::mat(4, 4, arma::fill::eye));
+        REQUIRE_NOTHROW(call("EPA", 2, 2, 3.5e9, 1, 1, {}, {}, 5.0, 0.0, Rf));
+        REQUIRE_THROWS_WITH(call("TDLA30", 1, 1, 3.5e9, 1, 1, {30e-9}),
+                            Equals("Input 'ds_kf' must not set 'ds' for 'TDLA30', which keeps its printed delays."));
+        REQUIRE_THROWS_WITH(call("TDLD10", 1, 1, 3.5e9, 1, 1, {NaN, 12.0}),
+                            Equals("Input 'ds_kf' must not set 'kf_dB' for 'TDLD10', which keeps its printed powers."));
+        REQUIRE_THROWS_WITH(call("EVA", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, no_los, {60.0}),
+                            Equals("Input 'tx_beam_deg' must be empty for 'EVA', which has no angles."));
+        REQUIRE_THROWS_WITH(call("ETU", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, no_los, {}, {30.0}),
+                            Equals("Input 'rx_beam_deg' must be empty for 'ETU', which has no angles."));
+        REQUIRE_THROWS_WITH(call("TDLC60", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, no_los, {}, {}, {0.0, NaN, 0.0}),
+                            Equals("Input 'beam_dir_deg' must be empty for 'TDLC60', which has no angles."));
+        REQUIRE_THROWS_WITH(call("TDLA30", 3, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, tdl_los23),
+                            Equals("Input 'los_matrix' must be empty for 'TDLA30', which has no LOS path."));
+        REQUIRE_THROWS_WITH(call("EPA", 3, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, tdl_los23),
+                            Equals("Input 'los_matrix' must be empty for 'EPA', which has no LOS path."));
     }
 }

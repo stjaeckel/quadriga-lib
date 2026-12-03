@@ -24,6 +24,26 @@ for m = 1 : 5
     assertEqual( chan.rx_pos, zeros( 3, 1 ) );
 end
 
+%% Fixed profiles of TS 38.101-4 and TS 36.101: one path per printed row (LOS rows included), delays in ns as printed
+models = { 'TDLA30', 'TDLB100', 'TDLC300', 'TDLC60', 'TDLD30', 'TDLA10', 'TDLD10', 'EPA', 'EVA', 'ETU' };
+n_path = [ 12, 12, 12, 12, 11, 16, 11, 7, 9, 9 ];
+for m = 1 : 10
+    chan = quadriga_lib.get_channels_tdl( models{m}, 2, 2, 3.5e9, 1, 1, NaN );
+    assertEqual( chan.name, [ models{m}, '_0' ] );
+    assertEqual( size( chan.coeff ), [ 2, 2, n_path(m) ] );
+    assertElementsAlmostEqual( sum( chan.path_gain ), 1, 'absolute', 1e-12 );
+end
+chan = quadriga_lib.get_channels_tdl( 'EPA', 1, 1, 3.5e9, 1, 1, [], [], 0, 0, [], [], [], [], [], [], 32, false, false );
+assertElementsAlmostEqual( chan.delay(:), [ 0; 30; 70; 90; 110; 190; 410 ] / 1e9, 'relative', 1e-15 );
+assertElementsAlmostEqual( 10 * log10( chan.path_gain(:) ), [ 0; -1; -2; -3; -8; -17.2; -20.8 ], 'absolute', 1e-12 );
+
+% TDLD30 with the 2 x 2 LOS matrix [1 j; 1 -j] of TS 38.101-4, as in the docs: one common phase for all pairs
+H = [ 1, 1j; 1, -1j ];
+chan = quadriga_lib.get_channels_tdl( 'TDLD30', 2, 2, 3.5e9, 1, 3, [], [], 0, 0, [], H );
+los = chan.coeff(:, :, 1) / sqrt( chan.path_gain(1) );
+assertElementsAlmostEqual( los, H * los(1, 1), 'absolute', 1e-12 );
+assertElementsAlmostEqual( abs( los(1, 1) ), 1, 'absolute', 1e-12 );
+
 %% Realisations, time grid and seeds; realisation i does not depend on n_drop
 chan = quadriga_lib.get_channels_tdl( 'TDL-C', 2, 2, 3.5e9, 3, 5, 300e-9, 2e-3, 50 );
 assertEqual( size( chan ), [ 1, 3 ] );
@@ -147,7 +167,8 @@ assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-A', 1, 1, 3.5e9, 1, 1.5 )
 assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-A', 1, 1, 3.5e9, 1, 1, [], [], 0, 0, [], [], [], [], [], [], 1.5 ), ...
     'Input ''n_sin'' must be a non-negative integer.' );
 assert_throws( @() quadriga_lib.get_channels_tdl( 'CDL-A' ), ...
-    'Input ''model'' must be one of ''TDL-A'', ''TDL-B'', ''TDL-C'', ''TDL-D'', ''TDL-E''.' );                % C++
+    ['Input ''model'' must be one of ''TDL-A'', ''TDL-B'', ''TDL-C'', ''TDL-D'', ''TDL-E'', ''TDLA30'', ''TDLB100'', ', ...
+    '''TDLC300'', ''TDLC60'', ''TDLD30'', ''TDLA10'', ''TDLD10'', ''EPA'', ''EVA'', ''ETU''.'] );               % C++
 assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-A', 0 ), 'Input ''n_tx'' must be at least 1.' );              % C++
 assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-A', 1, 1, 3.5e9, 1, 1, [], [], -1 ), ...
     'Input ''max_doppler'' must be finite and >= 0.' );                                                         % C++
@@ -164,6 +185,12 @@ assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-A', 1, 1, 3.5e9, 1, 1, [N
     'Input ''ds_kf'' must not set ''kf_dB'' for ''TDL-A'', which has no LOS path.' );                          % C++
 assert_throws( @() quadriga_lib.get_channels_tdl( 'TDL-A', 1, 1, 3.5e9, 1, 1, [], [], 0, 0, [], [], [], [], [10, NaN, 0] ), ...
     'Input ''beam_dir_deg'' gives a Tx direction, but ''tx_beam_deg'' is empty.' );                            % C++
+assert_throws( @() quadriga_lib.get_channels_tdl( 'TDLA30', 1, 1, 3.5e9, 1, 1, 30e-9 ), ...
+    'Input ''ds_kf'' must not set ''ds'' for ''TDLA30'', which keeps its printed delays.' );                  % C++
+assert_throws( @() quadriga_lib.get_channels_tdl( 'TDLD10', 1, 1, 3.5e9, 1, 1, [NaN, 12] ), ...
+    'Input ''ds_kf'' must not set ''kf_dB'' for ''TDLD10'', which keeps its printed powers.' );               % C++
+assert_throws( @() quadriga_lib.get_channels_tdl( 'EVA', 1, 1, 3.5e9, 1, 1, [], [], 0, 0, [], [], [], [30, 10] ), ...
+    'Input ''rx_beam_deg'' must be empty for ''EVA'', which has no angles.' );                                 % C++
 
 end
 

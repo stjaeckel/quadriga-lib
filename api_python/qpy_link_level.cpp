@@ -150,7 +150,7 @@ py::list get_channels_cdl(const py::dict &tx_array,
 
 /*!MD
 # channel.tdl
-Generate the channels of a TDL model of TR 38.901
+Generate the channels of a TDL model of TR 38.901 or a 3GPP test profile
 
 - The tapped delay line (TDL) models of 3GPP TR 38.901 clause 7.7.2 for link-level simulations: fixed taps with
   delays and powers, without antenna arrays. Each tap is one path with its own fading for every pair of Tx and Rx
@@ -159,6 +159,7 @@ Generate the channels of a TDL model of TR 38.901
   (spatial filter of 7.7.4), delay window, power normalisation; rows without power are removed. Then the fading of
   each path, port pair and realisation is a sum of waves with the classical Doppler spectrum, optionally correlated
   between the port pairs (7.7.5.2)
+- Also the fixed test profiles of TS 38.101-4 and TS 36.101 (e.g. TDLA30, EPA), with delays and powers as printed
 
 ## Usage:
 ```
@@ -167,7 +168,9 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
 ```
 
 ## Inputs:
-- **`model`** — `"TDL-A"` to `"TDL-E"`; D and E have a LOS path
+- **`model`** — `"TDL-A"` to `"TDL-E"` (D and E have a LOS path), or a fixed profile (Notes): `"TDLA30"`, `"TDLB100"`,
+  `"TDLC300"`, `"TDLC60"`, `"TDLD30"`, `"TDLA10"`, `"TDLD10"` of TS 38.101-4 (TDLD30 and TDLD10 have a LOS path),
+  `"EPA"`, `"EVA"`, `"ETU"` of TS 36.101
 - **`n_tx`**, **`n_rx`** — Number of Tx (BS) and Rx (UT) ports, >= 1; default: 1
 - **`center_freq`** — Carrier frequency in Hz, > 0, only stored in the channels; the TR models are meant for 0.5 to
   100 GHz (not checked) with a bandwidth of up to 2 GHz; default: 3.5e9
@@ -177,7 +180,7 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
 - **`ds_kf`** — `[ds, kf_dB]` or `ds`: RMS delay spread in s, > 0, default 100 ns; K-factor in dB, the LOS power over
   the sum of all fading powers (eq. 7.7.6-2), TDL-D and TDL-E only, default the model value (8.98 and 9.27 dB; the
   13.3 and 22 dB of the TR tables describe the first tap only); -inf removes the LOS path (not with
-  `normalize=False`), inf leaves only the LOS path; nan or missing: default; default: None
+  `normalize=False`), inf leaves only the LOS path; nan or missing: default; not for the fixed profiles; default: None
 - **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; `None` = one snapshot;
   default: None
 - **`max_doppler`** — Maximum Doppler shift f_D = v f_c / c in Hz of a UT moving at v, >= 0: the fading paths have
@@ -189,14 +192,15 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
   R(a, b) = E[h_a · conj(h_b)] of the port pairs a = `i_rx + n_rx · i_tx` (0-based); finite, Hermitian and positive
   semidefinite, e.g. from [[channel.spatial_correlation]]; the slice of the LOS path is not used and may be zero;
   default: None (independent)
-- **`los_matrix`** — LOS coefficients of the port pairs, `(n_rx, n_tx)`, real or complex, finite, TDL-D and TDL-E
-  only; a magnitude other than 1 changes the K-factor of that pair; default: None (all ones, rank 1)
+- **`los_matrix`** — LOS coefficients of the port pairs, `(n_rx, n_tx)`, real or complex, finite, models with a LOS
+  path only; a magnitude other than 1 changes the K-factor of that pair; default: None (all ones, rank 1)
 - **`tx_beam_deg`** — Tx beam (spatial filter of eq. 7.7-3): full widths `[azimuth, elevation]` in degrees, > 0, one
   value for both; at least 360 and 180 degrees set no limit. Rows of the CDL model of the same letter whose cluster
-  direction is outside lose their power, edges included; default: None (isotropic)
+  direction is outside lose their power, edges included; TR models only; default: None (isotropic)
 - **`rx_beam_deg`** — Rx beam, as `tx_beam_deg`; default: None
 - **`beam_dir_deg`** — Beam directions `[AOD, AOA, EOD, EOA]` in degrees; per end both angles (AOD and EOD, AOA and
-  EOA) or neither, only for an end with a beam; nan or missing: the direction of the strongest row; default: None
+  EOA) or neither, only for an end with a beam; nan or missing: the direction of the strongest row; TR models only;
+  default: None
 - **`window`** — Delay window `[start, end]` in s, 0 <= start <= end: rows with a scaled delay outside lose their
   power, both limits included; default: None (none)
 - **`n_sin`** — Number of waves per fading process, >= 1; default: 32
@@ -208,7 +212,7 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
 
 ## Output:
 - **`chan`** — One channel dict per realisation, a list of `n_drop`, keys in [[hdf5_read_channel]], named `"TDL-A_0"`,
-  `"TDL-A_1"`, …:
+  `"TDL-A_1"`, … (`"TDLA30_0"`, … for TDLA30):
   - `coeff` lists of `n_snap` arrays `(n_rx, n_tx, n_path)` (one array with `stack`; uplink `(n_tx, n_rx, n_path)`)
     and `delay` arrays `(1, 1, n_path)`
   - `path_gain` `(n_path,)` per snapshot: the path powers of the scaled table
@@ -216,11 +220,15 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
 
 ## Example:
 ```
+import numpy as np
 import quadriga_lib as qd
 # TDL-B, 300 ns, 2 x 2 ports, 10 realisations, f_D = 100 Hz over 100 ms
 chan = qd.channel.tdl( "TDL-B", 2, 2, n_drop=10, seed=1, ds_kf=300e-9, time_grid=[0.1, 1e-3], max_doppler=100 )
 # TDL-D with K = 12 dB and a 60 x 30 degree Tx beam pointing at the strongest row
 chan = qd.channel.tdl( "TDL-D", 1, 2, ds_kf=[100e-9, 12], tx_beam_deg=[60, 30] )
+# TDLD30 of TS 38.101-4 with its 2 x 2 LOS matrix, f_D = 75 Hz over 100 ms
+chan = qd.channel.tdl( "TDLD30", 2, 2, center_freq=28e9, time_grid=[0.1, 1e-3], max_doppler=75,
+                       los_matrix=np.array([[1, 1j], [1, -1j]]) )
 ```
 
 ## Notes:
@@ -236,6 +244,15 @@ chan = qd.channel.tdl( "TDL-D", 1, 2, ds_kf=[100e-9, 12], tx_beam_deg=[60, 30] )
 - **K-factor and beams**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last TDL-D delay is 416 µs.
   Beams act after the K-factor and keep the delays, so K and the delay spread can change. With a low K, the strongest
   row and so the default beam direction can be a fading one (TDL-D below about -4.4 dB, TDL-E below about -6.5 dB)
+- **Fixed profiles**: the tables of TS 38.101-4 Annex B.2.1 and TS 36.101 Tables B.2.1-2 to B.2.1-4, with the delays
+  and powers as printed (`normalize` scales the powers to sum 1); `ds_kf` and the beams are errors, all other inputs
+  work. A test case such as TDLA30-10 or EVA70 adds the maximum Doppler shift in Hz: `max_doppler=10` or `70`. TS 38.101-4 derived
+  its profiles from TDL-A to TDL-D with delays rounded to 5 ns (2 ns for TDLA10 and TDLD10), merged taps and powers
+  rounded to 0.1 dB, so TDLA30 has 12 taps, where `"TDL-A"` with `ds_kf=30e-9` has 23 at other delays. The first
+  tap of TDLD30 and TDLD10 (Ricean, one of 10 taps in the TS) is a LOS path and a fading path at delay 0; the TS give
+  no LOS Doppler shift, so the 0.7 f_D of TR 38.901 is used. TS 38.101-4 takes the LOS matrix from its static channel,
+  [1 j; 1 −j] for 2 x 2 ports (Example); for more ports, reorder the TS matrix to the port order of `corr`
+  (polarisation fastest, see [[channel.spatial_correlation]])
 - **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift)
 
 ## See also:

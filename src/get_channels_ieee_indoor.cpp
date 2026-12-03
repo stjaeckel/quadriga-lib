@@ -122,7 +122,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
 ## See also:
 - [[get_channels_planar]] (computes the coefficients)
 - [[get_channels_cdl]] (the CDL link-level models of 3GPP TR 38.901)
-- [[get_channels_tdl]] (the TDL link-level models of 3GPP TR 38.901)
+- [[get_channels_tdl]] (the TDL link-level models of 3GPP TR 38.901 and the TS test profiles)
 - <a target="_blank" rel="noopener noreferrer" href="https://mentor.ieee.org/802.11/dcn/03/11-03-0940-04-000n-tgn-channel-models.doc">IEEE 802.11-03/940r4 - TGn Channel Models</a>
 - <a target="_blank" rel="noopener noreferrer" href="https://mentor.ieee.org/802.11/dcn/09/11-09-0308-12-00ac-tgac-channel-model-addendum-document.doc">IEEE 802.11-09/0308r12 - TGac Channel Model Addendum</a>
 - <a target="_blank" rel="noopener noreferrer" href="https://mentor.ieee.org/802.11/dcn/11/11-11-0968-04-00ah-channel-model-text.docx">IEEE 802.11-11/0968r4 - TGah Channel Model</a>

@@ -42,6 +42,27 @@ class test_case(unittest.TestCase):
         c = quadriga_lib.channel.tdl("TDL-A")[0]
         self.assertEqual(c["coeff"][0].shape, (1, 1, 23))
 
+    def test_fixed_profiles(self):
+        # Fixed profiles of TS 38.101-4 and TS 36.101: one path per printed row (LOS rows included), delays in ns as printed
+        n_paths = {"TDLA30": 12, "TDLB100": 12, "TDLC300": 12, "TDLC60": 12, "TDLD30": 11, "TDLA10": 16, "TDLD10": 11,
+                   "EPA": 7, "EVA": 9, "ETU": 9}
+        for model, n_path in n_paths.items():
+            c = quadriga_lib.channel.tdl(model, 2, 2, seed=1, ds_kf=[np.nan])[0]
+            self.assertEqual(c["name"], model + "_0")
+            self.assertEqual(c["coeff"][0].shape, (2, 2, n_path))
+            self.assertAlmostEqual(np.sum(c["path_gain"][0]), 1.0, places=12)
+        c = quadriga_lib.channel.tdl("EVA", normalize=False)[0]
+        npt.assert_allclose(c["delay"][0].ravel(), np.array([0, 30, 150, 310, 370, 710, 1090, 1730, 2510]) / 1e9, rtol=1e-15)
+        npt.assert_allclose(10 * np.log10(c["path_gain"][0]), [0, -1.5, -1.4, -3.6, -0.6, -9.1, -7.0, -12.0, -16.9], atol=1e-12)
+        self.assertEqual(quadriga_lib.channel.tdl("EPA", window=[0, 30e-9])[0]["coeff"][0].shape[2], 2)  # Limits included
+
+        # TDLD30 with the 2 x 2 LOS matrix [1 j; 1 -j] of TS 38.101-4, as in the docs: one common phase for all pairs
+        H = np.array([[1, 1j], [1, -1j]])
+        c = quadriga_lib.channel.tdl("TDLD30", 2, 2, seed=3, los_matrix=H)[0]
+        los = c["coeff"][0][:, :, 0] / np.sqrt(c["path_gain"][0][0])
+        npt.assert_allclose(los, H * los[0, 0], atol=1e-12)
+        self.assertAlmostEqual(abs(los[0, 0]), 1.0, places=12)
+
     def test_realisations_and_time(self):
         # 3 realisations over 2 ms (3 snapshots); seeds repeat and do not depend on n_drop
         chan = quadriga_lib.channel.tdl("TDL-C", 2, 2, n_drop=3, seed=5, ds_kf=300e-9, time_grid=[2e-3], max_doppler=50)
@@ -161,7 +182,7 @@ class test_case(unittest.TestCase):
     def test_errors(self):
         L = np.ones((2, 3))
         cases = [
-            (dict(model="CDL-A"), "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E'."),
+            (dict(model="CDL-A"), "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E', 'TDLA30', 'TDLB100', 'TDLC300', 'TDLC60', 'TDLD30', 'TDLA10', 'TDLD10', 'EPA', 'EVA', 'ETU'."),
             (dict(model="TDL-A", n_tx=0), "Input 'n_tx' must be at least 1."),
             (dict(model="TDL-A", center_freq=0.0), "Input 'center_freq' must be finite and > 0."),
             (dict(model="TDL-A", n_drop=0), "Input 'n_drop' must be at least 1."),
@@ -181,6 +202,11 @@ class test_case(unittest.TestCase):
              "Input 'beam_dir_deg' gives a Tx direction, but 'tx_beam_deg' is empty."),
             (dict(model="TDL-A", window=[1e-6]),
              "Input 'window' must be empty or hold 2 finite values {start, end} in [s] with 0 <= start <= end."),
+            (dict(model="TDLA30", ds_kf=30e-9), "Input 'ds_kf' must not set 'ds' for 'TDLA30', which keeps its printed delays."),
+            (dict(model="TDLD30", ds_kf=[np.nan, 12.0]),
+             "Input 'ds_kf' must not set 'kf_dB' for 'TDLD30', which keeps its printed powers."),
+            (dict(model="EPA", tx_beam_deg=[60.0]), "Input 'tx_beam_deg' must be empty for 'EPA', which has no angles."),
+            (dict(model="ETU", n_tx=3, n_rx=2, los_matrix=L), "Input 'los_matrix' must be empty for 'ETU', which has no LOS path."),
         ]
         for kw, msg in cases:
             with self.assertRaises(ValueError) as cm:

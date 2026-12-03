@@ -3,7 +3,8 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 // Table of the link-level channel models (qd_link_level_get_table): CDL and TDL tables of TR 38.901 clause 7.7, delay
-// scaling, K-factor, angle scaling (7.7.5.1), beams (rectangular mask of 7.7.4), delay window and power normalisation
+// scaling, K-factor, angle scaling (7.7.5.1), beams (rectangular mask of 7.7.4), delay window and power normalisation;
+// the fixed TDL profiles of TS 38.101-4 and TS 36.101
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -138,7 +139,7 @@ namespace
         return 10.0 * std::log10(l / f);
     }
 
-    bool tdl_of(const std::string &name) { return name.substr(0, 3) == "TDL"; }
+    bool tdl_of(const std::string &name) { return name.substr(0, 3) != "CDL"; } // TDL models and fixed profiles
 
     qd_link_level_table get(const std::string &name, arma::vec ds_kf = {}, bool normalize = true, arma::vec tx = {},
                             arma::vec rx = {}, arma::vec dir = {}, arma::vec window = {})
@@ -566,7 +567,7 @@ TEST_CASE("qd_link_level_get_table - Window")
 TEST_CASE("qd_link_level_get_table - Model names and ds_kf")
 {
     const std::string cdl = "Input 'model' must be one of 'CDL-A', 'CDL-B', 'CDL-C', 'CDL-D', 'CDL-E'.";
-    const std::string tdl = "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E'.";
+    const std::string tdl = "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E', 'TDLA30', 'TDLB100', 'TDLC300', 'TDLC60', 'TDLD30', 'TDLA10', 'TDLD10', 'EPA', 'EVA', 'ETU'.";
     for (const auto &name : {"CDL-F", "cdl-a", "TDL-A", "CDL", ""})
         REQUIRE_THROWS_WITH(qd_link_level_get_table(name, false, {}, {}, {}, {}, {}, {}, {}, true, false, false), cdl);
     for (const auto &name : {"TDL-F", "tdl-a", "CDL-A", "TDL-A "})
@@ -878,4 +879,125 @@ TEST_CASE("qd_link_level_get_table - Angle inputs: errors and infinite K")
         CHECK(max_diff(t.angles.col(k), x.tail(x.n_elem - 1), k) <= 1e-9);
         CHECK(std::abs(a3_spread(t.angles.col(k), t.power) - sp[k]) <= 1e-6);
     }
+}
+
+namespace
+{
+    // Transcription of the fixed TDL profiles, delays in [ns] and powers in [dB]: TS 38.101-4 v19.4.0 Annex B.2.1 (Tables
+    // B.2.1.1-2 to B.2.1.1-5, B.2.1.2-3, B.2.1.2-5 and B.2.1.2-6; the FR2 Tables B.2.1.2-2 and B.2.1.2-4 repeat TDLA30
+    // and TDLD30) and TS 36.101 v19.6.0 Tables B.2.1-2 to B.2.1-4. The first row of TDLD30 and TDLD10 is the LOS path.
+    // The nominal delay spreads are those of TS 38.101-4 Tables B.2.1.1-1 and B.2.1.2-1 and TS 36.101 Table B.2.1-1.
+    struct ref_profile
+    {
+        std::string name;
+        bool los;
+        double ds_ns; // Nominal RMS delay spread in [ns]
+        std::vector<double> delay_ns, pdB;
+    };
+
+    const std::vector<ref_profile> ref_profiles = {
+    {"TDLA30", false, 30, {0, 10, 15, 20, 25, 50, 65, 75, 105, 135, 150, 290},
+     {-15.5, 0, -5.1, -5.1, -9.6, -8.2, -13.1, -11.5, -11, -16.2, -16.6, -26.2}},
+    {"TDLB100", false, 100, {0, 10, 20, 30, 35, 45, 55, 120, 170, 245, 330, 480},
+     {0, -2.2, -0.6, -0.6, -0.3, -1.2, -5.9, -2.2, -0.8, -6.3, -7.5, -7.1}},
+    {"TDLC300", false, 300, {0, 65, 70, 190, 195, 200, 240, 325, 520, 1045, 1510, 2595},
+     {-6.9, 0, -7.7, -2.5, -2.4, -9.9, -8, -6.6, -7.1, -13, -14.2, -16}},
+    {"TDLC60", false, 60, {0, 15, 40, 50, 55, 75, 80, 130, 210, 300, 360, 520},
+     {-7.8, -0.3, 0, -8.9, -14.5, -8.5, -10.2, -12.1, -13.9, -15.2, -16.9, -19.4}},
+    {"TDLD30", true, 30, {0, 0, 20, 40, 55, 80, 120, 240, 285, 290, 375},
+     {-0.2, -12.4, -21, -16.7, -18.3, -21.9, -27.8, -23.6, -24.8, -30, -27.6}},
+    {"TDLA10", false, 10, {0, 4, 6, 8, 16, 18, 22, 24, 26, 30, 40, 44, 46, 48, 50, 96},
+     {-16.1, 0, -4, -10.2, -18.6, -9.3, -13.7, -17.9, -13.5, -14, -15.4, -18.9, -21, -21.6, -19.3, -25.9}},
+    {"TDLD10", true, 10, {0, 0, 6, 14, 18, 26, 40, 80, 94, 98, 126},
+     {-0.2, -12.4, -21.1, -16.7, -18.3, -22, -27.9, -23.7, -24.9, -30, -27.7}},
+    {"EPA", false, 43, {0, 30, 70, 90, 110, 190, 410},
+     {0, -1, -2, -3, -8, -17.2, -20.8}},
+    {"EVA", false, 357, {0, 30, 150, 310, 370, 710, 1090, 1730, 2510},
+     {0, -1.5, -1.4, -3.6, -0.6, -9.1, -7, -12, -16.9}},
+    {"ETU", false, 991, {0, 50, 120, 200, 230, 500, 1600, 2300, 5000},
+     {-1, -1, -1, 0, 0, 0, -3, -5, -7}},
+    };
+}
+
+TEST_CASE("qd_link_level_get_table - Fixed profiles")
+{
+    // Number of paths, LOS rows included, in the order of ref_profiles
+    const arma::uword n_path[10] = {12, 12, 12, 12, 11, 16, 11, 7, 9, 9};
+    REQUIRE(ref_profiles.size() == 10);
+    for (size_t k = 0; k < ref_profiles.size(); ++k)
+    {
+        const ref_profile &m = ref_profiles[k];
+        CAPTURE(m.name);
+        const arma::uword n = n_path[k];
+        REQUIRE(m.delay_ns.size() == n);
+        REQUIRE(m.pdB.size() == n);
+
+        // Delays and powers as printed, not scaled
+        const qd_link_level_table t = get(m.name, {}, false);
+        REQUIRE(t.delay.n_elem == n);
+        REQUIRE(t.power.n_elem == n);
+        REQUIRE(t.type.n_elem == n);
+        REQUIRE(t.row.n_elem == n);
+        CHECK(t.los_model == m.los);
+        for (arma::uword i = 0; i < n; ++i)
+        {
+            CHECK(t.type[i] == ((i == 0 && m.los) ? 0u : 2u));
+            CHECK(std::abs(t.delay[i] - m.delay_ns[i] / 1e9) <= 1e-15 * t.delay[i]);
+            CHECK(rel_eq(t.power[i], std::pow(10.0, 0.1 * m.pdB[i]), 1e-13));
+            CHECK(t.row[i] == i);
+        }
+
+        // RMS delay spread of the printed table, LOS included: the nominal value within 1 %
+        const double ds = rms_ds(t.delay, t.power);
+        CAPTURE(ds);
+        CHECK(std::abs(ds - m.ds_ns * 1e-9) <= 0.01 * m.ds_ns * 1e-9);
+
+        // normalize: the powers sum to 1, the delays stay; ds_kf with NaN only is not given
+        const qd_link_level_table tn = get(m.name, {NaN, NaN});
+        CHECK(std::abs(arma::accu(tn.power) - 1.0) < 1e-14);
+        CHECK(arma::approx_equal(tn.delay, t.delay, "absdiff", 0.0));
+        CHECK(arma::approx_equal(tn.power, t.power / arma::accu(t.power), "reldiff", 1e-14));
+    }
+
+    // The window removes rows, the delays stay: TDLC300 from 60 to 210 ns keeps the rows at 65, 70, 190, 195 and 200 ns
+    const qd_link_level_table w = get("TDLC300", {}, false, {}, {}, {}, {60e-9, 210e-9});
+    CHECK(arma::all(w.row == arma::uvec{1, 2, 3, 4, 5}));
+    CHECK(arma::approx_equal(w.delay, arma::vec{65e-9, 70e-9, 190e-9, 195e-9, 200e-9}, "reldiff", 1e-15));
+    CHECK(rel_eq(w.power[0], 1.0, 1e-15));
+    const qd_link_level_table we = get("EPA", {}, true, {}, {}, {}, {0.0, 30e-9}); // A limit on a printed delay is included
+    CHECK(arma::all(we.row == arma::uvec{0, 1}));
+    const qd_link_level_table wl = get("TDLD10", {}, true, {}, {}, {}, {1e-9, 1e-6}); // LOS removed, still a LOS model
+    CHECK(wl.power.n_elem == 9);
+    CHECK(arma::all(wl.type == 2u));
+    CHECK(wl.los_model);
+    CHECK(std::abs(arma::accu(wl.power) - 1.0) < 1e-14);
+}
+
+TEST_CASE("qd_link_level_get_table - Fixed profiles: names and errors")
+{
+    const std::string cdl = "Input 'model' must be one of 'CDL-A', 'CDL-B', 'CDL-C', 'CDL-D', 'CDL-E'.";
+    const std::string tdl = "Input 'model' must be one of 'TDL-A', 'TDL-B', 'TDL-C', 'TDL-D', 'TDL-E', 'TDLA30', 'TDLB100', 'TDLC300', 'TDLC60', 'TDLD30', 'TDLA10', 'TDLD10', 'EPA', 'EVA', 'ETU'.";
+    for (const auto &name : {"TDLA30", "EPA"})
+        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, false, {}, {}, {}, {}, {}, {}, {}, true, false, false), cdl);
+    for (const auto &name : {"tdla30", "TDLA", "TDLA30 ", "EPA5", "TDLA30-10"})
+        REQUIRE_THROWS_WITH(qd_link_level_get_table(name, true, {}, {}, {}, {}, {}, {}, {}, true, false, false), tdl);
+
+    for (const auto &m : ref_profiles)
+    {
+        CAPTURE(m.name);
+        for (double ds : {30e-9, 0.0, -1.0, Inf})
+            REQUIRE_THROWS_WITH(get(m.name, {ds}), "Input 'ds_kf' must not set 'ds' for '" + m.name + "', which keeps its printed delays.");
+        for (double kf : {0.0, 10.0, Inf, -Inf})
+            REQUIRE_THROWS_WITH(get(m.name, {NaN, kf}), "Input 'ds_kf' must not set 'kf_dB' for '" + m.name + "', which keeps its printed powers.");
+        REQUIRE_THROWS_WITH(get(m.name, {NaN, NaN, NaN}), "Input 'ds_kf' must have at most 2 entries: {ds, kf_dB}.");
+        REQUIRE_THROWS_WITH(get(m.name, {}, true, {60.0}), "Input 'tx_beam_deg' must be empty for '" + m.name + "', which has no angles.");
+        REQUIRE_THROWS_WITH(get(m.name, {}, true, {}, {360.0, 180.0}), "Input 'rx_beam_deg' must be empty for '" + m.name + "', which has no angles.");
+        REQUIRE_THROWS_WITH(get(m.name, {}, true, {}, {}, {NaN, 10.0, NaN, 0.0}),
+                            "Input 'beam_dir_deg' must be empty for '" + m.name + "', which has no angles.");
+    }
+    CHECK_NOTHROW(get("EPA", {}, true, {}, {}, {NaN, NaN, NaN, NaN})); // Not given
+    REQUIRE_THROWS_WITH(get("EPA", {}, true, {NaN}), "Input 'tx_beam_deg' must be empty or hold 1 or 2 finite widths > 0 in [deg].");
+    REQUIRE_THROWS_WITH(get("EVA", {}, true, {}, {}, {}, {1e-6}),
+                        "Input 'window' must be empty or hold 2 finite values {start, end} in [s] with 0 <= start <= end.");
+    REQUIRE_THROWS_WITH(get("ETU", {}, true, {}, {}, {}, {1e-9, 2e-9}), "Input 'window' leaves no path with power > 0.");
 }

@@ -10,7 +10,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/cpp_api.html#sec-channe
 | [get_channels_multifreq](#get_channels_multifreq) | Calculate MIMO channel coefficients and delays for spherical wave propagation at several frequencies |
 | [get_channels_planar](#get_channels_planar) | Calculate MIMO channel coefficients and delays for planar wave propagation |
 | [get_channels_spherical](#get_channels_spherical) | Calculate MIMO channel coefficients and delays for spherical wave propagation |
-| [get_channels_tdl](#get_channels_tdl) | Generate the channels of a TDL model of TR 38.901 |
+| [get_channels_tdl](#get_channels_tdl) | Generate the channels of a TDL model of TR 38.901 or a 3GPP test profile |
 | [get_channels_tr38901](#get_channels_tr38901) | Generate the channels of a TR 38.901 scenario in one call |
 | [spatial_correlation](#spatial_correlation) | MIMO correlation matrix of TS 36.101 and TS 38.101-4 for the TDL models |
 
@@ -31,8 +31,9 @@ given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after thei
 - [get_channels_ieee_indoor](#get_channels_ieee_indoor): complete channels of the IEEE TGn, TGac, TGah and TGax indoor models
 - [get_channels_tr38901](#get_channels_tr38901): complete channels of a 3GPP TR 38.901 scenario (UMa, UMi, RMa, SMa, InH, InF) in one call
 - [get_channels_cdl](#get_channels_cdl): channels of the CDL models of 3GPP TR 38.901 for link-level simulations, with real antenna arrays
-- [get_channels_tdl](#get_channels_tdl): channels of the TDL models of 3GPP TR 38.901 for link-level simulations, with fading per port pair,
-  optionally correlated with a matrix from [spatial_correlation](#spatial_correlation)
+- [get_channels_tdl](#get_channels_tdl): channels of the TDL models of 3GPP TR 38.901 and the test profiles of TS 38.101-4 and
+  TS 36.101 for link-level simulations, with fading per port pair, optionally correlated with a matrix from
+  [spatial_correlation](#spatial_correlation)
 
 The paths come from a ray tracer (e.g. [qrt_file_read](channel-data-and-processing.md#qrt_file_read)), from the geometry-based stochastic model, or from the user.
 For complete channels of a network layout, see [get_channels_layout](network-layouts-and-mobility.md#get_channels_layout).
@@ -274,7 +275,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_ieee_indoo
 ### See also:
 - [get_channels_planar](#get_channels_planar) (computes the coefficients)
 - [get_channels_cdl](#get_channels_cdl) (the CDL link-level models of 3GPP TR 38.901)
-- [get_channels_tdl](#get_channels_tdl) (the TDL link-level models of 3GPP TR 38.901)
+- [get_channels_tdl](#get_channels_tdl) (the TDL link-level models of 3GPP TR 38.901 and the TS test profiles)
 - [IEEE 802.11-03/940r4 - TGn Channel Models](https://mentor.ieee.org/802.11/dcn/03/11-03-0940-04-000n-tgn-channel-models.doc)
 - [IEEE 802.11-09/0308r12 - TGac Channel Model Addendum](https://mentor.ieee.org/802.11/dcn/09/11-09-0308-12-00ac-tgac-channel-model-addendum-document.doc)
 - [IEEE 802.11-11/0968r4 - TGah Channel Model](https://mentor.ieee.org/802.11/dcn/11/11-11-0968-04-00ah-channel-model-text.docx)
@@ -712,7 +713,7 @@ void quadriga_lib::get_channels_spherical(
 ---
 <a id="get_channels_tdl"></a>
 ## get_channels_tdl
-Generate the channels of a TDL model of TR 38.901
+Generate the channels of a TDL model of TR 38.901 or a 3GPP test profile
 
 Also in: [MATLAB](../mex/channel-generators.md#get_channels_tdl) · [Python](../python/channel-generators.md#channel.tdl)
 
@@ -723,6 +724,7 @@ Also in: [MATLAB](../mex/channel-generators.md#get_channels_tdl) · [Python](../
   (spatial filter of 7.7.4), delay window, power normalisation; rows without power are removed. Then the fading of
   each path, port pair and realisation is a sum of waves with the classical Doppler spectrum, optionally correlated
   between the port pairs (7.7.5.2)
+- Also the fixed test profiles of TS 38.101-4 and TS 36.101 (e.g. TDLA30, EPA), with delays and powers as printed
 
 ### Declaration:
 ```cpp
@@ -749,7 +751,9 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 ```
 
 ### Inputs:
-- **`model`** — `"TDL-A"` to `"TDL-E"`; D and E have a LOS path
+- **`model`** — `"TDL-A"` to `"TDL-E"` (D and E have a LOS path), or a fixed profile (Notes): `"TDLA30"`, `"TDLB100"`,
+  `"TDLC300"`, `"TDLC60"`, `"TDLD30"`, `"TDLA10"`, `"TDLD10"` of TS 38.101-4 (TDLD30 and TDLD10 have a LOS path),
+  `"EPA"`, `"EVA"`, `"ETU"` of TS 36.101
 - **`n_tx`**, **`n_rx`** *(optional)* — Number of Tx (BS) and Rx (UT) ports, >= 1
 - **`center_freq`** *(optional)* — Carrier frequency in Hz, > 0, only stored in the channels; the TR models are meant
   for 0.5 to 100 GHz (not checked) with a bandwidth of up to 2 GHz
@@ -759,7 +763,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 - **`ds_kf`** *(optional)* — `{ds, kf_dB}`: RMS delay spread in s, > 0, default 100 ns; K-factor in dB, the LOS power
   over the sum of all fading powers (eq. 7.7.6-2), TDL-D and TDL-E only, default the model value (8.98 and 9.27 dB;
   the 13.3 and 22 dB of the TR tables describe the first tap only); -Inf removes the LOS path (not with `normalize`
-  = false), Inf leaves only the LOS path; NaN or missing: default
+  = false), Inf leaves only the LOS path; NaN or missing: default; not for the fixed profiles
 - **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; omitted =
   one snapshot
 - **`max_doppler`** *(optional)* — Maximum Doppler shift f_D = v f_c / c in Hz of a UT moving at v, >= 0: the fading
@@ -770,14 +774,15 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
   `[n_pair, n_pair, n_path]` per path of the returned channel, `n_pair = n_rx · n_tx`: R(a, b) = E[h_a · conj(h_b)] of the
   port pairs a = `i_rx + n_rx · i_tx` (0-based); finite, Hermitian and positive semidefinite, e.g. from [spatial_correlation](#spatial_correlation);
   the slice of the LOS path is not used and may be zero; omitted = independent
-- **`los_matrix`** *(optional)* — LOS coefficients of the port pairs, `[n_rx, n_tx]`, finite, TDL-D and TDL-E only;
+- **`los_matrix`** *(optional)* — LOS coefficients of the port pairs, `[n_rx, n_tx]`, finite, models with a LOS path only;
   a magnitude other than 1 changes the K-factor of that pair; omitted = all ones (rank 1)
 - **`tx_beam_deg`** *(optional)* — Tx beam (spatial filter of eq. 7.7-3): full widths `{azimuth, elevation}` in
   degrees, > 0, one value for both; at least 360 and 180 degrees set no limit. Rows of the CDL model of the same
-  letter whose cluster direction is outside lose their power, edges included; omitted = isotropic
+  letter whose cluster direction is outside lose their power, edges included; omitted = isotropic; TR models only
 - **`rx_beam_deg`** *(optional)* — Rx beam, as `tx_beam_deg`
 - **`beam_dir_deg`** *(optional)* — Beam directions `{AOD, AOA, EOD, EOA}` in degrees; per end both angles (AOD and
-  EOD, AOA and EOA) or neither, only for an end with a beam; NaN or missing: the direction of the strongest row
+  EOD, AOA and EOA) or neither, only for an end with a beam; NaN or missing: the direction of the strongest row; TR
+  models only
 - **`window`** *(optional)* — Delay window `{start, end}` in s, 0 <= start <= end: rows with a scaled delay outside
   lose their power, both limits included; omitted = none
 - **`n_sin`** *(optional)* — Number of waves per fading process, >= 1
@@ -787,7 +792,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
   K-factor, also after the beams and the window
 
 ### Returns:
-- One [channel](channel-data-and-processing.md#channel) per realisation, `[n_drop]`, named `"TDL-A_0"`, `"TDL-A_1"`, …:
+- One [channel](channel-data-and-processing.md#channel) per realisation, `[n_drop]`, named `"TDL-A_0"`, `"TDL-A_1"`, … (`"TDLA30_0"`, … for TDLA30):
   - `coeff` per snapshot `[n_rx, n_tx, n_path]` (uplink `[n_tx, n_rx, n_path]`) and `delay` `[1, 1, n_path]`
   - `path_gain` `[n_path]`: the path powers of the scaled table
   - `tx_pos`, `rx_pos` `[3, 1]` (zeros) and `center_freq`; no angles, polarisation or orientations
@@ -798,6 +803,9 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 auto chan = quadriga_lib::get_channels_tdl("TDL-B", 2, 2, 3.5e9, 10, 1, {300e-9}, {0.1, 1e-3}, 100.0);
 // TDL-D with K = 12 dB and a 60 x 30 degree Tx beam pointing at the strongest row
 auto c2 = quadriga_lib::get_channels_tdl("TDL-D", 1, 2, 3.5e9, 1, 1, {100e-9, 12.0}, {}, 0.0, 0.0, {}, {}, {60.0, 30.0});
+// TDLD30 of TS 38.101-4 with its 2 x 2 LOS matrix, f_D = 75 Hz over 100 ms
+const arma::cx_mat H = {{1.0, arma::cx_double(0.0, 1.0)}, {1.0, arma::cx_double(0.0, -1.0)}};
+auto c3 = quadriga_lib::get_channels_tdl("TDLD30", 2, 2, 28e9, 1, 1, {}, {0.1, 1e-3}, 75.0, 0.0, {}, H);
 ```
 
 ### Notes:
@@ -814,6 +822,15 @@ auto c2 = quadriga_lib::get_channels_tdl("TDL-D", 1, 2, 3.5e9, 1, 1, {100e-9, 12
 - **K-factor and beams**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last TDL-D delay is 416 µs.
   Beams act after the K-factor and keep the delays, so K and the delay spread can change. With a low K, the strongest
   row and so the default beam direction can be a fading one (TDL-D below about -4.4 dB, TDL-E below about -6.5 dB)
+- **Fixed profiles**: the tables of TS 38.101-4 Annex B.2.1 and TS 36.101 Tables B.2.1-2 to B.2.1-4, with the delays
+  and powers as printed (`normalize` scales the powers to sum 1); `ds_kf` and the beams are errors, all other inputs
+  work. A test case such as TDLA30-10 or EVA70 adds the maximum Doppler shift in Hz: `max_doppler` = 10 or 70. TS 38.101-4 derived
+  its profiles from TDL-A to TDL-D with delays rounded to 5 ns (2 ns for TDLA10 and TDLD10), merged taps and powers
+  rounded to 0.1 dB, so TDLA30 has 12 taps, where `"TDL-A"` with `ds_kf` = 30 ns has 23 at other delays. The first
+  tap of TDLD30 and TDLD10 (Ricean, one of 10 taps in the TS) is a LOS path and a fading path at delay 0; the TS give
+  no LOS Doppler shift, so the 0.7 f_D of TR 38.901 is used. TS 38.101-4 takes the LOS matrix from its static channel,
+  [1 j; 1 −j] for 2 x 2 ports (Example); for more ports, reorder the TS matrix to the port order of `corr`
+  (polarisation fastest, see [spatial_correlation](#spatial_correlation))
 - **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift)
 
 ### See also:

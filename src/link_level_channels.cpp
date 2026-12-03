@@ -161,6 +161,71 @@ static const qd_ll_model qd_ll_models[5] = {
     {'D', qd_cdl_d, 14, true, {5.0, 8.0, 3.0, 3.0}, 11.0},
     {'E', qd_cdl_e, 15, true, {5.0, 11.0, 3.0, 7.0}, 8.0}};
 
+// ---- Fixed TDL profiles of the 3GPP test specifications ----
+// Each row: delay in [ns], power in [dB], as printed. They are used as they are: no delay scaling and no K-factor, and
+// they have no angles. The first tap of TDLD30 and TDLD10 (Ricean in the TS) is stored as a LOS row and a fading row.
+
+// TS 38.101-4 v19.4.0, Table B.2.1.1-2 (FR1); Table B.2.1.2-2 (FR2) prints the same values
+static const double qd_tdla30[12][2] = {
+    {0, -15.5}, {10, 0}, {15, -5.1}, {20, -5.1}, {25, -9.6}, {50, -8.2}, {65, -13.1}, {75, -11.5}, {105, -11},
+    {135, -16.2}, {150, -16.6}, {290, -26.2}};
+
+// TS 38.101-4 v19.4.0, Table B.2.1.1-3
+static const double qd_tdlb100[12][2] = {
+    {0, 0}, {10, -2.2}, {20, -0.6}, {30, -0.6}, {35, -0.3}, {45, -1.2}, {55, -5.9}, {120, -2.2}, {170, -0.8},
+    {245, -6.3}, {330, -7.5}, {480, -7.1}};
+
+// TS 38.101-4 v19.4.0, Table B.2.1.1-4
+static const double qd_tdlc300[12][2] = {
+    {0, -6.9}, {65, 0}, {70, -7.7}, {190, -2.5}, {195, -2.4}, {200, -9.9}, {240, -8}, {325, -6.6}, {520, -7.1},
+    {1045, -13}, {1510, -14.2}, {2595, -16}};
+
+// TS 38.101-4 v19.4.0, Table B.2.1.2-3
+static const double qd_tdlc60[12][2] = {
+    {0, -7.8}, {15, -0.3}, {40, 0}, {50, -8.9}, {55, -14.5}, {75, -8.5}, {80, -10.2}, {130, -12.1}, {210, -13.9},
+    {300, -15.2}, {360, -16.9}, {520, -19.4}};
+
+// TS 38.101-4 v19.4.0, Table B.2.1.1-5 (FR1); Table B.2.1.2-4 (FR2) prints the same values. Row 0: LOS
+static const double qd_tdld30[11][2] = {
+    {0, -0.2}, {0, -12.4}, {20, -21}, {40, -16.7}, {55, -18.3}, {80, -21.9}, {120, -27.8}, {240, -23.6}, {285, -24.8},
+    {290, -30}, {375, -27.6}};
+
+// TS 38.101-4 v19.4.0, Table B.2.1.2-5
+static const double qd_tdla10[16][2] = {
+    {0, -16.1}, {4, 0}, {6, -4}, {8, -10.2}, {16, -18.6}, {18, -9.3}, {22, -13.7}, {24, -17.9}, {26, -13.5},
+    {30, -14}, {40, -15.4}, {44, -18.9}, {46, -21}, {48, -21.6}, {50, -19.3}, {96, -25.9}};
+
+// TS 38.101-4 v19.4.0, Table B.2.1.2-6. Row 0: LOS. Tap 3 (row 3) is -16.7 dB as in TS 38.101-4; TS 38.104 v19.6.0
+// Table G.2.1.2-4 prints -16.75 dB
+static const double qd_tdld10[11][2] = {
+    {0, -0.2}, {0, -12.4}, {6, -21.1}, {14, -16.7}, {18, -18.3}, {26, -22}, {40, -27.9}, {80, -23.7}, {94, -24.9},
+    {98, -30}, {126, -27.7}};
+
+// TS 36.101 v19.6.0, Table B.2.1-2, Extended Pedestrian A
+static const double qd_epa[7][2] = {
+    {0, 0}, {30, -1}, {70, -2}, {90, -3}, {110, -8}, {190, -17.2}, {410, -20.8}};
+
+// TS 36.101 v19.6.0, Table B.2.1-3, Extended Vehicular A
+static const double qd_eva[9][2] = {
+    {0, 0}, {30, -1.5}, {150, -1.4}, {310, -3.6}, {370, -0.6}, {710, -9.1}, {1090, -7}, {1730, -12}, {2510, -16.9}};
+
+// TS 36.101 v19.6.0, Table B.2.1-4, Extended Typical Urban
+static const double qd_etu[9][2] = {
+    {0, -1}, {50, -1}, {120, -1}, {200, 0}, {230, 0}, {500, 0}, {1600, -3}, {2300, -5}, {5000, -7}};
+
+struct qd_ll_profile
+{
+    const char *name;
+    const double (*row)[2];
+    arma::uword n_row;
+    bool los; // Row 0 is the LOS path
+};
+
+static const qd_ll_profile qd_ll_profiles[10] = {
+    {"TDLA30", qd_tdla30, 12, false}, {"TDLB100", qd_tdlb100, 12, false}, {"TDLC300", qd_tdlc300, 12, false},
+    {"TDLC60", qd_tdlc60, 12, false}, {"TDLD30", qd_tdld30, 11, true}, {"TDLA10", qd_tdla10, 16, false},
+    {"TDLD10", qd_tdld10, 11, true}, {"EPA", qd_epa, 7, false}, {"EVA", qd_eva, 9, false}, {"ETU", qd_etu, 9, false}};
+
 // Widths {azimuth, elevation} in [deg] of a beam input; 0 = no beam
 static inline void qd_ll_beam_widths(const arma::vec &b, const char *name, double &w_az, double &w_el)
 {
@@ -273,9 +338,10 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
 {
     const double nan = arma::datum::nan, inf = arma::datum::inf;
 
-    // Model
+    // Model: a TR model, or for TDL a fixed profile
     const std::string prefix = tdl ? "TDL-" : "CDL-";
     const qd_ll_model *m = nullptr;
+    const qd_ll_profile *f = nullptr;
     std::string names;
     for (const qd_ll_model &x : qd_ll_models)
     {
@@ -283,8 +349,15 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
         m = model == name ? &x : m;
         names += (names.empty() ? "'" : ", '") + name + "'";
     }
-    if (m == nullptr)
+    if (tdl)
+        for (const qd_ll_profile &x : qd_ll_profiles)
+        {
+            f = model == x.name ? &x : f;
+            names += ", '" + std::string(x.name) + "'";
+        }
+    if (m == nullptr && f == nullptr)
         throw std::invalid_argument("Input 'model' must be one of " + names + ".");
+    const bool los = f ? f->los : m->los;
 
     // Beams act on TDL models only, angle scaling on CDL models only; the two never meet
     if (!tdl && (tx_beam_deg.n_elem != 0 || rx_beam_deg.n_elem != 0 || beam_dir_deg.n_elem != 0))
@@ -296,11 +369,15 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
     if (ds_kf.n_elem > 2)
         throw std::invalid_argument("Input 'ds_kf' must have at most 2 entries: {ds, kf_dB}.");
     double ds = ds_kf.n_elem > 0 ? ds_kf[0] : nan;
+    const double kf_dB = ds_kf.n_elem > 1 ? ds_kf[1] : nan;
+    if (f && !std::isnan(ds))
+        throw std::invalid_argument("Input 'ds_kf' must not set 'ds' for '" + model + "', which keeps its printed delays.");
+    if (f && !std::isnan(kf_dB))
+        throw std::invalid_argument("Input 'ds_kf' must not set 'kf_dB' for '" + model + "', which keeps its printed powers.");
     ds = std::isnan(ds) ? 100.0e-9 : ds;
     if (!std::isfinite(ds) || ds <= 0.0)
         throw std::invalid_argument("Input 'ds_kf' must hold a finite delay spread 'ds' > 0, or NaN.");
-    const double kf_dB = ds_kf.n_elem > 1 ? ds_kf[1] : nan;
-    if (!std::isnan(kf_dB) && !m->los)
+    if (!std::isnan(kf_dB) && !los)
         throw std::invalid_argument("Input 'ds_kf' must not set 'kf_dB' for '" + model + "', which has no LOS path.");
 
     // Angle inputs: spreads {ASD, ASA, ESD, ESA} and means {AOD, AOA, EOD, EOA} in [deg]; NaN or missing = not given
@@ -313,7 +390,7 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
     for (double x : mean)
         if (std::isinf(x))
             throw std::invalid_argument("Input 'mean_deg' must hold finite values in [deg], or NaN.");
-    if (keep_los && !m->los)
+    if (keep_los && !los)
         throw std::invalid_argument("Input 'keep_los' must be false for '" + model + "', which has no LOS path.");
     if (keep_los && !(std::isnan(mean[0]) && std::isnan(mean[1]) && std::isnan(mean[2]) && std::isnan(mean[3])))
         throw std::invalid_argument("Inputs 'keep_los' and 'mean_deg' cannot be combined: 'keep_los' keeps the LOS direction.");
@@ -322,7 +399,11 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
     if (window.n_elem != 0 && (window.n_elem != 2 || !window.is_finite() || window[0] < 0.0 || window[0] > window[1]))
         throw std::invalid_argument("Input 'window' must be empty or hold 2 finite values {start, end} in [s] with 0 <= start <= end.");
 
-    // Beams and their directions {AOD, AOA, EOD, EOA}; NaN or missing = strongest row
+    // Beams and their directions {AOD, AOA, EOD, EOA}; NaN or missing = strongest row; the fixed profiles have no angles
+    for (const auto &b : {std::make_pair(&tx_beam_deg, "tx_beam_deg"), std::make_pair(&rx_beam_deg, "rx_beam_deg"),
+                          std::make_pair(&beam_dir_deg, "beam_dir_deg")})
+        if (f && std::any_of(b.first->begin(), b.first->end(), [](double x) { return !std::isnan(x); }))
+            throw std::invalid_argument("Input '" + std::string(b.second) + "' must be empty for '" + model + "', which has no angles.");
     double tx_az, tx_el, rx_az, rx_el, dir[4];
     qd_ll_beam_widths(tx_beam_deg, "tx_beam_deg", tx_az, tx_el);
     qd_ll_beam_widths(rx_beam_deg, "rx_beam_deg", rx_az, rx_el);
@@ -339,22 +420,35 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
     if (!std::isnan(dir[1]) && rx_az == 0.0)
         throw std::invalid_argument("Input 'beam_dir_deg' gives an Rx direction, but 'rx_beam_deg' is empty.");
 
-    // Table as printed; elevation = 90 deg - zenith angle
-    const arma::uword n = m->n_row;
+    // Table as printed; elevation = 90 deg - zenith angle. Fixed profiles: delays in [ns], divided by 1e9 so that a
+    // printed delay equals the value typed in seconds (e.g. as a window limit); no angles (NaN), widths 0
+    const arma::uword n = f ? f->n_row : m->n_row;
     qd_link_level_table t;
     t.type.set_size(n), t.delay.set_size(n), t.power.set_size(n), t.angles.set_size(n, 4);
-    for (arma::uword i = 0; i < n; ++i)
+    t.los_model = los;
+    if (f)
     {
-        const double *r = m->row[i];
-        t.type[i] = (m->los && i == 0) ? 0 : 2;
-        t.delay[i] = r[0], t.power[i] = std::pow(10.0, 0.1 * r[1]);
-        t.angles(i, 0) = r[2], t.angles(i, 1) = r[3], t.angles(i, 2) = 90.0 - r[4], t.angles(i, 3) = 90.0 - r[5];
+        for (arma::uword i = 0; i < n; ++i)
+        {
+            t.type[i] = (los && i == 0) ? 0 : 2;
+            t.delay[i] = f->row[i][0] / 1.0e9, t.power[i] = std::pow(10.0, 0.1 * f->row[i][1]);
+        }
+        t.angles.fill(nan), t.width.zeros(4);
     }
-    // TR 38.901 prints the last delay of E as 20.6419 in Table 7.7.1-5 (CDL) and as 20.6519 in Table 7.7.2-5 (TDL)
-    if (tdl && m->letter == 'E')
-        t.delay[n - 1] = 20.6519;
-    t.width = arma::vec(m->width, 4);
-    t.xpr_dB = m->xpr_dB, t.los_model = m->los;
+    else
+    {
+        for (arma::uword i = 0; i < n; ++i)
+        {
+            const double *r = m->row[i];
+            t.type[i] = (los && i == 0) ? 0 : 2;
+            t.delay[i] = r[0], t.power[i] = std::pow(10.0, 0.1 * r[1]);
+            t.angles(i, 0) = r[2], t.angles(i, 1) = r[3], t.angles(i, 2) = 90.0 - r[4], t.angles(i, 3) = 90.0 - r[5];
+        }
+        // TR 38.901 prints the last delay of E as 20.6419 in Table 7.7.1-5 (CDL) and as 20.6519 in Table 7.7.2-5 (TDL)
+        if (tdl && m->letter == 'E')
+            t.delay[n - 1] = 20.6519;
+        t.width = arma::vec(m->width, 4), t.xpr_dB = m->xpr_dB;
+    }
 
     // K-factor (eq. 7.7.6-1): the fading powers change by K_model - K in dB, the LOS power stays. If one side is at
     // most 2^-53 times the other (|K| >= 10 lg 2^53 = 159.5 dB), it is set to 0. With normalize, the common factor of
@@ -376,10 +470,13 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
     }
 
     // Delays: divided by the RMS delay spread over all rows (LOS included), times ds; with only the LOS left, there is
-    // no delay spread to normalise
-    const double ds_model = quadriga_lib::calc_delay_spread<double>({t.delay}, {t.power}, inf)[0];
-    if (ds_model > 0.0)
-        t.delay *= ds / ds_model;
+    // no delay spread to normalise. The fixed profiles keep their delays.
+    if (!f)
+    {
+        const double ds_model = quadriga_lib::calc_delay_spread<double>({t.delay}, {t.power}, inf)[0];
+        if (ds_model > 0.0)
+            t.delay *= ds / ds_model;
+    }
 
     // Angle translation and scaling (7.7.5.1), each angle on its own, with the powers after K and the LOS row (row 0)
     // included; elevation (= 90 - zenith) is not wrapped, so rays may continue over the poles
@@ -709,7 +806,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_cdl(const 
 
 /*!MD
 # get_channels_tdl
-Generate the channels of a TDL model of TR 38.901
+Generate the channels of a TDL model of TR 38.901 or a 3GPP test profile
 
 - The tapped delay line (TDL) models of 3GPP TR 38.901 clause 7.7.2 for link-level simulations: fixed taps with
   delays and powers, without antenna arrays. Each tap is one path with its own fading for every pair of Tx and Rx
@@ -718,6 +815,7 @@ Generate the channels of a TDL model of TR 38.901
   (spatial filter of 7.7.4), delay window, power normalisation; rows without power are removed. Then the fading of
   each path, port pair and realisation is a sum of waves with the classical Doppler spectrum, optionally correlated
   between the port pairs (7.7.5.2)
+- Also the fixed test profiles of TS 38.101-4 and TS 36.101 (e.g. TDLA30, EPA), with delays and powers as printed
 
 ## Declaration:
 ```
@@ -744,7 +842,9 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 ```
 
 ## Inputs:
-- **`model`** — `"TDL-A"` to `"TDL-E"`; D and E have a LOS path
+- **`model`** — `"TDL-A"` to `"TDL-E"` (D and E have a LOS path), or a fixed profile (Notes): `"TDLA30"`, `"TDLB100"`,
+  `"TDLC300"`, `"TDLC60"`, `"TDLD30"`, `"TDLA10"`, `"TDLD10"` of TS 38.101-4 (TDLD30 and TDLD10 have a LOS path),
+  `"EPA"`, `"EVA"`, `"ETU"` of TS 36.101
 - **`n_tx`**, **`n_rx`** *(optional)* — Number of Tx (BS) and Rx (UT) ports, >= 1
 - **`center_freq`** *(optional)* — Carrier frequency in Hz, > 0, only stored in the channels; the TR models are meant
   for 0.5 to 100 GHz (not checked) with a bandwidth of up to 2 GHz
@@ -754,7 +854,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 - **`ds_kf`** *(optional)* — `{ds, kf_dB}`: RMS delay spread in s, > 0, default 100 ns; K-factor in dB, the LOS power
   over the sum of all fading powers (eq. 7.7.6-2), TDL-D and TDL-E only, default the model value (8.98 and 9.27 dB;
   the 13.3 and 22 dB of the TR tables describe the first tap only); -Inf removes the LOS path (not with `normalize`
-  = false), Inf leaves only the LOS path; NaN or missing: default
+  = false), Inf leaves only the LOS path; NaN or missing: default; not for the fixed profiles
 - **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; omitted =
   one snapshot
 - **`max_doppler`** *(optional)* — Maximum Doppler shift f_D = v f_c / c in Hz of a UT moving at v, >= 0: the fading
@@ -765,14 +865,15 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
   `[n_pair, n_pair, n_path]` per path of the returned channel, `n_pair = n_rx · n_tx`: R(a, b) = E[h_a · conj(h_b)] of the
   port pairs a = `i_rx + n_rx · i_tx` (0-based); finite, Hermitian and positive semidefinite, e.g. from [[spatial_correlation]];
   the slice of the LOS path is not used and may be zero; omitted = independent
-- **`los_matrix`** *(optional)* — LOS coefficients of the port pairs, `[n_rx, n_tx]`, finite, TDL-D and TDL-E only;
+- **`los_matrix`** *(optional)* — LOS coefficients of the port pairs, `[n_rx, n_tx]`, finite, models with a LOS path only;
   a magnitude other than 1 changes the K-factor of that pair; omitted = all ones (rank 1)
 - **`tx_beam_deg`** *(optional)* — Tx beam (spatial filter of eq. 7.7-3): full widths `{azimuth, elevation}` in
   degrees, > 0, one value for both; at least 360 and 180 degrees set no limit. Rows of the CDL model of the same
-  letter whose cluster direction is outside lose their power, edges included; omitted = isotropic
+  letter whose cluster direction is outside lose their power, edges included; omitted = isotropic; TR models only
 - **`rx_beam_deg`** *(optional)* — Rx beam, as `tx_beam_deg`
 - **`beam_dir_deg`** *(optional)* — Beam directions `{AOD, AOA, EOD, EOA}` in degrees; per end both angles (AOD and
-  EOD, AOA and EOA) or neither, only for an end with a beam; NaN or missing: the direction of the strongest row
+  EOD, AOA and EOA) or neither, only for an end with a beam; NaN or missing: the direction of the strongest row; TR
+  models only
 - **`window`** *(optional)* — Delay window `{start, end}` in s, 0 <= start <= end: rows with a scaled delay outside
   lose their power, both limits included; omitted = none
 - **`n_sin`** *(optional)* — Number of waves per fading process, >= 1
@@ -782,7 +883,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
   K-factor, also after the beams and the window
 
 ## Returns:
-- One [[channel]] per realisation, `[n_drop]`, named `"TDL-A_0"`, `"TDL-A_1"`, …:
+- One [[channel]] per realisation, `[n_drop]`, named `"TDL-A_0"`, `"TDL-A_1"`, … (`"TDLA30_0"`, … for TDLA30):
   - `coeff` per snapshot `[n_rx, n_tx, n_path]` (uplink `[n_tx, n_rx, n_path]`) and `delay` `[1, 1, n_path]`
   - `path_gain` `[n_path]`: the path powers of the scaled table
   - `tx_pos`, `rx_pos` `[3, 1]` (zeros) and `center_freq`; no angles, polarisation or orientations
@@ -793,6 +894,9 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 auto chan = quadriga_lib::get_channels_tdl("TDL-B", 2, 2, 3.5e9, 10, 1, {300e-9}, {0.1, 1e-3}, 100.0);
 // TDL-D with K = 12 dB and a 60 x 30 degree Tx beam pointing at the strongest row
 auto c2 = quadriga_lib::get_channels_tdl("TDL-D", 1, 2, 3.5e9, 1, 1, {100e-9, 12.0}, {}, 0.0, 0.0, {}, {}, {60.0, 30.0});
+// TDLD30 of TS 38.101-4 with its 2 x 2 LOS matrix, f_D = 75 Hz over 100 ms
+const arma::cx_mat H = {{1.0, arma::cx_double(0.0, 1.0)}, {1.0, arma::cx_double(0.0, -1.0)}};
+auto c3 = quadriga_lib::get_channels_tdl("TDLD30", 2, 2, 28e9, 1, 1, {}, {0.1, 1e-3}, 75.0, 0.0, {}, H);
 ```
 
 ## Notes:
@@ -809,6 +913,15 @@ auto c2 = quadriga_lib::get_channels_tdl("TDL-D", 1, 2, 3.5e9, 1, 1, {100e-9, 12
 - **K-factor and beams**: a large K stretches the delays, e.g. at 60 dB and 100 ns the last TDL-D delay is 416 µs.
   Beams act after the K-factor and keep the delays, so K and the delay spread can change. With a low K, the strongest
   row and so the default beam direction can be a fading one (TDL-D below about -4.4 dB, TDL-E below about -6.5 dB)
+- **Fixed profiles**: the tables of TS 38.101-4 Annex B.2.1 and TS 36.101 Tables B.2.1-2 to B.2.1-4, with the delays
+  and powers as printed (`normalize` scales the powers to sum 1); `ds_kf` and the beams are errors, all other inputs
+  work. A test case such as TDLA30-10 or EVA70 adds the maximum Doppler shift in Hz: `max_doppler` = 10 or 70. TS 38.101-4 derived
+  its profiles from TDL-A to TDL-D with delays rounded to 5 ns (2 ns for TDLA10 and TDLD10), merged taps and powers
+  rounded to 0.1 dB, so TDLA30 has 12 taps, where `"TDL-A"` with `ds_kf` = 30 ns has 23 at other delays. The first
+  tap of TDLD30 and TDLD10 (Ricean, one of 10 taps in the TS) is a LOS path and a fading path at delay 0; the TS give
+  no LOS Doppler shift, so the 0.7 f_D of TR 38.901 is used. TS 38.101-4 takes the LOS matrix from its static channel,
+  [1 j; 1 −j] for 2 x 2 ports (Example); for more ports, reorder the TS matrix to the port order of `corr`
+  (polarisation fastest, see [[spatial_correlation]])
 - **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift)
 
 ## See also:
