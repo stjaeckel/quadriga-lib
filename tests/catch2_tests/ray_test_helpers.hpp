@@ -3251,11 +3251,13 @@ static double rmi_gain(int interaction_type, double freq,
 // the output, while other code paths of the same arithmetic do not: a build with fused multiply-add moves the twins
 // by at most 1.5e-11 relative and 4.3e-15 absolute. With the
 // environment variable QD_TWIN_WRITE set to a file name the values are appended to that file instead and nothing is
-// asserted; that is how the stored file is regenerated after a change that is meant to move them. The suite runs from
-// the repository root.
+// asserted; that is how the stored file is regenerated after a change that is meant to move them. A relative name
+// refers to the folder test_bin was started in, not to the temporary folder of the run.
 #include <cstdarg>
 #include <fstream>
 #include <sstream>
+
+std::string qd_test_start_path(const char *name); // In quadriga_lib_catch2_tests.cpp
 
 static inline std::string twin_key(const char *fmt, ...)
 {
@@ -3295,7 +3297,7 @@ static inline void twin(const char *table, const std::string &key, const std::ve
     const std::string id = std::string(table) + '\t' + key;
     if (const char *w = std::getenv("QD_TWIN_WRITE"))
     {
-        if (FILE *fp = std::fopen(w, "a"))
+        if (FILE *fp = std::fopen(qd_test_start_path(w).c_str(), "a"))
         {
             std::fprintf(fp, "%s", id.c_str());
             for (double x : v)
