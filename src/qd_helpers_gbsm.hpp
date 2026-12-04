@@ -460,4 +460,16 @@ std::string qd_conf_shipped_dir(const std::string &file = "", const std::vector<
 // - api_python/qpy_conf_file.cpp (conf_file_read)
 std::string qd_conf_file_path(const std::string &fn, std::string (*shipped_dir)());
 
+// List of conf_file_list with the folder of the shipped conf files given as 'shipped_dir' (empty: not searched),
+// searched after 'dirs'; a short name of a file in 'shipped_dir' that equals an entry of 'dirs' is skipped
+// Used by:
+// - qd_scenpar.cpp (conf_file_list)
+// - api_mex/conf_file_list.cpp
+// - api_python/qpy_conf_file.cpp (conf_file_list)
+std::vector<std::string> qd_conf_file_list(const std::vector<std::string> &dirs,
+                                           std::vector<std::string> *file_names,
+                                           std::vector<std::string> *file_dirs,
+                                           bool parse_shortnames,
+                                           const std::string &shipped_dir);
+
 #endif

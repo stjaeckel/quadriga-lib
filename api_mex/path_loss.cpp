@@ -54,6 +54,13 @@ Path loss and shadow-fading standard deviation of a set of links
 - **`pl_dB`** — Path loss in [dB]; `[n_link, n_freq]`
 - **`sf_sigma_dB`** — Shadow-fading standard deviation in [dB]; `[n_link, n_freq]`
 
+## Example:
+```
+% Path loss of the UMa NLOS scenario at 3.5 GHz for a UT 200 m from the BS
+[ scenpar, plpar ] = quadriga_lib.conf_file_read( 'UMa_NLOS' );
+pl_dB = quadriga_lib.path_loss( plpar, scenpar, 3.5e9, [0; 0; 25], [200; 0; 1.5] );
+```
+
 ## See also:
 - [[lsp_generate]] (takes `sf_sigma_dB`)
 - [[o2i_loss]] (penetration loss, added by the caller)

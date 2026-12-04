@@ -182,7 +182,8 @@ Read and validate a QuaDRiGa scenario configuration file
 ## Inputs:
 - **`fn`** — Path to the conf file, or the name or short name of a shipped scenario (see
   [[conf_file_list]]) if it does not end in `.conf` and contains no `/` or `\`; a file without the
-  extension is read by its path, e.g. `./name`; string
+  extension is read by its path, e.g. `./name`. The short name of a shipped file is its file name
+  without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`; string
 - **`validate`** — `true`: apply the value checks of [[scenpar_validate]]; `false`: only the line
   grammar is checked; default: true
 

@@ -13,6 +13,8 @@ The library comes with conf files for the scenarios of 3GPP TR 38.901, one file 
 
 The files are in `data/config` of the source tree and in `share/quadriga-lib/config` of an installed package. [conf_file_read](cpp_api.html#conf_file_read) reads a file by its path, or a shipped file by its name or short name; [conf_file_list](cpp_api.html#conf_file_list) and the layout functions (`config_dirs`) search the caller's folders before the shipped one, so a user file of the same name replaces a shipped file.
 
+Each shipped file has a short name, its file name without `3GPP_38.901_v19_` and `.conf` (e.g. `UMa_NLOS`). [conf_file_read](cpp_api.html#conf_file_read) reads the shipped file by this name; the layout functions read the file of the full name, which a user file of the full name replaces; [conf_file_list](cpp_api.html#conf_file_list) skips the short name when the caller's folders define the same name. A copy of a shipped file keeps its `ShortName` line; remove it in the copy, since a name may occur only once in a listing.
+
 Related functions:
 
 - C++ [conf_file_read](cpp_api.html#conf_file_read), [conf_file_write](cpp_api.html#conf_file_write), [conf_file_list](cpp_api.html#conf_file_list), [scenpar_validate](cpp_api.html#scenpar_validate)
@@ -25,6 +27,8 @@ Lines of `3GPP_38.901_v19_UMa_LOS.conf`:
 
 ```text
 % Config file for scenario "3GPP_38.901_v19_UMa_LOS"
+
+ShortName =            UMa_LOS      % You can use this short name to load the file
 
 DS_mu =               -7.067        % delay spread [log10(s)] @ 1 GHz
 DS_sigma =             0.57         % delay spread STD [log10(s)] @ 1 GHz

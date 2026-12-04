@@ -184,11 +184,14 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#conf_file_list) · [Pyt
 - A file name found in an earlier directory is skipped, so a local folder can override the files of
   a shared one
 - With `include_shipped = true` the folder of the conf files that come with the library is searched
-  last, by the same rules, so a file in `dirs` overrides the shipped file of the same name
+  last, by the same rules, so a file in `dirs` overrides the shipped file of the same name. A short
+  name of a shipped file that equals a file name or short name found in `dirs` is skipped (the
+  user's entry wins; [conf_file_read](#conf_file_read) still reads the shipped file by that name)
 - With `parse_shortnames = true` every line `ShortName = name` that is not a comment adds an entry
   right after its file; other lines are not examined
-- An error is raised if a short name equals an earlier entry, if a file name equals an earlier short
-  name, if a `ShortName` value is not one name, or if a listed file cannot be opened
+- An error is raised if a short name that is not skipped equals an earlier entry, if a file name
+  equals an earlier short name, if a `ShortName` value is not one name, or if a listed file cannot
+  be opened
 - A directory that does not exist, is not a directory or cannot be listed is skipped; an empty
   string `''` is the current directory
 
@@ -241,7 +244,8 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#conf_file_read) · [Pyt
 ### Inputs:
 - **`fn`** — Path to the conf file, or the name or short name of a shipped scenario (see
   [conf_file_list](#conf_file_list)) if it does not end in `.conf` and contains no `/` or `\`; a file without the
-  extension is read by its path, e.g. `./name`; string
+  extension is read by its path, e.g. `./name`. The short name of a shipped file is its file name
+  without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`; string
 - **`validate`** — `true`: apply the value checks of [scenpar_validate](#scenpar_validate); `false`: only the line
   grammar is checked; default: true
 
@@ -822,6 +826,13 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#path_loss) · [Python](
 ### Outputs:
 - **`pl_dB`** — Path loss in [dB]; `[n_link, n_freq]`
 - **`sf_sigma_dB`** — Shadow-fading standard deviation in [dB]; `[n_link, n_freq]`
+
+### Example:
+```matlab
+% Path loss of the UMa NLOS scenario at 3.5 GHz for a UT 200 m from the BS
+[ scenpar, plpar ] = quadriga_lib.conf_file_read( 'UMa_NLOS' );
+pl_dB = quadriga_lib.path_loss( plpar, scenpar, 3.5e9, [0; 0; 25], [200; 0; 1.5] );
+```
 
 ### See also:
 - [lsp_generate](#lsp_generate) (takes `sf_sigma_dB`)

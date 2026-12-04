@@ -18,11 +18,13 @@ List the scenarios defined by the conf files in a set of directories
   order, the files of one directory in byte-wise sorted order of their names
 - A file name found in an earlier directory is skipped, so a local folder can override the files of a shared one
 - With `include_shipped = True` the folder of the conf files that come with the library is searched last, by the
-  same rules, so a file in `dirs` overrides the shipped file of the same name
+  same rules, so a file in `dirs` overrides the shipped file of the same name. A short name of a shipped file that
+  equals a file name or short name found in `dirs` is skipped (the user's entry wins; [[conf_file_read]] still reads
+  the shipped file by that name)
 - With `parse_shortnames = True` every line `ShortName = name` that is not a comment adds an entry right after its file;
   other lines are not examined
-- Raises `RuntimeError` if a short name equals an earlier entry, if a file name equals an earlier short name, if a
-  `ShortName` value is not one name, or if a listed file cannot be opened
+- Raises `RuntimeError` if a short name that is not skipped equals an earlier entry, if a file name equals an earlier
+  short name, if a `ShortName` value is not one name, or if a listed file cannot be opened
 - A directory that does not exist, is not a directory or cannot be listed is skipped; an empty string `""` is the
   current directory
 
@@ -73,10 +75,7 @@ py::tuple conf_file_list(py::handle dirs,
     std::vector<std::string> file_names, file_dirs;
 
     const std::string shipped_dir = include_shipped_b ? qd_python_conf_dir() : std::string();
-    if (!shipped_dir.empty())
-        dirs_v.push_back(shipped_dir);
-
-    const auto scenarios = quadriga_lib::conf_file_list(dirs_v, &file_names, &file_dirs, parse_shortnames_b, false);
+    const auto scenarios = qd_conf_file_list(dirs_v, &file_names, &file_dirs, parse_shortnames_b, shipped_dir);
 
     auto scenarios_py = qd_python_copy2list(scenarios);
     auto file_names_py = qd_python_copy2list(file_names);
@@ -259,7 +258,7 @@ scenpar, plpar, lsp_xcorr, lsp_xcorr_chk, short_names, ignored_keys = \
 ## Inputs:
 - **`fn`** — Path to the conf file, or the name or short name of a shipped scenario (see [[conf_file_list]]) if it
   does not end in `.conf` and contains no `/` or `\`; a file without the extension is read by its path, e.g.
-  `./name`
+  `./name`. The short name of a shipped file is its file name without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`
 - **`validate`** — `True`: apply the value checks of [[scenpar_validate]]; `False`: only the line
   grammar is checked; default: True
 

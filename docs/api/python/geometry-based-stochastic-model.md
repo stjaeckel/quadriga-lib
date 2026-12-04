@@ -186,11 +186,13 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#conf_file_list) · [MAT
   order, the files of one directory in byte-wise sorted order of their names
 - A file name found in an earlier directory is skipped, so a local folder can override the files of a shared one
 - With `include_shipped = True` the folder of the conf files that come with the library is searched last, by the
-  same rules, so a file in `dirs` overrides the shipped file of the same name
+  same rules, so a file in `dirs` overrides the shipped file of the same name. A short name of a shipped file that
+  equals a file name or short name found in `dirs` is skipped (the user's entry wins; [conf_file_read](#conf_file_read) still reads
+  the shipped file by that name)
 - With `parse_shortnames = True` every line `ShortName = name` that is not a comment adds an entry right after its file;
   other lines are not examined
-- Raises `RuntimeError` if a short name equals an earlier entry, if a file name equals an earlier short name, if a
-  `ShortName` value is not one name, or if a listed file cannot be opened
+- Raises `RuntimeError` if a short name that is not skipped equals an earlier entry, if a file name equals an earlier
+  short name, if a `ShortName` value is not one name, or if a listed file cannot be opened
 - A directory that does not exist, is not a directory or cannot be listed is skipped; an empty string `""` is the
   current directory
 
@@ -241,7 +243,7 @@ scenpar, plpar, lsp_xcorr, lsp_xcorr_chk, short_names, ignored_keys = \
 ### Inputs:
 - **`fn`** — Path to the conf file, or the name or short name of a shipped scenario (see [conf_file_list](#conf_file_list)) if it
   does not end in `.conf` and contains no `/` or `\`; a file without the extension is read by its path, e.g.
-  `./name`
+  `./name`. The short name of a shipped file is its file name without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`
 - **`validate`** — `True`: apply the value checks of [scenpar_validate](#scenpar_validate); `False`: only the line
   grammar is checked; default: True
 
@@ -804,6 +806,15 @@ pl_dB, sf_sigma_dB = quadriga_lib.gbsm.path_loss( plpar, scenpar, center_freq, t
 ### Outputs:
 - **`pl_dB`** — Path loss in dB; `(n_link, n_freq)`
 - **`sf_sigma_dB`** — Shadow-fading standard deviation in dB; `(n_link, n_freq)`
+
+### Example:
+```python
+import quadriga_lib as qd
+
+# Path loss of the UMa NLOS scenario at 3.5 GHz for a UT 200 m from the BS
+scenpar, plpar, *_ = qd.gbsm.conf_file_read("UMa_NLOS")
+pl_dB, sf_sigma_dB = qd.gbsm.path_loss(plpar, scenpar, [3.5e9], [0, 0, 25], [[200], [0], [1.5]])
+```
 
 ### See also:
 - [lsp_generate](#lsp_generate) (takes `sf_sigma_dB`)

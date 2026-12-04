@@ -141,6 +141,16 @@ arma::mat quadriga_lib::path_loss(
 ## Returns:
 - Path loss `pl_dB` in [dB]; `[n_link, n_freq]`
 
+## Example:
+```
+// Path loss of the UMa NLOS scenario at 3.5 GHz for a UT 200 m from the BS
+std::string pl_model;
+std::unordered_map<std::string, std::vector<double>> plpar;
+const auto scenpar = quadriga_lib::conf_file_read("UMa_NLOS", &pl_model, &plpar);
+const arma::vec tx_pos = {0.0, 0.0, 25.0}, rx_pos = {200.0, 0.0, 1.5};
+const arma::mat pl_dB = quadriga_lib::path_loss(pl_model, plpar, scenpar, {3.5e9}, tx_pos, rx_pos);
+```
+
 ## See also:
 - [[lsp_generate]] (takes `sf_sigma_dB`)
 - [[o2i_loss]] (penetration loss and indoor distance)

@@ -92,7 +92,7 @@ def edits_2016(fc):
 def write_confs(qd, folder, params="2019", fc=None):
     """Write the changed files of a parameter set to the folder, to be passed as config_dirs"""
     os.makedirs(folder, exist_ok=True)
-    _, files, dirs = qd.gbsm.conf_file_list([])
+    _, files, dirs = qd.gbsm.conf_file_list([], parse_shortnames=False)
     if params in ("flip_sf", "zero_sf"):
         factor = -1.0 if params == "flip_sf" else 0.0
         for f, d in zip(files, dirs):

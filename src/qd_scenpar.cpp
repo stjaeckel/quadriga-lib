@@ -755,7 +755,7 @@ std::unordered_map<std::string, double> quadriga_lib::conf_file_read(
 ## Inputs:
 - **`fn`** — Path to the conf file, or the name or short name of a shipped scenario (see [[conf_file_list]]) if it
   does not end in `.conf` and contains no `/` or `\`; a file without the extension is read by its path, e.g.
-  `./name`
+  `./name`. The short name of a shipped file is its file name without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`
 - **`validate`** *(optional)* — `true`: apply the value checks of [[scenpar_validate]]; `false`: only the line
   grammar is checked
 
@@ -1010,11 +1010,13 @@ List the scenarios defined by the conf files in a set of directories
   the given order, the files of one directory in byte-wise sorted order of their names
 - A file name found in an earlier directory is skipped, so a local folder can override the files of a shared one
 - With `include_shipped = true` the folder of the conf files that come with the library is searched last, by the
-  same rules, so a file in `dirs` overrides the shipped file of the same name
+  same rules, so a file in `dirs` overrides the shipped file of the same name. A short name of a shipped file that
+  equals a file name or short name found in `dirs` is skipped (the user's entry wins; [[conf_file_read]] still reads
+  the shipped file by that name)
 - With `parse_shortnames = true` every line `ShortName = name` that is not a comment adds an entry right after its
   file; other lines are not examined
-- Throws `std::runtime_error` if a short name equals an earlier entry, if a file name equals an earlier short
-  name, if a `ShortName` value is not one name, or if a listed file cannot be opened
+- Throws `std::runtime_error` if a short name that is not skipped equals an earlier entry, if a file name equals an
+  earlier short name, if a `ShortName` value is not one name, or if a listed file cannot be opened
 - A directory that does not exist, is not a directory or cannot be listed is skipped; an empty string is the
   current directory. A failed call leaves the outputs untouched
 
@@ -1053,20 +1055,34 @@ std::vector<std::string> quadriga_lib::conf_file_list(const std::vector<std::str
                                                       bool parse_shortnames,
                                                       bool include_shipped)
 {
+    return qd_conf_file_list(dirs, file_names, file_dirs, parse_shortnames,
+                             include_shipped ? qd_conf_shipped_dir() : std::string());
+}
+
+std::vector<std::string> qd_conf_file_list(const std::vector<std::string> &dirs,
+                                           std::vector<std::string> *file_names,
+                                           std::vector<std::string> *file_dirs,
+                                           bool parse_shortnames,
+                                           const std::string &shipped_dir)
+{
     qd_check_alias(file_names, "file_names", &dirs);
     qd_check_alias(file_dirs, "file_dirs", &dirs);
     qd_check_alias_outputs(file_names, "file_names", file_dirs, "file_dirs");
 
     std::vector<std::string> l_scenarios, l_file_names, l_file_dirs;
     std::unordered_set<std::string> file_set, short_set;
+    std::unordered_set<std::string> given; // Entries of 'dirs', filled when the shipped folder is reached
 
     std::vector<std::string> search = dirs; // The shipped folder last
-    const std::string shipped_dir = include_shipped ? qd_conf_shipped_dir() : std::string();
     if (!shipped_dir.empty())
         search.push_back(shipped_dir);
 
-    for (const std::string &dir : search)
+    for (size_t i_dir = 0; i_dir < search.size(); ++i_dir)
     {
+        const std::string &dir = search[i_dir];
+        if (i_dir == dirs.size()) // The shipped folder
+            given.insert(l_scenarios.begin(), l_scenarios.end());
+
         const std::filesystem::path path = dir.empty() ? std::filesystem::path(".") : std::filesystem::path(dir);
 
         std::error_code ec;
@@ -1114,6 +1130,8 @@ std::vector<std::string> quadriga_lib::conf_file_list(const std::vector<std::str
                 const std::string where = fn + ", line " + std::to_string(i_line + 1) + ": ";
                 if (!qd_conf_is_name(value))
                     throw std::runtime_error(where + "Value of 'ShortName' must be one name.");
+                if (given.count(value) != 0) // A shipped short name: the entry of 'dirs' wins
+                    continue;
                 if (file_set.count(value) != 0 || short_set.count(value) != 0)
                     throw std::runtime_error(where + "ShortName '" + value + "' is ambiguous.");
 

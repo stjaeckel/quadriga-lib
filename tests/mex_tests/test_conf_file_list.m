@@ -73,6 +73,17 @@ assertEqual( quadriga_lib.conf_file_list( d_sh{1}, true, false ), s_sh );
 assertEqual( quadriga_lib.conf_file_list( {}, [], [] ), s_sh );
 assertEqual( quadriga_lib.conf_file_list( { da, db }, true, true ), [ scenarios; s_sh ] );
 
+%% A shipped short name that 'dirs' defines is skipped, the user's file is listed
+write_file( [da, '/UMa_NLOS.conf'], { 'DS_mu = -7' } );
+[ s9, f9, d9 ] = quadriga_lib.conf_file_list( da );
+delete( [da, '/UMa_NLOS.conf'] );
+i9 = find( strcmp( s9, 'UMa_NLOS' ) );
+assertEqual( numel(i9), 1 );
+assertEqual( f9{i9}, 'UMa_NLOS.conf' );
+assertEqual( d9{i9}, da );
+assertEqual( numel(s9), 4 + numel( quadriga_lib.conf_file_list( {} ) ) - 1 );
+assertEqual( f9{ strcmp( s9, 'UMa_LOS' ) }, '3GPP_38.901_v19_UMa_LOS.conf' );
+
 %% Outputs: none, and fewer than the maximum
 quadriga_lib.conf_file_list( { da, db }, [], false );
 [ ~, file_names8 ] = quadriga_lib.conf_file_list( { da, db }, [], false );

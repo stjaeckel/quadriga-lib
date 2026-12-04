@@ -9,7 +9,8 @@
 // Verification suite for the 23 scenario files 'data/config/3GPP_38.901_v19_*.conf'.
 //
 // Pins down: all files are read by quadriga_lib::conf_file_read without ignored keys, pass the value
-// checks and have a positive definite LSP correlation matrix; the keys for the EoD offset and for the
+// checks and have a positive definite LSP correlation matrix; each file has one short name, the file name without
+// the prefix, listed right after it and read by conf_file_read as the file; the keys for the EoD offset and for the
 // ESD mean reproduce the formulas of 3GPP TR 38.901 v19.5.0; a set of table values that changed with
 // Release 19 or that belong to the new components; the derived path-loss constants and the path-loss keys of
 // Table 7.4.1-1 (the path loss itself is verified in test_path_loss).
@@ -166,13 +167,16 @@ namespace
 
 TEST_CASE("conf files v19 - all 23 files are read without ignored keys and pass the value checks")
 {
-    // The folder holds exactly the 23 files
+    // The folder holds exactly the 23 files, each followed by its short name
     std::vector<std::string> scen;
     scen = quadriga_lib::conf_file_list({"data/config"});
-    CHECK(scen.size() == 23);
-    REQUIRE(scen.size() == v19_names().size());
-    for (size_t i = 0; i < scen.size(); ++i)
-        CHECK(scen[i] == "3GPP_38.901_v19_" + v19_names()[i]);
+    CHECK(scen.size() == 46);
+    REQUIRE(scen.size() == 2 * v19_names().size());
+    for (size_t i = 0; i < v19_names().size(); ++i)
+    {
+        CHECK(scen[2 * i] == "3GPP_38.901_v19_" + v19_names()[i]);
+        CHECK(scen[2 * i + 1] == v19_names()[i]);
+    }
 
     QD_DIAG("\n# diag: conf files v19, read result\n");
     QD_DIAG("file,positive_definite,n_ignored,n_plpar,pl_model,NumClusters,n_keys_not_default\n");
@@ -197,8 +201,15 @@ TEST_CASE("conf files v19 - all 23 files are read without ignored keys and pass 
 
         CHECK(ok); // positive definite
         CHECK(ignored.empty());
-        CHECK(short_names.empty());
+        CHECK(short_names == std::vector<std::string>{name});
         CHECK(!pl_model.empty());
+
+        // The short name reads the shipped file
+        std::string pl_model_s;
+        std::unordered_map<std::string, std::vector<double>> pl_s;
+        CHECK(quadriga_lib::conf_file_read(name, &pl_model_s, &pl_s) == sp);
+        CHECK(pl_model_s == pl_model);
+        CHECK(pl_s == pl);
 
         // The files carry no SubpathMethod line (conf_file_read accepts 'SubpathMethod = legacy' and ignores it)
         std::ifstream file("data/config/3GPP_38.901_v19_" + name + ".conf");

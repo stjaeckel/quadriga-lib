@@ -130,11 +130,24 @@ class test_case(unittest.TestCase):
         self.assertEqual(file_dirs, ["", "", ""])
 
     def test_data_config(self):
+        # 23 files, each followed by its short name
         scenarios, file_names, file_dirs = quadriga_lib.gbsm.conf_file_list(config_dir)
-        self.assertEqual(len(scenarios), 23)
-        self.assertEqual(scenarios[0], "3GPP_38.901_v19_InF_LOS")
-        self.assertEqual(file_names[0], "3GPP_38.901_v19_InF_LOS.conf")
-        self.assertEqual(file_dirs, [config_dir] * 23)
+        self.assertEqual(len(scenarios), 46)
+        self.assertEqual(scenarios[:2], ["3GPP_38.901_v19_InF_LOS", "InF_LOS"])
+        self.assertEqual(file_names[:2], ["3GPP_38.901_v19_InF_LOS.conf"] * 2)
+        self.assertEqual(file_dirs, [config_dir] * 46)
+
+    def test_shipped_short_name_in_dirs(self):
+        # A file UMa_NLOS.conf in dirs: no error, the user's file is listed and the shipped short name is skipped
+        with open(os.path.join(self.d1, "UMa_NLOS.conf"), "w") as f:
+            f.write("% own file\n")
+        scenarios, file_names, file_dirs = quadriga_lib.gbsm.conf_file_list(self.d1)
+        self.assertEqual(scenarios[:4], ["B", "Bs", "UMa_NLOS", "a"])
+        self.assertEqual(len(scenarios), 4 + len(quadriga_lib.gbsm.conf_file_list([])[0]) - 1)
+        self.assertEqual(scenarios.count("UMa_NLOS"), 1)
+        self.assertEqual((file_names[2], file_dirs[2]), ("UMa_NLOS.conf", self.d1))
+        i = scenarios.index("UMa_LOS")
+        self.assertEqual(file_names[i], "3GPP_38.901_v19_UMa_LOS.conf")
 
     def test_include_shipped(self):
         # Default: the shipped conf files after dirs; oracle: the listing of the shipped folder given explicitly

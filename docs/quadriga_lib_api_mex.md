@@ -3207,11 +3207,14 @@ Also in: [C++](quadriga_lib_api_cpp.md#conf_file_list) · [Python](quadriga_lib_
 - A file name found in an earlier directory is skipped, so a local folder can override the files of
   a shared one
 - With `include_shipped = true` the folder of the conf files that come with the library is searched
-  last, by the same rules, so a file in `dirs` overrides the shipped file of the same name
+  last, by the same rules, so a file in `dirs` overrides the shipped file of the same name. A short
+  name of a shipped file that equals a file name or short name found in `dirs` is skipped (the
+  user's entry wins; [conf_file_read](#conf_file_read) still reads the shipped file by that name)
 - With `parse_shortnames = true` every line `ShortName = name` that is not a comment adds an entry
   right after its file; other lines are not examined
-- An error is raised if a short name equals an earlier entry, if a file name equals an earlier short
-  name, if a `ShortName` value is not one name, or if a listed file cannot be opened
+- An error is raised if a short name that is not skipped equals an earlier entry, if a file name
+  equals an earlier short name, if a `ShortName` value is not one name, or if a listed file cannot
+  be opened
 - A directory that does not exist, is not a directory or cannot be listed is skipped; an empty
   string `''` is the current directory
 
@@ -3264,7 +3267,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#conf_file_read) · [Python](quadriga_lib_
 ### Inputs:
 - **`fn`** — Path to the conf file, or the name or short name of a shipped scenario (see
   [conf_file_list](#conf_file_list)) if it does not end in `.conf` and contains no `/` or `\`; a file without the
-  extension is read by its path, e.g. `./name`; string
+  extension is read by its path, e.g. `./name`. The short name of a shipped file is its file name
+  without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`; string
 - **`validate`** — `true`: apply the value checks of [scenpar_validate](#scenpar_validate); `false`: only the line
   grammar is checked; default: true
 
@@ -3845,6 +3849,13 @@ Also in: [C++](quadriga_lib_api_cpp.md#path_loss) · [Python](quadriga_lib_api_p
 ### Outputs:
 - **`pl_dB`** — Path loss in [dB]; `[n_link, n_freq]`
 - **`sf_sigma_dB`** — Shadow-fading standard deviation in [dB]; `[n_link, n_freq]`
+
+### Example:
+```matlab
+% Path loss of the UMa NLOS scenario at 3.5 GHz for a UT 200 m from the BS
+[ scenpar, plpar ] = quadriga_lib.conf_file_read( 'UMa_NLOS' );
+pl_dB = quadriga_lib.path_loss( plpar, scenpar, 3.5e9, [0; 0; 25], [200; 0; 1.5] );
+```
 
 ### See also:
 - [lsp_generate](#lsp_generate) (takes `sf_sigma_dB`)
@@ -5373,7 +5384,8 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
   and indoor state, a conf name of the family table (e.g. `UMa_NLOS_O2I`, also with the prefix `3GPP_38.901_v19_`) fixes
   them, and any other name is a user conf file, used in either state without O2I loss. A conf that several families list
   (`Indoor_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
-  with [conf_file_list](#conf_file_list), the folders of `config_dirs` first
+  with [conf_file_list](#conf_file_list), the folders of `config_dirs` first; a conf name of the family table reads the shipped file,
+  which a file in `config_dirs` replaces only under its full name (e.g. `3GPP_38.901_v19_UMa_NLOS.conf`)
 - **Wrap image**: the lattice image $m a_1 + n a_2$ of the site (`layout.wrap`; one vector: $m a_1$) nearest in 2D to
   the first position of the terminal; all distances of the link use this virtual site position, the `tx_pos` of its
   rays and channels

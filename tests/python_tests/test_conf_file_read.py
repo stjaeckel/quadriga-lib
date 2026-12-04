@@ -269,6 +269,12 @@ class test_case(unittest.TestCase):
             npt.assert_array_equal(out[2], ref[2])
             self.assertEqual(out[3:], ref[3:])
 
+        # The short name of a shipped file reads that file
+        out = quadriga_lib.gbsm.conf_file_read("UMa_LOS")
+        self.assertEqual(out[0], ref[0])
+        self.assertEqual(list(out[1]), list(ref[1]))
+        self.assertEqual(out[4], ["UMa_LOS"])
+
         # An unknown name: std::invalid_argument -> ValueError
         with self.assertRaises(ValueError) as ctx:
             quadriga_lib.gbsm.conf_file_read("conf_file_read_no_such_scenario")

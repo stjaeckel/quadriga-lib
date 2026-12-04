@@ -14,6 +14,7 @@
         # Wrappers (Python, Octave) and tests
         _Z17qd_conf_file_path*;                 # qd_conf_file_path(std::string const&, std::string (*)()): Python, Octave, test_conf_file_read
         _Z19qd_conf_shipped_dir*;               # qd_conf_shipped_dir(std::string const&, std::vector<std::string> const&): Python, Octave
+        _Z17qd_conf_file_list*;                 # qd_conf_file_list(std::vector<std::string> const&, ...): Python, Octave, test_conf_file_list
         _Z21qd_qrt_file_read_impl*;             # qd_qrt_file_read_impl<double>(...): Python, Octave, test_qrt_malformed
 
         # Tests only

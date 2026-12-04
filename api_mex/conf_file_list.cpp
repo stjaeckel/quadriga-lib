@@ -22,11 +22,14 @@ List the scenarios defined by the conf files in a set of directories
 - A file name found in an earlier directory is skipped, so a local folder can override the files of
   a shared one
 - With `include_shipped = true` the folder of the conf files that come with the library is searched
-  last, by the same rules, so a file in `dirs` overrides the shipped file of the same name
+  last, by the same rules, so a file in `dirs` overrides the shipped file of the same name. A short
+  name of a shipped file that equals a file name or short name found in `dirs` is skipped (the
+  user's entry wins; [[conf_file_read]] still reads the shipped file by that name)
 - With `parse_shortnames = true` every line `ShortName = name` that is not a comment adds an entry
   right after its file; other lines are not examined
-- An error is raised if a short name equals an earlier entry, if a file name equals an earlier short
-  name, if a `ShortName` value is not one name, or if a listed file cannot be opened
+- An error is raised if a short name that is not skipped equals an earlier entry, if a file name
+  equals an earlier short name, if a `ShortName` value is not one name, or if a listed file cannot
+  be opened
 - A directory that does not exist, is not a directory or cannot be listed is skipped; an empty
   string `''` is the current directory
 
@@ -78,10 +81,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     std::vector<std::string> *p_file_dirs = (nlhs > 2) ? &file_dirs : nullptr;
 
     const std::string shipped_dir = include_shipped ? qd_mex_conf_dir() : std::string();
-    if (!shipped_dir.empty())
-        dirs.push_back(shipped_dir);
-
-    CALL_QD(scenarios = quadriga_lib::conf_file_list(dirs, p_file_names, p_file_dirs, parse_shortnames, false));
+    CALL_QD(scenarios = qd_conf_file_list(dirs, p_file_names, p_file_dirs, parse_shortnames, shipped_dir));
 
     plhs[0] = qd_mex_copy2matlab(&scenarios);
     if (nlhs > 1)

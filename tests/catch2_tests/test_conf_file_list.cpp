@@ -11,7 +11,8 @@
 // Pins down: which files of a directory are listed and in which order, the short names and their
 // position, shadowing of a file name by an earlier directory, the ambiguity errors, directories that
 // do not exist, and the three outputs; the folder of the shipped conf files, searched last, where a
-// given file overrides a shipped file of the same name, and that the shipped files have no short names.
+// given file overrides a shipped file of the same name, the short names of the shipped files, and that a shipped
+// short name that a given directory defines is skipped (qd_conf_file_list, which the wrappers call).
 // Left to other suites: the content of the files (test_conf_file_read).
 //
 // Oracles: the expected lists are written by hand next to the directory content of each case. The
@@ -27,7 +28,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "quadriga_gbsm.hpp"
+#include "qd_helpers_gbsm.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -408,8 +411,15 @@ TEST_CASE("conf_file_list - the shipped conf files are listed after the given di
     CHECK(list_own({dirs[0]}, &ref_files, &ref_dirs) == shipped);
     CHECK(ref_files == files);
 
-    // The shipped files have no short names
-    CHECK(quadriga_lib::conf_file_list({}, nullptr, nullptr, false) == shipped);
+    // Each shipped file is followed by its short name, the file name without the prefix
+    const strvec bare = quadriga_lib::conf_file_list({}, nullptr, nullptr, false);
+    REQUIRE(shipped.size() == 2 * bare.size());
+    for (size_t i = 0; i < bare.size(); ++i)
+    {
+        CHECK(shipped[2 * i] == bare[i]);
+        CHECK(shipped[2 * i + 1] == bare[i].substr(16));
+        CHECK(files[2 * i + 1] == files[2 * i]);
+    }
 
     // Given directory first; the shipped folder given in 'dirs' adds nothing
     strvec ref = {"X", "Xs"};
@@ -418,13 +428,76 @@ TEST_CASE("conf_file_list - the shipped conf files are listed after the given di
     CHECK(quadriga_lib::conf_file_list({dirs[0]}, nullptr, &ref_dirs) == shipped);
     CHECK(ref_dirs == dirs);
 
-    // A file of a given directory with the name of a shipped file wins; the first shipped name sorts before "X"
+    // A file of a given directory with the name of a shipped file wins, the shipped file and its short name are
+    // skipped; the first shipped name sorts before "X"
     a.add(shipped[0] + ".conf");
     ref = {shipped[0], "X", "Xs"};
-    ref.insert(ref.end(), shipped.begin() + 1, shipped.end());
+    ref.insert(ref.end(), shipped.begin() + 2, shipped.end());
     strvec scen;
     scen = quadriga_lib::conf_file_list({a.name}, nullptr, &ref_dirs);
     REQUIRE(scen == ref);
     CHECK(ref_dirs[0] == a.name);
     CHECK(ref_dirs[3] == dirs[0]);
+}
+
+TEST_CASE("conf_file_list - a shipped short name that a given directory defines is skipped")
+{
+    // A user file UMa_NLOS.conf and a user short name UMi_LOS: no error, the user's entries are listed, the shipped
+    // short names UMa_NLOS and UMi_LOS are skipped, all other shipped entries stay
+    tmp_dir a("test_conf_file_list_user_short");
+    a.add("UMa_NLOS.conf", "% own file\n");
+    a.add("Y.conf", "ShortName = UMi_LOS\n");
+
+    strvec shipped, sh_files, sh_dirs;
+    shipped = quadriga_lib::conf_file_list({}, &sh_files, &sh_dirs);
+    REQUIRE(!sh_dirs.empty());
+    strvec ref = {"UMa_NLOS", "Y", "UMi_LOS"};
+    for (const auto &s : shipped)
+        if (s != "UMa_NLOS" && s != "UMi_LOS")
+            ref.push_back(s);
+
+    strvec scen, files, dirs;
+    REQUIRE_NOTHROW(scen = quadriga_lib::conf_file_list({a.name}, &files, &dirs));
+    print_list("user short names", scen, files, dirs);
+    CHECK(scen == ref);
+    REQUIRE(scen.size() == ref.size());
+    CHECK(std::count(scen.begin(), scen.end(), std::string("UMa_LOS")) == 1);
+    CHECK(files[0] == "UMa_NLOS.conf");
+    CHECK(dirs[0] == a.name);
+    CHECK(files[2] == "Y.conf");
+    CHECK(dirs[2] == a.name);
+    CHECK(dirs.back() == sh_dirs[0]);
+}
+
+TEST_CASE("conf_file_list - only short names of the shipped folder that equal a given entry are skipped")
+{
+    // qd_conf_file_list with a stand-in for the shipped folder: its short names As (a short name in u) and Bs (a
+    // file in u) are skipped, Bt and Ct are listed
+    tmp_dir u("test_conf_file_list_rule_u"), s("test_conf_file_list_rule_s");
+    u.add("A.conf", "ShortName = As\n");
+    u.add("Bs.conf");
+    s.add("B.conf", "ShortName = As\nShortName = Bs\nShortName = Bt\n");
+    s.add("C.conf", "ShortName = Ct\n");
+
+    strvec scen, files, dirs;
+    REQUIRE_NOTHROW(scen = qd_conf_file_list({u.name}, &files, &dirs, true, s.name));
+    print_list("shipped stand-in", scen, files, dirs);
+    CHECK(scen == strvec{"A", "As", "Bs", "B", "Bt", "C", "Ct"});
+    CHECK(files == strvec{"A.conf", "A.conf", "Bs.conf", "B.conf", "B.conf", "C.conf", "C.conf"});
+    CHECK(dirs == strvec{u.name, u.name, u.name, s.name, s.name, s.name, s.name});
+    CHECK(qd_conf_file_list({u.name}, nullptr, nullptr, false, s.name) == strvec{"A", "Bs", "B", "C"});
+
+    // No shipped folder: only the given directories; the folder given in 'dirs' follows the rules of a given one
+    CHECK(qd_conf_file_list({u.name}, nullptr, nullptr, true, "") == strvec{"A", "As", "Bs"});
+    CHECK_THROWS_AS(list_own({u.name, s.name}), std::runtime_error);
+
+    // The other duplicates still throw: a shipped short name that equals an earlier shipped short name or file name,
+    // a shipped file name that equals a short name of a given directory
+    s.add("D.conf", "ShortName = Ct\n");
+    CHECK_THROWS_AS(qd_conf_file_list({u.name}, nullptr, nullptr, true, s.name), std::runtime_error);
+    s.add("D.conf", "ShortName = B\n");
+    CHECK_THROWS_AS(qd_conf_file_list({u.name}, nullptr, nullptr, true, s.name), std::runtime_error);
+    std::filesystem::remove(s.name + "/D.conf");
+    u.add("E.conf", "ShortName = C\n");
+    CHECK_THROWS_AS(qd_conf_file_list({u.name}, nullptr, nullptr, true, s.name), std::runtime_error);
 }

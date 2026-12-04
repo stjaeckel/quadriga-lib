@@ -151,6 +151,9 @@ i_sh = find( strcmp( s_sh, '3GPP_38.901_v19_UMa_LOS' ) );
 [ sp_p, pl_p ] = quadriga_lib.conf_file_read( fullfile( d_sh{i_sh}, f_sh{i_sh} ) );
 assertEqual( sp_n, sp_p );
 assertEqual( pl_n, pl_p );
+[ sp_s, pl_s ] = quadriga_lib.conf_file_read( 'UMa_LOS' );                    % short name of the shipped file
+assertEqual( sp_s, sp_p );
+assertEqual( pl_s, pl_p );
 fn_no = 'test_conf_file_read_mex_no_such';
 assert_throws( @() quadriga_lib.conf_file_read( fn_no ), ['''', fn_no, ''''] );           % thrown by C++
 
