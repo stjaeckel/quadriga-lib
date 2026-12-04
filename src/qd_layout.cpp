@@ -252,8 +252,8 @@ std::string quadriga_lib::layout_nodes::is_valid() const
             std::count(extra_names.begin(), extra_names.end(), extra_names[e]) > 1)
             return "Member 'extra_names' must not repeat a name or a column of the format, and must not contain a line break ('" + extra_names[e] + "').";
     for (const auto &kv : scenpar_override)
-        if (kv.first.empty() || kv.first.find_first_of("\r\n") != std::string::npos)
-            return "Member 'scenpar_override' must not have an empty key or a key with a line break.";
+        if (const std::string p = qd_layout::qd_scenpar_override_problem(kv.first); !p.empty())
+            return "Member 'scenpar_override': " + p + ".";
 
     // Rows of the nodes
     if (nn == 0 && nr != 0)

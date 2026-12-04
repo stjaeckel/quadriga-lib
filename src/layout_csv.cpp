@@ -388,7 +388,11 @@ side_data qd_read_side(const std::string &fn, bool is_tx, std::vector<std::strin
         if ((side == col_side::tx && !is_tx) || (side == col_side::rx && is_tx))
             throw std::runtime_error(fn + ": the column '" + T.header[c] + "' is only used in the " + (is_tx ? "Rx" : "Tx") + " file.");
         if (id == c_scenpar)
+        {
+            if (const std::string p = qd_scenpar_override_problem(T.header[c].substr(8)); !p.empty())
+                throw std::runtime_error(fn + ": the column '" + T.header[c] + "' cannot be used, " + p + ".");
             scenpar_col.emplace_back(T.header[c].substr(8), c);
+        }
         else
             ci[id] = (int)c;
     }

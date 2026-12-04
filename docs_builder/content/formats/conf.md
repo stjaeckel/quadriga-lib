@@ -227,4 +227,4 @@ In a [layout CSV](formats.html#layout_csv) Tx file, the column `scenpar.<key>` (
 
 - Angles are elevations, not the zenith angles of the TR: `ES_D` and `ES_A` are the ZSD and ZSA with the same values, and the EoD offset is the negative of the ZOD offset.
 - Frequencies in a conf file are in GHz, the carrier frequencies of the API functions in Hz.
-- A misspelled key is no error: a scenario key is ignored, a `PL_` key is a coefficient that no model reads. A misspelled `scenpar.<key>` column is reported only when the channels are computed.
+- A misspelled key is no error: a scenario key is ignored, a `PL_` key is a coefficient that no model reads. A `scenpar.<key>` column with a misspelled key, or with `IO_state_lambda` or `O2I_d2D_in_max`, which the layout functions do not read, is an error of `layout_csv_read` and `layout.is_valid`.

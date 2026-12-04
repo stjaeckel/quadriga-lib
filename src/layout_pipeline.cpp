@@ -1088,7 +1088,8 @@ class qd_pipe
                     if (!std::isnan(kv.second[i_node]))
                         G.sp[kv.first] = kv.second[i_node];
                 if (!L.tx.scenpar_override.empty())
-                    quadriga_lib::scenpar_validate(G.sp);
+                    qd_named("Site '" + L.tx.name[i_node] + "': ", [&]
+                             { quadriga_lib::scenpar_validate(G.sp); });
             }
     }
 

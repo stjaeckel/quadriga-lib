@@ -500,6 +500,8 @@ TEST_CASE("layout_csv_read - seeds, pairing, wrap and scenario parameters")
     read_text(dir, "name,x,y,z,scenpar.\nA,0,0,0,1\n", "", {}, &ex); // 'scenpar.' without a key is an unknown column
     CHECK(ex == std::vector<std::string>{"scenpar."});
     CHECK(has(err("name,x,y,z,scenpar.DS_VS\nA,0,0,0,x\n", ""), "line 2, column 'scenpar.DS_VS' is not numeric"));
+    CHECK(has(err("name,x,y,z,scenpar.DS_VSS\nA,0,0,0,1\n", ""), "the column 'scenpar.DS_VSS' cannot be used, 'DS_VSS' is not a scenario parameter"));
+    CHECK(has(err("name,x,y,z,scenpar.IO_state_lambda\nA,0,0,0,1\n", ""), "do not read the scenario parameter 'IO_state_lambda'"));
 }
 
 TEST_CASE("layout_csv_read - the cell column")
@@ -1115,8 +1117,9 @@ TEST_CASE("is_valid - input validation")
     CHECK(has(msg([](LL &L) { L.links.seed = -2; }), "'seed' must be >= -1"));
     CHECK(msg([](LL &L) { L.seed = -1; L.tx.seed = {1LL << 62, 1LL << 62, -1}; }) == "");
     CHECK(has(msg([](LL &L) { L.rx.scenario = {"", "", "a\nb", ""}; }), "path separator or a line break"));
-    CHECK(has(msg([](LL &L) { L.tx.scenpar_override[""] = arma::vec{1, 1, 1}; }), "'scenpar_override' must not have an empty key"));
+    CHECK(has(msg([](LL &L) { L.tx.scenpar_override[""] = arma::vec{1, 1, 1}; }), "'scenpar_override': '' is not a scenario parameter"));
     CHECK(has(msg([](LL &L) { L.tx.scenpar_override["a\nb"] = arma::vec{1, 1, 1}; }), "'scenpar_override'"));
+    CHECK(has(msg([](LL &L) { L.tx.scenpar_override["O2I_d2D_in_max"] = arma::vec{1, 1, 1}; }), "do not read the scenario parameter"));
     CHECK(has(msg([](LL &L) { L.tx.extra_names = {"x"}; L.tx.extra = {{"1", "2", "3"}}; }), "'extra_names'"));
     CHECK(has(msg([](LL &L) { L.tx.extra_names = {"a", "a"}; L.tx.extra = {{"1", "2", "3"}, {"1", "2", "3"}}; }), "'extra_names'"));
     CHECK(has(msg([](LL &L) { L.tx.extra_names = {"scenpar.DS_VS"}; L.tx.extra = {{"1", "2", "3"}}; }), "'extra_names'"));

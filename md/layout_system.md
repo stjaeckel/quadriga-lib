@@ -331,7 +331,7 @@ All columns are defined in one central table in `src/qd_layout.cpp`, with name, 
 | `floor` | Held | integer | | -1 or empty = derive from `z` |
 | `d2d_in` | Held | number | m | NaN or empty = draw |
 | `d_clutter`, `r_clutter`, `h_clutter` | Fixed, Tx side | number | m, 1, m | `clutter`, inputs of `los_probability`; empty = default of the model; equal for all sectors of a site |
-| `scenpar.<key>` | Fixed, Tx side | number | as the key | `scenpar_override`: one scenario parameter for the links of that site, e.g. `scenpar.DS_VS`; equal for all sectors of a site; an unknown key throws at `init_link_states` |
+| `scenpar.<key>` | Fixed, Tx side | number | as the key | `scenpar_override`: one scenario parameter for the links of that site, e.g. `scenpar.DS_VS`; equal for all sectors of a site; an unknown key, or `IO_state_lambda` and `O2I_d2D_in_max` (not read by the layout), throws in `layout_csv_read` and `layout.is_valid`; a value out of range names the site |
 | `wrap` | Fixed, Tx side | matrix | m | `"ax,ay;bx,by"` or `"ax,ay"`, one vector per cell row; all non-empty cells equal |
 | `seed` | Fixed, Tx side | integer | | Seed of the site; empty = derived from the layout seed and the site name |
 | `layout_seed` | Fixed, Tx side | integer | | `layout.seed`; all non-empty cells equal; the writer puts it on the first Tx row |

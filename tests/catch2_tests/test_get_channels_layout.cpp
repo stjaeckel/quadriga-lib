@@ -221,6 +221,14 @@ TEST_CASE("get_channels_layout - stale links throw after each hashed member chan
     L.pairing = arma::umat(2, 1, arma::fill::zeros);
     quadriga_lib::set_antenna(L, "omni", {}, true);
     CHECK(quadriga_lib::get_channels_layout(L).size() == 2);
+
+    // An override outside the range of its key names the site
+    L = L0;
+    L.tx.scenpar_override["DS_lambda"] = {-4.0, -4.0, -4.0};
+    L.links.reset();
+    const std::string msg = qd_layout_throws([&] { quadriga_lib::get_channels_layout(L); });
+    CHECK(msg.find("Site '") == 0);
+    CHECK(msg.find("': Value of 'DS_lambda' must be finite and >= 0") != std::string::npos);
 }
 
 TEST_CASE("get_channels_layout - drift requests scatterers")

@@ -496,6 +496,25 @@ static inline std::string format_value(double v, int digits = 0)
 
 // ---- Scenario families and the O2I draws ----
 
+// Empty if 'key' of a scenpar override is a scenario parameter that the layout functions read, else the reason why not.
+// They draw the indoor state at a fixed decorrelation distance and take the largest indoor distance from the family
+// table below, so overrides of 'IO_state_lambda' and 'O2I_d2D_in_max' would have no effect.
+inline std::string qd_scenpar_override_problem(const std::string &key)
+{
+    static const std::vector<std::string> keys = []
+    {
+        std::unordered_map<std::string, double> sp;
+        std::vector<std::string> k;
+        quadriga_lib::scenpar_validate(sp, nullptr, &k, false);
+        return k;
+    }();
+    if (key == "IO_state_lambda" || key == "O2I_d2D_in_max")
+        return "the layout functions do not read the scenario parameter '" + key + "'";
+    if (std::find(keys.begin(), keys.end(), key) == keys.end())
+        return "'" + key + "' is not a scenario parameter";
+    return "";
+}
+
 // One scenario family of TR 38.901: its conf names (file stems without the prefix "3GPP_38.901_v19_"; "" = none), the
 // model of los_probability, the building O2I models of o2i_loss with their weights, the maximum indoor 2D distance and
 // the share of building UTs when the indoor state is drawn. A family without O2I has no O2I confs, models or share
