@@ -30,7 +30,8 @@ Channel coefficients of one link at one frequency over one segment
 
 - Computes the MIMO coefficients of one link with its antennas over the `n_snap` snapshots of one segment at
   `rays.center_freq(i_freq)`: per snapshot, the paths of [[ssf_paths]] at the snapshot positions with the link
-  gain and K-factor ratio of the snapshot, for the kept rays (power > 0 at `i_freq`, plus LOS and GR)
+  gain and K-factor ratio of the snapshot, for the kept rays (power > 0 at `i_freq`, plus LOS and GR); then
+  `ray_loss_dB` attenuates single rays without changing the kept rays, the taps or their delay weights
 - `"phase"`: [[get_channels_planar]] with the arrays at the positions of `rays` and the orientations of the snapshot;
   delays, path lengths and angles stay those of the ray-data positions. `"drift"`: [[get_channels_spherical]] with the
   arrays at the positions and orientations of the snapshot
@@ -45,8 +46,8 @@ Channel coefficients of one link at one frequency over one segment
   path data are those of `ssf_paths` at the snapshot for these rays
 - `n_snap` is the largest column count of the positions and orientations (1 if all are omitted); each has 1 or `n_snap`
   columns, `link_gain_dB` and `kf_ratio` 1 or `n_snap` entries (per snapshot at `i_freq`, while `ssf_paths` takes one
-  per frequency); one column or entry applies to all snapshots. A static link with a gain per snapshot repeats its
-  position
+  per frequency), `ray_loss_dB` 1 or `n_snap` columns; one column or entry applies to all snapshots. A static link
+  with a gain per snapshot repeats its position
 - Powers are not renormalized, and `initial_position` of the result stays 0. Validity limits: see `ssf_paths`
 - Throws `std::invalid_argument` for an invalid `tx_array` or `rx_array`,
   invalid `rays` (the `is_valid()` message), `"drift"` without scatterers or with a GR ray at moved ends without
@@ -67,6 +68,7 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
     const double_mat &tx_orientation = {},
     const double_mat &rx_orientation = {},
     const double_list &kf_ratio = {},
+    const double_mat &ray_loss_dB = {},
     bool oxygen = false,
     bool use_absolute_delays = false);
 ```
@@ -84,6 +86,10 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
 - **`tx_orientation`**, **`rx_orientation`** *(optional)* — Euler angles (bank, tilt, heading) in [rad]; omitted: 0;
   `[3, n_snap]`, `[3, 1]` or `[1, 3]`
 - **`kf_ratio`** *(optional)* — KF(snapshot) / KF(drop) at `i_freq`, >= 0; omitted: 1; `[n_snap]` or `[1]`
+- **`ray_loss_dB`** *(optional)* — Extra loss per ray at `i_freq` in [dB], applied after the K-factor rescale, e.g. of
+  [[screen_loss]]; positive values attenuate (a loss, unlike `link_gain_dB`), a negative value is a gain, Inf gives
+  zero power, NaN and -Inf throw; one row per ray of `rays`, also for rays that are not kept (no effect); omitted: 0;
+  `[n_ray, n_snap]` or `[n_ray, 1]`
 - **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
 - **`use_absolute_delays`** *(optional)* — Include the LOS delay in all delays (`"phase"`: of the ray-data positions)
 
@@ -129,6 +135,7 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
                                                                      const double_mat &tx_orientation_in,
                                                                      const double_mat &rx_orientation_in,
                                                                      const double_list &kf_ratio_in,
+                                                                     const double_mat &ray_loss_dB_in,
                                                                      bool oxygen,
                                                                      bool use_absolute_delays)
 {
@@ -138,6 +145,7 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
     const arma::mat rx_orientation = rx_orientation_in.view<double>();
     const arma::vec &link_gain_dB = link_gain_dB_in.vec();
     const arma::vec &kf_ratio = kf_ratio_in.vec();
+    const arma::mat ray_loss_dB = ray_loss_dB_in.view<double>();
     // Validation; the ground-reflection checks of ssf_paths for "drift" follow in the snapshot loop
     qd_arrayant_check_tx_rx(tx_array, rx_array);
     const std::string err = rays.is_valid();
@@ -171,10 +179,15 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
         }
     if (!kf_ratio.empty() && (!kf_ratio.is_finite() || arma::any(kf_ratio < 0.0)))
         throw std::invalid_argument("Input 'kf_ratio' must be finite and >= 0.");
-    const std::pair<std::string, arma::uword> cnt[6] = {
+    if (!ray_loss_dB.empty() && ray_loss_dB.n_rows != rays.n_ray())
+        throw std::invalid_argument("Input 'ray_loss_dB' must have " + std::to_string(rays.n_ray()) + " rows.");
+    if (ray_loss_dB.has_nan() || arma::any(arma::vectorise(ray_loss_dB) == -arma::datum::inf))
+        throw std::invalid_argument("Input 'ray_loss_dB' must not be NaN or -Inf.");
+    const std::pair<std::string, arma::uword> cnt[7] = {
         {"tx_pos", pc[0].empty() ? 1 : pc[0].n_cols}, {"rx_pos", pc[1].empty() ? 1 : pc[1].n_cols},
         {"tx_orientation", pc[2].empty() ? 1 : pc[2].n_cols}, {"rx_orientation", pc[3].empty() ? 1 : pc[3].n_cols},
-        {"link_gain_dB", link_gain_dB.n_elem}, {"kf_ratio", !kf_ratio.empty() ? kf_ratio.n_elem : 1}};
+        {"link_gain_dB", link_gain_dB.n_elem}, {"kf_ratio", !kf_ratio.empty() ? kf_ratio.n_elem : 1},
+        {"ray_loss_dB", !ray_loss_dB.empty() ? ray_loss_dB.n_cols : 1}};
     for (const auto &c : cnt)
         if (c.second != 1 && c.second != n_snap)
             throw std::invalid_argument("Number of snapshots in '" + c.first + "' must be 1 or " +
@@ -196,6 +209,10 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
             kv.push_back(i);
     const arma::uvec kept(kv), fi = {i_freq};
     const arma::uword n_kept = kept.n_elem;
+    // Power factors of ray_loss_dB for the kept rays, [n_kept, 1 or n_snap]; applied after the K rescale
+    arma::mat loss_lin;
+    if (!ray_loss_dB.empty())
+        loss_lin = arma::exp10(-0.1 * ray_loss_dB.rows(kept));
     gbsm_rays rr;
     rr.method = rays.method, rr.tx_pos = rays.tx_pos, rr.rx_pos = rays.rx_pos, rr.center_freq = {fc};
     rr.delay = rays.delay.elem(kept), rr.power = rays.power.submat(kept, fi);
@@ -368,6 +385,8 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
             const arma::vec &g = g_ph[g_run[t]];
             cc = u_c[o], dl = u_dl[o];
             M = arma::mat(rr.polmat.slice_memptr(0), 8, n_kept), pg = g, pl = L_ph;
+            if (!loss_lin.empty() && n_kept > 0)
+                pg %= loss_lin.col(loss_lin.n_cols == 1 ? 0 : t);
             double dT[3], dR[3];
             for (int j = 0; j < 3; ++j)
                 dT[j] = c.tx_pos(j, t) - rays.tx_pos(j), dR[j] = c.rx_pos(j, t) - rays.rx_pos(j);
@@ -375,7 +394,7 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
             {
                 const double ph = k0 * (r_rx(0, r) * dR[0] + r_rx(1, r) * dR[1] + r_rx(2, r) * dR[2] +
                                         r_tx(0, r) * dT[0] + r_tx(1, r) * dT[1] + r_tx(2, r) * dT[2]);
-                const double s = std::sqrt(g(r)), cp = std::cos(ph), sp = std::sin(ph);
+                const double s = std::sqrt(pg(r)), cp = std::cos(ph), sp = std::sin(ph);
                 std::complex<double> *a = cc.slice_memptr(r);
                 double *m = M.colptr(r);
                 const std::complex<double> rot(s * cp, s * sp);
@@ -396,6 +415,8 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
             ssf_paths(rr, lg_t, pg, pl, pM, "drift", T, R, !kf_ratio.empty() ? kf_t : arma::vec(), &aod, &eod, &aoa, &eoa,
                       &fbs, &lbs, nullptr, nullptr, oxygen);
             M = arma::mat(pM.slice_memptr(0), 8, n_kept);
+            if (!loss_lin.empty() && n_kept > 0)
+                pg.col(0) %= loss_lin.col(loss_lin.n_cols == 1 ? 0 : t);
             const arma::vec g = (n_kept > 0) ? arma::vec(pg.col(0)) : arma::vec();
             const arma::vec To = c.tx_orientation.col(t), Ro = c.rx_orientation.col(t);
             get_channels_spherical<double>(tx_array, rx_array, T, To, R, Ro, fbs, lbs, g, pl, M, cc, dl, fc,

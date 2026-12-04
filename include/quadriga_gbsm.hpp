@@ -342,8 +342,26 @@ namespace quadriga_lib
         const double_mat &tx_orientation = {},         // Optional: Tx Euler angles (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]; empty = 0
         const double_mat &rx_orientation = {},         // Optional: Rx Euler angles (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]; empty = 0
         const double_list &kf_ratio = {},              // Optional: K(snapshot) / K(drop) at rays.center_freq(i_freq), [n_snap] or [1]; empty = 1
+        const double_mat &ray_loss_dB = {},            // Optional: Extra loss per ray at rays.center_freq(i_freq) in [dB], Inf allowed, [n_ray, n_snap] or [n_ray, 1]; empty = 0
         bool oxygen = false,                           // TR 7.6.1 oxygen absorption from each path's own length
         bool use_absolute_delays = false);             // Include the LOS delay in all delays, as get_channels_*
+
+    // ---- Blockage ----
+
+    // Loss of rays by rectangular screens near the receiver (TR 38.901 clause 7.6.4.2, blockage model B)
+    // - Each screen faces the ray, top and bottom edges horizontal; LOS uses both ends (Tx as source), NLOS and GR the
+    //   receiver only (plane wave, TR) or both ends with their last-bounce scatterer as source ('lbs_pos')
+    // - Losses of several screens add in dB; returns the loss in [dB], >= 0, [n_ray, n_freq]
+    arma::mat screen_loss(
+        const double_list &center_freq,       // Carrier frequencies in [Hz], [n_freq]
+        const double_mat &tx_pos,             // Tx position in [m], [3, 1] or [1, 3]; used by LOS rays
+        const double_mat &rx_pos,             // Rx position in [m], [3, 1] or [1, 3]
+        const arma::vec &aoa,                 // Azimuth of arrival in [rad], GCS, [n_ray]
+        const arma::vec &eoa,                 // Elevation of arrival in [rad], GCS, [n_ray]
+        const double_mat &screen_pos,         // Screen centres in [m], [3, n_screen]
+        const double_mat &screen_size,        // Width and height in [m], [2, n_screen]
+        const arma::u32_vec &path_type = {},  // Optional: Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_ray]; empty = all NLOS
+        const arma::mat &lbs_pos = {});       // Optional: Last-bounce scatterer positions in [m], [3, n_ray]; empty = TR plane-wave form for NLOS and GR
 }
 
 #endif

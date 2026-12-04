@@ -185,6 +185,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 | [o2i_loss](#o2i_loss) | Geometry-based stochastic model | O2I building or car penetration loss of a set of UTs, TR 38.901 clause 7.4.3 |
 | [path_loss](#path_loss) | Geometry-based stochastic model | Path loss and shadow-fading standard deviation of a set of links |
 | [scenpar_validate](#scenpar_validate) | Geometry-based stochastic model | Validate scenario parameters and complete them with default values |
+| [screen_loss](#screen_loss) | Geometry-based stochastic model | Loss of rays by rectangular screens near the receiver (TR 38.901 clause 7.6.4.2, blockage model B) |
 | [ssf_clusters](#ssf_clusters) | Geometry-based stochastic model | Cluster delays, powers and angles of a set of links (TR 38.901 clause 7.5 steps 5 to 7) |
 | [ssf_paths](#ssf_paths) | Geometry-based stochastic model | Antenna-free paths of one link at one position |
 | [ssf_rays](#ssf_rays) | Geometry-based stochastic model | Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clauses 7.6.2.2 and 7.6.16) |
@@ -4693,7 +4694,8 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#gbsm_single_link_channel) · [Python](
 
 - Computes the MIMO coefficients of one link with its antennas over the `n_snap` snapshots of one segment at
   `rays.center_freq(i_freq)`: per snapshot, the paths of [ssf_paths](#ssf_paths) at the snapshot positions with the link
-  gain and K-factor ratio of the snapshot, for the kept rays (power > 0 at `i_freq`, plus LOS and GR)
+  gain and K-factor ratio of the snapshot, for the kept rays (power > 0 at `i_freq`, plus LOS and GR); then
+  `ray_loss_dB` attenuates single rays without changing the kept rays, the taps or their delay weights
 - `"phase"`: [get_channels_planar](#get_channels_planar) with the arrays at the positions of `rays` and the orientations of the snapshot;
   delays, path lengths and angles stay those of the ray-data positions. `"drift"`: [get_channels_spherical](#get_channels_spherical) with the
   arrays at the positions and orientations of the snapshot
@@ -4708,8 +4710,8 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#gbsm_single_link_channel) · [Python](
   path data are those of `ssf_paths` at the snapshot for these rays
 - `n_snap` is the largest column count of the positions and orientations (1 if all are omitted); each has 1 or `n_snap`
   columns, `link_gain_dB` and `kf_ratio` 1 or `n_snap` entries (per snapshot at `i_freq`, while `ssf_paths` takes one
-  per frequency); one column or entry applies to all snapshots. A static link with a gain per snapshot repeats its
-  position
+  per frequency), `ray_loss_dB` 1 or `n_snap` columns; one column or entry applies to all snapshots. A static link
+  with a gain per snapshot repeats its position
 - Powers are not renormalized, and `initial_position` of the result stays 0. Validity limits: see `ssf_paths`
 - Throws `std::invalid_argument` for an invalid `tx_array` or `rx_array`,
   invalid `rays` (the `is_valid()` message), `"drift"` without scatterers or with a GR ray at moved ends without
@@ -4730,6 +4732,7 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
     const double_mat &tx_orientation = {},
     const double_mat &rx_orientation = {},
     const double_list &kf_ratio = {},
+    const double_mat &ray_loss_dB = {},
     bool oxygen = false,
     bool use_absolute_delays = false);
 ```
@@ -4747,6 +4750,10 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
 - **`tx_orientation`**, **`rx_orientation`** *(optional)* — Euler angles (bank, tilt, heading) in [rad]; omitted: 0;
   `[3, n_snap]`, `[3, 1]` or `[1, 3]`
 - **`kf_ratio`** *(optional)* — KF(snapshot) / KF(drop) at `i_freq`, >= 0; omitted: 1; `[n_snap]` or `[1]`
+- **`ray_loss_dB`** *(optional)* — Extra loss per ray at `i_freq` in [dB], applied after the K-factor rescale, e.g. of
+  [screen_loss](#screen_loss); positive values attenuate (a loss, unlike `link_gain_dB`), a negative value is a gain, Inf gives
+  zero power, NaN and -Inf throw; one row per ray of `rays`, also for rays that are not kept (no effect); omitted: 0;
+  `[n_ray, n_snap]` or `[n_ray, 1]`
 - **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
 - **`use_absolute_delays`** *(optional)* — Include the LOS delay in all delays (`"phase"`: of the ray-data positions)
 
@@ -5094,6 +5101,66 @@ bool quadriga_lib::scenpar_validate(
 ### See also:
 - [conf_file_read](#conf_file_read) (read the parameters from a conf file)
 - [conf_file_write](#conf_file_write) (applies the same checks before writing)
+
+---
+<a id="screen_loss"></a>
+## screen_loss
+Loss of rays by rectangular screens near the receiver (TR 38.901 clause 7.6.4.2, blockage model B)
+
+Also in: [MATLAB](quadriga_lib_api_mex.md#screen_loss) · [Python](quadriga_lib_api_python.md#screen_loss)
+
+- Computes the knife-edge loss of TR 38.901 eqs. (7.6-29) and (7.6-30) for each ray, screen and frequency, and sums
+  the losses of all screens in dB. Screens model humans, vehicles and other blockers (Table 7.6.4.2-5); their
+  positions, sizes and motion are inputs of the caller
+- Each screen is turned about its centre to face the ray, with horizontal top and bottom edges. The edge distances
+  are those of the screen centre in ray coordinates: along the direction from the Rx towards the source of the ray
+  (`aoa`, `eoa`), horizontal across it (along `(-sin(aoa), cos(aoa), 0)`, also for a vertical ray), and
+  perpendicular to both
+- LOS rays (`path_type` 0) use the path difference over both ends, with the Tx as the source on the ray. NLOS and GR
+  rays use, as in the TR, the distance to the receiver only (a plane wave: screens beyond the last scatterer also
+  attenuate), or with `lbs_pos` the path difference over both ends with their last-bounce scatterer as the source
+  (GR: the specular point). GR rays are not covered by the TR. A screen behind the receiver, and in the two-end
+  forms one beyond the source, gives no loss
+- Use with [gbsm_single_link_channel](#gbsm_single_link_channel): per snapshot, `center_freq` = `rays.center_freq(i_freq)`, the snapshot
+  positions as `tx_pos`, `rx_pos`, and as angles `rays.aoa`, `rays.eoa` (`"phase"`) or the angles of [ssf_paths](#ssf_paths) at
+  the snapshot (`"drift"`; its rows are the kept rays, placed with `ray_ind`); `lbs_pos` from `rays.lbs_pos` after
+  [ssf_scatterers](#ssf_scatterers) or from `ssf_paths` (`"drift"` only; empty: plane wave), in the order of the angles; the column
+  is one snapshot of `ray_loss_dB`. Screens near the transmitter: exchange the ends (departure angles, positions,
+  `fbs_pos` for `lbs_pos`)
+- Throws `std::invalid_argument` for invalid input
+
+### Declaration:
+```cpp
+arma::mat quadriga_lib::screen_loss(
+    const double_list &center_freq,
+    const double_mat &tx_pos,
+    const double_mat &rx_pos,
+    const arma::vec &aoa,
+    const arma::vec &eoa,
+    const double_mat &screen_pos,
+    const double_mat &screen_size,
+    const arma::u32_vec &path_type = {},
+    const arma::mat &lbs_pos = {});
+```
+
+### Inputs:
+- **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
+- **`tx_pos`** — Tx position in [m], used by LOS rays; `[3, 1]` or `[1, 3]`
+- **`rx_pos`** — Rx position in [m]; `[3, 1]` or `[1, 3]`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in [rad], GCS; `[n_ray]`
+- **`screen_pos`** — Screen centres in [m]; `[3, n_screen]`, `n_screen = 0` allowed; one screen also `[1, 3]`
+- **`screen_size`** — Width and height of each screen in [m], finite and > 0; `[2, n_screen]`; one screen also `[1, 2]`
+- **`path_type`** *(optional)* — Path type, 0 = LOS, 1 = GR, 2 = NLOS; omitted: all NLOS; `[n_ray]`
+- **`lbs_pos`** *(optional)* — Last-bounce scatterer positions in [m], one column per ray as the path data of
+  [ssf_paths](#ssf_paths) and [channel](#channel); columns of LOS rays are not used; omitted: the plane-wave form of the TR;
+  `[3, n_ray]`
+
+### Returns:
+- Loss `loss_dB` in [dB], >= 0; `[n_ray, n_freq]`
+
+### See also:
+- [gbsm_single_link_channel](#gbsm_single_link_channel) (applies the loss per ray and snapshot)
+- [ssf_paths](#ssf_paths) (arrival angles at moved positions)
 
 ---
 <a id="ssf_clusters"></a>

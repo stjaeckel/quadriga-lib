@@ -9,7 +9,8 @@
 // power > 0 at i_freq plus LOS and GR, passed to get_channels_planar (arrays at the ray-data positions) or
 // get_channels_spherical (arrays at the snapshot positions); the tap sums with per-element delays weighted by the ray
 // powers; b_med (lower weighted median) and b_eff = (sum P / sum (P / b²))^(1/2) from the scatterers; the limits
-// sqrt(lambda·b_eff / 8) and 0.2·b_med and the displacement ratios. Fixture: make_rays of qd_test_rays.hpp (Tx (3,
+// sqrt(lambda·b_eff / 8) and 0.2·b_med and the displacement ratios; ray_loss_dB as a factor on the path gains of
+// ssf_paths (after its K rescale). Fixture: make_rays of qd_test_rays.hpp (Tx (3,
 // -4, 25), Rx (120, 45, 1.5)). Supporting tasks: ssf_paths, get_channels_planar, get_channels_spherical,
 // generate_antenna, ssf_scatterers, gbsm_rays_from_paths, qrt_paths_from_scatterers, qrt_file_*.
 // Units: [m], [s], [rad], [Hz].
@@ -65,6 +66,7 @@ namespace
         const arr_t *tx, *rx;
         const rays_t *r;
         arma::vec lg = {0.0}, kf;
+        arma::mat loss; // ray_loss_dB, [n_ray, n_snap] or [n_ray, 1]
         std::string mob = "auto", out = "rays";
         arma::uword i_freq = 0;
         arma::mat T, R, To, Ro;
@@ -72,7 +74,8 @@ namespace
 
         chan_t run() const
         {
-            return quadriga_lib::gbsm_single_link_channel(*tx, *rx, *r, lg, mob, out, i_freq, T, R, To, Ro, kf, o2, abs);
+            return quadriga_lib::gbsm_single_link_channel(*tx, *rx, *r, lg, mob, out, i_freq, T, R, To, Ro, kf, loss, o2,
+                                                          abs);
         }
         arma::uword n_snap() const
         {
@@ -123,6 +126,8 @@ namespace
             const arma::uvec sel(v);
             snap_t s;
             s.ind = ind.elem(sel), s.gain = pg.col(f), s.gain = s.gain.elem(sel), s.len = pl.elem(sel);
+            for (arma::uword j = 0; j < s.ind.n_elem && !a.loss.empty(); ++j) // ray loss after the K rescale
+                s.gain(j) *= std::pow(10.0, -0.1 * a.loss(s.ind(j), a.loss.n_cols == 1 ? 0 : t));
             s.M = M.slice(f).cols(sel);
             s.ang = arma::join_rows(arma::join_rows(aod.elem(sel), eod.elem(sel)),
                                     arma::join_rows(aoa.elem(sel), eoa.elem(sel)));
@@ -324,6 +329,20 @@ TEST_CASE("gbsm_single_link_channel - rays output equals get_channels with the p
     {
         a.lg = {-80.0, -80.0, -82.5, -79.0}, a.kf = {1.0, 1.0, 2.5, 0.0};
     }
+    SECTION("ray loss per snapshot with K ratios; Inf, a negative loss and the row of the dropped ray")
+    {
+        a.kf = {0.5, 1.0, 2.0, 2.0};
+        a.loss.zeros(r.n_ray(), 4);
+        a.loss.row(0) = arma::rowvec{20.0, 0.0, 3.5, arma::datum::inf};            // LOS
+        a.loss.row(2) = arma::rowvec{0.0, 12.0, -2.0, 7.0};                        // NLOS
+        for (arma::uword i = 0; i < r.n_ray(); ++i)
+            if (r.path_type(i) == 2 && r.power(i, 0) == 0.0)
+                a.loss.row(i).fill(arma::datum::inf);                              // dropped: ignored
+    }
+    SECTION("ray loss as [n_ray, 1]")
+    {
+        a.loss.zeros(r.n_ray(), 1), a.loss(1) = 6.0, a.loss(3) = 30.0;
+    }
     for (const char *mob : {"phase", "drift"})
     {
         INFO("mobility " << mob);
@@ -334,6 +353,42 @@ TEST_CASE("gbsm_single_link_channel - rays output equals get_channels with the p
         a.out = "taps";
         check_taps(a.run(), a, e);
     }
+}
+
+TEST_CASE("gbsm_single_link_channel - ray_loss_dB scales single rays after the K rescale")
+{
+    const rays_t r = make_rays(53, true, true, 6, 1, "38.901", true);
+    const arr_t tx = panel(3.5e9), rx = panel(3.5e9);
+    for (const char *mob : {"phase", "drift"})
+        for (double kf : {0.5, 2.0})
+        {
+            INFO("mobility " << mob << ", K ratio " << kf);
+            args_t a{&tx, &rx, &r};
+            a.mob = mob, a.kf = {kf}, a.R = arma::mat{{120.0, 45.0, 1.5}, {120.4, 45.1, 1.5}}.t();
+            const chan_t c0 = a.run();
+            a.loss.zeros(r.n_ray(), 1), a.loss(0) = 20.0, a.loss(2) = arma::datum::inf; // LOS and one NLOS ray
+            const chan_t c1 = a.run();
+            REQUIRE(c1.n_snap() == 2);
+            for (arma::uword t = 0; t < 2; ++t)
+            {
+                REQUIRE(c1.coeff[t].n_slices == c0.coeff[t].n_slices); // kept rays and taps do not change
+                const arma::uvec kept = arma::find(r.path_type != 2 || r.power.col(0) > 0.0);
+                REQUIRE((kept.n_elem == c0.coeff[t].n_slices && kept(0) == 0 && kept(2) == 2));
+                for (arma::uword p = 0; p < kept.n_elem; ++p)
+                {
+                    const double f = (p == 0) ? 0.1 : (p == 2 ? 0.0 : 1.0);
+                    const arma::cx_mat d = c1.coeff[t].slice(p) - f * c0.coeff[t].slice(p);
+                    CHECK(arma::abs(d).max() <= 1e-12 * arma::abs(c0.coeff[t]).max());
+                    CHECK(std::abs(c1.path_gain[t](p) - f * f * c0.path_gain[t](p)) <= 1e-12 * c0.path_gain[t](p));
+                }
+                CHECK(rdiff(c1.delay[t], c0.delay[t]) <= 1e-12);
+            }
+            a.out = "taps";
+            const chan_t t1 = a.run();
+            a.loss.reset();
+            const chan_t t0 = a.run();
+            CHECK(rdiff(t1.delay[1], t0.delay[1]) <= 1e-12); // tap delays keep the ray powers
+        }
 }
 
 TEST_CASE("gbsm_single_link_channel - taps sum the rays per tap with power-weighted per-element delays")
@@ -489,7 +544,13 @@ TEST_CASE("gbsm_single_link_channel - n_ray = 0 and a single kept ray")
             CHECK(par<arma::u32_vec>(c, "tap").n_elem == 0);
             CHECK(c.is_valid().empty());
 
-            a.r = &one;
+            rays_t none = one; // n_ray = 3, n_kept = 0, with a ray loss
+            none.power.zeros();
+            a.r = &none, a.loss = arma::mat(3, 2, arma::fill::value(3.0));
+            const chan_t z = a.run();
+            CHECK(arma::size(z.coeff[1]) == arma::size(2, 8, 0));
+
+            a.r = &one, a.loss(0, 1) = 20.0;
             const chan_t d = a.run();
             const std::vector<snap_t> e = ref(a);
             REQUIRE(e[0].ind.n_elem == 1);
@@ -891,6 +952,28 @@ TEST_CASE("gbsm_single_link_channel - input validation")
         msg("Number of snapshots in 'rx_pos' must be 1 or 3.", omni, omni, r, lg, "auto", "taps", 0, R3, R2);
         msg("Number of snapshots in 'rx_orientation' must be 1 or 3.", omni, omni, r, lg, "auto", "taps", 0, R3,
             {}, {}, R2);
+    }
+    SECTION("ray loss")
+    {
+        const arma::uword n = r.n_ray();
+        const arma::mat R2 = arma::mat{{120.0, 45.0, 1.5}, {120.1, 45.0, 1.5}}.t();
+        auto lm = [&](const std::string &m, const arma::mat &L, const arma::mat &R = arma::mat())
+        {
+            CHECK_THROWS_MATCHES(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, "auto", "taps", 0, {}, R, {},
+                                                                        {}, {}, L),
+                                 std::invalid_argument, Message(m));
+        };
+        lm("Input 'ray_loss_dB' must have " + std::to_string(n) + " rows.", arma::mat(n + 1, 1, arma::fill::zeros));
+        lm("Number of snapshots in 'ray_loss_dB' must be 1 or 2.", arma::mat(n, 3, arma::fill::zeros), R2);
+        arma::mat L(n, 1, arma::fill::zeros);
+        L(1) = nan_v;
+        lm("Input 'ray_loss_dB' must not be NaN or -Inf.", L);
+        L(1) = -arma::datum::inf;
+        lm("Input 'ray_loss_dB' must not be NaN or -Inf.", L);
+        L(1) = arma::datum::inf, L(2) = -3.0;
+        CHECK_NOTHROW(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, "auto", "taps", 0, {}, {}, {}, {}, {}, L));
+        CHECK_NOTHROW(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, "auto", "taps", 0, {}, R2, {}, {}, {},
+                                                             arma::mat(n, 2, arma::fill::zeros)));
     }
     SECTION("drift")
     {

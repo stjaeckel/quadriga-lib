@@ -16,7 +16,8 @@ Channel coefficients of one link at one frequency over one segment
 
 - Computes the MIMO coefficients of one link with its antennas over the `n_snap` snapshots of one segment at
   `rays.center_freq(i_freq)`: per snapshot, the paths of [[ssf_paths]] at the snapshot positions with the link
-  gain and K-factor ratio of the snapshot, for the kept rays (see Terms)
+  gain and K-factor ratio of the snapshot, for the kept rays (see Terms); then `ray_loss_dB` attenuates single rays
+  without changing the kept rays, the taps or their delay weights
 - `'phase'`: [[get_channels_planar]] with the arrays at the positions of `rays` and the orientations of the snapshot;
   delays, path lengths and angles stay those of the ray-data positions. `'drift'`: [[get_channels_spherical]] with the
   arrays at the positions and orientations of the snapshot
@@ -31,8 +32,8 @@ Channel coefficients of one link at one frequency over one segment
   `ssf_paths` at the snapshot for these rays
 - `n_snap` is the largest column count of the positions and orientations (1 if all are omitted); each has 1 or `n_snap`
   columns, `link_gain_dB` and `kf_ratio` 1 or `n_snap` entries (per snapshot at `i_freq`, while `ssf_paths` takes one
-  per frequency); one column or entry applies to all snapshots. A static link with a gain per snapshot repeats its
-  position
+  per frequency), `ray_loss_dB` 1 or `n_snap` columns; one column or entry applies to all snapshots. A static link
+  with a gain per snapshot repeats its position
 - Powers are not renormalized, and `chan` has no `initial_position`. Validity limits: see `ssf_paths`
 - An error is raised for an invalid `tx_array` or `rx_array`, invalid
   `rays`, `'drift'` without scatterers or with a GR ray at moved ends without permittivity or below z = 0, and a column
@@ -41,8 +42,8 @@ Channel coefficients of one link at one frequency over one segment
 ## Usage:
 ```
 [ chan, par ] = quadriga_lib.gbsm_single_link_channel( tx_array, rx_array, rays, link_gain_dB, ...
-    mobility, output, i_freq, tx_pos, rx_pos, tx_orientation, rx_orientation, kf_ratio, oxygen, ...
-    use_absolute_delays );
+    mobility, output, i_freq, tx_pos, rx_pos, tx_orientation, rx_orientation, kf_ratio, ray_loss_dB, ...
+    oxygen, use_absolute_delays );
 ```
 
 ## Inputs:
@@ -60,6 +61,10 @@ Channel coefficients of one link at one frequency over one segment
 - **`tx_orientation`**, **`rx_orientation`** — Euler angles (bank, tilt, heading) in [rad]; `[3, n_snap]` or `[3, 1]`;
   default: 0
 - **`kf_ratio`** — KF(snapshot) / KF(drop) at `i_freq`, >= 0; `[n_snap]` or `[1]`; default: 1
+- **`ray_loss_dB`** — Extra loss per ray at `i_freq` in [dB], applied after the K-factor rescale, e.g. of
+  [[screen_loss]]; positive values attenuate (a loss, unlike `link_gain_dB`), a negative value is a gain, Inf gives
+  zero power, NaN and -Inf raise an error; one row per ray of the ray struct, also for rays that are not kept (no
+  effect); `[n_ray, n_snap]` or `[n_ray, 1]`; default: 0
 - **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`; default: `false`
 - **`use_absolute_delays`** — Include the LOS delay in all delays (`'phase'`: of the ray-data positions); default:
   `false`
@@ -97,7 +102,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 4 || nrhs > 14)
+    if (nrhs < 4 || nrhs > 15)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 2)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -115,14 +120,15 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::mat tx_ori = (nrhs < 10) ? arma::mat() : qd_mex_get_Mat<double>(prhs[9], false, "tx_orientation");
     const arma::mat rx_ori = (nrhs < 11) ? arma::mat() : qd_mex_get_Mat<double>(prhs[10], false, "rx_orientation");
     const arma::vec kf_ratio = (nrhs < 12) ? arma::vec() : qd_mex_get_Col<double>(prhs[11], false, "kf_ratio");
-    const bool oxygen = (nrhs < 13) ? false : qd_mex_get_scalar<bool>(prhs[12], "oxygen", false);
-    const bool use_absolute_delays = (nrhs < 14) ? false : qd_mex_get_scalar<bool>(prhs[13], "use_absolute_delays", false);
+    const arma::mat ray_loss_dB = (nrhs < 13) ? arma::mat() : qd_mex_get_Mat<double>(prhs[12], false, "ray_loss_dB");
+    const bool oxygen = (nrhs < 14) ? false : qd_mex_get_scalar<bool>(prhs[13], "oxygen", false);
+    const bool use_absolute_delays = (nrhs < 15) ? false : qd_mex_get_scalar<bool>(prhs[14], "use_absolute_delays", false);
 
     // The result is returned by value and copied
     quadriga_lib::channel<double> chan;
     CALL_QD(chan = quadriga_lib::gbsm_single_link_channel(tx_array, rx_array, rays, link_gain_dB, mobility, output,
                                                           i_freq, tx_pos, rx_pos, tx_ori, rx_ori,
-                                                          kf_ratio, oxygen,
+                                                          kf_ratio, ray_loss_dB, oxygen,
                                                           use_absolute_delays));
 
     plhs[0] = qd_mex_channel2struct({chan});

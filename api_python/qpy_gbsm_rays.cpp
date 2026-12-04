@@ -102,7 +102,8 @@ Channel coefficients of one link at one frequency over one segment
 
 - Computes the MIMO coefficients of one link with its antennas over the `n_snap` snapshots of one segment at
   `rays["center_freq"][i_freq]`: per snapshot, the paths of [[ssf_paths]] at the snapshot positions with the link
-  gain and K-factor ratio of the snapshot, for the kept rays (see Terms)
+  gain and K-factor ratio of the snapshot, for the kept rays (see Terms); then `ray_loss_dB` attenuates single rays
+  without changing the kept rays, the taps or their delay weights
 - `"phase"`: [[channel.planar]] with the arrays at the positions of `rays` and the orientations of the snapshot;
   delays, path lengths and angles stay those of the ray-data positions. `"drift"`: [[channel.spherical]] with the
   arrays at the positions and orientations of the snapshot
@@ -117,8 +118,8 @@ Channel coefficients of one link at one frequency over one segment
   `ssf_paths` at the snapshot for these rays
 - `n_snap` is the largest column count of the positions and orientations (1 if all are omitted); each has 1 or `n_snap`
   columns, `link_gain_dB` and `kf_ratio` 1 or `n_snap` entries (per snapshot at `i_freq`, while `ssf_paths` takes one
-  per frequency); one column or entry applies to all snapshots. A static link with a gain per snapshot repeats its
-  position
+  per frequency), `ray_loss_dB` 1 or `n_snap` columns; one column or entry applies to all snapshots. A static link
+  with a gain per snapshot repeats its position
 - Powers are not renormalized, and `initial_position` of `chan` stays 0. Validity limits: see `ssf_paths`
 - Raises `ValueError` for an invalid `tx_array` or `rx_array`, invalid
   `rays`, `"drift"` without scatterers or with a GR ray at moved ends without permittivity or below z = 0, and a column
@@ -127,7 +128,7 @@ Channel coefficients of one link at one frequency over one segment
 ## Usage:
 ```
 chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, link_gain_dB, *, mobility, \
-    output, i_freq, tx_pos, rx_pos, tx_orientation, rx_orientation, kf_ratio, oxygen, \
+    output, i_freq, tx_pos, rx_pos, tx_orientation, rx_orientation, kf_ratio, ray_loss_dB, oxygen, \
     use_absolute_delays, stack, strict )
 ```
 
@@ -146,6 +147,10 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
 - **`tx_orientation`**, **`rx_orientation`** — Euler angles (bank, tilt, heading) in rad; `None`: 0; `(3, n_snap)` or
   `(3,)`; default: None
 - **`kf_ratio`** — KF(snapshot) / KF(drop) at `i_freq`, >= 0; `None`: 1; `(n_snap,)` or `(1,)`; default: None
+- **`ray_loss_dB`** — Extra loss per ray at `i_freq` in dB, applied after the K-factor rescale, e.g. of [[screen_loss]];
+  positive values attenuate (a loss, unlike `link_gain_dB`), a negative value is a gain, Inf gives zero power, NaN and
+  -Inf raise; one row per ray of the ray dict, also for rays that are not kept (no effect); `None`: 0;
+  `(n_ray, n_snap)` or `(n_ray, 1)`; default: None
 - **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`; default: `False`
 - **`use_absolute_delays`** — Include the LOS delay in all delays (`"phase"`: of the ray-data positions); default:
   `False`
@@ -195,6 +200,7 @@ py::tuple gbsm_single_link_channel(const py::dict &tx_array,
                                    py::handle tx_orientation,
                                    py::handle rx_orientation,
                                    py::handle kf_ratio,
+                                   py::handle ray_loss_dB,
                                    py::handle oxygen,
                                    py::handle use_absolute_delays,
                                    py::handle stack,
@@ -210,6 +216,7 @@ py::tuple gbsm_single_link_channel(const py::dict &tx_array,
     const auto tx_orientation_a = qd_python_numpy2arma_Mat<double>(tx_orientation, true);
     const auto rx_orientation_a = qd_python_numpy2arma_Mat<double>(rx_orientation, true);
     const auto kf_ratio_a = qd_python_numpy2arma_Col<double>(kf_ratio, true);
+    const auto ray_loss_dB_a = qd_python_numpy2arma_Mat<double>(ray_loss_dB, true);
     const bool oxygen_b = qd_python_flag(oxygen, false, "oxygen");
     const bool use_absolute_delays_b = qd_python_flag(use_absolute_delays, false, "use_absolute_delays");
     const bool stack_b = qd_python_flag(stack, false, "stack");
@@ -218,10 +225,85 @@ py::tuple gbsm_single_link_channel(const py::dict &tx_array,
     const auto chan = quadriga_lib::gbsm_single_link_channel(
         tx_array_a, rx_array_a, rays_a, link_gain_dB_a, mobility, output, i_freq,
         tx_pos_a, rx_pos_a, tx_orientation_a, rx_orientation_a, // None or empty = omitted
-        kf_ratio_a, oxygen_b, use_absolute_delays_b);
+        kf_ratio_a, ray_loss_dB_a, oxygen_b, use_absolute_delays_b);
 
     py::dict par;
     for (size_t k = 0; k < chan.par_names.size(); ++k)
         par[chan.par_names[k].c_str()] = qd_python_any2numpy(chan.par_data[k]);
     return py::make_tuple(qd_python_channel2dict(chan, arma::uvec(), false, stack_b), par);
+}
+
+/*!MD
+# screen_loss
+Loss of rays by rectangular screens near the receiver (TR 38.901 clause 7.6.4.2, blockage model B)
+
+- Computes the knife-edge loss of TR 38.901 eqs. (7.6-29) and (7.6-30) for each ray, screen and frequency, and sums
+  the losses of all screens in dB. Screens model humans, vehicles and other blockers (Table 7.6.4.2-5); their
+  positions, sizes and motion are inputs of the caller
+- Each screen is turned about its centre to face the ray, with horizontal top and bottom edges. The edge distances
+  are those of the screen centre in ray coordinates: along the direction from the Rx towards the source of the ray
+  (`aoa`, `eoa`), horizontal across it (along `(-sin(aoa), cos(aoa), 0)`, also for a vertical ray), and
+  perpendicular to both
+- LOS rays (`path_type` 0) use the path difference over both ends, with the Tx as the source on the ray. NLOS and GR
+  rays use, as in the TR, the distance to the receiver only (a plane wave: screens beyond the last scatterer also
+  attenuate), or with `lbs_pos` the path difference over both ends with their last-bounce scatterer as the source
+  (GR: the specular point). GR rays are not covered by the TR. A screen behind the receiver, and in the two-end
+  forms one beyond the source, gives no loss
+- Use with [[gbsm.single_link_channel]]: per snapshot, `center_freq` = `rays["center_freq"][[i_freq]]`, the snapshot
+  positions as `tx_pos`, `rx_pos`, and as angles `rays["aoa"]`, `rays["eoa"]` (`"phase"`) or the angles of
+  [[ssf_paths]] at the snapshot (`"drift"`; its rows are the kept rays, placed with `ray_ind`); `lbs_pos` from
+  `rays["lbs_pos"]` after [[ssf_scatterers]] or from `ssf_paths` (`"drift"` only; empty: plane wave), in the order of
+  the angles; the column is one snapshot of `ray_loss_dB`. Screens near the transmitter: exchange the ends (departure
+  angles, positions, `fbs_pos` for `lbs_pos`)
+- Raises `ValueError` for invalid input
+
+## Usage:
+```
+loss_dB = quadriga_lib.gbsm.screen_loss( center_freq, tx_pos, rx_pos, aoa, eoa, screen_pos, \
+    screen_size, *, path_type, lbs_pos )
+```
+
+## Inputs:
+- **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
+- **`tx_pos`** — Tx position in m, used by LOS rays; `(3,)`
+- **`rx_pos`** — Rx position in m; `(3,)`
+- **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS; `(n_ray,)`
+- **`screen_pos`** — Screen centres in m; `(3, n_screen)`, `n_screen = 0` allowed; one screen also `(3,)` or `(1, 3)`
+- **`screen_size`** — Width and height of each screen in m, finite and > 0; `(2, n_screen)`; one screen also `(2,)` or
+  `(1, 2)`
+- **`path_type`** — Path type, 0 = LOS, 1 = GR, 2 = NLOS; `None`: all NLOS; `(n_ray,)`; default: None
+- **`lbs_pos`** — Last-bounce scatterer positions in m, one column per ray as the path data of [[ssf_paths]] and
+  [[channel]]; columns of LOS rays are not used; `None`: the plane-wave form of the TR; `(3, n_ray)`; default: None
+
+## Outputs:
+- **`loss_dB`** — Loss in dB, >= 0; `(n_ray, n_freq)`
+
+## See also:
+- [[gbsm.single_link_channel]] (applies the loss per ray and snapshot)
+- [[ssf_paths]] (arrival angles at moved positions)
+MD!*/
+
+py::array_t<double> screen_loss(const py::array_t<double> &center_freq,
+                                const py::array_t<double> &tx_pos,
+                                const py::array_t<double> &rx_pos,
+                                const py::array_t<double> &aoa,
+                                const py::array_t<double> &eoa,
+                                const py::array_t<double> &screen_pos,
+                                const py::array_t<double> &screen_size,
+                                py::handle path_type,
+                                py::handle lbs_pos)
+{
+    const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
+    const auto tx_pos_a = qd_python_numpy2arma_Mat<double>(tx_pos, true);
+    const auto rx_pos_a = qd_python_numpy2arma_Mat<double>(rx_pos, true);
+    const auto aoa_a = qd_python_numpy2arma_Col<double>(aoa, true);
+    const auto eoa_a = qd_python_numpy2arma_Col<double>(eoa, true);
+    const auto screen_pos_a = qd_python_numpy2arma_Mat<double>(screen_pos, true);
+    const auto screen_size_a = qd_python_numpy2arma_Mat<double>(screen_size, true);
+    const auto path_type_a = qd_python_u32_entries(path_type, "path_type");
+    const auto lbs_pos_a = qd_python_numpy2arma_Mat<double>(lbs_pos, true);
+
+    const arma::mat loss_dB = quadriga_lib::screen_loss(center_freq_a, tx_pos_a, rx_pos_a, aoa_a, eoa_a, screen_pos_a,
+                                                        screen_size_a, path_type_a, lbs_pos_a);
+    return qd_python_copy2numpy(&loss_dB);
 }

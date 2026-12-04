@@ -124,6 +124,30 @@ class test_case(unittest.TestCase):
         g1 = gbsm.single_link_channel(self.tx, self.rx, r60, [-90.0], output="rays", i_freq=1, oxygen=True)[0]
         self.assertTrue(np.all(g1["path_gain"][0] < g0))
 
+    def test_ray_loss(self):
+        n_ray = self.rays["path_type"].size
+        c0 = self.call(output="rays")[0]
+        L = np.zeros((n_ray, 1))
+        L[0] = 20.0                                                              # the LOS ray
+        c1 = self.call(output="rays", ray_loss_dB=L)[0]
+        npt.assert_allclose(c1["coeff"][0][:, :, 0], 0.1 * c0["coeff"][0][:, :, 0], rtol=0, atol=1e-12 * np.abs(c0["coeff"][0]).max())
+        npt.assert_array_equal(c1["coeff"][0][:, :, 1:], c0["coeff"][0][:, :, 1:])
+        npt.assert_array_equal(self.call(ray_loss_dB=None)[0]["coeff"][0], self.out[0]["coeff"][0])
+        with self.assertRaises(ValueError) as ctx:
+            self.call(ray_loss_dB=np.zeros((n_ray + 1, 1)))
+        self.assertIn("Input 'ray_loss_dB' must have", str(ctx.exception))
+        # Per snapshot in "drift": Inf on the LOS ray in snapshot 1 only
+        rx2 = np.column_stack([RX[:, 0], RX[:, 0] + [0.5, 0.0, 0.0]])
+        L2 = np.zeros((n_ray, 2))
+        L2[0, 1] = np.inf
+        d0 = self.call(output="rays", mobility="drift", rx_pos=rx2)[0]
+        d1 = self.call(output="rays", mobility="drift", rx_pos=rx2, ray_loss_dB=L2)[0]
+        npt.assert_allclose(d1["coeff"][0], d0["coeff"][0], rtol=1e-14, atol=0)
+        npt.assert_array_equal(d1["coeff"][1][:, :, 0], 0.0)
+        L2[1, 0] = np.nan
+        with self.assertRaises(ValueError):
+            self.call(rx_pos=rx2, ray_loss_dB=L2)
+
     def test_stack(self):
         rx2 = np.hstack([RX, RX + [[1.0], [0.0], [0.0]]])
         c0 = self.call(rx_pos=rx2)[0]

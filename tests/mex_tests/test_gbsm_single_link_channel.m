@@ -30,7 +30,7 @@ taps = unique( rays.tap );
 n_tap = numel( taps );
 n_path = sum( any( rays.power > 0, 2 ) | rays.path_type < 2 );
 
-%% Basic call and values ('drift', the default of 'quadriga'; 'taps')
+%% Basic call and values ('drift', the default of 'quadriga'; 'taps'); optional inputs incl. ray_loss_dB below
 [ chan, par ] = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90 );
 assertEqual( size(chan), [1, 1] );
 assertEqual( size(chan.coeff), [2, 1, n_tap] );
@@ -87,11 +87,17 @@ assertTrue( max( abs( c9.coeff(:) - chan.coeff(:) ) ) > 1e-9 );        % kf_rati
 s = rays;
 s.center_freq(2) = 60e9;                                                 % oxygen absorption needs > 52 GHz
 c9 = quadriga_lib.gbsm_single_link_channel( tx, rx, s, -90, [], 'rays', 2 );
-c0 = quadriga_lib.gbsm_single_link_channel( tx, rx, s, -90, [], 'rays', 2, [], [], [], [], [], true );
+c0 = quadriga_lib.gbsm_single_link_channel( tx, rx, s, -90, [], 'rays', 2, [], [], [], [], [], [], true );
 assertTrue( all( c0.path_gain < c9.path_gain ) );
-c9 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], [], [], [], [], [], [], [], [], 1 );
+c9 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], [], [], [], [], [], [], [], [], [], 1 );
 assertElementsAlmostEqual( c9.delay - chan.delay, norm( rx_pos - tx_pos ) / 299792458 * ones( 2, 1, n_tap ), ...
     'absolute', 1e-15 );                                                      % use_absolute_delays
+L = zeros( numel( rays.path_type ), 1 );
+L(1) = 20;                                                               % ray_loss_dB on the LOS ray
+c0 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], 'rays' );
+c9 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], 'rays', [], [], [], [], [], [], L );
+assertElementsAlmostEqual( c9.coeff(:, :, 1), 0.1 * c0.coeff(:, :, 1), 'absolute', 1e-12 * max( abs( c0.coeff(:) ) ) );
+assertEqual( c9.coeff(:, :, 2:end), c0.coeff(:, :, 2:end) );
 
 %% Outputs: 0 to 2
 quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90 );
@@ -106,8 +112,10 @@ assertEqual( c5.coeff, c4.coeff );
 
 %% Errors
 assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays, 0, [], [], [], [], [], [], [], [], [], [], 1 ), ...
-    'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays, 0, [], [], [], [], [], [], [], [], [], [], [], ...
+    1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays, 0, [], [], [], [], [], [], [], [], [ 1; 2 ] ), ...
+    'Input ''ray_loss_dB'' must have ' );
 assert_throws( @() out3( tx, rx, rays, 0 ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, [ rays, rays ], 0 ), ...
     'Input ''rays'' must be a 1x1 struct.' );

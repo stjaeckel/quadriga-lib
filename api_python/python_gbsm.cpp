@@ -197,8 +197,21 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("tx_orientation") = py::none(),
           py::arg("rx_orientation") = py::none(),
           py::arg("kf_ratio") = py::none(),
+          py::arg("ray_loss_dB") = py::none(),
           py::arg("oxygen") = false,
           py::arg("use_absolute_delays") = false,
           py::arg("stack") = false,
           py::arg("strict") = py::none());
+
+    m.def("screen_loss", &screen_loss,
+          py::arg("center_freq").none(false),
+          py::arg("tx_pos").none(false),
+          py::arg("rx_pos").none(false),
+          py::arg("aoa").none(false),
+          py::arg("eoa").none(false),
+          py::arg("screen_pos").none(false),
+          py::arg("screen_size").none(false),
+          py::kw_only(),
+          py::arg("path_type") = py::none(),
+          py::arg("lbs_pos") = py::none());
 }

@@ -1621,7 +1621,7 @@ std::vector<quadriga_lib::channel<double>> qd_channels(qd_pipe &P, const std::ve
                                        const arma::uword i_freq = r.size() == n_freq ? 0 : k;
                                        const bool abs_delays = use_absolute_delays || (merge && drift);
                                        parts[q] = quadriga_lib::gbsm_single_link_channel(*atx[it.tx * n_freq + k], *arx[it.rx * n_freq + k], ray, G[j].col(k), mobility,
-                                                                                         output, i_freq, T[j], R[j], ot, orr, KF[j].col(k), oxygen, abs_delays);
+                                                                                         output, i_freq, T[j], R[j], ot, orr, KF[j].col(k), {}, oxygen, abs_delays);
                                        if (!merge)
                                            continue;
                                        // Ray statistics of the ramp snapshots with isotropic arrays (path gains, delays and angles
@@ -1639,10 +1639,10 @@ std::vector<quadriga_lib::channel<double>> qd_channels(qd_pipe &P, const std::ve
                                        auto pick = [&idx](const arma::mat &M) { return M.n_cols == 1 ? M : arma::mat(M.cols(idx)); };
                                        auto pickv = [&idx](const arma::vec &v) { return v.n_elem <= 1 ? v : arma::vec(v.elem(idx)); };
                                        st[q] = quadriga_lib::gbsm_single_link_channel(iso[k], iso[k], ray, pickv(G[j].col(k)), mobility, "rays", i_freq, pick(T[j]),
-                                                                                     pick(R[j]), pick(ot), pick(orr), pickv(KF[j].col(k)), oxygen, use_absolute_delays);
+                                                                                     pick(R[j]), pick(ot), pick(orr), pickv(KF[j].col(k)), {}, oxygen, use_absolute_delays);
                                        if (shared)
                                            st0[q] = quadriga_lib::gbsm_single_link_channel(iso[0], iso[0], ray, pickv(G[j].col(0)), mobility, "rays", 0, pick(T[j]),
-                                                                                          pick(R[j]), pick(ot), pick(orr), pickv(KF[j].col(0)), oxygen, use_absolute_delays);
+                                                                                          pick(R[j]), pick(ot), pick(orr), pickv(KF[j].col(0)), {}, oxygen, use_absolute_delays);
                                    }
                                    if (!merge)
                                    {
@@ -2436,7 +2436,7 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
                                            const bool per_freq = y.size() == n_freq; // as in stage 3
                                            const gbsm_rays &ray = per_freq ? y[i_freq] : y[0];
                                            const channel<double> ch = gbsm_single_link_channel(*atx[i], *arx[r], ray, lg[l], "phase", "rays",
-                                                                                               per_freq ? 0 : i_freq, T, R, otx.col(i), orx.col(r), {}, oxygen);
+                                                                                               per_freq ? 0 : i_freq, T, R, otx.col(i), orx.col(r), {}, {}, oxygen);
                                            V(r, i) = 10.0 * std::log10(qd_rsrp(ch, i_tx_port));
                                        }
                                    });
