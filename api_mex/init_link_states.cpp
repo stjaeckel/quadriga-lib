@@ -57,9 +57,15 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
   them, and any other name is a user conf file, used in either state without O2I loss. A conf that several families list
   (`Indoor_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
   with [[conf_file_list]], the folders of `config_dirs` first
-- **Wrap image**: the image of the site (`layout.wrap`) with the shortest 2D distance to the first position of the
-  terminal, ties to the lowest index in the order 0, $+a_1$, $-a_1$, $+a_2$, $-a_2$, $+(a_1 - a_2)$, $-(a_1 - a_2)$; all
-  distances of the link use this virtual site position
+- **Wrap image**: the lattice image $m a_1 + n a_2$ of the site (`layout.wrap`; one vector: $m a_1$) nearest in 2D to
+  the first position of the terminal; all distances of the link use this virtual site position, the `tx_pos` of its
+  rays and channels
+  - Ties go to the lower index
+  - Indices 0-6: 0, $+a_1$, $-a_1$, $+a_2$, $-a_2$, $+(a_1 - a_2)$, $-(a_1 - a_2)$
+  - Then ring by ring: ring $k = \max(|m|, |n|, |m + n|)$ starts at index $1 + 3k(k - 1)$ and lists the points
+    $(m, n) = (k - j, j)$ for $j = 0 \ldots k - 1$, $(-j, k)$ for $j = 0 \ldots k - 1$ and $(k, -j)$ for $j = 1 \ldots k$,
+    each followed by its negative
+  - One vector: $2k - 1$ is $+k a_1$, $2k$ is $-k a_1$
 - **O2I state** per terminal, from spatially correlated fields at its first position (TR 38.901 clause 7.6.3.3):
   building UTs with the share of TR 38.901 Table 7.2-1 (0.8 in UMa and UMi), Table 7.2-3 (0.5 in RMa) and Table 7.8-1A
   (0.8 in SMa), the other UTs outdoors or, in RMa and SMa, in cars; residential or commercial building in SMa (0.9); the

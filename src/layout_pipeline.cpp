@@ -40,7 +40,7 @@ State of the propagation links of one realisation of a layout
 | Attribute | Size | Description |
 | --------- | ---- | ----------- |
 | `arma::u32_vec i_tx`, `i_rx`, `i_segment` | `[n_link]` | Site, terminal and segment of each link, 0-based |
-| `arma::u32_vec image` | `[n_link]` | Wrap image of the site, 0 = the real site |
+| `arma::u32_vec image` | `[n_link]` | Wrap image of the site, the nearest image of the lattice: 0 = the real site, 1-6 and the rings as in [[init_link_states]] |
 | `arma::u32_vec i_conf` | `[n_link]` | Index into `conf_names`, 0-based, from scenario, LOS and indoor state |
 | `std::vector<std::string> conf_names` | `[n_conf]` | Resolved conf names |
 | `arma::u32_vec los` | `[n_link]` | 1 = line of sight |
@@ -206,17 +206,6 @@ static arma::vec qd_tx_at(const quadriga_lib::layout &L, arma::uword i_tx, arma:
         return p.col(0);
     }
     return L.tx.pos.col(ft + std::min(r - L.rx.offset[i_rx], nt - 1));
-}
-
-// The wrap images: 0, +a1, -a1, +a2, -a2, +(a1 - a2), -(a1 - a2); one vector: 0, +a1, -a1; [2, n_img]
-static arma::mat qd_images(const arma::mat &wrap)
-{
-    arma::mat I(2, 1, arma::fill::zeros);
-    if (wrap.n_cols >= 1)
-        I = arma::join_rows(I, wrap.col(0), -wrap.col(0));
-    if (wrap.n_cols == 2)
-        I = arma::join_rows(I, arma::join_rows(wrap.col(1), -wrap.col(1), wrap.col(0) - wrap.col(1), wrap.col(1) - wrap.col(0)));
-    return I;
 }
 
 // A scenario name resolved: a family (states drawn), a conf of the family table (states fixed), or a user conf
@@ -489,37 +478,29 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
     }
 
     const qd_sides S = qd_make_sides(L);
-    const arma::mat img = qd_images(L.wrap);
-    const arma::uword n_img = img.n_cols;
 
     // Segments of the tracks: a change of scenario or indoor state starts one
     std::vector<std::vector<arma::uword>> seg(S.n_term);
     for (size_t t = 0; t < S.n_term; ++t)
         seg[t] = qd_segment_starts(L, S, t);
 
-    // Pairs farther apart than 1e-4 m at the first row, terminal-major, then site, then segment; the image with the
-    // shortest 2D distance at the first row, kept for all segments; distances to the site at the time of each segment start
+    // Pairs farther apart than 1e-4 m at the first row, terminal-major, then site, then segment; the nearest wrap image
+    // at the first row, kept for all segments; distances to the site at the time of each segment start
     std::vector<arma::uword> l_tx, l_rx, l_img, l_row, l_seg;
     std::vector<double> l_d2d;
     for (size_t t = 0; t < S.n_term; ++t)
         for (size_t s = 0; s < S.n_site; ++s)
         {
             arma::uword best = 0;
+            std::array<double, 2> o = {0.0, 0.0};
             for (arma::uword k = 0; k < seg[t].size(); ++k)
             {
                 const arma::uword rr = seg[t][k];
                 const arma::vec p = qd_tx_at(L, S.site_nodes[s][0], S.term_nodes[t][0], rr); // a moving site at the time of the row
                 const double dx = L.rx.pos(0, rr) - p[0], dy = L.rx.pos(1, rr) - p[1], dz = L.rx.pos(2, rr) - p[2];
-                double d = arma::datum::inf;
                 if (k == 0)
-                    for (arma::uword m = 0; m < n_img; ++m)
-                    {
-                        const double e = std::hypot(dx - img(0, m), dy - img(1, m));
-                        if (e < d)
-                            d = e, best = m;
-                    }
-                else
-                    d = std::hypot(dx - img(0, best), dy - img(1, best));
+                    best = qd_wrap_nearest(L.wrap, dx, dy), o = qd_wrap_offset(L.wrap, best);
+                const double d = std::hypot(dx - o[0], dy - o[1]);
                 if (std::sqrt(d * d + dz * dz) <= 1.0e-4)
                 {
                     if (k == 0)
@@ -792,9 +773,15 @@ void quadriga_lib::init_link_states(
   them, and any other name is a user conf file, used in either state without O2I loss. A conf that several families list
   (`Indoor_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
   with [[conf_file_list]], the folders of `config_dirs` first
-- **Wrap image**: the image of the site (`layout.wrap`) with the shortest 2D distance to the first position of the
-  terminal, ties to the lowest index in the order 0, $+a_1$, $-a_1$, $+a_2$, $-a_2$, $+(a_1 - a_2)$, $-(a_1 - a_2)$; all
-  distances of the link use this virtual site position
+- **Wrap image**: the lattice image $m a_1 + n a_2$ of the site (`layout.wrap`; one vector: $m a_1$) nearest in 2D to
+  the first position of the terminal; all distances of the link use this virtual site position, the `tx_pos` of its
+  rays and channels
+  - Ties go to the lower index
+  - Indices 0-6: 0, $+a_1$, $-a_1$, $+a_2$, $-a_2$, $+(a_1 - a_2)$, $-(a_1 - a_2)$
+  - Then ring by ring: ring $k = \max(|m|, |n|, |m + n|)$ starts at index $1 + 3k(k - 1)$ and lists the points
+    $(m, n) = (k - j, j)$ for $j = 0 \ldots k - 1$, $(-j, k)$ for $j = 0 \ldots k - 1$ and $(k, -j)$ for $j = 1 \ldots k$,
+    each followed by its negative
+  - One vector: $2k - 1$ is $+k a_1$, $2k$ is $-k a_1$
 - **O2I state** per terminal, from spatially correlated fields at its first position (TR 38.901 clause 7.6.3.3):
   building UTs with the share of TR 38.901 Table 7.2-1 (0.8 in UMa and UMi), Table 7.2-3 (0.5 in RMa) and Table 7.8-1A
   (0.8 in SMa), the other UTs outdoors or, in RMa and SMa, in cars; residential or commercial building in SMa (0.9); the
@@ -951,7 +938,7 @@ class qd_pipe
     const quadriga_lib::layout &L;
     const quadriga_lib::layout_links &K;
     qd_sides S;
-    arma::mat img;
+    arma::mat img; // Per link: offset of the wrap image, [2, n_link]
     bool qd, mf, lb; // lb: an _LB method, NumSubPaths from TR 38.901 eq. (7.6-8)
     arma::uword n_freq;
     std::vector<qd_scen> scen;                    // Per link
@@ -994,7 +981,6 @@ class qd_pipe
         lb = mt.lb;
         n_freq = L.center_freq.n_elem;
         S = qd_make_sides(L);
-        img = qd_images(L.wrap);
         if (check_pairing && !L.pairing.is_empty() && (L.pairing.n_rows != 2 || L.pairing.row(0).max() >= S.n_site || L.pairing.row(1).max() >= S.n_term))
             throw std::invalid_argument("Input 'layout' is not valid: member 'pairing' must have 2 rows with indices of sites and terminals.");
         const arma::uword n_link = K.n_link();
@@ -1003,9 +989,14 @@ class qd_pipe
         seg.resize(S.n_term);
         for (size_t t = 0; t < S.n_term; ++t)
             seg[t] = qd_segment_starts(L, S, t);
+        img.set_size(2, n_link);
         for (arma::uword l = 0; l < n_link; ++l)
-            if (K.i_tx[l] >= S.n_site || K.i_rx[l] >= S.n_term || K.image[l] >= img.n_cols || K.i_segment[l] >= seg[K.i_rx[l]].size())
-                throw std::invalid_argument("Member 'links' of 'layout' has a site, terminal, segment or image index outside the layout.");
+        {
+            if (K.i_tx[l] >= S.n_site || K.i_rx[l] >= S.n_term || K.i_segment[l] >= seg[K.i_rx[l]].size())
+                throw std::invalid_argument("Member 'links' of 'layout' has a site, terminal or segment index outside the layout.");
+            const std::array<double, 2> o = qd_wrap_offset(L.wrap, K.image[l]);
+            img(0, l) = o[0], img(1, l) = o[1];
+        }
 
         // Derived confs, seeds and O2I geometry
         qd_scenarios SC;
@@ -1052,7 +1043,7 @@ class qd_pipe
                 grp g;
                 g.site = K.i_tx[l], g.image = K.image[l], g.conf = conf[l], g.seed = seed[l];
                 g.tx = arma::mat(p);
-                g.tx(0, 0) += img(0, g.image), g.tx(1, 0) += img(1, g.image);
+                g.tx(0, 0) += img(0, l), g.tx(1, 0) += img(1, l);
                 groups.push_back(g);
             }
             group[l] = it->second;
@@ -1509,7 +1500,7 @@ std::vector<quadriga_lib::channel<double>> qd_channels(qd_pipe &P, const std::ve
                                                           std::to_string(T[j].n_cols) + " and " + std::to_string(R[j].n_cols) +
                                                           " rows; give 'times' or tracks with equal row counts.");
                       }
-                      T[j].row(0) += P.img(0, K.image[l]), T[j].row(1) += P.img(1, K.image[l]);
+                      T[j].row(0) += P.img(0, l), T[j].row(1) += P.img(1, l);
                       const std::vector<arma::uword> &st = P.seg[t];
                       own1[j] = R[j].n_cols;
                       if (st.size() > 1) // the snapshots whose row is in the segment, in one run

@@ -51,6 +51,123 @@ static inline arma::sword qd_layout_seed_hash(arma::sword base_seed, const std::
     return (arma::sword)(h & 0x7FFFFFFFFFFFFFFFULL);
 }
 
+// Index of the wrap image (m, n), the lattice point m a1 + n a2 (one vector, 'two' false: m a1, n = 0), in the order of
+// qd_wrap_nearest; not limited to 32 bits
+// Used by:
+// - qd_helpers_layout.hpp (qd_wrap_nearest)
+static inline unsigned long long qd_wrap_index(long long m, long long n, bool two)
+{
+    if (!two)
+        return m > 0 ? (unsigned long long)(2 * m - 1) : (unsigned long long)(-2 * m);
+    const long long k = std::max(std::max(std::llabs(m), std::llabs(n)), std::llabs(m + n));
+    if (k == 0)
+        return 0;
+    const unsigned long long base = 1ULL + 3ULL * (unsigned long long)k * (unsigned long long)(k - 1);
+    for (unsigned long long s = 0; s < 2; ++s) // the representative, else its negative
+    {
+        const long long a = s ? -m : m, b = s ? -n : n;
+        if (a + b == k && b >= 0 && b < k)
+            return base + 2ULL * (unsigned long long)b + s;
+        if (b == k && a <= 0 && a > -k)
+            return base + 2ULL * (unsigned long long)(k - a) + s;
+        if (a == k && b < 0 && b >= -k)
+            return base + 2ULL * (unsigned long long)(2 * k - b - 1) + s;
+    }
+    return 0; // not reached
+}
+
+// Largest wrap image index: the last whole ring that fits 32 bits (ring 37836 with two vectors)
+static constexpr unsigned long long qd_wrap_max_2 = 4294802196ULL, qd_wrap_max_1 = 4294967295ULL;
+
+// Wrap image of a link (layout.wrap [2, n_vec], n_vec = 0, 1 or 2, a reduced basis as layout::is_valid requires): the
+// lattice point m a1 + n a2 (one vector: m a1) nearest in 2D to the terminal position (dx, dy) relative to the site,
+// ties to the lower index. Index 0 is (0, 0); ring k = max(|m|, |n|, |m + n|) starts at 1 + 3k(k - 1) and holds 3k
+// representatives, each followed by its negative: (k - j, j) for j = 0..k-1, (-j, k) for j = 0..k-1, (k, -j) for
+// j = 1..k, so ring 1 is +a1, -a1, +a2, -a2, +(a1 - a2), -(a1 - a2). One vector: 2k - 1 is +k a1, 2k is -k a1. No wrap:
+// 0. Throws if the index does not fit 32 bits
+// Used by:
+// - layout_pipeline.cpp (qd_init_links)
+static inline arma::u32 qd_wrap_nearest(const arma::mat &wrap, double dx, double dy)
+{
+    if (wrap.n_cols == 0)
+        return 0;
+    const bool two = wrap.n_cols == 2;
+    const double ax = wrap(0, 0), ay = wrap(1, 0), bx = two ? wrap(0, 1) : 0.0, by = two ? wrap(1, 1) : 0.0;
+    double u = (dx * ax + dy * ay) / (ax * ax + ay * ay), v = 0.0; // lattice coordinates
+    if (two)
+    {
+        const double det = ax * by - ay * bx;
+        u = (dx * by - dy * bx) / det, v = (ax * dy - ay * dx) / det;
+    }
+    const char *too_far = "A terminal is too far from the sites: the index of its wrap image does not fit 32 bits.";
+    if (!(std::abs(u) < (two ? 1.0e6 : 4.0e9) && std::abs(v) < 1.0e6)) // also NaN; keeps the index arithmetic in 64 bits
+        throw std::invalid_argument(too_far);
+    long long m = std::llround(u), n = std::llround(v);
+    auto dist = [&](long long i, long long j)
+    { return std::hypot(dx - ((double)i * ax + (double)j * bx), dy - ((double)i * ay + (double)j * by)); };
+    double d = dist(m, n);
+    unsigned long long id = qd_wrap_index(m, n, two);
+    // Steps to the best neighbour of ring 1 by distance, then index, until none is better: with a reduced basis, a local
+    // minimum over +-a1, +-a2, +-(a1 - a2) is the nearest point, and equidistant points are reached through each other
+    static const long long nb[6][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, -1}, {-1, 1}};
+    for (int step = 0; step < 64; ++step)
+    {
+        long long bm = m, bn = n;
+        for (int q = 0; q < (two ? 6 : 2); ++q)
+        {
+            const long long i = m + nb[q][0], j = n + nb[q][1];
+            const double e = dist(i, j);
+            if (e > d)
+                continue;
+            const unsigned long long k = qd_wrap_index(i, j, two);
+            if (e < d || k < id)
+                d = e, id = k, bm = i, bn = j;
+        }
+        if (bm == m && bn == n)
+            break;
+        m = bm, n = bn;
+    }
+    if (id > (two ? qd_wrap_max_2 : qd_wrap_max_1))
+        throw std::invalid_argument(too_far);
+    return (arma::u32)id;
+}
+
+// Offset of the wrap image 'index' (numbering of qd_wrap_nearest) from its site in [m]; throws for an index without
+// image: above 0 without wrap, above the last whole ring that fits 32 bits with two vectors
+// Used by:
+// - layout_pipeline.cpp (qd_init_links, qd_pipe::qd_pipe)
+static inline std::array<double, 2> qd_wrap_offset(const arma::mat &wrap, arma::uword index)
+{
+    const bool two = wrap.n_cols == 2;
+    if (wrap.n_cols == 0 ? index != 0 : index > (two ? qd_wrap_max_2 : qd_wrap_max_1))
+        throw std::invalid_argument("Wrap image " + std::to_string(index) + " does not exist: " +
+                                    (wrap.n_cols == 0 ? "without 'wrap', only image 0." : "its ring does not fit 32 bits."));
+    long long m = 0, n = 0;
+    if (index > 0 && !two)
+        m = index % 2 ? (long long)(index + 1) / 2 : -(long long)(index / 2);
+    else if (index > 0)
+    {
+        const long long i = (long long)index;
+        long long k = (long long)(std::sqrt((double)(i - 1) / 3.0 + 0.25) + 0.5); // ring
+        while (k > 1 && 1 + 3 * k * (k - 1) > i)
+            --k;
+        while (1 + 3 * (k + 1) * k <= i)
+            ++k;
+        const long long r = i - 1 - 3 * k * (k - 1), p = r / 2;
+        if (p < k)
+            m = k - p, n = p;
+        else if (p < 2 * k)
+            m = k - p, n = k;
+        else
+            m = k, n = 2 * k - 1 - p;
+        if (r % 2)
+            m = -m, n = -n;
+    }
+    const double ax = wrap.n_cols ? wrap(0, 0) : 0.0, ay = wrap.n_cols ? wrap(1, 0) : 0.0;
+    const double bx = two ? wrap(0, 1) : 0.0, by = two ? wrap(1, 1) : 0.0;
+    return {(double)m * ax + (double)n * bx, (double)m * ay + (double)n * by};
+}
+
 namespace qd_layout
 {
 

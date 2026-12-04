@@ -145,7 +145,7 @@ Layout dict
 | Key | Shape | Description |
 | --- | --- | --- |
 | `i_tx`, `i_rx`, `i_segment` | uint32, `(n_link,)` | Site, terminal and segment of each link, 0-based |
-| `image` | uint32, `(n_link,)` | Wrap image of the site, 0 = the real site |
+| `image` | uint32, `(n_link,)` | Wrap image of the site, the nearest image of the lattice: 0 = the real site, 1-6 and the rings as in [[init_link_states]] |
 | `i_conf` | uint32, `(n_link,)` | Index into `conf_names`, 0-based, from scenario, LOS and indoor state |
 | `conf_names` | list of str | Resolved conf names |
 | `los` | uint32, `(n_link,)` | 1 = line of sight |
@@ -171,7 +171,7 @@ Layout dict
   notes](python_api.html#sec-general-usage-notes)); each nested dict has its own `strict`
 - **Wrap vectors**: two vectors form a reduced basis,
   $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
-  $\pm(a_1 - a_2)$ are the nearest images
+  $\pm(a_1 - a_2)$ are the shortest lattice vectors
 - **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
   surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
   link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which

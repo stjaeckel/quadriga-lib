@@ -144,7 +144,7 @@ Class for a network layout: Tx and Rx nodes, antennas, frequencies and link stat
   repeats the cluster along one direction, e.g. along a road
 - **Wrap vectors**: two vectors form a reduced basis,
   $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
-  $\pm(a_1 - a_2)$ are the nearest images
+  $\pm(a_1 - a_2)$ are the shortest lattice vectors
 - **Validity** (`is_valid()`): checks both node tables and `links`, the values that the nodes of one site or terminal
   share ([Layout CSV files](formats.html#layout-csv-rows)), the antenna lists (a node with a band that is not set is
   reported), the frequencies, `wrap` and `pairing`
@@ -563,7 +563,8 @@ std::string quadriga_lib::layout::is_valid() const
             const double b = std::hypot(wrap(0, 1), wrap(1, 1)), det = wrap(0, 0) * wrap(1, 1) - wrap(1, 0) * wrap(0, 1);
             if (!(std::abs(det) > 1.0e-9 * a * b))
                 return "Member 'wrap' must have linearly independent columns.";
-            // A reduced basis: then +-a1, +-a2 and +-(a1 - a2) are the nearest lattice points, the wrap images of the links
+            // A reduced basis: then +-a1, +-a2 and +-(a1 - a2) are the nearest lattice points, and qd_wrap_nearest
+            // finds the nearest image of a link by a local search
             const double dot = wrap(0, 0) * wrap(0, 1) + wrap(1, 0) * wrap(1, 1), m = std::min(a * a, b * b);
             if (dot < -1.0e-3 * m || dot > 0.5 * m * (1.0 + 1.0e-3))
                 return "Member 'wrap' must have columns a1, a2 with 0 <= a1.a2 <= min(|a1|^2, |a2|^2) / 2, so that +-a1, +-a2 and +-(a1 - a2) are the "

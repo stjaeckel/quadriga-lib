@@ -12,7 +12,7 @@
 //    10 m) and the building shares of TR 38.901 Table 7.2-1 (0.8 in UMa, UMi), Table 7.2-3 (0.5 in RMa, the others in cars)
 //    and Table 7.8-1A (0.8 in SMa)
 //  - edited link states: the same terminal with the state fixed by the layout columns
-//  - wrap image: brute force over the documented image order, strict minimum of the 2D distance
+//  - wrap image: brute force over the lattice points |m|, |n| <= 30, by 2D distance, then by the documented ring order
 //  - rays: the GBSM chain of the section "Geometry-based stochastic model" called directly with the hashed seeds
 //    (gbsm_init, gbsm_draw, path_loss, lsp_generate, ssf_clusters, ssf_rays, ssf_scatterers)
 //  - link gain: -PL - O2I + 10 lg(SF) from path_loss, o2i_loss and lsp_generate at the snapshot positions, with the
@@ -25,9 +25,12 @@
 #include "quadriga_layout.hpp"
 #include "quadriga_sos.hpp"
 #include "qd_test_layout.hpp"
+#include "qd_helpers_layout.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
+#include <set>
 #include <complex>
 #include <filesystem>
 #include <string>
@@ -118,6 +121,57 @@ arma::uword nearest_image(const arma::mat &images, double sx, double sy, double 
         if (e < d)
             d = e, best = k;
     }
+    return best;
+}
+
+// Nearest lattice point m a1 + n a2 (one vector: m a1) to (x, y), relative to the site: brute force over |m|, |n| <= 30
+// by distance, then index; index by the documented ring order
+struct lattice_image
+{
+    long long m = 0, n = 0;
+    arma::uword index = 0;
+    double dx = 0.0, dy = 0.0, dist = 0.0;
+};
+arma::uword ring_index(long long m, long long n, bool two)
+{
+    if (!two)
+        return (arma::uword)(m > 0 ? 2 * m - 1 : -2 * m);
+    const long long k = std::max({std::llabs(m), std::llabs(n), std::llabs(m + n)});
+    if (k == 0)
+        return 0;
+    const long long base = 1 + 3 * k * (k - 1);
+    // Representatives (k - j, j), j = 0..k-1, (-j, k), j = 0..k-1, (k, -j), j = 1..k, each followed by its negative
+    for (long long s = 0; s < 2; ++s)
+    {
+        const long long a = s ? -m : m, b = s ? -n : n;
+        for (long long j = 0; j < k; ++j)
+            if (a == k - j && b == j)
+                return (arma::uword)(base + 2 * j + s);
+        for (long long j = 0; j < k; ++j)
+            if (a == -j && b == k)
+                return (arma::uword)(base + 2 * (k + j) + s);
+        for (long long j = 1; j <= k; ++j)
+            if (a == k && b == -j)
+                return (arma::uword)(base + 2 * (2 * k + j - 1) + s);
+    }
+    return (arma::uword)-1;
+}
+lattice_image nearest_lattice_image(const arma::mat &wrap, double x, double y)
+{
+    const bool two = wrap.n_cols == 2;
+    const double ax = wrap(0, 0), ay = wrap(1, 0), bx = two ? wrap(0, 1) : 0.0, by = two ? wrap(1, 1) : 0.0;
+    lattice_image best;
+    best.dist = arma::datum::inf, best.index = (arma::uword)-1;
+    for (long long m = -30; m <= 30; ++m)
+        for (long long n = two ? -30 : 0; n <= (two ? 30 : 0); ++n)
+        {
+            const double dx = (double)m * ax + (double)n * bx, dy = (double)m * ay + (double)n * by, e = std::hypot(x - dx, y - dy);
+            if (e > best.dist)
+                continue;
+            const arma::uword i = ring_index(m, n, two);
+            if (e < best.dist || i < best.index)
+                best.m = m, best.n = n, best.index = i, best.dx = dx, best.dy = dy, best.dist = e;
+        }
     return best;
 }
 
@@ -507,59 +561,181 @@ TEST_CASE("init_link_states - LOS and O2I states follow the documented draws")
     CHECK(n_inf < M.links.n_link());
 }
 
-TEST_CASE("init_link_states - wrap image equals the brute-force nearest image and enters the seeds")
+TEST_CASE("init_link_states - wrap image is the nearest lattice image and enters the seeds")
 {
-    // Lattice a1 = (500, 0), a2 = (250, 433); UTs inside and far outside the cluster of the two sites
-    quadriga_lib::layout L = two_sites(arma::mat{{120.0, 700.0, -380.0, 1300.0, 20.0, 260.0},
-                                                 {40.0, 120.0, -300.0, 900.0, 400.0, -330.0},
-                                                 {1.5, 1.5, 1.5, 1.5, 1.5, 1.5}});
-    L.wrap = arma::mat{{500.0, 250.0}, {0.0, 433.0127}};
+    // The UMa lattice of generate_layout, a1 = (0, 500), a2 = 500 (-sqrt(3)/2, 1/2); UTs inside the cluster of the two
+    // sites (first 7) and far outside it, among them the points (1000, 0) and (5000, -3000) seen from BS1
+    quadriga_lib::layout L = two_sites(arma::mat{{120.0, 100.0, 300.0, 400.0, 20.0, -380.0, 260.0, 1000.0, 5000.0, 1300.0, -2500.0},
+                                                 {40.0, 0.0, 0.0, 0.0, 400.0, -300.0, -330.0, 0.0, -3000.0, 900.0, 1800.0},
+                                                 {1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5}});
+    L.wrap = arma::mat{{0.0, -250.0 * std::sqrt(3.0)}, {500.0, 250.0}};
+    const arma::uword n_inside = 7;
     quadriga_lib::init_link_states(L);
     const auto &K = L.links;
-    const arma::mat img = qd_layout_images(L.wrap);
-    REQUIRE(img.n_cols == 7);
+    const arma::mat img7 = qd_layout_images(L.wrap);
     const char *site[2] = {"BS1", "BS2"};
     const double sx[2] = {0.0, 400.0}, sy[2] = {0.0, 30.0}, sz[2] = {25.0, 20.0};
     const double lambda = conf("UMa_NLOS").sp.at("LOS_state_lambda");
-    arma::uword n_wrapped = 0;
+    REQUIRE(K.n_link() == 22);
+    std::vector<lattice_image> I(K.n_link());
+    arma::uword n_far = 0;
     for (arma::uword l = 0; l < K.n_link(); ++l)
     {
         const arma::uword s = K.i_tx[l], t = K.i_rx[l];
         const double x = L.rx.pos(0, t), y = L.rx.pos(1, t);
-        const arma::uword k = nearest_image(img, sx[s], sy[s], x, y);
-        CHECK(K.image[l] == k);
-        n_wrapped += k != 0;
+        I[l] = nearest_lattice_image(L.wrap, x - sx[s], y - sy[s]);
+        CHECK(K.image[l] == I[l].index);
+        CHECK(qd_wrap_nearest(L.wrap, x - sx[s], y - sy[s]) == K.image[l]);
+        if (t < n_inside && s == 0) // inside the cluster of BS1
+            CHECK(I[l].index <= 6);
+        if (I[l].index <= 6) // then the nearest of the 7 images of ring 1
+            CHECK(K.image[l] == nearest_image(img7, sx[s], sy[s], x, y));
+        n_far += I[l].index > 6;
         const std::string cname = K.conf_names[K.i_conf[l]];
-        CHECK(K.gbsm_seed[l] == qd_layout_oracle_seed(4711, std::string("gbsm|") + site[s] + "|" + std::to_string(k) + "|" + cname));
+        CHECK(K.gbsm_seed[l] == qd_layout_oracle_seed(4711, std::string("gbsm|") + site[s] + "|" + std::to_string(I[l].index) + "|" + cname));
         // The LOS state is drawn at the distance to the virtual site, from the field of that image
-        const double d2d = K.d2d_in[l];
-        const double d2D = std::hypot(x - sx[s] - img(0, k), y - sy[s] - img(1, k));
-        const arma::vec p = quadriga_lib::los_probability("38.901_UMa", arma::vec{std::max(d2D - d2d, 0.0)}, arma::vec{sz[s]}, arma::vec{1.5});
-        const double u = field(lambda, x, y, qd_layout_oracle_seed(4711, std::string("los|") + site[s] + "|" + std::to_string(k) + "|UMa"));
+        const arma::vec p = quadriga_lib::los_probability("38.901_UMa", arma::vec{std::max(I[l].dist - K.d2d_in[l], 0.0)}, arma::vec{sz[s]}, arma::vec{1.5});
+        const double u = field(lambda, x, y, qd_layout_oracle_seed(4711, std::string("los|") + site[s] + "|" + std::to_string(I[l].index) + "|UMa"));
         CHECK(K.los[l] == (u < p(0) ? 1u : 0u));
     }
-    CHECK(n_wrapped >= 4);
+    CHECK(n_far >= 4);
+    // The two far points of BS1: 134.0 m at lattice (1, -2), index 14; 196.2 m at (0, -12), index 422
+    const lattice_image &f1 = I[link_of(K, 0, 7)], &f2 = I[link_of(K, 0, 8)];
+    CHECK(std::abs(f1.dist - 133.97) < 0.1);
+    CHECK((f1.m == 1 && f1.n == -2 && f1.index == 14));
+    CHECK(std::abs(f2.dist - 196.15) < 0.1);
+    CHECK((f2.m == 0 && f2.n == -12 && f2.index == 422));
     // Rays and channels refer to the virtual site position
     const auto rays = quadriga_lib::generate_rays(L);
     arma::umat idx;
     const auto ch = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "taps", "auto", 0.5, false, false, true, &idx);
     for (arma::uword l = 0; l < K.n_link(); ++l)
     {
-        const arma::uword s = K.i_tx[l], k = K.image[l];
-        const arma::mat v = col3(sx[s] + img(0, k), sy[s] + img(1, k), sz[s]);
-        CHECK(arma::approx_equal(rays[l][0].tx_pos, v, "absdiff", 1e-9));
+        const arma::uword s = K.i_tx[l];
+        const arma::mat v = col3(sx[s] + I[l].dx, sy[s] + I[l].dy, sz[s]);
+        CHECK(arma::approx_equal(rays[l][0].tx_pos, v, "absdiff", 1e-6));
     }
+    REQUIRE(ch.size() == 3 * 11);
     for (size_t c = 0; c < ch.size(); ++c)
     {
-        const arma::uword s = idx(0, c) == 2 ? 1 : 0, l = link_of(K, s, idx(1, c)), k = K.image[l];
-        CHECK(std::abs(ch[c].tx_pos(0, 0) - sx[s] - img(0, k)) < 1e-9);
-        CHECK(std::abs(ch[c].tx_pos(1, 0) - sy[s] - img(1, k)) < 1e-9);
+        const arma::uword s = idx(0, c) == 2 ? 1 : 0, l = link_of(K, s, idx(1, c));
+        CHECK(std::abs(ch[c].tx_pos(0, 0) - sx[s] - I[l].dx) < 1e-6);
+        CHECK(std::abs(ch[c].tx_pos(1, 0) - sy[s] - I[l].dy) < 1e-6);
     }
     // Two links of one site with equal conf and different images have different seeds
     for (arma::uword a = 0; a < K.n_link(); ++a)
         for (arma::uword b = a + 1; b < K.n_link(); ++b)
             if (K.i_tx[a] == K.i_tx[b] && K.i_conf[a] == K.i_conf[b])
                 CHECK((K.image[a] == K.image[b]) == (K.gbsm_seed[a] == K.gbsm_seed[b]));
+    // An image without lattice point is rejected by the later stages: beyond the last whole ring, or above 0 without wrap
+    auto image_error = [](const quadriga_lib::layout &M)
+    {
+        try
+        {
+            quadriga_lib::generate_rays(M);
+        }
+        catch (const std::invalid_argument &e)
+        {
+            return std::string(e.what()).find("Wrap image") != std::string::npos;
+        }
+        return false;
+    };
+    quadriga_lib::layout M = L;
+    M.links.image[0] = 4294802197u;
+    CHECK(image_error(M));
+    quadriga_lib::layout N = two_sites(four_uts());
+    quadriga_lib::init_link_states(N);
+    N.links.image[0] = 1;
+    CHECK(image_error(N));
+}
+
+TEST_CASE("init_link_states - wrap image helpers: ring order, nearest point, one vector, limits")
+{
+    const arma::mat W = {{0.0, -250.0 * std::sqrt(3.0)}, {500.0, 250.0}}; // UMa lattice
+    // Ring 1 is the order 0, +a1, -a1, +a2, -a2, +(a1 - a2), -(a1 - a2)
+    const arma::mat img7 = qd_layout_images(W);
+    for (arma::uword i = 0; i < 7; ++i)
+    {
+        const auto o = qd_wrap_offset(W, i);
+        CHECK(std::abs(o[0] - img7(0, i)) < 1e-9);
+        CHECK(std::abs(o[1] - img7(1, i)) < 1e-9);
+    }
+    // Ring k holds 6k distinct lattice points of ring k, in the documented order; nearest and offset are inverse
+    for (long long k = 1; k <= 30; ++k)
+    {
+        std::set<std::pair<long long, long long>> pts;
+        const arma::uword i0 = (arma::uword)(1 + 3 * k * (k - 1)), i1 = (arma::uword)(1 + 3 * k * (k + 1));
+        bool ok = true;
+        for (arma::uword i = i0; i < i1; ++i)
+        {
+            const auto o = qd_wrap_offset(W, i);
+            const double det = W(0, 0) * W(1, 1) - W(1, 0) * W(0, 1); // lattice coordinates by Cramer's rule
+            const arma::vec c = {(o[0] * W(1, 1) - o[1] * W(0, 1)) / det, (W(0, 0) * o[1] - W(1, 0) * o[0]) / det};
+            const long long m = std::llround(c[0]), n = std::llround(c[1]);
+            pts.insert({m, n});
+            ok = ok && std::abs(c[0] - (double)m) < 1e-9 && std::abs(c[1] - (double)n) < 1e-9 && ring_index(m, n, true) == i;
+            ok = ok && std::max({std::llabs(m), std::llabs(n), std::llabs(m + n)}) == k;
+            ok = ok && qd_wrap_nearest(W, o[0] + 3.0, o[1] - 2.0) == i;
+        }
+        CHECK(ok);
+        CHECK(pts.size() == (size_t)(6 * k));
+    }
+    // The nearest point equals the brute force: a grid of points in the UMa lattice and in a skewed one; exact ties
+    // (half steps, cell corners) in a rectangular lattice, where four points can be equidistant
+    const arma::mat Ws = {{300.0, -20.0}, {100.0, 350.0}}, Wr = {{400.0, 0.0}, {0.0, 300.0}};
+    for (const arma::mat *w : {&W, &Ws, &Wr})
+    {
+        arma::uword n_bad = 0;
+        for (double x = -5000.0; x <= 5000.0; x += 437.0)
+            for (double y = -5000.0; y <= 5000.0; y += 389.0)
+            {
+                const auto p = nearest_lattice_image(*w, x, y);
+                const auto o = qd_wrap_offset(*w, qd_wrap_nearest(*w, x, y));
+                n_bad += qd_wrap_nearest(*w, x, y) != p.index || std::abs(o[0] - p.dx) > 1e-6 || std::abs(o[1] - p.dy) > 1e-6;
+            }
+        CHECK(n_bad == 0);
+    }
+    arma::uword n_tie = 0;
+    for (double m = -4.0; m <= 4.0; m += 0.5)
+        for (double n = -4.0; n <= 4.0; n += 0.5)
+            n_tie += qd_wrap_nearest(Wr, 400.0 * m, 300.0 * n) != nearest_lattice_image(Wr, 400.0 * m, 300.0 * n).index;
+    CHECK(n_tie == 0);
+    CHECK(qd_wrap_nearest(Wr, 200.0, 150.0) == 0); // corner of the cell of 0, +a1, +a2, +(a1 + a2)
+    CHECK(qd_wrap_nearest(Wr, 600.0, 450.0) == 9); // of (1, 1), (2, 1), (1, 2), (2, 2): (1, 1) of ring 2
+    // Exact ties in a lattice with a1.a2 = min(|a1|^2, |a2|^2) / 2, where three points can be equidistant
+    const arma::mat Wh = {{2.0, 1.0}, {0.0, 2.0}};
+    n_tie = 0;
+    for (double m = -12.0; m <= 12.0; m += 0.5)
+        for (double n = -12.0; n <= 12.0; n += 0.5)
+            n_tie += qd_wrap_nearest(Wh, 2.0 * m + n, 2.0 * n) != nearest_lattice_image(Wh, 2.0 * m + n, 2.0 * n).index;
+    CHECK(n_tie == 0);
+    // One wrap vector: 3.4 a1 gets +3 a1 (index 5), -3.6 a1 gets -4 a1 (index 8); the offset across a1 does not count
+    const arma::mat W1 = arma::mat{500.0, 0.0}.t();
+    CHECK(qd_wrap_nearest(W1, 1700.0, 80.0) == 5);
+    CHECK(qd_wrap_nearest(W1, -1800.0, -300.0) == 8);
+    CHECK(qd_wrap_nearest(W1, 250.0, 0.0) == 0);
+    CHECK(qd_wrap_offset(W1, 5)[0] == 1500.0);
+    CHECK(qd_wrap_offset(W1, 8)[0] == -2000.0);
+    CHECK(qd_wrap_offset(W1, 4294967295u)[0] == 500.0 * 2147483648.0);
+    // A slanted vector a1 = (300, 400): 3.4 a1 and 200.3 a1, each moved by 60 m across a1, get +3 a1 and +200 a1
+    const arma::mat W1s = arma::mat{300.0, 400.0}.t();
+    CHECK(qd_wrap_nearest(W1s, 3.4 * 300.0 - 48.0, 3.4 * 400.0 + 36.0) == 5);
+    CHECK(qd_wrap_nearest(W1s, 200.3 * 300.0 - 48.0, 200.3 * 400.0 + 36.0) == 399);
+    // No wrap: image 0 only
+    const arma::mat W0;
+    CHECK(qd_wrap_nearest(W0, 1.0e7, -3.0e6) == 0);
+    CHECK(qd_wrap_offset(W0, 0)[0] == 0.0);
+    CHECK_THROWS_AS(qd_wrap_offset(W0, 1), std::invalid_argument);
+    // Two vectors: the last whole ring that fits 32 bits is 37836
+    CHECK_NOTHROW(qd_wrap_offset(W, 4294802196u));
+    CHECK_THROWS_AS(qd_wrap_offset(W, 4294802197u), std::invalid_argument);
+    const auto o = qd_wrap_offset(W, 4294802196u);
+    CHECK(qd_wrap_nearest(W, o[0], o[1]) == 4294802196u);
+    CHECK_THROWS_AS(qd_wrap_nearest(W, 0.0, 500.0 * 37837.0), std::invalid_argument);
+    CHECK_THROWS_AS(qd_wrap_nearest(W, 1.0e11, 0.0), std::invalid_argument);
+    CHECK_THROWS_AS(qd_wrap_nearest(W, 0.0, 500.0 * 3506826113.0), std::invalid_argument); // ring index overflows 64 bits
+    CHECK_THROWS_AS(qd_wrap_nearest(W, arma::datum::nan, 0.0), std::invalid_argument);
+    CHECK_THROWS_AS(qd_wrap_nearest(W1, arma::datum::inf, 0.0), std::invalid_argument);
 }
 
 TEST_CASE("init_link_states - seeds, reproducibility and an added UT")
@@ -1371,7 +1547,6 @@ TEST_CASE("init_link_states - a change of scenario or indoor starts a segment, t
     CHECK(qd_layout_same_int(K.i_tx, arma::u32_vec{0, 0, 0, 1, 1, 1, 0, 0, 1, 1}));
     CHECK(qd_layout_same_int(K.i_segment, arma::u32_vec{0, 1, 2, 0, 1, 2, 0, 1, 0, 1}));
     const arma::uword start[2][3] = {{0, 2, 4}, {6, 7, 0}};
-    const arma::mat images = qd_layout_images(L.wrap);
     const char *site[2] = {"BS1", "BS2"};
     const double sx[2] = {0.0, 400.0}, sy[2] = {0.0, 30.0}, sz[2] = {25.0, 20.0};
     const double lambda = conf("UMa_NLOS").sp.at("LOS_state_lambda");
@@ -1379,10 +1554,11 @@ TEST_CASE("init_link_states - a change of scenario or indoor starts a segment, t
     for (arma::uword l = 0; l < K.n_link(); ++l)
     {
         const arma::uword s = K.i_tx[l], t = K.i_rx[l], k = K.i_segment[l], r0 = start[t][0], r = start[t][k];
-        const arma::uword img = nearest_image(images, sx[s], sy[s], L.rx.pos(0, r0), L.rx.pos(1, r0));
+        const lattice_image I0 = nearest_lattice_image(L.wrap, L.rx.pos(0, r0) - sx[s], L.rx.pos(1, r0) - sy[s]);
+        const arma::uword img = I0.index;
         CHECK(K.image[l] == img);
-        n_moved += nearest_image(images, sx[s], sy[s], L.rx.pos(0, r), L.rx.pos(1, r)) != img;
-        const double x = L.rx.pos(0, r), y = L.rx.pos(1, r), vx = sx[s] + images(0, img), vy = sy[s] + images(1, img);
+        n_moved += nearest_lattice_image(L.wrap, L.rx.pos(0, r) - sx[s], L.rx.pos(1, r) - sy[s]).index != img;
+        const double x = L.rx.pos(0, r), y = L.rx.pos(1, r), vx = sx[s] + I0.dx, vy = sy[s] + I0.dy;
         const std::string img_s = std::to_string(img);
         if (t == 0 && k == 1) // the exact name fixes NLOS
             CHECK(K.los[l] == 0);

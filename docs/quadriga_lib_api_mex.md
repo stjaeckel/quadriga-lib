@@ -4614,7 +4614,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#layout) · [Python](quadriga_lib_api_pyth
 | Field | Size | Description |
 | --- | --- | --- |
 | `i_tx`, `i_rx`, `i_segment` | uint32, `[n_link, 1]` | Site, terminal and segment of each link, 1-based |
-| `image` | uint32, `[n_link, 1]` | Wrap image of the site, 0 = the real site |
+| `image` | uint32, `[n_link, 1]` | Wrap image of the site, the nearest image of the lattice: 0 = the real site, 1-6 and the rings as in [init_link_states](#init_link_states) |
 | `i_conf` | uint32, `[n_link, 1]` | Index into `conf_names`, 1-based, from scenario, LOS and indoor state |
 | `conf_names` | cell `[n_conf, 1]` of char | Resolved conf names |
 | `los` | uint32, `[n_link, 1]` | 1 = line of sight |
@@ -4640,7 +4640,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#layout) · [Python](quadriga_lib_api_pyth
   has its own `strict`
 - **Wrap vectors**: two vectors form a reduced basis,
   $0 \le a_1 \cdot a_2 \le \min(\lvert a_1 \rvert^2, \lvert a_2 \rvert^2) / 2$, so that $\pm a_1$, $\pm a_2$ and
-  $\pm(a_1 - a_2)$ are the nearest images
+  $\pm(a_1 - a_2)$ are the shortest lattice vectors
 - **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
   surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
   link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
@@ -5349,9 +5349,15 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
   them, and any other name is a user conf file, used in either state without O2I loss. A conf that several families list
   (`Indoor_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
   with [conf_file_list](#conf_file_list), the folders of `config_dirs` first
-- **Wrap image**: the image of the site (`layout.wrap`) with the shortest 2D distance to the first position of the
-  terminal, ties to the lowest index in the order 0, $+a_1$, $-a_1$, $+a_2$, $-a_2$, $+(a_1 - a_2)$, $-(a_1 - a_2)$; all
-  distances of the link use this virtual site position
+- **Wrap image**: the lattice image $m a_1 + n a_2$ of the site (`layout.wrap`; one vector: $m a_1$) nearest in 2D to
+  the first position of the terminal; all distances of the link use this virtual site position, the `tx_pos` of its
+  rays and channels
+  - Ties go to the lower index
+  - Indices 0-6: 0, $+a_1$, $-a_1$, $+a_2$, $-a_2$, $+(a_1 - a_2)$, $-(a_1 - a_2)$
+  - Then ring by ring: ring $k = \max(|m|, |n|, |m + n|)$ starts at index $1 + 3k(k - 1)$ and lists the points
+    $(m, n) = (k - j, j)$ for $j = 0 \ldots k - 1$, $(-j, k)$ for $j = 0 \ldots k - 1$ and $(k, -j)$ for $j = 1 \ldots k$,
+    each followed by its negative
+  - One vector: $2k - 1$ is $+k a_1$, $2k$ is $-k a_1$
 - **O2I state** per terminal, from spatially correlated fields at its first position (TR 38.901 clause 7.6.3.3):
   building UTs with the share of TR 38.901 Table 7.2-1 (0.8 in UMa and UMi), Table 7.2-3 (0.5 in RMa) and Table 7.8-1A
   (0.8 in SMa), the other UTs outdoors or, in RMa and SMa, in cars; residential or commercial building in SMa (0.9); the

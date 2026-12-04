@@ -91,6 +91,16 @@ class test_case(unittest.TestCase):
         self.assertTrue(same(L2["tx"], L["tx"]))  # the rest is unchanged
         self.assertEqual(L["links"]["i_tx"].size, 0)  # the input stays unchanged
 
+    def test_wrap_image(self):
+        # UMa lattice: each link uses the nearest lattice image, also outside ring 1 (U1-B: index 13, U2-A: index 14)
+        L = dict(self.L)
+        L["wrap"] = np.array([[0.0, -250.0 * np.sqrt(3.0)], [500.0, 250.0]])
+        L2 = quadriga_lib.layout.init_link_states(L, seed=5)
+        npt.assert_array_equal(L2["links"]["image"], [0, 13, 14, 0])
+        rays = quadriga_lib.layout.generate_rays(L2)
+        npt.assert_allclose(rays[1][0]["tx_pos"], [1000.0 - 500.0 * np.sqrt(3.0), 0.0, 25.0], atol=1e-6)
+        npt.assert_allclose(rays[2][0]["tx_pos"], [500.0 * np.sqrt(3.0), 0.0, 25.0], atol=1e-6)
+
     def test_seed(self):
         L = self.L
         L2 = quadriga_lib.layout.init_link_states(L, seed=5)

@@ -56,7 +56,7 @@ namespace quadriga_lib
     {
       public:
         arma::u32_vec i_tx, i_rx, i_segment;              // Site, terminal and segment of each propagation link, 0-based, [n_link]
-        arma::u32_vec image;                              // Wrap image, 0 = real site, [n_link]
+        arma::u32_vec image;                              // Nearest wrap image, 0 = real site, 1-6 and rings as in init_link_states, [n_link]
         arma::u32_vec i_conf;                             // Index into conf_names, derived from scenario, LOS and indoor state, [n_link]
         std::vector<std::string> conf_names;              // Resolved conf names, [n_conf]
         arma::u32_vec los;                                // 1 = LOS, [n_link]

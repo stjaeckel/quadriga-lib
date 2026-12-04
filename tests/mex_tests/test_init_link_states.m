@@ -59,6 +59,15 @@ assertTrue( isequaln( L5.links, L4.links ) );
 L6 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 6 );
 assertFalse( isequal( L6.links.gbsm_seed, L2.links.gbsm_seed ) );
 
+%% Wrap images: the UMa lattice; each link uses the nearest lattice image, also outside ring 1 (U1-B: 13, U2-A: 14)
+Lw = L;
+Lw.wrap = [ 0, -250 * sqrt( 3 ); 500, 250 ];
+Lw = quadriga_lib.init_link_states( Lw, '38.901', [], false, 2e9, 0, 100, '', 5 );
+assertEqual( Lw.links.image, uint32( [ 0; 13; 14; 0 ] ) );
+rays = quadriga_lib.generate_rays( Lw );
+assertElementsAlmostEqual( rays{2}(1).tx_pos, [ 1000 - 500 * sqrt( 3 ); 0; 25 ], 'absolute', 1e-6 );
+assertElementsAlmostEqual( rays{3}(1).tx_pos, [ 500 * sqrt( 3 ); 0; 25 ], 'absolute', 1e-6 );
+
 %% Optional inputs: method, o2i_low, pol_variability, anchor_freq, bandwidth, n_ray_max, sos_preset
 Lb = quadriga_lib.init_link_states( L, '38.901_MF_LB', [], false, 2e9, 4e8, 50, '', 5 );
 assertEqual( Lb.links.method, '38.901_MF_LB' );
