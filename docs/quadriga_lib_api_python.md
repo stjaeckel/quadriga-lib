@@ -8,6 +8,7 @@ lang: en-US
 # General usage notes
 
 - Each function has a 1-line short description, optional detailed notes, a Usage block, and Inputs/Outputs sections.
+- `help(quadriga_lib.channel.tdl)` and Shift-Tab in Jupyter show the same documentation as plain text, after the signature line.
 - The conventions and shared quantities of the C++ [Glossary](quadriga_lib_api_cpp.md#glossary) apply; the points below are specific to Python.
 - `import quadriga_lib`; all functions live in its submodules `arrayant`, `channel`, `tools`, `RTtools`, `sos`, `gbsm` and `layout`, except `version` and `components`, which are at the top level. A name drops the prefix that would repeat its submodule (`arrayant_`, `channel_` and `get_channels_`, `sos_`, `gbsm_`, `layout_`): C++ `get_channels_spherical` is `quadriga_lib.channel.spherical`. The Usage line shows the full call, e.g. `quadriga_lib.tools.acdf(...)` or `quadriga_lib.version()`.
 - Array shapes follow in backticks as numpy shapes, e.g. `(n_rx, n_tx, n_path)`; `(n,)` is a 1D array.

@@ -153,6 +153,7 @@ def _plain(parts):
     for kind, s in parts:
         if kind == "text":
             s = re.sub(r'(?<!\\)`', '', s.replace('<br>', '').replace('*', ''))  # also a backtick without its pair
+            s = re.sub(r'<sup>(.*?)</sup>', r'^\1', s)
             s = re.sub(r'\\([!-/:-@\[-`{-~])', r'\1', s)
         out += latex_to_text(s) if kind == "math" else s
     return out
@@ -225,14 +226,14 @@ def _cells(row):
     return [c.strip().replace("\\|", "|").replace("<br>", " ") for c in re.split(r"(?<!\\)\|", row)]
 
 
-def render_table(rows, mex_dir):
+def render_table(rows, resolve):
     """Help lines of a Markdown table: aligned columns, or one block of 'column: value' lines per row if wider than
-    HELP_WIDTH."""
+    HELP_WIDTH; resolve as in plain_links."""
     indent = " " * (len(rows[0]) - len(rows[0].lstrip()))
-    head = [plain_text(plain_links(c, mex_dir)) for c in _cells(rows[0])]
+    head = [plain_text(plain_links(c, resolve)) for c in _cells(rows[0])]
     align = [(c.startswith(":") and c.endswith(":")) * "c" or c.endswith(":") * "r" for c in _cells(rows[1])]
     align += [""] * (len(head) - len(align))
-    body = [([plain_text(plain_links(c, mex_dir)) for c in _cells(r)] + [""] * len(head))[:len(head)] for r in rows[2:]]
+    body = [([plain_text(plain_links(c, resolve)) for c in _cells(r)] + [""] * len(head))[:len(head)] for r in rows[2:]]
     widths = [max(_width(r[k]) for r in [head] + body) for k in range(len(head))]
     if 4 + len(indent) + sum(widths) + 2 * (len(widths) - 1) <= HELP_WIDTH:
         def pad(s, w, a):
@@ -252,43 +253,53 @@ def render_table(rows, mex_dir):
     return out
 
 
-def plain_links(line, mex_dir):
-    """[[name]] and .[[name]] become the name if mex_dir holds <name in lower case>.cpp (a MEX function);
-    otherwise the name is a named section description and the link becomes 'name (<URL of its entry>)'.
-    [text](url) and a raw <a ... href="url">text</a> become 'text (url)', with the site URL before a url relative to the
-    site root (not before one that starts with '#' or '../')."""
-    def wiki(m):
-        name = m.group(1)
+def mex_links(mex_dir):
+    """The link text of [[name]] in the MATLAB help: the name if mex_dir holds <name in lower case>.cpp (a MEX
+    function); otherwise the name is a named section description and the link becomes 'name (<URL of its entry>)'."""
+    def resolve(name):
         if os.path.isfile(os.path.join(mex_dir, name.lower() + ".cpp")):
             return name
         return "%s (%s/mex_api.html#%s)" % (name, SITE_BASE_URL, name.lower())
+    return resolve
+
+
+def plain_links(line, resolve):
+    """[[name]] and .[[name]] become resolve(name); resolve is a function, or a MEX folder for mex_links(folder).
+    [text](url) and a raw <a ... href="url">text</a> become 'text (url)', with the site URL before a url relative to the
+    site root (not before one that starts with '#' or '../'). Code spans stay as written."""
+    resolve = mex_links(resolve) if isinstance(resolve, str) else resolve
 
     def link(text, url):
         return "%s (%s)" % (text, url if re.match(r"[a-z]+:|#|\.\./", url) else SITE_BASE_URL + "/" + url)
 
-    line = re.sub(r"\[\[([^\[\]]+)\]\]", wiki, line)
-    line = re.sub(r'<a [^>]*href="([^"]*)"[^>]*>([^<]*)</a>', lambda m: link(m.group(2), m.group(1)), line)
-    return re.sub(r"\[([^\]]*)\]\(([^)\s]*)\)", lambda m: link(m.group(1), m.group(2)), line)
+    def links(s):
+        s = re.sub(r"\[\[([^\[\]]+)\]\]", lambda m: resolve(m.group(1)), s)
+        s = re.sub(r'<a [^>]*href="([^"]*)"[^>]*>([^<]*)</a>', lambda m: link(m.group(2), m.group(1)), s)
+        return re.sub(r"\[([^\]]*)\]\(([^)\s]*)\)", lambda m: link(m.group(1), m.group(2)), s)
+
+    parts = _CODE_RE.split(line)  # text, then backticks and code of each span
+    return "".join(links(p) if k % 3 == 0 else p if k % 3 == 1 else p + parts[k - 1] for k, p in enumerate(parts))
 
 
-def markdown_converter(content_md, mex_dir):
+def markdown_converter(content_md, resolve):
+    """The help text of a block with the prefix '%'; resolve as in plain_links."""
     lines = content_md.split('\n')
-    content_mat = ['% ' + lines[0], '% ' + plain_text(plain_links(lines[1], mex_dir))] if len(lines) > 1 else ['% ' + lines[0]]
+    content_mat = ['% ' + lines[0], '% ' + plain_text(plain_links(lines[1], resolve))] if len(lines) > 1 else ['% ' + lines[0]]
     body = lines[2:]
     for kind, first, end in blocks(body):
         line = body[first]
         if kind == "code":  # fence lines are left out; the lines between them are kept as written
             content_mat += ['%   ' + ln for ln in body[first + 1:end] if not ln.startswith('```')]
         elif kind == "table":
-            content_mat += ['%   ' + ln for ln in render_table(body[first:end], mex_dir)]
+            content_mat += ['%   ' + ln for ln in render_table(body[first:end], resolve)]
         elif kind == "display":
             tex = " ".join(ln.strip() for ln in body[first:end])[2:-2]
             indent = len(line) - len(line.lstrip())
             content_mat.append('%   ' + " " * (indent + 4) + latex_to_text(tex))
         elif line.startswith('#'):  # the '#' go before the links become URLs, which hold a '#'
-            content_mat.append('%' + plain_text(plain_links(line.replace('#', ''), mex_dir)))
+            content_mat.append('%' + plain_text(plain_links(line.replace('#', ''), resolve)))
         else:
-            linked = [plain_links(ln, mex_dir) for ln in body[first:end]]
+            linked = [plain_links(ln, resolve) for ln in body[first:end]]
             content_mat += ['%   ' + _plain(parts) for parts in paragraph_parts(linked)]
     return '\n'.join(content_mat)
 

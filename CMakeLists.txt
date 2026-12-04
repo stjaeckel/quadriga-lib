@@ -501,6 +501,18 @@ if (BUILD_PYTHON)
         api_python/python_gbsm.cpp
         api_python/python_layout.cpp
     )
+    # Docstrings: the doc blocks of api_python/ as a table of strings (docs_builder/README.md, "extract_python_docs.py")
+    file(GLOB PY_DOC_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/api_python/*.cpp)
+    add_custom_command(
+        OUTPUT ${CMAKE_BINARY_DIR}/python_docs.cpp
+        COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/docs_builder/extract_python_docs.py
+                ${CMAKE_SOURCE_DIR}/api_python ${CMAKE_BINARY_DIR}/python_docs.cpp
+        DEPENDS ${PY_DOC_SOURCES} ${CMAKE_SOURCE_DIR}/docs_builder/extract_python_docs.py
+                ${CMAKE_SOURCE_DIR}/docs_builder/extract_matlab_comments.py
+        COMMENT "Building Python docstrings python_docs.cpp"
+        VERBATIM
+    )
+    list(APPEND PYTHON_SOURCES ${CMAKE_BINARY_DIR}/python_docs.cpp)
     # The units compile in an object library, which does not wait for the core library
     add_library(quadriga_py_obj OBJECT ${PYTHON_SOURCES})
     target_include_directories(quadriga_py_obj PRIVATE
