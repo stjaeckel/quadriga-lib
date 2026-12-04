@@ -107,5 +107,20 @@ class test_case(unittest.TestCase):
             _, mtl = quadriga_lib.RTtools.subdivide_triangles(1, self.tri, source)
             npt.assert_array_equal(mtl, np.array([2**60 + 1], dtype=np.uint64))
 
+    def test_channel_dict_n_interact(self):
+        # n_interact of a channel dict, as a list per snapshot or as one array, is read as an integer input
+        rng = np.random.default_rng(1)
+        chan = {"rx_pos": rng.random((3, 1)), "tx_pos": rng.random((3, 1)), "center_freq": 3e9,
+                "coeff": [rng.random((1, 1, 2)) + 0j], "delay": [np.zeros((1, 1, 2))], "interact_coord": [rng.random((3, 2))]}
+        with tempfile.TemporaryDirectory() as folder:
+            fn = os.path.join(folder, "c.obj")
+            for bad in ([np.array([1.9, 1.0])], [np.array([True, True])], [[1, True]], np.array([[1.9], [1.0]])):
+                with self.subTest(n_interact=bad):
+                    with self.assertRaises(ValueError) as ctx:
+                        quadriga_lib.channel.export_channel_obj(fn, dict(chan, n_interact=bad))
+                    self.assertIn("Input 'chan.n_interact' must contain integers", str(ctx.exception))
+            for good in ([np.array([1, 1])], [[1.0, 1]], np.array([[1], [1]], dtype=np.uint32)):
+                quadriga_lib.channel.export_channel_obj(fn, dict(chan, n_interact=good))
+
 if __name__ == "__main__":
     unittest.main()

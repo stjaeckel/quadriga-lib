@@ -890,11 +890,11 @@ static inline std::vector<arma::Cube<dtype>> qd_python_numpy2arma_vecCube(const 
 // 1D input → vector with 1 entry; 2D input → vector with n_cols entries (one Col per column).
 // Always copies (column extraction cannot alias). None → empty vector.
 template <typename dtype>
-static inline std::vector<arma::Col<dtype>> qd_python_numpy2arma_vecCol(const py::handle &obj)
+static inline std::vector<arma::Col<dtype>> qd_python_numpy2arma_vecCol(const py::handle &obj, const std::string &var_name = "")
 {
     if (obj.is_none())
         return {};
-    const auto mat = qd_python_numpy2arma_Mat<dtype>(obj, true);
+    const auto mat = qd_python_numpy2arma_Mat<dtype>(obj, true, false, var_name);
     std::vector<arma::Col<dtype>> output(mat.n_cols);
     for (arma::uword c = 0; c < mat.n_cols; ++c)
         output[c] = mat.col(c);

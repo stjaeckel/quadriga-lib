@@ -424,8 +424,21 @@ static inline quadriga_lib::channel<double> qd_python_dict2channel(const py::dic
         else // std::vector<arma::Col<double or unsigned>>
         {
             using T = typename M::value_type::elem_type;
-            member = is_list ? qd_python_list2vector_Col<T>(py::reinterpret_borrow<py::list>(v))
-                             : qd_python_numpy2arma_vecCol<T>(v);
+            if constexpr (std::is_integral_v<T>) // each list entry is checked as an integer input
+            {
+                const std::string name = var_name.empty() ? std::string(key) : var_name + "." + key;
+                if (!is_list)
+                    member = qd_python_numpy2arma_vecCol<T>(v, name);
+                else
+                {
+                    member.clear();
+                    for (const py::handle e : v)
+                        member.push_back(qd_python_numpy2arma_Col<T>(e, false, false, name));
+                }
+            }
+            else
+                member = is_list ? qd_python_list2vector_Col<T>(py::reinterpret_borrow<py::list>(v))
+                                 : qd_python_numpy2arma_vecCol<T>(v);
         }
     };
 
