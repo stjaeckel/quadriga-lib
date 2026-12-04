@@ -56,6 +56,7 @@ rays = quadriga_lib.generate_rays( layout, i_link, scatterers );
 ## See also:
 - [[init_link_states]] (stage 1), [[get_channels_from_rays]] (stage 3)
 - [[ssf_rays]] (the ray data)
+- [[link_lsp]] (the large-scale parameters the rays are drawn from)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

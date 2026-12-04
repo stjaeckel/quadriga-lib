@@ -1098,7 +1098,7 @@ TEST_CASE("get_channels_from_rays - the random environment height is held along 
     CHECK(arma::approx_equal(kc / kc(0), kfr, "reldiff", 1e-9));
 }
 
-TEST_CASE("get_channels_from_rays - output order, index, names and pairing")
+TEST_CASE("get_channels_from_rays - output order, chan_ind, names and pairing")
 {
     // UT1 has two panels (sectors 0 and 1), two frequencies; the pair BS2-UT2 is not linked
     quadriga_lib::layout L = two_sites(four_uts().cols(0, 1));

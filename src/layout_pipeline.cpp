@@ -1126,34 +1126,48 @@ class qd_pipe
         return (arma::uword)std::min(m, (double)K.n_ray_max);
     }
 
+    // Large-scale parameters of the links 'ls' of group g at the start of their segments, [n, n_freq, 8], and their
+    // positions rx [3, n], floors fl [n] and the "lsf" set rnd; the optional outputs of lsp_generate on request. The draw
+    // of group_rays and link_lsp, so that the returned values are those the rays are drawn from
+    void group_lsp(arma::uword g, const std::vector<arma::uword> &ls, arma::mat &rx, arma::u32_vec &fl, arma::mat &rnd, arma::cube &lsp,
+                   arma::vec *toa = nullptr, arma::cx_mat *gre = nullptr, arma::mat *eod = nullptr, arma::cube *mu = nullptr, arma::cube *sg = nullptr)
+    {
+        const grp &G = groups[g];
+        const qd_conf &c = confs[G.conf];
+        const arma::uword n = (arma::uword)ls.size();
+        rx.set_size(3, n), fl.set_size(n);
+        arma::vec d2d(n);
+        for (arma::uword j = 0; j < n; ++j)
+            rx.col(j) = rx0(ls[j]), fl[j] = floor_id[ls[j]], d2d[j] = d2d_in[ls[j]];
+        const arma::cube &ph_lsf = lsf(g); // Initializes the phases and the rotation of the group on first use
+        rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", G.tx, rx, ph_lsf, G.lsf_rot, -1, K.sos_preset, fl, {}, dual[G.site] != 0, true);
+        arma::mat sf;
+        quadriga_lib::path_loss(c.pl, c.pp, G.sp, L.center_freq, G.tx, rx, &sf, qd ? d2d : arma::vec(), arma::vec(rnd.col(10)));
+        quadriga_lib::lsp_generate(G.sp, L.center_freq, G.tx, rx, rnd, lsp, sf, toa, gre, eod, mu, sg);
+    }
+
     // Rays of the links 'ls' of group g into out[pos[j]]
     void group_rays(arma::uword g, const std::vector<arma::uword> &ls, const std::vector<arma::uword> &pos, bool scatterers,
                     std::vector<std::vector<quadriga_lib::gbsm_rays>> &out)
     {
         const grp &G = groups[g];
         const qd_spmap &sp = G.sp;
-        const qd_conf &c = confs[G.conf];
         const std::string &preset = K.sos_preset;
         const bool dm = dual[G.site] != 0;
         const arma::uword n = (arma::uword)ls.size();
         const arma::vec &fc = L.center_freq;
-        arma::mat rx(3, n);
-        arma::u32_vec fl(n);
-        arma::vec d2d(n);
         std::vector<bool> o2i(n);
         for (arma::uword j = 0; j < n; ++j)
-            rx.col(j) = rx0(ls[j]), fl[j] = floor_id[ls[j]], d2d[j] = d2d_in[ls[j]], o2i[j] = building(ls[j]);
+            o2i[j] = building(ls[j]);
         const arma::mat &tx = G.tx;
 
-        arma::mat rnd, sf, eod, rc;
+        arma::mat rx, rnd, eod, rc;
+        arma::u32_vec fl;
         arma::cx_mat gre;
-        const arma::cube &ph_lsf = lsf(g); // Initializes the phases and the rotation of the group on first use
-        rnd = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph_lsf, groups[g].lsf_rot, -1, preset, fl, {}, dm, true);
-        quadriga_lib::path_loss(c.pl, c.pp, sp, fc, tx, rx, &sf, qd ? d2d : arma::vec(), arma::vec(rnd.col(10)));
         const bool gr = sp.at("GR_enabled") != 0.0;
         arma::cube lsp, mu, sg;
         arma::vec toa;
-        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, sf, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
+        group_lsp(g, ls, rx, fl, rnd, lsp, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
         arma::mat rot;
         arma::cube ph = quadriga_lib::gbsm_init(sp, "cluster", G.seed, -1, preset, {}, {}, false, true, true, &rot);
         rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, -1, preset, fl, {}, dm, true);
@@ -1222,8 +1236,10 @@ class qd_pipe
                     quadriga_lib::ssf_scatterers(r);
     }
 
-    // Rays of the links 'sel' in this order, [n_out][1 or n_freq]
-    std::vector<std::vector<quadriga_lib::gbsm_rays>> rays(const std::vector<arma::uword> &sel, bool scatterers)
+    // Calls f(g, ls, pos) for each group g with links in 'sel': its links ls and their positions pos in 'sel'; the groups
+    // in parallel, each by one thread
+    template <typename F>
+    void for_groups(const std::vector<arma::uword> &sel, F &&f)
     {
         prepare(sel);
         std::vector<std::vector<arma::uword>> ls(groups.size()), pos(groups.size());
@@ -1237,17 +1253,36 @@ class qd_pipe
                 if (qd)
                     lsf((arma::uword)g); // bias removal before the parallel region; cached for stage 3
             }
-        std::vector<std::vector<quadriga_lib::gbsm_rays>> out(sel.size());
         qd_batch_loop(todo.size(), todo.size() >= qd_par_rays, nullptr, [&](size_t i)
                       {
                           const arma::uword g = todo[i];
                           qd_named("Site '" + L.tx.name[S.site_nodes[groups[g].site][0]] + "', conf '" + K.conf_names[groups[g].conf] + "': ", [&]
-                                   {
-                                       if (!qd)
-                                           lsf(g); // each group is handled by one thread
-                                       group_rays(g, ls[g], pos[g], scatterers, out);
-                                   });
+                                   { f(g, ls[g], pos[g]); });
                       });
+    }
+
+    // Rays of the links 'sel' in this order, [n_out][1 or n_freq]
+    std::vector<std::vector<quadriga_lib::gbsm_rays>> rays(const std::vector<arma::uword> &sel, bool scatterers)
+    {
+        std::vector<std::vector<quadriga_lib::gbsm_rays>> out(sel.size());
+        for_groups(sel, [&](arma::uword g, const std::vector<arma::uword> &ls, const std::vector<arma::uword> &pos)
+                   { group_rays(g, ls, pos, scatterers, out); });
+        return out;
+    }
+
+    // Large-scale parameters of the links 'sel' in this order, [n_out, n_freq, 8]
+    arma::cube lsp(const std::vector<arma::uword> &sel)
+    {
+        arma::cube out(sel.size(), n_freq, 8);
+        for_groups(sel, [&](arma::uword g, const std::vector<arma::uword> &ls, const std::vector<arma::uword> &pos)
+                   {
+                       arma::mat rx, rnd;
+                       arma::u32_vec fl;
+                       arma::cube x;
+                       group_lsp(g, ls, rx, fl, rnd, x);
+                       for (size_t j = 0; j < ls.size(); ++j)
+                           out.row(pos[j]) = x.row(j);
+                   });
         return out;
     }
 
@@ -1659,14 +1694,14 @@ std::vector<quadriga_lib::channel<double>> qd_channels(qd_pipe &P, const std::ve
 }
 
 // Tx node, Rx node and frequency index of channels [n_freq * n_item]
-void qd_index(const std::vector<qd_item> &items, arma::uword n_freq, arma::umat *index)
+void qd_index(const std::vector<qd_item> &items, arma::uword n_freq, arma::umat *chan_ind)
 {
-    if (index == nullptr)
+    if (chan_ind == nullptr)
         return;
     const size_t n_item = items.size();
-    index->set_size(3, n_item * n_freq);
+    chan_ind->set_size(3, n_item * n_freq);
     for (size_t c = 0; c < n_item * n_freq; ++c)
-        (*index)(0, c) = items[c % n_item].tx, (*index)(1, c) = items[c % n_item].rx, (*index)(2, c) = c / n_item;
+        (*chan_ind)(0, c) = items[c % n_item].tx, (*chan_ind)(1, c) = items[c % n_item].rx, (*chan_ind)(2, c) = c / n_item;
 }
 
 // The links of an i_link argument: all, or the given ones without repetition
@@ -1932,12 +1967,60 @@ std::vector<std::vector<gbsm_rays>> quadriga_lib::generate_rays(
 ## See also:
 - [[init_link_states]] (stage 1), [[get_channels_from_rays]] (stage 3)
 - [[gbsm_rays]] (the ray data)
+- [[link_lsp]] (the large-scale parameters the rays are drawn from)
 MD!*/
 
 std::vector<std::vector<quadriga_lib::gbsm_rays>> quadriga_lib::generate_rays(const layout &layout, const uint_list &i_link, bool scatterers)
 {
     qd_pipe P(layout, layout.links, true);
     return P.rays(qd_selection(i_link, layout.links.n_link()), scatterers);
+}
+
+/*!MD
+# link_lsp
+Large-scale parameters of the propagation links of a layout, as drawn for their rays
+
+- The delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that [[generate_rays]]
+  draws for each link from its conf file before it draws the clusters and rays, without drawing the rays
+- The values at the drop: the first row of the segment of the terminal and the site at its wrap image, as in
+  [[generate_rays]]; the values of a link do not depend on the other requested links
+
+## Declaration:
+```
+arma::cube quadriga_lib::link_lsp(
+    const layout &layout,
+    const uint_list &i_link = {});
+```
+
+## Inputs:
+- **`layout`** — Layout with links from [[init_link_states]]; throws if a member that determines the links changed since
+  then, or if the sizes of its members do not match
+- **`i_link`** *(optional)* — Propagation links, 0-based, without repetition; omitted = all; `[n_out]`
+
+## Returns:
+- LSPs per link (in the order of `i_link`) and frequency, the last dimension as in [[lsp_generate]]: delay spread DS in
+  [s], K-factor KF and shadow fading SF as power ratios, azimuth spreads of departure and arrival ASD, ASA and elevation
+  spreads ESD, ESA in [deg], cross-polarization ratio XPR (power ratio); `[n_out, n_freq, 8]`
+
+## Notes:
+- **KF**: the power of the LOS ray over that of the other rays; 1e-10 for links whose conf file has no LOS ray
+  (`KF_mu` = -100 dB: NLOS and O2I). **SF**: the shadow fading of the link gain at the drop, $10 \log_{10} \mathrm{SF}$ in dB
+- **Drawn and measured**: at one frequency, the rays of `"quadriga"` have this KF and DS (several frequencies share
+  the delays). The TR methods draw the cluster delays and powers at random: the DS of their rays is 0.75 to 1.2 times the
+  drawn value for 80 % of the UMa NLOS links, and their KF is slightly higher where clusters 25 dB below the strongest
+  are dropped; `"38.901_MF"` shapes the clusters with the LSPs at the anchor frequency. The angular spreads of the
+  rays agree only statistically
+
+## See also:
+- [[generate_rays]] (the rays drawn from these values)
+- [[get_channels_tr38901]] (`chan_ind` names the link of each channel)
+- [[lsp_generate]] (the model of the values)
+MD!*/
+
+arma::cube quadriga_lib::link_lsp(const layout &layout, const uint_list &i_link)
+{
+    qd_pipe P(layout, layout.links, true);
+    return P.lsp(qd_selection(i_link, layout.links.n_link()));
 }
 
 /*!MD
@@ -1966,7 +2049,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
     bool oxygen = false,
     bool use_absolute_delays = false,
     bool link_gain = true,
-    arma::umat *index = nullptr);
+    arma::umat *chan_ind = nullptr);
 ```
 
 ## Inputs:
@@ -1990,7 +2073,10 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   and shadow fading; the K-factor ratio stays
 
 ## Output:
-- **`index`** *(optional)* — Tx node, Rx node and frequency index of each channel, 0-based; `[3, n_channel]`
+- **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[3, n_channel]`:
+  - row 0: Tx node, the entry of `layout.tx`
+  - row 1: Rx node, the entry of `layout.rx`
+  - row 2: frequency, the entry of `layout.center_freq`
 
 ## Returns:
 - Channels, see [[gbsm_single_link_channel]]; `[n_channel]`
@@ -1998,6 +2084,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
 ## Notes:
 - **Order and names**: Tx node fastest, then Rx node, then frequency; name `<tx>:<sector>_<rx>:<sector>`, without the
   sector where all Tx nodes (or all Rx nodes) have sector 0
+- **No link row** in `chan_ind`: a terminal on a track has one propagation link per segment, so one channel can span
+  several links, those of its site and terminal in `layout.links`
 - **Snapshots** of both ends from [[sample_track]] over `times`; a node with one snapshot is repeated to the count of
   the other; two tracks without `times` need equal row counts
 - **Link gain** per snapshot, $G = -\mathrm{PL} - L_\mathrm{O2I} + 10 \log_{10} \mathrm{SF}$ in dB: the path loss PL of
@@ -2032,7 +2120,7 @@ MD!*/
 std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_from_rays(const layout &layout, const std::vector<std::vector<gbsm_rays>> &rays,
                                                                            const uint_list &i_link, const uint_list &i_tx_node_in, const double_list &times_in,
                                                                            const std::string &output, const std::string &mobility, double overlap, bool oxygen,
-                                                                           bool use_absolute_delays, bool link_gain, arma::umat *index)
+                                                                           bool use_absolute_delays, bool link_gain, arma::umat *chan_ind)
 {
     const arma::uvec &i_tx_node = i_tx_node_in.vec();
     const arma::vec &times = times_in.vec();
@@ -2041,7 +2129,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_from_rays(
     const std::vector<arma::uword> sel = qd_selection(i_link, layout.links.n_link());
     const std::vector<qd_item> items = qd_items(P, sel, qd_pairs(P, i_tx_node), i_tx_node);
     std::vector<channel<double>> out = qd_channels(P, rays, sel, items, times, output, mobility, oxygen, use_absolute_delays, overlap, link_gain);
-    qd_index(items, P.n_freq, index);
+    qd_index(items, P.n_freq, chan_ind);
     return out;
 }
 
@@ -2073,7 +2161,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
     const std::string &method = "",
     arma::sword seed = -1,
     const std::vector<std::string> &config_dirs = {},
-    arma::umat *index = nullptr);
+    arma::umat *chan_ind = nullptr);
 ```
 
 ## Inputs:
@@ -2095,7 +2183,10 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
 - **`config_dirs`** *(optional)* — Folders of user conf files for empty links, searched before the shipped folder
 
 ## Output:
-- **`index`** *(optional)* — Tx node, Rx node and frequency index of each channel, 0-based; `[3, n_channel]`
+- **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[3, n_channel]`:
+  - row 0: Tx node, the entry of `layout.tx`
+  - row 1: Rx node, the entry of `layout.rx`
+  - row 2: frequency, the entry of `layout.center_freq`
 
 ## Returns:
 - Channels, Tx node fastest, then Rx node, then frequency; `[n_channel]`
@@ -2115,16 +2206,20 @@ auto channels = quadriga_lib::get_channels_layout(L);
 - **Selected Tx nodes**: `i_tx_node` selects the channels as in [[get_channels_from_rays]]; rays are generated only for
   the links of each terminal to the site of its Tx node. With `i_tx_node` from [[attach_terminals]], pass the same
   layout with its link states; link states drawn in this call can differ, e.g. with another seed
+- **No link row** in `chan_ind`: a terminal on a track has one propagation link per segment, so one channel can span
+  several links, those of its site and terminal in `layout.links`
 
 ## See also:
 - [[init_link_states]], [[generate_rays]], [[get_channels_from_rays]] (the three stages)
 - [[generate_layout]] (layouts of the TR scenarios)
+- [[link_lsp]] (large-scale parameters of the links; it needs the link states, so call [[init_link_states]] first and
+  pass that layout to both functions)
 MD!*/
 
 std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(const layout &layout, const uint_list &i_tx_node_in, const double_list &times_in,
                                                                              const std::string &output, const std::string &mobility, double overlap, bool oxygen,
                                                                              bool link_gain, const std::string &method, arma::sword seed,
-                                                                             const std::vector<std::string> &config_dirs, arma::umat *index)
+                                                                             const std::vector<std::string> &config_dirs, arma::umat *chan_ind)
 {
     const arma::uvec &i_tx_node = i_tx_node_in.vec();
     const arma::vec &times = times_in.vec();
@@ -2199,7 +2294,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(con
             for (size_t q = 0; q < bi.size(); ++q)
                 out[k * n_item + of_batch[b][q]] = std::move(ch[k * bi.size() + q]);
     }
-    qd_index(items, P.n_freq, index);
+    qd_index(items, P.n_freq, chan_ind);
     return out;
 }
 

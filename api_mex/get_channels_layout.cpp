@@ -26,8 +26,8 @@ Channel coefficients of a layout in one call
 
 ## Usage:
 ```
-[ channels, index ] = quadriga_lib.get_channels_layout( layout, i_tx_node, times, output, mobility, ...
-    overlap, oxygen, link_gain, method, seed, config_dirs );
+[ channels, chan_ind ] = quadriga_lib.get_channels_layout( layout, i_tx_node, times, output, ...
+    mobility, overlap, oxygen, link_gain, method, seed, config_dirs );
 ```
 
 ## Inputs:
@@ -52,7 +52,10 @@ Channel coefficients of a layout in one call
 ## Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; struct array, fields in
   [[channel]]; `[1, n_channel]`
-- **`index`** — Tx node, Rx node and frequency index of each channel, 1-based; uint64; `[3, n_channel]`
+- **`chan_ind`** — Indices of each channel, 1-based; uint64; `[3, n_channel]`:
+  - row 1: Tx node, the entry of `layout.tx`
+  - row 2: Rx node, the entry of `layout.rx`
+  - row 3: frequency, the entry of `layout.center_freq`
 
 ## Example:
 ```
@@ -69,11 +72,15 @@ channels = quadriga_lib.get_channels_layout( layout );
 - **Selected Tx nodes**: `i_tx_node` selects the channels as in [[get_channels_from_rays]]; rays are generated only for
   the links of each terminal to the site of its Tx node. With `i_tx_node` from [[attach_terminals]], pass the same
   layout with its link states; link states drawn in this call can differ, e.g. with another seed
-- The C++ output `index` is the second output; the wrapper adds the folder of the shipped conf files to `config_dirs`
+- **No link row** in `chan_ind`: a terminal on a track has one propagation link per segment, so one channel can span
+  several links, those of its site and terminal in `layout.links`
+- The C++ output `chan_ind` is the second output; the wrapper adds the folder of the shipped conf files to `config_dirs`
 
 ## See also:
 - [[init_link_states]], [[generate_rays]], [[get_channels_from_rays]] (the three stages)
 - [[generate_layout]] (layouts of the TR scenarios)
+- [[link_lsp]] (large-scale parameters of the links; it needs the link states, so call [[init_link_states]] first and
+  pass that layout to both functions)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
@@ -96,12 +103,12 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 11) ? nullptr : prhs[10]);
 
     std::vector<quadriga_lib::channel<double>> channels;
-    arma::umat index;
-    arma::umat *p_index = (nlhs > 1) ? &index : nullptr;
+    arma::umat chan_ind;
+    arma::umat *p_chan_ind = (nlhs > 1) ? &chan_ind : nullptr;
     CALL_QD(channels = quadriga_lib::get_channels_layout(layout, i_tx_node, times, output, mobility, overlap, oxygen, link_gain, method, seed, config_dirs,
-                                                         p_index));
+                                                         p_chan_ind));
 
     plhs[0] = qd_mex_channel2struct(channels);
     if (nlhs > 1)
-        plhs[1] = qd_mex_layout_index_out(index);
+        plhs[1] = qd_mex_layout_index_out(chan_ind);
 }

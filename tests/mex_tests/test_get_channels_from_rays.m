@@ -16,10 +16,10 @@ L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 5 )
 rays = quadriga_lib.generate_rays( L2 );
 
 %% Basic call: Tx node fastest, then Rx node, then frequency; 1-based indices
-[ ch, index ] = quadriga_lib.get_channels_from_rays( L2, rays );
+[ ch, chan_ind ] = quadriga_lib.get_channels_from_rays( L2, rays );
 assertEqual( size( ch ), [ 1, 8 ] );
 assertEqual( { ch.name }, { 'A_U1', 'B_U1', 'A_U2', 'B_U2', 'A_U1', 'B_U1', 'A_U2', 'B_U2' } );
-assertEqual( index, uint64( [ 1, 2, 1, 2, 1, 2, 1, 2; 1, 1, 2, 2, 1, 1, 2, 2; 1, 1, 1, 1, 2, 2, 2, 2 ] ) );
+assertEqual( chan_ind, uint64( [ 1, 2, 1, 2, 1, 2, 1, 2; 1, 1, 2, 2, 1, 1, 2, 2; 1, 1, 1, 1, 2, 2, 2, 2 ] ) );
 assertEqual( ch(1).center_freq, 2e9 );
 assertEqual( ch(5).center_freq, 3.5e9 );
 assertEqual( ch(2).tx_pos, [ 1000; 0; 25 ] );
@@ -32,14 +32,14 @@ assertEqual( ch(1).delay(1, 1, 1), 0 );                                         
 assertTrue( any( ch(1).delay(:) > 0 ) && all( isfinite( ch(1).coeff(:) ) ) );
 
 %% Rays and taps of one call are those of the single call of all stages
-[ ch2, index2 ] = quadriga_lib.get_channels_layout( L2 );
+[ ch2, chan_ind2 ] = quadriga_lib.get_channels_layout( L2 );
 assertTrue( isequaln( ch2, ch ) );
-assertEqual( index2, index );
+assertEqual( chan_ind2, chan_ind );
 
 %% Optional inputs: i_link (1-based, the links of rays), times, output, mobility, overlap, oxygen, use_absolute_delays
-[ ch, index ] = quadriga_lib.get_channels_from_rays( L2, rays(1:2), [ 1; 2 ] );        % links 1 and 2: terminal U1 with both sites
+[ ch, chan_ind ] = quadriga_lib.get_channels_from_rays( L2, rays(1:2), [ 1; 2 ] );     % links 1 and 2: terminal U1 with both sites
 assertEqual( size( ch ), [ 1, 4 ] );
-assertEqual( index, uint64( [ 1, 2, 1, 2; 1, 1, 1, 1; 1, 1, 2, 2 ] ) );
+assertEqual( chan_ind, uint64( [ 1, 2, 1, 2; 1, 1, 1, 1; 1, 1, 2, 2 ] ) );
 ch = quadriga_lib.get_channels_from_rays( L2, rays([ 3, 1 ]), [ 3, 1 ] );              % links in another order: the channels follow the nodes
 assertEqual( { ch.name }, { 'A_U1', 'A_U2', 'A_U1', 'A_U2' } );
 ch = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [ 0, 1, 2 ] );                % U1 moves 2 m/s north: positions at 0, 1, 2 s
@@ -66,9 +66,9 @@ assertTrue( sum( abs( chg(1).coeff(:) ).^2 ) > 1e4 * sum( abs( ch2(1).coeff(:) )
 assertTrue( isequaln( quadriga_lib.get_channels_layout( L2, [], [], 'taps', 'auto', 0.5, false, false ), chg ) );
 L2p = L2;
 L2p.pairing = [ 2; 1 ];                                                         % only the pair (site B, terminal U1): 1-based
-[ ch, index ] = quadriga_lib.get_channels_from_rays( L2p, rays );
+[ ch, chan_ind ] = quadriga_lib.get_channels_from_rays( L2p, rays );
 assertEqual( { ch.name }, { 'B_U1', 'B_U1' } );
-assertEqual( index, uint64( [ 2, 2; 1, 1; 1, 2 ] ) );
+assertEqual( chan_ind, uint64( [ 2, 2; 1, 1; 1, 2 ] ) );
 
 %% Edited rays: powers of 0 give channels without power
 re = rays;
@@ -84,27 +84,27 @@ cleanup_s = onCleanup( @() delete_files( { fn_tx_s, fn_rx_s } ) ); %#ok<NASGU>
 Ls = quadriga_lib.init_link_states( make_sectors( fn_tx_s, fn_rx_s, [ 2e9, 3.5e9 ] ), '38.901', [], false, 2e9, 0, 100, '', 5 );
 rays_s = quadriga_lib.generate_rays( Ls );
 call = @(M, node) quadriga_lib.get_channels_from_rays( M, rays_s, [], node );
-[ full, index_full ] = quadriga_lib.get_channels_from_rays( Ls, rays_s );
+[ full, chan_ind_full ] = quadriga_lib.get_channels_from_rays( Ls, rays_s );
 assertEqual( size( full ), [ 1, 24 ] );                                         % 4 Tx nodes, 3 Rx nodes, 2 bands
 assertTrue( max( abs( abs( full(1).coeff(:) ) - abs( full(2).coeff(:) ) ) ) > 0.01 * max( abs( full(1).coeff(:) ) ) );   % the sectors differ
-[ ch, index ] = call( Ls, [ 4; 1 ] );                                           % U1: B:1, U2: A:0
-assertEqual( index, uint64( [ 4, 4, 1, 4, 4, 1; 1, 2, 3, 1, 2, 3; 1, 1, 1, 2, 2, 2 ] ) );
+[ ch, chan_ind ] = call( Ls, [ 4; 1 ] );                                        % U1: B:1, U2: A:0
+assertEqual( chan_ind, uint64( [ 4, 4, 1, 4, 4, 1; 1, 2, 3, 1, 2, 3; 1, 1, 1, 2, 2, 2 ] ) );
 node_rx = [ 4, 4, 1 ];                                                          % the Tx node of each Rx node
-assert_same_channels( ch, full( double( index_full(1, :) ) == node_rx( index_full(2, :) ) ) );
+assert_same_channels( ch, full( double( chan_ind_full(1, :) ) == node_rx( chan_ind_full(2, :) ) ) );
 assert_same_channels( call( Ls, int32( [ 4, 1 ] ) ), ch );                      % another class and orientation
-[ ch_all, index_all ] = call( Ls, [] );                                         % [] = all Tx nodes
-assertEqual( index_all, index_full );
+[ ch_all, chan_ind_all ] = call( Ls, [] );                                      % [] = all Tx nodes
+assertEqual( chan_ind_all, chan_ind_full );
 assert_same_channels( ch_all, full );
 node = quadriga_lib.attach_terminals( Ls );                                     % the output of attach_terminals as it is
-[ ~, index ] = call( Ls, node );
-assertEqual( index(1, :), repmat( node( [ 1, 1, 2 ] ).', 1, 2 ) );
+[ ~, chan_ind ] = call( Ls, node );
+assertEqual( chan_ind(1, :), repmat( node( [ 1, 1, 2 ] ).', 1, 2 ) );
 i_link = find( double( Ls.links.i_rx ) == 2 );                                  % only the links of U2
-[ ~, index ] = quadriga_lib.get_channels_from_rays( Ls, rays_s( i_link ), i_link, [ 4, 1 ] );
-assertEqual( index, uint64( [ 1, 1; 3, 3; 1, 2 ] ) );
+[ ~, chan_ind ] = quadriga_lib.get_channels_from_rays( Ls, rays_s( i_link ), i_link, [ 4, 1 ] );
+assertEqual( chan_ind, uint64( [ 1, 1; 3, 3; 1, 2 ] ) );
 Lsp = Ls;
 Lsp.pairing = [ 2; 1 ];                                                         % U1 with site B, U2 has no pairs
-[ ~, index ] = call( Lsp, [ 4, 1 ] );
-assertEqual( index, uint64( [ 4, 4, 4, 4; 1, 2, 1, 2; 1, 1, 2, 2 ] ) );
+[ ~, chan_ind ] = call( Lsp, [ 4, 1 ] );
+assertEqual( chan_ind, uint64( [ 4, 4, 4, 4; 1, 2, 1, 2; 1, 1, 2, 2 ] ) );
 Lsp.pairing = [ 1; 1 ];                                                         % U1 with site A only
 assert_throws( @() call( Lsp, [ 4, 1 ] ), 'Terminal ''U1'': ''pairing'' of the layout does not link it to the site ''B''' );              % C++
 assert_throws( @() call( Ls, [ 4, 4, 1 ] ), 'Input ''i_tx_node'' must be empty or have one entry per Rx terminal.' );                       % C++

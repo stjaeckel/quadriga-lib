@@ -11,15 +11,18 @@ function test_get_channels_tr38901
 bs = quadriga_lib.generate_antenna( '3gpp', 10, 3.5e9, [], [2, 1, 1, 1] );
 ut = quadriga_lib.generate_antenna( 'xpol', 10 );
 
-%% Basic call: one site with 3 sectors, 2 UTs per cell; UT fastest; 1-based index
-[ chan, gain_dB, layout, index ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 2, 7, [], 0 );
+%% Basic call: one site with 3 sectors, 2 UTs per cell; UT fastest; 1-based chan_ind
+[ chan, gain_dB, layout, chan_ind ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 2, 7, [], 0 );
 assertEqual( size( chan ), [ 1, 6 ] );
 assertEqual( size( gain_dB ), [ 6, 3 ] );
-assertEqual( class( index ), 'uint64' );
-assertEqual( index(2, :), uint64( 1 : 6 ) );
-assertEqual( index(3, :), uint64( ones( 1, 6 ) ) );
+assertEqual( class( chan_ind ), 'uint64' );
+assertEqual( size( chan_ind ), [ 4, 6 ] );
+assertEqual( chan_ind(2, :), uint64( 1 : 6 ) );
+assertEqual( reshape( double( layout.links.i_rx( chan_ind(4, :) ) ), 1, [] ), 1 : 6 );     % row 4: the link, 1-based
+assertEqual( reshape( double( layout.links.i_tx( chan_ind(4, :) ) ), 1, [] ), ones( 1, 6 ) );
+assertEqual( chan_ind(3, :), uint64( ones( 1, 6 ) ) );
 [ ~, best ] = max( gain_dB, [], 2 );
-assertEqual( index(1, :), uint64( best' ) );
+assertEqual( chan_ind(1, :), uint64( best' ) );
 assertEqual( size( chan(1).coeff, 1 ), 2 );                                  % 2 UT ports (xpol)
 assertEqual( size( chan(1).coeff, 2 ), 2 );                                  % 2 BS ports
 assertEqual( layout.links.method, '38.901' );
@@ -28,7 +31,7 @@ assertEqual( size( layout.wrap ), [ 2, 2 ] );                                 % 
 
 %% The returned layout gives the same channels through get_channels_layout
 [ ch2, idx2 ] = quadriga_lib.get_channels_layout( layout );
-keep = idx2(1, :) == index(1, idx2(2, :));
+keep = idx2(1, :) == chan_ind(1, idx2(2, :));
 assertEqual( sum( keep ), 6 );
 c2 = ch2(keep);
 for n = 1 : 6

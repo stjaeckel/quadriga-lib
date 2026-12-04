@@ -102,6 +102,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 - Track: a node with several rows, which moves along its positions. Point drop: a node with one row, which stays at its position or moves along its `direction` with its `speed`.
 - Segment: the part of a track with one scenario and indoor state; a change of `scenario` or `indoor` at a row starts a new segment, which has its own links and is joined to the preceding one by `crossfade_segments`.
 - Propagation link: one site, one terminal and one segment (with the wrap image of the site), with its LOS and indoor state, conf file and seeds, stored in `layout.links`. Channel link: one Tx node and one Rx node of a propagation link (and one frequency); the sectors of a site share the rays of their propagation link.
+- LSP (large-scale parameters): the values of a propagation link that its clusters and rays are drawn from, in the order and units of `lsp_generate` and `link_lsp`: delay spread DS [s], K-factor KF and shadow fading SF (power ratios), azimuth spreads of departure and arrival ASD, ASA and elevation spreads ESD, ESA [deg], cross-polarization ratio XPR (power ratio); drawn at the first row of the segment of the link.
 - Band: one simulation frequency of `center_freq` of a layout; the antenna of a node has one description for all bands or one per band.
 - Scenario family, conf name: a family (`UMa`, `InH`, ...) selects the conf file of a link from its LOS and indoor state; a conf name (e.g. `UMa_NLOS_O2I`, or a user conf file) names one file and fixes the state.
 - Wrap image: the site displaced by lattice vectors `wrap` of the layout; each link uses the image of the site that is nearest to the first position of the terminal, kept for the whole track (`image` = 0: the site itself).
@@ -218,6 +219,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 | [init_link_states](#init_link_states) | Network layouts and mobility | Draw the discrete state of the propagation links of a layout (stage 1 of the channel pipeline) |
 | [layout_csv_read](#layout_csv_read) | Network layouts and mobility | Read the Tx and Rx CSV files of a layout |
 | [layout_csv_write](#layout_csv_write) | Network layouts and mobility | Write a layout to the Tx and Rx CSV files |
+| [link_lsp](#link_lsp) | Network layouts and mobility | Large-scale parameters of the propagation links of a layout, as drawn for their rays |
 | [sample_track](#sample_track) | Network layouts and mobility | Positions and orientations of a node at snapshot times |
 | [set_antenna](#set_antenna) | Network layouts and mobility | Set the antenna of layout nodes from the arguments of generate_antenna, a QDANT file, an array, or by index |
 | [set_grip](#set_grip) | Network layouts and mobility | Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orientation |
@@ -4032,7 +4034,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     const std::vector<std::string> &config_dirs = {},
     arma::mat *gain_dB = nullptr,
     layout *layout_out = nullptr,
-    arma::umat *index = nullptr);
+    arma::umat *chan_ind = nullptr);
 ```
 
 ### Inputs:
@@ -4099,13 +4101,19 @@ Simulation settings:
 - **`gain_dB`** *(optional)* — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
   [attach_terminals](#attach_terminals)); `[n_ut_total, n_bs_node]`
 - **`layout_out`** *(optional)* — The simulated layout: BS and UT positions, link states, pairing; see [layout](#layout)
-- **`index`** *(optional)* — BS sector (node), UT and frequency of each channel, 0-based; `[3, n_channel]`
+- **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[4, n_channel]`:
+  - row 0: BS sector, the Tx node of `layout_out` and the column of `gain_dB`
+  - row 1: UT, the Rx node of `layout_out` (`UT1` = 0) and the row of `gain_dB`
+  - row 2: frequency, the entry of `center_freq`
+  - row 3: link, the index into the arrays of `layout_out.links` (LOS and indoor state, conf name), shared by the
+    sectors of a site; [link_lsp](#link_lsp) gives its large-scale parameters
 
 ### Returns:
 - Channels as [channel](#channel) objects; what taps and rays hold: [gbsm_single_link_channel](#gbsm_single_link_channel)
   - `"serving"`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan[i_ut + i_freq * n_ut_total]`, 0-based
   - `"site"`, `"all"`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
-    then those of the next UT, then the next frequency; `index` names the BS sector, UT and frequency of each channel
+    then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency and link of
+    each channel
   - UTs in order: those of `ut_pos` in column order, then the drop: the first `n_ut` were dropped in cell 0 (site BS1,
     sector 0), the next `n_ut` in cell 1, …; the serving sector is the one with the highest gain, often not the cell of
     the drop. The name says it too, e.g. `"BS5:0_UT11"` = site BS5, sector 0, UT 11
@@ -4115,8 +4123,13 @@ Simulation settings:
 ```cpp
 const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 4, 1, 1});
 const auto ut = quadriga_lib::generate_antenna<double>("xpol");
-auto chan = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 10, 1);   // 19 sites, 10 UTs per cell
-auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}, 0, {}, {}, {}, {}, 0.1);   // one site, 100 ms
+
+// 19 sites, 10 UTs per cell
+auto chan = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 10, 1);
+
+// One site, 100 ms
+auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}, 0, {}, {}, {}, {},
+                                             0.1);
 
 // 4 outdoor UTs on a line from the site at (0, 0), without wrap-around (input 22, wrap = false)
 const arma::mat P = {{50.0, 100.0, 200.0, 400.0}, {0.0, 0.0, 0.0, 0.0}, {1.5, 1.5, 1.5, 1.5}};
@@ -4161,8 +4174,10 @@ auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {},
 - **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in metres; a grip array
   holds the loss of its own band); one array per frequency sets each band, as [set_antenna](#set_antenna) with `center_freq`
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
-  members and the name; `index` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
+  members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`
+- **Large-scale parameters per channel**: `link_lsp(*layout_out).tube(chan_ind(3, c), chan_ind(2, c))` holds the 8
+  values of channel `c`; its LOS state is `layout_out->links.los[chan_ind(3, c)]` (1 = LOS)
 - **Memory**: about 90 kB per snapshot for the 57 UTs of the default UMa drop with 2 × 2 ports (16 to 25 taps);
   `links` = `"all"` multiplies it by the number of BS sectors; `"site"` by the sectors per site (3)
 
@@ -6046,7 +6061,8 @@ store them in files, move the nodes along tracks and compute the channels of all
 For more control, step 4 runs in three stages: [init_link_states](#init_link_states) draws the link states, [generate_rays](#generate_rays) the rays of
 the geometry-based stochastic model (GBSM), and [get_channels_from_rays](#get_channels_from_rays) applies the antennas, the motion and the link
 gain. Between the stages, link states and rays can be inspected or edited, [attach_terminals](#attach_terminals) selects the serving cell
-of each terminal, and [export_rays_qrt](#export_rays_qrt) stores the rays in a QRT file.
+of each terminal, [export_rays_qrt](#export_rays_qrt) stores the rays in a QRT file, and [link_lsp](#link_lsp) gives the large-scale parameters
+of the links.
 
 **Antennas.** Each node has one antenna. [set_antenna](#set_antenna) sets it from the arguments of [generate_antenna](#generate_antenna), from an
 entry of a QDANT file, from an array or by the index of an antenna that the layout already has; in the CSV files,
@@ -6144,6 +6160,7 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#layout) · [Python](quadriga_lib_api_p
 ### See also:
 - [layout_nodes](#layout_nodes) (the Tx nodes and the Rx nodes)
 - [layout_links](#layout_links) (link states)
+- [link_lsp](#link_lsp) (large-scale parameters of the links)
 - [layout_csv_read](#layout_csv_read), [layout_csv_write](#layout_csv_write) (load and store a layout)
 - [set_antenna](#set_antenna) (sets the antennas of nodes)
 
@@ -6666,6 +6683,7 @@ std::vector<std::vector<gbsm_rays>> quadriga_lib::generate_rays(
 ### See also:
 - [init_link_states](#init_link_states) (stage 1), [get_channels_from_rays](#get_channels_from_rays) (stage 3)
 - [gbsm_rays](#gbsm_rays) (the ray data)
+- [link_lsp](#link_lsp) (the large-scale parameters the rays are drawn from)
 
 ---
 <a id="generate_track"></a>
@@ -6789,7 +6807,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
     bool oxygen = false,
     bool use_absolute_delays = false,
     bool link_gain = true,
-    arma::umat *index = nullptr);
+    arma::umat *chan_ind = nullptr);
 ```
 
 ### Inputs:
@@ -6813,7 +6831,10 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   and shadow fading; the K-factor ratio stays
 
 ### Output:
-- **`index`** *(optional)* — Tx node, Rx node and frequency index of each channel, 0-based; `[3, n_channel]`
+- **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[3, n_channel]`:
+  - row 0: Tx node, the entry of `layout.tx`
+  - row 1: Rx node, the entry of `layout.rx`
+  - row 2: frequency, the entry of `layout.center_freq`
 
 ### Returns:
 - Channels, see [gbsm_single_link_channel](#gbsm_single_link_channel); `[n_channel]`
@@ -6821,6 +6842,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
 ### Notes:
 - **Order and names**: Tx node fastest, then Rx node, then frequency; name `<tx>:<sector>_<rx>:<sector>`, without the
   sector where all Tx nodes (or all Rx nodes) have sector 0
+- **No link row** in `chan_ind`: a terminal on a track has one propagation link per segment, so one channel can span
+  several links, those of its site and terminal in `layout.links`
 - **Snapshots** of both ends from [sample_track](#sample_track) over `times`; a node with one snapshot is repeated to the count of
   the other; two tracks without `times` need equal row counts
 - **Link gain** per snapshot, $G = -\mathrm{PL} - L_\mathrm{O2I} + 10 \log_{10} \mathrm{SF}$ in dB: the path loss PL of
@@ -6882,7 +6905,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
     const std::string &method = "",
     arma::sword seed = -1,
     const std::vector<std::string> &config_dirs = {},
-    arma::umat *index = nullptr);
+    arma::umat *chan_ind = nullptr);
 ```
 
 ### Inputs:
@@ -6904,7 +6927,10 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
 - **`config_dirs`** *(optional)* — Folders of user conf files for empty links, searched before the shipped folder
 
 ### Output:
-- **`index`** *(optional)* — Tx node, Rx node and frequency index of each channel, 0-based; `[3, n_channel]`
+- **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[3, n_channel]`:
+  - row 0: Tx node, the entry of `layout.tx`
+  - row 1: Rx node, the entry of `layout.rx`
+  - row 2: frequency, the entry of `layout.center_freq`
 
 ### Returns:
 - Channels, Tx node fastest, then Rx node, then frequency; `[n_channel]`
@@ -6924,10 +6950,14 @@ auto channels = quadriga_lib::get_channels_layout(L);
 - **Selected Tx nodes**: `i_tx_node` selects the channels as in [get_channels_from_rays](#get_channels_from_rays); rays are generated only for
   the links of each terminal to the site of its Tx node. With `i_tx_node` from [attach_terminals](#attach_terminals), pass the same
   layout with its link states; link states drawn in this call can differ, e.g. with another seed
+- **No link row** in `chan_ind`: a terminal on a track has one propagation link per segment, so one channel can span
+  several links, those of its site and terminal in `layout.links`
 
 ### See also:
 - [init_link_states](#init_link_states), [generate_rays](#generate_rays), [get_channels_from_rays](#get_channels_from_rays) (the three stages)
 - [generate_layout](#generate_layout) (layouts of the TR scenarios)
+- [link_lsp](#link_lsp) (large-scale parameters of the links; it needs the link states, so call [init_link_states](#init_link_states) first and
+  pass that layout to both functions)
 
 ---
 <a id="init_link_states"></a>
@@ -7127,6 +7157,49 @@ void quadriga_lib::layout_csv_write(
 ### See also:
 - [layout_csv_read](#layout_csv_read) (reads a layout)
 - [layout](#layout) (the class that is written)
+
+---
+<a id="link_lsp"></a>
+## link_lsp
+Large-scale parameters of the propagation links of a layout, as drawn for their rays
+
+Also in: [MATLAB](quadriga_lib_api_mex.md#link_lsp) · [Python](quadriga_lib_api_python.md#link_lsp)
+
+- The delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that [generate_rays](#generate_rays)
+  draws for each link from its conf file before it draws the clusters and rays, without drawing the rays
+- The values at the drop: the first row of the segment of the terminal and the site at its wrap image, as in
+  [generate_rays](#generate_rays); the values of a link do not depend on the other requested links
+
+### Declaration:
+```cpp
+arma::cube quadriga_lib::link_lsp(
+    const layout &layout,
+    const uint_list &i_link = {});
+```
+
+### Inputs:
+- **`layout`** — Layout with links from [init_link_states](#init_link_states); throws if a member that determines the links changed since
+  then, or if the sizes of its members do not match
+- **`i_link`** *(optional)* — Propagation links, 0-based, without repetition; omitted = all; `[n_out]`
+
+### Returns:
+- LSPs per link (in the order of `i_link`) and frequency, the last dimension as in [lsp_generate](#lsp_generate): delay spread DS in
+  [s], K-factor KF and shadow fading SF as power ratios, azimuth spreads of departure and arrival ASD, ASA and elevation
+  spreads ESD, ESA in [deg], cross-polarization ratio XPR (power ratio); `[n_out, n_freq, 8]`
+
+### Notes:
+- **KF**: the power of the LOS ray over that of the other rays; 1e-10 for links whose conf file has no LOS ray
+  (`KF_mu` = -100 dB: NLOS and O2I). **SF**: the shadow fading of the link gain at the drop, $10 \log_{10} \mathrm{SF}$ in dB
+- **Drawn and measured**: at one frequency, the rays of `"quadriga"` have this KF and DS (several frequencies share
+  the delays). The TR methods draw the cluster delays and powers at random: the DS of their rays is 0.75 to 1.2 times the
+  drawn value for 80 % of the UMa NLOS links, and their KF is slightly higher where clusters 25 dB below the strongest
+  are dropped; `"38.901_MF"` shapes the clusters with the LSPs at the anchor frequency. The angular spreads of the
+  rays agree only statistically
+
+### See also:
+- [generate_rays](#generate_rays) (the rays drawn from these values)
+- [get_channels_tr38901](#get_channels_tr38901) (`chan_ind` names the link of each channel)
+- [lsp_generate](#lsp_generate) (the model of the values)
 
 ---
 <a id="sample_track"></a>

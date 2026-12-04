@@ -996,9 +996,10 @@ Generate the channels of a TR 38.901 scenario in one call
 
 ## Usage:
 ```
-chan, gain_dB, layout, index = quadriga_lib.channel.tr38901( bs_array, ut_array, scenario, center_freq, *, n_ut, \
-    seed, spacing, grid, area, bs, ut, indoor, time_grid, method, los, output, attach, links, \
-    link_gain, uplink, oxygen, wrap, o2i_low, bandwidth, n_ray_max, ut_pos, config_dirs, stack, strict )
+chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901( bs_array, ut_array, scenario, \
+    center_freq, *, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, los, \
+    output, attach, links, link_gain, uplink, oxygen, wrap, o2i_low, bandwidth, n_ray_max, ut_pos, \
+    config_dirs, stack, strict )
 ```
 
 ## Inputs:
@@ -1067,7 +1068,8 @@ Simulation settings:
 - **`chan`** — Channels as channel dicts, keys in [[channel]]; what taps and rays hold: [[gbsm.single_link_channel]]
   - `"serving"`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan[i_ut + i_freq * n_ut_total]`, 0-based
   - `"site"`, `"all"`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
-    then those of the next UT, then the next frequency; `index` names the BS sector, UT and frequency of each channel
+    then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency and link of
+    each channel
   - UTs in order: those of `ut_pos` in column order, then the drop: the first `n_ut` were dropped in cell 0 (site BS1,
     sector 0), the next `n_ut` in cell 1, …; the serving sector is the one with the highest gain, often not the cell of
     the drop. The name says it too, e.g. `"BS5:0_UT11"` = site BS5, sector 0, UT 11
@@ -1075,7 +1077,12 @@ Simulation settings:
 - **`gain_dB`** — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
   [[attach_terminals]]); `(n_ut_total, n_bs_node)`
 - **`layout`** — The simulated layout: BS and UT positions, link states, pairing; keys in [[layout]]
-- **`index`** — BS sector (node), UT and frequency of each channel, 0-based; int64; `(3, n_channel)`
+- **`chan_ind`** — Indices of each channel, 0-based; int64; `(4, n_channel)`:
+  - row 0: BS sector, the Tx node of `layout` and the column of `gain_dB`
+  - row 1: UT, the Rx node of `layout` (`UT1` = 0) and the row of `gain_dB`
+  - row 2: frequency, the entry of `center_freq`
+  - row 3: link, the index into the arrays of `layout["links"]` (LOS and indoor state, conf name), shared by the
+    sectors of a site; [[link_lsp]] gives its large-scale parameters
 
 ## Example:
 ```
@@ -1083,14 +1090,18 @@ import numpy as np
 import quadriga_lib as qd
 bs = qd.arrayant.generate_antenna( "3gpp", center_freq=3.5e9, panel=[4, 4, 1, 1] )
 ut = qd.arrayant.generate_antenna( "xpol" )
-chan, gain_dB, layout, index = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=10, seed=1 )    # 19 sites
-chan, gain_dB, layout, index = qd.channel.tr38901( bs, ut, "UMi", 3.5e9, n_ut=10, seed=1, grid=[0], time_grid=[0.1] )
-H = qd.channel.freq_response( chan[0]["coeff"], chan[0]["delay"], np.linspace(0, 1, 64), 20e6 )   # 64 subcarriers
+chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=10, seed=1 )  # 19 sites
+lsp = qd.layout.link_lsp( layout )[chan_ind[3], chan_ind[2]]    # LSPs of each channel, (n_channel, 8)
+chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMi", 3.5e9, n_ut=10, seed=1, grid=[0],
+                                                      time_grid=[0.1] )
+
+# 64 subcarriers
+H = qd.channel.freq_response( chan[0]["coeff"], chan[0]["delay"], np.linspace(0, 1, 64), 20e6 )
 
 # 4 outdoor UTs on a line from the site at (0, 0), without wrap-around
 P = np.array([[50.0, 100.0, 200.0, 400.0], [0.0, 0.0, 0.0, 0.0], [1.5, 1.5, 1.5, 1.5]])
-chan, gain_dB, layout, index = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=0, grid=[0],
-                                                   indoor=[0], ut_pos=P, wrap=False )
+chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=0, grid=[0],
+                                                      indoor=[0], ut_pos=P, wrap=False )
 ```
 
 ## Notes:
@@ -1129,8 +1140,10 @@ chan, gain_dB, layout, index = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=0,
 - **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in metres; a grip array
   holds the loss of its own band); one array per frequency sets each band, as [[set_antenna]] with `center_freq`
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
-  members and the name; `index` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
+  members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`
+- **Large-scale parameters per channel**: `qd.layout.link_lsp(layout)[chan_ind[3], chan_ind[2]]`, one row of 8 per
+  channel; the LOS state is `layout["links"]["los"][chan_ind[3]]` (1 = LOS)
 - **Memory**: about 90 kB per snapshot for the 57 UTs of the default UMa drop with 2 × 2 ports (16 to 25 taps);
   `links` = `"all"` multiplies it by the number of BS sectors; `"site"` by the sectors per site (3)
 
@@ -1201,11 +1214,11 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
 
     arma::mat gain_dB;
     quadriga_lib::layout lay;
-    arma::umat index;
+    arma::umat chan_ind;
     const auto chan = quadriga_lib::get_channels_tr38901(bs_a, ut_a, scenario, center_freq.is_none() ? arma::vec{3.5e9} : vec(center_freq), n_ut, (arma::sword)seed, vec(spacing),
                                                          vec(grid), vec(area), vec(bs), vec(ut), vec(indoor), vec(time_grid), method, los,
                                                          output, attach, links, link_gain_b, uplink_b, oxygen_b, wrap_b, o2i_low, bandwidth,
-                                                         (arma::uword)n_ray_max, ut_pos_a, config_dirs_v, &gain_dB, &lay, &index);
+                                                         (arma::uword)n_ray_max, ut_pos_a, config_dirs_v, &gain_dB, &lay, &chan_ind);
     return py::make_tuple(qd_python_channel2list(chan, false, stack_b), qd_python_copy2numpy(&gain_dB), qd_python_layout2dict(lay),
-                          qd_python_copy2numpy<arma::uword, py::ssize_t>(&index));
+                          qd_python_copy2numpy<arma::uword, py::ssize_t>(&chan_ind));
 }

@@ -24,8 +24,8 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
 
 ## Usage:
 ```
-[ channels, index ] = quadriga_lib.get_channels_from_rays( layout, rays, i_link, i_tx_node, times, output, ...
-    mobility, overlap, oxygen, use_absolute_delays, link_gain );
+[ channels, chan_ind ] = quadriga_lib.get_channels_from_rays( layout, rays, i_link, i_tx_node, times, ...
+    output, mobility, overlap, oxygen, use_absolute_delays, link_gain );
 ```
 
 ## Inputs:
@@ -50,11 +50,16 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
 
 ## Outputs:
 - **`channels`** — Channels, struct array, fields in [[channel]]; `[1, n_channel]`
-- **`index`** — Tx node, Rx node and frequency index of each channel, 1-based; uint64; `[3, n_channel]`
+- **`chan_ind`** — Indices of each channel, 1-based; uint64; `[3, n_channel]`:
+  - row 1: Tx node, the entry of `layout.tx`
+  - row 2: Rx node, the entry of `layout.rx`
+  - row 3: frequency, the entry of `layout.center_freq`
 
 ## Notes:
 - **Order and names**: Tx node fastest, then Rx node, then frequency; name `<tx>:<sector>_<rx>:<sector>`, without the
   sector where all Tx nodes (or all Rx nodes) have sector 0
+- **No link row** in `chan_ind`: a terminal on a track has one propagation link per segment, so one channel can span
+  several links, those of its site and terminal in `layout.links`
 - **Snapshots** of both ends from [[sample_track]] over `times`; a node with one snapshot is repeated to the count of
   the other; two tracks without `times` need equal row counts
 - **Link gain** per snapshot, $G = -\mathrm{PL} - L_\mathrm{O2I} + 10 \log_{10} \mathrm{SF}$ in dB: the path loss PL of
@@ -80,7 +85,7 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   non-empty `layout.pairing`, or without a given propagation link to the site of its Tx node, has no channel; a terminal
   with pairs, but none with that site, raises an error. For several Tx nodes per terminal, call the function once for
   each with the same rays
-- The C++ output `index` is the second output
+- The C++ output `chan_ind` is the second output
 
 ## See also:
 - [[generate_rays]] (stage 2)
@@ -107,12 +112,12 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const bool link_gain = (nrhs < 11) ? true : qd_mex_get_scalar<bool>(prhs[10], "link_gain", true);
 
     std::vector<quadriga_lib::channel<double>> channels;
-    arma::umat index;
-    arma::umat *p_index = (nlhs > 1) ? &index : nullptr;
+    arma::umat chan_ind;
+    arma::umat *p_chan_ind = (nlhs > 1) ? &chan_ind : nullptr;
     CALL_QD(channels = quadriga_lib::get_channels_from_rays(layout, rays, i_link, i_tx_node, times, output, mobility, overlap, oxygen, use_absolute_delays,
-                                                            link_gain, p_index));
+                                                            link_gain, p_chan_ind));
 
     plhs[0] = qd_mex_channel2struct(channels);
     if (nlhs > 1)
-        plhs[1] = qd_mex_layout_index_out(index);
+        plhs[1] = qd_mex_layout_index_out(chan_ind);
 }

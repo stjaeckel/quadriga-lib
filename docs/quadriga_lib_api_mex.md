@@ -106,6 +106,7 @@ lang: en-US
 | [init_link_states](#init_link_states) | Network layouts and mobility | Draw the discrete state of the propagation links of a layout (stage 1 of the channel pipeline) |
 | [layout_csv_read](#layout_csv_read) | Network layouts and mobility | Read the Tx and Rx CSV files of a layout |
 | [layout_csv_write](#layout_csv_write) | Network layouts and mobility | Write a layout to the Tx and Rx CSV files |
+| [link_lsp](#link_lsp) | Network layouts and mobility | Large-scale parameters of the propagation links of a layout, as drawn for their rays |
 | [sample_track](#sample_track) | Network layouts and mobility | Positions and orientations of a node at snapshot times |
 | [set_antenna](#set_antenna) | Network layouts and mobility | Set the antenna of layout nodes from the arguments of generate_antenna, a QDANT file, or by index |
 | [set_antenna_array](#set_antenna_array) | Network layouts and mobility | Set the antenna of layout nodes from an evaluated array |
@@ -2899,9 +2900,10 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_tr38901) · [Python](quadrig
 
 ### Usage:
 ```matlab
-[ chan, gain_dB, layout, index ] = quadriga_lib.get_channels_tr38901( bs_array, ut_array, scenario, ...
-    center_freq, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, los, output, ...
-    attach, links, link_gain, uplink, oxygen, wrap, o2i_low, bandwidth, n_ray_max, ut_pos, config_dirs );
+[ chan, gain_dB, layout, chan_ind ] = quadriga_lib.get_channels_tr38901( bs_array, ut_array, ...
+    scenario, center_freq, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, ...
+    los, output, attach, links, link_gain, uplink, oxygen, wrap, o2i_low, bandwidth, n_ray_max, ...
+    ut_pos, config_dirs );
 ```
 
 ### Inputs:
@@ -2967,7 +2969,8 @@ Simulation settings:
 - **`chan`** — Channels as struct array, fields in [channel](#channel); what taps and rays hold: [gbsm_single_link_channel](#gbsm_single_link_channel)
   - `'serving'`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan(i_ut + (i_freq - 1) * n_ut_total)`, 1-based
   - `'site'`, `'all'`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
-    then those of the next UT, then the next frequency; `index` names the BS sector, UT and frequency of each channel
+    then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency and link of
+    each channel
   - UTs in order: those of `ut_pos` in column order, then the drop: the first `n_ut` were dropped in cell 1 (site BS1,
     sector 0), the next `n_ut` in cell 2, …; the serving sector is the one with the highest gain, often not the cell of
     the drop. The name says it too, e.g. `'BS5:0_UT11'` = site BS5, sector 0, UT 11
@@ -2975,19 +2978,28 @@ Simulation settings:
 - **`gain_dB`** — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
   [attach_terminals](#attach_terminals)); `[n_ut_total, n_bs_node]`
 - **`layout`** — The simulated layout: BS and UT positions, link states, pairing; fields in [layout](#layout)
-- **`index`** — BS sector (node), UT and frequency of each channel, 1-based; uint64; `[3, n_channel]`
+- **`chan_ind`** — Indices of each channel, 1-based; uint64; `[4, n_channel]`:
+  - row 1: BS sector, the Tx node of `layout` and the column of `gain_dB`
+  - row 2: UT, the Rx node of `layout` (`UT1` = 1) and the row of `gain_dB`
+  - row 3: frequency, the entry of `center_freq`
+  - row 4: link, the index into the arrays of `layout.links` (LOS and indoor state, conf name), shared by the
+    sectors of a site; [link_lsp](#link_lsp) gives its large-scale parameters
 
 ### Example:
 ```matlab
 bs = quadriga_lib.generate_antenna( '3gpp', 10, 3.5e9, [], [4, 4, 1, 1] );
 ut = quadriga_lib.generate_antenna( 'xpol' );
-chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 10, 1 );                          % 19 sites
-chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, [], [], [], [], 0.1 );   % one site, 100 ms
+
+% 19 sites
+chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 10, 1 );
+
+% One site, 100 ms
+chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, [], [], [], [], 0.1 );
 
 % 4 outdoor UTs on a line from the site at (0, 0), without wrap-around (input 22, wrap = false)
 P = [ 50, 100, 200, 400; 0, 0, 0, 0; 1.5, 1.5, 1.5, 1.5 ];
-chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], 0, [], '', [], [], ...
-    [], [], [], [], [], false, [], [], [], P );
+chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], 0, [], '', ...
+    [], [], [], [], [], [], [], false, [], [], [], P );
 ```
 
 ### Notes:
@@ -3026,8 +3038,10 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [],
 - **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in metres; a grip array
   holds the loss of its own band); one array per frequency sets each band, as [set_antenna](#set_antenna) with `center_freq`
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
-  members and the name; `index` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
+  members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`
+- **Large-scale parameters per channel**: `quadriga_lib.link_lsp(layout)` at row `chan_ind(4, c)` and column
+  `chan_ind(3, c)`; the LOS state is `layout.links.los(chan_ind(4, c))` (1 = LOS)
 - **Memory**: about 90 kB per snapshot for the 57 UTs of the default UMa drop with 2 × 2 ports (16 to 25 taps);
   `links` = `'all'` multiplies it by the number of BS sectors; `'site'` by the sectors per site (3)
 - The C++ outputs come after `chan` in their C++ order; the wrapper adds the folder of the shipped conf files to
@@ -4541,7 +4555,8 @@ store them in files, move the nodes along tracks and compute the channels of all
 For more control, step 4 runs in three stages: [init_link_states](#init_link_states) draws the link states, [generate_rays](#generate_rays) the rays of
 the geometry-based stochastic model (GBSM), and [get_channels_from_rays](#get_channels_from_rays) applies the antennas, the motion and the link
 gain. Between the stages, link states and rays can be inspected or edited, [attach_terminals](#attach_terminals) selects the serving cell
-of each terminal, and [export_rays_qrt](#export_rays_qrt) stores the rays in a QRT file.
+of each terminal, [export_rays_qrt](#export_rays_qrt) stores the rays in a QRT file, and [link_lsp](#link_lsp) gives the large-scale parameters
+of the links.
 
 **Antennas.** Each node has one antenna. [set_antenna](#set_antenna) sets it from the arguments of [generate_antenna](#generate_antenna), from an
 entry of a QDANT file or by the index of an antenna that the layout already has, [set_antenna_array](#set_antenna_array) from an array; in
@@ -4595,7 +4610,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#layout) · [Python](quadriga_lib_api_pyth
   node, per-row fields one per row; the fields are the columns of the [Layout CSV
   files](formats.html#layout-csv-columns)
 - `links` is written by [init_link_states](#init_link_states) and read by the later stages, one entry per propagation link (one site,
-  one terminal, one segment); it is not stored in the CSV files
+  one terminal, one segment); it is not stored in the CSV files; [link_lsp](#link_lsp) gives the large-scale parameters of the
+  links
 
 **Fields of `layout`:**
 
@@ -5101,6 +5117,7 @@ rays = quadriga_lib.generate_rays( layout, i_link, scatterers );
 ### See also:
 - [init_link_states](#init_link_states) (stage 1), [get_channels_from_rays](#get_channels_from_rays) (stage 3)
 - [ssf_rays](#ssf_rays) (the ray data)
+- [link_lsp](#link_lsp) (the large-scale parameters the rays are drawn from)
 
 ---
 <a id="generate_track"></a>
@@ -5205,8 +5222,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_from_rays) · [Python](quadr
 
 ### Usage:
 ```matlab
-[ channels, index ] = quadriga_lib.get_channels_from_rays( layout, rays, i_link, i_tx_node, times, output, ...
-    mobility, overlap, oxygen, use_absolute_delays, link_gain );
+[ channels, chan_ind ] = quadriga_lib.get_channels_from_rays( layout, rays, i_link, i_tx_node, times, ...
+    output, mobility, overlap, oxygen, use_absolute_delays, link_gain );
 ```
 
 ### Inputs:
@@ -5231,11 +5248,16 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_from_rays) · [Python](quadr
 
 ### Outputs:
 - **`channels`** — Channels, struct array, fields in [channel](#channel); `[1, n_channel]`
-- **`index`** — Tx node, Rx node and frequency index of each channel, 1-based; uint64; `[3, n_channel]`
+- **`chan_ind`** — Indices of each channel, 1-based; uint64; `[3, n_channel]`:
+  - row 1: Tx node, the entry of `layout.tx`
+  - row 2: Rx node, the entry of `layout.rx`
+  - row 3: frequency, the entry of `layout.center_freq`
 
 ### Notes:
 - **Order and names**: Tx node fastest, then Rx node, then frequency; name `<tx>:<sector>_<rx>:<sector>`, without the
   sector where all Tx nodes (or all Rx nodes) have sector 0
+- **No link row** in `chan_ind`: a terminal on a track has one propagation link per segment, so one channel can span
+  several links, those of its site and terminal in `layout.links`
 - **Snapshots** of both ends from [sample_track](#sample_track) over `times`; a node with one snapshot is repeated to the count of
   the other; two tracks without `times` need equal row counts
 - **Link gain** per snapshot, $G = -\mathrm{PL} - L_\mathrm{O2I} + 10 \log_{10} \mathrm{SF}$ in dB: the path loss PL of
@@ -5261,7 +5283,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_from_rays) · [Python](quadr
   non-empty `layout.pairing`, or without a given propagation link to the site of its Tx node, has no channel; a terminal
   with pairs, but none with that site, raises an error. For several Tx nodes per terminal, call the function once for
   each with the same rays
-- The C++ output `index` is the second output
+- The C++ output `chan_ind` is the second output
 
 ### See also:
 - [generate_rays](#generate_rays) (stage 2)
@@ -5286,8 +5308,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_layout) · [Python](quadriga
 
 ### Usage:
 ```matlab
-[ channels, index ] = quadriga_lib.get_channels_layout( layout, i_tx_node, times, output, mobility, ...
-    overlap, oxygen, link_gain, method, seed, config_dirs );
+[ channels, chan_ind ] = quadriga_lib.get_channels_layout( layout, i_tx_node, times, output, ...
+    mobility, overlap, oxygen, link_gain, method, seed, config_dirs );
 ```
 
 ### Inputs:
@@ -5312,7 +5334,10 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_layout) · [Python](quadriga
 ### Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; struct array, fields in
   [channel](#channel); `[1, n_channel]`
-- **`index`** — Tx node, Rx node and frequency index of each channel, 1-based; uint64; `[3, n_channel]`
+- **`chan_ind`** — Indices of each channel, 1-based; uint64; `[3, n_channel]`:
+  - row 1: Tx node, the entry of `layout.tx`
+  - row 2: Rx node, the entry of `layout.rx`
+  - row 3: frequency, the entry of `layout.center_freq`
 
 ### Example:
 ```matlab
@@ -5329,11 +5354,15 @@ channels = quadriga_lib.get_channels_layout( layout );
 - **Selected Tx nodes**: `i_tx_node` selects the channels as in [get_channels_from_rays](#get_channels_from_rays); rays are generated only for
   the links of each terminal to the site of its Tx node. With `i_tx_node` from [attach_terminals](#attach_terminals), pass the same
   layout with its link states; link states drawn in this call can differ, e.g. with another seed
-- The C++ output `index` is the second output; the wrapper adds the folder of the shipped conf files to `config_dirs`
+- **No link row** in `chan_ind`: a terminal on a track has one propagation link per segment, so one channel can span
+  several links, those of its site and terminal in `layout.links`
+- The C++ output `chan_ind` is the second output; the wrapper adds the folder of the shipped conf files to `config_dirs`
 
 ### See also:
 - [init_link_states](#init_link_states), [generate_rays](#generate_rays), [get_channels_from_rays](#get_channels_from_rays) (the three stages)
 - [generate_layout](#generate_layout) (layouts of the TR scenarios)
+- [link_lsp](#link_lsp) (large-scale parameters of the links; it needs the link states, so call [init_link_states](#init_link_states) first and
+  pass that layout to both functions)
 
 ---
 <a id="init_link_states"></a>
@@ -5525,6 +5554,58 @@ quadriga_lib.layout_csv_write( fn_tx, fn_rx, layout, compact );
 
 ### See also:
 - [layout_csv_read](#layout_csv_read) (reads a layout)
+
+---
+<a id="link_lsp"></a>
+## link_lsp
+Large-scale parameters of the propagation links of a layout, as drawn for their rays
+
+Also in: [C++](quadriga_lib_api_cpp.md#link_lsp) · [Python](quadriga_lib_api_python.md#link_lsp)
+
+- The delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that [generate_rays](#generate_rays)
+  draws for each link from its conf file before it draws the clusters and rays, without drawing the rays
+- The values at the drop: the first row of the segment of the terminal and the site at its wrap image, as in
+  [generate_rays](#generate_rays); the values of a link do not depend on the other requested links
+
+### Usage:
+```matlab
+lsp = quadriga_lib.link_lsp( layout, i_link );
+```
+
+### Inputs:
+- **`layout`** — Layout struct with links from [init_link_states](#init_link_states); fields in [layout](#layout); raises an error if a
+  member that determines the links changed since then, or if the sizes of its members do not match
+- **`i_link`** — Propagation links, 1-based, without repetition; `[]` = all; default: `[]`; `[n_out]`
+
+### Outputs:
+- **`lsp`** — LSPs per link (in the order of `i_link`) and frequency, the last dimension as in [lsp_generate](#lsp_generate): delay
+  spread DS in [s], K-factor KF and shadow fading SF as power ratios, azimuth spreads of departure and arrival ASD, ASA
+  and elevation spreads ESD, ESA in [deg], cross-polarization ratio XPR (power ratio); `[n_out, n_freq, 8]`
+
+### Example:
+```matlab
+bs = quadriga_lib.generate_antenna( '3gpp', 10, 3.5e9 );
+ut = quadriga_lib.generate_antenna( 'xpol' );
+[ chan, gain_dB, layout, chan_ind ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 10, 1 );
+lsp = quadriga_lib.link_lsp( layout );
+c = 5;                                                                  % a channel
+lsp_c = squeeze( lsp( chan_ind(4, c), chan_ind(3, c), : ) );            % its 8 values
+los = layout.links.los( chan_ind(4, :) );                               % 1 = LOS, per channel
+```
+
+### Notes:
+- **KF**: the power of the LOS ray over that of the other rays; 1e-10 for links whose conf file has no LOS ray
+  (`KF_mu` = -100 dB: NLOS and O2I). **SF**: the shadow fading of the link gain at the drop, $10 \log_{10} \mathrm{SF}$ in dB
+- **Drawn and measured**: at one frequency, the rays of `'quadriga'` have this KF and DS (several frequencies share
+  the delays). The TR methods draw the cluster delays and powers at random: the DS of their rays is 0.75 to 1.2 times the
+  drawn value for 80 % of the UMa NLOS links, and their KF is slightly higher where clusters 25 dB below the strongest
+  are dropped; `'38.901_MF'` shapes the clusters with the LSPs at the anchor frequency. The angular spreads of the
+  rays agree only statistically
+
+### See also:
+- [generate_rays](#generate_rays) (the rays drawn from these values)
+- [get_channels_tr38901](#get_channels_tr38901) (`chan_ind` names the link of each channel)
+- [lsp_generate](#lsp_generate) (the model of the values)
 
 ---
 <a id="sample_track"></a>

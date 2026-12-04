@@ -69,11 +69,11 @@ std::string diff(const std::vector<quadriga_lib::channel<double>> &a, const std:
 
 // The manual path on a copy of the layout
 std::vector<quadriga_lib::channel<double>> manual(quadriga_lib::layout L, const arma::vec &times = {}, const std::string &method = "38.901",
-                                                  arma::umat *index = nullptr)
+                                                  arma::umat *chan_ind = nullptr)
 {
     if (L.links.empty())
         quadriga_lib::init_link_states(L, method);
-    return quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), {}, {}, times, "taps", "auto", 0.5, false, false, true, index);
+    return quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), {}, {}, times, "taps", "auto", 0.5, false, false, true, chan_ind);
 }
 
 const std::string stale = "The layout has changed since 'init_link_states': call 'init_link_states' again.";

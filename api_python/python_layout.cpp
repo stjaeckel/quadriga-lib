@@ -168,6 +168,12 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("scatterers") = false,
           py::arg("strict") = py::none());
 
+    m.def("link_lsp", &link_lsp,
+          py::arg("layout"),
+          py::kw_only(),
+          py::arg("i_link") = py::none(),
+          py::arg("strict") = py::none());
+
     m.def("get_channels_from_rays", &get_channels_from_rays,
           py::arg("layout"),
           py::arg("rays").none(false),

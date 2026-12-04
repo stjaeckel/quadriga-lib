@@ -24,8 +24,8 @@ Channel coefficients of a layout in one call
 
 ## Usage:
 ```
-channels, index = quadriga_lib.layout.get_channels_layout( layout, *, i_tx_node, times, output, mobility, overlap, \
-    oxygen, link_gain, method, seed, config_dirs, stack, strict )
+channels, chan_ind = quadriga_lib.layout.get_channels_layout( layout, *, i_tx_node, times, output, \
+    mobility, overlap, oxygen, link_gain, method, seed, config_dirs, stack, strict )
 ```
 
 ## Inputs:
@@ -53,13 +53,16 @@ channels, index = quadriga_lib.layout.get_channels_layout( layout, *, i_tx_node,
 ## Outputs:
 - **`channels`** — Channels, Tx node fastest, then Rx node, then frequency; list of channel dicts, keys in
   [[channel]]
-- **`index`** — Tx node, Rx node and frequency index of each channel, 0-based; int64; `(3, n_channel)`
+- **`chan_ind`** — Indices of each channel, 0-based; int64; `(3, n_channel)`:
+  - row 0: Tx node, the entry of `layout["tx"]`
+  - row 1: Rx node, the entry of `layout["rx"]`
+  - row 2: frequency, the entry of `layout["center_freq"]`
 
 ## Example:
 ```
 import quadriga_lib as qd
 layout = qd.layout.generate_layout( "38.901_UMa", 1, [3.5e9] )
-channels, index = qd.layout.get_channels_layout( layout )
+channels, chan_ind = qd.layout.get_channels_layout( layout )
 ```
 
 ## Notes:
@@ -72,10 +75,14 @@ channels, index = qd.layout.get_channels_layout( layout )
 - **Selected Tx nodes**: `i_tx_node` selects the channels as in [[get_channels_from_rays]]; rays are generated only for
   the links of each terminal to the site of its Tx node. With `i_tx_node` from [[attach_terminals]], pass the same
   layout with its link states; link states drawn in this call can differ, e.g. with another seed
+- **No link row** in `chan_ind`: a terminal on a track has one propagation link per segment, so one channel can span
+  several links, those of its site and terminal in `layout["links"]`
 
 ## See also:
 - [[init_link_states]], [[generate_rays]], [[get_channels_from_rays]] (the three stages)
 - [[generate_layout]] (layouts of the TR scenarios)
+- [[link_lsp]] (large-scale parameters of the links; it needs the link states, so call [[init_link_states]] first and
+  pass that layout to both functions)
 MD!*/
 py::tuple get_channels_layout(const py::dict &layout,
                               py::handle i_tx_node,
@@ -99,10 +106,10 @@ py::tuple get_channels_layout(const py::dict &layout,
     const auto config_dirs_v = qd_pl_config_dirs(config_dirs);
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
-    arma::umat index;
+    arma::umat chan_ind;
     const auto chan = quadriga_lib::get_channels_layout(lay, i_tx_node_a, times_a, output, mobility, overlap, oxygen_b, link_gain_b, method,
-                                                        (arma::sword)seed, config_dirs_v, &index);
-    return py::make_tuple(qd_python_channel2list(chan, false, stack_b), qd_python_copy2numpy<arma::uword, py::ssize_t>(&index));
+                                                        (arma::sword)seed, config_dirs_v, &chan_ind);
+    return py::make_tuple(qd_python_channel2list(chan, false, stack_b), qd_python_copy2numpy<arma::uword, py::ssize_t>(&chan_ind));
 }
 
 /*!MD
@@ -283,6 +290,7 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers, strict 
 ## See also:
 - [[init_link_states]] (stage 1), [[get_channels_from_rays]] (stage 3)
 - [[ssf_rays]] (the ray data)
+- [[link_lsp]] (the large-scale parameters the rays are drawn from)
 MD!*/
 py::list generate_rays(const py::dict &layout,
                        py::handle i_link,
@@ -293,6 +301,66 @@ py::list generate_rays(const py::dict &layout,
     const auto i_link_a = qd_python_numpy2arma_Col<arma::uword>(i_link, true, false, "i_link");
 
     return qd_pl_rays2list(quadriga_lib::generate_rays(lay, i_link_a, qd_python_flag(scatterers, false, "scatterers")));
+}
+
+/*!MD
+# link_lsp
+Large-scale parameters of the propagation links of a layout, as drawn for their rays
+
+- The delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that [[generate_rays]]
+  draws for each link from its conf file before it draws the clusters and rays, without drawing the rays
+- The values at the drop: the first row of the segment of the terminal and the site at its wrap image, as in
+  [[generate_rays]]; the values of a link do not depend on the other requested links
+
+## Usage:
+```
+lsp = quadriga_lib.layout.link_lsp( layout, *, i_link, strict )
+```
+
+## Inputs:
+- **`layout`** — Layout dict with links from [[init_link_states]]; keys in [[layout]]; raises an error if a
+  member that determines the links changed since then, or if the sizes of its members do not match
+- **`i_link`** — Propagation links, 0-based, without repetition; `None` = all; default: None; `(n_out,)`
+- **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
+  (missing: reject); default: `None`
+
+## Outputs:
+- **`lsp`** — LSPs per link (in the order of `i_link`) and frequency, the last axis as in [[lsp_generate]]: delay spread
+  DS in [s], K-factor KF and shadow fading SF as power ratios, azimuth spreads of departure and arrival ASD, ASA and
+  elevation spreads ESD, ESA in [deg], cross-polarization ratio XPR (power ratio); `(n_out, n_freq, 8)`
+
+## Example:
+```
+import quadriga_lib as qd
+bs = qd.arrayant.generate_antenna( "3gpp", 10.0, center_freq=3.5e9 )
+ut = qd.arrayant.generate_antenna( "xpol" )
+chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=10, seed=1 )
+lsp = qd.layout.link_lsp( layout )[chan_ind[3], chan_ind[2]]     # one row of 8 per channel
+los = layout["links"]["los"][chan_ind[3]]                       # LOS state per channel, 1 = LOS
+```
+
+## Notes:
+- **KF**: the power of the LOS ray over that of the other rays; 1e-10 for links whose conf file has no LOS ray
+  (`KF_mu` = -100 dB: NLOS and O2I). **SF**: the shadow fading of the link gain at the drop, $10 \log_{10} \mathrm{SF}$ in dB
+- **Drawn and measured**: at one frequency, the rays of `"quadriga"` have this KF and DS (several frequencies share
+  the delays). The TR methods draw the cluster delays and powers at random: the DS of their rays is 0.75 to 1.2 times the
+  drawn value for 80 % of the UMa NLOS links, and their KF is slightly higher where clusters 25 dB below the strongest
+  are dropped; `"38.901_MF"` shapes the clusters with the LSPs at the anchor frequency. The angular spreads of the
+  rays agree only statistically
+
+## See also:
+- [[generate_rays]] (the rays drawn from these values)
+- [[channel.tr38901]] (`chan_ind` names the link of each channel)
+- [[lsp_generate]] (the model of the values)
+MD!*/
+py::array_t<double> link_lsp(const py::dict &layout,
+                             py::handle i_link,
+                             const py::handle &strict)
+{
+    const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
+    const auto i_link_a = qd_python_numpy2arma_Col<arma::uword>(i_link, true, false, "i_link");
+    const arma::cube lsp = quadriga_lib::link_lsp(lay, i_link_a);
+    return qd_python_copy2numpy(&lsp);
 }
 
 /*!MD
@@ -309,8 +377,8 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
 
 ## Usage:
 ```
-channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i_link, i_tx_node, times, output, \
-    mobility, overlap, oxygen, use_absolute_delays, link_gain, stack, strict )
+channels, chan_ind = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i_link, i_tx_node, \
+    times, output, mobility, overlap, oxygen, use_absolute_delays, link_gain, stack, strict )
 ```
 
 ## Inputs:
@@ -338,11 +406,16 @@ channels, index = quadriga_lib.layout.get_channels_from_rays( layout, rays, *, i
 
 ## Outputs:
 - **`channels`** — Channels; list of channel dicts, keys in [[channel]]
-- **`index`** — Tx node, Rx node and frequency index of each channel, 0-based; int64; `(3, n_channel)`
+- **`chan_ind`** — Indices of each channel, 0-based; int64; `(3, n_channel)`:
+  - row 0: Tx node, the entry of `layout["tx"]`
+  - row 1: Rx node, the entry of `layout["rx"]`
+  - row 2: frequency, the entry of `layout["center_freq"]`
 
 ## Notes:
 - **Order and names**: Tx node fastest, then Rx node, then frequency; name `<tx>:<sector>_<rx>:<sector>`, without the
   sector where all Tx nodes (or all Rx nodes) have sector 0
+- **No link row** in `chan_ind`: a terminal on a track has one propagation link per segment, so one channel can span
+  several links, those of its site and terminal in `layout["links"]`
 - **Snapshots** of both ends from [[sample_track]] over `times`; a node with one snapshot is repeated to the count of
   the other; two tracks without `times` need equal row counts
 - **Link gain** per snapshot, $G = -\mathrm{PL} - L_\mathrm{O2I} + 10 \log_{10} \mathrm{SF}$ in dB: the path loss PL of
@@ -397,10 +470,10 @@ py::tuple get_channels_from_rays(const py::dict &layout,
     const bool link_gain_b = qd_python_flag(link_gain, true, "link_gain");
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
-    arma::umat index;
+    arma::umat chan_ind;
     const auto chan = quadriga_lib::get_channels_from_rays(lay, rays_v, i_link_a, i_tx_node_a, times_a, output, mobility, overlap, oxygen_b,
-                                                      use_absolute_delays_b, link_gain_b, &index);
-    return py::make_tuple(qd_python_channel2list(chan, false, stack_b), qd_python_copy2numpy<arma::uword, py::ssize_t>(&index));
+                                                      use_absolute_delays_b, link_gain_b, &chan_ind);
+    return py::make_tuple(qd_python_channel2list(chan, false, stack_b), qd_python_copy2numpy<arma::uword, py::ssize_t>(&chan_ind));
 }
 
 /*!MD
@@ -446,9 +519,9 @@ import quadriga_lib as qd
 layout = qd.layout.generate_layout( "38.901_UMa", 1, [3.5e9] )
 layout = qd.layout.init_link_states( layout )
 i_tx_node, i_site, gain_dB = qd.layout.attach_terminals( layout )
-chan, index = qd.layout.get_channels_layout( layout, i_tx_node=i_tx_node )   # serving sectors
+chan, chan_ind = qd.layout.get_channels_layout( layout, i_tx_node=i_tx_node )   # serving sectors
 layout["pairing"] = np.vstack( (i_site, np.arange( len( i_site ) )) )
-chan_site, index_site = qd.layout.get_channels_layout( layout )              # all sectors of the serving sites
+chan_site, chan_ind_site = qd.layout.get_channels_layout( layout )   # all sectors of the serving sites
 ```
 
 ## Notes:

@@ -768,9 +768,10 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_tr38901) · [Python](..
 
 ### Usage:
 ```matlab
-[ chan, gain_dB, layout, index ] = quadriga_lib.get_channels_tr38901( bs_array, ut_array, scenario, ...
-    center_freq, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, los, output, ...
-    attach, links, link_gain, uplink, oxygen, wrap, o2i_low, bandwidth, n_ray_max, ut_pos, config_dirs );
+[ chan, gain_dB, layout, chan_ind ] = quadriga_lib.get_channels_tr38901( bs_array, ut_array, ...
+    scenario, center_freq, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, ...
+    los, output, attach, links, link_gain, uplink, oxygen, wrap, o2i_low, bandwidth, n_ray_max, ...
+    ut_pos, config_dirs );
 ```
 
 ### Inputs:
@@ -836,7 +837,8 @@ Simulation settings:
 - **`chan`** — Channels as struct array, fields in [channel](channel-data-and-processing.md#channel); what taps and rays hold: [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel)
   - `'serving'`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan(i_ut + (i_freq - 1) * n_ut_total)`, 1-based
   - `'site'`, `'all'`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
-    then those of the next UT, then the next frequency; `index` names the BS sector, UT and frequency of each channel
+    then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency and link of
+    each channel
   - UTs in order: those of `ut_pos` in column order, then the drop: the first `n_ut` were dropped in cell 1 (site BS1,
     sector 0), the next `n_ut` in cell 2, …; the serving sector is the one with the highest gain, often not the cell of
     the drop. The name says it too, e.g. `'BS5:0_UT11'` = site BS5, sector 0, UT 11
@@ -844,19 +846,28 @@ Simulation settings:
 - **`gain_dB`** — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
   [attach_terminals](network-layouts-and-mobility.md#attach_terminals)); `[n_ut_total, n_bs_node]`
 - **`layout`** — The simulated layout: BS and UT positions, link states, pairing; fields in [layout](network-layouts-and-mobility.md#layout)
-- **`index`** — BS sector (node), UT and frequency of each channel, 1-based; uint64; `[3, n_channel]`
+- **`chan_ind`** — Indices of each channel, 1-based; uint64; `[4, n_channel]`:
+  - row 1: BS sector, the Tx node of `layout` and the column of `gain_dB`
+  - row 2: UT, the Rx node of `layout` (`UT1` = 1) and the row of `gain_dB`
+  - row 3: frequency, the entry of `center_freq`
+  - row 4: link, the index into the arrays of `layout.links` (LOS and indoor state, conf name), shared by the
+    sectors of a site; [link_lsp](network-layouts-and-mobility.md#link_lsp) gives its large-scale parameters
 
 ### Example:
 ```matlab
 bs = quadriga_lib.generate_antenna( '3gpp', 10, 3.5e9, [], [4, 4, 1, 1] );
 ut = quadriga_lib.generate_antenna( 'xpol' );
-chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 10, 1 );                          % 19 sites
-chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, [], [], [], [], 0.1 );   % one site, 100 ms
+
+% 19 sites
+chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 10, 1 );
+
+% One site, 100 ms
+chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, [], [], [], [], 0.1 );
 
 % 4 outdoor UTs on a line from the site at (0, 0), without wrap-around (input 22, wrap = false)
 P = [ 50, 100, 200, 400; 0, 0, 0, 0; 1.5, 1.5, 1.5, 1.5 ];
-chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], 0, [], '', [], [], ...
-    [], [], [], [], [], false, [], [], [], P );
+chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], 0, [], '', ...
+    [], [], [], [], [], [], [], false, [], [], [], P );
 ```
 
 ### Notes:
@@ -895,8 +906,10 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [],
 - **Arrays per frequency**: one array is used unchanged at all frequencies (element positions in metres; a grip array
   holds the loss of its own band); one array per frequency sets each band, as [set_antenna](network-layouts-and-mobility.md#set_antenna) with `center_freq`
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
-  members and the name; `index` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
+  members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`
+- **Large-scale parameters per channel**: `quadriga_lib.link_lsp(layout)` at row `chan_ind(4, c)` and column
+  `chan_ind(3, c)`; the LOS state is `layout.links.los(chan_ind(4, c))` (1 = LOS)
 - **Memory**: about 90 kB per snapshot for the 57 UTs of the default UMa drop with 2 × 2 ports (16 to 25 taps);
   `links` = `'all'` multiplies it by the number of BS sectors; `'site'` by the sectors per site (3)
 - The C++ outputs come after `chan` in their C++ order; the wrapper adds the folder of the shipped conf files to

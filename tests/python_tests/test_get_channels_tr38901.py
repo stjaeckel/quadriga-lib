@@ -28,15 +28,17 @@ class test_case(unittest.TestCase):
         self.ut = quadriga_lib.arrayant.generate_antenna("xpol", 10.0)
 
     def test_basic(self):
-        # One site with 3 sectors, 2 UTs per cell: 6 channels, UT fastest; 0-based index
-        chan, gain_dB, layout, index = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 3.5e9, n_ut=2, seed=7, grid=[0])
+        # One site with 3 sectors, 2 UTs per cell: 6 channels, UT fastest; 0-based chan_ind
+        chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 3.5e9, n_ut=2, seed=7, grid=[0])
         self.assertEqual(len(chan), 6)
         self.assertEqual(gain_dB.shape, (6, 3))
-        self.assertEqual(index.shape, (3, 6))
-        self.assertEqual(index.dtype, np.int64)
-        npt.assert_array_equal(index[1, :], np.arange(6))
-        npt.assert_array_equal(index[2, :], np.zeros(6))
-        npt.assert_array_equal(index[0, :], np.argmax(gain_dB, axis=1))
+        self.assertEqual(chan_ind.shape, (4, 6))
+        self.assertEqual(chan_ind.dtype, np.int64)
+        npt.assert_array_equal(chan_ind[1, :], np.arange(6))
+        npt.assert_array_equal(chan_ind[2, :], np.zeros(6))
+        npt.assert_array_equal(chan_ind[0, :], np.argmax(gain_dB, axis=1))
+        npt.assert_array_equal(layout["links"]["i_rx"][chan_ind[3]], chan_ind[1])  # row 3: the link of each channel, 0-based
+        npt.assert_array_equal(layout["links"]["i_tx"][chan_ind[3]], np.zeros(6))
         self.assertEqual(chan[0]["coeff"][0].shape[:2], (2, 2))    # 2 UT ports (xpol), 2 BS ports
         self.assertTrue(np.iscomplexobj(chan[0]["coeff"][0]))
         self.assertEqual(layout["links"]["method"], "38.901")
@@ -58,16 +60,16 @@ class test_case(unittest.TestCase):
 
     def test_same_as_layout_pipeline(self):
         # The returned layout gives the same channels through get_channels_layout (serving sectors selected)
-        chan, gain_dB, layout, index = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, seed=3, grid=[0])
+        chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, seed=3, grid=[0])
         ch2, idx2 = quadriga_lib.layout.get_channels_layout(layout)
-        keep = [c for c in range(idx2.shape[1]) if idx2[0, c] == index[0, idx2[1, c]]]
+        keep = [c for c in range(idx2.shape[1]) if idx2[0, c] == chan_ind[0, idx2[1, c]]]
         self.assertEqual(len(keep), len(chan))
         for a, c in zip(chan, keep):
             npt.assert_array_equal(a["coeff"][0], ch2[c]["coeff"][0])
 
     def test_tuples(self):
         # The layout tuples reach generate_layout
-        chan, gain_dB, layout, index = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=3, seed=5, spacing=[200],
+        chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=3, seed=5, spacing=[200],
                                                                     grid=[0, np.nan, 1], bs=[30], ut=[1.8], indoor=[0.0])
         L = quadriga_lib.layout.generate_layout("38.901_UMa", 3, [3.5e9], spacing=[200], grid=[0, np.nan, 1], bs=[30], ut=[1.8],
                                                 indoor=[0.0], seed=5)
@@ -115,10 +117,10 @@ class test_case(unittest.TestCase):
         kw = dict(n_ut=1, seed=5, grid=[0])
         gains = []
         for flag, args in ((False, {}), (False, {"oxygen": None}), (True, {"oxygen": True})):
-            chan, gain_dB, layout, index = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 60e9, **kw, **args)
+            chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 60e9, **kw, **args)
             node, _, g = quadriga_lib.layout.attach_terminals(layout, oxygen=flag)
             npt.assert_allclose(gain_dB, g, rtol=0, atol=1e-10)
-            npt.assert_array_equal(index[0], node)
+            npt.assert_array_equal(chan_ind[0], node)
             ref = quadriga_lib.layout.get_channels_layout(layout, i_tx_node=node, oxygen=flag)[0]
             self.assertEqual([c["name"] for c in chan], [c["name"] for c in ref])  # still the downlink
             for a, b in zip(chan, ref):
@@ -164,14 +166,14 @@ class test_case(unittest.TestCase):
         # UTs at given positions as (3, n) and as a 3-vector; n_ut=0: only these; wrap=False: the real site at 1000 m, else
         # the nearest wrap image at 133.97 m
         P = np.array([[1000.0, 100.0], [0.0, 50.0], [1.5, np.nan]])
-        chan, gain_dB, layout, index = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 3.5e9, n_ut=0, seed=5, grid=[0, np.nan, 1],
+        chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 3.5e9, n_ut=0, seed=5, grid=[0, np.nan, 1],
                                                                     ut_pos=P, wrap=False)
         self.assertEqual(len(chan), 2)
         self.assertEqual(gain_dB.shape, (2, 1))
         npt.assert_array_equal(layout["rx"]["pos"][:2], P[:2])
         self.assertEqual(layout["rx"]["pos"][2, 0], 1.5)
         self.assertEqual(layout["rx"]["name"], ["UT1", "UT2"])
-        npt.assert_array_equal(index[1], [0, 1])
+        npt.assert_array_equal(chan_ind[1], [0, 1])
         self.assertAlmostEqual(np.hypot(*(chan[0]["rx_pos"][:2, 0] - chan[0]["tx_pos"][:2, 0])), 1000.0, delta=1e-6)
         c1 = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 3.5e9, n_ut=0, seed=5, grid=[0, np.nan, 1], ut_pos=[1000.0, 0.0, 1.5])[0]
         self.assertEqual(len(c1), 1)
