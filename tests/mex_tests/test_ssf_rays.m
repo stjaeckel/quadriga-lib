@@ -15,7 +15,7 @@ tx_pos = [ 0; 0; 10 ];
 rx_pos = [ 60, 10, 1.5; -30, 80, 1.5; 120, -40, 7.5 ]';
 fc = [ 6e9; 30e9 ];
 [ lsp, mu, sig, gr ] = lsps( sp, fc, tx_pos, rx_pos );
-rnd = quadriga_lib.gbsm_draw( sp, 'cluster', quadriga_lib.gbsm_init_phases( sp, 'cluster', 7 ), tx_pos, rx_pos );
+rnd = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, quadriga_lib.gbsm_init( sp, 'cluster', 7 ) );
 N = sp.NumClusters - 1;
 M = sp.NumSubPaths;
 n_ray = 2 + N * M;                                                            % LOS, GR, N clusters of M rays
@@ -25,7 +25,7 @@ fields = { 'method', 'tx_pos', 'rx_pos', 'center_freq', 'delay', 'power', 'aod',
 % 'quadriga': clusters of all frequencies, the shared "ray" set
 [ d, p, aod, eod, aoa, eoa ] = quadriga_lib.ssf_clusters( sp, tx_pos, rx_pos, lsp, rnd, 'quadriga', [], [], [], ...
     [], gr );
-rq = quadriga_lib.gbsm_draw( sp, 'ray', quadriga_lib.gbsm_init_phases( sp, 'ray', 7 ), tx_pos, rx_pos, 0, ...
+rq = quadriga_lib.gbsm_draw( sp, 'ray', tx_pos, rx_pos, quadriga_lib.gbsm_init( sp, 'ray', 7 ), [], 0, ...
     [], [], fc );
 
 % '38.901_MF': per-frequency cluster and "ray" sets, anchor LSPs at 2 GHz
@@ -137,14 +137,14 @@ end
 
 % LSPs, means, std and ground permittivity at the links
 function [ lsp, mu, sig, gr ] = lsps( sp, fc, tx_pos, rx_pos )
-phase = quadriga_lib.gbsm_init_phases( sp, 'lsf', 7 );
+phase = quadriga_lib.gbsm_init( sp, 'lsf', 7 );
 [ lsp, ~, gr, ~, mu, sig ] = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, ...
-    quadriga_lib.gbsm_draw( sp, 'lsf', phase, tx_pos, rx_pos ) );
+    quadriga_lib.gbsm_draw( sp, 'lsf', tx_pos, rx_pos, phase ) );
 end
 
 % Per-frequency random set k (1-based set id)
 function rnd = cset( sp, set_type, k, tx_pos, rx_pos, fc )
-rnd = quadriga_lib.gbsm_draw( sp, set_type, quadriga_lib.gbsm_init_phases( sp, set_type, 7, k ), tx_pos, rx_pos, k, ...
+rnd = quadriga_lib.gbsm_draw( sp, set_type, tx_pos, rx_pos, quadriga_lib.gbsm_init( sp, set_type, 7, k ), [], k, ...
     [], [], fc );
 end
 

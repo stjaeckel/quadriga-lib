@@ -69,7 +69,7 @@ static inline arma::uword qd_gbsm_n_link(const arma::mat &rx_pos)
 // Used by:
 // - lsp_generate.cpp (lsp_generate)
 // - path_loss.cpp (path_loss)
-// - qd_gbsm_phases.cpp (gbsm_init_phases, gbsm_draw)
+// - qd_gbsm_phases.cpp (gbsm_init, gbsm_draw)
 // - ssf_clusters.cpp (ssf_clusters)
 // - ssf_rays.cpp (ssf_rays)
 static inline void qd_gbsm_check_links(const arma::mat *tx_pos, const arma::mat *rx_pos)

@@ -5,7 +5,6 @@
 #include "mex.h"
 #include "quadriga_lib.hpp"
 #include "qd_helpers_mex_types.hpp"
-#include "qd_helpers_gbsm.hpp"
 
 /*!SECTION
 Geometry-based stochastic model
@@ -15,9 +14,9 @@ SECTION!*/
 # GBSM_DRAW
 Spatially correlated normalized random values of one random set at a set of links
 
-- Evaluates the SOS phases of [[gbsm_init_phases]] at the links as [[sos_val]], one column per generator. The value of a
-  link depends neither on the other links of the call nor on the other columns; with `dual_mobility = false` not on
-  `tx_pos`
+- Evaluates the SOS phases of [[gbsm_init]] at the links as [[sos_val]], with the frequencies turned by `rotation`,
+  one column per generator (`n_gen` columns, set table below). The value of a link depends neither on the other links
+  of the call nor on the other columns; with `dual_mobility = false` not on `tx_pos`
 - `dual_mobility = true`: Tx and Rx both move; each column is the two-device generator of [[sos_val]] with the
   decorrelation distance of the column at the Rx and that of its mirror generator at the Tx (e.g. departure and
   arrival quantities exchange). While one end stays, a column changes as in single mobility; when one end moves far,
@@ -50,20 +49,22 @@ Uniform(0,1).
 
 ## Usage:
 ```
-rnd = quadriga_lib.gbsm_draw( scenpar, set_type, phase, tx_pos, rx_pos, set_id, preset, floor_id, ...
-    center_freq, dual_mobility, horizontal );
+rnd = quadriga_lib.gbsm_draw( scenpar, set_type, tx_pos, rx_pos, phase, rotation, set_id, preset, ...
+    floor_id, center_freq, dual_mobility, horizontal );
 ```
 
 ## Inputs:
 - **`scenpar`** — Scenario parameters; decorrelation distances, `NumClusters`, `NumSubPaths`, `PerClusterDS*`,
   `PerClusterAS_A` and `PerClusterAS_D`
-- **`set_type`** — Set type of [[gbsm_init_phases]]; string
-- **`phase`** — SOS phases from [[gbsm_init_phases]], finite; `[n_coeff, n_gen, 2]`
+- **`set_type`** — Set type of [[gbsm_init]]; string
 - **`tx_pos`** — Tx positions in [m]; used in dual mobility, always validated; `[3, 1]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`; empty = no links
-- **`set_id`** — Set of [[gbsm_init_phases]]: `0` = shared set, `k >= 1` = set of frequency `k`; ignored for `'lsf'`;
+- **`phase`** — SOS phases from [[gbsm_init]], finite; `[n_coeff, n_gen, 2]`
+- **`rotation`** — Rotation of the frequency set from [[gbsm_init]] (second output), orthogonal within 1e-6; empty =
+  no rotation (the fixed preset); `[3, 3]`; default: `[]`
+- **`set_id`** — Set of [[gbsm_init]]: `0` = shared set, `k >= 1` = set of frequency `k`; ignored for `'lsf'`;
   another set with the same `n_gen` is not detected; default: 0
-- **`preset`** — Preset of [[gbsm_init_phases]]; another preset with the same `n_coeff` is not detected; default:
+- **`preset`** — Preset of [[gbsm_init]]; another preset with the same `n_coeff` is not detected; default:
   `'Comb256'`
 - **`floor_id`** — Floor number of the UT per link, ground floor 0 (a label, not shifted; `n_fl - 1` for the UT heights
   of TR 38.901 Table 7.2-1, 0 for outdoor UTs); 2D mode only; `[n_link]`; default: all 0
@@ -77,7 +78,7 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, phase, tx_pos, rx_pos, set_id, 
 - **`rnd`** — Random values; `[n_link, n_gen]`
 
 ## See also:
-- [[gbsm_init_phases]] (the SOS phases)
+- [[gbsm_init]] (the SOS phases and the rotation)
 - [[lsp_generate]] (the large-scale parameters from the `'lsf'` set)
 - [[path_loss]] (column 11 of the `'lsf'` set as `rnd_he`)
 - [[ssf_clusters]] (the clusters from the `'cluster'` sets)
@@ -86,22 +87,23 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 5 || nrhs > 11)
+    if (nrhs < 5 || nrhs > 12)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 1)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
     const auto scenpar = qd_mex_struct2scenpar(prhs[0], "scenpar");
     const std::string set_type = qd_mex_get_string(prhs[1], "", "set_type");
-    const arma::cube phase = qd_mex_get_Cube<double>(prhs[2], false, "phase");
-    const arma::mat tx_pos = qd_mex_get_Mat<double>(prhs[3], false, "tx_pos");
-    const arma::mat rx_pos = qd_mex_get_Mat<double>(prhs[4], false, "rx_pos");
-    const double set_id_in = (nrhs < 6) ? 0.0 : qd_mex_get_scalar<double>(prhs[5], "set_id", 0.0);
-    const std::string preset = (nrhs < 7) ? std::string("Comb256") : qd_mex_get_string(prhs[6], "Comb256", "preset");
-    const arma::u32_vec floor_id = (nrhs < 8) ? arma::u32_vec() : qd_mex_get_Col<unsigned>(prhs[7], false, "floor_id");
-    const arma::vec center_freq = (nrhs < 9) ? arma::vec() : qd_mex_get_Col<double>(prhs[8], false, "center_freq");
-    const bool dual_mobility = (nrhs < 10) ? false : qd_mex_get_scalar<bool>(prhs[9], "dual_mobility", false);
-    const bool horizontal = (nrhs < 11) ? true : qd_mex_get_scalar<bool>(prhs[10], "horizontal", true);
+    const arma::mat tx_pos = qd_mex_get_Mat<double>(prhs[2], false, "tx_pos");
+    const arma::mat rx_pos = qd_mex_get_Mat<double>(prhs[3], false, "rx_pos");
+    const arma::cube phase = qd_mex_get_Cube<double>(prhs[4], false, "phase");
+    const arma::mat rotation = (nrhs < 6) ? arma::mat() : qd_mex_get_Mat<double>(prhs[5], false, "rotation");
+    const double set_id_in = (nrhs < 7) ? 0.0 : qd_mex_get_scalar<double>(prhs[6], "set_id", 0.0);
+    const std::string preset = (nrhs < 8) ? std::string("Comb256") : qd_mex_get_string(prhs[7], "Comb256", "preset");
+    const arma::u32_vec floor_id = (nrhs < 9) ? arma::u32_vec() : qd_mex_get_Col<unsigned>(prhs[8], false, "floor_id");
+    const arma::vec center_freq = (nrhs < 10) ? arma::vec() : qd_mex_get_Col<double>(prhs[9], false, "center_freq");
+    const bool dual_mobility = (nrhs < 11) ? false : qd_mex_get_scalar<bool>(prhs[10], "dual_mobility", false);
+    const bool horizontal = (nrhs < 12) ? true : qd_mex_get_scalar<bool>(prhs[11], "horizontal", true);
 
     // Set index: MATLAB 0 = shared set, k >= 1 = frequency k (1-based); C++ -1 and k - 1; ignored for "lsf"
     const bool lsf = set_type == "lsf";
@@ -109,10 +111,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'set_id' must be 0 (shared set) or a frequency index >= 1.");
     const arma::sword set_id = lsf ? -1 : (arma::sword)set_id_in - 1;
 
-    // Output allocation in MATLAB memory: [n_link, n_gen], n_gen = columns of 'phase' (checked by the library)
     arma::mat rnd;
-    plhs[0] = qd_mex_init_output(&rnd, qd_gbsm_n_link(rx_pos), phase.n_cols);
-
-    CALL_QD(quadriga_lib::gbsm_draw(scenpar, set_type, phase, tx_pos, rx_pos, rnd, set_id, preset, floor_id,
-                                    center_freq, dual_mobility, horizontal));
+    CALL_QD(rnd = quadriga_lib::gbsm_draw(scenpar, set_type, tx_pos, rx_pos, phase, rotation, set_id, preset, floor_id,
+                                          center_freq, dual_mobility, horizontal));
+    plhs[0] = qd_mex_copy2matlab_keep_shape(rnd); // [0, n_gen] for zero links
 }

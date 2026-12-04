@@ -175,7 +175,7 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
   state along its length, so long tracks need explicit segments
 - **Random values**: [[sos.rand]] with the preset `Exp256`; each field has its own seed, hashed from the site seed (else
   the layout seed) and a key of its purpose, site, image and family or conf. `gbsm_seed` is the seed of
-  [[gbsm.init_phases]]
+  [[gbsm.init]]
 - **Rays per cluster** of the `_LB` methods follow TR 38.901 eq. (7.6-8), per site, scenario and
   frequency:
   $$ M = \min\left(\max\left(M_t M_\mathrm{AOD}, M_\mathrm{min}\right), M_\mathrm{max}\right), \quad
@@ -257,7 +257,7 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers, strict 
   `N = n_freq` with one frequency each for the TR methods, `N = 1` with all frequencies for `"quadriga"`
 
 ## Notes:
-- **Chain**: [[gbsm.init_phases]] and [[gbsm.draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard
+- **Chain**: [[gbsm.init]] and [[gbsm.draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard
   deviation), [[lsp_generate]], [[ssf_clusters]], [[ssf_rays]] and, with `scatterers`, [[ssf_scatterers]], once for the
   links of one site, image, conf and seed
 - **Position**: the first row of the segment of the terminal and the site (moved by its wrap image) at the same time; a

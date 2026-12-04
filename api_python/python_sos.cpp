@@ -21,11 +21,12 @@ void quadriga_lib_sos(py::module_ &m)
           py::arg("name"),
           py::arg("dist_decorr") = 10.0);
 
-    m.def("init_phases", &sos_init_phases,
+    m.def("init", &sos_init,
           py::arg("n_coeff"),
           py::arg("n_gen"),
           py::kw_only(),
-          py::arg("seed") = -1);
+          py::arg("seed") = -1,
+          py::arg("rotate") = false);
 
     m.def("acfi", &sos_acfi,
           py::arg("acf").none(false),

@@ -25,7 +25,7 @@ class test_case(unittest.TestCase):
 
     def setUp(self):
         self.spatial_freq, _, _ = quadriga_lib.sos.preset("Comb128")
-        self.phase = quadriga_lib.sos.init_phases(128, 3, seed=5)
+        self.phase = quadriga_lib.sos.init(128, 3, seed=5)
 
         # 20 positions on a grid; the second device on another set of positions
         x, y = np.meshgrid(np.arange(0.0, 25.0, 5.0), np.arange(0.0, 20.0, 5.0))

@@ -30,8 +30,8 @@ class test_case(unittest.TestCase):
 
         # The documented composition: preset, phases, evaluation; here for generator 1 (20 m). Generator g uses
         # column g of the phases, with or without a second device, independent of the number of generators.
-        self.spatial_freq, _, _ = quadriga_lib.sos.preset("Comb256", 20.0)
-        self.phase = quadriga_lib.sos.init_phases(256, 6, seed=7)
+        self.phase, self.rot = quadriga_lib.sos.init(256, 6, seed=7, rotate=True)  # the table turned by the rotation
+        self.spatial_freq = quadriga_lib.sos.preset("Comb256", 20.0)[0] @ self.rot.T
 
     def oracle(self, col, spatial_freq=None, **kwargs):
         spatial_freq = self.spatial_freq if spatial_freq is None else spatial_freq
@@ -48,7 +48,7 @@ class test_case(unittest.TestCase):
 
         # Generator 1 against the composition; a decorrelation distance of 0 is replaced by 0.1 m
         npt.assert_allclose(val[:, 1], self.oracle(1), atol=1e-12, rtol=0)
-        freq0, _, _ = quadriga_lib.sos.preset("Comb256", 0.1)
+        freq0 = quadriga_lib.sos.preset("Comb256", 0.1)[0] @ self.rot.T
         npt.assert_allclose(val[:, 2], self.oracle(2, freq0), atol=1e-12, rtol=0)
 
     def test_keyword_arguments(self):
@@ -70,8 +70,8 @@ class test_case(unittest.TestCase):
 
         # Another preset
         val = quadriga_lib.sos.randi(self.dd, self.pos, 6, preset="Exp128", seed=7)
-        freq_e, _, _ = quadriga_lib.sos.preset("Exp128", 20.0)
-        phase_e = quadriga_lib.sos.init_phases(128, 6, seed=7)
+        phase_e, rot_e = quadriga_lib.sos.init(128, 6, seed=7, rotate=True)
+        freq_e = quadriga_lib.sos.preset("Exp128", 20.0)[0] @ rot_e.T
         s = quadriga_lib.sos.val(freq_e, phase_e[:, 1], self.pos, uniform=True)
         npt.assert_allclose(val[:, 1], np.ceil(6.0 * s[:, 0]), atol=1e-12, rtol=0)
 

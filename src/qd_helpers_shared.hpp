@@ -401,7 +401,7 @@ static inline void qd_rotate_inplace(dtype bank, dtype tilt, dtype heading, dtyp
 // - qd_layout.cpp
 // - sos_acf_estimate.cpp
 // - sos_generate.cpp
-// - sos_init_phases.cpp
+// - sos_init.cpp
 static inline std::mt19937_64 qd_rng(arma::sword seed)
 {
     std::mt19937_64 rng;
@@ -429,10 +429,29 @@ static inline std::mt19937_64 qd_rng(arma::sword seed)
 // - qd_helpers_sos.cpp
 // - sos_acf_estimate.cpp
 // - sos_generate.cpp
-// - sos_init_phases.cpp
+// - sos_init.cpp
 static inline double qd_rng_uniform(std::mt19937_64 &rng)
 {
     return (double)(rng() >> 11) * (1.0 / 9007199254740992.0);
+}
+
+// Seed of a derived random stream: SplitMix64( SplitMix64(seed) xor tag ), upper 63 bits; -1 (system random device)
+// passes on
+// Used by:
+// - qd_gbsm_phases.cpp (the "cluster" and "ray" sets)
+// - sos_init.cpp (the rotation)
+static inline arma::sword qd_derive_seed(arma::sword seed, unsigned long long tag)
+{
+    if (seed == -1)
+        return -1;
+    auto splitmix64 = [](unsigned long long x)
+    {
+        unsigned long long z = x + 0x9E3779B97F4A7C15ULL;
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+        return z ^ (z >> 31);
+    };
+    return (arma::sword)(splitmix64(splitmix64((unsigned long long)seed) ^ tag) >> 1);
 }
 
 // Standard normal random number from two uniform draws (Box-Muller, cosine branch)

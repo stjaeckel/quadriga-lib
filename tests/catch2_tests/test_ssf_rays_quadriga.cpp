@@ -11,7 +11,7 @@
 // Oracles: ref_rays_qd of qd_test_rays.hpp (typed from the model description), closed forms in the cases (zero-mean
 // delays, great-circle distances, eta of eqs. (7.6-61), (7.6-62), unitarity). Inputs: clusters of ssf_clusters on
 // make_fix (qd_test_ssf.hpp), make_lsp_stats and make_rnd_ray; the swap and diagnostic cases use the library's random
-// sets (gbsm_init_phases, gbsm_draw).
+// sets (gbsm_init, gbsm_draw).
 // Tolerances: values formed by the same operations exactly; transcribed angles and Jones entries 1e-12 (other order
 // of the operations), delays and powers 1e-12 relative; delay offsets 1e-18 s; swapped angles 1e-10 rad (the value
 // of the cluster swap test).
@@ -407,18 +407,18 @@ TEST_CASE("ssf_rays - TR and quadriga rays are swap-reciprocal for mirrored inpu
         fix_t b = swapped(a);
         arma::cube ph, ra, rb;
         arma::mat x;
-        ph = quadriga_lib::gbsm_init_phases(sp, "cluster", 23);
-        quadriga_lib::gbsm_draw(sp, "cluster", ph, a.tx, a.rx, a.rnd, -1, "Comb256", {}, {}, true);
-        quadriga_lib::gbsm_draw(sp, "cluster", ph, b.tx, b.rx, b.rnd, -1, "Comb256", {}, {}, true);
-        ph = quadriga_lib::gbsm_init_phases(sp, "cluster", 23, 0);
-        quadriga_lib::gbsm_draw(sp, "cluster", ph, a.tx, a.rx, x, 0, "Comb256", {}, {}, true);
+        ph = quadriga_lib::gbsm_init(sp, "cluster", 23);
+        a.rnd = quadriga_lib::gbsm_draw(sp, "cluster", a.tx, a.rx, ph, {}, -1, "Comb256", {}, {}, true);
+        b.rnd = quadriga_lib::gbsm_draw(sp, "cluster", b.tx, b.rx, ph, {}, -1, "Comb256", {}, {}, true);
+        ph = quadriga_lib::gbsm_init(sp, "cluster", 23, 0);
+        x = quadriga_lib::gbsm_draw(sp, "cluster", a.tx, a.rx, ph, {}, 0, "Comb256", {}, {}, true);
         a.rnd_freq.slice(0) = x;
-        quadriga_lib::gbsm_draw(sp, "cluster", ph, b.tx, b.rx, x, 0, "Comb256", {}, {}, true);
+        x = quadriga_lib::gbsm_draw(sp, "cluster", b.tx, b.rx, ph, {}, 0, "Comb256", {}, {}, true);
         b.rnd_freq.slice(0) = x;
-        ph = quadriga_lib::gbsm_init_phases(sp, "ray", 23, qd ? -1 : 0);
-        quadriga_lib::gbsm_draw(sp, "ray", ph, a.tx, a.rx, x, qd ? -1 : 0, "Comb256", {}, fc, true);
+        ph = quadriga_lib::gbsm_init(sp, "ray", 23, qd ? -1 : 0);
+        x = quadriga_lib::gbsm_draw(sp, "ray", a.tx, a.rx, ph, {}, qd ? -1 : 0, "Comb256", {}, fc, true);
         ra = arma::cube(x.memptr(), x.n_rows, x.n_cols, 1);
-        quadriga_lib::gbsm_draw(sp, "ray", ph, b.tx, b.rx, x, qd ? -1 : 0, "Comb256", {}, fc, true);
+        x = quadriga_lib::gbsm_draw(sp, "ray", b.tx, b.rx, ph, {}, qd ? -1 : 0, "Comb256", {}, fc, true);
         rb = arma::cube(x.memptr(), x.n_rows, x.n_cols, 1);
         const out_t ca = run(sp, a, method), cb = run(sp, b, method);
         lsp_stats_t sa = make_lsp_stats(a, 262), sb = sa;
@@ -503,8 +503,8 @@ TEST_CASE("Diagnostic - ssf_rays quadriga ray delay spread relative to the slot 
                                {}, {}, in.eod, in.toa);
     arma::cube ph;
     arma::mat x;
-    ph = quadriga_lib::gbsm_init_phases(sp, "ray", 282);
-    quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, x, -1, "Comb256", {}, fc);
+    ph = quadriga_lib::gbsm_init(sp, "ray", 282);
+    x = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, {}, -1, "Comb256", {}, fc);
     const arma::cube rnd(x.memptr(), x.n_rows, x.n_cols, 1);
     arma::cube mu(200, 1, 8, arma::fill::value(1.0)), sigma(200, 1, 8, arma::fill::value(3.0));
     mu.slice(7).fill(9.0);

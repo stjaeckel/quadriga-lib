@@ -6,7 +6,7 @@
 // (see qd_test_diag.hpp); the assertions run either way. Example:
 //   QD_DIAG_GBSM=1 ./build_linux/test_bin "*the previous version"
 
-// Golden values of the "lsf" and "cluster" sets of quadriga_lib::gbsm_init_phases and quadriga_lib::gbsm_draw: values
+// Golden values of the "lsf" and "cluster" sets of quadriga_lib::gbsm_init and quadriga_lib::gbsm_draw: values
 // of quadriga-lib before the merge of the random-set functions, so that stored seeds and phase cubes keep their
 // results. The dual-mobility draws are those of the two-device generator of sos_val (one field over both positions),
 // recorded when dual mobility changed to it.
@@ -133,16 +133,16 @@ namespace
     void init(const spmap &sp, const golden_set &g, arma::sword seed, arma::cube &ph)
     {
         if (g.bias)
-            ph = quadriga_lib::gbsm_init_phases(sp, g.type, seed, g.set_id, "Comb256", TX5, RX5);
+            ph = quadriga_lib::gbsm_init(sp, g.type, seed, g.set_id, "Comb256", TX5, RX5);
         else
-            ph = quadriga_lib::gbsm_init_phases(sp, g.type, seed, g.set_id);
+            ph = quadriga_lib::gbsm_init(sp, g.type, seed, g.set_id);
     }
 
     void check_phases(bool lsf)
     {
         const spmap sp = umi_nlos();
         const arma::sword seeds[2] = {7, 123456789};
-        QD_DIAG("\n# diag: gbsm_init_phases against the previous version, max abs difference\nset,seed,max_diff\n");
+        QD_DIAG("\n# diag: gbsm_init against the previous version, max abs difference\nset,seed,max_diff\n");
         for (const auto &g : GOLDEN)
             for (int is = 0; is < 2; ++is)
             {
@@ -179,9 +179,9 @@ namespace
             arma::cube ph;
             init(sp, g, 7, ph);
             arma::mat rnd[3];
-            quadriga_lib::gbsm_draw(sp, g.type, ph, TX1, rx3, rnd[0], g.set_id);
-            quadriga_lib::gbsm_draw(sp, g.type, ph, tx3, rx3, rnd[1], g.set_id, "Comb256", {}, {}, true);
-            quadriga_lib::gbsm_draw(sp, g.type, ph, TX1, rx3, rnd[2], g.set_id, "Comb256", fl);
+            rnd[0] = quadriga_lib::gbsm_draw(sp, g.type, TX1, rx3, ph, {}, g.set_id);
+            rnd[1] = quadriga_lib::gbsm_draw(sp, g.type, tx3, rx3, ph, {}, g.set_id, "Comb256", {}, {}, true);
+            rnd[2] = quadriga_lib::gbsm_draw(sp, g.type, TX1, rx3, ph, {}, g.set_id, "Comb256", fl);
             const char *mode[3] = {"single", "dual", "floor"};
             for (int m = 0; m < 3; ++m)
             {
@@ -202,7 +202,7 @@ namespace
     }
 }
 
-TEST_CASE("gbsm_init_phases - lsf phases equal the previous version")
+TEST_CASE("gbsm_init - lsf phases equal the previous version")
 {
     check_phases(true);
 }
@@ -212,7 +212,7 @@ TEST_CASE("gbsm_draw - lsf values equal the previous version")
     check_draws(true);
 }
 
-TEST_CASE("gbsm_init_phases - cluster phases equal the previous version")
+TEST_CASE("gbsm_init - cluster phases equal the previous version")
 {
     check_phases(false);
 }

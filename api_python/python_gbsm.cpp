@@ -45,7 +45,7 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("parse_shortnames") = true,
           py::arg("include_shipped") = true);
 
-    m.def("init_phases", &gbsm_init_phases,
+    m.def("init", &gbsm_init,
           py::arg("scenpar"),
           py::arg("set_type"),
           py::kw_only(),
@@ -56,15 +56,17 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("rx_pos") = py::none(),
           py::arg("dual_mobility") = false,
           py::arg("remove_bias") = true,
-          py::arg("horizontal") = true);
+          py::arg("horizontal") = true,
+          py::arg("rotate") = false);
 
     m.def("draw", &gbsm_draw,
           py::arg("scenpar"),
           py::arg("set_type"),
-          py::arg("phase").none(false),
           py::arg("tx_pos").none(false),
           py::arg("rx_pos").none(false),
+          py::arg("phase").none(false),
           py::kw_only(),
+          py::arg("rotation") = py::none(),
           py::arg("set_id") = -1,
           py::arg("preset") = "Comb256",
           py::arg("floor_id") = py::none(),

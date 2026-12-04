@@ -73,7 +73,7 @@ lang: en-US
 | [conf_file_read](#conf_file_read) | Geometry-based stochastic model | Read and validate a QuaDRiGa scenario configuration file |
 | [conf_file_write](#conf_file_write) | Geometry-based stochastic model | Write a QuaDRiGa scenario configuration file |
 | [gbsm_draw](#gbsm_draw) | Geometry-based stochastic model | Spatially correlated normalized random values of one random set at a set of links |
-| [gbsm_init_phases](#gbsm_init_phases) | Geometry-based stochastic model | SOS phases of one random set of a BS site and scenario |
+| [gbsm_init](#gbsm_init) | Geometry-based stochastic model | SOS phases and rotation of one random set of a BS site and scenario |
 | [gbsm_rays_from_paths](#gbsm_rays_from_paths) | Geometry-based stochastic model | Ray data of one link from path data (positions, gains, lengths, polarization), e.g. read with qrt_file_read |
 | [gbsm_single_link_channel](#gbsm_single_link_channel) | Geometry-based stochastic model | Channel coefficients of one link at one frequency over one segment |
 | [los_probability](#los_probability) | Geometry-based stochastic model | LOS probability of a set of links, TR 38.901 Table 7.4.2-1 and other named models |
@@ -134,7 +134,7 @@ lang: en-US
 | [sos_acfi](#sos_acfi) | Sum-of-sinusoids random number generator | Target ACF at given distances |
 | [sos_calc_mse](#sos_calc_mse) | Sum-of-sinusoids random number generator | Approximation error of the ACF of a set of sinusoids |
 | [sos_generate](#sos_generate) | Sum-of-sinusoids random number generator | Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF |
-| [sos_init_phases](#sos_init_phases) | Sum-of-sinusoids random number generator | Draw random phases for a set of sum-of-sinusoids generators |
+| [sos_init](#sos_init) | Sum-of-sinusoids random number generator | Draw random phases and a random rotation for a set of sum-of-sinusoids generators |
 | [sos_map](#sos_map) | Sum-of-sinusoids random number generator | Spatially correlated random values on a regular grid |
 | [sos_preset](#sos_preset) | Sum-of-sinusoids random number generator | Spatial frequencies and ACF of a predefined sum-of-sinusoids generator |
 | [sos_rand](#sos_rand) | Sum-of-sinusoids random number generator | Spatially correlated Uniform distributed random numbers |
@@ -3048,15 +3048,15 @@ fields (`[]` = all defaults), completes a copy with the defaults of missing fiel
 **Workflow** for one drop of a set of links (terms: see Terms below):
 
 1. [conf_file_read](#conf_file_read): the scenarios, one per LOS and indoor state
-2. Per link, by the caller with own SOS generators ([sos_init_phases](#sos_init_phases), [sos_rand](#sos_rand), [sos_randn](#sos_randn)): the indoor
+2. Per link, by the caller with own SOS generators ([sos_init](#sos_init), [sos_rand](#sos_rand), [sos_randn](#sos_randn)): the indoor
    state, a Uniform(0,1) value at the decorrelation distance `IO_state_lambda` of the O2I files below an indoor ratio
    of the caller's choice (e.g. TR 38.901 Table 7.2-1), and for indoor UTs [o2i_loss](#o2i_loss) (`loss_dB`, `d2d_in`); then the
    LOS state, a Uniform(0,1) value at `LOS_state_lambda` of the NLOS file below `p_los` of [los_probability](#los_probability) at
    `d2d_out = max(d2D - d2d_in, 0)`. The caller chooses the `los_probability` model and the `o2i_loss` models and
    weights (TR 38.901 Tables 7.4.2-1, 7.4.3-2). The states assign each link to a scenario and give the `o2i` flags of
    [ssf_clusters](#ssf_clusters); steps 3 to 6 run per scenario
-3. Per BS site and scenario, once, with one seed for all sets: [gbsm_init_phases](#gbsm_init_phases) of the random sets in the table
-   below; `'lsf'` with the link positions for the bias removal
+3. Per BS site and scenario, once, with one seed for all sets: [gbsm_init](#gbsm_init) of the random sets in the table
+   below, with the rotation of each set (passed on to step 4); `'lsf'` with the link positions for the bias removal
 4. [gbsm_draw](#gbsm_draw) of each set at the links (the shared `'ray'` set with `center_freq`, the list later passed to
    [ssf_rays](#ssf_rays)); [path_loss](#path_loss) (`pl_dB`, `sf_sigma_dB`; column 11 of the `'lsf'` set as `rnd_he`); [lsp_generate](#lsp_generate)
    with `sf_sigma_dB`, all seven outputs
@@ -3131,7 +3131,7 @@ links), `tx_pos` is `[3, 1]` (one Tx for all links) or `[3, n_link]`; heights ar
 functions take a position as a `[3]` vector, and [gbsm_single_link_channel](#gbsm_single_link_channel) one column per snapshot; scatterer
 positions are `[3, n]`. Angles are elevations, not TR zenith angles (EOD, EOA, ESD for ZOD, ZOA, ZSD; also in the
 conf-file keys): in rad in the GCS, azimuth in [-pi, pi), elevation in [-pi/2, pi/2] with +pi/2 up. Defaults follow TR
-38.901 except two deliberate library choices: the SOS preset `Comb256` with bias removal ([gbsm_init_phases](#gbsm_init_phases),
+38.901 except two deliberate library choices: the SOS preset `Comb256` with bias removal ([gbsm_init](#gbsm_init),
 [gbsm_draw](#gbsm_draw)) and `method = 'quadriga'` of [gbsm_rays_from_paths](#gbsm_rays_from_paths); QuaDRiGa variants are options. Units: frequencies
 in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in degrees; conf-file
 keys and `scenpar` fields have the units of the file comments (e.g. `PerClusterDS` in ns).
@@ -3334,9 +3334,9 @@ Spatially correlated normalized random values of one random set at a set of link
 
 Also in: [C++](quadriga_lib_api_cpp.md#gbsm_draw) · [Python](quadriga_lib_api_python.md#gbsm.draw)
 
-- Evaluates the SOS phases of [gbsm_init_phases](#gbsm_init_phases) at the links as [sos_val](#sos_val), one column per generator. The value of a
-  link depends neither on the other links of the call nor on the other columns; with `dual_mobility = false` not on
-  `tx_pos`
+- Evaluates the SOS phases of [gbsm_init](#gbsm_init) at the links as [sos_val](#sos_val), with the frequencies turned by `rotation`,
+  one column per generator (`n_gen` columns, set table below). The value of a link depends neither on the other links
+  of the call nor on the other columns; with `dual_mobility = false` not on `tx_pos`
 - `dual_mobility = true`: Tx and Rx both move; each column is the two-device generator of [sos_val](#sos_val) with the
   decorrelation distance of the column at the Rx and that of its mirror generator at the Tx (e.g. departure and
   arrival quantities exchange). While one end stays, a column changes as in single mobility; when one end moves far,
@@ -3369,20 +3369,22 @@ Uniform(0,1).
 
 ### Usage:
 ```matlab
-rnd = quadriga_lib.gbsm_draw( scenpar, set_type, phase, tx_pos, rx_pos, set_id, preset, floor_id, ...
-    center_freq, dual_mobility, horizontal );
+rnd = quadriga_lib.gbsm_draw( scenpar, set_type, tx_pos, rx_pos, phase, rotation, set_id, preset, ...
+    floor_id, center_freq, dual_mobility, horizontal );
 ```
 
 ### Inputs:
 - **`scenpar`** — Scenario parameters; decorrelation distances, `NumClusters`, `NumSubPaths`, `PerClusterDS*`,
   `PerClusterAS_A` and `PerClusterAS_D`
-- **`set_type`** — Set type of [gbsm_init_phases](#gbsm_init_phases); string
-- **`phase`** — SOS phases from [gbsm_init_phases](#gbsm_init_phases), finite; `[n_coeff, n_gen, 2]`
+- **`set_type`** — Set type of [gbsm_init](#gbsm_init); string
 - **`tx_pos`** — Tx positions in [m]; used in dual mobility, always validated; `[3, 1]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`; empty = no links
-- **`set_id`** — Set of [gbsm_init_phases](#gbsm_init_phases): `0` = shared set, `k >= 1` = set of frequency `k`; ignored for `'lsf'`;
+- **`phase`** — SOS phases from [gbsm_init](#gbsm_init), finite; `[n_coeff, n_gen, 2]`
+- **`rotation`** — Rotation of the frequency set from [gbsm_init](#gbsm_init) (second output), orthogonal within 1e-6; empty =
+  no rotation (the fixed preset); `[3, 3]`; default: `[]`
+- **`set_id`** — Set of [gbsm_init](#gbsm_init): `0` = shared set, `k >= 1` = set of frequency `k`; ignored for `'lsf'`;
   another set with the same `n_gen` is not detected; default: 0
-- **`preset`** — Preset of [gbsm_init_phases](#gbsm_init_phases); another preset with the same `n_coeff` is not detected; default:
+- **`preset`** — Preset of [gbsm_init](#gbsm_init); another preset with the same `n_coeff` is not detected; default:
   `'Comb256'`
 - **`floor_id`** — Floor number of the UT per link, ground floor 0 (a label, not shifted; `n_fl - 1` for the UT heights
   of TR 38.901 Table 7.2-1, 0 for outdoor UTs); 2D mode only; `[n_link]`; default: all 0
@@ -3396,25 +3398,30 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, phase, tx_pos, rx_pos, set_id, 
 - **`rnd`** — Random values; `[n_link, n_gen]`
 
 ### See also:
-- [gbsm_init_phases](#gbsm_init_phases) (the SOS phases)
+- [gbsm_init](#gbsm_init) (the SOS phases and the rotation)
 - [lsp_generate](#lsp_generate) (the large-scale parameters from the `'lsf'` set)
 - [path_loss](#path_loss) (column 11 of the `'lsf'` set as `rnd_he`)
 - [ssf_clusters](#ssf_clusters) (the clusters from the `'cluster'` sets)
 - [ssf_rays](#ssf_rays) (the rays from the `'ray'` sets)
 
 ---
-<a id="gbsm_init_phases"></a>
-## gbsm_init_phases
-SOS phases of one random set of a BS site and scenario
+<a id="gbsm_init"></a>
+## gbsm_init
+SOS phases and rotation of one random set of a BS site and scenario
 
-Also in: [C++](quadriga_lib_api_cpp.md#gbsm_init_phases) · [Python](quadriga_lib_api_python.md#gbsm.init_phases)
+Also in: [C++](quadriga_lib_api_cpp.md#gbsm_init) · [Python](quadriga_lib_api_python.md#gbsm.init)
 
-- Draws the SOS phases of one random set (set table in [gbsm_draw](#gbsm_draw)): the random phases of the sinusoids of its
-  [sum-of-sinusoids (SOS)](#sec-sum-of-sinusoids-random-number-generator) generators, as
-  [sos_init_phases](#sos_init_phases); [gbsm_draw](#gbsm_draw) evaluates them at the links. Store `phase` or the seed to evaluate the same fields
-  again along tracks or on maps
-- The SOS phases are a fixed function of `seed`, `set_type` and `set_id`, equal on all platforms (bias-removed `'lsf'`
-  sets within about 2e-14 rad); the sets are independent; each scenario of a site needs its own seed
+- Draws the SOS phases of one random set: the random phases of the sinusoids of its `n_gen`
+  [sum-of-sinusoids (SOS)](#sec-sum-of-sinusoids-random-number-generator) generators (`n_gen` and the
+  columns in the set table of [gbsm_draw](#gbsm_draw)), as [sos_init](#sos_init); [gbsm_draw](#gbsm_draw) evaluates them at the links. Store
+  `phase` and `rotation`, or the seed, to evaluate the same fields again along tracks or on maps
+- `rotation` (second output requested): the random rotation of the frequency set that [sos_init](#sos_init) draws for the
+  seed of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
+  `1/sqrt(2·n_coeff)` that is the same in every drop (see [sos_init](#sos_init)). Not requested: no rotation. The `'lsf'`
+  bias removal uses the rotated frequencies, so pass the same `rotation` to [gbsm_draw](#gbsm_draw)
+- The SOS phases and the rotation are a fixed function of `seed`, `set_type` and `set_id`, equal on all platforms
+  within rounding (bias-removed `'lsf'` phases within about 2e-14 rad; they also depend on whether the rotation is
+  requested); the sets are independent; each scenario of a site needs its own seed
 - `'lsf'` bias removal (`remove_bias`): [sos_remove_bias](#sos_remove_bias) sets the sample mean of columns 1 to 9 over the links
   (in 2D mode all on floor 0) to 0, so these means do not vary from drop to drop; in dual mobility columns 5 (ASA)
   and 7 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
@@ -3423,8 +3430,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#gbsm_init_phases) · [Python](quadriga_li
 
 ### Usage:
 ```matlab
-phase = quadriga_lib.gbsm_init_phases( scenpar, set_type, seed, set_id, preset, tx_pos, rx_pos, ...
-    dual_mobility, remove_bias, horizontal );
+[ phase, rotation ] = quadriga_lib.gbsm_init( scenpar, set_type, seed, set_id, preset, tx_pos, ...
+    rx_pos, dual_mobility, remove_bias, horizontal );
 ```
 
 ### Inputs:
@@ -3441,13 +3448,15 @@ phase = quadriga_lib.gbsm_init_phases( scenpar, set_type, seed, set_id, preset, 
   else no effect; default: true
 - **`horizontal`** — `'lsf'` with bias removal: `true` 2D, `false` 3D mode; as in [gbsm_draw](#gbsm_draw); default: true
 
-### Output:
+### Outputs:
 - **`phase`** — SOS phases in [rad], in [-pi, pi), row = sinusoid, column = generator; slice 1 = Rx side, slice 2 = Tx
   side; `[n_coeff, n_gen, 2]`
+- **`rotation`** *(optional)* — Rotation of the frequency set; `[3, 3]`
 
 ### See also:
 - [gbsm_draw](#gbsm_draw) (evaluates the SOS phases at the links)
-- [sos_init_phases](#sos_init_phases), [sos_val](#sos_val) (SOS phases and evaluation of one generator), [sos_remove_bias](#sos_remove_bias) (its bias removal)
+- [sos_init](#sos_init), [sos_val](#sos_val) (SOS phases, rotation and evaluation of one generator)
+- [sos_remove_bias](#sos_remove_bias) (the bias removal)
 
 ---
 <a id="gbsm_rays_from_paths"></a>
@@ -5037,7 +5046,7 @@ rays = quadriga_lib.generate_rays( layout, i_link, scatterers );
   [gbsm_rays](#gbsm_rays), `N = n_freq` with one frequency each for the TR methods, `N = 1` with all frequencies for `'quadriga'`
 
 ### Notes:
-- **Chain**: [gbsm_init_phases](#gbsm_init_phases) and [gbsm_draw](#gbsm_draw) of the random sets, [path_loss](#path_loss) (for `rnd_he` and the SF standard
+- **Chain**: [gbsm_init](#gbsm_init) and [gbsm_draw](#gbsm_draw) of the random sets, [path_loss](#path_loss) (for `rnd_he` and the SF standard
   deviation), [lsp_generate](#lsp_generate), [ssf_clusters](#ssf_clusters), [ssf_rays](#ssf_rays) and, with `scatterers`, [ssf_scatterers](#ssf_scatterers), once for the
   links of one site, image, conf and seed
 - **Position**: the first row of the segment of the terminal and the site (moved by its wrap image) at the same time; a
@@ -5362,7 +5371,7 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
   state along its length, so long tracks need explicit segments
 - **Random values**: [sos_rand](#sos_rand) with the preset `Exp256`; each field has its own seed, hashed from the site seed (else
   the layout seed) and a key of its purpose, site, image and family or conf. `gbsm_seed` is the seed of
-  [gbsm_init_phases](#gbsm_init_phases)
+  [gbsm_init](#gbsm_init)
 - **Rays per cluster** of the `_LB` methods follow TR 38.901 eq. (7.6-8), per site, scenario and
   frequency:
   $$ M = \min\left(\max\left(M_t M_\mathrm{AOD}, M_\mathrm{min}\right), M_\mathrm{max}\right), \quad
@@ -6568,7 +6577,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#triangle_mesh_segmentation) · [Python](q
 
 These functions generate **spatially correlated random numbers**: values that are random, but similar at
 nearby positions. Two positions that are much closer than the *decorrelation distance* get almost the same
-value, two positions that are far apart get independent values. The decorrelation distance is the distance
+value, two positions that are far apart get uncorrelated values (see the presets below for the limit of one
+realisation). The decorrelation distance is the distance
 at which the correlation has fallen to `exp(-1)`, about 0.37. Typical uses are shadow fading maps and the
 spatially consistent parameters of the 3GPP TR 38.901 channel model.
 
@@ -6601,13 +6611,14 @@ The last argument is the seed. With the same seed, decorrelation distances and p
 field, also at other positions. Without a seed every call gives a new field. The functions have their own random
 stream; the state of `rand` and `randn` in MATLAB or Octave has no effect on them.
 
-A seed selects a set of phases, not a field. Calls with the same seed but another decorrelation distance or
-another preset return related fields: they are equal at the coordinate origin and correlated around it.
+A seed selects a set of phases and a rotation, not a field. Calls with the same seed but another decorrelation
+distance or another preset return related fields: they are equal at the coordinate origin and correlated around it.
 Quantities that must be independent of each other, such as shadow fading and delay spread, therefore need
 different seeds, or one call with one entry of `dist_decorr` per quantity: the generators of one call are
 independent.\
 **Keeping a generator**\
-A generator is two matrices: the frequencies from [sos_preset](#sos_preset) and the phases from [sos_init_phases](#sos_init_phases).
+A generator is the frequencies from [sos_preset](#sos_preset), turned by the rotation from [sos_init](#sos_init), and the phases from
+[sos_init](#sos_init).
 [sos_val](#sos_val) evaluates them. Each column of the phase matrix is one independent generator. Evaluating many
 generators in one call is much cheaper than one call per generator, because the sines and cosines of the
 positions are shared: 20 generators take less than twice as long as one.
@@ -6616,8 +6627,9 @@ positions are shared: 20 generators take less than twice as long as one.
 % Frequencies of a predefined generator for a decorrelation distance of 10 m
 [spatial_freq, acf, dist] = quadriga_lib.sos_preset('Comb256', 10);
 
-% Phases of 20 generators; each column is one independent random field
-phase = quadriga_lib.sos_init_phases(size(spatial_freq, 1), 20, 42);
+% Phases of 20 generators, each column one independent random field, and the rotation of the frequencies
+[phase, rotation] = quadriga_lib.sos_init(size(spatial_freq, 1), 20, 42);
+spatial_freq = spatial_freq * rotation.';
 
 % Values of all 20 generators at the positions, size [1000, 20]
 val_all = quadriga_lib.sos_val(spatial_freq, phase, pos);
@@ -6643,6 +6655,11 @@ imagesc(x, y, grid(:, :, 1, 1));  axis xy;
   computing time and lowers the error of the ACF by 3 to 4 dB: [sos_calc_mse](#sos_calc_mse) reports 28, 31, 34 and
   38 dB for `Exp128` to `Exp1024` and 31, 35, 39 and 42 dB for `Comb128` to `Comb1024`. `'Comb256'` is a
   good default; take a larger table if the shape of the ACF matters, a smaller one if speed does.
+- **Far apart:** the errors above cover the fitted range, up to 5 decorrelation distances. Beyond it, the ACF of
+  one realisation does not fall to zero but keeps a residual of rms `1/sqrt(2·n_coeff)`, 0.044 for 256 sinusoids.
+  With fixed frequencies it is the same in every realisation. The rotation of [sos_init](#sos_init), new for each seed,
+  turns it into a random residual that averages out over realisations; [sos_randn](#sos_randn), [sos_rand](#sos_rand),
+  [sos_randi](#sos_randi) and the layout functions use it, [gbsm_init](#gbsm_init) returns it on request.
 - **Both ends mobile:** if a value belongs to a link between two moving devices, pass both positions.
   The value then changes smoothly when either device moves, keeps the correlation of one device while the
   other stays, and does not change when the two ends swap.
@@ -6687,7 +6704,7 @@ freq_own = quadriga_lib.sos_generate(acf_own, dist_own, 256, 3, true, 300, true,
 mse = quadriga_lib.sos_calc_mse(freq_own, acf_own, dist_own);
 ```
 
-The result is used like a preset: draw phases with [sos_init_phases](#sos_init_phases) and evaluate with [sos_val](#sos_val). To
+The result is used like a preset: draw phases with [sos_init](#sos_init) and evaluate with [sos_val](#sos_val). To
 change the decorrelation distance afterwards, divide the frequencies and multiply the distances by the
 same factor.
 
@@ -6782,7 +6799,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#sos_acf_estimate) · [Python](quadriga_li
   between the two values of all position pairs whose distance falls into the bin
 - Positions: a matrix `[2·n_pos, 3]` is filled column by column (all x, then all y, then all z)
   with `( 2·u - 1 ) · 0.4·max(bins)`, where `u` comes from the random stream described in
-  [sos_init_phases](#sos_init_phases)
+  [sos_init](#sos_init)
 - Bin `n` covers the distances from the midpoint between `bins(n-1)` and `bins(n)` (excluded) to
   the midpoint between `bins(n)` and `bins(n+1)` (included). The first bin starts at 1e-5 m, the
   last bin ends half a mean bin spacing above `bins(end)`
@@ -6981,37 +6998,43 @@ Also in: [C++](quadriga_lib_api_cpp.md#sos_generate) · [Python](quadriga_lib_ap
 - [sos_preset](#sos_preset) (precomputed tables)
 
 ---
-<a id="sos_init_phases"></a>
-## sos_init_phases
-Draw random phases for a set of sum-of-sinusoids generators
+<a id="sos_init"></a>
+## sos_init
+Draw random phases and a random rotation for a set of sum-of-sinusoids generators
 
-Also in: [C++](quadriga_lib_api_cpp.md#sos_init_phases) · [Python](quadriga_lib_api_python.md#sos.init_phases)
+Also in: [C++](quadriga_lib_api_cpp.md#sos_init) · [Python](quadriga_lib_api_python.md#sos.init)
 
 - Each column of `phase` is one realisation of the random field of a generator; see [sos_val](#sos_val)
-- Values are uniform in the interval from -pi (included) to pi (excluded)
+- Phases are uniform in the interval from -pi (included) to pi (excluded)
 - Random stream: 64-bit Mersenne Twister (`std::mt19937_64`) seeded with `seed`; each value is
   `2·pi · ( u - 0.5 )`, where `u` is the upper 53 bits of one generator output divided by 2^53.
   A seed >= 0 gives the same phases on all platforms; MATLAB's own random stream is not used
 - The matrix is filled column by column from one stream: for the same seed, column `g` does not
   depend on `n_gen`
-- A seed stands for a set of phases. Generators that use phases of the same seed with different
+- `rotation` (second output): a random rotation, uniformly distributed over all rotations, for the frequency
+  table of the generators (`spatial_freq * rotation.'` for [sos_val](#sos_val)); drawn from a stream of its own, so the
+  phases do not depend on it. With fixed frequencies the ACF of one realisation keeps a residual of rms
+  `1/sqrt(2·n_coeff)` beyond the fitted range, the same in every realisation; with a new rotation per realisation
+  it averages out
+- A seed stands for a set of phases and a rotation. Generators that use them with different
   frequencies (another decorrelation distance or preset) produce related fields, which are equal
   at the coordinate origin and correlated around it; draw independent quantities as columns of
   one call or with different seeds
 
 ### Usage:
 ```matlab
-phase = quadriga_lib.sos_init_phases( n_coeff, n_gen, seed );
+[ phase, rotation ] = quadriga_lib.sos_init( n_coeff, n_gen, seed );
 ```
 
 ### Inputs:
 - **`n_coeff`** — Number of sinusoids; must be > 0
 - **`n_gen`** — Number of generators; must be > 0
-- **`seed`** — Seed of the random stream; integer from -1 to 2^63-1; -1 seeds from the system random
-  device and gives different phases on each call; default: -1
+- **`seed`** — Seed of the random streams; integer from -1 to 2^63-1; -1 seeds from the system random
+  device and gives different values on each call; default: -1
 
-### Output:
+### Outputs:
 - **`phase`** — Phases; `[n_coeff, n_gen]`
+- **`rotation`** — Rotation matrix of the frequency set; `[3, 3]`
 
 ### See also:
 - [sos_val](#sos_val) (evaluates the generators)
@@ -7095,7 +7118,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#sos_preset) · [Python](quadriga_lib_api_
 - **`dist`** — Sample points of the ACF; `[200, 1]`
 
 ### See also:
-- [sos_init_phases](#sos_init_phases) (random phases for the generator)
+- [sos_init](#sos_init) (random phases for the generator)
 - [sos_val](#sos_val) (evaluation)
 - [sos_generate](#sos_generate) (frequencies for other ACFs)
 
@@ -7109,8 +7132,11 @@ Also in: [C++](quadriga_lib_api_cpp.md#sos_rand) · [Python](quadriga_lib_api_py
 - Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a
   preset, draws its phases and evaluates it at the given positions; see [sos_val](#sos_val) for the model
 - The generators are independent of each other and may have different decorrelation distances
-- Phases: generator `g` uses column `g` of `sos_init_phases( n_coeff, n_gen, seed )`, with or without a
+- Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed )`, with or without a
   second device; the phases of a generator therefore do not depend on the number of generators
+- Frequencies: the preset rotated by the second output of `sos_init`, one rotation per seed for all generators of
+  the call. The presets are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one
+  realisation keeps a residual of rms `1/sqrt(2·n_coeff)`, which averages out over seeds
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
 - Two devices (`pos_b` given): the two-device generator of [sos_val](#sos_val); with the same decorrelation distance
@@ -7152,7 +7178,7 @@ val = quadriga_lib.sos_rand( dist_decorr, pos, pos_b, dist_decorr_b, preset, see
 
 ### See also:
 - [sos_val](#sos_val) (evaluation with given frequencies and phases)
-- [sos_preset](#sos_preset), [sos_init_phases](#sos_init_phases) (the two steps this function combines)
+- [sos_preset](#sos_preset), [sos_init](#sos_init) (the two steps this function combines)
 - [sos_randn](#sos_randn), [sos_randi](#sos_randi) (Normal and integer values)
 
 ---
@@ -7165,8 +7191,11 @@ Also in: [C++](quadriga_lib_api_cpp.md#sos_randi) · [Python](quadriga_lib_api_p
 - Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a
   preset, draws its phases and evaluates it at the given positions; see [sos_val](#sos_val) for the model
 - The generators are independent of each other and may have different decorrelation distances
-- Phases: generator `g` uses column `g` of `sos_init_phases( n_coeff, n_gen, seed )`, with or without a
+- Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed )`, with or without a
   second device; the phases of a generator therefore do not depend on the number of generators
+- Frequencies: the preset rotated by the second output of `sos_init`, one rotation per seed for all generators of
+  the call. The presets are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one
+  realisation keeps a residual of rms `1/sqrt(2·n_coeff)`, which averages out over seeds
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
 - Two devices (`pos_b` given): the two-device generator of [sos_val](#sos_val); with the same decorrelation distance
@@ -7210,7 +7239,7 @@ val = quadriga_lib.sos_randi( dist_decorr, pos, imax, pos_b, dist_decorr_b, pres
 
 ### See also:
 - [sos_val](#sos_val) (evaluation with given frequencies and phases)
-- [sos_preset](#sos_preset), [sos_init_phases](#sos_init_phases) (the two steps this function combines)
+- [sos_preset](#sos_preset), [sos_init](#sos_init) (the two steps this function combines)
 - [sos_randn](#sos_randn), [sos_rand](#sos_rand) (Normal and Uniform values)
 
 ---
@@ -7223,8 +7252,11 @@ Also in: [C++](quadriga_lib_api_cpp.md#sos_randn) · [Python](quadriga_lib_api_p
 - Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a
   preset, draws its phases and evaluates it at the given positions; see [sos_val](#sos_val) for the model
 - The generators are independent of each other and may have different decorrelation distances
-- Phases: generator `g` uses column `g` of `sos_init_phases( n_coeff, n_gen, seed )`, with or without a
+- Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed )`, with or without a
   second device; the phases of a generator therefore do not depend on the number of generators
+- Frequencies: the preset rotated by the second output of `sos_init`, one rotation per seed for all generators of
+  the call. The presets are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one
+  realisation keeps a residual of rms `1/sqrt(2·n_coeff)`, which averages out over seeds
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
 - Two devices (`pos_b` given): the two-device generator of [sos_val](#sos_val); with the same decorrelation distance
@@ -7265,7 +7297,7 @@ val = quadriga_lib.sos_randn( dist_decorr, pos, pos_b, dist_decorr_b, preset, se
 
 ### See also:
 - [sos_val](#sos_val) (evaluation with given frequencies and phases)
-- [sos_preset](#sos_preset), [sos_init_phases](#sos_init_phases) (the two steps this function combines)
+- [sos_preset](#sos_preset), [sos_init](#sos_init) (the two steps this function combines)
 - [sos_rand](#sos_rand), [sos_randi](#sos_randi) (Uniform and integer values)
 
 ---
@@ -7410,6 +7442,6 @@ val = quadriga_lib.sos_val( spatial_freq, phase, pos, pos_b, spatial_freq_scale_
 
 ### See also:
 - [sos_preset](#sos_preset) (frequencies and ACF of the predefined models)
-- [sos_init_phases](#sos_init_phases) (random phases)
+- [sos_init](#sos_init) (random phases)
 - [sos_map](#sos_map) (evaluation on a grid)
 - [sos_randn](#sos_randn) (generator set-up and evaluation in one call)

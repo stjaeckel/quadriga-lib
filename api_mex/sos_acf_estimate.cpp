@@ -21,7 +21,7 @@ Monte-Carlo estimate of the ACF of one generator
   between the two values of all position pairs whose distance falls into the bin
 - Positions: a matrix `[2·n_pos, 3]` is filled column by column (all x, then all y, then all z)
   with `( 2·u - 1 ) · 0.4·max(bins)`, where `u` comes from the random stream described in
-  [[sos_init_phases]]
+  [[sos_init]]
 - Bin `n` covers the distances from the midpoint between `bins(n-1)` and `bins(n)` (excluded) to
   the midpoint between `bins(n)` and `bins(n+1)` (included). The first bin starts at 1e-5 m, the
   last bin ends half a mean bin spacing above `bins(end)`

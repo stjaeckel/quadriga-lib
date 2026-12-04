@@ -31,11 +31,11 @@ def make_rays():
     # "38.901" rays of one link in UMi LOS with ground reflection at 60 GHz, solved
     sp = gbsm.conf_file_read(os.path.join(CONF_DIR, "3GPP_38.901_v19_UMi_LOS.conf"))[0]
     sp["GR_enabled"] = 1.0
-    phase = gbsm.init_phases(sp, "lsf", seed=5)
-    lsp, _, gr_eps, _, mu, sig = gbsm.lsp_generate(sp, FC, TX, RX, gbsm.draw(sp, "lsf", phase, TX, RX))
-    rnd = gbsm.draw(sp, "cluster", gbsm.init_phases(sp, "cluster", seed=5), TX, RX)
-    rf = gbsm.draw(sp, "cluster", gbsm.init_phases(sp, "cluster", seed=5, set_id=0), TX, RX, set_id=0)
-    rr = gbsm.draw(sp, "ray", gbsm.init_phases(sp, "ray", seed=5, set_id=0), TX, RX, set_id=0, center_freq=FC)
+    phase = gbsm.init(sp, "lsf", seed=5)
+    lsp, _, gr_eps, _, mu, sig = gbsm.lsp_generate(sp, FC, TX, RX, gbsm.draw(sp, "lsf", TX, RX, phase))
+    rnd = gbsm.draw(sp, "cluster", TX, RX, gbsm.init(sp, "cluster", seed=5))
+    rf = gbsm.draw(sp, "cluster", TX, RX, gbsm.init(sp, "cluster", seed=5, set_id=0), set_id=0)
+    rr = gbsm.draw(sp, "ray", TX, RX, gbsm.init(sp, "ray", seed=5, set_id=0), set_id=0, center_freq=FC)
     cl = gbsm.ssf_clusters(sp, TX, RX, lsp, rnd, method="38.901", rnd_freq=rf, gr_eps=gr_eps)
     rays = gbsm.ssf_rays(sp, TX, RX, FC, lsp, mu, sig, *cl[:6], rr[:, :, None], gr_eps=gr_eps)
     return gbsm.ssf_scatterers(rays[0])[0]

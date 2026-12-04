@@ -13,9 +13,9 @@ SECTION!*/
 # gbsm.draw
 Spatially correlated normalized random values of one random set at a set of links
 
-- Evaluates the SOS phases of [[gbsm.init_phases]] at the links as [[sos.val]], one column per generator. The value of a
-  link depends neither on the other links of the call nor on the other columns; with `dual_mobility = False` not on
-  `tx_pos`
+- Evaluates the SOS phases of [[gbsm.init]] at the links as [[sos.val]], with the frequencies turned by `rotation`,
+  one column per generator (`n_gen` columns, set table below). The value of a link depends neither on the other links
+  of the call nor on the other columns; with `dual_mobility = False` not on `tx_pos`
 - `dual_mobility = True`: Tx and Rx both move; each column is the two-device generator of [[sos.val]] with the
   decorrelation distance of the column at the Rx and that of its mirror generator at the Tx (e.g. departure and
   arrival quantities exchange). While one end stays, a column changes as in single mobility; when one end moves far,
@@ -48,20 +48,22 @@ the `_LB` methods, in column
 
 ## Usage:
 ```
-rnd = quadriga_lib.gbsm.draw( scenpar, set_type, phase, tx_pos, rx_pos, *, set_id, preset, floor_id, \
-    center_freq, dual_mobility, horizontal )
+rnd = quadriga_lib.gbsm.draw( scenpar, set_type, tx_pos, rx_pos, phase, *, rotation, set_id, preset, \
+    floor_id, center_freq, dual_mobility, horizontal )
 ```
 
 ## Inputs:
 - **`scenpar`** — Scenario parameters; decorrelation distances, `NumClusters`, `NumSubPaths`, `PerClusterDS*`,
   `PerClusterAS_A` and `PerClusterAS_D`
-- **`set_type`** — Set type of [[gbsm.init_phases]]; str
-- **`phase`** — SOS phases from [[gbsm.init_phases]], finite; `(n_coeff, n_gen, 2)`
+- **`set_type`** — Set type of [[gbsm.init]]; str
 - **`tx_pos`** — Tx positions in m; used in dual mobility, always validated; `(3,)` or `(3, n_link)`
 - **`rx_pos`** — Rx positions in m; `(3, n_link)`; empty = no links
-- **`set_id`** — Set of [[gbsm.init_phases]]: `-1` = shared set, `k >= 0` = set of frequency `k`; ignored for `"lsf"`;
+- **`phase`** — SOS phases from [[gbsm.init]], finite; `(n_coeff, n_gen, 2)`
+- **`rotation`** — Rotation of the frequency set from [[gbsm.init]] (`rotate = True`), orthogonal within 1e-6;
+  `None` or empty = no rotation (the fixed preset); `(3, 3)`; default: None
+- **`set_id`** — Set of [[gbsm.init]]: `-1` = shared set, `k >= 0` = set of frequency `k`; ignored for `"lsf"`;
   another set with the same `n_gen` is not detected; default: -1
-- **`preset`** — Preset of [[gbsm.init_phases]]; another preset with the same `n_coeff` is not detected; default:
+- **`preset`** — Preset of [[gbsm.init]]; another preset with the same `n_coeff` is not detected; default:
   `"Comb256"`
 - **`floor_id`** — Floor number of the UT per link, ground floor 0 (a label; `n_fl - 1` for the UT heights of TR 38.901
   Table 7.2-1, 0 for outdoor UTs); int or float array; `None` or empty = floor 0; 2D mode only; `(n_link,)`;
@@ -76,7 +78,7 @@ rnd = quadriga_lib.gbsm.draw( scenpar, set_type, phase, tx_pos, rx_pos, *, set_i
 - **`rnd`** — Random values; `(n_link, n_gen)`
 
 ## See also:
-- [[gbsm.init_phases]] (the SOS phases)
+- [[gbsm.init]] (the SOS phases and the rotation)
 - [[lsp_generate]] (the large-scale parameters from the `"lsf"` set)
 - [[path_loss]] (column 10 of the `"lsf"` set as `rnd_he`)
 - [[ssf_clusters]] (the clusters from the `"cluster"` sets)
@@ -85,9 +87,10 @@ MD!*/
 
 py::array_t<double> gbsm_draw(py::handle scenpar,
                               const std::string &set_type,
-                              const py::array_t<double> &phase,
                               const py::array_t<double> &tx_pos,
                               const py::array_t<double> &rx_pos,
+                              const py::array_t<double> &phase,
+                              py::handle rotation,
                               long long set_id,
                               const std::string &preset,
                               py::handle floor_id,
@@ -99,31 +102,33 @@ py::array_t<double> gbsm_draw(py::handle scenpar,
     const auto phase_a = qd_python_numpy2arma_Cube<double>(phase, true);
     const auto tx_pos_a = qd_python_numpy2arma_Mat<double>(tx_pos, true);
     const auto rx_pos_a = qd_python_numpy2arma_Mat<double>(rx_pos, true);
+    const auto rotation_a = qd_python_numpy2arma_Mat<double>(rotation, true);
     const arma::u32_vec floor_id_a = qd_python_u32_entries(floor_id, "floor_id");
     const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
     const bool dual_mobility_b = qd_python_flag(dual_mobility, false, "dual_mobility");
     const bool horizontal_b = qd_python_flag(horizontal, true, "horizontal");
 
-    // Output allocation in numpy memory: (n_link, n_gen), n_gen = columns of 'phase' (checked by the library)
-    arma::mat rnd;
-    auto rnd_py = qd_python_init_output(qd_gbsm_n_link(rx_pos_a), phase_a.n_cols, &rnd);
-
-    quadriga_lib::gbsm_draw(scenpar_a, set_type, phase_a, tx_pos_a, rx_pos_a, rnd, (arma::sword)set_id, preset,
-                            floor_id_a, center_freq_a, dual_mobility_b, horizontal_b);
-
-    return rnd_py;
+    const arma::mat rnd = quadriga_lib::gbsm_draw(scenpar_a, set_type, tx_pos_a, rx_pos_a, phase_a, rotation_a,
+                                                  (arma::sword)set_id, preset, floor_id_a, center_freq_a, dual_mobility_b,
+                                                  horizontal_b);
+    return qd_python_copy2numpy(&rnd);
 }
 
 /*!MD
-# gbsm.init_phases
-SOS phases of one random set of a BS site and scenario
+# gbsm.init
+SOS phases and rotation of one random set of a BS site and scenario
 
-- Draws the SOS phases of one random set (set table in [[gbsm.draw]]): the random phases of the sinusoids of its
-  [sum-of-sinusoids (SOS)](python_api.html#sec-sum-of-sinusoids-random-number-generator) generators, as
-  [[sos.init_phases]]; [[gbsm.draw]] evaluates them at the links. Store `phase` or the seed to evaluate the same fields
-  again along tracks or on maps
-- The SOS phases are a fixed function of `seed`, `set_type` and `set_id`, equal on all platforms (bias-removed `"lsf"`
-  sets within about 2e-14 rad); the sets are independent; each scenario of a site needs its own seed
+- Draws the SOS phases of one random set: the random phases of the sinusoids of its `n_gen`
+  [sum-of-sinusoids (SOS)](python_api.html#sec-sum-of-sinusoids-random-number-generator) generators (`n_gen` and the
+  columns in the set table of [[gbsm.draw]]), as [[sos.init]]; [[gbsm.draw]] evaluates them at the links. Store
+  `phase` and `rotation`, or the seed, to evaluate the same fields again along tracks or on maps
+- `rotate = True`: also returns the random rotation of the frequency set that [[sos.init]] draws for the seed of the
+  set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
+  `1/sqrt(2·n_coeff)` that is the same in every drop (see [[sos.init]]). `False`: no rotation. The `"lsf"` bias
+  removal uses the rotated frequencies, so pass the same `rotation` to [[gbsm.draw]]
+- The SOS phases and the rotation are a fixed function of `seed`, `set_type` and `set_id`, equal on all platforms
+  within rounding (bias-removed `"lsf"` phases within about 2e-14 rad; they also depend on whether the rotation is
+  requested); the sets are independent; each scenario of a site needs its own seed
 - `"lsf"` bias removal (`remove_bias`): [[sos.remove_bias]] sets the sample mean of columns 0 to 8 over the links
   (in 2D mode all on floor 0) to 0, so these means do not vary from drop to drop; in dual mobility columns 4 (ASA)
   and 6 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
@@ -132,8 +137,10 @@ SOS phases of one random set of a BS site and scenario
 
 ## Usage:
 ```
-phase = quadriga_lib.gbsm.init_phases( scenpar, set_type, *, seed, set_id, preset, tx_pos, rx_pos, \
+phase = quadriga_lib.gbsm.init( scenpar, set_type, *, seed, set_id, preset, tx_pos, rx_pos, \
     dual_mobility, remove_bias, horizontal )
+phase, rotation = quadriga_lib.gbsm.init( scenpar, set_type, *, seed, set_id, preset, tx_pos, rx_pos, \
+    dual_mobility, remove_bias, horizontal, rotate=True )
 ```
 
 ## Inputs:
@@ -149,26 +156,30 @@ phase = quadriga_lib.gbsm.init_phases( scenpar, set_type, *, seed, set_id, prese
 - **`remove_bias`** — `"lsf"` only: remove the sample mean over the positions; needs `rx_pos` with at least 3 columns,
   else no effect; default: True
 - **`horizontal`** — `"lsf"` with bias removal: `True` 2D, `False` 3D mode; as in [[gbsm.draw]]; default: True
+- **`rotate`** — `True`: rotate the frequency set and return the rotation; default: False
 
-## Output:
+## Outputs:
 - **`phase`** — SOS phases in rad, in [-pi, pi), row = sinusoid, column = generator; slice 0 = Rx side, slice 1 = Tx
   side; `(n_coeff, n_gen, 2)`
+- **`rotation`** — Rotation of the frequency set, `rotate = True` only; `(3, 3)`
 
 ## See also:
 - [[gbsm.draw]] (evaluates the SOS phases at the links)
-- [[sos.init_phases]], [[sos.val]] (SOS phases and evaluation of one generator), [[sos.remove_bias]] (its bias removal)
+- [[sos.init]], [[sos.val]] (SOS phases, rotation and evaluation of one generator)
+- [[sos.remove_bias]] (the bias removal)
 MD!*/
 
-py::array_t<double> gbsm_init_phases(py::handle scenpar,
-                                     const std::string &set_type,
-                                     long long seed,
-                                     long long set_id,
-                                     const std::string &preset,
-                                     py::handle tx_pos,
-                                     py::handle rx_pos,
-                                     py::handle dual_mobility,
-                                     py::handle remove_bias,
-                                     py::handle horizontal)
+py::object gbsm_init(py::handle scenpar,
+                     const std::string &set_type,
+                     long long seed,
+                     long long set_id,
+                     const std::string &preset,
+                     py::handle tx_pos,
+                     py::handle rx_pos,
+                     py::handle dual_mobility,
+                     py::handle remove_bias,
+                     py::handle horizontal,
+                     py::handle rotate)
 {
     const auto scenpar_a = qd_python_dict2scenpar(scenpar, "scenpar");
     const auto tx_pos_a = qd_python_numpy2arma_Mat<double>(tx_pos, true);
@@ -176,9 +187,13 @@ py::array_t<double> gbsm_init_phases(py::handle scenpar,
     const bool dual_mobility_b = qd_python_flag(dual_mobility, false, "dual_mobility");
     const bool remove_bias_b = qd_python_flag(remove_bias, true, "remove_bias");
     const bool horizontal_b = qd_python_flag(horizontal, true, "horizontal");
+    const bool rotate_b = qd_python_flag(rotate, false, "rotate");
 
-    const arma::cube phase = quadriga_lib::gbsm_init_phases(scenpar_a, set_type, (arma::sword)seed, (arma::sword)set_id,
-                                                            preset, tx_pos_a, rx_pos_a, dual_mobility_b, remove_bias_b,
-                                                            horizontal_b);
-    return qd_python_copy2numpy(&phase);
+    arma::mat rotation;
+    const arma::cube phase = quadriga_lib::gbsm_init(scenpar_a, set_type, (arma::sword)seed, (arma::sword)set_id, preset,
+                                                     tx_pos_a, rx_pos_a, dual_mobility_b, remove_bias_b, horizontal_b,
+                                                     rotate_b ? &rotation : nullptr);
+    if (!rotate_b)
+        return qd_python_copy2numpy(&phase);
+    return py::make_tuple(qd_python_copy2numpy(&phase), qd_python_copy2numpy(&rotation));
 }

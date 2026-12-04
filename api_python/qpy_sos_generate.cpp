@@ -43,7 +43,7 @@ spatial_freq, acf, dist = quadriga_lib.sos.preset( name, dist_decorr )
 - **`dist`** — Sample points of the ACF; `(200,)`
 
 ## See also:
-- [[sos.init_phases]] (random phases for the generator)
+- [[sos.init]] (random phases for the generator)
 - [[sos.val]] (evaluation)
 - [[sos.generate]] (frequencies for other ACFs)
 MD!*/
@@ -64,47 +64,60 @@ py::tuple sos_preset(const std::string &name,
 }
 
 /*!MD
-# sos.init_phases
-Draw random phases for a set of sum-of-sinusoids generators
+# sos.init
+Draw random phases and a random rotation for a set of sum-of-sinusoids generators
 
 - Each column of `phase` is one realisation of the random field of a generator; see [[sos.val]]
-- Values are uniform in the interval from -pi (included) to pi (excluded)
+- Phases are uniform in the interval from -pi (included) to pi (excluded)
 - Random stream: 64-bit Mersenne Twister (`std::mt19937_64`) seeded with `seed`; each value is
   `2·pi · ( u - 0.5 )`, where `u` is the upper 53 bits of one generator output divided by 2^53.
   A seed >= 0 gives the same phases on all platforms; the random state of numpy is not used
 - The matrix is filled column by column from one stream: for the same seed, column `g` does not
   depend on `n_gen`
-- A seed stands for a set of phases. Generators that use phases of the same seed with different
+- `rotation` (`rotate = True`): a random rotation, uniformly distributed over all rotations, for the frequency
+  table of the generators (`spatial_freq @ rotation.T` for [[sos.val]]); drawn from a stream of its own, so the
+  phases do not depend on it. With fixed frequencies the ACF of one realisation keeps a residual of rms
+  `1/sqrt(2·n_coeff)` beyond the fitted range, the same in every realisation; with a new rotation per realisation
+  it averages out
+- A seed stands for a set of phases and a rotation. Generators that use them with different
   frequencies (another decorrelation distance or preset) produce related fields, which are equal
   at the coordinate origin and correlated around it; draw independent quantities as columns of
   one call or with different seeds
 
 ## Usage:
 ```
-phase = quadriga_lib.sos.init_phases( n_coeff, n_gen, *, seed )
+phase = quadriga_lib.sos.init( n_coeff, n_gen, *, seed )
+phase, rotation = quadriga_lib.sos.init( n_coeff, n_gen, *, seed, rotate=True )
 ```
 
 ## Inputs:
 - **`n_coeff`** — Number of sinusoids; `int`; must be > 0
 - **`n_gen`** — Number of generators; `int`; must be > 0
-- **`seed`** — Seed of the random stream; `int`; must be >= -1; -1 seeds from the system random
-  device and gives different phases on each call; default: -1
+- **`seed`** — Seed of the random streams; `int`; must be >= -1; -1 seeds from the system random
+  device and gives different values on each call; default: -1
+- **`rotate`** — `True`: also return the rotation; default: False
 
-## Output:
+## Outputs:
 - **`phase`** — Phases; `(n_coeff, n_gen)`
+- **`rotation`** — Rotation matrix of the frequency set, `rotate = True` only; `(3, 3)`
 
 ## See also:
 - [[sos.val]] (evaluates the generators)
 - [[sos.preset]] (frequencies that belong to the phases)
 MD!*/
 
-py::array_t<double> sos_init_phases(arma::uword n_coeff,
-                                    arma::uword n_gen,
-                                    arma::sword seed)
+py::object sos_init(arma::uword n_coeff,
+                    arma::uword n_gen,
+                    arma::sword seed,
+                    py::handle rotate)
 {
+    const bool rotate_b = qd_python_flag(rotate, false, "rotate");
     qd_python_check_output_size({n_coeff, n_gen}, sizeof(double)); // ValueError before the C++ allocation
-    const arma::mat phase = quadriga_lib::sos_init_phases<double>(n_coeff, n_gen, seed);
-    return qd_python_copy2numpy(&phase);
+    arma::mat rotation;
+    const arma::mat phase = quadriga_lib::sos_init<double>(n_coeff, n_gen, seed, rotate_b ? &rotation : nullptr);
+    if (!rotate_b)
+        return qd_python_copy2numpy(&phase);
+    return py::make_tuple(qd_python_copy2numpy(&phase), qd_python_copy2numpy(&rotation));
 }
 
 /*!MD

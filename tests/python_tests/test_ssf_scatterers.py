@@ -32,11 +32,11 @@ KEYS = ["method", "tx_pos", "rx_pos", "center_freq", "delay", "power", "aod", "e
 def make_rays():
     # "quadriga" rays of two links in UMi LOS
     sp = gbsm.conf_file_read(os.path.join(CONF_DIR, "3GPP_38.901_v19_UMi_LOS.conf"))[0]
-    phase = gbsm.init_phases(sp, "lsf", seed=3)
-    lsp, _, _, _, mu, sig = gbsm.lsp_generate(sp, FC, TX, RX, gbsm.draw(sp, "lsf", phase, TX, RX))
-    rnd = gbsm.draw(sp, "cluster", gbsm.init_phases(sp, "cluster", seed=3), TX, RX)
+    phase = gbsm.init(sp, "lsf", seed=3)
+    lsp, _, _, _, mu, sig = gbsm.lsp_generate(sp, FC, TX, RX, gbsm.draw(sp, "lsf", TX, RX, phase))
+    rnd = gbsm.draw(sp, "cluster", TX, RX, gbsm.init(sp, "cluster", seed=3))
     cl = gbsm.ssf_clusters(sp, TX, RX, lsp, rnd, method="quadriga")
-    rr = gbsm.draw(sp, "ray", gbsm.init_phases(sp, "ray", seed=3), TX, RX, center_freq=FC)
+    rr = gbsm.draw(sp, "ray", TX, RX, gbsm.init(sp, "ray", seed=3), center_freq=FC)
     return gbsm.ssf_rays(sp, TX, RX, FC, lsp, mu, sig, *cl[:6], rr, method="quadriga")
 
 

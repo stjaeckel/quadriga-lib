@@ -79,7 +79,7 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
   state along its length, so long tracks need explicit segments
 - **Random values**: [[sos_rand]] with the preset `Exp256`; each field has its own seed, hashed from the site seed (else
   the layout seed) and a key of its purpose, site, image and family or conf. `gbsm_seed` is the seed of
-  [[gbsm_init_phases]]
+  [[gbsm_init]]
 - **Rays per cluster** of the `_LB` methods follow TR 38.901 eq. (7.6-8), per site, scenario and
   frequency:
   $$ M = \min\left(\max\left(M_t M_\mathrm{AOD}, M_\mathrm{min}\right), M_\mathrm{max}\right), \quad

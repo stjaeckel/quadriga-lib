@@ -33,10 +33,10 @@ def read(name):
 
 def draw(sp, fc, seed):
     # LSPs, ground permittivity, EoD offset, absolute TOA and the random values of one scenario at the links
-    phase = gbsm.init_phases(sp, "lsf", seed=seed, remove_bias=False)
-    lsp, abs_toa, gr_eps, eod, _, _ = gbsm.lsp_generate(sp, np.array(fc), TX, RX, gbsm.draw(sp, "lsf", phase, TX, RX))
-    rnd = gbsm.draw(sp, "cluster", gbsm.init_phases(sp, "cluster", seed=seed), TX, RX)
-    rnd_f = np.stack([gbsm.draw(sp, "cluster", gbsm.init_phases(sp, "cluster", seed=seed, set_id=k), TX, RX, set_id=k)
+    phase = gbsm.init(sp, "lsf", seed=seed, remove_bias=False)
+    lsp, abs_toa, gr_eps, eod, _, _ = gbsm.lsp_generate(sp, np.array(fc), TX, RX, gbsm.draw(sp, "lsf", TX, RX, phase))
+    rnd = gbsm.draw(sp, "cluster", TX, RX, gbsm.init(sp, "cluster", seed=seed))
+    rnd_f = np.stack([gbsm.draw(sp, "cluster", TX, RX, gbsm.init(sp, "cluster", seed=seed, set_id=k), set_id=k)
                       for k in range(len(fc))], 2)
     return lsp, rnd, rnd_f, abs_toa, gr_eps, eod
 

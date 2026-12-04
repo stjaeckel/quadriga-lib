@@ -441,9 +441,9 @@ TEST_CASE("crossfade_segments - the fade order keeps the delay and arrival sprea
 {
     // UMa_LOS to UMa_NLOS with levels within 10 dB (exchanged share = w): the delay spread and the azimuth arrival spread
     // of the output at each ramp snapshot against those of the superposition (1 - w) A / P_A + w B / P_B; normalized
-    // mean squared deviation over the ramp (measured: DS 0.0012, ASA 0.0083; with the index or the reversed index order
-    // instead of the search: DS 0.012, ASA 0.016 to 0.020)
-    const ch_t A = tr_channel("UMa_LOS", 4711, 100, "rays"), B = cut(tr_channel("UMa_NLOS", 4718, 200, "rays"), 50, 200);
+    // mean squared deviation over the ramp (measured: DS 0.0002, ASA 0.00015; with the index order instead of the
+    // search: DS 0.018, ASA 0.0039)
+    const ch_t A = tr_channel("UMa_LOS", 4711, 100, "rays"), B = cut(tr_channel("UMa_NLOS", 4766, 200, "rays"), 50, 200);
     const ch_t c = quadriga_lib::crossfade_segments({A, B}, arma::uvec{0, 50}, "rays");
     const std::vector<double> w = ramp(50);
     auto mom = [](const ch_t &x, arma::uword s, double f, arma::vec &m)
@@ -465,8 +465,8 @@ TEST_CASE("crossfade_segments - the fade order keeps the delay and arrival sprea
         err += arma::square(Y - T), ref += arma::square(T);
     }
     const arma::vec e = err / ref;
-    CHECK(e[0] < 0.004);
-    CHECK(e[1] < 0.012);
+    CHECK(e[0] < 0.002);
+    CHECK(e[1] < 0.001);
 }
 
 TEST_CASE("crossfade_segments - of near-equal costs the fade order keeps the lower cluster index")

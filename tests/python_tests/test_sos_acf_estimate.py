@@ -25,7 +25,7 @@ class test_case(unittest.TestCase):
 
     def setUp(self):
         self.spatial_freq, _, _ = quadriga_lib.sos.preset("Gauss256")
-        self.phase = quadriga_lib.sos.init_phases(256, 1, seed=3)[:, 0]
+        self.phase = quadriga_lib.sos.init(256, 1, seed=3)[:, 0]
         self.bins = np.array([2.0, 5.0, 10.0, 15.0, 22.0, 30.0])
 
     def test_basic_call(self):
@@ -98,7 +98,7 @@ class test_case(unittest.TestCase):
         ]
         vecs = [
             lambda a: a,
-            lambda a: a.reshape(-1, 1),                   # column, as returned by sos.init_phases
+            lambda a: a.reshape(-1, 1),                   # column, as returned by sos.init
             lambda a: np.repeat(a, 2)[::2],               # non-contiguous view
             lambda a: a.tolist(),
         ]

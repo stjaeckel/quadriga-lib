@@ -9,7 +9,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/cpp_api.html#sec-geomet
 | [conf_file_read](#conf_file_read) | Read and validate a QuaDRiGa scenario configuration file |
 | [conf_file_write](#conf_file_write) | Write a QuaDRiGa scenario configuration file |
 | [gbsm_draw](#gbsm_draw) | Spatially correlated normalized random values of one random set at a set of links |
-| [gbsm_init_phases](#gbsm_init_phases) | SOS phases of one random set of a BS site and scenario |
+| [gbsm_init](#gbsm_init) | SOS phases and rotation of one random set of a BS site and scenario |
 | [gbsm_rays_from_paths](#gbsm_rays_from_paths) | Ray data of one link from path data (positions, gains, lengths, polarization), e.g. read with qrt_file_read |
 | [gbsm_single_link_channel](#gbsm_single_link_channel) | Channel coefficients of one link at one frequency over one segment |
 | [los_probability](#los_probability) | LOS probability of a set of links, TR 38.901 Table 7.4.2-1 and other named models |
@@ -40,15 +40,15 @@ function does not use.
 **Workflow** for one drop of a set of links (terms: see Terms below):
 
 1. [conf_file_read](#conf_file_read): the scenarios, one per LOS and indoor state
-2. Per link, by the caller with own SOS generators ([sos_init_phases](sum-of-sinusoids-random-number-generator.md#sos_init_phases), [sos_rand](sum-of-sinusoids-random-number-generator.md#sos_rand), [sos_randn](sum-of-sinusoids-random-number-generator.md#sos_randn)): the indoor
+2. Per link, by the caller with own SOS generators ([sos_init](sum-of-sinusoids-random-number-generator.md#sos_init), [sos_rand](sum-of-sinusoids-random-number-generator.md#sos_rand), [sos_randn](sum-of-sinusoids-random-number-generator.md#sos_randn)): the indoor
    state, a Uniform(0,1) value at the decorrelation distance `IO_state_lambda` of the O2I files below an indoor ratio
    of the caller's choice (e.g. TR 38.901 Table 7.2-1), and for indoor UTs [o2i_loss](#o2i_loss) (`loss_dB`, `d2d_in`); then the
    LOS state, a Uniform(0,1) value at `LOS_state_lambda` of the NLOS file below `p_los` of [los_probability](#los_probability) at
    `d2d_out = max(d2D - d2d_in, 0)`. The caller chooses the `los_probability` model and the `o2i_loss` models and
    weights (TR 38.901 Tables 7.4.2-1, 7.4.3-2). The states assign each link to a scenario and give the `o2i` flags of
    [ssf_clusters](#ssf_clusters); steps 3 to 6 run per scenario
-3. Per BS site and scenario, once, with one seed for all sets: [gbsm_init_phases](#gbsm_init_phases) of the random sets in the table
-   below; `"lsf"` with the link positions for the bias removal
+3. Per BS site and scenario, once, with one seed for all sets: [gbsm_init](#gbsm_init) of the random sets in the table
+   below, with the rotation of each set (passed on to step 4); `"lsf"` with the link positions for the bias removal
 4. [gbsm_draw](#gbsm_draw) of each set at the links (the shared `"ray"` set with `center_freq`, the list later passed to
    [ssf_rays](#ssf_rays)); [path_loss](#path_loss) (`pl_dB`, `sf_sigma_dB`; column 10 of the `"lsf"` set as `rnd_he`); [lsp_generate](#lsp_generate)
    with `sf_sigma_dB` (`lsp`, `abs_toa`, `gr_eps`, `eod_offset_deg`, `lsp_mu`, `lsp_sigma` for step 5)
@@ -123,7 +123,7 @@ links), `tx_pos` is `[3, 1]` (one Tx for all links) or `[3, n_link]`; heights ar
 functions take a position as a `[3]` vector, and [gbsm_single_link_channel](#gbsm_single_link_channel) one column per snapshot; scatterer
 positions are `[3, n]`. Angles are elevations, not TR zenith angles (EOD, EOA, ESD for ZOD, ZOA, ZSD; also in the
 conf-file keys): in rad in the GCS, azimuth in [-pi, pi), elevation in [-pi/2, pi/2] with +pi/2 up. Defaults follow TR
-38.901 except two deliberate library choices: the SOS preset `Comb256` with bias removal ([gbsm_init_phases](#gbsm_init_phases),
+38.901 except two deliberate library choices: the SOS preset `Comb256` with bias removal ([gbsm_init](#gbsm_init),
 [gbsm_draw](#gbsm_draw)) and `method = "quadriga"` of [gbsm_rays_from_paths](#gbsm_rays_from_paths); QuaDRiGa variants are options. Units: frequencies
 in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in degrees.
 
@@ -359,8 +359,9 @@ Spatially correlated normalized random values of one random set at a set of link
 
 Also in: [MATLAB](../mex/geometry-based-stochastic-model.md#gbsm_draw) · [Python](../python/geometry-based-stochastic-model.md#gbsm.draw)
 
-- Evaluates the SOS phases of [gbsm_init_phases](#gbsm_init_phases) at the links as [sos_val](sum-of-sinusoids-random-number-generator.md#sos_val), one column per generator. The value of a
-  link depends neither on the other links nor on the other columns; with `dual_mobility = false` not on `tx_pos`
+- Evaluates the SOS phases of [gbsm_init](#gbsm_init) at the links as [sos_val](sum-of-sinusoids-random-number-generator.md#sos_val), with the frequencies turned by `rotation`,
+  one column per generator (`n_gen` columns, set table below). The value of a link depends neither on the other
+  links nor on the other columns; with `dual_mobility = false` not on `tx_pos`
 - `dual_mobility = true`: Tx and Rx both move; each column is the two-device generator of [sos_val](sum-of-sinusoids-random-number-generator.md#sos_val) with the
   decorrelation distance of the column at the Rx and that of its mirror generator at the Tx (e.g. departure and
   arrival quantities exchange). While one end stays, a column changes as in single mobility; when one end moves far,
@@ -395,13 +396,13 @@ the `_LB` methods, in column
 
 ### Declaration:
 ```cpp
-void quadriga_lib::gbsm_draw(
+arma::mat quadriga_lib::gbsm_draw(
     const std::unordered_map<std::string, double> &scenpar,
     const std::string &set_type,
-    const arma::cube &phase,
     const double_mat &tx_pos,
     const double_mat &rx_pos,
-    arma::mat &rnd,
+    const arma::cube &phase,
+    const double_mat &rotation = {},
     arma::sword set_id = -1,
     const std::string &preset = "Comb256",
     const arma::u32_vec &floor_id = arma::u32_vec(),
@@ -413,12 +414,14 @@ void quadriga_lib::gbsm_draw(
 ### Inputs:
 - **`scenpar`** — Scenario parameters; decorrelation distances, `NumClusters`, `NumSubPaths`, `PerClusterDS*`,
   `PerClusterAS_A` and `PerClusterAS_D`
-- **`set_type`** — Set type of [gbsm_init_phases](#gbsm_init_phases)
-- **`phase`** — SOS phases from [gbsm_init_phases](#gbsm_init_phases), finite; `[n_coeff, n_gen, 2]`
+- **`set_type`** — Set type of [gbsm_init](#gbsm_init)
 - **`tx_pos`** — Tx positions in [m]; used in dual mobility, always validated; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`; empty = no links
-- **`set_id`** *(optional)* — Set of [gbsm_init_phases](#gbsm_init_phases); ignored for `"lsf"`
-- **`preset`** *(optional)* — Preset of [gbsm_init_phases](#gbsm_init_phases); another preset with the same `n_coeff` is not detected
+- **`phase`** — SOS phases from [gbsm_init](#gbsm_init), finite; `[n_coeff, n_gen, 2]`
+- **`rotation`** *(optional)* — Rotation of the frequency set from [gbsm_init](#gbsm_init), orthogonal within 1e-6; omitted or
+  empty = no rotation (the fixed preset); `[3, 3]`
+- **`set_id`** *(optional)* — Set of [gbsm_init](#gbsm_init); ignored for `"lsf"`
+- **`preset`** *(optional)* — Preset of [gbsm_init](#gbsm_init); another preset with the same `n_coeff` is not detected
 - **`floor_id`** *(optional)* — Floor number of the UT per link, ground floor 0 (`n_fl - 1` for the UT heights of
   TR 38.901 Table 7.2-1, 0 for outdoor UTs); omitted = floor 0; 2D mode only; `[n_link]`
 - **`center_freq`** *(optional)* — Carrier frequencies in [Hz]; required by the `"ray"` sets, whose block 14 uses the
@@ -427,29 +430,34 @@ void quadriga_lib::gbsm_draw(
 - **`dual_mobility`** *(optional)* — `true`: Tx and Rx both move
 - **`horizontal`** *(optional)* — `true`: 2D mode; `false`: 3D mode
 
-### Output:
-- **`rnd`** — Random values; `[n_link, n_gen]`
+### Returns:
+- Random values `rnd`; `[n_link, n_gen]`
 
 ### See also:
-- [gbsm_init_phases](#gbsm_init_phases) (the SOS phases)
+- [gbsm_init](#gbsm_init) (the SOS phases and the rotation)
 - [lsp_generate](#lsp_generate) (the large-scale parameters from the `"lsf"` set)
 - [path_loss](#path_loss) (column 10 of the `"lsf"` set as `rnd_he`)
 - [ssf_clusters](#ssf_clusters) (the clusters from the `"cluster"` sets)
 - [ssf_rays](#ssf_rays) (the rays from the `"ray"` sets)
 
 ---
-<a id="gbsm_init_phases"></a>
-## gbsm_init_phases
-SOS phases of one random set of a BS site and scenario
+<a id="gbsm_init"></a>
+## gbsm_init
+SOS phases and rotation of one random set of a BS site and scenario
 
-Also in: [MATLAB](../mex/geometry-based-stochastic-model.md#gbsm_init_phases) · [Python](../python/geometry-based-stochastic-model.md#gbsm.init_phases)
+Also in: [MATLAB](../mex/geometry-based-stochastic-model.md#gbsm_init) · [Python](../python/geometry-based-stochastic-model.md#gbsm.init)
 
-- Draws the SOS phases of one random set (set table in [gbsm_draw](#gbsm_draw)): the random phases of the sinusoids of its
-  [sum-of-sinusoids (SOS)](sum-of-sinusoids-random-number-generator.md) generators, as
-  [sos_init_phases](sum-of-sinusoids-random-number-generator.md#sos_init_phases); [gbsm_draw](#gbsm_draw) evaluates them at the links. Store `phase` or the seed to evaluate the same fields
-  again along tracks or on maps
-- The SOS phases are a fixed function of `seed`, `set_type` and `set_id`, equal on all platforms (bias-removed
-  `"lsf"` sets within about 2e-14 rad); the sets are independent; each scenario of a site needs its own seed
+- Draws the SOS phases of one random set: the random phases of the sinusoids of its `n_gen`
+  [sum-of-sinusoids (SOS)](sum-of-sinusoids-random-number-generator.md) generators (`n_gen` and the
+  columns in the set table of [gbsm_draw](#gbsm_draw)), as [sos_init](sum-of-sinusoids-random-number-generator.md#sos_init); [gbsm_draw](#gbsm_draw) evaluates them at the links. Store
+  `phase` and `rotation`, or the seed, to evaluate the same fields again along tracks or on maps
+- `rotation` (requested): the random rotation of the frequency set that [sos_init](sum-of-sinusoids-random-number-generator.md#sos_init) draws for the seed of the set,
+  one for all generators of the set; without it, far-apart links keep a correlation residual of rms
+  `1/sqrt(2·n_coeff)` that is the same in every drop (see [sos_init](sum-of-sinusoids-random-number-generator.md#sos_init)). Not requested: no rotation. The `"lsf"`
+  bias removal uses the rotated frequencies, so pass the same `rotation` to [gbsm_draw](#gbsm_draw)
+- The SOS phases and the rotation are a fixed function of `seed`, `set_type` and `set_id`, equal on all platforms
+  within rounding (bias-removed `"lsf"` phases within about 2e-14 rad; they also depend on whether the rotation is
+  requested); the sets are independent; each scenario of a site needs its own seed
 - `"lsf"` bias removal (`remove_bias`): [sos_remove_bias](sum-of-sinusoids-random-number-generator.md#sos_remove_bias) sets the sample mean of columns 0 to 8 over the links
   (in 2D mode all on floor 0) to 0, so these means do not vary from drop to drop; in dual mobility columns 4 (ASA)
   and 6 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
@@ -458,7 +466,7 @@ Also in: [MATLAB](../mex/geometry-based-stochastic-model.md#gbsm_init_phases) ·
 
 ### Declaration:
 ```cpp
-arma::cube quadriga_lib::gbsm_init_phases(
+arma::cube quadriga_lib::gbsm_init(
     const std::unordered_map<std::string, double> &scenpar,
     const std::string &set_type,
     arma::sword seed = -1,
@@ -468,7 +476,8 @@ arma::cube quadriga_lib::gbsm_init_phases(
     const double_mat &rx_pos = {},
     bool dual_mobility = false,
     bool remove_bias = true,
-    bool horizontal = true);
+    bool horizontal = true,
+    arma::mat *rotation = nullptr);
 ```
 
 ### Inputs:
@@ -483,13 +492,17 @@ arma::cube quadriga_lib::gbsm_init_phases(
   least 3 columns, else no effect
 - **`horizontal`** *(optional)* — `"lsf"` with bias removal: `true` 2D, `false` 3D mode; as in [gbsm_draw](#gbsm_draw)
 
+### Output:
+- **`rotation`** *(optional)* — Rotation of the frequency set; `[3, 3]`
+
 ### Returns:
 - SOS phases `phase` in [rad], in [-pi, pi), row = sinusoid, column = generator; slice 0 = Rx side, slice 1 = Tx
   side; `[n_coeff, n_gen, 2]`
 
 ### See also:
 - [gbsm_draw](#gbsm_draw) (evaluates the SOS phases at the links)
-- [sos_init_phases](sum-of-sinusoids-random-number-generator.md#sos_init_phases), [sos_val](sum-of-sinusoids-random-number-generator.md#sos_val) (SOS phases and evaluation of one generator), [sos_remove_bias](sum-of-sinusoids-random-number-generator.md#sos_remove_bias) (its bias removal)
+- [sos_init](sum-of-sinusoids-random-number-generator.md#sos_init), [sos_val](sum-of-sinusoids-random-number-generator.md#sos_val) (SOS phases, rotation and evaluation of one generator)
+- [sos_remove_bias](sum-of-sinusoids-random-number-generator.md#sos_remove_bias) (the bias removal)
 
 ---
 <a id="gbsm_rays_from_paths"></a>

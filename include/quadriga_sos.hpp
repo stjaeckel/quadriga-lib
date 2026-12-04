@@ -37,14 +37,16 @@ namespace quadriga_lib
         arma::Col<dtype> *dist = nullptr, // Optional output: Sample points of the ACF in [m], [200]
         double dist_decorr = 10.0);       // Decorrelation distance in [m], must be > 0
 
-    // Draw random phases for a set of sum-of-sinusoids generators
+    // Draw random phases and a random rotation for a set of sum-of-sinusoids generators
     // - Uniform in [-pi, pi); for the same seed, column g does not depend on n_gen
+    // - Rotation: uniform over all rotations, own stream (the phases do not depend on it); use spatial_freq * rotation.t()
     // - Returns the phases in [rad], [n_coeff, n_gen]
     template <typename dtype = double>
-    arma::Mat<dtype> sos_init_phases(
-        arma::uword n_coeff,     // Number of sinusoids, must be > 0
-        arma::uword n_gen,       // Number of generators, must be > 0
-        arma::sword seed = -1);  // Seed, -1 = system random device
+    arma::Mat<dtype> sos_init(
+        arma::uword n_coeff,                   // Number of sinusoids, must be > 0
+        arma::uword n_gen,                     // Number of generators, must be > 0
+        arma::sword seed = -1,                 // Seed, -1 = system random device
+        arma::Mat<dtype> *rotation = nullptr); // Optional output: random rotation of the frequency set, [3, 3]
 
     // Target ACF at given distances
     // - Linear interpolation of the ACF table; distances beyond the last sample point return the last value

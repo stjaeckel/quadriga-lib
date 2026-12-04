@@ -5,7 +5,7 @@
 // Tests of attach_terminals: the serving Tx node of each terminal by the large-scale gain ("pathloss considering LOS
 // angle", TR 38.901 Table 7.8-1) and by RSRP (TR 36.873 eq. (8.1-1)), on small hand-built layouts of two sites.
 // Oracles, all computed in this file with public library functions and the link states of init_link_states:
-//  - link gain -PL - O2I + 10 lg(SF) at the drop: conf_file_read, gbsm_init_phases and gbsm_draw of the "lsf" set with
+//  - link gain -PL - O2I + 10 lg(SF) at the drop: conf_file_read, gbsm_init and gbsm_draw of the "lsf" set with
 //    the link seed, path_loss, lsp_generate and o2i_loss with the stored O2I inputs and model, at the wrap image
 //  - LOS antenna gain in closed form: the element of TR 38.901 Table 7.3-1 (65 deg, 30 dB, 8 dBi) at the local angles
 //    times the array factor of a vertical column with 0.5 lambda spacing steered to the tilt; isotropic elements 1 (co-
@@ -118,10 +118,11 @@ double link_gain(const quadriga_lib::layout &L, arma::uword l, arma::uword k)
     for (arma::uword m = 0; m < K.n_link(); ++m)
         if (K.i_tx[m] == K.i_tx[l] && K.image[m] == K.image[l] && K.i_conf[m] == K.i_conf[l])
             rx_all = arma::join_rows(rx_all, L.rx.pos.col(L.rx.offset[T.nodes[K.i_rx[m]][0]]));
-    const arma::cube ph = quadriga_lib::gbsm_init_phases(c.sp, "lsf", K.gbsm_seed[l], -1, K.sos_preset, qd ? tx : arma::mat(),
-                                                         qd ? rx_all : arma::mat(), false, qd, true);
+    arma::mat rot;
+    const arma::cube ph = quadriga_lib::gbsm_init(c.sp, "lsf", K.gbsm_seed[l], -1, K.sos_preset, qd ? tx : arma::mat(),
+                                                  qd ? rx_all : arma::mat(), false, qd, true, &rot);
     arma::mat rnd, sf;
-    quadriga_lib::gbsm_draw(c.sp, "lsf", ph, tx, rx, rnd, -1, K.sos_preset, arma::u32_vec{K.floor_id[l]});
+    rnd = quadriga_lib::gbsm_draw(c.sp, "lsf", tx, rx, ph, rot, -1, K.sos_preset, arma::u32_vec{K.floor_id[l]});
     const arma::mat pl = quadriga_lib::path_loss(c.pl, c.pp, c.sp, L.center_freq, tx, rx, &sf, qd ? arma::vec{K.d2d_in[l]} : arma::vec(),
                                                  arma::vec{rnd(0, 10)});
     arma::cube lsp;

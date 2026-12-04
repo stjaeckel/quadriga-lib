@@ -13,7 +13,8 @@ SECTION!*/
 /*!SECTION_DESC
 These functions generate **spatially correlated random numbers**: values that are random, but similar at
 nearby positions. Two positions that are much closer than the *decorrelation distance* get almost the same
-value, two positions that are far apart get independent values. The decorrelation distance is the distance
+value, two positions that are far apart get uncorrelated values (see the presets below for the limit of one
+realisation). The decorrelation distance is the distance
 at which the correlation has fallen to `exp(-1)`, about 0.37. Typical uses are shadow fading maps and the
 spatially consistent parameters of the 3GPP TR 38.901 channel model.<br><br>
 
@@ -46,13 +47,14 @@ The last argument is the seed. With the same seed, decorrelation distances and p
 field, also at other positions. Without a seed every call gives a new field. The functions have their own random
 stream; the state of `rand` and `randn` in MATLAB or Octave has no effect on them.<br><br>
 
-A seed selects a set of phases, not a field. Calls with the same seed but another decorrelation distance or
-another preset return related fields: they are equal at the coordinate origin and correlated around it.
+A seed selects a set of phases and a rotation, not a field. Calls with the same seed but another decorrelation
+distance or another preset return related fields: they are equal at the coordinate origin and correlated around it.
 Quantities that must be independent of each other, such as shadow fading and delay spread, therefore need
 different seeds, or one call with one entry of `dist_decorr` per quantity: the generators of one call are
 independent.<br><br>
 **Keeping a generator**<br>
-A generator is two matrices: the frequencies from [[sos_preset]] and the phases from [[sos_init_phases]].
+A generator is the frequencies from [[sos_preset]], turned by the rotation from [[sos_init]], and the phases from
+[[sos_init]].
 [[sos_val]] evaluates them. Each column of the phase matrix is one independent generator. Evaluating many
 generators in one call is much cheaper than one call per generator, because the sines and cosines of the
 positions are shared: 20 generators take less than twice as long as one.
@@ -61,8 +63,9 @@ positions are shared: 20 generators take less than twice as long as one.
 % Frequencies of a predefined generator for a decorrelation distance of 10 m
 [spatial_freq, acf, dist] = quadriga_lib.sos_preset('Comb256', 10);
 
-% Phases of 20 generators; each column is one independent random field
-phase = quadriga_lib.sos_init_phases(size(spatial_freq, 1), 20, 42);
+% Phases of 20 generators, each column one independent random field, and the rotation of the frequencies
+[phase, rotation] = quadriga_lib.sos_init(size(spatial_freq, 1), 20, 42);
+spatial_freq = spatial_freq * rotation.';
 
 % Values of all 20 generators at the positions, size [1000, 20]
 val_all = quadriga_lib.sos_val(spatial_freq, phase, pos);
@@ -88,6 +91,11 @@ imagesc(x, y, grid(:, :, 1, 1));  axis xy;
   computing time and lowers the error of the ACF by 3 to 4 dB: [[sos_calc_mse]] reports 28, 31, 34 and
   38 dB for `Exp128` to `Exp1024` and 31, 35, 39 and 42 dB for `Comb128` to `Comb1024`. `'Comb256'` is a
   good default; take a larger table if the shape of the ACF matters, a smaller one if speed does.
+- **Far apart:** the errors above cover the fitted range, up to 5 decorrelation distances. Beyond it, the ACF of
+  one realisation does not fall to zero but keeps a residual of rms `1/sqrt(2·n_coeff)`, 0.044 for 256 sinusoids.
+  With fixed frequencies it is the same in every realisation. The rotation of [[sos_init]], new for each seed,
+  turns it into a random residual that averages out over realisations; [[sos_randn]], [[sos_rand]],
+  [[sos_randi]] and the layout functions use it, [[gbsm_init]] returns it on request.
 - **Both ends mobile:** if a value belongs to a link between two moving devices, pass both positions.
   The value then changes smoothly when either device moves, keeps the correlation of one device while the
   other stays, and does not change when the two ends swap.
@@ -132,7 +140,7 @@ freq_own = quadriga_lib.sos_generate(acf_own, dist_own, 256, 3, true, 300, true,
 mse = quadriga_lib.sos_calc_mse(freq_own, acf_own, dist_own);
 ```
 
-The result is used like a preset: draw phases with [[sos_init_phases]] and evaluate with [[sos_val]]. To
+The result is used like a preset: draw phases with [[sos_init]] and evaluate with [[sos_val]]. To
 change the decorrelation distance afterwards, divide the frequencies and multiply the distances by the
 same factor.<br><br>
 
@@ -218,7 +226,7 @@ val = quadriga_lib.sos_val( spatial_freq, phase, pos, pos_b, spatial_freq_scale_
 
 ## See also:
 - [[sos_preset]] (frequencies and ACF of the predefined models)
-- [[sos_init_phases]] (random phases)
+- [[sos_init]] (random phases)
 - [[sos_map]] (evaluation on a grid)
 - [[sos_randn]] (generator set-up and evaluation in one call)
 MD!*/

@@ -37,7 +37,7 @@ rays = quadriga_lib.generate_rays( layout, i_link, scatterers );
   [[gbsm_rays]], `N = n_freq` with one frequency each for the TR methods, `N = 1` with all frequencies for `'quadriga'`
 
 ## Notes:
-- **Chain**: [[gbsm_init_phases]] and [[gbsm_draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard
+- **Chain**: [[gbsm_init]] and [[gbsm_draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard
   deviation), [[lsp_generate]], [[ssf_clusters]], [[ssf_rays]] and, with `scatterers`, [[ssf_scatterers]], once for the
   links of one site, image, conf and seed
 - **Position**: the first row of the segment of the terminal and the site (moved by its wrap image) at the same time; a

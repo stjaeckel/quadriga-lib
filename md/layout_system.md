@@ -204,7 +204,7 @@ namespace quadriga_lib
         arma::vec d2d_in;                      // Indoor 2D distance in [m], [n_link]
         arma::mat o2i_rnd;                     // Inputs of o2i_loss, [n_terminal, 4]
         arma::u32_vec o2i_model;               // Chosen O2I model, index into the family's list, [n_terminal]
-        arma::s64_vec gbsm_seed;               // Seed of gbsm_init_phases, [n_link]
+        arma::s64_vec gbsm_seed;               // Seed of gbsm_init, [n_link]
         arma::sword seed = -1;                 // Master seed
         std::string method, sos_preset;        // As used
         double anchor_freq = 2.0e9;            // Anchor frequency of 38.901_MF
@@ -719,7 +719,7 @@ std::vector<channel<double>> get_gbsm_channels(
 
 Call rules: `init_link_states` throws on an empty `layout.center_freq`; `generate_layout` sets it from its `center_freq` argument, else the user sets it. `generate_rays`, `get_gbsm_channels`, `attach_terminals` and `export_rays_qrt` throw `"Call 'init_link_states' first."` on empty links. In `get_channels_layout`, `config_dirs` is ignored when the links are filled, because `layout.links.conf_files` holds the resolved paths, and scatterers are requested whenever the resolved mobility is `drift`.
 
-**Working below the manual path.** The GBSM functions stay public and independent of the layout. A user obtains the SOS phases of a link with `gbsm_init_phases(scenpar, "lsf", layout.links.gbsm_seed(i_link), -1, preset, ...)` and can feed them into `gbsm_draw` and the following functions. With `quadriga`, the bias removal additionally needs the positions of all links of the group. Rays produced this way can go into `get_gbsm_channels`. Its link gain is computed from `gbsm_seed`, so a user who draws with another seed sets `layout.links.gbsm_seed` to it.
+**Working below the manual path.** The GBSM functions stay public and independent of the layout. A user obtains the SOS phases of a link with `gbsm_init(scenpar, "lsf", layout.links.gbsm_seed(i_link), -1, preset, ...)` and can feed them into `gbsm_draw` and the following functions. With `quadriga`, the bias removal additionally needs the positions of all links of the group. Rays produced this way can go into `get_gbsm_channels`. Its link gain is computed from `gbsm_seed`, so a user who draws with another seed sets `layout.links.gbsm_seed` to it.
 
 ### 8.4 `layout_links`
 
@@ -734,7 +734,7 @@ A class with public members, set by name, held as `layout.links`. It holds no LS
 | `los` | `[n_link]` | 1 = LOS |
 | `indoor`, `floor_id`, `d2d_in` | `[n_link]` | O2I state at the segment start; `floor_id = floor − 1`, outdoor 0 |
 | `o2i_rnd`, `o2i_model` | `[n_terminal, 4]`, `[n_terminal]` | Inputs of `o2i_loss` and the chosen model per terminal |
-| `gbsm_seed` | `[n_link]` | Seed of `gbsm_init_phases`; equal for one site, image and conf |
+| `gbsm_seed` | `[n_link]` | Seed of `gbsm_init`; equal for one site, image and conf |
 | `seed`, `method`, `sos_preset`, `anchor_freq`, `pol_variability`, `conf_files` | | As used |
 | `layout_hash` | | Hash of all layout members that determine the links, checked by the later steps |
 
@@ -779,7 +779,7 @@ An exact conf name is looked up in this table. It fixes LOS or NLOS and building
 
 For each group of links with one site, image, conf and `gbsm_seed`, following the workflow in the section description of `src/qd_scenpar.cpp`:
 
-1. `gbsm_init_phases` for `lsf`, `cluster` and `ray` with the group's seed from section 8.5, and `dual_mobility` of the site. Settings by method:
+1. `gbsm_init` for `lsf`, `cluster` and `ray` with the group's seed from section 8.5, and `dual_mobility` of the site. Settings by method:
 
 | Setting | `38.901`, `38.901_MF` | `quadriga` |
 |---|---|---|

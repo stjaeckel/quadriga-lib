@@ -9,7 +9,7 @@ function test_sos_acf_estimate
 
 %% Setup
 spatial_freq = quadriga_lib.sos_preset( 'Gauss256' );
-phase = quadriga_lib.sos_init_phases( 256, 1, 3 );
+phase = quadriga_lib.sos_init( 256, 1, 3 );
 bins = [2, 5, 10, 15, 22, 30];
 
 %% Basic call, all outputs

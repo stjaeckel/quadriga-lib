@@ -9,7 +9,7 @@ function test_sos_remove_bias
 
 %% Setup
 spatial_freq  = quadriga_lib.sos_preset( 'Comb128' );
-phase = quadriga_lib.sos_init_phases( 128, 3, 5 );
+phase = quadriga_lib.sos_init( 128, 3, 5 );
 [x, y] = meshgrid( 0:5:20, 0:5:15 );
 pos   = [x(:), y(:), 1.5 * ones(numel(x), 1)];                                 % 20 positions
 pos_b = [y(:) + 3, x(:) - 2, 1.5 * ones(numel(x), 1)];
@@ -32,7 +32,7 @@ assertTrue( all(abs(offset) <= pi/2 + 1e-12) );
 assertTrue( max(abs(offset)) > 1e-3 );
 
 %% The input is not modified
-phase_copy = quadriga_lib.sos_init_phases( 128, 3, 5 );
+phase_copy = quadriga_lib.sos_init( 128, 3, 5 );
 assertEqual( phase, phase_copy );
 
 %% Optional inputs: omitted, empty, explicit

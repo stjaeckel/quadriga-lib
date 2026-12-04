@@ -814,7 +814,7 @@ void quadriga_lib::init_link_states(
   state along its length, so long tracks need explicit segments
 - **Random values**: [[sos_rand]] with the preset `Exp256`; each field has its own seed, hashed from the site seed (else
   the layout seed) and a key of its purpose, site, image and family or conf. `gbsm_seed` is the seed of
-  [[gbsm_init_phases]]
+  [[gbsm_init]]
 - **Rays per cluster** of the `_LB` methods follow TR 38.901 eq. (7.6-8), per site, scenario and
   frequency:
   $$ M = \min\left(\max\left(M_t M_\mathrm{AOD}, M_\mathrm{min}\right), M_\mathrm{max}\right), \quad
@@ -970,7 +970,8 @@ class qd_pipe
         arma::sword seed;
         std::vector<arma::uword> links;
         qd_spmap sp;    // Conf with the overrides of the site
-        arma::cube lsf; // SOS phases of the "lsf" set; empty until needed
+        arma::cube lsf;     // SOS phases of the "lsf" set; empty until needed
+        arma::mat lsf_rot; // Rotation of the frequency set of the "lsf" set
         arma::mat tx;   // Virtual position of the site at the start of the segments of the group, [3, 1]
     };
     std::vector<grp> groups;
@@ -1106,7 +1107,7 @@ class qd_pipe
                 for (size_t j = 0; j < G.links.size(); ++j)
                     rx.col(j) = rx0(G.links[j]);
             }
-            G.lsf = quadriga_lib::gbsm_init_phases(G.sp, "lsf", G.seed, -1, K.sos_preset, qd ? G.tx : arma::mat(), rx, dual[G.site] != 0, qd, true);
+            G.lsf = quadriga_lib::gbsm_init(G.sp, "lsf", G.seed, -1, K.sos_preset, qd ? G.tx : arma::mat(), rx, dual[G.site] != 0, qd, true, &G.lsf_rot);
         }
         return G.lsf;
     }
@@ -1154,22 +1155,24 @@ class qd_pipe
 
         arma::mat rnd, sf, eod, rc;
         arma::cx_mat gre;
-        quadriga_lib::gbsm_draw(sp, "lsf", lsf(g), tx, rx, rnd, -1, preset, fl, {}, dm, true);
+        const arma::cube &ph_lsf = lsf(g); // Initializes the phases and the rotation of the group on first use
+        rnd = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph_lsf, groups[g].lsf_rot, -1, preset, fl, {}, dm, true);
         quadriga_lib::path_loss(c.pl, c.pp, sp, fc, tx, rx, &sf, qd ? d2d : arma::vec(), arma::vec(rnd.col(10)));
         const bool gr = sp.at("GR_enabled") != 0.0;
         arma::cube lsp, mu, sg;
         arma::vec toa;
         quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, sf, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
-        arma::cube ph = quadriga_lib::gbsm_init_phases(sp, "cluster", G.seed, -1, preset);
-        quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, rc, -1, preset, fl, {}, dm, true);
+        arma::mat rot;
+        arma::cube ph = quadriga_lib::gbsm_init(sp, "cluster", G.seed, -1, preset, {}, {}, false, true, true, &rot);
+        rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, -1, preset, fl, {}, dm, true);
         arma::cube D, P, AOD, EOD, AOA, EOA;
         std::vector<quadriga_lib::gbsm_rays> rays;
         if (qd)
         {
             quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, "quadriga", {}, {}, eod, toa, gre, o2i);
             arma::mat rr;
-            ph = quadriga_lib::gbsm_init_phases(sp, "ray", G.seed, -1, preset);
-            quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, rr, -1, preset, fl, fc, dm, true);
+            ph = quadriga_lib::gbsm_init(sp, "ray", G.seed, -1, preset, {}, {}, false, true, true, &rot);
+            rr = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, -1, preset, fl, fc, dm, true);
             const arma::cube rnd_ray(rr.memptr(), rr.n_rows, rr.n_cols, 1, false, true);
             quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, "quadriga", 0, gre);
             for (arma::uword j = 0; j < n; ++j)
@@ -1184,8 +1187,8 @@ class qd_pipe
             for (arma::uword k = 0; k < n_freq; ++k)
             {
                 arma::mat x;
-                ph = quadriga_lib::gbsm_init_phases(sp, "cluster", G.seed, (arma::sword)k, preset);
-                quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, x, (arma::sword)k, preset, fl, {}, dm, true);
+                ph = quadriga_lib::gbsm_init(sp, "cluster", G.seed, (arma::sword)k, preset, {}, {}, false, true, true, &rot);
+                x = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, (arma::sword)k, preset, fl, {}, dm, true);
                 if (N > 0)
                     rf.slice(k) = x;
             }
@@ -1203,8 +1206,8 @@ class qd_pipe
                 if (lb)
                     spk["NumSubPaths"] = (double)n_ray(G, k);
                 arma::mat x;
-                ph = quadriga_lib::gbsm_init_phases(spk, "ray", G.seed, (arma::sword)k, preset);
-                quadriga_lib::gbsm_draw(spk, "ray", ph, tx, rx, x, (arma::sword)k, preset, fl, fc, dm, true);
+                ph = quadriga_lib::gbsm_init(spk, "ray", G.seed, (arma::sword)k, preset, {}, {}, false, true, true, &rot);
+                x = quadriga_lib::gbsm_draw(spk, "ray", tx, rx, ph, rot, (arma::sword)k, preset, fl, fc, dm, true);
                 const arma::cube rr(x.memptr(), x.n_rows, x.n_cols, 1, false, true); // the set of frequency k
                 if (mf)
                     quadriga_lib::ssf_rays(spk, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, K.method, k, gre, K.pol_variability);
@@ -1267,7 +1270,7 @@ class qd_pipe
         const arma::mat A = arma::join_rows(G.tx, T), B = arma::join_rows(rx0(l), R); // Segment start, then the snapshots
         const arma::u32_vec fl(n + 1, arma::fill::value(floor_id[l]));
         arma::mat rnd, sf;
-        quadriga_lib::gbsm_draw(G.sp, "lsf", groups[g].lsf, A, B, rnd, -1, K.sos_preset, fl, {}, dual[G.site] != 0, true);
+        rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", A, B, groups[g].lsf, groups[g].lsf_rot, -1, K.sos_preset, fl, {}, dual[G.site] != 0, true);
         const arma::vec he(n + 1, arma::fill::value(rnd(0, 10))); // hE held at the segment start
         const arma::mat pl = quadriga_lib::path_loss(c.pl, c.pp, G.sp, fc, A, B, &sf, qd ? arma::vec(n + 1, arma::fill::value(d2d_in[l])) : arma::vec(), he);
         arma::cube lsp;
@@ -1918,7 +1921,7 @@ std::vector<std::vector<gbsm_rays>> quadriga_lib::generate_rays(
   frequencies for `"quadriga"`
 
 ## Notes:
-- **Chain**: [[gbsm_init_phases]] and [[gbsm_draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard
+- **Chain**: [[gbsm_init]] and [[gbsm_draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard
   deviation), [[lsp_generate]], [[ssf_clusters]], [[ssf_rays]] and, with `scatterers`, [[ssf_scatterers]], once for the
   links of one site, image, conf and seed
 - **Position**: the first row of the segment of the terminal and the site (moved by its wrap image) at the same time; a

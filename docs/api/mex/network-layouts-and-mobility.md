@@ -584,7 +584,7 @@ rays = quadriga_lib.generate_rays( layout, i_link, scatterers );
   [gbsm_rays](geometry-based-stochastic-model.md#gbsm_rays), `N = n_freq` with one frequency each for the TR methods, `N = 1` with all frequencies for `'quadriga'`
 
 ### Notes:
-- **Chain**: [gbsm_init_phases](geometry-based-stochastic-model.md#gbsm_init_phases) and [gbsm_draw](geometry-based-stochastic-model.md#gbsm_draw) of the random sets, [path_loss](geometry-based-stochastic-model.md#path_loss) (for `rnd_he` and the SF standard
+- **Chain**: [gbsm_init](geometry-based-stochastic-model.md#gbsm_init) and [gbsm_draw](geometry-based-stochastic-model.md#gbsm_draw) of the random sets, [path_loss](geometry-based-stochastic-model.md#path_loss) (for `rnd_he` and the SF standard
   deviation), [lsp_generate](geometry-based-stochastic-model.md#lsp_generate), [ssf_clusters](geometry-based-stochastic-model.md#ssf_clusters), [ssf_rays](geometry-based-stochastic-model.md#ssf_rays) and, with `scatterers`, [ssf_scatterers](geometry-based-stochastic-model.md#ssf_scatterers), once for the
   links of one site, image, conf and seed
 - **Position**: the first row of the segment of the terminal and the site (moved by its wrap image) at the same time; a
@@ -909,7 +909,7 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
   state along its length, so long tracks need explicit segments
 - **Random values**: [sos_rand](sum-of-sinusoids-random-number-generator.md#sos_rand) with the preset `Exp256`; each field has its own seed, hashed from the site seed (else
   the layout seed) and a key of its purpose, site, image and family or conf. `gbsm_seed` is the seed of
-  [gbsm_init_phases](geometry-based-stochastic-model.md#gbsm_init_phases)
+  [gbsm_init](geometry-based-stochastic-model.md#gbsm_init)
 - **Rays per cluster** of the `_LB` methods follow TR 38.901 eq. (7.6-8), per site, scenario and
   frequency:
   $$ M = \min\left(\max\left(M_t M_\mathrm{AOD}, M_\mathrm{min}\right), M_\mathrm{max}\right), \quad

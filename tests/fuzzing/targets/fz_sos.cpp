@@ -3,7 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 // Sum-of-sinusoids generators with fuzzed frequencies, phases, ACF tables and positions (also with outputs that
-// alias inputs): sos_preset, sos_init_phases, sos_acfi, sos_val, sos_map, sos_randn / sos_rand / sos_randi,
+// alias inputs): sos_preset, sos_init, sos_acfi, sos_val, sos_map, sos_randn / sos_rand / sos_randi,
 // sos_remove_bias, sos_acf_2d, sos_acf_approx, sos_calc_mse, sos_acf_estimate, sos_generate
 // Two devices in sos_val and sos_remove_bias: both values of 'reciprocal', with scale 1 or a fuzzed scale
 
@@ -58,7 +58,7 @@ static void run(fz::input &in)
     arma::Mat<T> phase;
     const arma::uword n_gen = in.size(4);
     if (in.ConsumeBool())
-        fz::clean([&] { phase = quadriga_lib::sos_init_phases<T>(spatial_freq.n_rows, n_gen, seed(in)); });
+        fz::clean([&] { phase = quadriga_lib::sos_init<T>(spatial_freq.n_rows, n_gen, seed(in)); });
     else
         phase = in.mat<T>(in.ConsumeBool() ? spatial_freq.n_rows : in.size(17), n_gen);
 
@@ -196,7 +196,7 @@ static void run(fz::input &in)
         const uint8_t outs = in.ConsumeIntegral<uint8_t>();
         fz::clean([&] { f = quadriga_lib::sos_preset<T>(preset_name(in), outs & 1 ? &a : nullptr, outs & 2 ? &d : nullptr,
                                                         in.value<T>()); });
-        fz::clean([&] { phase = quadriga_lib::sos_init_phases<T>(in.size(1100), in.size(5), seed(in)); });
+        fz::clean([&] { phase = quadriga_lib::sos_init<T>(in.size(1100), in.size(5), seed(in)); });
     }
     }
 }

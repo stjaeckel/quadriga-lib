@@ -16,7 +16,7 @@
 // input validation.
 // It leaves the values of the generator, the tables and the phase stream to their own suites.
 // Oracles:
-//  - composition: the same result built step by step from sos_preset, sos_init_phases and sos_val, as the
+//  - composition: the same result built step by step from sos_preset, sos_init and sos_val, as the
 //    documentation describes it. These functions have their own suites; what is tested here is that the
 //    convenience functions wire them together as documented.
 //  - mappings: Uniform = 0.5 · erfc( -Normal / sqrt(2) ), integer = ceil( Uniform · imax )
@@ -56,8 +56,10 @@ namespace
         d_a = d_a == 0.0 ? 0.1 : d_a, d_b = d_b == 0.0 ? 0.1 : d_b;
         arma::mat spatial_freq, phase, val;
         spatial_freq = quadriga_lib::sos_preset<double>(preset, nullptr, nullptr, d_a);
-        // Phases: one stream, with or without a second device
-        phase = quadriga_lib::sos_init_phases(spatial_freq.n_rows, n_gen, seed);
+        // Phases: one stream, with or without a second device; the table turned by the rotation of the seed
+        arma::mat rotation;
+        phase = quadriga_lib::sos_init(spatial_freq.n_rows, n_gen, seed, &rotation);
+        spatial_freq = spatial_freq * rotation.t();
         arma::mat ph_a = phase.col(g);
         if (pos_b.is_empty())
             quadriga_lib::sos_val(spatial_freq, ph_a, pos, val, {}, 1.0, true, uniform);
@@ -444,7 +446,7 @@ TEST_CASE("sos_randn, sos_rand - nearby positions get similar values in separate
 
 TEST_CASE("sos_randn, sos_rand, sos_randi - with two devices the value of a generator does not depend on the number of generators")
 {
-    // Generator g uses column g of sos_init_phases( n_coeff, n_gen, seed ) with or without a second device, so
+    // Generator g uses column g of sos_init( n_coeff, n_gen, seed ) with or without a second device, so
     // its phases are the same whatever follows it in the call
     arma::vec dd4 = {5.0, 20.0, 12.0, 7.0}, db4 = {9.0, 8.0, 12.0, 30.0}; // Generator 2 has equal distances: reciprocal
     arma::mat pa = rnd(40, 3, -60.0, 60.0, 40), pb = rnd(40, 3, -60.0, 60.0, 41);
@@ -500,4 +502,45 @@ TEST_CASE("sos_randn, sos_rand, sos_randi - outputs that alias inputs")
     CHECK_THROWS_AS(quadriga_lib::sos_rand(dd, pos, b, b, db, "Comb128", 3), std::invalid_argument);      // val is 'pos_b'
     arma::mat v(a.memptr() + 3, 5, 2, false, true);
     CHECK_THROWS_AS(quadriga_lib::sos_randi(dd, a, 9, v, pos_b, db, "Comb128", 3), std::invalid_argument); // val on part of the memory of 'pos'
+}
+
+TEST_CASE("sos_randn - over seeds, far-apart positions are uncorrelated")
+{
+    // With fixed frequencies the generator ACF keeps a residual of rms 1/sqrt(2N) = 0.044 (Comb256) beyond the
+    // fitted range, the same in every realisation. The random rotation of the frequency set per seed makes the
+    // correlation over seeds the direction average, which decays. 12 point pairs 60 to 300 m apart in random 3D
+    // directions, decorrelation distance 10 m, 400 seeds of 100 generators each (40000 samples per pair, sampling
+    // error about 0.005): rms correlation 0.043 with fixed frequencies, about 0.009 with the rotation
+    const arma::uword n_pair = 12, n_seed = 400, n_gen = 100;
+    std::mt19937_64 rng(5);
+    arma::mat pos(2 * n_pair, 3);
+    for (arma::uword p = 0; p < n_pair; ++p)
+    {
+        arma::vec u = {0.0, 0.0, 0.0};
+        std::normal_distribution<double> nd;
+        for (int k = 0; k < 3; ++k)
+            u(k) = nd(rng);
+        u /= arma::norm(u);
+        const double d = 60.0 + 240.0 * (double)p / (double)(n_pair - 1);
+        pos.row(2 * p).zeros();
+        pos.row(2 * p + 1) = d * u.t();
+    }
+    const arma::vec dd(n_gen, arma::fill::value(10.0));
+    arma::mat a(n_seed * n_gen, n_pair), b(n_seed * n_gen, n_pair), val;
+    for (arma::uword s = 0; s < n_seed; ++s)
+    {
+        quadriga_lib::sos_randn(dd, pos, val, {}, {}, "Comb256", (arma::sword)(5000 + s));
+        for (arma::uword p = 0; p < n_pair; ++p)
+            for (arma::uword g = 0; g < n_gen; ++g)
+                a(s * n_gen + g, p) = val(2 * p, g), b(s * n_gen + g, p) = val(2 * p + 1, g);
+    }
+    double sq = 0.0;
+    for (arma::uword p = 0; p < n_pair; ++p)
+    {
+        const double c = arma::as_scalar(arma::cor(a.col(p), b.col(p)));
+        sq += c * c;
+    }
+    const double rms = std::sqrt(sq / (double)n_pair);
+    INFO("rms correlation over the pairs " << rms);
+    CHECK(rms < 0.02);
 }

@@ -45,7 +45,7 @@ Spatial frequencies and ACF of a predefined sum-of-sinusoids generator
 - **`dist`** — Sample points of the ACF; `[200, 1]`
 
 ## See also:
-- [[sos_init_phases]] (random phases for the generator)
+- [[sos_init]] (random phases for the generator)
 - [[sos_val]] (evaluation)
 - [[sos_generate]] (frequencies for other ACFs)
 MD!*/

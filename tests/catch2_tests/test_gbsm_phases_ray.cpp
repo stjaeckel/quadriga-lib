@@ -5,11 +5,11 @@
 // Diagnostic output: off by default. QD_DIAG_GBSM=1 prints the tables of this file, QD_DIAG=1 those of all areas
 // (see qd_test_diag.hpp); the assertions run either way.
 
-// Verification suite for the "ray" sets of quadriga_lib::gbsm_init_phases and quadriga_lib::gbsm_draw (test cases
-// "gbsm_init_phases - ray: ..." and "gbsm_draw - ray: ...").
+// Verification suite for the "ray" sets of quadriga_lib::gbsm_init and quadriga_lib::gbsm_draw (test cases
+// "gbsm_init - ray: ..." and "gbsm_draw - ray: ...").
 //
-// gbsm_init_phases ("ray") pins down: n_gen = 14·N·M + N (N = NumClusters - 1, M = NumSubPaths), empty for N = 0;
-// the seed rule (slice 0 equals sos_init_phases with the derived seed); the mirror map of slice 1; the independence of
+// gbsm_init ("ray") pins down: n_gen = 14·N·M + N (N = NumClusters - 1, M = NumSubPaths), empty for N = 0;
+// the seed rule (slice 0 equals sos_init with the derived seed); the mirror map of slice 1; the independence of
 // the sets from each other and from the "cluster" sets; the input validation.
 // gbsm_draw ("ray") pins down: the values in single mobility, the decorrelation distances (SC_lambda for blocks 0 to
 // 13, lambda_tau for block 14 (of the frequency list for the shared set, of frequency k for set k), also with SC_lambda = 0,
@@ -89,7 +89,7 @@ namespace
     {
         const arma::uword n_gen = n_gen_of(N, M);
         arma::mat P0;
-        P0 = quadriga_lib::sos_init_phases<double>(256, n_gen, seed);
+        P0 = quadriga_lib::sos_init<double>(256, n_gen, seed);
         arma::cube phase(256, n_gen, 2);
         phase.slice(0) = P0;
         for (arma::uword g = 0; g < n_gen; ++g)
@@ -151,9 +151,9 @@ namespace
     }
 }
 
-// ---- gbsm_init_phases ("ray") ----
+// ---- gbsm_init ("ray") ----
 
-TEST_CASE("gbsm_init_phases - ray: n_gen is 14·N·M + N, empty for N = 0")
+TEST_CASE("gbsm_init - ray: n_gen is 14·N·M + N, empty for N = 0")
 {
     const double NM[4][2] = {{19.0, 20.0}, {4.0, 1.0}, {3.0, 7.0}, {0.0, 20.0}};
     const arma::uword n_gen[4] = {5339, 60, 297, 0};
@@ -161,7 +161,7 @@ TEST_CASE("gbsm_init_phases - ray: n_gen is 14·N·M + N, empty for N = 0")
         for (arma::sword set : {-1, 3})
         {
             arma::cube phase;
-            phase = quadriga_lib::gbsm_init_phases(scen(NM[i][0], NM[i][1], 10.0), "ray", 5, set);
+            phase = quadriga_lib::gbsm_init(scen(NM[i][0], NM[i][1], 10.0), "ray", 5, set);
             INFO("N " << NM[i][0] << ", M " << NM[i][1] << ", set " << set);
             CHECK(n_gen_of((arma::uword)NM[i][0], (arma::uword)NM[i][1]) == n_gen[i]);
             CHECK(phase.n_rows == 256);
@@ -169,13 +169,13 @@ TEST_CASE("gbsm_init_phases - ray: n_gen is 14·N·M + N, empty for N = 0")
             CHECK(phase.n_slices == 2);
         }
     arma::cube p512;
-    p512 = quadriga_lib::gbsm_init_phases(scen(3.0, 7.0, 10.0), "ray", 5, -1, "Exp512");
+    p512 = quadriga_lib::gbsm_init(scen(3.0, 7.0, 10.0), "ray", 5, -1, "Exp512");
     CHECK(p512.n_rows == 512);
     CHECK(p512.n_cols == 297);
 
 }
 
-TEST_CASE("gbsm_init_phases - ray: slice 0 equals sos_init_phases with the derived seed")
+TEST_CASE("gbsm_init - ray: slice 0 equals sos_init with the derived seed")
 {
     // The typed seed rule against values of an independent Python transcription
     CHECK(seed_set(42, -1) == (arma::sword)5932692203561315960LL);
@@ -189,21 +189,21 @@ TEST_CASE("gbsm_init_phases - ray: slice 0 equals sos_init_phases with the deriv
         for (arma::sword set : {-1, 0, 3})
         {
             arma::cube phase;
-            phase = quadriga_lib::gbsm_init_phases(sp, "ray", seed, set);
+            phase = quadriga_lib::gbsm_init(sp, "ray", seed, set);
             arma::mat P0;
-            P0 = quadriga_lib::sos_init_phases<double>(256, n_gen_of(3, 4), seed_set(seed, set));
+            P0 = quadriga_lib::sos_init<double>(256, n_gen_of(3, 4), seed_set(seed, set));
             INFO("seed " << seed << ", set " << set);
             CHECK(qd_equal(arma::mat(phase.slice(0)), P0));
         }
 }
 
-TEST_CASE("gbsm_init_phases - ray: slice 1 is the mirror of slice 0")
+TEST_CASE("gbsm_init - ray: slice 1 is the mirror of slice 0")
 {
     const arma::uword N = 3, M = 2;
     for (arma::sword set : {-1, 2})
     {
         arma::cube phase;
-        phase = quadriga_lib::gbsm_init_phases(scen(3.0, 2.0, 10.0), "ray", 17, set);
+        phase = quadriga_lib::gbsm_init(scen(3.0, 2.0, 10.0), "ray", 17, set);
         REQUIRE(phase.n_cols == n_gen_of(N, M));
         for (arma::uword g = 0; g < phase.n_cols; ++g)
         {
@@ -214,15 +214,15 @@ TEST_CASE("gbsm_init_phases - ray: slice 1 is the mirror of slice 0")
     }
 }
 
-TEST_CASE("gbsm_init_phases - ray sets are distinct from each other and from the cluster sets")
+TEST_CASE("gbsm_init - ray sets are distinct from each other and from the cluster sets")
 {
     const auto sp = scen(2.0, 3.0, 10.0);
     arma::cube r_shared, r0, r1, c_shared, c0;
-    r_shared = quadriga_lib::gbsm_init_phases(sp, "ray", 42);
-    r0 = quadriga_lib::gbsm_init_phases(sp, "ray", 42, 0);
-    r1 = quadriga_lib::gbsm_init_phases(sp, "ray", 42, 1);
-    c_shared = quadriga_lib::gbsm_init_phases(sp, "cluster", 42);
-    c0 = quadriga_lib::gbsm_init_phases(sp, "cluster", 42, 0);
+    r_shared = quadriga_lib::gbsm_init(sp, "ray", 42);
+    r0 = quadriga_lib::gbsm_init(sp, "ray", 42, 0);
+    r1 = quadriga_lib::gbsm_init(sp, "ray", 42, 1);
+    c_shared = quadriga_lib::gbsm_init(sp, "cluster", 42);
+    c0 = quadriga_lib::gbsm_init(sp, "cluster", 42, 0);
 
     auto any_equal_col = [](const arma::cube &a, const arma::cube &b)
     {
@@ -243,29 +243,29 @@ TEST_CASE("gbsm_init_phases - ray sets are distinct from each other and from the
     }
 }
 
-TEST_CASE("gbsm_init_phases - ray: input validation")
+TEST_CASE("gbsm_init - ray: input validation")
 {
     const auto sp = scen(2.0, 3.0, 10.0);
     const arma::mat pos = arma::vec{1.0, 2.0, 1.5};
     arma::cube phase;
-    CHECK_NOTHROW(phase = quadriga_lib::gbsm_init_phases(sp, "ray", 1, 4, "Exp512"));
-    CHECK_NOTHROW(phase = quadriga_lib::gbsm_init_phases({}, "ray", 1)); // empty scenpar: all defaults
-    CHECK_THROWS_MATCHES(phase = quadriga_lib::gbsm_init_phases(sp, "ray", 1, -2), std::invalid_argument,
+    CHECK_NOTHROW(phase = quadriga_lib::gbsm_init(sp, "ray", 1, 4, "Exp512"));
+    CHECK_NOTHROW(phase = quadriga_lib::gbsm_init({}, "ray", 1)); // empty scenpar: all defaults
+    CHECK_THROWS_MATCHES(phase = quadriga_lib::gbsm_init(sp, "ray", 1, -2), std::invalid_argument,
                          Message("Input 'set_id' must be >= -1."));
-    CHECK_THROWS_MATCHES(phase = quadriga_lib::gbsm_init_phases(sp, "ray", 1, -1, "Comb999"), std::invalid_argument,
+    CHECK_THROWS_MATCHES(phase = quadriga_lib::gbsm_init(sp, "ray", 1, -1, "Comb999"), std::invalid_argument,
                          Message("Input 'preset' is not a known preset."));
-    CHECK_THROWS_MATCHES(phase = quadriga_lib::gbsm_init_phases(sp, "ray", 1, -1, "Comb256", pos), std::invalid_argument,
+    CHECK_THROWS_MATCHES(phase = quadriga_lib::gbsm_init(sp, "ray", 1, -1, "Comb256", pos), std::invalid_argument,
                          Message("Inputs 'tx_pos' and 'rx_pos' are used for set type 'lsf' only."));
-    CHECK_THROWS_MATCHES(phase = quadriga_lib::gbsm_init_phases(sp, "ray", 1, -1, "Comb256", {}, pos), std::invalid_argument,
+    CHECK_THROWS_MATCHES(phase = quadriga_lib::gbsm_init(sp, "ray", 1, -1, "Comb256", {}, pos), std::invalid_argument,
                          Message("Inputs 'tx_pos' and 'rx_pos' are used for set type 'lsf' only."));
     const arma::mat empty_pos; // empty = omitted
-    CHECK_NOTHROW(phase = quadriga_lib::gbsm_init_phases(sp, "ray", 1, -1, "Comb256", empty_pos, empty_pos));
+    CHECK_NOTHROW(phase = quadriga_lib::gbsm_init(sp, "ray", 1, -1, "Comb256", empty_pos, empty_pos));
     auto bad = sp;
     bad["NumSubPaths"] = 0.0;
-    CHECK_THROWS_AS(phase = quadriga_lib::gbsm_init_phases(bad, "ray", 1), std::invalid_argument);
+    CHECK_THROWS_AS(phase = quadriga_lib::gbsm_init(bad, "ray", 1), std::invalid_argument);
 
     arma::cube keep(2, 2, 2, arma::fill::ones);
-    CHECK_THROWS_AS(keep = quadriga_lib::gbsm_init_phases(sp, "ray", -2), std::invalid_argument);
+    CHECK_THROWS_AS(keep = quadriga_lib::gbsm_init(sp, "ray", -2), std::invalid_argument);
     CHECK(keep.n_rows == 2);
     CHECK(arma::all(arma::vectorise(keep) == 1.0));
 }
@@ -285,7 +285,7 @@ TEST_CASE("gbsm_draw - ray: single mobility values equal the sum of sinusoids")
     {
         const arma::cube phase = make_phase(N, M, 51 + set);
         arma::mat rnd, rnd2;
-        quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, rnd, set, "Comb256", {}, fc);
+        rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, set, "Comb256", {}, fc);
         REQUIRE(rnd.n_rows == 5);
         REQUIRE(rnd.n_cols == n_gen);
         const double d_normal = max_dev(rnd, phase, rx, 15.0, 0, 13 * NM + N, false);
@@ -297,7 +297,7 @@ TEST_CASE("gbsm_draw - ray: single mobility values equal the sum of sinusoids")
         for (arma::uword g = 0; g < n_gen; ++g)
             if (is_uniform(g, N, M))
                 CHECK((rnd.col(g).min() > 0.0 && rnd.col(g).max() < 1.0));
-        quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, rnd2, set, "Comb256", {}, fc);
+        rnd2 = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, set, "Comb256", {}, fc);
         CHECK(qd_equal(rnd, rnd2)); // determinism
     }
 }
@@ -316,7 +316,7 @@ TEST_CASE("gbsm_draw - ray: block 14 uses lambda_tau")
             const double lt = set < 0 ? lambda_tau(sp, fc) : lambda_tau(sp, arma::vec{fc((arma::uword)set)});
             const arma::cube phase = make_phase(N, M, 81 + set);
             arma::mat rnd;
-            quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, rnd, set, "Comb256", {}, fc);
+            rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, set, "Comb256", {}, fc);
             REQUIRE(rnd.n_cols == n_gen);
             INFO("set " << set << ", lambda_tau " << lt << ", SC_lambda " << sc);
             CHECK(max_dev(rnd, phase, rx, sc, 0, b14, false) < 2e-5);
@@ -386,10 +386,10 @@ TEST_CASE("gbsm_draw - ray: swapping Tx and Rx exchanges the mirror blocks")
         for (int f = 0; f < 2; ++f)
         {
             arma::cube phase;
-            phase = quadriga_lib::gbsm_init_phases(sp, "ray", 61, set);
+            phase = quadriga_lib::gbsm_init(sp, "ray", 61, set);
             arma::mat ab, ba;
-            quadriga_lib::gbsm_draw(sp, "ray", phase, B, A, ab, set, "Comb256", f ? fl : arma::u32_vec(), fc, true);
-            quadriga_lib::gbsm_draw(sp, "ray", phase, A, B, ba, set, "Comb256", f ? fl : arma::u32_vec(), fc, true);
+            ab = quadriga_lib::gbsm_draw(sp, "ray", B, A, phase, {}, set, "Comb256", f ? fl : arma::u32_vec(), fc, true);
+            ba = quadriga_lib::gbsm_draw(sp, "ray", A, B, phase, {}, set, "Comb256", f ? fl : arma::u32_vec(), fc, true);
             REQUIRE(ab.n_cols == n_gen_of(N, M));
             REQUIRE(ba.n_cols == n_gen_of(N, M));
             for (arma::uword g = 0; g < ab.n_cols; ++g)
@@ -414,9 +414,9 @@ TEST_CASE("gbsm_draw - ray: marginal distributions")
     for (arma::sword set : {-1, 0})
     {
         arma::cube phase;
-        phase = quadriga_lib::gbsm_init_phases(sp, "ray", 68, set);
+        phase = quadriga_lib::gbsm_init(sp, "ray", 68, set);
         arma::mat rnd;
-        quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, rnd, set, "Comb256", {}, fc);
+        rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, set, "Comb256", {}, fc);
         REQUIRE(rnd.n_cols == n_gen_of(N, M));
         for (arma::uword g = 0; g < rnd.n_cols; ++g)
         {
@@ -449,13 +449,13 @@ TEST_CASE("gbsm_draw - ray: center_freq is required by the ray sets; set k reads
     const arma::cube phase = make_phase(N, M, 91);
 
     arma::mat a, b;
-    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, a), std::invalid_argument,
+    CHECK_THROWS_MATCHES(a = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase), std::invalid_argument,
                          Message("Input 'center_freq' is required for the 'ray' sets."));
 
     // Shared set: another frequency list changes block 14 only
     const arma::vec f1 = {3.5e9}, f2 = {3.5e9, 28e9};
-    quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, a, -1, "Comb256", {}, f1);
-    quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, b, -1, "Comb256", {}, f2);
+    a = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, -1, "Comb256", {}, f1);
+    b = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, -1, "Comb256", {}, f2);
     CHECK(lambda_tau(sp, f1) != lambda_tau(sp, f2));
     CHECK(qd_equal(arma::mat(a.cols(0, b14 - 1)), arma::mat(b.cols(0, b14 - 1))));
     for (arma::uword g = b14; g < a.n_cols; ++g)
@@ -464,14 +464,14 @@ TEST_CASE("gbsm_draw - ray: center_freq is required by the ray sets; set k reads
     // Per-frequency set 4: only frequency 4 changes block 14; set_id beyond the list throws
     const arma::vec g1 = {1e9, 2e9, 3e9, 4e9, 3.5e9}, g2 = {5e9, 6e9, 7e9, 8e9, 3.5e9}, g3 = {1e9, 2e9, 3e9, 4e9, 28e9};
     arma::mat c1, c2, c3;
-    quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, c1, 4, "Comb256", {}, g1);
-    quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, c2, 4, "Comb256", {}, g2);
-    quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, c3, 4, "Comb256", {}, g3);
+    c1 = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, 4, "Comb256", {}, g1);
+    c2 = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, 4, "Comb256", {}, g2);
+    c3 = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, 4, "Comb256", {}, g3);
     CHECK(qd_equal(c1, c2));
     CHECK(qd_equal(arma::mat(c1.cols(0, b14 - 1)), arma::mat(c3.cols(0, b14 - 1))));
     for (arma::uword g = b14; g < c1.n_cols; ++g)
         CHECK(arma::all(c1.col(g) != c3.col(g)));
-    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, c1, 4, "Comb256", {}, f2),
+    CHECK_THROWS_MATCHES(c1 = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, 4, "Comb256", {}, f2),
                          std::invalid_argument,
                          Message("Input 'set_id' must be below the number of frequencies in 'center_freq' for the 'ray' sets."));
 }
@@ -484,30 +484,30 @@ TEST_CASE("gbsm_draw - ray: n_link = 0 and N = 0")
     const arma::vec fc = {3.5e9};
     arma::mat rnd(4, 4, arma::fill::ones);
 
-    quadriga_lib::gbsm_draw(sp, "ray", phase, tx1, rx0, rnd, -1, "Comb256", {}, fc);
+    rnd = quadriga_lib::gbsm_draw(sp, "ray", tx1, rx0, phase, {}, -1, "Comb256", {}, fc);
     CHECK(rnd.n_rows == 0);
     CHECK(rnd.n_cols == 86);
     rnd.ones(4, 4);
-    quadriga_lib::gbsm_draw(sp, "ray", phase, rx0, rx0, rnd, 1, "Comb256", {}, arma::vec{3.5e9, 28e9}, true);
+    rnd = quadriga_lib::gbsm_draw(sp, "ray", rx0, rx0, phase, {}, 1, "Comb256", {}, arma::vec{3.5e9, 28e9}, true);
     CHECK(rnd.n_rows == 0);
     CHECK(rnd.n_cols == 86);
 
     // N = 0: empty sets; the ray sets still require center_freq
     const auto sp0 = scen(0.0, 3.0, 12.0);
     arma::cube ph0, empty;
-    ph0 = quadriga_lib::gbsm_init_phases(sp0, "ray", 3);
+    ph0 = quadriga_lib::gbsm_init(sp0, "ray", 3);
     for (const arma::cube *p : {&ph0, &empty})
     {
         rnd.ones(4, 4);
-        quadriga_lib::gbsm_draw(sp0, "ray", *p, tx1, rx, rnd, -1, "Comb256", {}, fc);
+        rnd = quadriga_lib::gbsm_draw(sp0, "ray", tx1, rx, *p, {}, -1, "Comb256", {}, fc);
         CHECK(rnd.n_rows == 5);
         CHECK(rnd.n_cols == 0);
         rnd.ones(4, 4);
-        quadriga_lib::gbsm_draw(sp0, "ray", *p, tx1, rx, rnd, 0, "Comb256", {}, fc);
+        rnd = quadriga_lib::gbsm_draw(sp0, "ray", tx1, rx, *p, {}, 0, "Comb256", {}, fc);
         CHECK(rnd.n_rows == 5);
         CHECK(rnd.n_cols == 0);
     }
-    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp0, "ray", ph0, tx1, rx, rnd), std::invalid_argument,
+    CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp0, "ray", tx1, rx, ph0), std::invalid_argument,
                          Message("Input 'center_freq' is required for the 'ray' sets."));
 }
 
@@ -520,33 +520,33 @@ TEST_CASE("gbsm_draw - ray: input validation")
     const arma::u32_vec fl = {0, 1, 2}, fl_bad = {0, 1};
     arma::mat rnd;
 
-    CHECK_NOTHROW(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, rnd, -1, "Comb256", fl, fc, true));
-    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, rnd, -2, "Comb256", {}, fc),
+    CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, -1, "Comb256", fl, fc, true));
+    CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, -2, "Comb256", {}, fc),
                          std::invalid_argument, Message("Input 'set_id' must be >= -1."));
 
     // Checks 6 to 9 come before the frequency checks 10 and 11
     const arma::cube small = phase.cols(0, 84);
-    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", small, tx, rx, rnd), std::invalid_argument,
+    CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, small), std::invalid_argument,
                          Message("Input 'phase' must have size [256, 86, 2] for preset 'Comb256' and this set."));
     arma::cube bad = phase;
     bad(3, 80, 1) = NAN;
-    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", bad, tx, rx, rnd), std::invalid_argument,
+    CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, bad), std::invalid_argument,
                          Message("Input 'phase' must be finite."));
-    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, rnd, -1, "Comb256", fl_bad), std::invalid_argument,
+    CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, -1, "Comb256", fl_bad), std::invalid_argument,
                          Message("Number of elements in 'floor_id' does not match number of columns in 'rx_pos'."));
-    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, rnd, -1, "Comb256", fl, {}, false, false),
+    CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, -1, "Comb256", fl, {}, false, false),
                          std::invalid_argument,
                          Message("Input 'floor_id' cannot be used with 'horizontal = false': in 3D mode the height separates the floors."));
 
     // Checks 10 and 11; the output is untouched on error
     arma::mat keep(2, 2, arma::fill::ones);
-    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, keep), std::invalid_argument,
+    CHECK_THROWS_MATCHES(keep = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase), std::invalid_argument,
                          Message("Input 'center_freq' is required for the 'ray' sets."));
     const arma::vec f_empty; // an empty 'center_freq' is an omitted one
-    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, keep, -1, "Comb256", {}, f_empty),
+    CHECK_THROWS_MATCHES(keep = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, -1, "Comb256", {}, f_empty),
                          std::invalid_argument, Message("Input 'center_freq' is required for the 'ray' sets."));
     for (const arma::vec &f : {arma::vec{3.5e9, 0.0}, arma::vec{-1.0}, arma::vec{NAN}, arma::vec{INFINITY}})
-        CHECK_THROWS_MATCHES(quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, keep, -1, "Comb256", {}, f),
+        CHECK_THROWS_MATCHES(keep = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, -1, "Comb256", {}, f),
                              std::invalid_argument, Message("Input 'center_freq' must be finite and > 0."));
     CHECK(keep.n_rows == 2);
     CHECK(arma::all(arma::vectorise(keep) == 1.0));
@@ -565,11 +565,11 @@ TEST_CASE("gbsm_draw - ray: block 14 of the shared set changes at each end with 
     const arma::mat tx = drop5(300, 600.0, 21), rx = drop5(300, 600.0, 22);
     arma::mat mv(3, 300, arma::fill::zeros);
     mv.row(0).fill(0.05);
-    const arma::cube phase = quadriga_lib::gbsm_init_phases(sp, "ray", 9);
+    const arma::cube phase = quadriga_lib::gbsm_init(sp, "ray", 9);
     auto blk = [&](const arma::mat &t, const arma::mat &r, bool dual)
     {
         arma::mat rnd;
-        quadriga_lib::gbsm_draw(sp, "ray", phase, t, r, rnd, -1, "Comb256", {}, fc, dual);
+        rnd = quadriga_lib::gbsm_draw(sp, "ray", t, r, phase, {}, -1, "Comb256", {}, fc, dual);
         return arma::mat(rnd.cols(b14, b14 + N * M - 1));
     };
     auto rate = [](const arma::mat &a, const arma::mat &b)
@@ -583,4 +583,28 @@ TEST_CASE("gbsm_draw - ray: block 14 of the shared set changes at each end with 
 
     // Different spreads at the two ends: block 14 is not swap-reciprocal (documented); equal spreads: see the swap case
     CHECK(arma::abs(blk(rx, tx, true) - d0).max() > 0.1);
+}
+
+TEST_CASE("gbsm_init, gbsm_draw - ray: the rotation of the set's seed turns the frequencies")
+{
+    const auto sp = scen(3.0, 4.0, 12.0);
+    const arma::vec fc = {3.5e9, 28e9};
+    const arma::mat rx = rx5(), tx = rx5() * 0.7 + 20.0;
+    for (arma::sword set : {-1, 1})
+    {
+        INFO("set " << set);
+        arma::mat rot, rot_sos;
+        const arma::cube ph = quadriga_lib::gbsm_init(sp, "ray", 42, set, "Comb256", {}, {}, false, true, true, &rot);
+        CHECK(arma::approx_equal(ph, quadriga_lib::gbsm_init(sp, "ray", 42, set), "absdiff", 0.0));
+        quadriga_lib::sos_init<double>(256, 1, seed_set(42, set), &rot_sos);
+        CHECK(arma::approx_equal(rot, rot_sos, "absdiff", 0.0));
+        for (int dual = 0; dual < 2; ++dual)
+        {
+            INFO("dual mobility " << dual);
+            const arma::mat a = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, set, "Comb256", {}, fc, dual == 1, false);
+            const arma::mat b = quadriga_lib::gbsm_draw(sp, "ray", rot.t() * tx, rot.t() * rx, ph, {}, set, "Comb256", {}, fc,
+                                                        dual == 1, false);
+            CHECK(arma::approx_equal(a, b, "absdiff", 2e-5));
+        }
+    }
 }

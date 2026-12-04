@@ -14,7 +14,7 @@
 //  - edited link states: the same terminal with the state fixed by the layout columns
 //  - wrap image: brute force over the documented image order, strict minimum of the 2D distance
 //  - rays: the GBSM chain of the section "Geometry-based stochastic model" called directly with the hashed seeds
-//    (gbsm_init_phases, gbsm_draw, path_loss, lsp_generate, ssf_clusters, ssf_rays, ssf_scatterers)
+//    (gbsm_init, gbsm_draw, path_loss, lsp_generate, ssf_clusters, ssf_rays, ssf_scatterers)
 //  - link gain: -PL - O2I + 10 lg(SF) from path_loss, o2i_loss and lsp_generate at the snapshot positions, with the
 //    random hE (column 10 of the "lsf" set) held at its value at the start of the track
 //  - i_tx_node: the part of the call with all Tx nodes that belongs to the selected Tx nodes
@@ -132,17 +132,18 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
     const std::string preset = qd ? "Comb256" : "Exp256";
     const spmap &sp = c.sp;
     const arma::uword n = rx.n_cols, F = fc.n_elem, N = (arma::uword)sp.at("NumClusters") - 1;
-    arma::cube ph = quadriga_lib::gbsm_init_phases(sp, "lsf", seed, -1, preset, qd ? tx : arma::mat(), qd ? rx_all : arma::mat(), dual, qd, true);
+    arma::mat rot;
+    arma::cube ph = quadriga_lib::gbsm_init(sp, "lsf", seed, -1, preset, qd ? tx : arma::mat(), qd ? rx_all : arma::mat(), dual, qd, true, &rot);
     arma::mat rnd, sf, eod, rc;
     arma::cx_mat gre;
-    quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, rnd, -1, preset, fl, {}, dual);
+    rnd = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph, rot, -1, preset, fl, {}, dual);
     quadriga_lib::path_loss(c.pl, c.pp, sp, fc, tx, rx, &sf, qd ? d2d : arma::vec(), arma::vec(rnd.col(10)));
     arma::cube lsp, mu, sg;
     arma::vec toa;
     const bool gr = sp.at("GR_enabled") != 0.0;
     quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, sf, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
-    ph = quadriga_lib::gbsm_init_phases(sp, "cluster", seed, -1, preset);
-    quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, rc, -1, preset, fl, {}, dual);
+    ph = quadriga_lib::gbsm_init(sp, "cluster", seed, -1, preset, {}, {}, false, true, true, &rot);
+    rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, -1, preset, fl, {}, dual);
     std::vector<std::vector<quadriga_lib::gbsm_rays>> out(n);
     arma::cube D, P, AOD, EOD, AOA, EOA;
     std::vector<quadriga_lib::gbsm_rays> rays;
@@ -150,8 +151,8 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
     {
         quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, method, {}, {}, eod, toa, gre, o2i);
         arma::mat rr;
-        ph = quadriga_lib::gbsm_init_phases(sp, "ray", seed, -1, preset);
-        quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, rr, -1, preset, fl, fc, dual);
+        ph = quadriga_lib::gbsm_init(sp, "ray", seed, -1, preset, {}, {}, false, true, true, &rot);
+        rr = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, -1, preset, fl, fc, dual);
         const arma::cube rnd_ray(rr.memptr(), rr.n_rows, rr.n_cols, 1);
         quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, method, 0, gre);
         for (arma::uword i = 0; i < n; ++i)
@@ -162,12 +163,12 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
         arma::cube rf(n, N, F), rr;
         for (arma::uword k = 0; k < F; ++k)
         {
-            ph = quadriga_lib::gbsm_init_phases(sp, "cluster", seed, (arma::sword)k, preset);
+            ph = quadriga_lib::gbsm_init(sp, "cluster", seed, (arma::sword)k, preset, {}, {}, false, true, true, &rot);
             arma::mat x;
-            quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, x, (arma::sword)k, preset, fl, {}, dual);
+            x = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, (arma::sword)k, preset, fl, {}, dual);
             rf.slice(k) = x;
-            ph = quadriga_lib::gbsm_init_phases(sp, "ray", seed, (arma::sword)k, preset);
-            quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, x, (arma::sword)k, preset, fl, fc, dual);
+            ph = quadriga_lib::gbsm_init(sp, "ray", seed, (arma::sword)k, preset, {}, {}, false, true, true, &rot);
+            x = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, (arma::sword)k, preset, fl, fc, dual);
             if (k == 0)
                 rr.set_size(n, x.n_cols, F);
             rr.slice(k) = x;
@@ -214,11 +215,12 @@ arma::vec gain(const std::string &method, const conf_t &c, long long seed, const
     const bool qd = method == "quadriga";
     const std::string preset = qd ? "Comb256" : "Exp256";
     const arma::uword n = R.n_cols;
-    const arma::cube ph = quadriga_lib::gbsm_init_phases(c.sp, "lsf", seed, -1, preset, qd ? t0 : arma::mat(), qd ? rx_all : arma::mat(), dual, qd, true);
+    arma::mat rot;
+    const arma::cube ph = quadriga_lib::gbsm_init(c.sp, "lsf", seed, -1, preset, qd ? t0 : arma::mat(), qd ? rx_all : arma::mat(), dual, qd, true, &rot);
     arma::mat rnd0, rnd, sf, sf0;
     const arma::u32_vec fl0(1, arma::fill::value((arma::u32)floor_id)), fl(n, arma::fill::value((arma::u32)floor_id));
-    quadriga_lib::gbsm_draw(c.sp, "lsf", ph, t0, r0, rnd0, -1, preset, fl0, {}, dual);
-    quadriga_lib::gbsm_draw(c.sp, "lsf", ph, T, R, rnd, -1, preset, fl, {}, dual);
+    rnd0 = quadriga_lib::gbsm_draw(c.sp, "lsf", t0, r0, ph, rot, -1, preset, fl0, {}, dual);
+    rnd = quadriga_lib::gbsm_draw(c.sp, "lsf", T, R, ph, rot, -1, preset, fl, {}, dual);
     const arma::vec he = hold ? arma::vec(n, arma::fill::value(rnd0(0, 10))) : arma::vec(rnd.col(10));
     const arma::mat pl = quadriga_lib::path_loss(c.pl, c.pp, c.sp, fc, T, R, &sf, qd ? arma::vec(n, arma::fill::value(d2d)) : arma::vec(), he);
     arma::cube lsp;

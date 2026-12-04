@@ -13,7 +13,7 @@
 // two-device generator (reciprocal and not; swap symmetry, unit variance, decorrelation when one device
 // moves away), the Uniform mapping, sizes, float and double, input validation.
 // It leaves to other suites: the frequency tables and how well they reproduce a target ACF
-// (test_sos_preset), the phase stream (test_sos_init_phases).
+// (test_sos_preset), the phase stream (test_sos_init).
 //
 // Oracles, all written in scalar double math in this file:
 //  - ref_s: direct transcription of s(x) = sqrt(2/N) · sum_n cos( 2·pi · f_n·x + phi_n )
@@ -992,7 +992,7 @@ TEST_CASE("sos_val - two devices: a link decorrelates when one device moves away
     // 0.68 for L1 and 0.5 for L2 and L3. L5: both devices moved 20 m, the product of the two ACFs exp(-2) = 0.135
     // (within 0.1); the sum gives 0.37.
     const arma::mat F = quadriga_lib::sos_preset<double>("Exp256", nullptr, nullptr, 20.0);
-    const arma::mat P = quadriga_lib::sos_init_phases<double>(F.n_rows, 2000, 3);
+    const arma::mat P = quadriga_lib::sos_init<double>(F.n_rows, 2000, 3);
     const arma::mat rx = {{500.0, 0.0, 0.0}, {520.0, 0.0, 0.0}, {1500.0, 0.0, 0.0}, {500.0, 0.0, 0.0}, {1500.0, 0.0, 0.0}, {520.0, 0.0, 0.0}};
     const arma::mat tx = {{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, {1000.0, 0.0, 0.0}, {1000.0, 0.0, 0.0}, {0.0, 20.0, 0.0}};
     arma::mat val;

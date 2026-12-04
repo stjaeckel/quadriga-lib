@@ -11,15 +11,20 @@ Geometry-based stochastic model
 SECTION!*/
 
 /*!MD
-# GBSM_INIT_PHASES
-SOS phases of one random set of a BS site and scenario
+# GBSM_INIT
+SOS phases and rotation of one random set of a BS site and scenario
 
-- Draws the SOS phases of one random set (set table in [[gbsm_draw]]): the random phases of the sinusoids of its
-  [sum-of-sinusoids (SOS)](mex_api.html#sec-sum-of-sinusoids-random-number-generator) generators, as
-  [[sos_init_phases]]; [[gbsm_draw]] evaluates them at the links. Store `phase` or the seed to evaluate the same fields
-  again along tracks or on maps
-- The SOS phases are a fixed function of `seed`, `set_type` and `set_id`, equal on all platforms (bias-removed `'lsf'`
-  sets within about 2e-14 rad); the sets are independent; each scenario of a site needs its own seed
+- Draws the SOS phases of one random set: the random phases of the sinusoids of its `n_gen`
+  [sum-of-sinusoids (SOS)](mex_api.html#sec-sum-of-sinusoids-random-number-generator) generators (`n_gen` and the
+  columns in the set table of [[gbsm_draw]]), as [[sos_init]]; [[gbsm_draw]] evaluates them at the links. Store
+  `phase` and `rotation`, or the seed, to evaluate the same fields again along tracks or on maps
+- `rotation` (second output requested): the random rotation of the frequency set that [[sos_init]] draws for the
+  seed of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
+  `1/sqrt(2·n_coeff)` that is the same in every drop (see [[sos_init]]). Not requested: no rotation. The `'lsf'`
+  bias removal uses the rotated frequencies, so pass the same `rotation` to [[gbsm_draw]]
+- The SOS phases and the rotation are a fixed function of `seed`, `set_type` and `set_id`, equal on all platforms
+  within rounding (bias-removed `'lsf'` phases within about 2e-14 rad; they also depend on whether the rotation is
+  requested); the sets are independent; each scenario of a site needs its own seed
 - `'lsf'` bias removal (`remove_bias`): [[sos_remove_bias]] sets the sample mean of columns 1 to 9 over the links
   (in 2D mode all on floor 0) to 0, so these means do not vary from drop to drop; in dual mobility columns 5 (ASA)
   and 7 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
@@ -28,8 +33,8 @@ SOS phases of one random set of a BS site and scenario
 
 ## Usage:
 ```
-phase = quadriga_lib.gbsm_init_phases( scenpar, set_type, seed, set_id, preset, tx_pos, rx_pos, ...
-    dual_mobility, remove_bias, horizontal );
+[ phase, rotation ] = quadriga_lib.gbsm_init( scenpar, set_type, seed, set_id, preset, tx_pos, ...
+    rx_pos, dual_mobility, remove_bias, horizontal );
 ```
 
 ## Inputs:
@@ -46,20 +51,22 @@ phase = quadriga_lib.gbsm_init_phases( scenpar, set_type, seed, set_id, preset, 
   else no effect; default: true
 - **`horizontal`** — `'lsf'` with bias removal: `true` 2D, `false` 3D mode; as in [[gbsm_draw]]; default: true
 
-## Output:
+## Outputs:
 - **`phase`** — SOS phases in [rad], in [-pi, pi), row = sinusoid, column = generator; slice 1 = Rx side, slice 2 = Tx
   side; `[n_coeff, n_gen, 2]`
+- **`rotation`** *(optional)* — Rotation of the frequency set; `[3, 3]`
 
 ## See also:
 - [[gbsm_draw]] (evaluates the SOS phases at the links)
-- [[sos_init_phases]], [[sos_val]] (SOS phases and evaluation of one generator), [[sos_remove_bias]] (its bias removal)
+- [[sos_init]], [[sos_val]] (SOS phases, rotation and evaluation of one generator)
+- [[sos_remove_bias]] (the bias removal)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
     if (nrhs < 2 || nrhs > 10)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
-    if (nlhs > 1)
+    if (nlhs > 2)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
     const auto scenpar = qd_mex_struct2scenpar(prhs[0], "scenpar");
@@ -80,7 +87,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::sword set_id = lsf ? -1 : (arma::sword)set_id_in - 1;
 
     arma::cube phase;
-    CALL_QD(phase = quadriga_lib::gbsm_init_phases(scenpar, set_type, seed, set_id, preset, tx_pos, rx_pos,
-                                                   dual_mobility, remove_bias, horizontal));
+    arma::mat rotation;
+    CALL_QD(phase = quadriga_lib::gbsm_init(scenpar, set_type, seed, set_id, preset, tx_pos, rx_pos, dual_mobility,
+                                            remove_bias, horizontal, nlhs > 1 ? &rotation : nullptr));
     plhs[0] = qd_mex_copy2matlab(&phase);
+    if (nlhs > 1)
+        plhs[1] = qd_mex_copy2matlab(&rotation);
 }

@@ -240,14 +240,14 @@ namespace
         lib_t r;
         arma::cube ph;
         arma::mat rnd_l;
-        ph = quadriga_lib::gbsm_init_phases(sp, "lsf", seed);
-        quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, rnd_l);
+        ph = quadriga_lib::gbsm_init(sp, "lsf", seed);
+        rnd_l = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph);
         quadriga_lib::lsp_generate(sp, arma::vec{fc}, tx, rx, rnd_l, r.lsp, {}, &r.toa, nullptr, &r.eod);
-        ph = quadriga_lib::gbsm_init_phases(sp, "cluster", seed);
-        quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, r.rnd);
-        ph = quadriga_lib::gbsm_init_phases(sp, "cluster", seed, 0);
+        ph = quadriga_lib::gbsm_init(sp, "cluster", seed);
+        r.rnd = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph);
+        ph = quadriga_lib::gbsm_init(sp, "cluster", seed, 0);
         r.rnd_freq.set_size(rx.n_cols, (arma::uword)sp.at("NumClusters") - 1, 1);
-        quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, r.rnd_freq.slice(0), 0);
+        r.rnd_freq.slice(0) = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, {}, 0);
         return r;
     }
 

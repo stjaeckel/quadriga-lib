@@ -31,14 +31,14 @@ KEYS = ["method", "tx_pos", "rx_pos", "center_freq", "delay", "power", "aod", "e
 
 def lsps(sp, fc):
     # LSPs, ground permittivity, means and std at the links
-    phase = gbsm.init_phases(sp, "lsf", seed=7)
-    lsp, _, gr_eps, _, mu, sig = gbsm.lsp_generate(sp, fc, TX, RX, gbsm.draw(sp, "lsf", phase, TX, RX))
+    phase = gbsm.init(sp, "lsf", seed=7)
+    lsp, _, gr_eps, _, mu, sig = gbsm.lsp_generate(sp, fc, TX, RX, gbsm.draw(sp, "lsf", TX, RX, phase))
     return lsp, gr_eps, mu, sig
 
 
 def cset(sp, set_type, k):
     # Per-frequency random set k (0-based set id)
-    return gbsm.draw(sp, set_type, gbsm.init_phases(sp, set_type, seed=7, set_id=k), TX, RX, set_id=k, center_freq=FC)
+    return gbsm.draw(sp, set_type, TX, RX, gbsm.init(sp, set_type, seed=7, set_id=k), set_id=k, center_freq=FC)
 
 
 class test_case(unittest.TestCase):
@@ -48,11 +48,11 @@ class test_case(unittest.TestCase):
         sp["GR_enabled"] = 1.0
         self.sp = sp
         self.lsp, self.gr_eps, self.mu, self.sig = lsps(sp, FC)
-        rnd = gbsm.draw(sp, "cluster", gbsm.init_phases(sp, "cluster", seed=7), TX, RX)
+        rnd = gbsm.draw(sp, "cluster", TX, RX, gbsm.init(sp, "cluster", seed=7))
         self.n_ray = 2 + (int(sp["NumClusters"]) - 1) * int(sp["NumSubPaths"])
         # "quadriga": clusters of all frequencies, the shared "ray" set
         self.cl = gbsm.ssf_clusters(sp, TX, RX, self.lsp, rnd, method="quadriga", gr_eps=self.gr_eps)
-        self.rq = gbsm.draw(sp, "ray", gbsm.init_phases(sp, "ray", seed=7), TX, RX, center_freq=FC)
+        self.rq = gbsm.draw(sp, "ray", TX, RX, gbsm.init(sp, "ray", seed=7), center_freq=FC)
         self.args = (sp, TX, RX, FC, self.lsp, self.mu, self.sig, *self.cl[:6], self.rq)
         # "38.901_MF": per-frequency cluster and "ray" sets, anchor LSPs at 2 GHz
         rf = np.stack([cset(sp, "cluster", k) for k in range(2)], 2)
@@ -95,7 +95,7 @@ class test_case(unittest.TestCase):
 
     def test_no_ground_reflection(self):
         sn = dict(self.sp, GR_enabled=0.0)
-        rnd = gbsm.draw(sn, "cluster", gbsm.init_phases(sn, "cluster", seed=7), TX, RX)
+        rnd = gbsm.draw(sn, "cluster", TX, RX, gbsm.init(sn, "cluster", seed=7))
         cl = gbsm.ssf_clusters(sn, TX, RX, self.lsp, rnd, method="quadriga")
         r = gbsm.ssf_rays(sn, TX, RX, FC, self.lsp, self.mu, self.sig, *cl[:6], self.rq, method="quadriga")[0]
         self.assertEqual(list(r.keys()), KEYS)
@@ -137,7 +137,7 @@ class test_case(unittest.TestCase):
     def test_large_bandwidth_methods(self):
         # 38.901_MF_LB: same inputs as 38.901_MF; one tap per cluster, cluster powers kept, unequal ray powers
         rf = np.stack([cset(self.sp, "cluster", k) for k in range(2)], 2)
-        rnd = gbsm.draw(self.sp, "cluster", gbsm.init_phases(self.sp, "cluster", seed=7), TX, RX)
+        rnd = gbsm.draw(self.sp, "cluster", TX, RX, gbsm.init(self.sp, "cluster", seed=7))
         cm = gbsm.ssf_clusters(self.sp, TX, RX, self.lsp, rnd, method="38.901_MF_LB", rnd_freq=rf,
                                lsp_anchor=lsps(self.sp, np.array([2e9]))[0], gr_eps=self.gr_eps)  # as "38.901_MF"
         for a, b in zip(cm[:6], self.cm[:6]):

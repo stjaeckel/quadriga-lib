@@ -1503,9 +1503,9 @@ Spatial frequencies and ACF of a predefined sum-of-sinusoids generator
   and the seeds 39, 3, 2, 5 (Exp), 13, 32, 6, 21 (Gauss), 13, 25, 37, 47 (Comb) for 128, 256, 512 and 1024
   sinusoids. Sinusoid `n` points in direction `n` of the spiral lattice described in [[sos_calc_mse]]
 - The lower frequency limit means that no sinusoid has a wavelength above 20 decorrelation distances. The
-  ACF of the tables therefore stays near zero beyond the fitted range (magnitude below 0.015 at 10, 20, 50
-  and 100 decorrelation distances), and the mean of the generator over a large area is not offset by
-  sinusoids of nearly zero frequency
+  direction-averaged ACF of the tables therefore stays near zero beyond the fitted range (magnitude below 0.015 at
+  10, 20, 50 and 100 decorrelation distances; the ACF of one realisation keeps a residual, see [[sos_val]]), and the
+  mean of the generator over a large area is not offset by sinusoids of nearly zero frequency
 
 ## Declaration:
 ```
@@ -1528,7 +1528,7 @@ arma::Mat<dtype> quadriga_lib::sos_preset(
 - Spatial frequencies `spatial_freq` in [1/m]; `[n_coeff, 3]`
 
 ## See also:
-- [[sos_init_phases]] (random phases for the generator)
+- [[sos_init]] (random phases for the generator)
 - [[sos_val]] (evaluation)
 - [[sos_generate]] (frequencies for other ACFs)
 MD!*/

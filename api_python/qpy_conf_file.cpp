@@ -109,15 +109,15 @@ of its keys (`None` = all defaults), completes a copy with the defaults of missi
 **Workflow** for one drop of a set of links (terms: see Terms below):
 
 1. [[conf_file_read]]: the scenarios, one per LOS and indoor state
-2. Per link, by the caller with own SOS generators ([[sos.init_phases]], [[sos.rand]], [[sos.randn]]): the indoor
+2. Per link, by the caller with own SOS generators ([[sos.init]], [[sos.rand]], [[sos.randn]]): the indoor
    state, a Uniform(0,1) value at the decorrelation distance `IO_state_lambda` of the O2I files below an indoor ratio
    of the caller's choice (e.g. TR 38.901 Table 7.2-1), and for indoor UTs [[o2i_loss]] (`loss_dB`, `d2d_in`); then the
    LOS state, a Uniform(0,1) value at `LOS_state_lambda` of the NLOS file below `p_los` of [[los_probability]] at
    `d2d_out = max(d2D - d2d_in, 0)`. The caller chooses the `los_probability` model and the `o2i_loss` models and
    weights (TR 38.901 Tables 7.4.2-1, 7.4.3-2). The states assign each link to a scenario and give the `o2i` flags of
    [[ssf_clusters]]; steps 3 to 6 run per scenario
-3. Per BS site and scenario, once, with one seed for all sets: [[gbsm.init_phases]] of the random sets in the table
-   below; `"lsf"` with the link positions for the bias removal
+3. Per BS site and scenario, once, with one seed for all sets: [[gbsm.init]] of the random sets in the table
+   below, with the rotation of each set (passed on to step 4); `"lsf"` with the link positions for the bias removal
 4. [[gbsm.draw]] of each set at the links (the shared `"ray"` set with `center_freq`, the list later passed to
    [[ssf_rays]]); [[path_loss]] (`pl_dB`, `sf_sigma_dB`; column 10 of the `"lsf"` set as `rnd_he`); [[lsp_generate]]
    with `sf_sigma_dB` (`lsp`, `abs_toa`, `gr_eps`, `eod_offset_deg`, `lsp_mu`, `lsp_sigma` for step 5)
@@ -192,7 +192,7 @@ links), `tx_pos` is `(3,)` (one Tx for all links) or `(3, n_link)`; heights are 
 functions take a position as a `(3,)` array, and [[gbsm.single_link_channel]] one column per snapshot; scatterer
 positions are `(3, n)`. Angles are elevations, not TR zenith angles (EOD, EOA, ESD for ZOD, ZOA, ZSD; also in the
 conf-file keys): in rad in the GCS, azimuth in [-pi, pi), elevation in [-pi/2, pi/2] with +pi/2 up. Defaults follow TR
-38.901 except two deliberate library choices: the SOS preset `Comb256` with bias removal ([[gbsm.init_phases]],
+38.901 except two deliberate library choices: the SOS preset `Comb256` with bias removal ([[gbsm.init]],
 [[gbsm.draw]]) and `method = "quadriga"` of [[gbsm.rays_from_paths]]; QuaDRiGa variants are options. Units: frequencies
 in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in degrees; conf-file
 keys and `scenpar` keys have the units of the file comments (e.g. `PerClusterDS` in ns).

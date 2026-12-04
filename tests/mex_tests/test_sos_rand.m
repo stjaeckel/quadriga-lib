@@ -19,11 +19,11 @@ assertTrue( isa(val, 'double') );
 assertTrue( all(val(:) > 0) && all(val(:) < 1) );
 
 %% The result is the documented composition of preset, phases and evaluation
-spatial_freq = quadriga_lib.sos_preset( 'Comb256', 20 );
-phase = quadriga_lib.sos_init_phases( 256, 6, 7 );                             % column g: generator g, for any n_gen
+[phase, rot] = quadriga_lib.sos_init( 256, 6, 7 );                     % column g: generator g, for any n_gen
+spatial_freq = quadriga_lib.sos_preset( 'Comb256', 20 ) * rot.';                % the table turned by the rotation
 ref = quadriga_lib.sos_val( spatial_freq, phase(:, 2), pos, [], [], [], true );
 assertElementsAlmostEqual( val(:, 2), ref, 'absolute', 1e-12 );
-freq0 = quadriga_lib.sos_preset( 'Comb256', 0.1 );                             % 0 is replaced by 0.1 m
+freq0 = quadriga_lib.sos_preset( 'Comb256', 0.1 ) * rot.';                      % 0 is replaced by 0.1 m
 ref0 = quadriga_lib.sos_val( freq0, phase(:, 3), pos, [], [], [], true );
 assertElementsAlmostEqual( val(:, 3), ref0, 'absolute', 1e-12 );
 
