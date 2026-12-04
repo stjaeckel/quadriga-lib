@@ -3048,7 +3048,7 @@ chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901( bs_array, ut_arr
 - **`ut_array`** — UT antenna array, arrayant dict, or a list of them with one per frequency
 - **`scenario`** — `"UMa"`, `"UMi"`, `"RMa"`, `"SMa"`, `"InH_Open"`, `"InH_Mixed"`, `"InF_SL"`, `"InF_DL"`,
   `"InF_SH"`, `"InF_DH"` or `"InF_HH"`; also with the prefix `"38.901_"`
-- **`center_freq`** — Carrier frequencies in Hz, ascending; one set of channels per frequency; default: 3.5e9;
+- **`center_freq`** — Carrier frequencies in Hz, strictly ascending; one set of channels per frequency; default: 3.5e9;
   `(n_freq,)`
 - **`n_ut`** — UTs per cell (per BS sector); 0 = only the UTs of `ut_pos`, which are then required; default: 1
 - **`seed`** — Seed of the random numbers: the same seed gives the same drop and channels; -1 = a random seed,
@@ -3140,7 +3140,7 @@ H = qd.channel.freq_response( chan[0]["coeff"], chan[0]["delay"], np.linspace(0,
 
 # 4 outdoor UTs on a line from the site at (0, 0), without wrap-around
 P = np.array([[50.0, 100.0, 200.0, 400.0], [0.0, 0.0, 0.0, 0.0], [1.5, 1.5, 1.5, 1.5]])
-chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=0, grid=[0],
+chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=0, seed=1, grid=[0],
                                                       indoor=[0], ut_pos=P, wrap=False )
 ```
 
@@ -3183,7 +3183,8 @@ chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut
   members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`
 - **Large-scale parameters per channel**: `qd.layout.link_lsp(layout)[chan_ind[3], chan_ind[2]]`, one row of 8 per
-  channel; the LOS state is `layout["links"]["los"][chan_ind[3]]` (1 = LOS)
+  channel; the LOS state is `layout["links"]["los"][chan_ind[3]]` (1 = LOS; a UT in a building uses the
+  `*_LOS_O2I` conf, which has no LOS ray: [link_lsp](#link_lsp) gives KF = 1e-10)
 - **Memory**: about 90 kB per snapshot for the 57 UTs of the default UMa drop with 2 × 2 ports (16 to 25 taps);
   `links` = `"all"` multiplies it by the number of BS sectors; `"site"` by the sectors per site (3)
 
@@ -3375,7 +3376,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#conf_file_list) · [MATLAB](quadriga_lib_
 
 ### Usage:
 ```python
-scenarios, file_names, file_dirs = quadriga_lib.gbsm.conf_file_list( dirs, *, parse_shortnames, include_shipped )
+scenarios, file_names, file_dirs = quadriga_lib.gbsm.conf_file_list( dirs, *, parse_shortnames, \
+    include_shipped )
 ```
 
 ### Inputs:
@@ -4807,7 +4809,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#layout) · [MATLAB](quadriga_lib_api_mex.
 | `image` | uint32, `(n_link,)` | Wrap image of the site, the nearest image of the lattice: 0 = the real site, 1-6 and the rings as in [init_link_states](#init_link_states) |
 | `i_conf` | uint32, `(n_link,)` | Index into `conf_names`, 0-based, from scenario, LOS and indoor state |
 | `conf_names` | list of str | Resolved conf names |
-| `los` | uint32, `(n_link,)` | 1 = line of sight |
+| `los` | uint32, `(n_link,)` | 1 = line of sight; a terminal in a building uses the `*_LOS_O2I` conf, which has no LOS ray |
 | `indoor` | int32, `(n_link,)` | Indoor state at the start of the segment, as in the node dicts |
 | `floor_id` | uint32, `(n_link,)` | Floor number - 1, 0 outdoors, of the drawn state |
 | `d2d_in` | `(n_link,)` | Indoor 2D distance in [m] of the drawn state |
@@ -4859,8 +4861,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#attach_terminals) · [MATLAB](quadriga_li
 
 ### Usage:
 ```python
-i_tx_node, i_site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, rays, i_freq, i_tx_port, oxygen, \
-    strict )
+i_tx_node, i_site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, rays, i_freq, \
+    i_tx_port, oxygen, strict )
 ```
 
 ### Inputs:
@@ -4948,8 +4950,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#drop_terminals) · [MATLAB](quadriga_lib_
 
 ### Usage:
 ```python
-layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut, indoor, options, per_cell, \
-    seed, ut_pos, strict )
+layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut, indoor, options, \
+    per_cell, seed, ut_pos, strict )
 ```
 
 ### Inputs:
@@ -5114,8 +5116,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#generate_layout) · [MATLAB](quadriga_lib
 
 ### Usage:
 ```python
-layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacing, grid, area, bs, ut, indoor, \
-    options, per_cell, seed )
+layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacing, grid, area, bs, ut, \
+    indoor, options, per_cell, seed )
 ```
 
 ### Inputs:
@@ -5557,8 +5559,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#init_link_states) · [MATLAB](quadriga_li
 
 ### Usage:
 ```python
-layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low, pol_variability, anchor_freq, \
-    bandwidth, n_ray_max, sos_preset, seed, config_dirs, strict )
+layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low, pol_variability, \
+    anchor_freq, bandwidth, n_ray_max, sos_preset, seed, config_dirs, strict )
 ```
 
 ### Inputs:
@@ -5594,9 +5596,9 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
   (`Indoor_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
   with [conf_file_list](#conf_file_list), the folders of `config_dirs` first; a conf name of the family table reads the shipped file,
   which a file in `config_dirs` replaces only under its full name (e.g. `3GPP_38.901_v19_UMa_NLOS.conf`)
-- **Wrap image**: the lattice image $m a_1 + n a_2$ of the site (`layout["wrap"]`; one vector: $m a_1$) nearest in 2D to
-  the first position of the terminal; all distances of the link use this virtual site position, the `tx_pos` of its
-  rays and channels
+- **Wrap image** (`layout["links"]["image"]`): the lattice image $m a_1 + n a_2$ of the site (`layout["wrap"]`; one
+  vector: $m a_1$) nearest in 2D to the first position of the terminal; all distances of the link use this virtual site
+  position, the `tx_pos` of its rays and channels
   - Ties go to the lower index
   - Indices 0-6: 0, $+a_1$, $-a_1$, $+a_2$, $-a_2$, $+(a_1 - a_2)$, $-(a_1 - a_2)$
   - Then ring by ring: ring $k = \max(|m|, |n|, |m + n|)$ starts at index $1 + 3k(k - 1)$ and lists the points
@@ -5778,11 +5780,12 @@ los = layout["links"]["los"][chan_ind[3]]                       # LOS state per 
 ### Notes:
 - **KF**: the power of the LOS ray over that of the other rays; 1e-10 for links whose conf file has no LOS ray
   (`KF_mu` = -100 dB: NLOS and O2I). **SF**: the shadow fading of the link gain at the drop, $10 \log_{10} \mathrm{SF}$ in dB
-- **Drawn and measured**: at one frequency, the rays of `"quadriga"` have this KF and DS (several frequencies share
-  the delays). The TR methods draw the cluster delays and powers at random: the DS of their rays is 0.75 to 1.2 times the
-  drawn value for 80 % of the UMa NLOS links, and their KF is slightly higher where clusters 25 dB below the strongest
-  are dropped; `"38.901_MF"` shapes the clusters with the LSPs at the anchor frequency. The angular spreads of the
-  rays agree only statistically
+- **Drawn and measured**: how the rays reproduce these values
+  - `"quadriga"`: the drawn KF and DS, at one frequency (several frequencies share the delays)
+  - TR methods: random cluster delays and powers; the DS is 0.75 to 1.2 times the drawn value for 80 % of the UMa NLOS
+    links, their KF slightly higher where clusters 25 dB below the strongest are dropped; the `_MF` methods shape the
+    clusters with the LSPs at the anchor frequency
+  - The angular spreads agree only statistically
 
 ### See also:
 - [generate_rays](#generate_rays) (the rays drawn from these values)

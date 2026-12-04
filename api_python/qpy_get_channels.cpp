@@ -1008,7 +1008,7 @@ chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901( bs_array, ut_arr
 - **`ut_array`** — UT antenna array, arrayant dict, or a list of them with one per frequency
 - **`scenario`** — `"UMa"`, `"UMi"`, `"RMa"`, `"SMa"`, `"InH_Open"`, `"InH_Mixed"`, `"InF_SL"`, `"InF_DL"`,
   `"InF_SH"`, `"InF_DH"` or `"InF_HH"`; also with the prefix `"38.901_"`
-- **`center_freq`** — Carrier frequencies in Hz, ascending; one set of channels per frequency; default: 3.5e9;
+- **`center_freq`** — Carrier frequencies in Hz, strictly ascending; one set of channels per frequency; default: 3.5e9;
   `(n_freq,)`
 - **`n_ut`** — UTs per cell (per BS sector); 0 = only the UTs of `ut_pos`, which are then required; default: 1
 - **`seed`** — Seed of the random numbers: the same seed gives the same drop and channels; -1 = a random seed,
@@ -1100,7 +1100,7 @@ H = qd.channel.freq_response( chan[0]["coeff"], chan[0]["delay"], np.linspace(0,
 
 # 4 outdoor UTs on a line from the site at (0, 0), without wrap-around
 P = np.array([[50.0, 100.0, 200.0, 400.0], [0.0, 0.0, 0.0, 0.0], [1.5, 1.5, 1.5, 1.5]])
-chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=0, grid=[0],
+chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=0, seed=1, grid=[0],
                                                       indoor=[0], ut_pos=P, wrap=False )
 ```
 
@@ -1143,7 +1143,8 @@ chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut
   members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`
 - **Large-scale parameters per channel**: `qd.layout.link_lsp(layout)[chan_ind[3], chan_ind[2]]`, one row of 8 per
-  channel; the LOS state is `layout["links"]["los"][chan_ind[3]]` (1 = LOS)
+  channel; the LOS state is `layout["links"]["los"][chan_ind[3]]` (1 = LOS; a UT in a building uses the
+  `*_LOS_O2I` conf, which has no LOS ray: [[link_lsp]] gives KF = 1e-10)
 - **Memory**: about 90 kB per snapshot for the 57 UTs of the default UMa drop with 2 × 2 ports (16 to 25 taps);
   `links` = `"all"` multiplies it by the number of BS sectors; `"site"` by the sectors per site (3)
 

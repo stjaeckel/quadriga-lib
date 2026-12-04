@@ -144,7 +144,7 @@ Layout struct
 | `image` | uint32, `[n_link, 1]` | Wrap image of the site, the nearest image of the lattice: 0 = the real site, 1-6 and the rings as in [[init_link_states]] |
 | `i_conf` | uint32, `[n_link, 1]` | Index into `conf_names`, 1-based, from scenario, LOS and indoor state |
 | `conf_names` | cell `[n_conf, 1]` of char | Resolved conf names |
-| `los` | uint32, `[n_link, 1]` | 1 = line of sight |
+| `los` | uint32, `[n_link, 1]` | 1 = line of sight; a terminal in a building uses the `*_LOS_O2I` conf, which has no LOS ray |
 | `indoor` | int32, `[n_link, 1]` | Indoor state at the start of the segment, as in the node structs |
 | `floor_id` | uint32, `[n_link, 1]` | Floor number - 1, 0 outdoors, of the drawn state |
 | `d2d_in` | `[n_link, 1]` | Indoor 2D distance in [m] of the drawn state |

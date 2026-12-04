@@ -21,8 +21,8 @@ Network layout from a preset: BS sites and a drop of UTs
 
 ## Usage:
 ```
-layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacing, grid, area, bs, ut, indoor, \
-    options, per_cell, seed )
+layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacing, grid, area, bs, ut, \
+    indoor, options, per_cell, seed )
 ```
 
 ## Inputs:
@@ -179,8 +179,8 @@ Drop UTs into the cells of the Tx nodes of a layout
 
 ## Usage:
 ```
-layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut, indoor, options, per_cell, \
-    seed, ut_pos, strict )
+layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut, indoor, options, \
+    per_cell, seed, ut_pos, strict )
 ```
 
 ## Inputs:

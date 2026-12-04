@@ -23,7 +23,8 @@ Drop UTs into the cells of the Tx nodes of a layout
 
 ## Usage:
 ```
-layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, options, per_cell, seed, ut_pos );
+layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, options, per_cell, ...
+    seed, ut_pos );
 ```
 
 ## Inputs:

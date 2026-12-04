@@ -40,19 +40,19 @@ bs = quadriga_lib.generate_antenna( '3gpp', 10, 3.5e9 );
 ut = quadriga_lib.generate_antenna( 'xpol' );
 [ chan, gain_dB, layout, chan_ind ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 10, 1 );
 lsp = quadriga_lib.link_lsp( layout );
-c = 5;                                                                  % a channel
-lsp_c = squeeze( lsp( chan_ind(4, c), chan_ind(3, c), : ) );            % its 8 values
+for c = 1 : numel( chan ); lsp_c(c, :) = lsp( chan_ind(4, c), chan_ind(3, c), : ); end  % 8 per channel
 los = layout.links.los( chan_ind(4, :) );                               % 1 = LOS, per channel
 ```
 
 ## Notes:
 - **KF**: the power of the LOS ray over that of the other rays; 1e-10 for links whose conf file has no LOS ray
   (`KF_mu` = -100 dB: NLOS and O2I). **SF**: the shadow fading of the link gain at the drop, $10 \log_{10} \mathrm{SF}$ in dB
-- **Drawn and measured**: at one frequency, the rays of `'quadriga'` have this KF and DS (several frequencies share
-  the delays). The TR methods draw the cluster delays and powers at random: the DS of their rays is 0.75 to 1.2 times the
-  drawn value for 80 % of the UMa NLOS links, and their KF is slightly higher where clusters 25 dB below the strongest
-  are dropped; `'38.901_MF'` shapes the clusters with the LSPs at the anchor frequency. The angular spreads of the
-  rays agree only statistically
+- **Drawn and measured**: how the rays reproduce these values
+  - `'quadriga'`: the drawn KF and DS, at one frequency (several frequencies share the delays)
+  - TR methods: random cluster delays and powers; the DS is 0.75 to 1.2 times the drawn value for 80 % of the UMa NLOS
+    links, their KF slightly higher where clusters 25 dB below the strongest are dropped; the `_MF` methods shape the
+    clusters with the LSPs at the anchor frequency
+  - The angular spreads agree only statistically
 
 ## See also:
 - [[generate_rays]] (the rays drawn from these values)

@@ -23,7 +23,8 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
 
 ## Usage:
 ```
-[ i_tx_node, i_site, gain_dB ] = quadriga_lib.attach_terminals( layout, rule, rays, i_freq, i_tx_port, oxygen );
+[ i_tx_node, i_site, gain_dB ] = quadriga_lib.attach_terminals( layout, rule, rays, i_freq, ...
+    i_tx_port, oxygen );
 ```
 
 ## Inputs:

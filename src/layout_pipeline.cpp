@@ -43,7 +43,7 @@ State of the propagation links of one realisation of a layout
 | `arma::u32_vec image` | `[n_link]` | Wrap image of the site, the nearest image of the lattice: 0 = the real site, 1-6 and the rings as in [[init_link_states]] |
 | `arma::u32_vec i_conf` | `[n_link]` | Index into `conf_names`, 0-based, from scenario, LOS and indoor state |
 | `std::vector<std::string> conf_names` | `[n_conf]` | Resolved conf names |
-| `arma::u32_vec los` | `[n_link]` | 1 = line of sight |
+| `arma::u32_vec los` | `[n_link]` | 1 = line of sight; a terminal in a building uses the `*_LOS_O2I` conf, which has no LOS ray |
 | `arma::s32_vec indoor` | `[n_link]` | Indoor state at the start of the segment, as in [[layout_nodes]] |
 | `arma::u32_vec floor_id` | `[n_link]` | Floor number - 1, 0 outdoors, of the drawn state |
 | `arma::vec d2d_in` | `[n_link]` | Indoor 2D distance in [m] of the drawn state |
@@ -774,9 +774,9 @@ void quadriga_lib::init_link_states(
   (`Indoor_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
   with [[conf_file_list]], the folders of `config_dirs` first; a conf name of the family table reads the shipped file,
   which a file in `config_dirs` replaces only under its full name (e.g. `3GPP_38.901_v19_UMa_NLOS.conf`)
-- **Wrap image**: the lattice image $m a_1 + n a_2$ of the site (`layout.wrap`; one vector: $m a_1$) nearest in 2D to
-  the first position of the terminal; all distances of the link use this virtual site position, the `tx_pos` of its
-  rays and channels
+- **Wrap image** (`layout.links.image`): the lattice image $m a_1 + n a_2$ of the site (`layout.wrap`; one
+  vector: $m a_1$) nearest in 2D to the first position of the terminal; all distances of the link use this virtual site
+  position, the `tx_pos` of its rays and channels
   - Ties go to the lower index
   - Indices 0-6: 0, $+a_1$, $-a_1$, $+a_2$, $-a_2$, $+(a_1 - a_2)$, $-(a_1 - a_2)$
   - Then ring by ring: ring $k = \max(|m|, |n|, |m + n|)$ starts at index $1 + 3k(k - 1)$ and lists the points
@@ -2005,11 +2005,12 @@ arma::cube quadriga_lib::link_lsp(
 ## Notes:
 - **KF**: the power of the LOS ray over that of the other rays; 1e-10 for links whose conf file has no LOS ray
   (`KF_mu` = -100 dB: NLOS and O2I). **SF**: the shadow fading of the link gain at the drop, $10 \log_{10} \mathrm{SF}$ in dB
-- **Drawn and measured**: at one frequency, the rays of `"quadriga"` have this KF and DS (several frequencies share
-  the delays). The TR methods draw the cluster delays and powers at random: the DS of their rays is 0.75 to 1.2 times the
-  drawn value for 80 % of the UMa NLOS links, and their KF is slightly higher where clusters 25 dB below the strongest
-  are dropped; `"38.901_MF"` shapes the clusters with the LSPs at the anchor frequency. The angular spreads of the
-  rays agree only statistically
+- **Drawn and measured**: how the rays reproduce these values
+  - `"quadriga"`: the drawn KF and DS, at one frequency (several frequencies share the delays)
+  - TR methods: random cluster delays and powers; the DS is 0.75 to 1.2 times the drawn value for 80 % of the UMa NLOS
+    links, their KF slightly higher where clusters 25 dB below the strongest are dropped; the `_MF` methods shape the
+    clusters with the LSPs at the anchor frequency
+  - The angular spreads agree only statistically
 
 ## See also:
 - [[generate_rays]] (the rays drawn from these values)

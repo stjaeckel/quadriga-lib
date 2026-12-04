@@ -197,7 +197,8 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#conf_file_list) · [Pyt
 
 ### Usage:
 ```matlab
-[ scenarios, file_names, file_dirs ] = quadriga_lib.conf_file_list( dirs, parse_shortnames, include_shipped );
+[ scenarios, file_names, file_dirs ] = quadriga_lib.conf_file_list( dirs, parse_shortnames, ...
+    include_shipped );
 ```
 
 ### Inputs:
@@ -806,7 +807,8 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#path_loss) · [Python](
 
 ### Usage:
 ```matlab
-[ pl_dB, sf_sigma_dB ] = quadriga_lib.path_loss( plpar, scenpar, center_freq, tx_pos, rx_pos, d2d_in, rnd_he );
+[ pl_dB, sf_sigma_dB ] = quadriga_lib.path_loss( plpar, scenpar, center_freq, tx_pos, rx_pos, ...
+    d2d_in, rnd_he );
 ```
 
 ### Inputs:

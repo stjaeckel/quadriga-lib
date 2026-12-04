@@ -198,7 +198,8 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#conf_file_list) · [MAT
 
 ### Usage:
 ```python
-scenarios, file_names, file_dirs = quadriga_lib.gbsm.conf_file_list( dirs, *, parse_shortnames, include_shipped )
+scenarios, file_names, file_dirs = quadriga_lib.gbsm.conf_file_list( dirs, *, parse_shortnames, \
+    include_shipped )
 ```
 
 ### Inputs:

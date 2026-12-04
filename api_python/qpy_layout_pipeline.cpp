@@ -124,8 +124,8 @@ Draw the discrete state of the propagation links of a layout (stage 1 of the cha
 
 ## Usage:
 ```
-layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low, pol_variability, anchor_freq, \
-    bandwidth, n_ray_max, sos_preset, seed, config_dirs, strict )
+layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low, pol_variability, \
+    anchor_freq, bandwidth, n_ray_max, sos_preset, seed, config_dirs, strict )
 ```
 
 ## Inputs:
@@ -161,9 +161,9 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
   (`Indoor_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
   with [[conf_file_list]], the folders of `config_dirs` first; a conf name of the family table reads the shipped file,
   which a file in `config_dirs` replaces only under its full name (e.g. `3GPP_38.901_v19_UMa_NLOS.conf`)
-- **Wrap image**: the lattice image $m a_1 + n a_2$ of the site (`layout["wrap"]`; one vector: $m a_1$) nearest in 2D to
-  the first position of the terminal; all distances of the link use this virtual site position, the `tx_pos` of its
-  rays and channels
+- **Wrap image** (`layout["links"]["image"]`): the lattice image $m a_1 + n a_2$ of the site (`layout["wrap"]`; one
+  vector: $m a_1$) nearest in 2D to the first position of the terminal; all distances of the link use this virtual site
+  position, the `tx_pos` of its rays and channels
   - Ties go to the lower index
   - Indices 0-6: 0, $+a_1$, $-a_1$, $+a_2$, $-a_2$, $+(a_1 - a_2)$, $-(a_1 - a_2)$
   - Then ring by ring: ring $k = \max(|m|, |n|, |m + n|)$ starts at index $1 + 3k(k - 1)$ and lists the points
@@ -342,11 +342,12 @@ los = layout["links"]["los"][chan_ind[3]]                       # LOS state per 
 ## Notes:
 - **KF**: the power of the LOS ray over that of the other rays; 1e-10 for links whose conf file has no LOS ray
   (`KF_mu` = -100 dB: NLOS and O2I). **SF**: the shadow fading of the link gain at the drop, $10 \log_{10} \mathrm{SF}$ in dB
-- **Drawn and measured**: at one frequency, the rays of `"quadriga"` have this KF and DS (several frequencies share
-  the delays). The TR methods draw the cluster delays and powers at random: the DS of their rays is 0.75 to 1.2 times the
-  drawn value for 80 % of the UMa NLOS links, and their KF is slightly higher where clusters 25 dB below the strongest
-  are dropped; `"38.901_MF"` shapes the clusters with the LSPs at the anchor frequency. The angular spreads of the
-  rays agree only statistically
+- **Drawn and measured**: how the rays reproduce these values
+  - `"quadriga"`: the drawn KF and DS, at one frequency (several frequencies share the delays)
+  - TR methods: random cluster delays and powers; the DS is 0.75 to 1.2 times the drawn value for 80 % of the UMa NLOS
+    links, their KF slightly higher where clusters 25 dB below the strongest are dropped; the `_MF` methods shape the
+    clusters with the LSPs at the anchor frequency
+  - The angular spreads agree only statistically
 
 ## See also:
 - [[generate_rays]] (the rays drawn from these values)
@@ -490,8 +491,8 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
 
 ## Usage:
 ```
-i_tx_node, i_site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, rays, i_freq, i_tx_port, oxygen, \
-    strict )
+i_tx_node, i_site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, rule, rays, i_freq, \
+    i_tx_port, oxygen, strict )
 ```
 
 ## Inputs:

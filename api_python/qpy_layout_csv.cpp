@@ -150,7 +150,7 @@ Layout dict
 | `image` | uint32, `(n_link,)` | Wrap image of the site, the nearest image of the lattice: 0 = the real site, 1-6 and the rings as in [[init_link_states]] |
 | `i_conf` | uint32, `(n_link,)` | Index into `conf_names`, 0-based, from scenario, LOS and indoor state |
 | `conf_names` | list of str | Resolved conf names |
-| `los` | uint32, `(n_link,)` | 1 = line of sight |
+| `los` | uint32, `(n_link,)` | 1 = line of sight; a terminal in a building uses the `*_LOS_O2I` conf, which has no LOS ray |
 | `indoor` | int32, `(n_link,)` | Indoor state at the start of the segment, as in the node dicts |
 | `floor_id` | uint32, `(n_link,)` | Floor number - 1, 0 outdoors, of the drawn state |
 | `d2d_in` | `(n_link,)` | Indoor 2D distance in [m] of the drawn state |

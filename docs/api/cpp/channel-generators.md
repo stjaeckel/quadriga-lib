@@ -984,7 +984,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
 - **`ut_array`** — UT antenna array, valid, or one per frequency; `[1 or n_freq]`
 - **`scenario`** — `"UMa"`, `"UMi"`, `"RMa"`, `"SMa"`, `"InH_Open"`, `"InH_Mixed"`, `"InF_SL"`, `"InF_DL"`,
   `"InF_SH"`, `"InF_DH"` or `"InF_HH"`; also with the prefix `"38.901_"`
-- **`center_freq`** *(optional)* — Carrier frequencies in Hz, ascending; one set of channels per frequency;
+- **`center_freq`** *(optional)* — Carrier frequencies in Hz, strictly ascending; one set of channels per frequency;
   `[n_freq]`
 - **`n_ut`** *(optional)* — UTs per cell (per BS sector); 0 = only the UTs of `ut_pos`, which are then required
 - **`seed`** *(optional)* — Seed of the random numbers: the same seed gives the same drop and channels; -1 = a random seed,
@@ -1072,7 +1072,7 @@ auto chan = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 10, 1
 auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}, 0, {}, {}, {}, {},
                                              0.1);
 
-// 4 outdoor UTs on a line from the site at (0, 0), without wrap-around (input 22, wrap = false)
+// 4 outdoor UTs on a line from the site at (0, 0) (input 26, ut_pos), without wrap-around (input 22)
 const arma::mat P = {{50.0, 100.0, 200.0, 400.0}, {0.0, 0.0, 0.0, 0.0}, {1.5, 1.5, 1.5, 1.5}};
 auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {}, {},
                                              {0.0}, {}, "", "auto", "taps", "large_scale", "serving",
@@ -1118,7 +1118,8 @@ auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {},
   members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`
 - **Large-scale parameters per channel**: `link_lsp(*layout_out).tube(chan_ind(3, c), chan_ind(2, c))` holds the 8
-  values of channel `c`; its LOS state is `layout_out->links.los[chan_ind(3, c)]` (1 = LOS)
+  values of channel `c`; its LOS state is `layout_out->links.los[chan_ind(3, c)]` (1 = LOS; a UT in a building uses
+  the `*_LOS_O2I` conf, which has no LOS ray: [link_lsp](network-layouts-and-mobility.md#link_lsp) gives KF = 1e-10)
 - **Memory**: about 90 kB per snapshot for the 57 UTs of the default UMa drop with 2 × 2 ports (16 to 25 taps);
   `links` = `"all"` multiplies it by the number of BS sectors; `"site"` by the sectors per site (3)
 

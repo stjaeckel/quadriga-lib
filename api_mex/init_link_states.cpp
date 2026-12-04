@@ -58,9 +58,9 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
   (`Indoor_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
   with [[conf_file_list]], the folders of `config_dirs` first; a conf name of the family table reads the shipped file,
   which a file in `config_dirs` replaces only under its full name (e.g. `3GPP_38.901_v19_UMa_NLOS.conf`)
-- **Wrap image**: the lattice image $m a_1 + n a_2$ of the site (`layout.wrap`; one vector: $m a_1$) nearest in 2D to
-  the first position of the terminal; all distances of the link use this virtual site position, the `tx_pos` of its
-  rays and channels
+- **Wrap image** (`layout.links.image`): the lattice image $m a_1 + n a_2$ of the site (`layout.wrap`; one
+  vector: $m a_1$) nearest in 2D to the first position of the terminal; all distances of the link use this virtual site
+  position, the `tx_pos` of its rays and channels
   - Ties go to the lower index
   - Indices 0-6: 0, $+a_1$, $-a_1$, $+a_2$, $-a_2$, $+(a_1 - a_2)$, $-(a_1 - a_2)$
   - Then ring by ring: ring $k = \max(|m|, |n|, |m + n|)$ starts at index $1 + 3k(k - 1)$ and lists the points
