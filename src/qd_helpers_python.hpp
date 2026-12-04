@@ -22,6 +22,62 @@
 
 namespace py = pybind11;
 
+// -------------------------------- integer scalar arguments --------------------------------
+
+// Native integer scalars of the wrappers (arma::uword, arma::sword, size_t, int, unsigned): pybind11 reads any object
+// that converts with int() except a Python float, so Decimal("2.9"), np.float32(2.9) and True were read as 2, 2 and 1.
+// These casters take Python integers and objects with __index__ (NumPy integers) in the range of the type; anything
+// else, bool included, fails like a Python float, with pybind11's TypeError. They must be visible before any use of
+// these types in a Python translation unit, so this header comes first after the pybind11 headers.
+namespace pybind11::detail
+{
+    template <typename T>
+    struct qd_python_int_caster
+    {
+        PYBIND11_TYPE_CASTER(T, const_name("int"));
+        bool load(handle src, bool)
+        {
+            if (!src || PyBool_Check(src.ptr()) || PyFloat_Check(src.ptr()) || !PyIndex_Check(src.ptr()))
+                return false;
+            const object i = reinterpret_steal<object>(PyNumber_Index(src.ptr())); // np.bool_ raises
+            bool ok = (bool)i;
+            if constexpr (std::is_signed_v<T>)
+            {
+                const long long v = ok ? PyLong_AsLongLong(i.ptr()) : 0;
+                ok = ok && !(v == -1 && PyErr_Occurred()) && v >= (long long)std::numeric_limits<T>::lowest() &&
+                     v <= (long long)std::numeric_limits<T>::max();
+                value = (T)v;
+            }
+            else
+            {
+                const unsigned long long v = ok ? PyLong_AsUnsignedLongLong(i.ptr()) : 0; // negative values raise
+                ok = ok && !(v == (unsigned long long)-1 && PyErr_Occurred()) && v <= (unsigned long long)std::numeric_limits<T>::max();
+                value = (T)v;
+            }
+            if (!ok)
+                PyErr_Clear();
+            return ok;
+        }
+        static handle cast(T v, return_value_policy, handle)
+        {
+            if constexpr (std::is_signed_v<T>)
+                return PyLong_FromLongLong((long long)v);
+            else
+                return PyLong_FromUnsignedLongLong((unsigned long long)v);
+        }
+    };
+    template <>
+    class type_caster<unsigned long long> : public qd_python_int_caster<unsigned long long> {};
+    template <>
+    class type_caster<long long> : public qd_python_int_caster<long long> {};
+    template <>
+    class type_caster<unsigned long> : public qd_python_int_caster<unsigned long> {};
+    template <>
+    class type_caster<unsigned int> : public qd_python_int_caster<unsigned int> {};
+    template <>
+    class type_caster<int> : public qd_python_int_caster<int> {};
+}
+
 // -------------------------------- qd_python_copy2numpy --------------------------------
 
 // copy2numpy, copy2list and stack2numpy copy Armadillo data into new numpy arrays, cast from dtype to dtype_numpy
@@ -1057,6 +1113,9 @@ static inline std::any qd_python_anycast(py::handle obj, std::string var_name = 
 
     if (py::isinstance<py::float_>(obj))
         return py::cast<double>(obj);
+
+    if (PyBool_Check(obj.ptr()))
+        return (long long)(obj.ptr() == Py_True);
 
     if (py::isinstance<py::int_>(obj))
         return py::cast<long long>(obj);

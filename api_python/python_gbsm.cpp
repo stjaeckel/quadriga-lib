@@ -4,6 +4,7 @@
 
 #include <pybind11/pybind11.h>
 #include <pybind11/numpy.h>
+#include "qd_helpers_python.hpp" // integer casters before any use
 
 namespace py = pybind11;
 

@@ -122,5 +122,15 @@ class test_case(unittest.TestCase):
             for good in ([np.array([1, 1])], [[1.0, 1]], np.array([[1], [1]], dtype=np.uint32)):
                 quadriga_lib.channel.export_channel_obj(fn, dict(chan, n_interact=good))
 
+    def test_integer_scalars(self):
+        # Native integer scalars take Python and NumPy integers; bool and float-like values raise TypeError
+        for good in (2, np.int64(2), np.uint8(2), np.array(2)):
+            self.assertEqual(quadriga_lib.RTtools.subdivide_triangles(good, self.tri)[0].shape[0], 4)
+        for bad in (2.9, 2.0, Decimal("2.9"), Decimal(2), Fraction(5, 2), np.float32(2.9), np.float64(2.0), True, np.True_,
+                    -1, 2**64, "2"):
+            with self.subTest(n_div=bad):
+                with self.assertRaises(TypeError):
+                    quadriga_lib.RTtools.subdivide_triangles(bad, self.tri)
+
 if __name__ == "__main__":
     unittest.main()
