@@ -4,6 +4,7 @@
 
 #include "quadriga_layout.hpp"
 #include "qd_helpers_channel.hpp"
+#include "qd_helpers_layout.hpp"
 
 #include <cmath>
 #include <stdexcept>
@@ -50,9 +51,11 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     bool link_gain = true,
     bool uplink = false,
     bool oxygen = false,
+    bool wrap = true,
     double o2i_low = NAN,
     double bandwidth = 0.0,
     arma::uword n_ray_max = 100,
+    const double_mat &ut_pos = {},
     const std::vector<std::string> &config_dirs = {},
     arma::mat *gain_dB = nullptr,
     layout *layout_out = nullptr,
@@ -67,7 +70,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
   `"InF_SH"`, `"InF_DH"` or `"InF_HH"`; also with the prefix `"38.901_"`
 - **`center_freq`** *(optional)* — Carrier frequencies in Hz, ascending; one set of channels per frequency;
   `[n_freq]`
-- **`n_ut`** *(optional)* — UTs per cell (per BS sector), >= 1
+- **`n_ut`** *(optional)* — UTs per cell (per BS sector); 0 = only the UTs of `ut_pos`, which are then required
 - **`seed`** *(optional)* — Seed of the random numbers: the same seed gives the same drop and channels; -1 = a random seed,
   which `layout_out.seed` returns
 
@@ -106,11 +109,17 @@ Simulation settings:
 - **`oxygen`** *(optional)* — true: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving
   sector (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays with
   `link_gain` = false
+- **`wrap`** *(optional)* — false: no wrap-around (`layout_out` without wrap vectors), each link uses the real site,
+  e.g. for the power along a line from one site; the random UTs are still dropped in the cells of the site cluster; no effect for
+  InH and InF
 - **`o2i_low`** *(optional)* — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   NAN = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF
 - **`bandwidth`**, **`n_ray_max`** *(optional)* — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB`
   methods only (an error otherwise), from which the number of rays follows (see [[init_link_states]]); 0 = only the
   array size counts; wide bands need `output` = `"rays"`: a tap sums rays of different delays
+- **`ut_pos`** *(optional)* — UTs at given positions in m, in the layout coordinates (BS1 or the hall centre at the
+  origin), e.g. a line of positions from a site; the `n_ut` random UTs per cell follow (`n_ut` = 0: only these);
+  NaN z = the `ut` height if given, else that of the scenario (in a building: the drawn floor); `[3, n_pos]`
 - **`config_dirs`** *(optional)* — Folders with own scenario files (`.conf`), searched before the shipped ones
 
 ## Outputs:
@@ -124,9 +133,9 @@ Simulation settings:
   - `"serving"`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan[i_ut + i_freq * n_ut_total]`, 0-based
   - `"site"`, `"all"`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
     then those of the next UT, then the next frequency; `index` names the BS sector, UT and frequency of each channel
-  - UTs in drop order: the first `n_ut` were dropped in cell 0 (site BS1, sector 0), the next `n_ut` in cell 1, …;
-    the serving sector is the one with the highest gain, often not the cell of the drop. The name says it too, e.g.
-    `"BS5:0_UT11"` = site BS5, sector 0, UT 11
+  - UTs in order: those of `ut_pos` in column order, then the drop: the first `n_ut` were dropped in cell 0 (site BS1,
+    sector 0), the next `n_ut` in cell 1, …; the serving sector is the one with the highest gain, often not the cell of
+    the drop. The name says it too, e.g. `"BS5:0_UT11"` = site BS5, sector 0, UT 11
   - Coefficients and delays per snapshot `[n_ut_port, n_bs_port, n_tap]` (downlink; `uplink` swaps the first two)
 
 ## Example:
@@ -135,6 +144,12 @@ const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, 
 const auto ut = quadriga_lib::generate_antenna<double>("xpol");
 auto chan = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 10, 1);   // 19 sites, 10 UTs per cell
 auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}, 0, {}, {}, {}, {}, 0.1);   // one site, 100 ms
+
+// 4 outdoor UTs on a line from the site at (0, 0), without wrap-around (input 22, wrap = false)
+const arma::mat P = {{50.0, 100.0, 200.0, 400.0}, {0.0, 0.0, 0.0, 0.0}, {1.5, 1.5, 1.5, 1.5}};
+auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {}, {},
+                                             {0.0}, {}, "", "auto", "taps", "large_scale", "serving",
+                                             true, false, false, false, NAN, 0.0, 100, P);
 ```
 
 ## Notes:
@@ -151,14 +166,20 @@ auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}
   | InF_SL, InF_DH | Hall 120 × 60 × 10 m, 18 BSs 20 m apart | 1.5 m (SL), 8 m (DH) | all | 3 km/h |
   | InF_DL, InF_SH, InF_HH | Hall 300 × 150 × 10 m, 18 BSs 50 m apart | 1.5 m (DL), 8 m (SH, HH) | all | 3 km/h |
 
-  `n_ut` UTs are dropped in each cell (`n_ut_total` = `n_ut` × the number of BS sectors); with the wrap-around, the
-  outer cells see the interference of a large network, also with one site
+  `n_ut` UTs are dropped in each cell (`n_ut_total` = `n_ut` × the number of BS sectors, plus the UTs of `ut_pos`);
+  with the wrap-around, the outer cells see the interference of a large network, also with one site
 - **Serving sector**: the BS sector with the highest coupling gain (`"large_scale"`, TR 38.901 Table 7.8-1) or RSRP
   (`"rsrp"`, Table 7.8-2) at the first frequency, with its arrays and the first BS port with non-zero weights (no beam selection),
   see [[attach_terminals]]. `links` = `"all"` generates the rays of all links once; the others generate only those to
   the serving sites, and with `"rsrp"` the attachment first generates the rays of all links in batches and discards
   them: about 1/n_site more ray generation than `"all"` (5 % with 19 sites), while only the rays to the serving
   sites are held
+- **UTs at given positions** get the drop rules of the site with the nearest wrap image:
+  - indoor or car state from the O2I fields at their position with the `indoor` share, floor, heading, speed and
+    direction; a finite z is used as given (in a building: its floor)
+  - no minimum distance (`ut` entry 1 applies to the random UTs only) and no drop area
+  - they move with `time_grid` like dropped UTs; `ut` = `{NAN, NAN, 0}` keeps them still
+  - the random UTs follow with names after them, so placing UTs changes their heading, direction and floor
 - **Time evolution**: the UTs move from their drop position along their direction at their speed; delays and angles of
   the clusters stay, the phases follow the motion (mobility `"phase"` of [[get_channels_from_rays]]; `"quadriga"`:
   `"drift"`, with fixed scatterers)
@@ -185,8 +206,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     const std::vector<arrayant<double>> &bs_array, const std::vector<arrayant<double>> &ut_array, const std::string &scenario, const double_list &center_freq_in,
     arma::uword n_ut, arma::sword seed, const double_list &spacing_in, const double_list &grid_in, const double_list &area_in, const double_list &bs_in,
     const double_list &ut_in, const double_list &indoor_in, const double_list &time_grid_in, const std::string &method, const std::string &los,
-    const std::string &output, const std::string &attach, const std::string &links, bool link_gain, bool uplink, bool oxygen, double o2i_low,
-    double bandwidth, arma::uword n_ray_max, const std::vector<std::string> &config_dirs, arma::mat *gain_dB, layout *layout_out, arma::umat *index)
+    const std::string &output, const std::string &attach, const std::string &links, bool link_gain, bool uplink, bool oxygen, bool wrap, double o2i_low,
+    double bandwidth, arma::uword n_ray_max, const double_mat &ut_pos_in, const std::vector<std::string> &config_dirs, arma::mat *gain_dB, layout *layout_out, arma::umat *index)
 {
     const arma::vec &center_freq = center_freq_in.vec();
     const arma::vec &spacing = spacing_in.vec();
@@ -207,8 +228,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         if (a->size() != 1 && a->size() != center_freq.n_elem)
             throw std::invalid_argument("Input '" + std::string(name) + "' must hold one array or one per frequency (" + std::to_string(center_freq.n_elem) +
                                         "), but holds " + std::to_string(a->size()) + ".");
-    if (n_ut == 0)
-        throw std::invalid_argument("Input 'n_ut' must be at least 1.");
+    if (n_ut == 0 && ut_pos_in.view<double>(true).is_empty())
+        throw std::invalid_argument("Input 'n_ut' must be at least 1 when 'ut_pos' is empty.");
     const arma::vec times = qd_time_grid(time_grid);
     if (los != "auto" && los != "los" && los != "nlos")
         throw std::invalid_argument("Input 'los' must be 'auto', 'los' or 'nlos'.");
@@ -235,7 +256,9 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     if (family == "InF_HH" && los == "nlos")
         throw std::invalid_argument("Input 'los' cannot be 'nlos' for 'InF_HH', which is always LOS.");
 
-    layout L = generate_layout(preset, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, {}, true, seed);
+    layout L = qd_layout::generate_layout(preset, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, {}, true, seed, ut_pos_in);
+    if (!wrap) // The drop is in the wrapped cluster, the links use the real sites
+        L.wrap.reset();
     for (const auto &[a, rx] : {std::make_pair(&bs_array, false), std::make_pair(&ut_array, true)})
         if (a->size() == 1) // One array for all bands
             set_antenna(L, (*a)[0], rx);

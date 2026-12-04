@@ -202,6 +202,7 @@ namespace
         std::vector<std::vector<double>> head;      // Their headings in [rad]
         std::vector<double> ix, iy;                 // Image offsets, image 0 first
         std::vector<double> px, py, pd;             // Sites without cells (micro sites): position and minimum distance of the UTs
+        arma::mat wrap;                             // Wrap vectors, [2, 0 to 2]
         bool bounded = false;
         double b[4] = {0.0, 0.0, 0.0, 0.0};   // Bounds of the drop
         double box[4] = {0.0, 0.0, 0.0, 0.0}; // Sampling box
@@ -238,6 +239,22 @@ namespace
                     best_a = a, best_k = k;
             }
             return (long long)node[bs][best_k];
+        }
+
+        // Site of a placed UT: the site with the nearest wrap image (any lattice image), ties to the lower site index
+        size_t nearest_site(double x, double y) const
+        {
+            double best = qd_inf;
+            size_t bs = 0;
+            for (size_t s = 0; s < n_site; ++s)
+            {
+                const double dx = x - sx[s], dy = y - sy[s];
+                const std::array<double, 2> w = qd_wrap_offset(wrap, qd_wrap_nearest(wrap, dx, dy));
+                const double d = std::hypot(dx - w[0], dy - w[1]);
+                if (d < best)
+                    best = d, bs = s;
+            }
+            return bs;
         }
 
         // Smallest distance of a point to the nearest image of a site without cell, minus its minimum distance; +inf if none
@@ -291,6 +308,7 @@ namespace
     {
         qd_cells C;
         C.n_site = n_site;
+        C.wrap = wrap;
         C.sx.assign(n_site, 0.0), C.sy.assign(n_site, 0.0);
         C.node.resize(n_site), C.head.resize(n_site);
         for (arma::uword i = 0; i < tx.n_node(); ++i)
@@ -335,13 +353,53 @@ namespace
         return C;
     }
 
+    // The O2I fields of the points j in 'need' (grouped by family, one batch each) at (x[j], y[j]): the building/car
+    // field io, the d2D-in uniforms u1, u2 and, for families with building classes, cl. Functions of the position only
+    void qd_o2i_fields(arma::sword seed, const std::map<const qd_layout::family *, std::vector<size_t>> &need, const std::vector<double> &x,
+                       const std::vector<double> &y, std::vector<double> &io, std::vector<double> &cl, std::vector<double> &u1, std::vector<double> &u2)
+    {
+        for (const auto &kv : need)
+        {
+            arma::mat xy(kv.second.size(), 2);
+            for (size_t i = 0; i < kv.second.size(); ++i)
+                xy(i, 0) = x[kv.second[i]], xy(i, 1) = y[kv.second[i]];
+            const std::string &fn = kv.first->name;
+            const arma::vec f_io = qd_layout::o2i_field(seed, fn, qd_layout::s_io, xy), f_u1 = qd_layout::o2i_field(seed, fn, qd_layout::s_d2din1, xy),
+                            f_u2 = qd_layout::o2i_field(seed, fn, qd_layout::s_d2din2, xy);
+            const arma::vec f_cl = kv.first->p_residential > 0.0 ? qd_layout::o2i_field(seed, fn, qd_layout::s_o2i_class, xy) : arma::vec();
+            for (size_t i = 0; i < kv.second.size(); ++i)
+            {
+                const size_t j = kv.second[i];
+                io[j] = f_io[i], u1[j] = f_u1[i], u2[j] = f_u2[i];
+                if (!f_cl.is_empty())
+                    cl[j] = f_cl[i];
+            }
+        }
+    }
+
+    // Checked UT positions [3, n_pos]: x, y finite, z finite or NaN; [1, 3] is one UT; empty = none
+    arma::mat qd_ut_pos(const quadriga_lib::double_mat &in)
+    {
+        arma::mat P = in.view<double>(true);
+        if (P.is_empty())
+            return arma::mat();
+        if (P.n_rows != 3)
+            throw std::invalid_argument("Input 'ut_pos' must have 3 rows (x, y, z), but has " + std::to_string(P.n_rows) + ".");
+        for (arma::uword i = 0; i < P.n_cols; ++i)
+            if (!std::isfinite(P(0, i)) || !std::isfinite(P(1, i)) || std::isinf(P(2, i)))
+                throw std::invalid_argument("Input 'ut_pos' must have finite x and y, and a finite or NaN z.");
+        return P;
+    }
+
     // The UT drop into the cells of a Tx side; returns the new Rx side. 'site' is the site of each Tx node, 'rules' per site.
     // The result is a function of the seed: the candidates come from one stream, the per-UT values from streams keyed by name
     // With 'per_cell', cell i receives n_ut * weight[i] UTs (weight empty = 1). Sites without cells in C keep their minimum
-    // distance (to d2D-out for building UTs with the d2D-out rule of the cell)
+    // distance (to d2D-out for building UTs with the d2D-out rule of the cell). The UTs at the positions 'ut_pos' (checked,
+    // [3, n_pos], NaN z = the rule) come first, with the rules of the site with the nearest image and without the distance
+    // and area tests
     quadriga_lib::layout_nodes qd_drop(const quadriga_lib::layout_nodes &tx, const std::vector<size_t> &site, const qd_cells &C,
                                        const std::vector<qd_rules> &rules, const qd_ut_values &o, arma::uword n_ut, bool per_cell, arma::sword seed,
-                                       const std::vector<arma::uword> &weight = {})
+                                       const arma::mat &ut_pos, const std::vector<arma::uword> &weight = {})
     {
         const arma::uword n_cell = tx.n_node();
         std::vector<arma::uword> quota(n_cell, n_ut), count(n_cell, 0);
@@ -349,15 +407,35 @@ namespace
         for (arma::uword i = 0; i < n_cell && per_cell; ++i)
             quota[i] = weight.empty() ? n_ut : n_ut * weight[i], n_target += quota[i];
 
-        // An accepted UT: position, cell and the O2I fields at its position (evaluated once, kept for the states)
+        // An accepted UT: position, cell and the O2I fields at its position (evaluated once, kept for the states); a given
+        // height z (NaN = the rule)
         struct qd_ut
         {
             double x, y;
             arma::uword cell;
-            double io, cl, u1, u2;
+            double io, cl, u1, u2, z;
         };
         std::vector<qd_ut> A;
         A.reserve(n_target);
+
+        // The placed UTs: the first Tx node of the site stands for the cell, since the rules depend on the site only
+        const size_t n_pos = (size_t)ut_pos.n_cols;
+        std::vector<qd_ut> placed;
+        {
+            std::vector<double> x(n_pos), y(n_pos), io(n_pos, 1.0), cl(n_pos, 1.0), u1(n_pos, 0.0), u2(n_pos, 0.0);
+            std::vector<arma::uword> c(n_pos);
+            std::map<const qd_layout::family *, std::vector<size_t>> need;
+            for (size_t j = 0; j < n_pos; ++j)
+            {
+                x[j] = ut_pos(0, j), y[j] = ut_pos(1, j);
+                c[j] = C.node[C.nearest_site(x[j], y[j])][0];
+                if (rules[site[c[j]]].fam != nullptr)
+                    need[rules[site[c[j]]].fam].push_back(j);
+            }
+            qd_o2i_fields(seed, need, x, y, io, cl, u1, u2);
+            for (size_t j = 0; j < n_pos; ++j)
+                placed.push_back({x[j], y[j], c[j], io[j], cl[j], u1[j], u2[j], ut_pos(2, j)});
+        }
 
         // Candidates from one stream. A candidate passes the geometric test if its cell is not full and d2D >= d_min; its O2I
         // fields are then evaluated (per batch and family), and a building UT of a family with the d2D-out rule is also
@@ -399,24 +477,7 @@ namespace
                     need[rules[site[(size_t)cc[j]]].fam].push_back(j);
             }
             n_cand += B;
-
-            for (const auto &kv : need)
-            {
-                arma::mat xy(kv.second.size(), 2);
-                for (size_t i = 0; i < kv.second.size(); ++i)
-                    xy(i, 0) = cx[kv.second[i]], xy(i, 1) = cy[kv.second[i]];
-                const std::string &fn = kv.first->name;
-                const arma::vec f_io = qd_layout::o2i_field(seed, fn, qd_layout::s_io, xy), f_u1 = qd_layout::o2i_field(seed, fn, qd_layout::s_d2din1, xy),
-                                f_u2 = qd_layout::o2i_field(seed, fn, qd_layout::s_d2din2, xy);
-                const arma::vec f_cl = kv.first->p_residential > 0.0 ? qd_layout::o2i_field(seed, fn, qd_layout::s_o2i_class, xy) : arma::vec();
-                for (size_t i = 0; i < kv.second.size(); ++i)
-                {
-                    const size_t j = kv.second[i];
-                    io[j] = f_io[i], u1[j] = f_u1[i], u2[j] = f_u2[i];
-                    if (!f_cl.is_empty())
-                        cl[j] = f_cl[i];
-                }
-            }
+            qd_o2i_fields(seed, need, cx, cy, io, cl, u1, u2);
 
             for (size_t j = 0; j < B && (arma::uword)A.size() < n_target; ++j)
             {
@@ -434,13 +495,14 @@ namespace
                     if (cd[j] - din < r.v.d_min || ps[j] - din < 0.0)
                         continue;
                 }
-                A.push_back({cx[j], cy[j], c, io[j], cl[j], u1[j], u2[j]});
+                A.push_back({cx[j], cy[j], c, io[j], cl[j], u1[j], u2[j], qd_nan});
                 ++count[c];
             }
         }
         if (per_cell) // Order: by cell, else as drawn
             std::stable_sort(A.begin(), A.end(), [](const qd_ut &a, const qd_ut &b)
                              { return a.cell < b.cell; });
+        A.insert(A.begin(), placed.begin(), placed.end());
 
         const arma::uword n = (arma::uword)A.size();
         quadriga_lib::layout_nodes R;
@@ -469,7 +531,8 @@ namespace
             const qd_rules &r = rules[site[u.cell]];
             const std::string name = "UT" + std::to_string(k + 1);
             R.name[k] = name;
-            double z = std::isnan(o.h_ut) ? r.v.h_ut : o.h_ut;
+            const double h = std::isnan(u.z) ? o.h_ut : u.z; // Given height, NaN = the rule
+            double z = std::isnan(h) ? r.v.h_ut : h;
             int state = -1;
             if (r.fam != nullptr)
             {
@@ -480,8 +543,8 @@ namespace
                 const bool car = !building && (r.p_car >= 1.0 || u.io < r.share + (1.0 - r.share) * r.p_car);
                 state = building ? (residential ? 3 : 1) : (car ? 2 : 0);
                 int fl = 1;
-                if (building && floors && !std::isnan(o.h_ut)) // The floor of the given height
-                    fl = std::max((int)std::floor((o.h_ut - 1.5) / r.floor_height + 0.5) + 1, 1);
+                if (building && floors && !std::isnan(h)) // The floor of the given height
+                    fl = std::max((int)std::floor((h - 1.5) / r.floor_height + 0.5) + 1, 1);
                 else if (building && floors) // TR 36.873 Table 6-1: hUT = 3 (n_fl - 1) + 1.5
                 {
                     const int n_lo = r.v.n_fl_max > 0 ? r.v.n_fl_min : (residential ? r.v.n_fl_res : r.v.n_fl_com);
@@ -513,7 +576,7 @@ namespace
     // and with 'per_cell' each counts as one more TRxP of the cell that holds its first position
     quadriga_lib::layout_nodes qd_drop_sites(const quadriga_lib::layout_nodes &tx, const std::vector<qd_rules> &rules, const std::vector<double> &pd,
                                              const arma::mat &wrap, const arma::vec &bounds, const qd_ut_values &o, arma::uword n_ut, bool per_cell,
-                                             arma::sword seed)
+                                             arma::sword seed, const arma::mat &ut_pos)
     {
         std::vector<arma::uword> keep;
         for (arma::uword i = 0; i < tx.n_node(); ++i)
@@ -555,7 +618,7 @@ namespace
                         ++weight[(size_t)c];
                 }
         }
-        return qd_drop(T, site, C, R, o, n_ut, per_cell, seed, weight);
+        return qd_drop(T, site, C, R, o, n_ut, per_cell, seed, ut_pos, weight);
     }
 
     // ---- Presets ----
@@ -1286,6 +1349,18 @@ quadriga_lib::layout quadriga_lib::generate_layout(const std::string &type, arma
                                                    const double_list &indoor_in, const std::unordered_map<std::string, std::vector<double>> &options,
                                                    bool per_cell, arma::sword seed)
 {
+    return qd_layout::generate_layout(type, n_ut, center_freq_in, spacing_in, grid_in, area_in, bs_in, ut_in, indoor_in, options, per_cell, seed, {});
+}
+
+quadriga_lib::layout qd_layout::generate_layout(const std::string &type, arma::uword n_ut, const quadriga_lib::double_list &center_freq_in,
+                                                const quadriga_lib::double_list &spacing_in, const quadriga_lib::double_list &grid_in,
+                                                const quadriga_lib::double_list &area_in, const quadriga_lib::double_list &bs_in,
+                                                const quadriga_lib::double_list &ut_in, const quadriga_lib::double_list &indoor_in,
+                                                const std::unordered_map<std::string, std::vector<double>> &options, bool per_cell, arma::sword seed,
+                                                const quadriga_lib::double_mat &ut_pos_in)
+{
+    using quadriga_lib::layout;
+    const arma::mat ut_pos = qd_ut_pos(ut_pos_in);
     const arma::vec &center_freq = center_freq_in.vec();
     const arma::vec &spacing = spacing_in.vec();
     const arma::vec &grid = grid_in.vec();
@@ -1331,9 +1406,9 @@ quadriga_lib::layout quadriga_lib::generate_layout(const std::string &type, arma
     // The micro sites ('cell' = 0) keep their minimum distance, ut entry 1 if given
     std::vector<qd_rules> rules(L.tx.n_node(), qd_rules_of(p.drop, p.family));
     const qd_ut_values o = qd_apply_args(rules, ut, indoor, rest, by);
-    if (n_ut > 0)
+    if (n_ut > 0 || !ut_pos.is_empty())
         L.rx = qd_drop_sites(L.tx, rules, std::vector<double>(L.tx.n_node(), std::isnan(o.d_min) ? out.pd : o.d_min), L.wrap, out.bounds, o,
-                             n_ut, per_cell, L.seed);
+                             n_ut, per_cell, L.seed, ut_pos);
     return L;
 }
 
@@ -1344,6 +1419,7 @@ Drop UTs into the cells of the Tx nodes of a layout
 - Replaces the Rx nodes by new UTs `UT1`, `UT2`, ..., dropped uniformly into the cells of the sites with the rules of
   the scenario of each site (minimum distance, height, speed, indoor state), as [[generate_layout]] drops them
 - Use it to drop UTs for any set of Tx nodes, e.g. sites read from a CSV file or edited after [[generate_layout]]
+- `ut_pos` places UTs at given positions with the same rules, before the dropped ones
 - The Tx nodes, the antenna lists and `layout.seed` stay; `pairing` and `links` are emptied. The new UTs get the antenna
   that all old Rx nodes shared (`i_antenna`, with its bands), else the generic antenna
 
@@ -1357,17 +1433,21 @@ void quadriga_lib::drop_terminals(
     const double_list &indoor = {},
     const std::unordered_map<std::string, std::vector<double>> &options = {},
     bool per_cell = true,
-    arma::sword seed = -1);
+    arma::sword seed = -1,
+    const double_mat &ut_pos = {});
 ```
 
 ## Inputs:
 - **`layout`** — Valid layout, updated in place; the sectors of one site need different headings
-- **`n_ut`** — UTs per cell (`per_cell`) or in total, at most 1e7 in total; 0 = no UTs
+- **`n_ut`** — UTs per cell (`per_cell`) or in total, at most 1e7 in total; 0 = no random UTs
 - **`bounds`** *(optional)* — `[x_min, x_max, y_min, y_max]` in [m], finite, `x_min < x_max`, `y_min < y_max`; required
-  unless `layout.wrap` has two vectors
+  unless `layout.wrap` has two vectors or `n_ut` is 0
 - **`ut`**, **`indoor`**, **`options`**, **`per_cell`** *(optional)* — As in [[generate_layout]]; an entry or option
   that no family of the sites uses throws
 - **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else the system random device
+- **`ut_pos`** *(optional)* — UTs at given positions in [m], e.g. a line of positions, placed before the `n_ut` random
+  UTs (`n_ut` = 0: only these; `UT1`, … in column order); NaN z = the `ut` height if given, else that of the site's
+  scenario (in buildings: the drawn floor); `[3, n_pos]`
 
 ## Notes:
 - **Cells**: the Voronoi regions of the sites (the Tx nodes of one name, at the position of their first row), with the
@@ -1382,9 +1462,13 @@ void quadriga_lib::drop_terminals(
   of their Tx nodes adds `n_ut` UTs to the cell that holds its position, and the UTs keep the minimum distance of the
   site's own family (`ut` entry 1 if given) from them. A site closer than twice the minimum distance to another one can
   leave a cell too little room; such a cell throws
-- **Order and reproducibility**: with `per_cell` the UTs are ordered by cell. The drop is a function of the seed and
-  does not depend on the thread count; each UT draws its heading, direction and floor from its own random stream, keyed
-  by its name
+- **UTs at given positions**: each takes the rules of the site with the nearest wrap image of its position: O2I state
+  from the fields at its position with the `indoor` share, floor, `d2d_in`, heading, speed and direction as a dropped
+  UT; no minimum distance, no drop area. A finite z is used as given; a building UT takes its floor from it
+- **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `per_cell` ordered by cell.
+  The drop is a function of the seed and does not depend on the thread count; each UT draws its heading, direction and
+  floor from its own random stream, keyed by its name: a placed UT depends only on its position and column, and placing
+  UTs renames the random ones after them
 - A failed call leaves the layout unchanged
 
 ## See also:
@@ -1393,21 +1477,23 @@ void quadriga_lib::drop_terminals(
 MD!*/
 
 void quadriga_lib::drop_terminals(layout &layout, arma::uword n_ut, const double_list &bounds_in, const double_list &ut_in, const double_list &indoor_in,
-                                  const std::unordered_map<std::string, std::vector<double>> &options, bool per_cell, arma::sword seed)
+                                  const std::unordered_map<std::string, std::vector<double>> &options, bool per_cell, arma::sword seed,
+                                  const double_mat &ut_pos_in)
 {
     const arma::vec &bounds = bounds_in.vec();
     const arma::vec &ut = ut_in.vec();
     const arma::vec &indoor = indoor_in.vec();
+    const arma::mat ut_pos = qd_ut_pos(ut_pos_in);
 
     if (layout.tx.n_node() == 0)
         throw std::invalid_argument("Input 'layout' has no Tx nodes.");
-        
+
     const std::string err = layout.is_valid();
     if (!err.empty())
         throw std::invalid_argument("Input 'layout' is not valid: " + err);
     if (!bounds.is_empty() && (bounds.n_elem != 4 || !bounds.is_finite() || !(bounds[0] < bounds[1]) || !(bounds[2] < bounds[3])))
         throw std::invalid_argument("Input 'bounds' must be empty or [x_min, x_max, y_min, y_max] with finite values, x_min < x_max and y_min < y_max.");
-    if (bounds.is_empty() && layout.wrap.n_cols != 2)
+    if (bounds.is_empty() && layout.wrap.n_cols != 2 && n_ut > 0)
         throw std::invalid_argument("Input 'bounds' is required: the layout has no two wrap vectors that bound the drop.");
     if (seed < -1)
         throw std::invalid_argument("Input 'seed' must be >= -1.");
@@ -1425,8 +1511,8 @@ void quadriga_lib::drop_terminals(layout &layout, arma::uword n_ut, const double
 
     const arma::sword s = seed >= 0 ? seed : qd_resolve_seed(layout.seed);
     layout_nodes R;
-    if (n_ut > 0)
-        R = qd_drop_sites(layout.tx, rules, pd, layout.wrap, bounds, o, n_ut, per_cell, s);
+    if (n_ut > 0 || !ut_pos.is_empty())
+        R = qd_drop_sites(layout.tx, rules, pd, layout.wrap, bounds, o, n_ut, per_cell, s, ut_pos);
     const arma::u32_vec &old = layout.rx.i_antenna; // The antenna that all old Rx nodes share, else the generic one
     R.i_antenna.fill(old.n_elem != 0 && arma::all(old == old[0]) ? old[0] : 0u);
     layout.rx = std::move(R);

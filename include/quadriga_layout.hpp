@@ -242,7 +242,8 @@ namespace quadriga_lib
         const double_list &indoor = {},         // As in generate_layout
         const std::unordered_map<std::string, std::vector<double>> &options = {}, // As in generate_layout
         bool per_cell = true,                   // true: n_ut per cell; false: n_ut in total
-        arma::sword seed = -1);                 // Seed, -1 = layout.seed if set, else the system random device
+        arma::sword seed = -1,                  // Seed, -1 = layout.seed if set, else the system random device
+        const double_mat &ut_pos = {});         // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
 
     // ---- Channels from a layout ----
 
@@ -332,7 +333,7 @@ namespace quadriga_lib
         const std::vector<arrayant<double>> &ut_array,       // UT array; one for all bands or one per frequency, [1 or n_freq]
         const std::string &scenario,                         // Family "UMa", "UMi", "RMa", "SMa", "InH_Open", "InH_Mixed", "InF_SL", ...; also as preset name "38.901_UMa"
         const double_list &center_freq = {3.5e9},            // Frequencies in [Hz], [n_freq]
-        arma::uword n_ut = 1,                                // UTs per cell
+        arma::uword n_ut = 1,                                // UTs per cell; 0 = only the UTs of ut_pos
         arma::sword seed = -1,                               // Seed of the drop and the channels; -1 = system random device
         const double_list &spacing = {},                     // [d_x, d_y] in [m]; hexagonal: d_x = ISD (generate_layout)
         const double_list &grid = {},                        // [n_x, n_y, n_sector]; hexagonal: n_x = rings (generate_layout)
@@ -349,9 +350,11 @@ namespace quadriga_lib
         bool link_gain = true,                               // false: no path loss, O2I loss and shadow fading in the coefficients
         bool uplink = false,                                 // Return the uplink, with the UT as Tx
         bool oxygen = false,                                 // Oxygen absorption (TR 38.901 clause 7.6.1) in the attachment and the channels
+        bool wrap = true,                                    // false: no wrap-around images (the cluster alone)
         double o2i_low = NAN,                                // Share of the low-loss building model, 0 to 1; NaN = family value
         double bandwidth = 0.0,                              // Bandwidth in [Hz] for the rays per cluster of the _LB methods (init_link_states); 0 = array size only
         arma::uword n_ray_max = 100,                         // Upper limit of the rays per cluster of the _LB methods
+        const double_mat &ut_pos = {},                       // UT positions in [m], placed before the random UTs, [3, n_pos]; NaN z = scenario height
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder
         arma::mat *gain_dB = nullptr,                        // Optional output: coupling gain or RSRP in [dB], [n_ut_total, n_bs_node]
         layout *layout_out = nullptr,                        // Optional output: the layout with links and pairing

@@ -404,3 +404,99 @@ TEST_CASE("drop_terminals - a site with cell = 0 has no cells")
     CHECK(has(qd_layout_throws([&] { quadriga_lib::drop_terminals(C, 1, BOUNDS); }), "Input 'layout' has no site with 'cell' = 1."));
     CHECK(qd_layout_throws([&] { quadriga_lib::drop_terminals(C, 0, BOUNDS); }).empty());
 }
+
+TEST_CASE("drop_terminals - UTs at given positions")
+{
+    // UMa, one ring (7 sites, 21 cells): 3 placed UTs, then 2 random UTs per cell at the x, y of the drop without them
+    const auto L0 = quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, true, 9);
+    const arma::mat P = {{100.0, -800.0, 5000.0}, {50.0, 300.0, -3000.0}, {1.5, 13.5, 2.0}};
+    auto A = L0, B = L0;
+    quadriga_lib::drop_terminals(A, 2, {}, {}, {}, {}, true, 9, P);
+    quadriga_lib::drop_terminals(B, 2, {}, {}, {}, {}, true, 9);
+    REQUIRE(A.rx.n_node() == 45);
+    CHECK(arma::approx_equal(A.rx.pos.cols(0, 2), P, "absdiff", 0.0));
+    CHECK(arma::approx_equal(A.rx.pos(arma::span(0, 1), arma::span(3, 44)), B.rx.pos.rows(0, 1), "absdiff", 0.0)); // floors are keyed by name
+    for (arma::uword i = 0; i < 45; ++i)
+        CHECK(A.rx.name[i] == "UT" + std::to_string(i + 1));
+    CHECK(A.is_valid() == "");
+    auto A2 = A; // The Rx positions of the layout itself (the input is read before the Rx side is replaced)
+    quadriga_lib::drop_terminals(A2, 0, {}, {}, {}, {}, true, 9, A2.rx.pos);
+    CHECK(arma::approx_equal(A2.rx.pos, A.rx.pos, "absdiff", 0.0));
+    // A given z of a building UT sets its floor: 13.5 m = floor 5 (3 m per floor from 1.5 m)
+    auto F = L0;
+    quadriga_lib::drop_terminals(F, 0, {}, {}, {1.0}, {}, true, 9, P);
+    CHECK(arma::all(F.rx.indoor == 1));
+    CHECK(F.rx.floor[1] == 5);
+    CHECK(F.rx.pos(2, 1) == 13.5);
+    quadriga_lib::drop_terminals(F, 0, {}, {}, {0.0}, {}, true, 9, P);
+    CHECK(arma::all(F.rx.indoor == 0));
+    CHECK(arma::all(F.rx.floor == 1));
+    CHECK(arma::all(F.rx.d2d_in == 0.0));
+
+    // The rules of the site with the nearest wrap image: the centre site BS1 as InH (UT height 1 m); a UT at its image +a1,
+    // 866 m from the nearest real site (UMa, outdoors 1.5 m), and a UT 10 m from BS2 (UMa)
+    auto W = L0;
+    for (arma::uword i = 0; i < W.tx.n_node(); ++i)
+        if (W.tx.name[i] == "BS1")
+            W.tx.scenario[W.tx.offset[i]] = "InH_Open";
+    REQUIRE(W.tx.name[3] == "BS2");
+    const arma::uword b2 = W.tx.offset[3];
+    const arma::mat Pw = {{W.wrap(0, 0), W.tx.pos(0, b2) + 10.0}, {W.wrap(1, 0), W.tx.pos(1, b2)}, {NaN, NaN}};
+    quadriga_lib::drop_terminals(W, 0, {}, {}, {0.0}, {}, true, 9, Pw);
+    REQUIRE(W.rx.n_node() == 2);
+    CHECK(W.rx.pos(2, 0) == 1.0);
+    CHECK(W.rx.pos(2, 1) == 1.5);
+
+    // Same rules as a drop: all dropped UTs placed at their x, y with NaN z and the same seed (so the names match): equal
+    // height, O2I state (building, car, residential), floor, d2d_in, heading, speed and direction; also with a ut height,
+    // which NaN z takes. InH has no O2I state and needs no bounds without random UTs
+    arma::uword n_state[4] = {0, 0, 0, 0};
+    const std::vector<std::pair<std::string, arma::vec>> cases = {
+        {"38.901_UMa", {}}, {"38.901_RMa", {}}, {"38.901_SMa", {}}, {"38.901_UMa", {12.0}}, {"38.901_InH_Open", {}}};
+    for (const auto &[preset, ut] : cases)
+        for (arma::sword seed = 1; seed <= 3; ++seed)
+        {
+            const arma::vec grid = preset == "38.901_InH_Open" ? arma::vec() : arma::vec{1.0};
+            const auto D = quadriga_lib::generate_layout(preset, 1, {}, {}, grid, {}, {}, ut, {}, {}, true, seed);
+            auto E = quadriga_lib::generate_layout(preset, 0, {}, {}, grid, {}, {}, {}, {}, {}, true, seed);
+            arma::mat P = D.rx.pos;
+            P.row(2).fill(NaN);
+            quadriga_lib::drop_terminals(E, 0, {}, ut, {}, {}, true, seed, P);
+            REQUIRE(E.rx.n_node() == D.rx.n_node());
+            CHECK(arma::approx_equal(E.rx.pos, D.rx.pos, "absdiff", 0.0));
+            CHECK(arma::approx_equal(E.rx.orientation, D.rx.orientation, "absdiff", 0.0));
+            CHECK(arma::approx_equal(E.rx.direction, D.rx.direction, "absdiff", 0.0));
+            CHECK(arma::approx_equal(E.rx.speed, D.rx.speed, "absdiff", 0.0));
+            CHECK(qd_layout_same_int(E.rx.indoor, D.rx.indoor));
+            CHECK(qd_layout_same_int(E.rx.floor, D.rx.floor));
+            CHECK(arma::approx_equal(E.rx.d2d_in, D.rx.d2d_in, "absdiff", 0.0));
+            for (arma::uword i = 0; i < D.rx.indoor.n_elem; ++i)
+                ++n_state[D.rx.indoor[i]];
+        }
+    CHECK(n_state[0] > 0); // outdoor
+    CHECK(n_state[1] > 0); // building
+    CHECK(n_state[2] > 0); // car (RMa, SMa)
+    CHECK(n_state[3] > 0); // residential building (SMa)
+
+    // Sites without a family, no wrap and no bounds: 1.5 m, speed 0, no O2I state
+    auto G = hand_built();
+    quadriga_lib::drop_terminals(G, 0, {}, {}, {}, {}, true, 3, arma::mat(arma::vec{20.0, -500.0, NaN}));
+    REQUIRE(G.rx.n_node() == 1);
+    CHECK(G.rx.pos(2, 0) == 1.5);
+    CHECK(G.rx.speed[0] == 0.0);
+    CHECK(G.rx.indoor.is_empty());
+
+    // Errors
+    auto T = [&](arma::uword n_ut, const arma::mat &pos)
+    {
+        auto L = hand_built();
+        return qd_layout_throws([&] { quadriga_lib::drop_terminals(L, n_ut, {}, {}, {}, {}, true, 1, pos); });
+    };
+    CHECK(T(0, arma::mat(arma::vec{1.0, 2.0})) == "Input 'ut_pos' must have 3 rows (x, y, z), but has 2.");
+    CHECK(T(0, arma::mat(arma::vec{1.0, NaN, 1.5})) == "Input 'ut_pos' must have finite x and y, and a finite or NaN z.");
+    CHECK(has(T(1, arma::mat(arma::vec{1.0, 2.0, 1.5})), "'bounds'")); // random UTs still need bounds
+    auto C = hand_built();
+    C.tx.cell.zeros(9);
+    CHECK(qd_layout_throws([&] { quadriga_lib::drop_terminals(C, 0, BOUNDS, {}, {}, {}, true, 1, arma::mat(arma::vec{1.0, 2.0, 1.5})); }) ==
+          "Input 'layout' has no site with 'cell' = 1.");
+}

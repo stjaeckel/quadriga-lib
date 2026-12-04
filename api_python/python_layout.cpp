@@ -62,6 +62,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("options") = py::none(),
           py::arg("per_cell") = true,
           py::arg("seed") = -1,
+          py::arg("ut_pos") = py::none(),
           py::arg("strict") = py::none());
 
     m.def("generate_track", &generate_track,

@@ -283,22 +283,26 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#drop_terminals) · [Python
 - Replaces the Rx nodes by new UTs `UT1`, `UT2`, ..., dropped uniformly into the cells of the sites with the rules of
   the scenario of each site (minimum distance, height, speed, indoor state), as [generate_layout](#generate_layout) drops them
 - Use it to drop UTs for any set of Tx nodes, e.g. sites read from a CSV file or edited after [generate_layout](#generate_layout)
+- `ut_pos` places UTs at given positions with the same rules, before the dropped ones
 - The Tx nodes, the antenna lists and `layout.seed` stay; `pairing` and `links` are emptied. The new UTs get the antenna
   that all old Rx nodes shared (`i_antenna`, with its bands), else the generic antenna
 
 ### Usage:
 ```matlab
-layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, options, per_cell, seed );
+layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, options, per_cell, seed, ut_pos );
 ```
 
 ### Inputs:
 - **`layout_in`** — Valid layout struct, fields in [layout](#layout); the sectors of one site need different headings
-- **`n_ut`** — UTs per cell (`per_cell`) or in total, at most 1e7 in total; 0 = no UTs
+- **`n_ut`** — UTs per cell (`per_cell`) or in total, at most 1e7 in total; 0 = no random UTs
 - **`bounds`** — `[x_min, x_max, y_min, y_max]` in [m], finite, `x_min < x_max`, `y_min < y_max`; required unless
-  `layout_in.wrap` has two vectors; default: `[]`
+  `layout_in.wrap` has two vectors or `n_ut` is 0; default: `[]`
 - **`ut`**, **`indoor`**, **`options`**, **`per_cell`** — As in [generate_layout](#generate_layout); an entry or option that no family
   of the sites uses raises an error; defaults: `[]`, `[]`, `[]`, `true`
 - **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else the system random device; default: -1
+- **`ut_pos`** — UTs at given positions in [m], e.g. a line of positions, placed before the `n_ut` random UTs
+  (`n_ut` = 0: only these; `UT1`, … in column order); NaN z = the `ut` height if given, else that of the site's
+  scenario (in buildings: the drawn floor); `[3, n_pos]`; default: `[]`
 
 ### Outputs:
 - **`layout_out`** — The layout with the Rx nodes replaced by the dropped UTs
@@ -316,9 +320,13 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, o
   of their Tx nodes adds `n_ut` UTs to the cell that holds its position, and the UTs keep the minimum distance of the
   site's own family (`ut` entry 1 if given) from them. A site closer than twice the minimum distance to another one can
   leave a cell too little room; such a cell raises an error
-- **Order and reproducibility**: with `per_cell` the UTs are ordered by cell. The drop is a function of the seed and
-  does not depend on the thread count; each UT draws its heading, direction and floor from its own random stream, keyed
-  by its name
+- **UTs at given positions**: each takes the rules of the site with the nearest wrap image of its position: O2I state
+  from the fields at its position with the `indoor` share, floor, `d2d_in`, heading, speed and direction as a dropped
+  UT; no minimum distance, no drop area. A finite z is used as given; a building UT takes its floor from it
+- **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `per_cell` ordered by cell.
+  The drop is a function of the seed and does not depend on the thread count; each UT draws its heading, direction and
+  floor from its own random stream, keyed by its name: a placed UT depends only on its position and column, and placing
+  UTs renames the random ones after them
 - The C++ in/out argument `layout` is split into `layout_in` / `layout_out`, so that the input stays unchanged
 
 ### See also:

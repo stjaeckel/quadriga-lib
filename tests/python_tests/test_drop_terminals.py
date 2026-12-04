@@ -77,6 +77,22 @@ class test_case(unittest.TestCase):
         H7 = quadriga_lib.layout.drop_terminals(layout_in=H, n_ut=4, bounds=bounds, per_cell=False, seed=2)  # by keyword
         self.assertTrue(same(H7, H1))
 
+    def test_ut_pos(self):
+        # UTs at given positions first, then the random ones, names continuing; (3, n) and the 3-vector form; no bounds
+        # needed without random UTs; keyword-only
+        L, H = self.L, self.H
+        P = np.array([[100.0, -800.0], [50.0, 300.0], [1.5, np.nan]])
+        A = quadriga_lib.layout.drop_terminals(L, 2, seed=9, ut_pos=P)
+        self.assertEqual(A["rx"]["pos"].shape, (3, 44))
+        npt.assert_array_equal(A["rx"]["pos"][:2, :2], P[:2])
+        self.assertEqual(A["rx"]["name"][:3], ["UT1", "UT2", "UT3"])
+        B = quadriga_lib.layout.drop_terminals(H, 0, seed=2, ut_pos=[10.0, 5.0, np.nan])
+        npt.assert_array_equal(B["rx"]["pos"], [[10.0], [5.0], [1.0]])  # NaN z: the InH height
+        with self.assertRaises(TypeError):
+            quadriga_lib.layout.drop_terminals(H, 0, None, None, None, None, True, 2, [10.0, 5.0, 1.0])
+        with self.assertRaisesRegex(ValueError, "Input 'ut_pos' must have finite x and y"):
+            quadriga_lib.layout.drop_terminals(H, 0, ut_pos=[np.nan, 5.0, 1.0])
+
     def test_cell(self):
         # The micro sites of M.2412 Dense Urban config 3 have no cells of their own (uint32, 0)
         D = quadriga_lib.layout.generate_layout("M.2412_DenseUrban", 0, options={"config": 3}, seed=4)

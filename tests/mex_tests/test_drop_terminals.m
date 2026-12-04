@@ -4,7 +4,7 @@
 
 function test_drop_terminals
 % MEX interface test for quadriga_lib.drop_terminals.
-% Scope: argument and output handling, input and output layout, defaults, error paths.
+% Scope: argument and output handling, input and output layout, defaults, UTs at given positions, error paths.
 % The cells, the drop rules and the random streams are tested in the Catch2 suite (test_generate_layout.cpp).
 
 %% Setup: UMa, one ring (7 sites, 3 sectors), without UTs
@@ -51,6 +51,15 @@ H5 = quadriga_lib.drop_terminals( H, 4, [ -60, 60, -25, 25 ] );                 
 assertEqual( size( H5.rx.pos ), [ 3, 48 ] );
 assertEqual( H5.seed, H.seed );
 
+%% UTs at given positions (input 9), before the random ones; no bounds needed without random UTs
+P = [ 100, -800; 50, 300; 1.5, NaN ];
+L2 = quadriga_lib.drop_terminals( L, 2, [], [], [], [], true, 9, P );
+assertEqual( size( L2.rx.pos ), [ 3, 44 ] );
+assertEqual( L2.rx.pos(1:2, 1:2), P(1:2, :) );
+assertEqual( L2.rx.name(1:3)', { 'UT1', 'UT2', 'UT3' } );
+H7 = quadriga_lib.drop_terminals( H, 0, [], [], [], [], true, 2, [ 10, 5, NaN ] );   % [1, 3]: one UT, NaN z: the InH height
+assertEqual( H7.rx.pos, [ 10; 5; 1 ] );
+
 %% Outputs: none
 quadriga_lib.drop_terminals( H, 4, [ -60, 60, -25, 25 ], [], [], [], false, 2 );
 assertTrue( isequaln( ans, H1 ) );
@@ -61,7 +70,8 @@ assertTrue( isequaln( H6, H1 ) );
 
 %% Errors
 assert_throws( @() quadriga_lib.drop_terminals( H ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.drop_terminals( H, 1, [], [], [], [], true, 1, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.drop_terminals( H, 1, [], [], [], [], true, 1, [], 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.drop_terminals( H, 0, [], [], [], [], true, 1, [ NaN; 1; 1 ] ), 'Input ''ut_pos'' must have finite x and y' );   % C++
 assert_throws( @() out2( H, 1 ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.drop_terminals( 1, 4 ), 'Input ''layout_in'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.drop_terminals( H, 4, [], [], [], [], true, -2 ), 'Input ''seed'' must be -1 or a non-negative integer.' );

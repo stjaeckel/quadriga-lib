@@ -790,6 +790,17 @@ static inline int draw_floor(arma::sword base_seed, const std::string &family, c
 // - layout_pipeline.cpp (qd_floor)
 static inline int floor_from_z(double z) { return std::max((int)std::floor((z - 1.5) / 3.0 + 0.5) + 1, 1); }
 
+// generate_layout with the UTs at the positions 'ut_pos' ([3, n_pos], checked, NaN z = the rule of the site) placed before
+// the drop, with the rules of the preset; quadriga_lib::generate_layout calls it without positions
+// Used by:
+// - generate_layout.cpp (generate_layout)
+// - get_channels_tr38901.cpp (get_channels_tr38901)
+quadriga_lib::layout generate_layout(const std::string &type, arma::uword n_ut, const quadriga_lib::double_list &center_freq,
+                                     const quadriga_lib::double_list &spacing, const quadriga_lib::double_list &grid,
+                                     const quadriga_lib::double_list &area, const quadriga_lib::double_list &bs, const quadriga_lib::double_list &ut,
+                                     const quadriga_lib::double_list &indoor, const std::unordered_map<std::string, std::vector<double>> &options,
+                                     bool per_cell, arma::sword seed, const quadriga_lib::double_mat &ut_pos);
+
 } // namespace qd_layout
 
 #endif

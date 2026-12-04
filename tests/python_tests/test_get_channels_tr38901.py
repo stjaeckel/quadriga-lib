@@ -160,6 +160,29 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Input 'bs_array' must be an arrayant dict or a list of arrayant dicts, one per frequency."):
             quadriga_lib.channel.tr38901("3gpp", self.ut, "UMa", fc, **kw)
 
+    def test_ut_pos_and_wrap(self):
+        # UTs at given positions as (3, n) and as a 3-vector; n_ut=0: only these; wrap=False: the real site at 1000 m, else
+        # the nearest wrap image at 133.97 m
+        P = np.array([[1000.0, 100.0], [0.0, 50.0], [1.5, np.nan]])
+        chan, gain_dB, layout, index = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 3.5e9, n_ut=0, seed=5, grid=[0, np.nan, 1],
+                                                                    ut_pos=P, wrap=False)
+        self.assertEqual(len(chan), 2)
+        self.assertEqual(gain_dB.shape, (2, 1))
+        npt.assert_array_equal(layout["rx"]["pos"][:2], P[:2])
+        self.assertEqual(layout["rx"]["pos"][2, 0], 1.5)
+        self.assertEqual(layout["rx"]["name"], ["UT1", "UT2"])
+        npt.assert_array_equal(index[1], [0, 1])
+        self.assertAlmostEqual(np.hypot(*(chan[0]["rx_pos"][:2, 0] - chan[0]["tx_pos"][:2, 0])), 1000.0, delta=1e-6)
+        c1 = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 3.5e9, n_ut=0, seed=5, grid=[0, np.nan, 1], ut_pos=[1000.0, 0.0, 1.5])[0]
+        self.assertEqual(len(c1), 1)
+        self.assertAlmostEqual(np.hypot(*(c1[0]["rx_pos"][:2, 0] - c1[0]["tx_pos"][:2, 0])), 133.97, delta=0.01)
+        with self.assertRaisesRegex(ValueError, "Input 'n_ut' must be at least 1 when 'ut_pos' is empty."):
+            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, grid=[0])
+        with self.assertRaisesRegex(ValueError, r"Input 'ut_pos' must have 3 rows \(x, y, z\), but has 2."):
+            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, grid=[0], ut_pos=np.zeros((2, 1)))
+        with self.assertRaisesRegex(TypeError, "Input 'wrap' must be a bool"):
+            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", grid=[0], wrap=0)
+
     def test_defaults_and_keywords(self):
         # Positional center_freq; the default is 3.5 GHz; other optional arguments are keyword-only; None = default
         chan = quadriga_lib.channel.tr38901(self.bs, self.ut, "InH_Open", None, seed=1, spacing=None, grid=None, area=None, bs=None, ut=None,
