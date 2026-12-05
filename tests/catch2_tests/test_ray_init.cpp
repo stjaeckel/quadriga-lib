@@ -593,3 +593,26 @@ TEST_CASE("ray_init and ray_progress - Origin position shape")
         CHECK(arma::approx_equal(d, dest, "absdiff", 0.0f));
     }
 }
+
+TEST_CASE("ray_init - More than 127 frequencies")
+{
+    // The path layout holds 1 to 127 frequencies; the other outputs have no such limit
+    arma::fmat orig(1, 3, arma::fill::value(7.0f)), dest = orig, acc;
+    arma::fcube pd;
+    std::vector<quadriga_lib::path> paths;
+    CHECK_THROWS_WITH(quadriga_lib::ray_init(200, 128, {0.0f, 0.0f, 0.0f}, 100.0f, &orig, &dest, nullptr, nullptr, nullptr,
+                                             nullptr, nullptr, &pd, &acc, &paths),
+                      Catch::Matchers::ContainsSubstring("n_freq"));
+    CHECK(paths.empty()); // nothing written
+    CHECK(orig.n_rows == 1);
+    CHECK(dest(0, 2) == 7.0f);
+
+    CHECK(quadriga_lib::ray_init(200, 128, {0.0f, 0.0f, 0.0f}, 100.0f, &orig, &dest, nullptr, nullptr, nullptr, nullptr,
+                                 nullptr, &pd, &acc) == 180);
+    CHECK(pd.n_slices == 128);
+    CHECK(acc.n_cols == 129);
+
+    CHECK(quadriga_lib::ray_init(200, 127, {0.0f, 0.0f, 0.0f}, 100.0f, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                 nullptr, nullptr, nullptr, nullptr, &paths) == 180);
+    CHECK(paths[179].n_freq() == 127);
+}

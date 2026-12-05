@@ -44,7 +44,7 @@ namespace quadriga_lib
     // Initialize rays; float only; returns n_ray; min 190 byte per ray
     arma::uword ray_init(
         arma::uword n_ray_target,                            // Target number of rays
-        arma::uword n_freq,                                  // Number of frequencies
+        arma::uword n_freq,                                  // Number of frequencies, 1 to 127 with 'paths'
         const arma::fmat &orig_pos,                          // Origin position in [m], [3, 1] or [1, 3]
         float max_path_length,                               // Maximum path length
         arma::fmat *orig = nullptr,                          // Ray origins in GCS, [n_ray, 3]
@@ -107,7 +107,7 @@ namespace quadriga_lib
         uint8_t max_subdivisions = 2,                                        // Number of subdivisions, 0-255
         float min_gain_dB = -140.0f,                                         // Minimum gain below which a path is terminated
         float subdivision_tolerance = 3.0f,                                  // Max. beam edge length in [m] before subdivision
-        float thin_slab_threshold = 0.15f,                                   // Resolve threshold on the round-trip in-slab amplitude
+        float thin_slab_threshold = 0.15f,                                   // Resolve threshold on the round-trip in-slab amplitude, 0 to 1
         bool refraction_mode = true,                                         // Switch for straight-path / refraction
         bool scalar_mode = false,                                            // Switch for EM mode or scalar mode
         const arma::u32_vec &n_interact_in = arma::u32_vec(),                // Optional: Externally computed intersection count per ray, skips the internal intersector, [n_ray]

@@ -10,6 +10,8 @@
 
 #include "ray_test_helpers.hpp"
 
+#include <catch2/matchers/catch_matchers_string.hpp>
+
 TEST_CASE("Ray-Mesh Interact - Air to Air (x-z plane)", "[wave]")
 {
     // Blender-style 2x2x2 cube centered at the origin, 12 triangles, outward normals
@@ -2686,4 +2688,55 @@ TEST_CASE("ray_mesh_interact - outputs that alias inputs", "[wave]")
     arma::vec view(dest.memptr(), 1, false, true);
     CHECK_THROWS_AS(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, nullptr, nullptr,
                                                     &origN, nullptr, nullptr, nullptr, &view), std::invalid_argument);
+}
+
+TEST_CASE("ray_mesh_interact - a non-finite center frequency throws", "[wave]")
+{
+    arma::mat cube = quadriga_lib::cube<double>();
+    arma::uvec mtl_ind(cube.n_rows, arma::fill::zeros);
+    std::unordered_map<std::string, std::vector<double>> air;
+    arma::mat orig = {{-1.5, 0.0, 0.0}}, dest = {{0.0, 0.0, 1.5}};
+    arma::u32_vec fbs_ind, sbs_ind;
+    quadriga_lib::ray_triangle_intersect<double>(orig, dest, cube, nullptr, nullptr, nullptr, &fbs_ind, &sbs_ind);
+    arma::mat fbsN;
+    for (double f : {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()})
+        CHECK_THROWS_WITH(quadriga_lib::ray_mesh_interact<double>(0, f, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind,
+                                                                  &sbs_ind, nullptr, nullptr, nullptr, nullptr, &fbsN),
+                          Catch::Matchers::ContainsSubstring("center_freq"));
+}
+
+TEST_CASE("Material helpers - negative distance and non-finite material columns throw", "[wave]")
+{
+    // The ITU-R table shipped with the library, as users read it
+    std::unordered_map<std::string, std::vector<double>> mp;
+    std::vector<std::string> names;
+    quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                        "data/materials_rf.csv", nullptr, &names, &mp);
+    REQUIRE(names.size() >= 11);
+    const double nan = std::numeric_limits<double>::quiet_NaN(), inf = std::numeric_limits<double>::infinity();
+    using Catch::Matchers::ContainsSubstring;
+
+    CHECK(quadriga_lib::medium_gain(mp, 11, 0.0, 1e9) == 1.0);
+    for (double dist : {-1.0, nan, inf})
+        CHECK_THROWS_WITH(quadriga_lib::medium_gain(mp, 11, dist, 1e9), ContainsSubstring("dist"));
+
+    for (double f : {nan, inf})
+        CHECK_THROWS_WITH(quadriga_lib::interface_gain(mp, 11, f), ContainsSubstring("center_freq"));
+
+    // A non-finite value in a column of the material model rejects the table in every helper, for every material
+    for (const char *col : {"a", "b"})
+        for (double bad : {nan, inf})
+        {
+            auto mp2 = mp;
+            mp2[col].back() = bad; // the last material: the whole table is checked
+            const std::string name = std::string("'") + col + "'";
+            CHECK_THROWS_WITH(quadriga_lib::refractive_index(mp2, 11, 1e9), ContainsSubstring(name));
+            CHECK_THROWS_WITH(quadriga_lib::medium_gain(mp2, 1, 0.1, 1e9), ContainsSubstring(name));
+            CHECK_THROWS_WITH(quadriga_lib::interface_gain(mp2, 11, 1e9), ContainsSubstring(name));
+        }
+
+    // Columns the material model does not know are not read
+    auto mp3 = mp;
+    mp3["note"] = std::vector<double>(names.size(), nan);
+    CHECK_NOTHROW(quadriga_lib::refractive_index(mp3, 11, 1e9));
 }

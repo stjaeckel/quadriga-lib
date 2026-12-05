@@ -222,10 +222,9 @@ static inline arma::uword qd_material_count(const std::unordered_map<std::string
     return n_mtl;
 }
 
-// Checks the frequencies 'center_freq' [n_freq] of the ray tracer: 1 to 127 values (the path storage layout), all > 0;
-// returns n_freq
+// Checks the frequencies 'center_freq' [n_freq] of the ray tracer: 1 to 127 values (the path storage layout), all
+// finite and > 0; returns n_freq
 // Used by:
-// - generate_antenna.cpp (qd_generate_panel_array, generate_antenna, generate_irs)
 // - ray_commit.cpp (ray_commit)
 // - ray_progress.cpp (ray_progress)
 static inline arma::uword qd_check_center_freq(const arma::fvec &center_freq)
@@ -235,8 +234,9 @@ static inline arma::uword qd_check_center_freq(const arma::fvec &center_freq)
         throw std::invalid_argument("Input 'center_freq' cannot be empty.");
     if (n_freq > 127)
         throw std::invalid_argument("Input 'center_freq' cannot have more than 127 elements.");
-    if (center_freq.min() <= 0.0f)
-        throw std::invalid_argument("Input 'center_freq' must be > 0.");
+    for (const float f : center_freq)
+        if (!(f > 0.0f) || !std::isfinite(f))
+            throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");
     return n_freq;
 }
 

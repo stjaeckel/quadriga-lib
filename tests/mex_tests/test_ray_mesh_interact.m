@@ -346,13 +346,15 @@ catch ME
     end
 end
 
-try % wrong freq
-    quadriga_lib.ray_mesh_interact( 2, -1, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind );
-    error('moxunit:exceptionNotRaised', 'Expected an error!');
-catch ME
-    expectedErrorMessage = '''center_freq'' must be > 0.';
-    if strcmp(ME.identifier, 'moxunit:exceptionNotRaised') || isempty(strfind(ME.message, expectedErrorMessage))
-        error('moxunit:exceptionNotRaised', ['EXPECTED: "', expectedErrorMessage, '", GOT: "',ME.message,'"']);
+for f = [-1, NaN, Inf] % wrong freq
+    try
+        quadriga_lib.ray_mesh_interact( 2, f, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind );
+        error('moxunit:exceptionNotRaised', 'Expected an error!');
+    catch ME
+        expectedErrorMessage = '''center_freq'' must be finite and > 0.';
+        if strcmp(ME.identifier, 'moxunit:exceptionNotRaised') || isempty(strfind(ME.message, expectedErrorMessage))
+            error('moxunit:exceptionNotRaised', ['EXPECTED: "', expectedErrorMessage, '", GOT: "',ME.message,'"']);
+        end
     end
 end
 

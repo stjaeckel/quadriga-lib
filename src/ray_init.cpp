@@ -62,8 +62,8 @@ arma::uword ray_init(
 
 ## Inputs:
 - **`n_ray_target`** — Desired ray count; quantized to the nearest icosphere grid (see above)
-- **`n_freq`** — Number of frequency bins allocated per path in `paths`; must be ≥ 1 (throws if 0; the
-  [[path]] layout supports 1-127)
+- **`n_freq`** — Number of frequency bins allocated per path in `paths`; must be ≥ 1, and at most 127 when `paths`
+  is requested (the [[path]] layout)
 - **`orig_pos`** — Point-source (transmitter) position in GCS [m]; `[3, 1]` or `[1, 3]`
 - **`max_path_length`** — Maximum ray length [m]; sets `dest` and bounds the launch-sphere probe (floored at 0.01 m)
 - **`mesh`** *(optional)* — Triangle mesh faces; see [[obj_file_read]]; `[n_mesh, 9]`. Used only to auto-size
@@ -162,6 +162,8 @@ arma::uword quadriga_lib::ray_init(arma::uword n_ray_target,
 
     if (n_freq == 0)
         throw std::invalid_argument("Input 'n_freq' cannot be 0.");
+    if (paths && n_freq > 127)
+        throw std::invalid_argument("Input 'n_freq' cannot exceed 127 when 'paths' is requested.");
 
     // Detect launch sphere size
     float r0 = 0.01f; // Launch sphere radius, default = 1 cm

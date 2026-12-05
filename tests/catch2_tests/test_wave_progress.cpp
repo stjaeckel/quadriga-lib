@@ -10,6 +10,8 @@
 
 #include "ray_test_helpers.hpp"
 
+#include <catch2/matchers/catch_matchers_string.hpp>
+
 // ==== Return contract ====
 
 TEST_CASE("ray_progress - single reflection", "[wave]")
@@ -1709,6 +1711,8 @@ TEST_CASE("ray_progress - input validation", "[wave]")
         bad.push_back(arma::fvec{0.0f});                  // not positive
         bad.push_back(arma::fvec{-PROG_FRQ});             // negative
         bad.push_back(arma::fvec{PROG_FRQ, 0.0f});        // one bad entry among good ones
+        bad.push_back(arma::fvec{NAN});                   // not finite
+        bad.push_back(arma::fvec{PROG_FRQ, INFINITY});
 
         for (const auto &f : bad)
         {
@@ -4086,4 +4090,196 @@ TEST_CASE("ray_progress - refracting tracer: the segment out of a lossy medium i
                 CHECK(dmax(R5.g[2].dir.row(i), R4.g[2].dir.row(i)) < TOL);
             }
         }
+}
+
+// ==== Input checks of the delegated, per-path and threshold inputs ====
+
+TEST_CASE("ray_progress - delegated face indices beyond the mesh throw", "[wave]")
+{
+    // One face in the x = 0 plane and one ray through it; the delegated face index lies outside the mesh
+    const arma::fmat mesh = {{0.0f, -1.0f, -1.0f, 0.0f, 1.0f, -1.0f, 0.0f, 0.0f, 1.0f}};
+    const arma::uvec mtl_ind = {1};
+    const std::unordered_map<std::string, std::vector<float>> mtl = {{"a", {5.0f}}, {"b", {0.0f}}, {"c", {0.1f}}, {"d", {0.0f}}};
+    const arma::fvec freq = {1.0e9f};
+    const arma::fmat orig_pos = {0.0f, 0.0f, 0.0f};
+
+    arma::fmat orig;
+    std::vector<quadriga_lib::path> paths;
+    auto run = [&](arma::u32 fbs, arma::u32 sbs, uint8_t max_pass)
+    {
+        orig = {{-1.0f, 0.0f, 0.0f}};
+        arma::fmat dest = {{5.0f, 0.0f, 0.0f}}, acc(1, 2, arma::fill::zeros);
+        arma::Col<short> prev(1, arma::fill::zeros), cur(1, arma::fill::zeros), buf(1, arma::fill::zeros);
+        arma::fcube pd(1, 3, 1, arma::fill::zeros);
+        pd(0, 0, 0) = 1.0f;
+        paths.assign(1, quadriga_lib::path());
+        const arma::u32_vec ni = {1}, fi = {fbs}, si = {sbs};
+        quadriga_lib::ray_progress(mesh, mtl_ind, mtl, freq, orig_pos, orig, dest, prev, cur, buf, pd, acc, paths, nullptr,
+                                   nullptr, {}, {}, 20, max_pass, max_pass, 2, -140.0f, 3.0f, 0.15f, true, false, ni, fi, si);
+    };
+
+    using Catch::Matchers::ContainsSubstring;
+    CHECK_NOTHROW(run(1u, 0u, 10));
+    CHECK_THROWS_WITH(run(2u, 0u, 0), ContainsSubstring("fbs_ind_in")); // one past the last face, both passes off
+    CHECK_THROWS_WITH(run(1u, 2u, 0), ContainsSubstring("sbs_ind_in"));
+    CHECK_THROWS_WITH(run(100000000u, 0u, 10), ContainsSubstring("fbs_ind_in"));
+    CHECK_THROWS_WITH(run(1u, 100000000u, 10), ContainsSubstring("sbs_ind_in"));
+    CHECK_THROWS_WITH(run(100000000u, 0u, 0), ContainsSubstring("fbs_ind_in"));
+    REQUIRE(orig.n_rows == 1); // the launch configuration is unchanged
+    CHECK(orig(0, 0) == -1.0f);
+    CHECK(paths.size() == 1);
+}
+
+TEST_CASE("ray_progress - every path must match the frequency count and layout", "[wave]")
+{
+    // 5120 rays at two frequencies towards a large face; one path in the middle has another layout
+    const arma::fmat mesh = {{0.0f, -100.0f, -100.0f, 0.0f, 100.0f, -100.0f, 0.0f, 0.0f, 100.0f}};
+    const arma::uvec mtl_ind = {1};
+    const std::unordered_map<std::string, std::vector<float>> mtl = {{"a", {5.0f}}, {"b", {0.0f}}, {"c", {0.1f}}, {"d", {0.0f}}};
+    const arma::fvec freq = {1.0e9f, 2.0e9f};
+    const arma::fmat orig_pos = {-1.0f, 0.0f, 0.0f};
+
+    arma::fmat orig, dest, trivec, tridir, acc;
+    arma::Col<short> prev, cur, buf;
+    arma::fcube pd;
+    std::vector<quadriga_lib::path> paths;
+    const arma::uword n = quadriga_lib::ray_init(5000, 2, orig_pos, 50.0f, &orig, &dest, &trivec, &tridir, &prev, &cur,
+                                                 &buf, &pd, &acc, &paths, mesh);
+    REQUIRE(n == 5120);
+
+    std::string expect;
+    SECTION("a scalar path among EM paths")
+    {
+        paths[n / 2].init(0, 2, true);
+        expect = "Layout of 'paths'";
+    }
+    SECTION("a path with fewer frequencies")
+    {
+        paths[n / 2].init(0, 1, false);
+        expect = "Number of frequencies in 'paths'";
+    }
+
+    const arma::fmat orig0 = orig;
+    CHECK_THROWS_WITH(quadriga_lib::ray_progress(mesh, mtl_ind, mtl, freq, orig_pos, orig, dest, prev, cur, buf, pd, acc,
+                                                 paths, nullptr, nullptr),
+                      Catch::Matchers::ContainsSubstring(expect));
+    REQUIRE(orig.n_rows == n); // the launch configuration is unchanged
+    CHECK(arma::all(arma::vectorise(orig == orig0)));
+    CHECK(paths.size() == n);
+    CHECK(paths[0].n_seg() == 0);
+}
+
+TEST_CASE("ray_progress - a NaN thin_slab_threshold is rejected by its own name", "[wave]")
+{
+    // 0.1 m thick slab (a box of 12 faces), 3000 rays crossing it
+    const float L = 10.0f, d = 0.1f;
+    const float v[8][3] = {{-L, 0, -L}, {L, 0, -L}, {L, d, -L}, {-L, d, -L}, {-L, 0, L}, {L, 0, L}, {L, d, L}, {-L, d, L}};
+    const int f[12][3] = {{0, 1, 5}, {0, 5, 4}, {3, 7, 6}, {3, 6, 2}, {0, 4, 7}, {0, 7, 3},
+                          {1, 2, 6}, {1, 6, 5}, {0, 3, 2}, {0, 2, 1}, {4, 5, 6}, {4, 6, 7}};
+    arma::fmat mesh(12, 9);
+    for (int i = 0; i < 12; ++i)
+        for (int k = 0; k < 3; ++k)
+            for (int c = 0; c < 3; ++c)
+                mesh(i, 3 * k + c) = v[f[i][k]][c];
+    const arma::uvec mtl_ind(12, arma::fill::ones);
+    const std::unordered_map<std::string, std::vector<float>> mtl = {{"a", {6.25f}}};
+    const arma::fvec freq = {1.0e9f};
+    const arma::fmat orig_pos = {0.1f, -1.0f, 0.2f};
+
+    const arma::uword nr = 3000;
+    arma::fmat orig(nr, 3), dest(nr, 3), acc(nr, 2, arma::fill::zeros);
+    for (arma::uword i = 0; i < nr; ++i)
+    {
+        orig(i, 0) = 0.1f + 0.001f * (float)i, orig(i, 1) = -1.0f, orig(i, 2) = 0.2f;
+        dest(i, 0) = orig(i, 0) + 1.0f, dest(i, 1) = 20.0f, dest(i, 2) = 0.2f;
+    }
+    arma::Col<short> prev(nr, arma::fill::zeros), cur(nr, arma::fill::zeros), buf(nr, arma::fill::zeros);
+    arma::fcube pd(nr, 3, 1, arma::fill::zeros);
+    pd.slice(0).col(0).fill(0.05f);
+    pd.slice(0).col(1).fill(0.9987f);
+    std::vector<quadriga_lib::path> paths(nr);
+
+    CHECK_THROWS_WITH(quadriga_lib::ray_progress(mesh, mtl_ind, mtl, freq, orig_pos, orig, dest, prev, cur, buf, pd, acc,
+                                                 paths, nullptr, nullptr, {}, {}, 20, 10, 10, 0, -140.0f, 3.0f, NAN),
+                      Catch::Matchers::ContainsSubstring("thin_slab_threshold"));
+    CHECK(orig.n_rows == nr);
+    CHECK(paths.size() == nr);
+}
+
+TEST_CASE("ray_progress - a delegated hit needs a first face", "[wave]")
+{
+    // One face in the x = 0 plane and one ray through it; the delegated hit count says hit, but no face is given
+    const arma::fmat mesh = {{0.0f, -1.0f, -1.0f, 0.0f, 1.0f, -1.0f, 0.0f, 0.0f, 1.0f}};
+    const arma::uvec mtl_ind = {1};
+    const std::unordered_map<std::string, std::vector<float>> mtl = {{"a", {5.0f}}, {"b", {0.0f}}, {"c", {0.1f}}, {"d", {0.0f}}};
+    const arma::fvec freq = {1.0e9f};
+    const arma::fmat orig_pos = {0.0f, 0.0f, 0.0f};
+
+    arma::fmat orig;
+    std::vector<quadriga_lib::path> paths;
+    auto run = [&](arma::u32 n_hit, arma::u32 fbs, arma::u32 sbs)
+    {
+        orig = {{-1.0f, 0.0f, 0.0f}};
+        arma::fmat dest = {{5.0f, 0.0f, 0.0f}}, acc(1, 2, arma::fill::zeros);
+        arma::Col<short> prev(1, arma::fill::zeros), cur(1, arma::fill::zeros), buf(1, arma::fill::zeros);
+        arma::fcube pd(1, 3, 1, arma::fill::zeros);
+        pd(0, 0, 0) = 1.0f;
+        paths.assign(1, quadriga_lib::path());
+        const arma::u32_vec ni = {n_hit}, fi = {fbs}, si = {sbs};
+        quadriga_lib::ray_progress(mesh, mtl_ind, mtl, freq, orig_pos, orig, dest, prev, cur, buf, pd, acc, paths, nullptr,
+                                   nullptr, {}, {}, 20, 10, 10, 2, -140.0f, 3.0f, 0.15f, true, false, ni, fi, si);
+    };
+
+    using Catch::Matchers::ContainsSubstring;
+    CHECK_NOTHROW(run(1u, 1u, 0u));
+    CHECK_NOTHROW(run(0u, 0u, 0u)); // a miss
+    CHECK_THROWS_WITH(run(1u, 0u, 0u), ContainsSubstring("fbs_ind_in"));
+    CHECK_THROWS_WITH(run(1u, 0u, 1u), ContainsSubstring("fbs_ind_in"));
+    CHECK_THROWS_WITH(run(2u, 0u, 0u), ContainsSubstring("fbs_ind_in"));
+    REQUIRE(orig.n_rows == 1); // the launch configuration is unchanged
+    CHECK(orig(0, 0) == -1.0f);
+    CHECK(paths.size() == 1);
+}
+
+TEST_CASE("ray_progress - an invalid material table throws before the rays change", "[wave]")
+{
+    // 500 rays from a point source towards a cube; the material table has a non-finite or negative value
+    const arma::fmat mesh = quadriga_lib::cube<float>({}, {}, {5.0f, 0.0f, 0.0f});
+    const arma::uvec mtl_ind(mesh.n_rows, arma::fill::ones);
+    const arma::fvec freq = {1.0e9f};
+    const arma::fmat orig_pos = {0.0f, 0.0f, 0.0f};
+
+    for (float bad : {NAN, -1.0f})
+    {
+        std::unordered_map<std::string, std::vector<float>> mtl = {{"a", {5.0f}}, {"c", {0.1f}}};
+        mtl["c"][0] = bad;
+        arma::fmat orig, dest, acc;
+        arma::Col<short> prev, cur, buf;
+        arma::fcube pd;
+        std::vector<quadriga_lib::path> paths;
+        quadriga_lib::ray_init(500, 1, orig_pos, 50.0f, &orig, &dest, nullptr, nullptr, &prev, &cur, &buf, &pd, &acc, &paths);
+        const arma::fmat orig0 = orig, dest0 = dest;
+
+        CHECK_THROWS_WITH(quadriga_lib::ray_progress(mesh, mtl_ind, mtl, freq, orig_pos, orig, dest, prev, cur, buf, pd, acc,
+                                                     paths, nullptr, nullptr),
+                          Catch::Matchers::ContainsSubstring("'c'"));
+        REQUIRE(orig.n_rows == orig0.n_rows);
+        CHECK(arma::all(arma::vectorise(orig == orig0)));
+        CHECK(arma::all(arma::vectorise(dest == dest0)));
+        CHECK(paths.size() == orig0.n_rows);
+    }
+}
+
+TEST_CASE("ray_progress - a NaN subdivision_tolerance is rejected", "[wave]")
+{
+    Scene S = one_cube(5.0f, 0.0f, 0.0f);
+    Opt o;
+    o.sub_tol = NAN;
+    Cfg C = one_ray();
+    CHECK_THROWS_WITH(C.step(S, o), Catch::Matchers::ContainsSubstring("subdivision_tolerance"));
+    CHECK(C.n() == 1); // the launch configuration is unchanged
+
+    o.sub_tol = INFINITY; // > 0: no beam is ever subdivided
+    Cfg D = one_ray();
+    CHECK_NOTHROW(D.step(S, o));
 }

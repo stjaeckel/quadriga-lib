@@ -244,7 +244,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
   counter `n_sub` saturates at 255 instead of wrapping
 - **`min_gain_dB`** *(optional)* — Path gain below which a continuation is not launched, in dB (linear-power threshold applied to the accumulated per-path gain × interaction gain)
 - **`subdivision_tolerance`** *(optional)* — Maximum beam-tube edge length before a ray is subdivided, in [m]; must be > 0
-- **`thin_slab_threshold`** *(optional)* — Thin-slab (Fabry-Pérot) resolve threshold forwarded to [[ray_state_update]] as its `eps`; see there. Default 0.15
+- **`thin_slab_threshold`** *(optional)* — Thin-slab (Fabry-Pérot) resolve threshold forwarded to [[ray_state_update]] as its `eps`, 0 to 1; see there. Default 0.15
 - **`refraction_mode`** *(optional)* — `true` = refraction (Snell-bent transmission), `false` = straight-path transmission
 - **`scalar_mode`** *(optional)* — `true` = scalar (acoustic) layout, `false` = EM (2×2 Jones). Must match the layout of `paths`
 - **`n_interact_in`** *(optional)* — Externally computed intersection count per ray from [[ray_triangle_intersect]]; `[n_ray]`.
@@ -354,6 +354,9 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
     const arma::uword n_freq = qd_check_center_freq(center_freq);
     float fRef_Hz = center_freq[0];
 
+    // Called for its checks of the material table, so that a bad table throws before the launch configuration changes
+    quadriga_lib::medium_gain(mtl_prop, 0, 0.0, fRef_Hz);
+
     // Ray count is defined by 'orig'; all other per-ray inputs must match it
     const arma::uword n_ray = qd_check_orig(orig);
 
@@ -380,9 +383,14 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
     if (paths.size() != n_ray)
         throw std::invalid_argument("Input 'paths' must have n_ray elements.");
 
-    if (paths[0].n_freq() != n_freq) // Quick check first path, deep check later
+    // Every path, since the per-frequency update of the interaction passes indexes each path by frequency
+    int bad_path = 0;
+#pragma omp parallel for schedule(static) reduction(| : bad_path) if (n_ray >= 65536)
+    for (long long i = 0; i < (long long)n_ray; ++i)
+        bad_path |= (paths[(size_t)i].n_freq() != n_freq ? 1 : 0) | (paths[(size_t)i].is_scalar() != scalar_mode ? 2 : 0);
+    if (bad_path & 1)
         throw std::invalid_argument("Number of frequencies in 'paths' must match 'center_freq'.");
-    if (paths[0].is_scalar() != scalar_mode)
+    if (bad_path & 2)
         throw std::invalid_argument("Layout of 'paths' must match 'scalar_mode'.");
     const arma::uword nXPR = scalar_mode ? 2 : 8;
 
@@ -417,10 +425,10 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
         throw std::invalid_argument("Input 'min_gain_dB' must be finite.");
     float min_gain_linear = std::pow(10.0f, 0.1f * min_gain_dB);
 
-    if (subdivision_tolerance <= 0.0f)
+    if (!(subdivision_tolerance > 0.0f))
         throw std::invalid_argument("Input 'subdivision_tolerance' must be > 0.");
 
-    if (thin_slab_threshold < 0.0f || thin_slab_threshold > 1.0f)
+    if (!(thin_slab_threshold >= 0.0f && thin_slab_threshold <= 1.0f))
         throw std::invalid_argument("Input 'thin_slab_threshold' must be >= 0 and <= 1.");
 
     // Validate optional inputs, deep-check done by ray_mesh_interact
@@ -432,6 +440,19 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
             throw std::invalid_argument("Number of elements in 'fbs_ind_in' does not match number of rows in 'orig'.");
         if (sbs_ind_in.n_elem != n_ray)
             throw std::invalid_argument("Number of elements in 'sbs_ind_in' does not match number of rows in 'orig'.");
+
+        // Face indices within the mesh, and a first face wherever the ray hit
+        int bad_ind = 0;
+        const arma::u32 *p_ni_in = n_interact_in.memptr(), *p_fi_in = fbs_ind_in.memptr(), *p_si_in = sbs_ind_in.memptr();
+#pragma omp parallel for schedule(static) reduction(| : bad_ind) if (n_ray >= 65536)
+        for (long long i = 0; i < (long long)n_ray; ++i)
+            bad_ind |= (p_fi_in[i] > n_mesh ? 1 : 0) | (p_si_in[i] > n_mesh ? 2 : 0) | (p_ni_in[i] != 0u && p_fi_in[i] == 0u ? 4 : 0);
+        if (bad_ind & 1)
+            throw std::invalid_argument("Input 'fbs_ind_in' contains an index that exceeds the number of mesh faces.");
+        if (bad_ind & 2)
+            throw std::invalid_argument("Input 'sbs_ind_in' contains an index that exceeds the number of mesh faces.");
+        if (bad_ind & 4)
+            throw std::invalid_argument("Input 'fbs_ind_in' must be non-zero wherever 'n_interact_in' is non-zero.");
     }
 
     // Delegated subdivision flag. Unlike the intersect arrays this one stays in full-ray-set indexing

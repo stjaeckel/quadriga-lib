@@ -6,6 +6,8 @@
 
 #include "ray_test_helpers.hpp"
 
+#include <catch2/matchers/catch_matchers_string.hpp>
+
 TEST_CASE("ray_state_update - state and code encoding", "[wave]")
 {
     // State words: bit 15 flag, bit 14 a second flag, bits 0..13 material. Never arithmetic negation.
@@ -1545,4 +1547,42 @@ TEST_CASE("ray_state_update - resolved_typeN may be out_typeN", "[wave]")
     CHECK(arma::approx_equal(acc_a, acc_b, "absdiff", 0.0));
     CHECK(arma::approx_equal(A.gainN, B.gainN, "absdiff", 0.0));
     CHECK(arma::approx_equal(A.xprmatN, B.xprmatN, "absdiff", 0.0));
+}
+
+TEST_CASE("ray_state_update - material indices are checked with the mask they are used with", "[wave]")
+{
+    // Two faces at x = 0, rays crossing them; the interface material words carry the index in bits 0-13
+    const arma::uword n = 100;
+    const arma::fmat mesh = {{0, -5, -5, 0, 5, -5, 0, 0, 5}, {0, -5, -5, 0, 0, 5, 0, 5, -5}};
+    const arma::uvec mi = {1, 1};
+    const std::unordered_map<std::string, std::vector<float>> mp = {{"a", {5.0f}}, {"c", {0.1f}}};
+    arma::fmat orig(n, 3), dest(n, 3);
+    for (arma::uword i = 0; i < n; ++i)
+    {
+        orig(i, 0) = -2.0f, orig(i, 1) = 0.01f * (float)i, orig(i, 2) = 0.0f;
+        dest(i, 0) = 3.0f, dest(i, 1) = 0.01f * (float)i, dest(i, 2) = 0.5f;
+    }
+    arma::u32_vec ni, fi, si;
+    quadriga_lib::ray_triangle_intersect<float>(orig, dest, mesh, nullptr, nullptr, &ni, &fi, &si);
+    arma::fmat fbsN, sbsN, nv, pm;
+    arma::fvec g, ang;
+    std::vector<uint8_t> ot;
+    quadriga_lib::ray_mesh_interact<float>(1, 1e9, &orig, &dest, &mesh, &mi, &mp, &fi, &si, nullptr, nullptr, nullptr,
+                                           nullptr, &fbsN, &sbsN, &g, &pm, nullptr, nullptr, &ang, nullptr, nullptr, &nv, &ot);
+
+    auto run = [&](short w_fbs, short w_sbs)
+    {
+        arma::Col<short> mf(n, arma::fill::zeros), ms(n, arma::fill::zeros);
+        mf[0] = 1, mf[n - 1] = w_fbs, ms[n - 1] = w_sbs;
+        arma::fvec gain = g;
+        arma::fmat polmat = pm;
+        quadriga_lib::ray_state_update<float>(1, 1e9, &orig, &dest, &fbsN, &sbsN, &ni, &ang, &nv, &ot, &mp, &mf, &ms,
+                                              nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                              nullptr, &gain, &polmat);
+    };
+
+    CHECK_NOTHROW(run((short)0x4001, 0)); // material 1, bit 14 set
+    CHECK_NOTHROW(run(0, (short)0x4001));
+    CHECK_THROWS_WITH(run((short)0xBFFF, 0), Catch::Matchers::ContainsSubstring("mtl_ind_fbsN")); // material 16383
+    CHECK_THROWS_WITH(run(0, (short)0xBFFF), Catch::Matchers::ContainsSubstring("mtl_ind_sbsN"));
 }

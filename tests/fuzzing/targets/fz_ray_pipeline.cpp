@@ -137,12 +137,10 @@ void fuzz_one(const uint8_t *data, size_t size)
 
     // Ray init
     const arma::uword n_target = in.ConsumeIntegralInRange<int>(0, 7) == 0 ? in.size(400) : in.size(40);
-    // Frequency count: mostly that of the list, sometimes any count up to the path layout limit of 127. Counts above
-    // 127 make ray_init end the process instead of throwing; libFuzzer learns any branch to them, and as each such
-    // input ends its fuzzing job, the later calls were hardly reached. Allow up to 255 again once ray_init checks it.
+    // Frequency count: mostly that of the list, sometimes any count up to 255, beyond the path layout limit of 127
     arma::uword n_freq = fc.n_elem;
     if (in.ConsumeIntegralInRange<int>(0, 7) == 0)
-        n_freq = in.size(127);
+        n_freq = in.size(255);
     const int imask = in.ConsumeIntegralInRange<int>(0, 1023);
     const bool all_out = in.ConsumeIntegralInRange<int>(0, 3) != 0;
     auto o = [&](int bit, auto *p) { return (all_out || (imask & (1 << bit))) ? p : nullptr; };

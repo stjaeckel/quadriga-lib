@@ -34,6 +34,7 @@
 //  - Material columns are the obj_file_read names {a,b,c,d,att,attB,alpha,alphaB,fRef}.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_lib.hpp"
 #include "qd_helpers_shared.hpp"
@@ -1088,4 +1089,41 @@ TEST_CASE("ray_commit - input validation")
         X.cur.zeros(2);
         CHECK_THROWS_AS(X.commit(S, P, out), std::invalid_argument);
     }
+}
+
+TEST_CASE("ray_commit - non-finite center frequencies throw")
+{
+    Scene S = one_cube(50.0f, 0.0f, 0.0f);
+    arma::fmat P = pts({{5.0f, 0.0f, 0.0f}});
+    const float nan = std::numeric_limits<float>::quiet_NaN(), inf = std::numeric_limits<float>::infinity();
+
+    for (const arma::fvec &f : std::vector<arma::fvec>{{nan}, {inf}, {FRQ, nan}, {FRQ, inf}})
+    {
+        std::vector<quadriga_lib::path> out;
+        Cfg C = one_ray(20.0f, WIDE_DEG, f.n_elem);
+        C.freq = f;
+        CHECK_THROWS_WITH(C.commit(S, P, out), Catch::Matchers::ContainsSubstring("center_freq"));
+        CHECK(out.empty());
+    }
+}
+
+TEST_CASE("ray_commit - a material table with invalid values throws")
+{
+    arma::fmat P = pts({{5.0f, 0.0f, 0.0f}});
+    std::vector<quadriga_lib::path> out;
+    Scene S = one_cube(50.0f, 0.0f, 0.0f, mtl_weak_loss());
+    Cfg C = one_ray();
+
+    SECTION("NaN, ray outside any medium")
+    {
+        S.mtl_prop["a"][0] = std::numeric_limits<float>::quiet_NaN();
+        CHECK_THROWS_WITH(C.commit(S, P, out), Catch::Matchers::ContainsSubstring("'a'"));
+    }
+    SECTION("negative, ray inside the medium")
+    {
+        S.mtl_prop["a"][0] = -1.0f;
+        C.cur(0) = 1;
+        CHECK_THROWS_AS(C.commit(S, P, out), std::invalid_argument);
+    }
+    CHECK(out.empty());
 }

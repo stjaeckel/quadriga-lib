@@ -293,10 +293,16 @@ namespace
         MaterialCols(const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop, bool state_words = false)
             : n_mtl(qd_material_count(mtl_prop, state_words))
         {
-            auto resolve = [&mtl_prop](const std::string &key) -> const dtype *
+            auto resolve = [&mtl_prop, this](const std::string &key) -> const dtype *
             {
                 auto it = mtl_prop.find(key);
-                return (it == mtl_prop.end() || it->second.empty()) ? nullptr : it->second.data();
+                if (it == mtl_prop.end() || it->second.empty())
+                    return nullptr;
+                for (arma::uword i = 0; i < n_mtl; ++i)
+                    if (!std::isfinite((double)it->second[i]))
+                        throw std::invalid_argument("Material property '" + key + "' at material " + std::to_string(i + 1) +
+                                                    " must be finite.");
+                return it->second.data();
             };
 
             fRef = resolve("fRef");
@@ -2419,7 +2425,7 @@ dtype quadriga_lib::medium_gain(
 ## Inputs:
 - **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_file_read]]); each value has length `n_mtl`
 - **`iM`** —  1-based material index (0 = no material / air)
-- **`dist`** — Path length of the ray inside the medium in [m]
+- **`dist`** — Path length of the ray inside the medium in [m], ≥ 0
 - **`center_freq`** — Center frequency in [Hz]; in scalar mode the acoustic frequency
 - **`scalar_mode`** *(optional)* — `true` = acoustic: `center_freq` is mapped to the EM-equivalent frequency of the material table; default `false`
 
@@ -2440,6 +2446,8 @@ dtype quadriga_lib::medium_gain(const std::unordered_map<std::string, std::vecto
     const dtype center_freq = dtype(center_freq_in);
     if (!std::isfinite((double)center_freq) || center_freq <= (dtype)0.0)
         throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");
+    if (!std::isfinite((double)dist) || dist < (dtype)0.0)
+        throw std::invalid_argument("Input 'dist' must be finite and >= 0.");
     MaterialCols<dtype> cols(mtl_prop); // validates column lengths and physical sanity
     if (iM > cols.n_mtl)
         throw std::invalid_argument("Input 'iM' is out of range; 'mtl_prop' has " + std::to_string(cols.n_mtl) + " materials.");
@@ -2490,8 +2498,8 @@ dtype quadriga_lib::interface_gain(const std::unordered_map<std::string, std::ve
                                    arma::uword iM, double center_freq_in, bool scalar_mode)
 {
     const dtype center_freq = dtype(center_freq_in);
-    if (center_freq <= (dtype)0.0)
-        throw std::invalid_argument("Input 'center_freq' must be > 0.");
+    if (!std::isfinite((double)center_freq) || center_freq <= (dtype)0.0)
+        throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");
     MaterialCols<dtype> cols(mtl_prop);
     if (iM > cols.n_mtl)
         throw std::invalid_argument("Input 'iM' is out of range; 'mtl_prop' has " + std::to_string(cols.n_mtl) + " materials.");
@@ -2738,8 +2746,8 @@ void quadriga_lib::ray_mesh_interact(int interaction_type,
     bool is_scalar = interaction_type >= 3;
     int geometry_type = interaction_type % 3;
 
-    if (center_freq <= (dtype)0.0)
-        throw std::invalid_argument("Input 'center_freq' must be > 0.");
+    if (!std::isfinite((double)center_freq) || center_freq <= (dtype)0.0)
+        throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");
     double fGHz = qd_material_fGHz((double)center_freq, is_scalar);
 
     if (orig == nullptr)
@@ -3474,20 +3482,9 @@ void quadriga_lib::ray_state_update(int interaction_type,
 
     MaterialCols<dtype> cols = mtl_prop ? MaterialCols<dtype>(*mtl_prop, true) : MaterialCols<dtype>();
 
-    if (mtl_ind_fbsN == nullptr || mtl_ind_fbsN->n_elem != n_rayN)
-        throw std::invalid_argument("Input 'mtl_ind_fbsN' must match the length of 'out_typeN'.");
-    const short *p_mtl_ind_fbs = mtl_ind_fbsN->memptr();
-    if (mtl_ind_fbsN->n_elem != 0 && arma::uword(mtl_ind_fbsN->max() & (short)0x7FFF) > cols.n_mtl)
-        throw std::invalid_argument("Input 'mtl_ind_fbsN' contains an index that is out of range for 'mtl_prop'.");
-
-    if (mtl_ind_sbsN == nullptr || mtl_ind_sbsN->n_elem != n_rayN)
-        throw std::invalid_argument("Input 'mtl_ind_sbsN' must match the length of 'out_typeN'.");
-    const short *p_mtl_ind_sbs = mtl_ind_sbsN->memptr();
-    if (mtl_ind_sbsN->n_elem != 0 && arma::uword(mtl_ind_sbsN->max() & (short)0x7FFF) > cols.n_mtl)
-        throw std::invalid_argument("Input 'mtl_ind_sbsN' contains an index that is out of range for 'mtl_prop'.");
-
-    // The buffer word under its flag bit carries a surface-mass code, not a material index.
-    // Without it, bit 14 is the followed mark, or with an index the other layer of a stack behind the ray.
+    // Material words, checked with the mask they are used with (bits 0-13 for every word). The buffer word under its
+    // flag bit carries a surface-mass code, not a material index. Without it, bit 14 is the followed mark, or with an
+    // index the other layer of a stack behind the ray.
     auto check_state_words = [&](const arma::Col<short> *v, const char *name, bool flag_is_code = false)
     {
         if (v == nullptr || v->n_elem == 0)
@@ -3496,6 +3493,17 @@ void quadriga_lib::ray_state_update(int interaction_type,
             if (!(flag_is_code && (*p & buf_mass_code)) && arma::uword(*p & word_mtl) > cols.n_mtl)
                 throw std::invalid_argument(std::string("Input '") + name + "' contains an index that is out of range for 'mtl_prop'.");
     };
+
+    if (mtl_ind_fbsN == nullptr || mtl_ind_fbsN->n_elem != n_rayN)
+        throw std::invalid_argument("Input 'mtl_ind_fbsN' must match the length of 'out_typeN'.");
+    const short *p_mtl_ind_fbs = mtl_ind_fbsN->memptr();
+    check_state_words(mtl_ind_fbsN, "mtl_ind_fbsN");
+
+    if (mtl_ind_sbsN == nullptr || mtl_ind_sbsN->n_elem != n_rayN)
+        throw std::invalid_argument("Input 'mtl_ind_sbsN' must match the length of 'out_typeN'.");
+    const short *p_mtl_ind_sbs = mtl_ind_sbsN->memptr();
+    check_state_words(mtl_ind_sbsN, "mtl_ind_sbsN");
+
     check_state_words(mtl_ind_prev_in, "mtl_ind_prev_in");
     check_state_words(mtl_ind_current_in, "mtl_ind_current_in");
     check_state_words(mtl_ind_buffer_in, "mtl_ind_buffer_in", true);

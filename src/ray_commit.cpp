@@ -155,6 +155,10 @@ arma::uword quadriga_lib::ray_commit(const std::vector<quadriga_lib::path> &path
     const arma::uword n_freq = qd_check_center_freq(center_freq);
     float fRef_Hz = center_freq[0];
 
+    // Called for its checks of the material table: medium_gain checks it on every call, so checked once here, it cannot
+    // throw in the parallel passes
+    quadriga_lib::medium_gain(mtl_prop, 0, 0.0, fRef_Hz);
+
     // Ray count is defined by 'orig'; all other per-ray inputs must match it
     const arma::uword n_ray = qd_check_orig(orig);
 

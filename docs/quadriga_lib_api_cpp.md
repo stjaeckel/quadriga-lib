@@ -8041,7 +8041,7 @@ dtype quadriga_lib::medium_gain(
 ### Inputs:
 - **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [obj_file_read](#obj_file_read)); each value has length `n_mtl`
 - **`iM`** —  1-based material index (0 = no material / air)
-- **`dist`** — Path length of the ray inside the medium in [m]
+- **`dist`** — Path length of the ray inside the medium in [m], ≥ 0
 - **`center_freq`** — Center frequency in [Hz]; in scalar mode the acoustic frequency
 - **`scalar_mode`** *(optional)* — `true` = acoustic: `center_freq` is mapped to the EM-equivalent frequency of the material table; default `false`
 
@@ -8814,8 +8814,8 @@ arma::uword ray_init(
 
 ### Inputs:
 - **`n_ray_target`** — Desired ray count; quantized to the nearest icosphere grid (see above)
-- **`n_freq`** — Number of frequency bins allocated per path in `paths`; must be ≥ 1 (throws if 0; the
-  [path](#path) layout supports 1-127)
+- **`n_freq`** — Number of frequency bins allocated per path in `paths`; must be ≥ 1, and at most 127 when `paths`
+  is requested (the [path](#path) layout)
 - **`orig_pos`** — Point-source (transmitter) position in GCS [m]; `[3, 1]` or `[1, 3]`
 - **`max_path_length`** — Maximum ray length [m]; sets `dest` and bounds the launch-sphere probe (floored at 0.01 m)
 - **`mesh`** *(optional)* — Triangle mesh faces; see [obj_file_read](#obj_file_read); `[n_mesh, 9]`. Used only to auto-size
@@ -9158,7 +9158,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
   counter `n_sub` saturates at 255 instead of wrapping
 - **`min_gain_dB`** *(optional)* — Path gain below which a continuation is not launched, in dB (linear-power threshold applied to the accumulated per-path gain × interaction gain)
 - **`subdivision_tolerance`** *(optional)* — Maximum beam-tube edge length before a ray is subdivided, in [m]; must be > 0
-- **`thin_slab_threshold`** *(optional)* — Thin-slab (Fabry-Pérot) resolve threshold forwarded to [ray_state_update](#ray_state_update) as its `eps`; see there. Default 0.15
+- **`thin_slab_threshold`** *(optional)* — Thin-slab (Fabry-Pérot) resolve threshold forwarded to [ray_state_update](#ray_state_update) as its `eps`, 0 to 1; see there. Default 0.15
 - **`refraction_mode`** *(optional)* — `true` = refraction (Snell-bent transmission), `false` = straight-path transmission
 - **`scalar_mode`** *(optional)* — `true` = scalar (acoustic) layout, `false` = EM (2×2 Jones). Must match the layout of `paths`
 - **`n_interact_in`** *(optional)* — Externally computed intersection count per ray from [ray_triangle_intersect](#ray_triangle_intersect); `[n_ray]`.
