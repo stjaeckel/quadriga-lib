@@ -801,6 +801,12 @@ quadriga_lib::layout generate_layout(const std::string &type, arma::uword n_ut, 
                                      const quadriga_lib::double_list &indoor, const std::unordered_map<std::string, std::vector<double>> &options,
                                      bool per_cell, arma::sword seed, const quadriga_lib::double_mat &ut_pos);
 
+// Sets 'links.i_conf' and 'links.gbsm_seed' to the conf and seed that the channel pipeline derives from the edited 'los'
+// and 'indoor' of each link, so that the links describe the simulated state; the channels stay the same
+// Used by:
+// - get_channels_tr38901.cpp (get_channels_tr38901, a forced 'los')
+void update_link_confs(quadriga_lib::layout &L);
+
 } // namespace qd_layout
 
 #endif

@@ -366,6 +366,34 @@ TEST_CASE("get_channels_tr38901 - forced LOS and NLOS states")
                     p_los += c.path_gain[0][p];
             CHECK((p_los > 0.0) == (los == "los"));
         }
+
+        // layout_out describes the simulated state: the conf of each link is one of the forced state
+        for (arma::uword l = 0; l < Lo.links.n_link(); ++l)
+            CHECK((Lo.links.conf_names[Lo.links.i_conf[l]].find("NLOS") == std::string::npos) == (los == "los"));
+
+        // Its seeds are those the pipeline derives for an edited state: with another conf in i_conf, the pipeline
+        // hashes the seed of the derived conf, which gives the same channels
+        quadriga_lib::layout Le = Lo;
+        for (arma::uword l = 0; l < Le.links.n_link(); ++l)
+            Le.links.i_conf[l] = (Le.links.i_conf[l] + 1) % (arma::u32)Le.links.conf_names.size();
+        CHECK(diff(quadriga_lib::get_channels_layout(Lo), quadriga_lib::get_channels_layout(Le)) == "");
+
+        // UTs in buildings and cars (default indoor shares): each link has the conf of the forced state, the O2I conf
+        // exactly for the UTs in buildings
+        quadriga_lib::layout Li;
+        quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMi", {3.5e9}, 10, 21, {}, {0.0}, {}, {}, {}, {}, {}, "", los, "taps",
+                                           "large_scale", "serving", true, false, false, true, NAN, 0.0, 100, {}, {}, nullptr, &Li);
+        arma::uword n_building = 0;
+        for (arma::uword l = 0; l < Li.links.n_link(); ++l)
+        {
+            const std::string &c = Li.links.conf_names[Li.links.i_conf[l]];
+            const bool building = Li.links.indoor[l] == 1 || Li.links.indoor[l] == 3;
+            CHECK((c.find("NLOS") == std::string::npos) == (los == "los"));
+            CHECK((c.find("O2I") != std::string::npos) == building);
+            n_building += building ? 1 : 0;
+        }
+        CHECK(n_building > 0);
+        CHECK(n_building < Li.links.n_link());
     }
 }
 

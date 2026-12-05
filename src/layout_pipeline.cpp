@@ -1917,6 +1917,14 @@ std::vector<quadriga_lib::path> qd_export_link(qd_pipe &P, const qd_export &E, a
 constexpr size_t qd_par_export = 8;
 } // namespace
 
+void qd_layout::update_link_confs(quadriga_lib::layout &L)
+{
+    const qd_pipe P(L, L.links, true);
+    arma::u32_vec i_conf = arma::conv_to<arma::u32_vec>::from(P.conf);
+    arma::s64_vec seed = arma::conv_to<arma::s64_vec>::from(P.seed);
+    L.links.i_conf = i_conf, L.links.gbsm_seed = seed;
+}
+
 
 /*!MD
 # generate_rays

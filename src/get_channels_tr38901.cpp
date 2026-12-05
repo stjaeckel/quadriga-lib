@@ -285,7 +285,10 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     const std::string m = !method.empty() ? method : (center_freq.n_elem > 1 ? "38.901_MF" : "38.901");
     init_link_states(L, m, std::isnan(o2i_low) ? arma::vec() : arma::vec{o2i_low}, false, 2.0e9, bandwidth, n_ray_max, "", -1, config_dirs);
     if (los != "auto")
+    {
         L.links.los.fill(los == "los" ? 1 : 0);
+        qd_layout::update_link_confs(L);
+    }
 
     // Serving sector of each UT; "all" generates the rays of all links once (for the attachment and the channels), else
     // "rsrp" generates its own in batches and the channels need the pairs of the serving site and the rays to it
