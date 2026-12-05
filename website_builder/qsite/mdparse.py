@@ -15,6 +15,7 @@ import re
 
 from markdown_it import MarkdownIt
 from mdit_py_plugins.dollarmath import dollarmath_plugin
+from mdit_py_plugins.dollarmath.index import math_inline_dollar
 
 from qdocs import links
 
@@ -29,6 +30,7 @@ def make_parser(kind, lang=None):
     """A MarkdownIt parser for one kind; lang adds the wikilink rule for the API page of that language."""
     md = MarkdownIt("commonmark", {"html": kind == "docblock"}).enable("table")
     md.use(dollarmath_plugin, allow_space=False, allow_digits=False, double_inline=True)
+    md.inline.ruler.at("math_inline", _math_inline_at_start(math_inline_dollar(False, False, True)))
     if lang:
         md.inline.ruler.before("link", "wikilink", _wikilink_rule(lang))
     if kind == "docblock":
@@ -40,6 +42,21 @@ def make_parser(kind, lang=None):
     md.core.ruler.push("site_url", _site_url)
     return md
 
+
+def _math_inline_at_start(rule):
+    """The dollarmath inline rule with a fix for a formula at the start of the inline text: the rule reads the character
+    before the opening $ as src[pos - 1], which at pos 0 is the last character, so a list item or paragraph that starts
+    with a formula and ends with a digit kept the formula as text (mdit-py-plugins 0.5.0)."""
+    def wrapped(state, silent):
+        if state.pos != 0 or not state.src[-1:].isdigit():
+            return rule(state, silent)
+        src = state.src
+        state.src = src + "\n"  # the same positions; src[-1] is no digit
+        try:
+            return rule(state, silent)
+        finally:
+            state.src = src
+    return wrapped
 
 def _wikilink_rule(lang):
     """[[name]] and .[[name]] outside code: a link to the function on the API page of lang."""

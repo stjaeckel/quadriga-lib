@@ -72,6 +72,12 @@ def test_dollar_amounts_are_not_math(ctx):
     assert "It costs $5 and $6." in html and not ctx.math
 
 
+def test_formula_at_the_start_of_text_ending_in_a_digit(ctx):
+    html = doc(ctx, "- $P_\\gamma$ is the key; the mean is 0\n- $a$ if $b > 0$, else 0\n\n$x$ is 1")
+    assert "$" not in html and len(ctx.math) == 4
+    assert "It costs $5 and $6." in prose_html(ctx, "It costs $5 and $6.")  # amounts stay text
+
+
 def test_code_untouched(ctx):
     html = doc(ctx, "`[[interpolate]]` and `<a href=\"x\">y</a>`\n\n```\n[[interpolate]] <br>\n```")
     assert "<code>[[interpolate]]</code>" in html and "<code>&lt;a href=&quot;x&quot;&gt;y&lt;/a&gt;</code>" in html
