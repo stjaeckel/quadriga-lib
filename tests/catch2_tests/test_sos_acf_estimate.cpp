@@ -8,13 +8,13 @@
 
 // Verification suite for quadriga_lib::sos_acf_estimate.
 //
-// Pins down: the documented procedure (positions, bins, pair selection, correlation coefficient) for one
+// Pins down: the documented procedure (positions, bins, pair selection, mean product) for one
 // and for two devices (the reciprocal two-device value of sos_val), the NaN rule for sparse bins, that the estimate follows the ACF of the sinusoids,
-// reproducibility, float and double, input validation.
+// that the mean over realisations equals the ACF of the sinusoids, reproducibility, float and double, input validation.
 // Oracles:
 //  - exact: the procedure is documented down to the random stream of the positions, so it is repeated
 //    here step by step in scalar double math. The values of the generator come from sos_val, which has
-//    its own suite; everything else (positions, distances, bins, correlation) is independent code.
+//    its own suite; everything else (positions, distances, bins, mean product) is independent code.
 //  - statistical: for frequencies drawn from an isotropic Normal distribution with standard deviation
 //    sigma per axis, the ACF is exp( -2·pi^2·sigma^2·d^2 ) for many sinusoids.
 // Conventions: positions are drawn as a matrix [2·n_pos, 3], filled column by column (all x, then y,
@@ -49,12 +49,12 @@ namespace
         return m;
     }
 
-    // Running sums for a correlation coefficient
+    // Running sums for the mean product of two values (the generator has zero mean and unit variance)
     struct Corr
     {
-        double n = 0.0, sx = 0.0, sy = 0.0, sxx = 0.0, syy = 0.0, sxy = 0.0, sd = 0.0;
-        void add(double x, double y, double d) { n += 1.0, sx += x, sy += y, sxx += x * x, syy += y * y, sxy += x * y, sd += d; }
-        double coeff() const { return (sxy / n - sx * sy / (n * n)) / std::sqrt((sxx / n - sx * sx / (n * n)) * (syy / n - sy * sy / (n * n))); }
+        double n = 0.0, sxy = 0.0, sd = 0.0;
+        void add(double x, double y, double d) { n += 1.0, sxy += x * y, sd += d; }
+        double coeff() const { return sxy / n; }
     };
 
     // Oracle: the documented procedure. Returns [n_bin, 3] = {acf_est, dist_est, acf_est_dual}
@@ -174,6 +174,39 @@ TEST_CASE("sos_acf_estimate - the estimate follows the ACF of the sinusoids")
         CHECK(std::abs(dest(b) - bins(b)) <= 2.0); // Inside the bin
     }
     CHECK(est(0) > 0.7);
+}
+
+TEST_CASE("sos_acf_estimate - the mean over realisations equals the ACF of the sinusoids")
+{
+    // Comb256 with a decorrelation distance of 10 m, bins up to 50 m (a cube of 40 m edge), 300 positions per device,
+    // 100 realisations (seed s for the phases and the positions). Oracle: the ACF of the sinusoids averaged over all
+    // directions, (1/n) sum sin(2 pi |f_n| D) / (2 pi |f_n| D), 0.396 at 10 m and 0.141 at 20 m. One realisation
+    // scatters around it with a standard deviation of about 0.25 (measured over 800 realisations), the mean of 100 by
+    // 0.025; the limit is 3 times that. An estimator that subtracts the mean of each realisation misses the ACF by
+    // -0.12 at 10 m and -0.14 at 20 m in this setup.
+    const arma::mat spatial_freq = quadriga_lib::sos_preset<double>("Comb256");
+    const arma::vec f_abs = arma::sqrt(arma::sum(arma::square(spatial_freq), 1)), bins = arma::regspace(0.0, 2.5, 50.0);
+    auto acf = [&](double d)
+    {
+        double s = 0.0;
+        for (double f : f_abs)
+            s += std::sin(2.0 * pi * f * d) / (2.0 * pi * f * d);
+        return s / (double)f_abs.n_elem;
+    };
+
+    const int n_real = 100;
+    double mean_10 = 0.0, mean_20 = 0.0;
+    for (int s = 0; s < n_real; ++s)
+    {
+        arma::vec phase = quadriga_lib::sos_init<double>(256, 1, s);
+        arma::vec est = quadriga_lib::sos_acf_estimate(spatial_freq, phase, bins, 300, (arma::vec *)nullptr, (arma::vec *)nullptr, s);
+        mean_10 += est(4) / n_real, mean_20 += est(8) / n_real;
+    }
+    QD_DIAG("\n# diag: sos_acf_estimate, mean of 100 realisations of Comb256\n10 m,%.4f,%.4f\n20 m,%.4f,%.4f\n", mean_10, acf(10.0), mean_20, acf(20.0));
+    CHECK(std::abs(acf(10.0) - 0.396) < 0.001);
+    CHECK(std::abs(acf(20.0) - 0.141) < 0.001);
+    CHECK(std::abs(mean_10 - acf(10.0)) < 0.075);
+    CHECK(std::abs(mean_20 - acf(20.0)) < 0.075);
 }
 
 TEST_CASE("sos_acf_estimate - bins with fewer than 6 pairs are NaN")

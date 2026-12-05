@@ -17,8 +17,9 @@ Monte-Carlo estimate of the ACF of one generator
 - Estimates the autocorrelation function (ACF) of one realisation of a generator from its values at
   random positions
 - Draws `2·n_pos` positions, uniformly in a cube with half edge `0.4·max(bins)` around the origin,
-  evaluates the generator there, and for each distance bin computes the correlation coefficient
-  between the two values of all position pairs whose distance falls into the bin
+  evaluates the generator there, and for each distance bin computes the mean of the product of the
+  two values of all position pairs whose distance falls into the bin. This uses the zero mean and
+  unit variance of the generator, so the estimate is not limited to [-1, 1]
 - Positions: a matrix `[2·n_pos, 3]` is filled column by column (all x, then all y, then all z)
   with `( 2·u - 1 ) · 0.4·max(bins)`, where `u` comes from the random stream described in
   [[sos_init]]
@@ -31,7 +32,9 @@ Monte-Carlo estimate of the ACF of one generator
   positions. Two links form a pair if the distances between their first devices and between their second devices
   fall into the same bin; for the two-device generator of [[sos_val]] the estimate approximates the square of
   the ACF
-- The estimate describes one realisation; it scatters around the ACF of the sinusoids
+- The estimate describes one realisation and scatters around the ACF of the sinusoids, by about 0.25
+  at one decorrelation distance when `max(bins)` is 5 decorrelation distances; the mean over many
+  realisations (phases) approaches that ACF
 - Run time grows with `n_pos^2`; the result does not depend on the number of threads
 
 ## Usage:
@@ -68,7 +71,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::mat spatial_freq = qd_mex_get_Mat<double>(prhs[0], false, "spatial_freq");
     const arma::vec phase = qd_mex_get_Col<double>(prhs[1], false, "phase");
     const arma::vec bins = qd_mex_get_Col<double>(prhs[2], false, "bins");
-    const arma::uword n_pos = qd_mex_get_count(prhs[3], "n_pos", 0.0);
+    // n_pos is checked here with the condition of the C++ function (> 1), before the conversion to an integer type
+    const double n_pos_d = qd_mex_get_scalar<double>(prhs[3], "n_pos", 0.0);
+    if (!(n_pos_d >= 2.0) || !(n_pos_d < 9.0e18) || n_pos_d != std::floor(n_pos_d))
+        mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'n_pos' must be an integer > 1.");
+    const arma::uword n_pos = (arma::uword)n_pos_d;
     const arma::sword seed = (nrhs < 5) ? -1 : qd_mex_get_seed(prhs[4]);
 
     arma::vec acf_est, dist_est, acf_est_dual;

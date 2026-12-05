@@ -15,7 +15,8 @@ SECTION!*/
 Reorganize a 3D triangular mesh into spatially clustered sub-meshes for faster processing
 
 - Recursively partitions mesh by axis-aligned bounding box until each sub-mesh contains no more
-  than `target_size` triangles
+  than `target_size` triangles; a sub-mesh that cannot be split with at least 10 % of its triangles
+  on each side stays larger
 - Output mesh retains all original triangles but in reordered sequence; sub-meshes are padded with
   zero-sized dummy triangles to align row counts to `vec_size`
 - Dummy triangles are placed at the AABB center of their sub-mesh; `mesh_ind` uses 0 to mark

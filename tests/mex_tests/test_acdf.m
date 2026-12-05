@@ -41,7 +41,8 @@ data = [ (0:99).', (0:99).' ];
 
 assertEqual( size(Sh), [201, 2] );
 assertElementsAlmostEqual( Sh(:,1), Sh(:,2), 'absolute', 1e-10 );
-assertElementsAlmostEqual( Sc(end), 1.0, 'absolute', 0.02 );
+assertElementsAlmostEqual( Sc, Sh(:,1), 'absolute', 0.0011 );                 % the average of identical sets is their CDF
+assertEqual( Sc(end), 1.0 );
 
 % sig reflects variation within quantile window, not across sets
 for i = 1:9

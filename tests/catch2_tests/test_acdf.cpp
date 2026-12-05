@@ -78,10 +78,10 @@ TEST_CASE("ACDF - Multiple columns")
     // Both columns should have the same CDF
     CHECK(arma::approx_equal(Sh.col(0), Sh.col(1), "absdiff", 1e-10));
 
-    // Averaged CDF should be close to 1.0 at the last bin
-    // (quantile grid 0..0.999 means mapped CDF tops at ~0.99)
+    // The average of identical sets is their CDF; it ends at 1
     REQUIRE(Sc.n_elem == 201);
-    CHECK(std::abs(Sc(200) - 1.0) < 0.02);
+    CHECK(arma::approx_equal(Sc, Sh.col(0), "absdiff", 0.0011));
+    CHECK(Sc(200) == 1.0);
 
     // sig reflects variation within the quantile averaging window, not across sets;
     // for identical columns, it is small but nonzero due to the ±5 sample window
@@ -90,6 +90,74 @@ TEST_CASE("ACDF - Multiple columns")
         CHECK(sig(i) < 1.0);
 
     REQUIRE(mu.n_elem == 9);
+}
+
+TEST_CASE("ACDF - The average of identical sets equals their CDF")
+{
+    // 1000 Normal samples in 2 and 3 identical sets, coarse given bins and the 201 generated bins: cdf_avg equals
+    // the CDF of one set within one step of the probability grid (0.001) and ends at 1
+    arma::arma_rng::set_seed(1);
+    const arma::vec x = arma::randn(1000);
+    for (arma::uword n_sets : {2ULL, 3ULL})
+        for (bool given : {true, false})
+        {
+            arma::mat data = arma::repmat(x, 1, n_sets), cps;
+            arma::vec bins = given ? arma::linspace(-3.0, 3.0, 13) : arma::vec(), avg;
+            quadriga_lib::acdf<double>(data, &bins, &cps, &avg);
+            INFO("n_sets " << n_sets << ", given bins " << given);
+            REQUIRE(avg.n_elem == bins.n_elem);
+            CHECK(arma::abs(avg - cps.col(0)).max() < 0.0011);
+            CHECK(avg(avg.n_elem - 1) == 1.0);
+        }
+
+    arma::fmat data_f = arma::conv_to<arma::fmat>::from(arma::repmat(x, 1, 3)), cps_f;
+    arma::fvec bins_f = arma::linspace<arma::fvec>(-3.0f, 3.0f, 13), avg_f;
+    quadriga_lib::acdf<float>(data_f, &bins_f, &cps_f, &avg_f);
+    CHECK(arma::abs(avg_f - cps_f.col(0)).max() < 0.0011f);
+    CHECK(avg_f(12) == 1.0f);
+}
+
+TEST_CASE("ACDF - The average of shifted sets is the CDF of the mean shift")
+{
+    // Integer data 0 ... 10 on bins 0, 1, ..., 20: the sets x and x + 2 average in quantile space to x + 1
+    arma::vec x(1000);
+    for (arma::uword i = 0; i < x.n_elem; ++i)
+        x(i) = (double)(i % 11);
+    arma::mat data = arma::join_rows(x, x + 2.0), x1 = x + 1.0, cps;
+    arma::vec bins = arma::regspace(0.0, 20.0), bins1 = bins, avg;
+    quadriga_lib::acdf<double>(data, &bins, nullptr, &avg);
+    quadriga_lib::acdf<double>(x1, &bins1, &cps);
+    CHECK(arma::abs(avg - cps.col(0)).max() < 0.0011);
+
+    // An averaged quantile on the midpoint between two bins goes to the upper one, as a value in the histogram
+    arma::mat d2 = arma::join_rows(arma::vec(10, arma::fill::zeros), arma::vec(10, arma::fill::ones));
+    arma::vec b3 = {0.0, 1.0, 2.0}, avg3;
+    quadriga_lib::acdf<double>(d2, &b3, nullptr, &avg3);
+    CHECK(arma::approx_equal(avg3, arma::vec({0.0, 1.0, 1.0}), "absdiff", 0.0));
+
+    // Bins closer than the rounding of the averaged quantiles (3 x 0.1 / 3 is the next double): cdf_avg stays in [0, 1]
+    arma::mat d3(10, 3, arma::fill::value(0.1));
+    arma::vec b4 = {0.1, std::nextafter(0.1, 1.0), std::nextafter(std::nextafter(0.1, 1.0), 1.0)}, avg4;
+    quadriga_lib::acdf<double>(d3, &b4, nullptr, &avg4);
+    CHECK(arma::all(avg4 >= 0.0));
+    CHECK(arma::all(avg4 <= 1.0));
+
+    // Many sets in float: the averaged quantiles are summed in double, so equal values average to themselves
+    arma::fvec bf = {0.1f, 0.100001f, 0.100002f, 0.100003f, 0.100004f}, avg_f;
+    arma::fmat df = arma::repmat(bf, 1, 1000), cf;
+    quadriga_lib::acdf<float>(df, &bf, &cf, &avg_f);
+    CHECK(arma::abs(avg_f - cf.col(0)).max() < 0.0011f);
+}
+
+TEST_CASE("ACDF - The CDF of each set ends at 1")
+{
+    // 49 samples: 49 · (1 / 49) is below 1 in double; the CDF divides the count by the number of samples
+    arma::mat data = arma::join_rows(arma::regspace(0.0, 48.0), arma::regspace(0.0, 48.0)), cps;
+    arma::vec bins = arma::regspace(0.0, 60.0), avg;
+    quadriga_lib::acdf<double>(data, &bins, &cps, &avg);
+    CHECK(cps(48, 0) == 1.0);
+    CHECK(cps(60, 1) == 1.0);
+    CHECK(avg(48) == 1.0);
 }
 
 TEST_CASE("ACDF - Custom bins")

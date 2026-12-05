@@ -28,7 +28,8 @@ Reorganize a point cloud into spatial sub-clouds for efficient processing
 
 ## Inputs:
 - **`points`** — Original 3D point cloud; `[n_points, 3]`
-- **`target_size`** — Maximum points per sub-cloud before padding; default: 1024
+- **`target_size`** — Target number of points per sub-cloud before padding; a sub-cloud that cannot be split with
+  at least 10 % of its points on each side stays larger; default: 1024
 - **`vec_size`** — SIMD/CUDA alignment; sub-cloud size is padded to a multiple of this value; no padding when `1`;
   [[ray_point_intersect]] accepts any value, padding (e.g. 8 for AVX2) only improves its speed; default: 1
 

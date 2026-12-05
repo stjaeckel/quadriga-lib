@@ -21,7 +21,8 @@ Compute elementwise approximate sine and/or cosine of a vector
 
 - Max absolute error about 1.3e-7 (2^-22.9) against the exact sine / cosine of the input value for |x| <= 1e10
   (both kernels; the argument is reduced in double precision where single precision is not enough)
-- Results stay in [-1, 1] for all finite x; inf and NaN give NaN
+- Results stay in [-1, 1] for finite x; with double input the GENERIC kernel can give NaN above about 1e54; inf and
+  NaN give NaN
 - The AVX2 kernel is fastest for |x| <= 2^22 (4.2e6); larger arguments take about 1.5 times as long
 - Either `sin_x` or `cos_x` may be `nullptr` to skip that computation
 - Outputs are single precision also for double input: the fast_* functions are meant for very large arrays, where a
@@ -189,6 +190,8 @@ template void quadriga_lib::fast_acos(const arma::Col<double> &x, arma::fvec &ac
 Compute elementwise approximate two-argument arc-tangent of two vectors
 
 - Returns angles in [-pi, pi]; max error ~3 ULP (~3.6e-7), both kernels
+- Double input is rounded to single precision first: magnitudes above about 3e38 or below about 1e-38 give wrong or
+  less accurate angles
 - Special values as std::atan2 (both kernels): atan2(±0, +0) = ±0, atan2(±0, -0) = ±pi, atan2(±0, x < 0) = ±pi,
   atan2(±inf, ±inf) = ±pi/4 or ±3pi/4; NaN in x or y gives NaN
 - Single-precision output also for double input, as [[fast_sincos]]
@@ -247,6 +250,8 @@ Compute elementwise approximate SLERP interpolation between two complex-valued v
 - If both input amplitudes are negligible (below 1.19e-7), output is zero
 - Max relative error vs. double-precision reference about 5e-7 for phase differences up to 2 rad, 1.2e-5 up to
   3 rad (both kernels); larger towards the near-antipodal transition to linear interpolation
+- Amplitudes up to about 1.8e19 (the squared amplitude is formed in single precision); larger ones give NaN or wrong
+  values
 - The result of an element does not depend on the other elements
 - Single-precision output also for double input, as [[fast_sincos]]
 
@@ -306,8 +311,9 @@ Convert elementwise azimuth/elevation angles to Cartesian coordinates
 - Optional pointer outputs `sin_az`, `cos_az`, `sin_el`, `cos_el` return intermediate sin/cos values; pass `nullptr` to skip
 - Precision: GENERIC kernel uses full `dtype` precision (double or float).
 - AVX2 kernel computes sine and cosine in single precision (max. error about 1.3e-7 for angles up to 1e10;
-  `dtype=double` angles are reduced in double precision first), results widened back. Use `use_kernel=1` to force
-  GENERIC if full double precision is required.
+  `dtype=double` angles are reduced in double precision first), results widened back; `len` is also rounded to single
+  precision (relative error below 1e-6 for about 1e-38 to 3e38). Use `use_kernel=1` to force GENERIC if full double
+  precision is required.
 
 ## Declaration:
 ```

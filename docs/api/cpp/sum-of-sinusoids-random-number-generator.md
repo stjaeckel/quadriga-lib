@@ -258,8 +258,9 @@ Also in: [MATLAB](../mex/sum-of-sinusoids-random-number-generator.md#sos_acf_est
 - Estimates the autocorrelation function (ACF) of one realisation of a generator from its values at random
   positions, without using the frequencies other than through [sos_val](#sos_val)
 - Draws `2·n_pos` positions, uniformly in a cube with half edge `0.4·max(bins)` around the origin, evaluates
-  the generator there, and for each distance bin computes the correlation coefficient between the two values
-  of all position pairs whose distance falls into the bin
+  the generator there, and for each distance bin computes the mean of the product of the two values of all
+  position pairs whose distance falls into the bin. This uses the zero mean and unit variance of the generator,
+  so the estimate is not limited to [-1, 1]
 - Positions: a matrix `[2·n_pos, 3]` is filled column by column (all x, then all y, then all z) with
   `( 2·u - 1 ) · 0.4·max(bins)`, where `u` comes from the random stream described in [sos_init](#sos_init)
 - Bin `n` covers the distances from the midpoint between `bins(n-1)` and `bins(n)` (excluded) to the midpoint
@@ -271,7 +272,9 @@ Also in: [MATLAB](../mex/sum-of-sinusoids-random-number-generator.md#sos_acf_est
   positions. Two links form a pair if the distances between their first devices and between their second devices
   fall into the same bin; for the two-device generator of [sos_val](#sos_val) the estimate approximates the square of
   the ACF
-- The estimate describes one realisation; it scatters around the ACF of the sinusoids
+- The estimate describes one realisation and scatters around the ACF of the sinusoids, by about 0.25 at one
+  decorrelation distance when `max(bins)` is 5 decorrelation distances; the mean over many realisations (phases)
+  approaches that ACF
 - The pairs are searched in parallel and added in a fixed order; the result does not depend on the number
   of threads. Run time and memory: `2·n_pos^2` pairs for one device, at most 36 MB for the pairs of a block
   of rows
@@ -607,6 +610,9 @@ Also in: [MATLAB](../mex/sum-of-sinusoids-random-number-generator.md#sos_preset)
   matched exactly, including upper and lower case
 - ACF types, with the distance `D` and the decorrelation distance `d`: `Exp`: `R = exp( -D/d )`;
   `Gauss`: `R = exp( -(D/d)^2 )`; `Comb`: `Gauss` for `D <= d`, `Exp` beyond. All three have `R(d) = exp(-1)`
+- The sinusoids reach this ACF only approximately: at `D = d` their direction-averaged ACF is 0.39 to 0.41 instead
+  of `exp(-1)` = 0.37 for the Comb tables and Exp128, so it falls to `exp(-1)` about 5 to 8 % beyond `d`; for the
+  other tables within 2.5 % of `d`
 - The ACF is returned as a table with 200 samples from 0 to `4.975·d` in steps of `0.025·d`
 - The tables are stored for `d = 10 m`. For another decorrelation distance the distances are multiplied by
   `d/10` and the frequencies by `10/d`
@@ -940,11 +946,12 @@ Also in: [MATLAB](../mex/sum-of-sinusoids-random-number-generator.md#sos_val) ·
 - With `reciprocal = true`, a position where `c = -1` (possible only for tables with few sinusoids) gives NaN
 - `uniform = true` maps the values to `0.5 · erfc( -val / sqrt(2) )`, which is uniform between 0 and 1
   as far as `val` is Normal distributed. The limits 0 and 1 are included: a value far out in the tail is
-  rounded to them, for `dtype = float` every value above 5.4 gives 1
+  rounded to them, for `dtype = float` every value above about 5.42 gives 1
 - Kernels: GENERIC computes in double precision. AVX2 reduces the argument `f_n·x` to one period in
   double precision, evaluates sine and cosine in single precision and accumulates in double precision;
   its values differ from GENERIC by less than `4e-7 · sqrt( 2·n_coeff )`, typically by less than 1e-6; with two
-  devices and `reciprocal = true` the difference is scaled by `2 / sqrt( 2 + 2·c )`, at most about 1.7 for the presets
+  devices and `reciprocal = true` the difference is scaled by `2 / sqrt( 2 + 2·c )`, at most about 1.7 for the presets;
+  with 2 sinusoids the difference can exceed this scaled bound, measured up to about 20 times
 - Accuracy far from the origin: the argument `f_n·x` is known to about 1e-16 of its size. The bound
   between the kernels holds up to about 1e9 periods of the sinusoids; beyond that both kernels lose
   accuracy at the same rate, and from 2^53 periods on every position returns the value at the origin

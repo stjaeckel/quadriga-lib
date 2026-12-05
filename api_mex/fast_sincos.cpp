@@ -16,7 +16,8 @@ Compute elementwise approximate sine and/or cosine of a vector
 
 - Max absolute error about 1.3e-7 (2^-22.9) against the exact sine / cosine of the input value for
   abs(x) <= 1e10 (the argument is reduced in double precision where single precision is not enough)
-- Results stay in [-1, 1] for all finite x; Inf and NaN give NaN
+- Results stay in [-1, 1] for finite x; with double input the GENERIC kernel can give NaN above
+  about 1e54; Inf and NaN give NaN
 - Works on vectors, matrices, and 3-D arrays
 - Accepts any numeric input class; best performance with single precision
 - Outputs are always single precision, also for double input

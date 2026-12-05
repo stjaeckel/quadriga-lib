@@ -36,7 +36,8 @@ arma::uword quadriga_lib::subdivide_triangles(
 
 ## Outputs:
 - **`triangles_out`** — Subdivided mesh vertices, same column layout as `triangles_in`; `[n_triangles_out, 9]`
-- **`mtl_ind_out`** *(optional)* — Material indices for subdivided triangles; `[n_triangles_out]`
+- **`mtl_ind_out`** *(optional)* — Material indices for subdivided triangles; empty when `mtl_ind` is empty;
+  `[n_triangles_out]`
 
 ## Returns:
 - `n_triangles_out` — Number of generated triangles
@@ -75,6 +76,8 @@ arma::uword quadriga_lib::subdivide_triangles(arma::uword n_div,
 
     if (process_mtl_ind && mtl_ind.n_elem != n_triangles_in)
         throw std::invalid_argument("Number of triangles in 'triangles_in' and length of 'mtl_ind' do not match.");
+    if (mtl_ind_out != nullptr && mtl_ind.n_elem == 0)
+        mtl_ind_out->reset();
 
     triangles_out.set_size(n_triangles_out, 9);
 

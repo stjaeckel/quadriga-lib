@@ -4310,9 +4310,10 @@ Also in: [C++](quadriga_lib_api_cpp.md#acdf) · [Python](quadriga_lib_api_python
 - The CDF of each data set (column of `data`) at the bin centers: each finite value counts for the nearest bin (values
   outside the bins for the first or last one), and the CDF is the cumulative count divided by the number of finite
   values of the set
-- Average `cdf_avg` in quantile space: for the probabilities $P = 0, 0.001, \dots, 0.999$, the bins at which the
-  CDFs of the sets reach $P$ are averaged over the sets, and the averaged quantile function is mapped back to the
-  bins; this averages the position of the distributions instead of their CDF values
+- Average `cdf_avg` in quantile space: for the probabilities $P = 0, 0.001, \dots, 1$, the bins at which the CDFs
+  of the sets reach $P$ are averaged over the sets; `cdf_avg` at a bin is the largest $P$ whose averaged quantile
+  lies below the midpoint to the next bin (last bin: 1). This averages the position of the distributions instead
+  of their CDF values; for identical sets it equals their CDF to within 0.001
 - `mu` and `sig`: mean and standard deviation (normalized by $N - 1$) of the quantiles at
   $P = 0.1, 0.2, \dots, 0.9$ over the sets, each taken over the 11 probabilities within $\pm 0.005$; for one set its
   quantiles and 0
@@ -4409,7 +4410,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#fast_geo2cart) · [Python](quadriga_lib_a
   output list to skip their computation
 - The AVX2 kernel (selected by `use_kernel=0` where available, forced by `use_kernel=2`) computes sine and
   cosine in single precision (angles reduced in double precision first; max. error about 1.3e-7 for angles up
-  to 1e10), results widened back; `use_kernel=1` keeps full double precision
+  to 1e10), results widened back; `len` is also rounded to single precision (relative error below
+  1e-6 for about 1e-38 to 3e38); `use_kernel=1` keeps full double precision
 - `el` and `len` have the same size as `az`; the outputs have that size; empty input gives empty outputs
 
 ### Usage:
@@ -4442,7 +4444,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#fast_sincos) · [Python](quadriga_lib_api
 
 - Max absolute error about 1.3e-7 (2^-22.9) against the exact sine / cosine of the input value for
   abs(x) <= 1e10 (the argument is reduced in double precision where single precision is not enough)
-- Results stay in [-1, 1] for all finite x; Inf and NaN give NaN
+- Results stay in [-1, 1] for finite x; with double input the GENERIC kernel can give NaN above
+  about 1e54; Inf and NaN give NaN
 - Works on vectors, matrices, and 3-D arrays
 - Accepts any numeric input class; best performance with single precision
 - Outputs are always single precision, also for double input
@@ -6383,7 +6386,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#point_cloud_segmentation) · [Python](qua
 
 ### Inputs:
 - **`points`** — Original 3D point cloud; `[n_points, 3]`
-- **`target_size`** — Maximum points per sub-cloud before padding; default: 1024
+- **`target_size`** — Target number of points per sub-cloud before padding; a sub-cloud that cannot be split with
+  at least 10 % of its points on each side stays larger; default: 1024
 - **`vec_size`** — SIMD/CUDA alignment; sub-cloud size is padded to a multiple of this value; no padding when `1`;
   [ray_point_intersect](#ray_point_intersect) accepts any value, padding (e.g. 8 for AVX2) only improves its speed; default: 1
 
@@ -6708,7 +6712,8 @@ Reorganize a 3D triangular mesh into spatially clustered sub-meshes for faster p
 Also in: [C++](quadriga_lib_api_cpp.md#triangle_mesh_segmentation) · [Python](quadriga_lib_api_python.md#triangle_mesh_segmentation)
 
 - Recursively partitions mesh by axis-aligned bounding box until each sub-mesh contains no more
-  than `target_size` triangles
+  than `target_size` triangles; a sub-mesh that cannot be split with at least 10 % of its triangles
+  on each side stays larger
 - Output mesh retains all original triangles but in reordered sequence; sub-meshes are padded with
   zero-sized dummy triangles to align row counts to `vec_size`
 - Dummy triangles are placed at the AABB center of their sub-mesh; `mesh_ind` uses 0 to mark
@@ -6961,8 +6966,9 @@ Also in: [C++](quadriga_lib_api_cpp.md#sos_acf_estimate) · [Python](quadriga_li
 - Estimates the autocorrelation function (ACF) of one realisation of a generator from its values at
   random positions
 - Draws `2·n_pos` positions, uniformly in a cube with half edge `0.4·max(bins)` around the origin,
-  evaluates the generator there, and for each distance bin computes the correlation coefficient
-  between the two values of all position pairs whose distance falls into the bin
+  evaluates the generator there, and for each distance bin computes the mean of the product of the
+  two values of all position pairs whose distance falls into the bin. This uses the zero mean and
+  unit variance of the generator, so the estimate is not limited to [-1, 1]
 - Positions: a matrix `[2·n_pos, 3]` is filled column by column (all x, then all y, then all z)
   with `( 2·u - 1 ) · 0.4·max(bins)`, where `u` comes from the random stream described in
   [sos_init](#sos_init)
@@ -6975,7 +6981,9 @@ Also in: [C++](quadriga_lib_api_cpp.md#sos_acf_estimate) · [Python](quadriga_li
   positions. Two links form a pair if the distances between their first devices and between their second devices
   fall into the same bin; for the two-device generator of [sos_val](#sos_val) the estimate approximates the square of
   the ACF
-- The estimate describes one realisation; it scatters around the ACF of the sinusoids
+- The estimate describes one realisation and scatters around the ACF of the sinusoids, by about 0.25
+  at one decorrelation distance when `max(bins)` is 5 decorrelation distances; the mean over many
+  realisations (phases) approaches that ACF
 - Run time grows with `n_pos^2`; the result does not depend on the number of threads
 
 ### Usage:
@@ -7261,6 +7269,9 @@ Also in: [C++](quadriga_lib_api_cpp.md#sos_preset) · [Python](quadriga_lib_api_
 - ACF types, with the distance `D` and the decorrelation distance `d`: `Exp`: `R = exp( -D/d )`;
   `Gauss`: `R = exp( -(D/d)^2 )`; `Comb`: `Gauss` for `D <= d`, `Exp` beyond.
   All three have `R(d) = exp(-1)`
+- The sinusoids reach this ACF only approximately: at `D = d` their direction-averaged ACF is
+  0.39 to 0.41 instead of `exp(-1)` = 0.37 for the Comb tables and Exp128, so it falls to `exp(-1)`
+  about 5 to 8 % beyond `d`; for the other tables within 2.5 % of `d`
 - The ACF is returned as a table with 200 samples from 0 to `4.975·d` in steps of `0.025·d`
 - The tables are stored for `d = 10 m`. For another decorrelation distance the distances are
   multiplied by `d/10` and the frequencies by `10/d`
@@ -7570,7 +7581,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#sos_val) · [Python](quadriga_lib_api_pyt
 - Kernels: GENERIC computes in double precision. AVX2 evaluates sine and cosine in single
   precision; its values differ from GENERIC by less than `4e-7 · sqrt( 2·n_coeff )`, typically by
   less than 1e-6; with two devices and `reciprocal = true` the difference is scaled by
-  `2 / sqrt( 2 + 2·c )`, at most about 1.7 for the presets
+  `2 / sqrt( 2 + 2·c )`, at most about 1.7 for the presets; with 2 sinusoids the difference can
+  exceed this scaled bound, measured up to about 20 times
 - Accuracy far from the origin: the argument `f_n·x` is known to about 1e-16 of its size. The
   bound between the kernels holds up to about 1e9 periods of the sinusoids; beyond that both
   kernels lose accuracy at the same rate

@@ -57,8 +57,9 @@ class test_acdf(unittest.TestCase):
         # Both columns should have the same CDF
         npt.assert_allclose(cdf_per_set[:, 0], cdf_per_set[:, 1], atol=1e-10, rtol=0)
 
-        # cdf_avg is close to 1.0 at the last bin (quantile grid tops at 0.999)
-        npt.assert_allclose(cdf_avg[-1], 1.0, atol=0.02, rtol=0)
+        # The average of identical sets is their CDF (within one step of the 0.001 probability grid); it ends at 1
+        npt.assert_allclose(cdf_avg, cdf_per_set[:, 0], atol=0.0011, rtol=0)
+        self.assertEqual(cdf_avg[-1], 1.0)
 
         # sig reflects variation within quantile window, not across sets
         for i in range(9):

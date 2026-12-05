@@ -22,9 +22,10 @@ Empirical cumulative distribution functions (CDF) of several data sets, their av
 - The CDF of each data set (column of `data`) at the bin centers: each finite value counts for the nearest bin (values
   outside the bins for the first or last one), and the CDF is the cumulative count divided by the number of finite
   values of the set
-- Average `cdf_avg` in quantile space: for the probabilities $P = 0, 0.001, \dots, 0.999$, the bins at which the
-  CDFs of the sets reach $P$ are averaged over the sets, and the averaged quantile function is mapped back to the
-  bins; this averages the position of the distributions instead of their CDF values
+- Average `cdf_avg` in quantile space: for the probabilities $P = 0, 0.001, \dots, 1$, the bins at which the CDFs
+  of the sets reach $P$ are averaged over the sets; `cdf_avg` at a bin is the largest $P$ whose averaged quantile
+  lies below the midpoint to the next bin (last bin: 1). This averages the position of the distributions instead
+  of their CDF values; for identical sets it equals their CDF to within 0.001
 - `mu` and `sig`: mean and standard deviation (normalized by $N - 1$) of the quantiles at
   $P = 0.1, 0.2, \dots, 0.9$ over the sets, each taken over the 11 probabilities within $\pm 0.005$; for one set its
   quantiles and 0
@@ -207,12 +208,11 @@ void quadriga_lib::acdf(const arma::Mat<dtype> &data,
         // Cumulative sum and normalize
         if (n_valid > 0)
         {
-            dtype inv_n = (dtype)1.0 / (dtype)n_valid;
             dtype cumsum = (dtype)0.0;
             for (arma::uword b = 0; b < no_bins; ++b)
             {
                 cumsum += p_cdf[b];
-                p_cdf[b] = cumsum * inv_n;
+                p_cdf[b] = cumsum / (dtype)n_valid;
             }
             valid_sets.push_back(s);
         }
@@ -275,11 +275,11 @@ void quadriga_lib::acdf(const arma::Mat<dtype> &data,
         else
         {
             // Quantile-space averaging
-            // Fine grid of probability levels
-            arma::uword n_vals = 1000;
+            // Fine grid of probability levels 0, 0.001, ..., 1
+            const arma::uword n_vals = 1001;
             arma::Col<dtype> vals(n_vals);
             for (arma::uword i = 0; i < n_vals; ++i)
-                vals(i) = (dtype)i / (dtype)n_vals;
+                vals(i) = (dtype)i / (dtype)(n_vals - 1);
 
             // For each probability level, find x-value from each CDF and average
             arma::Col<dtype> Sc_q(n_vals); // averaged x-values in quantile space
@@ -298,7 +298,7 @@ void quadriga_lib::acdf(const arma::Mat<dtype> &data,
             for (arma::uword v = 0; v < n_vals; ++v)
             {
                 dtype level = vals(v);
-                dtype sum_x = (dtype)0.0;
+                double sum_x = 0.0; // in double: the mean of equal values stays on that value
 
                 for (arma::uword s = 0; s < n_valid_sets; ++s)
                 {
@@ -314,11 +314,11 @@ void quadriga_lib::acdf(const arma::Mat<dtype> &data,
                         }
                     }
                     dtype x_val = p_bins[idx];
-                    sum_x += x_val;
+                    sum_x += (double)x_val;
                     if (get_mu_sig)
                         temp(s, v) = x_val;
                 }
-                Sc_q(v) = sum_x / (dtype)n_valid_sets;
+                Sc_q(v) = (dtype)(sum_x / (double)n_valid_sets);
             }
 
             // Compute mu and sig at quantile levels 0.1, 0.2, ..., 0.9
@@ -365,19 +365,25 @@ void quadriga_lib::acdf(const arma::Mat<dtype> &data,
                     *sig = sig_local;
             }
 
-            // Map averaged quantile function back to bin grid
+            // Map the averaged quantile function back to the bins: the CDF at bin b is the largest level whose
+            // averaged quantile is nearest to bin b or a lower one, i.e. below the midpoint to the next bin (the
+            // rule of the histogram above). Level 0 belongs to the first bin; Sc_q and the midpoints increase, so
+            // 'count' (the number of levels up to bin b) carries over from one bin to the next.
             if (cdf_avg != nullptr)
             {
                 arma::Col<dtype> Sc_local(no_bins);
+                arma::uword count = 1;
                 for (arma::uword b = 0; b < no_bins; ++b)
                 {
-                    arma::uword count = 0;
-                    for (arma::uword v = 0; v < n_vals; ++v)
+                    if (b + 1 == no_bins)
+                        count = n_vals;
+                    else
                     {
-                        if (Sc_q(v) < p_bins[b])
+                        const dtype edge = (p_bins[b] + p_bins[b + 1]) / (dtype)2.0;
+                        while (count < n_vals && Sc_q(count) < edge)
                             ++count;
                     }
-                    Sc_local(b) = (dtype)count / (dtype)n_vals;
+                    Sc_local(b) = (dtype)(count - 1) / (dtype)(n_vals - 1);
                 }
                 *cdf_avg = Sc_local;
             }

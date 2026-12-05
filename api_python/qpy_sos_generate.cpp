@@ -20,6 +20,9 @@ Spatial frequencies and ACF of a predefined sum-of-sinusoids generator
 - ACF types, with the distance `D` and the decorrelation distance `d`: `Exp`: `R = exp( -D/d )`;
   `Gauss`: `R = exp( -(D/d)^2 )`; `Comb`: `Gauss` for `D <= d`, `Exp` beyond.
   All three have `R(d) = exp(-1)`
+- The sinusoids reach this ACF only approximately: at `D = d` their direction-averaged ACF is
+  0.39 to 0.41 instead of `exp(-1)` = 0.37 for the Comb tables and Exp128, so it falls to `exp(-1)`
+  about 5 to 8 % beyond `d`; for the other tables within 2.5 % of `d`
 - The ACF is returned as a table with 200 samples from 0 to `4.975·d` in steps of `0.025·d`
 - The tables are stored for `d = 10 m`. For another decorrelation distance the distances are
   multiplied by `d/10` and the frequencies by `10/d`

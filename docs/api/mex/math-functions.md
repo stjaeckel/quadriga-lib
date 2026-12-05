@@ -21,9 +21,10 @@ Also in: [C++](../cpp/math-functions.md#acdf) · [Python](../python/math-functio
 - The CDF of each data set (column of `data`) at the bin centers: each finite value counts for the nearest bin (values
   outside the bins for the first or last one), and the CDF is the cumulative count divided by the number of finite
   values of the set
-- Average `cdf_avg` in quantile space: for the probabilities $P = 0, 0.001, \dots, 0.999$, the bins at which the
-  CDFs of the sets reach $P$ are averaged over the sets, and the averaged quantile function is mapped back to the
-  bins; this averages the position of the distributions instead of their CDF values
+- Average `cdf_avg` in quantile space: for the probabilities $P = 0, 0.001, \dots, 1$, the bins at which the CDFs
+  of the sets reach $P$ are averaged over the sets; `cdf_avg` at a bin is the largest $P$ whose averaged quantile
+  lies below the midpoint to the next bin (last bin: 1). This averages the position of the distributions instead
+  of their CDF values; for identical sets it equals their CDF to within 0.001
 - `mu` and `sig`: mean and standard deviation (normalized by $N - 1$) of the quantiles at
   $P = 0.1, 0.2, \dots, 0.9$ over the sets, each taken over the 11 probabilities within $\pm 0.005$; for one set its
   quantiles and 0
@@ -120,7 +121,8 @@ Also in: [C++](../cpp/math-functions.md#fast_geo2cart) · [Python](../python/mat
   output list to skip their computation
 - The AVX2 kernel (selected by `use_kernel=0` where available, forced by `use_kernel=2`) computes sine and
   cosine in single precision (angles reduced in double precision first; max. error about 1.3e-7 for angles up
-  to 1e10), results widened back; `use_kernel=1` keeps full double precision
+  to 1e10), results widened back; `len` is also rounded to single precision (relative error below
+  1e-6 for about 1e-38 to 3e38); `use_kernel=1` keeps full double precision
 - `el` and `len` have the same size as `az`; the outputs have that size; empty input gives empty outputs
 
 ### Usage:
@@ -153,7 +155,8 @@ Also in: [C++](../cpp/math-functions.md#fast_sincos) · [Python](../python/math-
 
 - Max absolute error about 1.3e-7 (2^-22.9) against the exact sine / cosine of the input value for
   abs(x) <= 1e10 (the argument is reduced in double precision where single precision is not enough)
-- Results stay in [-1, 1] for all finite x; Inf and NaN give NaN
+- Results stay in [-1, 1] for finite x; with double input the GENERIC kernel can give NaN above
+  about 1e54; Inf and NaN give NaN
 - Works on vectors, matrices, and 3-D arrays
 - Accepts any numeric input class; best performance with single precision
 - Outputs are always single precision, also for double input

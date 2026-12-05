@@ -555,7 +555,8 @@ arma::uword quadriga_lib::point_cloud_segmentation(
 
 ## Inputs:
 - **`points`** — Original 3D point cloud; `[n_points, 3]`
-- **`target_size`** *(optional)* — Maximum points per sub-cloud before padding
+- **`target_size`** *(optional)* — Target number of points per sub-cloud before padding; a sub-cloud that cannot be
+  split with at least 10 % of its points on each side stays larger
 - **`vec_size`** *(optional)* — SIMD/CUDA alignment; sub-cloud size is padded to a multiple of this value; no padding when `1`;
   [[ray_point_intersect]] accepts any value, padding (e.g. 8 for AVX2) only improves its speed
 
@@ -619,7 +620,8 @@ template arma::uword quadriga_lib::point_cloud_segmentation(const arma::Mat<doub
 # triangle_mesh_segmentation
 Reorganize a 3D triangular mesh into spatially clustered sub-meshes for faster processing
 
-- Recursively partitions mesh by axis-aligned bounding box until each sub-mesh contains no more than `target_size` triangles
+- Recursively partitions mesh by axis-aligned bounding box until each sub-mesh contains no more than `target_size`
+  triangles; a sub-mesh that cannot be split with at least 10 % of its triangles on each side stays larger
 - Output mesh retains all original triangles but in reordered sequence; sub-meshes are padded with zero-sized dummy triangles to align row counts to `vec_size`
 - Dummy triangles are placed at the AABB center of their sub-mesh; `mesh_ind` uses 0 to mark padding entries
 - If `mtl_ind` is provided, material indices are reordered and padded the same way (padding uses index 0)
@@ -646,7 +648,8 @@ arma::uword triangle_mesh_segmentation(
 ## Outputs:
 - **`mesh_out`** — Reordered and padded triangle vertices; `[n_mesh_out, 9]`
 - **`sub_mesh_ind`** — 0-based start indices of sub-meshes in `mesh_out`; `[n_sub]`
-- **`mtl_ind_out`** *(optional)* — Reordered and padded material indices (padding = 0); `[n_mesh_out]`
+- **`mtl_ind_out`** *(optional)* — Reordered and padded material indices (padding = 0); empty when `mtl_ind` is
+  empty; `[n_mesh_out]`
 - **`mesh_ind`** *(optional)* — 1-based row in `mesh` of each row of `mesh_out` (0 = padding); `[n_mesh_out]`
 
 ## Returns:
@@ -681,6 +684,8 @@ arma::uword quadriga_lib::triangle_mesh_segmentation(const arma::Mat<dtype> &mes
 
     if (process_mtl_ind && mtl_ind.n_elem != mesh.n_rows)
         throw std::invalid_argument("Number of faces in 'mesh' and length of 'mtl_ind' do not match.");
+    if (mtl_ind_out != nullptr && mtl_ind.n_elem == 0)
+        mtl_ind_out->reset();
 
     arma::u32_vec fwd_local;
     arma::u32_vec *fwd = (mesh_ind != nullptr) ? mesh_ind : (process_mtl_ind ? &fwd_local : nullptr);

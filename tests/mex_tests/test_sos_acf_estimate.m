@@ -18,13 +18,12 @@ assertEqual( size(acf_est), [6, 1] );
 assertEqual( size(dist_est), [6, 1] );
 assertEqual( size(acf_est_dual), [6, 1] );
 assertTrue( isa(acf_est, 'double') );
-assertTrue( all(isfinite(acf_est)) && all(abs(acf_est) <= 1) );
-assertTrue( acf_est(1) > 0.7 );                                                % 2 m with a Gaussian ACF of 10 m
-assertTrue( abs(acf_est(6)) < 0.4 );                                           % 30 m
+assertTrue( all(isfinite(acf_est)) );
+assertTrue( acf_est(1) > acf_est(6) + 0.3 );                                   % one realisation, Gaussian ACF of 10 m
 assertTrue( all(dist_est > [0; 3.5; 7.5; 12.5; 18.5; 26]) && all(dist_est <= [3.5; 7.5; 12.5; 18.5; 26; 32.8]) );
 assertTrue( isa(acf_est_dual, 'double') );
 valid = isfinite(acf_est_dual);                                                % bins with fewer than 6 pairs are NaN
-assertTrue( sum(valid) >= 4 && all(abs(acf_est_dual(valid)) <= 1) );
+assertTrue( sum(valid) >= 4 );
 assertTrue( max(abs(acf_est_dual(valid) - acf_est(valid))) > 1e-4 );
 
 %% Optional inputs: omitted, empty, explicit
@@ -52,12 +51,11 @@ assert_throws( @() quadriga_lib.sos_acf_estimate( spatial_freq, phase, bins ), '
 assert_throws( @() quadriga_lib.sos_acf_estimate( spatial_freq, phase, bins, 150, 1, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out4( spatial_freq, phase, bins, 150, 1 ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.sos_acf_estimate( spatial_freq(:, 1:2), phase, bins, 150 ), 'spatial_freq' );       % thrown by C++
-assert_throws( @() quadriga_lib.sos_acf_estimate( spatial_freq, phase, bins, 1 ), 'n_pos' );                % thrown by C++
 
 % n_pos and the seed are validated by the wrapper before the conversion to an integer type
-assert_cpp_error( @() quadriga_lib.sos_acf_estimate( spatial_freq, phase, bins, -1 ), 'Input ''n_pos'' must be an integer >= 1.' );
-assert_cpp_error( @() quadriga_lib.sos_acf_estimate( spatial_freq, phase, bins, NaN ), 'Input ''n_pos'' must be an integer >= 1.' );
-assert_cpp_error( @() quadriga_lib.sos_acf_estimate( spatial_freq, phase, bins, 0 ), 'Input ''n_pos'' must be an integer >= 1.' );
+for n_pos = { -1, NaN, 0, 1, 2.5 }
+    assert_cpp_error( @() quadriga_lib.sos_acf_estimate( spatial_freq, phase, bins, n_pos{1} ), 'Input ''n_pos'' must be an integer > 1.' );
+end
 assert_throws( @() quadriga_lib.sos_acf_estimate( spatial_freq, phase, bins, 150, NaN ), 'Input ''seed''' );
 assert_throws( @() quadriga_lib.sos_acf_estimate( spatial_freq, phase, [bins(1:end-1), Inf], 150 ), 'bins' );  % thrown by C++
 

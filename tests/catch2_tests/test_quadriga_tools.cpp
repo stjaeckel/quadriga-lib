@@ -661,6 +661,19 @@ TEST_CASE("point_cloud_split - outputs that alias inputs")
     CHECK_THROWS_AS(quadriga_lib::point_cloud_split(p, A, view, 1), std::invalid_argument);
 }
 
+TEST_CASE("Quadriga tools - mtl_ind_out is empty without mtl_ind")
+{
+    arma::mat mesh = quadriga_lib::cube<double>(), mesh_out, triangles_out;
+    arma::u32_vec sub_mesh_ind;
+    arma::uvec mtl_out = {7, 7, 7};
+    quadriga_lib::triangle_mesh_segmentation<double>(mesh, mesh_out, sub_mesh_ind, 4, 1, arma::uvec(), &mtl_out);
+    CHECK(mtl_out.n_elem == 0);
+
+    mtl_out = {7, 7};
+    quadriga_lib::subdivide_triangles<double>(2, mesh, triangles_out, arma::uvec(), &mtl_out);
+    CHECK(mtl_out.n_elem == 0);
+}
+
 TEST_CASE("triangle_mesh_segmentation - outputs that alias inputs")
 {
     arma::mat mesh = {{0, 0, 0, 1, 0, 0, 0, 1, 0}, {10, 0, 0, 11, 0, 0, 10, 1, 0}, {20, 0, 0, 21, 0, 0, 20, 1, 0}}, meshR;

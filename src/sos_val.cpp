@@ -289,11 +289,12 @@ Spatially correlated random values at given positions
 - With `reciprocal = true`, a position where `c = -1` (possible only for tables with few sinusoids) gives NaN
 - `uniform = true` maps the values to `0.5 · erfc( -val / sqrt(2) )`, which is uniform between 0 and 1
   as far as `val` is Normal distributed. The limits 0 and 1 are included: a value far out in the tail is
-  rounded to them, for `dtype = float` every value above 5.4 gives 1
+  rounded to them, for `dtype = float` every value above about 5.42 gives 1
 - Kernels: GENERIC computes in double precision. AVX2 reduces the argument `f_n·x` to one period in
   double precision, evaluates sine and cosine in single precision and accumulates in double precision;
   its values differ from GENERIC by less than `4e-7 · sqrt( 2·n_coeff )`, typically by less than 1e-6; with two
-  devices and `reciprocal = true` the difference is scaled by `2 / sqrt( 2 + 2·c )`, at most about 1.7 for the presets
+  devices and `reciprocal = true` the difference is scaled by `2 / sqrt( 2 + 2·c )`, at most about 1.7 for the presets;
+  with 2 sinusoids the difference can exceed this scaled bound, measured up to about 20 times
 - Accuracy far from the origin: the argument `f_n·x` is known to about 1e-16 of its size. The bound
   between the kernels holds up to about 1e9 periods of the sinusoids; beyond that both kernels lose
   accuracy at the same rate, and from 2^53 periods on every position returns the value at the origin

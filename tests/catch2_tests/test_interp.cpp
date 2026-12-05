@@ -242,4 +242,25 @@ TEST_CASE("interp_1D - Output argument")
 
     // The output cannot be the input
     CHECK_THROWS_AS(quadriga_lib::interp_1D(x, input, x_new, input), std::invalid_argument);
+
+    // Nor 'x' or 'x_new': the check comes before the output is resized
+    auto message = [](auto fn) -> std::string
+    {
+        try
+        {
+            fn();
+        }
+        catch (const std::invalid_argument &e)
+        {
+            return e.what();
+        }
+        return "";
+    };
+    const std::string alias = "Output 'output' cannot be an input or share memory with one.";
+    arma::mat input1(4, 1, arma::fill::randu);
+    arma::vec xa = x, xn = x_new;
+    CHECK(message([&]() { quadriga_lib::interp_1D(xa, input1, x_new, xa); }) == alias);
+    CHECK(xa.n_elem == 4);
+    CHECK(message([&]() { quadriga_lib::interp_1D(x, input1, xn, xn); }) == alias);
+    CHECK(xn.n_elem == 3);
 }

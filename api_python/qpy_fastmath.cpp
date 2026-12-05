@@ -77,7 +77,8 @@ Convert elementwise azimuth/elevation angles to Cartesian coordinates
   length; empty input gives empty outputs
 - Inverse of `fast_cart2geo`
 - The AVX2 kernel computes sine and cosine in single precision (angles reduced in double precision first; max. error
-  about 1.3e-7 for angles up to 1e10); use `use_kernel = 1` for full double precision
+  about 1.3e-7 for angles up to 1e10); `len` is also rounded to single precision (relative error below 1e-6
+  for about 1e-38 to 3e38); use `use_kernel = 1` for full double precision
 
 ## Usage:
 ```
@@ -135,7 +136,7 @@ Compute elementwise approximate sine and cosine of a vector
 
 - Max absolute error about 1.3e-7 (2^-22.9) against the exact sine / cosine of the input value for |x| <= 1e10
   (the argument is reduced in double precision where single precision is not enough)
-- Results stay in [-1, 1] for all finite x; inf and NaN give NaN
+- Results stay in [-1, 1] for finite x; the GENERIC kernel can give NaN above about 1e54; inf and NaN give NaN
 - Outputs are single precision: the fast_* functions are meant for very large arrays; double-precision callers use
   `numpy.sin` / `numpy.cos`
 

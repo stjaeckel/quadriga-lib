@@ -5609,9 +5609,10 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#acdf) · [Python](quadriga_lib_api_pyt
 - The CDF of each data set (column of `data`) at the bin centers: each finite value counts for the nearest bin (values
   outside the bins for the first or last one), and the CDF is the cumulative count divided by the number of finite
   values of the set
-- Average `cdf_avg` in quantile space: for the probabilities $P = 0, 0.001, \dots, 0.999$, the bins at which the
-  CDFs of the sets reach $P$ are averaged over the sets, and the averaged quantile function is mapped back to the
-  bins; this averages the position of the distributions instead of their CDF values
+- Average `cdf_avg` in quantile space: for the probabilities $P = 0, 0.001, \dots, 1$, the bins at which the CDFs
+  of the sets reach $P$ are averaged over the sets; `cdf_avg` at a bin is the largest $P$ whose averaged quantile
+  lies below the midpoint to the next bin (last bin: 1). This averages the position of the distributions instead
+  of their CDF values; for identical sets it equals their CDF to within 0.001
 - `mu` and `sig`: mean and standard deviation (normalized by $N - 1$) of the quantiles at
   $P = 0.1, 0.2, \dots, 0.9$ over the sets, each taken over the 11 probabilities within $\pm 0.005$; for one set its
   quantiles and 0
@@ -5731,6 +5732,8 @@ Compute elementwise approximate two-argument arc-tangent of two vectors
 Not in: MATLAB, Python
 
 - Returns angles in [-pi, pi]; max error ~3 ULP (~3.6e-7), both kernels
+- Double input is rounded to single precision first: magnitudes above about 3e38 or below about 1e-38 give wrong or
+  less accurate angles
 - Special values as std::atan2 (both kernels): atan2(±0, +0) = ±0, atan2(±0, -0) = ±pi, atan2(±0, x < 0) = ±pi,
   atan2(±inf, ±inf) = ±pi/4 or ±3pi/4; NaN in x or y gives NaN
 - Single-precision output also for double input, as [fast_sincos](#fast_sincos)
@@ -5799,8 +5802,9 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#fast_geo2cart) · [Python](quadriga_li
 - Optional pointer outputs `sin_az`, `cos_az`, `sin_el`, `cos_el` return intermediate sin/cos values; pass `nullptr` to skip
 - Precision: GENERIC kernel uses full `dtype` precision (double or float).
 - AVX2 kernel computes sine and cosine in single precision (max. error about 1.3e-7 for angles up to 1e10;
-  `dtype=double` angles are reduced in double precision first), results widened back. Use `use_kernel=1` to force
-  GENERIC if full double precision is required.
+  `dtype=double` angles are reduced in double precision first), results widened back; `len` is also rounded to single
+  precision (relative error below 1e-6 for about 1e-38 to 3e38). Use `use_kernel=1` to force GENERIC if full double
+  precision is required.
 
 ### Declaration:
 ```cpp
@@ -5845,7 +5849,8 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#fast_sincos) · [Python](quadriga_lib_
 
 - Max absolute error about 1.3e-7 (2^-22.9) against the exact sine / cosine of the input value for |x| <= 1e10
   (both kernels; the argument is reduced in double precision where single precision is not enough)
-- Results stay in [-1, 1] for all finite x; inf and NaN give NaN
+- Results stay in [-1, 1] for finite x; with double input the GENERIC kernel can give NaN above about 1e54; inf and
+  NaN give NaN
 - The AVX2 kernel is fastest for |x| <= 2^22 (4.2e6); larger arguments take about 1.5 times as long
 - Either `sin_x` or `cos_x` may be `nullptr` to skip that computation
 - Outputs are single precision also for double input: the fast_* functions are meant for very large arrays, where a
@@ -5880,6 +5885,8 @@ Not in: MATLAB, Python
 - If both input amplitudes are negligible (below 1.19e-7), output is zero
 - Max relative error vs. double-precision reference about 5e-7 for phase differences up to 2 rad, 1.2e-5 up to
   3 rad (both kernels); larger towards the near-antipodal transition to linear interpolation
+- Amplitudes up to about 1.8e19 (the squared amplitude is formed in single precision); larger ones give NaN or wrong
+  values
 - The result of an element does not depend on the other elements
 - Single-precision output also for double input, as [fast_sincos](#fast_sincos)
 
@@ -8465,7 +8472,8 @@ arma::uword quadriga_lib::point_cloud_segmentation(
 
 ### Inputs:
 - **`points`** — Original 3D point cloud; `[n_points, 3]`
-- **`target_size`** *(optional)* — Maximum points per sub-cloud before padding
+- **`target_size`** *(optional)* — Target number of points per sub-cloud before padding; a sub-cloud that cannot be
+  split with at least 10 % of its points on each side stays larger
 - **`vec_size`** *(optional)* — SIMD/CUDA alignment; sub-cloud size is padded to a multiple of this value; no padding when `1`;
   [ray_point_intersect](#ray_point_intersect) accepts any value, padding (e.g. 8 for AVX2) only improves its speed
 
@@ -9687,7 +9695,8 @@ arma::uword quadriga_lib::subdivide_triangles(
 
 ### Outputs:
 - **`triangles_out`** — Subdivided mesh vertices, same column layout as `triangles_in`; `[n_triangles_out, 9]`
-- **`mtl_ind_out`** *(optional)* — Material indices for subdivided triangles; `[n_triangles_out]`
+- **`mtl_ind_out`** *(optional)* — Material indices for subdivided triangles; empty when `mtl_ind` is empty;
+  `[n_triangles_out]`
 
 ### Returns:
 - `n_triangles_out` — Number of generated triangles
@@ -9730,7 +9739,8 @@ Reorganize a 3D triangular mesh into spatially clustered sub-meshes for faster p
 
 Also in: [MATLAB](quadriga_lib_api_mex.md#triangle_mesh_segmentation) · [Python](quadriga_lib_api_python.md#triangle_mesh_segmentation)
 
-- Recursively partitions mesh by axis-aligned bounding box until each sub-mesh contains no more than `target_size` triangles
+- Recursively partitions mesh by axis-aligned bounding box until each sub-mesh contains no more than `target_size`
+  triangles; a sub-mesh that cannot be split with at least 10 % of its triangles on each side stays larger
 - Output mesh retains all original triangles but in reordered sequence; sub-meshes are padded with zero-sized dummy triangles to align row counts to `vec_size`
 - Dummy triangles are placed at the AABB center of their sub-mesh; `mesh_ind` uses 0 to mark padding entries
 - If `mtl_ind` is provided, material indices are reordered and padded the same way (padding uses index 0)
@@ -9757,7 +9767,8 @@ arma::uword triangle_mesh_segmentation(
 ### Outputs:
 - **`mesh_out`** — Reordered and padded triangle vertices; `[n_mesh_out, 9]`
 - **`sub_mesh_ind`** — 0-based start indices of sub-meshes in `mesh_out`; `[n_sub]`
-- **`mtl_ind_out`** *(optional)* — Reordered and padded material indices (padding = 0); `[n_mesh_out]`
+- **`mtl_ind_out`** *(optional)* — Reordered and padded material indices (padding = 0); empty when `mtl_ind` is
+  empty; `[n_mesh_out]`
 - **`mesh_ind`** *(optional)* — 1-based row in `mesh` of each row of `mesh_out` (0 = padding); `[n_mesh_out]`
 
 ### Returns:
@@ -10084,8 +10095,9 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#sos_acf_estimate) · [Python](quadriga
 - Estimates the autocorrelation function (ACF) of one realisation of a generator from its values at random
   positions, without using the frequencies other than through [sos_val](#sos_val)
 - Draws `2·n_pos` positions, uniformly in a cube with half edge `0.4·max(bins)` around the origin, evaluates
-  the generator there, and for each distance bin computes the correlation coefficient between the two values
-  of all position pairs whose distance falls into the bin
+  the generator there, and for each distance bin computes the mean of the product of the two values of all
+  position pairs whose distance falls into the bin. This uses the zero mean and unit variance of the generator,
+  so the estimate is not limited to [-1, 1]
 - Positions: a matrix `[2·n_pos, 3]` is filled column by column (all x, then all y, then all z) with
   `( 2·u - 1 ) · 0.4·max(bins)`, where `u` comes from the random stream described in [sos_init](#sos_init)
 - Bin `n` covers the distances from the midpoint between `bins(n-1)` and `bins(n)` (excluded) to the midpoint
@@ -10097,7 +10109,9 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#sos_acf_estimate) · [Python](quadriga
   positions. Two links form a pair if the distances between their first devices and between their second devices
   fall into the same bin; for the two-device generator of [sos_val](#sos_val) the estimate approximates the square of
   the ACF
-- The estimate describes one realisation; it scatters around the ACF of the sinusoids
+- The estimate describes one realisation and scatters around the ACF of the sinusoids, by about 0.25 at one
+  decorrelation distance when `max(bins)` is 5 decorrelation distances; the mean over many realisations (phases)
+  approaches that ACF
 - The pairs are searched in parallel and added in a fixed order; the result does not depend on the number
   of threads. Run time and memory: `2·n_pos^2` pairs for one device, at most 36 MB for the pairs of a block
   of rows
@@ -10433,6 +10447,9 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#sos_preset) · [Python](quadriga_lib_a
   matched exactly, including upper and lower case
 - ACF types, with the distance `D` and the decorrelation distance `d`: `Exp`: `R = exp( -D/d )`;
   `Gauss`: `R = exp( -(D/d)^2 )`; `Comb`: `Gauss` for `D <= d`, `Exp` beyond. All three have `R(d) = exp(-1)`
+- The sinusoids reach this ACF only approximately: at `D = d` their direction-averaged ACF is 0.39 to 0.41 instead
+  of `exp(-1)` = 0.37 for the Comb tables and Exp128, so it falls to `exp(-1)` about 5 to 8 % beyond `d`; for the
+  other tables within 2.5 % of `d`
 - The ACF is returned as a table with 200 samples from 0 to `4.975·d` in steps of `0.025·d`
 - The tables are stored for `d = 10 m`. For another decorrelation distance the distances are multiplied by
   `d/10` and the frequencies by `10/d`
@@ -10766,11 +10783,12 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#sos_val) · [Python](quadriga_lib_api_
 - With `reciprocal = true`, a position where `c = -1` (possible only for tables with few sinusoids) gives NaN
 - `uniform = true` maps the values to `0.5 · erfc( -val / sqrt(2) )`, which is uniform between 0 and 1
   as far as `val` is Normal distributed. The limits 0 and 1 are included: a value far out in the tail is
-  rounded to them, for `dtype = float` every value above 5.4 gives 1
+  rounded to them, for `dtype = float` every value above about 5.42 gives 1
 - Kernels: GENERIC computes in double precision. AVX2 reduces the argument `f_n·x` to one period in
   double precision, evaluates sine and cosine in single precision and accumulates in double precision;
   its values differ from GENERIC by less than `4e-7 · sqrt( 2·n_coeff )`, typically by less than 1e-6; with two
-  devices and `reciprocal = true` the difference is scaled by `2 / sqrt( 2 + 2·c )`, at most about 1.7 for the presets
+  devices and `reciprocal = true` the difference is scaled by `2 / sqrt( 2 + 2·c )`, at most about 1.7 for the presets;
+  with 2 sinusoids the difference can exceed this scaled bound, measured up to about 20 times
 - Accuracy far from the origin: the argument `f_n·x` is known to about 1e-16 of its size. The bound
   between the kernels holds up to about 1e9 periods of the sinusoids; beyond that both kernels lose
   accuracy at the same rate, and from 2^53 periods on every position returns the value at the origin

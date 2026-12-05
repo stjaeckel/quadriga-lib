@@ -19,7 +19,8 @@ Convert elementwise azimuth/elevation angles to Cartesian coordinates
   output list to skip their computation
 - The AVX2 kernel (selected by `use_kernel=0` where available, forced by `use_kernel=2`) computes sine and
   cosine in single precision (angles reduced in double precision first; max. error about 1.3e-7 for angles up
-  to 1e10), results widened back; `use_kernel=1` keeps full double precision
+  to 1e10), results widened back; `len` is also rounded to single precision (relative error below
+  1e-6 for about 1e-38 to 3e38); `use_kernel=1` keeps full double precision
 - `el` and `len` have the same size as `az`; the outputs have that size; empty input gives empty outputs
 
 ## Usage:

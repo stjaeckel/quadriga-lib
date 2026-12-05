@@ -227,7 +227,7 @@ void quadriga_lib::interp_1D(const arma::Col<dtype> &x, const arma::Mat<dtype> &
         throw std::invalid_argument("Input 'x' must have one element per row of 'input'.");
     if (!x.is_finite())
         throw std::invalid_argument("Input 'x' must be finite.");
-    qd_check_alias(&output, "output", &input);
+    qd_check_alias(&output, "output", &input, &x, &x_new);
 
     output.set_size(x_new.n_elem, input.n_cols);
 

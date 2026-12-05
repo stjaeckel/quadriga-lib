@@ -15,9 +15,10 @@ Empirical cumulative distribution functions (CDF) of several data sets, their av
 - The CDF of each data set (column of `data`) at the bin centers: each finite value counts for the nearest bin (values
   outside the bins for the first or last one), and the CDF is the cumulative count divided by the number of finite
   values of the set
-- Average `cdf_avg` in quantile space: for the probabilities $P = 0, 0.001, \dots, 0.999$, the bins at which the
-  CDFs of the sets reach $P$ are averaged over the sets, and the averaged quantile function is mapped back to the
-  bins; this averages the position of the distributions instead of their CDF values
+- Average `cdf_avg` in quantile space: for the probabilities $P = 0, 0.001, \dots, 1$, the bins at which the CDFs
+  of the sets reach $P$ are averaged over the sets; `cdf_avg` at a bin is the largest $P$ whose averaged quantile
+  lies below the midpoint to the next bin (last bin: 1). This averages the position of the distributions instead
+  of their CDF values; for identical sets it equals their CDF to within 0.001
 - `mu` and `sig`: mean and standard deviation (normalized by $N - 1$) of the quantiles at
   $P = 0.1, 0.2, \dots, 0.9$ over the sets, each taken over the 11 probabilities within $\pm 0.005$; for one set its
   quantiles and 0

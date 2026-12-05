@@ -191,7 +191,8 @@ Spatially correlated random values at given positions
 - Kernels: GENERIC computes in double precision. AVX2 evaluates sine and cosine in single
   precision; its values differ from GENERIC by less than `4e-7 · sqrt( 2·n_coeff )`, typically by
   less than 1e-6; with two devices and `reciprocal = True` the difference is scaled by
-  `2 / sqrt( 2 + 2·c )`, at most about 1.7 for the presets
+  `2 / sqrt( 2 + 2·c )`, at most about 1.7 for the presets; with 2 sinusoids the difference can
+  exceed this scaled bound, measured up to about 20 times
 - Accuracy far from the origin: the argument `f_n·x` is known to about 1e-16 of its size. The
   bound between the kernels holds up to about 1e9 periods of the sinusoids; beyond that both
   kernels lose accuracy at the same rate

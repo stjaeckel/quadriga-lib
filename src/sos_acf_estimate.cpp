@@ -31,8 +31,9 @@ Monte-Carlo estimate of the ACF of one generator
 - Estimates the autocorrelation function (ACF) of one realisation of a generator from its values at random
   positions, without using the frequencies other than through [[sos_val]]
 - Draws `2·n_pos` positions, uniformly in a cube with half edge `0.4·max(bins)` around the origin, evaluates
-  the generator there, and for each distance bin computes the correlation coefficient between the two values
-  of all position pairs whose distance falls into the bin
+  the generator there, and for each distance bin computes the mean of the product of the two values of all
+  position pairs whose distance falls into the bin. This uses the zero mean and unit variance of the generator,
+  so the estimate is not limited to [-1, 1]
 - Positions: a matrix `[2·n_pos, 3]` is filled column by column (all x, then all y, then all z) with
   `( 2·u - 1 ) · 0.4·max(bins)`, where `u` comes from the random stream described in [[sos_init]]
 - Bin `n` covers the distances from the midpoint between `bins(n-1)` and `bins(n)` (excluded) to the midpoint
@@ -44,7 +45,9 @@ Monte-Carlo estimate of the ACF of one generator
   positions. Two links form a pair if the distances between their first devices and between their second devices
   fall into the same bin; for the two-device generator of [[sos_val]] the estimate approximates the square of
   the ACF
-- The estimate describes one realisation; it scatters around the ACF of the sinusoids
+- The estimate describes one realisation and scatters around the ACF of the sinusoids, by about 0.25 at one
+  decorrelation distance when `max(bins)` is 5 decorrelation distances; the mean over many realisations (phases)
+  approaches that ACF
 - The pairs are searched in parallel and added in a fixed order; the result does not depend on the number
   of threads. Run time and memory: `2·n_pos^2` pairs for one device, at most 36 MB for the pairs of a block
   of rows
@@ -154,17 +157,14 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(const arma::Mat<dtype> &spatial_
         return std::sqrt(dx * dx + dy * dy + dz * dz);
     };
 
-    // Sums for the correlation coefficient of each bin: count, x, y, x^2, y^2, x·y, distance
+    // Sums of each bin: count, x·y, distance. The estimate is the mean of x·y: the generator has zero mean and unit
+    // variance, so this is the ACF without the bias that the mean and variance of one realisation would add
     auto correlate = [&](const std::vector<double> &acc, arma::uword b, double &coeff, double &mean_dist)
     {
-        const double *a = &acc[7 * b];
+        const double *a = &acc[3 * b];
         coeff = std::numeric_limits<double>::quiet_NaN(), mean_dist = coeff;
         if (a[0] > 5.5)
-        {
-            double n = a[0], cov = a[5] / n - a[1] * a[2] / (n * n);
-            double vx = a[3] / n - a[1] * a[1] / (n * n), vy = a[4] / n - a[2] * a[2] / (n * n);
-            coeff = cov / std::sqrt(vx * vy), mean_dist = a[6] / n;
-        }
+            coeff = a[1] / a[0], mean_dist = a[2] / a[0];
     };
 
     // The GENERIC kernel is used: this is an offline tool and its result should not depend on the CPU
@@ -207,14 +207,14 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(const arma::Mat<dtype> &spatial_
                 const double x = pv[i];
                 for (arma::uword k = 0; k < n_pairs[i - r0]; ++k)
                 {
-                    double y = pv[p[k].j], *a = &acc[7 * p[k].bin];
-                    a[0] += 1.0, a[1] += x, a[2] += y, a[3] += x * x, a[4] += y * y, a[5] += x * y, a[6] += p[k].dist;
+                    double *a = &acc[3 * p[k].bin];
+                    a[0] += 1.0, a[1] += x * pv[p[k].j], a[2] += p[k].dist;
                 }
             }
         }
     };
 
-    std::vector<double> acc(7 * n_bin);
+    std::vector<double> acc(3 * n_bin);
     pv = val.memptr();
     pair_sums(n_all, false, acc);
 

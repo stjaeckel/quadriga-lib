@@ -115,8 +115,9 @@ Monte-Carlo estimate of the ACF of one generator
 - Estimates the autocorrelation function (ACF) of one realisation of a generator from its values at
   random positions
 - Draws `2·n_pos` positions, uniformly in a cube with half edge `0.4·max(bins)` around the origin,
-  evaluates the generator there, and for each distance bin computes the correlation coefficient
-  between the two values of all position pairs whose distance falls into the bin
+  evaluates the generator there, and for each distance bin computes the mean of the product of the
+  two values of all position pairs whose distance falls into the bin. This uses the zero mean and
+  unit variance of the generator, so the estimate is not limited to [-1, 1]
 - Positions: an array `(2·n_pos, 3)` is filled column by column (all x, then all y, then all z)
   with `( 2·u - 1 ) · 0.4·max(bins)`, where `u` comes from the random stream described in
   [[sos.init]]
@@ -129,7 +130,9 @@ Monte-Carlo estimate of the ACF of one generator
   positions. Two links form a pair if the distances between their first devices and between their second devices
   fall into the same bin; for the two-device generator of [[sos.val]] the estimate approximates the square of
   the ACF
-- The estimate describes one realisation; it scatters around the ACF of the sinusoids
+- The estimate describes one realisation and scatters around the ACF of the sinusoids, by about 0.25
+  at one decorrelation distance when `max(bins)` is 5 decorrelation distances; the mean over many
+  realisations (phases) approaches that ACF
 - Run time grows with `n_pos^2`; the result does not depend on the number of threads
 
 ## Usage:
