@@ -1047,7 +1047,7 @@ void quadriga_lib::qdant_write(
 - **`arrayant_vec`** — Vector form: non-empty vector of valid arrayant objects, written with the sequential IDs
   `1, 2, ..., n_entries` and a `[n_entries, 1]` layout of these IDs
 - **`id`** *(optional)* — Target ID in the file; an entry with this ID is replaced; `0` appends with
-  `max_existing_id + 1`, or 1 in a new file
+  `max_existing_id + 1` (an error when the file holds ID 4294967295), or 1 in a new file
 - **`layout`** *(optional)* — Matrix of entry IDs that arranges the file; every value must be an ID in the file (0 is
   not accepted); empty: the layout in the file is replaced by a `[1, n]` row of all IDs in file order, so a custom
   layout must be passed again with every write that should keep it

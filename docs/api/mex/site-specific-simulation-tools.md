@@ -305,12 +305,14 @@ Also in: [C++](../cpp/site-specific-simulation-tools.md#obj_file_write) · [Pyth
 - Supply geometry as either `mesh`, or as `vert_list` and `face_ind`; giving both, or neither, is an error
 - With `mesh`, `vert_list_out` and `face_ind_out` are derived from it, merging vertices of the same
   object that are closer than `threshold` (no merging across objects)
-- With `vert_list` and `face_ind`, the geometry is written unchanged
+- With `vert_list` and `face_ind`, each object gets its own block of the vertices it uses, in first-use order, so
+  [obj_file_read](#obj_file_read) returns the same faces with renumbered vertices; unused vertices are dropped and vertices shared by
+  several objects are written once per object
 - Faces are written grouped by object; the faces of each object must form a contiguous block in `obj_ind`
 - Without `obj_ind` and `obj_names`, a single object named `object` is written
 - With `split_loose_parts`, each object is split into connected components ("separate by loose parts");
   faces sharing a vertex belong to the same part, and parts of a split object are named `name.001`, `name.002`, ...
-- Without `mtl_ind`, no `usemtl` tags and no `.mtl` file are written
+- Without `mtl_ind` and `csv_ind`, no `usemtl` tags and no `.mtl` file are written
 - A face with `mtl_ind = 0` that follows a face with a material in the same object (or part) is preceded by
   `usemtl (null)`, which [obj_file_read](#obj_file_read) reads back as 0; the `.mtl` gets no `(null)` entry. Face order and objects
   are unchanged; a material named `(null)` that is used by a face is rejected with an error (unused entries of
@@ -335,15 +337,15 @@ Also in: [C++](../cpp/site-specific-simulation-tools.md#obj_file_write) · [Pyth
 - **`fn`** — Path to the output `.obj` file; must end in `.obj`; if empty, no file is written (outputs are still computed)
 - **`mesh`** — Triangle coordinates `{X1,Y1,Z1,...,X3,Y3,Z3}` per row; `[n_mesh, 9]`; mutually exclusive with `vert_list` and `face_ind`
 - **`obj_ind`** — 1-based object index per face; `[n_mesh]`; each object must form a contiguous block
-- **`mtl_ind`** — 1-based material index per face (0 = no material); `[n_mesh]`; omit or pass `[]` for no materials
-- **`obj_names`** — Object names; cell array of strings; length >= max(obj_ind); required if `obj_ind` is given
-- **`mtl_names`** — Material names; cell array of strings; length >= max(mtl_ind); required if `mtl_ind` is given
-- **`vert_list`** — Vertex positions; `[n_vert, 3]`; only valid with `face_ind`; written unchanged
+- **`mtl_ind`** — 1-based material index per face (0 = no material); `[n_mesh]`; omit or pass `[]` for no materials or the materials of `csv_ind`
+- **`obj_names`** — Object names; cell array of strings; length >= max(obj_ind); required if `obj_ind` is given; not empty or white space only, no line break
+- **`mtl_names`** — Material names; cell array of strings; length >= max(mtl_ind); required if `mtl_ind` is given; no line break
+- **`vert_list`** — Vertex positions; `[n_vert, 3]`; only valid with `face_ind`
 - **`face_ind`** — 1-based vertex indices per face; `[n_mesh, 3]`; required with `vert_list`
 - **`bsdf`** — Principled BSDF values for the `.mtl` file; `[n_mtl, 17]`; see [obj_file_read](#obj_file_read) for the column layout
 - **`threshold`** — Vertex co-location distance for merging within an object; default: 0.001 (1 mm)
-- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; validated if given
-- **`csv_names`** *(optional)* — EM/acoustic material names; cell array of strings; required to write the `.csv`
+- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; stored as the `usemtl` material names, which [obj_file_read](#obj_file_read) looks up in the written `.csv`; without `mtl_ind`, the faces get their `csv_names` as `usemtl` names; with `mtl_ind`, each face's material name must read back as its `csv_ind` (the name or its part before the first dot in `csv_names`, else 0)
+- **`csv_names`** *(optional)* — EM/acoustic material names, unique, not empty, without comma, line break or leading `#` or `"`; cell array of strings; required to write the `.csv`
 - **`csv_prop`** *(optional)* — Material properties as a struct; each field is one CSV column holding a vector of length `numel(csv_names)`
 - **`csv_write_defaults`** — If true, also write canonical columns absent from `csv_prop` using their defaults; default: false
 - **`split_loose_parts`** — If true, split each object into connected components; default: false

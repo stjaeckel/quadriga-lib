@@ -155,7 +155,7 @@ TEST_CASE("Test OBJ File Read - Simple test")
     CHECK(mtl_names.size() == 0);
 
     CHECK(csv_names.size() > 1);     // full default table returned
-    CHECK(csv_names[0] == "air");    // air is the first table entry
+    CHECK(csv_names[0] == "vacuum"); // vacuum is the first table entry
     CHECK(csv_prop.count("a") == 1); // table has at least the 'a' column
 
     CHECK(arma::approx_equal(vert_list, vert_list_correct, "absdiff", 1e-14));
@@ -168,7 +168,7 @@ TEST_CASE("Test OBJ File Read - Simple test")
     CHECK(arma::all(csv_ind == 0U));
     CHECK(obj_names[0] == "Cube");
 
-    // Air at csv row 0 is transparent
+    // Vacuum at csv row 0 is transparent
     CHECK(em_row_matches(csv_prop, 0, {1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}));
 
     std::remove("cube.obj");
@@ -261,12 +261,34 @@ TEST_CASE("Test OBJ File Read - Table-only (empty fn_obj)")
     CHECK(n == 0ULL);
     CHECK(csv_ind.is_empty());   // no faces
     CHECK(csv_names.size() > 1); // full table
-    CHECK(csv_names[0] == "air");
+    CHECK(csv_names[0] == "vacuum");
     CHECK(em_row_matches(csv_prop, 0, {1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}));
 
     // Every present column has the same length as csv_names
     for (const auto &kv : csv_prop)
         CHECK(kv.second.size() == csv_names.size());
+}
+
+// The built-in table and the shipped file data/materials_rf.csv list the same materials in the same order with the
+// same values, so that a material index means the same with and without the file
+TEST_CASE("Test OBJ File Read - Built-in table equals data/materials_rf.csv")
+{
+    std::vector<std::string> names_builtin, names_file;
+    std::unordered_map<std::string, std::vector<double>> prop_builtin, prop_file;
+    quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                        "", nullptr, &names_builtin, &prop_builtin);
+    quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                        "data/materials_rf.csv", nullptr, &names_file, &prop_file);
+    CHECK(names_builtin == names_file);
+    REQUIRE(prop_builtin.size() == prop_file.size());
+    for (const auto &kv : prop_builtin)
+    {
+        REQUIRE(prop_file.count(kv.first) == 1);
+        const auto &v = prop_file.at(kv.first);
+        REQUIRE(v.size() == kv.second.size());
+        for (size_t i = 0; i < v.size(); ++i)
+            CHECK(std::abs(v[i] - kv.second[i]) <= 1e-12 * std::max(1.0, std::abs(v[i])));
+    }
 }
 
 TEST_CASE("Test OBJ File Read - Custom material CSV")

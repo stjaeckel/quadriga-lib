@@ -125,6 +125,9 @@ void quadriga_lib::mitsuba_xml_file_write(const std::string &fn,
                                           const arma::Mat<dtype> &bsdf,
                                           bool map_to_itu_materials)
 {
+    if (face_ind.n_rows == 0)
+        throw std::invalid_argument("Input 'face_ind' must not be empty; there are no faces to write.");
+
     if (face_ind.n_cols != 3)
         throw std::invalid_argument("Input 'face_ind' must have 3 columns.");
 

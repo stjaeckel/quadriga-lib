@@ -72,13 +72,13 @@ assertTrue( all( obj_ind == 1 ) );
 assertEqual( obj_names{1,1}, 'Cube' );
 
 % No usemtl in the file -> no materials assigned (no synthetic "default");
-% csv side is still the full default table with air at row 1
+% csv side is still the full default table with vacuum at row 1
 assertTrue( isempty(mtl_names) );
 assertTrue( numel(csv_names) > 1 );
-assertEqual( csv_names{1,1}, 'air' );
+assertEqual( csv_names{1,1}, 'vacuum' );
 assertTrue( all( mtl_ind == 0 ) );   % no material
 assertTrue( all( csv_ind == 0 ) );   % no material
-% Air at csv row 1 is transparent (a = 1)
+% Vacuum at csv row 1 is transparent (a = 1)
 assertElementsAlmostEqual( prop_at(csv_prop, 'a', 1), 1.0, 'absolute', 1e-14 );
 
 % Two planes, second uses a named ITU material

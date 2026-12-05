@@ -753,7 +753,7 @@ static std::string qd_qdant_float_columns(const arma::Mat<dtype> &values)
 // 'input_error' is set to true when the error is in the arguments (layout refers to an ID that is not in the file),
 // false when it is in the file
 template <typename dtype> // float or double
-static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
+static std::string qd_arrayant_qdant_write(const std::string &fn, const unsigned id,
                                     const std::string *name,
                                     const arma::Cube<std::complex<dtype>> *e_theta, const arma::Cube<std::complex<dtype>> *e_phi,
                                     const arma::Col<dtype> *azimuth_grid, const arma::Col<dtype> *elevation_grid,
@@ -768,7 +768,7 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
         *input_error = false;
 
     std::string pfx = "";
-    int ID = id;
+    unsigned ID = id;
 
     // Load the file if it exists, else start a new document
     pugi::xml_document doc;
@@ -834,9 +834,15 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
         // Search for existing arrayant in file if ID is given
         if (ID > 0)
         {
-            // Find ID in file
+            // Find ID in file; the first arrayant node is ID 1 if it has no ID, as in the reader
             std::string attr_name = "id", attr_value = std::to_string(ID);
             node_arrayant = node_qdant.find_child_by_attribute(node_name.c_str(), attr_name.c_str(), attr_value.c_str());
+            if (node_arrayant.empty() && ID == 1)
+            {
+                pugi::xml_node node_first = node_qdant.child(node_name.c_str());
+                if (!node_first.empty() && !qd_qdant_has_id(node_first))
+                    node_arrayant = node_first;
+            }
 
             if (node_arrayant.empty()) // Append new arrayant to file
             {
@@ -850,6 +856,8 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
         }
         else // ID not given
         {
+            if (ids.n_elem != 0 && ids.max() == 4294967295U)
+                return "Cannot append to the file: it already holds the largest arrayant ID 4294967295; pass 'id' to replace an entry.";
             ID = ids.n_elem == 0 ? 1 : ids.max() + 1;
             node_arrayant = node_qdant.append_child((pfx + "arrayant").c_str());
             node_arrayant.append_attribute("id").set_value(ID);
@@ -1249,7 +1257,7 @@ void quadriga_lib::qdant_write(
 - **`arrayant_vec`** — Vector form: non-empty vector of valid arrayant objects, written with the sequential IDs
   `1, 2, ..., n_entries` and a `[n_entries, 1]` layout of these IDs
 - **`id`** *(optional)* — Target ID in the file; an entry with this ID is replaced; `0` appends with
-  `max_existing_id + 1`, or 1 in a new file
+  `max_existing_id + 1` (an error when the file holds ID 4294967295), or 1 in a new file
 - **`layout`** *(optional)* — Matrix of entry IDs that arranges the file; every value must be an ID in the file (0 is
   not accepted); empty: the layout in the file is replaced by a `[1, n]` row of all IDs in file order, so a custom
   layout must be passed again with every write that should keep it

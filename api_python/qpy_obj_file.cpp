@@ -110,11 +110,13 @@ Write a Wavefront .obj file
 - Supply geometry as either `mesh`, or as `vert_list` and `face_ind`; giving both, or neither, is an error
 - With `mesh`, `vert_list_out` and `face_ind_out` are derived from it, merging vertices of the same object
   that are closer than `threshold` (no merging across objects)
-- With `vert_list` and `face_ind`, the geometry is written unchanged
+- With `vert_list` and `face_ind`, each object gets its own block of the vertices it uses, in first-use order, so
+  [[obj_file_read]] returns the same faces with renumbered vertices; unused vertices are dropped and vertices shared by
+  several objects are written once per object
 - Faces are written grouped by object; the faces of each object must form a contiguous block in `obj_ind`
 - With `split_loose_parts`, each object is split into connected components ("separate by loose parts");
   faces sharing a vertex belong to the same part, and parts of a split object are named `name.001`, `name.002`, ...
-- Without `mtl_ind`, no `usemtl` tags and no `.mtl` file are written
+- Without `mtl_ind` and `csv_ind`, no `usemtl` tags and no `.mtl` file are written
 - A face with `mtl_ind = 0` that follows a face with a material in the same object (or part) is preceded by
   `usemtl (null)`, which [[obj_file_read]] reads back as 0; the `.mtl` gets no `(null)` entry. Face order and objects
   are unchanged; a material named `(null)` that is used by a face is rejected with a `ValueError` (unused entries of
@@ -140,15 +142,15 @@ vert_list_out, face_ind_out = quadriga_lib.RTtools.obj_file_write( fn, mesh, obj
 - **`fn`** — Path to the output `.obj` file; must end in `.obj`; if empty, no file is written (outputs are still computed)
 - **`mesh`** — Triangle coordinates `{X1,Y1,Z1,...,X3,Y3,Z3}` per row; `(n_mesh, 9)`; mutually exclusive with `vert_list` and `face_ind`; default: None
 - **`obj_ind`** — 0-based object index per face; `(n_mesh,)`; each object must form a contiguous block; default: None
-- **`mtl_ind`** — 1-based material index per face (0 = no material; the `mtl_ind`/`csv_ind` output of [[obj_file_read]]); `(n_mesh,)`; omit (None) for no materials; default: None
-- **`obj_names`** — Object names; list of str; length > max(obj_ind); required if `obj_ind` is given; default: None
-- **`mtl_names`** — Material names; list of str; length > max(mtl_ind); required if `mtl_ind` is given; default: None
-- **`vert_list`** — Vertex positions; `(n_vert, 3)`; only valid with `face_ind`; written unchanged; default: None
+- **`mtl_ind`** — 1-based material index per face (0 = no material; the `mtl_ind`/`csv_ind` output of [[obj_file_read]]); `(n_mesh,)`; omit (None) for no materials or the materials of `csv_ind`; default: None
+- **`obj_names`** — Object names; list of str; length > max(obj_ind); required if `obj_ind` is given; not empty or white space only, no line break; default: None
+- **`mtl_names`** — Material names; list of str; length >= max(mtl_ind); required if `mtl_ind` is given; no line break; default: None
+- **`vert_list`** — Vertex positions; `(n_vert, 3)`; only valid with `face_ind`; default: None
 - **`face_ind`** — 0-based vertex indices per face; `(n_mesh, 3)`; required with `vert_list`; default: None
 - **`bsdf`** — Principled BSDF values for the `.mtl` file; `(n_mtl, 17)`; see [[obj_file_read]] for the column layout; default: None
 - **`threshold`** — Vertex co-location distance for merging within an object; default: 0.001 (1 mm)
-- **`csv_ind`** — 1-based EM/acoustic-material index per face (0 = no material); `(n_mesh,)`; validated if given; default: None
-- **`csv_names`** — EM/acoustic material names (the full table); list of str; required to write the `.csv`; default: None
+- **`csv_ind`** — 1-based EM/acoustic-material index per face (0 = no material); `(n_mesh,)`; stored as the `usemtl` material names, which [[obj_file_read]] looks up in the written `.csv`; without `mtl_ind`, the faces get their `csv_names` as `usemtl` names; with `mtl_ind`, each face's material name must read back as its `csv_ind` (the name or its part before the first dot in `csv_names`, else 0); default: None
+- **`csv_names`** — EM/acoustic material names (the full table), unique, not empty, without comma, line break or leading `#` or `"`; list of str; required to write the `.csv`; default: None
 - **`csv_prop`** — Material properties as a `dict`; each key is one CSV column mapping to a 1D array of length `len(csv_names)`; default: None
 - **`csv_write_defaults`** — If True, also write canonical columns absent from `csv_prop` using their defaults; default: False
 - **`split_loose_parts`** — If True, split each object into connected components; default: False

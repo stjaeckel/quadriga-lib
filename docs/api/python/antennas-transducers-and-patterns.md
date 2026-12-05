@@ -879,8 +879,8 @@ quadriga_lib.arrayant.qdant_write( fn, arrayant )
   (raises `RuntimeError` and leaves the file unchanged)
 - **`arrayant`** — Arrayant dict ([arrayant](#arrayant)); 4D pattern arrays hold a multi-frequency array, written with
   the sequential IDs `1, 2, ..., n_freq` and an `(n_freq, 1)` layout of these IDs
-- **`id`** — Target ID in the file; an entry with this ID is replaced; 0 appends with `max_existing_id + 1`, or 1 in a
-  new file; ignored for 4D input; default: 0
+- **`id`** — Target ID in the file; an entry with this ID is replaced; 0 appends with `max_existing_id + 1` (an error
+  when the file holds ID 4294967295), or 1 in a new file; ignored for 4D input; default: 0
 - **`layout`** — Integer matrix of entry IDs that arranges the file; every value must be an ID in the file (0 is not
   accepted); ignored for 4D input; default: `None`, which replaces the layout in the file by a `(1, n)` row of all IDs
   in file order, so a custom layout must be passed again with every write that should keep it

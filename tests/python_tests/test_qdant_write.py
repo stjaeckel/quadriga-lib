@@ -314,6 +314,18 @@ class TestQdantWriteReadSingleFreq(unittest.TestCase):
         finally:
             if os.path.exists(fn): os.unlink(fn)
 
+    def test_write_id_above_int32(self):
+        """IDs above 2**31 - 1 are written and read back."""
+        ant = make_dipole_single(res=10.0)
+        ant['name'] = 'big'
+        fn = _temp_qdant()
+        try:
+            self.assertEqual(arrayant.qdant_write(fn, ant, id=3000000000), 3000000000)
+            out, _ = arrayant.qdant_read(fn, ids=3000000000)
+            self.assertEqual(out['name'], 'big')
+        finally:
+            if os.path.exists(fn): os.unlink(fn)
+
     def test_default_reads_single_entry(self):
         """Default read (all entries) of a file with one entry returns that entry."""
         ant = make_dipole_single(res=10.0)

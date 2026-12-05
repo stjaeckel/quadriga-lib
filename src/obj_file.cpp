@@ -31,8 +31,8 @@
 // Only columns carrying non-default data are listed; consumers supply their own defaults for absent columns.
 static const char *DEFAULT_MATERIAL_CSV =
     "name,a,b,c,d,att\n"
-    "air,1.0,0.0,0.0,0.0,0.0\n"
     "vacuum,1.0,0.0,0.0,0.0,0.0\n"
+    "air,1.0,0.0,0.0,0.0,0.0\n"
     "textiles,1.5,0.0,5e-5,0.62,0.0\n"
     "plastic,2.44,0.0,2.33e-5,1.0,0.0\n"
     "ceramic,6.5,0.0,0.0023,1.32,0.0\n"
@@ -1049,7 +1049,7 @@ arma::uword quadriga_lib::obj_file_read(const std::string &fn, arma::Mat<dtype> 
                 abc[k] = neg[k] ? i_vert - (arma::uword)mag[k] : (arma::uword)mag[k] - 1;
             }
 
-            // Assign material (lazily create a "default" entry for faces before any usemtl)
+            // Assign material (0 for faces before any usemtl)
             if (p_mtl != nullptr)
                 p_mtl[i_face] = cur_mtl;
             if (p_csv != nullptr)
@@ -1163,13 +1163,15 @@ Write a triangulated Wavefront .obj (and .mtl) file
 
 - Supply geometry as either `mesh`, or as `vert_list` + `face_ind`; giving both, or neither, is an error
 - With `mesh`: `vert_list_out` + `face_ind_out` are derived from it, merging vertices of the same object that
-  are closer than `threshold` (no merging across objects). With `vert_list`/`face_ind`: data is written unchanged
+  are closer than `threshold` (no merging across objects). With `vert_list`/`face_ind`: each object gets its own block of
+  the vertices it uses, in first-use order, so [[obj_file_read]] returns the same faces with renumbered vertices;
+  unused vertices are dropped and vertices shared by several objects are written once per object
 - Faces are written grouped by object; the faces of each object must form a contiguous block in `obj_ind`
 - Without `obj_ind`/`obj_names`: a single object named `object` is written
 - With `split_loose_parts`: objects are separated into connected components ("separate by loose parts"); connectivity
   follows the welded vertex list, so unwelded input geometry yields one part per face
-- Without `mtl_ind`: no `usemtl` tags and no `.mtl` file are written. With `mtl_ind`, each face carries a
-  1-based material index (0 = no material, leaving that face unassigned); leave `mtl_ind` empty to omit materials entirely
+- Without `mtl_ind` and `csv_ind`: no `usemtl` tags and no `.mtl` file are written. With `mtl_ind`, each face carries a
+  1-based material index (0 = no material, leaving that face unassigned); leave `mtl_ind` and `csv_ind` empty to omit materials entirely
 - A face with `mtl_ind = 0` that follows a face with a material in the same object (or part) is preceded by
   `usemtl (null)`, which [[obj_file_read]] reads back as 0; the `.mtl` gets no `(null)` entry. Face order and objects
   are unchanged. A material named `(null)` that is used by a face is therefore rejected (`std::invalid_argument`);
@@ -1209,14 +1211,14 @@ void obj_file_write(
 - **`mesh`** *(optional)* — Triangle coordinates `{x1,y1,z1,...,x3,y3,z3}` per row; `[n_mesh, 9]`; mutually exclusive with `vert_list`/`face_ind`
 - **`obj_ind`** *(optional)* — 0-based object index per face; `[n_mesh]`; each object must be a contiguous block
 - **`mtl_ind`** *(optional)* — 1-based material index per face (0 = no material); `[n_mesh]`; empty for no materials
-- **`obj_names`** *(optional)* — Object names; length > `max(obj_ind)`; required if `obj_ind` is given
-- **`mtl_names`** *(optional)* — Material names; length ≥ `max(mtl_ind)` (1-based); required if `max(mtl_ind)` > 0
-- **`vert_list`** *(optional)* — Vertex positions; `[n_vert, 3]`; only with `face_ind`, written unchanged
+- **`obj_names`** *(optional)* — Object names; length > `max(obj_ind)`; required if `obj_ind` is given; not empty or white space only, no line break
+- **`mtl_names`** *(optional)* — Material names; length ≥ `max(mtl_ind)` (1-based); required if `max(mtl_ind)` > 0; no line break
+- **`vert_list`** *(optional)* — Vertex positions; `[n_vert, 3]`; only with `face_ind`
 - **`face_ind`** *(optional)* — 0-based vertex indices per face; `[n_mesh, 3]`; required with `vert_list`
 - **`bsdf`** *(optional)* — Principled BSDF for the `.mtl`; `[n_mtl, 17]`; see [[obj_file_read]] for columns
 - **`threshold`** *(optional)* — Vertex co-location distance for merging within an object; default 1 mm
-- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; optional, validated if given
-- **`csv_names`** *(optional)* — EM/acoustic material names (the full table); writing the `.csv` requires this
+- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; stored as the `usemtl` material names, which [[obj_file_read]] looks up in the written `.csv`; without `mtl_ind`, the faces get their `csv_names` as `usemtl` names; with `mtl_ind`, each face's material name must read back as its `csv_ind` (the name or its part before the first dot in `csv_names`, else 0)
+- **`csv_names`** *(optional)* — EM/acoustic material names (the full table), unique, not empty, without comma, line break or leading `#` or `"`; writing the `.csv` requires this
 - **`csv_prop`** *(optional)* — Material properties keyed by column name; each vector must have one value per `csv_names` entry
 - **`csv_write_defaults`** *(optional)* — If `true`, also write canonical columns absent from `csv_prop`, using their defaults
 - **`split_loose_parts`** *(optional)* — If `true`, split each object into connected components (faces sharing a vertex); parts of a split object are named `name.001`, `name.002`, ...
@@ -1311,6 +1313,13 @@ void quadriga_lib::obj_file_write(const std::string &fn,
             throw std::invalid_argument("'obj_names' is missing or too short for the given 'obj_ind'.");
     }
 
+    // An empty name gives an "o" line that obj_file_read ignores, which merges the object with the one before; a line
+    // break would split the "o" line
+    for (size_t i = 0; i < obj_names.size(); ++i)
+        if (qd_trim_ws(obj_names[i]).empty() || obj_names[i].find_first_of("\r\n") != std::string::npos)
+            throw std::invalid_argument("Entry " + std::to_string(i) +
+                                        ": Names in 'obj_names' must not be empty or white space only and have no line break.");
+
     // Validate mtl_ind
     if (!mtl_ind.empty())
     {
@@ -1323,10 +1332,16 @@ void quadriga_lib::obj_file_write(const std::string &fn,
         if (!bsdf.empty() && (bsdf.n_cols != 17 || bsdf.n_rows < n_mtl))
             throw std::invalid_argument("Input 'bsdf' must have 17 columns and one row per material.");
 
-        // "(null)" marks faces without material in the written file (see below); a used material cannot carry it
+        // "(null)" marks faces without material in the written file (see below); a used material cannot carry it, also
+        // not with blanks around it, which obj_file_read does not read
         for (arma::uword i = 0; i < n_mtl; ++i)
-            if (mtl_names[i] == "(null)" && arma::any(mtl_ind == i + 1))
+            if (qd_trim_ws(mtl_names[i]) == "(null)" && arma::any(mtl_ind == i + 1))
                 throw std::invalid_argument("Material name '(null)' is reserved for faces without material; rename it.");
+
+        // A line break would split the "usemtl" line
+        for (size_t i = 0; i < mtl_names.size(); ++i)
+            if (mtl_names[i].find_first_of("\r\n") != std::string::npos)
+                throw std::invalid_argument("Entry " + std::to_string(i) + ": Names in 'mtl_names' must have no line break.");
     }
     else if (!bsdf.empty())
         throw std::invalid_argument("'bsdf' requires 'mtl_ind' and 'mtl_names'.");
@@ -1352,6 +1367,31 @@ void quadriga_lib::obj_file_write(const std::string &fn,
             if (csv_ind.max() > n_csv) // csv_ind is 1-based; 0 = no material
                 throw std::invalid_argument("Input 'csv_ind' references a material outside 'csv_names'.");
         }
+
+        // The names must read back from the .csv, which is written unquoted: obj_file_read drops the blanks around a
+        // name, splits cells at commas and lines at line breaks, and takes a leading '#' as a comment, a '"' as a quote
+        std::unordered_set<std::string> seen;
+        for (size_t i = 0; i < csv_names.size(); ++i)
+        {
+            const std::string name = qd_trim_ws(csv_names[i]);
+            if (name.empty() || name[0] == '#' || name[0] == '"' || name.find_first_of(",\r\n") != std::string::npos ||
+                !seen.insert(name).second)
+                throw std::invalid_argument("Entry " + std::to_string(i) + ": Names in 'csv_names' must be unique, not empty and "
+                                            "without comma, line break or leading '#' or '\"'.");
+        }
+    }
+
+    // The file stores csv_ind as the material names of the faces, which obj_file_read looks up in the .csv: without
+    // mtl_ind, the faces get the csv_names as material names; with both, each face's name must read back as its csv_ind
+    // (checked below, once the written names are known)
+    const bool csv_as_mtl = mtl_ind.empty() && !csv_ind.empty();
+    const arma::uvec &mtl_ind_w = csv_as_mtl ? csv_ind : mtl_ind;
+    const std::vector<std::string> &mtl_names_w = csv_as_mtl ? csv_names : mtl_names;
+    if (csv_as_mtl)
+    {
+        for (const arma::uword c : csv_ind)
+            if (c != 0 && qd_trim_ws(csv_names[c - 1]) == "(null)")
+                throw std::invalid_argument("Material name '(null)' is reserved for faces without material; rename it.");
     }
 
     // Build / reference the indexed geometry
@@ -1404,15 +1444,15 @@ void quadriga_lib::obj_file_write(const std::string &fn,
 
     auto mtlid = [&](arma::uword f) -> arma::uword
     {
-        if (mtl_ind.empty())
+        if (mtl_ind_w.empty())
             return NO_MTL;
-        const arma::uword v = mtl_ind.at(f);
+        const arma::uword v = mtl_ind_w.at(f);
         return (v == 0) ? NO_MTL : v - 1; // 1-based -> 0-based; 0 = no material
     };
 
     // Materials actually used (nonzero, sorted, unique)
     std::set<arma::uword> used_mtl;
-    if (!mtl_ind.empty())
+    if (!mtl_ind_w.empty())
         for (arma::uword f = 0; f < n_mesh; ++f)
             if (const arma::uword m = mtlid(f); m != NO_MTL)
                 used_mtl.insert(m); // 0-based material row (no-material faces skipped)
@@ -1440,12 +1480,14 @@ void quadriga_lib::obj_file_write(const std::string &fn,
         // Group the used material rows by name (used_mtl is sorted, so rows stay ascending)
         std::map<std::string, std::vector<arma::uword>> by_name;
         for (const arma::uword id : used_mtl)
-            by_name[mtl_names[id]].push_back(id);
+            by_name[mtl_names_w[id]].push_back(id);
 
         // Reserve every base name so generated suffixes cannot collide with an existing name
         std::unordered_set<std::string> taken;
         for (const auto &kv : by_name)
             taken.insert(kv.first);
+        for (const auto &name : csv_names) // A suffixed name must not be the name of another row of the .csv
+            taken.insert(qd_trim_ws(name));
 
         for (const auto &kv : by_name)
         {
@@ -1488,6 +1530,33 @@ void quadriga_lib::obj_file_write(const std::string &fn,
         }
 
         std::sort(mtl_write_order.begin(), mtl_write_order.end()); // keep .mtl in material-row order
+    }
+
+    // With mtl_ind and csv_ind, each face's written material name must give its csv_ind when obj_file_read looks it up
+    // in the .csv: the name, else its part before the first dot, else 0 (no material)
+    if (!mtl_ind.empty() && !csv_ind.empty())
+    {
+        std::unordered_map<std::string, arma::uword> csv_row; // trimmed name -> 1-based row
+        for (size_t i = 0; i < csv_names.size(); ++i)
+            csv_row.emplace(qd_trim_ws(csv_names[i]), (arma::uword)i + 1);
+        std::unordered_map<arma::uword, arma::uword> read_back; // used material row -> csv_ind read from its name
+        for (const auto &kv : mtl_out_name)
+        {
+            const std::string name = qd_trim_ws(kv.second);
+            auto it = csv_row.find(name);
+            if (it == csv_row.end())
+                it = csv_row.find(qd_base_material_name(name));
+            read_back[kv.first] = it == csv_row.end() ? 0 : it->second;
+        }
+        for (arma::uword f = 0; f < n_mesh; ++f)
+        {
+            const arma::uword m = mtlid(f), c = m == NO_MTL ? 0 : read_back.at(m);
+            if (c != csv_ind.at(f))
+                throw std::invalid_argument("Entry " + std::to_string(f) + ": The material name '" +
+                                            (m == NO_MTL ? std::string("(null)") : mtl_out_name.at(m)) +
+                                            "' reads back as 'csv_ind' " + std::to_string(c) + " instead of " +
+                                            std::to_string(csv_ind.at(f)) + ".");
+        }
     }
 
     // Text that reads back as the same value (also maps -0 -> 0), independent of the C locale

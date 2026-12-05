@@ -103,8 +103,8 @@ Built-in material table used by [obj_file_read](../api/cpp/site-specific-simulat
 
 | Name                  | a     | b      | c       | d      | att  | Range (GHz) | Source         |
 | --------------------- | ----: | -----: | ------: | -----: | ---: | ----------: | -------------- |
-| air                   | 1.0   | 0.0    | 0.0     | 0.0    | 0.0  | 0.001–100   | P.2040-3       |
 | vacuum                | 1.0   | 0.0    | 0.0     | 0.0    | 0.0  | 0.001–100   | P.2040-3       |
+| air                   | 1.0   | 0.0    | 0.0     | 0.0    | 0.0  | 0.001–100   | P.2040-3       |
 | textiles              | 1.5   | 0.0    | 5e-5    | 0.62   | 0.0  | 1–100       | estimate       |
 | plastic               | 2.44  | 0.0    | 2.33e-5 | 1.0    | 0.0  | 1–100       | estimate       |
 | ceramic               | 6.5   | 0.0    | 0.0023  | 1.32   | 0.0  | 1–100       | estimate       |
@@ -133,7 +133,7 @@ Built-in material table used by [obj_file_read](../api/cpp/site-specific-simulat
 ### Notes
 
 - The P.2040-3 rows are Rec. ITU-R P.2040-3, Table 3. Its frequency ranges are not hard limits but indicate the measurements behind each fit, except for the three ground types, which must not be used outside 1–10 GHz.
-- `air` and `vacuum` are rows 1 and 2, identical (lossless free space). A face with no material (index 0) is also treated as air.
+- `vacuum` and `air` are rows 1 and 2, identical (lossless free space). A face with no material (index 0) is also treated as air.
 - `itu_vegetation` follows the specific attenuation of woodland in Rec. ITU-R P.833-9, Figure 2 (30 MHz to about 30 GHz).
 - `irr_glass` (infrared-reflective glass) takes its `att` from 3GPP TR 38.901 V17.0.0, Table 7.4.3-1 (the constant 23 dB of its loss `23 + 0.3 f` dB) and is the only built-in material with a non-zero `att`.
 - `textiles`, `plastic`, `ceramic`, `sea_water`, `sea_ice`, `water` and `water_ice` are estimates of the library, not values of a recommendation; the range is the band they were made for.

@@ -1304,7 +1304,7 @@ void quadriga_lib::qdant_write(
 - **`arrayant_vec`** — Vector form: non-empty vector of valid arrayant objects, written with the sequential IDs
   `1, 2, ..., n_entries` and a `[n_entries, 1]` layout of these IDs
 - **`id`** *(optional)* — Target ID in the file; an entry with this ID is replaced; `0` appends with
-  `max_existing_id + 1`, or 1 in a new file
+  `max_existing_id + 1` (an error when the file holds ID 4294967295), or 1 in a new file
 - **`layout`** *(optional)* — Matrix of entry IDs that arranges the file; every value must be an ID in the file (0 is
   not accepted); empty: the layout in the file is replaced by a `[1, n]` row of all IDs in file order, so a custom
   layout must be passed again with every write that should keep it
@@ -8256,13 +8256,15 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#obj_file_write) · [Python](quadriga_l
 
 - Supply geometry as either `mesh`, or as `vert_list` + `face_ind`; giving both, or neither, is an error
 - With `mesh`: `vert_list_out` + `face_ind_out` are derived from it, merging vertices of the same object that
-  are closer than `threshold` (no merging across objects). With `vert_list`/`face_ind`: data is written unchanged
+  are closer than `threshold` (no merging across objects). With `vert_list`/`face_ind`: each object gets its own block of
+  the vertices it uses, in first-use order, so [obj_file_read](#obj_file_read) returns the same faces with renumbered vertices;
+  unused vertices are dropped and vertices shared by several objects are written once per object
 - Faces are written grouped by object; the faces of each object must form a contiguous block in `obj_ind`
 - Without `obj_ind`/`obj_names`: a single object named `object` is written
 - With `split_loose_parts`: objects are separated into connected components ("separate by loose parts"); connectivity
   follows the welded vertex list, so unwelded input geometry yields one part per face
-- Without `mtl_ind`: no `usemtl` tags and no `.mtl` file are written. With `mtl_ind`, each face carries a
-  1-based material index (0 = no material, leaving that face unassigned); leave `mtl_ind` empty to omit materials entirely
+- Without `mtl_ind` and `csv_ind`: no `usemtl` tags and no `.mtl` file are written. With `mtl_ind`, each face carries a
+  1-based material index (0 = no material, leaving that face unassigned); leave `mtl_ind` and `csv_ind` empty to omit materials entirely
 - A face with `mtl_ind = 0` that follows a face with a material in the same object (or part) is preceded by
   `usemtl (null)`, which [obj_file_read](#obj_file_read) reads back as 0; the `.mtl` gets no `(null)` entry. Face order and objects
   are unchanged. A material named `(null)` that is used by a face is therefore rejected (`std::invalid_argument`);
@@ -8302,14 +8304,14 @@ void obj_file_write(
 - **`mesh`** *(optional)* — Triangle coordinates `{x1,y1,z1,...,x3,y3,z3}` per row; `[n_mesh, 9]`; mutually exclusive with `vert_list`/`face_ind`
 - **`obj_ind`** *(optional)* — 0-based object index per face; `[n_mesh]`; each object must be a contiguous block
 - **`mtl_ind`** *(optional)* — 1-based material index per face (0 = no material); `[n_mesh]`; empty for no materials
-- **`obj_names`** *(optional)* — Object names; length > `max(obj_ind)`; required if `obj_ind` is given
-- **`mtl_names`** *(optional)* — Material names; length ≥ `max(mtl_ind)` (1-based); required if `max(mtl_ind)` > 0
-- **`vert_list`** *(optional)* — Vertex positions; `[n_vert, 3]`; only with `face_ind`, written unchanged
+- **`obj_names`** *(optional)* — Object names; length > `max(obj_ind)`; required if `obj_ind` is given; not empty or white space only, no line break
+- **`mtl_names`** *(optional)* — Material names; length ≥ `max(mtl_ind)` (1-based); required if `max(mtl_ind)` > 0; no line break
+- **`vert_list`** *(optional)* — Vertex positions; `[n_vert, 3]`; only with `face_ind`
 - **`face_ind`** *(optional)* — 0-based vertex indices per face; `[n_mesh, 3]`; required with `vert_list`
 - **`bsdf`** *(optional)* — Principled BSDF for the `.mtl`; `[n_mtl, 17]`; see [obj_file_read](#obj_file_read) for columns
 - **`threshold`** *(optional)* — Vertex co-location distance for merging within an object; default 1 mm
-- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; optional, validated if given
-- **`csv_names`** *(optional)* — EM/acoustic material names (the full table); writing the `.csv` requires this
+- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; stored as the `usemtl` material names, which [obj_file_read](#obj_file_read) looks up in the written `.csv`; without `mtl_ind`, the faces get their `csv_names` as `usemtl` names; with `mtl_ind`, each face's material name must read back as its `csv_ind` (the name or its part before the first dot in `csv_names`, else 0)
+- **`csv_names`** *(optional)* — EM/acoustic material names (the full table), unique, not empty, without comma, line break or leading `#` or `"`; writing the `.csv` requires this
 - **`csv_prop`** *(optional)* — Material properties keyed by column name; each vector must have one value per `csv_names` entry
 - **`csv_write_defaults`** *(optional)* — If `true`, also write canonical columns absent from `csv_prop`, using their defaults
 - **`split_loose_parts`** *(optional)* — If `true`, split each object into connected components (faces sharing a vertex); parts of a split object are named `name.001`, `name.002`, ...

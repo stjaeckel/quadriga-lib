@@ -286,6 +286,14 @@ a2 = quadriga_lib.qdant_read('testm.qdant', 1);
 assertEqual(a2.center_freq, 299792458);
 delete('testm.qdant');
 
+%% IDs above 2^31 - 1 are written and read back
+ant = quadriga_lib.generate_antenna('omni');
+ant.name = 'big';
+assertEqual( quadriga_lib.qdant_write('testm.qdant', ant, 3e9), uint32(3e9) );
+a2 = quadriga_lib.qdant_read('testm.qdant', 3e9);
+assertEqual( a2.name, 'big' );
+delete('testm.qdant');
+
 end
 
 % Assert that fn() raises an error whose message contains expected (substring).

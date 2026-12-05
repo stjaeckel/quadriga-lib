@@ -1021,7 +1021,7 @@ TEST_CASE("qd_csv - material table of obj_file_read")
     quadriga_lib::obj_file_read<double>("", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "", nullptr,
                                         &names, &prop);
     CHECK(names.size() == 25);
-    CHECK(names[0] == "air");
+    CHECK(names[0] == "vacuum");
     CHECK(names[9] == "itu_concrete");
     CHECK(prop["a"][9] == 5.24);
     CHECK(prop["att"][24] == 23.0);

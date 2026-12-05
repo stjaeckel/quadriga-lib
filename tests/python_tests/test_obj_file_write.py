@@ -573,6 +573,27 @@ class test_case(unittest.TestCase):
             for f in (fn, "loose.mtl", "loose.csv"):
                 _rm(f)
 
+    def test_csv_ind_without_mtl_ind(self):
+        # Without mtl_ind, csv_ind is stored as the usemtl names and read back with the written .csv
+        fn = "csv_ind.obj"
+        mesh = np.array([[0, 0, 0, 1, 0, 0, 0, 1, 0], [5, 0, 0, 6, 0, 0, 5, 1, 0], [9, 0, 0, 10, 0, 0, 9, 1, 0]], dtype=float)
+        csv_ind = np.array([2, 0, 3], dtype=np.uint64)
+        try:
+            quadriga_lib.RTtools.obj_file_write(fn, mesh, csv_ind=csv_ind, csv_names=["x", "y", "z"],
+                                                csv_prop={"a": np.array([1.0, 2.0, 3.0])})
+            (_, _, _, _, _, _, mtl_names_rd, _, csv_ind_rd, _, _) = quadriga_lib.RTtools.obj_file_read(fn, "csv_ind.csv")
+            npt.assert_array_equal(csv_ind_rd, [2, 0, 3])
+            npt.assert_equal(list(mtl_names_rd), ["y", "z"])
+
+            # With mtl_ind, each face must name the same material
+            with self.assertRaises(ValueError) as ctx:
+                quadriga_lib.RTtools.obj_file_write(fn, mesh, mtl_ind=np.array([1, 1, 2], dtype=np.uint64),
+                                                    mtl_names=["y", "z"], csv_ind=csv_ind, csv_names=["x", "y", "z"])
+            self.assertIn("Entry 1:", str(ctx.exception))
+        finally:
+            for f in (fn, "csv_ind.mtl", "csv_ind.csv"):
+                _rm(f)
+
     def test_no_material_roundtrip(self):
         # A face without material (mtl_ind = 0) after a face with material is marked "usemtl (null)" and reads back as 0
         fn = "null_mtl.obj"

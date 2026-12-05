@@ -26,8 +26,8 @@ id_in_file = quadriga_lib.qdant_write( fn, arrayant, id, layout );
   exist (raises an error and leaves the file unchanged)
 - **`arrayant`** — Arrayant struct ([[arrayant]]), or 1xN struct array, written with the sequential IDs
   `1, 2, ..., N` and an `[N, 1]` layout of these IDs
-- **`id`** — Target ID in the file; an entry with this ID is replaced; 0 appends with `max_existing_id + 1`, or 1 in a
-  new file; struct array: must be 0 or omitted; default: 0
+- **`id`** — Target ID in the file; an entry with this ID is replaced; 0 appends with `max_existing_id + 1` (an error
+  when the file holds ID 4294967295), or 1 in a new file; struct array: must be 0 or omitted; default: 0
 - **`layout`** — Matrix of entry IDs that arranges the file; every value must be an ID in the file (0 is not accepted);
   struct array: must be empty; default: `[]`, which replaces the layout in the file by a `[1, n]` row of all IDs in file
   order, so a custom layout must be passed again with every write that should keep it

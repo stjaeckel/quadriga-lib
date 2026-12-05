@@ -473,6 +473,93 @@ TEST_CASE("Arrayant writing to QDANT file - append to a file with a namespace pr
     std::remove(fn.c_str());
 }
 
+// IDs are unsigned 32-bit numbers in the file: every value up to 4294967295 is written and read back, and an append
+// that would need a larger ID is an error
+TEST_CASE("Arrayant writing to QDANT file - IDs up to 4294967295")
+{
+    const std::string fn = "test_qdant_large_id.qdant";
+    std::remove(fn.c_str());
+    auto ant = quadriga_lib::generate_antenna<double>("omni", 30.0);
+
+    // An ID above 2^31 - 1 into a new file
+    ant.name = "big";
+    CHECK(quadriga_lib::qdant_write(fn, ant, 3000000000u) == 3000000000u);
+    CHECK(quadriga_lib::qdant_read<double>(fn, {3000000000u})[0].name == "big");
+    std::remove(fn.c_str());
+
+    // 2^31 - 1, then appends: the next IDs are 2^31 and 2^31 + 1, and the file stays readable and writable
+    CHECK(quadriga_lib::qdant_write(fn, ant, 2147483647u) == 2147483647u);
+    CHECK(quadriga_lib::qdant_write(fn, ant) == 2147483648u);
+    arma::u32_mat L;
+    CHECK(quadriga_lib::qdant_read<double>(fn, {}, &L).size() == 2);
+    arma::u32_mat L_ref = {{2147483647u, 2147483648u}};
+    REQUIRE(arma::size(L) == arma::size(L_ref));
+    CHECK(arma::all(arma::vectorise(L == L_ref)));
+    CHECK(quadriga_lib::qdant_write(fn, ant) == 2147483649u);
+    CHECK(quadriga_lib::qdant_read<double>(fn).size() == 3);
+
+    // An append reaches the largest ID, which can be replaced, but no ID follows it; the failed append changes nothing
+    CHECK(quadriga_lib::qdant_write(fn, ant, 4294967294u) == 4294967294u);
+    ant.name = "last";
+    CHECK(quadriga_lib::qdant_write(fn, ant) == 4294967295u);
+    CHECK(quadriga_lib::qdant_read<double>(fn, {4294967295u})[0].name == "last");
+    auto file_text = [&]()
+    {
+        std::ifstream f(fn);
+        return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    };
+    const std::string before = file_text();
+    CHECK_THROWS_AS(quadriga_lib::qdant_write(fn, ant), std::runtime_error);
+    CHECK(file_text() == before);
+    ant.name = "replaced";
+    CHECK(quadriga_lib::qdant_write(fn, ant, 4294967295u) == 4294967295u);
+    CHECK(quadriga_lib::qdant_read<double>(fn, {4294967295u})[0].name == "replaced");
+    CHECK(quadriga_lib::qdant_read<double>(fn).size() == 5);
+    std::remove(fn.c_str());
+}
+
+// The reader takes a first entry without "id" attribute as ID 1; writing ID 1 replaces that entry
+TEST_CASE("Arrayant writing to QDANT file - ID 1 replaces a first entry without ID")
+{
+    const std::string fn = "test_qdant_no_id.qdant";
+    {
+        std::ofstream f(fn);
+        f << "<qdant>\n<arrayant>\n<name>old</name>\n<elevation_grid>-90 0 90</elevation_grid>\n"
+          << "<azimuth_grid>-180 0 180</azimuth_grid>\n<e_theta_mag>0 0 0 0 0 0 0 0 0</e_theta_mag>\n</arrayant>\n</qdant>\n";
+    }
+    auto ant = quadriga_lib::generate_antenna<double>("omni", 90.0);
+    ant.name = "new";
+    CHECK(quadriga_lib::qdant_write(fn, ant, 1) == 1);
+
+    arma::u32_mat L;
+    auto all = quadriga_lib::qdant_read<double>(fn, {}, &L);
+    REQUIRE(all.size() == 1);
+    CHECK(all[0].name == "new");
+    CHECK(L.n_elem == 1);
+    CHECK(L(0) == 1);
+
+    // The replaced entry keeps its place without ID; an append after it gets ID 2
+    CHECK(quadriga_lib::qdant_write(fn, ant) == 2);
+    CHECK(quadriga_lib::qdant_read<double>(fn).size() == 2);
+    {
+        std::ifstream f(fn);
+        std::string txt((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        CHECK(txt.find("<arrayant>") != std::string::npos);
+        CHECK(txt.find("id=\"1\"") == std::string::npos);
+    }
+
+    // A first entry with its own ID is not ID 1: writing ID 1 appends
+    {
+        std::ofstream f(fn);
+        f << "<qdant>\n<arrayant id=\"5\">\n<name>old</name>\n<elevation_grid>-90 0 90</elevation_grid>\n"
+          << "<azimuth_grid>-180 0 180</azimuth_grid>\n<e_theta_mag>0 0 0 0 0 0 0 0 0</e_theta_mag>\n</arrayant>\n</qdant>\n";
+    }
+    CHECK(quadriga_lib::qdant_write(fn, ant, 1) == 1);
+    CHECK(quadriga_lib::qdant_read<double>(fn, {5})[0].name == "old");
+    CHECK(quadriga_lib::qdant_read<double>(fn).size() == 2);
+    std::remove(fn.c_str());
+}
+
 TEST_CASE("Arrayant writing to QDANT file - Field values with power above the double range")
 {
     // |E|^2 overflows double for amplitudes above about 1e154; the written dB values must stay finite

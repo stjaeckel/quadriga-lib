@@ -266,6 +266,12 @@ TEST_CASE("mitsuba_xml_file_write - input validation")
         arma::uvec mtl_short = {1};
         CHECK_THROWS_AS(write(obj_ind, mtl_short), std::invalid_argument);
     }
+    SECTION("empty mesh")
+    {
+        CHECK_THROWS_AS(quadriga_lib::mitsuba_xml_file_write<double>(xml, arma::mat(0, 3), arma::umat(0, 3), arma::uvec(),
+                                                                     arma::uvec(), {}, {}),
+                        std::invalid_argument);
+    }
 
     std::filesystem::remove_all(dir, ec);
 }

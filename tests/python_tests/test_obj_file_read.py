@@ -184,9 +184,9 @@ class test_case(unittest.TestCase):
         # No usemtl -> no material on the .mtl side (mtl_ind 0, no synthetic name)
         assert len(mtl_names) == 0
         assert bsdf.shape == (0, 17)
-        # csv side is the full default table with row 0 = air
+        # csv side is the full default table with row 0 = vacuum
         assert len(csv_names) > 1
-        assert csv_names[0] == "air"
+        assert csv_names[0] == "vacuum"
         assert isinstance(csv_prop, dict)
 
         npt.assert_(mesh.dtype == np.float64)

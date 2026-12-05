@@ -8,6 +8,7 @@
 // written inputs and the text of the written .obj / .mtl / .csv files; the fixture is a 2 x 2 x 2 cube.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_tools.hpp"
 
@@ -1157,6 +1158,12 @@ TEST_CASE("Test OBJ File Write - A used material named '(null)' is rejected")
     CHECK_FALSE(std::filesystem::exists("null_name.obj"));
     CHECK_FALSE(std::filesystem::exists("null_name.mtl"));
 
+    // Blanks around the name are not read either
+    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("null_name.obj", mesh, obj_ind, mtl_used, obj_names,
+                                                         {"itu_wood", " (null) "}),
+                    std::invalid_argument);
+    CHECK_FALSE(std::filesystem::exists("null_name.obj"));
+
     // The same list with "(null)" unused writes fine and reads back
     arma::uvec mtl_unused = {1, 0, 1};
     quadriga_lib::obj_file_write<double>("null_name.obj", mesh, obj_ind, mtl_unused, obj_names, mtl_names);
@@ -1167,6 +1174,130 @@ TEST_CASE("Test OBJ File Write - A used material named '(null)' is rejected")
 
     std::remove("null_name.obj");
     std::remove("null_name.mtl");
+}
+
+// Without mtl_ind, csv_ind is stored as the usemtl names (csv_names), so obj_file_read gets it back with the written
+// .csv; with both, each face must name the same material on both sides
+TEST_CASE("Test OBJ File Write - csv_ind round trip through the material names")
+{
+    arma::mat mesh = {{0, 0, 0, 1, 0, 0, 0, 1, 0}, {5, 0, 0, 6, 0, 0, 5, 1, 0}, {9, 0, 0, 10, 0, 0, 9, 1, 0}};
+    arma::uvec obj_ind = {0, 0, 0}, csv_ind = {2, 0, 3}, ci, mi;
+    std::vector<std::string> obj_names = {"box"}, csv_names = {"x", "y", "z"}, mn;
+    std::unordered_map<std::string, std::vector<double>> csv_prop = {{"a", {1.0, 2.0, 3.0}}};
+    auto write = [&](const arma::uvec &m_ind, const std::vector<std::string> &m_names, const arma::uvec &c_ind,
+                     const std::vector<std::string> &c_names)
+    {
+        std::unordered_map<std::string, std::vector<double>> p = {{"a", std::vector<double>(c_names.size(), 1.0)}};
+        quadriga_lib::obj_file_write<double>("csv_ind.obj", mesh, obj_ind, m_ind, obj_names, m_names, nullptr, nullptr,
+                                             {}, {}, {}, 0.001, c_ind, c_names, p);
+    };
+    auto read_back = [&]()
+    {
+        quadriga_lib::obj_file_read<double>("csv_ind.obj", nullptr, nullptr, nullptr, nullptr, nullptr, &mi, &mn, nullptr,
+                                            "csv_ind.csv", &ci);
+    };
+
+    // csv_ind alone: the faces get the csv names as material names, the .mtl lists them
+    quadriga_lib::obj_file_write<double>("csv_ind.obj", mesh, obj_ind, {}, obj_names, {}, nullptr, nullptr, {}, {}, {},
+                                         0.001, csv_ind, csv_names, csv_prop);
+    read_back();
+    CHECK(arma::all(ci == csv_ind));
+    CHECK(mn == std::vector<std::string>{"y", "z"});
+    CHECK(collect_after("csv_ind.mtl", "newmtl ") == std::vector<std::string>{"y", "z"});
+
+    // Both, with the same materials on both sides
+    write({1, 0, 2}, {"y", "z"}, csv_ind, csv_names);
+    read_back();
+    CHECK(arma::all(ci == csv_ind));
+    CHECK(arma::all(mi == arma::uvec{1, 0, 2}));
+
+    // Both, differing: a material on one side only, or another name
+    CHECK_THROWS_AS(write({1, 1, 2}, {"y", "z"}, csv_ind, csv_names), std::invalid_argument);
+    CHECK_THROWS_WITH(write({1, 1, 2}, {"y", "z"}, csv_ind, csv_names), Catch::Matchers::ContainsSubstring("Entry 1:"));
+    CHECK_THROWS_AS(write({1, 0, 2}, {"z", "y"}, csv_ind, csv_names), std::invalid_argument);
+    CHECK_THROWS_AS(write({0, 0, 2}, {"y", "z"}, csv_ind, csv_names), std::invalid_argument);
+
+    // A csv name used as material name cannot be "(null)"; csv_names follows the rules of the reader (unique, not empty)
+    CHECK_THROWS_AS(write({}, {}, csv_ind, {"x", "(null)", "z"}), std::invalid_argument);
+    CHECK_THROWS_AS(write({}, {}, csv_ind, {"x", "y", "x"}), std::invalid_argument);
+    CHECK_THROWS_AS(write({}, {}, csv_ind, {"x", "", "z"}), std::invalid_argument);
+    CHECK_THROWS_AS(write({}, {}, csv_ind, {"x", "y,1", "z"}), std::invalid_argument);
+    CHECK_THROWS_AS(write({}, {}, csv_ind, {"x", "y\nz", "w"}), std::invalid_argument);
+    CHECK_THROWS_AS(write({}, {}, csv_ind, {"x", "y\rz", "w"}), std::invalid_argument);
+    CHECK_THROWS_AS(write({}, {}, csv_ind, {"x", " \t", "z"}), std::invalid_argument);
+    CHECK_THROWS_AS(write({}, {}, csv_ind, {"x", "#y", "z"}), std::invalid_argument);
+    CHECK_THROWS_AS(write({}, {}, csv_ind, {"x", "\"y", "z"}), std::invalid_argument);
+    CHECK_THROWS_AS(write({}, {}, csv_ind, {"x", "y", " x"}), std::invalid_argument);
+    CHECK_THROWS_AS(write({}, {}, csv_ind, {"x", " (null)", "z"}), std::invalid_argument);
+
+    // A name read back by its part before the first dot (Blender suffix), and a name that is not in the .csv (csv_ind 0)
+    write({1, 0, 2}, {"y.001", "z"}, csv_ind, csv_names);
+    read_back();
+    CHECK(arma::all(ci == csv_ind));
+    write({1, 0, 2}, {"foo", "z"}, {0, 0, 3}, csv_names);
+    read_back();
+    CHECK(arma::all(ci == arma::uvec{0, 0, 3}));
+
+    // Blanks around the names are not read, on both sides
+    write({1, 0, 2}, {" y ", "z"}, csv_ind, {"x", " y", "z"});
+    read_back();
+    CHECK(arma::all(ci == csv_ind));
+
+    // A dotted csv name whose suffixed material name would read back as another material throws
+    {
+        arma::mat bsdf2(2, 17, arma::fill::value(0.5));
+        bsdf2(1, 0) = 0.1;
+        std::unordered_map<std::string, std::vector<double>> p3 = {{"a", {1.0, 2.0}}};
+        CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("csv_ind.obj", mesh, obj_ind, {1, 2, 1}, obj_names,
+                                                             {"concrete.gray", "concrete.gray"}, nullptr, nullptr, {}, {},
+                                                             bsdf2, 0.001, {1, 1, 1}, {"concrete.gray", "x"}, p3),
+                        std::invalid_argument);
+    }
+
+    // Duplicate material names with different BSDF rows get suffixes, which must not be other rows of the .csv
+    arma::mat bsdf(2, 17, arma::fill::value(0.5));
+    bsdf(1, 0) = 0.1;
+    std::vector<std::string> wall_names = {"wall", "wall"}, wall_csv = {"wall", "wall.001"};
+    std::unordered_map<std::string, std::vector<double>> p2 = {{"a", {1.0, 2.0}}};
+    quadriga_lib::obj_file_write<double>("csv_ind.obj", mesh, obj_ind, {1, 2, 1}, obj_names, wall_names, nullptr, nullptr,
+                                         {}, {}, bsdf, 0.001, {1, 1, 1}, wall_csv, p2);
+    read_back();
+    CHECK(arma::all(ci == 1));
+
+    std::remove("csv_ind.obj");
+    std::remove("csv_ind.mtl");
+    std::remove("csv_ind.csv");
+}
+
+// An object name must not be empty or white space only (the reader would merge the object with the one before)
+TEST_CASE("Test OBJ File Write - Object names must not be empty")
+{
+    arma::mat mesh = {{0, 0, 0, 1, 0, 0, 0, 1, 0}, {5, 0, 0, 6, 0, 0, 5, 1, 0}, {9, 0, 0, 10, 0, 0, 9, 1, 0}};
+    arma::uvec obj_ind = {0, 0, 1}, oi;
+    std::vector<std::string> on;
+    std::remove("obj_names.obj");
+
+    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {}, {"a", ""}), std::invalid_argument);
+    CHECK_THROWS_WITH(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {}, {"a", ""}),
+                      Catch::Matchers::ContainsSubstring("Entry 1:"));
+    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {}, {"a", " \t"}), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {}, {"a", "b", ""}), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, {}, {}, {""}), std::invalid_argument);
+
+    // A line break in an object or material name would split its "o" or "usemtl" line
+    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {}, {"a", "b\nc"}), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {}, {"a", "b\rc"}), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {1, 1, 1}, {"a", "b"}, {"x\ny"}),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {1, 1, 1}, {"a", "b"}, {"x", "y\nz"}),
+                    std::invalid_argument); // also an unused entry
+    CHECK_FALSE(std::filesystem::exists("obj_names.obj"));
+
+    quadriga_lib::obj_file_write<double>("obj_names.obj", mesh, obj_ind, {}, {"a", "b"});
+    quadriga_lib::obj_file_read<double>("obj_names.obj", nullptr, nullptr, nullptr, &oi, &on);
+    CHECK(arma::all(oi == obj_ind));
+    CHECK(on == std::vector<std::string>{"a", "b"});
+    std::remove("obj_names.obj");
 }
 
 TEST_CASE("obj_file_write - outputs that alias inputs")

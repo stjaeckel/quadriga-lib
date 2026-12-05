@@ -389,6 +389,16 @@ assertEqual( csv_ind_rd(2), uint64(0) );
 assertTrue( csv_ind_rd(1) ~= 0 && csv_ind_rd(3) ~= 0 );
 delete(fn); delete(mtl_fn);
 
+%% Without mtl_ind, csv_ind is stored as the usemtl names and read back with the written .csv
+quadriga_lib.obj_file_write( fn, tri3, [], [], [], [], [], [], [], 0.001, [2;0;3], {'x', 'y', 'z'}, ...
+    struct('a', [1; 2; 3]) );
+[ ~, ~, ~, ~, ~, ~, mtl_names_rd, ~, csv_ind_rd ] = quadriga_lib.obj_file_read( fn, csv_obj_fn );
+assertEqual( csv_ind_rd, uint64([2;0;3]) );
+assertEqual( mtl_names_rd, {'y'; 'z'} );
+delete(fn); delete(mtl_fn); delete(csv_obj_fn);
+assert_cpp_error( @() quadriga_lib.obj_file_write( fn, tri3, [], [1;1;2], [], {'y', 'z'}, [], [], [], 0.001, ...
+    [2;0;3], {'x', 'y', 'z'} ), 'Entry 2: ' );
+
 if exist(fn,'file');         delete(fn);         end
 if exist(mtl_fn,'file');     delete(mtl_fn);     end
 if exist(csv_fn,'file');     delete(csv_fn);     end
