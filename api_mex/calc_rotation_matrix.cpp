@@ -38,6 +38,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (nlhs > 1)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
+    qd_mex_check_input(prhs[0], "orientation", 3); // A 4th dimension would be folded into the 3rd
     const arma::cube orientation = qd_mex_get_Cube<double>(prhs[0], false, "orientation");
     const bool transposed = (nrhs < 2) ? false : qd_mex_get_scalar<bool>(prhs[1], "transposed", false);
 

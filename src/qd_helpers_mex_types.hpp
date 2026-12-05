@@ -108,22 +108,29 @@ inline quadriga_lib::arrayant<double> qd_mex_struct2arrayant_element(const mxArr
     return ant;
 }
 
-// Arrayant struct -> arrayant; reads the first element of a struct array
+// Raises "Input 'var_name' is not valid: <error_msg>" (without var_name: the message alone)
+inline void qd_mex_arrayant_error(const std::string &error_msg, const std::string &var_name)
+{
+    qd_mex_cpp_error(var_name.empty() ? error_msg : "Input '" + var_name + "' is not valid: " + error_msg);
+}
+
+// Arrayant struct (1x1) -> arrayant; a struct array (multi-frequency array) raises an error
 inline quadriga_lib::arrayant<double> qd_mex_struct2arrayant(const mxArray *input, bool validate = false, bool copy = false,
                                                              const std::string &var_name = "")
 {
-    qd_mex_check_fields(input, qd_arrayant_keys, var_name);
+    qd_mex_check_fields(input, qd_arrayant_keys, var_name, true);
     auto ant = qd_mex_struct2arrayant_element(input, 0, copy, var_name);
     if (validate)
     {
         auto error_msg = ant.is_valid();
         if (!error_msg.empty())
-            qd_mex_cpp_error(error_msg);
+            qd_mex_arrayant_error(error_msg, var_name);
     }
     return ant;
 }
 
-// Arrayant struct array -> one arrayant per element (frequency)
+// Arrayant struct array -> one arrayant per element (frequency); a single entry is always validated here, so that its
+// errors name the input without an entry number (the valid mark spares the C++ function a second full check)
 inline std::vector<quadriga_lib::arrayant<double>> qd_mex_struct2arrayant_multi(const mxArray *input, bool validate = false, bool copy = false,
                                                                                 const std::string &var_name = "")
 {
@@ -131,11 +138,11 @@ inline std::vector<quadriga_lib::arrayant<double>> qd_mex_struct2arrayant_multi(
     std::vector<quadriga_lib::arrayant<double>> ant;
     for (size_t n = 0; n < (size_t)mxGetNumberOfElements(input); ++n)
         ant.push_back(qd_mex_struct2arrayant_element(input, n, copy, var_name));
-    if (validate)
+    if (validate || ant.size() == 1)
     {
-        auto error_msg = quadriga_lib::is_valid(ant);
+        auto error_msg = ant.size() == 1 ? ant[0].is_valid() : quadriga_lib::is_valid(ant);
         if (!error_msg.empty())
-            qd_mex_cpp_error(error_msg);
+            qd_mex_arrayant_error(error_msg, var_name);
     }
     return ant;
 }
@@ -368,7 +375,7 @@ inline std::unordered_map<std::string, double> qd_mex_struct2scenpar(const mxArr
     for (int f = 0; f < n_fields; ++f)
     {
         const std::string name = mxGetFieldNameByNumber(input, f);
-        const mxArray *data = mxGetFieldByNumber(input, 0, f);
+        const mxArray *data = qd_mex_char_from_string(mxGetFieldByNumber(input, 0, f));
         if (name == "SubpathMethod")
         {
             if (data == nullptr || !mxIsChar(data))
@@ -423,7 +430,7 @@ inline std::unordered_map<std::string, std::vector<double>> qd_mex_struct2plpar(
     for (int f = 0; f < n_fields; ++f)
     {
         const std::string name = mxGetFieldNameByNumber(input, f);
-        const mxArray *data = mxGetFieldByNumber(input, 0, f);
+        const mxArray *data = qd_mex_char_from_string(mxGetFieldByNumber(input, 0, f));
         if (name == "model")
         {
             if (data == nullptr || !mxIsChar(data))
@@ -582,7 +589,7 @@ inline quadriga_lib::gbsm_rays qd_mex_struct2gbsm_rays_at(const mxArray *s, size
     { return mxGetField(s, (mwIndex)n, f.c_str()); };
 
     quadriga_lib::gbsm_rays r;
-    const mxArray *a = get("method");
+    const mxArray *a = qd_mex_char_from_string(get("method"));
     if (a != nullptr && !mxIsEmpty(a))
     {
         if (!mxIsChar(a))
@@ -930,10 +937,17 @@ inline quadriga_lib::layout qd_mex_struct2layout(const mxArray *s, bool copy, co
                 o.antenna.emplace_back();
                 continue;
             }
-            o.antenna.push_back(qd_mex_struct2arrayant_multi(e, false, copy, var_name + ".antenna{" + std::to_string(i + 1) + "}"));
-            for (auto &band : o.antenna.back())
+            // Read band by band: bands that are not evaluated yet are not valid arrayants
+            const std::string name = var_name + ".antenna{" + std::to_string(i + 1) + "}";
+            qd_mex_check_fields(e, qd_arrayant_keys, name);
+            o.antenna.emplace_back();
+            for (size_t n = 0; n < (size_t)mxGetNumberOfElements(e); ++n)
+            {
+                o.antenna.back().push_back(qd_mex_struct2arrayant_element(e, n, copy, name));
+                auto &band = o.antenna.back().back();
                 if (band.e_theta.is_empty()) // A band that is not evaluated: undo the defaults of the reader
                     band.element_pos.reset(), band.port_weights.reset();
+            }
         }
     }
     if (const mxArray *a = qd_mex_layout_get(s, "antenna_args"))
@@ -1012,22 +1026,22 @@ inline mxArray *qd_mex_rays2cell(std::vector<std::vector<quadriga_lib::gbsm_rays
             const auto &r = link[f];
             auto set = [&](const char *name, mxArray *a) { qd_mex_set_field(s, name, a, f); };
             set("method", mxCreateString(r.method.c_str()));
-            set("tx_pos", qd_mex_copy2matlab_keep_shape(r.tx_pos));
-            set("rx_pos", qd_mex_copy2matlab_keep_shape(r.rx_pos));
-            set("center_freq", qd_mex_copy2matlab_keep_shape(r.center_freq));
-            set("delay", qd_mex_copy2matlab_keep_shape(r.delay));
-            set("power", qd_mex_copy2matlab_keep_shape(r.power));
-            set("aod", qd_mex_copy2matlab_keep_shape(r.aod));
-            set("eod", qd_mex_copy2matlab_keep_shape(r.eod));
-            set("aoa", qd_mex_copy2matlab_keep_shape(r.aoa));
-            set("eoa", qd_mex_copy2matlab_keep_shape(r.eoa));
-            set("polmat", qd_mex_copy2matlab_keep_shape(r.polmat));
-            set("path_type", qd_mex_copy2matlab_keep_shape(r.path_type));
-            set("tap", qd_mex_copy2matlab_keep_shape(r.tap));
-            set("gr_eps", qd_mex_copy2matlab_keep_shape(r.gr_eps));
-            set("fbs_pos", qd_mex_copy2matlab_keep_shape(r.fbs_pos));
-            set("lbs_pos", qd_mex_copy2matlab_keep_shape(r.lbs_pos));
-            set("fallback", qd_mex_copy2matlab_keep_shape(r.fallback));
+            set("tx_pos", qd_mex_copy2matlab(&r.tx_pos));
+            set("rx_pos", qd_mex_copy2matlab(&r.rx_pos));
+            set("center_freq", qd_mex_copy2matlab(&r.center_freq));
+            set("delay", qd_mex_copy2matlab(&r.delay));
+            set("power", qd_mex_copy2matlab(&r.power));
+            set("aod", qd_mex_copy2matlab(&r.aod));
+            set("eod", qd_mex_copy2matlab(&r.eod));
+            set("aoa", qd_mex_copy2matlab(&r.aoa));
+            set("eoa", qd_mex_copy2matlab(&r.eoa));
+            set("polmat", qd_mex_copy2matlab(&r.polmat));
+            set("path_type", qd_mex_copy2matlab(&r.path_type));
+            set("tap", qd_mex_copy2matlab(&r.tap));
+            set("gr_eps", qd_mex_copy2matlab(&r.gr_eps));
+            set("fbs_pos", qd_mex_copy2matlab(&r.fbs_pos));
+            set("lbs_pos", qd_mex_copy2matlab(&r.lbs_pos));
+            set("fallback", qd_mex_copy2matlab(&r.fallback));
         }
         mxSetCell(cell, (mwIndex)l, s);
     }
@@ -1038,7 +1052,7 @@ inline mxArray *qd_mex_rays2cell(std::vector<std::vector<quadriga_lib::gbsm_rays
 inline mxArray *qd_mex_layout_index_out(const arma::umat &index)
 {
     const arma::umat out = index + 1;
-    return qd_mex_copy2matlab_keep_shape(out);
+    return qd_mex_copy2matlab(&out);
 }
 
 #endif

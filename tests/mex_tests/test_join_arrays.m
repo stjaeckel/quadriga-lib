@@ -84,6 +84,7 @@ ant_mf1 = [ant1, ant1];
 ant_mf2 = [ant2, ant2];
 ant_mf_out = quadriga_lib.join_arrays(ant_mf1, ant_mf2);
 assert( numel(ant_mf_out) == 2 );
+assertEqual( size( quadriga_lib.join_arrays(ant_mf1(:), ant_mf2) ), [2, 1] );   % the form of arrayant_in1
 for k = 1:2
     assert( size(real(ant_mf_out(k).e_theta), 3) == 4 );
     assertElementsAlmostEqual( real(ant_mf_out(k).e_theta(:,:,1)), real(ant1.e_theta(:,:,1)), 'absolute', 1e-12 );

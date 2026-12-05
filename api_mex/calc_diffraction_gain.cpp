@@ -92,7 +92,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::mat mesh = qd_mex_get_Mat<double>(prhs[2], false, "mesh");
     const arma::uvec mtl_ind = qd_mex_get_Col<arma::uword>(prhs[3], false, "mtl_ind"); // 1-based, 0 = none; no shift intended
 
-    auto mtl_prop = qd_mex_struct2map<double>(prhs[4]);
+    auto mtl_prop = qd_mex_struct2map<double>(prhs[4], "mtl_prop");
 
     if (mxGetNumberOfElements(prhs[5]) == 0)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'center_freq' cannot be empty.");
@@ -128,5 +128,5 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
                                                 thin_slab_threshold, apply_fspl, apply_phase));
 
     if (nlhs > 2) // Keep the [3, 0, n_pos] shape for lod 0
-        plhs[2] = qd_mex_copy2matlab_keep_shape(coord);
+        plhs[2] = qd_mex_copy2matlab(&coord);
 }

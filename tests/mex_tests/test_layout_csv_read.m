@@ -35,7 +35,7 @@ assertEqual( T.name, { 'BS1'; 'BS1'; 'BS2' } );
 assertEqual( T.sector, uint32( [ 0; 1; 0 ] ) );
 assertEqual( T.pos, [ 0, 0, 500; 0, 0, 0; 25, 25, 25 ] );
 assertElementsAlmostEqual( T.orientation, [ 0, 0, 0; 10, 10, 0; 30, 150, 90 ] * d2r, 'absolute', 1e-14 );   % radians
-assertEqual( T.speed, zeros( 0, 0 ) );                                          % optional members stay empty
+assertEqual( T.speed, zeros( 0, 1 ) );                                          % optional members stay empty
 assertEqual( T.extra_names, { 'note' } );
 assertEqual( T.extra, { { 'a'; ''; 'b' } } );
 assertTrue( isstruct( T.scenpar_override ) );

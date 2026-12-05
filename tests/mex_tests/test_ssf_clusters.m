@@ -118,6 +118,10 @@ for cls = { 'uint8', 'int8', 'int16', 'single' }                              % 
 end
 assert_throws( @() ssf_eoa( sn, tx_pos, rx_pos, lsp_n, rnd_n, rnd_fn, { 0; 1; 0; 0 } ), ...
     'Input ''o2i'' has an unsupported data type.' );
+assert_throws( @() ssf_eoa( sn, tx_pos, rx_pos, lsp_n, rnd_n, rnd_fn, [ 0; NaN; 0; 0 ] ), ...
+    'Entries in ''o2i'' must be logical values, not NaN.' );
+assert_throws( @() ssf_eoa( sn, tx_pos, rx_pos, lsp_n, rnd_n, rnd_fn, single( [ 0; NaN; 0; 0 ] ) ), ...
+    'Entries in ''o2i'' must be logical values, not NaN.' );
 assertEqual( ssf_eoa( sn, tx_pos, rx_pos, lsp_n, rnd_n, rnd_fn, [] ), ea );
 
 %% Optional inputs: n_cluster (counts, no index shift)

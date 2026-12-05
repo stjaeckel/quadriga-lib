@@ -288,5 +288,32 @@ catch ME
     end
 end
 
+%% Error: usage above 4, also for a struct array
+try
+    out = quadriga_lib.rotate_pattern(mf_multi, [0; 0; 1], 7);
+    error('moxunit:exceptionNotRaised', 'Expected an error!');
+catch ME
+    expectedErrorMessage = 'Input ''usage'' must be 0, 1, 2, 3 or 4.';
+    if strcmp(ME.identifier, 'moxunit:exceptionNotRaised') || isempty(strfind(ME.message, expectedErrorMessage))
+        error('moxunit:exceptionNotRaised', ['EXPECTED: "', expectedErrorMessage, '", GOT: "',ME.message,'"']);
+    end
+end
+
+%% A single struct that is not valid: the error names the input
+try
+    bad = mf_ant;
+    bad.e_phi = zeros(2, 2);
+    out = quadriga_lib.rotate_pattern(bad, [0; 0; 1]);
+    error('moxunit:exceptionNotRaised', 'Expected an error!');
+catch ME
+    expectedErrorMessage = 'Input ''arrayant_in'' is not valid: Sizes of ''e_theta'' and ''e_phi'' do not match.';
+    if strcmp(ME.identifier, 'moxunit:exceptionNotRaised') || isempty(strfind(ME.message, expectedErrorMessage))
+        error('moxunit:exceptionNotRaised', ['EXPECTED: "', expectedErrorMessage, '", GOT: "',ME.message,'"']);
+    end
+end
+
+%% A column struct array gives a column struct array
+assertEqual( size( quadriga_lib.rotate_pattern(mf_multi(:), [0; 0; pi/2]) ), [2, 1] );
+
 
 end

@@ -96,6 +96,19 @@ catch ME
     end
 end
 
+% Error: a single struct that is not valid names the input, without an entry number
+try
+    ant_bad = ant;
+    ant_bad.e_phi = zeros(2, 2);
+    [~] = quadriga_lib.calc_directivity( ant_bad );
+    error('moxunit:exceptionNotRaised', 'Expected an error!');
+catch ME
+    expectedErrorMessage = 'Input ''arrayant'' is not valid: Sizes of ''e_theta'' and ''e_phi'' do not match.';
+    if strcmp(ME.identifier, 'moxunit:exceptionNotRaised') || isempty(strfind(ME.message, expectedErrorMessage))
+        error('moxunit:exceptionNotRaised', ['EXPECTED: "', expectedErrorMessage, '", GOT: "',ME.message,'"']);
+    end
+end
+
 % Error: the struct field center_freq is a scalar
 try
     ant_cf = ant;

@@ -24,6 +24,12 @@ assertEqual( quadriga_lib.generate_antenna( 'iso', 30 ), ant );
 quadriga_lib.generate_antenna( 'omni', 30 );
 assertEqual( ans, ant );
 
+%% MATLAB string objects (Octave has no string class: double-quoted literals are char arrays there)
+if ~exist( 'OCTAVE_VERSION', 'builtin' )
+    assertEqual( quadriga_lib.generate_antenna( "omni", 30 ), ant );
+    assert_throws( @() quadriga_lib.generate_antenna( [ "omni", "iso" ] ), 'Input ''type'' must be a string (character array).' );
+end
+
 %% Omitted and [] inputs give the defaults, at every position
 ref = quadriga_lib.generate_antenna( 'omni' );
 assertEqual( size(ref.e_theta), [19, 37] );                                       % res default 10 for omni
@@ -102,7 +108,7 @@ assert_throws( @() quadriga_lib.generate_antenna('3gpp', 30, [], [], [], [], [],
 assert_throws( @() quadriga_lib.generate_antenna('3gpp', 30, [], [], [], [], NaN), ...
     'Entries in ''pol'' must be non-negative integers.' );
 assert_throws( @() quadriga_lib.generate_antenna('3gpp', 30, [], [], [], [], [], [], [], [], [], [], 0.1), ...
-    'Input ''pattern'' must be a struct.' );
+    'Input ''pattern'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.generate_antenna('omni', 30, [], 90), ...
     'Input ''element'' is not used by type ''omni''.' );                                             % C++
 assert_throws( @() quadriga_lib.generate_antenna( 'bla' ), 'Input ''type'' has an unsupported value ''bla''.' ); % C++

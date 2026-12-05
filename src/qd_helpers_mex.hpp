@@ -114,12 +114,15 @@ inline mxClassID qd_mex_class_id()
 
 // True if the value v (MATLAB type stype) can be converted to dtype without loss. For integer targets
 // (except bool) this rejects NaN, Inf, fractional values and values outside the range of dtype; integer sources
-// are checked against the range only. Floating-point and bool targets accept every value.
+// are checked against the range only. Floating-point targets accept every value, bool targets every value but NaN
+// (as MATLAB's logical).
 template <typename dtype, typename stype>
 inline bool qd_mex_fits(stype v)
 {
-    if constexpr (std::is_same_v<dtype, stype> || !std::is_integral_v<dtype> || std::is_same_v<dtype, bool>)
+    if constexpr (std::is_same_v<dtype, stype> || !std::is_integral_v<dtype>)
         return true;
+    else if constexpr (std::is_same_v<dtype, bool>)
+        return !(std::is_floating_point_v<stype> && std::isnan(v));
     else if constexpr (std::is_floating_point_v<stype>)
     {
         // max + 1 = 2^digits and min = -2^digits (signed) or 0 are exact in double
@@ -195,7 +198,9 @@ template <typename dtype>
 inline void qd_mex_integer_error(const std::string &var_name, bool scalar, bool one_based = false)
 {
     std::string what; // Completes "must be ..."
-    if constexpr (sizeof(dtype) < 8)
+    if constexpr (std::is_same_v<dtype, bool>)
+        what = scalar ? "a logical value, not NaN" : "logical values, not NaN";
+    else if constexpr (sizeof(dtype) < 8)
     {
         const std::string lo = one_based ? std::string("1") : std::to_string(std::numeric_limits<dtype>::min());
         what = std::string(scalar ? "an integer" : "integers") + " from " + lo + " to " + std::to_string(std::numeric_limits<dtype>::max());
@@ -286,7 +291,7 @@ inline dtype qd_mex_read_scalar(const mxArray *input, const std::string &var_nam
 
 // Read a scalar input
 // - Casts to <dtype>; returns default_value for empty input; more than one element is an error
-// - Integer types (except bool) need an integer value in their range: NaN, Inf, fractional, negative (unsigned) or
+// - bool rejects NaN; integer types need an integer value in their range: NaN, Inf, fractional, negative (unsigned) or
 //   too large values raise an error
 // - Rejects complex and sparse input
 template <typename dtype>
@@ -362,11 +367,26 @@ inline dtype qd_mex_get_index(const mxArray *input, const std::string &var_name)
     return value - 1;
 }
 
+// A MATLAB string object as a char array (string scalar) or a cell array of char arrays (string array, "cellstr");
+// other inputs are returned as they are. Octave has no string class (double-quoted literals are char arrays), so
+// nothing is converted there. The MEX API sees a string array as one object (mxGetNumberOfElements gives 1), so the
+// size is taken from the cellstr. The result is freed by MATLAB when the MEX function returns.
+inline const mxArray *qd_mex_char_from_string(const mxArray *input)
+{
+    if (input == nullptr || !mxIsClass(input, "string"))
+        return input;
+    mxArray *in = const_cast<mxArray *>(input), *cell = nullptr;
+    mexCallMATLAB(1, &cell, 1, &in, "cellstr");
+    return mxGetNumberOfElements(cell) == 1 ? mxGetCell(cell, 0) : cell;
+}
+
 // Read a string input from MATLAB and convert it to a std::string
+// - Accepts a char array and, in MATLAB, a string scalar
 // - Returns default_value (e.g. "") for empty input; errors name 'var_name' if given
 inline std::string qd_mex_get_string(const mxArray *input, std::string default_value = "",
                                      const std::string &var_name = "")
 {
+    input = qd_mex_char_from_string(input);
     if (input != nullptr && mxGetNumberOfElements(input) == 0)
         return default_value;
 
@@ -389,6 +409,7 @@ inline std::string qd_mex_get_string(const mxArray *input, std::string default_v
 inline std::string qd_mex_get_string_or_empty(const mxArray *input, std::string default_value,
                                               const std::string &var_name = "")
 {
+    input = qd_mex_char_from_string(input);
     if (input != nullptr && mxGetNumberOfElements(input) == 0)
         return mxIsChar(input) ? std::string() : default_value;
     return qd_mex_get_string(input, default_value, var_name);
@@ -781,10 +802,12 @@ inline arma::Col<dtype> qd_mex_get_index_Col(const mxArray *input, const std::st
 }
 
 // Read a MATLAB cell array of strings (or a single char string) into a std::vector<std::string>
-// - Every cell element must be a char array; unset elements (cell(1,1)) and other types raise an error
+// - Every cell element must be a char array (or a string scalar); unset elements (cell(1,1)) and other types raise
+//   an error; in MATLAB, a string array is read like a cell array and a string scalar like a char string
 inline std::vector<std::string> qd_mex_get_strings(const mxArray *input, const std::string &var_name = "")
 {
     std::vector<std::string> out;
+    input = qd_mex_char_from_string(input);
     if (input == nullptr || mxIsEmpty(input))
         return out;
 
@@ -805,7 +828,7 @@ inline std::vector<std::string> qd_mex_get_strings(const mxArray *input, const s
     out.reserve(n);
     for (size_t i = 0; i < n; ++i)
     {
-        const mxArray *element = mxGetCell(input, (mwIndex)i); // NULL for unset elements in MATLAB
+        const mxArray *element = qd_mex_char_from_string(mxGetCell(input, (mwIndex)i)); // NULL for unset elements in MATLAB
         if (element == nullptr || !mxIsChar(element))
         {
             const std::string msg = "Cell element " + std::to_string(i + 1) +
@@ -818,7 +841,8 @@ inline std::vector<std::string> qd_mex_get_strings(const mxArray *input, const s
     return out;
 }
 
-// Creates an mxArray based on the armadillo input type, copies content
+// Creates an mxArray based on the armadillo input type, copies content; an empty input keeps its shape (e.g. a Col
+// [0, 1], a Mat [3, 0], a Cube [n_rx, n_tx, 0])
 template <typename dtype>
 inline mxArray *qd_mex_copy2matlab(const dtype *input) // Scalar
 {
@@ -835,7 +859,8 @@ inline mxArray *qd_mex_copy2matlab(const arma::Row<dtype> *input) // Row Vector
     const mxClassID classID = qd_mex_class_id<dtype>();
 
     mxArray *output = mxCreateNumericMatrix(1, (mwSize)input->n_elem, classID, qd_mex_complexity<dtype>());
-    std::memcpy((dtype *)mxGetData(output), input->memptr(), sizeof(dtype) * input->n_elem);
+    if (input->n_elem != 0)
+        std::memcpy((dtype *)mxGetData(output), input->memptr(), sizeof(dtype) * input->n_elem);
     return output;
 }
 
@@ -845,12 +870,10 @@ inline mxArray *qd_mex_copy2matlab(const arma::Col<dtype> *input, // Column Vect
 {
     const mxClassID classID = qd_mex_class_id<dtype>();
 
-    if (input->empty())
-        return mxCreateNumericMatrix(0, 0, classID, qd_mex_complexity<dtype>());
-
     const mwSize n = (mwSize)input->n_elem;
     mxArray *output = transpose ? mxCreateNumericMatrix(1, n, classID, qd_mex_complexity<dtype>()) : mxCreateNumericMatrix(n, 1, classID, qd_mex_complexity<dtype>());
-    std::memcpy((dtype *)mxGetData(output), input->memptr(), sizeof(dtype) * input->n_elem);
+    if (n != 0)
+        std::memcpy((dtype *)mxGetData(output), input->memptr(), sizeof(dtype) * input->n_elem);
     return output;
 }
 
@@ -859,11 +882,9 @@ inline mxArray *qd_mex_copy2matlab(const arma::Mat<dtype> *input) // Matrix
 {
     const mxClassID classID = qd_mex_class_id<dtype>();
 
-    if (input->empty())
-        return mxCreateNumericMatrix(0, 0, classID, qd_mex_complexity<dtype>());
-
     mxArray *output = mxCreateNumericMatrix((mwSize)input->n_rows, (mwSize)input->n_cols, classID, qd_mex_complexity<dtype>());
-    std::memcpy((dtype *)mxGetData(output), input->memptr(), sizeof(dtype) * input->n_elem);
+    if (input->n_elem != 0)
+        std::memcpy((dtype *)mxGetData(output), input->memptr(), sizeof(dtype) * input->n_elem);
     return output;
 }
 
@@ -872,30 +893,11 @@ inline mxArray *qd_mex_copy2matlab(const arma::Cube<dtype> *input) // Cube
 {
     const mxClassID classID = qd_mex_class_id<dtype>();
 
-    if (input->empty())
-        return mxCreateNumericMatrix(0, 0, classID, qd_mex_complexity<dtype>());
-
     mwSize dims[3] = {(mwSize)input->n_rows, (mwSize)input->n_cols, (mwSize)input->n_slices};
     mxArray *output = mxCreateNumericArray(3, dims, classID, qd_mex_complexity<dtype>());
-    std::memcpy((dtype *)mxGetData(output), input->memptr(), sizeof(dtype) * input->n_elem);
+    if (input->n_elem != 0)
+        std::memcpy((dtype *)mxGetData(output), input->memptr(), sizeof(dtype) * input->n_elem);
     return output;
-}
-
-// Copies an arma::Col, Mat or Cube like qd_mex_copy2matlab, but an empty input keeps its dimensions (e.g. a Col
-// [0, 1], a Mat [3, 0], a Cube [n_rx, n_tx, 0]) instead of becoming 0x0; for outputs whose shape is documented
-template <typename T>
-inline mxArray *qd_mex_copy2matlab_keep_shape(const T &x)
-{
-    using dtype = typename T::elem_type;
-    if (!x.is_empty())
-        return qd_mex_copy2matlab(&x);
-    if constexpr (std::is_same_v<T, arma::Cube<dtype>>)
-    {
-        mwSize dims[3] = {(mwSize)x.n_rows, (mwSize)x.n_cols, (mwSize)x.n_slices};
-        return mxCreateNumericArray(3, dims, qd_mex_class_id<dtype>(), qd_mex_complexity<dtype>());
-    }
-    else
-        return mxCreateNumericMatrix((mwSize)x.n_rows, (mwSize)x.n_cols, qd_mex_class_id<dtype>(), qd_mex_complexity<dtype>());
 }
 
 inline mxArray *qd_mex_copy2matlab(const std::vector<std::string> *strings)
@@ -916,10 +918,6 @@ inline mxArray *qd_mex_copy2matlab(const std::vector<bool> *bools)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Null std::vector<bool> pointer.");
 
     const size_t n_obj = bools->size();
-
-    if (n_obj == 0)
-        return mxCreateLogicalMatrix(0, 0);
-
     mxArray *out = mxCreateLogicalMatrix((mwSize)n_obj, 1);
     mxLogical *dst = mxGetLogicals(out);
 
@@ -1081,7 +1079,7 @@ std::vector<arma::Cube<dtype>> qd_mex_matlab2vector_Cube(const mxArray *input, s
                                                           { return arma::Cube<dtype>(a, b, c, arma::fill::none); });
 }
 
-// Converts input to a std::vector<bool> (non-zero = true); reads all real classes (qd_mex_visit_data); rejects complex
+// Converts input to a std::vector<bool> (non-zero = true, NaN is an error); reads all real classes (qd_mex_visit_data); rejects complex
 // and sparse input; any number of dimensions
 inline std::vector<bool> qd_mex_matlab2vector_Bool(const mxArray *input, const std::string &var_name = "")
 {
@@ -1091,10 +1089,13 @@ inline std::vector<bool> qd_mex_matlab2vector_Bool(const mxArray *input, const s
     if (n_data == 0)
         return output;
     output.reserve(n_data);
+    bool bad = false; // NaN, as MATLAB's logical
     qd_mex_visit_data(input, var_name, [&](auto *src)
                       {
         for (size_t m = 0; m < n_data; ++m)
-            output.push_back(src[m] != 0); });
+            output.push_back(qd_mex_cast<bool>(src[m], bad)); });
+    if (bad)
+        qd_mex_integer_error<bool>(var_name, false);
     return output;
 }
 
@@ -1274,13 +1275,14 @@ inline mxArray *qd_mex_map2struct(const std::unordered_map<std::string, std::vec
 // Convert a 1x1 MATLAB struct to std::unordered_map<std::string, std::vector<dtype>>.
 // Each field becomes a key; the field data (any numeric class) is read as a flat vector
 // and cast to dtype. All fields must have the same number of elements (n_mtl); a mismatch
-// throws. A non-struct input or an empty struct yields an empty map.
+// throws. An empty input ([] or an empty struct) yields an empty map; other inputs than a 1x1 struct raise an error.
 template <typename dtype>
-inline std::unordered_map<std::string, std::vector<dtype>> qd_mex_struct2map(const mxArray *strct)
+inline std::unordered_map<std::string, std::vector<dtype>> qd_mex_struct2map(const mxArray *strct, const std::string &var_name = "")
 {
     std::unordered_map<std::string, std::vector<dtype>> map;
-    if (strct == nullptr || !mxIsStruct(strct))
+    if (strct == nullptr || mxIsEmpty(strct))
         return map;
+    qd_mex_check_struct(strct, var_name, true);
 
     int n_fields = mxGetNumberOfFields(strct);
     if (n_fields == 0)

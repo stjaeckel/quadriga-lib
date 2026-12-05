@@ -212,4 +212,5 @@ output = quadriga_lib.interp( x, [], input, x_new );           % 1D case
   when `y` is empty
 
 ### Output:
-- **`output`**  —  Interpolated data `[ny_new, nx_new, ne]` or `[1, nx_new, ne]` for 1D case
+- **`output`**  —  Interpolated data; class of `x` (single or double, the other inputs are cast to it);
+  `[ny_new, nx_new, ne]` or `[1, nx_new, ne]` for 1D case

@@ -117,8 +117,8 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
 
 ## Output:
 - **`arrayant_out`** — Arrayant struct with `n_ports` elements, each holding the pattern of that port; `name` is kept,
-  `center_freq` is the output frequency; a 1x1 struct for one output frequency, otherwise a 1xN struct array with one
-  entry per output frequency
+  `center_freq` is the output frequency; a 1x1 struct for one output frequency, otherwise a struct array with one
+  entry per output frequency, shaped like `arrayant_in` if it has as many entries, else 1xN
 
 ## Notes:
 - **Frequency interpolation** (struct array): the fields are interpolated over frequency as in [[interpolate_pattern]],
@@ -155,10 +155,12 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         std::vector<quadriga_lib::arrayant<double>> out;
         CALL_QD(out = quadriga_lib::apply_port_weights(ant_multi, az, el, freq_new, propagation_speed, center_ports));
         plhs[0] = (out.size() == 1) ? qd_mex_arrayant2struct(out[0]) : qd_mex_arrayant2struct_multi(out);
+        if (out.size() == (size_t)mxGetNumberOfElements(prhs[0])) // One output per input entry: the form of the input
+            mxSetDimensions(plhs[0], mxGetDimensions(prhs[0]), mxGetNumberOfDimensions(prhs[0]));
         return;
     }
 
-    auto ant = qd_mex_struct2arrayant(prhs[0], false, false, "arrayant_in"); // Validated by the C++ function
+    auto ant = qd_mex_struct2arrayant(prhs[0], true, false, "arrayant_in"); // Errors name 'arrayant_in'
     if (freq_new.n_elem == 1) // Stored as the center_freq of the single-frequency array (0 or NaN: no phase)
     {
         if (freq_new[0] < 0.0 || std::isinf(freq_new[0]))

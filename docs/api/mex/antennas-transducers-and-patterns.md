@@ -131,8 +131,8 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
 
 ### Output:
 - **`arrayant_out`** — Arrayant struct with `n_ports` elements, each holding the pattern of that port; `name` is kept,
-  `center_freq` is the output frequency; a 1x1 struct for one output frequency, otherwise a 1xN struct array with one
-  entry per output frequency
+  `center_freq` is the output frequency; a 1x1 struct for one output frequency, otherwise a struct array with one
+  entry per output frequency, shaped like `arrayant_in` if it has as many entries, else 1xN
 
 ### Notes:
 - **Frequency interpolation** (struct array): the fields are interpolated over frequency as in [interpolate_pattern](#interpolate_pattern),

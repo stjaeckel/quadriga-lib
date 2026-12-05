@@ -123,7 +123,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         if (has_par)
             for (int i = 0; i < n_par_fields; ++i)
             {
-                mxArray *field_data = mxGetFieldByNumber(prhs[2], (mwIndex)k, i);
+                const mxArray *field_data = qd_mex_char_from_string(mxGetFieldByNumber(prhs[2], (mwIndex)k, i));
                 if (field_data == nullptr || mxGetNumberOfElements(field_data) == 0)
                     continue;
 

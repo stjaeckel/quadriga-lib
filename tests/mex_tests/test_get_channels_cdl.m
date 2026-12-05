@@ -135,6 +135,7 @@ assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, 1, 1
     false, true, false, false, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out3( iso, iso, 'CDL-A' ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 5 ), 'Input ''model'' must be a string' );
+assert_throws( @() quadriga_lib.get_channels_cdl( [iso, iso], iso, 'CDL-A' ), 'Input ''tx_array'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, -1 ), ...
     'Input ''n_drop'' must be a non-negative integer.' );
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, 1, 1.5 ), ...

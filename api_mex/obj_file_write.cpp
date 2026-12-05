@@ -64,7 +64,7 @@ Write a Wavefront .obj file
 
 ## Outputs:
 - **`vert_list_out`** — Vertices derived from `mesh`, or a copy of `vert_list`; `[n_vert, 3]`
-- **`face_ind_out`** — 1-based face indices derived from `mesh`, or a copy of `face_ind`; `[n_mesh, 3]`
+- **`face_ind_out`** — 1-based face indices derived from `mesh`, or a copy of `face_ind`; uint64; `[n_mesh, 3]`
 
 ## See also:
 - [[obj_file_read]] (for reading OBJ files and the BSDF column layout)
@@ -103,7 +103,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     std::vector<std::string> csv_names = (nrhs < 12) ? std::vector<std::string>() : qd_mex_get_strings(prhs[11], "csv_names");
     std::unordered_map<std::string, std::vector<double>> csv_prop;
     if (nrhs >= 13)
-        csv_prop = qd_mex_struct2map<double>(prhs[12]);
+        csv_prop = qd_mex_struct2map<double>(prhs[12], "csv_prop");
     const bool csv_write_defaults = (nrhs < 14) ? false : qd_mex_get_scalar<bool>(prhs[13], "csv_write_defaults", false);
 
     const bool split_loose_parts = (nrhs < 15) ? false : qd_mex_get_scalar<bool>(prhs[14], "split_loose_parts", false);

@@ -124,6 +124,11 @@ assert_throws( @() quadriga_lib.ssf_scatterers( s ), 'Unknown field ''gr_eps_re'
 s = rays(1);
 s.method = 1;
 assert_throws( @() quadriga_lib.ssf_scatterers( s ), 'Field ''method'' of ''rays'' must be a string.' );
+if ~exist( 'OCTAVE_VERSION', 'builtin' )                                        % MATLAB string object: read as char
+    s = rays(1);
+    s.method = string( s.method );
+    assertEqual( quadriga_lib.ssf_scatterers( s ), quadriga_lib.ssf_scatterers( rays(1) ) );
+end
 s = rays(1);
 s.tap = double( s.tap );
 s.tap(1) = -1;

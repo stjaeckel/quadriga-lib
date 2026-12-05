@@ -64,6 +64,7 @@ assertElementsAlmostEqual( ant_out.element_pos(:,2), [0.2; 0.4; 0.6], 'absolute'
 ant_mf = [ant, ant];
 ant_mf_out = quadriga_lib.copy_element(ant_mf, 1, 3);
 assert( numel(ant_mf_out) == 2 );
+assertEqual( size( quadriga_lib.copy_element(ant_mf(:), 1, 3) ), [2, 1] );       % a column stays a column
 for k = 1:2
     assert( size(real(ant_mf_out(k).e_theta), 3) == 3 );
     assertElementsAlmostEqual( real(ant_mf_out(k).e_theta(:,:,1)), real(ant_mf_out(k).e_theta(:,:,3)), 'absolute', 1e-12 );

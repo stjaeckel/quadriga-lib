@@ -24,6 +24,16 @@ vr = [ 0.5, 100; 10, 10; NaN, 25; 1.5, 22.5 ];
 %% Basic call, all inputs
 quadriga_lib.conf_file_write( fn, s, pl, {'Ab', 'Cd'}, 'Test ref', {'T1', '', 'T3'}, vr, false );
 [ sp, plb, ~, ~, sn, ig ] = quadriga_lib.conf_file_read( fn );
+if ~exist( 'OCTAVE_VERSION', 'builtin' )                                        % MATLAB string objects give the same file
+    fn_s = 'test_conf_file_write_mex_str.conf';
+    s_s = s; s_s.SubpathMethod = "legacy";
+    pl_s = pl; pl_s.model = "nlos";
+    quadriga_lib.conf_file_write( fn_s, s_s, pl_s, ["Ab", "Cd"], "Test ref", ["T1", "", "T3"], vr, false );
+    txt_s = fileread( fn_s );
+    delete( fn_s );
+    [ ~, fn_name ] = fileparts( fn );
+    assertEqual( strrep( txt_s, 'test_conf_file_write_mex_str', fn_name ), fileread( fn ) );     % names the scenario
+end
 
 % scenpar: every given value lands in its field, exactly; the rest has the default
 assertEqual( sp.DS_mu, -7.25 );

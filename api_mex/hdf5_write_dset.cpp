@@ -60,14 +60,15 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const unsigned iw = (nrhs < 7) ? 0U : qd_mex_get_index<unsigned>(prhs[6], "iw"); // 1-based -> 0-based
     const std::string prefix = (nrhs < 8) ? std::string("par_") : qd_mex_get_string_or_empty(prhs[7], "par_", "prefix");
 
-    if (mxGetNumberOfElements(prhs[2]) == 0)
+    const mxArray *data_in = qd_mex_char_from_string(prhs[2]); // MATLAB string objects
+    if (mxGetNumberOfElements(data_in) == 0)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'data' cannot be empty.");
 
     std::any data;
-    if (mxIsClass(prhs[2], "char"))
-        data = std::any(qd_mex_get_string(prhs[2], "", "data"));
+    if (mxIsClass(data_in, "char"))
+        data = std::any(qd_mex_get_string(data_in, "", "data"));
     else
-        data = qd_mex_anycast(prhs[2], "data");
+        data = qd_mex_anycast(data_in, "data");
 
     // C++ creates a missing file
     CALL_QD(quadriga_lib::hdf5_write_dset(fn, name, data, ix, iy, iz, iw, prefix));

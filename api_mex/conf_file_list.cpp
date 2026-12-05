@@ -68,10 +68,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     // Read inputs; a char array is one directory, also when it is empty (= current directory)
     std::vector<std::string> dirs;
-    if (mxIsChar(prhs[0]))
-        dirs.push_back(qd_mex_get_string(prhs[0], "", "dirs"));
-    else if (mxIsCell(prhs[0]))
-        dirs = qd_mex_get_strings(prhs[0], "dirs");
+    const mxArray *dirs_in = qd_mex_char_from_string(prhs[0]); // MATLAB string objects
+    if (mxIsChar(dirs_in))
+        dirs.push_back(qd_mex_get_string(dirs_in, "", "dirs"));
+    else if (mxIsCell(dirs_in))
+        dirs = qd_mex_get_strings(dirs_in, "dirs");
     else
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'dirs' must be a string or a cell array of strings.");
     const bool parse_shortnames = (nrhs < 2) ? true : qd_mex_get_scalar<bool>(prhs[1], "parse_shortnames", true);

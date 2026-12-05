@@ -1329,8 +1329,9 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#set_grip) · [Python](../p
 
 ### Outputs:
 - **`layout_out`** — The layout with the new antennas and orientations
-- **`grip`** — Grip of each Rx node, 0 = none, 1 = one hand, 2 = dual hand, 3 = head and one hand, `[n_rx_node, 1]`;
-  nodes that the call does not set report the grip of their antenna line (of the first band), 0 if it has none
+- **`grip`** — Grip of each Rx node, 0 = none, 1 = one hand, 2 = dual hand, 3 = head and one hand; uint64;
+  `[n_rx_node, 1]`; nodes that the call does not set report the grip of their antenna line (of the first band), 0 if it
+  has none
 
 ### Example:
 ```matlab

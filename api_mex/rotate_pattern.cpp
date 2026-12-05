@@ -65,6 +65,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     // Element indices: 1-based MATLAB -> 0-based C++ (empty = all elements)
     const arma::uvec i_element = (nrhs < 4) ? arma::uvec() : qd_mex_get_index_Col(prhs[3], "i_element");
 
+    if (usage > 4) // Checked here: the multi-frequency function knows only 0, 1 and 2
+        mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'usage' must be 0, 1, 2, 3 or 4.");
+
     if (mxGetNumberOfElements(prhs[0]) > 1) // Multi-frequency
     {
         // Usage 3 and 4 (no grid adjustment) are what the multi-frequency function always does for 0 and 1
@@ -72,10 +75,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         auto ant_multi = qd_mex_struct2arrayant_multi(prhs[0], false, true, "arrayant_in"); // Validated by the C++ function
         CALL_QD(quadriga_lib::rotate_pattern(ant_multi, orientation, usage_multi, i_element));
         plhs[0] = qd_mex_arrayant2struct_multi(ant_multi);
+        mxSetDimensions(plhs[0], mxGetDimensions(prhs[0]), mxGetNumberOfDimensions(prhs[0])); // e.g. a column of structs
         return;
     }
 
-    auto ant = qd_mex_struct2arrayant(prhs[0], false, true, "arrayant_in"); // Validated by the C++ function
+    auto ant = qd_mex_struct2arrayant(prhs[0], true, true, "arrayant_in"); // Errors name 'arrayant_in'
     CALL_QD(quadriga_lib::rotate_pattern(ant, orientation, usage, i_element));
     plhs[0] = qd_mex_arrayant2struct(ant);
 }

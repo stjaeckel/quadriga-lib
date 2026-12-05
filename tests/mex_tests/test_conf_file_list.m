@@ -41,6 +41,11 @@ assertTrue( iscell(scenarios4) && isempty(scenarios4) );
 assertTrue( iscell(file_names4) && isempty(file_names4) );
 assertTrue( iscell(file_dirs4) && isempty(file_dirs4) );
 assertTrue( isempty( quadriga_lib.conf_file_list( 'test_conf_file_list_mex_missing', [], false ) ) );
+if ~exist( 'OCTAVE_VERSION', 'builtin' )                                        % MATLAB string objects
+    assertEqual( quadriga_lib.conf_file_list( string(da), [], false ), scenarios3 );
+    assertEqual( quadriga_lib.conf_file_list( [ string(da), string(db) ], [], false ), scenarios );
+    assertEqual( quadriga_lib.conf_file_list( "", [], false ), quadriga_lib.conf_file_list( '', [], false ) );
+end
 
 % An empty string is the current directory, as a string and inside a cell
 fn = 'test_conf_file_list_mex_cwd.conf';

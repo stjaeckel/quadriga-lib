@@ -57,6 +57,19 @@ assertEqual( i_cc, i_c );
 [ ~, ~, i_r ] = quadriga_lib.o2i_loss( fc, rnd, { 'high', 'car', 'low' }, [ 0.5, 0.3, 0.2 ] );
 assertEqual( i_r, uint64( [1; 2; 3] ) );
 
+%% MATLAB string objects: a string, a string array and a cell array of strings (Octave has no string class)
+if ~exist( 'OCTAVE_VERSION', 'builtin' )
+    assertEqual( quadriga_lib.o2i_loss( fc, rnd, "car", 1 ), l_c );
+    assertEqual( quadriga_lib.o2i_loss( fc, rnd, [ "low", "car", "high" ], weights ), loss_dB );
+    assertEqual( quadriga_lib.o2i_loss( fc, rnd, { "low", "car", "high" }, weights ), loss_dB );
+end
+
+%% Empty rnd: the outputs keep their shapes
+[ l_e, d_e, i_e ] = quadriga_lib.o2i_loss( fc, zeros(0, 4), 'low', 1 );
+assertEqual( size(l_e), [0, 3] );
+assertEqual( size(d_e), [0, 1] );
+assertEqual( size(i_e), [0, 1] );
+
 %% Errors
 assert_throws( @() quadriga_lib.o2i_loss( fc, rnd, models ), 'Wrong number of input arguments.' );
 assert_throws( @() quadriga_lib.o2i_loss( fc, rnd, models, weights, 25, 1 ), 'Wrong number of input arguments.' );

@@ -149,7 +149,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const auto mesh = qd_mex_get_Mat<double>(prhs[4], false, "mesh");
     // 'mtl_ind', 'fbs_ind' and 'sbs_ind' are 1-based with 0 = none in C++ too; no shift intended
     const arma::uvec mtl_ind = qd_mex_get_Col<arma::uword>(prhs[5], false, "mtl_ind");
-    const auto mtl_prop = qd_mex_struct2map<double>(prhs[6]);
+    const auto mtl_prop = qd_mex_struct2map<double>(prhs[6], "mtl_prop");
     const auto fbs_ind = qd_mex_get_Col<unsigned>(prhs[7], false, "fbs_ind");
     const auto sbs_ind = qd_mex_get_Col<unsigned>(prhs[8], false, "sbs_ind");
     const auto trivec = (nrhs < 10) ? arma::mat() : qd_mex_get_Mat<double>(prhs[9], false, "trivec");

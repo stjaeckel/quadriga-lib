@@ -44,6 +44,7 @@ assertEqual( L3.rx.i_antenna, uint32( [ 0; 1 ] ) );
 assertEqual( L3.tx.i_antenna, uint32( [ 0; 0 ] ) );
 L4 = quadriga_lib.set_antenna( L, 'dipole', [], false, [], 2e9 );              % one band: a line per band, the layout is not valid yet
 assertEqual( L4.antenna_args, { { '2e9,dipole'; '3.5e9,' } } );
+assertEqual( size( L4.antenna{1}(2).azimuth_grid ), [ 1, 0 ] );                 % a band that is not evaluated
 L4 = quadriga_lib.set_antenna( L4, '3GPP', struct( 'panel', [ 2, 2, 1, 2 ] ), false, [], 3.5e9 );
 assertEqual( L4.antenna_args, { { '2e9,dipole,'; '3.5e9,3GPP,"2,2,1,2"' } } );
 assertEqual( size( L4.antenna{1}(2).element_pos ), [ 3, 8 ] );

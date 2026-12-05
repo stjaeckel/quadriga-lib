@@ -161,17 +161,17 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
                                                    p_active_path_out, use_kernel));
 
     // Write to MATLAB; empty results keep their [n_rx, n_tx, 0] shape
-    plhs[0] = qd_mex_copy2matlab_keep_shape(coeff);
+    plhs[0] = qd_mex_copy2matlab(&coeff);
     if (nlhs > 1)
-        plhs[1] = qd_mex_copy2matlab_keep_shape(delay);
+        plhs[1] = qd_mex_copy2matlab(&delay);
     if (nlhs > 2)
         plhs[2] = qd_mex_copy2matlab(&active_path_out);
     if (nlhs > 3)
-        plhs[3] = qd_mex_copy2matlab_keep_shape(aod);
+        plhs[3] = qd_mex_copy2matlab(&aod);
     if (nlhs > 4)
-        plhs[4] = qd_mex_copy2matlab_keep_shape(eod);
+        plhs[4] = qd_mex_copy2matlab(&eod);
     if (nlhs > 5)
-        plhs[5] = qd_mex_copy2matlab_keep_shape(aoa);
+        plhs[5] = qd_mex_copy2matlab(&aoa);
     if (nlhs > 6)
-        plhs[6] = qd_mex_copy2matlab_keep_shape(eoa);
+        plhs[6] = qd_mex_copy2matlab(&eoa);
 }

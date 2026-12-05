@@ -60,7 +60,6 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
     quadriga_lib::layout layout = qd_mex_struct2layout(prhs[0], true, "layout_in");
-    qd_mex_check_struct(prhs[1], "array", true); // A multi-frequency array is not accepted
     const auto array = qd_mex_struct2arrayant(prhs[1], false, false, "array");   // The library validates the array
     const bool rx = (nrhs < 3) ? false : qd_mex_get_scalar<bool>(prhs[2], "rx", false);
     const arma::uvec i_node = (nrhs < 4) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[3], "i_node"); // 1-based -> 0-based

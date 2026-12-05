@@ -231,6 +231,8 @@ end
 % Multi-freq input → struct array output (default = 1:1 with input)
 out = quadriga_lib.apply_port_weights(ant_mf);
 assertEqual( length(out), 3 );
+assertEqual( size( quadriga_lib.apply_port_weights(ant_mf(:)) ), [3, 1] );              % a column stays a column
+assertEqual( size( quadriga_lib.apply_port_weights(ant_mf(:), [1e9, 2e9]) ), [1, 2] );  % other count: 1xN
 for i = 1:3
     assertElementsAlmostEqual( real(out(i).e_theta), ones(3,4) * i, 'absolute', 1e-12 );
     assertEqual( out(i).center_freq, freqs_mf(i) );

@@ -352,7 +352,7 @@ Also in: [C++](../cpp/site-specific-simulation-tools.md#obj_file_write) · [Pyth
 
 ### Outputs:
 - **`vert_list_out`** — Vertices derived from `mesh`, or a copy of `vert_list`; `[n_vert, 3]`
-- **`face_ind_out`** — 1-based face indices derived from `mesh`, or a copy of `face_ind`; `[n_mesh, 3]`
+- **`face_ind_out`** — 1-based face indices derived from `mesh`, or a copy of `face_ind`; uint64; `[n_mesh, 3]`
 
 ### See also:
 - [obj_file_read](#obj_file_read) (for reading OBJ files and the BSDF column layout)

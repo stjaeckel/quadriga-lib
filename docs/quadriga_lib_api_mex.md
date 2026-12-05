@@ -13,9 +13,10 @@ lang: en-US
 - All functions live in the `+quadriga_lib` package and are called as `quadriga_lib.function_name(...)`.
 - Numeric inputs accept any numeric type and are cast internally; default is `double` unless stated otherwise (e.g. `uint64` for some index arguments).
 - Arguments have the names, order and defaults of the C++ function unless the function states otherwise.
-- Inputs with a stated default, or marked *(optional)*, can be omitted or passed as `[]`; all others are required. Output arguments are optional via `nargout`; a call without assignment returns the first output as `ans`, and outputs after the first are returned only when requested.
+- Inputs with a stated default, or marked *(optional)*, can be omitted or passed as `[]`; all others are required. Output arguments are optional via `nargout`; a call without assignment returns the first output as `ans`, and outputs after the first are returned only when requested. Empty outputs keep the dimensions of the C++ result, e.g. `[0, n_freq]` for `loss_dB` of [o2i_loss](#o2i_loss) without UTs, not `0x0`.
 - Invalid inputs (shape/domain) and problems with a file's access or content raise a MATLAB error with the identifier `quadriga_lib:CPPerror`.
 - Index conventions: 1-based unless the field is explicitly called 0-based.
+- Text inputs are char arrays (MATLAB: also string scalars, and string arrays where a cell array of strings is expected).
 - Complex data (coefficients, frequency responses, fields, `gr_eps`) is one complex array, also in structs (`coeff` of a channel); a real input is read as imaginary part 0. Octave returns a complex result whose imaginary parts are all zero as a real array. This includes the arrayant fields `e_theta`, `e_phi` and `port_weights`.
 - Octave 8.4 or later is required; older versions lack a working interleaved complex MEX interface, and the build then leaves the Octave interface out.
 - The canonical arrayant struct is defined in [generate_antenna](#generate_antenna). Mandatory fields: `e_theta`, `e_phi`, `azimuth_grid`, `elevation_grid`. Optional field defaults: `element_pos = zeros(3, n_elements)`, identity port weights, `center_freq = 299792458`, empty `name`. A struct array represents a frequency-dependent (multi-frequency) model with one entry per frequency. Each call builds a new arrayant from the struct, so its data is checked in full on every call.
@@ -260,8 +261,8 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
 
 ### Output:
 - **`arrayant_out`** — Arrayant struct with `n_ports` elements, each holding the pattern of that port; `name` is kept,
-  `center_freq` is the output frequency; a 1x1 struct for one output frequency, otherwise a 1xN struct array with one
-  entry per output frequency
+  `center_freq` is the output frequency; a 1x1 struct for one output frequency, otherwise a struct array with one
+  entry per output frequency, shaped like `arrayant_in` if it has as many entries, else 1xN
 
 ### Notes:
 - **Frequency interpolation** (struct array): the fields are interpolated over frequency as in [interpolate_pattern](#interpolate_pattern),
@@ -4501,7 +4502,8 @@ output = quadriga_lib.interp( x, [], input, x_new );           % 1D case
   when `y` is empty
 
 ### Output:
-- **`output`**  —  Interpolated data `[ny_new, nx_new, ne]` or `[1, nx_new, ne]` for 1D case
+- **`output`**  —  Interpolated data; class of `x` (single or double, the other inputs are cast to it);
+  `[ny_new, nx_new, ne]` or `[1, nx_new, ne]` for 1D case
 
 ---
 
@@ -5866,8 +5868,9 @@ Also in: [C++](quadriga_lib_api_cpp.md#set_grip) · [Python](quadriga_lib_api_py
 
 ### Outputs:
 - **`layout_out`** — The layout with the new antennas and orientations
-- **`grip`** — Grip of each Rx node, 0 = none, 1 = one hand, 2 = dual hand, 3 = head and one hand, `[n_rx_node, 1]`;
-  nodes that the call does not set report the grip of their antenna line (of the first band), 0 if it has none
+- **`grip`** — Grip of each Rx node, 0 = none, 1 = one hand, 2 = dual hand, 3 = head and one hand; uint64;
+  `[n_rx_node, 1]`; nodes that the call does not set report the grip of their antenna line (of the first band), 0 if it
+  has none
 
 ### Example:
 ```matlab
@@ -6290,7 +6293,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#obj_file_write) · [Python](quadriga_lib_
 
 ### Outputs:
 - **`vert_list_out`** — Vertices derived from `mesh`, or a copy of `vert_list`; `[n_vert, 3]`
-- **`face_ind_out`** — 1-based face indices derived from `mesh`, or a copy of `face_ind`; `[n_mesh, 3]`
+- **`face_ind_out`** — 1-based face indices derived from `mesh`, or a copy of `face_ind`; uint64; `[n_mesh, 3]`
 
 ### See also:
 - [obj_file_read](#obj_file_read) (for reading OBJ files and the BSDF column layout)

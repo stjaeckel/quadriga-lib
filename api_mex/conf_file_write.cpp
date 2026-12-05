@@ -90,7 +90,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     if (nrhs > 5 && !mxIsEmpty(prhs[5]))
     {
-        if (!mxIsCell(prhs[5]))
+        if (!mxIsCell(prhs[5]) && !mxIsClass(prhs[5], "string"))
             mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'ref_sec' must be a cell array of strings.");
         ref_sec = qd_mex_get_strings(prhs[5], "ref_sec");
     }

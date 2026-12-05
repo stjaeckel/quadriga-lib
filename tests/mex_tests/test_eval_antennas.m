@@ -30,7 +30,7 @@ d2 = Le.antenna{1}(2).element_pos(2, :);
 assertElementsAlmostEqual( ( max( d1 ) - min( d1 ) ) / lambda(1), ( max( d2 ) - min( d2 ) ) / lambda(2), 'absolute', 1e-12 );
 assertEqual( Le.tx.i_antenna, uint32( [ 1; 1 ] ) );
 assertEqual( Le.rx.i_antenna, uint32( [ 2; 0 ] ) );
-assertEqual( L.center_freq, zeros( 0, 0 ) );                                    % the input stays unchanged
+assertEqual( L.center_freq, zeros( 0, 1 ) );                                    % the input stays unchanged
 assertEqual( size( L.antenna ), [ 0, 1 ] );
 
 %% Optional inputs: [] and omitted keep the frequencies of the layout; a new list regenerates all lines

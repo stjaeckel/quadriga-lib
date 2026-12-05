@@ -170,7 +170,7 @@ assertEqual( mtl_names{1,1}, 'custom_material_1' );
 assertEqual( mtl_names{2,1}, 'custom_material_2' );
 assertEqual( obj_ind, uint64([1;1]) );
 assertEqual( mtl_ind, uint64([1;2]) );
-assertEqual( size(bsdf), [0,0] );
+assertEqual( size(bsdf), [0,17] );
 
 delete(csv_fn);
 

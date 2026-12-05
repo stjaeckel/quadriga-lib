@@ -111,23 +111,23 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     // Empty outputs keep their size: matrices as returned (e.g. 'fbs_pos' [3, 0] in "phase"), vectors [0, 1], 'polmat'
     // [8, 0, n_freq]
-    plhs[0] = qd_mex_copy2matlab_keep_shape(path_gain);
+    plhs[0] = qd_mex_copy2matlab(&path_gain);
     if (nlhs > 1)
-        plhs[1] = qd_mex_copy2matlab_keep_shape(path_length);
+        plhs[1] = qd_mex_copy2matlab(&path_length);
     if (nlhs > 2)
-        plhs[2] = qd_mex_copy2matlab_keep_shape(polmat);
+        plhs[2] = qd_mex_copy2matlab(&polmat);
     arma::vec *ang[4] = {&aod, &eod, &aoa, &eoa};
     for (int k = 3; k < 7 && k < nlhs; ++k)
-        plhs[k] = qd_mex_copy2matlab_keep_shape(*ang[k - 3]);
+        plhs[k] = qd_mex_copy2matlab(ang[k - 3]);
     if (nlhs > 7)
-        plhs[7] = qd_mex_copy2matlab_keep_shape(fbs_pos);
+        plhs[7] = qd_mex_copy2matlab(&fbs_pos);
     if (nlhs > 8)
-        plhs[8] = qd_mex_copy2matlab_keep_shape(lbs_pos);
+        plhs[8] = qd_mex_copy2matlab(&lbs_pos);
     if (nlhs > 9)
-        plhs[9] = qd_mex_copy2matlab_keep_shape(path_type); // Codes, not shifted
+        plhs[9] = qd_mex_copy2matlab(&path_type); // Codes, not shifted
     if (nlhs > 10)
     {
         ray_ind += 1; // 0-based (C++) -> 1-based (MATLAB)
-        plhs[10] = qd_mex_copy2matlab_keep_shape(ray_ind);
+        plhs[10] = qd_mex_copy2matlab(&ray_ind);
     }
 }

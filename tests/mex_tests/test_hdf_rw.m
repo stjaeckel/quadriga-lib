@@ -227,6 +227,18 @@ assertEqual(numel(par_names), length(fieldsPar));
 % Overwriting a dset should error
 assert_cpp_error( @() quadriga_lib.hdf5_write_dset(fn, 'string', 'Oh no, I bought Ethereum.', 1, 2), 'already exists' );
 
+% A MATLAB string object is stored as a string (Octave has no string class)
+if ~exist( 'OCTAVE_VERSION', 'builtin' )
+    quadriga_lib.hdf5_write_dset(fn, 'str_obj', "abc", 1, 2);
+    assertEqual( quadriga_lib.hdf5_read_dset(fn, 'str_obj', 1, 2), 'abc' );
+    assert_cpp_error( @() quadriga_lib.hdf5_write_dset(fn, 'str_empty', "", 1, 2), 'Input ''data'' cannot be empty.' );
+    quadriga_lib.hdf5_write_dset(fn, 'raw_s', 7, 9, 2, [], [], "");                   % "" is no prefix, as ''
+    assertEqual( quadriga_lib.hdf5_read_dset(fn, 'raw_s', 9, 2, [], [], ''), 7 );
+    quadriga_lib.hdf5_write_channel(fn, struct('name', "s_holder"), struct('s', "xyz"), 9, 1, 1, 1);
+    [ ~, parS ] = quadriga_lib.hdf5_read_channel(fn, 9, 1, 1, 1);
+    assertEqual( parS.s, 'xyz' );
+end
+
 % Names of an empty location
 par_names = quadriga_lib.hdf5_read_dset_names(fn, 12, 2, 2);
 assertTrue(isempty(par_names));

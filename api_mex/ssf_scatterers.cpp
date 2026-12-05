@@ -77,7 +77,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
             a = qd_mex_init_output(&rays.fallback, n_ray);
         else // A plain copy of the data: mxDuplicateArray of the fields leaks memory in Octave
         {
-            const mxArray *in = mxGetField(prhs[0], 0, f.c_str());
+            const mxArray *in = qd_mex_char_from_string(mxGetField(prhs[0], 0, f.c_str())); // MATLAB string objects
             if (in == nullptr)
                 a = mxCreateNumericMatrix(0, 0, mxDOUBLE_CLASS, mxREAL);
             else if (mxIsChar(in))

@@ -114,5 +114,5 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::mat rnd;
     CALL_QD(rnd = quadriga_lib::gbsm_draw(scenpar, set_type, tx_pos, rx_pos, phase, rotation, set_id, preset, floor_id,
                                           center_freq, dual_mobility, horizontal));
-    plhs[0] = qd_mex_copy2matlab_keep_shape(rnd); // [0, n_gen] for zero links
+    plhs[0] = qd_mex_copy2matlab(&rnd); // [0, n_gen] for zero links
 }
