@@ -1014,7 +1014,8 @@ List the scenarios defined by the conf files in a set of directories
   equals a file name or short name found in `dirs` is skipped (the user's entry wins; [[conf_file_read]] still reads
   the shipped file by that name)
 - With `parse_shortnames = true` every line `ShortName = name` that is not a comment adds an entry right after its
-  file; other lines are not examined
+  file, unless the name is that of its own file (as in a copy of a shipped file saved under its short name); other
+  lines are not examined
 - Throws `std::runtime_error` if a short name that is not skipped equals an earlier entry, if a file name equals an
   earlier short name, if a `ShortName` value is not one name, or if a listed file cannot be opened
 - A directory that does not exist, is not a directory or cannot be listed is skipped; an empty string is the
@@ -1130,7 +1131,7 @@ std::vector<std::string> qd_conf_file_list(const std::vector<std::string> &dirs,
                 const std::string where = fn + ", line " + std::to_string(i_line + 1) + ": ";
                 if (!qd_conf_is_name(value))
                     throw std::runtime_error(where + "Value of 'ShortName' must be one name.");
-                if (given.count(value) != 0) // A shipped short name: the entry of 'dirs' wins
+                if (value == scen || given.count(value) != 0) // Its own name; a shipped short name: the entry of 'dirs' wins
                     continue;
                 if (file_set.count(value) != 0 || short_set.count(value) != 0)
                     throw std::runtime_error(where + "ShortName '" + value + "' is ambiguous.");

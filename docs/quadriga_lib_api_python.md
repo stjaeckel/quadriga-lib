@@ -3370,8 +3370,9 @@ Also in: [C++](quadriga_lib_api_cpp.md#conf_file_list) · [MATLAB](quadriga_lib_
   same rules, so a file in `dirs` overrides the shipped file of the same name. A short name of a shipped file that
   equals a file name or short name found in `dirs` is skipped (the user's entry wins; [conf_file_read](#conf_file_read) still reads
   the shipped file by that name)
-- With `parse_shortnames = True` every line `ShortName = name` that is not a comment adds an entry right after its file;
-  other lines are not examined
+- With `parse_shortnames = True` every line `ShortName = name` that is not a comment adds an entry right after its file,
+  unless the name is that of its own file (as in a copy of a shipped file saved under its short name); other lines are
+  not examined
 - Raises `RuntimeError` if a short name that is not skipped equals an earlier entry, if a file name equals an earlier
   short name, if a `ShortName` value is not one name, or if a listed file cannot be opened
 - A directory that does not exist, is not a directory or cannot be listed is skipped; an empty string `""` is the
@@ -4096,7 +4097,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#screen_loss) · [MATLAB](quadriga_lib_api
   attenuate), or with `lbs_pos` the path difference over both ends with their last-bounce scatterer as the source
   (GR: the specular point). GR rays are not covered by the TR. A screen behind the receiver, and in the two-end
   forms one beyond the source, gives no loss
-- Use with [gbsm.single_link_channel](#gbsm.single_link_channel): per snapshot, `center_freq` = `rays["center_freq"][[i_freq]]`, the snapshot
+- Use with [gbsm.single_link_channel](#gbsm.single_link_channel): per snapshot, `center_freq` = `rays["center_freq"][i_freq]`, the snapshot
   positions as `tx_pos`, `rx_pos`, and as angles `rays["aoa"]`, `rays["eoa"]` (`"phase"`) or the angles of
   [ssf_paths](#ssf_paths) at the snapshot (`"drift"`; its rows are the kept rays, placed with `ray_ind`); `lbs_pos` from
   `rays["lbs_pos"]` after [ssf_scatterers](#ssf_scatterers) or from `ssf_paths` (`"drift"` only; empty: plane wave), in the order of

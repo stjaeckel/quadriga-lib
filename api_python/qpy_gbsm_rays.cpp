@@ -249,7 +249,7 @@ Loss of rays by rectangular screens near the receiver (TR 38.901 clause 7.6.4.2,
   attenuate), or with `lbs_pos` the path difference over both ends with their last-bounce scatterer as the source
   (GR: the specular point). GR rays are not covered by the TR. A screen behind the receiver, and in the two-end
   forms one beyond the source, gives no loss
-- Use with [[gbsm.single_link_channel]]: per snapshot, `center_freq` = `rays["center_freq"][[i_freq]]`, the snapshot
+- Use with [[gbsm.single_link_channel]]: per snapshot, `center_freq` = `rays["center_freq"][i_freq]`, the snapshot
   positions as `tx_pos`, `rx_pos`, and as angles `rays["aoa"]`, `rays["eoa"]` (`"phase"`) or the angles of
   [[ssf_paths]] at the snapshot (`"drift"`; its rows are the kept rays, placed with `ray_ind`); `lbs_pos` from
   `rays["lbs_pos"]` after [[ssf_scatterers]] or from `ssf_paths` (`"drift"` only; empty: plane wave), in the order of

@@ -21,8 +21,9 @@ List the scenarios defined by the conf files in a set of directories
   same rules, so a file in `dirs` overrides the shipped file of the same name. A short name of a shipped file that
   equals a file name or short name found in `dirs` is skipped (the user's entry wins; [[conf_file_read]] still reads
   the shipped file by that name)
-- With `parse_shortnames = True` every line `ShortName = name` that is not a comment adds an entry right after its file;
-  other lines are not examined
+- With `parse_shortnames = True` every line `ShortName = name` that is not a comment adds an entry right after its file,
+  unless the name is that of its own file (as in a copy of a shipped file saved under its short name); other lines are
+  not examined
 - Raises `RuntimeError` if a short name that is not skipped equals an earlier entry, if a file name equals an earlier
   short name, if a `ShortName` value is not one name, or if a listed file cannot be opened
 - A directory that does not exist, is not a directory or cannot be listed is skipped; an empty string `""` is the

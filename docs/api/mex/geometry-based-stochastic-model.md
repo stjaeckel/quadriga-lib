@@ -188,7 +188,8 @@ Also in: [C++](../cpp/geometry-based-stochastic-model.md#conf_file_list) · [Pyt
   name of a shipped file that equals a file name or short name found in `dirs` is skipped (the
   user's entry wins; [conf_file_read](#conf_file_read) still reads the shipped file by that name)
 - With `parse_shortnames = true` every line `ShortName = name` that is not a comment adds an entry
-  right after its file; other lines are not examined
+  right after its file, unless the name is that of its own file (as in a copy of a shipped file saved
+  under its short name); other lines are not examined
 - An error is raised if a short name that is not skipped equals an earlier entry, if a file name
   equals an earlier short name, if a `ShortName` value is not one name, or if a listed file cannot
   be opened

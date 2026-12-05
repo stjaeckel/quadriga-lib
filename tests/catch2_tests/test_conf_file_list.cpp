@@ -289,8 +289,10 @@ TEST_CASE("conf_file_list - input validation")
 
     SECTION("short name equals its own file name")
     {
-        a.add("N.conf", "ShortName = N\n");
-        CHECK_THROWS_AS(scen = list_own({a.name}), std::runtime_error);
+        a.add("N.conf", "ShortName = N\n"); // ignored, as in a copy of a shipped file saved under its short name
+        CHECK_NOTHROW(scen = list_own({a.name}, &files, &dirs));
+        CHECK(scen == strvec{"M", "Ms", "N"}); // N once
+        CHECK(files == strvec{"M.conf", "M.conf", "N.conf"});
     }
 
     SECTION("short name equals an earlier short name, same file")
@@ -442,10 +444,11 @@ TEST_CASE("conf_file_list - the shipped conf files are listed after the given di
 
 TEST_CASE("conf_file_list - a shipped short name that a given directory defines is skipped")
 {
-    // A user file UMa_NLOS.conf and a user short name UMi_LOS: no error, the user's entries are listed, the shipped
-    // short names UMa_NLOS and UMi_LOS are skipped, all other shipped entries stay
+    // A user file UMa_NLOS.conf (a copy of the shipped file with its ShortName line) and a user short name UMi_LOS: no
+    // error, the user's entries are listed, the shipped short names UMa_NLOS and UMi_LOS are skipped, all other shipped
+    // entries stay
     tmp_dir a("test_conf_file_list_user_short");
-    a.add("UMa_NLOS.conf", "% own file\n");
+    a.add("UMa_NLOS.conf", "% copy of a shipped file\nShortName = UMa_NLOS\n");
     a.add("Y.conf", "ShortName = UMi_LOS\n");
 
     strvec shipped, sh_files, sh_dirs;
