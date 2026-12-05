@@ -593,7 +593,9 @@ Also in: [C++](../cpp/site-specific-simulation-tools.md#ray_point_intersect) · 
   `hit_offset` marks where each point's block starts
 - The rays hitting point `i` are `hit_ind[hit_offset[i]:hit_offset[i+1]]`, a zero-copy numpy view
 - `numpy.split(hit_ind, hit_offset[1:-1])` produces a per-point list of arrays if that form is needed
-- All internal computations use single precision
+- All internal computations use single precision; with `double` input, coordinates are taken relative to the
+  median of the points before rounding, so the precision depends on the size of the scene, not on its distance from
+  the coordinate origin (e.g. UTM coordinates)
 
 ### Usage:
 ```python
@@ -612,8 +614,9 @@ hit_count, hit_ind, hit_offset = quadriga_lib.RTtools.ray_point_intersect( point
   (see `quadriga_lib.point_cloud_segmentation`); sub-clouds need not be aligned to the SIMD vector size (padding with
   `vec_size` is optional and only improves speed); `(n_sub,)`; default: `None`
 - **`use_kernel`** — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2,
-  3 = CUDA; throws if unavailable and for other values; auto mode selects CUDA when `n_points >= 500` and CUDA is
-  available, else AVX2, else GENERIC; default: 0
+  3 = CUDA (at most 65535 sub-clouds); throws if unavailable and for other values; auto mode selects CUDA for large
+  problems (`n_points >= 1e4` and `n_points * n_ray >= 1e8`) when CUDA is available and can take the sub-clouds, else
+  AVX2, else GENERIC; default: 0
 - **`gpu_id`** — CUDA device ID; ignored when not using CUDA; default: 0
 
 ### Outputs:
@@ -661,9 +664,9 @@ fbs, sbs, n_interact, fbs_ind, sbs_ind = quadriga_lib.RTtools.ray_triangle_inter
 - **`sub_mesh_ind`** — Start indices of sub-meshes in `mesh`; enables AABB-accelerated traversal; 0-based; `(n_sub,)`; default: `None`
 - **`aabb`** — Pre-computed axis-aligned bounding boxes per sub-mesh; each row:
   `{x_min x_max y_min y_max z_min z_max}`; if empty or omitted, AABBs are computed from `mesh`; `(n_sub, 6)`; default: `None`
-- **`use_kernel`** — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA;
-  throws if unavailable and for other values; auto mode selects CUDA when `n_ray >= 500` and CUDA is available, else AVX2,
-  else GENERIC; default: 0
+- **`use_kernel`** — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-meshes);
+  throws if unavailable and for other values; auto mode selects CUDA for large problems (`n_mesh >= 1e4` and
+  `n_ray * n_mesh >= 2e9`) when CUDA is available and can take the sub-meshes, else AVX2, else GENERIC; default: 0
 - **`gpu_id`** — CUDA device ID; ignored when not using CUDA; default: 0
 
 ### Outputs:

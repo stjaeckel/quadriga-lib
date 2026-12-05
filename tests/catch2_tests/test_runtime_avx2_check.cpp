@@ -38,3 +38,14 @@ TEST_CASE("quadriga_lib_has_AVX2 - agrees with the CPU features")
         n_differ += (quadriga_lib::quadriga_lib_has_AVX2() != expected) ? 1 : 0;
     CHECK(n_differ == 0);
 }
+
+TEST_CASE("quadriga_lib_has_CUDA - same value from many threads")
+{
+    // Concurrent calls from several threads return the same value as a call from one thread
+    const bool expected = quadriga_lib::quadriga_lib_has_CUDA();
+    int n_differ = 0;
+#pragma omp parallel for reduction(+ : n_differ)
+    for (int i = 0; i < 64; ++i)
+        n_differ += (quadriga_lib::quadriga_lib_has_CUDA() != expected) ? 1 : 0;
+    CHECK(n_differ == 0);
+}

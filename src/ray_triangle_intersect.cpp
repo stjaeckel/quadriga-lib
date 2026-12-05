@@ -55,7 +55,7 @@ void quadriga_lib::ray_triangle_intersect(
 - **`mesh`** — Triangular mesh; each row: `{x1 y1 z1 x2 y2 z2 x3 y3 z3}`; further columns are ignored; `[n_mesh, 9]`
 - **`sub_mesh_ind`** *(optional)* — Start indices of sub-meshes in `mesh`; enables AABB-accelerated traversal; `[n_sub]`
 - **`aabb`** *(optional)* — Pre-computed axis-aligned bounding boxes per sub-mesh; each row: `{x_min x_max y_min y_max z_min z_max}`; if empty, AABBs are computed from `mesh`; `[n_sub, 6]`
-- **`use_kernel`** *(optional)* — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; throws if unavailable and for other values; auto mode selects CUDA when `n_ray >= 500` and CUDA is available, else AVX2, else GENERIC.
+- **`use_kernel`** *(optional)* — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-meshes); throws if unavailable and for other values; auto mode selects CUDA for large problems (`n_mesh >= 1e4` and `n_ray * n_mesh >= 2e9`) when CUDA is available and can take the sub-meshes, else AVX2, else GENERIC.
 - **`gpu_id`** *(optional)* — CUDA device ID; ignored when not using CUDA
 
 ## Outputs:
@@ -115,13 +115,19 @@ void quadriga_lib::ray_triangle_intersect(const arma::Mat<dtype> &orig, const ar
     qd_check_alias_outputs(n_interact, "n_interact", sbs_ind, "sbs_ind");
     qd_check_alias_outputs(fbs_ind, "fbs_ind", sbs_ind, "sbs_ind");
 
-    const int kernel = qd_kernel_auto_cuda(use_kernel, n_ray);
-
     // Sub-mesh indices; without them the mesh is one sub-mesh
     arma::uword n_sub = qd_check_sub_ind(sub_mesh_ind, n_mesh, "sub_mesh_ind", "mesh face");
     const unsigned first_face = 0;
     const unsigned *p_smi = (n_sub == 0) ? &first_face : sub_mesh_ind.memptr();
     n_sub = (n_sub == 0) ? 1 : n_sub;
+
+    // Auto selection: CUDA has a fixed cost of 2.5 to 7 ms per call and pays off only for large meshes with many rays.
+    // Measured with float input on a Ryzen 9 5950X (32 threads, AVX2) and an RTX 2070 Super: random 1-2 m triangles
+    // in a 100 m box, segmented with the triangle_mesh_segmentation defaults, 12 to 1e5 faces, 500 to 1e6 rays, load
+    // average 6 to 23. CUDA took 0.59 to 0.91 of the AVX2 time from n_mesh * n_ray = 2e9 with 1e4 and 1e5 faces,
+    // about the same at 1e9; with 1e3 faces AVX2 stayed faster up to 1e6 rays (CUDA / AVX2 = 1.5).
+    const bool cuda_faster = n_mesh >= 10000 && (double)n_mesh * (double)n_ray >= 2.0e9;
+    const int kernel = qd_kernel_auto_cuda(use_kernel, n_sub, cuda_faster);
 
     // Compute or validate AABB
     qd_check_aabb(aabb, n_sub);

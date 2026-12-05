@@ -732,3 +732,71 @@ TEST_CASE("ray_point_intersect - outputs that alias inputs")
     arma::u32_vec view(hit_offset.memptr(), 1, false, true);
     CHECK_THROWS_AS(quadriga_lib::ray_point_intersect(points, orig, trivec, tridir, &hit_ind, &hit_offset, &view), std::invalid_argument);
 }
+
+TEST_CASE("Ray-Point Intersect - UTM coordinates")
+{
+    // 1280 beams around a transmitter at UTM-like coordinates and 20000 points on a 50 m sphere around it: every
+    // point lies in exactly one beam, for every kernel (single precision would round the absolute coordinates to
+    // about 0.5 m and lose or duplicate hits: 92 to 307 wrong points). A point within float rounding of a beam edge
+    // may get 0 or 2 beams on some platforms, hence the bound of 3. An unused point marked far away and a NaN point
+    // must not lower the precision for the others.
+    arma::arma_rng::set_seed(1);
+    arma::mat center, trivec, tridir;
+    quadriga_lib::icosphere<double>(8, 1.0, center, nullptr, &trivec, &tridir, true);
+    arma::mat dir = arma::randn<arma::mat>(20000, 3);
+    dir.each_col() /= arma::sqrt(arma::sum(arma::square(dir), 1));
+
+    const arma::rowvec pos = {5.0e5, 5.8e6, 100.0};
+    arma::mat orig = center, points = 50.0 * dir;
+    orig.each_row() += pos;
+    points.each_row() += pos;
+    points.row(0).fill(arma::datum::nan); // rows 0 and 20 are among the points the reference point is taken from
+    points(20, 0) = 1.0e10;
+
+    std::vector<int> kernels = {0, 1};
+    if (quadriga_lib::quadriga_lib_has_AVX2())
+        kernels.push_back(2);
+    if (quadriga_lib::quadriga_lib_has_CUDA())
+        kernels.push_back(3);
+    for (int k : kernels)
+    {
+        INFO("use_kernel = " << k);
+        arma::u32_vec hit_count;
+        quadriga_lib::ray_point_intersect<double>(points, orig, trivec, tridir, nullptr, nullptr, &hit_count, nullptr, {}, k);
+        hit_count(0) = 1, hit_count(20) = 1; // the NaN point and the far point are not checked
+        CHECK(arma::accu(hit_count != 1) <= 3);
+    }
+}
+
+TEST_CASE("Ray-Point Intersect - Auto kernel above 65535 sub-clouds")
+{
+    // The CUDA kernel takes at most 65535 sub-clouds; auto selection then uses a CPU kernel instead of throwing.
+    // 65536 points, each its own sub-cloud, on the centre lines of 3380 beams; each point lies in its beam only. Point
+    // and beam counts (n_points * n_ray = 2.2e8, twice the CUDA threshold) select CUDA in builds with CUDA; without
+    // CUDA the auto kernel is a CPU kernel anyway and the test passes trivially.
+    arma::fmat center, trivec, tridir;
+    quadriga_lib::icosphere<float>(13, 1.0, center, nullptr, &trivec, &tridir, true);
+    const arma::uword n_beam = center.n_rows, n_point = 65536;
+    for (arma::uword c = 0; c < 9; ++c)
+        trivec.col(c) += center.col(c % 3);
+    arma::fmat orig(n_beam, 3, arma::fill::zeros), points(n_point, 3);
+    for (arma::uword i = 0; i < n_point; ++i)
+        points.row(i) = (2.0f + float(i % 100)) * center.row(i % n_beam); // beyond the launch wavefront at 1
+    const arma::u32_vec sub_cloud_ind = arma::regspace<arma::u32_vec>(0, n_point - 1);
+
+    std::vector<unsigned> hit_ind;
+    arma::u32_vec hit_count;
+    REQUIRE_NOTHROW(quadriga_lib::ray_point_intersect<float>(points, orig, trivec, tridir, &hit_ind, nullptr, &hit_count,
+                                                             nullptr, sub_cloud_ind));
+    REQUIRE(arma::all(hit_count == 1));
+    unsigned n_wrong = 0;
+    for (arma::uword i = 0; i < n_point; ++i)
+        n_wrong += (hit_ind[i] != unsigned(i % n_beam)) ? 1 : 0;
+    CHECK(n_wrong == 0);
+
+    // Asking for CUDA explicitly keeps the error
+    if (quadriga_lib::quadriga_lib_has_CUDA())
+        CHECK_THROWS_AS(quadriga_lib::ray_point_intersect<float>(points, orig, trivec, tridir, nullptr, nullptr,
+                                                                 &hit_count, nullptr, sub_cloud_ind, 3),
+                        std::invalid_argument);
+}

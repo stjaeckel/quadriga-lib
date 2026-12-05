@@ -338,3 +338,44 @@ TEST_CASE("Ray-Triangle Intersect - Mesh with extra columns and row count of des
     CHECK_THROWS_AS(quadriga_lib::ray_triangle_intersect<double>(orig, dest3, mesh9), std::invalid_argument);
     CHECK_THROWS_AS(quadriga_lib::ray_triangle_intersect<double>(orig, dest1, mesh9), std::invalid_argument);
 }
+
+TEST_CASE("Ray-Triangle Intersect - Auto kernel above 65535 sub-meshes")
+{
+    // The CUDA kernel takes at most 65535 sub-meshes; auto selection then uses a CPU kernel instead of throwing.
+    // 65536 small triangles on a 256 x 256 grid, each its own sub-mesh; vertical rays through the inner part of
+    // every 64th triangle hit exactly that one. Mesh size and ray count (n_ray * n_mesh = 4.3e9, twice the CUDA
+    // threshold) select CUDA in builds with CUDA; without CUDA the auto kernel is a CPU kernel anyway and the test
+    // passes trivially.
+    const arma::uword n_face = 65536, n_ray = 65536;
+    arma::fmat mesh(n_face, 9, arma::fill::zeros);
+    for (arma::uword i = 0; i < n_face; ++i)
+    {
+        const float x = float(i % 256), y = float(i / 256);
+        mesh(i, 0) = x, mesh(i, 1) = y;
+        mesh(i, 3) = x + 0.5f, mesh(i, 4) = y;
+        mesh(i, 6) = x, mesh(i, 7) = y + 0.5f;
+    }
+    const arma::u32_vec sub_mesh_ind = arma::regspace<arma::u32_vec>(0, n_face - 1);
+
+    arma::fmat orig(n_ray, 3), dest(n_ray, 3);
+    arma::u32_vec expected(n_ray);
+    for (arma::uword r = 0; r < n_ray; ++r)
+    {
+        const arma::uword i = (r * 64) % n_face;
+        orig(r, 0) = dest(r, 0) = mesh(i, 0) + 0.1f;
+        orig(r, 1) = dest(r, 1) = mesh(i, 1) + 0.1f;
+        orig(r, 2) = 1.0f, dest(r, 2) = -1.0f;
+        expected(r) = (unsigned)i + 1;
+    }
+
+    arma::u32_vec fbs_ind;
+    REQUIRE_NOTHROW(quadriga_lib::ray_triangle_intersect<float>(orig, dest, mesh, nullptr, nullptr, nullptr, &fbs_ind,
+                                                                nullptr, sub_mesh_ind));
+    CHECK(arma::all(fbs_ind == expected));
+
+    // Asking for CUDA explicitly keeps the error
+    if (quadriga_lib::quadriga_lib_has_CUDA())
+        CHECK_THROWS_AS(quadriga_lib::ray_triangle_intersect<float>(orig, dest, mesh, nullptr, nullptr, nullptr,
+                                                                    &fbs_ind, nullptr, sub_mesh_ind, arma::fmat(), 3),
+                        std::invalid_argument);
+}

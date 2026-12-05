@@ -101,6 +101,7 @@ bool quadriga_lib::quadriga_lib_has_AVX2()
 Check whether CUDA kernels can be used
 
 - True if the library was built with CUDA support and a CUDA-capable GPU runs the test kernel correctly
+- The test kernel runs once; later calls return the stored result
 
 ## Declaration:
 ```
@@ -112,23 +113,21 @@ bool quadriga_lib::quadriga_lib_has_CUDA();
 MD!*/
 bool quadriga_lib::quadriga_lib_has_CUDA()
 {
-#if BUILD_WITH_CUDA
-    float X[16];
-    for (size_t i = 0; i < 16; ++i)
-        X[i] = (float)i;
-
-    float Z[8];
-    for (size_t i = 0; i < 8; ++i)
-        Z[i] = 0.0f;
-
-    if (runtime_CUDA_Check()) // GPU support for CUDA
+    static const bool has_cuda = []
     {
-        qd_TEST_CUDA(X, Z);
-    }
+        float Z[8] = {};
 
-    if (Z[0] == 2.0f && Z[7] == 107.0f)
-        return true;
+#if BUILD_WITH_CUDA
+        if (runtime_CUDA_Check()) // GPU support for CUDA
+        {
+            float X[16];
+            for (size_t i = 0; i < 16; ++i)
+                X[i] = (float)i;
+            qd_TEST_CUDA(X, Z);
+        }
 #endif
 
-    return false;
+        return Z[0] == 2.0f && Z[7] == 107.0f;
+    }();
+    return has_cuda;
 }

@@ -17,7 +17,9 @@ Calculate intersections of ray beams with points in 3D space
 - Models rays as volumetric beams defined by a triangular wavefront that diverges from the
   origin, enabling energy spread simulation
 - Returns, for each point, the list of ray indices whose beam intersects that point
-- All internal computations use single precision
+- All internal computations use single precision; with `double` input, coordinates are taken relative
+  to the median of the points before rounding, so the precision depends on the size of the scene, not on
+  its distance from the coordinate origin (e.g. UTM coordinates)
 
 ## Usage:
 ```
@@ -35,8 +37,9 @@ Calculate intersections of ray beams with points in 3D space
 - **`sub_cloud_ind`** — Segment boundary indices for the point cloud, 1-based; use [[point_cloud_segmentation]] to generate;
   sub-clouds need not be aligned to the SIMD vector size (padding with `vec_size` is optional and only improves speed);
   `[n_sub]`; default: `[]` (not using sub-clouds)
-- **`use_kernel`** — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; throws if unavailable
-  and for other values; auto mode selects CUDA when `n_points >= 500` and CUDA is available, else AVX2, else GENERIC; default: 0
+- **`use_kernel`** — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-clouds);
+  throws if unavailable and for other values; auto mode selects CUDA for large problems (`n_points >= 1e4` and
+  `n_points * n_ray >= 1e8`) when CUDA is available and can take the sub-clouds, else AVX2, else GENERIC; default: 0
 - **`gpu_id`** — CUDA device ID; ignored when not using CUDA; default: 0
 
 ## Outputs:

@@ -116,12 +116,13 @@ static inline double qd_tube_edge_length(const double tv[9], double e0)
 }
 
 // Resolves the kernel selector 'use_kernel' of a function with GENERIC, AVX2 and CUDA kernels: returns 1 (GENERIC),
-// 2 (AVX2) or 3 (CUDA). Auto (0) selects CUDA for at least 500 work items 'n_items' when it is available, else AVX2
-// when it is available. Throws std::invalid_argument for values other than 0 to 3 and for a kernel that is not available.
+// 2 (AVX2) or 3 (CUDA). Auto (0) selects CUDA when the caller's measured rule 'cuda_faster' holds, CUDA is available
+// and the object has at most 65535 sub-meshes or sub-clouds 'n_sub' (the limit of the CUDA kernels), else AVX2 when it
+// is available. Throws std::invalid_argument for values other than 0 to 3 and for a kernel that is not available.
 // Used by:
 // - ray_point_intersect.cpp (ray_point_intersect)
 // - ray_triangle_intersect.cpp (ray_triangle_intersect)
-static inline int qd_kernel_auto_cuda(int use_kernel, size_t n_items)
+static inline int qd_kernel_auto_cuda(int use_kernel, size_t n_sub, bool cuda_faster)
 {
     if (use_kernel < 0 || use_kernel > 3)
         throw std::invalid_argument("Input 'use_kernel' must be 0, 1, 2 or 3.");
@@ -131,7 +132,7 @@ static inline int qd_kernel_auto_cuda(int use_kernel, size_t n_items)
         throw std::invalid_argument("Input 'use_kernel' cannot be 3 because the CUDA kernel is not available (compile with BUILD_WITH_CUDA and run on CUDA-capable GPU).");
     if (use_kernel != 0)
         return use_kernel;
-    if (n_items >= 500 && quadriga_lib::quadriga_lib_has_CUDA())
+    if (cuda_faster && n_sub <= 65535 && quadriga_lib::quadriga_lib_has_CUDA())
         return 3;
     return quadriga_lib::quadriga_lib_has_AVX2() ? 2 : 1;
 }

@@ -6048,6 +6048,7 @@ Check whether CUDA kernels can be used
 Also in: [MATLAB](quadriga_lib_api_mex.md#version) · [Python](quadriga_lib_api_python.md#version)
 
 - True if the library was built with CUDA support and a CUDA-capable GPU runs the test kernel correctly
+- The test kernel runs once; later calls return the stored result
 
 ### Declaration:
 ```cpp
@@ -9054,7 +9055,9 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#ray_point_intersect) · [Python](quadr
 - Reports, for each point, the list of 0-based ray indices whose beam intersects that point.
 - The primary output is a flat CSR pair (`hit_ind`, `hit_offset`); the ray indices of point `i` are `hit_ind[hit_offset[i] .. hit_offset[i+1]-1]`.
 - All outputs are optional and are only computed when a non-NULL pointer is passed.
-- All internal computations use single precision.
+- All internal computations use single precision; with `double` input, coordinates are taken relative to the
+  median of the points before rounding, so the precision depends on the size of the scene, not on its distance from
+  the coordinate origin (e.g. UTM coordinates)
 
 ### Declaration:
 ```cpp
@@ -9079,7 +9082,7 @@ void quadriga_lib::ray_point_intersect(
 - **`tridir`** — Direction vectors of the three vertex-rays in Cartesian coordinates (need not be normalized), order `[d1x, d1y, d1z, d2x, d2y, d2z, d3x, d3y, d3z]`; `[n_ray, 9]`
 - **`sub_cloud_ind`** *(optional)* — Segment boundary indices for the point cloud (see [point_cloud_segmentation](#point_cloud_segmentation)); sub-clouds
   need not be aligned to the SIMD vector size (padding with `vec_size` is optional and only improves speed); `[n_sub]`
-- **`use_kernel`** *(optional)* — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; throws if unavailable and for other values; auto mode selects CUDA when `n_points >= 500` and CUDA is available, else AVX2, else GENERIC.
+- **`use_kernel`** *(optional)* — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-clouds); throws if unavailable and for other values; auto mode selects CUDA for large problems (`n_points >= 1e4` and `n_points * n_ray >= 1e8`) when CUDA is available and can take the sub-clouds, else AVX2, else GENERIC.
 - **`gpu_id`** *(optional)* — CUDA device ID; ignored when not using CUDA
 
 ### Outputs:
@@ -9559,7 +9562,7 @@ void quadriga_lib::ray_triangle_intersect(
 - **`mesh`** — Triangular mesh; each row: `{x1 y1 z1 x2 y2 z2 x3 y3 z3}`; further columns are ignored; `[n_mesh, 9]`
 - **`sub_mesh_ind`** *(optional)* — Start indices of sub-meshes in `mesh`; enables AABB-accelerated traversal; `[n_sub]`
 - **`aabb`** *(optional)* — Pre-computed axis-aligned bounding boxes per sub-mesh; each row: `{x_min x_max y_min y_max z_min z_max}`; if empty, AABBs are computed from `mesh`; `[n_sub, 6]`
-- **`use_kernel`** *(optional)* — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; throws if unavailable and for other values; auto mode selects CUDA when `n_ray >= 500` and CUDA is available, else AVX2, else GENERIC.
+- **`use_kernel`** *(optional)* — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-meshes); throws if unavailable and for other values; auto mode selects CUDA for large problems (`n_mesh >= 1e4` and `n_ray * n_mesh >= 2e9`) when CUDA is available and can take the sub-meshes, else AVX2, else GENERIC.
 - **`gpu_id`** *(optional)* — CUDA device ID; ignored when not using CUDA
 
 ### Outputs:

@@ -77,6 +77,7 @@ Check whether CUDA kernels can be used
 Also in: [MATLAB](../mex/miscellaneous-tools.md#version) · [Python](../python/miscellaneous-tools.md#version)
 
 - True if the library was built with CUDA support and a CUDA-capable GPU runs the test kernel correctly
+- The test kernel runs once; later calls return the stored result
 
 ### Declaration:
 ```cpp
