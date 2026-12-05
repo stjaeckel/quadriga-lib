@@ -40,6 +40,9 @@ Convert a 3D path into a tube surface mesh for visualization
 - Where the path turns by more than 160° (the two segments enclose an angle below 20°), the tube is split and an
   extra vertex ring is inserted to avoid intersection
 - Cross-section orientation uses continuous frame alignment between segments to minimize twisting
+- Points within twice `radius` of the last kept point are dropped, except the end point, which replaces the last
+  kept point if it lies within that distance (the start point is never replaced); `n_kept` is the number of points
+  left (an error if fewer than 2)
 - Output `faces` indices are directly usable in `.obj` or `.ply` export
 
 ## Declaration:
@@ -58,8 +61,8 @@ void quadriga_lib::path_to_tube(
 - **`n_edges`** *(optional)* — Number of vertices per circular cross-section; must be ≥ 3
 
 ## Outputs:
-- **`vert`** — Tube vertex positions; `[3, (n_coord + n_split) × n_edges]` where `n_split` is the number of turns > 160°
-- **`faces`** — Quad face indices into `vert`, 4 indices per quad; `[4, (n_coord - 1) × n_edges]`
+- **`vert`** — Tube vertex positions; `[3, (n_kept + n_split) × n_edges]` where `n_split` is the number of turns > 160°
+- **`faces`** — Quad face indices into `vert`, 4 indices per quad; `[4, (n_kept - 1) × n_edges]`
 MD!*/
 
 // Convert paths to tubes
@@ -85,98 +88,36 @@ void quadriga_lib::path_to_tube(const arma::Mat<dtype> &path_coord, arma::Mat<dt
     if (n_edges < 3ULL)
         throw std::invalid_argument("Input 'n_edges' must be at least 3.");
 
-    // There might be co-located vertices on the path. These need to be merged together
-    arma::uword n_coord = path_coord.n_cols;
-    arma::uword n_segments_in = n_coord - 1ULL;
+    // Points within 2 radii of the last kept point are merged into it, so a finely sampled path keeps its extent; the
+    // end point is always kept and replaces the last kept point if it lies within 2 radii of it
+    const arma::uword n_coord_in = path_coord.n_cols;
     const dtype *p_coord = path_coord.memptr();
+    const double length_limit = 2.0 * radius_d;
 
-    dtype length_limit = (dtype)2.0 * radius;
-    arma::Col<dtype> seg_length(n_segments_in, arma::fill::none);
-    dtype *p_seg_length = seg_length.memptr();
-    arma::uword n_segments = 0ULL;
-
-    for (arma::uword i_seg = 0ULL; i_seg < n_segments_in; ++i_seg)
-    {
-        const dtype *v0 = &p_coord[3ULL * i_seg], *v1 = v0 + 3;
-        dtype x = qd_calc_length(v1[0], v1[1], v1[2], v0[0], v0[1], v0[2]);
-        n_segments = (x > length_limit) ? n_segments + 1ULL : n_segments;
-        p_seg_length[i_seg] = x;
-    }
-
-    if (n_segments == 0ULL)
-        throw std::invalid_argument("All points in 'path_coord' are co-located.");
-
-    // Remove short segments from the path
-    arma::mat path_coord_local(3ULL, n_segments + 1ULL, arma::fill::none);
+    arma::mat path_coord_local(3ULL, n_coord_in, arma::fill::none);
     double *p_coord_local = path_coord_local.memptr();
+    p_coord_local[0] = (double)p_coord[0], p_coord_local[1] = (double)p_coord[1], p_coord_local[2] = (double)p_coord[2];
 
-    if (n_segments == n_segments_in) // Convert to double
+    arma::uword n_coord = 1ULL; // Number of kept points
+    for (arma::uword i = 1ULL; i < n_coord_in; ++i)
     {
-        for (arma::uword i_seg = 0ULL; i_seg < 3ULL * (n_segments + 1ULL); ++i_seg)
-            p_coord_local[i_seg] = (double)p_coord[i_seg];
-    }
-    else // Path has short segments
-    {
-        double x = (double)p_coord[0];
-        double y = (double)p_coord[1];
-        double z = (double)p_coord[2];
-
-        arma::uword i_vert_out = 0ULL;        // Current index in the output stream
-        arma::uword co_location_count = 1ULL; // Counter for co-located vertices
-        for (arma::uword i_seg = 0ULL; i_seg < n_segments_in; ++i_seg)
+        const double x = (double)p_coord[3ULL * i], y = (double)p_coord[3ULL * i + 1ULL], z = (double)p_coord[3ULL * i + 2ULL];
+        double *last = &p_coord_local[3ULL * (n_coord - 1ULL)];
+        const double dx = x - last[0], dy = y - last[1], dz = z - last[2];
+        if (std::sqrt(dx * dx + dy * dy + dz * dz) > length_limit) // Keep
         {
-            // Pointer to the next coordinates
-            const dtype *p_next = &p_coord[3ULL * (i_seg + 1ULL)];
-
-            // Load values in one go
-            double xn = (double)p_next[0];
-            double yn = (double)p_next[1];
-            double zn = (double)p_next[2];
-
-            if (p_seg_length[i_seg] <= length_limit) // Short segment
-            {
-                x += xn, y += yn, z += zn;
-                ++co_location_count;
-            }
-            else if (co_location_count == 1ULL) // Long segment
-            {
-                p_coord_local[i_vert_out] = x;
-                p_coord_local[i_vert_out + 1ULL] = y;
-                p_coord_local[i_vert_out + 2ULL] = z;
-                i_vert_out += 3ULL;
-                x = xn, y = yn, z = zn;
-            }
-            else if (i_vert_out == 0ULL) // First segment - copy start point
-            {
-                p_coord_local[0] = (double)p_coord[0];
-                p_coord_local[1] = (double)p_coord[1];
-                p_coord_local[2] = (double)p_coord[2];
-                i_vert_out = 3ULL;
-                co_location_count = 1ULL;
-                x = xn, y = yn, z = zn;
-            }
-            else // Multiple co-located points that are not the start point
-            {
-                double weight = 1.0 / (double)co_location_count;
-                p_coord_local[i_vert_out] = x * weight;
-                p_coord_local[i_vert_out + 1ULL] = y * weight;
-                p_coord_local[i_vert_out + 2ULL] = z * weight;
-                i_vert_out += 3ULL;
-                co_location_count = 1ULL;
-                x = xn, y = yn, z = zn;
-            }
-
-            if (i_seg == n_segments_in - 1ULL) // Last segment - copy end point
-            {
-                p_coord_local[i_vert_out] = xn;
-                p_coord_local[i_vert_out + 1ULL] = yn;
-                p_coord_local[i_vert_out + 2ULL] = zn;
-            }
+            last += 3;
+            ++n_coord;
         }
+        else if (i != n_coord_in - 1ULL) // Merge
+            continue;
+        last[0] = x, last[1] = y, last[2] = z;
     }
 
-    // Update number of coordinates
-    n_coord = n_segments + 1ULL;
+    if (n_coord < 2ULL)
+        throw std::invalid_argument("All points in 'path_coord' lie within 2 x 'radius' of the first point.");
+    const arma::uword n_segments = n_coord - 1ULL;
+
 
     // At steep angles between path segments, the path is split and an additional ring of vertices is added
     // Count the splits first

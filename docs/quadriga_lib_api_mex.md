@@ -1483,11 +1483,12 @@ Also in: [C++](quadriga_lib_api_cpp.md#export_channel_obj) · [Python](quadriga_
 - Writes the paths of ray-traced channels as tubes to an OBJ file and their colors to an MTL file of the same name
   (`.mtl` instead of `.obj`), e.g. for Blender; existing files are overwritten
 - Path gain in dB: with coefficients the power summed over all antenna pairs, else from `polmat` (sum of the squared
-  entries) with the free-space gain of the length of the drawn path
+  entries) times `path_gain` or, without it, times the free-space gain of the length of the drawn path
 - The gain, clipped to `[gain_min_dB, gain_max_dB]`, sets the color (64 steps of `colormap`) and the radius (linear
   from 0 at `gain_min_dB` to `radius_max` at `gain_max_dB`, at least `radius_min`); a path with a radius up to
   0.1 mm is written as a polyline
-- Paths below `gain_min_dB` and paths with non-finite coordinates are left out
+- Paths below `gain_min_dB` or with a NaN gain, paths with non-finite coordinates and paths whose points all lie
+  within twice their tube radius of the start point are left out
 
 ### Usage:
 ```matlab
@@ -1499,7 +1500,8 @@ quadriga_lib.export_channel_obj( fn, chan, max_paths, gain_max_dB, gain_min_dB, 
 - **`fn`** — Path of the OBJ file, ending in `.obj`
 - **`chan`** — Channel; 1x1 struct, fields in [channel](#channel); needs `rx_pos`, `tx_pos`,
   `center_freq`, `n_interact`, `interact_coord` and `coeff` with `delay`, or `polmat`; columns of
-  `interact_coord` beyond `sum(n_interact)` are ignored
+  `interact_coord` beyond `sum(n_interact)` are ignored; without `coeff` and `path_gain`, `center_freq` must be
+  positive and finite
 - **`max_paths`** — Number of the strongest paths per snapshot to export; 0 = all; default: 0
 - **`gain_max_dB`** — Gain in dB of the largest radius and the last color, finite; default: -60
 - **`gain_min_dB`** — Gain in dB of the first color, finite and below `gain_max_dB`; weaker paths are left out;
@@ -1507,9 +1509,9 @@ quadriga_lib.export_channel_obj( fn, chan, max_paths, gain_max_dB, gain_min_dB, 
 - **`colormap`** — Name of the colormap: jet, parula, winter, hot, turbo, copper, spring, cool, gray, autumn, summer;
   default: `'jet'`
 - **`i_snap`** — 1-based indices of the snapshots to export; default: `[]` (all snapshots)
-- **`radius_max`** — Tube radius in m at `gain_max_dB`, >= 0; default: 0.05
-- **`radius_min`** — Smallest tube radius in m, >= 0; at most `radius_max` (a larger value is reduced to it);
-  default: 0.01
+- **`radius_max`** — Tube radius in m at `gain_max_dB`, finite, >= 0; default: 0.05
+- **`radius_min`** — Smallest tube radius in m, finite, >= 0; at most `radius_max` (a larger value is reduced to
+  it); default: 0.01
 - **`n_edges`** — Vertices of the tube cross-section, >= 3; default: 5
 
 ---

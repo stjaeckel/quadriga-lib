@@ -112,6 +112,68 @@ TEST_CASE("Channel - Effective Path Gain")
 
     CHECK(c.is_valid().empty());
 }
+TEST_CASE("Channel - calc_channel_gain rejects inputs without a free-space gain")
+{
+    // Two snapshots with polmat and path_length, no coefficients: the free-space branch
+    auto mk = []()
+    {
+        quadriga_lib::channel<double> c;
+        c.tx_pos = arma::mat({0.0, 0.0, 10.0}).t();
+        c.rx_pos = arma::mat(3, 2, arma::fill::zeros);
+        c.rx_pos(0, 1) = 5.0;
+        for (int s = 0; s < 2; ++s)
+        {
+            arma::mat M(8, 2, arma::fill::zeros);
+            M(0, 0) = 1.0, M(6, 0) = -1.0, M(0, 1) = 0.5, M(3, 1) = 0.5;
+            c.polmat.push_back(M);
+            c.path_length.push_back(arma::vec({100.0 + 100.0 * s, 300.0}));
+        }
+        c.center_freq = 3.5e9;
+        return c;
+    };
+    REQUIRE_NOTHROW(quadriga_lib::calc_channel_gain(mk()));
+
+    // center_freq sets the loss: positive and finite, also per snapshot
+    for (const arma::vec &f : {arma::vec{0.0}, arma::vec{-1.0e9}, arma::vec{arma::datum::nan}, arma::vec{arma::datum::inf},
+                               arma::vec{1.0e9, 0.0}})
+    {
+        auto c = mk();
+        c.center_freq = f;
+        CHECK_THROWS_AS(quadriga_lib::calc_channel_gain(c), std::invalid_argument);
+    }
+
+    // Path lengths: positive and finite
+    for (double d : {0.0, -1.0, arma::datum::nan, arma::datum::inf})
+    {
+        auto c = mk();
+        c.path_length[1](0) = d;
+        CHECK_THROWS_AS(quadriga_lib::calc_channel_gain(c), std::invalid_argument);
+    }
+
+    // With path_gain the free-space gain is not used: center_freq 0 is accepted
+    auto c = mk();
+    c.center_freq = 0.0;
+    c.path_gain = {arma::vec({0.1, 0.2}), arma::vec({0.3, 0.4})};
+    arma::vec g = quadriga_lib::calc_channel_gain(c);
+    CHECK(std::abs(g(0) - (0.1 * 2.0 + 0.2 * 0.5)) < 1e-14);
+
+    // path_gain is a linear power: finite and >= 0
+    for (double pg : {-0.1, arma::datum::nan, arma::datum::inf})
+    {
+        c.path_gain[1](1) = pg;
+        CHECK_THROWS_AS(quadriga_lib::calc_channel_gain(c), std::invalid_argument);
+    }
+
+    // With coefficients neither center_freq nor path_gain is used
+    c.center_freq = arma::datum::nan;
+    for (int s = 0; s < 2; ++s)
+    {
+        c.coeff.push_back(arma::cx_cube(arma::cube(1, 1, 2, arma::fill::value(0.5)), arma::cube(1, 1, 2, arma::fill::zeros)));
+        c.delay.push_back(arma::cube(1, 1, 2, arma::fill::zeros));
+    }
+    g = quadriga_lib::calc_channel_gain(c);
+    CHECK(std::abs(g(1) - 0.5) < 1e-14);
+}
 TEST_CASE("Channel - Interaction count sum does not wrap at 32 bits")
 {
     // The two counts add up to 2^32 + 6; a 32-bit sum would wrap to 6 and accept 6 columns

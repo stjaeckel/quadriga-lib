@@ -1653,7 +1653,7 @@ Not in: MATLAB, Python
   $G = \sum_l g_l \sum_{i} \lvert M_{l,i} \rvert^2$ over the four entries of the polarization transfer matrix of each
   path; $g_l$ is `path_gain`, else the free-space gain
   $10^{-(32.45 + 20 \log_{10}(f / \mathrm{GHz}) + 20 \log_{10}(d_l / \mathrm{m})) / 10}$ from `path_length` $d_l$ at
-  `center_freq` $f$ (per snapshot if it has `n_snap` entries, 1 GHz if empty), else 1
+  `center_freq` $f$ (per snapshot if it has `n_snap` entries, 1 GHz if empty), both positive and finite, else 1
 
 ### Declaration:
 ```cpp
@@ -1994,11 +1994,13 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#export_channel_obj) · [Python](quadri
 - Writes the paths of ray-traced channels as tubes to an OBJ file and their colors to an MTL file of the same name
   (`.mtl` instead of `.obj`), e.g. for Blender; existing files are overwritten
 - Path gain in dB: with coefficients $10 \log_{10} \sum_{r,t} \lvert a_{r,t} \rvert^2$ over all antenna pairs, else
-  from `polmat` as in [calc_channel_gain](#calc_channel_gain) with the free-space gain of the length of the drawn path
+  from `polmat` (sum of the squared entries) times `path_gain` as in [calc_channel_gain](#calc_channel_gain) or, without it, times the
+  free-space gain of the length of the drawn path
 - The gain, clipped to `[gain_min_dB, gain_max_dB]`, sets the color (64 steps of `colormap`) and the radius (linear
   from 0 at `gain_min_dB` to `radius_max` at `gain_max_dB`, at least `radius_min`); a path with a radius up to
   0.1 mm is written as a polyline
-- Paths below `gain_min_dB` and paths with non-finite coordinates are left out
+- Paths below `gain_min_dB` or with a NaN gain, paths with non-finite coordinates and paths whose points all lie
+  within twice their tube radius of the start point are left out
 
 ### Declaration:
 ```cpp
@@ -2018,16 +2020,16 @@ void quadriga_lib::export_channel_obj(
 ### Inputs:
 - **`fn`** — Path of the OBJ file, ending in `.obj`
 - **`chan`** — Channel, valid and not empty (see [channel](#channel)), with `center_freq`, `n_interact`, `interact_coord` and
-  `coeff` or `polmat`
+  `coeff` or `polmat`; without `coeff` and `path_gain`, `center_freq` must be positive and finite
 - **`max_paths`** *(optional)* — Number of the strongest paths per snapshot to export; 0 = all
 - **`gain_max_dB`** *(optional)* — Gain in dB of the largest radius and the last color, finite
 - **`gain_min_dB`** *(optional)* — Gain in dB of the first color, finite and below `gain_max_dB`; weaker paths are
   left out
 - **`colormap`** *(optional)* — Name of the colormap, see [colormap](#colormap)
 - **`i_snap`** *(optional)* — 0-based indices of the snapshots to export, each below `n_snap`; omitted = all
-- **`radius_max`** *(optional)* — Tube radius in m at `gain_max_dB`, >= 0
-- **`radius_min`** *(optional)* — Smallest tube radius in m, >= 0; at most `radius_max` (a larger value is reduced to
-  it)
+- **`radius_max`** *(optional)* — Tube radius in m at `gain_max_dB`, finite, >= 0
+- **`radius_min`** *(optional)* — Smallest tube radius in m, finite, >= 0; at most `radius_max` (a larger value is
+  reduced to it)
 - **`n_edges`** *(optional)* — Vertices of the tube cross-section, >= 3
 
 ### See also:
@@ -8337,6 +8339,9 @@ Not in: MATLAB, Python
 - Where the path turns by more than 160° (the two segments enclose an angle below 20°), the tube is split and an
   extra vertex ring is inserted to avoid intersection
 - Cross-section orientation uses continuous frame alignment between segments to minimize twisting
+- Points within twice `radius` of the last kept point are dropped, except the end point, which replaces the last
+  kept point if it lies within that distance (the start point is never replaced); `n_kept` is the number of points
+  left (an error if fewer than 2)
 - Output `faces` indices are directly usable in `.obj` or `.ply` export
 
 ### Declaration:
@@ -8355,8 +8360,8 @@ void quadriga_lib::path_to_tube(
 - **`n_edges`** *(optional)* — Number of vertices per circular cross-section; must be ≥ 3
 
 ### Outputs:
-- **`vert`** — Tube vertex positions; `[3, (n_coord + n_split) × n_edges]` where `n_split` is the number of turns > 160°
-- **`faces`** — Quad face indices into `vert`, 4 indices per quad; `[4, (n_coord - 1) × n_edges]`
+- **`vert`** — Tube vertex positions; `[3, (n_kept + n_split) × n_edges]` where `n_split` is the number of turns > 160°
+- **`faces`** — Quad face indices into `vert`, 4 indices per quad; `[4, (n_kept - 1) × n_edges]`
 
 ---
 <a id="plane"></a>
@@ -8593,7 +8598,8 @@ void polmat_update(
   inferred from a subset.
 - **`update`** — Interaction matrix left-multiplied onto each ray of the update set. Layout must
   match `polmat` (8 or 2 rows). Shapes: `[8 or 2, n_rayU]` applies one matrix per update; `[8 or 2, 1]`
-  broadcasts one matrix to every update; empty applies the identity (no multiply).
+  broadcasts one matrix to every update, except with an empty `polmat` and no `ray_ind`, where it is one ray
+  (`n_ray = 1`); empty applies the identity (no multiply).
 - **`gain`** — Dual-purpose, length `n_rayU`; direction set by `apply_gain`. The gain of a ray is a power,
   the max column power `max(|col 0|², |col 1|²)`, in both directions:
   - `apply_gain == false` (output): resized to `[n_rayU]` and filled with each ray's gain *before*

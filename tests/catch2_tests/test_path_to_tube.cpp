@@ -124,3 +124,53 @@ TEST_CASE("path_to_tube - outputs that alias inputs")
     arma::mat view(p.memptr(), 3, 1, false, true);
     CHECK_THROWS_AS(quadriga_lib::path_to_tube(p, view, faces, 0.1), std::invalid_argument);
 }
+
+TEST_CASE("path_to_tube - finely sampled paths keep their extent")
+{
+    // 11 points from x = 0 to 15 m, 1.5 m apart, radius 1 m: each step is shorter than the merge distance (2 radii),
+    // the tube still runs from the first to the last point
+    const arma::uword n_edges = 5;
+    arma::mat path(3, 11, arma::fill::zeros);
+    path.row(0) = arma::linspace<arma::rowvec>(0.0, 15.0, 11);
+    arma::mat vert;
+    arma::umat faces;
+    REQUIRE_NOTHROW(quadriga_lib::path_to_tube(path, vert, faces, 1.0, n_edges));
+
+    REQUIRE(vert.n_cols % n_edges == 0);
+    const arma::uword n_ring = vert.n_cols / n_edges;
+    REQUIRE(n_ring >= 2);
+    CHECK(faces.n_cols == (n_ring - 1) * n_edges);
+    CHECK(faces.max() < vert.n_cols);
+    double x_last = -1.0;
+    for (arma::uword r = 0; r < n_ring; ++r)
+    {
+        const arma::vec c = arma::mean(vert.cols(r * n_edges, r * n_edges + n_edges - 1), 1);
+        INFO("ring " << r);
+        CHECK(std::abs(c(1)) < 1e-9);
+        CHECK(std::abs(c(2)) < 1e-9);
+        CHECK(c(0) > x_last);
+        x_last = c(0);
+        if (r == 0)
+            CHECK(std::abs(c(0)) < 1e-9);
+        check_ring(vert, r, n_edges, c, {1.0, 0.0, 0.0}, 1.0);
+    }
+    CHECK(std::abs(x_last - 15.0) < 1e-9);
+
+    // 0 to 13.5 m: the end point lies within 2 radii of the last kept point (12 m) and replaces it
+    path = arma::mat(3, 10, arma::fill::zeros);
+    path.row(0) = arma::linspace<arma::rowvec>(0.0, 13.5, 10);
+    quadriga_lib::path_to_tube(path, vert, faces, 1.0, n_edges);
+    const arma::vec c_end = arma::mean(vert.cols(vert.n_cols - n_edges, vert.n_cols - 1), 1);
+    CHECK(std::abs(c_end(0) - 13.5) < 1e-9);
+
+    // An exactly repeated point is merged: the same mesh as without it
+    const arma::mat p2 = {{0.0, 5.0, 5.0, 10.0}, {0.0, 0.0, 0.0, 3.0}, {0.0, 0.0, 0.0, 0.0}};
+    const arma::mat p1 = {{0.0, 5.0, 10.0}, {0.0, 0.0, 3.0}, {0.0, 0.0, 0.0}};
+    arma::mat v1, v2;
+    arma::umat f1, f2;
+    quadriga_lib::path_to_tube(p1, v1, f1, 0.5, n_edges);
+    quadriga_lib::path_to_tube(p2, v2, f2, 0.5, n_edges);
+    REQUIRE(v1.n_cols == v2.n_cols);
+    CHECK(arma::approx_equal(v1, v2, "absdiff", 1e-12));
+    CHECK(arma::all(arma::vectorise(f1 == f2)));
+}

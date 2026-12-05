@@ -3,6 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "quadriga_channel.hpp"
+#include "qd_helpers_channel.hpp"
 
 /*!SECTION
 Channel data and processing
@@ -17,7 +18,7 @@ Calculate the channel gain of each snapshot, the power summed over all paths and
   $G = \sum_l g_l \sum_{i} \lvert M_{l,i} \rvert^2$ over the four entries of the polarization transfer matrix of each
   path; $g_l$ is `path_gain`, else the free-space gain
   $10^{-(32.45 + 20 \log_{10}(f / \mathrm{GHz}) + 20 \log_{10}(d_l / \mathrm{m})) / 10}$ from `path_length` $d_l$ at
-  `center_freq` $f$ (per snapshot if it has `n_snap` entries, 1 GHz if empty), else 1
+  `center_freq` $f$ (per snapshot if it has `n_snap` entries, 1 GHz if empty), both positive and finite, else 1
 
 ## Declaration:
 ```
@@ -57,8 +58,14 @@ arma::Col<dtype> quadriga_lib::calc_channel_gain(const channel<dtype> &chan)
     bool has_path_length = !chan.path_length.empty();
     bool has_multi_freq = chan.center_freq.n_elem == n_snap_arma;
 
-    dtype fGHz_PG = !chan.center_freq.is_empty() ? chan.center_freq.at(0) * (dtype)1.0e-9 : (dtype)1.0;
-    fGHz_PG = -(dtype)32.45 - (dtype)20.0 * std::log10(fGHz_PG);
+    // Free-space gain in dB at 1 m; the frequency sets a loss, so it must be positive and finite
+    auto fspl_1m = [](dtype f) -> dtype
+    {
+        if (!(f > (dtype)0.0) || !std::isfinite(f))
+            throw std::invalid_argument("Input 'chan': 'center_freq' must be positive and finite for the free-space gain of 'path_length'.");
+        return -(dtype)32.45 - (dtype)20.0 * std::log10(f * (dtype)1.0e-9);
+    };
+    const bool use_fspl = !use_coeff && !has_path_gain && has_path_length;
 
     auto n_paths = chan.n_path();
     auto p_path = n_paths.memptr();
@@ -80,8 +87,11 @@ arma::Col<dtype> quadriga_lib::calc_channel_gain(const channel<dtype> &chan)
                 const dtype *p_gain = has_path_gain ? chan.path_gain[iS].memptr() : nullptr;
                 const dtype *p_length = has_path_length ? chan.path_length[iS].memptr() : nullptr;
 
-                if (has_multi_freq)
-                    fGHz_PG = -(dtype)32.45 - (dtype)20.0 * std::log10(chan.center_freq.at(iS) * (dtype)1.0e-9);
+                dtype fGHz_PG = (dtype)0.0;
+                if (use_fspl)
+                    fGHz_PG = fspl_1m(chan.center_freq.is_empty() ? (dtype)1.0e9 : chan.center_freq.at(has_multi_freq ? iS : 0));
+                if (has_path_gain)
+                    qd_check_path_gain(p_gain, p_path[iS], "chan.path_gain");
 
                 for (arma::uword iP = 0ULL; iP < p_path[iS]; ++iP)
                 {
@@ -90,6 +100,8 @@ arma::Col<dtype> quadriga_lib::calc_channel_gain(const channel<dtype> &chan)
                         gain = std::sqrt(p_gain[iP]);
                     else if (has_path_length) // Calculate FSPL
                     {
+                        if (!(p_length[iP] > (dtype)0.0) || !std::isfinite(p_length[iP]))
+                            throw std::invalid_argument("Input 'chan': 'path_length' must be positive and finite for the free-space gain.");
                         gain = fGHz_PG - (dtype)20.0 * std::log10(p_length[iP]);
                         gain = std::pow((dtype)10.0, (dtype)0.1 * gain);
                         gain = std::sqrt(gain);

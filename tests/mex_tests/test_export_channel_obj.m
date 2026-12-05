@@ -33,6 +33,19 @@ quadriga_lib.hdf5_write_channel( fn_h5, chan );
 quadriga_lib.export_channel_obj( fn, quadriga_lib.hdf5_read_channel( fn_h5 ) );
 delete(fn_h5);
 
+% polmat with path_gain: the gain as in calc_channel_gain; with radius 0 a polyline whose vertices read back within 1 um
+x = 12345.678;
+c = struct( 'tx_pos', [x; 20; 30], 'rx_pos', [x + 100; 20; 30], 'polmat', [1; 0; 0; 0; 0; 0; 1; 0], ...
+    'path_gain', 1e-14, 'n_interact', 1, 'interact_coord', [x + 50; 60; 30], 'center_freq', 1e9 );
+quadriga_lib.export_channel_obj( fn, c, [], -60, -200, [], [], 0, 0 );
+lines = strsplit( fileread(fn), char(10) );
+row = lines{ strncmp( lines, '# 0000', 6 ) };
+val = sscanf( row(7:end), '%f' );
+assertElementsAlmostEqual( val(2), 10*log10(2e-14), 'absolute', 1e-3 );
+v = cellfun( @(l) sscanf( l(3:end), '%f' )', lines( strncmp( lines, 'v ', 2 ) ), 'UniformOutput', false );
+v = vertcat( v{:} );
+assertElementsAlmostEqual( v, [x, 20, 30; x + 50, 60, 30; x + 100, 20, 30], 'absolute', 1e-6 );
+
 % The function returns no output; an output request is an error and writes no file
 if exist( fn,'file' ), delete(fn); end
 if exist( 'test.mtl','file' ), delete('test.mtl'); end

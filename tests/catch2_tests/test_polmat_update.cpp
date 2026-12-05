@@ -170,3 +170,17 @@ TEST_CASE("polmat_update - gain taken out and applied again gives the matrix bac
     CHECK_THROWS_AS(quadriga_lib::polmat_update<double>(X, {}, &g, false, true, true), std::invalid_argument);
     CHECK(arma::all(arma::vectorise(X) == 1.0)); // checked before polmat is touched
 }
+
+TEST_CASE("polmat_update - a single-column update sizes an empty polmat to one ray")
+{
+    for (arma::uword n_rows : {8ULL, 2ULL})
+    {
+        INFO("rows " << n_rows);
+        const arma::mat U(n_rows, 1, arma::fill::randn);
+        arma::mat polmat;
+        REQUIRE_NOTHROW(quadriga_lib::polmat_update<double>(polmat, U));
+        REQUIRE(polmat.n_rows == n_rows);
+        REQUIRE(polmat.n_cols == 1);
+        CHECK(arma::approx_equal(polmat, U, "absdiff", 1e-15));
+    }
+}

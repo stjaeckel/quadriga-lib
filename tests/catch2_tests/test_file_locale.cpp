@@ -2,7 +2,8 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// The text file formats (QDANT, OBJ with its MTL and material CSV, Mitsuba XML, the OBJ of export_pattern_obj) write
+// The text file formats (QDANT, OBJ with its MTL and material CSV, Mitsuba XML, the OBJ files of export_pattern_obj and
+// export_channel_obj) write
 // and read numbers with '.' as decimal point, also when the program runs with a decimal-comma locale (C locale and
 // global C++ locale).
 // Oracle: the written values and number texts; a locale-dependent conversion writes "0,5" or reads "0.5" as 0.
@@ -56,7 +57,18 @@ TEST_CASE("File formats - numbers do not depend on the locale")
     std::unordered_map<std::string, std::vector<double>> prop = {{"a", {1.5}}, {"att", {2.25}}};
     arma::fmat mesh_f = {{0.1f, 0.2f, 0.3f, 1.1f, 0.2f, 0.3f, 0.1f, 1.2f, 0.3f}};
 
+    // Channel OBJ: LOS and a single-bounce path with fractional coordinates
+    quadriga_lib::channel<double> chan;
+    chan.center_freq = 1.0e9;
+    chan.tx_pos = arma::mat({0.5, 0.0, 1.0}).t();
+    chan.rx_pos = arma::mat({20.25, 0.0, 1.0}).t();
+    chan.n_interact.push_back(arma::u32_vec({0, 1}));
+    chan.interact_coord.push_back(arma::mat({10.5, 2.25, 1.0}).t());
+    chan.coeff.push_back(arma::cx_cube(arma::cube(1, 1, 2, arma::fill::value(1.0e-3)), arma::cube(1, 1, 2, arma::fill::zeros)));
+    chan.delay.push_back(arma::cube(1, 1, 2, arma::fill::value(1.0e-7)));
+
     std::string used, decimal_point, txt_qdant, txt_obj, txt_obj_f, txt_mtl, txt_csv, txt_xml, txt_pat, txt_pat_mtl;
+    std::string txt_chan, txt_chan_mtl;
     arma::mat mesh_in, bsdf_in;
     arma::fmat mesh_in_f;
     std::unordered_map<std::string, std::vector<double>> prop_in;
@@ -102,10 +114,13 @@ TEST_CASE("File formats - numbers do not depend on the locale")
 
             quadriga_lib::export_pattern_obj("test_locale_pat.obj", ant);
             txt_pat = text("test_locale_pat.obj"), txt_pat_mtl = text("test_locale_pat.mtl");
+
+            quadriga_lib::export_channel_obj("test_locale_chan.obj", chan, 0, 0.0, -100.0);
+            txt_chan = text("test_locale_chan.obj"), txt_chan_mtl = text("test_locale_chan.mtl");
         }
     }
     for (const char *f : {"test_locale.qdant", "test_locale.obj", "test_locale.mtl", "test_locale.csv", "test_locale_f.obj", "test_locale.xml",
-                          "test_locale_pat.obj", "test_locale_pat.mtl"})
+                          "test_locale_pat.obj", "test_locale_pat.mtl", "test_locale_chan.obj", "test_locale_chan.mtl"})
         std::remove(f);
     std::filesystem::remove_all("test_locale_meshes");
     if (used.empty())
@@ -153,4 +168,10 @@ TEST_CASE("File formats - numbers do not depend on the locale")
     INFO(pat_v << " / " << pat_kd);
     CHECK((!pat_v.empty() && pat_v.find(',') == std::string::npos && pat_v.find('.') != std::string::npos));
     CHECK((!pat_kd.empty() && pat_kd.find(',') == std::string::npos && pat_kd.find('.') != std::string::npos));
+
+    const std::string chan_v = line_of(txt_chan, "v "), chan_kd = line_of(txt_chan_mtl, "Kd "), chan_c = line_of(txt_chan, "# 0000");
+    INFO(chan_v << " / " << chan_kd << " / " << chan_c);
+    CHECK((!chan_v.empty() && chan_v.find(',') == std::string::npos && chan_v.find('.') != std::string::npos));
+    CHECK((!chan_c.empty() && chan_c.find(',') == std::string::npos && chan_c.find('.') != std::string::npos));
+    CHECK((!chan_kd.empty() && chan_kd.find(',') == std::string::npos && chan_kd.find('.') != std::string::npos));
 }

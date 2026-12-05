@@ -4,8 +4,13 @@
 
 #include "quadriga_channel.hpp"
 #include "quadriga_tools.hpp"
+#include "qd_csv.hpp"
+#include "qd_helpers_channel.hpp"
 
+#include <cmath>
 #include <iomanip>
+#include <limits>
+#include <locale>
 
 /*!SECTION
 Channel data and processing
@@ -18,11 +23,13 @@ Export propagation paths to a Wavefront OBJ file for 3D visualization
 - Writes the paths of ray-traced channels as tubes to an OBJ file and their colors to an MTL file of the same name
   (`.mtl` instead of `.obj`), e.g. for Blender; existing files are overwritten
 - Path gain in dB: with coefficients $10 \log_{10} \sum_{r,t} \lvert a_{r,t} \rvert^2$ over all antenna pairs, else
-  from `polmat` as in [[calc_channel_gain]] with the free-space gain of the length of the drawn path
+  from `polmat` (sum of the squared entries) times `path_gain` as in [[calc_channel_gain]] or, without it, times the
+  free-space gain of the length of the drawn path
 - The gain, clipped to `[gain_min_dB, gain_max_dB]`, sets the color (64 steps of `colormap`) and the radius (linear
   from 0 at `gain_min_dB` to `radius_max` at `gain_max_dB`, at least `radius_min`); a path with a radius up to
   0.1 mm is written as a polyline
-- Paths below `gain_min_dB` and paths with non-finite coordinates are left out
+- Paths below `gain_min_dB` or with a NaN gain, paths with non-finite coordinates and paths whose points all lie
+  within twice their tube radius of the start point are left out
 
 ## Declaration:
 ```
@@ -42,16 +49,16 @@ void quadriga_lib::export_channel_obj(
 ## Inputs:
 - **`fn`** — Path of the OBJ file, ending in `.obj`
 - **`chan`** — Channel, valid and not empty (see [[channel]]), with `center_freq`, `n_interact`, `interact_coord` and
-  `coeff` or `polmat`
+  `coeff` or `polmat`; without `coeff` and `path_gain`, `center_freq` must be positive and finite
 - **`max_paths`** *(optional)* — Number of the strongest paths per snapshot to export; 0 = all
 - **`gain_max_dB`** *(optional)* — Gain in dB of the largest radius and the last color, finite
 - **`gain_min_dB`** *(optional)* — Gain in dB of the first color, finite and below `gain_max_dB`; weaker paths are
   left out
 - **`colormap`** *(optional)* — Name of the colormap, see [[colormap]]
 - **`i_snap`** *(optional)* — 0-based indices of the snapshots to export, each below `n_snap`; omitted = all
-- **`radius_max`** *(optional)* — Tube radius in m at `gain_max_dB`, >= 0
-- **`radius_min`** *(optional)* — Smallest tube radius in m, >= 0; at most `radius_max` (a larger value is reduced to
-  it)
+- **`radius_max`** *(optional)* — Tube radius in m at `gain_max_dB`, finite, >= 0
+- **`radius_min`** *(optional)* — Smallest tube radius in m, finite, >= 0; at most `radius_max` (a larger value is
+  reduced to it)
 - **`n_edges`** *(optional)* — Vertices of the tube cross-section, >= 3
 
 ## See also:
@@ -63,17 +70,13 @@ MD!*/
 template <typename dtype>
 void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype> &chan,
                                       arma::uword max_paths,
-                                      double gain_max_dB_in, double gain_min_dB_in,
+                                      double gain_max_dB, double gain_min_dB,
                                       const std::string &colormap,
                                       const uint_list &i_snap_arg,
-                                      double radius_max_in, double radius_min_in,
+                                      double radius_max, double radius_min,
                                       arma::uword n_edges)
 {
     const arma::uvec &i_snap_sel = i_snap_arg.vec();
-    const dtype gain_max_dB = dtype(gain_max_dB_in);
-    const dtype gain_min_dB = dtype(gain_min_dB_in);
-    const dtype radius_max = dtype(radius_max_in);
-    dtype radius_min = dtype(radius_min_in);
 
     std::string error_message = chan.is_valid();
     if (error_message.length() != 0)
@@ -127,7 +130,21 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
 
     arma::uword n_snap_out = i_snap.n_elem;
 
-    if (radius_min < (dtype)0.0 || radius_max < (dtype)0.0)
+    // Polmat without path_gain: the free-space gain of the drawn path needs the frequency; path_gain is a linear power
+    const bool use_path_gain = chan.coeff.empty() && !chan.path_gain.empty();
+    const bool use_fspl = chan.coeff.empty() && chan.path_gain.empty();
+    for (const arma::uword s : i_snap)
+    {
+        const double f = (double)chan.center_freq(chan.center_freq.n_elem > 1ULL ? s : 0ULL);
+        if (use_fspl && (!(f > 0.0) || !std::isfinite(f)))
+            throw std::invalid_argument("Input 'chan': 'center_freq' must be positive and finite for the free-space gain of 'polmat' without 'path_gain'.");
+        if (use_path_gain)
+            qd_check_path_gain(chan.path_gain[s].memptr(), chan.path_gain[s].n_elem, "chan.path_gain");
+    }
+
+    if (!std::isfinite(radius_min) || !std::isfinite(radius_max))
+        throw std::invalid_argument("Inputs 'radius_max' and 'radius_min' must be finite.");
+    if (radius_min < 0.0 || radius_max < 0.0)
         throw std::invalid_argument("Inputs 'radius_max' and 'radius_min' cannot be negative.");
 
     // Make sure that the minimum radius is smaller than the maximum
@@ -139,6 +156,7 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
 
     // Export colormap to material file
     std::ofstream outFile(fn_mtl);
+    outFile.imbue(std::locale::classic()); // '.' as decimal point under any global C++ locale
     if (outFile.is_open())
     {
         outFile << "# QuaDRiGa " << "path data colormap\n\n";
@@ -157,6 +175,7 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
 
     // Export paths to OBJ file
     outFile = std::ofstream(fn);
+    outFile.imbue(std::locale::classic()); // a new stream takes the global locale again
     if (outFile.is_open())
     {
         outFile << "# QuaDRiGa Path OBJ File\n";
@@ -178,8 +197,10 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
         dtype ty = moving_tx ? chan.tx_pos(1ULL, i_snap_in) : chan.tx_pos(1ULL, 0ULL);
         dtype tz = moving_tx ? chan.tx_pos(2ULL, i_snap_in) : chan.tx_pos(2ULL, 0ULL);
 
-        dtype gainF = (chan.center_freq.n_elem > 1ULL) ? chan.center_freq(i_snap_in) : chan.center_freq(0ULL);
-        gainF = (dtype)-32.45 - (dtype)20.0 * std::log10(gainF * (dtype)1.0e-9);
+        // Free-space gain in dB at 1 m (center_freq checked above)
+        dtype gainF = (dtype)0.0;
+        if (use_fspl)
+            gainF = (dtype)-32.45 - (dtype)20.0 * std::log10(chan.center_freq(chan.center_freq.n_elem > 1ULL ? i_snap_in : 0ULL) * (dtype)1.0e-9);
 
         dtype rx = moving_rx ? chan.rx_pos(0ULL, i_snap_in) : chan.rx_pos(0ULL, 0ULL);
         dtype ry = moving_rx ? chan.rx_pos(1ULL, i_snap_in) : chan.rx_pos(1ULL, 0ULL);
@@ -191,49 +212,62 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
         quadriga_lib::coord2path<dtype>(arma::Col<dtype>{tx, ty, tz}, arma::Col<dtype>{rx, ry, rz}, chan.n_interact[i_snap_in], chan.interact_coord[i_snap_in],
                                         &path_length, nullptr, nullptr, nullptr, &path_coord);
 
-        // Calculate path power
+        // Calculate path power, color index and tube radius
         arma::uword n_path = path_coord.size();
         arma::Col<dtype> path_power_dB(n_path);
         arma::s32_vec color_index(n_path);
+        arma::vec path_radius(n_path);
+        const dtype *p_path_gain = use_path_gain ? chan.path_gain[i_snap_in].memptr() : nullptr;
 
-        dtype scl = (dtype)63.0 / (gain_max_dB - gain_min_dB); // gain_max_dB > gain_min_dB, checked at the start
         for (arma::uword i_path = 0ULL; i_path < n_path; ++i_path)
         {
-            // Lambda to calculate the power and check if the pattern has any entry > -200 dB
-            auto calc_power = [](const std::complex<dtype> *C, arma::uword n_elem) -> dtype
-            {
-                dtype p = dtype(0.0);
-                for (arma::uword i = 0ULL; i < n_elem; ++i)
-                    p += C[i].real() * C[i].real() + C[i].imag() * C[i].imag();
-                return (dtype)10.0 * std::log10(p);
-                ;
-            };
-
             dtype p = (dtype)0.0;
             if (!chan.coeff.empty()) // Use MIMO coefficients
-                p = calc_power(chan.coeff[i_snap_in].slice_memptr(i_path), n_rx * n_tx);
-            else if (!chan.polmat.empty())            // Use polmat
+            {
+                const std::complex<dtype> *C = chan.coeff[i_snap_in].slice_memptr(i_path);
+                for (arma::uword i = 0ULL; i < n_rx * n_tx; ++i)
+                    p += std::norm(C[i]);
+                p = (dtype)10.0 * std::log10(p);
+            }
+            else // Use polmat with path_gain, else with the free-space gain of the drawn path length
             {
                 const dtype *p_xpr = chan.polmat[i_snap_in].colptr(i_path);
                 for (arma::uword m = 0ULL; m < 8ULL; ++m) // sum( polmat(:,n).^2 )
-                    p += *p_xpr * *p_xpr, ++p_xpr;
+                    p += p_xpr[m] * p_xpr[m];
                 p = (dtype)10.0 * std::log10(p);
-                p += gainF - (dtype)20.0 * std::log10(path_length(i_path));
+                if (p_path_gain)
+                    p += (dtype)10.0 * std::log10(p_path_gain[i_path]);
+                else
+                    p += gainF - (dtype)20.0 * std::log10(path_length(i_path));
             }
-            path_power_dB(i_path) = p;
+            path_power_dB(i_path) = std::isnan(p) ? -std::numeric_limits<dtype>::infinity() : p; // NaN: left out
 
-            dtype x = p;
-            x = (x < gain_min_dB) ? gain_min_dB : x;
-            x = (x > gain_max_dB) ? gain_max_dB : x;
-            x = x - gain_min_dB;
-            x = x * scl;
-            x = (x > (dtype)63.0) ? (dtype)63.0 : x;
-            x = std::round(x);
-
-            color_index(i_path) = (p >= gain_min_dB) ? (int)x : -1; // NaN power is excluded
+            // Share of the gain range in double: the clamped power gives a color index in [0, 63] and the radius;
+            // NaN gives 0 (and is left out below), the difference of the float limits may overflow
+            double t = ((double)p - gain_min_dB) / (gain_max_dB - gain_min_dB);
+            t = (t > 1.0) ? 1.0 : (t > 0.0 ? t : 0.0);
+            color_index(i_path) = ((double)p >= gain_min_dB) ? (int)std::lround(63.0 * t) : -1; // NaN power is excluded
+            double radius = radius_max * t;
+            radius = (radius < radius_min) ? radius_min : radius;
+            path_radius(i_path) = radius;
 
             // Paths with non-finite coordinates cannot be drawn
-            if (!path_coord[i_path].is_finite())
+            const arma::Mat<dtype> &pc = path_coord[i_path];
+            if (!pc.is_finite())
+                color_index(i_path) = -1;
+
+            // Nor paths whose points all lie within twice the radius of the start (path_to_tube merges them): a margin of
+            // 1e-6 keeps the decision on the same side as in path_to_tube
+            const double limit = 2.0 * (double)(dtype)radius * (1.0 + 1.0e-6);
+            bool extends = false;
+            for (arma::uword i = 1ULL; i < pc.n_cols && !extends; ++i)
+            {
+                double dx = (double)pc(0ULL, i) - (double)pc(0ULL, 0ULL);
+                double dy = (double)pc(1ULL, i) - (double)pc(1ULL, 0ULL);
+                double dz = (double)pc(2ULL, i) - (double)pc(2ULL, 0ULL);
+                extends = std::sqrt(dx * dx + dy * dy + dz * dz) > limit;
+            }
+            if (!extends)
                 color_index(i_path) = -1;
         }
 
@@ -241,10 +275,11 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
         arma::uvec pow_indices = arma::sort_index(path_power_dB, "descend");
         arma::uword *i_pow_sorted = pow_indices.memptr();
 
-        // Limit the number of paths that should be shown
+        // Limit the number of paths that should be shown; only drawn paths count
         if (max_paths != 0ULL)
-            for (arma::uword i = max_paths; i < n_path; ++i)
-                color_index(i_pow_sorted[i]) = -1;
+            for (arma::uword i = 0ULL, n_drawn = 0ULL; i < n_path; ++i)
+                if (color_index(i_pow_sorted[i]) >= 0 && ++n_drawn > max_paths)
+                    color_index(i_pow_sorted[i]) = -1;
 
         // Write some descriptive information
         outFile << "\n# Snapshot " << i_snap_in << "\n";
@@ -286,25 +321,20 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
             }
         }
 
-        // Write OBJ elements
-        scl = radius_max / (gain_max_dB - gain_min_dB);
+        // Write OBJ elements; vertices with the digits that read back as the same value
+        auto fmt = qd_csv::format_round_trip<dtype>;
         for (arma::uword i_path = 0ULL; i_path < n_path; ++i_path)
         {
             arma::uword i_path_sorted = i_pow_sorted[i_path];
             if (color_index(i_path_sorted) >= 0)
             {
-                // Calculate radius
-                dtype p = path_power_dB(i_path_sorted);
-                dtype radius = p - gain_min_dB;
-                radius = radius * scl;
-                radius = (radius > radius_max) ? radius_max : radius;
-                radius = (radius < radius_min) ? radius_min : radius;
+                const double radius = path_radius(i_path_sorted);
 
                 // Write object name to OBJ file
                 outFile << "\no QuaDRiGa_path_s" << std::setfill('0') << std::setw(4) << i_snap_in << "_p" << std::setfill('0') << std::setw(4) << i_path << "\n";
 
                 ++vert_counter;
-                if (std::abs(radius) > (dtype)1.0e-4)
+                if (radius > 1.0e-4)
                 {
                     // Calculate vertices and faces
                     arma::Mat<dtype> vert;
@@ -314,7 +344,7 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
                     // Write vertices to file
                     arma::uword n_vert = vert.n_cols;
                     for (arma::uword iV = 0ULL; iV < n_vert; ++iV)
-                        outFile << std::defaultfloat << "v " << vert(0ULL, iV) << " " << vert(1ULL, iV) << " " << vert(2ULL, iV) << "\n";
+                        outFile << "v " << fmt(vert(0ULL, iV)) << " " << fmt(vert(1ULL, iV)) << " " << fmt(vert(2ULL, iV)) << "\n";
 
                     outFile << "usemtl QuaDRiGa_PATH_" << colormap << "_" << std::setfill('0') << std::setw(2) << color_index(i_path_sorted) << "\n";
 
@@ -328,9 +358,10 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
                 else
                 {
                     // Write vertices to file
-                    arma::uword n_vert = path_coord[i_path_sorted].n_cols;
+                    const arma::Mat<dtype> &pc = path_coord[i_path_sorted];
+                    arma::uword n_vert = pc.n_cols;
                     for (arma::uword iV = 0ULL; iV < n_vert; ++iV)
-                        outFile << std::defaultfloat << "v " << path_coord[i_path_sorted](0ULL, iV) << " " << path_coord[i_path_sorted](1ULL, iV) << " " << path_coord[i_path_sorted](2ULL, iV) << "\n";
+                        outFile << "v " << fmt(pc(0ULL, iV)) << " " << fmt(pc(1ULL, iV)) << " " << fmt(pc(2ULL, iV)) << "\n";
 
                     outFile << "usemtl QuaDRiGa_PATH_" << colormap << "_" << std::setfill('0') << std::setw(2) << color_index(i_path_sorted) << "\n";
 

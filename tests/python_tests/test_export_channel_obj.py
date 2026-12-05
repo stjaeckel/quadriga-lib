@@ -81,6 +81,29 @@ class test_export_channel_obj(unittest.TestCase):
         return fn
 
     # ---- Value tests ----
+    def test_polmat_path_gain_and_precision(self):
+        # Gain of a polmat channel with path_gain as in calc_channel_gain; vertices read back within 1 um
+        x = 12345.678
+        pm = np.zeros((8, 1))
+        pm[0, 0] = pm[6, 0] = 1.0
+        chan = {
+            'tx_pos': np.array([[x], [20.0], [30.0]]),
+            'rx_pos': np.array([[x + 100.0], [20.0], [30.0]]),
+            'polmat': [pm],
+            'path_gain': [np.array([1.0e-14])],
+            'n_interact': [np.array([1], dtype=np.uint32)],
+            'interact_coord': [np.array([[x + 50.0], [60.0], [30.0]])],
+            'center_freq': np.array([1.0e9]),
+        }
+        fn = self._export('pg.obj', chan, gain_max_dB=-60.0, gain_min_dB=-200.0, radius_max=0.0, radius_min=0.0)
+        with open(fn) as fid:
+            lines = fid.read().splitlines()
+        gain = [float(ln.split()[3]) for ln in lines if ln.startswith('# 0000')]
+        self.assertEqual(len(gain), 1)
+        self.assertAlmostEqual(gain[0], 10.0 * np.log10(2.0e-14), delta=1e-3)
+        v = np.array([[float(t) for t in ln.split()[1:]] for ln in lines if ln.startswith('v ')])
+        npt.assert_allclose(v, [[x, 20.0, 30.0], [x + 50.0, 60.0, 30.0], [x + 100.0, 20.0, 30.0]], rtol=0, atol=1e-6)
+
     def test_basic(self):
         fn = self._export('basic.obj', _make_chan())
         lines = _significant_lines(fn)

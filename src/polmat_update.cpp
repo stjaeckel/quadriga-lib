@@ -54,7 +54,8 @@ void polmat_update(
   inferred from a subset.
 - **`update`** — Interaction matrix left-multiplied onto each ray of the update set. Layout must
   match `polmat` (8 or 2 rows). Shapes: `[8 or 2, n_rayU]` applies one matrix per update; `[8 or 2, 1]`
-  broadcasts one matrix to every update; empty applies the identity (no multiply).
+  broadcasts one matrix to every update, except with an empty `polmat` and no `ray_ind`, where it is one ray
+  (`n_ray = 1`); empty applies the identity (no multiply).
 - **`gain`** — Dual-purpose, length `n_rayU`; direction set by `apply_gain`. The gain of a ray is a power,
   the max column power `max(|col 0|², |col 1|²)`, in both directions:
   - `apply_gain == false` (output): resized to `[n_rayU]` and filled with each ray's gain *before*
@@ -304,11 +305,10 @@ void quadriga_lib::polmat_update(arma::Mat<dtype> &polmat,
     }
     else
     {
-        // Empty 'polmat', no 'ray_ind': size the global buffer from a per-column update.
+        // Empty 'polmat', no 'ray_ind': size the global buffer from the update, one column per ray (a single column
+        // is one ray; the broadcast pointer then gives the same column)
         if (!have_update)
             throw std::invalid_argument("Cannot size an empty 'polmat' without a per-column 'update'; pre-size it to use 'initialize' on its own.");
-        if (broadcast)
-            throw std::invalid_argument("Cannot infer ray count from a broadcast 'update' with an empty 'polmat'.");
         n_ray = update.n_cols;
         n_rayU = n_ray;
     }

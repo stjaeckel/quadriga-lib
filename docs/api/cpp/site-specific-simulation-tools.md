@@ -837,6 +837,9 @@ Not in: MATLAB, Python
 - Where the path turns by more than 160° (the two segments enclose an angle below 20°), the tube is split and an
   extra vertex ring is inserted to avoid intersection
 - Cross-section orientation uses continuous frame alignment between segments to minimize twisting
+- Points within twice `radius` of the last kept point are dropped, except the end point, which replaces the last
+  kept point if it lies within that distance (the start point is never replaced); `n_kept` is the number of points
+  left (an error if fewer than 2)
 - Output `faces` indices are directly usable in `.obj` or `.ply` export
 
 ### Declaration:
@@ -855,8 +858,8 @@ void quadriga_lib::path_to_tube(
 - **`n_edges`** *(optional)* — Number of vertices per circular cross-section; must be ≥ 3
 
 ### Outputs:
-- **`vert`** — Tube vertex positions; `[3, (n_coord + n_split) × n_edges]` where `n_split` is the number of turns > 160°
-- **`faces`** — Quad face indices into `vert`, 4 indices per quad; `[4, (n_coord - 1) × n_edges]`
+- **`vert`** — Tube vertex positions; `[3, (n_kept + n_split) × n_edges]` where `n_split` is the number of turns > 160°
+- **`faces`** — Quad face indices into `vert`, 4 indices per quad; `[4, (n_kept - 1) × n_edges]`
 
 ---
 <a id="plane"></a>
@@ -1093,7 +1096,8 @@ void polmat_update(
   inferred from a subset.
 - **`update`** — Interaction matrix left-multiplied onto each ray of the update set. Layout must
   match `polmat` (8 or 2 rows). Shapes: `[8 or 2, n_rayU]` applies one matrix per update; `[8 or 2, 1]`
-  broadcasts one matrix to every update; empty applies the identity (no multiply).
+  broadcasts one matrix to every update, except with an empty `polmat` and no `ray_ind`, where it is one ray
+  (`n_ray = 1`); empty applies the identity (no multiply).
 - **`gain`** — Dual-purpose, length `n_rayU`; direction set by `apply_gain`. The gain of a ray is a power,
   the max column power `max(|col 0|², |col 1|²)`, in both directions:
   - `apply_gain == false` (output): resized to `[n_rayU]` and filled with each ray's gain *before*
