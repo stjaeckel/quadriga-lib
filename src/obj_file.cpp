@@ -23,6 +23,7 @@
 #include <limits>
 #include <cstdlib>
 #include <type_traits>
+#include <locale>
 
 // Built-in EM/acoustic material table (Rec. ITU-R P.2040-3; irr_glass: 3GPP TR 38.901 V17.0.0, Table 7.4.3-1).
 // Stored as a CSV literal so it is parsed through the exact same path as a user-supplied CSV file.
@@ -83,11 +84,36 @@ static inline void qd_strip_cr(std::string &line)
         line.pop_back();
 }
 
-// Remove leading spaces and tabs (indented .mtl statements)
+// Remove leading spaces and tabs (indented statements)
 static inline void qd_strip_leading_ws(std::string &line)
 {
     size_t b = line.find_first_not_of(" \t");
     line.erase(0, b == std::string::npos ? line.size() : b);
+}
+
+// A statement line of the .obj file: the keyword character followed by a blank or a tab ("v 1 2 3", "f\t1 2 3")
+static inline bool qd_obj_statement(const std::string &line, char keyword)
+{
+    return line.length() >= 2 && line[0] == keyword && (line[1] == ' ' || line[1] == '\t');
+}
+
+// Read numbers separated by blanks or tabs from 'line' after 'pos' into 'values' (qd_csv::parse_number, independent of
+// the C locale), until the first token that is not a number or the end of the line; returns how many were read
+static inline size_t qd_obj_numbers(const std::string &line, size_t pos, std::initializer_list<double *> values,
+                                    bool allow_nan)
+{
+    size_t n = 0;
+    for (double *v : values)
+    {
+        pos = line.find_first_not_of(" \t", pos);
+        if (pos == std::string::npos)
+            break;
+        const size_t end = std::min(line.find_first_of(" \t", pos), line.size());
+        if (qd_csv::parse_number(std::string_view(line).substr(pos, end - pos), *v, allow_nan) != qd_csv::number_status::ok)
+            break;
+        ++n, pos = end;
+    }
+    return n;
 }
 
 // Parse the vertex references of a face line "f r1 r2 r3 ...". A reference is "v", "v/vt", "v//vn" or "v/vt/vn";
@@ -270,83 +296,45 @@ static void qd_read_mtl_bsdf(const std::filesystem::path &obj_file, const std::s
             if (line.rfind("newmtl ", 0) == 0)
                 break;
 
+            // Values that are missing or not numeric keep the default; a colour with one value is grey (g = b = r)
             if (line.rfind("Kd ", 0) == 0)
             {
-                std::istringstream iss(line.substr(3));
-                iss >> R >> G >> B;
+                if (qd_obj_numbers(line, 3, {&R, &G, &B}, false) == 1)
+                    G = B = R;
             }
             else if (line.rfind("Ke ", 0) == 0)
             {
-                std::istringstream iss(line.substr(3));
-                iss >> Re >> Ge >> Be;
+                if (qd_obj_numbers(line, 3, {&Re, &Ge, &Be}, false) == 1)
+                    Ge = Be = Re;
             }
-            else if (line.rfind("Ka ", 0) == 0)
-            {
-                std::istringstream iss(line.substr(3));
-                iss >> metallic;
-            }
-            else if (line.rfind("Pm ", 0) == 0)
-            {
-                std::istringstream iss(line.substr(3));
-                iss >> metallic;
-            }
+            else if (line.rfind("Ka ", 0) == 0 || line.rfind("Pm ", 0) == 0)
+                qd_obj_numbers(line, 3, {&metallic}, false);
             else if (line.rfind("Ks ", 0) == 0)
-            {
-                std::istringstream iss(line.substr(3));
-                iss >> specular;
-            }
+                qd_obj_numbers(line, 3, {&specular}, false);
             else if (line.rfind("d ", 0) == 0)
-            {
-                std::istringstream iss(line.substr(2));
-                iss >> alpha;
-            }
+                qd_obj_numbers(line, 2, {&alpha}, false);
             else if (line.rfind("Ni ", 0) == 0)
-            {
-                std::istringstream iss(line.substr(3));
-                iss >> ior;
-            }
+                qd_obj_numbers(line, 3, {&ior}, false);
             else if (line.rfind("Ns ", 0) == 0)
             {
                 double tmp = 0.0;
-                std::istringstream iss(line.substr(3));
-                iss >> tmp;
+                qd_obj_numbers(line, 3, {&tmp}, false);
                 roughness = 1.0 - std::sqrt(tmp * 0.001);
             }
             else if (line.rfind("Pr ", 0) == 0)
-            {
-                std::istringstream iss(line.substr(3));
-                iss >> roughness;
-            }
+                qd_obj_numbers(line, 3, {&roughness}, false);
             else if (line.rfind("Ps ", 0) == 0)
-            {
-                std::istringstream iss(line.substr(3));
-                iss >> sheen;
-            }
+                qd_obj_numbers(line, 3, {&sheen}, false);
             else if (line.rfind("Pcr ", 0) == 0) // check before "Pc " (prefix overlap)
-            {
-                std::istringstream iss(line.substr(4));
-                iss >> clearcoat_roughness;
-            }
+                qd_obj_numbers(line, 4, {&clearcoat_roughness}, false);
             else if (line.rfind("Pc ", 0) == 0)
-            {
-                std::istringstream iss(line.substr(3));
-                iss >> clearcoat;
-            }
+                qd_obj_numbers(line, 3, {&clearcoat}, false);
             else if (line.rfind("anisor ", 0) == 0) // check before "aniso " (prefix overlap)
-            {
-                std::istringstream iss(line.substr(7));
-                iss >> anisotropic_rotation;
-            }
+                qd_obj_numbers(line, 7, {&anisotropic_rotation}, false);
             else if (line.rfind("aniso ", 0) == 0)
-            {
-                std::istringstream iss(line.substr(6));
-                iss >> anisotropic;
-            }
+                qd_obj_numbers(line, 6, {&anisotropic}, false);
             else if (line.rfind("Tf ", 0) == 0)
-            {
-                std::istringstream iss(line.substr(3));
-                iss >> transmission;
-            }
+                qd_obj_numbers(line, 3, {&transmission}, false);
         }
 
         // Clamp to [0,1] (ior left unconstrained)
@@ -705,6 +693,8 @@ Read a Wavefront `.obj` file and extract geometry, visual materials, and EM/acou
   `v/vt/vn`; a negative (relative) index counts back from the last vertex defined before the face line (`-1` = that
   vertex). Index 0, or an index beyond the vertices defined before the face, throws `std::runtime_error`. The file is
   parsed and validated for any combination of requested outputs, also when no output is requested.
+- A vertex line `v x y z` needs three numbers (further values, such as `w`, are ignored); otherwise
+  `std::runtime_error` with the line number.
 - Lines may end in LF or CRLF (`.obj`, `.mtl` and material CSV).
 - In the material CSV, a cell may be quoted with `"` (`""` is a quote inside), lines starting with `#` and blank lines are skipped, and a number is one decimal number (no hexadecimal).
 - Two independent material systems are returned:
@@ -870,9 +860,10 @@ arma::uword quadriga_lib::obj_file_read(const std::string &fn, arma::Mat<dtype> 
         while (std::getline(fileR, line))
         {
             qd_strip_cr(line);
-            if (line.length() > 2 && line[0] == 'v' && line[1] == ' ')
+            qd_strip_leading_ws(line); // indented statements
+            if (qd_obj_statement(line, 'v'))
                 ++n_vert;
-            else if (line.length() > 2 && line[0] == 'f' && line[1] == ' ')
+            else if (qd_obj_statement(line, 'f'))
                 ++n_faces;
         }
     }
@@ -998,10 +989,13 @@ arma::uword quadriga_lib::obj_file_read(const std::string &fn, arma::Mat<dtype> 
     arma::uword cur_csv = 0;
     std::string mtllib_fn;
     std::string line;
+    size_t line_no = 0;
 
     while (std::getline(fileR, line))
     {
+        ++line_no;
         qd_strip_cr(line);
+        qd_strip_leading_ws(line);
 
         // mtllib reference (used later to locate the .mtl file)
         if (line.rfind("mtllib ", 0) == 0)
@@ -1010,15 +1004,17 @@ arma::uword quadriga_lib::obj_file_read(const std::string &fn, arma::Mat<dtype> 
             continue;
         }
 
-        // Vertex "v "
-        if (line.length() > 2 && line[0] == 'v' && line[1] == ' ')
+        // Vertex "v x y z"; values after z (w, colours) are ignored
+        if (qd_obj_statement(line, 'v'))
         {
             if (i_vert >= n_vert)
                 throw std::runtime_error("Malformed vertex data in '" + fn + "'.");
+            double x = 0.0, y = 0.0, z = 0.0;
+            if (qd_obj_numbers(line, 1, {&x, &y, &z}, true) != 3)
+                throw std::runtime_error("Malformed vertex data in '" + fn + "', line " + std::to_string(line_no) +
+                                         ": a vertex needs three numbers.");
             if (need_vert)
             {
-                double x = 0.0, y = 0.0, z = 0.0;
-                std::sscanf(line.c_str(), "v %lf %lf %lf", &x, &y, &z);
                 p_vert[i_vert] = (dtype)x;
                 p_vert[i_vert + n_vert] = (dtype)y;
                 p_vert[i_vert + 2 * n_vert] = (dtype)z;
@@ -1028,7 +1024,7 @@ arma::uword quadriga_lib::obj_file_read(const std::string &fn, arma::Mat<dtype> 
         }
 
         // Face "f " (1-based or negative relative indices in the file)
-        if (line.length() > 2 && line[0] == 'f' && line[1] == ' ')
+        if (qd_obj_statement(line, 'f'))
         {
             if (i_face >= n_faces)
                 throw std::runtime_error("Malformed face data in '" + fn + "'.");
@@ -1037,7 +1033,8 @@ arma::uword quadriga_lib::obj_file_read(const std::string &fn, arma::Mat<dtype> 
             bool neg[4];
             const int n_ref = qd_parse_face_refs(line.c_str(), mag, neg);
             if (n_ref < 3)
-                throw std::runtime_error("Malformed face data in '" + fn + "'.");
+                throw std::runtime_error("Malformed face data in '" + fn + "', line " + std::to_string(line_no) +
+                                         ": a face needs three vertex references.");
             if (n_ref > 3)
                 throw std::runtime_error("Mesh in '" + fn + "' is not triangulated (quads/n-gons unsupported).");
 
@@ -1493,26 +1490,12 @@ void quadriga_lib::obj_file_write(const std::string &fn,
         std::sort(mtl_write_order.begin(), mtl_write_order.end()); // keep .mtl in material-row order
     }
 
-    // Shortest round-trip number formatter (also maps -0 -> 0)
-    // snprintf-based to avoid the std::to_chars float overloads (GLIBCXX_3.4.29 / GCC 11)
-    auto fmt = [](dtype v) -> std::string
-    {
-        if (v == (dtype)0)
-            return std::string("0");
-        constexpr int max_prec = std::is_same<dtype, float>::value ? 9 : 17;
-        char buf[64];
-        for (int prec = 1; prec < max_prec; ++prec)
-        {
-            std::snprintf(buf, sizeof(buf), "%.*g", prec, (double)v);
-            if ((dtype)std::strtod(buf, nullptr) == v)
-                return std::string(buf);
-        }
-        std::snprintf(buf, sizeof(buf), "%.*g", max_prec, (double)v);
-        return std::string(buf);
-    };
+    // Text that reads back as the same value (also maps -0 -> 0), independent of the C locale
+    auto fmt = qd_csv::format_round_trip<dtype>;
 
     // Write .obj (per-object self-contained vertex blocks)
     std::ofstream obj(obj_path, std::ios::out | std::ios::trunc);
+    obj.imbue(std::locale::classic()); // no digit grouping of the indices under any global C++ locale
     if (!obj.is_open())
         throw std::runtime_error("Cannot create file '" + fn + "'.");
 

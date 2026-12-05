@@ -8177,6 +8177,8 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#obj_file_read) · [Python](quadriga_li
   `v/vt/vn`; a negative (relative) index counts back from the last vertex defined before the face line (`-1` = that
   vertex). Index 0, or an index beyond the vertices defined before the face, throws `std::runtime_error`. The file is
   parsed and validated for any combination of requested outputs, also when no output is requested.
+- A vertex line `v x y z` needs three numbers (further values, such as `w`, are ignored); otherwise
+  `std::runtime_error` with the line number.
 - Lines may end in LF or CRLF (`.obj`, `.mtl` and material CSV).
 - In the material CSV, a cell may be quoted with `"` (`""` is a quote inside), lines starting with `#` and blank lines are skipped, and a number is one decimal number (no hexadecimal).
 - Two independent material systems are returned:

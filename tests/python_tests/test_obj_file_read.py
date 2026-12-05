@@ -517,6 +517,51 @@ class test_case(unittest.TestCase):
         finally:
             cleanup(fn, csv_fn)
 
+    def test_malformed_vertex(self):
+        fn = "bad_vertex.obj"
+        try:
+            with open(fn, "w") as f:
+                f.write("v 1 0 0\nv 0 1\nv 0 0 1\nf 1 2 3\n")
+            with self.assertRaises(RuntimeError) as ctx:
+                quadriga_lib.RTtools.obj_file_read(fn)
+            self.assertIn("line 2", str(ctx.exception))
+        finally:
+            cleanup(fn, "")
+
+    def test_decimal_comma_locale(self):
+        # Files are written and read with '.' as decimal point, also under a locale with a decimal comma
+        import locale
+        old = locale.setlocale(locale.LC_NUMERIC)
+        used = None
+        for name in ("de_DE.UTF-8", "de_DE.utf8", "en_DK.UTF-8", "en_DK.utf8", "German_Germany.1252"):
+            try:
+                locale.setlocale(locale.LC_NUMERIC, name)
+                used = name
+                break
+            except locale.Error:
+                pass
+        if used is None:
+            self.skipTest("no locale with a decimal comma is installed")
+        fn, fn_ant = "locale.obj", "locale.qdant"
+        try:
+            self.assertEqual(locale.localeconv()["decimal_point"], ",")
+            mesh = np.array([[0.5, 0.0, 0.0, 1.25, 0.0, 0.0, 0.0, 2.5, 0.0]])
+            quadriga_lib.RTtools.obj_file_write(fn, mesh)
+            with open(fn) as f:
+                self.assertIn("v 0.5 0 0\n", f.read())
+            npt.assert_array_equal(quadriga_lib.RTtools.obj_file_read(fn)[0], mesh)
+
+            ant = quadriga_lib.arrayant.generate_antenna("omni", 10)
+            ant["element_pos"] = np.array([0.25, -0.5, 1.5])
+            ant["center_freq"] = 3.5e9 + 0.25
+            quadriga_lib.arrayant.qdant_write(fn_ant, ant)
+            data, _ = quadriga_lib.arrayant.qdant_read(fn_ant)
+            npt.assert_array_equal(data["element_pos"].flatten(), [0.25, -0.5, 1.5])
+            self.assertEqual(data["center_freq"], 3.5e9 + 0.25)
+        finally:
+            locale.setlocale(locale.LC_NUMERIC, old)
+            cleanup(fn, fn_ant)
+
 
 if __name__ == "__main__":
     unittest.main()

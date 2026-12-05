@@ -247,6 +247,8 @@ Also in: [C++](../cpp/site-specific-simulation-tools.md#obj_file_read) · [Pytho
 - Parses a triangulated `.obj`; quads and n-gons are rejected. Face references may be `v`, `v/vt`, `v//vn` or
   `v/vt/vn`; a negative (relative) index counts back from the last vertex defined before the face line (`-1` = that
   vertex). Index 0, or an index beyond the vertices defined before the face, raises an error, for any requested outputs
+- A vertex line `v x y z` needs three numbers (further values, such as `w`, are ignored); otherwise an error with the
+  line number
 - Lines may end in LF or CRLF (`.obj`, `.mtl` and material CSV)
 - Two independent material systems are returned:
   - Visual side, from the companion `.mtl`: `mtl_ind`, `mtl_names` (raw `usemtl` names), and `bsdf`.

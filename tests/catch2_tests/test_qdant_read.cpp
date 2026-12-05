@@ -341,10 +341,18 @@ TEST_CASE("Arrayant reading from QDANT file - Malformed counts throw runtime_err
         CHECK(qdant_read_exception(fn, ant("<NoElements>5000</NoElements><ElementPosition>" + pos + "</ElementPosition>" + grid)) == "runtime_error");
     }
 
-    // Malformed number lists (Armadillo reports them as std::logic_error)
+    // Malformed number lists: rows of different lengths, tokens that are not numbers; a center frequency that is
+    // empty or not a number
     CHECK(qdant_read_exception(fn, ant("<ElevationGrid>0 1;2</ElevationGrid><AzimuthGrid>0</AzimuthGrid>")) == "runtime_error");
     CHECK(qdant_read_exception(fn, ant(grid + "<EthetaMag>1 2;3</EthetaMag>")) == "runtime_error");
     CHECK(qdant_read_exception(fn, ant("<ElementPosition>0,0;0</ElementPosition>" + grid)) == "runtime_error");
+    for (std::string t : {"0,0,abc", "0,0,1.5abc", "0,0,0x10", "0 0 1e400"})
+        CHECK(qdant_read_exception(fn, ant("<ElementPosition>" + t + "</ElementPosition>" + grid)) == "runtime_error");
+    for (std::string t : {"", " ", "abc", "3.5e9 Hz"})
+        CHECK(qdant_read_exception(fn, ant("<CenterFrequency>" + t + "</CenterFrequency>" + grid)) == "runtime_error");
+    CHECK(qdant_read_exception(fn, ant("<NoElements>2</NoElements><ElementPosition>0 1 2;3 4 5</ElementPosition>" + grid)) == "runtime_error");
+    CHECK(qdant_read_exception(fn, ant("<CenterFrequency>\n 3.5e9 \n</CenterFrequency><ElementPosition>0.5;1;-2; \n</ElementPosition>" + grid)) == "none");
+    CHECK(qdant_read_exception(fn, ant("<CenterFrequency>NaN</CenterFrequency>" + grid)) == "none");
 
     // Malformed layout and IDs
     CHECK(qdant_read_exception(fn, "<qdant><layout>1,2 3</layout><arrayant id=\"1\">" + grid + "</arrayant></qdant>\n") == "runtime_error");

@@ -5,7 +5,7 @@
 // obj_file_read on hand-written OBJ, MTL and CSV files (fixture: the 2x2x2 cube, 12 faces): geometry outputs with
 // 0-based face and object indices, materials resolved against the built-in or a custom CSV table (csv_ind 1-based,
 // 0 = no material; absent columns default to a = 1, fRef = 1, others 0), Blender name suffixes, strict mode, line
-// endings, relative and invalid face indices, and aliasing outputs.
+// endings, relative and invalid face indices, malformed vertex lines, and aliasing outputs.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -547,6 +547,22 @@ TEST_CASE("Test OBJ File Read - Indented .mtl statements")
     std::remove("indent.mtl");
 }
 
+TEST_CASE("Test OBJ File Read - A colour with one value is grey")
+{
+    // MTL format: "Kd r" without g and b means g = b = r (same for Ke)
+    write_text_file("grey.obj", "mtllib grey.mtl\no a\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl grey\nf 1 2 3\n");
+    write_text_file("grey.mtl", "newmtl grey\nKd 0.5\nKe 0.25\n");
+
+    arma::mat bsdf;
+    quadriga_lib::obj_file_read<double>("grey.obj", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &bsdf);
+    REQUIRE(bsdf.n_rows == 1);
+    CHECK(arma::approx_equal(bsdf.row(0).cols(0, 2), arma::rowvec({0.5, 0.5, 0.5}), "absdiff", 0.0));
+    CHECK(arma::approx_equal(bsdf.row(0).cols(8, 10), arma::rowvec({0.25, 0.25, 0.25}), "absdiff", 0.0));
+
+    std::remove("grey.obj");
+    std::remove("grey.mtl");
+}
+
 TEST_CASE("Test OBJ File Read - CSV cells must be one finite number")
 {
     std::vector<std::string> cn;
@@ -670,4 +686,47 @@ TEST_CASE("obj_file_read - outputs that alias each other")
 
     arma::uvec view(face_ind.memptr(), 1, false, true);
     CHECK_THROWS_AS(quadriga_lib::obj_file_read<double>(fn, nullptr, nullptr, &face_ind, &view), std::invalid_argument);
+}
+
+TEST_CASE("Test OBJ File Read - Malformed vertex lines")
+{
+    const std::string fn = "test_obj_bad_vertex.obj";
+    auto error_of = [&](const std::string &body, bool any_output)
+    {
+        {
+            std::ofstream f(fn);
+            f << body;
+        }
+        arma::mat mesh;
+        try
+        {
+            quadriga_lib::obj_file_read<double>(fn, any_output ? &mesh : nullptr);
+        }
+        catch (const std::runtime_error &e)
+        {
+            return std::string(e.what());
+        }
+        return std::string();
+    };
+
+    // A vertex needs three numbers; the error names the line, also when no output is requested
+    for (bool any_output : {true, false})
+    {
+        CHECK(error_of("v 1 2\nv 0 1 0\nv 0 0 1\nf 1 2 3\n", any_output).find("line 1:") != std::string::npos);
+        CHECK(error_of("v 1 0 0\nv 0 1 0\nv 0 0 1\nv  abc 1 1\nf 1 2 4\n", any_output).find("line 4:") != std::string::npos);
+        CHECK(error_of("v 1 0 0\nv 0 1 0\nv 0 0 1e\nf 1 2 3\n", any_output).find("line 3:") != std::string::npos);
+        CHECK(error_of("v 1 0 0\nv \nv 0 1 0\nv 0 0 1\nf 1 3 4\n", any_output).find("line 2:") != std::string::npos);
+        CHECK(error_of("v 1 0 0\nv 0 NaN 0\nv 0 0 1\nf 1 2 3\n", any_output).empty()); // NaN is a number in the file
+        CHECK(error_of("v 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 2 3\nf \n", any_output).find("line 5:") != std::string::npos);
+    }
+
+    // Tabs separate like blanks, statements may be indented; values after the third (w, colours) are ignored
+    {
+        std::ofstream f(fn);
+        f << "v\t1 0 0\n v 0\t2.5 0 1\n\tv 0 0 1 0.5 0.5 0.5\n  f\t1 2 3\n";
+    }
+    arma::mat mesh;
+    REQUIRE(quadriga_lib::obj_file_read<double>(fn, &mesh) == 1);
+    CHECK(arma::approx_equal(mesh, arma::mat({{1.0, 0.0, 0.0, 0.0, 2.5, 0.0, 0.0, 0.0, 1.0}}), "absdiff", 0.0));
+    std::remove(fn.c_str());
 }

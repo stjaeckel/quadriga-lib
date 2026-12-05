@@ -5,6 +5,7 @@
 #include "quadriga_arrayant.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_arrayant.hpp"
+#include "qd_csv.hpp"
 
 #include <algorithm>
 #include <clocale>
@@ -14,6 +15,7 @@
 #include <cstring>
 #include <filesystem>
 #include <limits>
+#include <locale>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -63,23 +65,49 @@ static bool qd_qdant_parse_uint(const char *str, unsigned long long max_value, u
     return true;
 }
 
-// Parse a list of numbers; Armadillo reports malformed lists (e.g. rows of different lengths) as std::logic_error
+// Parse a list of numbers in Armadillo's text form: numbers separated by blanks or commas, rows by ';' (a ';' at the
+// end closes the last row); all rows have the same length and the list is one row or one column. Numbers as
+// qd_csv::parse_number (with NaN), independent of the C locale. Returns false for a malformed list.
 template <typename dtype>
 static bool qd_qdant_parse_list(const pugi::xml_node &node, arma::Col<dtype> *values)
 {
-    try
-    {
-        *values = arma::Col<dtype>(std::string(node.text().as_string()));
-    }
-    catch (const std::bad_alloc &)
-    {
-        throw;
-    }
-    catch (const std::exception &)
+    const std::string_view s = node.text().as_string();
+    auto is_sep = [](char c) { return c == ',' || c == ' ' || (c >= '\t' && c <= '\r'); };
+    auto fail = [&]()
     {
         values->reset();
         return false;
+    };
+    std::vector<dtype> out;
+    size_t n_rows = 0, n_cols = 0, pos = 0;
+    while (pos < s.size())
+    {
+        const size_t end = std::min(s.find(';', pos), s.size());
+        size_t n = 0;
+        for (size_t i = pos; i < end;)
+        {
+            if (is_sep(s[i]))
+            {
+                ++i;
+                continue;
+            }
+            size_t j = i;
+            while (j < end && !is_sep(s[j]))
+                ++j;
+            double v = 0.0;
+            if (qd_csv::parse_number(s.substr(i, j - i), v, true) != qd_csv::number_status::ok)
+                return fail();
+            out.push_back((dtype)v), ++n, i = j;
+        }
+        if (end == s.size() && n == 0 && n_rows != 0) // blank text after the last ';'
+            break;
+        if (n_rows != 0 && n != n_cols)
+            return fail();
+        n_cols = n, ++n_rows, pos = end + 1;
     }
+    if (n_rows > 1 && n_cols > 1)
+        return fail();
+    *values = arma::Col<dtype>(out);
     return true;
 }
 
@@ -258,7 +286,16 @@ static std::string qd_qdant_read_entry(const pugi::xml_node &node_qdant, const s
     // Read center frequency
     node_name = pfx + "center_freq";
     node = node_arrayant.child(node_name.c_str());
-    *center_freq = node.empty() ? dtype(qd_speed_of_light) : dtype(node.text().as_double());
+    double center_freq_file = qd_speed_of_light;
+    if (!node.empty())
+    {
+        const std::string_view text = node.text().as_string(), blank = " \t\n\v\f\r";
+        const size_t first = text.find_first_not_of(blank), last = text.find_last_not_of(blank);
+        if (first == std::string_view::npos ||
+            qd_csv::parse_number(text.substr(first, last - first + 1), center_freq_file, true) != qd_csv::number_status::ok)
+            return "'center_freq' must be a number.";
+    }
+    *center_freq = dtype(center_freq_file);
 
     // Read the number of elements
     node_name = pfx + "n_elements";
@@ -826,13 +863,14 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const int id,
 
     // Write data
     node_arrayant.append_child((pfx + "name").c_str()).text().set(name->c_str());
-    node_arrayant.append_child((pfx + "center_freq").c_str()).text().set(*center_freq);
+    node_arrayant.append_child((pfx + "center_freq").c_str()).text().set(qd_csv::format_round_trip(*center_freq).c_str());
 
     arma::uword NoElements = e_theta->n_slices;
     if (NoElements > 1)
         node_arrayant.append_child((pfx + "n_elements").c_str()).text().set(NoElements);
 
     std::ostringstream strm;
+    strm.imbue(std::locale::classic()); // '.' as decimal point and no digit grouping under any global C++ locale
     std::string str;
 
     // Number formats (single-precision equivalent, see qdant_write): element positions and port weights as the shortest

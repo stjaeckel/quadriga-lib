@@ -3,6 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "quadriga_lib.hpp"
+#include "qd_csv.hpp"
 
 #include <unordered_set>
 #include <unordered_map>
@@ -418,38 +419,40 @@ void quadriga_lib::mitsuba_xml_file_write(const std::string &fn,
             auto node_bsdf = node_mtl.append_child("bsdf");
             node_bsdf.append_attribute("type").set_value("principled");
 
-            std::string rgb = std::to_string(bsdf(i_mtl, 0)) + "," + std::to_string(bsdf(i_mtl, 1)) + "," + std::to_string(bsdf(i_mtl, 2));
+            // Numbers as text that reads back as the same value, independent of the C locale
+            auto num = [&](arma::uword col) { return qd_csv::format_round_trip(bsdf(i_mtl, col)); };
+            std::string rgb = num(0) + "," + num(1) + "," + num(2);
             auto node_rgb = node_bsdf.append_child("rgb");
             node_rgb.append_attribute("name").set_value("base_color");
             node_rgb.append_attribute("value").set_value(rgb.c_str());
 
             auto node_float = node_bsdf.append_child("float");
             node_float.append_attribute("name").set_value("metallic");
-            node_float.append_attribute("value").set_value(bsdf(i_mtl, 5));
+            node_float.append_attribute("value").set_value(num(5).c_str());
 
             node_float = node_bsdf.append_child("float");
             node_float.append_attribute("name").set_value("roughness");
-            node_float.append_attribute("value").set_value(bsdf(i_mtl, 4));
+            node_float.append_attribute("value").set_value(num(4).c_str());
 
             node_float = node_bsdf.append_child("float");
             node_float.append_attribute("name").set_value("anisotropic");
-            node_float.append_attribute("value").set_value(bsdf(i_mtl, 14));
+            node_float.append_attribute("value").set_value(num(14).c_str());
 
             node_float = node_bsdf.append_child("float");
             node_float.append_attribute("name").set_value("sheen");
-            node_float.append_attribute("value").set_value(bsdf(i_mtl, 11));
+            node_float.append_attribute("value").set_value(num(11).c_str());
 
             node_float = node_bsdf.append_child("float");
             node_float.append_attribute("name").set_value("clearcoat");
-            node_float.append_attribute("value").set_value(bsdf(i_mtl, 12));
+            node_float.append_attribute("value").set_value(num(12).c_str());
 
             node_float = node_bsdf.append_child("float");
             node_float.append_attribute("name").set_value("clearcoat_gloss");
-            node_float.append_attribute("value").set_value((dtype)1.0 - bsdf(i_mtl, 13));
+            node_float.append_attribute("value").set_value(qd_csv::format_round_trip((dtype)1.0 - bsdf(i_mtl, 13)).c_str());
 
             node_float = node_bsdf.append_child("float");
             node_float.append_attribute("name").set_value("eta");
-            node_float.append_attribute("value").set_value(bsdf(i_mtl, 6));
+            node_float.append_attribute("value").set_value(num(6).c_str());
         }
     else
         for (arma::uword i_mtl = 0; i_mtl < n_mtl; ++i_mtl)

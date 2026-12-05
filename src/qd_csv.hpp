@@ -6,8 +6,10 @@
 //
 // Purpose
 // - Shared by the files that parse CSV (the material table in obj_file.cpp, the scenario parameter file reader for
-//   its number syntax, the layout CSV files). A self-contained format layer with its own tests (test_qd_csv.cpp) that
-//   several sections use, so it has a header of its own, as qd_hdf5.hpp, instead of a place in a qd_helpers_* header.
+//   its number syntax, the layout CSV files; the number functions also by the QDANT, OBJ and Mitsuba files, so
+//   that no file format depends on the C locale). A self-contained format layer with its own tests (test_qd_csv.cpp)
+//   that several sections use, so it has a header of its own, as qd_hdf5.hpp, instead of a place in a qd_helpers_*
+//   header.
 //
 // Syntax
 // - The first line that is neither blank nor a comment is the header. Lines whose first non-blank character is '#'
@@ -51,6 +53,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace qd_csv
@@ -190,6 +193,26 @@ inline number_status parse_number(std::string_view s, double &v, bool allow_nan 
     return number_status::ok;
 }
 
+namespace detail
+{
+// A finite value as "%.*g" with 'digits' significant digits and '.' as decimal point in any C locale
+inline std::string print_g(double v, int digits)
+{
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%.*g", digits, v);
+    std::string s = buf;
+    // Same as in parse_number: safe from several threads as long as the locale is not changed meanwhile
+    const char *point = std::localeconv()->decimal_point;
+    if (point[0] != '.' || point[1] != '\0') // snprintf uses the decimal point of the C locale
+    {
+        const size_t pos = s.find(point);
+        if (pos != std::string::npos)
+            s.replace(pos, std::strlen(point), ".");
+    }
+    return s;
+}
+} // namespace detail
+
 // Number text that 'parse_number' reads back to the same double: the fewest of 'min_digits' to 'max_digits'
 // significant digits (1 to 17); NaN is written as NaN, infinity as Inf and -Inf
 // - 15 digits for values that are decimal in nature (integer and half degrees read back bit-identical); 16 or 17 where
@@ -202,26 +225,34 @@ inline std::string format_number(double v, int min_digits = 15, int max_digits =
         return v < 0.0 ? "-Inf" : "Inf";
     min_digits = std::min(std::max(min_digits, 1), 17);
     max_digits = std::min(std::max(max_digits, min_digits), 17);
-
-    // Same as in parse_number: safe from several threads as long as the locale is not changed meanwhile
-    const char *point = std::localeconv()->decimal_point;
-    const bool plain = point[0] == '.' && point[1] == '\0';
-    char buf[64];
     std::string s;
     for (int digits = min_digits;; ++digits)
     {
-        std::snprintf(buf, sizeof(buf), "%.*g", digits, v);
-        s = buf;
-        if (!plain) // snprintf uses the decimal point of the C locale
-        {
-            const size_t pos = s.find(point);
-            if (pos != std::string::npos)
-                s.replace(pos, std::strlen(point), ".");
-        }
+        s = detail::print_g(v, digits);
         if (digits >= max_digits)
             break;
         double w = 0.0;
         if (parse_number(s, w) == number_status::ok && std::memcmp(&v, &w, sizeof(double)) == 0)
+            break;
+    }
+    return s;
+}
+
+// Number text that reads back to the same value of 'dtype' with 'parse_number' and a cast to 'dtype': a double as
+// 'format_number' (15 to 17 digits), a float with the fewest of 6 to 9 digits ("0.1" for 0.1f); -0 is written as 0
+template <typename dtype>
+inline std::string format_round_trip(dtype v)
+{
+    if (v == dtype(0))
+        return "0";
+    if (!std::is_same<dtype, float>::value || !std::isfinite(v))
+        return format_number((double)v);
+    std::string s;
+    for (int digits = 6; digits <= 9; ++digits) // 9 digits always read back as the same float
+    {
+        s = detail::print_g((double)v, digits);
+        double w = 0.0;
+        if (parse_number(s, w) == number_status::ok && (dtype)w == v)
             break;
     }
     return s;

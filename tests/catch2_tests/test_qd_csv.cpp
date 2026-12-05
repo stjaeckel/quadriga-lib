@@ -693,6 +693,38 @@ TEST_CASE("qd_csv - writer: number format")
     }
 }
 
+TEST_CASE("qd_csv - format_round_trip reads back as the same float or double")
+{
+    CHECK(qd_csv::format_round_trip(0.1f) == "0.1");
+    CHECK(qd_csv::format_round_trip(-2.5e-7f) == "-2.5e-07");
+    CHECK(qd_csv::format_round_trip(16777216.0f) == "16777216");
+    CHECK(qd_csv::format_round_trip(-0.0f) == "0");
+    CHECK(qd_csv::format_round_trip(-0.0) == "0");
+    CHECK(qd_csv::format_round_trip(0.1) == "0.1");
+    CHECK(qd_csv::format_round_trip(100.0f) == "100");
+    CHECK(qd_csv::format_round_trip(3.5e9) == "3500000000");
+    CHECK(qd_csv::format_round_trip(1.0 / 3.0) == "0.3333333333333333");
+    CHECK(qd_csv::format_round_trip(std::nanf("")) == "NaN");
+    CHECK(qd_csv::format_round_trip(-INFINITY) == "-Inf");
+
+    // Every finite float of random bits reads back (parse_number, then a cast to float) as the same float
+    std::mt19937 gen(4711);
+    int n_checked = 0;
+    for (int k = 0; k < 20000; ++k)
+    {
+        const uint32_t bits = (uint32_t)gen();
+        float v;
+        std::memcpy(&v, &bits, sizeof(float));
+        if (!std::isfinite(v) || v == 0.0f)
+            continue;
+        double w = 0.0;
+        REQUIRE(qd_csv::parse_number(qd_csv::format_round_trip(v), w) == number_status::ok);
+        REQUIRE((float)w == v);
+        ++n_checked;
+    }
+    CHECK(n_checked > 19000);
+}
+
 TEST_CASE("qd_csv - numbers do not depend on the global locale")
 {
     // Oracle: the same texts in the classic locale. The locale must have a decimal comma, so that a locale-dependent
@@ -710,7 +742,7 @@ TEST_CASE("qd_csv - numbers do not depend on the global locale")
 
     std::string used, decimal_point;
     double v1 = 0.0, v2 = 0.0, v3 = 0.0;
-    std::string t1, t2, t3, file_text;
+    std::string t1, t2, t3, t4, file_text;
     qd_csv::table T;
     {
         locale_guard guard;
@@ -740,6 +772,7 @@ TEST_CASE("qd_csv - numbers do not depend on the global locale")
             t1 = qd_csv::format_number(0.1);
             t2 = qd_csv::format_number(-2.5e-7);
             t3 = qd_csv::format_number(1.0 / 3.0);
+            t4 = qd_csv::format_round_trip(0.1f);
             T.header = {"v"};
             T.add_row({qd_csv::format_list({0.25, 1000.5})});
             file_text = written(T);
@@ -758,6 +791,7 @@ TEST_CASE("qd_csv - numbers do not depend on the global locale")
     CHECK(t1 == "0.1");
     CHECK(t2 == "-2.5e-07");
     CHECK(t3 == "0.3333333333333333");
+    CHECK(t4 == "0.1");
     CHECK(file_text == "v\n\"0.25,1000.5\"\n");
 }
 

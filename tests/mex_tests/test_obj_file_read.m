@@ -245,6 +245,15 @@ assert_throws( @() out12(fn), 'Wrong number of output arguments.' );
 % Wrong file name
 assert_throws( @() quadriga_lib.obj_file_read('bla.obj'), 'File ''bla.obj'' does not exist.' );
 
+% A vertex line with two numbers
+f = fopen( fn,'w' );
+fprintf(f,'%s\n','v 1 0 0');
+fprintf(f,'%s\n','v 0 1');
+fprintf(f,'%s\n','v 0 0 1');
+fprintf(f,'%s\n','f 1 2 3');
+fclose(f);
+assert_throws( @() quadriga_lib.obj_file_read(fn), 'line 2' );
+
 delete(fn);
 
 end
