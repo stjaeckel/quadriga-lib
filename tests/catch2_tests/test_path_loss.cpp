@@ -160,7 +160,7 @@ namespace
             pl = nlos ? std::max(los, 35.3 * lg(d3) + 22.4 + 21.3 * lg(f) - 0.3 * (hUT - 1.5)) : los;
             sf = nlos ? 7.82 : 4.0;
         }
-        else if (scen == "Indoor")
+        else if (scen == "InH")
         {
             const double los = 32.4 + 17.3 * lg(d3) + 20.0 * lg(f);
             pl = nlos ? std::max(los, 38.3 * lg(d3) + 17.30 + 24.9 * lg(f)) : los;
@@ -354,7 +354,7 @@ TEST_CASE("path_loss - the v19 files reproduce TR 38.901 Table 7.4.1-1")
     // breakpoint form with tol_r, which separates the breakpoint form from the rounding of the constants.
 
     const std::vector<std::string> names = {
-        "InF_LOS", "InF_NLOS_DH", "InF_NLOS_DL", "InF_NLOS_SH", "InF_NLOS_SL", "Indoor_LOS", "Indoor_NLOS",
+        "InF_LOS", "InF_NLOS_DH", "InF_NLOS_DL", "InF_NLOS_SH", "InF_NLOS_SL", "InH_LOS", "InH_NLOS",
         "RMa_LOS", "RMa_LOS_O2I", "RMa_NLOS", "RMa_NLOS_O2I", "SMa_LOS", "SMa_LOS_O2I", "SMa_NLOS", "SMa_NLOS_O2I",
         "UMa_LOS", "UMa_LOS_O2I", "UMa_NLOS", "UMa_NLOS_O2I", "UMi_LOS", "UMi_LOS_O2I", "UMi_NLOS", "UMi_NLOS_O2I"};
 
@@ -381,7 +381,7 @@ TEST_CASE("path_loss - the v19 files reproduce TR 38.901 Table 7.4.1-1")
             hbs = {35.0, 25.0}, hut = {1.5, 5.0}, fgh = {0.9, 3.5, 6.0}, d_max = nlos ? 5000.0 : 10000.0;
         else if (scen == "SMa")
             hbs = {25.0, 35.0}, hut = {1.5, 4.5, 13.5}, fgh = {3.5, 20.0}, d_max = 10000.0;
-        else if (scen == "Indoor")
+        else if (scen == "InH")
             hbs = {3.0}, hut = {1.0}, fgh = {3.5, 28.0, 60.0};
         else
             hbs = {1.5, 8.0}, hut = {1.5}, fgh = {3.5, 28.0};
@@ -405,7 +405,7 @@ TEST_CASE("path_loss - the v19 files reproduce TR 38.901 Table 7.4.1-1")
                         const double dbp = 2.0 * pi * hB * hU * f * 1e9 / c_tr;
                         d2s = {50.0, 0.5 * dbp, 2.0 * dbp, scen == "RMa" ? 4000.0 : 3000.0};
                     }
-                    else if (scen == "Indoor")
+                    else if (scen == "InH")
                         d2s = {1.0, 5.0, 20.0, 100.0};
                     else
                         d2s = {1.0, 5.0, 10.0, 30.0, 100.0, 500.0};

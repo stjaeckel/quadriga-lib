@@ -31,7 +31,7 @@ void fuzz_seeds(const fz::seeds &s)
 }
 
 static const char *confs[] = {"UMi_LOS", "UMi_NLOS", "UMa_LOS", "UMa_NLOS_O2I", "RMa_LOS", "RMa_NLOS", "SMa_LOS",
-                              "SMa_NLOS_O2I", "InF_LOS", "InF_NLOS_DH", "Indoor_LOS", "Indoor_NLOS", "UMi_LOS_O2I"};
+                              "SMa_NLOS_O2I", "InF_LOS", "InF_NLOS_DH", "InH_LOS", "InH_NLOS", "UMi_LOS_O2I"};
 static const int n_confs = sizeof(confs) / sizeof(confs[0]);
 
 struct conf_t
@@ -245,7 +245,7 @@ void fuzz_one(const uint8_t *data, size_t size)
     arma::mat eod_off;
     const bool chol = in.ConsumeIntegralInRange<int>(0, 5) != 0, clip = in.ConsumeIntegralInRange<int>(0, 5) != 0;
     const int lmask = in.ConsumeIntegralInRange<int>(0, 31);
-    fz::clean([&] { quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd_l, lsp, in.ConsumeBool() ? sf : arma::mat(),
+    fz::clean([&] { lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd_l, in.ConsumeBool() ? sf : arma::mat(),
                                                (g_ok || (lmask & 1)) ? &toa : nullptr, (lmask & 2) ? &gr_eps : nullptr,
                                                (lmask & 4) ? &eod_off : nullptr, &lsp_mu, &lsp_sigma, chol, clip); });
     mangle(in, lsp);
@@ -320,7 +320,7 @@ void fuzz_one(const uint8_t *data, size_t size)
         if (in.ConsumeBool() && lsp.n_cols > 0)
             lsp_anchor = lsp.cols(0, 0);
         else
-            fz::clean([&] { arma::cube a; quadriga_lib::lsp_generate(sp, arma::vec{2e9}, tx, rx, rnd_l, a); lsp_anchor = a; });
+            fz::clean([&] { lsp_anchor = quadriga_lib::lsp_generate(sp, arma::vec{2e9}, tx, rx, rnd_l); });
     }
     std::vector<bool> o2i;
     if (in.ConsumeIntegralInRange<int>(0, 3) == 0)

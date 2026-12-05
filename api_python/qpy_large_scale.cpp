@@ -15,32 +15,19 @@ SECTION!*/
 # lsp_generate
 Large-scale parameters of a set of links from normalized random values
 
-- Generates the 8 LSPs of TR 38.901 clause 7.5 step 4 per link and frequency from the random values of [[gbsm.draw]]
-  (`"lsf"`), and the absolute TOA offset, the ground permittivity and the EoD offset
-- Mean `mu` and standard deviation `sigma` in the log domain (lg for DS and the angular spreads, dB for KF, SF and XPR),
-  with the key prefix `P` (`DS`, `KF`, `SF`, `AS_D`, `AS_A`, `ES_D`, `ES_A`, `XPR`), `d = max(d2D, 1e-4)`, `h = max(hBS,
-  1e-4)`, `a = atan(h/d)` and `f' = max(center_freq/1e9, LSP_fc_min)` in GHz:
-  - `mu = P_mu + P_gamma·lg(P_omega + f') + P_epsilon·lg(d) + P_zeta·lg(h) + P_alpha·lg(a)`
-  - `sigma = max(0, max(0, P_sigma + P_delta·lg(P_omega + f')) + P_kappa·lg(d) + P_tau·lg(h) + P_beta·lg(a))`
-  - SF has the mean 0. DS adds `lg(DS_VS_a·DS_VS + DS_VS_b)` if `DS_VS > 0` (V/S of the InF hall, TR 38.901 Table 7.5-6
-    Part-3). ESD adds `ES_D_mu_A·d/1000 + ES_D_mu_B·hUT + ES_D_mu_C·abs(hUT - h) + ES_D_mu_D·max(hUT - h, 0)` and is
-    limited below by `ES_D_mu_min` (TR 38.901 Tables 7.5-7 to 7.5-12)
-  - The multiplying coefficients must be finite; a frequency term with `P_gamma` or `P_delta` not 0 requires `P_omega +
-    f' > 0`
-- `lsp = 10^(mu + sigma·x)` for DS and the angular spreads, `10^(0.1·(mu + sigma·x))` for KF, SF and XPR; `x` are the
-  columns 0 to 7 of `rnd`, cross-correlated by a root of the LSP cross-correlation matrix of `scenpar`, the same for all
-  frequencies (TR 38.901 clause 7.6.5). `rnd = numpy.zeros((n_link, 11))` gives the median LSPs
-- Absolute TOA offset (TR 38.901 clause 7.6.9), active if `absTOA_mu > -30`: `10^(absTOA_mu + absTOA_sigma·x)` with
-  column 8 of `rnd`, bounded by `2·absTOA_Lmax/c` if `absTOA_Lmax > 0`
-- The InF and InH NLOS files set `absTOA_Lmax`, and the InF files `DS_VS`, for the hall or office of their calibration
-  scenario; for another hall set these keys in `scenpar`
-- Ground permittivity: QuaDRiGa's fits for dry, medium and wet ground, interpolated linearly over column 9 of `rnd` (0
-  dry, 0.5 medium, 1 wet) with `center_freq` not limited by `LSP_fc_min`; they are not the materials of TR 38.901 Table
-  7.6.8-1
-- EoD offset, the negative of the ZOD offset of TR 38.901 Tables 7.5-7 to 7.5-12: `EoD_offset_e + EoD_offset_e_gamma·lg
-  f'`, plus `10^((EoD_offset_a + EoD_offset_a_gamma·lg f')·lg(max(EoD_offset_b, d)) + EoD_offset_c +
-  EoD_offset_c_gamma·lg f' + EoD_offset_c_hUT·hUT)` if `EoD_offset_b > 0`, plus `(atan((EoD_offset_hcl - h)/d) -
-  atan((hUT - h)/d))·180/pi` if `hUT < EoD_offset_hcl`
+- Turns the random values of [[gbsm.draw]] (`"lsf"`) into the large-scale parameters (LSPs) of each link and frequency
+  (TR 38.901 clause 7.5 step 4): the delay spread DS (how long the echoes last), the K-factor KF (the power of the
+  direct path over that of the rest), the shadow fading SF (slow power changes from obstacles), the spreads of the
+  departure and arrival angles in azimuth and elevation ASD, ASA, ESD, ESA (how wide the echoes leave and arrive), and
+  the cross-polarization ratio XPR (co- over cross-polarized power)
+- Each LSP is log-normal: its logarithm has a mean $\mu$ and a standard deviation $\sigma$ that the scenario sets as
+  functions of frequency, distance and BS height (Notes), and the value of a link is
+  $$ \mathrm{DS} = 10^{\mu + \sigma x}, \qquad \mathrm{KF} = 10^{0.1 (\mu + \sigma x)} $$
+  the first form also for the angular spreads, the second also for SF and XPR, with standard normal $x$ from the columns
+  0 to 7 of `rnd`, correlated between the LSPs; `rnd = numpy.zeros((n_link, 11))` gives the median LSPs
+- Also the absolute TOA offset, the ground permittivity and the EoD offset that [[ssf_clusters]] takes
+- For the links of a layout, [[get_link_lsp]] returns these values as [[generate_rays]] uses them: it calls this
+  function with the random values and the SF standard deviation of each link
 
 ## Usage:
 ```
@@ -63,8 +50,15 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
   `lsp_mu` and `lsp_sigma` are not affected; default: True
 
 ## Outputs:
-- **`lsp`** — Large-scale parameters; slices: 0 DS in s; 1 KF, 2 SF and 7 XPR linear; 3 ASD, 4 ASA, 5 ESD, 6 ESA in
-  deg; `(n_link, n_freq, 8)`
+- **`lsp`** — Large-scale parameters (LSPs) of each link and frequency, `(n_link, n_freq, 8)`, with the slices:
+  - 0: delay spread DS in s
+  - 1: K-factor KF, linear power ratio
+  - 2: shadow fading SF, linear power ratio
+  - 3: azimuth spread of departure ASD in deg
+  - 4: azimuth spread of arrival ASA in deg
+  - 5: elevation spread of departure ESD in deg
+  - 6: elevation spread of arrival ESA in deg
+  - 7: cross-polarization ratio XPR, linear power ratio
 - **`abs_toa`** — Absolute TOA offset in s, 0 if not active; `(n_link,)`
 - **`gr_eps`** — Relative permittivity of the ground, imaginary part >= 0; the complex value of TR 38.901 eq.
   (7.6-40) is `gr_eps.conj()`; complex128; `(n_link, n_freq)`
@@ -74,11 +68,41 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
 - **`lsp_sigma`** — Standard deviation `sigma` in the log domain of `lsp_mu`, >= 0; required by [[ssf_rays]];
   `(n_link, n_freq, 8)`
 
+## Notes:
+- **Mean and standard deviation**: per LSP with the key prefix $P$ (`DS`, `KF`, `SF`, `AS_D`, `AS_A`, `ES_D`, `ES_A`,
+  `XPR`; `AS_D` is ASD, and so on), in lg for DS and the angular spreads and in dB for KF, SF and XPR:
+  $$ \mu = P_\mu + P_\gamma \lg(P_\omega + f) + P_\epsilon \lg d + P_\zeta \lg h + P_\alpha \lg \theta $$
+  $$ \sigma = \max\left(0, \max\left(0, P_\sigma + P_\delta \lg(P_\omega + f)\right) + P_\kappa \lg d + P_\tau \lg h + P_\beta \lg \theta\right) $$
+  - $P_\gamma$ is the key `<P>_gamma`, e.g. `DS_gamma`, and so on; SF has the mean 0
+  - $f$ = `center_freq` in GHz, at least `LSP_fc_min`; $d$ = 2D distance and $h$ = BS height in m, both at least
+    1e-4; $\theta = \mathrm{atan}(h/d)$ in rad
+  - The coefficients must be finite; a frequency term ($P_\gamma$ or $P_\delta$ not 0) requires $P_\omega + f > 0$
+- **Extra terms of single LSPs**:
+  - DS adds `lg(DS_VS_a·DS_VS + DS_VS_b)` if `DS_VS` > 0 (V/S of the InF hall, TR 38.901 Table 7.5-6 Part-3)
+  - ESD adds `ES_D_mu_A·d/1000 + ES_D_mu_B·hUT + ES_D_mu_C·abs(hUT - h) + ES_D_mu_D·max(hUT - h, 0)` and its $\mu$ is at
+    least `ES_D_mu_min` (TR 38.901 Tables 7.5-7 to 7.5-12)
+- **Correlation**: $x$ are the columns 0 to 7 of `rnd` multiplied by a root of the LSP cross-correlation matrix of
+  `scenpar` (see `cholesky`), the same for all frequencies (TR 38.901 clause 7.6.5)
+- **Absolute TOA offset** (TR 38.901 clause 7.6.9): active if `absTOA_mu` > -30, $10^{\mu + \sigma x}$ with `absTOA_mu`,
+  `absTOA_sigma` and column 8 of `rnd`, at most the time of `2·absTOA_Lmax` at the speed of light if `absTOA_Lmax` > 0
+- **Hall and office size**: the InF and InH NLOS files set `absTOA_Lmax`, and the InF files `DS_VS`, for the hall or
+  office of their calibration scenario; for another hall or office set these keys in `scenpar`
+- **Ground permittivity**: QuaDRiGa's fits for dry, medium and wet ground, interpolated linearly over column 9 of
+  `rnd` (0 dry, 0.5 medium, 1 wet), with `center_freq` not limited by `LSP_fc_min`; they are not the materials of
+  TR 38.901 Table 7.6.8-1
+- **EoD offset**: the negative of the ZOD offset of TR 38.901 Tables 7.5-7 to 7.5-12, in deg, with the keys
+  `EoD_offset_<k>` as $k$ (e.g. `EoD_offset_a_gamma` as $a_\gamma$) and $h_\mathrm{UT}$ the UT height:
+  $$ e + e_\gamma \lg f + \Delta_b + \Delta_\mathrm{cl} $$
+  - $\Delta_b = 10^{(a + a_\gamma \lg f) \lg \max(b, d) + c + c_\gamma \lg f + c_\mathrm{hUT} h_\mathrm{UT}}$ if $b > 0$, else 0
+  - $\Delta_\mathrm{cl} = \frac{180}{\pi} \left( \mathrm{atan}\left(\frac{h_\mathrm{cl} - h}{d}\right) - \mathrm{atan}\left(\frac{h_\mathrm{UT} - h}{d}\right) \right)$
+    if $h_\mathrm{cl} > 0$ and $h_\mathrm{UT} < h_\mathrm{cl}$, else 0
+
 ## See also:
 - [[gbsm.draw]] (the random values `rnd`)
 - [[path_loss]] (the SF standard deviation `sf_sigma_dB`)
 - [[ssf_clusters]] (the clusters from the LSPs)
 - [[ssf_rays]] (takes `lsp`, `lsp_mu` and `lsp_sigma`)
+- [[get_link_lsp]] (the LSPs of the links of a layout)
 MD!*/
 
 py::tuple lsp_generate(py::handle scenpar,
@@ -105,15 +129,15 @@ py::tuple lsp_generate(py::handle scenpar,
     arma::mat eod_offset_deg;
     arma::cx_mat gr_eps;
 
-    auto lsp_py = qd_python_init_output(n_link, n_freq, (arma::uword)8, &lsp);
     auto abs_toa_py = qd_python_init_output(n_link, &abs_toa);
     auto gr_eps_py = qd_python_init_output(n_link, n_freq, &gr_eps);
     auto eod_offset_deg_py = qd_python_init_output(n_link, n_freq, &eod_offset_deg);
     auto lsp_mu_py = qd_python_init_output(n_link, n_freq, (arma::uword)8, &lsp_mu);
     auto lsp_sigma_py = qd_python_init_output(n_link, n_freq, (arma::uword)8, &lsp_sigma);
 
-    quadriga_lib::lsp_generate(scenpar_a, center_freq_a, tx_pos_a, rx_pos_a, rnd_a, lsp, sf_sigma_a, &abs_toa, &gr_eps,
-                               &eod_offset_deg, &lsp_mu, &lsp_sigma, cholesky_b, clip_spreads_b);
+    lsp = quadriga_lib::lsp_generate(scenpar_a, center_freq_a, tx_pos_a, rx_pos_a, rnd_a, sf_sigma_a, &abs_toa, &gr_eps,
+                                     &eod_offset_deg, &lsp_mu, &lsp_sigma, cholesky_b, clip_spreads_b);
+    auto lsp_py = qd_python_copy2numpy(&lsp);
 
     return py::make_tuple(lsp_py, abs_toa_py, gr_eps_py, eod_offset_deg_py, lsp_mu_py, lsp_sigma_py);
 }

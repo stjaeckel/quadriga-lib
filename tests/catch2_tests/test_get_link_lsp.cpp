@@ -2,7 +2,7 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Tests of link_lsp, the large-scale parameters of the propagation links of a layout as drawn for their rays.
+// Tests of get_link_lsp, the large-scale parameters of the propagation links of a layout as drawn for their rays.
 // Oracles: the rays of generate_rays (method "quadriga": the LOS / NLOS power ratio is the K-factor and the power-weighted
 // rms delay of the clusters in NLOS the delay spread, both by construction; the rays add their offsets within the
 // clusters, at most the cluster delay spread c_DS); the medians of the shipped UMa NLOS conf file
@@ -54,7 +54,7 @@ quadriga_lib::layout four_sites(const std::string &method = "38.901")
 }
 } // namespace
 
-TEST_CASE("link_lsp - the K-factor and the delay spread are those of the rays")
+TEST_CASE("get_link_lsp - the K-factor and the delay spread are those of the rays")
 {
     // Method "quadriga" scales the clusters to the drawn values: LOS forced, the power of the LOS ray over that of the
     // others is KF; NLOS forced, KF is 1e-10 (KF_mu = -100 dB) and the power-weighted rms delay of the clusters is DS.
@@ -67,7 +67,7 @@ TEST_CASE("link_lsp - the K-factor and the delay spread are those of the rays")
     for (const unsigned los : {1u, 0u})
     {
         L.links.los.fill(los);
-        const arma::cube lsp = quadriga_lib::link_lsp(L);
+        const arma::cube lsp = quadriga_lib::get_link_lsp(L);
         const auto rays = quadriga_lib::generate_rays(L);
         REQUIRE(lsp.n_rows == 5);
         REQUIRE(lsp.n_cols == 1);
@@ -96,7 +96,7 @@ TEST_CASE("link_lsp - the K-factor and the delay spread are those of the rays")
     }
 }
 
-TEST_CASE("link_lsp - the medians of the conf file without spread")
+TEST_CASE("get_link_lsp - the medians of the conf file without spread")
 {
     // UMa NLOS: lg DS = -6.47 - 0.134 lg f, lg ASA = 2.04 - 0.25 lg f, lg ESA = 1.445 - 0.2856 lg f (f in GHz, at least
     // LSP_fc_min = 6 GHz); lg ASD = 1.09; lg ESD = max(-0.5, 0.915 - 2.1 d / 1000 - 0.01 h_UT) (d: 2D distance in m);
@@ -106,7 +106,7 @@ TEST_CASE("link_lsp - the medians of the conf file without spread")
         L.tx.scenpar_override[key] = arma::vec{0.0};
     quadriga_lib::init_link_states(L, "38.901");
     L.links.los.fill(0);
-    const arma::cube lsp = quadriga_lib::link_lsp(L);
+    const arma::cube lsp = quadriga_lib::get_link_lsp(L);
     REQUIRE(lsp.n_rows == 5);
     REQUIRE(lsp.n_cols == 2);
     for (arma::uword k = 0; k < 2; ++k)
@@ -125,20 +125,20 @@ TEST_CASE("link_lsp - the medians of the conf file without spread")
     }
 }
 
-TEST_CASE("link_lsp - selected links are rows of the call for all links; parallel and serial runs agree")
+TEST_CASE("get_link_lsp - selected links are rows of the call for all links; parallel and serial runs agree")
 {
     // "quadriga" removes the bias over the positions of all links of a group, also when only some are requested
     for (const std::string method : {"38.901", "quadriga"})
     {
         const quadriga_lib::layout L = four_sites(method);
         REQUIRE(L.links.n_link() == 8);
-        const arma::cube all = quadriga_lib::link_lsp(L);
+        const arma::cube all = quadriga_lib::get_link_lsp(L);
         REQUIRE(all.n_rows == 8);
         REQUIRE(all.n_cols == 2);
         REQUIRE(all.n_slices == 8);
         CHECK(all.is_finite());
         CHECK(all.min() > 0.0);
-        const arma::cube sel = quadriga_lib::link_lsp(L, {3, 1});
+        const arma::cube sel = quadriga_lib::get_link_lsp(L, {3, 1});
         REQUIRE(sel.n_rows == 2);
         REQUIRE(sel.n_cols == 2);
         REQUIRE(sel.n_slices == 8);
@@ -147,36 +147,36 @@ TEST_CASE("link_lsp - selected links are rows of the call for all links; paralle
 #ifdef _OPENMP
         const int n_thr = omp_get_max_threads();
         omp_set_num_threads(1);
-        const arma::cube ser = quadriga_lib::link_lsp(L);
+        const arma::cube ser = quadriga_lib::get_link_lsp(L);
         omp_set_num_threads(n_thr);
         CHECK(arma::approx_equal(ser, all, "reldiff", 1e-13));
 #endif
     }
 }
 
-TEST_CASE("link_lsp - input validation")
+TEST_CASE("get_link_lsp - input validation")
 {
     const quadriga_lib::layout L = four_sites();
-    REQUIRE_NOTHROW(quadriga_lib::link_lsp(L, {7, 0}));
+    REQUIRE_NOTHROW(quadriga_lib::get_link_lsp(L, {7, 0}));
     SECTION("no link states")
     {
         quadriga_lib::layout L2 = L;
         L2.links.reset();
-        CHECK(qd_layout_throws([&] { quadriga_lib::link_lsp(L2); }) == "Call 'init_link_states' first.");
+        CHECK(qd_layout_throws([&] { quadriga_lib::get_link_lsp(L2); }) == "Call 'init_link_states' first.");
     }
     SECTION("changed layout")
     {
         quadriga_lib::layout L2 = L;
         L2.rx.pos(0, 0) += 1.0;
-        CHECK(qd_layout_throws([&] { quadriga_lib::link_lsp(L2); }) ==
+        CHECK(qd_layout_throws([&] { quadriga_lib::get_link_lsp(L2); }) ==
               "The layout has changed since 'init_link_states': call 'init_link_states' again.");
     }
     SECTION("index out of range")
     {
-        CHECK(qd_layout_throws([&] { quadriga_lib::link_lsp(L, {8}); }) == "Input 'i_link' has an index outside the links.");
+        CHECK(qd_layout_throws([&] { quadriga_lib::get_link_lsp(L, {8}); }) == "Input 'i_link' has an index outside the links.");
     }
     SECTION("repeated index")
     {
-        CHECK(qd_layout_throws([&] { quadriga_lib::link_lsp(L, {1, 3, 1}); }) == "Input 'i_link' must not repeat a link.");
+        CHECK(qd_layout_throws([&] { quadriga_lib::get_link_lsp(L, {1, 3, 1}); }) == "Input 'i_link' must not repeat a link.");
     }
 }

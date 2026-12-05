@@ -195,7 +195,7 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
     arma::cube lsp, mu, sg;
     arma::vec toa;
     const bool gr = sp.at("GR_enabled") != 0.0;
-    quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, sf, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
+    lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, sf, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
     ph = quadriga_lib::gbsm_init(sp, "cluster", seed, -1, preset, {}, {}, false, true, true, &rot);
     rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, -1, preset, fl, {}, dual);
     std::vector<std::vector<quadriga_lib::gbsm_rays>> out(n);
@@ -230,7 +230,7 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
         if (mf)
         {
             arma::cube la;
-            quadriga_lib::lsp_generate(sp, arma::vec{anchor}, tx, rx, rnd, la);
+            la = quadriga_lib::lsp_generate(sp, arma::vec{anchor}, tx, rx, rnd);
             quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, method, rf, la, eod, toa, gre, o2i);
             for (arma::uword k = 0; k < F; ++k)
             {
@@ -278,12 +278,12 @@ arma::vec gain(const std::string &method, const conf_t &c, long long seed, const
     const arma::vec he = hold ? arma::vec(n, arma::fill::value(rnd0(0, 10))) : arma::vec(rnd.col(10));
     const arma::mat pl = quadriga_lib::path_loss(c.pl, c.pp, c.sp, fc, T, R, &sf, qd ? arma::vec(n, arma::fill::value(d2d)) : arma::vec(), he);
     arma::cube lsp;
-    quadriga_lib::lsp_generate(c.sp, fc, T, R, rnd, lsp, sf);
+    lsp = quadriga_lib::lsp_generate(c.sp, fc, T, R, rnd, sf);
     if (kf_ratio != nullptr) // K-factor at the positions over the K-factor at the start
     {
         arma::cube lsp0;
         quadriga_lib::path_loss(c.pl, c.pp, c.sp, fc, t0, r0, &sf0, qd ? arma::vec{d2d} : arma::vec(), arma::vec{rnd0(0, 10)});
-        quadriga_lib::lsp_generate(c.sp, fc, t0, r0, rnd0, lsp0, sf0);
+        lsp0 = quadriga_lib::lsp_generate(c.sp, fc, t0, r0, rnd0, sf0);
         kf_ratio->set_size(n);
         for (arma::uword i = 0; i < n; ++i)
             (*kf_ratio)(i) = lsp(i, k, 1) / lsp0(0, k, 1);
@@ -494,12 +494,12 @@ TEST_CASE("init_link_states - family to conf resolution, exact names and user co
     REQUIRE(own.size() == 8);
     CHECK(own[0].find(F.path(v19 + "UMa_NLOS.conf")) != std::string::npos);
 
-    // A conf that several families share belongs to the first of them: Indoor_LOS to InH_Open, with its NLOS conf
-    L.rx.scenario = {"Indoor_LOS", "", "", ""};
+    // A conf that several families share belongs to the first of them: InH_LOS to InH_Open, with its NLOS conf
+    L.rx.scenario = {"InH_LOS", "", "", ""};
     quadriga_lib::init_link_states(L);
-    CHECK(K.conf_names[K.i_conf[0]] == "Indoor_LOS");
+    CHECK(K.conf_names[K.i_conf[0]] == "InH_LOS");
     CHECK(K.los[0] == 1);
-    CHECK(std::count(K.conf_names.begin(), K.conf_names.end(), std::string("Indoor_NLOS")) == 1);
+    CHECK(std::count(K.conf_names.begin(), K.conf_names.end(), std::string("InH_NLOS")) == 1);
 }
 
 TEST_CASE("init_link_states - LOS and O2I states follow the documented draws")

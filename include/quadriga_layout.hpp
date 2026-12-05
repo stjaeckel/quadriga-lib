@@ -288,7 +288,7 @@ namespace quadriga_lib
     // Large-scale parameters of the links of a layout, as drawn for its rays
     // - The values at the drop (first row of each link's segment), with the site at its wrap image
     // - Returns [n_out, n_freq, 8]: DS [s], KF, SF [linear], ASD, ASA, ESD, ESA [deg], XPR [linear]
-    arma::cube link_lsp(
+    arma::cube get_link_lsp(
         const layout &layout,                                // Layout with links from init_link_states
         const uint_list &i_link = {});                       // Links, 0-based, distinct, [n_out]; empty = all
 

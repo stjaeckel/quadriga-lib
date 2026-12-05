@@ -11,17 +11,19 @@ Network layouts and mobility
 SECTION!*/
 
 /*!MD
-# LINK_LSP
+# GET_LINK_LSP
 Large-scale parameters of the propagation links of a layout, as drawn for their rays
 
-- The delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that [[generate_rays]]
-  draws for each link from its conf file before it draws the clusters and rays, without drawing the rays
+- The delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that [[generate_rays]] draws
+  for each link from its conf file before it draws the clusters and rays, without drawing the rays: the output of
+  [[lsp_generate]] for the random values ([[gbsm_draw]], `'lsf'`) and the SF standard deviation ([[path_loss]]) of each
+  link
 - The values at the drop: the first row of the segment of the terminal and the site at its wrap image, as in
   [[generate_rays]]; the values of a link do not depend on the other requested links
 
 ## Usage:
 ```
-lsp = quadriga_lib.link_lsp( layout, i_link );
+lsp = quadriga_lib.get_link_lsp( layout, i_link );
 ```
 
 ## Inputs:
@@ -39,7 +41,7 @@ lsp = quadriga_lib.link_lsp( layout, i_link );
 bs = quadriga_lib.generate_antenna( '3gpp', 10, 3.5e9 );
 ut = quadriga_lib.generate_antenna( 'xpol' );
 [ chan, gain_dB, layout, chan_ind ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 10, 1 );
-lsp = quadriga_lib.link_lsp( layout );
+lsp = quadriga_lib.get_link_lsp( layout );
 for c = 1 : numel( chan ); lsp_c(c, :) = lsp( chan_ind(4, c), chan_ind(3, c), : ); end  % 8 per channel
 los = layout.links.los( chan_ind(4, :) );                               % 1 = LOS, per channel
 ```
@@ -71,7 +73,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::uvec i_link = (nrhs < 2) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[1], "i_link"); // 1-based -> 0-based
 
     arma::cube lsp;
-    CALL_QD(lsp = quadriga_lib::link_lsp(layout, i_link));
+    CALL_QD(lsp = quadriga_lib::get_link_lsp(layout, i_link));
 
     plhs[0] = qd_mex_copy2matlab(&lsp);
 }

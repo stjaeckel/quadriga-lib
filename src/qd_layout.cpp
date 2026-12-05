@@ -56,7 +56,7 @@ store them in files, move the nodes along tracks and compute the channels of all
 For more control, step 4 runs in three stages: [[init_link_states]] draws the link states, [[generate_rays]] the rays of
 the geometry-based stochastic model (GBSM), and [[get_channels_from_rays]] applies the antennas, the motion and the link
 gain. Between the stages, link states and rays can be inspected or edited, [[attach_terminals]] selects the serving cell
-of each terminal, [[export_rays_qrt]] stores the rays in a QRT file, and [[link_lsp]] gives the large-scale parameters
+of each terminal, [[export_rays_qrt]] stores the rays in a QRT file, and [[get_link_lsp]] gives the large-scale parameters
 of the links.
 
 **Antennas.** Each node has one antenna. [[set_antenna]] sets it from the arguments of [[generate_antenna]], from an
@@ -153,7 +153,7 @@ Class for a network layout: Tx and Rx nodes, antennas, frequencies and link stat
 ## See also:
 - [[layout_nodes]] (the Tx nodes and the Rx nodes)
 - [[layout_links]] (link states)
-- [[link_lsp]] (large-scale parameters of the links)
+- [[get_link_lsp]] (large-scale parameters of the links)
 - [[layout_csv_read]], [[layout_csv_write]] (load and store a layout)
 - [[set_antenna]] (sets the antennas of nodes)
 MD!*/

@@ -126,7 +126,7 @@ double link_gain(const quadriga_lib::layout &L, arma::uword l, arma::uword k)
     const arma::mat pl = quadriga_lib::path_loss(c.pl, c.pp, c.sp, L.center_freq, tx, rx, &sf, qd ? arma::vec{K.d2d_in[l]} : arma::vec(),
                                                  arma::vec{rnd(0, 10)});
     arma::cube lsp;
-    quadriga_lib::lsp_generate(c.sp, L.center_freq, tx, rx, rnd, lsp, sf);
+    lsp = quadriga_lib::lsp_generate(c.sp, L.center_freq, tx, rx, rnd, sf);
     double g = -pl(0, k) + 10.0 * std::log10(lsp(0, k, 2));
     const int io = K.indoor[l];
     if (io == 1 || io == 3)

@@ -42,7 +42,7 @@ fields (`[]` = all defaults), completes a copy with the defaults of missing fiel
    below, with the rotation of each set (passed on to step 4); `'lsf'` with the link positions for the bias removal
 4. [[gbsm_draw]] of each set at the links (the shared `'ray'` set with `center_freq`, the list later passed to
    [[ssf_rays]]); [[path_loss]] (`pl_dB`, `sf_sigma_dB`; column 11 of the `'lsf'` set as `rnd_he`); [[lsp_generate]]
-   with `sf_sigma_dB`, all seven outputs
+   with `sf_sigma_dB`, all six outputs
 5. [[ssf_clusters]] (`n_cluster` is the caller's choice) and [[ssf_rays]] (one ray struct per link), called as in the
    table below
 6. Per link and segment: [[ssf_scatterers]] if the mobility is `drift`; then [[gbsm_single_link_channel]] with the

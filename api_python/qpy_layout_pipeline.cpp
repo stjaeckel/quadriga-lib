@@ -81,7 +81,7 @@ channels, chan_ind = qd.layout.get_channels_layout( layout )
 ## See also:
 - [[init_link_states]], [[generate_rays]], [[get_channels_from_rays]] (the three stages)
 - [[generate_layout]] (layouts of the TR scenarios)
-- [[link_lsp]] (large-scale parameters of the links; it needs the link states, so call [[init_link_states]] first and
+- [[get_link_lsp]] (large-scale parameters of the links; it needs the link states, so call [[init_link_states]] first and
   pass that layout to both functions)
 MD!*/
 py::tuple get_channels_layout(const py::dict &layout,
@@ -158,7 +158,7 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
 - **Scenario** of a link: the value of the terminal, else that of the site. A scenario family (e.g. `UMa`) draws the LOS
   and indoor state, a conf name of the family table (e.g. `UMa_NLOS_O2I`, also with the prefix `3GPP_38.901_v19_`) fixes
   them, and any other name is a user conf file, used in either state without O2I loss. A conf that several families list
-  (`Indoor_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
+  (`InH_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
   with [[conf_file_list]], the folders of `config_dirs` first; a conf name of the family table reads the shipped file,
   which a file in `config_dirs` replaces only under its full name (e.g. `3GPP_38.901_v19_UMa_NLOS.conf`)
 - **Wrap image** (`layout["links"]["image"]`): the lattice image $m a_1 + n a_2$ of the site (`layout["wrap"]`; one
@@ -290,7 +290,7 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, scatterers, strict 
 ## See also:
 - [[init_link_states]] (stage 1), [[get_channels_from_rays]] (stage 3)
 - [[ssf_rays]] (the ray data)
-- [[link_lsp]] (the large-scale parameters the rays are drawn from)
+- [[get_link_lsp]] (the large-scale parameters the rays are drawn from)
 MD!*/
 py::list generate_rays(const py::dict &layout,
                        py::handle i_link,
@@ -304,17 +304,19 @@ py::list generate_rays(const py::dict &layout,
 }
 
 /*!MD
-# link_lsp
+# get_link_lsp
 Large-scale parameters of the propagation links of a layout, as drawn for their rays
 
-- The delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that [[generate_rays]]
-  draws for each link from its conf file before it draws the clusters and rays, without drawing the rays
+- The delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that [[generate_rays]] draws
+  for each link from its conf file before it draws the clusters and rays, without drawing the rays: the output of
+  [[lsp_generate]] for the random values ([[gbsm.draw]], `"lsf"`) and the SF standard deviation ([[path_loss]]) of each
+  link
 - The values at the drop: the first row of the segment of the terminal and the site at its wrap image, as in
   [[generate_rays]]; the values of a link do not depend on the other requested links
 
 ## Usage:
 ```
-lsp = quadriga_lib.layout.link_lsp( layout, *, i_link, strict )
+lsp = quadriga_lib.layout.get_link_lsp( layout, *, i_link, strict )
 ```
 
 ## Inputs:
@@ -335,7 +337,7 @@ import quadriga_lib as qd
 bs = qd.arrayant.generate_antenna( "3gpp", 10.0, center_freq=3.5e9 )
 ut = qd.arrayant.generate_antenna( "xpol" )
 chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=10, seed=1 )
-lsp = qd.layout.link_lsp( layout )[chan_ind[3], chan_ind[2]]     # one row of 8 per channel
+lsp = qd.layout.get_link_lsp( layout )[chan_ind[3], chan_ind[2]]     # one row of 8 per channel
 los = layout["links"]["los"][chan_ind[3]]                       # LOS state per channel, 1 = LOS
 ```
 
@@ -354,13 +356,13 @@ los = layout["links"]["los"][chan_ind[3]]                       # LOS state per 
 - [[channel.tr38901]] (`chan_ind` names the link of each channel)
 - [[lsp_generate]] (the model of the values)
 MD!*/
-py::array_t<double> link_lsp(const py::dict &layout,
+py::array_t<double> get_link_lsp(const py::dict &layout,
                              py::handle i_link,
                              const py::handle &strict)
 {
     const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
     const auto i_link_a = qd_python_numpy2arma_Col<arma::uword>(i_link, true, false, "i_link");
-    const arma::cube lsp = quadriga_lib::link_lsp(lay, i_link_a);
+    const arma::cube lsp = quadriga_lib::get_link_lsp(lay, i_link_a);
     return qd_python_copy2numpy(&lsp);
 }
 

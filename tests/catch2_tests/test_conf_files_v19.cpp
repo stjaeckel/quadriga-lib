@@ -54,7 +54,7 @@ namespace
     const std::vector<std::string> &v19_names()
     {
         static const std::vector<std::string> n = {
-            "InF_LOS", "InF_NLOS_DH", "InF_NLOS_DL", "InF_NLOS_SH", "InF_NLOS_SL", "Indoor_LOS", "Indoor_NLOS",
+            "InF_LOS", "InF_NLOS_DH", "InF_NLOS_DL", "InF_NLOS_SH", "InF_NLOS_SL", "InH_LOS", "InH_NLOS",
             "RMa_LOS", "RMa_LOS_O2I", "RMa_NLOS", "RMa_NLOS_O2I", "SMa_LOS", "SMa_LOS_O2I", "SMa_NLOS", "SMa_NLOS_O2I",
             "UMa_LOS", "UMa_LOS_O2I", "UMa_NLOS", "UMa_NLOS_O2I", "UMi_LOS", "UMi_LOS_O2I", "UMi_NLOS", "UMi_NLOS_O2I"};
         return n;
@@ -122,7 +122,7 @@ namespace
         if (scen == "RMa")
             return los ? std::max(-1.0, -0.17 * (d2D / 1000.0) - 0.01 * (hUT - 1.5) + 0.22)
                        : std::max(-1.0, -0.19 * (d2D / 1000.0) - 0.01 * (hUT - 1.5) + 0.28);
-        if (scen == "Indoor")
+        if (scen == "InH")
             return los ? -1.43 * std::log10(1.0 + std::max(fc, 6.0)) + 2.228 : 1.08;
         if (scen == "InF")
             return los ? 1.35 : 1.2;
@@ -138,7 +138,7 @@ namespace
             len = 120.0, wid = 60.0, hgt = 10.0;
         else if (name == "InF_NLOS_DL" || name == "InF_NLOS_SH")
             len = 300.0, wid = 150.0, hgt = 10.0;
-        else if (name == "Indoor_NLOS")
+        else if (name == "InH_NLOS")
             len = 120.0, wid = 50.0, hgt = 3.0;
         else
             return false;
@@ -241,7 +241,7 @@ TEST_CASE("conf files v19 - all 23 files are read without ignored keys and pass 
         // Number of NLOS clusters N of Table 7.5-6 (Parts 1 to 4), per scenario {LOS, NLOS, O2I}; the O2I files of
         // UMa, UMi, RMa and SMa use the O2I column
         const double n_tr[6][3] = {{12, 19, 12}, {12, 20, 12}, {11, 10, 10}, {15, 19, 0}, {25, 25, 0}, {15, 14, 14}};
-        const int i_scen = s == "UMi" ? 0 : s == "UMa" ? 1 : s == "RMa" ? 2 : s == "Indoor" ? 3 : s == "InF" ? 4 : 5;
+        const int i_scen = s == "UMi" ? 0 : s == "UMa" ? 1 : s == "RMa" ? 2 : s == "InH" ? 3 : s == "InF" ? 4 : 5;
         CHECK(sp["NumClusters"] == n_tr[i_scen][o2i ? 2 : (los_file ? 0 : 1)] + 1.0);
 
         // Absolute time of arrival in the NLOS and all O2I files: the TR gives it for NLOS links, and an O2I link
@@ -328,7 +328,7 @@ TEST_CASE("conf files v19 - the ESD keys give the ZSD mean of the TR")
                             QD_DIAG("%s,%.1f,%.0f,%.0f,%.1f,%.6f,%.6f,%.2e\n", name.c_str(), fc, d2D, hBS, hUT, key, ref, key - ref);
                     }
 
-        // PerClusterES_D is 3/8 * 10^(constant of the ESD mean); Indoor LOS: mean at 6 GHz
+        // PerClusterES_D is 3/8 * 10^(constant of the ESD mean); InH LOS: mean at 6 GHz
         const double c = scen == "UMa" ? (state == "LOS" ? 0.75 : 0.9) : scen == "UMi" ? (state == "LOS" ? 0.83 : 0.2)
                        : scen == "RMa" ? (state == "LOS" ? 0.22 : 0.28) : tr_zsd_mean(scen, state, 6.0, 0.0, 0.0, 0.0);
         INFO("file " << name);
@@ -366,7 +366,7 @@ TEST_CASE("conf files v19 - table values of TR 38.901 v19.5.0")
         {"UMa_NLOS_O2I", "AS_D_mu", 0.58}, {"UMa_NLOS_O2I", "AS_D_sigma", 0.7}, {"UMa_NLOS_O2I", "PerClusterAS_D", 1.8},
         // Lower frequency limit, Table 7.5-6 notes 6 and 7, ZSD tables note 4
         {"UMa_LOS", "LSP_fc_min", 6}, {"UMa_NLOS_O2I", "LSP_fc_min", 6}, {"UMi_LOS", "LSP_fc_min", 2}, {"UMi_NLOS", "LSP_fc_min", 2},
-        {"Indoor_LOS", "LSP_fc_min", 6}, {"Indoor_NLOS", "LSP_fc_min", 6}, {"RMa_NLOS", "LSP_fc_min", 0}, {"SMa_LOS", "LSP_fc_min", 0},
+        {"InH_LOS", "LSP_fc_min", 6}, {"InH_NLOS", "LSP_fc_min", 6}, {"RMa_NLOS", "LSP_fc_min", 0}, {"SMa_LOS", "LSP_fc_min", 0},
         {"InF_LOS", "LSP_fc_min", 0},
         // Table 7.5-6 Part-4, SMa
         {"SMa_LOS", "DS_mu", -7.42}, {"SMa_LOS", "DS_sigma", 0.60}, {"SMa_LOS", "KF_mu", 9}, {"SMa_LOS", "KF_sigma", 7},
@@ -378,14 +378,14 @@ TEST_CASE("conf files v19 - table values of TR 38.901 v19.5.0")
         // Number of clusters: N + 1 in every file; lower end of the range D1 + 1 (Table 7.6.15-1)
         {"UMi_LOS", "NumClusters", 13}, {"UMi_NLOS", "NumClusters", 20}, {"UMi_NLOS_O2I", "NumClusters", 13},
         {"UMa_NLOS", "NumClusters", 21}, {"RMa_LOS", "NumClusters", 12}, {"RMa_NLOS", "NumClusters", 11},
-        {"Indoor_LOS", "NumClusters", 16}, {"Indoor_NLOS", "NumClusters", 20}, {"InF_LOS", "NumClusters", 26},
+        {"InH_LOS", "NumClusters", 16}, {"InH_NLOS", "NumClusters", 20}, {"InF_LOS", "NumClusters", 26},
         {"InF_NLOS_DL", "NumClusters", 26},
         {"UMi_LOS", "NumClusters_min", 7}, {"UMi_NLOS", "NumClusters_min", 7}, {"UMi_LOS_O2I", "NumClusters_min", 7},
         {"UMa_LOS", "NumClusters_min", 11}, {"UMa_NLOS", "NumClusters_min", 16}, {"UMa_NLOS_O2I", "NumClusters_min", 11},
-        {"Indoor_LOS", "NumClusters_min", 8}, {"Indoor_NLOS", "NumClusters_min", 7}, {"RMa_LOS", "NumClusters_min", 0},
+        {"InH_LOS", "NumClusters_min", 8}, {"InH_NLOS", "NumClusters_min", 7}, {"RMa_LOS", "NumClusters_min", 0},
         {"SMa_NLOS", "NumClusters_min", 0}, {"InF_LOS", "NumClusters_min", 0},
         // Table 7.6.9-1, absolute time of arrival
-        {"Indoor_NLOS", "absTOA_mu", -8.6}, {"Indoor_NLOS", "absTOA_sigma", 0.1}, {"Indoor_NLOS", "absTOA_lambda", 10},
+        {"InH_NLOS", "absTOA_mu", -8.6}, {"InH_NLOS", "absTOA_sigma", 0.1}, {"InH_NLOS", "absTOA_lambda", 10},
         {"UMi_NLOS", "absTOA_mu", -7.5}, {"UMi_NLOS", "absTOA_sigma", 0.5}, {"UMi_NLOS_O2I", "absTOA_lambda", 15},
         {"UMa_NLOS", "absTOA_mu", -7.4}, {"UMa_NLOS", "absTOA_sigma", 0.2}, {"UMa_NLOS_O2I", "absTOA_lambda", 50},
         {"RMa_NLOS", "absTOA_mu", -8.33}, {"RMa_NLOS", "absTOA_sigma", 0.26}, {"RMa_NLOS_O2I", "absTOA_lambda", 50},
@@ -397,7 +397,7 @@ TEST_CASE("conf files v19 - table values of TR 38.901 v19.5.0")
         // Table 7.6-13-1, near field
         {"UMa_LOS", "NF_k1", 2}, {"UMa_NLOS", "NF_alpha", 1.93}, {"UMa_LOS_O2I", "NF_beta", 1.33},
         {"UMi_NLOS", "NF_k1", 2}, {"UMi_LOS", "NF_alpha", 1.53}, {"UMi_NLOS_O2I", "NF_beta", 1.42},
-        {"Indoor_LOS", "NF_k1", 4}, {"Indoor_NLOS", "NF_alpha", 1.25}, {"Indoor_LOS", "NF_beta", 1.27},
+        {"InH_LOS", "NF_k1", 4}, {"InH_NLOS", "NF_alpha", 1.25}, {"InH_LOS", "NF_beta", 1.27},
         {"InF_NLOS_DH", "NF_k1", 4}, {"InF_LOS", "NF_alpha", 1.38}, {"InF_NLOS_SL", "NF_beta", 1.26},
         {"RMa_LOS", "NF_alpha", 0}, {"SMa_NLOS", "NF_beta", 0}, {"SMa_LOS", "NF_k1", 0},
         // Tables 7.6.14.1.2-1 and 7.6.14.1.2-2, spatial non-stationarity
@@ -409,8 +409,8 @@ TEST_CASE("conf files v19 - table values of TR 38.901 v19.5.0")
         {"UMa_LOS_O2I", "SNS_R", 33}, {"UMa_NLOS", "SNS_delta_var", 0.0015},
         {"UMi_LOS", "SNS_mu", 0.49}, {"UMi_NLOS", "SNS_sigma", 0.18}, {"UMi_LOS", "SNS_A", 0.12}, {"UMi_NLOS", "SNS_B", 0.48},
         {"UMi_LOS", "SNS_R", 50}, {"UMi_NLOS_O2I", "SNS_delta_var", 0.001},
-        {"Indoor_LOS", "SNS_mu", 0.31}, {"Indoor_NLOS", "SNS_sigma", 0.08}, {"Indoor_LOS", "SNS_A", 0}, {"Indoor_NLOS", "SNS_B", 0.6},
-        {"Indoor_LOS", "SNS_R", 0}, {"Indoor_NLOS", "SNS_delta_var", 0.0011},
+        {"InH_LOS", "SNS_mu", 0.31}, {"InH_NLOS", "SNS_sigma", 0.08}, {"InH_LOS", "SNS_A", 0}, {"InH_NLOS", "SNS_B", 0.6},
+        {"InH_LOS", "SNS_R", 0}, {"InH_NLOS", "SNS_delta_var", 0.0011},
         {"InF_LOS", "SNS_mu", 0.32}, {"InF_NLOS_DL", "SNS_sigma", 0.06}, {"InF_NLOS_SH", "SNS_A", 0}, {"InF_LOS", "SNS_B", 0.57},
         {"InF_NLOS_DH", "SNS_R", 0}, {"InF_LOS", "SNS_delta_var", 0.002},
         // Table 7.6.3.1-2, spatial consistency
@@ -418,11 +418,11 @@ TEST_CASE("conf files v19 - table values of TR 38.901 v19.5.0")
         {"UMi_LOS", "SC_lambda", 12}, {"UMi_NLOS", "SC_lambda", 15}, {"UMi_NLOS_O2I", "SC_lambda", 15},
         {"UMa_LOS", "SC_lambda", 40}, {"UMa_NLOS", "SC_lambda", 50}, {"UMa_LOS_O2I", "SC_lambda", 15},
         {"SMa_LOS", "SC_lambda", 40}, {"SMa_NLOS", "SC_lambda", 50}, {"SMa_NLOS_O2I", "SC_lambda", 15},
-        {"Indoor_LOS", "SC_lambda", 10}, {"Indoor_NLOS", "SC_lambda", 10}, {"InF_LOS", "SC_lambda", 10}, {"InF_NLOS_SL", "SC_lambda", 10},
+        {"InH_LOS", "SC_lambda", 10}, {"InH_NLOS", "SC_lambda", 10}, {"InF_LOS", "SC_lambda", 10}, {"InF_NLOS_SL", "SC_lambda", 10},
         // Shadow fading, Table 7.4.1-1 (InF LOS is 4.3 dB) and Table 7.5-6 (O2I)
         {"InF_LOS", "SF_sigma", 4.3}, {"InF_NLOS_SL", "SF_sigma", 5.7}, {"InF_NLOS_DL", "SF_sigma", 7.2}, {"InF_NLOS_SH", "SF_sigma", 5.9},
         {"InF_NLOS_DH", "SF_sigma", 4.0}, {"UMi_NLOS", "SF_sigma", 7.82}, {"UMa_NLOS", "SF_sigma", 6}, {"UMa_LOS_O2I", "SF_sigma", 7},
-        {"RMa_NLOS_O2I", "SF_sigma", 8}, {"Indoor_NLOS", "SF_sigma", 8.03}, {"Indoor_LOS", "SF_sigma", 3}};
+        {"RMa_NLOS_O2I", "SF_sigma", 8}, {"InH_NLOS", "SF_sigma", 8.03}, {"InH_LOS", "SF_sigma", 3}};
 
     int n = 0;
     std::string last;
@@ -460,7 +460,7 @@ TEST_CASE("conf files v19 - state distances, indoor distance and TOA bound per f
 
         double los_ref = 0.0;
         if (nlos_file)
-            los_ref = scen == "RMa" ? 60.0 : scen == "Indoor" ? 10.0
+            los_ref = scen == "RMa" ? 60.0 : scen == "InH" ? 10.0
                     : scen == "InF" ? ((name == "InF_NLOS_SL" || name == "InF_NLOS_SH") ? 10.0 : 2.0) / 2.0
                                     : 50.0;
         const double io_ref = o2i ? 50.0 : 0.0;
@@ -628,7 +628,7 @@ TEST_CASE("conf files v19 - path-loss constants of RMa and SMa follow Table 7.4.
         INFO("file " << name);
         const std::string scen = name.substr(0, name.find('_'));
         const bool nlos = name.find("NLOS") != std::string::npos;
-        if (scen == "UMa" || scen == "UMi" || ((scen == "Indoor" || scen == "InF") && nlos))
+        if (scen == "UMa" || scen == "UMi" || ((scen == "InH" || scen == "InF") && nlos))
         {
             REQUIRE(pl.count("E") == 1);
             CHECK(pl["E"][0] == 13.33);

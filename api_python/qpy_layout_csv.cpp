@@ -44,7 +44,7 @@ store them in files, move the nodes along tracks and compute the channels of all
 For more control, step 4 runs in three stages: [[init_link_states]] draws the link states, [[generate_rays]] the rays of
 the geometry-based stochastic model (GBSM), and [[get_channels_from_rays]] applies the antennas, the motion and the link
 gain. Between the stages, link states and rays can be inspected or edited, [[attach_terminals]] selects the serving cell
-of each terminal, [[export_rays_qrt]] stores the rays in a QRT file, and [[link_lsp]] gives the large-scale parameters
+of each terminal, [[export_rays_qrt]] stores the rays in a QRT file, and [[get_link_lsp]] gives the large-scale parameters
 of the links.
 
 **Antennas.** Each node has one antenna. [[set_antenna]] sets it from the arguments of [[generate_antenna]], from an
@@ -97,7 +97,7 @@ Layout dict
   each: per-node keys have one entry per node, per-row keys one per row; the keys are the columns of the
   [Layout CSV files](formats.html#layout-csv-columns)
 - `links` is written by [[init_link_states]] and read by the later stages, one entry per propagation link (one site,
-  one terminal, one segment); it is not stored in the CSV files; [[link_lsp]] gives the large-scale parameters of the
+  one terminal, one segment); it is not stored in the CSV files; [[get_link_lsp]] gives the large-scale parameters of the
   links
 - `antenna` is a list with one entry per antenna, each a list of arrayant dicts, one per band (the 4D multi-frequency
   dict of [[arrayant]] cannot hold per-band geometry)

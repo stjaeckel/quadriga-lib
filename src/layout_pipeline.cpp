@@ -224,7 +224,7 @@ struct qd_scen
 };
 
 // A family, or a conf name of the family table (with or without the prefix of the shipped files), else a user conf. A
-// conf that several families list (Indoor_LOS, InF_LOS) belongs to 'prefer' if that lists it, else to the first
+// conf that several families list (InH_LOS, InF_LOS) belongs to 'prefer' if that lists it, else to the first
 static qd_scen qd_resolve(const std::string &name, const qd_family *prefer)
 {
     qd_scen s;
@@ -771,7 +771,7 @@ void quadriga_lib::init_link_states(
 - **Scenario** of a link: the value of the terminal, else that of the site. A scenario family (e.g. `UMa`) draws the LOS
   and indoor state, a conf name of the family table (e.g. `UMa_NLOS_O2I`, also with the prefix `3GPP_38.901_v19_`) fixes
   them, and any other name is a user conf file, used in either state without O2I loss. A conf that several families list
-  (`Indoor_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
+  (`InH_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
   with [[conf_file_list]], the folders of `config_dirs` first; a conf name of the family table reads the shipped file,
   which a file in `config_dirs` replaces only under its full name (e.g. `3GPP_38.901_v19_UMa_NLOS.conf`)
 - **Wrap image** (`layout.links.image`): the lattice image $m a_1 + n a_2$ of the site (`layout.wrap`; one
@@ -1128,7 +1128,7 @@ class qd_pipe
 
     // Large-scale parameters of the links 'ls' of group g at the start of their segments, [n, n_freq, 8], and their
     // positions rx [3, n], floors fl [n] and the "lsf" set rnd; the optional outputs of lsp_generate on request. The draw
-    // of group_rays and link_lsp, so that the returned values are those the rays are drawn from
+    // of group_rays and get_link_lsp, so that the returned values are those the rays are drawn from
     void group_lsp(arma::uword g, const std::vector<arma::uword> &ls, arma::mat &rx, arma::u32_vec &fl, arma::mat &rnd, arma::cube &lsp,
                    arma::vec *toa = nullptr, arma::cx_mat *gre = nullptr, arma::mat *eod = nullptr, arma::cube *mu = nullptr, arma::cube *sg = nullptr)
     {
@@ -1143,7 +1143,7 @@ class qd_pipe
         rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", G.tx, rx, ph_lsf, G.lsf_rot, -1, K.sos_preset, fl, {}, dual[G.site] != 0, true);
         arma::mat sf;
         quadriga_lib::path_loss(c.pl, c.pp, G.sp, L.center_freq, G.tx, rx, &sf, qd ? d2d : arma::vec(), arma::vec(rnd.col(10)));
-        quadriga_lib::lsp_generate(G.sp, L.center_freq, G.tx, rx, rnd, lsp, sf, toa, gre, eod, mu, sg);
+        lsp = quadriga_lib::lsp_generate(G.sp, L.center_freq, G.tx, rx, rnd, sf, toa, gre, eod, mu, sg);
     }
 
     // Rays of the links 'ls' of group g into out[pos[j]]
@@ -1201,7 +1201,7 @@ class qd_pipe
             if (mf)
             {
                 arma::cube la;
-                quadriga_lib::lsp_generate(sp, arma::vec{K.anchor_freq}, tx, rx, rnd, la);
+                la = quadriga_lib::lsp_generate(sp, arma::vec{K.anchor_freq}, tx, rx, rnd);
                 quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, K.method, rf, la, eod, toa, gre, o2i);
             }
             for (arma::uword j = 0; j < n; ++j)
@@ -1301,7 +1301,7 @@ class qd_pipe
         const arma::vec he(n + 1, arma::fill::value(rnd(0, 10))); // hE held at the segment start
         const arma::mat pl = quadriga_lib::path_loss(c.pl, c.pp, G.sp, fc, A, B, &sf, qd ? arma::vec(n + 1, arma::fill::value(d2d_in[l])) : arma::vec(), he);
         arma::cube lsp;
-        quadriga_lib::lsp_generate(G.sp, fc, A, B, rnd, lsp, sf);
+        lsp = quadriga_lib::lsp_generate(G.sp, fc, A, B, rnd, sf);
         arma::mat loss;
         const arma::uword t = K.i_rx[l];
         const qd_family *f = term_fam[t];
@@ -1967,7 +1967,7 @@ std::vector<std::vector<gbsm_rays>> quadriga_lib::generate_rays(
 ## See also:
 - [[init_link_states]] (stage 1), [[get_channels_from_rays]] (stage 3)
 - [[gbsm_rays]] (the ray data)
-- [[link_lsp]] (the large-scale parameters the rays are drawn from)
+- [[get_link_lsp]] (the large-scale parameters the rays are drawn from)
 MD!*/
 
 std::vector<std::vector<quadriga_lib::gbsm_rays>> quadriga_lib::generate_rays(const layout &layout, const uint_list &i_link, bool scatterers)
@@ -1977,17 +1977,19 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> quadriga_lib::generate_rays(co
 }
 
 /*!MD
-# link_lsp
+# get_link_lsp
 Large-scale parameters of the propagation links of a layout, as drawn for their rays
 
-- The delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that [[generate_rays]]
-  draws for each link from its conf file before it draws the clusters and rays, without drawing the rays
+- The delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that [[generate_rays]] draws
+  for each link from its conf file before it draws the clusters and rays, without drawing the rays: the output of
+  [[lsp_generate]] for the random values ([[gbsm_draw]], `"lsf"`) and the SF standard deviation ([[path_loss]]) of each
+  link
 - The values at the drop: the first row of the segment of the terminal and the site at its wrap image, as in
   [[generate_rays]]; the values of a link do not depend on the other requested links
 
 ## Declaration:
 ```
-arma::cube quadriga_lib::link_lsp(
+arma::cube quadriga_lib::get_link_lsp(
     const layout &layout,
     const uint_list &i_link = {});
 ```
@@ -2018,7 +2020,7 @@ arma::cube quadriga_lib::link_lsp(
 - [[lsp_generate]] (the model of the values)
 MD!*/
 
-arma::cube quadriga_lib::link_lsp(const layout &layout, const uint_list &i_link)
+arma::cube quadriga_lib::get_link_lsp(const layout &layout, const uint_list &i_link)
 {
     qd_pipe P(layout, layout.links, true);
     return P.lsp(qd_selection(i_link, layout.links.n_link()));
@@ -2213,7 +2215,7 @@ auto channels = quadriga_lib::get_channels_layout(L);
 ## See also:
 - [[init_link_states]], [[generate_rays]], [[get_channels_from_rays]] (the three stages)
 - [[generate_layout]] (layouts of the TR scenarios)
-- [[link_lsp]] (large-scale parameters of the links; it needs the link states, so call [[init_link_states]] first and
+- [[get_link_lsp]] (large-scale parameters of the links; it needs the link states, so call [[init_link_states]] first and
   pass that layout to both functions)
 MD!*/
 

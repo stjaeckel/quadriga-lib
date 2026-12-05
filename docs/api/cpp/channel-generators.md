@@ -1033,9 +1033,10 @@ Simulation settings:
 - **`bandwidth`**, **`n_ray_max`** *(optional)* — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB`
   methods only (an error otherwise), from which the number of rays follows (see [init_link_states](network-layouts-and-mobility.md#init_link_states)); 0 = only the
   array size counts; wide bands need `output` = `"rays"`: a tap sums rays of different delays
-- **`ut_pos`** *(optional)* — UTs at given positions in m, in the layout coordinates (BS1 or the hall centre at the
-  origin), e.g. a line of positions from a site; the `n_ut` random UTs per cell follow (`n_ut` = 0: only these);
-  NaN z = the `ut` height if given, else that of the scenario (in a building: the drawn floor); `[3, n_pos]`
+- **`ut_pos`** *(optional)* — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the
+  origin), e.g. a line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the
+  `n_ut` random UTs per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes);
+  `[3, n_pos]`
 - **`config_dirs`** *(optional)* — Folders with own scenario files (`.conf`), searched before the shipped ones
 
 ### Outputs:
@@ -1047,7 +1048,7 @@ Simulation settings:
   - row 1: UT, the Rx node of `layout_out` (`UT1` = 0) and the row of `gain_dB`
   - row 2: frequency, the entry of `center_freq`
   - row 3: link, the index into the arrays of `layout_out.links` (LOS and indoor state, conf name), shared by the
-    sectors of a site; [link_lsp](network-layouts-and-mobility.md#link_lsp) gives its large-scale parameters
+    sectors of a site; [get_link_lsp](network-layouts-and-mobility.md#get_link_lsp) gives its large-scale parameters
 
 ### Returns:
 - Channels as [channel](channel-data-and-processing.md#channel) objects; what taps and rays hold: [gbsm_single_link_channel](geometry-based-stochastic-model.md#gbsm_single_link_channel)
@@ -1103,7 +1104,9 @@ auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {},
   sites are held
 - **UTs at given positions** get the drop rules of the site with the nearest wrap image:
   - indoor or car state from the O2I fields at their position with the `indoor` share, floor, heading, speed and
-    direction; a finite z is used as given (in a building: its floor)
+    direction
+  - height: a finite z is used as given (in a building: its floor); NaN = the `ut` height if given, else that of the
+    scenario (in a building: a drawn floor)
   - no minimum distance (`ut` entry 1 applies to the random UTs only) and no drop area
   - they move with `time_grid` like dropped UTs; `ut` = `{NAN, NAN, 0}` keeps them still
   - the random UTs follow with names after them, so placing UTs changes their heading, direction and floor
@@ -1117,9 +1120,9 @@ auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {},
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
   members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`
-- **Large-scale parameters per channel**: `link_lsp(*layout_out).tube(chan_ind(3, c), chan_ind(2, c))` holds the 8
+- **Large-scale parameters per channel**: `get_link_lsp(*layout_out).tube(chan_ind(3, c), chan_ind(2, c))` holds the 8
   values of channel `c`; its LOS state is `layout_out->links.los[chan_ind(3, c)]` (1 = LOS; a UT in a building uses
-  the `*_LOS_O2I` conf, which has no LOS ray: [link_lsp](network-layouts-and-mobility.md#link_lsp) gives KF = 1e-10)
+  the `*_LOS_O2I` conf, which has no LOS ray: [get_link_lsp](network-layouts-and-mobility.md#get_link_lsp) gives KF = 1e-10)
 - **Memory**: about 90 kB per snapshot for the 57 UTs of the default UMa drop with 2 × 2 ports (16 to 25 taps);
   `links` = `"all"` multiplies it by the number of BS sectors; `"site"` by the sectors per site (3)
 

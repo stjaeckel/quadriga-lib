@@ -242,7 +242,7 @@ namespace
         arma::mat rnd_l;
         ph = quadriga_lib::gbsm_init(sp, "lsf", seed);
         rnd_l = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph);
-        quadriga_lib::lsp_generate(sp, arma::vec{fc}, tx, rx, rnd_l, r.lsp, {}, &r.toa, nullptr, &r.eod);
+        r.lsp = quadriga_lib::lsp_generate(sp, arma::vec{fc}, tx, rx, rnd_l, {}, &r.toa, nullptr, &r.eod);
         ph = quadriga_lib::gbsm_init(sp, "cluster", seed);
         r.rnd = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph);
         ph = quadriga_lib::gbsm_init(sp, "cluster", seed, 0);

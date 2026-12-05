@@ -1445,9 +1445,9 @@ void quadriga_lib::drop_terminals(
 - **`ut`**, **`indoor`**, **`options`**, **`per_cell`** *(optional)* — As in [[generate_layout]]; an entry or option
   that no family of the sites uses throws
 - **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else the system random device
-- **`ut_pos`** *(optional)* — UTs at given positions in [m], e.g. a line of positions, placed before the `n_ut` random
-  UTs (`n_ut` = 0: only these; `UT1`, … in column order); NaN z = the `ut` height if given, else that of the site's
-  scenario (in buildings: the drawn floor); `[3, n_pos]`
+- **`ut_pos`** *(optional)* — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a
+  site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are
+  only these. A NaN z gets the usual UT height (Notes); `[3, n_pos]`
 
 ## Notes:
 - **Cells**: the Voronoi regions of the sites (the Tx nodes of one name, at the position of their first row), with the
@@ -1462,9 +1462,12 @@ void quadriga_lib::drop_terminals(
   of their Tx nodes adds `n_ut` UTs to the cell that holds its position, and the UTs keep the minimum distance of the
   site's own family (`ut` entry 1 if given) from them. A site closer than twice the minimum distance to another one can
   leave a cell too little room; such a cell throws
-- **UTs at given positions**: each takes the rules of the site with the nearest wrap image of its position: O2I state
-  from the fields at its position with the `indoor` share, floor, `d2d_in`, heading, speed and direction as a dropped
-  UT; no minimum distance, no drop area. A finite z is used as given; a building UT takes its floor from it
+- **UTs at given positions** get the drop rules of the site with the nearest wrap image:
+  - indoor or car state from the O2I fields at their position with the `indoor` share, floor, `d2d_in`, heading, speed
+    and direction
+  - height: a finite z is used as given (in a building: its floor); NaN = the `ut` height if given, else that of the
+    scenario (in a building: a drawn floor)
+  - no minimum distance and no drop area
 - **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `per_cell` ordered by cell.
   The drop is a function of the seed and does not depend on the thread count; each UT draws its heading, direction and
   floor from its own random stream, keyed by its name: a placed UT depends only on its position and column, and placing

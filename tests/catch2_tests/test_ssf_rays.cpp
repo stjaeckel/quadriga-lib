@@ -991,7 +991,7 @@ TEST_CASE("ssf_rays - 38.901_LB decorrelates the taps of separately dropped UTs 
         arma::vec toa;
         ph = quadriga_lib::gbsm_init(sp, "lsf", 7, -1, "Exp256");
         rnd = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph, {}, -1, "Exp256");
-        quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, lsp, arma::mat(), &toa, nullptr, &eod, &mu, &sg);
+        lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, arma::mat(), &toa, nullptr, &eod, &mu, &sg);
         ph = quadriga_lib::gbsm_init(sp, "cluster", 7, -1, "Exp256");
         rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, {}, -1, "Exp256");
         ph = quadriga_lib::gbsm_init(sp, "cluster", 7, 0, "Exp256");

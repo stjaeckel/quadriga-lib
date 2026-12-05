@@ -184,12 +184,12 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("strict") = py::none(),
           qd_python_doc("layout.generate_rays"));
 
-    m.def("link_lsp", &link_lsp,
+    m.def("get_link_lsp", &get_link_lsp,
           py::arg("layout"),
           py::kw_only(),
           py::arg("i_link") = py::none(),
           py::arg("strict") = py::none(),
-          qd_python_doc("layout.link_lsp"));
+          qd_python_doc("layout.get_link_lsp"));
 
     m.def("get_channels_from_rays", &get_channels_from_rays,
           py::arg("layout"),

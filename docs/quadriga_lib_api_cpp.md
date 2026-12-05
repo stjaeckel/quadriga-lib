@@ -102,7 +102,7 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 - Track: a node with several rows, which moves along its positions. Point drop: a node with one row, which stays at its position or moves along its `direction` with its `speed`.
 - Segment: the part of a track with one scenario and indoor state; a change of `scenario` or `indoor` at a row starts a new segment, which has its own links and is joined to the preceding one by `crossfade_segments`.
 - Propagation link: one site, one terminal and one segment (with the wrap image of the site), with its LOS and indoor state, conf file and seeds, stored in `layout.links`. Channel link: one Tx node and one Rx node of a propagation link (and one frequency); the sectors of a site share the rays of their propagation link.
-- LSP (large-scale parameters): the values of a propagation link that its clusters and rays are drawn from, in the order and units of `lsp_generate` and `link_lsp`: delay spread DS [s], K-factor KF and shadow fading SF (power ratios), azimuth spreads of departure and arrival ASD, ASA and elevation spreads ESD, ESA [deg], cross-polarization ratio XPR (power ratio); drawn at the first row of the segment of the link.
+- LSP (large-scale parameters): the values of a propagation link that its clusters and rays are drawn from, in the order and units of `lsp_generate` and `get_link_lsp`: delay spread DS [s], K-factor KF and shadow fading SF (power ratios), azimuth spreads of departure and arrival ASD, ASA and elevation spreads ESD, ESA [deg], cross-polarization ratio XPR (power ratio); drawn at the first row of the segment of the link.
 - Band: one simulation frequency of `center_freq` of a layout; the antenna of a node has one description for all bands or one per band.
 - Scenario family, conf name: a family (`UMa`, `InH`, ...) selects the conf file of a link from its LOS and indoor state; a conf name (e.g. `UMa_NLOS_O2I`, or a user conf file) names one file and fixes the state.
 - Wrap image: the site displaced by lattice vectors `wrap` of the layout; each link uses the image of the site that is nearest to the first position of the terminal, kept for the whole track (`image` = 0: the site itself).
@@ -216,10 +216,10 @@ The conventions and shared quantities of all three APIs; the MATLAB / Octave and
 | [generate_track](#generate_track) | Network layouts and mobility | Replace the rows of nodes by a generated track or a point drop, or append a node with one |
 | [get_channels_from_rays](#get_channels_from_rays) | Network layouts and mobility | Channel coefficients of a layout from given rays (stage 3 of the channel pipeline) |
 | [get_channels_layout](#get_channels_layout) | Network layouts and mobility | Channel coefficients of a layout in one call |
+| [get_link_lsp](#get_link_lsp) | Network layouts and mobility | Large-scale parameters of the propagation links of a layout, as drawn for their rays |
 | [init_link_states](#init_link_states) | Network layouts and mobility | Draw the discrete state of the propagation links of a layout (stage 1 of the channel pipeline) |
 | [layout_csv_read](#layout_csv_read) | Network layouts and mobility | Read the Tx and Rx CSV files of a layout |
 | [layout_csv_write](#layout_csv_write) | Network layouts and mobility | Write a layout to the Tx and Rx CSV files |
-| [link_lsp](#link_lsp) | Network layouts and mobility | Large-scale parameters of the propagation links of a layout, as drawn for their rays |
 | [sample_track](#sample_track) | Network layouts and mobility | Positions and orientations of a node at snapshot times |
 | [set_antenna](#set_antenna) | Network layouts and mobility | Set the antenna of layout nodes from the arguments of generate_antenna, a QDANT file, an array, or by index |
 | [set_grip](#set_grip) | Network layouts and mobility | Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orientation |
@@ -4092,9 +4092,10 @@ Simulation settings:
 - **`bandwidth`**, **`n_ray_max`** *(optional)* — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB`
   methods only (an error otherwise), from which the number of rays follows (see [init_link_states](#init_link_states)); 0 = only the
   array size counts; wide bands need `output` = `"rays"`: a tap sums rays of different delays
-- **`ut_pos`** *(optional)* — UTs at given positions in m, in the layout coordinates (BS1 or the hall centre at the
-  origin), e.g. a line of positions from a site; the `n_ut` random UTs per cell follow (`n_ut` = 0: only these);
-  NaN z = the `ut` height if given, else that of the scenario (in a building: the drawn floor); `[3, n_pos]`
+- **`ut_pos`** *(optional)* — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the
+  origin), e.g. a line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the
+  `n_ut` random UTs per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes);
+  `[3, n_pos]`
 - **`config_dirs`** *(optional)* — Folders with own scenario files (`.conf`), searched before the shipped ones
 
 ### Outputs:
@@ -4106,7 +4107,7 @@ Simulation settings:
   - row 1: UT, the Rx node of `layout_out` (`UT1` = 0) and the row of `gain_dB`
   - row 2: frequency, the entry of `center_freq`
   - row 3: link, the index into the arrays of `layout_out.links` (LOS and indoor state, conf name), shared by the
-    sectors of a site; [link_lsp](#link_lsp) gives its large-scale parameters
+    sectors of a site; [get_link_lsp](#get_link_lsp) gives its large-scale parameters
 
 ### Returns:
 - Channels as [channel](#channel) objects; what taps and rays hold: [gbsm_single_link_channel](#gbsm_single_link_channel)
@@ -4162,7 +4163,9 @@ auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {},
   sites are held
 - **UTs at given positions** get the drop rules of the site with the nearest wrap image:
   - indoor or car state from the O2I fields at their position with the `indoor` share, floor, heading, speed and
-    direction; a finite z is used as given (in a building: its floor)
+    direction
+  - height: a finite z is used as given (in a building: its floor); NaN = the `ut` height if given, else that of the
+    scenario (in a building: a drawn floor)
   - no minimum distance (`ut` entry 1 applies to the random UTs only) and no drop area
   - they move with `time_grid` like dropped UTs; `ut` = `{NAN, NAN, 0}` keeps them still
   - the random UTs follow with names after them, so placing UTs changes their heading, direction and floor
@@ -4176,9 +4179,9 @@ auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {},
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
   members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`
-- **Large-scale parameters per channel**: `link_lsp(*layout_out).tube(chan_ind(3, c), chan_ind(2, c))` holds the 8
+- **Large-scale parameters per channel**: `get_link_lsp(*layout_out).tube(chan_ind(3, c), chan_ind(2, c))` holds the 8
   values of channel `c`; its LOS state is `layout_out->links.los[chan_ind(3, c)]` (1 = LOS; a UT in a building uses
-  the `*_LOS_O2I` conf, which has no LOS ray: [link_lsp](#link_lsp) gives KF = 1e-10)
+  the `*_LOS_O2I` conf, which has no LOS ray: [get_link_lsp](#get_link_lsp) gives KF = 1e-10)
 - **Memory**: about 90 kB per snapshot for the 57 UTs of the default UMa drop with 2 × 2 ports (16 to 25 taps);
   `links` = `"all"` multiplies it by the number of BS sectors; `"site"` by the sectors per site (3)
 
@@ -4908,42 +4911,28 @@ Large-scale parameters of a set of links from normalized random values
 
 Also in: [MATLAB](quadriga_lib_api_mex.md#lsp_generate) · [Python](quadriga_lib_api_python.md#lsp_generate)
 
-- Generates the 8 LSPs of TR 38.901 clause 7.5 step 4 per link and frequency from the random values of
-  [gbsm_draw](#gbsm_draw) (`"lsf"`), and on request the absolute TOA offset, the ground permittivity and the EoD offset
-- Mean `mu` and standard deviation `sigma` in the log domain (lg for DS and the angular spreads, dB for KF, SF and
-  XPR), with the key prefix `P` (`DS`, `KF`, `SF`, `AS_D`, `AS_A`, `ES_D`, `ES_A`, `XPR`), `d = max(d2D, 1e-4)`,
-  `h = max(hBS, 1e-4)`, `a = atan(h/d)` and `f' = max(center_freq/1e9, LSP_fc_min)` in GHz:
-  - `mu = P_mu + P_gamma·lg(P_omega + f') + P_epsilon·lg(d) + P_zeta·lg(h) + P_alpha·lg(a)`
-  - `sigma = max(0, max(0, P_sigma + P_delta·lg(P_omega + f')) + P_kappa·lg(d) + P_tau·lg(h) + P_beta·lg(a))`
-  - SF has the mean 0. DS adds `lg(DS_VS_a·DS_VS + DS_VS_b)` if `DS_VS > 0` (V/S of the InF hall, TR 38.901 Table
-    7.5-6 Part-3). ESD adds `ES_D_mu_A·d/1000 + ES_D_mu_B·hUT + ES_D_mu_C·abs(hUT - h) + ES_D_mu_D·max(hUT - h, 0)`
-    and is limited below by `ES_D_mu_min` (TR 38.901 Tables 7.5-7 to 7.5-12)
-  - The multiplying coefficients must be finite; a frequency term with `P_gamma` or `P_delta` not 0 requires
-    `P_omega + f' > 0`
-- `lsp = 10^(mu + sigma·x)` for DS and the angular spreads, `10^(0.1·(mu + sigma·x))` for KF, SF and XPR; `x` are
-  the columns 0 to 7 of `rnd`, cross-correlated by a root of the LSP cross-correlation matrix of `scenpar`, the same
-  for all frequencies (TR 38.901 clause 7.6.5). `rnd = 0` gives the median LSPs
-- Absolute TOA offset (TR 38.901 clause 7.6.9), active if `absTOA_mu > -30`: `10^(absTOA_mu + absTOA_sigma·x)`
-  with column 8 of `rnd`, bounded by `2·absTOA_Lmax/c` if `absTOA_Lmax > 0`
-- The InF and InH NLOS files set `absTOA_Lmax`, and the InF files `DS_VS`, for the hall or office of their
-  calibration scenario; for another hall set these keys in `scenpar`
-- Ground permittivity: QuaDRiGa's fits for dry, medium and wet ground, interpolated linearly over column 9 of `rnd`
-  (0 dry, 0.5 medium, 1 wet) with `center_freq` not limited by `LSP_fc_min`; they are not the materials of TR
-  38.901 Table 7.6.8-1
-- EoD offset, the negative of the ZOD offset of TR 38.901 Tables 7.5-7 to 7.5-12: `EoD_offset_e +
-  EoD_offset_e_gamma·lg f'`, plus `10^((EoD_offset_a + EoD_offset_a_gamma·lg f')·lg(max(EoD_offset_b, d)) +
-  EoD_offset_c + EoD_offset_c_gamma·lg f' + EoD_offset_c_hUT·hUT)` if `EoD_offset_b > 0`, plus
-  `(atan((EoD_offset_hcl - h)/d) - atan((hUT - h)/d))·180/pi` if `hUT < EoD_offset_hcl`
+- Turns the random values of [gbsm_draw](#gbsm_draw) (`"lsf"`) into the large-scale parameters (LSPs) of each link and frequency
+  (TR 38.901 clause 7.5 step 4): the delay spread DS (how long the echoes last), the K-factor KF (the power of the
+  direct path over that of the rest), the shadow fading SF (slow power changes from obstacles), the spreads of the
+  departure and arrival angles in azimuth and elevation ASD, ASA, ESD, ESA (how wide the echoes leave and arrive), and
+  the cross-polarization ratio XPR (co- over cross-polarized power)
+- Each LSP is log-normal: its logarithm has a mean $\mu$ and a standard deviation $\sigma$ that the scenario sets as
+  functions of frequency, distance and BS height (Notes), and the value of a link is
+  $$ \mathrm{DS} = 10^{\mu + \sigma x}, \qquad \mathrm{KF} = 10^{0.1 (\mu + \sigma x)} $$
+  the first form also for the angular spreads, the second also for SF and XPR, with standard normal $x$ from the columns
+  0 to 7 of `rnd`, correlated between the LSPs; `rnd = 0` gives the median LSPs
+- On request also the absolute TOA offset, the ground permittivity and the EoD offset that [ssf_clusters](#ssf_clusters) takes
+- For the links of a layout, [get_link_lsp](#get_link_lsp) returns these values as [generate_rays](#generate_rays) uses them: it calls this
+  function with the random values and the SF standard deviation of each link
 
 ### Declaration:
 ```cpp
-void quadriga_lib::lsp_generate(
+arma::cube quadriga_lib::lsp_generate(
     const std::unordered_map<std::string, double> &scenpar,
     const double_list &center_freq,
     const double_mat &tx_pos,
     const double_mat &rx_pos,
     const arma::mat &rnd,
-    arma::cube &lsp,
     const arma::mat &sf_sigma_dB = arma::mat(),
     arma::vec *abs_toa = nullptr,
     arma::cx_mat *gr_eps = nullptr,
@@ -4969,22 +4958,61 @@ void quadriga_lib::lsp_generate(
   step 4); `lsp_mu` and `lsp_sigma` are not affected
 
 ### Outputs:
-- **`lsp`** — Large-scale parameters; slices: 0 DS in [s]; 1 KF, 2 SF and 7 XPR linear; 3 ASD, 4 ASA, 5 ESD, 6 ESA
-  in [deg]; `[n_link, n_freq, 8]`
 - **`abs_toa`** *(optional)* — Absolute TOA offset in [s], 0 if not active; `[n_link]`
 - **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part >= 0; the complex value of
   TR 38.901 eq. (7.6-40) is `conj(gr_eps)`; `[n_link, n_freq]`
 - **`eod_offset_deg`** *(optional)* — EoD offset in [deg], positive = up; `[n_link, n_freq]`
-- **`lsp_mu`** *(optional)* — Mean `mu` in the log domain, slices as `lsp`: lg of [s] for DS, lg of [deg] for the
+- **`lsp_mu`** *(optional)* — Mean `mu` in the log domain, slices as the LSPs: lg of [s] for DS, lg of [deg] for the
   angular spreads, [dB] for KF, SF and XPR; required by [ssf_rays](#ssf_rays); `[n_link, n_freq, 8]`
 - **`lsp_sigma`** *(optional)* — Standard deviation `sigma` in the log domain of `lsp_mu`, >= 0; required by
   [ssf_rays](#ssf_rays); `[n_link, n_freq, 8]`
+
+### Returns:
+- Large-scale parameters (LSPs) of each link and frequency, `[n_link, n_freq, 8]`, with the slices:
+  - 0: delay spread DS in [s]
+  - 1: K-factor KF, linear power ratio
+  - 2: shadow fading SF, linear power ratio
+  - 3: azimuth spread of departure ASD in [deg]
+  - 4: azimuth spread of arrival ASA in [deg]
+  - 5: elevation spread of departure ESD in [deg]
+  - 6: elevation spread of arrival ESA in [deg]
+  - 7: cross-polarization ratio XPR, linear power ratio
+
+### Notes:
+- **Mean and standard deviation**: per LSP with the key prefix $P$ (`DS`, `KF`, `SF`, `AS_D`, `AS_A`, `ES_D`, `ES_A`,
+  `XPR`; `AS_D` is ASD, and so on), in lg for DS and the angular spreads and in dB for KF, SF and XPR:
+  $$ \mu = P_\mu + P_\gamma \lg(P_\omega + f) + P_\epsilon \lg d + P_\zeta \lg h + P_\alpha \lg \theta $$
+  $$ \sigma = \max\left(0, \max\left(0, P_\sigma + P_\delta \lg(P_\omega + f)\right) + P_\kappa \lg d + P_\tau \lg h + P_\beta \lg \theta\right) $$
+  - $P_\gamma$ is the key `<P>_gamma`, e.g. `DS_gamma`, and so on; SF has the mean 0
+  - $f$ = `center_freq` in GHz, at least `LSP_fc_min`; $d$ = 2D distance and $h$ = BS height in m, both at least
+    1e-4; $\theta = \mathrm{atan}(h/d)$ in rad
+  - The coefficients must be finite; a frequency term ($P_\gamma$ or $P_\delta$ not 0) requires $P_\omega + f > 0$
+- **Extra terms of single LSPs**:
+  - DS adds `lg(DS_VS_a·DS_VS + DS_VS_b)` if `DS_VS` > 0 (V/S of the InF hall, TR 38.901 Table 7.5-6 Part-3)
+  - ESD adds `ES_D_mu_A·d/1000 + ES_D_mu_B·hUT + ES_D_mu_C·abs(hUT - h) + ES_D_mu_D·max(hUT - h, 0)` and its $\mu$ is at
+    least `ES_D_mu_min` (TR 38.901 Tables 7.5-7 to 7.5-12)
+- **Correlation**: $x$ are the columns 0 to 7 of `rnd` multiplied by a root of the LSP cross-correlation matrix of
+  `scenpar` (see `cholesky`), the same for all frequencies (TR 38.901 clause 7.6.5)
+- **Absolute TOA offset** (TR 38.901 clause 7.6.9): active if `absTOA_mu` > -30, $10^{\mu + \sigma x}$ with `absTOA_mu`,
+  `absTOA_sigma` and column 8 of `rnd`, at most the time of `2·absTOA_Lmax` at the speed of light if `absTOA_Lmax` > 0
+- **Hall and office size**: the InF and InH NLOS files set `absTOA_Lmax`, and the InF files `DS_VS`, for the hall or
+  office of their calibration scenario; for another hall or office set these keys in `scenpar`
+- **Ground permittivity**: QuaDRiGa's fits for dry, medium and wet ground, interpolated linearly over column 9 of
+  `rnd` (0 dry, 0.5 medium, 1 wet), with `center_freq` not limited by `LSP_fc_min`; they are not the materials of
+  TR 38.901 Table 7.6.8-1
+- **EoD offset**: the negative of the ZOD offset of TR 38.901 Tables 7.5-7 to 7.5-12, in deg, with the keys
+  `EoD_offset_<k>` as $k$ (e.g. `EoD_offset_a_gamma` as $a_\gamma$) and $h_\mathrm{UT}$ the UT height:
+  $$ e + e_\gamma \lg f + \Delta_b + \Delta_\mathrm{cl} $$
+  - $\Delta_b = 10^{(a + a_\gamma \lg f) \lg \max(b, d) + c + c_\gamma \lg f + c_\mathrm{hUT} h_\mathrm{UT}}$ if $b > 0$, else 0
+  - $\Delta_\mathrm{cl} = \frac{180}{\pi} \left( \mathrm{atan}\left(\frac{h_\mathrm{cl} - h}{d}\right) - \mathrm{atan}\left(\frac{h_\mathrm{UT} - h}{d}\right) \right)$
+    if $h_\mathrm{cl} > 0$ and $h_\mathrm{UT} < h_\mathrm{cl}$, else 0
 
 ### See also:
 - [gbsm_draw](#gbsm_draw) (the random values `rnd`)
 - [path_loss](#path_loss) (the SF standard deviation `sf_sigma_dB`)
 - [ssf_clusters](#ssf_clusters) (the clusters from the LSPs)
 - [ssf_rays](#ssf_rays) (takes `lsp`, `lsp_mu` and `lsp_sigma`)
+- [get_link_lsp](#get_link_lsp) (the LSPs of the links of a layout)
 
 ---
 <a id="o2i_loss"></a>
@@ -6062,7 +6090,7 @@ store them in files, move the nodes along tracks and compute the channels of all
 For more control, step 4 runs in three stages: [init_link_states](#init_link_states) draws the link states, [generate_rays](#generate_rays) the rays of
 the geometry-based stochastic model (GBSM), and [get_channels_from_rays](#get_channels_from_rays) applies the antennas, the motion and the link
 gain. Between the stages, link states and rays can be inspected or edited, [attach_terminals](#attach_terminals) selects the serving cell
-of each terminal, [export_rays_qrt](#export_rays_qrt) stores the rays in a QRT file, and [link_lsp](#link_lsp) gives the large-scale parameters
+of each terminal, [export_rays_qrt](#export_rays_qrt) stores the rays in a QRT file, and [get_link_lsp](#get_link_lsp) gives the large-scale parameters
 of the links.
 
 **Antennas.** Each node has one antenna. [set_antenna](#set_antenna) sets it from the arguments of [generate_antenna](#generate_antenna), from an
@@ -6161,7 +6189,7 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#layout) · [Python](quadriga_lib_api_p
 ### See also:
 - [layout_nodes](#layout_nodes) (the Tx nodes and the Rx nodes)
 - [layout_links](#layout_links) (link states)
-- [link_lsp](#link_lsp) (large-scale parameters of the links)
+- [get_link_lsp](#get_link_lsp) (large-scale parameters of the links)
 - [layout_csv_read](#layout_csv_read), [layout_csv_write](#layout_csv_write) (load and store a layout)
 - [set_antenna](#set_antenna) (sets the antennas of nodes)
 
@@ -6402,9 +6430,9 @@ void quadriga_lib::drop_terminals(
 - **`ut`**, **`indoor`**, **`options`**, **`per_cell`** *(optional)* — As in [generate_layout](#generate_layout); an entry or option
   that no family of the sites uses throws
 - **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else the system random device
-- **`ut_pos`** *(optional)* — UTs at given positions in [m], e.g. a line of positions, placed before the `n_ut` random
-  UTs (`n_ut` = 0: only these; `UT1`, … in column order); NaN z = the `ut` height if given, else that of the site's
-  scenario (in buildings: the drawn floor); `[3, n_pos]`
+- **`ut_pos`** *(optional)* — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a
+  site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are
+  only these. A NaN z gets the usual UT height (Notes); `[3, n_pos]`
 
 ### Notes:
 - **Cells**: the Voronoi regions of the sites (the Tx nodes of one name, at the position of their first row), with the
@@ -6419,9 +6447,12 @@ void quadriga_lib::drop_terminals(
   of their Tx nodes adds `n_ut` UTs to the cell that holds its position, and the UTs keep the minimum distance of the
   site's own family (`ut` entry 1 if given) from them. A site closer than twice the minimum distance to another one can
   leave a cell too little room; such a cell throws
-- **UTs at given positions**: each takes the rules of the site with the nearest wrap image of its position: O2I state
-  from the fields at its position with the `indoor` share, floor, `d2d_in`, heading, speed and direction as a dropped
-  UT; no minimum distance, no drop area. A finite z is used as given; a building UT takes its floor from it
+- **UTs at given positions** get the drop rules of the site with the nearest wrap image:
+  - indoor or car state from the O2I fields at their position with the `indoor` share, floor, `d2d_in`, heading, speed
+    and direction
+  - height: a finite z is used as given (in a building: its floor); NaN = the `ut` height if given, else that of the
+    scenario (in a building: a drawn floor)
+  - no minimum distance and no drop area
 - **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `per_cell` ordered by cell.
   The drop is a function of the seed and does not depend on the thread count; each UT draws its heading, direction and
   floor from its own random stream, keyed by its name: a placed UT depends only on its position and column, and placing
@@ -6684,7 +6715,7 @@ std::vector<std::vector<gbsm_rays>> quadriga_lib::generate_rays(
 ### See also:
 - [init_link_states](#init_link_states) (stage 1), [get_channels_from_rays](#get_channels_from_rays) (stage 3)
 - [gbsm_rays](#gbsm_rays) (the ray data)
-- [link_lsp](#link_lsp) (the large-scale parameters the rays are drawn from)
+- [get_link_lsp](#get_link_lsp) (the large-scale parameters the rays are drawn from)
 
 ---
 <a id="generate_track"></a>
@@ -6957,8 +6988,54 @@ auto channels = quadriga_lib::get_channels_layout(L);
 ### See also:
 - [init_link_states](#init_link_states), [generate_rays](#generate_rays), [get_channels_from_rays](#get_channels_from_rays) (the three stages)
 - [generate_layout](#generate_layout) (layouts of the TR scenarios)
-- [link_lsp](#link_lsp) (large-scale parameters of the links; it needs the link states, so call [init_link_states](#init_link_states) first and
+- [get_link_lsp](#get_link_lsp) (large-scale parameters of the links; it needs the link states, so call [init_link_states](#init_link_states) first and
   pass that layout to both functions)
+
+---
+<a id="get_link_lsp"></a>
+## get_link_lsp
+Large-scale parameters of the propagation links of a layout, as drawn for their rays
+
+Also in: [MATLAB](quadriga_lib_api_mex.md#get_link_lsp) · [Python](quadriga_lib_api_python.md#get_link_lsp)
+
+- The delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that [generate_rays](#generate_rays) draws
+  for each link from its conf file before it draws the clusters and rays, without drawing the rays: the output of
+  [lsp_generate](#lsp_generate) for the random values ([gbsm_draw](#gbsm_draw), `"lsf"`) and the SF standard deviation ([path_loss](#path_loss)) of each
+  link
+- The values at the drop: the first row of the segment of the terminal and the site at its wrap image, as in
+  [generate_rays](#generate_rays); the values of a link do not depend on the other requested links
+
+### Declaration:
+```cpp
+arma::cube quadriga_lib::get_link_lsp(
+    const layout &layout,
+    const uint_list &i_link = {});
+```
+
+### Inputs:
+- **`layout`** — Layout with links from [init_link_states](#init_link_states); throws if a member that determines the links changed since
+  then, or if the sizes of its members do not match
+- **`i_link`** *(optional)* — Propagation links, 0-based, without repetition; omitted = all; `[n_out]`
+
+### Returns:
+- LSPs per link (in the order of `i_link`) and frequency, the last dimension as in [lsp_generate](#lsp_generate): delay spread DS in
+  [s], K-factor KF and shadow fading SF as power ratios, azimuth spreads of departure and arrival ASD, ASA and elevation
+  spreads ESD, ESA in [deg], cross-polarization ratio XPR (power ratio); `[n_out, n_freq, 8]`
+
+### Notes:
+- **KF**: the power of the LOS ray over that of the other rays; 1e-10 for links whose conf file has no LOS ray
+  (`KF_mu` = -100 dB: NLOS and O2I). **SF**: the shadow fading of the link gain at the drop, $10 \log_{10} \mathrm{SF}$ in dB
+- **Drawn and measured**: how the rays reproduce these values
+  - `"quadriga"`: the drawn KF and DS, at one frequency (several frequencies share the delays)
+  - TR methods: random cluster delays and powers; the DS is 0.75 to 1.2 times the drawn value for 80 % of the UMa NLOS
+    links, their KF slightly higher where clusters 25 dB below the strongest are dropped; the `_MF` methods shape the
+    clusters with the LSPs at the anchor frequency
+  - The angular spreads agree only statistically
+
+### See also:
+- [generate_rays](#generate_rays) (the rays drawn from these values)
+- [get_channels_tr38901](#get_channels_tr38901) (`chan_ind` names the link of each channel)
+- [lsp_generate](#lsp_generate) (the model of the values)
 
 ---
 <a id="init_link_states"></a>
@@ -7012,7 +7089,7 @@ void quadriga_lib::init_link_states(
 - **Scenario** of a link: the value of the terminal, else that of the site. A scenario family (e.g. `UMa`) draws the LOS
   and indoor state, a conf name of the family table (e.g. `UMa_NLOS_O2I`, also with the prefix `3GPP_38.901_v19_`) fixes
   them, and any other name is a user conf file, used in either state without O2I loss. A conf that several families list
-  (`Indoor_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
+  (`InH_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
   with [conf_file_list](#conf_file_list), the folders of `config_dirs` first; a conf name of the family table reads the shipped file,
   which a file in `config_dirs` replaces only under its full name (e.g. `3GPP_38.901_v19_UMa_NLOS.conf`)
 - **Wrap image** (`layout.links.image`): the lattice image $m a_1 + n a_2$ of the site (`layout.wrap`; one
@@ -7158,50 +7235,6 @@ void quadriga_lib::layout_csv_write(
 ### See also:
 - [layout_csv_read](#layout_csv_read) (reads a layout)
 - [layout](#layout) (the class that is written)
-
----
-<a id="link_lsp"></a>
-## link_lsp
-Large-scale parameters of the propagation links of a layout, as drawn for their rays
-
-Also in: [MATLAB](quadriga_lib_api_mex.md#link_lsp) · [Python](quadriga_lib_api_python.md#link_lsp)
-
-- The delay spread, K-factor, shadow fading, angular spreads and cross-polarization ratio that [generate_rays](#generate_rays)
-  draws for each link from its conf file before it draws the clusters and rays, without drawing the rays
-- The values at the drop: the first row of the segment of the terminal and the site at its wrap image, as in
-  [generate_rays](#generate_rays); the values of a link do not depend on the other requested links
-
-### Declaration:
-```cpp
-arma::cube quadriga_lib::link_lsp(
-    const layout &layout,
-    const uint_list &i_link = {});
-```
-
-### Inputs:
-- **`layout`** — Layout with links from [init_link_states](#init_link_states); throws if a member that determines the links changed since
-  then, or if the sizes of its members do not match
-- **`i_link`** *(optional)* — Propagation links, 0-based, without repetition; omitted = all; `[n_out]`
-
-### Returns:
-- LSPs per link (in the order of `i_link`) and frequency, the last dimension as in [lsp_generate](#lsp_generate): delay spread DS in
-  [s], K-factor KF and shadow fading SF as power ratios, azimuth spreads of departure and arrival ASD, ASA and elevation
-  spreads ESD, ESA in [deg], cross-polarization ratio XPR (power ratio); `[n_out, n_freq, 8]`
-
-### Notes:
-- **KF**: the power of the LOS ray over that of the other rays; 1e-10 for links whose conf file has no LOS ray
-  (`KF_mu` = -100 dB: NLOS and O2I). **SF**: the shadow fading of the link gain at the drop, $10 \log_{10} \mathrm{SF}$ in dB
-- **Drawn and measured**: how the rays reproduce these values
-  - `"quadriga"`: the drawn KF and DS, at one frequency (several frequencies share the delays)
-  - TR methods: random cluster delays and powers; the DS is 0.75 to 1.2 times the drawn value for 80 % of the UMa NLOS
-    links, their KF slightly higher where clusters 25 dB below the strongest are dropped; the `_MF` methods shape the
-    clusters with the LSPs at the anchor frequency
-  - The angular spreads agree only statistically
-
-### See also:
-- [generate_rays](#generate_rays) (the rays drawn from these values)
-- [get_channels_tr38901](#get_channels_tr38901) (`chan_ind` names the link of each channel)
-- [lsp_generate](#lsp_generate) (the model of the values)
 
 ---
 <a id="sample_track"></a>

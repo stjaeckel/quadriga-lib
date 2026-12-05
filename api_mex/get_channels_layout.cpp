@@ -79,7 +79,7 @@ channels = quadriga_lib.get_channels_layout( layout );
 ## See also:
 - [[init_link_states]], [[generate_rays]], [[get_channels_from_rays]] (the three stages)
 - [[generate_layout]] (layouts of the TR scenarios)
-- [[link_lsp]] (large-scale parameters of the links; it needs the link states, so call [[init_link_states]] first and
+- [[get_link_lsp]] (large-scale parameters of the links; it needs the link states, so call [[init_link_states]] first and
   pass that layout to both functions)
 MD!*/
 

@@ -140,13 +140,13 @@ namespace quadriga_lib
     // - Mean and std per link and frequency from the scenario parameters (incl. LSP_fc_min, ES_D_mu_B/C/D);
     //   cross-correlation by the root of the LSP cross-correlation matrix; transformation to linear values
     // - Same random values for all frequencies (TR 7.6.5)
-    void lsp_generate(
+    // - Returns [n_link, n_freq, 8]: DS [s], KF, SF [linear], ASD, ASA, ESD, ESA [deg], XPR [linear]
+    arma::cube lsp_generate(
         const std::unordered_map<std::string, double> &scenpar, // Scenario parameters
         const double_list &center_freq,                         // Carrier frequencies in [Hz], [n_freq]
         const double_mat &tx_pos,                               // Tx positions, [3, 1], [1, 3] or [3, n_link]
         const double_mat &rx_pos,                               // Rx positions, [3, n_link]
         const arma::mat &rnd,                                   // Random values from gbsm_draw ("lsf"), [n_link, 11]
-        arma::cube &lsp,                                        // Output: [n_link, n_freq, 8]: DS [s], KF, SF [linear], ASD, ASA, ESD, ESA [deg], XPR [linear]
         const arma::mat &sf_sigma_dB = arma::mat(),             // Optional: SF std in [dB] from path_loss, replaces the scenpar value, [n_link, n_freq]
         arma::vec *abs_toa = nullptr,                           // Optional output: Absolute TOA offset in [s], 0 if disabled, [n_link]
         arma::cx_mat *gr_eps = nullptr,                         // Optional output: Ground permittivity, imaginary part >= 0, TR eq. 7.6-40: conj(gr_eps), [n_link, n_freq]

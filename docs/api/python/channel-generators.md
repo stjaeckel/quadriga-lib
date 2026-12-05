@@ -878,9 +878,10 @@ Simulation settings:
   nan = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF; default: nan
 - **`bandwidth`**, **`n_ray_max`** — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB` methods only (an error otherwise), from which the number of rays follows (see [init_link_states](network-layouts-and-mobility.md#init_link_states)); 0 = only the
   array size counts; wide bands need `output` = `"rays"`: a tap sums rays of different delays; default: 0, 100
-- **`ut_pos`** — UTs at given positions in m, in the layout coordinates (BS1 or the hall centre at the origin), e.g. a
-  line of positions from a site; the `n_ut` random UTs per cell follow (`n_ut` = 0: only these); NaN z = the `ut`
-  height if given, else that of the scenario (in a building: the drawn floor); `(3, n_pos)` or `(3,)`; default: None
+- **`ut_pos`** — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the origin), e.g. a
+  line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs
+  per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes); `(3, n_pos)` or `(3,)`;
+  default: None
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: None
 - **`stack`** — Snapshot layout of the channels as in [channel](channel-data-and-processing.md#channel); default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -904,7 +905,7 @@ Simulation settings:
   - row 1: UT, the Rx node of `layout` (`UT1` = 0) and the row of `gain_dB`
   - row 2: frequency, the entry of `center_freq`
   - row 3: link, the index into the arrays of `layout["links"]` (LOS and indoor state, conf name), shared by the
-    sectors of a site; [link_lsp](network-layouts-and-mobility.md#link_lsp) gives its large-scale parameters
+    sectors of a site; [get_link_lsp](network-layouts-and-mobility.md#get_link_lsp) gives its large-scale parameters
 
 ### Example:
 ```python
@@ -913,7 +914,7 @@ import quadriga_lib as qd
 bs = qd.arrayant.generate_antenna( "3gpp", center_freq=3.5e9, panel=[4, 4, 1, 1] )
 ut = qd.arrayant.generate_antenna( "xpol" )
 chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=10, seed=1 )  # 19 sites
-lsp = qd.layout.link_lsp( layout )[chan_ind[3], chan_ind[2]]    # LSPs of each channel, (n_channel, 8)
+lsp = qd.layout.get_link_lsp( layout )[chan_ind[3], chan_ind[2]]   # LSPs of each channel, (n_channel, 8)
 chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMi", 3.5e9, n_ut=10, seed=1, grid=[0],
                                                       time_grid=[0.1] )
 
@@ -950,7 +951,9 @@ chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut
   sites are held
 - **UTs at given positions** get the drop rules of the site with the nearest wrap image:
   - indoor or car state from the O2I fields at their position with the `indoor` share, floor, heading, speed and
-    direction; a finite z is used as given (in a building: its floor)
+    direction
+  - height: a finite z is used as given (in a building: its floor); NaN = the `ut` height if given, else that of the
+    scenario (in a building: a drawn floor)
   - no minimum distance (`ut` entry 1 applies to the random UTs only) and no drop area
   - they move with `time_grid` like dropped UTs; `ut=[nan, nan, 0]` keeps them still
   - the random UTs follow with names after them, so placing UTs changes their heading, direction and floor
@@ -964,9 +967,9 @@ chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut
 - **Uplink**: the transposed downlink (reciprocal channel, the same Doppler shift), with the two ends swapped in all
   members and the name; `chan_ind` and `gain_dB` keep the downlink meaning. This is the uplink of a TDD system; for FDD,
   add the uplink frequency to `center_freq`
-- **Large-scale parameters per channel**: `qd.layout.link_lsp(layout)[chan_ind[3], chan_ind[2]]`, one row of 8 per
+- **Large-scale parameters per channel**: `qd.layout.get_link_lsp(layout)[chan_ind[3], chan_ind[2]]`, one row of 8 per
   channel; the LOS state is `layout["links"]["los"][chan_ind[3]]` (1 = LOS; a UT in a building uses the
-  `*_LOS_O2I` conf, which has no LOS ray: [link_lsp](network-layouts-and-mobility.md#link_lsp) gives KF = 1e-10)
+  `*_LOS_O2I` conf, which has no LOS ray: [get_link_lsp](network-layouts-and-mobility.md#get_link_lsp) gives KF = 1e-10)
 - **Memory**: about 90 kB per snapshot for the 57 UTs of the default UMa drop with 2 × 2 ports (16 to 25 taps);
   `links` = `"all"` multiplies it by the number of BS sectors; `"site"` by the sectors per site (3)
 
