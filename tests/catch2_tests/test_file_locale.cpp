@@ -2,8 +2,9 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// The text file formats (QDANT, OBJ with its MTL and material CSV, Mitsuba XML) write and read numbers with '.' as
-// decimal point, also when the program runs with a decimal-comma locale (C locale and global C++ locale).
+// The text file formats (QDANT, OBJ with its MTL and material CSV, Mitsuba XML, the OBJ of export_pattern_obj) write
+// and read numbers with '.' as decimal point, also when the program runs with a decimal-comma locale (C locale and
+// global C++ locale).
 // Oracle: the written values and number texts; a locale-dependent conversion writes "0,5" or reads "0.5" as 0.
 
 #include <catch2/catch_test_macros.hpp>
@@ -55,7 +56,7 @@ TEST_CASE("File formats - numbers do not depend on the locale")
     std::unordered_map<std::string, std::vector<double>> prop = {{"a", {1.5}}, {"att", {2.25}}};
     arma::fmat mesh_f = {{0.1f, 0.2f, 0.3f, 1.1f, 0.2f, 0.3f, 0.1f, 1.2f, 0.3f}};
 
-    std::string used, decimal_point, txt_qdant, txt_obj, txt_obj_f, txt_mtl, txt_csv, txt_xml;
+    std::string used, decimal_point, txt_qdant, txt_obj, txt_obj_f, txt_mtl, txt_csv, txt_xml, txt_pat, txt_pat_mtl;
     arma::mat mesh_in, bsdf_in;
     arma::fmat mesh_in_f;
     std::unordered_map<std::string, std::vector<double>> prop_in;
@@ -98,9 +99,13 @@ TEST_CASE("File formats - numbers do not depend on the locale")
             quadriga_lib::mitsuba_xml_file_write<double>("test_locale.xml", vert_list, face_ind, arma::uvec(n_face, arma::fill::zeros),
                                                          mtl_ind, {"obj"}, {"mat"}, bsdf);
             txt_xml = text("test_locale.xml");
+
+            quadriga_lib::export_pattern_obj("test_locale_pat.obj", ant);
+            txt_pat = text("test_locale_pat.obj"), txt_pat_mtl = text("test_locale_pat.mtl");
         }
     }
-    for (const char *f : {"test_locale.qdant", "test_locale.obj", "test_locale.mtl", "test_locale.csv", "test_locale_f.obj", "test_locale.xml"})
+    for (const char *f : {"test_locale.qdant", "test_locale.obj", "test_locale.mtl", "test_locale.csv", "test_locale_f.obj", "test_locale.xml",
+                          "test_locale_pat.obj", "test_locale_pat.mtl"})
         std::remove(f);
     std::filesystem::remove_all("test_locale_meshes");
     if (used.empty())
@@ -138,4 +143,14 @@ TEST_CASE("File formats - numbers do not depend on the locale")
     CHECK(has(txt_xml, "name=\"eta\" value=\"1.5\""));
     CHECK(has(txt_xml, "name=\"metallic\" value=\"0.25\""));
     CHECK(!has(txt_xml, "0,25"));
+
+    auto line_of = [](const std::string &txt, const std::string &start) // first line that begins with 'start'
+    {
+        const size_t p = txt.find("\n" + start);
+        return p == std::string::npos ? std::string() : txt.substr(p + 1, txt.find('\n', p + 1) - p - 1);
+    };
+    const std::string pat_v = line_of(txt_pat, "v "), pat_kd = line_of(txt_pat_mtl, "Kd ");
+    INFO(pat_v << " / " << pat_kd);
+    CHECK((!pat_v.empty() && pat_v.find(',') == std::string::npos && pat_v.find('.') != std::string::npos));
+    CHECK((!pat_kd.empty() && pat_kd.find(',') == std::string::npos && pat_kd.find('.') != std::string::npos));
 }

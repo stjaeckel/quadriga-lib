@@ -10,6 +10,7 @@
 #include <cmath>
 #include <fstream>
 #include <iomanip>
+#include <locale>
 #include <stdexcept>
 #include <string>
 
@@ -213,6 +214,7 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
 
     // Export colormap to material file
     std::ofstream outFile(fn_mtl);
+    outFile.imbue(std::locale::classic()); // '.' as decimal point under any global C++ locale
     if (!outFile.is_open())
         throw std::runtime_error("Cannot create file '" + fn_mtl + "'.");
     {
@@ -230,6 +232,7 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
 
     // Write OBJ file
     outFile = std::ofstream(fn);
+    outFile.imbue(std::locale::classic()); // a new stream takes the global locale again
     if (!outFile.is_open())
         throw std::runtime_error("Cannot create file '" + fn + "'.");
     {
