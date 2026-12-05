@@ -458,6 +458,9 @@ Also in: [MATLAB](../mex/geometry-based-stochastic-model.md#gbsm_init) · [Pytho
   one for all generators of the set; without it, far-apart links keep a correlation residual of rms
   `1/sqrt(2·n_coeff)` that is the same in every drop (see [sos_init](sum-of-sinusoids-random-number-generator.md#sos_init)). Not requested: no rotation. The `"lsf"`
   bias removal uses the rotated frequencies, so pass the same `rotation` to [gbsm_draw](#gbsm_draw)
+- Within one drop, the columns of a set keep a sample cross-correlation of rms about `1/sqrt(2·n_coeff)` (0.04 for 256
+  sinusoids, also with `rotation`), so the inter-LSP correlations of one drop of 3000 links differ from those of the
+  conf file by about 0.04 rms, single pairs by up to about 0.15; this averages out over drops
 - The SOS phases and the rotation are a fixed function of `seed`, `set_type` and `set_id`, equal on all platforms
   within rounding (bias-removed `"lsf"` phases within about 2e-14 rad; they also depend on whether the rotation is
   requested); the sets are independent; each scenario of a site needs its own seed

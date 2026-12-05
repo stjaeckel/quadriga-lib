@@ -173,6 +173,11 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.eval_antennas(L)
         with self.assertRaisesRegex(ValueError, "center_freq"):  # C++: not ascending
             quadriga_lib.layout.eval_antennas(L, center_freq=[3.5e9, 2e9])
+        Lb = quadriga_lib.layout.eval_antennas(L, center_freq=[2e9, 3.5e9])  # arrays per band keep their frequencies
+        for f in (2e9, 3.5e9):
+            Lb = quadriga_lib.layout.set_antenna_array(Lb, quadriga_lib.arrayant.generate_antenna("omni"), center_freq=f)
+        with self.assertRaisesRegex(ValueError, "Entry 0: Input 'center_freq' does not match; .* evaluated array at the band 2000000000 Hz"):
+            quadriga_lib.layout.eval_antennas(Lb, center_freq=[1e9, 3.5e9])
 
 
 if __name__ == "__main__":

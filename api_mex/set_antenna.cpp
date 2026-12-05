@@ -63,8 +63,9 @@ layout = quadriga_lib.set_antenna( layout, 2, true, [ 1, 2 ] );
 
 ## Notes:
 - **Bands**: with `center_freq`, only that band of the antenna of the nodes is set. A frequency that is not in
-  `layout_in.center_freq` is added; the other bands of the nodes keep their antenna, and nodes that shared the old entry
-  keep it. Until all bands of a node are set, the layout is not valid, and the functions that check it name the node
+  `layout_in.center_freq` is added; the other bands of the nodes keep their antenna (nodes on the generic antenna keep
+  it as an `xpol` line), and nodes that shared the old entry keep it. Until all bands of a node are set, the layout is
+  not valid, and the functions that check it name the node
 - **Bands set one by one**: such a node keeps one line per band, also when the lines are equal, so a band added later is
   reported as not set for it. In a layout with one band, the line of a node set for that band also covers bands added
   later

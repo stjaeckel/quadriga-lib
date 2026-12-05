@@ -184,6 +184,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, grid=[0], ut_pos=np.zeros((2, 1)))
         with self.assertRaisesRegex(TypeError, "Input 'wrap' must be a bool"):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", grid=[0], wrap=0)
+        with self.assertRaisesRegex(ValueError, "Input 'ut_pos': the UT of column 0 is at the position of site 'BS1'"):  # no link
+            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, grid=[0], ut_pos=[0.0, 0.0, 25.0])
 
     def test_defaults_and_keywords(self):
         # Positional center_freq; the default is 3.5 GHz; other optional arguments are keyword-only; None = default

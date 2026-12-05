@@ -31,13 +31,13 @@ assertTrue( isempty( L.antenna ) );                                             
 L3 = quadriga_lib.set_antenna_array( L, ant, true, 2 );
 assertEqual( L3.rx.i_antenna, uint32( [ 0; 1 ] ) );
 assertEqual( L3.tx.i_antenna, uint32( [ 0; 0 ] ) );
-L4 = quadriga_lib.set_antenna_array( L, ant, false, [], 3.5e9 );               % one band: the other band is not set yet
+L4 = quadriga_lib.set_antenna_array( L, ant, false, [], 3.5e9 );               % one band: the other keeps the generic antenna
 assertEqual( L4.center_freq, [ 2e9; 3.5e9 ] );
 assertEqual( L4.tx.i_antenna, uint32( [ 1; 1 ] ) );
 assertEqual( size( L4.antenna{1} ), [ 1, 2 ] );
 assertEqual( numel( L4.antenna{1}(2).e_theta ), numel( ant.e_theta ) );
-assertTrue( isempty( L4.antenna{1}(1).e_theta ) );                          % band 1 is not evaluated
-L4b = quadriga_lib.set_antenna( L4, 'dipole', [], true );                       % the Tx arrays pass through C++ unchanged, also the band that is not evaluated
+assertEqual( size( L4.antenna{1}(1).e_theta, 3 ), 2 );                          % band 1: the generic antenna (xpol)
+L4b = quadriga_lib.set_antenna( L4, 'dipole', [], true );                       % the Tx arrays pass through C++ unchanged
 assertTrue( isequaln( L4b.antenna{1}, L4.antenna{1} ) );
 
 %% Outputs: none

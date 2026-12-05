@@ -37,7 +37,8 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, o
 - **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else the system random device; default: -1
 - **`ut_pos`** — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a site. They
   come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these.
-  A NaN z gets the usual UT height (Notes); `[3, n_pos]`; default: `[]`
+  A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of its wrap images has no link and raises
+  an error; `[3, n_pos]`; default: `[]`
 
 ## Outputs:
 - **`layout_out`** — The layout with the Rx nodes replaced by the dropped UTs
@@ -58,8 +59,8 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, o
 - **UTs at given positions** get the drop rules of the site with the nearest wrap image:
   - indoor or car state from the O2I fields at their position with the `indoor` share, floor, `d2d_in`, heading, speed
     and direction
-  - height: a finite z is used as given (in a building: its floor); NaN = the `ut` height if given, else that of the
-    scenario (in a building: a drawn floor)
+  - height: a finite z is used as given (in a building: its floor, which must be at most 1000); NaN = the `ut` height
+    if given, else that of the scenario (in a building: a drawn floor)
   - no minimum distance and no drop area
 - **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `per_cell` ordered by cell.
   The drop is a function of the seed and does not depend on the thread count; each UT draws its heading, direction and

@@ -121,6 +121,11 @@ assert_throws( @() out2( L ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.eval_antennas( 1 ), 'Input ''layout_in'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.eval_antennas( L ), 'the element spacing is given in wavelengths, but the layout has no frequency' );      % C++
 assert_throws( @() quadriga_lib.eval_antennas( L, [ 3.5e9, 2e9 ] ), 'center_freq' );                                                     % C++
+Lb = quadriga_lib.eval_antennas( L, [ 2e9, 3.5e9 ] );                                                                                % arrays per band keep their frequencies
+omni = quadriga_lib.generate_antenna( 'omni', 10 );
+Lb = quadriga_lib.set_antenna_array( Lb, omni, false, [], 2e9 );
+Lb = quadriga_lib.set_antenna_array( Lb, omni, false, [], 3.5e9 );
+assert_throws( @() quadriga_lib.eval_antennas( Lb, [ 1e9, 3.5e9 ] ), 'evaluated array at the band 2000000000 Hz' );                  % C++
 
 end
 

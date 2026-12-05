@@ -83,7 +83,7 @@ What an empty cell means depends on the class of the column:
 | `speed` | Held | m/s | Speed from this row on, >= 0; default 0 |
 | `scenario` | Held | | Scenario family (e.g. `UMa`) or conf name (e.g. `UMa_NLOS`, or the name of a user conf file, never a path); empty: none. On the Tx file, constant along the rows of a site; on the Rx file, a change starts a new segment |
 | `indoor` | Held | | Indoor state: -1 draw (default), 0 outdoor, 1 building, 2 car, 3 residential building |
-| `floor` | Held | | Floor number from 1; -1 (default): derived from `z` |
+| `floor` | Held | | Floor number from 1; -1 (default): derived from `z` as round((z - 1.5) / 3) + 1, at least 1; in a building, above 1000 is an error |
 | `d2d_in` | Held | m | Indoor 2D distance, >= 0; NaN (default): drawn |
 | `d_clutter`, `r_clutter`, `h_clutter` | Fixed, Tx file | m, 1, m | Clutter size, density and height of the InF scenarios; default: that of the model |
 | `scenpar.<key>` | Fixed, Tx file | as the key | Overrides one scenario parameter for the links of the site, e.g. `scenpar.DS_VS`; the keys are listed in [Scenario conf files](formats.html#conf-keys) |

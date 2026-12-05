@@ -122,7 +122,7 @@ Class for a network layout: Tx and Rx nodes, antennas, frequencies and link stat
 | Function | Description |
 | -------- | ----------- |
 | `.n_antenna()` | Number of antennas: length of `antenna_args`, or of `antenna` if there are no descriptions |
-| `.eval_antennas(center_freq)` | Generates the arrays of `antenna` that are not evaluated yet (see Notes); a frequency list in [Hz] (optional) replaces `center_freq` and regenerates all |
+| `.eval_antennas(center_freq)` | Generates the arrays of `antenna` that are not evaluated yet (see Notes); a frequency list in [Hz] (optional) replaces `center_freq` and regenerates all (see Notes) |
 | `.is_valid()` | `std::string`: empty if the object is valid, else an error message (see Notes) |
 
 ## Notes:
@@ -137,6 +137,8 @@ Class for a network layout: Tx and Rx nodes, antennas, frequencies and link stat
   nodes use the generic antenna, except `ula` and `3GPP` arrays and antennas with a `grip`, which the channel
   functions and [[attach_terminals]] reject. Throws for a band without description and for an array spaced in
   wavelengths or an antenna with a `grip` in a layout without frequencies
+- **New frequencies** (`eval_antennas` with a list): arrays without description are kept; the new list must fit them:
+  the same number of bands and, for a band that holds such an array, the same frequency
 - **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
   surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
   link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
@@ -183,7 +185,7 @@ The Tx nodes or the Rx nodes of a layout, as a table of flat arrays
 | `arma::vec time` | `[n_row]` | Time in [s]; NaN on all rows of a node = not given; empty = none |
 | `std::vector<std::string> scenario` | `[n_row]` | Scenario family or conf name, "" = none; empty = none |
 | `arma::s32_vec indoor` | `[n_row]` | -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1 |
-| `arma::s32_vec floor` | `[n_row]` | Floor number from 1, -1 = from z; empty = all -1 |
+| `arma::s32_vec floor` | `[n_row]` | Floor number from 1, -1 = from z: round((z - 1.5) / 3) + 1, at least 1, above 1000 an error in a building; empty = all -1 |
 | `arma::vec d2d_in` | `[n_row]` | Indoor 2D distance in [m], NaN = draw; empty = all NaN |
 | `arma::mat clutter` | `[3, n_node]` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN |
 | `std::unordered_map<std::string, arma::vec> scenpar_override` | each `[n_node]` | Overrides of scenario parameters by key, NaN = none |
@@ -222,9 +224,9 @@ std::string quadriga_lib::layout_nodes::is_valid() const
     const arma::uword nn = (arma::uword)name.size(), nr = pos.n_cols;
     if (sector.n_elem != nn || i_antenna.n_elem != nn || offset.n_elem != nn)
         return "Members 'name', 'sector', 'i_antenna' and 'offset' must have one entry per node.";
-    if (pos.n_rows != 3 && nr != 0)
+    if (pos.n_rows != 3 && pos.n_rows + nr != 0)
         return "Member 'pos' must have 3 rows.";
-    if ((orientation.n_rows != 3 && nr != 0) || orientation.n_cols != nr)
+    if ((orientation.n_rows != 3 && orientation.n_rows + nr != 0) || orientation.n_cols != nr)
         return "Member 'orientation' must have 3 rows and one column per row of 'pos'.";
     if (!direction.is_empty() && (direction.n_rows != 2 || direction.n_cols != nr))
         return "Member 'direction' must be empty or have 2 rows and one column per row of 'pos'.";
@@ -991,7 +993,7 @@ void qd_set_antenna(quadriga_lib::layout &L, const antenna_cells *cells, const q
     {
         antenna_cells need = cells != nullptr ? *cells : antenna_cells();
         if (!std::isnan(freq))
-            need[0] = "f";
+            need[0] = "f", need[c_antenna - cf] = "a"; // The generic antenna of other bands is an xpol line
         const std::vector<std::string> cols = qd_cols_with(S.cols, need);
         rewrite_antenna_lines(S.args, S.cols, cols);
         S.cols = cols;
@@ -1064,9 +1066,11 @@ void qd_set_antenna(quadriga_lib::layout &L, const antenna_cells *cells, const q
             slot = old_sl.size() == 1 ? old_sl[0] : (old_sl.size() == nf ? old_sl[b] : qd_slot());
         if (a != 0 && (old.empty() || old[0].empty())) // One array for all bands
             return;
-        antenna_cells m; // One line for all bands, or no antenna: no description for the band
+        antenna_cells m; // One line for all bands, or the generic antenna: an xpol line, as the channel functions use it
         if (a != 0)
             m = parse_antenna_line(old[0], S.cols);
+        else
+            m[c_antenna - cf] = "xpol";
         m[0] = format_value(S.freq[b]);
         line = join_antenna_line(m, S.cols);
     };
@@ -1195,19 +1199,25 @@ void qd_layout::eval_antennas(quadriga_lib::layout &L, const arma::vec &center_f
         {
             const std::vector<std::string> &lines = S.args[i];
             const std::string nfs = "Input 'center_freq' has " + std::to_string(nf) + " frequencies; " + who[i] + ": the antenna has ";
-            if ((lines.empty() || (lines.size() == 1 && lines[0].empty())) && S.slots[i].size() > 1 && S.slots[i].size() != nf)
+            const bool no_lines = lines.empty() || (lines.size() == 1 && lines[0].empty());
+            if (no_lines && S.slots[i].size() > 1 && S.slots[i].size() != nf)
                 throw std::invalid_argument(nfs + "evaluated arrays for " + std::to_string(S.slots[i].size()) + " bands.");
-            if (lines.size() < 2)
-                continue;
-            if (lines.size() != nf)
+            if (!no_lines && lines.size() > 1 && lines.size() != nf)
                 throw std::invalid_argument(nfs + "one line for each of " + std::to_string(lines.size()) + " bands.");
+            if (lines.size() < 2 && !(no_lines && S.slots[i].size() > 1))
+                continue;
+            // One array or line per band: a line must name the new frequency of its band, an array keeps the old one
             for (size_t b = 0; b < nf; ++b)
             {
                 double f = 0.0;
-                const std::string cell = lines[b].empty() ? std::string() : parse_antenna_line(lines[b], S.cols)[0];
-                if (!lines[b].empty() && (qd_csv::parse_number(cell, f) != qd_csv::number_status::ok || !same_freq(f, center_freq_new[b])))
+                const bool array = no_lines || lines[b].empty();
+                const std::string cell = array ? std::string() : parse_antenna_line(lines[b], S.cols)[0];
+                if (!array && (qd_csv::parse_number(cell, f) != qd_csv::number_status::ok || !same_freq(f, center_freq_new[b])))
                     throw std::invalid_argument("Entry " + std::to_string(b) + ": Input 'center_freq' does not match; " + who[i] +
                                                 ": the antenna has the band '" + cell + "'.");
+                if (array && !same_freq(S.freq[b], center_freq_new[b]))
+                    throw std::invalid_argument("Entry " + std::to_string(b) + ": Input 'center_freq' does not match; " + who[i] +
+                                                ": the antenna has an evaluated array at the band " + qd_csv::format_number(S.freq[b]) + " Hz.");
             }
         }
         for (size_t i = 0; i < S.args.size(); ++i) // The lines are generated again; evaluated arrays stay
@@ -1301,8 +1311,9 @@ quadriga_lib::set_antenna(L, arma::uvec{2}, true, {0, 1});
 
 ## Notes:
 - **Bands**: with `center_freq`, only that band of the antenna of the nodes is set. A frequency that is not in
-  `layout.center_freq` is added; the other bands of the nodes keep their antenna, and nodes that shared the old entry
-  keep it. Until all bands of a node are set, `layout.is_valid()` reports it
+  `layout.center_freq` is added; the other bands of the nodes keep their antenna (nodes on the generic antenna keep it
+  as an `xpol` line), and nodes that shared the old entry keep it. Until all bands of a node are set,
+  `layout.is_valid()` reports it
 - **Bands set one by one**: such a node keeps one line per band, also when the lines are equal, so a band added later is
   reported as not set for it. In a layout with one band, the line of a node set for that band also covers bands added
   later

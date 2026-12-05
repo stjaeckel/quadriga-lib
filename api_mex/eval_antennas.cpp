@@ -42,7 +42,8 @@ layout_out = quadriga_lib.eval_antennas( layout_in, center_freq );
   Until an antenna is evaluated (its entry of `antenna` holds no arrays, or an array without elements), its nodes use
   the generic antenna, except `ula` and `3GPP` arrays and antennas with a `grip`, which the channel functions and
   [[attach_terminals]] reject
-- **New frequencies**: arrays without a description are kept and must fit the new list
+- **New frequencies**: arrays without description are kept; the new list must fit them: the same number of bands
+  and, for a band that holds such an array, the same frequency
 - **Errors**: a band without description, and an array spaced in wavelengths or an antenna with a `grip` in a layout
   without frequencies raise an error; the message names the node
 - This is the member function `eval_antennas` of the C++ layout class; its in/out argument `layout` is split into

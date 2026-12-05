@@ -2093,3 +2093,20 @@ TEST_CASE("generate_rays - the _LB methods take the rays per cluster from the ba
         }
     CHECK(r0[0][1].method == "38.901_LB");
 }
+
+TEST_CASE("init_link_states - a building UT above floor 1000 throws")
+{
+    // 'floor' -1 takes the floor from z: 1e10 m is far above floor 1000. Outdoors, the height needs no floor
+    quadriga_lib::layout L = two_sites(four_uts());
+    L.rx.pos(2, 0) = 1.0e10;
+    L.rx.indoor = {1, 0, 0, 0};
+    CHECK(qd_layout_throws([&] { quadriga_lib::init_link_states(L); }) == "Terminal 'UT1': in a building, its height gives a floor above 1000; set its 'floor'.");
+    CHECK(L.links.empty());
+    L.rx.indoor = {0, 0, 0, 0};
+    quadriga_lib::init_link_states(L);
+    // An edited building state of the links of UT1 throws in the later stages
+    for (arma::uword l = 0; l < L.links.n_link(); ++l)
+        if (L.links.i_rx[l] == 0)
+            L.links.indoor[l] = 1;
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_rays(L); }) == "Terminal 'UT1': in a building, its height gives a floor above 1000; set its 'floor'.");
+}

@@ -48,8 +48,9 @@ layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacin
 - **`bs`** — `[height, tilt, azimuth offset]` of the BSs in [m], [deg], [deg]: the mechanical tilt (positive down) and
   an offset added to the boresights; default: `None`
 - **`ut`** — `[height, min distance, speed, bank, tilt, heading]` of the UTs in [m], [m], [m/s], [deg], [deg], [deg]; a
-  value replaces the rule of the preset for all UTs (building UTs get the floor from a given height; the speed of the
-  lanes also sets the gaps); min distance (not for roads) and speed >= 0; default: `None`
+  value replaces the rule of the preset for all UTs (building UTs get the floor from a given height, which must give
+  floor 1000 or less; the speed of the lanes also sets the gaps); min distance (not for roads) and speed >= 0;
+  default: `None`
 - **`indoor`** — `[indoor ratio, min floors, max floors, floor height]`: share of building UTs in [0, 1] (presets with
   O2I states); range of `N_fl`, whole numbers in [1, 1000] (UMi, UMa, Dense Urban); floor height in [m], > 0 (UMi, UMa,
   SMa, Dense Urban); default: `None`
@@ -89,8 +90,9 @@ layout = qd.layout.set_antenna( layout, "3GPP", {"panel": [4, 4, 1, 2]} )
 - **ITU-R M.2412 presets** (Report M.2412-0, section 8.3 and Table 5): geometry and drop only, mechanical tilt 0; option
   `config` 1, 2, 3 for the configurations A, B, C (default 1); the minimum distance and O2I fields of the TR 38.901
   model that the Report maps the environment to. `d2d_in` is the TR 38.901 minimum of two uniforms (a library choice;
-  the Report's model A at or below 6 GHz uses one uniform). The building-loss shares of Table 5 (20 % high, 80 % low
-  loss) are set with `o2i_low = 0.8` of [[init_link_states]], not by the preset
+  the Report's model A at or below 6 GHz uses one uniform). The building-loss shares of Table 5 are set with `o2i_low`
+  of [[init_link_states]], not by the preset: 0.8 (20 % high, 80 % low loss) for Dense Urban and Urban Macro mMTC, 1.0
+  (100 % low loss) for Urban Macro URLLC and Rural (no effect there: RMa has only the low-loss model)
   - `M.2412_InH`: as `38.901_InH_Open` with UT height 1.5 m, without scenario and scenario parameters
   - `M.2412_DenseUrban`: as `38.901_UMa` with ISD 200 m; 80 % in buildings with floors, 20 % in cars at 30 km/h. Config
     3 adds 3 micro sites per macro TRxP, uniform in its cell, one TRxP each, `h_micro` high (option, 10 m), at least 35
@@ -193,7 +195,8 @@ layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut,
 - **`seed`** — Seed >= 0; -1 = `layout_in["seed"]` if it is set, else the system random device; default: -1
 - **`ut_pos`** — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a site. They
   come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these.
-  A NaN z gets the usual UT height (Notes); `(3, n_pos)` or `(3,)`; default: None
+  A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of its wrap images has no link and raises
+  an error; `(3, n_pos)` or `(3,)`; default: None
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
 
@@ -216,8 +219,8 @@ layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut,
 - **UTs at given positions** get the drop rules of the site with the nearest wrap image:
   - indoor or car state from the O2I fields at their position with the `indoor` share, floor, `d2d_in`, heading, speed
     and direction
-  - height: a finite z is used as given (in a building: its floor); NaN = the `ut` height if given, else that of the
-    scenario (in a building: a drawn floor)
+  - height: a finite z is used as given (in a building: its floor, which must be at most 1000); NaN = the `ut` height
+    if given, else that of the scenario (in a building: a drawn floor)
   - no minimum distance and no drop area
 - **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `per_cell` ordered by cell.
   The drop is a function of the seed and does not depend on the thread count; each UT draws its heading, direction and

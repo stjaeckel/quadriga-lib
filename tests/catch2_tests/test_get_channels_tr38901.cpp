@@ -206,6 +206,29 @@ TEST_CASE("get_channels_tr38901 - wrap switch: the nearest image or the real sit
     }
 }
 
+TEST_CASE("get_channels_tr38901 - a UT at the position of a site throws where its link would be missing")
+{
+    // One UMa site BS1 at (0, 0, 25 m): a UT at the BS position has no propagation link, so the call throws instead of
+    // returning one channel less; 0.1 m below it, both UTs get their channel
+    auto call = [&](const arma::mat &pos, bool wrap)
+    {
+        return quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 0, 1, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto", "taps",
+                                                  "large_scale", "serving", true, false, false, wrap, NAN, 0.0, 100, pos);
+    };
+    arma::mat P = {{0.0, 100.0}, {0.0, 0.0}, {25.0, 1.5}};
+    CHECK(qd_layout_throws([&] { call(P, true); }) ==
+          "Input 'ut_pos': the UT of column 0 is at the position of site 'BS1' (within 1e-4 m), where it has no propagation link.");
+    P(2, 0) = 24.9;
+    CHECK(call(P, true).size() == 2);
+
+    // At the wrap image +a1 of BS1: with wrap, the link uses that image and throws; without wrap, it uses the real site
+    const auto L0 = quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {0.0});
+    REQUIRE(L0.wrap.n_cols == 2);
+    const arma::mat Pw = arma::vec{L0.wrap(0, 0), L0.wrap(1, 0), 25.0};
+    CHECK(qd_layout_throws([&] { call(Pw, true); }).find("site 'BS1'") != std::string::npos);
+    CHECK(call(Pw, false).size() == 1);
+}
+
 TEST_CASE("get_channels_tr38901 - the minimum distance applies to the random UTs only")
 {
     // ut entry 1 = 50 m with a UT placed 10 m from the site: kept; the 3 random UTs keep 50 m to the nearest image

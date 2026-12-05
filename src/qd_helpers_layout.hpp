@@ -833,13 +833,20 @@ namespace qd_layout
         return std::min(1 + (int)std::floor(u2 * (double)n_fl), n_fl);
     }
 
-    // Floor of a UT from its height when 'floor' is -1: max(round((z - 1.5) / 3) + 1, 1), the inverse of hUT = 3 (n_fl - 1) + 1.5
+    // Floor of a building UT from its height z and the floor height h: max(round((z - 1.5) / h) + 1, 1), the inverse of
+    // hUT = h (n_fl - 1) + 1.5, computed in double; 0 above floor 1000 (or for NaN), which the callers report
     // Used by:
+    // - generate_layout.cpp (qd_drop)
     // - layout_pipeline.cpp (qd_floor)
-    static inline int floor_from_z(double z) { return std::max((int)std::floor((z - 1.5) / 3.0 + 0.5) + 1, 1); }
+    static inline int floor_from_z(double z, double h = 3.0)
+    {
+        const double fl = std::floor((z - 1.5) / h + 0.5) + 1.0;
+        return fl <= 1000.0 ? (int)std::max(fl, 1.0) : 0;
+    }
 
     // generate_layout with the UTs at the positions 'ut_pos' ([3, n_pos], checked, NaN z = the rule of the site) placed before
-    // the drop, with the rules of the preset; quadriga_lib::generate_layout calls it without positions
+    // the drop, with the rules of the preset; quadriga_lib::generate_layout calls it without positions. A placed UT at a site
+    // throws; 'link_wrap' = false: the links will use the real sites only (the wrap images are not checked)
     // Used by:
     // - generate_layout.cpp (generate_layout)
     // - get_channels_tr38901.cpp (get_channels_tr38901)
@@ -847,7 +854,7 @@ namespace qd_layout
                                          const quadriga_lib::double_list &spacing, const quadriga_lib::double_list &grid,
                                          const quadriga_lib::double_list &area, const quadriga_lib::double_list &bs, const quadriga_lib::double_list &ut,
                                          const quadriga_lib::double_list &indoor, const std::unordered_map<std::string, std::vector<double>> &options,
-                                         bool per_cell, arma::sword seed, const quadriga_lib::double_mat &ut_pos);
+                                         bool per_cell, arma::sword seed, const quadriga_lib::double_mat &ut_pos, bool link_wrap);
 
     // Sets 'links.i_conf' and 'links.gbsm_seed' to the conf and seed that the channel pipeline derives from the edited 'los'
     // and 'indoor' of each link, so that the links describe the simulated state; the channels stay the same

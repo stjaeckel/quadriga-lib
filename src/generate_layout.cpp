@@ -545,7 +545,12 @@ namespace
                 state = building ? (residential ? 3 : 1) : (car ? 2 : 0);
                 int fl = 1;
                 if (building && floors && !std::isnan(h)) // The floor of the given height
-                    fl = std::max((int)std::floor((h - 1.5) / r.floor_height + 0.5) + 1, 1);
+                {
+                    fl = qd_layout::floor_from_z(h, r.floor_height);
+                    if (fl == 0)
+                        throw std::invalid_argument(std::string("Input '") + (std::isnan(u.z) ? "ut" : "ut_pos") + "': the height " + qd_csv::format_number(h, 6, 15) +
+                                                    " m of a building UT gives a floor above 1000 (floor height " + qd_csv::format_number(r.floor_height, 6, 15) + " m).");
+                }
                 else if (building && floors) // TR 36.873 Table 6-1: hUT = 3 (n_fl - 1) + 1.5
                 {
                     const int n_lo = r.v.n_fl_max > 0 ? r.v.n_fl_min : (residential ? r.v.n_fl_res : r.v.n_fl_com);
@@ -574,10 +579,11 @@ namespace
 
     // The drop into the cells of the sites with 'cell' = 1 of a Tx side (valid); 'rules' per Tx node. The nodes of the other
     // sites form no cells: the UTs keep the minimum distance pd[i] from them (to d2D-out with the d2D-out rule of the cell),
-    // and with 'per_cell' each counts as one more TRxP of the cell that holds its first position
+    // and with 'per_cell' each counts as one more TRxP of the cell that holds its first position. A UT of 'ut_pos' within
+    // 1e-4 m of a site, or with 'link_wrap' of its nearest wrap image, throws: init_link_states gives such a pair no link
     quadriga_lib::layout_nodes qd_drop_sites(const quadriga_lib::layout_nodes &tx, const std::vector<qd_rules> &rules, const std::vector<double> &pd,
                                              const arma::mat &wrap, const arma::vec &bounds, const qd_ut_values &o, arma::uword n_ut, bool per_cell,
-                                             arma::sword seed, const arma::mat &ut_pos)
+                                             arma::sword seed, const arma::mat &ut_pos, bool link_wrap)
     {
         std::vector<arma::uword> keep;
         for (arma::uword i = 0; i < tx.n_node(); ++i)
@@ -619,7 +625,37 @@ namespace
                         ++weight[(size_t)c];
                 }
         }
-        return qd_drop(T, site, C, R, o, n_ut, per_cell, seed, ut_pos, weight);
+        quadriga_lib::layout_nodes U = qd_drop(T, site, C, R, o, n_ut, per_cell, seed, ut_pos, weight);
+
+        // The placed UTs at their final height against each Tx node at time 0, as init_link_states pairs them: a node with
+        // times sampled at 0, else its first row
+        const arma::mat no_wrap;
+        const arma::mat &lw = link_wrap ? wrap : no_wrap;
+        arma::mat at(3, tx.n_node());
+        for (arma::uword i = 0; i < tx.n_node(); ++i)
+        {
+            const arma::uword r = tx.offset[i];
+            const bool moves = tx.n_row(i) > 1 || (!tx.speed.is_empty() && tx.speed[r] != 0.0);
+            if (moves && !tx.time.is_empty() && !std::isnan(tx.time[r]))
+            {
+                arma::mat p, o;
+                quadriga_lib::sample_track(tx, i, arma::vec{0.0}, p, o);
+                at.col(i) = p.col(0);
+            }
+            else
+                at.col(i) = tx.pos.col(r);
+        }
+        for (arma::uword j = 0; j < ut_pos.n_cols; ++j)
+            for (arma::uword i = 0; i < tx.n_node(); ++i)
+            {
+                const double dx = U.pos(0, j) - at(0, i), dy = U.pos(1, j) - at(1, i), dz = U.pos(2, j) - at(2, i);
+                const std::array<double, 2> w = qd_wrap_offset(lw, qd_wrap_nearest(lw, dx, dy));
+                const double d = std::hypot(dx - w[0], dy - w[1]);
+                if (std::sqrt(d * d + dz * dz) <= 1.0e-4)
+                    throw std::invalid_argument("Input 'ut_pos': the UT of column " + std::to_string(j) + " is at the position of site '" + tx.name[i] +
+                                                "' (within 1e-4 m), where it has no propagation link.");
+            }
+        return U;
     }
 
     // ---- Presets ----
@@ -1255,8 +1291,9 @@ quadriga_lib::layout quadriga_lib::generate_layout(
 - **`bs`** *(optional)* — `[height, tilt, azimuth offset]` of the BSs in [m], [deg], [deg]: the mechanical tilt
   (positive down) and an offset added to the boresights
 - **`ut`** *(optional)* — `[height, min distance, speed, bank, tilt, heading]` of the UTs in [m], [m], [m/s], [deg],
-  [deg], [deg]; a value replaces the rule of the preset for all UTs (building UTs get the floor from a given height; the
-  speed of the lanes also sets the gaps); min distance (not for roads) and speed >= 0
+  [deg], [deg]; a value replaces the rule of the preset for all UTs (building UTs get the floor from a given height,
+  which must give floor 1000 or less; the speed of the lanes also sets the gaps); min distance (not for roads) and
+  speed >= 0
 - **`indoor`** *(optional)* — `[indoor ratio, min floors, max floors, floor height]`: share of building UTs in [0, 1]
   (presets with O2I states); range of `N_fl`, whole numbers in [1, 1000] (UMi, UMa, Dense Urban); floor height in [m], >
   0 (UMi, UMa, SMa, Dense Urban)
@@ -1295,8 +1332,9 @@ quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 4, 1, 2}}});
 - **ITU-R M.2412 presets** (Report M.2412-0, section 8.3 and Table 5): geometry and drop only, mechanical tilt 0; option
   `config` 1, 2, 3 for the configurations A, B, C (default 1); the minimum distance and O2I fields of the TR 38.901
   model that the Report maps the environment to. `d2d_in` is the TR 38.901 minimum of two uniforms (a library choice;
-  the Report's model A at or below 6 GHz uses one uniform). The building-loss shares of Table 5 (20 % high, 80 % low
-  loss) are set with `o2i_low = 0.8` of [[init_link_states]], not by the preset
+  the Report's model A at or below 6 GHz uses one uniform). The building-loss shares of Table 5 are set with `o2i_low`
+  of [[init_link_states]], not by the preset: 0.8 (20 % high, 80 % low loss) for Dense Urban and Urban Macro mMTC, 1.0
+  (100 % low loss) for Urban Macro URLLC and Rural (no effect there: RMa has only the low-loss model)
   - `M.2412_InH`: as `38.901_InH_Open` with UT height 1.5 m, without scenario and scenario parameters
   - `M.2412_DenseUrban`: as `38.901_UMa` with ISD 200 m; 80 % in buildings with floors, 20 % in cars at 30 km/h. Config
     3 adds 3 micro sites per macro TRxP, uniform in its cell, one TRxP each, `h_micro` high (option, 10 m), at least 35
@@ -1350,7 +1388,7 @@ quadriga_lib::layout quadriga_lib::generate_layout(const std::string &type, arma
                                                    const double_list &indoor_in, const std::unordered_map<std::string, std::vector<double>> &options,
                                                    bool per_cell, arma::sword seed)
 {
-    return qd_layout::generate_layout(type, n_ut, center_freq_in, spacing_in, grid_in, area_in, bs_in, ut_in, indoor_in, options, per_cell, seed, {});
+    return qd_layout::generate_layout(type, n_ut, center_freq_in, spacing_in, grid_in, area_in, bs_in, ut_in, indoor_in, options, per_cell, seed, {}, true);
 }
 
 quadriga_lib::layout qd_layout::generate_layout(const std::string &type, arma::uword n_ut, const quadriga_lib::double_list &center_freq_in,
@@ -1358,7 +1396,7 @@ quadriga_lib::layout qd_layout::generate_layout(const std::string &type, arma::u
                                                 const quadriga_lib::double_list &area_in, const quadriga_lib::double_list &bs_in,
                                                 const quadriga_lib::double_list &ut_in, const quadriga_lib::double_list &indoor_in,
                                                 const std::unordered_map<std::string, std::vector<double>> &options, bool per_cell, arma::sword seed,
-                                                const quadriga_lib::double_mat &ut_pos_in)
+                                                const quadriga_lib::double_mat &ut_pos_in, bool link_wrap)
 {
     using quadriga_lib::layout;
     const arma::mat ut_pos = qd_ut_pos(ut_pos_in);
@@ -1409,7 +1447,7 @@ quadriga_lib::layout qd_layout::generate_layout(const std::string &type, arma::u
     const qd_ut_values o = qd_apply_args(rules, ut, indoor, rest, by);
     if (n_ut > 0 || !ut_pos.is_empty())
         L.rx = qd_drop_sites(L.tx, rules, std::vector<double>(L.tx.n_node(), std::isnan(o.d_min) ? out.pd : o.d_min), L.wrap, out.bounds, o,
-                             n_ut, per_cell, L.seed, ut_pos);
+                             n_ut, per_cell, L.seed, ut_pos, link_wrap);
     return L;
 }
 
@@ -1448,7 +1486,8 @@ void quadriga_lib::drop_terminals(
 - **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else the system random device
 - **`ut_pos`** *(optional)* — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a
   site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are
-  only these. A NaN z gets the usual UT height (Notes); `[3, n_pos]`
+  only these. A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of its wrap images has no
+  link and throws; `[3, n_pos]`
 
 ## Notes:
 - **Cells**: the Voronoi regions of the sites (the Tx nodes of one name, at the position of their first row), with the
@@ -1466,8 +1505,8 @@ void quadriga_lib::drop_terminals(
 - **UTs at given positions** get the drop rules of the site with the nearest wrap image:
   - indoor or car state from the O2I fields at their position with the `indoor` share, floor, `d2d_in`, heading, speed
     and direction
-  - height: a finite z is used as given (in a building: its floor); NaN = the `ut` height if given, else that of the
-    scenario (in a building: a drawn floor)
+  - height: a finite z is used as given (in a building: its floor, which must be at most 1000); NaN = the `ut` height
+    if given, else that of the scenario (in a building: a drawn floor)
   - no minimum distance and no drop area
 - **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `per_cell` ordered by cell.
   The drop is a function of the seed and does not depend on the thread count; each UT draws its heading, direction and
@@ -1516,7 +1555,7 @@ void quadriga_lib::drop_terminals(layout &layout, arma::uword n_ut, const double
     const arma::sword s = seed >= 0 ? seed : qd_resolve_seed(layout.seed);
     layout_nodes R;
     if (n_ut > 0 || !ut_pos.is_empty())
-        R = qd_drop_sites(layout.tx, rules, pd, layout.wrap, bounds, o, n_ut, per_cell, s, ut_pos);
+        R = qd_drop_sites(layout.tx, rules, pd, layout.wrap, bounds, o, n_ut, per_cell, s, ut_pos, true);
     const arma::u32_vec &old = layout.rx.i_antenna; // The antenna that all old Rx nodes share, else the generic one
     R.i_antenna.fill(old.n_elem != 0 && arma::all(old == old[0]) ? old[0] : 0u);
     layout.rx = std::move(R);

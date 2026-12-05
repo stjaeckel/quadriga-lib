@@ -164,6 +164,8 @@ assert_throws( @() out5( bs, ut, 'UMa' ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], [], [], '', [], [], [], [], [], [], [], [], [], [], [], [ 1; 2 ] ), ...
     'Input ''ut_pos'' must have 3 rows (x, y, z), but has 2.' );                                                      % C++, input 26
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0 ), 'Input ''n_ut'' must be at least 1 when ''ut_pos'' is empty.' );   % C++
+assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], [], [], '', [], [], [], [], [], [], [], [], [], [], [], [ 0; 0; 25 ] ), ...
+    'Input ''ut_pos'': the UT of column 0 is at the position of site ''BS1''' );                                       % C++, no link
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 1, [], 0, [], [], [], [], [ 1, 2, 3 ] ), 'Input ''time_grid'' must have at most 2 entries' );   % C++
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 1, [], 0, [], [], [], [], [], '', 'LOS' ), 'Input ''los'' must be ''auto'', ''los'' or ''nlos''.' );    % C++
 

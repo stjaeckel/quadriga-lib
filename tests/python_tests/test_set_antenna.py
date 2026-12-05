@@ -75,7 +75,7 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(L3["rx"]["i_antenna"], [0, 1])
         npt.assert_array_equal(L3["tx"]["i_antenna"], [0, 0])
         L4 = quadriga_lib.layout.set_antenna(L, "dipole", center_freq=2e9)  # one band: a line per band
-        self.assertEqual(L4["antenna_args"], [["2e9,dipole", "3.5e9,"]])
+        self.assertEqual(L4["antenna_args"], [["2e9,dipole", "3.5e9,xpol"]])  # the other band keeps the generic antenna
         L4 = quadriga_lib.layout.set_antenna(L4, "3GPP", panel, center_freq=3.5e9)
         self.assertEqual(L4["antenna_args"], [["2e9,dipole,", '3.5e9,3GPP,"2,2,1,2"']])
         self.assertEqual(L4["antenna"][0][1]["element_pos"].shape, (3, 8))
@@ -144,8 +144,8 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(L3["rx"]["i_antenna"], [0, 1])
         self.assertEqual(L3["antenna_args"], [["qdant," + F + ",2"]])
         npt.assert_array_equal(L3["antenna"][0][0]["e_theta"], ref["e_theta"])
-        L4 = quadriga_lib.layout.set_antenna(L, fn, {"id": 2}, center_freq=3.5e9)  # the other band is not set yet
-        self.assertEqual(L4["antenna_args"], [["2e9,,,", "3.5e9,qdant," + F + ",2"]])
+        L4 = quadriga_lib.layout.set_antenna(L, fn, {"id": 2}, center_freq=3.5e9)  # the other band keeps the generic antenna
+        self.assertEqual(L4["antenna_args"], [["2e9,xpol,,", "3.5e9,qdant," + F + ",2"]])
         L5 = quadriga_lib.layout.set_antenna(L, fn, evaluate=False)
         self.assertEqual(L5["antenna_args"], L2["antenna_args"])
         self.assertEqual(L5["antenna"], [])  # not evaluated

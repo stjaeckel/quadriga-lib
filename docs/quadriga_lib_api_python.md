@@ -3100,13 +3100,14 @@ Simulation settings:
   the power along a line from one site; the random UTs are still dropped in the cells of the site cluster; no effect for InH and
   InF; default: `True`
 - **`o2i_low`** — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
-  nan = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF; default: nan
+  nan = the TR 38.901 value (50 % in UMa and UMi); no effect for RMa and SMa (one building model); not for InH, InF;
+  default: nan
 - **`bandwidth`**, **`n_ray_max`** — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB` methods only (an error otherwise), from which the number of rays follows (see [init_link_states](#init_link_states)); 0 = only the
   array size counts; wide bands need `output` = `"rays"`: a tap sums rays of different delays; default: 0, 100
 - **`ut_pos`** — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the origin), e.g. a
   line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs
-  per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes); `(3, n_pos)` or `(3,)`;
-  default: None
+  per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a
+  site (with `wrap`, also of a wrap image) has no link and raises an error; `(3, n_pos)` or `(3,)`; default: None
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: None
 - **`stack`** — Snapshot layout of the channels as in [channel](#channel); default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -3177,8 +3178,8 @@ chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut
 - **UTs at given positions** get the drop rules of the site with the nearest wrap image:
   - indoor or car state from the O2I fields at their position with the `indoor` share, floor, heading, speed and
     direction
-  - height: a finite z is used as given (in a building: its floor); NaN = the `ut` height if given, else that of the
-    scenario (in a building: a drawn floor)
+  - height: a finite z is used as given (in a building: its floor, which must be at most 1000); NaN = the `ut` height
+    if given, else that of the scenario (in a building: a drawn floor)
   - no minimum distance (`ut` entry 1 applies to the random UTs only) and no drop area
   - they move with `time_grid` like dropped UTs; `ut=[nan, nan, 0]` keeps them still
   - the random UTs follow with names after them, so placing UTs changes their heading, direction and floor
@@ -3602,6 +3603,9 @@ Also in: [C++](quadriga_lib_api_cpp.md#gbsm_init) · [MATLAB](quadriga_lib_api_m
   set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
   `1/sqrt(2·n_coeff)` that is the same in every drop (see [sos.init](#sos.init)). `False`: no rotation. The `"lsf"` bias
   removal uses the rotated frequencies, so pass the same `rotation` to [gbsm.draw](#gbsm.draw)
+- Within one drop, the columns of a set keep a sample cross-correlation of rms about `1/sqrt(2·n_coeff)` (0.04 for 256
+  sinusoids, also with `rotation`), so the inter-LSP correlations of one drop of 3000 links differ from those of the
+  conf file by about 0.04 rms, single pairs by up to about 0.15; this averages out over drops
 - The SOS phases and the rotation are a fixed function of `seed`, `set_type` and `set_id`, equal on all platforms
   within rounding (bias-removed `"lsf"` phases within about 2e-14 rad; they also depend on whether the rotation is
   requested); the sets are independent; each scenario of a site needs its own seed
@@ -4816,7 +4820,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#layout) · [MATLAB](quadriga_lib_api_mex.
 | `time` | `(n_row,)` | Time in [s]; NaN on all rows of a node = not given; empty = none |
 | `scenario` | list of str `[n_row]` | Scenario family or conf name, `""` = none; empty = none |
 | `indoor` | int32, `(n_row,)` | -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1 |
-| `floor` | int32, `(n_row,)` | Floor number from 1, -1 = from z; empty = all -1 |
+| `floor` | int32, `(n_row,)` | Floor number from 1, -1 = from z: round((z - 1.5) / 3) + 1, at least 1, above 1000 an error in a building; empty = all -1 |
 | `d2d_in` | `(n_row,)` | Indoor 2D distance in [m], NaN = draw; empty = all NaN |
 | `clutter` | `(3, n_node)` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN |
 | `scenpar_override` | dict of `(n_node,)` | Overrides of scenario parameters by key, NaN = none |
@@ -4989,7 +4993,8 @@ layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut,
 - **`seed`** — Seed >= 0; -1 = `layout_in["seed"]` if it is set, else the system random device; default: -1
 - **`ut_pos`** — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a site. They
   come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these.
-  A NaN z gets the usual UT height (Notes); `(3, n_pos)` or `(3,)`; default: None
+  A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of its wrap images has no link and raises
+  an error; `(3, n_pos)` or `(3,)`; default: None
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
 
@@ -5012,8 +5017,8 @@ layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut,
 - **UTs at given positions** get the drop rules of the site with the nearest wrap image:
   - indoor or car state from the O2I fields at their position with the `indoor` share, floor, `d2d_in`, heading, speed
     and direction
-  - height: a finite z is used as given (in a building: its floor); NaN = the `ut` height if given, else that of the
-    scenario (in a building: a drawn floor)
+  - height: a finite z is used as given (in a building: its floor, which must be at most 1000); NaN = the `ut` height
+    if given, else that of the scenario (in a building: a drawn floor)
   - no minimum distance and no drop area
 - **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `per_cell` ordered by cell.
   The drop is a function of the seed and does not depend on the thread count; each UT draws its heading, direction and
@@ -5034,8 +5039,9 @@ Also in: [C++](quadriga_lib_api_cpp.md#layout) · [MATLAB](quadriga_lib_api_mex.
 
 - Generates the arrays of `antenna` that are not evaluated yet from the antenna descriptions `antenna_args`, e.g. after
   [layout.csv_read](#layout.csv_read) or [set_antenna](#set_antenna) without evaluation
-- A frequency list `center_freq` replaces `layout_in["center_freq"]` and regenerates all arrays; arrays without
-  description are kept and must fit the new list
+- A frequency list `center_freq` replaces `layout_in["center_freq"]` and regenerates all arrays. Arrays without
+  description are kept; the new list must fit them: the same number of bands and, for a band that holds such an
+  array, the same frequency
 - This is the member function `eval_antennas` of the C++ layout class
 
 ### Usage:
@@ -5171,8 +5177,9 @@ layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacin
 - **`bs`** — `[height, tilt, azimuth offset]` of the BSs in [m], [deg], [deg]: the mechanical tilt (positive down) and
   an offset added to the boresights; default: `None`
 - **`ut`** — `[height, min distance, speed, bank, tilt, heading]` of the UTs in [m], [m], [m/s], [deg], [deg], [deg]; a
-  value replaces the rule of the preset for all UTs (building UTs get the floor from a given height; the speed of the
-  lanes also sets the gaps); min distance (not for roads) and speed >= 0; default: `None`
+  value replaces the rule of the preset for all UTs (building UTs get the floor from a given height, which must give
+  floor 1000 or less; the speed of the lanes also sets the gaps); min distance (not for roads) and speed >= 0;
+  default: `None`
 - **`indoor`** — `[indoor ratio, min floors, max floors, floor height]`: share of building UTs in [0, 1] (presets with
   O2I states); range of `N_fl`, whole numbers in [1, 1000] (UMi, UMa, Dense Urban); floor height in [m], > 0 (UMi, UMa,
   SMa, Dense Urban); default: `None`
@@ -5212,8 +5219,9 @@ layout = qd.layout.set_antenna( layout, "3GPP", {"panel": [4, 4, 1, 2]} )
 - **ITU-R M.2412 presets** (Report M.2412-0, section 8.3 and Table 5): geometry and drop only, mechanical tilt 0; option
   `config` 1, 2, 3 for the configurations A, B, C (default 1); the minimum distance and O2I fields of the TR 38.901
   model that the Report maps the environment to. `d2d_in` is the TR 38.901 minimum of two uniforms (a library choice;
-  the Report's model A at or below 6 GHz uses one uniform). The building-loss shares of Table 5 (20 % high, 80 % low
-  loss) are set with `o2i_low = 0.8` of [init_link_states](#init_link_states), not by the preset
+  the Report's model A at or below 6 GHz uses one uniform). The building-loss shares of Table 5 are set with `o2i_low`
+  of [init_link_states](#init_link_states), not by the preset: 0.8 (20 % high, 80 % low loss) for Dense Urban and Urban Macro mMTC, 1.0
+  (100 % low loss) for Urban Macro URLLC and Rural (no effect there: RMa has only the low-loss model)
   - `M.2412_InH`: as `38.901_InH_Open` with UT height 1.5 m, without scenario and scenario parameters
   - `M.2412_DenseUrban`: as `38.901_UMa` with ISD 200 m; 80 % in buildings with floors, 20 % in cars at 30 km/h. Config
     3 adds 3 micro sites per macro TRxP, uniform in its cell, one TRxP each, `h_micro` high (option, 10 m), at least 35
@@ -5944,8 +5952,9 @@ layout = qd.layout.set_antenna( layout, 2, rx=True, i_node=[0, 1] )
 
 ### Notes:
 - **Bands**: with `center_freq`, only that band of the antenna of the nodes is set. A frequency that is not in
-  `layout["center_freq"]` is added; the other bands of the nodes keep their antenna, and nodes that shared the old entry
-  keep it. Until all bands of a node are set, the layout is not valid, and the functions that check it name the node
+  `layout["center_freq"]` is added; the other bands of the nodes keep their antenna (nodes on the generic antenna keep
+  it as an `xpol` line), and nodes that shared the old entry keep it. Until all bands of a node are set, the layout is
+  not valid, and the functions that check it name the node
 - **Bands set one by one**: such a node keeps one line per band, also when the lines are equal, so a band added later is
   reported as not set for it. In a layout with one band, the line of a node set for that band also covers bands added
   later

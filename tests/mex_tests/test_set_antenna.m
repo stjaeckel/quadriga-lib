@@ -42,9 +42,9 @@ assert_throws( @() quadriga_lib.set_orientation( L.rx, [], logical( [ 1 0 ] ) ),
 L3 = quadriga_lib.set_antenna( L, '3GPP', struct( 'panel', [ 2, 2, 1, 2 ] ), true, 2 );
 assertEqual( L3.rx.i_antenna, uint32( [ 0; 1 ] ) );
 assertEqual( L3.tx.i_antenna, uint32( [ 0; 0 ] ) );
-L4 = quadriga_lib.set_antenna( L, 'dipole', [], false, [], 2e9 );              % one band: a line per band, the layout is not valid yet
-assertEqual( L4.antenna_args, { { '2e9,dipole'; '3.5e9,' } } );
-assertEqual( size( L4.antenna{1}(2).azimuth_grid ), [ 1, 0 ] );                 % a band that is not evaluated
+L4 = quadriga_lib.set_antenna( L, 'dipole', [], false, [], 2e9 );              % one band: a line per band
+assertEqual( L4.antenna_args, { { '2e9,dipole'; '3.5e9,xpol' } } );            % the other band keeps the generic antenna
+assertEqual( size( L4.antenna{1}(2).e_theta, 3 ), 2 );
 L4 = quadriga_lib.set_antenna( L4, '3GPP', struct( 'panel', [ 2, 2, 1, 2 ] ), false, [], 3.5e9 );
 assertEqual( L4.antenna_args, { { '2e9,dipole,'; '3.5e9,3GPP,"2,2,1,2"' } } );
 assertEqual( size( L4.antenna{1}(2).element_pos ), [ 3, 8 ] );
@@ -55,7 +55,7 @@ assertEqual( L5.antenna_args, L2.antenna_args );
 L6 = quadriga_lib.set_antenna( L2, 'none', [], false, 1 );                      % no antenna for the first node
 assertEqual( L6.tx.i_antenna, uint32( [ 0; 1 ] ) );
 L7 = quadriga_lib.set_antenna( L, '3GPP', struct( 'panel', single( [ 2; 2; 1; 2 ] ), 'center_freq', 3.5e9 ) );   % the band in args
-assertEqual( L7.antenna_args, { { '2e9,,'; '3.5e9,3GPP,"2,2,1,2"' } } );   % the other band is not set
+assertEqual( L7.antenna_args, { { '2e9,xpol,'; '3.5e9,3GPP,"2,2,1,2"' } } );   % the other band keeps the generic antenna
 
 %% A QDANT file: entry 1 by default, the entry in args, a band, no evaluation
 F = strrep( fullfile( pwd, fn_q ), '\', '/' );                                  % normalised absolute path
@@ -69,8 +69,8 @@ Q2 = quadriga_lib.set_antenna( L, fn_q, struct( 'id', uint8( 2 ) ), true, 2 );
 assertEqual( Q2.rx.i_antenna, uint32( [ 0; 1 ] ) );
 assertEqual( Q2.antenna_args, { { [ 'qdant,', F, ',2' ] } } );
 assertEqual( Q2.antenna{1}.e_theta, r2.e_theta );
-Q3 = quadriga_lib.set_antenna( L, fn_q, struct( 'id', 2 ), false, [], 3.5e9 ); % one band: the other band is not set yet
-assertEqual( Q3.antenna_args, { { '2e9,,,'; [ '3.5e9,qdant,', F, ',2' ] } } );
+Q3 = quadriga_lib.set_antenna( L, fn_q, struct( 'id', 2 ), false, [], 3.5e9 ); % one band: the other keeps the generic antenna
+assertEqual( Q3.antenna_args, { { '2e9,xpol,,'; [ '3.5e9,qdant,', F, ',2' ] } } );
 Q4 = quadriga_lib.set_antenna( L, fn_q, [], false, [], NaN, false );
 assertEqual( Q4.antenna_args, Q1.antenna_args );
 assertTrue( isempty( Q4.antenna ) );                                            % not evaluated

@@ -113,14 +113,14 @@ Simulation settings:
   e.g. for the power along a line from one site; the random UTs are still dropped in the cells of the site cluster; no effect for
   InH and InF
 - **`o2i_low`** *(optional)* — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
-  NAN = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF
+  NAN = the TR 38.901 value (50 % in UMa and UMi); no effect for RMa and SMa (one building model); not for InH, InF
 - **`bandwidth`**, **`n_ray_max`** *(optional)* — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB`
   methods only (an error otherwise), from which the number of rays follows (see [[init_link_states]]); 0 = only the
   array size counts; wide bands need `output` = `"rays"`: a tap sums rays of different delays
 - **`ut_pos`** *(optional)* — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the
   origin), e.g. a line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the
-  `n_ut` random UTs per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes);
-  `[3, n_pos]`
+  `n_ut` random UTs per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes); a UT
+  within 1e-4 m of a site (with `wrap`, also of a wrap image) has no link and throws; `[3, n_pos]`
 - **`config_dirs`** *(optional)* — Folders with own scenario files (`.conf`), searched before the shipped ones
 
 ## Outputs:
@@ -189,8 +189,8 @@ auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {},
 - **UTs at given positions** get the drop rules of the site with the nearest wrap image:
   - indoor or car state from the O2I fields at their position with the `indoor` share, floor, heading, speed and
     direction
-  - height: a finite z is used as given (in a building: its floor); NaN = the `ut` height if given, else that of the
-    scenario (in a building: a drawn floor)
+  - height: a finite z is used as given (in a building: its floor, which must be at most 1000); NaN = the `ut` height
+    if given, else that of the scenario (in a building: a drawn floor)
   - no minimum distance (`ut` entry 1 applies to the random UTs only) and no drop area
   - they move with `time_grid` like dropped UTs; `ut` = `{NAN, NAN, 0}` keeps them still
   - the random UTs follow with names after them, so placing UTs changes their heading, direction and floor
@@ -273,7 +273,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     if (family == "InF_HH" && los == "nlos")
         throw std::invalid_argument("Input 'los' cannot be 'nlos' for 'InF_HH', which is always LOS.");
 
-    layout L = qd_layout::generate_layout(preset, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, {}, true, seed, ut_pos_in);
+    layout L = qd_layout::generate_layout(preset, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, {}, true, seed, ut_pos_in, wrap);
     if (!wrap) // The drop is in the wrapped cluster, the links use the real sites
         L.wrap.reset();
     for (const auto &[a, rx] : {std::make_pair(&bs_array, false), std::make_pair(&ut_array, true)})

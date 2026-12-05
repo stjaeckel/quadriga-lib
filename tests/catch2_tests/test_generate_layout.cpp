@@ -1449,3 +1449,22 @@ TEST_CASE("generate_layout - family table and O2I draws")
     CHECK(qd_layout::floor_from_z(5.9) == 2);
     CHECK(qd_layout::floor_from_z(6.1) == 3);
 }
+
+TEST_CASE("generate_layout - a building UT above floor 1000 throws")
+{
+    // Floor of a given height h with the floor height f: round((h - 1.5) / f) + 1; 2997 m is floor 1000, 3000 m floor 1001
+    auto G = [](double h, double f)
+    {
+        return qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{h}, arma::vec{1.0, NaN, NaN, f}, {}, true, 1); });
+    };
+    CHECK(G(2997.0, 3.0) == "");
+    CHECK(G(0.0, 3.0) == "");
+    CHECK(has(G(3000.0, 3.0), "Input 'ut'"));
+    CHECK(has(G(3000.0, 3.0), "floor above 1000"));
+    CHECK(has(G(1e10, 3.0), "floor above 1000"));
+    CHECK(has(G(20.0, 1e-9), "floor above 1000"));
+    const auto L = quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{2997.0}, arma::vec{1.0}, {}, true, 1);
+    CHECK(arma::all(L.rx.floor == 1000));
+    const auto Lz = quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{-10.0}, arma::vec{1.0}, {}, true, 1);
+    CHECK(arma::all(Lz.rx.floor == 1)); // Below 1.5 m: floor 1
+}

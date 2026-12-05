@@ -182,13 +182,14 @@ TEST_CASE("set_antenna - the index form assigns entries of the layout")
     CHECK(N.antenna_args[N.tx.i_antenna[1] - 1] == std::vector<std::string>{",3gpp,45,\"2,1\""});
     CHECK(N.is_valid() == "");
 
-    // A band from an array for all bands; the other band of a node without antenna is not set yet
+    // A band from an array for all bands; the other band of a node without antenna keeps the generic antenna (xpol)
     const arma::uword a = N.rx.i_antenna[0];
     quadriga_lib::set_antenna(N, a, true, {1}, 3.5e9);
     REQUIRE(N.rx.i_antenna[1] != 0);
     REQUIRE(N.antenna[N.rx.i_antenna[1] - 1].size() == 2);
     CHECK(qd_layout_diff_array(N.antenna[N.rx.i_antenna[1] - 1][0], A) == "");
-    CHECK(has(N.is_valid(), "Node 'UT2' (sector 0)"));
+    CHECK(has(N.antenna_args[N.rx.i_antenna[1] - 1][1], "xpol"));
+    CHECK(N.is_valid() == "");
 
     // Errors leave the layout as it was
     auto msg = [&](const quadriga_lib::uint_list &ia, bool rx, const quadriga_lib::uint_list &in, double f)
@@ -295,7 +296,7 @@ TEST_CASE("set_antenna - a new frequency is added and leaves nodes incomplete")
     CHECK(arma::all(L.rx.i_antenna == arma::u32_vec{3, 3}));
     REQUIRE(L.antenna_args.size() == 3);
     CHECK(L.antenna_args[0] == std::vector<std::string>{"3.5e9,3gpp,45,\"2,1\"", "6e9,,,", "28e9,3gpp,45,\"4,1\""});
-    CHECK(L.antenna_args[1] == std::vector<std::string>{"3.5e9,,,", "6e9,omni,45,", "28e9,,,"});
+    CHECK(L.antenna_args[1] == std::vector<std::string>{"3.5e9,xpol,,", "6e9,omni,45,", "28e9,xpol,,"}); // BS2 had the generic antenna
     CHECK(L.antenna_args[2] == std::vector<std::string>{",dipole,45,"});
     CHECK(has(L.is_valid(), "Node 'BS1' (sector 0)"));
     CHECK(has(L.is_valid(), "6000000000 Hz"));
@@ -314,7 +315,7 @@ TEST_CASE("set_antenna - a new frequency is added and leaves nodes incomplete")
     // Setting the missing bands completes the nodes
     quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {3.0, 1.0}}}, false, {0, 1}, 6e9);
     quadriga_lib::set_antenna(L, "omni", args_t{{"res", {45.0}}}, false, {2}, 3.5e9);
-    CHECK(has(L.is_valid(), "Node 'BS2' (sector 0)"));
+    CHECK(L.is_valid() == ""); // The 28 GHz band of BS2 is still the generic antenna
     quadriga_lib::set_antenna(L, "omni", args_t{{"res", {45.0}}}, false, {2}, 28e9);
     CHECK(L.is_valid() == "");
     CHECK(L.antenna_args[0] == std::vector<std::string>{"3.5e9,3gpp,45,\"2,1\"", "6e9,3gpp,45,\"3,1\"", "28e9,3gpp,45,\"4,1\""});
@@ -323,6 +324,29 @@ TEST_CASE("set_antenna - a new frequency is added and leaves nodes incomplete")
     CHECK(qd_layout_diff_array(L.antenna[0][1], quadriga_lib::generate_antenna<double>("3gpp", 45.0, 6e9, {}, {3, 1}), gen_tol) == "");
     CHECK(L.antenna[1].size() == 3);
     CHECK(L.antenna[2].size() == 1);
+}
+
+TEST_CASE("set_antenna - nodes on the generic antenna keep it for the other bands")
+{
+    // One band at 3.5 GHz, all nodes generic; omni for the Tx nodes at a new band 28 GHz: their 3.5 GHz band is the
+    // generic antenna, written as an xpol line, which the channel functions use for i_antenna = 0
+    quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMi", 1, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, true, 3);
+    quadriga_lib::set_antenna(L, "omni", {}, false, {}, 28e9);
+    CHECK(L.is_valid() == "");
+    REQUIRE(L.antenna_args.size() == 1);
+    CHECK(L.antenna_args[0] == std::vector<std::string>{"3.5e9,xpol", "28e9,omni"});
+    REQUIRE(L.antenna.size() == 1);
+    REQUIRE(L.antenna[0].size() == 2);
+    CHECK(qd_layout_diff_array(L.antenna[0][0], quadriga_lib::generate_antenna<double>("xpol", NAN, 3.5e9), gen_tol) == "");
+    CHECK(arma::all(L.rx.i_antenna == 0));
+
+    // The array form on a layout without antenna columns: the antenna column is added for the xpol line
+    quadriga_lib::layout A = quadriga_lib::generate_layout("38.901_UMi", 1, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, true, 3);
+    quadriga_lib::set_antenna(A, measured(50.0, 0.5), true, {}, 28e9);
+    CHECK(A.is_valid() == "");
+    CHECK(A.antenna_cols == std::vector<std::string>{"center_freq", "antenna"});
+    REQUIRE(A.antenna_args.size() == 1);
+    CHECK(A.antenna_args[0] == std::vector<std::string>{"3.5e9,xpol", ""});
 }
 
 TEST_CASE("set_antenna - a spaced array without a frequency is deferred")
@@ -736,7 +760,7 @@ TEST_CASE("set_antenna - per-band lines are not folded")
     quadriga_lib::set_antenna(L, "dipole", dip, false, {0}, 3e9, false);
     CHECK(has(L.is_valid(), "Node 'BS1' (sector 1)"));
     quadriga_lib::set_antenna(L, "omni", omni, false, {1}, 3e9, false);
-    CHECK(has(L.is_valid(), "Node 'BS2' (sector 0)")); // BS2 was set for 3 GHz only
+    CHECK(L.is_valid() == ""); // BS2 was set for 3 GHz only, its other bands keep the generic antenna
     quadriga_lib::set_antenna(L, "omni", omni, false, {2}, 1e9, false);
     quadriga_lib::set_antenna(L, "omni", omni, false, {2}, 2e9, false);
     CHECK(L.is_valid() == "");
@@ -777,9 +801,30 @@ TEST_CASE("layout::eval_antennas - a new list must fit the evaluated arrays")
     CHECK(qd_layout_diff(L, before) == "");
     REQUIRE(L.antenna[0].size() == 2);
     CHECK(qd_layout_diff_array(L.antenna[0][1], measured(30.0, 0.25)) == "");
-    L.eval_antennas(arma::vec{1.5e9, 2.5e9}); // Same count: the arrays stay
+    // Same count, other band frequencies: the arrays would move to other frequencies
+    const std::string m2 = qd_layout_throws([&] { L.eval_antennas(arma::vec{1.5e9, 2e9}); });
+    CHECK(has(m2, "Entry 0: Input 'center_freq' does not match; Tx node 'BS2', sector 0: the antenna has an evaluated array at the band"));
+    CHECK(qd_layout_diff(L, before) == "");
+    L.eval_antennas(arma::vec{1e9, 2e9}); // The same list: the arrays stay
     CHECK(qd_layout_diff_array(L.antenna[0][0], measured(50.0, 0.5)) == "");
     CHECK(L.is_valid() == "");
+
+    // Arrays per band from set_antenna, and an array band next to a described band
+    quadriga_lib::layout M = qd_layout_build();
+    M.center_freq.reset();
+    quadriga_lib::set_antenna(M, measured(50.0, 0.5), false, {}, 3.5e9);
+    quadriga_lib::set_antenna(M, measured(30.0, 0.25), false, {}, 28e9);
+    REQUIRE(M.is_valid() == "");
+    const quadriga_lib::layout M0 = M;
+    CHECK(has(qd_layout_throws([&] { M.eval_antennas(arma::vec{6e9, 60e9}); }), "Entry 0: Input 'center_freq' does not match"));
+    CHECK(has(qd_layout_throws([&] { M.eval_antennas(arma::vec{3.5e9, 60e9}); }), "Entry 1: Input 'center_freq' does not match"));
+    CHECK(qd_layout_diff(M, M0) == "");
+    M.eval_antennas(arma::vec{3.5e9, 28e9});
+    CHECK(qd_layout_diff_array(M.antenna[0][1], measured(30.0, 0.25)) == "");
+    quadriga_lib::set_antenna(M, "omni", args_t{{"res", {45.0}}}, false, {}, 28e9); // A line at band 1, the array at band 0
+    CHECK(has(qd_layout_throws([&] { M.eval_antennas(arma::vec{6e9, 28e9}); }), "Entry 0: Input 'center_freq' does not match"));
+    M.eval_antennas(arma::vec{3.5e9, 28e9});
+    CHECK(qd_layout_diff_array(M.antenna[0][0], measured(50.0, 0.5)) == "");
 }
 
 TEST_CASE("layout::eval_antennas - errors of the parallel evaluation")
@@ -999,10 +1044,10 @@ TEST_CASE("set_antenna - a per-band call with a QDANT file copies a shared anten
     REQUIRE(L.antenna[1].size() == 1);
     CHECK(qd_layout_diff_array(L.antenna[1][0], file[0]) == "");
 
-    // A band of a node without antenna: the other band is not set yet
+    // A band of a node without antenna: the other band keeps the generic antenna (xpol)
     quadriga_lib::set_antenna(L, dir.path("meas.qdant"), args_t{{"id", {2.0}}}, true, {0}, 3.5e9);
-    CHECK(L.antenna_args[2] == std::vector<std::string>{"3.5e9,qdant," + F + ",2", "28e9,,,"});
-    CHECK(has(L.is_valid(), "Node 'UT1' (sector 0)"));
+    CHECK(L.antenna_args[2] == std::vector<std::string>{"3.5e9,qdant," + F + ",2", "28e9,xpol,,"});
+    CHECK(L.is_valid() == "");
 }
 
 TEST_CASE("set_antenna - input validation of the QDANT form")

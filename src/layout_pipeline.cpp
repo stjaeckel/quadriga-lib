@@ -307,7 +307,7 @@ static std::vector<const qd_family *> qd_term_families(const std::vector<qd_scen
 // Maximum indoor distance of a building state of a family (SMa: residential 3, commercial 1)
 static double qd_d2d_in_max(const qd_family &f, int indoor) { return indoor == 1 ? f.d2d_in_max_commercial : f.d2d_in_max; }
 
-// Floor of a building UT at Rx row r: the floor column, else from the height
+// Floor of a building UT at Rx row r: the floor column, else from the height (0 above floor 1000)
 static int qd_floor(const quadriga_lib::layout_nodes &rx, arma::uword r)
 {
     const int fl = rx.floor.is_empty() ? -1 : rx.floor[r];
@@ -316,10 +316,12 @@ static int qd_floor(const quadriga_lib::layout_nodes &rx, arma::uword r)
 
 // Floor index and indoor 2D distance of a link in the indoor state 'io' of a terminal of family f (nullptr = no O2I):
 // building UTs on their floor at the distance of the columns c1, c2 of the O2I inputs, as o2i_loss gives it; others on
-// floor 0 at 0 m. Used for the drawn states in stage 1 and for edited states in stages 2 and 3
-static void qd_o2i_geometry(const qd_family *f, int io, double c1, double c2, int floor, arma::u32 &floor_id, double &d2d_in)
+// floor 0 at 0 m. Used for the drawn states in stage 1 and for edited states in stages 2 and 3; 'term' names the terminal
+static void qd_o2i_geometry(const qd_family *f, int io, double c1, double c2, int floor, arma::u32 &floor_id, double &d2d_in, const std::string &term)
 {
     const bool building = f != nullptr && (io == 1 || io == 3);
+    if (building && floor < 1)
+        throw std::invalid_argument("Terminal '" + term + "': in a building, its height gives a floor above 1000; set its 'floor'.");
     floor_id = building ? (arma::u32)(floor - 1) : 0;
     d2d_in = building ? qd_layout::d2d_in_of(c1, c2, qd_d2d_in_max(*f, io)) : 0.0;
 }
@@ -655,7 +657,7 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
         K.i_tx[l] = (arma::u32)l_tx[l], K.i_rx[l] = (arma::u32)t, K.i_segment[l] = (arma::u32)m, K.image[l] = (arma::u32)l_img[l];
         const qd_family *f = scen[l].has_o2i() ? term_fam[t] : nullptr;
         K.indoor[l] = f != nullptr ? t_indoor[t][m] : 0;
-        qd_o2i_geometry(f, K.indoor[l], o2i_rnd(t, 1), o2i_rnd(t, 2), t_floor[t][m], K.floor_id[l], K.d2d_in[l]);
+        qd_o2i_geometry(f, K.indoor[l], o2i_rnd(t, 1), o2i_rnd(t, 2), t_floor[t][m], K.floor_id[l], K.d2d_in[l], L.rx.name[S.term_nodes[t][0]]);
     }
 
     // LOS states: fixed by name, always LOS (InF-HH), or drawn per site, image and family
@@ -1024,7 +1026,7 @@ namespace
             {
                 const arma::uword t = K.i_rx[l];
                 qd_o2i_geometry(scen[l].has_o2i() ? term_fam[t] : nullptr, K.indoor[l], K.o2i_rnd(t, 1), K.o2i_rnd(t, 2), qd_floor(L.rx, row[l]),
-                                floor_id[l], d2d_in[l]);
+                                floor_id[l], d2d_in[l], L.rx.name[S.term_nodes[t][0]]);
             }
             dual.resize(S.n_site);
             for (size_t s = 0; s < S.n_site; ++s)

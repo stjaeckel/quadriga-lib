@@ -119,7 +119,7 @@ Also in: [MATLAB](../mex/network-layouts-and-mobility.md#layout) · [Python](../
 | Function | Description |
 | -------- | ----------- |
 | `.n_antenna()` | Number of antennas: length of `antenna_args`, or of `antenna` if there are no descriptions |
-| `.eval_antennas(center_freq)` | Generates the arrays of `antenna` that are not evaluated yet (see Notes); a frequency list in [Hz] (optional) replaces `center_freq` and regenerates all |
+| `.eval_antennas(center_freq)` | Generates the arrays of `antenna` that are not evaluated yet (see Notes); a frequency list in [Hz] (optional) replaces `center_freq` and regenerates all (see Notes) |
 | `.is_valid()` | `std::string`: empty if the object is valid, else an error message (see Notes) |
 
 ### Notes:
@@ -134,6 +134,8 @@ Also in: [MATLAB](../mex/network-layouts-and-mobility.md#layout) · [Python](../
   nodes use the generic antenna, except `ula` and `3GPP` arrays and antennas with a `grip`, which the channel
   functions and [attach_terminals](#attach_terminals) reject. Throws for a band without description and for an array spaced in
   wavelengths or an antenna with a `grip` in a layout without frequencies
+- **New frequencies** (`eval_antennas` with a list): arrays without description are kept; the new list must fit them:
+  the same number of bands and, for a band that holds such an array, the same frequency
 - **Wrap-around**: a cluster of a few rings of sites is finite, so the cells at its edge lack the interferers that
   surround them in a large network. With `wrap`, the cluster is repeated periodically by the lattice vectors, and each
   link uses the copy (image) of its site nearest to the first position of the terminal, kept for the whole track, which
@@ -240,7 +242,7 @@ Not in: MATLAB, Python
 | `arma::vec time` | `[n_row]` | Time in [s]; NaN on all rows of a node = not given; empty = none |
 | `std::vector<std::string> scenario` | `[n_row]` | Scenario family or conf name, "" = none; empty = none |
 | `arma::s32_vec indoor` | `[n_row]` | -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1 |
-| `arma::s32_vec floor` | `[n_row]` | Floor number from 1, -1 = from z; empty = all -1 |
+| `arma::s32_vec floor` | `[n_row]` | Floor number from 1, -1 = from z: round((z - 1.5) / 3) + 1, at least 1, above 1000 an error in a building; empty = all -1 |
 | `arma::vec d2d_in` | `[n_row]` | Indoor 2D distance in [m], NaN = draw; empty = all NaN |
 | `arma::mat clutter` | `[3, n_node]` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN |
 | `std::unordered_map<std::string, arma::vec> scenpar_override` | each `[n_node]` | Overrides of scenario parameters by key, NaN = none |
@@ -393,7 +395,8 @@ void quadriga_lib::drop_terminals(
 - **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else the system random device
 - **`ut_pos`** *(optional)* — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a
   site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are
-  only these. A NaN z gets the usual UT height (Notes); `[3, n_pos]`
+  only these. A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of its wrap images has no
+  link and throws; `[3, n_pos]`
 
 ### Notes:
 - **Cells**: the Voronoi regions of the sites (the Tx nodes of one name, at the position of their first row), with the
@@ -411,8 +414,8 @@ void quadriga_lib::drop_terminals(
 - **UTs at given positions** get the drop rules of the site with the nearest wrap image:
   - indoor or car state from the O2I fields at their position with the `indoor` share, floor, `d2d_in`, heading, speed
     and direction
-  - height: a finite z is used as given (in a building: its floor); NaN = the `ut` height if given, else that of the
-    scenario (in a building: a drawn floor)
+  - height: a finite z is used as given (in a building: its floor, which must be at most 1000); NaN = the `ut` height
+    if given, else that of the scenario (in a building: a drawn floor)
   - no minimum distance and no drop area
 - **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `per_cell` ordered by cell.
   The drop is a function of the seed and does not depend on the thread count; each UT draws its heading, direction and
@@ -535,8 +538,9 @@ quadriga_lib::layout quadriga_lib::generate_layout(
 - **`bs`** *(optional)* — `[height, tilt, azimuth offset]` of the BSs in [m], [deg], [deg]: the mechanical tilt
   (positive down) and an offset added to the boresights
 - **`ut`** *(optional)* — `[height, min distance, speed, bank, tilt, heading]` of the UTs in [m], [m], [m/s], [deg],
-  [deg], [deg]; a value replaces the rule of the preset for all UTs (building UTs get the floor from a given height; the
-  speed of the lanes also sets the gaps); min distance (not for roads) and speed >= 0
+  [deg], [deg]; a value replaces the rule of the preset for all UTs (building UTs get the floor from a given height,
+  which must give floor 1000 or less; the speed of the lanes also sets the gaps); min distance (not for roads) and
+  speed >= 0
 - **`indoor`** *(optional)* — `[indoor ratio, min floors, max floors, floor height]`: share of building UTs in [0, 1]
   (presets with O2I states); range of `N_fl`, whole numbers in [1, 1000] (UMi, UMa, Dense Urban); floor height in [m], >
   0 (UMi, UMa, SMa, Dense Urban)
@@ -575,8 +579,9 @@ quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 4, 1, 2}}});
 - **ITU-R M.2412 presets** (Report M.2412-0, section 8.3 and Table 5): geometry and drop only, mechanical tilt 0; option
   `config` 1, 2, 3 for the configurations A, B, C (default 1); the minimum distance and O2I fields of the TR 38.901
   model that the Report maps the environment to. `d2d_in` is the TR 38.901 minimum of two uniforms (a library choice;
-  the Report's model A at or below 6 GHz uses one uniform). The building-loss shares of Table 5 (20 % high, 80 % low
-  loss) are set with `o2i_low = 0.8` of [init_link_states](#init_link_states), not by the preset
+  the Report's model A at or below 6 GHz uses one uniform). The building-loss shares of Table 5 are set with `o2i_low`
+  of [init_link_states](#init_link_states), not by the preset: 0.8 (20 % high, 80 % low loss) for Dense Urban and Urban Macro mMTC, 1.0
+  (100 % low loss) for Urban Macro URLLC and Rural (no effect there: RMa has only the low-loss model)
   - `M.2412_InH`: as `38.901_InH_Open` with UT height 1.5 m, without scenario and scenario parameters
   - `M.2412_DenseUrban`: as `38.901_UMa` with ISD 200 m; 80 % in buildings with floors, 20 % in cars at 30 km/h. Config
     3 adds 3 micro sites per macro TRxP, uniform in its cell, one TRxP each, `h_micro` high (option, 10 m), at least 35
@@ -1335,8 +1340,9 @@ quadriga_lib::set_antenna(L, arma::uvec{2}, true, {0, 1});
 
 ### Notes:
 - **Bands**: with `center_freq`, only that band of the antenna of the nodes is set. A frequency that is not in
-  `layout.center_freq` is added; the other bands of the nodes keep their antenna, and nodes that shared the old entry
-  keep it. Until all bands of a node are set, `layout.is_valid()` reports it
+  `layout.center_freq` is added; the other bands of the nodes keep their antenna (nodes on the generic antenna keep it
+  as an `xpol` line), and nodes that shared the old entry keep it. Until all bands of a node are set,
+  `layout.is_valid()` reports it
 - **Bands set one by one**: such a node keeps one line per band, also when the lines are equal, so a band added later is
   reported as not set for it. In a layout with one band, the line of a node set for that band also covers bands added
   later

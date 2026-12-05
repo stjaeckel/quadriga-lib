@@ -50,8 +50,9 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
 - **`bs`** — `[height, tilt, azimuth offset]` of the BSs in [m], [deg], [deg]: the mechanical tilt (positive down) and
   an offset added to the boresights; default: `[]`
 - **`ut`** — `[height, min distance, speed, bank, tilt, heading]` of the UTs in [m], [m], [m/s], [deg], [deg], [deg]; a
-  value replaces the rule of the preset for all UTs (building UTs get the floor from a given height; the speed of the
-  lanes also sets the gaps); min distance (not for roads) and speed >= 0; default: `[]`
+  value replaces the rule of the preset for all UTs (building UTs get the floor from a given height, which must give
+  floor 1000 or less; the speed of the lanes also sets the gaps); min distance (not for roads) and speed >= 0;
+  default: `[]`
 - **`indoor`** — `[indoor ratio, min floors, max floors, floor height]`: share of building UTs in [0, 1] (presets with
   O2I states); range of `N_fl`, whole numbers in [1, 1000] (UMi, UMa, Dense Urban); floor height in [m], > 0 (UMi, UMa,
   SMa, Dense Urban); default: `[]`
@@ -90,8 +91,9 @@ layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) 
 - **ITU-R M.2412 presets** (Report M.2412-0, section 8.3 and Table 5): geometry and drop only, mechanical tilt 0; option
   `config` 1, 2, 3 for the configurations A, B, C (default 1); the minimum distance and O2I fields of the TR 38.901
   model that the Report maps the environment to. `d2d_in` is the TR 38.901 minimum of two uniforms (a library choice;
-  the Report's model A at or below 6 GHz uses one uniform). The building-loss shares of Table 5 (20 % high, 80 % low
-  loss) are set with `o2i_low = 0.8` of [[init_link_states]], not by the preset
+  the Report's model A at or below 6 GHz uses one uniform). The building-loss shares of Table 5 are set with `o2i_low`
+  of [[init_link_states]], not by the preset: 0.8 (20 % high, 80 % low loss) for Dense Urban and Urban Macro mMTC, 1.0
+  (100 % low loss) for Urban Macro URLLC and Rural (no effect there: RMa has only the low-loss model)
   - `M.2412_InH`: as `38.901_InH_Open` with UT height 1.5 m, without scenario and scenario parameters
   - `M.2412_DenseUrban`: as `38.901_UMa` with ISD 200 m; 80 % in buildings with floors, 20 % in cars at 30 km/h. Config
     3 adds 3 micro sites per macro TRxP, uniform in its cell, one TRxP each, `h_micro` high (option, 10 m), at least 35

@@ -1054,13 +1054,14 @@ Simulation settings:
   the power along a line from one site; the random UTs are still dropped in the cells of the site cluster; no effect for InH and
   InF; default: `True`
 - **`o2i_low`** — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
-  nan = the TR 38.901 value (50 % in UMa and UMi); not for InH, InF; default: nan
+  nan = the TR 38.901 value (50 % in UMa and UMi); no effect for RMa and SMa (one building model); not for InH, InF;
+  default: nan
 - **`bandwidth`**, **`n_ray_max`** — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB` methods only (an error otherwise), from which the number of rays follows (see [[init_link_states]]); 0 = only the
   array size counts; wide bands need `output` = `"rays"`: a tap sums rays of different delays; default: 0, 100
 - **`ut_pos`** — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the origin), e.g. a
   line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs
-  per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes); `(3, n_pos)` or `(3,)`;
-  default: None
+  per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a
+  site (with `wrap`, also of a wrap image) has no link and raises an error; `(3, n_pos)` or `(3,)`; default: None
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: None
 - **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -1131,8 +1132,8 @@ chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut
 - **UTs at given positions** get the drop rules of the site with the nearest wrap image:
   - indoor or car state from the O2I fields at their position with the `indoor` share, floor, heading, speed and
     direction
-  - height: a finite z is used as given (in a building: its floor); NaN = the `ut` height if given, else that of the
-    scenario (in a building: a drawn floor)
+  - height: a finite z is used as given (in a building: its floor, which must be at most 1000); NaN = the `ut` height
+    if given, else that of the scenario (in a building: a drawn floor)
   - no minimum distance (`ut` entry 1 applies to the random UTs only) and no drop area
   - they move with `time_grid` like dropped UTs; `ut=[nan, nan, 0]` keeps them still
   - the random UTs follow with names after them, so placing UTs changes their heading, direction and floor

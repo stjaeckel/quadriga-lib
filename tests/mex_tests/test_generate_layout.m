@@ -75,6 +75,7 @@ assert_throws( @() quadriga_lib.generate_layout( '38.901_InH_Open', 3, [], [], [
 assert_throws( @() quadriga_lib.generate_layout( '38.901_InH_Open', 3, [], [], [], [], [], [], [], 5 ), 'Input ''options'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.generate_layout( '38.901_UMa', 0, [ 2e9, 1e9 ] ), 'Input ''center_freq'' must be finite, positive and strictly ascending.' );   % C++
 assert_throws( @() quadriga_lib.generate_layout( 'no_such_preset' ), 'no_such_preset' );                                % C++
+assert_throws( @() quadriga_lib.generate_layout( '38.901_UMa', 1, [], [], 0, [], [], 3000, 1 ), 'gives a floor above 1000' ); % C++
 
 end
 

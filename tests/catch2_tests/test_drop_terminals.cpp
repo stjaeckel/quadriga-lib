@@ -506,3 +506,47 @@ TEST_CASE("drop_terminals - UTs at given positions")
     CHECK(qd_layout_throws([&] { quadriga_lib::drop_terminals(C, 0, BOUNDS, {}, {}, {}, true, 1, arma::mat(arma::vec{1.0, 2.0, 1.5})); }) ==
           "Input 'layout' has no site with 'cell' = 1.");
 }
+
+TEST_CASE("drop_terminals - a UT at the position of a site throws")
+{
+    // 3D distance at most 1e-4 m to a site (BS2 of the hand-built layout at (230, 40, 12)), as the links are dropped
+    auto L = hand_built();
+    const auto L0 = L;
+    const std::string m = qd_layout_throws([&] { quadriga_lib::drop_terminals(L, 0, BOUNDS, {}, {}, {}, true, 1, arma::mat(arma::vec{230.0 + 5e-5, 40.0, 12.0})); });
+    CHECK(m == "Input 'ut_pos': the UT of column 0 is at the position of site 'BS2' (within 1e-4 m), where it has no propagation link.");
+    CHECK(qd_layout_diff(L, L0) == "");
+    quadriga_lib::drop_terminals(L, 0, BOUNDS, {}, {}, {}, true, 1, arma::mat{{100.0, 230.0 + 2e-4}, {0.0, 40.0}, {1.5, 12.0}});
+    CHECK(L.rx.n_node() == 2);
+
+    // UMa, one ring with wrap: a wrap image of BS1 (z of the site), and BS2 reached by a NaN z that takes the ut height
+    auto U = quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, true, 9);
+    REQUIRE(U.tx.name[3] == "BS2");
+    const arma::uword b2 = U.tx.offset[3];
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::drop_terminals(U, 0, {}, {}, {}, {}, true, 9, arma::mat(arma::vec{U.wrap(0, 0), U.wrap(1, 0), 25.0})); }),
+              "Input 'ut_pos': the UT of column 0 is at the position of site 'BS1'"));
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::drop_terminals(U, 0, {}, arma::vec{25.0}, {0.0}, {}, true, 9, arma::mat(arma::vec{U.tx.pos(0, b2), U.tx.pos(1, b2), NaN})); }),
+              "at the position of site 'BS2'"));
+
+    // A micro site without cells (M.2412 Dense Urban config 3) is a site of the links too
+    auto D = quadriga_lib::generate_layout("M.2412_DenseUrban", 0, {}, {}, {0.0}, {}, {}, {}, {}, {{"config", {3.0}}}, true, 2);
+    arma::uword micro = 0;
+    while (micro < D.tx.n_node() && D.tx.cell[micro] != 0)
+        ++micro;
+    REQUIRE(micro < D.tx.n_node());
+    const arma::mat Pm = D.tx.pos.col(D.tx.offset[micro]);
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::drop_terminals(D, 0, {}, {}, {}, {}, true, 2, Pm); }), "site '" + D.tx.name[micro] + "'"));
+
+    // A moving site with times from -10 s: the links pair the UT with the site at time 0, 100 m along its track
+    quadriga_lib::layout M;
+    M.tx.name = {"BS1"}, M.tx.sector = {0}, M.tx.i_antenna = {0}, M.tx.offset = {0};
+    M.tx.pos = arma::mat{{0.0, 200.0}, {0.0, 0.0}, {25.0, 25.0}};
+    M.tx.orientation.zeros(3, 2);
+    M.tx.time = {-10.0, 10.0};
+    M.tx.scenario = {"UMa", "UMa"};
+    M.center_freq = {3.5e9};
+    REQUIRE(M.is_valid() == "");
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::drop_terminals(M, 0, {}, {}, {}, {}, true, 1, arma::mat(arma::vec{100.0, 0.0, 25.0})); }), "site 'BS1'"));
+    quadriga_lib::drop_terminals(M, 0, {}, {}, {}, {}, true, 1, arma::mat(arma::vec{0.0, 0.0, 25.0}));
+    quadriga_lib::init_link_states(M);
+    CHECK(M.links.n_link() == 1);
+}

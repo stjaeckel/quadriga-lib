@@ -797,6 +797,41 @@ TEST_CASE("generate_track - an empty i_node appends a node")
     CHECK(msg({}, "point", 1.0, "", {1.0, 2.0, NaN}) == "Input 'start' must be empty or [x, y, z] with finite values.");
     CHECK(has(msg({}, "point", 1.0, "a,b", {}), "Input 'name'"));
     CHECK(has(msg({}, "linear", NaN, "", {}), "speed")); // A track needs a speed: the new row has none
+
+    // Members per node that the new node extends must fit the nodes
+    const std::string fit = "Input 'nodes' is not valid: the members 'sector', 'i_antenna', 'clutter', 'seed', 'cell' and 'scenpar_override' do not fit.";
+    auto bad = [&](auto change)
+    {
+        quadriga_lib::layout_nodes M = N0;
+        change(M);
+        const quadriga_lib::layout_nodes M0 = M;
+        const std::string m = qd_layout_throws([&] { quadriga_lib::generate_track(M, {}, "point", 0.0, 1.0, {0.0}); });
+        CHECK((m.empty() || qd_layout_diff_nodes(M, M0) == ""));
+        return m;
+    };
+    CHECK(bad([](quadriga_lib::layout_nodes &M) { M.clutter.zeros(3, 1); }) == fit);
+    CHECK(bad([](quadriga_lib::layout_nodes &M) { M.clutter.zeros(2, 2); }) == fit);
+    CHECK(bad([](quadriga_lib::layout_nodes &M) { M.sector.reset(); }) == fit);
+    CHECK(bad([](quadriga_lib::layout_nodes &M) { M.i_antenna.zeros(5); }) == fit);
+    CHECK(bad([](quadriga_lib::layout_nodes &M) { M.seed.zeros(1); }) == fit);
+    CHECK(bad([](quadriga_lib::layout_nodes &M) { M.cell.ones(3); }) == fit);
+    CHECK(bad([](quadriga_lib::layout_nodes &M) { M.scenpar_override["DS_mu"] = arma::vec(1); }) == fit);
+    CHECK(bad([](quadriga_lib::layout_nodes &M) { M.clutter.zeros(3, 2), M.seed.zeros(2), M.cell.ones(2), M.scenpar_override["DS_mu"] = arma::vec(2); }) == "");
+
+    // An empty side with coordinate rows other than 0 or 3: not valid, and the append names the nodes
+    for (arma::uword r : {1, 2, 5})
+    {
+        quadriga_lib::layout_nodes E;
+        E.pos.set_size(r, 0);
+        CHECK(has(E.is_valid(), "'pos'"));
+        CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_track(E, {}, "point", 0.0, 0.0, {0.0}); }), "Input 'nodes'"));
+        E.pos.reset(), E.orientation.set_size(r, 0);
+        CHECK(has(E.is_valid(), "'orientation'"));
+        CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_track(E, {}, "point", 0.0, 0.0, {0.0}); }), "Input 'nodes'"));
+    }
+    quadriga_lib::layout_nodes E3; // 3 rows without columns, or none, are valid
+    E3.pos.set_size(3, 0), E3.orientation.set_size(0, 0);
+    CHECK(E3.is_valid() == "");
 }
 
 TEST_CASE("generate_track - mounted antennas")

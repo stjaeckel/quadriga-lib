@@ -64,8 +64,9 @@ layout = qd.layout.set_antenna( layout, 2, rx=True, i_node=[0, 1] )
 
 ## Notes:
 - **Bands**: with `center_freq`, only that band of the antenna of the nodes is set. A frequency that is not in
-  `layout["center_freq"]` is added; the other bands of the nodes keep their antenna, and nodes that shared the old entry
-  keep it. Until all bands of a node are set, the layout is not valid, and the functions that check it name the node
+  `layout["center_freq"]` is added; the other bands of the nodes keep their antenna (nodes on the generic antenna keep
+  it as an `xpol` line), and nodes that shared the old entry keep it. Until all bands of a node are set, the layout is
+  not valid, and the functions that check it name the node
 - **Bands set one by one**: such a node keeps one line per band, also when the lines are equal, so a band added later is
   reported as not set for it. In a layout with one band, the line of a node set for that band also covers bands added
   later
@@ -277,8 +278,9 @@ Generate the antenna arrays of a layout from the antenna lines
 
 - Generates the arrays of `antenna` that are not evaluated yet from the antenna descriptions `antenna_args`, e.g. after
   [[layout.csv_read]] or [[set_antenna]] without evaluation
-- A frequency list `center_freq` replaces `layout_in["center_freq"]` and regenerates all arrays; arrays without
-  description are kept and must fit the new list
+- A frequency list `center_freq` replaces `layout_in["center_freq"]` and regenerates all arrays. Arrays without
+  description are kept; the new list must fit them: the same number of bands and, for a band that holds such an
+  array, the same frequency
 - This is the member function `eval_antennas` of the C++ layout class
 
 ## Usage:

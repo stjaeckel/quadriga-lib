@@ -123,6 +123,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.generate_layout("38.901_UMa", 1, per_cell=1)
         with self.assertRaisesRegex(ValueError, "Input 'options' must be a dict or None"):
             quadriga_lib.layout.generate_layout("38.901_InH_Open", 3, options=5)
+        with self.assertRaisesRegex(ValueError, "Input 'ut': the height 3000 m of a building UT gives a floor above 1000"):  # C++
+            quadriga_lib.layout.generate_layout("38.901_UMa", 1, grid=[0], ut=[3000.0], indoor=[1.0])
         with self.assertRaisesRegex(ValueError, "Keys of 'options' must be str"):
             quadriga_lib.layout.generate_layout("38.901_InH_Open", 3, options={1: 2})
         with self.assertRaisesRegex(ValueError, "foo"):  # C++: unknown option
