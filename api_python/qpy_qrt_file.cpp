@@ -37,11 +37,11 @@ n_cir, n_orig, n_dest, n_freq, cir_offset, orig_names, dest_names, version, cent
 - **`orig_names`** — Origin names, empty for a slot not written yet; list of str of length `n_orig`
 - **`dest_names`** — Destination names; list of str of length `n_dest`
 - **`version`** — File version: 5 (EM) or 6 (scalar); int
-- **`center_freq`** — Frequencies in Hz; `(n_freq,)`
-- **`cir_pos`** — CIR positions in m; `(n_cir, 3)`
-- **`cir_orientation`** — CIR orientations (bank, tilt, heading) in rad; `(n_cir, 3)`
-- **`orig_pos`** — Origin positions in m, zeros for a slot not written yet; `(n_orig, 3)`
-- **`orig_orientation`** — Origin orientations (bank, tilt, heading) in rad; `(n_orig, 3)`
+- **`center_freq`** — Frequencies in Hz; float32; `(n_freq,)`
+- **`cir_pos`** — CIR positions in m; float32; `(n_cir, 3)`
+- **`cir_orientation`** — CIR orientations (bank, tilt, heading) in rad; float32; `(n_cir, 3)`
+- **`orig_pos`** — Origin positions in m, zeros for a slot not written yet; float32; `(n_orig, 3)`
+- **`orig_orientation`** — Origin orientations (bank, tilt, heading) in rad; float32; `(n_orig, 3)`
 
 ## See also:
 - [[qrt_file_read]] (reads CIRs)
@@ -116,7 +116,7 @@ center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, p
 - **`path_coord`** — Points of each path from the Tx through the interaction points to the Rx; list of `n_out` lists
   of `n_path` arrays `(3, n_interact + 2)`
 - **`n_interact`** — Number of interaction points of each path, 0 = LOS; list of `n_out` int64 arrays `(n_path,)`
-- **`coord`** — Interaction points of all paths, concatenated in path order; list of `n_out` arrays
+- **`coord`** — Interaction points of all paths, concatenated in path order; list of `n_out` float32 arrays
   `(3, sum(n_interact))`
 - **`interact_type`** — Interaction type codes (see [QRT file format: stored values](formats.html#qrt-stored-values)),
   concatenated like `coord`; list of `n_out` uint8 arrays `(sum(n_interact),)`

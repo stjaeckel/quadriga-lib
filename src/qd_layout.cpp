@@ -222,9 +222,9 @@ std::string quadriga_lib::layout_nodes::is_valid() const
     const arma::uword nn = (arma::uword)name.size(), nr = pos.n_cols;
     if (sector.n_elem != nn || i_antenna.n_elem != nn || offset.n_elem != nn)
         return "Members 'name', 'sector', 'i_antenna' and 'offset' must have one entry per node.";
-    if (pos.n_rows != 3 && !pos.is_empty())
+    if (pos.n_rows != 3 && nr != 0)
         return "Member 'pos' must have 3 rows.";
-    if ((orientation.n_rows != 3 && !orientation.is_empty()) || orientation.n_cols != nr)
+    if ((orientation.n_rows != 3 && nr != 0) || orientation.n_cols != nr)
         return "Member 'orientation' must have 3 rows and one column per row of 'pos'.";
     if (!direction.is_empty() && (direction.n_rows != 2 || direction.n_cols != nr))
         return "Member 'direction' must be empty or have 2 rows and one column per row of 'pos'.";

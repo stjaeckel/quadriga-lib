@@ -79,17 +79,17 @@ static inline unsigned long long qd_wrap_index(long long m, long long n, bool tw
 // Largest wrap image index: the last whole ring that fits 32 bits (ring 37836 with two vectors)
 static constexpr unsigned long long qd_wrap_max_2 = 4294802196ULL, qd_wrap_max_1 = 4294967295ULL;
 
-// Wrap image of a link (layout.wrap [2, n_vec], n_vec = 0, 1 or 2, a reduced basis as layout::is_valid requires): the
+// Wrap image of a link (layout.wrap [2, n_vec], n_vec = 1 or 2, a reduced basis as layout::is_valid requires): the
 // lattice point m a1 + n a2 (one vector: m a1) nearest in 2D to the terminal position (dx, dy) relative to the site,
 // ties to the lower index. Index 0 is (0, 0); ring k = max(|m|, |n|, |m + n|) starts at 1 + 3k(k - 1) and holds 3k
 // representatives, each followed by its negative: (k - j, j) for j = 0..k-1, (-j, k) for j = 0..k-1, (k, -j) for
 // j = 1..k, so ring 1 is +a1, -a1, +a2, -a2, +(a1 - a2), -(a1 - a2). One vector: 2k - 1 is +k a1, 2k is -k a1. No wrap:
-// 0. Throws if the index does not fit 32 bits
+// 0 (an empty 'wrap' of any shape). Throws if the index does not fit 32 bits
 // Used by:
 // - layout_pipeline.cpp (qd_init_links)
 static inline arma::u32 qd_wrap_nearest(const arma::mat &wrap, double dx, double dy)
 {
-    if (wrap.n_cols == 0)
+    if (wrap.is_empty())
         return 0;
     const bool two = wrap.n_cols == 2;
     const double ax = wrap(0, 0), ay = wrap(1, 0), bx = two ? wrap(0, 1) : 0.0, by = two ? wrap(1, 1) : 0.0;
@@ -138,10 +138,10 @@ static inline arma::u32 qd_wrap_nearest(const arma::mat &wrap, double dx, double
 // - layout_pipeline.cpp (qd_init_links, qd_pipe::qd_pipe)
 static inline std::array<double, 2> qd_wrap_offset(const arma::mat &wrap, arma::uword index)
 {
-    const bool two = wrap.n_cols == 2;
-    if (wrap.n_cols == 0 ? index != 0 : index > (two ? qd_wrap_max_2 : qd_wrap_max_1))
+    const bool none = wrap.is_empty(), two = !none && wrap.n_cols == 2;
+    if (none ? index != 0 : index > (two ? qd_wrap_max_2 : qd_wrap_max_1))
         throw std::invalid_argument("Wrap image " + std::to_string(index) + " does not exist: " +
-                                    (wrap.n_cols == 0 ? "without 'wrap', only image 0." : "its ring does not fit 32 bits."));
+                                    (none ? "without 'wrap', only image 0." : "its ring does not fit 32 bits."));
     long long m = 0, n = 0;
     if (index > 0 && !two)
         m = index % 2 ? (long long)(index + 1) / 2 : -(long long)(index / 2);
@@ -163,7 +163,7 @@ static inline std::array<double, 2> qd_wrap_offset(const arma::mat &wrap, arma::
         if (r % 2)
             m = -m, n = -n;
     }
-    const double ax = wrap.n_cols ? wrap(0, 0) : 0.0, ay = wrap.n_cols ? wrap(1, 0) : 0.0;
+    const double ax = none ? 0.0 : wrap(0, 0), ay = none ? 0.0 : wrap(1, 0);
     const double bx = two ? wrap(0, 1) : 0.0, by = two ? wrap(1, 1) : 0.0;
     return {(double)m * ax + (double)n * bx, (double)m * ay + (double)n * by};
 }

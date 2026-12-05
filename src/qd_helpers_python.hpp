@@ -1066,11 +1066,11 @@ static inline std::vector<std::string> qd_python_list2vector_Strings(const py::h
 // The caller's own Fortran-contiguous array is aliased (rules of qd_python_numpy2arma: the std::any is read-only and
 // must not outlive the wrapper call); converted arrays (other byte order) and other layouts are copied.
 template <typename dtype>
-static inline std::any qd_python_anycast_array(const py::array &obj, const std::string &var_name)
+static inline std::any qd_python_anycast_array(const py::array &obj, const std::string &what)
 {
     const auto arr = py::array_t<dtype>::ensure(obj); // Native byte order; a copy only if the byte order differs
     if (!arr)
-        throw std::invalid_argument("Input '" + var_name + "' could not be converted.");
+        throw std::invalid_argument(what + " could not be converted.");
     const bool view = arr.ptr() == obj.ptr(); // No conversion: 'arr' is the caller's array
 
     switch (arr.ndim())
@@ -1081,7 +1081,7 @@ static inline std::any qd_python_anycast_array(const py::array &obj, const std::
         std::memcpy(&value, arr.data(), sizeof(dtype));
         return value;
     }
-    case 1: // Stored as a column vector
+    case 1: // arma::Row: stored as a vector, read back with shape (n,)
     {
         const arma::uword n = (arma::uword)arr.shape(0);
         if (view && n != 0 && qd_python_can_alias(arr))
@@ -1096,7 +1096,7 @@ static inline std::any qd_python_anycast_array(const py::array &obj, const std::
     case 3:
         return qd_python_numpy2arma_Cube<dtype>(arr, view);
     default:
-        throw std::invalid_argument("Input '" + var_name + "' has more than 3 dimensions.");
+        throw std::invalid_argument(what + " has more than 3 dimensions.");
     }
 }
 
@@ -1106,7 +1106,8 @@ static inline std::any qd_python_anycast_array(const py::array &obj, const std::
 // - numpy arrays: 1D -> arma::Row, 2D -> arma::Mat, 3D -> arma::Cube; Fortran-contiguous arrays are aliased, all
 //   others copied (any strides, byte order)
 // - Element types: float32, float64, int32, uint32, int64, uint64; any other type throws
-static inline std::any qd_python_anycast(py::handle obj, std::string var_name = "")
+// - 'what' names the value in the error messages, e.g. "Input 'data' (dataset 'x')"
+static inline std::any qd_python_anycast(py::handle obj, const std::string &what)
 {
     if (py::isinstance<py::str>(obj))
         return py::cast<std::string>(obj);
@@ -1133,23 +1134,20 @@ static inline std::any qd_python_anycast(py::handle obj, std::string var_name = 
         const py::ssize_t size = arr.dtype().itemsize();
 
         if (kind == 'f' && size == 8)
-            return qd_python_anycast_array<double>(arr, var_name);
+            return qd_python_anycast_array<double>(arr, what);
         if (kind == 'f' && size == 4)
-            return qd_python_anycast_array<float>(arr, var_name);
+            return qd_python_anycast_array<float>(arr, what);
         if (kind == 'u' && size == 4)
-            return qd_python_anycast_array<unsigned>(arr, var_name);
+            return qd_python_anycast_array<unsigned>(arr, what);
         if (kind == 'i' && size == 4)
-            return qd_python_anycast_array<int>(arr, var_name);
+            return qd_python_anycast_array<int>(arr, what);
         if (kind == 'u' && size == 8)
-            return qd_python_anycast_array<unsigned long long>(arr, var_name);
+            return qd_python_anycast_array<unsigned long long>(arr, what);
         if (kind == 'i' && size == 8)
-            return qd_python_anycast_array<long long>(arr, var_name);
+            return qd_python_anycast_array<long long>(arr, what);
     }
 
-    std::string error_message = "Input '" + var_name + "' has an unsupported type.";
-    throw std::invalid_argument(error_message);
-
-    return std::any();
+    throw std::invalid_argument(what + " has an unsupported type.");
 }
 
 // -------------------------------- qd_python_map2dict / dict2map --------------------------------

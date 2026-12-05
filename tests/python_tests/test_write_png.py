@@ -83,6 +83,17 @@ class test_case(unittest.TestCase):
             quadriga_lib.tools.write_png(out_file, np.ones((2, 2)), colormap="jet", min_val=-np.inf)
         self.assertFalse(os.path.exists(out_file))
 
+    def test_data_must_be_2d(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fn = os.path.join(tmp, "a.png")
+            for data, nd in ((np.arange(5.0), 1), (np.arange(24.0).reshape(2, 3, 4), 3), (np.float64(3.0), 0)):
+                with self.assertRaises(ValueError) as ctx:
+                    quadriga_lib.tools.write_png(fn, data)
+                self.assertIn("Input 'data' must be a 2D array, not %dD." % nd, str(ctx.exception))
+            self.assertFalse(os.path.exists(fn))
+            quadriga_lib.tools.write_png(fn, np.arange(5.0).reshape(1, 5))  # one row
+            self.assertTrue(os.path.exists(fn))
+
     def test_path_none_and_flag_types(self):
         data = np.array([[0.0, 1.0, 2.0], [3.0, 4.0, 6.0]])
         with tempfile.TemporaryDirectory() as tmp:

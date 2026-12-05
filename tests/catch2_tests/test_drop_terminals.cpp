@@ -116,6 +116,12 @@ TEST_CASE("drop_terminals - input validation")
         L.wrap = arma::mat(arma::vec{500.0, 0.0}); // One wrap vector still needs bounds
         CHECK(has(T(L, 2, {}), "'bounds'"));
         CHECK(T(L, 2, BOUNDS) == "");
+        for (const arma::mat &w : {arma::mat(0, 1), arma::mat(0, 2)}) // An empty wrap of any shape is no wrap
+        {
+            L.wrap = w;
+            CHECK(has(T(L, 2, {}), "'bounds'"));
+            CHECK(T(L, 2, BOUNDS) == "");
+        }
     }
     SECTION("arguments the scenarios do not use")
     {

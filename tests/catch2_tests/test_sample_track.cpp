@@ -80,6 +80,12 @@ TEST_CASE("sample_track - input validation")
         M = N;
         M.pos.set_size(2, 3);
         CHECK(has(qd_layout_throws([&] { quadriga_lib::sample_track(M, 0, {}, p, o); }), "nodes"));
+        M = N;
+        M.pos.set_size(0, 3); // Rows without coordinates
+        CHECK(has(qd_layout_throws([&] { quadriga_lib::sample_track(M, 0, t, p, o); }), "nodes"));
+        M = N;
+        M.orientation.set_size(0, 3);
+        CHECK(has(qd_layout_throws([&] { quadriga_lib::sample_track(M, 0, {}, p, o); }), "nodes"));
     }
     SECTION("times of a track")
     {

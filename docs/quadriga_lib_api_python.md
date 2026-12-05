@@ -93,7 +93,7 @@ lang: en-US
 | [interp](#interp) | Math functions | Perform linear interpolation (1D or 2D) on multiple data sets |
 | [components](#components) | Miscellaneous / Tools | Version numbers of all quadriga-lib sub-components |
 | [version](#version) | Miscellaneous / Tools | Version number of quadriga-lib |
-| [write_png](#write_png) | Miscellaneous / Tools | Write data to a PNG file |
+| [write_png](#write_png) | Miscellaneous / Tools | Write a data matrix to a color-coded PNG file |
 | [attach_terminals](#attach_terminals) | Network layouts and mobility | Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP |
 | [drop_terminals](#drop_terminals) | Network layouts and mobility | Drop UTs into the cells of the Tx nodes of a layout |
 | [eval_antennas](#eval_antennas) | Network layouts and mobility | Generate the antenna arrays of a layout from the antenna lines |
@@ -843,7 +843,8 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 - **`arrayant`** — Arrayant dict ([arrayant](#arrayant)); 4D pattern arrays hold a multi-frequency array; entries need
   not be sorted by frequency; with more than one entry, each `center_freq` > 0
 - **`azimuth`** — Azimuth angles in GCS in rad; one row: the same angles for all outputs (planar wave), `n_out` rows:
-  one angle per output (spherical wave); `(1, n_ang)` or `(n_out, n_ang)`
+  one angle per output (spherical wave); `(1, n_ang)` or `(n_out, n_ang)`; a 1D array of length n is read as `(n, 1)`:
+  one angle per output, `n = n_out`
 - **`elevation`** — Elevation angles in GCS in rad; same shape as `azimuth`
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements in order,
   `n_out = n_elements`)
@@ -2079,11 +2080,11 @@ n_cir, n_orig, n_dest, n_freq, cir_offset, orig_names, dest_names, version, cent
 - **`orig_names`** — Origin names, empty for a slot not written yet; list of str of length `n_orig`
 - **`dest_names`** — Destination names; list of str of length `n_dest`
 - **`version`** — File version: 5 (EM) or 6 (scalar); int
-- **`center_freq`** — Frequencies in Hz; `(n_freq,)`
-- **`cir_pos`** — CIR positions in m; `(n_cir, 3)`
-- **`cir_orientation`** — CIR orientations (bank, tilt, heading) in rad; `(n_cir, 3)`
-- **`orig_pos`** — Origin positions in m, zeros for a slot not written yet; `(n_orig, 3)`
-- **`orig_orientation`** — Origin orientations (bank, tilt, heading) in rad; `(n_orig, 3)`
+- **`center_freq`** — Frequencies in Hz; float32; `(n_freq,)`
+- **`cir_pos`** — CIR positions in m; float32; `(n_cir, 3)`
+- **`cir_orientation`** — CIR orientations (bank, tilt, heading) in rad; float32; `(n_cir, 3)`
+- **`orig_pos`** — Origin positions in m, zeros for a slot not written yet; float32; `(n_orig, 3)`
+- **`orig_orientation`** — Origin orientations (bank, tilt, heading) in rad; float32; `(n_orig, 3)`
 
 ### See also:
 - [qrt_file_read](#qrt_file_read) (reads CIRs)
@@ -2131,7 +2132,7 @@ center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, p
 - **`path_coord`** — Points of each path from the Tx through the interaction points to the Rx; list of `n_out` lists
   of `n_path` arrays `(3, n_interact + 2)`
 - **`n_interact`** — Number of interaction points of each path, 0 = LOS; list of `n_out` int64 arrays `(n_path,)`
-- **`coord`** — Interaction points of all paths, concatenated in path order; list of `n_out` arrays
+- **`coord`** — Interaction points of all paths, concatenated in path order; list of `n_out` float32 arrays
   `(3, sum(n_interact))`
 - **`interact_type`** — Interaction type codes (see [QRT file format: stored values](formats/qrt.md#qrt-stored-values)),
   concatenated like `coord`; list of `n_out` uint8 arrays `(sum(n_interact),)`
@@ -4583,7 +4584,7 @@ sin_x, cos_x = quadriga_lib.tools.fast_sincos( x, *, use_kernel )
 ```
 
 ### Inputs:
-- **`x`** — Input angles in rad; any shape
+- **`x`** — Input angles in rad; up to 3 dimensions
 - **`use_kernel`** — Kernel: `0` = auto (AVX2 if available, else GENERIC), `1` = GENERIC, `2` = AVX2; throws if
   unavailable; default: `0`
 
@@ -4659,44 +4660,32 @@ version = quadriga_lib.version()
 ---
 <a id="write_png"></a>
 ## write_png
-Write data to a PNG file
+Write a data matrix to a color-coded PNG file
 
 Also in: [C++](quadriga_lib_api_cpp.md#write_png) · [MATLAB](quadriga_lib_api_mex.md#write_png)
 
-- Converts input data into a color-coded PNG file for visualization
-- Support optional selection of a colormap, as well a minimum and maximum value limits
-- Uses the [LodePNG](https://github.com/lvandeve/lodepng) library for PNG writing
+- Values are clipped to `[min_val, max_val]` before colormap mapping; auto-detected from data if `NaN`
 - The auto-detected range ignores `NaN` and `+-inf`; `inf` and `-inf` values get the last and first colour
 - `NaN` values get the first colour of the map
 - A degenerate range (`max <= min` after auto-detection, e.g. constant or single-value data, all-`NaN` data, or log
   input without a positive value) maps every value to the first colour
-- Raises `ValueError` for empty `data`, an infinite `min_val` or `max_val`, and for `min_val > max_val` (both given)
+- Raises `ValueError` for `data` that is not 2D or is empty, an infinite `min_val` or `max_val`, and for `min_val > max_val` (both given)
+- Uses [LodePNG](https://github.com/lvandeve/lodepng) for PNG encoding
 
 ### Usage:
 ```python
 quadriga_lib.tools.write_png( fn, data, *, colormap, min_val, max_val, log_transform )
 ```
 
-### Arguments:
-- **`fn`**\
-  Filename of the PNG file, required
-
-- **`data`**\
-  Data matrix, required, size `[N, M]` 
-
-- **`colormap`** (optional)\
-  Colormap for the visualization, string, supported are 'jet', 'parula', 'winter', 'hot', 'turbo',
-  'copper', 'spring', 'cool', 'gray', 'autumn', 'summer', optional, default = 'jet'
-
-- **`min_val`** (optional)\
-  Lower clipping bound; values below get the first colour. NaN (default): data minimum.
-
-- **`max_val`** (optional)\
-  Upper clipping bound; values above get the last colour. NaN (default): data maximum.
-
-- **`log_transform`** (optional)\
-  If enabled, the `data` values are transformed to the log-domain (`10*log10(data)`) before processing.
-  Default: false (disabled)
+### Inputs:
+- **`fn`** — Output `.png` file path; str or path-like
+- **`data`** — Data matrix, a 2D array; `(n_rows, n_cols)`
+- **`colormap`** — Colormap name: 'jet', 'parula', 'winter', 'hot', 'turbo', 'copper', 'spring', 'cool', 'gray',
+  'autumn' or 'summer'; default: `'jet'`
+- **`min_val`** — Lower clipping bound; NaN: data minimum; default: `NaN`
+- **`max_val`** — Upper clipping bound; NaN: data maximum; default: `NaN`
+- **`log_transform`** — Apply `10*log10(data)` before mapping; non-positive values map to the first colour; default:
+  `False`
 
 ---
 
@@ -6452,16 +6441,18 @@ quadriga_lib.RTtools.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, m
     mtl_names, bsdf, *, map_to_itu_materials )
 ```
 
-### Input Arguments:
-- **`fn`** — Output file path including `.xml` extension
+### Inputs:
+- **`fn`** — Output file path including `.xml` extension; str or path-like
 - **`vert_list`** — Vertex coordinates (x, y, z); `(n_vert, 3)`
-- **`face_ind`** — Triangle definitions as 0-based vertex indices; uint64; `(n_mesh, 3)`
-- **`obj_ind`** — 0-based object index per triangle; length `obj_names` must equal `max(obj_ind) + 1`; uint64; `(n_mesh,)`
-- **`mtl_ind`** — 1-based material index per triangle; every face must reference a material (0 is rejected); uint64; `(n_mesh,)`
-- **`obj_names`** — Object names; list of strings; length must equal `max(obj_ind) + 1`
-- **`mtl_names`** — Material names; list of strings; length must equal `max(mtl_ind)` (1-based, so material `w` → `mtl_names[w-1]`)
-- **`bsdf`** *(optional)* — BSDF material parameters per material; ignored by Sionna RT, used only by Mitsuba renderer; see [obj_file_read](#obj_file_read) for field definitions; `(mtl_names.size(), 17)`; default: `None`
-- **`map_to_itu_materials`** *(optional)* — If `True`, maps material names to ITU presets recognised by Sionna RT; default: `False`
+- **`face_ind`** — Triangle definitions as 0-based vertex indices; integer; `(n_mesh, 3)`
+- **`obj_ind`** — 0-based object index per triangle; integer; `(n_mesh,)`
+- **`mtl_ind`** — 1-based material index per triangle; every face must reference a material (0 is rejected); integer;
+  `(n_mesh,)`
+- **`obj_names`** — Object names; list of str; length `max(obj_ind) + 1`
+- **`mtl_names`** — Material names; list of str; length `max(mtl_ind)` (material `w` is `mtl_names[w - 1]`)
+- **`bsdf`** — BSDF material parameters per material; ignored by Sionna RT, used only by the Mitsuba renderer;
+  see [obj_file_read](#obj_file_read) for the field definitions; `(len(mtl_names), 17)`; default: `None` (no BSDF)
+- **`map_to_itu_materials`** — If `True`, maps material names to ITU presets recognised by Sionna RT; default: `False`
 
 ### See also:
 - [obj_file_read](#obj_file_read) (source for mesh data and BSDF field layout)

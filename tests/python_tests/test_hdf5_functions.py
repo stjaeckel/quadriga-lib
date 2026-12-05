@@ -395,7 +395,7 @@ class test_case(unittest.TestCase):
             (c, {'par': 'abc'}, "Input 'par' must be a dict, a list of dicts, or None."),
             (c, {'par': [1]}, "Input 'par' must be a dict, a list of dicts, or None."),
             (c, {'par': [{}, {}]}, "Inputs 'par' and 'chan' must have the same number of entries."),
-            (c, {'par': {'x': np.ones(2, complex)}}, "Input 'x' has an unsupported type."),
+            (c, {'par': {'x': np.ones(2, complex)}}, "Input 'par' (key 'x') has an unsupported type."),
             (c, {'par': {'a-b': 1.0}}, 'Parameter name must only contain letters, numbers and the underscore'),
             ([c, c], {'par': [{}, {'': 1.0}]}, 'Dataset name not provided.'),  # from C++
             ([c, c, c], {'ix': [0, 1]}, "Input 'ix' must be a scalar or a vector of length len(chan)."),
@@ -708,7 +708,8 @@ class test_case(unittest.TestCase):
                             ({'ix': 2, 'name': 'y', 'data': 1.0}, 'must address a slot inside the storage layout'),
                             ({'iy': 2, 'name': 'y', 'data': 1.0}, 'must address a slot inside the storage layout'),
                             ({'name': 'a b', 'data': 1.0}, 'Parameter name must only contain letters'),
-                            ({'name': 'y', 'data': np.ones(2, complex)}, "Input 'y' has an unsupported type.")]:
+                            ({'name': 'y', 'data': np.ones(2, complex)}, "Input 'data' (dataset 'y') has an unsupported type."),
+                            ({'name': 'y', 'data': np.ones((1, 1, 1, 2))}, "Input 'data' (dataset 'y') has more than 3 dimensions.")]:
             with self.assertRaises(ValueError, msg=msg) as ctx:
                 channel.hdf5_write_dset(fn, **kwargs)
             self.assertIn(msg, str(ctx.exception))

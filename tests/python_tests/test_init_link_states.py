@@ -56,6 +56,14 @@ class test_case(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_empty_wrap_is_no_wrap(self):
+        # An empty wrap of any shape gives the links of a layout without wrap
+        L0 = quadriga_lib.layout.init_link_states(self.L, seed=5)
+        for w in ([], np.zeros((0, 1)), np.zeros(0), np.zeros((0, 2)), np.zeros((2, 0))):
+            L = quadriga_lib.layout.init_link_states(dict(self.L, wrap=w), seed=5)
+            self.assertTrue(same(L["links"], L0["links"]), msg=str(np.shape(w)))
+            self.assertEqual(len(quadriga_lib.layout.generate_rays(dict(L0, wrap=w))), 4)  # links still valid
+
     def test_basic_call(self):
         L = self.L
         self.assertEqual(L["links"]["i_tx"].size, 0)

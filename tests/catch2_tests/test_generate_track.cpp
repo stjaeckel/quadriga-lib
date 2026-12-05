@@ -149,6 +149,14 @@ TEST_CASE("generate_track - input validation")
         auto M = N;
         M.orientation.zeros(3, 2);
         CHECK(has(qd_layout_throws([&] { generate_track(M, {0}, "linear", 10.0, 1.0); }), "nodes"));
+        M = N; // Rows without coordinates or orientation
+        M.pos.set_size(0, N.pos.n_cols);
+        CHECK(has(qd_layout_throws([&] { generate_track(M, {0}, "linear", 10.0, 1.0); }), "nodes"));
+        CHECK(has(M.is_valid(), "'pos'"));
+        M = N;
+        M.orientation.set_size(0, N.pos.n_cols);
+        CHECK(has(qd_layout_throws([&] { generate_track(M, {0}, "linear", 10.0, 1.0); }), "nodes"));
+        CHECK(has(M.is_valid(), "'orientation'"));
     }
     SECTION("numbers")
     {

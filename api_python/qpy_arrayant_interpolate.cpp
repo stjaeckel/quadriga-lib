@@ -36,7 +36,8 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 - **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array; entries need
   not be sorted by frequency; with more than one entry, each `center_freq` > 0
 - **`azimuth`** — Azimuth angles in GCS in rad; one row: the same angles for all outputs (planar wave), `n_out` rows:
-  one angle per output (spherical wave); `(1, n_ang)` or `(n_out, n_ang)`
+  one angle per output (spherical wave); `(1, n_ang)` or `(n_out, n_ang)`; a 1D array of length n is read as `(n, 1)`:
+  one angle per output, `n = n_out`
 - **`elevation`** — Elevation angles in GCS in rad; same shape as `azimuth`
 - **`i_element`** — Element indices, 0-based, duplicates allowed; `(n_out,)`; default: `None` (all elements in order,
   `n_out = n_elements`)

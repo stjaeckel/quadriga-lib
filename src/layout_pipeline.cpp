@@ -355,7 +355,7 @@ static unsigned long long qd_links_hash(const quadriga_lib::layout &L)
     H.u64(L.center_freq.n_elem);
     for (double f : L.center_freq)
         H.dbl(f);
-    H.u64(L.wrap.n_rows), H.u64(L.wrap.n_cols);
+    H.u64(L.wrap.n_elem ? L.wrap.n_rows : 0), H.u64(L.wrap.n_elem ? L.wrap.n_cols : 0); // An empty wrap of any shape is none
     for (double w : L.wrap)
         H.dbl(w);
     for (const quadriga_lib::layout_nodes *N : {&L.tx, &L.rx})

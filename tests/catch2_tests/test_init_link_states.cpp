@@ -672,6 +672,26 @@ TEST_CASE("init_link_states - wrap image is the nearest lattice image and enters
     CHECK(image_error(N));
 }
 
+TEST_CASE("init_link_states - an empty wrap of any shape is no wrap")
+{
+    quadriga_lib::layout L = two_sites(four_uts());
+    quadriga_lib::init_link_states(L);
+    for (const arma::mat &w : {arma::mat(0, 1), arma::mat(0, 2), arma::mat(2, 0)})
+    {
+        INFO("wrap " << w.n_rows << "x" << w.n_cols);
+        quadriga_lib::layout M = two_sites(four_uts());
+        M.wrap = w;
+        quadriga_lib::init_link_states(M);
+        REQUIRE(M.links.n_link() == L.links.n_link());
+        CHECK(arma::all(M.links.image == L.links.image));
+        CHECK(arma::all(M.links.gbsm_seed == L.links.gbsm_seed));
+        // The links of the layout without wrap stay valid for another empty shape
+        quadriga_lib::layout N = L;
+        N.wrap = w;
+        CHECK(qd_layout_throws([&] { quadriga_lib::generate_rays(N, {0}); }).empty());
+    }
+}
+
 TEST_CASE("init_link_states - wrap image helpers: ring order, nearest point, one vector, limits")
 {
     const arma::mat W = {{0.0, -250.0 * std::sqrt(3.0)}, {500.0, 250.0}}; // UMa lattice

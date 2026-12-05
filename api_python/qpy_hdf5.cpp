@@ -525,7 +525,7 @@ py::array_t<py::ssize_t> hdf5_write_channel(const py::handle &fn,
                     continue;
                 std::string field_name = py::cast<std::string>(item.first);
                 c.par_names.push_back(field_name);
-                c.par_data.push_back(qd_python_anycast(item.second, field_name));
+                c.par_data.push_back(qd_python_anycast(item.second, "Input 'par' (key '" + field_name + "')"));
             }
 
         slots.at(0, k) = ix_vec.n_elem == 1 ? ix_vec.at(0) : ix_vec.at(k);
@@ -584,5 +584,5 @@ void hdf5_write_dset(const py::handle &fn,
     const std::string fn_s = qd_python_path(fn, "fn");
 
     // C++ checks the name and the slot and creates a missing file
-    quadriga_lib::hdf5_write_dset(fn_s, name, qd_python_anycast(data, name), ix, iy, iz, iw, prefix);
+    quadriga_lib::hdf5_write_dset(fn_s, name, qd_python_anycast(data, "Input 'data' (dataset '" + name + "')"), ix, iy, iz, iw, prefix);
 }

@@ -96,8 +96,8 @@ void check_structure(const quadriga_lib::layout_nodes &nodes, bool all_offsets =
 {
     const arma::uword nn = (arma::uword)nodes.name.size(), nr = nodes.pos.n_cols;
     const std::string bad = "Input 'nodes' is not valid: ";
-    if (nodes.offset.n_elem != nn || (nodes.pos.n_rows != 3 && !nodes.pos.is_empty()) || nodes.orientation.n_cols != nr ||
-        (nodes.orientation.n_rows != 3 && !nodes.orientation.is_empty()))
+    if (nodes.offset.n_elem != nn || (nodes.pos.n_rows != 3 && nr != 0) || nodes.orientation.n_cols != nr ||
+        (nodes.orientation.n_rows != 3 && nr != 0))
         throw std::invalid_argument(bad + "the members 'name', 'offset', 'pos' and 'orientation' do not fit.");
     if ((!nodes.direction.is_empty() && (nodes.direction.n_rows != 2 || nodes.direction.n_cols != nr)) ||
         (!nodes.speed.is_empty() && nodes.speed.n_elem != nr) || (!nodes.time.is_empty() && nodes.time.n_elem != nr) ||

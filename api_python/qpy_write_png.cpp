@@ -10,42 +10,30 @@ SECTION!*/
 
 /*!MD
 # write_png
-Write data to a PNG file
+Write a data matrix to a color-coded PNG file
 
-- Converts input data into a color-coded PNG file for visualization
-- Support optional selection of a colormap, as well a minimum and maximum value limits
-- Uses the <a href="https://github.com/lvandeve/lodepng">LodePNG</a> library for PNG writing
+- Values are clipped to `[min_val, max_val]` before colormap mapping; auto-detected from data if `NaN`
 - The auto-detected range ignores `NaN` and `+-inf`; `inf` and `-inf` values get the last and first colour
 - `NaN` values get the first colour of the map
 - A degenerate range (`max <= min` after auto-detection, e.g. constant or single-value data, all-`NaN` data, or log
   input without a positive value) maps every value to the first colour
-- Raises `ValueError` for empty `data`, an infinite `min_val` or `max_val`, and for `min_val > max_val` (both given)
+- Raises `ValueError` for `data` that is not 2D or is empty, an infinite `min_val` or `max_val`, and for `min_val > max_val` (both given)
+- Uses [LodePNG](https://github.com/lvandeve/lodepng) for PNG encoding
 
 ## Usage:
 ```
 quadriga_lib.tools.write_png( fn, data, *, colormap, min_val, max_val, log_transform )
 ```
 
-## Arguments:
-- **`fn`**<br>
-  Filename of the PNG file, required
-
-- **`data`**<br>
-  Data matrix, required, size `[N, M]` 
-
-- **`colormap`** (optional)<br>
-  Colormap for the visualization, string, supported are 'jet', 'parula', 'winter', 'hot', 'turbo',
-  'copper', 'spring', 'cool', 'gray', 'autumn', 'summer', optional, default = 'jet'
-
-- **`min_val`** (optional)<br>
-  Lower clipping bound; values below get the first colour. NaN (default): data minimum.
-
-- **`max_val`** (optional)<br>
-  Upper clipping bound; values above get the last colour. NaN (default): data maximum.
-
-- **`log_transform`** (optional)<br>
-  If enabled, the `data` values are transformed to the log-domain (`10*log10(data)`) before processing.
-  Default: false (disabled)
+## Inputs:
+- **`fn`** — Output `.png` file path; str or path-like
+- **`data`** — Data matrix, a 2D array; `(n_rows, n_cols)`
+- **`colormap`** — Colormap name: 'jet', 'parula', 'winter', 'hot', 'turbo', 'copper', 'spring', 'cool', 'gray',
+  'autumn' or 'summer'; default: `'jet'`
+- **`min_val`** — Lower clipping bound; NaN: data minimum; default: `NaN`
+- **`max_val`** — Upper clipping bound; NaN: data maximum; default: `NaN`
+- **`log_transform`** — Apply `10*log10(data)` before mapping; non-positive values map to the first colour; default:
+  `False`
 MD!*/
 
 void write_png(const py::handle &fn,            // Output file name
@@ -59,6 +47,8 @@ void write_png(const py::handle &fn,            // Output file name
 
     const bool log_transform_b = qd_python_flag(log_transform, false, "log_transform");
 
+    if (data.ndim() != 2)
+        throw std::invalid_argument("Input 'data' must be a 2D array, not " + std::to_string(data.ndim()) + "D.");
     auto data_arma = qd_python_numpy2arma_Mat(data, true);
     quadriga_lib::write_png(fn_s, data_arma, colormap, min_val, max_val, log_transform_b);
 }

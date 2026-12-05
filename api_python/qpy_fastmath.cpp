@@ -146,7 +146,7 @@ sin_x, cos_x = quadriga_lib.tools.fast_sincos( x, *, use_kernel )
 ```
 
 ## Inputs:
-- **`x`** — Input angles in rad; any shape
+- **`x`** — Input angles in rad; up to 3 dimensions
 - **`use_kernel`** — Kernel: `0` = auto (AVX2 if available, else GENERIC), `1` = GENERIC, `2` = AVX2; throws if
   unavailable; default: `0`
 

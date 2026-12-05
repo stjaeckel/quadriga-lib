@@ -327,9 +327,10 @@ namespace
 
         // Images in the order 0, +a1, -a1, +a2, -a2, +(a1 - a2), -(a1 - a2)
         C.ix = {0.0}, C.iy = {0.0};
-        if (wrap.n_cols >= 1)
+        const arma::uword n_vec = wrap.is_empty() ? 0 : wrap.n_cols; // An empty wrap of any shape is none
+        if (n_vec >= 1)
             C.ix.insert(C.ix.end(), {wrap(0, 0), -wrap(0, 0)}), C.iy.insert(C.iy.end(), {wrap(1, 0), -wrap(1, 0)});
-        if (wrap.n_cols == 2)
+        if (n_vec == 2)
         {
             const double dx = wrap(0, 0) - wrap(0, 1), dy = wrap(1, 0) - wrap(1, 1);
             C.ix.insert(C.ix.end(), {wrap(0, 1), -wrap(0, 1), dx, -dx}), C.iy.insert(C.iy.end(), {wrap(1, 1), -wrap(1, 1), dy, -dy});
@@ -339,7 +340,7 @@ namespace
         if (C.bounded)
             for (int k = 0; k < 4; ++k)
                 C.b[k] = C.box[k] = bounds[(arma::uword)k];
-        if (wrap.n_cols == 2)
+        if (n_vec == 2)
         {
             // A point of the cluster is nearer to its site than to the images of that site: within the radius of the image cell
             const double R = qd_image_cell_radius(C.ix, C.iy);
@@ -1496,7 +1497,7 @@ void quadriga_lib::drop_terminals(layout &layout, arma::uword n_ut, const double
         throw std::invalid_argument("Input 'layout' is not valid: " + err);
     if (!bounds.is_empty() && (bounds.n_elem != 4 || !bounds.is_finite() || !(bounds[0] < bounds[1]) || !(bounds[2] < bounds[3])))
         throw std::invalid_argument("Input 'bounds' must be empty or [x_min, x_max, y_min, y_max] with finite values, x_min < x_max and y_min < y_max.");
-    if (bounds.is_empty() && layout.wrap.n_cols != 2 && n_ut > 0)
+    if (bounds.is_empty() && (layout.wrap.is_empty() || layout.wrap.n_cols != 2) && n_ut > 0)
         throw std::invalid_argument("Input 'bounds' is required: the layout has no two wrap vectors that bound the drop.");
     if (seed < -1)
         throw std::invalid_argument("Input 'seed' must be >= -1.");

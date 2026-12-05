@@ -27,16 +27,18 @@ quadriga_lib.RTtools.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, m
     mtl_names, bsdf, *, map_to_itu_materials )
 ```
 
-## Input Arguments:
-- **`fn`** — Output file path including `.xml` extension
+## Inputs:
+- **`fn`** — Output file path including `.xml` extension; str or path-like
 - **`vert_list`** — Vertex coordinates (x, y, z); `(n_vert, 3)`
-- **`face_ind`** — Triangle definitions as 0-based vertex indices; uint64; `(n_mesh, 3)`
-- **`obj_ind`** — 0-based object index per triangle; length `obj_names` must equal `max(obj_ind) + 1`; uint64; `(n_mesh,)`
-- **`mtl_ind`** — 1-based material index per triangle; every face must reference a material (0 is rejected); uint64; `(n_mesh,)`
-- **`obj_names`** — Object names; list of strings; length must equal `max(obj_ind) + 1`
-- **`mtl_names`** — Material names; list of strings; length must equal `max(mtl_ind)` (1-based, so material `w` → `mtl_names[w-1]`)
-- **`bsdf`** *(optional)* — BSDF material parameters per material; ignored by Sionna RT, used only by Mitsuba renderer; see [[obj_file_read]] for field definitions; `(mtl_names.size(), 17)`; default: `None`
-- **`map_to_itu_materials`** *(optional)* — If `True`, maps material names to ITU presets recognised by Sionna RT; default: `False`
+- **`face_ind`** — Triangle definitions as 0-based vertex indices; integer; `(n_mesh, 3)`
+- **`obj_ind`** — 0-based object index per triangle; integer; `(n_mesh,)`
+- **`mtl_ind`** — 1-based material index per triangle; every face must reference a material (0 is rejected); integer;
+  `(n_mesh,)`
+- **`obj_names`** — Object names; list of str; length `max(obj_ind) + 1`
+- **`mtl_names`** — Material names; list of str; length `max(mtl_ind)` (material `w` is `mtl_names[w - 1]`)
+- **`bsdf`** — BSDF material parameters per material; ignored by Sionna RT, used only by the Mitsuba renderer;
+  see [[obj_file_read]] for the field definitions; `(len(mtl_names), 17)`; default: `None` (no BSDF)
+- **`map_to_itu_materials`** — If `True`, maps material names to ITU presets recognised by Sionna RT; default: `False`
 
 ## See also:
 - [[obj_file_read]] (source for mesh data and BSDF field layout)

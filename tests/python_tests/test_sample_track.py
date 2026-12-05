@@ -108,6 +108,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.sample_track(nodes, 2, [0, 1])
         with self.assertRaisesRegex(ValueError, "times"):  # C++
             quadriga_lib.layout.sample_track(nodes, 0, [0, np.nan])
+        with self.assertRaisesRegex(ValueError, "'nodes'"):  # C++: rows without coordinates
+            quadriga_lib.layout.sample_track(dict(nodes, pos=np.zeros((0, nodes["pos"].shape[1]))), 0, [0, 1])
 
 
 if __name__ == "__main__":
