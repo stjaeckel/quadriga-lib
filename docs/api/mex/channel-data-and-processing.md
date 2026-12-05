@@ -218,7 +218,7 @@ Also in: [C++](../cpp/channel-data-and-processing.md#calc_delay_spread) · [Pyth
 ### Inputs:
 - **`delays`** — Path delays in s, one column per CIR; `[n_path, n_cir]`
 - **`powers`** — Path powers, linear; zero-power entries pad CIRs with fewer paths; `[n_path, n_cir]`
-- **`threshold_dB`** — Power range in dB below the strongest path that is kept, > 0; default: 100
+- **`threshold_dB`** — Power range in dB below the strongest path that is kept, > 0; Inf: all paths; default: 100
 - **`granularity`** — Spacing of the delay grid in s, finite and >= 0; 0 = no grid; with a grid, all
   delays must be finite and their span must be below $2^{53}$ grid steps; default: 0
 

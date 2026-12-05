@@ -91,6 +91,15 @@ class test_case(unittest.TestCase):
         d2 = np.array([20.0, np.sqrt(800.0) + 20.0])
         npt.assert_allclose(delay.ravel() * C0, np.add.outer(d1, d2).ravel(), atol=1e-9, rtol=0)
 
+    def test_center_freq_nan_is_zero(self):
+        """center_freq NaN gives the coefficients of 0 (no delay phase); a NaN threshold_dB raises"""
+        c0, d0, _ = self.call(center_freq=0.0)
+        cn, dn, _ = self.call(center_freq=np.nan)
+        npt.assert_allclose(cn, c0, atol=1e-12)
+        npt.assert_allclose(dn, d0, atol=1e-18)
+        with self.assertRaisesRegex(ValueError, "Input 'threshold_dB' must not be NaN."):
+            self.call(threshold_dB=np.nan)
+
     def test_segments_reach_their_arguments(self):
         # With a single unit IRS weight on element 0, a pair is the product of its two segment channels; each segment
         # is computed by channel.spherical, so every input and the four angle outputs are checked against it

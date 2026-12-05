@@ -128,6 +128,20 @@ class TestGetChannelsMultifreq(unittest.TestCase):
                 ant_tx, rx, np.zeros(3), np.zeros(3), np.array([10.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M,
                 fi, fo)
 
+    def test_freq_and_freq_new_must_be_positive_and_finite(self):
+        """freq and freq_new pick the entries to interpolate: 0, negative and non-finite values raise"""
+        tx = gen_omni(); rx = gen_omni()
+        fbs = np.array([[5.0], [0.0], [1.0]], order='F')
+        pg = np.ones((1, 1), order='F'); pl = np.array([0.0])
+        M = np.zeros((8, 1, 1), order='F'); M[0, 0, 0] = 1.0; M[6, 0, 0] = -1.0
+        args = (tx, rx, np.array([0.0, 0.0, 1.0]), np.zeros(3), np.array([20.0, 0.0, 1.0]), np.zeros(3), fbs, fbs, pg, pl, M)
+        quadriga_lib.channel.multifreq(*args, np.array([1e9]), np.array([1e9]))
+        for v in (0.0, -1e9, np.nan, np.inf):
+            with self.assertRaisesRegex(ValueError, "Input 'freq_new' must be positive and finite."):
+                quadriga_lib.channel.multifreq(*args, np.array([1e9]), np.array([v]))
+            with self.assertRaisesRegex(ValueError, "Input 'freq' must be positive and finite."):
+                quadriga_lib.channel.multifreq(*args, np.array([v]), np.array([1e9]))
+
     def test_empty_freq_throws(self):
         """Empty freq should raise an error."""
         tx = gen_omni(); rx = gen_omni()
@@ -640,22 +654,6 @@ class TestGetChannelsMultifreq(unittest.TestCase):
         a00 = amp(cr, ci, 0, 0, 0, 0)
         a01 = amp(cr, ci, 0, 1, 0, 0)
         self.assertAlmostEqual(a01 / a00, 2.0, delta=0.1)
-
-    def test_zero_frequency_disables_phase(self):
-        """Zero output frequency should disable phase rotation."""
-        tx = gen_omni(); rx = gen_omni()
-        fbs = np.zeros((3, 1), order='F'); lbs = np.zeros((3, 1), order='F')
-        fbs[0, 0] = 10.0; lbs[0, 0] = 10.0
-        pg = np.ones((1, 1), order='F'); pl = np.array([10.0])
-        M = np.zeros((2, 1, 1), order='F'); M[0, 0, 0] = 1.0
-        fi = np.array([1e9]); fo = np.array([0.0])
-
-        cr, ci, dl = re_im(quadriga_lib.channel.multifreq(
-            tx, rx, np.zeros(3), np.zeros(3), np.array([10.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=True))
-
-        self.assertAlmostEqual(abs(ci[0, 0, 0, 0]), 0.0, places=14)
-        self.assertAlmostEqual(cr[0, 0, 0, 0], 1.0, delta=1e-10)
 
     def test_multiple_freq_varying_gain(self):
         """Multiple freq entries with varying path gain should interpolate correctly."""

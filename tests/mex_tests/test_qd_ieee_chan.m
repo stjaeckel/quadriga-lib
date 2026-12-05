@@ -415,6 +415,15 @@ catch err
 end
 assertFalse(isempty(strfind(msg, 'dist_breakpoint')));
 
+%% Same seed with 1 and 100 snapshots: the snapshot mean of the summed path gain is the same
+ant = quadriga_lib.generate_antenna('omni');
+c1 = call_ieee(ant, ant, 'B', 'dist', 4.99, 'seed', 42);
+c100 = call_ieee(ant, ant, 'B', 'dist', 4.99, 'seed', 42, 'observation_time', 99e-3);
+assertEqual(size(c100.path_gain, 2), 100);
+pg_1 = sum(c1.path_gain(:));
+pg_100 = sum(c100.path_gain(:)) / 100;
+assertElementsAlmostEqual(pg_100, pg_1, 'absolute', 1e-6 * pg_1);
+
 end
 
 

@@ -1205,7 +1205,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#calc_delay_spread) · [Python](quadriga_l
 ### Inputs:
 - **`delays`** — Path delays in s, one column per CIR; `[n_path, n_cir]`
 - **`powers`** — Path powers, linear; zero-power entries pad CIRs with fewer paths; `[n_path, n_cir]`
-- **`threshold_dB`** — Power range in dB below the strongest path that is kept, > 0; default: 100
+- **`threshold_dB`** — Power range in dB below the strongest path that is kept, > 0; Inf: all paths; default: 100
 - **`granularity`** — Spacing of the delay grid in s, finite and >= 0; 0 = no grid; with a grid, all
   delays must be finite and their span must be below $2^{53}$ grid steps; default: 0
 
@@ -2476,7 +2476,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_irs) · [Python](quadriga_li
   in rad, finite; 3 elements
 - **`fbs_pos_1`**, **`lbs_pos_1`** — First- and last-bounce scatterer positions of the segment-1 paths in m;
   `[3, n_path_1]`
-- **`path_gain_1`** — Path gains of segment 1, linear power; `[n_path_1, 1]`
+- **`path_gain_1`** — Path gains of segment 1, linear power, >= 0; `[n_path_1, 1]`
 - **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centres, as in
   [get_channels_spherical](#get_channels_spherical); `[n_path_1, 1]`
 - **`polmat_1`** — Jones matrices of segment 1, the IRS receiving (section description); `[8, n_path_1]`
@@ -2485,8 +2485,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_irs) · [Python](quadriga_li
 - **`i_irs`** — Codebook entry, 1-based column of the IRS port weights, at most `n_codebook`; default: 1
 - **`threshold_dB`** — Minimum power in dB of the strongest coefficient of a kept path pair; not used with
   `active_path`; default: -140
-- **`center_freq`** — Center frequency in Hz, finite and >= 0; 0 gives the coefficients at f = 0, as in
-  [get_channels_spherical](#get_channels_spherical); default: 0
+- **`center_freq`** — Center frequency in Hz, >= 0; 0 or NaN: no delay phase, as in [get_channels_spherical](#get_channels_spherical);
+  default: 0
 - **`use_absolute_delays`** — Keep the delay of the direct Tx-Rx distance in all delays; `false`: delays relative to it
   (Notes); default: `false`
 - **`irs_array_2`** — Patterns of the IRS for segment 2 (asymmetric IRS), struct, valid, `n_irs` elements; its port
@@ -2538,18 +2538,19 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_multifreq) · [Python](quadr
 
 ### Inputs:
 - **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency array, struct array `[1, n]` with one entry per frequency
-  in any order, fields in [arrayant](#arrayant), valid, at least one entry; `n_tx` and `n_rx` ports
+  in any order, fields in [arrayant](#arrayant), valid, at least one entry; with more than one entry, each `center_freq` > 0;
+  `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; 3 elements
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; 3 elements
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
-- **`path_gain`** — Path gains at the frequencies `freq`, linear power; `[n_path, n_freq]`
+- **`path_gain`** — Path gains at the frequencies `freq`, linear power, >= 0; `[n_path, n_freq]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres, as in [get_channels_spherical](#get_channels_spherical);
   `[n_path, 1]`
 - **`polmat`** — Jones matrices at the frequencies `freq` (section description): `[8, n_path, n_freq]`, or
   `[2, n_path, n_freq]` for a scalar coefficient (real and imaginary part, sound)
-- **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, in any order; `[n_freq, 1]`, at least one
-- **`freq_new`** — Output frequencies in Hz; `[n_freq_new, 1]`, at least one
+- **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, > 0, in any order; `[n_freq, 1]`, at least one
+- **`freq_new`** — Output frequencies in Hz, > 0; `[n_freq_new, 1]`, at least one
 - **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative to it;
   default: `false`
 - **`add_fake_los_path`** — Put the LOS path into an added slot 1, with zero power if there is none; default: `false`
@@ -2617,11 +2618,11 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_planar) · [Python](quadriga
   `n_snap` entries
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (the direction from the Rx toward the incoming
   path); `[n_path, 1]`; vector form: cell arrays
-- **`path_gain`** — Path gains, linear power; `[n_path, 1]`; vector form: cell array
+- **`path_gain`** — Path gains, linear power, >= 0; `[n_path, 1]`; vector form: cell array
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; `[n_path, 1]`; vector form: cell array
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `[8, n_path]`; vector
   form: cell array
-- **`center_freq`** — Center frequency in Hz, finite and >= 0; 0 gives the coefficients at f = 0 (Notes); default: 0
+- **`center_freq`** — Center frequency in Hz, >= 0; 0 or NaN: no delay phase (Notes); default: 0
 - **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative to it
   (Notes); default: `false`
 - **`add_fake_los_path`** — Put the LOS path into an added slot 1, with zero power if there is none (Notes); default:
@@ -2647,7 +2648,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_planar) · [Python](quadriga
   `add_fake_los_path`
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays; element pairs can then get
   negative delays, as in [get_channels_spherical](#get_channels_spherical)
-- **`center_freq = 0`**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
+- **`center_freq` 0 or NaN**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
 - **Port weights**: the delays of a port pair are means over its element pairs, weighted by the port-weight powers
 - **Vector form**: as in [get_channels_spherical](#get_channels_spherical)
 
@@ -2693,12 +2694,12 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_spherical) · [Python](quadr
   finite; sizes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`; vector form: cell
   arrays with `n_snap` entries, as [qrt_file_read](#qrt_file_read) returns them
-- **`path_gain`** — Path gains, linear power; `[n_path, 1]`; vector form: cell array
+- **`path_gain`** — Path gains, linear power, >= 0; `[n_path, 1]`; vector form: cell array
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; a value below the Tx-FBS-LBS-Rx polyline
   (e.g. 0) gives the polyline length (Notes); `[n_path, 1]`; vector form: cell array
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `[8, n_path]`; vector
   form: cell array
-- **`center_freq`** — Center frequency in Hz, finite and >= 0; 0 gives the coefficients at f = 0 (Notes); default: 0
+- **`center_freq`** — Center frequency in Hz, >= 0; 0 or NaN: no delay phase (Notes); default: 0
 - **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative to it
   (Notes); default: `false`
 - **`add_fake_los_path`** — Put the LOS path into an added slot 1, with zero power if there is none (Notes); default:
@@ -2726,7 +2727,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_spherical) · [Python](quadr
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays. Element pairs closer to each other
   than the phase centres then get negative delays, down to about $-(D_t + D_r) / (2c)$ with the array sizes $D$;
   [quantize_delays](#quantize_delays) rejects delays at or below `-tap_spacing / 2`, so large arrays need absolute delays
-- **`center_freq = 0`**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
+- **`center_freq` 0 or NaN**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
 - **Port weights**: the delays and angles of a port pair are means over its element pairs, weighted by the
   port-weight powers (the angles via the mean direction)
 - **Vector form**: `n_snap` is the length of the cell arrays; an error names the lowest failing snapshot

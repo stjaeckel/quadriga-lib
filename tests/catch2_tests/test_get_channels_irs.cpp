@@ -547,9 +547,9 @@ TEST_CASE("Get Channels IRS - Position and orientation shapes")
         }
 }
 
-TEST_CASE("Get Channels IRS - center_freq must be finite and >= 0")
+TEST_CASE("Get Channels IRS - center_freq: NaN is 0, negative and Inf throw")
 {
-    // center_freq: 0 (coefficients at f = 0) and positive values are accepted; negative and non-finite values throw
+    // center_freq: 0 or NaN (no delay phase) and positive values are accepted; negative and infinite values throw
     // before any output is written
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     auto irs = ant;
@@ -562,15 +562,55 @@ TEST_CASE("Get Channels IRS - center_freq must be finite and >= 0")
     { quadriga_lib::get_channels_irs(ant, ant, irs, tx, o, rx, o, ip, o, fb, fb, g, l, M, fb, fb, g, l, M, cc, dl, 0, -140.0, fc); };
     arma::cx_cube cc;
     arma::cube dl;
-    run(0.0, cc, dl), run(1.0e9, cc, dl);
-    for (double fc : {-1.0e9, -1.0, arma::datum::nan, arma::datum::inf})
+    run(0.0, cc, dl);
+    arma::cx_cube c_nan;
+    arma::cube d_nan;
+    run(arma::datum::nan, c_nan, d_nan);
+    CHECK(arma::approx_equal(c_nan, cc, "absdiff", 1e-12));
+    CHECK(arma::approx_equal(d_nan, dl, "absdiff", 1e-18));
+    run(1.0e9, cc, dl);
+    for (double fc : {-1.0e9, -1.0, -arma::datum::inf, arma::datum::inf})
     {
         arma::cx_cube c_cx = cc;
         arma::cube d = dl;
-        CHECK_THROWS_WITH(run(fc, c_cx, d), "Input 'center_freq' must be finite and >= 0.");
+        CHECK_THROWS_WITH(run(fc, c_cx, d), "Input 'center_freq' must be finite and >= 0, or NaN (no delay phase).");
         CHECK(arma::approx_equal(c_cx, cc, "absdiff", 0.0));
         CHECK(arma::approx_equal(d, dl, "absdiff", 0.0));
     }
+}
+
+TEST_CASE("Get Channels IRS - Port weights with 0 rows, path gains below 0 and a NaN threshold throw")
+{
+    // Port weights of size [0, n] hold no IRS weights (as an empty matrix); path gains are linear powers
+    auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
+    auto irs = ant;
+    irs.port_weights = arma::cx_mat(1, 1, arma::fill::ones);
+    const arma::mat fb = arma::mat({5.0, 0.0, 1.0}).t(), M = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
+    const arma::vec g = {1.0}, l = {0.0};
+    const arma::mat tx = arma::vec{0.0, 0.0, 1.0}, rx = arma::vec{10.0, 0.0, 1.0}, ip = arma::vec{5.0, 5.0, 1.0},
+                    o = arma::vec{0.0, 0.0, 0.0};
+    arma::cx_cube cc;
+    arma::cube dl;
+    auto run = [&](const quadriga_lib::arrayant<double> &irs_in, const arma::vec &g1, const arma::vec &g2)
+    { quadriga_lib::get_channels_irs(ant, ant, irs_in, tx, o, rx, o, ip, o, fb, fb, g1, l, M, fb, fb, g2, l, M, cc, dl); };
+    REQUIRE_NOTHROW(run(irs, g, g));
+
+    auto irs_0 = irs;
+    irs_0.port_weights.set_size(0, 2);
+    CHECK_THROWS_WITH(run(irs_0, g, g), "Input 'irs_array' must have port weights holding the IRS weights (phase shifts) of the elements.");
+
+    for (double v : {-1.0, arma::datum::nan, arma::datum::inf})
+    {
+        CHECK_THROWS_WITH(run(irs, arma::vec{v}, g), "Input 'path_gain_1' must be finite and >= 0.");
+        CHECK_THROWS_WITH(run(irs, g, arma::vec{v}), "Input 'path_gain_2' must be finite and >= 0.");
+    }
+
+    // threshold_dB: NaN throws; -Inf keeps all path pairs
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_irs(ant, ant, irs, tx, o, rx, o, ip, o, fb, fb, g, l, M, fb, fb, g, l, M, cc, dl, 0,
+                                                     arma::datum::nan),
+                      "Input 'threshold_dB' must not be NaN.");
+    quadriga_lib::get_channels_irs(ant, ant, irs, tx, o, rx, o, ip, o, fb, fb, g, l, M, fb, fb, g, l, M, cc, dl, 0, -arma::datum::inf);
+    CHECK(cc.n_slices == 1);
 }
 
 TEST_CASE("Get Channels IRS - Empty element_pos of any shape")

@@ -221,7 +221,7 @@ ds, mean_delay = quadriga_lib.channel.calc_delay_spread( delays, powers, *, thre
 - **`delays`** — Path delays in s; list of `n_cir` arrays `(n_path,)`, at least one CIR and one path per CIR; `n_path`
   may differ between the CIRs
 - **`powers`** — Path powers, linear; list of `n_cir` arrays `(n_path,)`
-- **`threshold_dB`** — Power range in dB below the strongest path that is kept, > 0; default: 100.0
+- **`threshold_dB`** — Power range in dB below the strongest path that is kept, > 0; Inf: all paths; default: 100.0
 - **`granularity`** — Spacing of the delay grid in s, finite and >= 0; 0 = no grid; with a grid, all
   delays must be finite and their span must be below $2^{53}$ grid steps; default: 0.0
 

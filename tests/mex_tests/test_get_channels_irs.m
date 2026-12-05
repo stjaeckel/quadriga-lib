@@ -76,6 +76,14 @@ catch ME
     end
 end
 
+%% center_freq NaN gives the coefficients of 0 (no delay phase); a NaN threshold_dB throws
+a = args; a{22} = NaN;
+[cn, dn] = quadriga_lib.get_channels_irs( a{:} );
+assertElementsAlmostEqual( cn, c0, 'absolute', 1e-12 );
+assertElementsAlmostEqual( dn, D0, 'absolute', 1e-18 );
+a = args; a{21} = NaN;
+assertExceptionThrown( @() quadriga_lib.get_channels_irs( a{:} ), 'quadriga_lib:CPPerror' );
+
 % Sizes
 assertEqual(size(c0), [n_ports_rx, n_ports_tx, 4]);
 assertEqual(size(D0),  [n_ports_rx, n_ports_tx, 4]);

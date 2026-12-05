@@ -130,18 +130,18 @@ void quadriga_lib::get_channels_multifreq(
 
 ## Inputs:
 - **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency array, valid ([[is_valid]]), at least one entry, in any
-  frequency order; `n_tx` and `n_rx` ports
+  frequency order; with more than one entry, each `center_freq` > 0; `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `[3, 1]` or `[1, 3]`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; `[3, 1]` or `[1, 3]`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
-- **`path_gain`** — Path gains at the frequencies `freq`, linear power; `[n_path, n_freq]`
+- **`path_gain`** — Path gains at the frequencies `freq`, linear power, >= 0; `[n_path, n_freq]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres, as in [[get_channels_spherical]];
   `[n_path]`
 - **`polmat`** — Jones matrices at the frequencies `freq` ([Glossary](cpp_api.html#glossary), "Polarization"):
   `[8, n_path, n_freq]`, or `[2, n_path, n_freq]` for a scalar coefficient (real and imaginary part, sound)
-- **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, in any order; `[n_freq]`, at least one
-- **`freq_new`** — Output frequencies in Hz; `[n_freq_new]`, at least one
+- **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, > 0, in any order; `[n_freq]`, at least one
+- **`freq_new`** — Output frequencies in Hz, > 0; `[n_freq_new]`, at least one
 - **`use_absolute_delays`** *(optional)* — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative
   to it
 - **`add_fake_los_path`** *(optional)* — Put the LOS path into an added slot 0, with zero power if there is none
@@ -252,6 +252,25 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
             throw std::invalid_argument("Input 'rx_array' is not valid: " + err);
     }
 
+    // Frequencies that pick the entries to interpolate: positive and finite (checked in dtype, so that a float
+    // overflow throws too); with more than one array entry, the center_freq of each entry as well
+    auto check_freq = [](const arma::Col<dtype> &f, const char *name)
+    {
+        for (const dtype v : f)
+            if (!(v > dtype(0.0)) || !std::isfinite(v))
+                throw std::invalid_argument(std::string("Input '") + name + "' must be positive and finite.");
+    };
+    check_freq(freq, "freq"), check_freq(freq_new, "freq_new");
+    if (!(propagation_speed > zero) || !std::isfinite(propagation_speed))
+        throw std::invalid_argument("Input 'propagation_speed' must be positive and finite.");
+    for (const auto *arr : {&tx_array, &rx_array})
+        for (size_t i = 0; arr->size() > 1 && i < arr->size(); ++i)
+            if (!((*arr)[i].center_freq > dtype(0.0)) || !std::isfinite((*arr)[i].center_freq))
+                throw std::invalid_argument("Entry " + std::to_string(i) + ": Input '" +
+                                            (arr == &tx_array ? "tx_array" : "rx_array") +
+                                            "' must have a positive and finite center_freq when it has more than " +
+                                            "one entry.");
+
     // 0 paths: all path inputs empty; 'fbs_pos' of size [0, n] with n > 0 gives n paths without data (missing data)
     const bool no_paths = fbs_pos.n_elem == 0 && fbs_pos.n_cols == 0 && lbs_pos.n_elem == 0 && path_gain.n_elem == 0 &&
                           path_length.n_elem == 0 && polmat.n_elem == 0;
@@ -326,8 +345,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
         throw std::invalid_argument("Input 'path_length' must have n_path elements.");
     if (!no_paths && (polmat.n_cols != n_path || polmat.n_slices != n_freq))
         throw std::invalid_argument("Input 'polmat' must have size [8|2, n_path, n_freq].");
-    if (propagation_speed <= zero)
-        throw std::invalid_argument("Input 'propagation_speed' must be positive.");
+    qd_check_path_gain(path_gain.memptr(), path_gain.n_elem, "path_gain");
 
     // Antenna dimensions (from first entry, consistent across all entries by validation)
     const arma::uword n_tx = tx_array[0].n_elements();
@@ -422,8 +440,8 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
                   {
         const arma::uword f = (arma::uword)f_s;
         const dtype f_new = freq_new[f];
-        const dtype wavelength = (f_new > zero) ? propagation_speed / f_new : one;
-        const dtype wave_number = (f_new > zero) ? two_pi * f_new / propagation_speed : zero;
+        const dtype wavelength = propagation_speed / f_new;
+        const dtype wave_number = two_pi * f_new / propagation_speed;
 
         // Find frequency brackets for TX, RX, and freq grids
         arma::uword tx_lo, tx_hi, rx_lo, rx_hi, fin_lo, fin_hi;

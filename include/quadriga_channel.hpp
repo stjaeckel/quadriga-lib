@@ -536,7 +536,7 @@ namespace quadriga_lib
     // - Interpolates the transmit antenna pattern (including orientation and polarization)
     // - Interpolates the receive antenna pattern (including orientation and polarization)
     // - Calculates the channel response and delays in time domain for each MIMO sub-link (including the port weights)
-    // - LOS-Path identification: path-length must equal the TX-RX 3D-distance within 0.1 mm (use double precision for satellite links!)
+    // - LOS-Path identification: the path whose length is closest to the TX-RX 3D-distance, within 0.1 mm (float: 8 eps of the distance)
     // - For the LOS-Path, FBS and LBS must be on the direct line between Tx and Rx (i.e. FBS-Pos = TX-Pos, LBS-Pos = RX-Pos)
     // - LOS-Path delays and amplitudes are calculated including the individual element positions
     // - If path length is shorter than the shortest possible path (TX > FBS > LBS > RX), shortest possible path is used for delay calculation
@@ -562,7 +562,7 @@ namespace quadriga_lib
         const arma::Mat<dtype> &polmat,         // Polarization transfer matrix, matrix of size [8, n_path]
         arma::Cube<std::complex<dtype>> &coeff, // Output: Channel coefficients, tensor of size [n_rx, n_tx, n_path]
         arma::Cube<dtype> &delay,               // Output: Propagation delay in seconds, tensor of size [n_rx, n_tx, n_path]
-        double center_freq = 0.0,               // Center frequency in [Hz]; 0: coefficients at f = 0 (delay phase 1)
+        double center_freq = 0.0,               // Center frequency in [Hz]; 0 or NaN: no delay phase
         bool use_absolute_delays = false,       // Option: If true, the LOS delay is included for all paths
         bool add_fake_los_path = false,         // Option: Add one path, slot 0 = LOS path (zero power if none was present)
         arma::Cube<dtype> *aod = nullptr,       // Optional output: Azimuth of Departure angles in [rad], Size [n_rx, n_tx, n_path]
@@ -590,7 +590,7 @@ namespace quadriga_lib
         const std::vector<arma::Mat<dtype>> &polmat,                   // Polarization transfer matrix, vector (n_snap) of matrices [8, n_path]
         std::vector<arma::Cube<std::complex<dtype>>> &coeff,           // Output: Channel coefficients, vector (n_snap) of tensors [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> &delay,                         // Output: Propagation delay in seconds, vector (n_snap) of tensors [n_rx, n_tx, n_path]
-        double center_freq = 0.0,                                      // Center frequency in [Hz]; 0: coefficients at f = 0 (delay phase 1)
+        double center_freq = 0.0,                                      // Center frequency in [Hz]; 0 or NaN: no delay phase
         bool use_absolute_delays = false,                              // Option: If true, the LOS delay is included for all paths
         bool add_fake_los_path = false,                                // Option: Add one path, slot 0 = LOS path (zero power if none was present)
         std::vector<arma::Cube<dtype>> *aod = nullptr,                 // Optional output: Azimuth of Departure angles in [rad], vector (n_snap) of tensors [n_rx, n_tx, n_path]
@@ -666,8 +666,8 @@ namespace quadriga_lib
         arma::Cube<std::complex<dtype>> &coeff,                     // Output: Channel coefficients, tensor of size [n_rx, n_tx, n_path_irs]
         arma::Cube<dtype> &delay,                                   // Output: Propagation delay in seconds, tensor of size [n_rx, n_tx, n_path_irs]
         arma::uword i_irs = 0,                                      // IRS codebook entry (= port number in the IRS array)
-        double threshold_dB = -140.0,                               // Threshold in dB relative to path gain below which paths are discarded from the output
-        double center_freq = 0.0,                                   // Center frequency in [Hz]; 0: coefficients at f = 0 (delay phase 1)
+        double threshold_dB = -140.0,                               // Minimum absolute power in dB of the strongest coefficient of a kept path pair
+        double center_freq = 0.0,                                   // Center frequency in [Hz]; 0 or NaN: no delay phase
         bool use_absolute_delays = false,                           // Option: If true, the LOS delay is included for all paths
         arma::Cube<dtype> *aod = nullptr,                           // Optional output: Azimuth of Departure angles in [rad], Size [n_rx, n_tx, n_path_irs]
         arma::Cube<dtype> *eod = nullptr,                           // Optional output: Elevation of Departure angles in [rad], Size [n_rx, n_tx, n_path_irs]
@@ -682,7 +682,7 @@ namespace quadriga_lib
     // - Interpolates the transmit antenna pattern (including orientation and polarization)
     // - Interpolates the receive antenna pattern (including orientation and polarization)
     // - Calculates the channel response and delays in time domain for each MIMO sub-link (including the port weights)
-    // - LOS-Path identification: path-length must equal the TX-RX 3D-distance within 0.1 mm
+    // - LOS-Path identification: path-length must equal the TX-RX 3D-distance within 0.1 mm (float: 8 eps of the distance)
     // - Angles are ignored for LOS path identification
     // - Polarization transfer matrix: 2x2 Jones matrix (rows = RX pol. V/H, columns = TX pol. V/H), column-major, Re/Im
     //   interleaved: rows 0-1 = (V rx, V tx), 2-3 = (H rx, V tx), 4-5 = (V rx, H tx), 6-7 = (H rx, H tx)
@@ -707,7 +707,7 @@ namespace quadriga_lib
         const arma::Mat<dtype> &polmat,         // Polarization transfer matrix, matrix of size [8, n_path]
         arma::Cube<std::complex<dtype>> &coeff, // Output: Channel coefficients, tensor of size [n_rx, n_tx, n_path(+1)]
         arma::Cube<dtype> &delay,               // Output: Propagation delay in seconds, tensor of size [n_rx, n_tx, n_path(+1)]
-        double center_freq = 0.0,               // Center frequency in [Hz]; 0: coefficients at f = 0 (delay phase 1)
+        double center_freq = 0.0,               // Center frequency in [Hz]; 0 or NaN: no delay phase
         bool use_absolute_delays = false,       // Option: If true, the LOS delay is included for all paths
         bool add_fake_los_path = false,         // Option: Add one path, slot 0 = LOS path (zero power if none was present)
         arma::Col<dtype> *rx_Doppler = nullptr, // Optional output: Doppler weights for moving RX, vector of length 'n_path(+1)'
@@ -734,7 +734,7 @@ namespace quadriga_lib
         const std::vector<arma::Mat<dtype>> &polmat,                   // Polarization transfer matrix, vector (n_snap) of matrices [8, n_path]
         std::vector<arma::Cube<std::complex<dtype>>> &coeff,           // Output: Channel coefficients, vector (n_snap) of tensors [n_rx, n_tx, n_path(+1)]
         std::vector<arma::Cube<dtype>> &delay,                         // Output: Propagation delay in seconds, vector (n_snap) of tensors [n_rx, n_tx, n_path(+1)]
-        double center_freq = 0.0,                                      // Center frequency in [Hz]; 0: coefficients at f = 0 (delay phase 1)
+        double center_freq = 0.0,                                      // Center frequency in [Hz]; 0 or NaN: no delay phase
         bool use_absolute_delays = false,                              // Option: If true, the LOS delay is included for all paths
         bool add_fake_los_path = false,                                // Option: Add one path, slot 0 = LOS path (zero power if none was present)
         std::vector<arma::Col<dtype>> *rx_Doppler = nullptr,           // Optional output: Doppler weights for moving RX, vector (n_snap) of vectors [n_path(+1)]

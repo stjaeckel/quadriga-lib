@@ -100,6 +100,15 @@ class TestGetChannelsPlanar(unittest.TestCase):
         npt.assert_almost_equal(rx_Doppler, np.array([-1.0, doppler]), decimal=13)
         self.assertEqual(rx_Doppler.shape, (2,))
 
+    def test_center_freq_nan_is_zero(self):
+        """center_freq NaN gives the coefficients of 0 (no delay phase)"""
+        ant = minimal_ant()
+        args = (ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], *minimal_paths())
+        c0, d0, _ = channel.planar(*args, 0.0)
+        cn, dn, _ = channel.planar(*args, np.nan)
+        npt.assert_allclose(cn, c0, atol=1e-12)
+        npt.assert_allclose(dn, d0, atol=1e-18)
+
     # ---- Fake LOS path (mirrors C++ "Fake LOS" test) ----
 
     def test_fake_los_path(self):

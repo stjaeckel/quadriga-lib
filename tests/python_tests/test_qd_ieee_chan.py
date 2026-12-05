@@ -256,6 +256,17 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(_delay_at(chan_a[0], 0), _delay_at(chan_b[0], 0))
         npt.assert_array_equal(_path_gain_at(chan_a[0], 0), _path_gain_at(chan_b[0], 0))
 
+    def test_ieee_chan_path_gain_mean_is_model_power(self):
+        """Same seed with 1 and 100 snapshots: the snapshot mean of the summed path gain is the same"""
+        ant = arrayant.generate_antenna("omni", 30.0)
+        pg = []
+        for t in (0.0, 99e-3):
+            ch = channel.ieee_indoor(ant, ant, "B", 5.25e9, observation_time=t, dist=np.array([4.99]), seed=42)
+            gains = _snap_list(ch[0], "path_gain")
+            pg.append(np.mean([np.sum(g) for g in gains]))
+        self.assertEqual(len(gains), 100)
+        npt.assert_allclose(pg[1], pg[0], rtol=1e-6)
+
     # ---- 6) Wall penetration loss ----
     def test_ieee_chan_b_wall_loss(self):
         """Wall loss is a deterministic additive term in the path loss. With a

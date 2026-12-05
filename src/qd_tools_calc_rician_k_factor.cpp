@@ -75,8 +75,8 @@ void quadriga_lib::calc_rician_k_factor(const std::vector<arma::Col<dtype>> &pow
     if (rx_pos.n_rows != 3 || (rx_pos.n_cols != 1 && rx_pos.n_cols != n_cir))
         throw std::invalid_argument("Input 'rx_pos' must have 3 rows and either 1 or 'n_cir' columns.");
 
-    if (window_size < (dtype)0)
-        throw std::invalid_argument("Input 'window_size' must be non-negative.");
+    if (!(window_size >= (dtype)0) || !std::isfinite(window_size))
+        throw std::invalid_argument("Input 'window_size' must be finite and >= 0.");
 
     // Check that each element of powers and path_length have matching lengths
     for (arma::uword i = 0; i < n_cir; ++i)

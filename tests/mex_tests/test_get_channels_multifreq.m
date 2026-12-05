@@ -208,6 +208,21 @@ args = { tx, tx, [0;0;10], [0;0;0], [50;0;1.5], [0;0;0], [20; 5; 3], [20; 5; 3],
 cr_d = quadriga_lib.get_channels_multifreq( args{:} );
 assertEqual( quadriga_lib.get_channels_multifreq( args{:}, 0 ), cr_d );
 assertElementsAlmostEqual( quadriga_lib.get_channels_multifreq( args{:}, 1 ), cr_d, 'absolute', 1e-5 * max(abs(cr_d(:))) );   % within single precision
+% freq and freq_new pick the entries to interpolate: 0 and NaN throw
+for v = [0, NaN]
+    for k = [12, 13]
+        a = args; a{k}(1) = v;
+        try
+            quadriga_lib.get_channels_multifreq( a{:} );
+            error('moxunit:exceptionNotRaised', 'Expected an error!');
+        catch ME
+            names = {'freq', 'freq_new'};
+            if strcmp(ME.identifier, 'moxunit:exceptionNotRaised') || isempty(strfind(ME.message, ['Input ''', names{k - 11}, ''' must be positive and finite.'])) %#ok<STREMP>
+                error('moxunit:exceptionNotRaised', ['GOT: "', ME.message, '"']);
+            end
+        end
+    end
+end
 try
     quadriga_lib.get_channels_multifreq( args{:}, 3 );
     error('moxunit:exceptionNotRaised', 'Expected an error!');

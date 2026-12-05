@@ -90,11 +90,11 @@ void quadriga_lib::get_channels_planar(
 - **`aod`**, **`eod`** — Azimuth and elevation of departure in rad, GCS; `[n_path]`
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (the direction from the Rx toward the incoming
   path); `[n_path]`
-- **`path_gain`** — Path gains, linear power; `[n_path]`
+- **`path_gain`** — Path gains, linear power, >= 0; `[n_path]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; `[n_path]`
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved ([Glossary](cpp_api.html#glossary),
   "Polarization"); `[8, n_path]`
-- **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0; 0 gives the coefficients at f = 0 (Notes)
+- **`center_freq`** *(optional)* — Center frequency in Hz, >= 0; 0 or NaN: no delay phase (Notes)
 - **`use_absolute_delays`** *(optional)* — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative
   to it (Notes)
 - **`add_fake_los_path`** *(optional)* — Put the LOS path into an added slot 0, with zero power if there is none (Notes)
@@ -111,7 +111,7 @@ void quadriga_lib::get_channels_planar(
 
 ## Notes:
 - **LOS path** (only with `add_fake_los_path`): the strongest path whose `path_length` is within 0.1 mm of the Tx-Rx
-  distance; the angles are not checked
+  distance (`float`: about $10^{-6}$ of the distance beyond about 100 m); the angles are not checked
 - **`add_fake_los_path`**: slot 0 holds the LOS path, with zero power (and `rx_Doppler` 0) if there is none; a LOS path
   among the inputs moves to slot 0 and leaves a zero-power path in its own slot (input index + 1); the other paths
   keep their order
@@ -119,7 +119,7 @@ void quadriga_lib::get_channels_planar(
   `add_fake_los_path`
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays; element pairs can then get
   negative delays, as in [[get_channels_spherical]]
-- **`center_freq = 0`**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
+- **`center_freq` 0 or NaN**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
 - **Port weights**: the delays of a port pair are means over its element pairs, weighted by the port-weight powers
 - **Vector form**: as in [[get_channels_spherical]]
 
@@ -144,10 +144,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     const arma::Mat<dtype> tx_orientation = tx_orientation_in.view<dtype>();
     const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>();
     const arma::Mat<dtype> rx_orientation = rx_orientation_in.view<dtype>();
-    if (!std::isfinite(center_freq_in) || center_freq_in < 0.0 || !std::isfinite((dtype)center_freq_in))
-        throw std::invalid_argument("Input 'center_freq' must be finite and >= 0.");
-    const dtype center_freq = dtype(center_freq_in);
-    constexpr dtype los_limit = dtype(1.0e-4);
+    const dtype center_freq = qd_phase_center_freq<dtype>(center_freq_in);
     constexpr dtype zero = dtype(0.0);
     constexpr dtype one = dtype(1.0);
     constexpr dtype rC = dtype(1.0 / qd_speed_of_light);
@@ -223,6 +220,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
         throw std::invalid_argument("Inputs 'aod', 'eod', 'aoa', 'eoa', 'path_gain', 'path_length' and 'polmat' must have the same number of columns (n_paths).");
     if (polmat.n_rows != 8ULL && n_path != 0ULL)
         throw std::invalid_argument("Input 'polmat' must have 8 rows.");
+    qd_check_path_gain(path_gain.memptr(), n_path, "path_gain");
 
     // Set the output size
     coeff.set_size(n_rx_ports, n_tx_ports, n_out);
@@ -262,6 +260,8 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
 
     const arma::Cube<dtype> tx_ori(const_cast<dtype *>(p_to), 3, 1, 1), rx_ori(const_cast<dtype *>(p_ro), 3, 1, 1);
     const dtype dist_rx_tx = qd_calc_length(Tx, Ty, Tz, Rx, Ry, Rz);
+
+    const dtype los_tol = qd_los_tolerance(dist_rx_tx);
 
     // Interpolate the antenna patterns for all paths
     arma::Mat<std::complex<dtype>> Vt(n_tx, n_path, arma::fill::none), Ht(n_tx, n_path, arma::fill::none),
@@ -323,7 +323,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
         dtype path_length_local = add_fake_los_path && j == 0ULL ? dist_rx_tx : p_length[i];
 
         // LOS path detection
-        if (std::abs(path_length_local - dist_rx_tx) < los_limit && add_fake_los_path && j != 0ULL && p_gain[i] > true_los_power)
+        if (std::abs(path_length_local - dist_rx_tx) < los_tol && add_fake_los_path && j != 0ULL && p_gain[i] > true_los_power)
             true_los_path = j, true_los_power = p_gain[i];
 
         arma::uword O = j * n_links; // Slice offset
@@ -419,9 +419,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     const arma::Mat<dtype> tx_orientation = tx_orientation_in.view<dtype>(true);
     const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>(true);
     const arma::Mat<dtype> rx_orientation = rx_orientation_in.view<dtype>(true);
-    if (!std::isfinite(center_freq_in) || center_freq_in < 0.0 || !std::isfinite((dtype)center_freq_in))
-        throw std::invalid_argument("Input 'center_freq' must be finite and >= 0.");
-    const dtype center_freq = dtype(center_freq_in);
+    const dtype center_freq = qd_phase_center_freq<dtype>(center_freq_in);
     const size_t n_snap = aod.size();
     if (eod.size() != n_snap || aoa.size() != n_snap || eoa.size() != n_snap ||
         path_gain.size() != n_snap || path_length.size() != n_snap || polmat.size() != n_snap)

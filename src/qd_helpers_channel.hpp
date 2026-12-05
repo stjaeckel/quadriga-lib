@@ -15,9 +15,11 @@
 
 #include <armadillo>
 #include <any>
+#include <algorithm>
 #include <cmath>
 #include <complex>
 #include <cstring>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -187,6 +189,48 @@ static inline void qd_coeff_combine(const std::complex<dtype> *pVr, const std::c
         p_coeff[R] = qd_path_phase(qd_jones(pVr[R], pHr[R], pVt[R], pHt[R], pM), p_delays[R], wave_number, wavelength, path_amplitude);
 }
 
+// LOS tolerance: a path is the LOS path if its length is within this of the TX-RX distance dist; 0.1 mm, or 8
+// eps(dtype) of dist, since the lengths carry rounding errors of up to about 2 eps(dtype) * dist (in float, the second
+// term takes over beyond about 100 m)
+// Used by:
+// - get_channels_planar.cpp (get_channels_planar)
+// - qd_helpers_channel.hpp (qd_channels_spherical_geometry)
+template <typename dtype>
+static inline dtype qd_los_tolerance(dtype dist)
+{
+    return std::max(dtype(1.0e-4), dtype(8.0) * std::numeric_limits<dtype>::epsilon() * dist);
+}
+
+// Center frequency of a channel function in which it only sets the delay phase: NaN means 0 (no delay phase);
+// negative and infinite values, also after the conversion to dtype, throw
+// Used by:
+// - get_channels_irs.cpp (get_channels_irs)
+// - get_channels_planar.cpp (get_channels_planar)
+// - get_channels_spherical.cpp (get_channels_spherical)
+template <typename dtype>
+static inline dtype qd_phase_center_freq(double center_freq)
+{
+    if (std::isnan(center_freq))
+        return dtype(0.0);
+    if (!(center_freq >= 0.0) || !std::isfinite((dtype)center_freq))
+        throw std::invalid_argument("Input 'center_freq' must be finite and >= 0, or NaN (no delay phase).");
+    return dtype(center_freq);
+}
+
+// Path gains are linear powers: each entry finite and >= 0; the error names the input
+// Used by:
+// - get_channels_irs.cpp (get_channels_irs)
+// - get_channels_multifreq.cpp (get_channels_multifreq)
+// - get_channels_planar.cpp (get_channels_planar)
+// - get_channels_spherical.cpp (get_channels_spherical)
+template <typename dtype>
+static inline void qd_check_path_gain(const dtype *path_gain, arma::uword n, const char *name)
+{
+    for (arma::uword i = 0; i < n; ++i)
+        if (!(path_gain[i] >= dtype(0.0)) || !std::isfinite(path_gain[i]))
+            throw std::invalid_argument(std::string("Input '") + name + "' must be finite and >= 0.");
+}
+
 // Spherical-wave geometry of get_channels_spherical and get_channels_multifreq (frequency independent)
 // - Element positions in GCS: the local positions 'tx_el' [3, n_tx] / 'rx_el' [3, n_rx] (empty = zeros), rotated by
 //   the orientation (bank, tilt, heading) and moved to the array position; tx_pos, tx_ori, rx_pos, rx_ori have 3 values
@@ -199,8 +243,8 @@ static inline void qd_coeff_combine(const std::complex<dtype> *pVr, const std::c
 // - Element indices and local positions for qd_interpolate_pattern_dispatch: i_tx, i_rx [n_links];
 //   tx_pos_interp, rx_pos_interp [3, n_links]
 // - dist_rx_tx: distance between the TX and RX phase centres
-// - Returns the output slot of the path whose length is closest to dist_rx_tx, within 0.1 mm (the true LOS path);
-//   0 if there is none
+// - Returns the output slot of the path whose length is closest to dist_rx_tx, within qd_los_tolerance (the true LOS
+//   path); 0 if there is none; only this path uses the direct line between the elements
 // Used by:
 // - get_channels_multifreq.cpp (get_channels_multifreq)
 // - get_channels_spherical.cpp (get_channels_spherical)
@@ -239,11 +283,33 @@ static inline arma::uword qd_channels_spherical_geometry(const arma::Mat<dtype> 
 
     dist_rx_tx = qd_calc_length(Tx, Ty, Tz, Rx, Ry, Rz);
 
-    // There may be several paths within los_limit of the TX-RX distance; the closest one is the true LOS path
-    arma::uword true_los_path = 0;
-    dtype shortest_path = los_limit;
-    std::vector<dtype> dr(n_rx);
+    // Phase-centre length d_length of path i and the length of its FBS-LBS segment: the shortest possible length is the
+    // TX-FBS-LBS-RX polyline; paths with more interactions than FBS and LBS are longer, and the extra length goes into
+    // the FBS-LBS segment, so that the phase-centre length equals d_length (= path_length)
+    auto path_lengths = [&](arma::uword i, dtype &d_length, dtype &d_fbs_lbs)
+    {
+        const dtype *pf = &fbs[3 * i], *pl = &lbs[3 * i];
+        d_fbs_lbs = qd_calc_length(pf[0], pf[1], pf[2], pl[0], pl[1], pl[2]);
+        const dtype d_shortest = qd_calc_length(Tx, Ty, Tz, pf[0], pf[1], pf[2]) + d_fbs_lbs +
+                                 qd_calc_length(pl[0], pl[1], pl[2], Rx, Ry, Rz);
+        d_length = (path_length[i] < d_shortest) ? d_shortest : path_length[i];
+        d_fbs_lbs += d_length - d_shortest;
+    };
 
+    // The true LOS path is the path whose length is closest to the TX-RX distance, within the LOS tolerance; only this
+    // path uses the direct line, also when other paths lie within the tolerance
+    arma::uword true_los_path = 0;
+    bool has_los = false;
+    dtype shortest_path = qd_los_tolerance(dist_rx_tx);
+    for (arma::uword i_out = add_fake_los_path ? 1 : 0; i_out < n_out; ++i_out)
+    {
+        dtype d_length, d_fbs_lbs;
+        path_lengths(add_fake_los_path ? i_out - 1 : i_out, d_length, d_fbs_lbs);
+        if (std::abs(d_length - dist_rx_tx) < shortest_path)
+            true_los_path = i_out, shortest_path = std::abs(d_length - dist_rx_tx), has_los = true;
+    }
+
+    std::vector<dtype> dr(n_rx);
     for (arma::uword i_out = 0; i_out < n_out; ++i_out)
     {
         const bool fake_los = add_fake_los_path && i_out == 0;
@@ -251,26 +317,13 @@ static inline arma::uword qd_channels_spherical_geometry(const arma::Mat<dtype> 
         const dtype *pf = &fbs[3 * i], *pl = &lbs[3 * i];
         const arma::uword o_slice = i_out * n_links;
 
-        // Shortest possible path length (TX > FBS > LBS > RX)
         dtype d_length = dist_rx_tx, d_fbs_lbs = zero;
         if (!fake_los)
-        {
-            d_fbs_lbs = qd_calc_length(pf[0], pf[1], pf[2], pl[0], pl[1], pl[2]);
-            const dtype d_shortest = qd_calc_length(Tx, Ty, Tz, pf[0], pf[1], pf[2]) + d_fbs_lbs +
-                                     qd_calc_length(pl[0], pl[1], pl[2], Rx, Ry, Rz);
-            d_length = (path_length[i] < d_shortest) ? d_shortest : path_length[i];
-
-            // Paths with more interactions than FBS and LBS are longer than the TX-FBS-LBS-RX polyline: the extra
-            // length goes into the FBS-LBS segment, so that the phase-centre length equals d_length (= path_length)
-            d_fbs_lbs += d_length - d_shortest;
-        }
+            path_lengths(i, d_length, d_fbs_lbs);
 
         // Slot 0 of add_fake_los_path is the LOS path by definition, also when the TX-RX distance overflows
-        if (fake_los || std::abs(d_length - dist_rx_tx) < shortest_path) // LOS path
+        if (fake_los || (has_los && i_out == true_los_path)) // LOS path
         {
-            if (!fake_los)
-                true_los_path = i_out, shortest_path = std::abs(d_length - dist_rx_tx);
-
             for (arma::uword t = 0; t < n_tx; ++t)
             {
                 const dtype *pt = &p_tx[3 * t];

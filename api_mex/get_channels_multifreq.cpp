@@ -29,18 +29,19 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
 
 ## Inputs:
 - **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency array, struct array `[1, n]` with one entry per frequency
-  in any order, fields in [[arrayant]], valid, at least one entry; `n_tx` and `n_rx` ports
+  in any order, fields in [[arrayant]], valid, at least one entry; with more than one entry, each `center_freq` > 0;
+  `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; 3 elements
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; 3 elements
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
-- **`path_gain`** — Path gains at the frequencies `freq`, linear power; `[n_path, n_freq]`
+- **`path_gain`** — Path gains at the frequencies `freq`, linear power, >= 0; `[n_path, n_freq]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres, as in [[get_channels_spherical]];
   `[n_path, 1]`
 - **`polmat`** — Jones matrices at the frequencies `freq` (section description): `[8, n_path, n_freq]`, or
   `[2, n_path, n_freq]` for a scalar coefficient (real and imaginary part, sound)
-- **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, in any order; `[n_freq, 1]`, at least one
-- **`freq_new`** — Output frequencies in Hz; `[n_freq_new, 1]`, at least one
+- **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, > 0, in any order; `[n_freq, 1]`, at least one
+- **`freq_new`** — Output frequencies in Hz, > 0; `[n_freq_new, 1]`, at least one
 - **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative to it;
   default: `false`
 - **`add_fake_los_path`** — Put the LOS path into an added slot 1, with zero power if there is none; default: `false`

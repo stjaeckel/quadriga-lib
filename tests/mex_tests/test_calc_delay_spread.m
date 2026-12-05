@@ -98,4 +98,8 @@ assertTrue( ds > 0 );
 assertEqual( [ds_i, mean_i], [ds_d, mean_d] );
 assertEqual( quadriga_lib.calc_delay_spread( uint16([0; 2; 5]), [1; 0; 1] ), ds_d );
 
+%% A NaN threshold throws; Inf keeps all paths
+assertExceptionThrown( @() quadriga_lib.calc_delay_spread( [0; 1e-7], [1; 1e-30], NaN ), 'quadriga_lib:CPPerror' );
+assertTrue( quadriga_lib.calc_delay_spread( [0; 1e-7], [1; 1e-30], Inf ) > 0 );
+
 end

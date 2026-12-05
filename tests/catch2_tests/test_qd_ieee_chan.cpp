@@ -1279,3 +1279,35 @@ TEST_CASE("IEEE Chan - The largest seed is valid and reproducible")
     auto a = run(), b = run();
     CHECK(arma::approx_equal(a[0].coeff[0], b[0].coeff[0], "absdiff", 0.0));
 }
+
+TEST_CASE("IEEE Chan - The snapshot mean of the path gain is the model power")
+{
+    // Same seed with 1 and 100 snapshots: the model power (path gain without antennas) does not depend on the
+    // number of snapshots, so the mean over the snapshots of the summed path gain is the same in both runs
+    auto omni = quadriga_lib::generate_antenna<double>("omni");
+    auto mean_gain = [&](double observation_time, arma::uword n_snap)
+    {
+        auto ch = quadriga_lib::get_channels_ieee_indoor(omni, omni, "B", 5.25e9, 10e-9, 1, observation_time, 1e-3, 0.0,
+                                                         1.2, {4.99}, {}, false, {}, 20, 0.0, 42, NAN, NAN, 0.0, 0.0);
+        REQUIRE(ch[0].path_gain.size() == n_snap);
+        double pg = 0.0;
+        for (const auto &g : ch[0].path_gain)
+            pg += arma::accu(g);
+        return pg / (double)n_snap;
+    };
+    const double pg_1 = mean_gain(0.0, 1), pg_100 = mean_gain(99e-3, 100);
+    CHECK(pg_1 > 0.0);
+    CHECK(std::abs(pg_100 - pg_1) < 1e-6 * pg_1);
+
+    // In each snapshot, the path gain is the power of the coefficients over both polarizations: with dual-polarized
+    // arrays at both ends, the summed power over the 2 x 2 links is twice the path gain
+    auto xpol = quadriga_lib::generate_antenna<double>("xpol");
+    auto ch = quadriga_lib::get_channels_ieee_indoor(xpol, xpol, "B", 5.25e9, 10e-9, 1, 9e-3, 1e-3, 3.0);
+    REQUIRE(ch[0].coeff.size() == 10);
+    for (size_t s = 0; s < 10; ++s)
+        for (arma::uword p = 0; p < ch[0].coeff[s].n_slices; ++p)
+        {
+            const double pc = arma::accu(arma::square(arma::abs(ch[0].coeff[s].slice(p)))), pg = ch[0].path_gain[s](p);
+            CHECK(std::abs(pc - 2.0 * pg) <= 1e-10 * 2.0 * pg);
+        }
+}

@@ -41,7 +41,7 @@ arma::Col<dtype> quadriga_lib::calc_delay_spread(
 - **`delays`** — Path delays in s; `[n_cir]` vectors `[n_path]`, at least one CIR and one path per CIR; `n_path` may
   differ between the CIRs
 - **`powers`** — Path powers, linear; `[n_cir]` vectors `[n_path]`
-- **`threshold_dB`** *(optional)* — Power range in dB below the strongest path that is kept, > 0
+- **`threshold_dB`** *(optional)* — Power range in dB below the strongest path that is kept, > 0; Inf: all paths
 - **`granularity`** *(optional)* — Spacing of the delay grid in s, finite and >= 0; 0 = no grid; with a grid, all
   delays must be finite and their span must be below $2^{53}$ grid steps
 
@@ -83,7 +83,7 @@ arma::Col<dtype> quadriga_lib::calc_delay_spread(const std::vector<arma::Col<dty
         qd_check_alias(mean_delay, "mean_delay", &delays[i], &powers[i]);
     }
 
-    if (threshold_dB <= (dtype)0.0)
+    if (!(threshold_dB > (dtype)0.0))
         throw std::invalid_argument("Input 'threshold_dB' must be > 0.");
 
     if (!(granularity >= (dtype)0.0) || !std::isfinite(granularity))

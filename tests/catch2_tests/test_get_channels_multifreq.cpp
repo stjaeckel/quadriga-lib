@@ -874,26 +874,58 @@ TEST_CASE("Multifreq - Float template compiles and runs")
     CHECK(cc[1].is_finite());
 }
 
-TEST_CASE("Multifreq - Zero output frequency disables phase rotation")
+TEST_CASE("Multifreq - Frequencies, propagation speed and path gains are checked")
 {
-    auto tx = wrap_single(quadriga_lib::generate_antenna<double>("omni", 1.0));
-    auto rx = wrap_single(quadriga_lib::generate_antenna<double>("omni", 1.0));
-    arma::mat fbs(3, 1, arma::fill::zeros), lbs(3, 1, arma::fill::zeros);
-    fbs(0, 0) = 10.0; lbs(0, 0) = 10.0;
-    arma::mat pg(1, 1, arma::fill::ones);
-    arma::vec pl = {10.0};
-    arma::cube M(2, 1, 1, arma::fill::zeros); M(0, 0, 0) = 1.0;
-
-    // freq_new = 0 should disable phase (wave_number = 0)
-    arma::vec fi = {1e9}, fo = {0.0};
+    // freq and freq_new pick the entries to interpolate: positive and finite; with more than one entry, the
+    // center_freq of each array entry too (one entry may store 0 or NaN); path gains finite and >= 0
+    auto omni = quadriga_lib::generate_antenna<double>("omni", 10.0, 1.0e9);
+    auto tx = wrap_single(omni), rx = tx;
+    arma::mat fbs = arma::mat({5.0, 0.0, 1.0}).t();
+    arma::mat pg(1, 2, arma::fill::ones);
+    arma::vec pl = {0.0};
+    arma::cube M(8, 1, 2, arma::fill::zeros);
+    M(0, 0, 0) = 1.0, M(6, 0, 0) = -1.0, M(0, 0, 1) = 1.0, M(6, 0, 1) = -1.0;
     std::vector<arma::cube> dl;
     std::vector<arma::cx_cube> cc;
-    quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
-                                          {10.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
-                                          fbs, lbs, pg, pl, M, fi, fo, cc, dl, true);
+    auto run = [&](const std::vector<quadriga_lib::arrayant<double>> &t, const std::vector<quadriga_lib::arrayant<double>> &r,
+                   const arma::mat &g, const arma::vec &f, const arma::vec &f_new, double speed)
+    {
+        quadriga_lib::get_channels_multifreq(t, r, {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0}, {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
+                                             fbs, fbs, g, pl, M, f, f_new, cc, dl, true, false, speed);
+    };
+    const arma::vec f = {1.0e9, 2.0e9}, f_new = {1.5e9};
+    REQUIRE_NOTHROW(run(tx, rx, pg, f, f_new, 299792458.0));
 
-    // With zero wave number: phase = 0, so the coefficient is +1.0 (unit gain, no phase rotation)
-    CHECK(std::abs(cc[0](0, 0, 0) - 1.0) < 1e-10);
+    for (double v : {0.0, -1.0e9, arma::datum::nan, arma::datum::inf})
+    {
+        CHECK_THROWS_WITH(run(tx, rx, pg, f, arma::vec{1.5e9, v}, 299792458.0), "Input 'freq_new' must be positive and finite.");
+        CHECK_THROWS_WITH(run(tx, rx, pg, arma::vec{v, 2.0e9}, f_new, 299792458.0), "Input 'freq' must be positive and finite.");
+    }
+    for (double v : {0.0, -1.0, arma::datum::nan, arma::datum::inf})
+        CHECK_THROWS_WITH(run(tx, rx, pg, f, f_new, v), "Input 'propagation_speed' must be positive and finite.");
+    for (double v : {-1.0, arma::datum::nan, arma::datum::inf})
+    {
+        arma::mat g = pg;
+        g(0, 1) = v;
+        CHECK_THROWS_WITH(run(tx, rx, g, f, f_new, 299792458.0), "Input 'path_gain' must be finite and >= 0.");
+    }
+
+    // Two entries: 0, NaN, Inf or a negative value throws, naming the array and the entry; one entry keeps a stored 0
+    // or NaN
+    auto omni_2 = omni;
+    omni_2.center_freq = 2.0e9;
+    for (double v : {0.0, arma::datum::nan, arma::datum::inf, -1.0e9})
+    {
+        auto bad = omni;
+        bad.center_freq = v;
+        const std::vector<quadriga_lib::arrayant<double>> two = {omni_2, bad};
+        CHECK_THROWS_WITH(run(two, rx, pg, f, f_new, 299792458.0),
+                          "Entry 1: Input 'tx_array' must have a positive and finite center_freq when it has more than one entry.");
+        CHECK_THROWS_WITH(run(tx, two, pg, f, f_new, 299792458.0),
+                          "Entry 1: Input 'rx_array' must have a positive and finite center_freq when it has more than one entry.");
+        if (!(std::abs(v) > 0.0)) // 0 and NaN
+            CHECK_NOTHROW(run(wrap_single(bad), wrap_single(bad), pg, f, f_new, 299792458.0));
+    }
 }
 
 TEST_CASE("Multifreq - Multiple freq entries with varying path gain")

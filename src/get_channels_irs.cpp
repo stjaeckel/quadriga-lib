@@ -80,7 +80,7 @@ void quadriga_lib::get_channels_irs(
   in rad, finite; `[3, 1]` or `[1, 3]`
 - **`fbs_pos_1`**, **`lbs_pos_1`** — First- and last-bounce scatterer positions of the segment-1 paths in m;
   `[3, n_path_1]`
-- **`path_gain_1`** — Path gains of segment 1, linear power; `[n_path_1]`
+- **`path_gain_1`** — Path gains of segment 1, linear power, >= 0; `[n_path_1]`
 - **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centres, as in
   [[get_channels_spherical]]; `[n_path_1]`
 - **`polmat_1`** — Jones matrices of segment 1, the IRS receiving ([Glossary](cpp_api.html#glossary), "Polarization");
@@ -90,7 +90,7 @@ void quadriga_lib::get_channels_irs(
 - **`i_irs`** *(optional)* — Codebook entry, 0-based column of the IRS port weights, below `n_codebook`
 - **`threshold_dB`** *(optional)* — Minimum power in dB of the strongest coefficient of a kept path pair; not used with
   `active_path`
-- **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0; 0 gives the coefficients at f = 0, as in
+- **`center_freq`** *(optional)* — Center frequency in Hz, >= 0; 0 or NaN: no delay phase, as in
   [[get_channels_spherical]]
 - **`use_absolute_delays`** *(optional)* — Keep the delay of the direct Tx-Rx distance in all delays; `false`: delays
   relative to it (Notes)
@@ -143,10 +143,10 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
     const arma::Mat<dtype> rx_orientation = rx_orientation_in.view<dtype>();
     const arma::Mat<dtype> irs_pos = irs_pos_in.view<dtype>();
     const arma::Mat<dtype> irs_orientation = irs_orientation_in.view<dtype>();
-    if (!std::isfinite(center_freq_in) || center_freq_in < 0.0 || !std::isfinite((dtype)center_freq_in))
-        throw std::invalid_argument("Input 'center_freq' must be finite and >= 0.");
+    const dtype center_freq = qd_phase_center_freq<dtype>(center_freq_in);
+    if (std::isnan(threshold_dB_in))
+        throw std::invalid_argument("Input 'threshold_dB' must not be NaN.");
     const dtype threshold_dB = dtype(threshold_dB_in);
-    const dtype center_freq = dtype(center_freq_in);
     // Positions and orientations, checked here so that an error names the argument (the segment calls of
     // get_channels_spherical would report 'irs_pos' as 'rx_pos' or 'tx_pos')
     const dtype *p_tp = qd_xyz(tx_pos, "tx_pos"), *p_rp = qd_xyz(rx_pos, "rx_pos");
@@ -168,11 +168,15 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
         throw std::invalid_argument(error_message.c_str());
     }
 
-    if (irs_array.port_weights.n_cols == 0ULL)
+    if (irs_array.port_weights.n_elem == 0ULL) // [0, n] holds no weights, as an empty matrix
         throw std::invalid_argument("Input 'irs_array' must have port weights holding the IRS weights (phase shifts) of the elements.");
 
     if (i_irs >= irs_array.port_weights.n_cols)
         throw std::invalid_argument("Input 'i_irs' is out of range; the IRS port weights have " + std::to_string(irs_array.port_weights.n_cols) + " columns.");
+
+    // Path gains, checked here so that an error names the segment
+    qd_check_path_gain(path_gain_1.memptr(), path_gain_1.n_elem, "path_gain_1");
+    qd_check_path_gain(path_gain_2.memptr(), path_gain_2.n_elem, "path_gain_2");
 
     bool calc_angles = aod != nullptr || eod != nullptr || aoa != nullptr || eoa != nullptr;
 

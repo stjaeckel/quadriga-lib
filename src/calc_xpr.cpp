@@ -127,8 +127,8 @@ void quadriga_lib::calc_xpr(const std::vector<arma::Col<dtype>> &powers,
     if (!fixed_rx && rx_pos.n_cols != n_cir)
         throw std::invalid_argument("Input 'rx_pos' must have 1 or 'n_cir' columns.");
 
-    if (window_size < (dtype)0)
-        throw std::invalid_argument("Input 'window_size' must be non-negative.");
+    if (!(window_size >= (dtype)0) || !std::isfinite(window_size))
+        throw std::invalid_argument("Input 'window_size' must be finite and >= 0.");
 
     qd_check_alias(xpr, "xpr", &tx_pos, &rx_pos);
     qd_check_alias(pg, "pg", &tx_pos, &rx_pos);

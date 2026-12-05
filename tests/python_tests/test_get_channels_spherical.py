@@ -135,6 +135,20 @@ class TestGetChannelsSpherical(unittest.TestCase):
         npt.assert_almost_equal(actual_phase(cr[0, 1, 1], ci[0, 1, 1]), expected_phase(e2), decimal=3)
         npt.assert_almost_equal(actual_phase(cr[1, 1, 1], ci[1, 1, 1]), expected_phase(e3), decimal=3)
 
+    def test_center_freq_nan_is_zero(self):
+        """center_freq NaN gives the coefficients of 0 (no delay phase); negative values and a negative path gain raise"""
+        ant = omni()
+        fbs = np.array([[10.0], [5.0], [1.0]])
+        args = (ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], fbs, fbs, np.array([1.0]), np.zeros(1), make_M(1))
+        c0, d0 = channel.spherical(*args, 0.0)
+        cn, dn = channel.spherical(*args, np.nan)
+        npt.assert_allclose(cn, c0, atol=1e-12)
+        npt.assert_allclose(dn, d0, atol=1e-18)
+        with self.assertRaisesRegex(ValueError, "Input 'center_freq' must be finite and >= 0, or NaN"):
+            channel.spherical(*args, -1.0)
+        with self.assertRaisesRegex(ValueError, "Input 'path_gain' must be finite and >= 0."):
+            channel.spherical(*args[:8], np.array([-1.0]), *args[9:], 1e9)
+
     def test_none_and_flag_types(self):
         ant = omni()
         fbs_pos = np.array([[10.0], [0.0], [1.0]], order='F')

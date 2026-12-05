@@ -17,6 +17,7 @@
 #include <iostream>
 #include <limits>
 #include <string>
+#include <type_traits>
 
 TEST_CASE("Get Channels Spherical - Minimal test")
 {
@@ -2126,10 +2127,10 @@ TEST_CASE("Get Channels Spherical - Position and orientation shapes")
         }
 }
 
-TEST_CASE("Get Channels Spherical - center_freq must be finite and >= 0")
+TEST_CASE("Get Channels Spherical - center_freq: NaN is 0, negative and Inf throw")
 {
-    // center_freq: 0 (coefficients at f = 0) and positive values are accepted; negative and non-finite values throw
-    // before any output is written
+    // center_freq: 0 or NaN (no delay phase) and positive values are accepted; negative and infinite values throw
+    // before any output is written; path gains are linear powers, finite and >= 0
     auto ant = quadriga_lib::generate_antenna<double>("omni", 1.0);
     const arma::mat fbs = arma::mat({10.0, 5.0, 1.0}).t(), M = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t();
     const arma::vec gain = {1.0}, length = {0.0};
@@ -2138,25 +2139,34 @@ TEST_CASE("Get Channels Spherical - center_freq must be finite and >= 0")
     { quadriga_lib::get_channels_spherical(ant, ant, tx, o, rx, o, fbs, fbs, gain, length, M, cc, dl, fc); };
     arma::cx_cube cc;
     arma::cube dl;
-    run(0.0, cc, dl), run(1.0e9, cc, dl);
-    for (double fc : {-1.0e9, -1.0, arma::datum::nan, arma::datum::inf})
+    run(0.0, cc, dl);
+    arma::cx_cube c_nan;
+    arma::cube d_nan;
+    run(arma::datum::nan, c_nan, d_nan);
+    CHECK(arma::approx_equal(c_nan, cc, "absdiff", 1e-12));
+    CHECK(arma::approx_equal(d_nan, dl, "absdiff", 1e-18));
+    run(1.0e9, cc, dl);
+    for (double fc : {-1.0e9, -1.0, -arma::datum::inf, arma::datum::inf})
     {
         arma::cx_cube c_cx = cc;
         arma::cube d = dl;
-        CHECK_THROWS_WITH(run(fc, c_cx, d), "Input 'center_freq' must be finite and >= 0.");
+        CHECK_THROWS_WITH(run(fc, c_cx, d), "Input 'center_freq' must be finite and >= 0, or NaN (no delay phase).");
         CHECK(arma::approx_equal(c_cx, cc, "absdiff", 0.0));
         CHECK(arma::approx_equal(d, dl, "absdiff", 0.0));
     }
+    for (double v : {-1.0, arma::datum::nan, arma::datum::inf})
+        CHECK_THROWS_WITH(quadriga_lib::get_channels_spherical(ant, ant, tx, o, rx, o, fbs, fbs, arma::vec{v}, length, M, cc, dl),
+                          "Input 'path_gain' must be finite and >= 0.");
     std::vector<arma::mat> vf = {fbs}, vm = {M};
     std::vector<arma::vec> vg = {gain}, vl = {length};
     std::vector<arma::cube> vd;
     std::vector<arma::cx_cube> vc;
     // Vector form: checked once before the snapshots (no "Snapshot" prefix), also without snapshots
-    CHECK_THROWS_WITH(quadriga_lib::get_channels_spherical(ant, ant, tx, o, rx, o, vf, vf, vg, vl, vm, vc, vd, -1.0), "Input 'center_freq' must be finite and >= 0.");
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_spherical(ant, ant, tx, o, rx, o, vf, vf, vg, vl, vm, vc, vd, -1.0), "Input 'center_freq' must be finite and >= 0, or NaN (no delay phase).");
     const std::vector<arma::vec> ev;
     const std::vector<arma::mat> em;
     CHECK_THROWS_WITH(quadriga_lib::get_channels_spherical(ant, ant, tx, o, rx, o, em, em, ev, ev, em, vc, vd, -1.0),
-                      "Input 'center_freq' must be finite and >= 0.");
+                      "Input 'center_freq' must be finite and >= 0, or NaN (no delay phase).");
 }
 
 TEST_CASE("Get Channels Spherical - vec form equals single calls")
@@ -2278,4 +2288,72 @@ TEST_CASE("Get Channels Spherical - vec form errors")
                       ContainsSubstring("Snapshot 5: ") && ContainsSubstring("'polmat' must have 8 rows"));
     CHECK_THROWS_AS(quadriga_lib::get_channels_spherical<double>(ant, ant, p1, p1, r1, p1, fbs, fbs, gain, len, M, cc, dl),
                     std::invalid_argument);
+}
+
+TEST_CASE("Get Channels Spherical - float finds the LOS path at 2, 5 and 20 km")
+{
+    // A LOS path given as an NLOS path on the Tx-Rx line goes to slot 0 with add_fake_los_path; in float, the lengths
+    // carry rounding errors of about 1e-7 of the distance, more than 0.1 mm beyond about 1 km
+    auto iso = quadriga_lib::generate_antenna<float>("omni", 10.0, 3.5e9);
+    const arma::fmat M = arma::fmat({1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f}).t();
+    const arma::fvec g = {1.0f};
+    const arma::vec o = {0.0, 0.0, 0.0};
+    for (double D : {2000.0, 5000.0, 20000.0})
+    {
+        int n_found = 0;
+        for (int k = 0; k < 20; ++k)
+        {
+            const arma::vec tp = {0.0, 0.0, 25.0}, rp = {D * std::cos(0.3 * k), D * std::sin(0.3 * k), 1.5 + 0.1 * k};
+            arma::cx_fcube co;
+            arma::fcube dl;
+            arma::fmat fbs(3, 1);
+            fbs.col(0) = arma::conv_to<arma::fvec>::from(tp + 0.37 * (rp - tp));
+            const arma::fvec len = {0.0f};
+            quadriga_lib::get_channels_spherical<float>(iso, iso, tp, o, rp, o, fbs, fbs, g, len, M, co, dl, 3.5e9, false, true);
+            n_found += std::abs(co(0, 0, 0)) > 0.5f ? 1 : 0;
+        }
+        CHECK(n_found == 20);
+    }
+}
+
+TEST_CASE("Get Channels Spherical - only the closest path within the LOS tolerance is the LOS path")
+{
+    // float at 5 km: the LOS tolerance is 8 float epsilons of the distance (4.8 mm). A path over a scatterer 2.7 m beside
+    // the Tx-Rx line (3 mm longer) is listed before the LOS path; it keeps its own direction, and the LOS path uses the
+    // direct line. A path 0.1 m longer than the distance is never the LOS path; double keeps 0.1 mm at 20 km.
+    auto iso = quadriga_lib::generate_antenna<float>("omni", 10.0, 3.5e9);
+    const arma::fmat M = arma::fmat({1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f}).t();
+    const arma::vec o = {0.0, 0.0, 0.0}, tp = {0.0, 0.0, 25.0}, rp = {5000.0, 0.0, 25.0};
+    arma::fmat fbs = {{2500.0f, 2500.0f}, {2.74f, 0.0f}, {25.0f, 25.0f}};
+    const arma::fvec g = {1.0f, 1.0f}, len = {0.0f, 0.0f};
+    const arma::fmat M2 = arma::join_rows(M, M);
+    arma::cx_fcube co;
+    arma::fcube dl, aod;
+    quadriga_lib::get_channels_spherical<float>(iso, iso, tp, o, rp, o, fbs, fbs, g, len, M2, co, dl, 3.5e9, false, false, &aod);
+    CHECK(std::abs(aod(0, 0, 0) - std::atan2(2.74f, 2500.0f)) < 1e-5f); // the scatterer, not the direct line
+    CHECK(std::abs(aod(0, 0, 1)) < 1e-6f);                                // the LOS path
+
+    // A path 0.1 m longer than the distance at 2 km is not the LOS path (float)
+    auto run_fake = [&](const auto &ant, double D, double excess)
+    {
+        using T = std::decay_t<decltype(ant.center_freq)>;
+        const arma::vec r = {D, 0.0, 25.0};
+        arma::Mat<T> f(3, 1);
+        f(0, 0) = T(0.5 * D), f(1, 0) = T(0.0), f(2, 0) = T(25.0);
+        const arma::Col<T> g1 = {T(1.0)}, l1 = {T(D + excess)};
+        const arma::Mat<T> M1 = arma::conv_to<arma::Mat<T>>::from(M);
+        arma::Cube<std::complex<T>> c;
+        arma::Cube<T> d;
+        quadriga_lib::get_channels_spherical<T>(ant, ant, tp, o, r, o, f, f, g1, l1, M1, c, d, 3.5e9, false, true);
+        return std::abs(c(0, 0, 0)); // slot 0: power of the LOS path
+    };
+    CHECK(run_fake(iso, 2000.0, 0.1) == 0.0f);
+    CHECK(run_fake(iso, 2000.0, 0.0) > 0.5f);
+    auto iso_d = quadriga_lib::generate_antenna<double>("omni", 10.0, 3.5e9);
+    CHECK(run_fake(iso_d, 20000.0, 2.0e-4) == 0.0); // double: 0.1 mm also at 20 km
+    CHECK(run_fake(iso_d, 20000.0, 5.0e-5) > 0.5);
+
+    // A float overflow of center_freq throws
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_spherical<float>(iso, iso, tp, o, rp, o, fbs, fbs, g, len, M2, co, dl, 1.0e39),
+                      "Input 'center_freq' must be finite and >= 0, or NaN (no delay phase).");
 }

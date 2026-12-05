@@ -158,12 +158,12 @@ void quadriga_lib::get_channels_spherical(
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; sizes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
-- **`path_gain`** — Path gains, linear power; `[n_path]`
+- **`path_gain`** — Path gains, linear power, >= 0; `[n_path]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; a value below the Tx-FBS-LBS-Rx polyline
   (e.g. 0) gives the polyline length (Notes); `[n_path]`
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved ([Glossary](cpp_api.html#glossary),
   "Polarization"); `[8, n_path]`
-- **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0; 0 gives the coefficients at f = 0 (Notes)
+- **`center_freq`** *(optional)* — Center frequency in Hz, >= 0; 0 or NaN: no delay phase (Notes)
 - **`use_absolute_delays`** *(optional)* — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative
   to it (Notes)
 - **`add_fake_los_path`** *(optional)* — Put the LOS path into an added slot 0, with zero power if there is none (Notes)
@@ -182,8 +182,9 @@ void quadriga_lib::get_channels_spherical(
 - **NLOS path length**: the length between the phase centres is $\max(\ell, d_\mathrm{poly})$ with `path_length`
   $\ell$ and the length $d_\mathrm{poly}$ of the Tx-FBS-LBS-Rx polyline; the excess, e.g. from more than two
   interactions as in [[qrt_file_read]] or [[coord2path]], is added to the FBS-LBS segment
-- **LOS path**: the path whose length is closest to the Tx-Rx distance, within 0.1 mm; its element pairs use the
-  direct line between the elements instead of the FBS and LBS
+- **LOS path**: the path whose length is closest to the Tx-Rx distance, within 0.1 mm (`float`: about $10^{-6}$ of
+  the distance beyond about 100 m); its element pairs use the direct line between the elements instead of the FBS and
+  LBS
 - **`add_fake_los_path`**: slot 0 holds the LOS path, with zero power if there is none; a LOS path among the inputs moves
   to slot 0 and leaves a zero-power path in its own slot (input index + 1); the other paths keep their order
 - **0 paths** (all path inputs empty): outputs `[n_rx, n_tx, 0]`, or only the zero-power LOS path with
@@ -191,7 +192,7 @@ void quadriga_lib::get_channels_spherical(
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays. Element pairs closer to each other
   than the phase centres then get negative delays, down to about $-(D_t + D_r) / (2c)$ with the array sizes $D$;
   [[quantize_delays]] rejects delays at or below `-tap_spacing / 2`, so large arrays need absolute delays
-- **`center_freq = 0`**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
+- **`center_freq` 0 or NaN**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
 - **Port weights**: the delays and angles of a port pair are means over its element pairs, weighted by the
   port-weight powers (the angles via the mean direction)
 - **Vector form**: `n_snap` is the length of the path inputs; entries of the output vectors that already have the output
@@ -222,9 +223,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     const arma::Mat<dtype> tx_orientation = tx_orientation_in.view<dtype>();
     const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>();
     const arma::Mat<dtype> rx_orientation = rx_orientation_in.view<dtype>();
-    if (!std::isfinite(center_freq_in) || center_freq_in < 0.0 || !std::isfinite((dtype)center_freq_in))
-        throw std::invalid_argument("Input 'center_freq' must be finite and >= 0.");
-    const dtype center_freq = dtype(center_freq_in);
+    const dtype center_freq = qd_phase_center_freq<dtype>(center_freq_in);
     constexpr dtype zero = (dtype)0.0;
     constexpr dtype rC = dtype(1.0 / qd_speed_of_light);
     dtype wavelength = (center_freq > zero) ? (dtype)qd_speed_of_light / center_freq : (dtype)1.0;
@@ -309,6 +308,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
 
     if (lbs_pos.n_cols != n_path || path_gain.n_elem != n_path || path_length.n_elem != n_path || polmat.n_cols != n_path)
         throw std::invalid_argument("Inputs 'fbs_pos', 'lbs_pos', 'path_gain', 'path_length' and 'polmat' must have the same number of columns (n_paths).");
+    qd_check_path_gain(path_gain.memptr(), n_path, "path_gain");
 
     // Set the output size
     coeff.set_size(n_rx_ports, n_tx_ports, n_out);
@@ -500,9 +500,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     const arma::Mat<dtype> tx_orientation = tx_orientation_in.view<dtype>(true);
     const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>(true);
     const arma::Mat<dtype> rx_orientation = rx_orientation_in.view<dtype>(true);
-    if (!std::isfinite(center_freq_in) || center_freq_in < 0.0 || !std::isfinite((dtype)center_freq_in))
-        throw std::invalid_argument("Input 'center_freq' must be finite and >= 0.");
-    const dtype center_freq = dtype(center_freq_in);
+    const dtype center_freq = qd_phase_center_freq<dtype>(center_freq_in);
     const size_t n_snap = fbs_pos.size();
     if (lbs_pos.size() != n_snap || path_gain.size() != n_snap || path_length.size() != n_snap || polmat.size() != n_snap)
         throw std::invalid_argument("Inputs 'fbs_pos', 'lbs_pos', 'path_gain', 'path_length' and 'polmat' must have the same length.");

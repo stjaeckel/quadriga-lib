@@ -11,6 +11,7 @@
 
 #include "quadriga_lib.hpp"
 
+#include <cmath>
 #include <iostream>
 #include <string>
 
@@ -457,10 +458,10 @@ TEST_CASE("Get Channels Planar - Position and orientation shapes")
         }
 }
 
-TEST_CASE("Get Channels Planar - center_freq must be finite and >= 0")
+TEST_CASE("Get Channels Planar - center_freq: NaN is 0, negative and Inf throw")
 {
-    // center_freq: 0 (coefficients at f = 0) and positive values are accepted; negative and non-finite values throw
-    // before any output is written
+    // center_freq: 0 or NaN (no delay phase) and positive values are accepted; negative and infinite values throw
+    // before any output is written; path gains are linear powers, finite and >= 0
     auto ant = quadriga_lib::generate_antenna<double>("omni", 1.0);
     const arma::vec aod = {0.0}, eod = {0.0}, aoa = {arma::datum::pi}, eoa = {0.0}, gain = {1.0}, length = {30.0};
     const arma::mat M = arma::mat({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0}).t(), tx = arma::vec{0.0, 0.0, 1.0},
@@ -469,25 +470,34 @@ TEST_CASE("Get Channels Planar - center_freq must be finite and >= 0")
     { quadriga_lib::get_channels_planar(ant, ant, tx, o, rx, o, aod, eod, aoa, eoa, gain, length, M, cc, dl, fc); };
     arma::cx_cube cc;
     arma::cube dl;
-    run(0.0, cc, dl), run(1.0e9, cc, dl);
-    for (double fc : {-1.0e9, -1.0, arma::datum::nan, arma::datum::inf})
+    run(0.0, cc, dl);
+    arma::cx_cube c_nan;
+    arma::cube d_nan;
+    run(arma::datum::nan, c_nan, d_nan);
+    CHECK(arma::approx_equal(c_nan, cc, "absdiff", 1e-12));
+    CHECK(arma::approx_equal(d_nan, dl, "absdiff", 1e-18));
+    run(1.0e9, cc, dl);
+    for (double fc : {-1.0e9, -1.0, -arma::datum::inf, arma::datum::inf})
     {
         arma::cx_cube c_cx = cc;
         arma::cube d = dl;
-        CHECK_THROWS_WITH(run(fc, c_cx, d), "Input 'center_freq' must be finite and >= 0.");
+        CHECK_THROWS_WITH(run(fc, c_cx, d), "Input 'center_freq' must be finite and >= 0, or NaN (no delay phase).");
         CHECK(arma::approx_equal(c_cx, cc, "absdiff", 0.0));
         CHECK(arma::approx_equal(d, dl, "absdiff", 0.0));
     }
+    for (double v : {-1.0, arma::datum::nan, arma::datum::inf})
+        CHECK_THROWS_WITH(quadriga_lib::get_channels_planar(ant, ant, tx, o, rx, o, aod, eod, aoa, eoa, arma::vec{v}, length, M, cc, dl),
+                          "Input 'path_gain' must be finite and >= 0.");
     std::vector<arma::vec> v1 = {aod}, v2 = {eod}, v3 = {aoa}, v4 = {eoa}, v5 = {gain}, v6 = {length};
     std::vector<arma::mat> vm = {M};
     std::vector<arma::cx_cube> vc;
     std::vector<arma::cube> vd;
     // Vector form: checked once before the snapshots (no "Snapshot" prefix), also without snapshots
-    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar(ant, ant, tx, o, rx, o, v1, v2, v3, v4, v5, v6, vm, vc, vd, -1.0), "Input 'center_freq' must be finite and >= 0.");
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar(ant, ant, tx, o, rx, o, v1, v2, v3, v4, v5, v6, vm, vc, vd, -1.0), "Input 'center_freq' must be finite and >= 0, or NaN (no delay phase).");
     const std::vector<arma::vec> ev;
     const std::vector<arma::mat> em;
     CHECK_THROWS_WITH(quadriga_lib::get_channels_planar(ant, ant, tx, o, rx, o, ev, ev, ev, ev, ev, ev, em, vc, vd, -1.0),
-                      "Input 'center_freq' must be finite and >= 0.");
+                      "Input 'center_freq' must be finite and >= 0, or NaN (no delay phase).");
 }
 
 TEST_CASE("Get Channels Planar - AVX2 interpolation agrees with GENERIC, auto is GENERIC")
@@ -641,4 +651,32 @@ TEST_CASE("Get Channels Planar - vec form errors")
     M[23] = arma::mat(7, 1, arma::fill::ones), M[5] = M[23];
     CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(ant, ant, p1, p1, r1, p1, a, a, a, a, g, l, M, cc, dl),
                       ContainsSubstring("Snapshot 5: "));
+}
+
+TEST_CASE("Get Channels Planar - float finds the LOS path at 2, 5 and 20 km")
+{
+    // A LOS path given as an NLOS path on the Tx-Rx line goes to slot 0 with add_fake_los_path; in float, the lengths
+    // carry rounding errors of about 1e-7 of the distance, more than 0.1 mm beyond about 1 km
+    auto iso = quadriga_lib::generate_antenna<float>("omni", 10.0, 3.5e9);
+    const arma::fmat M = arma::fmat({1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f}).t();
+    const arma::fvec g = {1.0f};
+    const arma::vec o = {0.0, 0.0, 0.0};
+    for (double D : {2000.0, 5000.0, 20000.0})
+    {
+        int n_found = 0;
+        for (int k = 0; k < 20; ++k)
+        {
+            const arma::vec tp = {0.0, 0.0, 25.0}, rp = {D * std::cos(0.3 * k), D * std::sin(0.3 * k), 1.5 + 0.1 * k};
+            arma::cx_fcube co;
+            arma::fcube dl;
+            const arma::vec dv = rp - tp;
+            const double dxy = std::hypot(dv(0), dv(1));
+            const arma::fvec aod = {(float)std::atan2(dv(1), dv(0))}, eod = {(float)std::atan2(dv(2), dxy)},
+                             aoa = {(float)std::atan2(-dv(1), -dv(0))}, eoa = {(float)-std::atan2(dv(2), dxy)};
+            const arma::fvec len = {(float)arma::norm(dv)};
+            quadriga_lib::get_channels_planar<float>(iso, iso, tp, o, rp, o, aod, eod, aoa, eoa, g, len, M, co, dl, 3.5e9, false, true);
+            n_found += std::abs(co(0, 0, 0)) > 0.5f ? 1 : 0;
+        }
+        CHECK(n_found == 20);
+    }
 }

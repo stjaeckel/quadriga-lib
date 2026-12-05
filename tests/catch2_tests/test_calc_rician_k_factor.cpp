@@ -8,6 +8,7 @@
 // that the TX-RX distance is a round number.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include "quadriga_tools.hpp"
 #include <cmath>
 
@@ -328,9 +329,10 @@ TEST_CASE("calc_rician_k_factor - Error: negative window_size")
     rx_pos.col(0) = {10.0, 0.0, 0.0};
 
     arma::vec kf;
-    CHECK_THROWS_AS(
-        quadriga_lib::calc_rician_k_factor(powers, path_length, tx_pos, rx_pos, &kf, (arma::Col<double> *)nullptr, -0.01),
-        std::invalid_argument);
+    for (double w : {-0.01, arma::datum::nan, arma::datum::inf})
+        CHECK_THROWS_WITH(
+            quadriga_lib::calc_rician_k_factor(powers, path_length, tx_pos, rx_pos, &kf, (arma::Col<double> *)nullptr, w),
+            "Input 'window_size' must be finite and >= 0.");
 }
 
 TEST_CASE("calc_rician_k_factor - outputs that alias inputs")

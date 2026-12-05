@@ -8,6 +8,7 @@
 // the global delay range and then computes the spread of the binned profile without granularity.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include "quadriga_tools.hpp"
 #include <algorithm>
 #include <cmath>
@@ -193,10 +194,13 @@ TEST_CASE("calc_delay_spread - Input validation")
     std::vector<arma::vec> powers2 = {{1.0}};
     CHECK_THROWS_AS(q_ds(delays2, powers2), std::invalid_argument);
 
-    // Negative threshold
+    // Negative or NaN threshold; Inf keeps all paths
     std::vector<arma::vec> delays3 = {{0.0}};
     std::vector<arma::vec> powers3 = {{1.0}};
     CHECK_THROWS_AS(q_ds(delays3, powers3, -10.0), std::invalid_argument);
+    CHECK_THROWS_WITH(q_ds(delays3, powers3, arma::datum::nan), "Input 'threshold_dB' must be > 0.");
+    std::vector<arma::vec> delays4 = {{0.0, 1e-7}}, powers4 = {{1.0, 1e-30}};
+    CHECK(q_ds(delays4, powers4, arma::datum::inf)(0) > 0.0);
 
     // Negative granularity
     CHECK_THROWS_AS(q_ds(delays3, powers3, 100.0, -1.0), std::invalid_argument);

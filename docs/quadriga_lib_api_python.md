@@ -1279,7 +1279,7 @@ ds, mean_delay = quadriga_lib.channel.calc_delay_spread( delays, powers, *, thre
 - **`delays`** — Path delays in s; list of `n_cir` arrays `(n_path,)`, at least one CIR and one path per CIR; `n_path`
   may differ between the CIRs
 - **`powers`** — Path powers, linear; list of `n_cir` arrays `(n_path,)`
-- **`threshold_dB`** — Power range in dB below the strongest path that is kept, > 0; default: 100.0
+- **`threshold_dB`** — Power range in dB below the strongest path that is kept, > 0; Inf: all paths; default: 100.0
 - **`granularity`** — Spacing of the delay grid in s, finite and >= 0; 0 = no grid; with a grid, all
   delays must be finite and their span must be below $2^{53}$ grid steps; default: 0.0
 
@@ -2581,14 +2581,14 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
   in rad, finite; `(3,)`
 - **`fbs_pos_1`**, **`lbs_pos_1`** — First- and last-bounce scatterer positions of the segment-1 paths in m;
   `(3, n_path_1)`
-- **`path_gain_1`** — Path gains of segment 1, linear power; `(n_path_1,)`
+- **`path_gain_1`** — Path gains of segment 1, linear power, >= 0; `(n_path_1,)`
 - **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centres, as in
   [channel.spherical](#channel.spherical); `(n_path_1,)`
 - **`polmat_1`** — Jones matrices of segment 1, the IRS receiving (section description); `(8, n_path_1)`
 - **`fbs_pos_2`**, **`lbs_pos_2`**, **`path_gain_2`**, **`path_length_2`**, **`polmat_2`** — The same for segment 2
   from the IRS to the Rx, the IRS transmitting; `n_path_2` paths
-- **`center_freq`** — Center frequency in Hz, finite and >= 0; 0 gives the coefficients at f = 0, as in
-  [channel.spherical](#channel.spherical); default: 0.0
+- **`center_freq`** — Center frequency in Hz, >= 0; 0 or NaN: no delay phase, as in [channel.spherical](#channel.spherical);
+  default: 0.0
 - **`i_irs`** — Codebook entry, 0-based column of the IRS port weights, below `n_codebook`; default: 0
 - **`threshold_dB`** — Minimum power in dB of the strongest coefficient of a kept path pair; not used with
   `active_path`; default: -140.0
@@ -2647,17 +2647,18 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
 ### Inputs:
 - **`tx_array`**, **`rx_array`** — Tx and Rx multi-frequency array, arrayant dict, keys in [arrayant](#arrayant): 4D
   patterns with the frequency on the last axis and `center_freq` `(n,)`, or 3D patterns for one frequency; port
-  weights 2D (all frequencies) or 3D `(n_elements, n_ports, n)`; frequencies in any order; `n_tx` and `n_rx` ports
+  weights 2D (all frequencies) or 3D `(n_elements, n_ports, n)`; frequencies in any order; with more than one entry,
+  each `center_freq` > 0; `n_tx` and `n_rx` ports
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m, finite; `(3,)`
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; `(3,)`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `(3, n_path)`
-- **`path_gain`** — Path gains at the frequencies `freq`, linear power; `(n_path, n_freq)`
+- **`path_gain`** — Path gains at the frequencies `freq`, linear power, >= 0; `(n_path, n_freq)`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres, as in [channel.spherical](#channel.spherical); `(n_path,)`
 - **`polmat`** — Jones matrices at the frequencies `freq` (section description): `(8, n_path, n_freq)`, or
   `(2, n_path, n_freq)` for a scalar coefficient (real and imaginary part, sound)
-- **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, in any order; `(n_freq,)`, at least one
-- **`freq_new`** — Output frequencies in Hz; `(n_freq_new,)`, at least one
+- **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, > 0, in any order; `(n_freq,)`, at least one
+- **`freq_new`** — Output frequencies in Hz, > 0; `(n_freq_new,)`, at least one
 - **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `False`: delays relative to it;
   default: `False`
 - **`add_fake_los_path`** — Put the LOS path into an added slot 0, with zero power if there is none; default: `False`
@@ -2730,12 +2731,12 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
   entries
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (the direction from the Rx toward the incoming
   path); `(n_path,)`; vector form: lists
-- **`path_gain`** — Path gains, linear power; `(n_path,)` or `(n_path, n_freq)`; vector form: list
+- **`path_gain`** — Path gains, linear power, >= 0; `(n_path,)` or `(n_path, n_freq)`; vector form: list
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; `(n_path,)`; vector form: list
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `(8, n_path)` or
   `(8, n_path, n_freq)`; vector form: list
-- **`center_freq`** — Center frequency in Hz, finite and >= 0, `(n_freq,)`; 0 or `None` gives the coefficients at f = 0
-  (Notes); default: `None`
+- **`center_freq`** — Center frequency in Hz, >= 0, `(n_freq,)`; 0, NaN or `None`: no delay phase (Notes);
+  default: `None`
 - **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `False`: delays relative to it
   (Notes); default: `False`
 - **`add_fake_los_path`** — Put the LOS path into an added slot 0, with zero power if there is none (Notes); default:
@@ -2764,7 +2765,7 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
   `add_fake_los_path`
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays; element pairs can then get
   negative delays, as in [channel.spherical](#channel.spherical)
-- **`center_freq = 0`**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
+- **`center_freq` 0 or NaN**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
 - **Port weights**: the delays of a port pair are means over its element pairs, weighted by the port-weight powers
 - **Errors and threads**: as in [channel.spherical](#channel.spherical)
 
@@ -2816,13 +2817,13 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
   finite; shapes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `(3, n_path)`; vector form: lists with
   `n_snap` entries, as [qrt_file_read](#qrt_file_read) returns them
-- **`path_gain`** — Path gains, linear power; `(n_path,)` or `(n_path, n_freq)`; vector form: list
+- **`path_gain`** — Path gains, linear power, >= 0; `(n_path,)` or `(n_path, n_freq)`; vector form: list
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; a value below the Tx-FBS-LBS-Rx polyline
   (e.g. 0) gives the polyline length (Notes); `(n_path,)`; vector form: list
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `(8, n_path)` or
   `(8, n_path, n_freq)`; vector form: list
-- **`center_freq`** — Center frequency in Hz, finite and >= 0, `(n_freq,)`; 0 or `None` gives the coefficients at f = 0
-  (Notes); default: `None`
+- **`center_freq`** — Center frequency in Hz, >= 0, `(n_freq,)`; 0, NaN or `None`: no delay phase (Notes);
+  default: `None`
 - **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `False`: delays relative to it
   (Notes); default: `False`
 - **`add_fake_los_path`** — Put the LOS path into an added slot 0, with zero power if there is none (Notes); default:
@@ -2855,7 +2856,7 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays. Element pairs closer to each other
   than the phase centres then get negative delays, down to about $-(D_t + D_r) / (2c)$ with the array sizes $D$;
   [quantize_delays](#quantize_delays) rejects delays at or below `-tap_spacing / 2`, so large arrays need absolute delays
-- **`center_freq = 0`**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
+- **`center_freq` 0 or NaN**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
 - **Port weights**: the delays and angles of a port pair are means over its element pairs, weighted by the
   port-weight powers (the angles via the mean direction)
 - **Errors**: an error in the path data names its snapshot (`Snapshot <i>: `, 0-based, the lowest failing one), also

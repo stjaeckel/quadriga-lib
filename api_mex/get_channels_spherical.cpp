@@ -80,12 +80,12 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
   finite; sizes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`; vector form: cell
   arrays with `n_snap` entries, as [[qrt_file_read]] returns them
-- **`path_gain`** — Path gains, linear power; `[n_path, 1]`; vector form: cell array
+- **`path_gain`** — Path gains, linear power, >= 0; `[n_path, 1]`; vector form: cell array
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; a value below the Tx-FBS-LBS-Rx polyline
   (e.g. 0) gives the polyline length (Notes); `[n_path, 1]`; vector form: cell array
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `[8, n_path]`; vector
   form: cell array
-- **`center_freq`** — Center frequency in Hz, finite and >= 0; 0 gives the coefficients at f = 0 (Notes); default: 0
+- **`center_freq`** — Center frequency in Hz, >= 0; 0 or NaN: no delay phase (Notes); default: 0
 - **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative to it
   (Notes); default: `false`
 - **`add_fake_los_path`** — Put the LOS path into an added slot 1, with zero power if there is none (Notes); default:
@@ -113,7 +113,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays. Element pairs closer to each other
   than the phase centres then get negative delays, down to about $-(D_t + D_r) / (2c)$ with the array sizes $D$;
   [[quantize_delays]] rejects delays at or below `-tap_spacing / 2`, so large arrays need absolute delays
-- **`center_freq = 0`**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
+- **`center_freq` 0 or NaN**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
 - **Port weights**: the delays and angles of a port pair are means over its element pairs, weighted by the
   port-weight powers (the angles via the mean direction)
 - **Vector form**: `n_snap` is the length of the cell arrays; an error names the lowest failing snapshot

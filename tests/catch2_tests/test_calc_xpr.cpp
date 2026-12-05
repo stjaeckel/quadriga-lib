@@ -8,6 +8,7 @@
 // patterns. Naming in the comments: M_<rx><tx>, rows 2-3 = M_hv (H rx, V tx), rows 4-5 = M_vh (V rx, H tx).
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include "quadriga_lib.hpp"
 #include "quadriga_tools.hpp"
 #include <cmath>
@@ -440,10 +441,11 @@ TEST_CASE("calc_xpr - Input validation errors")
         std::vector<arma::mat> mv = {M};
         std::vector<arma::vec> plv = {pl};
         arma::mat xpr;
-        CHECK_THROWS_AS(
-            (quadriga_lib::calc_xpr<double>(pv, mv, plv, tx, rx, &xpr,
-                                            (arma::Col<double> *)nullptr, false, -0.01)),
-            std::invalid_argument);
+        for (double w : {-0.01, arma::datum::nan, arma::datum::inf})
+            CHECK_THROWS_WITH(
+                (quadriga_lib::calc_xpr<double>(pv, mv, plv, tx, rx, &xpr,
+                                                (arma::Col<double> *)nullptr, false, w)),
+                "Input 'window_size' must be finite and >= 0.");
     }
 }
 

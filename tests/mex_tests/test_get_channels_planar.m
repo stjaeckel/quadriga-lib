@@ -25,6 +25,13 @@ M = [1,1 ; 0,0 ; 0,0 ; 0,0 ; 0,0 ; 0,0 ; -1,-1 ; 0,0];
 [coeff, delay, rx_Doppler] = quadriga_lib.get_channels_planar( ant, ant, ...
     [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 2997924580.0, 1);
 
+%% center_freq NaN gives the coefficients of 0 (no delay phase)
+args = { ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M };
+[c0, d0] = quadriga_lib.get_channels_planar( args{:}, 0 );
+[cn, dn] = quadriga_lib.get_channels_planar( args{:}, NaN );
+assertElementsAlmostEqual( cn, c0, 'absolute', 1e-12 );
+assertElementsAlmostEqual( dn, d0, 'absolute', 1e-18 );
+
 amp = abs(coeff).^2;
 assertElementsAlmostEqual( amp(:,:,1), [1,4;4,16], 'absolute', 1e-13 );
 assertElementsAlmostEqual( amp(:,:,2), [0.25,1;1,4], 'absolute', 1e-13 );

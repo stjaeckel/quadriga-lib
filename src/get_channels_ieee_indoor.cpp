@@ -361,7 +361,7 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
                 mod_paths.zeros(3 * bw_factor);
                 mod_paths[0] = find_index(delay[i_user].n_elem, delay[i_user].memptr(), 19.999e-9);              // Tap 3 of cluster 1 @ 20 ns
                 mod_paths[bw_factor] = find_index(delay[i_user].n_elem, delay[i_user].memptr(), 49.999e-9);      // Tap 5 of cluster 1 @ 50 ns
-                mod_paths[2 * bw_factor] = find_index(delay[i_user].n_elem, delay[i_user].memptr(), 109.999e-9); // Tap 7 of cluster 2 @ 110 ns
+                mod_paths[2 * bw_factor] = find_index(delay[i_user].n_elem, delay[i_user].memptr(), 109.999e-9); // Tap 7 of cluster 1 @ 110 ns
                 for (arma::uword i_path_interpol = 1; i_path_interpol < bw_factor; ++i_path_interpol)
                 {
                     mod_paths[i_path_interpol] = mod_paths[i_path_interpol - 1] + 1;                                 // 1 cluster @ 20 ns
@@ -553,15 +553,11 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
 
                 // Half the path power due to dual-polarized excitation of the channel
                 pow_path *= 0.5;
-
-                // Average over all snapshots
-                pow_path /= (double)n_snap;
-
-                // Add powers of all snapshots
                 pow_dynamic(i_path, i_snap) = pow_path;
             }
 
-        arma::vec amplitude_scale = arma::sqrt(pow_reference / arma::sum(pow_dynamic, 1));
+        // Scale each path so that its power, averaged over the snapshots, is the model power
+        arma::vec amplitude_scale = arma::sqrt(pow_reference / arma::mean(pow_dynamic, 1));
         double *p_amplitude_scale = amplitude_scale.memptr();
 
         // Fluorescent modulation

@@ -344,7 +344,7 @@ TEST_CASE("Gains - Phase matches get_channels_spherical, EM mode")
 
 // Acoustic counterpart of the previous test. get_channels_multifreq is the generator that
 // carries a configurable propagation speed and a 2-row scalar M, so it owns the acoustic phase
-// model. Same A/B equivalence; freq_new = 0 disables the generator's own rotation.
+// model. Same A/B equivalence; the generator's own rotation of the LOS path is divided out of case B.
 //
 // This test also pins the speed of sound: if calc_diffraction_gain formed the acoustic
 // wavelength from anything other than SPEED_OF_SOUND, case A and case B would disagree.
@@ -433,14 +433,15 @@ TEST_CASE("Gains - Phase matches get_channels_multifreq, scalar mode")
                                                          freq_grid, freq_new_on, cxA, dlA,
                                                          false, false, SPEED_OF_SOUND);
 
-            // B: phase already in M; freq_new = 0 disables the generator's rotation
-            arma::vec freq_new_off = {0.0};
+            // B: phase already in M; the generator's own rotation exp(-j 2 pi f d / c) of the LOS path is divided out
+            const std::complex<double> unrotate = std::polar(1.0, 2.0 * arma::datum::pi * freq * dist / SPEED_OF_SOUND);
             quadriga_lib::get_channels_multifreq<double>(tx_v, rx_v,
                                                          {cs.T(0), cs.T(1), cs.T(2)}, {0.0, 0.0, 0.0},
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_phase,
-                                                         freq_grid, freq_new_off, cxB, dlB,
+                                                         freq_grid, freq_new_on, cxB, dlB,
                                                          false, false, SPEED_OF_SOUND);
+            cxB[0] *= unrotate;
 
             REQUIRE(cxA.size() == 1);
             REQUIRE(cxB.size() == 1);
@@ -459,8 +460,13 @@ TEST_CASE("Gains - Phase matches get_channels_multifreq, scalar mode")
                                                          {cs.T(0), cs.T(1), cs.T(2)}, {0.0, 0.0, 0.0},
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_plain,
-                                                         freq_grid, freq_new_off, cxC, dlC,
+                                                         freq_grid, freq_new_on, cxC, dlC,
                                                          false, false, SPEED_OF_SOUND);
+            cxC[0] *= unrotate;
+
+            // The generator's own rotation is exp(-j 2 pi f d / c): without it, case C is the plain Jones matrix
+            const std::complex<double> c_ref = std::sqrt(pg(0, 0)) * std::complex<double>(M_plain(0, 0, 0), M_plain(1, 0, 0));
+            CHECK(std::abs(cxC[0](0, 0, 0) - c_ref) < 1e-10 * std::abs(c_ref));
 
             const arma::cube crC0 = arma::real(cxC[0]), ciC0 = arma::imag(cxC[0]);
             CHECK(arma::abs(ciA0 - ciC0).max() > 1e-6);

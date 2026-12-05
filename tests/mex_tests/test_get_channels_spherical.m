@@ -211,6 +211,16 @@ assert_throws( @() quadriga_lib.get_channels_spherical(ant_bad, ant2, tx, ori, r
 ant_bad = ant2; ant_bad.azimuth_grid = 'abc';
 assert_throws( @() quadriga_lib.get_channels_spherical(ant2, ant_bad, tx, ori, rx, ori, fbs, lbs, pg, pl, Mc), 'Input ''rx_array.azimuth_grid'' has an unsupported data type.' );
 
+%% center_freq NaN gives the coefficients of 0 (no delay phase); negative values and a negative path gain throw
+args = { ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M };
+[c0, d0] = quadriga_lib.get_channels_spherical( args{:}, 0 );
+[cn, dn] = quadriga_lib.get_channels_spherical( args{:}, NaN );
+assertElementsAlmostEqual( cn, c0, 'absolute', 1e-12 );
+assertElementsAlmostEqual( dn, d0, 'absolute', 1e-18 );
+assert_throws( @() quadriga_lib.get_channels_spherical( args{:}, -1 ), 'Input ''center_freq'' must be finite and >= 0, or NaN' );
+args{9} = [-1, 0.25];
+assert_throws( @() quadriga_lib.get_channels_spherical( args{:}, 1e9 ), 'Input ''path_gain'' must be finite and >= 0.' );
+
 end
 
 % Assert that fn() raises an error whose message contains expected (substring).

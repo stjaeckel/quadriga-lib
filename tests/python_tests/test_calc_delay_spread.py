@@ -131,6 +131,15 @@ class TestCalcDelaySpread(unittest.TestCase):
         self.assertGreater(mean_delay[0], 0.0)
         self.assertGreater(ds[0], 0.0)
 
+    def test_threshold_nan_raises_inf_keeps_all(self):
+        """A NaN threshold raises; Inf keeps all paths"""
+        delays = [np.array([0.0, 1e-7])]
+        powers = [np.array([1.0, 1e-30])]
+        with self.assertRaisesRegex(ValueError, "Input 'threshold_dB' must be > 0."):
+            quadriga_lib.channel.calc_delay_spread(delays, powers, threshold_dB=np.nan)
+        ds, _ = quadriga_lib.channel.calc_delay_spread(delays, powers, threshold_dB=np.inf)
+        self.assertGreater(ds[0], 0.0)
+
 
 if __name__ == '__main__':
     unittest.main()
