@@ -498,9 +498,7 @@ static const unsigned char qd_conf_section_order[] = {0, 1, 2, 3, 8, 4, 5, 6, 9,
 static const unsigned char QD_CONF_SEC_CORR = 2, QD_CONF_SEC_PL = 7, QD_CONF_N_SEC = 10;
 
 // LSPs in the order of the cross-correlation matrix: key prefix, label, name of the random variable
-static const char *const qd_conf_lsp[8][3] = {{"DS", "DS", "Xds"}, {"KF", "KF", "Xkf"}, {"SF", "SF", "Xsf"},
-                                              {"AS_D", "ASD", "Xasd"}, {"AS_A", "ASA", "Xasa"}, {"ES_D", "ESD", "Xesd"},
-                                              {"ES_A", "ESA", "Xesa"}, {"XPR", "XPR", "Xxpr"}};
+static const char *const qd_conf_lsp[8][3] = {{"DS", "DS", "Xds"}, {"KF", "KF", "Xkf"}, {"SF", "SF", "Xsf"}, {"AS_D", "ASD", "Xasd"}, {"AS_A", "ASA", "Xasa"}, {"ES_D", "ESD", "Xesd"}, {"ES_A", "ESA", "Xesa"}, {"XPR", "XPR", "Xxpr"}};
 
 // Comments of the path-loss keys; the first row whose name matches and whose model is empty or equal to 'PL_model' wins
 static const char *const qd_conf_pl_comments[][3] = {
@@ -799,7 +797,8 @@ std::unordered_map<std::string, double> quadriga_lib::conf_file_read(const std::
     qd_check_alias_outputs(pl_order, "pl_order", ignored_keys, "ignored_keys");
     qd_check_alias_outputs(short_names, "short_names", ignored_keys, "ignored_keys");
 
-    const std::string path = qd_conf_file_path(fn, [] { return qd_conf_shipped_dir(); });
+    const std::string path = qd_conf_file_path(fn, []
+                                               { return qd_conf_shipped_dir(); });
     const std::vector<std::string> lines = qd_conf_read_lines(path);
 
     // Parse into local variables
@@ -1455,7 +1454,8 @@ void quadriga_lib::conf_file_write(const std::string &fn,
                     }
                     body += std::string(lsp[2]) + " * ( " +
                             term(get(p + "_sigma"), get(p + "_delta"), get(p + "_omega"), get(p + "_kappa"),
-                                 get(p + "_tau"), get(p + "_beta")) + " )\n";
+                                 get(p + "_tau"), get(p + "_beta")) +
+                            " )\n";
                 }
 
             if (sec == QD_CONF_SEC_CORR) // Correlation matrix with 2 significant digits in columns of 7 characters

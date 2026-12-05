@@ -287,7 +287,6 @@ struct qd_scenarios
     }
 };
 
-
 // The base seed of the streams of a site: its seed, else the master seed
 static arma::sword qd_site_base(const quadriga_lib::layout_nodes &tx, arma::uword i_node, arma::sword master)
 {
@@ -404,23 +403,23 @@ static void qd_check_method(const std::string &method)
 
 namespace
 {
-// Number as short text for messages
-std::string qd_num(double x)
-{
-    char buf[32];
-    std::snprintf(buf, sizeof(buf), "%g", x);
-    return buf;
-}
+    // Number as short text for messages
+    std::string qd_num(double x)
+    {
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "%g", x);
+        return buf;
+    }
 
-// Weights of the building models of a family, with the share of the low-loss model if given (families with "low"
-// and "high"; the others have one building model)
-arma::vec qd_o2i_weights(const qd_family &f, const arma::vec &o2i_low)
-{
-    arma::vec w(f.o2i_weights);
-    if (!o2i_low.is_empty() && f.o2i_models.size() == 2 && f.o2i_models[0] == "low" && f.o2i_models[1] == "high")
-        w = {o2i_low[0], 1.0 - o2i_low[0]};
-    return w;
-}
+    // Weights of the building models of a family, with the share of the low-loss model if given (families with "low"
+    // and "high"; the others have one building model)
+    arma::vec qd_o2i_weights(const qd_family &f, const arma::vec &o2i_low)
+    {
+        arma::vec w(f.o2i_weights);
+        if (!o2i_low.is_empty() && f.o2i_models.size() == 2 && f.o2i_models[0] == "low" && f.o2i_models[1] == "high")
+            w = {o2i_low[0], 1.0 - o2i_low[0]};
+        return w;
+    }
 } // namespace
 
 // Stage 1 into 'K' without changing the layout; get_channels_layout draws local links with it
@@ -564,7 +563,8 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
         const std::string &dir = file_dirs[j];
         conf_files[c] = dir.empty() ? file_names[j] : (dir.back() == '/' || dir.back() == '\\' ? dir : dir + "/") + file_names[j];
     }
-    auto conf_index = [&](const std::string &c) { return (arma::uword)(std::find(conf_names.begin(), conf_names.end(), c) - conf_names.begin()); };
+    auto conf_index = [&](const std::string &c)
+    { return (arma::uword)(std::find(conf_names.begin(), conf_names.end(), c) - conf_names.begin()); };
 
     // O2I state per terminal, from the fields of its O2I family at its first position. The O2I inputs, the model and the
     // floor are stored for every terminal of a family with O2I, whatever its state, so that an edited state finds them
@@ -603,7 +603,7 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
             const size_t t = T[k];
             const arma::uword i = S.term_nodes[t][0];
             const int drawn_cls = u_class.is_empty() ? 1 : (u_class[k] < f.p_residential ? 3 : 1); // Building class of a drawn state
-            double d_fixed = arma::datum::nan; // A fixed d2d_in: one value for all segment starts of the terminal
+            double d_fixed = arma::datum::nan;                                                     // A fixed d2d_in: one value for all segment starts of the terminal
             int d_cls = -1;
             for (size_t m = 0; m < seg[t].size(); ++m)
             {
@@ -840,684 +840,684 @@ void quadriga_lib::init_link_states(layout &layout, const std::string &method, c
 
 namespace
 {
-using qd_spmap = std::unordered_map<std::string, double>;
+    using qd_spmap = std::unordered_map<std::string, double>;
+    using qd_plmap = std::unordered_map<std::string, std::vector<double>>;
 
-using qd_plmap = std::unordered_map<std::string, std::vector<double>>;
+    // Runs f and puts 'who' in front of the message of an error, keeping std::invalid_argument
+    template <class F>
+    void qd_named(const std::string &who, F &&f)
+    {
+        try
+        {
+            f();
+        }
+        catch (const std::invalid_argument &e)
+        {
+            throw std::invalid_argument(who + e.what());
+        }
+        catch (const std::exception &e)
+        {
+            throw std::runtime_error(who + e.what());
+        }
+    }
 
-// Runs f and puts 'who' in front of the message of an error, keeping std::invalid_argument
-template <class F>
-void qd_named(const std::string &who, F &&f)
-{
-    try
+    // Cheap checks of the sizes of all members of one side that the pipeline indexes, O(n_node + number of members)
+    bool qd_sizes_ok(const quadriga_lib::layout_nodes &N)
     {
-        f();
-    }
-    catch (const std::invalid_argument &e)
-    {
-        throw std::invalid_argument(who + e.what());
-    }
-    catch (const std::exception &e)
-    {
-        throw std::runtime_error(who + e.what());
-    }
-}
-
-// Cheap checks of the sizes of all members of one side that the pipeline indexes, O(n_node + number of members)
-bool qd_sizes_ok(const quadriga_lib::layout_nodes &N)
-{
-    const arma::uword nn = (arma::uword)N.name.size(), nr = N.pos.n_cols;
-    const bool none = nn == 0 && N.pos.is_empty() && N.orientation.is_empty(); // a side without nodes, e.g. default-constructed
-    if (N.sector.n_elem != nn || N.i_antenna.n_elem != nn || N.offset.n_elem != nn ||
-        (!none && (N.pos.n_rows != 3 || N.orientation.n_rows != 3 || N.orientation.n_cols != nr || nn == 0)))
-        return false;
-    for (arma::uword i = 0; i < nn; ++i)
-        if ((i == 0 && N.offset[0] != 0) || (i > 0 && N.offset[i] <= N.offset[i - 1]) || N.offset[i] >= nr)
+        const arma::uword nn = (arma::uword)N.name.size(), nr = N.pos.n_cols;
+        const bool none = nn == 0 && N.pos.is_empty() && N.orientation.is_empty(); // a side without nodes, e.g. default-constructed
+        if (N.sector.n_elem != nn || N.i_antenna.n_elem != nn || N.offset.n_elem != nn ||
+            (!none && (N.pos.n_rows != 3 || N.orientation.n_rows != 3 || N.orientation.n_cols != nr || nn == 0)))
             return false;
-    auto per_row = [nr](arma::uword n) { return n == 0 || n == nr; };
-    auto per_node = [nn](arma::uword n) { return n == 0 || n == nn; };
-    if (!per_row(N.speed.n_elem) || !per_row(N.time.n_elem) || !per_row(N.indoor.n_elem) || !per_row(N.floor.n_elem) ||
-        !per_row(N.d2d_in.n_elem) || !per_row((arma::uword)N.scenario.size()) || !per_node(N.seed.n_elem) || !per_node(N.relative.n_elem))
-        return false;
-    if ((!N.direction.is_empty() && (N.direction.n_rows != 2 || N.direction.n_cols != nr)) ||
-        (!N.clutter.is_empty() && (N.clutter.n_rows != 3 || N.clutter.n_cols != nn)))
-        return false;
-    for (const auto &kv : N.scenpar_override)
-        if (kv.second.n_elem != nn)
+        for (arma::uword i = 0; i < nn; ++i)
+            if ((i == 0 && N.offset[0] != 0) || (i > 0 && N.offset[i] <= N.offset[i - 1]) || N.offset[i] >= nr)
+                return false;
+        auto per_row = [nr](arma::uword n)
+        { return n == 0 || n == nr; };
+        auto per_node = [nn](arma::uword n)
+        { return n == 0 || n == nn; };
+        if (!per_row(N.speed.n_elem) || !per_row(N.time.n_elem) || !per_row(N.indoor.n_elem) || !per_row(N.floor.n_elem) ||
+            !per_row(N.d2d_in.n_elem) || !per_row((arma::uword)N.scenario.size()) || !per_node(N.seed.n_elem) || !per_node(N.relative.n_elem))
             return false;
-    return true;
-}
-
-// Stages 2 and 3 do not repeat layout.is_valid (about 0.4 us per row, too much for calls on a few links of a large layout);
-// the hash covers the validated members that determine the links, and these checks the sizes of the members that the
-// pipeline indexes, including the antennas. A failed check reports the message of is_valid
-void qd_check_sizes(const quadriga_lib::layout &L)
-{
-    const arma::uword n_ant = L.n_antenna(), n_freq = L.center_freq.n_elem;
-    bool ok = qd_sizes_ok(L.tx) && qd_sizes_ok(L.rx) && (L.antenna.empty() || L.antenna.size() == n_ant);
-    for (const quadriga_lib::layout_nodes *N : {&L.tx, &L.rx})
-        ok = ok && (N->i_antenna.is_empty() || N->i_antenna.max() <= n_ant);
-    for (const auto &v : L.antenna)
-        ok = ok && (v.empty() || v.size() == 1 || v.size() == n_freq);
-    for (const auto &v : L.antenna_args)
-        ok = ok && (v.empty() || v.size() == 1 || v.size() == n_freq);
-    if (!ok)
-    {
-        const std::string msg = L.is_valid();
-        throw std::invalid_argument("Input 'layout' is not valid: " + (msg.empty() ? std::string("the sizes of its members do not match.") : msg));
+        if ((!N.direction.is_empty() && (N.direction.n_rows != 2 || N.direction.n_cols != nr)) ||
+            (!N.clutter.is_empty() && (N.clutter.n_rows != 3 || N.clutter.n_cols != nn)))
+            return false;
+        for (const auto &kv : N.scenpar_override)
+            if (kv.second.n_elem != nn)
+                return false;
+        return true;
     }
-}
 
-// Checks of the arguments shared by the channel functions
-void qd_check_channel_args(const std::string &output, const std::string &mobility, double overlap)
-{
-    if (output != "taps" && output != "rays")
-        throw std::invalid_argument("Input 'output' must be 'taps' or 'rays'.");
-    if (mobility != "phase" && mobility != "drift" && mobility != "auto")
-        throw std::invalid_argument("Input 'mobility' must be 'phase', 'drift' or 'auto'.");
-    if (!(overlap >= 0.0 && overlap <= 1.0))
-        throw std::invalid_argument("Input 'overlap' must be in [0, 1].");
-}
-
-
-// One conf file as read
-struct qd_conf
-{
-    qd_spmap sp;
-    std::string pl;
-    qd_plmap pp;
-};
-
-// The array of node i of a side at frequency k (defined below)
-const quadriga_lib::arrayant<double> *qd_array(const quadriga_lib::layout &L, const quadriga_lib::layout_nodes &N, const char *side, arma::uword i,
-                                               arma::uword k, const std::vector<quadriga_lib::arrayant<double>> &xpol);
-
-// The stages 2 and 3 of one layout with its links: derived confs, seeds and O2I geometry, groups of links with one site,
-// image, conf and seed, cached SOS phases of the "lsf" sets
-class qd_pipe
-{
-  public:
-    const quadriga_lib::layout &L;
-    const quadriga_lib::layout_links &K;
-    qd_sides S;
-    arma::mat img; // Per link: offset of the wrap image, [2, n_link]
-    bool qd, mf, lb; // lb: an _LB method, NumSubPaths from TR 38.901 eq. (7.6-8)
-    arma::uword n_freq;
-    std::vector<qd_scen> scen;                    // Per link
-    std::vector<const qd_family *> term_fam;      // Per terminal
-    std::vector<std::vector<arma::uword>> seg;    // Per terminal: the Rx rows at which its segments start
-    std::vector<arma::uword> conf, group, row;    // Per link: derived conf index, group, Rx row at the segment start
-    std::vector<arma::sword> seed;                // Per link
-    arma::u32_vec floor_id;                       // Per link, from the (edited) indoor state
-    arma::vec d2d_in;                             // Per link, from the (edited) indoor state
-    std::vector<char> dual;                       // Per site
-    std::vector<qd_conf> confs;                   // Per conf name
-    std::vector<char> loaded;                     // Conf files read
-    struct grp
+    // Stages 2 and 3 do not repeat layout.is_valid (about 0.4 us per row, too much for calls on a few links of a large layout);
+    // the hash covers the validated members that determine the links, and these checks the sizes of the members that the
+    // pipeline indexes, including the antennas. A failed check reports the message of is_valid
+    void qd_check_sizes(const quadriga_lib::layout &L)
     {
-        arma::uword site, image, conf;
-        arma::sword seed;
-        std::vector<arma::uword> links;
-        qd_spmap sp;    // Conf with the overrides of the site
-        arma::cube lsf;     // SOS phases of the "lsf" set; empty until needed
-        arma::mat lsf_rot; // Rotation of the frequency set of the "lsf" set
-        arma::mat tx;   // Virtual position of the site at the start of the segments of the group, [3, 1]
+        const arma::uword n_ant = L.n_antenna(), n_freq = L.center_freq.n_elem;
+        bool ok = qd_sizes_ok(L.tx) && qd_sizes_ok(L.rx) && (L.antenna.empty() || L.antenna.size() == n_ant);
+        for (const quadriga_lib::layout_nodes *N : {&L.tx, &L.rx})
+            ok = ok && (N->i_antenna.is_empty() || N->i_antenna.max() <= n_ant);
+        for (const auto &v : L.antenna)
+            ok = ok && (v.empty() || v.size() == 1 || v.size() == n_freq);
+        for (const auto &v : L.antenna_args)
+            ok = ok && (v.empty() || v.size() == 1 || v.size() == n_freq);
+        if (!ok)
+        {
+            const std::string msg = L.is_valid();
+            throw std::invalid_argument("Input 'layout' is not valid: " + (msg.empty() ? std::string("the sizes of its members do not match.") : msg));
+        }
+    }
+
+    // Checks of the arguments shared by the channel functions
+    void qd_check_channel_args(const std::string &output, const std::string &mobility, double overlap)
+    {
+        if (output != "taps" && output != "rays")
+            throw std::invalid_argument("Input 'output' must be 'taps' or 'rays'.");
+        if (mobility != "phase" && mobility != "drift" && mobility != "auto")
+            throw std::invalid_argument("Input 'mobility' must be 'phase', 'drift' or 'auto'.");
+        if (!(overlap >= 0.0 && overlap <= 1.0))
+            throw std::invalid_argument("Input 'overlap' must be in [0, 1].");
+    }
+
+    // One conf file as read
+    struct qd_conf
+    {
+        qd_spmap sp;
+        std::string pl;
+        qd_plmap pp;
     };
-    std::vector<grp> groups;
 
-    static constexpr size_t qd_par_rays = 4; // Size limit of the parallel ray generation (groups), see qd_par_channels
+    // The array of node i of a side at frequency k (defined below)
+    const quadriga_lib::arrayant<double> *qd_array(const quadriga_lib::layout &L, const quadriga_lib::layout_nodes &N, const char *side, arma::uword i,
+                                                   arma::uword k, const std::vector<quadriga_lib::arrayant<double>> &xpol);
 
-    qd_pipe(const quadriga_lib::layout &layout, const quadriga_lib::layout_links &links, bool check_hash, bool check_pairing = true) : L(layout), K(links)
+    // The stages 2 and 3 of one layout with its links: derived confs, seeds and O2I geometry, groups of links with one site,
+    // image, conf and seed, cached SOS phases of the "lsf" sets
+    class qd_pipe
     {
-        if (K.method.empty())
-            throw std::invalid_argument("Call 'init_link_states' first.");
-        std::string msg = K.is_valid();
-        if (!msg.empty())
-            throw std::invalid_argument("Member 'links' of 'layout' is not valid: " + msg);
-        qd_check_sizes(L);
-        if (check_hash && qd_links_hash(L) != K.layout_hash)
-            throw std::invalid_argument("The layout has changed since 'init_link_states': call 'init_link_states' again.");
-        qd_check_method(K.method);
-        const qd_gbsm_method_t mt = qd_gbsm_method(K.method);
-        qd = mt.qd, mf = mt.mf;
-        lb = mt.lb;
-        n_freq = L.center_freq.n_elem;
-        S = qd_make_sides(L);
-        if (check_pairing && !L.pairing.is_empty() && (L.pairing.n_rows != 2 || L.pairing.row(0).max() >= S.n_site || L.pairing.row(1).max() >= S.n_term))
-            throw std::invalid_argument("Input 'layout' is not valid: member 'pairing' must have 2 rows with indices of sites and terminals.");
-        const arma::uword n_link = K.n_link();
-        if (K.o2i_rnd.n_rows != S.n_term || K.conf_files.size() != K.conf_names.size())
-            throw std::invalid_argument("Member 'links' of 'layout' does not match the layout: call 'init_link_states' again.");
-        seg.resize(S.n_term);
-        for (size_t t = 0; t < S.n_term; ++t)
-            seg[t] = qd_segment_starts(L, S, t);
-        img.set_size(2, n_link);
-        for (arma::uword l = 0; l < n_link; ++l)
+    public:
+        const quadriga_lib::layout &L;
+        const quadriga_lib::layout_links &K;
+        qd_sides S;
+        arma::mat img;   // Per link: offset of the wrap image, [2, n_link]
+        bool qd, mf, lb; // lb: an _LB method, NumSubPaths from TR 38.901 eq. (7.6-8)
+        arma::uword n_freq;
+        std::vector<qd_scen> scen;                 // Per link
+        std::vector<const qd_family *> term_fam;   // Per terminal
+        std::vector<std::vector<arma::uword>> seg; // Per terminal: the Rx rows at which its segments start
+        std::vector<arma::uword> conf, group, row; // Per link: derived conf index, group, Rx row at the segment start
+        std::vector<arma::sword> seed;             // Per link
+        arma::u32_vec floor_id;                    // Per link, from the (edited) indoor state
+        arma::vec d2d_in;                          // Per link, from the (edited) indoor state
+        std::vector<char> dual;                    // Per site
+        std::vector<qd_conf> confs;                // Per conf name
+        std::vector<char> loaded;                  // Conf files read
+        struct grp
         {
-            if (K.i_tx[l] >= S.n_site || K.i_rx[l] >= S.n_term || K.i_segment[l] >= seg[K.i_rx[l]].size())
-                throw std::invalid_argument("Member 'links' of 'layout' has a site, terminal or segment index outside the layout.");
-            const std::array<double, 2> o = qd_wrap_offset(L.wrap, K.image[l]);
-            img(0, l) = o[0], img(1, l) = o[1];
-        }
+            arma::uword site, image, conf;
+            arma::sword seed;
+            std::vector<arma::uword> links;
+            qd_spmap sp;       // Conf with the overrides of the site
+            arma::cube lsf;    // SOS phases of the "lsf" set; empty until needed
+            arma::mat lsf_rot; // Rotation of the frequency set of the "lsf" set
+            arma::mat tx;      // Virtual position of the site at the start of the segments of the group, [3, 1]
+        };
+        std::vector<grp> groups;
 
-        // Derived confs, seeds and O2I geometry
-        qd_scenarios SC;
-        scen.resize(n_link), conf.resize(n_link), seed.resize(n_link), row.resize(n_link);
-        for (arma::uword l = 0; l < n_link; ++l)
-        {
-            row[l] = seg[K.i_rx[l]][K.i_segment[l]];
-            scen[l] = SC.of(L, S, K.i_tx[l], row[l]);
-            const std::string c = qd_conf_of(scen[l], K.los[l], K.indoor[l]);
-            const auto jt = std::find(K.conf_names.begin(), K.conf_names.end(), c);
-            if (c.empty())
-                throw std::invalid_argument("Entry " + std::to_string(l) + ": the family '" + scen[l].fam->name + "' has no conf for the state of the link (NLOS).");
-            if (jt == K.conf_names.end())
-                throw std::invalid_argument("Entry " + std::to_string(l) + ": the conf '" + c + "' of the state of the link is not in 'links.conf_names'.");
-            conf[l] = (arma::uword)(jt - K.conf_names.begin());
-            const arma::uword i_node = S.site_nodes[K.i_tx[l]][0];
-            seed[l] = conf[l] == K.i_conf[l] ? (arma::sword)K.gbsm_seed[l]
-                                              : qd_layout_seed_hash(qd_site_base(L.tx, i_node, K.seed), "gbsm|" + L.tx.name[i_node] + "|" +
-                                                                                                            std::to_string(K.image[l]) + "|" + c);
-        }
-        term_fam = qd_term_families(scen, K.i_rx, S.n_term);
-        floor_id.set_size(n_link), d2d_in.set_size(n_link);
-        for (arma::uword l = 0; l < n_link; ++l)
-        {
-            const arma::uword t = K.i_rx[l];
-            qd_o2i_geometry(scen[l].has_o2i() ? term_fam[t] : nullptr, K.indoor[l], K.o2i_rnd(t, 1), K.o2i_rnd(t, 2), qd_floor(L.rx, row[l]),
-                            floor_id[l], d2d_in[l]);
-        }
-        dual.resize(S.n_site);
-        for (size_t s = 0; s < S.n_site; ++s)
-            dual[s] = qd_site_moves(L.tx, S.site_nodes[s][0]) ? 1 : 0;
+        static constexpr size_t qd_par_rays = 4; // Size limit of the parallel ray generation (groups), see qd_par_channels
 
-        // Groups; the site position paired with the first row of the segment (a moving site: at the same time)
-        std::map<std::tuple<arma::uword, arma::uword, arma::uword, arma::sword, double, double, double>, arma::uword> gi;
-        group.resize(n_link);
-        for (arma::uword l = 0; l < n_link; ++l)
+        qd_pipe(const quadriga_lib::layout &layout, const quadriga_lib::layout_links &links, bool check_hash, bool check_pairing = true) : L(layout), K(links)
         {
-            const arma::vec p = qd_tx_at(L, S.site_nodes[K.i_tx[l]][0], S.term_nodes[K.i_rx[l]][0], row[l]);
-            const auto key = std::make_tuple((arma::uword)K.i_tx[l], (arma::uword)K.image[l], conf[l], seed[l], p[0], p[1], p[2]);
-            auto it = gi.find(key);
-            if (it == gi.end())
+            if (K.method.empty())
+                throw std::invalid_argument("Call 'init_link_states' first.");
+            std::string msg = K.is_valid();
+            if (!msg.empty())
+                throw std::invalid_argument("Member 'links' of 'layout' is not valid: " + msg);
+            qd_check_sizes(L);
+            if (check_hash && qd_links_hash(L) != K.layout_hash)
+                throw std::invalid_argument("The layout has changed since 'init_link_states': call 'init_link_states' again.");
+            qd_check_method(K.method);
+            const qd_gbsm_method_t mt = qd_gbsm_method(K.method);
+            qd = mt.qd, mf = mt.mf;
+            lb = mt.lb;
+            n_freq = L.center_freq.n_elem;
+            S = qd_make_sides(L);
+            if (check_pairing && !L.pairing.is_empty() && (L.pairing.n_rows != 2 || L.pairing.row(0).max() >= S.n_site || L.pairing.row(1).max() >= S.n_term))
+                throw std::invalid_argument("Input 'layout' is not valid: member 'pairing' must have 2 rows with indices of sites and terminals.");
+            const arma::uword n_link = K.n_link();
+            if (K.o2i_rnd.n_rows != S.n_term || K.conf_files.size() != K.conf_names.size())
+                throw std::invalid_argument("Member 'links' of 'layout' does not match the layout: call 'init_link_states' again.");
+            seg.resize(S.n_term);
+            for (size_t t = 0; t < S.n_term; ++t)
+                seg[t] = qd_segment_starts(L, S, t);
+            img.set_size(2, n_link);
+            for (arma::uword l = 0; l < n_link; ++l)
             {
-                it = gi.emplace(key, (arma::uword)groups.size()).first;
-                grp g;
-                g.site = K.i_tx[l], g.image = K.image[l], g.conf = conf[l], g.seed = seed[l];
-                g.tx = arma::mat(p);
-                g.tx(0, 0) += img(0, l), g.tx(1, 0) += img(1, l);
-                groups.push_back(g);
+                if (K.i_tx[l] >= S.n_site || K.i_rx[l] >= S.n_term || K.i_segment[l] >= seg[K.i_rx[l]].size())
+                    throw std::invalid_argument("Member 'links' of 'layout' has a site, terminal or segment index outside the layout.");
+                const std::array<double, 2> o = qd_wrap_offset(L.wrap, K.image[l]);
+                img(0, l) = o[0], img(1, l) = o[1];
             }
-            group[l] = it->second;
-            groups[it->second].links.push_back(l);
-        }
-        confs.resize(K.conf_names.size());
-        loaded.assign(K.conf_names.size(), 0);
-    }
 
-    // Position of the terminal of a link at the start of its segment, [3, 1]
-    arma::mat rx0(arma::uword l) const { return L.rx.pos.col(row[l]); }
-
-    bool building(arma::uword l) const { return K.indoor[l] == 1 || K.indoor[l] == 3; }
-
-    // Reads the confs and prepares scenpar and the "lsf" phases of the groups of 'links' (serial: file access)
-    void prepare(const std::vector<arma::uword> &links)
-    {
-        std::vector<char> need(groups.size(), 0);
-        for (arma::uword l : links)
-            need[group[l]] = 1;
-        for (size_t g = 0; g < groups.size(); ++g)
-            if (need[g] && groups[g].sp.empty())
+            // Derived confs, seeds and O2I geometry
+            qd_scenarios SC;
+            scen.resize(n_link), conf.resize(n_link), seed.resize(n_link), row.resize(n_link);
+            for (arma::uword l = 0; l < n_link; ++l)
             {
-                grp &G = groups[g];
-                if (!loaded[G.conf])
+                row[l] = seg[K.i_rx[l]][K.i_segment[l]];
+                scen[l] = SC.of(L, S, K.i_tx[l], row[l]);
+                const std::string c = qd_conf_of(scen[l], K.los[l], K.indoor[l]);
+                const auto jt = std::find(K.conf_names.begin(), K.conf_names.end(), c);
+                if (c.empty())
+                    throw std::invalid_argument("Entry " + std::to_string(l) + ": the family '" + scen[l].fam->name + "' has no conf for the state of the link (NLOS).");
+                if (jt == K.conf_names.end())
+                    throw std::invalid_argument("Entry " + std::to_string(l) + ": the conf '" + c + "' of the state of the link is not in 'links.conf_names'.");
+                conf[l] = (arma::uword)(jt - K.conf_names.begin());
+                const arma::uword i_node = S.site_nodes[K.i_tx[l]][0];
+                seed[l] = conf[l] == K.i_conf[l] ? (arma::sword)K.gbsm_seed[l]
+                                                 : qd_layout_seed_hash(qd_site_base(L.tx, i_node, K.seed), "gbsm|" + L.tx.name[i_node] + "|" +
+                                                                                                               std::to_string(K.image[l]) + "|" + c);
+            }
+            term_fam = qd_term_families(scen, K.i_rx, S.n_term);
+            floor_id.set_size(n_link), d2d_in.set_size(n_link);
+            for (arma::uword l = 0; l < n_link; ++l)
+            {
+                const arma::uword t = K.i_rx[l];
+                qd_o2i_geometry(scen[l].has_o2i() ? term_fam[t] : nullptr, K.indoor[l], K.o2i_rnd(t, 1), K.o2i_rnd(t, 2), qd_floor(L.rx, row[l]),
+                                floor_id[l], d2d_in[l]);
+            }
+            dual.resize(S.n_site);
+            for (size_t s = 0; s < S.n_site; ++s)
+                dual[s] = qd_site_moves(L.tx, S.site_nodes[s][0]) ? 1 : 0;
+
+            // Groups; the site position paired with the first row of the segment (a moving site: at the same time)
+            std::map<std::tuple<arma::uword, arma::uword, arma::uword, arma::sword, double, double, double>, arma::uword> gi;
+            group.resize(n_link);
+            for (arma::uword l = 0; l < n_link; ++l)
+            {
+                const arma::vec p = qd_tx_at(L, S.site_nodes[K.i_tx[l]][0], S.term_nodes[K.i_rx[l]][0], row[l]);
+                const auto key = std::make_tuple((arma::uword)K.i_tx[l], (arma::uword)K.image[l], conf[l], seed[l], p[0], p[1], p[2]);
+                auto it = gi.find(key);
+                if (it == gi.end())
                 {
-                    qd_conf &c = confs[G.conf];
-                    c.sp = quadriga_lib::conf_file_read(K.conf_files[G.conf], &c.pl, &c.pp);
-                    loaded[G.conf] = 1;
+                    it = gi.emplace(key, (arma::uword)groups.size()).first;
+                    grp g;
+                    g.site = K.i_tx[l], g.image = K.image[l], g.conf = conf[l], g.seed = seed[l];
+                    g.tx = arma::mat(p);
+                    g.tx(0, 0) += img(0, l), g.tx(1, 0) += img(1, l);
+                    groups.push_back(g);
                 }
-                G.sp = confs[G.conf].sp;
-                const arma::uword i_node = S.site_nodes[G.site][0];
-                for (const auto &kv : L.tx.scenpar_override)
-                    if (!std::isnan(kv.second[i_node]))
-                        G.sp[kv.first] = kv.second[i_node];
-                if (!L.tx.scenpar_override.empty())
-                    qd_named("Site '" + L.tx.name[i_node] + "': ", [&]
-                             { quadriga_lib::scenpar_validate(G.sp); });
+                group[l] = it->second;
+                groups[it->second].links.push_back(l);
             }
-    }
+            confs.resize(K.conf_names.size());
+            loaded.assign(K.conf_names.size(), 0);
+        }
 
-    // The "lsf" phases of a group; bias removal over the first positions of all its links for quadriga
-    const arma::cube &lsf(arma::uword g)
-    {
-        grp &G = groups[g];
-        if (G.lsf.is_empty())
+        // Position of the terminal of a link at the start of its segment, [3, 1]
+        arma::mat rx0(arma::uword l) const { return L.rx.pos.col(row[l]); }
+
+        bool building(arma::uword l) const { return K.indoor[l] == 1 || K.indoor[l] == 3; }
+
+        // Reads the confs and prepares scenpar and the "lsf" phases of the groups of 'links' (serial: file access)
+        void prepare(const std::vector<arma::uword> &links)
         {
-            arma::mat rx;
+            std::vector<char> need(groups.size(), 0);
+            for (arma::uword l : links)
+                need[group[l]] = 1;
+            for (size_t g = 0; g < groups.size(); ++g)
+                if (need[g] && groups[g].sp.empty())
+                {
+                    grp &G = groups[g];
+                    if (!loaded[G.conf])
+                    {
+                        qd_conf &c = confs[G.conf];
+                        c.sp = quadriga_lib::conf_file_read(K.conf_files[G.conf], &c.pl, &c.pp);
+                        loaded[G.conf] = 1;
+                    }
+                    G.sp = confs[G.conf].sp;
+                    const arma::uword i_node = S.site_nodes[G.site][0];
+                    for (const auto &kv : L.tx.scenpar_override)
+                        if (!std::isnan(kv.second[i_node]))
+                            G.sp[kv.first] = kv.second[i_node];
+                    if (!L.tx.scenpar_override.empty())
+                        qd_named("Site '" + L.tx.name[i_node] + "': ", [&]
+                                 { quadriga_lib::scenpar_validate(G.sp); });
+                }
+        }
+
+        // The "lsf" phases of a group; bias removal over the first positions of all its links for quadriga
+        const arma::cube &lsf(arma::uword g)
+        {
+            grp &G = groups[g];
+            if (G.lsf.is_empty())
+            {
+                arma::mat rx;
+                if (qd)
+                {
+                    rx.set_size(3, G.links.size());
+                    for (size_t j = 0; j < G.links.size(); ++j)
+                        rx.col(j) = rx0(G.links[j]);
+                }
+                G.lsf = quadriga_lib::gbsm_init(G.sp, "lsf", G.seed, -1, K.sos_preset, qd ? G.tx : arma::mat(), rx, dual[G.site] != 0, qd, true, &G.lsf_rot);
+            }
+            return G.lsf;
+        }
+        // Rays per NLOS cluster of the _LB methods at frequency k, TR 38.901 eq. (7.6-8) with M_ZOD = 1:
+        // min(max(M_t·M_AOD, NumSubPaths), n_ray_max), M_t = ceil(4·k_s·c_DS·B), M_AOD = ceil(4·k_s·c_ASD·D_h/lambda) (c_ASD
+        // in rad), each at least 1, k_s = 0.5; D_h the largest horizontal size of the arrays of the nodes of the site
+        // (calc_aperture), so the count depends on the site, the scenario and the frequency, not on the other links
+        arma::uword n_ray(const grp &G, arma::uword k) const
+        {
+            const qd_spmap &sp = G.sp;
+            const double f = L.center_freq[k], lambda = qd_speed_of_light / f, ks = 0.5;
+            double d_h = 0.0;
+            const std::vector<quadriga_lib::arrayant<double>> xpol(n_freq); // nodes without an array: size 0
+            for (arma::uword i : S.site_nodes[G.site])
+            {
+                const quadriga_lib::arrayant<double> *A = qd_array(L, L.tx, "Tx", i, k, xpol);
+                if (A->n_elements() > 0)
+                    d_h = std::max(d_h, quadriga_lib::calc_aperture(*A)[0]);
+            }
+            auto up = [](double x)
+            { return std::max(1.0, std::ceil(x * (1.0 - 1e-12))); }; // ceil, robust to rounding at integers
+            const double m_t = up(4.0 * ks * qd_gbsm_cds(sp, f) * K.bandwidth);
+            const double m_aod = up(4.0 * ks * sp.at("PerClusterAS_D") * arma::datum::pi / 180.0 * d_h / lambda);
+            const double m = std::max(m_t * m_aod, sp.at("NumSubPaths"));
+            return (arma::uword)std::min(m, (double)K.n_ray_max);
+        }
+
+        // Large-scale parameters of the links 'ls' of group g at the start of their segments, [n, n_freq, 8], and their
+        // positions rx [3, n], floors fl [n] and the "lsf" set rnd; the optional outputs of lsp_generate on request. The draw
+        // of group_rays and get_link_lsp, so that the returned values are those the rays are drawn from
+        void group_lsp(arma::uword g, const std::vector<arma::uword> &ls, arma::mat &rx, arma::u32_vec &fl, arma::mat &rnd, arma::cube &lsp,
+                       arma::vec *toa = nullptr, arma::cx_mat *gre = nullptr, arma::mat *eod = nullptr, arma::cube *mu = nullptr, arma::cube *sg = nullptr)
+        {
+            const grp &G = groups[g];
+            const qd_conf &c = confs[G.conf];
+            const arma::uword n = (arma::uword)ls.size();
+            rx.set_size(3, n), fl.set_size(n);
+            arma::vec d2d(n);
+            for (arma::uword j = 0; j < n; ++j)
+                rx.col(j) = rx0(ls[j]), fl[j] = floor_id[ls[j]], d2d[j] = d2d_in[ls[j]];
+            const arma::cube &ph_lsf = lsf(g); // Initializes the phases and the rotation of the group on first use
+            rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", G.tx, rx, ph_lsf, G.lsf_rot, -1, K.sos_preset, fl, {}, dual[G.site] != 0, true);
+            arma::mat sf;
+            quadriga_lib::path_loss(c.pl, c.pp, G.sp, L.center_freq, G.tx, rx, &sf, qd ? d2d : arma::vec(), arma::vec(rnd.col(10)));
+            lsp = quadriga_lib::lsp_generate(G.sp, L.center_freq, G.tx, rx, rnd, sf, toa, gre, eod, mu, sg);
+        }
+
+        // Rays of the links 'ls' of group g into out[pos[j]]
+        void group_rays(arma::uword g, const std::vector<arma::uword> &ls, const std::vector<arma::uword> &pos, bool scatterers,
+                        std::vector<std::vector<quadriga_lib::gbsm_rays>> &out)
+        {
+            const grp &G = groups[g];
+            const qd_spmap &sp = G.sp;
+            const std::string &preset = K.sos_preset;
+            const bool dm = dual[G.site] != 0;
+            const arma::uword n = (arma::uword)ls.size();
+            const arma::vec &fc = L.center_freq;
+            std::vector<bool> o2i(n);
+            for (arma::uword j = 0; j < n; ++j)
+                o2i[j] = building(ls[j]);
+            const arma::mat &tx = G.tx;
+
+            arma::mat rx, rnd, eod, rc;
+            arma::u32_vec fl;
+            arma::cx_mat gre;
+            const bool gr = sp.at("GR_enabled") != 0.0;
+            arma::cube lsp, mu, sg;
+            arma::vec toa;
+            group_lsp(g, ls, rx, fl, rnd, lsp, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
+            arma::mat rot;
+            arma::cube ph = quadriga_lib::gbsm_init(sp, "cluster", G.seed, -1, preset, {}, {}, false, true, true, &rot);
+            rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, -1, preset, fl, {}, dm, true);
+            arma::cube D, P, AOD, EOD, AOA, EOA;
+            std::vector<quadriga_lib::gbsm_rays> rays;
             if (qd)
             {
-                rx.set_size(3, G.links.size());
-                for (size_t j = 0; j < G.links.size(); ++j)
-                    rx.col(j) = rx0(G.links[j]);
+                quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, "quadriga", {}, {}, eod, toa, gre, o2i);
+                arma::mat rr;
+                ph = quadriga_lib::gbsm_init(sp, "ray", G.seed, -1, preset, {}, {}, false, true, true, &rot);
+                rr = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, -1, preset, fl, fc, dm, true);
+                const arma::cube rnd_ray(rr.memptr(), rr.n_rows, rr.n_cols, 1, false, true);
+                quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, "quadriga", 0, gre);
+                for (arma::uword j = 0; j < n; ++j)
+                    out[pos[j]].assign(1, std::move(rays[j]));
             }
-            G.lsf = quadriga_lib::gbsm_init(G.sp, "lsf", G.seed, -1, K.sos_preset, qd ? G.tx : arma::mat(), rx, dual[G.site] != 0, qd, true, &G.lsf_rot);
-        }
-        return G.lsf;
-    }
-    // Rays per NLOS cluster of the _LB methods at frequency k, TR 38.901 eq. (7.6-8) with M_ZOD = 1:
-    // min(max(M_t·M_AOD, NumSubPaths), n_ray_max), M_t = ceil(4·k_s·c_DS·B), M_AOD = ceil(4·k_s·c_ASD·D_h/lambda) (c_ASD
-    // in rad), each at least 1, k_s = 0.5; D_h the largest horizontal size of the arrays of the nodes of the site
-    // (calc_aperture), so the count depends on the site, the scenario and the frequency, not on the other links
-    arma::uword n_ray(const grp &G, arma::uword k) const
-    {
-        const qd_spmap &sp = G.sp;
-        const double f = L.center_freq[k], lambda = qd_speed_of_light / f, ks = 0.5;
-        double d_h = 0.0;
-        const std::vector<quadriga_lib::arrayant<double>> xpol(n_freq); // nodes without an array: size 0
-        for (arma::uword i : S.site_nodes[G.site])
-        {
-            const quadriga_lib::arrayant<double> *A = qd_array(L, L.tx, "Tx", i, k, xpol);
-            if (A->n_elements() > 0)
-                d_h = std::max(d_h, quadriga_lib::calc_aperture(*A)[0]);
-        }
-        auto up = [](double x) { return std::max(1.0, std::ceil(x * (1.0 - 1e-12))); }; // ceil, robust to rounding at integers
-        const double m_t = up(4.0 * ks * qd_gbsm_cds(sp, f) * K.bandwidth);
-        const double m_aod = up(4.0 * ks * sp.at("PerClusterAS_D") * arma::datum::pi / 180.0 * d_h / lambda);
-        const double m = std::max(m_t * m_aod, sp.at("NumSubPaths"));
-        return (arma::uword)std::min(m, (double)K.n_ray_max);
-    }
-
-    // Large-scale parameters of the links 'ls' of group g at the start of their segments, [n, n_freq, 8], and their
-    // positions rx [3, n], floors fl [n] and the "lsf" set rnd; the optional outputs of lsp_generate on request. The draw
-    // of group_rays and get_link_lsp, so that the returned values are those the rays are drawn from
-    void group_lsp(arma::uword g, const std::vector<arma::uword> &ls, arma::mat &rx, arma::u32_vec &fl, arma::mat &rnd, arma::cube &lsp,
-                   arma::vec *toa = nullptr, arma::cx_mat *gre = nullptr, arma::mat *eod = nullptr, arma::cube *mu = nullptr, arma::cube *sg = nullptr)
-    {
-        const grp &G = groups[g];
-        const qd_conf &c = confs[G.conf];
-        const arma::uword n = (arma::uword)ls.size();
-        rx.set_size(3, n), fl.set_size(n);
-        arma::vec d2d(n);
-        for (arma::uword j = 0; j < n; ++j)
-            rx.col(j) = rx0(ls[j]), fl[j] = floor_id[ls[j]], d2d[j] = d2d_in[ls[j]];
-        const arma::cube &ph_lsf = lsf(g); // Initializes the phases and the rotation of the group on first use
-        rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", G.tx, rx, ph_lsf, G.lsf_rot, -1, K.sos_preset, fl, {}, dual[G.site] != 0, true);
-        arma::mat sf;
-        quadriga_lib::path_loss(c.pl, c.pp, G.sp, L.center_freq, G.tx, rx, &sf, qd ? d2d : arma::vec(), arma::vec(rnd.col(10)));
-        lsp = quadriga_lib::lsp_generate(G.sp, L.center_freq, G.tx, rx, rnd, sf, toa, gre, eod, mu, sg);
-    }
-
-    // Rays of the links 'ls' of group g into out[pos[j]]
-    void group_rays(arma::uword g, const std::vector<arma::uword> &ls, const std::vector<arma::uword> &pos, bool scatterers,
-                    std::vector<std::vector<quadriga_lib::gbsm_rays>> &out)
-    {
-        const grp &G = groups[g];
-        const qd_spmap &sp = G.sp;
-        const std::string &preset = K.sos_preset;
-        const bool dm = dual[G.site] != 0;
-        const arma::uword n = (arma::uword)ls.size();
-        const arma::vec &fc = L.center_freq;
-        std::vector<bool> o2i(n);
-        for (arma::uword j = 0; j < n; ++j)
-            o2i[j] = building(ls[j]);
-        const arma::mat &tx = G.tx;
-
-        arma::mat rx, rnd, eod, rc;
-        arma::u32_vec fl;
-        arma::cx_mat gre;
-        const bool gr = sp.at("GR_enabled") != 0.0;
-        arma::cube lsp, mu, sg;
-        arma::vec toa;
-        group_lsp(g, ls, rx, fl, rnd, lsp, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
-        arma::mat rot;
-        arma::cube ph = quadriga_lib::gbsm_init(sp, "cluster", G.seed, -1, preset, {}, {}, false, true, true, &rot);
-        rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, -1, preset, fl, {}, dm, true);
-        arma::cube D, P, AOD, EOD, AOA, EOA;
-        std::vector<quadriga_lib::gbsm_rays> rays;
-        if (qd)
-        {
-            quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, "quadriga", {}, {}, eod, toa, gre, o2i);
-            arma::mat rr;
-            ph = quadriga_lib::gbsm_init(sp, "ray", G.seed, -1, preset, {}, {}, false, true, true, &rot);
-            rr = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, -1, preset, fl, fc, dm, true);
-            const arma::cube rnd_ray(rr.memptr(), rr.n_rows, rr.n_cols, 1, false, true);
-            quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, "quadriga", 0, gre);
-            for (arma::uword j = 0; j < n; ++j)
-                out[pos[j]].assign(1, std::move(rays[j]));
-        }
-        else
-        {
-            // Per-frequency sets: the cluster sets of all frequencies first (the multi-frequency methods draw the clusters
-            // once), then per frequency the "ray" set, used and released; the _LB methods draw it with their own NumSubPaths
-            const arma::uword N = (arma::uword)sp.at("NumClusters") - 1;
-            arma::cube rf(n, N, n_freq);
-            for (arma::uword k = 0; k < n_freq; ++k)
+            else
             {
-                arma::mat x;
-                ph = quadriga_lib::gbsm_init(sp, "cluster", G.seed, (arma::sword)k, preset, {}, {}, false, true, true, &rot);
-                x = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, (arma::sword)k, preset, fl, {}, dm, true);
-                if (N > 0)
-                    rf.slice(k) = x;
-            }
-            if (mf)
-            {
-                arma::cube la;
-                la = quadriga_lib::lsp_generate(sp, arma::vec{K.anchor_freq}, tx, rx, rnd);
-                quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, K.method, rf, la, eod, toa, gre, o2i);
-            }
-            for (arma::uword j = 0; j < n; ++j)
-                out[pos[j]].resize(n_freq);
-            for (arma::uword k = 0; k < n_freq; ++k)
-            {
-                qd_spmap spk = sp;
-                if (lb)
-                    spk["NumSubPaths"] = (double)n_ray(G, k);
-                arma::mat x;
-                ph = quadriga_lib::gbsm_init(spk, "ray", G.seed, (arma::sword)k, preset, {}, {}, false, true, true, &rot);
-                x = quadriga_lib::gbsm_draw(spk, "ray", tx, rx, ph, rot, (arma::sword)k, preset, fl, fc, dm, true);
-                const arma::cube rr(x.memptr(), x.n_rows, x.n_cols, 1, false, true); // the set of frequency k
-                if (mf)
-                    quadriga_lib::ssf_rays(spk, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, K.method, k, gre, K.pol_variability);
-                else
+                // Per-frequency sets: the cluster sets of all frequencies first (the multi-frequency methods draw the clusters
+                // once), then per frequency the "ray" set, used and released; the _LB methods draw it with their own NumSubPaths
+                const arma::uword N = (arma::uword)sp.at("NumClusters") - 1;
+                arma::cube rf(n, N, n_freq);
+                for (arma::uword k = 0; k < n_freq; ++k)
                 {
-                    const arma::cube lk = lsp.cols(k, k), mk = mu.cols(k, k), sk = sg.cols(k, k), rfk = rf.slices(k, k);
-                    const arma::mat ek = eod.col(k);
-                    const arma::cx_mat grk = gr ? arma::cx_mat(gre.col(k)) : arma::cx_mat();
-                    quadriga_lib::ssf_clusters(sp, tx, rx, lk, rc, D, P, AOD, EOD, AOA, EOA, K.method, rfk, {}, ek, toa, grk, o2i);
-                    quadriga_lib::ssf_rays(spk, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA, EOA, rr, rays, K.method, 0, grk,
-                                           K.pol_variability);
+                    arma::mat x;
+                    ph = quadriga_lib::gbsm_init(sp, "cluster", G.seed, (arma::sword)k, preset, {}, {}, false, true, true, &rot);
+                    x = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, (arma::sword)k, preset, fl, {}, dm, true);
+                    if (N > 0)
+                        rf.slice(k) = x;
+                }
+                if (mf)
+                {
+                    arma::cube la;
+                    la = quadriga_lib::lsp_generate(sp, arma::vec{K.anchor_freq}, tx, rx, rnd);
+                    quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, K.method, rf, la, eod, toa, gre, o2i);
                 }
                 for (arma::uword j = 0; j < n; ++j)
-                    out[pos[j]][k] = std::move(rays[j]);
+                    out[pos[j]].resize(n_freq);
+                for (arma::uword k = 0; k < n_freq; ++k)
+                {
+                    qd_spmap spk = sp;
+                    if (lb)
+                        spk["NumSubPaths"] = (double)n_ray(G, k);
+                    arma::mat x;
+                    ph = quadriga_lib::gbsm_init(spk, "ray", G.seed, (arma::sword)k, preset, {}, {}, false, true, true, &rot);
+                    x = quadriga_lib::gbsm_draw(spk, "ray", tx, rx, ph, rot, (arma::sword)k, preset, fl, fc, dm, true);
+                    const arma::cube rr(x.memptr(), x.n_rows, x.n_cols, 1, false, true); // the set of frequency k
+                    if (mf)
+                        quadriga_lib::ssf_rays(spk, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, K.method, k, gre, K.pol_variability);
+                    else
+                    {
+                        const arma::cube lk = lsp.cols(k, k), mk = mu.cols(k, k), sk = sg.cols(k, k), rfk = rf.slices(k, k);
+                        const arma::mat ek = eod.col(k);
+                        const arma::cx_mat grk = gr ? arma::cx_mat(gre.col(k)) : arma::cx_mat();
+                        quadriga_lib::ssf_clusters(sp, tx, rx, lk, rc, D, P, AOD, EOD, AOA, EOA, K.method, rfk, {}, ek, toa, grk, o2i);
+                        quadriga_lib::ssf_rays(spk, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA, EOA, rr, rays, K.method, 0, grk,
+                                               K.pol_variability);
+                    }
+                    for (arma::uword j = 0; j < n; ++j)
+                        out[pos[j]][k] = std::move(rays[j]);
+                }
             }
+            if (scatterers || qd)
+                for (arma::uword j = 0; j < n; ++j)
+                    for (auto &r : out[pos[j]])
+                        quadriga_lib::ssf_scatterers(r);
         }
-        if (scatterers || qd)
-            for (arma::uword j = 0; j < n; ++j)
-                for (auto &r : out[pos[j]])
-                    quadriga_lib::ssf_scatterers(r);
-    }
 
-    // Calls f(g, ls, pos) for each group g with links in 'sel': its links ls and their positions pos in 'sel'; the groups
-    // in parallel, each by one thread
-    template <typename F>
-    void for_groups(const std::vector<arma::uword> &sel, F &&f)
-    {
-        prepare(sel);
-        std::vector<std::vector<arma::uword>> ls(groups.size()), pos(groups.size());
-        for (size_t j = 0; j < sel.size(); ++j)
-            ls[group[sel[j]]].push_back(sel[j]), pos[group[sel[j]]].push_back((arma::uword)j);
-        std::vector<arma::uword> todo;
-        for (size_t g = 0; g < groups.size(); ++g)
-            if (!ls[g].empty())
-            {
-                todo.push_back((arma::uword)g);
-                if (qd)
-                    lsf((arma::uword)g); // bias removal before the parallel region; cached for stage 3
-            }
-        qd_batch_loop(todo.size(), todo.size() >= qd_par_rays, nullptr, [&](size_t i)
-                      {
+        // Calls f(g, ls, pos) for each group g with links in 'sel': its links ls and their positions pos in 'sel'; the groups
+        // in parallel, each by one thread
+        template <typename F>
+        void for_groups(const std::vector<arma::uword> &sel, F &&f)
+        {
+            prepare(sel);
+            std::vector<std::vector<arma::uword>> ls(groups.size()), pos(groups.size());
+            for (size_t j = 0; j < sel.size(); ++j)
+                ls[group[sel[j]]].push_back(sel[j]), pos[group[sel[j]]].push_back((arma::uword)j);
+            std::vector<arma::uword> todo;
+            for (size_t g = 0; g < groups.size(); ++g)
+                if (!ls[g].empty())
+                {
+                    todo.push_back((arma::uword)g);
+                    if (qd)
+                        lsf((arma::uword)g); // bias removal before the parallel region; cached for stage 3
+                }
+            qd_batch_loop(todo.size(), todo.size() >= qd_par_rays, nullptr, [&](size_t i)
+                          {
                           const arma::uword g = todo[i];
                           qd_named("Site '" + L.tx.name[S.site_nodes[groups[g].site][0]] + "', conf '" + K.conf_names[groups[g].conf] + "': ", [&]
-                                   { f(g, ls[g], pos[g]); });
-                      });
-    }
+                                   { f(g, ls[g], pos[g]); }); });
+        }
 
-    // Rays of the links 'sel' in this order, [n_out][1 or n_freq]
-    std::vector<std::vector<quadriga_lib::gbsm_rays>> rays(const std::vector<arma::uword> &sel, bool scatterers)
-    {
-        std::vector<std::vector<quadriga_lib::gbsm_rays>> out(sel.size());
-        for_groups(sel, [&](arma::uword g, const std::vector<arma::uword> &ls, const std::vector<arma::uword> &pos)
-                   { group_rays(g, ls, pos, scatterers, out); });
-        return out;
-    }
+        // Rays of the links 'sel' in this order, [n_out][1 or n_freq]
+        std::vector<std::vector<quadriga_lib::gbsm_rays>> rays(const std::vector<arma::uword> &sel, bool scatterers)
+        {
+            std::vector<std::vector<quadriga_lib::gbsm_rays>> out(sel.size());
+            for_groups(sel, [&](arma::uword g, const std::vector<arma::uword> &ls, const std::vector<arma::uword> &pos)
+                       { group_rays(g, ls, pos, scatterers, out); });
+            return out;
+        }
 
-    // Large-scale parameters of the links 'sel' in this order, [n_out, n_freq, 8]
-    arma::cube lsp(const std::vector<arma::uword> &sel)
-    {
-        arma::cube out(sel.size(), n_freq, 8);
-        for_groups(sel, [&](arma::uword g, const std::vector<arma::uword> &ls, const std::vector<arma::uword> &pos)
-                   {
+        // Large-scale parameters of the links 'sel' in this order, [n_out, n_freq, 8]
+        arma::cube lsp(const std::vector<arma::uword> &sel)
+        {
+            arma::cube out(sel.size(), n_freq, 8);
+            for_groups(sel, [&](arma::uword g, const std::vector<arma::uword> &ls, const std::vector<arma::uword> &pos)
+                       {
                        arma::mat rx, rnd;
                        arma::u32_vec fl;
                        arma::cube x;
                        group_lsp(g, ls, rx, fl, rnd, x);
                        for (size_t j = 0; j < ls.size(); ++j)
-                           out.row(pos[j]) = x.row(j);
-                   });
-        return out;
-    }
-
-    // Link gain [n_snap or 1, n_freq] and K-factor ratio of link l at the Tx and Rx positions T, R [3, n] (virtual Tx)
-    void link_gain(arma::uword l, const arma::mat &T, const arma::mat &R, arma::mat &gain, arma::mat &kfr)
-    {
-        const arma::uword g = group[l];
-        const grp &G = groups[g];
-        const qd_conf &c = confs[G.conf];
-        const arma::uword n = R.n_cols;
-        const arma::vec &fc = L.center_freq;
-        const arma::mat A = arma::join_rows(G.tx, T), B = arma::join_rows(rx0(l), R); // Segment start, then the snapshots
-        const arma::u32_vec fl(n + 1, arma::fill::value(floor_id[l]));
-        arma::mat rnd, sf;
-        rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", A, B, groups[g].lsf, groups[g].lsf_rot, -1, K.sos_preset, fl, {}, dual[G.site] != 0, true);
-        const arma::vec he(n + 1, arma::fill::value(rnd(0, 10))); // hE held at the segment start
-        const arma::mat pl = quadriga_lib::path_loss(c.pl, c.pp, G.sp, fc, A, B, &sf, qd ? arma::vec(n + 1, arma::fill::value(d2d_in[l])) : arma::vec(), he);
-        arma::cube lsp;
-        lsp = quadriga_lib::lsp_generate(G.sp, fc, A, B, rnd, sf);
-        arma::mat loss;
-        const arma::uword t = K.i_rx[l];
-        const qd_family *f = term_fam[t];
-        const int io = K.indoor[l];
-        if (f != nullptr && scen[l].has_o2i() && io >= 1)
-        {
-            arma::mat x(n + 1, 4);
-            for (arma::uword i = 0; i <= n; ++i)
-                x.row(i) = K.o2i_rnd.row(t);
-            // The deviation of a building UT follows its field to the moved positions; that of a car UT is drawn once per
-            // UT (TR 38.901 eq. 7.4-4) at the first row of the terminal, where o2i_rnd was drawn
-            arma::mat xy;
-            std::vector<arma::uword> moved; // positions other than the first row of the terminal
-            const arma::uword r0 = seg[t][0];
-            for (arma::uword i = 1; i <= n && io != 2; ++i)
-                if (B(0, i) != L.rx.pos(0, r0) || B(1, i) != L.rx.pos(1, r0))
-                    moved.push_back(i);
-            if (!moved.empty())
-            {
-                xy.set_size(moved.size(), 2);
-                for (size_t j = 0; j < moved.size(); ++j)
-                    xy(j, 0) = B(0, moved[j]), xy(j, 1) = B(1, moved[j]);
-                const arma::vec dev = qd_layout::o2i_field(K.seed, f->name, qd_layout::s_o2i_dev, xy);
-                for (size_t j = 0; j < moved.size(); ++j)
-                    x(moved[j], 3) = dev[j];
-            }
-            if (io == 2)
-                loss = quadriga_lib::o2i_loss(fc, x, {"car"}, arma::vec{1.0}, 0.0);
-            else
-            {
-                const arma::uword m = std::min((arma::uword)K.o2i_model[t], (arma::uword)f->o2i_models.size() - 1);
-                loss = quadriga_lib::o2i_loss(fc, x, {f->o2i_models[m]}, arma::vec{1.0}, qd_d2d_in_max(*f, io));
-            }
+                           out.row(pos[j]) = x.row(j); });
+            return out;
         }
-        gain.set_size(n, n_freq), kfr.set_size(n, n_freq);
-        for (arma::uword k = 0; k < n_freq; ++k)
-            for (arma::uword i = 0; i < n; ++i)
+
+        // Link gain [n_snap or 1, n_freq] and K-factor ratio of link l at the Tx and Rx positions T, R [3, n] (virtual Tx)
+        void link_gain(arma::uword l, const arma::mat &T, const arma::mat &R, arma::mat &gain, arma::mat &kfr)
+        {
+            const arma::uword g = group[l];
+            const grp &G = groups[g];
+            const qd_conf &c = confs[G.conf];
+            const arma::uword n = R.n_cols;
+            const arma::vec &fc = L.center_freq;
+            const arma::mat A = arma::join_rows(G.tx, T), B = arma::join_rows(rx0(l), R); // Segment start, then the snapshots
+            const arma::u32_vec fl(n + 1, arma::fill::value(floor_id[l]));
+            arma::mat rnd, sf;
+            rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", A, B, groups[g].lsf, groups[g].lsf_rot, -1, K.sos_preset, fl, {}, dual[G.site] != 0, true);
+            const arma::vec he(n + 1, arma::fill::value(rnd(0, 10))); // hE held at the segment start
+            const arma::mat pl = quadriga_lib::path_loss(c.pl, c.pp, G.sp, fc, A, B, &sf, qd ? arma::vec(n + 1, arma::fill::value(d2d_in[l])) : arma::vec(), he);
+            arma::cube lsp;
+            lsp = quadriga_lib::lsp_generate(G.sp, fc, A, B, rnd, sf);
+            arma::mat loss;
+            const arma::uword t = K.i_rx[l];
+            const qd_family *f = term_fam[t];
+            const int io = K.indoor[l];
+            if (f != nullptr && scen[l].has_o2i() && io >= 1)
             {
-                gain(i, k) = -pl(i + 1, k) - (loss.is_empty() ? 0.0 : loss(i + 1, k)) + 10.0 * std::log10(lsp(i + 1, k, 2));
-                kfr(i, k) = lsp(i + 1, k, 1) / lsp(0, k, 1);
+                arma::mat x(n + 1, 4);
+                for (arma::uword i = 0; i <= n; ++i)
+                    x.row(i) = K.o2i_rnd.row(t);
+                // The deviation of a building UT follows its field to the moved positions; that of a car UT is drawn once per
+                // UT (TR 38.901 eq. 7.4-4) at the first row of the terminal, where o2i_rnd was drawn
+                arma::mat xy;
+                std::vector<arma::uword> moved; // positions other than the first row of the terminal
+                const arma::uword r0 = seg[t][0];
+                for (arma::uword i = 1; i <= n && io != 2; ++i)
+                    if (B(0, i) != L.rx.pos(0, r0) || B(1, i) != L.rx.pos(1, r0))
+                        moved.push_back(i);
+                if (!moved.empty())
+                {
+                    xy.set_size(moved.size(), 2);
+                    for (size_t j = 0; j < moved.size(); ++j)
+                        xy(j, 0) = B(0, moved[j]), xy(j, 1) = B(1, moved[j]);
+                    const arma::vec dev = qd_layout::o2i_field(K.seed, f->name, qd_layout::s_o2i_dev, xy);
+                    for (size_t j = 0; j < moved.size(); ++j)
+                        x(moved[j], 3) = dev[j];
+                }
+                if (io == 2)
+                    loss = quadriga_lib::o2i_loss(fc, x, {"car"}, arma::vec{1.0}, 0.0);
+                else
+                {
+                    const arma::uword m = std::min((arma::uword)K.o2i_model[t], (arma::uword)f->o2i_models.size() - 1);
+                    loss = quadriga_lib::o2i_loss(fc, x, {f->o2i_models[m]}, arma::vec{1.0}, qd_d2d_in_max(*f, io));
+                }
             }
-    }
+            gain.set_size(n, n_freq), kfr.set_size(n, n_freq);
+            for (arma::uword k = 0; k < n_freq; ++k)
+                for (arma::uword i = 0; i < n; ++i)
+                {
+                    gain(i, k) = -pl(i + 1, k) - (loss.is_empty() ? 0.0 : loss(i + 1, k)) + 10.0 * std::log10(lsp(i + 1, k, 2));
+                    kfr(i, k) = lsp(i + 1, k, 1) / lsp(0, k, 1);
+                }
+        }
+    };
 
-};
-
-// The array of node i of a side at frequency k: inner entry k of its antenna, entry 0 of one for all bands, or the
-// generic antenna for a node without antenna and for an antenna that is not evaluated. An antenna spaced in wavelengths
-// that is not evaluated throws: its size in metres is not defined; so does one with a grip, whose loss the generic
-// antenna would drop
-const quadriga_lib::arrayant<double> *qd_array(const quadriga_lib::layout &L, const quadriga_lib::layout_nodes &N, const char *side, arma::uword i,
-                                               arma::uword k, const std::vector<quadriga_lib::arrayant<double>> &xpol)
-{
-    const arma::uword a = N.i_antenna[i];
-    if (a == 0)
+    // The array of node i of a side at frequency k: inner entry k of its antenna, entry 0 of one for all bands, or the
+    // generic antenna for a node without antenna and for an antenna that is not evaluated. An antenna spaced in wavelengths
+    // that is not evaluated throws: its size in metres is not defined; so does one with a grip, whose loss the generic
+    // antenna would drop
+    const quadriga_lib::arrayant<double> *qd_array(const quadriga_lib::layout &L, const quadriga_lib::layout_nodes &N, const char *side, arma::uword i,
+                                                   arma::uword k, const std::vector<quadriga_lib::arrayant<double>> &xpol)
+    {
+        const arma::uword a = N.i_antenna[i];
+        if (a == 0)
+            return &xpol[k];
+        if (!L.antenna.empty() && !L.antenna[a - 1].empty())
+        {
+            const auto &v = L.antenna[a - 1];
+            const quadriga_lib::arrayant<double> &A = v.size() == 1 ? v[0] : v[k];
+            if (A.n_elements() != 0)
+                return &A;
+        }
+        if (!L.antenna_args.empty() && !L.antenna_args[a - 1].empty())
+        {
+            const auto &lines = L.antenna_args[a - 1];
+            const std::string &line = lines.size() == 1 ? lines[0] : lines[k];
+            const unsigned spaced = qd_layout::t_ula | qd_layout::t_3gpp;
+            const qd_layout::antenna_cells cells = line.empty() ? qd_layout::antenna_cells() : qd_layout::parse_antenna_line(line, L.antenna_cols);
+            const std::string who = std::string(side) + " node '" + N.name[i] + "' (sector " + std::to_string(N.sector[i]) + "): its antenna ";
+            if (qd_layout::antenna_type_mask(cells[qd_layout::c_antenna - qd_layout::c_center_freq]) & spaced)
+                throw std::invalid_argument(who + "is spaced in wavelengths and not evaluated; call 'eval_antennas' of the layout.");
+            if (qd_layout::has_grip(cells))
+                throw std::invalid_argument(who + "has a grip loss and is not evaluated; call 'eval_antennas' of the layout.");
+        }
         return &xpol[k];
-    if (!L.antenna.empty() && !L.antenna[a - 1].empty())
-    {
-        const auto &v = L.antenna[a - 1];
-        const quadriga_lib::arrayant<double> &A = v.size() == 1 ? v[0] : v[k];
-        if (A.n_elements() != 0)
-            return &A;
     }
-    if (!L.antenna_args.empty() && !L.antenna_args[a - 1].empty())
+
+    // Name of a node in a channel name: "<name>:<sector>", without the sector if all sectors of the side are 0
+    std::string qd_node_name(const quadriga_lib::layout_nodes &N, arma::uword i)
     {
-        const auto &lines = L.antenna_args[a - 1];
-        const std::string &line = lines.size() == 1 ? lines[0] : lines[k];
-        const unsigned spaced = qd_layout::t_ula | qd_layout::t_3gpp;
-        const qd_layout::antenna_cells cells = line.empty() ? qd_layout::antenna_cells() : qd_layout::parse_antenna_line(line, L.antenna_cols);
-        const std::string who = std::string(side) + " node '" + N.name[i] + "' (sector " + std::to_string(N.sector[i]) + "): its antenna ";
-        if (qd_layout::antenna_type_mask(cells[qd_layout::c_antenna - qd_layout::c_center_freq]) & spaced)
-            throw std::invalid_argument(who + "is spaced in wavelengths and not evaluated; call 'eval_antennas' of the layout.");
-        if (qd_layout::has_grip(cells))
-            throw std::invalid_argument(who + "has a grip loss and is not evaluated; call 'eval_antennas' of the layout.");
+        return arma::any(N.sector != 0) ? N.name[i] + ":" + std::to_string(N.sector[i]) : N.name[i];
     }
-    return &xpol[k];
-}
 
-// Name of a node in a channel name: "<name>:<sector>", without the sector if all sectors of the side are 0
-std::string qd_node_name(const quadriga_lib::layout_nodes &N, arma::uword i)
-{
-    return arma::any(N.sector != 0) ? N.name[i] + ":" + std::to_string(N.sector[i]) : N.name[i];
-}
+    // Size limits of the parallel loops, measured (one thread vs. 32, idle machine): a channel costs about 1.2 ms (2x at 4
+    // channels), the link gain of a link 0.1 to 0.7 ms (far above 20 us per item); the ray generation of a group 55 ms with
+    // the parallel loops inside the GBSM functions, which a parallel loop over the groups switches off (2x at 4 groups)
+    constexpr size_t qd_par_channels = 4; // Channels
+    constexpr size_t qd_par_links = 2;    // Links of the link gain
 
-// Size limits of the parallel loops, measured (one thread vs. 32, idle machine): a channel costs about 1.2 ms (2x at 4
-// channels), the link gain of a link 0.1 to 0.7 ms (far above 20 us per item); the ray generation of a group 55 ms with
-// the parallel loops inside the GBSM functions, which a parallel loop over the groups switches off (2x at 4 groups)
-constexpr size_t qd_par_channels = 4; // Channels
-constexpr size_t qd_par_links = 2;    // Links of the link gain
+    // One channel link: Tx node, Rx node and the positions (in the list of propagation links of a call) of its propagation
+    // links, one per segment of the track, in segment order
+    struct qd_item
+    {
+        arma::uword tx, rx;
+        std::vector<arma::uword> j;
+    };
 
-// One channel link: Tx node, Rx node and the positions (in the list of propagation links of a call) of its propagation
-// links, one per segment of the track, in segment order
-struct qd_item
-{
-    arma::uword tx, rx;
-    std::vector<arma::uword> j;
-};
-
-// The linked pairs, 1 at [site * n_term + terminal]: those of 'pairing' (empty: all); with 'i_tx_node' (Tx node per
-// terminal, empty = all) only the pair of each terminal with the site of its Tx node, which must be one of its pairs
-std::vector<char> qd_pairs(const qd_pipe &P, const arma::uvec &i_tx_node)
-{
-    const quadriga_lib::layout &L = P.L;
-    const size_t n_site = P.S.n_site, n_term = P.S.n_term;
-    std::vector<char> pair(n_site * n_term, L.pairing.is_empty() ? 1 : 0);
-    for (arma::uword p = 0; p < L.pairing.n_cols; ++p)
-        pair[L.pairing(0, p) * n_term + L.pairing(1, p)] = 1;
-    if (i_tx_node.is_empty())
+    // The linked pairs, 1 at [site * n_term + terminal]: those of 'pairing' (empty: all); with 'i_tx_node' (Tx node per
+    // terminal, empty = all) only the pair of each terminal with the site of its Tx node, which must be one of its pairs
+    std::vector<char> qd_pairs(const qd_pipe &P, const arma::uvec &i_tx_node)
+    {
+        const quadriga_lib::layout &L = P.L;
+        const size_t n_site = P.S.n_site, n_term = P.S.n_term;
+        std::vector<char> pair(n_site * n_term, L.pairing.is_empty() ? 1 : 0);
+        for (arma::uword p = 0; p < L.pairing.n_cols; ++p)
+            pair[L.pairing(0, p) * n_term + L.pairing(1, p)] = 1;
+        if (i_tx_node.is_empty())
+            return pair;
+        if (i_tx_node.n_elem != n_term)
+            throw std::invalid_argument("Input 'i_tx_node' must be empty or have one entry per Rx terminal.");
+        for (size_t t = 0; t < n_term; ++t)
+        {
+            if (i_tx_node[t] >= L.tx.n_node())
+                throw std::invalid_argument("Entry " + std::to_string(t) + ": Input 'i_tx_node' must be the index of a Tx node.");
+            const size_t s_tx = P.S.site_of_tx[i_tx_node[t]];
+            bool any = false;
+            for (size_t s = 0; s < n_site; ++s)
+            {
+                char &linked = pair[s * n_term + t];
+                any = any || linked;
+                linked = linked && s == s_tx;
+            }
+            if (any && !pair[s_tx * n_term + t])
+                throw std::invalid_argument("Terminal '" + L.rx.name[P.S.term_nodes[t][0]] + "': 'pairing' of the layout does not link it to the site '" +
+                                            L.tx.name[i_tx_node[t]] + "' of its Tx node in 'i_tx_node'.");
+        }
         return pair;
-    if (i_tx_node.n_elem != n_term)
-        throw std::invalid_argument("Input 'i_tx_node' must be empty or have one entry per Rx terminal.");
-    for (size_t t = 0; t < n_term; ++t)
+    }
+
+    // The channel links of the propagation links 'sel' of the pairs 'pair' (from qd_pairs, with the same 'i_tx_node'), in
+    // canonical order: Rx node, then Tx node
+    std::vector<qd_item> qd_items(const qd_pipe &P, const std::vector<arma::uword> &sel, const std::vector<char> &pair, const arma::uvec &i_tx_node)
     {
-        if (i_tx_node[t] >= L.tx.n_node())
-            throw std::invalid_argument("Entry " + std::to_string(t) + ": Input 'i_tx_node' must be the index of a Tx node.");
-        const size_t s_tx = P.S.site_of_tx[i_tx_node[t]];
-        bool any = false;
-        for (size_t s = 0; s < n_site; ++s)
+        std::map<std::pair<arma::uword, arma::uword>, std::vector<arma::uword>> pairs; // (site, terminal) -> propagation links
+        for (size_t j = 0; j < sel.size(); ++j)
         {
-            char &linked = pair[s * n_term + t];
-            any = any || linked;
-            linked = linked && s == s_tx;
+            const arma::uword s = P.K.i_tx[sel[j]], u = P.K.i_rx[sel[j]];
+            if (pair[s * P.S.n_term + u])
+                pairs[{s, u}].push_back((arma::uword)j);
         }
-        if (any && !pair[s_tx * n_term + t])
-            throw std::invalid_argument("Terminal '" + L.rx.name[P.S.term_nodes[t][0]] + "': 'pairing' of the layout does not link it to the site '" +
-                                        L.tx.name[i_tx_node[t]] + "' of its Tx node in 'i_tx_node'.");
-    }
-    return pair;
-}
-
-// The channel links of the propagation links 'sel' of the pairs 'pair' (from qd_pairs, with the same 'i_tx_node'), in
-// canonical order: Rx node, then Tx node
-std::vector<qd_item> qd_items(const qd_pipe &P, const std::vector<arma::uword> &sel, const std::vector<char> &pair, const arma::uvec &i_tx_node)
-{
-    std::map<std::pair<arma::uword, arma::uword>, std::vector<arma::uword>> pairs; // (site, terminal) -> propagation links
-    for (size_t j = 0; j < sel.size(); ++j)
-    {
-        const arma::uword s = P.K.i_tx[sel[j]], u = P.K.i_rx[sel[j]];
-        if (pair[s * P.S.n_term + u])
-            pairs[{s, u}].push_back((arma::uword)j);
-    }
-    std::vector<qd_item> items;
-    for (auto &kv : pairs)
-    {
-        std::sort(kv.second.begin(), kv.second.end(), [&](arma::uword a, arma::uword b) { return P.K.i_segment[sel[a]] < P.K.i_segment[sel[b]]; });
-        for (arma::uword r : P.S.term_nodes[kv.first.second])
-            for (arma::uword t : P.S.site_nodes[kv.first.first])
-                if (i_tx_node.is_empty() || t == i_tx_node[kv.first.second])
-                    items.push_back({t, r, kv.second});
-    }
-    std::sort(items.begin(), items.end(), [](const qd_item &a, const qd_item &b) { return a.rx != b.rx ? a.rx < b.rx : a.tx < b.tx; });
-    return items;
-}
-
-// Checks the entries of 'rays': 1 or n_freq objects per link with the frequencies of the layout
-void qd_check_rays(const quadriga_lib::layout &L, const std::vector<std::vector<quadriga_lib::gbsm_rays>> &rays)
-{
-    const arma::uword n_freq = L.center_freq.n_elem;
-    for (size_t j = 0; j < rays.size(); ++j)
-    {
-        const auto &r = rays[j];
-        if (r.size() != 1 && r.size() != n_freq)
-            throw std::invalid_argument("Entry " + std::to_string(j) + ": Input 'rays' must have 1 or n_freq objects per link.");
-        for (size_t k = 0; k < r.size(); ++k)
+        std::vector<qd_item> items;
+        for (auto &kv : pairs)
         {
-            const bool one = r.size() == 1;
-            const arma::uword nf = one ? n_freq : 1;
-            bool ok = r[k].center_freq.n_elem == nf;
-            for (arma::uword i = 0; ok && i < nf; ++i)
-                ok = qd_layout::same_freq(r[k].center_freq[i], L.center_freq[one ? i : k]);
-            if (!ok)
-                throw std::invalid_argument("Entry " + std::to_string(j) + ": The frequencies of 'rays' do not match 'center_freq' of the layout.");
+            std::sort(kv.second.begin(), kv.second.end(), [&](arma::uword a, arma::uword b)
+                      { return P.K.i_segment[sel[a]] < P.K.i_segment[sel[b]]; });
+            for (arma::uword r : P.S.term_nodes[kv.first.second])
+                for (arma::uword t : P.S.site_nodes[kv.first.first])
+                    if (i_tx_node.is_empty() || t == i_tx_node[kv.first.second])
+                        items.push_back({t, r, kv.second});
+        }
+        std::sort(items.begin(), items.end(), [](const qd_item &a, const qd_item &b)
+                  { return a.rx != b.rx ? a.rx < b.rx : a.tx < b.tx; });
+        return items;
+    }
+
+    // Checks the entries of 'rays': 1 or n_freq objects per link with the frequencies of the layout
+    void qd_check_rays(const quadriga_lib::layout &L, const std::vector<std::vector<quadriga_lib::gbsm_rays>> &rays)
+    {
+        const arma::uword n_freq = L.center_freq.n_elem;
+        for (size_t j = 0; j < rays.size(); ++j)
+        {
+            const auto &r = rays[j];
+            if (r.size() != 1 && r.size() != n_freq)
+                throw std::invalid_argument("Entry " + std::to_string(j) + ": Input 'rays' must have 1 or n_freq objects per link.");
+            for (size_t k = 0; k < r.size(); ++k)
+            {
+                const bool one = r.size() == 1;
+                const arma::uword nf = one ? n_freq : 1;
+                bool ok = r[k].center_freq.n_elem == nf;
+                for (arma::uword i = 0; ok && i < nf; ++i)
+                    ok = qd_layout::same_freq(r[k].center_freq[i], L.center_freq[one ? i : k]);
+                if (!ok)
+                    throw std::invalid_argument("Entry " + std::to_string(j) + ": The frequencies of 'rays' do not match 'center_freq' of the layout.");
+            }
         }
     }
-}
 
-// Stage 3 for the channel links 'items' of the propagation links 'sel' with their rays; channels [n_freq * n_item],
-// frequency slowest
-std::vector<quadriga_lib::channel<double>> qd_channels(qd_pipe &P, const std::vector<std::vector<quadriga_lib::gbsm_rays>> &rays,
-                                                       const std::vector<arma::uword> &sel, const std::vector<qd_item> &items, const arma::vec &times,
-                                                       const std::string &output, const std::string &mobility, bool oxygen, bool use_absolute_delays,
-                                                       double overlap, bool link_gain)
-{
-    const quadriga_lib::layout &L = P.L;
-    const quadriga_lib::layout_links &K = P.K;
-    const arma::uword n_freq = P.n_freq;
-    if (rays.size() != sel.size())
-        throw std::invalid_argument("Input 'rays' must have one entry per link of 'i_link'.");
-    qd_check_rays(L, rays);
-    for (arma::uword k = 0; k < times.n_elem; ++k)
-        if (!std::isfinite(times[k]))
-            throw std::invalid_argument("Input 'times' must be finite.");
+    // Stage 3 for the channel links 'items' of the propagation links 'sel' with their rays; channels [n_freq * n_item],
+    // frequency slowest
+    std::vector<quadriga_lib::channel<double>> qd_channels(qd_pipe &P, const std::vector<std::vector<quadriga_lib::gbsm_rays>> &rays,
+                                                           const std::vector<arma::uword> &sel, const std::vector<qd_item> &items, const arma::vec &times,
+                                                           const std::string &output, const std::string &mobility, bool oxygen, bool use_absolute_delays,
+                                                           double overlap, bool link_gain)
+    {
+        const quadriga_lib::layout &L = P.L;
+        const quadriga_lib::layout_links &K = P.K;
+        const arma::uword n_freq = P.n_freq;
+        if (rays.size() != sel.size())
+            throw std::invalid_argument("Input 'rays' must have one entry per link of 'i_link'.");
+        qd_check_rays(L, rays);
+        for (arma::uword k = 0; k < times.n_elem; ++k)
+            if (!std::isfinite(times[k]))
+                throw std::invalid_argument("Input 'times' must be finite.");
 
-    // The arrays of the nodes in use (serial: an antenna that is not evaluated may throw)
-    std::vector<quadriga_lib::arrayant<double>> xpol(n_freq), iso(n_freq);
-    for (arma::uword k = 0; k < n_freq; ++k)
-        xpol[k] = quadriga_lib::generate_antenna<double>("xpol", NAN, L.center_freq[k]), iso[k] = quadriga_lib::generate_antenna<double>("iso", NAN, L.center_freq[k]);
-    std::vector<const quadriga_lib::arrayant<double> *> atx(L.tx.n_node() * n_freq, nullptr), arx(L.rx.n_node() * n_freq, nullptr);
-    for (const qd_item &it : items)
+        // The arrays of the nodes in use (serial: an antenna that is not evaluated may throw)
+        std::vector<quadriga_lib::arrayant<double>> xpol(n_freq), iso(n_freq);
         for (arma::uword k = 0; k < n_freq; ++k)
-        {
-            if (atx[it.tx * n_freq + k] == nullptr)
-                atx[it.tx * n_freq + k] = qd_array(L, L.tx, "Tx", it.tx, k, xpol);
-            if (arx[it.rx * n_freq + k] == nullptr)
-                arx[it.rx * n_freq + k] = qd_array(L, L.rx, "Rx", it.rx, k, xpol);
-        }
+            xpol[k] = quadriga_lib::generate_antenna<double>("xpol", NAN, L.center_freq[k]), iso[k] = quadriga_lib::generate_antenna<double>("iso", NAN, L.center_freq[k]);
+        std::vector<const quadriga_lib::arrayant<double> *> atx(L.tx.n_node() * n_freq, nullptr), arx(L.rx.n_node() * n_freq, nullptr);
+        for (const qd_item &it : items)
+            for (arma::uword k = 0; k < n_freq; ++k)
+            {
+                if (atx[it.tx * n_freq + k] == nullptr)
+                    atx[it.tx * n_freq + k] = qd_array(L, L.tx, "Tx", it.tx, k, xpol);
+                if (arx[it.rx * n_freq + k] == nullptr)
+                    arx[it.rx * n_freq + k] = qd_array(L, L.rx, "Rx", it.rx, k, xpol);
+            }
 
-    // Positions per propagation link over all snapshots, and the snapshots [own0, own1) of its segment
-    const size_t n_sel = sel.size();
-    std::vector<arma::mat> T(n_sel), R(n_sel), G(n_sel), KF(n_sel);
-    std::vector<arma::uword> own0(n_sel, 0), own1(n_sel, 0), first(n_sel, 0), last(n_sel, 0), n_lead(n_sel, 0);
-    std::vector<char> used(n_sel, 0);
-    for (const qd_item &it : items)
-        for (arma::uword j : it.j)
-            used[j] = 1;
-    qd_batch_loop(n_sel, n_sel >= qd_par_links, nullptr, [&](size_t j)
-                  {
+        // Positions per propagation link over all snapshots, and the snapshots [own0, own1) of its segment
+        const size_t n_sel = sel.size();
+        std::vector<arma::mat> T(n_sel), R(n_sel), G(n_sel), KF(n_sel);
+        std::vector<arma::uword> own0(n_sel, 0), own1(n_sel, 0), first(n_sel, 0), last(n_sel, 0), n_lead(n_sel, 0);
+        std::vector<char> used(n_sel, 0);
+        for (const qd_item &it : items)
+            for (arma::uword j : it.j)
+                used[j] = 1;
+        qd_batch_loop(n_sel, n_sel >= qd_par_links, nullptr, [&](size_t j)
+                      {
                       if (!used[j])
                           return;
                       const arma::uword l = sel[j], t = K.i_rx[l], nt = P.S.site_nodes[K.i_tx[l]][0], nr = P.S.term_nodes[t][0];
@@ -1552,45 +1552,44 @@ std::vector<quadriga_lib::channel<double>> qd_channels(qd_pipe &P, const std::ve
                               if (in)
                                   own0[j] = found ? own0[j] : s, own1[j] = s + 1, found = true;
                           }
-                      }
-                  });
+                      } });
 
-    // The segments of each channel link with snapshots: the ramp between two segments has n_r = round(overlap n) snapshots,
-    // n the snapshots of the shorter one, centred on the first snapshot of the new segment (floor(n_r / 2) before it);
-    // each segment also covers the ramp snapshots of its neighbours, [first, last)
-    for (const qd_item &it : items)
-    {
-        long long prev = -1;
-        for (arma::uword j : it.j)
+        // The segments of each channel link with snapshots: the ramp between two segments has n_r = round(overlap n) snapshots,
+        // n the snapshots of the shorter one, centred on the first snapshot of the new segment (floor(n_r / 2) before it);
+        // each segment also covers the ramp snapshots of its neighbours, [first, last)
+        for (const qd_item &it : items)
         {
-            if (own1[j] == own0[j])
-                continue;
-            first[j] = own0[j], last[j] = own1[j];
-            if (prev >= 0)
+            long long prev = -1;
+            for (arma::uword j : it.j)
             {
-                const arma::uword p = (arma::uword)prev;
-                if (own1[p] != own0[j]) // segments between them have no snapshots
-                    throw std::invalid_argument("Channel '" + qd_node_name(L.tx, it.tx) + "_" + qd_node_name(L.rx, it.rx) +
-                                                "': the selected segments of a track and their snapshots must be consecutive.");
-                const arma::uword n_r = (arma::uword)std::floor(overlap * (double)std::min(own1[p] - own0[p], own1[j] - own0[j]) + 0.5);
-                first[j] = own0[j] - n_r / 2, last[p] = own1[p] + (n_r - n_r / 2), n_lead[j] = n_r;
+                if (own1[j] == own0[j])
+                    continue;
+                first[j] = own0[j], last[j] = own1[j];
+                if (prev >= 0)
+                {
+                    const arma::uword p = (arma::uword)prev;
+                    if (own1[p] != own0[j]) // segments between them have no snapshots
+                        throw std::invalid_argument("Channel '" + qd_node_name(L.tx, it.tx) + "_" + qd_node_name(L.rx, it.rx) +
+                                                    "': the selected segments of a track and their snapshots must be consecutive.");
+                    const arma::uword n_r = (arma::uword)std::floor(overlap * (double)std::min(own1[p] - own0[p], own1[j] - own0[j]) + 0.5);
+                    first[j] = own0[j] - n_r / 2, last[p] = own1[p] + (n_r - n_r / 2), n_lead[j] = n_r;
+                }
+                prev = (long long)j;
             }
-            prev = (long long)j;
+            if (prev < 0)
+                throw std::invalid_argument("Channel '" + qd_node_name(L.tx, it.tx) + "_" + qd_node_name(L.rx, it.rx) + "': no snapshot is in its selected segments.");
         }
-        if (prev < 0)
-            throw std::invalid_argument("Channel '" + qd_node_name(L.tx, it.tx) + "_" + qd_node_name(L.rx, it.rx) + "': no snapshot is in its selected segments.");
-    }
 
-    // Link gain per propagation link over its snapshots
-    std::vector<arma::uword> need;
-    for (size_t j = 0; j < n_sel; ++j)
-        if (used[j])
-            need.push_back(sel[j]);
-    P.prepare(need);
-    for (arma::uword l : need)
-        P.lsf(P.group[l]);
-    qd_batch_loop(n_sel, n_sel >= qd_par_links, nullptr, [&](size_t j)
-                  {
+        // Link gain per propagation link over its snapshots
+        std::vector<arma::uword> need;
+        for (size_t j = 0; j < n_sel; ++j)
+            if (used[j])
+                need.push_back(sel[j]);
+        P.prepare(need);
+        for (arma::uword l : need)
+            P.lsf(P.group[l]);
+        qd_batch_loop(n_sel, n_sel >= qd_par_links, nullptr, [&](size_t j)
+                      {
                       if (!used[j] || own1[j] == own0[j])
                           return;
                       const arma::uword l = sel[j];
@@ -1608,17 +1607,16 @@ std::vector<quadriga_lib::channel<double>> qd_channels(qd_pipe &P, const std::ve
                       else
                           P.link_gain(l, T[j], R[j], G[j], KF[j]);
                       if (!link_gain) // The K-factor ratio stays: it belongs to the rays, not to the link gain
-                          G[j].zeros();
-                  });
+                          G[j].zeros(); });
 
-    // Channels; a channel link with several segments: one channel per segment, joined by the cross-fade of
-    // crossfade_segments with the ray statistics of the ramps from isotropic arrays. "phase":
-    // each segment with the requested delays (its paths relative to its own LOS); "drift": absolute delays, then minus
-    // the LOS delay at the snapshot positions (equal to the per-segment form, and one reference for empty tap slots)
-    const size_t n_item = items.size(), n_out = n_item * n_freq;
-    std::vector<quadriga_lib::channel<double>> out(n_out);
-    qd_batch_loop(n_out, n_out >= qd_par_channels, nullptr, [&](size_t c)
-                  {
+        // Channels; a channel link with several segments: one channel per segment, joined by the cross-fade of
+        // crossfade_segments with the ray statistics of the ramps from isotropic arrays. "phase":
+        // each segment with the requested delays (its paths relative to its own LOS); "drift": absolute delays, then minus
+        // the LOS delay at the snapshot positions (equal to the per-segment form, and one reference for empty tap slots)
+        const size_t n_item = items.size(), n_out = n_item * n_freq;
+        std::vector<quadriga_lib::channel<double>> out(n_out);
+        qd_batch_loop(n_out, n_out >= qd_par_channels, nullptr, [&](size_t c)
+                      {
                       const arma::uword k = (arma::uword)(c / n_item);
                       const qd_item &it = items[c % n_item];
                       const std::string name = qd_node_name(L.tx, it.tx) + "_" + qd_node_name(L.rx, it.rx);
@@ -1688,233 +1686,232 @@ std::vector<quadriga_lib::channel<double>> qd_channels(qd_pipe &P, const std::ve
                                    if (drift && !use_absolute_delays)
                                        for (arma::uword i = 0; i < out[c].n_snap(); ++i)
                                            out[c].delay[i] -= arma::norm(out[c].rx_pos.col(i) - out[c].tx_pos.col(i)) / qd_speed_of_light;
-                               });
-                  });
-    return out;
-}
+                               }); });
+        return out;
+    }
 
-// Tx node, Rx node and frequency index of channels [n_freq * n_item]
-void qd_index(const std::vector<qd_item> &items, arma::uword n_freq, arma::umat *chan_ind)
-{
-    if (chan_ind == nullptr)
-        return;
-    const size_t n_item = items.size();
-    chan_ind->set_size(3, n_item * n_freq);
-    for (size_t c = 0; c < n_item * n_freq; ++c)
-        (*chan_ind)(0, c) = items[c % n_item].tx, (*chan_ind)(1, c) = items[c % n_item].rx, (*chan_ind)(2, c) = c / n_item;
-}
-
-// The links of an i_link argument: all, or the given ones without repetition
-std::vector<arma::uword> qd_selection(const quadriga_lib::uint_list &i_link, arma::uword n_link)
-{
-    std::vector<arma::uword> sel;
-    const arma::uvec &v = i_link.vec();
-    if (v.is_empty())
+    // Tx node, Rx node and frequency index of channels [n_freq * n_item]
+    void qd_index(const std::vector<qd_item> &items, arma::uword n_freq, arma::umat *chan_ind)
     {
-        sel.resize(n_link);
-        for (arma::uword l = 0; l < n_link; ++l)
-            sel[l] = l;
+        if (chan_ind == nullptr)
+            return;
+        const size_t n_item = items.size();
+        chan_ind->set_size(3, n_item * n_freq);
+        for (size_t c = 0; c < n_item * n_freq; ++c)
+            (*chan_ind)(0, c) = items[c % n_item].tx, (*chan_ind)(1, c) = items[c % n_item].rx, (*chan_ind)(2, c) = c / n_item;
+    }
+
+    // The links of an i_link argument: all, or the given ones without repetition
+    std::vector<arma::uword> qd_selection(const quadriga_lib::uint_list &i_link, arma::uword n_link)
+    {
+        std::vector<arma::uword> sel;
+        const arma::uvec &v = i_link.vec();
+        if (v.is_empty())
+        {
+            sel.resize(n_link);
+            for (arma::uword l = 0; l < n_link; ++l)
+                sel[l] = l;
+            return sel;
+        }
+        std::vector<char> seen(n_link, 0);
+        for (arma::uword l : v)
+        {
+            if (l >= n_link)
+                throw std::invalid_argument("Input 'i_link' has an index outside the links.");
+            if (seen[l])
+                throw std::invalid_argument("Input 'i_link' must not repeat a link.");
+            seen[l] = 1;
+            sel.push_back(l);
+        }
         return sel;
     }
-    std::vector<char> seen(n_link, 0);
-    for (arma::uword l : v)
-    {
-        if (l >= n_link)
-            throw std::invalid_argument("Input 'i_link' has an index outside the links.");
-        if (seen[l])
-            throw std::invalid_argument("Input 'i_link' must not repeat a link.");
-        seen[l] = 1;
-        sel.push_back(l);
-    }
-    return sel;
-}
 
-// RSRP of Tx port p at snapshot s of a channel with one path per ray (output "rays"), linear: per Rx port the sum of
-// |h|^2 over the paths, the mean over the Rx ports (TR 36.873 eq. (8.1-1)). A channel statistic; 0 without Rx ports
-double qd_rsrp(const quadriga_lib::channel<double> &c, arma::uword p, arma::uword s = 0)
-{
-    const arma::cx_cube &C = c.coeff[s];
-    double sum = 0.0;
-    for (arma::uword i = 0; i < C.n_slices; ++i)
+    // RSRP of Tx port p at snapshot s of a channel with one path per ray (output "rays"), linear: per Rx port the sum of
+    // |h|^2 over the paths, the mean over the Rx ports (TR 36.873 eq. (8.1-1)). A channel statistic; 0 without Rx ports
+    double qd_rsrp(const quadriga_lib::channel<double> &c, arma::uword p, arma::uword s = 0)
+    {
+        const arma::cx_cube &C = c.coeff[s];
+        double sum = 0.0;
+        for (arma::uword i = 0; i < C.n_slices; ++i)
+            for (arma::uword r = 0; r < C.n_rows; ++r)
+                sum += std::norm(C(r, p, i));
+        return C.n_rows == 0 ? 0.0 : sum / (double)C.n_rows;
+    }
+
+    // Antenna gain of one unit-gain LOS path from the Tx position T to the Rx position R (get_channels_planar, Jones matrix
+    // diag(1, -1) of TR 38.901 eq. (7.5-29)): the mean over the Rx ports of |h|^2 of Tx port p, linear
+    double qd_los_gain(const quadriga_lib::arrayant<double> &ta, const quadriga_lib::arrayant<double> &ra, const arma::mat &T, const arma::mat &To,
+                       const arma::mat &R, const arma::mat &Ro, double fc, arma::uword p)
+    {
+        const double dx = R(0, 0) - T(0, 0), dy = R(1, 0) - T(1, 0), dz = R(2, 0) - T(2, 0), dh = std::hypot(dx, dy);
+        const arma::vec aod = {std::atan2(dy, dx)}, eod = {std::atan2(dz, dh)}, aoa = {std::atan2(-dy, -dx)}, eoa = {-eod[0]};
+        arma::mat M(8, 1, arma::fill::zeros);
+        M(0, 0) = 1.0, M(6, 0) = -1.0;
+        arma::cx_cube C;
+        arma::cube dl;
+        quadriga_lib::get_channels_planar<double>(ta, ra, T, To, R, Ro, aod, eod, aoa, eoa, arma::vec{1.0}, arma::vec{std::sqrt(dh * dh + dz * dz)}, M,
+                                                  C, dl, fc);
+        double sum = 0.0;
         for (arma::uword r = 0; r < C.n_rows; ++r)
-            sum += std::norm(C(r, p, i));
-    return C.n_rows == 0 ? 0.0 : sum / (double)C.n_rows;
-}
-
-// Antenna gain of one unit-gain LOS path from the Tx position T to the Rx position R (get_channels_planar, Jones matrix
-// diag(1, -1) of TR 38.901 eq. (7.5-29)): the mean over the Rx ports of |h|^2 of Tx port p, linear
-double qd_los_gain(const quadriga_lib::arrayant<double> &ta, const quadriga_lib::arrayant<double> &ra, const arma::mat &T, const arma::mat &To,
-                   const arma::mat &R, const arma::mat &Ro, double fc, arma::uword p)
-{
-    const double dx = R(0, 0) - T(0, 0), dy = R(1, 0) - T(1, 0), dz = R(2, 0) - T(2, 0), dh = std::hypot(dx, dy);
-    const arma::vec aod = {std::atan2(dy, dx)}, eod = {std::atan2(dz, dh)}, aoa = {std::atan2(-dy, -dx)}, eoa = {-eod[0]};
-    arma::mat M(8, 1, arma::fill::zeros);
-    M(0, 0) = 1.0, M(6, 0) = -1.0;
-    arma::cx_cube C;
-    arma::cube dl;
-    quadriga_lib::get_channels_planar<double>(ta, ra, T, To, R, Ro, aod, eod, aoa, eoa, arma::vec{1.0}, arma::vec{std::sqrt(dh * dh + dz * dz)}, M,
-                                              C, dl, fc);
-    double sum = 0.0;
-    for (arma::uword r = 0; r < C.n_rows; ++r)
-        sum += std::norm(C(r, p, 0));
-    return C.n_rows == 0 ? 0.0 : sum / (double)C.n_rows;
-}
-
-// Size limits of the parallel evaluation of node pairs in attach_terminals (one thread vs. 32, the loop follows serial work,
-// so waking the threads costs about 0.3 ms): the LOS gain of a pair costs 4 us (generic antennas) to 23 us (32-element
-// panel), 2x at 32 pairs for the panel; the RSRP of a pair about 0.4 ms (full TR ray sets), 2x at 4 pairs
-constexpr size_t qd_par_attach_ls = 32;
-constexpr size_t qd_par_attach_rsrp = 4;
-// Links per batch of the rays that attach_terminals generates for "rsrp" without rays. UMa drop at 6 GHz (10,830 links in
-// 232 groups of 1 to 426 links), 32 threads: 5.4 s and a peak of 1.95 GB, against 5.2 s and 2.25 GB in one batch and
-// 5.9 s and 1.83 GB with 2048 links (batches of few groups leave threads idle); one thread: 0.29 GB, 0.52 GB in one batch
-constexpr size_t qd_attach_batch = 4096;
-// Positions [3, n] in the local coordinates of a QRT export: x and y minus the shift
-arma::mat qd_local(arma::mat X, const arma::vec &shift)
-{
-    if (X.n_cols > 0)
-        X.row(0) -= shift[0], X.row(1) -= shift[1];
-    return X;
-}
-
-// The content of a QRT export besides the paths: origins, destinations with their CIRs, the paired links and the shift
-struct qd_export
-{
-    arma::mat site_pos, site_ori;                       // Position and orientation (sector 0, else the first node) of each site, [3, n_site]
-    std::vector<arma::mat> cir_pos, cir_ori;            // Rows of the first node of each terminal, [n_term] of [3, n_row]
-    arma::u32_vec cir_offset;                           // First CIR of each terminal, [n_term]
-    std::vector<std::string> dest_names;                // Terminal names, [n_term]
-    std::vector<std::vector<arma::uword>> site_links;   // Paired links of each site, terminal-major, [n_site]
-    arma::vec shift;                                    // Centroid of the site and CIR positions in x and y, [2]
-    arma::uword n_cir = 0;
-};
-
-// Checks of export_rays_qrt that need the pipeline, and the content of the file; throws before anything is written
-qd_export qd_export_setup(const qd_pipe &P, const std::vector<std::vector<quadriga_lib::gbsm_rays>> &rays)
-{
-    const quadriga_lib::layout &L = P.L;
-    const quadriga_lib::layout_links &K = P.K;
-    const quadriga_lib::layout_nodes &TX = L.tx, &RX = L.rx;
-    const qd_sides &S = P.S;
-    const arma::uword n_link = K.n_link();
-    const size_t n_site = S.n_site, n_term = S.n_term;
-    if (!P.qd && P.n_freq != 1)
-        throw std::invalid_argument("The method '" + K.method + "' exports one frequency, but 'center_freq' of the layout has " + std::to_string(P.n_freq) +
-                                    "; use one layout per frequency, or 'quadriga'.");
-    if (P.n_freq > 127)
-        throw std::invalid_argument("A QRT file holds at most 127 frequencies, but 'center_freq' of the layout has " + std::to_string(P.n_freq) + ".");
-    if (!L.wrap.is_empty())
-        throw std::invalid_argument("Input 'layout' has wrap-around, which a QRT file cannot hold (an origin has one position, the wrap images of a site "
-                                    "differ per terminal); clear 'wrap' and call 'init_link_states' again.");
-    if (n_site == 0)
-        throw std::invalid_argument("Input 'layout' has no Tx nodes.");
-    if (n_term == 0)
-        throw std::invalid_argument("Input 'layout' has no Rx nodes.");
-    for (arma::uword i = 0; i < TX.n_node(); ++i)
-        if (qd_site_moves(TX, i))
-            throw std::invalid_argument("Tx node '" + TX.name[i] + "' (sector " + std::to_string(TX.sector[i]) +
-                                        "): a QRT origin has one position; it must have one row and no speed.");
-    std::vector<char> paired(n_site * n_term, L.pairing.is_empty() ? 1 : 0);
-    for (arma::uword p = 0; p < L.pairing.n_cols; ++p)
-        paired[L.pairing(0, p) * n_term + L.pairing(1, p)] = 1;
-    std::vector<std::vector<arma::uword>> link(n_site * n_term); // The propagation links of each pair, one per segment
-    for (arma::uword l = 0; l < n_link; ++l)
-        link[K.i_tx[l] * n_term + K.i_rx[l]].push_back(l);
-
-    qd_export E;
-    E.site_pos.set_size(3, n_site), E.site_ori.set_size(3, n_site);
-    for (size_t s = 0; s < n_site; ++s)
-    {
-        arma::uword i = S.site_nodes[s][0];
-        for (arma::uword j : S.site_nodes[s])
-            if (TX.sector[j] == 0)
-            {
-                i = j;
-                break;
-            }
-        arma::mat pos, o;
-        quadriga_lib::sample_track(TX, i, {}, pos, o);
-        E.site_pos.col(s) = pos.col(0), E.site_ori.col(s) = o.col(0);
+            sum += std::norm(C(r, p, 0));
+        return C.n_rows == 0 ? 0.0 : sum / (double)C.n_rows;
     }
-    E.cir_pos.resize(n_term), E.cir_ori.resize(n_term), E.cir_offset.set_size(n_term), E.dest_names.resize(n_term), E.site_links.resize(n_site);
-    for (size_t t = 0; t < n_term; ++t)
+
+    // Size limits of the parallel evaluation of node pairs in attach_terminals (one thread vs. 32, the loop follows serial work,
+    // so waking the threads costs about 0.3 ms): the LOS gain of a pair costs 4 us (generic antennas) to 23 us (32-element
+    // panel), 2x at 32 pairs for the panel; the RSRP of a pair about 0.4 ms (full TR ray sets), 2x at 4 pairs
+    constexpr size_t qd_par_attach_ls = 32;
+    constexpr size_t qd_par_attach_rsrp = 4;
+    // Links per batch of the rays that attach_terminals generates for "rsrp" without rays. UMa drop at 6 GHz (10,830 links in
+    // 232 groups of 1 to 426 links), 32 threads: 5.4 s and a peak of 1.95 GB, against 5.2 s and 2.25 GB in one batch and
+    // 5.9 s and 1.83 GB with 2048 links (batches of few groups leave threads idle); one thread: 0.29 GB, 0.52 GB in one batch
+    constexpr size_t qd_attach_batch = 4096;
+    // Positions [3, n] in the local coordinates of a QRT export: x and y minus the shift
+    arma::mat qd_local(arma::mat X, const arma::vec &shift)
     {
-        const arma::uword i = S.term_nodes[t][0];
-        quadriga_lib::sample_track(RX, i, {}, E.cir_pos[t], E.cir_ori[t]);
-        E.cir_offset[t] = (arma::u32)E.n_cir, E.dest_names[t] = RX.name[i];
-        E.n_cir += E.cir_pos[t].n_cols;
-        bool any = false;
+        if (X.n_cols > 0)
+            X.row(0) -= shift[0], X.row(1) -= shift[1];
+        return X;
+    }
+
+    // The content of a QRT export besides the paths: origins, destinations with their CIRs, the paired links and the shift
+    struct qd_export
+    {
+        arma::mat site_pos, site_ori;                     // Position and orientation (sector 0, else the first node) of each site, [3, n_site]
+        std::vector<arma::mat> cir_pos, cir_ori;          // Rows of the first node of each terminal, [n_term] of [3, n_row]
+        arma::u32_vec cir_offset;                         // First CIR of each terminal, [n_term]
+        std::vector<std::string> dest_names;              // Terminal names, [n_term]
+        std::vector<std::vector<arma::uword>> site_links; // Paired links of each site, terminal-major, [n_site]
+        arma::vec shift;                                  // Centroid of the site and CIR positions in x and y, [2]
+        arma::uword n_cir = 0;
+    };
+
+    // Checks of export_rays_qrt that need the pipeline, and the content of the file; throws before anything is written
+    qd_export qd_export_setup(const qd_pipe &P, const std::vector<std::vector<quadriga_lib::gbsm_rays>> &rays)
+    {
+        const quadriga_lib::layout &L = P.L;
+        const quadriga_lib::layout_links &K = P.K;
+        const quadriga_lib::layout_nodes &TX = L.tx, &RX = L.rx;
+        const qd_sides &S = P.S;
+        const arma::uword n_link = K.n_link();
+        const size_t n_site = S.n_site, n_term = S.n_term;
+        if (!P.qd && P.n_freq != 1)
+            throw std::invalid_argument("The method '" + K.method + "' exports one frequency, but 'center_freq' of the layout has " + std::to_string(P.n_freq) +
+                                        "; use one layout per frequency, or 'quadriga'.");
+        if (P.n_freq > 127)
+            throw std::invalid_argument("A QRT file holds at most 127 frequencies, but 'center_freq' of the layout has " + std::to_string(P.n_freq) + ".");
+        if (!L.wrap.is_empty())
+            throw std::invalid_argument("Input 'layout' has wrap-around, which a QRT file cannot hold (an origin has one position, the wrap images of a site "
+                                        "differ per terminal); clear 'wrap' and call 'init_link_states' again.");
+        if (n_site == 0)
+            throw std::invalid_argument("Input 'layout' has no Tx nodes.");
+        if (n_term == 0)
+            throw std::invalid_argument("Input 'layout' has no Rx nodes.");
+        for (arma::uword i = 0; i < TX.n_node(); ++i)
+            if (qd_site_moves(TX, i))
+                throw std::invalid_argument("Tx node '" + TX.name[i] + "' (sector " + std::to_string(TX.sector[i]) +
+                                            "): a QRT origin has one position; it must have one row and no speed.");
+        std::vector<char> paired(n_site * n_term, L.pairing.is_empty() ? 1 : 0);
+        for (arma::uword p = 0; p < L.pairing.n_cols; ++p)
+            paired[L.pairing(0, p) * n_term + L.pairing(1, p)] = 1;
+        std::vector<std::vector<arma::uword>> link(n_site * n_term); // The propagation links of each pair, one per segment
+        for (arma::uword l = 0; l < n_link; ++l)
+            link[K.i_tx[l] * n_term + K.i_rx[l]].push_back(l);
+
+        qd_export E;
+        E.site_pos.set_size(3, n_site), E.site_ori.set_size(3, n_site);
         for (size_t s = 0; s < n_site; ++s)
         {
-            if (!paired[s * n_term + t])
-                continue;
-            any = true;
-            const std::vector<arma::uword> &ls = link[s * n_term + t];
-            bool at_site = ls.empty(); // co-located at the first row: no propagation link
-            for (arma::uword r = 0; r < E.cir_pos[t].n_cols && !at_site; ++r)
-                at_site = arma::norm(E.cir_pos[t].col(r) - E.site_pos.col(s)) <= 1.0e-4;
-            if (at_site)
-                throw std::invalid_argument("Terminal '" + RX.name[i] + "' has a row at the position of site '" + TX.name[S.site_nodes[s][0]] +
-                                            "'; a CIR needs a LOS path of non-zero length.");
-            E.site_links[s].insert(E.site_links[s].end(), ls.begin(), ls.end());
+            arma::uword i = S.site_nodes[s][0];
+            for (arma::uword j : S.site_nodes[s])
+                if (TX.sector[j] == 0)
+                {
+                    i = j;
+                    break;
+                }
+            arma::mat pos, o;
+            quadriga_lib::sample_track(TX, i, {}, pos, o);
+            E.site_pos.col(s) = pos.col(0), E.site_ori.col(s) = o.col(0);
         }
-        if (!any)
-            throw std::invalid_argument("Terminal '" + RX.name[i] + "' has no site in 'pairing': each QRT destination needs the CIRs of at least one origin.");
+        E.cir_pos.resize(n_term), E.cir_ori.resize(n_term), E.cir_offset.set_size(n_term), E.dest_names.resize(n_term), E.site_links.resize(n_site);
+        for (size_t t = 0; t < n_term; ++t)
+        {
+            const arma::uword i = S.term_nodes[t][0];
+            quadriga_lib::sample_track(RX, i, {}, E.cir_pos[t], E.cir_ori[t]);
+            E.cir_offset[t] = (arma::u32)E.n_cir, E.dest_names[t] = RX.name[i];
+            E.n_cir += E.cir_pos[t].n_cols;
+            bool any = false;
+            for (size_t s = 0; s < n_site; ++s)
+            {
+                if (!paired[s * n_term + t])
+                    continue;
+                any = true;
+                const std::vector<arma::uword> &ls = link[s * n_term + t];
+                bool at_site = ls.empty(); // co-located at the first row: no propagation link
+                for (arma::uword r = 0; r < E.cir_pos[t].n_cols && !at_site; ++r)
+                    at_site = arma::norm(E.cir_pos[t].col(r) - E.site_pos.col(s)) <= 1.0e-4;
+                if (at_site)
+                    throw std::invalid_argument("Terminal '" + RX.name[i] + "' has a row at the position of site '" + TX.name[S.site_nodes[s][0]] +
+                                                "'; a CIR needs a LOS path of non-zero length.");
+                E.site_links[s].insert(E.site_links[s].end(), ls.begin(), ls.end());
+            }
+            if (!any)
+                throw std::invalid_argument("Terminal '" + RX.name[i] + "' has no site in 'pairing': each QRT destination needs the CIRs of at least one origin.");
+        }
+        if (!rays.empty())
+        {
+            if (rays.size() != n_link)
+                throw std::invalid_argument("Input 'rays' must be empty or hold the rays of all links of the layout (from 'generate_rays').");
+            for (size_t j = 0; j < rays.size(); ++j)
+                if (rays[j].size() != 1)
+                    throw std::invalid_argument("Entry " + std::to_string(j) + ": Input 'rays' must hold one object with all frequencies per link.");
+            qd_check_rays(L, rays);
+        }
+        E.shift = arma::sum(E.site_pos.rows(0, 1), 1);
+        for (const arma::mat &X : E.cir_pos)
+            E.shift += arma::sum(X.rows(0, 1), 1);
+        E.shift /= (double)(n_site + E.n_cir);
+        return E;
     }
-    if (!rays.empty())
-    {
-        if (rays.size() != n_link)
-            throw std::invalid_argument("Input 'rays' must be empty or hold the rays of all links of the layout (from 'generate_rays').");
-        for (size_t j = 0; j < rays.size(); ++j)
-            if (rays[j].size() != 1)
-                throw std::invalid_argument("Entry " + std::to_string(j) + ": Input 'rays' must hold one object with all frequencies per link.");
-        qd_check_rays(L, rays);
-    }
-    E.shift = arma::sum(E.site_pos.rows(0, 1), 1);
-    for (const arma::mat &X : E.cir_pos)
-        E.shift += arma::sum(X.rows(0, 1), 1);
-    E.shift /= (double)(n_site + E.n_cir);
-    return E;
-}
 
-// The paths of the CIRs of one link for qrt_file_append: per row of its segment the link gain and K-factor ratio of
-// stage 3, ssf_paths ("drift") in the coordinates of the layout, qrt_paths_from_scatterers in local coordinates
-std::vector<quadriga_lib::path> qd_export_link(qd_pipe &P, const qd_export &E, arma::uword l, const quadriga_lib::gbsm_rays &rays)
-{
-    const arma::uword t = P.K.i_rx[l], k = P.K.i_segment[l], off = P.L.rx.offset[P.S.term_nodes[t][0]];
-    const std::vector<arma::uword> &st = P.seg[t];
-    const arma::uword r0 = st[k] - off, r1 = k + 1 < st.size() ? st[k + 1] - off : E.cir_pos[t].n_cols; // rows of the segment
-    const quadriga_lib::gbsm_rays *r = &rays;
-    quadriga_lib::gbsm_rays with_scatterers;
-    if (r->fbs_pos.is_empty())
+    // The paths of the CIRs of one link for qrt_file_append: per row of its segment the link gain and K-factor ratio of
+    // stage 3, ssf_paths ("drift") in the coordinates of the layout, qrt_paths_from_scatterers in local coordinates
+    std::vector<quadriga_lib::path> qd_export_link(qd_pipe &P, const qd_export &E, arma::uword l, const quadriga_lib::gbsm_rays &rays)
     {
-        with_scatterers = *r;
-        quadriga_lib::ssf_scatterers(with_scatterers);
-        r = &with_scatterers;
+        const arma::uword t = P.K.i_rx[l], k = P.K.i_segment[l], off = P.L.rx.offset[P.S.term_nodes[t][0]];
+        const std::vector<arma::uword> &st = P.seg[t];
+        const arma::uword r0 = st[k] - off, r1 = k + 1 < st.size() ? st[k + 1] - off : E.cir_pos[t].n_cols; // rows of the segment
+        const quadriga_lib::gbsm_rays *r = &rays;
+        quadriga_lib::gbsm_rays with_scatterers;
+        if (r->fbs_pos.is_empty())
+        {
+            with_scatterers = *r;
+            quadriga_lib::ssf_scatterers(with_scatterers);
+            r = &with_scatterers;
+        }
+        const arma::mat R = E.cir_pos[t].cols(r0, r1 - 1), &T = P.groups[P.group[l]].tx;
+        arma::mat g, kfr, pg, fbs, lbs;
+        P.link_gain(l, arma::repmat(T, 1, R.n_cols), R, g, kfr);
+        const arma::mat tx = qd_local(T, E.shift);
+        std::vector<quadriga_lib::path> out;
+        for (arma::uword i = 0; i < R.n_cols; ++i)
+        {
+            arma::vec len;
+            arma::cube pm;
+            arma::u32_vec type;
+            quadriga_lib::ssf_paths(*r, g.row(i).t(), pg, len, pm, "drift", T, R.col(i), kfr.row(i).t(), nullptr, nullptr, nullptr, nullptr, &fbs, &lbs, &type);
+            std::vector<quadriga_lib::path> q = quadriga_lib::qrt_paths_from_scatterers(P.L.center_freq, tx, qd_local(R.col(i), E.shift), qd_local(fbs, E.shift),
+                                                                                        qd_local(lbs, E.shift), pg, pm, type, E.cir_offset[t] + (unsigned)(r0 + i));
+            out.insert(out.end(), std::make_move_iterator(q.begin()), std::make_move_iterator(q.end()));
+        }
+        return out;
     }
-    const arma::mat R = E.cir_pos[t].cols(r0, r1 - 1), &T = P.groups[P.group[l]].tx;
-    arma::mat g, kfr, pg, fbs, lbs;
-    P.link_gain(l, arma::repmat(T, 1, R.n_cols), R, g, kfr);
-    const arma::mat tx = qd_local(T, E.shift);
-    std::vector<quadriga_lib::path> out;
-    for (arma::uword i = 0; i < R.n_cols; ++i)
-    {
-        arma::vec len;
-        arma::cube pm;
-        arma::u32_vec type;
-        quadriga_lib::ssf_paths(*r, g.row(i).t(), pg, len, pm, "drift", T, R.col(i), kfr.row(i).t(), nullptr, nullptr, nullptr, nullptr, &fbs, &lbs, &type);
-        std::vector<quadriga_lib::path> q = quadriga_lib::qrt_paths_from_scatterers(P.L.center_freq, tx, qd_local(R.col(i), E.shift), qd_local(fbs, E.shift),
-                                                                                     qd_local(lbs, E.shift), pg, pm, type, E.cir_offset[t] + (unsigned)(r0 + i));
-        out.insert(out.end(), std::make_move_iterator(q.begin()), std::make_move_iterator(q.end()));
-    }
-    return out;
-}
 
-// Size limit of the parallel loop over the links of a site in export_rays_qrt (one thread vs. 32): a link costs about
-// 0.5 ms plus 0.25 ms per CIR. Passive wait policy: 1.6x at 3 one-row links, 2x at 4, 3.3x at 8; default policy: the
-// wake-up of the threads after serial work varied between runs from below 0.1 ms to 9 ms, unstable below 8 links and
-// 1.5x to 2x at 8; 8 is safe with both policies
-constexpr size_t qd_par_export = 8;
+    // Size limit of the parallel loop over the links of a site in export_rays_qrt (one thread vs. 32): a link costs about
+    // 0.5 ms plus 0.25 ms per CIR. Passive wait policy: 1.6x at 3 one-row links, 2x at 4, 3.3x at 8; default policy: the
+    // wake-up of the threads after serial work varied between runs from below 0.1 ms to 9 ms, unstable below 8 links and
+    // 1.5x to 2x at 8; 8 is safe with both policies
+    constexpr size_t qd_par_export = 8;
 } // namespace
 
 void qd_layout::update_link_confs(quadriga_lib::layout &L)
@@ -1924,7 +1921,6 @@ void qd_layout::update_link_confs(quadriga_lib::layout &L)
     arma::s64_vec seed = arma::conv_to<arma::s64_vec>::from(P.seed);
     L.links.i_conf = i_conf, L.links.gbsm_seed = seed;
 }
-
 
 /*!MD
 # generate_rays
@@ -2129,9 +2125,9 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
 MD!*/
 
 std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_from_rays(const layout &layout, const std::vector<std::vector<gbsm_rays>> &rays,
-                                                                           const uint_list &i_link, const uint_list &i_tx_node_in, const double_list &times_in,
-                                                                           const std::string &output, const std::string &mobility, double overlap, bool oxygen,
-                                                                           bool use_absolute_delays, bool link_gain, arma::umat *chan_ind)
+                                                                                const uint_list &i_link, const uint_list &i_tx_node_in, const double_list &times_in,
+                                                                                const std::string &output, const std::string &mobility, double overlap, bool oxygen,
+                                                                                bool use_absolute_delays, bool link_gain, arma::umat *chan_ind)
 {
     const arma::uvec &i_tx_node = i_tx_node_in.vec();
     const arma::vec &times = times_in.vec();
@@ -2269,7 +2265,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(con
             const arma::uword h = head[P.K.i_tx[l] * P.S.n_term + P.K.i_rx[l]];
             return std::make_tuple(P.group[h], h, P.K.i_segment[l]);
         };
-        std::sort(links.begin(), links.end(), [&](arma::uword x, arma::uword y) { return key(x) < key(y); });
+        std::sort(links.begin(), links.end(), [&](arma::uword x, arma::uword y)
+                  { return key(x) < key(y); });
     }
     const std::vector<qd_item> items = qd_items(P, links, pair, i_tx_node); // All channel links, canonical; j indexes 'links'
     const size_t batch = 256, n_item = items.size();
@@ -2475,8 +2472,7 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
                       const arma::uword l = all[i];
                       arma::mat g, kfr;
                       P.link_gain(l, P.groups[P.group[l]].tx, P.rx0(l), g, kfr);
-                      lg[l] = g(0, i_freq);
-                  });
+                      lg[l] = g(0, i_freq); });
 
     // Batches of the first-segment links: own rays are generated for one batch at a time and dropped after it, whole groups
     // of up to qd_attach_batch links together, a larger group split; given rays and "large_scale" use one batch
@@ -2540,8 +2536,7 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
                                                                                                per_freq ? 0 : i_freq, T, R, otx.col(i), orx.col(r), {}, {}, oxygen);
                                            V(r, i) = 10.0 * std::log10(qd_rsrp(ch, i_tx_port));
                                        }
-                                   });
-                      });
+                                   }); });
     }
 
     // The highest value of the nodes of each terminal; the serving node, ties to the lowest index
@@ -2666,8 +2661,7 @@ arma::vec quadriga_lib::export_rays_qrt(const std::string &fn, const layout &lay
                               {
                                   const arma::uword l = ls[j];
                                   qd_named("Terminal '" + E.dest_names[layout.links.i_rx[l]] + "': ", [&]
-                                           { paths[j] = qd_export_link(P, E, l, rays.empty() ? own[first + j][0] : rays[l][0]); });
-                              });
+                                           { paths[j] = qd_export_link(P, E, l, rays.empty() ? own[first + j][0] : rays[l][0]); }); });
                 std::vector<path> all;
                 for (auto &v : paths)
                     all.insert(all.end(), std::make_move_iterator(v.begin()), std::make_move_iterator(v.end()));
