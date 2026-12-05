@@ -41,17 +41,34 @@ static inline bool qd_in_range(const dtype *data, size_t n_elem, dtype min, dtyp
     return true;
 }
 
-// Power-weighted center of the elements of each port, [3, n_ports]; a port without finite power stays at the origin
-template <typename dtype>
-static arma::Mat<dtype> qd_port_centers(const arma::Mat<dtype> &element_pos, const arma::Mat<std::complex<dtype>> &pw)
+// Wave number 2 pi f / c of the phase between the elements for the stored center_freq f: 0 or NaN mean no phase
+static inline double qd_arrayant_wave_number(double center_freq, double propagation_speed)
 {
-    arma::Mat<dtype> centers(3, pw.n_cols, arma::fill::zeros);
-    for (arma::uword o = 0ULL; o < pw.n_cols; ++o)
+    return std::isnan(center_freq) ? 0.0 : 2.0 * arma::datum::pi * center_freq / propagation_speed;
+}
+
+// Weight power |w|^2 of each element and port in double, [n_elements, n_ports]
+template <typename dtype>
+static arma::mat qd_weight_power(const arma::Mat<std::complex<dtype>> &pw)
+{
+    arma::mat power(pw.n_rows, pw.n_cols);
+    for (arma::uword k = 0ULL; k < pw.n_elem; ++k)
+        power[k] = std::norm(std::complex<double>(pw[k]));
+    return power;
+}
+
+// Power-weighted center of the elements of each port, [3, n_ports]; power: weight power of each element and port,
+// [n_elements, n_ports]; a port without finite power stays at the origin
+template <typename dtype>
+static arma::Mat<dtype> qd_port_centers(const arma::Mat<dtype> &element_pos, const arma::mat &power)
+{
+    arma::Mat<dtype> centers(3, power.n_cols, arma::fill::zeros);
+    for (arma::uword o = 0ULL; o < power.n_cols; ++o)
     {
         double total = 0.0, sum[3] = {0.0, 0.0, 0.0};
-        for (arma::uword i = 0ULL; i < pw.n_rows; ++i)
+        for (arma::uword i = 0ULL; i < power.n_rows; ++i)
         {
-            const double p = (double)std::norm(pw.at(i, o));
+            const double p = power.at(i, o);
             total += p;
             for (arma::uword d = 0ULL; d < 3ULL; ++d)
                 sum[d] += p * (double)element_pos.at(d, i);
@@ -112,7 +129,8 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
 
 ## Inputs:
 - **`ant`** — Valid arrayant
-- **`arrayant_vec`** — Vector form: non-empty vector of arrayant objects that passes [[is_valid]]
+- **`arrayant_vec`** — Vector form: non-empty vector of arrayant objects that passes [[is_valid]]; with more than one
+  entry, each `center_freq` > 0
 - **`azimuth_grid_new`** *(optional)* — Output azimuth grid in rad; empty: the input grid (of the first entry)
 - **`elevation_grid_new`** *(optional)* — Output elevation grid in rad; empty: the input grid (of the first entry)
 - **`freq_new`** *(optional)* — Vector form: output frequencies in Hz, positive and finite; empty: the `center_freq` of
@@ -121,8 +139,9 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
   speed of light for radio waves, use about 343 for acoustic arrays (e.g. from [[generate_speaker]])
 - **`center_ports`** *(optional)* — If `true`, places each port $p$ at the power-weighted center of its elements,
   $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
-  zero weights stays at the origin. A plane-wave channel is unchanged, and the slower phase over angle makes
-  interpolation of coupled sub-arrays more accurate
+  zero weights stays at the origin; vector form: with $\lvert w_{i,p} \rvert^2$ averaged over the entries, one position
+  for all output frequencies. A plane-wave channel is unchanged, and the slower phase over angle makes interpolation
+  of coupled sub-arrays more accurate
 
 ## Returns:
 - New `arrayant` with `n_ports` elements, each holding the pattern of that port; `name` is kept, and so is `center_freq`
@@ -198,9 +217,8 @@ quadriga_lib::arrayant<dtype> quadriga_lib::apply_port_weights(const arrayant<dt
     qd_interpolate_pattern_dispatch<dtype>(ant, azimuth, elevation, i_element, orientation, *p_element_pos,
                                            Vi, Hi, &dist, nullptr, nullptr, nullptr, 1);
 
-    // Apply phase shift caused by element positions
-    double lambda = (double)propagation_speed / (double)ant.center_freq;
-    dtype wave_no = dtype(2.0 * arma::datum::pi / lambda);
+    // Apply phase shift caused by element positions (none for a center_freq of 0 or NaN)
+    dtype wave_no = dtype(qd_arrayant_wave_number((double)ant.center_freq, (double)propagation_speed));
     arma::Mat<std::complex<dtype>> phase(arma::cos(wave_no * dist), arma::sin(-wave_no * dist));
     Vi = Vi % phase, Hi = Hi % phase;
 
@@ -212,7 +230,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::apply_port_weights(const arrayant<dt
     {
         const arma::Mat<std::complex<dtype>> &pw = ant.port_weights;
         if (center_ports)
-            port_pos = qd_port_centers(*p_element_pos, pw);
+            port_pos = qd_port_centers(*p_element_pos, qd_weight_power(pw));
 
         for (arma::uword i = 0ULL; i < n_elements; ++i)
         {
@@ -339,8 +357,9 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
     // Interpolate fields across angles and freq; pass zero element_pos so no phase is baked in
     arma::Mat<dtype> zero_pos(3, n_elements, arma::fill::zeros);
     arma::Cube<std::complex<dtype>> V, H;
+    // (freq_new as given: its default, the center_freq of the entries, may be 0 or NaN for a single entry)
     quadriga_lib::interpolate_pattern<dtype>(arrayant_vec, azimuth, elevation, V, H,
-                                                    freq_grid, {}, {}, zero_pos, 1);
+                                             freq_new_in, {}, {}, zero_pos, 1);
 
     // Geometric dist matrix: dist(e, a) = element_pos[:,e] · wave_direction(az[a], el[a])
     arma::Mat<dtype> dist(n_elements, n_ang, arma::fill::none);
@@ -370,10 +389,25 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
     arma::Col<double> f_in_d(n_freq);
     for (arma::uword i = 0; i < n_freq; ++i)
         f_in_d(i) = (double)arrayant_vec[i].center_freq;
-    arma::uvec sort_idx = arma::sort_index(f_in_d);
+    arma::uvec sort_idx = (n_freq > 1) ? arma::uvec(arma::sort_index(f_in_d)) : arma::uvec(1, arma::fill::zeros);
     arma::Col<double> f_in_sorted(n_freq);
     for (arma::uword i = 0; i < n_freq; ++i)
         f_in_sorted(i) = f_in_d(sort_idx(i));
+
+    // Port positions: power-weighted centers with the weight power averaged over the entries, so that all output
+    // frequencies share the element positions (the scale of the average cancels)
+    arma::Mat<dtype> port_pos(3, n_ports_out, arma::fill::zeros);
+    if (center_ports)
+    {
+        arma::mat power(n_elements, n_ports_out, arma::fill::eye);
+        if (!no_port_weights)
+        {
+            power.zeros();
+            for (const auto &a : arrayant_vec)
+                power += qd_weight_power(a.port_weights);
+        }
+        port_pos = qd_port_centers(element_pos_used, power);
+    }
 
     // Build output entries
     std::vector<quadriga_lib::arrayant<dtype>> output(n_freq_new);
@@ -382,7 +416,8 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
     for (arma::uword f = 0; f < n_freq_new; ++f)
     {
         double f_new = (double)freq_grid(f);
-        dtype wave_no = dtype(2.0 * arma::datum::pi * f_new / C0);
+        const double wave_no_d = qd_arrayant_wave_number(f_new, C0); // A single entry may store 0 or NaN (no phase)
+        dtype wave_no = dtype(wave_no_d);
 
         // Port weights for this output frequency (linear interp of complex port weights, clamped)
         arma::Mat<std::complex<dtype>> pw;
@@ -441,12 +476,8 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
             }
         }
 
-        arma::Mat<dtype> port_pos(3, n_ports_out, arma::fill::zeros);
         if (center_ports)
-        {
-            port_pos = qd_port_centers(element_pos_used, pw);
-            qd_move_port_phase(Vo, Ho, port_pos, azimuth, elevation, 2.0 * arma::datum::pi * f_new / C0);
-        }
+            qd_move_port_phase(Vo, Ho, port_pos, azimuth, elevation, wave_no_d);
 
         // Write output entry
         quadriga_lib::arrayant<dtype> &out = output[f];

@@ -806,8 +806,9 @@ TEST_CASE("generate_antenna custom - element defaults, flat cuts and validation"
 
 TEST_CASE("Antenna array generators - grid resolution")
 {
-    // NaN and values <= 0 select the default (1 degree; omni and xpol 10 degree); infinite values and values below 0.1 or above 90 degree throw
-    for (double res : {qd_inf, -qd_inf, 0.09, 1.0e-300, 90.5, 1000.0})
+    // NaN and values <= 0 (also -Inf) select the default (1 degree; omni and xpol 10 degree); +Inf and values below 0.1
+    // or above 90 degree throw
+    for (double res : {qd_inf, 0.09, 1.0e-300, 90.5, 1000.0})
     {
         INFO("res = " << res);
         CHECK_THROWS_AS(quadriga_lib::generate_antenna<double>("omni", res), std::invalid_argument);
@@ -820,8 +821,13 @@ TEST_CASE("Antenna array generators - grid resolution")
         CHECK_THROWS_AS(quadriga_lib::generate_irs<double>(res, 3.0e9, {}, {}, {}, {}, {}, {}, {}, {}, {}, {0.0, 0.0}, {0.0, 0.0}), std::invalid_argument);
     }
     CHECK_THROWS_AS(quadriga_lib::generate_antenna<float>("omni", std::numeric_limits<float>::denorm_min()), std::invalid_argument);
-    for (double res : {qd_nan, 0.0, -5.0})
+    for (double res : {qd_nan, 0.0, -5.0, -qd_inf})
+    {
         CHECK(quadriga_lib::generate_antenna<double>("dipole", res).n_azimuth() == 361);
+        CHECK(quadriga_lib::generate_antenna<double>("custom", res, NAN, {90.0, 90.0}).n_azimuth() == 361);
+        CHECK(quadriga_lib::generate_antenna<double>("omni", res).n_azimuth() == 37);
+        CHECK(quadriga_lib::generate_irs<double>(res, 3.0e9, {}, {}, {}, {}, {}, {}, {}, {}, {}, {0.0, 0.0}, {0.0, 0.0}).n_azimuth() == 73);
+    }
     CHECK(quadriga_lib::generate_antenna<double>("omni", 90.0).n_azimuth() == 5);
 }
 

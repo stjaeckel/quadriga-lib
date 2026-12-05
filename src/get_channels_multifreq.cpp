@@ -263,13 +263,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
     check_freq(freq, "freq"), check_freq(freq_new, "freq_new");
     if (!(propagation_speed > zero) || !std::isfinite(propagation_speed))
         throw std::invalid_argument("Input 'propagation_speed' must be positive and finite.");
-    for (const auto *arr : {&tx_array, &rx_array})
-        for (size_t i = 0; arr->size() > 1 && i < arr->size(); ++i)
-            if (!((*arr)[i].center_freq > dtype(0.0)) || !std::isfinite((*arr)[i].center_freq))
-                throw std::invalid_argument("Entry " + std::to_string(i) + ": Input '" +
-                                            (arr == &tx_array ? "tx_array" : "rx_array") +
-                                            "' must have a positive and finite center_freq when it has more than " +
-                                            "one entry.");
+    qd_arrayant_vec_check_freq(tx_array, "tx_array"), qd_arrayant_vec_check_freq(rx_array, "rx_array");
 
     // 0 paths: all path inputs empty; 'fbs_pos' of size [0, n] with n > 0 gives n paths without data (missing data)
     const bool no_paths = fbs_pos.n_elem == 0 && fbs_pos.n_cols == 0 && lbs_pos.n_elem == 0 && path_gain.n_elem == 0 &&

@@ -73,7 +73,7 @@ Arrayant struct
 | `elevation_grid` | `[1, n_elevation]` | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
 | `element_pos` | `[3, n_elements]` or empty | Element (x, y, z) positions relative to the phase center, in m |
 | `port_weights` | `[n_elements, n_ports]` or empty | Port weights, complex |
-| `center_freq` | scalar | Center frequency in Hz |
+| `center_freq` | scalar | Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no phase between the elements |
 | `name` | char | Name of the antenna array object |
 
 - **Inputs**: `e_theta`, `e_phi`, `azimuth_grid` and `elevation_grid` are mandatory; the others are optional (defaults:
@@ -100,18 +100,20 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
 ```
 
 ## Inputs:
-- **`arrayant_in`** — Arrayant struct ([[arrayant]]), or 1xN struct array for a multi-frequency array
+- **`arrayant_in`** — Arrayant struct ([[arrayant]]), or 1xN struct array for a multi-frequency array; with more than
+  one entry, each `center_freq` > 0
 - **`freq_new`** — Output frequencies in Hz, positive and finite; a 1x1 struct has one pattern, so that only the phase
-  of the element positions follows `freq_new`; `[n_freq_new]`; default: the `center_freq` of the entries, one output per
-  entry
+  of the element positions follows `freq_new`, and a single value is stored as its `center_freq` (finite and >= 0, or
+  NaN; 0 or NaN: no phase); `[n_freq_new]`; default: the `center_freq` of the entries, one output per entry
 - **`azimuth_grid_new`** — Output azimuth grid in rad; default: the input grid (of the first entry)
 - **`elevation_grid_new`** — Output elevation grid in rad; default: the input grid (of the first entry)
 - **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; 299792458 is the speed of light for
   radio waves, use about 343 for acoustic arrays (e.g. from [[generate_speaker]]); default: 299792458
 - **`center_ports`** — If `true`, places each port $p$ at the power-weighted center of its elements,
   $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
-  zero weights stays at the origin. A plane-wave channel is unchanged, and the slower phase over angle makes
-  interpolation of coupled sub-arrays more accurate; default: `false`
+  zero weights stays at the origin; struct array: with $\lvert w_{i,p} \rvert^2$ averaged over the entries, one position
+  for all output frequencies. A plane-wave channel is unchanged, and the slower phase over angle makes interpolation
+  of coupled sub-arrays more accurate; default: `false`
 
 ## Output:
 - **`arrayant_out`** — Arrayant struct with `n_ports` elements, each holding the pattern of that port; `name` is kept,
@@ -139,6 +141,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (!mxIsStruct(prhs[0]) || mxGetNumberOfElements(prhs[0]) == 0)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'arrayant_in' must be an arrayant struct or struct array.");
 
+    // The order differs from the C++ vector form (freq_new before the output grids): freq_new is the input given most
+    // often, and MATLAB has no keyword arguments
     const arma::vec freq_new = (nrhs < 2) ? arma::vec() : qd_mex_get_Col<double>(prhs[1], false, "freq_new");
     const arma::vec az = (nrhs < 3) ? arma::vec() : qd_mex_get_Col<double>(prhs[2], false, "azimuth_grid_new");
     const arma::vec el = (nrhs < 4) ? arma::vec() : qd_mex_get_Col<double>(prhs[3], false, "elevation_grid_new");
@@ -155,8 +159,12 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     }
 
     auto ant = qd_mex_struct2arrayant(prhs[0], false, false, "arrayant_in"); // Validated by the C++ function
-    if (freq_new.n_elem == 1) // Scalar frequency override
+    if (freq_new.n_elem == 1) // Stored as the center_freq of the single-frequency array (0 or NaN: no phase)
+    {
+        if (freq_new[0] < 0.0 || std::isinf(freq_new[0]))
+            mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'freq_new' must be finite and >= 0, or NaN, for a single-frequency array.");
         ant.center_freq = freq_new[0];
+    }
 
     quadriga_lib::arrayant<double> arrayant_out;
     CALL_QD(arrayant_out = quadriga_lib::apply_port_weights(ant, az, el, propagation_speed, center_ports));

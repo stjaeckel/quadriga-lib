@@ -88,7 +88,10 @@ static inline py::dict qd_python_arrayant2dict_multi(const std::vector<quadriga_
     output["e_theta"] = qd_python_stack2numpy(&vec_et);
     output["e_phi"] = qd_python_stack2numpy(&vec_ep);
 
-    // Shared fields from first entry
+    // Shared fields from first entry; the dict holds one set of element positions
+    for (size_t f = 1; f < n_freq; ++f)
+        if (arma::size(ant[f].element_pos) != arma::size(a0.element_pos) || arma::any(arma::vectorise(ant[f].element_pos != a0.element_pos)))
+            throw std::invalid_argument("Entry " + std::to_string(f) + ": Element positions do not match the first entry.");
     output["azimuth_grid"] = qd_python_copy2numpy(&a0.azimuth_grid);
     output["elevation_grid"] = qd_python_copy2numpy(&a0.elevation_grid);
     output["element_pos"] = qd_python_copy2numpy(&a0.element_pos);

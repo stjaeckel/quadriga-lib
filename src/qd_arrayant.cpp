@@ -81,7 +81,7 @@ Class for storing and manipulating an array of antenna or acoustic elements
 | `arma::Col<dtype> elevation_grid`             | `[n_elevation]`                        | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
 | `arma::Mat<dtype> element_pos`                | `[3, n_elements]` or empty             | Element positions relative to the phase center, in m           |
 | `arma::Mat<std::complex<dtype>> port_weights` | `[n_elements, n_ports]` or empty       | Port weights                                                   |
-| `dtype center_freq`                           | scalar                                 | Center frequency in Hz; default 299792458                      |
+| `dtype center_freq`                           | scalar                                 | Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no phase between the elements; default 299792458 |
 | `std::string name`                            | string                                 | Name of the antenna array object                               |
 
 ## Member functions:<br>
@@ -104,9 +104,9 @@ Class for storing and manipulating an array of antenna or acoustic elements
 - **Value range**: field values and port weights must be finite with magnitudes below about 1e18; larger values overflow
   in the interpolation and in the channel functions and give NaN results
 - **Validation**: `is_valid()` always checks the data: sizes of all members, ranges and order of the angle grids, sizes
-  of element positions and port weights. A passing check marks the object as validated: the library functions then skip
-  the full check as long as no data member was reallocated or resized; values changed in place after the check are not
-  seen by them
+  of element positions and port weights, and `center_freq`. A passing check marks the object as validated: the library
+  functions then skip the full check, except for `center_freq`, which is always tested, as long as no data member was
+  reallocated or resized; values changed in place after the check are not seen by them
 - **Threads and copies**: the mark is updated atomically, so `is_valid()` may be called while other threads read the
   object; a copy is marked if its source passes the full check, a moved-to object takes over the mark of its source
 
@@ -217,13 +217,13 @@ quadriga_lib::arrayant<dtype> &quadriga_lib::arrayant<dtype>::operator=(const ar
 // so data pointers can change. The target of a marked source is marked with its own pointers (no check, the target
 // takes over the data of the source); the source loses its mark.
 template <typename dtype>
-quadriga_lib::arrayant<dtype>::arrayant(arrayant &&other)
+quadriga_lib::arrayant<dtype>::arrayant(arrayant &&other) noexcept
 {
     *this = std::move(other);
 }
 
 template <typename dtype>
-quadriga_lib::arrayant<dtype> &quadriga_lib::arrayant<dtype>::operator=(arrayant &&other)
+quadriga_lib::arrayant<dtype> &quadriga_lib::arrayant<dtype>::operator=(arrayant &&other) noexcept
 {
     if (this == &other)
         return *this;

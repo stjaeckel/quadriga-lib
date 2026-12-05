@@ -249,9 +249,10 @@ class test_case(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             quadriga_lib.arrayant.interpolate_pattern(bad, self.az, self.el)
         self.assertIn("'azimuth_grid' must be between -pi and pi", str(ctx.exception))
-        with self.assertRaises(ValueError) as ctx:
-            quadriga_lib.arrayant.interpolate_pattern(self.ant_m, self.az, self.el, freq_new=[1e9, np.inf])
-        self.assertIn("'freq_new' must contain finite values", str(ctx.exception))
+        for bad in (np.inf, 0.0, -1e9):
+            with self.assertRaises(ValueError) as ctx:
+                quadriga_lib.arrayant.interpolate_pattern(self.ant_m, self.az, self.el, freq_new=[1e9, bad])
+            self.assertIn("'freq_new' must be positive and finite", str(ctx.exception))
         # From the wrapper
         for flag in ("dist", "local_angles"):
             with self.assertRaises(ValueError) as ctx:

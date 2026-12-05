@@ -910,8 +910,8 @@ TEST_CASE("Multifreq - Frequencies, propagation speed and path gains are checked
         CHECK_THROWS_WITH(run(tx, rx, g, f, f_new, 299792458.0), "Input 'path_gain' must be finite and >= 0.");
     }
 
-    // Two entries: 0, NaN, Inf or a negative value throws, naming the array and the entry; one entry keeps a stored 0
-    // or NaN
+    // Two entries: 0 or NaN throws, naming the array and the entry; one entry keeps a stored 0 or NaN; Inf or a
+    // negative value is an invalid array
     auto omni_2 = omni;
     omni_2.center_freq = 2.0e9;
     for (double v : {0.0, arma::datum::nan, arma::datum::inf, -1.0e9})
@@ -919,12 +919,21 @@ TEST_CASE("Multifreq - Frequencies, propagation speed and path gains are checked
         auto bad = omni;
         bad.center_freq = v;
         const std::vector<quadriga_lib::arrayant<double>> two = {omni_2, bad};
-        CHECK_THROWS_WITH(run(two, rx, pg, f, f_new, 299792458.0),
-                          "Entry 1: Input 'tx_array' must have a positive and finite center_freq when it has more than one entry.");
-        CHECK_THROWS_WITH(run(tx, two, pg, f, f_new, 299792458.0),
-                          "Entry 1: Input 'rx_array' must have a positive and finite center_freq when it has more than one entry.");
         if (!(std::abs(v) > 0.0)) // 0 and NaN
+        {
+            CHECK_THROWS_WITH(run(two, rx, pg, f, f_new, 299792458.0),
+                              "Entry 1: Input 'tx_array' must have a positive and finite center_freq when it has more than one entry.");
+            CHECK_THROWS_WITH(run(tx, two, pg, f, f_new, 299792458.0),
+                              "Entry 1: Input 'rx_array' must have a positive and finite center_freq when it has more than one entry.");
             CHECK_NOTHROW(run(wrap_single(bad), wrap_single(bad), pg, f, f_new, 299792458.0));
+        }
+        else
+        {
+            CHECK_THROWS_WITH(run(two, rx, pg, f, f_new, 299792458.0),
+                              "Input 'tx_array' is not valid: Entry 1: Value of 'center_freq' must be finite and >= 0, or NaN.");
+            CHECK_THROWS_WITH(run(tx, two, pg, f, f_new, 299792458.0),
+                              "Input 'rx_array' is not valid: Entry 1: Value of 'center_freq' must be finite and >= 0, or NaN.");
+        }
     }
 }
 

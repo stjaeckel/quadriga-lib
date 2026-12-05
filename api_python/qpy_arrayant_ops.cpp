@@ -77,7 +77,7 @@ Arrayant dict
 | `elevation_grid` | `(n_elevation,)` | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
 | `element_pos` | `(3, n_elements)` or empty | Element (x, y, z) positions relative to the phase center, in m |
 | `port_weights` | `(n_elements, n_ports)` or empty | Port weights, complex |
-| `center_freq` | scalar; `(n_freq,)` for a multi-frequency array | Center frequency in Hz |
+| `center_freq` | scalar; `(n_freq,)` for a multi-frequency array | Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no phase between the elements |
 | `name` | str | Name of the antenna array object |
 
 - **Inputs**: `e_theta`, `e_phi`, `azimuth_grid` and `elevation_grid` are mandatory; the others are optional (defaults:
@@ -274,12 +274,12 @@ Apply the port weights of an antenna array: one pattern per port
 ```
 # Single frequency
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant )
-arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid, \
-    elevation_grid, strict )
+arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid_new, \
+    elevation_grid_new, strict )
 
 # Multiple frequencies (freq_new as a 1D array, or a frequency-dependent input antenna)
-arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid, \
-    elevation_grid, strict )
+arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid_new, \
+    elevation_grid_new, strict )
 
 # Acoustic array (speed of sound)
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, propagation_speed=343.0 )
@@ -289,18 +289,20 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, center_ports=
 ```
 
 ## Inputs:
-- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array
-- **`freq_new`** — Output frequencies in Hz, positive and finite; a scalar <= 0 counts as not given; a 3D input has one
-  pattern, so that only the phase of the element positions follows `freq_new`; scalar or `(n_freq_new,)`; default:
-  `None` (the `center_freq` of the entries, one output per entry)
-- **`azimuth_grid`** — Output azimuth grid in rad; `(n_azimuth_out,)`; default: `None` (the input grid)
-- **`elevation_grid`** — Output elevation grid in rad; `(n_elevation_out,)`; default: `None` (the input grid)
+- **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array; with more than one
+  entry, each `center_freq` > 0
+- **`freq_new`** — Output frequencies in Hz, positive and finite; a 3D input has one pattern, so that only the phase of
+  the element positions follows `freq_new`, and a scalar is stored as its `center_freq` (finite and >= 0, or NaN; 0 or
+  NaN: no phase); scalar or `(n_freq_new,)`; default: `None` (the `center_freq` of the entries, one output per entry)
+- **`azimuth_grid_new`** — Output azimuth grid in rad; `(n_azimuth_out,)`; default: `None` (the input grid)
+- **`elevation_grid_new`** — Output elevation grid in rad; `(n_elevation_out,)`; default: `None` (the input grid)
 - **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; the default is the speed of light
   for radio waves, use about 343 for acoustic arrays (e.g. from [[generate_speaker]]); default: 299792458.0
 - **`center_ports`** — If `True`, places each port $p$ at the power-weighted center of its elements,
   $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
-  zero weights stays at the origin. A plane-wave channel is unchanged, and the slower phase over angle makes
-  interpolation of coupled sub-arrays more accurate; default: `False`
+  zero weights stays at the origin; 4D input: with $\lvert w_{i,p} \rvert^2$ averaged over the entries, one position for
+  all output frequencies. A plane-wave channel is unchanged, and the slower phase over angle makes interpolation of
+  coupled sub-arrays more accurate; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -323,35 +325,36 @@ MD!*/
 
 py::dict apply_port_weights(const py::dict &arrayant,
                             py::handle freq_new,
-                            py::handle azimuth_grid,
-                            py::handle elevation_grid,
+                            py::handle azimuth_grid_new,
+                            py::handle elevation_grid_new,
                             double propagation_speed,
-                            bool center_ports,
+                            const py::handle &center_ports,
                             const py::handle &strict)
 {
     // Optional output grids (empty Col = keep the input grid)
-    const auto azimuth_grid_a = qd_python_numpy2arma_Col<double>(azimuth_grid, true);
-    const auto elevation_grid_a = qd_python_numpy2arma_Col<double>(elevation_grid, true);
-
-    // A scalar freq_new <= 0 is no override
-    arma::vec freq_new_a = qd_python_numpy2arma_Col<double>(freq_new, false); // Copy: may be reset below
-    if (freq_new_a.n_elem == 1 && freq_new_a[0] <= 0.0)
-        freq_new_a.reset();
+    const auto azimuth_grid_a = qd_python_numpy2arma_Col<double>(azimuth_grid_new, true);
+    const auto elevation_grid_a = qd_python_numpy2arma_Col<double>(elevation_grid_new, true);
+    const bool center_ports_b = qd_python_flag(center_ports, false, "center_ports");
+    const arma::vec freq_new_a = qd_python_numpy2arma_Col<double>(freq_new, false); // None: not given
 
     // Length 1 for a single-frequency dict
-    auto ant = qd_python_dict2arrayant_multi(arrayant, "arrayant", strict, true, false, true);
+    auto ant = qd_python_dict2arrayant_multi(arrayant, "arrayant", strict, true, false, false); // Validated by the C++ function
 
     // Multi-frequency branch: frequency-dependent input, or a freq_new vector with > 1 entry
     if (ant.size() > 1 || freq_new_a.n_elem > 1)
     {
-        auto out = quadriga_lib::apply_port_weights(ant, azimuth_grid_a, elevation_grid_a, freq_new_a, propagation_speed, center_ports);
+        auto out = quadriga_lib::apply_port_weights(ant, azimuth_grid_a, elevation_grid_a, freq_new_a, propagation_speed, center_ports_b);
         return qd_python_arrayant2dict_multi(out);
     }
 
-    if (freq_new_a.n_elem == 1)
+    if (freq_new_a.n_elem == 1) // Stored as the center_freq of the single-frequency array (0 or NaN: no phase)
+    {
+        if (freq_new_a[0] < 0.0 || std::isinf(freq_new_a[0]))
+            throw std::invalid_argument("Input 'freq_new' must be finite and >= 0, or NaN, for a single-frequency array.");
         ant[0].center_freq = freq_new_a[0];
+    }
 
-    auto arrayant_out = quadriga_lib::apply_port_weights(ant[0], azimuth_grid_a, elevation_grid_a, propagation_speed, center_ports);
+    auto arrayant_out = quadriga_lib::apply_port_weights(ant[0], azimuth_grid_a, elevation_grid_a, propagation_speed, center_ports_b);
     return qd_python_arrayant2dict(arrayant_out);
 }
 

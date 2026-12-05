@@ -153,7 +153,9 @@ assert_throws( @() quadriga_lib.interpolate_pattern( ant, az, el, 3 ), '''i_elem
 assert_throws( @() quadriga_lib.interpolate_pattern( ant, az, el, [], [], [], [], 3 ), ...
     'Input ''use_kernel'' must be 0, 1 or 2.' );                                       % C++
 assert_throws( @() quadriga_lib.interpolate_pattern( ant_m, az, el, [], [], [], [1e9, NaN] ), ...
-    'Input ''freq_new'' must contain finite values.' );                               % C++, multi-frequency
+    'Input ''freq_new'' must be positive and finite.' );                              % C++, multi-frequency
+assert_throws( @() quadriga_lib.interpolate_pattern( ant_m, az, el, [], [], [], [1e9, 0] ), ...
+    'Input ''freq_new'' must be positive and finite.' );                              % C++, multi-frequency
 assert_throws( @() out0( ant, az, el(1:2) ), 'must have the same size' );                % C++ called with 0 outputs
 
 end

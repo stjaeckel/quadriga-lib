@@ -29,15 +29,16 @@ namespace quadriga_lib
         arma::Col<dtype> elevation_grid;        // Elevation angles in rad, in [-pi/2, pi/2], strictly increasing; [n_elevation]
         arma::Mat<dtype> element_pos;           // Element positions in local Cartesian coords; [3, n_elements] or empty
         arma::Mat<std::complex<dtype>> port_weights; // Port weights; [n_elements, n_ports] or empty (identity)
-        dtype center_freq = dtype(299792458.0); // Center frequency
+        dtype center_freq = dtype(299792458.0); // Center frequency in Hz; 0 or NaN: no phase between the elements
         arrayant() {};                          // Default constructor
 
         // Copy: the target is marked as validated when the source passes the full check; move: the target takes over
-        // the mark of the source (cache pointing to the target's own data)
+        // the mark of the source (cache pointing to the target's own data); moves do not throw, so std::vector moves
+        // its entries when it grows
         arrayant(const arrayant &other);
-        arrayant(arrayant &&other);
+        arrayant(arrayant &&other) noexcept;
         arrayant &operator=(const arrayant &other);
-        arrayant &operator=(arrayant &&other);
+        arrayant &operator=(arrayant &&other) noexcept;
 
         // Functions to determine the size of the array properties
         arma::uword n_elevation() const; // Number of elevation angles

@@ -19,15 +19,15 @@
 #include <string>
 #include <vector>
 
-// Grid resolution in degrees for the pattern generators: NaN and values <= 0 select the default; infinite values and
-// values below 0.1 deg (a 0.1 deg grid has 3601 x 1801 samples per element) or above 90 deg throw
+// Grid resolution in degrees for the pattern generators: NaN and values <= 0 (also -Inf) select the default; values below
+// 0.1 deg (a 0.1 deg grid has 3601 x 1801 samples per element) or above 90 deg (also +Inf) throw
 // Used by:
 // - generate_antenna.cpp (qd_arrayant_grid, qd_polarized_element, generate_irs)
 // - generate_speaker.cpp (generate_speaker)
 template <typename dtype>
 static inline dtype qd_arrayant_grid_resolution(dtype res, dtype res_default, const char *name)
 {
-    if (std::isinf(res) || (res > (dtype)0.0 && res < (dtype)0.1) || res > (dtype)90.0)
+    if ((res > (dtype)0.0 && res < (dtype)0.1) || res > (dtype)90.0)
         throw std::invalid_argument(std::string("Input '") + name + "' must be between 0.1 and 90 degrees, or NaN or <= 0 for the default.");
     return (std::isnan(res) || res <= (dtype)0.0) ? res_default : res;
 }
@@ -50,6 +50,20 @@ static inline double qd_inverse_max_field(const std::complex<dtype> *e_theta, co
         m = x > m ? x : m;
     }
     return 1.0 / m;
+}
+
+// Center frequencies of a multi-frequency array pick the entries to interpolate: with more than one entry, each must
+// be positive and finite (a single entry may store 0 or NaN); throws std::invalid_argument naming the entry and 'name'
+// Used by:
+// - get_channels_multifreq.cpp (get_channels_multifreq)
+// - interpolate_pattern.cpp (interpolate_pattern)
+template <typename dtype>
+static inline void qd_arrayant_vec_check_freq(const std::vector<quadriga_lib::arrayant<dtype>> &arrayant_vec, const char *name)
+{
+    for (size_t i = 0; arrayant_vec.size() > 1 && i < arrayant_vec.size(); ++i)
+        if (!(arrayant_vec[i].center_freq > dtype(0.0)) || !std::isfinite(arrayant_vec[i].center_freq))
+            throw std::invalid_argument("Entry " + std::to_string(i) + ": Input '" + name +
+                                        "' must have a positive and finite center_freq when it has more than one entry.");
 }
 
 // Resolves the kernel selector 'use_kernel' of the arrayant interpolation functions to the kernel that runs: 1
@@ -137,8 +151,9 @@ namespace quadriga_lib
 }
 
 // Validity cache of an arrayant (member check_ptr): the data pointers of the members at the last passed check.
-// The cache matches when all pointers are unchanged and the member sizes still fit together (Armadillo can keep a
-// data pointer when a member is resized); empty element_pos (zeros) and port weights (identity) fit.
+// The cache matches when all pointers are unchanged, the member sizes still fit together (Armadillo can keep a
+// data pointer when a member is resized) and center_freq, which no pointer covers, is valid; empty element_pos (zeros)
+// and port weights (identity) fit.
 // A matching cache does not prove that the values are unchanged.
 // Used by:
 // - qd_arrayant.cpp (arrayant::operator=)
@@ -150,7 +165,8 @@ static inline bool qd_arrayant_cache_matches(const quadriga_lib::arrayant<dtype>
     const void *p[6];
     for (int i = 0; i < 6; ++i)
         p[i] = quadriga_lib::qd_arrayant_access::check_ptr(ant)[i].load(std::memory_order_relaxed);
-    return arma::size(ant.e_phi) == arma::size(ant.e_theta) &&
+    return !(ant.center_freq < dtype(0.0)) && !std::isinf(ant.center_freq) &&
+           arma::size(ant.e_phi) == arma::size(ant.e_theta) &&
            ant.azimuth_grid.n_elem == ant.e_theta.n_cols &&
            ant.elevation_grid.n_elem == ant.e_theta.n_rows &&
            (ant.element_pos.is_empty() || (ant.element_pos.n_rows == 3 && ant.element_pos.n_cols == ant.e_theta.n_slices)) &&

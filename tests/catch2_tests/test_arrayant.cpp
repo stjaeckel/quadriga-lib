@@ -692,3 +692,64 @@ TEST_CASE("Positions and orientations - [1, 3] is one triplet")
         CHECK_THROWS_AS(set_element_pos(av, arma::mat(1, 2)), std::invalid_argument);
     }
 }
+
+TEMPLATE_TEST_CASE("Arrayant - center_freq: 0 or NaN valid, negative and infinite invalid", "", float, double)
+{
+    // A stored center_freq only sets the phase between the elements: 0 and NaN mean "no phase"
+    auto a = quadriga_lib::generate_antenna<TestType>("omni", 30.0);
+    const TestType inf = std::numeric_limits<TestType>::infinity(), nan = std::numeric_limits<TestType>::quiet_NaN();
+    for (TestType f : {TestType(0.0), nan, TestType(3.5e9)})
+    {
+        a.center_freq = f;
+        CHECK(a.is_valid().empty());
+    }
+    for (TestType f : {TestType(-1.0), TestType(-3.5e9), inf, -inf})
+    {
+        a.center_freq = f;
+        CHECK_THAT(a.is_valid(), Catch::Matchers::ContainsSubstring("center_freq"));
+    }
+
+    // The validity cache covers the data pointers only: a later change of center_freq is still caught
+    a.center_freq = TestType(1.0e9);
+    REQUIRE(a.is_valid().empty());
+    a.center_freq = TestType(-1.0e9);
+    arma::Mat<TestType> az(1, 1, arma::fill::zeros), el(1, 1, arma::fill::zeros);
+    arma::Mat<std::complex<TestType>> V, H;
+    CHECK_THROWS_AS(quadriga_lib::interpolate_pattern<TestType>(a, az, el, V, H), std::invalid_argument);
+}
+
+TEST_CASE("Arrayant - Move constructor and move assignment do not throw")
+{
+    // std::vector moves its entries on growth only if the move constructor is noexcept; otherwise it copies them
+    static_assert(std::is_nothrow_move_constructible<quadriga_lib::arrayant<double>>::value, "arrayant move may throw");
+    static_assert(std::is_nothrow_move_assignable<quadriga_lib::arrayant<double>>::value, "arrayant move may throw");
+    static_assert(std::is_nothrow_move_constructible<quadriga_lib::arrayant<float>>::value, "arrayant move may throw");
+    std::vector<quadriga_lib::arrayant<double>> v;
+    v.push_back(quadriga_lib::generate_antenna<double>("custom", 5.0));
+    const void *p0 = v[0].e_theta.memptr();
+    v.push_back(quadriga_lib::generate_antenna<double>("custom", 5.0));
+    CHECK(v[0].e_theta.memptr() == p0);
+}
+
+TEST_CASE("Arrayant append - Vector form compares NaN center frequencies")
+{
+    // A stored NaN center_freq matches only NaN; a NaN against a number is a mismatch like two different numbers
+    auto a = quadriga_lib::generate_antenna<double>("omni", 30.0);
+    auto entries = [&](double f0, double f1)
+    {
+        std::vector<quadriga_lib::arrayant<double>> v = {a, a};
+        v[0].center_freq = f0, v[1].center_freq = f1;
+        return v;
+    };
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    CHECK_THROWS_WITH(quadriga_lib::join_arrays(entries(1.0e9, 2.0e9), entries(1.0e9, nan)),
+                      Catch::Matchers::ContainsSubstring("Entry 1: Center frequency mismatch"));
+    CHECK_THROWS_WITH(quadriga_lib::join_arrays(entries(1.0e9, nan), entries(1.0e9, 2.0e9)),
+                      Catch::Matchers::ContainsSubstring("Entry 1: Center frequency mismatch"));
+    std::vector<quadriga_lib::arrayant<double>> n1 = {a}, n2 = {a};
+    n1[0].center_freq = nan, n2[0].center_freq = nan;
+    auto j = quadriga_lib::join_arrays(n1, n2);
+    REQUIRE(j.size() == 1);
+    CHECK(std::isnan(j[0].center_freq));
+    CHECK(j[0].n_elements() == 2);
+}

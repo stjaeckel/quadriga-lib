@@ -13,6 +13,50 @@ assertElementsAlmostEqual( out.element_pos(2,:), [-0.5, 0.5], 'absolute', 1e-6 )
 out = quadriga_lib.apply_port_weights( two );
 assertElementsAlmostEqual( out.element_pos(2,:), [0, 0], 'absolute', 1e-12 );
 
+% Port weights that change with frequency: one position for all entries, from the weight power averaged over them
+a = quadriga_lib.generate_antenna('3GPP', 10, 3e9, [], [2,1,1,1], [0.5,0.5,1,1], 1);
+m = a; m(2) = a;
+m(1).port_weights = [1; 0.1]; m(2).port_weights = [0.5; 1]; m(2).center_freq = 3.1e9;
+out = quadriga_lib.apply_port_weights( m, [], [], [], [], true );
+w = (abs(m(1).port_weights).^2 + abs(m(2).port_weights).^2) / 2;
+expected = a.element_pos * w / sum(w);
+assertEqual( numel(out), 2 );
+assertElementsAlmostEqual( out(1).element_pos, expected, 'absolute', 1e-12 );
+assertElementsAlmostEqual( out(2).element_pos, expected, 'absolute', 1e-12 );
+d = quadriga_lib.calc_directivity( out );
+assertEqual( numel(d), 2 );
+
+%% freq_new
+% One struct: a single freq_new is stored as center_freq (0 or NaN: no phase); negative and infinite values throw.
+% Struct array: freq_new picks the entries to interpolate and must be positive and finite.
+a = quadriga_lib.generate_antenna('xpol', 10, 3e9);
+out = quadriga_lib.apply_port_weights( a, 0 );
+assertEqual( out.center_freq, 0 );
+out = quadriga_lib.apply_port_weights( a, NaN );
+assertTrue( isnan(out.center_freq) );
+m = a; m(2) = a; m(2).center_freq = 3.1e9;
+cases = { {a, -1}, {a, Inf}, {m, 0}, {m, -1}, {m, NaN} };
+m0 = m; m0(2).center_freq = 0; % With more than one entry, a stored 0 cannot be bracketed
+try
+    out = quadriga_lib.apply_port_weights( m0 );
+    error('moxunit:exceptionNotRaised', 'Expected an error!');
+catch ME
+    if strcmp(ME.identifier, 'moxunit:exceptionNotRaised') || isempty(strfind(ME.message, 'center_freq'))
+        error('moxunit:exceptionNotRaised', ['EXPECTED: "center_freq", GOT: "',ME.message,'"']);
+    end
+end
+for k = 1:numel(cases)
+    try
+        out = quadriga_lib.apply_port_weights( cases{k}{1}, cases{k}{2} );
+        error('moxunit:exceptionNotRaised', 'Expected an error!');
+    catch ME
+        expectedErrorMessage = 'freq_new';
+        if strcmp(ME.identifier, 'moxunit:exceptionNotRaised') || isempty(strfind(ME.message, expectedErrorMessage))
+            error('moxunit:exceptionNotRaised', ['EXPECTED: "', expectedErrorMessage, '", GOT: "',ME.message,'"']);
+        end
+    end
+end
+
 %% Single-frequency
 
 azimuth_grid    = [-1.5,0,1.5,2] * pi/2;

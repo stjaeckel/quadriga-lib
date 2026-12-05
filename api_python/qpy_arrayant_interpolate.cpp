@@ -34,7 +34,7 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 
 ## Inputs:
 - **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array; entries need
-  not be sorted by frequency
+  not be sorted by frequency; with more than one entry, each `center_freq` > 0
 - **`azimuth`** — Azimuth angles in GCS in rad; one row: the same angles for all outputs (planar wave), `n_out` rows:
   one angle per output (spherical wave); `(1, n_ang)` or `(n_out, n_ang)`
 - **`elevation`** — Elevation angles in GCS in rad; same shape as `azimuth`
@@ -46,9 +46,9 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 - **`element_pos`** — Element positions in local antenna coordinates, used for `dist`; multi-frequency mode: checked for
   its shape only, since no output depends on the positions; `(3, n_out)`, `(1, 3)` is one position; default: `None`
   (the positions of the selected elements)
-- **`freq_new`** — Target frequencies in Hz, finite; selects the multi-frequency mode, in which a 3D pattern is the same
-  at every frequency; ascending or descending order is fastest; `(n_freq,)`; default: `None` (the `center_freq` of the
-  entries in order)
+- **`freq_new`** — Target frequencies in Hz, positive and finite; selects the multi-frequency mode, in which a 3D pattern
+  is the same at every frequency; ascending or descending order is fastest; `(n_freq,)`; default: `None` (the
+  `center_freq` of the entries in order)
 - **`dist`** — Also return the projected distance, at extra time and memory; single-frequency mode only; default:
   `False`
 - **`local_angles`** — Also return the local angles and the polarization rotation angle, at extra time and memory;
@@ -84,9 +84,10 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
   shape `(1, 0)` or `(n_out, 0)` gives empty outputs; `np.array([])` raises `ValueError`
 - **Poles**: on a pole of the local frame (a direction along the z-axis of the oriented array) the local azimuth is
   chosen so that the local and the global theta unit vectors agree: the polarization is not rotated there
-- **Kernels**: GENERIC computes in double precision; AVX2 in single precision, with errors of up to about 2e-6 of the
-  peak field value and 2e-6 rad in the angles, and near a pole of the local frame up to about 2e-7 / d rad at a distance
-  d (in rad). Auto currently selects GENERIC
+- **Kernels**: GENERIC computes in double precision; AVX2 in single precision, with angle errors of up to about 2e-6
+  rad, near a pole of the local frame about 2e-7 / d rad at a distance d (in rad). The field error follows from the
+  angle error and the slope of the pattern: about 2e-6 of the peak for smooth patterns, up to 2e-4 within 1e-3 rad of
+  a pole. Auto currently selects GENERIC
 
 ## See also:
 - [[apply_port_weights]] (patterns per port instead of per element)

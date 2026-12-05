@@ -1222,6 +1222,33 @@ TEST_CASE("Apply port weights - Port centers")
         check_same_field(c[1], o[1]);
     }
 
+    SECTION("Vector form, port weights that change with frequency: one position per port")
+    {
+        // Per element e and port p, the weight power |w|^2 averaged over the entries sets the position of p for all
+        // output frequencies, so that the output is a valid multi-frequency array
+        std::vector<quadriga_lib::arrayant<double>> vec = {ant, ant};
+        vec[1].center_freq = 2.0 * ant.center_freq;
+        const arma::vec taper0 = arma::linspace(1.0, 0.1, 8), taper1 = arma::linspace(0.1, 1.0, 8);
+        vec[0].port_weights.each_col() %= arma::conv_to<arma::cx_vec>::from(taper0);
+        vec[1].port_weights.each_col() %= arma::conv_to<arma::cx_vec>::from(taper1);
+
+        const arma::mat w = 0.5 * (arma::square(arma::abs(vec[0].port_weights)) + arma::square(arma::abs(vec[1].port_weights)));
+        arma::mat expected = ant.element_pos * w;
+        expected.each_row() /= arma::sum(w, 0);
+
+        for (const arma::vec &freq_new : {arma::vec(), arma::vec({1.5 * ant.center_freq}), arma::vec({0.5e9, 3.0e9})})
+        {
+            auto c = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new, 299792458.0, true);
+            for (const auto &e : c)
+                CHECK(arma::approx_equal(e.element_pos, expected, "absdiff", 1e-12));
+            CHECK(quadriga_lib::is_valid(c).empty());
+            CHECK_NOTHROW(quadriga_lib::calc_directivity(c));
+            auto o = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new);
+            for (size_t f = 0; f < c.size(); ++f)
+                check_same_field(c[f], o[f]);
+        }
+    }
+
     SECTION("Power weighting, zero-weight port and identity weights")
     {
         auto a = ant;
@@ -1237,5 +1264,49 @@ TEST_CASE("Apply port weights - Port centers")
         auto d = quadriga_lib::apply_port_weights<double>(b, {}, {}, 299792458.0, true);
         CHECK(arma::approx_equal(d.element_pos, ant.element_pos, "absdiff", 1e-12));
         CHECK(arma::approx_equal(arma::real(d.e_theta), arma::real(ant.e_theta), "absdiff", 1e-9));
+    }
+}
+
+TEST_CASE("Apply port weights - center_freq 0 or NaN gives no position phase, negative and infinite values throw")
+{
+    // 4 x 1 array with element positions and one port, tilted by 10 degrees
+    auto ant = quadriga_lib::generate_antenna<double>("3GPP", 10.0, 3.5e9, {}, {4, 1}, {}, {}, {1}, {{10.0, 0.0}});
+    auto a0 = ant, an = ant;
+    a0.center_freq = 0.0, an.center_freq = std::numeric_limits<double>::quiet_NaN();
+
+    auto o0 = quadriga_lib::apply_port_weights(a0), on = quadriga_lib::apply_port_weights(an);
+    CHECK(on.e_theta.is_finite());
+    CHECK(arma::approx_equal(on.e_theta, o0.e_theta, "absdiff", 1e-12));
+    CHECK(arma::approx_equal(on.e_phi, o0.e_phi, "absdiff", 1e-12));
+    CHECK(std::isnan(on.center_freq));
+
+    // No phase: the port pattern is the weighted sum of the element patterns
+    arma::cx_mat sum(ant.n_elevation(), ant.n_azimuth(), arma::fill::zeros);
+    for (arma::uword i = 0; i < ant.n_elements(); ++i)
+        sum += ant.port_weights(i, 0) * ant.e_theta.slice(i);
+    CHECK(arma::approx_equal(o0.e_theta.slice(0), sum, "absdiff", 1e-9));
+
+    for (double bad : {-3.5e9, std::numeric_limits<double>::infinity()})
+    {
+        auto b = ant;
+        b.center_freq = bad;
+        CHECK_THROWS_WITH(quadriga_lib::apply_port_weights(b), Catch::Matchers::ContainsSubstring("center_freq"));
+        std::vector<quadriga_lib::arrayant<double>> v = {ant, b};
+        v[0].center_freq = 1.0e9;
+        CHECK_THROWS_WITH(quadriga_lib::apply_port_weights(v), Catch::Matchers::ContainsSubstring("center_freq"));
+    }
+
+    // Vector form: one entry may store 0 or NaN; with more than one entry, each center_freq picks the entries to
+    // interpolate and must be positive and finite
+    std::vector<quadriga_lib::arrayant<double>> v1 = {an};
+    auto ov = quadriga_lib::apply_port_weights(v1);
+    REQUIRE(ov.size() == 1);
+    CHECK(std::isnan(ov[0].center_freq));
+    CHECK(arma::approx_equal(ov[0].e_theta, o0.e_theta, "absdiff", 1e-9));
+    for (const auto &bad : {a0, an})
+    {
+        std::vector<quadriga_lib::arrayant<double>> v2 = {ant, bad};
+        CHECK_THROWS_WITH(quadriga_lib::apply_port_weights(v2),
+                          "Entry 1: Input 'arrayant_vec' must have a positive and finite center_freq when it has more than one entry.");
     }
 }

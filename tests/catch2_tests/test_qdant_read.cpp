@@ -534,3 +534,27 @@ TEST_CASE("Arrayant reading from QDANT file - Errors of the file name the file")
     std::remove(broken.c_str());
     std::remove(other.c_str());
 }
+
+TEST_CASE("Arrayant reading from QDANT file - center_freq NaN is read, negative values throw")
+{
+    // A stored center_freq of NaN (or 0) means no phase between the elements and is valid; -1 is not
+    const std::string fn = "test_cf.qdant";
+    for (const std::string cf : {"nan", "0", "-1"})
+    {
+        std::remove(fn.c_str());
+        {
+            std::ofstream f(fn);
+            f << "<qdant><arrayant><center_freq>" << cf << "</center_freq>"
+              << "<elevation_grid>-90 0 90</elevation_grid><azimuth_grid>-180 0 90</azimuth_grid>"
+              << "<e_theta_mag>0 0 0 0 0 0 0 0 0</e_theta_mag></arrayant></qdant>";
+        }
+        if (cf == "-1")
+            CHECK_THROWS_WITH(quadriga_lib::qdant_read<double>(fn), Catch::Matchers::ContainsSubstring("center_freq"));
+        else
+        {
+            auto a = quadriga_lib::qdant_read<double>(fn, {1})[0];
+            CHECK((cf == "nan" ? std::isnan(a.center_freq) : a.center_freq == 0.0));
+        }
+    }
+    std::remove(fn.c_str());
+}

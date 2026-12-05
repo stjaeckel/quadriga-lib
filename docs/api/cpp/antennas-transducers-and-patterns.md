@@ -89,7 +89,7 @@ Also in: [MATLAB](../mex/antennas-transducers-and-patterns.md#arrayant) · [Pyth
 | `arma::Col<dtype> elevation_grid`             | `[n_elevation]`                        | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
 | `arma::Mat<dtype> element_pos`                | `[3, n_elements]` or empty             | Element positions relative to the phase center, in m           |
 | `arma::Mat<std::complex<dtype>> port_weights` | `[n_elements, n_ports]` or empty       | Port weights                                                   |
-| `dtype center_freq`                           | scalar                                 | Center frequency in Hz; default 299792458                      |
+| `dtype center_freq`                           | scalar                                 | Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no phase between the elements; default 299792458 |
 | `std::string name`                            | string                                 | Name of the antenna array object                               |
 
 ### Member functions:
@@ -112,9 +112,9 @@ Also in: [MATLAB](../mex/antennas-transducers-and-patterns.md#arrayant) · [Pyth
 - **Value range**: field values and port weights must be finite with magnitudes below about 1e18; larger values overflow
   in the interpolation and in the channel functions and give NaN results
 - **Validation**: `is_valid()` always checks the data: sizes of all members, ranges and order of the angle grids, sizes
-  of element positions and port weights. A passing check marks the object as validated: the library functions then skip
-  the full check as long as no data member was reallocated or resized; values changed in place after the check are not
-  seen by them
+  of element positions and port weights, and `center_freq`. A passing check marks the object as validated: the library
+  functions then skip the full check, except for `center_freq`, which is always tested, as long as no data member was
+  reallocated or resized; values changed in place after the check are not seen by them
 - **Threads and copies**: the mark is updated atomically, so `is_valid()` may be called while other threads read the
   object; a copy is marked if its source passes the full check, a moved-to object takes over the mark of its source
 
@@ -156,7 +156,8 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
 
 ### Inputs:
 - **`ant`** — Valid arrayant
-- **`arrayant_vec`** — Vector form: non-empty vector of arrayant objects that passes [is_valid](#is_valid)
+- **`arrayant_vec`** — Vector form: non-empty vector of arrayant objects that passes [is_valid](#is_valid); with more than one
+  entry, each `center_freq` > 0
 - **`azimuth_grid_new`** *(optional)* — Output azimuth grid in rad; empty: the input grid (of the first entry)
 - **`elevation_grid_new`** *(optional)* — Output elevation grid in rad; empty: the input grid (of the first entry)
 - **`freq_new`** *(optional)* — Vector form: output frequencies in Hz, positive and finite; empty: the `center_freq` of
@@ -165,8 +166,9 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
   speed of light for radio waves, use about 343 for acoustic arrays (e.g. from [generate_speaker](#generate_speaker))
 - **`center_ports`** *(optional)* — If `true`, places each port $p$ at the power-weighted center of its elements,
   $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
-  zero weights stays at the origin. A plane-wave channel is unchanged, and the slower phase over angle makes
-  interpolation of coupled sub-arrays more accurate
+  zero weights stays at the origin; vector form: with $\lvert w_{i,p} \rvert^2$ averaged over the entries, one position
+  for all output frequencies. A plane-wave channel is unchanged, and the slower phase over angle makes interpolation
+  of coupled sub-arrays more accurate
 
 ### Returns:
 - New `arrayant` with `n_ports` elements, each holding the pattern of that port; `name` is kept, and so is `center_freq`
@@ -830,12 +832,12 @@ void quadriga_lib::interpolate_pattern(
 ### Inputs:
 - **`ant`** — Antenna array with `n_elements` elements
 - **`arrayant_vec`** — Vector form: multi-frequency array that passes [is_valid](#is_valid), not empty; entries need not be
-  sorted by frequency
+  sorted by frequency; with more than one entry, each `center_freq` > 0
 - **`azimuth`** — Azimuth angles in GCS in rad; one row: the same angles for all outputs (planar wave), `n_out` rows:
   one angle per output (spherical wave); `[1, n_ang]` or `[n_out, n_ang]`
 - **`elevation`** — Elevation angles in GCS in rad; same size as `azimuth`
-- **`freq_new`** *(optional)* — Vector form: target frequencies in Hz, finite; empty: the center frequencies of the
-  entries in vector order; ascending or descending order is fastest; `[n_freq]`
+- **`freq_new`** *(optional)* — Vector form: target frequencies in Hz, positive and finite; empty: the center
+  frequencies of the entries in vector order; ascending or descending order is fastest; `[n_freq]`
 - **`i_element`** *(optional)* — Element indices, 0-based, duplicates allowed; empty: all elements in order
   (`n_out = n_elements`); `[n_out]`
 - **`orientation`** *(optional)* — Euler angles (bank, tilt, heading) of the array, for all outputs and angles, per
@@ -885,13 +887,14 @@ quadriga_lib::interpolate_pattern(speaker, azimuth, elevation, Vf, Hf, freq);
 - **Poles**: on a pole of the local frame (a direction along the z-axis of the oriented array) the local azimuth is
   chosen so that the local and the global theta unit vectors agree: the polarization is not rotated there
 - **Outputs** are resized only when their size differs, so pre-allocated outputs are written in place
-- **Kernels**: GENERIC computes in the precision of `dtype`; AVX2 in single precision also for `double`, with errors of
-  up to about 2e-6 of the peak field value and 2e-6 rad in the angles, and near a pole of the local frame up to about
-  2e-7 / d rad at a distance d (in rad). Auto currently selects GENERIC
-- **Exceptions**: `std::invalid_argument` for an invalid `ant`, sizes that do not match, element indices
-  `>= n_elements`, an unknown or unavailable kernel, and outputs that are an input, a data member of `ant` or another
-  output, or share memory with one; vector form also for an empty `arrayant_vec` and target frequencies that are not
-  finite
+- **Kernels**: GENERIC computes in the precision of `dtype`; AVX2 in single precision also for `double`, with angle errors
+  of up to about 2e-6 rad, near a pole of the local frame about 2e-7 / d rad at a distance d (in rad). The field error
+  follows from the angle error and the slope of the pattern: about 2e-6 of the peak for smooth patterns, up to 2e-4
+  within 1e-3 rad of a pole. Auto currently selects GENERIC
+- **Exceptions**: `std::invalid_argument` for an invalid `ant` or `arrayant_vec`, sizes that do not match, element
+  indices `>= n_elements`, an unknown or unavailable kernel, and outputs that are an input, a data member of `ant` or
+  another output, or share memory with one; vector form also for an empty `arrayant_vec`, target frequencies that are
+  not positive and finite, and a `center_freq` of 0 or NaN in an `arrayant_vec` with more than one entry
 
 ### See also:
 - [apply_port_weights](#apply_port_weights) (patterns per port instead of per element)

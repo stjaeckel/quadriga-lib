@@ -198,8 +198,9 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::join_arrays(
         const quadriga_lib::arrayant<dtype> &a1 = arrayant_vec1[i];
         const quadriga_lib::arrayant<dtype> &a2 = arrayant_vec2[i];
 
-        // Check center frequency match
-        if (std::abs((double)a1.center_freq - (double)a2.center_freq) > 1.0e-6 * std::abs((double)a1.center_freq))
+        // Check center frequency match (a stored NaN matches only NaN)
+        const double f1 = (double)a1.center_freq, f2 = (double)a2.center_freq;
+        if (std::isnan(f1) != std::isnan(f2) || std::abs(f1 - f2) > 1.0e-6 * std::abs(f1))
             throw std::invalid_argument("Entry " + std::to_string(i) + ": Center frequency mismatch (" + std::to_string((double)a1.center_freq) +
                                         " vs " + std::to_string((double)a2.center_freq) + ").");
 

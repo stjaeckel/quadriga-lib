@@ -89,7 +89,7 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#arrayant) · [MATLAB]
 | `elevation_grid` | `(n_elevation,)` | Elevation angles in rad, in $[-\pi/2, \pi/2]$, strictly increasing |
 | `element_pos` | `(3, n_elements)` or empty | Element (x, y, z) positions relative to the phase center, in m |
 | `port_weights` | `(n_elements, n_ports)` or empty | Port weights, complex |
-| `center_freq` | scalar; `(n_freq,)` for a multi-frequency array | Center frequency in Hz |
+| `center_freq` | scalar; `(n_freq,)` for a multi-frequency array | Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no phase between the elements |
 | `name` | str | Name of the antenna array object |
 
 - **Inputs**: `e_theta`, `e_phi`, `azimuth_grid` and `elevation_grid` are mandatory; the others are optional (defaults:
@@ -116,12 +116,12 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#apply_port_weights) �
 ```python
 # Single frequency
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant )
-arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid, \
-    elevation_grid, strict )
+arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid_new, \
+    elevation_grid_new, strict )
 
 # Multiple frequencies (freq_new as a 1D array, or a frequency-dependent input antenna)
-arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid, \
-    elevation_grid, strict )
+arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, azimuth_grid_new, \
+    elevation_grid_new, strict )
 
 # Acoustic array (speed of sound)
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, propagation_speed=343.0 )
@@ -131,18 +131,20 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, center_ports=
 ```
 
 ### Inputs:
-- **`arrayant`** — Arrayant dict ([arrayant](#arrayant)); 4D pattern arrays hold a multi-frequency array
-- **`freq_new`** — Output frequencies in Hz, positive and finite; a scalar <= 0 counts as not given; a 3D input has one
-  pattern, so that only the phase of the element positions follows `freq_new`; scalar or `(n_freq_new,)`; default:
-  `None` (the `center_freq` of the entries, one output per entry)
-- **`azimuth_grid`** — Output azimuth grid in rad; `(n_azimuth_out,)`; default: `None` (the input grid)
-- **`elevation_grid`** — Output elevation grid in rad; `(n_elevation_out,)`; default: `None` (the input grid)
+- **`arrayant`** — Arrayant dict ([arrayant](#arrayant)); 4D pattern arrays hold a multi-frequency array; with more than one
+  entry, each `center_freq` > 0
+- **`freq_new`** — Output frequencies in Hz, positive and finite; a 3D input has one pattern, so that only the phase of
+  the element positions follows `freq_new`, and a scalar is stored as its `center_freq` (finite and >= 0, or NaN; 0 or
+  NaN: no phase); scalar or `(n_freq_new,)`; default: `None` (the `center_freq` of the entries, one output per entry)
+- **`azimuth_grid_new`** — Output azimuth grid in rad; `(n_azimuth_out,)`; default: `None` (the input grid)
+- **`elevation_grid_new`** — Output elevation grid in rad; `(n_elevation_out,)`; default: `None` (the input grid)
 - **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; the default is the speed of light
   for radio waves, use about 343 for acoustic arrays (e.g. from [generate_speaker](#generate_speaker)); default: 299792458.0
 - **`center_ports`** — If `True`, places each port $p$ at the power-weighted center of its elements,
   $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
-  zero weights stays at the origin. A plane-wave channel is unchanged, and the slower phase over angle makes
-  interpolation of coupled sub-arrays more accurate; default: `False`
+  zero weights stays at the origin; 4D input: with $\lvert w_{i,p} \rvert^2$ averaged over the entries, one position for
+  all output frequencies. A plane-wave channel is unchanged, and the slower phase over angle makes interpolation of
+  coupled sub-arrays more accurate; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -710,7 +712,7 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 
 ### Inputs:
 - **`arrayant`** — Arrayant dict ([arrayant](#arrayant)); 4D pattern arrays hold a multi-frequency array; entries need
-  not be sorted by frequency
+  not be sorted by frequency; with more than one entry, each `center_freq` > 0
 - **`azimuth`** — Azimuth angles in GCS in rad; one row: the same angles for all outputs (planar wave), `n_out` rows:
   one angle per output (spherical wave); `(1, n_ang)` or `(n_out, n_ang)`
 - **`elevation`** — Elevation angles in GCS in rad; same shape as `azimuth`
@@ -722,9 +724,9 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 - **`element_pos`** — Element positions in local antenna coordinates, used for `dist`; multi-frequency mode: checked for
   its shape only, since no output depends on the positions; `(3, n_out)`, `(1, 3)` is one position; default: `None`
   (the positions of the selected elements)
-- **`freq_new`** — Target frequencies in Hz, finite; selects the multi-frequency mode, in which a 3D pattern is the same
-  at every frequency; ascending or descending order is fastest; `(n_freq,)`; default: `None` (the `center_freq` of the
-  entries in order)
+- **`freq_new`** — Target frequencies in Hz, positive and finite; selects the multi-frequency mode, in which a 3D pattern
+  is the same at every frequency; ascending or descending order is fastest; `(n_freq,)`; default: `None` (the
+  `center_freq` of the entries in order)
 - **`dist`** — Also return the projected distance, at extra time and memory; single-frequency mode only; default:
   `False`
 - **`local_angles`** — Also return the local angles and the polarization rotation angle, at extra time and memory;
@@ -760,9 +762,10 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
   shape `(1, 0)` or `(n_out, 0)` gives empty outputs; `np.array([])` raises `ValueError`
 - **Poles**: on a pole of the local frame (a direction along the z-axis of the oriented array) the local azimuth is
   chosen so that the local and the global theta unit vectors agree: the polarization is not rotated there
-- **Kernels**: GENERIC computes in double precision; AVX2 in single precision, with errors of up to about 2e-6 of the
-  peak field value and 2e-6 rad in the angles, and near a pole of the local frame up to about 2e-7 / d rad at a distance
-  d (in rad). Auto currently selects GENERIC
+- **Kernels**: GENERIC computes in double precision; AVX2 in single precision, with angle errors of up to about 2e-6
+  rad, near a pole of the local frame about 2e-7 / d rad at a distance d (in rad). The field error follows from the
+  angle error and the slope of the pattern: about 2e-6 of the peak for smooth patterns, up to 2e-4 within 1e-3 rad of
+  a pole. Auto currently selects GENERIC
 
 ### See also:
 - [apply_port_weights](#apply_port_weights) (patterns per port instead of per element)

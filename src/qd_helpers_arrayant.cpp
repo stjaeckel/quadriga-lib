@@ -78,6 +78,10 @@ std::string qd_arrayant_check(const quadriga_lib::arrayant<dtype> &ant)
     if (!port_weights.empty() && port_weights.n_rows != n_elements)
         return std::string("'port_weights' must have one row per element.");
 
+    // A stored center_freq only sets the phase between the elements: 0 and NaN mean no phase
+    if (ant.center_freq < dtype(0.0) || std::isinf(ant.center_freq))
+        return std::string("Value of 'center_freq' must be finite and >= 0, or NaN.");
+
     return std::string("");
 }
 

@@ -7,12 +7,16 @@
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_arrayant.hpp"
 
+#include <climits>
 #include <cmath>
+#include <cstdint>
 #include <fstream>
 #include <iomanip>
 #include <locale>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 /*!SECTION
 Antennas, transducers and patterns
@@ -275,8 +279,20 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
             }
 
             // Process faces
-            double eps = 0.001; // Co-location tolerance in [m], relative to 1 m radius
-            eps *= eps;         // Squared value
+            const double tol = 0.001;  // Co-location tolerance in [m], relative to 1 m radius
+            const double eps = tol * tol; // Squared value
+
+            // Merged vertices in a hash grid of cells of the tolerance size (coordinates are in [-1, 1]): the first
+            // vertex of each cell and a list of the next ones
+            const unsigned no_vertex = UINT_MAX;
+            auto cell_key = [](long long ix, long long iy, long long iz)
+            {
+                const long long o = 1LL << 20; // Cell indices are within +-1001
+                return ((uint64_t)(ix + o) << 42) | ((uint64_t)(iy + o) << 21) | (uint64_t)(iz + o);
+            };
+            std::unordered_map<uint64_t, unsigned> cell_first;
+            cell_first.reserve(n_vert);
+            std::vector<unsigned> cell_next(n_vert, no_vertex);
 
             arma::mat final_vertices(n_vert, 3);
             arma::u32_mat vert_index(n_faces, 3);
@@ -331,30 +347,36 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
                     else if (i3 == 2)
                         x = x2, y = y2, z = z2;
 
-                    // Add the vertices to the final list
+                    // Add the vertices to the final list: a vertex within the tolerance of an earlier one takes its index;
+                    // such vertices lie in the 27 grid cells around it
                     size_t i_vert_final = 0; // Index in the final vertex list
                     bool found = false;
-
-                    // Get vertex ID
-                    for (size_t i = 0; i < no_final_vert; ++i) // Search existing vertex
-                    {
-                        dx = v_final[i] - x;
-                        dy = v_final[i + n_vert] - y;
-                        dz = v_final[i + 2 * n_vert] - z;
-                        dd = dx * dx + dy * dy + dz * dz;
-                        if (dd < eps)
-                        {
-                            i_vert_final = i;
-                            found = true;
-                            break;
-                        }
-                    }
-                    if (!found) // Add new vertex to list
+                    const long long ix = (long long)std::floor(x / tol), iy = (long long)std::floor(y / tol),
+                                    iz = (long long)std::floor(z / tol);
+                    for (long long ox = -1; ox <= 1 && !found; ++ox)
+                        for (long long oy = -1; oy <= 1 && !found; ++oy)
+                            for (long long oz = -1; oz <= 1 && !found; ++oz)
+                            {
+                                const auto it = cell_first.find(cell_key(ix + ox, iy + oy, iz + oz));
+                                for (unsigned i = (it == cell_first.end()) ? no_vertex : it->second; i != no_vertex && !found; i = cell_next[i])
+                                {
+                                    dx = v_final[i] - x;
+                                    dy = v_final[i + n_vert] - y;
+                                    dz = v_final[i + 2 * n_vert] - z;
+                                    dd = dx * dx + dy * dy + dz * dz;
+                                    if (dd < eps)
+                                        i_vert_final = i, found = true;
+                                }
+                            }
+                    if (!found) // Add new vertex to list and to its cell
                     {
                         i_vert_final = no_final_vert;
                         v_final[i_vert_final] = x;
                         v_final[i_vert_final + n_vert] = y;
                         v_final[i_vert_final + 2 * n_vert] = z;
+                        auto cell = cell_first.emplace(cell_key(ix, iy, iz), no_vertex).first;
+                        cell_next[i_vert_final] = cell->second;
+                        cell->second = (unsigned)i_vert_final;
                         ++no_final_vert;
                     }
 

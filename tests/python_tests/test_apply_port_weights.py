@@ -110,14 +110,14 @@ class test_case(unittest.TestCase):
 
         # Denser azimuth grid -> every 2nd sample reproduces the original grid.
         az_grid = np.linspace(-np.pi, np.pi, 73)
-        out = arrayant.apply_port_weights(ant, freq_new=3.0e9, azimuth_grid=az_grid)
+        out = arrayant.apply_port_weights(ant, freq_new=3.0e9, azimuth_grid_new=az_grid)
         npt.assert_allclose(out["e_theta"].real[:, ::2, 0], 3.0 * ant["e_theta"].real[:, :, 0],
                             atol=1e-14, rtol=0)
         self.assertEqual(float(out["center_freq"]), 3.0e9)
 
         # Denser elevation grid via keyword argument; name is propagated.
         el_grid = np.linspace(-np.pi / 2, np.pi / 2, 37)
-        out = arrayant.apply_port_weights(ant, elevation_grid=el_grid)
+        out = arrayant.apply_port_weights(ant, elevation_grid_new=el_grid)
         npt.assert_allclose(out["e_theta"].real[::2, :, 0], 3.0 * ant["e_theta"].real[:, :, 0],
                             atol=1e-14, rtol=0)
         self.assertEqual(out["name"], "buy_bitcoin")
@@ -187,7 +187,7 @@ class test_case(unittest.TestCase):
                 for k in (1, 2, 3)]
         az_new = np.linspace(-np.pi, np.pi, 9)
         el_new = np.linspace(-np.pi / 2, np.pi / 2, 5)
-        out = arrayant.apply_port_weights(_stack_mf(ants), azimuth_grid=az_new, elevation_grid=el_new)
+        out = arrayant.apply_port_weights(_stack_mf(ants), azimuth_grid_new=az_new, elevation_grid_new=el_new)
 
         self.assertEqual(out["e_theta"].shape, (5, 9, 1, 3))
         self.assertEqual(out["azimuth_grid"].size, 9)
@@ -265,9 +265,8 @@ class test_case(unittest.TestCase):
         self.assertEqual(float(arrayant.apply_port_weights(ant, freq_new=np.array(2.5e9))["center_freq"]), 2.5e9)
         self.assertEqual(float(arrayant.apply_port_weights(ant, freq_new=np.float64(2.5e9))["center_freq"]), 2.5e9)
 
-        # freq_new <= 0 and freq_new=None mean "not given" -> the input center_freq is kept.
-        for noop in (0, 0.0, None):
-            self.assertEqual(float(arrayant.apply_port_weights(ant, freq_new=noop)["center_freq"]), 2e9)
+        # Only None means "not given": the input center_freq is kept.
+        self.assertEqual(float(arrayant.apply_port_weights(ant, freq_new=None)["center_freq"]), 2e9)
 
         # A Python list / numpy array of length > 1 triggers the multi-frequency path.
         out = arrayant.apply_port_weights(ant, freq_new=[1.5e9, 2.5e9])
@@ -347,6 +346,56 @@ class test_case(unittest.TestCase):
         np.testing.assert_allclose(out["element_pos"][1], [-0.5, 0.5], atol=1e-6)
         np.testing.assert_allclose(arrayant.apply_port_weights(ant)["element_pos"], 0.0, atol=1e-12)
 
+        # center_ports is a flag: bool, numpy.bool_ or None (default), not a number
+        arrayant.apply_port_weights(ant, center_ports=np.bool_(True))
+        for bad in (1, np.int64(1), 0.0, "yes"):
+            with self.assertRaises(TypeError):
+                arrayant.apply_port_weights(ant, center_ports=bad)
+
+    def test_center_ports_multifreq(self):
+        # Two elements at z = +-0.0245 m, port weights that change with frequency: one position for both
+        # frequencies, at the weight power averaged over the entries
+        a = arrayant.generate_antenna("3GPP", 10.0, center_freq=3e9, panel=[2, 1, 1, 1],
+                                      spacing=[0.5, 0.5, 1, 1], pol=1)
+        pw = np.zeros((2, 1, 2), complex)
+        pw[:, 0, 0] = [1, 0.1]
+        pw[:, 0, 1] = [0.5, 1]
+        m = {"e_theta": np.stack([a["e_theta"]] * 2, axis=3), "e_phi": np.stack([a["e_phi"]] * 2, axis=3),
+             "azimuth_grid": a["azimuth_grid"], "elevation_grid": a["elevation_grid"],
+             "element_pos": a["element_pos"], "port_weights": pw, "center_freq": np.array([3e9, 3.1e9])}
+        out = arrayant.apply_port_weights(m, center_ports=True)
+        w = np.mean(np.abs(pw[:, 0, :]) ** 2, axis=1)
+        expected = a["element_pos"] @ w / np.sum(w)
+        npt.assert_allclose(out["element_pos"][:, 0], expected, atol=1e-12)
+        self.assertEqual(arrayant.calc_directivity(out).shape, (1, 2))
+
+    def test_keywords_renamed(self):
+        # The output grids are azimuth_grid_new and elevation_grid_new, as in C++ and MATLAB
+        ant = _ant_sf(n_elem=1)
+        for kw in ("azimuth_grid", "elevation_grid"):
+            with self.assertRaises(TypeError):
+                arrayant.apply_port_weights(ant, **{kw: np.array([0.0, 1.0])})
+
+    def test_freq_new_rules(self):
+        # Single-frequency input: a scalar freq_new is stored as center_freq; 0 or NaN set no phase, negative and
+        # infinite values raise. Multi-frequency input: freq_new picks the entries and must be positive and finite.
+        ant = _ant_sf(n_elem=1, et_re=1.0, et_im=0.0, ep_re=0.0, ep_im=0.0, center_freq=2e9)
+        self.assertEqual(float(arrayant.apply_port_weights(ant, freq_new=0)["center_freq"]), 0.0)
+        self.assertTrue(np.isnan(float(arrayant.apply_port_weights(ant, freq_new=np.nan)["center_freq"])))
+        for bad in (-1.0, np.inf):
+            with self.assertRaisesRegex(ValueError, "freq_new"):
+                arrayant.apply_port_weights(ant, freq_new=bad)
+        mf = _stack_mf([_ant_sf(n_elem=1, center_freq=f) for f in (1e9, 2e9)])
+        for bad in (0.0, -1.0, np.nan, [0.0, 1e9]):
+            with self.assertRaisesRegex(ValueError, "freq_new"):
+                arrayant.apply_port_weights(mf, freq_new=bad)
+
+        # With more than one entry, a stored center_freq of 0 or NaN cannot be bracketed
+        for bad in (0.0, np.nan):
+            mf_bad = dict(mf, center_freq=np.array([1e9, bad]))
+            with self.assertRaisesRegex(ValueError, "center_freq"):
+                arrayant.apply_port_weights(mf_bad)
+
     def test_propagation_speed(self):
         # Two omni elements 0.2 m apart on the y-axis at 1 kHz, summed into one port
         omni = arrayant.generate_antenna("omni", res=10)
@@ -380,8 +429,8 @@ class test_case(unittest.TestCase):
         self.assertAlmostEqual(expected, 0.506, places=3)
 
         # Positional argument, and the multi-frequency branch (vector freq)
-        out = arrayant.apply_port_weights(ant, freq_new=None, azimuth_grid=None, elevation_grid=None,
-                                       propagation_speed=344.0)
+        out = arrayant.apply_port_weights(ant, freq_new=None, azimuth_grid_new=None,
+                                          elevation_grid_new=None, propagation_speed=344.0)
         self.assertAlmostEqual(amp(out, ie, ia90), expected, places=6)
         out = arrayant.apply_port_weights(ant, freq_new=np.array([500.0, 1000.0]), propagation_speed=344.0)
         self.assertEqual(out["e_theta"].shape[3], 2)

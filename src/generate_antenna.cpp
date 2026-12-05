@@ -843,7 +843,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
     if (std::isnan(center_freq))
         center_freq = 299792458.0;
     qd_check_center_freq(center_freq);
-    if (std::isnan(res) || (res <= 0.0 && std::isfinite(res)))
+    if (std::isnan(res) || res <= 0.0)
         res = (iso || type == "xpol") ? 10.0 : 1.0;
 
     quadriga_lib::arrayant<dtype> ant;

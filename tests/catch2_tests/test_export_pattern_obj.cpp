@@ -139,3 +139,48 @@ TEST_CASE("Arrayant OBJ Export - every vertex is written once per element")
     std::remove("testantenna_unique.obj");
     std::remove("testantenna_unique.mtl");
 }
+
+TEST_CASE("Arrayant OBJ Export - vertices shared by neighbouring faces are written once")
+{
+    // Number of 'v' and 'f' lines at icosphere_n_div = 8 (1280 faces): an omni pattern keeps all 642 distinct
+    // icosphere vertices; a 60 x 60 degree beam shown over 30 dB collapses the directions below the range into the
+    // centre, so faces there are dropped and nearby vertices merge (merge distance 1 mm at a radius of 1 m)
+    auto count = [](const std::string &fn, size_t &n_v, size_t &n_f)
+    {
+        std::ifstream f(fn);
+        std::string line;
+        n_v = 0, n_f = 0;
+        while (std::getline(f, line))
+            n_v += line.rfind("v ", 0) == 0, n_f += line.rfind("f ", 0) == 0;
+    };
+    size_t n_v = 0, n_f = 0;
+    auto omni = quadriga_lib::generate_antenna<double>("omni");
+    quadriga_lib::export_pattern_obj("test_vf.obj", omni, 30.0, "jet", 1.0, 8);
+    count("test_vf.obj", n_v, n_f);
+    CHECK(n_v == 642);
+    CHECK(n_f == 1280);
+
+    auto beam = quadriga_lib::generate_antenna<double>("custom", 5.0, 3.5e9, {60.0, 60.0});
+    quadriga_lib::export_pattern_obj("test_vf.obj", beam, 30.0, "jet", 1.0, 8);
+    count("test_vf.obj", n_v, n_f);
+    CHECK(n_v == 294);
+    CHECK(n_f == 584);
+
+    // A short dipole has nulls at the poles: vertices near them lie within the merge distance of the centre, also
+    // across the cells of the merge grid
+    auto dipole = quadriga_lib::generate_antenna<double>("dipole", 5.0);
+    quadriga_lib::export_pattern_obj("test_vf.obj", dipole, 30.0, "jet", 1.0, 16);
+    count("test_vf.obj", n_v, n_f);
+    CHECK(n_v == 2561);
+    CHECK(n_f == 5120);
+
+    // Each element is a separate object with its own vertices
+    auto xpol = quadriga_lib::generate_antenna<double>("xpol", 10.0);
+    quadriga_lib::export_pattern_obj("test_vf.obj", xpol, 30.0, "jet", 1.0, 8);
+    count("test_vf.obj", n_v, n_f);
+    CHECK(n_v == 2 * 642);
+    CHECK(n_f == 2 * 1280);
+
+    std::remove("test_vf.obj");
+    std::remove("test_vf.mtl");
+}

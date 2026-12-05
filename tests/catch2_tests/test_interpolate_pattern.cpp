@@ -27,6 +27,7 @@
 // azimuth within +/- 170 degree and the local elevation within +/- 80 degree (except where a case says otherwise).
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_lib.hpp"
 #include "qd_test_diag.hpp"
@@ -1421,7 +1422,7 @@ TEST_CASE("interpolate_pattern (vector) - frequencies outside the entries are cl
 {
     const ant_vec vec = scaled_entries({1.0e9, 2.0e9, 3.0e9}, {1.0, 2.0, 3.0});
     const arma::mat az = {{0.2, 1.0}}, el = {{0.1, -0.2}};
-    const arma::vec freq = {1.0e3, 0.5e9, 3.5e9, 1.0e12, -1.0e9};
+    const arma::vec freq = {1.0e3, 0.5e9, 3.5e9, 1.0e12, 1.0};
     const auto r = run(vec, az, el, freq);
     CHECK(slice_equals(r, 0, vec[0], az, el));
     CHECK(slice_equals(r, 1, vec[0], az, el));
@@ -1749,10 +1750,22 @@ TEST_CASE("interpolate_pattern (vector) - input validation")
     }
     SECTION("frequency")
     {
-        for (double bad : {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()})
+        // Target frequencies pick the entries to interpolate: positive and finite
+        for (double bad : {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 0.0, -1.0e9})
         {
             const arma::vec f = {1.0e9, bad};
             CHECK_THROWS_AS(call(vec, az, el, f, i_element, ori, pos, 1), std::invalid_argument);
+        }
+    }
+    SECTION("center_freq of the entries")
+    {
+        // With more than one entry, a center_freq of 0 or NaN cannot be sorted or bracketed
+        for (double bad : {0.0, std::numeric_limits<double>::quiet_NaN()})
+        {
+            ant_vec b = vec;
+            b[1].center_freq = bad;
+            CHECK_THROWS_WITH(call(b, az, el, freq, i_element, ori, pos, 1),
+                              "Entry 1: Input 'arrayant_vec' must have a positive and finite center_freq when it has more than one entry.");
         }
     }
     SECTION("i_element")
@@ -1810,6 +1823,26 @@ TEST_CASE("interpolate_pattern (vector) - a positive tilt points down (3GPP TR 3
     {
         const arma::rowvec P = arma::square(arma::abs(V.slice(f)));
         CHECK(std::abs(el(P.index_max()) * 180.0 / arma::datum::pi + 10.0) < 1e-9);
+    }
+}
+
+TEST_CASE("interpolate_pattern (vector) - one entry with a center_freq of 0 or NaN")
+{
+    // A single entry needs no sorting: a stored 0 or NaN (no phase) is valid, and the result is the single form's
+    ant_vec vec = scaled_entries({1.0e9}, {1.0});
+    const arma::mat az = {{0.1, 0.2, 0.3}}, el = {{0.0, 0.1, -0.1}};
+    arma::cx_mat V1, H1;
+    quadriga_lib::interpolate_pattern<double>(vec[0], az, el, V1, H1);
+    for (double f : {0.0, std::numeric_limits<double>::quiet_NaN()})
+    {
+        vec[0].center_freq = f;
+        arma::cx_cube V, H;
+        REQUIRE_NOTHROW(quadriga_lib::interpolate_pattern<double>(vec, az, el, V, H));
+        REQUIRE(V.n_slices == 1);
+        CHECK(arma::approx_equal(V.slice(0), V1, "absdiff", 1e-12));
+        CHECK(arma::approx_equal(H.slice(0), H1, "absdiff", 1e-12));
+        REQUIRE_NOTHROW(quadriga_lib::interpolate_pattern<double>(vec, az, el, V, H, {2.0e9}));
+        CHECK(arma::approx_equal(V.slice(0), V1, "absdiff", 1e-12));
     }
 }
 
