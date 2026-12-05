@@ -159,6 +159,14 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
     if (mtl_ind.n_elem != n_mesh)
         throw std::invalid_argument("Length of 'mtl_ind' must match the number of mesh faces.");
 
+    // NaN or Inf values make the intersection tests fail silently (a wrong gain instead of an error)
+    if (!orig.is_finite())
+        throw std::invalid_argument("Input 'orig' must be finite.");
+    if (!dest.is_finite())
+        throw std::invalid_argument("Input 'dest' must be finite.");
+    if (!mesh.is_finite())
+        throw std::invalid_argument("Input 'mesh' must be finite.");
+
     // Frequency in GHz
     if (!std::isfinite(center_freq) || center_freq <= (dtype)0.0)
         throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");
@@ -341,6 +349,18 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
         arma::uword iT = 0; // Iteration counter
         while (R > 0)       // Run until there is no ray left to trace
         {
+            // A straight segment crosses each face at most once, so n_mesh traces suffice in exact arithmetic. More
+            // means that a relaunch did not get past the face it left (geometry not resolvable in this precision).
+            if (iT == n_mesh + 2)
+            {
+                arma::uword i_pos = n_pos; // First affected position
+                for (arma::uword iR = 0; iR < R; ++iR)
+                    i_pos = std::min(i_pos, s_iRAY[iR] % n_pos);
+                throw std::runtime_error("Entry " + std::to_string(i_pos) + ": tracing segment " + std::to_string(iS + 1) +
+                                         " of " + std::to_string(n_seg) + " of the diffraction path did not end within " +
+                                         std::to_string(iT) + " traces (number of mesh faces + 2).");
+            }
+
             if (verbose) // Debug output
                 std::cout << "  Seg. " << iS << "." << iT << " : " << MioNum(R) << " rays" << std::flush;
             if (verbose == 2)

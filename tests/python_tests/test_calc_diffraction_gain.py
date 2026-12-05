@@ -516,6 +516,24 @@ class test_case(unittest.TestCase):
             quadriga_lib.RTtools.calc_diffraction_gain(
                 self.orig, self.dest, self.cube, mtl_ind_big, self.mtl_prop, 1e9, lod=0)
 
+    def test_error_non_finite_positions(self):
+        # NaN or Inf in orig, dest or a mesh vertex raises, naming the input
+        for v in (np.nan, np.inf):
+            for k, name in enumerate(('orig', 'dest', 'mesh')):
+                args = [self.orig.copy(), self.dest.copy(), self.cube.copy()]
+                args[k][0, 1] = v
+                with self.assertRaisesRegex(ValueError, "Input '" + name + "' must be finite."):
+                    quadriga_lib.RTtools.calc_diffraction_gain(*args, self.mtl_ind, self.mtl_prop, 1e9, lod=0)
+
+    def test_error_trace_does_not_end(self):
+        # A vertex at 7.9e307 gives a face the tracer cannot pass (scalar mode, GENERIC kernel): error instead of a hang
+        mesh = np.array([[0.0, -2.0, 0.0, -2.0, 0.0, 0.0, 0.0, -1.0, 1.0],
+                         [-1.0, 0.0, -1.0, 1.0, 0.0, 10.502445977181196, 7.9421428160062595e+307, -2.0, 0.0]])
+        with self.assertRaisesRegex(RuntimeError, "Entry 0: tracing segment 1 of 3 of the diffraction path did not end"):
+            quadriga_lib.RTtools.calc_diffraction_gain(
+                np.array([[-2.0, 0.0, 0.0]]), np.array([[-2.0, -2.0, 0.0]]), mesh, np.zeros(2, dtype=np.uint64),
+                {'a': [1.0]}, 1000.0, lod=2, use_kernel=1, scalar_mode=True)
+
 
 class test_lod_range(unittest.TestCase):
 

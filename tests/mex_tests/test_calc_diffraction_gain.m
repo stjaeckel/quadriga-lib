@@ -324,6 +324,21 @@ assertTrue( failed );
 mtl_ind_big = mtl_ind; mtl_ind_big(1) = 40000;
 assert_throws( @() quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind_big, mtl_st, 1e9, 0 ), ...
     '16383' );                                                                     % material index > 16383
+orig_nan = orig; orig_nan(1,2) = NaN;
+assert_throws( @() quadriga_lib.calc_diffraction_gain( orig_nan, dest, cube, mtl_ind, mtl_st, 1e9, 0 ), ...
+    'Input ''orig'' must be finite.' );
+dest_nan = dest; dest_nan(2,3) = NaN;
+assert_throws( @() quadriga_lib.calc_diffraction_gain( orig, dest_nan, cube, mtl_ind, mtl_st, 1e9, 0 ), ...
+    'Input ''dest'' must be finite.' );
+cube_inf = cube; cube_inf(3,5) = Inf;
+assert_throws( @() quadriga_lib.calc_diffraction_gain( orig, dest, cube_inf, mtl_ind, mtl_st, 1e9, 0 ), ...
+    'Input ''mesh'' must be finite.' );
+
+% A vertex at 7.9e307 gives a face the tracer cannot pass (scalar mode, GENERIC kernel): error instead of a hang
+mesh_big = [  0, -2,  0, -2, 0, 0, 0, -1, 1 ;
+             -1,  0, -1,  1, 0, 10.502445977181196, 7.9421428160062595e+307, -2, 0 ];
+assert_throws( @() quadriga_lib.calc_diffraction_gain( [-2, 0, 0], [-2, -2, 0], mesh_big, uint64([0; 0]), struct('a', 1), ...
+    1000, 2, 0, [], 1, 0, true ), 'Entry 1: tracing segment 1 of 3 of the diffraction path did not end' );
 
 end
 

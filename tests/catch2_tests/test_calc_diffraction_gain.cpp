@@ -14,7 +14,9 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <sstream>
 #include <unordered_map>
@@ -667,6 +669,26 @@ TEST_CASE("Calc Diffraction Gain - Zero material index is transparent")
     CHECK(gain_lossy(0) < 0.5); // two crossings of 6 dB -> clearly attenuated
 }
 
+// NaN, Inf or -Inf in orig, dest or a mesh vertex throws
+template <typename T>
+static void check_non_finite_positions()
+{
+    const arma::Mat<T> mesh = quadriga_lib::cube<T>({}, {}, {T(0.0), T(0.0), T(0.001)});
+    const arma::uvec mtl_ind(12, arma::fill::zeros);
+    const std::unordered_map<std::string, std::vector<T>> mtl_map = {{"a", {T(1.5)}}};
+    const arma::Mat<T> orig = {{T(-10.0), T(0.0), T(0.5)}}, dest = {{T(0.5), T(0.0), T(0.5)}};
+    arma::Col<T> gain;
+    for (T v : {std::numeric_limits<T>::quiet_NaN(), std::numeric_limits<T>::infinity(), -std::numeric_limits<T>::infinity()})
+    {
+        INFO("value " << v << ", " << sizeof(T) << "-byte type");
+        arma::Mat<T> o = orig, d = dest, m = mesh;
+        o(0, 1) = v, d(0, 2) = v, m(5, 7) = v; // a coordinate of the third vertex
+        CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<T>(o, dest, mesh, mtl_ind, mtl_map, 10.0e9, 0, &gain), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<T>(orig, d, mesh, mtl_ind, mtl_map, 10.0e9, 0, &gain), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain<T>(orig, dest, m, mtl_ind, mtl_map, 10.0e9, 0, &gain), std::invalid_argument);
+    }
+}
+
 // Input validation. Each malformed argument must raise std::invalid_argument. Ordering follows
 // the guards in the implementation; lod is validated downstream in generate_diffraction_paths
 // and is not exercised here.
@@ -714,6 +736,125 @@ TEST_CASE("Calc Diffraction Gain - Input validation")
     arma::uvec mtl_ind_big = mtl_ind;
     mtl_ind_big(0) = 40000;
     CHECK_THROWS_AS(quadriga_lib::calc_diffraction_gain(orig, dest, cube, mtl_ind_big, mtl_map, 10.0e9, 0, &gain), std::invalid_argument);
+
+    // NaN or Inf in a position or a mesh vertex, double and float
+    check_non_finite_positions<double>();
+    check_non_finite_positions<float>();
+}
+
+// Runs a calc_diffraction_gain call with verbose = 1 and returns the largest number of traces of one segment, counted
+// from the "Seg. <iS>.<iT>" lines; 'error' receives the message of a std::runtime_error (empty if none)
+static int max_traces_per_segment(const std::function<void()> &call, std::string &error)
+{
+    std::ostringstream out;
+    std::streambuf *old_buf = std::cout.rdbuf(out.rdbuf());
+    error.clear();
+    try
+    {
+        call();
+    }
+    catch (const std::runtime_error &e)
+    {
+        error = e.what();
+    }
+    catch (...)
+    {
+        std::cout.rdbuf(old_buf);
+        throw;
+    }
+    std::cout.rdbuf(old_buf);
+    const std::string s = out.str();
+    std::map<int, int> n_trace; // segment -> traces
+    for (size_t p = s.find("Seg. "); p != std::string::npos; p = s.find("Seg. ", p + 1))
+        ++n_trace[std::atoi(s.c_str() + p + 5)];
+    int n_max = 0;
+    for (const auto &kv : n_trace)
+        n_max = std::max(n_max, kv.second);
+    return n_max;
+}
+
+// A straight segment crosses each face at most once, so a segment needs at most n_mesh + 1 traces. Geometry the tracer
+// cannot pass must end with an error within n_mesh + 2 traces instead of looping.
+TEST_CASE("Calc Diffraction Gain - Relaunch loop ends at an overflowing vertex")
+{
+    // Two faces, one vertex at 7.9e307: the edge cross products overflow, the face normal is NaN, and in scalar mode
+    // with the GENERIC kernel the relaunch point did not advance (the call never returned)
+    arma::mat mesh = {{0.0, -2.0, 0.0, -2.0, 0.0, 0.0, 0.0, -1.0, 1.0},
+                      {-1.0, 0.0, -1.0, 1.0, 0.0, 0x1.50140996p+3, 0x1.c46643c5c545bp+1022, -2.0, 0.0}};
+    arma::uvec mtl_ind = {0, 0};
+    std::unordered_map<std::string, std::vector<double>> mtl_map = {{"a", {1.0}}};
+    arma::mat orig = {{-2.0, 0.0, 5.0}, {-2.0, 0.0, 0.0}}, dest = {{-2.0, -2.0, 5.0}, {-2.0, -2.0, 0.0}}; // clear link first
+
+    for (bool scalar_mode : {false, true})
+        for (int use_kernel : {0, 1})
+        {
+            INFO("scalar_mode " << scalar_mode << ", use_kernel " << use_kernel);
+            arma::vec gain;
+            std::string error;
+            int n_max = max_traces_per_segment([&]
+                                               { quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, mtl_ind, mtl_map, scalar_mode ? 1000.0 : 3.5e9, 2,
+                                                                                             &gain, nullptr, nullptr, 1, {}, use_kernel, 0, scalar_mode); },
+                                               error);
+            CHECK(n_max <= 4); // n_mesh + 2
+            if (scalar_mode && use_kernel == 1)
+                CHECK(error == "Entry 1: tracing segment 1 of 3 of the diffraction path did not end within 4 traces (number of mesh faces + 2).");
+        }
+}
+
+TEST_CASE("Calc Diffraction Gain - Relaunch loop ends at a grazing float crossing")
+{
+    // 0.2 m concrete slab (itu_concrete of data/materials_rf.csv), 12 faces, crossed at 1 and 2 degrees. In float the
+    // relaunch stays on the entry face and crawls along it in 8-ulp steps (about 1e6 traces, gain 0 instead of the
+    // double result). The trace must end within n_mesh + 2 traces; the gain is not checked here.
+    arma::fmat mesh = quadriga_lib::cube<float>({0.1f, 50.0f, 50.0f}, {0.0f, 0.0f, 0.0f}, {5.1f, 0.0f, 0.0f});
+    arma::uvec mtl_ind(mesh.n_rows, arma::fill::ones);
+    std::unordered_map<std::string, std::vector<float>> mtl_map = {{"a", {5.24f}}, {"b", {0.0f}}, {"c", {0.0462f}}, {"d", {0.7822f}}, {"att", {0.0f}}};
+
+    for (double angle_deg : {1.0, 2.0})
+    {
+        INFO("angle " << angle_deg << " deg");
+        const double d = 20.0 * std::tan(angle_deg * arma::datum::pi / 180.0);
+        arma::fmat orig = {{float(5.0 - d), -20.0f, 1.0f}}, dest = {{float(5.2 + d), 20.0f, 1.0f}};
+        arma::fvec gain;
+        std::string error;
+        int n_max = max_traces_per_segment([&]
+                                           { quadriga_lib::calc_diffraction_gain<float>(orig, dest, mesh, mtl_ind, mtl_map, 3.5e9, 0, &gain, nullptr, nullptr, 1); },
+                                           error);
+        CHECK(n_max <= 14); // n_mesh + 2
+    }
+}
+
+TEST_CASE("Calc Diffraction Gain - Relaunch loop allows one trace per face")
+{
+    // 30 parallel transparent triangles (material 0) crossed by one ray: one trace per face, no error, gain 1
+    // (a cap tighter than n_mesh would throw here)
+    std::unordered_map<std::string, std::vector<double>> mtl_map = {{"a", {1.0}}};
+    std::unordered_map<std::string, std::vector<float>> mtl_map_f = {{"a", {1.0f}}};
+    arma::mat mesh(30, 9);
+    for (arma::uword i = 0; i < 30; ++i)
+        mesh.row(i) = arma::rowvec({double(i), -5.0, -5.0, double(i), 5.0, -5.0, double(i), 0.0, 5.0});
+    arma::uvec mtl_ind(30, arma::fill::zeros);
+    arma::mat orig = {{-1.0, 0.1, 0.1}}, dest = {{31.0, 0.3, 0.2}};
+    arma::fmat mesh_f = arma::conv_to<arma::fmat>::from(mesh), orig_f = arma::conv_to<arma::fmat>::from(orig), dest_f = arma::conv_to<arma::fmat>::from(dest);
+
+    std::string error;
+    arma::vec gain;
+    int n_max = max_traces_per_segment([&]
+                                       { quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, mtl_ind, mtl_map, 3.5e9, 0, &gain, nullptr, nullptr, 1); },
+                                       error);
+    CHECK(error.empty());
+    CHECK(n_max >= 30);
+    CHECK(n_max <= 32);
+    CHECK(std::abs(gain(0) - 1.0) < 1e-6);
+
+    arma::fvec gain_f;
+    n_max = max_traces_per_segment([&]
+                                   { quadriga_lib::calc_diffraction_gain<float>(orig_f, dest_f, mesh_f, mtl_ind, mtl_map_f, 3.5e9, 0, &gain_f, nullptr, nullptr, 1); },
+                                   error);
+    CHECK(error.empty());
+    CHECK(n_max >= 30);
+    CHECK(n_max <= 32);
+    CHECK(std::abs(gain_f(0) - 1.0f) < 1e-5f);
 }
 
 // Single-precision instantiation smoke test. Same alpha-absorption geometry as the double
