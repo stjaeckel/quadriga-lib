@@ -869,18 +869,6 @@ arma::uword quadriga_lib::obj_file_read(const std::string &fn, arma::Mat<dtype> 
         }
     }
 
-    // No faces -> empty geometry; table outputs still valid (faces without vertices fail in the parse below)
-    if (n_faces == 0)
-    {
-        empty_geometry_outputs();
-        if (want_csv_table)
-        {
-            table = qd_load_mtl_table(fn_csv);
-            fill_csv_table_out(table);
-        }
-        return 0;
-    }
-
     // Without outputs the parse below still runs: it validates the faces (index range, triangles)
 
     // Load the material table now if any csv output is requested (needed for csv_ind resolution)

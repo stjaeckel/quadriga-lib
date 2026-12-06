@@ -752,3 +752,24 @@ TEST_CASE("Test OBJ File Read - Malformed vertex lines")
     CHECK(arma::approx_equal(mesh, arma::mat({{1.0, 0.0, 0.0, 0.0, 2.5, 0.0, 0.0, 0.0, 1.0}}), "absdiff", 0.0));
     std::remove(fn.c_str());
 }
+
+TEST_CASE("Test OBJ File Read - A file with vertices but no faces")
+{
+    // A point cloud: vert_list holds all vertex positions in the file, the face outputs are empty
+    const std::string fn = "test_obj_vertices_only.obj";
+    {
+        std::ofstream f(fn);
+        f << "o points\nv 1 2 3\nv 4 5 6.5\n";
+    }
+    arma::mat mesh, vert_list;
+    arma::umat face_ind;
+    arma::uvec obj_ind;
+    std::vector<std::string> obj_names;
+    CHECK(quadriga_lib::obj_file_read<double>(fn, &mesh, &vert_list, &face_ind, &obj_ind, &obj_names) == 0);
+    CHECK(arma::approx_equal(vert_list, arma::mat({{1.0, 2.0, 3.0}, {4.0, 5.0, 6.5}}), "absdiff", 0.0));
+    CHECK((mesh.n_rows == 0 && mesh.n_cols == 9));
+    CHECK((face_ind.n_rows == 0 && face_ind.n_cols == 3));
+    CHECK(obj_ind.n_elem == 0);
+    CHECK(obj_names == std::vector<std::string>{"points"});
+    std::remove(fn.c_str());
+}

@@ -254,6 +254,18 @@ fprintf(f,'%s\n','f 1 2 3');
 fclose(f);
 assert_throws( @() quadriga_lib.obj_file_read(fn), 'line 2' );
 
+% A file with vertices but no faces: vert_list holds all vertex positions
+f = fopen( fn,'w' );
+fprintf(f,'%s\n','o points');
+fprintf(f,'%s\n','v 1 2 3');
+fprintf(f,'%s\n','v 4 5 6.5');
+fclose(f);
+[ mesh_v, vert_list_v, face_ind_v, ~, obj_names_v ] = quadriga_lib.obj_file_read(fn);
+assertEqual( vert_list_v, [1 2 3; 4 5 6.5] );
+assertEqual( size(mesh_v), [0 9] );
+assertEqual( size(face_ind_v), [0 3] );
+assertEqual( obj_names_v(:)', {'points'} );
+
 delete(fn);
 
 end

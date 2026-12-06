@@ -528,6 +528,20 @@ class test_case(unittest.TestCase):
         finally:
             cleanup(fn, "")
 
+    def test_vertices_without_faces(self):
+        # A point cloud: vert_list holds all vertex positions in the file
+        fn = "vertices_only.obj"
+        try:
+            with open(fn, "w") as f:
+                f.write("o points\nv 1 2 3\nv 4 5 6.5\n")
+            mesh, vert_list, face_ind, obj_ind, obj_names = quadriga_lib.RTtools.obj_file_read(fn)[:5]
+            npt.assert_array_equal(vert_list, np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.5]]))
+            self.assertEqual(mesh.shape, (0, 9))
+            self.assertEqual(face_ind.shape, (0, 3))
+            self.assertEqual(list(obj_names), ["points"])
+        finally:
+            cleanup(fn, "")
+
     def test_decimal_comma_locale(self):
         # Files are written and read with '.' as decimal point, also under a locale with a decimal comma
         import locale
