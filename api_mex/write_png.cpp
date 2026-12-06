@@ -7,7 +7,7 @@
 #include "qd_helpers_mex.hpp"
 
 /*!SECTION
-Miscellaneous / Tools
+Site-specific simulation tools
 SECTION!*/
 
 /*!MD

@@ -5,7 +5,7 @@
 #include "qd_helpers_python_types.hpp"
 
 /*!SECTION
-Miscellaneous / Tools
+Site-specific simulation tools
 SECTION!*/
 
 /*!MD

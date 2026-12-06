@@ -40,9 +40,9 @@ Version 0.12.5. Every page of quadriga-lib.org has a Markdown version; the API r
 - [MATLAB / Octave: Channel generators](http://quadriga-lib.org/api/mex/channel-generators.md): 8 functions
 - [MATLAB / Octave: Geometry-based stochastic model](http://quadriga-lib.org/api/mex/geometry-based-stochastic-model.md): 17 functions
 - [MATLAB / Octave: Math functions](http://quadriga-lib.org/api/mex/math-functions.md): 6 functions
-- [MATLAB / Octave: Miscellaneous / Tools](http://quadriga-lib.org/api/mex/miscellaneous-tools.md): 2 functions
+- [MATLAB / Octave: Miscellaneous / Tools](http://quadriga-lib.org/api/mex/miscellaneous-tools.md): 1 function
 - [MATLAB / Octave: Network layouts and mobility](http://quadriga-lib.org/api/mex/network-layouts-and-mobility.md): 18 functions
-- [MATLAB / Octave: Site-specific simulation tools](http://quadriga-lib.org/api/mex/site-specific-simulation-tools.md): 17 functions
+- [MATLAB / Octave: Site-specific simulation tools](http://quadriga-lib.org/api/mex/site-specific-simulation-tools.md): 18 functions
 - [MATLAB / Octave: Sum-of-sinusoids random number generator](http://quadriga-lib.org/api/mex/sum-of-sinusoids-random-number-generator.md): 14 functions
 - [Python: General usage notes](http://quadriga-lib.org/api/python/general-usage-notes.md)
 - [Python: Antennas, transducers and patterns](http://quadriga-lib.org/api/python/antennas-transducers-and-patterns.md): 14 functions
@@ -50,9 +50,9 @@ Version 0.12.5. Every page of quadriga-lib.org has a Markdown version; the API r
 - [Python: Channel generators](http://quadriga-lib.org/api/python/channel-generators.md): 8 functions
 - [Python: Geometry-based stochastic model](http://quadriga-lib.org/api/python/geometry-based-stochastic-model.md): 17 functions
 - [Python: Math functions](http://quadriga-lib.org/api/python/math-functions.md): 6 functions
-- [Python: Miscellaneous / Tools](http://quadriga-lib.org/api/python/miscellaneous-tools.md): 3 functions
+- [Python: Miscellaneous / Tools](http://quadriga-lib.org/api/python/miscellaneous-tools.md): 2 functions
 - [Python: Network layouts and mobility](http://quadriga-lib.org/api/python/network-layouts-and-mobility.md): 18 functions
-- [Python: Site-specific simulation tools](http://quadriga-lib.org/api/python/site-specific-simulation-tools.md): 17 functions
+- [Python: Site-specific simulation tools](http://quadriga-lib.org/api/python/site-specific-simulation-tools.md): 18 functions
 - [Python: Sum-of-sinusoids random number generator](http://quadriga-lib.org/api/python/sum-of-sinusoids-random-number-generator.md): 14 functions
 
 ## Optional

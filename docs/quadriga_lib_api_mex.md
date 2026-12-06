@@ -97,7 +97,6 @@ lang: en-US
 | [fast_sincos](#fast_sincos) | Math functions | Compute elementwise approximate sine and/or cosine of a vector |
 | [interp](#interp) | Math functions | Perform linear interpolation (1D or 2D) on single or multiple data sets |
 | [version](#version) | Miscellaneous / Tools | Version number of quadriga-lib |
-| [write_png](#write_png) | Miscellaneous / Tools | Write a data matrix to a color-coded PNG file |
 | [attach_terminals](#attach_terminals) | Network layouts and mobility | Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP |
 | [drop_terminals](#drop_terminals) | Network layouts and mobility | Drop UTs into the cells of the Tx nodes of a layout |
 | [eval_antennas](#eval_antennas) | Network layouts and mobility | Generate the antenna arrays of a layout from the antenna lines |
@@ -133,6 +132,7 @@ lang: en-US
 | [subdivide_triangles](#subdivide_triangles) | Site-specific simulation tools | Subdivide triangles into smaller triangles |
 | [triangle_mesh_aabb](#triangle_mesh_aabb) | Site-specific simulation tools | Calculate the axis-aligned bounding box (AABB) of a triangle mesh and its sub-meshes |
 | [triangle_mesh_segmentation](#triangle_mesh_segmentation) | Site-specific simulation tools | Reorganize a 3D triangular mesh into spatially clustered sub-meshes for faster processing |
+| [write_png](#write_png) | Site-specific simulation tools | Write a data matrix to a color-coded PNG file |
 | [sos_acf_2d](#sos_acf_2d) | Sum-of-sinusoids random number generator | Target ACF on a 2-D grid |
 | [sos_acf_approx](#sos_acf_approx) | Sum-of-sinusoids random number generator | ACF produced by a set of sinusoids |
 | [sos_acf_estimate](#sos_acf_estimate) | Sum-of-sinusoids random number generator | Monte-Carlo estimate of the ACF of one generator |
@@ -4539,34 +4539,6 @@ version = quadriga_lib.version;
 - **`version`** — Version string (e.g. "0.11.5_AVX2_CUDA")
 
 ---
-<a id="write_png"></a>
-## write_png
-Write a data matrix to a color-coded PNG file
-
-Also in: [C++](quadriga_lib_api_cpp.md#write_png) · [Python](quadriga_lib_api_python.md#write_png)
-
-- Values are clipped to `[min_val, max_val]` before colormap mapping; auto-detected from data if `NaN`
-- The auto-detected range ignores `NaN` and `Inf`; `Inf` and `-Inf` values get the last and first colour
-- `NaN` values get the first colour of the map
-- A degenerate range (`max <= min` after auto-detection, e.g. constant or single-value data, all-`NaN` data, or log
-  input without a positive value) maps every value to the first colour
-- Raises an error for empty `data`, an infinite `min_val` or `max_val`, and for `min_val > max_val` (both given)
-- Uses [LodePNG](https://github.com/lvandeve/lodepng) for PNG encoding
-
-### Usage:
-```matlab
-quadriga_lib.write_png( fn, data, colormap, min_val, max_val, log_transform );
-```
-
-### Inputs:
-- **`fn`** — Output `.png` file path; string
-- **`data`** — Input data matrix; `[n_rows, n_cols]`
-- **`colormap`** — Colormap name; supported: jet, parula, winter, hot, turbo, copper, spring, cool, gray, autumn, summer; default: jet
-- **`min_val`** — Lower clipping bound; NaN: data minimum; default: `NaN`
-- **`max_val`** — Upper clipping bound; NaN: data maximum; default: `NaN`
-- **`log_transform`** — Apply 10·log10(data) before mapping; non-positive values map to the minimum color; logical; default: false
-
----
 
 <a id="sec-network-layouts-and-mobility"></a>
 # Network layouts and mobility
@@ -6770,6 +6742,34 @@ Also in: [C++](quadriga_lib_api_cpp.md#triangle_mesh_segmentation) · [Python](q
 - **`mesh_ind`** — 1-based row in `mesh` of each row of `mesh_out` (0 = padding); uint32; `[n_mesh_out, 1]`
 - **`mtl_ind_out`** — Reordered and padded material indices, 1-based; padding entries get 0 (no material); uint64;
   `[n_mesh_out, 1]`; only populated if `mtl_ind` is given
+
+---
+<a id="write_png"></a>
+## write_png
+Write a data matrix to a color-coded PNG file
+
+Also in: [C++](quadriga_lib_api_cpp.md#write_png) · [Python](quadriga_lib_api_python.md#write_png)
+
+- Values are clipped to `[min_val, max_val]` before colormap mapping; auto-detected from data if `NaN`
+- The auto-detected range ignores `NaN` and `Inf`; `Inf` and `-Inf` values get the last and first colour
+- `NaN` values get the first colour of the map
+- A degenerate range (`max <= min` after auto-detection, e.g. constant or single-value data, all-`NaN` data, or log
+  input without a positive value) maps every value to the first colour
+- Raises an error for empty `data`, an infinite `min_val` or `max_val`, and for `min_val > max_val` (both given)
+- Uses [LodePNG](https://github.com/lvandeve/lodepng) for PNG encoding
+
+### Usage:
+```matlab
+quadriga_lib.write_png( fn, data, colormap, min_val, max_val, log_transform );
+```
+
+### Inputs:
+- **`fn`** — Output `.png` file path; string
+- **`data`** — Input data matrix; `[n_rows, n_cols]`
+- **`colormap`** — Colormap name; supported: jet, parula, winter, hot, turbo, copper, spring, cool, gray, autumn, summer; default: jet
+- **`min_val`** — Lower clipping bound; NaN: data minimum; default: `NaN`
+- **`max_val`** — Upper clipping bound; NaN: data maximum; default: `NaN`
+- **`log_transform`** — Apply 10·log10(data) before mapping; non-positive values map to the minimum color; logical; default: false
 
 ---
 

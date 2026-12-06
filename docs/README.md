@@ -42,9 +42,9 @@ Version 0.12.5. Every page of quadriga-lib.org has a Markdown version; the API r
 - [MATLAB / Octave: Channel generators](api/mex/channel-generators.md): 8 functions
 - [MATLAB / Octave: Geometry-based stochastic model](api/mex/geometry-based-stochastic-model.md): 17 functions
 - [MATLAB / Octave: Math functions](api/mex/math-functions.md): 6 functions
-- [MATLAB / Octave: Miscellaneous / Tools](api/mex/miscellaneous-tools.md): 2 functions
+- [MATLAB / Octave: Miscellaneous / Tools](api/mex/miscellaneous-tools.md): 1 function
 - [MATLAB / Octave: Network layouts and mobility](api/mex/network-layouts-and-mobility.md): 18 functions
-- [MATLAB / Octave: Site-specific simulation tools](api/mex/site-specific-simulation-tools.md): 17 functions
+- [MATLAB / Octave: Site-specific simulation tools](api/mex/site-specific-simulation-tools.md): 18 functions
 - [MATLAB / Octave: Sum-of-sinusoids random number generator](api/mex/sum-of-sinusoids-random-number-generator.md): 14 functions
 - [Python: General usage notes](api/python/general-usage-notes.md)
 - [Python: Antennas, transducers and patterns](api/python/antennas-transducers-and-patterns.md): 14 functions
@@ -52,9 +52,9 @@ Version 0.12.5. Every page of quadriga-lib.org has a Markdown version; the API r
 - [Python: Channel generators](api/python/channel-generators.md): 8 functions
 - [Python: Geometry-based stochastic model](api/python/geometry-based-stochastic-model.md): 17 functions
 - [Python: Math functions](api/python/math-functions.md): 6 functions
-- [Python: Miscellaneous / Tools](api/python/miscellaneous-tools.md): 3 functions
+- [Python: Miscellaneous / Tools](api/python/miscellaneous-tools.md): 2 functions
 - [Python: Network layouts and mobility](api/python/network-layouts-and-mobility.md): 18 functions
-- [Python: Site-specific simulation tools](api/python/site-specific-simulation-tools.md): 17 functions
+- [Python: Site-specific simulation tools](api/python/site-specific-simulation-tools.md): 18 functions
 - [Python: Sum-of-sinusoids random number generator](api/python/sum-of-sinusoids-random-number-generator.md): 14 functions
 
 ## Optional

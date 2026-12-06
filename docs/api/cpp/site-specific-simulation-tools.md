@@ -2326,7 +2326,7 @@ int triangle_mesh_split(
 ## write_png
 Write a data matrix to a color-coded PNG file
 
-Also in: [MATLAB](../mex/miscellaneous-tools.md#write_png) · [Python](../python/miscellaneous-tools.md#write_png)
+Also in: [MATLAB](../mex/site-specific-simulation-tools.md#write_png) · [Python](../python/site-specific-simulation-tools.md#write_png)
 
 - Values are clipped to `[min_val, max_val]` before colormap mapping; auto-detected from data if `NAN`
 - The auto-detected range ignores `NaN` and `+-Inf`; `+Inf` and `-Inf` values get the last and first colour

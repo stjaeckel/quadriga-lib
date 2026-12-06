@@ -21,6 +21,7 @@ Quadriga-Lib 0.12.5 · Web page: http://quadriga-lib.org/mex_api.html#sec-site-s
 | [subdivide_triangles](#subdivide_triangles) | Subdivide triangles into smaller triangles |
 | [triangle_mesh_aabb](#triangle_mesh_aabb) | Calculate the axis-aligned bounding box (AABB) of a triangle mesh and its sub-meshes |
 | [triangle_mesh_segmentation](#triangle_mesh_segmentation) | Reorganize a 3D triangular mesh into spatially clustered sub-meshes for faster processing |
+| [write_png](#write_png) | Write a data matrix to a color-coded PNG file |
 
 ---
 <a id="calc_diffraction_gain"></a>
@@ -813,3 +814,31 @@ Also in: [C++](../cpp/site-specific-simulation-tools.md#triangle_mesh_segmentati
 - **`mesh_ind`** — 1-based row in `mesh` of each row of `mesh_out` (0 = padding); uint32; `[n_mesh_out, 1]`
 - **`mtl_ind_out`** — Reordered and padded material indices, 1-based; padding entries get 0 (no material); uint64;
   `[n_mesh_out, 1]`; only populated if `mtl_ind` is given
+
+---
+<a id="write_png"></a>
+## write_png
+Write a data matrix to a color-coded PNG file
+
+Also in: [C++](../cpp/site-specific-simulation-tools.md#write_png) · [Python](../python/site-specific-simulation-tools.md#write_png)
+
+- Values are clipped to `[min_val, max_val]` before colormap mapping; auto-detected from data if `NaN`
+- The auto-detected range ignores `NaN` and `Inf`; `Inf` and `-Inf` values get the last and first colour
+- `NaN` values get the first colour of the map
+- A degenerate range (`max <= min` after auto-detection, e.g. constant or single-value data, all-`NaN` data, or log
+  input without a positive value) maps every value to the first colour
+- Raises an error for empty `data`, an infinite `min_val` or `max_val`, and for `min_val > max_val` (both given)
+- Uses [LodePNG](https://github.com/lvandeve/lodepng) for PNG encoding
+
+### Usage:
+```matlab
+quadriga_lib.write_png( fn, data, colormap, min_val, max_val, log_transform );
+```
+
+### Inputs:
+- **`fn`** — Output `.png` file path; string
+- **`data`** — Input data matrix; `[n_rows, n_cols]`
+- **`colormap`** — Colormap name; supported: jet, parula, winter, hot, turbo, copper, spring, cool, gray, autumn, summer; default: jet
+- **`min_val`** — Lower clipping bound; NaN: data minimum; default: `NaN`
+- **`max_val`** — Upper clipping bound; NaN: data maximum; default: `NaN`
+- **`log_transform`** — Apply 10·log10(data) before mapping; non-positive values map to the minimum color; logical; default: false
