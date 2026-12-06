@@ -75,7 +75,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         auto ant_multi = qd_mex_struct2arrayant_multi(prhs[0], false, true, "arrayant_in"); // Validated by the C++ function
         CALL_QD(quadriga_lib::rotate_pattern(ant_multi, orientation, usage_multi, i_element));
         plhs[0] = qd_mex_arrayant2struct_multi(ant_multi);
-        mxSetDimensions(plhs[0], mxGetDimensions(prhs[0]), mxGetNumberOfDimensions(prhs[0])); // e.g. a column of structs
+        qd_mex_copy_dims(plhs[0], prhs[0]);
         return;
     }
 

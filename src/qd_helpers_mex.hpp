@@ -841,6 +841,19 @@ inline std::vector<std::string> qd_mex_get_strings(const mxArray *input, const s
     return out;
 }
 
+// Gives 'out' the dimensions of 'like', e.g. a struct-array output the form of its struct-array input (a 2x1 input
+// gives 2x1, not 1x2); both must have the same number of elements
+// Used by:
+// - apply_port_weights.cpp
+// - channel_reverse.cpp
+// - copy_element.cpp
+// - join_arrays.cpp
+// - rotate_pattern.cpp
+inline void qd_mex_copy_dims(mxArray *out, const mxArray *like)
+{
+    mxSetDimensions(out, mxGetDimensions(like), mxGetNumberOfDimensions(like));
+}
+
 // Creates an mxArray based on the armadillo input type, copies content; an empty input keeps its shape (e.g. a Col
 // [0, 1], a Mat [3, 0], a Cube [n_rx, n_tx, 0])
 template <typename dtype>

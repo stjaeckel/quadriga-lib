@@ -67,5 +67,5 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         }
 
     plhs[0] = qd_mex_channel2struct(chan);
-    mxSetDimensions(plhs[0], mxGetDimensions(prhs[0]), mxGetNumberOfDimensions(prhs[0])); // e.g. a column of structs
+    qd_mex_copy_dims(plhs[0], prhs[0]);
 }
