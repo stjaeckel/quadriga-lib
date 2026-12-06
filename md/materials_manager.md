@@ -44,7 +44,7 @@ Earlier commits of step 3: 78bc2f7, aefd5ff, 9f398f6 / 427c648 / 94b142f (wish-l
 - `md/acoustic_modeling_guidelines.md`: how a venue is modeled (solids and sheets, Blender names and `csv_strict`, the
   checklist of forbidden and limited configurations: three co-located faces are not resolvable, only a sheet on a
   solid or a sheet | sheet pair; at most two bonded rigid bodies; objects as hard boxes or porous bodies; assets).
-- `md/acoustic_engine_stage2b_issues.md`: engine issues 1–9 with names, sizes and reproductions, and the engine-limit
+- `md/acoustic_engine_stage2b_issues.md`: engine issues 1–13 with names, sizes and reproductions, and the engine-limit
   marks (`ENGINE LIMIT (<name>):` in the code, since 2026-10-27; earlier log entries say `ISSUE <n>`).
   Engine findings are recorded there, never fixed in step 3.
 

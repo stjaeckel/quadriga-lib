@@ -295,6 +295,69 @@ prints the reflection at that cap beside the uncapped one.
 - **Interim guideline.** Read CLT transmission above 2 kHz as within about 3 dB.
 - **Reproduce.** `QD_DIAG_RAY=1 ./build_linux/test_bin "Material - clt"` (`ENGINE LIMIT (thickness resonance)`).
 
+### 10. A slab close to a second reflector does not converge ("coupled resonators")
+
+- **Construction.** A slab whose bounce series is summed in one event, with a second reflector a few centimetres behind it across free air: a pane in front of a sheet, a slab in front of a metal wall, a leaf in front of a wall without a box of cavity air between them.
+- **Physics.** Each round trip between the slab and the reflector meets the slab again. The summed slab returns its front-face reflection and the rest of its bounce series as two separate rays, so the number of paths grows like the Fibonacci numbers with the number of round trips, and the result depends on where `min_gain_dB` cuts this tree.
+- **Measured** (2026-12-05, EM, `ray_progress` with one ray until no ray is left, at most 120 interactions, reflections and transmissions; exits summed coherently per exit direction with the plane-wave phase and compared with the transfer matrix of the same layers; R and T are the coherent reflected and transmitted power fractions; `a` is the relative permittivity and `c` the conductivity in S/m of the EM material table):
+  - A lossless slab (`a` 6.25, 50 mm) with a lossless 6 mm sheet (`a` 6.25) 7 cm behind it, 2.5 GHz, 60°, `thin_slab_threshold` 0; reference R 0.4113:
+
+    | `min_gain_dB` | −100 | −120 | −130 | −150 | −170 |
+    | --- | ---: | ---: | ---: | ---: | ---: |
+    | paths leaving the scene | 528 | 5439 | 16969 | 183595 | 2003312 |
+    | coherent R | 0.4113 | 0.3984 | 0.4128 | 0.4978 | 0.5202 |
+
+    The match at −100 dB is not convergence: the sum moves away from the reference below −130 dB.
+  - A 20 mm slab (`a` 6.25) 0.5 m in front of a 100 mm metal box (`c` 1e7), 2.5 GHz, `thin_slab_threshold` 0.15, true R 1: coherent R 0.933 / 1.039 / 0.884 at 0° / 20° / 45° at −100 dB, 1.001 / 1.013 / 0.961 at −130 dB, 0.981 / 1.007 / 0.989 at −160 dB. Here the sum approaches 1 as the threshold falls.
+  - The slab-and-sheet scene at 1 GHz meets its reference within 4e-5 (R 0.33759 against 0.33755).
+- **Size.** For the slab and sheet, R up to 0.11 above the reference (0.52 against 0.41) at −170 dB with 2 million paths; for the slab in front of metal up to 0.12 off at −100 dB and within 0.02 at −160 dB. The path count grows about tenfold per 20 dB of threshold.
+- **Affects.** EM: windows in front of metal-backed walls or other panes, layered facades with air gaps modelled as separate objects. Acoustics: a leaf in front of a wall across free air (the guideline "an air gap behind a panel is a box of cavity air" avoids it).
+- **Likely cause (not proven).** The cut at `min_gain_dB` drops branches of the doubled path tree whose phases would cancel; where the number of paths grows faster than their power falls, a lower threshold does not bring the sum closer.
+- **Interim guideline.** In acoustics glue a box of cavity air into the gap. In EM read such scenes with an uncertainty of about 0.1 in R; `min_gain_dB` between −100 and −130 dB kept the measured cases within 0.12.
+- **Reproduce.** The slab (a box 50 mm thick, 100 m wide) and the sheet (a two-triangle rectangle with `thk` 6 mm, parallel to the slab, 7 cm behind it) in one mesh; one ray from 1 m in front at 60°, `ray_progress` repeated until no ray is left with the inputs above; sum the exits per direction as $\sum a \, e^{-j k_0 (\ell - \mathbf{p} \cdot \mathbf{u})}$ ($a$ the coefficient, $\ell$ the path length, $\mathbf{p}$ the origin of the last leg, $\mathbf{u}$ the exit direction) and compare with the transfer matrix of slab, air gap and sheet. The metal case: the slab box 20 mm thick, a second box 100 mm thick of the metal material 0.5 m behind it, rays at 0°, 20° and 45°.
+
+### 11. `min_gain_dB` is judged at the first frequency, including the free-space loss ("cull at the first frequency")
+
+- **Construction.** Any multi-frequency run of `ray_progress`, and any threshold close to the free-space loss of the paths.
+- **Physics.** A continuation is launched only when the path gain at `center_freq[0]`, including the free-space loss of the path length from the source, times the interaction gain is above `min_gain_dB`. The other frequencies are not checked: where a series decays more slowly than at the first frequency, it is cut early. The free-space loss takes part of the budget, so the threshold is not a limit on the interaction losses alone.
+- **Measured** (2026-12-05, EM, lossless, the inputs of issue 10):
+  - The slab and sheet of issue 10, 60°, `min_gain_dB` −120, two frequencies: with 2.5 GHz first, 5439 paths, R 0.3984 at 2.5 GHz (reference 0.4113) and 0.3376 at 1 GHz (reference 0.3376); with 1 GHz first, 163 paths, R 0.3374 at 1 GHz and 0.3457 at 2.5 GHz.
+  - A single lossless slab (`a` 6.25, 50 mm), source 1 m in front, 2.5 GHz, normal incidence (reference R 0.0710, T 0.9290): at −35 dB no continuation is launched at all; at −45 dB the transmitted path is kept (T 0.9290) and the front reflection (−11.5 dB) is culled.
+- **Size.** With 1 GHz first, R at 2.5 GHz is 0.066 (16 %) below its reference; with 2.5 GHz first, 0.013. In the single-slab case the free-space loss of the first metre (about 40 dB at 2.5 GHz) is spent from the budget before any interaction, which places the cull between −35 and −45 dB.
+- **Affects.** Multi-frequency runs where the first frequency decays fastest (in acoustics the bands with the highest absorption), and long links where the free-space loss is a large part of the threshold.
+- **Cause.** By design: the gain check in `ray_progress` uses `center_freq[0]` and the full path gain. A per-frequency maximum, or a threshold on the interaction gain alone, would remove it.
+- **Interim guideline.** Put the frequency whose series decays slowest first; set `min_gain_dB` below the free-space loss of the longest path of interest plus the interaction losses to be kept.
+- **Reproduce.** The setups above; compare the coherent sums per frequency with the frequency order swapped, and the single slab at −35 and −45 dB.
+
+### 12. Two mass-law sheets facing across free air return more power than they receive ("mass-law sheets facing")
+
+- **Construction.** Two faces of a mass-law sheet material facing each other across free air: the two large faces of a closed 4 mm box whose faces carry `glass_4mm` (two bare planes of `glass_4mm` 4 mm apart, without the box's side faces, give the same R + T to five digits); a closed 20 mm box whose faces carry `plywood_19mm`, glued to a 50 mm box of `pu_foam`. `md/acoustic_modeling_guidelines.md` already excludes such constructions (rule 9: a free air space between mass-law sheets).
+- **Physics.** A mass-law sheet gives its transmission and face absorption as factors at the interface, not as a wave medium. The wave between the two sheets is followed bounce by bounce across the gap, and the coherent sum of that chain is not bounded by the power that enters.
+- **Measured** (2026-12-05, scalar mode, `thin_slab_threshold` 0, `min_gain_dB` −150, at most 120 interactions, reflections and transmissions, until no ray is left, the shipped table `data/materials_acoustic.csv`, 143.0 / 572.1 / 2288.3 Hz, coherent sums as in issue 10):
+
+  | construction | incidence | R + T at 143 Hz | R + T at 572 Hz | R + T at 2288 Hz |
+  | --- | --- | ---: | ---: | ---: |
+  | `glass_4mm` faces 4 mm apart | 0° | 1.124 | 0.969 | 0.979 |
+  | `glass_4mm` faces 4 mm apart | 30° | 0.779 | 0.958 | 0.979 |
+  | `plywood_19mm` faces on `pu_foam` | 0° | 1.015 | 0.931 | 0.895 |
+  | `plywood_19mm` faces on `pu_foam` | 30° | 0.903 | 0.932 | 0.896 |
+- **Size.** R + T up to 1.124 (12.4 % more power out than in) at 143 Hz and normal incidence; 1.5 % for the plywood faces on foam; below 1 from 572 Hz.
+- **Affects.** Panes and boards modelled as closed boxes of a mass-law sheet material, or as two sheets with free air between them, at low frequency near normal incidence.
+- **Likely cause (not proven).** The interface factors of the two sheets keep no phase of a medium between them, so the bounce chain across the gap can add up coherently to more than the incident power.
+- **Interim guideline.** As rule 9 of the modeling guidelines: a pane or board of a mass-law sheet material is one sheet (a single face), never a closed box of sheets; a cavity between two leaves is a box of cavity air.
+- **Reproduce.** A box 4 mm thick and 100 m wide whose faces carry `glass_4mm`, one ray from 1 m in front at 0° and 30°, `ray_progress` in scalar mode with the inputs above until no ray is left; sum the exits coherently per direction. The plywood case: a box 20 mm thick whose faces carry `plywood_19mm` and, glued behind it, a box 50 mm thick of `pu_foam`.
+
+### 13. A solid nested inside another solid ("nested solid")
+
+- **Construction.** A closed body inside another closed body (a core of another material inside a slab), so that the inner faces are met from inside the outer medium.
+- **Physics.** The engine tracks one current medium per ray and expects bodies that touch or are apart; a body inside another is overlapping geometry, which `mesh_check` reports. Rays crossing the inner body carry the wrong media.
+- **Measured** (2026-12-05, EM, 1 GHz, `min_gain_dB` −120, at most 120 interactions, reflections and transmissions; a lossless slab `a` 6.25, 90 mm thick and 100 m wide, with a core of `a` 2.25, 30 mm thick and 40 m wide, in its middle; one ray per angle; against the transfer matrix of slab, core and slab): `mesh_check` reports one overlap of the two objects. With `thin_slab_threshold` 0: coherent R + T 1.515 / 1.507 / 1.335 at 0° / 30° / 60° (R 1.040 against a reference of 0.717 at 0°). With `thin_slab_threshold` 1: R + T 1.034 / 1.031 / 1.025, R 0.392 against 0.717 at 0°.
+- **Size.** Up to 52 % more power out than in, and R off by about 0.32.
+- **Affects.** Scenes exported with nested objects (an inner core, furniture modelled inside a wall body).
+- **Cause.** Invalid input: `mesh_check` reports it as an overlap.
+- **Interim guideline.** Split the outer body so that the inner one touches its parts (a stack of slab, core, slab), and run `mesh_check` on every scene.
+- **Reproduce.** The two boxes in one mesh; `mesh_check` on it; one ray per angle through `ray_progress` with the inputs above, sums as in issue 10.
+
 ## Modeling guidelines collected in step 3
 
 Rules for scene models that follow from measured behavior; they go to the material page (section 12) at the end of
