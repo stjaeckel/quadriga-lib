@@ -90,11 +90,11 @@ void quadriga_lib::get_channels_planar(
 - **`aod`**, **`eod`** — Azimuth and elevation of departure in rad, GCS; `[n_path]`
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (the direction from the Rx toward the incoming
   path); `[n_path]`
-- **`path_gain`** — Path gains, linear power, >= 0; `[n_path]`
+- **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; `[n_path]`
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved ([Glossary](cpp_api.html#glossary),
   "Polarization"); `[8, n_path]`
-- **`center_freq`** *(optional)* — Center frequency in Hz, >= 0; 0 or NaN: no delay phase (Notes)
+- **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes)
 - **`use_absolute_delays`** *(optional)* — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative
   to it (Notes)
 - **`add_fake_los_path`** *(optional)* — Put the LOS path into an added slot 0, with zero power if there is none (Notes)

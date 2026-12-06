@@ -406,7 +406,7 @@ void quadriga_lib::get_channels_irs(
   in rad, finite; `[3, 1]` or `[1, 3]`
 - **`fbs_pos_1`**, **`lbs_pos_1`** — First- and last-bounce scatterer positions of the segment-1 paths in m;
   `[3, n_path_1]`
-- **`path_gain_1`** — Path gains of segment 1, linear power, >= 0; `[n_path_1]`
+- **`path_gain_1`** — Path gains of segment 1, linear power, finite and >= 0; `[n_path_1]`
 - **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centres, as in
   [get_channels_spherical](#get_channels_spherical); `[n_path_1]`
 - **`polmat_1`** — Jones matrices of segment 1, the IRS receiving ([Glossary](general-usage-notes.md#glossary), "Polarization");
@@ -416,7 +416,7 @@ void quadriga_lib::get_channels_irs(
 - **`i_irs`** *(optional)* — Codebook entry, 0-based column of the IRS port weights, below `n_codebook`
 - **`threshold_dB`** *(optional)* — Minimum power in dB of the strongest coefficient of a kept path pair; not used with
   `active_path`
-- **`center_freq`** *(optional)* — Center frequency in Hz, >= 0; 0 or NaN: no delay phase, as in
+- **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase, as in
   [get_channels_spherical](#get_channels_spherical)
 - **`use_absolute_delays`** *(optional)* — Keep the delay of the direct Tx-Rx distance in all delays; `false`: delays
   relative to it (Notes)
@@ -493,7 +493,7 @@ void quadriga_lib::get_channels_multifreq(
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; `[3, 1]` or `[1, 3]`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
-- **`path_gain`** — Path gains at the frequencies `freq`, linear power, >= 0; `[n_path, n_freq]`
+- **`path_gain`** — Path gains at the frequencies `freq`, linear power, finite and >= 0; `[n_path, n_freq]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres, as in [get_channels_spherical](#get_channels_spherical);
   `[n_path]`
 - **`polmat`** — Jones matrices at the frequencies `freq` ([Glossary](general-usage-notes.md#glossary), "Polarization"):
@@ -605,11 +605,11 @@ void quadriga_lib::get_channels_planar(
 - **`aod`**, **`eod`** — Azimuth and elevation of departure in rad, GCS; `[n_path]`
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (the direction from the Rx toward the incoming
   path); `[n_path]`
-- **`path_gain`** — Path gains, linear power, >= 0; `[n_path]`
+- **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; `[n_path]`
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved ([Glossary](general-usage-notes.md#glossary),
   "Polarization"); `[8, n_path]`
-- **`center_freq`** *(optional)* — Center frequency in Hz, >= 0; 0 or NaN: no delay phase (Notes)
+- **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes)
 - **`use_absolute_delays`** *(optional)* — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative
   to it (Notes)
 - **`add_fake_los_path`** *(optional)* — Put the LOS path into an added slot 0, with zero power if there is none (Notes)
@@ -720,12 +720,12 @@ void quadriga_lib::get_channels_spherical(
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; sizes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
-- **`path_gain`** — Path gains, linear power, >= 0; `[n_path]`
+- **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; a value below the Tx-FBS-LBS-Rx polyline
   (e.g. 0) gives the polyline length (Notes); `[n_path]`
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved ([Glossary](general-usage-notes.md#glossary),
   "Polarization"); `[8, n_path]`
-- **`center_freq`** *(optional)* — Center frequency in Hz, >= 0; 0 or NaN: no delay phase (Notes)
+- **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes)
 - **`use_absolute_delays`** *(optional)* — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative
   to it (Notes)
 - **`add_fake_los_path`** *(optional)* — Put the LOS path into an added slot 0, with zero power if there is none (Notes)

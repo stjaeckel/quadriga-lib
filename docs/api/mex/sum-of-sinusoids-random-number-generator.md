@@ -248,7 +248,7 @@ Also in: [C++](../cpp/sum-of-sinusoids-random-number-generator.md#sos_acf_estima
 - Bin `n` covers the distances from the midpoint between `bins(n-1)` and `bins(n)` (excluded) to
   the midpoint between `bins(n)` and `bins(n+1)` (included). The first bin starts at 1e-5 m, the
   last bin ends half a mean bin spacing above `bins(end)`
-- Bins with fewer than 6 pairs return NaN in all outputs
+- Bins with fewer than 6 pairs return NaN in `acf_est` and `dist_est`; `acf_est_dual` applies the limit to its own pairs
 - `acf_est_dual`: the same for two devices, reciprocal as in [sos_val](#sos_val). The first `n_pos` positions are the
   first device, the second `n_pos` positions the second device, and the value of a link is [sos_val](#sos_val) with both
   positions. Two links form a pair if the distances between their first devices and between their second devices
@@ -261,7 +261,8 @@ Also in: [C++](../cpp/sum-of-sinusoids-random-number-generator.md#sos_acf_estima
 
 ### Usage:
 ```matlab
-[ acf_est, dist_est, acf_est_dual ] = quadriga_lib.sos_acf_estimate( spatial_freq, phase, bins, n_pos, seed );
+[ acf_est, dist_est, acf_est_dual ] = ...
+    quadriga_lib.sos_acf_estimate( spatial_freq, phase, bins, n_pos, seed );
 ```
 
 ### Inputs:

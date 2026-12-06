@@ -40,8 +40,8 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
 ## Usage:
 ```
 [ coeff, delay, active_path_out, aod, eod, aoa, eoa ] = quadriga_lib.get_channels_irs( ...
-    tx_array, rx_array, irs_array, tx_pos, tx_orientation, rx_pos, rx_orientation, irs_pos, irs_orientation, ...
-    fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, polmat_1, ...
+    tx_array, rx_array, irs_array, tx_pos, tx_orientation, rx_pos, rx_orientation, ...
+    irs_pos, irs_orientation, fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, polmat_1, ...
     fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, polmat_2, ...
     i_irs, threshold_dB, center_freq, use_absolute_delays, irs_array_2, active_path, use_kernel );
 ```
@@ -55,7 +55,7 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
   in rad, finite; 3 elements
 - **`fbs_pos_1`**, **`lbs_pos_1`** — First- and last-bounce scatterer positions of the segment-1 paths in m;
   `[3, n_path_1]`
-- **`path_gain_1`** — Path gains of segment 1, linear power, >= 0; `[n_path_1, 1]`
+- **`path_gain_1`** — Path gains of segment 1, linear power, finite and >= 0; `[n_path_1, 1]`
 - **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centres, as in
   [[get_channels_spherical]]; `[n_path_1, 1]`
 - **`polmat_1`** — Jones matrices of segment 1, the IRS receiving (section description); `[8, n_path_1]`
@@ -64,8 +64,8 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
 - **`i_irs`** — Codebook entry, 1-based column of the IRS port weights, at most `n_codebook`; default: 1
 - **`threshold_dB`** — Minimum power in dB of the strongest coefficient of a kept path pair; not used with
   `active_path`; default: -140
-- **`center_freq`** — Center frequency in Hz, >= 0; 0 or NaN: no delay phase, as in [[get_channels_spherical]];
-  default: 0
+- **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase, as in
+  [[get_channels_spherical]]; default: 0
 - **`use_absolute_delays`** — Keep the delay of the direct Tx-Rx distance in all delays; `false`: delays relative to it
   (Notes); default: `false`
 - **`irs_array_2`** — Patterns of the IRS for segment 2 (asymmetric IRS), struct, valid, `n_irs` elements; its port

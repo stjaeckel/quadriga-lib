@@ -37,9 +37,10 @@ Calculate intersections of ray beams with points in 3D space
 - **`sub_cloud_ind`** — Segment boundary indices for the point cloud, 1-based; use [[point_cloud_segmentation]] to generate;
   sub-clouds need not be aligned to the SIMD vector size (padding with `vec_size` is optional and only improves speed);
   `[n_sub]`; default: `[]` (not using sub-clouds)
-- **`use_kernel`** — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-clouds);
-  throws if unavailable and for other values; auto mode selects CUDA for large problems (`n_points >= 1e4` and
-  `n_points * n_ray >= 1e8`) when CUDA is available and can take the sub-clouds, else AVX2, else GENERIC; default: 0
+- **`use_kernel`** — Compute kernel selector; throws if unavailable and for other values; default: 0
+  - 0 = auto: CUDA for large problems (`n_points >= 1e4` and `n_points * n_ray >= 1e8`) when CUDA is available and
+    can take the sub-clouds, else AVX2, else GENERIC
+  - 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-clouds)
 - **`gpu_id`** — CUDA device ID; ignored when not using CUDA; default: 0
 
 ## Outputs:

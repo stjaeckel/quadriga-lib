@@ -233,7 +233,8 @@ Not in: MATLAB, Python
   $G = \sum_l g_l \sum_{i} \lvert M_{l,i} \rvert^2$ over the four entries of the polarization transfer matrix of each
   path; $g_l$ is `path_gain`, else the free-space gain
   $10^{-(32.45 + 20 \log_{10}(f / \mathrm{GHz}) + 20 \log_{10}(d_l / \mathrm{m})) / 10}$ from `path_length` $d_l$ at
-  `center_freq` $f$ (per snapshot if it has `n_snap` entries, 1 GHz if empty), both positive and finite, else 1
+  `center_freq` $f$ (per snapshot if it has `n_snap` entries, 1 GHz if empty); $f$ and $d_l$ must be positive and finite.
+  Without `path_gain` and `path_length`, $g_l = 1$
 
 ### Declaration:
 ```cpp
@@ -484,7 +485,7 @@ void quadriga_lib::channel_reverse(channel<dtype> &chan);
 ```
 
 ### Input:
-- **`chan`** — Channel, valid (see [channel](#channel)), reversed in place; unchanged when it is not valid
+- **`chan`** — Channel, valid (see [channel](#channel)), reversed in place
 
 ### Notes:
 - **Swapped**: `tx_pos` and `rx_pos`, `tx_orientation` and `rx_orientation`, `fbs_pos` and `lbs_pos`; the
@@ -1188,8 +1189,8 @@ Also in: [MATLAB](../mex/channel-data-and-processing.md#qrt_file_parse) · [Pyth
 - All outputs are optional (`nullptr` skips one) and must be distinct objects; they are set after the whole header is
   read
 - A file without destinations reports one destination `RX` that owns all CIRs
-- Throws `std::runtime_error` for a file that cannot be opened, is not a [QRT file](../../formats/qrt.md) of version 5 or 6,
-  or is truncated or corrupt
+- Throws `std::runtime_error` for a file that cannot be opened, is not a [QRT file](../../formats/qrt.md), or is truncated
+  or corrupt
 
 ### Declaration:
 ```cpp
@@ -1325,9 +1326,11 @@ std::vector<arma::vec> path_length;
 for (arma::uword i0 = 0; i0 < cache.n_cir; i0 += 256)
 {
     arma::uvec i_cir = arma::regspace<arma::uvec>(i0, std::min(i0 + 256, (arma::uword)cache.n_cir) - 1);
-    quadriga_lib::qrt_file_read<double>("", i_cir, 0, false, true, nullptr, nullptr, nullptr, nullptr, nullptr,
-        nullptr, nullptr, &path_gain, &path_length, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-        nullptr, &stream, &cache);
+    quadriga_lib::qrt_file_read<double>("", i_cir, 0, false, true,
+        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &path_gain, &path_length,
+        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+        &stream, &cache);
+
     // ... use path_gain[k], path_length[k] of CIR i_cir[k]
 }
 ```
@@ -1350,7 +1353,7 @@ for (arma::uword i0 = 0; i0 < cache.n_cir; i0 += 256)
   codes describe that traversal
 - An origin slot that is not written yet gives zero positions and orientations and no paths
 - **Errors**: an index out of range throws `std::invalid_argument` before any output is changed. A file that cannot be
-  opened, is not a [QRT file](../../formats/qrt.md) of version 5 or 6, or is truncated or corrupt (counts or offsets beyond
+  opened, is not a [QRT file](../../formats/qrt.md), or is truncated or corrupt (counts or offsets beyond
   the file, path blocks of different CIRs that overlap; path data only when it is read) throws `std::runtime_error`, and
   outputs may then be partly written. A message about one requested CIR starts with `Snapshot <k>: `, with `k` its
   position in `i_cir`
@@ -1463,8 +1466,8 @@ Not in: MATLAB, Python
   [qrt_file_read_raw](#qrt_file_read_raw) with this cache and an open stream read only the requested data, 2 seeks and 4 reads per CIR
 - Use it to read a file in parts, e.g. in chunks of CIRs or one origin after another (Example of [qrt_file_read](#qrt_file_read))
 - The cache describes the file as it was read: create a new one after [qrt_file_append](#qrt_file_append)
-- Throws `std::runtime_error` for a file that cannot be opened, is not a [QRT file](../../formats/qrt.md) of version 5 or 6,
-  or is truncated or corrupt (counts or offsets beyond the file, two origins with one data block)
+- Throws `std::runtime_error` for a file that cannot be opened, is not a [QRT file](../../formats/qrt.md), or is truncated
+  or corrupt (counts or offsets beyond the file, two origins with one data block)
 
 ### Declaration:
 ```cpp

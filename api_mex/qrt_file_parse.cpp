@@ -17,7 +17,7 @@ Read metadata from a QRT file
 - Reads the header of a QRT file: counts, names, frequencies, the positions and orientations of the CIRs and the
   origins, and the file version; no path data
 - A file without destinations reports one destination `RX` that owns all CIRs
-- Raises an error for a file that cannot be opened, is not a [QRT file](formats.html#qrt) of version 5 or 6, or is
+- Raises an error for a file that cannot be opened, is not a [QRT file](formats.html#qrt), or is
   truncated or corrupt
 
 ## Usage:

@@ -21,7 +21,8 @@ Set the antenna of layout nodes from the arguments of generate_antenna, a QDANT 
 
 ## Usage:
 ```
-layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_node, center_freq, evaluate, strict )
+layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_node, center_freq, \
+    evaluate, strict )
 ```
 
 ## Inputs:

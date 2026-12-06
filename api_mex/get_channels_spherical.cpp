@@ -80,12 +80,12 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
   finite; sizes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`; vector form: cell
   arrays with `n_snap` entries, as [[qrt_file_read]] returns them
-- **`path_gain`** — Path gains, linear power, >= 0; `[n_path, 1]`; vector form: cell array
+- **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path, 1]`; vector form: cell array
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; a value below the Tx-FBS-LBS-Rx polyline
   (e.g. 0) gives the polyline length (Notes); `[n_path, 1]`; vector form: cell array
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `[8, n_path]`; vector
   form: cell array
-- **`center_freq`** — Center frequency in Hz, >= 0; 0 or NaN: no delay phase (Notes); default: 0
+- **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes); default: 0
 - **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative to it
   (Notes); default: `false`
 - **`add_fake_los_path`** — Put the LOS path into an added slot 1, with zero power if there is none (Notes); default:

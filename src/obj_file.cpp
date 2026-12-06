@@ -744,7 +744,8 @@ arma::uword quadriga_lib::obj_file_read(
 - **`vert_list`** *(optional)* — All vertex positions in the file; `[n_vert, 3]`
 - **`face_ind`** *(optional)* — 0-based vertex indices into `vert_list` per triangle; `[n_mesh, 3]`
 - **`obj_ind`** *(optional)* — 0-based object index per triangle; `[n_mesh]`
-- **`obj_names`** *(optional)* — Object names; length `max(obj_ind)+1`
+- **`obj_names`** *(optional)* — Object names of the `o` lines in file order (`object` for faces before the first one),
+  also of objects without faces; indexed by `obj_ind`
 - **`mtl_ind`** *(optional)* — 1-based visual-material index per triangle (0 = no material); `[n_mesh]`
 - **`mtl_names`** *(optional)* — Visual material names (raw `usemtl`); length `n_mtl`
 - **`bsdf`** *(optional)* — Principled BSDF values from the `.mtl`; `[n_mtl, 17]`
@@ -1201,7 +1202,8 @@ void obj_file_write(
     double threshold = 0.001,
     const arma::uvec &csv_ind = arma::uvec(),
     const std::vector<std::string> &csv_names = std::vector<std::string>(),
-    const std::unordered_map<std::string, std::vector<dtype>> &csv_prop = std::unordered_map<std::string, std::vector<dtype>>(),
+    const std::unordered_map<std::string, std::vector<dtype>> &csv_prop =
+        std::unordered_map<std::string, std::vector<dtype>>(),
     bool csv_write_defaults = false,
     bool split_loose_parts = false);
 ```
@@ -1210,14 +1212,18 @@ void obj_file_write(
 - **`fn`** — Output path; must end in `.obj`; if empty, no files are written (outputs are still computed)
 - **`mesh`** *(optional)* — Triangle coordinates `{x1,y1,z1,...,x3,y3,z3}` per row; `[n_mesh, 9]`; mutually exclusive with `vert_list`/`face_ind`
 - **`obj_ind`** *(optional)* — 0-based object index per face; `[n_mesh]`; each object must be a contiguous block
-- **`mtl_ind`** *(optional)* — 1-based material index per face (0 = no material); `[n_mesh]`; empty for no materials
+- **`mtl_ind`** *(optional)* — 1-based material index per face (0 = no material); `[n_mesh]`; empty for no materials or to take the materials from `csv_ind`
 - **`obj_names`** *(optional)* — Object names; length > `max(obj_ind)`; required if `obj_ind` is given; not empty or white space only, no line break
 - **`mtl_names`** *(optional)* — Material names; length ≥ `max(mtl_ind)` (1-based); required if `max(mtl_ind)` > 0; no line break
 - **`vert_list`** *(optional)* — Vertex positions; `[n_vert, 3]`; only with `face_ind`
 - **`face_ind`** *(optional)* — 0-based vertex indices per face; `[n_mesh, 3]`; required with `vert_list`
 - **`bsdf`** *(optional)* — Principled BSDF for the `.mtl`; `[n_mtl, 17]`; see [[obj_file_read]] for columns
 - **`threshold`** *(optional)* — Vertex co-location distance for merging within an object; default 1 mm
-- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; stored as the `usemtl` material names, which [[obj_file_read]] looks up in the written `.csv`; without `mtl_ind`, the faces get their `csv_names` as `usemtl` names; with `mtl_ind`, each face's material name must read back as its `csv_ind` (the name or its part before the first dot in `csv_names`, else 0)
+- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; stored as the `usemtl` material names:
+  - [[obj_file_read]] looks up the names in the written `.csv`
+  - Without `mtl_ind`: the faces get their `csv_names` as `usemtl` names
+  - With `mtl_ind`: the `usemtl` name of a face is its `mtl_names` entry; that name, or its part before the first
+    dot, must be the `csv_names` entry of the face's `csv_ind` (`csv_ind` 0: no entry may match)
 - **`csv_names`** *(optional)* — EM/acoustic material names (the full table), unique, not empty, without comma, line break or leading `#` or `"`; writing the `.csv` requires this
 - **`csv_prop`** *(optional)* — Material properties keyed by column name; each vector must have one value per `csv_names` entry
 - **`csv_write_defaults`** *(optional)* — If `true`, also write canonical columns absent from `csv_prop`, using their defaults

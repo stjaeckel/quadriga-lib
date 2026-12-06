@@ -18,7 +18,8 @@ Calculate the channel gain of each snapshot, the power summed over all paths and
   $G = \sum_l g_l \sum_{i} \lvert M_{l,i} \rvert^2$ over the four entries of the polarization transfer matrix of each
   path; $g_l$ is `path_gain`, else the free-space gain
   $10^{-(32.45 + 20 \log_{10}(f / \mathrm{GHz}) + 20 \log_{10}(d_l / \mathrm{m})) / 10}$ from `path_length` $d_l$ at
-  `center_freq` $f$ (per snapshot if it has `n_snap` entries, 1 GHz if empty), both positive and finite, else 1
+  `center_freq` $f$ (per snapshot if it has `n_snap` entries, 1 GHz if empty); $f$ and $d_l$ must be positive and finite.
+  Without `path_gain` and `path_length`, $g_l = 1$
 
 ## Declaration:
 ```

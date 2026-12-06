@@ -30,10 +30,10 @@ Compute elementwise approximate sine and/or cosine of a vector
 
 ## Declaration:
 ```
-void quadriga_lib::fast_sincos(const arma::fvec &x, arma::fvec *sin_x = nullptr, arma::fvec *cos_x = nullptr,
-                               int use_kernel = 0);
-void quadriga_lib::fast_sincos(const arma::vec &x,  arma::fvec *sin_x = nullptr, arma::fvec *cos_x = nullptr,
-                               int use_kernel = 0);
+void quadriga_lib::fast_sincos(const arma::fvec &x, arma::fvec *sin_x = nullptr,
+                               arma::fvec *cos_x = nullptr, int use_kernel = 0);
+void quadriga_lib::fast_sincos(const arma::vec &x,  arma::fvec *sin_x = nullptr,
+                               arma::fvec *cos_x = nullptr, int use_kernel = 0);
 ```
 
 ## Inputs:
@@ -198,8 +198,10 @@ Compute elementwise approximate two-argument arc-tangent of two vectors
 
 ## Declaration:
 ```
-void quadriga_lib::fast_atan2(const arma::fvec &y, const arma::fvec &x, arma::fvec &atan2_yx, int use_kernel = 0);
-void quadriga_lib::fast_atan2(const arma::vec &y,  const arma::vec &x,  arma::fvec &atan2_yx, int use_kernel = 0);
+void quadriga_lib::fast_atan2(const arma::fvec &y, const arma::fvec &x, arma::fvec &atan2_yx,
+                              int use_kernel = 0);
+void quadriga_lib::fast_atan2(const arma::vec &y,  const arma::vec &x,  arma::fvec &atan2_yx,
+                              int use_kernel = 0);
 ```
 
 ## Inputs:

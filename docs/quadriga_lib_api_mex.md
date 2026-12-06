@@ -13,7 +13,10 @@ lang: en-US
 - All functions live in the `+quadriga_lib` package and are called as `quadriga_lib.function_name(...)`.
 - Numeric inputs accept any numeric type and are cast internally; default is `double` unless stated otherwise (e.g. `uint64` for some index arguments).
 - Arguments have the names, order and defaults of the C++ function unless the function states otherwise.
-- Inputs with a stated default, or marked *(optional)*, can be omitted or passed as `[]`; all others are required. Output arguments are optional via `nargout`; a call without assignment returns the first output as `ans`, and outputs after the first are returned only when requested. Empty outputs keep the dimensions of the C++ result, e.g. `[0, n_freq]` for `loss_dB` of [o2i_loss](#o2i_loss) without UTs, not `0x0`.
+- Inputs with a stated default, or marked *(optional)*, can be omitted or passed as `[]`; all others are required.
+- Outputs:
+  - Output arguments are optional via `nargout`; a call without assignment returns the first output as `ans`, and outputs after the first are returned only when requested
+  - Empty outputs keep the dimensions of the C++ result, e.g. `[0, n_freq]` for `loss_dB` of [o2i_loss](#o2i_loss) without UTs, not `0x0`
 - Invalid inputs (shape/domain) and problems with a file's access or content raise a MATLAB error with the identifier `quadriga_lib:CPPerror`.
 - Index conventions: 1-based unless the field is explicitly called 0-based.
 - Text inputs are char arrays (MATLAB: also string scalars, and string arrays where a cell array of strings is expected).
@@ -246,9 +249,9 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
 ### Inputs:
 - **`arrayant_in`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array; with more than
   one entry, each `center_freq` > 0
-- **`freq_new`** — Output frequencies in Hz, positive and finite; a 1x1 struct has one pattern, so that only the phase
-  of the element positions follows `freq_new`, and a single value is stored as its `center_freq` (finite and >= 0, or
-  NaN; 0 or NaN: no phase); `[n_freq_new]`; default: the `center_freq` of the entries, one output per entry
+- **`freq_new`** — Output frequencies in Hz, positive and finite; for a 1x1 struct (one pattern, so that only the phase
+  of the element positions follows `freq_new`) a single value may also be 0 or NaN (no phase) and is stored as its
+  `center_freq`; `[n_freq_new]`; default: the `center_freq` of the entries, one output per entry
 - **`azimuth_grid_new`** — Output azimuth grid in rad; default: the input grid (of the first entry)
 - **`elevation_grid_new`** — Output elevation grid in rad; default: the input grid (of the first entry)
 - **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; 299792458 is the speed of light for
@@ -837,7 +840,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#interpolate_pattern) · [Python](quadriga
 - **Kernels**: GENERIC computes in double precision; AVX2 in single precision, with angle errors of up to about 2e-6
   rad, near a pole of the local frame about 2e-7 / d rad at a distance d (in rad). The field error follows from the
   angle error and the slope of the pattern: about 2e-6 of the peak for smooth patterns, up to 2e-4 within 1e-3 rad of
-  a pole. Auto currently selects GENERIC
+  a pole. Auto selects GENERIC
 
 ### See also:
 - [apply_port_weights](#apply_port_weights) (patterns per port instead of per element)
@@ -1897,7 +1900,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#qrt_file_parse) · [Python](quadriga_lib_
 - Reads the header of a QRT file: counts, names, frequencies, the positions and orientations of the CIRs and the
   origins, and the file version; no path data
 - A file without destinations reports one destination `RX` that owns all CIRs
-- Raises an error for a file that cannot be opened, is not a [QRT file](formats/qrt.md) of version 5 or 6, or is
+- Raises an error for a file that cannot be opened, is not a [QRT file](formats/qrt.md), or is
   truncated or corrupt
 
 ### Usage:
@@ -1995,9 +1998,9 @@ Also in: [C++](quadriga_lib_api_cpp.md#qrt_file_read) · [Python](quadriga_lib_a
   `n_interact`, `coord` and `interact_type` keep the stored order from the origin to the destination, and the type
   codes describe that traversal
 - An origin slot that is not written yet gives zero positions and orientations and no paths
-- **Errors**: an index out of range, or a file that cannot be opened, is not a [QRT file](formats/qrt.md) of version 5
-  or 6, or is truncated or corrupt (counts or offsets beyond the file, path blocks of different CIRs that overlap). A
-  message about one requested CIR starts with `Snapshot <k>: `, with `k` its position in `i_cir`
+- **Errors**: an index out of range, or a file that cannot be opened, is not a [QRT file](formats/qrt.md), or is
+  truncated or corrupt (counts or offsets beyond the file, path blocks of different CIRs that overlap). A message about
+  one requested CIR starts with `Snapshot <k>: `, with `k` its position in `i_cir`
 
 ### See also:
 - [qrt_file_parse](#qrt_file_parse) (metadata without path data)
@@ -2467,8 +2470,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_irs) · [Python](quadriga_li
 ### Usage:
 ```matlab
 [ coeff, delay, active_path_out, aod, eod, aoa, eoa ] = quadriga_lib.get_channels_irs( ...
-    tx_array, rx_array, irs_array, tx_pos, tx_orientation, rx_pos, rx_orientation, irs_pos, irs_orientation, ...
-    fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, polmat_1, ...
+    tx_array, rx_array, irs_array, tx_pos, tx_orientation, rx_pos, rx_orientation, ...
+    irs_pos, irs_orientation, fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, polmat_1, ...
     fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, polmat_2, ...
     i_irs, threshold_dB, center_freq, use_absolute_delays, irs_array_2, active_path, use_kernel );
 ```
@@ -2482,7 +2485,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_irs) · [Python](quadriga_li
   in rad, finite; 3 elements
 - **`fbs_pos_1`**, **`lbs_pos_1`** — First- and last-bounce scatterer positions of the segment-1 paths in m;
   `[3, n_path_1]`
-- **`path_gain_1`** — Path gains of segment 1, linear power, >= 0; `[n_path_1, 1]`
+- **`path_gain_1`** — Path gains of segment 1, linear power, finite and >= 0; `[n_path_1, 1]`
 - **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centres, as in
   [get_channels_spherical](#get_channels_spherical); `[n_path_1, 1]`
 - **`polmat_1`** — Jones matrices of segment 1, the IRS receiving (section description); `[8, n_path_1]`
@@ -2491,8 +2494,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_irs) · [Python](quadriga_li
 - **`i_irs`** — Codebook entry, 1-based column of the IRS port weights, at most `n_codebook`; default: 1
 - **`threshold_dB`** — Minimum power in dB of the strongest coefficient of a kept path pair; not used with
   `active_path`; default: -140
-- **`center_freq`** — Center frequency in Hz, >= 0; 0 or NaN: no delay phase, as in [get_channels_spherical](#get_channels_spherical);
-  default: 0
+- **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase, as in
+  [get_channels_spherical](#get_channels_spherical); default: 0
 - **`use_absolute_delays`** — Keep the delay of the direct Tx-Rx distance in all delays; `false`: delays relative to it
   (Notes); default: `false`
 - **`irs_array_2`** — Patterns of the IRS for segment 2 (asymmetric IRS), struct, valid, `n_irs` elements; its port
@@ -2550,7 +2553,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_multifreq) · [Python](quadr
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; 3 elements
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`
-- **`path_gain`** — Path gains at the frequencies `freq`, linear power, >= 0; `[n_path, n_freq]`
+- **`path_gain`** — Path gains at the frequencies `freq`, linear power, finite and >= 0; `[n_path, n_freq]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres, as in [get_channels_spherical](#get_channels_spherical);
   `[n_path, 1]`
 - **`polmat`** — Jones matrices at the frequencies `freq` (section description): `[8, n_path, n_freq]`, or
@@ -2610,8 +2613,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_planar) · [Python](quadriga
 ### Usage:
 ```matlab
 [ coeff, delay, rx_Doppler ] = quadriga_lib.get_channels_planar( tx_array, rx_array, ...
-    tx_pos, tx_orientation, rx_pos, rx_orientation, aod, eod, aoa, eoa, path_gain, path_length, polmat, ...
-    center_freq, use_absolute_delays, add_fake_los_path, use_kernel );
+    tx_pos, tx_orientation, rx_pos, rx_orientation, aod, eod, aoa, eoa, ...
+    path_gain, path_length, polmat, center_freq, use_absolute_delays, add_fake_los_path, use_kernel );
 ```
 
 ### Inputs:
@@ -2624,11 +2627,11 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_planar) · [Python](quadriga
   `n_snap` entries
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (the direction from the Rx toward the incoming
   path); `[n_path, 1]`; vector form: cell arrays
-- **`path_gain`** — Path gains, linear power, >= 0; `[n_path, 1]`; vector form: cell array
+- **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path, 1]`; vector form: cell array
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; `[n_path, 1]`; vector form: cell array
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `[8, n_path]`; vector
   form: cell array
-- **`center_freq`** — Center frequency in Hz, >= 0; 0 or NaN: no delay phase (Notes); default: 0
+- **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes); default: 0
 - **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative to it
   (Notes); default: `false`
 - **`add_fake_los_path`** — Put the LOS path into an added slot 1, with zero power if there is none (Notes); default:
@@ -2700,12 +2703,12 @@ Also in: [C++](quadriga_lib_api_cpp.md#get_channels_spherical) · [Python](quadr
   finite; sizes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `[3, n_path]`; vector form: cell
   arrays with `n_snap` entries, as [qrt_file_read](#qrt_file_read) returns them
-- **`path_gain`** — Path gains, linear power, >= 0; `[n_path, 1]`; vector form: cell array
+- **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path, 1]`; vector form: cell array
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; a value below the Tx-FBS-LBS-Rx polyline
   (e.g. 0) gives the polyline length (Notes); `[n_path, 1]`; vector form: cell array
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `[8, n_path]`; vector
   form: cell array
-- **`center_freq`** — Center frequency in Hz, >= 0; 0 or NaN: no delay phase (Notes); default: 0
+- **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes); default: 0
 - **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative to it
   (Notes); default: `false`
 - **`add_fake_los_path`** — Put the LOS path into an added slot 1, with zero power if there is none (Notes); default:
@@ -4684,7 +4687,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#layout) · [Python](quadriga_lib_api_pyth
 | `time` | `[n_row, 1]` | Time in [s]; NaN on all rows of a node = not given; empty = none |
 | `scenario` | cell `[n_row, 1]` of char | Scenario family or conf name, `''` = none; empty = none |
 | `indoor` | int32, `[n_row, 1]` | -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1 |
-| `floor` | int32, `[n_row, 1]` | Floor number from 1, -1 = from z: round((z - 1.5) / 3) + 1, at least 1, above 1000 an error in a building; empty = all -1 |
+| `floor` | int32, `[n_row, 1]` | Floor number from 1, -1 = from z in m: round((z - 1.5) / 3) + 1 (3 m floor height), at least 1; a floor above 1000 is an error in a building; empty = all -1 |
 | `d2d_in` | `[n_row, 1]` | Indoor 2D distance in [m], NaN = draw; empty = all NaN |
 | `clutter` | `[3, n_node]` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN |
 | `scenpar_override` | struct, each field `[n_node, 1]` | Overrides of scenario parameters, one field per key, NaN = none |
@@ -5046,7 +5049,8 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
 
 ### Example:
 ```matlab
-layout = quadriga_lib.generate_layout( '38.901_UMa', 10, 3.5e9, [], [], [], [], [NaN NaN NaN 0 90], [], [], true, 42 );
+layout = quadriga_lib.generate_layout( '38.901_UMa', 10, 3.5e9, [], [], [], [], [NaN NaN NaN 0 90], ...
+    [], [], true, 42 );
 layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) );
 ```
 
@@ -5766,7 +5770,8 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, rx, i_node, center_
 ### Example:
 ```matlab
 layout = quadriga_lib.layout_csv_read( 'tx.csv', 'rx.csv' );
-layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2], 'pol', 3 ), false, [], 3.5e9 );
+layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2], 'pol', 3 ), ...
+    false, [], 3.5e9 );
 layout = quadriga_lib.set_antenna( layout, 'measured/handset.qdant', struct( 'id', 2 ), true );
 layout = quadriga_lib.set_antenna( layout, 2, true, [ 1, 2 ] );
 ```
@@ -5884,7 +5889,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#set_grip) · [Python](quadriga_lib_api_py
 
 ### Example:
 ```matlab
-layout = quadriga_lib.generate_layout( '38.901_UMi', 10, 7e9, [], [], [], [], [], [], [], true, 1 );  % Table 7.8-6C
+% TR 38.901 Table 7.8-6C
+layout = quadriga_lib.generate_layout( '38.901_UMi', 10, 7e9, [], [], [], [], [], [], [], true, 1 );
 [ layout, grip ] = quadriga_lib.set_grip( layout, struct( 'locations', [1 7 3 5] ) );
 ```
 
@@ -6232,7 +6238,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#obj_file_read) · [Python](quadriga_lib_a
 - **`vert_list`** — All vertex positions in the file; `[n_vert, 3]`
 - **`face_ind`** — 1-based vertex indices into `vert_list` per triangle; uint64; `[n_mesh, 3]`
 - **`obj_ind`** — 1-based object index per triangle; uint64; `[n_mesh, 1]`
-- **`obj_names`** — Object names; cell array of strings; length `max(obj_ind)`
+- **`obj_names`** — Object names of the `o` lines in file order (`object` for faces before the first one), also of
+  objects without faces; cell array of strings; indexed by `obj_ind`
 - **`mtl_ind`** — 1-based visual-material index per triangle (0 = no material); uint64; `[n_mesh, 1]`
 - **`mtl_names`** — Visual material names (raw `usemtl`); cell array of strings; length `n_mtl`
 - **`bsdf`** — Principled BSDF values from the `.mtl`; `[n_mtl, 17]`
@@ -6288,14 +6295,18 @@ Also in: [C++](quadriga_lib_api_cpp.md#obj_file_write) · [Python](quadriga_lib_
 - **`fn`** — Path to the output `.obj` file; must end in `.obj`; if empty, no file is written (outputs are still computed)
 - **`mesh`** — Triangle coordinates `{X1,Y1,Z1,...,X3,Y3,Z3}` per row; `[n_mesh, 9]`; mutually exclusive with `vert_list` and `face_ind`
 - **`obj_ind`** — 1-based object index per face; `[n_mesh]`; each object must form a contiguous block
-- **`mtl_ind`** — 1-based material index per face (0 = no material); `[n_mesh]`; omit or pass `[]` for no materials or the materials of `csv_ind`
+- **`mtl_ind`** — 1-based material index per face (0 = no material); `[n_mesh]`; omit or pass `[]` for no materials or to take the materials from `csv_ind`
 - **`obj_names`** — Object names; cell array of strings; length >= max(obj_ind); required if `obj_ind` is given; not empty or white space only, no line break
-- **`mtl_names`** — Material names; cell array of strings; length >= max(mtl_ind); required if `mtl_ind` is given; no line break
+- **`mtl_names`** — Material names; cell array of strings; length >= max(mtl_ind); required if max(mtl_ind) > 0; no line break
 - **`vert_list`** — Vertex positions; `[n_vert, 3]`; only valid with `face_ind`
 - **`face_ind`** — 1-based vertex indices per face; `[n_mesh, 3]`; required with `vert_list`
 - **`bsdf`** — Principled BSDF values for the `.mtl` file; `[n_mtl, 17]`; see [obj_file_read](#obj_file_read) for the column layout
 - **`threshold`** — Vertex co-location distance for merging within an object; default: 0.001 (1 mm)
-- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; stored as the `usemtl` material names, which [obj_file_read](#obj_file_read) looks up in the written `.csv`; without `mtl_ind`, the faces get their `csv_names` as `usemtl` names; with `mtl_ind`, each face's material name must read back as its `csv_ind` (the name or its part before the first dot in `csv_names`, else 0)
+- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; stored as the `usemtl` material names:
+  - [obj_file_read](#obj_file_read) looks up the names in the written `.csv`
+  - Without `mtl_ind`: the faces get their `csv_names` as `usemtl` names
+  - With `mtl_ind`: the `usemtl` name of a face is its `mtl_names` entry; that name, or its part before the first
+    dot, must be the `csv_names` entry of the face's `csv_ind` (`csv_ind` 0: no entry may match)
 - **`csv_names`** *(optional)* — EM/acoustic material names, unique, not empty, without comma, line break or leading `#` or `"`; cell array of strings; required to write the `.csv`
 - **`csv_prop`** *(optional)* — Material properties as a struct; each field is one CSV column holding a vector of length `numel(csv_names)`
 - **`csv_write_defaults`** — If true, also write canonical columns absent from `csv_prop` using their defaults; default: false
@@ -6599,9 +6610,10 @@ Also in: [C++](quadriga_lib_api_cpp.md#ray_point_intersect) · [Python](quadriga
 - **`sub_cloud_ind`** — Segment boundary indices for the point cloud, 1-based; use [point_cloud_segmentation](#point_cloud_segmentation) to generate;
   sub-clouds need not be aligned to the SIMD vector size (padding with `vec_size` is optional and only improves speed);
   `[n_sub]`; default: `[]` (not using sub-clouds)
-- **`use_kernel`** — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-clouds);
-  throws if unavailable and for other values; auto mode selects CUDA for large problems (`n_points >= 1e4` and
-  `n_points * n_ray >= 1e8`) when CUDA is available and can take the sub-clouds, else AVX2, else GENERIC; default: 0
+- **`use_kernel`** — Compute kernel selector; throws if unavailable and for other values; default: 0
+  - 0 = auto: CUDA for large problems (`n_points >= 1e4` and `n_points * n_ray >= 1e8`) when CUDA is available and
+    can take the sub-clouds, else AVX2, else GENERIC
+  - 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-clouds)
 - **`gpu_id`** — CUDA device ID; ignored when not using CUDA; default: 0
 
 ### Outputs:
@@ -6645,9 +6657,10 @@ Also in: [C++](quadriga_lib_api_cpp.md#ray_triangle_intersect) · [Python](quadr
   use [triangle_mesh_segmentation](#triangle_mesh_segmentation) to generate; `[n_sub]`; default: `[]` (not using sub-meshes)
 - **`aabb`** — Pre-computed axis-aligned bounding boxes per sub-mesh; each row: `{x_min x_max y_min y_max z_min z_max}`; 
   if empty or omitted, AABBs are computed from `mesh`; `[n_sub, 6]`
-- **`use_kernel`** — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-meshes);
-  throws if unavailable and for other values; auto mode selects CUDA for large problems (`n_mesh >= 1e4` and
-  `n_ray * n_mesh >= 2e9`) when CUDA is available and can take the sub-meshes, else AVX2, else GENERIC; default: 0
+- **`use_kernel`** — Compute kernel selector; throws if unavailable and for other values; default: 0
+  - 0 = auto: CUDA for large problems (`n_mesh >= 1e4` and `n_ray * n_mesh >= 2e9`) when CUDA is available and
+    can take the sub-meshes, else AVX2, else GENERIC
+  - 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-meshes)
 - **`gpu_id`** — CUDA device ID; ignored when not using CUDA; default: 0
 
 ### Outputs:
@@ -6992,7 +7005,7 @@ Also in: [C++](quadriga_lib_api_cpp.md#sos_acf_estimate) · [Python](quadriga_li
 - Bin `n` covers the distances from the midpoint between `bins(n-1)` and `bins(n)` (excluded) to
   the midpoint between `bins(n)` and `bins(n+1)` (included). The first bin starts at 1e-5 m, the
   last bin ends half a mean bin spacing above `bins(end)`
-- Bins with fewer than 6 pairs return NaN in all outputs
+- Bins with fewer than 6 pairs return NaN in `acf_est` and `dist_est`; `acf_est_dual` applies the limit to its own pairs
 - `acf_est_dual`: the same for two devices, reciprocal as in [sos_val](#sos_val). The first `n_pos` positions are the
   first device, the second `n_pos` positions the second device, and the value of a link is [sos_val](#sos_val) with both
   positions. Two links form a pair if the distances between their first devices and between their second devices
@@ -7005,7 +7018,8 @@ Also in: [C++](quadriga_lib_api_cpp.md#sos_acf_estimate) · [Python](quadriga_li
 
 ### Usage:
 ```matlab
-[ acf_est, dist_est, acf_est_dual ] = quadriga_lib.sos_acf_estimate( spatial_freq, phase, bins, n_pos, seed );
+[ acf_est, dist_est, acf_est_dual ] = ...
+    quadriga_lib.sos_acf_estimate( spatial_freq, phase, bins, n_pos, seed );
 ```
 
 ### Inputs:

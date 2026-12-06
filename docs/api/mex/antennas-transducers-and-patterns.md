@@ -116,9 +116,9 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
 ### Inputs:
 - **`arrayant_in`** — Arrayant struct ([arrayant](#arrayant)), or 1xN struct array for a multi-frequency array; with more than
   one entry, each `center_freq` > 0
-- **`freq_new`** — Output frequencies in Hz, positive and finite; a 1x1 struct has one pattern, so that only the phase
-  of the element positions follows `freq_new`, and a single value is stored as its `center_freq` (finite and >= 0, or
-  NaN; 0 or NaN: no phase); `[n_freq_new]`; default: the `center_freq` of the entries, one output per entry
+- **`freq_new`** — Output frequencies in Hz, positive and finite; for a 1x1 struct (one pattern, so that only the phase
+  of the element positions follows `freq_new`) a single value may also be 0 or NaN (no phase) and is stored as its
+  `center_freq`; `[n_freq_new]`; default: the `center_freq` of the entries, one output per entry
 - **`azimuth_grid_new`** — Output azimuth grid in rad; default: the input grid (of the first entry)
 - **`elevation_grid_new`** — Output elevation grid in rad; default: the input grid (of the first entry)
 - **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; 299792458 is the speed of light for
@@ -707,7 +707,7 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#interpolate_pattern) 
 - **Kernels**: GENERIC computes in double precision; AVX2 in single precision, with angle errors of up to about 2e-6
   rad, near a pole of the local frame about 2e-7 / d rad at a distance d (in rad). The field error follows from the
   angle error and the slope of the pattern: about 2e-6 of the peak for smooth patterns, up to 2e-4 within 1e-3 rad of
-  a pole. Auto currently selects GENERIC
+  a pole. Auto selects GENERIC
 
 ### See also:
 - [apply_port_weights](#apply_port_weights) (patterns per port instead of per element)

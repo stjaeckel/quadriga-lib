@@ -996,7 +996,7 @@ Also in: [C++](../cpp/channel-data-and-processing.md#qrt_file_parse) · [MATLAB]
 - Reads the header of a QRT file: counts, names, frequencies, the positions and orientations of the CIRs and the
   origins, and the file version; no path data
 - A file without destinations reports one destination `RX` that owns all CIRs
-- Raises an error for a file that cannot be opened, is not a [QRT file](../../formats/qrt.md) of version 5 or 6, or is
+- Raises an error for a file that cannot be opened, is not a [QRT file](../../formats/qrt.md), or is
   truncated or corrupt
 
 ### Usage:
@@ -1093,7 +1093,7 @@ center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, p
   codes describe that traversal
 - An origin slot that is not written yet gives zero positions and orientations and no paths
 - **Errors**: an index out of range raises `ValueError`; a file that cannot be opened, is not a
-  [QRT file](../../formats/qrt.md) of version 5 or 6, or is truncated or corrupt (counts or offsets beyond the file, path
+  [QRT file](../../formats/qrt.md), or is truncated or corrupt (counts or offsets beyond the file, path
   blocks of different CIRs that overlap) raises `RuntimeError`. A message about one requested CIR starts with
   `Snapshot <k>: `, with `k` its position in `i_cir`
 

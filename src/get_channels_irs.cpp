@@ -80,7 +80,7 @@ void quadriga_lib::get_channels_irs(
   in rad, finite; `[3, 1]` or `[1, 3]`
 - **`fbs_pos_1`**, **`lbs_pos_1`** — First- and last-bounce scatterer positions of the segment-1 paths in m;
   `[3, n_path_1]`
-- **`path_gain_1`** — Path gains of segment 1, linear power, >= 0; `[n_path_1]`
+- **`path_gain_1`** — Path gains of segment 1, linear power, finite and >= 0; `[n_path_1]`
 - **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centres, as in
   [[get_channels_spherical]]; `[n_path_1]`
 - **`polmat_1`** — Jones matrices of segment 1, the IRS receiving ([Glossary](cpp_api.html#glossary), "Polarization");
@@ -90,7 +90,7 @@ void quadriga_lib::get_channels_irs(
 - **`i_irs`** *(optional)* — Codebook entry, 0-based column of the IRS port weights, below `n_codebook`
 - **`threshold_dB`** *(optional)* — Minimum power in dB of the strongest coefficient of a kept path pair; not used with
   `active_path`
-- **`center_freq`** *(optional)* — Center frequency in Hz, >= 0; 0 or NaN: no delay phase, as in
+- **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase, as in
   [[get_channels_spherical]]
 - **`use_absolute_delays`** *(optional)* — Keep the delay of the direct Tx-Rx distance in all delays; `false`: delays
   relative to it (Notes)

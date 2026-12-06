@@ -363,14 +363,14 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
   in rad, finite; `(3,)`
 - **`fbs_pos_1`**, **`lbs_pos_1`** — First- and last-bounce scatterer positions of the segment-1 paths in m;
   `(3, n_path_1)`
-- **`path_gain_1`** — Path gains of segment 1, linear power, >= 0; `(n_path_1,)`
+- **`path_gain_1`** — Path gains of segment 1, linear power, finite and >= 0; `(n_path_1,)`
 - **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centres, as in
   [channel.spherical](#channel.spherical); `(n_path_1,)`
 - **`polmat_1`** — Jones matrices of segment 1, the IRS receiving (section description); `(8, n_path_1)`
 - **`fbs_pos_2`**, **`lbs_pos_2`**, **`path_gain_2`**, **`path_length_2`**, **`polmat_2`** — The same for segment 2
   from the IRS to the Rx, the IRS transmitting; `n_path_2` paths
-- **`center_freq`** — Center frequency in Hz, >= 0; 0 or NaN: no delay phase, as in [channel.spherical](#channel.spherical);
-  default: 0.0
+- **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase, as in
+  [channel.spherical](#channel.spherical); default: 0.0
 - **`i_irs`** — Codebook entry, 0-based column of the IRS port weights, below `n_codebook`; default: 0
 - **`threshold_dB`** — Minimum power in dB of the strongest coefficient of a kept path pair; not used with
   `active_path`; default: -140.0
@@ -435,7 +435,7 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
 - **`tx_orientation`**, **`rx_orientation`** — Tx and Rx orientation, Euler angles (bank, tilt, heading) in rad,
   finite; `(3,)`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `(3, n_path)`
-- **`path_gain`** — Path gains at the frequencies `freq`, linear power, >= 0; `(n_path, n_freq)`
+- **`path_gain`** — Path gains at the frequencies `freq`, linear power, finite and >= 0; `(n_path, n_freq)`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres, as in [channel.spherical](#channel.spherical); `(n_path,)`
 - **`polmat`** — Jones matrices at the frequencies `freq` (section description): `(8, n_path, n_freq)`, or
   `(2, n_path, n_freq)` for a scalar coefficient (real and imaginary part, sound)
@@ -497,8 +497,8 @@ Also in: [C++](../cpp/channel-generators.md#get_channels_planar) · [MATLAB](../
 
 ### Usage:
 ```python
-coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_pos, tx_orientation, rx_pos, \
-    rx_orientation, aod, eod, aoa, eoa, path_gain, path_length, polmat, center_freq, *, \
+coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_pos, tx_orientation, \
+    rx_pos, rx_orientation, aod, eod, aoa, eoa, path_gain, path_length, polmat, center_freq, *, \
     use_absolute_delays, add_fake_los_path, use_kernel, i_freq, strict )
 ```
 
@@ -513,12 +513,12 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
   entries
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (the direction from the Rx toward the incoming
   path); `(n_path,)`; vector form: lists
-- **`path_gain`** — Path gains, linear power, >= 0; `(n_path,)` or `(n_path, n_freq)`; vector form: list
+- **`path_gain`** — Path gains, linear power, finite and >= 0; `(n_path,)` or `(n_path, n_freq)`; vector form: list
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; `(n_path,)`; vector form: list
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `(8, n_path)` or
   `(8, n_path, n_freq)`; vector form: list
-- **`center_freq`** — Center frequency in Hz, >= 0, `(n_freq,)`; 0, NaN or `None`: no delay phase (Notes);
-  default: `None`
+- **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN, `(n_freq,)`; 0, NaN or `None`: no delay phase
+  (Notes); default: `None`
 - **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `False`: delays relative to it
   (Notes); default: `False`
 - **`add_fake_los_path`** — Put the LOS path into an added slot 0, with zero power if there is none (Notes); default:
@@ -599,13 +599,13 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
   finite; shapes as `tx_pos`
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in m; `(3, n_path)`; vector form: lists with
   `n_snap` entries, as [qrt_file_read](channel-data-and-processing.md#qrt_file_read) returns them
-- **`path_gain`** — Path gains, linear power, >= 0; `(n_path,)` or `(n_path, n_freq)`; vector form: list
+- **`path_gain`** — Path gains, linear power, finite and >= 0; `(n_path,)` or `(n_path, n_freq)`; vector form: list
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; a value below the Tx-FBS-LBS-Rx polyline
   (e.g. 0) gives the polyline length (Notes); `(n_path,)`; vector form: list
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `(8, n_path)` or
   `(8, n_path, n_freq)`; vector form: list
-- **`center_freq`** — Center frequency in Hz, >= 0, `(n_freq,)`; 0, NaN or `None`: no delay phase (Notes);
-  default: `None`
+- **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN, `(n_freq,)`; 0, NaN or `None`: no delay phase
+  (Notes); default: `None`
 - **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `False`: delays relative to it
   (Notes); default: `False`
 - **`add_fake_los_path`** — Put the LOS path into an added slot 0, with zero power if there is none (Notes); default:

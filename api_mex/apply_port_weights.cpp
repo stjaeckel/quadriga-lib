@@ -102,9 +102,9 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
 ## Inputs:
 - **`arrayant_in`** — Arrayant struct ([[arrayant]]), or 1xN struct array for a multi-frequency array; with more than
   one entry, each `center_freq` > 0
-- **`freq_new`** — Output frequencies in Hz, positive and finite; a 1x1 struct has one pattern, so that only the phase
-  of the element positions follows `freq_new`, and a single value is stored as its `center_freq` (finite and >= 0, or
-  NaN; 0 or NaN: no phase); `[n_freq_new]`; default: the `center_freq` of the entries, one output per entry
+- **`freq_new`** — Output frequencies in Hz, positive and finite; for a 1x1 struct (one pattern, so that only the phase
+  of the element positions follows `freq_new`) a single value may also be 0 or NaN (no phase) and is stored as its
+  `center_freq`; `[n_freq_new]`; default: the `center_freq` of the entries, one output per entry
 - **`azimuth_grid_new`** — Output azimuth grid in rad; default: the input grid (of the first entry)
 - **`elevation_grid_new`** — Output elevation grid in rad; default: the input grid (of the first entry)
 - **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; 299792458 is the speed of light for

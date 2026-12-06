@@ -119,7 +119,7 @@ Also in: [MATLAB](../mex/network-layouts-and-mobility.md#layout) · [Python](../
 | Function | Description |
 | -------- | ----------- |
 | `.n_antenna()` | Number of antennas: length of `antenna_args`, or of `antenna` if there are no descriptions |
-| `.eval_antennas(center_freq)` | Generates the arrays of `antenna` that are not evaluated yet (see Notes); a frequency list in [Hz] (optional) replaces `center_freq` and regenerates all (see Notes) |
+| `.eval_antennas(center_freq)` | Generates the arrays of `antenna` that are not evaluated yet; a frequency list in [Hz] (optional; finite, positive, strictly ascending) replaces `center_freq` and regenerates all (see Notes) |
 | `.is_valid()` | `std::string`: empty if the object is valid, else an error message (see Notes) |
 
 ### Notes:
@@ -242,7 +242,7 @@ Not in: MATLAB, Python
 | `arma::vec time` | `[n_row]` | Time in [s]; NaN on all rows of a node = not given; empty = none |
 | `std::vector<std::string> scenario` | `[n_row]` | Scenario family or conf name, "" = none; empty = none |
 | `arma::s32_vec indoor` | `[n_row]` | -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1 |
-| `arma::s32_vec floor` | `[n_row]` | Floor number from 1, -1 = from z: round((z - 1.5) / 3) + 1, at least 1, above 1000 an error in a building; empty = all -1 |
+| `arma::s32_vec floor` | `[n_row]` | Floor number from 1, -1 = from z in m: round((z - 1.5) / 3) + 1 (3 m floor height), at least 1; a floor above 1000 is an error in a building; empty = all -1 |
 | `arma::vec d2d_in` | `[n_row]` | Indoor 2D distance in [m], NaN = draw; empty = all NaN |
 | `arma::mat clutter` | `[3, n_node]` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN |
 | `std::unordered_map<std::string, arma::vec> scenpar_override` | each `[n_node]` | Overrides of scenario parameters by key, NaN = none |
@@ -556,7 +556,8 @@ quadriga_lib::layout quadriga_lib::generate_layout(
 
 ### Example:
 ```cpp
-quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", 10, {3.5e9}, {}, {}, {}, {}, {NAN, NAN, NAN, 0.0, 90.0}, {}, {}, true, 42);
+quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", 10, {3.5e9}, {}, {}, {}, {},
+    {NAN, NAN, NAN, 0.0, 90.0}, {}, {}, true, 42);
 quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 4, 1, 2}}});
 ```
 

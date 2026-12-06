@@ -148,7 +148,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#layout) · [MATLAB](../mex
 | `time` | `(n_row,)` | Time in [s]; NaN on all rows of a node = not given; empty = none |
 | `scenario` | list of str `[n_row]` | Scenario family or conf name, `""` = none; empty = none |
 | `indoor` | int32, `(n_row,)` | -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1 |
-| `floor` | int32, `(n_row,)` | Floor number from 1, -1 = from z: round((z - 1.5) / 3) + 1, at least 1, above 1000 an error in a building; empty = all -1 |
+| `floor` | int32, `(n_row,)` | Floor number from 1, -1 = from z in m: round((z - 1.5) / 3) + 1 (3 m floor height), at least 1; a floor above 1000 is an error in a building; empty = all -1 |
 | `d2d_in` | `(n_row,)` | Indoor 2D distance in [m], NaN = draw; empty = all NaN |
 | `clutter` | `(3, n_node)` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN |
 | `scenpar_override` | dict of `(n_node,)` | Overrides of scenario parameters by key, NaN = none |
@@ -1237,7 +1237,8 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#set_antenna) · [MATLAB](.
 
 ### Usage:
 ```python
-layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_node, center_freq, evaluate, strict )
+layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_node, center_freq, \
+    evaluate, strict )
 ```
 
 ### Inputs:

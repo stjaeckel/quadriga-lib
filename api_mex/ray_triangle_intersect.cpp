@@ -37,9 +37,10 @@ Compute ray-triangle intersections in 3D using the Möller–Trumbore algorithm
   use [[triangle_mesh_segmentation]] to generate; `[n_sub]`; default: `[]` (not using sub-meshes)
 - **`aabb`** — Pre-computed axis-aligned bounding boxes per sub-mesh; each row: `{x_min x_max y_min y_max z_min z_max}`; 
   if empty or omitted, AABBs are computed from `mesh`; `[n_sub, 6]`
-- **`use_kernel`** — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-meshes);
-  throws if unavailable and for other values; auto mode selects CUDA for large problems (`n_mesh >= 1e4` and
-  `n_ray * n_mesh >= 2e9`) when CUDA is available and can take the sub-meshes, else AVX2, else GENERIC; default: 0
+- **`use_kernel`** — Compute kernel selector; throws if unavailable and for other values; default: 0
+  - 0 = auto: CUDA for large problems (`n_mesh >= 1e4` and `n_ray * n_mesh >= 2e9`) when CUDA is available and
+    can take the sub-meshes, else AVX2, else GENERIC
+  - 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-meshes)
 - **`gpu_id`** — CUDA device ID; ignored when not using CUDA; default: 0
 
 ## Outputs:

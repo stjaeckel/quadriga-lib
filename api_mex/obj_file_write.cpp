@@ -49,14 +49,18 @@ Write a Wavefront .obj file
 - **`fn`** — Path to the output `.obj` file; must end in `.obj`; if empty, no file is written (outputs are still computed)
 - **`mesh`** — Triangle coordinates `{X1,Y1,Z1,...,X3,Y3,Z3}` per row; `[n_mesh, 9]`; mutually exclusive with `vert_list` and `face_ind`
 - **`obj_ind`** — 1-based object index per face; `[n_mesh]`; each object must form a contiguous block
-- **`mtl_ind`** — 1-based material index per face (0 = no material); `[n_mesh]`; omit or pass `[]` for no materials or the materials of `csv_ind`
+- **`mtl_ind`** — 1-based material index per face (0 = no material); `[n_mesh]`; omit or pass `[]` for no materials or to take the materials from `csv_ind`
 - **`obj_names`** — Object names; cell array of strings; length >= max(obj_ind); required if `obj_ind` is given; not empty or white space only, no line break
-- **`mtl_names`** — Material names; cell array of strings; length >= max(mtl_ind); required if `mtl_ind` is given; no line break
+- **`mtl_names`** — Material names; cell array of strings; length >= max(mtl_ind); required if max(mtl_ind) > 0; no line break
 - **`vert_list`** — Vertex positions; `[n_vert, 3]`; only valid with `face_ind`
 - **`face_ind`** — 1-based vertex indices per face; `[n_mesh, 3]`; required with `vert_list`
 - **`bsdf`** — Principled BSDF values for the `.mtl` file; `[n_mtl, 17]`; see [[obj_file_read]] for the column layout
 - **`threshold`** — Vertex co-location distance for merging within an object; default: 0.001 (1 mm)
-- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; stored as the `usemtl` material names, which [[obj_file_read]] looks up in the written `.csv`; without `mtl_ind`, the faces get their `csv_names` as `usemtl` names; with `mtl_ind`, each face's material name must read back as its `csv_ind` (the name or its part before the first dot in `csv_names`, else 0)
+- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; stored as the `usemtl` material names:
+  - [[obj_file_read]] looks up the names in the written `.csv`
+  - Without `mtl_ind`: the faces get their `csv_names` as `usemtl` names
+  - With `mtl_ind`: the `usemtl` name of a face is its `mtl_names` entry; that name, or its part before the first
+    dot, must be the `csv_names` entry of the face's `csv_ind` (`csv_ind` 0: no entry may match)
 - **`csv_names`** *(optional)* — EM/acoustic material names, unique, not empty, without comma, line break or leading `#` or `"`; cell array of strings; required to write the `.csv`
 - **`csv_prop`** *(optional)* — Material properties as a struct; each field is one CSV column holding a vector of length `numel(csv_names)`
 - **`csv_write_defaults`** — If true, also write canonical columns absent from `csv_prop` using their defaults; default: false

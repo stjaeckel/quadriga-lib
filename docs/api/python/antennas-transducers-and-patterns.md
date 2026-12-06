@@ -133,9 +133,9 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, center_ports=
 ### Inputs:
 - **`arrayant`** — Arrayant dict ([arrayant](#arrayant)); 4D pattern arrays hold a multi-frequency array; with more than one
   entry, each `center_freq` > 0
-- **`freq_new`** — Output frequencies in Hz, positive and finite; a 3D input has one pattern, so that only the phase of
-  the element positions follows `freq_new`, and a scalar is stored as its `center_freq` (finite and >= 0, or NaN; 0 or
-  NaN: no phase); scalar or `(n_freq_new,)`; default: `None` (the `center_freq` of the entries, one output per entry)
+- **`freq_new`** — Output frequencies in Hz, positive and finite; for a 3D input (one pattern, so that only the phase of
+  the element positions follows `freq_new`) a scalar may also be 0 or NaN (no phase) and is stored as its `center_freq`;
+  scalar or `(n_freq_new,)`; default: `None` (the `center_freq` of the entries, one output per entry)
 - **`azimuth_grid_new`** — Output azimuth grid in rad; `(n_azimuth_out,)`; default: `None` (the input grid)
 - **`elevation_grid_new`** — Output elevation grid in rad; `(n_elevation_out,)`; default: `None` (the input grid)
 - **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; the default is the speed of light
@@ -699,12 +699,12 @@ Also in: [C++](../cpp/antennas-transducers-and-patterns.md#interpolate_pattern) 
 ### Usage:
 ```python
 # Single-frequency mode
-V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, *, i_element, orientation, \
-    element_pos, use_kernel, strict )
+V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, *, i_element, \
+    orientation, element_pos, use_kernel, strict )
 
 # Single-frequency mode with the projected distance and the local angles
-V, H, dist, azimuth_loc, elevation_loc, gamma = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, \
-    elevation, ..., dist=True, local_angles=True )
+V, H, dist, azimuth_loc, elevation_loc, gamma = quadriga_lib.arrayant.interpolate_pattern( \
+    arrayant, azimuth, elevation, ..., dist=True, local_angles=True )
 
 # Multi-frequency mode
 V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, ..., freq_new=freqs )
@@ -766,7 +766,7 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 - **Kernels**: GENERIC computes in double precision; AVX2 in single precision, with angle errors of up to about 2e-6
   rad, near a pole of the local frame about 2e-7 / d rad at a distance d (in rad). The field error follows from the
   angle error and the slope of the pattern: about 2e-6 of the peak for smooth patterns, up to 2e-4 within 1e-3 rad of
-  a pole. Auto currently selects GENERIC
+  a pole. Auto selects GENERIC
 
 ### See also:
 - [apply_port_weights](#apply_port_weights) (patterns per port instead of per element)

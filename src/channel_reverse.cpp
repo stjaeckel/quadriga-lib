@@ -30,7 +30,7 @@ void quadriga_lib::channel_reverse(channel<dtype> &chan);
 ```
 
 ## Input:
-- **`chan`** — Channel, valid (see [[channel]]), reversed in place; unchanged when it is not valid
+- **`chan`** — Channel, valid (see [[channel]]), reversed in place
 
 ## Notes:
 - **Swapped**: `tx_pos` and `rx_pos`, `tx_orientation` and `rx_orientation`, `fbs_pos` and `lbs_pos`; the

@@ -369,7 +369,8 @@ mesh, vert_list, face_ind, obj_ind, obj_names, mtl_ind, mtl_names, bsdf, csv_ind
 - **`vert_list`** — All vertex positions in the file; `(n_vert, 3)`
 - **`face_ind`** — 0-based vertex indices into `vert_list` per triangle; int64; `(n_mesh, 3)`
 - **`obj_ind`** — 0-based object index per triangle; int64; `(n_mesh,)`
-- **`obj_names`** — Object names; list of `str`; length `max(obj_ind) + 1`
+- **`obj_names`** — Object names of the `o` lines in file order (`object` for faces before the first one), also of
+  objects without faces; list of `str`; indexed by `obj_ind`
 - **`mtl_ind`** — 1-based visual-material index per triangle (0 = no material); int64; `(n_mesh,)`
 - **`mtl_names`** — Visual material names (raw `usemtl`); list of `str`; length `n_mtl`
 - **`bsdf`** — Principled BSDF values from the `.mtl`; `(n_mtl, 17)`
@@ -424,14 +425,18 @@ vert_list_out, face_ind_out = quadriga_lib.RTtools.obj_file_write( fn, mesh, obj
 - **`fn`** — Path to the output `.obj` file; must end in `.obj`; if empty, no file is written (outputs are still computed)
 - **`mesh`** — Triangle coordinates `{X1,Y1,Z1,...,X3,Y3,Z3}` per row; `(n_mesh, 9)`; mutually exclusive with `vert_list` and `face_ind`; default: None
 - **`obj_ind`** — 0-based object index per face; `(n_mesh,)`; each object must form a contiguous block; default: None
-- **`mtl_ind`** — 1-based material index per face (0 = no material; the `mtl_ind`/`csv_ind` output of [obj_file_read](#obj_file_read)); `(n_mesh,)`; omit (None) for no materials or the materials of `csv_ind`; default: None
+- **`mtl_ind`** — 1-based material index per face (0 = no material; the `mtl_ind`/`csv_ind` output of [obj_file_read](#obj_file_read)); `(n_mesh,)`; omit (None) for no materials or to take the materials from `csv_ind`; default: None
 - **`obj_names`** — Object names; list of str; length > max(obj_ind); required if `obj_ind` is given; not empty or white space only, no line break; default: None
-- **`mtl_names`** — Material names; list of str; length >= max(mtl_ind); required if `mtl_ind` is given; no line break; default: None
+- **`mtl_names`** — Material names; list of str; length >= max(mtl_ind); required if max(mtl_ind) > 0; no line break; default: None
 - **`vert_list`** — Vertex positions; `(n_vert, 3)`; only valid with `face_ind`; default: None
 - **`face_ind`** — 0-based vertex indices per face; `(n_mesh, 3)`; required with `vert_list`; default: None
 - **`bsdf`** — Principled BSDF values for the `.mtl` file; `(n_mtl, 17)`; see [obj_file_read](#obj_file_read) for the column layout; default: None
 - **`threshold`** — Vertex co-location distance for merging within an object; default: 0.001 (1 mm)
-- **`csv_ind`** — 1-based EM/acoustic-material index per face (0 = no material); `(n_mesh,)`; stored as the `usemtl` material names, which [obj_file_read](#obj_file_read) looks up in the written `.csv`; without `mtl_ind`, the faces get their `csv_names` as `usemtl` names; with `mtl_ind`, each face's material name must read back as its `csv_ind` (the name or its part before the first dot in `csv_names`, else 0); default: None
+- **`csv_ind`** — 1-based EM/acoustic-material index per face (0 = no material); `(n_mesh,)`; default: None; stored as the `usemtl` material names:
+  - [obj_file_read](#obj_file_read) looks up the names in the written `.csv`
+  - Without `mtl_ind`: the faces get their `csv_names` as `usemtl` names
+  - With `mtl_ind`: the `usemtl` name of a face is its `mtl_names` entry; that name, or its part before the first
+    dot, must be the `csv_names` entry of the face's `csv_ind` (`csv_ind` 0: no entry may match)
 - **`csv_names`** — EM/acoustic material names (the full table), unique, not empty, without comma, line break or leading `#` or `"`; list of str; required to write the `.csv`; default: None
 - **`csv_prop`** — Material properties as a `dict`; each key is one CSV column mapping to a 1D array of length `len(csv_names)`; default: None
 - **`csv_write_defaults`** — If True, also write canonical columns absent from `csv_prop` using their defaults; default: False
@@ -613,10 +618,10 @@ hit_count, hit_ind, hit_offset = quadriga_lib.RTtools.ray_point_intersect( point
 - **`sub_cloud_ind`** — 0-based segment boundary indices for the point cloud
   (see `quadriga_lib.point_cloud_segmentation`); sub-clouds need not be aligned to the SIMD vector size (padding with
   `vec_size` is optional and only improves speed); `(n_sub,)`; default: `None`
-- **`use_kernel`** — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2,
-  3 = CUDA (at most 65535 sub-clouds); throws if unavailable and for other values; auto mode selects CUDA for large
-  problems (`n_points >= 1e4` and `n_points * n_ray >= 1e8`) when CUDA is available and can take the sub-clouds, else
-  AVX2, else GENERIC; default: 0
+- **`use_kernel`** — Compute kernel selector; throws if unavailable and for other values; default: 0
+  - 0 = auto: CUDA for large problems (`n_points >= 1e4` and `n_points * n_ray >= 1e8`) when CUDA is available and
+    can take the sub-clouds, else AVX2, else GENERIC
+  - 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-clouds)
 - **`gpu_id`** — CUDA device ID; ignored when not using CUDA; default: 0
 
 ### Outputs:
@@ -650,7 +655,8 @@ Also in: [C++](../cpp/site-specific-simulation-tools.md#ray_triangle_intersect) 
 ### Usage:
 ```python
 # Output as tuple
-data = quadriga_lib.RTtools.ray_triangle_intersect( orig, dest, mesh, sub_mesh_ind, aabb, *, use_kernel, gpu_id )
+data = quadriga_lib.RTtools.ray_triangle_intersect( orig, dest, mesh, sub_mesh_ind, aabb, *, \
+    use_kernel, gpu_id )
 
 # Unpacked outputs
 fbs, sbs, n_interact, fbs_ind, sbs_ind = quadriga_lib.RTtools.ray_triangle_intersect( orig, dest, mesh, \
@@ -664,9 +670,10 @@ fbs, sbs, n_interact, fbs_ind, sbs_ind = quadriga_lib.RTtools.ray_triangle_inter
 - **`sub_mesh_ind`** — Start indices of sub-meshes in `mesh`; enables AABB-accelerated traversal; 0-based; `(n_sub,)`; default: `None`
 - **`aabb`** — Pre-computed axis-aligned bounding boxes per sub-mesh; each row:
   `{x_min x_max y_min y_max z_min z_max}`; if empty or omitted, AABBs are computed from `mesh`; `(n_sub, 6)`; default: `None`
-- **`use_kernel`** — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-meshes);
-  throws if unavailable and for other values; auto mode selects CUDA for large problems (`n_mesh >= 1e4` and
-  `n_ray * n_mesh >= 2e9`) when CUDA is available and can take the sub-meshes, else AVX2, else GENERIC; default: 0
+- **`use_kernel`** — Compute kernel selector; throws if unavailable and for other values; default: 0
+  - 0 = auto: CUDA for large problems (`n_mesh >= 1e4` and `n_ray * n_mesh >= 2e9`) when CUDA is available and
+    can take the sub-meshes, else AVX2, else GENERIC
+  - 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-meshes)
 - **`gpu_id`** — CUDA device ID; ignored when not using CUDA; default: 0
 
 ### Outputs:

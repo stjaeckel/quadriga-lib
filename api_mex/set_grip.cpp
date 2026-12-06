@@ -44,7 +44,8 @@ Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orient
 
 ## Example:
 ```
-layout = quadriga_lib.generate_layout( '38.901_UMi', 10, 7e9, [], [], [], [], [], [], [], true, 1 );  % Table 7.8-6C
+% TR 38.901 Table 7.8-6C
+layout = quadriga_lib.generate_layout( '38.901_UMi', 10, 7e9, [], [], [], [], [], [], [], true, 1 );
 [ layout, grip ] = quadriga_lib.set_grip( layout, struct( 'locations', [1 7 3 5] ) );
 ```
 

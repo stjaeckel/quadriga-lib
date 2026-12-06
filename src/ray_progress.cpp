@@ -242,7 +242,8 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
 - **`max_subdivisions`** *(optional)* — Beam subdivisions per ray, 0 to 255. 0 (or no beam mode) disables subdivision.
   Not applied when `subdiv_flag_in` is given — the caller owns termination in that case, and the per-path
   counter `n_sub` saturates at 255 instead of wrapping
-- **`min_gain_dB`** *(optional)* — Path gain below which a continuation is not launched, in dB (linear-power threshold applied to the accumulated per-path gain × interaction gain)
+- **`min_gain_dB`** *(optional)* — Path gain below which a continuation is not launched, in dB; the gain is the accumulated
+  per-path gain times the interaction gain, at `center_freq[0]` and including the free-space loss of the path length
 - **`subdivision_tolerance`** *(optional)* — Maximum beam-tube edge length before a ray is subdivided, in [m]; must be > 0
 - **`thin_slab_threshold`** *(optional)* — Thin-slab (Fabry-Pérot) resolve threshold forwarded to [[ray_state_update]] as its `eps`, 0 to 1; see there. Default 0.15
 - **`refraction_mode`** *(optional)* — `true` = refraction (Snell-bent transmission), `false` = straight-path transmission

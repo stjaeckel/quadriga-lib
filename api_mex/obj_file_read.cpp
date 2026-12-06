@@ -51,7 +51,8 @@ Read a Wavefront `.obj` file and extract geometry, visual materials, and EM/acou
 - **`vert_list`** — All vertex positions in the file; `[n_vert, 3]`
 - **`face_ind`** — 1-based vertex indices into `vert_list` per triangle; uint64; `[n_mesh, 3]`
 - **`obj_ind`** — 1-based object index per triangle; uint64; `[n_mesh, 1]`
-- **`obj_names`** — Object names; cell array of strings; length `max(obj_ind)`
+- **`obj_names`** — Object names of the `o` lines in file order (`object` for faces before the first one), also of
+  objects without faces; cell array of strings; indexed by `obj_ind`
 - **`mtl_ind`** — 1-based visual-material index per triangle (0 = no material); uint64; `[n_mesh, 1]`
 - **`mtl_names`** — Visual material names (raw `usemtl`); cell array of strings; length `n_mtl`
 - **`bsdf`** — Principled BSDF values from the `.mtl`; `[n_mtl, 17]`

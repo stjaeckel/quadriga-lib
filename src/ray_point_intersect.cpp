@@ -54,7 +54,10 @@ void quadriga_lib::ray_point_intersect(
 - **`tridir`** — Direction vectors of the three vertex-rays in Cartesian coordinates (need not be normalized), order `[d1x, d1y, d1z, d2x, d2y, d2z, d3x, d3y, d3z]`; `[n_ray, 9]`
 - **`sub_cloud_ind`** *(optional)* — Segment boundary indices for the point cloud (see [[point_cloud_segmentation]]); sub-clouds
   need not be aligned to the SIMD vector size (padding with `vec_size` is optional and only improves speed); `[n_sub]`
-- **`use_kernel`** *(optional)* — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-clouds); throws if unavailable and for other values; auto mode selects CUDA for large problems (`n_points >= 1e4` and `n_points * n_ray >= 1e8`) when CUDA is available and can take the sub-clouds, else AVX2, else GENERIC.
+- **`use_kernel`** *(optional)* — Compute kernel selector; throws if unavailable and for other values:
+  - 0 = auto: CUDA for large problems (`n_points >= 1e4` and `n_points * n_ray >= 1e8`) when CUDA is available and
+    can take the sub-clouds, else AVX2, else GENERIC
+  - 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-clouds)
 - **`gpu_id`** *(optional)* — CUDA device ID; ignored when not using CUDA
 
 ## Outputs:

@@ -75,9 +75,9 @@ Read the paths of CIRs from a QRT file
   `n_interact`, `coord` and `interact_type` keep the stored order from the origin to the destination, and the type
   codes describe that traversal
 - An origin slot that is not written yet gives zero positions and orientations and no paths
-- **Errors**: an index out of range, or a file that cannot be opened, is not a [QRT file](formats.html#qrt) of version 5
-  or 6, or is truncated or corrupt (counts or offsets beyond the file, path blocks of different CIRs that overlap). A
-  message about one requested CIR starts with `Snapshot <k>: `, with `k` its position in `i_cir`
+- **Errors**: an index out of range, or a file that cannot be opened, is not a [QRT file](formats.html#qrt), or is
+  truncated or corrupt (counts or offsets beyond the file, path blocks of different CIRs that overlap). A message about
+  one requested CIR starts with `Snapshot <k>: `, with `k` its position in `i_cir`
 
 ## See also:
 - [[qrt_file_parse]] (metadata without path data)

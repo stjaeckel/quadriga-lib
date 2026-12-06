@@ -291,9 +291,9 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, center_ports=
 ## Inputs:
 - **`arrayant`** — Arrayant dict ([[arrayant]]); 4D pattern arrays hold a multi-frequency array; with more than one
   entry, each `center_freq` > 0
-- **`freq_new`** — Output frequencies in Hz, positive and finite; a 3D input has one pattern, so that only the phase of
-  the element positions follows `freq_new`, and a scalar is stored as its `center_freq` (finite and >= 0, or NaN; 0 or
-  NaN: no phase); scalar or `(n_freq_new,)`; default: `None` (the `center_freq` of the entries, one output per entry)
+- **`freq_new`** — Output frequencies in Hz, positive and finite; for a 3D input (one pattern, so that only the phase of
+  the element positions follows `freq_new`) a scalar may also be 0 or NaN (no phase) and is stored as its `center_freq`;
+  scalar or `(n_freq_new,)`; default: `None` (the `center_freq` of the entries, one output per entry)
 - **`azimuth_grid_new`** — Output azimuth grid in rad; `(n_azimuth_out,)`; default: `None` (the input grid)
 - **`elevation_grid_new`** — Output elevation grid in rad; `(n_elevation_out,)`; default: `None` (the input grid)
 - **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; the default is the speed of light

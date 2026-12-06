@@ -29,8 +29,8 @@ Calculate MIMO channel coefficients and delays for planar wave propagation
 ## Usage:
 ```
 [ coeff, delay, rx_Doppler ] = quadriga_lib.get_channels_planar( tx_array, rx_array, ...
-    tx_pos, tx_orientation, rx_pos, rx_orientation, aod, eod, aoa, eoa, path_gain, path_length, polmat, ...
-    center_freq, use_absolute_delays, add_fake_los_path, use_kernel );
+    tx_pos, tx_orientation, rx_pos, rx_orientation, aod, eod, aoa, eoa, ...
+    path_gain, path_length, polmat, center_freq, use_absolute_delays, add_fake_los_path, use_kernel );
 ```
 
 ## Inputs:
@@ -43,11 +43,11 @@ Calculate MIMO channel coefficients and delays for planar wave propagation
   `n_snap` entries
 - **`aoa`**, **`eoa`** — Azimuth and elevation of arrival in rad, GCS (the direction from the Rx toward the incoming
   path); `[n_path, 1]`; vector form: cell arrays
-- **`path_gain`** — Path gains, linear power, >= 0; `[n_path, 1]`; vector form: cell array
+- **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path, 1]`; vector form: cell array
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; `[n_path, 1]`; vector form: cell array
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `[8, n_path]`; vector
   form: cell array
-- **`center_freq`** — Center frequency in Hz, >= 0; 0 or NaN: no delay phase (Notes); default: 0
+- **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes); default: 0
 - **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative to it
   (Notes); default: `false`
 - **`add_fake_los_path`** — Put the LOS path into an added slot 1, with zero power if there is none (Notes); default:

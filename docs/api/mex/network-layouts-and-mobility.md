@@ -140,7 +140,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#layout) · [Python](../pyt
 | `time` | `[n_row, 1]` | Time in [s]; NaN on all rows of a node = not given; empty = none |
 | `scenario` | cell `[n_row, 1]` of char | Scenario family or conf name, `''` = none; empty = none |
 | `indoor` | int32, `[n_row, 1]` | -1 = draw, 0 outdoor, 1 building, 2 car, 3 residential building; empty = all -1 |
-| `floor` | int32, `[n_row, 1]` | Floor number from 1, -1 = from z: round((z - 1.5) / 3) + 1, at least 1, above 1000 an error in a building; empty = all -1 |
+| `floor` | int32, `[n_row, 1]` | Floor number from 1, -1 = from z in m: round((z - 1.5) / 3) + 1 (3 m floor height), at least 1; a floor above 1000 is an error in a building; empty = all -1 |
 | `d2d_in` | `[n_row, 1]` | Indoor 2D distance in [m], NaN = draw; empty = all NaN |
 | `clutter` | `[3, n_node]` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN |
 | `scenpar_override` | struct, each field `[n_node, 1]` | Overrides of scenario parameters, one field per key, NaN = none |
@@ -502,7 +502,8 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
 
 ### Example:
 ```matlab
-layout = quadriga_lib.generate_layout( '38.901_UMa', 10, 3.5e9, [], [], [], [], [NaN NaN NaN 0 90], [], [], true, 42 );
+layout = quadriga_lib.generate_layout( '38.901_UMa', 10, 3.5e9, [], [], [], [], [NaN NaN NaN 0 90], ...
+    [], [], true, 42 );
 layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) );
 ```
 
@@ -1222,7 +1223,8 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, rx, i_node, center_
 ### Example:
 ```matlab
 layout = quadriga_lib.layout_csv_read( 'tx.csv', 'rx.csv' );
-layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2], 'pol', 3 ), false, [], 3.5e9 );
+layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2], 'pol', 3 ), ...
+    false, [], 3.5e9 );
 layout = quadriga_lib.set_antenna( layout, 'measured/handset.qdant', struct( 'id', 2 ), true );
 layout = quadriga_lib.set_antenna( layout, 2, true, [ 1, 2 ] );
 ```
@@ -1340,7 +1342,8 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#set_grip) · [Python](../p
 
 ### Example:
 ```matlab
-layout = quadriga_lib.generate_layout( '38.901_UMi', 10, 7e9, [], [], [], [], [], [], [], true, 1 );  % Table 7.8-6C
+% TR 38.901 Table 7.8-6C
+layout = quadriga_lib.generate_layout( '38.901_UMi', 10, 7e9, [], [], [], [], [], [], [], true, 1 );
 [ layout, grip ] = quadriga_lib.set_grip( layout, struct( 'locations', [1 7 3 5] ) );
 ```
 

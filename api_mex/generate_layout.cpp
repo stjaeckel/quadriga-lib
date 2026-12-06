@@ -68,7 +68,8 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
 
 ## Example:
 ```
-layout = quadriga_lib.generate_layout( '38.901_UMa', 10, 3.5e9, [], [], [], [], [NaN NaN NaN 0 90], [], [], true, 42 );
+layout = quadriga_lib.generate_layout( '38.901_UMa', 10, 3.5e9, [], [], [], [], [NaN NaN NaN 0 90], ...
+    [], [], true, 42 );
 layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) );
 ```
 

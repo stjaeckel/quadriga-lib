@@ -56,7 +56,8 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, rx, i_node, center_
 ## Example:
 ```
 layout = quadriga_lib.layout_csv_read( 'tx.csv', 'rx.csv' );
-layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2], 'pol', 3 ), false, [], 3.5e9 );
+layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2], 'pol', 3 ), ...
+    false, [], 3.5e9 );
 layout = quadriga_lib.set_antenna( layout, 'measured/handset.qdant', struct( 'id', 2 ), true );
 layout = quadriga_lib.set_antenna( layout, 2, true, [ 1, 2 ] );
 ```

@@ -85,16 +85,19 @@ The flags are composable in one call; the per-column order is always
 initialize -> update -> normalize -> apply_gain. Argument order is
 `(polmat, update, gain, initialize, normalize, apply_gain, ray_ind)`.
 ```
-arma::Mat<dtype> polmat;                            // ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH (EM), labels <out><in>
+// Rows (EM): ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH, labels <out><in>
+arma::Mat<dtype> polmat;
 
 // (1) Initialization
 polmat_update(polmat, U0);                          // empty polmat: sized from U0, seeded, polmat := U0
 polmat_update(polmat, {}, nullptr, true);           // pre-sized polmat: reset every column to unity
-polmat_update(polmat, U0, nullptr, true);           // pre-sized polmat: copy-through, polmat := U0 (ignores old)
+polmat_update(polmat, U0, nullptr, true);           // pre-sized polmat: copy-through, polmat := U0
 
 // (2) Updating (accumulate onto existing state)
 polmat_update(polmat, U);                           // polmat := U * polmat
-polmat_update(polmat, Usub, nullptr, false, false, false, &idx); // scatter: polmat[:,idx[k]] := Usub[:,k] * polmat[:,idx[k]]
+
+// scatter: polmat[:,idx[k]] := Usub[:,k] * polmat[:,idx[k]]
+polmat_update(polmat, Usub, nullptr, false, false, false, &idx);
 
 // (3) Gain extraction (measure, leave the matrix part untouched)
 arma::Col<dtype> g;
@@ -102,12 +105,11 @@ polmat_update(polmat, {}, &g);                      // g[k] = gain( polmat[:,k] 
 polmat_update(polmat, U, &g);                       // apply U, then measure into g (no normalize)
 
 // (4) Normalizing (scale each column to unit gain; optionally update first)
-polmat_update(polmat, {}, nullptr, false, true);    // polmat[:,k] := polmat[:,k] / sqrt( gain( polmat[:,k] ) )
+polmat_update(polmat, {}, nullptr, false, true);    // polmat[:,k] /= sqrt( gain( polmat[:,k] ) )
 polmat_update(polmat, U, nullptr, false, true);     // update, then normalize, one pass
 
-// (5) Normalizing + gain application (strip the matrix's own magnitude, impose a tracked scalar).
-//     'g' is read here (apply_gain = true); a 'g' from (3) gives the original matrix back:
-polmat_update(polmat, {}, &g, false, true, true);   // polmat[:,k] := sqrt( g[k] / gain( polmat[:,k] ) ) * polmat[:,k]
+// (5) Normalizing + gain application: 'g' is read (apply_gain); a 'g' from (3) restores the original
+polmat_update(polmat, {}, &g, false, true, true);   // polmat[:,k] *= sqrt( g[k] / gain( polmat[:,k] ) )
 polmat_update(polmat, U, &g, false, true, true, &idx); // full chain step: scatter+update+normalize+apply
 ```
 

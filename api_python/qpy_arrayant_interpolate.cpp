@@ -21,12 +21,12 @@ Interpolate the polarimetric field pattern of an antenna array at given azimuth 
 ## Usage:
 ```
 # Single-frequency mode
-V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, *, i_element, orientation, \
-    element_pos, use_kernel, strict )
+V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, *, i_element, \
+    orientation, element_pos, use_kernel, strict )
 
 # Single-frequency mode with the projected distance and the local angles
-V, H, dist, azimuth_loc, elevation_loc, gamma = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, \
-    elevation, ..., dist=True, local_angles=True )
+V, H, dist, azimuth_loc, elevation_loc, gamma = quadriga_lib.arrayant.interpolate_pattern( \
+    arrayant, azimuth, elevation, ..., dist=True, local_angles=True )
 
 # Multi-frequency mode
 V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, ..., freq_new=freqs )
@@ -88,7 +88,7 @@ V, H = quadriga_lib.arrayant.interpolate_pattern( arrayant, azimuth, elevation, 
 - **Kernels**: GENERIC computes in double precision; AVX2 in single precision, with angle errors of up to about 2e-6
   rad, near a pole of the local frame about 2e-7 / d rad at a distance d (in rad). The field error follows from the
   angle error and the slope of the pattern: about 2e-6 of the peak for smooth patterns, up to 2e-4 within 1e-3 rad of
-  a pole. Auto currently selects GENERIC
+  a pole. Auto selects GENERIC
 
 ## See also:
 - [[apply_port_weights]] (patterns per port instead of per element)

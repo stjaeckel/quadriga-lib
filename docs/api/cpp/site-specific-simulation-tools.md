@@ -730,7 +730,8 @@ arma::uword quadriga_lib::obj_file_read(
 - **`vert_list`** *(optional)* — All vertex positions in the file; `[n_vert, 3]`
 - **`face_ind`** *(optional)* — 0-based vertex indices into `vert_list` per triangle; `[n_mesh, 3]`
 - **`obj_ind`** *(optional)* — 0-based object index per triangle; `[n_mesh]`
-- **`obj_names`** *(optional)* — Object names; length `max(obj_ind)+1`
+- **`obj_names`** *(optional)* — Object names of the `o` lines in file order (`object` for faces before the first one),
+  also of objects without faces; indexed by `obj_ind`
 - **`mtl_ind`** *(optional)* — 1-based visual-material index per triangle (0 = no material); `[n_mesh]`
 - **`mtl_names`** *(optional)* — Visual material names (raw `usemtl`); length `n_mtl`
 - **`bsdf`** *(optional)* — Principled BSDF values from the `.mtl`; `[n_mtl, 17]`
@@ -796,7 +797,8 @@ void obj_file_write(
     double threshold = 0.001,
     const arma::uvec &csv_ind = arma::uvec(),
     const std::vector<std::string> &csv_names = std::vector<std::string>(),
-    const std::unordered_map<std::string, std::vector<dtype>> &csv_prop = std::unordered_map<std::string, std::vector<dtype>>(),
+    const std::unordered_map<std::string, std::vector<dtype>> &csv_prop =
+        std::unordered_map<std::string, std::vector<dtype>>(),
     bool csv_write_defaults = false,
     bool split_loose_parts = false);
 ```
@@ -805,14 +807,18 @@ void obj_file_write(
 - **`fn`** — Output path; must end in `.obj`; if empty, no files are written (outputs are still computed)
 - **`mesh`** *(optional)* — Triangle coordinates `{x1,y1,z1,...,x3,y3,z3}` per row; `[n_mesh, 9]`; mutually exclusive with `vert_list`/`face_ind`
 - **`obj_ind`** *(optional)* — 0-based object index per face; `[n_mesh]`; each object must be a contiguous block
-- **`mtl_ind`** *(optional)* — 1-based material index per face (0 = no material); `[n_mesh]`; empty for no materials
+- **`mtl_ind`** *(optional)* — 1-based material index per face (0 = no material); `[n_mesh]`; empty for no materials or to take the materials from `csv_ind`
 - **`obj_names`** *(optional)* — Object names; length > `max(obj_ind)`; required if `obj_ind` is given; not empty or white space only, no line break
 - **`mtl_names`** *(optional)* — Material names; length ≥ `max(mtl_ind)` (1-based); required if `max(mtl_ind)` > 0; no line break
 - **`vert_list`** *(optional)* — Vertex positions; `[n_vert, 3]`; only with `face_ind`
 - **`face_ind`** *(optional)* — 0-based vertex indices per face; `[n_mesh, 3]`; required with `vert_list`
 - **`bsdf`** *(optional)* — Principled BSDF for the `.mtl`; `[n_mtl, 17]`; see [obj_file_read](#obj_file_read) for columns
 - **`threshold`** *(optional)* — Vertex co-location distance for merging within an object; default 1 mm
-- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; stored as the `usemtl` material names, which [obj_file_read](#obj_file_read) looks up in the written `.csv`; without `mtl_ind`, the faces get their `csv_names` as `usemtl` names; with `mtl_ind`, each face's material name must read back as its `csv_ind` (the name or its part before the first dot in `csv_names`, else 0)
+- **`csv_ind`** *(optional)* — 1-based EM/acoustic-material index per face (0 = no material); `[n_mesh]`; stored as the `usemtl` material names:
+  - [obj_file_read](#obj_file_read) looks up the names in the written `.csv`
+  - Without `mtl_ind`: the faces get their `csv_names` as `usemtl` names
+  - With `mtl_ind`: the `usemtl` name of a face is its `mtl_names` entry; that name, or its part before the first
+    dot, must be the `csv_names` entry of the face's `csv_ind` (`csv_ind` 0: no entry may match)
 - **`csv_names`** *(optional)* — EM/acoustic material names (the full table), unique, not empty, without comma, line break or leading `#` or `"`; writing the `.csv` requires this
 - **`csv_prop`** *(optional)* — Material properties keyed by column name; each vector must have one value per `csv_names` entry
 - **`csv_write_defaults`** *(optional)* — If `true`, also write canonical columns absent from `csv_prop`, using their defaults
@@ -1128,16 +1134,19 @@ The flags are composable in one call; the per-column order is always
 initialize -> update -> normalize -> apply_gain. Argument order is
 `(polmat, update, gain, initialize, normalize, apply_gain, ray_ind)`.
 ```cpp
-arma::Mat<dtype> polmat;                            // ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH (EM), labels <out><in>
+// Rows (EM): ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH, labels <out><in>
+arma::Mat<dtype> polmat;
 
 // (1) Initialization
 polmat_update(polmat, U0);                          // empty polmat: sized from U0, seeded, polmat := U0
 polmat_update(polmat, {}, nullptr, true);           // pre-sized polmat: reset every column to unity
-polmat_update(polmat, U0, nullptr, true);           // pre-sized polmat: copy-through, polmat := U0 (ignores old)
+polmat_update(polmat, U0, nullptr, true);           // pre-sized polmat: copy-through, polmat := U0
 
 // (2) Updating (accumulate onto existing state)
 polmat_update(polmat, U);                           // polmat := U * polmat
-polmat_update(polmat, Usub, nullptr, false, false, false, &idx); // scatter: polmat[:,idx[k]] := Usub[:,k] * polmat[:,idx[k]]
+
+// scatter: polmat[:,idx[k]] := Usub[:,k] * polmat[:,idx[k]]
+polmat_update(polmat, Usub, nullptr, false, false, false, &idx);
 
 // (3) Gain extraction (measure, leave the matrix part untouched)
 arma::Col<dtype> g;
@@ -1145,12 +1154,11 @@ polmat_update(polmat, {}, &g);                      // g[k] = gain( polmat[:,k] 
 polmat_update(polmat, U, &g);                       // apply U, then measure into g (no normalize)
 
 // (4) Normalizing (scale each column to unit gain; optionally update first)
-polmat_update(polmat, {}, nullptr, false, true);    // polmat[:,k] := polmat[:,k] / sqrt( gain( polmat[:,k] ) )
+polmat_update(polmat, {}, nullptr, false, true);    // polmat[:,k] /= sqrt( gain( polmat[:,k] ) )
 polmat_update(polmat, U, nullptr, false, true);     // update, then normalize, one pass
 
-// (5) Normalizing + gain application (strip the matrix's own magnitude, impose a tracked scalar).
-//     'g' is read here (apply_gain = true); a 'g' from (3) gives the original matrix back:
-polmat_update(polmat, {}, &g, false, true, true);   // polmat[:,k] := sqrt( g[k] / gain( polmat[:,k] ) ) * polmat[:,k]
+// (5) Normalizing + gain application: 'g' is read (apply_gain); a 'g' from (3) restores the original
+polmat_update(polmat, {}, &g, false, true, true);   // polmat[:,k] *= sqrt( g[k] / gain( polmat[:,k] ) )
 polmat_update(polmat, U, &g, false, true, true, &idx); // full chain step: scatter+update+normalize+apply
 ```
 
@@ -1560,7 +1568,10 @@ void quadriga_lib::ray_point_intersect(
 - **`tridir`** — Direction vectors of the three vertex-rays in Cartesian coordinates (need not be normalized), order `[d1x, d1y, d1z, d2x, d2y, d2z, d3x, d3y, d3z]`; `[n_ray, 9]`
 - **`sub_cloud_ind`** *(optional)* — Segment boundary indices for the point cloud (see [point_cloud_segmentation](#point_cloud_segmentation)); sub-clouds
   need not be aligned to the SIMD vector size (padding with `vec_size` is optional and only improves speed); `[n_sub]`
-- **`use_kernel`** *(optional)* — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-clouds); throws if unavailable and for other values; auto mode selects CUDA for large problems (`n_points >= 1e4` and `n_points * n_ray >= 1e8`) when CUDA is available and can take the sub-clouds, else AVX2, else GENERIC.
+- **`use_kernel`** *(optional)* — Compute kernel selector; throws if unavailable and for other values:
+  - 0 = auto: CUDA for large problems (`n_points >= 1e4` and `n_points * n_ray >= 1e8`) when CUDA is available and
+    can take the sub-clouds, else AVX2, else GENERIC
+  - 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-clouds)
 - **`gpu_id`** *(optional)* — CUDA device ID; ignored when not using CUDA
 
 ### Outputs:
@@ -1669,7 +1680,8 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
 - **`max_subdivisions`** *(optional)* — Beam subdivisions per ray, 0 to 255. 0 (or no beam mode) disables subdivision.
   Not applied when `subdiv_flag_in` is given — the caller owns termination in that case, and the per-path
   counter `n_sub` saturates at 255 instead of wrapping
-- **`min_gain_dB`** *(optional)* — Path gain below which a continuation is not launched, in dB (linear-power threshold applied to the accumulated per-path gain × interaction gain)
+- **`min_gain_dB`** *(optional)* — Path gain below which a continuation is not launched, in dB; the gain is the accumulated
+  per-path gain times the interaction gain, at `center_freq[0]` and including the free-space loss of the path length
 - **`subdivision_tolerance`** *(optional)* — Maximum beam-tube edge length before a ray is subdivided, in [m]; must be > 0
 - **`thin_slab_threshold`** *(optional)* — Thin-slab (Fabry-Pérot) resolve threshold forwarded to [ray_state_update](#ray_state_update) as its `eps`, 0 to 1; see there. Default 0.15
 - **`refraction_mode`** *(optional)* — `true` = refraction (Snell-bent transmission), `false` = straight-path transmission
@@ -2040,7 +2052,10 @@ void quadriga_lib::ray_triangle_intersect(
 - **`mesh`** — Triangular mesh; each row: `{x1 y1 z1 x2 y2 z2 x3 y3 z3}`; further columns are ignored; `[n_mesh, 9]`
 - **`sub_mesh_ind`** *(optional)* — Start indices of sub-meshes in `mesh`; enables AABB-accelerated traversal; `[n_sub]`
 - **`aabb`** *(optional)* — Pre-computed axis-aligned bounding boxes per sub-mesh; each row: `{x_min x_max y_min y_max z_min z_max}`; if empty, AABBs are computed from `mesh`; `[n_sub, 6]`
-- **`use_kernel`** *(optional)* — Compute kernel selector: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-meshes); throws if unavailable and for other values; auto mode selects CUDA for large problems (`n_mesh >= 1e4` and `n_ray * n_mesh >= 2e9`) when CUDA is available and can take the sub-meshes, else AVX2, else GENERIC.
+- **`use_kernel`** *(optional)* — Compute kernel selector; throws if unavailable and for other values:
+  - 0 = auto: CUDA for large problems (`n_mesh >= 1e4` and `n_ray * n_mesh >= 2e9`) when CUDA is available and can
+    take the sub-meshes, else AVX2, else GENERIC
+  - 1 = GENERIC, 2 = AVX2, 3 = CUDA (at most 65535 sub-meshes)
 - **`gpu_id`** *(optional)* — CUDA device ID; ignored when not using CUDA
 
 ### Outputs:
