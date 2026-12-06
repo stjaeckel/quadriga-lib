@@ -539,8 +539,7 @@ void quadriga_lib::ssf_clusters(const std::unordered_map<std::string, double> &s
         if (abs_toa.n_elem != n_link)
             throw std::invalid_argument("Number of elements in 'abs_toa' does not match number of columns in "
                                         "'rx_pos'.");
-        if (!abs_toa.is_finite() || arma::any(abs_toa < 0.0))
-            throw std::invalid_argument("Input 'abs_toa' must be finite and >= 0.");
+        qd_check_finite_nonneg(abs_toa.memptr(), abs_toa.n_elem, "abs_toa");
     }
     // "quadriga" places the first NLOS cluster at the absolute TOA; without it the start of the NLOS delays is
     // arbitrary and can come close to the LOS delay

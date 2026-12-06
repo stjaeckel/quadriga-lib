@@ -177,8 +177,7 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
                 throw std::invalid_argument("Input '" + std::string(pn[j]) + "' must be finite.");
             n_snap = std::max(n_snap, pc[j].n_cols);
         }
-    if (!kf_ratio.empty() && (!kf_ratio.is_finite() || arma::any(kf_ratio < 0.0)))
-        throw std::invalid_argument("Input 'kf_ratio' must be finite and >= 0.");
+    qd_check_finite_nonneg(kf_ratio.memptr(), kf_ratio.n_elem, "kf_ratio");
     if (!ray_loss_dB.empty() && ray_loss_dB.n_rows != rays.n_ray())
         throw std::invalid_argument("Input 'ray_loss_dB' must have " + std::to_string(rays.n_ray()) + " rows.");
     if (ray_loss_dB.has_nan() || arma::any(arma::vectorise(ray_loss_dB) == -arma::datum::inf))

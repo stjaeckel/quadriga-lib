@@ -245,6 +245,20 @@ static inline const dtype *qd_xyz(const arma::Mat<dtype> &xyz, const char *name)
     return p;
 }
 
+// Throws std::invalid_argument "Input '<name>' must be finite and >= 0." if one of the n values is NaN, infinite or negative
+// Used by: 16 files, e.g.:
+// - calc_channel_gain.cpp
+// - get_channels_spherical.cpp
+// - path_loss.cpp
+// - sos_rand.cpp
+template <typename dtype>
+static inline void qd_check_finite_nonneg(const dtype *x, arma::uword n, const char *name)
+{
+    for (arma::uword i = 0; i < n; ++i)
+        if (!(x[i] >= dtype(0)) || !std::isfinite(x[i]))
+            throw std::invalid_argument(std::string("Input '") + name + "' must be finite and >= 0.");
+}
+
 // Resolves the kernel selector 'use_kernel' of a function with a GENERIC and an AVX2 kernel whose auto (0) selects AVX2
 // when it is available: returns 1 (GENERIC) or 2 (AVX2). Throws std::invalid_argument for values other than 0, 1, 2
 // and for 2 when the AVX2 kernel is not available (BUILD_WITH_AVX2 and the CPU check)

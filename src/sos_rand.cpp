@@ -28,9 +28,7 @@ static void qd_sos_rand_impl(const quadriga_lib::double_list &dist_decorr_in, co
 
     if (dist_decorr.n_elem == 0)
         throw std::invalid_argument("Input 'dist_decorr' cannot be empty.");
-    for (arma::uword g = 0; g < dist_decorr.n_elem; ++g)
-        if (!(dist_decorr.at(g) >= (dtype)0.0) || !std::isfinite((double)dist_decorr.at(g)))
-            throw std::invalid_argument("Input 'dist_decorr' must be finite and >= 0.");
+    qd_check_finite_nonneg(dist_decorr.memptr(), dist_decorr.n_elem, "dist_decorr");
     if (pos.n_elem == 0)
         throw std::invalid_argument("Input 'pos' cannot be empty.");
     if (pos.n_cols > 3)
@@ -48,9 +46,7 @@ static void qd_sos_rand_impl(const quadriga_lib::double_list &dist_decorr_in, co
             throw std::invalid_argument("Input 'dist_decorr_b' requires 'pos_b'.");
         if (dist_decorr_b.n_elem != dist_decorr.n_elem)
             throw std::invalid_argument("Number of elements in 'dist_decorr_b' does not match number of elements in 'dist_decorr'.");
-        for (arma::uword g = 0; g < dist_decorr_b.n_elem; ++g)
-            if (!(dist_decorr_b.at(g) >= (dtype)0.0) || !std::isfinite((double)dist_decorr_b.at(g)))
-                throw std::invalid_argument("Input 'dist_decorr_b' must be finite and >= 0.");
+        qd_check_finite_nonneg(dist_decorr_b.memptr(), dist_decorr_b.n_elem, "dist_decorr_b");
     }
     if (seed < -1)
         throw std::invalid_argument("Input 'seed' must be >= -1.");

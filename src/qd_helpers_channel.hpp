@@ -217,20 +217,6 @@ static inline dtype qd_phase_center_freq(double center_freq)
     return dtype(center_freq);
 }
 
-// Path gains are linear powers: each entry finite and >= 0; the error names the input
-// Used by:
-// - get_channels_irs.cpp (get_channels_irs)
-// - get_channels_multifreq.cpp (get_channels_multifreq)
-// - get_channels_planar.cpp (get_channels_planar)
-// - get_channels_spherical.cpp (get_channels_spherical)
-template <typename dtype>
-static inline void qd_check_path_gain(const dtype *path_gain, arma::uword n, const char *name)
-{
-    for (arma::uword i = 0; i < n; ++i)
-        if (!(path_gain[i] >= dtype(0.0)) || !std::isfinite(path_gain[i]))
-            throw std::invalid_argument(std::string("Input '") + name + "' must be finite and >= 0.");
-}
-
 // Spherical-wave geometry of get_channels_spherical and get_channels_multifreq (frequency independent)
 // - Element positions in GCS: the local positions 'tx_el' [3, n_tx] / 'rx_el' [3, n_rx] (empty = zeros), rotated by
 //   the orientation (bank, tilt, heading) and moved to the array position; tx_pos, tx_ori, rx_pos, rx_ori have 3 values

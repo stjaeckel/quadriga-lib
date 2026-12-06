@@ -175,8 +175,8 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
         throw std::invalid_argument("Input 'i_irs' is out of range; the IRS port weights have " + std::to_string(irs_array.port_weights.n_cols) + " columns.");
 
     // Path gains, checked here so that an error names the segment
-    qd_check_path_gain(path_gain_1.memptr(), path_gain_1.n_elem, "path_gain_1");
-    qd_check_path_gain(path_gain_2.memptr(), path_gain_2.n_elem, "path_gain_2");
+    qd_check_finite_nonneg(path_gain_1.memptr(), path_gain_1.n_elem, "path_gain_1");
+    qd_check_finite_nonneg(path_gain_2.memptr(), path_gain_2.n_elem, "path_gain_2");
 
     bool calc_angles = aod != nullptr || eod != nullptr || aoa != nullptr || eoa != nullptr;
 

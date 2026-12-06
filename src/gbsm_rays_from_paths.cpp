@@ -97,12 +97,10 @@ void quadriga_lib::gbsm_rays_from_paths(const double_list &center_freq_in,
         throw std::invalid_argument("Inputs 'fbs_pos' and 'lbs_pos' must be finite.");
     if (path_gain.n_rows != n_path || path_gain.n_cols != n_freq)
         throw std::invalid_argument("Input 'path_gain' must have size [n_path, n_freq].");
-    if (!path_gain.is_finite() || arma::any(arma::vectorise(path_gain) < 0.0))
-        throw std::invalid_argument("Input 'path_gain' must be finite and >= 0.");
+    qd_check_finite_nonneg(path_gain.memptr(), path_gain.n_elem, "path_gain");
     if (path_length.n_elem != n_path)
         throw std::invalid_argument("Input 'path_length' must have n_path elements.");
-    if (!path_length.is_finite() || arma::any(path_length < 0.0))
-        throw std::invalid_argument("Input 'path_length' must be finite and >= 0.");
+    qd_check_finite_nonneg(path_length.memptr(), path_length.n_elem, "path_length");
     if (polmat.n_rows != 8 || polmat.n_cols != n_path || polmat.n_slices != n_freq)
         throw std::invalid_argument("Input 'polmat' must have size [8, n_path, n_freq].");
     if (!polmat.is_finite())

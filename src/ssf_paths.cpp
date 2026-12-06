@@ -145,8 +145,7 @@ void quadriga_lib::ssf_paths(const gbsm_rays &rays,
         qd_xyz(rx_pos, "rx_pos");
     if (!kf_ratio.empty() && kf_ratio.n_elem != n_freq)
         throw std::invalid_argument("Input 'kf_ratio' must have n_freq elements.");
-    if (!kf_ratio.empty() && (!kf_ratio.is_finite() || arma::any(kf_ratio < 0.0)))
-        throw std::invalid_argument("Input 'kf_ratio' must be finite and >= 0.");
+    qd_check_finite_nonneg(kf_ratio.memptr(), kf_ratio.n_elem, "kf_ratio");
     auto check = [&](const auto *out, const char *name)
     {
         qd_check_alias(out, name, &rays.tx_pos, &rays.rx_pos, &rays.center_freq, &rays.delay, &rays.power, &rays.aod,

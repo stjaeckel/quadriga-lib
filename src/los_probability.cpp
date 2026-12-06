@@ -185,9 +185,7 @@ arma::vec quadriga_lib::los_probability(const std::string &model,
 
     // Distances and heights
     const arma::uword n_link = d2d_out.n_elem;
-    for (arma::uword l = 0; l < n_link; ++l)
-        if (!std::isfinite(d2d_out[l]) || d2d_out[l] < 0.0)
-            throw std::invalid_argument("Input 'd2d_out' must be finite and >= 0.");
+    qd_check_finite_nonneg(d2d_out.memptr(), n_link, "d2d_out");
     if (h_bs.n_elem != 1 && h_bs.n_elem != n_link)
         throw std::invalid_argument("Number of elements in 'h_bs' must be 1 or match 'd2d_out'.");
     if (!h_bs.is_finite())

@@ -178,8 +178,7 @@ arma::mat quadriga_lib::path_loss(const std::string &pl_model,
         throw std::invalid_argument("Number of elements in 'd2d_in' does not match number of columns in 'rx_pos'.");
     if (!rnd_he.empty() && rnd_he.n_elem != n_link)
         throw std::invalid_argument("Number of elements in 'rnd_he' does not match number of columns in 'rx_pos'.");
-    if (!d2d_in.empty() && (!d2d_in.is_finite() || arma::any(d2d_in < 0.0)))
-        throw std::invalid_argument("Input 'd2d_in' must be finite and >= 0.");
+    qd_check_finite_nonneg(d2d_in.memptr(), d2d_in.n_elem, "d2d_in");
     if (!rnd_he.empty())
         for (arma::uword l = 0; l < n_link; ++l)
             if (!(rnd_he(l) >= 0.0 && rnd_he(l) <= 1.0))

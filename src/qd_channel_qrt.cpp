@@ -1993,8 +1993,7 @@ std::vector<quadriga_lib::path> quadriga_lib::qrt_paths_from_scatterers(const do
         throw std::invalid_argument("Inputs 'fbs_pos' and 'lbs_pos' must be finite.");
     if (path_gain.n_rows != n_path || path_gain.n_cols != n_freq)
         throw std::invalid_argument("Input 'path_gain' must have size [n_path, n_freq].");
-    if (!path_gain.is_finite() || arma::any(arma::vectorise(path_gain) < 0.0))
-        throw std::invalid_argument("Input 'path_gain' must be finite and >= 0.");
+    qd_check_finite_nonneg(path_gain.memptr(), path_gain.n_elem, "path_gain");
     if (polmat.n_rows != 8 || polmat.n_cols != n_path || polmat.n_slices != n_freq)
         throw std::invalid_argument("Input 'polmat' must have size [8, n_path, n_freq].");
     if (!polmat.is_finite())

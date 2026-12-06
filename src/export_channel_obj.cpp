@@ -5,7 +5,7 @@
 #include "quadriga_channel.hpp"
 #include "quadriga_tools.hpp"
 #include "qd_csv.hpp"
-#include "qd_helpers_channel.hpp"
+#include "qd_helpers_shared.hpp"
 
 #include <cmath>
 #include <iomanip>
@@ -139,7 +139,7 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
         if (use_fspl && (!(f > 0.0) || !std::isfinite(f)))
             throw std::invalid_argument("Input 'chan': 'center_freq' must be positive and finite for the free-space gain of 'polmat' without 'path_gain'.");
         if (use_path_gain)
-            qd_check_path_gain(chan.path_gain[s].memptr(), chan.path_gain[s].n_elem, "chan.path_gain");
+            qd_check_finite_nonneg(chan.path_gain[s].memptr(), chan.path_gain[s].n_elem, "chan.path_gain");
     }
 
     if (!std::isfinite(radius_min) || !std::isfinite(radius_max))

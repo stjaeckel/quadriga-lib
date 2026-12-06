@@ -230,8 +230,7 @@ arma::cube quadriga_lib::lsp_generate(const std::unordered_map<std::string, doub
     {
         if (sf_sigma_dB.n_rows != n_link || sf_sigma_dB.n_cols != n_freq)
             throw std::invalid_argument("Input 'sf_sigma_dB' must have size [n_link, n_freq].");
-        if (!sf_sigma_dB.is_finite() || arma::any(arma::vectorise(sf_sigma_dB) < 0.0))
-            throw std::invalid_argument("Input 'sf_sigma_dB' must be finite and >= 0.");
+        qd_check_finite_nonneg(sf_sigma_dB.memptr(), sf_sigma_dB.n_elem, "sf_sigma_dB");
     }
     qd_check_alias(abs_toa, "abs_toa", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);
     qd_check_alias(gr_eps, "gr_eps", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);

@@ -220,7 +220,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
         throw std::invalid_argument("Inputs 'aod', 'eod', 'aoa', 'eoa', 'path_gain', 'path_length' and 'polmat' must have the same number of columns (n_paths).");
     if (polmat.n_rows != 8ULL && n_path != 0ULL)
         throw std::invalid_argument("Input 'polmat' must have 8 rows.");
-    qd_check_path_gain(path_gain.memptr(), n_path, "path_gain");
+    qd_check_finite_nonneg(path_gain.memptr(), n_path, "path_gain");
 
     // Set the output size
     coeff.set_size(n_rx_ports, n_tx_ports, n_out);

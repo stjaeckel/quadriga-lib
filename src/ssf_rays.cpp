@@ -251,9 +251,7 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
             throw std::invalid_argument("Input '" + std::string(x.second) + "' must be finite.");
     for (arma::uword k = k0; k <= k1; ++k)
     {
-        const arma::mat &p = power.slice(k);
-        if (!p.is_finite() || arma::any(arma::vectorise(p) < 0.0))
-            throw std::invalid_argument("Input 'power' must be finite and >= 0.");
+        qd_check_finite_nonneg(power.slice_memptr(k), power.n_elem_slice, "power");
     }
     for (arma::uword k = k0; k <= k1; ++k)
         for (arma::uword l = 0; l < n_link; ++l)

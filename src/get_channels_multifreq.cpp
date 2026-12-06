@@ -339,7 +339,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
         throw std::invalid_argument("Input 'path_length' must have n_path elements.");
     if (!no_paths && (polmat.n_cols != n_path || polmat.n_slices != n_freq))
         throw std::invalid_argument("Input 'polmat' must have size [8|2, n_path, n_freq].");
-    qd_check_path_gain(path_gain.memptr(), path_gain.n_elem, "path_gain");
+    qd_check_finite_nonneg(path_gain.memptr(), path_gain.n_elem, "path_gain");
 
     // Antenna dimensions (from first entry, consistent across all entries by validation)
     const arma::uword n_tx = tx_array[0].n_elements();

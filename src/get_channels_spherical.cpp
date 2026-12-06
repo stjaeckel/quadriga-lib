@@ -308,7 +308,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
 
     if (lbs_pos.n_cols != n_path || path_gain.n_elem != n_path || path_length.n_elem != n_path || polmat.n_cols != n_path)
         throw std::invalid_argument("Inputs 'fbs_pos', 'lbs_pos', 'path_gain', 'path_length' and 'polmat' must have the same number of columns (n_paths).");
-    qd_check_path_gain(path_gain.memptr(), n_path, "path_gain");
+    qd_check_finite_nonneg(path_gain.memptr(), n_path, "path_gain");
 
     // Set the output size
     coeff.set_size(n_rx_ports, n_tx_ports, n_out);

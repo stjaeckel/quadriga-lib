@@ -3,7 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "quadriga_channel.hpp"
-#include "qd_helpers_channel.hpp"
+#include "qd_helpers_shared.hpp"
 
 /*!SECTION
 Channel data and processing
@@ -92,7 +92,7 @@ arma::Col<dtype> quadriga_lib::calc_channel_gain(const channel<dtype> &chan)
                 if (use_fspl)
                     fGHz_PG = fspl_1m(chan.center_freq.is_empty() ? (dtype)1.0e9 : chan.center_freq.at(has_multi_freq ? iS : 0));
                 if (has_path_gain)
-                    qd_check_path_gain(p_gain, p_path[iS], "chan.path_gain");
+                    qd_check_finite_nonneg(p_gain, p_path[iS], "chan.path_gain");
 
                 for (arma::uword iP = 0ULL; iP < p_path[iS]; ++iP)
                 {
