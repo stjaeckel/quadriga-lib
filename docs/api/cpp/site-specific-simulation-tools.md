@@ -843,9 +843,9 @@ Not in: MATLAB, Python
 - Where the path turns by more than 160° (the two segments enclose an angle below 20°), the tube is split and an
   extra vertex ring is inserted to avoid intersection
 - Cross-section orientation uses continuous frame alignment between segments to minimize twisting
-- Points within twice `radius` of the last kept point are dropped, except the end point, which replaces the last
-  kept point if it lies within that distance (the start point is never replaced); `n_kept` is the number of points
-  left (an error if fewer than 2)
+- Rings closer than 2 × `radius` would overlap, so the tube uses only path points at least that far from the
+  previous point used; the end point is always used. A finely sampled path therefore gives a coarser, smoother tube.
+  `n_kept` is the number of points used; a path whose points all lie within 2 × `radius` of its start throws
 - Output `faces` indices are directly usable in `.obj` or `.ply` export
 
 ### Declaration:
