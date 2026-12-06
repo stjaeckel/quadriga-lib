@@ -71,6 +71,9 @@ def fuzz_env(tmp, suppressions):
     env["UBSAN_OPTIONS"] = f"halt_on_error=1:print_stacktrace=1:suppressions={suppressions}"
     env.pop("LSAN_OPTIONS", None)
     env["QD_FUZZ_TMP"] = str(tmp)
+    # No debuginfod downloads: with DEBUGINFOD_URLS set (the Ubuntu default), llvm-symbolizer can abort while printing
+    # libFuzzer's deadly-signal stacks, and the signatures of uncaught exceptions then lose their library frames
+    env["DEBUGINFOD_URLS"] = ""
     sym = find_symbolizer()
     if sym:
         env.setdefault("ASAN_SYMBOLIZER_PATH", sym)
