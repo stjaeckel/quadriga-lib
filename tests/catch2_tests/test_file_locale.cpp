@@ -33,7 +33,7 @@ TEST_CASE("File formats - numbers do not depend on the locale")
     };
     auto text = [](const std::string &fn)
     {
-        std::ifstream in(fn, std::ios::binary);
+        std::ifstream in(fn); // text mode: the "\r\n" line ends of text-mode writers on Windows read as "\n"
         std::stringstream ss;
         ss << in.rdbuf();
         return ss.str();
