@@ -78,8 +78,8 @@ namespace
         }
 
         arma::mat ph = phase, v3, v6, pa = pos.rows(0, n_pos - 1), pb = pos.rows(n_pos, n2 - 1);
-        quadriga_lib::sos_val(spatial_freq, ph, pos, v3, {}, 1.0, true, false, 1);
-        quadriga_lib::sos_val(spatial_freq, ph, pa, v6, pb, 1.0, true, false, 1);
+        quadriga_lib::sos_val(spatial_freq, ph, pos, v3, {}, 1.0, "reciprocal", 1);
+        quadriga_lib::sos_val(spatial_freq, ph, pa, v6, pb, 1.0, "reciprocal", 1);
 
         auto distance = [&](arma::uword i, arma::uword j)
         { return std::sqrt(std::pow(pos(i, 0) - pos(j, 0), 2) + std::pow(pos(i, 1) - pos(j, 1), 2) + std::pow(pos(i, 2) - pos(j, 2), 2)); };

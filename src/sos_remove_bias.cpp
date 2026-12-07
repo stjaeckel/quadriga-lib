@@ -50,7 +50,7 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
   vanishes for `offset = pi/2 - arg(Z)` and for that value minus pi; the one with the smaller magnitude is
   applied, so the offset lies between -pi/2 and pi/2
 - One offset per generator; with two devices (`pos_b` given) it zeroes the mean of the two-device value of
-  [[sos_val]] with the same `spatial_freq_scale_b` and `reciprocal`
+  [[sos_val]] with the same `spatial_freq_scale_b` and flag `"reciprocal"`
 - Two reciprocal devices at a position where the normalization of [[sos_val]] is singular (`c = -1`) throw
 - Effect on the statistics: the result is the field conditioned on a zero mean over the positions. The
   variance at a position drops from 1 to `1 - c^2 / v`, where `v` is the variance of the sample mean and
@@ -77,7 +77,7 @@ void quadriga_lib::sos_remove_bias(
     const arma::Mat<dtype> &pos,
     const arma::Mat<dtype> &pos_b = arma::Mat<dtype>(),
     double spatial_freq_scale_b = 1.0,
-    bool reciprocal = true,
+    const flag_list &flags = {"reciprocal"},
     arma::Mat<dtype> *offset = nullptr,
     arma::Mat<dtype> *mean_before = nullptr);
 ```
@@ -91,8 +91,10 @@ void quadriga_lib::sos_remove_bias(
 - **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty = one device;
   `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]` as for `pos`
 - **`spatial_freq_scale_b`** *(optional)* — Spatial-frequency scale of the second device as in [[sos_val]]; must be > 0;
-  other than 1 requires `pos_b` and `reciprocal = false`
-- **`reciprocal`** *(optional)* — Two devices: the mode of [[sos_val]]
+  other than 1 requires `pos_b` and flags without `"reciprocal"`
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"reciprocal"}`; a given
+  list replaces the default list
+  - `"reciprocal"`: two devices: the reciprocal mode of [[sos_val]]
 
 ## Outputs:
 - **`offset`** *(optional)* — Offsets added to the phases in [rad]; `[n_gen, 1]`
@@ -109,12 +111,14 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
                                    const arma::Mat<dtype> &pos,
                                    const arma::Mat<dtype> &pos_b,
                                    double spatial_freq_scale_b_in,
-                                   bool reciprocal,
+                                   const flag_list &flags,
                                    arma::Mat<dtype> *offset,
                                    arma::Mat<dtype> *mean_before)
 {
     const dtype spatial_freq_scale_b = dtype(spatial_freq_scale_b_in);
     const bool two_devices = !pos_b.is_empty();
+    flags.check({"reciprocal"});
+    const bool reciprocal = flags.has("reciprocal");
 
     if (spatial_freq.n_elem == 0)
         throw std::invalid_argument("Input 'spatial_freq' cannot be empty.");
@@ -140,7 +144,7 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
     if (spatial_freq_scale_b != (dtype)1.0 && !two_devices)
         throw std::invalid_argument("Input 'spatial_freq_scale_b' other than 1 requires 'pos_b'.");
     if (spatial_freq_scale_b != (dtype)1.0 && reciprocal)
-        throw std::invalid_argument("Input 'spatial_freq_scale_b' other than 1 requires 'reciprocal = false'.");
+        throw std::invalid_argument("Input 'spatial_freq_scale_b' other than 1 cannot be used with the flag 'reciprocal'.");
 
     // 'phase' is updated in place, 'offset' and 'mean_before' are written
     qd_check_alias(&phase, "phase", &spatial_freq, &pos, &pos_b);
@@ -181,7 +185,7 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
                 w[i] = qd_sos_pair_weight(dfx.data(), dfy.data(), dfz.data(), n_coeff, A.at(i, 0) - B.at(i, 0),
                                           A.at(i, 1) - B.at(i, 1), A.at(i, 2) - B.at(i, 2)) / (double)n_pos;
                 if (std::isnan(w[i]))
-                    throw std::invalid_argument("Inputs 'pos' and 'pos_b' give a singular normalization (c = -1) for 'reciprocal = true'; use more sinusoids.");
+                    throw std::invalid_argument("Inputs 'pos' and 'pos_b' give a singular normalization (c = -1) with the flag 'reciprocal'; use more sinusoids.");
             }
         }
     }
@@ -251,6 +255,6 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
 }
 
 template void quadriga_lib::sos_remove_bias(const arma::Mat<float> &spatial_freq, arma::Mat<float> &phase, const arma::Mat<float> &pos, const arma::Mat<float> &pos_b,
-                                            double spatial_freq_scale_b, bool reciprocal, arma::Mat<float> *offset, arma::Mat<float> *mean_before);
+                                            double spatial_freq_scale_b, const flag_list &flags, arma::Mat<float> *offset, arma::Mat<float> *mean_before);
 template void quadriga_lib::sos_remove_bias(const arma::Mat<double> &spatial_freq, arma::Mat<double> &phase, const arma::Mat<double> &pos, const arma::Mat<double> &pos_b,
-                                            double spatial_freq_scale_b, bool reciprocal, arma::Mat<double> *offset, arma::Mat<double> *mean_before);
+                                            double spatial_freq_scale_b, const flag_list &flags, arma::Mat<double> *offset, arma::Mat<double> *mean_before);

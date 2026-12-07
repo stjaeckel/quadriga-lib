@@ -27,17 +27,17 @@ assertEqual( nodes.orientation(3, 2), 0 );                                      
 assertEqual( out.pos, nodes.pos );
 assertEqual( out.offset, uint64( [ 1; 4 ] ) );                                  % 1-based
 
-%% Optional inputs: the orientation (bank, tilt, heading in rad) is an offset; i_node (1-based) selects nodes; force
+%% Optional inputs: the orientation (bank, tilt, heading in rad) is an offset; i_node (1-based) selects nodes; flags
 out = quadriga_lib.set_orientation( nodes, [ 0, 0, 0.5 ] );
 assertElementsAlmostEqual( out.orientation(3, :), [ 0.5, pi / 2 + 0.5, pi / 2 + 0.5, h30 + 0.5 ], 'absolute', 1e-14 );
 out = quadriga_lib.set_orientation( nodes, [], 1 );                             % T1 only
 assertElementsAlmostEqual( out.orientation(3, :), [ 0, pi / 2, pi / 2, h30 ], 'absolute', 1e-14 );
-out = quadriga_lib.set_orientation( nodes, [ 0.1, 0.2, 0.3 ], 2, true );        % P only, set to the given value
+out = quadriga_lib.set_orientation( nodes, [ 0.1, 0.2, 0.3 ], 2, 'force' );     % P only, set to the given value
 assertEqual( out.orientation(:, 4), [ 0.1; 0.2; 0.3 ] );
 assertEqual( out.orientation(:, 1:3), nodes.orientation(:, 1:3) );
-out = quadriga_lib.set_orientation( nodes, [ 0.1, 0.2, 0.3 ], [], true );
+out = quadriga_lib.set_orientation( nodes, [ 0.1, 0.2, 0.3 ], [], 'force' );
 assertEqual( out.orientation, repmat( [ 0.1; 0.2; 0.3 ], 1, 4 ) );
-out = quadriga_lib.set_orientation( nodes, [], [], false );
+out = quadriga_lib.set_orientation( nodes, [], [], {} );
 assertElementsAlmostEqual( out.orientation(3, :), [ 0, pi / 2, pi / 2, h30 ], 'absolute', 1e-14 );
 
 %% Outputs: none
@@ -50,7 +50,7 @@ assertElementsAlmostEqual( out.orientation(3, :), [ 0.5, pi / 2 + 0.5, pi / 2 + 
 
 %% Errors
 assert_throws( @() quadriga_lib.set_orientation(), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.set_orientation( nodes, [], [], false, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.set_orientation( nodes, [], [], {}, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out2( nodes ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.set_orientation( 1 ), 'Input ''nodes_in'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.set_orientation( nodes, [], 0 ), 'Entries in ''i_node'' cannot be 0 (1-based index).' );

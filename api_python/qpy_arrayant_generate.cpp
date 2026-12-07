@@ -16,7 +16,7 @@ Generate an antenna array of a given type
   handheld UT and CPE devices; [[generate_irs]] creates reflecting surfaces. `type` selects the antenna; the other
   inputs set its parameters
 - The result holds one pattern per element, the element positions and the port weights. Ports stay separate from the
-  elements unless `apply_weights` is set; [[apply_port_weights]] combines them later
+  elements unless the flag `"combine"` is set; [[apply_port_weights]] combines them later
 - Panel inputs use the TR notation: `P` polarizations, `M` rows, `N` columns, `Mg` and `Ng` panels, and `M_P`, `N_P`
   ports per panel and polarization
 - Tuple inputs may be partial: entries left off at the end or set to NaN (0 in `panel`, `pol`, `ports`) take their
@@ -33,9 +33,9 @@ ant = quadriga_lib.arrayant.generate_antenna( 'custom', res, *, center_freq, ele
 
 # Uniform linear array (isotropic element) and TR 38.901 panel array
 ant = quadriga_lib.arrayant.generate_antenna( 'ula', res, *, center_freq, panel, spacing, pol, ports, steer, \
-    pattern, apply_weights, strict )
+    pattern, flags, strict )
 ant = quadriga_lib.arrayant.generate_antenna( '3GPP', res, *, center_freq, element, panel, spacing, pol, ports, \
-    steer, pattern, apply_weights, strict )
+    steer, pattern, flags, strict )
 
 # Handheld UT and CPE
 ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, element, pol, device_size, \
@@ -51,8 +51,8 @@ ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, el
    | `dipole` (or `short-dipole`) | Short dipole, vertical polarization                                        | none                                                                               |
    | `half-wave-dipole`           | Half-wave dipole, vertical polarization                                    | none                                                                               |
    | `custom`                     | One element with given beamwidths, peak gain equal to its directivity      | `element`                                                                          |
-   | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
-   | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
+   | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `flags`                    |
+   | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `flags`         |
    | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `device_size`, `locations`, `grip`, `pattern`                    |
    | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `device_size`, `locations`, `pattern`                            |
 - **`res`** — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has `floor(360 / res)` azimuth
@@ -98,14 +98,15 @@ ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, el
   polarizations of `pol`, one with several elements is a polarization set used as given and needs `pol` `[1, 1]`; for
   `3GPP-UT`, a pattern on an irregular grid is first resampled to a regular one; default: `None` or an empty dict (the
   element of the type)
-- **`apply_weights`** — If `True`, combine each port into one pattern at its sub-array center, without the ports of
-  disabled beams; needs no memory for the element patterns; default: `False`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"combine"`: combine each port into one pattern at its sub-array center, without the ports of disabled beams;
+    needs no memory for the element patterns
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `pattern`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
 
 ## Output:
 - **`ant`** — Arrayant dict, keys in [[arrayant]]; panel arrays have `P·M·N·Mg·Ng` elements and
-  `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with `apply_weights`, one element per active port
+  `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with the flag `"combine"`, one element per active port
 
 ## Example:
 ```
@@ -128,8 +129,8 @@ w = ant['port_weights'][:, 2*(1 + 3*1):][:, :2]   # both polarizations of beam 1
   `ng`
 - **Beams** (`ula`, `3GPP`): every sub-array has one port per beam and polarization, all on the same elements, as a
   feed network with switched beams. A panel with fewer beams has NaN rows in its slice. A disabled beam keeps its
-  ports with zero weights; `apply_weights` leaves them out, and the other ports keep their order. Which ports are
-  active and how they share the power is up to the caller
+  ports with zero weights; the flag `"combine"` leaves them out, and the other ports keep their order. Which ports
+  are active and how they share the power is up to the caller
 - **Sub-array weights** (`ula`, `3GPP`; TR 38.901 eq. 7.3-1, extended along y): a port feeds $K = M / M_P$ by
   $L = N / N_P$ elements. With tilt $\theta_t$, pan $\varphi_p$ and gain $g$, element $(k, l)$ gets
 
@@ -179,7 +180,7 @@ py::dict generate_antenna(const std::string &type,
                           const py::handle &locations,
                           arma::uword grip,
                           const py::handle &pattern,
-                          const py::handle &apply_weights,
+                          py::handle flags,
                           const py::handle &strict)
 {
     // None is an empty container (not given); the C++ function fills the defaults per type
@@ -209,10 +210,10 @@ py::dict generate_antenna(const std::string &type,
             pattern_a = qd_python_dict2arrayant(pattern_d, "pattern", strict, true); // Validated by the C++ function
     }
 
-    const bool apply_weights_b = qd_python_flag(apply_weights, false, "apply_weights");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     const auto ant = quadriga_lib::generate_antenna<double>(type, res, center_freq, element_a, panel_a, spacing_a, pol_a, ports_a,
-                                                             steer_a, device_size_a, locations_a, grip, pattern_a, apply_weights_b);
+                                                             steer_a, device_size_a, locations_a, grip, pattern_a, flags_l);
     return qd_python_arrayant2dict(ant);
 }
 

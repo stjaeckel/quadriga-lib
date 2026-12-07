@@ -23,17 +23,20 @@ Drop UTs into the cells of the Tx nodes of a layout
 
 ## Usage:
 ```
-layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, options, per_cell, ...
+layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, options, flags, ...
     seed, ut_pos );
 ```
 
 ## Inputs:
 - **`layout_in`** — Valid layout struct, fields in [[layout]]; the sectors of one site need different headings
-- **`n_ut`** — UTs per cell (`per_cell`) or in total, at most 1e7 in total; 0 = no random UTs
+- **`n_ut`** — UTs per cell (flag `'percell'`) or in total, at most 1e7 in total; 0 = no random UTs
 - **`bounds`** — `[x_min, x_max, y_min, y_max]` in [m], finite, `x_min < x_max`, `y_min < y_max`; required unless
   `layout_in.wrap` has two vectors or `n_ut` is 0; default: `[]`
-- **`ut`**, **`indoor`**, **`options`**, **`per_cell`** — As in [[generate_layout]]; an entry or option that no family
-  of the sites uses raises an error; defaults: `[]`, `[]`, `[]`, `true`
+- **`ut`**, **`indoor`**, **`options`** — As in [[generate_layout]]; an entry or option that no family of the sites uses
+  raises an error; defaults: `[]`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default (omitted or `[]`): `{'percell'}`; `{}` = none; a given list replaces the default list
+  - `'percell'`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells
 - **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else the system random device; default: -1
 - **`ut_pos`** — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a site. They
   come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these.
@@ -52,7 +55,7 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, o
   drop in both cases
 - **Sites without a scenario family** (no scenario, or a conf name): height 1.5 m, no minimum distance unless `ut` entry
   1 gives one, speed 0, no O2I state; their UTs get `indoor` -1, `floor` -1 and `d2d_in` NaN when other UTs have states
-- **Sites with `cell` = 0**, e.g. the micro sites of `M.2412_DenseUrban` config 3, form no cells: with `per_cell`, each
+- **Sites with `cell` = 0**, e.g. the micro sites of `M.2412_DenseUrban` config 3, form no cells: with `'percell'`, each
   of their Tx nodes adds `n_ut` UTs to the cell that holds its position, and the UTs keep the minimum distance of the
   site's own family (`ut` entry 1 if given) from them. A site closer than twice the minimum distance to another one can
   leave a cell too little room; such a cell raises an error
@@ -62,7 +65,7 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, o
   - height: a finite z is used as given (in a building: its floor, which must be at most 1000); NaN = the `ut` height
     if given, else that of the scenario (in a building: a drawn floor)
   - no minimum distance and no drop area
-- **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `per_cell` ordered by cell.
+- **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `'percell'` ordered by cell.
   The drop is a function of the seed and does not depend on the thread count; each UT draws its heading, direction and
   floor from its own random stream, keyed by its name: a placed UT depends only on its position and column, and placing
   UTs renames the random ones after them
@@ -85,11 +88,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec bounds = qd_mex_layout_vec(nrhs, prhs, 2, "bounds"), ut = qd_mex_layout_vec(nrhs, prhs, 3, "ut");
     const arma::vec indoor = qd_mex_layout_vec(nrhs, prhs, 4, "indoor");
     const auto options = (nrhs < 6) ? std::unordered_map<std::string, std::vector<double>>() : qd_mex_layout_options(prhs[5], "options");
-    const bool per_cell = (nrhs < 7) ? true : qd_mex_get_scalar<bool>(prhs[6], "per_cell", true);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 7) ? nullptr : prhs[6], {"percell"}, "flags");
     const arma::sword seed = (nrhs < 8) ? -1 : (arma::sword)qd_mex_get_seed(prhs[7], "seed");
     const arma::mat ut_pos = (nrhs < 9) ? arma::mat() : qd_mex_get_Mat<double>(prhs[8], false, "ut_pos");
 
-    CALL_QD(quadriga_lib::drop_terminals(layout, n_ut, bounds, ut, indoor, options, per_cell, seed, ut_pos));
+    CALL_QD(quadriga_lib::drop_terminals(layout, n_ut, bounds, ut, indoor, options, flags, seed, ut_pos));
 
     plhs[0] = qd_mex_layout2struct(layout);
 }

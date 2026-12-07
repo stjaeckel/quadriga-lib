@@ -91,12 +91,12 @@ Apply the port weights of an antenna array: one pattern per port
 - Each port pattern is the weighted sum of the element fields from the section overview, evaluated on the output grid
   and including the phase of each element position
 - The result has one element per port and identity port weights; its elements are at the origin, or at the centers
-  of their ports with `center_ports`
+  of their ports with the flag `'center'`
 
 ## Usage:
 ```
 arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_grid_new, ...
-    elevation_grid_new, propagation_speed, center_ports );
+    elevation_grid_new, propagation_speed, flags );
 ```
 
 ## Inputs:
@@ -109,11 +109,13 @@ arrayant_out = quadriga_lib.apply_port_weights( arrayant_in, freq_new, azimuth_g
 - **`elevation_grid_new`** — Output elevation grid in rad; default: the input grid (of the first entry)
 - **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; 299792458 is the speed of light for
   radio waves, use about 343 for acoustic arrays (e.g. from [[generate_speaker]]); default: 299792458
-- **`center_ports`** — If `true`, places each port $p$ at the power-weighted center of its elements,
-  $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
-  zero weights stays at the origin; struct array: with $\lvert w_{i,p} \rvert^2$ averaged over the entries, one position
-  for all output frequencies. A plane-wave channel is unchanged, and the slower phase over angle makes interpolation
-  of coupled sub-arrays more accurate; default: `false`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'center'`: place each port $p$ at the power-weighted center of its elements,
+    $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
+    zero weights stays at the origin; struct array: with $\lvert w_{i,p} \rvert^2$ averaged over the entries, one
+    position for all output frequencies. A plane-wave channel is unchanged, and the slower phase over angle makes
+    interpolation of coupled sub-arrays more accurate
 
 ## Output:
 - **`arrayant_out`** — Arrayant struct with `n_ports` elements, each holding the pattern of that port; `name` is kept,
@@ -147,13 +149,13 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec az = (nrhs < 3) ? arma::vec() : qd_mex_get_Col<double>(prhs[2], false, "azimuth_grid_new");
     const arma::vec el = (nrhs < 4) ? arma::vec() : qd_mex_get_Col<double>(prhs[3], false, "elevation_grid_new");
     const double propagation_speed = (nrhs < 5) ? 299792458.0 : qd_mex_get_scalar<double>(prhs[4], "propagation_speed", 299792458.0);
-    const bool center_ports = (nrhs < 6) ? false : qd_mex_get_scalar<bool>(prhs[5], "center_ports", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 6) ? nullptr : prhs[5], {}, "flags");
 
     if (freq_new.n_elem > 1 || mxGetNumberOfElements(prhs[0]) > 1) // Multi-frequency
     {
         const auto ant_multi = qd_mex_struct2arrayant_multi(prhs[0], false, false, "arrayant_in"); // Validated by the C++ function
         std::vector<quadriga_lib::arrayant<double>> out;
-        CALL_QD(out = quadriga_lib::apply_port_weights(ant_multi, az, el, freq_new, propagation_speed, center_ports));
+        CALL_QD(out = quadriga_lib::apply_port_weights(ant_multi, az, el, freq_new, propagation_speed, flags));
         plhs[0] = (out.size() == 1) ? qd_mex_arrayant2struct(out[0]) : qd_mex_arrayant2struct_multi(out);
         if (out.size() == (size_t)mxGetNumberOfElements(prhs[0])) // One output per input entry: the form of the input
             qd_mex_copy_dims(plhs[0], prhs[0]);
@@ -169,6 +171,6 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     }
 
     quadriga_lib::arrayant<double> arrayant_out;
-    CALL_QD(arrayant_out = quadriga_lib::apply_port_weights(ant, az, el, propagation_speed, center_ports));
+    CALL_QD(arrayant_out = quadriga_lib::apply_port_weights(ant, az, el, propagation_speed, flags));
     plhs[0] = qd_mex_arrayant2struct(arrayant_out);
 }

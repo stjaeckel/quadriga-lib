@@ -18,6 +18,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "qd_helpers_layout.hpp"
+#include "qd_test_flags.hpp"
 #include "qd_test_layout.hpp"
 #include "quadriga_layout.hpp"
 #include "quadriga_sos.hpp"
@@ -110,7 +111,7 @@ quadriga_lib::layout gen(const std::string &type, arma::uword n_ut, const arma::
                          const arma::vec &area = {}, const arma::vec &bs = {}, const arma::vec &ut = {}, const arma::vec &indoor = {},
                          const opts &o = {}, bool per_cell = true, arma::sword seed = 7)
 {
-    return quadriga_lib::generate_layout(type, n_ut, {}, spacing, grid, area, bs, ut, indoor, o, per_cell, seed);
+    return quadriga_lib::generate_layout(type, n_ut, {}, spacing, grid, area, bs, ut, indoor, o, qdt_flags({{"percell", per_cell}}), seed);
 }
 
 // Bound of five standard deviations for a share p of n UTs whose states come from one field with 50 m correlation over
@@ -149,9 +150,11 @@ TEST_CASE("generate_layout - input validation")
 {
     auto G = [](const std::string &type, const arma::vec &spacing = {}, const arma::vec &grid = {}, const arma::vec &area = {},
                 const arma::vec &bs = {}, const arma::vec &ut = {}, const arma::vec &indoor = {}, const opts &o = {}, arma::sword seed = 1)
-    { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, 1, {}, spacing, grid, area, bs, ut, indoor, o, true, seed); }); };
+    { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, 1, {}, spacing, grid, area, bs, ut, indoor, o, "percell", seed); }); };
 
     CHECK(G("38.901_UMa", {}, {1.0}) == "");
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {1.0}, {}, {}, {}, {}, {}, "nosuchflag", 1); }) ==
+          "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'percell'.");
     CHECK(G("38.901_uma", {NaN, NaN}, {1.0, NaN, NaN}, {NaN, NaN, NaN}, {NaN, NaN, NaN}, {NaN, NaN, NaN, NaN, NaN, NaN}, {NaN, NaN, NaN, NaN}) == "");
     CHECK(G("38.901_InH_Open", {20.0, 20.0}, {6.0, 2.0, 1.0}, {120.0, 50.0}) == "");
     CHECK(G("38.901_SMa", {}, {0.0}, {}, {}, {}, {0.5, NaN, NaN, 3.5}, {{"p_residential", {0.5}}}) == "");
@@ -232,7 +235,7 @@ TEST_CASE("generate_layout - input validation")
     {
         auto V = [](const std::string &type, arma::uword n_ut, const arma::vec &spacing = {}, const arma::vec &grid = {}, const arma::vec &area = {},
                     const arma::vec &bs = {}, const arma::vec &ut = {}, const arma::vec &indoor = {}, const opts &o = {})
-        { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, n_ut, {}, spacing, grid, area, bs, ut, indoor, o, true, 1); }); };
+        { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, n_ut, {}, spacing, grid, area, bs, ut, indoor, o, "percell", 1); }); };
         CHECK(V("37.885_Highway", 0) == "");
         CHECK(V("37.885_Urban", 0, {433.0, 250.0}, {}, {1299.0, 750.0}, {}, {1.5, NaN, 10.0, 0.0, 0.0, 0.0}, {}, {{"p_truck", {0.5}}}) == "");
         CHECK(has(V("37.885_Highway", 1), "'n_ut'"));
@@ -263,7 +266,7 @@ TEST_CASE("generate_layout - input validation")
     {
         // UTs: at most 1e7 in total, also when n_ut times the number of cells (57) wraps around in 64 bits
         auto N = [](arma::uword n_ut, bool per_cell)
-        { return qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", n_ut, {}, {}, {}, {}, {}, {}, {}, {}, per_cell, 1); }); };
+        { return qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", n_ut, {}, {}, {}, {}, {}, {}, {}, {}, qdt_flags({{"percell", per_cell}}), 1); }); };
         CHECK(has(N(323627089012448274ULL, true), "'n_ut'"));
         CHECK(has(N(200000, true), "'n_ut'"));
         CHECK(has(N(10000001, false), "'n_ut'"));
@@ -785,10 +788,10 @@ TEST_CASE("generate_layout - seeds and determinism")
     qd_layout_files F("generate_layout");
     const auto I = gen("38.901_InF_SH", 1);
     quadriga_lib::layout_csv_write(F.path("tx.csv"), F.path("rx.csv"), A);
-    const auto A2 = quadriga_lib::layout_csv_read(F.path("tx.csv"), F.path("rx.csv"), {}, false);
+    const auto A2 = quadriga_lib::layout_csv_read(F.path("tx.csv"), F.path("rx.csv"), {}, {});
     CHECK(qd_layout_diff(A, A2, 1.2e-7, 1.0e-3, 1.0e-5, true) == ""); // single precision (positions below 8 km: 1 mm)
     quadriga_lib::layout_csv_write(F.path("tx.csv"), F.path("rx.csv"), I);
-    const auto I2 = quadriga_lib::layout_csv_read(F.path("tx.csv"), F.path("rx.csv"), {}, false);
+    const auto I2 = quadriga_lib::layout_csv_read(F.path("tx.csv"), F.path("rx.csv"), {}, {});
     CHECK(qd_layout_diff(I, I2, 1.2e-7, 1.0e-3, 1.0e-5, true) == "");
 }
 
@@ -1082,8 +1085,8 @@ TEST_CASE("generate_layout - M.2412 Dense Urban micro layer")
     auto D3 = D2;
     D3.tx.scenario.assign(228, "UMi");
     std::fill(D3.tx.scenario.begin(), D3.tx.scenario.begin() + 57, "UMa");
-    quadriga_lib::drop_terminals(D2, 1, {}, {NaN, 20.0}, {}, {}, true, 4);
-    quadriga_lib::drop_terminals(D3, 1, {}, {}, {}, {}, true, 4);
+    quadriga_lib::drop_terminals(D2, 1, {}, {NaN, 20.0}, {}, {}, "percell", 4);
+    quadriga_lib::drop_terminals(D3, 1, {}, {}, {}, {}, "percell", 4);
     const auto G2 = gen("M.2412_DenseUrban", 1, {}, {}, {}, {}, {NaN, 20.0}, {}, {{"config", {3.0}}});
     for (const quadriga_lib::layout *X : std::vector<const quadriga_lib::layout *>{&D2, &D3, &G2})
     {
@@ -1108,7 +1111,7 @@ TEST_CASE("generate_layout - M.2412 Dense Urban micro layer")
     CHECK(D3.rx.indoor.n_elem == 228);
     // In total: n_ut UTs over the macro cells
     auto D4 = D2;
-    quadriga_lib::drop_terminals(D4, 50, {}, {}, {}, {}, false, 4);
+    quadriga_lib::drop_terminals(D4, 50, {}, {}, {}, {}, {}, 4);
     CHECK(D4.rx.n_node() == 50);
 
     // Option h_micro
@@ -1455,7 +1458,7 @@ TEST_CASE("generate_layout - a building UT above floor 1000 throws")
     // Floor of a given height h with the floor height f: round((h - 1.5) / f) + 1; 2997 m is floor 1000, 3000 m floor 1001
     auto G = [](double h, double f)
     {
-        return qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{h}, arma::vec{1.0, NaN, NaN, f}, {}, true, 1); });
+        return qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{h}, arma::vec{1.0, NaN, NaN, f}, {}, "percell", 1); });
     };
     CHECK(G(2997.0, 3.0) == "");
     CHECK(G(0.0, 3.0) == "");
@@ -1463,8 +1466,8 @@ TEST_CASE("generate_layout - a building UT above floor 1000 throws")
     CHECK(has(G(3000.0, 3.0), "floor above 1000"));
     CHECK(has(G(1e10, 3.0), "floor above 1000"));
     CHECK(has(G(20.0, 1e-9), "floor above 1000"));
-    const auto L = quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{2997.0}, arma::vec{1.0}, {}, true, 1);
+    const auto L = quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{2997.0}, arma::vec{1.0}, {}, "percell", 1);
     CHECK(arma::all(L.rx.floor == 1000));
-    const auto Lz = quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{-10.0}, arma::vec{1.0}, {}, true, 1);
+    const auto Lz = quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{-10.0}, arma::vec{1.0}, {}, "percell", 1);
     CHECK(arma::all(Lz.rx.floor == 1)); // Below 1.5 m: floor 1
 }

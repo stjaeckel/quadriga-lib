@@ -20,8 +20,8 @@ assertEqual( size(phase_out), [128, 3] );
 assertEqual( size(offset), [3, 1] );
 assertEqual( size(mean_before), [3, 1] );
 assertTrue( isa(phase_out, 'double') && isa(offset, 'double') && isa(mean_before, 'double') );
-m0 = mean( quadriga_lib.sos_val( spatial_freq, phase, pos, [], [], [], [], 1 ), 1 );
-m1 = mean( quadriga_lib.sos_val( spatial_freq, phase_out, pos, [], [], [], [], 1 ), 1 );
+m0 = mean( quadriga_lib.sos_val( spatial_freq, phase, pos, [], [], [], 1 ), 1 );
+m1 = mean( quadriga_lib.sos_val( spatial_freq, phase_out, pos, [], [], [], 1 ), 1 );
 assertTrue( all(abs(m0) > 1e-3) );
 assertElementsAlmostEqual( m1, [0, 0, 0], 'absolute', 1e-13 );
 assertElementsAlmostEqual( mean_before, m0', 'absolute', 1e-13 );              % one row per generator
@@ -38,28 +38,28 @@ assertEqual( phase, phase_copy );
 %% Optional inputs: omitted, empty, explicit
 p2 = quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], [], [] );
 assertEqual( p2, phase_out );
-p2 = quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], [], false );           % reciprocal: no effect for one device
+p2 = quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], [], {} );           % reciprocal: no effect for one device
 assertEqual( p2, phase_out );
 
 % Two devices: one offset per generator; the mean of sos_val with the same arguments is removed
-% Columns of opt: spatial_freq_scale_b, reciprocal
-opt = { 1, true; 1, false; 2.5, false };
+% Columns of opt: spatial_freq_scale_b, flags
+opt = { 1, 'reciprocal'; 1, {}; 2.5, {} };
 o_all = zeros(3, 3);
 for k = 1 : 3
     [ p3, o3, mb3 ] = quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, pos_b, opt{k, 1}, opt{k, 2} );
     assertEqual( size(p3), [128, 3] );
     assertEqual( size(o3), [3, 1] );
     assertEqual( size(mb3), [3, 1] );
-    m3 = mean( quadriga_lib.sos_val( spatial_freq, p3, pos, pos_b, opt{k, 1}, opt{k, 2}, [], 1 ), 1 );
+    m3 = mean( quadriga_lib.sos_val( spatial_freq, p3, pos, pos_b, opt{k, 1}, opt{k, 2}, 1 ), 1 );
     assertElementsAlmostEqual( m3, [0, 0, 0], 'absolute', 1e-12 );
-    m3b = mean( quadriga_lib.sos_val( spatial_freq, phase, pos, pos_b, opt{k, 1}, opt{k, 2}, [], 1 ), 1 );
+    m3b = mean( quadriga_lib.sos_val( spatial_freq, phase, pos, pos_b, opt{k, 1}, opt{k, 2}, 1 ), 1 );
     assertElementsAlmostEqual( mb3, m3b', 'absolute', 1e-12 );
     d3 = angle( exp( 1j * ( p3 - phase - repmat( o3', 128, 1 ) ) ) );
     assertElementsAlmostEqual( d3, zeros(128, 3), 'absolute', 1e-13 );
     o_all(:, k) = o3;
 end
 
-% pos_b, reciprocal and the frequency scale reach the library
+% pos_b, flags and the frequency scale reach the library
 assertTrue( max(abs(o_all(:, 1) - offset)) > 1e-3 );
 assertTrue( max(abs(o_all(:, 2) - o_all(:, 1))) > 1e-3 );
 assertTrue( max(abs(o_all(:, 3) - o_all(:, 2))) > 1e-3 );
@@ -79,15 +79,15 @@ assertElementsAlmostEqual( angle( exp( 1j * ( p7 - phase_out ) ) ), zeros(128, 3
 
 %% Errors
 assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], 1, true, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], 1, 'reciprocal', 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out4( spatial_freq, phase, pos ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase(1:5, :), pos ), 'phase' );                 % thrown by C++
 assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, pos_b(1:5, :) ), ...
     'Number of rows in ''pos_b'' does not match number of rows in ''pos''.' );                                   % thrown by C++
-assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], 2, false ), ...
+assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, [], 2, {} ), ...
     'Input ''spatial_freq_scale_b'' other than 1 requires ''pos_b''.' );                                         % thrown by C++
 assert_throws( @() quadriga_lib.sos_remove_bias( spatial_freq, phase, pos, pos_b, 2 ), ...
-    'Input ''spatial_freq_scale_b'' other than 1 requires ''reciprocal = false''.' );                            % thrown by C++
+    'Input ''spatial_freq_scale_b'' other than 1 cannot be used with the flag ''reciprocal''.' );                % thrown by C++
 
 end
 

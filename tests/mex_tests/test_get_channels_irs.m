@@ -116,7 +116,7 @@ c1 = quadriga_lib.get_channels_irs( ...
 assertTrue(any(abs(imag(c1(:)))>1e-8));
 
 %% Absolute delays add a constant offset
-use_abs='use_absolute_delays';
+use_abs='absolute';
 [~,D_abs,~,~,~,~,~]= quadriga_lib.get_channels_irs( ...
     ant_tx, ant_rx, ant_irs, ...
     tx_pos, tx_ori, rx_pos, rx_ori, irs_pos, irs_ori, ...
@@ -202,7 +202,7 @@ C = 299792458.0;
     tx_pos, tx_ori, rx_pos, rx_ori, irs_pos, irs_ori, ...
     fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, M_1, ...
     fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, M_2, ...
-    1, thr_keep_all, f0_zero, 'use_absolute_delays', [], [] );
+    1, thr_keep_all, f0_zero, 'absolute', [], [] );
 expected_min_delay = (min(path_length_1) + min(path_length_2)) / C;
 assertTrue(abs(min(D_abs_chk(:)) - expected_min_delay) < 5e-9);
 
@@ -397,15 +397,15 @@ assertTrue( failed );
 irs_1 = ant_irs; irs_1.port_weights = ant_irs.port_weights(:, 1);
 to = [0.1; 0.2; 0.3]; ro = [-0.2; 0.1; 2.0]; io = [0.3; -0.1; 1.2];
 [h1, d1, aod1, eod1] = quadriga_lib.get_channels_spherical( ant_tx, irs_1, tx_pos, to, ...
-    irs_pos, io, fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, M_1, 3.5e9, 'use_absolute_delays' );
+    irs_pos, io, fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, M_1, 3.5e9, 'absolute' );
 [h2, d2, ~, ~, aoa2, eoa2] = quadriga_lib.get_channels_spherical( irs_1, ant_rx, irs_pos, io, ...
-    rx_pos, ro, fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, M_2, 3.5e9, 'use_absolute_delays' );
+    rx_pos, ro, fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, M_2, 3.5e9, 'absolute' );
 p1 = repelem(1:2, 2); p2 = repmat(1:2, 1, 2);
 c_ref = h1(:, :, p1) .* h2(:, :, p2);
 o = cell(1, 7);
 [o{:}] = quadriga_lib.get_channels_irs( ant_tx, ant_rx, irs_1, tx_pos, to, rx_pos, ro, irs_pos, io, ...
     fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, M_1, fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, M_2, ...
-    1, -300, 3.5e9, 'use_absolute_delays' );
+    1, -300, 3.5e9, 'absolute' );
 assertElementsAlmostEqual( o{1}, c_ref, 'absolute', 1e-14 );
 % Segment 1 has one IRS port at its receive side, segment 2 one at its transmit side: expand to [n_rx, n_tx]
 z = zeros(size(o{1}));

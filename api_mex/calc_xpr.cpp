@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_tools.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Channel data and processing
@@ -15,7 +15,7 @@ SECTION!*/
 Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the circular polarization basis
 
 - Total-power ratio: the co- and cross-polar powers of the paths of a CIR, weighted by the path powers $p_l$, are
-  summed, and the XPR is their ratio; LOS paths are left out unless `include_los` is set
+  summed, and the XPR is their ratio; LOS paths are left out unless the flag `'los'` is set
 - Entries of the polarization transfer matrix $M$ of a path, first index receive, second transmit polarization:
   rows 1-2 of `polmat` = $M_{vv}$, 3-4 = $M_{hv}$ (H rx, V tx), 5-6 = $M_{vh}$ (V rx, H tx), 7-8 = $M_{hh}$, each as
   real and imaginary part
@@ -38,7 +38,7 @@ Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the c
 
 ## Usage:
 ```
-[ xpr, pg ] = quadriga_lib.calc_xpr( powers, polmat, path_length, tx_pos, rx_pos, include_los, ...
+[ xpr, pg ] = quadriga_lib.calc_xpr( powers, polmat, path_length, tx_pos, rx_pos, flags, ...
     window_size );
 ```
 
@@ -47,7 +47,9 @@ Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the c
 - **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; `[8, n_path, n_cir]`
 - **`path_length`** — Path lengths in m; `[n_path, n_cir]`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
-- **`include_los`** — Include the LOS paths in the XPR; default: false
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'los'`: include the LOS paths in the XPR
 - **`window_size`** — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance; default: 0.01
 
@@ -89,7 +91,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::mat tx_pos = qd_mex_get_Mat<double>(prhs[3], false, "tx_pos");
     const arma::mat rx_pos = qd_mex_get_Mat<double>(prhs[4], false, "rx_pos");
 
-    const bool include_los = (nrhs < 6) ? false : qd_mex_get_scalar<bool>(prhs[5], "include_los", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 6) ? nullptr : prhs[5], {}, "flags");
     const double window_size = (nrhs < 7) ? 0.01 : qd_mex_get_scalar<double>(prhs[6], "window_size", 0.01);
 
     arma::mat xpr;
@@ -97,7 +99,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::vec *p_pg = (nlhs > 1) ? &pg : nullptr;
 
     CALL_QD(quadriga_lib::calc_xpr<double>(
-        powers, polmat, path_length, tx_pos, rx_pos, &xpr, p_pg, include_los, window_size));
+        powers, polmat, path_length, tx_pos, rx_pos, &xpr, p_pg, flags, window_size));
 
     plhs[0] = qd_mex_copy2matlab(&xpr);
 

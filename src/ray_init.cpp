@@ -57,7 +57,7 @@ arma::uword ray_init(
     const arma::u32_vec &sub_mesh_ind = arma::u32_vec(),
     const arma::fmat &aabb = arma::fmat(),
     const arma::fmat &rx_points = arma::fmat(),
-    bool scalar_mode = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -76,8 +76,9 @@ arma::uword ray_init(
   caller already holds for the tracing loop.
 - **`rx_points`** *(optional)* — Receive points in 3D space; `[n_point, 3]`. Used only to bound the launch
   sphere `r0`, so that no receiver starts inside it. Empty → receivers are not considered.
-- **`scalar_mode`** *(optional)* — Path storage layout passed to `paths`: `true` = SCALAR (acoustic, one pressure
-  coefficient per frequency), `false` = EM (2×2 Jones matrix per frequency)
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"scalar"`: path storage layout passed to `paths` is SCALAR (acoustic, one pressure coefficient per frequency);
+    without it, EM (2×2 Jones matrix per frequency)
 
 ## Outputs:
 - **`orig`** *(optional)* — Ray origins on the launch sphere, `O + r0·d̂`; `[n_ray, 3]`
@@ -92,7 +93,7 @@ arma::uword ray_init(
 - **`acc_dist`** *(optional)* — Accumulated in-layer distance, zeroed; `[n_ray, 1 + n_freq]`; col 0 = geometric distance
   (frequency-independent, shared), col `1+f` = refracted distance at frequency `f`
 - **`paths`** *(optional)* — Per-ray [[path]] objects, one per ray; each reinitialized to 0 segments with `n_freq`
-  frequency bins in the `scalar_mode` layout, and `length` seeded to `orig_length` (the `O`-to-origin offset);
+  frequency bins in the layout set by `"scalar"`, and `length` seeded to `orig_length` (the `O`-to-origin offset);
   `n_ray` entries
 
 ## Returns:
@@ -127,8 +128,10 @@ arma::uword quadriga_lib::ray_init(arma::uword n_ray_target,
                                    const arma::u32_vec &sub_mesh_ind,
                                    const arma::fmat &aabb,
                                    const arma::fmat &rx_points,
-                                   bool scalar_mode)
+                                   const flag_list &flags)
 {
+    flags.check({"scalar"});
+    const bool scalar_mode = flags.has("scalar");
     const float *p_orig_pos = qd_xyz(orig_pos, "orig_pos");
     const float Ox = p_orig_pos[0], Oy = p_orig_pos[1], Oz = p_orig_pos[2];
 
@@ -247,7 +250,7 @@ arma::uword quadriga_lib::ray_init(arma::uword n_ray_target,
     // Generate rays
     arma::fmat orig_local;
     arma::fvec orig_length_local;
-    quadriga_lib::icosphere<float>(n_div, r0, orig_local, &orig_length_local, trivec, tridir, true);
+    quadriga_lib::icosphere<float>(n_div, r0, orig_local, &orig_length_local, trivec, tridir, "xyz");
     const float *p_orig_local = orig_local.memptr(), *p_length_local = orig_length_local.memptr();
 
     bool has_orig = orig != nullptr;

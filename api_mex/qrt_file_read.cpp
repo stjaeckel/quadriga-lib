@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_lib.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 #include "qd_helpers_wrappers.hpp"
 
 /*!SECTION
@@ -20,21 +20,24 @@ Read the paths of CIRs from a QRT file
   [[get_channels_planar]] (the angles)
 - Only the requested outputs are computed; with at most 5 outputs, no path data is read
 - Reads in chunks of 16 CIRs: besides the outputs, at most two chunks are held in memory
-- `uplink` swaps the ends: the origin becomes the receiver (see Notes)
+- The flag `'uplink'` swaps the ends: the origin becomes the receiver (see Notes)
 
 ## Usage:
 ```
 [ center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, path_gain, ...
     path_length, polmat, aod, eod, aoa, eoa, path_coord, n_interact, coord, interact_type ] = ...
-    quadriga_lib.qrt_file_read( fn, i_cir, i_orig, uplink, normalize_polmat );
+    quadriga_lib.qrt_file_read( fn, i_cir, i_orig, flags );
 ```
 
 ## Inputs:
 - **`fn`** — File name
 - **`i_cir`** — CIR indices, 1-based, at most `n_cir`; `[n_out, 1]`; default: `[]` (all CIRs of the file)
 - **`i_orig`** — Origin index, 1-based, at most `n_orig`; default: 1
-- **`uplink`** — `false`: origin = Tx, destination = Rx; `true`: origin = Rx, destination = Tx; default: `false`
-- **`normalize_polmat`** — Scaling of `polmat` and `path_gain`, logical (see Notes); default: `true`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default (omitted or `[]`): `{'normalize'}`; `{}` = none; a given list replaces the default list
+  - `'uplink'`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx (Notes)
+  - `'normalize'`: `polmat` scaled to a largest column power of 1 (uplink: row power), its power moved to
+    `path_gain` (Notes)
 
 ## Outputs:
 - **`center_freq`** — Frequencies in Hz; `[n_freq, 1]`
@@ -65,10 +68,10 @@ Read the paths of CIRs from a QRT file
   the spherical spreading and the air absorption $\alpha(f)$ of ISO 9613-1 at 20 °C, 50 % humidity and 1 atm,
   $\mathrm{PL} = 20 \log_{10}(d / \mathrm{m}) + \alpha(f) \, d$ dB. With $p$ the larger column power of the stored
   matrix (version 6: the power of the coefficient):<br><br>
-  | `normalize_polmat` | `polmat` | `path_gain` |
-  | ------------------ | -------- | ----------- |
-  | `false` | As stored | $10^{-\mathrm{PL}/10}$ |
-  | `true` | Stored matrix divided by $\sqrt{p}$: largest column power 1 (uplink: row power) | $p \cdot 10^{-\mathrm{PL}/10}$ |
+  | `'normalize'` | `polmat` | `path_gain` |
+  | ------------- | -------- | ----------- |
+  | Not set | As stored | $10^{-\mathrm{PL}/10}$ |
+  | Set | Stored matrix divided by $\sqrt{p}$: largest column power 1 (uplink: row power) | $p \cdot 10^{-\mathrm{PL}/10}$ |
 
 - **Uplink**: `polmat` is the transpose of the downlink matrix (reciprocal channel, no conjugation) with the same
   `path_gain`; positions, orientations, angles, `fbs_pos`, `lbs_pos` and `path_coord` swap their ends.
@@ -87,7 +90,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 1 || nrhs > 5)
+    if (nrhs < 1 || nrhs > 4)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 18)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -95,8 +98,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string fn = qd_mex_get_string(prhs[0], "", "fn");
     const arma::uvec i_cir = (nrhs < 2) ? arma::uvec() : qd_mex_get_index_Col(prhs[1], "i_cir"); // 1-based -> 0-based
     const arma::uword i_orig = (nrhs < 3) ? 0 : qd_mex_get_index(prhs[2], "i_orig"); // 1-based -> 0-based
-    const bool uplink = (nrhs < 4) ? false : qd_mex_get_scalar<bool>(prhs[3], "uplink", false);
-    const bool normalize_polmat = (nrhs < 5) ? true : qd_mex_get_scalar<bool>(prhs[4], "normalize_polmat", true);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 4) ? nullptr : prhs[3], {"normalize"}, "flags");
+    CALL_QD(flags.check({"uplink", "normalize"}));
+    const bool uplink = flags.has("uplink"), normalize_polmat = flags.has("normalize");
 
     // Reads in chunks: a reader thread reads the next chunk while this thread copies the previous one to MATLAB
     std::vector<arma::mat *> pos(4);

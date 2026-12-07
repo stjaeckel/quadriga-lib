@@ -23,8 +23,8 @@ Set the antenna of layout nodes from the arguments of generate_antenna, a QDANT 
 
 ## Usage:
 ```
-layout_out = quadriga_lib.set_antenna( layout_in, type, args, rx, i_node, center_freq, evaluate );
-layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, rx, i_node, center_freq );
+layout_out = quadriga_lib.set_antenna( layout_in, type, args, flags, i_node, center_freq );
+layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, flags, i_node, center_freq );
 ```
 
 ## Inputs:
@@ -41,14 +41,17 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, rx, i_node, center_
   Default: `[]` (none)
 - **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
   for all chosen nodes or one per node in the order of `i_node`; `[]` = 0
-- **`rx`** — `false`: set the antenna of Tx nodes (`layout_in.tx`); `true`: of Rx nodes (`layout_in.rx`); default:
-  `false`
-- **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by `rx`, 1-based; `[]` = all of them; default: `[]`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default (omitted or `[]`): `{'evaluate'}` with `type`, none with `i_antenna`; `{}` = none; a given list replaces the
+  default list
+  - `'rx'`: set the antenna of Rx nodes (`layout_in.rx`); without it, of Tx nodes (`layout_in.tx`)
+  - `'evaluate'` (with `type`): generate all antennas of the layout that are not evaluated yet; without it, the nodes of
+    new antennas use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays and
+    antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
+- **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by the flag `'rx'`, 1-based; `[]` = all of them; default:
+  `[]`
 - **`center_freq`** — Band in [Hz], positive; NaN = one antenna for all bands; with `i_antenna`, a band of the layout,
   which the nodes take from the given entries; default: NaN
-- **`evaluate`** — `true`: generate all antennas of the layout that are not evaluated yet; `false`: none, the nodes of
-  new antennas use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays and antennas
-  with a `grip`, which the channel functions and [[attach_terminals]] reject; default: `true`
 
 ## Outputs:
 - **`layout_out`** — The layout with the new antenna lists and `i_antenna`
@@ -57,9 +60,10 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, rx, i_node, center_
 ```
 layout = quadriga_lib.layout_csv_read( 'tx.csv', 'rx.csv' );
 layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2], 'pol', 3 ), ...
-    false, [], 3.5e9 );
-layout = quadriga_lib.set_antenna( layout, 'measured/handset.qdant', struct( 'id', 2 ), true );
-layout = quadriga_lib.set_antenna( layout, 2, true, [ 1, 2 ] );
+    [], [], 3.5e9 );
+layout = quadriga_lib.set_antenna( layout, 'measured/handset.qdant', struct( 'id', 2 ), ...
+    { 'rx', 'evaluate' } );
+layout = quadriga_lib.set_antenna( layout, 2, 'rx', [ 1, 2 ] );
 ```
 
 ## Notes:
@@ -97,7 +101,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 2 || nrhs > 7)
+    if (nrhs < 2 || nrhs > 6)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 1)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -110,22 +114,21 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         if (nrhs > 5)
             mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
         const arma::uvec i_antenna = qd_mex_get_Col<arma::uword>(prhs[1], true, "i_antenna"); // 1-based, 0 = generic antenna; no shift intended
-        const bool rx = (nrhs < 3) ? false : qd_mex_get_scalar<bool>(prhs[2], "rx", false);
+        const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 3) ? nullptr : prhs[2], {}, "flags");
         const arma::uvec i_node = (nrhs < 4) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[3], "i_node"); // 1-based -> 0-based
         const double center_freq = (nrhs < 5) ? NAN : qd_mex_get_scalar<double>(prhs[4], "center_freq", NAN);
-        CALL_QD(quadriga_lib::set_antenna(layout, quadriga_lib::uint_list(i_antenna), rx, i_node, center_freq));
+        CALL_QD(quadriga_lib::set_antenna(layout, quadriga_lib::uint_list(i_antenna), flags, i_node, center_freq));
         plhs[0] = qd_mex_layout2struct(layout);
         return;
     }
 
     const std::string type = qd_mex_get_string(prhs[1], "", "type");
     const auto args = (nrhs < 3) ? std::unordered_map<std::string, arma::mat>() : qd_mex_layout_args(prhs[2], "args");
-    const bool rx = (nrhs < 4) ? false : qd_mex_get_scalar<bool>(prhs[3], "rx", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 4) ? nullptr : prhs[3], {"evaluate"}, "flags");
     const arma::uvec i_node = (nrhs < 5) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[4], "i_node"); // 1-based -> 0-based
     const double center_freq = (nrhs < 6) ? NAN : qd_mex_get_scalar<double>(prhs[5], "center_freq", NAN);
-    const bool evaluate = (nrhs < 7) ? true : qd_mex_get_scalar<bool>(prhs[6], "evaluate", true);
 
-    CALL_QD(quadriga_lib::set_antenna(layout, type, args, rx, i_node, center_freq, evaluate));
+    CALL_QD(quadriga_lib::set_antenna(layout, type, args, flags, i_node, center_freq));
 
     plhs[0] = qd_mex_layout2struct(layout);
 }

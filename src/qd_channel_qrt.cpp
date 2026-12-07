@@ -367,7 +367,7 @@ void quadriga_lib::qrt_file_init(
     const std::vector<std::string> &dest_names = {"RX"},
     const uint_list &cir_offset = {0},
     unsigned n_orig = 1,
-    bool scalar_mode = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -380,7 +380,8 @@ void quadriga_lib::qrt_file_init(
 - **`cir_offset`** *(optional)* — Number of CIRs before each destination, i.e. the 0-based index of its first CIR; the
   first entry 0, non-decreasing, at most `n_cir` (a destination may have no CIRs); `[n_dest]`
 - **`n_orig`** *(optional)* — Number of origin slots, at least 1
-- **`scalar_mode`** *(optional)* — `true`: scalar file (version 6); `false`: EM file (version 5)
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"scalar"`: scalar file (version 6); without it, an EM file (version 5)
 
 ## See also:
 - [[qrt_file_append]] (writes the paths of an origin)
@@ -394,8 +395,10 @@ void quadriga_lib::qrt_file_init(const std::string &fn,
                                  const std::vector<std::string> &dest_names,
                                  const uint_list &cir_offset_in,
                                  unsigned n_orig,
-                                 bool scalar_mode)
+                                 const flag_list &flags)
 {
+    flags.check({"scalar"});
+    const bool scalar_mode = flags.has("scalar");
     const arma::fmat cir_pos = cir_pos_in.view<float>();
     const arma::fmat cir_orientation = cir_orientation_in.view<float>();
     const arma::fvec center_freq = center_freq_in.as<float>();
@@ -1064,7 +1067,7 @@ Read the paths of CIRs from a QRT file
 - All outputs are optional (`nullptr` skips one) and must be distinct objects. Per-CIR outputs have one entry per
   requested CIR, positions and orientations one column; the path data is read only when a path output (`fbs_pos` to
   `interact_type`) is requested
-- `uplink` swaps the ends: the origin becomes the receiver (see Notes)
+- The flag `"uplink"` swaps the ends: the origin becomes the receiver (see Notes)
 - Without a `cache`, each call reads the whole file header first. To read a file in parts (e.g. in chunks of CIRs, to
   bound the memory), pass an open stream and a cache of [[qrt_read_cache_init]] (Example)
 
@@ -1074,8 +1077,7 @@ void quadriga_lib::qrt_file_read(
     const std::string &fn,
     const uint_list &i_cir = {},
     arma::uword i_orig = 0,
-    bool uplink = false,
-    bool normalize_polmat = true,
+    const flag_list &flags = {"normalize"},
     arma::Col<dtype> *center_freq = nullptr,
     arma::Mat<dtype> *tx_pos = nullptr,
     arma::Mat<dtype> *tx_orientation = nullptr,
@@ -1102,8 +1104,11 @@ void quadriga_lib::qrt_file_read(
 - **`fn`** — File name; not used when `file` is given
 - **`i_cir`** *(optional)* — CIR indices, 0-based, below `n_cir`; empty = all CIRs of the file; `[n_out]`
 - **`i_orig`** *(optional)* — Origin index, 0-based, below `n_orig`
-- **`uplink`** *(optional)* — `false`: origin = Tx, destination = Rx; `true`: origin = Rx, destination = Tx
-- **`normalize_polmat`** *(optional)* — Scaling of `polmat` and `path_gain` (see Notes)
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"normalize"}`; a given
+  list replaces the default list
+  - `"uplink"`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx (Notes)
+  - `"normalize"`: `polmat` scaled to a largest column power of 1 (uplink: row power), its power moved to
+    `path_gain` (Notes)
 - **`file`** *(optional)* — Open binary stream of the file, left open
 - **`cache`** *(optional)* — Metadata of the file from [[qrt_read_cache_init]]
 
@@ -1140,7 +1145,7 @@ std::vector<arma::vec> path_length;
 for (arma::uword i0 = 0; i0 < cache.n_cir; i0 += 256)
 {
     arma::uvec i_cir = arma::regspace<arma::uvec>(i0, std::min(i0 + 256, (arma::uword)cache.n_cir) - 1);
-    quadriga_lib::qrt_file_read<double>("", i_cir, 0, false, true,
+    quadriga_lib::qrt_file_read<double>("", i_cir, 0, "normalize",
         nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &path_gain, &path_length,
         nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
         &stream, &cache);
@@ -1156,10 +1161,10 @@ for (arma::uword i0 = 0; i0 < cache.n_cir; i0 += 256)
   the spherical spreading and the air absorption $\alpha(f)$ of ISO 9613-1 at 20 °C, 50 % humidity and 1 atm,
   $\mathrm{PL} = 20 \log_{10}(d / \mathrm{m}) + \alpha(f) \, d$ dB. With $p$ the larger column power of the stored
   matrix (version 6: the power of the coefficient):<br><br>
-  | `normalize_polmat` | `polmat` | `path_gain` |
-  | ------------------ | -------- | ----------- |
-  | `false` | As stored | $10^{-\mathrm{PL}/10}$ |
-  | `true` | Stored matrix divided by $\sqrt{p}$: largest column power 1 (uplink: row power) | $p \cdot 10^{-\mathrm{PL}/10}$ |
+  | `"normalize"` | `polmat` | `path_gain` |
+  | ------------- | -------- | ----------- |
+  | Not set | As stored | $10^{-\mathrm{PL}/10}$ |
+  | Set | Stored matrix divided by $\sqrt{p}$: largest column power 1 (uplink: row power) | $p \cdot 10^{-\mathrm{PL}/10}$ |
 
 - **Uplink**: `polmat` is the transpose of the downlink matrix (reciprocal channel, no conjugation) with the same
   `path_gain`; positions, orientations, angles, `fbs_pos`, `lbs_pos` and `path_coord` swap their ends.
@@ -1450,18 +1455,19 @@ static size_t qrt_read_cir(std::ifstream &fileR, size_t file_size, const quadrig
         arma::Col<dtype> path_length_local;
 
         const arma::Col<dtype> o_pos = {Ox, Oy, Oz}, d_pos = {Dx, Dy, Dz};
+        const quadriga_lib::flag_list reverse = uplink ? quadriga_lib::flag_list("reverse") : quadriga_lib::flag_list();
         if (want_angles && want_length)
             quadriga_lib::coord2path<dtype>(o_pos, d_pos, no_intR, coordD,
-                                            &path_length_local, fbs_pos, lbs_pos, &path_angles, path_coord, uplink);
+                                            &path_length_local, fbs_pos, lbs_pos, &path_angles, path_coord, reverse);
         else if (want_angles && !want_length)
             quadriga_lib::coord2path<dtype>(o_pos, d_pos, no_intR, coordD,
-                                            nullptr, fbs_pos, lbs_pos, &path_angles, path_coord, uplink);
+                                            nullptr, fbs_pos, lbs_pos, &path_angles, path_coord, reverse);
         else if (!want_angles && want_length)
             quadriga_lib::coord2path<dtype>(o_pos, d_pos, no_intR, coordD,
-                                            &path_length_local, fbs_pos, lbs_pos, nullptr, path_coord, uplink);
+                                            &path_length_local, fbs_pos, lbs_pos, nullptr, path_coord, reverse);
         else // want_none
             quadriga_lib::coord2path<dtype>(o_pos, d_pos, no_intR, coordD,
-                                            nullptr, fbs_pos, lbs_pos, nullptr, path_coord, uplink);
+                                            nullptr, fbs_pos, lbs_pos, nullptr, path_coord, reverse);
 
         // Adjust path gain to include the path loss
         if (want_length)
@@ -1670,7 +1676,7 @@ void qd_qrt_file_read_impl(const std::string &fn, const arma::uvec &i_cir, arma:
 }
 
 template <typename dtype>
-void quadriga_lib::qrt_file_read(const std::string &fn, const uint_list &i_cir_in, arma::uword i_orig, bool uplink, bool normalize_polmat,
+void quadriga_lib::qrt_file_read(const std::string &fn, const uint_list &i_cir_in, arma::uword i_orig, const flag_list &flags,
                                  arma::Col<dtype> *center_freq, arma::Mat<dtype> *tx_pos, arma::Mat<dtype> *tx_orientation,
                                  arma::Mat<dtype> *rx_pos, arma::Mat<dtype> *rx_orientation,
                                  std::vector<arma::Mat<dtype>> *fbs_pos, std::vector<arma::Mat<dtype>> *lbs_pos,
@@ -1683,13 +1689,15 @@ void quadriga_lib::qrt_file_read(const std::string &fn, const uint_list &i_cir_i
                                  std::vector<std::vector<uint8_t>> *interact_type,
                                  std::ifstream *file, const qrt_read_cache *cache)
 {
+    flags.check({"uplink", "normalize"});
+    const bool uplink = flags.has("uplink"), normalize_polmat = flags.has("normalize");
     const arma::uvec &i_cir = i_cir_in.vec();
     qd_qrt_file_read_impl<dtype>(fn, i_cir, i_orig, uplink, center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation,
                                  fbs_pos, lbs_pos, path_gain, path_length, polmat, aod, eod, aoa, eoa, path_coord,
                                  normalize_polmat, n_interact, coord, interact_type, file, cache, nullptr, nullptr);
 }
 
-template void quadriga_lib::qrt_file_read(const std::string &fn, const uint_list &i_cir, arma::uword i_orig, bool uplink, bool normalize_polmat,
+template void quadriga_lib::qrt_file_read(const std::string &fn, const uint_list &i_cir, arma::uword i_orig, const flag_list &flags,
                                           arma::Col<float> *center_freq, arma::Mat<float> *tx_pos, arma::Mat<float> *tx_orientation,
                                           arma::Mat<float> *rx_pos, arma::Mat<float> *rx_orientation,
                                           std::vector<arma::Mat<float>> *fbs_pos, std::vector<arma::Mat<float>> *lbs_pos,
@@ -1702,7 +1710,7 @@ template void quadriga_lib::qrt_file_read(const std::string &fn, const uint_list
                                           std::vector<std::vector<uint8_t>> *interact_type,
                                           std::ifstream *file, const qrt_read_cache *cache);
 
-template void quadriga_lib::qrt_file_read(const std::string &fn, const uint_list &i_cir, arma::uword i_orig, bool uplink, bool normalize_polmat,
+template void quadriga_lib::qrt_file_read(const std::string &fn, const uint_list &i_cir, arma::uword i_orig, const flag_list &flags,
                                           arma::Col<double> *center_freq, arma::Mat<double> *tx_pos, arma::Mat<double> *tx_orientation,
                                           arma::Mat<double> *rx_pos, arma::Mat<double> *rx_orientation,
                                           std::vector<arma::Mat<double>> *fbs_pos, std::vector<arma::Mat<double>> *lbs_pos,
@@ -1926,8 +1934,8 @@ Path objects of one CIR from spherical path data, for qrt_file_append
   `fbs_pos`, `lbs_pos` (code 193, `n_sct` = 2); `length` = polyline from the Tx to the last interaction. Counters
   and `length` exist on the returned objects only, files store the codes ([[qrt_file_read_raw]] returns 0)
 - The path gain and the inverse free-space loss of the polyline are folded into the stored Jones matrices, so that
-  [[qrt_file_read]] (`uplink = false`, either `normalize_polmat`) returns sqrt(`path_gain`)·`polmat` per complex entry
-  within float32 accuracy, the polyline as `path_length` and `path_type` as `n_interact`
+  [[qrt_file_read]] (without `"uplink"`, with or without `"normalize"`) returns sqrt(`path_gain`)·`polmat` per complex
+  entry within float32 accuracy, the polyline as `path_length` and `path_type` as `n_interact`
 - `tx_pos` must be the `orig_pos` of [[qrt_file_append]] and `rx_pos` the CIR position of [[qrt_file_init]], since
   [[qrt_file_read]] recomputes the lengths from the stored positions; not checked
 - Float32 storage: use local coordinates, shifted in x and y only (ground at z = 0); errors: see

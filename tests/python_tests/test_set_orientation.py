@@ -73,17 +73,17 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(out["orientation"][2], np.array(self.follow) + 0.5, atol=1e-14, rtol=0)
         out = quadriga_lib.layout.set_orientation(nodes, i_node=0)  # T1 only
         npt.assert_allclose(out["orientation"][2], self.follow, atol=1e-14, rtol=0)
-        out = quadriga_lib.layout.set_orientation(nodes, orientation=[0.1, 0.2, 0.3], i_node=1, force=True)  # P: the given value
+        out = quadriga_lib.layout.set_orientation(nodes, orientation=[0.1, 0.2, 0.3], i_node=1, flags="force")  # P: the given value
         npt.assert_array_equal(out["orientation"][:, 3], [0.1, 0.2, 0.3])
         npt.assert_array_equal(out["orientation"][:, :3], nodes["orientation"][:, :3])
-        out = quadriga_lib.layout.set_orientation(nodes, orientation=[0.1, 0.2, 0.3], force=True)
+        out = quadriga_lib.layout.set_orientation(nodes, orientation=[0.1, 0.2, 0.3], flags="force")
         npt.assert_array_equal(out["orientation"], np.tile([[0.1], [0.2], [0.3]], (1, 4)))
-        out = quadriga_lib.layout.set_orientation(nodes, orientation=None, i_node=None, force=None)  # None = the defaults
+        out = quadriga_lib.layout.set_orientation(nodes, orientation=None, i_node=None, flags=None)  # None = the defaults
         npt.assert_allclose(out["orientation"][2], self.follow, atol=1e-14, rtol=0)
         out = quadriga_lib.layout.set_orientation(nodes, orientation=np.array([0, 0, 0.5], dtype=np.float32),
                                                   i_node=np.array([0, 1], dtype=np.uint8))
         npt.assert_allclose(out["orientation"][2], np.array(self.follow) + 0.5, atol=1e-6, rtol=0)
-        out = quadriga_lib.layout.set_orientation(nodes_in=nodes, orientation=(0, 0, 0.5), i_node=[0, 1], force=False)
+        out = quadriga_lib.layout.set_orientation(nodes_in=nodes, orientation=(0, 0, 0.5), i_node=[0, 1], flags=[])
         npt.assert_allclose(out["orientation"][2], np.array(self.follow) + 0.5, atol=1e-14, rtol=0)
 
     def test_errors(self):
@@ -92,8 +92,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.set_orientation(nodes, [0, 0, 0.5])
         with self.assertRaises(TypeError):
             quadriga_lib.layout.set_orientation(1)
-        with self.assertRaisesRegex(TypeError, "Input 'force' must be a bool or None"):
-            quadriga_lib.layout.set_orientation(nodes, force=1)
+        with self.assertRaisesRegex(TypeError, "Input 'flags' must be a str, a list of str or None"):
+            quadriga_lib.layout.set_orientation(nodes, flags=1)
         with self.assertRaisesRegex(ValueError, "Input 'i_node'"):  # negative index
             quadriga_lib.layout.set_orientation(nodes, i_node=-1)
         with self.assertRaisesRegex(ValueError, "Unknown key 'foo' in 'nodes_in'"):

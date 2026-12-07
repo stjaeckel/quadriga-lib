@@ -47,11 +47,11 @@ M2(:,2) = [0.8, 0.0, 0.2, 0.0, 0.2, 0.0, 0.7, 0.0];
 pl2 = [10.0; 15.0];
 
 % Without LOS
-xpr_no = quadriga_lib.calc_xpr(powers2, M2, pl2, tx_pos, rx_pos, false);
+xpr_no = quadriga_lib.calc_xpr(powers2, M2, pl2, tx_pos, rx_pos, {});
 assertElementsAlmostEqual(xpr_no(1,2), 16.0, 'absolute', 1e-10);
 
 % With LOS
-xpr_yes = quadriga_lib.calc_xpr(powers2, M2, pl2, tx_pos, rx_pos, true);
+xpr_yes = quadriga_lib.calc_xpr(powers2, M2, pl2, tx_pos, rx_pos, 'los');
 assertElementsAlmostEqual(xpr_yes(1,2), 66.0, 'absolute', 1e-10);
 
 %% Complex M elements
@@ -80,7 +80,7 @@ M_w(:,3) = [0.7, 0.0, 0.2,  0.0, 0.3,  0.0, 0.6,  0.0];
 pl_w = [10.0; 10.005; 12.0];
 
 % A window of 0.01 m excludes paths 1 and 2 (path lengths 10 m and 10.005 m)
-xpr_w = quadriga_lib.calc_xpr(powers_w, M_w, pl_w, tx_pos, rx_pos, false, 0.01);
+xpr_w = quadriga_lib.calc_xpr(powers_w, M_w, pl_w, tx_pos, rx_pos, {}, 0.01);
 assertElementsAlmostEqual(xpr_w(1,2), 0.49/0.09, 'absolute', 1e-10);
 
 %% Equal M elements give XPR = 1 in linear basis

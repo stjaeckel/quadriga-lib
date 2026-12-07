@@ -8,7 +8,7 @@ function test_apply_port_weights
 
 %% Port centers
 two = quadriga_lib.generate_antenna('3GPP', 30, 299792458, [], [1, 4], [], [], [1, 2]);
-out = quadriga_lib.apply_port_weights( two, [], [], [], [], true );
+out = quadriga_lib.apply_port_weights( two, [], [], [], [], 'center' );
 assertElementsAlmostEqual( out.element_pos(2,:), [-0.5, 0.5], 'absolute', 1e-6 );
 out = quadriga_lib.apply_port_weights( two );
 assertElementsAlmostEqual( out.element_pos(2,:), [0, 0], 'absolute', 1e-12 );
@@ -17,7 +17,7 @@ assertElementsAlmostEqual( out.element_pos(2,:), [0, 0], 'absolute', 1e-12 );
 a = quadriga_lib.generate_antenna('3GPP', 10, 3e9, [], [2,1,1,1], [0.5,0.5,1,1], 1);
 m = a; m(2) = a;
 m(1).port_weights = [1; 0.1]; m(2).port_weights = [0.5; 1]; m(2).center_freq = 3.1e9;
-out = quadriga_lib.apply_port_weights( m, [], [], [], [], true );
+out = quadriga_lib.apply_port_weights( m, [], [], [], [], 'center' );
 w = (abs(m(1).port_weights).^2 + abs(m(2).port_weights).^2) / 2;
 expected = a.element_pos * w / sum(w);
 assertEqual( numel(out), 2 );

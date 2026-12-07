@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_tools.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Site-specific simulation tools
@@ -22,7 +22,7 @@ Write a Wavefront .obj file
   several objects are written once per object
 - Faces are written grouped by object; the faces of each object must form a contiguous block in `obj_ind`
 - Without `obj_ind` and `obj_names`, a single object named `object` is written
-- With `split_loose_parts`, each object is split into connected components ("separate by loose parts");
+- With the flag `'split'`, each object is split into connected components ("separate by loose parts");
   faces sharing a vertex belong to the same part, and parts of a split object are named `name.001`, `name.002`, ...
 - Without `mtl_ind` and `csv_ind`, no `usemtl` tags and no `.mtl` file are written
 - A face with `mtl_ind = 0` that follows a face with a material in the same object (or part) is preceded by
@@ -34,15 +34,14 @@ Write a Wavefront .obj file
 - Duplicate entries in `mtl_names` are merged into one `.mtl` entry if their `bsdf` rows are identical (or if
   `bsdf` is omitted); duplicates with differing `bsdf` rows are written as `name.001`, `name.002`, ...
 - If `csv_names` is given, the EM/acoustic material table is written to a companion `.csv` (named after the
-  `.obj`); columns follow a fixed canonical order then any extra `csv_prop` fields; `csv_write_defaults` also
+  `.obj`); columns follow a fixed canonical order then any extra `csv_prop` fields; the flag `'defaults'` also
   emits canonical columns absent from `csv_prop`, filled with their defaults (`a`, `e`, `fRef` = 1, `side` = 3.29,
   else 0)
 
 ## Usage:
 ```
 [ vert_list_out, face_ind_out ] = quadriga_lib.obj_file_write( fn, mesh, obj_ind, mtl_ind, ...
-    obj_names, mtl_names, vert_list, face_ind, bsdf, threshold, csv_ind, csv_names, csv_prop, ...
-    csv_write_defaults, split_loose_parts );
+    obj_names, mtl_names, vert_list, face_ind, bsdf, threshold, csv_ind, csv_names, csv_prop, flags );
 ```
 
 ## Inputs:
@@ -63,8 +62,10 @@ Write a Wavefront .obj file
     dot, must be the `csv_names` entry of the face's `csv_ind` (`csv_ind` 0: no entry may match)
 - **`csv_names`** *(optional)* — EM/acoustic material names, unique, not empty, without comma, line break or leading `#` or `"`; cell array of strings; required to write the `.csv`
 - **`csv_prop`** *(optional)* — Material properties as a struct; each field is one CSV column holding a vector of length `numel(csv_names)`
-- **`csv_write_defaults`** — If true, also write canonical columns absent from `csv_prop` using their defaults; default: false
-- **`split_loose_parts`** — If true, split each object into connected components; default: false
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'defaults'`: also write the canonical columns absent from `csv_prop`, using their defaults
+  - `'split'`: split each object into connected components
 
 ## Outputs:
 - **`vert_list_out`** — Vertices derived from `mesh`, or a copy of `vert_list`; `[n_vert, 3]`
@@ -76,7 +77,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 1 || nrhs > 15)
+    if (nrhs < 1 || nrhs > 14)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 2)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -108,9 +109,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     std::unordered_map<std::string, std::vector<double>> csv_prop;
     if (nrhs >= 13)
         csv_prop = qd_mex_struct2map<double>(prhs[12], "csv_prop");
-    const bool csv_write_defaults = (nrhs < 14) ? false : qd_mex_get_scalar<bool>(prhs[13], "csv_write_defaults", false);
-
-    const bool split_loose_parts = (nrhs < 15) ? false : qd_mex_get_scalar<bool>(prhs[14], "split_loose_parts", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 14) ? nullptr : prhs[13], {}, "flags");
 
     arma::mat vert_list_out;
     arma::umat face_ind_out;
@@ -118,8 +117,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     CALL_QD(quadriga_lib::obj_file_write<double>(fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                                                  &vert_list_out, p_face_ind_out, vert_list, face_ind,
-                                                 bsdf, threshold, csv_ind, csv_names, csv_prop,
-                                                 csv_write_defaults, split_loose_parts));
+                                                 bsdf, threshold, csv_ind, csv_names, csv_prop, flags));
 
     plhs[0] = qd_mex_copy2matlab(&vert_list_out);
 

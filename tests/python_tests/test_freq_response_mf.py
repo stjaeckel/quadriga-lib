@@ -67,15 +67,15 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "'coeff' must contain at least one snapshot"):
             channel.freq_response_mf([], [], np.array([1e9]), np.array([1e9]))
 
-    # ---- Snapshot lists, delay layouts, remove_delay_phase ----
+    # ---- Snapshot lists, delay layouts, flag "dephased" ----
 
-    def test_remove_delay_phase_false(self):
-        # remove_delay_phase = False reaches C++: a constant envelope gets the delay phase of freq_new only
+    def test_dephased(self):
+        # The flag "dephased" reaches C++: a constant envelope gets the delay phase of freq_new only
         tau = 10e-9; fout = np.array([1e9, 1.5e9, 2e9])
         dl = np.zeros((1, 1, 1)); dl[0, 0, 0] = tau
         hmat = channel.freq_response_mf(coeff=[np.ones((1, 1, 1, 1), dtype=complex)],
                                                      delay=[dl], freq=np.array([1e9]), freq_new=fout,
-                                                     remove_delay_phase=False)
+                                                     flags="dephased")
         for k in range(3):
             npt.assert_allclose(hmat[0, 0, k, 0], np.exp(-1j * 2 * np.pi * fout[k] * tau), atol=1e-6, rtol=0)
 
@@ -85,7 +85,7 @@ class test_case(unittest.TestCase):
         c1 = np.ones((1, 1, 3, 2), dtype=complex)
         hmat = channel.freq_response_mf(coeff=[c0, c1],
                                                      delay=[np.zeros((1, 1, 1)), np.zeros((1, 1, 3))],
-                                                     freq=fin, freq_new=fout, remove_delay_phase=False)
+                                                     freq=fin, freq_new=fout, flags="dephased")
         self.assertEqual(hmat.shape, (1, 1, 1, 2))
         npt.assert_allclose(np.abs(hmat[0, 0, 0, 0]), 1.0, atol=1e-6, rtol=0)
         npt.assert_allclose(np.abs(hmat[0, 0, 0, 1]), 3.0, atol=1e-6, rtol=0)
@@ -95,7 +95,7 @@ class test_case(unittest.TestCase):
         cs = [np.ones((1, 1, 1, 2), dtype=complex) * v for v in [1, 2, 3]]
         dl = [np.zeros((1, 1, 1))] * 3
         hmat = channel.freq_response_mf(coeff=cs, delay=dl, freq=fin, freq_new=fout,
-                                                     i_snap=np.array([2, 0]), remove_delay_phase=False)
+                                                     i_snap=np.array([2, 0]), flags="dephased")
         self.assertEqual(hmat.shape, (1, 1, 1, 2))
         npt.assert_allclose(np.abs(hmat[0, 0, 0, 0]), 3.0, atol=1e-6, rtol=0)
         npt.assert_allclose(np.abs(hmat[0, 0, 0, 1]), 1.0, atol=1e-6, rtol=0)
@@ -106,9 +106,9 @@ class test_case(unittest.TestCase):
         dl3 = np.zeros((1, 1, 1)); dl3[0, 0, 0] = tau
         dl4 = np.zeros((1, 1, 1, 2)); dl4[0, 0, 0, :] = tau
         h3 = channel.freq_response_mf(coeff=[c], delay=[dl3], freq=fin, freq_new=fout,
-                                                   remove_delay_phase=False)
+                                                   flags="dephased")
         h4 = channel.freq_response_mf(coeff=[c], delay=[dl4], freq=fin, freq_new=fout,
-                                                   remove_delay_phase=False)
+                                                   flags="dephased")
         npt.assert_allclose(h3, h4, atol=1e-6, rtol=0)
 
     def test_output_shape(self):
@@ -175,7 +175,7 @@ class test_keyword_call(unittest.TestCase):
         c0, d0 = c.copy(), d.copy()
         ref = channel.freq_response_mf([c, 2 * c], [d, d], f, f_new)
         h = channel.freq_response_mf(coeff=[c, 2 * c], delay=[d, d], freq=f, freq_new=f_new,
-                                     remove_delay_phase=None, i_snap=None, use_kernel=0)
+                                     flags=None, i_snap=None, use_kernel=0)
         npt.assert_array_equal(h, ref)
         npt.assert_array_equal(channel.freq_response_mf([np.asfortranarray(c)], [d], f, f_new),
                                ref[..., :1])
@@ -197,20 +197,22 @@ class test_use_kernel(unittest.TestCase):
             self.assertIn("'use_kernel' must be 0, 1 or 2", str(ctx.exception))
 
 
-class test_remove_delay_phase_flag(unittest.TestCase):
-    # remove_delay_phase: None equals the default (True), a non-bool raises TypeError naming the argument
+class test_flags(unittest.TestCase):
+    # flags: None and [] give the default (none); a non-str raises TypeError, an unknown flag ValueError
     def test(self):
         rng = np.random.default_rng(0)
         coeff = [rng.normal(size=(1, 1, 2, 2)) + 1j * rng.normal(size=(1, 1, 2, 2))]
         delay = [rng.random((1, 1, 2)) * 1e-7]
         f, f_new = np.array([3e9, 3.2e9]), np.array([3e9, 3.1e9])
         h_def = channel.freq_response_mf(coeff, delay, freq=f, freq_new=f_new)
-        h_none = channel.freq_response_mf(coeff, delay, freq=f, freq_new=f_new, remove_delay_phase=None)
-        h_true = channel.freq_response_mf(coeff, delay, freq=f, freq_new=f_new, remove_delay_phase=True)
+        h_none = channel.freq_response_mf(coeff, delay, freq=f, freq_new=f_new, flags=None)
+        h_empty = channel.freq_response_mf(coeff, delay, freq=f, freq_new=f_new, flags=[])
         npt.assert_array_equal(h_none, h_def)
-        npt.assert_array_equal(h_true, h_def)
-        with self.assertRaisesRegex(TypeError, 'remove_delay_phase'):
-            channel.freq_response_mf(coeff, delay, freq=f, freq_new=f_new, remove_delay_phase=2.5)
+        npt.assert_array_equal(h_empty, h_def)
+        with self.assertRaisesRegex(TypeError, "'flags'"):
+            channel.freq_response_mf(coeff, delay, freq=f, freq_new=f_new, flags=2.5)
+        with self.assertRaisesRegex(ValueError, "unknown flag 'yes'"):
+            channel.freq_response_mf(coeff, delay, freq=f, freq_new=f_new, flags="yes")
 
 if __name__ == '__main__':
     unittest.main()

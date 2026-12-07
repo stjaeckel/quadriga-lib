@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_lib.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Site-specific simulation tools
@@ -26,8 +26,8 @@ Read a Wavefront `.obj` file and extract geometry, visual materials, and EM/acou
 - A face's `usemtl` name is matched to the table by exact name, then by the base name (everything
   before the first dot, so Blender sub-materials like `concrete.gray` map to `concrete`)
 - `usemtl (null)` (written by [[obj_file_write]]) marks the following faces as having no material: index 0 in
-  `mtl_ind` and `csv_ind` (also with `csv_strict`); `(null)` is not listed in `mtl_names` or `bsdf`
-- Unmatched names throw when `csv_strict` is true; otherwise they map to index 0 (no material)
+  `mtl_ind` and `csv_ind` (also with `'strictmtl'`); `(null)` is not listed in `mtl_names` or `bsdf`
+- Unmatched names throw with the flag `'strictmtl'`; otherwise they map to index 0 (no material)
 - With an empty `fn`, geometry and `.mtl` outputs are empty and only the table (`csv_names`,
   `csv_prop`) is populated; if `fn_csv` is also empty, the built-in default table is returned
 - The material model and its columns: <a target="_blank" rel="noopener noreferrer" href="quadriga_lib_material_model.md">The quadriga-lib Material Model and Ray-Surface Physics</a>; the CSV format
@@ -36,15 +36,18 @@ Read a Wavefront `.obj` file and extract geometry, visual materials, and EM/acou
 ## Usage:
 ```
 [ mesh, vert_list, face_ind, obj_ind, obj_names, mtl_ind, mtl_names, bsdf, ...
-    csv_ind, csv_names, csv_prop ] = quadriga_lib.obj_file_read( fn, fn_csv, csv_strict );
+    csv_ind, csv_names, csv_prop ] = quadriga_lib.obj_file_read( fn, fn_csv, flags );
 ```
 
 ## Inputs:
 - **`fn`** — Path to the `.obj` file; empty loads only the material table
 - **`fn_csv`** *(optional)* — Path to an EM/acoustic material CSV; must contain a `name` column;
-  unmatched faces map to index 0 (no material) unless `csv_strict` is set; empty uses the built-in default table
-- **`csv_strict`** — If true, throw when a `usemtl` material is absent from the table;
-  otherwise map to index 0 (no material); default: false
+  unmatched faces map to index 0 (no material) unless the flag `'strictmtl'` is set; empty uses the built-in default
+  table
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'strictmtl'`: throw when a `usemtl` material is absent from the table; without it, such faces map to index 0
+    (no material)
 
 ## Outputs:
 - **`mesh`** — Triangle vertex coordinates `{X1,Y1,Z1,X2,Y2,Z2,X3,Y3,Z3}` per row; `[n_mesh, 9]`
@@ -76,7 +79,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     const std::string fn = qd_mex_get_string(prhs[0], "", "fn");
     const std::string fn_csv = (nrhs < 2) ? "" : qd_mex_get_string(prhs[1], "", "fn_csv");
-    const bool csv_strict = (nrhs < 3) ? false : qd_mex_get_scalar<bool>(prhs[2], "csv_strict", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 3) ? nullptr : prhs[2], {}, "flags");
 
     arma::mat mesh, vert_list, bsdf;
     arma::umat face_ind;
@@ -97,7 +100,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     CALL_QD(quadriga_lib::obj_file_read<double>(fn, &mesh, p_vert_list, p_face_ind, p_obj_ind, p_obj_names,
                                                 p_mtl_ind, p_mtl_names, p_bsdf,
-                                                fn_csv, p_csv_ind, p_csv_names, p_csv_prop, csv_strict));
+                                                fn_csv, p_csv_ind, p_csv_names, p_csv_prop, flags));
 
     // face_ind and obj_ind are 0-based in C++ and shifted; mtl_ind and csv_ind are 1-based (0 = no material) already
     plhs[0] = qd_mex_copy2matlab(&mesh);

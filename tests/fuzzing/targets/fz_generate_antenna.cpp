@@ -7,6 +7,7 @@
 // lengths and values (also inputs a type does not use), generate_irs and generate_speaker
 
 #include "fuzz_target.hpp"
+#include "../../catch2_tests/qd_test_flags.hpp"
 
 // A grid resolution in degree: special values, or 5 to 90 degree (finer grids are slow, not wrong)
 template <typename T>
@@ -114,7 +115,7 @@ static void run(fz::input &in)
         double fc = in.ConsumeBool() ? 3.5e9 : in.value<double>();
         bool use, apply = in.ConsumeBool();
         quadriga_lib::arrayant<T> p = pattern<T>(in, use);
-        fz::clean([&] { quadriga_lib::generate_antenna<T>("3GPP", res, fc, element, panel, spacing, pol, ports, steer, {}, {}, 0, fz::opt(use, p), apply); });
+        fz::clean([&] { quadriga_lib::generate_antenna<T>("3GPP", res, fc, element, panel, spacing, pol, ports, steer, {}, {}, 0, fz::opt(use, p), qdt_flags({{"combine", apply}})); });
         break;
     }
     case 7:
@@ -139,7 +140,7 @@ static void run(fz::input &in)
         bool use, apply = in.ConsumeBool();
         quadriga_lib::arrayant<T> p = pattern<T>(in, use);
         const arma::uword grip = in.ConsumeIntegralInRange<int>(0, 15) == 0 ? in.ConsumeIntegralInRange<arma::uword>(1, 4) : 0; // Rare: most types reject it
-        fz::clean([&] { quadriga_lib::generate_antenna<T>(type, res, fc, element, panel, spacing, pol, ports, steer, {}, {}, grip, fz::opt(use, p), apply); });
+        fz::clean([&] { quadriga_lib::generate_antenna<T>(type, res, fc, element, panel, spacing, pol, ports, steer, {}, {}, grip, fz::opt(use, p), qdt_flags({{"combine", apply}})); });
         break;
     }
     case 9:

@@ -9,6 +9,7 @@
 
 #include "fuzz_target.hpp"
 #include <unordered_map>
+#include "../../catch2_tests/qd_test_flags.hpp"
 
 void fuzz_seeds(const fz::seeds &) {}
 
@@ -152,7 +153,7 @@ void fuzz_one(const uint8_t *data, size_t size)
     fz::clean([&] { n_ray = quadriga_lib::ray_init(n_target, n_freq, orig_pos, max_len, o(0, &orig), o(1, &dest), o(2, &trivec),
                                                    o(3, &tridir), o(4, &mprev), o(5, &mcur), o(6, &mbuf), o(7, &pdir), o(8, &acc_dist),
                                                    o(9, &paths), in.ConsumeBool() ? mesh : arma::fmat(), smi,
-                                                   in.ConsumeBool() ? aabb : arma::fmat(), in.ConsumeBool() ? rx_points : arma::fmat(), scalar); });
+                                                   in.ConsumeBool() ? aabb : arma::fmat(), in.ConsumeBool() ? rx_points : arma::fmat(), qdt_flags({{"scalar", scalar}})); });
     (void)n_ray;
 
     // Options
@@ -197,7 +198,7 @@ void fuzz_one(const uint8_t *data, size_t size)
         fz::clean([&] { quadriga_lib::ray_progress(mesh, mtl_ind, mtl_prop, fc, orig_pos, orig, dest, mprev, mcur, mbuf, pdir, acc_dist,
                                                    paths, use_beam ? &trivec : nullptr, use_beam ? &tridir : nullptr, smi,
                                                    in.ConsumeBool() ? aabb : arma::fmat(), max_int, max_ref, max_tra, max_sub,
-                                                   min_gain, sub_tol, thin, refr, scalar,
+                                                   min_gain, sub_tol, thin, qdt_flags({{"refract", refr}, {"scalar", scalar}}),
                                                    ext ? nint : arma::u32_vec(), ext ? fbs : arma::u32_vec(),
                                                    ext ? sbs : arma::u32_vec(), ext ? flag : std::vector<bool>()); });
     }

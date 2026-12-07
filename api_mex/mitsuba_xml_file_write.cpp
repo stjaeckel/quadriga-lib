@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_lib.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Site-specific simulation tools
@@ -24,7 +24,7 @@ Write a triangular mesh to a Mitsuba 3 XML scene file
 ## Usage:
 ```
 quadriga_lib.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, mtl_ind, obj_names, ...
-    mtl_names, bsdf, map_to_itu_materials );
+    mtl_names, bsdf, flags );
 ```
 
 ## Inputs:
@@ -37,7 +37,9 @@ quadriga_lib.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, mtl_ind, 
 - **`mtl_names`** — Material names; cell array of strings; length must equal `max(mtl_ind)`
 - **`bsdf`** — BSDF material parameters per material; ignored by Sionna RT, used only by the Mitsuba renderer;
   see [[obj_file_read]] for the columns; `[numel(mtl_names), 17]`; default: `[]` (none)
-- **`map_to_itu_materials`** — If `true`, maps material names to ITU presets recognised by Sionna RT; default: `false`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'itu'`: map the material names to the ITU presets recognised by Sionna RT
 
 ## See also:
 - [[obj_file_read]] (source for mesh data and BSDF field layout)
@@ -68,9 +70,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::vector<std::string> obj_names = qd_mex_get_strings(prhs[5], "obj_names");
     const std::vector<std::string> mtl_names = qd_mex_get_strings(prhs[6], "mtl_names");
     const arma::mat bsdf = (nrhs < 8) ? arma::mat() : qd_mex_get_Mat<double>(prhs[7], false, "bsdf");
-    const bool map_to_itu_materials =
-        (nrhs < 9) ? false : qd_mex_get_scalar<bool>(prhs[8], "map_to_itu_materials", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 9) ? nullptr : prhs[8], {}, "flags");
 
     CALL_QD(quadriga_lib::mitsuba_xml_file_write<double>(fn, vert_list, face_ind, obj_ind, mtl_ind, obj_names,
-                                                         mtl_names, bsdf, map_to_itu_materials));
+                                                         mtl_names, bsdf, flags));
 }

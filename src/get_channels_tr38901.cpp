@@ -48,7 +48,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     const std::string &output = "taps",
     const std::string &attach = "large_scale",
     const std::string &links = "serving",
-    const flag_list &flags = {"link_gain", "wrap"},
+    const flag_list &flags = {"pathloss", "wrap"},
     double o2i_low = NAN,
     double bandwidth = 0.0,
     arma::uword n_ray_max = 100,
@@ -100,19 +100,19 @@ Simulation settings:
 - **`attach`** *(optional)* — How the serving sector is chosen: `"large_scale"` (coupling gain) or `"rsrp"` (Notes)
 - **`links`** *(optional)* — Which links are returned: `"serving"`, the serving sector of each UT; `"site"`, all sectors of its
   serving site; `"all"`, all BS sectors, e.g. for interference studies (Returns)
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"link_gain", "wrap"}`; a
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"pathloss", "wrap"}`; a
   given list replaces the default list
-  - `"link_gain"`: path loss, building loss and shadow fading in the channels; without it, the power is that of the
+  - `"pathloss"`: path loss, building loss and shadow fading in the channels; without it, the power is that of the
     antennas and the small-scale fading; `gain_dB` and the serving sector always include them
   - `"uplink"`: the uplink, with the UT as Tx (Notes)
   - `"oxygen"`: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving sector
     (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays without
-    `"link_gain"`
+    `"pathloss"`
   - `"wrap"`: wrap-around images; without it (`layout_out` without wrap vectors), each link uses the real site, e.g. for
     the power along a line from one site; the random UTs are still dropped in the cells of the site cluster; no effect
     for InH and InF
-  - `"sns_trp"`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause
-    7.6.14.1.3; flag `"sns_trp"` of [[init_link_states]]) in the channels and, with `attach` = `"rsrp"`, in the
+  - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause
+    7.6.14.1.3; flag `"sns"` of [[init_link_states]]) in the channels and, with `attach` = `"rsrp"`, in the
     choice of the serving sector
 - **`o2i_low`** *(optional)* — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   NAN = the TR 38.901 value (50 % in UMa and UMi); no effect for RMa and SMa (one building model); not for InH, InF
@@ -169,7 +169,7 @@ auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}
 const arma::mat P = {{50.0, 100.0, 200.0, 400.0}, {0.0, 0.0, 0.0, 0.0}, {1.5, 1.5, 1.5, 1.5}};
 auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {}, {},
                                              {0.0}, {}, "", "auto", "taps", "large_scale", "serving",
-                                             "link_gain", NAN, 0.0, 100, P);
+                                             "pathloss", NAN, 0.0, 100, P);
 ```
 
 ## Notes:
@@ -264,9 +264,9 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         throw std::invalid_argument("Input 'attach' must be 'large_scale' or 'rsrp'.");
     if (links != "serving" && links != "site" && links != "all")
         throw std::invalid_argument("Input 'links' must be 'serving', 'site' or 'all'.");
-    flags.check({"link_gain", "uplink", "oxygen", "wrap", "sns_trp"});
-    const bool link_gain = flags.has("link_gain"), uplink = flags.has("uplink"), oxygen = flags.has("oxygen"), wrap = flags.has("wrap");
-    const bool sns_trp = flags.has("sns_trp");
+    flags.check({"pathloss", "uplink", "oxygen", "wrap", "sns"});
+    const bool pathloss = flags.has("pathloss"), uplink = flags.has("uplink"), oxygen = flags.has("oxygen"), wrap = flags.has("wrap");
+    const bool sns = flags.has("sns");
     if (!std::isnan(o2i_low) && !(o2i_low >= 0.0 && o2i_low <= 1.0))
         throw std::invalid_argument("Input 'o2i_low' must be in [0, 1], or NaN.");
 
@@ -289,12 +289,12 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         L.wrap.reset();
     for (const auto &[a, rx] : {std::make_pair(&bs_array, false), std::make_pair(&ut_array, true)})
         if (a->size() == 1) // One array for all bands
-            set_antenna(L, (*a)[0], rx);
+            set_antenna(L, (*a)[0], qd_flags({{"rx", rx}}));
         else
             for (arma::uword k = 0; k < center_freq.n_elem; ++k)
-                set_antenna(L, (*a)[k], rx, {}, center_freq[k]);
+                set_antenna(L, (*a)[k], qd_flags({{"rx", rx}}), {}, center_freq[k]);
     const std::string m = !method.empty() ? method : (center_freq.n_elem > 1 ? "38.901_MF" : "38.901");
-    init_link_states(L, m, std::isnan(o2i_low) ? arma::vec() : arma::vec{o2i_low}, sns_trp ? flag_list("sns_trp") : flag_list(), 2.0e9,
+    init_link_states(L, m, std::isnan(o2i_low) ? arma::vec() : arma::vec{o2i_low}, sns ? flag_list("sns") : flag_list(), 2.0e9,
                      bandwidth, n_ray_max, "", -1, config_dirs);
     if (los != "auto")
     {
@@ -329,7 +329,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     }
 
     std::vector<channel<double>> out = get_channels_from_rays(L, rays, sel, links == "serving" ? node : arma::uvec(), times, output, "auto", 0.5,
-                                                              qd_flags({{"oxygen", oxygen}, {"link_gain", link_gain}}), chan_ind);
+                                                              qd_flags({{"oxygen", oxygen}, {"pathloss", pathloss}}), chan_ind);
     if (chan_ind != nullptr) // Row 3: the link of the site of the BS sector and the UT; each UT has one segment, so one link per pair
     {
         size_t n_site = 0, n_term = 0;

@@ -97,7 +97,7 @@ class test_case(unittest.TestCase):
 
         Mirrors the MATLAB test: each point is hit by exactly one beam.
         """
-        orig, _, trivec, tridir = quadriga_lib.RTtools.icosphere(n_div, 1.0, direction_xyz=True)
+        orig, _, trivec, tridir = quadriga_lib.RTtools.icosphere(n_div, 1.0, flags="xyz")
         orig = orig - np.array([10.0, 20.0, 30.0])
 
         pts = np.zeros((4, 3))

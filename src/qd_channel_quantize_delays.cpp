@@ -213,7 +213,7 @@ void quadriga_lib::quantize_delays(
 ## Notes:
 - Negative delays: delays in `(-tap_spacing / 2, 0)` count as 0, all their power goes to tap 0 (the error is below
   `tap_spacing / 2`, as for rounding to the nearest tap)
-- Relative delays (without the flag `"use_absolute_delays"` of [[get_channels_spherical]], [[get_channels_planar]] and
+- Relative delays (without the flag `"absolute"` of [[get_channels_spherical]], [[get_channels_planar]] and
   [[get_channels_multifreq]]) are negative for element pairs that are closer to each other than the phase centres,
   by up to (half the Tx array size + half the Rx array size) / propagation speed. They stay above
   `-tap_spacing / 2` only while these half sizes add up to less than about 0.75 m for radio at 5 ns taps, or 3.6 mm
@@ -342,7 +342,7 @@ void quadriga_lib::quantize_delays(const std::vector<arma::Cube<std::complex<dty
                         if (!std::isfinite(dl_val))
                             throw std::invalid_argument("Input 'delay' contains NaN or Inf values.");
                         if (dl_val <= delay_min)
-                            throw std::invalid_argument("Input 'delay' contains a value at or below -tap_spacing / 2; relative delays of large or acoustic arrays can be that negative, use absolute delays (flag 'use_absolute_delays').");
+                            throw std::invalid_argument("Input 'delay' contains a value at or below -tap_spacing / 2; relative delays of large or acoustic arrays can be that negative, use absolute delays (flag 'absolute').");
                         throw std::invalid_argument("Input 'delay' contains a value of 2^31 taps or more (delay / tap_spacing must be below 2^31).");
                     }
                     val = (val < (dtype)0) ? (dtype)0 : val; // -tap_spacing / 2 < delay < 0: tap 0

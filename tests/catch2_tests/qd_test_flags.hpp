@@ -3,7 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 // Flag list of the options that are set, for tests that loop over on/off options,
-// e.g. qdt_flags({{"oxygen", oxygen}, {"use_absolute_delays", absolute}})
+// e.g. qdt_flags({{"oxygen", oxygen}, {"absolute", absolute}})
 
 #ifndef qd_test_flags_hpp
 #define qd_test_flags_hpp

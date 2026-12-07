@@ -41,7 +41,7 @@ class test_case(unittest.TestCase):
             obj_names,
             mtl_names,
             bsdf,
-            map_to_itu_materials=True
+            flags="itu"
         )
 
         xml_stem = os.path.splitext(os.path.basename(xml_file))[0]
@@ -96,7 +96,7 @@ class test_case(unittest.TestCase):
                                                         face_ind=np.arange(3 * n, dtype=np.uint64).reshape(n, 3),
                                                         obj_ind=np.zeros(n, np.uint64), mtl_ind=np.ones(n, np.uint64),
                                                         obj_names=['o'], mtl_names=['concrete'],
-                                                        map_to_itu_materials=True)
+                                                        flags="itu")
             self.assertIn('itu', open(fn).read())
         finally:
             shutil.rmtree(d, ignore_errors=True)
@@ -117,12 +117,12 @@ class test_case(unittest.TestCase):
             ref = open(fn).read()
             write(pathlib.Path(fn), *args)
             self.assertEqual(open(fn).read(), ref)
-            write(fn, *args, bsdf=None, map_to_itu_materials=None)
+            write(fn, *args, bsdf=None, flags=None)
             self.assertEqual(open(fn).read(), ref)
 
             with self.assertRaises(TypeError) as ctx:
-                write(fn, *args, map_to_itu_materials=2.5)
-            self.assertIn("'map_to_itu_materials'", str(ctx.exception))
+                write(fn, *args, flags=2.5)
+            self.assertIn("'flags'", str(ctx.exception))
 
             with self.assertRaises(TypeError):
                 write(fn, *args[:-1])  # mtl_names omitted

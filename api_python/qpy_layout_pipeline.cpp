@@ -39,10 +39,10 @@ channels, chan_ind = quadriga_lib.layout.get_channels_layout( layout, *, i_tx_no
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
 - **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["link_gain"]`; a given list replaces the default list
+  `["pathloss"]`; a given list replaces the default list
   - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays without
-    `"link_gain"`
-  - `"link_gain"`: the link gain in the coefficients, as in [[get_channels_from_rays]]
+    `"pathloss"`
+  - `"pathloss"`: the link gain in the coefficients, as in [[get_channels_from_rays]]
 - **`method`** — `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`; `""` = the method of filled links, else `"38.901"`; another
   method than that of filled links raises an error; default: `""`
 - **`seed`** — Master seed for empty links, as in [[init_link_states]]; with filled links only -1; default: -1
@@ -102,7 +102,7 @@ py::tuple get_channels_layout(const py::dict &layout,
     const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
     const auto i_tx_node_a = qd_python_numpy2arma_Col<arma::uword>(i_tx_node, true, false, "i_tx_node");
     const auto times_a = qd_python_numpy2arma_Col<double>(times, true);
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"link_gain"}, "flags");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"pathloss"}, "flags");
     const auto config_dirs_v = qd_pl_config_dirs(config_dirs);
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
@@ -135,9 +135,9 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
 - **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1], `(1,)`; the other
   families have one building model; `None` = the share of TR 38.901 Table 7.8-1 (0.5); default: None
 - **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"pol_variability"`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
-  - `"sns_trp"`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause
-    7.6.14.1.3, see [[ssf_rays]]), stored in the links as `sns_trp`; [[generate_rays]] then draws the regions, and the
+  - `"polvar"`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
+  - `"sns"`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause
+    7.6.14.1.3, see [[ssf_rays]]), stored in the links as `sns`; [[generate_rays]] then draws the regions, and the
     channels and the `"rsrp"` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys
     gives no regions
 - **`anchor_freq`** — Anchor frequency of `"38.901_MF"` and `"38.901_MF_LB"` in Hz; default: 2e9
@@ -280,8 +280,8 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, flags, strict )
 - **Chain**: [[gbsm.init]] and [[gbsm.draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard
   deviation), [[lsp_generate]], [[ssf_clusters]], [[ssf_rays]] and, with the flag `"scatterers"`, [[ssf_scatterers]],
   once for the links of one site, image, conf and seed
-- **Visibility regions** (`sns_trp` of the links, flag `"sns_trp"` of [[init_link_states]]): the shared `"cluster"` set
-  with the columns of the regions and [[ssf_rays]] with the flag `"sns_trp"`, so the rays hold `vis_region`
+- **Visibility regions** (`sns` of the links, flag `"sns"` of [[init_link_states]]): the shared `"cluster"` set
+  with the columns of the regions and [[ssf_rays]] with the flag `"sns"`, so the rays hold `vis_region`
 - **Position**: the first row of the segment of the terminal and the site (moved by its wrap image) at the same time; a
   moving site is sampled at the time of the row, without times on the Rx track at the row of the same index. A site with
   more than one row or a speed uses dual mobility; the other sites are not affected
@@ -408,10 +408,10 @@ channels, chan_ind = quadriga_lib.layout.get_channels_from_rays( layout, rays, *
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
 - **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["link_gain"]`; a given list replaces the default list
+  `["pathloss"]`; a given list replaces the default list
   - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
-  - `"use_absolute_delays"`: include the LOS delay in all delays
-  - `"link_gain"`: the link gain in the coefficients; without it the link gain is left out (0 dB), so the coefficients
+  - `"absolute"`: include the LOS delay in all delays
+  - `"pathloss"`: the link gain in the coefficients; without it the link gain is left out (0 dB), so the coefficients
     have no path loss, O2I loss and shadow fading; the K-factor ratio stays
 - **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -477,7 +477,7 @@ py::tuple get_channels_from_rays(const py::dict &layout,
     const auto i_link_a = qd_python_numpy2arma_Col<arma::uword>(i_link, true, false, "i_link");
     const auto i_tx_node_a = qd_python_numpy2arma_Col<arma::uword>(i_tx_node, true, false, "i_tx_node");
     const auto times_a = qd_python_numpy2arma_Col<double>(times, true);
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"link_gain"}, "flags");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"pathloss"}, "flags");
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
     arma::umat chan_ind;
@@ -646,7 +646,7 @@ shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays, strict )
 - **Shift**: the centroid of the site and CIR positions in x and y is subtracted; z is unchanged
 - **Limits of the [QRT file format](formats.html#qrt)**: no tap index and no ground permittivity, so a CIR gives rays,
   not the taps of the TR, and moving a ground-reflection ray from a file raises an error; no visibility regions, so
-  links drawn with the flag `"sns_trp"` of [[init_link_states]] and rays with `vis_region` raise an error
+  links drawn with the flag `"sns"` of [[init_link_states]] and rays with `vis_region` raise an error
 - The file is written to `fn + ".part"` and renamed at the end; a failed call leaves an existing file unchanged
 
 ## See also:

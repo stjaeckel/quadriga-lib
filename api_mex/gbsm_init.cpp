@@ -28,7 +28,7 @@ SOS phases and rotation of one random set of a BS site and scenario
 - The SOS phases and the rotation are a fixed function of `seed`, `set_type` and `set_id`, equal on all platforms
   within rounding (bias-removed `'lsf'` phases within about 2e-14 rad; they also depend on whether the rotation is
   requested); the sets are independent; each scenario of a site needs its own seed
-- `'lsf'` bias removal (flag `'remove_bias'`): [[sos_remove_bias]] sets the sample mean of columns 1 to 9 over the links
+- `'lsf'` bias removal (flag `'debias'`): [[sos_remove_bias]] sets the sample mean of columns 1 to 9 over the links
   (in 2D mode all on floor 0) to 0, so these means do not vary from drop to drop; in dual mobility columns 5 (ASA)
   and 7 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
 - `NumClusters = 1`: all sets but `'lsf'` are empty
@@ -50,12 +50,12 @@ SOS phases and rotation of one random set of a BS site and scenario
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Bias-removal positions in [m] as in [[gbsm_draw]]; `'lsf'` only, else an
   error
 - **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags"); the
-  first three are used by `'lsf'` only; default (omitted or `[]`): `{'remove_bias', 'horizontal'}`; `{}` = none; a
+  first three are used by `'lsf'` only; default (omitted or `[]`): `{'debias', 'horizontal'}`; `{}` = none; a
   given list replaces the default list
-  - `'dual_mobility'`: with bias removal, Tx and Rx both move; as in [[gbsm_draw]]
-  - `'remove_bias'`: remove the sample mean over the positions; needs `rx_pos` with at least 3 columns, else no effect
+  - `'dual'`: with bias removal, Tx and Rx both move; as in [[gbsm_draw]]
+  - `'debias'`: remove the sample mean over the positions; needs `rx_pos` with at least 3 columns, else no effect
   - `'horizontal'`: with bias removal, 2D mode; without it, 3D mode; as in [[gbsm_draw]]
-  - `'sns_trp'`: shared `'cluster'` set only (`set_id = 0`, else an error): `4·N + 5` more columns for the
+  - `'sns'`: shared `'cluster'` set only (`set_id = 0`, else an error): `4·N + 5` more columns for the
     visibility regions of [[ssf_rays]] (TR 38.901 clause 7.6.14.1.3), `13·N + 5` in total; the first `9·N` columns
     are those of the set without the flag
 
@@ -84,7 +84,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string preset = (nrhs < 5) ? std::string("Comb256") : qd_mex_get_string(prhs[4], "Comb256", "preset");
     const arma::mat tx_pos = (nrhs < 6) ? arma::mat() : qd_mex_get_Mat<double>(prhs[5], false, "tx_pos");
     const arma::mat rx_pos = (nrhs < 7) ? arma::mat() : qd_mex_get_Mat<double>(prhs[6], false, "rx_pos");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 8) ? nullptr : prhs[7], {"remove_bias", "horizontal"}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 8) ? nullptr : prhs[7], {"debias", "horizontal"}, "flags");
 
     // Set index: MATLAB 0 = shared set, k >= 1 = frequency k (1-based); C++ -1 and k - 1; ignored for "lsf"
     const bool lsf = set_type == "lsf";

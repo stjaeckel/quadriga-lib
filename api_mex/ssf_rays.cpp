@@ -52,7 +52,7 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
   bandwidth and the BS array; a tap holds rays of different delays, so wide bands need the rays, not the taps
 - `'quadriga'`: the polarization matrix refers to the end with the larger z, then x, then y (coordinates within 1 mm
   count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get transposed matrices
-- Visibility regions (flag `'sns_trp'`, TR 38.901 clause 7.6.14.1.3, spatial non-stationarity at the TRP; keys
+- Visibility regions (flag `'sns'`, TR 38.901 clause 7.6.14.1.3, spatial non-stationarity at the TRP; keys
   `SNS_*`): a cluster, LOS counted as one, is affected if its value x_n < Pr_sns, with Pr_sns per link from
   Normal(`SNS_mu`, `SNS_sigma`²) truncated to [0, 1] (exact inverse CDF). An affected cluster is fully visible only
   in a rectangle a × b at one corner of the Tx array, with $V_n = A \exp(-(P_{max} - P_n)/R) + B + \delta_n$ clipped
@@ -72,7 +72,7 @@ rays = quadriga_lib.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu,
 
 ## Inputs:
 - **`scenpar`** — Scenario parameters; used: `NumClusters`, `NumSubPaths`, the `PerCluster*` fields, `GR_enabled`,
-  `PolVar_sigma`, the `SNS_*` fields with `'sns_trp'`
+  `PolVar_sigma`, the `SNS_*` fields with `'sns'`
 - **`tx_pos`** — Tx positions in [m]; `[3, 1]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`center_freq`** — Carrier frequencies in [Hz]; `[n_freq]`
@@ -90,14 +90,14 @@ rays = quadriga_lib.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu,
 - **`gr_eps`** *(optional)* — Complex ground permittivity from [[lsp_generate]]; required if `GR_enabled`, else
   ignored; `[n_link, n_freq]`
 - **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'random_phase'}`; `{}` = none; a given list replaces the default list
-  - `'pol_variability'`: TR methods: polarization power variability of clause 7.6.16 on the NLOS rays, with std
+  default (omitted or `[]`): `{'random'}`; `{}` = none; a given list replaces the default list
+  - `'polvar'`: TR methods: polarization power variability of clause 7.6.16 on the NLOS rays, with std
     `PolVar_sigma` (field default 0: no effect)
-  - `'random_phase'`: random initial phases; without it, all initial phases 0
-  - `'sns_trp'`: visibility regions at the Tx (see above), written to the field `vis_region` of the rays; needs
+  - `'random'`: random initial phases; without it, all initial phases 0
+  - `'sns'`: visibility regions at the Tx (see above), written to the field `vis_region` of the rays; needs
     `rnd_cluster`; all methods
-- **`rnd_cluster`** *(optional)* — Shared `'cluster'` set of [[gbsm_draw]] drawn with the flag `'sns_trp'` of
-  [[gbsm_init]]; required by `'sns_trp'`, else ignored; `[n_link, 13·N + 5]`
+- **`rnd_cluster`** *(optional)* — Shared `'cluster'` set of [[gbsm_draw]] drawn with the flag `'sns'` of
+  [[gbsm_init]]; required by `'sns'`, else ignored; `[n_link, 13·N + 5]`
 
 ## Output:
 - **`rays`** — Ray structs, one per link, TR methods at frequency `i_freq` only; `[1, n_link]` struct array
@@ -136,7 +136,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::cx_mat gr_eps;
     if (nrhs > 16)
         qd_mex_get_complex_Mat<double>(prhs[16], "gr_eps", gr_eps, false);
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 18) ? nullptr : prhs[17], {"random_phase"}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 18) ? nullptr : prhs[17], {"random"}, "flags");
     const arma::mat rnd_cluster = (nrhs < 19) ? arma::mat() : qd_mex_get_Mat<double>(prhs[18], false, "rnd_cluster");
 
 
@@ -158,7 +158,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         arma::uword N, M, G, n_ray, n_gen;
         qd_gbsm_ray_layout(sp, N, M, G, n_ray, n_gen);
         const arma::uword n_freq_out = (method == "quadriga") ? center_freq.n_elem : 1;
-        plhs[0] = qd_mex_init_gbsm_rays(qd_gbsm_n_link(rx_pos), n_ray, n_freq_out, G == 1, false, rays, flags.has("sns_trp"));
+        plhs[0] = qd_mex_init_gbsm_rays(qd_gbsm_n_link(rx_pos), n_ray, n_freq_out, G == 1, false, rays, flags.has("sns"));
     }
 
     CALL_QD(quadriga_lib::ssf_rays(scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu, lsp_sigma, delay, power, aod,

@@ -16,8 +16,8 @@ Spatially correlated normalized random values of one random set at a set of link
 
 - Evaluates the SOS phases of [[gbsm_init]] at the links as [[sos_val]], with the frequencies turned by `rotation`,
   one column per generator (`n_gen` columns, set table below). The value of a link depends neither on the other links
-  of the call nor on the other columns; without the flag `'dual_mobility'` not on `tx_pos`
-- `'dual_mobility'`: Tx and Rx both move; each column is the two-device generator of [[sos_val]] with the
+  of the call nor on the other columns; without the flag `'dual'` not on `tx_pos`
+- `'dual'`: Tx and Rx both move; each column is the two-device generator of [[sos_val]] with the
   decorrelation distance of the column at the Rx and that of its mirror generator at the Tx (e.g. departure and
   arrival quantities exchange). While one end stays, a column changes as in single mobility; when one end moves far,
   the link decorrelates. Swapping Tx and Rx exchanges the mirror columns; a self-mirrored column keeps its value,
@@ -30,7 +30,7 @@ Spatially correlated normalized random values of one random set at a set of link
 - 3D mode (legacy QuaDRiGa): the height separates the floors, so UTs on different floors are correlated by the ACF of
   their height difference. The per-link statistics are the same in both modes
 - An empty set (`NumClusters = 1`) gives `[n_link, 0]` and accepts any empty `phase`
-- The shared `'cluster'` set is read with or without the columns of the flag `'sns_trp'` of [[gbsm_init]], as the size
+- The shared `'cluster'` set is read with or without the columns of the flag `'sns'` of [[gbsm_init]], as the size
   of `phase` gives
 
 Random sets, with `N = NumClusters - 1`, `M = NumSubPaths`, columns from 1 and blocks from 0; a decorrelation
@@ -40,7 +40,7 @@ distance of 0 is used as 0.1 m:
 | --- | --- | --- | --- | --- |
 | `'lsf'` | 11 | 1 to 8 DS, KF, SF, ASD, ASA, ESD, ESA, XPR and 9 absolute TOA, Normal(0,1); 10 ground permittivity and 11 UMa environment height hE, Uniform(0,1) | `DS_lambda` ... `XPR_lambda` (1 to 8), `absTOA_lambda` (9), `SC_lambda` (10), `SF_lambda` (11) | [[lsp_generate]] `rnd`, [[path_loss]] `rnd_he` (column 11) |
 | `'cluster'`, 0 | `9·N` | column `b·N + n` for block `b` and NLOS cluster `n` (from 1): block 0 delay, Uniform(0,1); blocks 1 to 8 Normal(0,1): 1 to 4 sign of AOD, AOA, EOD, EOA, 5 to 8 offset of the same | `SC_lambda` | [[ssf_clusters]] `rnd` |
-| `'cluster'`, 0, flag `'sns_trp'` of [[gbsm_init]] | `13·N + 5` | columns 1 to `9·N` as above; visibility regions (TR 38.901 clause 7.6.14.1.3) for NLOS cluster `n` (from 1): `9·N + n` x_n (affected if x_n < Pr_sns), `10·N + n` delta_n, Normal(0,1), `11·N + n` the draw of a, `12·N + n` the corner (two equiprobable bits from one value); `13·N + 1` to `13·N + 4` the same four for LOS; `13·N + 5` Pr_sns; Uniform(0,1) except the delta values; self-mirrored | `SC_lambda` | [[ssf_rays]] `rnd_cluster`, [[ssf_clusters]] `rnd` (first `9·N` columns) |
+| `'cluster'`, 0, flag `'sns'` of [[gbsm_init]] | `13·N + 5` | columns 1 to `9·N` as above; visibility regions (TR 38.901 clause 7.6.14.1.3) for NLOS cluster `n` (from 1): `9·N + n` x_n (affected if x_n < Pr_sns), `10·N + n` delta_n, Normal(0,1), `11·N + n` the draw of a, `12·N + n` the corner (two equiprobable bits from one value); `13·N + 1` to `13·N + 4` the same four for LOS; `13·N + 5` Pr_sns; Uniform(0,1) except the delta values; self-mirrored | `SC_lambda` | [[ssf_rays]] `rnd_cluster`, [[ssf_clusters]] `rnd` (first `9·N` columns) |
 | `'cluster'`, `k` | `N` | cluster shadowing at frequency `k`, Normal(0,1) | `SC_lambda` | [[ssf_clusters]] `rnd_freq`, slice `k` |
 | `'ray'`, 0 or `k` | `14·N·M + N` | blocks 0 to 14, below | `SC_lambda`; block 14: 1.6·c·c_DS / `PerClusterAS_A` (in rad), within 0.1 m to 10 km, with the c_DS of frequency `k` (set `k`) or the mean c_DS over `center_freq` (set 0); at the Tx in dual mobility `PerClusterAS_D` in place of `PerClusterAS_A` | [[ssf_rays]] `rnd_ray`: 0 for `'quadriga'`, `k` as slice `k` for the TR methods |
 
@@ -76,7 +76,7 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, tx_pos, rx_pos, phase, rotation
   same list as to [[ssf_rays]]); ignored and not checked for all other sets; `[n_freq]`
 - **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
   default (omitted or `[]`): `{'horizontal'}`; `{}` = none; a given list replaces the default list
-  - `'dual_mobility'`: Tx and Rx both move
+  - `'dual'`: Tx and Rx both move
   - `'horizontal'`: 2D mode; without it, 3D mode
 
 ## Output:

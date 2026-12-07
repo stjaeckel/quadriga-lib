@@ -43,7 +43,7 @@ std::string qd_conf_file_path(const std::string &fn, std::string (*shipped_dir)(
     const std::string dir = shipped_dir();
     std::vector<std::string> scen, names, dirs;
     if (!dir.empty())
-        scen = quadriga_lib::conf_file_list({dir}, &names, &dirs, true, false);
+        scen = quadriga_lib::conf_file_list({dir}, &names, &dirs, "shortnames");
     for (size_t i = 0; i < scen.size(); ++i)
         if (scen[i] == fn)
             return (std::filesystem::path(dirs[i]) / names[i]).string();

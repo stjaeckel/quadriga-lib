@@ -29,7 +29,7 @@ Generate the channels of a TDL model of TR 38.901 or TR 38.811, or a 3GPP test p
 ```
 chan = quadriga_lib.get_channels_tdl( model, n_tx, n_rx, center_freq, n_drop, seed, ds_kf, time_grid, ...
     max_doppler, doppler_shift, corr, los_matrix, tx_beam_deg, rx_beam_deg, beam_dir_deg, window, n_sin, ...
-    uplink, normalize );
+    flags );
 ```
 
 ## Inputs:
@@ -46,7 +46,7 @@ chan = quadriga_lib.get_channels_tdl( model, n_tx, n_rx, center_freq, n_drop, se
 - **`ds_kf`** — `[ds, kf_dB]`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns; K-factor in dB, the
   LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (TDL-D
   8.98, TDL-E 9.27, NTN-TDL-C 10.0, NTN-TDL-D 7.0 dB; the K-factors in the notes of the TR tables, e.g. 13.3 dB for
-  TDL-D, describe the first tap only); -Inf removes the LOS path (not with `normalize` = false), Inf leaves only the LOS
+  TDL-D, describe the first tap only); -Inf removes the LOS path (not without `'normalize'`), Inf leaves only the LOS
   path; NaN or missing: default; not for the fixed profiles; default: `[]`
 - **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; `[]` = one snapshot;
   default: `[]`
@@ -72,10 +72,12 @@ chan = quadriga_lib.get_channels_tdl( model, n_tx, n_rx, center_freq, n_drop, se
 - **`window`** — Delay window `[start, end]` in s, 0 <= start <= end: rows with a scaled delay outside lose their
   power, both limits included; default: `[]` (none)
 - **`n_sin`** — Number of waves per fading process, >= 1; default: 32
-- **`uplink`** — Return the uplink (Notes); all inputs, also `n_tx`, `n_rx`, `corr` and `los_matrix`, still describe
-  the downlink; default: false
-- **`normalize`** — true: the path powers sum to 1, LOS included; false: the table powers after the K-factor, also
-  after the beams and the window; default: true
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default (omitted or `[]`): `{'normalize'}`; `{}` = none; a given list replaces the default list
+  - `'uplink'`: return the uplink (Notes); all inputs, also `n_tx`, `n_rx`, `corr` and `los_matrix`, still describe
+    the downlink
+  - `'normalize'`: the path powers sum to 1, LOS included; without it, the table powers after the K-factor, also after
+    the beams and the window
 
 ## Output:
 - **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [[channel]], named
@@ -129,8 +131,8 @@ chan = quadriga_lib.get_channels_tdl( 'NTN-TDL-A', 1, 2, 2e9, 1, 1, 50e-9, [1e-3
     receding satellite, e.g. 29.6 kHz for a LEO satellite at h = 600 km (v_sat = 7.5622 km/s, R = 6371 km) at
     50 degrees and 2 GHz (Example)
 - **Fixed profiles**: the tables of TS 38.101-4 Annex B.2.1, TS 36.101 Tables B.2.1-2 to B.2.1-4 and TS 38.101-5
-  Annex B.2.1, with the delays and powers as printed (`normalize` scales the powers to sum 1); `ds_kf` and the beams
-  are errors, all other inputs work
+  Annex B.2.1, with the delays and powers as printed (the flag `'normalize'` scales the powers to sum 1); `ds_kf` and
+  the beams are errors, all other inputs work
   - A test case such as TDLA30-10, EVA70 or NTN-TDLA100-200 adds `max_doppler` in Hz: 10, 70 or 200
   - TS 38.101-4 derived its profiles from TDL-A to TDL-D (delays rounded to 5 ns, 2 ns for TDLA10 and TDLD10; taps
     merged; powers rounded to 0.1 dB), so TDLA30 has 12 taps, where `'TDL-A'` with `ds_kf` = 30 ns has 23 at other
@@ -154,7 +156,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 1 || nrhs > 19)
+    if (nrhs < 1 || nrhs > 18)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 1)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -180,12 +182,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec beam_dir_deg = qd_mex_layout_vec(nrhs, prhs, 14, "beam_dir_deg");
     const arma::vec window = qd_mex_layout_vec(nrhs, prhs, 15, "window");
     const arma::uword n_sin = (nrhs < 17) ? 32 : qd_mex_get_scalar<arma::uword>(prhs[16], "n_sin", 32);
-    const bool uplink = (nrhs < 18) ? false : qd_mex_get_scalar<bool>(prhs[17], "uplink", false);
-    const bool normalize = (nrhs < 19) ? true : qd_mex_get_scalar<bool>(prhs[18], "normalize", true);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 18) ? nullptr : prhs[17], {"normalize"}, "flags");
 
     std::vector<quadriga_lib::channel<double>> chan;
     CALL_QD(chan = quadriga_lib::get_channels_tdl(model, n_tx, n_rx, center_freq, n_drop, seed, ds_kf, time_grid, max_doppler,
                                                   doppler_shift, corr, los_matrix, tx_beam_deg, rx_beam_deg, beam_dir_deg,
-                                                  window, n_sin, uplink, normalize));
+                                                  window, n_sin, flags));
     plhs[0] = qd_mex_channel2struct(chan);
 }

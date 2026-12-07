@@ -9,6 +9,7 @@
 // channel must not throw, and reversing it twice must give it back
 
 #include "fuzz_target.hpp"
+#include "../../catch2_tests/qd_test_flags.hpp"
 
 template <typename T>
 static void run(fz::input &in)
@@ -133,8 +134,8 @@ static void run(fz::input &in)
         if (in.ConsumeBool())
             freq *= T(1.0e9), freq_new *= T(1.0e9);
         arma::Cube<std::complex<T>> h;
-        const bool remove_phase = in.ConsumeBool();
-        fz::clean([&] { quadriga_lib::freq_response_mf(cf, dl, freq, freq_new, h, remove_phase, use_kernel); });
+        const quadriga_lib::flag_list flags = qdt_flags({{"dephased", in.ConsumeBool()}});
+        fz::clean([&] { quadriga_lib::freq_response_mf(cf, dl, freq, freq_new, h, flags, use_kernel); });
 
         // freq_response_mf on copies of this input as snapshots, one of them sometimes truncated
         const arma::uword n_batch = in.size(3);
@@ -149,7 +150,7 @@ static void run(fz::input &in)
         if (out_mask & 8)
             v.resize(in.size(3));
         fz::clean([&] { quadriga_lib::freq_response_mf(b_cf, b_dl, freq, freq_new, v,
-                                                       remove_phase, fz::opt((out_mask & 32), i_snap), use_kernel); });
+                                                       flags, fz::opt((out_mask & 32), i_snap), use_kernel); });
     }
 
     // calc_eigenvalues with very small to very large entries; one snapshot sometimes has another size
@@ -165,7 +166,7 @@ static void run(fz::input &in)
         const arma::uword any = in.size(25), largest = std::numeric_limits<arma::uword>::max();
         const arma::uword group_size = in.PickValueInArray({arma::uword(0), arma::uword(1), arma::uword(2), arma::uword(12), n_carrier, any, largest});
         for (const bool tx_side : {false, true})
-            fz::clean([&] { quadriga_lib::calc_eigenvalues(hmat, group_size, tx_side); });
+            fz::clean([&] { quadriga_lib::calc_eigenvalues(hmat, group_size, qdt_flags({{"tx", tx_side}})); });
     }
 }
 

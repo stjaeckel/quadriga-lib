@@ -484,9 +484,9 @@ Set the orientation of nodes from their motion, or to a given value
 
 - Turns the antennas of tracks along their motion, e.g. for a UT held in the direction of travel, or sets all rows of
   the nodes to a fixed orientation
-- `force = false`: tracks get bank 0 and the tilt and heading of the steps between their rows, plus `orientation` as an
-  offset; point drops keep their orientation plus the offset
-- `force = true`: every row of the nodes gets exactly `orientation`
+- Without the flag `"force"`: tracks get bank 0 and the tilt and heading of the steps between their rows, plus
+  `orientation` as an offset; point drops keep their orientation plus the offset
+- With the flag `"force"`: every row of the nodes gets exactly `orientation`
 
 ## Declaration:
 ```
@@ -494,15 +494,16 @@ void quadriga_lib::set_orientation(
     quadriga_lib::layout_nodes &nodes,
     const double_list &orientation = {},
     const uint_list &i_node = {},
-    bool force = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
 - **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`), updated in place
 - **`orientation`** *(optional)* — Bank, tilt, heading in [rad], 3 finite values; empty = 0
 - **`i_node`** *(optional)* — Node indices, 0-based; empty = all nodes
-- **`force`** *(optional)* — `false`: orientation from the motion of tracks, plus `orientation` as offset; `true`:
-  `orientation` on all rows
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"force"`: `orientation` on all rows; without it, the orientation from the motion of tracks, plus `orientation`
+    as offset
 
 ## Example:
 ```
@@ -512,15 +513,15 @@ quadriga_lib::set_orientation(L.rx, {0.0, 0.0, 0.5});                 // The sam
 ```
 
 ## Notes:
-- **Tracks** (`force = false`): forward differences between the rows, the last step repeated, or for a closed track the
+- **Tracks** (without `"force"`): forward differences between the rows, the last step repeated, or for a closed track the
   step to the first row, as `qd_track.calc_orientation` of the NG library does; the angles are wrapped to [-π, π]. A
   step of zero length keeps the previous orientation, at the start the next one that exists. A vertical step has the
   tilt -90° (up) or 90° (down) and keeps the previous heading (a deliberate deviation from NG, where it is 0). A rising
   track has a negative tilt; a track that does not move keeps its orientation (plus the offset)
-- **Point drops** (`force = false`): without an offset, the orientation is not touched; random orientations are not
+- **Point drops** (without `"force"`): without an offset, the orientation is not touched; random orientations are not
   generated here
-- **Mounted antennas**: `force = false` leaves nodes with `relative = 1` unchanged, offset included, since their
-  orientation is relative to the motion, which [[sample_track]] applies at each snapshot; `force = true` sets them too
+- **Mounted antennas**: without `"force"`, nodes with `relative = 1` stay unchanged, offset included, since their
+  orientation is relative to the motion, which [[sample_track]] applies at each snapshot; `"force"` sets them too
 - A failed call leaves `nodes` unchanged
 
 ## See also:
@@ -528,8 +529,10 @@ quadriga_lib::set_orientation(L.rx, {0.0, 0.0, 0.5});                 // The sam
 - [[sample_track]] (applies the motion to mounted antennas)
 MD!*/
 
-void quadriga_lib::set_orientation(layout_nodes &nodes, const double_list &orientation_in, const uint_list &i_node, bool force)
+void quadriga_lib::set_orientation(layout_nodes &nodes, const double_list &orientation_in, const uint_list &i_node, const flag_list &flags)
 {
+    flags.check({"force"});
+    const bool force = flags.has("force");
     const arma::vec &orientation = orientation_in.vec();
     check_structure(nodes);
     if (orientation.n_elem != 0 && orientation.n_elem != 3)
@@ -743,7 +746,7 @@ quadriga_lib::generate_track(L.rx, {}, "linear", 100.0, 1.5, {0.0}, NAN, {}, 42,
   length $2 r \cos(\varphi / 2)$ for the turn angle $\varphi$ and the `curve_radius` $r$. The direction stays within
   105° of the start direction, so that the car does not drive in circles
 - **Values of the new rows**: `linear`, `circular` and `street` give tracks of equal `speed` without `direction`,
-  oriented along the motion as [[set_orientation]] with `force = false`; nodes with `relative = 1` keep the orientation
+  oriented along the motion as [[set_orientation]] without `"force"`; nodes with `relative = 1` keep the orientation
   of their first row on all rows. `point` keeps the orientation of the node. `scenario`, `indoor`, `floor`, `d2d_in` and
   the extra columns take the values of the first row; `time` is cleared
 - **Reproducibility**: a seed >= 0 gives the same track on all platforms. Each name (all its nodes) has its own random
@@ -998,7 +1001,7 @@ void quadriga_lib::generate_track(layout_nodes &nodes, const uint_list &i_node, 
             if (want_dir)
                 dir(0, o + k) = is_point ? g.az : NAN, dir(1, o + k) = is_point ? 0.0 : NAN;
         }
-        if (!is_point && !is_relative(nodes, i)) // The orientation follows the motion (as set_orientation with force = false)
+        if (!is_point && !is_relative(nodes, i)) // The orientation follows the motion (as set_orientation without "force")
         {
             arma::mat T;
             if (track_orientation(pos, o, n, T))

@@ -37,7 +37,7 @@ namespace quadriga_lib
         std::vector<std::string> *pl_order = nullptr,                          // Optional output: plpar keys in file order
         std::vector<std::string> *short_names = nullptr,                       // Optional output: Values of 'ShortName' in file order
         std::vector<std::string> *ignored_keys = nullptr,                      // Optional output: Keys in the file that are not known
-        bool validate = true);                                                 // Apply the value checks of 'scenpar_validate'
+        const flag_list &flags = {"validate"});                                 // Options "validate" (apply the value checks of 'scenpar_validate')
 
     // Validate scenario parameters and complete them with default values
     // - Returns true if the LSP cross-correlation matrix is positive definite
@@ -46,7 +46,7 @@ namespace quadriga_lib
         std::unordered_map<std::string, double> &scenpar, // In/out: Missing keys are added with their default
         arma::mat *lsp_xcorr = nullptr,                   // Optional output: LSP cross-correlation matrix, [8, 8]
         std::vector<std::string> *key_order = nullptr,    // Optional output: Canonical order of the scenpar keys, [n_key]
-        bool validate = true);                            // false: only complete with defaults, no value checks
+        const flag_list &flags = {"validate"});            // Options "validate" (value checks; without: only complete with defaults)
 
     // List the scenarios defined by the conf files in a set of directories
     // - Returns the scenario names and short names, [n_scen]
@@ -54,8 +54,7 @@ namespace quadriga_lib
         const std::vector<std::string> &dirs,           // Directories, searched in this order, not recursive
         std::vector<std::string> *file_names = nullptr, // Optional output: File name incl. ".conf" per entry, [n_scen]
         std::vector<std::string> *file_dirs = nullptr,  // Optional output: Directory per entry, as given in 'dirs' or the shipped folder, [n_scen]
-        bool parse_shortnames = true,                   // Read the files and add their short names
-        bool include_shipped = true);                   // Search the folder of the shipped conf files after 'dirs'
+        const flag_list &flags = {"shortnames", "shipped"}); // Options "shortnames" (read the files and add their short names), "shipped" (search the folder of the shipped conf files after 'dirs')
 
     // Write a QuaDRiGa scenario configuration file
     // - All inputs are validated and the complete text is composed before the file is opened; an existing file is replaced;
@@ -73,7 +72,7 @@ namespace quadriga_lib
         const std::string &ref = "",                                                                                                // Literature reference for the header, empty: none
         const std::vector<std::string> &ref_sec = std::vector<std::string>(),                                                       // Optional input: Reference per section, up to n_sec = 10 entries, empty entry: none
         const double_mat &valid_range = {},                                                                                         // Optional input: Validity range of frequency [GHz], distance, BS height, UT height [m], [4, 2]
-        bool write_defaults = false);                                                                                               // true: write all keys; false: only keys whose value differs from the default
+        const flag_list &flags = {});                                                                                               // Options "defaults" (write all keys; without: only keys that differ from their default); default: none
 
     // ---- Random sets ----
 
@@ -93,7 +92,7 @@ namespace quadriga_lib
         const std::string &preset = "Comb256",                  // SOS preset, see sos_preset
         const double_mat &tx_pos = {},                          // Optional: Tx positions for the bias removal, [3, 1], [1, 3] or [3, n_link]; "lsf" only
         const double_mat &rx_pos = {},                          // Optional: Rx positions for the bias removal (2D: one floor), [3, n_link]; "lsf" only
-        const flag_list &flags = {"remove_bias", "horizontal"}, // "lsf": options "dual_mobility" (Tx side a second device), "remove_bias" (sample mean over the positions), "horizontal" (2D bias removal, TR; without: 3D, legacy); shared "cluster" set: "sns_trp" (13·N + 5 columns with the visibility regions, TR 7.6.14.1.3)
+        const flag_list &flags = {"debias", "horizontal"}, // "lsf": options "dual" (Tx side a second device), "debias" (sample mean over the positions), "horizontal" (2D bias removal, TR; without: 3D, legacy); shared "cluster" set: "sns" (13·N + 5 columns with the visibility regions, TR 7.6.14.1.3)
         arma::mat *rotation = nullptr);                         // Optional output: random rotation of the frequency set, [3, 3]; nullptr = no rotation
 
     // Spatially correlated normalized random values of one random set at a set of links
@@ -112,7 +111,7 @@ namespace quadriga_lib
         const std::string &preset = "Comb256",                  // Must match gbsm_init
         const arma::u32_vec &floor_id = arma::u32_vec(),        // Optional: Floor index per link, [n_link]; empty = all on one floor; 2D only
         const double_list &center_freq = {},                    // Optional: Carrier frequencies in [Hz], [n_freq]; required by the shared "ray" set, same list as for ssf_rays
-        const flag_list &flags = {"horizontal"});               // Options "dual_mobility" (Tx and Rx both move), "horizontal" (2D correlation in the x-y plane, TR; without: 3D, legacy)
+        const flag_list &flags = {"horizontal"});               // Options "dual" (Tx and Rx both move), "horizontal" (2D correlation in the x-y plane, TR; without: 3D, legacy)
 
     // ---- Large-scale fading ----
     // Large-scale generators ("lsf" set of gbsm_init and gbsm_draw): see the set table in the gbsm_draw documentation
@@ -145,7 +144,7 @@ namespace quadriga_lib
         const double_mat &rx_pos,                               // Rx positions, [3, n_link]
         const arma::mat &rnd,                                   // Random values from gbsm_draw ("lsf"), [n_link, 11]
         const arma::mat &sf_sigma_dB = arma::mat(),             // Optional: SF std in [dB] from path_loss, replaces the scenpar value, [n_link, n_freq]
-        const flag_list &flags = {"cholesky", "clip_spreads"},  // Options "cholesky" (Cholesky in TR order; without: symmetric square root, legacy), "clip_spreads" (AS to 104 deg, ES to 52 deg, TR step 4)
+        const flag_list &flags = {"cholesky", "clip"},  // Options "cholesky" (Cholesky in TR order; without: symmetric square root, legacy), "clip" (AS to 104 deg, ES to 52 deg, TR step 4)
         arma::vec *abs_toa = nullptr,                           // Optional output: Absolute TOA offset in [s], 0 if disabled, [n_link]
         arma::cx_mat *gr_eps = nullptr,                         // Optional output: Ground permittivity, imaginary part >= 0, TR eq. 7.6-40: conj(gr_eps), [n_link, n_freq]
         arma::mat *eod_offset_deg = nullptr,                    // Optional output: EoD offset in [deg], positive = up, [n_link, n_freq]
@@ -278,8 +277,8 @@ namespace quadriga_lib
         const std::string &method = "38.901",                   // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
         arma::uword i_freq = 0,                                 // TR methods: index into center_freq and slice of rnd_ray, 0-based; quadriga: must be 0
         const arma::cx_mat &gr_eps = arma::cx_mat(),            // Optional: Ground permittivity from lsp_generate, [n_link, n_freq]; required if GR_enabled
-        const flag_list &flags = {"random_phase"},             // Options "pol_variability" (TR 7.6.16 polarisation power variability; TR methods only), "random_phase" (without: all initial phases 0), "sns_trp" (visibility regions at the Tx, TR 7.6.14.1.3: writes rays.vis_region)
-        const arma::mat &rnd_cluster = arma::mat());             // Optional: shared "cluster" set with the SNS columns (gbsm_init flag "sns_trp"), [n_link, 13·N + 5]; required by "sns_trp"
+        const flag_list &flags = {"random"},             // Options "polvar" (TR 7.6.16 polarisation power variability; TR methods only), "random" (without: all initial phases 0), "sns" (visibility regions at the Tx, TR 7.6.14.1.3: writes rays.vis_region)
+        const arma::mat &rnd_cluster = arma::mat());             // Optional: shared "cluster" set with the SNS columns (gbsm_init flag "sns"), [n_link, 13·N + 5]; required by "sns"
 
     // Antenna-free paths of one link at one position
     // - "phase": use the outputs with get_channels_planar and the arrays at the positions of 'rays' (the displacement
@@ -345,7 +344,7 @@ namespace quadriga_lib
         const double_mat &rx_orientation = {},         // Optional: Rx Euler angles (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]; empty = 0
         const double_list &kf_ratio = {},              // Optional: K(snapshot) / K(drop) at rays.center_freq(i_freq), [n_snap] or [1]; empty = 1
         const double_mat &ray_loss_dB = {},            // Optional: Extra loss per ray at rays.center_freq(i_freq) in [dB], Inf allowed, [n_ray, n_snap] or [n_ray, 1]; empty = 0
-        const flag_list &flags = {});                  // Options "oxygen" (TR 7.6.1 oxygen absorption from each path's own length), "use_absolute_delays" (LOS delay in all delays, as get_channels_*); default: none
+        const flag_list &flags = {});                  // Options "oxygen" (TR 7.6.1 oxygen absorption from each path's own length), "absolute" (LOS delay in all delays, as get_channels_*); default: none
 
     // ---- Blockage ----
 

@@ -2,7 +2,7 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Cross-validation of the 'apply_fspl' and 'apply_phase' options of calc_diffraction_gain
+// Cross-validation of the flags "fspl" and "phase" of calc_diffraction_gain
 // against the two places in the library that own those models:
 //
 //   - Free-space / spreading loss: qrt_file_read, which folds the path loss into 'path_gain'
@@ -16,6 +16,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include "quadriga_lib.hpp"
+#include "qd_test_flags.hpp"
 
 #include <unordered_map>
 #include <vector>
@@ -59,7 +60,7 @@ static inline void write_los_qrt(const std::string &fn, const arma::vec &freq,
     arma::mat cir_orientation; // empty: no orientation
     arma::u32_vec cir_offset(1, arma::fill::zeros);
     quadriga_lib::qrt_file_init(fn, freq, rx_pos, cir_orientation,
-                                        {"RX"}, cir_offset, 1, scalar_mode);
+                                        {"RX"}, cir_offset, 1, qdt_flags({{"scalar", scalar_mode}}));
 
     // One path per CIR, nSEG = 0. init() leaves the transfer coefficients at unity for every
     // frequency, which is exactly the "non-normalized, no material loss" case we want.
@@ -105,7 +106,7 @@ TEST_CASE("Gains - FSPL matches qrt_file_read, EM mode")
         arma::mat txp, rxp;
         std::vector<arma::mat> v_pg;
         std::vector<arma::vec> v_pl;
-        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, false, false, &cf, &txp, nullptr, &rxp, nullptr,
+        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, {}, &cf, &txp, nullptr, &rxp, nullptr,
                                             nullptr, nullptr, &v_pg, &v_pl, nullptr,
                                             nullptr, nullptr, nullptr, nullptr, nullptr);
         const arma::mat pg = v_pg[0];
@@ -130,10 +131,10 @@ TEST_CASE("Gains - FSPL matches qrt_file_read, EM mode")
             arma::vec g_rel, g_abs;
             quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, cf(f), 0,
                                                         &g_rel, nullptr, nullptr, 0, {}, 0, 0,
-                                                        false, 0.0, false, false);
+                                                        {});
             quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, cf(f), 0,
                                                         &g_abs, nullptr, nullptr, 0, {}, 0, 0,
-                                                        false, 0.0, true, false);
+                                                        "fspl");
 
             // The path is clear, so the diffraction gain is 1 and g_abs is pure path loss
             CHECK(std::abs(g_rel(0) - 1.0) < 1e-13);
@@ -176,7 +177,7 @@ TEST_CASE("Gains - FSPL matches qrt_file_read, scalar mode")
         arma::mat txp, rxp;
         std::vector<arma::mat> v_pg;
         std::vector<arma::vec> v_pl;
-        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, false, false, &cf, &txp, nullptr, &rxp, nullptr,
+        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, {}, &cf, &txp, nullptr, &rxp, nullptr,
                                             nullptr, nullptr, &v_pg, &v_pl, nullptr,
                                             nullptr, nullptr, nullptr, nullptr, nullptr);
         const arma::mat pg = v_pg[0];
@@ -197,7 +198,7 @@ TEST_CASE("Gains - FSPL matches qrt_file_read, scalar mode")
             quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map,
                                                         cf(f), 0,
                                                         &g_abs, nullptr, nullptr, 0, {}, 0, 0,
-                                                        true, 0.0, true, false);
+                                                        {"scalar", "fspl"});
             CHECK(std::abs(g_abs(0) / pg(0, f) - 1.0) < 1e-6);
         }
 
@@ -216,7 +217,7 @@ TEST_CASE("Gains - FSPL matches qrt_file_read, scalar mode")
     auto excess_dB = [&](arma::uword ic) -> double
     {
         std::vector<arma::mat> pg;
-        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, false, false, nullptr, nullptr, nullptr, nullptr, nullptr,
+        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, {}, nullptr, nullptr, nullptr, nullptr, nullptr,
                                             nullptr, nullptr, &pg, nullptr, nullptr,
                                             nullptr, nullptr, nullptr, nullptr, nullptr);
         return -10.0 * std::log10(pg[0](0, 2) / pg[0](0, 0));
@@ -281,10 +282,10 @@ TEST_CASE("Gains - Phase matches get_channels_spherical, EM mode")
             arma::mat M_plain, M_phase;
             quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, ind, map, freq, 0,
                                                         &gain, &M_plain, nullptr, 0, {}, 0, 0,
-                                                        false, 0.0, false, false);
+                                                        {});
             quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, ind, map, freq, 0,
                                                         nullptr, &M_phase, nullptr, 0, {}, 0, 0,
-                                                        false, 0.0, false, true);
+                                                        "phase");
 
             REQUIRE(M_plain.n_rows == 8);
 
@@ -396,11 +397,11 @@ TEST_CASE("Gains - Phase matches get_channels_multifreq, scalar mode")
             quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, ind, map,
                                                         freq, 0,
                                                         &gain, &X_plain, nullptr, 0, {}, 0, 0,
-                                                        true, 0.0, false, false);
+                                                        "scalar");
             quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, ind, map,
                                                         freq, 0,
                                                         nullptr, &X_phase, nullptr, 0, {}, 0, 0,
-                                                        true, 0.0, false, true);
+                                                        {"scalar", "phase"});
 
             REQUIRE(X_plain.n_rows == 2);
 
@@ -495,11 +496,11 @@ TEST_CASE("Gains - Acoustic and EM phase use different wave speeds")
     arma::mat X_em, X_ac;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map, freq, 0,
                                                 nullptr, &X_em, nullptr, 0, {}, 0, 0,
-                                                false, 0.0, false, true);
+                                                "phase");
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, cube, mtl_ind, mtl_map,
                                                 freq, 0,
                                                 nullptr, &X_ac, nullptr, 0, {}, 0, 0,
-                                                true, 0.0, false, true);
+                                                {"scalar", "phase"});
 
     std::complex<double> em(X_em(0, 0), X_em(1, 0));
     std::complex<double> ac(X_ac(0, 0), X_ac(1, 0));
@@ -518,7 +519,7 @@ TEST_CASE("Gains - Acoustic and EM phase use different wave speeds")
     quadriga_lib::calc_diffraction_gain<double>(orig, dest2, cube, mtl_ind, mtl_map,
                                                 freq, 0,
                                                 nullptr, &X_ac2, nullptr, 0, {}, 0, 0,
-                                                true, 0.0, false, true);
+                                                {"scalar", "phase"});
     std::complex<double> ac2(X_ac2(0, 0), X_ac2(1, 0));
     CHECK(std::abs(ac2 - ac) < 1e-9);
 }

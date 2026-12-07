@@ -41,7 +41,7 @@ For complete channels of a network layout, see [[get_channels_layout]].<br><br>
 - **Polarization transfer matrix** `polmat`: the Jones matrix of each path, `[8, n_path]` with interleaved real and
   imaginary parts, rows 1-2 (rx V, tx V), 3-4 (rx H, tx V), 5-6 (rx V, tx H), 7-8 (rx H, tx H) (Glossary,
   "Polarization")
-- **Absolute delays**: the flag `'use_absolute_delays'` keeps the LOS delay in all paths; otherwise the delays are
+- **Absolute delays**: the flag `'absolute'` keeps the LOS delay in all paths; otherwise the delays are
   relative to the LOS path
 - **Vector form**: [[get_channels_planar]] and [[get_channels_spherical]] take the path inputs of several snapshots as
   cell arrays, one cell per snapshot, and return cell arrays
@@ -88,8 +88,8 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes); default: 0
 - **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
   default: none
-  - `'use_absolute_delays'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
-  - `'add_fake_los_path'`: put the LOS path into an added slot 1, with zero power if there is none (Notes)
+  - `'absolute'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
+  - `'losfirst'`: put the LOS path into an added slot 1, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
   element pairs before the port weights (e.g. the visibility regions of [[gbsm_single_link_channel]]); finite (Notes);
   `[n_tx_elements, n_path]`; vector form: the same for all snapshots; default: `[]` = 1
@@ -98,7 +98,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 
 ## Outputs:
 - **`coeff`** — Complex coefficients; `[n_rx, n_tx, n_out]` with `n_out = n_path`, or `n_path + 1` with
-  `add_fake_los_path`; vector form: cell arrays `[n_snap, 1]` of such arrays
+  `'losfirst'`; vector form: cell arrays `[n_snap, 1]` of such arrays
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_out]`
 - **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Azimuth and elevation of departure and arrival in rad, GCS;
   `[n_rx, n_tx, n_out]`
@@ -109,11 +109,11 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
   interactions as in [[qrt_file_read]], is added to the FBS-LBS segment
 - **LOS path**: the path whose length is closest to the Tx-Rx distance, within 0.1 mm; its element pairs use the
   direct line between the elements instead of the FBS and LBS
-- **`add_fake_los_path`**: slot 1 holds the LOS path, with zero power if there is none; a LOS path among the inputs moves
+- **`'losfirst'`**: slot 1 holds the LOS path, with zero power if there is none; a LOS path among the inputs moves
   to slot 1 and leaves a zero-power path in its own slot (input index + 1); the other paths keep their order; with
   `tx_element_gain`, the LOS slot takes the gains of the LOS path found among the inputs, an empty LOS slot none
 - **0 paths** (all path inputs empty): outputs `[n_rx, n_tx, 0]`, or only the zero-power LOS path with
-  `add_fake_los_path`
+  `'losfirst'`
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays. Element pairs closer to each other
   than the phase centres then get negative delays, down to about $-(D_t + D_r) / (2c)$ with the array sizes $D$;
   [[quantize_delays]] rejects delays at or below `-tap_spacing / 2`, so large arrays need absolute delays
@@ -146,7 +146,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     const double center_freq = (nrhs < 12) ? 0.0 : qd_mex_get_scalar<double>(prhs[11], "center_freq", 0.0);
     const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 13) ? nullptr : prhs[12], {}, "flags");
-    const bool add_fake_los_path = flags.has("add_fake_los_path");
+    const bool losfirst = flags.has("losfirst");
     arma::cx_mat tx_element_gain;
     if (nrhs > 13 && !mxIsEmpty(prhs[13]))
         qd_mex_get_complex_Mat<double>(prhs[13], "tx_element_gain", tx_element_gain, false);
@@ -182,7 +182,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
             out[k].resize(n_snap);
             for (size_t s = 0; s < n_snap; ++s)
             {
-                const arma::uword n_path = add_fake_los_path ? fbs_pos[s].n_cols + 1 : fbs_pos[s].n_cols;
+                const arma::uword n_path = losfirst ? fbs_pos[s].n_cols + 1 : fbs_pos[s].n_cols;
                 mxSetCell(plhs[k], (mwIndex)s, (k == 0) ? qd_mex_init_output(&coeff[s], n_ports_rx, n_ports_tx, n_path)
                                                         : qd_mex_init_output(&out[k][s], n_ports_rx, n_ports_tx, n_path));
             }
@@ -206,7 +206,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const auto rx_pos = qd_mex_typecast_Col<double>(prhs[4], "rx_pos", 3);
     const auto rx_orientation = qd_mex_typecast_Col<double>(prhs[5], "rx_orientation", 3);
 
-    arma::uword n_path = add_fake_los_path ? fbs_pos.n_cols + 1 : fbs_pos.n_cols;
+    arma::uword n_path = losfirst ? fbs_pos.n_cols + 1 : fbs_pos.n_cols;
 
     // C++ writes into the MATLAB arrays (coeff: complex)
     arma::cx_cube coeff;
@@ -225,7 +225,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (nlhs > 5)
         plhs[5] = qd_mex_init_output(&eoa, n_ports_rx, n_ports_tx, n_path), p_eoa = &eoa;
 
-    // 0 paths: C++ returns the zero-power LOS path with add_fake_los_path, else empty outputs
+    // 0 paths: C++ returns the zero-power LOS path with losfirst, else empty outputs
     CALL_QD(quadriga_lib::get_channels_spherical<double>(ant_tx, ant_rx,
                                                          tx_pos, tx_orientation, rx_pos, rx_orientation,
                                                          fbs_pos, lbs_pos, path_gain, path_length, polmat,

@@ -6,9 +6,11 @@
 // (quadriga_lib::colormap), so scaling, clipping, log scale, NaN/Inf and degenerate ranges are checked exactly.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_tools.hpp"
 #include "lodepng.h"
+#include "qd_test_flags.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -38,7 +40,7 @@ TEST_CASE("Write PNG")
 static std::vector<int> png_colour_rows(const arma::mat &data, double mi = NAN, double ma = NAN, bool lg = false)
 {
     const std::string fn = "test_png_range.png";
-    quadriga_lib::write_png<double>(fn, data, "jet", mi, ma, lg);
+    quadriga_lib::write_png<double>(fn, data, "jet", mi, ma, qdt_flags({{"log", lg}}));
     std::vector<unsigned char> img;
     unsigned w = 0, h = 0;
     unsigned err = lodepng::decode(img, w, h, fn);
@@ -47,7 +49,7 @@ static std::vector<int> png_colour_rows(const arma::mat &data, double mi = NAN, 
     REQUIRE(w == data.n_cols);
     REQUIRE(h == data.n_rows);
 
-    auto cmap = quadriga_lib::colormap("jet", true);
+    auto cmap = quadriga_lib::colormap("jet", "high");
     std::vector<int> rows;
     for (arma::uword c = 0; c < data.n_cols; ++c)
         for (arma::uword r = 0; r < data.n_rows; ++r)
@@ -65,7 +67,7 @@ static std::vector<int> png_colour_rows(const arma::mat &data, double mi = NAN, 
 TEST_CASE("Write PNG - Degenerate ranges / NaN / Inf")
 {
     const double inf = std::numeric_limits<double>::infinity(), nan = std::numeric_limits<double>::quiet_NaN();
-    const int last = (int)quadriga_lib::colormap("jet", true).n_rows - 1;
+    const int last = (int)quadriga_lib::colormap("jet", "high").n_rows - 1;
     auto all_first = [](const std::vector<int> &v)
     { return std::all_of(v.begin(), v.end(), [](int x) { return x == 0; }); };
 
@@ -107,6 +109,9 @@ TEST_CASE("Write PNG - Degenerate ranges / NaN / Inf")
                         std::invalid_argument);
     }
     CHECK_THROWS_AS(quadriga_lib::write_png<double>("test_png_err.png", arma::mat(0, 5)), std::invalid_argument);
+    CHECK_THROWS_WITH(quadriga_lib::write_png<double>("test_png_err.png", arma::mat(4, 4, arma::fill::randu), "jet", nan, nan, "nosuchflag"),
+                      "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'log'.");
+    CHECK_THROWS_WITH(quadriga_lib::colormap("jet", "nosuchflag"), "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'high'.");
     CHECK_FALSE(std::filesystem::exists("test_png_err.png"));
 
     // Float input takes the same path
@@ -115,7 +120,7 @@ TEST_CASE("Write PNG - Degenerate ranges / NaN / Inf")
     std::vector<unsigned char> img;
     unsigned w = 0, h = 0;
     REQUIRE(lodepng::decode(img, w, h, "test_png_f.png") == 0);
-    auto cmap = quadriga_lib::colormap("jet", true);
+    auto cmap = quadriga_lib::colormap("jet", "high");
     CHECK((img[0] == cmap(0, 0) && img[1] == cmap(0, 1) && img[2] == cmap(0, 2)));
     std::remove("test_png_f.png");
 }
@@ -124,7 +129,7 @@ TEST_CASE("Write PNG - Range narrower than the smallest normal number")
 {
     // The colour scale (n_cmap - 1) / (max - min) overflows for a denormal range
     const double dn = std::numeric_limits<double>::denorm_min();
-    const int last = (int)quadriga_lib::colormap("jet", true).n_rows - 1;
+    const int last = (int)quadriga_lib::colormap("jet", "high").n_rows - 1;
     arma::mat data = {{0.0, dn}};
     CHECK(png_colour_rows(data) == std::vector<int>({0, last}));
     CHECK(png_colour_rows(data, 0.0, dn) == std::vector<int>({0, last}));

@@ -1502,7 +1502,7 @@ Spatial frequencies and ACF of a predefined sum-of-sinusoids generator
   `d/10` and the frequencies by `10/d`
 - All tables are 3-dimensional and can be used with positions of 1, 2 or 3 columns
 - How the tables were made: [[sos_generate]] with the 200-sample ACF for 10 m, `n_dim = 3`,
-  `uniform_smp = true`, `n_dir = 300`, `random_init = true`, `spatial_freq_min = 0.005`, `spatial_freq_max = 15 / 49.75`,
+  `n_dir = 300`, the flags `{"regular", "random"}`, `spatial_freq_min = 0.005`, `spatial_freq_max = 15 / 49.75`,
   and the seeds 39, 3, 2, 5 (Exp), 13, 32, 6, 21 (Gauss), 13, 25, 37, 47 (Comb) for 128, 256, 512 and 1024
   sinusoids. Sinusoid `n` points in direction `n` of the spiral lattice described in [[sos_calc_mse]]
 - The lower frequency limit means that no sinusoid has a wavelength above 20 decorrelation distances. The

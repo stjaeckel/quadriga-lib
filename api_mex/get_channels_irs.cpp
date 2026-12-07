@@ -68,7 +68,7 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
   [[get_channels_spherical]]; default: 0
 - **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
   default: none
-  - `'use_absolute_delays'`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it
+  - `'absolute'`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it
     (Notes)
 - **`irs_array_2`** — Patterns of the IRS for segment 2 (asymmetric IRS), struct, valid, `n_irs` elements; its port
   weights and element positions are not used; default: `[]` (`irs_array`)

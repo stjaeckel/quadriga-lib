@@ -5,6 +5,7 @@
 // Scenario parameter files (.conf): conf_file_read with all outputs, with and without the value checks
 
 #include "fuzz_target.hpp"
+#include "../../catch2_tests/qd_test_flags.hpp"
 
 void fuzz_seeds(const fz::seeds &s)
 {
@@ -27,5 +28,5 @@ void fuzz_one(const uint8_t *data, size_t size)
             bool lsp_xcorr_pd = false;
             std::vector<std::string> key_order, pl_order, short_names, ignored_keys;
             scenpar = quadriga_lib::conf_file_read(fn, &pl_model, &plpar, &lsp_xcorr, &lsp_xcorr_pd, &key_order, &pl_order,
-                                                   &short_names, &ignored_keys, validate); });
+                                                   &short_names, &ignored_keys, qdt_flags({{"validate", validate}})); });
 }

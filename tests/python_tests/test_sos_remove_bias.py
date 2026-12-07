@@ -66,9 +66,9 @@ class test_case(unittest.TestCase):
 
     def test_keyword_arguments(self):
         ref = quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, self.pos_b,
-                                           spatial_freq_scale_b=2.5, reciprocal=False)
+                                           spatial_freq_scale_b=2.5, flags=[])
         out = quadriga_lib.sos.remove_bias(spatial_freq=self.spatial_freq, phase_in=self.phase, pos=self.pos,
-                                           pos_b=self.pos_b, spatial_freq_scale_b=2.5, reciprocal=False)
+                                           pos_b=self.pos_b, spatial_freq_scale_b=2.5, flags=[])
         self.assertEqual(len(out), 3)
         for a, b in zip(out, ref):
             npt.assert_array_equal(a, b)
@@ -76,16 +76,16 @@ class test_case(unittest.TestCase):
     def test_optional_inputs(self):
         ref = quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos)
 
-        # None and empty arrays are the same as omitted; reciprocal has no effect for one device
+        # None and empty arrays are the same as omitted; "reciprocal" has no effect for one device
         for out in (quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, pos_b=None,
-                                                 spatial_freq_scale_b=1.0, reciprocal=True),
+                                                 spatial_freq_scale_b=1.0, flags="reciprocal"),
                     quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, pos_b=np.zeros((0, 3))),
-                    quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, reciprocal=False)):
+                    quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, flags=[])):
             for a, b in zip(out, ref):
                 npt.assert_array_equal(a, b)
 
         # Two devices: one offset per generator; the mean of sos.val with the same arguments is removed
-        for kw in (dict(), dict(reciprocal=False), dict(reciprocal=False, spatial_freq_scale_b=2.5)):
+        for kw in (dict(), dict(flags=[]), dict(flags=[], spatial_freq_scale_b=2.5)):
             p, o, mb = quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, self.pos_b, **kw)
             self.assertEqual(p.shape, (128, 3))
             self.assertEqual(o.shape, (3, 1))
@@ -96,11 +96,11 @@ class test_case(unittest.TestCase):
                                 atol=1e-12, rtol=0)
             npt.assert_allclose(self.wrapped(p - self.phase - o[:, 0]), np.zeros((128, 3)), atol=1e-13, rtol=0)
 
-        # pos_b, reciprocal and the frequency scale reach the library
+        # pos_b, flags and the frequency scale reach the library
         o1 = ref[1]
         o2 = quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, self.pos_b)[1]
-        o3 = quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, self.pos_b, reciprocal=False)[1]
-        o4 = quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, self.pos_b, reciprocal=False,
+        o3 = quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, self.pos_b, flags=[])[1]
+        o4 = quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, self.pos_b, flags=[],
                                           spatial_freq_scale_b=2.5)[1]
         for a, b in ((o1, o2), (o2, o3), (o3, o4)):
             self.assertGreater(np.max(np.abs(a - b)), 1e-3)
@@ -126,9 +126,9 @@ class test_case(unittest.TestCase):
         self.assertEqual(out[0].dtype, np.float64)
         npt.assert_allclose(self.wrapped(out[0] - ref[0]), np.zeros((128, 3)), atol=1e-4, rtol=0)
 
-        # Integer and bool scalars
-        out = quadriga_lib.sos.remove_bias(*args, spatial_freq_scale_b=np.int32(2), reciprocal=np.bool_(False))
-        ref2 = quadriga_lib.sos.remove_bias(*args, spatial_freq_scale_b=2.0, reciprocal=False)
+        # Integer scalars and a tuple of flags
+        out = quadriga_lib.sos.remove_bias(*args, spatial_freq_scale_b=np.int32(2), flags=())
+        ref2 = quadriga_lib.sos.remove_bias(*args, spatial_freq_scale_b=2.0, flags=[])
         for a, b in zip(out, ref2):
             npt.assert_array_equal(a, b)
 
@@ -154,16 +154,16 @@ class test_case(unittest.TestCase):
             quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, pos_b=self.pos_b[:5, :])
         self.assertEqual(str(ctx.exception), "Number of rows in 'pos_b' does not match number of rows in 'pos'.")
 
-        # A frequency scale other than 1 needs a second device and reciprocal=False
+        # A frequency scale other than 1 needs a second device and flags without "reciprocal"
         with self.assertRaises(ValueError) as ctx:
             quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, spatial_freq_scale_b=2.0,
-                                         reciprocal=False)
+                                         flags=[])
         self.assertEqual(str(ctx.exception), "Input 'spatial_freq_scale_b' other than 1 requires 'pos_b'.")
 
         with self.assertRaises(ValueError) as ctx:
             quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, pos_b=self.pos_b,
                                          spatial_freq_scale_b=2.0)
-        self.assertEqual(str(ctx.exception), "Input 'spatial_freq_scale_b' other than 1 requires 'reciprocal = false'.")
+        self.assertEqual(str(ctx.exception), "Input 'spatial_freq_scale_b' other than 1 cannot be used with the flag 'reciprocal'.")
 
         # Rejected by pybind11
         with self.assertRaises(TypeError):
@@ -174,8 +174,10 @@ class test_case(unittest.TestCase):
             with self.assertRaises(TypeError):
                 quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, self.pos_b, **{removed: [0.0]})
         with self.assertRaises(TypeError) as ctx:
-            quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, self.pos_b, reciprocal=1)
-        self.assertIn("'reciprocal'", str(ctx.exception))
+            quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, self.pos_b, flags=1)
+        self.assertIn("'flags'", str(ctx.exception))
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'reciprocal'."):
+            quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, flags="yes")
 
     def test_none_for_mandatory_arrays(self):
         # None for a mandatory array is rejected by pybind11; it must not be read as one value of NaN

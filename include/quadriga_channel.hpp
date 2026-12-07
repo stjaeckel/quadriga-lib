@@ -353,9 +353,9 @@ namespace quadriga_lib
     // Compute the wideband frequency response of a MIMO channel with frequency-dependent coefficients
     // - Interpolates multi-frequency coefficients from a coarse input grid to a dense output grid using SLERP
     // - Applies delay-induced phase rotation analytically at each output carrier frequency
-    // - When remove_delay_phase is true (default), undoes the delay phase baked in by get_channels_multifreq
-    //   before interpolation, then re-applies it at the output frequency; set to false for pure envelope inputs
-    // - With remove_delay_phase, the channels must be generated with the flag "use_absolute_delays" (the coefficients of
+    // - Without the flag "dephased" (default), undoes the delay phase baked in by get_channels_multifreq
+    //   before interpolation, then re-applies it at the output frequency; "dephased" for pure envelope inputs
+    // - Without "dephased", the channels must be generated with the flag "absolute" (the coefficients of
     //   get_channels_* carry the phase of the absolute path length)
     // - Delays are taken from delay[0] only (frequency-independent geometry); supports [n_rx, n_tx, n_path]
     //   or broadcastable [1, 1, n_path]
@@ -366,7 +366,7 @@ namespace quadriga_lib
         const double_list &freq,                         // Input sample frequencies [Hz], length [n_freq]
         const double_list &freq_new,                     // Output carrier frequencies [Hz], length [n_carrier]
         arma::Cube<std::complex<dtype>> &hmat,           // Output: Channel matrix (H), Size [n_rx, n_tx, n_carrier]
-        bool remove_delay_phase = true,                  // Remove baked-in delay phase before SLERP interpolation
+        const flag_list &flags = {},                     // Options "dephased" (coefficients without delay phase, none removed)
         int use_kernel = 0);                             // Kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
     // Compute the baseband frequency response of multiple MIMO channels
@@ -395,7 +395,7 @@ namespace quadriga_lib
         const double_list &freq,                                      // Input sample frequencies [Hz], length [n_freq]
         const double_list &freq_new,                                  // Output carrier frequencies [Hz], length [n_carrier]
         std::vector<arma::Cube<std::complex<dtype>>> &hmat,           // Output: vector of n_out cubes [n_rx, n_tx, n_carrier]
-        bool remove_delay_phase = true,                               // Remove baked-in delay phase before SLERP interpolation
+        const flag_list &flags = {},                                  // Options "dephased" (coefficients without delay phase, none removed)
         const uint_list &i_snap = {},                                // Snapshot indices to process; if omitted, all n_snap snapshots are processed; [n_out]
         int use_kernel = 0);                                          // Kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2
 
@@ -447,7 +447,7 @@ namespace quadriga_lib
         const std::vector<std::string> &dest_names = {"RX"}, // Receiver names; length [ n_rx ]
         const uint_list &cir_offset = {0},                   // CIR offset for each receiver; length [ n_rx ]
         unsigned n_orig = 1,                                 // Number transmitters
-        bool scalar_mode = false);                           // Flag for scalar layout
+        const flag_list &flags = {});                        // Options "scalar" (scalar file, version 6)
 
     // Append new TX path data to exisiting QRT file, throws when storage capacity is reached
     size_t qrt_file_append(
@@ -477,16 +477,15 @@ namespace quadriga_lib
 
     // Read ray-tracing data of a list of CIRs from a QRT file
     // - Per-CIR outputs are vectors with one entry per requested CIR, positions and orientations are [3, n_out]
-    // normalize_polmat:
-    //  false : polmat as in QRT file, path_gain is -FSPL
-    //  true  : polmat has a maximum column power of 1 (uplink: row power), path_gain is -FSPL - material losses
+    // Flag "normalize":
+    //  not set : polmat as in QRT file, path_gain is -FSPL
+    //  set     : polmat has a maximum column power of 1 (uplink: row power), path_gain is -FSPL - material losses
     template <typename dtype = double>
     void qrt_file_read(
         const std::string &fn,                                            // Path to the QRT file
         const uint_list &i_cir = {},                                     // CIR indices, 0-based, [n_out]; empty = all CIRs
         arma::uword i_orig = 0,                                           // Origin index (for downlink Origin = TX)
-        bool uplink = false,                                              // Reverse direction: origin = RX, destination = TX
-        bool normalize_polmat = true,                                     // Normalize polmat to a largest column power of 1
+        const flag_list &flags = {"normalize"},                           // Options "uplink" (origin = RX), "normalize" (polmat to a largest column power of 1)
         arma::Col<dtype> *center_freq = nullptr,                          // Center frequency in [Hz], Size [n_freq]
         arma::Mat<dtype> *tx_pos = nullptr,                               // Transmitter positions in Cartesian coordinates in [m], [3, n_out]
         arma::Mat<dtype> *tx_orientation = nullptr,                       // Transmitter orientations (bank, tilt, heading) in [rad], [3, n_out]
@@ -545,7 +544,7 @@ namespace quadriga_lib
     // - Polarization transfer matrix: 2x2 Jones matrix (rows = RX pol. V/H, columns = TX pol. V/H), column-major, Re/Im
     //   interleaved: rows 0-1 = (V rx, V tx), 2-3 = (H rx, V tx), 4-5 = (V rx, H tx), 6-7 = (H rx, H tx)
     // - Polarization transfer matrix must be normalized (i.e., not include the free-space equivalent path gain)
-    // - add_fake_los_path always adds one output path: slot 0 holds the LOS path (zero power if none was found); a LOS path
+    // - losfirst always adds one output path: slot 0 holds the LOS path (zero power if none was found); a LOS path
     //   found in the input leaves a zero-power path in its original slot
     template <typename dtype>
     void get_channels_spherical(
@@ -563,7 +562,7 @@ namespace quadriga_lib
         arma::Cube<std::complex<dtype>> &coeff, // Output: Channel coefficients, tensor of size [n_rx, n_tx, n_path]
         arma::Cube<dtype> &delay,               // Output: Propagation delay in seconds, tensor of size [n_rx, n_tx, n_path]
         double center_freq = 0.0,               // Center frequency in [Hz]; 0 or NaN: no delay phase
-        const flag_list &flags = {},            // Options "use_absolute_delays" (LOS delay in all paths), "add_fake_los_path" (slot 0 = LOS path); default: none
+        const flag_list &flags = {},            // Options "absolute" (LOS delay in all paths), "losfirst" (slot 0 = LOS path); default: none
         const arma::Mat<std::complex<dtype>> &tx_element_gain = {}, // Optional: complex gain per Tx element and input path, before the port weights; [n_tx_elem, n_path]; empty = 1
         arma::Cube<dtype> *aod = nullptr,       // Optional output: Azimuth of Departure angles in [rad], Size [n_rx, n_tx, n_path]
         arma::Cube<dtype> *eod = nullptr,       // Optional output: Elevation of Departure angles in [rad], Size [n_rx, n_tx, n_path]
@@ -591,7 +590,7 @@ namespace quadriga_lib
         std::vector<arma::Cube<std::complex<dtype>>> &coeff,           // Output: Channel coefficients, vector (n_snap) of tensors [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> &delay,                         // Output: Propagation delay in seconds, vector (n_snap) of tensors [n_rx, n_tx, n_path]
         double center_freq = 0.0,                                      // Center frequency in [Hz]; 0 or NaN: no delay phase
-        const flag_list &flags = {},                                   // Options "use_absolute_delays" (LOS delay in all paths), "add_fake_los_path" (slot 0 = LOS path); default: none
+        const flag_list &flags = {},                                   // Options "absolute" (LOS delay in all paths), "losfirst" (slot 0 = LOS path); default: none
         const arma::Mat<std::complex<dtype>> &tx_element_gain = {},                    // Optional: complex gain per Tx element and input path, before the port weights; [n_tx_elem, n_path], the same for all snapshots; empty = 1
         std::vector<arma::Cube<dtype>> *aod = nullptr,                 // Optional output: Azimuth of Departure angles in [rad], vector (n_snap) of tensors [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> *eod = nullptr,                 // Optional output: Elevation of Departure angles in [rad], vector (n_snap) of tensors [n_rx, n_tx, n_path]
@@ -607,8 +606,8 @@ namespace quadriga_lib
     // - Supports both radio (speed of light) and acoustic (speed of sound) propagation
     // - Jones matrix polmat can have 2 rows (scalar pressure: Re, Im of (V rx, V tx) only) or 8 rows (full polarimetric, row
     //   order as in get_channels_spherical)
-    // - NLOS path lengths and add_fake_los_path as in get_channels_spherical
-    // - For freq_response_mf with remove_delay_phase = true, generate the channels with the flag "use_absolute_delays"
+    // - NLOS path lengths and losfirst as in get_channels_spherical
+    // - For freq_response_mf without the flag "dephased", generate the channels with the flag "absolute"
     // - Output coefficients and delays are returned as vectors of cubes, one per output frequency
     template <typename dtype>
     void get_channels_multifreq(
@@ -627,7 +626,7 @@ namespace quadriga_lib
         const double_list &freq_new,                                   // Target frequencies [Hz], length [n_freq_new]
         std::vector<arma::Cube<std::complex<dtype>>> &coeff,           // Output: Channel coefficients, length [n_freq_new], each [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> &delay,                         // Output: delays [s], length [n_freq_new], each [n_rx, n_tx, n_path]
-        const flag_list &flags = {},                                   // Options "use_absolute_delays" (LOS delay in all paths), "add_fake_los_path" (slot 0 = LOS path); default: none
+        const flag_list &flags = {},                                   // Options "absolute" (LOS delay in all paths), "losfirst" (slot 0 = LOS path); default: none
         double propagation_speed = 299792458.0,                        // Wave propagation speed [m/s]
         int use_kernel = 0);                                           // Kernel of the antenna interpolation: 0 = auto (GENERIC), 1 = GENERIC, 2 = AVX2
 
@@ -667,7 +666,7 @@ namespace quadriga_lib
         arma::uword i_irs = 0,                                      // IRS codebook entry (= port number in the IRS array)
         double threshold_dB = -140.0,                               // Minimum absolute power in dB of the strongest coefficient of a kept path pair
         double center_freq = 0.0,                                   // Center frequency in [Hz]; 0 or NaN: no delay phase
-        const flag_list &flags = {},                                // Options "use_absolute_delays" (LOS delay in all paths); default: none
+        const flag_list &flags = {},                                // Options "absolute" (LOS delay in all paths); default: none
         arma::Cube<dtype> *aod = nullptr,                           // Optional output: Azimuth of Departure angles in [rad], Size [n_rx, n_tx, n_path_irs]
         arma::Cube<dtype> *eod = nullptr,                           // Optional output: Elevation of Departure angles in [rad], Size [n_rx, n_tx, n_path_irs]
         arma::Cube<dtype> *aoa = nullptr,                           // Optional output: Azimuth of Arrival angles in [rad], Size [n_rx, n_tx, n_path_irs]
@@ -686,7 +685,7 @@ namespace quadriga_lib
     // - Polarization transfer matrix: 2x2 Jones matrix (rows = RX pol. V/H, columns = TX pol. V/H), column-major, Re/Im
     //   interleaved: rows 0-1 = (V rx, V tx), 2-3 = (H rx, V tx), 4-5 = (V rx, H tx), 6-7 = (H rx, H tx)
     // - Polarization transfer matrix must be normalized (i.e., not include the path gain)
-    // - add_fake_los_path always adds one output path: slot 0 holds the strongest LOS path (zero power if none was found);
+    // - losfirst always adds one output path: slot 0 holds the strongest LOS path (zero power if none was found);
     //   a LOS path found in the input leaves a zero-power path in its original slot
     // - Option to calculate the Doppler weights from orientation (+1 Moves towards path, -1 moves away from path)
     template <typename dtype>
@@ -707,7 +706,7 @@ namespace quadriga_lib
         arma::Cube<std::complex<dtype>> &coeff, // Output: Channel coefficients, tensor of size [n_rx, n_tx, n_path(+1)]
         arma::Cube<dtype> &delay,               // Output: Propagation delay in seconds, tensor of size [n_rx, n_tx, n_path(+1)]
         double center_freq = 0.0,               // Center frequency in [Hz]; 0 or NaN: no delay phase
-        const flag_list &flags = {},            // Options "use_absolute_delays" (LOS delay in all paths), "add_fake_los_path" (slot 0 = LOS path); default: none
+        const flag_list &flags = {},            // Options "absolute" (LOS delay in all paths), "losfirst" (slot 0 = LOS path); default: none
         const arma::Mat<std::complex<dtype>> &tx_element_gain = {}, // Optional: complex gain per Tx element and input path, before the port weights; [n_tx_elem, n_path]; empty = 1
         arma::Col<dtype> *rx_Doppler = nullptr, // Optional output: Doppler weights for moving RX, vector of length 'n_path(+1)'
         int use_kernel = 0);                    // Kernel of the antenna interpolation: 0 = auto (GENERIC), 1 = GENERIC, 2 = AVX2
@@ -734,7 +733,7 @@ namespace quadriga_lib
         std::vector<arma::Cube<std::complex<dtype>>> &coeff,           // Output: Channel coefficients, vector (n_snap) of tensors [n_rx, n_tx, n_path(+1)]
         std::vector<arma::Cube<dtype>> &delay,                         // Output: Propagation delay in seconds, vector (n_snap) of tensors [n_rx, n_tx, n_path(+1)]
         double center_freq = 0.0,                                      // Center frequency in [Hz]; 0 or NaN: no delay phase
-        const flag_list &flags = {},                                   // Options "use_absolute_delays" (LOS delay in all paths), "add_fake_los_path" (slot 0 = LOS path); default: none
+        const flag_list &flags = {},                                   // Options "absolute" (LOS delay in all paths), "losfirst" (slot 0 = LOS path); default: none
         const arma::Mat<std::complex<dtype>> &tx_element_gain = {},                    // Optional: complex gain per Tx element and input path, before the port weights; [n_tx_elem, n_path], the same for all snapshots; empty = 1
         std::vector<arma::Col<dtype>> *rx_Doppler = nullptr,           // Optional output: Doppler weights for moving RX, vector (n_snap) of vectors [n_path(+1)]
         int use_kernel = 0);                                           // Kernel of the antenna interpolation: 0 = auto (GENERIC), 1 = GENERIC, 2 = AVX2
@@ -788,16 +787,13 @@ namespace quadriga_lib
         const double_list &spread_deg = {},    // Cluster angular spreads {ASD, ASA, ESD, ESA} in [deg], >= 0
         const double_list &mean_deg = {},      // Cluster mean angles {AOD, AOA, EOD, EOA} in [deg]; NTN: EOD = -satellite elevation
         const double_list &window = {},        // Delay window {start, end} in [s], 0 <= start <= end, both included; empty = none
-        bool uplink = false,                   // Return the reversed channel; all inputs describe the downlink
-        bool normalize = true,                 // Scale the powers to sum 1 (incl. LOS); false = table powers
-        bool keep_los = false,                 // Keep the LOS direction (eq. 7.7-6); models with a LOS row only
-        bool scale_rays = false,               // Scale the cluster widths by the same factors as the angles
+        const flag_list &flags = {"normalize"}, // Options "uplink" (reversed channel), "normalize" (powers sum to 1), "keeplos" (eq. 7.7-6), "scale" (cluster widths)
         arma::cx_cube *corr = nullptr);        // Output: spatial correlation per path, [n_rx*n_tx, n_rx*n_tx, n_path]
 
     // Generate the channels of a TDL model of TR 38.901 clause 7.7.2 or TR 38.811 clause 6.9.2, or a 3GPP test profile
     // - One channel per realisation; fading per path and port pair, independent or with the spatial correlation corr; the LOS path at 0.7 max_doppler
     // - Fixed profiles of TS 38.101-4, TS 36.101 and TS 38.101-5: delays and powers as printed, no ds_kf and no beams
-    // - All inputs describe the downlink (the BS is the Tx); uplink reverses the finished channel
+    // - All inputs describe the downlink (the BS is the Tx); the flag "uplink" reverses the finished channel
     std::vector<channel<double>> get_channels_tdl(
         const std::string &model,                         // "TDL-A" to "TDL-E", "NTN-TDL-A" to "NTN-TDL-D", or "TDLA30", "TDLB100", "TDLC300", "TDLC60", "TDLD30", "TDLA10", "TDLD10", "EPA", "EVA", "ETU", "NTN-TDLA100", "NTN-TDLC5"
         arma::uword n_tx = 1,                             // Number of Tx ports, >= 1
@@ -816,8 +812,7 @@ namespace quadriga_lib
         const double_list &beam_dir_deg = {},             // Beam directions {AOD, AOA, EOD, EOA} in [deg]; not given = strongest row
         const double_list &window = {},                   // Delay window {start, end} in [s], as get_channels_cdl
         arma::uword n_sin = 32,                           // Number of waves per fading process, >= 1
-        bool uplink = false,                              // Return the reversed channel; all inputs describe the downlink
-        bool normalize = true);                           // Scale the powers to sum 1 (incl. LOS); false = table powers
+        const flag_list &flags = {"normalize"});          // Options "uplink" (reversed channel), "normalize" (powers sum to 1, incl. LOS)
 
     // MIMO correlation matrix of TS 36.101 and TS 38.101-4 for get_channels_tdl, in library port order
     // - Ports of each end in the order of generate_antenna: polarisation first, then rows, then columns; always the downlink

@@ -47,10 +47,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
     const double_list &spread_deg = {},
     const double_list &mean_deg = {},
     const double_list &window = {},
-    bool uplink = false,
-    bool normalize = true,
-    bool keep_los = false,
-    bool scale_rays = false,
+    const flag_list &flags = {"normalize"},
     arma::cx_cube *corr = nullptr);
 ```
 
@@ -66,8 +63,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
   random device
 - **`ds_kf`** *(optional)* — `{ds, kf_dB}`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns;
   K-factor in dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default
-  the model value (CDL-D 8.98, CDL-E 9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -Inf removes the LOS path (not with
-  `normalize` = false), Inf leaves only the LOS path; NaN or missing: default
+  the model value (CDL-D 8.98, CDL-E 9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -Inf removes the LOS path (not
+  without `"normalize"`), Inf leaves only the LOS path; NaN or missing: default
 - **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; omitted =
   one snapshot
 - **`tx_velocity`**, **`rx_velocity`** *(optional)* — Cartesian velocity `[v_x, v_y, v_z]` of each end in m/s in the
@@ -83,18 +80,20 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
   (Notes)
 - **`window`** *(optional)* — Delay window `{start, end}` in s, 0 <= start <= end: rows with a scaled delay outside
   lose their power, both limits included (our reading of the brick-wall window of 7.7.1); omitted = none
-- **`uplink`** *(optional)* — Return the uplink (Notes); all inputs still describe the downlink
-- **`normalize`** *(optional)* — true: the path powers sum to 1, LOS included; false: the table powers after the
-  K-factor, also after the window
-- **`keep_los`** *(optional)* — Keep the LOS direction while scaling the angles (eq. 7.7-6); models with a LOS path, not
-  with `mean_deg` (NTN models: except its EOD entry)
-- **`scale_rays`** *(optional)* — Scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the
-  angles; false: the widths of the table, as in eq. 7.7-5
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"normalize"}`; a given
+  list replaces the default list
+  - `"uplink"`: return the uplink (Notes); all inputs still describe the downlink
+  - `"normalize"`: the path powers sum to 1, LOS included; without it, the table powers after the K-factor, also after
+    the window
+  - `"keeplos"`: keep the LOS direction while scaling the angles (eq. 7.7-6); models with a LOS path, not with
+    `mean_deg` (NTN models: except its EOD entry)
+  - `"scale"`: scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the angles; without it,
+    the widths of the table, as in eq. 7.7-5
 
 ## Output:
 - **`corr`** *(optional)* — Spatial correlation of each path between the arrays (Notes), `[n_pair, n_pair, n_path]`,
   `n_pair = n_rx · n_tx`: R(a, b) = E[h_a · conj(h_b)] over the path power, for the port pairs a = `i_rx + n_rx · i_tx`
-  (0-based) of the downlink, also with `uplink`; the input `corr` of [[get_channels_tdl]]; omitted = not computed
+  (0-based) of the downlink, also with `"uplink"`; the input `corr` of [[get_channels_tdl]]; omitted = not computed
 
 ## Returns:
 - One [[channel]] per realisation, `[n_drop]`, named `"CDL-A_0"`, `"CDL-A_1"`, …:
@@ -118,7 +117,7 @@ auto chan = quadriga_lib::get_channels_cdl(bs, ut, "CDL-C", 3.5e9, 100, 1, {300e
 
 // CDL-D with K = 12 dB and an ASD of 5 degrees, LOS direction kept
 auto c2 = quadriga_lib::get_channels_cdl(bs, ut, "CDL-D", 3.5e9, 1, 1, {100e-9, 12.0}, {}, {}, {}, {},
-                                         {}, {5.0}, {}, {}, false, true, true);
+                                         {}, {5.0}, {}, {}, {"normalize", "keeplos"});
 
 // NTN-CDL-C seen at a satellite elevation of 70 degrees instead of the 50 degrees of the table
 auto c3 = quadriga_lib::get_channels_cdl(bs, ut, "NTN-CDL-C", 3.5e9, 1, 1, {50e-9}, {}, {}, {}, {}, {},
@@ -127,7 +126,7 @@ auto c3 = quadriga_lib::get_channels_cdl(bs, ut, "NTN-CDL-C", 3.5e9, 1, 1, {50e-
 // TDL-C with the spatial correlation of CDL-C between these arrays (32 x 2 ports)
 arma::cx_cube R;
 quadriga_lib::get_channels_cdl(bs, ut, "CDL-C", 3.5e9, 1, 1, {300e-9}, {}, {}, {}, {}, {}, {}, {}, {},
-                               false, true, false, false, &R);
+                               "normalize", &R);
 auto c4 = quadriga_lib::get_channels_tdl("TDL-C", 32, 2, 3.5e9, 1, 1, {300e-9},
                                          {1.0, 1e-3}, 10.0, 0.0, R);
 ```
@@ -140,15 +139,15 @@ auto c4 = quadriga_lib::get_channels_tdl("TDL-C", 32, 2, 3.5e9, 1, 1, {300e-9},
   [[calc_rician_k_factor]] counts all power at the LOS delay as LOS, also the fading row at delay 0 of CDL-D and CDL-E,
   and needs the distance of the ends, which the virtual positions do not have
 - **Uplink**: the transposed downlink (the same realisation with the same seed, the same Doppler shift), with the ends
-  swapped in all members. Keep the BS as `tx_array` and set `uplink`; swapping the arrays instead also swaps the angles
-  of the model, which is not the reciprocal channel
+  swapped in all members. Keep the BS as `tx_array` and set `"uplink"`; swapping the arrays instead also swaps the
+  angles of the model, which is not the reciprocal channel
 - **NTN** (TR 38.811 clause 6.9.1): the NTN-CDL tables hold a satellite elevation α = 50 degrees; the EOD entry of
   `mean_deg` sets another as -α (0 < α <= 90 degrees):
   - Departures: all at AOD 0 and EOD -α (TR 38.811 eq. 6.9-1), without a departure spread, so an ASD or ESD in
     `spread_deg` other than 0 throws
   - Arrivals: all elevations, the LOS included, move by α - 50 degrees after the other steps (TR 38.811 eq. 6.9-2),
     e.g. 20 degrees higher at α = 70 degrees, where the LOS arrives at 70 degrees without a ZSA request or with
-    `keep_los`. A given EOA mean is the final mean, without the shift (read literally, the equation would also
+    `"keeplos"`. A given EOA mean is the final mean, without the shift (read literally, the equation would also
     subtract α - 50 degrees from it)
   - Poles: TR 38.811 mirrors a ZOA beyond 180 degrees (360 degrees - ZOA); here the rays continue over the pole as for
     TR 38.901, e.g. above a satellite elevation of about 73 degrees the cluster-2 arrivals of NTN-CDL-A pass the zenith
@@ -187,9 +186,11 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_cdl(const 
                                                                          const double_mat &tx_velocity, const double_mat &rx_velocity,
                                                                          const double_mat &tx_orientation, const double_mat &rx_orientation,
                                                                          const double_list &spread_deg, const double_list &mean_deg,
-                                                                         const double_list &window, bool uplink, bool normalize, bool keep_los,
-                                                                         bool scale_rays, arma::cx_cube *corr)
+                                                                         const double_list &window, const flag_list &flags, arma::cx_cube *corr)
 {
+    flags.check({"uplink", "normalize", "keeplos", "scale"});
+    const bool uplink = flags.has("uplink"), normalize = flags.has("normalize"), keep_los = flags.has("keeplos"),
+               scale_rays = flags.has("scale");
     qd_arrayant_check_tx_rx(tx_array, rx_array);
     if (!std::isfinite(center_freq) || center_freq <= 0.0)
         throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");

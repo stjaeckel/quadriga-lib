@@ -19,6 +19,7 @@
 #include <catch2/matchers/catch_matchers_exception.hpp>
 
 #include "quadriga_tools.hpp"
+#include "qd_test_flags.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -137,7 +138,7 @@ TEST_CASE("calc_eigenvalues - a common Rx basis gives the means of the squared s
         REQUIRE(ev.n_cols == 1);
         REQUIRE(ev.n_slices == 1);
         check_values(ev, 0, 0, ref);
-        check_values(quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{transposed(H)}, z.n_carrier, true), 0, 0, ref);
+        check_values(quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{transposed(H)}, z.n_carrier, "tx"), 0, 0, ref);
     }
 }
 
@@ -148,9 +149,9 @@ TEST_CASE("calc_eigenvalues - the mean over a group can have a higher rank than 
     H(0, 0, 0) = H(1, 0, 1) = 1.0;
     std::vector<arma::cx_cube> h{H}, h_t{transposed(H)};
     check_values(quadriga_lib::calc_eigenvalues(h, 2), 0, 0, {0.5, 0.5});
-    check_values(quadriga_lib::calc_eigenvalues(h, 2, true), 0, 0, {1.0});
+    check_values(quadriga_lib::calc_eigenvalues(h, 2, "tx"), 0, 0, {1.0});
     check_values(quadriga_lib::calc_eigenvalues(h_t, 2), 0, 0, {1.0});
-    check_values(quadriga_lib::calc_eigenvalues(h_t, 2, true), 0, 0, {0.5, 0.5});
+    check_values(quadriga_lib::calc_eigenvalues(h_t, 2, "tx"), 0, 0, {0.5, 0.5});
 
     // [H_1, H_2] = U(:, 1:4) * diag(d) * W^H: 4 of the 6 values are not zero, but min(n_rx, n_tx) = 2
     const arma::vec d{1.5, 4.0, 0.5, 3.0};
@@ -162,7 +163,7 @@ TEST_CASE("calc_eigenvalues - the mean over a group can have a higher rank than 
     const arma::vec ref{1.125, 8.0, 0.125, 4.5, 0.0, 0.0};
     const auto ev = quadriga_lib::calc_eigenvalues(h, 2);
     check_values(ev, 0, 0, ref);
-    check_values(quadriga_lib::calc_eigenvalues(h_t, 2, true), 0, 0, ref);
+    check_values(quadriga_lib::calc_eigenvalues(h_t, 2, "tx"), 0, 0, ref);
 }
 
 TEST_CASE("calc_eigenvalues - the covariance uses the conjugate transpose")
@@ -173,13 +174,13 @@ TEST_CASE("calc_eigenvalues - the covariance uses the conjugate transpose")
     const std::vector<arma::cx_cube> h{H};
     const arma::vec ref{0.5 * (3.0 + std::sqrt(5.0)), 0.5 * (3.0 - std::sqrt(5.0))};
     check_values(quadriga_lib::calc_eigenvalues(h, 1), 0, 0, ref);
-    check_values(quadriga_lib::calc_eigenvalues(h, 1, true), 0, 0, ref);
+    check_values(quadriga_lib::calc_eigenvalues(h, 1, "tx"), 0, 0, ref);
 }
 
 TEST_CASE("calc_eigenvalues - both sides have the same non-zero values for one subcarrier")
 {
     const std::vector<arma::cx_cube> h{irregular(4, 2, 3, 0.3)};
-    const auto ev_rx = quadriga_lib::calc_eigenvalues(h, 1), ev_tx = quadriga_lib::calc_eigenvalues(h, 1, true);
+    const auto ev_rx = quadriga_lib::calc_eigenvalues(h, 1), ev_tx = quadriga_lib::calc_eigenvalues(h, 1, "tx");
     REQUIRE((ev_rx.n_rows == 4 && ev_rx.n_cols == 3 && ev_rx.n_slices == 1));
     REQUIRE((ev_tx.n_rows == 2 && ev_tx.n_cols == 3 && ev_tx.n_slices == 1));
     for (arma::uword k = 0; k < 3; ++k)
@@ -206,7 +207,7 @@ TEST_CASE("calc_eigenvalues - power, rank 1, equal eigenvalues and zeros")
         for (const arma::uword group_size : {1, 2, 6})
         {
             const std::vector<arma::cx_cube> h{irregular(3, 5, 6, 0.8), irregular(3, 5, 6, 2.1)};
-            const auto ev = quadriga_lib::calc_eigenvalues(h, group_size, tx_side);
+            const auto ev = quadriga_lib::calc_eigenvalues(h, group_size, qdt_flags({{"tx", tx_side}}));
             REQUIRE((ev.n_rows == (tx_side ? 5 : 3) && ev.n_cols == 6 / group_size && ev.n_slices == 2));
             for (arma::uword s = 0; s < 2; ++s)
                 for (arma::uword g = 0; g < ev.n_cols; ++g)
@@ -227,20 +228,20 @@ TEST_CASE("calc_eigenvalues - power, rank 1, equal eigenvalues and zeros")
         H(i) = std::polar(double(1 + i % 3), 0.4 * double(i % 3)) * std::polar(double(2 + (i / 3) % 4), 1.3 * double((i / 3) % 4));
     const double power = (1.0 + 4.0 + 9.0) * (4.0 + 9.0 + 16.0 + 25.0);
     check_values(quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{H}, 2), 0, 0, {power, 0.0, 0.0});
-    check_values(quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{H}, 2, true), 0, 0, {power, 0.0, 0.0, 0.0});
+    check_values(quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{H}, 2, "tx"), 0, 0, {power, 0.0, 0.0, 0.0});
 
     // Equal eigenvalues: scaled unitary matrices
     H.set_size(5, 5, 2);
     H.slice(0) = compose(unitary(5, 0.2), arma::vec(5, arma::fill::value(3.0)), unitary(5, 1.9));
     H.slice(1) = compose(unitary(5, 2.8), arma::vec(5, arma::fill::value(1.0)), unitary(5, 0.6));
     for (const bool tx_side : {false, true})
-        check_values(quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{H}, 2, tx_side), 0, 0,
+        check_values(quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{H}, 2, qdt_flags({{"tx", tx_side}})), 0, 0,
                      arma::vec(5, arma::fill::value(5.0)));
 
     // Zero matrix: exactly 0
     H.zeros();
     for (const bool tx_side : {false, true})
-        for (const double v : quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{H}, 0, tx_side))
+        for (const double v : quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{H}, 0, qdt_flags({{"tx", tx_side}})))
             CHECK(v == 0.0);
 }
 
@@ -261,7 +262,7 @@ TEST_CASE("calc_eigenvalues - groups, snapshots and defaults")
         for (const arma::uword group_size : {0, 1, 12})
         {
             const arma::uword n_sc = (group_size == 0) ? 24 : group_size;
-            const auto ev = quadriga_lib::calc_eigenvalues(h, group_size, tx_side);
+            const auto ev = quadriga_lib::calc_eigenvalues(h, group_size, qdt_flags({{"tx", tx_side}}));
             REQUIRE((ev.n_cols == 24 / n_sc && ev.n_slices == 3));
             for (arma::uword s = 0; s < 3; ++s)
                 for (arma::uword g = 0; g < ev.n_cols; ++g)
@@ -276,7 +277,7 @@ TEST_CASE("calc_eigenvalues - groups, snapshots and defaults")
     // Defaults: 12 subcarriers per group, Rx side
     const auto ev = quadriga_lib::calc_eigenvalues(h);
     REQUIRE((ev.n_rows == 2 && ev.n_cols == 2 && ev.n_slices == 3));
-    CHECK(arma::approx_equal(ev, quadriga_lib::calc_eigenvalues(h, 12, false), "absdiff", 1.0e-10));
+    CHECK(arma::approx_equal(ev, quadriga_lib::calc_eigenvalues(h, 12, {}), "absdiff", 1.0e-10));
     CHECK(ev(0, 0, 0) > 0.0);
 }
 
@@ -291,8 +292,8 @@ TEST_CASE("calc_eigenvalues - float agrees with double")
     for (const bool tx_side : {false, true})
         for (const arma::uword group_size : {1, 2, 4})
         {
-            const arma::fcube ev_f = quadriga_lib::calc_eigenvalues(std::vector<arma::Cube<std::complex<float>>>{H_f}, group_size, tx_side);
-            const arma::cube ev_d = quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{H_d}, group_size, tx_side);
+            const arma::fcube ev_f = quadriga_lib::calc_eigenvalues(std::vector<arma::Cube<std::complex<float>>>{H_f}, group_size, qdt_flags({{"tx", tx_side}}));
+            const arma::cube ev_d = quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{H_d}, group_size, qdt_flags({{"tx", tx_side}}));
             REQUIRE(arma::size(ev_f) == arma::size(ev_d));
             for (arma::uword g = 0; g < ev_d.n_cols; ++g)
             {
@@ -309,9 +310,9 @@ TEST_CASE("calc_eigenvalues - a non-finite entry affects only its group")
             for (const cx bad : {cx(nan_ev, 0.0), cx(0.0, nan_ev), cx(inf_ev, 0.0), cx(1.0, -inf_ev), cx(inf_ev, nan_ev)})
             {
                 std::vector<arma::cx_cube> h{irregular(n_rx, 2, 6, 0.1), irregular(n_rx, 2, 6, 0.6)};
-                const auto clean = quadriga_lib::calc_eigenvalues(h, 2, tx_side);
+                const auto clean = quadriga_lib::calc_eigenvalues(h, 2, qdt_flags({{"tx", tx_side}}));
                 h[1](n_rx - 1, 1, 3) = bad; // Group 1 of snapshot 1
-                const auto ev = quadriga_lib::calc_eigenvalues(h, 2, tx_side);
+                const auto ev = quadriga_lib::calc_eigenvalues(h, 2, qdt_flags({{"tx", tx_side}}));
                 REQUIRE(arma::size(ev) == arma::size(clean));
                 for (arma::uword s = 0; s < 2; ++s)
                     for (arma::uword g = 0; g < 3; ++g)
@@ -339,8 +340,8 @@ TEST_CASE("calc_eigenvalues - float input is computed in double precision")
         H_d(i) = cx(H_f(i));
     for (const bool tx_side : {false, true})
     {
-        const arma::fcube ev_f = quadriga_lib::calc_eigenvalues(std::vector<arma::Cube<std::complex<float>>>{H_f}, 1, tx_side);
-        const arma::cube ev_d = quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{H_d}, 1, tx_side);
+        const arma::fcube ev_f = quadriga_lib::calc_eigenvalues(std::vector<arma::Cube<std::complex<float>>>{H_f}, 1, qdt_flags({{"tx", tx_side}}));
+        const arma::cube ev_d = quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{H_d}, 1, qdt_flags({{"tx", tx_side}}));
         const double d = std::ldexp(1.0, -12), small = 0.25 * d * d; // Leading term of the smaller eigenvalue
         CHECK(std::abs(ev_d(1) - small) <= 0.01 * small);
         CHECK(std::abs((double)ev_f(1) - ev_d(1)) <= 1.0e-5 * ev_d(1));
@@ -360,7 +361,7 @@ TEST_CASE("calc_eigenvalues - powers below the range of double are not negative"
                     H *= scale;
                     if (mixed)
                         H(2, 1, 0) = cx(2.0, 1.0); // One large entry: the only eigenvalue that is not negligible is 5 / 2
-                    const auto ev = quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{H}, 2, tx_side);
+                    const auto ev = quadriga_lib::calc_eigenvalues(std::vector<arma::cx_cube>{H}, 2, qdt_flags({{"tx", tx_side}}));
                     arma::vec ref(H.n_rows == 5 && tx_side ? 4 : H.n_rows, arma::fill::zeros);
                     ref(0) = mixed ? 2.5 : double(H.n_elem) * scale * scale; // Upper limit of all eigenvalues without the large entry
                     if (mixed)
@@ -414,5 +415,10 @@ TEST_CASE("calc_eigenvalues - input validation")
         for (const arma::uword group_size : {arma::uword(5), arma::uword(24), std::numeric_limits<arma::uword>::max()})
             CHECK_THROWS_MATCHES(quadriga_lib::calc_eigenvalues(h, group_size), std::invalid_argument,
                                  Message("Input 'group_size' must divide the number of subcarriers in 'hmat'."));
+    }
+    SECTION("flags")
+    {
+        CHECK_THROWS_MATCHES(quadriga_lib::calc_eigenvalues(h, 12, "nosuchflag"), std::invalid_argument,
+                             Message("Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'tx'."));
     }
 }

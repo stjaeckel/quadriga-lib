@@ -49,7 +49,7 @@ namespace
     // Link l of a "quadriga" call against ref_rays_qd at all frequencies
     void check_qd(const quadriga_lib::gbsm_rays &r, const rays_in_t &in, arma::uword l)
     {
-        const std::vector<ref_rays_t> e = ref_rays_qd(in.sp, in.f, in.cl, in.st, in.rnd, in.fc, l, in.random_phase);
+        const std::vector<ref_rays_t> e = ref_rays_qd(in.sp, in.f, in.cl, in.st, in.rnd, in.fc, l, in.random);
         const arma::uword F = in.fc.n_elem;
         REQUIRE(r.n_ray() == e[0].delay.size());
         REQUIRE(r.n_freq() == F);
@@ -106,7 +106,7 @@ TEST_CASE("ssf_rays - quadriga matches the algorithm at one and several frequenc
     for (const cfg_t &c : cfg)
     {
         rays_in_t in = make_rays_in(scen(c.name, c.F == 2), 5, "quadriga", seed++, c.F);
-        in.random_phase = c.rp;
+        in.random = c.rp;
         set_xpr(in, seed++);
         const auto rays = call(in);
         INFO(c.name << ", " << c.F << " frequencies, random phase " << c.rp);
@@ -342,7 +342,7 @@ TEST_CASE("ssf_rays - polarisation variability follows TR 7.6.16")
         const arma::uword k = in.i_freq, N = in.N, M = in.M, NM = N * M, G = in.G;
         const double s_pv = in.sp.at("PolVar_sigma");
         const auto r0 = call(in);
-        in.pol_variability = true;
+        in.polvar = true;
         const auto r1 = call(in);
         double eta_dev = 0.0;
         for (arma::uword l = 0; l < 3; ++l)
@@ -409,17 +409,17 @@ TEST_CASE("ssf_rays - TR and quadriga rays are swap-reciprocal for mirrored inpu
         arma::cube ph, ra, rb;
         arma::mat x;
         ph = quadriga_lib::gbsm_init(sp, "cluster", 23);
-        a.rnd = quadriga_lib::gbsm_draw(sp, "cluster", a.tx, a.rx, ph, {}, -1, "Comb256", {}, {}, {"dual_mobility", "horizontal"});
-        b.rnd = quadriga_lib::gbsm_draw(sp, "cluster", b.tx, b.rx, ph, {}, -1, "Comb256", {}, {}, {"dual_mobility", "horizontal"});
+        a.rnd = quadriga_lib::gbsm_draw(sp, "cluster", a.tx, a.rx, ph, {}, -1, "Comb256", {}, {}, {"dual", "horizontal"});
+        b.rnd = quadriga_lib::gbsm_draw(sp, "cluster", b.tx, b.rx, ph, {}, -1, "Comb256", {}, {}, {"dual", "horizontal"});
         ph = quadriga_lib::gbsm_init(sp, "cluster", 23, 0);
-        x = quadriga_lib::gbsm_draw(sp, "cluster", a.tx, a.rx, ph, {}, 0, "Comb256", {}, {}, {"dual_mobility", "horizontal"});
+        x = quadriga_lib::gbsm_draw(sp, "cluster", a.tx, a.rx, ph, {}, 0, "Comb256", {}, {}, {"dual", "horizontal"});
         a.rnd_freq.slice(0) = x;
-        x = quadriga_lib::gbsm_draw(sp, "cluster", b.tx, b.rx, ph, {}, 0, "Comb256", {}, {}, {"dual_mobility", "horizontal"});
+        x = quadriga_lib::gbsm_draw(sp, "cluster", b.tx, b.rx, ph, {}, 0, "Comb256", {}, {}, {"dual", "horizontal"});
         b.rnd_freq.slice(0) = x;
         ph = quadriga_lib::gbsm_init(sp, "ray", 23, qd ? -1 : 0);
-        x = quadriga_lib::gbsm_draw(sp, "ray", a.tx, a.rx, ph, {}, qd ? -1 : 0, "Comb256", {}, fc, {"dual_mobility", "horizontal"});
+        x = quadriga_lib::gbsm_draw(sp, "ray", a.tx, a.rx, ph, {}, qd ? -1 : 0, "Comb256", {}, fc, {"dual", "horizontal"});
         ra = arma::cube(x.memptr(), x.n_rows, x.n_cols, 1);
-        x = quadriga_lib::gbsm_draw(sp, "ray", b.tx, b.rx, ph, {}, qd ? -1 : 0, "Comb256", {}, fc, {"dual_mobility", "horizontal"});
+        x = quadriga_lib::gbsm_draw(sp, "ray", b.tx, b.rx, ph, {}, qd ? -1 : 0, "Comb256", {}, fc, {"dual", "horizontal"});
         rb = arma::cube(x.memptr(), x.n_rows, x.n_cols, 1);
         const out_t ca = run(sp, a, method), cb = run(sp, b, method);
         lsp_stats_t sa = make_lsp_stats(a, 262), sb = sa;
@@ -433,9 +433,9 @@ TEST_CASE("ssf_rays - TR and quadriga rays are swap-reciprocal for mirrored inpu
                 INFO(method << ", eta " << (p == 1));
                 std::vector<quadriga_lib::gbsm_rays> A, B;
                 quadriga_lib::ssf_rays(sp, a.tx, a.rx, fc, a.lsp, sa.mu, sa.sigma, ca.delay, ca.power, ca.aod, ca.eod,
-                                       ca.aoa, ca.eoa, ra, A, method, 0, a.eps, qdt_flags({{"pol_variability", p == 1}, {"random_phase", true}}));
+                                       ca.aoa, ca.eoa, ra, A, method, 0, a.eps, qdt_flags({{"polvar", p == 1}, {"random", true}}));
                 quadriga_lib::ssf_rays(sp, b.tx, b.rx, fc, b.lsp, sb.mu, sb.sigma, cb.delay, cb.power, cb.aod, cb.eod,
-                                       cb.aoa, cb.eoa, rb, B, method, 0, b.eps, qdt_flags({{"pol_variability", p == 1}, {"random_phase", true}}));
+                                       cb.aoa, cb.eoa, rb, B, method, 0, b.eps, qdt_flags({{"polvar", p == 1}, {"random", true}}));
                 double d_ang = 0.0, d_rel = 0.0, d_M = 0.0;
                 for (arma::uword l = 0; l < 6; ++l)
                     for (arma::uword i = 0; i < A[l].n_ray(); ++i)
@@ -467,7 +467,7 @@ TEST_CASE("ssf_rays - quadriga input validation")
     const arma::uword NM = base.N * base.M, b14 = 13 * NM + base.N;
     const std::vector<std::pair<void (*)(rays_in_t &), std::string>> bad = {
         {[](rays_in_t &x) { x.i_freq = 1; }, "Input 'i_freq' must select the first frequency for method 'quadriga'."},
-        {[](rays_in_t &x) { x.pol_variability = true; }, "Flag 'pol_variability' applies to the TR methods only."},
+        {[](rays_in_t &x) { x.polvar = true; }, "Flag 'polvar' applies to the TR methods only."},
         {[](rays_in_t &x) { x.f.lsp(2, 1, 7) = 0.0; }, "Input 'lsp' must be finite and > 0."},
         {[](rays_in_t &x) { x.f.lsp(0, 0, 7) = NAN; },
          "Input 'lsp' must be finite and > 0."}};

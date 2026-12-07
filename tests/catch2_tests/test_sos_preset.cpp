@@ -227,7 +227,7 @@ TEST_CASE("sos_preset - the documented generation gives tables of the same quali
         arma::vec acf, dist;
         spatial_freq = quadriga_lib::sos_preset(p.name, &acf, &dist);
         REQUIRE(spatial_freq.n_rows == p.n_coeff);
-        regen = quadriga_lib::sos_generate(acf, dist, p.n_coeff, (arma::vec *)nullptr, (arma::mat *)nullptr, 3, true, 300, true, 0.005, 15.0 / 49.75, 0.1, p.seed);
+        regen = quadriga_lib::sos_generate(acf, dist, p.n_coeff, (arma::vec *)nullptr, (arma::mat *)nullptr, 3, 300, 0.005, 15.0 / 49.75, 0.1, p.seed);
         REQUIRE(regen.n_rows == p.n_coeff);
 
         double mse_ship = quadriga_lib::sos_calc_mse(spatial_freq, acf, dist, (double *)nullptr, (double *)nullptr, (arma::vec *)nullptr, (arma::mat *)nullptr, 100);

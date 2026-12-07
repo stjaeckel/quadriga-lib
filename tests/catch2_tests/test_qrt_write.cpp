@@ -11,6 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include "quadriga_channel.hpp"
+#include "qd_test_flags.hpp"
 
 #include <cstdio>
 #include <cmath>
@@ -83,7 +84,7 @@ TEST_CASE("QRT Write - init writes a parseable header")
     std::vector<std::string> dest_names = {"RX0", "RX1"};
     arma::u32_vec cir_offset = {0u, 2u};
 
-    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, 3, false);
+    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, 3);
 
     arma::uword n_cir, n_orig, n_dest, n_freq;
     int version;
@@ -133,7 +134,7 @@ TEST_CASE("QRT Write - scalar init selects v6")
     std::vector<std::string> dest_names = {"RX"};
     arma::u32_vec cir_offset = {0u};
 
-    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, 1, true);
+    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, 1, "scalar");
 
     arma::uword n_freq;
     int version;
@@ -154,7 +155,7 @@ TEST_CASE("QRT Write - v5 files store Hz, older v5 files store GHz")
 
     arma::fvec freq = {3.75e9f, 28.0e9f};
     arma::fmat cir_pos(1, 3, arma::fill::zeros);
-    quadriga_lib::qrt_file_init(fn, freq, cir_pos, arma::fmat(), {"RX"}, {0u}, 1, false);
+    quadriga_lib::qrt_file_init(fn, freq, cir_pos, arma::fmat(), {"RX"}, {0u}, 1);
     std::vector<path> paths = {make_em_path(0, 1, 2, {10})};
     arma::fvec tx_pos = {10.0f, 0.0f, 0.0f};
     quadriga_lib::qrt_file_append(fn, paths, tx_pos, {}, "TX");
@@ -191,9 +192,9 @@ TEST_CASE("QRT Write - v5 files store Hz, older v5 files store GHz")
 
         arma::vec read_freq, read_freq_cached;
         std::vector<arma::mat> path_gain, path_gain_cached;
-        quadriga_lib::qrt_file_read<double>(fn, {0}, 0, false, true, &read_freq, nullptr, nullptr, nullptr, nullptr, nullptr,
+        quadriga_lib::qrt_file_read<double>(fn, {0}, 0, "normalize", &read_freq, nullptr, nullptr, nullptr, nullptr, nullptr,
                                             nullptr, &path_gain);
-        quadriga_lib::qrt_file_read<double>(fn, {0}, 0, false, true, &read_freq_cached, nullptr, nullptr, nullptr, nullptr, nullptr,
+        quadriga_lib::qrt_file_read<double>(fn, {0}, 0, "normalize", &read_freq_cached, nullptr, nullptr, nullptr, nullptr, nullptr,
                                             nullptr, &path_gain_cached, nullptr, nullptr, nullptr, nullptr, nullptr,
                                             nullptr, nullptr, nullptr, nullptr, nullptr, &stream, &cache);
         CHECK(arma::approx_equal(read_freq, expected_Hz, "reldiff", 1.0e-6));
@@ -228,39 +229,41 @@ TEST_CASE("QRT Write - init argument validation")
     arma::u32_vec off = {0u};
 
     // Empty frequency vector.
-    CHECK_THROWS_AS(quadriga_lib::qrt_file_init(fn, arma::fvec(), cir_pos, cir_orient, names, off, 1, false),
+    CHECK_THROWS_AS(quadriga_lib::qrt_file_init(fn, arma::fvec(), cir_pos, cir_orient, names, off, 1),
                     std::invalid_argument);
     // Frequencies: non-finite or <= 0; below 1 kHz in an EM file (an acoustic file may go lower)
     for (float f : {NAN, INFINITY, 0.0f, -1.0e9f})
-        CHECK_THROWS_WITH(quadriga_lib::qrt_file_init(fn, arma::fvec{3.0e9f, f}, cir_pos, cir_orient, names, off, 1, true),
+        CHECK_THROWS_WITH(quadriga_lib::qrt_file_init(fn, arma::fvec{3.0e9f, f}, cir_pos, cir_orient, names, off, 1, "scalar"),
                           "Input 'center_freq' must be finite and > 0.");
-    CHECK_THROWS_WITH(quadriga_lib::qrt_file_init(fn, arma::fvec{3.0e9f, 999.0f}, cir_pos, cir_orient, names, off, 1, false),
+    CHECK_THROWS_WITH(quadriga_lib::qrt_file_init(fn, arma::fvec{3.0e9f, 999.0f}, cir_pos, cir_orient, names, off, 1),
                       "Input 'center_freq' must be at least 1 kHz for an EM file.");
-    quadriga_lib::qrt_file_init(fn, arma::fvec{1000.0f}, cir_pos, cir_orient, names, off, 1, false);
-    quadriga_lib::qrt_file_init(fn, arma::fvec{20.0f}, cir_pos, cir_orient, names, off, 1, true);
+    quadriga_lib::qrt_file_init(fn, arma::fvec{1000.0f}, cir_pos, cir_orient, names, off, 1);
+    quadriga_lib::qrt_file_init(fn, arma::fvec{20.0f}, cir_pos, cir_orient, names, off, 1, "scalar");
     std::remove(fn.c_str());
     // n_orig == 0.
-    CHECK_THROWS_AS(quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, cir_pos, cir_orient, names, off, 0, false),
+    CHECK_THROWS_AS(quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, cir_pos, cir_orient, names, off, 0),
                     std::invalid_argument);
     // cir_pos wrong shape.
-    CHECK_THROWS_AS(quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, arma::fmat(2, 2), cir_orient, names, off, 1, false),
+    CHECK_THROWS_AS(quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, arma::fmat(2, 2), cir_orient, names, off, 1),
                     std::invalid_argument);
     // names / offset length mismatch.
     CHECK_THROWS_AS(quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, cir_pos, cir_orient,
-                                                       std::vector<std::string>{"a", "b"}, off, 1, false),
+                                                       std::vector<std::string>{"a", "b"}, off, 1),
                     std::invalid_argument);
     // cir_offset: non-decreasing and at most the number of CIRs (here 2); a destination may have no CIRs
     const std::vector<std::string> abc = {"a", "b", "c"};
     for (const arma::u32_vec &bad : {arma::u32_vec{0u, 3u, 3u}, arma::u32_vec{0u, 1u, 0u}, arma::u32_vec{0u, 5u, 1u}})
-        CHECK_THROWS_WITH(quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, cir_pos, cir_orient, abc, bad, 1, false),
+        CHECK_THROWS_WITH(quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, cir_pos, cir_orient, abc, bad, 1),
                           "Input 'cir_offset' must be non-decreasing and at most the number of CIRs.");
     for (const arma::u32_vec &ok : {arma::u32_vec{0u, 1u, 1u}, arma::u32_vec{0u, 2u, 2u}})
     {
-        quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, cir_pos, cir_orient, abc, ok, 1, false);
+        quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, cir_pos, cir_orient, abc, ok, 1);
         std::remove(fn.c_str());
     }
-    quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, arma::fmat(0, 3), cir_orient, abc, arma::u32_vec{0u, 0u, 0u}, 1, false);
+    quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, arma::fmat(0, 3), cir_orient, abc, arma::u32_vec{0u, 0u, 0u}, 1);
     std::remove(fn.c_str());
+    CHECK_THROWS_WITH(quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, cir_pos, cir_orient, names, off, 1, "nosuchflag"),
+                      "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'scalar'.");
 }
 
 TEST_CASE("QRT Write - init leaves an existing file unchanged when an input is invalid")
@@ -283,21 +286,21 @@ TEST_CASE("QRT Write - init leaves an existing file unchanged when an input is i
     // RX name with 256 characters (the second of two names)
     std::vector<std::string> names = {"RX", std::string(256, 'a')};
     arma::u32_vec off = {0u, 1u};
-    CHECK_THROWS_AS(quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, cir_pos, cir_orient, names, off, 1, false),
+    CHECK_THROWS_AS(quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, cir_pos, cir_orient, names, off, 1),
                     std::invalid_argument);
     CHECK(slurp() == content);
 
     // The first CIR offset must be 0 (the reader rejects other files)
     names = {"RX1", "RX2"};
     off = {1u, 1u};
-    CHECK_THROWS_AS(quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, cir_pos, cir_orient, names, off, 1, false),
+    CHECK_THROWS_AS(quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, cir_pos, cir_orient, names, off, 1),
                     std::invalid_argument);
     CHECK(slurp() == content);
 
     // A name with 255 characters is valid and reads back
     names = {std::string(255, 'b')};
     off = {0u};
-    quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, cir_pos, cir_orient, names, off, 1, false);
+    quadriga_lib::qrt_file_init(fn, arma::fvec{1.0e9f}, cir_pos, cir_orient, names, off, 1);
     std::vector<std::string> names_read;
     quadriga_lib::qrt_file_parse(fn, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &names_read);
     CHECK(names_read == names);
@@ -315,7 +318,7 @@ TEST_CASE("QRT Write - append then read_raw round-trip (EM)")
     std::vector<std::string> dest_names = {"RX"};
     arma::u32_vec cir_offset = {0u};
 
-    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, nOrig, false);
+    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, nOrig);
 
     // Build paths for origin 0: CIR 0 gets a LOS and a 1-transmission path; CIR 2 gets an 8-segment path
     // that crosses the inline/history boundary. CIR 1 stays empty.
@@ -395,7 +398,7 @@ TEST_CASE("QRT Write - scalar append then read_raw round-trip (v6)")
     std::vector<std::string> dest_names = {"RX"};
     arma::u32_vec cir_offset = {0u};
 
-    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, nOrig, true);
+    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, nOrig, "scalar");
 
     std::vector<path> paths;
     paths.push_back(make_scalar_path(0, 2, nFreq, {50, 60})); // scalar, 2 segments
@@ -438,7 +441,7 @@ TEST_CASE("QRT Write - read reserved-but-unwritten origin")
     std::vector<std::string> dest_names = {"RX"};
     arma::u32_vec cir_offset = {0u};
 
-    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, nOrig, false);
+    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, nOrig);
 
     // Write only origin 0 (fills the first free slot); origins 1 and 2 stay reserved.
     std::vector<path> paths = {make_em_path(0, 1, 1, {10})};
@@ -459,7 +462,7 @@ TEST_CASE("QRT Write - read reserved-but-unwritten origin")
     std::vector<arma::Col<double>> path_length;
     std::vector<arma::Mat<double>> path_gain;
     std::vector<arma::u32_vec> n_interact;
-    quadriga_lib::qrt_file_read<double>(fn, {0}, 1, false, false, nullptr, &tx_pos_out, nullptr,
+    quadriga_lib::qrt_file_read<double>(fn, {0}, 1, {}, nullptr, &tx_pos_out, nullptr,
                                         nullptr, nullptr, nullptr, nullptr, &path_gain,
                                         &path_length, nullptr, nullptr, nullptr, nullptr, nullptr,
                                         nullptr, &n_interact, nullptr, nullptr);
@@ -482,7 +485,7 @@ TEST_CASE("QRT Write - append throws when all slots are full")
     std::vector<std::string> dest_names = {"RX"};
     arma::u32_vec cir_offset = {0u};
 
-    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, 2, false);
+    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, 2);
 
     std::vector<path> paths = {make_em_path(0, 1, 1, {5})};
     arma::fvec tx_pos = {0.0f, 0.0f, 0.0f};
@@ -513,7 +516,7 @@ TEST_CASE("QRT Write - append rejects an origin table without all three angles")
     // append writes at the offsets of format 7, so it must refuse such a file
     std::string fn = "tests/data/test_write_orig_fmt.qrt";
     quadriga_lib::qrt_file_init(fn, arma::fvec{3.75e9f}, arma::fmat(1, 3, arma::fill::zeros), arma::fmat(),
-                                       {"RX"}, arma::u32_vec{0u}, 2, false);
+                                       {"RX"}, arma::u32_vec{0u}, 2);
     {
         // The origin table ends the file of qrt_file_init: format byte, 6 * n_orig floats, n_orig offsets
         std::fstream f(fn, std::ios::in | std::ios::out | std::ios::binary | std::ios::ate);
@@ -548,7 +551,7 @@ TEST_CASE("QRT Write - append validates path against file")
     std::vector<std::string> dest_names = {"RX"};
     arma::u32_vec cir_offset = {0u};
 
-    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, 2, false);
+    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, 2);
     arma::fvec tx_pos = {0.0f, 0.0f, 0.0f};
 
     // i_cir out of range (file has 2 CIRs).
@@ -581,7 +584,7 @@ TEST_CASE("QRT Write - read_raw with shared stream and cache")
     std::vector<std::string> dest_names = {"RX"};
     arma::u32_vec cir_offset = {0u};
 
-    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, nOrig, false);
+    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, nOrig);
 
     std::vector<path> p0 = {make_em_path(0, 2, 1, {1, 2}), make_em_path(1, 1, 1, {3})};
     std::vector<path> p1 = {make_em_path(0, 1, 1, {9})};
@@ -616,7 +619,7 @@ TEST_CASE("QRT Write - append after an orientation that rounds to 0 in float")
         arma::mat cir_ori(3, 3, arma::fill::zeros);
         cir_ori.col(0).fill(1e-50); // bank: non-zero in double, 0.0f in float
         cir_ori(1, 2) = 0.25;       // heading of CIR 1 is stored
-        quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_ori, {"RX"}, {0}, 3, scalar);
+        quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_ori, {"RX"}, {0}, 3, qdt_flags({{"scalar", scalar}}));
 
         auto mk = [&](unsigned i_cir, unsigned nSEG, std::vector<uint8_t> t)
         { return scalar ? make_scalar_path(i_cir, nSEG, 2, t) : make_em_path(i_cir, nSEG, 2, t); };
@@ -671,7 +674,7 @@ TEST_CASE("QRT Write - append after an orientation that rounds to 0 in float")
         {
             arma::mat rx_pos, rx_ori;
             std::vector<arma::u32_vec> n_interact;
-            quadriga_lib::qrt_file_read<double>(fn, {c}, 0, false, true, nullptr, nullptr, nullptr, &rx_pos, &rx_ori, nullptr, nullptr,
+            quadriga_lib::qrt_file_read<double>(fn, {c}, 0, "normalize", nullptr, nullptr, nullptr, &rx_pos, &rx_ori, nullptr, nullptr,
                                                 nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &n_interact);
             CHECK(arma::approx_equal(rx_pos, cir_pos.row(c).t(), "absdiff", 0.0));
             CHECK(rx_ori(2) == (c == 1 ? 0.25 : 0.0));
@@ -691,7 +694,7 @@ TEST_CASE("QRT Write - uplink read returns the transposed M")
         std::string fn = scalar ? "tests/data/test_write_uplink_v6.qrt" : "tests/data/test_write_uplink_v5.qrt";
         arma::vec freq = scalar ? arma::vec{1000.0, 2000.0} : arma::vec{3.5e9, 28.0e9};
         arma::mat cir_pos = {{1.0, 2.0, 3.0}};
-        quadriga_lib::qrt_file_init(fn, freq, cir_pos, arma::mat(), {"RX"}, {0}, 1, scalar);
+        quadriga_lib::qrt_file_init(fn, freq, cir_pos, arma::mat(), {"RX"}, {0}, 1, qdt_flags({{"scalar", scalar}}));
 
         auto mk = [&](unsigned nSEG, std::vector<uint8_t> t)
         { return scalar ? make_scalar_path(0, nSEG, 2, t) : make_em_path(0, nSEG, 2, t); };
@@ -702,9 +705,9 @@ TEST_CASE("QRT Write - uplink read returns the transposed M")
         {
             std::vector<arma::mat> v_pg_dl, v_pg_ul;
             std::vector<arma::cube> v_M_dl, v_M_ul;
-            quadriga_lib::qrt_file_read<double>(fn, {0}, 0, false, normalize_polmat, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+            quadriga_lib::qrt_file_read<double>(fn, {0}, 0, qdt_flags({{"normalize", normalize_polmat != 0}}), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                                 &v_pg_dl, nullptr, &v_M_dl, nullptr, nullptr, nullptr, nullptr, nullptr);
-            quadriga_lib::qrt_file_read<double>(fn, {0}, 0, true, normalize_polmat, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+            quadriga_lib::qrt_file_read<double>(fn, {0}, 0, qdt_flags({{"uplink", true}, {"normalize", normalize_polmat != 0}}), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                                 &v_pg_ul, nullptr, &v_M_ul, nullptr, nullptr, nullptr, nullptr, nullptr);
             const arma::mat pg_dl = v_pg_dl.at(0), pg_ul = v_pg_ul.at(0);
             const arma::cube M_dl = v_M_dl.at(0), M_ul = v_M_ul.at(0);
@@ -753,7 +756,7 @@ TEST_CASE("QRT Write - origin position and orientation shapes")
     arma::fmat cir_pos(1, 3, arma::fill::zeros), cir_orient;
     std::vector<std::string> dest_names = {"RX"};
     arma::u32_vec cir_offset = {0u};
-    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, 3, false);
+    quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orient, dest_names, cir_offset, 3);
     std::vector<path> paths = {make_em_path(0, 0, 1, {})};
 
     const arma::fmat row_pos = {1.0f, 2.0f, 3.0f}, row_ori = {0.1f, 0.2f, 0.3f};
@@ -776,7 +779,7 @@ TEST_CASE("QRT Write - origin position and orientation shapes")
     {
         INFO("origin " << i_orig);
         arma::fmat tx_pos(1, 7), tx_ori(1, 7); // any previous size: outputs are set to [3, 1]
-        quadriga_lib::qrt_file_read<float>(fn, {0}, i_orig, false, true, nullptr, &tx_pos, &tx_ori);
+        quadriga_lib::qrt_file_read<float>(fn, {0}, i_orig, "normalize", nullptr, &tx_pos, &tx_ori);
         CHECK(arma::approx_equal(tx_pos, col_pos, "absdiff", 0.0f));
         CHECK(arma::approx_equal(tx_ori, i_orig < 2 ? col_ori : zeros, "absdiff", 0.0f));
     }

@@ -5,9 +5,10 @@
 // Sum-of-sinusoids generators with fuzzed frequencies, phases, ACF tables and positions (also with outputs that
 // alias inputs): sos_preset, sos_init, sos_acfi, sos_val, sos_map, sos_randn / sos_rand / sos_randi,
 // sos_remove_bias, sos_acf_2d, sos_acf_approx, sos_calc_mse, sos_acf_estimate, sos_generate
-// Two devices in sos_val and sos_remove_bias: both values of 'reciprocal', with scale 1 or a fuzzed scale
+// Two devices in sos_val and sos_remove_bias: with and without the flag 'reciprocal', with scale 1 or a fuzzed scale
 
 #include "fuzz_target.hpp"
+#include "../../catch2_tests/qd_test_flags.hpp"
 
 // A seed >= 0 or an invalid negative one (-1, the system random device, is left out to keep inputs repeatable)
 static arma::sword seed(fz::input &in)
@@ -91,7 +92,7 @@ static void run(fz::input &in)
         // val is a fresh matrix or one of the inputs
         arma::Mat<T> *out[] = {&val, &pos, &pos_b, &phase};
         arma::Mat<T> *v = out[in.ConsumeIntegralInRange<int>(0, 7) < 5 ? 0 : in.ConsumeIntegralInRange<int>(0, 3)];
-        fz::clean([&] { quadriga_lib::sos_val(spatial_freq, phase, pos, *v, fz::opt(use_b, pos_b), scale_b, reciprocal, uniform, kernel); });
+        fz::clean([&] { quadriga_lib::sos_val(spatial_freq, phase, pos, *v, fz::opt(use_b, pos_b), scale_b, qdt_flags({{"reciprocal", reciprocal}, {"uniform", uniform}}), kernel); });
         break;
     }
     case 2:
@@ -101,7 +102,7 @@ static void run(fz::input &in)
         if (in.ConsumeBool() && !map.empty())
             map[0].set_size(in.size(3), in.size(3), in.size(3));
         const int mode = in.ConsumeIntegralInRange<int>(0, 3);
-        fz::clean([&] { quadriga_lib::sos_map(spatial_freq, phase, x, map, fz::opt(mode & 1, y), fz::opt(mode & 2, z), uniform, kernel); });
+        fz::clean([&] { quadriga_lib::sos_map(spatial_freq, phase, x, map, fz::opt(mode & 1, y), fz::opt(mode & 2, z), qdt_flags({{"uniform", uniform}}), kernel); });
         break;
     }
     case 3:
@@ -127,7 +128,7 @@ static void run(fz::input &in)
         arma::Mat<T> offset, mean_before;
         const int outs = in.ConsumeIntegralInRange<int>(0, 3);
         arma::Mat<T> *off = outs & 1 ? (in.ConsumeBool() ? &offset : &pos_b) : nullptr; // pos_b as output may clash
-        fz::clean([&] { quadriga_lib::sos_remove_bias(spatial_freq, phase, pos, fz::opt(use_b, pos_b), scale_b, reciprocal, off,
+        fz::clean([&] { quadriga_lib::sos_remove_bias(spatial_freq, phase, pos, fz::opt(use_b, pos_b), scale_b, qdt_flags({{"reciprocal", reciprocal}}), off,
                                                       outs & 2 ? &mean_before : nullptr); });
         break;
     }
@@ -185,8 +186,8 @@ static void run(fz::input &in)
         const T tail_weight = in.ConsumeBool() ? in.value<T>() : T(0.1);
         const uint8_t outs = in.ConsumeIntegral<uint8_t>();
         fz::clean([&] { f_out = quadriga_lib::sos_generate(acf, dist, n_coeff, outs & 1 ? (outs & 4 ? &acf : &ase) : nullptr,
-                                                           outs & 2 ? &dir : nullptr, n_dim, uniform_smp, n_dir, random_init, f_min, f_max,
-                                                           tail_weight, seed(in)); });
+                                                           outs & 2 ? &dir : nullptr, n_dim, n_dir, f_min, f_max,
+                                                           tail_weight, seed(in), qdt_flags({{"regular", uniform_smp}, {"random", random_init}})); });
         break;
     }
     default:

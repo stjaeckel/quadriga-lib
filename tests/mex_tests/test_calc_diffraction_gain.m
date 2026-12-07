@@ -107,16 +107,16 @@ assertElementsAlmostEqual( abs(xpr_e2(7) + 1i*xpr_e2(8)), 1.0, 'absolute', 1e-9 
 assertElementsAlmostEqual( xpr_e2(3:6), zeros(4,1), 'absolute', 1e-9 );             % off-diagonals
 assertElementsAlmostEqual( 0.5*sum(xpr_e2.^2), 1.0, 'absolute', 1e-9 );             % normalization
 
-%% scalar_mode
+%% Flag 'scalar'
 
-% Scalar transmission (arg 12 = true). At normal incidence TE == TM, so scalar
+% Scalar transmission (arg 12 = 'scalar'). At normal incidence TE == TM, so scalar
 % equals EM. xprmat collapses to [2, n_pos].
-[g_sc, xpr_sc] = quadriga_lib.calc_diffraction_gain( orig_in, dest_in, cube, eps2_ind, eps2_st, 10e9, 0, 0, [], 0, 0, true );
+[g_sc, xpr_sc] = quadriga_lib.calc_diffraction_gain( orig_in, dest_in, cube, eps2_ind, eps2_st, 10e9, 0, 0, [], 0, 0, 'scalar' );
 assertElementsAlmostEqual( g_sc, g_e2, 'absolute', 1e-9 );   % scalar == EM at normal incidence
 assertTrue( isequal( size(xpr_sc), [2, 1] ) );
 
 % Scalar clear path -> gain 1, coefficient (1,0).
-[g_sc_c, xpr_sc_c] = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, eps2_ind, eps2_st, 10e9, 0, 0, [], 0, 0, true );
+[g_sc_c, xpr_sc_c] = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, eps2_ind, eps2_st, 10e9, 0, 0, [], 0, 0, 'scalar' );
 assertElementsAlmostEqual( g_sc_c, 1.0, 'absolute', 1e-12 );
 assertTrue( isequal( size(xpr_sc_c), [2, 1] ) );
 assertElementsAlmostEqual( xpr_sc_c, [1;0], 'absolute', 1e-12 );
@@ -182,54 +182,54 @@ mtl_slab = repmat([n^2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0], 12, 1);
 [slab_ind, slab_st] = m2p(mtl_slab);
 orig_fp = [ -10.0, 0.0, 0.0 ];
 dest_fp = [  10.0, 0.0, 0.0 ];     % normal incidence through both faces
-g_on  = quadriga_lib.calc_diffraction_gain( orig_fp, dest_fp, slab, slab_ind, slab_st, f, 0, 0, [], 0, 0, false, 0.0 );
-g_off = quadriga_lib.calc_diffraction_gain( orig_fp, dest_fp, slab, slab_ind, slab_st, f, 0, 0, [], 0, 0, false, 1.0 );
+g_on  = quadriga_lib.calc_diffraction_gain( orig_fp, dest_fp, slab, slab_ind, slab_st, f, 0, 0, [], 0, 0, {}, 0.0 );
+g_off = quadriga_lib.calc_diffraction_gain( orig_fp, dest_fp, slab, slab_ind, slab_st, f, 0, 0, [], 0, 0, {}, 1.0 );
 assertTrue( g_on  > 0 && g_on  <= 1 + 1e-9 );
 assertTrue( g_off > 0 && g_off <= 1 + 1e-9 );
 assertTrue( g_on > g_off + 1e-3 );   % half-wave resonance enhances transmission
 
-%% apply_fspl / apply_phase
+%% Flags 'fspl' and 'phase'
 
-% Both flags default to false.
+% The flags default to none.
 [g_def, x_def, c_def] = quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 1e9, 2 );
-[g_exp, x_exp, c_exp] = quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 1e9, 2, 0, [], 0, 0, false, 0.0, false, false );
+[g_exp, x_exp, c_exp] = quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 1e9, 2, 0, [], 0, 0, {}, 0.0 );
 assertElementsAlmostEqual( g_def, g_exp, 'absolute', 1e-14 );
 assertElementsAlmostEqual( x_def, x_exp, 'absolute', 1e-14 );
 assertElementsAlmostEqual( c_def, c_exp, 'absolute', 1e-14 );
 
 % Clear 5 m path at 1 GHz: the diffraction gain is 1, so the returned gain with
-% apply_fspl is pure FSPL = 32.45 + 20*log10(f_GHz) + 20*log10(d).
+% 'fspl' is pure FSPL = 32.45 + 20*log10(f_GHz) + 20*log10(d).
 d_clr = 5.0; f_clr = 1e9;
 g_rel = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, f_clr, 0 );
-g_abs = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, f_clr, 0, 0, [], 0, 0, false, 0.0, true );
+g_abs = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, f_clr, 0, 0, [], 0, 0, 'fspl' );
 assertElementsAlmostEqual( g_rel, 1.0, 'absolute', 1e-12 );
 loss_dB = 32.45 + 20*log10(f_clr/1e9) + 20*log10(d_clr);
 assertElementsAlmostEqual( g_abs, 10^(-0.1*loss_dB), 'relative', 1e-9 );
 
 % Scalar mode: 1/r spreading plus ISO 9613-1 air absorption. At 125 Hz the
 % absorption over 5 m is far below 0.1 dB, so the result sits just under 1/d^2.
-g_ac = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, 125.0, 0, 0, [], 0, 0, true, 0.0, true );
+g_ac = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, 125.0, 0, 0, [], 0, 0, {'scalar', 'fspl'} );
 assertElementsAlmostEqual( g_ac, 1/d_clr^2, 'relative', 1e-3 );
 assertTrue( g_ac < 1/d_clr^2 );
 
 % Absorption grows with frequency, and EM at the same frequency differs (it
 % carries the 20*log10(f_GHz) term that scalar mode does not have).
-g_hi = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, 16000.0, 0, 0, [], 0, 0, true, 0.0, true );
-g_em = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, 16000.0, 0, 0, [], 0, 0, false, 0.0, true );
+g_hi = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, 16000.0, 0, 0, [], 0, 0, {'scalar', 'fspl'} );
+g_em = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, 16000.0, 0, 0, [], 0, 0, 'fspl' );
 assertTrue( g_hi < g_ac );
 assertTrue( abs(g_em - g_hi) > 1e-12 );
 
 % Per-row distance: 5 m vs 10 m is exactly a factor of 4 in power.
 orig_2d = [ -20, 0, 0.5 ; -20, 0, 0.5 ];
 dest_2d = [ -15, 0, 0.5 ; -10, 0, 0.5 ];
-g_2d = quadriga_lib.calc_diffraction_gain( orig_2d, dest_2d, cube, mtl_ind, mtl_st, 1e9, 0, 0, [], 0, 0, false, 0.0, true );
+g_2d = quadriga_lib.calc_diffraction_gain( orig_2d, dest_2d, cube, mtl_ind, mtl_st, 1e9, 0, 0, [], 0, 0, 'fspl' );
 assertTrue( isequal( size(g_2d), [2, 1] ) );
 assertElementsAlmostEqual( g_2d(1)/g_2d(2), 4.0, 'relative', 1e-9 );
 
-% apply_phase rotates xprmat by exp(-1i*2*pi*d/lambda). On a clear path the
+% 'phase' rotates xprmat by exp(-1i*2*pi*d/lambda). On a clear path the
 % Jones matrix is the identity, so VV and HH equal the bare phasor and the
 % magnitude stays 1 (xprmat remains normalized).
-[~, xpr_ph] = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, f_clr, 0, 0, [], 0, 0, false, 0.0, false, true );
+[~, xpr_ph] = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, f_clr, 0, 0, [], 0, 0, 'phase' );
 assertTrue( isequal( size(xpr_ph), [8, 1] ) );
 ph_exp = exp( -1i * 2*pi * f_clr * d_clr / 299792458 );
 vv = xpr_ph(1) + 1i*xpr_ph(2);
@@ -242,21 +242,21 @@ assertElementsAlmostEqual( xpr_ph(3:6), zeros(4,1), 'absolute', 1e-12 );
 % Scalar mode: [2, n_pos] output, wavelength from the speed of sound, so the
 % phasor differs from the EM one at the same frequency and distance.
 f_ac = 1000.0;
-[~, xpr_ac] = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, f_ac, 0, 0, [], 0, 0, true, 0.0, false, true );
+[~, xpr_ac] = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, f_ac, 0, 0, [], 0, 0, {'scalar', 'phase'} );
 assertTrue( isequal( size(xpr_ac), [2, 1] ) );
 ac = xpr_ac(1) + 1i*xpr_ac(2);
 assertElementsAlmostEqual( abs(ac), 1.0, 'absolute', 1e-12 );
 c_ac = 343;   % speed of sound
 assertElementsAlmostEqual( ac, exp( -1i * 2*pi * f_ac * d_clr / c_ac ), 'absolute', 1e-9 );
-[~, xpr_em] = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, f_ac, 0, 0, [], 0, 0, false, 0.0, false, true );
+[~, xpr_em] = quadriga_lib.calc_diffraction_gain( orig_clear, dest_clear, cube, mtl_ind, mtl_st, f_ac, 0, 0, [], 0, 0, 'phase' );
 assertTrue( abs( (xpr_em(1) + 1i*xpr_em(2)) - ac ) > 1e-3 );
 
-% The flags are independent: apply_fspl touches only gain, apply_phase only
-% xprmat, and enabling both reproduces each single-flag result.
+% The flags are independent: 'fspl' touches only gain, 'phase' only
+% xprmat, and setting both reproduces each single-flag result.
 [g00, x00] = quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 10e9, 2 );
-[g10, x10] = quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 10e9, 2, 0, [], 0, 0, false, 0.0, true,  false );
-[g01, x01] = quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 10e9, 2, 0, [], 0, 0, false, 0.0, false, true  );
-[g11, x11] = quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 10e9, 2, 0, [], 0, 0, false, 0.0, true,  true  );
+[g10, x10] = quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 10e9, 2, 0, [], 0, 0, 'fspl' );
+[g01, x01] = quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 10e9, 2, 0, [], 0, 0, 'phase' );
+[g11, x11] = quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 10e9, 2, 0, [], 0, 0, {'fspl', 'phase'} );
 assertElementsAlmostEqual( x10, x00, 'absolute', 1e-14 );   % fspl leaves xprmat alone
 assertElementsAlmostEqual( g01, g00, 'absolute', 1e-14 );   % phase leaves gain alone
 assertElementsAlmostEqual( g11, g10, 'absolute', 1e-14 );
@@ -268,14 +268,14 @@ assertTrue( max(max(abs( x01 - x00 ))) > 1e-3 );
 % case where the distance-based terms are undefined and skipped.
 orig_dg = [ -10, 0, 0.5 ; -10, 0, 0.5 ];
 dest_dg = [  10, 0, 0.5 ; -10, 0, 0.5 ];
-[g_dg, x_dg, c_dg] = quadriga_lib.calc_diffraction_gain( orig_dg, dest_dg, cube, mtl_ind, mtl_st, 3.5e9, 2, 0, [], 0, 0, false, 0.0, true, true );
+[g_dg, x_dg, c_dg] = quadriga_lib.calc_diffraction_gain( orig_dg, dest_dg, cube, mtl_ind, mtl_st, 3.5e9, 2, 0, [], 0, 0, {'fspl', 'phase'} );
 assertTrue( all( isfinite( g_dg(:) ) ) );
 assertTrue( all( isfinite( x_dg(:) ) ) );
 assertTrue( all( isfinite( c_dg(:) ) ) );
 
-% Requesting only gain with apply_phase is legal but a no-op: the phase lands in
+% Requesting only gain with 'phase' is legal but a no-op: the phase lands in
 % xprmat, which the caller did not ask for.
-g_1out = quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 10e9, 2, 0, [], 0, 0, false, 0.0, false, true );
+g_1out = quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 10e9, 2, 0, [], 0, 0, 'phase' );
 assertElementsAlmostEqual( g_1out, g00, 'absolute', 1e-14 );
 
 %% Error handling
@@ -283,8 +283,8 @@ assertElementsAlmostEqual( g_1out, g00, 'absolute', 1e-14 );
 % MEX-layer guards (exact strings from the wrapper).
 assert_throws( @() quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st ), ...
     'Wrong number of input arguments.' );                                          % too few (5 args)
-assert_throws( @() quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 1e9, 0, 0, [], 0, 0, false, 0, false, false, false ), ...
-    'Wrong number of input arguments.' );                                          % too many (16 args)
+assert_throws( @() quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 1e9, 0, 0, [], 0, 0, [], 0, 1 ), ...
+    'Wrong number of input arguments.' );                                          % too many (14 args)
 assert_throws( @() out4( orig, dest, cube, mtl_ind, mtl_st, 1e9, 5 ), ...
     'Wrong number of output arguments.' );                                                % 4 outputs
 assert_throws( @() quadriga_lib.calc_diffraction_gain( orig, dest, cube, mtl_ind, mtl_st, 1e9, 0, 0, 0 ), ...
@@ -342,7 +342,7 @@ assert_throws( @() quadriga_lib.calc_diffraction_gain( orig, dest, cube_inf, mtl
 mesh_big = [  0, -2,  0, -2, 0, 0, 0, -1, 1 ;
              -1,  0, -1,  1, 0, 10.502445977181196, 7.9421428160062595e+307, -2, 0 ];
 assert_throws( @() quadriga_lib.calc_diffraction_gain( [-2, 0, 0], [-2, -2, 0], mesh_big, uint64([0; 0]), struct('a', 1), ...
-    1000, 2, 0, [], 1, 0, true ), 'Entry 1: tracing segment 1 of 3 of the diffraction path did not end' );
+    1000, 2, 0, [], 1, 0, 'scalar' ), 'Entry 1: tracing segment 1 of 3 of the diffraction path did not end' );
 
 end
 

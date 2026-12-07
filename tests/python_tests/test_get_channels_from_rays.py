@@ -128,9 +128,9 @@ class test_case(unittest.TestCase):
         chd, _ = quadriga_lib.layout.get_channels_from_rays(L2, rs, times=[0, 1, 2], mobility="drift")  # needs the scatterers
         chp, _ = quadriga_lib.layout.get_channels_from_rays(L2, rs, times=[0, 1, 2], mobility="phase")
         self.assertEqual(chp[0]["coeff"][0].shape, chd[0]["coeff"][0].shape)
-        cho, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=["oxygen", "link_gain"])
+        cho, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=["oxygen", "pathloss"])
         self.assertEqual(len(cho), 8)
-        cha, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=["use_absolute_delays", "link_gain"])  # the LOS delay in all delays
+        cha, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=["absolute", "pathloss"])  # the LOS delay in all delays
         npt.assert_allclose(cha[0]["delay"][0][0, 0, 0], np.hypot(100, 23.5) / 299792458, atol=1e-15, rtol=0)
         chv, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, overlap=0.2)
         self.assertEqual(len(chv), 8)

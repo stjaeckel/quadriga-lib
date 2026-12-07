@@ -641,7 +641,7 @@ Generate an antenna array of a given type
   handheld UT and CPE devices; [[generate_irs]] creates reflecting surfaces. `type` selects the antenna; the other
   inputs set its parameters
 - The result is an [[arrayant]] with one pattern per element, the element positions and the port weights. Ports stay
-  separate from the elements unless `apply_weights` is set; [[apply_port_weights]] combines them later
+  separate from the elements unless the flag `"combine"` is set; [[apply_port_weights]] combines them later
 - Panel inputs use the TR notation: `P` polarizations, `M` rows, `N` columns, `Mg` and `Ng` panels, and `M_P`, `N_P`
   ports per panel and polarization
 - Tuple inputs may be partial: entries left off at the end or set to NaN (0 in `panel`, `pol`, `ports`) take their
@@ -664,7 +664,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
     const uint_list &locations = {},
     arma::uword grip = 0,
     const quadriga_lib::arrayant<dtype> &pattern = quadriga_lib::arrayant<dtype>(),
-    bool apply_weights = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -676,8 +676,8 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
    | `dipole` (or `short-dipole`) | Short dipole, vertical polarization                                        | none                                                                               |
    | `half-wave-dipole`           | Half-wave dipole, vertical polarization                                    | none                                                                               |
    | `custom`                     | One element with given beamwidths, peak gain equal to its directivity      | `element`                                                                          |
-   | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights`            |
-   | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `apply_weights` |
+   | `ula`                        | Uniform linear array of isotropic elements                                 | `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `flags`                    |
+   | `3GPP` (or `3gpp`)           | Panel array of 3GPP TR 38.901 clause 7.3                                   | `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `pattern`, `flags`         |
    | `3GPP-UT` (or `3gpp-ut`)     | Handheld UT of 3GPP TR 38.901 clause 7.3                                   | `element`, `pol`, `device_size`, `locations`, `grip`, `pattern`                    |
    | `3GPP-CPE` (or `3gpp-cpe`)   | CPE of 3GPP TR 38.901 clause 7.3                                           | `element`, `pol`, `device_size`, `locations`, `pattern`                            |
 - **`res`** *(optional)* — Antenna pattern sampling grid resolution in degrees; 0.1 to 90; the grid has
@@ -721,12 +721,13 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(
   weights and `center_freq` are not used, the generator sets them; a one-element pattern gets the polarizations of
   `pol`, one with several elements is a polarization set used as given and needs `pol` [1, 1]; empty (no elements): the
   element of the type; for `3GPP-UT`, a `pattern` on an irregular grid is first resampled to a regular one
-- **`apply_weights`** *(optional)* — If `true`, combine each port into one pattern at its sub-array center, without the
-  ports of disabled beams; needs no memory for the element patterns
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"combine"`: combine each port into one pattern at its sub-array center, without the ports of disabled beams;
+    needs no memory for the element patterns
 
 ## Returns:
 - `quadriga_lib::arrayant<dtype>` — Antenna array object; panel arrays have `P·M·N·Mg·Ng` elements and
-  `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with `apply_weights`, one element per active port
+  `P·M_P·N_P·n_beams·Mg·Ng` ports (`ula`, `3GPP`); with the flag `"combine"`, one element per active port
 
 ## Example:
 ```
@@ -736,11 +737,13 @@ auto beam = quadriga_lib::generate_antenna("custom", 1.0, NAN, {30.0, 20.0});
 
 // Table 7.8-2, BS config 1: two 4 x 4 panels 2.5 wavelengths apart, +/-45 deg Model-2, one port per polarization
 // and panel, 12 degree electrical downtilt
-auto bs = quadriga_lib::generate_antenna("3GPP", 1.0, 6.0e9, {}, {4, 4, 1, 2}, {0.5, 0.5, 2.5, 2.5}, {3, 2}, {1, 1}, {12.0, 0.0});
+auto bs = quadriga_lib::generate_antenna("3GPP", 1.0, 6.0e9, {}, {4, 4, 1, 2}, {0.5, 0.5, 2.5, 2.5}, {3, 2}, {1, 1},
+                                         {12.0, 0.0});
 
 // FR2 panel with 8 beams per polarization and one stored pattern per port
 arma::mat beams = {{0, -45}, {0, -15}, {0, 15}, {0, 45}, {15, -45}, {15, -15}, {15, 15}, {15, 45}};
-auto fr2 = quadriga_lib::generate_antenna("3GPP", 1.0, 28.0e9, {}, {16, 16}, {}, {3, 2}, {1, 1}, beams, {}, {}, 0, {}, true);
+auto fr2 = quadriga_lib::generate_antenna("3GPP", 1.0, 28.0e9, {}, {16, 16}, {}, {3, 2}, {1, 1}, beams, {}, {}, 0,
+                                          {}, "combine");
 
 // Handheld UT at the locations (1, 7, 3, 5) of Table 7.8-2A, Config B
 auto ut = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {}, {}, {}, {}, {}, {1, 7, 3, 5});
@@ -758,8 +761,8 @@ auto ut_hand = quadriga_lib::generate_antenna("3GPP-UT", 1.0, 7.0e9, {}, {}, {},
   `ng`
 - **Beams** (`ula`, `3GPP`): every sub-array has one port per beam and polarization, all on the same elements, as a
   feed network with switched beams. A panel with fewer beams has NaN rows in its slice. A disabled beam keeps its
-  ports with zero weights; `apply_weights` leaves them out, and the other ports keep their order. Which ports are
-  active and how they share the power is up to the caller
+  ports with zero weights; the flag `"combine"` leaves them out, and the other ports keep their order. Which ports
+  are active and how they share the power is up to the caller
 - **Sub-array weights** (`ula`, `3GPP`; TR 38.901 eq. 7.3-1, extended along y): a port feeds $K = M / M_P$ by
   $L = N / N_P$ elements. With tilt $\theta_t$, pan $\varphi_p$ and gain $g$, element $(k, l)$ gets
 
@@ -802,8 +805,10 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
                                                              const double_list &element_in, const uint_list &panel_in, const double_list &spacing_in,
                                                              const uint_list &pol_in, const uint_list &ports_in, const double_cube &steer_in,
                                                              const double_list &device_size_in, const uint_list &locations_in, arma::uword grip,
-                                                             const arrayant<dtype> &pattern, bool apply_weights)
+                                                             const arrayant<dtype> &pattern, const flag_list &flags)
 {
+    flags.check({"combine"});
+    const bool apply_weights = flags.has("combine");
     const arma::vec &element = element_in.vec();
     const arma::vec &spacing = spacing_in.vec();
     const arma::vec &device_size = device_size_in.vec();
@@ -815,7 +820,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
     const arma::cube &steer = steer_in.get(steer_buf);
     
     // Inputs per type, as bit masks over the optional inputs below
-    const char *name[11] = {"panel", "spacing", "ports", "pol", "steer", "element", "pattern", "apply_weights", "device_size", "locations", "grip"};
+    const char *name[11] = {"panel", "spacing", "ports", "pol", "steer", "element", "pattern", "combine", "device_size", "locations", "grip"};
     const bool given[11] = {!panel.is_empty(), !spacing.is_empty(), !ports.is_empty(), !pol.is_empty(), !steer.is_empty(),
                             !element.is_empty(), pattern.n_elements() != 0, apply_weights, !device_size.is_empty(), !locations.is_empty(), grip != 0};
     const unsigned ula = 0xDF, tgpp = 0xFF, device = 0x8 | 0x20 | 0x40 | 0x100 | 0x200, ut = device | 0x400;
@@ -838,7 +843,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::generate_antenna(const std::string &
         throw std::invalid_argument("Input 'grip' must be 0 (none), 1 (one hand), 2 (dual hand) or 3 (head and one hand).");
     for (unsigned i = 0; i < 11; ++i)
         if (given[i] && !(uses & (1u << i)))
-            throw std::invalid_argument(std::string("Input '") + name[i] + "' is not used by type '" + type + "'.");
+            throw std::invalid_argument(std::string(i == 7 ? "Flag '" : "Input '") + name[i] + "' is not used by type '" + type + "'.");
 
     if (std::isnan(center_freq))
         center_freq = 299792458.0;
@@ -879,13 +884,13 @@ template quadriga_lib::arrayant<float> quadriga_lib::generate_antenna(const std:
                                                                       const double_list &element, const uint_list &panel, const double_list &spacing,
                                                                       const uint_list &pol, const uint_list &ports, const double_cube &steer,
                                                                       const double_list &device_size, const uint_list &locations, arma::uword grip,
-                                                                      const arrayant<float> &pattern, bool apply_weights);
+                                                                      const arrayant<float> &pattern, const flag_list &flags);
 
 template quadriga_lib::arrayant<double> quadriga_lib::generate_antenna(const std::string &type, double res, double center_freq,
                                                                        const double_list &element, const uint_list &panel, const double_list &spacing,
                                                                        const uint_list &pol, const uint_list &ports, const double_cube &steer,
                                                                        const double_list &device_size, const uint_list &locations, arma::uword grip,
-                                                                       const arrayant<double> &pattern, bool apply_weights);
+                                                                       const arrayant<double> &pattern, const flag_list &flags);
 
 /*!MD
 # generate_irs

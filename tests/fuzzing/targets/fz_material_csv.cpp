@@ -10,6 +10,7 @@
 
 #include "fuzz_target.hpp"
 #include "qd_csv.hpp"
+#include "../../catch2_tests/qd_test_flags.hpp"
 
 #include <sstream>
 
@@ -106,13 +107,14 @@ void fuzz_one(const uint8_t *data, size_t size)
             std::vector<std::string> csv_names;
             std::unordered_map<std::string, std::vector<double>> csv_prop;
             quadriga_lib::obj_file_read<double>(fn, &mesh, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                nullptr, fn_csv, &csv_ind, &csv_names, &csv_prop, strict);
+                                                nullptr, fn_csv, &csv_ind, &csv_names, &csv_prop, qdt_flags({{"strictmtl", strict}}));
             for (arma::uword iM = 1; iM <= (arma::uword)csv_names.size(); ++iM)
                 for (bool scalar_mode : {false, true})
                 {
                     const double f = scalar_mode ? 1000.0 : 3.5e9; // 1 kHz acoustic, 3.5 GHz EM
-                    quadriga_lib::medium_gain<double>(csv_prop, iM, 0.1, f, scalar_mode);
-                    quadriga_lib::interface_gain<double>(csv_prop, iM, f, scalar_mode);
-                    quadriga_lib::refractive_index<double>(csv_prop, iM, f, scalar_mode);
+                    const quadriga_lib::flag_list flags = qdt_flags({{"scalar", scalar_mode}});
+                    quadriga_lib::medium_gain<double>(csv_prop, iM, 0.1, f, flags);
+                    quadriga_lib::interface_gain<double>(csv_prop, iM, f, flags);
+                    quadriga_lib::refractive_index<double>(csv_prop, iM, f, flags);
                 } });
 }

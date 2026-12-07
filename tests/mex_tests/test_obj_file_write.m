@@ -138,9 +138,9 @@ csv_prop.c    = [ 0.0462; 0.0047 ];
 csv_prop.d    = [ 0.7822; 1.0718 ];
 csv_prop.fRef = [ 1.0; 1.0 ];
 
-% threshold default (0.001), csv_write_defaults = false
+% threshold default (0.001), without the flag 'defaults'
 quadriga_lib.obj_file_write( fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names, ...
-    [], [], [], 0.001, csv_ind, csv_names, csv_prop, false );
+    [], [], [], 0.001, csv_ind, csv_names, csv_prop, {} );
 
 assertTrue( exist(fn,'file') == 2 );
 assertTrue( exist(mtl_fn,'file') == 2 );
@@ -174,9 +174,9 @@ csv_prop.c   = 0.05;   % canonical, present
 csv_prop.tf  = 2.0;    % canonical, present
 csv_prop.zzz = 7.0;    % extra (non-canonical)
 
-% csv_write_defaults = false -> only present columns (canonical order, then extras)
+% Without the flag 'defaults' -> only present columns (canonical order, then extras)
 quadriga_lib.obj_file_write( fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names, ...
-    [], [], [], 0.001, [], csv_names, csv_prop, false );
+    [], [], [], 0.001, [], csv_names, csv_prop, {} );
 assertTrue( exist(csv_obj_fn,'file') == 2 );
 
 lines = read_lines(csv_obj_fn);
@@ -184,9 +184,9 @@ assertEqual( lines{1}, 'name,c,tf,zzz' );
 assertEqual( lines{2}, 'slab,0.05,2,7' );
 delete(fn); delete(mtl_fn); delete(csv_obj_fn);
 
-% csv_write_defaults = true -> full canonical set with defaults (a, e, fRef = 1, side = 3.29, else 0; thk after h)
+% The flag 'defaults' -> full canonical set with defaults (a, e, fRef = 1, side = 3.29, else 0; thk after h)
 quadriga_lib.obj_file_write( fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names, ...
-    [], [], [], 0.001, [], csv_names, csv_prop, true );
+    [], [], [], 0.001, [], csv_names, csv_prop, 'defaults' );
 lines = read_lines(csv_obj_fn);
 assertEqual( lines{1}, 'name,a,b,c,d,e,f,g,h,thk,att,attB,alpha,alphaB,fRef,m,resF,resQ,resS,coiF,coiQ,tf,tfB,tfP,tfF,tfQ,side,zzz' );
 assertEqual( lines{2}, 'slab,1,0,0.05,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,2,0,0,0,0,3.29,7' );
@@ -196,7 +196,7 @@ delete(fn); delete(mtl_fn); delete(csv_obj_fn);
 try
     bad_prop = struct('a', [1.0; 2.0]);   % 2 values, 1 material
     quadriga_lib.obj_file_write( fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names, ...
-        [], [], [], 0.001, [], csv_names, bad_prop, false );
+        [], [], [], 0.001, [], csv_names, bad_prop, {} );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     if strcmp(ME.identifier, 'moxunit:exceptionNotRaised')
@@ -208,7 +208,7 @@ end
 try
     csv_ind_bad = ones(12,1); csv_ind_bad(1) = 5;
     quadriga_lib.obj_file_write( fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names, ...
-        [], [], [], 0.001, csv_ind_bad, csv_names, csv_prop, false );
+        [], [], [], 0.001, csv_ind_bad, csv_names, csv_prop, {} );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     if strcmp(ME.identifier, 'moxunit:exceptionNotRaised')
@@ -219,7 +219,7 @@ end
 % Validation: csv inputs without csv_names
 try
     quadriga_lib.obj_file_write( fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names, ...
-        [], [], [], 0.001, [], [], csv_prop, false );
+        [], [], [], 0.001, [], [], csv_prop, {} );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     if strcmp(ME.identifier, 'moxunit:exceptionNotRaised')
@@ -334,9 +334,9 @@ end
 
 %% Error handling - wrapper argument counts (specific messages)
 
-% Too many inputs (> 15)
+% Too many inputs (> 14)
 try
-    quadriga_lib.obj_file_write( fn, mesh, [], [], [], [], [], [], [], 0.001, [], [], [], false, false, 1 );
+    quadriga_lib.obj_file_write( fn, mesh, [], [], [], [], [], [], [], 0.001, [], [], [], {}, 1 );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Wrong number of input arguments.';

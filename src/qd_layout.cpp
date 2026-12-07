@@ -67,7 +67,7 @@ generic antenna: two co-located isotropic elements with vertical and horizontal 
 **Terms** (full list in the [Glossary](cpp_api.html#glossary)):
 
 - **Tx nodes**, **Rx nodes**: the two node tables of a layout, `layout.tx` and `layout.rx`. A function that works on one
-  of them takes the table itself or `rx` (`false`: Tx nodes, `true`: Rx nodes)
+  of them takes the table itself or the flag `"rx"` (set: Rx nodes; else Tx nodes)
 - **Node**: one transmitter or receiver, identified by its `name` and `sector`, with one antenna and one track
 - **Site**: all Tx nodes of one name, e.g. the three sectors of a base station; they share position and scenario
 - **Terminal**: all Rx nodes of one name, e.g. the antenna panels of one device; they share their positions
@@ -725,7 +725,7 @@ qd_ant qd_generate(const std::string &line, const std::vector<std::string> &cols
     const arma::vec panel = vec(c_panel), pol = vec(c_pol), ports = vec(c_ports), locations = vec(c_locations);
     return quadriga_lib::generate_antenna<double>(type, num(c_res), freq, vec(c_element), panel, vec(c_spacing), pol, ports,
                                                   mat(c_steer), vec(c_device_size), locations, has(c_grip) ? (arma::uword)num(c_grip) : 0,
-                                                  qd_ant(), has(c_apply_weights) && num(c_apply_weights) != 0.0);
+                                                  qd_ant(), qd_flags({{"combine", has(c_apply_weights) && num(c_apply_weights) != 0.0}}));
 }
 
 // Number of pattern samples of the grid of a generated antenna; a QDANT file counts as large
@@ -1259,22 +1259,21 @@ void quadriga_lib::set_antenna(
     quadriga_lib::layout &layout,
     const std::string &type,
     const std::unordered_map<std::string, arma::mat> &args = {},
-    bool rx = false,
+    const flag_list &flags = {"evaluate"},
     const uint_list &i_node = {},
-    double center_freq = NAN,
-    bool evaluate = true);
+    double center_freq = NAN);
 
 void quadriga_lib::set_antenna(
     quadriga_lib::layout &layout,
     const arrayant<double> &array,
-    bool rx = false,
+    const flag_list &flags = {},
     const uint_list &i_node = {},
     double center_freq = NAN);
 
 void quadriga_lib::set_antenna(
     quadriga_lib::layout &layout,
     const uint_list &i_antenna,
-    bool rx = false,
+    const flag_list &flags = {},
     const uint_list &i_node = {},
     double center_freq = NAN);
 ```
@@ -1292,21 +1291,23 @@ void quadriga_lib::set_antenna(
 - **`array`** — Valid single-frequency array
 - **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
   for all picked nodes or one per node in the order of `i_node`; empty: 0
-- **`rx`** *(optional)* — `false`: set the antenna of Tx nodes (`layout.tx`); `true`: of Rx nodes (`layout.rx`)
-- **`i_node`** *(optional)* — Indices of the Tx nodes or Rx nodes chosen by `rx`, 0-based; empty: all of them
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"evaluate"}` (first form),
+  none (other forms); a given list replaces the default list
+  - `"rx"`: set the antenna of Rx nodes (`layout.rx`); without it, of Tx nodes (`layout.tx`)
+  - `"evaluate"` (first form): generate all antennas of the layout that are not evaluated yet; without it, the nodes of
+    new antennas use the generic antenna until `layout.eval_antennas()` is called, except `ula` and `3GPP` arrays and
+    antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
+- **`i_node`** *(optional)* — Indices of the Tx nodes or Rx nodes chosen by the flag `"rx"`, 0-based; empty: all of them
 - **`center_freq`** *(optional)* — Band in [Hz], positive; NaN: one antenna for all bands. Third form: a band of the
   layout, which the nodes take from the given entries
-- **`evaluate`** *(optional)* — `true`: generate all antennas of the layout that are not evaluated yet; `false`: none,
-  the nodes of new antennas use the generic antenna until `layout.eval_antennas()` is called, except `ula` and `3GPP`
-  arrays and antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
 
 ## Example:
 ```
 quadriga_lib::layout L = quadriga_lib::layout_csv_read("tx.csv", "rx.csv");
-quadriga_lib::set_antenna(L, "3GPP", {{"panel", {4, 4, 1, 2}}, {"pol", {3}}}, false, {}, 3.5e9);
-quadriga_lib::set_antenna(L, "measured/handset.qdant", {{"id", {2}}}, true);
-quadriga_lib::set_antenna(L, quadriga_lib::qdant_read<double>("handset.qdant")[0], true);
-quadriga_lib::set_antenna(L, arma::uvec{2}, true, {0, 1});
+quadriga_lib::set_antenna(L, "3GPP", {{"panel", {4, 4, 1, 2}}, {"pol", {3}}}, "evaluate", {}, 3.5e9);
+quadriga_lib::set_antenna(L, "measured/handset.qdant", {{"id", {2}}}, {"rx", "evaluate"});
+quadriga_lib::set_antenna(L, quadriga_lib::qdant_read<double>("handset.qdant")[0], "rx");
+quadriga_lib::set_antenna(L, arma::uvec{2}, "rx", {0, 1});
 ```
 
 ## Notes:
@@ -1344,8 +1345,10 @@ quadriga_lib::set_antenna(L, arma::uvec{2}, true, {0, 1});
 MD!*/
 
 void quadriga_lib::set_antenna(quadriga_lib::layout &layout, const std::string &type, const std::unordered_map<std::string, arma::mat> &args,
-                               bool rx, const uint_list &i_node, double center_freq, bool evaluate)
+                               const flag_list &flags, const uint_list &i_node, double center_freq)
 {
+    flags.check({"rx", "evaluate"});
+    const bool rx = flags.has("rx"), evaluate = flags.has("evaluate");
     // A file name ending in ".qdant" selects the QDANT type with that file
     std::string suffix = type.size() > 6 ? type.substr(type.size() - 6) : std::string();
     std::transform(suffix.begin(), suffix.end(), suffix.begin(), [](unsigned char c) { return (char)std::tolower(c); });
@@ -1450,16 +1453,20 @@ void quadriga_lib::set_antenna(quadriga_lib::layout &layout, const std::string &
     qd_set_antenna(layout, mask == t_none ? nullptr : &cells, nullptr, rx, i_node, freq, evaluate ? 2 : 0);
 }
 
-void quadriga_lib::set_antenna(quadriga_lib::layout &layout, const arrayant<double> &array, bool rx, const uint_list &i_node, double center_freq)
+void quadriga_lib::set_antenna(quadriga_lib::layout &layout, const arrayant<double> &array, const flag_list &flags, const uint_list &i_node, double center_freq)
 {
+    flags.check({"rx"});
+    const bool rx = flags.has("rx");
     const std::string msg = array.is_valid();
     if (!msg.empty())
         throw std::invalid_argument("Input 'array' is not valid: " + msg);
     qd_set_antenna(layout, nullptr, &array, rx, i_node, center_freq, 1);
 }
 
-void quadriga_lib::set_antenna(quadriga_lib::layout &layout, const uint_list &i_antenna, bool rx, const uint_list &i_node, double center_freq)
+void quadriga_lib::set_antenna(quadriga_lib::layout &layout, const uint_list &i_antenna, const flag_list &flags, const uint_list &i_node, double center_freq)
 {
+    flags.check({"rx"});
+    const bool rx = flags.has("rx");
     const arma::uvec &ia = i_antenna.vec(), &in = i_node.vec();
     const arma::uword n_node = (rx ? layout.rx : layout.tx).n_node(), n_sel = in.is_empty() ? n_node : in.n_elem;
     if (ia.n_elem > 1 && ia.n_elem != n_sel)
@@ -1500,7 +1507,7 @@ arma::uvec quadriga_lib::set_grip(
     const std::unordered_map<std::string, arma::mat> &args = {},
     const uint_list &i_node = {},
     const double_list &share = {},
-    bool orientation = true,
+    const flag_list &flags = {"orientation"},
     arma::sword seed = -1);
 ```
 
@@ -1512,8 +1519,10 @@ arma::uvec quadriga_lib::set_grip(
 - **`share`** *(optional)* — Weights of no grip, one hand, dual hand, and head and one hand, 4 values >= 0 with a
   positive sum, normalised; empty: 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %,
   13 %); e.g. `{0, 0, 1, 0}` gives all terminals the dual-hand grip
-- **`orientation`** *(optional)* — `true`: tilt and bank of the grip on all rows of the nodes, heading kept;
-  `false`: orientations unchanged
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"orientation"}`; a
+  given list replaces the default list
+  - `"orientation"`: tilt and bank of the grip on all rows of the nodes, heading kept; without it, the orientations
+    stay unchanged
 - **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else the system random device
 
 ## Output:
@@ -1523,7 +1532,8 @@ arma::uvec quadriga_lib::set_grip(
 ## Example:
 ```
 // UT side spatial non-stationarity of TR 38.901 Table 7.8-6C, config A
-auto layout = quadriga_lib::generate_layout("38.901_UMi", 10, {7e9}, {}, {}, {}, {}, {}, {}, {}, true, 1);
+auto layout = quadriga_lib::generate_layout("38.901_UMi", 10, {7e9}, {}, {}, {}, {}, {}, {}, {},
+                                            "percell", 1);
 arma::uvec grip = quadriga_lib::set_grip(layout, {{"locations", {1, 7, 3, 5}}});
 ```
 
@@ -1559,8 +1569,10 @@ arma::uvec grip = quadriga_lib::set_grip(layout, {{"locations", {1, 7, 3, 5}}});
 MD!*/
 
 arma::uvec quadriga_lib::set_grip(quadriga_lib::layout &layout, const std::unordered_map<std::string, arma::mat> &args, const uint_list &i_node,
-                                  const double_list &share, bool orientation, arma::sword seed)
+                                  const double_list &share, const flag_list &flags, arma::sword seed)
 {
+    flags.check({"orientation"});
+    const bool orientation = flags.has("orientation");
     if (args.count("grip"))
         throw std::invalid_argument("Input 'args' must not hold 'grip'; set_grip draws it.");
     if (args.count("center_freq"))
@@ -1618,7 +1630,7 @@ arma::uvec quadriga_lib::set_grip(quadriga_lib::layout &layout, const std::unord
             continue;
         std::unordered_map<std::string, arma::mat> a = args;
         a["grip"] = arma::mat{(double)g};
-        quadriga_lib::set_antenna(L, "3GPP-UT", a, true, arma::uvec(nodes[g]));
+        quadriga_lib::set_antenna(L, "3GPP-UT", a, {"rx", "evaluate"}, arma::uvec(nodes[g]));
     }
     if (orientation)
         for (arma::uword i = 0; i < n_node; ++i)

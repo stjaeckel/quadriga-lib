@@ -30,7 +30,7 @@ MIMO correlation matrix of TS 36.101 and TS 38.101-4 for the TDL models
 
   with a factor 1 for a dimension of size 1; g = 0 for q ≠ q', g = 1 for q = q' and p = p', otherwise g = −γ for the
   first and +γ for the second UT polarisation
-- The matrix describes the downlink (the BS is the Tx). The `uplink` of [[get_channels_tdl]] reverses the finished
+- The matrix describes the downlink (the BS is the Tx). The flag `"uplink"` of [[get_channels_tdl]] reverses the finished
   channel, whose pairs then have the index `i_bs + n_bs · i_ut`; this gives the uplink matrices of TS 36.104 and
   TS 38.104 with the pairs reordered
 
@@ -67,7 +67,7 @@ auto chan = quadriga_lib::get_channels_tdl("TDLA30", 8, 2, 3.5e9, 1, 1, {}, {1.0
 // Uplink, medium correlation of TS 38.104, 4 BS and 2 UT ports; the inputs describe the downlink
 const arma::cx_cube R_ul = quadriga_lib::spatial_correlation({4}, {2}, 0.9, 0.3);
 auto ul = quadriga_lib::get_channels_tdl("TDL-A", 4, 2, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, R_ul, {}, {}, {},
-                                         {}, {}, 32, true);
+                                         {}, {}, 32, {"uplink", "normalize"});
 ```
 
 ## Notes:

@@ -24,8 +24,8 @@ Read a Wavefront `.obj` file and extract geometry, visual materials, and EM/acou
 - A face's `usemtl` name is matched to the table by exact name, then by the base name (everything
   before the first dot, so Blender sub-materials like `concrete.gray` map to `concrete`)
 - `usemtl (null)` (written by [[obj_file_write]]) marks the following faces as having no material: index 0 in
-  `mtl_ind` and `csv_ind` (also with `csv_strict`); `(null)` is not listed in `mtl_names` or `bsdf`
-- Unmatched names raise an error when `csv_strict = True`; otherwise they map to index 0 (no material)
+  `mtl_ind` and `csv_ind` (also with `"strictmtl"`); `(null)` is not listed in `mtl_names` or `bsdf`
+- Unmatched names raise an error with the flag `"strictmtl"`; otherwise they map to index 0 (no material)
 - Geometry indices (`face_ind`, `obj_ind`) are 0-based; material indices (`mtl_ind`, `csv_ind`) are
   1-based, with 0 reserved for the outside / no-material state
 - With an empty `fn`, geometry and `.mtl` outputs are empty and only the table (`csv_names`,
@@ -36,15 +36,16 @@ Read a Wavefront `.obj` file and extract geometry, visual materials, and EM/acou
 ## Usage:
 ```
 mesh, vert_list, face_ind, obj_ind, obj_names, mtl_ind, mtl_names, bsdf, csv_ind, csv_names, csv_prop = \
-    quadriga_lib.RTtools.obj_file_read( fn, fn_csv, *, csv_strict )
+    quadriga_lib.RTtools.obj_file_read( fn, fn_csv, *, flags )
 ```
 
 ## Inputs:
 - **`fn`** — Path to the `.obj` file; empty loads only the material table
 - **`fn_csv`** — Path to an EM/acoustic material CSV; must contain a `name` column. Unmatched faces map
-  to index 0 (no material) unless `csv_strict` is set; empty uses the built-in default table; default: `""`
-- **`csv_strict`** — If `True`, raise when a `usemtl` material is absent from the table; otherwise map to 
-  index 0 (no material); default: `False`
+  to index 0 (no material) unless the flag `"strictmtl"` is set; empty uses the built-in default table; default: `""`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"strictmtl"`: raise when a `usemtl` material is absent from the table; without it, such faces map to index 0
+    (no material)
 
 ## Outputs:
 - **`mesh`** — Triangle vertex coordinates `[X1,Y1,Z1,X2,Y2,Z2,X3,Y3,Z3]` per row; `(n_mesh, 9)`
@@ -68,12 +69,12 @@ MD!*/
 
 py::tuple obj_file_read(const py::handle &fn,
                         const py::handle &fn_csv,
-                        py::handle csv_strict)
+                        py::handle flags)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
     const std::string fn_csv_s = qd_python_path(fn_csv, "fn_csv");
 
-    const bool csv_strict_b = qd_python_flag(csv_strict, false, "csv_strict");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     arma::mat mesh, vert_list, bsdf;
     arma::umat face_ind;
@@ -83,7 +84,7 @@ py::tuple obj_file_read(const py::handle &fn,
 
     quadriga_lib::obj_file_read<double>(fn_s, &mesh, &vert_list, &face_ind, &obj_ind, &obj_names,
                                         &mtl_ind, &mtl_names, &bsdf,
-                                        fn_csv_s, &csv_ind, &csv_names, &csv_prop, csv_strict_b);
+                                        fn_csv_s, &csv_ind, &csv_names, &csv_prop, flags_l);
 
     // Stable dict key order: standard EM columns first, then any extra CSV columns
     std::vector<std::string> order = {"a", "b", "c", "d", "e", "f", "g", "h", "thk",
@@ -115,7 +116,7 @@ Write a Wavefront .obj file
   [[obj_file_read]] returns the same faces with renumbered vertices; unused vertices are dropped and vertices shared by
   several objects are written once per object
 - Faces are written grouped by object; the faces of each object must form a contiguous block in `obj_ind`
-- With `split_loose_parts`, each object is split into connected components ("separate by loose parts");
+- With the flag `"split"`, each object is split into connected components ("separate by loose parts");
   faces sharing a vertex belong to the same part, and parts of a split object are named `name.001`, `name.002`, ...
 - Without `mtl_ind` and `csv_ind`, no `usemtl` tags and no `.mtl` file are written
 - A face with `mtl_ind = 0` that follows a face with a material in the same object (or part) is preceded by
@@ -127,7 +128,7 @@ Write a Wavefront .obj file
   is omitted); duplicates with differing `bsdf` rows are written as `name.001`, `name.002`, ...
 - If `csv_names` is given, the EM/acoustic material table is written to a companion `.csv` (named after the
   `.obj`); columns follow a fixed canonical order then any extra `csv_prop` fields (alphabetical);
-  `csv_write_defaults` also emits canonical columns absent from `csv_prop`, filled with their defaults
+  the flag `"defaults"` also emits canonical columns absent from `csv_prop`, filled with their defaults
   (`a`, `e`, `fRef` = 1, `side` = 3.29, else 0)
 - The material model and its columns: <a target="_blank" rel="noopener noreferrer" href="quadriga_lib_material_model.md">The quadriga-lib Material Model and Ray-Surface Physics</a>; the CSV format
   of the material table: <a href="http://quadriga-lib.org/formats.html">Data Formats</a>
@@ -135,8 +136,7 @@ Write a Wavefront .obj file
 ## Usage:
 ```
 vert_list_out, face_ind_out = quadriga_lib.RTtools.obj_file_write( fn, mesh, obj_ind, mtl_ind, \
-    obj_names, mtl_names, *, vert_list, face_ind, bsdf, threshold, csv_ind, csv_names, csv_prop, \
-    csv_write_defaults, split_loose_parts )
+    obj_names, mtl_names, *, vert_list, face_ind, bsdf, threshold, csv_ind, csv_names, csv_prop, flags )
 ```
 
 ## Inputs:
@@ -157,8 +157,9 @@ vert_list_out, face_ind_out = quadriga_lib.RTtools.obj_file_write( fn, mesh, obj
     dot, must be the `csv_names` entry of the face's `csv_ind` (`csv_ind` 0: no entry may match)
 - **`csv_names`** — EM/acoustic material names (the full table), unique, not empty, without comma, line break or leading `#` or `"`; list of str; required to write the `.csv`; default: None
 - **`csv_prop`** — Material properties as a `dict`; each key is one CSV column mapping to a 1D array of length `len(csv_names)`; default: None
-- **`csv_write_defaults`** — If True, also write canonical columns absent from `csv_prop` using their defaults; default: False
-- **`split_loose_parts`** — If True, split each object into connected components; default: False
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"defaults"`: also write the canonical columns absent from `csv_prop`, using their defaults
+  - `"split"`: split each object into connected components
 
 ## Outputs:
 - **`vert_list_out`** — Vertices derived from `mesh`, or a copy of `vert_list`; `(n_vert, 3)`
@@ -182,13 +183,11 @@ py::tuple obj_file_write(const py::handle &fn,
                          py::handle csv_ind,
                          py::handle csv_names,
                          py::handle csv_prop,
-                         py::handle csv_write_defaults,
-                         py::handle split_loose_parts)
+                         py::handle flags)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
 
-    const bool csv_write_defaults_b = qd_python_flag(csv_write_defaults, false, "csv_write_defaults");
-    const bool split_loose_parts_b = qd_python_flag(split_loose_parts, false, "split_loose_parts");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     // Convert inputs (empty Armadillo object when the handle is None)
     const auto mesh_a = qd_python_numpy2arma_Mat<double>(mesh, true);
@@ -211,8 +210,7 @@ py::tuple obj_file_write(const py::handle &fn,
 
     quadriga_lib::obj_file_write<double>(fn_s, mesh_a, obj_ind_a, mtl_ind_a, obj_names_v, mtl_names_v,
                                          &vert_list_out, &face_ind_out, vert_list_a, face_ind_a,
-                                         bsdf_a, threshold, csv_ind_a, csv_names_v, csv_prop_m,
-                                         csv_write_defaults_b, split_loose_parts_b);
+                                         bsdf_a, threshold, csv_ind_a, csv_names_v, csv_prop_m, flags_l);
 
     // Face indices stay 0-based
     auto vert_list_out_py = qd_python_copy2numpy(&vert_list_out);

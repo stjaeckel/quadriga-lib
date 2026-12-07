@@ -16,7 +16,7 @@ Write a QuaDRiGa scenario configuration file
 
 - Writes scenario parameters, path-loss parameters and short names to a
   [scenario conf file](formats.html#conf), in the layout of the conf
-  files of QuaDRiGa; every written file passes [[conf_file_read]] with `validate = true`, without
+  files of QuaDRiGa; every written file passes [[conf_file_read]] with the flag `'validate'`, without
   ignored keys and with the same values in single precision
 - The header has the scenario name, `ref`, the validity range and the short names. Up to 10 sections
   follow, each with an optional line `% See: ref; ref_sec` and, for the LSPs and the path-loss
@@ -26,7 +26,7 @@ Write a QuaDRiGa scenario configuration file
   reflection, 7 absolute TOA, 8 path-loss model, 9 EoD offset, 10 optional modelling components; 1
   to 8 are those of QuaDRiGa, so its 8 section references can be passed unchanged
 - Numbers are written independent of the locale; `Inf` and `-Inf` are kept, `-0` is written as `0`
-- `write_defaults = false`: only fields whose value differs from the default in single
+- Without the flag `'defaults'`: only fields whose value differs from the default in single
   precision; a section without a written field is left out
 - All inputs are validated before the file is opened: the checks of [[scenpar_validate]]; `model`,
   the other fields of `plpar` and the short names are names, the short names distinct; every `plpar`
@@ -35,8 +35,7 @@ Write a QuaDRiGa scenario configuration file
 
 ## Usage:
 ```
-quadriga_lib.conf_file_write( fn, scenpar, plpar, short_names, ref, ref_sec, valid_range, ...
-    write_defaults );
+quadriga_lib.conf_file_write( fn, scenpar, plpar, short_names, ref, ref_sec, valid_range, flags );
 ```
 
 ## Inputs:
@@ -56,8 +55,9 @@ quadriga_lib.conf_file_write( fn, scenpar, plpar, short_names, ref, ref_sec, val
 - **`valid_range`** — Validity range, written as comment; rows: frequency in GHz, distance, BS
   height, UT height in m; columns: lower and upper end, one value is written if both are equal; a
   row with `NaN` is not written; `[4, 2]`; default: none
-- **`write_defaults`** — `true`: write all fields; `false`: write only fields that differ from their
-  default; default: false
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'defaults'`: write all fields; without it, only fields that differ from their default
 
 ## See also:
 - [[conf_file_read]] (read the file back)
@@ -96,8 +96,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     }
 
     const arma::mat valid_range = (nrhs < 7) ? arma::mat() : qd_mex_typecast_Mat<double>(prhs[6], "valid_range");
-    const bool write_defaults = (nrhs < 8) ? false : qd_mex_get_scalar<bool>(prhs[7], "write_defaults", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 8) ? nullptr : prhs[7], {}, "flags");
 
     CALL_QD(quadriga_lib::conf_file_write(fn, scenpar, pl_model, plpar, pl_order, short_names,
-                                          ref, ref_sec, valid_range, write_defaults));
+                                          ref, ref_sec, valid_range, flags));
 }

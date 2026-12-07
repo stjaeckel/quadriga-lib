@@ -21,7 +21,7 @@ if package_path not in sys.path:
 import quadriga_lib
 
 OPTIONAL = ("center_freq", "element", "panel", "spacing", "pol", "ports", "steer", "device_size",
-            "locations", "pattern", "apply_weights")
+            "locations", "pattern", "flags")
 
 
 class test_case(unittest.TestCase):
@@ -105,7 +105,7 @@ class test_case(unittest.TestCase):
             self.assertEqual(a["port_weights"].shape, (4, 4))
             npt.assert_array_equal(a["port_weights"][:, 2], 0.0)
             npt.assert_allclose(a["port_weights"][2:, 3], [0.05 + 0.05j, 0.05 - 0.05j], atol=1e-12, rtol=0)
-            self.assertEqual(f("3gpp", 30, panel=[2, 1, 2], ports=1, steer=steer, apply_weights=True)["e_theta"].shape[2], 3)
+            self.assertEqual(f("3gpp", 30, panel=[2, 1, 2], ports=1, steer=steer, flags="combine")["e_theta"].shape[2], 3)
 
         a = f("custom", 30, element=[60.0, 90.0, 10.0])  # floor 10 dB below the peak
         p = a["e_theta"].real ** 2
@@ -117,7 +117,7 @@ class test_case(unittest.TestCase):
         self.assertEqual(a["e_theta"].shape, (7, 13, 2))
         npt.assert_allclose(a["e_theta"].real[:, :, 1], pat["e_theta"].real[:, :, 0], atol=1e-12, rtol=0)
 
-        a = f("3gpp", 30, panel=2, ports=1, apply_weights=np.bool_(True))
+        a = f("3gpp", 30, panel=2, ports=1, flags=["combine"])
         self.assertEqual(a["e_theta"].shape, (7, 13, 1))
         npt.assert_allclose(a["element_pos"], np.zeros((3, 1)), atol=1e-12, rtol=0)
 
@@ -201,8 +201,8 @@ class test_case(unittest.TestCase):
                 f("3gpp", 30, **{name: value})
             self.assertIn("Input '" + name + "' must contain integers from 0 to", str(ctx.exception))
         with self.assertRaises(TypeError) as ctx:
-            f("3gpp", 30, apply_weights=1)
-        self.assertIn("Input 'apply_weights' must be a bool or None.", str(ctx.exception))
+            f("3gpp", 30, flags=1)
+        self.assertIn("Input 'flags' must be a str, a list of str or None.", str(ctx.exception))
         with self.assertRaises(TypeError) as ctx:
             f("3gpp", 30, pattern=[1.0])
         self.assertIn("Input 'pattern' must be a dict or None.", str(ctx.exception))

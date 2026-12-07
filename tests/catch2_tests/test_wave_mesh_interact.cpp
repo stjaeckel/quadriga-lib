@@ -1063,7 +1063,7 @@ TEST_CASE("Ray-Mesh Interact - path_dirN direction contract (45° dielectric, x-
             (arma::mat *)nullptr, (arma::mat *)nullptr,
             (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
             (arma::mat *)nullptr, (std::vector<uint8_t> *)nullptr,
-            &path_dirN, true, &ray_indN);
+            &path_dirN, "compact", &ray_indN);
     };
 
     // Manual unit-norm helpers (avoid arma::norm / arma::normalise, which pull in BLAS)
@@ -1136,7 +1136,7 @@ TEST_CASE("Ray-Mesh Interact - ray_indN compaction round-trip", "[wave]")
             (arma::mat *)nullptr, (arma::mat *)nullptr,
             (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
             (arma::mat *)nullptr, (std::vector<uint8_t> *)nullptr,
-            &path_dirN, true, &ray_indN);
+            &path_dirN, "compact", &ray_indN);
     };
 
     SECTION("mixed hits and misses")
@@ -1403,7 +1403,7 @@ TEST_CASE("Ray-Mesh Interact - path_dirN collapses to undeviated under spine TIR
                                         &origN, &destN, (arma::mat *)nullptr, (arma::mat *)nullptr,
                                         (arma::vec *)nullptr, (arma::mat *)nullptr, (arma::mat *)nullptr,
                                         (arma::mat *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
-                                        (arma::vec *)nullptr, (arma::mat *)nullptr, (std::vector<uint8_t> *)nullptr, &path_dirN, true, &ray_indN);
+                                        (arma::vec *)nullptr, (arma::mat *)nullptr, (std::vector<uint8_t> *)nullptr, &path_dirN, "compact", &ray_indN);
     };
     auto vnorm = [](const arma::rowvec &v)
     { return std::sqrt(v(0) * v(0) + v(1) * v(1) + v(2) * v(2)); };
@@ -1679,7 +1679,7 @@ TEST_CASE("Ray-Mesh Interact - compact = false keeps missed rays in place", "[wa
                                     (arma::mat *)nullptr, (arma::mat *)nullptr,
                                     (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
                                     (arma::mat *)nullptr, &otype,
-                                    (arma::mat *)nullptr, false, &ray_indN);
+                                    (arma::mat *)nullptr, {}, &ray_indN);
 
     REQUIRE(gainN.n_elem == 3);
     REQUIRE(otype.size() == 3);
@@ -2290,7 +2290,7 @@ TEST_CASE("Diagnostic - In-slab cosine projection, two ways", "[wave]")
                                         (arma::mat *)nullptr, (arma::mat *)nullptr,
                                         (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
                                         &normal_vecN, (std::vector<uint8_t> *)nullptr,
-                                        &path_dirN, true, (arma::u32_vec *)nullptr);
+                                        &path_dirN, "compact", (arma::u32_vec *)nullptr);
 
         REQUIRE(path_dirN.n_rows == 1);
         double nx = normal_vecN(0, 0), ny = normal_vecN(0, 1), nz = normal_vecN(0, 2);
@@ -2487,9 +2487,9 @@ TEST_CASE("Acoustic - convergence with acoustic terms absent", "[wave]")
     arma::mat x1, x2;
     arma::cube c1, c2;
     quadriga_lib::calc_diffraction_gain<double>(dorig, ddest, cube_mesh, mtl_ind, mtl, api_freq(f, true), 3,
-                                                &g1, &x1, &c1, 0, {}, 0, 0, true, 1.0);
+                                                &g1, &x1, &c1, 0, {}, 0, 0, "scalar", 1.0);
     quadriga_lib::calc_diffraction_gain<double>(dorig, ddest, cube_mesh, mtl_ind2, mtl2, api_freq(f, true), 3,
-                                                &g2, &x2, &c2, 0, {}, 0, 0, true, 1.0);
+                                                &g2, &x2, &c2, 0, {}, 0, 0, "scalar", 1.0);
     CHECK(arma::approx_equal(g1, g2, "absdiff", 1e-12));
     CHECK(arma::approx_equal(x1, x2, "absdiff", 1e-12));
     CHECK(arma::approx_equal(c1, c2, "absdiff", 1e-12));
@@ -2584,7 +2584,7 @@ TEST_CASE("Acoustic - pass-through calibration", "[wave]")
         arma::mat orig = {{-d, 0.0, 0.0}}, dest = {{d, 0.0, 0.0}};
         arma::vec gain;
         quadriga_lib::calc_diffraction_gain<double>(orig, dest, slab, mtl_ind, mtl, api_freq(f, true), 0,
-                                                    &gain, nullptr, nullptr, 0, {}, 0, 0, true, 1.0);
+                                                    &gain, nullptr, nullptr, 0, {}, 0, 0, "scalar", 1.0);
         return gain(0);
     };
 
@@ -2646,7 +2646,7 @@ TEST_CASE("Acoustic - embedded material counted once", "[wave]")
         mtl["fRef"] = {fRef_GHz, fRef_GHz};
         arma::vec gain;
         quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, mtl_ind, mtl, api_freq(f, true), 0,
-                                                    &gain, nullptr, nullptr, 0, {}, 0, 0, true, 1.0);
+                                                    &gain, nullptr, nullptr, 0, {}, 0, 0, "scalar", 1.0);
         return gain(0);
     };
 
@@ -2682,7 +2682,7 @@ TEST_CASE("ray_mesh_interact - outputs that alias inputs", "[wave]")
                                                     &origN, &destN, nullptr, nullptr, nullptr, &xprmatN, nullptr, &xprmatN), std::invalid_argument);
     CHECK_THROWS_AS(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind, nullptr, nullptr,
                                                     &origN, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                    nullptr, nullptr, nullptr, nullptr, false, &fbs_ind), std::invalid_argument);
+                                                    nullptr, nullptr, nullptr, nullptr, {}, &fbs_ind), std::invalid_argument);
     CHECK(arma::approx_equal(orig, o0, "absdiff", 0.0));
 
     arma::vec view(dest.memptr(), 1, false, true);
@@ -2703,6 +2703,11 @@ TEST_CASE("ray_mesh_interact - a non-finite center frequency throws", "[wave]")
         CHECK_THROWS_WITH(quadriga_lib::ray_mesh_interact<double>(0, f, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind,
                                                                   &sbs_ind, nullptr, nullptr, nullptr, nullptr, &fbsN),
                           Catch::Matchers::ContainsSubstring("center_freq"));
+    CHECK_THROWS_WITH(quadriga_lib::ray_mesh_interact<double>(0, 1.0e9, &orig, &dest, &cube, &mtl_ind, &air, &fbs_ind, &sbs_ind,
+                                                              nullptr, nullptr, nullptr, nullptr, &fbsN, nullptr, nullptr, nullptr,
+                                                              nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                                              "bogus"),
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'compact'.");
 }
 
 TEST_CASE("Material helpers - negative distance and non-finite material columns throw", "[wave]")
@@ -2722,6 +2727,9 @@ TEST_CASE("Material helpers - negative distance and non-finite material columns 
 
     for (double f : {nan, inf})
         CHECK_THROWS_WITH(quadriga_lib::interface_gain(mp, 11, f), ContainsSubstring("center_freq"));
+    CHECK_THROWS_WITH(quadriga_lib::medium_gain(mp, 11, 0.1, 1e9, "bogus"), "Input 'flags' has the unknown flag 'bogus'; allowed: 'scalar'.");
+    CHECK_THROWS_WITH(quadriga_lib::interface_gain(mp, 11, 1e9, "bogus"), "Input 'flags' has the unknown flag 'bogus'; allowed: 'scalar'.");
+    CHECK_THROWS_WITH(quadriga_lib::refractive_index(mp, 11, 1e9, "bogus"), "Input 'flags' has the unknown flag 'bogus'; allowed: 'scalar'.");
 
     // A non-finite value in a column of the material model rejects the table in every helper, for every material
     for (const char *col : {"a", "b"})

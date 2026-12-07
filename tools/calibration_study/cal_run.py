@@ -34,7 +34,7 @@ def set_antennas(qd, L, c, kind, fast=False):
                                                       steer=[c["tilt"], 0.0], apply_weights=True))
         else:
             L = qd.layout.set_antenna(L, "iso", {})
-        return qd.layout.set_antenna(L, "iso", {}, rx=True)
+        return qd.layout.set_antenna(L, "iso", {}, flags=["rx", "evaluate"])
     if kind == "config1":
         bs = dict(panel=[4, 4, 1, 2], spacing=[0.5, 0.5, 2.5, 2.5], pol=[3, 2], ports=[1, 1], steer=[c["tilt"], 0.0],
                   apply_weights=True)
@@ -44,8 +44,8 @@ def set_antennas(qd, L, c, kind, fast=False):
         bs = dict(panel=[1, 1], pol=[3, 2]) if fast else dict(panel=[8, 16], spacing=[0.5, 0.5], pol=[3, 2])
     L = qd.layout.set_antenna(L, "3GPP", bs)
     if c["ut"] == "B":
-        return qd.layout.set_antenna(L, "3GPP-UT", dict(locations=[1, 7, 3, 5]), rx=True)
-    return qd.layout.set_antenna(L, "xpol", {}, rx=True)
+        return qd.layout.set_antenna(L, "3GPP-UT", dict(locations=[1, 7, 3, 5]), flags=["rx", "evaluate"])
+    return qd.layout.set_antenna(L, "xpol", {}, flags=["rx", "evaluate"])
 
 
 def make_layout(qd, c, n_total, seed):

@@ -319,7 +319,7 @@ namespace
     }
     ref_rays_t ref_rays_tr(const spmap &scenpar, const fix_t &f, const out_t &cl, const lsp_stats_t &st,
                            const arma::cube &rnd, const arma::vec &fc, arma::uword l, arma::uword k, bool mf,
-                           bool random_phase = true)
+                           bool random = true)
     {
         spmap sp = scenpar;
         quadriga_lib::scenpar_validate(sp);
@@ -384,7 +384,7 @@ namespace
                                               : zen2elev(90.0 - centre_deg + off_deg);
                     }
                     auto phase = [&](arma::uword b)
-                    { return random_phase ? 2.0 * pi * 0.5 * std::erfc(-x(b, m) / std::sqrt(2.0)) - pi : 0.0; };
+                    { return random ? 2.0 * pi * 0.5 * std::erfc(-x(b, m) / std::sqrt(2.0)) - pi : 0.0; };
                     const double X = st.mu(l, k, 7) + st.sigma(l, k, 7) * x(4, m), ik = std::pow(10.0, -X / 10.0);
                     r.J[4 * ray] = std::polar(1.0, phase(5)), r.J[4 * ray + 1] = std::polar(std::sqrt(ik), phase(6));
                     r.J[4 * ray + 2] = std::polar(std::sqrt(ik), phase(7));
@@ -402,9 +402,9 @@ namespace
     //   abs(alpha) over the four angles), with tau'' / c_DS = 2·u (also for c_DS = 0)
     ref_rays_t ref_rays_lb(const spmap &scenpar, const fix_t &f, const out_t &cl, const lsp_stats_t &st,
                            const arma::cube &rnd, const arma::vec &fc, arma::uword l, arma::uword k, bool mf,
-                           bool random_phase = true)
+                           bool random = true)
     {
-        ref_rays_t r = ref_rays_tr(scenpar, f, cl, st, rnd, fc, l, k, mf, random_phase); // LOS, GR, Jones matrices
+        ref_rays_t r = ref_rays_tr(scenpar, f, cl, st, rnd, fc, l, k, mf, random); // LOS, GR, Jones matrices
         spmap sp = scenpar;
         quadriga_lib::scenpar_validate(sp);
         const arma::uword N = (arma::uword)sp.at("NumClusters") - 1, M = (arma::uword)sp.at("NumSubPaths");
@@ -460,7 +460,7 @@ namespace
         arma::vec fc;
         std::string method = "38.901";
         arma::uword i_freq = 0, N = 0, M = 0, G = 0;
-        bool pol_variability = false, random_phase = true;
+        bool polvar = false, random = true;
     };
 
     // Inputs for n_link links with F frequencies (3.5 and 28 GHz); the ground reflection as set in sp; "ray" values
@@ -488,7 +488,7 @@ namespace
         const bool e = in.f.use_eps;
         quadriga_lib::ssf_rays(in.sp, in.f.tx, in.f.rx, in.fc, in.f.lsp, in.st.mu, in.st.sigma, in.cl.delay,
                                in.cl.power, in.cl.aod, in.cl.eod, in.cl.aoa, in.cl.eoa, in.rnd, rays, in.method,
-                               in.i_freq, e ? in.f.eps : arma::cx_mat(), qdt_flags({{"pol_variability", in.pol_variability}, {"random_phase", in.random_phase}}));
+                               in.i_freq, e ? in.f.eps : arma::cx_mat(), qdt_flags({{"polvar", in.polvar}, {"random", in.random}}));
     }
 
     std::vector<quadriga_lib::gbsm_rays> call(const rays_in_t &in)
@@ -533,7 +533,7 @@ namespace
     //   transposed when the Rx is the owner end: the end of larger z, then x, then y, ties within 1 mm; Tx if all tie
     std::vector<ref_rays_t> ref_rays_qd(const spmap &scenpar, const fix_t &f, const out_t &cl, const lsp_stats_t &st,
                                         const arma::cube &rnd, const arma::vec &fc, arma::uword l,
-                                        bool random_phase = true)
+                                        bool random = true)
     {
         spmap sp = scenpar;
         quadriga_lib::scenpar_validate(sp);
@@ -553,7 +553,7 @@ namespace
         const offsets_t off = tr_offsets(M);
         auto x = [&](arma::uword col) { return rnd(l, col, 0); };
         auto phase = [&](arma::uword b, arma::uword n, arma::uword m)
-        { return random_phase ? 2.0 * pi * 0.5 * std::erfc(-x(b * NM + n * M + m) / std::sqrt(2.0)) - pi : 0.0; };
+        { return random ? 2.0 * pi * 0.5 * std::erfc(-x(b * NM + n * M + m) / std::sqrt(2.0)) - pi : 0.0; };
 
         // Owner end: the first coordinate (z, x, y) whose difference exceeds 1 mm decides
         bool rx_owner = false;

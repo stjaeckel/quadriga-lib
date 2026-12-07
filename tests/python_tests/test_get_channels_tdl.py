@@ -53,7 +53,7 @@ class test_case(unittest.TestCase):
             self.assertEqual(c["name"], model + "_0")
             self.assertEqual(c["coeff"][0].shape, (2, 2, n_path))
             self.assertAlmostEqual(np.sum(c["path_gain"][0]), 1.0, places=12)
-        c = quadriga_lib.channel.tdl("EVA", normalize=False)[0]
+        c = quadriga_lib.channel.tdl("EVA", flags=[])[0]
         npt.assert_allclose(c["delay"][0].ravel(), np.array([0, 30, 150, 310, 370, 710, 1090, 1730, 2510]) / 1e9, rtol=1e-15)
         npt.assert_allclose(10 * np.log10(c["path_gain"][0]), [0, -1.5, -1.4, -3.6, -0.6, -9.1, -7.0, -12.0, -16.9], atol=1e-12)
         self.assertEqual(quadriga_lib.channel.tdl("EPA", window=[0, 30e-9])[0]["coeff"][0].shape[2], 2)  # Limits included
@@ -90,7 +90,7 @@ class test_case(unittest.TestCase):
         t = np.array([0, 1e-3, 2e-3])
         for L in (np.array([[1.0, 0.5j, -0.8 + 0.3j], [0.2 - 0.1j, 1.5, -1j]]), np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])):
             c = quadriga_lib.channel.tdl("TDL-D", 3, 2, seed=3, ds_kf=[np.nan, np.inf], time_grid=[2e-3, 1e-3],
-                                         max_doppler=40, los_matrix=L, normalize=False)[0]
+                                         max_doppler=40, los_matrix=L, flags=[])[0]
             P = 10 ** -0.02
             npt.assert_allclose(c["path_gain"][0], [P], rtol=1e-12)
             h = np.stack(c["coeff"], axis=3)[:, :, 0, :]                         # (2, 3, 3)
@@ -115,7 +115,7 @@ class test_case(unittest.TestCase):
         self.assertEqual(n_path(tx_beam_deg=[60]), 6)                           # Tx and Rx beams differ in TDL-C
         self.assertEqual(n_path(rx_beam_deg=60), 3)
         self.assertEqual(n_path(tx_beam_deg=[60], beam_dir_deg=[-100, np.nan, 0]), 4)
-        c = quadriga_lib.channel.tdl("TDL-A", window=[0, 200e-9], normalize=False)[0]
+        c = quadriga_lib.channel.tdl("TDL-A", window=[0, 200e-9], flags=[])[0]
         self.assertEqual(c["coeff"][0].shape[2], 11)
         self.assertTrue(np.all(c["delay"][0] <= 200e-9))
         self.assertAlmostEqual(np.sum(c["path_gain"][0]), 3.0627, places=4)    # Table powers in the window
@@ -167,7 +167,7 @@ class test_case(unittest.TestCase):
         L = np.array([[1.0, 0.5j, -0.8 + 0.3j], [0.2 - 0.1j, 1.5, -1j]])
         kw = dict(n_drop=2, seed=9, time_grid=[1e-3], max_doppler=20, doppler_shift=50, los_matrix=L)
         dl = quadriga_lib.channel.tdl("TDL-E", 3, 2, **kw)
-        ul = quadriga_lib.channel.tdl("TDL-E", 3, 2, uplink=True, **kw)
+        ul = quadriga_lib.channel.tdl("TDL-E", 3, 2, flags=["uplink", "normalize"], **kw)
         for d, u in zip(dl, ul):
             self.assertEqual(u["name"], d["name"])
             for s in range(2):
@@ -199,6 +199,7 @@ class test_case(unittest.TestCase):
              "Input 'los_matrix' must be empty for 'TDL-A', which has no LOS path."),
             (dict(model="TDL-D", n_tx=2, n_rx=3, los_matrix=L), "Input 'los_matrix' must be empty or of size [n_rx, n_tx]."),
             (dict(model="TDL-A", n_sin=0), "Input 'n_sin' must be at least 1."),
+            (dict(model="TDL-A", flags="yes"), "Input 'flags' has the unknown flag 'yes'; allowed: 'uplink', 'normalize'."),
             (dict(model="TDL-A", ds_kf=[np.nan, 3.0]), "Input 'ds_kf' must not set 'kf_dB' for 'TDL-A', which has no LOS path."),
             (dict(model="TDL-A", beam_dir_deg=[10.0, np.nan, 0.0]),
              "Input 'beam_dir_deg' gives a Tx direction, but 'tx_beam_deg' is empty."),

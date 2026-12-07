@@ -271,7 +271,7 @@ Apply the port weights of an antenna array: one pattern per port
 - Each port pattern is the weighted sum of the element fields from the section overview, evaluated on the output grid
   and including the phase of each element position
 - The result has one element per port and identity port weights; its elements are at the origin, or at the centers
-  of their ports with `center_ports`
+  of their ports with the flag `"center"`
 
 ## Usage:
 ```
@@ -288,7 +288,7 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, *, freq_new, 
 arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, propagation_speed=343.0 )
 
 # Ports at the centers of their coupled elements
-arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, center_ports=True )
+arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, flags="center" )
 ```
 
 ## Inputs:
@@ -301,11 +301,12 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, center_ports=
 - **`elevation_grid_new`** — Output elevation grid in rad; `(n_elevation_out,)`; default: `None` (the input grid)
 - **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; the default is the speed of light
   for radio waves, use about 343 for acoustic arrays (e.g. from [[generate_speaker]]); default: 299792458.0
-- **`center_ports`** — If `True`, places each port $p$ at the power-weighted center of its elements,
-  $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
-  zero weights stays at the origin; 4D input: with $\lvert w_{i,p} \rvert^2$ averaged over the entries, one position for
-  all output frequencies. A plane-wave channel is unchanged, and the slower phase over angle makes interpolation of
-  coupled sub-arrays more accurate; default: `False`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"center"`: place each port $p$ at the power-weighted center of its elements,
+    $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
+    zero weights stays at the origin; 4D input: with $\lvert w_{i,p} \rvert^2$ averaged over the entries, one position
+    for all output frequencies. A plane-wave channel is unchanged, and the slower phase over angle makes interpolation
+    of coupled sub-arrays more accurate
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -331,13 +332,13 @@ py::dict apply_port_weights(const py::dict &arrayant,
                             py::handle azimuth_grid_new,
                             py::handle elevation_grid_new,
                             double propagation_speed,
-                            const py::handle &center_ports,
+                            py::handle flags,
                             const py::handle &strict)
 {
     // Optional output grids (empty Col = keep the input grid)
     const auto azimuth_grid_a = qd_python_numpy2arma_Col<double>(azimuth_grid_new, true);
     const auto elevation_grid_a = qd_python_numpy2arma_Col<double>(elevation_grid_new, true);
-    const bool center_ports_b = qd_python_flag(center_ports, false, "center_ports");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
     const arma::vec freq_new_a = qd_python_numpy2arma_Col<double>(freq_new, false); // None: not given
 
     // Length 1 for a single-frequency dict
@@ -346,7 +347,7 @@ py::dict apply_port_weights(const py::dict &arrayant,
     // Multi-frequency branch: frequency-dependent input, or a freq_new vector with > 1 entry
     if (ant.size() > 1 || freq_new_a.n_elem > 1)
     {
-        auto out = quadriga_lib::apply_port_weights(ant, azimuth_grid_a, elevation_grid_a, freq_new_a, propagation_speed, center_ports_b);
+        auto out = quadriga_lib::apply_port_weights(ant, azimuth_grid_a, elevation_grid_a, freq_new_a, propagation_speed, flags_l);
         return qd_python_arrayant2dict_multi(out);
     }
 
@@ -357,7 +358,7 @@ py::dict apply_port_weights(const py::dict &arrayant,
         ant[0].center_freq = freq_new_a[0];
     }
 
-    auto arrayant_out = quadriga_lib::apply_port_weights(ant[0], azimuth_grid_a, elevation_grid_a, propagation_speed, center_ports_b);
+    auto arrayant_out = quadriga_lib::apply_port_weights(ant[0], azimuth_grid_a, elevation_grid_a, propagation_speed, flags_l);
     return qd_python_arrayant2dict(arrayant_out);
 }
 

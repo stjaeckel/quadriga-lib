@@ -218,8 +218,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
     float min_gain_dB = -140.0f,
     float subdivision_tolerance = 3.0f,
     float thin_slab_threshold = 0.15f,
-    bool refraction_mode = true,
-    bool scalar_mode = false,
+    const flag_list &flags = {"refract"},
     const arma::u32_vec &n_interact_in = arma::u32_vec(),
     const arma::u32_vec &fbs_ind_in = arma::u32_vec(),
     const arma::u32_vec &sbs_ind_in = arma::u32_vec(),
@@ -246,8 +245,10 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
   per-path gain times the interaction gain, at `center_freq[0]` and including the free-space loss of the path length
 - **`subdivision_tolerance`** *(optional)* — Maximum beam-tube edge length before a ray is subdivided, in [m]; must be > 0
 - **`thin_slab_threshold`** *(optional)* — Thin-slab (Fabry-Pérot) resolve threshold forwarded to [[ray_state_update]] as its `eps`, 0 to 1; see there. Default 0.15
-- **`refraction_mode`** *(optional)* — `true` = refraction (Snell-bent transmission), `false` = straight-path transmission
-- **`scalar_mode`** *(optional)* — `true` = scalar (acoustic) layout, `false` = EM (2×2 Jones). Must match the layout of `paths`
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"refract"}`; a given
+  list replaces the default list
+  - `"refract"`: refraction (Snell-bent transmission); without it, straight-path transmission
+  - `"scalar"`: scalar (acoustic) layout; without it, EM (2×2 Jones). Must match the layout of `paths`
 - **`n_interact_in`** *(optional)* — Externally computed intersection count per ray from [[ray_triangle_intersect]]; `[n_ray]`.
   When given, the internal intersector is skipped and `fbs_ind_in` and `sbs_ind_in` become mandatory
 - **`fbs_ind_in`** *(optional)* — Externally computed 1-based index of the first intersected mesh element, 0 = none; `[n_ray]`.
@@ -274,7 +275,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
   medium both include the relaunch offset of the last event (a few float ulp of the coordinate, about 1 µm
   per metre), so the leg the next event measures from `orig` adds up to the leg from the hit point
 - **`paths`** — Per-ray [[path]] objects; `n_ray` entries. Frequency count and layout must match
-  `center_freq` and `scalar_mode`. Terminated paths are freed; surviving paths carry the appended
+  `center_freq` and `"scalar"`. Terminated paths are freed; surviving paths carry the appended
   interaction segment and the updated polarization product
 - **`trivec`** *(optional)* — Beam wavefront triangle vertices relative to origin; `[n_ray, 9]`. Must be supplied together with `tridir`; empty / NULL disables beam tracing
 - **`tridir`** *(optional)* — Vertex-ray directions, Cartesian; `[n_ray, 9]`
@@ -323,13 +324,14 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
                                                    float min_gain_dB,
                                                    float subdivision_tolerance,
                                                    float thin_slab_threshold,
-                                                   bool refraction_mode,
-                                                   bool scalar_mode,
+                                                   const flag_list &flags,
                                                    const arma::u32_vec &n_interact_in,
                                                    const arma::u32_vec &fbs_ind_in,
                                                    const arma::u32_vec &sbs_ind_in,
                                                    const std::vector<bool> &subdiv_flag_in)
 {
+    flags.check({"refract", "scalar"});
+    const bool refraction_mode = flags.has("refract"), scalar_mode = flags.has("scalar");
     const float *p_orig_pos = qd_xyz(orig_pos, "orig_pos");
     const float Ox = p_orig_pos[0], Oy = p_orig_pos[1], Oz = p_orig_pos[2];
 
@@ -392,7 +394,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
     if (bad_path & 1)
         throw std::invalid_argument("Number of frequencies in 'paths' must match 'center_freq'.");
     if (bad_path & 2)
-        throw std::invalid_argument("Layout of 'paths' must match 'scalar_mode'.");
+        throw std::invalid_argument("Layout of 'paths' must match the flag 'scalar'.");
     const arma::uword nXPR = scalar_mode ? 2 : 8;
 
     // Optional beam tracing; 'trivec' and 'tridir' must be given together
@@ -636,7 +638,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
         arma::fmat L_trivec(L.trivecP(), 9, 4 * n_subdiv, false, true);
         arma::fmat L_tridir(L.tridirP(), 9, 4 * n_subdiv, false, true);
         const arma::u32_vec subdiv_ind_view(subdiv_ind.memptr(), n_subdiv, false, true);
-        quadriga_lib::subdivide_rays<float>(orig, *trivec, *tridir, dest, &L_orig, &L_trivec, &L_tridir, &L_dest, subdiv_ind_view, true);
+        quadriga_lib::subdivide_rays<float>(orig, *trivec, *tridir, dest, &L_orig, &L_trivec, &L_tridir, &L_dest, subdiv_ind_view, "transpose");
 
         // Read pointers. All source arrays are still the full ray set here, so the column stride
         // is n_ray and p_subdiv_ind holds full-ray-set indices.
@@ -1032,7 +1034,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
                                                    &mesh, &mtl_ind, &mtl_prop, &fbs_ind, &sbs_ind,
                                                    (beam_mode ? trivec : nullptr), (beam_mode ? tridir : nullptr),
                                                    nullptr, nullptr, nullptr, nullptr, nullptr, &polmatN, nullptr, nullptr,
-                                                   nullptr, nullptr, nullptr, nullptr, &interact_type, &path_dirN, false);
+                                                   nullptr, nullptr, nullptr, nullptr, &interact_type, &path_dirN, {});
 
             // Zero-copy views of this frequency's incoming state. The geometric accumulator is shared
             // and its output is not requested here: the traced polyline is the base-frequency geometry,
@@ -1075,7 +1077,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
                                                (beam_mode ? &trivecN : nullptr),
                                                (beam_mode ? &tridirN : nullptr),
                                                &fbs_angleN, nullptr, nullptr,
-                                               &normal_vecN, &interact_type, &path_dirN, false);
+                                               &normal_vecN, &interact_type, &path_dirN, {});
 
         if (fbsN.n_rows != n_active) // ray_mesh_interact must not compact the stream here
             throw std::runtime_error("ray_mesh_interact compacted the stream.");
@@ -1113,7 +1115,7 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(const arma::fmat &mesh,
                                                (beam_mode ? &trivecN : nullptr),
                                                (beam_mode ? &tridirN : nullptr),
                                                (need_shared ? &fbs_angleN : nullptr), nullptr, nullptr,
-                                               (need_shared ? &normal_vecN : nullptr), &interact_type, &path_dirN, false);
+                                               (need_shared ? &normal_vecN : nullptr), &interact_type, &path_dirN, {});
 
         if (need_shared && fbsN.n_rows != n_active)
             throw std::runtime_error("ray_mesh_interact compacted the stream.");

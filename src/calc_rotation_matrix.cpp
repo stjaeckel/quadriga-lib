@@ -24,20 +24,23 @@ Calculate rotation matrices from Euler angles
 void quadriga_lib::calc_rotation_matrix(
     const arma::Cube<dtype> &orientation,
     arma::Cube<dtype> &rotation,
-    bool transposed = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
 - **`orientation`** — Euler angles (bank, tilt, head) in [rad]; `[3, n_row, n_col]`
-- **`transposed`** *(optional)* — Returns the transpose of the rotation matrix
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"transpose"`: return the transpose of the rotation matrix
 
 ## Output:
 - **`rotation`** — Rotation matrices in column-major order; `[9, n_row, n_col]`
 MD!*/
 
 template <typename dtype>
-void quadriga_lib::calc_rotation_matrix(const arma::Cube<dtype> &orientation, arma::Cube<dtype> &rotation, bool transposed)
+void quadriga_lib::calc_rotation_matrix(const arma::Cube<dtype> &orientation, arma::Cube<dtype> &rotation, const flag_list &flags)
 {
+    flags.check({"transpose"});
+    const bool transposed = flags.has("transpose");
     if (orientation.n_elem == 0)
         throw std::invalid_argument("Input 'orientation' cannot be empty.");
     if (orientation.n_rows != 3)
@@ -49,6 +52,6 @@ void quadriga_lib::calc_rotation_matrix(const arma::Cube<dtype> &orientation, ar
     qd_rotation_matrix(orientation.memptr(), rotation.memptr(), n_row * n_col, transposed);
 }
 
-template void quadriga_lib::calc_rotation_matrix(const arma::Cube<float> &orientation, arma::Cube<float> &rotation, bool transposed);
+template void quadriga_lib::calc_rotation_matrix(const arma::Cube<float> &orientation, arma::Cube<float> &rotation, const flag_list &flags);
 
-template void quadriga_lib::calc_rotation_matrix(const arma::Cube<double> &orientation, arma::Cube<double> &rotation, bool transposed);
+template void quadriga_lib::calc_rotation_matrix(const arma::Cube<double> &orientation, arma::Cube<double> &rotation, const flag_list &flags);

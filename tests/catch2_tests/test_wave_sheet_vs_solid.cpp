@@ -13,6 +13,7 @@
 #include "quadriga_lib.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_test_diag.hpp"
+#include "qd_test_flags.hpp"
 
 #include <algorithm>
 #include <complex>
@@ -40,7 +41,7 @@ namespace
         return on;
     }
 
-    // Canonical column defaults, matching obj_file_write's csv_write_defaults
+    // Canonical column defaults, matching the flag "defaults" of obj_file_write
     double column_default(const std::string &col)
     {
         return (col == "a" || col == "e" || col == "fRef") ? 1.0 : 0.0;
@@ -214,7 +215,7 @@ namespace
         const double f_api = scalar_mode ? fc / qd_acoustic_freq_scale : fc; // fc is the material-model frequency
         quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, mtl_ind, prop, f_api, lod,
                                                     &t.gain, &t.xprmat, nullptr, 0, {},
-                                                    1, 0, scalar_mode, 0.0, false, false);
+                                                    1, 0, qdt_flags({{"scalar", scalar_mode}}));
         return t;
     }
 

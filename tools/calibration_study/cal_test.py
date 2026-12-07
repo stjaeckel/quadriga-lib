@@ -71,7 +71,7 @@ except ImportError:
     print("     quadriga_lib not found: calc_angular_spread not compared")
 else:
     a, e, p = rng.uniform(-3, 3, 40), rng.uniform(-0.5, 0.5, 40), rng.exponential(size=40)
-    r = qd.channel.calc_angular_spread([a], [e], [p], wrapping=False)
+    r = qd.channel.calc_angular_spread([a], [e], [p], flags=[])
     lib = np.degrees([np.asarray(r[0]).ravel()[0], np.asarray(r[1]).ravel()[0]])
     ok.append(check("second moment against calc_angular_spread", lib, [cl.second_moment_spread(a, p), cl.second_moment_spread(e, p)], 1e-4))
     print("     same paths, azimuth: A-1 %.1f, TR 25.996 %.1f, calc_angular_spread %.1f deg"

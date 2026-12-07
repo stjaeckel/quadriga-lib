@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_tools.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Channel data and processing
@@ -24,10 +24,10 @@ Calculate the azimuth and elevation angular spreads of the paths of each CIR
   | `'38.901'` | $\sqrt{-2 \ln R}$ with $R = \lvert \sum_l p_l \, e^{j \phi_l} \rvert$; grows without limit for $R \to 0$ | 3GPP TR 38.901, Annex A.1, eq. A-1; used in Table 7.8-7 |
 
 - Elevation and zenith angles have the same spread; non-finite angles or powers are not checked and may give NaN
-- `wrapping = false`: the spreads of the given azimuth and elevation angles; near the poles, the azimuth spread
-  overstates the angular spread
-- `wrapping = true`: the paths are first rotated so that their power-weighted mean direction (the mean of the unit
-  vectors) lies at azimuth 0 on the equator; `calc_bank_angle` then also rotates them about that direction so that
+- Without the flag `'rotate'`: the spreads of the given azimuth and elevation angles; near the poles, the azimuth
+  spread overstates the angular spread
+- With `'rotate'`: the paths are first rotated so that their power-weighted mean direction (the mean of the unit
+  vectors) lies at azimuth 0 on the equator; `'bank'` then also rotates them about that direction so that
   the azimuth spread is largest (principal axis of the power-weighted covariance of the rotated angles); `orientation`
   is the direction of an antenna that sees the paths at the rotated angles `phi` and `theta`; the rotation does not
   depend on `definition`, which is applied to the rotated angles
@@ -37,7 +37,7 @@ Calculate the azimuth and elevation angular spreads of the paths of each CIR
 ## Usage:
 ```
 [ azimuth_spread, elevation_spread, orientation, phi, theta ] = quadriga_lib.calc_angular_spread( ...
-    az, el, powers, definition, wrapping, calc_bank_angle, quantize_deg );
+    az, el, powers, definition, flags, quantize_deg );
 ```
 
 ## Inputs:
@@ -47,19 +47,20 @@ Calculate the azimuth and elevation angular spreads of the paths of each CIR
   `[n_path, n_cir]`
 - **`definition`** — Definition of the two spreads: `'rms'`, `'25.996'` or `'38.901'`; default: `'rms'` (also for `''`
   and `[]`)
-- **`wrapping`** — Rotate the paths to the equator before computing the spreads; default: false
-- **`calc_bank_angle`** — Rotate them also about the mean direction, for the largest azimuth
-  spread; only with `wrapping`; default: false
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'rotate'`: rotate the paths to the equator before computing the spreads
+  - `'bank'`: rotate them also about the mean direction, for the largest azimuth spread; only with `'rotate'`
 - **`quantize_deg`** — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3; default: 0
 
 ## Outputs:
 - **`azimuth_spread`** — Azimuth spread in rad; `[n_cir, 1]`
 - **`elevation_spread`** — Elevation spread in rad; `[n_cir, 1]`
 - **`orientation`** — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
-  direction (a positive tilt points down), zero without `wrapping`; `[3, n_cir]`
+  direction (a positive tilt points down), zero without `'rotate'`; `[3, n_cir]`
 - **`phi`** — Path azimuths in rad in the frame of that antenna (as [[interpolate_pattern]]
-  returns them), the input `az` without `wrapping`; `[n_path, n_cir]`
-- **`theta`** — Path elevations in rad in that frame, the input `el` without `wrapping`;
+  returns them), the input `az` without `'rotate'`; `[n_path, n_cir]`
+- **`theta`** — Path elevations in rad in that frame, the input `el` without `'rotate'`;
   `[n_path, n_cir]`
 
 ## See also:
@@ -69,7 +70,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 3 || nrhs > 7)
+    if (nrhs < 3 || nrhs > 6)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 5)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -79,9 +80,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::vector<arma::vec> powers = qd_mex_matlab2vector_Col<double>(prhs[2], 1, "powers");
 
     const std::string definition = (nrhs < 4) ? std::string("rms") : qd_mex_get_string(prhs[3], "rms", "definition");
-    const bool wrapping = (nrhs < 5) ? false : qd_mex_get_scalar<bool>(prhs[4], "wrapping", false);
-    const bool calc_bank_angle = (nrhs < 6) ? false : qd_mex_get_scalar<bool>(prhs[5], "calc_bank_angle", false);
-    const double quantize_deg = (nrhs < 7) ? 0.0 : qd_mex_get_scalar<double>(prhs[6], "quantize_deg", 0.0);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 5) ? nullptr : prhs[4], {}, "flags");
+    const double quantize_deg = (nrhs < 6) ? 0.0 : qd_mex_get_scalar<double>(prhs[5], "quantize_deg", 0.0);
 
     arma::vec azimuth_spread, elevation_spread;
     arma::mat orientation;
@@ -94,7 +94,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     CALL_QD(quadriga_lib::calc_angular_spread<double>(
         az, el, powers, definition, &azimuth_spread, p_es, p_orient, p_phi, p_theta,
-        wrapping, calc_bank_angle, quantize_deg));
+        flags, quantize_deg));
 
     plhs[0] = qd_mex_copy2matlab(&azimuth_spread);
     if (nlhs > 1)

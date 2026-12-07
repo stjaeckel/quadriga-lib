@@ -24,7 +24,7 @@ Subdivide ray beams into four smaller sub-beams
   spanned by `orig` and `trivec`, no offset is applied along the propagation direction
 - The direction values of the 3 original vertices are passed through unchanged, only the 3 new edge-midpoint
   directions are calculated, hence repeated subdivision does not accumulate rounding errors at the corners
-- If `transposed_output` is true, all outputs are written transposed, i.e. the rays are in the columns
+- With the flag `"transpose"`, all outputs are written transposed, i.e. the rays are in the columns
   and the components in the rows, e.g. `origN` becomes `[3, n_rayN]`
 
 ## Declaration:
@@ -39,7 +39,7 @@ arma::uword quadriga_lib::subdivide_rays(
     arma::Mat<dtype> *tridirN = nullptr,
     arma::Mat<dtype> *destN = nullptr,
     const arma::u32_vec &index = arma::u32_vec(),
-    bool transposed_output = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -51,14 +51,14 @@ arma::uword quadriga_lib::subdivide_rays(
 - **`index`** *(optional)* — 0-based indices of the rays that should be subdivided, may repeat indices and
   determines the output order; Invalid indices raise an exception after the loop has finished,
   outputs may be partially written by then; `[n_subdiv]`
-- **`transposed_output`** *(optional)* — If true, the outputs are written transposed with the rays in the
-  columns, e.g. `origN` becomes `[3, n_rayN]`; default = `false`
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"transpose"`: the outputs are written transposed with the rays in the columns, e.g. `origN` becomes `[3, n_rayN]`
 
 ## Outputs:
-- **`origN`** *(optional)* — Subdivided ray origins, centroids of the sub-beam wavefronts; `[n_rayN, 3]` or `[3, n_rayN]` for `transposed_output`
-- **`trivecN`** *(optional)* — Subdivided wavefront vectors, relative to `origN`; `[n_rayN, 9]` or `[9, n_rayN]` for `transposed_output`
-- **`tridirN`** *(optional)* — Subdivided vertex-ray directions, same format as `tridir`; `[n_rayN, 6]` or `[n_rayN, 9]` or `[6/9, n_rayN]` for `transposed_output`
-- **`destN`** *(optional)* — Subdivided destinations, left untouched if `dest` is empty; `[n_rayN, 3]` or `[3, n_rayN]` for `transposed_output`
+- **`origN`** *(optional)* — Subdivided ray origins, centroids of the sub-beam wavefronts; `[n_rayN, 3]` or `[3, n_rayN]` for `"transpose"`
+- **`trivecN`** *(optional)* — Subdivided wavefront vectors, relative to `origN`; `[n_rayN, 9]` or `[9, n_rayN]` for `"transpose"`
+- **`tridirN`** *(optional)* — Subdivided vertex-ray directions, same format as `tridir`; `[n_rayN, 6]` or `[n_rayN, 9]` or `[6/9, n_rayN]` for `"transpose"`
+- **`destN`** *(optional)* — Subdivided destinations, left untouched if `dest` is empty; `[n_rayN, 3]` or `[3, n_rayN]` for `"transpose"`
 
 ## Returns:
 - `n_rayN` — Number of rays written to the output, `4 * n_subdiv`
@@ -79,8 +79,10 @@ arma::uword quadriga_lib::subdivide_rays(const arma::Mat<dtype> &orig,
                                          arma::Mat<dtype> *tridirN,
                                          arma::Mat<dtype> *destN,
                                          const arma::u32_vec &index,
-                                         bool transposed_output)
+                                         const flag_list &flags)
 {
+    flags.check({"transpose"});
+    const bool transposed_output = flags.has("transpose");
     // Check input dimensions
     if (orig.n_cols != 3)
         throw std::invalid_argument("Input 'orig' must have 3 columns containing x,y,z coordinates.");
@@ -366,8 +368,8 @@ arma::uword quadriga_lib::subdivide_rays(const arma::Mat<dtype> &orig,
 
 template arma::uword quadriga_lib::subdivide_rays(const arma::Mat<float> &orig, const arma::Mat<float> &trivec, const arma::Mat<float> &tridir, const arma::Mat<float> &dest,
                                                   arma::Mat<float> *origN, arma::Mat<float> *trivecN, arma::Mat<float> *tridirN, arma::Mat<float> *destN,
-                                                  const arma::u32_vec &index, bool transposed_output);
+                                                  const arma::u32_vec &index, const flag_list &flags);
 
 template arma::uword quadriga_lib::subdivide_rays(const arma::Mat<double> &orig, const arma::Mat<double> &trivec, const arma::Mat<double> &tridir, const arma::Mat<double> &dest,
                                                   arma::Mat<double> *origN, arma::Mat<double> *trivecN, arma::Mat<double> *tridirN, arma::Mat<double> *destN,
-                                                  const arma::u32_vec &index, bool transposed_output);
+                                                  const arma::u32_vec &index, const flag_list &flags);

@@ -13,7 +13,7 @@ fn_rx = 'test_eval_antennas_rx.csv';
 cleanup = onCleanup( @() delete_files( { fn_tx, fn_rx } ) ); %#ok<NASGU>
 write_text( fn_tx, 'name,x,y,z,antenna,panel\nA,0,0,25,3gpp,"2,2,1,2"\nB,500,0,25,3gpp,"2,2,1,2"\n' );
 write_text( fn_rx, 'name,x,y,z,antenna\nU1,10,20,1.5,dipole\nU2,30,40,1.5,\n' );
-L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [], false );
+L = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [], {} );
 assertEqual( size( L.antenna ), [ 0, 1 ] );
 assertTrue( isempty( L.center_freq ) );
 
@@ -123,8 +123,8 @@ assert_throws( @() quadriga_lib.eval_antennas( L ), 'the element spacing is give
 assert_throws( @() quadriga_lib.eval_antennas( L, [ 3.5e9, 2e9 ] ), 'center_freq' );                                                     % C++
 Lb = quadriga_lib.eval_antennas( L, [ 2e9, 3.5e9 ] );                                                                                % arrays per band keep their frequencies
 omni = quadriga_lib.generate_antenna( 'omni', 10 );
-Lb = quadriga_lib.set_antenna_array( Lb, omni, false, [], 2e9 );
-Lb = quadriga_lib.set_antenna_array( Lb, omni, false, [], 3.5e9 );
+Lb = quadriga_lib.set_antenna_array( Lb, omni, {}, [], 2e9 );
+Lb = quadriga_lib.set_antenna_array( Lb, omni, {}, [], 3.5e9 );
 assert_throws( @() quadriga_lib.eval_antennas( Lb, [ 1e9, 3.5e9 ] ), 'evaluated array at the band 2e9 Hz' );                  % C++
 
 end

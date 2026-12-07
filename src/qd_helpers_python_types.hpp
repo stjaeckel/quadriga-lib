@@ -1032,7 +1032,7 @@ static inline py::object qd_pl_wr(const std::string &x) { return py::str(x); }
 #define QD_PL_LINKS(X)                                                                                                 \
     X(i_tx, 0) X(i_rx, 0) X(i_segment, 0) X(image, 0) X(i_conf, 0) X(conf_names, 0) X(los, 0) X(indoor, 0)             \
     X(floor_id, 0) X(d2d_in, 0) X(o2i_rnd, 0) X(o2i_model, 0) X(gbsm_seed, 0) X(seed, 1) X(method, 0) X(sos_preset, 0) \
-    X(anchor_freq, 1) X(pol_variability, 1) X(sns_trp, 1) X(bandwidth, 1) X(n_ray_max, 1) X(conf_files, 0) X(layout_hash, 1)
+    X(anchor_freq, 1) X(polvar, 1) X(sns, 1) X(bandwidth, 1) X(n_ray_max, 1) X(conf_files, 0) X(layout_hash, 1)
 #define QD_PL_LAYOUT(X)                                                                                                \
     X(name, 0) X(tx, 1) X(rx, 1) X(links, 1) X(seed, 1) X(center_freq, 0) X(antenna, 1) X(antenna_cols, 0)             \
     X(antenna_args, 1) X(wrap, 0) X(pairing, 0)
@@ -1132,8 +1132,8 @@ static inline quadriga_lib::layout_links qd_python_dict2links(const py::dict &d,
         o.seed = qd_pl_seed(v, var_name + ".seed");
     if (!(v = qd_pl_item(d, "anchor_freq")).is_none())
         o.anchor_freq = qd_pl_number(v, var_name + ".anchor_freq");
-    o.pol_variability = qd_python_flag(qd_pl_item(d, "pol_variability"), false, var_name + ".pol_variability");
-    o.sns_trp = qd_python_flag(qd_pl_item(d, "sns_trp"), false, var_name + ".sns_trp");
+    o.polvar = qd_python_flag(qd_pl_item(d, "polvar"), false, var_name + ".polvar");
+    o.sns = qd_python_flag(qd_pl_item(d, "sns"), false, var_name + ".sns");
     if (!(v = qd_pl_item(d, "bandwidth")).is_none())
         o.bandwidth = qd_pl_number(v, var_name + ".bandwidth");
     if (!(v = qd_pl_item(d, "n_ray_max")).is_none())
@@ -1149,8 +1149,8 @@ static inline py::dict qd_python_links2dict(const quadriga_lib::layout_links &o)
     QD_PL_LINKS(QD_PL_WRITE)
     d["seed"] = (long long)o.seed;
     d["anchor_freq"] = o.anchor_freq;
-    d["pol_variability"] = o.pol_variability;
-    d["sns_trp"] = o.sns_trp;
+    d["polvar"] = o.polvar;
+    d["sns"] = o.sns;
     d["bandwidth"] = o.bandwidth;
     d["n_ray_max"] = (unsigned long long)o.n_ray_max;
     d["layout_hash"] = o.layout_hash;

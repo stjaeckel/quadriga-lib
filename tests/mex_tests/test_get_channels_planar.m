@@ -23,7 +23,7 @@ path_length = [20,  sqrt(10^2 + 10^2) + sqrt(10^2 + 20^2 + 10^2)  ];
 M = [1,1 ; 0,0 ; 0,0 ; 0,0 ; 0,0 ; 0,0 ; -1,-1 ; 0,0];
 
 [coeff, delay, rx_Doppler] = quadriga_lib.get_channels_planar( ant, ant, ...
-    [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 2997924580.0, 'use_absolute_delays');
+    [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 2997924580.0, 'absolute');
 
 %% center_freq NaN gives the coefficients of 0 (no delay phase)
 args = { ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M };
@@ -58,26 +58,26 @@ ant_b = ant_a;
 ant_b.port_weights = complex([1; 1], [0; 0]);
 
 [ca, dla] = quadriga_lib.get_channels_planar( ant_a, ant_a, ...
-    [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 0.0, 'use_absolute_delays');
+    [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 0.0, 'absolute');
 [cb, dlb] = quadriga_lib.get_channels_planar( ant_b, ant_b, ...
-    [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 0.0, 'use_absolute_delays');
+    [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 0.0, 'absolute');
 
 assertEqual( size(ca), [1, 1, 2] );
 assertElementsAlmostEqual( ca, cb, 'absolute', 1e-14 );
 assertElementsAlmostEqual( dla, dlb, 'absolute', 1e-14 );
 
 %% Errors
-[~] = quadriga_lib.get_channels_planar( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 2997924580.0, 'use_absolute_delays');
+[~] = quadriga_lib.get_channels_planar( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 2997924580.0, 'absolute');
 
 ant = rmfield(ant,'element_pos');
-[~] = quadriga_lib.get_channels_planar( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 2997924580.0, 'use_absolute_delays');
+[~] = quadriga_lib.get_channels_planar( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 2997924580.0, 'absolute');
 
 ant = rmfield(ant,'port_weights');
-[~] = quadriga_lib.get_channels_planar( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 2997924580.0, 'use_absolute_delays');
+[~] = quadriga_lib.get_channels_planar( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 2997924580.0, 'absolute');
 
 % Mismatching n_path
 try
-    [~] = quadriga_lib.get_channels_planar( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod([1,2,2]), eod, aoa, eoa, path_gain, path_length, M, 2997924580.0, 'use_absolute_delays');
+    [~] = quadriga_lib.get_channels_planar( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], aod([1,2,2]), eod, aoa, eoa, path_gain, path_length, M, 2997924580.0, 'absolute');
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Inputs ''aod'', ''eod'', ''aoa'', ''eoa'', ''path_gain'', ''path_length'' and ''polmat'' must have the same number of columns (n_paths)';
@@ -88,7 +88,7 @@ end
 
 % Wrong size of TX position
 try
-    [~] = quadriga_lib.get_channels_planar( ant, ant, [0;0;1;2], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 2997924580.0, 'use_absolute_delays');
+    [~] = quadriga_lib.get_channels_planar( ant, ant, [0;0;1;2], [0,0,0], [20;0;1], [0,0,0], aod, eod, aoa, eoa, path_gain, path_length, M, 2997924580.0, 'absolute');
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Input ''tx_pos'' has incorrect number of elements.';
@@ -97,21 +97,21 @@ catch ME
     end
 end
 
-% 0 paths with add_fake_los_path: one zero-power LOS path with the LOS delay (as in C++ and Python)
+% 0 paths with losfirst: one zero-power LOS path with the LOS delay (as in C++ and Python)
 C = 299792458.0;
 ant1 = quadriga_lib.generate_antenna('omni');
 e = zeros(0, 1);
-[c, dl, dop] = quadriga_lib.get_channels_planar(ant1, ant1, [0;0;0], [0;0;0], [10;0;0], [0;0;0], e, e, e, e, e, e, zeros(8,0), 1e9, {'use_absolute_delays', 'add_fake_los_path'});
+[c, dl, dop] = quadriga_lib.get_channels_planar(ant1, ant1, [0;0;0], [0;0;0], [10;0;0], [0;0;0], e, e, e, e, e, e, zeros(8,0), 1e9, {'absolute', 'losfirst'});
 assertEqual( [c, dop], [0, 0] );
 assertElementsAlmostEqual( dl, 10 / C, 'absolute', 1e-18 );
-[~, dl] = quadriga_lib.get_channels_planar(ant1, ant1, [0;0;0], [0;0;0], [10;0;0], [0;0;0], e, e, e, e, e, e, zeros(8,0), 1e9, 'add_fake_los_path');
+[~, dl] = quadriga_lib.get_channels_planar(ant1, ant1, [0;0;0], [0;0;0], [10;0;0], [0;0;0], e, e, e, e, e, e, zeros(8,0), 1e9, 'losfirst');
 assertEqual( dl, 0 );
 % Per antenna pair: the delays of a real LOS path (moved to slot 0) with the same geometry
 ant2 = ant1; ant2.e_theta(:,:,2) = 1; ant2.e_phi(:,:,2) = 0;
 ant2.element_pos = [0.3, -0.2; 0.1, 0.4; 0, 0.2]; ant2.port_weights = [1, 0.3 + 0.2i; 0, 1];
 tx = [1;2;3]; rx = [11;-3;5]; d = rx - tx;
 az = atan2(d(2), d(1)); el = atan2(d(3), hypot(d(1), d(2)));
-for fl = { {'use_absolute_delays', 'add_fake_los_path'}, 'add_fake_los_path' }
+for fl = { {'absolute', 'losfirst'}, 'losfirst' }
     [c0, dl0] = quadriga_lib.get_channels_planar(ant2, ant2, tx, [0;0;0.3], rx, [0;0;-0.2], e, e, e, e, e, e, zeros(8,0), 1e9, fl{1});
     [~, dlL] = quadriga_lib.get_channels_planar(ant2, ant2, tx, [0;0;0.3], rx, [0;0;-0.2], az, el, atan2(-d(2), -d(1)), -el, 1, norm(d), [1;0;0;0;0;0;-1;0], 1e9, fl{1});
     assertEqual( size(dl0), [2, 2] );
@@ -119,8 +119,8 @@ for fl = { {'use_absolute_delays', 'add_fake_los_path'}, 'add_fake_los_path' }
     assertElementsAlmostEqual( dl0, dlL(:,:,1), 'absolute', 1e-17 );
 end
 
-% 0 paths without add_fake_los_path: empty outputs [n_rx_ports, n_tx_ports, 0] (as in C++ and Python)
-[c, dl, dop] = quadriga_lib.get_channels_planar(ant2, ant2, tx, [0;0;0.3], rx, [0;0;-0.2], e, e, e, e, e, e, zeros(8,0), 1e9, 'use_absolute_delays');
+% 0 paths without losfirst: empty outputs [n_rx_ports, n_tx_ports, 0] (as in C++ and Python)
+[c, dl, dop] = quadriga_lib.get_channels_planar(ant2, ant2, tx, [0;0;0.3], rx, [0;0;-0.2], e, e, e, e, e, e, zeros(8,0), 1e9, 'absolute');
 assertEqual( [size(c, 1), size(c, 2), size(c, 3)], [2, 2, 0] );
 assertEqual( size(dl), size(c) );
 assertTrue( isempty(dop) );
@@ -163,7 +163,7 @@ for s = 1:n_snap
     Mc{s} = repmat([1; 0; 0; 0; 0; 0; -1; 0.2], 1, n_path);
 end
 tx = [zeros(2, n_snap); 1:n_snap]; ori = [0; 0; 0.1]; rx = [20; 0; 1];
-for fl = { {}, 'add_fake_los_path' }
+for fl = { {}, 'losfirst' }
     ob = cell(1, 3);
     [ob{:}] = quadriga_lib.get_channels_planar(ant, ant, tx, ori, rx, ori, aod, eod, aoa, eoa, pg, pl, Mc, 3e9, fl{1});
     assertEqual( size(ob{1}), [n_snap, 1] );

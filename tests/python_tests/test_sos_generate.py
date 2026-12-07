@@ -33,8 +33,8 @@ class test_case(unittest.TestCase):
         self.expo = np.exp(-self.dist_e / 10.0)
 
     def test_basic_call(self):
-        out = quadriga_lib.sos.generate(self.acf, self.dist, 2, 1, uniform_smp=True, n_dir=10, random_init=True,
-                                        spatial_freq_min=0.0, spatial_freq_max=0.0, tail_weight=0.0, seed=3)  # periodic target: no tail term
+        out = quadriga_lib.sos.generate(self.acf, self.dist, 2, 1, n_dir=10, spatial_freq_min=0.0, spatial_freq_max=0.0,
+                                        tail_weight=0.0, seed=3, flags=["regular", "random"])  # periodic target: no tail term
         self.assertIsInstance(out, tuple)
         self.assertEqual(len(out), 3)
         spatial_freq, ase, test_dir = out
@@ -52,46 +52,46 @@ class test_case(unittest.TestCase):
         self.assertEqual(test_dir.shape, (0, 0))  # no test directions in 1-D
 
     def test_keyword_arguments(self):
-        ref = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, uniform_smp=False, n_dir=7, random_init=False,
-                                        spatial_freq_min=0.03, spatial_freq_max=0.2, seed=5)
-        out = quadriga_lib.sos.generate(acf=self.expo, dist=self.dist_e, n_coeff=12, n_dim=2, uniform_smp=False,
-                                        n_dir=7, random_init=False, spatial_freq_min=0.03, spatial_freq_max=0.2, seed=5)
+        ref = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, n_dir=7, spatial_freq_min=0.03,
+                                        spatial_freq_max=0.2, seed=5, flags=[])
+        out = quadriga_lib.sos.generate(acf=self.expo, dist=self.dist_e, n_coeff=12, n_dim=2, n_dir=7,
+                                        spatial_freq_min=0.03, spatial_freq_max=0.2, seed=5, flags=[])
         for a, b in zip(out, ref):
             npt.assert_array_equal(a, b)
 
     def test_defaults(self):
-        # n_dim = 3, n_dir = 10, uniform_smp = True, random seed
+        # n_dim = 3, n_dir = 10, flags "regular" and "random", random seed
         spatial_freq, ase, test_dir = quadriga_lib.sos.generate(self.expo, self.dist_e, 12)
         self.assertEqual(spatial_freq.shape, (12, 3))
         self.assertEqual(test_dir.shape, (10, 2))
         self.assertEqual(test_dir.dtype, np.float64)
 
-        # The remaining defaults, with a seed: random_init = True, spatial_freq_min = 0, spatial_freq_max = NaN;
+        # The remaining defaults, with a seed: spatial_freq_min = 0, spatial_freq_max = NaN;
         # NaN or a value <= 0 selects 15 / max(dist)
         ref = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, seed=5)
         for f_max in (np.nan, 0.0, -1.0, 15.0 / np.max(self.dist_e)):
-            out = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 3, uniform_smp=True, n_dir=10, random_init=True,
-                                            spatial_freq_min=0.0, spatial_freq_max=f_max, seed=5)
+            out = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 3, n_dir=10, spatial_freq_min=0.0,
+                                            spatial_freq_max=f_max, seed=5, flags=["regular", "random"])
             for a, b in zip(out, ref):
                 npt.assert_array_equal(a, b)
 
     def test_optional_inputs(self):
         # n_dim and n_dir
-        f4, a4, d4 = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, uniform_smp=True, n_dir=7,
-                                               random_init=True, spatial_freq_min=0.0, spatial_freq_max=0.0, seed=5)
+        f4, a4, d4 = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, n_dir=7, spatial_freq_min=0.0,
+                                               spatial_freq_max=0.0, seed=5, flags=["regular", "random"])
         self.assertEqual(f4.shape, (12, 2))
         self.assertEqual(d4.shape, (7, 1))
         npt.assert_allclose(d4[:, 0], np.pi * np.arange(7) / 7.0, atol=1e-14, rtol=0)
         self.assertTrue(np.all(np.diff(a4) <= 0.0))
 
-        # uniform_smp = True: regular directions of the sinusoids; False: random directions
+        # "regular": regular directions of the sinusoids; without it, random directions
         az = np.pi * np.arange(12) / 12.0
         npt.assert_allclose(f4[:, 1] * np.cos(az) - f4[:, 0] * np.sin(az), np.zeros(12), atol=1e-14, rtol=0)
-        f5 = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, uniform_smp=False, n_dir=7, seed=5)[0]
+        f5 = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, n_dir=7, seed=5, flags="random")[0]
         self.assertGreater(np.max(np.abs(f5[:, 1] * np.cos(az) - f5[:, 0] * np.sin(az))), 1e-3)
 
-        # random_init
-        f6 = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, n_dir=7, random_init=False, seed=5)[0]
+        # "random"
+        f6 = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, n_dir=7, seed=5, flags="regular")[0]
         self.assertGreater(np.max(np.abs(f6 - f4)), 1e-6)
 
         # spatial_freq_min and spatial_freq_max limit the magnitude
@@ -126,9 +126,8 @@ class test_case(unittest.TestCase):
         ]
         for fn in variants:
             out = quadriga_lib.sos.generate(fn(self.acf), fn(self.dist), np.uint32(2), np.int32(1),
-                                            uniform_smp=np.bool_(True),
-                                            n_dir=np.int64(10), random_init=True, spatial_freq_min=0,
-                                            spatial_freq_max=0, tail_weight=np.float32(0), seed=np.int32(3))
+                                            n_dir=np.int64(10), spatial_freq_min=0, spatial_freq_max=0,
+                                            tail_weight=np.float32(0), seed=np.int32(3), flags=(np.str_("regular"), "random"))
             for a, b in zip(out, ref):
                 self.assertEqual(a.dtype, np.float64)
                 npt.assert_array_equal(a, b)
@@ -184,17 +183,19 @@ class test_case(unittest.TestCase):
 
 
     def test_none_and_flag_types(self):
-        # uniform_smp and random_init: None selects the default (True), other types than bool raise TypeError
-        ref = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, uniform_smp=True, n_dir=7, random_init=True,
-                                        spatial_freq_min=0.0, spatial_freq_max=0.0, seed=5)
-        out = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, uniform_smp=None, n_dir=7, random_init=None,
-                                        spatial_freq_min=0.0, spatial_freq_max=0.0, seed=5)
+        # flags: None selects the default list ["regular", "random"], other types than str or a list of str raise TypeError
+        ref = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, n_dir=7, spatial_freq_min=0.0,
+                                        spatial_freq_max=0.0, seed=5, flags=["regular", "random"])
+        out = quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, n_dir=7, spatial_freq_min=0.0,
+                                        spatial_freq_max=0.0, seed=5, flags=None)
         for a, b in zip(out, ref):
             npt.assert_array_equal(a, b)
-        for name in ("uniform_smp", "random_init"):
+        for bad in (2.5, 1, True):
             with self.assertRaises(TypeError) as ctx:
-                quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, n_dir=7, seed=5, **{name: 2.5})
-            self.assertIn("'" + name + "'", str(ctx.exception))
+                quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, n_dir=7, seed=5, flags=bad)
+            self.assertIn("'flags'", str(ctx.exception))
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'regular', 'random'."):
+            quadriga_lib.sos.generate(self.expo, self.dist_e, 12, 2, n_dir=7, seed=5, flags="yes")
 
 if __name__ == "__main__":
     unittest.main()

@@ -391,6 +391,11 @@ TEST_CASE("Test OBJ File Write - Error handling")
                                                          nullptr, nullptr, V, {}),
                     std::invalid_argument);
 
+    // Unknown flag
+    CHECK_THROWS_WITH(quadriga_lib::obj_file_write<double>("x.obj", mesh, {}, {}, {}, {}, nullptr, nullptr, {}, {}, {}, 0.001,
+                                                           {}, {}, {}, "bogus"),
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'defaults', 'split'.");
+
     // Non-contiguous obj_ind: {0,0,1,1,0,...} -> object 0 reappears
     {
         arma::uvec obj_bad = arma::zeros<arma::uvec>(12);
@@ -492,7 +497,7 @@ TEST_CASE("Test OBJ File Write - CSV material table round-trip")
     arma::umat fio;
     quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                                          &vlo, &fio, {}, {}, {}, 0.001,
-                                         csv_ind, csv_names, csv_prop, /*csv_write_defaults=*/false);
+                                         csv_ind, csv_names, csv_prop, {});
 
     REQUIRE(std::filesystem::exists("cube.obj"));
     REQUIRE(std::filesystem::exists("cube.mtl"));
@@ -543,11 +548,11 @@ TEST_CASE("Test OBJ File Write - CSV columns, defaults and validation")
     arma::mat vlo;
     arma::umat fio;
 
-    SECTION("csv_write_defaults = false -> only present columns, canonical order then extras")
+    SECTION("without the flag \"defaults\" -> only present columns, canonical order then extras")
     {
         quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                                              &vlo, &fio, {}, {}, {}, 0.001,
-                                             {}, csv_names, csv_prop, /*csv_write_defaults=*/false);
+                                             {}, csv_names, csv_prop, {});
         REQUIRE(std::filesystem::exists("cube.csv"));
 
         std::ifstream f("cube.csv");
@@ -564,11 +569,11 @@ TEST_CASE("Test OBJ File Write - CSV columns, defaults and validation")
         std::remove("cube.csv");
     }
 
-    SECTION("csv_write_defaults = true -> full canonical set with defaults")
+    SECTION("the flag \"defaults\" -> full canonical set with defaults")
     {
         quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                                              &vlo, &fio, {}, {}, {}, 0.001,
-                                             {}, csv_names, csv_prop, /*csv_write_defaults=*/true);
+                                             {}, csv_names, csv_prop, "defaults");
         REQUIRE(std::filesystem::exists("cube.csv"));
 
         std::ifstream f("cube.csv");
@@ -594,7 +599,7 @@ TEST_CASE("Test OBJ File Write - CSV columns, defaults and validation")
         prop_thk["h"] = {0.5};
         quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                                              &vlo, &fio, {}, {}, {}, 0.001,
-                                             {}, csv_names, prop_thk, /*csv_write_defaults=*/false);
+                                             {}, csv_names, prop_thk, {});
         std::ifstream f("cube.csv");
         std::string header, row;
         std::getline(f, header);
@@ -624,7 +629,7 @@ TEST_CASE("Test OBJ File Write - CSV columns, defaults and validation")
         CHECK_THROWS_AS(
             quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                                                  &vlo, &fio, {}, {}, {}, 0.001,
-                                                 {}, csv_names, bad_prop, false),
+                                                 {}, csv_names, bad_prop, {}),
             std::invalid_argument);
     }
 
@@ -635,7 +640,7 @@ TEST_CASE("Test OBJ File Write - CSV columns, defaults and validation")
         CHECK_THROWS_AS(
             quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                                                  &vlo, &fio, {}, {}, {}, 0.001,
-                                                 csv_ind_bad, csv_names, csv_prop, false),
+                                                 csv_ind_bad, csv_names, csv_prop, {}),
             std::invalid_argument);
     }
 
@@ -644,7 +649,7 @@ TEST_CASE("Test OBJ File Write - CSV columns, defaults and validation")
         CHECK_THROWS_AS(
             quadriga_lib::obj_file_write<double>("cube.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                                                  &vlo, &fio, {}, {}, {}, 0.001,
-                                                 {}, {}, csv_prop, false),
+                                                 {}, {}, csv_prop, {}),
             std::invalid_argument);
     }
 }
@@ -876,7 +881,7 @@ TEST_CASE("Test OBJ File Write - Separate by loose parts")
     {
         quadriga_lib::obj_file_write<double>("cubes.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                                              &vlo, &fio, {}, {}, {}, 0.001,
-                                             {}, {}, {}, false, /*split_loose_parts=*/false);
+                                             {}, {}, {}, {});
 
         auto blocks = collect_after("cubes.obj", "o ");
         REQUIRE(blocks.size() == 1);
@@ -895,7 +900,7 @@ TEST_CASE("Test OBJ File Write - Separate by loose parts")
     {
         quadriga_lib::obj_file_write<double>("cubes.obj", mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                                              &vlo, &fio, {}, {}, {}, 0.001,
-                                             {}, {}, {}, false, /*split_loose_parts=*/true);
+                                             {}, {}, {}, "split");
 
         // The split object is renamed; parts are numbered by their first face
         auto blocks = collect_after("cubes.obj", "o ");
@@ -959,7 +964,7 @@ TEST_CASE("Test OBJ File Write - Separate by loose parts")
 
         quadriga_lib::obj_file_write<double>("cubes.obj", mesh2, obj_ind2, {}, obj_names2, {},
                                              &vlo, &fio, {}, {}, {}, 0.001,
-                                             {}, {}, {}, false, /*split_loose_parts=*/true);
+                                             {}, {}, {}, "split");
 
         auto blocks = collect_after("cubes.obj", "o ");
         REQUIRE(blocks.size() == 3);
@@ -1078,7 +1083,7 @@ TEST_CASE("Test OBJ File Write - Faces without material keep mtl_ind 0 in the ro
         arma::mat bsdf;
         std::vector<std::string> mn;
         quadriga_lib::obj_file_read<double>("null_mtl.obj", nullptr, nullptr, nullptr, nullptr, nullptr, &mi, &mn, &bsdf,
-                                            "", &ci, nullptr, nullptr, /*csv_strict=*/true);
+                                            "", &ci, nullptr, nullptr, "strictmtl");
         CHECK(arma::all(mi == arma::uvec({1, 0, 2})));
         CHECK(mn == mtl_names);
         CHECK(bsdf.n_rows == 2);
@@ -1120,7 +1125,7 @@ TEST_CASE("Test OBJ File Write - Faces without material keep mtl_ind 0 in the ro
         CHECK(arma::all(mi == mtl_ind));
     }
 
-    SECTION("split_loose_parts reorders faces by part; the marker follows the written order")
+    SECTION("the flag \"split\" reorders faces by part; the marker follows the written order")
     {
         // Faces 0 and 2 share a vertex (part 1), face 1 is disjoint (part 2): written order 0, 2, 1
         arma::mat m3 = mesh;
@@ -1129,7 +1134,7 @@ TEST_CASE("Test OBJ File Write - Faces without material keep mtl_ind 0 in the ro
         std::vector<std::string> obj_names = {"box"};
         quadriga_lib::obj_file_write<double>("null_mtl.obj", m3, obj_ind, mtl_ind, obj_names, mtl_names,
                                              nullptr, nullptr, {}, {}, {}, 0.001,
-                                             {}, {}, {}, false, /*split_loose_parts=*/true);
+                                             {}, {}, {}, "split");
         CHECK(collect_after("null_mtl.obj", "o ") == std::vector<std::string>{"box.001", "box.002"});
         CHECK(count_null("null_mtl.obj") == 1);
 

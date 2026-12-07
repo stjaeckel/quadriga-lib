@@ -26,6 +26,7 @@
 // can run in parallel processes. Angles in the files are elevation angles, as everywhere in QuaDRiGa.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include <catch2/interfaces/catch_interfaces_capture.hpp>
 
 #include "quadriga_gbsm.hpp"
@@ -43,6 +44,7 @@
 #include <vector>
 
 #include "qd_test_diag.hpp"
+#include "qd_test_flags.hpp"
 QD_TEST_DIAG_SWITCH("QD_DIAG_CONF")
 
 namespace
@@ -174,7 +176,8 @@ namespace
     {
         conf_out r;
         r.scenpar = quadriga_lib::conf_file_read(fn, &r.pl_model, &r.plpar, &r.lsp_xcorr, &r.ok,
-                                                 &r.key_order, &r.pl_order, &r.short_names, &r.ignored_keys, validate);
+                                                 &r.key_order, &r.pl_order, &r.short_names, &r.ignored_keys,
+                                                 qdt_flags({{"validate", validate}}));
         return r;
     }
 
@@ -705,6 +708,13 @@ TEST_CASE("conf_file_read - input validation")
     SECTION("valid baseline")
     {
         accepts("DS_mu = -6.28 % comment\nPL_model = nlos\nPL_A = 1 2\nShortName = Ab\nFoo = bar");
+    }
+
+    SECTION("unknown flag")
+    {
+        CHECK_THROWS_WITH(quadriga_lib::conf_file_read("test_conf_file_read_missing.conf", nullptr, nullptr, nullptr, nullptr,
+                                                         nullptr, nullptr, nullptr, nullptr, "bogus"),
+                          "Input 'flags' has the unknown flag 'bogus'; allowed: 'validate'.");
     }
 
     SECTION("file cannot be opened")

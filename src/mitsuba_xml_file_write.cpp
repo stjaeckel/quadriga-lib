@@ -98,7 +98,7 @@ void quadriga_lib::mitsuba_xml_file_write(
     const std::vector<std::string> &obj_names,
     const std::vector<std::string> &mtl_names,
     const arma::Mat<dtype> &bsdf = arma::Mat<dtype>(),
-    bool map_to_itu_materials = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -110,7 +110,8 @@ void quadriga_lib::mitsuba_xml_file_write(
 - **`obj_names`** — Object names; length must equal `max(obj_ind)+1`
 - **`mtl_names`** — Material names; length must equal `max(mtl_ind)` (mtl_ind is 1-based)
 - **`bsdf`** *(optional)* — BSDF material parameters per material; ignored by Sionna RT, used only by Mitsuba renderer; see [[obj_file_read]] for field definitions; `[mtl_names.size(), 17]`; empty: none
-- **`map_to_itu_materials`** *(optional)* — If `true`, maps material names to ITU presets recognised by Sionna RT
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"itu"`: map the material names to the ITU presets recognised by Sionna RT
 
 ## See also:
 - [[obj_file_read]] (source for mesh data and BSDF field layout)
@@ -123,8 +124,11 @@ void quadriga_lib::mitsuba_xml_file_write(const std::string &fn,
                                           const std::vector<std::string> &obj_names,
                                           const std::vector<std::string> &mtl_names,
                                           const arma::Mat<dtype> &bsdf,
-                                          bool map_to_itu_materials)
+                                          const flag_list &flags)
 {
+    flags.check({"itu"});
+    const bool map_to_itu_materials = flags.has("itu");
+
     if (face_ind.n_rows == 0)
         throw std::invalid_argument("Input 'face_ind' must not be empty; there are no faces to write.");
 
@@ -507,7 +511,7 @@ template void quadriga_lib::mitsuba_xml_file_write(const std::string &fn,
                                                    const std::vector<std::string> &obj_names,
                                                    const std::vector<std::string> &mtl_names,
                                                    const arma::Mat<float> &bsdf,
-                                                   bool map_to_itu_materials);
+                                                   const flag_list &flags);
 
 template void quadriga_lib::mitsuba_xml_file_write(const std::string &fn,
                                                    const arma::Mat<double> &vert_list, const arma::umat &face_ind,
@@ -515,4 +519,4 @@ template void quadriga_lib::mitsuba_xml_file_write(const std::string &fn,
                                                    const std::vector<std::string> &obj_names,
                                                    const std::vector<std::string> &mtl_names,
                                                    const arma::Mat<double> &bsdf,
-                                                   bool map_to_itu_materials);
+                                                   const flag_list &flags);

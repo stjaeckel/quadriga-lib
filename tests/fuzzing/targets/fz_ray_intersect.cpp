@@ -6,6 +6,7 @@
 // ray_point_intersect (sub-clouds, kernels, all outputs) and subdivide_rays (indices, pre-sized outputs)
 
 #include "fuzz_target.hpp"
+#include "../../catch2_tests/qd_test_flags.hpp"
 
 void fuzz_seeds(const fz::seeds &) {}
 
@@ -66,7 +67,7 @@ static void run(fz::input &in)
     if (in.ConsumeBool())
     {
         arma::Mat<T> center;
-        fz::clean([&] { quadriga_lib::icosphere<T>(in.ConsumeIntegralInRange<arma::uword>(1, 2), T(1), center, nullptr, &trivec, &tridir, true); });
+        fz::clean([&] { quadriga_lib::icosphere<T>(in.ConsumeIntegralInRange<arma::uword>(1, 2), T(1), center, nullptr, &trivec, &tridir, "xyz"); });
         n_ray = center.n_rows;
         orig = center;
         for (arma::uword c = 0; c < 3 && n_ray != 0; ++c)
@@ -165,7 +166,7 @@ static void run(fz::input &in)
     }
     fz::clean([&]
               { quadriga_lib::subdivide_rays<T>(orig, trivec, tridir_s, fz::opt(use_dest, dest), &origN, &trivecN, &tridirN,
-                                                &destN, fz::opt(use_index, index), transposed); });
+                                                &destN, fz::opt(use_index, index), qdt_flags({{"transpose", transposed}})); });
 }
 
 void fuzz_one(const uint8_t *data, size_t size)

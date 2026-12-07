@@ -81,7 +81,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
 
         coeff_re, coeff_im, delay, rx_Doppler = re_im(channel.planar(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], aod, eod, aoa, eoa, path_gain, path_length, M,
-            2997924580.0, flags=["use_absolute_delays"]))
+            2997924580.0, flags=["absolute"]))
 
         # Power = |coeff|^2
         amp = coeff_re ** 2 + coeff_im ** 2
@@ -125,7 +125,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
 
         coeff_re, coeff_im, delay, rx_Doppler = re_im(channel.planar(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], aod, eod, aoa, eoa, path_gain, path_length, M,
-            2997924580.0, flags=["use_absolute_delays", "add_fake_los_path"]))
+            2997924580.0, flags=["absolute", "losfirst"]))
 
         self.assertEqual(coeff_re.shape[2], 3)
         self.assertEqual(coeff_im.shape[2], 3)
@@ -167,7 +167,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
         ant = base_ant()
         cr, ci, delay, _ = re_im(channel.planar(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], aod, eod, aoa, eoa, path_gain, path_length, M,
-            0.0, flags=["add_fake_los_path"]))
+            0.0, flags=["losfirst"]))
 
         self.assertEqual(cr.shape, (3, 3, 2))
         expected = np.array([[1, 0, 1], [0, 0, 0], [1, 0, 1]], dtype=float)
@@ -181,7 +181,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
         ant['port_weights'] = np.ones((3, 1), order='F')
         cr, ci, delay, _ = re_im(channel.planar(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], aod, eod, aoa, eoa, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays"]))
+            0.0, flags=["absolute"]))
 
         self.assertEqual(cr.shape, (1, 1, 1))
         npt.assert_almost_equal(cr[0, 0, 0], 4.0, decimal=13)   # (1 + 0 + 1)^2
@@ -193,7 +193,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
         ant['port_weights'] = np.ones((3, 1), order='F') * 2.0
         cr, ci, delay, _ = re_im(channel.planar(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], aod, eod, aoa, eoa, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays"]))
+            0.0, flags=["absolute"]))
 
         self.assertEqual(cr.size, 1)
         npt.assert_almost_equal(cr[0, 0, 0], 16.0, decimal=13)  # (2*(1 + 0 + 1))^2
@@ -210,7 +210,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
         for aoa_v, eoa_v in [(0.0, 0.0), (PI / 2, 0.0), (PI, 0.0), (0.0, PI / 2)]:
             _, _, _, dop = re_im(channel.planar(
                 ant, ant, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], np.zeros(1), np.zeros(1), np.array([aoa_v]),
-                np.array([eoa_v]), path_gain, path_length, M, 0.0, flags=["use_absolute_delays"]))
+                np.array([eoa_v]), path_gain, path_length, M, 0.0, flags=["absolute"]))
             npt.assert_almost_equal(dop[0], math.cos(aoa_v) * math.cos(eoa_v), decimal=12)
 
     # ---- center_freq = 0 disables phase ----
@@ -219,7 +219,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
         ant = omni()
         cr, ci, _, _ = re_im(channel.planar(
             ant, ant, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], np.zeros(1), np.zeros(1), np.array([PI]),
-            np.zeros(1), np.array([1.0]), np.array([100.0]), make_M(1), 0.0, flags=["use_absolute_delays"]))
+            np.zeros(1), np.array([1.0]), np.array([100.0]), make_M(1), 0.0, flags=["absolute"]))
         npt.assert_almost_equal(ci[0, 0, 0], 0.0, decimal=6)
         npt.assert_almost_equal(amp2(cr, ci)[0, 0, 0], 1.0, decimal=5)
 
@@ -230,7 +230,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
         dist = 50.0
         common = (ant, ant, [0, 0, 0], [0, 0, 0], [dist, 0, 0], [0, 0, 0], np.zeros(1), np.zeros(1), np.array([PI]),
                   np.zeros(1), np.array([1.0]), np.array([dist]), make_M(1))
-        cr_a, ci_a, d_a, _ = re_im(channel.planar(*common, center_freq=0.0, flags=["use_absolute_delays"]))
+        cr_a, ci_a, d_a, _ = re_im(channel.planar(*common, center_freq=0.0, flags=["absolute"]))
         cr_r, ci_r, d_r, _ = re_im(channel.planar(*common, center_freq=0.0))
 
         npt.assert_almost_equal(d_a[0, 0, 0], dist / C, decimal=12)
@@ -246,8 +246,8 @@ class TestGetChannelsPlanar(unittest.TestCase):
         fc = 1.0e9
         common = (ant, ant, [0, 0, 0], [0, 0, 0], [dist, 0, 0], [0, 0, 0], np.zeros(1), np.zeros(1), np.array([PI]),
                   np.zeros(1), np.array([1.0]), np.array([dist]), make_M(1))
-        cr_f, ci_f, d_f, _ = re_im(channel.planar(*common, center_freq=fc, flags=["use_absolute_delays"]))
-        cr_0, ci_0, d_0, _ = re_im(channel.planar(*common, center_freq=0.0, flags=["use_absolute_delays"]))
+        cr_f, ci_f, d_f, _ = re_im(channel.planar(*common, center_freq=fc, flags=["absolute"]))
+        cr_0, ci_0, d_0, _ = re_im(channel.planar(*common, center_freq=0.0, flags=["absolute"]))
 
         npt.assert_almost_equal(amp2(cr_f, ci_f)[0, 0, 0], amp2(cr_0, ci_0)[0, 0, 0], decimal=8)
         npt.assert_almost_equal(d_f[0, 0, 0], d_0[0, 0, 0], decimal=12)
@@ -265,7 +265,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
 
         cr, ci, _, _ = re_im(channel.planar(
             ant, ant, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], np.zeros(1), np.zeros(1), np.array([PI]),
-            np.zeros(1), np.array([1.0]), np.array([100.0]), M, 0.0, flags=["use_absolute_delays"]))
+            np.zeros(1), np.array([1.0]), np.array([100.0]), M, 0.0, flags=["absolute"]))
 
         npt.assert_almost_equal(amp2(cr, ci)[0, 0, 0], 1.0, decimal=5)
         self.assertGreater(abs(ci[0, 0, 0]), 1e-3)
@@ -280,7 +280,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
         def run(M):
             return re_im(channel.planar(
                 probe, probe, *pos, z, z, np.array([PI]), z,
-                np.array([1.0]), np.array([100.0]), M, 0.0, flags=["use_absolute_delays"]))
+                np.array([1.0]), np.array([100.0]), M, 0.0, flags=["absolute"]))
 
         M_vh = np.zeros((8, 1), order='F'); M_vh[2, 0] = 1.0
         M_vv = np.zeros((8, 1), order='F'); M_vv[0, 0] = 1.0
@@ -340,14 +340,14 @@ class TestGetChannelsPlanar(unittest.TestCase):
 
         cr, ci, delay, dop = re_im(channel.planar(
             tx, rx, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], aod, eod, aoa, eoa, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays"]))
+            0.0, flags=["absolute"]))
         for arr in (cr, ci, delay):
             self.assertEqual(arr.shape, (2, 3, n_path))
         self.assertEqual(dop.shape, (n_path,))
 
         cr2, ci2, delay2, dop2 = re_im(channel.planar(
             tx, rx, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], aod, eod, aoa, eoa, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays", "add_fake_los_path"]))
+            0.0, flags=["absolute", "losfirst"]))
         for arr in (cr2, ci2, delay2):
             self.assertEqual(arr.shape, (2, 3, n_path + 1))
         self.assertEqual(dop2.shape, (n_path + 1,))
@@ -366,7 +366,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
 
         cr, ci, _, _ = re_im(channel.planar(
             ant, ant, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], aod, eod, aoa, eoa, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays"]))
+            0.0, flags=["absolute"]))
 
         self.assertGreater(amp2(cr, ci)[0, 0, 0], 0.0)
         npt.assert_almost_equal(cr[0, 0, 1], 0.0, decimal=12)
@@ -380,7 +380,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
         aod, eod, aoa, eoa, pg, pl, M = minimal_paths()
         result = re_im(channel.planar(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], aod, eod, aoa, eoa, pg, pl, M, 2997924580.0,
-            flags=["use_absolute_delays"]))
+            flags=["absolute"]))
         self.assertEqual(len(result), 4)
 
     def test_no_port_weights_keys_accepted(self):
@@ -390,7 +390,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
         aod, eod, aoa, eoa, pg, pl, M = minimal_paths()
         result = re_im(channel.planar(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], aod, eod, aoa, eoa, pg, pl, M, 2997924580.0,
-            flags=["use_absolute_delays"]))
+            flags=["absolute"]))
         self.assertEqual(len(result), 4)
 
     def test_error_mismatched_n_path(self):
@@ -399,7 +399,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             channel.planar(
                 ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], aod[[0, 1, 1]], eod, aoa, eoa, pg, pl, M,
-                2997924580.0, flags=["use_absolute_delays"])
+                2997924580.0, flags=["absolute"])
         self.assertEqual(str(ctx.exception),
                          "Snapshot 0: Inputs 'aod', 'eod', 'aoa', 'eoa', 'path_gain', 'path_length' and 'polmat' "
                          "must have the same number of columns (n_paths).")
@@ -410,7 +410,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             channel.planar(
                 ant, ant, [0, 0, 1, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], aod, eod, aoa, eoa, pg, pl, M,
-                2997924580.0, flags=["use_absolute_delays"])
+                2997924580.0, flags=["absolute"])
         self.assertEqual(str(ctx.exception), "Input 'tx_pos' has incorrect number of elements.")
 
     # ---- Input checks ----
@@ -431,7 +431,7 @@ class TestGetChannelsPlanar(unittest.TestCase):
             channel.planar(*args, 1e9, flags=2.5)
         self.assertIn("'flags'", str(ctx.exception))
         with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'bogus'"):
-            channel.planar(*args, 1e9, flags=["use_absolute_delays", "bogus"])
+            channel.planar(*args, 1e9, flags=["absolute", "bogus"])
 
         # Mandatory arrays refuse None
         for i in range(2, len(args)):
@@ -476,30 +476,30 @@ class TestGetChannelsPlanar(unittest.TestCase):
 
 class test_zero_paths_fake_los(unittest.TestCase):
 
-    # 0 paths with add_fake_los_path: one zero-power LOS path with the LOS delay (as in C++ and MATLAB)
+    # 0 paths with losfirst: one zero-power LOS path with the LOS delay (as in C++ and MATLAB)
     def test(self):
         ant = arrayant.generate_antenna('omni')
         e = np.zeros(0)
         cr, ci, dl, dop = re_im(channel.planar(ant, ant, [0, 0, 0], [0, 0, 0], [10, 0, 0], [0, 0, 0], e, e, e, e, e, e,
-                                         np.zeros((8, 0)), 1e9, flags=["use_absolute_delays", "add_fake_los_path"]))
+                                         np.zeros((8, 0)), 1e9, flags=["absolute", "losfirst"]))
         self.assertEqual(dl.shape, (1, 1, 1))
         npt.assert_array_equal(np.concatenate([cr.ravel(), ci.ravel(), np.ravel(dop)]), [0, 0, 0])
         npt.assert_allclose(dl.ravel(), [10 / 299792458.0], rtol=1e-15)
         cr, ci, dl, dop = re_im(channel.planar(ant, ant, [0, 0, 0], [0, 0, 0], [10, 0, 0], [0, 0, 0], e, e, e, e, e, e,
-                                         np.zeros((8, 0)), 1e9, flags=["add_fake_los_path"]))
+                                         np.zeros((8, 0)), 1e9, flags=["losfirst"]))
         npt.assert_array_equal(dl.ravel(), [0])
 
-    # 0 paths without add_fake_los_path: empty outputs (n_rx_ports, n_tx_ports, 0), as in C++ and MATLAB
+    # 0 paths without losfirst: empty outputs (n_rx_ports, n_tx_ports, 0), as in C++ and MATLAB
     def test_without_fake_los(self):
         ant = arrayant.generate_antenna('xpol')
         e = np.zeros(0)
         cr, ci, dl, dop = re_im(channel.planar(ant, ant, [0, 0, 0], [0, 0, 0], [10, 0, 0], [0, 0, 0], e, e, e, e, e, e,
-                                         np.zeros((8, 0)), 1e9, flags=["use_absolute_delays"]))
+                                         np.zeros((8, 0)), 1e9, flags=["absolute"]))
         for x in (cr, ci, dl):
             self.assertEqual(x.shape, (2, 2, 0))
         self.assertEqual(np.shape(dop), (0,))
         c, dl, dop = channel.planar(ant, ant, [0, 0, 0], [0, 0, 0], [10, 0, 0], [0, 0, 0], e, e, e, e, e, e,
-                                    np.zeros((8, 0)), 1e9, flags=["use_absolute_delays"])
+                                    np.zeros((8, 0)), 1e9, flags=["absolute"])
         self.assertEqual(c.shape, (2, 2, 0))
         self.assertTrue(np.iscomplexobj(c))
 
@@ -553,14 +553,14 @@ class test_batch(unittest.TestCase):
     def test_equals_single_calls(self):
         for fake_los in (False, True):
             out = channel.planar(self.ant, self.ant, self.tx, self.ori, self.rx, self.ori, *self.lists(),
-                                 [1e9, 2e9], flags=["use_absolute_delays"] + (["add_fake_los_path"] if fake_los else []), i_freq=1)
+                                 [1e9, 2e9], flags=["absolute"] + (["losfirst"] if fake_los else []), i_freq=1)
             self.assertEqual(len(out), 3)
             for x in out:
                 self.assertIsInstance(x, list)
                 self.assertEqual(len(x), self.n_snap)
             for s in range(self.n_snap):
                 ref = channel.planar(self.ant, self.ant, self.tx[:, s], self.ori, self.rx[:, s], self.ori,
-                                     *self.paths[s], [1e9, 2e9], flags=["use_absolute_delays"] + (["add_fake_los_path"] if fake_los else []),
+                                     *self.paths[s], [1e9, 2e9], flags=["absolute"] + (["losfirst"] if fake_los else []),
                                      i_freq=1)
                 self.assertEqual(out[0][s].dtype, np.complex128)
                 for a, b in zip(out, ref):

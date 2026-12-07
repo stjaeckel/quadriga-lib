@@ -643,7 +643,7 @@ TEST_CASE("flag_list - Named on/off options from a name, a brace list or a vecto
 
     // Construction forms; the names keep their order
     const flag_list none, braces_empty = {}, one = "uplink", one_s = std::string("wrap");
-    const flag_list two = {"oxygen", "link_gain"};
+    const flag_list two = {"oxygen", "pathloss"};
     const std::vector<std::string> names = {"a", "b"};
     const flag_list from_vec = names, from_tmp = std::vector<std::string>{"c"};
     CHECK(none.empty());
@@ -652,24 +652,24 @@ TEST_CASE("flag_list - Named on/off options from a name, a brace list or a vecto
     CHECK(!one.empty());
     CHECK(one.names() == std::vector<std::string>{"uplink"});
     CHECK(one_s.has("wrap"));
-    CHECK(two.names() == std::vector<std::string>{"oxygen", "link_gain"});
+    CHECK(two.names() == std::vector<std::string>{"oxygen", "pathloss"});
     CHECK(from_vec.names() == names);
     CHECK(from_tmp.names() == std::vector<std::string>{"c"});
 
     // has: exact names only
     CHECK(two.has("oxygen"));
-    CHECK(two.has("link_gain"));
+    CHECK(two.has("pathloss"));
     CHECK(!two.has("uplink"));
     CHECK(!two.has("Oxygen"));
     CHECK(!two.has(""));
     CHECK(!none.has("oxygen"));
 
     // check: allowed names in any order and any subset pass; unknown and repeated names throw with the argument name
-    CHECK_NOTHROW(two.check({"link_gain", "oxygen", "uplink"}));
+    CHECK_NOTHROW(two.check({"pathloss", "oxygen", "uplink"}));
     CHECK_NOTHROW(none.check({}));
     CHECK_NOTHROW(none.check({"oxygen"}));
     CHECK_THROWS_MATCHES(two.check({"oxygen"}), std::invalid_argument,
-                         Message("Input 'flags' has the unknown flag 'link_gain'; allowed: 'oxygen'."));
+                         Message("Input 'flags' has the unknown flag 'pathloss'; allowed: 'oxygen'."));
     CHECK_THROWS_MATCHES(one.check({"oxygen", "wrap"}, "options"), std::invalid_argument,
                          Message("Input 'options' has the unknown flag 'uplink'; allowed: 'oxygen', 'wrap'."));
     CHECK_THROWS_MATCHES(one.check({}), std::invalid_argument,

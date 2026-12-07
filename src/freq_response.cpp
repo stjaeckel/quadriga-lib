@@ -221,8 +221,8 @@ Frequency response of a MIMO channel from coefficients sampled at several freque
   and the delay phase is applied there, $H_k = \sum_l \tilde a_l(f_k) \, e^{-j 2\pi f_k \tau_l}$
 - Interpolation between the two neighbouring input frequencies: amplitude linear, phase along the shorter arc
   ([[fast_slerp]]); constant outside the range of `freq`
-- `remove_delay_phase = true` interpolates the envelope $a_l(f_i) \, e^{j 2\pi f_i \tau_l}$ instead of $a_l(f_i)$, so
-  that the delay phase the channel generators include is not interpolated
+- Without the flag `"dephased"`, the envelope $a_l(f_i) \, e^{j 2\pi f_i \tau_l}$ is interpolated instead of
+  $a_l(f_i)$, so that the delay phase the channel generators include is not interpolated
 - Vector form: one vector per snapshot, indexed `[snapshot][input frequency]`; the snapshots are computed in parallel,
   `i_snap` selects them
 
@@ -234,7 +234,7 @@ void quadriga_lib::freq_response_mf(
     const double_list &freq,
     const double_list &freq_new,
     arma::Cube<std::complex<dtype>> &hmat,
-    bool remove_delay_phase = true,
+    const flag_list &flags = {},
     int use_kernel = 0);
 
 void quadriga_lib::freq_response_mf(
@@ -243,7 +243,7 @@ void quadriga_lib::freq_response_mf(
     const double_list &freq,
     const double_list &freq_new,
     std::vector<arma::Cube<std::complex<dtype>>> &hmat,
-    bool remove_delay_phase = true,
+    const flag_list &flags = {},
     const uint_list &i_snap = {},
     int use_kernel = 0);
 ```
@@ -255,9 +255,9 @@ void quadriga_lib::freq_response_mf(
   or `[1, 1, n_path]`, the others may be empty; vector form: one such vector per snapshot
 - **`freq`** — Input frequencies in Hz, finite, strictly ascending; `[n_freq]`, at least one
 - **`freq_new`** — Output carrier frequencies in Hz, finite; `[n_carrier]`, at least one
-- **`remove_delay_phase`** *(optional)* — Remove the delay phase from the coefficients before the interpolation:
-  `true` for the coefficients of [[get_channels_multifreq]] and [[get_channels_spherical]], `false` for coefficients
-  without delay phase
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"dephased"`: the coefficients carry no delay phase, so none is removed before the interpolation; without it, the
+    delay phase is removed, as needed for the coefficients of [[get_channels_multifreq]] and [[get_channels_spherical]]
 - **`i_snap`** *(optional)* — Vector form: 0-based indices of the snapshots to compute, each below `n_snap`; omitted =
   all; `[n_out]`
 - **`use_kernel`** *(optional)* — Kernel of the sin / cos and SLERP evaluation: 0 = auto (AVX2 if available, else
@@ -268,14 +268,14 @@ void quadriga_lib::freq_response_mf(
   `[n_out]`
 
 ## Notes:
-- With `remove_delay_phase = true`, generate the channels with the flag `"use_absolute_delays"`: their coefficients carry
+- Without the flag `"dephased"`, generate the channels with the flag `"absolute"`: their coefficients carry
   the phase of the absolute path length also when `delay` holds relative delays. With relative delays the phase of
   the Tx-Rx distance stays in the coefficients and is interpolated across `freq`, which gives wrong phases (the
   magnitudes stay right) unless the spacing of `freq` is far below $c$ / (Tx-Rx distance)
-- One input frequency: the coefficients apply at all carriers; with `remove_delay_phase = true` the result is that of
+- One input frequency: the coefficients apply at all carriers; without `"dephased"` the result is that of
   [[freq_response]] with `bandwidth` · `pilot_grid` = `freq_new - freq`
-- Precision: the delay phase is reduced to one period in double precision (and removed in double precision with
-  `remove_delay_phase`); sin / cos of the output phase and the interpolation are single
+- Precision: the delay phase is reduced to one period in double precision (and removed in double precision without
+  `"dephased"`); sin / cos of the output phase and the interpolation are single
   precision, the sums double precision
 - A snapshot without paths gives a zero frequency response
 - Vector form: an error names the first failing snapshot, and the outputs may then be partly written
@@ -292,9 +292,11 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<std::complex<dt
                                                 const double_list &freq_in,                     // Input sample frequencies [Hz], length [n_freq]
                                                 const double_list &freq_new_in,                 // Output carrier frequencies [Hz], length [n_carrier]
                                                 arma::Cube<std::complex<dtype>> &hmat,          // Output: Channel matrix (H), Size [n_rx, n_tx, n_carrier]
-                                                bool remove_delay_phase,                        // Remove baked-in delay phase before SLERP interpolation
+                                                const flag_list &flags,                         // Options: "dephased"
                                                 int use_kernel)                                 // Kernel of the sin / cos and SLERP evaluation
 {
+    flags.check({"dephased"});
+    const bool remove_delay_phase = !flags.has("dephased");
     const arma::Col<dtype> freq = freq_in.as<dtype>();
     const arma::Col<dtype> freq_new = freq_new_in.as<dtype>();
     use_kernel = qd_kernel_auto_avx2(use_kernel); // Resolved once, passed to fast_sincos and the SLERP kernel
@@ -530,19 +532,20 @@ void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<std::complex<dt
 
 template void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<std::complex<float>>> &coeff, const std::vector<arma::Cube<float>> &delay,
                                              const double_list &freq, const double_list &freq_new, arma::Cube<std::complex<float>> &hmat,
-                                             bool remove_delay_phase, int use_kernel);
+                                             const flag_list &flags, int use_kernel);
 
 template void quadriga_lib::freq_response_mf(const std::vector<arma::Cube<std::complex<double>>> &coeff, const std::vector<arma::Cube<double>> &delay,
                                              const double_list &freq, const double_list &freq_new, arma::Cube<std::complex<double>> &hmat,
-                                             bool remove_delay_phase, int use_kernel);
+                                             const flag_list &flags, int use_kernel);
 
 template <typename dtype>
 void quadriga_lib::freq_response_mf(const std::vector<std::vector<arma::Cube<std::complex<dtype>>>> &coeff,
                                     const std::vector<std::vector<arma::Cube<dtype>>> &delay,
                                     const double_list &freq_in, const double_list &freq_new_in,
                                     std::vector<arma::Cube<std::complex<dtype>>> &hmat,
-                                    bool remove_delay_phase, const uint_list &i_snap_in, int use_kernel)
+                                    const flag_list &flags, const uint_list &i_snap_in, int use_kernel)
 {
+    flags.check({"dephased"});
     const arma::Col<dtype> freq = freq_in.as<dtype>();
     const arma::Col<dtype> freq_new = freq_new_in.as<dtype>();
     const arma::uvec &i_snap = i_snap_in.vec();
@@ -571,17 +574,17 @@ void quadriga_lib::freq_response_mf(const std::vector<std::vector<arma::Cube<std
     qd_batch_loop(snap.n_elem, snap.n_elem > 1 && n_elem >= 1024, "Snapshot", [&](size_t i)
                   { const arma::uword s = snap[i];
                     quadriga_lib::freq_response_mf<dtype>(coeff[s], delay[s], freq_in, freq_new_in, hmat[i],
-                                                          remove_delay_phase, use_kernel); }, &snap);
+                                                          flags, use_kernel); }, &snap);
 }
 
 template void quadriga_lib::freq_response_mf(const std::vector<std::vector<arma::Cube<std::complex<float>>>> &coeff,
                                              const std::vector<std::vector<arma::Cube<float>>> &delay,
                                              const double_list &freq, const double_list &freq_new,
                                              std::vector<arma::Cube<std::complex<float>>> &hmat,
-                                             bool remove_delay_phase, const uint_list &i_snap, int use_kernel);
+                                             const flag_list &flags, const uint_list &i_snap, int use_kernel);
 
 template void quadriga_lib::freq_response_mf(const std::vector<std::vector<arma::Cube<std::complex<double>>>> &coeff,
                                              const std::vector<std::vector<arma::Cube<double>>> &delay,
                                              const double_list &freq, const double_list &freq_new,
                                              std::vector<arma::Cube<std::complex<double>>> &hmat,
-                                             bool remove_delay_phase, const uint_list &i_snap, int use_kernel);
+                                             const flag_list &flags, const uint_list &i_snap, int use_kernel);

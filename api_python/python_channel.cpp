@@ -40,7 +40,7 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("freq").none(false),
           py::arg("freq_new").none(false),
           py::kw_only(),
-          py::arg("remove_delay_phase") = true,
+          py::arg("flags") = py::none(),
           py::arg("i_snap") = py::none(),
           py::arg("use_kernel") = 0,
           qd_python_doc("channel.freq_response_mf"));
@@ -212,10 +212,7 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("spread_deg") = py::none(),
           py::arg("mean_deg") = py::none(),
           py::arg("window") = py::none(),
-          py::arg("uplink") = false,
-          py::arg("normalize") = true,
-          py::arg("keep_los") = false,
-          py::arg("scale_rays") = false,
+          py::arg("flags") = py::none(),
           py::arg("return_corr") = false,
           py::arg("stack") = false,
           py::arg("strict") = py::none(),
@@ -240,8 +237,7 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("beam_dir_deg") = py::none(),
           py::arg("window") = py::none(),
           py::arg("n_sin") = 32,
-          py::arg("uplink") = false,
-          py::arg("normalize") = true,
+          py::arg("flags") = py::none(),
           py::arg("stack") = false,
           qd_python_doc("channel.tdl"));
 
@@ -370,8 +366,7 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("i_cir") = py::none(),
           py::arg("i_orig") = 0,
           py::kw_only(),
-          py::arg("uplink") = false,
-          py::arg("normalize_polmat") = true,
+          py::arg("flags") = py::none(),
           qd_python_doc("channel.qrt_file_read"));
 
     m.def("calc_angular_spread", &calc_angular_spread,
@@ -380,8 +375,7 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("powers"),
           py::kw_only(),
           py::arg("definition") = "rms",
-          py::arg("wrapping") = false,
-          py::arg("calc_bank_angle") = false,
+          py::arg("flags") = py::none(),
           py::arg("quantize_deg") = 0.0,
           qd_python_doc("channel.calc_angular_spread"));
 
@@ -409,7 +403,7 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("tx_pos").none(false),
           py::arg("rx_pos").none(false),
           py::kw_only(),
-          py::arg("include_los") = false,
+          py::arg("flags") = py::none(),
           py::arg("window_size") = 0.01,
           qd_python_doc("channel.calc_xpr"));
 
@@ -417,6 +411,6 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("hmat").none(false),
           py::kw_only(),
           py::arg("group_size") = 12,
-          py::arg("tx_side") = false,
+          py::arg("flags") = py::none(),
           qd_python_doc("channel.calc_eigenvalues"));
 }

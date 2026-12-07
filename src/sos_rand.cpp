@@ -79,6 +79,10 @@ static void qd_sos_rand_impl(const quadriga_lib::double_list &dist_decorr_in, co
 
     val.set_size(n_pos, n_gen);
 
+    // Options of sos_val, reciprocal for equal decorrelation distances of the two devices
+    const quadriga_lib::flag_list fl_recip = uniform ? quadriga_lib::flag_list{"reciprocal", "uniform"} : quadriga_lib::flag_list{"reciprocal"};
+    const quadriga_lib::flag_list fl_other = uniform ? quadriga_lib::flag_list{"uniform"} : quadriga_lib::flag_list{};
+
     // Generators with the same pair of decorrelation distances share the frequencies and are evaluated together
     std::vector<bool> done(n_gen, false);
     for (arma::uword g0 = 0; g0 < n_gen; ++g0)
@@ -102,11 +106,11 @@ static void qd_sos_rand_impl(const quadriga_lib::double_list &dist_decorr_in, co
 
         const arma::mat spatial_freq = freq10 * (10.0 / da[g0]);
         if (!two_devices)
-            quadriga_lib::sos_val<double>(spatial_freq, ph_a, pos_d, v, {}, 1.0, true, uniform, 0);
+            quadriga_lib::sos_val<double>(spatial_freq, ph_a, pos_d, v, {}, 1.0, fl_recip, 0);
         else if (da[g0] == db[g0])
-            quadriga_lib::sos_val<double>(spatial_freq, ph_a, pos_d, v, pos_b_d, 1.0, true, uniform, 0);
+            quadriga_lib::sos_val<double>(spatial_freq, ph_a, pos_d, v, pos_b_d, 1.0, fl_recip, 0);
         else
-            quadriga_lib::sos_val<double>(spatial_freq, ph_a, pos_d, v, pos_b_d, da[g0] / db[g0], false, uniform, 0);
+            quadriga_lib::sos_val<double>(spatial_freq, ph_a, pos_d, v, pos_b_d, da[g0] / db[g0], fl_other, 0);
 
         if (v_out != nullptr && imax == 0)
             continue;
@@ -154,8 +158,8 @@ Spatially correlated Normal distributed random numbers
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
 - Two devices (`pos_b` given): the two-device generator of [[sos_val]]; with the same decorrelation distance
-  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) `reciprocal = true`, the value does not
-  change when the devices swap positions; with different ones `reciprocal = false` and
+  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `"reciprocal"`, the value does not
+  change when the devices swap positions; with different ones without `"reciprocal"` and
   `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
 - Each call with `seed = -1` gives a new realisation. With a seed >= 0 the phases are the same on all
   platforms: the same positions give the same values and nearby positions similar values, also in
@@ -226,8 +230,8 @@ Spatially correlated Uniform distributed random numbers
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
 - Two devices (`pos_b` given): the two-device generator of [[sos_val]]; with the same decorrelation distance
-  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) `reciprocal = true`, the value does not
-  change when the devices swap positions; with different ones `reciprocal = false` and
+  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `"reciprocal"`, the value does not
+  change when the devices swap positions; with different ones without `"reciprocal"` and
   `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
 - The Normal distributed value `s` of the generator is mapped to `0.5 · erfc( -s / sqrt(2) )`
 - Each call with `seed = -1` gives a new realisation. With a seed >= 0 the phases are the same on all
@@ -299,8 +303,8 @@ Spatially correlated integer random numbers
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
 - Two devices (`pos_b` given): the two-device generator of [[sos_val]]; with the same decorrelation distance
-  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) `reciprocal = true`, the value does not
-  change when the devices swap positions; with different ones `reciprocal = false` and
+  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `"reciprocal"`, the value does not
+  change when the devices swap positions; with different ones without `"reciprocal"` and
   `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
 - The Uniform value `u` of [[sos_rand]] is mapped to `ceil( u · imax )`, limited to 1 ... `imax`
 - Each call with `seed = -1` gives a new realisation. With a seed >= 0 the phases are the same on all

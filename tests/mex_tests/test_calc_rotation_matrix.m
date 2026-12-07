@@ -63,11 +63,11 @@ R = quadriga_lib.calc_rotation_matrix(int32([0;0;0]));
 assert( isa(R,'double') );
 assertElementsAlmostEqual( R, [1,0,0, 0,1,0, 0,0,1]', 'absolute', 1e-5 );
 
-% transposed flag: numeric and logical values are accepted
-[~] = quadriga_lib.calc_rotation_matrix([0;0;0],0);
-[~] = quadriga_lib.calc_rotation_matrix([0;0;0],2);
-[~] = quadriga_lib.calc_rotation_matrix([0;0;0],false);
-[~] = quadriga_lib.calc_rotation_matrix([0;0;0],true);
+% flags: [], '' and {} set no flag
+[~] = quadriga_lib.calc_rotation_matrix([0;0;0],[]);
+[~] = quadriga_lib.calc_rotation_matrix([0;0;0],'');
+[~] = quadriga_lib.calc_rotation_matrix([0;0;0],{});
+[~] = quadriga_lib.calc_rotation_matrix([0;0;0],'transpose');
 
 c = cos(pi/8);
 s = sin(pi/8);
@@ -84,15 +84,13 @@ R = quadriga_lib.calc_rotation_matrix([0,pi/8,0;0,0,pi/8]');
 assertElementsAlmostEqual( R(:,1), [c,0,-s,0,1,0,s,0,c]', 'absolute', 1e-5 );
 assertElementsAlmostEqual( R(:,2), [c,s,0,-s,c,0,0,0,1]', 'absolute', 1e-5 );
 
-R = quadriga_lib.calc_rotation_matrix([0;-pi/8;0],1);
+R = quadriga_lib.calc_rotation_matrix([0;-pi/8;0],'transpose');
 assertElementsAlmostEqual( R, [c,0,-s,0,1,0,s,0,c]', 'absolute', 1e-5 );
 
 %% Malformed input is rejected by the MEX helpers
 assert_cpp_error( @() quadriga_lib.calc_rotation_matrix( sparse([0;0;1]) ), 'Input ''orientation'' is sparse; sparse inputs are not supported.' );
-assert_cpp_error( @() quadriga_lib.calc_rotation_matrix( [0;0;1], sparse(true) ), 'Input ''transposed'' is sparse' );
 assert_cpp_error( @() quadriga_lib.calc_rotation_matrix( zeros(3,1,1,2) ), 'Input ''orientation'' has more than 3 dimensions.' );
-assert_cpp_error( @() quadriga_lib.calc_rotation_matrix( [0;0;1], NaN ), 'Input ''transposed'' must be a logical value, not NaN.' );
-assert_cpp_error( @() quadriga_lib.calc_rotation_matrix( [0;0;1], [true, false] ), 'Input ''transposed'' must be a scalar.' );
+assert_cpp_error( @() quadriga_lib.calc_rotation_matrix( [0;0;1], true ), 'Input ''flags'' must be a char array, a string or a cell array of strings.' );
 
 end
 

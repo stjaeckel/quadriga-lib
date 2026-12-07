@@ -157,10 +157,10 @@ class test_case(unittest.TestCase):
         f = quadriga_lib.layout.get_channels_layout
         Ls = quadriga_lib.layout.init_link_states(dict(self.make_sectors(), center_freq=np.array([3.5e9, 60e9])), seed=5)
         rays = quadriga_lib.layout.generate_rays(Ls)
-        off, on = (quadriga_lib.layout.get_channels_from_rays(Ls, rays, flags=(["oxygen"] if v else []) + ["link_gain"], i_tx_node=[3, 0])[0] for v in (False, True))
+        off, on = (quadriga_lib.layout.get_channels_from_rays(Ls, rays, flags=(["oxygen"] if v else []) + ["pathloss"], i_tx_node=[3, 0])[0] for v in (False, True))
         self.assertEqual(len(on), 6)
-        self.check_channels(f(Ls, i_tx_node=[3, 0], flags=["oxygen", "link_gain"])[0], on)
-        for kw in ({}, {"flags": None}, {"flags": "link_gain"}):
+        self.check_channels(f(Ls, i_tx_node=[3, 0], flags=["oxygen", "pathloss"])[0], on)
+        for kw in ({}, {"flags": None}, {"flags": "pathloss"}):
             self.check_channels(f(Ls, i_tx_node=[3, 0], **kw)[0], off)
         for c in range(6):
             p_on, p_off = (np.sum(np.abs(x[c]["coeff"][0]) ** 2) for x in (on, off))

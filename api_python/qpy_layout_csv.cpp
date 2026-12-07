@@ -56,7 +56,7 @@ elements with vertical and horizontal polarization.
 **Terms** (full list in the [Glossary](cpp_api.html#glossary)):
 
 - **Tx nodes**, **Rx nodes**: the two node tables of a layout, `layout["tx"]` and `layout["rx"]`. A function that works
-  on one of them takes the node dict itself or `rx` (`False`: Tx nodes, `True`: Rx nodes)
+  on one of them takes the node dict itself or the flag `"rx"` (set: Rx nodes; else Tx nodes)
 - **Node**: one transmitter or receiver, identified by its `name` and `sector`, with one antenna and one track
 - **Site**: all Tx nodes of one name, e.g. the three sectors of a base station; they share position and scenario
 - **Terminal**: all Rx nodes of one name, e.g. the antenna panels of one device; they share their positions
@@ -160,8 +160,8 @@ Layout dict
 | `seed` | int | Master seed, the base of the random values of all stages; -1 = not set |
 | `method`, `sos_preset` | str | Method and SOS preset as used; an empty `method` means not filled |
 | `anchor_freq` | float | Anchor frequency of the multi-frequency model in [Hz], default 2e9 |
-| `pol_variability` | bool | Polarization power variability, default `False` |
-| `sns_trp` | bool | Visibility regions at the Tx arrays (TR 38.901 clause 7.6.14.1.3), flag `"sns_trp"` of [[init_link_states]], default `False` |
+| `polvar` | bool | Polarization power variability, default `False` |
+| `sns` | bool | Visibility regions at the Tx arrays (TR 38.901 clause 7.6.14.1.3), flag `"sns"` of [[init_link_states]], default `False` |
 | `bandwidth` | float | Bandwidth in Hz for the rays per cluster of the `_LB` methods, default 0 (only the array size counts) |
 | `n_ray_max` | int | Upper limit of the rays per cluster of the `_LB` methods, default 100 |
 | `conf_files` | list of str | Resolved paths of the conf files; empty = not resolved |
@@ -193,21 +193,23 @@ Read the Tx and Rx CSV files of a layout
 
 - Reads the Tx file and the Rx file of a layout in the [Layout CSV format](formats.html#layout_csv) and returns the
   layout, with angles in rad
-- Generates the antennas of the nodes from their antenna columns, unless `eval_antennas` is `False`
+- Generates the antennas of the nodes from their antenna columns with the flag `"evaluate"`, which is set by default
 - Keeps unknown columns and returns their names, so that a typo in a column name is visible
 
 ## Usage:
 ```
-layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, center_freq, eval_antennas )
+layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, center_freq, flags )
 ```
 
 ## Inputs:
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files, str or path-like; `""` = no Tx nodes or no Rx nodes
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `None` = from the files;
   `(n_freq,)`; default: None
-- **`eval_antennas`** — `True`: generate the antennas; `False`: `antenna` stays empty, `antenna_args` and `i_antenna`
-  are kept, and the nodes use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays
-  and antennas with a `grip`, which the channel functions and [[attach_terminals]] reject; default: `True`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
+  `["evaluate"]`; a given list replaces the default list
+  - `"evaluate"`: generate the antennas; without it, `antenna` stays empty, `antenna_args` and `i_antenna` are kept,
+    and the nodes use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays and
+    antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
 
 ## Outputs:
 - **`layout`** — The layout dict, keys in [[layout]]; `name` and `links` are empty
@@ -215,13 +217,13 @@ layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, cent
 
 ## Notes:
 - **Errors**: a violation of the format and a layout that is not valid raise a `RuntimeError` with the file name, the
-  line and the column (see [Reading](formats.html#layout-csv-reading)); with `eval_antennas`, so do a line that
+  line and the column (see [Reading](formats.html#layout-csv-reading)); with `"evaluate"`, so do a line that
   [[generate_antenna]] rejects, a QDANT file that cannot be read, and an array spaced in wavelengths or an antenna
   with a `grip` in a layout without frequencies
 - **Antennas**: equal descriptions share one entry of the antenna lists, Tx nodes first; a relative `qdant_file` is
   stored as a normalised absolute path
 - **Memory**: large arrays on the default 1° grid need much memory ([Antennas](formats.html#layout-csv-antennas)); give
-  a `res` column or read with `eval_antennas=False`
+  a `res` column or read without `"evaluate"`
 
 ## See also:
 - [[layout.csv_write]] (stores a layout)
@@ -231,15 +233,15 @@ MD!*/
 py::tuple layout_csv_read(const py::handle &fn_tx,
                           const py::handle &fn_rx,
                           py::handle center_freq,
-                          py::handle eval_antennas)
+                          py::handle flags)
 {
     const std::string fn_tx_s = qd_python_path(fn_tx, "fn_tx");
     const std::string fn_rx_s = qd_python_path(fn_rx, "fn_rx");
     const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
-    const bool eval_antennas_b = qd_python_flag(eval_antennas, true, "eval_antennas");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"evaluate"}, "flags");
 
     std::vector<std::string> extra_tx, extra_rx;
-    const auto lay = quadriga_lib::layout_csv_read(fn_tx_s, fn_rx_s, center_freq_a, eval_antennas_b, &extra_tx, &extra_rx);
+    const auto lay = quadriga_lib::layout_csv_read(fn_tx_s, fn_rx_s, center_freq_a, flags_l, &extra_tx, &extra_rx);
     return py::make_tuple(qd_python_layout2dict(lay), qd_python_copy2list(extra_tx), qd_python_copy2list(extra_rx));
 }
 
@@ -256,14 +258,16 @@ Write a layout to the Tx and Rx CSV files
 
 ## Usage:
 ```
-quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, compact, strict )
+quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, flags, strict )
 ```
 
 ## Inputs:
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files, str or path-like; `""` = not written; different files (also if the
   paths are spelled differently)
 - **`layout`** — Layout dict, must be valid; keys in [[layout]]
-- **`compact`** — `True`: cells that the reader fills in are left empty; `False`: every cell is written; default: `True`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
+  `["compact"]`; a given list replaces the default list
+  - `"compact"`: cells that the reader fills in are left empty; without it, every cell is written
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -281,11 +285,12 @@ MD!*/
 void layout_csv_write(const py::handle &fn_tx,
                       const py::handle &fn_rx,
                       const py::dict &layout,
-                      py::handle compact,
+                      py::handle flags,
                       const py::handle &strict)
 {
     const std::string fn_tx_s = qd_python_path(fn_tx, "fn_tx");
     const std::string fn_rx_s = qd_python_path(fn_rx, "fn_rx");
     const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
-    quadriga_lib::layout_csv_write(fn_tx_s, fn_rx_s, lay, qd_python_flag(compact, true, "compact"));
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"compact"}, "flags");
+    quadriga_lib::layout_csv_write(fn_tx_s, fn_rx_s, lay, flags_l);
 }

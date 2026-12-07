@@ -1232,9 +1232,9 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
         if (std::isinf(x))
             throw std::invalid_argument("Input 'mean_deg' must hold finite values in [deg], or NaN.");
     if (keep_los && !los)
-        throw std::invalid_argument("Input 'keep_los' must be false for '" + model + "', which has no LOS path.");
+        throw std::invalid_argument("Flag 'keeplos' cannot be set for '" + model + "', which has no LOS path.");
     if (keep_los && !(std::isnan(mean[0]) && std::isnan(mean[1]) && (ntn || std::isnan(mean[2])) && std::isnan(mean[3])))
-        throw std::invalid_argument("Inputs 'keep_los' and 'mean_deg' cannot be combined: 'keep_los' keeps the LOS direction.");
+        throw std::invalid_argument("Flag 'keeplos' and input 'mean_deg' cannot be combined: 'keeplos' keeps the LOS direction.");
     if (ntn && !std::isnan(mean[2]) && !(mean[2] >= -90.0 && mean[2] < 0.0)) // NTN: EOD = minus the satellite elevation
         throw std::invalid_argument("Input 'mean_deg' must hold an EOD in [-90, 0) deg for '" + model +
                                     "': minus the satellite elevation, which must be in (0, 90] deg.");
@@ -1310,7 +1310,7 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
         if (kf_dB <= -limit_dB)
             t.power[0] = 0.0;
         if (!std::isfinite(arma::accu(t.power)))
-            throw std::invalid_argument("Input 'ds_kf' gives a 'kf_dB' that makes the fading power infinite with 'normalize' = false.");
+            throw std::invalid_argument("Input 'ds_kf' gives a 'kf_dB' that makes the fading power infinite without the flag 'normalize'.");
     }
 
     // Delays: divided by the RMS delay spread over all rows (LOS included), times ds; with only the LOS left, there is

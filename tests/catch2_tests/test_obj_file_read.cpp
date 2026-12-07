@@ -8,6 +8,7 @@
 // endings, relative and invalid face indices, malformed vertex lines, and aliasing outputs.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_tools.hpp"
 
@@ -233,7 +234,7 @@ TEST_CASE("Test OBJ File Read - Unknown materials and strict flag")
     REQUIRE(my_fancy_cube("cube.obj", "not_a_real_material"));
     quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
                                         nullptr, &mtl_names, nullptr,
-                                        "", &csv_ind, &csv_names, &csv_prop, false);
+                                        "", &csv_ind, &csv_names, &csv_prop, {});
 
     CHECK(mtl_names[0] == "not_a_real_material"); // raw name still recorded on the .mtl side
     CHECK(csv_ind(0) == 0U);                      // unmatched, non-strict -> 0 (no material)
@@ -242,8 +243,11 @@ TEST_CASE("Test OBJ File Read - Unknown materials and strict flag")
     REQUIRE(my_fancy_cube("cube.obj", "not_a_real_material"));
     CHECK_THROWS_AS(quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr,
                                                         nullptr, &mtl_names, nullptr,
-                                                        "", &csv_ind, &csv_names, &csv_prop, true),
+                                                        "", &csv_ind, &csv_names, &csv_prop, "strictmtl"),
                     std::runtime_error);
+    CHECK_THROWS_WITH(quadriga_lib::obj_file_read<double>("cube.obj", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                                          nullptr, nullptr, "", nullptr, nullptr, nullptr, "bogus"),
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'strictmtl'.");
 
     std::remove("cube.obj");
 }
@@ -531,7 +535,7 @@ TEST_CASE("Test OBJ File Read - CRLF line endings in the OBJ / MTL / CSV files")
     std::vector<std::string> on, mn, cn;
     std::unordered_map<std::string, std::vector<double>> prop;
     arma::uword n = quadriga_lib::obj_file_read<double>("crlf.obj", &mesh, nullptr, &face, &obj, &on, &mtl, &mn, &bsdf,
-                                                        "crlf.csv", &csv, &cn, &prop, true);
+                                                        "crlf.csv", &csv, &cn, &prop, "strictmtl");
     CHECK(n == 2);
     CHECK(on == std::vector<std::string>{"a", "b"});
     CHECK(mn == std::vector<std::string>{"red", "blue"});
@@ -679,7 +683,7 @@ TEST_CASE("Test OBJ File Read - 'usemtl (null)' marks faces without material")
     std::vector<std::string> mn, cn;
     arma::mat bsdf;
     quadriga_lib::obj_file_read<double>("nullmtl.obj", nullptr, nullptr, nullptr, nullptr, nullptr, &mtl, &mn, &bsdf, "",
-                                        &csv, &cn, nullptr, /*csv_strict=*/true);
+                                        &csv, &cn, nullptr, "strictmtl");
     CHECK(arma::all(mtl == arma::uvec({0, 1, 0, 0, 2})));
     CHECK(mn == std::vector<std::string>{"itu_wood", "itu_glass"});
     CHECK(bsdf.n_rows == 0); // no .mtl file

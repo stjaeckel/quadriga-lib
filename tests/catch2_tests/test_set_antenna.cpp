@@ -17,6 +17,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "qd_test_flags.hpp"
 #include "qd_test_layout.hpp"
 #include "quadriga_layout.hpp"
 
@@ -55,7 +56,7 @@ TEST_CASE("set_antenna - the argument form gives the same array as generate_ante
 {
     quadriga_lib::layout L = qd_layout_build();
     quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {30.0}}, {"element", {70.0, 60.0}}, {"panel", {2.0, 3.0, 1.0, 2.0}}, {"spacing", {0.5, 0.6, 1.3, 2.1}}, {"pol", {3.0, 2.0}}, {"ports", {1.0, 3.0}}, {"steer", arma::mat{{6.0, 0.0}}}},
-                              false, {0, 2}, 3.5e9);
+                              "evaluate", {0, 2}, 3.5e9);
 
     // The band is added to the list; with one band, the line holds no frequency
     CHECK(arma::approx_equal(L.center_freq, arma::vec{3.5e9}, "absdiff", 0.0));
@@ -78,7 +79,7 @@ TEST_CASE("set_antenna - the argument form gives the same array as generate_ante
     };
     const std::vector<item> items = {
         {"ula", {{"res", {45.0}}, {"panel", {4.0}}, {"spacing", {0.7}}, {"ports", {2.0}}, {"apply_weights", {1.0}}},
-         quadriga_lib::generate_antenna<double>("ula", 45.0, 3.5e9, {}, {4}, {0.7}, {}, {2}, {}, {}, {}, 0, ant_t(), true)},
+         quadriga_lib::generate_antenna<double>("ula", 45.0, 3.5e9, {}, {4}, {0.7}, {}, {2}, {}, {}, {}, 0, ant_t(), "combine")},
         {"3GPP-UT", {{"res", {45.0}}, {"pol", {2.0}}, {"device_size", {0.12, 0.06}}, {"locations", {3.0, 1.0}}},
          quadriga_lib::generate_antenna<double>("3GPP-UT", 45.0, 3.5e9, {}, {}, {}, {2}, {}, {}, {0.12, 0.06}, {3, 1})},
         {"custom", {{"res", {30.0}}, {"element", {50.0, 20.0, 15.0}}}, quadriga_lib::generate_antenna<double>("custom", 30.0, 3.5e9, {50.0, 20.0, 15.0})},
@@ -90,7 +91,7 @@ TEST_CASE("set_antenna - the argument form gives the same array as generate_ante
     {
         quadriga_lib::layout M = qd_layout_build();
         M.center_freq = {3.5e9};
-        quadriga_lib::set_antenna(M, it.type, it.args, true, {1});
+        quadriga_lib::set_antenna(M, it.type, it.args, {"rx", "evaluate"}, {1});
         CHECK(arma::all(M.rx.i_antenna == arma::u32_vec{0, 1}));
         REQUIRE(M.antenna.size() == 1);
         REQUIRE(M.antenna[0].size() == 1);
@@ -99,7 +100,7 @@ TEST_CASE("set_antenna - the argument form gives the same array as generate_ante
     }
     // center_freq can also be given in the map
     quadriga_lib::layout M = qd_layout_build();
-    quadriga_lib::set_antenna(M, "dipole", args_t{{"res", {45.0}}, {"center_freq", {6e9}}}, true);
+    quadriga_lib::set_antenna(M, "dipole", args_t{{"res", {45.0}}, {"center_freq", {6e9}}}, {"rx", "evaluate"});
     CHECK(arma::approx_equal(M.center_freq, arma::vec{6e9}, "absdiff", 0.0));
     REQUIRE(M.antenna.size() == 1);
     CHECK(qd_layout_diff_array(M.antenna[0][0], quadriga_lib::generate_antenna<double>("dipole", 45.0, 6e9), gen_tol) == "");
@@ -114,7 +115,7 @@ TEST_CASE("set_antenna - a steer cell lists one beam per ';'-part")
     REQUIRE(ref.n_ports() == 4);
     quadriga_lib::layout L = qd_layout_build();
     L.center_freq = {3.5e9};
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 2.0, 1.0, 2.0}}, {"ports", {1.0, 1.0}}, {"steer", steer}}, false, {0});
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 2.0, 1.0, 2.0}}, {"ports", {1.0, 1.0}}, {"steer", steer}}, "evaluate", {0});
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"3gpp,45,\"2,2,1,2\",\"1,1\",\"12,0,0;6,-20,-3\""}});
     REQUIRE(L.antenna.size() == 1);
     CHECK(qd_layout_diff_array(L.antenna[0][0], ref, gen_tol) == "");
@@ -136,43 +137,43 @@ TEST_CASE("set_antenna - the index form assigns entries of the layout")
     quadriga_lib::layout L = qd_layout_build();
     L.center_freq = {3.5e9, 28e9};
     const ant_t A = measured(50.0, 0.5);
-    quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {45.0}}}, false, {0});                     // Entry 1
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 1.0}}}, false, {1}); // Entry 2
-    quadriga_lib::set_antenna(L, A, true, {0});                                                       // Entry 3
+    quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {45.0}}}, "evaluate", {0});                     // Entry 1
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 1.0}}}, "evaluate", {1}); // Entry 2
+    quadriga_lib::set_antenna(L, A, "rx", {0});                                                       // Entry 3
     REQUIRE(arma::all(L.tx.i_antenna == arma::u32_vec{1, 2, 0}));
     REQUIRE(arma::all(L.rx.i_antenna == arma::u32_vec{3, 0}));
     REQUIRE(L.is_valid() == "");
 
     // One value for the picked nodes, all bands: the entry is shared, nothing is copied
     quadriga_lib::layout M = L;
-    quadriga_lib::set_antenna(M, arma::uvec{2}, false, {2});
+    quadriga_lib::set_antenna(M, arma::uvec{2}, {}, {2});
     CHECK(arma::all(M.tx.i_antenna == arma::u32_vec{1, 2, 2}));
     CHECK(M.antenna_args == L.antenna_args);
     REQUIRE(M.antenna.size() == 3);
     CHECK(qd_layout_diff_array(M.antenna[1][1], L.antenna[1][1]) == "");
 
     // One value per node, in the order of i_node
-    quadriga_lib::set_antenna(M, arma::uvec{3, 1}, true, {1, 0});
+    quadriga_lib::set_antenna(M, arma::uvec{3, 1}, "rx", {1, 0});
     CHECK(arma::all(M.rx.i_antenna == arma::u32_vec{1, 3}));
     REQUIRE(M.antenna.size() == 3);
     CHECK(qd_layout_diff_array(M.antenna[2][0], A) == "");
     CHECK(M.is_valid() == "");
 
     // A number, a variable; empty = the generic antenna; unused entries are removed
-    quadriga_lib::set_antenna(M, 1, true);
+    quadriga_lib::set_antenna(M, 1, "rx");
     CHECK(arma::all(M.rx.i_antenna == arma::u32_vec{1, 1}));
     const arma::uword k = 2;
-    quadriga_lib::set_antenna(M, k, false, {0});
+    quadriga_lib::set_antenna(M, k, {}, {0});
     CHECK(arma::all(M.tx.i_antenna == arma::u32_vec{1, 1, 1})); // Renumbered in order of first use: 3gpp, then dipole
     CHECK(arma::all(M.rx.i_antenna == arma::u32_vec{2, 2}));
     CHECK(M.antenna_args.size() == 2);
-    quadriga_lib::set_antenna(M, quadriga_lib::uint_list(), false);
+    quadriga_lib::set_antenna(M, quadriga_lib::uint_list(), {});
     CHECK(arma::all(M.tx.i_antenna == arma::u32_vec{0, 0, 0}));
     CHECK(M.is_valid() == "");
 
     // One band: that band of the node's antenna takes the band of the entry, as a copy; the other nodes keep theirs
     quadriga_lib::layout N = L;
-    quadriga_lib::set_antenna(N, arma::uvec{2}, false, {0}, 28e9);
+    quadriga_lib::set_antenna(N, arma::uvec{2}, {}, {0}, 28e9);
     CHECK(N.antenna_cols == std::vector<std::string>{"center_freq", "antenna", "res", "panel"});
     REQUIRE(N.tx.i_antenna[0] != 0);
     CHECK(N.antenna_args[N.tx.i_antenna[0] - 1] == std::vector<std::string>{"3.5e9,dipole,45,", "28e9,3gpp,45,\"2,1\""});
@@ -184,7 +185,7 @@ TEST_CASE("set_antenna - the index form assigns entries of the layout")
 
     // A band from an array for all bands; the other band of a node without antenna keeps the generic antenna (xpol)
     const arma::uword a = N.rx.i_antenna[0];
-    quadriga_lib::set_antenna(N, a, true, {1}, 3.5e9);
+    quadriga_lib::set_antenna(N, a, "rx", {1}, 3.5e9);
     REQUIRE(N.rx.i_antenna[1] != 0);
     REQUIRE(N.antenna[N.rx.i_antenna[1] - 1].size() == 2);
     CHECK(qd_layout_diff_array(N.antenna[N.rx.i_antenna[1] - 1][0], A) == "");
@@ -195,7 +196,7 @@ TEST_CASE("set_antenna - the index form assigns entries of the layout")
     auto msg = [&](const quadriga_lib::uint_list &ia, bool rx, const quadriga_lib::uint_list &in, double f)
     {
         quadriga_lib::layout X = L;
-        const std::string m = qd_layout_throws([&] { quadriga_lib::set_antenna(X, ia, rx, in, f); });
+        const std::string m = qd_layout_throws([&] { quadriga_lib::set_antenna(X, ia, qdt_flags({{"rx", rx}}), in, f); });
         CHECK(qd_layout_diff(X, L) == "");
         return m;
     };
@@ -203,7 +204,7 @@ TEST_CASE("set_antenna - the index form assigns entries of the layout")
     CHECK(msg(arma::uvec{1, 2}, false, {}, NAN) == "Input 'i_antenna' must have 0, 1 or 3 entries (one per node).");
     CHECK(msg(arma::uvec{1, 2}, false, {0}, NAN) == "Input 'i_antenna' must have 0 or 1 entries for one node.");
     CHECK(msg(arma::uvec{1, 2}, true, {0, 0}, NAN) == "Input 'i_node' lists the node 0 twice with different entries.");
-    CHECK(qd_layout_throws([&] { quadriga_lib::layout X = L; quadriga_lib::set_antenna(X, arma::uvec{2, 2}, true, {0, 0}); }) == "");
+    CHECK(qd_layout_throws([&] { quadriga_lib::layout X = L; quadriga_lib::set_antenna(X, arma::uvec{2, 2}, "rx", {0, 0}); }) == "");
     CHECK(msg(arma::uvec{0}, false, {}, 3.5e9) == "Input 'i_antenna': the generic antenna (0) applies to all bands.");
     CHECK(msg(arma::uvec{1}, false, {}, 5e9) == "Input 'center_freq' must be one of the frequencies of the layout.");
     CHECK(has(msg(arma::uvec{1}, true, {2}, NAN), "Input 'i_node'"));
@@ -214,8 +215,8 @@ TEST_CASE("set_antenna - one line for all bands is generated per band")
     quadriga_lib::layout L = qd_layout_build();
     L.center_freq = {3.5e9, 28e9};
     quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 1.0}}}); // All Tx nodes
-    quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {45.0}}}, true, {0});
-    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {45.0}}, {"locations", {1.0, 2.0}}}, true, {1});
+    quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {45.0}}}, {"rx", "evaluate"}, {0});
+    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {45.0}}, {"locations", {1.0, 2.0}}}, {"rx", "evaluate"}, {1});
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"3gpp,45,\"2,1\","}, {"dipole,45,,"}, {"3GPP-UT,45,,\"1,2\""}});
     CHECK(L.antenna_cols == std::vector<std::string>{"antenna", "res", "panel", "locations"});
     CHECK(arma::all(L.tx.i_antenna == arma::u32_vec{1, 1, 1}));
@@ -240,7 +241,7 @@ TEST_CASE("set_antenna - one line for all bands is generated per band")
     CHECK(arma::approx_equal(L.antenna[2][0].element_pos, L.antenna[2][1].element_pos, "absdiff", 0.0));
 
     // Equal text is one antenna; the entry that no node uses any more is removed
-    quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {45.0}}}, true, {1});
+    quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {45.0}}}, {"rx", "evaluate"}, {1});
     CHECK(arma::all(L.rx.i_antenna == arma::u32_vec{2, 2}));
     CHECK(L.n_antenna() == 2);
     CHECK(L.antenna.size() == 2);
@@ -255,7 +256,7 @@ TEST_CASE("set_antenna - a per-band call copies a shared antenna")
     L.center_freq = {3.5e9, 28e9};
     quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 2.0}}}); // Shared by the three Tx nodes
     const std::vector<ant_t> shared = L.antenna[0];
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {4.0, 2.0}}}, false, {2}, 28e9);
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {4.0, 2.0}}}, "evaluate", {2}, 28e9);
 
     CHECK(L.antenna_cols == std::vector<std::string>{"center_freq", "antenna", "res", "panel"});
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{",3gpp,45,\"2,2\""}, {"3.5e9,3gpp,45,\"2,2\"", "28e9,3gpp,45,\"4,2\""}});
@@ -271,7 +272,7 @@ TEST_CASE("set_antenna - a per-band call copies a shared antenna")
     CHECK(qd_layout_diff_array(L.antenna[1][1], quadriga_lib::generate_antenna<double>("3gpp", 45.0, 28e9, {}, {4, 2}), gen_tol) == "");
 
     // Setting the band back keeps one line per band: the node stays set band by band, a new band is not covered
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 2.0}}}, false, {2}, 28e9);
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 2.0}}}, "evaluate", {2}, 28e9);
     CHECK(arma::all(L.tx.i_antenna == arma::u32_vec{1, 1, 2}));
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{",3gpp,45,\"2,2\""}, {"3.5e9,3gpp,45,\"2,2\"", "28e9,3gpp,45,\"2,2\""}});
     CHECK(L.antenna.size() == 2);
@@ -281,16 +282,16 @@ TEST_CASE("set_antenna - a per-band call copies a shared antenna")
 TEST_CASE("set_antenna - a new frequency is added and leaves nodes incomplete")
 {
     quadriga_lib::layout L = qd_layout_build();
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 1.0}}}, false, {0, 1}, 3.5e9);
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {4.0, 1.0}}}, false, {0, 1}, 28e9);
-    quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {45.0}}}, true); // One line for all bands
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 1.0}}}, "evaluate", {0, 1}, 3.5e9);
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {4.0, 1.0}}}, "evaluate", {0, 1}, 28e9);
+    quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {45.0}}}, {"rx", "evaluate"}); // One line for all bands
     CHECK(arma::approx_equal(L.center_freq, arma::vec{3.5e9, 28e9}, "absdiff", 0.0));
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"3.5e9,3gpp,45,\"2,1\"", "28e9,3gpp,45,\"4,1\""}, {",dipole,45,"}});
     CHECK(L.is_valid() == "");
     const ant_t band0 = L.antenna[0][0], band1 = L.antenna[0][1];
 
     // A third band: the per-band antenna has no description for it, the single line covers it
-    quadriga_lib::set_antenna(L, "omni", args_t{{"res", {45.0}}}, false, {2}, 6e9);
+    quadriga_lib::set_antenna(L, "omni", args_t{{"res", {45.0}}}, "evaluate", {2}, 6e9);
     CHECK(arma::approx_equal(L.center_freq, arma::vec{3.5e9, 6e9, 28e9}, "absdiff", 0.0));
     CHECK(arma::all(L.tx.i_antenna == arma::u32_vec{1, 1, 2})); // Entries in order of first use, Tx nodes first
     CHECK(arma::all(L.rx.i_antenna == arma::u32_vec{3, 3}));
@@ -313,10 +314,10 @@ TEST_CASE("set_antenna - a new frequency is added and leaves nodes incomplete")
     CHECK(has(qd_layout_throws([&] { L.eval_antennas(); }), "6e9 Hz"));
 
     // Setting the missing bands completes the nodes
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {3.0, 1.0}}}, false, {0, 1}, 6e9);
-    quadriga_lib::set_antenna(L, "omni", args_t{{"res", {45.0}}}, false, {2}, 3.5e9);
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {3.0, 1.0}}}, "evaluate", {0, 1}, 6e9);
+    quadriga_lib::set_antenna(L, "omni", args_t{{"res", {45.0}}}, "evaluate", {2}, 3.5e9);
     CHECK(L.is_valid() == ""); // The 28 GHz band of BS2 is still the generic antenna
-    quadriga_lib::set_antenna(L, "omni", args_t{{"res", {45.0}}}, false, {2}, 28e9);
+    quadriga_lib::set_antenna(L, "omni", args_t{{"res", {45.0}}}, "evaluate", {2}, 28e9);
     CHECK(L.is_valid() == "");
     CHECK(L.antenna_args[0] == std::vector<std::string>{"3.5e9,3gpp,45,\"2,1\"", "6e9,3gpp,45,\"3,1\"", "28e9,3gpp,45,\"4,1\""});
     CHECK(L.antenna_args[1] == std::vector<std::string>{"3.5e9,omni,45,", "6e9,omni,45,", "28e9,omni,45,"}); // Not folded
@@ -330,8 +331,8 @@ TEST_CASE("set_antenna - nodes on the generic antenna keep it for the other band
 {
     // One band at 3.5 GHz, all nodes generic; omni for the Tx nodes at a new band 28 GHz: their 3.5 GHz band is the
     // generic antenna, written as an xpol line, which the channel functions use for i_antenna = 0
-    quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMi", 1, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, true, 3);
-    quadriga_lib::set_antenna(L, "omni", {}, false, {}, 28e9);
+    quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMi", 1, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, "percell", 3);
+    quadriga_lib::set_antenna(L, "omni", {}, "evaluate", {}, 28e9);
     CHECK(L.is_valid() == "");
     REQUIRE(L.antenna_args.size() == 1);
     CHECK(L.antenna_args[0] == std::vector<std::string>{"3.5e9,xpol", "28e9,omni"});
@@ -341,8 +342,8 @@ TEST_CASE("set_antenna - nodes on the generic antenna keep it for the other band
     CHECK(arma::all(L.rx.i_antenna == 0));
 
     // The array form on a layout without antenna columns: the antenna column is added for the xpol line
-    quadriga_lib::layout A = quadriga_lib::generate_layout("38.901_UMi", 1, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, true, 3);
-    quadriga_lib::set_antenna(A, measured(50.0, 0.5), true, {}, 28e9);
+    quadriga_lib::layout A = quadriga_lib::generate_layout("38.901_UMi", 1, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, "percell", 3);
+    quadriga_lib::set_antenna(A, measured(50.0, 0.5), "rx", {}, 28e9);
     CHECK(A.is_valid() == "");
     CHECK(A.antenna_cols == std::vector<std::string>{"center_freq", "antenna"});
     REQUIRE(A.antenna_args.size() == 1);
@@ -353,8 +354,8 @@ TEST_CASE("set_antenna - a spaced array without a frequency is deferred")
 {
     quadriga_lib::layout L = qd_layout_build();
     quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 1.0}}});
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}}, true, {0});                           // One element
-    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {45.0}}, {"locations", {1.0, 5.0}}}, true, {1}); // Sizes in metres
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}}, {"rx", "evaluate"}, {0});                           // One element
+    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {45.0}}, {"locations", {1.0, 5.0}}}, {"rx", "evaluate"}, {1}); // Sizes in metres
     CHECK(L.center_freq.is_empty());
     CHECK(L.is_valid() == "");
     REQUIRE(L.antenna.size() == 3);
@@ -370,7 +371,7 @@ TEST_CASE("set_antenna - a spaced array without a frequency is deferred")
     CHECK(L.antenna[0].empty());
 
     // A frequency of another node evaluates the deferred array
-    quadriga_lib::set_antenna(L, "omni", {}, true, {0}, 2e9);
+    quadriga_lib::set_antenna(L, "omni", {}, {"rx", "evaluate"}, {0}, 2e9);
     REQUIRE(L.antenna.size() == 3);
     REQUIRE(L.antenna[0].size() == 1);
     CHECK(qd_layout_diff_array(L.antenna[0][0], quadriga_lib::generate_antenna<double>("3gpp", 45.0, 2e9, {}, {2, 1}), gen_tol) == "");
@@ -389,8 +390,8 @@ TEST_CASE("layout::eval_antennas - evaluated entries are kept unless the list ch
 {
     quadriga_lib::layout L = qd_layout_build();
     L.center_freq = {3.5e9};
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 1.0}}}, false, {}, NAN, false);
-    quadriga_lib::set_antenna(L, measured(50.0, 0.5), true, {0});
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 1.0}}}, {}, {}, NAN);
+    quadriga_lib::set_antenna(L, measured(50.0, 0.5), "rx", {0});
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"3gpp,45,\"2,1\""}, {}});
     REQUIRE(L.antenna.size() == 2);
     CHECK(L.antenna[0].empty()); // Not evaluated
@@ -419,8 +420,8 @@ TEST_CASE("set_antenna - the array form")
     L.center_freq = {3.5e9, 28e9};
     const ant_t A = measured(50.0, 0.5), B = measured(30.0, 0.25);
     quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {45.0}}}); // All Tx nodes, one line
-    quadriga_lib::set_antenna(L, A, true, {1});
-    quadriga_lib::set_antenna(L, B, false, {0}, 28e9);
+    quadriga_lib::set_antenna(L, A, "rx", {1});
+    quadriga_lib::set_antenna(L, B, {}, {0}, 28e9);
     CHECK(L.antenna_cols == std::vector<std::string>{"center_freq", "antenna", "res"});
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"3.5e9,dipole,45", ""}, {",dipole,45"}, {}});
     CHECK(arma::all(L.tx.i_antenna == arma::u32_vec{1, 2, 2}));
@@ -445,9 +446,9 @@ TEST_CASE("layout_csv_write - evaluated arrays are exported to QDANT files")
     L.center_freq = {3.5e9, 28e9};
     const ant_t A = measured(50.0, 0.5), B = measured(30.0, 0.25), C = measured(70.0, 0.75);
     quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 1.0}}});
-    quadriga_lib::set_antenna(L, A, true, {0});
-    quadriga_lib::set_antenna(L, B, true, {1}, 3.5e9);
-    quadriga_lib::set_antenna(L, C, true, {1}, 28e9);
+    quadriga_lib::set_antenna(L, A, "rx", {0});
+    quadriga_lib::set_antenna(L, B, "rx", {1}, 3.5e9);
+    quadriga_lib::set_antenna(L, C, "rx", {1}, 28e9);
     REQUIRE(L.is_valid() == "");
 
     // Files of the stems: "rx_1.qdant" is replaced, "rx_7.qdant" and "tx_3.qdant" are deleted, other names are kept
@@ -494,7 +495,7 @@ TEST_CASE("layout_csv_write - evaluated arrays are exported to QDANT files")
 
     // An exported name that a qdant line of the layout uses is skipped: the new band goes to rx_3.qdant
     quadriga_lib::layout L5 = L2;
-    quadriga_lib::set_antenna(L5, B, true, {1}, 3.5e9);
+    quadriga_lib::set_antenna(L5, B, "rx", {1}, 3.5e9);
     quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L5);
     CHECK(has(dir.read("rx.csv"), "\nUT2,-50,70,1.5,45,120,1.5,3.5e9,qdant,rx_3.qdant,1\nUT2,,,,,,,28e9,qdant,rx_2.qdant,2\n"));
     CHECK(dir.read("rx_1.qdant") == q1);
@@ -503,8 +504,8 @@ TEST_CASE("layout_csv_write - evaluated arrays are exported to QDANT files")
 
     // Files that no antenna uses any more are deleted; a new array of the Tx file goes next to it
     quadriga_lib::layout L3 = L2;
-    quadriga_lib::set_antenna(L3, "dipole", args_t{{"res", {45.0}}}, true, {0});
-    quadriga_lib::set_antenna(L3, A, false, {2});
+    quadriga_lib::set_antenna(L3, "dipole", args_t{{"res", {45.0}}}, {"rx", "evaluate"}, {0});
+    quadriga_lib::set_antenna(L3, A, {}, {2});
     quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L3);
     CHECK(qd_layout_folder(dir.dir) == std::vector<std::string>{"other_1.qdant", "rx.csv", "rx_07.qdant", "rx_2.qdant", "rx_2.qdant.bak", "rx_x.qdant", "tx.csv", "tx_1.qdant"});
     CHECK(dir.read("rx_2.qdant") == q2);
@@ -534,7 +535,7 @@ TEST_CASE("layout_csv_write - QDANT paths are relative to the CSV file")
     qd_layout_files dir("set_antenna_paths");
     quadriga_lib::layout L = qd_layout_build();
     const ant_t A = measured(50.0, 0.5);
-    quadriga_lib::set_antenna(L, A, false, {2});
+    quadriga_lib::set_antenna(L, A, {}, {2});
     L.rx.i_antenna = {1, 0}; // The Rx node UT1 shares the array
     std::filesystem::create_directories(dir.path("a"));
     std::filesystem::create_directories(dir.path("b"));
@@ -589,12 +590,12 @@ TEST_CASE("layout_csv_read - the antennas are evaluated")
     CHECK(qd_layout_diff_array(L.antenna[3][0], Y, qdant_tol) == "");
 
     // Without evaluation: the same lists, no arrays; written and read again, the layout is the same
-    const quadriga_lib::layout M = quadriga_lib::layout_csv_read(tx, rx, {}, false);
+    const quadriga_lib::layout M = quadriga_lib::layout_csv_read(tx, rx, {}, {});
     CHECK(M.antenna.empty());
     CHECK(M.antenna_args == L.antenna_args);
     CHECK(qd_layout_diff(M, L) == "");
     quadriga_lib::layout_csv_write(dir.path("tx_w.csv"), dir.path("rx_w.csv"), M);
-    const quadriga_lib::layout M2 = quadriga_lib::layout_csv_read(dir.path("tx_w.csv"), dir.path("rx_w.csv"), {}, false);
+    const quadriga_lib::layout M2 = quadriga_lib::layout_csv_read(dir.path("tx_w.csv"), dir.path("rx_w.csv"), {}, {});
     CHECK(qd_layout_diff(M2, M) == "");
     CHECK(M2.antenna.empty());
 
@@ -602,7 +603,7 @@ TEST_CASE("layout_csv_read - the antennas are evaluated")
     CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read(dir.write("t2.csv", "name,x,y,z,center_freq,antenna\nA,0,0,0,1e9,omni\nA,,,,2e9,dipole\nB,1,0,0,1e9,omni\n"), ""); }), "defines 1 of 2 bands"));
     const std::string t3 = dir.write("t3.csv", "name,x,y,z,antenna,panel\nA,0,0,0,3gpp,\"2,1\"\n");
     CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read(t3, ""); }), "wavelengths"));
-    CHECK(quadriga_lib::layout_csv_read(t3, "", {}, false).antenna.empty());
+    CHECK(quadriga_lib::layout_csv_read(t3, "", {}, {}).antenna.empty());
     CHECK(quadriga_lib::layout_csv_read(t3, "", arma::vec{2e9}).antenna[0].size() == 1);
     // A QDANT file that is missing
     CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read("", dir.write("r2.csv", "name,x,y,z,antenna,qdant_file\nU,0,0,0,qdant,none.qdant\n")); }), "none.qdant"));
@@ -612,27 +613,27 @@ TEST_CASE("set_antenna - columns are merged")
 {
     qd_layout_files dir("set_antenna_merge");
     const std::string tx = dir.write("tx.csv", "name,x,y,z,antenna,panel\nBS1,0,0,25,3gpp,\"4,4\"\nBS2,9,0,25,dipole,\n");
-    quadriga_lib::layout L = quadriga_lib::layout_csv_read(tx, "", arma::vec{3.5e9}, false);
+    quadriga_lib::layout L = quadriga_lib::layout_csv_read(tx, "", arma::vec{3.5e9}, {});
     REQUIRE(L.antenna_cols == std::vector<std::string>{"antenna", "panel"});
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"panel", {2.0, 2.0}}, {"spacing", {0.6}}, {"pol", {3.0}}}, false, {1}, NAN, false);
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"panel", {2.0, 2.0}}, {"spacing", {0.6}}, {"pol", {3.0}}}, {}, {1}, NAN);
     CHECK(L.antenna_cols == std::vector<std::string>{"antenna", "panel", "spacing", "pol"});
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"3gpp,\"4,4\",,"}, {"3gpp,\"2,2\",0.6,3"}});
     CHECK(arma::all(L.tx.i_antenna == arma::u32_vec{1, 2}));
     CHECK(L.is_valid() == "");
     quadriga_lib::layout_csv_write(dir.path("w.csv"), "", L);
     CHECK(has(dir.read("w.csv"), "name,x,y,z,center_freq,antenna,panel,spacing,pol\nBS1,0,0,25,3.5e9,3gpp,\"4,4\",,\nBS2,9,0,25,,3gpp,\"2,2\",0.6,3\n"));
-    CHECK(qd_layout_diff(L, quadriga_lib::layout_csv_read(dir.path("w.csv"), "", {}, false)) == "");
+    CHECK(qd_layout_diff(L, quadriga_lib::layout_csv_read(dir.path("w.csv"), "", {}, {})) == "");
 }
 
 TEST_CASE("set_antenna - input validation")
 {
     const quadriga_lib::layout base = qd_layout_build();
     quadriga_lib::layout L = base;
-    REQUIRE(qd_layout_throws([&] { quadriga_lib::set_antenna(L, "3gpp", args_t{{"panel", {2.0, 2.0}}, {"res", {45.0}}}, false, {0}, 3.5e9); }).empty());
+    REQUIRE(qd_layout_throws([&] { quadriga_lib::set_antenna(L, "3gpp", args_t{{"panel", {2.0, 2.0}}, {"res", {45.0}}}, "evaluate", {0}, 3.5e9); }).empty());
     auto msg = [&](const std::string &type, const args_t &args, bool rx = false, const quadriga_lib::uint_list &i = {}, double f = NAN)
     {
         quadriga_lib::layout M = base;
-        const std::string m = qd_layout_throws([&] { quadriga_lib::set_antenna(M, type, args, rx, i, f); });
+        const std::string m = qd_layout_throws([&] { quadriga_lib::set_antenna(M, type, args, qdt_flags({{"rx", rx}, {"evaluate", true}}), i, f); });
         CHECK(qd_layout_diff(M, base) == ""); // A failed call leaves the layout as it was
         CHECK(M.antenna.empty());
         return m;
@@ -662,14 +663,16 @@ TEST_CASE("set_antenna - input validation")
     quadriga_lib::layout M = base;
     M.tx.i_antenna = {1, 0, 0};
     CHECK(has(qd_layout_throws([&] { quadriga_lib::set_antenna(M, "omni"); }), "Input 'layout'"));
+    M = base;
+    CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(M, "omni", {}, "nosuchflag"); }) == "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'rx', 'evaluate'.");
 
     // The array form
     quadriga_lib::layout N = base;
-    REQUIRE(qd_layout_throws([&] { quadriga_lib::set_antenna(N, measured(50.0, 0.5), true, {1}, 2e9); }).empty());
+    REQUIRE(qd_layout_throws([&] { quadriga_lib::set_antenna(N, measured(50.0, 0.5), "rx", {1}, 2e9); }).empty());
     N = base;
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::set_antenna(N, ant_t(), true); }), "Input 'array'"));
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::set_antenna(N, measured(50.0, 0.5), true, {5}); }), "Input 'i_node'"));
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::set_antenna(N, measured(50.0, 0.5), true, {}, 0.0); }), "Input 'center_freq'"));
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::set_antenna(N, ant_t(), "rx"); }), "Input 'array'"));
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::set_antenna(N, measured(50.0, 0.5), "rx", {5}); }), "Input 'i_node'"));
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::set_antenna(N, measured(50.0, 0.5), "rx", {}, 0.0); }), "Input 'center_freq'"));
     CHECK(qd_layout_diff(N, base) == "");
     CHECK(N.antenna.empty());
 }
@@ -678,8 +681,8 @@ TEST_CASE("layout::eval_antennas - input validation")
 {
     quadriga_lib::layout base = qd_layout_build();
     base.center_freq = {1e9, 2e9};
-    quadriga_lib::set_antenna(base, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 1.0}}}, false, {0}, 1e9, false);
-    quadriga_lib::set_antenna(base, "3gpp", args_t{{"res", {45.0}}, {"panel", {3.0, 1.0}}}, false, {0}, 2e9, false);
+    quadriga_lib::set_antenna(base, "3gpp", args_t{{"res", {45.0}}, {"panel", {2.0, 1.0}}}, {}, {0}, 1e9);
+    quadriga_lib::set_antenna(base, "3gpp", args_t{{"res", {45.0}}, {"panel", {3.0, 1.0}}}, {}, {0}, 2e9);
     quadriga_lib::layout L = base;
     REQUIRE(qd_layout_throws([&] { L.eval_antennas(); }).empty());
     auto msg = [&](const arma::vec &f)
@@ -713,10 +716,10 @@ TEST_CASE("layout::eval_antennas - parallel and serial runs agree")
 {
     quadriga_lib::layout L = qd_layout_build();
     L.center_freq = {3.5e9, 28e9};
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {10.0}}, {"panel", {2.0, 1.0}}}, false, {0}, NAN, false);
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {10.0}}, {"panel", {1.0, 2.0}}, {"pol", {2.0}}}, false, {1}, NAN, false);
-    quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {10.0}}}, false, {2}, NAN, false);
-    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {10.0}}}, true, {}, NAN, false);
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {10.0}}, {"panel", {2.0, 1.0}}}, {}, {0}, NAN);
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {10.0}}, {"panel", {1.0, 2.0}}, {"pol", {2.0}}}, {}, {1}, NAN);
+    quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {10.0}}}, {}, {2}, NAN);
+    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {10.0}}}, "rx", {}, NAN);
     REQUIRE(L.antenna.empty());
     quadriga_lib::layout P = L, Q = L;
     P.eval_antennas(); // Above the size limit: 4 lines, then 3 lines for the second band
@@ -745,31 +748,31 @@ TEST_CASE("set_antenna - per-band lines are not folded")
     quadriga_lib::layout L = qd_layout_build();
     L.center_freq = {1e9, 2e9};
     const args_t dip = {{"res", {45.0}}}, omni = {{"res", {45.0}}};
-    quadriga_lib::set_antenna(L, "dipole", dip, false, {0}, 1e9, false);
-    quadriga_lib::set_antenna(L, "dipole", dip, false, {0}, 2e9, false);
-    quadriga_lib::set_antenna(L, "dipole", dip, false, {1}, 1e9, false);
-    quadriga_lib::set_antenna(L, "omni", omni, false, {1}, 2e9, false);
+    quadriga_lib::set_antenna(L, "dipole", dip, {}, {0}, 1e9);
+    quadriga_lib::set_antenna(L, "dipole", dip, {}, {0}, 2e9);
+    quadriga_lib::set_antenna(L, "dipole", dip, {}, {1}, 1e9);
+    quadriga_lib::set_antenna(L, "omni", omni, {}, {1}, 2e9);
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"1e9,dipole,45", "2e9,dipole,45"}, {"1e9,dipole,45", "2e9,omni,45"}});
     CHECK(arma::all(L.tx.i_antenna == arma::u32_vec{1, 2, 0}));
     CHECK(L.is_valid() == "");
 
     // A new band: both nodes that were set band by band are incomplete, the one with equal descriptions too
-    quadriga_lib::set_antenna(L, "omni", omni, false, {2}, 3e9, false);
+    quadriga_lib::set_antenna(L, "omni", omni, {}, {2}, 3e9);
     CHECK(has(L.is_valid(), "Node 'BS1' (sector 0)"));
     CHECK(has(L.is_valid(), "3e9 Hz"));
-    quadriga_lib::set_antenna(L, "dipole", dip, false, {0}, 3e9, false);
+    quadriga_lib::set_antenna(L, "dipole", dip, {}, {0}, 3e9);
     CHECK(has(L.is_valid(), "Node 'BS1' (sector 1)"));
-    quadriga_lib::set_antenna(L, "omni", omni, false, {1}, 3e9, false);
+    quadriga_lib::set_antenna(L, "omni", omni, {}, {1}, 3e9);
     CHECK(L.is_valid() == ""); // BS2 was set for 3 GHz only, its other bands keep the generic antenna
-    quadriga_lib::set_antenna(L, "omni", omni, false, {2}, 1e9, false);
-    quadriga_lib::set_antenna(L, "omni", omni, false, {2}, 2e9, false);
+    quadriga_lib::set_antenna(L, "omni", omni, {}, {2}, 1e9);
+    quadriga_lib::set_antenna(L, "omni", omni, {}, {2}, 2e9);
     CHECK(L.is_valid() == "");
 
     // With one band, a node set for it covers the bands that are added later (one line without frequency)
     quadriga_lib::layout M = qd_layout_build();
-    quadriga_lib::set_antenna(M, "dipole", dip, false, {}, 28e9, false);
+    quadriga_lib::set_antenna(M, "dipole", dip, {}, {}, 28e9);
     CHECK(M.antenna_args == std::vector<std::vector<std::string>>{{"dipole,45"}});
-    quadriga_lib::set_antenna(M, "omni", omni, false, {2}, 3.5e9, false);
+    quadriga_lib::set_antenna(M, "omni", omni, {}, {2}, 3.5e9);
     CHECK(M.antenna_args == std::vector<std::vector<std::string>>{{",dipole,45"}, {"3.5e9,omni,45", "28e9,dipole,45"}});
     CHECK(arma::all(M.tx.i_antenna == arma::u32_vec{1, 1, 2}));
     CHECK(M.is_valid() == "");
@@ -779,7 +782,7 @@ TEST_CASE("set_antenna - a band is added on a side without nodes")
 {
     quadriga_lib::layout L = qd_layout_build();
     L.rx = quadriga_lib::layout_nodes();
-    quadriga_lib::set_antenna(L, "omni", {}, true, {}, 2e9);
+    quadriga_lib::set_antenna(L, "omni", {}, {"rx", "evaluate"}, {}, 2e9);
     CHECK(arma::approx_equal(L.center_freq, arma::vec{2e9}, "absdiff", 0.0));
     CHECK(L.antenna_args.empty());
     CHECK(arma::all(L.tx.i_antenna == 0u));
@@ -812,8 +815,8 @@ TEST_CASE("layout::eval_antennas - a new list must fit the evaluated arrays")
     // Arrays per band from set_antenna, and an array band next to a described band
     quadriga_lib::layout M = qd_layout_build();
     M.center_freq.reset();
-    quadriga_lib::set_antenna(M, measured(50.0, 0.5), false, {}, 3.5e9);
-    quadriga_lib::set_antenna(M, measured(30.0, 0.25), false, {}, 28e9);
+    quadriga_lib::set_antenna(M, measured(50.0, 0.5), {}, {}, 3.5e9);
+    quadriga_lib::set_antenna(M, measured(30.0, 0.25), {}, {}, 28e9);
     REQUIRE(M.is_valid() == "");
     const quadriga_lib::layout M0 = M;
     CHECK(has(qd_layout_throws([&] { M.eval_antennas(arma::vec{6e9, 60e9}); }), "Entry 0: Input 'center_freq' does not match"));
@@ -821,7 +824,7 @@ TEST_CASE("layout::eval_antennas - a new list must fit the evaluated arrays")
     CHECK(qd_layout_diff(M, M0) == "");
     M.eval_antennas(arma::vec{3.5e9, 28e9});
     CHECK(qd_layout_diff_array(M.antenna[0][1], measured(30.0, 0.25)) == "");
-    quadriga_lib::set_antenna(M, "omni", args_t{{"res", {45.0}}}, false, {}, 28e9); // A line at band 1, the array at band 0
+    quadriga_lib::set_antenna(M, "omni", args_t{{"res", {45.0}}}, "evaluate", {}, 28e9); // A line at band 1, the array at band 0
     CHECK(has(qd_layout_throws([&] { M.eval_antennas(arma::vec{6e9, 28e9}); }), "Entry 0: Input 'center_freq' does not match"));
     M.eval_antennas(arma::vec{3.5e9, 28e9});
     CHECK(qd_layout_diff_array(M.antenna[0][0], measured(50.0, 0.5)) == "");
@@ -831,10 +834,10 @@ TEST_CASE("layout::eval_antennas - errors of the parallel evaluation")
 {
     // Four lines above the size limit; the second and the fourth cannot be generated (ports do not divide the panel)
     quadriga_lib::layout L = qd_layout_build();
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {10.0}}, {"panel", {2.0, 1.0}}}, false, {0}, NAN, false);
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {10.0}}, {"panel", {4.0}}, {"ports", {3.0}}}, false, {1}, NAN, false);
-    quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {10.0}}}, false, {2}, NAN, false);
-    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {10.0}}, {"panel", {5.0}}, {"ports", {2.0}}}, true, {0}, NAN, false);
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {10.0}}, {"panel", {2.0, 1.0}}}, {}, {0}, NAN);
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {10.0}}, {"panel", {4.0}}, {"ports", {3.0}}}, {}, {1}, NAN);
+    quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {10.0}}}, {}, {2}, NAN);
+    quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {10.0}}, {"panel", {5.0}}, {"ports", {2.0}}}, "rx", {0}, NAN);
     L.center_freq = {1e9};
     const quadriga_lib::layout before = L;
     const std::string parallel = qd_layout_throws([&] { L.eval_antennas(); });
@@ -859,7 +862,7 @@ TEST_CASE("layout_csv_write - a QDANT file of one stem that only the other CSV f
 
     // rx_1.qdant, then used only by a Tx node
     quadriga_lib::layout L = qd_layout_build();
-    quadriga_lib::set_antenna(L, A, true, {0});
+    quadriga_lib::set_antenna(L, A, "rx", {0});
     quadriga_lib::layout_csv_write("", dir.path("rx.csv"), L);
     quadriga_lib::layout M = quadriga_lib::layout_csv_read("", dir.path("rx.csv"));
     M.tx = qd_layout_build().tx;
@@ -869,12 +872,13 @@ TEST_CASE("layout_csv_write - a QDANT file of one stem that only the other CSV f
     CHECK(qd_layout_folder(dir.dir) == std::vector<std::string>{"rx.csv", "rx_1.qdant", "tx.csv"});
     CHECK(has(dir.read("tx.csv"), ",qdant,rx_1.qdant,1\n"));
     const quadriga_lib::layout M2 = quadriga_lib::layout_csv_read(dir.path("tx.csv"), dir.path("rx.csv"));
+    REQUIRE((!M2.antenna.empty() && !M2.antenna[0].empty()));
     CHECK(qd_layout_diff_array(M2.antenna[0][0], A, qdant_tol) == "");
 
     // The reverse: tx_1.qdant used only by an Rx node
     qd_layout_files dir2("set_antenna_cross2");
     quadriga_lib::layout N = qd_layout_build();
-    quadriga_lib::set_antenna(N, A, false, {2});
+    quadriga_lib::set_antenna(N, A, {}, {2});
     quadriga_lib::layout_csv_write(dir2.path("tx.csv"), "", N);
     quadriga_lib::layout P = quadriga_lib::layout_csv_read(dir2.path("tx.csv"), "");
     P.rx = qd_layout_build().rx;
@@ -891,10 +895,10 @@ TEST_CASE("layout_csv_write - exported arrays with every cell written")
     quadriga_lib::layout L = qd_layout_build();
     L.center_freq = {3.5e9, 28e9};
     const ant_t A = measured(50.0, 0.5), B = measured(30.0, 0.25), C = measured(70.0, 0.75);
-    quadriga_lib::set_antenna(L, A, true, {0});
-    quadriga_lib::set_antenna(L, B, true, {1}, 3.5e9);
-    quadriga_lib::set_antenna(L, C, true, {1}, 28e9);
-    quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L, false);
+    quadriga_lib::set_antenna(L, A, "rx", {0});
+    quadriga_lib::set_antenna(L, B, "rx", {1}, 3.5e9);
+    quadriga_lib::set_antenna(L, C, "rx", {1}, 28e9);
+    quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L, {});
     CHECK(qd_layout_folder(dir.dir) == std::vector<std::string>{"rx.csv", "rx_1.qdant", "rx_2.qdant", "tx.csv"});
     const std::string rx = dir.read("rx.csv");
     size_t n = 0;
@@ -920,7 +924,7 @@ TEST_CASE("set_antenna - the antenna type none")
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"dipole,45"}});
     for (bool compact : {true, false})
     {
-        quadriga_lib::layout_csv_write(dir.path("w.csv"), "", L, compact);
+        quadriga_lib::layout_csv_write(dir.path("w.csv"), "", L, qdt_flags({{"compact", compact}}));
         CHECK(has(dir.read("w.csv"), "\nA,1,0,0,10,none,\nB,0,5,0,10,,\n"));
         CHECK(qd_layout_diff(L, quadriga_lib::layout_csv_read(dir.path("w.csv"), "")) == "");
     }
@@ -934,13 +938,13 @@ TEST_CASE("set_antenna - the antenna type none")
     // set_antenna with 'none' removes the antenna of the nodes, for all bands only
     quadriga_lib::layout N = qd_layout_build();
     quadriga_lib::set_antenna(N, "dipole", args_t{{"res", {45.0}}});
-    quadriga_lib::set_antenna(N, "none", {}, false, {0, 1});
+    quadriga_lib::set_antenna(N, "none", {}, "evaluate", {0, 1});
     CHECK(arma::all(N.tx.i_antenna == arma::u32_vec{0, 0, 1}));
     quadriga_lib::set_antenna(N, "none", {});
     CHECK(arma::all(N.tx.i_antenna == 0u));
     CHECK(N.antenna_args.empty());
     CHECK(N.antenna.empty());
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::set_antenna(N, "none", {}, false, {}, 1e9); }), "'none' applies to all bands"));
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::set_antenna(N, "none", {}, "evaluate", {}, 1e9); }), "'none' applies to all bands"));
     CHECK(has(qd_layout_throws([&] { quadriga_lib::set_antenna(N, "none", args_t{{"res", {45.0}}}); }), "not used by the antenna type 'none'"));
     // It is not stored as a line
     N.antenna_cols = {"antenna"};
@@ -974,7 +978,7 @@ TEST_CASE("set_antenna - an entry of a QDANT file is stored as a reference")
     // All bands of one Rx node; the path is stored absolute and normalised
     quadriga_lib::layout L = qd_layout_build();
     L.center_freq = {3.5e9, 28e9};
-    quadriga_lib::set_antenna(L, dir.path("ant/../ant/meas.qdant"), args_t{{"id", {2.0}}}, true, {1});
+    quadriga_lib::set_antenna(L, dir.path("ant/../ant/meas.qdant"), args_t{{"id", {2.0}}}, {"rx", "evaluate"}, {1});
     CHECK(L.antenna_cols == std::vector<std::string>{"antenna", "qdant_file", "qdant_id"});
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"qdant," + F + ",2"}});
     CHECK(arma::all(L.tx.i_antenna == arma::u32_vec{0, 0, 0}));
@@ -987,7 +991,7 @@ TEST_CASE("set_antenna - an entry of a QDANT file is stored as a reference")
     // The same antenna as the array form, and the same channels
     quadriga_lib::layout M = qd_layout_build();
     M.center_freq = L.center_freq;
-    quadriga_lib::set_antenna(M, file[1], true, {1});
+    quadriga_lib::set_antenna(M, file[1], "rx", {1});
     for (quadriga_lib::layout *X : {&L, &M})
     {
         X->tx.scenario = {"UMa", "UMa", "UMa"};
@@ -1032,7 +1036,7 @@ TEST_CASE("set_antenna - a per-band call with a QDANT file copies a shared anten
     quadriga_lib::layout L = qd_layout_build();
     L.center_freq = {3.5e9, 28e9};
     quadriga_lib::set_antenna(L, dir.path("meas.qdant")); // Entry 1, all Tx nodes, all bands
-    quadriga_lib::set_antenna(L, dir.path("meas.qdant"), args_t{{"id", {2.0}}}, false, {0}, 28e9);
+    quadriga_lib::set_antenna(L, dir.path("meas.qdant"), args_t{{"id", {2.0}}}, "evaluate", {0}, 28e9);
     CHECK(L.antenna_cols == std::vector<std::string>{"center_freq", "antenna", "qdant_file", "qdant_id"});
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"3.5e9,qdant," + F + ",1", "28e9,qdant," + F + ",2"}, {",qdant," + F + ",1"}});
     CHECK(arma::all(L.tx.i_antenna == arma::u32_vec{1, 2, 2}));
@@ -1045,7 +1049,7 @@ TEST_CASE("set_antenna - a per-band call with a QDANT file copies a shared anten
     CHECK(qd_layout_diff_array(L.antenna[1][0], file[0]) == "");
 
     // A band of a node without antenna: the other band keeps the generic antenna (xpol)
-    quadriga_lib::set_antenna(L, dir.path("meas.qdant"), args_t{{"id", {2.0}}}, true, {0}, 3.5e9);
+    quadriga_lib::set_antenna(L, dir.path("meas.qdant"), args_t{{"id", {2.0}}}, {"rx", "evaluate"}, {0}, 3.5e9);
     CHECK(L.antenna_args[2] == std::vector<std::string>{"3.5e9,qdant," + F + ",2", "28e9,xpol,,"});
     CHECK(L.is_valid() == "");
 }
@@ -1056,11 +1060,11 @@ TEST_CASE("set_antenna - input validation of the QDANT form")
     quadriga_lib::qdant_write(dir.path("meas.qdant"), std::vector<ant_t>{measured(50.0, 0.5), measured(30.0, 0.25)});
     const quadriga_lib::layout base = qd_layout_build();
     quadriga_lib::layout L = base;
-    REQUIRE(qd_layout_throws([&] { quadriga_lib::set_antenna(L, dir.path("meas.qdant"), args_t{{"id", {2.0}}}, true, {1}, 2e9); }).empty());
+    REQUIRE(qd_layout_throws([&] { quadriga_lib::set_antenna(L, dir.path("meas.qdant"), args_t{{"id", {2.0}}}, {"rx", "evaluate"}, {1}, 2e9); }).empty());
     auto msg = [&](const std::string &fn, const args_t &args, bool rx = false, const quadriga_lib::uint_list &i = {}, double f = NAN, bool eval = true)
     {
         quadriga_lib::layout M = base;
-        const std::string m = qd_layout_throws([&] { quadriga_lib::set_antenna(M, fn, args, rx, i, f, eval); });
+        const std::string m = qd_layout_throws([&] { quadriga_lib::set_antenna(M, fn, args, qdt_flags({{"rx", rx}, {"evaluate", eval}}), i, f); });
         CHECK(qd_layout_diff(M, base) == ""); // A failed call leaves the layout as it was
         CHECK(M.antenna.empty());
         return m;
@@ -1088,7 +1092,7 @@ TEST_CASE("set_antenna - input validation of the QDANT form")
 
     // A large entry id is written exactly
     quadriga_lib::layout Q = base;
-    quadriga_lib::set_antenna(Q, dir.path("meas.qdant"), args_t{{"id", {1234567891.0}}}, true, {}, NAN, false);
+    quadriga_lib::set_antenna(Q, dir.path("meas.qdant"), args_t{{"id", {1234567891.0}}}, "rx", {}, NAN);
     quadriga_lib::layout_csv_write(dir.path("q_tx.csv"), dir.path("q_rx.csv"), Q);
     CHECK(has(dir.read("q_rx.csv"), ",qdant,meas.qdant,1234567891\n"));
 
@@ -1100,7 +1104,7 @@ TEST_CASE("set_antenna - input validation of the QDANT form")
 
     // Without evaluation, an entry that the file does not have throws when the antennas are evaluated
     quadriga_lib::layout N = base;
-    REQUIRE(qd_layout_throws([&] { quadriga_lib::set_antenna(N, dir.path("meas.qdant"), args_t{{"id", {3.0}}}, true, {}, NAN, false); }).empty());
+    REQUIRE(qd_layout_throws([&] { quadriga_lib::set_antenna(N, dir.path("meas.qdant"), args_t{{"id", {3.0}}}, "rx", {}, NAN); }).empty());
     CHECK(N.antenna_args.size() == 1);
     CHECK(has(qd_layout_throws([&] { N.eval_antennas(); }), "QDANT file"));
 }
@@ -1119,8 +1123,8 @@ TEST_CASE("set_antenna - a grip antenna has one array per band and waits for a f
     // Two bands; a single location is co-located, but its loss depends on the band
     quadriga_lib::layout L = qd_layout_build();
     L.center_freq = {7e9, 15e9};
-    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, true, {0});
-    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {1.0, 7.0}}, {"grip", {2.0}}}, true, {1});
+    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, {"rx", "evaluate"}, {0});
+    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {1.0, 7.0}}, {"grip", {2.0}}}, {"rx", "evaluate"}, {1});
     CHECK(L.antenna_cols == std::vector<std::string>{"antenna", "res", "locations", "grip"});
     CHECK(L.antenna_args == std::vector<std::vector<std::string>>{{"3GPP-UT,30,4,1"}, {"3GPP-UT,30,\"1,7\",2"}});
     CHECK(L.is_valid() == "");
@@ -1136,12 +1140,12 @@ TEST_CASE("set_antenna - a grip antenna has one array per band and waits for a f
     // Grip 0 adds no restriction: stored as given, one array for co-located elements, generated without a frequency
     quadriga_lib::layout Z = qd_layout_build();
     Z.center_freq = {7e9, 15e9};
-    quadriga_lib::set_antenna(Z, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {0.0}}}, true);
+    quadriga_lib::set_antenna(Z, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {0.0}}}, {"rx", "evaluate"});
     CHECK(Z.antenna_args == std::vector<std::vector<std::string>>{{"3GPP-UT,30,4,0"}});
     REQUIRE(Z.antenna.size() == 1);
     CHECK(Z.antenna[0].size() == 1);
     quadriga_lib::layout Z0 = qd_layout_build();
-    quadriga_lib::set_antenna(Z0, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0, 8.0}}, {"grip", {0.0}}}, true);
+    quadriga_lib::set_antenna(Z0, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0, 8.0}}, {"grip", {0.0}}}, {"rx", "evaluate"});
     REQUIRE(Z0.antenna.size() == 1);
     REQUIRE(Z0.antenna[0].size() == 1);
     CHECK(qd_layout_diff_array(Z0.antenna[0][0], ut_grip(NAN, {4, 8}, 0), gen_tol) == "");
@@ -1149,11 +1153,11 @@ TEST_CASE("set_antenna - a grip antenna has one array per band and waits for a f
     // A band added later: the grip antenna gets an array for it, a co-located antenna without grip keeps one array
     quadriga_lib::layout M = qd_layout_build();
     M.center_freq = {7e9};
-    quadriga_lib::set_antenna(M, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {3.0}}}, true, {0});
-    quadriga_lib::set_antenna(M, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}}, true, {1});
+    quadriga_lib::set_antenna(M, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {3.0}}}, {"rx", "evaluate"}, {0});
+    quadriga_lib::set_antenna(M, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}}, {"rx", "evaluate"}, {1});
     REQUIRE(M.antenna.size() == 2);
     CHECK(M.antenna[0].size() == 1);
-    quadriga_lib::set_antenna(M, "omni", args_t{{"res", {30.0}}}, false, {}, 15e9);
+    quadriga_lib::set_antenna(M, "omni", args_t{{"res", {30.0}}}, "evaluate", {}, 15e9);
     CHECK(arma::all(M.rx.i_antenna == arma::u32_vec{2, 3}));
     REQUIRE(M.antenna.size() == 3);
     REQUIRE(M.antenna[1].size() == 2);
@@ -1163,10 +1167,10 @@ TEST_CASE("set_antenna - a grip antenna has one array per band and waits for a f
     // Also without evaluation: the array of the old band is not kept for both bands
     quadriga_lib::layout M2 = qd_layout_build();
     M2.center_freq = {7e9};
-    quadriga_lib::set_antenna(M2, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {3.0}}}, true);
+    quadriga_lib::set_antenna(M2, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {3.0}}}, {"rx", "evaluate"});
     REQUIRE(M2.antenna.size() == 1);
-    quadriga_lib::set_antenna(M2, "omni", args_t{{"res", {30.0}}}, false, {}, 15e9, false);
-    quadriga_lib::set_antenna(M2, "omni", args_t{{"res", {30.0}}}, false, {}, 7e9, false);
+    quadriga_lib::set_antenna(M2, "omni", args_t{{"res", {30.0}}}, {}, {}, 15e9);
+    quadriga_lib::set_antenna(M2, "omni", args_t{{"res", {30.0}}}, {}, {}, 7e9);
     CHECK((M2.antenna.empty() || M2.antenna[1].empty())); // Not evaluated; the channel functions reject it until eval_antennas
     M2.eval_antennas();
     REQUIRE(M2.antenna[1].size() == 2);
@@ -1175,7 +1179,7 @@ TEST_CASE("set_antenna - a grip antenna has one array per band and waits for a f
     // The member center_freq edited after the evaluation: eval_antennas does not keep the array of one band for both
     quadriga_lib::layout E = qd_layout_build();
     E.center_freq = {7e9};
-    quadriga_lib::set_antenna(E, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, true);
+    quadriga_lib::set_antenna(E, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, {"rx", "evaluate"});
     REQUIRE(E.antenna.size() == 1);
     REQUIRE(E.antenna[0].size() == 1);
     E.center_freq = {7e9, 15e9};
@@ -1185,7 +1189,7 @@ TEST_CASE("set_antenna - a grip antenna has one array per band and waits for a f
 
     // No frequency: the generation waits, also for labels that the default frequency would accept
     quadriga_lib::layout N = qd_layout_build();
-    quadriga_lib::set_antenna(N, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0, 8.0}}, {"grip", {1.0}}}, true, {1});
+    quadriga_lib::set_antenna(N, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0, 8.0}}, {"grip", {1.0}}}, {"rx", "evaluate"}, {1});
     CHECK(N.center_freq.is_empty());
     CHECK(N.is_valid() == "");
     CHECK((N.antenna.empty() || N.antenna[0].empty()));
@@ -1199,9 +1203,9 @@ TEST_CASE("set_antenna - a grip antenna has one array per band and waits for a f
     // A band without loss values: the call throws with the node and the frequency, and changes nothing
     quadriga_lib::layout U = qd_layout_build();
     U.center_freq = {7e9, 10e9};
-    quadriga_lib::set_antenna(U, "dipole", args_t{{"res", {30.0}}}, true);
+    quadriga_lib::set_antenna(U, "dipole", args_t{{"res", {30.0}}}, {"rx", "evaluate"});
     const quadriga_lib::layout before = U;
-    CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(U, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, true, {1}); }) ==
+    CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(U, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, {"rx", "evaluate"}, {1}); }) ==
           "Rx node 'UT2', sector 0: the band 10e9 Hz: Input 'grip' needs a band of TR 38.901 Table 7.6.14.2-2 (below 1 GHz, 1 to 8.4 GHz or "
           "14.5 to 15.5 GHz), but 'center_freq' is 10e9 Hz.");
     CHECK(qd_layout_diff(U, before) == "");
@@ -1216,7 +1220,7 @@ TEST_CASE("set_antenna - grip: written and read back, CPE and argument errors")
     qd_layout_files dir("set_antenna_grip");
     quadriga_lib::layout L = qd_layout_build();
     L.center_freq = {7e9, 15e9};
-    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {1.0, 4.0}}, {"grip", {2.0}}}, true);
+    quadriga_lib::set_antenna(L, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {1.0, 4.0}}, {"grip", {2.0}}}, {"rx", "evaluate"});
     quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L);
     const std::string text = dir.read("rx.csv");
     CHECK(has(text, "antenna,res,locations,grip"));
@@ -1231,20 +1235,20 @@ TEST_CASE("set_antenna - grip: written and read back, CPE and argument errors")
     // The CPE shares the device type, but has no grip: rejected when set and when read, also without evaluation
     quadriga_lib::layout C = qd_layout_build();
     for (const double g : {1.0, 0.0})
-        CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(C, "3GPP-CPE", args_t{{"grip", {g}}}, true, {}, NAN, false); }) ==
+        CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(C, "3GPP-CPE", args_t{{"grip", {g}}}, "rx", {}, NAN); }) ==
               "Input 'args': the argument 'grip' is not used by the antenna type '3GPP-CPE'.");
     const std::string rx = dir.write("cpe.csv", "name,x,y,z,center_freq,antenna,grip\nCPE1,0,0,1.5,7e9,3GPP-CPE,1\n");
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read("", rx, {}, false); }), "is not used by the antenna type '3GPP-CPE'"));
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read("", rx, {}, {}); }), "is not used by the antenna type '3GPP-CPE'"));
     const std::string bad = dir.write("bad.csv", "name,x,y,z,center_freq,antenna,grip\nUT1,0,0,1.5,7e9,3GPP-UT,4\n");
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read("", bad, {}, false); }), "outside the allowed range"));
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_read("", bad, {}, {}); }), "outside the allowed range"));
     const std::string ok = dir.write("ok.csv", "name,x,y,z,center_freq,antenna,res,grip\nUT1,0,0,1.5,7e9,3GPP-UT,30,3\n");
     const quadriga_lib::layout K = quadriga_lib::layout_csv_read("", ok);
     REQUIRE(K.antenna.size() == 1);
     CHECK(qd_layout_diff_array(K.antenna[0][0], ut_grip(7e9, {}, 3), gen_tol) == "");
 
     for (const arma::mat &v : {arma::mat{4.0}, arma::mat{1.5}, arma::mat{-1.0}, arma::mat{1.0, 2.0}, arma::mat{arma::datum::nan}})
-        CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(C, "3GPP-UT", args_t{{"grip", v}}, true, {}, NAN, false); }) ==
+        CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(C, "3GPP-UT", args_t{{"grip", v}}, "rx", {}, NAN); }) ==
               "Input 'args': 'grip' must be an integer from 0 to 3.");
-    CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(C, "3GPP", args_t{{"grip", {1.0}}}, true, {}, NAN, false); }) ==
+    CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(C, "3GPP", args_t{{"grip", {1.0}}}, "rx", {}, NAN); }) ==
           "Input 'args': the argument 'grip' is not used by the antenna type '3GPP'.");
 }

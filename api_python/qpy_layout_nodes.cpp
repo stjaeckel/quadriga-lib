@@ -21,8 +21,8 @@ Set the antenna of layout nodes from the arguments of generate_antenna, a QDANT 
 
 ## Usage:
 ```
-layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_node, center_freq, \
-    evaluate, strict )
+layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, flags, i_node, center_freq, \
+    strict )
 ```
 
 ## Inputs:
@@ -31,7 +31,7 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_no
   i.e. a name ending in `.qdant` (any case), absolute or relative to the current folder; `"none"` (no antenna, for all
   bands, without `args`); or antenna entries of the layout, int or `(n,)`, 1-based as `i_antenna` of the nodes, 0 =
   generic antenna, one value for all chosen nodes or one per node in the order of `i_node`, an empty list = 0 (then
-  `args` must be None and `evaluate` is not used)
+  `args` must be None)
 - **`args`** — Dict with the arguments of [[generate_antenna]] as keys, with the meaning given there: `res`,
   `center_freq`, `element`, `panel`, `spacing`, `pol`, `ports`, `steer`, `device_size`, `locations`, `grip` as
   numbers, vectors or matrices in the shapes given there (`steer`: one matrix for all panels), `apply_weights` as
@@ -39,15 +39,16 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_no
   is set with [[set_antenna_array]]); the key `center_freq` is the same as the argument; e.g.
   `{"panel": [4, 4, 1, 2], "pol": 3}`. For a QDANT file only `id`, the 1-based entry of the file (default 1). Default:
   None (none)
-- **`rx`** — `False`: set the antenna of Tx nodes (`layout_in["tx"]`); `True`: of Rx nodes (`layout_in["rx"]`); default:
-  `False`
-- **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by `rx`, 0-based; int or `(n,)`; `None`: all of them;
-  default: `None`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
+  `["evaluate"]` with an antenna type or a QDANT file, none with antenna entries; a given list replaces the default list
+  - `"rx"`: set the antenna of Rx nodes (`layout_in["rx"]`); without it, of Tx nodes (`layout_in["tx"]`)
+  - `"evaluate"` (not with antenna entries): generate all antennas of the layout that are not evaluated yet; without it,
+    the nodes of new antennas use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays
+    and antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
+- **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by the flag `"rx"`, 0-based; int or `(n,)`; `None`: all of
+  them; default: `None`
 - **`center_freq`** — Band in [Hz], positive; NaN: one antenna for all bands; with antenna entries, a band of the
   layout, which the nodes take from the given entries; default: NaN
-- **`evaluate`** — `True`: generate all antennas of the layout that are not evaluated yet; `False`: none, the nodes of
-  new antennas use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays and antennas
-  with a `grip`, which the channel functions and [[attach_terminals]] reject; default: `True`
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
 
@@ -59,8 +60,8 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, rx, i_no
 import quadriga_lib as qd
 layout, _, _ = qd.layout.csv_read( "tx.csv", "rx.csv" )
 layout = qd.layout.set_antenna( layout, "3GPP", {"panel": [4, 4, 1, 2], "pol": 3}, center_freq=3.5e9 )
-layout = qd.layout.set_antenna( layout, "measured/handset.qdant", {"id": 2}, rx=True )
-layout = qd.layout.set_antenna( layout, 2, rx=True, i_node=[0, 1] )
+layout = qd.layout.set_antenna( layout, "measured/handset.qdant", {"id": 2}, flags=["rx", "evaluate"] )
+layout = qd.layout.set_antenna( layout, 2, flags="rx", i_node=[0, 1] )
 ```
 
 ## Notes:
@@ -99,19 +100,18 @@ MD!*/
 py::dict set_antenna(const py::dict &layout_in,
                      py::handle type,
                      py::handle args,
-                     py::handle rx,
+                     py::handle flags,
                      py::handle i_node,
                      double center_freq,
-                     py::handle evaluate,
                      const py::handle &strict)
 {
     auto lay = qd_python_dict2layout(layout_in, false, "layout_in", strict);
     const auto i_node_a = qd_python_numpy2arma_Col<arma::uword>(i_node, true, false, "i_node");
-    const bool rx_b = qd_python_flag(rx, false, "rx"), evaluate_b = qd_python_flag(evaluate, true, "evaluate");
 
     std::string type_s; // An antenna type or a QDANT file; anything else: the index form
     if (qd_python_try_path(type, type_s))
-        quadriga_lib::set_antenna(lay, type_s, qd_pl_args(args, "args"), rx_b, i_node_a, center_freq, evaluate_b);
+        quadriga_lib::set_antenna(lay, type_s, qd_pl_args(args, "args"), qd_python_flags(flags, {"evaluate"}, "flags"), i_node_a,
+                                  center_freq);
     else
     {
         if (!args.is_none())
@@ -120,7 +120,7 @@ py::dict set_antenna(const py::dict &layout_in,
         if (py::isinstance<py::bool_>(type) || (arr && arr.dtype().kind() == 'b'))
             throw std::invalid_argument("Input 'type' must be an antenna type, a QDANT file or antenna entries, not bool.");
         const auto i_antenna = qd_python_numpy2arma_Col<arma::uword>(type, true, false, "type"); // 1-based, 0 = generic antenna
-        quadriga_lib::set_antenna(lay, quadriga_lib::uint_list(i_antenna), rx_b, i_node_a, center_freq);
+        quadriga_lib::set_antenna(lay, quadriga_lib::uint_list(i_antenna), qd_python_flags(flags, {}, "flags"), i_node_a, center_freq);
     }
     return qd_python_layout2dict(lay);
 }
@@ -136,7 +136,7 @@ Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orient
 
 ## Usage:
 ```
-layout_out, grip = quadriga_lib.layout.set_grip( layout_in, args, *, i_node, share, orientation, seed, strict )
+layout_out, grip = quadriga_lib.layout.set_grip( layout_in, args, *, i_node, share, flags, seed, strict )
 ```
 
 ## Inputs:
@@ -148,8 +148,10 @@ layout_out, grip = quadriga_lib.layout.set_grip( layout_in, args, *, i_node, sha
 - **`share`** — Weights of no grip, one hand, dual hand, and head and one hand, `(4,)`, >= 0 with a positive sum,
   normalised; `None`: 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %, 13 %);
   e.g. `[0, 0, 1, 0]` gives all terminals the dual-hand grip; default: `None`
-- **`orientation`** — `True`: tilt and bank of the grip on all rows of the nodes, heading kept; `False`:
-  orientations unchanged; default: `True`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
+  `["orientation"]`; a given list replaces the default list
+  - `"orientation"`: tilt and bank of the grip on all rows of the nodes, heading kept; without it, the orientations
+    stay unchanged
 - **`seed`** — Seed >= 0; -1 = `layout_in["seed"]` if it is set, else the system random device; default: -1
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
@@ -200,15 +202,15 @@ py::tuple set_grip(const py::dict &layout_in,
                    py::handle args,
                    py::handle i_node,
                    py::handle share,
-                   py::handle orientation,
+                   py::handle flags,
                    long long seed,
                    const py::handle &strict)
 {
     auto lay = qd_python_dict2layout(layout_in, false, "layout_in", strict);
     const auto i_node_a = qd_python_numpy2arma_Col<arma::uword>(i_node, true, false, "i_node");
     const auto share_a = qd_python_numpy2arma_Col<double>(share, true, false, "share");
-    const bool orientation_b = qd_python_flag(orientation, true, "orientation");
-    const arma::uvec grip = quadriga_lib::set_grip(lay, qd_pl_args(args, "args"), i_node_a, share_a, orientation_b, (arma::sword)seed);
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"orientation"}, "flags");
+    const arma::uvec grip = quadriga_lib::set_grip(lay, qd_pl_args(args, "args"), i_node_a, share_a, flags_l, (arma::sword)seed);
     return py::make_tuple(qd_python_layout2dict(lay), qd_python_copy2numpy<arma::uword, py::ssize_t>(&grip));
 }
 
@@ -222,16 +224,17 @@ Set the antenna of layout nodes from an evaluated array
 
 ## Usage:
 ```
-layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, rx, i_node, center_freq, strict )
+layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, flags, i_node, center_freq, \
+    strict )
 ```
 
 ## Inputs:
 - **`layout_in`** — Layout dict, keys in [[layout]]; its antenna lists must fit its nodes and frequencies
 - **`array`** — Valid single-frequency array, dict, keys in [[arrayant]]
-- **`rx`** — `False`: set the antenna of Tx nodes (`layout_in["tx"]`); `True`: of Rx nodes (`layout_in["rx"]`);
-  default: `False`
-- **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by `rx`, 0-based; int or `(n,)`; `None`: all of them;
-  default: `None`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"rx"`: set the antenna of Rx nodes (`layout_in["rx"]`); without it, of Tx nodes (`layout_in["tx"]`)
+- **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by the flag `"rx"`, 0-based; int or `(n,)`; `None`: all of
+  them; default: `None`
 - **`center_freq`** — Band in [Hz], positive; NaN: one antenna for all bands; default: NaN
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
@@ -244,7 +247,7 @@ layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, rx, i_n
 import quadriga_lib as qd
 layout, _, _ = qd.layout.csv_read( "tx.csv", "rx.csv" )
 array, _ = qd.arrayant.qdant_read( "handset.qdant" )
-layout = qd.layout.set_antenna_array( layout, array, rx=True )
+layout = qd.layout.set_antenna_array( layout, array, flags="rx" )
 ```
 
 ## Notes:
@@ -260,7 +263,7 @@ layout = qd.layout.set_antenna_array( layout, array, rx=True )
 MD!*/
 py::dict set_antenna_array(const py::dict &layout_in,
                            const py::dict &array,
-                           py::handle rx,
+                           py::handle flags,
                            py::handle i_node,
                            double center_freq,
                            const py::handle &strict)
@@ -269,7 +272,9 @@ py::dict set_antenna_array(const py::dict &layout_in,
     const auto array_a = qd_pl_dict2arrayant(array, true, "array", strict); // The library validates the array
     const auto i_node_a = qd_python_numpy2arma_Col<arma::uword>(i_node, true, false, "i_node");
 
-    quadriga_lib::set_antenna(lay, array_a, qd_python_flag(rx, false, "rx"), i_node_a, center_freq);
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
+
+    quadriga_lib::set_antenna(lay, array_a, flags_l, i_node_a, center_freq);
     return qd_python_layout2dict(lay);
 }
 

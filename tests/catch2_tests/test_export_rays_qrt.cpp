@@ -97,7 +97,7 @@ cir_t read_cir(const std::string &fn, arma::uword i_orig, arma::uword i_cir, con
     std::vector<arma::vec> pl;
     std::vector<arma::cube> M;
     std::vector<arma::u32_vec> ni;
-    quadriga_lib::qrt_file_read<double>(fn, {i_cir}, i_orig, false, true, &cf, &c.tx, &c.tx_o, &c.rx, &c.rx_o, &fbs, &lbs, &pg, &pl, &M, nullptr, nullptr,
+    quadriga_lib::qrt_file_read<double>(fn, {i_cir}, i_orig, "normalize", &cf, &c.tx, &c.tx_o, &c.rx, &c.rx_o, &fbs, &lbs, &pg, &pl, &M, nullptr, nullptr,
                                         nullptr, nullptr, nullptr, &ni);
     c.n_path = pl[0].n_elem;
     for (arma::uword p = 0; p < c.n_path; ++p)
@@ -149,7 +149,7 @@ double compare_all(const std::string &fn, const quadriga_lib::layout &L, const a
                    size_t &n_empty)
 {
     arma::umat idx;
-    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, "link_gain", &idx);
+    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, "pathloss", &idx);
     double worst = 0.0;
     n_compared = 0, n_empty = 0;
     QD_DIAG("\n# diag: export_rays_qrt, file CIR vs stage 3 (error over the bound)\n");
@@ -190,7 +190,7 @@ std::vector<arma::mat> file_data(const std::string &fn, arma::uword o)
     std::vector<arma::mat> fbs, lbs, pg;
     std::vector<arma::vec> pl;
     std::vector<arma::cube> M;
-    quadriga_lib::qrt_file_read<double>(fn, {}, o, false, true, nullptr, nullptr, nullptr, nullptr, nullptr, &fbs, &lbs, &pg, &pl, &M);
+    quadriga_lib::qrt_file_read<double>(fn, {}, o, "normalize", nullptr, nullptr, nullptr, nullptr, nullptr, &fbs, &lbs, &pg, &pl, &M);
     std::vector<arma::mat> out;
     for (size_t c = 0; c < fbs.size(); ++c)
         out.push_back(fbs[c]), out.push_back(lbs[c]), out.push_back(pg[c]), out.push_back(pl[c]), out.push_back(arma::vectorise(M[c]));
@@ -303,7 +303,7 @@ TEST_CASE("export_rays_qrt - a moved UT from a file has the channel of its rays 
     QD_DIAG("\n# diag: export_rays_qrt, moved UT from the file vs the rays at the drop link gain\n");
     QD_DIAG("tx_node,rx_node,freq,distance_m,link_gain_dB,rel_error\n");
     arma::umat idx;
-    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, "link_gain", &idx);
+    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, "pathloss", &idx);
     size_t n_moved = 0;
     for (arma::uword j = 0; j < C.size(); ++j)
     {
@@ -395,8 +395,8 @@ TEST_CASE("export_rays_qrt - given rays with or without scatterers give the file
     r[0][0].power *= 4.0;
     quadriga_lib::export_rays_qrt(b, L, r);
     std::vector<arma::mat> pa, pb;
-    quadriga_lib::qrt_file_read<double>(a, {0}, 0, false, true, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &pa);
-    quadriga_lib::qrt_file_read<double>(b, {0}, 0, false, true, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &pb);
+    quadriga_lib::qrt_file_read<double>(a, {0}, 0, "normalize", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &pa);
+    quadriga_lib::qrt_file_read<double>(b, {0}, 0, "normalize", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &pb);
     CHECK(arma::approx_equal(pb[0], 4.0 * pa[0], "reldiff", 1e-6));
 }
 
@@ -574,7 +574,7 @@ TEST_CASE("export_rays_qrt - each row takes the rays of its segment")
             continue;
         const arma::uword s = L.links.i_tx[l], seg = L.links.i_segment[l];
         arma::umat idx;
-        const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, {rays[l]}, arma::uvec{l}, {}, {}, "rays", "drift", 0.5, "link_gain", &idx);
+        const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, {rays[l]}, arma::uvec{l}, {}, {}, "rays", "drift", 0.5, "pathloss", &idx);
         for (arma::uword j = 0; j < C.size(); ++j)
         {
             REQUIRE(C[j].n_snap() == (seg == 0 ? 2u : 1u));
@@ -614,7 +614,7 @@ TEST_CASE("export_rays_qrt - the O2I loss has no step at the first row of an ind
     const std::string fn = F.path("a.qrt");
     quadriga_lib::export_rays_qrt(fn, L);
     std::vector<arma::mat> pg;
-    quadriga_lib::qrt_file_read<double>(fn, {99, 100, 101, 102, 103}, 0, false, true, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &pg);
+    quadriga_lib::qrt_file_read<double>(fn, {99, 100, 101, 102, 103}, 0, "normalize", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &pg);
     REQUIRE(pg.size() == 5);
     for (size_t i = 1; i + 1 < pg.size(); ++i)
         CHECK(std::abs(10.0 * std::log10(arma::accu(pg[i]) / arma::accu(pg[i + 1]))) < 3.0);

@@ -370,7 +370,7 @@ TEST_CASE("qd_link_level_get_table - Delay spread, K-factor and power")
         CHECK(rel_eq(tn.power[0], p[1] * std::pow(10.0, 0.1 * (km + 159.6)), 1e-12));
         for (double kf : {-4000.0, -Inf})
             REQUIRE_THROWS_WITH(get(name, {300e-9, kf}, false),
-                                "Input 'ds_kf' gives a 'kf_dB' that makes the fading power infinite with 'normalize' = false.");
+                                "Input 'ds_kf' gives a 'kf_dB' that makes the fading power infinite without the flag 'normalize'.");
     }
 }
 
@@ -881,11 +881,11 @@ TEST_CASE("qd_link_level_get_table - Angle inputs: errors and infinite K")
     for (double x : {Inf, -Inf})
         REQUIRE_THROWS_WITH(ang("CDL-A", {}, at(1, x)), "Input 'mean_deg' must hold finite values in [deg], or NaN.");
     for (const auto &name : {"CDL-A", "CDL-B", "CDL-C"})
-        REQUIRE_THROWS_WITH(ang(name, {}, {}, {}, true), "Input 'keep_los' must be false for '" + std::string(name) +
+        REQUIRE_THROWS_WITH(ang(name, {}, {}, {}, true), "Flag 'keeplos' cannot be set for '" + std::string(name) +
                                                              "', which has no LOS path.");
     for (arma::uword k = 0; k < 4; ++k)
         REQUIRE_THROWS_WITH(ang("CDL-E", {}, at(k, 0.0), {}, true),
-                            "Inputs 'keep_los' and 'mean_deg' cannot be combined: 'keep_los' keeps the LOS direction.");
+                            "Flag 'keeplos' and input 'mean_deg' cannot be combined: 'keeplos' keeps the LOS direction.");
 
     // Angle inputs belong to CDL models
     for (bool keep_los : {false, true})
@@ -1024,9 +1024,9 @@ TEST_CASE("qd_link_level_get_table - NTN models: satellite elevation")
         CHECK(std::abs(tn.angles(0, 3) - 70.0) > 1e-3);
         for (arma::uword k : {0, 1, 3})
             REQUIRE_THROWS_WITH(ang(name, {}, k == 1 ? arma::vec{NaN, 10.0, -70.0} : at(k, 10.0), {}, true),
-                                "Inputs 'keep_los' and 'mean_deg' cannot be combined: 'keep_los' keeps the LOS direction.");
+                                "Flag 'keeplos' and input 'mean_deg' cannot be combined: 'keeplos' keeps the LOS direction.");
         REQUIRE_THROWS_WITH(ang(name, {}, {NaN, NaN, -70.0, 60.0}, {}, true),
-                            "Inputs 'keep_los' and 'mean_deg' cannot be combined: 'keep_los' keeps the LOS direction.");
+                            "Flag 'keeplos' and input 'mean_deg' cannot be combined: 'keeplos' keeps the LOS direction.");
 
         // kf_dB = Inf: the LOS alone, at EOD -70 and EOA 70 deg
         const qd_link_level_table tl = ang(name, {}, at(2, -70.0), {NaN, Inf});

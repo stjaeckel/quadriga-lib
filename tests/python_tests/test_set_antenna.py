@@ -71,7 +71,7 @@ class test_case(unittest.TestCase):
 
     def test_optional_inputs(self):
         L, panel = self.L, self.panel
-        L3 = quadriga_lib.layout.set_antenna(L, "3GPP", panel, rx=True, i_node=1)  # 0-based node 1 of the Rx side
+        L3 = quadriga_lib.layout.set_antenna(L, "3GPP", panel, flags=["rx", "evaluate"], i_node=1)  # 0-based node 1 of the Rx side
         npt.assert_array_equal(L3["rx"]["i_antenna"], [0, 1])
         npt.assert_array_equal(L3["tx"]["i_antenna"], [0, 0])
         L4 = quadriga_lib.layout.set_antenna(L, "dipole", center_freq=2e9)  # one band: a line per band
@@ -79,7 +79,7 @@ class test_case(unittest.TestCase):
         L4 = quadriga_lib.layout.set_antenna(L4, "3GPP", panel, center_freq=3.5e9)
         self.assertEqual(L4["antenna_args"], [["2e9,dipole,", '3.5e9,3GPP,"2,2,1,2"']])
         self.assertEqual(L4["antenna"][0][1]["element_pos"].shape, (3, 8))
-        L5 = quadriga_lib.layout.set_antenna(L, "3GPP", panel, evaluate=False)  # no evaluation
+        L5 = quadriga_lib.layout.set_antenna(L, "3GPP", panel, flags=[])  # no evaluation
         self.assertEqual(L5["antenna"], [])
         npt.assert_array_equal(L5["tx"]["i_antenna"], [1, 1])
         L6 = quadriga_lib.layout.set_antenna(self.L, "3GPP", panel)
@@ -87,28 +87,28 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(L6["tx"]["i_antenna"], [0, 1])
         L7 = quadriga_lib.layout.set_antenna(L, "3GPP", {"panel": np.array([2, 2, 1, 2], dtype=np.float32), "center_freq": 3.5e9})
         self.assertEqual(L7["antenna_args"][0][1], '3.5e9,3GPP,"2,2,1,2"')  # the band in args
-        L8 = quadriga_lib.layout.set_antenna(L, "ula", {"panel": [4, 1, 1, 1], "steer": [10, 5], "apply_weights": True}, evaluate=False)
+        L8 = quadriga_lib.layout.set_antenna(L, "ula", {"panel": [4, 1, 1, 1], "steer": [10, 5], "apply_weights": True}, flags=[])
         self.assertEqual(L8["antenna_args"], [['ula,"4,1,1,1","10,5",1']])  # a 1D steer is one row; bool as 1
         with self.assertRaises(ValueError) as ctx:  # One matrix for all panels, no slices
-            quadriga_lib.layout.set_antenna(L, "3GPP", {"panel": [4, 4, 1, 2], "ports": [1, 1], "steer": [[[5.0, 10.0]]]}, evaluate=False)
+            quadriga_lib.layout.set_antenna(L, "3GPP", {"panel": [4, 4, 1, 2], "ports": [1, 1], "steer": [[[5.0, 10.0]]]}, flags=[])
         self.assertIn("Input 'args.steer' must be a matrix (at most 2 dimensions).", str(ctx.exception))
         # None, other types and keywords
-        L9 = quadriga_lib.layout.set_antenna(L, "3GPP", args=panel, rx=None, i_node=np.array([0, 1], dtype=np.uint8),
-                                             center_freq=np.nan, evaluate=None)
+        L9 = quadriga_lib.layout.set_antenna(L, "3GPP", args=panel, flags=None, i_node=np.array([0, 1], dtype=np.uint8),
+                                             center_freq=np.nan)
         self.assertTrue(same(L9, quadriga_lib.layout.set_antenna(L, "3GPP", panel)))
         self.assertTrue(same(quadriga_lib.layout.set_antenna(L, "dipole", None), quadriga_lib.layout.set_antenna(L, "dipole")))
 
     def test_index_form(self):
         L2 = quadriga_lib.layout.set_antenna(self.L, "3GPP", self.panel)  # entry 1 for the Tx nodes
-        L3 = quadriga_lib.layout.set_antenna(L2, "dipole", rx=True, i_node=0)  # entry 2 for Rx node 0
+        L3 = quadriga_lib.layout.set_antenna(L2, "dipole", flags=["rx", "evaluate"], i_node=0)  # entry 2 for Rx node 0
         npt.assert_array_equal(L3["rx"]["i_antenna"], [2, 0])
-        L4 = quadriga_lib.layout.set_antenna(L3, 1, rx=True, i_node=1)  # 1-based entries, 0-based nodes
+        L4 = quadriga_lib.layout.set_antenna(L3, 1, flags="rx", i_node=1)  # 1-based entries, 0-based nodes
         npt.assert_array_equal(L4["rx"]["i_antenna"], [2, 1])
         self.assertEqual(L4["antenna_args"], L3["antenna_args"])
         L5 = quadriga_lib.layout.set_antenna(L3, np.array([0, 2], dtype=np.uint8), i_node=[1, 0])  # one per node
         npt.assert_array_equal(L5["tx"]["i_antenna"], [1, 0])  # renumbered: the 3GPP panel is unused
         self.assertEqual(L5["antenna_args"], [["dipole"]])
-        L6 = quadriga_lib.layout.set_antenna(L3, [], rx=True)  # empty: the generic antenna
+        L6 = quadriga_lib.layout.set_antenna(L3, [], flags="rx")  # empty: the generic antenna
         npt.assert_array_equal(L6["rx"]["i_antenna"], [0, 0])
         L7 = quadriga_lib.layout.set_antenna(L3, 2, i_node=0, center_freq=3.5e9)  # one band of Tx node 0 from entry 2
         self.assertEqual(L7["antenna_args"][L7["tx"]["i_antenna"][0] - 1], ['2e9,3GPP,"2,2,1,2"', "3.5e9,dipole,"])
@@ -125,7 +125,7 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not bool"):
             quadriga_lib.layout.set_antenna(L3, [True, False], i_node=[0, 1])
         with self.assertRaisesRegex(ValueError, "lists the node 0 twice"):  # C++
-            quadriga_lib.layout.set_antenna(L3, [1, 2], rx=True, i_node=[0, 0])
+            quadriga_lib.layout.set_antenna(L3, [1, 2], flags="rx", i_node=[0, 0])
 
     def test_qdant_file(self):
         L = self.L
@@ -140,13 +140,13 @@ class test_case(unittest.TestCase):
         self.assertEqual(L2["antenna_args"], [["qdant," + F + ",1"]])
         self.assertEqual(len(L2["antenna"][0]), 1)  # one array for all bands
         self.assertTrue(same(quadriga_lib.layout.set_antenna(L, pathlib.Path(fn)), L2))  # a path-like file name
-        L3 = quadriga_lib.layout.set_antenna(L, fn, {"id": 2}, rx=True, i_node=1)  # 0-based node 1 of the Rx side
+        L3 = quadriga_lib.layout.set_antenna(L, fn, {"id": 2}, flags=["rx", "evaluate"], i_node=1)  # 0-based node 1 of the Rx side
         npt.assert_array_equal(L3["rx"]["i_antenna"], [0, 1])
         self.assertEqual(L3["antenna_args"], [["qdant," + F + ",2"]])
         npt.assert_array_equal(L3["antenna"][0][0]["e_theta"], ref["e_theta"])
         L4 = quadriga_lib.layout.set_antenna(L, fn, {"id": 2}, center_freq=3.5e9)  # the other band keeps the generic antenna
         self.assertEqual(L4["antenna_args"], [["2e9,xpol,,", "3.5e9,qdant," + F + ",2"]])
-        L5 = quadriga_lib.layout.set_antenna(L, fn, evaluate=False)
+        L5 = quadriga_lib.layout.set_antenna(L, fn, flags=[])
         self.assertEqual(L5["antenna_args"], L2["antenna_args"])
         self.assertEqual(L5["antenna"], [])  # not evaluated
         with self.assertRaisesRegex(RuntimeError, "QDANT file .* does not exist or is not a file"):
@@ -160,7 +160,7 @@ class test_case(unittest.TestCase):
 
     def test_errors(self):
         L, panel = self.L, self.panel
-        with self.assertRaisesRegex(TypeError, "incompatible function arguments"):  # rx is keyword-only
+        with self.assertRaisesRegex(TypeError, "incompatible function arguments"):  # flags is keyword-only
             quadriga_lib.layout.set_antenna(L, "dipole", None, True)
         with self.assertRaises(TypeError):
             quadriga_lib.layout.set_antenna(L)
@@ -170,8 +170,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.set_antenna(L, "dipole", 5)
         with self.assertRaisesRegex(ValueError, "Keys of 'args' must be str"):
             quadriga_lib.layout.set_antenna(L, "dipole", {1: 2})
-        with self.assertRaisesRegex(TypeError, "Input 'evaluate' must be a bool or None"):
-            quadriga_lib.layout.set_antenna(L, "dipole", evaluate=1)
+        with self.assertRaisesRegex(TypeError, "Input 'flags' must be a str, a list of str or None"):
+            quadriga_lib.layout.set_antenna(L, "dipole", flags=1)
         with self.assertRaisesRegex(ValueError, "Input 'i_node'"):  # negative index
             quadriga_lib.layout.set_antenna(L, "dipole", i_node=-1)
         with self.assertRaisesRegex(ValueError, "i_node"):  # C++: out of range
@@ -184,17 +184,17 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.set_antenna(L, "nope")
 
     def test_grip(self):
-        L2 = quadriga_lib.layout.set_antenna(self.L, "3GPP-UT", {"res": 30, "locations": [4], "grip": 1}, rx=True)
+        L2 = quadriga_lib.layout.set_antenna(self.L, "3GPP-UT", {"res": 30, "locations": [4], "grip": 1}, flags=["rx", "evaluate"])
         self.assertEqual(L2["antenna_cols"], ["antenna", "res", "locations", "grip"])
         self.assertEqual(L2["antenna_args"], [["3GPP-UT,30,4,1"]])
         self.assertEqual([len(a) for a in L2["antenna"]], [2])  # one array per band, also for one location
         ref = quadriga_lib.arrayant.generate_antenna("3GPP-UT", 30, center_freq=3.5e9, locations=[4], grip=1)
         npt.assert_allclose(L2["antenna"][0][1]["e_theta"], ref["e_theta"], atol=1e-12, rtol=0)
         with self.assertRaises(ValueError) as ctx:
-            quadriga_lib.layout.set_antenna(self.L, "3GPP-CPE", {"grip": 1}, rx=True, evaluate=False)
+            quadriga_lib.layout.set_antenna(self.L, "3GPP-CPE", {"grip": 1}, flags="rx")
         self.assertIn("the argument 'grip' is not used by the antenna type '3GPP-CPE'", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
-            quadriga_lib.layout.set_antenna(self.L, "3GPP-UT", {"grip": 1.5}, rx=True, evaluate=False)
+            quadriga_lib.layout.set_antenna(self.L, "3GPP-UT", {"grip": 1.5}, flags="rx")
         self.assertIn("'grip' must be an integer from 0 to 3.", str(ctx.exception))
 
 

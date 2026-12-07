@@ -24,7 +24,7 @@ Write a triangular mesh to a Mitsuba 3 XML scene file
 ## Usage:
 ```
 quadriga_lib.RTtools.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, mtl_ind, obj_names, \
-    mtl_names, bsdf, *, map_to_itu_materials )
+    mtl_names, bsdf, *, flags )
 ```
 
 ## Inputs:
@@ -38,7 +38,8 @@ quadriga_lib.RTtools.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, m
 - **`mtl_names`** — Material names; list of str; length `max(mtl_ind)` (material `w` is `mtl_names[w - 1]`)
 - **`bsdf`** — BSDF material parameters per material; ignored by Sionna RT, used only by the Mitsuba renderer;
   see [[obj_file_read]] for the field definitions; `(len(mtl_names), 17)`; default: `None` (no BSDF)
-- **`map_to_itu_materials`** — If `True`, maps material names to ITU presets recognised by Sionna RT; default: `False`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"itu"`: map the material names to the ITU presets recognised by Sionna RT
 
 ## See also:
 - [[obj_file_read]] (source for mesh data and BSDF field layout)
@@ -52,11 +53,11 @@ void mitsuba_xml_file_write(const py::handle &fn,
                             py::list obj_names,
                             py::list mtl_names,
                             const py::handle &bsdf,
-                            py::handle map_to_itu_materials)
+                            py::handle flags)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
 
-    const bool map_to_itu_b = qd_python_flag(map_to_itu_materials, false, "map_to_itu_materials");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     const arma::mat vert_list_a = qd_python_numpy2arma_Mat(vert_list, true);
     const arma::umat face_ind_a = qd_python_numpy2arma_Mat<arma::uword>(face_ind, true, false, "face_ind");
@@ -66,5 +67,5 @@ void mitsuba_xml_file_write(const py::handle &fn,
     const std::vector<std::string> mtl_names_a = qd_python_list2vector_Strings(mtl_names);
     const arma::mat bsdf_a = qd_python_numpy2arma_Mat<double>(bsdf, true);
 
-    quadriga_lib::mitsuba_xml_file_write(fn_s, vert_list_a, face_ind_a, obj_ind_a, mtl_ind_a, obj_names_a, mtl_names_a, bsdf_a, map_to_itu_b);
+    quadriga_lib::mitsuba_xml_file_write(fn_s, vert_list_a, face_ind_a, obj_ind_a, mtl_ind_a, obj_names_a, mtl_names_a, bsdf_a, flags_l);
 }

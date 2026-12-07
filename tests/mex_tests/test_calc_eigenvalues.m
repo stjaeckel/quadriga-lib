@@ -30,10 +30,10 @@ assertTrue( isa(ev, 'double') && isreal(ev) );
 assertElementsAlmostEqual( ev, ref_12, 'absolute', 1e-10 );
 assertEqual( hmat, hmat_in );
 assertEqual( quadriga_lib.calc_eigenvalues( hmat, [], [] ), ev );
-assertEqual( quadriga_lib.calc_eigenvalues( hmat, 12, false ), ev );
+assertEqual( quadriga_lib.calc_eigenvalues( hmat, 12, {} ), ev );
 
 %% Options
-ev_tx = quadriga_lib.calc_eigenvalues( hmat, [], true );
+ev_tx = quadriga_lib.calc_eigenvalues( hmat, [], 'tx' );
 assertElementsAlmostEqual( ev_tx, cat( 1, ref_12, zeros(1, 2, 2) ), 'absolute', 1e-10 );
 ev_0 = quadriga_lib.calc_eigenvalues( hmat, 0 );
 assertEqual( size(ev_0), [2, 1, 2] );
@@ -46,7 +46,7 @@ assertEqual( size(ev_3d), [2, 2] );
 assertElementsAlmostEqual( ev_3d, ref_12(:, :, 2), 'absolute', 1e-10 );
 assertElementsAlmostEqual( quadriga_lib.calc_eigenvalues( [ 3, 4j; 0, 0 ], 1 ), [25; 0], 'absolute', 1e-12 );
 assertElementsAlmostEqual( quadriga_lib.calc_eigenvalues( [ 3; 4j ], 1 ), [25; 0], 'absolute', 1e-12 );
-assertElementsAlmostEqual( quadriga_lib.calc_eigenvalues( [ 3; 4j ], 0, true ), 25, 'absolute', 1e-12 );
+assertElementsAlmostEqual( quadriga_lib.calc_eigenvalues( [ 3; 4j ], 0, 'tx' ), 25, 'absolute', 1e-12 );
 
 %% Outputs: none
 quadriga_lib.calc_eigenvalues( hmat );
@@ -54,13 +54,13 @@ assertEqual( ans, ev ); %#ok<NOANS>
 
 %% Types: real and single input, options of other classes
 assertElementsAlmostEqual( quadriga_lib.calc_eigenvalues( abs(hmat) ), ref_12, 'absolute', 1e-10 );
-ev_s = quadriga_lib.calc_eigenvalues( single(hmat), int32(12), 1 );
+ev_s = quadriga_lib.calc_eigenvalues( single(hmat), int32(12), {'tx'} );
 assertTrue( isa(ev_s, 'double') );
 assertElementsAlmostEqual( ev_s, ev_tx, 'absolute', 1e-4 );
 
 %% Errors
 assert_throws( @() quadriga_lib.calc_eigenvalues(), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.calc_eigenvalues( hmat, 12, false, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.calc_eigenvalues( hmat, 12, {}, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out2( hmat ), 'Wrong number of output arguments.' );
 for group_size = { -1, 1.5, NaN, Inf }
     assert_throws( @() quadriga_lib.calc_eigenvalues( hmat, group_size{1} ), ...

@@ -44,15 +44,15 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
 - **`freq_new`** — Output frequencies in Hz, > 0; `[n_freq_new, 1]`, at least one
 - **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
   default: none
-  - `'use_absolute_delays'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
-  - `'add_fake_los_path'`: put the LOS path into an added slot 1, with zero power if there is none
+  - `'absolute'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
+  - `'losfirst'`: put the LOS path into an added slot 1, with zero power if there is none
 - **`propagation_speed`** — Wave speed in m/s, > 0; default: 299792458
 - **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
   (single-precision arithmetic; error if unavailable); default: 0
 
 ## Outputs:
 - **`coeff`** — Complex coefficients; `[n_rx, n_tx, n_out, n_freq_new]`, `n_out = n_path`, or `n_path + 1` with
-  `add_fake_los_path`
+  `'losfirst'`
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_out, n_freq_new]`
 
 ## Notes:
@@ -60,11 +60,11 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
   the phase along the shorter arc (linear for nearly opposite phases); constant outside the range of each grid
 - **Scalar `polmat`**: only the $F_\theta$ patterns are used,
   $a_l = \sqrt{g_l} \, F_{\theta,r} \, m_l \, F_{\theta,t} \, e^{-j 2\pi f d / c}$ with the complex scalar $m_l$
-- **Paths**: NLOS path length, LOS path, `add_fake_los_path` and 0 paths as in [[get_channels_spherical]]
+- **Paths**: NLOS path length, LOS path, `'losfirst'` and 0 paths as in [[get_channels_spherical]]
 - **Relative delays**: negative delays as in [[get_channels_spherical]], with $c$ = `propagation_speed`; for sound, this
   affects practically every array, so use absolute delays for [[quantize_delays]]
 - **Delay phase**: the coefficients carry the phase of the absolute path length also with relative delays;
-  [[freq_response_mf]] with `remove_delay_phase = true` therefore needs the flag `'use_absolute_delays'`
+  [[freq_response_mf]] without the flag `'dephased'` therefore needs the flag `'absolute'`
 
 ## See also:
 - [[get_channels_spherical]] (one frequency)
@@ -101,13 +101,13 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const auto freq = qd_mex_get_Col<double>(prhs[11], false, "freq");
     const auto freq_new = qd_mex_get_Col<double>(prhs[12], false, "freq_new");
     const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 14) ? nullptr : prhs[13], {}, "flags");
-    const bool add_fake_los_path = flags.has("add_fake_los_path");
+    const bool losfirst = flags.has("losfirst");
     double propagation_speed = (nrhs < 15) ? 299792458.0 : qd_mex_get_scalar<double>(prhs[14], "propagation_speed", 299792458.0);
     const int use_kernel = (nrhs < 16) ? 0 : qd_mex_get_scalar<int>(prhs[15], "use_kernel", 0);
 
     arma::uword n_ports_tx = ant_tx[0].n_ports();
     arma::uword n_ports_rx = ant_rx[0].n_ports();
-    arma::uword n_path = add_fake_los_path ? fbs_pos.n_cols + 1 : fbs_pos.n_cols;
+    arma::uword n_path = losfirst ? fbs_pos.n_cols + 1 : fbs_pos.n_cols;
     arma::uword n_freq_new = freq_new.n_elem;
 
     // 4D outputs, one cube per entry of freq_new; C++ writes the complex coefficients into the MATLAB array
@@ -118,7 +118,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (nlhs > 1)
         plhs[1] = qd_mex_init_output(&delay, n_ports_rx, n_ports_tx, n_path, n_freq_new);
 
-    // 0 paths: C++ returns the zero-power LOS path with add_fake_los_path, else empty outputs
+    // 0 paths: C++ returns the zero-power LOS path with losfirst, else empty outputs
     CALL_QD(quadriga_lib::get_channels_multifreq<double>(ant_tx, ant_rx,
                                                          tx_pos, tx_orientation, rx_pos, rx_orientation,
                                                          fbs_pos, lbs_pos, path_gain, path_length, polmat,

@@ -75,14 +75,14 @@ assertElementsAlmostEqual( squeeze(h), Hx(fa), 'absolute', 1e-5 );
 h_b = quadriga_lib.freq_response( complex(cre, cim), dl, (fa - f0) / 10e6, 10e6 );
 assertElementsAlmostEqual( h, h_b, 'absolute', 1e-5 );
 
-%% Remove_delay_phase = false (envelope coefficients)
+%% Flag 'dephased' (envelope coefficients)
 % A constant envelope c gets the delay phase of freq_new only: H(f) = sum_p c_p * exp(-j 2 pi f tau_p)
 ce = cat(4, cre + 1j*cim, cre + 1j*cim);
 fin = [1e9; 1.01e9]; fout = [1.002e9; 1.007e9];   % not on a multiple of 1/tau, so the two settings differ
-h_e = quadriga_lib.freq_response_mf( ce, dl, fin, fout, false );
+h_e = quadriga_lib.freq_response_mf( ce, dl, fin, fout, 'dephased' );
 He = sum(squeeze(cre + 1j*cim) .* exp(-2j*pi*fout.' .* squeeze(dl)), 1).';
 assertElementsAlmostEqual( squeeze(h_e), He, 'absolute', 1e-6 );
-h_t = quadriga_lib.freq_response_mf( ce, dl, fin, fout, true );
+h_t = quadriga_lib.freq_response_mf( ce, dl, fin, fout, {} );
 assertTrue( max(abs(h_t(:) - h_e(:))) > 0.1 );
 
 %% Batch as cell arrays, i_snap
@@ -95,7 +95,7 @@ assertElementsAlmostEqual( h_b(:,:,:,2), 2 * hmat_m, 'absolute', 1e-12 );
 h_p = quadriga_lib.freq_response_mf( cf_b{3}, dl_b{3}, freq, freq_new );
 assertEqual( h_b(:,:,:,3), h_p );
 
-h_s = quadriga_lib.freq_response_mf( cf_b, dl_b, freq, freq_new, true, [3 1] );
+h_s = quadriga_lib.freq_response_mf( cf_b, dl_b, freq, freq_new, [], [3 1] );
 assertEqual( h_s, h_b(:,:,:,[3 1]) );
 
 % Without assignment the output is ans; [] equals an omitted optional input
@@ -120,18 +120,18 @@ assert_throws( @() quadriga_lib.freq_response_mf( {coeff_4d, coeff_4d(1,:,:,:)},
 if ~exist('OCTAVE_VERSION', 'builtin') % Octave has no complex integers
     assert_throws( @() quadriga_lib.freq_response_mf( complex(int32(1), int32(1)), delay(1), freq(1), freq_new ), 'unsupported data type' );
 end
-assert_throws( @() quadriga_lib.freq_response_mf( cf_b, dl_b, freq, freq_new, true, 0 ), '1-based' );
-assert_throws( @() quadriga_lib.freq_response_mf( cf_b, dl_b, freq, freq_new, true, 4 ), ...
+assert_throws( @() quadriga_lib.freq_response_mf( cf_b, dl_b, freq, freq_new, [], 0 ), '1-based' );
+assert_throws( @() quadriga_lib.freq_response_mf( cf_b, dl_b, freq, freq_new, [], 4 ), ...
     'outside the range of the' );
 assert_throws( @() quadriga_lib.freq_response_mf( coeff_4d, delay, flipud(freq), freq_new ), ...
     'strictly ascending' );
 assert_throws( @() quadriga_lib.freq_response_mf( coeff_4d, delay, freq ), 'Wrong number of input arguments' );
-assert_throws( @() quadriga_lib.freq_response_mf( coeff_4d, delay, freq, freq_new, true, [], 0, 1 ), ...
+assert_throws( @() quadriga_lib.freq_response_mf( coeff_4d, delay, freq, freq_new, [], [], 0, 1 ), ...
     'Wrong number of input arguments' );
 assert_throws( @() two_outputs( coeff_4d, delay, freq, freq_new ), 'Wrong number of output arguments' );
 
 % use_kernel (input 7) reaches C++ for one snapshot and a batch: 1 is accepted, 3 is rejected by C++
-modes = { {coeff_4d, delay, freq, freq_new, true, []}, {{coeff_4d}, {delay}, freq, freq_new, true, []} };
+modes = { {coeff_4d, delay, freq, freq_new, [], []}, {{coeff_4d}, {delay}, freq, freq_new, [], []} };
 for m = 1:2
     [~] = quadriga_lib.freq_response_mf( modes{m}{:}, 1 );
     assert_throws( @() quadriga_lib.freq_response_mf( modes{m}{:}, 3 ), 'Input ''use_kernel'' must be 0, 1 or 2.' );

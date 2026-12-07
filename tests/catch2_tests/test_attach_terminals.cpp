@@ -121,7 +121,7 @@ double link_gain(const quadriga_lib::layout &L, arma::uword l, arma::uword k)
             rx_all = arma::join_rows(rx_all, L.rx.pos.col(L.rx.offset[T.nodes[K.i_rx[m]][0]]));
     arma::mat rot;
     const arma::cube ph = quadriga_lib::gbsm_init(c.sp, "lsf", K.gbsm_seed[l], -1, K.sos_preset, qd ? tx : arma::mat(),
-                                                  qd ? rx_all : arma::mat(), qdt_flags({{"remove_bias", qd}, {"horizontal", true}}), &rot);
+                                                  qd ? rx_all : arma::mat(), qdt_flags({{"debias", qd}, {"horizontal", true}}), &rot);
     arma::mat rnd, sf;
     rnd = quadriga_lib::gbsm_draw(c.sp, "lsf", tx, rx, ph, rot, -1, K.sos_preset, arma::u32_vec{K.floor_id[l]});
     const arma::mat pl = quadriga_lib::path_loss(c.pl, c.pp, c.sp, L.center_freq, tx, rx, &sf, qd ? arma::vec{K.d2d_in[l]} : arma::vec(),
@@ -295,7 +295,7 @@ TEST_CASE("attach_terminals - the large-scale gain includes the port coupling an
     const double d = 23.5 / std::tan(10.0 * deg);
     quadriga_lib::layout L = two_sites(arma::mat{{d, -200.0}, {0.0, 30.0}, {1.5, 1.5}});
     quadriga_lib::set_antenna(L, "3gpp", {{"panel", arma::mat{4.0, 1.0}}, {"ports", arma::mat{1.0, 1.0}}, {"steer", arma::mat{10.0}}});
-    quadriga_lib::set_antenna(L, "omni", {}, true);
+    quadriga_lib::set_antenna(L, "omni", {}, {"rx", "evaluate"});
     quadriga_lib::init_link_states(L);
     arma::uvec site;
     arma::mat g;
@@ -354,7 +354,7 @@ TEST_CASE("attach_terminals - a Tx port with zero weights at all nodes throws, a
 
     // Only node 0 is off
     quadriga_lib::set_antenna(L, "3gpp", one);
-    quadriga_lib::set_antenna(L, "3gpp", off, false, {0});
+    quadriga_lib::set_antenna(L, "3gpp", off, "evaluate", {0});
     arma::uvec srv;
     REQUIRE_NOTHROW(srv = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, nullptr, &g1));
     CHECK(arma::all(g1.col(0) == -inf));
@@ -437,7 +437,7 @@ TEST_CASE("attach_terminals - RSRP includes the antennas, their orientations and
     quadriga_lib::layout L = two_sites(uts().cols(0, 2), {3.5e9, 28.0e9});
     L.rx.scenario = {"UMa_NLOS", "UMa_LOS", "UMa_NLOS"};
     quadriga_lib::set_antenna(L, "3gpp", {{"panel", arma::mat{2.0, 1.0}}, {"ports", arma::mat{1.0, 1.0}}, {"pol", arma::mat{2.0}}, {"steer", arma::mat{6.0}}});
-    quadriga_lib::set_antenna(L, "3gpp", {}, true);
+    quadriga_lib::set_antenna(L, "3gpp", {}, {"rx", "evaluate"});
     L.tx.orientation.row(0) = arma::rowvec{0.05, -0.1, 0.2};
     L.tx.orientation.row(1) = arma::rowvec{0.1, 0.15, -0.05};
     L.tx.orientation.row(2) += arma::rowvec{0.3, -0.4, 0.2};
@@ -600,7 +600,7 @@ TEST_CASE("attach_terminals - RSRP: oxygen absorption over the length of each ra
     // A Tx node whose port has zero weights keeps -Inf, with both rules
     auto off = quadriga_lib::generate_antenna<double>("omni");
     off.port_weights.zeros(1, 1);
-    quadriga_lib::set_antenna(L, off, false, {0});
+    quadriga_lib::set_antenna(L, off, {}, {0});
     quadriga_lib::init_link_states(L);
     const auto rays = quadriga_lib::generate_rays(L);
     for (const char *rule : {"large_scale", "rsrp"})
@@ -621,7 +621,7 @@ TEST_CASE("attach_terminals - the oxygen loss can change the serving node")
     L.rx.scenario = {"UMa_LOS"};
     const auto omni = quadriga_lib::generate_antenna<double>("omni");
     quadriga_lib::set_antenna(L, omni);
-    quadriga_lib::set_antenna(L, omni, true);
+    quadriga_lib::set_antenna(L, omni, "rx");
     quadriga_lib::init_link_states(L);
     const double d1 = std::hypot(100.0, 23.5), d2 = std::hypot(400.0, 23.5);
     for (const std::string rule : {"large_scale", "rsrp"})
@@ -639,7 +639,7 @@ TEST_CASE("attach_terminals - the oxygen loss can change the serving node")
             auto a = omni;
             a.port_weights.ones(1, 1);
             a.port_weights *= std::sqrt(lead);
-            quadriga_lib::set_antenna(M, a, false, {2});
+            quadriga_lib::set_antenna(M, a, {}, {2});
         }
         CHECK(quadriga_lib::attach_terminals(M, rule, rays, 0, 0, {}, &site, &g)(0) == 2);
         CHECK(site(0) == 1);
@@ -660,8 +660,8 @@ TEST_CASE("attach_terminals - a terminal with several panels takes its best pane
     quadriga_lib::layout L = two_sites(arma::mat{{200.0, 30.0}, {20.0, 10.0}, {1.5, 1.5}}, {3.5e9}, 0.0);
     L.rx = qd_layout_points({"UT1", "UT1", "UT2"}, {0, 1, 0}, arma::mat{{200.0, 200.0, 30.0}, {20.0, 20.0, 10.0}, {1.5, 1.5, 1.5}},
                             arma::vec{0.0, -0.06, 0.0});
-    quadriga_lib::set_antenna(L, "omni", {}, true, {0, 2});
-    quadriga_lib::set_antenna(L, "3gpp", {}, true, {1});
+    quadriga_lib::set_antenna(L, "omni", {}, {"rx", "evaluate"}, {0, 2});
+    quadriga_lib::set_antenna(L, "3gpp", {}, {"rx", "evaluate"}, {1});
     quadriga_lib::init_link_states(L);
     arma::mat g;
     const arma::uvec srv = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, nullptr, &g);
@@ -698,7 +698,7 @@ TEST_CASE("attach_terminals - pairing is ignored and the result stored as pairin
 
     L.pairing = arma::join_cols(site.t(), arma::regspace<arma::urowvec>(0, 2));
     arma::umat idx;
-    quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), {}, {}, {}, "taps", "auto", 0.5, "link_gain", &idx);
+    quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), {}, {}, {}, "taps", "auto", 0.5, "pathloss", &idx);
     arma::uword n = 0;
     for (arma::uword t = 0; t < 3; ++t)
         n += site(t) == 0 ? 2 : 1;
@@ -884,8 +884,8 @@ TEST_CASE("attach_terminals and get_channels_from_rays - the grip loss of each b
     quadriga_lib::layout A = two_sites(arma::mat{{120.0, 300.0}, {40.0, -60.0}, {1.5, 1.5}}, {7e9, 15e9});
     quadriga_lib::init_link_states(A);
     quadriga_lib::layout B = A;
-    quadriga_lib::set_antenna(A, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}}, true);
-    quadriga_lib::set_antenna(B, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, true);
+    quadriga_lib::set_antenna(A, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}}, {"rx", "evaluate"});
+    quadriga_lib::set_antenna(B, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, {"rx", "evaluate"});
     REQUIRE(A.antenna.size() == 1);
     CHECK(A.antenna[0].size() == 1);
     REQUIRE(B.antenna.size() == 1);
@@ -893,8 +893,8 @@ TEST_CASE("attach_terminals and get_channels_from_rays - the grip loss of each b
     const rays_t rays = quadriga_lib::generate_rays(A);
 
     arma::umat ia, ib;
-    const auto ca = quadriga_lib::get_channels_from_rays(A, rays, {}, {}, {}, "rays", "auto", 0.5, "link_gain", &ia);
-    const auto cb = quadriga_lib::get_channels_from_rays(B, rays, {}, {}, {}, "rays", "auto", 0.5, "link_gain", &ib);
+    const auto ca = quadriga_lib::get_channels_from_rays(A, rays, {}, {}, {}, "rays", "auto", 0.5, "pathloss", &ia);
+    const auto cb = quadriga_lib::get_channels_from_rays(B, rays, {}, {}, {}, "rays", "auto", 0.5, "pathloss", &ib);
     REQUIRE(ca.size() == cb.size());
     REQUIRE(ca.size() == 12); // 3 Tx nodes, 2 Rx nodes, 2 bands
     CHECK(arma::all(arma::vectorise(ia == ib)));
@@ -928,7 +928,7 @@ TEST_CASE("attach_terminals and get_channels_from_rays - the grip loss of each b
         }
 
     // Not evaluated: the generic antenna would drop the loss, so both functions throw
-    quadriga_lib::set_antenna(B, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}, {"grip", {2.0}}}, true, {1}, NAN, false);
+    quadriga_lib::set_antenna(B, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}, {"grip", {2.0}}}, "rx", {1}, NAN);
     const std::string msg = "Rx node 'UT2' (sector 0): its antenna has a grip loss and is not evaluated; call 'eval_antennas' of the layout.";
     CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_from_rays(B, rays); }) == msg);
     for (const char *rule : {"large_scale", "rsrp"})
@@ -937,10 +937,10 @@ TEST_CASE("attach_terminals and get_channels_from_rays - the grip loss of each b
     CHECK_NOTHROW(quadriga_lib::get_channels_from_rays(B, rays));
 }
 
-// sns_trp (TR 38.901 clause 7.6.14.1.3) in the layout pipeline: init_link_states keeps the flag, generate_rays writes the
+// sns (TR 38.901 clause 7.6.14.1.3) in the layout pipeline: init_link_states keeps the flag, generate_rays writes the
 // regions of the shared cluster set and leaves all other ray data as without the flag (the SNS columns come after the
 // other columns of the set), export_rays_qrt refuses rays with regions
-TEST_CASE("attach_terminals - sns_trp: regions in the rays, the rest unchanged, no QRT export")
+TEST_CASE("attach_terminals - sns: regions in the rays, the rest unchanged, no QRT export")
 {
     quadriga_lib::layout L = two_sites(uts().cols(0, 2), {3.5e9});
     for (const char *method : {"38.901", "quadriga"})
@@ -948,9 +948,9 @@ TEST_CASE("attach_terminals - sns_trp: regions in the rays, the rest unchanged, 
         INFO("method " << method);
         quadriga_lib::layout A = L, B = L;
         quadriga_lib::init_link_states(A, method);
-        quadriga_lib::init_link_states(B, method, {}, "sns_trp");
-        CHECK(!A.links.sns_trp);
-        CHECK(B.links.sns_trp);
+        quadriga_lib::init_link_states(B, method, {}, "sns");
+        CHECK(!A.links.sns);
+        CHECK(B.links.sns);
         const auto ra = quadriga_lib::generate_rays(A), rb = quadriga_lib::generate_rays(B);
         REQUIRE(ra.size() == rb.size());
         double d = 0.0;
@@ -971,7 +971,7 @@ TEST_CASE("attach_terminals - sns_trp: regions in the rays, the rest unchanged, 
         CHECK(d < 1e-12);
         CHECK(n_aff > 0);
         CHECK(n_aff < n_ray);
-        CHECK_THROWS_AS(quadriga_lib::export_rays_qrt("sns_trp_export.qrt", B), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::export_rays_qrt("sns_trp_export.qrt", A, rb), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::export_rays_qrt("sns_export.qrt", B), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::export_rays_qrt("sns_export.qrt", A, rb), std::invalid_argument);
     }
 }

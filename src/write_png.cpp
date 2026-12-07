@@ -31,7 +31,7 @@ void quadriga_lib::write_png(
     const std::string &colormap = "jet",
     double min_val = NAN,
     double max_val = NAN,
-    bool log_transform = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -40,13 +40,16 @@ void quadriga_lib::write_png(
 - **`colormap`** *(optional)* — Colormap name; see [[colormap]] for valid values
 - **`min_val`** *(optional)* — Lower clipping bound; NaN (the default): data minimum
 - **`max_val`** *(optional)* — Upper clipping bound; NaN (the default): data maximum
-- **`log_transform`** *(optional)* — Apply 10*log10(data) before mapping; non-positive values map to the minimum color
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"log"`: apply 10*log10(data) before mapping; non-positive values map to the minimum color
 MD!*/
 
 template <typename dtype>
 void quadriga_lib::write_png(const std::string &fn, const arma::Mat<dtype> &data, const std::string &colormap,
-                             double min_val_in, double max_val_in, bool log_transform)
+                             double min_val_in, double max_val_in, const flag_list &flags)
 {
+    flags.check({"log"});
+    const bool log_transform = flags.has("log");
     const dtype min_val = dtype(min_val_in);
     const dtype max_val = dtype(max_val_in);
     if (data.n_elem == 0)
@@ -58,7 +61,7 @@ void quadriga_lib::write_png(const std::string &fn, const arma::Mat<dtype> &data
         throw std::invalid_argument("Input 'min_val' must not be larger than 'max_val'.");
 
     // Get colormap
-    auto cmap = quadriga_lib::colormap(colormap, true);
+    auto cmap = quadriga_lib::colormap(colormap, "high");
     size_t n_cmap = (size_t)cmap.n_rows;
 
     // Initialize output
@@ -135,7 +138,7 @@ void quadriga_lib::write_png(const std::string &fn, const arma::Mat<dtype> &data
 }
 
 template void quadriga_lib::write_png(const std::string &fn, const arma::Mat<float> &data, const std::string &colormap,
-                                      double min_val, double max_val, bool log_transform);
+                                      double min_val, double max_val, const flag_list &flags);
 
 template void quadriga_lib::write_png(const std::string &fn, const arma::Mat<double> &data, const std::string &colormap,
-                                      double min_val, double max_val, bool log_transform);
+                                      double min_val, double max_val, const flag_list &flags);

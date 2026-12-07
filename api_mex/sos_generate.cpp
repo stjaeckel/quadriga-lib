@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_lib.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 #include <cmath>
 
@@ -20,8 +20,8 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
   `R(dx) = (1/n_coeff) · sum_n cos( 2·pi · f_n·dx )`, approximates the target ACF in all directions
 - Each sinusoid has a fixed direction and a signed frequency along it. `n_dim = 1`: no direction;
   `n_dim = 2`: directions on the half circle; `n_dim = 3`: directions on the upper hemisphere.
-  `uniform_smp = true` places them regularly (equally spaced azimuth, spiral lattice, as the test
-  directions of [[sos_calc_mse]]), `false` draws them at random
+  The flag `'regular'` places them regularly (equally spaced azimuth, spiral lattice, as the test
+  directions of [[sos_calc_mse]]); without it, they are drawn at random
 - Iteration: in each pass every sinusoid is re-fitted once. Its frequency is chosen to fit the
   residual between the target and the contribution of all other sinusoids along its own direction:
   coarse search over a grid with a spacing of `0.1 / max(dist)`, then a step refinement; with the
@@ -29,7 +29,7 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
   kept only if the cost decreases, i.e. the mean squared error over the test directions plus the
   tail term. The iteration stops after a pass that changes nothing or lowers the cost by less than
   a factor of 1e-6 (1e-3 with the tail term), or after 1000 passes
-- `random_init = true` starts from uniformly random frequencies; `false` builds the set up
+- The flag `'random'` starts from uniformly random frequencies; without it, the set is built up
   sinusoid by sinusoid in the first pass
 - Sinusoids with nearly the same frequency look alike inside the range of `dist`, but add up beyond
   it, and the values stay correlated there (see `acf_tail` of [[sos_calc_mse]])
@@ -58,8 +58,8 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
 
 ## Usage:
 ```
-[ spatial_freq, ase, test_dir ] = quadriga_lib.sos_generate( acf, dist, n_coeff, n_dim, uniform_smp, ...
-    n_dir, random_init, spatial_freq_min, spatial_freq_max, tail_weight, seed );
+[ spatial_freq, ase, test_dir ] = quadriga_lib.sos_generate( acf, dist, n_coeff, n_dim, n_dir, ...
+    spatial_freq_min, spatial_freq_max, tail_weight, seed, flags );
 ```
 
 ## Inputs:
@@ -67,10 +67,7 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
 - **`dist`** — Sample points of the ACF; must start at 0, increase strictly and be finite; `[n_acf]`
 - **`n_coeff`** — Number of sinusoids; must be > 0
 - **`n_dim`** — Number of dimensions; 1, 2 or 3; default: 3
-- **`uniform_smp`** — Regular (true) or random (false) directions of the sinusoids; default: true
 - **`n_dir`** — Number of test directions; must be > 0; ignored for `n_dim = 1`; default: 10
-- **`random_init`** — Start from random frequencies (true) or build up sinusoid by sinusoid
-  (false); default: true
 - **`spatial_freq_min`** — Lower limit of the frequency magnitude; must be >= 0; 0 = none;
   default: 0
 - **`spatial_freq_max`** — Upper limit of the frequency magnitude; NaN or <= 0: default `15 / max(dist)`;
@@ -79,6 +76,10 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
 - **`tail_weight`** — Weight of the tail term; must be finite and >= 0; 0 = off; only used for
   `n_dim = 1`; default: 0.1
 - **`seed`** — Seed; integer from -1 to 2^63-1; -1 seeds from the system random device; default: -1
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default (omitted or `[]`): `{'regular', 'random'}`; `{}` = none; a given list replaces the default list
+  - `'regular'`: regular directions of the sinusoids; without it, random directions
+  - `'random'`: start from random frequencies; without it, build up the set sinusoid by sinusoid
 
 ## Outputs:
 - **`spatial_freq`** — Spatial frequencies; `[n_coeff, n_dim]`
@@ -94,7 +95,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 3 || nrhs > 11)
+    if (nrhs < 3 || nrhs > 10)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 3)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -103,13 +104,12 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec dist = qd_mex_get_Col<double>(prhs[1], false, "dist");
     const arma::uword n_coeff = qd_mex_get_count(prhs[2], "n_coeff", 0.0);
     const arma::uword n_dim = (nrhs < 4) ? 3 : qd_mex_get_count(prhs[3], "n_dim", 3.0);
-    const bool uniform_smp = (nrhs < 5) ? true : qd_mex_get_scalar<bool>(prhs[4], "uniform_smp", true);
-    const arma::uword n_dir = (nrhs < 6) ? 10 : qd_mex_get_count(prhs[5], "n_dir", 10.0);
-    const bool random_init = (nrhs < 7) ? true : qd_mex_get_scalar<bool>(prhs[6], "random_init", true);
-    const double spatial_freq_min = (nrhs < 8) ? 0.0 : qd_mex_get_scalar<double>(prhs[7], "spatial_freq_min", 0.0);
-    const double spatial_freq_max = (nrhs < 9) ? NAN : qd_mex_get_scalar<double>(prhs[8], "spatial_freq_max", NAN);
-    const double tail_weight = (nrhs < 10) ? 0.1 : qd_mex_get_scalar<double>(prhs[9], "tail_weight", 0.1);
-    const arma::sword seed = (nrhs < 11) ? -1 : qd_mex_get_seed(prhs[10]);
+    const arma::uword n_dir = (nrhs < 5) ? 10 : qd_mex_get_count(prhs[4], "n_dir", 10.0);
+    const double spatial_freq_min = (nrhs < 6) ? 0.0 : qd_mex_get_scalar<double>(prhs[5], "spatial_freq_min", 0.0);
+    const double spatial_freq_max = (nrhs < 7) ? NAN : qd_mex_get_scalar<double>(prhs[6], "spatial_freq_max", NAN);
+    const double tail_weight = (nrhs < 8) ? 0.1 : qd_mex_get_scalar<double>(prhs[7], "tail_weight", 0.1);
+    const arma::sword seed = (nrhs < 9) ? -1 : qd_mex_get_seed(prhs[8]);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 10) ? nullptr : prhs[9], {"regular", "random"}, "flags");
 
     // Wrap optional pointers; the number of passes is known only after the call
     arma::mat spatial_freq, test_dir;
@@ -117,7 +117,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::vec *p_ase = (nlhs > 1) ? &ase : nullptr;
     arma::mat *p_test_dir = (nlhs > 2) ? &test_dir : nullptr;
 
-    CALL_QD(spatial_freq = quadriga_lib::sos_generate<double>(acf, dist, n_coeff, p_ase, p_test_dir, n_dim, uniform_smp, n_dir, random_init, spatial_freq_min, spatial_freq_max, tail_weight, seed));
+    CALL_QD(spatial_freq = quadriga_lib::sos_generate<double>(acf, dist, n_coeff, p_ase, p_test_dir, n_dim, n_dir, spatial_freq_min, spatial_freq_max, tail_weight, seed, flags));
 
     plhs[0] = qd_mex_copy2matlab(&spatial_freq);
     if (nlhs > 1)

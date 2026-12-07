@@ -76,46 +76,48 @@ class test_case(unittest.TestCase):
         self.assertTrue(ref[2])
 
     def test_keyword_arguments(self):
-        ref = quadriga_lib.gbsm.scenpar_validate(self.scenpar, validate=True)
-        out = quadriga_lib.gbsm.scenpar_validate(scenpar_in=self.scenpar, validate=True)
+        ref = quadriga_lib.gbsm.scenpar_validate(self.scenpar, flags="validate")
+        out = quadriga_lib.gbsm.scenpar_validate(scenpar_in=self.scenpar, flags="validate")
         self.assertEqual(out[0], ref[0])
         npt.assert_array_equal(out[1], ref[1])
         self.assertEqual(out[2], ref[2])
 
-    def test_validate_flag_types(self):
-        # None selects the default (True); bool and numpy.bool_ are accepted; anything else is a TypeError
+    def test_flag_types(self):
+        # None selects the default list; a str, a list or a tuple of str is accepted; anything else is a TypeError
         bad = {"r_DS": -1.0}
-        for args, kwargs in [((bad,), {"validate": None}), ((bad,), {"validate": np.bool_(True)})]:
+        for args, kwargs in [((bad,), {"flags": None}), ((bad,), {"flags": ["validate"]})]:
             with self.assertRaises(ValueError) as ctx:
                 quadriga_lib.gbsm.scenpar_validate(*args, **kwargs)
             self.assertIn("r_DS", str(ctx.exception))
-        self.assertEqual(quadriga_lib.gbsm.scenpar_validate(bad, validate=np.bool_(False))[0]["r_DS"], -1.0)
+        self.assertEqual(quadriga_lib.gbsm.scenpar_validate(bad, flags=())[0]["r_DS"], -1.0)
 
         ref = quadriga_lib.gbsm.scenpar_validate(self.scenpar)
-        out = quadriga_lib.gbsm.scenpar_validate(self.scenpar, validate=None)
+        out = quadriga_lib.gbsm.scenpar_validate(self.scenpar, flags=None)
         self.assertEqual(out[0], ref[0])
         npt.assert_array_equal(out[1], ref[1])
         self.assertEqual(out[2], ref[2])
 
-        for value in ["yes", 1, 0.0]:
+        for value in [True, 1, 0.0]:
             with self.assertRaises(TypeError) as ctx:
-                quadriga_lib.gbsm.scenpar_validate(bad, validate=value)
-            self.assertIn("'validate'", str(ctx.exception))
+                quadriga_lib.gbsm.scenpar_validate(bad, flags=value)
+            self.assertIn("'flags'", str(ctx.exception))
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'validate'."):
+            quadriga_lib.gbsm.scenpar_validate(bad, flags="yes")
 
     def test_validate(self):
-        # Default is validate = True
+        # Default is the flag "validate"
         bad = {"DS_mu": np.nan, "SubpathMethod": "legacy"}
         with self.assertRaises(ValueError):
             quadriga_lib.gbsm.scenpar_validate(bad)
         with self.assertRaises(ValueError):
-            quadriga_lib.gbsm.scenpar_validate(bad, validate=True)
+            quadriga_lib.gbsm.scenpar_validate(bad, flags="validate")
 
-        # validate = False accepts NaN; NaN in a correlation gives lsp_xcorr_chk = False
-        scenpar_out, _, lsp_xcorr_chk = quadriga_lib.gbsm.scenpar_validate(bad, validate=False)
+        # Without "validate" NaN is accepted; NaN in a correlation gives lsp_xcorr_chk = False
+        scenpar_out, _, lsp_xcorr_chk = quadriga_lib.gbsm.scenpar_validate(bad, flags=[])
         self.assertTrue(np.isnan(scenpar_out["DS_mu"]))
         self.assertNotIn("SubpathMethod", scenpar_out)
         self.assertTrue(lsp_xcorr_chk)
-        _, _, lsp_xcorr_chk = quadriga_lib.gbsm.scenpar_validate({"asD_ds": np.nan}, validate=False)
+        _, _, lsp_xcorr_chk = quadriga_lib.gbsm.scenpar_validate({"asD_ds": np.nan}, flags=[])
         self.assertFalse(lsp_xcorr_chk)
 
     def test_not_positive_definite(self):
@@ -151,9 +153,9 @@ class test_case(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             quadriga_lib.gbsm.scenpar_validate({"SNS_mu": 2.0})
         self.assertIn("SNS_mu", str(ctx.exception))
-        for validate in [True, False]:  # SubpathMethod: only 'legacy' is accepted
+        for flags in ["validate", []]:  # SubpathMethod: only 'legacy' is accepted
             with self.assertRaises(ValueError) as ctx:
-                quadriga_lib.gbsm.scenpar_validate({"SubpathMethod": "foo"}, validate=validate)
+                quadriga_lib.gbsm.scenpar_validate({"SubpathMethod": "foo"}, flags=flags)
             self.assertIn("Value 'foo' of 'SubpathMethod' is not supported; only 'legacy' is accepted.",
                           str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
@@ -161,10 +163,10 @@ class test_case(unittest.TestCase):
         self.assertIn("Values of 'DS_VS_a' and 'DS_VS_b' must not both be 0 if 'DS_VS' is > 0.", str(ctx.exception))
         self.assertEqual(quadriga_lib.gbsm.scenpar_validate({"DS_VS": 4.0, "DS_VS_b": 32.0})[0]["DS_VS"], 4.0)
 
-        # Unknown keys are an error also with validate = False, GR_epsilon included
-        for validate in [True, False]:
+        # Unknown keys are an error also without "validate", GR_epsilon included
+        for flags in ["validate", []]:
             with self.assertRaises(ValueError) as ctx:
-                quadriga_lib.gbsm.scenpar_validate({"GR_epsilon": 1.0}, validate=validate)
+                quadriga_lib.gbsm.scenpar_validate({"GR_epsilon": 1.0}, flags=flags)
             self.assertIn("Unknown key 'GR_epsilon'", str(ctx.exception))
 
         # Thrown by the wrapper (dict conversion)

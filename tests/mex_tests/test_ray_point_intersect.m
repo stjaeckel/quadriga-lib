@@ -15,7 +15,7 @@ points(1:8, 2) = points(1:8, 2) - 5.0;
 points(9:16, 2) = points(9:16, 2) + 5.0;
 points(:, 3) = points(:, 3) + 1.0;
 
-[ orig, ~, trivec, tridir ] = quadriga_lib.icosphere( 20, 1, 1 );
+[ orig, ~, trivec, tridir ] = quadriga_lib.icosphere( 20, 1, 'xyz' );
 orig = orig - [10,20,30];
 
 hit_count = quadriga_lib.ray_point_intersect( points, orig, trivec, tridir );

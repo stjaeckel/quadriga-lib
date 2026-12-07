@@ -81,7 +81,7 @@ layout["rx"] = qd.layout.generate_track( layout["rx"], None, "linear", length=10
   length $2 r \cos(\varphi / 2)$ for the turn angle $\varphi$ and the `curve_radius` $r$. The direction stays within
   105° of the start direction, so that the car does not drive in circles
 - **Values of the new rows**: `linear`, `circular` and `street` give tracks of equal `speed` without `direction`,
-  oriented along the motion as [[set_orientation]] with `force = False`; nodes with `relative = 1` keep the orientation
+  oriented along the motion as [[set_orientation]] without `"force"`; nodes with `relative = 1` keep the orientation
   of their first row on all rows. `point` keeps the orientation of the node. `scenario`, `indoor`, `floor`, `d2d_in` and
   the extra columns take the values of the first row; `time` is cleared
 - **Reproducibility**: a seed >= 0 gives the same track on all platforms. Each name (all its nodes) has its own random
@@ -204,13 +204,13 @@ Set the orientation of nodes from their motion, or to a given value
 
 - Turns the antennas of tracks along their motion, e.g. for a UT held in the direction of travel, or sets all rows of
   the nodes to a fixed orientation
-- `force = False`: tracks get bank 0 and the tilt and heading of the steps between their rows, plus `orientation` as an
-  offset; point drops keep their orientation plus the offset
-- `force = True`: every row of the nodes gets exactly `orientation`
+- Without the flag `"force"`: tracks get bank 0 and the tilt and heading of the steps between their rows, plus
+  `orientation` as an offset; point drops keep their orientation plus the offset
+- With the flag `"force"`: every row of the nodes gets exactly `orientation`
 
 ## Usage:
 ```
-nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_node, force, strict )
+nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_node, flags, strict )
 ```
 
 ## Inputs:
@@ -218,8 +218,9 @@ nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_nod
   [[layout]]
 - **`orientation`** — Bank, tilt, heading in [rad], 3 finite values, `(3,)`; `None` = 0; default: None
 - **`i_node`** — Node indices, 0-based; int or `(n,)`; `None` = all nodes; default: None
-- **`force`** — `False`: orientation from the motion of tracks, plus `orientation` as offset; `True`: `orientation` on
-  all rows; default: `False`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"force"`: `orientation` on all rows; without it, the orientation from the motion of tracks, plus `orientation`
+    as offset
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -234,15 +235,15 @@ layout["rx"] = qd.layout.set_orientation( layout["rx"], orientation=[0, 0, 0.5] 
 ```
 
 ## Notes:
-- **Tracks** (`force = False`): forward differences between the rows, the last step repeated, or for a closed track the
+- **Tracks** (without `"force"`): forward differences between the rows, the last step repeated, or for a closed track the
   step to the first row, as `qd_track.calc_orientation` of the NG library does; the angles are wrapped to [-π, π]. A
   step of zero length keeps the previous orientation, at the start the next one that exists. A vertical step has the
   tilt -90° (up) or 90° (down) and keeps the previous heading (a deliberate deviation from NG, where it is 0). A rising
   track has a negative tilt; a track that does not move keeps its orientation (plus the offset)
-- **Point drops** (`force = False`): without an offset, the orientation is not touched; random orientations are not
+- **Point drops** (without `"force"`): without an offset, the orientation is not touched; random orientations are not
   generated here
-- **Mounted antennas**: `force = False` leaves nodes with `relative = 1` unchanged, offset included, since their
-  orientation is relative to the motion, which [[sample_track]] applies at each snapshot; `force = True` sets them too
+- **Mounted antennas**: without `"force"`, nodes with `relative = 1` stay unchanged, offset included, since their
+  orientation is relative to the motion, which [[sample_track]] applies at each snapshot; `"force"` sets them too
 - **`nodes_in` / `nodes_out`**: the C++ in/out argument `nodes` is split, so that the input stays unchanged
 
 ## See also:
@@ -252,13 +253,15 @@ MD!*/
 py::dict set_orientation(const py::dict &nodes_in,
                          py::handle orientation,
                          py::handle i_node,
-                         py::handle force,
+                         py::handle flags,
                          const py::handle &strict)
 {
     auto nodes = qd_python_dict2nodes(nodes_in, false, "nodes_in", strict);
     const auto orientation_a = qd_python_numpy2arma_Col<double>(orientation, true);
     const auto i_node_a = qd_python_numpy2arma_Col<arma::uword>(i_node, true, false, "i_node");
 
-    quadriga_lib::set_orientation(nodes, orientation_a, i_node_a, qd_python_flag(force, false, "force"));
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
+
+    quadriga_lib::set_orientation(nodes, orientation_a, i_node_a, flags_l);
     return qd_python_nodes2dict(nodes);
 }

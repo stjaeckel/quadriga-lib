@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_tools.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Site-specific simulation tools
@@ -26,8 +26,7 @@ Calculate diffraction gain for multiple TX-RX pairs using a 3D triangular mesh
 ## Usage:
 ```
 [ gain, polmat, coord ] = quadriga_lib.calc_diffraction_gain( orig, dest, mesh, mtl_ind, mtl_prop, ...
-    center_freq, lod, verbose, sub_mesh_ind, use_kernel, gpu_id, scalar_mode, thin_slab_threshold, ...
-    apply_fspl, apply_phase );
+    center_freq, lod, verbose, sub_mesh_ind, use_kernel, gpu_id, flags, thin_slab_threshold );
 ```
 
 ## Inputs:
@@ -45,24 +44,24 @@ Calculate diffraction gain for multiple TX-RX pairs using a 3D triangular mesh
   default: `[]` (not using sub-meshes)
 - **`use_kernel`** — Kernel selection: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; error if unavailable; auto as in [[ray_triangle_intersect]]; default: 0
 - **`gpu_id`** — CUDA device ID; ignored for non-CUDA kernels; default: 0
-- **`scalar_mode`** — If `true`, uses scalar transmission (TE-only reflection coefficient,
-  energy-conservation transmission) instead of EM TE/TM averaging; default: `false` (EM mode)
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'scalar'`: scalar transmission (TE-only reflection coefficient, energy-conservation transmission) instead of EM
+    TE/TM averaging
+  - `'fspl'`: folds the geometric spreading loss into `gain`, making it an absolute propagation gain instead of a
+    value relative to FSPL. The reference distance is the direct TX-RX distance, matching the `path_length` used by
+    [[qrt_file_read]] for a transmission-only path. EM mode: `32.45 + 20*log10(f_GHz) + 20*log10(d_m)` dB; scalar
+    mode: `20*log10(d_m) + alpha(f)*d_m` dB, with `alpha` from ISO 9613-1 at T = 20 °C, RH = 50 %, p = 1 atm
+  - `'phase'`: multiplies `polmat` by the propagation phase `exp(-j*2*pi*d/lambda)` using the same direct TX-RX
+    distance. The wavelength follows from `center_freq` and the medium wave speed (speed of light in EM mode, speed
+    of sound in scalar mode). The term has unit magnitude, so `polmat` stays normalized. This is the phase
+    [[get_channels_spherical]] would otherwise add from `path_length`
 - **`thin_slab_threshold`** — Thin-slab (Fabry-Pérot) resolve threshold; 0 = resolve always,
   1 = resolve never; default: 0
-- **`apply_fspl`** — If `true`, folds the geometric spreading loss into `gain`, making it an absolute
-  propagation gain instead of a value relative to FSPL. The reference distance is the direct TX-RX
-  distance, matching the `path_length` used by [[qrt_file_read]] for a
-  transmission-only path. EM mode: `32.45 + 20*log10(f_GHz) + 20*log10(d_m)` dB; scalar mode:
-  `20*log10(d_m) + alpha(f)*d_m` dB, with `alpha` from ISO 9613-1 at T = 20 °C, RH = 50 %, p = 1 atm; default: `false`
-- **`apply_phase`** — If `true`, multiplies `polmat` by the propagation phase `exp(-j*2*pi*d/lambda)`
-  using the same direct TX-RX distance. The wavelength follows from `center_freq` and the medium wave
-  speed (speed of light in EM mode, speed of sound in scalar mode). The term has unit magnitude, so
-  `polmat` stays normalized. This is the phase [[get_channels_spherical]] would otherwise add from
-  `path_length`; default: `false`
 
 ## Outputs:
 - **`gain`** — Diffraction gain per TX-RX pair, linear power scale; `[n_pos, 1]`. Relative to FSPL by
-  default (bounded by 0 and 1), absolute propagation gain when `apply_fspl = true`
+  default (bounded by 0 and 1), absolute propagation gain with the flag `'fspl'`
 - **`polmat`** — Normalized polarization transfer matrix: the amplitude carries no path gain (max column
   power is 1), only the relative polarization coupling and phase; `gain` holds the power. EM mode:
   interleaved complex, col-major `[ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH]` with labels `<rx><tx>`:
@@ -75,13 +74,13 @@ Calculate diffraction gain for multiple TX-RX pairs using a 3D triangular mesh
 - [[generate_diffraction_paths]] (controls path/segment count via `lod`)
 - [[triangle_mesh_segmentation]] (generates `sub_mesh_ind`)
 - [[obj_file_read]] (defines `mtl_prop` format)
-- [[qrt_file_read]] (same path-loss model, used by `apply_fspl`)
-- [[get_channels_spherical]] (applies the same propagation phase as `apply_phase`)
+- [[qrt_file_read]] (same path-loss model, used by `'fspl'`)
+- [[get_channels_spherical]] (applies the same propagation phase as `'phase'`)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 6 || nrhs > 15)
+    if (nrhs < 6 || nrhs > 13)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
 
     if (nlhs > 3)
@@ -103,10 +102,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     int use_kernel = (nrhs < 10) ? 0 : qd_mex_get_scalar<int>(prhs[9], "use_kernel", 0);
     int gpu_id = (nrhs < 11) ? 0 : qd_mex_get_scalar<int>(prhs[10], "gpu_id", 0);
-    bool scalar_mode = (nrhs < 12) ? false : qd_mex_get_scalar<bool>(prhs[11], "scalar_mode", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 12) ? nullptr : prhs[11], {}, "flags");
     double thin_slab_threshold = (nrhs < 13) ? 0.0 : qd_mex_get_scalar<double>(prhs[12], "thin_slab_threshold", 0.0);
-    bool apply_fspl = (nrhs < 14) ? false : qd_mex_get_scalar<bool>(prhs[13], "apply_fspl", false);
-    bool apply_phase = (nrhs < 15) ? false : qd_mex_get_scalar<bool>(prhs[14], "apply_phase", false);
 
     arma::uword n_pos = orig.n_rows;
 
@@ -117,15 +114,14 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     plhs[0] = qd_mex_init_output(&gain, n_pos);
 
     if (nlhs > 1)
-        plhs[1] = qd_mex_init_output(&polmat, (scalar_mode ? 2 : 8), n_pos);
+        plhs[1] = qd_mex_init_output(&polmat, (flags.has("scalar") ? 2 : 8), n_pos);
 
     arma::mat *p_polmat = (nlhs > 1) ? &polmat : nullptr;
     arma::cube *p_coord = (nlhs > 2) ? &coord : nullptr; // Size depends on lod, set by C++
 
     CALL_QD(quadriga_lib::calc_diffraction_gain(orig, dest, mesh, mtl_ind, mtl_prop,
                                                 center_freq, lod, &gain, p_polmat, p_coord, verbose,
-                                                sub_mesh_ind, use_kernel, gpu_id, scalar_mode,
-                                                thin_slab_threshold, apply_fspl, apply_phase));
+                                                sub_mesh_ind, use_kernel, gpu_id, flags, thin_slab_threshold));
 
     if (nlhs > 2) // Keep the [3, 0, n_pos] shape for lod 0
         plhs[2] = qd_mex_copy2matlab(&coord);

@@ -33,6 +33,7 @@
 #include <stdexcept>
 
 #include "qd_test_diag.hpp"
+#include "qd_test_flags.hpp"
 QD_TEST_DIAG_SWITCH("QD_DIAG_SOS")
 
 namespace
@@ -62,11 +63,11 @@ namespace
         spatial_freq = spatial_freq * rotation.t();
         arma::mat ph_a = phase.col(g);
         if (pos_b.is_empty())
-            quadriga_lib::sos_val(spatial_freq, ph_a, pos, val, {}, 1.0, true, uniform);
+            quadriga_lib::sos_val(spatial_freq, ph_a, pos, val, {}, 1.0, qdt_flags({{"reciprocal", true}, {"uniform", uniform}}));
         else if (d_a == d_b)
-            quadriga_lib::sos_val(spatial_freq, ph_a, pos, val, pos_b, 1.0, true, uniform);
+            quadriga_lib::sos_val(spatial_freq, ph_a, pos, val, pos_b, 1.0, qdt_flags({{"reciprocal", true}, {"uniform", uniform}}));
         else
-            quadriga_lib::sos_val(spatial_freq, ph_a, pos, val, pos_b, d_a / d_b, false, uniform);
+            quadriga_lib::sos_val(spatial_freq, ph_a, pos, val, pos_b, d_a / d_b, qdt_flags({{"uniform", uniform}}));
         return val.col(0);
     }
 }

@@ -31,7 +31,7 @@
 #include <vector>
 
 // Flag list of the options that are set, for the calls of functions with a flag_list argument, e.g.
-// qd_flags({{"oxygen", oxygen}, {"link_gain", link_gain}})
+// qd_flags({{"oxygen", oxygen}, {"pathloss", pathloss}})
 // Used by:
 // - layout_pipeline.cpp, get_channels_tr38901.cpp
 static inline quadriga_lib::flag_list qd_flags(std::initializer_list<std::pair<const char *, bool>> options)
@@ -632,7 +632,7 @@ namespace qd_layout
         {
             std::unordered_map<std::string, double> sp;
             std::vector<std::string> k;
-            quadriga_lib::scenpar_validate(sp, nullptr, &k, false);
+            quadriga_lib::scenpar_validate(sp, nullptr, &k, {});
             return k;
         }();
         if (key == "IO_state_lambda" || key == "O2I_d2D_in_max")

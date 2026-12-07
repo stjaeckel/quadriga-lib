@@ -19,13 +19,13 @@ function test_write_png
     c = onCleanup(@() delete_if_exists(outFile));
 
     %% Basic call, explicit parameters
-    quadriga_lib.write_png(outFile, gradient, 'jet', 0.0, max_val, false);
+    quadriga_lib.write_png(outFile, gradient, 'jet', 0.0, max_val, {});
     assertTrue(exist(outFile, 'file') == 2);
     delete_if_exists(outFile);
 
     %% Error: the function returns no output
     try
-        t = quadriga_lib.write_png(outFile, gradient, 'jet', 0.0, max_val, false);
+        t = quadriga_lib.write_png(outFile, gradient, 'jet', 0.0, max_val, {});
         error('moxunit:exceptionNotRaised', 'Expected an error!');
     catch ME
         expectedErrorMessage = 'Wrong number of output arguments.';

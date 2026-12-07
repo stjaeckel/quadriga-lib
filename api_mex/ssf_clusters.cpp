@@ -49,7 +49,7 @@ Cluster delays, powers and angles of a set of links (TR 38.901 clause 7.5 steps 
   (7.6-38), (7.6-39); the coefficient is `sqrt(power)·diag(R_par, -R_perp)/R`, without polarization
   `sqrt(power)·exp(j·arg(R_par))`
 - `NumClusters = 1`: the LOS path only, power 1 in all scenarios, plus the ground reflection if enabled; `rnd` must be
-  empty (or `[n_link, 5]`, the set with `'sns_trp'`), `rnd_freq` and `lsp_anchor` are not used
+  empty (or `[n_link, 5]`, the set with `'sns'`), `rnd_freq` and `lsp_anchor` are not used
 - `scenpar`, `lsp`, `rnd` and `rnd_freq` must come from the same scenario; only their sizes are checked
 
 ## Usage:
@@ -66,7 +66,7 @@ Cluster delays, powers and angles of a set of links (TR 38.901 clause 7.5 steps 
 - **`lsp`** — LSPs from [[lsp_generate]], slices and units as there; DS, ASD, ASA, ESD, ESA (slices 1, 4 to 7) > 0,
   KF (slice 2) >= 0; `'38.901'`: one frequency, call once per frequency; `[n_link, n_freq, 8]`
 - **`rnd`** — Shared cluster set of [[gbsm_draw]] (`'cluster'`, `set_id = 0`), columns 1 to N in [0, 1];
-  `[n_link, 9·N]`, or `[n_link, 13·N + 5]` for the set drawn with the flag `'sns_trp'` of [[gbsm_init]], of which only
+  `[n_link, 9·N]`, or `[n_link, 13·N + 5]` for the set drawn with the flag `'sns'` of [[gbsm_init]], of which only
   the first `9·N` columns are read
 - **`method`** — `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` (clusters as `'38.901'`, `'38.901_MF'`) or
   `'quadriga'`; default: `'38.901'`

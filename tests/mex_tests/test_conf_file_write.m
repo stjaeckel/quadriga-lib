@@ -22,13 +22,13 @@ pl = struct( 'model', 'nlos', 'A1', 22, 'B', [28; 1.5] );
 vr = [ 0.5, 100; 10, 10; NaN, 25; 1.5, 22.5 ];
 
 %% Basic call, all inputs
-quadriga_lib.conf_file_write( fn, s, pl, {'Ab', 'Cd'}, 'Test ref', {'T1', '', 'T3'}, vr, false );
+quadriga_lib.conf_file_write( fn, s, pl, {'Ab', 'Cd'}, 'Test ref', {'T1', '', 'T3'}, vr, {} );
 [ sp, plb, ~, ~, sn, ig ] = quadriga_lib.conf_file_read( fn );
 if ~exist( 'OCTAVE_VERSION', 'builtin' )                                        % MATLAB string objects give the same file
     fn_s = 'test_conf_file_write_mex_str.conf';
     s_s = s; s_s.SubpathMethod = "legacy";
     pl_s = pl; pl_s.model = "nlos";
-    quadriga_lib.conf_file_write( fn_s, s_s, pl_s, ["Ab", "Cd"], "Test ref", ["T1", "", "T3"], vr, false );
+    quadriga_lib.conf_file_write( fn_s, s_s, pl_s, ["Ab", "Cd"], "Test ref", ["T1", "", "T3"], vr, {} );
     txt_s = fileread( fn_s );
     delete( fn_s );
     [ ~, fn_name ] = fileparts( fn );
@@ -77,7 +77,7 @@ assertTrue( isempty( strfind( t1, 'PL_model' ) ) );
 assertTrue( isempty( strfind( t1, '% See:' ) ) );
 assertTrue( isempty( strfind( t1, 'ShortName' ) ) );
 
-quadriga_lib.conf_file_write( fn, s, [], [], [], [], [], true );      % write_defaults
+quadriga_lib.conf_file_write( fn, s, [], [], [], [], [], 'defaults' );  % flag 'defaults'
 t2 = fileread( fn );
 assertEqual( numel( strfind( t2, 'NumSubPaths =' ) ), 1 );
 assertEqual( numel( strfind( t2, 'PolVar_sigma =' ) ), 1 );
@@ -91,11 +91,11 @@ quadriga_lib.conf_file_write( fn, s, [], 'Xy' );                       % one sho
 [ ~, ~, ~, ~, sn ] = quadriga_lib.conf_file_read( fn );
 assertEqual( sn, {'Xy'} );
 
-%% Round trip of the complete output of conf_file_read, with and without write_defaults
+%% Round trip of the complete output of conf_file_read, with and without the flag 'defaults'
 quadriga_lib.conf_file_write( fn, s, pl );
 [ sp_full, pl_full ] = quadriga_lib.conf_file_read( fn );
-for wd = [ false, true ]
-    quadriga_lib.conf_file_write( fn2, sp_full, pl_full, {}, '', {}, [], wd );
+for wd = { {}, 'defaults' }
+    quadriga_lib.conf_file_write( fn2, sp_full, pl_full, {}, '', {}, [], wd{1} );
     [ sp2, pl2 ] = quadriga_lib.conf_file_read( fn2 );
     assertEqual( sp2, sp_full );
     assertEqual( pl2, pl_full );
@@ -107,14 +107,14 @@ quadriga_lib.conf_file_write( fn2, sv, pl_full, {}, 'ref', {'a','b','c','d','e',
 sp3 = quadriga_lib.conf_file_read( fn2 );
 assertEqual( sp3, sv );
 
-%% Type handling: integer and logical classes in the structs, numeric write_defaults
+%% Type handling: integer and logical classes in the structs, flags as a cell array
 quadriga_lib.conf_file_write( fn, struct( 'NumClusters', uint32(7), 'SC_lambda', single(50) ), ...
-    struct( 'model', 'logdist', 'A', int64([20, 30]) ), [], [], [], [], 1 );
+    struct( 'model', 'logdist', 'A', int64([20, 30]) ), [], [], [], [], {'defaults'} );
 [ sp4, pl4 ] = quadriga_lib.conf_file_read( fn );
 assertEqual( sp4.NumClusters, 7 );
 assertEqual( sp4.SC_lambda, 50 );
 assertEqual( pl4.A, [20, 30] );
-assertEqual( numel( strfind( fileread( fn ), 'NumSubPaths =' ) ), 1 );   % write_defaults = 1
+assertEqual( numel( strfind( fileread( fn ), 'NumSubPaths =' ) ), 1 );   % flag 'defaults'
 quadriga_lib.conf_file_write( fn, struct( 'NumClusters', uint8(9), 'GR_enabled', true ), ...
     struct( 'model', 'logdist', 'A', int16([20, 30]) ) );                     % 8- and 16-bit classes
 [ sp5, pl5 ] = quadriga_lib.conf_file_read( fn );
@@ -129,7 +129,7 @@ assertEqual( pl7.B, [4, 5, 6] );
 
 %% Errors from the wrapper
 assert_throws( @() quadriga_lib.conf_file_write( fn ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.conf_file_write( fn, s, pl, {}, '', {}, [], false, 1 ), ...
+assert_throws( @() quadriga_lib.conf_file_write( fn, s, pl, {}, '', {}, [], {}, 1 ), ...
     'Wrong number of input arguments.' );
 assert_throws( @() out1( fn, s ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.conf_file_write( fn, 5 ), 'Input ''scenpar'' must be a 1x1 struct.' );

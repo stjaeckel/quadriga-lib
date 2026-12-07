@@ -233,17 +233,17 @@ dest_c = [ 0.0, 0.0, 0.0;  0.0, 3.0, 0.0;  0.0, 0.5, 0.5];
 [ ~, ~, ~, fbs_ind_c, sbs_ind_c ] = quadriga_lib.ray_triangle_intersect( orig_c, dest_c, mesh );
 assertTrue( fbs_ind_c(2) == 0 );   % ray 2 really misses
 
-% compact = true: missed ray dropped, ray_indN maps survivors to 1-based input indices
+% 'compact': missed ray dropped, ray_indN maps survivors to 1-based input indices
 [ origN, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, out_typeN, ~, ray_indN ] = ...
     quadriga_lib.ray_mesh_interact( 0, 10e9, orig_c, dest_c, mesh, mtl_c_ind, mtl_c_st, fbs_ind_c, sbs_ind_c, ...
-    [], [], true );
+    [], [], 'compact' );
 assertEqual( size(origN,1), 2 );
 assertEqual( double(ray_indN(:)), [1;3] );
 
-% compact = false: all rays retained in input order; the missed ray passes through untouched
+% Without 'compact': all rays retained in input order; the missed ray passes through untouched
 [ origN, ~, ~, ~, gainN, xprmatN, ~, ~, ~, ~, ~, ~, out_typeN, ~, ray_indN ] = ...
     quadriga_lib.ray_mesh_interact( 0, 10e9, orig_c, dest_c, mesh, mtl_c_ind, mtl_c_st, ...
-    fbs_ind_c, sbs_ind_c, [], [], false );
+    fbs_ind_c, sbs_ind_c, [], [], {} );
 assertEqual( size(origN,1), 3 );
 assertEqual( numel(gainN), 3 );
 assertEqual( size(xprmatN), [8 3] );
@@ -317,7 +317,7 @@ catch ME
 end
 
 try % 13 inputs (too many, maximum is 12)
-    quadriga_lib.ray_mesh_interact( 1, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, [], [], true, 99 );
+    quadriga_lib.ray_mesh_interact( 1, 10e9, orig, dest, mesh, mtl_ind, mtl_st, fbs_ind, sbs_ind, [], [], 'compact', 99 );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Wrong number of input arguments.';
@@ -508,18 +508,18 @@ catch ME
     end
 end
 
-% compact is argument 12. Passing it there must reach the flag itself: with compact = false both rays are kept even though ray 2 misses.
+% flags is argument 12. Passing it there must reach the flag itself: without 'compact' both rays are kept even though ray 2 misses.
 orig_z = [ -10.0, 0.0, 0.5 ; -10.0, 3.0, 0.5 ];
 dest_z = [  10.0, 0.0, 0.5 ;  10.0, 3.0, 0.5 ];
 [ ~, ~, ~, fbs_ind_z, sbs_ind_z ] = quadriga_lib.ray_triangle_intersect( orig_z, dest_z, mesh );
 assertTrue( fbs_ind_z(2) == 0 );
 
 origN = quadriga_lib.ray_mesh_interact( 0, 10e9, orig_z, dest_z, mesh, mtl_ind, mtl_st, ...
-    fbs_ind_z, sbs_ind_z, [], [], false );
+    fbs_ind_z, sbs_ind_z, [], [], {} );
 assertEqual( size(origN,1), 2 );
 
 origN = quadriga_lib.ray_mesh_interact( 0, 10e9, orig_z, dest_z, mesh, mtl_ind, mtl_st, ...
-    fbs_ind_z, sbs_ind_z, [], [], true );
+    fbs_ind_z, sbs_ind_z, [], [], 'compact' );
 assertEqual( size(origN,1), 1 );
 
 end

@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_lib.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Site-specific simulation tools
@@ -19,8 +19,8 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
 - Face side determined by vertex order; CCW winding = front, CW = back (right-hand rule);
   front-side hit with FBS≠SBS → air-to-media; back-side hit with FBS≠SBS → media-to-air;
   FBS=SBS with opposing normals → media-to-media
-- With `compact = true`, rays with `fbs_ind = 0` (no interaction) are dropped, so `n_rayN ≤ n_ray`; with
-  `compact = false` (default) all rays are kept and no-hit rays pass through unchanged
+- With the flag `'compact'`, rays with `fbs_ind = 0` (no interaction) are dropped, so `n_rayN ≤ n_ray`; without it
+  (default) all rays are kept and no-hit rays pass through unchanged
 - Output direction encoding (spherical/Cartesian) matches input `tridir` format
 - Overlapping mesh geometry must be avoided (materials are transparent to radio waves)
 - Thin sheets: a material with `thk > 0` makes its faces sheets, a face standing for a layer of that thickness. A
@@ -40,7 +40,7 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
 [ origN, destN, fbsN, sbsN, gainN, polmatN, trivecN, tridirN, fbs_angleN, thicknessN, ...
     edge_lengthN, normal_vecN, out_typeN, path_dirN, ray_indN ] = ...
     quadriga_lib.ray_mesh_interact( interaction_type, center_freq, orig, dest, mesh, ...
-    mtl_ind, mtl_prop, fbs_ind, sbs_ind, trivec, tridir, compact );
+    mtl_ind, mtl_prop, fbs_ind, sbs_ind, trivec, tridir, flags );
 ```
 
 ## Inputs:
@@ -58,9 +58,10 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
   `[v1x v1y v1z v2x v2y v2z v3x v3y v3z]`; `[n_ray, 9]`; default: `[]`
 - **`tridir`** — Vertex-ray directions; `[n_ray, 6]` for spherical
   `[v1az v1el v2az v2el v3az v3el]` or `[n_ray, 9]` for Cartesian; default: `[]`
-- **`compact`** — If true, rays with no interaction (`fbs_ind = 0`) are dropped so
-  `n_rayN <= n_ray`; if false, all rays are kept (`n_rayN = n_ray`) and no-hit rays are returned as a
-  transparent pass-through; logical; default: false
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'compact'`: rays with no interaction (`fbs_ind = 0`) are dropped so `n_rayN <= n_ray`; without it, all rays are
+    kept (`n_rayN = n_ray`) and no-hit rays are returned as a transparent pass-through
 
 ## Outputs:
 - **`origN`** — New origins, nudged off the face along the travel direction by 8 float ULP of the hit point's
@@ -126,7 +127,7 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
   for types 1/2/4/5; for undeviated transmission (types 1/4) this is the refracted direction, which
   differs from the geometric continuation used for `origN`/`destN`; `[n_rayN, 3]`
 - **`ray_indN`** — 1-based input ray index for each output ray (inverse of the compaction map,
-  order-preserving); equals `1:n_ray` when `compact = false`; uint32; `[n_rayN, 1]`
+  order-preserving); equals `1:n_ray` without `'compact'`; uint32; `[n_rayN, 1]`
 
 ## See also:
 - [[obj_file_read]] (for loading `mesh` and `mtl_prop` from OBJ file)
@@ -154,9 +155,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const auto sbs_ind = qd_mex_get_Col<unsigned>(prhs[8], false, "sbs_ind");
     const auto trivec = (nrhs < 10) ? arma::mat() : qd_mex_get_Mat<double>(prhs[9], false, "trivec");
     const auto tridir = (nrhs < 11) ? arma::mat() : qd_mex_get_Mat<double>(prhs[10], false, "tridir");
-    const auto compact = (nrhs < 12) ? false : qd_mex_get_scalar<bool>(prhs[11], "compact", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 12) ? nullptr : prhs[11], {}, "flags");
+    const bool compact = flags.has("compact");
 
-    // Number of output rays: all rays when compact == false, else only rays that hit (fbs_ind != 0)
+    // Number of output rays: all rays without "compact", else only rays that hit (fbs_ind != 0)
     arma::uword n_rayN = orig.n_rows;
     if (compact)
     {
@@ -229,7 +231,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         p_origN, p_destN, p_fbsN, p_sbsN, p_gainN, p_polmatN,
         p_trivecN, p_tridirN,
         p_fbs_angleN, p_thicknessN, p_edge_lengthN, p_normal_vecN, p_out_typeN,
-        p_path_dirN, compact, p_ray_indN));
+        p_path_dirN, flags, p_ray_indN));
 
     if (nlhs > 12) // out_typeN: bit-encoded uint8 -> uint32
     {

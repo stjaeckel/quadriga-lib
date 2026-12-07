@@ -41,10 +41,10 @@ Channel coefficients of a layout in one call
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
 - **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'link_gain'}`; `{}` = none; a given list replaces the default list
+  default (omitted or `[]`): `{'pathloss'}`; `{}` = none; a given list replaces the default list
   - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays without
-    `'link_gain'`
-  - `'link_gain'`: the link gain in the coefficients, as in [[get_channels_from_rays]]
+    `'pathloss'`
+  - `'pathloss'`: the link gain in the coefficients, as in [[get_channels_from_rays]]
 - **`method`** — `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` or `'quadriga'`; `''` = the method of filled links, else `'38.901'`; another
   method than that of filled links raises an error; default: `''`
 - **`seed`** — Master seed for empty links, as in [[init_link_states]]; with filled links only -1; default: -1
@@ -98,7 +98,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string output = (nrhs < 4) ? std::string("taps") : qd_mex_get_string(prhs[3], "taps", "output");
     const std::string mobility = (nrhs < 5) ? std::string("auto") : qd_mex_get_string(prhs[4], "auto", "mobility");
     const double overlap = (nrhs < 6) ? 0.5 : qd_mex_get_scalar<double>(prhs[5], "overlap", 0.5);
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 7) ? nullptr : prhs[6], {"link_gain"}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 7) ? nullptr : prhs[6], {"pathloss"}, "flags");
     const std::string method = (nrhs < 8) ? std::string() : qd_mex_get_string(prhs[7], "", "method");
     const arma::sword seed = (nrhs < 9) ? -1 : (arma::sword)qd_mex_get_seed(prhs[8], "seed");
     const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 10) ? nullptr : prhs[9]);

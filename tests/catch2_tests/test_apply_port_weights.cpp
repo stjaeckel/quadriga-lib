@@ -1204,17 +1204,19 @@ TEST_CASE("Apply port weights - Port centers")
 
     SECTION("Single form")
     {
-        auto c = quadriga_lib::apply_port_weights<double>(ant, {}, {}, 299792458.0, true);
+        auto c = quadriga_lib::apply_port_weights<double>(ant, {}, {}, 299792458.0, "center");
         CHECK(arma::approx_equal(c.element_pos.row(1), arma::rowvec({-1.0, 1.0}), "absdiff", 1e-12));
         CHECK(c.is_valid().empty());
         check_same_field(c, quadriga_lib::apply_port_weights(ant));
+        CHECK_THROWS_WITH(quadriga_lib::apply_port_weights<double>(ant, {}, {}, 299792458.0, "nosuchflag"),
+                          "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'center'.");
     }
 
     SECTION("Vector form")
     {
         std::vector<quadriga_lib::arrayant<double>> vec = {ant, ant};
         vec[1].center_freq = 2.0 * ant.center_freq;
-        auto c = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, 299792458.0, true);
+        auto c = quadriga_lib::apply_port_weights<double>(vec, {}, {}, {}, 299792458.0, "center");
         auto o = quadriga_lib::apply_port_weights(vec);
         REQUIRE(c.size() == 2);
         CHECK(arma::approx_equal(c[1].element_pos.row(1), arma::rowvec({-1.0, 1.0}), "absdiff", 1e-12));
@@ -1238,7 +1240,7 @@ TEST_CASE("Apply port weights - Port centers")
 
         for (const arma::vec &freq_new : {arma::vec(), arma::vec({1.5 * ant.center_freq}), arma::vec({0.5e9, 3.0e9})})
         {
-            auto c = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new, 299792458.0, true);
+            auto c = quadriga_lib::apply_port_weights<double>(vec, {}, {}, freq_new, 299792458.0, "center");
             for (const auto &e : c)
                 CHECK(arma::approx_equal(e.element_pos, expected, "absdiff", 1e-12));
             CHECK(quadriga_lib::is_valid(c).empty());
@@ -1254,14 +1256,14 @@ TEST_CASE("Apply port weights - Port centers")
         auto a = ant;
         a.port_weights.zeros();
         a.port_weights(0, 0) = 1.0, a.port_weights(1, 0) = 2.0; // Powers 1 and 4, port 1 has no weights
-        auto c = quadriga_lib::apply_port_weights<double>(a, {}, {}, 299792458.0, true);
+        auto c = quadriga_lib::apply_port_weights<double>(a, {}, {}, 299792458.0, "center");
         const double expected = (a.element_pos(1, 0) + 4.0 * a.element_pos(1, 1)) / 5.0;
         CHECK(std::abs(c.element_pos(1, 0) - expected) < 1e-12);
         CHECK(arma::approx_equal(c.element_pos.col(1), arma::vec(3, arma::fill::zeros), "absdiff", 1e-15));
 
         auto b = ant;
         b.port_weights.reset();
-        auto d = quadriga_lib::apply_port_weights<double>(b, {}, {}, 299792458.0, true);
+        auto d = quadriga_lib::apply_port_weights<double>(b, {}, {}, 299792458.0, "center");
         CHECK(arma::approx_equal(d.element_pos, ant.element_pos, "absdiff", 1e-12));
         CHECK(arma::approx_equal(arma::real(d.e_theta), arma::real(ant.e_theta), "absdiff", 1e-9));
     }

@@ -966,7 +966,7 @@ TEST_CASE("quantize_delays - Relative delays of an acoustic array")
         std::vector<arma::cx_cube> cc, cq;
         std::vector<arma::cube> dl, dl_q;
         quadriga_lib::get_channels_multifreq<double>(tx, rx, {0.0, 0.0, 1.5}, {0.0, 0.0, 0.0}, {5.0, 0.0, 1.5}, {0.0, 0.0, 0.3},
-                                                     fbs, fbs, pg, len, M, fin, fout, cc, dl, qdt_flags({{"use_absolute_delays", absolute}}), c);
+                                                     fbs, fbs, pg, len, M, fin, fout, cc, dl, qdt_flags({{"absolute", absolute}}), c);
         REQUIRE(dl.size() == 1);
         if (!absolute)
         {
@@ -981,7 +981,7 @@ TEST_CASE("quantize_delays - Relative delays of an acoustic array")
                 msg = e.what();
             }
             CHECK(msg.find("at or below -tap_spacing / 2") != std::string::npos);
-            CHECK(msg.find("flag 'use_absolute_delays'") != std::string::npos);
+            CHECK(msg.find("flag 'absolute'") != std::string::npos);
         }
         else
         {

@@ -80,10 +80,10 @@ class test_case(unittest.TestCase):
     def test_optional_inputs(self):
         d2r = np.pi / 180
         kw = dict(spacing=[1000, np.nan], grid=[0, np.nan, 1], bs=[10, np.nan, 15], ut=[np.nan, np.nan, np.nan, 0, 90],
-                  per_cell=False, seed=7)
+                  flags=[], seed=7)
         L4 = quadriga_lib.layout.generate_layout("38.901_UMa", 5, **kw)  # tuples in m and degrees, NaN = preset value
         self.assertEqual(L4["tx"]["pos"].shape, (3, 1))
-        self.assertEqual(L4["rx"]["pos"].shape, (3, 5))  # per_cell = False: 5 UTs in total
+        self.assertEqual(L4["rx"]["pos"].shape, (3, 5))  # without "percell": 5 UTs in total
         self.assertEqual(L4["tx"]["pos"][2, 0], 10)
         npt.assert_allclose(L4["tx"]["orientation"][:, 0], np.array([0, 0, 45]) * d2r, atol=1e-14, rtol=0)  # 30 deg + 15 deg
         npt.assert_allclose(L4["rx"]["orientation"][:2], [np.zeros(5), np.full(5, 90 * d2r)], atol=1e-14, rtol=0)
@@ -95,11 +95,11 @@ class test_case(unittest.TestCase):
         self.assertEqual(Lh["wrap"].size, 0)
         # None for every optional argument is the default; other types
         Ln = quadriga_lib.layout.generate_layout("38.901_InH_Open", 0, spacing=None, grid=None, area=None, bs=None, ut=None,
-                                                 indoor=None, options=None, per_cell=None, seed=5)
+                                                 indoor=None, options=None, flags=None, seed=5)
         self.assertTrue(same(Ln, Lh))
         L5 = quadriga_lib.layout.generate_layout("38.901_UMa", np.int32(5), spacing=np.array([1000, np.nan], dtype=np.float32),
                                                  grid=(0, np.nan, 1), bs=[10, np.nan, 15], ut=[np.nan] * 3 + [0, 90],
-                                                 per_cell=False, seed=np.int8(7))
+                                                 flags=[], seed=np.int8(7))
         self.assertTrue(same(L5, L4))
         L6 = quadriga_lib.layout.generate_layout("38.901_UMa", n_ut=5, **kw)  # n_ut by keyword
         self.assertTrue(same(L6, L4))
@@ -119,8 +119,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.generate_layout("38.901_UMa", -1)
         with self.assertRaises(TypeError):
             quadriga_lib.layout.generate_layout("38.901_UMa", 1.5)
-        with self.assertRaisesRegex(TypeError, "Input 'per_cell' must be a bool or None"):
-            quadriga_lib.layout.generate_layout("38.901_UMa", 1, per_cell=1)
+        with self.assertRaisesRegex(TypeError, "Input 'flags' must be a str, a list of str or None"):
+            quadriga_lib.layout.generate_layout("38.901_UMa", 1, flags=1)
         with self.assertRaisesRegex(ValueError, "Input 'options' must be a dict or None"):
             quadriga_lib.layout.generate_layout("38.901_InH_Open", 3, options=5)
         with self.assertRaisesRegex(ValueError, "Input 'ut': the height 3e3 m of a building UT gives a floor above 1000"):  # C++

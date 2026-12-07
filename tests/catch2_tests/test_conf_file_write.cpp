@@ -29,6 +29,7 @@
 // removes them.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_gbsm.hpp"
 
@@ -54,6 +55,7 @@
 #endif
 
 #include "qd_test_diag.hpp"
+#include "qd_test_flags.hpp"
 QD_TEST_DIAG_SWITCH("QD_DIAG_CONF")
 
 namespace
@@ -131,14 +133,14 @@ namespace
     {
         conf_data d;
         d.scenpar = quadriga_lib::conf_file_read(fn, &d.pl_model, &d.plpar, nullptr, nullptr, nullptr,
-                                                 &d.pl_order, &d.short_names, &d.ignored_keys, true);
+                                                 &d.pl_order, &d.short_names, &d.ignored_keys);
         return d;
     }
 
     void write_data(const std::string &fn, const conf_data &d, bool write_defaults)
     {
         quadriga_lib::conf_file_write(fn, d.scenpar, d.pl_model, d.plpar, d.pl_order,
-                                      d.short_names, "", {}, {}, write_defaults);
+                                      d.short_names, "", {}, {}, qdt_flags({{"defaults", write_defaults}}));
     }
 
     // Differences between two data sets as text, empty if they are identical bit for bit
@@ -255,7 +257,7 @@ namespace
                            bool write_defaults, std::string *text = nullptr)
     {
         quadriga_lib::conf_file_write(fn, scenpar, "", {}, {}, {}, "", {}, {},
-                                      write_defaults);
+                                      qdt_flags({{"defaults", write_defaults}}));
         if (!file_exists(fn))
             return " <file not written>";
         if (text != nullptr)
@@ -506,7 +508,7 @@ TEST_CASE("conf_file_write - layout of a written file")
         "PL_Exn =               1 2.5\n";
 
     quadriga_lib::conf_file_write(f.fn, scenpar, "nlos", plpar, pl_order, short_names,
-                                  "Test reference", ref_sec, valid_range, false);
+                                  "Test reference", ref_sec, valid_range, {});
     REQUIRE(file_exists(f.fn));
     const std::string text = slurp(f.fn);
 
@@ -598,7 +600,7 @@ TEST_CASE("conf_file_write - a value equal to the default in single precision is
 {
     tmp_name f("test_conf_file_write_default_text.conf");
     std::unordered_map<std::string, double> defaults;
-    quadriga_lib::scenpar_validate(defaults, nullptr, nullptr, false);
+    quadriga_lib::scenpar_validate(defaults, nullptr, nullptr, {});
     const double d = defaults.at("DS_mu"), near = d * (1.0 + 1e-12);
     REQUIRE(near != d);
     quadriga_lib::conf_file_write(f.fn, {{"DS_mu", near}, {"DS_sigma", defaults.at("DS_sigma") + 0.25}});
@@ -684,7 +686,7 @@ TEST_CASE("conf_file_write - without write_defaults exactly the keys that differ
         quadriga_lib::conf_file_write(f.fn, {{"NumClusters", 21.0}});
         CHECK(n_lines(slurp(f.fn), "SubpathMethod") == 0);
         quadriga_lib::conf_file_write(f.fn, {{"NumClusters", 21.0}}, "", {}, {}, {}, "", {}, {},
-                                      true);
+                                      "defaults");
         CHECK(n_lines(slurp(f.fn), "SubpathMethod") == 0);
     }
 }
@@ -874,9 +876,17 @@ TEST_CASE("conf_file_write - input validation")
     SECTION("valid baseline")
     {
         CHECK_NOTHROW(quadriga_lib::conf_file_write(f.fn, sp, "logdist", pl, order, names, "ref",
-                                                    refs, vr, true));
+                                                    refs, vr, "defaults"));
         CHECK(file_exists(f.fn));
         CHECK_NOTHROW(quadriga_lib::conf_file_write(f.fn, sp));
+    }
+
+    SECTION("unknown flag")
+    {
+        std::remove(f.fn.c_str());
+        CHECK_THROWS_WITH(quadriga_lib::conf_file_write(f.fn, sp, "", {}, {}, {}, "", {}, {}, "bogus"),
+                          "Input 'flags' has the unknown flag 'bogus'; allowed: 'defaults'.");
+        CHECK(!file_exists(f.fn));
     }
 
     SECTION("fn")
@@ -1149,7 +1159,7 @@ TEST_CASE("conf_file_write - a failed write leaves an existing file unchanged")
         INFO("write_defaults " << wd);
 
         // Size of the text without a limit
-        quadriga_lib::conf_file_write(fn, sp, "", pl, {}, {}, "", {}, {}, wd);
+        quadriga_lib::conf_file_write(fn, sp, "", pl, {}, {}, "", {}, {}, qdt_flags({{"defaults", wd}}));
         const size_t n_bytes = slurp(fn).size();
         REQUIRE(n_bytes > 2048);
 
@@ -1164,7 +1174,7 @@ TEST_CASE("conf_file_write - a failed write leaves an existing file unchanged")
             setrlimit(RLIMIT_FSIZE, &limit);
             try
             {
-                quadriga_lib::conf_file_write(fn, sp, "", pl, {}, {}, "", {}, {}, wd);
+                quadriga_lib::conf_file_write(fn, sp, "", pl, {}, {}, "", {}, {}, qdt_flags({{"defaults", wd}}));
             }
             catch (const std::runtime_error &)
             {
@@ -1190,7 +1200,7 @@ TEST_CASE("conf_file_write - a failed write leaves an existing file unchanged")
     {
         CHECK_THROWS_AS(quadriga_lib::conf_file_write("/dev/full", sp), std::runtime_error);
         CHECK_THROWS_AS(quadriga_lib::conf_file_write("/dev/full", sp, "", {}, {}, {}, "",
-                                                      {}, {}, true),
+                                                      {}, {}, "defaults"),
                         std::runtime_error);
     }
 

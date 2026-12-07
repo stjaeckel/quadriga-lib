@@ -21,7 +21,7 @@ Channel coefficients of one link at one frequency over one segment
 - `'phase'`: [[get_channels_planar]] with the arrays at the positions of `rays` and the orientations of the snapshot;
   delays, path lengths and angles stay those of the ray-data positions. `'drift'`: [[get_channels_spherical]] with the
   arrays at the positions and orientations of the snapshot
-- Visibility regions (`vis_region` of the rays, flag `'sns_trp'` of [[ssf_rays]], TR 38.901 clause 7.6.14.1.3): each
+- Visibility regions (`vis_region` of the rays, flag `'sns'` of [[ssf_rays]], TR 38.901 clause 7.6.14.1.3): each
   ray reaches Tx element `e` with the amplitude factor $\sqrt{\alpha_e}$, $\alpha_e = \exp(-C d_e / D)$, C = 13 (eq.
   (7.6-58)), per element and ray before the port weights (input `tx_element_gain` of [[get_channels_planar]] or
   [[get_channels_spherical]]), computed per distinct Tx orientation; d_e is the distance of the element from the visible
@@ -78,7 +78,7 @@ Channel coefficients of one link at one frequency over one segment
 - **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
   default: none
   - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
-  - `'use_absolute_delays'`: include the LOS delay in all delays (`'phase'`: of the ray-data positions)
+  - `'absolute'`: include the LOS delay in all delays (`'phase'`: of the ray-data positions)
 
 ## Outputs:
 - **`chan`** — Channel struct, fields in [[channel]]: `center_freq` scalar;

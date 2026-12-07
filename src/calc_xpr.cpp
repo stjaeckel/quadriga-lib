@@ -17,7 +17,7 @@ SECTION!*/
 Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the circular polarization basis
 
 - Total-power ratio: the co- and cross-polar powers of the paths of a CIR, weighted by the path powers $p_l$, are
-  summed, and the XPR is their ratio; LOS paths are left out unless `include_los` is set
+  summed, and the XPR is their ratio; LOS paths are left out unless the flag `"los"` is set
 - Entries of the polarization transfer matrix $M$ of a path, first index receive, second transmit polarization:
   rows 0-1 of `polmat` = $M_{vv}$, 2-3 = $M_{hv}$ (H rx, V tx), 4-5 = $M_{vh}$ (V rx, H tx), 6-7 = $M_{hh}$, each as
   real and imaginary part
@@ -48,7 +48,7 @@ void quadriga_lib::calc_xpr(
     const double_mat &rx_pos,
     arma::Mat<dtype> *xpr = nullptr,
     arma::Col<dtype> *pg = nullptr,
-    bool include_los = false,
+    const flag_list &flags = {},
     double window_size = 0.01);
 ```
 
@@ -58,7 +58,8 @@ void quadriga_lib::calc_xpr(
 - **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; `[n_cir]` matrices `[8, n_path]`
 - **`path_length`** — Path lengths in m; `[n_cir]` vectors `[n_path]`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `[3, 1]` or `[1, 3]` (fixed) or `[3, n_cir]`
-- **`include_los`** *(optional)* — Include the LOS paths in the XPR
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"los"`: include the LOS paths in the XPR
 - **`window_size`** *(optional)* — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance
 
@@ -95,9 +96,11 @@ void quadriga_lib::calc_xpr(const std::vector<arma::Col<dtype>> &powers,
                             const double_mat &rx_pos_in,
                             arma::Mat<dtype> *xpr,
                             arma::Col<dtype> *pg,
-                            bool include_los,
+                            const flag_list &flags,
                             double window_size_in)
 {
+    flags.check({"los"});
+    const bool include_los = flags.has("los");
     const arma::Mat<dtype> tx_pos = tx_pos_in.view<dtype>(true);
     const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>(true);
     const dtype window_size = dtype(window_size_in);
@@ -299,7 +302,7 @@ template void quadriga_lib::calc_xpr(
     const double_mat &rx_pos,
     arma::Mat<float> *xpr,
     arma::Col<float> *pg,
-    bool include_los,
+    const flag_list &flags,
     double window_size);
 
 template void quadriga_lib::calc_xpr(
@@ -310,5 +313,5 @@ template void quadriga_lib::calc_xpr(
     const double_mat &rx_pos,
     arma::Mat<double> *xpr,
     arma::Col<double> *pg,
-    bool include_los,
+    const flag_list &flags,
     double window_size);

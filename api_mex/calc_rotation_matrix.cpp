@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_lib.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Math functions
@@ -20,12 +20,14 @@ Calculate rotation matrices from Euler angles
 
 ## Usage:
 ```
-rotation = quadriga_lib.calc_rotation_matrix( orientation, transposed );
+rotation = quadriga_lib.calc_rotation_matrix( orientation, flags );
 ```
 
 ## Inputs:
 - **`orientation`** — Euler angles (bank, tilt, heading); `[3, n_row, n_col]` or `[3, n_mat]` or `[3]`
-- **`transposed`** — Returns the transpose of the rotation matrix; logical; default: false
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'transpose'`: return the transpose of the rotation matrix
 
 ## Output:
 - **`rotation`** — Rotation matrices in column-major order; `[9, n_row, n_col]` or `[9, n_mat]` or `[9, 1]`
@@ -40,10 +42,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     qd_mex_check_input(prhs[0], "orientation", 3); // A 4th dimension would be folded into the 3rd
     const arma::cube orientation = qd_mex_get_Cube<double>(prhs[0], false, "orientation");
-    const bool transposed = (nrhs < 2) ? false : qd_mex_get_scalar<bool>(prhs[1], "transposed", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 2) ? nullptr : prhs[1], {}, "flags");
 
     arma::cube rotation;
-    CALL_QD(quadriga_lib::calc_rotation_matrix<double>(orientation, rotation, transposed));
+    CALL_QD(quadriga_lib::calc_rotation_matrix<double>(orientation, rotation, flags));
 
     plhs[0] = qd_mex_copy2matlab(&rotation);
 }

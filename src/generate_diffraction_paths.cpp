@@ -32,7 +32,7 @@ void generate_diffraction_paths(
     arma::Cube<dtype> &ray_y,
     arma::Cube<dtype> &ray_z,
     arma::Cube<dtype> &weight,
-    bool scalar_mode = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -50,7 +50,9 @@ void generate_diffraction_paths(
    | 6     | 2        | 2       | debug |
    | 7     | 1        | 10      | direct line in 10 segments |
 
-- **`scalar_mode`** *(optional)* — `true` = acoustic: the Fresnel ellipsoids use the wavelength `343 / center_freq`; default `false` (EM, `299792458 / center_freq`)
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"scalar"`: acoustic: the Fresnel ellipsoids use the wavelength `343 / center_freq`; without it, EM
+    (`299792458 / center_freq`)
 
 ## Outputs:
 - **`ray_x`** — x-coordinates of path waypoints (excluding endpoints); `[n_pos, n_path, n_seg-1]`
@@ -71,8 +73,10 @@ void quadriga_lib::generate_diffraction_paths(const arma::Mat<dtype> &orig,
                                               arma::Cube<dtype> &ray_y,
                                               arma::Cube<dtype> &ray_z,
                                               arma::Cube<dtype> &weight,
-                                              bool scalar_mode)
+                                              const flag_list &flags)
 {
+    flags.check({"scalar"});
+    const bool scalar_mode = flags.has("scalar");
     const dtype center_freq = dtype(center_freq_in);
     // Check data validity
     if (orig.n_rows == 0)
@@ -272,7 +276,7 @@ void quadriga_lib::generate_diffraction_paths(const arma::Mat<dtype> &orig,
 }
 
 template void quadriga_lib::generate_diffraction_paths(const arma::Mat<float> &orig, const arma::Mat<float> &dest, double center_freq, int lod,
-                                                       arma::Cube<float> &ray_x, arma::Cube<float> &ray_y, arma::Cube<float> &ray_z, arma::Cube<float> &weight, bool scalar_mode);
+                                                       arma::Cube<float> &ray_x, arma::Cube<float> &ray_y, arma::Cube<float> &ray_z, arma::Cube<float> &weight, const flag_list &flags);
 
 template void quadriga_lib::generate_diffraction_paths(const arma::Mat<double> &orig, const arma::Mat<double> &dest, double center_freq, int lod,
-                                                       arma::Cube<double> &ray_x, arma::Cube<double> &ray_y, arma::Cube<double> &ray_z, arma::Cube<double> &weight, bool scalar_mode);
+                                                       arma::Cube<double> &ray_x, arma::Cube<double> &ray_y, arma::Cube<double> &ray_z, arma::Cube<double> &weight, const flag_list &flags);

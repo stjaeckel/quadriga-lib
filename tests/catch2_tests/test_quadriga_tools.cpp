@@ -103,6 +103,8 @@ TEST_CASE("Quadriga tools - Icosphere")
 
     // Number of subdivisions cannot be zero
     REQUIRE_THROWS_AS(quadriga_lib::icosphere<float>(0, 1.0, center), std::invalid_argument);
+    REQUIRE_THROWS_WITH(quadriga_lib::icosphere<float>(1, 1.0, center, nullptr, nullptr, nullptr, "nosuchflag"),
+                        "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'xyz'.");
 
     size_t n = quadriga_lib::icosphere<float>(1, 1.0, center);
     CHECK(n == 20);
@@ -138,7 +140,7 @@ TEST_CASE("Quadriga tools - Icosphere")
     bool allElementsWithinRange = arma::all(arma::vectorise(arma::abs(direction)) <= arma::datum::pi);
     CHECK(allElementsWithinRange);
 
-    quadriga_lib::icosphere<float>(2, 2.0, center, &length, &vert, &direction, 1);
+    quadriga_lib::icosphere<float>(2, 2.0, center, &length, &vert, &direction, "xyz");
     test.ones(80);
 
     arma::fvec x = direction.col(0) % direction.col(0) +
@@ -393,6 +395,8 @@ TEST_CASE("Quadriga tools - Subdivide Rays")
     n_rayN = quadriga_lib::subdivide_rays<float>(orig, trivec, tridir, dest, &origN, &trivecN, &tridirN, &destN, index);
 
     CHECK(n_rayN == 4);
+    CHECK_THROWS_WITH(quadriga_lib::subdivide_rays<float>(orig, trivec, tridir, dest, &origN, &trivecN, &tridirN, &destN, index, "bogus"),
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'transpose'.");
 }
 
 TEST_CASE("Quadriga tools - Coord 2 Path")
@@ -428,7 +432,7 @@ TEST_CASE("Quadriga tools - Coord 2 Path")
 
     // Reverse LOS path
     quadriga_lib::coord2path({Tx, Ty, Tz}, {Rx, Ry, Rz}, n_interact, interact_coord,
-                             &path_length, &fbs_pos, &lbs_pos, &path_angles, &path_coord, true);
+                             &path_length, &fbs_pos, &lbs_pos, &path_angles, &path_coord, "reverse");
 
     M = {5.0, 5.0, 5.0};
     CHECK(arma::approx_equal(fbs_pos, M.t(), "absdiff", 1e-14));
@@ -469,7 +473,7 @@ TEST_CASE("Quadriga tools - Coord 2 Path")
     // Reverse path
 
     quadriga_lib::coord2path({Tx, Ty, Tz}, {Rx, Ry, Rz}, n_interact, interact_coord,
-                             &path_length, &fbs_pos, &lbs_pos, &path_angles, &path_coord, true);
+                             &path_length, &fbs_pos, &lbs_pos, &path_angles, &path_coord, "reverse");
 
     M = {8.0, 2.0, 2.0};
     CHECK(arma::approx_equal(fbs_pos, M.t(), "absdiff", 1e-14));
@@ -514,7 +518,7 @@ TEST_CASE("Quadriga tools - Rotation matrix")
 
     // The transpose swaps rows and columns of each 3x3 matrix
     arma::cube Rt;
-    quadriga_lib::calc_rotation_matrix(arma::cube(ori.memptr(), 3, 2, 1, false, true), Rt, true);
+    quadriga_lib::calc_rotation_matrix(arma::cube(ori.memptr(), 3, 2, 1, false, true), Rt, "transpose");
     CHECK(arma::approx_equal(arma::reshape(Rt.slice(0).col(1), 3, 3), arma::reshape(R.slice(0).col(1), 3, 3).t(), "absdiff", 1e-14));
 
     // Single precision, the output is written in place when it has the right size
@@ -527,6 +531,8 @@ TEST_CASE("Quadriga tools - Rotation matrix")
     // The output cannot be the input
     arma::cube O(3, 1, 1, arma::fill::zeros);
     CHECK_THROWS_AS(quadriga_lib::calc_rotation_matrix(O, O), std::invalid_argument);
+    CHECK_THROWS_WITH(quadriga_lib::calc_rotation_matrix(arma::cube(ori.memptr(), 3, 2, 1, false, true), Rt, "nosuchflag"),
+                      "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'transpose'.");
 }
 
 TEST_CASE("Quadriga tools - coord2path example")
@@ -543,7 +549,7 @@ TEST_CASE("Quadriga tools - coord2path example")
     quadriga_lib::coord2path<double>(
         {0.0, 0.0, 0.0},  {// TX at origin
         10.0, 0.0, 0.0}, // RX at x = 10 m
-        n_interact, interact, &lengths, &fbs, &lbs, &angles, &coords, 1);
+        n_interact, interact, &lengths, &fbs, &lbs, &angles, &coords, "reverse");
 
     arma::mat T = {{10, 0}, {0, 0}, {0, 0}};
     CHECK(arma::approx_equal(coords[0], T, "absdiff", 1e-12));
@@ -711,6 +717,8 @@ TEST_CASE("coord2path - outputs that alias inputs")
     arma::mat fbs, lbs, angles;
     std::vector<arma::mat> path_coord;
     CHECK_NOTHROW(quadriga_lib::coord2path({0.0, 0.0, 0.0}, {10.0, 0.0, 0.0}, n_interact, coord, &path_length, &fbs, &lbs, &angles, &path_coord));
+    CHECK_THROWS_WITH(quadriga_lib::coord2path({0.0, 0.0, 0.0}, {10.0, 0.0, 0.0}, n_interact, coord, &path_length, &fbs, &lbs, &angles, &path_coord, "bogus"),
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'reverse'.");
 
     c = coord;
     CHECK_THROWS_AS(quadriga_lib::coord2path({0.0, 0.0, 0.0}, {10.0, 0.0, 0.0}, n_interact, c, &path_length, &c), std::invalid_argument);

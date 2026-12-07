@@ -211,12 +211,12 @@ fprintf(f,'%s\n','usemtl not_a_real_material');
 fprintf(f,'%s\n','f 1 2 3');
 fclose(f);
 
-[ ~, ~, ~, ~, ~, ~, mtl_names, ~, csv_ind ] = quadriga_lib.obj_file_read(fn, '', false);
+[ ~, ~, ~, ~, ~, ~, mtl_names, ~, csv_ind ] = quadriga_lib.obj_file_read(fn, '', {});
 assertEqual( mtl_names{1,1}, 'not_a_real_material' );  % raw name kept on .mtl side
 assertTrue( all( csv_ind == 0 ) );                     % unmatched, non-strict -> no material
 
 % Same scene, strict -> error (the table is consulted only when csv_ind is requested)
-assert_throws( @() out9(fn, '', true), 'Material ''not_a_real_material'' referenced in' );
+assert_throws( @() out9(fn, '', 'strictmtl'), 'Material ''not_a_real_material'' referenced in' );
 delete(fn);
 
 % Recreate the simple cube for the argument-count error cases
@@ -237,7 +237,7 @@ assertTrue( isempty(mesh_e) );
 assertTrue( numel(csv_names_e) > 0 );
 
 % Too many inputs
-assert_throws( @() quadriga_lib.obj_file_read(fn,'bla',true,99), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.obj_file_read(fn,'bla','strictmtl',99), 'Wrong number of input arguments.' );
 
 % Too many outputs (12 requested, max 11)
 assert_throws( @() out12(fn), 'Wrong number of output arguments.' );

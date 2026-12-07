@@ -142,15 +142,15 @@ void quadriga_lib::get_channels_multifreq(
 - **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, > 0, in any order; `[n_freq]`, at least one
 - **`freq_new`** — Output frequencies in Hz, > 0; `[n_freq_new]`, at least one
 - **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
-  - `"use_absolute_delays"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
-  - `"add_fake_los_path"`: put the LOS path into an added slot 0, with zero power if there is none
+  - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
+  - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none
 - **`propagation_speed`** *(optional)* — Wave speed in m/s, > 0
 - **`use_kernel`** *(optional)* — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC,
   2 = AVX2 (single-precision arithmetic, also for `double`; throws if unavailable)
 
 ## Outputs:
 - **`coeff`** — Channel coefficients; `[n_freq_new]` cubes `[n_rx, n_tx, n_out]`, `n_out = n_path`, or `n_path + 1`
-  with `add_fake_los_path`
+  with `"losfirst"`
 - **`delay`** — Delays in s; sizes as `coeff`
 
 ## Notes:
@@ -158,11 +158,11 @@ void quadriga_lib::get_channels_multifreq(
   the phase along the shorter arc (linear for nearly opposite phases); constant outside the range of each grid
 - **Scalar `polmat`**: only the $F_\theta$ patterns are used,
   $a_l = \sqrt{g_l} \, F_{\theta,r} \, m_l \, F_{\theta,t} \, e^{-j 2\pi f d / c}$ with the complex scalar $m_l$
-- **Paths**: NLOS path length, LOS path, `add_fake_los_path` and 0 paths as in [[get_channels_spherical]]
+- **Paths**: NLOS path length, LOS path, `"losfirst"` and 0 paths as in [[get_channels_spherical]]
 - **Relative delays**: negative delays as in [[get_channels_spherical]], with $c$ = `propagation_speed`; for sound, this
   affects practically every array, so use absolute delays for [[quantize_delays]]
 - **Delay phase**: the coefficients carry the phase of the absolute path length also with relative delays;
-  [[freq_response_mf]] with `remove_delay_phase = true` therefore needs the flag `"use_absolute_delays"`
+  [[freq_response_mf]] without the flag `"dephased"` therefore needs the flag `"absolute"`
 
 ## See also:
 - [[get_channels_spherical]] (one frequency)
@@ -208,8 +208,8 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
 
     // Kernel of the antenna interpolation, checked before any early return (the pattern size of AVX2 per call)
     const int kernel = qd_interpolate_pattern_kernel(use_kernel, 0);
-    flags.check({"use_absolute_delays", "add_fake_los_path"});
-    const bool use_absolute_delays = flags.has("use_absolute_delays"), add_fake_los_path = flags.has("add_fake_los_path");
+    flags.check({"absolute", "losfirst"});
+    const bool absolute = flags.has("absolute"), losfirst = flags.has("losfirst");
 
     // Outputs: no cube may share memory with an input or with any other output cube
     qd_check_alias_outputs(&coeff, "coeff", &delay, "delay");
@@ -270,10 +270,10 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
     const bool no_paths = fbs_pos.n_elem == 0 && fbs_pos.n_cols == 0 && lbs_pos.n_elem == 0 && path_gain.n_elem == 0 &&
                           path_length.n_elem == 0 && polmat.n_elem == 0;
 
-    // 0 paths with add_fake_los_path: the output holds only the zero-power LOS path. Its slot (delays from the TX-RX
+    // 0 paths with losfirst: the output holds only the zero-power LOS path. Its slot (delays from the TX-RX
     // geometry) does not depend on the path data, so a dummy NLOS path (1 m longer than the LOS path, never detected
     // as LOS) fills the input; its own slot is dropped.
-    if (add_fake_los_path && no_paths)
+    if (losfirst && no_paths)
     {
         const arma::Mat<dtype> pos_d = {(Tx + Rx) * (dtype)0.5, (Ty + Ry) * (dtype)0.5, (Tz + Rz) * (dtype)0.5};
         const arma::Mat<dtype> fbs_d = pos_d.t();
@@ -309,7 +309,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
         return;
     }
 
-    // 0 paths without add_fake_los_path: the path inputs are not checked, the outputs are empty [n_rx, n_tx, 0]
+    // 0 paths without losfirst: the path inputs are not checked, the outputs are empty [n_rx, n_tx, 0]
     if (!no_paths && (fbs_pos.n_elem == 0 || lbs_pos.n_elem == 0 || path_gain.n_elem == 0 ||
                       path_length.n_elem == 0 || polmat.n_elem == 0))
         throw std::invalid_argument("Inputs 'fbs_pos', 'lbs_pos', 'path_gain', 'path_length' and 'polmat' cannot be empty.");
@@ -325,7 +325,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
     const arma::uword n_path = fbs_pos.n_cols;
     const arma::uword n_freq = freq.n_elem;
     const arma::uword n_freq_new = freq_new.n_elem;
-    const arma::uword n_out = add_fake_los_path ? n_path + 1 : n_path;
+    const arma::uword n_out = losfirst ? n_path + 1 : n_path;
 
     if (n_freq == 0)
         throw std::invalid_argument("Input 'freq' cannot be empty.");
@@ -360,7 +360,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
     };
     resize_output(coeff), resize_output(delay);
 
-    if (n_out == 0) // 0 paths without add_fake_los_path: empty outputs
+    if (n_out == 0) // 0 paths without losfirst: empty outputs
         return;
 
     // Build center-frequency vectors for TX, RX, and freq grids
@@ -384,7 +384,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
     dtype dist_rx_tx;
     const arma::uword true_los_path = qd_channels_spherical_geometry(tx_array[0].element_pos, rx_array[0].element_pos, n_tx, n_rx,
                                                                      p_tp, p_to, p_rp, p_ro, fbs_pos.memptr(), lbs_pos.memptr(),
-                                                                     path_length.memptr(), n_out, add_fake_los_path,
+                                                                     path_length.memptr(), n_out, losfirst,
                                                                      p_aod, p_eod, p_aoa, p_eoa, p_path_dl,
                                                                      i_tx_element, tx_element_pos_interp,
                                                                      i_rx_element, rx_element_pos_interp, dist_rx_tx);
@@ -517,7 +517,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
         // MIMO coefficients, one path after the other
         for (arma::uword j = 0; j < n_out; ++j)
         {
-            const arma::uword i = add_fake_los_path ? (j == 0 ? 0 : j - 1) : j;
+            const arma::uword i = losfirst ? (j == 0 ? 0 : j - 1) : j;
             const arma::uword o_slice = j * n_links;
 
             // Interpolate the TX antenna at the departure angles and the RX antenna at the arrival angles
@@ -532,7 +532,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
 
             // Compute MIMO coefficients for this path
             const dtype *pM = M_f.colptr(i);
-            const dtype path_amplitude = (add_fake_los_path && j == 0) ? zero : std::sqrt(gain_f[i]);
+            const dtype path_amplitude = (losfirst && j == 0) ? zero : std::sqrt(gain_f[i]);
 
             if (scalar_M) // Scalar pressure: only the (V rx, V tx) component, polmat = [Re, Im]
                 for (arma::uword R = 0; R < n_links; ++R)
@@ -545,7 +545,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
             // Convert path lengths [m] to propagation delays [s]
             for (arma::uword R = 0; R < n_links; ++R)
             {
-                const dtype dl = use_absolute_delays ? p_delays_f[o_slice + R] : p_delays_f[o_slice + R] - dist_rx_tx;
+                const dtype dl = absolute ? p_delays_f[o_slice + R] : p_delays_f[o_slice + R] - dist_rx_tx;
                 p_delays_f[o_slice + R] = dl * rC;
             }
 
@@ -568,7 +568,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
         }
 
         // Move true LOS path to slot 0 if fake LOS was added
-        if (add_fake_los_path && true_los_path != 0)
+        if (losfirst && true_los_path != 0)
         {
             std::complex<dtype> *ptrC = coeff[f].slice_memptr(true_los_path);
             std::memcpy((void *)coeff[f].slice_memptr(0), ptrC, n_ports * sizeof(std::complex<dtype>));

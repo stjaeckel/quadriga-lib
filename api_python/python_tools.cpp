@@ -40,7 +40,7 @@ void quadriga_lib_tools(py::module_ &m)
           py::arg("colormap") = "jet",
           py::arg("min_val") = NAN,
           py::arg("max_val") = NAN,
-          py::arg("log_transform") = false,
+          py::arg("flags") = py::none(),
           qd_python_doc("tools.write_png"));
 
     m.def("fast_geo2cart", &fast_geo2cart,
@@ -54,7 +54,7 @@ void quadriga_lib_tools(py::module_ &m)
     m.def("calc_rotation_matrix", &calc_rotation_matrix,
           py::arg("orientation").none(false),
           py::kw_only(),
-          py::arg("transposed") = false,
+          py::arg("flags") = py::none(),
           qd_python_doc("tools.calc_rotation_matrix"));
 
     m.def("fast_sincos", &fast_sincos,

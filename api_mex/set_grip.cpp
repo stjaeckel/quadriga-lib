@@ -21,7 +21,7 @@ Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orient
 
 ## Usage:
 ```
-[ layout_out, grip ] = quadriga_lib.set_grip( layout_in, args, i_node, share, orientation, seed );
+[ layout_out, grip ] = quadriga_lib.set_grip( layout_in, args, i_node, share, flags, seed );
 ```
 
 ## Inputs:
@@ -32,8 +32,10 @@ Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orient
 - **`share`** — Weights of no grip, one hand, dual hand, and head and one hand, 4 values >= 0 with a positive sum,
   normalised; `[]` = 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %, 13 %); e.g.
   `[0 0 1 0]` gives all terminals the dual-hand grip; default: `[]`
-- **`orientation`** — `true`: tilt and bank of the grip on all rows of the nodes, heading kept; `false`: orientations
-  unchanged; default: `true`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default (omitted or `[]`): `{'orientation'}`; `{}` = none; a given list replaces the default list
+  - `'orientation'`: tilt and bank of the grip on all rows of the nodes, heading kept; without it, the orientations
+    stay unchanged
 - **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else the system random device; default: -1
 
 ## Outputs:
@@ -45,7 +47,7 @@ Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orient
 ## Example:
 ```
 % TR 38.901 Table 7.8-6C
-layout = quadriga_lib.generate_layout( '38.901_UMi', 10, 7e9, [], [], [], [], [], [], [], true, 1 );
+layout = quadriga_lib.generate_layout( '38.901_UMi', 10, 7e9, [], [], [], [], [], [], [], [], 1 );
 [ layout, grip ] = quadriga_lib.set_grip( layout, struct( 'locations', [1 7 3 5] ) );
 ```
 
@@ -91,11 +93,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const auto args = (nrhs < 2) ? std::unordered_map<std::string, arma::mat>() : qd_mex_layout_args(prhs[1], "args");
     const arma::uvec i_node = (nrhs < 3) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[2], "i_node"); // 1-based -> 0-based
     const arma::vec share = qd_mex_layout_vec(nrhs, prhs, 3, "share");
-    const bool orientation = (nrhs < 5) ? true : qd_mex_get_scalar<bool>(prhs[4], "orientation", true);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 5) ? nullptr : prhs[4], {"orientation"}, "flags");
     const arma::sword seed = (nrhs < 6) ? -1 : (arma::sword)qd_mex_get_seed(prhs[5], "seed");
 
     arma::uvec grip;
-    CALL_QD(grip = quadriga_lib::set_grip(layout, args, i_node, share, orientation, seed));
+    CALL_QD(grip = quadriga_lib::set_grip(layout, args, i_node, share, flags, seed));
 
     plhs[0] = qd_mex_layout2struct(layout);
     if (nlhs > 1)

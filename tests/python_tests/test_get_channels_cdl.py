@@ -53,12 +53,12 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(a[:, 1], np.full(3, np.deg2rad(-70)), atol=1e-14)
         npt.assert_allclose(a[:, 3], a0[:, 3] + np.deg2rad(20), atol=1e-14)
         npt.assert_allclose(a[0, 3], np.deg2rad(70), atol=1e-14)
-        # 30 deg: the EOA 20 deg lower; with keep_los and a ZSA request, the LOS arrives at 30 deg; a given EOA mean
+        # 30 deg: the EOA 20 deg lower; with "keeplos" and a ZSA request, the LOS arrives at 30 deg; a given EOA mean
         # is the final mean, without the shift
         b = quadriga_lib.channel.cdl(self.iso, self.iso, "NTN-CDL-C", seed=1, mean_deg=[np.nan, np.nan, -30])[0]["path_angles"][0]
         npt.assert_allclose(b[:, 3], a0[:, 3] - np.deg2rad(20), atol=1e-14)
         k = quadriga_lib.channel.cdl(self.iso, self.iso, "NTN-CDL-C", seed=1, spread_deg=[np.nan, np.nan, np.nan, 2],
-                                     mean_deg=[np.nan, np.nan, -30], keep_los=True)[0]["path_angles"][0]
+                                     mean_deg=[np.nan, np.nan, -30], flags=["normalize", "keeplos"])[0]["path_angles"][0]
         npt.assert_allclose(k[0, 3], np.deg2rad(30), atol=1e-12)
         m1 = quadriga_lib.channel.cdl(self.iso, self.iso, "NTN-CDL-C", seed=1, mean_deg=[np.nan, np.nan, -70, 35])[0]
         m2 = quadriga_lib.channel.cdl(self.iso, self.iso, "NTN-CDL-C", seed=1, mean_deg=[np.nan, np.nan, np.nan, 35])[0]
@@ -109,14 +109,14 @@ class test_case(unittest.TestCase):
         a, a0 = c["path_angles"][0], ref["path_angles"][0]
         npt.assert_allclose(a[:, :3], a0[:, :3], atol=1e-12)
         self.assertGreater(np.abs(a[:, 3] - a0[:, 3]).max(), 0.01)
-        c = quadriga_lib.channel.cdl(self.iso, self.iso, "CDL-D", seed=1, spread_deg=[5], keep_los=True)[0]
+        c = quadriga_lib.channel.cdl(self.iso, self.iso, "CDL-D", seed=1, spread_deg=[5], flags=["normalize", "keeplos"])[0]
         npt.assert_allclose(c["path_angles"][0][0, :], a0[0, :], atol=1e-12)    # LOS direction kept
         c0 = quadriga_lib.channel.cdl(self.bs, self.ut, "CDL-B", seed=1, spread_deg=[5])[0]
-        c = quadriga_lib.channel.cdl(self.bs, self.ut, "CDL-B", seed=1, spread_deg=[5], scale_rays=True)[0]
+        c = quadriga_lib.channel.cdl(self.bs, self.ut, "CDL-B", seed=1, spread_deg=[5], flags=["normalize", "scale"])[0]
         self.assertGreater(np.abs(c["coeff"][0] - c0["coeff"][0]).max(), 1e-3)    # Other ray offsets
-        c = quadriga_lib.channel.cdl(self.iso, self.iso, "CDL-B", seed=1, normalize=False)[0]
+        c = quadriga_lib.channel.cdl(self.iso, self.iso, "CDL-B", seed=1, flags=[])[0]
         self.assertGreater(np.sum(c["path_gain"][0]), 2.0)                        # Table powers
-        c = quadriga_lib.channel.cdl(self.iso, self.iso, "CDL-A", seed=1, window=[0, 200e-9], normalize=False)[0]
+        c = quadriga_lib.channel.cdl(self.iso, self.iso, "CDL-A", seed=1, window=[0, 200e-9], flags=[])[0]
         self.assertLess(c["coeff"][0].shape[2], 23)
         self.assertTrue(np.all(c["delay"][0] <= 200e-9))
 
@@ -125,7 +125,7 @@ class test_case(unittest.TestCase):
         kw = dict(n_drop=2, seed=9, time_grid=[1e-3], tx_velocity=[1, 2, 0], rx_velocity=[0, -3, 1],
                   tx_orientation=[0.1, -0.2, 0.3], rx_orientation=[0, 0, 1.2])
         dl = quadriga_lib.channel.cdl(self.bs, self.ut, "CDL-B", **kw)
-        ul = quadriga_lib.channel.cdl(self.bs, self.ut, "CDL-B", uplink=True, **kw)
+        ul = quadriga_lib.channel.cdl(self.bs, self.ut, "CDL-B", flags=["uplink", "normalize"], **kw)
         npt.assert_allclose(dl[0]["tx_pos"][:, 1], [1e-3, 2e-3, 0], atol=1e-15)
         npt.assert_allclose(dl[0]["tx_orientation"][:, 0], [0.1, -0.2, 0.3], atol=0)
         npt.assert_allclose(dl[0]["rx_orientation"][:, 0], [0, 0, 1.2], atol=0)
@@ -157,7 +157,7 @@ class test_case(unittest.TestCase):
         v = l.flatten(order="F")
         npt.assert_allclose(corr[:, :, 0], np.outer(v, np.conj(v)), atol=1e-12)
         # Uplink and another seed: the same corr (it describes the downlink)
-        _, corr_ul = quadriga_lib.channel.cdl(self.bs, self.ut, "CDL-D", seed=5, uplink=True, return_corr=True)
+        _, corr_ul = quadriga_lib.channel.cdl(self.bs, self.ut, "CDL-D", seed=5, flags=["uplink", "normalize"], return_corr=True)
         npt.assert_allclose(corr_ul, corr, atol=1e-12)
         # The TDL of the same letter takes corr and l
         t = quadriga_lib.channel.tdl("TDL-D", 4, 2, n_drop=2, seed=1, corr=corr, los_matrix=l)
@@ -189,7 +189,8 @@ class test_case(unittest.TestCase):
             (dict(model="CDL-A", seed=-2), "Input 'seed' must be >= 0, or -1 for the system random device."),
             (dict(model="CDL-A", ds_kf=[np.nan, 3.0]), "Input 'ds_kf' must not set 'kf_dB' for 'CDL-A', which has no LOS path."),
             (dict(model="CDL-A", rx_velocity=[1, 2]), "Input 'rx_velocity' must be empty or hold 3 finite values, [3, 1] or [1, 3]."),
-            (dict(model="CDL-A", keep_los=True), "Input 'keep_los' must be false for 'CDL-A', which has no LOS path."),
+            (dict(model="CDL-A", flags="keeplos"), "Flag 'keeplos' cannot be set for 'CDL-A', which has no LOS path."),
+            (dict(model="CDL-A", flags="yes"), "Input 'flags' has the unknown flag 'yes'; allowed: 'uplink', 'normalize', 'keeplos', 'scale'."),
             (dict(model="CDL-A", window=[1e-6]),
              "Input 'window' must be empty or hold 2 finite values {start, end} in [s] with 0 <= start <= end."),
         ]

@@ -36,7 +36,7 @@ Channel coefficients of one link at one frequency over one segment
 - `"phase"`: [[get_channels_planar]] with the arrays at the positions of `rays` and the orientations of the snapshot;
   delays, path lengths and angles stay those of the ray-data positions. `"drift"`: [[get_channels_spherical]] with the
   arrays at the positions and orientations of the snapshot
-- Visibility regions (`vis_region` of the rays, flag `"sns_trp"` of [[ssf_rays]], TR 38.901 clause 7.6.14.1.3): each
+- Visibility regions (`vis_region` of the rays, flag `"sns"` of [[ssf_rays]], TR 38.901 clause 7.6.14.1.3): each
   ray reaches Tx element `e` with the amplitude factor $\sqrt{\alpha_e}$, $\alpha_e = \exp(-C d_e / D)$, C = 13 (eq.
   (7.6-58)), per element and ray before the port weights (input `tx_element_gain` of [[get_channels_planar]] or
   [[get_channels_spherical]]), computed per distinct Tx orientation; d_e is the distance of the element from the visible
@@ -102,7 +102,7 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
   `[n_ray, n_snap]` or `[n_ray, 1]`
 - **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
   - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
-  - `"use_absolute_delays"`: include the LOS delay in all delays (`"phase"`: of the ray-data positions)
+  - `"absolute"`: include the LOS delay in all delays (`"phase"`: of the ray-data positions)
 
 ## Returns:
 - Channel object: `center_freq` `[1]`; `tx_pos`, `rx_pos` (the snapshot positions), `tx_orientation`,
@@ -172,9 +172,9 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
         throw std::invalid_argument("Input 'link_gain_dB' cannot be empty.");
     if (!link_gain_dB.is_finite())
         throw std::invalid_argument("Input 'link_gain_dB' must be finite.");
-    flags.check({"oxygen", "use_absolute_delays"});
+    flags.check({"oxygen", "absolute"});
     const flag_list ox_flags = flags.has("oxygen") ? flag_list("oxygen") : flag_list(),               // for ssf_paths
-        abs_flags = flags.has("use_absolute_delays") ? flag_list("use_absolute_delays") : flag_list(); // for get_channels_*
+        abs_flags = flags.has("absolute") ? flag_list("absolute") : flag_list(); // for get_channels_*
     // Positions and orientations as [3, n] (qd_gbsm_cols: [1, 3] is one snapshot); empty = omitted
     const char *pn[4] = {"tx_pos", "rx_pos", "tx_orientation", "rx_orientation"};
     const arma::mat *pp[4] = {&tx_pos, &rx_pos, &tx_orientation, &rx_orientation};

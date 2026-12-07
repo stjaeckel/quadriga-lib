@@ -31,19 +31,21 @@ arma::uword quadriga_lib::icosphere(
     arma::Col<dtype> *length = nullptr,
     arma::Mat<dtype> *vert = nullptr,
     arma::Mat<dtype> *direction = nullptr,
-    bool direction_xyz = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
 - **`n_div`** — Number of subdivisions; generates 20 × n_div² faces
 - **`radius`** — Radius of icosphere in meters; finite and positive
-- **`direction_xyz`** *(optional)* — Output directions in Cartesian (true) or spherical azimuth/elevation (false)
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"xyz"`: output directions in Cartesian coordinates; without it, as spherical azimuth/elevation
 
 ## Outputs:
 - **`center`** — Face center coordinates in Cartesian space; each vector points radially outward from origin with magnitude equal to the inradius of the face; `[n_faces, 3]`
 - **`length`** *(optional)* — Distance from origin to face plane; equals the magnitude of each `center` vector; `[n_faces]`
 - **`vert`** *(optional)* — Vertex offsets from face center [x1,y1,z1,x2,y2,z2,x3,y3,z3]; `[n_faces, 9]`
-- **`direction`** *(optional)* — Directions of the vertex rays; spherical [az1,el1,az2,el2,az3,el3] or Cartesian [x1,y1,z1,x2,y2,z2,x3,y3,z3] per `direction_xyz` flag; `[n_faces, 6]` or `[n_faces, 9]`
+- **`direction`** *(optional)* — Directions of the vertex rays; spherical [az1,el1,az2,el2,az3,el3] or Cartesian
+  [x1,y1,z1,x2,y2,z2,x3,y3,z3] (flag `"xyz"`); `[n_faces, 6]` or `[n_faces, 9]`
 
 ## Returns:
 - Number of generated triangular faces (20 × n_div²)
@@ -52,8 +54,10 @@ MD!*/
 // Construct a geodesic polyhedron (icosphere), a convex polyhedron made from triangles
 template <typename dtype>
 arma::uword quadriga_lib::icosphere(arma::uword n_div, double radius_in, arma::Mat<dtype> &center, arma::Col<dtype> *length,
-                                    arma::Mat<dtype> *vert, arma::Mat<dtype> *direction, bool direction_xyz)
+                                    arma::Mat<dtype> *vert, arma::Mat<dtype> *direction, const flag_list &flags)
 {
+    flags.check({"xyz"});
+    const bool direction_xyz = flags.has("xyz");
     const dtype radius = dtype(radius_in);
     if (n_div == 0)
         throw std::invalid_argument("Input 'n_div' cannot be 0.");
@@ -188,7 +192,7 @@ arma::uword quadriga_lib::icosphere(arma::uword n_div, double radius_in, arma::M
 }
 
 template arma::uword quadriga_lib::icosphere(arma::uword n_div, double radius, arma::Mat<float> &center, arma::Col<float> *length,
-                                             arma::Mat<float> *vert, arma::Mat<float> *direction, bool direction_as_spheric);
+                                             arma::Mat<float> *vert, arma::Mat<float> *direction, const flag_list &flags);
 
 template arma::uword quadriga_lib::icosphere(arma::uword n_div, double radius, arma::Mat<double> &center, arma::Col<double> *length,
-                                             arma::Mat<double> *vert, arma::Mat<double> *direction, bool direction_as_spheric);
+                                             arma::Mat<double> *vert, arma::Mat<double> *direction, const flag_list &flags);

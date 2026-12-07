@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_lib.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Sum-of-sinusoids random number generator
@@ -26,7 +26,7 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
   which vanishes for `offset = pi/2 - arg(Z)` and for that value minus pi; the one with the
   smaller magnitude is applied, so the offset lies between -pi/2 and pi/2
 - One offset per generator; with two devices (`pos_b` given) it zeroes the mean of the two-device value
-  of [[sos_val]] with the same `spatial_freq_scale_b` and `reciprocal`
+  of [[sos_val]] with the same `spatial_freq_scale_b` and flag `'reciprocal'`
 - Two reciprocal devices at a position where the normalization of [[sos_val]] is singular (`c = -1`) throw
 - Effect on the statistics: the result is the field conditioned on a zero mean over the positions.
   The variance at a position drops from 1 to `1 - c^2 / v`, where `v` is the variance of the
@@ -48,7 +48,7 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
 ## Usage:
 ```
 [ phase_out, offset, mean_before ] = quadriga_lib.sos_remove_bias( spatial_freq, phase_in, pos, pos_b, ...
-    spatial_freq_scale_b, reciprocal );
+    spatial_freq_scale_b, flags );
 ```
 
 ## Inputs:
@@ -60,8 +60,10 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
 - **`pos_b`** *(optional)* — Positions of the second device; omitted or empty = one device;
   `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]` as for `pos`
 - **`spatial_freq_scale_b`** — Spatial-frequency scale of the second device as in [[sos_val]]; must be > 0;
-  other than 1 requires `pos_b` and `reciprocal = false`; default: 1
-- **`reciprocal`** — Two devices: the mode of [[sos_val]]; default: true
+  other than 1 requires `pos_b` and flags without `'reciprocal'`; default: 1
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default (omitted or `[]`): `{'reciprocal'}`; `{}` = none; a given list replaces the default list
+  - `'reciprocal'`: two devices: the reciprocal mode of [[sos_val]]
 
 ## Outputs:
 - **`phase_out`** — Corrected phases; `[n_coeff, n_gen]`
@@ -86,13 +88,13 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::mat pos = qd_mex_get_Mat<double>(prhs[2], false, "pos");
     const arma::mat pos_b = (nrhs < 4) ? arma::mat() : qd_mex_get_Mat<double>(prhs[3], false, "pos_b");
     const double spatial_freq_scale_b = (nrhs < 5) ? 1.0 : qd_mex_get_scalar<double>(prhs[4], "spatial_freq_scale_b", 1.0);
-    const bool reciprocal = (nrhs < 6) ? true : qd_mex_get_scalar<bool>(prhs[5], "reciprocal", true);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 6) ? nullptr : prhs[5], {"reciprocal"}, "flags");
 
     arma::mat offset, mean_before;
     arma::mat *p_offset = (nlhs > 1) ? &offset : nullptr;
     arma::mat *p_mean_before = (nlhs > 2) ? &mean_before : nullptr;
 
-    CALL_QD(quadriga_lib::sos_remove_bias<double>(spatial_freq, phase, pos, pos_b, spatial_freq_scale_b, reciprocal, p_offset, p_mean_before));
+    CALL_QD(quadriga_lib::sos_remove_bias<double>(spatial_freq, phase, pos, pos_b, spatial_freq_scale_b, flags, p_offset, p_mean_before));
 
     plhs[0] = qd_mex_copy2matlab(&phase);
     if (nlhs > 1)

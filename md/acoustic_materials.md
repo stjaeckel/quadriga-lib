@@ -114,7 +114,7 @@ findings are recorded as stage-2b issues in the meantime. A complete table matte
   looked up exactly, then by its part before the first dot; there is no other fallback. Names are case-sensitive,
   snake_case, without dots, so that Blender's duplicates (`concrete.001`) map to the row `concrete`. A name that
   matches no row becomes "no material" (index 0, air) without a warning unless the reader is called with
-  `csv_strict`.
+  the flag `"strictmtl"`.
 
 ### 1.7 Rules for designing rows
 

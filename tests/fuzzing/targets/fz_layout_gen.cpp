@@ -121,7 +121,7 @@ static void stage_layout(fz::input &in)
 
     quadriga_lib::layout L;
     bool ok = false;
-    fz::clean([&] { L = quadriga_lib::generate_layout(type, n_ut, fc, spacing, grid, area, bs, ut, indoor, opt, per_cell, seed); ok = true; });
+    fz::clean([&] { L = quadriga_lib::generate_layout(type, n_ut, fc, spacing, grid, area, bs, ut, indoor, opt, qdt_flags({{"percell", per_cell}}), seed); ok = true; });
     if (!ok)
         return;
     fz::clean([&] { L.is_valid(); });
@@ -147,7 +147,7 @@ static void stage_layout(fz::input &in)
             for (auto &v : L.tx.cell)
                 v = in.ConsumeIntegralInRange<unsigned>(0, 2);
         }
-        fz::clean([&] { quadriga_lib::drop_terminals(L, n2, bounds, ut2, ind2, opt2, in.ConsumeBool(), in.ConsumeIntegralInRange<int>(-1, 50), ut_pos); });
+        fz::clean([&] { quadriga_lib::drop_terminals(L, n2, bounds, ut2, ind2, opt2, qdt_flags({{"percell", in.ConsumeBool()}}), in.ConsumeIntegralInRange<int>(-1, 50), ut_pos); });
         fz::clean([&] { L.is_valid(); });
     }
 
@@ -182,7 +182,7 @@ static void stage_layout(fz::input &in)
         arma::vec ori;
         if (in.ConsumeBool())
             ori = arma::vec(near(in, 3)).transform([&](double) { return num(in, -7.0, 7.0); });
-        fz::clean([&] { quadriga_lib::set_orientation(L.rx, ori, {}, in.ConsumeBool()); });
+        fz::clean([&] { quadriga_lib::set_orientation(L.rx, ori, {}, qdt_flags({{"force", in.ConsumeBool()}})); });
     }
     fz::clean([&] { L.is_valid(); });
 
@@ -221,7 +221,7 @@ static void stage_layout(fz::input &in)
             grip_args[in.ConsumeBool() ? "device_size" : "x"] = arma::mat{num(in, 0.0, 0.3), num(in, 0.0, 0.3), num(in, 0.0, 0.3)};
         if (L.center_freq.n_elem == 0 && in.ConsumeBool())
             L.center_freq = arma::vec{3.5e9};
-        fz::clean([&] { quadriga_lib::set_grip(L, grip_args, quadriga_lib::uint_list(idx), share, in.ConsumeBool(), in.ConsumeIntegralInRange<int>(-1, 50)); });
+        fz::clean([&] { quadriga_lib::set_grip(L, grip_args, quadriga_lib::uint_list(idx), share, qdt_flags({{"orientation", in.ConsumeBool()}}), in.ConsumeIntegralInRange<int>(-1, 50)); });
         fz::clean([&] { L.is_valid(); });
     }
 }
@@ -301,7 +301,7 @@ static void stage_tr38901(fz::input &in)
     arma::umat ci;
     const int omask = in.ConsumeIntegralInRange<int>(0, 7);
     fz::clean([&] { quadriga_lib::get_channels_tr38901(bs, ut, scen, fc, n_ut, in.ConsumeIntegralInRange<int>(0, 100), {}, grid, {}, {},
-                                                       ut_t, ind_t, tg, m, l, o, a, lk, qdt_flags({{"link_gain", lg}, {"uplink", up}, {"oxygen", oxy}, {"wrap", wrap}}), o2i, bw, n_ray_max, ut_pos, {},
+                                                       ut_t, ind_t, tg, m, l, o, a, lk, qdt_flags({{"pathloss", lg}, {"uplink", up}, {"oxygen", oxy}, {"wrap", wrap}}), o2i, bw, n_ray_max, ut_pos, {},
                                                        (omask & 1) ? &gain : nullptr, (omask & 2) ? &Lo : nullptr, (omask & 4) ? &ci : nullptr); });
 }
 
@@ -341,7 +341,8 @@ static void stage_cdl_tdl(fz::input &in)
         arma::cx_cube corr;
         const bool use_corr = in.ConsumeIntegralInRange<int>(0, 3) == 0;
         fz::clean([&] { quadriga_lib::get_channels_cdl(ta, ra, model, fc, n_drop, seed, ds_kf, tg, tv, rv, to, ro, spread, mean, window,
-                                                       up, norm, keep_los, scale_rays, use_corr ? &corr : nullptr); });
+                                                       qdt_flags({{"uplink", up}, {"normalize", norm}, {"keeplos", keep_los}, {"scale", scale_rays}}),
+                                                       use_corr ? &corr : nullptr); });
     }
     else
     {
@@ -381,7 +382,7 @@ static void stage_cdl_tdl(fz::input &in)
             bdir = arma::vec(near(in, 4)).transform([&](double) { return num(in, -180.0, 180.0); });
         const arma::uword n_sin = in.ConsumeBool() ? 32 : in.size(40);
         fz::clean([&] { quadriga_lib::get_channels_tdl(model, n_tx, n_rx, fc, n_drop, seed, ds_kf, tg, fd, fs, corr, los, txb, rxb, bdir,
-                                                       window, n_sin, up, norm); });
+                                                       window, n_sin, qdt_flags({{"uplink", up}, {"normalize", norm}})); });
     }
 }
 

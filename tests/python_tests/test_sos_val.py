@@ -32,7 +32,7 @@ class test_case(unittest.TestCase):
         self.ref = np.array([[2.0, 1.0], [1.0, 0.0], [0.0, -1.0]])
 
         # Second device; with two sinusoids the permutation of the two-device generator swaps them, so for
-        # reciprocal=False s(a, b) = cos( pi/2 (a_x + b_y) + phi_0 ) + cos( pi/2 (a_y + b_x) + phi_1 )
+        # flags=[] s(a, b) = cos( pi/2 (a_x + b_y) + phi_0 ) + cos( pi/2 (a_y + b_x) + phi_1 )
         self.pos_b = np.array([[0.5, 1.0, 0.0], [2.0, 0.0, 0.0], [1.0, 3.0, 0.0]])
 
     def test_basic_call(self):
@@ -47,25 +47,25 @@ class test_case(unittest.TestCase):
 
     def test_keyword_arguments(self):
         ref = quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, self.pos_b, spatial_freq_scale_b=2.0,
-                                   reciprocal=False, uniform=True, use_kernel=1)
+                                   flags="uniform", use_kernel=1)
         val = quadriga_lib.sos.val(spatial_freq=self.spatial_freq, phase=self.phase, pos=self.pos, pos_b=self.pos_b,
-                                   spatial_freq_scale_b=2.0, reciprocal=False, uniform=True, use_kernel=1)
+                                   spatial_freq_scale_b=2.0, flags="uniform", use_kernel=1)
         npt.assert_array_equal(val, ref)
 
     def test_optional_inputs(self):
         ref = quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, use_kernel=1)
 
-        # None and empty arrays are the same as omitted; reciprocal has no effect for one device
+        # None and empty arrays are the same as omitted; "reciprocal" has no effect for one device
         val = quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, pos_b=None, spatial_freq_scale_b=1.0,
-                                   reciprocal=True, uniform=False, use_kernel=1)
+                                   flags="reciprocal", use_kernel=1)
         npt.assert_array_equal(val, ref)
         val = quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, pos_b=np.zeros((0, 3)), use_kernel=1)
         npt.assert_array_equal(val, ref)
-        val = quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, reciprocal=False, use_kernel=1)
+        val = quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, flags=[], use_kernel=1)
         npt.assert_array_equal(val, ref)
 
         # uniform
-        val = quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, uniform=True, use_kernel=1)
+        val = quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, flags="uniform", use_kernel=1)
         npt.assert_allclose(val, [[0.9772498680518208, 0.8413447460685429], [0.8413447460685429, 0.5],
                                   [0.5, 0.15865525393145707]], atol=1e-14, rtol=0)
 
@@ -79,7 +79,7 @@ class test_case(unittest.TestCase):
         p, q, phi = self.pos, self.pos_b, self.phase
         ref2 = np.column_stack([np.cos(np.pi / 2 * (p[:, 0] + q[:, 1]) + phi[0, g]) +
                                 np.cos(np.pi / 2 * (p[:, 1] + q[:, 0]) + phi[1, g]) for g in range(2)])
-        val2 = quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, self.pos_b, reciprocal=False,
+        val2 = quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, self.pos_b, flags=[],
                                     use_kernel=1)
         npt.assert_allclose(val2, ref2, atol=1e-14, rtol=0)
         self.assertGreater(np.max(np.abs(val2 - val)), 0.1)
@@ -88,13 +88,13 @@ class test_case(unittest.TestCase):
         origin = np.zeros((3, 3))
         for scale in (1.0, 2.0):
             val = quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, origin, spatial_freq_scale_b=scale,
-                                       reciprocal=False, use_kernel=1)
+                                       flags=[], use_kernel=1)
             npt.assert_allclose(val, ref, atol=1e-14, rtol=0)
 
         # Frequency scale of the second device: a scale of 2 equals doubled positions of the second device
         val = quadriga_lib.sos.val(self.spatial_freq, self.phase, origin, self.pos_b, spatial_freq_scale_b=2.0,
-                                   reciprocal=False, use_kernel=1)
-        val2 = quadriga_lib.sos.val(self.spatial_freq, self.phase, origin, 2.0 * self.pos_b, reciprocal=False,
+                                   flags=[], use_kernel=1)
+        val2 = quadriga_lib.sos.val(self.spatial_freq, self.phase, origin, 2.0 * self.pos_b, flags=[],
                                     use_kernel=1)
         npt.assert_allclose(val, val2, atol=1e-14, rtol=0)
 
@@ -136,21 +136,20 @@ class test_case(unittest.TestCase):
             self.assertEqual(val.dtype, np.float64)
             npt.assert_allclose(val, ref, atol=1e-6, rtol=0)  # float32 input
 
-        # Integer and bool scalars
-        val = quadriga_lib.sos.val(*args, spatial_freq_scale_b=1, reciprocal=np.bool_(True), uniform=np.bool_(False),
-                                   use_kernel=np.int32(1))
+        # Integer scalars, numpy strings and a tuple of flags
+        val = quadriga_lib.sos.val(*args, spatial_freq_scale_b=1, flags=[np.str_("reciprocal")], use_kernel=np.int32(1))
         npt.assert_array_equal(val, ref)
-        val = quadriga_lib.sos.val(*args, uniform=np.bool_(True), use_kernel=1)
-        npt.assert_array_equal(val, quadriga_lib.sos.val(*args, uniform=True, use_kernel=1))
-        val = quadriga_lib.sos.val(*args, spatial_freq_scale_b=np.int32(2), reciprocal=np.bool_(False), use_kernel=1)
-        npt.assert_array_equal(val, quadriga_lib.sos.val(*args, spatial_freq_scale_b=2.0, reciprocal=False,
+        val = quadriga_lib.sos.val(*args, flags=("reciprocal", "uniform"), use_kernel=1)
+        npt.assert_array_equal(val, quadriga_lib.sos.val(*args, flags=["reciprocal", "uniform"], use_kernel=1))
+        val = quadriga_lib.sos.val(*args, spatial_freq_scale_b=np.int32(2), flags=[], use_kernel=1)
+        npt.assert_array_equal(val, quadriga_lib.sos.val(*args, spatial_freq_scale_b=2.0, flags=[],
                                                          use_kernel=1))
 
     def test_inputs_not_modified(self):
         args = [self.spatial_freq, self.phase, self.pos, self.pos_b]
         copies = [a.copy() for a in args]
         quadriga_lib.sos.val(*args)
-        quadriga_lib.sos.val(*args, spatial_freq_scale_b=2.0, reciprocal=False)
+        quadriga_lib.sos.val(*args, spatial_freq_scale_b=2.0, flags=[])
         for a, c in zip(args, copies):
             npt.assert_array_equal(a, c)
 
@@ -164,14 +163,14 @@ class test_case(unittest.TestCase):
             quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, pos_b=self.pos_b[:2, :])
         self.assertIn("pos_b", str(ctx.exception))
 
-        # A frequency scale other than 1 needs a second device and reciprocal=False
+        # A frequency scale other than 1 needs a second device and flags without "reciprocal"
         with self.assertRaises(ValueError) as ctx:
-            quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, spatial_freq_scale_b=2.0, reciprocal=False)
+            quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, spatial_freq_scale_b=2.0, flags=[])
         self.assertEqual(str(ctx.exception), "Input 'spatial_freq_scale_b' other than 1 requires 'pos_b'.")
 
         with self.assertRaises(ValueError) as ctx:
             quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, pos_b=self.pos_b, spatial_freq_scale_b=2.0)
-        self.assertEqual(str(ctx.exception), "Input 'spatial_freq_scale_b' other than 1 requires 'reciprocal = false'.")
+        self.assertEqual(str(ctx.exception), "Input 'spatial_freq_scale_b' other than 1 cannot be used with the flag 'reciprocal'.")
 
         with self.assertRaises(ValueError) as ctx:
             quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, use_kernel=3)
@@ -183,7 +182,7 @@ class test_case(unittest.TestCase):
         with self.assertRaises(TypeError):
             quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, no_such_argument=1)
         with self.assertRaises(TypeError):
-            quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, uniform="yes")
+            quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, flags=True)
         with self.assertRaises(TypeError):
             quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, use_kernel=1.0)
         for removed in ("phase_b", "acf", "dist"):  # inputs of the former two-map model
@@ -202,16 +201,16 @@ class test_case(unittest.TestCase):
 
 
     def test_none_and_flag_types(self):
-        # uniform and reciprocal: None selects the default (False, True), other types than bool raise TypeError
+        # flags: None selects the default list ["reciprocal"], other types than str or a list of str raise TypeError
         ref = quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, self.pos_b, use_kernel=1)
-        val = quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, self.pos_b, uniform=None, reciprocal=None,
-                                   use_kernel=1)
+        val = quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, self.pos_b, flags=None, use_kernel=1)
         npt.assert_array_equal(val, ref)
-        for flag in ("uniform", "reciprocal"):
-            for bad in (2.5, 1):
-                with self.assertRaises(TypeError) as ctx:
-                    quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, self.pos_b, **{flag: bad})
-                self.assertIn(f"'{flag}'", str(ctx.exception))
+        for bad in (2.5, 1, True):
+            with self.assertRaises(TypeError) as ctx:
+                quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, self.pos_b, flags=bad)
+            self.assertIn("'flags'", str(ctx.exception))
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'reciprocal', 'uniform'."):
+            quadriga_lib.sos.val(self.spatial_freq, self.phase, self.pos, flags="yes")
 
 if __name__ == "__main__":
     unittest.main()

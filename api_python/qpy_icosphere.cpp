@@ -19,17 +19,17 @@ Construct a geodesic polyhedron from recursive icosahedron subdivision
 ## Usage:
 ```
 # Output as tuple
-data = quadriga_lib.RTtools.icosphere( n_div, radius, *, direction_xyz )
+data = quadriga_lib.RTtools.icosphere( n_div, radius, *, flags )
 
 # Unpacked outputs
-center, length, vert, direction = quadriga_lib.RTtools.icosphere( n_div, radius, *, direction_xyz )
+center, length, vert, direction = quadriga_lib.RTtools.icosphere( n_div, radius, *, flags )
 ```
 
 ## Inputs:
 - **`n_div`** — Number of subdivisions; generates 20 · n_div² faces
 - **`radius`** — Radius of icosphere in meters; finite and positive
-- **`direction_xyz`** — Output directions in Cartesian (true) or spherical
-  azimuth/elevation (false); default: false
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"xyz"`: output directions in Cartesian coordinates; without it, as spherical azimuth/elevation
 
 ## Outputs:
 - **`center`** — Face center coordinates in Cartesian space; each vector points radially outward
@@ -38,12 +38,12 @@ center, length, vert, direction = quadriga_lib.RTtools.icosphere( n_div, radius,
   `center` vector; `(n_faces,)`
 - **`vert`** — Vertex offsets from face center `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; `(n_faces, 9)`
 - **`direction`** — Directions of the vertex rays; spherical `{az1,el1,az2,el2,az3,el3}` or Cartesian
-  `{x1,y1,z1,x2,y2,z2,x3,y3,z3}` per `direction_xyz` flag; `(n_faces, 6)` or `(n_faces, 9)`
+  `{x1,y1,z1,x2,y2,z2,x3,y3,z3}` (flag `"xyz"`); `(n_faces, 6)` or `(n_faces, 9)`
 MD!*/
 
-py::tuple icosphere(arma::uword n_div, double radius, py::handle direction_xyz)
+py::tuple icosphere(arma::uword n_div, double radius, py::handle flags)
 {
-    const bool direction_xyz_b = qd_python_flag(direction_xyz, false, "direction_xyz");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     // The largest output (20 * n_div^2 faces, 9 values each) must fit into 64 bits, checked before the outputs are
     // allocated (same check and message as in C++)
@@ -51,7 +51,7 @@ py::tuple icosphere(arma::uword n_div, double radius, py::handle direction_xyz)
     if (n_div != 0 && (n_div > uword_max / n_div || n_div * n_div > uword_max / 180))
         throw std::invalid_argument("Input 'n_div' is too large.");
     const arma::uword n_faces = 20 * n_div * n_div;
-    const arma::uword n_dir_cols = direction_xyz_b ? 9 : 6;
+    const arma::uword n_dir_cols = flags_l.has("xyz") ? 9 : 6;
 
     arma::mat center, vert, direction;
     arma::vec length;
@@ -61,7 +61,7 @@ py::tuple icosphere(arma::uword n_div, double radius, py::handle direction_xyz)
     auto vert_p = qd_python_init_output(n_faces, 9, &vert);
     auto cdirection_p = qd_python_init_output(n_faces, n_dir_cols, &direction);
 
-    quadriga_lib::icosphere<double>(n_div, radius, center, &length, &vert, &direction, direction_xyz_b);
+    quadriga_lib::icosphere<double>(n_div, radius, center, &length, &vert, &direction, flags_l);
 
     return py::make_tuple(center_p, length_p, vert_p, cdirection_p);
 }

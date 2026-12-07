@@ -128,7 +128,7 @@ TEST_CASE("Get Channels IRS - Minimal test")
                                            {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                            fbs_pos_1, fbs_pos_1, path_gain, path_length, M,
                                            fbs_pos_2, fbs_pos_2, path_gain, path_length, M,
-                                           coeff, delay, 0, -6.0, f0, "use_absolute_delays", &aod, &eod, &aoa, &eoa,
+                                           coeff, delay, 0, -6.0, f0, "absolute", &aod, &eod, &aoa, &eoa,
                                            {}, {}, &keep);
 
     // First path: 0.2 path gain times 3, the in-phase sum of the 3 IRS elements (each reflects once); the other
@@ -158,7 +158,7 @@ TEST_CASE("Get Channels IRS - Minimal test")
                                            {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                            fbs_pos_1, fbs_pos_1, path_gain, path_length, M,
                                            fbs_pos_2, fbs_pos_2, path_gain, path_length, M,
-                                           coeff, delay, 1, -6.0, f0, "use_absolute_delays", &aod, &eod, &aoa, &eoa);
+                                           coeff, delay, 1, -6.0, f0, "absolute", &aod, &eod, &aoa, &eoa);
 
     CHECK(coeff.n_elem == 0);
     CHECK(delay.n_elem == 0);
@@ -184,8 +184,11 @@ TEST_CASE("Tools - Combine IRS Coord")
     std::vector active_path(3, true);
     REQUIRE_THROWS_AS(quadriga_lib::combine_irs_coord({Ix, Iy, Iz},
                                                       n_interact_1, interact_coord_1, n_interact_2, interact_coord_2,
-                                                      n_interact, interact_coord, 1, 1, active_path),
+                                                      n_interact, interact_coord, {"reverse1", "reverse2"}, active_path),
                       std::invalid_argument);
+    CHECK_THROWS_WITH(quadriga_lib::combine_irs_coord({Ix, Iy, Iz}, n_interact_1, interact_coord_1, n_interact_2, interact_coord_2,
+                                                      n_interact, interact_coord, "bogus"),
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'reverse1', 'reverse2'.");
 
     active_path = std::vector(4, true);
     quadriga_lib::combine_irs_coord({Ix, Iy, Iz},
@@ -206,7 +209,7 @@ TEST_CASE("Tools - Combine IRS Coord")
     // Reverse first segment
     quadriga_lib::combine_irs_coord({Ix, Iy, Iz},
                                     n_interact_1, interact_coord_1, n_interact_2, interact_coord_2,
-                                    n_interact, interact_coord, 1, 0);
+                                    n_interact, interact_coord, "reverse1");
 
     T = {{8, 2, 10, 8, 2, 10, 12, 12, 10, 10, 12, 12},
          {2, 2, 10, 2, 2, 10, 2, 8, 10, 10, 2, 8},
@@ -216,7 +219,7 @@ TEST_CASE("Tools - Combine IRS Coord")
     // Reverse both segments
     quadriga_lib::combine_irs_coord({Ix, Iy, Iz},
                                     n_interact_1, interact_coord_1, n_interact_2, interact_coord_2,
-                                    n_interact, interact_coord, 1, 1);
+                                    n_interact, interact_coord, {"reverse1", "reverse2"});
 
     T = {{8, 2, 10, 8, 2, 10, 12, 12, 10, 10, 12, 12},
          {2, 2, 10, 2, 2, 10, 8, 2, 10, 10, 8, 2},
@@ -227,7 +230,7 @@ TEST_CASE("Tools - Combine IRS Coord")
     active_path[0] = false;
     quadriga_lib::combine_irs_coord({Ix, Iy, Iz},
                                     n_interact_1, interact_coord_1, n_interact_2, interact_coord_2,
-                                    n_interact, interact_coord, 0, 1, active_path);
+                                    n_interact, interact_coord, "reverse2", active_path);
 
     CHECK(n_interact.n_elem == 3);
     CHECK(n_interact(0) == 5);
@@ -244,7 +247,7 @@ TEST_CASE("Tools - Combine IRS Coord")
     active_path[3] = false;
     quadriga_lib::combine_irs_coord({Ix, Iy, Iz},
                                     n_interact_1, interact_coord_1, n_interact_2, interact_coord_2,
-                                    n_interact, interact_coord, 0, 0, active_path);
+                                    n_interact, interact_coord, {}, active_path);
 
     CHECK(n_interact.n_elem == 1);
     CHECK(n_interact(0) == 1);
@@ -290,7 +293,7 @@ TEST_CASE("Tools - Combine IRS Coord inactive")
                                     n_interact_1, interact_coord_1,
                                     n_interact_2, interact_coord_2,
                                     n_interact, interact_coord,
-                                    false, false, active_path);
+                                    {}, active_path);
 
     // Two active paths, each with 3 interaction points: seg1 + IRS + seg2
     REQUIRE(n_interact.n_elem == 2);
@@ -351,7 +354,7 @@ TEST_CASE("Get Channels IRS - Delay is the sum of both segment path lengths")
                                                {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                                {50.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                                f1, l1, g, pl1, M, f2, l2, g, pl2, M,
-                                               cc, dl, 0, -200.0, fc, "use_absolute_delays");
+                                               cc, dl, 0, -200.0, fc, "absolute");
         REQUIRE(dl.n_slices == 1);
         CHECK(std::abs(dl(0) * C - L) < 1e-6);
         CHECK(std::abs(cc(0) / std::abs(cc(0)) - std::polar(1.0, -k * L)) < 1e-6);
@@ -564,7 +567,7 @@ TEST_CASE("Get Channels IRS - center_freq: NaN is 0, negative and Inf throw")
     arma::cx_cube cc;
     arma::cube dl;
     CHECK_THROWS_WITH(quadriga_lib::get_channels_irs(ant, ant, irs, tx, o, rx, o, ip, o, fb, fb, g, l, M, fb, fb, g, l, M, cc, dl, 0, -140.0, 0.0, "bogus"),
-                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'use_absolute_delays'.");
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'absolute'.");
     run(0.0, cc, dl);
     arma::cx_cube c_nan;
     arma::cube d_nan;
@@ -727,14 +730,14 @@ TEST_CASE("Get Channels IRS - Each element reflects once")
 
     arma::cx_cube A, B;
     arma::cube a_dl, a_az, a_el, b_dl, b_az, b_el;
-    quadriga_lib::get_channels_spherical<double>(tx, ide, tp, to, ip, io, f1, f1, g1, l, M1, A, a_dl, fc, "use_absolute_delays", {}, &a_az, &a_el);
-    quadriga_lib::get_channels_spherical<double>(ide, rx, ip, io, rp, ro, f2, f2, g2, l, M2, B, b_dl, fc, "use_absolute_delays", {},
+    quadriga_lib::get_channels_spherical<double>(tx, ide, tp, to, ip, io, f1, f1, g1, l, M1, A, a_dl, fc, "absolute", {}, &a_az, &a_el);
+    quadriga_lib::get_channels_spherical<double>(ide, rx, ip, io, rp, ro, f2, f2, g2, l, M2, B, b_dl, fc, "absolute", {},
                                                  nullptr, nullptr, &b_az, &b_el);
 
     arma::cx_cube cc;
     arma::cube dl, aod, eod, aoa, eoa;
     quadriga_lib::get_channels_irs<double>(tx, rx, irs, tp, to, rp, ro, ip, io, f1, f1, g1, l, M1, f2, f2, g2, l, M2,
-                                           cc, dl, 0, -300.0, fc, "use_absolute_delays", &aod, &eod, &aoa, &eoa);
+                                           cc, dl, 0, -300.0, fc, "absolute", &aod, &eod, &aoa, &eoa);
     REQUIRE(cc.n_slices == 4);
 
     // Reference by explicit loops (the test binary links no BLAS)

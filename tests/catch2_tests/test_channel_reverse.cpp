@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "quadriga_lib.hpp"
+#include "qd_test_flags.hpp"
 
 #include <any>
 #include <string>
@@ -201,7 +202,7 @@ TEST_CASE("channel_reverse - equals the uplink of qrt_file_read")
         std::vector<arma::fmat> coord;
     } d, u;
     for (read_t *x : {&d, &u})
-        quadriga_lib::qrt_file_read<double>(fn, {}, 0, x == &u, true, nullptr, &x->tx_pos, &x->tx_ori, &x->rx_pos, &x->rx_ori,
+        quadriga_lib::qrt_file_read<double>(fn, {}, 0, qdt_flags({{"uplink", x == &u}, {"normalize", true}}), nullptr, &x->tx_pos, &x->tx_ori, &x->rx_pos, &x->rx_ori,
                                             &x->fbs, &x->lbs, &x->pg, &x->pl, &x->M, &x->aod, &x->eod, &x->aoa, &x->eoa, &x->pc,
                                             &x->n_int, &x->coord);
 
@@ -264,12 +265,12 @@ TEST_CASE("channel_reverse - the reversed paths give the uplink of get_channels_
     arma::cx_cube cd, cu;
     arma::cube dd, du;
     quadriga_lib::get_channels_spherical(A, S, c.tx_pos, c.tx_orientation, c.rx_pos, c.rx_orientation, fbs, lbs,
-                                         c.path_gain[0], pl, c.polmat[0], cd, dd, 3.5e9, "use_absolute_delays");
+                                         c.path_gain[0], pl, c.polmat[0], cd, dd, 3.5e9, "absolute");
     c.coeff = {cd}, c.delay = {dd};
     auto r = c;
     quadriga_lib::channel_reverse(r);
     quadriga_lib::get_channels_spherical(S, A, r.tx_pos, r.tx_orientation, r.rx_pos, r.rx_orientation, r.fbs_pos[0],
-                                         r.lbs_pos[0], r.path_gain[0], r.path_length[0], r.polmat[0], cu, du, 3.5e9, "use_absolute_delays");
+                                         r.lbs_pos[0], r.path_gain[0], r.path_length[0], r.polmat[0], cu, du, 3.5e9, "absolute");
     REQUIRE(cu.n_rows == cd.n_cols);
     const double tol = 1e-12 * arma::abs(cd).max(); // Same arithmetic in the other order
     for (arma::uword p = 0; p < 4; ++p)

@@ -67,7 +67,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay, aod, eod, aoa, eoa = re_im(channel.spherical(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            2997924580.0, flags=["use_absolute_delays"], angles=True))
+            2997924580.0, flags=["absolute"], angles=True))
 
         aod_d = np.degrees(aod)
         eod_d = np.degrees(eod)
@@ -114,7 +114,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
         npt.assert_almost_equal(delay[:, :, 0], np.array([[d0, d1], [d1, d0]]) / C, decimal=11)
         npt.assert_almost_equal(delay[:, :, 1], np.array([[e0, e2], [e1, e3]]) / C, decimal=11)
 
-        # Phase (use_absolute_delays=True so delay is not subtracted)
+        # Phase (flag "absolute", so the delay is not subtracted)
         fc = 2997924580.0
         wavelength = C / fc
         wk = 2.0 * PI / wavelength
@@ -247,7 +247,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay, aod, eod, aoa, eoa = re_im(channel.spherical(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            2997924580.0, flags=["use_absolute_delays", "add_fake_los_path"], angles=True))
+            2997924580.0, flags=["absolute", "losfirst"], angles=True))
 
         self.assertEqual(cr.shape[2], 3)
         self.assertEqual(delay.shape[2], 3)
@@ -297,7 +297,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays", "add_fake_los_path"]))
+            0.0, flags=["absolute", "losfirst"]))
 
         self.assertEqual(cr.shape[2], 2)
         # Fake LOS slice 0 must be zero
@@ -322,7 +322,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay = re_im(channel.spherical(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M, 0.0,
-            flags=["add_fake_los_path"]))
+            flags=["losfirst"]))
 
         self.assertEqual(cr.shape[2], 2)
         npt.assert_almost_equal(ci[:, :, 0], np.zeros((3, 3)), decimal=5)
@@ -350,7 +350,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay, aod, eod, aoa = re_im(channel.spherical(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M, 0.0,
-            flags=["use_absolute_delays"], angles=True))[:6]
+            flags=["absolute"], angles=True))[:6]
 
         self.assertEqual(cr.shape, (1, 1, 1))
         npt.assert_almost_equal(cr[0, 0, 0], 36.0, decimal=4)
@@ -371,7 +371,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay, aod, eod, aoa, eoa = re_im(channel.spherical(
             tx, rx, [0, 0, 0], [0, 0, 0], [dist, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M, 0.0,
-            flags=["use_absolute_delays"], angles=True))
+            flags=["absolute"], angles=True))
 
         self.assertEqual(cr.shape, (1, 1, 1))
         self.assertAlmostEqual(ci[0, 0, 0], 0.0, places=12)
@@ -392,7 +392,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay, aod, eod, aoa, eoa = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [0, dist, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays"], angles=True))
+            0.0, flags=["absolute"], angles=True))
 
         self.assertAlmostEqual(aod[0, 0, 0], PI / 2, places=5)
         self.assertAlmostEqual(aoa[0, 0, 0] + PI / 2, 0.0, places=5)
@@ -409,7 +409,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay, aod, eod, aoa, eoa = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [0, 0, height], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays"], angles=True))
+            0.0, flags=["absolute"], angles=True))
 
         self.assertAlmostEqual(eod[0, 0, 0], PI / 2, places=5)
         self.assertAlmostEqual(eoa[0, 0, 0] + PI / 2, 0.0, places=5)
@@ -425,7 +425,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay, aod, eod, aoa, eoa = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [d, d, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M, 0.0,
-            flags=["use_absolute_delays"], angles=True))
+            flags=["absolute"], angles=True))
 
         self.assertAlmostEqual(aod[0, 0, 0], PI / 4, places=5)
         self.assertAlmostEqual(eod[0, 0, 0], 0.0, places=5)
@@ -443,7 +443,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay, aod, eod, aoa, eoa = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [-dist, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays"], angles=True))
+            0.0, flags=["absolute"], angles=True))
 
         # AOD toward -x: cos(aod) == -1
         self.assertAlmostEqual(math.cos(aod[0, 0, 0]) + 1.0, 0.0, places=5)
@@ -462,7 +462,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay, aod, eod, aoa, eoa = re_im(channel.spherical(
             ant, ant, [Tx, Ty, Tz], [0, 0, 0], [Rx, Ry, Rz], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays"], angles=True))
+            0.0, flags=["absolute"], angles=True))
 
         self.assertAlmostEqual(delay[0, 0, 0], dist / C, places=12)
         self.assertAlmostEqual(aod[0, 0, 0], 0.0, places=5)
@@ -485,7 +485,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay, aod, eod, aoa, eoa = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], fbs_pos, lbs_pos, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays"], angles=True))
+            0.0, flags=["absolute"], angles=True))
 
         # path_length is longer than the TX-FBS-LBS-RX polyline: the delay follows path_length
         self.assertAlmostEqual(delay[0, 0, 0], path_length[0] / C, places=12)
@@ -502,7 +502,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
         for L, L_exp in ((100.0 + 40.0 * math.sqrt(2.0), 100.0 + 40.0 * math.sqrt(2.0)), (0.0, 140.0)):
             cr, ci, delay = re_im(channel.spherical(
                 ant, ant, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], fbs_pos, lbs_pos, np.array([1.0]),
-                np.array([L]), make_M(1), fc, flags=["use_absolute_delays"]))
+                np.array([L]), make_M(1), fc, flags=["absolute"]))
             self.assertAlmostEqual(delay[0, 0, 0] * C, L_exp, places=6)
             k = 2.0 * PI * fc / C
             self.assertAlmostEqual(cr[0, 0, 0], math.cos(k * L_exp), places=6)
@@ -519,7 +519,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays"]))
+            0.0, flags=["absolute"]))
 
         self.assertAlmostEqual(ci[0, 0, 0], 0.0, places=5)
         self.assertGreater(cr[0, 0, 0], 0.0)
@@ -538,7 +538,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr_abs, ci_abs, d_abs = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [dist, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            flags=["use_absolute_delays"], **kwargs))
+            flags=["absolute"], **kwargs))
 
         cr_rel, ci_rel, d_rel = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [dist, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M, **kwargs))
@@ -562,11 +562,11 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr_f, ci_f, d_f = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [dist, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            fc, flags=["use_absolute_delays"]))
+            fc, flags=["absolute"]))
 
         cr_0, ci_0, d_0 = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [dist, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays"]))
+            0.0, flags=["absolute"]))
 
         # Amplitudes match
         self.assertAlmostEqual(amp2(cr_f, ci_f)[0, 0, 0], amp2(cr_0, ci_0)[0, 0, 0], places=8)
@@ -595,7 +595,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays"]))
+            0.0, flags=["absolute"]))
 
         # Amplitude = 1 (|M_VV| = 1)
         self.assertAlmostEqual(amp2(cr, ci)[0, 0, 0], 1.0, places=5)
@@ -616,15 +616,15 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr_vh, ci_vh, _ = re_im(channel.spherical(
             probe, probe, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length,
-            M_vh, 0.0, flags=["use_absolute_delays"]))
+            M_vh, 0.0, flags=["absolute"]))
 
         cr_vv, ci_vv, _ = re_im(channel.spherical(
             probe, probe, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length,
-            M_vv, 0.0, flags=["use_absolute_delays"]))
+            M_vv, 0.0, flags=["absolute"]))
 
         cr_z, ci_z, _ = re_im(channel.spherical(
             probe, probe, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length,
-            M_z, 0.0, flags=["use_absolute_delays"]))
+            M_z, 0.0, flags=["absolute"]))
 
         self.assertGreater(np.sum(amp2(cr_vh, ci_vh) ** 2), 1e-6)
         self.assertGreater(np.sum(amp2(cr_vv, ci_vv) ** 2), 1e-6)
@@ -685,7 +685,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay, aod, eod, aoa, eoa = re_im(channel.spherical(
             tx, rx, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M, 0.0,
-            flags=["use_absolute_delays"], angles=True))
+            flags=["absolute"], angles=True))
 
         for arr in [cr, ci, delay, aod, eod, aoa, eoa]:
             self.assertEqual(arr.shape, (2, 3, n_path))
@@ -693,7 +693,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
         # With fake LOS: n_path + 1 slices
         cr2, ci2, delay2, aod2, _, _, _ = re_im(channel.spherical(
             tx, rx, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M, 0.0,
-            flags=["use_absolute_delays", "add_fake_los_path"], angles=True))
+            flags=["absolute", "losfirst"], angles=True))
 
         self.assertEqual(cr2.shape, (2, 3, n_path + 1))
         self.assertEqual(aod2.shape, (2, 3, n_path + 1))
@@ -712,7 +712,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay = re_im(channel.spherical(
             tx, rx, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M, 0.0,
-            flags=["use_absolute_delays"]))
+            flags=["absolute"]))
 
         self.assertEqual(cr.shape, (1, 2, 1))
         self.assertEqual(delay.shape, (1, 2, 1))
@@ -762,7 +762,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays"]))
+            0.0, flags=["absolute"]))
 
         self.assertGreater(amp2(cr, ci)[0, 0, 0], 0.0)
         self.assertAlmostEqual(cr[0, 0, 1], 0.0, places=12)
@@ -785,7 +785,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            1.0e9, flags=["use_absolute_delays"]))
+            1.0e9, flags=["absolute"]))
 
         self.assertEqual(cr.shape[2], n_path)
         self.assertTrue(np.all(delay > 0.0))
@@ -805,7 +805,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         cr, ci, delay = re_im(channel.spherical(
             ant, ant, [0, 0, 0], [0, 0, 0], [100, 0, 0], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            0.0, flags=["use_absolute_delays"]))
+            0.0, flags=["absolute"]))
 
         self.assertTrue(np.all(delay > 0.0))
         self.assertLessEqual(delay[0, 0, 0], delay[0, 0, 1])
@@ -899,7 +899,7 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
         result = re_im(channel.spherical(
             ant, ant, [0, 0, 1], [0, 0, 0], [20, 0, 1], [0, 0, 0], fbs_pos, fbs_pos, path_gain, path_length, M,
-            2997924580.0, flags=["use_absolute_delays"]))
+            2997924580.0, flags=["absolute"]))
         self.assertEqual(len(result), 3)
 
     # ---- Input memory layouts: F-contiguous float64 inputs are aliased, all ----
@@ -1013,30 +1013,30 @@ class TestGetChannelsSpherical(unittest.TestCase):
 
 class test_zero_paths_fake_los(unittest.TestCase):
 
-    # 0 paths with add_fake_los_path: one zero-power LOS path with the LOS delay (as in C++ and MATLAB)
+    # 0 paths with losfirst: one zero-power LOS path with the LOS delay (as in C++ and MATLAB)
     def test(self):
         ant = arrayant.generate_antenna('omni')
         e = np.zeros(0)
         cr, ci, dl = re_im(channel.spherical(ant, ant, [0, 0, 0], [0, 0, 0], [10, 0, 0], [0, 0, 0], np.zeros((3, 0)),
-                                       np.zeros((3, 0)), e, e, np.zeros((8, 0)), 1e9, flags=["use_absolute_delays", "add_fake_los_path"]))
+                                       np.zeros((3, 0)), e, e, np.zeros((8, 0)), 1e9, flags=["absolute", "losfirst"]))
         self.assertEqual(dl.shape, (1, 1, 1))
         npt.assert_array_equal(np.concatenate([cr.ravel(), ci.ravel()]), [0, 0])
         npt.assert_allclose(dl.ravel(), [10 / 299792458.0], rtol=1e-15)
         cr, ci, dl = re_im(channel.spherical(ant, ant, [0, 0, 0], [0, 0, 0], [10, 0, 0], [0, 0, 0], np.zeros((3, 0)),
-                                       np.zeros((3, 0)), e, e, np.zeros((8, 0)), 1e9, flags=["add_fake_los_path"]))
+                                       np.zeros((3, 0)), e, e, np.zeros((8, 0)), 1e9, flags=["losfirst"]))
         npt.assert_array_equal(dl.ravel(), [0])
 
-    # 0 paths without add_fake_los_path: empty outputs (n_rx_ports, n_tx_ports, 0), as in C++ and MATLAB
+    # 0 paths without losfirst: empty outputs (n_rx_ports, n_tx_ports, 0), as in C++ and MATLAB
     def test_without_fake_los(self):
         ant = arrayant.generate_antenna('xpol')
         e = np.zeros(0)
         out = re_im(channel.spherical(ant, ant, [0, 0, 0], [0, 0, 0], [10, 0, 0], [0, 0, 0], np.zeros((3, 0)),
-                                np.zeros((3, 0)), e, e, np.zeros((8, 0)), 1e9, flags=["use_absolute_delays"], angles=True))
+                                np.zeros((3, 0)), e, e, np.zeros((8, 0)), 1e9, flags=["absolute"], angles=True))
         self.assertEqual(len(out), 7)
         for x in out:
             self.assertEqual(x.shape, (2, 2, 0))
 
-    # Batch mode: a snapshot without paths gets the zero-power LOS path with add_fake_los_path, as in single mode
+    # Batch mode: a snapshot without paths gets the zero-power LOS path with losfirst, as in single mode
     def test_batch_zero_path_snapshot(self):
         ant = arrayant.generate_antenna('omni')
         C = 299792458.0
@@ -1047,14 +1047,14 @@ class test_zero_paths_fake_los(unittest.TestCase):
         tx = np.zeros((3, 2)); rx = np.array([[10.0, 20.0], [0, 0], [0, 0]])
         o = np.zeros((3, 2))
         cr, ci, dl = re_im(channel.spherical(ant, ant, tx, o, rx, o, fbs, fbs, gain, length, M, 1e9,
-                                             flags=["use_absolute_delays", "add_fake_los_path"]))
+                                             flags=["absolute", "losfirst"]))
         self.assertEqual(dl[0].shape, (1, 1, 2))
         self.assertEqual(dl[1].shape, (1, 1, 1))
         npt.assert_allclose(dl[1].ravel(), [20.0 / C], rtol=1e-15)
         npt.assert_array_equal(np.concatenate([cr[1].ravel(), ci[1].ravel()]), [0, 0])
         # Complex output (default) in batch mode: real and imaginary part equal the split output per snapshot
         coeff, dl_c = channel.spherical(ant, ant, tx, o, rx, o, fbs, fbs, gain, length, M, 1e9,
-                                        flags=["use_absolute_delays", "add_fake_los_path"])
+                                        flags=["absolute", "losfirst"])
         for s in range(2):
             self.assertEqual(coeff[s].dtype, np.complex128)
             npt.assert_array_equal(coeff[s].real, cr[s])
@@ -1062,11 +1062,11 @@ class test_zero_paths_fake_los(unittest.TestCase):
             npt.assert_array_equal(dl_c[s], dl[s])
         # Same as the single-snapshot call
         s_cr, s_ci, s_dl = re_im(channel.spherical(ant, ant, tx[:, 1], o[:, 1], rx[:, 1], o[:, 1], fbs[1], fbs[1],
-                                             gain[1], length[1], M[1], 1e9, flags=["use_absolute_delays", "add_fake_los_path"]))
+                                             gain[1], length[1], M[1], 1e9, flags=["absolute", "losfirst"]))
         npt.assert_array_equal(dl[1], s_dl)
-        # Without add_fake_los_path the snapshot stays empty
+        # Without losfirst the snapshot stays empty
         cr, ci, dl = re_im(channel.spherical(ant, ant, tx, o, rx, o, fbs, fbs, gain, length, M, 1e9,
-                                             flags=["use_absolute_delays"]))
+                                             flags=["absolute"]))
         self.assertEqual(dl[0].shape, (1, 1, 1))
         self.assertEqual(dl[1].shape, (1, 1, 0))
 

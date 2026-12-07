@@ -39,16 +39,16 @@ assertElementsAlmostEqual( m3, map(:, :, 1, :), 'absolute', 1e-6 );
 m4 = quadriga_lib.sos_map( spatial_freq, phase, x, [], z, [], 1 );                     % z without y
 assertEqual( size(m4), [1, 3, 4, 2] );
 assertElementsAlmostEqual( m4, map(1, :, :, :), 'absolute', 1e-13 );
-m5 = quadriga_lib.sos_map( spatial_freq, phase, x, y, z, true, 1 );                    % uniform
+m5 = quadriga_lib.sos_map( spatial_freq, phase, x, y, z, 'uniform', 1 );                    % uniform
 assertElementsAlmostEqual( m5, 0.5 * erfc( -map / sqrt(2) ), 'absolute', 1e-14 );
-m6 = quadriga_lib.sos_map( spatial_freq, phase, x, y, z, false, 0 );                   % automatic kernel
+m6 = quadriga_lib.sos_map( spatial_freq, phase, x, y, z, {}, 0 );                   % automatic kernel
 assertElementsAlmostEqual( m6, map, 'absolute', 1e-6 );
 
 %% Outputs: none
 quadriga_lib.sos_map( spatial_freq, phase, x );
 
 %% Type handling and orientation: column vectors, single precision
-m7 = quadriga_lib.sos_map( single(spatial_freq), single(phase), single(x'), single(y'), single(z'), false, int32(1) );
+m7 = quadriga_lib.sos_map( single(spatial_freq), single(phase), single(x'), single(y'), single(z'), {}, int32(1) );
 assertTrue( isa(m7, 'double') );
 assertElementsAlmostEqual( m7, map, 'absolute', 1e-6 );
 

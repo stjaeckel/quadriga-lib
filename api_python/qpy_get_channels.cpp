@@ -149,7 +149,7 @@ dicts ([[arrayant]]); the coefficients are returned as complex arrays.<br><br>
 - **Path length**: the length of a path from the Tx to the Rx phase center in m, which sets its delay
 - **Polarization transfer matrix** `polmat`: the Jones matrix of each path, `(8, n_path)` with interleaved real and
   imaginary parts (Glossary, "Polarization")
-- **Absolute delays**: the flag `"use_absolute_delays"` keeps the LOS delay in all paths; otherwise the delays are
+- **Absolute delays**: the flag `"absolute"` keeps the LOS delay in all paths; otherwise the delays are
   relative to the LOS path
 - **Vector form**: [[channel.planar]] and [[channel.spherical]] take the path inputs of several snapshots as lists of
   arrays, one per snapshot, and return lists
@@ -200,8 +200,8 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN, `(n_freq,)`; 0, NaN or `None`: no delay phase
   (Notes); default: `None`
 - **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"use_absolute_delays"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
-  - `"add_fake_los_path"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
+  - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
+  - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
   element pairs before the port weights (e.g. the visibility regions of [[gbsm.single_link_channel]]); finite (Notes);
   `(n_tx_elements, n_path)`; vector form: the same for all snapshots; default: `None` = 1
@@ -213,21 +213,21 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
 
 ## Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_out)` with `n_out = n_path`, or `n_path + 1` with
-  `add_fake_los_path`; vector form: lists of `n_snap` such arrays, as all outputs
+  `"losfirst"`; vector form: lists of `n_snap` such arrays, as all outputs
 - **`delay`** — Delays in s; `(n_rx, n_tx, n_out)`
 - **`rx_Doppler`** — Doppler weight of each path for an Rx moving along its local x-axis: the cosine of the angle
   between this axis and the arrival direction; the Doppler shift at the speed $v$ is $v f_c / c$ times this weight,
   positive when the Rx moves toward the incoming path; `(n_out,)`
 
 ## Notes:
-- **LOS path** (only with `add_fake_los_path`): the strongest path whose `path_length` is within 0.1 mm of the Tx-Rx
+- **LOS path** (only with `"losfirst"`): the strongest path whose `path_length` is within 0.1 mm of the Tx-Rx
   distance; the angles are not checked
-- **`add_fake_los_path`**: slot 0 holds the LOS path, with zero power (and `rx_Doppler` 0) if there is none; a LOS path
+- **`"losfirst"`**: slot 0 holds the LOS path, with zero power (and `rx_Doppler` 0) if there is none; a LOS path
   among the inputs moves to slot 0 and leaves a zero-power path in its own slot (input index + 1); the other paths
   keep their order; with `tx_element_gain`, the LOS slot takes the gains of the LOS path found among the inputs, an
   empty LOS slot none
 - **0 paths** (all path inputs empty): outputs `(n_rx, n_tx, 0)`, or only the zero-power LOS path with
-  `add_fake_los_path`
+  `"losfirst"`
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays; element pairs can then get
   negative delays, as in [[channel.spherical]]
 - **`center_freq` 0 or NaN**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
@@ -264,7 +264,7 @@ py::tuple get_channels_planar(const py::dict &tx_array,
                               const py::handle &strict)
 {
     const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
-    const bool add_fake_los_path_b = flags_l.has("add_fake_los_path");
+    const bool losfirst_b = flags_l.has("losfirst");
     const arma::cx_mat tx_element_gain_a = tx_element_gain.is_none() ? arma::cx_mat() : qd_python_numpy2arma_Mat<std::complex<double>>(tx_element_gain, false);
 
     // References to every aliased Python array, held until the function returns (the GIL is released below)
@@ -315,7 +315,7 @@ py::tuple get_channels_planar(const py::dict &tx_array,
     py::list coeff_py, delay_py, rx_Doppler_py;
     for (arma::uword i = 0ULL; i < n_snap; ++i)
     {
-        const arma::uword n_path = add_fake_los_path_b ? aod_a[i].n_elem + 1ULL : aod_a[i].n_elem;
+        const arma::uword n_path = losfirst_b ? aod_a[i].n_elem + 1ULL : aod_a[i].n_elem;
         coeff_py.append(qd_python_init_output(n_ports_rx, n_ports_tx, n_path, &coeff[i]));
         delay_py.append(qd_python_init_output<double>(n_ports_rx, n_ports_tx, n_path, &delay[i]));
         rx_Doppler_py.append(qd_python_init_output<double>(n_path, &rx_Doppler[i]));
@@ -383,8 +383,8 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN, `(n_freq,)`; 0, NaN or `None`: no delay phase
   (Notes); default: `None`
 - **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"use_absolute_delays"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
-  - `"add_fake_los_path"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
+  - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
+  - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
   element pairs before the port weights (e.g. the visibility regions of [[gbsm.single_link_channel]]); finite (Notes);
   `(n_tx_elements, n_path)`; vector form: the same for all snapshots; default: `None` = 1
@@ -398,7 +398,7 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
 
 ## Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_out)` with `n_out = n_path`, or `n_path + 1` with
-  `add_fake_los_path`; vector form: lists of `n_snap` such arrays, as all outputs
+  `"losfirst"`; vector form: lists of `n_snap` such arrays, as all outputs
 - **`delay`** — Delays in s; `(n_rx, n_tx, n_out)`
 - **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Azimuth and elevation of departure and arrival in rad, GCS;
   `(n_rx, n_tx, n_out)`; only with `angles=True`
@@ -409,11 +409,11 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
   interactions as in [[qrt_file_read]], is added to the FBS-LBS segment
 - **LOS path**: the path whose length is closest to the Tx-Rx distance, within 0.1 mm; its element pairs use the
   direct line between the elements instead of the FBS and LBS
-- **`add_fake_los_path`**: slot 0 holds the LOS path, with zero power if there is none; a LOS path among the inputs moves
+- **`"losfirst"`**: slot 0 holds the LOS path, with zero power if there is none; a LOS path among the inputs moves
   to slot 0 and leaves a zero-power path in its own slot (input index + 1); the other paths keep their order; with
   `tx_element_gain`, the LOS slot takes the gains of the LOS path found among the inputs, an empty LOS slot none
 - **0 paths** (all path inputs empty): outputs `(n_rx, n_tx, 0)`, or only the zero-power LOS path with
-  `add_fake_los_path`
+  `"losfirst"`
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays. Element pairs closer to each other
   than the phase centres then get negative delays, down to about $-(D_t + D_r) / (2c)$ with the array sizes $D$;
   [[quantize_delays]] rejects delays at or below `-tap_spacing / 2`, so large arrays need absolute delays
@@ -456,7 +456,7 @@ py::tuple get_channels_spherical(const py::dict &tx_array,
                                  const py::handle &strict)
 {
     const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
-    const bool add_fake_los_path_b = flags_l.has("add_fake_los_path");
+    const bool losfirst_b = flags_l.has("losfirst");
     const arma::cx_mat tx_element_gain_a = tx_element_gain.is_none() ? arma::cx_mat() : qd_python_numpy2arma_Mat<std::complex<double>>(tx_element_gain, false);
     const bool angles_b = qd_python_flag(angles, false, "angles");
 
@@ -505,7 +505,7 @@ py::tuple get_channels_spherical(const py::dict &tx_array,
     py::list coeff_py, delay_py, aod_py, eod_py, aoa_py, eoa_py;
     for (arma::uword i = 0ULL; i < n_snap; ++i)
     {
-        const arma::uword n_path = add_fake_los_path_b ? fbs_pos_a[i].n_cols + 1ULL : fbs_pos_a[i].n_cols;
+        const arma::uword n_path = losfirst_b ? fbs_pos_a[i].n_cols + 1ULL : fbs_pos_a[i].n_cols;
         coeff_py.append(qd_python_init_output(n_ports_rx, n_ports_tx, n_path, &coeff[i]));
         delay_py.append(qd_python_init_output<double>(n_ports_rx, n_ports_tx, n_path, &delay[i]));
         if (angles_b) // Without angles, the core skips their conversion to the ports
@@ -572,8 +572,8 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
 - **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, > 0, in any order; `(n_freq,)`, at least one
 - **`freq_new`** — Output frequencies in Hz, > 0; `(n_freq_new,)`, at least one
 - **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"use_absolute_delays"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
-  - `"add_fake_los_path"`: put the LOS path into an added slot 0, with zero power if there is none
+  - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
+  - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none
 - **`propagation_speed`** — Wave speed in m/s, > 0; default: 299792458.0
 - **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
   (single-precision arithmetic; raises if unavailable); `int`; default: 0
@@ -582,7 +582,7 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
 
 ## Outputs:
 - **`coeff`** — Coefficients, complex; `(n_rx, n_tx, n_out, n_freq_new)`, `n_out = n_path`, or `n_path + 1` with
-  `add_fake_los_path`
+  `"losfirst"`
 - **`delay`** — Delays in s; `(n_rx, n_tx, n_out, n_freq_new)`
 
 ## Notes:
@@ -590,11 +590,11 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
   the phase along the shorter arc (linear for nearly opposite phases); constant outside the range of each grid
 - **Scalar `polmat`**: only the $F_\theta$ patterns are used,
   $a_l = \sqrt{g_l} \, F_{\theta,r} \, m_l \, F_{\theta,t} \, e^{-j 2\pi f d / c}$ with the complex scalar $m_l$
-- **Paths**: NLOS path length, LOS path, `add_fake_los_path` and 0 paths as in [[channel.spherical]]
+- **Paths**: NLOS path length, LOS path, `"losfirst"` and 0 paths as in [[channel.spherical]]
 - **Relative delays**: negative delays as in [[channel.spherical]], with $c$ = `propagation_speed`; for sound, this
   affects practically every array, so use absolute delays for [[quantize_delays]]
 - **Delay phase**: the coefficients carry the phase of the absolute path length also with relative delays;
-  [[freq_response_mf]] with `remove_delay_phase = True` therefore needs the flag `"use_absolute_delays"`
+  [[freq_response_mf]] without the flag `"dephased"` therefore needs the flag `"absolute"`
 
 ## See also:
 - [[channel.spherical]] (one frequency)
@@ -622,7 +622,7 @@ py::tuple get_channels_multifreq(const py::dict &tx_array,
                                  const py::handle &strict)
 {
     const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
-    const bool add_fake_los_path_b = flags_l.has("add_fake_los_path");
+    const bool losfirst_b = flags_l.has("losfirst");
 
     auto ant_tx_vec = qd_python_dict2arrayant_multi(tx_array, "tx_array", strict, true);
     auto ant_rx_vec = qd_python_dict2arrayant_multi(rx_array, "rx_array", strict, true);
@@ -641,10 +641,10 @@ py::tuple get_channels_multifreq(const py::dict &tx_array,
 
     arma::uword n_ports_tx = ant_tx_vec[0].n_ports();
     arma::uword n_ports_rx = ant_rx_vec[0].n_ports();
-    arma::uword n_path = add_fake_los_path_b ? fbs_pos_a.n_cols + 1 : fbs_pos_a.n_cols;
+    arma::uword n_path = losfirst_b ? fbs_pos_a.n_cols + 1 : fbs_pos_a.n_cols;
     arma::uword n_freq_new = freq_new_a.n_elem;
 
-    // Complex output written in place by C++ (0 paths: the zero-power LOS path with add_fake_los_path, else empty
+    // Complex output written in place by C++ (0 paths: the zero-power LOS path with losfirst, else empty
     // outputs)
     std::vector<arma::cube> delay;
     std::vector<arma::cx_cube> coeff;
@@ -710,7 +710,7 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
 - **`threshold_dB`** — Minimum power in dB of the strongest coefficient of a kept path pair; not used with
   `active_path`; default: -140.0
 - **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"use_absolute_delays"`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it
+  - `"absolute"`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it
     (Notes)
 - **`angles`** — Also return the angles; default: `False`
 - **`irs_array_2`** — Patterns of the IRS for segment 2 (asymmetric IRS), arrayant dict, valid, `n_irs` elements; its
@@ -1056,18 +1056,18 @@ Simulation settings:
 - **`links`** — Which links are returned: `"serving"`, the serving sector of each UT; `"site"`, all sectors of its
   serving site; `"all"`, all BS sectors, e.g. for interference studies (Outputs); default: `"serving"`
 - **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["link_gain", "wrap"]`; a given list replaces the default list
-  - `"link_gain"`: path loss, building loss and shadow fading in the channels; without it, the power is that of the
+  `["pathloss", "wrap"]`; a given list replaces the default list
+  - `"pathloss"`: path loss, building loss and shadow fading in the channels; without it, the power is that of the
     antennas and the small-scale fading; `gain_dB` and the serving sector always include them
   - `"uplink"`: the uplink, with the UT as Tx (Notes)
   - `"oxygen"`: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving sector
     (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays without
-    `"link_gain"`
+    `"pathloss"`
   - `"wrap"`: wrap-around images; without it (`layout` without wrap vectors), each link uses the real site, e.g. for
     the power along a line from one site; the random UTs are still dropped in the cells of the site cluster; no effect
     for InH and InF
-  - `"sns_trp"`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause
-    7.6.14.1.3; flag `"sns_trp"` of [[init_link_states]]) in the channels and, with `attach` = `"rsrp"`, in the
+  - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause
+    7.6.14.1.3; flag `"sns"` of [[init_link_states]]) in the channels and, with `attach` = `"rsrp"`, in the
     choice of the serving sector
 - **`o2i_low`** — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   nan = the TR 38.901 value (50 % in UMa and UMi); no effect for RMa and SMa (one building model); not for InH, InF;
@@ -1127,7 +1127,7 @@ H = qd.channel.freq_response( chan[0]["coeff"], chan[0]["delay"], np.linspace(0,
 # 4 outdoor UTs on a line from the site at (0, 0), without wrap-around
 P = np.array([[50.0, 100.0, 200.0, 400.0], [0.0, 0.0, 0.0, 0.0], [1.5, 1.5, 1.5, 1.5]])
 chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=0, seed=1, grid=[0],
-                                                      indoor=[0], ut_pos=P, flags="link_gain" )
+                                                      indoor=[0], ut_pos=P, flags="pathloss" )
 ```
 
 ## Notes:
@@ -1230,7 +1230,7 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
     const auto bs_a = arrays(bs_array, "bs_array");
     const auto ut_a = arrays(ut_array, "ut_array");
     const auto vec = [](py::handle h) { return qd_python_numpy2arma_Col<double>(h, true); };
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"link_gain", "wrap"}, "flags");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"pathloss", "wrap"}, "flags");
     const auto ut_pos_a = qd_python_numpy2arma_Mat<double>(ut_pos, true);
     const auto config_dirs_v = qd_pl_config_dirs(config_dirs);
     const bool stack_b = qd_python_flag(stack, false, "stack");

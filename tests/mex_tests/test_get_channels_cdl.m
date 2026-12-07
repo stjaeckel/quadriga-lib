@@ -33,11 +33,11 @@ c1 = quadriga_lib.get_channels_cdl( iso, iso, 'NTN-CDL-C', 3.5e9, 1, 1, [], [], 
 assertElementsAlmostEqual( c1.path_angles(:, 2), -70 * pi / 180 * ones( 3, 1 ), 'absolute', 1e-14 );
 assertElementsAlmostEqual( c1.path_angles(:, 4), c0.path_angles(:, 4) + 20 * pi / 180, 'absolute', 1e-14 );
 assertElementsAlmostEqual( c1.path_angles(1, 4), 70 * pi / 180, 'absolute', 1e-14 );
-% 30 degrees: the EOA 20 degrees lower; keep_los with a ZSA request: the LOS at 30 degrees; a given EOA mean is final
+% 30 degrees: the EOA 20 degrees lower; 'keeplos' with a ZSA request: the LOS at 30 degrees; a given EOA mean is final
 c2 = quadriga_lib.get_channels_cdl( iso, iso, 'NTN-CDL-C', 3.5e9, 1, 1, [], [], [], [], [], [], [], [NaN, NaN, -30] );
 assertElementsAlmostEqual( c2.path_angles(:, 4), c0.path_angles(:, 4) - 20 * pi / 180, 'absolute', 1e-14 );
 c3 = quadriga_lib.get_channels_cdl( iso, iso, 'NTN-CDL-C', 3.5e9, 1, 1, [], [], [], [], [], [], [NaN, NaN, NaN, 2], ...
-    [NaN, NaN, -30], [], false, true, true );
+    [NaN, NaN, -30], [], {'normalize', 'keeplos'} );
 assertElementsAlmostEqual( c3.path_angles(1, 4), 30 * pi / 180, 'absolute', 1e-12 );
 m1 = quadriga_lib.get_channels_cdl( iso, iso, 'NTN-CDL-C', 3.5e9, 1, 1, [], [], [], [], [], [], [], [NaN, NaN, -70, 35] );
 m2 = quadriga_lib.get_channels_cdl( iso, iso, 'NTN-CDL-C', 3.5e9, 1, 1, [], [], [], [], [], [], [], [NaN, NaN, NaN, 35] );
@@ -68,23 +68,23 @@ assertElementsAlmostEqual( h / h(1), exp( 1j * k0 * ( u * v' ) * [ 0; 1e-3; 2e-3
 c = quadriga_lib.get_channels_cdl( iso, iso, 'CDL-D', 3.5e9, 1, 1, [NaN, 20] );
 assertElementsAlmostEqual( 10 * log10( c.path_gain(1) / sum( c.path_gain(2:end) ) ), 20, 'absolute', 1e-9 );
 c0 = quadriga_lib.get_channels_cdl( iso, iso, 'CDL-D', 3.5e9, 1, 1 );
-c = quadriga_lib.get_channels_cdl( iso, iso, 'CDL-D', 3.5e9, 1, 1, [], [], [], [], [], [], 5, [], [], false, true, true );
+c = quadriga_lib.get_channels_cdl( iso, iso, 'CDL-D', 3.5e9, 1, 1, [], [], [], [], [], [], 5, [], [], {'normalize', 'keeplos'} );
 assertElementsAlmostEqual( c.path_angles(1, :), c0.path_angles(1, :), 'absolute', 1e-12 );
 c = quadriga_lib.get_channels_cdl( iso, iso, 'CDL-D', 3.5e9, 1, 1, [], [], [], [], [], [], [], [NaN, NaN, NaN, 20] );
 assertElementsAlmostEqual( c.path_angles(:, 1:3), c0.path_angles(:, 1:3), 'absolute', 1e-12 );
 assertTrue( max( abs( c.path_angles(:, 4) - c0.path_angles(:, 4) ) ) > 0.01 );
 b0 = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-B', 3.5e9, 1, 1, [], [], [], [], [], [], 5 );
-b1 = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-B', 3.5e9, 1, 1, [], [], [], [], [], [], 5, [], [], false, true, false, true );
-assertTrue( max( abs( b1.coeff(:) - b0.coeff(:) ) ) > 1e-3 );                   % scale_rays: other ray offsets
-c = quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, 1, 1, [], [], [], [], [], [], [], [], [0, 200e-9], false, false );
-assertTrue( sum( c.path_gain ) > 1.5 );                                         % normalize = false: table powers
+b1 = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-B', 3.5e9, 1, 1, [], [], [], [], [], [], 5, [], [], {'normalize', 'scale'} );
+assertTrue( max( abs( b1.coeff(:) - b0.coeff(:) ) ) > 1e-3 );                   % 'scale': other ray offsets
+c = quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, 1, 1, [], [], [], [], [], [], [], [], [0, 200e-9], {} );
+assertTrue( sum( c.path_gain ) > 1.5 );                                         % without 'normalize': table powers
 assertTrue( size( c.coeff, 3 ) < 23 );
 assertTrue( all( c.delay(:) <= 200e-9 ) );
 
 %% Uplink: the transposed downlink with the ends swapped, same name
 dl = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-B', 3.5e9, 2, 9, [], 1e-3, [1, 2, 0], [0, -3, 1], [0.1, -0.2, 0.3], [0, 0, 1.2] );
 ul = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-B', 3.5e9, 2, 9, [], 1e-3, [1, 2, 0], [0, -3, 1], [0.1, -0.2, 0.3], [0, 0, 1.2], ...
-    [], [], [], true );
+    [], [], [], {'uplink', 'normalize'} );
 assertElementsAlmostEqual( dl(1).tx_pos(:, 2), [1e-3; 2e-3; 0], 'absolute', 1e-15 );
 assertEqual( dl(1).tx_orientation(:, 1), [0.1; -0.2; 0.3] );
 assertEqual( dl(1).rx_orientation(:, 1), [0; 0; 1.2] );
@@ -124,7 +124,7 @@ assertElementsAlmostEqual( corr, conj( permute( corr, [2, 1, 3] ) ), 'absolute',
 l = c2.coeff(:,:,1,1) / sqrt( c2.path_gain(1,1) );
 assertElementsAlmostEqual( corr(:,:,1), l(:) * l(:)', 'absolute', 1e-12 );
 % Uplink and another seed: the same corr; the TDL of the same letter takes corr and l
-[ ~, corr_ul ] = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-D', 3.5e9, 1, 5, [], [], [], [], [], [], [], [], [], true );
+[ ~, corr_ul ] = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-D', 3.5e9, 1, 5, [], [], [], [], [], [], [], [], [], {'uplink', 'normalize'} );
 assertElementsAlmostEqual( corr_ul, corr, 'absolute', 1e-12 );
 t = quadriga_lib.get_channels_tdl( 'TDL-D', 4, 2, 3.5e9, 2, 1, [], [], 0, 0, corr, l );
 assertEqual( size( t(1).coeff ), [ 2, 4, 14 ] );
@@ -132,7 +132,7 @@ assertEqual( size( t(1).coeff ), [ 2, 4, 14 ] );
 %% Errors
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso ), 'Wrong number of input arguments.' );
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, 1, 1, [], [], [], [], [], [], [], [], [], ...
-    false, true, false, false, 1 ), 'Wrong number of input arguments.' );
+    [], 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out3( iso, iso, 'CDL-A' ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 5 ), 'Input ''model'' must be a string' );
 assert_throws( @() quadriga_lib.get_channels_cdl( [iso, iso], iso, 'CDL-A' ), 'Input ''tx_array'' must be a 1x1 struct.' );
@@ -152,7 +152,7 @@ assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, 1, 1
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, 1, 1, [], [], [], [1, 2] ), ...
     'Input ''rx_velocity'' must be empty or hold 3 finite values, [3, 1] or [1, 3].' );                         % C++
 assert_throws( @() quadriga_lib.get_channels_cdl( iso, iso, 'CDL-A', 3.5e9, 1, 1, [], [], [], [], [], [], [], [], [], ...
-    false, true, true ), 'Input ''keep_los'' must be false for ''CDL-A'', which has no LOS path.' );            % C++
+    {'normalize', 'keeplos'} ), 'Flag ''keeplos'' cannot be set for ''CDL-A'', which has no LOS path.' );            % C++
 
 end
 

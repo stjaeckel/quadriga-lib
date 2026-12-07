@@ -176,6 +176,7 @@ arma::uword quadriga_lib::ray_commit(const std::vector<quadriga_lib::path> &path
         throw std::invalid_argument("Number of frequencies in 'paths' must match 'center_freq'.");
 
     const bool scalar_mode = paths[0].is_scalar();
+    const quadriga_lib::flag_list mg_flags = scalar_mode ? quadriga_lib::flag_list("scalar") : quadriga_lib::flag_list(); // medium_gain
 
     // Committed paths are appended, an existing store must use the same layout
     if (!paths_commit.empty() && (paths_commit[0].n_freq() != n_freq || paths_commit[0].is_scalar() != scalar_mode))
@@ -351,7 +352,7 @@ arma::uword quadriga_lib::ray_commit(const std::vector<quadriga_lib::path> &path
             if (g[GATE_IN_MEDIUM])
             {
                 const unsigned material = unsigned(p_current[iR] & 0x3FFFu);
-                medium_g = quadriga_lib::medium_gain(mtl_prop, material, seg_length, fRef_Hz, scalar_mode);
+                medium_g = quadriga_lib::medium_gain(mtl_prop, material, seg_length, fRef_Hz, mg_flags);
             }
             if (medium_g * paths[iR].calc_gain(fRef_Hz, 0, len) <= min_gain_linear)
                 continue;
@@ -439,7 +440,7 @@ arma::uword quadriga_lib::ray_commit(const std::vector<quadriga_lib::path> &path
             // One coefficient update per frequency: mirror and medium loss in a single call
             for (size_t i_freq = 0; i_freq < n_freq; ++i_freq)
             {
-                float medium_g = material ? quadriga_lib::medium_gain(mtl_prop, material, seg_length, center_freq[i_freq], scalar_mode) : 1.0f;
+                float medium_g = material ? quadriga_lib::medium_gain(mtl_prop, material, seg_length, center_freq[i_freq], mg_flags) : 1.0f;
                 C.polmat_update(p_mirror, medium_g, i_freq);
             }
         }

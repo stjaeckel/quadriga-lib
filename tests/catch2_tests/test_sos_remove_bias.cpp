@@ -40,6 +40,7 @@
 #endif
 
 #include "qd_test_diag.hpp"
+#include "qd_test_flags.hpp"
 QD_TEST_DIAG_SWITCH("QD_DIAG_SOS")
 
 namespace
@@ -68,7 +69,7 @@ namespace
                     double scale = 1.0, bool reciprocal = true)
     {
         arma::mat ph = phase.col(g), val;
-        quadriga_lib::sos_val(spatial_freq, ph, pos, val, pos_b, scale, reciprocal, false, 1);
+        quadriga_lib::sos_val(spatial_freq, ph, pos, val, pos_b, scale, qdt_flags({{"reciprocal", reciprocal}}), 1);
         return arma::mean(val.col(0));
     }
 
@@ -143,7 +144,7 @@ TEST_CASE("sos_remove_bias - one device: the mean vanishes and the offset is the
 {
     arma::mat spatial_freq = rnd(48, 3, -0.05, 0.05, 1), phase0 = rnd(48, 5, -pi, pi, 2), pos = positions(40, 60.0, 3);
     arma::mat phase = phase0, offset, before;
-    quadriga_lib::sos_remove_bias(spatial_freq, phase, pos, {}, 1.0, true, &offset, &before);
+    quadriga_lib::sos_remove_bias(spatial_freq, phase, pos, {}, 1.0, "reciprocal", &offset, &before);
     REQUIRE(phase.n_rows == 48);
     REQUIRE(phase.n_cols == 5);
     REQUIRE(offset.n_rows == 5);
@@ -179,7 +180,7 @@ TEST_CASE("sos_remove_bias - a brute-force scan over the offset finds the same z
 {
     arma::mat spatial_freq = rnd(32, 3, -0.05, 0.05, 4), phase0 = rnd(32, 1, -pi, pi, 5), pos = positions(25, 40.0, 6);
     arma::mat phase = phase0, offset;
-    quadriga_lib::sos_remove_bias(spatial_freq, phase, pos, {}, 1.0, true, &offset);
+    quadriga_lib::sos_remove_bias(spatial_freq, phase, pos, {}, 1.0, "reciprocal", &offset);
     REQUIRE(offset.n_elem == 1);
 
     // The mean as a function of the offset is a sinusoid with period 2·pi and two zeros half a period apart
@@ -208,7 +209,7 @@ TEST_CASE("sos_remove_bias - two devices, reciprocal: the mean of the two-device
     pb.row(0) = pa.row(0); // One pair at the same place
 
     arma::mat phase = phase0, offset, before;
-    quadriga_lib::sos_remove_bias(spatial_freq, phase, pa, pb, 1.0, true, &offset, &before);
+    quadriga_lib::sos_remove_bias(spatial_freq, phase, pa, pb, 1.0, "reciprocal", &offset, &before);
     REQUIRE(offset.n_rows == 4);
     REQUIRE(offset.n_cols == 1);
     REQUIRE(before.n_rows == 4);
@@ -216,7 +217,7 @@ TEST_CASE("sos_remove_bias - two devices, reciprocal: the mean of the two-device
 
     // Swapping the devices gives the same value of sos_val, so the same correction
     arma::mat phase_sw = phase0, offset_sw;
-    quadriga_lib::sos_remove_bias(spatial_freq, phase_sw, pb, pa, 1.0, true, &offset_sw);
+    quadriga_lib::sos_remove_bias(spatial_freq, phase_sw, pb, pa, 1.0, "reciprocal", &offset_sw);
 
     QD_DIAG("\n# diag: sos_remove_bias two devices, reciprocal\ngen,mean_before,reported,mean_after,offset,closed_form\n");
     for (arma::uword g = 0; g < 4; ++g)
@@ -255,7 +256,7 @@ TEST_CASE("sos_remove_bias - two devices, not reciprocal: the mean vanishes for 
     for (double scale : {1.0, 2.5})
     {
         arma::mat phase = phase0, offset, before;
-        quadriga_lib::sos_remove_bias(spatial_freq, phase, pos_a, pos_b, scale, false, &offset, &before);
+        quadriga_lib::sos_remove_bias(spatial_freq, phase, pos_a, pos_b, scale, {}, &offset, &before);
         REQUIRE(offset.n_rows == 3);
         REQUIRE(offset.n_cols == 1);
         REQUIRE(before.n_rows == 3);
@@ -288,7 +289,7 @@ TEST_CASE("sos_remove_bias - two devices, not reciprocal: the mean vanishes for 
 
     // The correction belongs to the scale it was computed for
     arma::mat phase = phase0;
-    quadriga_lib::sos_remove_bias(spatial_freq, phase, pos_a, pos_b, 2.5, false);
+    quadriga_lib::sos_remove_bias(spatial_freq, phase, pos_a, pos_b, 2.5, {});
     CHECK(std::abs(mean_val(spatial_freq, phase, 1, pos_a, pos_b, 2.5, false)) < 1e-13);
     CHECK(std::abs(mean_val(spatial_freq, phase, 1, pos_a, pos_b, 1.0, false)) > 1e-6);
 }
@@ -304,9 +305,9 @@ TEST_CASE("sos_remove_bias - the variance after the correction is that of a fiel
     REQUIRE(spatial_freq.n_rows == n_coeff);
     arma::mat phase = rnd(n_coeff, n_gen, -pi, pi, 17), pos = positions(n_pos, 20.0, 18), val0, val1;
 
-    quadriga_lib::sos_val(spatial_freq, phase, pos, val0, {}, 1.0, true, false, 1);
+    quadriga_lib::sos_val(spatial_freq, phase, pos, val0, {}, 1.0, "reciprocal", 1);
     quadriga_lib::sos_remove_bias(spatial_freq, phase, pos);
-    quadriga_lib::sos_val(spatial_freq, phase, pos, val1, {}, 1.0, true, false, 1);
+    quadriga_lib::sos_val(spatial_freq, phase, pos, val1, {}, 1.0, "reciprocal", 1);
     REQUIRE(val1.n_rows == n_pos);
     REQUIRE(val1.n_cols == n_gen);
 
@@ -354,7 +355,7 @@ TEST_CASE("sos_remove_bias - a second call changes nothing, outputs are optional
     arma::mat once = phase0, twice, offset(7, 7), before;
     quadriga_lib::sos_remove_bias(spatial_freq, once, pos);
     twice = once;
-    quadriga_lib::sos_remove_bias(spatial_freq, twice, pos, {}, 1.0, true, &offset, &before);
+    quadriga_lib::sos_remove_bias(spatial_freq, twice, pos, {}, 1.0, "reciprocal", &offset, &before);
     REQUIRE(offset.n_rows == 3);
     REQUIRE(offset.n_cols == 1);
     CHECK(arma::abs(once - phase0).max() > 1e-3);
@@ -372,7 +373,7 @@ TEST_CASE("sos_remove_bias - a second call changes nothing, outputs are optional
     // Float: the phases are rounded to single precision, which limits the remaining mean. A phase error of
     // 2.4e-7 rad on 48 terms of amplitude 0.2 gives at most 2.3e-6.
     arma::fmat ff = arma::conv_to<arma::fmat>::from(spatial_freq), pf = arma::conv_to<arma::fmat>::from(phase0), posf = arma::conv_to<arma::fmat>::from(pos), of, bf;
-    quadriga_lib::sos_remove_bias(ff, pf, posf, {}, 1.0, true, &of, &bf);
+    quadriga_lib::sos_remove_bias(ff, pf, posf, {}, 1.0, "reciprocal", &of, &bf);
     REQUIRE(of.n_rows == 3);
     REQUIRE(bf.n_rows == 3);
     arma::mat ffd = arma::conv_to<arma::mat>::from(ff), pfd = arma::conv_to<arma::mat>::from(pf), posd = arma::conv_to<arma::mat>::from(posf);
@@ -408,8 +409,8 @@ TEST_CASE("sos_remove_bias - input validation")
         arma::mat p = phase;
         CHECK_NOTHROW(quadriga_lib::sos_remove_bias(spatial_freq, p, pos));
         CHECK_NOTHROW(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pos_b));
-        CHECK_NOTHROW(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pos_b, 1.0, false));
-        CHECK_NOTHROW(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pos_b, 2.0, false));
+        CHECK_NOTHROW(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pos_b, 1.0, {}));
+        CHECK_NOTHROW(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pos_b, 2.0, {}));
     }
     SECTION("spatial_freq")
     {
@@ -430,11 +431,11 @@ TEST_CASE("sos_remove_bias - input validation")
         CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(f2, p, pos), std::invalid_argument);
         // pos_b needs one row per row of pos in both two-device modes
         CHECK(message([&] { quadriga_lib::sos_remove_bias(spatial_freq, p, pos, rows); }) == "Number of rows in 'pos_b' does not match number of rows in 'pos'.");
-        CHECK(message([&] { quadriga_lib::sos_remove_bias(spatial_freq, p, pos, rows, 2.0, false); }) == "Number of rows in 'pos_b' does not match number of rows in 'pos'.");
+        CHECK(message([&] { quadriga_lib::sos_remove_bias(spatial_freq, p, pos, rows, 2.0, {}); }) == "Number of rows in 'pos_b' does not match number of rows in 'pos'.");
         // pos_b with more columns than spatial_freq
         arma::mat p2 = pos.cols(0, 1);
         CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(f2, p, p2, pos_b), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(f2, p, p2, pos_b, 2.0, false), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(f2, p, p2, pos_b, 2.0, {}), std::invalid_argument);
         CHECK_NOTHROW(quadriga_lib::sos_remove_bias(f2, p, p2, p2));
     }
     SECTION("spatial_freq_scale_b")
@@ -443,16 +444,17 @@ TEST_CASE("sos_remove_bias - input validation")
         for (double bad : {0.0, -1.0, std::nan(""), arma::datum::inf})
         {
             INFO("scale " << bad);
-            CHECK(message([&] { quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pos_b, bad, false); }) == "Input 'spatial_freq_scale_b' must be finite and > 0.");
+            CHECK(message([&] { quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pos_b, bad, {}); }) == "Input 'spatial_freq_scale_b' must be finite and > 0.");
         }
         // A scale other than 1 needs a second device and the non-reciprocal mode
-        CHECK(message([&] { quadriga_lib::sos_remove_bias(spatial_freq, p, pos, {}, 2.0, false); }) == "Input 'spatial_freq_scale_b' other than 1 requires 'pos_b'.");
-        CHECK(message([&] { quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pos_b, 2.0); }) == "Input 'spatial_freq_scale_b' other than 1 requires 'reciprocal = false'.");
-        CHECK(message([&] { quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pos_b, 2.0, true); }) == "Input 'spatial_freq_scale_b' other than 1 requires 'reciprocal = false'.");
+        CHECK(message([&] { quadriga_lib::sos_remove_bias(spatial_freq, p, pos, {}, 2.0, {}); }) == "Input 'spatial_freq_scale_b' other than 1 requires 'pos_b'.");
+        CHECK(message([&] { quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pos_b, 2.0); }) == "Input 'spatial_freq_scale_b' other than 1 cannot be used with the flag 'reciprocal'.");
+        CHECK(message([&] { quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pos_b, 2.0, "reciprocal"); }) == "Input 'spatial_freq_scale_b' other than 1 cannot be used with the flag 'reciprocal'.");
+        CHECK(message([&] { quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pos_b, 1.0, "bogus"); }) == "Input 'flags' has the unknown flag 'bogus'; allowed: 'reciprocal'.");
         CHECK(arma::approx_equal(p, phase, "absdiff", 0.0));
         // The reciprocal flag alone is accepted with one device: it has no effect there
         arma::mat q = phase, r = phase;
-        quadriga_lib::sos_remove_bias(spatial_freq, q, pos, {}, 1.0, false);
+        quadriga_lib::sos_remove_bias(spatial_freq, q, pos, {}, 1.0, {});
         quadriga_lib::sos_remove_bias(spatial_freq, r, pos);
         CHECK(arma::approx_equal(q, r, "absdiff", 0.0));
     }
@@ -511,11 +513,11 @@ TEST_CASE("sos_remove_bias - an argument that is written cannot share memory wit
         arma::mat p = phase, ps = pos, pbs = pos_b;
         arma::mat off_p(p.memptr() + 5, 2, 1, false, true), mean_ps(ps.memptr() + 3, 2, 1, false, true);
         arma::mat off_pb(pbs.memptr() + 16, 2, 1, false, true), off(2, 1), mean(2, 1);
-        CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, {}, 1.0, true, &off_p), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(spatial_freq, p, ps, {}, 1.0, true, &off, &mean_ps), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pbs, 1.0, true, &off_pb), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pbs, 2.0, false, no_mat, &off_pb), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, {}, 1.0, true, &off, &off), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, {}, 1.0, "reciprocal", &off_p), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(spatial_freq, p, ps, {}, 1.0, "reciprocal", &off, &mean_ps), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pbs, 1.0, "reciprocal", &off_pb), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pbs, 2.0, {}, no_mat, &off_pb), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, {}, 1.0, "reciprocal", &off, &off), std::invalid_argument);
         CHECK(arma::approx_equal(p, phase, "absdiff", 0.0));
         CHECK(arma::approx_equal(ps, pos, "absdiff", 0.0));
         CHECK(arma::approx_equal(pbs, pos_b, "absdiff", 0.0));
@@ -523,7 +525,7 @@ TEST_CASE("sos_remove_bias - an argument that is written cannot share memory wit
     SECTION("memory next to another argument is accepted")
     {
         arma::mat p_ref = phase, off_ref, mean_ref;
-        quadriga_lib::sos_remove_bias(spatial_freq, p_ref, pos, pos_b, 1.0, true, &off_ref, &mean_ref);
+        quadriga_lib::sos_remove_bias(spatial_freq, p_ref, pos, pos_b, 1.0, "reciprocal", &off_ref, &mean_ref);
 
         // One block: phase on elements 0 to 19, pos_b on 20 to 43, offset on 44 to 45, mean_before on 46 to 47
         arma::vec block(48);
@@ -531,7 +533,7 @@ TEST_CASE("sos_remove_bias - an argument that is written cannot share memory wit
         std::copy(pos_b.begin(), pos_b.end(), block.begin() + 20);
         arma::mat p(block.memptr(), 10, 2, false, true), pb(block.memptr() + 20, 8, 3, false, true);
         arma::mat off(block.memptr() + 44, 2, 1, false, true), mean(block.memptr() + 46, 2, 1, false, true);
-        REQUIRE_NOTHROW(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pb, 1.0, true, &off, &mean));
+        REQUIRE_NOTHROW(quadriga_lib::sos_remove_bias(spatial_freq, p, pos, pb, 1.0, "reciprocal", &off, &mean));
         CHECK(arma::approx_equal(p, p_ref, "absdiff", 0.0));
         CHECK(arma::approx_equal(pb, pos_b, "absdiff", 0.0));
         CHECK(arma::approx_equal(off, off_ref, "absdiff", 0.0));
@@ -548,7 +550,7 @@ TEST_CASE("sos_remove_bias - a generator whose mean is zero for every offset is 
     arma::mat phase = {{5.0, -0.3, 0.0}}, given = phase, offset(1, 1), before;
     offset.fill(9.0);
 
-    quadriga_lib::sos_remove_bias(spatial_freq, phase, pos, {}, 1.0, true, &offset, &before);
+    quadriga_lib::sos_remove_bias(spatial_freq, phase, pos, {}, 1.0, "reciprocal", &offset, &before);
     REQUIRE(offset.n_rows == 3);
     REQUIRE(offset.n_cols == 1);
     REQUIRE(before.n_rows == 3);
@@ -564,7 +566,7 @@ TEST_CASE("sos_remove_bias - a generator whose mean is zero for every offset is 
     // One position more and the mean is no longer zero for every offset: the generator is corrected
     arma::mat pos3 = {{0.0, 0.0, 0.0}, {2.0, 0.0, 0.0}, {0.7, 0.0, 0.0}};
     phase = given;
-    quadriga_lib::sos_remove_bias(spatial_freq, phase, pos3, {}, 1.0, true, &offset);
+    quadriga_lib::sos_remove_bias(spatial_freq, phase, pos3, {}, 1.0, "reciprocal", &offset);
     CHECK(std::abs(offset(0, 0)) > 1e-3);
     CHECK(phase(0, 0) != given(0, 0));
     CHECK(std::abs(mean_val(spatial_freq, phase, 0, pos3)) < 1e-14);
@@ -578,8 +580,8 @@ TEST_CASE("sos_remove_bias - phases outside the interval come back inside it")
     // corrected phases are wrapped into [-pi, pi).
     arma::mat spatial_freq = rnd(48, 3, -0.05, 0.05, 30), phase0 = rnd(48, 4, -pi, pi, 31), pos = positions(40, 60.0, 32);
     arma::mat inside = phase0, shifted = phase0 + 20.0, off_in, off_sh;
-    quadriga_lib::sos_remove_bias(spatial_freq, inside, pos, {}, 1.0, true, &off_in);
-    quadriga_lib::sos_remove_bias(spatial_freq, shifted, pos, {}, 1.0, true, &off_sh);
+    quadriga_lib::sos_remove_bias(spatial_freq, inside, pos, {}, 1.0, "reciprocal", &off_in);
+    quadriga_lib::sos_remove_bias(spatial_freq, shifted, pos, {}, 1.0, "reciprocal", &off_sh);
     REQUIRE(off_sh.n_rows == 4);
     QD_DIAG("\n# diag: sos_remove_bias input shifted by 20 rad: output %.4f to %.4f\n", shifted.min(), shifted.max());
     CHECK(shifted.min() >= -pi);
@@ -614,8 +616,8 @@ TEST_CASE("sos_remove_bias - devices with different numbers of position columns 
                 arma::mat pa = pa3.cols(0, ca - 1), pb = pb3.cols(0, cb - 1);
                 arma::mat ph = phase0, ph_ref = phase0, off, off_ref, mean, mean_ref;
                 const double scale = mode == 2 ? 0.7 : 1.0;
-                quadriga_lib::sos_remove_bias(spatial_freq, ph, pa, pb, scale, mode == 1, &off, &mean);
-                quadriga_lib::sos_remove_bias(spatial_freq, ph_ref, pa_pad, pb_pad, scale, mode == 1, &off_ref, &mean_ref);
+                quadriga_lib::sos_remove_bias(spatial_freq, ph, pa, pb, scale, qdt_flags({{"reciprocal", mode == 1}}), &off, &mean);
+                quadriga_lib::sos_remove_bias(spatial_freq, ph_ref, pa_pad, pb_pad, scale, qdt_flags({{"reciprocal", mode == 1}}), &off_ref, &mean_ref);
                 INFO("mode " << mode << ", columns " << ca << " and " << cb);
                 REQUIRE(off.n_rows == 3);
                 REQUIRE(off.n_cols == 1);
@@ -645,7 +647,7 @@ TEST_CASE("sos_remove_bias - results do not depend on the number of threads")
                 omp_set_num_threads(1);
 #endif
             quadriga_lib::sos_remove_bias(spatial_freq, ph[run], pos, mode == 0 ? arma::mat() : pos_b,
-                                          mode == 2 ? 0.7 : 1.0, mode != 2, &off[run], &mean[run]);
+                                          mode == 2 ? 0.7 : 1.0, qdt_flags({{"reciprocal", mode != 2}}), &off[run], &mean[run]);
 #ifdef _OPENMP
             omp_set_num_threads(n_threads);
 #endif

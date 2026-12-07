@@ -27,13 +27,13 @@ TEST_CASE("calc_diffraction_gain - scalar mode takes the acoustic frequency")
     arma::vec gain;
     arma::mat xpr;
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, mtl, prop, 1000.0, 0, &gain, &xpr,
-                                                nullptr, 0, {}, 1, 0, true, 0.0, false, true);
+                                                nullptr, 0, {}, 1, 0, {"scalar", "phase"});
     REQUIRE(xpr.n_rows == 2);
     CHECK(std::abs(gain(0) - 1.0) < 1e-6);
     CHECK(std::abs(std::abs(std::atan2(xpr(1, 0), xpr(0, 0))) - arma::datum::pi) < 1e-6);
 
     quadriga_lib::calc_diffraction_gain<double>(orig, dest, mesh, mtl, prop, 1000.0 * c_light / c_sound, 0, &gain, &xpr,
-                                                nullptr, 0, {}, 1, 0, false, 0.0, false, true);
+                                                nullptr, 0, {}, 1, 0, "phase");
     REQUIRE(xpr.n_rows == 8);
     CHECK(std::abs(std::abs(std::atan2(xpr(1, 0), xpr(0, 0))) - arma::datum::pi) < 1e-6);
 }
@@ -47,21 +47,21 @@ static const std::unordered_map<std::string, std::vector<double>> su_prop = {
 
 TEST_CASE("medium_gain - scalar mode takes the acoustic frequency")
 {
-    const double g = quadriga_lib::medium_gain<double>(su_prop, 1, 0.3, su_f_ac, true);
+    const double g = quadriga_lib::medium_gain<double>(su_prop, 1, 0.3, su_f_ac, "scalar");
     CHECK(g < 0.99);
     CHECK(std::abs(g / quadriga_lib::medium_gain<double>(su_prop, 1, 0.3, su_f_eq) - 1.0) < 1e-12);
 }
 
 TEST_CASE("interface_gain - scalar mode takes the acoustic frequency")
 {
-    const double g = quadriga_lib::interface_gain<double>(su_prop, 1, su_f_ac, true);
+    const double g = quadriga_lib::interface_gain<double>(su_prop, 1, su_f_ac, "scalar");
     CHECK(g < 0.99);
     CHECK(std::abs(g / quadriga_lib::interface_gain<double>(su_prop, 1, su_f_eq) - 1.0) < 1e-12);
 }
 
 TEST_CASE("refractive_index - scalar mode takes the acoustic frequency")
 {
-    const double n = quadriga_lib::refractive_index<double>(su_prop, 1, su_f_ac, true);
+    const double n = quadriga_lib::refractive_index<double>(su_prop, 1, su_f_ac, "scalar");
     CHECK(std::abs(n / quadriga_lib::refractive_index<double>(su_prop, 1, su_f_eq) - 1.0) < 1e-12);
 }
 
@@ -69,7 +69,7 @@ TEST_CASE("generate_diffraction_paths - scalar mode takes the acoustic frequency
 {
     arma::mat orig = {{0.0, 0.0, 0.0}}, dest = {{10.0, 0.0, 0.0}};
     arma::cube xs, ys, zs, ws, xe, ye, ze, we;
-    quadriga_lib::generate_diffraction_paths<double>(orig, dest, su_f_ac, 2, xs, ys, zs, ws, true);
+    quadriga_lib::generate_diffraction_paths<double>(orig, dest, su_f_ac, 2, xs, ys, zs, ws, "scalar");
     quadriga_lib::generate_diffraction_paths<double>(orig, dest, su_f_eq, 2, xe, ye, ze, we);
     CHECK(arma::approx_equal(ys, ye, "absdiff", 1e-12));
     CHECK(arma::approx_equal(zs, ze, "absdiff", 1e-12));

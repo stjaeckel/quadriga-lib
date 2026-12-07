@@ -69,8 +69,8 @@ namespace quadriga_lib
         arma::sword seed = -1;                            // Master seed
         std::string method, sos_preset;                   // Method and SOS preset as used
         double anchor_freq = 2.0e9;                       // Anchor frequency of the multi-frequency model in [Hz]
-        bool pol_variability = false;                     // Polarization power variability
-        bool sns_trp = false;                             // Visibility regions at the Tx arrays (TR 38.901 clause 7.6.14.1.3)
+        bool polvar = false;                              // Polarization power variability
+        bool sns = false;                                 // Visibility regions at the Tx arrays (TR 38.901 clause 7.6.14.1.3)
         double bandwidth = 0.0;                           // Bandwidth in [Hz] for the rays per cluster of the _LB methods; 0 = array size only
         arma::uword n_ray_max = 100;                      // Upper limit of the rays per cluster of the _LB methods
         std::vector<std::string> conf_files;              // Resolved paths of the conf files, [n_conf]
@@ -105,12 +105,12 @@ namespace quadriga_lib
     // Read the Tx and Rx CSV files of a layout
     // - Either file name may be "" for no nodes on that side
     // - Antenna columns are composed into antenna_args, antenna_cols and i_antenna; equal descriptions share one entry
-    // - With eval_antennas, the arrays are generated as by layout.eval_antennas()
+    // - With "evaluate", the arrays are generated as by layout.eval_antennas()
     layout layout_csv_read(
         const std::string &fn_tx,                         // Tx CSV file, "" = no Tx nodes
         const std::string &fn_rx,                         // Rx CSV file, "" = no Rx nodes
         const double_list &center_freq = {},              // Simulation frequencies in [Hz]; empty = from the files
-        bool eval_antennas = true,                        // true: generate the antennas; false: antenna stays empty
+        const flag_list &flags = {"evaluate"},            // Options "evaluate" (generate the antennas; without it, antenna stays empty)
         std::vector<std::string> *extra_tx = nullptr,     // Optional output: names of unknown Tx columns
         std::vector<std::string> *extra_rx = nullptr);    // Optional output: names of unknown Rx columns
 
@@ -123,7 +123,7 @@ namespace quadriga_lib
         const std::string &fn_tx,                         // Tx CSV file, "" = not written
         const std::string &fn_rx,                         // Rx CSV file, "" = not written
         const layout &layout,                             // Layout
-        bool compact = true);                             // true: empty cells where the format allows; false: every cell written
+        const flag_list &flags = {"compact"});            // Options "compact" (empty cells where the format allows; without it, every cell written)
 
     // Set the antenna of nodes from the arguments of generate_antenna; the layout stores them as an antenna line
     // - Argument names as in generate_antenna; a name that the type does not use throws
@@ -134,16 +134,15 @@ namespace quadriga_lib
         layout &layout,                                                // Layout, updated in place
         const std::string &type,                                       // Antenna type of generate_antenna, a QDANT file, or "none"
         const std::unordered_map<std::string, arma::mat> &args = {},   // Arguments by name, e.g. {"panel", {4, 4, 1, 2}}; flags 0 or 1
-        bool rx = false,                                               // false: Tx nodes, true: Rx nodes
+        const flag_list &flags = {"evaluate"},                         // Options "rx" (Rx nodes; without it, Tx nodes), "evaluate" (generate all antennas that are not evaluated yet)
         const uint_list &i_node = {},                                  // Node indices, 0-based; empty = all nodes of the side
-        double center_freq = NAN,                                      // Band in [Hz]; NaN = one antenna for all bands
-        bool evaluate = true);                                         // true: generate all antennas that are not evaluated yet
+        double center_freq = NAN);                                     // Band in [Hz]; NaN = one antenna for all bands
 
     // Set the antenna of nodes from an evaluated array, e.g. a measurement read with qdant_read
     void set_antenna(
         layout &layout,                                                // Layout, updated in place
         const arrayant<double> &array,                                 // Single-frequency array
-        bool rx = false,                                               // false: Tx nodes, true: Rx nodes
+        const flag_list &flags = {},                                   // Options "rx" (Rx nodes; without it, Tx nodes)
         const uint_list &i_node = {},                                  // Node indices, 0-based; empty = all nodes of the side
         double center_freq = NAN);                                     // Band in [Hz]; NaN = the same array for all bands
 
@@ -152,7 +151,7 @@ namespace quadriga_lib
     void set_antenna(
         layout &layout,                                                // Layout, updated in place
         const uint_list &i_antenna,                                    // Entries, 1-based, 0 = generic antenna; one value or one per node; empty = 0
-        bool rx = false,                                               // false: Tx nodes, true: Rx nodes
+        const flag_list &flags = {},                                   // Options "rx" (Rx nodes; without it, Tx nodes)
         const uint_list &i_node = {},                                  // Node indices, 0-based; empty = all nodes of the side
         double center_freq = NAN);                                     // Band in [Hz] of the layout; NaN = all bands
 
@@ -164,7 +163,7 @@ namespace quadriga_lib
         const std::unordered_map<std::string, arma::mat> &args = {},   // Arguments of the 3GPP-UT antenna as in set_antenna, without "grip"
         const uint_list &i_node = {},                                  // Rx node indices, 0-based; empty = all
         const double_list &share = {},                                 // Weights of no grip, one hand, dual hand, head and one hand, [4]; empty = 0.1, 0.522, 0.261, 0.117
-        bool orientation = true,                                       // true: tilt and bank of TR Table 7.8-6C on all rows, heading kept
+        const flag_list &flags = {"orientation"},                      // Options "orientation" (tilt and bank of TR Table 7.8-6C on all rows, heading kept)
         arma::sword seed = -1);                                        // Seed; -1 = layout.seed if set, else the system random device
 
     // ---- Tracks: sampling, generation and orientation ----
@@ -186,7 +185,7 @@ namespace quadriga_lib
     // - Each node keeps its first position; the call applies to all nodes with the name of a given node (sectors, panels)
     // - An empty i_node appends one new node with 'name' at 'start' and gives it the track; its index is n_node() - 1
     // - 'point' keeps one row with speed and an explicit horizontal direction; the other types are tracks of equal speed whose
-    //   orientation follows the motion (as set_orientation with force = false does), without direction and time
+    //   orientation follows the motion (as set_orientation without "force" does), without direction and time
     void generate_track(
         layout_nodes &nodes,                 // Nodes, updated in place
         const uint_list &i_node,             // Node indices, 0-based; empty = append a new node
@@ -205,7 +204,7 @@ namespace quadriga_lib
         layout_nodes &nodes,                 // Nodes, updated in place
         const double_list &orientation = {}, // [bank, tilt, heading] in [rad]; empty = 0
         const uint_list &i_node = {},        // Node indices, 0-based; empty = all nodes
-        bool force = false);                 // false: from the motion of tracks plus 'orientation' as offset; true: 'orientation' on all rows
+        const flag_list &flags = {});        // Options "force" ('orientation' on all rows; without it, from the motion of tracks plus 'orientation' as offset)
 
     // ---- Layout generators ----
 
@@ -219,7 +218,7 @@ namespace quadriga_lib
     // - UTs are point drops with orientation, speed and direction; O2I presets also get indoor, floor and d2d_in
     layout generate_layout(
         const std::string &type,                // Preset
-        arma::uword n_ut = 0,                   // UTs per cell (per_cell) or in total; 0 = no UTs
+        arma::uword n_ut = 0,                   // UTs per cell ("percell") or in total; 0 = no UTs
         const double_list &center_freq = {},    // Simulation frequencies in [Hz], stored as layout.center_freq; empty = not set
         const double_list &spacing = {},        // [d_x, d_y] in [m]; hexagonal: d_x = ISD
         const double_list &grid = {},           // [n_x, n_y, n_sector]; hexagonal: n_x = rings (0 = one site), n_y unused
@@ -228,21 +227,21 @@ namespace quadriga_lib
         const double_list &ut = {},             // [height, min 2D distance, speed, bank, tilt, heading] in [m], [m], [m/s], [deg]
         const double_list &indoor = {},         // [indoor ratio, min floors, max floors, floor height in [m]]
         const std::unordered_map<std::string, std::vector<double>> &options = {}, // Scenario-specific values, e.g. {"p_residential", {0.8}}
-        bool per_cell = true,                   // true: n_ut per cell; false: n_ut in total
+        const flag_list &flags = {"percell"},   // Options "percell" (n_ut per cell; without it, n_ut in total)
         arma::sword seed = -1);                 // Seed of the drop, -1 = system random device; stored as layout.seed
 
     // Drop UTs into the cells of the Tx side of a layout, replacing the Rx side
     // - Cells are the Voronoi regions of the sites (with the wrap images), split into wedges around the sector headings
     // - The scenario family of each site gives the rules of the drop in its cells, as in generate_layout
-    // - Sites with cell = 0 form no cells; with per_cell, each of their nodes adds n_ut UTs to the cell that holds it
+    // - Sites with cell = 0 form no cells; with "percell", each of their nodes adds n_ut UTs to the cell that holds it
     void drop_terminals(
         layout &layout,                         // Layout, updated in place: Rx side replaced, pairing and links emptied
-        arma::uword n_ut,                       // UTs per cell (per_cell) or in total
+        arma::uword n_ut,                       // UTs per cell ("percell") or in total
         const double_list &bounds = {},         // [x_min, x_max, y_min, y_max] in [m]; required without two wrap vectors
         const double_list &ut = {},             // As in generate_layout
         const double_list &indoor = {},         // As in generate_layout
         const std::unordered_map<std::string, std::vector<double>> &options = {}, // As in generate_layout
-        bool per_cell = true,                   // true: n_ut per cell; false: n_ut in total
+        const flag_list &flags = {"percell"},   // Options "percell" (n_ut per cell; without it, n_ut in total)
         arma::sword seed = -1,                  // Seed, -1 = layout.seed if set, else the system random device
         const double_mat &ut_pos = {});         // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
 
@@ -258,7 +257,7 @@ namespace quadriga_lib
         const std::string &output = "taps",                  // "taps" or "rays"
         const std::string &mobility = "auto",                // "phase", "drift" or "auto" (phase for the TR methods, drift for quadriga)
         double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
-        const flag_list &flags = {"link_gain"},              // Options "oxygen" (TR 38.901 clause 7.6.1, also without the link gain), "link_gain" (path loss, O2I loss and shadow fading in the coefficients)
+        const flag_list &flags = {"pathloss"},              // Options "oxygen" (TR 38.901 clause 7.6.1, also without the link gain), "pathloss" (path loss, O2I loss and shadow fading in the coefficients)
         const std::string &method = "",                      // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"; "" = method of layout.links, else "38.901"
         arma::sword seed = -1,                               // Master seed if layout.links is empty; -1 = layout.seed, else the system random device
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder; unused with filled links
@@ -270,7 +269,7 @@ namespace quadriga_lib
         layout &layout,                                      // Layout, links and seed updated in place
         const std::string &method = "38.901",                // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
         const double_list &o2i_low = {},                     // Share of the low-loss building model, [1]; empty = family value
-        const flag_list &flags = {},                         // Options "pol_variability" (TR 38.901 clause 7.6.16; TR methods only); default: none
+        const flag_list &flags = {},                         // Options "polvar" (TR 38.901 clause 7.6.16; TR methods only); default: none
         double anchor_freq = 2.0e9,                          // Anchor frequency of "38.901_MF" and "38.901_MF_LB" in [Hz]
         double bandwidth = 0.0,                              // Bandwidth in [Hz] for the rays per cluster of the _LB methods (TR 38.901 eq. (7.6-8)); 0 = array size only
         arma::uword n_ray_max = 100,                         // Upper limit of the rays per cluster (M_max of eq. (7.6-8)), 1 to 1000
@@ -303,7 +302,7 @@ namespace quadriga_lib
         const std::string &output = "taps",                  // "taps" or "rays"
         const std::string &mobility = "auto",                // "phase", "drift" or "auto"; "drift" needs rays with scatterers
         double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
-        const flag_list &flags = {"link_gain"},              // Options "oxygen" (TR 38.901 clause 7.6.1), "use_absolute_delays" (LOS delay in all delays), "link_gain" (path loss, O2I loss and shadow fading in the coefficients)
+        const flag_list &flags = {"pathloss"},              // Options "oxygen" (TR 38.901 clause 7.6.1), "absolute" (LOS delay in all delays), "pathloss" (path loss, O2I loss and shadow fading in the coefficients)
         arma::umat *chan_ind = nullptr);                     // Optional output: Tx node, Rx node and frequency of each channel, 0-based, [3, n_channel]
 
     // Serving Tx node of each terminal by the large-scale gain or by RSRP; returns the Tx node per Rx terminal (i_tx_node), 0-based, [n_rx_terminal]
@@ -352,7 +351,7 @@ namespace quadriga_lib
         const std::string &output = "taps",                  // "taps" or "rays"
         const std::string &attach = "large_scale",           // Serving sector by "large_scale" or "rsrp"
         const std::string &links = "serving",                // Links returned: "serving" (sector), "site" (its sectors) or "all"
-        const flag_list &flags = {"link_gain", "wrap"},      // Options "link_gain" (path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images)
+        const flag_list &flags = {"pathloss", "wrap"},      // Options "pathloss" (path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images)
         double o2i_low = NAN,                                // Share of the low-loss building model, 0 to 1; NaN = family value
         double bandwidth = 0.0,                              // Bandwidth in [Hz] for the rays per cluster of the _LB methods (init_link_states); 0 = array size only
         arma::uword n_ray_max = 100,                         // Upper limit of the rays per cluster of the _LB methods

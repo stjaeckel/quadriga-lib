@@ -13,8 +13,8 @@ SECTION!*/
 Ray data of one link from path data (positions, gains, lengths, polarization), e.g. read with qrt_file_read
 
 - Returns the ray dict ([[gbsm_rays]]) (`fallback` empty) from path data in the names and order of [[qrt_file_read]],
-  read with `normalize_polmat = True` (`uplink = True` gives the reverse link; `normalize_polmat = False` leaves only
-  the free-space gain in `power`)
+  read with the flag `"normalize"` (with `"uplink"`, the reverse link; without `"normalize"`, only the free-space gain
+  in `power`)
 - `delay` = (path length - Tx-Rx distance) / c, `power` = path gain. Angles point from the Tx to the first of
   `fbs_pos`, `lbs_pos`, `rx_pos` that differs from it and from the Rx to the first of `lbs_pos`, `fbs_pos`, `tx_pos`;
   GR angles to the image of the other end (z mirrored); 0 if `tx_pos` = `rx_pos`
@@ -107,7 +107,7 @@ Channel coefficients of one link at one frequency over one segment
 - `"phase"`: [[channel.planar]] with the arrays at the positions of `rays` and the orientations of the snapshot;
   delays, path lengths and angles stay those of the ray-data positions. `"drift"`: [[channel.spherical]] with the
   arrays at the positions and orientations of the snapshot
-- Visibility regions (`vis_region` of the rays, flag `"sns_trp"` of [[ssf_rays]], TR 38.901 clause 7.6.14.1.3): each
+- Visibility regions (`vis_region` of the rays, flag `"sns"` of [[ssf_rays]], TR 38.901 clause 7.6.14.1.3): each
   ray reaches Tx element `e` with the amplitude factor $\sqrt{\alpha_e}$, $\alpha_e = \exp(-C d_e / D)$, C = 13 (eq.
   (7.6-58)), per element and ray before the port weights (input `tx_element_gain` of [[channel.planar]] or
   [[channel.spherical]]), computed per distinct Tx orientation; d_e is the distance of the element from the visible
@@ -163,7 +163,7 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
   `(n_ray, n_snap)` or `(n_ray, 1)`; default: None
 - **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
   - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
-  - `"use_absolute_delays"`: include the LOS delay in all delays (`"phase"`: of the ray-data positions)
+  - `"absolute"`: include the LOS delay in all delays (`"phase"`: of the ray-data positions)
 - **`stack`** — Snapshot layout of `chan` as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`

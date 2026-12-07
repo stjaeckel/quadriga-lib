@@ -93,7 +93,7 @@ void quadriga_lib::get_channels_irs(
 - **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase, as in
   [[get_channels_spherical]]
 - **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
-  - `"use_absolute_delays"`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it
+  - `"absolute"`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it
     (Notes)
 - **`irs_array_2`** *(optional)* — Patterns of the IRS for segment 2 (asymmetric IRS), valid, `n_irs` elements; its
   port weights and element positions are not used; empty: `irs_array`
@@ -148,8 +148,8 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
     if (std::isnan(threshold_dB_in))
         throw std::invalid_argument("Input 'threshold_dB' must not be NaN.");
     const dtype threshold_dB = dtype(threshold_dB_in);
-    flags.check({"use_absolute_delays"});
-    const bool use_absolute_delays = flags.has("use_absolute_delays");
+    flags.check({"absolute"});
+    const bool absolute = flags.has("absolute");
     // Positions and orientations, checked here so that an error names the argument (the segment calls of
     // get_channels_spherical would report 'irs_pos' as 'rx_pos' or 'tx_pos')
     const dtype *p_tp = qd_xyz(tx_pos, "tx_pos"), *p_rp = qd_xyz(rx_pos, "rx_pos");
@@ -229,19 +229,19 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
     arma::Cube<std::complex<dtype>> coeff_1;
     arma::Cube<dtype> delay_1, aod_1, eod_1;
     quadriga_lib::get_channels_spherical<dtype>(tx_array, irs, tx_pos, tx_orientation, irs_pos, irs_orientation, fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, polmat_1,
-                                                coeff_1, delay_1, center_freq, "use_absolute_delays", {},
+                                                coeff_1, delay_1, center_freq, "absolute", {},
                                                 calc_angles ? &aod_1 : nullptr, calc_angles ? &eod_1 : nullptr, nullptr, nullptr, use_kernel);
 
     // Per-element channels of the second segment from the IRS to the RX, [n_rx, n_irs, n_path_2]
     arma::Cube<std::complex<dtype>> coeff_2;
     arma::Cube<dtype> delay_2, aoa_2, eoa_2;
     quadriga_lib::get_channels_spherical<dtype>(irs_rx, rx_array, irs_pos, irs_orientation, rx_pos, rx_orientation, fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, polmat_2,
-                                                coeff_2, delay_2, center_freq, "use_absolute_delays", {},
+                                                coeff_2, delay_2, center_freq, "absolute", {},
                                                 nullptr, nullptr, calc_angles ? &aoa_2 : nullptr, calc_angles ? &eoa_2 : nullptr, use_kernel);
 
     // Calculate the LOS delay between TX and RX
     dtype los_delay = dtype(0.0);
-    if (!use_absolute_delays)
+    if (!absolute)
         los_delay = qd_calc_length(p_tp[0], p_tp[1], p_tp[2], p_rp[0], p_rp[1], p_rp[2]) * dtype(1.0 / qd_speed_of_light);
 
     const arma::uword n_path_1 = coeff_1.n_slices;

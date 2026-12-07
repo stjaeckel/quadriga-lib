@@ -80,18 +80,18 @@ class test_lsf(unittest.TestCase):
                                pb)  # tx_pos unused
 
         # Dual mobility: over the Rx and Tx positions; one Tx column equals n_link equal columns
-        pd = f(self.scenpar, "lsf", seed=7, tx_pos=self.tx_pos, rx_pos=self.rx_pos, flags=["dual_mobility", "remove_bias", "horizontal"])
+        pd = f(self.scenpar, "lsf", seed=7, tx_pos=self.tx_pos, rx_pos=self.rx_pos, flags=["dual", "debias", "horizontal"])
         self.assertGreater(np.max(np.abs(pd - pb)), 1e-6)
         npt.assert_array_equal(pd[:, :, 1], pd[:, MIRROR, 0])
         npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, tx_pos=np.tile(self.tx_pos, (4, 1)).T, rx_pos=self.rx_pos,
-                                 flags=["dual_mobility", "remove_bias", "horizontal"]), pd)
+                                 flags=["dual", "debias", "horizontal"]), pd)
 
     def test_horizontal_and_preset(self):
         f = quadriga_lib.gbsm.init
         rx_z = self.rx_pos.copy()
         rx_z[2, :] = [0.0, 7.0, 2.0, 11.0]
         npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=rx_z), self.pb)  # 2D: z not used
-        ph = f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=["remove_bias"])
+        ph = f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=["debias"])
         self.assertGreater(np.max(np.abs(ph - self.pb)), 1e-6)
         pc = f(self.scenpar, "lsf", seed=7, preset="Comb1024")
         self.assertEqual(pc.shape, (1024, 11, 2))
@@ -102,8 +102,8 @@ class test_lsf(unittest.TestCase):
         # None selects the default list, a given list replaces it; a str is one flag, a tuple works as a list
         npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, preset="Comb256", tx_pos=None, rx_pos=self.rx_pos,
                                  flags=None), self.pb)
-        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=["remove_bias", "horizontal"]), self.pb)
-        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=("horizontal", "remove_bias")), self.pb)
+        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=["debias", "horizontal"]), self.pb)
+        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=("horizontal", "debias")), self.pb)
         npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags="horizontal"), self.phase)
         npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=[]), self.phase)
         # Any other type raises TypeError; unknown and repeated flags raise ValueError
@@ -111,8 +111,8 @@ class test_lsf(unittest.TestCase):
             with self.assertRaises(TypeError) as ctx:
                 f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=bad)
             self.assertIn("'flags'", str(ctx.exception))
-        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'remove_biass'"):
-            f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags="remove_biass")
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'debiass'"):
+            f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags="debiass")
         with self.assertRaisesRegex(ValueError, "Input 'flags' has the flag 'horizontal' more than once."):
             f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=["horizontal", "horizontal"])
 
@@ -162,7 +162,7 @@ class test_lsf(unittest.TestCase):
         tx = self.tx_pos.copy()
         sp = dict(self.scenpar)
         quadriga_lib.gbsm.init(self.scenpar, "lsf", seed=7, tx_pos=self.tx_pos, rx_pos=self.rx_pos,
-                                      flags=["dual_mobility", "remove_bias", "horizontal"])
+                                      flags=["dual", "debias", "horizontal"])
         npt.assert_array_equal(self.rx_pos, rx)
         npt.assert_array_equal(self.tx_pos, tx)
         self.assertEqual(self.scenpar, sp)
@@ -173,7 +173,7 @@ class test_lsf(unittest.TestCase):
             f(self.scenpar, "lsf", seed=7, preset="Comb999")
         self.assertIn("Input 'preset' is not a known preset.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:  # C++
-            f(self.scenpar, "lsf", seed=7, tx_pos=None, rx_pos=self.rx_pos, flags=["dual_mobility", "remove_bias", "horizontal"])
+            f(self.scenpar, "lsf", seed=7, tx_pos=None, rx_pos=self.rx_pos, flags=["dual", "debias", "horizontal"])
         self.assertIn("Input 'tx_pos' is required for the bias removal with dual mobility.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:  # C++
             f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos[:2, :])

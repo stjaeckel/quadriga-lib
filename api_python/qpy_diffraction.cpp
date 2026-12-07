@@ -25,13 +25,11 @@ Calculate diffraction gain for multiple TX-RX pairs using a 3D triangular mesh
 ```
 # Output as tuple
 data = quadriga_lib.RTtools.calc_diffraction_gain( orig, dest, mesh, mtl_ind, mtl_prop, \
-    center_freq, *, lod, verbose, sub_mesh_ind, use_kernel, gpu_id, scalar_mode, \
-    thin_slab_threshold, apply_fspl, apply_phase )
+    center_freq, *, lod, verbose, sub_mesh_ind, use_kernel, gpu_id, flags, thin_slab_threshold )
 
 # Unpacked outputs
 gain, polmat, coord = quadriga_lib.RTtools.calc_diffraction_gain( orig, dest, mesh, mtl_ind, mtl_prop, \
-    center_freq, *, lod, verbose, sub_mesh_ind, use_kernel, gpu_id, scalar_mode, \
-    thin_slab_threshold, apply_fspl, apply_phase )
+    center_freq, *, lod, verbose, sub_mesh_ind, use_kernel, gpu_id, flags, thin_slab_threshold )
 ```
 
 ## Inputs:
@@ -48,25 +46,23 @@ gain, polmat, coord = quadriga_lib.RTtools.calc_diffraction_gain( orig, dest, me
 - **`sub_mesh_ind`** — 0-based sub-mesh index for acceleration; see [[triangle_mesh_segmentation]]; `(n_sub,)` or `None`; default: `None`
 - **`use_kernel`** — Kernel selection: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; error if unavailable; auto as in [[ray_triangle_intersect]]; default: 0
 - **`gpu_id`** — CUDA device ID; ignored for non-CUDA kernels; default: 0
-- **`scalar_mode`** — If `True`, uses scalar transmission (TE-only reflection coefficient,
-  energy-conservation transmission) instead of EM TE/TM averaging; default: `False`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"scalar"`: scalar transmission (TE-only reflection coefficient, energy-conservation transmission) instead of EM
+    TE/TM averaging
+  - `"fspl"`: folds the geometric spreading loss into `gain`, making it an absolute propagation gain instead of a
+    value relative to FSPL. The reference distance is the direct TX-RX distance, matching the `path_length` used by
+    [[qrt_file_read]] for a transmission-only path. EM mode: `32.45 + 20*log10(f_GHz) + 20*log10(d_m)` dB; scalar
+    mode: `20*log10(d_m) + alpha(f)*d_m` dB, with `alpha` from ISO 9613-1 at T = 20 °C, RH = 50 %, p = 1 atm
+  - `"phase"`: multiplies `polmat` by the propagation phase `exp(-j*2*pi*d/lambda)` using the same direct TX-RX
+    distance. The wavelength follows from `center_freq` and the medium wave speed (speed of light in EM mode, speed
+    of sound in scalar mode). The term has unit magnitude, so `polmat` stays normalized. This is the phase
+    [[channel.spherical]] would otherwise add from `path_length`
 - **`thin_slab_threshold`** — Thin-slab (Fabry-Pérot) resolve threshold; 0 = resolve always, 1 = resolve
   never; default: 0
-- **`apply_fspl`** — If `True`, folds the geometric spreading loss into `gain`, making it an absolute
-  propagation gain instead of a value relative to FSPL. The reference distance is the direct TX-RX
-  distance, matching the `path_length` used by [[qrt_file_read]] for a
-  transmission-only path. EM mode: `32.45 + 20*log10(f_GHz) + 20*log10(d_m)` dB; scalar mode:
-  `20*log10(d_m) + alpha(f)*d_m` dB, with `alpha` from ISO 9613-1 at T = 20 °C, RH = 50 %, p = 1 atm.;
-  default: `False`
-- **`apply_phase`** — If `True`, multiplies `polmat` by the propagation phase `exp(-j*2*pi*d/lambda)`
-  using the same direct TX-RX distance. The wavelength follows from `center_freq` and the medium
-  wave speed (speed of light in EM mode, speed of sound in scalar mode). The term has unit magnitude,
-  so `polmat` stays normalized. This is the phase [[channel.spherical]] would otherwise add from
-  `path_length`; default: `False`
 
 ## Outputs:
 - **`gain`** — Diffraction gain per TX-RX pair, linear power scale; `(n_pos,)`. Relative to FSPL by
-  default (bounded by 0 and 1), absolute propagation gain when `apply_fspl = True`
+  default (bounded by 0 and 1), absolute propagation gain with the flag `"fspl"`
 - **`polmat`** — Normalized polarization transfer matrix: the amplitude carries no path gain (max column
   power is 1), only the relative polarization coupling and phase; `gain` holds the power. EM mode:
   interleaved complex, column-major `[ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH]` with labels `<rx><tx>`:
@@ -79,8 +75,8 @@ gain, polmat, coord = quadriga_lib.RTtools.calc_diffraction_gain( orig, dest, me
 ## See also:
 - [[triangle_mesh_segmentation]] (generates `sub_mesh_ind`)
 - [[obj_file_read]] (defines the material format)
-- [[qrt_file_read]] (same path-loss model, used by `apply_fspl`)
-- [[channel.spherical]] (applies the same propagation phase as `apply_phase`)
+- [[qrt_file_read]] (same path-loss model, used by `"fspl"`)
+- [[channel.spherical]] (applies the same propagation phase as `"phase"`)
 MD!*/
 
 py::tuple calc_diffraction_gain(const py::array_t<double> &orig,
@@ -94,14 +90,10 @@ py::tuple calc_diffraction_gain(const py::array_t<double> &orig,
                                 const py::handle &sub_mesh_ind,
                                 int use_kernel,
                                 int gpu_id,
-                                py::handle scalar_mode,
-                                double thin_slab_threshold,
-                                py::handle apply_fspl,
-                                py::handle apply_phase)
+                                py::handle flags,
+                                double thin_slab_threshold)
 {
-    const bool scalar_mode_b = qd_python_flag(scalar_mode, false, "scalar_mode");
-    const bool apply_fspl_b = qd_python_flag(apply_fspl, false, "apply_fspl");
-    const bool apply_phase_b = qd_python_flag(apply_phase, false, "apply_phase");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     const auto orig_a = qd_python_numpy2arma_Mat<double>(orig, true);
     const auto dest_a = qd_python_numpy2arma_Mat<double>(dest, true);
@@ -118,12 +110,11 @@ py::tuple calc_diffraction_gain(const py::array_t<double> &orig,
     arma::mat polmat;
     arma::cube coord;
     auto gain_p = qd_python_init_output(n_pos, &gain);
-    auto polmat_p = qd_python_init_output((scalar_mode_b ? 2 : 8), n_pos, &polmat);
+    auto polmat_p = qd_python_init_output((flags_l.has("scalar") ? 2 : 8), n_pos, &polmat);
 
     quadriga_lib::calc_diffraction_gain<double>(orig_a, dest_a, mesh_a, mtl_ind_a, mtl_prop_map,
                                                 center_freq, lod, &gain, &polmat, &coord, verbose,
-                                                sub_mesh_index_a, use_kernel, gpu_id, scalar_mode_b,
-                                                thin_slab_threshold, apply_fspl_b, apply_phase_b);
+                                                sub_mesh_index_a, use_kernel, gpu_id, flags_l, thin_slab_threshold);
 
     return py::make_tuple(gain_p, polmat_p, qd_python_copy2numpy(&coord));
 }
@@ -141,7 +132,7 @@ Generate elliptic propagation paths and weights for diffraction gain estimation
 ## Usage:
 ```
 ray_x, ray_y, ray_z, weight = quadriga_lib.RTtools.generate_diffraction_paths( orig, dest, \
-    center_freq, lod, *, scalar_mode )
+    center_freq, lod, *, flags )
 ```
 
 ## Inputs:
@@ -159,8 +150,9 @@ ray_x, ray_y, ray_z, weight = quadriga_lib.RTtools.generate_diffraction_paths( o
    | 6     | 2        | 2       | debug |
    | 7     | 1        | 10      | direct line in 10 segments |
 
-- **`scalar_mode`** — `True` = acoustic: the Fresnel ellipsoids use the wavelength `343 / center_freq`;
-  default: `False` (EM, `299792458 / center_freq`)
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"scalar"`: acoustic: the Fresnel ellipsoids use the wavelength `343 / center_freq`; without it, EM
+    (`299792458 / center_freq`)
 
 ## Outputs:
 - **`ray_x`** — x-coordinates of path waypoints (excluding endpoints); `(n_pos, n_path, n_seg-1)`
@@ -176,16 +168,16 @@ py::tuple generate_diffraction_paths(const py::array_t<double> &orig,
                                      const py::array_t<double> &dest,
                                      double center_freq,
                                      int lod,
-                                     py::handle scalar_mode)
+                                     py::handle flags)
 {
     const auto orig_a = qd_python_numpy2arma_Mat(orig, true);
     const auto dest_a = qd_python_numpy2arma_Mat(dest, true);
-    const bool scalar_mode_b = qd_python_flag(scalar_mode, false, "scalar_mode");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     // Output size follows from the lod table in C++; copied after the call
     arma::cube ray_x, ray_y, ray_z, weight;
     quadriga_lib::generate_diffraction_paths<double>(orig_a, dest_a, center_freq, lod,
-                                                     ray_x, ray_y, ray_z, weight, scalar_mode_b);
+                                                     ray_x, ray_y, ray_z, weight, flags_l);
 
     return py::make_tuple(qd_python_copy2numpy(&ray_x), qd_python_copy2numpy(&ray_y),
                           qd_python_copy2numpy(&ray_z), qd_python_copy2numpy(&weight));

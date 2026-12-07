@@ -131,8 +131,8 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
   `R(dx) = (1/n_coeff) · sum_n cos( 2·pi · f_n·dx )`, approximates the target ACF in all directions
 - Each sinusoid has a fixed direction and a signed frequency along it. `n_dim = 1`: no direction;
   `n_dim = 2`: directions on the half circle; `n_dim = 3`: directions on the upper hemisphere.
-  `uniform_smp = True` places them regularly (equally spaced azimuth, spiral lattice, as the test
-  directions of [[sos.calc_mse]]), `False` draws them at random
+  The flag `"regular"` places them regularly (equally spaced azimuth, spiral lattice, as the test
+  directions of [[sos.calc_mse]]); without it, they are drawn at random
 - Iteration: in each pass every sinusoid is re-fitted once. Its frequency is chosen to fit the
   residual between the target and the contribution of all other sinusoids along its own direction:
   coarse search over a grid with a spacing of `0.1 / max(dist)`, then a step refinement; with the
@@ -140,7 +140,7 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
   kept only if the cost decreases, i.e. the mean squared error over the test directions plus the
   tail term. The iteration stops after a pass that changes nothing or lowers the cost by less than
   a factor of 1e-6 (1e-3 with the tail term), or after 1000 passes
-- `random_init = True` starts from uniformly random frequencies; `False` builds the set up
+- The flag `"random"` starts from uniformly random frequencies; without it, the set is built up
   sinusoid by sinusoid in the first pass
 - Sinusoids with nearly the same frequency look alike inside the range of `dist`, but add up beyond
   it, and the values stay correlated there (see `acf_tail` of [[sos.calc_mse]])
@@ -169,8 +169,8 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
 
 ## Usage:
 ```
-spatial_freq, ase, test_dir = quadriga_lib.sos.generate( acf, dist, n_coeff, n_dim, *, uniform_smp, \
-    n_dir, random_init, spatial_freq_min, spatial_freq_max, tail_weight, seed )
+spatial_freq, ase, test_dir = quadriga_lib.sos.generate( acf, dist, n_coeff, n_dim, *, n_dir, \
+    spatial_freq_min, spatial_freq_max, tail_weight, seed, flags )
 ```
 
 ## Inputs:
@@ -178,11 +178,7 @@ spatial_freq, ase, test_dir = quadriga_lib.sos.generate( acf, dist, n_coeff, n_d
 - **`dist`** — Sample points of the ACF; must start at 0, increase strictly and be finite; `(n_acf,)`
 - **`n_coeff`** — Number of sinusoids; `int`; must be > 0
 - **`n_dim`** — Number of dimensions; `int`; 1, 2 or 3; default: 3
-- **`uniform_smp`** — Regular (`True`) or random (`False`) directions of the sinusoids;
-  default: `True`
 - **`n_dir`** — Number of test directions; `int`; must be > 0; ignored for `n_dim = 1`; default: 10
-- **`random_init`** — Start from random frequencies (`True`) or build up sinusoid by sinusoid
-  (`False`); default: `True`
 - **`spatial_freq_min`** — Lower limit of the frequency magnitude; must be >= 0; 0 = none;
   default: 0.0
 - **`spatial_freq_max`** — Upper limit of the frequency magnitude; NaN or <= 0: default `15 / max(dist)`;
@@ -191,6 +187,10 @@ spatial_freq, ase, test_dir = quadriga_lib.sos.generate( acf, dist, n_coeff, n_d
 - **`tail_weight`** — Weight of the tail term; must be finite and >= 0; 0 = off; only used for
   `n_dim = 1`; default: 0.1
 - **`seed`** — Seed; `int`; must be >= -1; -1 seeds from the system random device; default: -1
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
+  `["regular", "random"]`; a given list replaces the default list
+  - `"regular"`: regular directions of the sinusoids; without it, random directions
+  - `"random"`: start from random frequencies; without it, build up the set sinusoid by sinusoid
 
 ## Outputs:
 - **`spatial_freq`** — Spatial frequencies; `(n_coeff, n_dim)`
@@ -208,16 +208,14 @@ py::tuple sos_generate(const py::array_t<double> &acf,
                        const py::array_t<double> &dist,
                        arma::uword n_coeff,
                        arma::uword n_dim,
-                       py::handle uniform_smp,
                        arma::uword n_dir,
-                       py::handle random_init,
                        double spatial_freq_min,
                        double spatial_freq_max,
                        double tail_weight,
-                       arma::sword seed)
+                       arma::sword seed,
+                       py::handle flags)
 {
-    const bool uniform_smp_b = qd_python_flag(uniform_smp, true, "uniform_smp");
-    const bool random_init_b = qd_python_flag(random_init, true, "random_init");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"regular", "random"}, "flags");
 
     const auto acf_a = qd_python_numpy2arma_Col<double>(acf, true);
     const auto dist_a = qd_python_numpy2arma_Col<double>(dist, true);
@@ -226,9 +224,8 @@ py::tuple sos_generate(const py::array_t<double> &acf,
     arma::mat test_dir;
     arma::vec ase;
 
-    const arma::mat spatial_freq = quadriga_lib::sos_generate<double>(acf_a, dist_a, n_coeff, &ase, &test_dir, n_dim,
-                                                                      uniform_smp_b, n_dir, random_init_b,
-                                                                      spatial_freq_min, spatial_freq_max, tail_weight, seed);
+    const arma::mat spatial_freq = quadriga_lib::sos_generate<double>(acf_a, dist_a, n_coeff, &ase, &test_dir, n_dim, n_dir,
+                                                                      spatial_freq_min, spatial_freq_max, tail_weight, seed, flags_l);
 
     auto freq_py = qd_python_copy2numpy(&spatial_freq);
     auto ase_py = qd_python_copy2numpy(&ase);

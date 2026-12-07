@@ -78,7 +78,7 @@ assertEqual( re, r0 );
 assert_throws( @() quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rq, ...
     'quadriga', [], zeros(0, 2) ), 'is required when ''GR_enabled'' is set.' );
 
-%% Optional inputs: method, i_freq (1-based), flags (omitted or [] = {'random_phase'}, {} = none)
+%% Optional inputs: method, i_freq (1-based), flags (omitted or [] = {'random'}, {} = none)
 r2 = mf( 1, gr );
 assertEqual( r2(1).center_freq, fc(1) );
 r3 = mf( 2, gr );
@@ -89,9 +89,9 @@ assertTrue( max(abs(r3(1).delay - r2(1).delay)) > 0 );
 r4 = mf( int32(2), gr );                                        % integer class for the index
 assertEqual( r4(1).delay, r3(1).delay );
 assertEqual( r4(1).method, '38.901_MF' );
-rt = mf( 1, gr, 'random_phase' );
+rt = mf( 1, gr, 'random' );
 assertEqual( rt(3).polmat, r2(3).polmat );
-rt = mf( 1, gr, { 'pol_variability', 'random_phase' } );
+rt = mf( 1, gr, { 'polvar', 'random' } );
 assertTrue( max(abs(rt(3).polmat(:) - r2(3).polmat(:))) > 1e-6 );
 assertEqual( rt(3).delay, r2(3).delay );
 rt = mf( 1, gr, {} );
@@ -118,17 +118,17 @@ rs = quadriga_lib.ssf_rays( sp, single(tx_pos), rx_pos, fc', lsp, mu, sig, d, p,
     'quadriga', [], gr );
 assertEqual( rs(2).delay, rays(2).delay );                                    % single 'tx_pos', row 'center_freq'
 
-%% Visibility regions at the Tx (flag 'sns_trp', TR 38.901 clause 7.6.14.1.3): the shared cluster set with its SNS columns
+%% Visibility regions at the Tx (flag 'sns', TR 38.901 clause 7.6.14.1.3): the shared cluster set with its SNS columns
 N = sp.NumClusters - 1;
-phs = quadriga_lib.gbsm_init( sp, 'cluster', 7, 0, [], [], [], 'sns_trp' );
+phs = quadriga_lib.gbsm_init( sp, 'cluster', 7, 0, [], [], [], 'sns' );
 assertEqual( size( phs, 2 ), 13 * N + 5 );
 rcs = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phs );
 rv = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rq, 'quadriga', [], gr, ...
-    { 'random_phase', 'sns_trp' }, rcs );
+    { 'random', 'sns' }, rcs );
 assertEqual( size( rv(1).vis_region ), [ 4, numel( rv(1).delay ), numel( fc ) ] );
 assertTrue( isempty( rays(1).vis_region ) );
 assert_throws( @() quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rq, 'quadriga', ...
-    [], gr, 'sns_trp' ), 'Input ''rnd_cluster'' must have size' );
+    [], gr, 'sns' ), 'Input ''rnd_cluster'' must have size' );
 
 %% Errors
 args = { sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rq };
@@ -142,8 +142,8 @@ assert_throws( @() quadriga_lib.ssf_rays( args{1:4}, lsp(:, :, 1:7), args{6:end}
     'Input ''lsp'' must have size [n_link, n_freq, 8].' );
 assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'quadriga' ), 'is required when ''GR_enabled'' is set.' );
 assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'foo' ), 'Input ''method'' must be' );
-assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'quadriga', [], gr, { 'pol_variability', 'random_phase' } ), ...
-    'Flag ''pol_variability'' applies to the TR methods only.' );
+assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'quadriga', [], gr, { 'polvar', 'random' } ), ...
+    'Flag ''polvar'' applies to the TR methods only.' );
 
 end
 

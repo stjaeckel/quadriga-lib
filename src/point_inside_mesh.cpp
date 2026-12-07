@@ -168,7 +168,7 @@ arma::uvec quadriga_lib::point_inside_mesh(const arma::Mat<dtype> &points,
                                            &fbs_angle, &thickness,             // fbs_angle, thickness
                                            nullptr, nullptr,                   // edge_lengthN, normal_vecN
                                            nullptr, nullptr,                   // out_typeN, path_dirN
-                                           true);                              // Compact output
+                                           "compact");                          // Compact output
 
     // Check inside condition
     arma::uvec result(n_points, arma::fill::zeros);

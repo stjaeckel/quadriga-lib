@@ -174,14 +174,14 @@ Frequency response of a MIMO channel from coefficients sampled at several freque
   and the delay phase is applied there, $H_k = \sum_l \tilde a_l(f_k) \, e^{-j 2\pi f_k \tau_l}$
 - Interpolation between the two neighbouring input frequencies: amplitude linear, phase along the shorter arc
   (SLERP); constant outside the range of `freq`
-- `remove_delay_phase = True` interpolates the envelope $a_l(f_i) \, e^{j 2\pi f_i \tau_l}$ instead of $a_l(f_i)$, so
-  that the delay phase the channel generators include is not interpolated
+- Without the flag `"dephased"`, the envelope $a_l(f_i) \, e^{j 2\pi f_i \tau_l}$ is interpolated instead of
+  $a_l(f_i)$, so that the delay phase the channel generators include is not interpolated
 - The snapshots are list items, computed in parallel; the number of paths may differ between them
 
 ## Usage:
 ```
-hmat = quadriga_lib.channel.freq_response_mf( coeff, delay, freq, freq_new, *, remove_delay_phase, \
-    i_snap, use_kernel )
+hmat = quadriga_lib.channel.freq_response_mf( coeff, delay, freq, freq_new, *, flags, i_snap, \
+    use_kernel )
 ```
 
 ## Inputs:
@@ -191,9 +191,9 @@ hmat = quadriga_lib.channel.freq_response_mf( coeff, delay, freq, freq_new, *, r
   length `n_freq` is allowed, only the first frequency is used)
 - **`freq`** — Input frequencies in Hz, finite, strictly ascending; `(n_freq,)`
 - **`freq_new`** — Output carrier frequencies in Hz, finite; `(n_carrier,)`
-- **`remove_delay_phase`** — Remove the delay phase from the coefficients before the interpolation: `True` for the
-  coefficients of [[channel.multifreq]] and [[channel.spherical]], `False` for coefficients without delay phase;
-  default: `True`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"dephased"`: the coefficients carry no delay phase, so none is removed before the interpolation; without it, the
+    delay phase is removed, as needed for the coefficients of [[channel.multifreq]] and [[channel.spherical]]
 - **`i_snap`** — 0-based indices of the snapshots to compute; `(n_out,)`; default: `None` (all snapshots)
 - **`use_kernel`** — Kernel of the sin / cos and SLERP evaluation: 0 = auto (AVX2 if available, else GENERIC),
   1 = GENERIC, 2 = AVX2 (raises if unavailable); default: 0
@@ -203,14 +203,14 @@ hmat = quadriga_lib.channel.freq_response_mf( coeff, delay, freq, freq_new, *, r
   have equal `n_rx` and `n_tx`
 
 ## Notes:
-- With `remove_delay_phase = True`, generate the channels with the flag `"use_absolute_delays"`: their coefficients carry
+- Without the flag `"dephased"`, generate the channels with the flag `"absolute"`: their coefficients carry
   the phase of the absolute path length also when `delay` holds relative delays. With relative delays the phase of
   the Tx-Rx distance stays in the coefficients and is interpolated across `freq`, which gives wrong phases (the
   magnitudes stay right) unless the spacing of `freq` is far below $c$ / (Tx-Rx distance)
-- One input frequency: the coefficients apply at all carriers; with `remove_delay_phase = True` the result is that of
+- One input frequency: the coefficients apply at all carriers; without `"dephased"` the result is that of
   [[freq_response]] with `bandwidth` · `pilot_grid` = `freq_new - freq`
-- Precision: the delay phase is reduced to one period in double precision (and removed in double precision with
-  `remove_delay_phase`); sin / cos of the output phase and the interpolation are single
+- Precision: the delay phase is reduced to one period in double precision (and removed in double precision without
+  `"dephased"`); sin / cos of the output phase and the interpolation are single
   precision, the sums double precision
 
 ## See also:
@@ -223,11 +223,11 @@ py::array_t<std::complex<double>> freq_response_mf(const py::handle &coeff,
                                                    const py::handle &delay,
                                                    const py::handle &freq,
                                                    const py::handle &freq_new,
-                                                   const py::handle &remove_delay_phase,
+                                                   const py::handle &flags,
                                                    const py::handle &i_snap,
                                                    int use_kernel)
 {
-    const bool remove_delay_phase_b = qd_python_flag(remove_delay_phase, true, "remove_delay_phase");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
     const arma::vec freq_arma = qd_python_numpy2arma_Col<double>(freq, true, false, "freq");
     const arma::vec freq_new_arma = qd_python_numpy2arma_Col<double>(freq_new, true, false, "freq_new");
 
@@ -242,6 +242,6 @@ py::array_t<std::complex<double>> freq_response_mf(const py::handle &coeff,
     // Output (n_rx, n_tx, n_carrier, n_out); each snapshot slice is a Cube on the output memory, written by C++
     std::vector<arma::Cube<std::complex<double>>> hmat_vec;
     auto output = qd_python_init_output<std::complex<double>>(n_rx, n_tx, freq_new_arma.n_elem, snap.n_elem, &hmat_vec);
-    quadriga_lib::freq_response_mf<double>(c, dl, freq_arma, freq_new_arma, hmat_vec, remove_delay_phase_b, snap, use_kernel);
+    quadriga_lib::freq_response_mf<double>(c, dl, freq_arma, freq_new_arma, hmat_vec, flags_l, snap, use_kernel);
     return output;
 }

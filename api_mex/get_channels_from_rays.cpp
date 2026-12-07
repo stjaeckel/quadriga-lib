@@ -44,10 +44,10 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
 - **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'link_gain'}`; `{}` = none; a given list replaces the default list
+  default (omitted or `[]`): `{'pathloss'}`; `{}` = none; a given list replaces the default list
   - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1
-  - `'use_absolute_delays'`: include the LOS delay in all delays
-  - `'link_gain'`: the link gain in the coefficients; without it the link gain is left out (0 dB), so the coefficients
+  - `'absolute'`: include the LOS delay in all delays
+  - `'pathloss'`: the link gain in the coefficients; without it the link gain is left out (0 dB), so the coefficients
     have no path loss, O2I loss and shadow fading; the K-factor ratio stays
 
 ## Outputs:
@@ -111,7 +111,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string output = (nrhs < 6) ? std::string("taps") : qd_mex_get_string(prhs[5], "taps", "output");
     const std::string mobility = (nrhs < 7) ? std::string("auto") : qd_mex_get_string(prhs[6], "auto", "mobility");
     const double overlap = (nrhs < 8) ? 0.5 : qd_mex_get_scalar<double>(prhs[7], "overlap", 0.5);
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 9) ? nullptr : prhs[8], {"link_gain"}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 9) ? nullptr : prhs[8], {"pathloss"}, "flags");
 
     std::vector<quadriga_lib::channel<double>> channels;
     arma::umat chan_ind;

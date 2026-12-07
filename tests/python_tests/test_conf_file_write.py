@@ -119,10 +119,10 @@ class test_case(unittest.TestCase):
 
     def test_keyword_arguments(self):
         ref = self.write_text(self.scenpar, self.plpar, short_names=self.short_names, ref=self.ref,
-                              ref_sec=self.ref_sec, valid_range=self.valid_range, write_defaults=True)
+                              ref_sec=self.ref_sec, valid_range=self.valid_range, flags="defaults")
         quadriga_lib.gbsm.conf_file_write(fn=self.fn, scenpar=self.scenpar, plpar=self.plpar,
                                            short_names=self.short_names, ref=self.ref, ref_sec=self.ref_sec,
-                                           valid_range=self.valid_range, write_defaults=True)
+                                           valid_range=self.valid_range, flags="defaults")
         with open(self.fn) as f:
             self.assertEqual(f.read(), ref)
 
@@ -132,7 +132,7 @@ class test_case(unittest.TestCase):
         self.assertEqual(ref, '% Config file for scenario "conf_file_write_test"\n')
         self.assertEqual(self.write_text(None), ref)
         self.assertEqual(self.write_text({}, None, short_names=None, ref=None, ref_sec=None, valid_range=None,
-                                         write_defaults=False), ref)
+                                         flags=None), ref)
         self.assertEqual(self.write_text({}, {}, short_names=[], ref="", ref_sec=[]), ref)
 
         # Each optional input changes the file
@@ -141,7 +141,7 @@ class test_case(unittest.TestCase):
                  self.write_text({}, ref=self.ref),
                  self.write_text(self.scenpar, ref=self.ref, ref_sec=self.ref_sec),
                  self.write_text({}, valid_range=self.valid_range),
-                 self.write_text({}, write_defaults=True)]
+                 self.write_text({}, flags="defaults")]
         for text in texts:
             self.assertNotEqual(text, ref)
         self.assertIn("PL_model", texts[0])
@@ -151,8 +151,8 @@ class test_case(unittest.TestCase):
         self.assertIn("Valid frequency range", texts[4])
         self.assertNotIn("SubpathMethod", texts[5])
 
-        # write_defaults = True writes all 171 numeric keys, the values do not change
-        quadriga_lib.gbsm.conf_file_write(self.fn, self.scenpar, write_defaults=True)
+        # The flag "defaults" writes all 171 numeric keys, the values do not change
+        quadriga_lib.gbsm.conf_file_write(self.fn, self.scenpar, flags="defaults")
         default_set = quadriga_lib.gbsm.scenpar_validate(self.scenpar)[0]
         back = quadriga_lib.gbsm.conf_file_read(self.fn)[0]
         self.assertEqual(list(back), list(default_set))
@@ -165,17 +165,19 @@ class test_case(unittest.TestCase):
         # A single str is one short name
         self.assertEqual(self.write_text({}, short_names="Ta"), self.write_text({}, short_names=["Ta"]))
 
-    def test_write_defaults_flag_types(self):
-        # None selects the default (False); bool and numpy.bool_ are accepted; anything else is a TypeError
+    def test_flag_types(self):
+        # None selects the default list (none); a str, list or tuple of str is accepted; anything else is a TypeError
         ref = self.write_text(self.scenpar)
-        self.assertEqual(self.write_text(self.scenpar, write_defaults=None), ref)
-        self.assertEqual(self.write_text(self.scenpar, write_defaults=np.bool_(False)), ref)
-        self.assertEqual(self.write_text(self.scenpar, write_defaults=np.bool_(True)),
-                         self.write_text(self.scenpar, write_defaults=True))
-        for value in ["yes", 1, 0]:
+        self.assertEqual(self.write_text(self.scenpar, flags=None), ref)
+        self.assertEqual(self.write_text(self.scenpar, flags=[]), ref)
+        self.assertEqual(self.write_text(self.scenpar, flags=("defaults",)),
+                         self.write_text(self.scenpar, flags="defaults"))
+        for value in [True, 1, 0]:
             with self.assertRaises(TypeError) as ctx:
-                quadriga_lib.gbsm.conf_file_write(self.fn, self.scenpar, write_defaults=value)
-            self.assertIn("'write_defaults'", str(ctx.exception))
+                quadriga_lib.gbsm.conf_file_write(self.fn, self.scenpar, flags=value)
+            self.assertIn("'flags'", str(ctx.exception))
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'defaults'."):
+            quadriga_lib.gbsm.conf_file_write(self.fn, self.scenpar, flags="yes")
 
     def test_path_like(self):
         # str, bytes and os.PathLike write the same file

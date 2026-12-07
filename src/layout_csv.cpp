@@ -36,7 +36,7 @@ Read the Tx and Rx CSV files of a layout
 
 - Reads the Tx file and the Rx file of a layout in the [Layout CSV format](formats.html#layout_csv) and returns the
   layout, with angles in rad
-- Generates the antennas of the nodes from their antenna columns, unless `eval_antennas` is `false`
+- Generates the antennas of the nodes from their antenna columns with the flag `"evaluate"`, which is set by default
 - Keeps unknown columns and returns their names, so that a typo in a column name is visible
 
 ## Declaration:
@@ -45,7 +45,7 @@ quadriga_lib::layout quadriga_lib::layout_csv_read(
     const std::string &fn_tx,
     const std::string &fn_rx,
     const double_list &center_freq = {},
-    bool eval_antennas = true,
+    const flag_list &flags = {"evaluate"},
     std::vector<std::string> *extra_tx = nullptr,
     std::vector<std::string> *extra_rx = nullptr);
 ```
@@ -54,9 +54,11 @@ quadriga_lib::layout quadriga_lib::layout_csv_read(
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files; "" = no Tx nodes or no Rx nodes
 - **`center_freq`** *(optional)* — Simulation frequencies in [Hz], strictly ascending and positive; empty = from the
   files; `[n_freq]`
-- **`eval_antennas`** *(optional)* — `true`: generate the antennas; `false`: `antenna` stays empty, `antenna_args` and
-  `i_antenna` are kept, and the nodes use the generic antenna until `layout.eval_antennas()` is called, except `ula`
-  and `3GPP` arrays and antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"evaluate"}`; a given
+  list replaces the default list
+  - `"evaluate"`: generate the antennas; without it, `antenna` stays empty, `antenna_args` and `i_antenna` are kept,
+    and the nodes use the generic antenna until `layout.eval_antennas()` is called, except `ula` and `3GPP` arrays and
+    antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
 
 ## Outputs:
 - **`extra_tx`**, **`extra_rx`** *(optional)* — Names of the unknown columns of the Tx and Rx file, in file order;
@@ -67,13 +69,13 @@ quadriga_lib::layout quadriga_lib::layout_csv_read(
 
 ## Notes:
 - **Errors**: a violation of the format and a layout that is not valid ([[layout]]) throw `std::runtime_error` with
-  the file name, the line and the column (see [Reading](formats.html#layout-csv-reading)); with `eval_antennas`, so do
+  the file name, the line and the column (see [Reading](formats.html#layout-csv-reading)); with `"evaluate"`, so do
   a line that [[generate_antenna]] rejects, a QDANT file that cannot be read, and an array spaced in wavelengths or an
   antenna with a `grip` in a layout without frequencies
 - **Antennas**: equal descriptions share one entry of the antenna lists, Tx nodes first; a relative `qdant_file` is
   stored as a normalised absolute path
 - **Memory**: large arrays on the default 1° grid need much memory ([Antennas](formats.html#layout-csv-antennas)); give
-  a `res` column or read with `eval_antennas = false`
+  a `res` column or read without `"evaluate"`
 
 ## See also:
 - [[layout_csv_write]] (stores a layout)
@@ -98,14 +100,16 @@ void quadriga_lib::layout_csv_write(
     const std::string &fn_tx,
     const std::string &fn_rx,
     const quadriga_lib::layout &layout,
-    bool compact = true);
+    const flag_list &flags = {"compact"});
 ```
 
 ## Inputs:
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files; "" = not written; different files (also if the paths are spelled
   differently)
 - **`layout`** — Layout; must be valid ([[layout]])
-- **`compact`** *(optional)* — `true`: cells that the reader fills in are left empty; `false`: every cell is written
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"compact"}`; a given
+  list replaces the default list
+  - `"compact"`: cells that the reader fills in are left empty; without it, every cell is written
 
 ## Notes:
 - **Rules of the writer**: the columns written, the number format, the compact form, the names of the QDANT files and
@@ -730,8 +734,10 @@ std::string qd_join_line(const acells &a, const std::vector<int> &cols)
 } // namespace
 
 quadriga_lib::layout quadriga_lib::layout_csv_read(const std::string &fn_tx, const std::string &fn_rx, const double_list &center_freq_in,
-                                                   bool eval_antennas, std::vector<std::string> *extra_tx, std::vector<std::string> *extra_rx)
+                                                   const flag_list &flags, std::vector<std::string> *extra_tx, std::vector<std::string> *extra_rx)
 {
+    flags.check({"evaluate"});
+    const bool eval_antennas = flags.has("evaluate");
     const arma::vec &center_freq = center_freq_in.vec();
     
     if (!center_freq.is_empty())
@@ -1428,8 +1434,10 @@ void qd_delete_unreferenced(const std::string &csv, const std::vector<std::strin
 }
 } // namespace
 
-void quadriga_lib::layout_csv_write(const std::string &fn_tx, const std::string &fn_rx, const quadriga_lib::layout &layout, bool compact)
+void quadriga_lib::layout_csv_write(const std::string &fn_tx, const std::string &fn_rx, const quadriga_lib::layout &layout, const flag_list &flags)
 {
+    flags.check({"compact"});
+    const bool compact = flags.has("compact");
     std::error_code ec;
     if (!fn_tx.empty() && !fn_rx.empty() && fs::weakly_canonical(fn_tx, ec) == fs::weakly_canonical(fn_rx, ec))
         throw std::invalid_argument("Inputs 'fn_tx' and 'fn_rx' must be different files.");

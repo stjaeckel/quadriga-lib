@@ -49,8 +49,8 @@ namespace
     {
         const bool mf = in.method == "38.901_MF" || in.method == "38.901_MF_LB";
         const bool lb = in.method == "38.901_LB" || in.method == "38.901_MF_LB";
-        const ref_rays_t e = lb ? ref_rays_lb(in.sp, in.f, in.cl, in.st, in.rnd, in.fc, l, in.i_freq, mf, in.random_phase)
-                                : ref_rays_tr(in.sp, in.f, in.cl, in.st, in.rnd, in.fc, l, in.i_freq, mf, in.random_phase);
+        const ref_rays_t e = lb ? ref_rays_lb(in.sp, in.f, in.cl, in.st, in.rnd, in.fc, l, in.i_freq, mf, in.random)
+                                : ref_rays_tr(in.sp, in.f, in.cl, in.st, in.rnd, in.fc, l, in.i_freq, mf, in.random);
         REQUIRE(r.n_ray() == e.delay.size());
         const arma::vec *ang[4] = {&r.aod, &r.aoa, &r.eod, &r.eoa};
         double d_ang = 0.0, d_rel = 0.0, d_J = 0.0;
@@ -662,10 +662,10 @@ TEST_CASE("ssf_rays - pre-sized entries are written in place")
     }
 }
 
-TEST_CASE("ssf_rays - random_phase false gives zero initial phases")
+TEST_CASE("ssf_rays - random false gives zero initial phases")
 {
     rays_in_t in = make_rays_in(scen("UMi_NLOS", true), 3, "38.901", 111);
-    in.random_phase = false;
+    in.random = false;
     const auto rays = call(in);
     for (arma::uword l = 0; l < 3; ++l)
     {
@@ -806,7 +806,7 @@ TEST_CASE("ssf_rays - input validation")
             CHECK_THROWS_WITH(quadriga_lib::ssf_rays(base.sp, base.f.tx, base.f.rx, base.fc, base.f.lsp, base.st.mu, base.st.sigma, base.cl.delay,
                                                      base.cl.power, base.cl.aod, base.cl.eod, base.cl.aoa, base.cl.eoa, base.rnd, rays, base.method,
                                                      base.i_freq, base.f.use_eps ? base.f.eps : arma::cx_mat(), "bogus"),
-                              "Input 'flags' has the unknown flag 'bogus'; allowed: 'pol_variability', 'random_phase', 'sns_trp'.");
+                              "Input 'flags' has the unknown flag 'bogus'; allowed: 'polvar', 'random', 'sns'.");
         }
         auto qd = [](rays_in_t &x) { x.method = "quadriga", x.i_freq = 0, x.rnd = x.rnd.slices(0, 0); };
         std::vector<std::pair<mut_t, std::string>> bad = {
@@ -880,8 +880,8 @@ TEST_CASE("ssf_rays - input validation")
         }
         else // all frequencies are used
         {
-            bad.push_back({[](rays_in_t &x) { x.pol_variability = true; },
-                           "Flag 'pol_variability' applies to the TR methods only."});
+            bad.push_back({[](rays_in_t &x) { x.polvar = true; },
+                           "Flag 'polvar' applies to the TR methods only."});
             bad.push_back({[](rays_in_t &x) { x.f.lsp(1, 0, 7) = 0.0; }, "Input 'lsp' must be finite and > 0."});
             bad.push_back({[](rays_in_t &x) { x.rnd = arma::join_slices(x.rnd, x.rnd); },
                            "Input 'rnd_ray' must have size [n_link, 3372, n_freq] or [n_link, 3372, 1] for the TR "
@@ -998,7 +998,7 @@ TEST_CASE("ssf_rays - 38.901_LB decorrelates the taps of separately dropped UTs 
         arma::vec toa;
         ph = quadriga_lib::gbsm_init(sp, "lsf", 7, -1, "Exp256");
         rnd = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph, {}, -1, "Exp256");
-        lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, arma::mat(), {"cholesky", "clip_spreads"}, &toa, nullptr, &eod, &mu, &sg);
+        lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, arma::mat(), {"cholesky", "clip"}, &toa, nullptr, &eod, &mu, &sg);
         ph = quadriga_lib::gbsm_init(sp, "cluster", 7, -1, "Exp256");
         rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, {}, -1, "Exp256");
         ph = quadriga_lib::gbsm_init(sp, "cluster", 7, 0, "Exp256");
@@ -1071,11 +1071,11 @@ TEST_CASE("ssf_rays - the TR methods take one slice of rnd_ray as the set of i_f
     }
 }
 
-// TR 38.901 clause 7.6.14.1.3 (stochastic model of spatial non-stationarity at the TRP): the regions of 'sns_trp'
+// TR 38.901 clause 7.6.14.1.3 (stochastic model of spatial non-stationarity at the TRP): the regions of 'sns'
 // against a transcription of steps I and II with an inverse CDF by bisection, the GR and sub-cluster sharing, the
 // shared draws of the multi-frequency method, the distribution of the affected share and of the corners (bounds of
 // 5 standard deviations for independent links), the clip of V, and the checks of 'rnd_cluster'
-TEST_CASE("ssf_rays - sns_trp: visibility regions of TR 38.901 clause 7.6.14.1.3")
+TEST_CASE("ssf_rays - sns: visibility regions of TR 38.901 clause 7.6.14.1.3")
 {
     const arma::uword n_link = 2000;
     auto cluster_set = [](arma::uword n, arma::uword N, unsigned seed)
@@ -1102,7 +1102,7 @@ TEST_CASE("ssf_rays - sns_trp: visibility regions of TR 38.901 clause 7.6.14.1.3
     {
         quadriga_lib::ssf_rays(in.sp, in.f.tx, in.f.rx, in.fc, in.f.lsp, in.st.mu, in.st.sigma, in.cl.delay, in.cl.power,
                                in.cl.aod, in.cl.eod, in.cl.aoa, in.cl.eoa, in.rnd, rays, in.method, in.i_freq,
-                               in.f.use_eps ? in.f.eps : arma::cx_mat(), {"random_phase", "sns_trp"}, rc);
+                               in.f.use_eps ? in.f.eps : arma::cx_mat(), {"random", "sns"}, rc);
     };
 
     // UMa LOS with the ground reflection (TR method and "quadriga" at two frequencies) and InH NLOS (A = 0)
@@ -1215,7 +1215,7 @@ TEST_CASE("ssf_rays - sns_trp: visibility regions of TR 38.901 clause 7.6.14.1.3
         CHECK(same_sides);
     }
 
-    // Without sns_trp: no regions; the checks of rnd_cluster
+    // Without sns: no regions; the checks of rnd_cluster
     {
         rays_in_t in = make_rays_in(scen("UMa_NLOS"), 4, "38.901", 3);
         std::vector<quadriga_lib::gbsm_rays> rays;

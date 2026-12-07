@@ -7,6 +7,7 @@
 // mode) on small fuzzed meshes, material tables and rays; face indices from ray_triangle_intersect or fuzzed
 
 #include "fuzz_target.hpp"
+#include "../../catch2_tests/qd_test_flags.hpp"
 #include <unordered_map>
 
 void fuzz_seeds(const fz::seeds &) {}
@@ -93,7 +94,8 @@ static void run(fz::input &in)
         }
         fz::clean([&] { quadriga_lib::calc_diffraction_gain<T>(orig, dest, mesh, mtl_ind, mtl_prop, freq, lod,
                                                                 (mask & 1) ? &gain : nullptr, (mask & 2) ? &polmat : nullptr,
-                                                                (mask & 4) ? &crd : nullptr, 0, smi, 1, 0, scalar_mode, thin, fspl, phase); });
+                                                                (mask & 4) ? &crd : nullptr, 0, smi, 1, 0,
+                                                                qdt_flags({{"scalar", scalar_mode}, {"fspl", fspl}, {"phase", phase}}), thin); });
     }
 
     // Ray-mesh interaction
@@ -123,7 +125,7 @@ static void run(fz::input &in)
                                                             use_beam ? &trivec : nullptr, use_beam ? &tridir : nullptr,
                                                             o(0, &origN), o(1, &destN), o(2, &fbsN), o(3, &sbsN), o(4, &gainN), o(5, &polmatN),
                                                             o(6, &trivecN), o(7, &tridirN), o(8, &angleN), o(9, &thickN), o(10, &edgeN),
-                                                            o(11, &normalN), o(12, &typeN), o(13, &pathN), compact, o(14, &rayN)); });
+                                                            o(11, &normalN), o(12, &typeN), o(13, &pathN), qdt_flags({{"compact", compact}}), o(14, &rayN)); });
     }
 }
 

@@ -2420,7 +2420,7 @@ dtype quadriga_lib::medium_gain(
     arma::uword iM,
     double dist,
     double center_freq,
-    bool scalar_mode = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -2428,7 +2428,8 @@ dtype quadriga_lib::medium_gain(
 - **`iM`** —  1-based material index (0 = no material / air)
 - **`dist`** — Path length of the ray inside the medium in [m], ≥ 0
 - **`center_freq`** — Center frequency in [Hz]; in scalar mode the acoustic frequency
-- **`scalar_mode`** *(optional)* — `true` = acoustic: `center_freq` is mapped to the EM-equivalent frequency of the material table; default `false`
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"scalar"`: acoustic: `center_freq` is mapped to the EM-equivalent frequency of the material table
 
 ## Returns:
 - Linear in-medium gain in `[0, 1]`; multiply by the incident field/power gain to get the value after the medium
@@ -2441,8 +2442,10 @@ MD!*/
 
 template <typename dtype>
 dtype quadriga_lib::medium_gain(const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
-                                arma::uword iM, double dist_in, double center_freq_in, bool scalar_mode)
+                                arma::uword iM, double dist_in, double center_freq_in, const flag_list &flags)
 {
+    flags.check({"scalar"});
+    const bool scalar_mode = flags.has("scalar");
     const dtype dist = dtype(dist_in);
     const dtype center_freq = dtype(center_freq_in);
     if (!std::isfinite((double)center_freq) || center_freq <= (dtype)0.0)
@@ -2455,8 +2458,8 @@ dtype quadriga_lib::medium_gain(const std::unordered_map<std::string, std::vecto
     return (dtype)Material(cols, iM).medium_gain((double)dist, qd_material_fGHz((double)center_freq, scalar_mode));
 }
 
-template float quadriga_lib::medium_gain(const std::unordered_map<std::string, std::vector<float>> &mtl_prop, arma::uword iM, double dist, double center_freq, bool scalar_mode);
-template double quadriga_lib::medium_gain(const std::unordered_map<std::string, std::vector<double>> &mtl_prop, arma::uword iM, double dist, double center_freq, bool scalar_mode);
+template float quadriga_lib::medium_gain(const std::unordered_map<std::string, std::vector<float>> &mtl_prop, arma::uword iM, double dist, double center_freq, const flag_list &flags);
+template double quadriga_lib::medium_gain(const std::unordered_map<std::string, std::vector<double>> &mtl_prop, arma::uword iM, double dist, double center_freq, const flag_list &flags);
 
 /*!MD
 # interface_gain
@@ -2475,14 +2478,15 @@ dtype quadriga_lib::interface_gain(
     const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
     arma::uword iM,
     double center_freq,
-    bool scalar_mode = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
 - **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_file_read]]); each value has length `n_mtl`
 - **`iM`** — 1-based material index (0 = no material / air)
 - **`center_freq`** — Center frequency in [Hz]; in scalar mode the acoustic frequency
-- **`scalar_mode`** *(optional)* — `true` = acoustic: `center_freq` is mapped to the EM-equivalent frequency of the material table; default `false`
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"scalar"`: acoustic: `center_freq` is mapped to the EM-equivalent frequency of the material table
 
 ## Returns:
 - Linear interface gain in `[0, 1]`; multiply by the incident field/power gain to get the value after the interface
@@ -2496,8 +2500,10 @@ MD!*/
 
 template <typename dtype>
 dtype quadriga_lib::interface_gain(const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
-                                   arma::uword iM, double center_freq_in, bool scalar_mode)
+                                   arma::uword iM, double center_freq_in, const flag_list &flags)
 {
+    flags.check({"scalar"});
+    const bool scalar_mode = flags.has("scalar");
     const dtype center_freq = dtype(center_freq_in);
     if (!std::isfinite((double)center_freq) || center_freq <= (dtype)0.0)
         throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");
@@ -2507,8 +2513,8 @@ dtype quadriga_lib::interface_gain(const std::unordered_map<std::string, std::ve
     return (dtype)Material(cols, iM).interface_gain(qd_material_fGHz((double)center_freq, scalar_mode));
 }
 
-template float quadriga_lib::interface_gain(const std::unordered_map<std::string, std::vector<float>> &mtl_prop, arma::uword iM, double center_freq, bool scalar_mode);
-template double quadriga_lib::interface_gain(const std::unordered_map<std::string, std::vector<double>> &mtl_prop, arma::uword iM, double center_freq, bool scalar_mode);
+template float quadriga_lib::interface_gain(const std::unordered_map<std::string, std::vector<float>> &mtl_prop, arma::uword iM, double center_freq, const flag_list &flags);
+template double quadriga_lib::interface_gain(const std::unordered_map<std::string, std::vector<double>> &mtl_prop, arma::uword iM, double center_freq, const flag_list &flags);
 
 /*!MD
 # refractive_index
@@ -2526,14 +2532,15 @@ dtype quadriga_lib::refractive_index(
     const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
     arma::uword iM,
     double center_freq,
-    bool scalar_mode = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
 - **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_file_read]]); each value has length `n_mtl`
 - **`iM`** — 1-based material index (0 = no material / air)
 - **`center_freq`** — Center frequency in [Hz]; in scalar mode the acoustic frequency
-- **`scalar_mode`** *(optional)* — `true` = acoustic: `center_freq` is mapped to the EM-equivalent frequency of the material table; default `false`
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"scalar"`: acoustic: `center_freq` is mapped to the EM-equivalent frequency of the material table
 
 ## Returns:
 - Real refractive index of the medium relative to air
@@ -2547,8 +2554,10 @@ MD!*/
 
 template <typename dtype>
 dtype quadriga_lib::refractive_index(const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop,
-                                     arma::uword iM, double center_freq_in, bool scalar_mode)
+                                     arma::uword iM, double center_freq_in, const flag_list &flags)
 {
+    flags.check({"scalar"});
+    const bool scalar_mode = flags.has("scalar");
     const dtype center_freq = dtype(center_freq_in);
     if (!std::isfinite((double)center_freq) || center_freq <= (dtype)0.0)
         throw std::invalid_argument("Input 'center_freq' must be finite and > 0.");
@@ -2560,8 +2569,8 @@ dtype quadriga_lib::refractive_index(const std::unordered_map<std::string, std::
     return (dtype)std::real(std::sqrt(M.eta(fGHz) * M.mu(fGHz)));
 }
 
-template float quadriga_lib::refractive_index(const std::unordered_map<std::string, std::vector<float>> &mtl_prop, arma::uword iM, double center_freq, bool scalar_mode);
-template double quadriga_lib::refractive_index(const std::unordered_map<std::string, std::vector<double>> &mtl_prop, arma::uword iM, double center_freq, bool scalar_mode);
+template float quadriga_lib::refractive_index(const std::unordered_map<std::string, std::vector<float>> &mtl_prop, arma::uword iM, double center_freq, const flag_list &flags);
+template double quadriga_lib::refractive_index(const std::unordered_map<std::string, std::vector<double>> &mtl_prop, arma::uword iM, double center_freq, const flag_list &flags);
 
 /*!MD
 # ray_mesh_interact
@@ -2618,7 +2627,7 @@ void quadriga_lib::ray_mesh_interact(
     arma::Mat<dtype> *normal_vecN = nullptr,
     std::vector<uint8_t> *out_typeN = nullptr,
     arma::Mat<dtype> *path_dirN = nullptr,
-    bool compact = false,
+    const flag_list &flags = {},
     arma::u32_vec *ray_indN = nullptr);
 ```
 
@@ -2634,9 +2643,9 @@ void quadriga_lib::ray_mesh_interact(
 - **`fbs_ind`**, **`sbs_ind`** — 1-based mesh face indices per ray (0 = no hit); `[n_ray]`
 - **`trivec`** *(optional)* — Beam wavefront triangle vertices relative to origin; `[n_ray, 9]`, order `[v1x v1y v1z v2x v2y v2z v3x v3y v3z]`
 - **`tridir`** *(optional)* — Vertex-ray directions; `[n_ray, 6]` for spherical `[v1az v1el v2az v2el v3az v3el]` or `[n_ray, 9]` for Cartesian
-- **`compact`** *(optional)* — If `true`, no-hit rays are dropped and `n_rayN ≤ n_ray`. If
-  `false` (default), all rays are kept (`n_rayN = n_ray`) and no-hit rays are written as a transparent pass-through
-  (gain 1, identity `polmat`, `out_type = 0`).
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"compact"`: no-hit rays are dropped and `n_rayN ≤ n_ray`; without it, all rays are kept (`n_rayN = n_ray`) and
+    no-hit rays are written as a transparent pass-through (gain 1, identity `polmat`, `out_type = 0`)
 
 ## Outputs:
 - **`origN`** *(optional)* — New origins, nudged off the face along the travel direction by 8 float ULP of the hit point's
@@ -2738,9 +2747,11 @@ void quadriga_lib::ray_mesh_interact(int interaction_type,
                                      arma::Mat<dtype> *normal_vecN,
                                      std::vector<uint8_t> *out_typeN,
                                      arma::Mat<dtype> *path_dirN,
-                                     bool compact,
+                                     const flag_list &flags,
                                      arma::u32_vec *ray_indN)
 {
+    flags.check({"compact"});
+    const bool compact = flags.has("compact");
     const dtype center_freq = dtype(center_freq_in);
     if (interaction_type < 0 || interaction_type > 5)
         throw std::invalid_argument("Input 'interaction_type' must be 0 to 5 (EM reflection, transmission, refraction; scalar reflection, transmission, refraction).");
@@ -3174,7 +3185,7 @@ template void quadriga_lib::ray_mesh_interact(int interaction_type, double cente
                                               arma::Mat<float> *trivecN, arma::Mat<float> *tridirN,
                                               arma::Col<float> *fbs_angleN, arma::Col<float> *thicknessN, arma::Col<float> *edge_lengthN,
                                               arma::Mat<float> *normal_vecN, std::vector<uint8_t> *out_typeN,
-                                              arma::Mat<float> *path_dirN, bool compact, arma::u32_vec *ray_indN);
+                                              arma::Mat<float> *path_dirN, const flag_list &flags, arma::u32_vec *ray_indN);
 
 template void quadriga_lib::ray_mesh_interact(int interaction_type, double center_freq,
                                               const arma::Mat<double> *orig, const arma::Mat<double> *dest,
@@ -3188,7 +3199,7 @@ template void quadriga_lib::ray_mesh_interact(int interaction_type, double cente
                                               arma::Mat<double> *trivecN, arma::Mat<double> *tridirN,
                                               arma::Col<double> *fbs_angleN, arma::Col<double> *thicknessN, arma::Col<double> *edge_lengthN,
                                               arma::Mat<double> *normal_vecN, std::vector<uint8_t> *out_typeN,
-                                              arma::Mat<double> *path_dirN, bool compact, arma::u32_vec *ray_indN);
+                                              arma::Mat<double> *path_dirN, const flag_list &flags, arma::u32_vec *ray_indN);
 
 /*!MD
 # ray_state_update

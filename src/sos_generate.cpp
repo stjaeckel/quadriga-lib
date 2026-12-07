@@ -25,8 +25,8 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
   `R(dx) = (1/n_coeff) · sum_n cos( 2·pi · f_n·dx )`, approximates the target ACF in all directions
 - Each sinusoid has a fixed direction and a signed frequency along it. `n_dim = 1`: no direction;
   `n_dim = 2`: directions on the half circle; `n_dim = 3`: directions on the upper hemisphere.
-  `uniform_smp = true` places them regularly (equally spaced azimuth, spiral lattice, as the test directions
-  of [[sos_calc_mse]]), `false` draws them at random
+  The flag `"regular"` places them regularly (equally spaced azimuth, spiral lattice, as the test directions
+  of [[sos_calc_mse]]); without it, they are drawn at random
 - Iteration: in each pass every sinusoid is re-fitted once. Its frequency is chosen to fit the residual
   between the target and the contribution of all other sinusoids along its own direction: coarse search
   over a grid with a spacing of `0.1 / max(dist)`, then a step refinement; with the tail term (see below), a
@@ -34,7 +34,7 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
   the mean squared error over the test directions plus the tail term. The iteration stops after a pass that
   changes nothing or lowers the cost by less than a factor of 1e-6 (1e-3 with the tail term), or after 1000
   passes
-- `random_init = true` starts from uniformly random frequencies; `false` builds the set up sinusoid by
+- The flag `"random"` starts from uniformly random frequencies; without it, the set is built up sinusoid by
   sinusoid in the first pass
 - Sinusoids with nearly the same frequency look alike inside the range of `dist`, but add up beyond it, and the
   values stay correlated there (see `acf_tail` of [[sos_calc_mse]])
@@ -70,13 +70,12 @@ arma::Mat<dtype> quadriga_lib::sos_generate(
     arma::Col<dtype> *ase = nullptr,
     arma::Mat<dtype> *test_dir = nullptr,
     arma::uword n_dim = 3,
-    bool uniform_smp = true,
     arma::uword n_dir = 10,
-    bool random_init = true,
     double spatial_freq_min = 0.0,
     double spatial_freq_max = NAN,
     double tail_weight = 0.1,
-    arma::sword seed = -1);
+    arma::sword seed = -1,
+    const flag_list &flags = {"regular", "random"});
 ```
 
 ## Inputs:
@@ -84,16 +83,17 @@ arma::Mat<dtype> quadriga_lib::sos_generate(
 - **`dist`** — Sample points of the ACF in [m]; must start at 0, increase strictly and be finite; `[n_acf]`
 - **`n_coeff`** — Number of sinusoids; must be > 0
 - **`n_dim`** *(optional)* — Number of dimensions; 1, 2 or 3
-- **`uniform_smp`** *(optional)* — Regular (`true`) or random (`false`) directions of the sinusoids
 - **`n_dir`** *(optional)* — Number of test directions; must be > 0; ignored for `n_dim = 1`
-- **`random_init`** *(optional)* — Start from random frequencies (`true`) or build up sinusoid by sinusoid
-  (`false`)
 - **`spatial_freq_min`** *(optional)* — Lower limit of the spatial-frequency magnitude in [1/m]; must be >= 0; 0 = none
 - **`spatial_freq_max`** *(optional)* — Upper limit of the spatial-frequency magnitude in [1/m]; NaN or <= 0: default
   `15 / max(dist)`; must be larger than `spatial_freq_min`; limited by the size of the search grid, see above
 - **`tail_weight`** *(optional)* — Weight of the tail term; must be finite and >= 0; 0 = off; only used for
   `n_dim = 1`
 - **`seed`** *(optional)* — Seed; must be >= -1; `-1` seeds from the system random device
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"regular", "random"}`; a
+  given list replaces the default list
+  - `"regular"`: regular directions of the sinusoids; without it, random directions
+  - `"random"`: start from random frequencies; without it, build up the set sinusoid by sinusoid
 
 ## Outputs:
 - **`ase`** *(optional)* — Mean squared error over the test directions after each pass, linear scale; does not
@@ -116,13 +116,12 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
                                             arma::Col<dtype> *ase,
                                             arma::Mat<dtype> *test_dir,
                                             arma::uword n_dim,
-                                            bool uniform_smp,
                                             arma::uword n_dir,
-                                            bool random_init,
                                             double spatial_freq_min_in,
                                             double spatial_freq_max_in,
                                             double tail_weight,
-                                            arma::sword seed)
+                                            arma::sword seed,
+                                            const flag_list &flags)
 {
     const dtype spatial_freq_min = dtype(spatial_freq_min_in);
     const dtype spatial_freq_max = dtype(spatial_freq_max_in);
@@ -152,6 +151,8 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
         throw std::invalid_argument("Input 'tail_weight' must be finite and >= 0.");
     if (seed < -1)
         throw std::invalid_argument("Input 'seed' must be >= -1.");
+    flags.check({"regular", "random"});
+    const bool regular = flags.has("regular"), random = flags.has("random");
 
     const arma::uword n_acf = acf.n_elem, n_test = (n_dim == 1) ? 1 : n_dir;
     const double two_pi = 6.283185307179586;
@@ -191,7 +192,7 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
     // Directions of the sinusoids and test directions, unit vectors
     std::vector<double> ux(n_coeff), uy(n_coeff), uz(n_coeff), tx(n_test), ty(n_test), tz(n_test), az(n_test), el(n_test);
     qd_sos_directions(n_test, n_dim, tx.data(), ty.data(), tz.data(), az.data(), el.data());
-    if (uniform_smp || n_dim == 1)
+    if (regular || n_dim == 1)
         qd_sos_directions(n_coeff, n_dim, ux.data(), uy.data(), uz.data());
     else
         for (arma::uword n = 0; n < n_coeff; ++n)
@@ -216,7 +217,7 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
     // Signed frequency of each sinusoid along its direction
     // Without random start values every sinusoid begins at the lowest allowed magnitude
     std::vector<double> fn(n_coeff, f_lo_n);
-    if (random_init)
+    if (random)
     {
         const double top = std::min(3.141592653589793, f_hi_n);
         for (arma::uword n = 0; n < n_coeff; ++n)
@@ -315,7 +316,7 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
     // The sum and the tail term are updated incrementally, so that the tracked cost never increases
     std::vector<double> ase_list;
     rebuild_sum();
-    double mse = random_init ? cost_of(sum_test) : std::numeric_limits<double>::infinity(), tail = 0.0;
+    double mse = random ? cost_of(sum_test) : std::numeric_limits<double>::infinity(), tail = 0.0;
     for (arma::uword n = 0; use_tail && n < n_coeff; ++n)
     {
         tail += tail_part(fn[n], n); // Pairs with the sinusoids before n
@@ -328,7 +329,7 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
     for (arma::uword pass = 0; pass < 1000 && n_changed != 0 && !converged; ++pass)
     {
         n_changed = 0;
-        const bool build_up = pass == 0 && !random_init;
+        const bool build_up = pass == 0 && !random;
         const double cost_start = cost;
 
         for (arma::uword n = 0; n < n_coeff; ++n)
@@ -449,8 +450,8 @@ arma::Mat<dtype> quadriga_lib::sos_generate(const arma::Col<dtype> &acf,
 }
 
 template arma::Mat<float> quadriga_lib::sos_generate(const arma::Col<float> &acf, const arma::Col<float> &dist, arma::uword n_coeff, arma::Col<float> *ase,
-                                                     arma::Mat<float> *test_dir, arma::uword n_dim, bool uniform_smp, arma::uword n_dir, bool random_init,
-                                                     double spatial_freq_min, double spatial_freq_max, double tail_weight, arma::sword seed);
+                                                     arma::Mat<float> *test_dir, arma::uword n_dim, arma::uword n_dir, double spatial_freq_min,
+                                                     double spatial_freq_max, double tail_weight, arma::sword seed, const flag_list &flags);
 template arma::Mat<double> quadriga_lib::sos_generate(const arma::Col<double> &acf, const arma::Col<double> &dist, arma::uword n_coeff, arma::Col<double> *ase,
-                                                      arma::Mat<double> *test_dir, arma::uword n_dim, bool uniform_smp, arma::uword n_dir, bool random_init,
-                                                      double spatial_freq_min, double spatial_freq_max, double tail_weight, arma::sword seed);
+                                                      arma::Mat<double> *test_dir, arma::uword n_dim, arma::uword n_dir, double spatial_freq_min,
+                                                      double spatial_freq_max, double tail_weight, arma::sword seed, const flag_list &flags);

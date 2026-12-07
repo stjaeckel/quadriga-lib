@@ -75,7 +75,7 @@ namespace
 
         chan_t run() const
         {
-            return quadriga_lib::gbsm_single_link_channel(*tx, *rx, *r, lg, mob, out, i_freq, T, R, To, Ro, kf, loss, qdt_flags({{"oxygen", o2}, {"use_absolute_delays", abs}}));
+            return quadriga_lib::gbsm_single_link_channel(*tx, *rx, *r, lg, mob, out, i_freq, T, R, To, Ro, kf, loss, qdt_flags({{"oxygen", o2}, {"absolute", abs}}));
         }
         arma::uword n_snap() const
         {
@@ -136,13 +136,13 @@ namespace
             {
                 s.fbs = fbs.cols(sel), s.lbs = lbs.cols(sel);
                 quadriga_lib::get_channels_spherical<double>(*a.tx, *a.rx, T, To, R, Ro, s.fbs, s.lbs, s.gain, s.len, s.M,
-                                                             s.coeff, s.dl, fc, qdt_flags({{"use_absolute_delays", a.abs}}));
+                                                             s.coeff, s.dl, fc, qdt_flags({{"absolute", a.abs}}));
             }
             else
             {
                 const arma::vec a0 = s.ang.col(0), a1 = s.ang.col(1), a2 = s.ang.col(2), a3 = s.ang.col(3);
                 quadriga_lib::get_channels_planar<double>(*a.tx, *a.rx, r.tx_pos, To, r.rx_pos, Ro, a0, a1, a2, a3, s.gain,
-                                                          s.len, s.M, s.coeff, s.dl, fc, qdt_flags({{"use_absolute_delays", a.abs}}));
+                                                          s.len, s.M, s.coeff, s.dl, fc, qdt_flags({{"absolute", a.abs}}));
             }
             out.push_back(s);
         }
@@ -505,7 +505,7 @@ TEST_CASE("gbsm_single_link_channel - i_freq selects powers, M, kept rays, weigh
     }
 }
 
-TEST_CASE("gbsm_single_link_channel - use_absolute_delays in phase and drift")
+TEST_CASE("gbsm_single_link_channel - absolute in phase and drift")
 {
     const rays_t r = make_rays(56, true, true, 6, 1, "38.901", true);
     const arr_t tx = panel(3.5e9), rx = panel(3.5e9);
@@ -814,7 +814,7 @@ TEST_CASE("gbsm_single_link_channel - the QRT route equals the direct route in d
         std::vector<arma::vec> v_pl;
         std::vector<arma::cube> v_M;
         std::vector<arma::u32_vec> v_ni;
-        quadriga_lib::qrt_file_read<double>(fn, {t}, 0, false, true, &cf, &T, nullptr, &R, nullptr, &v_fbs, &v_lbs, &v_pg,
+        quadriga_lib::qrt_file_read<double>(fn, {t}, 0, "normalize", &cf, &T, nullptr, &R, nullptr, &v_fbs, &v_lbs, &v_pg,
                                             &v_pl, &v_M, nullptr, nullptr, nullptr, nullptr, nullptr, &v_ni);
         const arma::mat fbs = v_fbs[0], lbs = v_lbs[0], pg = v_pg[0];
         const arma::vec pl = v_pl[0];
@@ -910,7 +910,7 @@ TEST_CASE("gbsm_single_link_channel - input validation")
     { CHECK_THROWS_MATCHES(call(tx, rx, x, g, mob, out, f, T, R, To, Ro, kf), std::invalid_argument, Message(m)); };
     CHECK_NOTHROW(call(omni, omni, r, lg, "auto", "taps", 0, {}, {}, {}, {}, {}));
     CHECK_THROWS_MATCHES(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, "auto", "taps", 0, {}, {}, {}, {}, {}, {}, "bogus"),
-                         std::invalid_argument, Message("Input 'flags' has the unknown flag 'bogus'; allowed: 'oxygen', 'use_absolute_delays'."));
+                         std::invalid_argument, Message("Input 'flags' has the unknown flag 'bogus'; allowed: 'oxygen', 'absolute'."));
 
     SECTION("arrays and rays")
     {

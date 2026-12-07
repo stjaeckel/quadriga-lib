@@ -115,10 +115,10 @@ Calculate the azimuth and elevation angular spreads of the paths of each CIR
   | `"38.901"` | $\sqrt{-2 \ln R}$ with $R = \lvert \sum_l p_l \, e^{j \phi_l} \rvert$; grows without limit for $R \to 0$ | 3GPP TR 38.901, Annex A.1, eq. A-1; used in Table 7.8-7 |
 
 - Elevation and zenith angles have the same spread; non-finite angles or powers are not checked and may give NaN
-- `wrapping = false`: the spreads of the given azimuth and elevation angles; near the poles, the azimuth spread
-  overstates the angular spread
-- `wrapping = true`: the paths are first rotated so that their power-weighted mean direction (the mean of the unit
-  vectors) lies at azimuth 0 on the equator; `calc_bank_angle` then also rotates them about that direction so that
+- Without the flag `"rotate"`: the spreads of the given azimuth and elevation angles; near the poles, the azimuth
+  spread overstates the angular spread
+- With `"rotate"`: the paths are first rotated so that their power-weighted mean direction (the mean of the unit
+  vectors) lies at azimuth 0 on the equator; `"bank"` then also rotates them about that direction so that
   the azimuth spread is largest (principal axis of the power-weighted covariance of the rotated angles); `orientation`
   is the direction of an antenna that sees the paths at the rotated angles `phi` and `theta`; the rotation does not
   depend on `definition`, which is applied to the rotated angles
@@ -137,8 +137,7 @@ void quadriga_lib::calc_angular_spread(
     arma::Mat<dtype> *orientation = nullptr,
     std::vector<arma::Col<dtype>> *phi = nullptr,
     std::vector<arma::Col<dtype>> *theta = nullptr,
-    bool wrapping = false,
-    bool calc_bank_angle = false,
+    const flag_list &flags = {},
     double quantize_deg = 0.0);
 ```
 
@@ -148,19 +147,19 @@ void quadriga_lib::calc_angular_spread(
 - **`el`** — Path elevations in rad; like `az`
 - **`powers`** — Path powers, linear, with a positive sum per CIR; like `az`
 - **`definition`** *(optional)* — Definition of the two spreads: `"rms"`, `"25.996"` or `"38.901"`; default `"rms"` (also for `""`)
-- **`wrapping`** *(optional)* — Rotate the paths to the equator before computing the spreads
-- **`calc_bank_angle`** *(optional)* — Rotate them also about the mean direction, for the largest azimuth
-  spread; only with `wrapping`
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"rotate"`: rotate the paths to the equator before computing the spreads
+  - `"bank"`: rotate them also about the mean direction, for the largest azimuth spread; only with `"rotate"`
 - **`quantize_deg`** *(optional)* — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3
 
 ## Outputs:
 - **`azimuth_spread`** *(optional)* — Azimuth spread in rad; `[n_cir]`
 - **`elevation_spread`** *(optional)* — Elevation spread in rad; `[n_cir]`
 - **`orientation`** *(optional)* — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
-  direction (a positive tilt points down), zero without `wrapping`; `[3, n_cir]`
+  direction (a positive tilt points down), zero without `"rotate"`; `[3, n_cir]`
 - **`phi`** *(optional)* — Path azimuths in rad in the frame of that antenna (as [[interpolate_pattern]]
-  returns them), the input `az` without `wrapping`; one vector per CIR, like `az`
-- **`theta`** *(optional)* — Path elevations in rad in that frame, the input `el` without `wrapping`; like `phi`
+  returns them), the input `az` without `"rotate"`; one vector per CIR, like `az`
+- **`theta`** *(optional)* — Path elevations in rad in that frame, the input `el` without `"rotate"`; like `phi`
 
 ## See also:
 - [[calc_delay_spread]] (delay spread of the same paths)
@@ -177,10 +176,11 @@ void quadriga_lib::calc_angular_spread(const std::vector<arma::Col<dtype>> &az,
                                        arma::Mat<dtype> *orientation,
                                        std::vector<arma::Col<dtype>> *phi_out,
                                        std::vector<arma::Col<dtype>> *theta_out,
-                                       bool wrapping,
-                                       bool calc_bank_angle,
+                                       const flag_list &flags,
                                        double quantize_deg)
 {
+    flags.check({"rotate", "bank"});
+    const bool wrapping = flags.has("rotate"), calc_bank_angle = flags.has("bank");
     arma::uword N = (arma::uword)az.size();
 
     // --- Input validation ---
@@ -421,11 +421,11 @@ template void quadriga_lib::calc_angular_spread(
     const std::vector<arma::Col<float>> &, const std::string &,
     arma::Col<float> *, arma::Col<float> *, arma::Mat<float> *,
     std::vector<arma::Col<float>> *, std::vector<arma::Col<float>> *,
-    bool, bool, double);
+    const flag_list &, double);
 
 template void quadriga_lib::calc_angular_spread(
     const std::vector<arma::Col<double>> &, const std::vector<arma::Col<double>> &,
     const std::vector<arma::Col<double>> &, const std::string &,
     arma::Col<double> *, arma::Col<double> *, arma::Mat<double> *,
     std::vector<arma::Col<double>> *, std::vector<arma::Col<double>> *,
-    bool, bool, double);
+    const flag_list &, double);

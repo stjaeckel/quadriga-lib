@@ -190,7 +190,7 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(xpr[2:6], np.zeros(4), atol=1e-9, rtol=0)           # off-diagonals
         npt.assert_allclose(0.5 * np.sum(xpr ** 2), 1.0, atol=1e-9, rtol=0)     # normalization
 
-    # ---- scalar_mode ----
+    # ---- "scalar" ----
 
     def test_scalar_mode(self):
         eps2 = np.tile([2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0], (12, 1))
@@ -203,14 +203,14 @@ class test_case(unittest.TestCase):
         # Scalar transmission collapses xprmat to (2, n_pos) and equals EM here.
         g_sc, xpr_sc, _ = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig_in, self.dest_in, self.cube, eps2_ind, eps2_prop, 10e9, lod=0,
-            scalar_mode=True)
+            flags="scalar")
         npt.assert_allclose(g_sc, g_e2, atol=1e-9, rtol=0)
         self.assertEqual(xpr_sc.shape, (2, 1))
 
         # Scalar clear path -> gain 1, coefficient (1, 0).
         g_sc_c, xpr_sc_c, _ = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig_clear, self.dest_clear, self.cube, eps2_ind, eps2_prop, 10e9, lod=0,
-            scalar_mode=True)
+            flags="scalar")
         npt.assert_allclose(g_sc_c, 1.0, atol=1e-12, rtol=0)
         self.assertEqual(xpr_sc_c.shape, (2, 1))
         npt.assert_allclose(xpr_sc_c[:, 0], [1.0, 0.0], atol=1e-12, rtol=0)
@@ -301,16 +301,16 @@ class test_case(unittest.TestCase):
         self.assertTrue(0.0 < g_off[0] <= 1.0 + 1e-9)
         self.assertTrue(g_on[0] > g_off[0] + 1e-3)  # resonance enhances transmission
 
-    # ---- apply_fspl / apply_phase ----
+    # ---- "fspl" / "phase" ----
 
     def test_fspl_phase_defaults(self):
-        # Both flags default to False: omitting them gives the gain relative to FSPL
+        # The flags default to none: omitting them gives the gain relative to FSPL
         # and xprmat without propagation phase.
         g_def, x_def, c_def = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig, self.dest, self.cube, self.mtl_ind, self.mtl_prop, 1e9, lod=2)
         g_exp, x_exp, c_exp = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig, self.dest, self.cube, self.mtl_ind, self.mtl_prop, 1e9, lod=2,
-            apply_fspl=False, apply_phase=False)
+            flags=[])
         npt.assert_allclose(g_def, g_exp, atol=1e-14, rtol=0)
         npt.assert_allclose(x_def, x_exp, atol=1e-14, rtol=0)
         npt.assert_allclose(c_def, c_exp, atol=1e-14, rtol=0)
@@ -323,7 +323,7 @@ class test_case(unittest.TestCase):
             self.orig_clear, self.dest_clear, self.cube, self.mtl_ind, self.mtl_prop, f, lod=0)
         g_abs, _, _ = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig_clear, self.dest_clear, self.cube, self.mtl_ind, self.mtl_prop, f, lod=0,
-            apply_fspl=True)
+            flags="fspl")
         npt.assert_allclose(g_rel, 1.0, atol=1e-12, rtol=0)
 
         loss_dB = 32.45 + 20 * np.log10(f / 1e9) + 20 * np.log10(d)
@@ -336,20 +336,20 @@ class test_case(unittest.TestCase):
         d = 5.0
         g_ac, _, _ = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig_clear, self.dest_clear, self.cube, self.mtl_ind, self.mtl_prop, 125.0, lod=0,
-            scalar_mode=True, apply_fspl=True)
+            flags=["scalar", "fspl"])
         npt.assert_allclose(g_ac, 1.0 / d ** 2, atol=0, rtol=1e-3)
         self.assertTrue(g_ac[0] < 1.0 / d ** 2)
 
         # Absorption grows with frequency: 16 kHz loses clearly more than 125 Hz.
         g_hi, _, _ = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig_clear, self.dest_clear, self.cube, self.mtl_ind, self.mtl_prop, 16000.0, lod=0,
-            scalar_mode=True, apply_fspl=True)
+            flags=["scalar", "fspl"])
         self.assertTrue(g_hi[0] < g_ac[0])
 
         # EM at the same frequency differs (it carries the 20*log10(f_GHz) term).
         g_em, _, _ = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig_clear, self.dest_clear, self.cube, self.mtl_ind, self.mtl_prop, 16000.0, lod=0,
-            apply_fspl=True)
+            flags="fspl")
         self.assertTrue(abs(g_em[0] - g_hi[0]) > 1e-12)
 
     def test_fspl_scales_multi_position(self):
@@ -358,18 +358,18 @@ class test_case(unittest.TestCase):
         orig = np.array([[-20.0, 0.0, 0.5], [-20.0, 0.0, 0.5]])
         dest = np.array([[-15.0, 0.0, 0.5], [-10.0, 0.0, 0.5]])
         gain, _, _ = quadriga_lib.RTtools.calc_diffraction_gain(
-            orig, dest, self.cube, self.mtl_ind, self.mtl_prop, 1e9, lod=0, apply_fspl=True)
+            orig, dest, self.cube, self.mtl_ind, self.mtl_prop, 1e9, lod=0, flags="fspl")
         self.assertEqual(gain.shape, (2,))
         npt.assert_allclose(gain[0] / gain[1], 4.0, atol=0, rtol=1e-9)
 
     def test_phase_value_and_normalization(self):
-        # apply_phase rotates xprmat by exp(-j*2*pi*d/lambda). On a clear path the
+        # "phase" rotates xprmat by exp(-j*2*pi*d/lambda). On a clear path the
         # Jones matrix is the identity, so VV and HH equal the bare phasor and the
         # magnitude stays 1 (xprmat remains normalized).
         d, f = 5.0, 1e9
         _, xpr, _ = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig_clear, self.dest_clear, self.cube, self.mtl_ind, self.mtl_prop, f, lod=0,
-            apply_phase=True)
+            flags="phase")
         self.assertEqual(xpr.shape, (8, 1))
 
         expect = np.exp(-2j * np.pi * f * d / 299792458.0)
@@ -387,7 +387,7 @@ class test_case(unittest.TestCase):
         c_ac = 343.0
         _, xpr_ac, _ = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig_clear, self.dest_clear, self.cube, self.mtl_ind, self.mtl_prop, f, lod=0,
-            scalar_mode=True, apply_phase=True)
+            flags=["scalar", "phase"])
         self.assertEqual(xpr_ac.shape, (2, 1))
 
         ac = xpr_ac[0, 0] + 1j * xpr_ac[1, 0]
@@ -396,18 +396,18 @@ class test_case(unittest.TestCase):
 
         _, xpr_em, _ = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig_clear, self.dest_clear, self.cube, self.mtl_ind, self.mtl_prop, f, lod=0,
-            apply_phase=True)
+            flags="phase")
         self.assertTrue(abs((xpr_em[0, 0] + 1j * xpr_em[1, 0]) - ac) > 1e-3)
 
     def test_flags_are_independent(self):
-        # apply_fspl touches only gain, apply_phase touches only xprmat, and
-        # enabling both reproduces each single-flag result.
+        # "fspl" touches only gain, "phase" touches only xprmat, and
+        # setting both reproduces each single-flag result.
         args = (self.orig, self.dest, self.cube, self.mtl_ind, self.mtl_prop, 10e9)  # lod 2 is the default
         g00, x00, _ = quadriga_lib.RTtools.calc_diffraction_gain(*args)
-        g10, x10, _ = quadriga_lib.RTtools.calc_diffraction_gain(*args, apply_fspl=True)
-        g01, x01, _ = quadriga_lib.RTtools.calc_diffraction_gain(*args, apply_phase=True)
+        g10, x10, _ = quadriga_lib.RTtools.calc_diffraction_gain(*args, flags="fspl")
+        g01, x01, _ = quadriga_lib.RTtools.calc_diffraction_gain(*args, flags="phase")
         g11, x11, _ = quadriga_lib.RTtools.calc_diffraction_gain(
-            *args, apply_fspl=True, apply_phase=True)
+            *args, flags=["fspl", "phase"])
 
         npt.assert_allclose(x10, x00, atol=1e-14, rtol=0)   # fspl leaves xprmat alone
         npt.assert_allclose(g01, g00, atol=1e-14, rtol=0)   # phase leaves gain alone
@@ -419,15 +419,15 @@ class test_case(unittest.TestCase):
         self.assertTrue(np.max(np.abs(x01 - x00)) > 1e-3)
 
     def test_flags_positional(self):
-        # The flags are the last two positional arguments, after
-        # thin_slab_threshold. Positional and keyword forms must agree.
+        # flags comes before thin_slab_threshold. The full and the short
+        # keyword forms must agree.
         g_pos, x_pos, _ = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig, self.dest, self.cube, self.mtl_ind, self.mtl_prop, 1e9,
-            lod=2, verbose=0, sub_mesh_ind=None, use_kernel=0, gpu_id=0, scalar_mode=False, thin_slab_threshold=0.0,
-            apply_fspl=True, apply_phase=True)
+            lod=2, verbose=0, sub_mesh_ind=None, use_kernel=0, gpu_id=0, flags=["fspl", "phase"],
+            thin_slab_threshold=0.0)
         g_kw, x_kw, _ = quadriga_lib.RTtools.calc_diffraction_gain(
             self.orig, self.dest, self.cube, self.mtl_ind, self.mtl_prop, 1e9, lod=2,
-            apply_fspl=True, apply_phase=True)
+            flags=["fspl", "phase"])
         npt.assert_allclose(g_pos, g_kw, atol=1e-14, rtol=0)
         npt.assert_allclose(x_pos, x_kw, atol=1e-14, rtol=0)
 
@@ -438,23 +438,21 @@ class test_case(unittest.TestCase):
         dest = np.array([[10.0, 0.0, 0.5], [-10.0, 0.0, 0.5]])  # row 1 co-located
         gain, xpr, coord = quadriga_lib.RTtools.calc_diffraction_gain(
             orig, dest, self.cube, self.mtl_ind, self.mtl_prop, 3.5e9, lod=2,
-            apply_fspl=True, apply_phase=True)
+            flags=["fspl", "phase"])
         self.assertTrue(np.all(np.isfinite(gain)))
         self.assertTrue(np.all(np.isfinite(xpr)))
         self.assertTrue(np.all(np.isfinite(coord)))
 
     def test_none_and_flag_types(self):
-        # Flags: None selects the default (False), a non-bool raises TypeError.
+        # Flags: None selects the default (none), a non-str raises TypeError.
         args = (self.orig, self.dest, self.cube, self.mtl_ind, self.mtl_prop, 10e9)  # lod 2 is the default
         g_def, x_def, _ = quadriga_lib.RTtools.calc_diffraction_gain(*args)
-        for flag in ('scalar_mode', 'apply_fspl', 'apply_phase'):
-            with self.subTest(flag=flag):
-                g, x, _ = quadriga_lib.RTtools.calc_diffraction_gain(*args, **{flag: None})
-                npt.assert_array_equal(g, g_def)
-                npt.assert_array_equal(x, x_def)
-                with self.assertRaises(TypeError) as ctx:
-                    quadriga_lib.RTtools.calc_diffraction_gain(*args, **{flag: 2.5})
-                self.assertIn(f"'{flag}'", str(ctx.exception))
+        g, x, _ = quadriga_lib.RTtools.calc_diffraction_gain(*args, flags=None)
+        npt.assert_array_equal(g, g_def)
+        npt.assert_array_equal(x, x_def)
+        with self.assertRaises(TypeError) as ctx:
+            quadriga_lib.RTtools.calc_diffraction_gain(*args, flags=2.5)
+        self.assertIn("'flags'", str(ctx.exception))
 
         # Mandatory arrays refuse None.
         for i in range(5):
@@ -532,7 +530,7 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Entry 0: tracing segment 1 of 3 of the diffraction path did not end"):
             quadriga_lib.RTtools.calc_diffraction_gain(
                 np.array([[-2.0, 0.0, 0.0]]), np.array([[-2.0, -2.0, 0.0]]), mesh, np.zeros(2, dtype=np.uint64),
-                {'a': [1.0]}, 1000.0, lod=2, use_kernel=1, scalar_mode=True)
+                {'a': [1.0]}, 1000.0, lod=2, use_kernel=1, flags="scalar")
 
 
 class test_lod_range(unittest.TestCase):

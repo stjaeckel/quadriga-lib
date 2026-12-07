@@ -250,7 +250,7 @@ namespace
     void qd_gbsm_eval(const std::vector<qd_gbsm_gen> &gen, const std::vector<arma::mat> &freq,
                       const std::vector<arma::uword> &tab, const arma::cube &phase,
                       const arma::mat &R, const arma::mat &T, const arma::u32_vec &floor_id,
-                      bool dual_mobility, arma::mat &val)
+                      bool dual, arma::mat &val)
     {
         const arma::uword n_link = R.n_rows, n_gen = (arma::uword)gen.size(), n_coeff = phase.n_rows;
 
@@ -262,7 +262,7 @@ namespace
         std::vector<arma::uword> group_first; // first column of each group
         for (arma::uword g = 0; g < n_gen; ++g)
         {
-            if (dual_mobility)
+            if (dual)
                 mode[g] = qd_gbsm_dual_of(gen, g);
             else
                 mode[g].owner = g, mode[g].swapped = false, mode[g].scale = 1.0, mode[g].reciprocal = true;
@@ -324,7 +324,7 @@ namespace
             {
                 L = arma::conv_to<arma::uvec>::from(fl.second);
                 RL = R.rows(L);
-                if (dual_mobility)
+                if (dual)
                     TL = T.rows(L);
             }
             const arma::uword n_fl = one_group ? n_link : L.n_elem;
@@ -341,6 +341,7 @@ namespace
                     if (group_of[g] == k)
                         cols.push_back(g);
                 const qd_gbsm_dual &md = mode[group_first[k]];
+                const quadriga_lib::flag_list md_flags = md.reciprocal ? quadriga_lib::flag_list("reciprocal") : quadriga_lib::flag_list();
 
                 arma::mat ph(n_coeff, cols.size());
                 for (arma::uword i = 0; i < (arma::uword)cols.size(); ++i)
@@ -351,12 +352,12 @@ namespace
                 }
 
                 arma::mat v;
-                if (!dual_mobility)
-                    quadriga_lib::sos_val<double>(freq[tab[md.owner]], ph, Rf, v, {}, 1.0, true, false, 0);
+                if (!dual)
+                    quadriga_lib::sos_val<double>(freq[tab[md.owner]], ph, Rf, v, {}, 1.0, "reciprocal", 0);
                 else if (md.swapped)
-                    quadriga_lib::sos_val<double>(freq[tab[md.owner]], ph, Tf, v, Rf, md.scale, md.reciprocal, false, 0);
+                    quadriga_lib::sos_val<double>(freq[tab[md.owner]], ph, Tf, v, Rf, md.scale, md_flags, 0);
                 else
-                    quadriga_lib::sos_val<double>(freq[tab[md.owner]], ph, Rf, v, Tf, md.scale, md.reciprocal, false, 0);
+                    quadriga_lib::sos_val<double>(freq[tab[md.owner]], ph, Rf, v, Tf, md.scale, md_flags, 0);
 
                 for (arma::uword i = 0; i < (arma::uword)cols.size(); ++i)
                 {
@@ -388,14 +389,14 @@ namespace
     //   so the result equals one call per generator
     void qd_gbsm_remove_bias(const std::vector<qd_gbsm_gen> &gen, const std::vector<arma::mat> &freq,
                              const std::vector<arma::uword> &tab, arma::mat &P0, const arma::mat &R,
-                             const arma::mat &T, bool dual_mobility)
+                             const arma::mat &T, bool dual)
     {
         const arma::uword n_gen = (arma::uword)gen.size();
         std::vector<bool> done(n_gen, false);
         for (arma::uword g0 = 0; g0 < n_gen; ++g0)
         {
             const qd_gbsm_dual m0 = qd_gbsm_dual_of(gen, g0);
-            if (!gen[g0].bias || done[g0] || (dual_mobility && m0.swapped))
+            if (!gen[g0].bias || done[g0] || (dual && m0.swapped))
                 continue;
 
             std::vector<arma::uword> cols;
@@ -403,7 +404,7 @@ namespace
             {
                 if (!gen[g].bias || done[g] || tab[g] != tab[g0])
                     continue;
-                if (dual_mobility)
+                if (dual)
                 {
                     const qd_gbsm_dual m = qd_gbsm_dual_of(gen, g);
                     if (m.swapped || m.scale != m0.scale || m.reciprocal != m0.reciprocal)
@@ -415,8 +416,9 @@ namespace
             arma::mat ph(P0.n_rows, cols.size());
             for (arma::uword i = 0; i < (arma::uword)cols.size(); ++i)
                 ph.col(i) = P0.col(cols[i]);
-            if (dual_mobility)
-                quadriga_lib::sos_remove_bias<double>(freq[tab[g0]], ph, R, T, m0.scale, m0.reciprocal);
+            if (dual)
+                quadriga_lib::sos_remove_bias<double>(freq[tab[g0]], ph, R, T, m0.scale,
+                                                      m0.reciprocal ? quadriga_lib::flag_list("reciprocal") : quadriga_lib::flag_list());
             else
                 quadriga_lib::sos_remove_bias<double>(freq[tab[g0]], ph, R);
             for (arma::uword i = 0; i < (arma::uword)cols.size(); ++i)
@@ -447,7 +449,7 @@ SOS phases and rotation of one random set of a BS site and scenario
 - The SOS phases and the rotation are a fixed function of `seed`, `set_type` and `set_id`, equal on all platforms
   within rounding (bias-removed `"lsf"` phases within about 2e-14 rad; they also depend on whether the rotation is
   requested); the sets are independent; each scenario of a site needs its own seed
-- `"lsf"` bias removal (`remove_bias`): [[sos_remove_bias]] sets the sample mean of columns 0 to 8 over the links
+- `"lsf"` bias removal (`"debias"`): [[sos_remove_bias]] sets the sample mean of columns 0 to 8 over the links
   (in 2D mode all on floor 0) to 0, so these means do not vary from drop to drop; in dual mobility columns 4 (ASA)
   and 6 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
 - `NumClusters = 1`: all sets but `"lsf"` are empty
@@ -463,7 +465,7 @@ arma::cube quadriga_lib::gbsm_init(
     const std::string &preset = "Comb256",
     const double_mat &tx_pos = {},
     const double_mat &rx_pos = {},
-    const flag_list &flags = {"remove_bias", "horizontal"},
+    const flag_list &flags = {"debias", "horizontal"},
     arma::mat *rotation = nullptr);
 ```
 
@@ -475,11 +477,11 @@ arma::cube quadriga_lib::gbsm_init(
 - **`preset`** *(optional)* — Sum-of-sinusoids preset, see [[sos_preset]]; sets `n_coeff`
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Bias-removal positions in [m] as in [[gbsm_draw]]; `"lsf"` only, else throws
 - **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); the first three are used by `"lsf"`
-  only; default: `{"remove_bias", "horizontal"}`; a given list replaces the default list
-  - `"dual_mobility"`: with bias removal, Tx and Rx both move; as in [[gbsm_draw]]
-  - `"remove_bias"`: remove the sample mean over the positions; needs `rx_pos` with at least 3 columns, else no effect
+  only; default: `{"debias", "horizontal"}`; a given list replaces the default list
+  - `"dual"`: with bias removal, Tx and Rx both move; as in [[gbsm_draw]]
+  - `"debias"`: remove the sample mean over the positions; needs `rx_pos` with at least 3 columns, else no effect
   - `"horizontal"`: with bias removal, 2D mode; without it, 3D mode; as in [[gbsm_draw]]
-  - `"sns_trp"`: shared `"cluster"` set only (`set_id = -1`, else throws): `4·N + 5` more columns for the
+  - `"sns"`: shared `"cluster"` set only (`set_id = -1`, else throws): `4·N + 5` more columns for the
     visibility regions of [[ssf_rays]] (TR 38.901 clause 7.6.14.1.3), `13·N + 5` in total; the first `9·N` columns
     are those of the set without the flag
 
@@ -522,29 +524,29 @@ arma::cube quadriga_lib::gbsm_init(const std::unordered_map<std::string, double>
         throw std::invalid_argument("Input 'preset' is not a known preset.");
 
     std::unordered_map<std::string, double> sp = scenpar;
-    quadriga_lib::scenpar_validate(sp, nullptr, nullptr, true);
+    quadriga_lib::scenpar_validate(sp);
 
     if (!lsf && (!tx_pos.empty() || !rx_pos.empty()))
         throw std::invalid_argument("Inputs 'tx_pos' and 'rx_pos' are used for set type 'lsf' only.");
-    flags.check({"dual_mobility", "remove_bias", "horizontal", "sns_trp"});
-    const bool dual_mobility = flags.has("dual_mobility"), remove_bias = flags.has("remove_bias"), horizontal = flags.has("horizontal");
-    const bool sns_trp = flags.has("sns_trp");
-    if (sns_trp && !(set_type == "cluster" && set_id == -1))
-        throw std::invalid_argument("Flag 'sns_trp' applies to the shared \"cluster\" set (set_id = -1) only.");
+    flags.check({"dual", "debias", "horizontal", "sns"});
+    const bool dual = flags.has("dual"), debias = flags.has("debias"), horizontal = flags.has("horizontal");
+    const bool sns = flags.has("sns");
+    if (sns && !(set_type == "cluster" && set_id == -1))
+        throw std::invalid_argument("Flag 'sns' applies to the shared \"cluster\" set (set_id = -1) only.");
 
     const arma::mat tx = !tx_pos.empty() ? qd_gbsm_cols(tx_pos) : arma::mat(),
                     rx = !rx_pos.empty() ? qd_gbsm_cols(rx_pos) : arma::mat();
     qd_gbsm_check_links(!tx_pos.empty() ? &tx : nullptr, !rx_pos.empty() ? &rx : nullptr);
     const arma::uword n_link = rx.n_cols;
-    const bool do_bias = lsf && remove_bias && n_link > 2;
-    if (do_bias && dual_mobility && tx_pos.empty())
+    const bool do_bias = lsf && debias && n_link > 2;
+    if (do_bias && dual && tx_pos.empty())
         throw std::invalid_argument("Input 'tx_pos' is required for the bias removal with dual mobility.");
 
     // The decorrelation distances of the "ray" generators are not used here (no bias removal)
     const bool ray = set_type == "ray";
     const std::vector<qd_gbsm_gen> gen = lsf ? qd_gbsm_gen_lsf(sp)
-                                             : (ray ? qd_gbsm_gen_ray(sp, 0.1, 0.1) : qd_gbsm_gen_cluster(sp, set_id, sns_trp));
-    const arma::uword n_gen = qd_gbsm_n_gen(sp, set_type, set_id, sns_trp);
+                                             : (ray ? qd_gbsm_gen_ray(sp, 0.1, 0.1) : qd_gbsm_gen_cluster(sp, set_id, sns));
+    const arma::uword n_gen = qd_gbsm_n_gen(sp, set_type, set_id, sns);
     arma::cube phase(n_coeff, n_gen, 2, arma::fill::none);
     // Seed of a "cluster" or "ray" set (qd_derive_seed): tag set_id + 2 (set_id >= -1), "cluster" 1 shared, 2 + k
     // frequency k; "ray" the same plus 2^63 + 2^32
@@ -580,7 +582,7 @@ arma::cube quadriga_lib::gbsm_init(const std::unordered_map<std::string, double>
 
         arma::mat R, T;
         qd_gbsm_positions(rx, !tx_pos.empty() ? tx : rx, horizontal, R, T);
-        qd_gbsm_remove_bias(gen, freq, tab, P0, R, T, dual_mobility);
+        qd_gbsm_remove_bias(gen, freq, tab, P0, R, T, dual);
     }
 
     // Output: slice 0 = Rx side, slice 1 = mirror of the Rx side
@@ -600,8 +602,8 @@ Spatially correlated normalized random values of one random set at a set of link
 
 - Evaluates the SOS phases of [[gbsm_init]] at the links as [[sos_val]], with the frequencies turned by `rotation`,
   one column per generator (`n_gen` columns, set table below). The value of a link depends neither on the other
-  links nor on the other columns; without the flag `"dual_mobility"` not on `tx_pos`
-- `"dual_mobility"`: Tx and Rx both move; each column is the two-device generator of [[sos_val]] with the
+  links nor on the other columns; without the flag `"dual"` not on `tx_pos`
+- `"dual"`: Tx and Rx both move; each column is the two-device generator of [[sos_val]] with the
   decorrelation distance of the column at the Rx and that of its mirror generator at the Tx (e.g. departure and
   arrival quantities exchange). While one end stays, a column changes as in single mobility; when one end moves far,
   the link decorrelates. Swapping Tx and Rx exchanges the mirror columns; a self-mirrored column keeps its value,
@@ -616,7 +618,7 @@ Spatially correlated normalized random values of one random set at a set of link
 - The values are within `4e-7 · sqrt(2·n_coeff)` of a double-precision evaluation, the self-mirrored columns in dual
   mobility within about 1.7 times that
 - An empty set (`NumClusters = 1`) accepts any empty `phase`
-- The shared `"cluster"` set is read with or without the columns of the flag `"sns_trp"` of [[gbsm_init]], as the size
+- The shared `"cluster"` set is read with or without the columns of the flag `"sns"` of [[gbsm_init]], as the size
   of `phase` gives
 
 Random sets, with `N = NumClusters - 1` and `M = NumSubPaths`; a decorrelation distance of 0 is used as 0.1 m:
@@ -625,7 +627,7 @@ Random sets, with `N = NumClusters - 1` and `M = NumSubPaths`; a decorrelation d
 | --- | --- | --- | --- | --- |
 | `"lsf"` | 11 | 0 to 7 DS, KF, SF, ASD, ASA, ESD, ESA, XPR and 8 absolute TOA, Normal(0,1); 9 ground permittivity and 10 UMa environment height hE, Uniform(0,1) | `DS_lambda` ... `XPR_lambda` (0 to 7), `absTOA_lambda` (8), `SC_lambda` (9), `SF_lambda` (10) | [[lsp_generate]] `rnd`, [[path_loss]] `rnd_he` (column 10) |
 | `"cluster"`, -1 | `9·N` | column `b·N + n` for block `b` and NLOS cluster `n`: block 0 delay, Uniform(0,1); blocks 1 to 8 Normal(0,1): 1 to 4 sign of AOD, AOA, EOD, EOA, 5 to 8 offset of the same | `SC_lambda` | [[ssf_clusters]] `rnd` |
-| `"cluster"`, -1, flag `"sns_trp"` of [[gbsm_init]] | `13·N + 5` | columns 0 to `9·N - 1` as above; visibility regions (TR 38.901 clause 7.6.14.1.3) for NLOS cluster `n`: `9·N + n` x_n (affected if x_n < Pr_sns), `10·N + n` delta_n, Normal(0,1), `11·N + n` the draw of a, `12·N + n` the corner (two equiprobable bits from one value); `13·N` to `13·N + 3` the same four for LOS; `13·N + 4` Pr_sns; Uniform(0,1) except the delta values; self-mirrored | `SC_lambda` | [[ssf_rays]] `rnd_cluster`, [[ssf_clusters]] `rnd` (first `9·N` columns) |
+| `"cluster"`, -1, flag `"sns"` of [[gbsm_init]] | `13·N + 5` | columns 0 to `9·N - 1` as above; visibility regions (TR 38.901 clause 7.6.14.1.3) for NLOS cluster `n`: `9·N + n` x_n (affected if x_n < Pr_sns), `10·N + n` delta_n, Normal(0,1), `11·N + n` the draw of a, `12·N + n` the corner (two equiprobable bits from one value); `13·N` to `13·N + 3` the same four for LOS; `13·N + 4` Pr_sns; Uniform(0,1) except the delta values; self-mirrored | `SC_lambda` | [[ssf_rays]] `rnd_cluster`, [[ssf_clusters]] `rnd` (first `9·N` columns) |
 | `"cluster"`, `k` | `N` | cluster shadowing at frequency `k`, Normal(0,1) | `SC_lambda` | [[ssf_clusters]] `rnd_freq`, slice `k` |
 | `"ray"`, -1 or `k` | `14·N·M + N` | blocks 0 to 14, below | `SC_lambda`; block 14: 1.6·c·c_DS / `PerClusterAS_A` (in rad), within 0.1 m to 10 km, with the c_DS of frequency `k` (set `k`) or the mean c_DS over `center_freq` (set -1); at the Tx in dual mobility `PerClusterAS_D` in place of `PerClusterAS_A` | [[ssf_rays]] `rnd_ray`: -1 for `"quadriga"`, `k` as slice `k` for the TR methods |
 
@@ -669,7 +671,7 @@ arma::mat quadriga_lib::gbsm_draw(
   the same list as to [[ssf_rays]]); ignored and not checked for all other sets; `[n_freq]`
 - **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"horizontal"}`; a given
   list replaces the default list
-  - `"dual_mobility"`: Tx and Rx both move
+  - `"dual"`: Tx and Rx both move
   - `"horizontal"`: 2D mode; without it, 3D mode
 
 ## Returns:
@@ -714,8 +716,8 @@ arma::mat quadriga_lib::gbsm_draw(const std::unordered_map<std::string, double> 
         throw std::invalid_argument("Input 'preset' is not a known preset.");
 
     std::unordered_map<std::string, double> sp = scenpar;
-    quadriga_lib::scenpar_validate(sp, nullptr, nullptr, true);
-    // The shared "cluster" set has 9·N columns, or 13·N + 5 with the visibility regions (flag 'sns_trp' of gbsm_init)
+    quadriga_lib::scenpar_validate(sp);
+    // The shared "cluster" set has 9·N columns, or 13·N + 5 with the visibility regions (flag 'sns' of gbsm_init)
     const bool sns = set_type == "cluster" && set_id == -1 && phase.n_slices == 2 &&
                      phase.n_cols == qd_gbsm_n_gen(sp, set_type, set_id, true) && phase.n_cols > 0;
     const arma::uword n_gen = qd_gbsm_n_gen(sp, set_type, set_id, sns);
@@ -728,8 +730,8 @@ arma::mat quadriga_lib::gbsm_draw(const std::unordered_map<std::string, double> 
         throw std::invalid_argument("Input 'phase' must be finite.");
     if (!floor_id.empty() && floor_id.n_elem != n_link)
         throw std::invalid_argument("Number of elements in 'floor_id' does not match number of columns in 'rx_pos'.");
-    flags.check({"dual_mobility", "horizontal"});
-    const bool dual_mobility = flags.has("dual_mobility"), horizontal = flags.has("horizontal");
+    flags.check({"dual", "horizontal"});
+    const bool dual = flags.has("dual"), horizontal = flags.has("horizontal");
     if (!floor_id.empty() && !horizontal)
         throw std::invalid_argument("Input 'floor_id' cannot be used without the flag 'horizontal': in 3D mode the height separates the floors.");
     const bool ray = set_type == "ray", shared_ray = ray && set_id == -1;
@@ -792,6 +794,6 @@ arma::mat quadriga_lib::gbsm_draw(const std::unordered_map<std::string, double> 
     arma::mat R, T;
     qd_gbsm_positions(rx, tx, horizontal, R, T);
 
-    qd_gbsm_eval(gen, freq, tab, phase, R, T, floor_id, dual_mobility, rnd);
+    qd_gbsm_eval(gen, freq, tab, phase, R, T, floor_id, dual, rnd);
     return rnd;
 }

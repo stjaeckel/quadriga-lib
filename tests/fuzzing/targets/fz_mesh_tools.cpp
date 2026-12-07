@@ -6,6 +6,7 @@
 // triangle_mesh_aabb, triangle_mesh_split, and the mesh generators icosphere, cube and plane
 
 #include "fuzz_target.hpp"
+#include "../../catch2_tests/qd_test_flags.hpp"
 
 void fuzz_seeds(const fz::seeds &) {}
 
@@ -176,7 +177,7 @@ static void run(fz::input &in)
     const int ico_mask = in.ConsumeIntegralInRange<int>(0, 7);
     fz::clean([&]
               { quadriga_lib::icosphere<T>(n_div_i, radius, center, (ico_mask & 1) ? &length : nullptr,
-                                           (ico_mask & 2) ? &vert : nullptr, (ico_mask & 4) ? &direction : nullptr, in.ConsumeBool()); });
+                                           (ico_mask & 2) ? &vert : nullptr, (ico_mask & 4) ? &direction : nullptr, qdt_flags({{"xyz", in.ConsumeBool()}})); });
 }
 
 void fuzz_one(const uint8_t *data, size_t size)

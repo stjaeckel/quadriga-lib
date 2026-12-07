@@ -103,14 +103,14 @@ class test_case(unittest.TestCase):
         sig4 = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_s, sf_sigma_dB=sf_in.astype(np.int32))[5]
         npt.assert_array_equal(sig4, sig3)
 
-    def test_cholesky_and_clip_spreads(self):
+    def test_cholesky_and_clip(self):
         # TR order: the SF value is not mixed with KF; symmetric root: it is
         rnd_k = self.rnd.copy()
         rnd_k[:, 1] = 1.0  # KF value only
         lsp_c = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_k)[0]
         npt.assert_array_equal(lsp_c[:, :, 2], np.ones((3, 2)))
         npt.assert_array_equal(self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_k)[0], lsp_c)
-        lsp_q = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_k, flags=["clip_spreads"])[0]
+        lsp_q = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_k, flags=["clip"])[0]
         self.assertTrue(np.all(np.abs(lsp_q[:, 0, 2] - 1) > 1e-3))
 
         rnd_a = self.rnd.copy()
@@ -132,7 +132,7 @@ class test_case(unittest.TestCase):
             with self.assertRaises(TypeError) as ctx:
                 self.call(*args, flags=bad)
             self.assertIn("'flags'", str(ctx.exception))
-        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'cholesky', 'clip_spreads'."):
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'cholesky', 'clip'."):
             self.call(*args, flags="yes")
 
     def test_scenpar(self):

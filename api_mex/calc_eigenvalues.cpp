@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_tools.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Channel data and processing
@@ -19,16 +19,16 @@ Calculate the eigenvalues of the channel covariance for groups of subcarriers
 - Each group holds $K$ consecutive subcarriers with the channel matrices $H_k$. Its covariance is a mean over the
   subcarriers; the mean of $H_k$ is not subtracted:
 
-  | `tx_side` | Covariance | `n_eig` |
-  | --------- | ---------- | ------- |
-  | `false` (Rx side) | $\frac{1}{K} \sum_k H_k H_k^H$ | `n_rx` |
-  | `true` (Tx side) | $\frac{1}{K} \sum_k H_k^H H_k$ | `n_tx` |
+  | `flags` | Covariance | `n_eig` |
+  | ------- | ---------- | ------- |
+  | none (Rx side) | $\frac{1}{K} \sum_k H_k H_k^H$ | `n_rx` |
+  | `'tx'` (Tx side) | $\frac{1}{K} \sum_k H_k^H H_k$ | `n_tx` |
 
 - All `n_eig` eigenvalues are returned, zeros included: linear powers in descending order, not normalized
 
 ## Usage:
 ```
-ev = quadriga_lib.calc_eigenvalues( hmat, group_size, tx_side );
+ev = quadriga_lib.calc_eigenvalues( hmat, group_size, flags );
 ```
 
 ## Inputs:
@@ -37,7 +37,9 @@ ev = quadriga_lib.calc_eigenvalues( hmat, group_size, tx_side );
   input is accepted
 - **`group_size`** — Subcarriers per group, a divisor of `n_carrier`: 12 = one PRB, 1 = per subcarrier, 0 = all in one
   group; default: 12
-- **`tx_side`** — `false` = Rx side, `true` = Tx side; default: `false`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'tx'`: eigenvalues of the Tx side; without it, of the Rx side
 
 ## Output:
 - **`ev`** — Eigenvalues; `[n_eig, n_group, n_snap]` with `n_group = n_carrier / group_size`, or 1 for
@@ -46,10 +48,10 @@ ev = quadriga_lib.calc_eigenvalues( hmat, group_size, tx_side );
 ## Notes:
 - **Side:** for one subcarrier, both sides have the same non-zero eigenvalues; for the mean over several, they
   generally differ. Transposing the channel swaps the sides: for the uplink of [[get_channels_tr38901]]
-  (`uplink = true`), the other `tx_side` gives the downlink values
+  (`uplink = true`), the other side (the flag `'tx'` toggled) gives the downlink values
 - **Rank:** a group has up to min(`n_eig`, $K$ · ports of the other side) non-zero eigenvalues, which can be more than
   min(`n_rx`, `n_tx`)
-- **TR 38.901 calibration** (v19.5.0, Tables 7.8-2, 7.8-4 and 7.8-6A to C): use channels without the flag `'link_gain'` and
+- **TR 38.901 calibration** (v19.5.0, Tables 7.8-2, 7.8-4 and 7.8-6A to C): use channels without the flag `'pathloss'` and
   12 contiguous subcarriers per PRB, and plot 10 log10 of the values or of their ratios to the largest one; the TR does
   not name the side. Tables 7.8-6A to C use min(BS ports, UT ports) values: all of the side with fewer ports, or the same
   number of largest values of the other side (generally different values)
@@ -70,9 +72,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     std::vector<arma::cx_cube> hmat;
     qd_mex_get_complex_CubeVec<double>(prhs[0], "hmat", hmat);
     const arma::uword group_size = (nrhs < 2) ? 12 : qd_mex_get_scalar<arma::uword>(prhs[1], "group_size", 12);
-    const bool tx_side = (nrhs < 3) ? false : qd_mex_get_scalar<bool>(prhs[2], "tx_side", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 3) ? nullptr : prhs[2], {}, "flags");
 
     arma::cube ev;
-    CALL_QD(ev = quadriga_lib::calc_eigenvalues<double>(hmat, group_size, tx_side));
+    CALL_QD(ev = quadriga_lib::calc_eigenvalues<double>(hmat, group_size, flags));
     plhs[0] = qd_mex_copy2matlab(&ev);
 }

@@ -27,8 +27,8 @@ Spatially correlated Uniform distributed random numbers
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
 - Two devices (`pos_b` given): the two-device generator of [[sos_val]]; with the same decorrelation distance
-  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) `reciprocal = true`, the value does
-  not change when the devices swap positions; with different ones `reciprocal = false` and
+  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `'reciprocal'`, the value does
+  not change when the devices swap positions; with different ones without `'reciprocal'` and
   `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
 - The Normal distributed value `s` of the generator is mapped to `0.5 · erfc( -s / sqrt(2) )`
 - Each call with `seed = -1` gives a new realisation. With a seed >= 0 the phases are the same on

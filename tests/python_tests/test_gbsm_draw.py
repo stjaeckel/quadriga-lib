@@ -96,12 +96,12 @@ class test_lsf(unittest.TestCase):
         big = np.array([2**32 - 1, 1, 0, 2, 1], dtype=np.int64)
         self.assertEqual(f(*args, floor_id=big).shape, (5, 11))
 
-    def test_dual_mobility(self):
+    def test_dual(self):
         f = quadriga_lib.gbsm.draw
         tx_d = np.array([[5.0, 5.0, 1.5], [30.0, 0.0, 1.5], [40.0, -20.0, 1.5], [60.0, 10.0, 1.5], [0.0, 9.0, 1.5]]).T
-        rd = f(self.scenpar, "lsf", tx_d, self.rx_pos, self.phase, floor_id=None, flags=["dual_mobility", "horizontal"])
+        rd = f(self.scenpar, "lsf", tx_d, self.rx_pos, self.phase, floor_id=None, flags=["dual", "horizontal"])
         self.assertGreater(np.max(np.abs(rd - self.rnd)), 1e-3)
-        rs = f(self.scenpar, "lsf", self.rx_pos, tx_d, self.phase, floor_id=None, flags=["dual_mobility", "horizontal"])
+        rs = f(self.scenpar, "lsf", self.rx_pos, tx_d, self.phase, floor_id=None, flags=["dual", "horizontal"])
         npt.assert_array_equal(rs, rd[:, SWAP])  # columns 3/4 and 5/6 swapped
         npt.assert_array_equal(f(self.scenpar, "lsf", tx_d, self.rx_pos, self.phase), self.rnd)
 
@@ -114,7 +114,7 @@ class test_lsf(unittest.TestCase):
             with self.assertRaises(TypeError) as ctx:
                 f(*args, flags=bad)
             self.assertIn("'flags'", str(ctx.exception))
-        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'no'; allowed: 'dual_mobility', 'horizontal'."):
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'no'; allowed: 'dual', 'horizontal'."):
             f(*args, flags=["horizontal", "no"])
 
     def test_horizontal_and_preset(self):
@@ -186,7 +186,7 @@ class test_lsf(unittest.TestCase):
     def test_inputs_not_modified(self):
         rx, ph, fl = self.rx_pos.copy(), self.phase.copy(), self.fl.copy()
         quadriga_lib.gbsm.draw(self.scenpar, "lsf", self.tx_pos, self.rx_pos, self.phase, floor_id=self.fl,
-                               flags=["dual_mobility", "horizontal"])
+                               flags=["dual", "horizontal"])
         npt.assert_array_equal(self.rx_pos, rx)
         npt.assert_array_equal(self.phase, ph)
         npt.assert_array_equal(self.fl, fl)
@@ -291,12 +291,12 @@ class test_cluster(unittest.TestCase):
     def test_flags(self):
         f = quadriga_lib.gbsm.draw
         tx_d = np.array([[5.0, 5.0, 1.5], [30.0, 0.0, 1.5], [40.0, -20.0, 1.5], [60.0, 10.0, 1.5], [0.0, 9.0, 1.5]]).T
-        rd = f(self.sp, "cluster", tx_d, self.rx_pos, self.phase, set_id=-1, floor_id=None, flags=["dual_mobility", "horizontal"])
+        rd = f(self.sp, "cluster", tx_d, self.rx_pos, self.phase, set_id=-1, floor_id=None, flags=["dual", "horizontal"])
         self.assertTrue(np.max(np.abs(rd - self.rnd)) > 1e-3)
         blk = np.array([0, 2, 1, 4, 3, 6, 5, 8, 7])
         swap = (blk[:, None] * self.N + np.arange(self.N)[None, :]).ravel()
         npt.assert_array_equal(f(self.sp, "cluster", self.rx_pos, tx_d, self.phase, set_id=-1, floor_id=None,
-                                 flags=["dual_mobility", "horizontal"]), rd[:, swap])
+                                 flags=["dual", "horizontal"]), rd[:, swap])
         npt.assert_array_equal(f(self.sp, "cluster", tx_d, self.rx_pos, self.phase, set_id=-1, floor_id=None,
                                  flags=None), self.rnd)
         rx_z = self.rx_pos.copy()

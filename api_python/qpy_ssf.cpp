@@ -55,7 +55,7 @@ Cluster delays, powers and angles of a set of links (TR 38.901 clause 7.5 steps 
   (7.6-38), (7.6-39); the coefficient is `sqrt(power)·diag(R_par, -R_perp)/R`, without polarization
   `sqrt(power)·exp(j·arg(R_par))`
 - `NumClusters = 1`: the LOS path only, power 1 in all scenarios, plus the ground reflection if enabled; `rnd` must be
-  empty (or `(n_link, 5)`, the set with `"sns_trp"`), `rnd_freq` and `lsp_anchor` are not used
+  empty (or `(n_link, 5)`, the set with `"sns"`), `rnd_freq` and `lsp_anchor` are not used
 - `scenpar`, `lsp`, `rnd` and `rnd_freq` must come from the same scenario; only their sizes are checked
 
 ## Usage:
@@ -72,7 +72,7 @@ delay, power, aod, eod, aoa, eoa, n_active = quadriga_lib.gbsm.ssf_clusters( sce
 - **`lsp`** — LSPs from [[lsp_generate]], slices and units as there; DS, ASD, ASA, ESD, ESA (slices 0, 3 to 6) > 0,
   KF (slice 1) >= 0; `"38.901"`: one frequency, call once per frequency; `(n_link, n_freq, 8)`
 - **`rnd`** — Shared cluster set of [[gbsm.draw]] (`"cluster"`, `set_id = -1`), columns 0 to N-1 in [0, 1];
-  `(n_link, 9·N)`, or `(n_link, 13·N + 5)` for the set drawn with the flag `"sns_trp"` of [[gbsm.init]], of which only
+  `(n_link, 9·N)`, or `(n_link, 13·N + 5)` for the set drawn with the flag `"sns"` of [[gbsm.init]], of which only
   the first `9·N` columns are read
 - **`method`** — `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` (clusters as `"38.901"`, `"38.901_MF"`) or
   `"quadriga"`; default: `"38.901"`
@@ -217,7 +217,7 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
   bandwidth and the BS array; a tap holds rays of different delays, so wide bands need the rays, not the taps
 - `"quadriga"`: the polarization matrix refers to the end with the larger z, then x, then y (coordinates within 1 mm
   count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get transposed matrices
-- Visibility regions (flag `"sns_trp"`, TR 38.901 clause 7.6.14.1.3, spatial non-stationarity at the TRP; keys
+- Visibility regions (flag `"sns"`, TR 38.901 clause 7.6.14.1.3, spatial non-stationarity at the TRP; keys
   `SNS_*`): a cluster, LOS counted as one, is affected if its value x_n < Pr_sns, with Pr_sns per link from
   Normal(`SNS_mu`, `SNS_sigma`²) truncated to [0, 1] (exact inverse CDF). An affected cluster is fully visible only
   in a rectangle a × b at one corner of the Tx array, with $V_n = A \exp(-(P_{max} - P_n)/R) + B + \delta_n$ clipped
@@ -237,7 +237,7 @@ rays = quadriga_lib.gbsm.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, ls
 
 ## Inputs:
 - **`scenpar`** — Scenario parameters; used: `NumClusters`, `NumSubPaths`, the `PerCluster*` keys, `GR_enabled`,
-  `PolVar_sigma`, the `SNS_*` keys with `"sns_trp"`
+  `PolVar_sigma`, the `SNS_*` keys with `"sns"`
 - **`tx_pos`** — Tx positions in m; `(3,)` or `(3, n_link)`
 - **`rx_pos`** — Rx positions in m; `(3, n_link)`
 - **`center_freq`** — Carrier frequencies in Hz; `(n_freq,)`
@@ -255,14 +255,14 @@ rays = quadriga_lib.gbsm.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, ls
 - **`gr_eps`** — Ground permittivity as [[lsp_generate]] returns it (complex); required if `GR_enabled`, else
   ignored; `(n_link, n_freq)`; default: None
 - **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["random_phase"]`; a given list replaces the default list
-  - `"pol_variability"`: TR methods: polarization power variability of clause 7.6.16 on the NLOS rays, with std
+  `["random"]`; a given list replaces the default list
+  - `"polvar"`: TR methods: polarization power variability of clause 7.6.16 on the NLOS rays, with std
     `PolVar_sigma` (key default 0: no effect)
-  - `"random_phase"`: random initial phases; without it, all initial phases 0
-  - `"sns_trp"`: visibility regions at the Tx (see above), written to the key `vis_region` of the rays; needs
+  - `"random"`: random initial phases; without it, all initial phases 0
+  - `"sns"`: visibility regions at the Tx (see above), written to the key `vis_region` of the rays; needs
     `rnd_cluster`; all methods
-- **`rnd_cluster`** — Shared `"cluster"` set of [[gbsm.draw]] drawn with the flag `"sns_trp"` of [[gbsm.init]];
-  required by `"sns_trp"`, else ignored; `(n_link, 13·N + 5)`; default: None
+- **`rnd_cluster`** — Shared `"cluster"` set of [[gbsm.draw]] drawn with the flag `"sns"` of [[gbsm.init]];
+  required by `"sns"`, else ignored; `(n_link, 13·N + 5)`; default: None
 
 ## Output:
 - **`rays`** — Ray dicts, one per link, TR methods at frequency `i_freq` only; `list` of `n_link` dicts
@@ -309,7 +309,7 @@ py::list ssf_rays(py::handle scenpar,
     const auto aoa_a = qd_python_numpy2arma_Cube<double>(aoa, true);
     const auto eoa_a = qd_python_numpy2arma_Cube<double>(eoa, true);
     const auto rnd_ray_a = qd_python_numpy2arma_Cube<double>(rnd_ray, true);
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"random_phase"}, "flags");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"random"}, "flags");
 
     const arma::cx_mat gr_eps_a = qd_python_ssf_gr_eps(gr_eps);
     const arma::mat rnd_cluster_a = rnd_cluster.is_none() ? arma::mat() : qd_python_numpy2arma_Mat<double>(rnd_cluster, true);
@@ -335,7 +335,7 @@ py::list ssf_rays(py::handle scenpar,
         qd_gbsm_ray_layout(sp, N, M, G, n_ray, n_gen);
         const arma::uword n_freq_out = (method == "quadriga") ? center_freq_a.n_elem : 1;
         rays_py = qd_python_init_gbsm_rays(qd_gbsm_n_link(rx_pos_a), n_ray, n_freq_out, G == 1, false, rays,
-                                           flags_l.has("sns_trp"));
+                                           flags_l.has("sns"));
     }
 
     quadriga_lib::ssf_rays(scenpar_a, tx_pos_a, rx_pos_a, center_freq_a, lsp_a, lsp_mu_a, lsp_sigma_a, delay_a,

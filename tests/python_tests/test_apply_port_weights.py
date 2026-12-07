@@ -342,15 +342,15 @@ class test_case(unittest.TestCase):
 
     def test_center_ports(self):
         ant = arrayant.generate_antenna("3GPP", res=30, panel=[1, 4], ports=[1, 2])
-        out = arrayant.apply_port_weights(ant, center_ports=True)
+        out = arrayant.apply_port_weights(ant, flags="center")
         np.testing.assert_allclose(out["element_pos"][1], [-0.5, 0.5], atol=1e-6)
         np.testing.assert_allclose(arrayant.apply_port_weights(ant)["element_pos"], 0.0, atol=1e-12)
 
-        # center_ports is a flag: bool, numpy.bool_ or None (default), not a number
-        arrayant.apply_port_weights(ant, center_ports=np.bool_(True))
-        for bad in (1, np.int64(1), 0.0, "yes"):
+        # flags is a str, a list of str or None (default), not a bool or a number
+        arrayant.apply_port_weights(ant, flags=["center"])
+        for bad in (True, 1, np.int64(1), 0.0):
             with self.assertRaises(TypeError):
-                arrayant.apply_port_weights(ant, center_ports=bad)
+                arrayant.apply_port_weights(ant, flags=bad)
 
     def test_center_ports_multifreq(self):
         # Two elements at z = +-0.0245 m, port weights that change with frequency: one position for both
@@ -363,7 +363,7 @@ class test_case(unittest.TestCase):
         m = {"e_theta": np.stack([a["e_theta"]] * 2, axis=3), "e_phi": np.stack([a["e_phi"]] * 2, axis=3),
              "azimuth_grid": a["azimuth_grid"], "elevation_grid": a["elevation_grid"],
              "element_pos": a["element_pos"], "port_weights": pw, "center_freq": np.array([3e9, 3.1e9])}
-        out = arrayant.apply_port_weights(m, center_ports=True)
+        out = arrayant.apply_port_weights(m, flags="center")
         w = np.mean(np.abs(pw[:, 0, :]) ** 2, axis=1)
         expected = a["element_pos"] @ w / np.sum(w)
         npt.assert_allclose(out["element_pos"][:, 0], expected, atol=1e-12)

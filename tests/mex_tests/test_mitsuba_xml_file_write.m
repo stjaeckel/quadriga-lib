@@ -38,18 +38,18 @@ assertEqual( ply_read( fullfile(mesh_dir, 'box.ply') ), {box_vert, n_box} );
 assertEqual( ply_read( fullfile(mesh_dir, 'wall.ply') ), {wall_vert, n_wall} );
 box_ply = read_bytes( fullfile(mesh_dir, 'box.ply') );
 
-%% Optional inputs: bsdf omitted equals [], given adds principled BSDFs; map_to_itu_materials
+%% Optional inputs: bsdf omitted equals [], given adds principled BSDFs; flag 'itu'
 quadriga_lib.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names, [] );
 assertEqual( fileread(fn), xml_ref );
 quadriga_lib.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names, [], [] );
 assertEqual( fileread(fn), xml_ref );
-quadriga_lib.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names, [], false );
+quadriga_lib.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names, [], {} );
 assertEqual( fileread(fn), xml_ref );
 
 quadriga_lib.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names, bsdf );
 assertTrue( ~isempty(strfind(fileread(fn), 'principled')) );
 
-quadriga_lib.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names, [], true );
+quadriga_lib.mitsuba_xml_file_write( fn, vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names, [], 'itu' );
 xml = fileread( fn );
 assertTrue( ~isempty(strfind(xml, 'itu_concrete')) );
 assertTrue( ~isempty(strfind(xml, 'itu_wood')) );
@@ -68,7 +68,7 @@ assertTrue( ~isempty(strfind(fileread(fn), [mesh_dir, '/box_wood.ply'])) );
 %% Errors: argument counts
 args = { fn, vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names };
 assert_throws( @() quadriga_lib.mitsuba_xml_file_write( args{1:6} ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.mitsuba_xml_file_write( args{:}, [], false, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.mitsuba_xml_file_write( args{:}, [], {}, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out1( args{:} ), 'Wrong number of output arguments.' );
 
 %% Errors: 0 in converted indices, C++ checks

@@ -116,7 +116,7 @@ class test_case(unittest.TestCase):
         self.assertGreater(np.max(np.abs(chan["coeff"][0] - c0)), 1e-9)
         chan = self.call(kf_ratio=[0.0])[0]
         self.assertGreater(np.max(np.abs(chan["coeff"][0] - c0)), 1e-9)
-        chan = self.call(flags=["use_absolute_delays"])[0]
+        chan = self.call(flags=["absolute"])[0]
         npt.assert_allclose(chan["delay"][0] - self.out[0]["delay"][0], np.linalg.norm(RX - TX) / 299792458,
                             atol=1e-15, rtol=0)
         r60 = dict(self.rays, center_freq=np.array([3.5e9, 60e9]))  # oxygen absorption needs > 52 GHz

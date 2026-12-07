@@ -22,7 +22,7 @@ Write a data matrix to a color-coded PNG file
 
 ## Usage:
 ```
-quadriga_lib.tools.write_png( fn, data, *, colormap, min_val, max_val, log_transform )
+quadriga_lib.tools.write_png( fn, data, *, colormap, min_val, max_val, flags )
 ```
 
 ## Inputs:
@@ -32,8 +32,8 @@ quadriga_lib.tools.write_png( fn, data, *, colormap, min_val, max_val, log_trans
   'autumn' or 'summer'; default: `'jet'`
 - **`min_val`** — Lower clipping bound; NaN: data minimum; default: `NaN`
 - **`max_val`** — Upper clipping bound; NaN: data maximum; default: `NaN`
-- **`log_transform`** — Apply `10*log10(data)` before mapping; non-positive values map to the first colour; default:
-  `False`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"log"`: apply `10*log10(data)` before mapping; non-positive values map to the first colour
 MD!*/
 
 void write_png(const py::handle &fn,            // Output file name
@@ -41,14 +41,14 @@ void write_png(const py::handle &fn,            // Output file name
                const std::string &colormap,     // Colormap
                double min_val,                  // Lower clipping bound, NaN = data minimum
                double max_val,                  // Upper clipping bound, NaN = data maximum
-               py::handle log_transform)        // Transform data to log-domain (10*log10(data))
+               py::handle flags)                // Options "log" (transform data to log-domain, 10*log10(data))
 {
     const std::string fn_s = qd_python_path(fn, "fn");
 
-    const bool log_transform_b = qd_python_flag(log_transform, false, "log_transform");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     if (data.ndim() != 2)
         throw std::invalid_argument("Input 'data' must be a 2D array, not " + std::to_string(data.ndim()) + "D.");
     auto data_arma = qd_python_numpy2arma_Mat(data, true);
-    quadriga_lib::write_png(fn_s, data_arma, colormap, min_val, max_val, log_transform_b);
+    quadriga_lib::write_png(fn_s, data_arma, colormap, min_val, max_val, flags_l);
 }

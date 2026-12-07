@@ -30,11 +30,11 @@ fc = 2997924580.0;
 %% One input frequency matches get_channels_spherical; output [n_rx, n_tx, n_path, n_freq_new]
 [c_ref, dl_ref] = quadriga_lib.get_channels_spherical( ant, ant, ...
     [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, ...
-    fbs_pos, pg_s, path_length, M_s, fc, 'use_absolute_delays' );
+    fbs_pos, pg_s, path_length, M_s, fc, 'absolute' );
 
 [c, dl] = quadriga_lib.get_channels_multifreq( ant, ant, ...
     [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, ...
-    fbs_pos, pg_m, path_length, M_m, fc, fc, 'use_absolute_delays' );
+    fbs_pos, pg_m, path_length, M_m, fc, fc, 'absolute' );
 
 assertEqual( size(c,1), 2 );   % n_rx
 assertEqual( size(c,2), 2 );   % n_tx
@@ -49,7 +49,7 @@ assertElementsAlmostEqual( dl(:,:,:,1), dl_ref, 'absolute', 1e-12 );
 fo3 = [1e9; 2e9; 3e9];
 [c3, dl3] = quadriga_lib.get_channels_multifreq( ant, ant, ...
     [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, ...
-    fbs_pos, pg_m, path_length, M_m, fc, fo3, 'use_absolute_delays' );
+    fbs_pos, pg_m, path_length, M_m, fc, fo3, 'absolute' );
 assertEqual( size(c3), [2,2,2,3] );
 assertEqual( size(dl3), [2,2,2,3] );
 assertElementsAlmostEqual( dl3(:,:,:,1), dl3(:,:,:,2), 'absolute', 1e-14 );
@@ -64,7 +64,7 @@ pg2  = [1.0, 4.0];                                  % [n_path=1, n_freq=2]
 M2   = zeros(2,1,2); M2(1,1,1) = 1; M2(1,1,2) = 1;
 cp = quadriga_lib.get_channels_multifreq( ant_o, ant_o, ...
     [0;0;0], [0,0,0], [10;0;0], [0,0,0], fbs1, fbs1, pg2, 10, M2, ...
-    [1e9; 2e9], 1.5e9, 'use_absolute_delays' );
+    [1e9; 2e9], 1.5e9, 'absolute' );
 amp = abs(cp);
 assertElementsAlmostEqual( amp, sqrt(2.5), 'absolute', 0.01 );
 
@@ -83,21 +83,21 @@ M1   = zeros(2,1,1); M1(1,1,1) = 1;
 fbs5 = [5;0;0];
 [~, dl_a] = quadriga_lib.get_channels_multifreq( ant_o, ant_o, ...
     [0;0;0], [0,0,0], [5;0;0], [0,0,0], fbs5, fbs5, 1, 5, M1, ...
-    1000, 1000, 'use_absolute_delays', c_s );
+    1000, 1000, 'absolute', c_s );
 assertElementsAlmostEqual( dl_a(1,1,1,1), 5/c_s, 'absolute', 1e-12 );
 
-%% add_fake_los_path adds one extra path slice
+%% losfirst adds one extra path slice
 fbs_n = [5;5;0];
 [c_l, dl_l] = quadriga_lib.get_channels_multifreq( ant_o, ant_o, ...
     [0;0;0], [0,0,0], [10;0;0], [0,0,0], fbs_n, fbs_n, 1, 15, M1, ...
-    1e9, 1e9, 'add_fake_los_path' );             % add_fake_los_path = true
+    1e9, 1e9, 'losfirst' );
 assertEqual( size(c_l,3), 2 );   % 1 real + 1 fake LOS
 assertEqual( size(dl_l,3), 2 );
 
 %% Empty [] for optional propagation_speed → default speed of light
 [~, dl_d] = quadriga_lib.get_channels_multifreq( ant_o, ant_o, ...
     [0;0;0], [0,0,0], [10;0;0], [0,0,0], fbs1, fbs1, 1, 10, M1, ...
-    1e9, 1e9, 'use_absolute_delays', [] );
+    1e9, 1e9, 'absolute', [] );
 assertElementsAlmostEqual( dl_d(1,1,1,1), 10/299792458, 'absolute', 1e-15 );
 
 %% Multi-entry struct array (2 input frequencies)
@@ -107,7 +107,7 @@ pgm = [1.0, 1.0];
 Mm  = zeros(2,1,2); Mm(1,1,:) = 1;
 c_mf = quadriga_lib.get_channels_multifreq( ant_mf, ant_mf, ...
     [0;0;0], [0,0,0], [10;0;0], [0,0,0], fbs1, fbs1, pgm, 10, Mm, ...
-    [1e9; 2e9], [1e9; 2e9], 'use_absolute_delays' );
+    [1e9; 2e9], [1e9; 2e9], 'absolute' );
 assertEqual( size(c_mf), [1,1,1,2] );
 
 %% Errors
@@ -115,7 +115,7 @@ assertEqual( size(c_mf), [1,1,1,2] );
 % Wrong size of tx_pos — caught by qd_mex_typecast_Col in the wrapper
 try
     [~] = quadriga_lib.get_channels_multifreq( ant, ant, [0;0;1;1], [0,0,0], [20;0;1], ...
-        [0,0,0], fbs_pos, fbs_pos, pg_m, path_length, M_m, fc, fc, 'use_absolute_delays' );
+        [0,0,0], fbs_pos, fbs_pos, pg_m, path_length, M_m, fc, fc, 'absolute' );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Input ''tx_pos'' has incorrect number of elements.';
@@ -127,7 +127,7 @@ end
 % Mismatched n_path between fbs_pos and lbs_pos (C++ validation)
 try
     [~] = quadriga_lib.get_channels_multifreq( ant, ant, [0;0;1], [0,0,0], ...
-        [20;0;1], [0,0,0], fbs_pos(:,[1,2,2]), fbs_pos, pg_m, path_length, M_m, fc, fc, 'use_absolute_delays' );
+        [20;0;1], [0,0,0], fbs_pos(:,[1,2,2]), fbs_pos, pg_m, path_length, M_m, fc, fc, 'absolute' );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     if strcmp(ME.identifier, 'moxunit:exceptionNotRaised')
@@ -139,7 +139,7 @@ end
 M_bad = zeros(4, 2, 1);
 try
     [~] = quadriga_lib.get_channels_multifreq( ant, ant, [0;0;1], [0,0,0], [20;0;1], ...
-        [0,0,0], fbs_pos, fbs_pos, pg_m, path_length, M_bad, fc, fc, 'use_absolute_delays' );
+        [0,0,0], fbs_pos, fbs_pos, pg_m, path_length, M_bad, fc, fc, 'absolute' );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     if strcmp(ME.identifier, 'moxunit:exceptionNotRaised')
@@ -150,7 +150,7 @@ end
 % Empty tx_array struct — caught by the wrapper's empty guard
 try
     [~] = quadriga_lib.get_channels_multifreq( struct([]), ant, [0;0;1], [0,0,0], [20;0;1], ...
-        [0,0,0], fbs_pos, fbs_pos, pg_m, path_length, M_m, fc, fc, 'use_absolute_delays' );
+        [0,0,0], fbs_pos, fbs_pos, pg_m, path_length, M_m, fc, fc, 'absolute' );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Input ''tx_array'' cannot be empty.';
@@ -162,7 +162,7 @@ end
 % Negative propagation_speed (C++ validation)
 try
     [~] = quadriga_lib.get_channels_multifreq( ant_o, ant_o, [0;0;0], [0,0,0], [10;0;0], [0,0,0], fbs1, ...
-        fbs1, 1, 10, M1, 1e9, 1e9, 'use_absolute_delays', -1.0 );
+        fbs1, 1, 10, M1, 1e9, 1e9, 'absolute', -1.0 );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     if strcmp(ME.identifier, 'moxunit:exceptionNotRaised')
@@ -170,20 +170,20 @@ catch ME
     end
 end
 
-% 0 paths with add_fake_los_path: one zero-power LOS path with the LOS delay (as in C++ and Python)
+% 0 paths with losfirst: one zero-power LOS path with the LOS delay (as in C++ and Python)
 C = 299792458.0;
 a1 = quadriga_lib.generate_antenna('omni'); a1.center_freq = fc;
 [c, dl] = quadriga_lib.get_channels_multifreq(a1, a1, [0;0;0], [0,0,0], [10;0;0], [0,0,0], zeros(3,0), ...
-    zeros(3,0), zeros(0,1), zeros(0,1), zeros(8,0), fc, [fc, 2*fc], {'use_absolute_delays', 'add_fake_los_path'});
+    zeros(3,0), zeros(0,1), zeros(0,1), zeros(8,0), fc, [fc, 2*fc], {'absolute', 'losfirst'});
 assertEqual( size(dl), [1, 1, 1, 2] );
 assertEqual( c(:), zeros(2, 1) );
 assertElementsAlmostEqual( dl(:), [10; 10] / C, 'absolute', 1e-18 );
 [~, dl] = quadriga_lib.get_channels_multifreq(a1, a1, [0;0;0], [0,0,0], [10;0;0], [0,0,0], zeros(3,0), ...
-    zeros(3,0), zeros(0,1), zeros(0,1), zeros(8,0), fc, fc, 'add_fake_los_path');
+    zeros(3,0), zeros(0,1), zeros(0,1), zeros(8,0), fc, fc, 'losfirst');
 assertEqual( dl, 0 );
 % Per antenna pair: the delays of a real LOS path (moved to slot 0) with the same geometry
 tx = [1;2;3]; rx = [11;-3;5];
-for fl = { {'use_absolute_delays', 'add_fake_los_path'}, 'add_fake_los_path' }
+for fl = { {'absolute', 'losfirst'}, 'losfirst' }
     [c0, dl0] = quadriga_lib.get_channels_multifreq(ant, ant, tx, [0;0;0.3], rx, [0;0;-0.2], zeros(3,0), ...
         zeros(3,0), zeros(0,1), zeros(0,1), zeros(8,0), fc, fc, fl{1});
     [~, dlL] = quadriga_lib.get_channels_multifreq(ant, ant, tx, [0;0;0.3], rx, [0;0;-0.2], (tx+rx)/2, ...
@@ -193,9 +193,9 @@ for fl = { {'use_absolute_delays', 'add_fake_los_path'}, 'add_fake_los_path' }
     assertElementsAlmostEqual( dl0, dlL(:,:,1), 'absolute', 1e-17 );
 end
 
-% 0 paths without add_fake_los_path: empty outputs [n_rx_ports, n_tx_ports, 0, n_freq_new] (as in C++ and Python)
+% 0 paths without losfirst: empty outputs [n_rx_ports, n_tx_ports, 0, n_freq_new] (as in C++ and Python)
 [c0, dl0] = quadriga_lib.get_channels_multifreq(ant, ant, tx, [0;0;0.3], rx, [0;0;-0.2], zeros(3,0), ...
-    zeros(3,0), zeros(0,1), zeros(0,1), zeros(8,0), fc, [fc, 2*fc], 'use_absolute_delays');
+    zeros(3,0), zeros(0,1), zeros(0,1), zeros(8,0), fc, [fc, 2*fc], 'absolute');
 for x = {c0, dl0}
     assertEqual( [size(x{1}, 1), size(x{1}, 2), size(x{1}, 3), size(x{1}, 4)], [2, 2, 0, 2] );
 end

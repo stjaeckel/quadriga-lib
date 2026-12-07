@@ -8,6 +8,7 @@
 // Each case writes its own files into the working directory and removes them.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -32,7 +33,7 @@ TEST_CASE("Test Mitsuba XML File Write")
         xml_file.string(),
         vert_list, face_ind, obj_ind, mtl_ind,
         obj_names, mtl_names,
-        /*bsdf*/ {}, /*map_to_itu_materials=*/true);
+        /*bsdf*/ {}, "itu");
 
     const std::filesystem::path mesh_folder = xml_file.stem().string() + "_meshes";
 
@@ -80,7 +81,7 @@ TEST_CASE("Test Mitsuba XML File Write - 1-based material indices")
     // Valid 1-based input writes successfully (object is split per material).
     quadriga_lib::mitsuba_xml_file_write<double>(
         xml_file.string(), vert_list, face_ind, obj_ind, mtl_ind,
-        obj_names, mtl_names, /*bsdf*/ {}, /*map_to_itu_materials=*/false);
+        obj_names, mtl_names, /*bsdf*/ {}, {});
 
     CHECK(std::filesystem::exists(xml_file));
     CHECK(std::filesystem::is_directory(mesh_folder));
@@ -94,7 +95,7 @@ TEST_CASE("Test Mitsuba XML File Write - 1-based material indices")
     CHECK_THROWS_AS(
         quadriga_lib::mitsuba_xml_file_write<double>(
             xml_file.string(), vert_list, face_ind, obj_ind, mtl_ind_no_material,
-            obj_names, mtl_names, /*bsdf*/ {}, /*map_to_itu_materials=*/false),
+            obj_names, mtl_names, /*bsdf*/ {}, {}),
         std::invalid_argument);
 }
 
@@ -264,6 +265,8 @@ TEST_CASE("mitsuba_xml_file_write - input validation")
     };
 
     CHECK_NOTHROW(write(obj_ind, mtl_ind));
+    CHECK_THROWS_WITH(quadriga_lib::mitsuba_xml_file_write<double>(xml, vert_list, face_ind, obj_ind, mtl_ind, obj_names, mtl_names, {}, "bogus"),
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'itu'.");
 
     SECTION("obj_ind longer than face_ind")
     {

@@ -32,8 +32,8 @@ drafter's own proposal are marked **(proposed)**.
   `drywall_filled_100mm` sheets.
 - Names are case-sensitive and snake_case; row names contain no dot. Blender's duplicates (`concrete.001`) and
   variants for display (`concrete.gray`, `concrete.white`) therefore all use the row `concrete`.
-- **An unmatched name silently becomes air** (index 0, no material). Load the scene with `csv_strict` set to get an
-  error naming the material instead. **(proposed)** Use `csv_strict` for every production run.
+- **An unmatched name silently becomes air** (index 0, no material). Load the scene with the flag `"strictmtl"` to get an
+  error naming the material instead. **(proposed)** Use `"strictmtl"` for every production run.
 - A material file replaces the built-in table.
 
 ## 3. Geometry: solids and sheets

@@ -86,10 +86,10 @@ class test_case(unittest.TestCase):
     def test_compact_and_one_side(self):
         quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, self.L)
         size_compact = os.path.getsize(self.fn_rx)
-        quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, self.L, compact=False)  # every cell: a longer file, the same content
+        quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, self.L, flags=[])  # every cell: a longer file, the same content
         self.assertGreater(os.path.getsize(self.fn_rx), size_compact)
         self.assertTrue(same(self.read(), self.L, RTOL))
-        quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, self.L, compact=None)  # None = the default
+        quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, self.L, flags=None)  # None = the default
         self.assertEqual(os.path.getsize(self.fn_rx), size_compact)
         os.remove(self.fn_tx)
         os.remove(self.fn_rx)
@@ -101,7 +101,7 @@ class test_case(unittest.TestCase):
     def test_qdant_export(self):
         # An array without a line is exported to a QDANT file next to the CSV file
         ant = quadriga_lib.arrayant.generate_antenna("omni", 10)
-        Lq = quadriga_lib.layout.set_antenna_array(self.L, ant, rx=True, i_node=1)
+        Lq = quadriga_lib.layout.set_antenna_array(self.L, ant, flags="rx", i_node=1)
         quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, Lq)
         self.assertTrue(os.path.exists(self.fn_q))
         Lb = self.read()
@@ -117,12 +117,12 @@ class test_case(unittest.TestCase):
         self.assertTrue(same(L["tx"], copy))
 
     def test_errors(self):
-        with self.assertRaisesRegex(TypeError, "incompatible function arguments"):  # compact is keyword-only
+        with self.assertRaisesRegex(TypeError, "incompatible function arguments"):  # flags is keyword-only
             quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, self.L, True)
         with self.assertRaisesRegex(TypeError, "Input 'fn_tx' must be a str or path-like object"):
             quadriga_lib.layout.csv_write(1, self.fn_rx, self.L)
-        with self.assertRaisesRegex(TypeError, "Input 'compact' must be a bool or None"):
-            quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, self.L, compact=1)
+        with self.assertRaisesRegex(TypeError, "Input 'flags' must be a str, a list of str or None"):
+            quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, self.L, flags=1)
         with self.assertRaises(TypeError):
             quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, 1)
         Lx = dict(self.L)

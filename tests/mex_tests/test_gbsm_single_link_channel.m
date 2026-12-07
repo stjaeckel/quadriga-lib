@@ -89,9 +89,9 @@ s.center_freq(2) = 60e9;                                                 % oxyge
 c9 = quadriga_lib.gbsm_single_link_channel( tx, rx, s, -90, [], 'rays', 2 );
 c0 = quadriga_lib.gbsm_single_link_channel( tx, rx, s, -90, [], 'rays', 2, [], [], [], [], [], [], 'oxygen' );
 assertTrue( all( c0.path_gain < c9.path_gain ) );
-c9 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], [], [], [], [], [], [], [], [], 'use_absolute_delays' );
+c9 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], [], [], [], [], [], [], [], [], 'absolute' );
 assertElementsAlmostEqual( c9.delay - chan.delay, norm( rx_pos - tx_pos ) / 299792458 * ones( 2, 1, n_tap ), ...
-    'absolute', 1e-15 );                                                      % use_absolute_delays
+    'absolute', 1e-15 );                                                      % absolute
 L = zeros( numel( rays.path_type ), 1 );
 L(1) = 20;                                                               % ray_loss_dB on the LOS ray
 c0 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], 'rays' );
@@ -147,10 +147,10 @@ c2 = quadriga_lib.gbsm_single_link_channel( panel, rx, r_corner, -90 );
 assertElementsAlmostEqual( c1.coeff, c0.coeff, 'absolute', 1e-14 );
 assertTrue( max( abs( c2.coeff(:) - c0.coeff(:) ) ) > 1e-3 * max( abs( c0.coeff(:) ) ) );
 
-%% The layout flag 'sns_trp' reaches the rays through the layout struct
-L = quadriga_lib.generate_layout( '38.901_UMi', 1, 3.5e9, [], 0, [], [], [], [], [], true, 1 );
-L = quadriga_lib.init_link_states( L, '38.901', [], { 'sns_trp' } );
-assertTrue( L.links.sns_trp );
+%% The layout flag 'sns' reaches the rays through the layout struct
+L = quadriga_lib.generate_layout( '38.901_UMi', 1, 3.5e9, [], 0, [], [], [], [], [], [], 1 );
+L = quadriga_lib.init_link_states( L, '38.901', [], { 'sns' } );
+assertTrue( L.links.sns );
 rl = quadriga_lib.generate_rays( L );
 assertEqual( size( rl{1}(1).vis_region, 1 ), 4 );
 

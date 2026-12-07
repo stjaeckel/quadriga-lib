@@ -9,6 +9,7 @@
 
 #include "quadriga_lib.hpp"
 #include "qd_helpers_arrayant.hpp"
+#include "qd_test_flags.hpp"
 
 #include <climits>
 #include <cstdio>
@@ -241,7 +242,7 @@ TEST_CASE("Arrayant quick check - Generated antennas are marked")
         {
             CHECK(qd_arrayant_cache_matches(quadriga_lib::generate_irs<double>(10.0, 3.0e9, {}, {M, 2}, {}, {pol}, {}, {}, {}, {}, {}, steer, steer)));
             for (bool apply : {false, true})
-                CHECK(qd_arrayant_cache_matches(quadriga_lib::generate_antenna<double>("ula", 10.0, 3.0e9, {}, {2 * M, 2}, {}, {pol}, {1, 1}, steer, {}, {}, 0, {}, apply)));
+                CHECK(qd_arrayant_cache_matches(quadriga_lib::generate_antenna<double>("ula", 10.0, 3.0e9, {}, {2 * M, 2}, {}, {pol}, {1, 1}, steer, {}, {}, 0, {}, qdt_flags({{"combine", apply}}))));
         }
     CHECK(qd_arrayant_cache_matches(quadriga_lib::generate_antenna<double>("omni", 10.0)));
     CHECK(qd_arrayant_cache_matches(quadriga_lib::generate_antenna<double>("3GPP", 10.0, 3.0e9, {}, {2, 2}, {}, {1})));

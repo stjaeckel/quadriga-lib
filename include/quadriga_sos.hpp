@@ -68,8 +68,7 @@ namespace quadriga_lib
         arma::Mat<dtype> &val,                                // Output: Values, [n_pos, n_gen]
         const arma::Mat<dtype> &pos_b = arma::Mat<dtype>(),   // Optional: Positions of the second device in [m], [n_pos, 1], [n_pos, 2] or [n_pos, 3]
         double spatial_freq_scale_b = 1.0,                    // Spatial-frequency scale of the second device, d_first / d_second, must be > 0
-        bool reciprocal = true,                               // Two devices: true = value unchanged when the devices swap (requires scale 1)
-        bool uniform = false,                                 // Output distribution: false = Normal, true = Uniform in [0, 1]
+        const flag_list &flags = {"reciprocal"},              // Options "reciprocal" (two devices: value unchanged when the devices swap, requires scale 1), "uniform" (Uniform in [0, 1]; without: Normal)
         int use_kernel = 0);                                  // Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2
 
     // Spatially correlated random values on a regular grid
@@ -82,7 +81,7 @@ namespace quadriga_lib
         std::vector<arma::Cube<dtype>> &map,            // Output: Values, vector (n_gen) of cubes [ny, nx, nz]
         const double_list &y = {},                      // Optional: Grid points on the y-axis in [m], [ny], default: ny = 1
         const double_list &z = {},                      // Optional: Grid points on the z-axis in [m], [nz], default: nz = 1
-        bool uniform = false,                           // Output distribution: false = Normal, true = Uniform in [0, 1]
+        const flag_list &flags = {},                    // Options "uniform" (Uniform in [0, 1]; without: Normal); default: none
         int use_kernel = 0);                            // Kernel: 0 = auto, 1 = GENERIC, 2 = AVX2
 
     // Spatially correlated random numbers: Normal (sos_randn), Uniform (sos_rand), integer (sos_randi)
@@ -128,7 +127,7 @@ namespace quadriga_lib
         const arma::Mat<dtype> &pos,                        // Positions of the first device in [m], [n_pos, 1], [n_pos, 2] or [n_pos, 3]
         const arma::Mat<dtype> &pos_b = arma::Mat<dtype>(), // Optional: Positions of the second device in [m], [n_pos, 1], [n_pos, 2] or [n_pos, 3]
         double spatial_freq_scale_b = 1.0,                  // Spatial-frequency scale of the second device, d_first / d_second, must be > 0
-        bool reciprocal = true,                             // Two devices: as in sos_val
+        const flag_list &flags = {"reciprocal"},            // Options "reciprocal" (two devices: as in sos_val)
         arma::Mat<dtype> *offset = nullptr,                 // Optional output: Applied offsets in [rad], [n_gen, 1]
         arma::Mat<dtype> *mean_before = nullptr);           // Optional output: Sample mean before the correction, [n_gen, 1]
 
@@ -188,13 +187,12 @@ namespace quadriga_lib
         arma::Col<dtype> *ase = nullptr,      // Optional output: Mean squared error after each pass, linear, [n_pass]
         arma::Mat<dtype> *test_dir = nullptr, // Optional output: Test directions in [rad], as in sos_calc_mse
         arma::uword n_dim = 3,                // Number of dimensions, 1, 2 or 3
-        bool uniform_smp = true,              // Regular (true) or random (false) directions of the sinusoids
         arma::uword n_dir = 10,               // Number of test directions, must be > 0
-        bool random_init = true,              // Start from random frequencies (true) or build up sinusoid by sinusoid (false)
         double spatial_freq_min = 0.0,        // Lower limit of abs(f) in [1/m], 0 = none
         double spatial_freq_max = NAN,        // Upper limit of abs(f) in [1/m], NaN or <= 0 = 15 / max(dist)
         double tail_weight = 0.1,             // Weight of the ACF beyond max(dist) in the cost, only for n_dim = 1, 0 = off
-        arma::sword seed = -1);               // Seed, -1 = system random device
+        arma::sword seed = -1,                // Seed, -1 = system random device
+        const flag_list &flags = {"regular", "random"}); // Options "regular" (regular directions; without: random), "random" (random start frequencies; without: built up sinusoid by sinusoid)
 }
 
 #endif

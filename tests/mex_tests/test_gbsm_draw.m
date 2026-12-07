@@ -47,9 +47,9 @@ assertElementsAlmostEqual( r1, rf([2, 5], :), 'absolute', 1e-10 );
 
 %% Optional inputs: dual mobility, swap reciprocity
 tx_d = [ 5, 5, 1.5; 30, 0, 1.5; 40, -20, 1.5; 60, 10, 1.5; 0, 9, 1.5 ]';
-rd = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_d, rx_pos, phase, [], [], [], [], [], {'dual_mobility', 'horizontal'} );
+rd = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_d, rx_pos, phase, [], [], [], [], [], {'dual', 'horizontal'} );
 assertTrue( max(abs(rd(:) - rnd(:))) > 1e-3 );
-rs = quadriga_lib.gbsm_draw( scenpar, 'lsf', rx_pos, tx_d, phase, [], [], [], [], [], {'dual_mobility', 'horizontal'} );
+rs = quadriga_lib.gbsm_draw( scenpar, 'lsf', rx_pos, tx_d, phase, [], [], [], [], [], {'dual', 'horizontal'} );
 assertEqual( rs, rd(:, swap) );                                                % columns 4/5 and 6/7 swapped
 assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_d, rx_pos, phase, [], [], [], [], [] ), rnd );
 assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_d, rx_pos, phase, [], [], [], [], [] ), rnd );
@@ -90,8 +90,8 @@ ra = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, rot, [], [],
 rb = quadriga_lib.gbsm_draw( scenpar, 'lsf', rot' * tx_pos, rot' * rx_pos, phase, [], [], [], [], [], {} );
 assertElementsAlmostEqual( ra, rb, 'absolute', 2e-5 );
 tx_d = rx_pos + 7;                                                                % dual mobility
-ra = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_d, rx_pos, phase, rot, [], [], [], [], 'dual_mobility' );
-rb = quadriga_lib.gbsm_draw( scenpar, 'lsf', rot' * tx_d, rot' * rx_pos, phase, [], [], [], [], [], 'dual_mobility' );
+ra = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_d, rx_pos, phase, rot, [], [], [], [], 'dual' );
+rb = quadriga_lib.gbsm_draw( scenpar, 'lsf', rot' * tx_d, rot' * rx_pos, phase, [], [], [], [], [], 'dual' );
 assertElementsAlmostEqual( ra, rb, 'absolute', 2e-5 );
 assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [] ), rnd );
 assertTrue( max(max(abs(quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, rot ) - rnd))) > 1e-3 );
@@ -125,7 +125,7 @@ assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], [ 0; 1 ] ), 'floor_id' );    % C++
 msg3d = 'Input ''floor_id'' cannot be used without the flag ''horizontal'': in 3D mode the height separates the floors.';
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], fl, [], {} ), msg3d );   % C++
-assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], 'Comb256', zeros(5, 1), [], 'dual_mobility' ), msg3d );
+assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], 'Comb256', zeros(5, 1), [], 'dual' ), msg3d );
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos(1:2), rx_pos, phase ), ...
     'Input ''tx_pos'' must have 3 rows.' );                                                         % C++
 
@@ -181,9 +181,9 @@ assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0
 
 %% Optional inputs: dual mobility, swap reciprocity
 tx_d = [ 5, 5, 1.5; 30, 0, 1.5; 40, -20, 1.5; 60, 10, 1.5; 0, 9, 1.5 ]';
-rd = quadriga_lib.gbsm_draw( sp, 'cluster', tx_d, rx_pos, phase, [], 0, [], [], [], {'dual_mobility', 'horizontal'} );
+rd = quadriga_lib.gbsm_draw( sp, 'cluster', tx_d, rx_pos, phase, [], 0, [], [], [], {'dual', 'horizontal'} );
 assertTrue( max(abs(rd(:) - rnd(:))) > 1e-3 );
-rs = quadriga_lib.gbsm_draw( sp, 'cluster', rx_pos, tx_d, phase, [], 0, [], [], [], {'dual_mobility', 'horizontal'} );
+rs = quadriga_lib.gbsm_draw( sp, 'cluster', rx_pos, tx_d, phase, [], 0, [], [], [], {'dual', 'horizontal'} );
 assertEqual( rs, rd(:, swap) );
 assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_d, rx_pos, phase, [], 0, [], [], [] ), rnd );
 assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_d, rx_pos, phase, [], 0, [], [], [] ), rnd );

@@ -29,7 +29,7 @@ assertElementsAlmostEqual( sum((center + vert(:,7:9)).^2,2), ones(80,1), 'absolu
 assertTrue( all(all(abs(dir(:,[1,3,5]) )<=pi)) );
 assertTrue( all(all(abs(dir(:,[2,4,6]) )<=pi/2)) );
 
-[~, ~, ~, dir] = quadriga_lib.icosphere(2, 1, 1);
+[~, ~, ~, dir] = quadriga_lib.icosphere(2, 1, 'xyz');
 
 assertTrue( all(sum(dir(:,1:3).^2,2) - 1 < 1e-14));
 assertTrue( all(sum(dir(:,4:6).^2,2) - 1 < 1e-14));

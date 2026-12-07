@@ -79,7 +79,7 @@ For complete channels of a network layout, see [[get_channels_layout]].<br><br>
 - **Path length**: the length of a path from the Tx to the Rx phase center in m, which sets its delay
 - **Polarization transfer matrix** `polmat`: the Jones matrix of each path, `[8, n_path]` with interleaved real and
   imaginary parts (Glossary, "Polarization")
-- **Absolute delays**: the flag `"use_absolute_delays"` keeps the LOS delay in all paths; otherwise the delays are
+- **Absolute delays**: the flag `"absolute"` keeps the LOS delay in all paths; otherwise the delays are
   relative to the LOS path
 - **Vector form**: [[get_channels_planar]] and [[get_channels_spherical]] have same-name overloads that compute
   several snapshots at once, one entry per snapshot
@@ -165,8 +165,8 @@ void quadriga_lib::get_channels_spherical(
   "Polarization"); `[8, n_path]`
 - **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes)
 - **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
-  - `"use_absolute_delays"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
-  - `"add_fake_los_path"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
+  - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
+  - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** *(optional)* — Complex gain of each Tx element for each input path, a factor on the
   coefficients of its element pairs before the port weights (e.g. the visibility regions of
   [[gbsm_single_link_channel]]); finite; omitted or empty: 1 (Notes); `[n_tx_elements, n_path]`; vector form: one
@@ -177,7 +177,7 @@ void quadriga_lib::get_channels_spherical(
 
 ## Outputs:
 - **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_out]` with
-  `n_out = n_path`, or `n_path + 1` with `add_fake_los_path`
+  `n_out = n_path`, or `n_path + 1` with `"losfirst"`
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_out]`
 - **`aod`**, **`eod`**, **`aoa`**, **`eoa`** *(optional)* — Azimuth and elevation of departure and arrival in rad, GCS;
   `[n_rx, n_tx, n_out]`
@@ -189,11 +189,11 @@ void quadriga_lib::get_channels_spherical(
 - **LOS path**: the path whose length is closest to the Tx-Rx distance, within 0.1 mm (`float`: about $10^{-6}$ of
   the distance beyond about 100 m); its element pairs use the direct line between the elements instead of the FBS and
   LBS
-- **`add_fake_los_path`**: slot 0 holds the LOS path, with zero power if there is none; a LOS path among the inputs moves
+- **`"losfirst"`**: slot 0 holds the LOS path, with zero power if there is none; a LOS path among the inputs moves
   to slot 0 and leaves a zero-power path in its own slot (input index + 1); the other paths keep their order; with
   `tx_element_gain`, the LOS slot takes the gains of the LOS path found among the inputs, an empty LOS slot none
 - **0 paths** (all path inputs empty): outputs `[n_rx, n_tx, 0]`, or only the zero-power LOS path with
-  `add_fake_los_path`
+  `"losfirst"`
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays. Element pairs closer to each other
   than the phase centres then get negative delays, down to about $-(D_t + D_r) / (2c)$ with the array sizes $D$;
   [[quantize_delays]] rejects delays at or below `-tap_spacing / 2`, so large arrays need absolute delays
@@ -243,8 +243,8 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
 
     // Kernel of the antenna interpolation and the coefficient computation, checked before any early return
     const int kernel = qd_interpolate_pattern_kernel(use_kernel, std::max(tx_array.e_theta.n_elem, rx_array.e_theta.n_elem));
-    flags.check({"use_absolute_delays", "add_fake_los_path"});
-    const bool use_absolute_delays = flags.has("use_absolute_delays"), add_fake_los_path = flags.has("add_fake_los_path");
+    flags.check({"absolute", "losfirst"});
+    const bool absolute = flags.has("absolute"), losfirst = flags.has("losfirst");
 
     qd_check_alias_list({&delay, aod, eod, aoa, eoa}, {"delay", "aod", "eod", "aoa", "eoa"},
                         &fbs_pos, &lbs_pos, &path_gain, &path_length, &polmat);
@@ -252,10 +252,10 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     for (const auto *out : {&delay, aod, eod, aoa, eoa})
         qd_check_alias_outputs(&coeff, "coeff", out, "delay, aod, eod, aoa or eoa");
 
-    // 0 paths with add_fake_los_path: the output holds only the zero-power LOS path. Its slot (delays and angles from
+    // 0 paths with losfirst: the output holds only the zero-power LOS path. Its slot (delays and angles from
     // the TX-RX geometry) does not depend on the path data, so a dummy NLOS path (1 m longer than the LOS path, never
     // detected as LOS) fills the input; its own slot is dropped.
-    if (add_fake_los_path && fbs_pos.n_elem == 0 && lbs_pos.n_elem == 0 && path_gain.n_elem == 0 &&
+    if (losfirst && fbs_pos.n_elem == 0 && lbs_pos.n_elem == 0 && path_gain.n_elem == 0 &&
         path_length.n_elem == 0 && polmat.n_elem == 0)
     {
         const arma::Mat<dtype> pos_d = {(Tx + Rx) * (dtype)0.5, (Ty + Ry) * (dtype)0.5, (Tz + Rz) * (dtype)0.5};
@@ -288,7 +288,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
 
     qd_arrayant_check_tx_rx(tx_array, rx_array);
 
-    // 0 paths without add_fake_los_path: empty outputs of size [n_rx_ports, n_tx_ports, 0]
+    // 0 paths without losfirst: empty outputs of size [n_rx_ports, n_tx_ports, 0]
     if (fbs_pos.n_elem == 0 && lbs_pos.n_elem == 0 && path_gain.n_elem == 0 && path_length.n_elem == 0 && polmat.n_elem == 0)
     {
         const arma::uword n_tx_ports = tx_array.n_ports(), n_rx_ports = rx_array.n_ports();
@@ -306,7 +306,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
         throw std::invalid_argument("Inputs 'fbs_pos' and 'lbs_pos' must have 3 rows; 'polmat' must have 8 rows.");
 
     const arma::uword n_path = fbs_pos.n_cols;                         // Number of paths
-    const arma::uword n_out = add_fake_los_path ? n_path + 1 : n_path; // Number of output paths
+    const arma::uword n_out = losfirst ? n_path + 1 : n_path; // Number of output paths
     const arma::uword n_tx = tx_array.e_theta.n_slices;                // Number of TX antenna elements before the port weights
     const arma::uword n_rx = rx_array.e_theta.n_slices;                // Number of RX antenna elements before the port weights
     const arma::uword n_links = n_rx * n_tx;                           // Number of MIMO channel coefficients per path (n_rx * n_tx)
@@ -359,7 +359,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     dtype dist_rx_tx;
     const arma::uword true_los_path = qd_channels_spherical_geometry(tx_array.element_pos, rx_array.element_pos, n_tx, n_rx,
                                                                      p_tp, p_to, p_rp, p_ro, fbs_pos.memptr(), lbs_pos.memptr(),
-                                                                     path_length.memptr(), n_out, add_fake_los_path,
+                                                                     path_length.memptr(), n_out, losfirst,
                                                                      p_aod, p_eod, p_aoa, p_eoa, p_delays,
                                                                      i_tx_element, tx_element_pos_interp,
                                                                      i_rx_element, rx_element_pos_interp, dist_rx_tx);
@@ -401,13 +401,13 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     for (int i_out = 0; i_out < n_out_i; ++i_out)
     {
         const arma::uword j = (arma::uword)i_out;
-        const arma::uword i = add_fake_los_path ? (j == 0 ? 0 : j - 1) : j;
+        const arma::uword i = losfirst ? (j == 0 ? 0 : j - 1) : j;
         const arma::uword o_slice = j * n_links; // Slice offset
 
         // Get column pointers into the precomputed interpolation results
         const dtype *pM = polmat.colptr(i);
         const std::complex<dtype> *pVr = Vr.colptr(j), *pHr = Hr.colptr(j), *pVt = Vt.colptr(j), *pHt = Ht.colptr(j);
-        const dtype path_amplitude = (add_fake_los_path && j == 0) ? zero : std::sqrt(p_gain[i]);
+        const dtype path_amplitude = (losfirst && j == 0) ? zero : std::sqrt(p_gain[i]);
 
         // Compute MIMO coefficients (Jones product + phase rotation)
 #if BUILD_WITH_AVX2
@@ -423,7 +423,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
 
         // Tx element gains of the path; the added LOS slot (zero power) takes the delay weights of the LOS path it
         // receives below
-        if (element_gain && !(add_fake_los_path && j == 0))
+        if (element_gain && !(losfirst && j == 0))
             for (arma::uword t = 0ULL; t < n_tx; ++t)
             {
                 const std::complex<dtype> g = tx_element_gain(t, i);
@@ -431,13 +431,13 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
                     p_coeff[o_slice + t * n_rx + r] *= g;
             }
         const long long gain_path = !element_gain ? -1LL
-                                    : !(add_fake_los_path && j == 0) ? (long long)i
+                                    : !(losfirst && j == 0) ? (long long)i
                                     : (true_los_path != 0ULL ? (long long)(true_los_path - 1ULL) : -1LL);
 
         // Convert per-link path lengths [m] to propagation delays [s]
         for (arma::uword R = 0ULL; R < n_links; ++R)
         {
-            dtype dl = use_absolute_delays ? p_delays[o_slice + R] : p_delays[o_slice + R] - dist_rx_tx;
+            dtype dl = absolute ? p_delays[o_slice + R] : p_delays[o_slice + R] - dist_rx_tx;
             p_delays[o_slice + R] = dl * rC;
         }
 
@@ -488,7 +488,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     }
 
     // Set the true LOS path as the first path
-    if (add_fake_los_path && true_los_path != 0ULL)
+    if (losfirst && true_los_path != 0ULL)
     {
         coeff.slice(0) = coeff.slice(true_los_path);
         coeff.slice(true_los_path).zeros();
@@ -538,7 +538,7 @@ void quadriga_lib::get_channels_spherical(const quadriga_lib::arrayant<dtype> &t
     const size_t n_snap = fbs_pos.size();
     if (lbs_pos.size() != n_snap || path_gain.size() != n_snap || path_length.size() != n_snap || polmat.size() != n_snap)
         throw std::invalid_argument("Inputs 'fbs_pos', 'lbs_pos', 'path_gain', 'path_length' and 'polmat' must have the same length.");
-    flags.check({"use_absolute_delays", "add_fake_los_path"});
+    flags.check({"absolute", "losfirst"});
 
     const bool parallel = qd_channels_vec_check(tx_array, rx_array, tx_pos, tx_orientation, rx_pos, rx_orientation, n_snap, [&](size_t s)
                                                 { return fbs_pos[s].n_cols; }, use_kernel);

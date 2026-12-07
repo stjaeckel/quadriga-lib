@@ -66,14 +66,14 @@ static void calls_with_literals()
     // quadriga_sos.hpp
     m = quadriga_lib::sos_preset<T>("exponential", &col, &col, 10);
     quadriga_lib::sos_val(m, m, m, v, m, 1);
-    quadriga_lib::sos_remove_bias(m, m2, m, m, 1, true, &m, &m);
-    m = quadriga_lib::sos_generate(col, col, 256, &col, &m, 3, true, 10, true, 0, 1.0, 0);
+    quadriga_lib::sos_remove_bias(m, m2, m, m, 1, "reciprocal", &m, &m);
+    m = quadriga_lib::sos_generate(col, col, 256, &col, &m, 3, 10, 0, 1.0, 0);
 
     // quadriga_tools.hpp
     col = quadriga_lib::calc_delay_spread(vcol, vcol, 100, 0);
-    quadriga_lib::calc_angular_spread(vcol, vcol, vcol, "rms", &col, &col, &m, &vcol, &vcol, false, false, 1);
+    quadriga_lib::calc_angular_spread(vcol, vcol, vcol, "rms", &col, &col, &m, &vcol, &vcol, {}, 1);
     quadriga_lib::calc_rician_k_factor(vcol, vcol, m, m, &col, &col, 0.01);
-    quadriga_lib::calc_xpr(vcol, vm, vcol, m, m, &m2, &col, false, 0.01);
+    quadriga_lib::calc_xpr(vcol, vm, vcol, m, m, &m2, &col, {}, 0.01);
     quadriga_lib::calc_diffraction_gain(m, m, m, ui, prop, 3.5e9);
     quadriga_lib::generate_diffraction_paths(m, m, 3.5e9, 2, cu, cu2, cu3, cu4);
     quadriga_lib::icosphere(2, 1, m);

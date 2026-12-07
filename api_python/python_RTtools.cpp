@@ -36,10 +36,8 @@ void quadriga_lib_RTtools(py::module_ &m)
           py::arg("sub_mesh_ind") = py::none(),
           py::arg("use_kernel") = 0,
           py::arg("gpu_id") = 0,
-          py::arg("scalar_mode") = false,
+          py::arg("flags") = py::none(),
           py::arg("thin_slab_threshold") = 0.0,
-          py::arg("apply_fspl") = false,
-          py::arg("apply_phase") = false,
           qd_python_doc("RTtools.calc_diffraction_gain"));
 
     m.def("cube", &cube,
@@ -51,7 +49,7 @@ void quadriga_lib_RTtools(py::module_ &m)
           qd_python_doc("RTtools.cube"));
 
     m.def("icosphere", &icosphere, py::arg("n_div"),
-          py::arg("radius"), py::kw_only(), py::arg("direction_xyz") = false,
+          py::arg("radius"), py::kw_only(), py::arg("flags") = py::none(),
           qd_python_doc("RTtools.icosphere"));
 
     m.def("mesh_check", &mesh_check,
@@ -73,14 +71,14 @@ void quadriga_lib_RTtools(py::module_ &m)
           py::arg("mtl_names").none(false),
           py::arg("bsdf") = py::none(),
           py::kw_only(),
-          py::arg("map_to_itu_materials") = false,
+          py::arg("flags") = py::none(),
           qd_python_doc("RTtools.mitsuba_xml_file_write"));
 
     m.def("obj_file_read", &obj_file_read,
           py::arg("fn"),
           py::arg("fn_csv") = "",
           py::kw_only(),
-          py::arg("csv_strict") = false,
+          py::arg("flags") = py::none(),
           qd_python_doc("RTtools.obj_file_read"));
 
     m.def("obj_file_write", &obj_file_write,
@@ -98,8 +96,7 @@ void quadriga_lib_RTtools(py::module_ &m)
           py::arg("csv_ind") = py::none(),
           py::arg("csv_names") = py::none(),
           py::arg("csv_prop") = py::none(),
-          py::arg("csv_write_defaults") = false,
-          py::arg("split_loose_parts") = false,
+          py::arg("flags") = py::none(),
           qd_python_doc("RTtools.obj_file_write"));
 
     m.def("plane", &plane,
@@ -175,7 +172,7 @@ void quadriga_lib_RTtools(py::module_ &m)
           py::arg("center_freq"),
           py::arg("lod"),
           py::kw_only(),
-          py::arg("scalar_mode") = false,
+          py::arg("flags") = py::none(),
           qd_python_doc("RTtools.generate_diffraction_paths"));
 
     m.def("subdivide_triangles", &subdivide_triangles,

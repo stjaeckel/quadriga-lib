@@ -42,23 +42,23 @@ rnd = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, pb );
 assertElementsAlmostEqual( mean(rnd(:, 1:9)), zeros(1, 9), 'absolute', 1e-4 );
 
 assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], [], rx_pos(:, 1:2) ), phase );     % 2 positions: none
-assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], [], rx_pos, 'horizontal' ), phase );  % remove_bias = false
+assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], [], rx_pos, 'horizontal' ), phase );  % without 'debias'
 assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], [], rx_pos ), pb );        % [] = true
 assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], tx_pos, rx_pos ), pb );            % tx_pos unused
 assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], 'Comb256', [], rx_pos ), pb );
 assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], [], rx_pos ), pb );
 
 % Dual mobility: bias removal over the Rx and Tx positions; one Tx column equals n_link equal columns
-pd = quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], tx_pos, rx_pos, {'dual_mobility', 'remove_bias', 'horizontal'} );
+pd = quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], tx_pos, rx_pos, {'dual', 'debias', 'horizontal'} );
 assertTrue( max(abs(pd(:) - pb(:))) > 1e-6 );
 assertEqual( pd(:, :, 2), pd(:, mirror, 1) );
-assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], repmat(tx_pos, 1, 4), rx_pos, {'dual_mobility', 'remove_bias', 'horizontal'} ), pd );
+assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], repmat(tx_pos, 1, 4), rx_pos, {'dual', 'debias', 'horizontal'} ), pd );
 
 % horizontal: z is not used in 2D, used in 3D
 rx_z = rx_pos;
 rx_z(3, :) = [ 0, 7, 2, 11 ];
 assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], [], rx_z ), pb );
-ph = quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], [], rx_pos, 'remove_bias' );
+ph = quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], [], rx_pos, 'debias' );
 assertTrue( max(abs(ph(:) - pb(:))) > 1e-6 );
 assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], [], rx_pos ), pb );
 
@@ -90,7 +90,7 @@ assertEqual( rot, rs );
 ps = quadriga_lib.gbsm_init( scenpar, 'lsf', int64(7), [], [], [], single(rx_pos) );
 assertTrue( isa(ps, 'double') );
 assertEqual( ps, pb );                                                         % positions are exact in single
-pt = quadriga_lib.gbsm_init( scenpar, 'lsf', uint64(7), [], [], single(tx_pos), single(rx_pos), {'dual_mobility', 'remove_bias', 'horizontal'} );
+pt = quadriga_lib.gbsm_init( scenpar, 'lsf', uint64(7), [], [], single(tx_pos), single(rx_pos), {'dual', 'debias', 'horizontal'} );
 assertEqual( pt, pd );
 
 %% Errors
@@ -100,7 +100,7 @@ assert_throws( @() quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], 'Comb256', [],
 assert_throws( @() out3( scenpar, 'lsf', 7 ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], 'Comb999', [], [] ), ...
     'Input ''preset'' is not a known preset.' );                                                    % C++
-assert_throws( @() quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], [], rx_pos, {'dual_mobility', 'remove_bias', 'horizontal'} ), ...
+assert_throws( @() quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], [], rx_pos, {'dual', 'debias', 'horizontal'} ), ...
     'Input ''tx_pos'' is required for the bias removal with dual mobility.' );                      % C++
 assert_throws( @() quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], [], [], rx_pos(1:2, :) ), ...
     'Input ''rx_pos'' must have 3 rows.' );                                                      % C++

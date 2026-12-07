@@ -464,7 +464,7 @@ static inline quadriga_lib::layout qd_layout_sectors()
     L.rx.indoor = {0, 0, 0, 0};
     L.center_freq = {3.5e9, 28.0e9};
     L.seed = 4711;
-    quadriga_lib::set_antenna(L, quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {2, 1, 1, 1}), false);
+    quadriga_lib::set_antenna(L, quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {2, 1, 1, 1}), {});
     return L;
 }
 

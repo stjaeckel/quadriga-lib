@@ -54,7 +54,7 @@ shift = quadriga_lib.export_rays_qrt( fn, layout, rays );
 - **Shift**: the centroid of the site and CIR positions in x and y is subtracted; z is unchanged
 - **Limits of the [QRT file format](formats.html#qrt)**: no tap index and no ground permittivity, so a CIR gives rays,
   not the taps of the TR, and moving a ground-reflection ray from a file raises an error; no visibility regions, so
-  links drawn with the flag `'sns_trp'` of [[init_link_states]] and rays with `vis_region` raise an error
+  links drawn with the flag `'sns'` of [[init_link_states]] and rays with `vis_region` raise an error
 - The file is written to `fn + '.part'` and renamed at the end; a failed call leaves an existing file unchanged
 
 ## See also:

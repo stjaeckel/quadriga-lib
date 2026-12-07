@@ -21,10 +21,10 @@ assertTrue( max(abs(val(:))) > 0.1 && max(abs(val(:))) < 6 );
 %% The result is the documented composition of preset, phases and evaluation
 [phase, rot] = quadriga_lib.sos_init( 256, 6, 7 );                     % column g: generator g, for any n_gen
 spatial_freq = quadriga_lib.sos_preset( 'Comb256', 20 ) * rot.';                % the table turned by the rotation
-ref = quadriga_lib.sos_val( spatial_freq, phase(:, 2), pos, [], [], [], false );
+ref = quadriga_lib.sos_val( spatial_freq, phase(:, 2), pos, [], [], 'reciprocal' );
 assertElementsAlmostEqual( val(:, 2), ref, 'absolute', 1e-12 );
 freq0 = quadriga_lib.sos_preset( 'Comb256', 0.1 ) * rot.';                      % 0 is replaced by 0.1 m
-ref0 = quadriga_lib.sos_val( freq0, phase(:, 3), pos, [], [], [], false );
+ref0 = quadriga_lib.sos_val( freq0, phase(:, 3), pos, [], [], 'reciprocal' );
 assertElementsAlmostEqual( val(:, 3), ref0, 'absolute', 1e-12 );
 
 %% Optional inputs: omitted, empty, explicit
@@ -39,7 +39,7 @@ assertTrue( max(abs(r1(:) - r2(:))) > 0.01 );
 
 % Two devices with the same decorrelation distance: reciprocal, unchanged when the devices swap
 val4 = quadriga_lib.sos_randn( dd, pos, pos_b, [], [], 7 );
-ref4 = quadriga_lib.sos_val( spatial_freq, phase(:, 2), pos, pos_b, [], [], false );
+ref4 = quadriga_lib.sos_val( spatial_freq, phase(:, 2), pos, pos_b, [], 'reciprocal' );
 assertElementsAlmostEqual( val4(:, 2), ref4, 'absolute', 1e-12 );
 assertEqual( quadriga_lib.sos_randn( dd, pos_b, pos, [], [], 7 ), val4 );
 val5 = quadriga_lib.sos_randn( dd, pos, pos_b, dd, [], 7 );                          % equal distances given: the same values
@@ -47,7 +47,7 @@ assertEqual( val5, val4 );
 
 % Another decorrelation distance for generator 2: not reciprocal, frequency scale dist_decorr / dist_decorr_b
 val6 = quadriga_lib.sos_randn( dd, pos, pos_b, [5, 8, 0], [], 7 );
-ref6 = quadriga_lib.sos_val( spatial_freq, phase(:, 2), pos, pos_b, 20/8, false, false );
+ref6 = quadriga_lib.sos_val( spatial_freq, phase(:, 2), pos, pos_b, 20/8, {} );
 assertElementsAlmostEqual( val6(:, 2), ref6, 'absolute', 1e-12 );
 assertEqual( val6(:, [1, 3]), val4(:, [1, 3]) );
 

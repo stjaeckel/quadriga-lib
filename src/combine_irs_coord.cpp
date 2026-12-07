@@ -31,8 +31,7 @@ void quadriga_lib::combine_irs_coord(
     const arma::Mat<dtype> &interact_coord_2,
     arma::u32_vec &n_interact,
     arma::Mat<dtype> &interact_coord,
-    bool reverse_segment_1 = false,
-    bool reverse_segment_2 = false,
+    const flag_list &flags = {},
     const std::vector<bool> &active_path = std::vector<bool>());
 ```
 
@@ -44,8 +43,9 @@ void quadriga_lib::combine_irs_coord(
 - **`n_interact_2`** — Number of interaction points per path for segment 2 (IRS → RX); `[n_path_2]`
 - **`interact_coord_2`** — Interaction coordinates for segment 2; `[3, sum(n_interact_2)]`; same check as for
   `interact_coord_1`
-- **`reverse_segment_1`** *(optional)* — If `true`, reverses interaction coordinate order within segment 1
-- **`reverse_segment_2`** *(optional)* — If `true`, reverses interaction coordinate order within segment 2
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"reverse1"`: reverse the interaction coordinate order within segment 1
+  - `"reverse2"`: reverse the interaction coordinate order within segment 2
 - **`active_path`** *(optional)* — Boolean mask selecting path combinations to include; pass the `active_path_out` output of [[get_channels_irs]] directly; `[n_path_1 × n_path_2]`
 
 ## Outputs:
@@ -63,8 +63,10 @@ void quadriga_lib::combine_irs_coord(const double_mat &irs_pos_in,
                                      const arma::u32_vec &n_interact_1, const arma::Mat<dtype> &interact_coord_1,
                                      const arma::u32_vec &n_interact_2, const arma::Mat<dtype> &interact_coord_2,
                                      arma::u32_vec &n_interact, arma::Mat<dtype> &interact_coord,
-                                     bool reverse_segment_1, bool reverse_segment_2, const std::vector<bool> &active_path)
+                                     const flag_list &flags, const std::vector<bool> &active_path)
 {
+    flags.check({"reverse1", "reverse2"});
+    const bool reverse_segment_1 = flags.has("reverse1"), reverse_segment_2 = flags.has("reverse2");
     const arma::Mat<dtype> irs_pos = irs_pos_in.view<dtype>();
     const dtype *p_irs = qd_xyz(irs_pos, "irs_pos");
     const dtype Ix = p_irs[0], Iy = p_irs[1], Iz = p_irs[2];
@@ -203,10 +205,10 @@ template void quadriga_lib::combine_irs_coord(const double_mat &irs_pos,
                                               const arma::u32_vec &n_interact_1, const arma::Mat<float> &interact_coord_1,
                                               const arma::u32_vec &n_interact_2, const arma::Mat<float> &interact_coord_2,
                                               arma::u32_vec &n_interact, arma::Mat<float> &interact_coord,
-                                              bool reverse_segment_1, bool reverse_segment_2, const std::vector<bool> &active_path);
+                                              const flag_list &flags, const std::vector<bool> &active_path);
 
 template void quadriga_lib::combine_irs_coord(const double_mat &irs_pos,
                                               const arma::u32_vec &n_interact_1, const arma::Mat<double> &interact_coord_1,
                                               const arma::u32_vec &n_interact_2, const arma::Mat<double> &interact_coord_2,
                                               arma::u32_vec &n_interact, arma::Mat<double> &interact_coord,
-                                              bool reverse_segment_1, bool reverse_segment_2, const std::vector<bool> &active_path);
+                                              const flag_list &flags, const std::vector<bool> &active_path);

@@ -45,11 +45,11 @@ class test_case(unittest.TestCase):
     def test_defaults_and_options(self):
         f = quadriga_lib.channel.calc_eigenvalues
         self.check(f(self.hmat), self.ref(12))
-        self.check(f(hmat=self.hmat, group_size=12, tx_side=None), self.ref(12))
+        self.check(f(hmat=self.hmat, group_size=12, flags=None), self.ref(12))
         self.check(f(self.hmat, group_size=0), self.ref(24))
         self.check(f(self.hmat, group_size=1), self.ref(1))
-        self.check(f(self.hmat, group_size=np.int64(4), tx_side=np.bool_(True)), self.ref(4, 3))
-        self.check(f(self.hmat, tx_side=True), self.ref(12, 3))
+        self.check(f(self.hmat, group_size=np.int64(4), flags=("tx",)), self.ref(4, 3))
+        self.check(f(self.hmat, flags="tx"), self.ref(12, 3))
 
     def test_shapes(self):
         # The output always has 3 dimensions; missing trailing input dimensions are 1
@@ -58,7 +58,7 @@ class test_case(unittest.TestCase):
         h = np.array([[3.0, 4.0j], [0.0, 0.0]])
         self.check(f(h, group_size=1), np.array([25.0, 0.0]).reshape(2, 1, 1))
         self.check(f(h[0], group_size=1), np.array([25.0, 0.0]).reshape(2, 1, 1))  # (2,): 2 Rx, 1 Tx
-        self.check(f(h[0], group_size=1, tx_side=True), np.full((1, 1, 1), 25.0))
+        self.check(f(h[0], group_size=1, flags="tx"), np.full((1, 1, 1), 25.0))
         self.check(f(2j, group_size=0), np.full((1, 1, 1), 4.0))
 
     def test_memory_layouts(self):
@@ -100,8 +100,8 @@ class test_case(unittest.TestCase):
         for group_size in (-1, 1.5, None):
             with self.assertRaisesRegex(TypeError, "incompatible function arguments"):
                 f(self.hmat, group_size=group_size)
-        with self.assertRaisesRegex(TypeError, "Input 'tx_side' must be a bool or None."):
-            f(self.hmat, tx_side=1)
+        with self.assertRaisesRegex(TypeError, "Input 'flags' must be a str, a list of str or None."):
+            f(self.hmat, flags=1)
         for args in ((), (None,), (self.hmat, 12)):
             with self.assertRaisesRegex(TypeError, "incompatible function arguments"):
                 f(*args)

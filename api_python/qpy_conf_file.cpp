@@ -17,11 +17,11 @@ List the scenarios defined by the conf files in a set of directories
   files named `<scenario>.conf` (case-sensitive, non-empty scenario name), not recursive: the directories in the given
   order, the files of one directory in byte-wise sorted order of their names
 - A file name found in an earlier directory is skipped, so a local folder can override the files of a shared one
-- With `include_shipped = True` the folder of the conf files that come with the library is searched last, by the
+- With the flag `"shipped"` the folder of the conf files that come with the library is searched last, by the
   same rules, so a file in `dirs` overrides the shipped file of the same name. A short name of a shipped file that
   equals a file name or short name found in `dirs` is skipped (the user's entry wins; [[conf_file_read]] still reads
   the shipped file by that name)
-- With `parse_shortnames = True` every line `ShortName = name` that is not a comment adds an entry right after its file,
+- With the flag `"shortnames"` every line `ShortName = name` that is not a comment adds an entry right after its file,
   unless the name is that of its own file (as in a copy of a shipped file saved under its short name); other lines are
   not examined
 - Raises `RuntimeError` if a short name that is not skipped equals an earlier entry, if a file name equals an earlier
@@ -31,17 +31,16 @@ List the scenarios defined by the conf files in a set of directories
 
 ## Usage:
 ```
-scenarios, file_names, file_dirs = quadriga_lib.gbsm.conf_file_list( dirs, *, parse_shortnames, \
-    include_shipped )
+scenarios, file_names, file_dirs = quadriga_lib.gbsm.conf_file_list( dirs, *, flags )
 ```
 
 ## Inputs:
 - **`dirs`** — Directories, searched in this order; one path or a list or tuple of paths, each a str,
   bytes or path-like object (e.g. `pathlib.Path`); can be an empty list or `None`
-- **`parse_shortnames`** — `True`: read the files and add their short names; `False`: list the files
-  only, which is faster; default: True
-- **`include_shipped`** — `True`: search the folder of the shipped conf files after `dirs`; `False`:
-  only `dirs`; default: True
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
+  `["shortnames", "shipped"]`; a given list replaces the default list
+  - `"shortnames"`: read the files and add their short names; without it, list the files only, which is faster
+  - `"shipped"`: search the folder of the shipped conf files after `dirs`; without it, only `dirs`
 
 ## Outputs:
 - **`scenarios`** — Scenario names and short names; list of str; length `n_scen`
@@ -54,8 +53,7 @@ scenarios, file_names, file_dirs = quadriga_lib.gbsm.conf_file_list( dirs, *, pa
 MD!*/
 
 py::tuple conf_file_list(py::handle dirs,
-                         py::handle parse_shortnames,
-                         py::handle include_shipped)
+                         py::handle flags)
 {
     // Read inputs; one path (str, bytes, os.PathLike) is one directory, also when it is empty (= current directory)
     std::vector<std::string> dirs_v;
@@ -71,13 +69,13 @@ py::tuple conf_file_list(py::handle dirs,
         }
     else if (!dirs.is_none())
         throw std::invalid_argument("Input 'dirs' must be a path, a list or tuple of paths, or None.");
-    const bool parse_shortnames_b = qd_python_flag(parse_shortnames, true, "parse_shortnames");
-    const bool include_shipped_b = qd_python_flag(include_shipped, true, "include_shipped");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"shortnames", "shipped"}, "flags");
+    flags_l.check({"shortnames", "shipped"}); // qd_conf_file_list takes the options as values
 
     std::vector<std::string> file_names, file_dirs;
 
-    const std::string shipped_dir = include_shipped_b ? qd_python_conf_dir() : std::string();
-    const auto scenarios = qd_conf_file_list(dirs_v, &file_names, &file_dirs, parse_shortnames_b, shipped_dir);
+    const std::string shipped_dir = flags_l.has("shipped") ? qd_python_conf_dir() : std::string();
+    const auto scenarios = qd_conf_file_list(dirs_v, &file_names, &file_dirs, flags_l.has("shortnames"), shipped_dir);
 
     auto scenarios_py = qd_python_copy2list(scenarios);
     auto file_names_py = qd_python_copy2list(file_names);
@@ -223,7 +221,7 @@ Ray dict
 | `gr_eps` | complex, `(n_freq,)` or empty | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | [[ssf_rays]], [[gbsm.rays_from_paths]] |
 | `fbs_pos`, `lbs_pos` | float, `(3, n_ray)` or empty | First- and last-bounce scatterer positions in [m] | [[ssf_scatterers]], [[gbsm.rays_from_paths]] |
 | `fallback` | uint32, `(n_ray,)` or empty | 1 = ray lengthened by the solver fallback | [[ssf_scatterers]] |
-| `vis_region` | `(4, n_ray, n_freq)` or empty | Visibility region at the Tx array (TR 38.901 clause 7.6.14.1.3): azimuth of the visible side in [rad] (GCS), vertical side (+1 upper, -1 lower), a/W, b/H in [0, 1]; a/W = b/H = 1: all elements see the ray; empty: no regions | [[ssf_rays]] (flag `"sns_trp"`) |
+| `vis_region` | `(4, n_ray, n_freq)` or empty | Visibility region at the Tx array (TR 38.901 clause 7.6.14.1.3): azimuth of the visible side in [rad] (GCS), vertical side (+1 upper, -1 lower), a/W, b/H in [0, 1]; a/W = b/H = 1: all elements see the ray; empty: no regions | [[ssf_rays]] (flag `"sns"`) |
 
 - **Inputs and outputs**: on output all keys are present, empty where not set. As input, the keys set by all are
   required and the others may be missing (then empty); integer keys accept any real dtype. Unknown keys raise
@@ -248,22 +246,24 @@ Read and validate a QuaDRiGa scenario configuration file
 - Raises `RuntimeError` if the file cannot be opened or is a directory
 - Raises `ValueError` if `fn` is a name (see Inputs) that is not a shipped scenario
 - Raises `RuntimeError` with file name and line number for a line that does not follow the
-  [conf file syntax](formats.html#conf-syntax), and with `validate = True` for a value that fails [[scenpar_validate]]
+  [conf file syntax](formats.html#conf-syntax), and with the flag `"validate"` for a value that fails
+  [[scenpar_validate]]
 - The outputs differ from C++: the path-loss model `pl_model` is the key `model` of `plpar`, the C++ outputs
   `key_order` and `pl_order` set the order of the keys, and `lsp_xcorr_pd` is called `lsp_xcorr_chk`
 
 ## Usage:
 ```
 scenpar, plpar, lsp_xcorr, lsp_xcorr_chk, short_names, ignored_keys = \
-    quadriga_lib.gbsm.conf_file_read( fn, *, validate )
+    quadriga_lib.gbsm.conf_file_read( fn, *, flags )
 ```
 
 ## Inputs:
 - **`fn`** — Path to the conf file, or the name or short name of a shipped scenario (see [[conf_file_list]]) if it
   does not end in `.conf` and contains no `/` or `\`; a file without the extension is read by its path, e.g.
   `./name`. The short name of a shipped file is its file name without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`
-- **`validate`** — `True`: apply the value checks of [[scenpar_validate]]; `False`: only the line
-  grammar is checked; default: True
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
+  `["validate"]`; a given list replaces the default list
+  - `"validate"`: apply the value checks of [[scenpar_validate]]; without it, only the line grammar is checked
 
 ## Outputs:
 - **`scenpar`** — Scenario parameters; dict with all scenario keys as floats in the canonical order of
@@ -285,10 +285,10 @@ scenpar, plpar, lsp_xcorr, lsp_xcorr_chk, short_names, ignored_keys = \
 MD!*/
 
 py::tuple conf_file_read(const py::handle &fn,
-                         py::handle validate)
+                         py::handle flags)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
-    const bool validate_b = qd_python_flag(validate, true, "validate");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"validate"}, "flags");
 
     std::unordered_map<std::string, std::vector<double>> plpar;
     std::string pl_model;
@@ -300,7 +300,7 @@ py::tuple conf_file_read(const py::handle &fn,
     bool lsp_xcorr_chk = false;
     const auto scenpar = quadriga_lib::conf_file_read(qd_conf_file_path(fn_s, qd_python_conf_dir), &pl_model, &plpar,
                                                       &lsp_xcorr, &lsp_xcorr_chk, &key_order, &pl_order, &short_names,
-                                                      &ignored_keys, validate_b);
+                                                      &ignored_keys, flags_l);
 
     // Scenario parameters: numeric keys in canonical order
     auto scenpar_py = qd_python_scenpar2dict(scenpar, key_order);
@@ -319,7 +319,7 @@ py::tuple conf_file_read(const py::handle &fn,
 Write a QuaDRiGa scenario configuration file
 
 - Writes scenario parameters, path-loss parameters and short names to a [scenario conf file](formats.html#conf), in the
-  layout of the conf files of QuaDRiGa; every written file passes [[conf_file_read]] with `validate = True`, without
+  layout of the conf files of QuaDRiGa; every written file passes [[conf_file_read]] with the flag `"validate"`, without
   ignored keys and with the same values in single precision
 - The header has the scenario name, `ref`, the validity range and the short names. Up to 10 sections follow, each with
   an optional line `% See: ref; ref_sec` and, for the LSPs and the path-loss model, the formulas as comments; the
@@ -328,7 +328,7 @@ Write a QuaDRiGa scenario configuration file
   ground reflection, 6 absolute TOA, 7 path-loss model, 8 EoD offset, 9 optional modelling components; 0 to 7 are those
   of QuaDRiGa, so its 8 section references can be passed unchanged
 - Numbers are written independent of the locale; `Inf` and `-Inf` are kept, `-0` is written as `0`
-- `write_defaults = False`: only keys whose value differs from the default in single precision; a
+- Without the flag `"defaults"`: only keys whose value differs from the default in single precision; a
   section without a written key is left out
 - All inputs are validated before the file is opened: the checks of [[scenpar_validate]]; `model`, the other keys of
   `plpar` and the short names are names, the short names distinct; every `plpar` key has at least one value and no
@@ -337,8 +337,7 @@ Write a QuaDRiGa scenario configuration file
 
 ## Usage:
 ```
-quadriga_lib.gbsm.conf_file_write( fn, scenpar, plpar, *, short_names, ref, ref_sec, valid_range, \
-    write_defaults )
+quadriga_lib.gbsm.conf_file_write( fn, scenpar, plpar, *, short_names, ref, ref_sec, valid_range, flags )
 ```
 
 ## Inputs:
@@ -358,8 +357,8 @@ quadriga_lib.gbsm.conf_file_write( fn, scenpar, plpar, *, short_names, ref, ref_
 - **`valid_range`** — Validity range, written as comment; rows: frequency in GHz, distance, BS
   height, UT height in m; columns: lower and upper end, one value is written if both are equal; a
   row with `NaN` is not written; `(4, 2)`; default: None
-- **`write_defaults`** — `True`: write all keys; `False`: write only keys that differ from their
-  default; default: False
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"defaults"`: write all keys; without it, only keys that differ from their default
 
 ## See also:
 - [[conf_file_read]] (read the file back)
@@ -373,7 +372,7 @@ void conf_file_write(const py::handle &fn,
                      py::handle ref,
                      py::handle ref_sec,
                      py::handle valid_range,
-                     py::handle write_defaults)
+                     py::handle flags)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
 
@@ -397,10 +396,10 @@ void conf_file_write(const py::handle &fn,
     const auto ref_sec_v = qd_python_list2vector_Strings(ref_sec);
 
     const auto valid_range_a = qd_python_numpy2arma_Mat<double>(valid_range, true);
-    const bool write_defaults_b = qd_python_flag(write_defaults, false, "write_defaults");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     quadriga_lib::conf_file_write(fn_s, scenpar_m, pl_model, plpar_m, pl_order, short_names_v,
-                                  ref_s, ref_sec_v, valid_range_a, write_defaults_b);
+                                  ref_s, ref_sec_v, valid_range_a, flags_l);
 }
 
 /*!MD
@@ -410,8 +409,8 @@ Validate scenario parameters and complete them with default values
 - Checks scenario parameters, e.g. ones built in code, and adds every missing key with its default value, so that
   `scenpar_out` has all 171 [scenario keys](formats.html#conf-keys). `None` or an empty dict gives the complete default
   set
-- A name that is not one of the keys is an error, also with `validate = False`
-- Value checks with `validate = True`; `NaN` is an error for every key:
+- A name that is not one of the keys is an error, also without the flag `"validate"`
+- Value checks with the flag `"validate"`; `NaN` is an error for every key:
   - Integer from 1 to 1000: `NumClusters`, `NumSubPaths`
   - Finite and > 0: `r_DS`
   - Finite and >= 0: the 8 decorrelation distances (`DS_lambda` ... `XPR_lambda`), `SC_lambda`, `absTOA_lambda`,
@@ -430,14 +429,16 @@ Validate scenario parameters and complete them with default values
 
 ## Usage:
 ```
-scenpar_out, lsp_xcorr, lsp_xcorr_chk = quadriga_lib.gbsm.scenpar_validate( scenpar_in, *, validate )
+scenpar_out, lsp_xcorr, lsp_xcorr_chk = quadriga_lib.gbsm.scenpar_validate( scenpar_in, *, flags )
 ```
 
 ## Inputs:
 - **`scenpar_in`** — Scenario parameters; dict with any subset of the keys returned by
   [[conf_file_read]]; real scalars (int, float, bool or a numpy value with one element); `None` or
   `{}` returns the default set; default: None
-- **`validate`** — `False`: only complete with defaults, no value checks (`NaN` is accepted); default: True
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
+  `["validate"]`; a given list replaces the default list
+  - `"validate"`: apply the value checks; without it, only complete with defaults (`NaN` is accepted)
 
 ## Outputs:
 - **`scenpar_out`** — Complete scenario parameters; given values are kept, missing keys have their
@@ -453,11 +454,11 @@ scenpar_out, lsp_xcorr, lsp_xcorr_chk = quadriga_lib.gbsm.scenpar_validate( scen
 MD!*/
 
 py::tuple scenpar_validate(py::handle scenpar_in,
-                           py::handle validate)
+                           py::handle flags)
 {
     // Read inputs: dict of real scalars
     auto scenpar = qd_python_dict2scenpar(scenpar_in, "scenpar_in");
-    const bool validate_b = qd_python_flag(validate, true, "validate");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"validate"}, "flags");
 
     std::vector<std::string> key_order;
     arma::mat lsp_xcorr;
@@ -465,8 +466,7 @@ py::tuple scenpar_validate(py::handle scenpar_in,
     auto lsp_xcorr_py = qd_python_init_output((arma::uword)8, (arma::uword)8, &lsp_xcorr);
 
     // Completes 'scenpar' in place (a copy; the input dict is not changed)
-    const bool lsp_xcorr_chk = quadriga_lib::scenpar_validate(scenpar, &lsp_xcorr, &key_order,
-                                                              validate_b);
+    const bool lsp_xcorr_chk = quadriga_lib::scenpar_validate(scenpar, &lsp_xcorr, &key_order, flags_l);
 
     // Scenario parameters: numeric keys in canonical order
     auto scenpar_out_py = qd_python_scenpar2dict(scenpar, key_order);

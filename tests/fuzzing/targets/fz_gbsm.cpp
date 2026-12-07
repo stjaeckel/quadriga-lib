@@ -197,11 +197,11 @@ void fuzz_one(const uint8_t *data, size_t size)
     // Large-scale set
     arma::cube ph;
     arma::mat rot, rnd_l;
-    const bool use_rot = in.ConsumeBool(), remove_bias = in.ConsumeBool();
+    const bool use_rot = in.ConsumeBool(), debias = in.ConsumeBool();
     fz::clean([&] { ph = quadriga_lib::gbsm_init(sp, "lsf", seed, -1, preset, in.ConsumeBool() ? tx : arma::mat(),
-                                                 in.ConsumeBool() ? rx : arma::mat(), qdt_flags({{"dual_mobility", dual}, {"remove_bias", remove_bias}, {"horizontal", horizontal}}),
+                                                 in.ConsumeBool() ? rx : arma::mat(), qdt_flags({{"dual", dual}, {"debias", debias}, {"horizontal", horizontal}}),
                                                  use_rot ? &rot : nullptr); });
-    fz::clean([&] { rnd_l = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph, rot, -1, preset, floor_id, {}, qdt_flags({{"dual_mobility", dual}, {"horizontal", horizontal}})); });
+    fz::clean([&] { rnd_l = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph, rot, -1, preset, floor_id, {}, qdt_flags({{"dual", dual}, {"horizontal", horizontal}})); });
     mangle(in, rnd_l);
 
     // Path loss
@@ -246,7 +246,7 @@ void fuzz_one(const uint8_t *data, size_t size)
     arma::mat eod_off;
     const bool chol = in.ConsumeIntegralInRange<int>(0, 5) != 0, clip = in.ConsumeIntegralInRange<int>(0, 5) != 0;
     const int lmask = in.ConsumeIntegralInRange<int>(0, 31);
-    fz::clean([&] { lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd_l, in.ConsumeBool() ? sf : arma::mat(), qdt_flags({{"cholesky", chol}, {"clip_spreads", clip}}),
+    fz::clean([&] { lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd_l, in.ConsumeBool() ? sf : arma::mat(), qdt_flags({{"cholesky", chol}, {"clip", clip}}),
                                                (g_ok || (lmask & 1)) ? &toa : nullptr, (lmask & 2) ? &gr_eps : nullptr,
                                                (lmask & 4) ? &eod_off : nullptr, &lsp_mu, &lsp_sigma); });
     mangle(in, lsp);
@@ -299,7 +299,7 @@ void fuzz_one(const uint8_t *data, size_t size)
     arma::mat rnd_c;
     arma::cube rnd_cf;
     fz::clean([&] { ph = quadriga_lib::gbsm_init(sp, "cluster", seed, -1, preset);
-                    rnd_c = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, {}, -1, preset, floor_id, {}, qdt_flags({{"dual_mobility", dual}, {"horizontal", horizontal}})); });
+                    rnd_c = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, {}, -1, preset, floor_id, {}, qdt_flags({{"dual", dual}, {"horizontal", horizontal}})); });
     mangle(in, rnd_c);
     if (!qd || in.ConsumeIntegralInRange<int>(0, 7) == 0)
     {
@@ -307,7 +307,7 @@ void fuzz_one(const uint8_t *data, size_t size)
         for (arma::uword k = 0; k < nf; ++k)
             fz::clean([&] {
                 ph = quadriga_lib::gbsm_init(sp, "cluster", seed, (arma::sword)k, preset);
-                arma::mat x = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, {}, (arma::sword)k, preset, floor_id, {}, qdt_flags({{"dual_mobility", dual}, {"horizontal", horizontal}}));
+                arma::mat x = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, {}, (arma::sword)k, preset, floor_id, {}, qdt_flags({{"dual", dual}, {"horizontal", horizontal}}));
                 if (k == 0)
                     rnd_cf.set_size(x.n_rows, x.n_cols, nf);
                 if (x.n_rows == rnd_cf.n_rows && x.n_cols == rnd_cf.n_cols)
@@ -354,7 +354,7 @@ void fuzz_one(const uint8_t *data, size_t size)
         for (arma::uword k = 0; k < fc.n_elem; ++k)
             fz::clean([&] {
                 ph = quadriga_lib::gbsm_init(sp, "ray", seed, (arma::sword)k, preset);
-                arma::mat x = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, {}, (arma::sword)k, preset, floor_id, fc, qdt_flags({{"dual_mobility", dual}, {"horizontal", horizontal}}));
+                arma::mat x = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, {}, (arma::sword)k, preset, floor_id, fc, qdt_flags({{"dual", dual}, {"horizontal", horizontal}}));
                 if (k == 0)
                     rnd_r.set_size(x.n_rows, x.n_cols, fc.n_elem);
                 if (x.n_rows == rnd_r.n_rows && x.n_cols == rnd_r.n_cols)
@@ -365,14 +365,14 @@ void fuzz_one(const uint8_t *data, size_t size)
         fz::clean([&] {
             const arma::sword sid = qd ? -1 : (arma::sword)i_freq;
             ph = quadriga_lib::gbsm_init(sp, "ray", seed, sid, preset);
-            arma::mat x = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, {}, sid, preset, floor_id, fc, qdt_flags({{"dual_mobility", dual}, {"horizontal", horizontal}}));
+            arma::mat x = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, {}, sid, preset, floor_id, fc, qdt_flags({{"dual", dual}, {"horizontal", horizontal}}));
             rnd_r = arma::cube(x.memptr(), x.n_rows, x.n_cols, 1);
         });
     mangle(in, rnd_r);
     std::vector<quadriga_lib::gbsm_rays> rays;
     const bool polvar = in.ConsumeBool() && !(g_ok && qd), rphase = in.ConsumeIntegralInRange<int>(0, 3) != 0;
     fz::clean([&] { quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, lsp_mu, lsp_sigma, delay, power, aod, eod, aoa, eoa, rnd_r,
-                                           rays, method, i_freq, gr_eps, qdt_flags({{"pol_variability", polvar}, {"random_phase", rphase}})); });
+                                           rays, method, i_freq, gr_eps, qdt_flags({{"polvar", polvar}, {"random", rphase}})); });
 
     // Paths and channels of the first links
     const arma::uword n_use = std::min<arma::uword>(rays.size(), 2);
@@ -420,7 +420,7 @@ void fuzz_one(const uint8_t *data, size_t size)
             const std::string outp = pick(in, outs);
             const bool absd = in.ConsumeBool();
             fz::clean([&] { quadriga_lib::gbsm_single_link_channel(ta, ra, r, lg2, mob, outp, near(in, 0), tp, rp, to, ro,
-                                                                   arma::vec(), rl, qdt_flags({{"oxygen", oxy}, {"use_absolute_delays", absd}})); });
+                                                                   arma::vec(), rl, qdt_flags({{"oxygen", oxy}, {"absolute", absd}})); });
         }
     }
 

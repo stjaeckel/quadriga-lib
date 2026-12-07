@@ -29,7 +29,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("fn_rx"),
           py::kw_only(),
           py::arg("center_freq") = py::none(),
-          py::arg("eval_antennas") = true,
+          py::arg("flags") = py::none(),
           qd_python_doc("layout.csv_read"));
 
     m.def("csv_write", &layout_csv_write,
@@ -37,7 +37,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("fn_rx"),
           py::arg("layout"),
           py::kw_only(),
-          py::arg("compact") = true,
+          py::arg("flags") = py::none(),
           py::arg("strict") = py::none(),
           qd_python_doc("layout.csv_write"));
 
@@ -53,7 +53,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("ut") = py::none(),
           py::arg("indoor") = py::none(),
           py::arg("options") = py::none(),
-          py::arg("per_cell") = true,
+          py::arg("flags") = py::none(),
           py::arg("seed") = -1,
           qd_python_doc("layout.generate_layout"));
 
@@ -65,7 +65,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("ut") = py::none(),
           py::arg("indoor") = py::none(),
           py::arg("options") = py::none(),
-          py::arg("per_cell") = true,
+          py::arg("flags") = py::none(),
           py::arg("seed") = -1,
           py::arg("ut_pos") = py::none(),
           py::arg("strict") = py::none(),
@@ -100,7 +100,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::kw_only(),
           py::arg("orientation") = py::none(),
           py::arg("i_node") = py::none(),
-          py::arg("force") = false,
+          py::arg("flags") = py::none(),
           py::arg("strict") = py::none(),
           qd_python_doc("layout.set_orientation"));
 
@@ -109,10 +109,9 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("type").none(false),
           py::arg("args") = py::none(),
           py::kw_only(),
-          py::arg("rx") = false,
+          py::arg("flags") = py::none(),
           py::arg("i_node") = py::none(),
           py::arg("center_freq") = nan,
-          py::arg("evaluate") = true,
           py::arg("strict") = py::none(),
           qd_python_doc("layout.set_antenna"));
 
@@ -122,7 +121,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::kw_only(),
           py::arg("i_node") = py::none(),
           py::arg("share") = py::none(),
-          py::arg("orientation") = true,
+          py::arg("flags") = py::none(),
           py::arg("seed") = -1,
           py::arg("strict") = py::none(),
           qd_python_doc("layout.set_grip"));
@@ -131,7 +130,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("layout_in"),
           py::arg("array"),
           py::kw_only(),
-          py::arg("rx") = false,
+          py::arg("flags") = py::none(),
           py::arg("i_node") = py::none(),
           py::arg("center_freq") = nan,
           py::arg("strict") = py::none(),

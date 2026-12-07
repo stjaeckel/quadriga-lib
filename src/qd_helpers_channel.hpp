@@ -220,7 +220,7 @@ static inline dtype qd_phase_center_freq(double center_freq)
 // Spherical-wave geometry of get_channels_spherical and get_channels_multifreq (frequency independent)
 // - Element positions in GCS: the local positions 'tx_el' [3, n_tx] / 'rx_el' [3, n_rx] (empty = zeros), rotated by
 //   the orientation (bank, tilt, heading) and moved to the array position; tx_pos, tx_ori, rx_pos, rx_ori have 3 values
-// - Paths: fbs, lbs [3, n_path], path_length [n_path]; n_out = n_path, or n_path + 1 with add_fake_los_path (slot 0 is
+// - Paths: fbs, lbs [3, n_path], path_length [n_path]; n_out = n_path, or n_path + 1 with losfirst (slot 0 is
 //   the LOS path, path i_out - 1 in slot i_out)
 // - Writes the departure and arrival angles and the element-pair path length in [m] of output path i_out and link
 //   R = t * n_rx + r to aod, eod, aoa, eoa, len at i_out * n_links + R; each [n_links, n_out]
@@ -240,7 +240,7 @@ static inline arma::uword qd_channels_spherical_geometry(const arma::Mat<dtype> 
                                                          const dtype *tx_pos, const dtype *tx_ori,
                                                          const dtype *rx_pos, const dtype *rx_ori,
                                                          const dtype *fbs, const dtype *lbs, const dtype *path_length,
-                                                         arma::uword n_out, bool add_fake_los_path,
+                                                         arma::uword n_out, bool losfirst,
                                                          dtype *aod, dtype *eod, dtype *aoa, dtype *eoa, dtype *len,
                                                          arma::uvec &i_tx, arma::Mat<dtype> &tx_pos_interp,
                                                          arma::uvec &i_rx, arma::Mat<dtype> &rx_pos_interp,
@@ -287,10 +287,10 @@ static inline arma::uword qd_channels_spherical_geometry(const arma::Mat<dtype> 
     arma::uword true_los_path = 0;
     bool has_los = false;
     dtype shortest_path = qd_los_tolerance(dist_rx_tx);
-    for (arma::uword i_out = add_fake_los_path ? 1 : 0; i_out < n_out; ++i_out)
+    for (arma::uword i_out = losfirst ? 1 : 0; i_out < n_out; ++i_out)
     {
         dtype d_length, d_fbs_lbs;
-        path_lengths(add_fake_los_path ? i_out - 1 : i_out, d_length, d_fbs_lbs);
+        path_lengths(losfirst ? i_out - 1 : i_out, d_length, d_fbs_lbs);
         if (std::abs(d_length - dist_rx_tx) < shortest_path)
             true_los_path = i_out, shortest_path = std::abs(d_length - dist_rx_tx), has_los = true;
     }
@@ -298,8 +298,8 @@ static inline arma::uword qd_channels_spherical_geometry(const arma::Mat<dtype> 
     std::vector<dtype> dr(n_rx);
     for (arma::uword i_out = 0; i_out < n_out; ++i_out)
     {
-        const bool fake_los = add_fake_los_path && i_out == 0;
-        const arma::uword i = add_fake_los_path && i_out != 0 ? i_out - 1 : i_out;
+        const bool fake_los = losfirst && i_out == 0;
+        const arma::uword i = losfirst && i_out != 0 ? i_out - 1 : i_out;
         const dtype *pf = &fbs[3 * i], *pl = &lbs[3 * i];
         const arma::uword o_slice = i_out * n_links;
 
@@ -307,7 +307,7 @@ static inline arma::uword qd_channels_spherical_geometry(const arma::Mat<dtype> 
         if (!fake_los)
             path_lengths(i, d_length, d_fbs_lbs);
 
-        // Slot 0 of add_fake_los_path is the LOS path by definition, also when the TX-RX distance overflows
+        // Slot 0 of losfirst is the LOS path by definition, also when the TX-RX distance overflows
         if (fake_los || (has_los && i_out == true_los_path)) // LOS path
         {
             for (arma::uword t = 0; t < n_tx; ++t)

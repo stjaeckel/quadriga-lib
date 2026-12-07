@@ -168,7 +168,7 @@ TEST_CASE("RPI Internal - Simple Mode (float, GENERIC)")
     compute_aabb(pointsR, sub_cloud_ind, n_sub, n_sub_s, Xmin, Xmax, Ymin, Ymax, Zmin, Zmax);
 
     arma::fmat orig, trivec, tridir;
-    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, "xyz");
     orig.col(0) -= 10.0f;
     orig.col(1) -= 20.0f;
     orig.col(2) -= 30.0f;
@@ -243,7 +243,7 @@ TEST_CASE("RPI Internal - Simple Mode (double, GENERIC)")
     Zmin.at(0) = points.col(2).min(); Zmax.at(0) = points.col(2).max();
 
     arma::mat orig, trivec, tridir;
-    quadriga_lib::icosphere<double>(2, 1.0, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<double>(2, 1.0, orig, nullptr, &trivec, &tridir, "xyz");
     orig.col(0) -= 10.0;
     orig.col(1) -= 20.0;
     orig.col(2) -= 30.0;
@@ -311,7 +311,7 @@ TEST_CASE("RPI Internal - Simple Mode (AVX2 vs GENERIC)")
     compute_aabb(pointsR, sub_cloud_ind, n_sub, n_sub_s, Xmin, Xmax, Ymin, Ymax, Zmin, Zmax);
 
     arma::fmat orig, trivec, tridir;
-    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, "xyz");
     orig.col(0) -= 10.0f;
     orig.col(1) -= 20.0f;
     orig.col(2) -= 30.0f;
@@ -408,7 +408,7 @@ TEST_CASE("RPI Internal - Simple Mode (CUDA vs GENERIC)")
     compute_aabb(pointsR, sub_cloud_ind, n_sub, n_sub_s, Xmin, Xmax, Ymin, Ymax, Zmin, Zmax);
 
     arma::fmat orig, trivec, tridir;
-    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, "xyz");
     orig.col(0) -= 10.0f;
     orig.col(1) -= 20.0f;
     orig.col(2) -= 30.0f;
@@ -513,7 +513,7 @@ TEST_CASE("RPI Internal - Dense Grid (double, GENERIC)")
 
     // Generate ray beams (icosphere with enough resolution to cover the grid)
     arma::mat orig, trivec, tridir;
-    quadriga_lib::icosphere<double>(8, 1.0, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<double>(8, 1.0, orig, nullptr, &trivec, &tridir, "xyz");
     orig.col(0) -= 10.0;
     orig.col(1) -= 20.0;
     orig.col(2) -= 30.0;
@@ -587,7 +587,7 @@ TEST_CASE("RPI Internal - Dense Grid (AVX2 vs GENERIC)")
     compute_aabb(pointsR, sub_cloud_ind, n_sub, n_sub_s, Xmin, Xmax, Ymin, Ymax, Zmin, Zmax);
 
     arma::fmat orig, trivec, tridir;
-    quadriga_lib::icosphere<float>(8, 1.0f, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<float>(8, 1.0f, orig, nullptr, &trivec, &tridir, "xyz");
     orig.col(0) -= 10.0f;
     orig.col(1) -= 20.0f;
     orig.col(2) -= 30.0f;

@@ -28,16 +28,16 @@ assertEqual( L2.antenna_args, { cell( 0, 1 ) } );                               
 assertTrue( isempty( L.antenna ) );                                             % the input stays unchanged
 
 %% Optional inputs: rx with 1-based nodes, a band
-L3 = quadriga_lib.set_antenna_array( L, ant, true, 2 );
+L3 = quadriga_lib.set_antenna_array( L, ant, 'rx', 2 );
 assertEqual( L3.rx.i_antenna, uint32( [ 0; 1 ] ) );
 assertEqual( L3.tx.i_antenna, uint32( [ 0; 0 ] ) );
-L4 = quadriga_lib.set_antenna_array( L, ant, false, [], 3.5e9 );               % one band: the other keeps the generic antenna
+L4 = quadriga_lib.set_antenna_array( L, ant, {}, [], 3.5e9 );                  % one band: the other keeps the generic antenna
 assertEqual( L4.center_freq, [ 2e9; 3.5e9 ] );
 assertEqual( L4.tx.i_antenna, uint32( [ 1; 1 ] ) );
 assertEqual( size( L4.antenna{1} ), [ 1, 2 ] );
 assertEqual( numel( L4.antenna{1}(2).e_theta ), numel( ant.e_theta ) );
 assertEqual( size( L4.antenna{1}(1).e_theta, 3 ), 2 );                          % band 1: the generic antenna (xpol)
-L4b = quadriga_lib.set_antenna( L4, 'dipole', [], true );                       % the Tx arrays pass through C++ unchanged
+L4b = quadriga_lib.set_antenna( L4, 'dipole', [], { 'rx', 'evaluate' } );       % the Tx arrays pass through C++ unchanged
 assertTrue( isequaln( L4b.antenna{1}, L4.antenna{1} ) );
 
 %% Outputs: none
@@ -45,18 +45,18 @@ quadriga_lib.set_antenna_array( L, ant );
 assertTrue( isequaln( ans, L2 ) );
 
 %% Type handling: uint8 indices as a column, single band
-L5 = quadriga_lib.set_antenna_array( L, ant, 0, uint8( [ 1; 2 ] ), single( NaN ) );
+L5 = quadriga_lib.set_antenna_array( L, ant, {}, uint8( [ 1; 2 ] ), single( NaN ) );
 assertTrue( isequaln( L5, L2 ) );
 
 %% Errors
 assert_throws( @() quadriga_lib.set_antenna_array( L ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.set_antenna_array( L, ant, false, [], NaN, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.set_antenna_array( L, ant, {}, [], NaN, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out2( L, ant ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.set_antenna_array( 1, ant ), 'Input ''layout_in'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.set_antenna_array( L, 1 ), 'Input ''array'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.set_antenna_array( L, [ ant, ant ] ), 'Input ''array'' must be a 1x1 struct.' );
-assert_throws( @() quadriga_lib.set_antenna_array( L, ant, false, 0 ), 'Entries in ''i_node'' cannot be 0 (1-based index).' );
-assert_throws( @() quadriga_lib.set_antenna_array( L, ant, false, 3 ), 'Input ''i_node'' has an index outside the nodes of the Tx side.' );   % C++
+assert_throws( @() quadriga_lib.set_antenna_array( L, ant, {}, 0 ), 'Entries in ''i_node'' cannot be 0 (1-based index).' );
+assert_throws( @() quadriga_lib.set_antenna_array( L, ant, {}, 3 ), 'Input ''i_node'' has an index outside the nodes of the Tx side.' );   % C++
 bad = ant;
 bad.e_theta = bad.e_theta(:, :, [ 1, 1 ]);
 assert_throws( @() quadriga_lib.set_antenna_array( L, bad ), 'Input ''array'' is not valid' );                                  % C++

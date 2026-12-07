@@ -40,7 +40,7 @@ assertEqual( class( k.gbsm_seed ), 'int64' );
 assertEqual( k.method, '38.901' );
 assertEqual( k.sos_preset, 'Exp256' );
 assertEqual( k.anchor_freq, 2e9 );
-assertEqual( k.pol_variability, false );
+assertEqual( k.polvar, false );
 assertEqual( numel( k.conf_files ), 4 );
 assertEqual( exist( k.conf_files{2}, 'file' ), 2 );                             % the shipped folder was found
 assertEqual( class( k.layout_hash ), 'uint64' );
@@ -68,7 +68,7 @@ rays = quadriga_lib.generate_rays( Lw );
 assertElementsAlmostEqual( rays{2}(1).tx_pos, [ 1000 - 500 * sqrt( 3 ); 0; 25 ], 'absolute', 1e-6 );
 assertElementsAlmostEqual( rays{3}(1).tx_pos, [ 500 * sqrt( 3 ); 0; 25 ], 'absolute', 1e-6 );
 
-%% Optional inputs: method, o2i_low, pol_variability, anchor_freq, bandwidth, n_ray_max, sos_preset
+%% Optional inputs: method, o2i_low, polvar, anchor_freq, bandwidth, n_ray_max, sos_preset
 Lb = quadriga_lib.init_link_states( L, '38.901_MF_LB', [], [], 2e9, 4e8, 50, '', 5 );
 assertEqual( Lb.links.method, '38.901_MF_LB' );
 assertEqual( Lb.links.bandwidth, 4e8 );
@@ -82,9 +82,9 @@ for m = [ 7, 9 ]
 end
 assertEqual( mod( n(2) - n(1), 2 ), 0 );
 assertTrue( any( n(1) - 7 * ( n(2) - n(1) ) / 2 == [ 1, 2 ] ) );
-L7 = quadriga_lib.init_link_states( L, '38.901_MF', 0.5, 'pol_variability', 3e9, 0, 100, 'Comb256', 5 );
+L7 = quadriga_lib.init_link_states( L, '38.901_MF', 0.5, 'polvar', 3e9, 0, 100, 'Comb256', 5 );
 assertEqual( L7.links.method, '38.901_MF' );
-assertEqual( L7.links.pol_variability, true );
+assertEqual( L7.links.polvar, true );
 assertEqual( L7.links.anchor_freq, 3e9 );
 assertEqual( L7.links.sos_preset, 'Comb256' );
 L8 = quadriga_lib.init_link_states( L, 'quadriga', [], [], 2e9, 0, 100, '', 5 );

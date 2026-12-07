@@ -16,7 +16,7 @@ Convert path interaction coordinates into FBS/LBS positions, path length, and an
 - `n_interact` is a vector of length `n_path` with the number of interactions per path
 - `interact_coord` stores all coordinates concatenated in path order, size `[3, sum(n_interact)]`
 - LOS paths (`n_interact[i] == 0`) get a virtual FBS/LBS at the midpoint between TX and RX
-- Set `reverse_path = true` to swap TX/RX and reverse all interaction sequences
+- The flag `"reverse"` swaps TX/RX and reverses all interaction sequences
 
 ## Declaration:
 ```
@@ -30,7 +30,7 @@ void quadriga_lib::coord2path(
     arma::Mat<dtype> *lbs_pos = nullptr,
     arma::Mat<dtype> *path_angles = nullptr,
     std::vector<arma::Mat<dtype>> *path_coord = nullptr,
-    bool reverse_path = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -38,7 +38,8 @@ void quadriga_lib::coord2path(
 - **`rx_pos`** — Receiver position in Cartesian coordinates; `[3, 1]` or `[1, 3]`
 - **`n_interact`** — Number of interactions per path (0 = LOS); `[n_path]`
 - **`interact_coord`** — Interaction coordinates in path order; must have 3 rows; `[3, sum(n_interact)]`
-- **`reverse_path`** *(optional)* — If `true`, swaps TX/RX and reverses interaction sequences
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"reverse"`: swap TX/RX and reverse the interaction sequences
 
 ## Outputs:
 - **`path_length`** *(optional)* — Absolute path length TX to RX; `[n_path]`
@@ -52,8 +53,10 @@ template <typename dtype>
 void quadriga_lib::coord2path(const double_mat &tx_pos_in, const double_mat &rx_pos_in,
                               const arma::u32_vec &n_interact, const arma::Mat<dtype> &interact_coord,
                               arma::Col<dtype> *path_length, arma::Mat<dtype> *fbs_pos, arma::Mat<dtype> *lbs_pos,
-                              arma::Mat<dtype> *path_angles, std::vector<arma::Mat<dtype>> *path_coord, bool reverse_path)
+                              arma::Mat<dtype> *path_angles, std::vector<arma::Mat<dtype>> *path_coord, const flag_list &flags)
 {
+    flags.check({"reverse"});
+    const bool reverse_path = flags.has("reverse");
     const arma::Mat<dtype> tx_pos = tx_pos_in.view<dtype>();
     const arma::Mat<dtype> rx_pos = rx_pos_in.view<dtype>();
     const dtype *p_tx = qd_xyz(tx_pos, "tx_pos"), *p_rx = qd_xyz(rx_pos, "rx_pos");
@@ -235,7 +238,7 @@ void quadriga_lib::coord2path(const double_mat &tx_pos_in, const double_mat &rx_
 }
 
 template void quadriga_lib::coord2path(const double_mat &tx_pos, const double_mat &rx_pos, const arma::u32_vec &n_interact, const arma::Mat<float> &interact_coord,
-                                       arma::Col<float> *path_length, arma::Mat<float> *fbs_pos, arma::Mat<float> *lbs_pos, arma::Mat<float> *path_angles, std::vector<arma::Mat<float>> *path_coord, bool reverse_path);
+                                       arma::Col<float> *path_length, arma::Mat<float> *fbs_pos, arma::Mat<float> *lbs_pos, arma::Mat<float> *path_angles, std::vector<arma::Mat<float>> *path_coord, const flag_list &flags);
 
 template void quadriga_lib::coord2path(const double_mat &tx_pos, const double_mat &rx_pos, const arma::u32_vec &n_interact, const arma::Mat<double> &interact_coord,
-                                       arma::Col<double> *path_length, arma::Mat<double> *fbs_pos, arma::Mat<double> *lbs_pos, arma::Mat<double> *path_angles, std::vector<arma::Mat<double>> *path_coord, bool reverse_path);
+                                       arma::Col<double> *path_length, arma::Mat<double> *fbs_pos, arma::Mat<double> *lbs_pos, arma::Mat<double> *path_angles, std::vector<arma::Mat<double>> *path_coord, const flag_list &flags);

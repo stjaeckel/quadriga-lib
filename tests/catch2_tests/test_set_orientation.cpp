@@ -60,7 +60,7 @@ TEST_CASE("set_orientation")
         CHECK(N.orientation(2, 10) == 7.0 * D); // A point drop keeps its orientation
         // Empty orientation vector, all nodes, same as zeros
         auto M = make();
-        quadriga_lib::set_orientation(M, arma::vec{0.0, 0.0, 0.0}, {}, false);
+        quadriga_lib::set_orientation(M, arma::vec{0.0, 0.0, 0.0}, {}, {});
         CHECK(arma::abs(M.orientation - N.orientation).max() == 0.0);
     }
     SECTION("the orientation is an offset")
@@ -91,7 +91,7 @@ TEST_CASE("set_orientation")
     }
     SECTION("force: exactly the given orientation on all rows")
     {
-        quadriga_lib::set_orientation(N, arma::vec{1.0 * D, 2.0 * D, 3.0 * D}, {}, true);
+        quadriga_lib::set_orientation(N, arma::vec{1.0 * D, 2.0 * D, 3.0 * D}, {}, "force");
         for (arma::uword r = 0; r < N.n_row(); ++r)
         {
             CHECK(N.orientation(0, r) == 1.0 * D);
@@ -99,11 +99,11 @@ TEST_CASE("set_orientation")
             CHECK(N.orientation(2, r) == 3.0 * D);
         }
         auto M = make();
-        quadriga_lib::set_orientation(M, arma::vec{}, {2}, true); // Empty = 0
+        quadriga_lib::set_orientation(M, arma::vec{}, {2}, "force"); // Empty = 0
         CHECK(arma::abs(M.orientation.cols(6, 9)).max() == 0.0);
         CHECK(arma::abs(M.orientation.col(10) - N0.orientation.col(10)).max() == 0.0);
         // No wrapping
-        quadriga_lib::set_orientation(M, arma::vec{0.0, 0.0, 7.0}, {2}, true);
+        quadriga_lib::set_orientation(M, arma::vec{0.0, 0.0, 7.0}, {2}, "force");
         CHECK(M.orientation(2, 7) == 7.0);
     }
     SECTION("mounted antennas keep their orientation unless forced")
@@ -113,10 +113,10 @@ TEST_CASE("set_orientation")
         CHECK(arma::abs(N.orientation.cols(0, 2) - N0.orientation.cols(0, 2)).max() == 0.0);
         CHECK(arma::abs(N.orientation.col(10) - N0.orientation.col(10)).max() == 0.0);
         CHECK(arma::abs(N.orientation.cols(3, 5) - e0.cols(3, 5)).max() < 1e-13);
-        quadriga_lib::set_orientation(N, arma::vec{1.0, 1.0, 1.0}, {}, false);
+        quadriga_lib::set_orientation(N, arma::vec{1.0, 1.0, 1.0}, {}, {});
         CHECK(arma::abs(N.orientation.cols(0, 2) - N0.orientation.cols(0, 2)).max() == 0.0); // Not even the offset
         CHECK(arma::abs(N.orientation.col(10) - N0.orientation.col(10)).max() == 0.0);
-        quadriga_lib::set_orientation(N, arma::vec{0.1, 0.2, 0.3}, {0, 3}, true);
+        quadriga_lib::set_orientation(N, arma::vec{0.1, 0.2, 0.3}, {0, 3}, "force");
         CHECK(N.orientation(1, 1) == 0.2);
         CHECK(N.orientation(2, 10) == 0.3);
     }
@@ -142,12 +142,13 @@ TEST_CASE("set_orientation - input validation")
     };
     fails("orientation", [&] { set_orientation(N, arma::vec{0.0, 0.0}); });
     fails("orientation", [&] { set_orientation(N, arma::vec{0.0, 0.0, NaN}); });
-    fails("orientation", [&] { set_orientation(N, arma::vec{0.0, arma::datum::inf, 0.0}, {}, true); });
+    fails("orientation", [&] { set_orientation(N, arma::vec{0.0, arma::datum::inf, 0.0}, {}, "force"); });
     fails("i_node", [&] { set_orientation(N, arma::vec{}, {2}); });
-    fails("i_node", [&] { set_orientation(N, arma::vec{}, {0, 5}, true); });
+    fails("i_node", [&] { set_orientation(N, arma::vec{}, {0, 5}, "force"); });
+    fails("unknown flag 'nosuchflag'", [&] { set_orientation(N, arma::vec{}, {}, "nosuchflag"); });
     auto M = N;
     M.orientation.zeros(3, 2);
-    CHECK(has(qd_layout_throws([&] { set_orientation(M, arma::vec{}, {}, true); }), "nodes"));
+    CHECK(has(qd_layout_throws([&] { set_orientation(M, arma::vec{}, {}, "force"); }), "nodes"));
     M = N;
     M.offset = arma::uvec{0};
     CHECK(has(qd_layout_throws([&] { set_orientation(M); }), "nodes"));

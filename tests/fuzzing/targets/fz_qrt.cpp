@@ -7,6 +7,7 @@
 // normalizations of M) and qrt_file_read_raw
 
 #include "fuzz_target.hpp"
+#include "../../catch2_tests/qd_test_flags.hpp"
 
 // One CIR with a LOS path and a path with two interactions, EM (8 Jones values) or scalar (2 values) per frequency
 static std::vector<quadriga_lib::path> two_paths(unsigned i_cir, unsigned n_freq, bool scalar)
@@ -47,7 +48,7 @@ void fuzz_seeds(const fz::seeds &s)
         arma::fvec freq = {3.5e9f, 28.0e9f};
         arma::fmat cir_pos = {{5.0f, 0.0f, 1.5f}, {6.0f, 1.0f, 1.5f}};
         arma::fmat cir_orientation = {{0.0f, 0.0f, 0.1f}, {0.0f, 0.0f, 0.2f}};
-        quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orientation, {"RX0", "RX1"}, {0, 1}, 2, scalar);
+        quadriga_lib::qrt_file_init(fn, freq, cir_pos, cir_orientation, {"RX0", "RX1"}, {0, 1}, 2, qdt_flags({{"scalar", scalar}}));
         for (unsigned i_orig = 0; i_orig < 2; ++i_orig)
         {
             std::vector<quadriga_lib::path> paths = two_paths(0, 2, scalar), more = two_paths(1, 2, scalar);
@@ -103,14 +104,14 @@ void fuzz_one(const uint8_t *data, size_t size)
                     {
                         std::ifstream f(fn, std::ios::binary);
                         auto cache = quadriga_lib::qrt_read_cache_init(fn, &f);
-                        quadriga_lib::qrt_file_read<double>(fn, i_cir, i_orig, uplink, uplink ? 0 : 1, &center_freq, &tx_pos,
+                        quadriga_lib::qrt_file_read<double>(fn, i_cir, i_orig, qdt_flags({{"uplink", uplink}, {"normalize", !uplink}}), &center_freq, &tx_pos,
                                                             &tx_orientation, &rx_pos, &rx_orientation, &fbs_pos, &lbs_pos,
                                                             &path_gain, &path_length, &M, &aod, &eod, &aoa, &eoa,
                                                             &path_coord, &n_interact, &coord, &interact_type,
                                                             &f, &cache);
                     }
                     else
-                        quadriga_lib::qrt_file_read<double>(fn, i_cir, i_orig, uplink, uplink ? 0 : 1, &center_freq, &tx_pos,
+                        quadriga_lib::qrt_file_read<double>(fn, i_cir, i_orig, qdt_flags({{"uplink", uplink}, {"normalize", !uplink}}), &center_freq, &tx_pos,
                                                             &tx_orientation, &rx_pos, &rx_orientation, &fbs_pos, &lbs_pos,
                                                             &path_gain, &path_length, &M, &aod, &eod, &aoa, &eoa,
                                                             &path_coord, &n_interact, &coord, &interact_type); });

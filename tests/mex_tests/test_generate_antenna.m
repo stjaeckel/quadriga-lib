@@ -82,7 +82,7 @@ a = quadriga_lib.generate_antenna('3gpp', [], [], [], 2, [], [], [], [], [], [],
 assertEqual( size(a.e_theta), [7, 13, 2] );
 assertElementsAlmostEqual( real(a.e_theta(:, :, 2)), real(pat.e_theta), 'absolute', 1e-12 );
 
-a = quadriga_lib.generate_antenna('3gpp', 30, [], [], 2, [], [], 1, [], [], [], [], [], true); % apply_weights
+a = quadriga_lib.generate_antenna('3gpp', 30, [], [], 2, [], [], 1, [], [], [], [], [], 'combine'); % flags
 assertEqual( size(a.e_theta), [7, 13] );
 assertElementsAlmostEqual( a.element_pos, [0; 0; 0], 'absolute', 1e-12 );
 
@@ -92,7 +92,7 @@ b = quadriga_lib.generate_antenna('3gpp', single(30), single(3e9), [], int32([2,
 assertElementsAlmostEqual( real(b.e_theta), real(a.e_theta), 'absolute', 1e-12 );
 assertElementsAlmostEqual( imag(b.port_weights), imag(a.port_weights), 'absolute', 1e-6 );         % steer rounded to single
 assertElementsAlmostEqual( b.element_pos, a.element_pos, 'absolute', 1e-6 );         % spacing rounded to single
-a = quadriga_lib.generate_antenna('3gpp', 30, [], [], 2, [], [], 1, [], [], [], [], [], int8(1)); % numeric flag
+a = quadriga_lib.generate_antenna('3gpp', 30, [], [], 2, [], [], 1, [], [], [], [], [], {'combine'}); % flags as a cell array
 assertEqual( size(a.e_theta, 3), 1 );
 
 %% Errors

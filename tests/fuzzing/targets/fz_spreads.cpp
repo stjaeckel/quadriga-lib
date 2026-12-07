@@ -6,6 +6,7 @@
 // calc_xpr with fuzzed (empty, ragged, zero, negative, non-finite) delays, angles and powers
 
 #include "fuzz_target.hpp"
+#include "../../catch2_tests/qd_test_flags.hpp"
 
 void fuzz_seeds(const fz::seeds &) {}
 
@@ -109,7 +110,7 @@ static void run(fz::input &in)
         fz::clean([&]
                   { quadriga_lib::calc_angular_spread<T>(az, el, powers, definition, (mask & 1) ? &as : nullptr, (mask & 2) ? &es : nullptr,
                                                                  (mask & 4) ? &orientation : nullptr, (mask & 8) ? &phi : nullptr,
-                                                                 (mask & 16) ? &theta : nullptr, wrapping, calc_bank_angle, quantize_deg); });
+                                                                 (mask & 16) ? &theta : nullptr, qdt_flags({{"rotate", wrapping}, {"bank", calc_bank_angle}}), quantize_deg); });
     }
 
     // Rician K-factor and cross-polarization ratio
@@ -135,7 +136,7 @@ static void run(fz::input &in)
         const int mask_x = in.ConsumeIntegralInRange<int>(0, 3);
         fz::clean([&]
                   { quadriga_lib::calc_xpr<T>(powers, M, path_length, tx_pos, rx_pos, (mask_x & 1) ? &xpr : nullptr,
-                                                                   (mask_x & 2) ? &pg : nullptr, include_los, window_size); });
+                                                                   (mask_x & 2) ? &pg : nullptr, qdt_flags({{"los", include_los}}), window_size); });
     }
 }
 

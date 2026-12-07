@@ -818,7 +818,7 @@ inline void qd_mex_layout_put(mxArray *, const char *, const T &, std::integral_
 #define QD_ML_LINKS(X)                                                                                                    \
     X(i_tx, 1) X(i_rx, 1) X(i_segment, 1) X(image, 0) X(i_conf, 1) X(conf_names, 0) X(los, 0) X(indoor, 0) X(floor_id, 0)   \
     X(d2d_in, 0) X(o2i_rnd, 0) X(o2i_model, 1) X(gbsm_seed, 0) X(seed, 2) X(method, 0) X(sos_preset, 0) X(anchor_freq, 2)    \
-    X(pol_variability, 2) X(sns_trp, 2) X(bandwidth, 2) X(n_ray_max, 2) X(conf_files, 0) X(layout_hash, 2)
+    X(polvar, 2) X(sns, 2) X(bandwidth, 2) X(n_ray_max, 2) X(conf_files, 0) X(layout_hash, 2)
 #define QD_ML_LAYOUT(X)                                                                                                   \
     X(name, 0) X(tx, 2) X(rx, 2) X(links, 2) X(seed, 2) X(center_freq, 0) X(antenna, 2) X(antenna_cols, 0) X(antenna_args, 2) \
     X(wrap, 0) X(pairing, 2)
@@ -886,10 +886,10 @@ inline quadriga_lib::layout_links qd_mex_struct2links(const mxArray *s, const st
         o.seed = (arma::sword)qd_mex_get_seed(a, var_name + ".seed");
     if (const mxArray *a = qd_mex_layout_get(s, "anchor_freq"))
         o.anchor_freq = qd_mex_get_scalar<double>(a, var_name + ".anchor_freq", 2.0e9);
-    if (const mxArray *a = qd_mex_layout_get(s, "pol_variability"))
-        o.pol_variability = qd_mex_get_scalar<bool>(a, var_name + ".pol_variability", false);
-    if (const mxArray *a = qd_mex_layout_get(s, "sns_trp"))
-        o.sns_trp = qd_mex_get_scalar<bool>(a, var_name + ".sns_trp", false);
+    if (const mxArray *a = qd_mex_layout_get(s, "polvar"))
+        o.polvar = qd_mex_get_scalar<bool>(a, var_name + ".polvar", false);
+    if (const mxArray *a = qd_mex_layout_get(s, "sns"))
+        o.sns = qd_mex_get_scalar<bool>(a, var_name + ".sns", false);
     if (const mxArray *a = qd_mex_layout_get(s, "bandwidth"))
         o.bandwidth = qd_mex_get_scalar<double>(a, var_name + ".bandwidth", 0.0);
     if (const mxArray *a = qd_mex_layout_get(s, "n_ray_max"))
@@ -905,8 +905,8 @@ inline mxArray *qd_mex_links2struct(const quadriga_lib::layout_links &o)
     QD_ML_LINKS(QD_ML_WRITE)
     qd_mex_set_field(s, "seed", qd_mex_copy2matlab(&o.seed));
     qd_mex_set_field(s, "anchor_freq", qd_mex_copy2matlab(&o.anchor_freq));
-    qd_mex_set_field(s, "pol_variability", mxCreateLogicalScalar(o.pol_variability));
-    qd_mex_set_field(s, "sns_trp", mxCreateLogicalScalar(o.sns_trp));
+    qd_mex_set_field(s, "polvar", mxCreateLogicalScalar(o.polvar));
+    qd_mex_set_field(s, "sns", mxCreateLogicalScalar(o.sns));
     qd_mex_set_field(s, "bandwidth", qd_mex_copy2matlab(&o.bandwidth));
     qd_mex_set_field(s, "n_ray_max", qd_mex_copy2matlab(&o.n_ray_max));
     qd_mex_set_field(s, "layout_hash", qd_mex_copy2matlab(&o.layout_hash));

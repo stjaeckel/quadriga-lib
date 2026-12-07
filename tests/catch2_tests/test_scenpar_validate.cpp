@@ -21,6 +21,7 @@
 // determinant of the 3 x 3 correlation matrix.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_gbsm.hpp"
 
@@ -147,7 +148,7 @@ namespace
         CHECK_THROWS_AS(quadriga_lib::scenpar_validate(sp), std::invalid_argument);
         CHECK(sp.size() == 1); // a failed call does not complete the set
 
-        CHECK_NOTHROW(quadriga_lib::scenpar_validate(sp, nullptr, nullptr, false));
+        CHECK_NOTHROW(quadriga_lib::scenpar_validate(sp, nullptr, nullptr, {}));
         CHECK(sp.size() == 171);
         CHECK((sp[key] == value || (value != value && sp[key] != sp[key])));
     }
@@ -298,9 +299,9 @@ TEST_CASE("scenpar_validate - the return value tells if lsp_xcorr is positive de
 
     // Without checks: values outside [-1, 1] and NaN give 'false', not an error
     sp = {{"ds_kf", 3.0}};
-    CHECK_FALSE(quadriga_lib::scenpar_validate(sp, nullptr, nullptr, false));
+    CHECK_FALSE(quadriga_lib::scenpar_validate(sp, nullptr, nullptr, {}));
     sp = {{"ds_kf", QNAN}};
-    CHECK_FALSE(quadriga_lib::scenpar_validate(sp, nullptr, nullptr, false));
+    CHECK_FALSE(quadriga_lib::scenpar_validate(sp, nullptr, nullptr, {}));
 }
 
 TEST_CASE("scenpar_validate - value checks per validation class")
@@ -462,7 +463,7 @@ TEST_CASE("scenpar_validate - value checks per validation class")
         CHECK_NOTHROW(quadriga_lib::scenpar_validate(sp));
         sp = {{"NumClusters", 20.0}, {"NumClusters_min", 21.0}};
         CHECK_THROWS_AS(quadriga_lib::scenpar_validate(sp), std::invalid_argument);
-        CHECK_NOTHROW(quadriga_lib::scenpar_validate(sp, nullptr, nullptr, false));
+        CHECK_NOTHROW(quadriga_lib::scenpar_validate(sp, nullptr, nullptr, {}));
         rejects_value("NumClusters_min", 7.0); // default NumClusters is 6
 
         sp = {{"NF_alpha", 1.53}, {"NF_beta", 1.42}};
@@ -513,7 +514,7 @@ TEST_CASE("scenpar_validate - input validation")
     {
         sp["DS_mu_typo"] = 1.0;
         CHECK_THROWS_AS(quadriga_lib::scenpar_validate(sp, &X, &order), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::scenpar_validate(sp, &X, &order, false), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::scenpar_validate(sp, &X, &order, {}), std::invalid_argument);
         CHECK(sp.size() == 2); // nothing was written
         CHECK(order == std::vector<std::string>{"marker"});
         CHECK((X.n_rows == 2 && X.n_cols == 2 && X(1, 1) == 7.0));
@@ -523,7 +524,14 @@ TEST_CASE("scenpar_validate - input validation")
     {
         sp["GR_epsilon"] = 10.0;
         CHECK_THROWS_AS(quadriga_lib::scenpar_validate(sp), std::invalid_argument);
-        CHECK_THROWS_AS(quadriga_lib::scenpar_validate(sp, nullptr, nullptr, false), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::scenpar_validate(sp, nullptr, nullptr, {}), std::invalid_argument);
+    }
+
+    SECTION("unknown flag")
+    {
+        CHECK_THROWS_WITH(quadriga_lib::scenpar_validate(sp, nullptr, nullptr, "bogus"),
+                          "Input 'flags' has the unknown flag 'bogus'; allowed: 'validate'.");
+        CHECK(sp.size() == 1);
     }
 
     SECTION("'SubpathMethod' is not a numeric key")

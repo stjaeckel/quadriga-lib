@@ -16,6 +16,7 @@
 // a swapped axis changes the size and the values.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
 
 #include "quadriga_lib.hpp"
 
@@ -25,6 +26,7 @@
 #include <vector>
 
 #include "qd_test_diag.hpp"
+#include "qd_test_flags.hpp"
 QD_TEST_DIAG_SWITCH("QD_DIAG_SOS")
 
 namespace
@@ -62,7 +64,7 @@ TEST_CASE("sos_map - cubes are in meshgrid order with one cube per generator")
     arma::vec x = {-3.0, 0.5, 7.0}, y = {2.0, -4.5}, z = {0.0, 1.0, 2.5, 10.0};
 
     std::vector<arma::cube> map;
-    quadriga_lib::sos_map(spatial_freq, phase, x, map, y, z, false, 1);
+    quadriga_lib::sos_map(spatial_freq, phase, x, map, y, z, {}, 1);
     REQUIRE(map.size() == 2);
 
     double max_err = 0.0, max_val = 0.0;
@@ -96,7 +98,7 @@ TEST_CASE("sos_map - omitted grid vectors are a single sample at zero")
     arma::vec x = {-3.0, 0.5, 7.0}, y = {2.0, -4.5}, z = {1.0, 2.5, 10.0, -1.0}, none;
 
     std::vector<arma::cube> map;
-    quadriga_lib::sos_map(spatial_freq, phase, x, map, {}, {}, false, 1);
+    quadriga_lib::sos_map(spatial_freq, phase, x, map, {}, {}, {}, 1);
     REQUIRE(map.size() == 1);
     REQUIRE(map[0].n_rows == 1);
     REQUIRE(map[0].n_cols == 3);
@@ -107,19 +109,19 @@ TEST_CASE("sos_map - omitted grid vectors are a single sample at zero")
 
     // An empty vector means omitted
     std::vector<arma::cube> map_e;
-    quadriga_lib::sos_map(spatial_freq, phase, x, map_e, none, none, false, 1);
+    quadriga_lib::sos_map(spatial_freq, phase, x, map_e, none, none, {}, 1);
     REQUIRE(map_e.size() == 1);
     CHECK(arma::approx_equal(map_e[0], map[0], "absdiff", 0.0));
 
     // x and y
-    quadriga_lib::sos_map(spatial_freq, phase, x, map, y, {}, false, 1);
+    quadriga_lib::sos_map(spatial_freq, phase, x, map, y, {}, {}, 1);
     REQUIRE(map[0].n_rows == 2);
     REQUIRE(map[0].n_cols == 3);
     REQUIRE(map[0].n_slices == 1);
     CHECK(std::abs(map[0](1, 2, 0) - ref_s(spatial_freq, phase, 0, x(2), y(1), 0.0)) < 1e-12);
 
     // x and z without y
-    quadriga_lib::sos_map(spatial_freq, phase, x, map, {}, z, false, 1);
+    quadriga_lib::sos_map(spatial_freq, phase, x, map, {}, z, {}, 1);
     REQUIRE(map[0].n_rows == 1);
     REQUIRE(map[0].n_cols == 3);
     REQUIRE(map[0].n_slices == 4);
@@ -127,7 +129,7 @@ TEST_CASE("sos_map - omitted grid vectors are a single sample at zero")
 
     // Frequencies with one column
     arma::mat f1 = spatial_freq.col(0);
-    quadriga_lib::sos_map(f1, phase, x, map, {}, {}, false, 1);
+    quadriga_lib::sos_map(f1, phase, x, map, {}, {}, {}, 1);
     REQUIRE(map[0].n_cols == 3);
     CHECK(std::abs(map[0](0, 2, 0) - ref_s(f1, phase, 0, x(2), 0.0, 0.0)) < 1e-12);
 }
@@ -138,8 +140,8 @@ TEST_CASE("sos_map - Uniform output, kernels and float")
     arma::vec x = arma::linspace(-20.0, 20.0, 11), y = arma::linspace(-5.0, 9.0, 5);
 
     std::vector<arma::cube> nrm, uni, k0;
-    quadriga_lib::sos_map(spatial_freq, phase, x, nrm, y, {}, false, 1);
-    quadriga_lib::sos_map(spatial_freq, phase, x, uni, y, {}, true, 1);
+    quadriga_lib::sos_map(spatial_freq, phase, x, nrm, y, {}, {}, 1);
+    quadriga_lib::sos_map(spatial_freq, phase, x, uni, y, {}, "uniform", 1);
     quadriga_lib::sos_map(spatial_freq, phase, x, k0, y);
     REQUIRE(uni.size() == 3);
     REQUIRE(k0.size() == 3);
@@ -168,14 +170,14 @@ TEST_CASE("sos_map - a pre-sized output is written in place and a wrong size is 
     arma::vec x = {-3.0, 0.5, 7.0}, y = {2.0, -4.5};
 
     std::vector<arma::cube> ref;
-    quadriga_lib::sos_map(spatial_freq, phase, x, ref, y, {}, false, 1);
+    quadriga_lib::sos_map(spatial_freq, phase, x, ref, y, {}, {}, 1);
     REQUIRE(ref.size() == 2);
 
     std::vector<arma::cube> sized(2);
     sized[0].set_size(2, 3, 1), sized[1].set_size(2, 3, 1);
     sized[0].fill(99.0), sized[1].fill(99.0);
     const double *p0 = sized[0].memptr(), *p1 = sized[1].memptr();
-    quadriga_lib::sos_map(spatial_freq, phase, x, sized, y, {}, false, 1);
+    quadriga_lib::sos_map(spatial_freq, phase, x, sized, y, {}, {}, 1);
     CHECK(sized[0].memptr() == p0);
     CHECK(sized[1].memptr() == p1);
     CHECK(arma::approx_equal(sized[0], ref[0], "absdiff", 0.0));
@@ -184,7 +186,7 @@ TEST_CASE("sos_map - a pre-sized output is written in place and a wrong size is 
     std::vector<arma::cube> wrong(5);
     wrong[0].set_size(4, 4, 4);
     wrong[0].fill(99.0);
-    quadriga_lib::sos_map(spatial_freq, phase, x, wrong, y, {}, false, 1);
+    quadriga_lib::sos_map(spatial_freq, phase, x, wrong, y, {}, {}, 1);
     REQUIRE(wrong.size() == 2);
     CHECK(arma::approx_equal(wrong[0], ref[0], "absdiff", 0.0));
     CHECK(arma::approx_equal(wrong[1], ref[1], "absdiff", 0.0));
@@ -200,7 +202,7 @@ TEST_CASE("sos_map - input validation")
     SECTION("valid baseline")
     {
         CHECK_NOTHROW(quadriga_lib::sos_map(spatial_freq, phase, x, map));
-        CHECK_NOTHROW(quadriga_lib::sos_map(spatial_freq, phase, x, map, y, z, true, 1));
+        CHECK_NOTHROW(quadriga_lib::sos_map(spatial_freq, phase, x, map, y, z, "uniform", 1));
     }
     SECTION("spatial_freq")
     {
@@ -228,15 +230,19 @@ TEST_CASE("sos_map - input validation")
     }
     SECTION("use_kernel")
     {
-        CHECK_THROWS_AS(quadriga_lib::sos_map(spatial_freq, phase, x, map, y, z, false, 3), std::invalid_argument);
+        CHECK_THROWS_AS(quadriga_lib::sos_map(spatial_freq, phase, x, map, y, z, {}, 3), std::invalid_argument);
+    }
+    SECTION("flags")
+    {
+        CHECK_THROWS_WITH(quadriga_lib::sos_map(spatial_freq, phase, x, map, y, z, "bogus"), "Input 'flags' has the unknown flag 'bogus'; allowed: 'uniform'.");
     }
     SECTION("a kernel that is not available")
     {
         // Runs in a build without AVX2 or on a CPU without it; with AVX2 the same call must work
         if (!quadriga_lib::quadriga_lib_has_AVX2())
-            CHECK_THROWS_AS(quadriga_lib::sos_map(spatial_freq, phase, x, map, y, z, false, 2), std::invalid_argument);
+            CHECK_THROWS_AS(quadriga_lib::sos_map(spatial_freq, phase, x, map, y, z, {}, 2), std::invalid_argument);
         else
-            CHECK_NOTHROW(quadriga_lib::sos_map(spatial_freq, phase, x, map, y, z, false, 2));
+            CHECK_NOTHROW(quadriga_lib::sos_map(spatial_freq, phase, x, map, y, z, {}, 2));
     }
     SECTION("a failed call leaves the output untouched")
     {
@@ -261,7 +267,7 @@ TEST_CASE("sos_map - cubes that share one block of memory are filled in place")
     const arma::uword n_pos = 4 * 2 * 3, n_gen = 3;
 
     std::vector<arma::cube> ref;
-    quadriga_lib::sos_map(spatial_freq, phase, x, ref, y, z, false, 1);
+    quadriga_lib::sos_map(spatial_freq, phase, x, ref, y, z, {}, 1);
     REQUIRE(ref.size() == n_gen);
     CHECK(arma::abs(ref[2]).max() > 0.3);
 
@@ -277,8 +283,8 @@ TEST_CASE("sos_map - cubes that share one block of memory are filled in place")
     for (bool uniform : {false, true})
     {
         std::vector<arma::cube> sep;
-        quadriga_lib::sos_map(spatial_freq, phase, x, sep, y, z, uniform, 1);
-        quadriga_lib::sos_map(spatial_freq, phase, x, map, y, z, uniform, 1);
+        quadriga_lib::sos_map(spatial_freq, phase, x, sep, y, z, qdt_flags({{"uniform", uniform}}), 1);
+        quadriga_lib::sos_map(spatial_freq, phase, x, map, y, z, qdt_flags({{"uniform", uniform}}), 1);
         REQUIRE(map.size() == n_gen);
         for (arma::uword g = 0; g < n_gen; ++g)
         {
@@ -298,8 +304,8 @@ TEST_CASE("sos_map - cubes that share one block of memory are filled in place")
     fmap.reserve(n_gen);
     for (arma::uword g = 0; g < n_gen; ++g)
         fmap.emplace_back(fblock.memptr() + g * n_pos, 2, 4, 3, false, true);
-    quadriga_lib::sos_map(ff, pf, xf, fsep, yf, zf, false, 1);
-    quadriga_lib::sos_map(ff, pf, xf, fmap, yf, zf, false, 1);
+    quadriga_lib::sos_map(ff, pf, xf, fsep, yf, zf, {}, 1);
+    quadriga_lib::sos_map(ff, pf, xf, fmap, yf, zf, {}, 1);
     for (arma::uword g = 0; g < n_gen; ++g)
     {
         CHECK(fmap[g].memptr() == fblock.memptr() + g * n_pos);

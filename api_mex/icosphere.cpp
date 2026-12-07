@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_lib.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Site-specific simulation tools
@@ -20,13 +20,15 @@ Construct a geodesic polyhedron from recursive icosahedron subdivision
 
 ## Usage:
 ```
-[ center, length, vert, direction ] = quadriga_lib.icosphere( n_div, radius, direction_xyz );
+[ center, length, vert, direction ] = quadriga_lib.icosphere( n_div, radius, flags );
 ```
 
 ## Inputs:
 - **`n_div`** — Number of subdivisions; generates 20 · n_div² faces
 - **`radius`** — Radius of icosphere in meters; finite and positive
-- **`direction_xyz`** — Output directions in Cartesian (true) or spherical azimuth/elevation (false); default: false
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'xyz'`: output directions in Cartesian coordinates; without it, as spherical azimuth/elevation
 
 ## Outputs:
 - **`center`** — Face center coordinates in Cartesian space; each vector points radially outward
@@ -34,7 +36,7 @@ Construct a geodesic polyhedron from recursive icosahedron subdivision
 - **`length`** — Distance from origin to face plane; equals the magnitude of each `center` vector; `[n_faces, 1]`
 - **`vert`** — Vertex offsets from face center `{x1,y1,z1,x2,y2,z2,x3,y3,z3}`; `[n_faces, 9]`
 - **`direction`** — Directions of the vertex rays; spherical `{az1,el1,az2,el2,az3,el3}` or Cartesian
-  `{x1,y1,z1,x2,y2,z2,x3,y3,z3}` per `direction_xyz` flag; `[n_faces, 6]` or `[n_faces, 9]`
+  `{x1,y1,z1,x2,y2,z2,x3,y3,z3}` (flag `'xyz'`); `[n_faces, 6]` or `[n_faces, 9]`
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
@@ -46,7 +48,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     const arma::uword n_div = qd_mex_get_scalar<arma::uword>(prhs[0], "n_div", 0);
     const double radius = qd_mex_get_scalar<double>(prhs[1], "radius");
-    const bool direction_xyz = (nrhs < 3) ? false : qd_mex_get_scalar<bool>(prhs[2], "direction_xyz", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 3) ? nullptr : prhs[2], {}, "flags");
 
     // Output sizes are known up front; the largest output (20 * n_div^2 faces, 9 values each) must fit into 64 bits,
     // checked before the outputs are allocated (same check and message as in C++)
@@ -54,7 +56,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (n_div != 0 && (n_div > uword_max / n_div || n_div * n_div > uword_max / 180))
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'n_div' is too large.");
     const arma::uword n_faces = 20 * n_div * n_div;
-    const arma::uword n_dir_cols = direction_xyz ? 9 : 6;
+    const arma::uword n_dir_cols = flags.has("xyz") ? 9 : 6;
 
     arma::mat center, vert, direction;
     arma::vec length;
@@ -72,5 +74,5 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::mat *p_vert = vert.empty() ? nullptr : &vert;
     arma::mat *p_direction = direction.empty() ? nullptr : &direction;
 
-    CALL_QD(quadriga_lib::icosphere<double>(n_div, radius, center, p_length, p_vert, p_direction, direction_xyz));
+    CALL_QD(quadriga_lib::icosphere<double>(n_div, radius, center, p_length, p_vert, p_direction, flags));
 }

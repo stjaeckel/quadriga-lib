@@ -68,10 +68,10 @@ lsp_c = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k );
 assertEqual( lsp_c(:, :, 3), ones(3, 2) );
 assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [] ), lsp_c );
 assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [] ), lsp_c );
-lsp_q = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [], 'clip_spreads' );
+lsp_q = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [], 'clip' );
 assertTrue( all( abs( lsp_q(:, 1, 3) - 1 ) > 1e-3 ) );
 
-%% Optional inputs: clip_spreads
+%% Optional inputs: do_clip
 rnd_a = rnd;
 rnd_a(:, 4) = 6;                                                               % large ASD
 lsp_a = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_a );

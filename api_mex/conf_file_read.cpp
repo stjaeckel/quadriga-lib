@@ -144,7 +144,7 @@ Ray struct
 | `gr_eps` | complex double, `[n_freq, 1]` or empty | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | [[ssf_rays]], [[gbsm_rays_from_paths]] |
 | `fbs_pos`, `lbs_pos` | double, `[3, n_ray]` or empty | First- and last-bounce scatterer positions in [m] | [[ssf_scatterers]], [[gbsm_rays_from_paths]] |
 | `fallback` | uint32, `[n_ray, 1]` or empty | 1 = ray lengthened by the solver fallback | [[ssf_scatterers]] |
-| `vis_region` | `[4, n_ray, n_freq]` or empty | Visibility region at the Tx array (TR 38.901 clause 7.6.14.1.3): azimuth of the visible side in [rad] (GCS), vertical side (+1 upper, -1 lower), a/W, b/H in [0, 1]; a/W = b/H = 1: all elements see the ray; empty: no regions | [[ssf_rays]] (flag `"sns_trp"`) |
+| `vis_region` | `[4, n_ray, n_freq]` or empty | Visibility region at the Tx array (TR 38.901 clause 7.6.14.1.3): azimuth of the visible side in [rad] (GCS), vertical side (+1 upper, -1 lower), a/W, b/H in [0, 1]; a/W = b/H = 1: all elements see the ray; empty: no regions | [[ssf_rays]] (flag `"sns"`) |
 
 - **Inputs and outputs**: on output all fields are present, empty where not set. As input, the fields set by all are
   required and the others may be missing (then empty); integer fields accept any real class. Unknown fields are an
@@ -169,7 +169,7 @@ Read and validate a QuaDRiGa scenario configuration file
 - An error is raised if the file cannot be opened or is a directory, or if `fn` is a name (see Inputs)
   that is not a shipped scenario
 - An error with file name and line number for a line that does not follow the
-  [conf file syntax](formats.html#conf-syntax), and with `validate = true`
+  [conf file syntax](formats.html#conf-syntax), and with the flag `'validate'`
   for a value that fails [[scenpar_validate]]
 - The outputs differ from C++: the path-loss model `pl_model` is the field `model` of `plpar`, the C++
   outputs `key_order` and `pl_order` set the order of the fields, and `lsp_xcorr_pd` is called `lsp_xcorr_chk`
@@ -177,7 +177,7 @@ Read and validate a QuaDRiGa scenario configuration file
 ## Usage:
 ```
 [ scenpar, plpar, lsp_xcorr, lsp_xcorr_chk, short_names, ignored_keys ] = ...
-    quadriga_lib.conf_file_read( fn, validate );
+    quadriga_lib.conf_file_read( fn, flags );
 ```
 
 ## Inputs:
@@ -185,8 +185,9 @@ Read and validate a QuaDRiGa scenario configuration file
   [[conf_file_list]]) if it does not end in `.conf` and contains no `/` or `\`; a file without the
   extension is read by its path, e.g. `./name`. The short name of a shipped file is its file name
   without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`; string
-- **`validate`** — `true`: apply the value checks of [[scenpar_validate]]; `false`: only the line
-  grammar is checked; default: true
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default (omitted or `[]`): `{'validate'}`; `{}` = none; a given list replaces the default list
+  - `'validate'`: apply the value checks of [[scenpar_validate]]; without it, only the line grammar is checked
 
 ## Outputs:
 - **`scenpar`** — Scenario parameters; struct with all scenario fields as double scalars in the
@@ -217,7 +218,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
     const std::string fn = qd_mex_get_string(prhs[0], "", "fn");
-    const bool validate = (nrhs < 2) ? true : qd_mex_get_scalar<bool>(prhs[1], "validate", true);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 2) ? nullptr : prhs[1], {"validate"}, "flags");
 
     std::unordered_map<std::string, double> scenpar;
     std::unordered_map<std::string, std::vector<double>> plpar;
@@ -235,7 +236,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     CALL_QD(scenpar = quadriga_lib::conf_file_read(qd_conf_file_path(fn, qd_mex_conf_dir), &pl_model, &plpar,
                                                    p_lsp_xcorr, &lsp_xcorr_chk, &key_order, &pl_order, p_short_names,
-                                                   p_ignored_keys, validate));
+                                                   p_ignored_keys, flags));
 
     // Scenario parameters: numeric keys in canonical order
     plhs[0] = qd_mex_scenpar2struct(scenpar, key_order);

@@ -26,6 +26,7 @@
 // the installed files.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_gbsm.hpp"
 #include "qd_helpers_gbsm.hpp"
@@ -38,6 +39,7 @@
 #include <vector>
 
 #include "qd_test_diag.hpp"
+#include "qd_test_flags.hpp"
 QD_TEST_DIAG_SWITCH("QD_DIAG_CONF")
 
 namespace
@@ -64,7 +66,7 @@ namespace
     // The listing of the given directories only, without the folder of the shipped conf files
     strvec list_own(const strvec &dirs, strvec *files = nullptr, strvec *file_dirs = nullptr, bool parse = true)
     {
-        return quadriga_lib::conf_file_list(dirs, files, file_dirs, parse, false);
+        return quadriga_lib::conf_file_list(dirs, files, file_dirs, qdt_flags({{"shortnames", parse}}));
     }
 
     void print_list(const char *title, const strvec &scen, const strvec &files, const strvec &dirs)
@@ -267,6 +269,12 @@ TEST_CASE("conf_file_list - input validation")
         CHECK(scen == strvec{"M", "Ms", "N", "Ns"});
     }
 
+    SECTION("unknown flag")
+    {
+        CHECK_THROWS_WITH(quadriga_lib::conf_file_list({a.name}, nullptr, nullptr, "bogus"),
+                          "Input 'flags' has the unknown flag 'bogus'; allowed: 'shortnames', 'shipped'.");
+    }
+
     SECTION("outputs that alias inputs")
     {
         strvec d = {a.name, b.name};
@@ -414,7 +422,7 @@ TEST_CASE("conf_file_list - the shipped conf files are listed after the given di
     CHECK(ref_files == files);
 
     // Each shipped file is followed by its short name, the file name without the prefix
-    const strvec bare = quadriga_lib::conf_file_list({}, nullptr, nullptr, false);
+    const strvec bare = quadriga_lib::conf_file_list({}, nullptr, nullptr, "shipped");
     REQUIRE(shipped.size() == 2 * bare.size());
     for (size_t i = 0; i < bare.size(); ++i)
     {

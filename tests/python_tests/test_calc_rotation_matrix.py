@@ -57,11 +57,11 @@ class test_case(unittest.TestCase):
 
     def test_transposed(self):
         out = quadriga_lib.tools.calc_rotation_matrix(self.ori)
-        npt.assert_array_equal(quadriga_lib.tools.calc_rotation_matrix(self.ori, transposed=None), out)
-        npt.assert_array_equal(quadriga_lib.tools.calc_rotation_matrix(self.ori, transposed=False), out)
-        out_t = quadriga_lib.tools.calc_rotation_matrix(self.ori, transposed=True)
+        npt.assert_array_equal(quadriga_lib.tools.calc_rotation_matrix(self.ori, flags=None), out)
+        npt.assert_array_equal(quadriga_lib.tools.calc_rotation_matrix(self.ori, flags=[]), out)
+        out_t = quadriga_lib.tools.calc_rotation_matrix(self.ori, flags="transpose")
         npt.assert_allclose(out_t[:, 0, 0].reshape(3, 3), out[:, 0, 0].reshape(3, 3).T, atol=1e-14, rtol=0)
-        out_k = quadriga_lib.tools.calc_rotation_matrix(orientation=self.ori, transposed=True)
+        out_k = quadriga_lib.tools.calc_rotation_matrix(orientation=self.ori, flags=["transpose"])
         npt.assert_array_equal(out_k, out_t)
 
     def test_array_layout_and_dtype(self):
@@ -85,8 +85,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.tools.calc_rotation_matrix(np.zeros((3, 0)))
         self.assertIn("empty", str(ctx.exception))
         with self.assertRaises(TypeError) as ctx:
-            quadriga_lib.tools.calc_rotation_matrix(self.ori, transposed=2.5)
-        self.assertIn("transposed", str(ctx.exception))
+            quadriga_lib.tools.calc_rotation_matrix(self.ori, flags=2.5)
+        self.assertIn("flags", str(ctx.exception))
         with self.assertRaises(TypeError):
             quadriga_lib.tools.calc_rotation_matrix()
         with self.assertRaises(TypeError):

@@ -29,11 +29,11 @@ else
     tic;
     switch recipe
         case 'lib'
-            [freq, ase] = quadriga_lib.sos_generate(acf, dist, N, n_dim, true, 300, true, 0.005, 15/49.75, 0, seed);
+            [freq, ase] = quadriga_lib.sos_generate(acf, dist, N, n_dim, 300, 0.005, 15/49.75, 0, seed);
         case 'paper'
-            [freq, ase] = quadriga_lib.sos_generate(acf, dist, N, n_dim, false, 28, true, 0, 15/49.75, 0, seed);
+            [freq, ase] = quadriga_lib.sos_generate(acf, dist, N, n_dim, 28, 0, 15/49.75, 0, seed, 'random');
         case 'lib02'
-            [freq, ase] = quadriga_lib.sos_generate(acf, dist, N, n_dim, true, 300, true, 0.002, 15/49.75, 0, seed);
+            [freq, ase] = quadriga_lib.sos_generate(acf, dist, N, n_dim, 300, 0.002, 15/49.75, 0, seed);
         otherwise, error('Unknown recipe.');
     end
     sec = toc; n_pass = numel(ase);

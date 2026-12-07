@@ -5,7 +5,7 @@
 // Tests of quadriga_lib::get_channels_multifreq: input validation, output sizes, agreement with
 // get_channels_spherical at a single frequency, delays for radio and acoustic propagation speeds, interpolation
 // of path gain (linear) and M (SLERP) between input frequencies and clamping outside them, unsorted frequency
-// grids, frequency-dependent patterns and coupling, add_fake_los_path, 0 paths, the complex output, aliasing, the
+// grids, frequency-dependent patterns and coupling, losfirst, 0 paths, the complex output, aliasing, the
 // tilt convention and the AVX2 kernel. Oracles are closed-form path lengths and phases (k L) on axis-aligned
 // geometry and the single-frequency function.
 
@@ -60,7 +60,7 @@ TEST_CASE("Multifreq - fbs_pos with columns but no rows throws")
         REQUIRE_THROWS_AS(
             quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                                   {10.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
-                                                  fbs, lbs, pg, pl, M, fi, fo, cc, dl, qdt_flags({{"add_fake_los_path", fake_los}})),
+                                                  fbs, lbs, pg, pl, M, fi, fo, cc, dl, qdt_flags({{"losfirst", fake_los}})),
             std::invalid_argument);
 }
 
@@ -177,7 +177,7 @@ TEST_CASE("Multifreq - Non-positive propagation speed throws")
         std::invalid_argument);
     CHECK_THROWS_WITH(quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, {10.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                                            fbs, lbs, pg, pl, M, fi, fo, cc, dl, "bogus"),
-                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'use_absolute_delays', 'add_fake_los_path'.");
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'absolute', 'losfirst'.");
 }
 
 TEST_CASE("Multifreq - Non-finite TX or RX position or orientation throws")
@@ -202,7 +202,7 @@ TEST_CASE("Multifreq - Non-finite TX or RX position or orientation throws")
                                                      {v(6), v(7), v(8)}, {v(9), v(10), v(11)},
                                                      no_paths ? fbs_0 : fbs, no_paths ? fbs_0 : fbs,
                                                      no_paths ? pg_0 : pg, no_paths ? pl_0 : pl,
-                                                     no_paths ? M_0 : M, fi, fo, cc, dl, {"use_absolute_delays", "add_fake_los_path"});
+                                                     no_paths ? M_0 : M, fi, fo, cc, dl, {"absolute", "losfirst"});
     };
     const arma::vec base = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0};
     CHECK_NOTHROW(call(base, false));
@@ -268,7 +268,7 @@ TEST_CASE("Multifreq - Fake LOS adds extra path slice")
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {10.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           fbs, lbs, pg, pl, M, fi, fo, cc, dl,
-                                          "add_fake_los_path"); // add_fake_los_path = true
+                                          "losfirst");
 
     REQUIRE(cc[0].n_slices == 2); // 1 path + 1 fake LOS = 2
 }
@@ -310,7 +310,7 @@ TEST_CASE("Multifreq - Matches get_channels_spherical for single freq, single en
                                           {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                           {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                           fbs, fbs, pg_vec, pl_vec, M_single,
-                                          cc_ref, dl_ref, fc, "use_absolute_delays");
+                                          cc_ref, dl_ref, fc, "absolute");
 
     // Multi-frequency version
     std::vector<arma::cube> dl;
@@ -319,7 +319,7 @@ TEST_CASE("Multifreq - Matches get_channels_spherical for single freq, single en
                                           {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                           {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                           fbs, fbs, pg_mat, pl_vec, M_multi,
-                                          fi, fo, cc, dl, "use_absolute_delays");
+                                          fi, fo, cc, dl, "absolute");
 
     REQUIRE(cc.size() == 1);
     CHECK(arma::approx_equal(cc[0], cc_ref, "absdiff", 5e-6));
@@ -347,7 +347,7 @@ TEST_CASE("Multifreq - Speed of sound produces correct acoustic delays")
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {5.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           fbs, lbs, pg, pl, M, fi, fo, cc, dl,
-                                          "use_absolute_delays", c_sound);
+                                          "absolute", c_sound);
 
     double expected_delay = 5.0 / c_sound; // ~14.577 ms
     CHECK(std::abs(dl[0](0, 0, 0) - expected_delay) < 1e-12);
@@ -381,12 +381,12 @@ TEST_CASE("Multifreq - Radio vs acoustic delays differ by speed ratio")
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {dist, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           fbs, lbs, pg, pl, M, fi, fo, cc_r, dl_r,
-                                          "use_absolute_delays", c_radio);
+                                          "absolute", c_radio);
 
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {dist, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           fbs, lbs, pg, pl, M, fi, fo, cc_a, dl_a,
-                                          "use_absolute_delays", c_sound);
+                                          "absolute", c_sound);
 
     double ratio = dl_a[0](0, 0, 0) / dl_r[0](0, 0, 0);
     CHECK(std::abs(ratio - c_radio / c_sound) < 1e-6);
@@ -448,7 +448,7 @@ TEST_CASE("Multifreq - Path gain linearly interpolated across frequency")
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {10.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           fbs, lbs, pg, pl, M, fi, fo, cc, dl,
-                                          "use_absolute_delays", 299792458.0);
+                                          "absolute", 299792458.0);
 
     double amp = std::abs(cc[0](0, 0, 0));
     double expected_amp = std::sqrt(2.5); // Linear interpolation of gain, then sqrt
@@ -475,7 +475,7 @@ TEST_CASE("Multifreq - M interpolated with SLERP (phase rotation)")
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {10.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           fbs, lbs, pg, pl, M, fi, fo, cc, dl,
-                                          "use_absolute_delays", 299792458.0);
+                                          "absolute", 299792458.0);
 
     // SLERP at midpoint: phase = 45° → both re and im components should be similar magnitude
     double amp = std::abs(cc[0](0, 0, 0));
@@ -663,7 +663,7 @@ TEST_CASE("Multifreq - Acoustic woofer dominates at low freq, tweeter at high fr
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {2.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           fbs, lbs, pg, pl, M, fi, fo, cc, dl,
-                                          "use_absolute_delays", 343.0);
+                                          "absolute", 343.0);
 
     // At 200 Hz: woofer (col 0) should dominate over tweeter (col 1)
     double woof_200 = std::abs(cc[0](0, 0, 0));
@@ -768,7 +768,7 @@ TEST_CASE("Multifreq - Different frequencies produce different phases")
     std::vector<arma::cx_cube> cc;
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {10.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
-                                          fbs, lbs, pg, pl, M, fi, fo, cc, dl, "use_absolute_delays");
+                                          fbs, lbs, pg, pl, M, fi, fo, cc, dl, "absolute");
 
     // Amplitudes should be the same (same gain, same antenna)
     double a0 = std::abs(cc[0](0, 0, 0));
@@ -809,7 +809,7 @@ TEST_CASE("Multifreq - LOS and NLOS paths have different delays")
     std::vector<arma::cx_cube> cc;
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {10.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
-                                          fbs, lbs, pg, pl, M, fi, fo, cc, dl, "use_absolute_delays");
+                                          fbs, lbs, pg, pl, M, fi, fo, cc, dl, "absolute");
 
     double delay_los = dl[0](0, 0, 0);
     double delay_nlos = dl[0](0, 0, 1);
@@ -895,7 +895,7 @@ TEST_CASE("Multifreq - Frequencies, propagation speed and path gains are checked
                    const arma::mat &g, const arma::vec &f, const arma::vec &f_new, double speed)
     {
         quadriga_lib::get_channels_multifreq(t, r, {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0}, {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
-                                             fbs, fbs, g, pl, M, f, f_new, cc, dl, "use_absolute_delays", speed);
+                                             fbs, fbs, g, pl, M, f, f_new, cc, dl, "absolute", speed);
     };
     const arma::vec f = {1.0e9, 2.0e9}, f_new = {1.5e9};
     REQUIRE_NOTHROW(run(tx, rx, pg, f, f_new, 299792458.0));
@@ -960,7 +960,7 @@ TEST_CASE("Multifreq - Multiple freq entries with varying path gain")
     std::vector<arma::cx_cube> cc;
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {10.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
-                                          fbs, lbs, pg, pl, M, fi, fo, cc, dl, "use_absolute_delays");
+                                          fbs, lbs, pg, pl, M, fi, fo, cc, dl, "absolute");
 
     // At exact freq entries: amplitude = sqrt(gain)
     double a0 = std::abs(cc[0](0, 0, 0));
@@ -990,7 +990,7 @@ TEST_CASE("Multifreq - Absolute delay includes LOS, relative subtracts it")
     // Absolute
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {dist, 0.0, 0.0}, {0.0, 0.0, 0.0},
-                                          fbs, lbs, pg, pl, M, fi, fo, cc_a, dl_a, "use_absolute_delays");
+                                          fbs, lbs, pg, pl, M, fi, fo, cc_a, dl_a, "absolute");
     // Relative
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {dist, 0.0, 0.0}, {0.0, 0.0, 0.0},
@@ -1016,7 +1016,7 @@ TEST_CASE("Multifreq - Sweep: amplitude stable, phase varies with frequency")
     std::vector<arma::cx_cube> cc;
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {10.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
-                                          fbs, lbs, pg, pl, M, fi, fo, cc, dl, "use_absolute_delays");
+                                          fbs, lbs, pg, pl, M, fi, fo, cc, dl, "absolute");
 
     // All amplitudes should be identical (same antenna, same gain)
     double amp_ref = std::abs(cc[0](0, 0, 0));
@@ -1085,7 +1085,7 @@ TEST_CASE("Multifreq - Acoustic single-bounce produces NLOS delay > LOS")
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {3.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           fbs, lbs, pg, pl, M, fi, fo, cc, dl,
-                                          "use_absolute_delays", c_sound);
+                                          "absolute", c_sound);
 
     CHECK(dl[0](0, 0, 0) < dl[0](0, 0, 1));
     CHECK(std::abs(dl[0](0, 0, 0) - d_los / c_sound) < 1e-10);
@@ -1114,7 +1114,7 @@ TEST_CASE("Multifreq - Air absorption increases with frequency (acoustic)")
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {5.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           fbs, lbs, pg, pl, M, fi, fo, cc, dl,
-                                          "use_absolute_delays", c_sound);
+                                          "absolute", c_sound);
 
     // Amplitude should decrease with frequency
     double a_lo = std::abs(cc[0](0, 0, 0));
@@ -1186,10 +1186,10 @@ TEST_CASE("Multifreq - Reversed freq_new order gives consistent results")
 
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {10.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
-                                          fbs, lbs, pg, pl, M, fi, fo_fwd, cc_f, dl_f, "use_absolute_delays");
+                                          fbs, lbs, pg, pl, M, fi, fo_fwd, cc_f, dl_f, "absolute");
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {10.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
-                                          fbs, lbs, pg, pl, M, fi, fo_rev, cc_r, dl_r, "use_absolute_delays");
+                                          fbs, lbs, pg, pl, M, fi, fo_rev, cc_r, dl_r, "absolute");
 
     // Forward[0] = Reverse[1] and vice versa
     CHECK(arma::approx_equal(cc_f[0], cc_r[1], "absdiff", 1e-12));
@@ -1231,7 +1231,7 @@ TEST_CASE("Multifreq - Unsorted freq is not clamped to first entry")
     quadriga_lib::get_channels_multifreq(tx, rx, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           {10.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                           fbs, lbs, pg, pl, M, fi, fo, cc, dl,
-                                          "use_absolute_delays", 343.0);
+                                          "absolute", 343.0);
 
     REQUIRE(cc.size() == 5);
 
@@ -1281,7 +1281,7 @@ TEST_CASE("Multifreq - NLOS delay and phase follow path_length")
         std::vector<arma::cube> dl;
         std::vector<arma::cx_cube> cc;
         quadriga_lib::get_channels_multifreq<double>(va, va, {0, 0, 0}, {0, 0, 0}, {100, 0, 0}, {0, 0, 0},
-                                                     fbs, lbs, pg, pl, M, fi, fo, cc, dl, "use_absolute_delays");
+                                                     fbs, lbs, pg, pl, M, fi, fo, cc, dl, "absolute");
         for (arma::uword f = 0; f < fo.n_elem; ++f)
         {
             const double k = 2.0 * arma::datum::pi * fo(f) / C;
@@ -1300,11 +1300,11 @@ TEST_CASE("Multifreq - NLOS delay and phase follow path_length")
     std::vector<arma::cube> dl;
     std::vector<arma::cx_cube> cc;
     quadriga_lib::get_channels_multifreq<double>(va, va, {0, 0, 0}, {0, 0, 0}, {100, 0, 0}, {0, 0, 0},
-                                                 fbs, lbs, pg, pl, M, fi, fo, cc, dl, "use_absolute_delays", 343.0);
+                                                 fbs, lbs, pg, pl, M, fi, fo, cc, dl, "absolute", 343.0);
     CHECK(std::abs(dl[0](0) * 343.0 - L_true) < 1e-6);
 }
 
-TEST_CASE("Multifreq - add_fake_los_path layout")
+TEST_CASE("Multifreq - losfirst layout")
 {
     // Always one extra output path; slot 0 holds the LOS path (zero power if none was found);
     // if a LOS path was present, its original slot holds a zero-power path.
@@ -1322,7 +1322,7 @@ TEST_CASE("Multifreq - add_fake_los_path layout")
     // Case 1: LOS path at input index 1
     F.col(1) = arma::vec({25, 0, 0});
     quadriga_lib::get_channels_multifreq<double>(va, va, {0, 0, 0}, {0, 0, 0}, {50, 0, 0}, {0, 0, 0}, F, F, pg, PL, M, fi, fo,
-                                                 cc, dl, {"use_absolute_delays", "add_fake_los_path"});
+                                                 cc, dl, {"absolute", "losfirst"});
     REQUIRE(cc[0].n_slices == 4);
     arma::vec p = arma::vectorise(arma::square(arma::abs(cc[0])));
     CHECK(std::abs(p(0) - 1.0) < 1e-9);
@@ -1334,7 +1334,7 @@ TEST_CASE("Multifreq - add_fake_los_path layout")
     // Case 2: no LOS path
     F.col(1) = arma::vec({25, 10, 0});
     quadriga_lib::get_channels_multifreq<double>(va, va, {0, 0, 0}, {0, 0, 0}, {50, 0, 0}, {0, 0, 0}, F, F, pg, PL, M, fi, fo,
-                                                 cc, dl, {"use_absolute_delays", "add_fake_los_path"});
+                                                 cc, dl, {"absolute", "losfirst"});
     REQUIRE(cc[0].n_slices == 4);
     p = arma::vectorise(arma::square(arma::abs(cc[0])));
     CHECK(p(0) == 0.0);
@@ -1344,10 +1344,10 @@ TEST_CASE("Multifreq - add_fake_los_path layout")
     CHECK(std::abs(dl[0](0) * C - 50.0) < 1e-6);
 }
 
-TEST_CASE("Multifreq - 0 paths with add_fake_los_path")
+TEST_CASE("Multifreq - 0 paths with losfirst")
 {
     // The output holds exactly the zero-power LOS path for every output frequency; its delays per antenna pair equal
-    // those of a real LOS path with the same geometry; without add_fake_los_path, the outputs are empty
+    // those of a real LOS path with the same geometry; without losfirst, the outputs are empty
     const double C = 299792458.0;
     auto tx = quadriga_lib::generate_antenna<double>("omni", 10.0);
     quadriga_lib::copy_element(tx, 0, {1});
@@ -1370,9 +1370,9 @@ TEST_CASE("Multifreq - 0 paths with add_fake_los_path")
         std::vector<arma::cube> dl, dlL;
         std::vector<arma::cx_cube> cc, ccL;
         quadriga_lib::get_channels_multifreq<double>(txv, rxv, {Tx, Ty, Tz}, {0, 0, 0.3}, {Rx, Ry, Rz}, {0, 0, -0.2},
-                                                     f0, f0, g0, e, M0, fin, fout, cc, dl, qdt_flags({{"use_absolute_delays", abs_delays}, {"add_fake_los_path", true}}));
+                                                     f0, f0, g0, e, M0, fin, fout, cc, dl, qdt_flags({{"absolute", abs_delays}, {"losfirst", true}}));
         quadriga_lib::get_channels_multifreq<double>(txv, rxv, {Tx, Ty, Tz}, {0, 0, 0.3}, {Rx, Ry, Rz}, {0, 0, -0.2},
-                                                     fL, fL, gL, len, ML, fin, fout, ccL, dlL, qdt_flags({{"use_absolute_delays", abs_delays}, {"add_fake_los_path", true}}));
+                                                     fL, fL, gL, len, ML, fin, fout, ccL, dlL, qdt_flags({{"absolute", abs_delays}, {"losfirst", true}}));
         REQUIRE(cc.size() == 2);
         for (size_t f = 0; f < 2; ++f)
         {
@@ -1394,17 +1394,17 @@ TEST_CASE("Multifreq - 0 paths with add_fake_los_path")
     std::vector<arma::cube> dl;
     std::vector<arma::cx_cube> cc;
     quadriga_lib::get_channels_multifreq<double>(ov, ov, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                                 f0, f0, g0, e, M0, fin, fin, cc, dl, {"use_absolute_delays", "add_fake_los_path"});
+                                                 f0, f0, g0, e, M0, fin, fin, cc, dl, {"absolute", "losfirst"});
     REQUIRE(dl.size() == 1);
     REQUIRE(dl[0].n_elem == 1);
     CHECK(std::abs(dl[0](0) - 10.0 / C) < 1e-20);
     CHECK(cc[0](0) == 0.0);
     quadriga_lib::get_channels_multifreq<double>(ov, ov, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                                 f0, f0, g0, e, M0, fin, fin, cc, dl, "use_absolute_delays");
-    CHECK(dl[0].n_slices == 0); // without add_fake_los_path: empty outputs
+                                                 f0, f0, g0, e, M0, fin, fin, cc, dl, "absolute");
+    CHECK(dl[0].n_slices == 0); // without losfirst: empty outputs
 }
 
-TEST_CASE("Multifreq - 0 paths without add_fake_los_path")
+TEST_CASE("Multifreq - 0 paths without losfirst")
 {
     // Empty outputs of size [n_rx_ports, n_tx_ports, 0] for every output frequency
     auto tx = quadriga_lib::generate_antenna<double>("omni", 10.0);
@@ -1422,7 +1422,7 @@ TEST_CASE("Multifreq - 0 paths without add_fake_los_path")
         std::vector<arma::cube> dl;
         quadriga_lib::get_channels_multifreq<double>(txv, rxv, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
                                                      k == 0 ? f0 : fx, k == 0 ? f0 : fx, k == 0 ? g0 : gx, e,
-                                                     k == 0 ? M0 : Mx, fin, fout, cc, dl, "use_absolute_delays");
+                                                     k == 0 ? M0 : Mx, fin, fout, cc, dl, "absolute");
         REQUIRE(cc.size() == 2);
         REQUIRE(dl.size() == 2);
         for (size_t f = 0; f < 2; ++f)
@@ -1439,7 +1439,7 @@ TEST_CASE("Multifreq - 0 paths without add_fake_los_path")
     std::vector<arma::cx_cube> cc;
     std::vector<arma::cube> dl;
     CHECK_THROWS_AS(quadriga_lib::get_channels_multifreq<double>(txv, rxv, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                                                 f0, f0, g0, e, M0, fin, arma::vec(), cc, dl, "use_absolute_delays"),
+                                                                 f0, f0, g0, e, M0, fin, arma::vec(), cc, dl, "absolute"),
                     std::invalid_argument);
 }
 

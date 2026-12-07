@@ -6,6 +6,7 @@
 // path_to_tube (radius, edge count, turns) and generate_diffraction_paths (all levels of detail, EM and scalar mode)
 
 #include "fuzz_target.hpp"
+#include "../../catch2_tests/qd_test_flags.hpp"
 
 void fuzz_seeds(const fz::seeds &) {}
 
@@ -79,7 +80,7 @@ static void run(fz::input &in)
                   { quadriga_lib::coord2path<T>({p[0], p[1], p[2]}, {p[3], p[4], p[5]}, n_interact, interact_coord,
                                                 (mask & 1) ? &path_length : nullptr, (mask & 2) ? &fbs_pos : nullptr,
                                                 (mask & 4) ? &lbs_pos : nullptr, (mask & 8) ? &path_angles : nullptr,
-                                                (mask & 16) ? &path_coord : nullptr, reverse); });
+                                                (mask & 16) ? &path_coord : nullptr, qdt_flags({{"reverse", reverse}})); });
     }
 
     // IRS segments
@@ -95,7 +96,8 @@ static void run(fz::input &in)
         const bool rev_1 = in.ConsumeBool(), rev_2 = in.ConsumeBool(), use_active = in.ConsumeBool();
         fz::clean([&]
                   { quadriga_lib::combine_irs_coord<T>({irs[0], irs[1], irs[2]}, n_interact_1, coord_1, n_interact_2, coord_2,
-                                                       n_interact, interact_coord, rev_1, rev_2, fz::opt(use_active, active_path)); });
+                                                       n_interact, interact_coord, qdt_flags({{"reverse1", rev_1}, {"reverse2", rev_2}}),
+                                                       fz::opt(use_active, active_path)); });
     }
 
     // Tubes around a path; up to 16 points, up to 16 edges
@@ -115,7 +117,7 @@ static void run(fz::input &in)
         const int lod = in.ConsumeIntegralInRange<int>(-1, 8);
         const bool scalar_mode = in.ConsumeBool();
         arma::Cube<T> ray_x, ray_y(in.size(2), in.size(2), in.size(2)), ray_z, weight;
-        fz::clean([&] { quadriga_lib::generate_diffraction_paths<T>(orig, dest, frequency, lod, ray_x, ray_y, ray_z, weight, scalar_mode); });
+        fz::clean([&] { quadriga_lib::generate_diffraction_paths<T>(orig, dest, frequency, lod, ray_x, ray_y, ray_z, weight, qdt_flags({{"scalar", scalar_mode}})); });
     }
 }
 

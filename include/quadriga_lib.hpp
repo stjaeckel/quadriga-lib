@@ -61,7 +61,7 @@ namespace quadriga_lib
         const arma::u32_vec &sub_mesh_ind = arma::u32_vec(), // Optional: Sub-mesh index, 0-based, [n_sub]
         const arma::fmat &aabb = arma::fmat(),               // Axis-aligned bounding boxes for the sub-meshes, Size [ n_sub, 6 ]
         const arma::fmat &rx_points = arma::fmat(),          // Receive points in 3D Space, Size: [n_points, 3]
-        bool scalar_mode = false);                           // Switch for EM mode or scalar mode
+        const flag_list &flags = {});                        // Options "scalar" (scalar (acoustic) path layout; without: EM); default: none
 
     // Flag rays for subdivision
     void ray_subdivide_flag(
@@ -108,8 +108,7 @@ namespace quadriga_lib
         float min_gain_dB = -140.0f,                                         // Minimum gain below which a path is terminated
         float subdivision_tolerance = 3.0f,                                  // Max. beam edge length in [m] before subdivision
         float thin_slab_threshold = 0.15f,                                   // Resolve threshold on the round-trip in-slab amplitude, 0 to 1
-        bool refraction_mode = true,                                         // Switch for straight-path / refraction
-        bool scalar_mode = false,                                            // Switch for EM mode or scalar mode
+        const flag_list &flags = {"refract"},                                // Options "refract" (refraction; without: straight-path transmission), "scalar" (scalar (acoustic) mode; without: EM)
         const arma::u32_vec &n_interact_in = arma::u32_vec(),                // Optional: Externally computed intersection count per ray, skips the internal intersector, [n_ray]
         const arma::u32_vec &fbs_ind_in = arma::u32_vec(),                   // Optional: Externally computed 1-based FBS face index, 0 = no hit, [n_ray]
         const arma::u32_vec &sbs_ind_in = arma::u32_vec(),                   // Optional: Externally computed 1-based SBS face index, 0 = no hit, [n_ray]

@@ -34,9 +34,9 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, flags, a
   one building model; `[]` = the share of TR 38.901 Table 7.8-1 (0.5); default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
   default: none
-  - `'pol_variability'`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
-  - `'sns_trp'`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause
-    7.6.14.1.3, see [[ssf_rays]]), stored in the links as `sns_trp`; [[generate_rays]] then draws the regions, and the
+  - `'polvar'`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
+  - `'sns'`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause
+    7.6.14.1.3, see [[ssf_rays]]), stored in the links as `sns`; [[generate_rays]] then draws the regions, and the
     channels and the `'rsrp'` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys
     gives no regions
 - **`anchor_freq`** — Anchor frequency of `'38.901_MF'` and `'38.901_MF_LB'` in [Hz]; default: 2e9

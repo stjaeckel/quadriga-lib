@@ -14,7 +14,7 @@ if exist(fn, 'file')
 end
 check_error(@() quadriga_lib.obj_file_read(fn), 0, fn);
 
-% A material name with printf directives that is not in the material table, read with csv_strict = true.
+% A material name with printf directives that is not in the material table, read with the flag 'strictmtl'.
 % The material lookup runs only when the material index output (9th) is requested.
 fn = 'error_text_percent.obj';
 mtl = '%s%s%s%s%s%s%s%s%s%s%s%s%n';
@@ -26,7 +26,7 @@ fprintf(f, '%s\n', 'v 0 1 0');
 fprintf(f, '%s\n', ['usemtl ', mtl]);
 fprintf(f, '%s\n', 'f 1 2 3');
 fclose(f);
-check_error(@() quadriga_lib.obj_file_read(fn, '', true), 9, mtl);
+check_error(@() quadriga_lib.obj_file_read(fn, '', 'strictmtl'), 9, mtl);
 delete(fn);
 
 end

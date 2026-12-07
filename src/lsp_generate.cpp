@@ -117,7 +117,7 @@ arma::cube quadriga_lib::lsp_generate(
     const double_mat &rx_pos,
     const arma::mat &rnd,
     const arma::mat &sf_sigma_dB = arma::mat(),
-    const flag_list &flags = {"cholesky", "clip_spreads"},
+    const flag_list &flags = {"cholesky", "clip"},
     arma::vec *abs_toa = nullptr,
     arma::cx_mat *gr_eps = nullptr,
     arma::mat *eod_offset_deg = nullptr,
@@ -135,10 +135,10 @@ arma::cube quadriga_lib::lsp_generate(
 - **`sf_sigma_dB`** *(optional)* — SF standard deviation in [dB] (e.g. from [[path_loss]]), finite and >= 0; replaces
   the value from `scenpar`, also in `lsp_sigma`; `[n_link, n_freq]`
 - **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default:
-  `{"cholesky", "clip_spreads"}`; a given list replaces the default list
+  `{"cholesky", "clip"}`; a given list replaces the default list
   - `"cholesky"`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD, ASA, ESD, ESA; XPR
     last); without it, the symmetric square root (legacy QuaDRiGa)
-  - `"clip_spreads"`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`
+  - `"clip"`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`
     and `lsp_sigma` are not affected
 
 ## Outputs:
@@ -232,8 +232,8 @@ arma::cube quadriga_lib::lsp_generate(const std::unordered_map<std::string, doub
             throw std::invalid_argument("Input 'sf_sigma_dB' must have size [n_link, n_freq].");
         qd_check_finite_nonneg(sf_sigma_dB.memptr(), sf_sigma_dB.n_elem, "sf_sigma_dB");
     }
-    flags.check({"cholesky", "clip_spreads"});
-    const bool cholesky = flags.has("cholesky"), clip_spreads = flags.has("clip_spreads");
+    flags.check({"cholesky", "clip"});
+    const bool cholesky = flags.has("cholesky"), do_clip = flags.has("clip");
     qd_check_alias(abs_toa, "abs_toa", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);
     qd_check_alias(gr_eps, "gr_eps", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);
     qd_check_alias(eod_offset_deg, "eod_offset_deg", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);
@@ -246,7 +246,7 @@ arma::cube quadriga_lib::lsp_generate(const std::unordered_map<std::string, doub
 
     std::unordered_map<std::string, double> sp = scenpar;
     arma::mat R;
-    if (!quadriga_lib::scenpar_validate(sp, &R, nullptr, true))
+    if (!quadriga_lib::scenpar_validate(sp, &R))
         throw std::invalid_argument("LSP cross-correlation matrix in 'scenpar' is not positive definite.");
 
     // Root Q of R in our LSP order: x = Q·s
@@ -340,7 +340,7 @@ arma::cube quadriga_lib::lsp_generate(const std::unordered_map<std::string, doub
                     sigma = sf_sigma_dB(l, k);
                 const double v = mu + sigma * x[i];
                 double val = in_db[i] ? std::pow(10.0, 0.1 * v) : std::pow(10.0, v);
-                if (clip_spreads && clip[i] > 0.0)
+                if (do_clip && clip[i] > 0.0)
                     val = std::min(val, clip[i]);
                 lsp(l, k, i) = val;
                 if (lsp_mu != nullptr)

@@ -352,7 +352,7 @@ arma::mat quadriga_lib::path_loss(const std::string &pl_model,
 
     // Scenario parameters, completed and validated
     std::unordered_map<std::string, double> sp = scenpar;
-    quadriga_lib::scenpar_validate(sp, nullptr, nullptr, true);
+    quadriga_lib::scenpar_validate(sp);
 
     // Default shadow-fading std: the SF std of the LSP formula (only SF evaluated and checked, only if requested)
     qd_gbsm_lsp_stats sf_stats(sp, center_freq, (sf_sigma_dB != nullptr) ? 1u << 2 : 0u);

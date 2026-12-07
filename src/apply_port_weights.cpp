@@ -107,7 +107,7 @@ Apply the port weights of an antenna array: one pattern per port
 - Each port pattern is the weighted sum of the element fields from the section overview, evaluated on the output grid
   and including the phase of each element position
 - The result has one element per port and identity port weights; its elements are at the origin, or at the centers
-  of their ports with `center_ports`
+  of their ports with the flag `"center"`
 
 ## Declarations:
 ```
@@ -116,7 +116,7 @@ quadriga_lib::arrayant<dtype> quadriga_lib::apply_port_weights(
     const double_list &azimuth_grid_new = {},
     const double_list &elevation_grid_new = {},
     double propagation_speed = 299792458.0,
-    bool center_ports = false);
+    const flag_list &flags = {});
 
 std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
     const std::vector<arrayant<dtype>> &arrayant_vec,
@@ -124,7 +124,7 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
     const double_list &elevation_grid_new = {},
     const double_list &freq_new = {},
     double propagation_speed = 299792458.0,
-    bool center_ports = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -137,11 +137,12 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
   the entries, one output per input entry; `[n_freq_new]`
 - **`propagation_speed`** *(optional)* — Wave propagation speed $c$ in m/s, positive and finite; the default is the
   speed of light for radio waves, use about 343 for acoustic arrays (e.g. from [[generate_speaker]])
-- **`center_ports`** *(optional)* — If `true`, places each port $p$ at the power-weighted center of its elements,
-  $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
-  zero weights stays at the origin; vector form: with $\lvert w_{i,p} \rvert^2$ averaged over the entries, one position
-  for all output frequencies. A plane-wave channel is unchanged, and the slower phase over angle makes interpolation
-  of coupled sub-arrays more accurate
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"center"`: place each port $p$ at the power-weighted center of its elements,
+    $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
+    zero weights stays at the origin; vector form: with $\lvert w_{i,p} \rvert^2$ averaged over the entries, one
+    position for all output frequencies. A plane-wave channel is unchanged, and the slower phase over angle makes
+    interpolation of coupled sub-arrays more accurate
 
 ## Returns:
 - New `arrayant` with `n_ports` elements, each holding the pattern of that port; `name` is kept, and so is `center_freq`
@@ -164,8 +165,10 @@ quadriga_lib::arrayant<dtype> quadriga_lib::apply_port_weights(const arrayant<dt
                                                                      const double_list &azimuth_grid_new_in,
                                                                      const double_list &elevation_grid_new_in,
                                                                      double propagation_speed_in,
-                                                                     bool center_ports)
+                                                                     const flag_list &flags)
 {
+    flags.check({"center"});
+    const bool center_ports = flags.has("center");
     const arma::Col<dtype> azimuth_grid_new = azimuth_grid_new_in.as<dtype>();
     const arma::Col<dtype> elevation_grid_new = elevation_grid_new_in.as<dtype>();
     const dtype propagation_speed = dtype(propagation_speed_in);
@@ -274,8 +277,8 @@ quadriga_lib::arrayant<dtype> quadriga_lib::apply_port_weights(const arrayant<dt
     return output;
 }
 
-template quadriga_lib::arrayant<float> quadriga_lib::apply_port_weights(const arrayant<float> &, const double_list &, const double_list &, double, bool);
-template quadriga_lib::arrayant<double> quadriga_lib::apply_port_weights(const arrayant<double> &, const double_list &, const double_list &, double, bool);
+template quadriga_lib::arrayant<float> quadriga_lib::apply_port_weights(const arrayant<float> &, const double_list &, const double_list &, double, const flag_list &);
+template quadriga_lib::arrayant<double> quadriga_lib::apply_port_weights(const arrayant<double> &, const double_list &, const double_list &, double, const flag_list &);
 
 template <typename dtype>
 std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
@@ -284,8 +287,10 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
     const double_list &elevation_grid_new_in,
     const double_list &freq_new_in,
     double propagation_speed_in,
-    bool center_ports)
+    const flag_list &flags)
 {
+    flags.check({"center"});
+    const bool center_ports = flags.has("center");
     const arma::Col<dtype> azimuth_grid_new = azimuth_grid_new_in.as<dtype>();
     const arma::Col<dtype> elevation_grid_new = elevation_grid_new_in.as<dtype>();
     const arma::Col<dtype> freq_new = freq_new_in.as<dtype>();
@@ -503,8 +508,8 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::apply_port_weights(
 
 template std::vector<quadriga_lib::arrayant<float>> quadriga_lib::apply_port_weights(
     const std::vector<quadriga_lib::arrayant<float>> &,
-    const double_list &, const double_list &, const double_list &, double, bool);
+    const double_list &, const double_list &, const double_list &, double, const flag_list &);
 
 template std::vector<quadriga_lib::arrayant<double>> quadriga_lib::apply_port_weights(
     const std::vector<quadriga_lib::arrayant<double>> &,
-    const double_list &, const double_list &, const double_list &, double, bool);
+    const double_list &, const double_list &, const double_list &, double, const flag_list &);

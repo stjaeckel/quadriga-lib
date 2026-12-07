@@ -50,8 +50,8 @@ Calculate MIMO channel coefficients and delays for planar wave propagation
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes); default: 0
 - **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
   default: none
-  - `'use_absolute_delays'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
-  - `'add_fake_los_path'`: put the LOS path into an added slot 1, with zero power if there is none (Notes)
+  - `'absolute'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
+  - `'losfirst'`: put the LOS path into an added slot 1, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
   element pairs before the port weights (e.g. the visibility regions of [[gbsm_single_link_channel]]); finite (Notes);
   `[n_tx_elements, n_path]`; vector form: the same for all snapshots; default: `[]` = 1
@@ -60,21 +60,21 @@ Calculate MIMO channel coefficients and delays for planar wave propagation
 
 ## Outputs:
 - **`coeff`** — Complex coefficients; `[n_rx, n_tx, n_out]` with `n_out = n_path`, or `n_path + 1` with
-  `add_fake_los_path`; vector form: cell arrays `[n_snap, 1]` of such arrays
+  `'losfirst'`; vector form: cell arrays `[n_snap, 1]` of such arrays
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_out]`
 - **`rx_Doppler`** — Doppler weight of each path for an Rx moving along its local x-axis: the cosine of the angle
   between this axis and the arrival direction; the Doppler shift at the speed $v$ is $v f_c / c$ times this weight,
   positive when the Rx moves toward the incoming path; `[1, n_out]`
 
 ## Notes:
-- **LOS path** (only with `add_fake_los_path`): the strongest path whose `path_length` is within 0.1 mm of the Tx-Rx
+- **LOS path** (only with `'losfirst'`): the strongest path whose `path_length` is within 0.1 mm of the Tx-Rx
   distance; the angles are not checked
-- **`add_fake_los_path`**: slot 1 holds the LOS path, with zero power (and `rx_Doppler` 0) if there is none; a LOS path
+- **`'losfirst'`**: slot 1 holds the LOS path, with zero power (and `rx_Doppler` 0) if there is none; a LOS path
   among the inputs moves to slot 1 and leaves a zero-power path in its own slot (input index + 1); the other paths
   keep their order; with `tx_element_gain`, the LOS slot takes the gains of the LOS path found among the inputs, an
   empty LOS slot none
 - **0 paths** (all path inputs empty): outputs `[n_rx, n_tx, 0]`, or only the zero-power LOS path with
-  `add_fake_los_path`
+  `'losfirst'`
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays; element pairs can then get
   negative delays, as in [[get_channels_spherical]]
 - **`center_freq` 0 or NaN**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
@@ -103,7 +103,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     double center_freq = (nrhs < 14) ? 0.0 : qd_mex_get_scalar<double>(prhs[13], "center_freq", 0.0);
     const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 15) ? nullptr : prhs[14], {}, "flags");
-    const bool add_fake_los_path = flags.has("add_fake_los_path");
+    const bool losfirst = flags.has("losfirst");
     arma::cx_mat tx_element_gain;
     if (nrhs > 15 && !mxIsEmpty(prhs[15]))
         qd_mex_get_complex_Mat<double>(prhs[15], "tx_element_gain", tx_element_gain, false);
@@ -141,7 +141,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
             plhs[k] = mxCreateCellMatrix((mwSize)n_snap, 1);
             for (size_t s = 0; s < n_snap; ++s)
             {
-                const arma::uword n_path = add_fake_los_path ? aod[s].n_elem + 1 : aod[s].n_elem;
+                const arma::uword n_path = losfirst ? aod[s].n_elem + 1 : aod[s].n_elem;
                 mxSetCell(plhs[k], (mwIndex)s, (k == 0)   ? qd_mex_init_output(&coeff[s], n_ports_rx, n_ports_tx, n_path)
                                                : (k == 1) ? qd_mex_init_output(&delay[s], n_ports_rx, n_ports_tx, n_path)
                                                           : qd_mex_init_output(&rx_Doppler[s], n_path, true));
@@ -167,7 +167,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const auto rx_pos = qd_mex_typecast_Col<double>(prhs[4], "rx_pos", 3);
     const auto rx_orientation = qd_mex_typecast_Col<double>(prhs[5], "rx_orientation", 3);
 
-    arma::uword n_path = add_fake_los_path ? aod.n_elem + 1 : aod.n_elem;
+    arma::uword n_path = losfirst ? aod.n_elem + 1 : aod.n_elem;
 
     // C++ writes into the MATLAB arrays (coeff: complex)
     arma::cx_cube coeff;
@@ -180,7 +180,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (nlhs > 2)
         plhs[2] = qd_mex_init_output(&rx_Doppler, n_path, true);
 
-    // 0 paths: C++ returns the zero-power LOS path with add_fake_los_path, else empty outputs
+    // 0 paths: C++ returns the zero-power LOS path with losfirst, else empty outputs
     CALL_QD(quadriga_lib::get_channels_planar<double>(ant_tx, ant_rx,
                                                       tx_pos, tx_orientation, rx_pos, rx_orientation,
                                                       aod, eod, aoa, eoa, path_gain, path_length, polmat,

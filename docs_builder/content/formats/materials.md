@@ -44,7 +44,7 @@ itu_glass,6.31,0,0.0036,1.3394,0.006
 ### Material lookup
 
 - Each face takes the material of its `usemtl` name: the row of the same name, else the row of its base name, the part before the first dot (`concrete.gray` and `concrete.001` both map to `concrete`). Several visual materials can so share one row of the table.
-- A name that matches no row is an error when `csv_strict` is set; otherwise the face gets index 0, no material, which the ray functions treat as air.
+- A name that matches no row is an error with the flag `"strictmtl"` of `obj_file_read`; otherwise the face gets index 0, no material, which the ray functions treat as air.
 - Row `k` of the table (counted from 1) is index `k` in `csv_ind`.
 - Without a material file the built-in table is used (Section 2). With an empty `.obj` file name, only the table is read and returned.
 

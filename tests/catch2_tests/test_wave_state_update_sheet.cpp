@@ -970,7 +970,7 @@ TEST_CASE("Traced solid - air | slab | air chain against the analytic slab", "[w
                                             &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr,
                                             (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
                                             &normal_vecN, (std::vector<uint8_t> *)nullptr,
-                                            &path_dirN, true, (arma::u32_vec *)nullptr);
+                                            &path_dirN, "compact", (arma::u32_vec *)nullptr);
 
             REQUIRE(path_dirN.n_rows == 1);
             std::complex<double> a_entry(xprmatN(0, 0), xprmatN(1, 0));
@@ -1122,7 +1122,7 @@ TEST_CASE("Permeability - the traced solid and a magnetic layer in a stack", "[w
                                             &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr,
                                             (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
                                             &normal_vecN, (std::vector<uint8_t> *)nullptr,
-                                            &path_dirN, true, (arma::u32_vec *)nullptr);
+                                            &path_dirN, "compact", (arma::u32_vec *)nullptr);
 
             REQUIRE(path_dirN.n_rows == 1);
             std::complex<double> a_entry(xprmatN(0, 0), xprmatN(1, 0));
@@ -3469,7 +3469,7 @@ TEST_CASE("Layered wall - a glued exit behind a bare-entered second layer exits 
                                         &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr,
                                         (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
                                         &normal_vecN, (std::vector<uint8_t> *)nullptr,
-                                        &path_dirN, true, (arma::u32_vec *)nullptr);
+                                        &path_dirN, "compact", (arma::u32_vec *)nullptr);
         REQUIRE(path_dirN.n_rows == 1);
         Ent E;
         E.te = std::complex<double>(xprmatN(0, 0), xprmatN(1, 0));
@@ -3871,7 +3871,7 @@ TEST_CASE("Measurement - a host entered from a lossy solid across a bare face", 
                                             &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr,
                                             (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
                                             &normal_vecN, (std::vector<uint8_t> *)nullptr,
-                                            &path_dirN, true, (arma::u32_vec *)nullptr);
+                                            &path_dirN, "compact", (arma::u32_vec *)nullptr);
             REQUIRE(path_dirN.n_rows == 1);
             std::complex<double> a0(xprmatN(0, 0), xprmatN(1, 0));
             double nx = normal_vecN(0, 0), ny = normal_vecN(0, 1), nz = normal_vecN(0, 2);
@@ -3977,7 +3977,7 @@ TEST_CASE("Recovery behind a lossy solid - EM, a second transition and a sheet i
                                         &gainN, &xprmatN, (arma::mat *)nullptr, (arma::mat *)nullptr,
                                         (arma::vec *)nullptr, (arma::vec *)nullptr, (arma::vec *)nullptr,
                                         &normal_vecN, (std::vector<uint8_t> *)nullptr,
-                                        &path_dirN, true, (arma::u32_vec *)nullptr);
+                                        &path_dirN, "compact", (arma::u32_vec *)nullptr);
         REQUIRE(path_dirN.n_rows == 1);
         Ent E;
         E.te = std::complex<double>(xprmatN(0, 0), xprmatN(1, 0));

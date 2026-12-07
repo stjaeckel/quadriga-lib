@@ -27,10 +27,10 @@ Calculate the eigenvalues of the channel covariance for groups of subcarriers
 - Each group holds $K$ consecutive subcarriers with the channel matrices $H_k$. Its covariance is a mean over the
   subcarriers; the mean of $H_k$ is not subtracted:
 
-  | `tx_side` | Covariance | `n_eig` |
-  | --------- | ---------- | ------- |
-  | `false` (Rx side) | $\frac{1}{K} \sum_k H_k H_k^H$ | `n_rx` |
-  | `true` (Tx side) | $\frac{1}{K} \sum_k H_k^H H_k$ | `n_tx` |
+  | `flags` | Covariance | `n_eig` |
+  | ------- | ---------- | ------- |
+  | none (Rx side) | $\frac{1}{K} \sum_k H_k H_k^H$ | `n_rx` |
+  | `"tx"` (Tx side) | $\frac{1}{K} \sum_k H_k^H H_k$ | `n_tx` |
 
 - All `n_eig` eigenvalues are returned, zeros included: linear powers in descending order, not normalized
 
@@ -39,7 +39,7 @@ Calculate the eigenvalues of the channel covariance for groups of subcarriers
 arma::Cube<dtype> quadriga_lib::calc_eigenvalues(
         const std::vector<arma::Cube<std::complex<dtype>>> &hmat,
         arma::uword group_size = 12,
-        bool tx_side = false);
+        const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -47,7 +47,8 @@ arma::Cube<dtype> quadriga_lib::calc_eigenvalues(
   `[n_rx, n_tx, n_carrier]` of the same size, not empty
 - **`group_size`** *(optional)* — Subcarriers per group, a divisor of `n_carrier`: 12 = one PRB, 1 = per subcarrier,
   0 = all in one group
-- **`tx_side`** *(optional)* — `false` = Rx side, `true` = Tx side
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"tx"`: eigenvalues of the Tx side; without it, of the Rx side
 
 ## Returns:
 - Eigenvalues; `[n_eig, n_group, n_snap]` with `n_group = n_carrier / group_size`, or 1 for `group_size = 0`
@@ -55,10 +56,10 @@ arma::Cube<dtype> quadriga_lib::calc_eigenvalues(
 ## Notes:
 - **Side:** for one subcarrier, both sides have the same non-zero eigenvalues; for the mean over several, they
   generally differ. Transposing the channel swaps the sides: for the uplink of [[get_channels_tr38901]]
-  (`uplink = true`), the other `tx_side` gives the downlink values
+  (`uplink = true`), the other side (the flag `"tx"` toggled) gives the downlink values
 - **Rank:** a group has up to min(`n_eig`, $K$ · ports of the other side) non-zero eigenvalues, which can be more than
   min(`n_rx`, `n_tx`)
-- **TR 38.901 calibration** (v19.5.0, Tables 7.8-2, 7.8-4 and 7.8-6A to C): use channels without the flag `"link_gain"` and
+- **TR 38.901 calibration** (v19.5.0, Tables 7.8-2, 7.8-4 and 7.8-6A to C): use channels without the flag `"pathloss"` and
   12 contiguous subcarriers per PRB, and plot 10 log10 of the values or of their ratios to the largest one; the TR does
   not name the side. Tables 7.8-6A to C use min(BS ports, UT ports) values: all of the side with fewer ports, or the same
   number of largest values of the other side (generally different values)
@@ -73,8 +74,10 @@ MD!*/
 template <typename dtype>
 arma::Cube<dtype> quadriga_lib::calc_eigenvalues(const std::vector<arma::Cube<std::complex<dtype>>> &hmat,
                                                  arma::uword group_size,
-                                                 bool tx_side)
+                                                 const flag_list &flags)
 {
+    flags.check({"tx"});
+    const bool tx_side = flags.has("tx");
     if (hmat.empty() || hmat[0].is_empty())
         throw std::invalid_argument("Input 'hmat' cannot be empty.");
 
@@ -146,8 +149,8 @@ arma::Cube<dtype> quadriga_lib::calc_eigenvalues(const std::vector<arma::Cube<st
 
 template arma::Cube<float> quadriga_lib::calc_eigenvalues(const std::vector<arma::Cube<std::complex<float>>> &hmat,
                                                           arma::uword group_size,
-                                                          bool tx_side);
+                                                          const flag_list &flags);
 
 template arma::Cube<double> quadriga_lib::calc_eigenvalues(const std::vector<arma::Cube<std::complex<double>>> &hmat,
                                                            arma::uword group_size,
-                                                           bool tx_side);
+                                                           const flag_list &flags);

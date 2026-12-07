@@ -39,7 +39,7 @@ void quadriga_lib::sos_map(
     std::vector<arma::Cube<dtype>> &map,
     const double_list &y = {},
     const double_list &z = {},
-    bool uniform = false,
+    const flag_list &flags = {},
     int use_kernel = 0);
 ```
 
@@ -51,7 +51,8 @@ void quadriga_lib::sos_map(
   `ny = 1`; `[ny]`
 - **`z`** *(optional)* — Grid points on the z-axis in [m]; requires `n_dim = 3`; omitted = one sample at 0,
   `nz = 1`; `[nz]`
-- **`uniform`** *(optional)* — Output distribution: `false` = Normal(0,1), `true` = Uniform between 0 and 1
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"uniform"`: values Uniform between 0 and 1; without it, Normal(0,1)
 - **`use_kernel`** *(optional)* — Compute kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2;
   throws if the requested kernel is unavailable
 
@@ -69,7 +70,7 @@ void quadriga_lib::sos_map(const arma::Mat<dtype> &spatial_freq,
                            std::vector<arma::Cube<dtype>> &map,
                            const double_list &y_in,
                            const double_list &z_in,
-                           bool uniform,
+                           const flag_list &flags,
                            int use_kernel)
 {
     const arma::Col<dtype> x = x_in.as<dtype>();
@@ -77,6 +78,7 @@ void quadriga_lib::sos_map(const arma::Mat<dtype> &spatial_freq,
     const arma::Col<dtype> z = z_in.as<dtype>();
     const bool has_y = !y.is_empty();
     const bool has_z = !z.is_empty();
+    flags.check({"uniform"});
 
     if (spatial_freq.n_elem == 0)
         throw std::invalid_argument("Input 'spatial_freq' cannot be empty.");
@@ -128,12 +130,12 @@ void quadriga_lib::sos_map(const arma::Mat<dtype> &spatial_freq,
     if (one_block)
     {
         arma::Mat<dtype> val(map[0].memptr(), n_pos, n_gen, false, true);
-        quadriga_lib::sos_val<dtype>(spatial_freq, phase, pos, val, {}, 1.0, true, uniform, use_kernel);
+        quadriga_lib::sos_val<dtype>(spatial_freq, phase, pos, val, {}, 1.0, flags, use_kernel);
     }
     else
     {
         arma::Mat<dtype> val;
-        quadriga_lib::sos_val<dtype>(spatial_freq, phase, pos, val, {}, 1.0, true, uniform, use_kernel);
+        quadriga_lib::sos_val<dtype>(spatial_freq, phase, pos, val, {}, 1.0, flags, use_kernel);
         const long long n_gen_ll = (long long)n_gen;
 #pragma omp parallel for if (n_pos * n_gen > 65536)
         for (long long g = 0; g < n_gen_ll; ++g)
@@ -142,6 +144,6 @@ void quadriga_lib::sos_map(const arma::Mat<dtype> &spatial_freq,
 }
 
 template void quadriga_lib::sos_map(const arma::Mat<float> &spatial_freq, const arma::Mat<float> &phase, const double_list &x, std::vector<arma::Cube<float>> &map,
-                                    const double_list &y, const double_list &z, bool uniform, int use_kernel);
+                                    const double_list &y, const double_list &z, const flag_list &flags, int use_kernel);
 template void quadriga_lib::sos_map(const arma::Mat<double> &spatial_freq, const arma::Mat<double> &phase, const double_list &x, std::vector<arma::Cube<double>> &map,
-                                    const double_list &y, const double_list &z, bool uniform, int use_kernel);
+                                    const double_list &y, const double_list &z, const flag_list &flags, int use_kernel);

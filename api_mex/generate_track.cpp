@@ -77,7 +77,7 @@ layout.rx = quadriga_lib.generate_track( layout.rx, [], 'linear', 100, 1.5, 0, N
   length $2 r \cos(\varphi / 2)$ for the turn angle $\varphi$ and the `curve_radius` $r$. The direction stays within
   105° of the start direction, so that the car does not drive in circles
 - **Values of the new rows**: `linear`, `circular` and `street` give tracks of equal `speed` without `direction`,
-  oriented along the motion as [[set_orientation]] with `force = false`; nodes with `relative = 1` keep the orientation
+  oriented along the motion as [[set_orientation]] without `'force'`; nodes with `relative = 1` keep the orientation
   of their first row on all rows. `point` keeps the orientation of the node. `scenario`, `indoor`, `floor`, `d2d_in` and
   the extra columns take the values of the first row; `time` is cleared
 - **Reproducibility**: a seed >= 0 gives the same track on all platforms. Each name (all its nodes) has its own random

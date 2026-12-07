@@ -91,7 +91,7 @@ class test_case(unittest.TestCase):
         self.assertEqual(k["method"], "38.901")
         self.assertEqual(k["sos_preset"], "Exp256")
         self.assertEqual(k["anchor_freq"], 2e9)
-        self.assertIs(k["pol_variability"], False)
+        self.assertIs(k["polvar"], False)
         self.assertEqual(len(k["conf_files"]), 4)
         self.assertTrue(os.path.isfile(k["conf_files"][1]))  # the shipped folder was found
         self.assertIsInstance(k["layout_hash"], int)
@@ -123,10 +123,10 @@ class test_case(unittest.TestCase):
 
     def test_optional_inputs(self):
         L = self.L
-        L7 = quadriga_lib.layout.init_link_states(L, method="38.901_MF", o2i_low=0.5, flags=["pol_variability"], anchor_freq=3e9,
+        L7 = quadriga_lib.layout.init_link_states(L, method="38.901_MF", o2i_low=0.5, flags=["polvar"], anchor_freq=3e9,
                                                   sos_preset="Comb256", seed=5)
         self.assertEqual((L7["links"]["method"], L7["links"]["anchor_freq"], L7["links"]["sos_preset"]), ("38.901_MF", 3e9, "Comb256"))
-        self.assertIs(L7["links"]["pol_variability"], True)
+        self.assertIs(L7["links"]["polvar"], True)
         L8 = quadriga_lib.layout.init_link_states(L, method="quadriga", seed=5)
         self.assertEqual((L8["links"]["method"], L8["links"]["sos_preset"]), ("quadriga", "Comb256"))  # the default of this method
         L9 = quadriga_lib.layout.init_link_states(L, method="38.901", o2i_low=None, flags=None, anchor_freq=np.float32(2e9),
@@ -186,11 +186,11 @@ class test_case(unittest.TestCase):
 
 
 
-    def test_sns_trp(self):
+    def test_sns(self):
         # The flag is stored in the links; generate_rays then writes the visibility regions
-        L2 = quadriga_lib.layout.init_link_states(self.L, seed=5, flags="sns_trp")
-        self.assertTrue(L2["links"]["sns_trp"])
-        self.assertFalse(quadriga_lib.layout.init_link_states(self.L, seed=5)["links"]["sns_trp"])
+        L2 = quadriga_lib.layout.init_link_states(self.L, seed=5, flags="sns")
+        self.assertTrue(L2["links"]["sns"])
+        self.assertFalse(quadriga_lib.layout.init_link_states(self.L, seed=5)["links"]["sns"])
         rays = quadriga_lib.layout.generate_rays(L2)
         r = rays[0][0]
         self.assertEqual(r["vis_region"].shape, (4, r["delay"].size, 1))

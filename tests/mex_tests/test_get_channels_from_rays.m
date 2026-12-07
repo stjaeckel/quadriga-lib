@@ -36,7 +36,7 @@ assertTrue( any( ch(1).delay(:) > 0 ) && all( isfinite( ch(1).coeff(:) ) ) );
 assertTrue( isequaln( ch2, ch ) );
 assertEqual( chan_ind2, chan_ind );
 
-%% Optional inputs: i_link (1-based, the links of rays), times, output, mobility, overlap, oxygen, use_absolute_delays
+%% Optional inputs: i_link (1-based, the links of rays), times, output, mobility, overlap, oxygen, absolute
 [ ch, chan_ind ] = quadriga_lib.get_channels_from_rays( L2, rays(1:2), [ 1; 2 ] );     % links 1 and 2: terminal U1 with both sites
 assertEqual( size( ch ), [ 1, 4 ] );
 assertEqual( chan_ind, uint64( [ 1, 2, 1, 2; 1, 1, 1, 1; 1, 1, 2, 2 ] ) );
@@ -54,9 +54,9 @@ chd = quadriga_lib.get_channels_from_rays( L2, rs, [], [], [ 0, 1, 2 ], 'taps', 
 assertEqual( size( chd(1).coeff, 4 ), 3 );
 chp = quadriga_lib.get_channels_from_rays( L2, rs, [], [], [ 0, 1, 2 ], 'taps', 'phase' );
 assertEqual( size( chp(1).coeff ), size( chd(1).coeff ) );
-cho = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, {'oxygen', 'link_gain'} );   % oxygen absorption
+cho = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, {'oxygen', 'pathloss'} );   % oxygen absorption
 assertEqual( size( cho(1).coeff ), [ 2, 2, n_path ] );
-cha = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, {'use_absolute_delays', 'link_gain'} );   % LOS delay in all delays
+cha = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, {'absolute', 'pathloss'} );   % LOS delay in all delays
 dist = sqrt( 100^2 + 23.5^2 );
 assertElementsAlmostEqual( cha(1).delay(1, 1, 1), dist / 299792458, 'absolute', 1e-15 );
 chv = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.2 );   % overlap

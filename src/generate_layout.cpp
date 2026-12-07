@@ -1264,7 +1264,7 @@ quadriga_lib::layout quadriga_lib::generate_layout(
     const double_list &ut = {},
     const double_list &indoor = {},
     const std::unordered_map<std::string, std::vector<double>> &options = {},
-    bool per_cell = true,
+    const flag_list &flags = {"percell"},
     arma::sword seed = -1);
 ```
 
@@ -1278,7 +1278,7 @@ quadriga_lib::layout quadriga_lib::generate_layout(
   | `38.901_InF_DL`, `38.901_InF_SH`, `38.901_InF_HH` | Hall of 300 × 150 × 10 m, 6 × 3 BSs at 50 m spacing, BS height 1.5 m (DL), 8 m (SH, HH) |
   | `M.2412_InH`, `M.2412_DenseUrban`, `M.2412_Rural`, `M.2412_UrbanMacro` | Test environments of Report ITU-R M.2412-0 (see Notes) |
   | `37.885_Urban`, `37.885_Highway` | Roads and vehicles of TR 37.885, no BSs (see Notes) |
-- **`n_ut`** *(optional)* — UTs per cell (`per_cell`) or in total, at most 1e7 in total; 0 = no UTs
+- **`n_ut`** *(optional)* — UTs per cell (flag `"percell"`) or in total, at most 1e7 in total; 0 = no UTs
 - **`center_freq`** *(optional)* — Simulation frequencies (bands) in [Hz], finite, positive and strictly ascending,
   stored as `layout.center_freq`; empty: not set
 - **`spacing`** *(optional)* — `[d_x, d_y]` in [m], > 0: the ISD of a hexagonal preset (`d_y` not used), the spacing of
@@ -1300,8 +1300,10 @@ quadriga_lib::layout quadriga_lib::generate_layout(
 - **`options`** *(optional)* — One value per key: `p_residential` (SMa), the share of residential buildings in [0, 1];
   `config` (M.2412), `service` (`M.2412_UrbanMacro`), `h_micro` (`M.2412_DenseUrban` config 3) in [m]; `lane_width` in
   [m], `n_lane` (1 to 100), `p_truck` in [0, 1] (TR 37.885); other keys throw
-- **`per_cell`** *(optional)* — true: `n_ut` UTs in each cell; false: `n_ut` UTs uniform over all cells; no effect for
-  the TR 37.885 presets
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"percell"}`; a given
+  list replaces the default list
+  - `"percell"`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells; no effect for the TR 37.885
+    presets
 - **`seed`** *(optional)* — Seed >= 0; -1 = system random device
 
 ## Returns:
@@ -1310,7 +1312,7 @@ quadriga_lib::layout quadriga_lib::generate_layout(
 ## Example:
 ```
 quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", 10, {3.5e9}, {}, {}, {}, {},
-    {NAN, NAN, NAN, 0.0, 90.0}, {}, {}, true, 42);
+    {NAN, NAN, NAN, 0.0, 90.0}, {}, {}, "percell", 42);
 quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 4, 1, 2}}});
 ```
 
@@ -1387,9 +1389,10 @@ MD!*/
 quadriga_lib::layout quadriga_lib::generate_layout(const std::string &type, arma::uword n_ut, const double_list &center_freq_in, const double_list &spacing_in,
                                                    const double_list &grid_in, const double_list &area_in, const double_list &bs_in, const double_list &ut_in,
                                                    const double_list &indoor_in, const std::unordered_map<std::string, std::vector<double>> &options,
-                                                   bool per_cell, arma::sword seed)
+                                                   const flag_list &flags, arma::sword seed)
 {
-    return qd_layout::generate_layout(type, n_ut, center_freq_in, spacing_in, grid_in, area_in, bs_in, ut_in, indoor_in, options, per_cell, seed, {}, true);
+    flags.check({"percell"});
+    return qd_layout::generate_layout(type, n_ut, center_freq_in, spacing_in, grid_in, area_in, bs_in, ut_in, indoor_in, options, flags.has("percell"), seed, {}, true);
 }
 
 quadriga_lib::layout qd_layout::generate_layout(const std::string &type, arma::uword n_ut, const quadriga_lib::double_list &center_freq_in,
@@ -1472,18 +1475,21 @@ void quadriga_lib::drop_terminals(
     const double_list &ut = {},
     const double_list &indoor = {},
     const std::unordered_map<std::string, std::vector<double>> &options = {},
-    bool per_cell = true,
+    const flag_list &flags = {"percell"},
     arma::sword seed = -1,
     const double_mat &ut_pos = {});
 ```
 
 ## Inputs:
 - **`layout`** — Valid layout, updated in place; the sectors of one site need different headings
-- **`n_ut`** — UTs per cell (`per_cell`) or in total, at most 1e7 in total; 0 = no random UTs
+- **`n_ut`** — UTs per cell (flag `"percell"`) or in total, at most 1e7 in total; 0 = no random UTs
 - **`bounds`** *(optional)* — `[x_min, x_max, y_min, y_max]` in [m], finite, `x_min < x_max`, `y_min < y_max`; required
   unless `layout.wrap` has two vectors or `n_ut` is 0
-- **`ut`**, **`indoor`**, **`options`**, **`per_cell`** *(optional)* — As in [[generate_layout]]; an entry or option
-  that no family of the sites uses throws
+- **`ut`**, **`indoor`**, **`options`** *(optional)* — As in [[generate_layout]]; an entry or option that no family of
+  the sites uses throws
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"percell"}`; a given
+  list replaces the default list
+  - `"percell"`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells
 - **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else the system random device
 - **`ut_pos`** *(optional)* — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a
   site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are
@@ -1499,7 +1505,7 @@ void quadriga_lib::drop_terminals(
   drop in both cases
 - **Sites without a scenario family** (no scenario, or a conf name): height 1.5 m, no minimum distance unless `ut` entry
   1 gives one, speed 0, no O2I state; their UTs get `indoor` -1, `floor` -1 and `d2d_in` NaN when other UTs have states
-- **Sites with `cell` = 0**, e.g. the micro sites of `M.2412_DenseUrban` config 3, form no cells: with `per_cell`, each
+- **Sites with `cell` = 0**, e.g. the micro sites of `M.2412_DenseUrban` config 3, form no cells: with `"percell"`, each
   of their Tx nodes adds `n_ut` UTs to the cell that holds its position, and the UTs keep the minimum distance of the
   site's own family (`ut` entry 1 if given) from them. A site closer than twice the minimum distance to another one can
   leave a cell too little room; such a cell throws
@@ -1509,7 +1515,7 @@ void quadriga_lib::drop_terminals(
   - height: a finite z is used as given (in a building: its floor, which must be at most 1000); NaN = the `ut` height
     if given, else that of the scenario (in a building: a drawn floor)
   - no minimum distance and no drop area
-- **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `per_cell` ordered by cell.
+- **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `"percell"` ordered by cell.
   The drop is a function of the seed and does not depend on the thread count; each UT draws its heading, direction and
   floor from its own random stream, keyed by its name: a placed UT depends only on its position and column, and placing
   UTs renames the random ones after them
@@ -1521,9 +1527,11 @@ void quadriga_lib::drop_terminals(
 MD!*/
 
 void quadriga_lib::drop_terminals(layout &layout, arma::uword n_ut, const double_list &bounds_in, const double_list &ut_in, const double_list &indoor_in,
-                                  const std::unordered_map<std::string, std::vector<double>> &options, bool per_cell, arma::sword seed,
+                                  const std::unordered_map<std::string, std::vector<double>> &options, const flag_list &flags, arma::sword seed,
                                   const double_mat &ut_pos_in)
 {
+    flags.check({"percell"});
+    const bool per_cell = flags.has("percell");
     const arma::vec &bounds = bounds_in.vec();
     const arma::vec &ut = ut_in.vec();
     const arma::vec &indoor = indoor_in.vec();

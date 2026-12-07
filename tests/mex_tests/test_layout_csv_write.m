@@ -31,8 +31,8 @@ assertTrue( isequaln( quadriga_lib.layout_csv_read( fn_tx, fn_rx ), L ) );
 size_compact = numel( fileread( fn_rx ) );
 assertTrue( ~isempty( strfind( fileread( fn_rx ), 'UT1,10,20,1.5,45,120,0.833,UMa,BS1' ) ) );   %#ok<STREMP> the units of the file: degrees
 
-%% Optional inputs: compact = false writes every cell (a longer file with the same content); [] is the default
-quadriga_lib.layout_csv_write( fn_tx, fn_rx, L, false );
+%% Optional inputs: without 'compact', every cell is written (a longer file with the same content); [] is the default
+quadriga_lib.layout_csv_write( fn_tx, fn_rx, L, {} );
 assertTrue( numel( fileread( fn_rx ) ) > size_compact );
 assertTrue( isequaln( quadriga_lib.layout_csv_read( fn_tx, fn_rx ), L ) );
 quadriga_lib.layout_csv_write( fn_tx, fn_rx, L, [] );
@@ -47,7 +47,7 @@ assertEqual( numel( fileread( fn_rx ) ), size_compact );
 
 %% Antenna arrays without a line are exported to a QDANT file next to the CSV file
 ant = quadriga_lib.generate_antenna( 'omni', 10 );
-Lq = quadriga_lib.set_antenna_array( L, ant, true, 2 );
+Lq = quadriga_lib.set_antenna_array( L, ant, 'rx', 2 );
 quadriga_lib.layout_csv_write( fn_tx, fn_rx, Lq );
 assertTrue( exist( fn_q, 'file' ) == 2 );
 Lb = quadriga_lib.layout_csv_read( fn_tx, fn_rx );
@@ -58,7 +58,7 @@ assertTrue( exist( fn_q, 'file' ) == 0 );
 
 %% Errors
 assert_throws( @() quadriga_lib.layout_csv_write( fn_tx, fn_rx ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.layout_csv_write( fn_tx, fn_rx, L, true, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.layout_csv_write( fn_tx, fn_rx, L, 'compact', 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out1( fn_tx, fn_rx, L ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.layout_csv_write( 1, fn_rx, L ), 'Input ''fn_tx'' must be a string' );
 assert_throws( @() quadriga_lib.layout_csv_write( fn_tx, fn_rx, 1 ), 'Input ''layout'' must be a 1x1 struct.' );

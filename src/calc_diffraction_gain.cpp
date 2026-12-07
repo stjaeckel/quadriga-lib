@@ -52,10 +52,8 @@ void calc_diffraction_gain(
     const arma::u32_vec &sub_mesh_ind = arma::u32_vec(),
     int use_kernel = 0,
     int gpu_id = 0,
-    bool scalar_mode = false,
-    double thin_slab_threshold = 0.0,
-    bool apply_fspl = false,
-    bool apply_phase = false);
+    const flag_list &flags = {},
+    double thin_slab_threshold = 0.0);
 ```
 
 ## Inputs:
@@ -71,33 +69,31 @@ void calc_diffraction_gain(
 - **`sub_mesh_ind`** *(optional)* — 0-based sub-mesh index for acceleration; see [[triangle_mesh_segmentation]]; `[n_sub]`
 - **`use_kernel`** *(optional)* — Kernel selection: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; error if unavailable; auto as in [[ray_triangle_intersect]]
 - **`gpu_id`** *(optional)* — CUDA device ID; ignored for non-CUDA kernels
-- **`scalar_mode`** *(optional)* — If `true`, uses scalar transmission (TE-only reflection coefficient,
-  energy-conservation transmission) instead of EM TE/TM averaging. Default `false` (EM mode). Selects
-  interaction type passed to [[ray_mesh_interact]] (4 vs. 1).
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"scalar"`: scalar transmission (TE-only reflection coefficient, energy-conservation transmission) instead of EM
+    TE/TM averaging; selects the interaction type passed to [[ray_mesh_interact]] (4 vs. 1)
+  - `"fspl"`: folds the geometric spreading loss into `gain`, so that `gain` becomes an absolute propagation gain
+    instead of a value relative to FSPL. The reference distance is the direct TX-RX distance, matching the
+    `path_length` definition used by [[qrt_file_read]] for a transmission-only path. In EM mode the loss is
+    `32.45 + 20·log10(f_GHz) + 20·log10(d_m)` [dB]; in scalar mode it is `20·log10(d_m) + α(f)·d_m` [dB], with `α`
+    from ISO 9613-1 at T = 20 °C, RH = 50 %, p = 1 atm, evaluated at `center_freq`.
+  - `"phase"`: multiplies `polmat` by the propagation phase term `exp(-j·2π·d/λ)`, using the same direct TX-RX
+    distance `d`. The wavelength is `λ = c / center_freq` with the speed of light (EM) or the speed of sound,
+    343 m/s (scalar mode). Since the term has unit magnitude, `polmat` stays normalized. This is the phase
+    contribution that [[get_channels_spherical]] would otherwise add from `path_length`; setting it here gives the
+    complete omni-radiator coefficient without running the channel generator.
 - **`thin_slab_threshold`** *(optional)* — Thin-slab (Fabry-Pérot) resolve threshold on the round-trip in-slab amplitude `ρ`: a series is summed where `ρ ≥ eps`; 0 = resolve always (default); `eps ≥ 1` re-emits every series whose `ρ` is below one, and a round trip at or above one is always summed; see [[ray_state_update]]
-- **`apply_fspl`** *(optional)* — If `true`, folds the geometric spreading loss into `gain`, so that `gain` becomes an
-  absolute propagation gain instead of a value relative to FSPL. Default `false`. The reference distance is
-  the direct TX-RX distance, matching the `path_length` definition used by [[qrt_file_read]] for a transmission-only 
-  path. In EM mode the loss is `32.45 + 20·log10(f_GHz) + 20·log10(d_m)` [dB]; in scalar mode it is 
-  `20·log10(d_m) + α(f)·d_m` [dB], with `α` from ISO 9613-1 at T = 20 °C, RH = 50 %, p = 1 atm, evaluated at
-  `center_freq`.
-- **`apply_phase`** *(optional)* — If `true`, multiplies `polmat` by the propagation phase term `exp(-j·2π·d/λ)`, using the
-  same direct TX-RX distance `d`. Default `false`. The wavelength is `λ = c / center_freq` with the speed
-  of light (EM) or the speed of sound, 343 m/s (scalar mode). Since the term has unit
-  magnitude, `polmat` stays normalized. This is the phase contribution that
-  [[get_channels_spherical]] would otherwise add from `path_length`; enabling it here gives the complete
-  omni-radiator coefficient without running the channel generator.
 
 ## Outputs:
 - **`gain`** *(optional)* — Diffraction gain per TX-RX pair, linear power scale; `[n_pos]`. Relative to FSPL by default,
-  i.e. bounded by 0 and 1; absolute propagation gain when `apply_fspl = true`.
+  i.e. bounded by 0 and 1; absolute propagation gain with the flag `"fspl"`.
 - **`polmat`** *(optional)* — Normalized polarization transfer matrix: the amplitude carries no path gain (max column
   power is 1), only the relative polarization coupling and phase. The `gain` output holds the power.
   For EM mode: interleaved complex, col-major `[ReVV ImVV ReHV ImHV ReVH ImVH ReHH ImHH]` with labels `<rx><tx>`:
   rows 0-1 = (V rx, V tx), rows 2-3 = (H rx, V tx), rows 4-5 = (V rx, H tx), rows 6-7 = (H rx, H tx), the row order
   of `polmat` in [[get_channels_spherical]]; `[8, n_pos]`;
   For scalar mode: scalar pressure coefficient `[Re Im]`; `[2, n_pos]`.
-  With `apply_phase = true`, the propagation phase `exp(-j·2π·d/λ)` is applied on top; the normalization
+  With the flag `"phase"`, the propagation phase `exp(-j·2π·d/λ)` is applied on top; the normalization
   is unaffected because that term has unit magnitude.
 - **`coord`** *(optional)* — Diffracted path coordinates excluding endpoints; `[3, n_seg-1, n_pos]` with `n_seg` from `lod`
   (e.g. `[3, 2, n_pos]` for lod 2, `[3, 9, n_pos]` for lod 7, `[3, 0, n_pos]` for lod 0)
@@ -107,8 +103,8 @@ void calc_diffraction_gain(
 - [[triangle_mesh_segmentation]] (generates `sub_mesh_ind`)
 - [[obj_file_read]] (defines mtl_prop format)
 - [[ray_mesh_interact]] (used for media interactions)
-- [[qrt_file_read]] (same path-loss model, used by `apply_fspl`)
-- [[get_channels_spherical]] (applies the same propagation phase as `apply_phase`)
+- [[qrt_file_read]] (same path-loss model, used by `"fspl"`)
+- [[get_channels_spherical]] (applies the same propagation phase as `"phase"`)
 MD!*/
 
 template <typename dtype>
@@ -126,11 +122,12 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
                                          const arma::u32_vec &sub_mesh_ind,
                                          int use_kernel,
                                          int gpu_id,
-                                         bool scalar_mode,
-                                         double thin_slab_threshold,
-                                         bool apply_fspl,
-                                         bool apply_phase)
+                                         const flag_list &flags,
+                                         double thin_slab_threshold)
 {
+    flags.check({"scalar", "fspl", "phase"});
+    const bool scalar_mode = flags.has("scalar"), apply_fspl = flags.has("fspl"), apply_phase = flags.has("phase");
+    const flag_list sc_flags = scalar_mode ? flag_list("scalar") : flag_list(); // of the material functions
     const dtype center_freq = dtype(center_freq_in);
     if (orig.n_elem == 0 || dest.n_elem == 0)
         throw std::invalid_argument("Inputs 'orig' and 'dest' cannot be empty.");
@@ -189,7 +186,7 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
     if (lod == 0)
         weight.ones(n_pos, 1, 1);
     else
-        quadriga_lib::generate_diffraction_paths<dtype>(orig, dest, center_freq, lod, ray_x, ray_y, ray_z, weight, scalar_mode);
+        quadriga_lib::generate_diffraction_paths<dtype>(orig, dest, center_freq, lod, ray_x, ray_y, ray_z, weight, sc_flags);
 
     // Dimensions of the diffraction ellipsoid
     const arma::uword n_path = weight.n_cols;  // Number of diffraction arcs
@@ -302,7 +299,7 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
                         double alpha = std::acos(dot);           // air-referenced bend
                         if (axis_len > 1.0e-6 && alpha > 1.0e-6) // co-linear gate
                         {
-                            double n = (double)quadriga_lib::refractive_index<dtype>(mtl_prop, (arma::uword)mtl_cur, center_freq, scalar_mode);
+                            double n = (double)quadriga_lib::refractive_index<dtype>(mtl_prop, (arma::uword)mtl_cur, center_freq, sc_flags);
                             double c = (double)g_cosair[iG]; // cos(theta_air) at entry
                             double s2 = 1.0 - (1.0 - c * c) / (n * n);
                             double C = (s2 > 1.0e-12) ? c / (n * std::sqrt(s2)) : 0.0; // s2<=0 => exit-side TIR
@@ -387,7 +384,7 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
             quadriga_lib::ray_mesh_interact<dtype>(interaction_type, center_freq, &s_orig, &s_dest, &mesh, &mtl_ind, &mtl_prop,
                                                    &fbs_ind, &sbs_ind, nullptr, nullptr, &origN, nullptr, &fbsN, &sbsN,
                                                    &gainN, &polmatN, nullptr, nullptr, &fbs_angle, nullptr,
-                                                   nullptr, &normal_vec, &hit_type, &dirN, false);
+                                                   nullptr, &normal_vec, &hit_type, &dirN, {});
 
             // Declare outputs of ray_state_update
             arma::Col<short> prev_out, cur_out, buf_out; // State words
@@ -472,7 +469,7 @@ void quadriga_lib::calc_diffraction_gain(const arma::Mat<dtype> &orig,
                 // Account for in-medium gain if the last segment ends inside an object
                 // Note: the in-medium gain for intermediate segments is resolved by ray_state_update
                 if (last_segment && !ray_continues)
-                    seg_weight *= new_cur ? quadriga_lib::medium_gain<dtype>(mtl_prop, (arma::uword)new_cur, acc_ref_out[iR], center_freq, scalar_mode) : dtype(1);
+                    seg_weight *= new_cur ? quadriga_lib::medium_gain<dtype>(mtl_prop, (arma::uword)new_cur, acc_ref_out[iR], center_freq, sc_flags) : dtype(1);
 
                 // Capture cos(theta_air)
                 if (old_cur == 0 && new_cur != 0)                     // air -> medium: capture cos(theta_air)
@@ -705,8 +702,7 @@ template void quadriga_lib::calc_diffraction_gain(const arma::Mat<float> &orig, 
                                                   double center_freq, int lod,
                                                   arma::Col<float> *gain, arma::Mat<float> *polmat, arma::Cube<float> *coord,
                                                   int verbose, const arma::u32_vec &sub_mesh_ind,
-                                                  int use_kernel, int gpu_id, bool scalar_mode, double thin_slab_threshold,
-                                                  bool apply_fspl, bool apply_phase);
+                                                  int use_kernel, int gpu_id, const flag_list &flags, double thin_slab_threshold);
 
 template void quadriga_lib::calc_diffraction_gain(const arma::Mat<double> &orig, const arma::Mat<double> &dest,
                                                   const arma::Mat<double> &mesh, const arma::uvec &mtl_ind,
@@ -714,5 +710,4 @@ template void quadriga_lib::calc_diffraction_gain(const arma::Mat<double> &orig,
                                                   double center_freq, int lod,
                                                   arma::Col<double> *gain, arma::Mat<double> *polmat, arma::Cube<double> *coord,
                                                   int verbose, const arma::u32_vec &sub_mesh_ind,
-                                                  int use_kernel, int gpu_id, bool scalar_mode, double thin_slab_threshold,
-                                                  bool apply_fspl, bool apply_phase);
+                                                  int use_kernel, int gpu_id, const flag_list &flags, double thin_slab_threshold);

@@ -54,7 +54,7 @@ chc = quadriga_lib.get_channels_layout( Lc, [], [], 'taps', 'auto', 0.5, [], '',
 assertEqual( size( chc ), [ 1, 8 ] );
 
 %% Antennas of the layout: an omni-directional Tx antenna has one port
-Lo = quadriga_lib.set_antenna( L, 'omni', [], false );
+Lo = quadriga_lib.set_antenna( L, 'omni', [], [] );
 ch = quadriga_lib.get_channels_layout( Lo, [], [], 'taps', 'auto', 0.5, [], '', 5 );
 assertEqual( size( ch(1).coeff, 2 ), 1 );
 assertEqual( size( ch(1).coeff, 1 ), 2 );
@@ -98,19 +98,19 @@ assert_throws( @() call( Ls, [ 4, 5 ] ), 'Entry 2: Input ''i_tx_node'' must be t
 assert_throws( @() call( Ls, [ 4, 0 ] ), 'Entries in ''i_tx_node'' cannot be 0 (1-based index).' );
 
 %% flags (input 7): 'oxygen' as get_channels_from_rays with the same flag, 3.5 GHz (no loss) and 60 GHz; off by
-% default; omitted or [] = the default {'link_gain'}, {} = no flag
+% default; omitted or [] = the default {'pathloss'}, {} = no flag
 Lx = setfield( Ls, 'center_freq', [ 3.5e9; 60e9 ] ); %#ok<SFLD>
 Lx = quadriga_lib.init_link_states( Lx, '38.901', [], [], 2e9, 0, 100, '', 5 );
 rays = quadriga_lib.generate_rays( Lx );
 ref = @(flags) quadriga_lib.get_channels_from_rays( Lx, rays, [], [ 4; 1 ], [], 'taps', 'auto', 0.5, flags );
-off = ref( 'link_gain' );
-on = ref( { 'oxygen', 'link_gain' } );
+off = ref( 'pathloss' );
+on = ref( { 'oxygen', 'pathloss' } );
 assertEqual( numel( on ), 6 );
 call = @(varargin) quadriga_lib.get_channels_layout( Lx, [ 4; 1 ], [], 'taps', 'auto', 0.5, varargin{:} );
-assert_same_channels( call( { 'oxygen', 'link_gain' } ), on );
+assert_same_channels( call( { 'oxygen', 'pathloss' } ), on );
 assert_same_channels( call(), off );
 assert_same_channels( call( [] ), off );
-assert_same_channels( call( 'link_gain' ), off );
+assert_same_channels( call( 'pathloss' ), off );
 none = call( {} );
 assert_same_channels( none, ref( {} ) );
 power = @(c) sum( abs( c.coeff(:) ).^2 );
@@ -119,7 +119,7 @@ for n = 1 : 6
 end
 assertTrue( power( none(1) ) > 1e3 * power( off(1) ) );                         % {}: without the link gain
 assert_throws( @() call( true ), 'Input ''flags'' must be a char array, a string or a cell array of strings.' );
-assert_throws( @() call( 'y' ), 'Input ''flags'' has the unknown flag ''y''; allowed: ''oxygen'', ''link_gain''.' );   % C++
+assert_throws( @() call( 'y' ), 'Input ''flags'' has the unknown flag ''y''; allowed: ''oxygen'', ''pathloss''.' );   % C++
 assert_throws( @() call( { 'oxygen', 'oxygen' } ), 'Input ''flags'' has the flag ''oxygen'' more than once.' );       % C++
 
 %% Outputs: none and fewer

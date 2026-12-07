@@ -45,7 +45,7 @@ class test_case(unittest.TestCase):
             colormap="jet",          # one of the built-in colormaps of the library
             min_val=0.0,             # matches gradient.min()
             max_val=max_val,         # matches gradient.max()
-            log_transform=False
+            flags=[]
         )
 
         self.assertTrue(os.path.exists(out_file))
@@ -97,17 +97,17 @@ class test_case(unittest.TestCase):
     def test_path_none_and_flag_types(self):
         data = np.array([[0.0, 1.0, 2.0], [3.0, 4.0, 6.0]])
         with tempfile.TemporaryDirectory() as tmp:
-            # fn as str and as pathlib.Path; log_transform None selects the default (False)
+            # fn as str and as pathlib.Path; flags None selects the default (none)
             fn_str = os.path.join(tmp, "a.png")
             fn_path = pathlib.Path(tmp) / "b.png"
             quadriga_lib.tools.write_png(fn_str, data)
-            quadriga_lib.tools.write_png(fn_path, data, log_transform=None)
+            quadriga_lib.tools.write_png(fn_path, data, flags=None)
             with open(fn_str, "rb") as fa, open(fn_path, "rb") as fb:
                 self.assertEqual(fa.read(), fb.read())
 
             with self.assertRaises(TypeError) as ctx:
-                quadriga_lib.tools.write_png(fn_str, data, log_transform=2.5)
-            self.assertIn("'log_transform'", str(ctx.exception))
+                quadriga_lib.tools.write_png(fn_str, data, flags=2.5)
+            self.assertIn("'flags'", str(ctx.exception))
 
             # data is mandatory
             with self.assertRaises(TypeError):

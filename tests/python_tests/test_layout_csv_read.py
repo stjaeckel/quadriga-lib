@@ -113,7 +113,7 @@ class test_case(unittest.TestCase):
 
     def test_optional_inputs(self):
         L = self.L
-        L3, _, _ = quadriga_lib.layout.csv_read(self.fn_tx, self.fn_rx, center_freq=[2e9, 3.5e9], eval_antennas=False)
+        L3, _, _ = quadriga_lib.layout.csv_read(self.fn_tx, self.fn_rx, center_freq=[2e9, 3.5e9], flags=[])
         self.assertEqual(L3["antenna"], [])  # lines and indices are kept, no arrays
         self.assertEqual(L3["antenna_args"], L["antenna_args"])
         npt.assert_array_equal(L3["tx"]["i_antenna"], L["tx"]["i_antenna"])
@@ -125,7 +125,7 @@ class test_case(unittest.TestCase):
                 Lt, _, _ = quadriga_lib.layout.csv_read(self.fn_tx, self.fn_rx, center_freq=center_freq)
                 npt.assert_array_equal(Lt["center_freq"], [2e9, 3.5e9])
         write_text(self.fn_tx, "name,x,y,z,center_freq\nA,0,0,10,1e9\nA,,,,2e9\n")  # frequencies from the file
-        Lf, _, _ = quadriga_lib.layout.csv_read(self.fn_tx, "", eval_antennas=None)
+        Lf, _, _ = quadriga_lib.layout.csv_read(self.fn_tx, "", flags=None)
         npt.assert_array_equal(Lf["center_freq"], [1e9, 2e9])
 
     def test_outputs_and_paths(self):
@@ -147,8 +147,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.csv_read(self.fn_tx)
         with self.assertRaisesRegex(TypeError, "Input 'fn_tx' must be a str or path-like object"):
             quadriga_lib.layout.csv_read(1, self.fn_rx)
-        with self.assertRaisesRegex(TypeError, "Input 'eval_antennas' must be a bool or None"):
-            quadriga_lib.layout.csv_read(self.fn_tx, self.fn_rx, center_freq=[2e9, 3.5e9], eval_antennas=1)
+        with self.assertRaisesRegex(TypeError, "Input 'flags' must be a str, a list of str or None"):
+            quadriga_lib.layout.csv_read(self.fn_tx, self.fn_rx, center_freq=[2e9, 3.5e9], flags=1)
         with self.assertRaisesRegex(ValueError, "center_freq"):  # C++: not ascending
             quadriga_lib.layout.csv_read(self.fn_tx, self.fn_rx, center_freq=[3.5e9, 2e9])
         with self.assertRaisesRegex(RuntimeError, "missing.csv"):  # C++: the file name in the message

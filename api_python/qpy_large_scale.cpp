@@ -45,10 +45,10 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
 - **`sf_sigma_dB`** — SF standard deviation in dB (e.g. from [[path_loss]]), finite and >= 0; replaces the value from
   `scenpar`, also in `lsp_sigma`; `None` or empty = the scenario value; `(n_link, n_freq)`; default: None
 - **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["cholesky", "clip_spreads"]`; a given list replaces the default list
+  `["cholesky", "clip"]`; a given list replaces the default list
   - `"cholesky"`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD, ASA, ESD, ESA; XPR
     last); without it, the symmetric square root (legacy QuaDRiGa)
-  - `"clip_spreads"`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`
+  - `"clip"`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`
     and `lsp_sigma` are not affected
 
 ## Outputs:
@@ -116,7 +116,7 @@ py::tuple lsp_generate(py::handle scenpar,
                        py::handle flags)
 {
     const auto scenpar_a = qd_python_dict2scenpar(scenpar, "scenpar");
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"cholesky", "clip_spreads"}, "flags");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"cholesky", "clip"}, "flags");
     const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
     const auto tx_pos_a = qd_python_numpy2arma_Mat<double>(tx_pos, true);
     const auto rx_pos_a = qd_python_numpy2arma_Mat<double>(rx_pos, true);

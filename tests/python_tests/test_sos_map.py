@@ -38,16 +38,16 @@ class test_case(unittest.TestCase):
         self.ref = a * np.stack((np.cos(np.pi / 2 * xx) + common, -np.sin(np.pi / 2 * xx) + common), axis=3)
 
     def test_basic_call(self):
-        out = quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, self.y, self.z, uniform=False, use_kernel=1)
+        out = quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, self.y, self.z, flags=[], use_kernel=1)
         self.assertIsInstance(out, np.ndarray)
         self.assertEqual(out.shape, (2, 3, 4, 2))  # (ny, nx, nz, n_gen)
         self.assertEqual(out.dtype, np.float64)
         npt.assert_allclose(out, self.ref, atol=1e-13, rtol=0)
 
     def test_keyword_arguments(self):
-        ref = quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, self.y, self.z, uniform=True, use_kernel=1)
+        ref = quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, self.y, self.z, flags="uniform", use_kernel=1)
         out = quadriga_lib.sos.map(spatial_freq=self.spatial_freq, phase=self.phase, x=self.x, y=self.y, z=self.z,
-                                   uniform=True, use_kernel=1)
+                                   flags="uniform", use_kernel=1)
         npt.assert_array_equal(out, ref)
 
     def test_optional_inputs(self):
@@ -57,7 +57,7 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(m1, self.ref[:1, :, :1, :], atol=1e-13, rtol=0)
 
         # None and empty arrays are the same as omitted
-        m2 = quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, None, None, uniform=False, use_kernel=1)
+        m2 = quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, None, None, flags=[], use_kernel=1)
         npt.assert_array_equal(m2, m1)
         m2 = quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, [], np.zeros(0), use_kernel=1)
         npt.assert_array_equal(m2, m1)
@@ -71,10 +71,10 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(m4, self.ref[:1, :, :, :], atol=1e-13, rtol=0)
 
         # uniform: 0.5 erfc( -val / sqrt(2) ), i.e. the value of sos.val with the same flag
-        m5 = quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, self.y, self.z, uniform=True, use_kernel=1)
+        m5 = quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, self.y, self.z, flags="uniform", use_kernel=1)
         yy, xx, zz = np.meshgrid(self.y, self.x, self.z, indexing="ij")
         pos = np.column_stack((xx.ravel(), yy.ravel(), zz.ravel()))
-        val = quadriga_lib.sos.val(self.spatial_freq, self.phase, pos, uniform=True, use_kernel=1)
+        val = quadriga_lib.sos.val(self.spatial_freq, self.phase, pos, flags="uniform", use_kernel=1)
         npt.assert_allclose(m5.reshape(-1, 2), val, atol=1e-14, rtol=0)
         self.assertTrue(np.all(m5 > 0.0) and np.all(m5 < 1.0))
 
@@ -155,14 +155,16 @@ class test_case(unittest.TestCase):
 
 
     def test_none_and_flag_types(self):
-        # uniform: None selects the default (False), other types than bool raise TypeError
+        # flags: None selects the default (none), other types than str or a list of str raise TypeError
         ref = quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, use_kernel=1)
-        out = quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, uniform=None, use_kernel=1)
+        out = quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, flags=None, use_kernel=1)
         npt.assert_array_equal(out, ref)
-        for bad in (2.5, 1):
+        for bad in (2.5, 1, True):
             with self.assertRaises(TypeError) as ctx:
-                quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, uniform=bad)
-            self.assertIn("'uniform'", str(ctx.exception))
+                quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, flags=bad)
+            self.assertIn("'flags'", str(ctx.exception))
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'uniform'."):
+            quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, flags="yes")
 
 if __name__ == "__main__":
     unittest.main()

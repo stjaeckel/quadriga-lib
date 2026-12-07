@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_lib.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Sum-of-sinusoids random number generator
@@ -134,7 +134,7 @@ dist_own = 0:0.125:24.875;
 acf_own  = exp(-(dist_own / 5).^2);
 
 % 256 sinusoids in 3-D, 300 test directions, wavelengths up to 20 decorrelation distances (100 m)
-freq_own = quadriga_lib.sos_generate(acf_own, dist_own, 256, 3, true, 300, true, 0.01, 0, 0.1, 1);
+freq_own = quadriga_lib.sos_generate(acf_own, dist_own, 256, 3, 300, 0.01, 0, 0.1, 1);
 
 % Approximation error in dB, larger is better; about 35 dB for this example
 mse = quadriga_lib.sos_calc_mse(freq_own, acf_own, dist_own);
@@ -172,22 +172,22 @@ Spatially correlated random values at given positions
   `b = spatial_freq_scale_b` and `p` a fixed pseudo-random permutation of the sinusoids that depends only on
   `n_coeff` and pairs no sinusoid with itself. The correlation of two links approximates the product of the
   ACFs of the two moves; while one device stays at its position, it is the ACF of one device (with
-  `reciprocal = true` for devices more than about one decorrelation distance apart)
-- `reciprocal = true` (requires `b = 1`): `val = ( s(pos, pos_b) + s(pos_b, pos) ) / sqrt( 2 + 2·c )` with
+  the flag `'reciprocal'` for devices more than about one decorrelation distance apart)
+- The flag `'reciprocal'` (requires `b = 1`): `val = ( s(pos, pos_b) + s(pos_b, pos) ) / sqrt( 2 + 2·c )` with
   `c = (1/n_coeff) · sum_n cos( 2·pi · (f_n - f_p(n))·(pos - pos_b) )`. The value does not change when the
   two devices swap their positions; for devices closer than about one decorrelation distance the
   correlation of two links contains the term this symmetry requires
-- `reciprocal = false`: `val = s(pos, pos_b)`. With `pos` and `pos_b` exchanged, the same phases give a
+- Without `'reciprocal'`: `val = s(pos, pos_b)`. With `pos` and `pos_b` exchanged, the same phases give a
   second field with the same statistics, for example the arrival value of a link whose departure value
   is `val`
 - For large moves of both devices the correlation keeps a residual with rms `1/sqrt(2·n_coeff)`
-- With `reciprocal = true`, a position where `c = -1` (possible only for tables with few sinusoids) gives NaN
-- `uniform = true` maps the values to `0.5 · erfc( -val / sqrt(2) )`, which is uniform between 0 and
+- With `'reciprocal'`, a position where `c = -1` (possible only for tables with few sinusoids) gives NaN
+- The flag `'uniform'` maps the values to `0.5 · erfc( -val / sqrt(2) )`, which is uniform between 0 and
   1 as far as `val` is Normal distributed. The limits 0 and 1 are included: a value far out in the
   tail is rounded to them
 - Kernels: GENERIC computes in double precision. AVX2 evaluates sine and cosine in single
   precision; its values differ from GENERIC by less than `4e-7 · sqrt( 2·n_coeff )`, typically by
-  less than 1e-6; with two devices and `reciprocal = true` the difference is scaled by
+  less than 1e-6; with two devices and `'reciprocal'` the difference is scaled by
   `2 / sqrt( 2 + 2·c )`, at most about 1.7 for the presets; with 2 sinusoids the difference can
   exceed this scaled bound, measured up to about 20 times
 - Accuracy far from the origin: the argument `f_n·x` is known to about 1e-16 of its size. The
@@ -199,8 +199,7 @@ Spatially correlated random values at given positions
 
 ## Usage:
 ```
-val = quadriga_lib.sos_val( spatial_freq, phase, pos, pos_b, spatial_freq_scale_b, reciprocal, ...
-    uniform, use_kernel );
+val = quadriga_lib.sos_val( spatial_freq, phase, pos, pos_b, spatial_freq_scale_b, flags, use_kernel );
 ```
 
 ## Inputs:
@@ -214,11 +213,11 @@ val = quadriga_lib.sos_val( spatial_freq, phase, pos, pos_b, spatial_freq_scale_
   `pos`
 - **`spatial_freq_scale_b`** — Spatial-frequency scale of the second device, i.e. decorrelation distance of the
   first device divided by that of the second; must be > 0; other than 1 requires `pos_b` and
-  `reciprocal = false`; default: 1
-- **`reciprocal`** — Two devices: true = the value does not change when the devices swap positions;
-  default: true
-- **`uniform`** — Output distribution: false = Normal(0,1), true = Uniform between 0 and 1;
-  default: false
+  flags without `'reciprocal'`; default: 1
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default (omitted or `[]`): `{'reciprocal'}`; `{}` = none; a given list replaces the default list
+  - `'reciprocal'`: two devices: the value does not change when the devices swap positions
+  - `'uniform'`: values Uniform between 0 and 1; without it, Normal(0,1)
 - **`use_kernel`** — Compute kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2 (error if
   unavailable); default: 0
 
@@ -234,7 +233,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 3 || nrhs > 8)
+    if (nrhs < 3 || nrhs > 7)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 1)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -244,12 +243,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::mat pos = qd_mex_get_Mat<double>(prhs[2], false, "pos");
     const arma::mat pos_b = (nrhs < 4) ? arma::mat() : qd_mex_get_Mat<double>(prhs[3], false, "pos_b");
     const double spatial_freq_scale_b = (nrhs < 5) ? 1.0 : qd_mex_get_scalar<double>(prhs[4], "spatial_freq_scale_b", 1.0);
-    const bool reciprocal = (nrhs < 6) ? true : qd_mex_get_scalar<bool>(prhs[5], "reciprocal", true);
-    const bool uniform = (nrhs < 7) ? false : qd_mex_get_scalar<bool>(prhs[6], "uniform", false);
-    const int use_kernel = (nrhs < 8) ? 0 : qd_mex_get_scalar<int>(prhs[7], "use_kernel", 0);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 6) ? nullptr : prhs[5], {"reciprocal"}, "flags");
+    const int use_kernel = (nrhs < 7) ? 0 : qd_mex_get_scalar<int>(prhs[6], "use_kernel", 0);
 
     arma::mat val;
     plhs[0] = qd_mex_init_output(&val, pos.n_rows, phase.n_cols);
 
-    CALL_QD(quadriga_lib::sos_val<double>(spatial_freq, phase, pos, val, pos_b, spatial_freq_scale_b, reciprocal, uniform, use_kernel));
+    CALL_QD(quadriga_lib::sos_val<double>(spatial_freq, phase, pos, val, pos_b, spatial_freq_scale_b, flags, use_kernel));
 }

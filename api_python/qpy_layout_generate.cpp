@@ -22,7 +22,7 @@ Network layout from a preset: BS sites and a drop of UTs
 ## Usage:
 ```
 layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacing, grid, area, bs, ut, \
-    indoor, options, per_cell, seed )
+    indoor, options, flags, seed )
 ```
 
 ## Inputs:
@@ -35,7 +35,7 @@ layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacin
   | `38.901_InF_DL`, `38.901_InF_SH`, `38.901_InF_HH` | Hall of 300 × 150 × 10 m, 6 × 3 BSs at 50 m spacing, BS height 1.5 m (DL), 8 m (SH, HH) |
   | `M.2412_InH`, `M.2412_DenseUrban`, `M.2412_Rural`, `M.2412_UrbanMacro` | Test environments of Report ITU-R M.2412-0 (see Notes) |
   | `37.885_Urban`, `37.885_Highway` | Roads and vehicles of TR 37.885, no BSs (see Notes) |
-- **`n_ut`** — UTs per cell (`per_cell`) or in total, at most 1e7 in total; 0 = no UTs; int; default: 0
+- **`n_ut`** — UTs per cell (flag `"percell"`) or in total, at most 1e7 in total; 0 = no UTs; int; default: 0
 - **`center_freq`** — Simulation frequencies (bands) in [Hz], finite, positive and strictly ascending, stored as
   `layout["center_freq"]`; `(n_freq,)`; default: None (not set)
 - **`spacing`** — `[d_x, d_y]` in [m], > 0: the ISD of a hexagonal preset (`d_y` not used), the spacing of the indoor
@@ -57,8 +57,10 @@ layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacin
 - **`options`** — Dict with one value per key: `p_residential` (SMa), the share of residential buildings in [0, 1];
   `config` (M.2412), `service` (`M.2412_UrbanMacro`), `h_micro` (`M.2412_DenseUrban` config 3) in [m]; `lane_width` in
   [m], `n_lane` (1 to 100), `p_truck` in [0, 1] (TR 37.885); other keys raise an error; default: `None`
-- **`per_cell`** — `True`: `n_ut` UTs in each cell; `False`: `n_ut` UTs uniform over all cells; no effect for the TR
-  37.885 presets; default: `True`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
+  `["percell"]`; a given list replaces the default list
+  - `"percell"`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells; no effect for the TR 37.885
+    presets
 - **`seed`** — Seed >= 0; -1 = system random device; default: -1
 
 ## Outputs:
@@ -150,7 +152,7 @@ py::dict generate_layout(const std::string &type,
                          py::handle ut,
                          py::handle indoor,
                          py::handle options,
-                         py::handle per_cell,
+                         py::handle flags,
                          long long seed)
 {
     const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
@@ -161,10 +163,10 @@ py::dict generate_layout(const std::string &type,
     const auto ut_a = qd_python_numpy2arma_Col<double>(ut, true);
     const auto indoor_a = qd_python_numpy2arma_Col<double>(indoor, true);
     const auto options_m = qd_pl_options(options, "options");
-    const bool per_cell_b = qd_python_flag(per_cell, true, "per_cell");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"percell"}, "flags");
 
     const auto lay = quadriga_lib::generate_layout(type, n_ut, center_freq_a, spacing_a, grid_a, area_a, bs_a, ut_a, indoor_a,
-                                                   options_m, per_cell_b, (arma::sword)seed);
+                                                   options_m, flags_l, (arma::sword)seed);
     return qd_python_layout2dict(lay);
 }
 
@@ -182,16 +184,19 @@ Drop UTs into the cells of the Tx nodes of a layout
 ## Usage:
 ```
 layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut, indoor, options, \
-    per_cell, seed, ut_pos, strict )
+    flags, seed, ut_pos, strict )
 ```
 
 ## Inputs:
 - **`layout_in`** — Valid layout dict, keys in [[layout]]; the sectors of one site need different headings
-- **`n_ut`** — UTs per cell (`per_cell`) or in total, at most 10<sup>7</sup> in total; 0 = no random UTs; int
+- **`n_ut`** — UTs per cell (flag `"percell"`) or in total, at most 10<sup>7</sup> in total; 0 = no random UTs; int
 - **`bounds`** — `(x_min, x_max, y_min, y_max)` in [m], finite, `x_min < x_max`, `y_min < y_max`; required unless
   `layout_in["wrap"]` has two vectors or `n_ut` is 0; default: `None`
-- **`ut`**, **`indoor`**, **`options`**, **`per_cell`** — As in [[generate_layout]]; an entry or option that no family
-  of the sites uses raises an error; defaults: None, None, None, True
+- **`ut`**, **`indoor`**, **`options`** — As in [[generate_layout]]; an entry or option that no family of the sites uses
+  raises an error; defaults: None
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
+  `["percell"]`; a given list replaces the default list
+  - `"percell"`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells
 - **`seed`** — Seed >= 0; -1 = `layout_in["seed"]` if it is set, else the system random device; default: -1
 - **`ut_pos`** — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a site. They
   come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these.
@@ -212,7 +217,7 @@ layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut,
   drop in both cases
 - **Sites without a scenario family** (no scenario, or a conf name): height 1.5 m, no minimum distance unless `ut` entry
   1 gives one, speed 0, no O2I state; their UTs get `indoor` -1, `floor` -1 and `d2d_in` NaN when other UTs have states
-- **Sites with `cell` = 0**, e.g. the micro sites of `M.2412_DenseUrban` config 3, form no cells: with `per_cell`, each
+- **Sites with `cell` = 0**, e.g. the micro sites of `M.2412_DenseUrban` config 3, form no cells: with `"percell"`, each
   of their Tx nodes adds `n_ut` UTs to the cell that holds its position, and the UTs keep the minimum distance of the
   site's own family (`ut` entry 1 if given) from them. A site closer than twice the minimum distance to another one can
   leave a cell too little room; such a cell raises an error
@@ -222,7 +227,7 @@ layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut,
   - height: a finite z is used as given (in a building: its floor, which must be at most 1000); NaN = the `ut` height
     if given, else that of the scenario (in a building: a drawn floor)
   - no minimum distance and no drop area
-- **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `per_cell` ordered by cell.
+- **Order and reproducibility**: the UTs of `ut_pos` first, then the dropped ones, with `"percell"` ordered by cell.
   The drop is a function of the seed and does not depend on the thread count; each UT draws its heading, direction and
   floor from its own random stream, keyed by its name: a placed UT depends only on its position and column, and placing
   UTs renames the random ones after them
@@ -238,7 +243,7 @@ py::dict drop_terminals(const py::dict &layout_in,
                         py::handle ut,
                         py::handle indoor,
                         py::handle options,
-                        py::handle per_cell,
+                        py::handle flags,
                         long long seed,
                         py::handle ut_pos,
                         const py::handle &strict)
@@ -248,10 +253,10 @@ py::dict drop_terminals(const py::dict &layout_in,
     const auto ut_a = qd_python_numpy2arma_Col<double>(ut, true);
     const auto indoor_a = qd_python_numpy2arma_Col<double>(indoor, true);
     const auto options_m = qd_pl_options(options, "options");
-    const bool per_cell_b = qd_python_flag(per_cell, true, "per_cell");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"percell"}, "flags");
 
     const auto ut_pos_a = qd_python_numpy2arma_Mat<double>(ut_pos, true);
 
-    quadriga_lib::drop_terminals(lay, n_ut, bounds_a, ut_a, indoor_a, options_m, per_cell_b, (arma::sword)seed, ut_pos_a);
+    quadriga_lib::drop_terminals(lay, n_ut, bounds_a, ut_a, indoor_a, options_m, flags_l, (arma::sword)seed, ut_pos_a);
     return qd_python_layout2dict(lay);
 }

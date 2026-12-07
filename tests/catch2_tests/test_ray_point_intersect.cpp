@@ -102,7 +102,7 @@ TEST_CASE("Ray-Point Intersect - Simple Mode")
     quadriga_lib::point_cloud_segmentation(points, pointsR, sub_cloud_ind, 4, 8, nullptr, &reverse_ind);
 
     arma::fmat orig, trivec, tridir;
-    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, "xyz");
 
     orig.col(0) -= 10.0f;
     orig.col(1) -= 20.0f;
@@ -138,7 +138,7 @@ TEST_CASE("Ray-Point Intersect - Ray Subdivision")
     points.col(2).fill(rx_pos(2));
 
     arma::mat orig, trivec, tridir;
-    quadriga_lib::icosphere<double>(12, 1.0, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<double>(12, 1.0, orig, nullptr, &trivec, &tridir, "xyz");
 
     orig.col(0) -= 10.0;
     orig.col(1) -= 20.0;
@@ -195,7 +195,7 @@ TEST_CASE("Ray-Point Intersect - CSR Outputs")
     quadriga_lib::point_cloud_segmentation(points, pointsR, sub_cloud_ind, 4, 8);
 
     arma::fmat orig, trivec, tridir;
-    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, "xyz");
     orig.col(0) -= 10.0f;
     orig.col(1) -= 20.0f;
     orig.col(2) -= 30.0f;
@@ -234,7 +234,7 @@ TEST_CASE("Ray-Point Intersect - pre-sized hits_per_point is written in place")
     quadriga_lib::point_cloud_segmentation(points, pointsR, sub_cloud_ind, 4, 8);
 
     arma::fmat orig, trivec, tridir;
-    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, "xyz");
     orig.col(0) -= 10.0f;
     orig.col(1) -= 20.0f;
     orig.col(2) -= 30.0f;
@@ -287,7 +287,7 @@ TEST_CASE("Ray-Point Intersect - Optional Outputs")
     quadriga_lib::point_cloud_segmentation(points, pointsR, sub_cloud_ind, 4, 8);
 
     arma::fmat orig, trivec, tridir;
-    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, "xyz");
     orig.col(0) -= 10.0f;
     orig.col(1) -= 20.0f;
     orig.col(2) -= 30.0f;
@@ -358,7 +358,7 @@ TEST_CASE("Ray-Point Intersect - Kernel Equivalence")
     quadriga_lib::point_cloud_segmentation(points, pointsR, sub_cloud_ind, 4, 8);
 
     arma::fmat orig, trivec, tridir;
-    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, "xyz");
     orig.col(0) -= 10.0f;
     orig.col(1) -= 20.0f;
     orig.col(2) -= 30.0f;
@@ -416,7 +416,7 @@ TEST_CASE("Ray-Point Intersect - Unaligned Point Count")
     }
 
     arma::fmat orig, trivec, tridir;
-    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<float>(2, 1.0f, orig, nullptr, &trivec, &tridir, "xyz");
     orig.col(0) -= 10.0f;
     orig.col(1) -= 20.0f;
     orig.col(2) -= 30.0f;
@@ -590,7 +590,7 @@ TEST_CASE("Ray-Point Intersect - Input Validation")
     arma::fmat points(8, 3, arma::fill::ones);
 
     arma::fmat orig, trivec, tridir;
-    quadriga_lib::icosphere<float>(1, 1.0f, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<float>(1, 1.0f, orig, nullptr, &trivec, &tridir, "xyz");
 
     arma::fmat empty;
     CHECK_THROWS_AS(quadriga_lib::ray_point_intersect(empty, orig, trivec, tridir), std::invalid_argument);
@@ -647,7 +647,7 @@ TEST_CASE("Ray-Point Intersect - Invalid use_kernel")
 {
     arma::fmat points(8, 3, arma::fill::ones);
     arma::fmat orig, trivec, tridir;
-    quadriga_lib::icosphere<float>(1, 1.0f, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<float>(1, 1.0f, orig, nullptr, &trivec, &tridir, "xyz");
 
     for (int k : {7, -1, 4})
     {
@@ -674,7 +674,7 @@ TEST_CASE("Ray-Point Intersect - Unaligned sub-clouds")
     // kernel accepts them and returns the same hits as without sub-clouds.
     arma::arma_rng::set_seed(5);
     arma::mat center, vert, tridir;
-    quadriga_lib::icosphere<double>(2, 1.0, center, nullptr, &vert, &tridir, true);
+    quadriga_lib::icosphere<double>(2, 1.0, center, nullptr, &vert, &tridir, "xyz");
     arma::mat trivec = vert;
     for (arma::uword c = 0; c < 9; ++c)
         trivec.col(c) += center.col(c % 3);
@@ -713,7 +713,7 @@ TEST_CASE("Ray-Point Intersect - Unaligned sub-clouds")
 TEST_CASE("ray_point_intersect - outputs that alias inputs")
 {
     arma::fmat points = {{5.0f, 0.0f, 0.0f}, {0.0f, 5.0f, 0.0f}}, orig, trivec, tridir;
-    quadriga_lib::icosphere<float>(1, 1.0f, orig, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<float>(1, 1.0f, orig, nullptr, &trivec, &tridir, "xyz");
     std::vector<unsigned> hit_ind;
     arma::u32_vec hit_offset, hit_count, sci = {0};
     std::vector<arma::u32_vec> hpp;
@@ -742,7 +742,7 @@ TEST_CASE("Ray-Point Intersect - UTM coordinates")
     // must not lower the precision for the others.
     arma::arma_rng::set_seed(1);
     arma::mat center, trivec, tridir;
-    quadriga_lib::icosphere<double>(8, 1.0, center, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<double>(8, 1.0, center, nullptr, &trivec, &tridir, "xyz");
     arma::mat dir = arma::randn<arma::mat>(20000, 3);
     dir.each_col() /= arma::sqrt(arma::sum(arma::square(dir), 1));
 
@@ -775,7 +775,7 @@ TEST_CASE("Ray-Point Intersect - Auto kernel above 65535 sub-clouds")
     // and beam counts (n_points * n_ray = 2.2e8, twice the CUDA threshold) select CUDA in builds with CUDA; without
     // CUDA the auto kernel is a CPU kernel anyway and the test passes trivially.
     arma::fmat center, trivec, tridir;
-    quadriga_lib::icosphere<float>(13, 1.0, center, nullptr, &trivec, &tridir, true);
+    quadriga_lib::icosphere<float>(13, 1.0, center, nullptr, &trivec, &tridir, "xyz");
     const arma::uword n_beam = center.n_rows, n_point = 65536;
     for (arma::uword c = 0; c < 9; ++c)
         trivec.col(c) += center.col(c % 3);

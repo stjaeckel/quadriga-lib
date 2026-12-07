@@ -724,7 +724,8 @@ Read and validate a QuaDRiGa scenario configuration file
 - Throws `std::runtime_error` if the file cannot be opened or is a directory
 - Throws `std::invalid_argument` if `fn` is a name (see Inputs) that is not a shipped scenario
 - Throws `std::runtime_error` with file name and line number for a line that does not follow the
-  [conf file syntax](formats.html#conf-syntax), and with `validate = true` for a value that fails [[scenpar_validate]]
+  [conf file syntax](formats.html#conf-syntax), and with the flag `"validate"` for a value that fails
+  [[scenpar_validate]]
 - A failed call leaves all outputs untouched
 
 ## Declaration:
@@ -739,15 +740,16 @@ std::unordered_map<std::string, double> quadriga_lib::conf_file_read(
     std::vector<std::string> *pl_order = nullptr,
     std::vector<std::string> *short_names = nullptr,
     std::vector<std::string> *ignored_keys = nullptr,
-    bool validate = true);
+    const flag_list &flags = {"validate"});
 ```
 
 ## Inputs:
 - **`fn`** — Path to the conf file, or the name or short name of a shipped scenario (see [[conf_file_list]]) if it
   does not end in `.conf` and contains no `/` or `\`; a file without the extension is read by its path, e.g.
   `./name`. The short name of a shipped file is its file name without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`
-- **`validate`** *(optional)* — `true`: apply the value checks of [[scenpar_validate]]; `false`: only the line
-  grammar is checked
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"validate"}`; a given
+  list replaces the default list
+  - `"validate"`: apply the value checks of [[scenpar_validate]]; without it, only the line grammar is checked
 
 ## Outputs:
 - **`pl_model`** *(optional)* — Value of `PL_model`; empty if not in the file
@@ -779,8 +781,10 @@ std::unordered_map<std::string, double> quadriga_lib::conf_file_read(const std::
                                                                      std::vector<std::string> *pl_order,
                                                                      std::vector<std::string> *short_names,
                                                                      std::vector<std::string> *ignored_keys,
-                                                                     bool validate)
+                                                                     const flag_list &flags)
 {
+    flags.check({"validate"});
+    const bool validate = flags.has("validate");
     qd_check_alias(pl_model, "pl_model", &fn);
     qd_check_alias_outputs(key_order, "key_order", pl_order, "pl_order");
     qd_check_alias_outputs(key_order, "key_order", short_names, "short_names");
@@ -919,8 +923,8 @@ Validate scenario parameters and complete them with default values
 - Checks scenario parameters, e.g. ones built in code, and adds every missing key with its default value, so that
   `scenpar` has all `n_key = 171` [scenario keys](formats.html#conf-keys) on return. An empty `scenpar` gives the
   complete default set
-- A name that is not one of the keys is an error, also with `validate = false`
-- Value checks with `validate = true`; `NaN` is an error for every key:
+- A name that is not one of the keys is an error, also without the flag `"validate"`
+- Value checks with the flag `"validate"`; `NaN` is an error for every key:
   - Integer from 1 to 1000: `NumClusters`, `NumSubPaths`
   - Finite and > 0: `r_DS`
   - Finite and >= 0: the 8 decorrelation distances (`DS_lambda` ... `XPR_lambda`), `SC_lambda`,
@@ -944,13 +948,15 @@ bool quadriga_lib::scenpar_validate(
     std::unordered_map<std::string, double> &scenpar,
     arma::mat *lsp_xcorr = nullptr,
     std::vector<std::string> *key_order = nullptr,
-    bool validate = true);
+    const flag_list &flags = {"validate"});
 ```
 
 ## Inputs:
 - **`scenpar`** — Numeric scenario parameters; updated in-place: given values are kept, missing keys are
   added with their default; `n_key` entries on return
-- **`validate`** *(optional)* — `false`: only complete with defaults, no value checks (`NaN` is accepted)
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"validate"}`; a given
+  list replaces the default list
+  - `"validate"`: apply the value checks; without it, only complete with defaults (`NaN` is accepted)
 
 ## Outputs:
 - **`lsp_xcorr`** *(optional)* — LSP cross-correlation matrix from the 28 correlation keys, symmetric with unit
@@ -970,8 +976,10 @@ MD!*/
 bool quadriga_lib::scenpar_validate(std::unordered_map<std::string, double> &scenpar,
                                     arma::mat *lsp_xcorr,
                                     std::vector<std::string> *key_order,
-                                    bool validate)
+                                    const flag_list &flags)
 {
+    flags.check({"validate"});
+    const bool validate = flags.has("validate");
     double val[sizeof(qd_scenpar_keys) / sizeof(qd_scenpar_keys[0])];
     bool given[sizeof(qd_scenpar_keys) / sizeof(qd_scenpar_keys[0])];
     qd_scenpar_values(scenpar, val, given);
@@ -1000,11 +1008,11 @@ List the scenarios defined by the conf files in a set of directories
   regular files named `<scenario>.conf` (case-sensitive, non-empty scenario name), not recursive: the directories in
   the given order, the files of one directory in byte-wise sorted order of their names
 - A file name found in an earlier directory is skipped, so a local folder can override the files of a shared one
-- With `include_shipped = true` the folder of the conf files that come with the library is searched last, by the
+- With the flag `"shipped"` the folder of the conf files that come with the library is searched last, by the
   same rules, so a file in `dirs` overrides the shipped file of the same name. A short name of a shipped file that
   equals a file name or short name found in `dirs` is skipped (the user's entry wins; [[conf_file_read]] still reads
   the shipped file by that name)
-- With `parse_shortnames = true` every line `ShortName = name` that is not a comment adds an entry right after its
+- With the flag `"shortnames"` every line `ShortName = name` that is not a comment adds an entry right after its
   file, unless the name is that of its own file (as in a copy of a shipped file saved under its short name); other
   lines are not examined
 - Throws `std::runtime_error` if a short name that is not skipped equals an earlier entry, if a file name equals an
@@ -1018,16 +1026,15 @@ std::vector<std::string> quadriga_lib::conf_file_list(
     const std::vector<std::string> &dirs,
     std::vector<std::string> *file_names = nullptr,
     std::vector<std::string> *file_dirs = nullptr,
-    bool parse_shortnames = true,
-    bool include_shipped = true);
+    const flag_list &flags = {"shortnames", "shipped"});
 ```
 
 ## Inputs:
 - **`dirs`** — Directories, searched in this order; can be empty
-- **`parse_shortnames`** *(optional)* — `true`: read the files and add their short names; `false`: list the
-  files only, which is faster
-- **`include_shipped`** *(optional)* — `true`: search the folder of the shipped conf files after `dirs`;
-  `false`: only `dirs`
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default:
+  `{"shortnames", "shipped"}`; a given list replaces the default list
+  - `"shortnames"`: read the files and add their short names; without it, list the files only, which is faster
+  - `"shipped"`: search the folder of the shipped conf files after `dirs`; without it, only `dirs`
 
 ## Outputs:
 - **`file_names`** *(optional)* — File name including `.conf` for each entry; `[n_scen]`
@@ -1044,11 +1051,11 @@ MD!*/
 std::vector<std::string> quadriga_lib::conf_file_list(const std::vector<std::string> &dirs,
                                                       std::vector<std::string> *file_names,
                                                       std::vector<std::string> *file_dirs,
-                                                      bool parse_shortnames,
-                                                      bool include_shipped)
+                                                      const flag_list &flags)
 {
-    return qd_conf_file_list(dirs, file_names, file_dirs, parse_shortnames,
-                             include_shipped ? qd_conf_shipped_dir() : std::string());
+    flags.check({"shortnames", "shipped"});
+    return qd_conf_file_list(dirs, file_names, file_dirs, flags.has("shortnames"),
+                             flags.has("shipped") ? qd_conf_shipped_dir() : std::string());
 }
 
 std::vector<std::string> qd_conf_file_list(const std::vector<std::string> &dirs,
@@ -1148,7 +1155,7 @@ std::vector<std::string> qd_conf_file_list(const std::vector<std::string> &dirs,
 Write a QuaDRiGa scenario configuration file
 
 - Writes scenario parameters, path-loss parameters and short names to a [scenario conf file](formats.html#conf), in the
-  layout of the conf files of QuaDRiGa; every written file passes [[conf_file_read]] with `validate = true`, without
+  layout of the conf files of QuaDRiGa; every written file passes [[conf_file_read]] with the flag `"validate"`, without
   ignored keys and with the same values in single precision
 - The header has the scenario name, `ref`, the validity range and the short names. Up to 10 sections follow, each with
   an optional line `% See: ref; ref_sec` and, for the LSPs and the path-loss model, the formulas as comments. Sections
@@ -1157,7 +1164,7 @@ Write a QuaDRiGa scenario configuration file
   path-loss model, 8 EoD offset, 9 optional modelling components; 0 to 7 are those of QuaDRiGa, so its 8 section
   references can be passed unchanged
 - Numbers are written independent of the global locale; `Inf` and `-Inf` are kept, `-0` is written as `0`
-- `write_defaults = false`: only keys whose value differs from the default in single precision; a
+- Without the flag `"defaults"`: only keys whose value differs from the default in single precision; a
   section without a written key is left out
 - All inputs are validated before the file is opened: the checks of [[scenpar_validate]]; `pl_model`, the keys of
   `plpar` and the short names are names, the short names distinct; `plpar` has no key `model`, and every key has at
@@ -1181,7 +1188,7 @@ void quadriga_lib::conf_file_write(
     const std::string &ref = "",
     const std::vector<std::string> &ref_sec = std::vector<std::string>(),
     const double_mat &valid_range = {},
-    bool write_defaults = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -1198,7 +1205,8 @@ void quadriga_lib::conf_file_write(
 - **`valid_range`** *(optional)* — Validity range, written as comment; rows: frequency in GHz, distance, BS
   height, UT height in m; columns: lower and upper end, one value is written if both are equal; a row with `NaN`
   is not written; empty: no validity range; `[4, 2]`
-- **`write_defaults`** *(optional)* — `true`: write all keys; `false`: write only keys that differ from their default
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"defaults"`: write all keys; without it, only keys that differ from their default
 
 ## See also:
 - [[conf_file_read]] (read the file back)
@@ -1213,8 +1221,10 @@ void quadriga_lib::conf_file_write(const std::string &fn,
                                    const std::string &ref,
                                    const std::vector<std::string> &ref_sec,
                                    const double_mat &valid_range_in,
-                                   bool write_defaults)
+                                   const flag_list &flags)
 {
+    flags.check({"defaults"});
+    const bool write_defaults = flags.has("defaults");
     const arma::mat valid_range = valid_range_in.view<double>();
     // Layout of the written file (QuaDRiGa's conf files): within a section, keys in paragraphs separated by a blank
     // line, correlations in the row order of the matrix, all other keys in the order of key_order; each

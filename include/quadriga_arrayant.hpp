@@ -114,14 +114,14 @@ namespace quadriga_lib
         const std::vector<arrayant<dtype>> &arrayant_vec); // Non-empty vector that passes is_valid
 
     // Apply the port weights: sum the element patterns, with the phase of the element positions, into one pattern per port
-    // - Returns a new arrayant with n_ports elements and identity port weights, at the origin or with center_ports at the port centers
+    // - Returns a new arrayant with n_ports elements and identity port weights, at the origin or with "center" at the port centers
     template <typename dtype>
     arrayant<dtype> apply_port_weights(
         const arrayant<dtype> &ant,                                      // Valid arrayant
         const double_list &azimuth_grid_new = {},                        // Output azimuth grid in rad, in [-pi, pi], strictly increasing; defaults to input grid
         const double_list &elevation_grid_new = {},                      // Output elevation grid in rad, in [-pi/2, pi/2], strictly increasing; defaults to input grid
         double propagation_speed = 299792458.0,                          // Wave propagation speed in m/s (~343 for acoustics); positive, finite
-        bool center_ports = false);                                      // Place each port at the power-weighted center of its elements instead of the origin
+        const flag_list &flags = {});                                    // Options "center" (each port at the power-weighted center of its elements instead of the origin); default: none
 
     // Vector form: one output entry per output frequency; port weights are interpolated between the bracketing entries
     template <typename dtype>
@@ -131,7 +131,7 @@ namespace quadriga_lib
         const double_list &elevation_grid_new = {},                      // Output elevation grid in rad, in [-pi/2, pi/2], strictly increasing; defaults to input grid
         const double_list &freq_new = {},                                // Output frequency grid in Hz; defaults to input grid
         double propagation_speed = 299792458.0,                          // Wave propagation speed in m/s (~343 for acoustics); positive, finite
-        bool center_ports = false);                                      // Place each port at the power-weighted center of its elements instead of the origin
+        const flag_list &flags = {});                                    // Options "center" (each port at the power-weighted center of its elements instead of the origin); default: none
 
     // Join the elements of two arrays into a new array (block-diagonal port weights)
     template <typename dtype>
@@ -300,7 +300,7 @@ namespace quadriga_lib
         const uint_list &locations = {},                    // TR location labels, 1-based (3GPP-UT 1 to 8, 3GPP-CPE 1 to 9)
         arma::uword grip = 0,                               // Grip loss of TR 38.901 clause 7.6.14.2 (3GPP-UT): 0 none, 1 one hand, 2 dual hand, 3 head and one hand
         const arrayant<dtype> &pattern = arrayant<dtype>(), // Element pattern (ula, 3GPP, 3GPP-UT, 3GPP-CPE)
-        bool apply_weights = false);                        // Apply the port weights, one pattern per port (ula, 3GPP)
+        const flag_list &flags = {});                       // Options "combine" (apply the port weights, one pattern per port; ula, 3GPP); default: none
 
     // Generate a passive reflecting surface (IRS) with a codebook for get_channels_irs
     // - Each end (Tx, Rx) is given by positions (spherical wave) or by directions in the local frame of the IRS (plane wave)

@@ -15,6 +15,7 @@
 #include "fuzz_target.hpp"
 #include "quadriga_layout.hpp"
 #include "../../catch2_tests/qd_test_layout.hpp" // qd_layout_diff: the members that the files hold
+#include "../../catch2_tests/qd_test_flags.hpp"
 #include "qd_helpers_layout.hpp"                  // the column table and the antenna lines
 
 #include <cstdlib>
@@ -82,7 +83,7 @@ static void drop_all(const quadriga_lib::layout &L)
         bool ok = false;
         fz::clean([&]
                   {
-            quadriga_lib::drop_terminals(M, per_cell ? 2 : 3, bounds, {}, {}, {}, per_cell, 1);
+            quadriga_lib::drop_terminals(M, per_cell ? 2 : 3, bounds, {}, {}, {}, qdt_flags({{"percell", per_cell}}), 1);
             ok = true; });
         if (!ok)
             continue; // E.g. no room in a cell, or wrap vectors that are not valid
@@ -157,7 +158,7 @@ static void check(const std::string &fn_tx, const std::string &fn_rx, const arma
     fz::clean([&]
               {
         std::vector<std::string> extra_tx, extra_rx;
-        L = quadriga_lib::layout_csv_read(fn_tx, fn_rx, freq, false, &extra_tx, &extra_rx);
+        L = quadriga_lib::layout_csv_read(fn_tx, fn_rx, freq, {}, &extra_tx, &extra_rx);
         read = true; });
     if (!read)
         return;
@@ -173,14 +174,14 @@ static void check(const std::string &fn_tx, const std::string &fn_rx, const arma
         bool written = false;
         fz::clean([&]
                   {
-            quadriga_lib::layout_csv_write(tx, rx, L, compact);
+            quadriga_lib::layout_csv_write(tx, rx, L, qdt_flags({{"compact", compact}}));
             written = true; });
         if (!written)
             continue; // Some layouts that read cannot be written (e.g. a scenario that returns to none)
         quadriga_lib::layout M;
         try
         {
-            M = quadriga_lib::layout_csv_read(tx, rx, {}, false);
+            M = quadriga_lib::layout_csv_read(tx, rx, {}, {});
         }
         catch (const std::exception &)
         {

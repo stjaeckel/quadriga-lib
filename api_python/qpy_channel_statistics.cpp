@@ -22,10 +22,10 @@ Calculate the azimuth and elevation angular spreads of the paths of each CIR
   | `"38.901"` | $\sqrt{-2 \ln R}$ with $R = \lvert \sum_l p_l \, e^{j \phi_l} \rvert$; grows without limit for $R \to 0$ | 3GPP TR 38.901, Annex A.1, eq. A-1; used in Table 7.8-7 |
 
 - Elevation and zenith angles have the same spread; non-finite angles or powers are not checked and may give NaN
-- `wrapping = False`: the spreads of the given azimuth and elevation angles; near the poles, the azimuth spread
-  overstates the angular spread
-- `wrapping = True`: the paths are first rotated so that their power-weighted mean direction (the mean of the unit
-  vectors) lies at azimuth 0 on the equator; `calc_bank_angle` then also rotates them about that direction so that
+- Without the flag `"rotate"`: the spreads of the given azimuth and elevation angles; near the poles, the azimuth
+  spread overstates the angular spread
+- With `"rotate"`: the paths are first rotated so that their power-weighted mean direction (the mean of the unit
+  vectors) lies at azimuth 0 on the equator; `"bank"` then also rotates them about that direction so that
   the azimuth spread is largest (principal axis of the power-weighted covariance of the rotated angles); `orientation`
   is the direction of an antenna that sees the paths at the rotated angles `phi` and `theta`; the rotation does not
   depend on `definition`, which is applied to the rotated angles
@@ -35,7 +35,7 @@ Calculate the azimuth and elevation angular spreads of the paths of each CIR
 ## Usage:
 ```
 azimuth_spread, elevation_spread, orientation, phi, theta = quadriga_lib.channel.calc_angular_spread( \
-    az, el, powers, *, definition, wrapping, calc_bank_angle, quantize_deg )
+    az, el, powers, *, definition, flags, quantize_deg )
 ```
 
 ## Inputs:
@@ -44,19 +44,19 @@ azimuth_spread, elevation_spread, orientation, phi, theta = quadriga_lib.channel
 - **`el`** — Path elevations in rad; like `az`
 - **`powers`** — Path powers, linear, with a positive sum per CIR; like `az`
 - **`definition`** — Definition of the two spreads: `"rms"`, `"25.996"` or `"38.901"`; default: `"rms"` (also for `""`)
-- **`wrapping`** — Rotate the paths to the equator before computing the spreads; default: `False`
-- **`calc_bank_angle`** — Rotate them also about the mean direction, for the largest azimuth
-  spread; only with `wrapping`; default: `False`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"rotate"`: rotate the paths to the equator before computing the spreads
+  - `"bank"`: rotate them also about the mean direction, for the largest azimuth spread; only with `"rotate"`
 - **`quantize_deg`** — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3; default: 0.0
 
 ## Outputs:
 - **`azimuth_spread`** — Azimuth spread in rad; `(n_cir,)`
 - **`elevation_spread`** — Elevation spread in rad; `(n_cir,)`
 - **`orientation`** — Euler angles (bank, tilt, heading) in rad of an antenna pointing at the mean
-  direction (a positive tilt points down), zero without `wrapping`; `(3, n_cir)`
+  direction (a positive tilt points down), zero without `"rotate"`; `(3, n_cir)`
 - **`phi`** — Path azimuths in rad in the frame of that antenna (as [[interpolate_pattern]]
-  returns them), the input `az` without `wrapping`; list of arrays, one per CIR, like `az`
-- **`theta`** — Path elevations in rad in that frame, the input `el` without `wrapping`; like `phi`
+  returns them), the input `az` without `"rotate"`; list of arrays, one per CIR, like `az`
+- **`theta`** — Path elevations in rad in that frame, the input `el` without `"rotate"`; like `phi`
 
 ## See also:
 - [[calc_delay_spread]] (delay spread of the same paths)
@@ -67,12 +67,10 @@ py::tuple calc_angular_spread(py::list az,
                               py::list el,
                               py::list powers,
                               const std::string &definition,
-                              py::handle wrapping,
-                              py::handle calc_bank_angle,
+                              py::handle flags,
                               double quantize_deg)
 {
-    const bool wrapping_b = qd_python_flag(wrapping, false, "wrapping");
-    const bool calc_bank_angle_b = qd_python_flag(calc_bank_angle, false, "calc_bank_angle");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     std::vector<arma::vec> az_a = qd_python_list2vector_Col<double>(az);
     std::vector<arma::vec> el_a = qd_python_list2vector_Col<double>(el);
@@ -84,7 +82,7 @@ py::tuple calc_angular_spread(py::list az,
 
     quadriga_lib::calc_angular_spread<double>(az_a, el_a, powers_a, definition,
                                               &azimuth_spread, &elevation_spread, &orientation,
-                                              &phi, &theta, wrapping_b, calc_bank_angle_b, quantize_deg);
+                                              &phi, &theta, flags_l, quantize_deg);
 
     auto azimuth_spread_py = qd_python_copy2numpy(&azimuth_spread);
     auto elevation_spread_py = qd_python_copy2numpy(&elevation_spread);
@@ -100,7 +98,7 @@ py::tuple calc_angular_spread(py::list az,
 Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the circular polarization basis
 
 - Total-power ratio: the co- and cross-polar powers of the paths of a CIR, weighted by the path powers $p_l$, are
-  summed, and the XPR is their ratio; LOS paths are left out unless `include_los` is set
+  summed, and the XPR is their ratio; LOS paths are left out unless the flag `"los"` is set
 - Entries of the polarization transfer matrix $M$ of a path, first index receive, second transmit polarization:
   rows 0-1 of `polmat` = $M_{vv}$, 2-3 = $M_{hv}$ (H rx, V tx), 4-5 = $M_{vh}$ (V rx, H tx), 6-7 = $M_{hh}$, each as
   real and imaginary part
@@ -123,7 +121,7 @@ Calculate the cross-polarization ratio (XPR) of each CIR in the linear and the c
 
 ## Usage:
 ```
-xpr, pg = quadriga_lib.channel.calc_xpr( powers, polmat, path_length, tx_pos, rx_pos, *, include_los, \
+xpr, pg = quadriga_lib.channel.calc_xpr( powers, polmat, path_length, tx_pos, rx_pos, *, flags, \
     window_size )
 ```
 
@@ -132,7 +130,8 @@ xpr, pg = quadriga_lib.channel.calc_xpr( powers, polmat, path_length, tx_pos, rx
 - **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; list of `n_cir` arrays `(8, n_path)`
 - **`path_length`** — Path lengths in m; list of `n_cir` arrays `(n_path,)`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3,)` or `(1, 3)` (fixed) or `(3, n_cir)`
-- **`include_los`** — Include the LOS paths in the XPR; default: `False`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"los"`: include the LOS paths in the XPR
 - **`window_size`** — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance; default: 0.01
 
@@ -166,10 +165,10 @@ py::tuple calc_xpr(py::list powers,
                    py::list path_length,
                    const py::array_t<double> &tx_pos,
                    const py::array_t<double> &rx_pos,
-                   py::handle include_los,
+                   py::handle flags,
                    double window_size)
 {
-    const bool include_los_b = qd_python_flag(include_los, false, "include_los");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     std::vector<arma::vec> powers_a = qd_python_list2vector_Col<double>(powers);
     std::vector<arma::mat> polmat_a = qd_python_list2vector_Mat<double>(polmat);
@@ -181,7 +180,7 @@ py::tuple calc_xpr(py::list powers,
     arma::vec pg;
 
     quadriga_lib::calc_xpr<double>(powers_a, polmat_a, path_length_a, tx_pos_a, rx_pos_a,
-                                   &xpr, &pg, include_los_b, window_size);
+                                   &xpr, &pg, flags_l, window_size);
 
     auto xpr_py = qd_python_copy2numpy(&xpr);
     auto pg_py = qd_python_copy2numpy(&pg);
@@ -301,16 +300,16 @@ Calculate the eigenvalues of the channel covariance for groups of subcarriers
 - Each group holds $K$ consecutive subcarriers with the channel matrices $H_k$. Its covariance is a mean over the
   subcarriers; the mean of $H_k$ is not subtracted:
 
-  | `tx_side` | Covariance | `n_eig` |
-  | --------- | ---------- | ------- |
-  | `False` (Rx side) | $\frac{1}{K} \sum_k H_k H_k^H$ | `n_rx` |
-  | `True` (Tx side) | $\frac{1}{K} \sum_k H_k^H H_k$ | `n_tx` |
+  | `flags` | Covariance | `n_eig` |
+  | ------- | ---------- | ------- |
+  | none (Rx side) | $\frac{1}{K} \sum_k H_k H_k^H$ | `n_rx` |
+  | `"tx"` (Tx side) | $\frac{1}{K} \sum_k H_k^H H_k$ | `n_tx` |
 
 - All `n_eig` eigenvalues are returned, zeros included: linear powers in descending order, not normalized
 
 ## Usage:
 ```
-ev = quadriga_lib.channel.calc_eigenvalues( hmat, *, group_size, tx_side )
+ev = quadriga_lib.channel.calc_eigenvalues( hmat, *, group_size, flags )
 ```
 
 ## Inputs:
@@ -319,7 +318,8 @@ ev = quadriga_lib.channel.calc_eigenvalues( hmat, *, group_size, tx_side )
   input is accepted
 - **`group_size`** — Subcarriers per group, a divisor of `n_carrier`: 12 = one PRB, 1 = per subcarrier, 0 = all in one
   group; default: 12
-- **`tx_side`** — `False` = Rx side, `True` = Tx side; default: `False`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"tx"`: eigenvalues of the Tx side; without it, of the Rx side
 
 ## Output:
 - **`ev`** — Eigenvalues; always `(n_eig, n_group, n_snap)` with `n_group = n_carrier / group_size`, or 1 for
@@ -328,10 +328,10 @@ ev = quadriga_lib.channel.calc_eigenvalues( hmat, *, group_size, tx_side )
 ## Notes:
 - **Side:** for one subcarrier, both sides have the same non-zero eigenvalues; for the mean over several, they
   generally differ. Transposing the channel swaps the sides: for the uplink of [[channel.tr38901]]
-  (`uplink = True`), the other `tx_side` gives the downlink values
+  (`uplink = True`), the other side (the flag `"tx"` toggled) gives the downlink values
 - **Rank:** a group has up to min(`n_eig`, $K$ · ports of the other side) non-zero eigenvalues, which can be more than
   min(`n_rx`, `n_tx`)
-- **TR 38.901 calibration** (v19.5.0, Tables 7.8-2, 7.8-4 and 7.8-6A to C): use channels without the flag `"link_gain"` and
+- **TR 38.901 calibration** (v19.5.0, Tables 7.8-2, 7.8-4 and 7.8-6A to C): use channels without the flag `"pathloss"` and
   12 contiguous subcarriers per PRB, and plot 10 log10 of the values or of their ratios to the largest one; the TR does
   not name the side. Tables 7.8-6A to C use min(BS ports, UT ports) values: all of the side with fewer ports, or the same
   number of largest values of the other side (generally different values)
@@ -344,9 +344,9 @@ MD!*/
 
 py::array_t<double> calc_eigenvalues(const py::array_t<std::complex<double>> &hmat,
                                      arma::uword group_size,
-                                     const py::handle &tx_side)
+                                     py::handle flags)
 {
     const auto hmat_a = qd_python_numpy2arma_vecCube(hmat, true);
-    const arma::cube ev = quadriga_lib::calc_eigenvalues<double>(hmat_a, group_size, qd_python_flag(tx_side, false, "tx_side"));
+    const arma::cube ev = quadriga_lib::calc_eigenvalues<double>(hmat_a, group_size, qd_python_flags(flags, {}, "flags"));
     return qd_python_copy2numpy(&ev);
 }

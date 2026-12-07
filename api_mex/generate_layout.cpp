@@ -24,7 +24,7 @@ Network layout from a preset: BS sites and a drop of UTs
 ## Usage:
 ```
 layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, ...
-    options, per_cell, seed );
+    options, flags, seed );
 ```
 
 ## Inputs:
@@ -37,7 +37,7 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
   | `38.901_InF_DL`, `38.901_InF_SH`, `38.901_InF_HH` | Hall of 300 × 150 × 10 m, 6 × 3 BSs at 50 m spacing, BS height 1.5 m (DL), 8 m (SH, HH) |
   | `M.2412_InH`, `M.2412_DenseUrban`, `M.2412_Rural`, `M.2412_UrbanMacro` | Test environments of Report ITU-R M.2412-0 (see Notes) |
   | `37.885_Urban`, `37.885_Highway` | Roads and vehicles of TR 37.885, no BSs (see Notes) |
-- **`n_ut`** — UTs per cell (`per_cell`) or in total, at most 1e7 in total; 0 = no UTs; default: 0
+- **`n_ut`** — UTs per cell (flag `'percell'`) or in total, at most 1e7 in total; 0 = no UTs; default: 0
 - **`center_freq`** — Simulation frequencies (bands) in [Hz], finite, positive and strictly ascending, stored as
   `layout.center_freq`; default: `[]` (not set)
 - **`spacing`** — `[d_x, d_y]` in [m], > 0: the ISD of a hexagonal preset (`d_y` not used), the spacing of the indoor
@@ -59,8 +59,10 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
 - **`options`** — Struct with one value per field: `p_residential` (SMa), the share of residential buildings in [0, 1];
   `config` (M.2412), `service` (`M.2412_UrbanMacro`), `h_micro` (`M.2412_DenseUrban` config 3) in [m]; `lane_width` in
   [m], `n_lane` (1 to 100), `p_truck` in [0, 1] (TR 37.885); other fields raise an error; default: `[]`
-- **`per_cell`** — `true`: `n_ut` UTs in each cell; `false`: `n_ut` UTs uniform over all cells; no effect for the TR
-  37.885 presets; default: `true`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default (omitted or `[]`): `{'percell'}`; `{}` = none; a given list replaces the default list
+  - `'percell'`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells; no effect for the TR 37.885
+    presets
 - **`seed`** — Seed >= 0; -1 = system random device; default: -1
 
 ## Outputs:
@@ -69,7 +71,7 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
 ## Example:
 ```
 layout = quadriga_lib.generate_layout( '38.901_UMa', 10, 3.5e9, [], [], [], [], [NaN NaN NaN 0 90], ...
-    [], [], true, 42 );
+    [], [], [], 42 );
 layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) );
 ```
 
@@ -156,11 +158,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec area = qd_mex_layout_vec(nrhs, prhs, 5, "area"), bs = qd_mex_layout_vec(nrhs, prhs, 6, "bs");
     const arma::vec ut = qd_mex_layout_vec(nrhs, prhs, 7, "ut"), indoor = qd_mex_layout_vec(nrhs, prhs, 8, "indoor");
     const auto options = (nrhs < 10) ? std::unordered_map<std::string, std::vector<double>>() : qd_mex_layout_options(prhs[9], "options");
-    const bool per_cell = (nrhs < 11) ? true : qd_mex_get_scalar<bool>(prhs[10], "per_cell", true);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 11) ? nullptr : prhs[10], {"percell"}, "flags");
     const arma::sword seed = (nrhs < 12) ? -1 : (arma::sword)qd_mex_get_seed(prhs[11], "seed");
 
     quadriga_lib::layout layout;
-    CALL_QD(layout = quadriga_lib::generate_layout(type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, options, per_cell, seed));
+    CALL_QD(layout = quadriga_lib::generate_layout(type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, options, flags, seed));
 
     plhs[0] = qd_mex_layout2struct(layout);
 }

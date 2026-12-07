@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_lib.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Site-specific simulation tools
@@ -23,7 +23,7 @@ Generate elliptic propagation paths and weights for diffraction gain estimation
 
 ## Usage:
 ```
-[ rays, weights ] = quadriga_lib.generate_diffraction_paths( orig, dest, center_freq, lod, scalar_mode );
+[ rays, weights ] = quadriga_lib.generate_diffraction_paths( orig, dest, center_freq, lod, flags );
 ```
 
 ## Inputs:
@@ -40,8 +40,10 @@ Generate elliptic propagation paths and weights for diffraction gain estimation
    | 5     | 1        | 2       | debug |
    | 6     | 2        | 2       | debug |
    | 7     | 1        | 10      | direct line in 10 segments |
-- **`scalar_mode`** — `true` = acoustic: the Fresnel ellipsoids use the wavelength `343 / center_freq`;
-  default: `false` (EM, `299792458 / center_freq`)
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'scalar'`: acoustic: the Fresnel ellipsoids use the wavelength `343 / center_freq`; without it, EM
+    (`299792458 / center_freq`)
 
 ## Outputs:
 - **`rays`** — Coordinates of path waypoints (x, y, z stacked along the 4th dimension, endpoints
@@ -65,12 +67,12 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (mxGetNumberOfElements(prhs[3]) == 0)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'lod' cannot be empty.");
     const int lod = qd_mex_get_scalar<int>(prhs[3], "lod", 1);
-    const bool scalar_mode = (nrhs < 5) ? false : qd_mex_get_scalar<bool>(prhs[4], "scalar_mode", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 5) ? nullptr : prhs[4], {}, "flags");
 
     // Output sizes depend on lod and are set by C++
     arma::cube ray_x, ray_y, ray_z, weight;
     CALL_QD(quadriga_lib::generate_diffraction_paths<double>(orig, dest, center_freq, lod,
-                                                             ray_x, ray_y, ray_z, weight, scalar_mode));
+                                                             ray_x, ray_y, ray_z, weight, flags));
 
     // rays [n_pos, n_path, n_seg-1, 3]: x, y, z stacked along the 4th dimension
     mwSize dims[4] = {(mwSize)ray_x.n_rows, (mwSize)ray_x.n_cols, (mwSize)ray_x.n_slices, 3};

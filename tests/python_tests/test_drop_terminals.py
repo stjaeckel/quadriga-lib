@@ -57,24 +57,24 @@ class test_case(unittest.TestCase):
 
     def test_optional_inputs(self):
         H, bounds = self.H, self.bounds
-        H1 = quadriga_lib.layout.drop_terminals(H, 4, bounds=bounds, per_cell=False, seed=2)
-        self.assertEqual(H1["rx"]["pos"].shape, (3, 4))  # per_cell = False: 4 UTs in total
+        H1 = quadriga_lib.layout.drop_terminals(H, 4, bounds=bounds, flags=[], seed=2)
+        self.assertEqual(H1["rx"]["pos"].shape, (3, 4))  # without "percell": 4 UTs in total
         self.assertTrue(np.all(np.abs(H1["rx"]["pos"][0]) <= 60) and np.all(np.abs(H1["rx"]["pos"][1]) <= 25))
         npt.assert_array_equal(H1["rx"]["pos"][2], np.ones(4))  # UT height in an indoor hall
-        H2 = quadriga_lib.layout.drop_terminals(H, 4, bounds=bounds, ut=[1.5, 1, 0.8, 0, 90, 0], per_cell=False, seed=2)
+        H2 = quadriga_lib.layout.drop_terminals(H, 4, bounds=bounds, ut=[1.5, 1, 0.8, 0, 90, 0], flags=[], seed=2)
         npt.assert_array_equal(H2["rx"]["pos"][2], 1.5 * np.ones(4))
         npt.assert_allclose(H2["rx"]["speed"], 0.8, atol=1e-14, rtol=0)
         npt.assert_allclose(H2["rx"]["orientation"], [np.zeros(4), np.full(4, np.pi / 2), np.zeros(4)], atol=1e-14, rtol=0)
-        H3 = quadriga_lib.layout.drop_terminals(H, 4, bounds=bounds, ut=None, indoor=None, options=None, per_cell=None, seed=2)
+        H3 = quadriga_lib.layout.drop_terminals(H, 4, bounds=bounds, ut=None, indoor=None, options=None, flags=None, seed=2)
         self.assertTrue(same(H3, quadriga_lib.layout.drop_terminals(H, 4, bounds=bounds, seed=2)))  # None = the defaults
-        H4 = quadriga_lib.layout.drop_terminals(H, 4, bounds=bounds, per_cell=False, seed=3)
+        H4 = quadriga_lib.layout.drop_terminals(H, 4, bounds=bounds, flags=[], seed=3)
         self.assertFalse(np.array_equal(H4["rx"]["pos"], H1["rx"]["pos"]))
         H5 = quadriga_lib.layout.drop_terminals(H, 4, bounds=bounds)  # seed = layout seed
         self.assertEqual(H5["rx"]["pos"].shape, (3, 48))
         self.assertEqual(H5["seed"], H["seed"])
-        H6 = quadriga_lib.layout.drop_terminals(H, np.int32(4), bounds=np.array(bounds, dtype=np.float32), per_cell=False, seed=np.int8(2))
+        H6 = quadriga_lib.layout.drop_terminals(H, np.int32(4), bounds=np.array(bounds, dtype=np.float32), flags=[], seed=np.int8(2))
         self.assertTrue(same(H6, H1))
-        H7 = quadriga_lib.layout.drop_terminals(layout_in=H, n_ut=4, bounds=bounds, per_cell=False, seed=2)  # by keyword
+        H7 = quadriga_lib.layout.drop_terminals(layout_in=H, n_ut=4, bounds=bounds, flags=[], seed=2)  # by keyword
         self.assertTrue(same(H7, H1))
 
     def test_ut_pos(self):
@@ -115,8 +115,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.drop_terminals(H)
         with self.assertRaises(TypeError):
             quadriga_lib.layout.drop_terminals(1, 4)
-        with self.assertRaisesRegex(TypeError, "Input 'per_cell' must be a bool or None"):
-            quadriga_lib.layout.drop_terminals(H, 4, bounds=self.bounds, per_cell=0)
+        with self.assertRaisesRegex(TypeError, "Input 'flags' must be a str, a list of str or None"):
+            quadriga_lib.layout.drop_terminals(H, 4, bounds=self.bounds, flags=0)
         with self.assertRaisesRegex(ValueError, "Input 'bounds' is required"):  # C++
             quadriga_lib.layout.drop_terminals(H, 4)
         with self.assertRaisesRegex(ValueError, "bounds"):  # C++

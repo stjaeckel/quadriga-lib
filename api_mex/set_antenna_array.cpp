@@ -20,15 +20,17 @@ Set the antenna of layout nodes from an evaluated array
 
 ## Usage:
 ```
-layout_out = quadriga_lib.set_antenna_array( layout_in, array, rx, i_node, center_freq );
+layout_out = quadriga_lib.set_antenna_array( layout_in, array, flags, i_node, center_freq );
 ```
 
 ## Inputs:
 - **`layout_in`** — Layout struct, fields in [[layout]]; its antenna lists must fit its nodes and frequencies
 - **`array`** — Valid single-frequency array, 1x1 struct, fields in [[arrayant]]
-- **`rx`** — `false`: set the antenna of Tx nodes (`layout_in.tx`); `true`: of Rx nodes (`layout_in.rx`); default:
-  `false`
-- **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by `rx`, 1-based; `[]` = all of them; default: `[]`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'rx'`: set the antenna of Rx nodes (`layout_in.rx`); without it, of Tx nodes (`layout_in.tx`)
+- **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by the flag `'rx'`, 1-based; `[]` = all of them; default:
+  `[]`
 - **`center_freq`** — Band in [Hz], positive; NaN = one antenna for all bands; default: NaN
 
 ## Outputs:
@@ -37,7 +39,7 @@ layout_out = quadriga_lib.set_antenna_array( layout_in, array, rx, i_node, cente
 ## Example:
 ```
 layout = quadriga_lib.layout_csv_read( 'tx.csv', 'rx.csv' );
-layout = quadriga_lib.set_antenna_array( layout, quadriga_lib.qdant_read( 'handset.qdant' ), true );
+layout = quadriga_lib.set_antenna_array( layout, quadriga_lib.qdant_read( 'handset.qdant' ), 'rx' );
 ```
 
 ## Notes:
@@ -61,11 +63,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     quadriga_lib::layout layout = qd_mex_struct2layout(prhs[0], true, "layout_in");
     const auto array = qd_mex_struct2arrayant(prhs[1], false, false, "array");   // The library validates the array
-    const bool rx = (nrhs < 3) ? false : qd_mex_get_scalar<bool>(prhs[2], "rx", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 3) ? nullptr : prhs[2], {}, "flags");
     const arma::uvec i_node = (nrhs < 4) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[3], "i_node"); // 1-based -> 0-based
     const double center_freq = (nrhs < 5) ? NAN : qd_mex_get_scalar<double>(prhs[4], "center_freq", NAN);
 
-    CALL_QD(quadriga_lib::set_antenna(layout, array, rx, i_node, center_freq));
+    CALL_QD(quadriga_lib::set_antenna(layout, array, flags, i_node, center_freq));
 
     plhs[0] = qd_mex_layout2struct(layout);
 }

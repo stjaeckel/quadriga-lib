@@ -182,7 +182,7 @@ quadriga_lib::sos_val(spatial_freq, phase, pos_new, val_new);
 
 // Uniform distributed output
 arma::mat val_uni;
-quadriga_lib::sos_val<double>(spatial_freq, phase, pos, val_uni, {}, 1.0, true, true);
+quadriga_lib::sos_val<double>(spatial_freq, phase, pos, val_uni, {}, 1.0, "uniform");
 
 // Map on a regular grid, one cube of size [n_y, n_x, 1] per generator
 arma::vec x = arma::regspace(0.0, 0.5, 250.0), y = arma::regspace(0.0, 0.5, 100.0);
@@ -240,7 +240,7 @@ arma::vec dist_own = arma::regspace(0.0, 0.125, 24.875);
 arma::vec acf_own = arma::exp(-arma::square(dist_own / 5.0));
 
 // 256 sinusoids in 3-D, 300 test directions, wavelengths up to 20 decorrelation distances (100 m)
-arma::mat freq_own = quadriga_lib::sos_generate<double>(acf_own, dist_own, 256, nullptr, nullptr, 3, true, 300, true,
+arma::mat freq_own = quadriga_lib::sos_generate<double>(acf_own, dist_own, 256, nullptr, nullptr, 3, 300,
                                                         0.01, 0.0, 0.1, 1);
 
 // Approximation error in dB, larger is better; about 35 dB for this example
@@ -277,23 +277,23 @@ Spatially correlated random values at given positions
   `s(x, y) = sqrt(2/n_coeff) · sum_n cos( 2·pi · (f_n·x + b·f_p(n)·y) + phi_n )`, with `b = spatial_freq_scale_b` and
   `p` a fixed pseudo-random permutation of the sinusoids that depends only on `n_coeff` and pairs no sinusoid with
   itself. The correlation of two links approximates the product of the ACFs of the two moves; while one device
-  stays at its position, it is the ACF of one device (with `reciprocal = true` for devices more than about one
+  stays at its position, it is the ACF of one device (with the flag `"reciprocal"` for devices more than about one
   decorrelation distance apart)
-- `reciprocal = true` (requires `b = 1`): `val = ( s(pos, pos_b) + s(pos_b, pos) ) / sqrt( 2 + 2·c )` with
+- The flag `"reciprocal"` (requires `b = 1`): `val = ( s(pos, pos_b) + s(pos_b, pos) ) / sqrt( 2 + 2·c )` with
   `c = (1/n_coeff) · sum_n cos( 2·pi · (f_n - f_p(n))·(pos - pos_b) )`. The value does not change when the two
   devices swap their positions; for devices closer than about one decorrelation distance the correlation of two
   links contains the term this symmetry requires
-- `reciprocal = false`: `val = s(pos, pos_b)`. With `pos` and `pos_b` exchanged, the same phases give a second
+- Without `"reciprocal"`: `val = s(pos, pos_b)`. With `pos` and `pos_b` exchanged, the same phases give a second
   field with the same statistics, for example the arrival value of a link whose departure value is `val`
 - For large moves of both devices the correlation keeps a residual with rms `1/sqrt(2·n_coeff)`
-- With `reciprocal = true`, a position where `c = -1` (possible only for tables with few sinusoids) gives NaN
-- `uniform = true` maps the values to `0.5 · erfc( -val / sqrt(2) )`, which is uniform between 0 and 1
+- With `"reciprocal"`, a position where `c = -1` (possible only for tables with few sinusoids) gives NaN
+- The flag `"uniform"` maps the values to `0.5 · erfc( -val / sqrt(2) )`, which is uniform between 0 and 1
   as far as `val` is Normal distributed. The limits 0 and 1 are included: a value far out in the tail is
   rounded to them, for `dtype = float` every value above about 5.42 gives 1
 - Kernels: GENERIC computes in double precision. AVX2 reduces the argument `f_n·x` to one period in
   double precision, evaluates sine and cosine in single precision and accumulates in double precision;
   its values differ from GENERIC by less than `4e-7 · sqrt( 2·n_coeff )`, typically by less than 1e-6; with two
-  devices and `reciprocal = true` the difference is scaled by `2 / sqrt( 2 + 2·c )`, at most about 1.7 for the presets;
+  devices and `"reciprocal"` the difference is scaled by `2 / sqrt( 2 + 2·c )`, at most about 1.7 for the presets;
   with 2 sinusoids the difference can exceed this scaled bound, measured up to about 20 times
 - Accuracy far from the origin: the argument `f_n·x` is known to about 1e-16 of its size. The bound
   between the kernels holds up to about 1e9 periods of the sinusoids; beyond that both kernels lose
@@ -303,7 +303,7 @@ Spatially correlated random values at given positions
   number of threads
 - For `dtype = float` the inputs are converted to double, the computation is the same and the result is
   rounded to single precision
-- Memory: for `dtype = double` the values are computed in `val`; two devices with `reciprocal = true` need one
+- Memory: for `dtype = double` the values are computed in `val`; two devices with `"reciprocal"` need one
   more array of the size of `val`, and `dtype = float` one array of that size in double precision
 
 ## Declaration:
@@ -315,8 +315,7 @@ void quadriga_lib::sos_val(
     arma::Mat<dtype> &val,
     const arma::Mat<dtype> &pos_b = arma::Mat<dtype>(),
     double spatial_freq_scale_b = 1.0,
-    bool reciprocal = true,
-    bool uniform = false,
+    const flag_list &flags = {"reciprocal"},
     int use_kernel = 0);
 ```
 
@@ -329,9 +328,12 @@ void quadriga_lib::sos_val(
 - **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty = one device;
   `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]` as for `pos`; the number of columns may differ from `pos`
 - **`spatial_freq_scale_b`** *(optional)* — Spatial-frequency scale of the second device, i.e. decorrelation distance of
-  the first device divided by that of the second; must be > 0; other than 1 requires `pos_b` and `reciprocal = false`
-- **`reciprocal`** *(optional)* — Two devices: `true` = the value does not change when the devices swap positions
-- **`uniform`** *(optional)* — Output distribution: `false` = Normal(0,1), `true` = Uniform between 0 and 1
+  the first device divided by that of the second; must be > 0; other than 1 requires `pos_b` and flags without
+  `"reciprocal"`
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"reciprocal"}`; a given
+  list replaces the default list
+  - `"reciprocal"`: two devices: the value does not change when the devices swap positions
+  - `"uniform"`: values Uniform between 0 and 1; without it, Normal(0,1)
 - **`use_kernel`** *(optional)* — Compute kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2;
   throws if the requested kernel is unavailable
 
@@ -352,12 +354,13 @@ void quadriga_lib::sos_val(const arma::Mat<dtype> &spatial_freq,
                            arma::Mat<dtype> &val,
                            const arma::Mat<dtype> &pos_b,
                            double spatial_freq_scale_b_in,
-                           bool reciprocal,
-                           bool uniform,
+                           const flag_list &flags,
                            int use_kernel)
 {
     const dtype spatial_freq_scale_b = dtype(spatial_freq_scale_b_in);
     const bool two_devices = !pos_b.is_empty();
+    flags.check({"reciprocal", "uniform"});
+    const bool reciprocal = flags.has("reciprocal"), uniform = flags.has("uniform");
 
     if (spatial_freq.n_elem == 0)
         throw std::invalid_argument("Input 'spatial_freq' cannot be empty.");
@@ -383,7 +386,7 @@ void quadriga_lib::sos_val(const arma::Mat<dtype> &spatial_freq,
     if (spatial_freq_scale_b != (dtype)1.0 && !two_devices)
         throw std::invalid_argument("Input 'spatial_freq_scale_b' other than 1 requires 'pos_b'.");
     if (spatial_freq_scale_b != (dtype)1.0 && reciprocal)
-        throw std::invalid_argument("Input 'spatial_freq_scale_b' other than 1 requires 'reciprocal = false'.");
+        throw std::invalid_argument("Input 'spatial_freq_scale_b' other than 1 cannot be used with the flag 'reciprocal'.");
 
     qd_check_alias(&val, "val", &spatial_freq, &phase, &pos, &pos_b);
 
@@ -498,6 +501,6 @@ void quadriga_lib::sos_val(const arma::Mat<dtype> &spatial_freq,
 }
 
 template void quadriga_lib::sos_val(const arma::Mat<float> &spatial_freq, const arma::Mat<float> &phase, const arma::Mat<float> &pos, arma::Mat<float> &val,
-                                    const arma::Mat<float> &pos_b, double spatial_freq_scale_b, bool reciprocal, bool uniform, int use_kernel);
+                                    const arma::Mat<float> &pos_b, double spatial_freq_scale_b, const flag_list &flags, int use_kernel);
 template void quadriga_lib::sos_val(const arma::Mat<double> &spatial_freq, const arma::Mat<double> &phase, const arma::Mat<double> &pos, arma::Mat<double> &val,
-                                    const arma::Mat<double> &pos_b, double spatial_freq_scale_b, bool reciprocal, bool uniform, int use_kernel);
+                                    const arma::Mat<double> &pos_b, double spatial_freq_scale_b, const flag_list &flags, int use_kernel);

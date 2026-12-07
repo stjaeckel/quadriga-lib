@@ -110,11 +110,11 @@ TEST_CASE("calc_xpr - Include LOS")
 
     // Without LOS (default)
     quadriga_lib::calc_xpr(pv, mv, plv, tx, rx, &xpr_no_los,
-                           (arma::Col<double> *)nullptr, false);
+                           (arma::Col<double> *)nullptr, {});
 
     // With LOS
     quadriga_lib::calc_xpr(pv, mv, plv, tx, rx, &xpr_with_los,
-                           (arma::Col<double> *)nullptr, true);
+                           (arma::Col<double> *)nullptr, "los");
 
     // V-XPR without LOS: only NLOS path
     // P_vv = 0.5*0.64, P_vh = 0.5*0.04 => XPR_V = 0.64/0.04 = 16
@@ -332,11 +332,11 @@ TEST_CASE("calc_xpr - Window size effect")
 
     // Small window (0.001): excludes only path 0
     quadriga_lib::calc_xpr<double>(pv, mv, plv, tx, rx, &xpr_small,
-                                   (arma::Col<double> *)nullptr, false, 0.001);
+                                   (arma::Col<double> *)nullptr, {}, 0.001);
 
     // Large window (0.01): excludes paths 0 and 1
     quadriga_lib::calc_xpr<double>(pv, mv, plv, tx, rx, &xpr_large,
-                                   (arma::Col<double> *)nullptr, false, 0.01);
+                                   (arma::Col<double> *)nullptr, {}, 0.01);
 
     // Small window includes path 1, large window excludes it
     CHECK(xpr_small(0, 1) != xpr_large(0, 1));
@@ -444,8 +444,10 @@ TEST_CASE("calc_xpr - Input validation errors")
         for (double w : {-0.01, arma::datum::nan, arma::datum::inf})
             CHECK_THROWS_WITH(
                 (quadriga_lib::calc_xpr<double>(pv, mv, plv, tx, rx, &xpr,
-                                                (arma::Col<double> *)nullptr, false, w)),
+                                                (arma::Col<double> *)nullptr, {}, w)),
                 "Input 'window_size' must be finite and >= 0.");
+        CHECK_THROWS_WITH((quadriga_lib::calc_xpr<double>(pv, mv, plv, tx, rx, &xpr, nullptr, "nosuchflag")),
+                          "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'los'.");
     }
 }
 
@@ -566,7 +568,7 @@ TEST_CASE("calc_xpr - Circular columns are per receive polarisation and match ge
     arma::mat tx = arma::vec({0.0, 0.0, 0.0}), rx = arma::vec({100.0, 0.0, 0.0}), xpr;
     std::vector<arma::vec> pw = {{1.0}}, pl = {{100.0}};
     std::vector<arma::mat> Mv = {M};
-    quadriga_lib::calc_xpr<double>(pw, Mv, pl, tx, rx, &xpr, nullptr, true);
+    quadriga_lib::calc_xpr<double>(pw, Mv, pl, tx, rx, &xpr, nullptr, "los");
     CHECK(std::abs(xpr(0, 3) - (1.0 + 4.0) / (0.25 + 0.0625)) < 1e-12); // (LL + RR) / (LR + RL)
     CHECK(std::abs(xpr(0, 4) - 1.0 / 0.25) < 1e-12);                    // LHCP: |C_LL|^2 / |C_LR|^2
     CHECK(std::abs(xpr(0, 5) - 4.0 / 0.0625) < 1e-12);                  // RHCP: |C_RR|^2 / |C_RL|^2
@@ -599,7 +601,7 @@ TEST_CASE("calc_xpr - Circular columns are per receive polarisation and match ge
     // LOS matrix of get_channels_* (co-polar) and a mirrored H component as by one reflection (cross-polar)
     Mv = {arma::mat(arma::vec({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0})), arma::mat(arma::vec({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0}))};
     std::vector<arma::vec> pw2 = {{1.0}, {1.0}}, pl2 = {{100.0}, {100.0}};
-    quadriga_lib::calc_xpr<double>(pw2, Mv, pl2, tx, rx, &xpr, nullptr, true);
+    quadriga_lib::calc_xpr<double>(pw2, Mv, pl2, tx, rx, &xpr, nullptr, "los");
     CHECK(std::isinf(xpr(0, 3)));
     CHECK(std::isinf(xpr(0, 4)));
     CHECK(std::isinf(xpr(0, 5)));

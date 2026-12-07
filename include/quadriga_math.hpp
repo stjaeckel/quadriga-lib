@@ -7,6 +7,8 @@
 
 #include <armadillo>
 
+#include "quadriga_common.hpp"
+
 // If arma::uword and size_t are not the same width (e.g. 64 bit), the compiler will throw an error here
 // This allows the use of "uword", "size_t" and "unsigned long long" interchangeably
 // This requires a 64 bit platform, but will compile on Linux, Windows and macOS
@@ -20,7 +22,7 @@ namespace quadriga_lib
     template <typename dtype>
     void calc_rotation_matrix(const arma::Cube<dtype> &orientation, // Orientation vectors (Euler rotations) in [rad], Size [3, n_row, n_col]
                               arma::Cube<dtype> &rotation,          // Output: Rotation matrices, column-major, Size [9, n_row, n_col]
-                              bool transposed = false);             // Returns the transpose of R instead of R
+                              const flag_list &flags = {});         // Options "transpose" (the transpose of R instead of R); default: none
 
     // Fast, approximate sine/cosine for single-precision vectors
     template <typename dtype>

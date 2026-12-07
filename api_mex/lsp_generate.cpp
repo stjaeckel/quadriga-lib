@@ -46,10 +46,10 @@ Large-scale parameters of a set of links from normalized random values
   replaces the value from `scenpar`, also in `lsp_sigma`; `[n_link, n_freq]`; default: the scenario
   value
 - **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'cholesky', 'clip_spreads'}`; `{}` = none; a given list replaces the default list
+  default (omitted or `[]`): `{'cholesky', 'clip'}`; `{}` = none; a given list replaces the default list
   - `'cholesky'`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD, ASA, ESD, ESA; XPR
     last); without it, the symmetric square root (legacy QuaDRiGa)
-  - `'clip_spreads'`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`
+  - `'clip'`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`
     and `lsp_sigma` are not affected
 
 ## Outputs:
@@ -122,7 +122,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::mat rx_pos = qd_mex_get_Mat<double>(prhs[3], false, "rx_pos");
     const arma::mat rnd = qd_mex_get_Mat<double>(prhs[4], false, "rnd");
     const arma::mat sf_sigma_dB = (nrhs < 6) ? arma::mat() : qd_mex_get_Mat<double>(prhs[5], false, "sf_sigma_dB");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 7) ? nullptr : prhs[6], {"cholesky", "clip_spreads"}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 7) ? nullptr : prhs[6], {"cholesky", "clip"}, "flags");
 
     // Output allocation: the first output always, the others only when requested (else nullptr to C++)
     const arma::uword n_link = qd_gbsm_n_link(rx_pos), n_freq = center_freq.n_elem;

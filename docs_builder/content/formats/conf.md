@@ -59,7 +59,7 @@ The DS lines give the mean `-7.067 - 0.0794·lg(fc)` and the standard deviation 
 
 ## Scenario keys {#conf-keys}
 
-There are 171 scenario keys. A key that is not in a file has its default; the default 0 of many keys switches a term off, e.g. of `LSP_fc_min`, `DS_VS`, `EoD_offset_b` and `absTOA_Lmax`. The comments of the shipped files give the meaning and unit of each key; [conf_file_write](cpp_api.html#conf_file_write) with `write_defaults = true` writes all keys with their defaults and these comments. The value ranges are listed in [scenpar_validate](cpp_api.html#scenpar_validate).
+There are 171 scenario keys. A key that is not in a file has its default; the default 0 of many keys switches a term off, e.g. of `LSP_fc_min`, `DS_VS`, `EoD_offset_b` and `absTOA_Lmax`. The comments of the shipped files give the meaning and unit of each key; [conf_file_write](cpp_api.html#conf_file_write) with the flag `"defaults"` writes all keys with their defaults and these comments. The value ranges are listed in [scenpar_validate](cpp_api.html#scenpar_validate).
 
 | Group | Keys | Count | What they set |
 | --- | --- | ---: | --- |

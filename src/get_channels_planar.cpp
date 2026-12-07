@@ -96,8 +96,8 @@ void quadriga_lib::get_channels_planar(
   "Polarization"); `[8, n_path]`
 - **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes)
 - **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
-  - `"use_absolute_delays"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
-  - `"add_fake_los_path"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
+  - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
+  - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** *(optional)* — Complex gain of each Tx element for each input path, a factor on the
   coefficients of its element pairs before the port weights (e.g. the visibility regions of
   [[gbsm_single_link_channel]]); finite; omitted or empty: 1 (Notes); `[n_tx_elements, n_path]`; vector form: one
@@ -107,21 +107,21 @@ void quadriga_lib::get_channels_planar(
 
 ## Outputs:
 - **`coeff`** — Channel coefficients; `[n_rx, n_tx, n_out]` with
-  `n_out = n_path`, or `n_path + 1` with `add_fake_los_path`
+  `n_out = n_path`, or `n_path + 1` with `"losfirst"`
 - **`delay`** — Delays in s; `[n_rx, n_tx, n_out]`
 - **`rx_Doppler`** *(optional)* — Doppler weight of each path for an Rx moving along its local x-axis: the cosine of the
   angle between this axis and the arrival direction; the Doppler shift at the speed $v$ is $v f_c / c$ times this
   weight, positive when the Rx moves toward the incoming path; `[n_out]`
 
 ## Notes:
-- **LOS path** (only with `add_fake_los_path`): the strongest path whose `path_length` is within 0.1 mm of the Tx-Rx
+- **LOS path** (only with `"losfirst"`): the strongest path whose `path_length` is within 0.1 mm of the Tx-Rx
   distance (`float`: about $10^{-6}$ of the distance beyond about 100 m); the angles are not checked
-- **`add_fake_los_path`**: slot 0 holds the LOS path, with zero power (and `rx_Doppler` 0) if there is none; a LOS path
+- **`"losfirst"`**: slot 0 holds the LOS path, with zero power (and `rx_Doppler` 0) if there is none; a LOS path
   among the inputs moves to slot 0 and leaves a zero-power path in its own slot (input index + 1); the other paths
   keep their order; with `tx_element_gain`, the LOS slot takes the gains of the LOS path found among the inputs, an
   empty LOS slot none
 - **0 paths** (all path inputs empty): outputs `[n_rx, n_tx, 0]`, or only the zero-power LOS path with
-  `add_fake_los_path`
+  `"losfirst"`
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays; element pairs can then get
   negative delays, as in [[get_channels_spherical]]
 - **`center_freq` 0 or NaN**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
@@ -166,8 +166,8 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
 
     // Kernel of the antenna interpolation, checked before any early return
     const int kernel = qd_interpolate_pattern_kernel(use_kernel, std::max(tx_array.e_theta.n_elem, rx_array.e_theta.n_elem));
-    flags.check({"use_absolute_delays", "add_fake_los_path"});
-    const bool use_absolute_delays = flags.has("use_absolute_delays"), add_fake_los_path = flags.has("add_fake_los_path");
+    flags.check({"absolute", "losfirst"});
+    const bool absolute = flags.has("absolute"), losfirst = flags.has("losfirst");
 
     qd_check_alias(rx_Doppler, "rx_Doppler", &aod, &eod, &aoa, &eoa, &path_gain, &path_length, &polmat);
     qd_check_alias_outputs(&coeff, "coeff", &delay, "delay");
@@ -177,10 +177,10 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     qd_check_alias_outputs(&coeff, "coeff", rx_Doppler, "rx_Doppler");
     qd_check_alias_outputs(&delay, "delay", rx_Doppler, "rx_Doppler");
 
-    // 0 paths with add_fake_los_path: the output holds only the zero-power LOS path. Its slot does not depend on the
+    // 0 paths with losfirst: the output holds only the zero-power LOS path. Its slot does not depend on the
     // path data, except that its delays use the antenna response in the direction of path 0: a dummy NLOS path in the
     // LOS direction (1 m longer, never detected as LOS) gives the delays of a LOS path; its own slot is dropped.
-    if (add_fake_los_path && aod.n_elem == 0 && eod.n_elem == 0 && aoa.n_elem == 0 && eoa.n_elem == 0 &&
+    if (losfirst && aod.n_elem == 0 && eod.n_elem == 0 && aoa.n_elem == 0 && eoa.n_elem == 0 &&
         path_gain.n_elem == 0 && path_length.n_elem == 0 && polmat.n_cols == 0)
     {
         const dtype x = Rx - Tx, y = Ry - Ty, z = Rz - Tz;
@@ -217,7 +217,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     qd_arrayant_check_tx_rx(tx_array, rx_array);
 
     arma::uword n_path = aod.n_elem;                                // Number of paths
-    arma::uword n_out = add_fake_los_path ? n_path + 1ULL : n_path; // Number of output paths
+    arma::uword n_out = losfirst ? n_path + 1ULL : n_path; // Number of output paths
     arma::uword n_tx = tx_array.e_theta.n_slices;                   // Number of TX antenna elements before the port weights
     arma::uword n_rx = rx_array.e_theta.n_slices;                   // Number of RX antenna elements before the port weights
     arma::uword n_links = n_rx * n_tx;                              // Number of MIMO channel coefficients per path (n_rx * n_tx)
@@ -237,7 +237,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     coeff.set_size(n_rx_ports, n_tx_ports, n_out);
     delay.set_size(n_rx_ports, n_tx_ports, n_out);
 
-    // 0 paths without add_fake_los_path: empty outputs of size [n_rx_ports, n_tx_ports, 0]
+    // 0 paths without losfirst: empty outputs of size [n_rx_ports, n_tx_ports, 0]
     if (n_out == 0ULL)
     {
         if (rx_Doppler != nullptr)
@@ -286,7 +286,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
         AOA_loc.set_size(n_rx, n_path);
         EOA_loc.set_size(n_rx, n_path);
         rx_Doppler->set_size(n_out); // Every path slot is written below
-        if (add_fake_los_path)
+        if (losfirst)
             rx_Doppler->at(0) = zero;
     }
 
@@ -313,7 +313,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     if (rx_Doppler != nullptr)
     {
         dtype *pAz = AOA_loc.memptr(), *pEl = EOA_loc.memptr();
-        dtype *pD = add_fake_los_path ? rx_Doppler->memptr() + 1 : rx_Doppler->memptr();
+        dtype *pD = losfirst ? rx_Doppler->memptr() + 1 : rx_Doppler->memptr();
         for (auto i = 0ULL; i < n_path; ++i)
             pD[i] = std::cos(pAz[i * n_rx]) * std::cos(pEl[i * n_rx]);
     }
@@ -323,22 +323,22 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     dtype true_los_power = zero;
     for (arma::uword j = 0ULL; j < n_out; ++j)
     {
-        arma::uword i = add_fake_los_path ? (j == 0ULL ? 0ULL : j - 1ULL) : j;
+        arma::uword i = losfirst ? (j == 0ULL ? 0ULL : j - 1ULL) : j;
 
         const dtype *pM = polmat.colptr(i);
         const std::complex<dtype> *pVr = Vr.colptr(i), *pHr = Hr.colptr(i), *pVt = Vt.colptr(i), *pHt = Ht.colptr(i);
 
         dtype *pPt = Pt.colptr(i), *pPr = Pr.colptr(i);
 
-        dtype path_amplitude = add_fake_los_path && j == 0ULL ? zero : std::sqrt(p_gain[i]);
-        dtype path_length_local = add_fake_los_path && j == 0ULL ? dist_rx_tx : p_length[i];
+        dtype path_amplitude = losfirst && j == 0ULL ? zero : std::sqrt(p_gain[i]);
+        dtype path_length_local = losfirst && j == 0ULL ? dist_rx_tx : p_length[i];
 
         // LOS path detection
-        if (std::abs(path_length_local - dist_rx_tx) < los_tol && add_fake_los_path && j != 0ULL && p_gain[i] > true_los_power)
+        if (std::abs(path_length_local - dist_rx_tx) < los_tol && losfirst && j != 0ULL && p_gain[i] > true_los_power)
             true_los_path = j, true_los_power = p_gain[i];
 
         // Tx element gains of the path (none for the added LOS slot)
-        const std::complex<dtype> *pG = (element_gain && !(add_fake_los_path && j == 0ULL)) ? tx_element_gain.colptr(i) : nullptr;
+        const std::complex<dtype> *pG = (element_gain && !(losfirst && j == 0ULL)) ? tx_element_gain.colptr(i) : nullptr;
 
         arma::uword O = j * n_links; // Slice offset
         for (arma::uword t = 0ULL; t < n_tx; ++t)
@@ -351,13 +351,13 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
                 if (pG != nullptr)
                     p_coeff[O + R] *= pG[t];
 
-                dl = use_absolute_delays ? dl : dl - dist_rx_tx;
+                dl = absolute ? dl : dl - dist_rx_tx;
                 p_delays[O + R] = dl * rC;
             }
     }
 
     // Set the true LOS path as the first path
-    if (add_fake_los_path && true_los_path != 0ULL)
+    if (losfirst && true_los_path != 0ULL)
     {
         // Coefficients
         std::complex<dtype> *ptr = different_output_size ? C.slice_memptr(true_los_path) : coeff.slice_memptr(true_los_path);
@@ -391,8 +391,8 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
         std::vector<dtype> tx_cpl_j(element_gain ? n_tx * n_tx_ports : 0);
         std::vector<long long> slot_path(element_gain ? n_out : 0);
         for (arma::uword j = 0ULL; j < slot_path.size(); ++j)
-            slot_path[j] = (add_fake_los_path && j == 0ULL) ? -1LL : (long long)(add_fake_los_path ? j - 1ULL : j);
-        if (element_gain && add_fake_los_path && true_los_path != 0ULL)
+            slot_path[j] = (losfirst && j == 0ULL) ? -1LL : (long long)(losfirst ? j - 1ULL : j);
+        if (element_gain && losfirst && true_los_path != 0ULL)
             slot_path[0] = slot_path[true_los_path], slot_path[true_los_path] = -1LL;
 
         for (arma::uword j = 0ULL; j < n_out; ++j)
@@ -456,7 +456,7 @@ void quadriga_lib::get_channels_planar(const quadriga_lib::arrayant<dtype> &tx_a
     if (eod.size() != n_snap || aoa.size() != n_snap || eoa.size() != n_snap ||
         path_gain.size() != n_snap || path_length.size() != n_snap || polmat.size() != n_snap)
         throw std::invalid_argument("Inputs 'aod', 'eod', 'aoa', 'eoa', 'path_gain', 'path_length' and 'polmat' must have the same length.");
-    flags.check({"use_absolute_delays", "add_fake_los_path"});
+    flags.check({"absolute", "losfirst"});
 
     const bool parallel = qd_channels_vec_check(tx_array, rx_array, tx_pos, tx_orientation, rx_pos, rx_orientation, n_snap, [&](size_t s)
                                                 { return aod[s].n_elem; }, use_kernel);

@@ -246,7 +246,7 @@ namespace
                                                &B.trivec, &B.tridir,
                                                nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                                nullptr, nullptr, nullptr, nullptr, &edge, nullptr,
-                                               nullptr, nullptr, false);
+                                               nullptr, nullptr, {});
         return edge;
     }
 

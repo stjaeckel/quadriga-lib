@@ -40,7 +40,7 @@ end
 
 %% The layout tuples reach generate_layout: ISD 200 m, one sector, BS at 30 m, UTs outdoors at 1.8 m
 [ ~, gt, Lt ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 3, 5, 200, [0, NaN, 1], [], 30, 1.8, 0 );
-L = quadriga_lib.generate_layout( '38.901_UMa', 3, 3.5e9, 200, [0, NaN, 1], [], 30, 1.8, 0, [], true, 5 );
+L = quadriga_lib.generate_layout( '38.901_UMa', 3, 3.5e9, 200, [0, NaN, 1], [], 30, 1.8, 0, [], [], 5 );
 assertEqual( size( gt ), [ 3, 1 ] );
 assertEqual( Lt.tx.pos, L.tx.pos );
 assertEqual( Lt.rx.pos, L.rx.pos );
@@ -71,7 +71,7 @@ assertTrue( any( abs( gd(:) - gl(:) ) > 1e-6 ) );                               
 [ ~, o0 ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 5, [], 0, [], [], [], 1, [], '', [], [], [], [], [], 0 );   % input 23
 [ ~, o1 ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 5, [], 0, [], [], [], 1, [], '', [], [], [], [], [], 1 );
 assertTrue( all( o1(:) > o0(:) ) );                                             % the low-loss building model at all UTs
-f = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], '', [], [], [], [], {'link_gain', 'uplink', 'wrap'}, [], 0, 100, [], {} );
+f = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], '', [], [], [], [], {'pathloss', 'uplink', 'wrap'}, [], 0, 100, [], {} );
 [ s, ~, ~, is ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 1, 5, [], 0, [], [], [], [], [], '', [], [], [], 'site' );
 assertEqual( size( s ), [ 1, 9 ] );                                             % 3 sectors of the serving site per UT
 assertEqual( is(2, :), uint64( [ 1, 1, 1, 2, 2, 2, 3, 3, 3 ] ) );
@@ -85,7 +85,7 @@ assertElementsAlmostEqual( f(1).coeff(:, :, 1), g(1).coeff(:, :, 1).', 'absolute
 % nearest wrap image at 133.97 m
 P = [ 1000, 100; 0, 50; 1.5, NaN ];
 [ cp, gp, Lp, ip ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 5, [], [0, NaN, 1], [], [], [], [], [], '', [], [], ...
-    [], [], 'link_gain', [], [], [], P );
+    [], [], 'pathloss', [], [], [], P );
 assertEqual( size( cp ), [ 1, 2 ] );
 assertEqual( size( gp ), [ 2, 1 ] );
 assertEqual( Lp.rx.pos(1:2, :), P(1:2, :) );
@@ -100,7 +100,7 @@ assertElementsAlmostEqual( norm( cw(1).rx_pos(1:2, 1) - cw(1).tx_pos(1:2, 1) ), 
 %% flags (input 19), 'oxygen' at 60 GHz: gain_dB and the channels as attach_terminals and get_channels_layout; off by
 % default
 call = @(varargin) quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 60e9, 1, 5, [], 0, [], [], [], [], [], '', 'auto', 'taps', 'large_scale', 'serving', varargin{:} );
-args = { {}, { [] }, { { 'link_gain', 'oxygen', 'wrap' } } };
+args = { {}, { [] }, { { 'pathloss', 'oxygen', 'wrap' } } };
 gains = cell( 1, 3 );
 for n = 1 : 3
     flag = {};
@@ -111,7 +111,7 @@ for n = 1 : 3
     [ node, ~, go ] = quadriga_lib.attach_terminals( Lo, 'large_scale', {}, 1, 1, flag );
     assertElementsAlmostEqual( gains{n}, go, 'absolute', 1e-10 );
     assertEqual( io(1, :), node' );
-    ref = quadriga_lib.get_channels_layout( Lo, node, [], 'taps', 'auto', 0.5, [ { 'link_gain' }, flag ] );
+    ref = quadriga_lib.get_channels_layout( Lo, node, [], 'taps', 'auto', 0.5, [ { 'pathloss' }, flag ] );
     assertEqual( { co.name }, { ref.name } );                                   % still the downlink
     for k = 1 : numel( ref )
         assertTrue( max( abs( co(k).coeff(:) - ref(k).coeff(:) ) ) <= 1e-12 * max( abs( ref(k).coeff(:) ) ) );
@@ -160,7 +160,7 @@ assertEqual( size( k ), [ 1, 6 ] );
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut ), 'Wrong number of input arguments.' );
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 1, [], 0, [], [], [], [], [], '', 'auto', 'taps', 'large_scale', 'serving', [], NaN, 0, 100, [], {}, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() call( [ true, false ] ), 'Input ''flags'' must be a char array, a string or a cell array of strings.' );
-assert_throws( @() call( 'y' ), 'Input ''flags'' has the unknown flag ''y''; allowed: ''link_gain'', ''uplink'', ''oxygen'', ''wrap'', ''sns_trp''.' );   % C++
+assert_throws( @() call( 'y' ), 'Input ''flags'' has the unknown flag ''y''; allowed: ''pathloss'', ''uplink'', ''oxygen'', ''wrap'', ''sns''.' );   % C++
 assert_throws( @() call( [], 2 ), 'Input ''o2i_low'' must be in [0, 1], or NaN.' );                                    % C++, input 20
 assert_throws( @() call( [], NaN, 4e8 ), 'Input ''bandwidth'' applies to the methods' );                              % C++, input 21
 assert_throws( @() call( [], NaN, 0, 100, [], 5 ), 'Input ''config_dirs'' must be a cell array of strings.' );         % input 24

@@ -17,12 +17,13 @@ Calculate rotation matrices from Euler angles
 
 ## Usage:
 ```
-rotation = quadriga_lib.tools.calc_rotation_matrix( orientation, *, transposed )
+rotation = quadriga_lib.tools.calc_rotation_matrix( orientation, *, flags )
 ```
 
 ## Inputs:
 - **`orientation`** — Euler angles (bank, tilt, head) in rad; `(3,)`, `(3, n)` or `(3, n_row, n_col)`
-- **`transposed`** — Returns the transpose of the rotation matrix; default: `False`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"transpose"`: return the transpose of the rotation matrix
 
 ## Output:
 - **`rotation`** — Rotation matrices in column-major order; same rank as `orientation`: `(9,)`, `(9, n)` or
@@ -30,15 +31,15 @@ rotation = quadriga_lib.tools.calc_rotation_matrix( orientation, *, transposed )
 MD!*/
 
 py::array_t<double> calc_rotation_matrix(const py::array_t<double> &orientation,
-                                         py::handle transposed)
+                                         py::handle flags)
 {
     const auto orientation_a = qd_python_numpy2arma_Cube(orientation, true);
-    const bool transposed_b = qd_python_flag(transposed, false, "transposed");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     // Output [9, n_row, n_col] in numpy memory; for a 1D or 2D input the trailing axes of size 1 are dropped (a view)
     arma::cube rotation;
     auto rotation_py = qd_python_init_output((arma::uword)9, orientation_a.n_cols, orientation_a.n_slices, &rotation);
-    quadriga_lib::calc_rotation_matrix<double>(orientation_a, rotation, transposed_b);
+    quadriga_lib::calc_rotation_matrix<double>(orientation_a, rotation, flags_l);
 
     if (orientation.ndim() == 1)
         return py::array_t<double>(rotation_py.reshape({(py::ssize_t)9}));

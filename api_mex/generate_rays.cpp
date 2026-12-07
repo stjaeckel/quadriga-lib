@@ -42,8 +42,8 @@ rays = quadriga_lib.generate_rays( layout, i_link, flags );
 - **Chain**: [[gbsm_init]] and [[gbsm_draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard
   deviation), [[lsp_generate]], [[ssf_clusters]], [[ssf_rays]] and, with the flag `'scatterers'`, [[ssf_scatterers]],
   once for the links of one site, image, conf and seed
-- **Visibility regions** (`sns_trp` of the links, flag `'sns_trp'` of [[init_link_states]]): the shared `'cluster'` set
-  with the columns of the regions and [[ssf_rays]] with the flag `'sns_trp'`, so the rays hold `vis_region`
+- **Visibility regions** (`sns` of the links, flag `'sns'` of [[init_link_states]]): the shared `'cluster'` set
+  with the columns of the regions and [[ssf_rays]] with the flag `'sns'`, so the rays hold `vis_region`
 - **Position**: the first row of the segment of the terminal and the site (moved by its wrap image) at the same time; a
   moving site is sampled at the time of the row, without times on the Rx track at the row of the same index. A site with
   more than one row or a speed uses dual mobility; the other sites are not affected

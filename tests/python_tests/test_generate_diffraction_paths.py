@@ -47,22 +47,22 @@ class test_case(unittest.TestCase):
             npt.assert_allclose(np.stack([rx[i, 0], ry[i, 0], rz[i, 0]]), exp, atol=1e-12, rtol=0)
 
     def test_scalar_mode(self):
-        out_n = quadriga_lib.RTtools.generate_diffraction_paths(self.orig, self.dest, 3.0e9, 2, scalar_mode=None)
-        out_f = quadriga_lib.RTtools.generate_diffraction_paths(self.orig, self.dest, 3.0e9, 2, scalar_mode=False)
+        out_n = quadriga_lib.RTtools.generate_diffraction_paths(self.orig, self.dest, 3.0e9, 2, flags=None)
+        out_f = quadriga_lib.RTtools.generate_diffraction_paths(self.orig, self.dest, 3.0e9, 2, flags=[])
         for a, b, c in zip(out_n, out_f, self.out):
             npt.assert_array_equal(a, c)
             npt.assert_array_equal(b, c)
         # Same wavelength: acoustic 343 / f_a equals EM 299792458 / 3e9
         f_a = 343.0 * 3.0e9 / 299792458.0
-        out_s = quadriga_lib.RTtools.generate_diffraction_paths(self.orig, self.dest, f_a, 2, scalar_mode=True)
+        out_s = quadriga_lib.RTtools.generate_diffraction_paths(self.orig, self.dest, f_a, 2, flags="scalar")
         for a, c in zip(out_s, self.out):
             npt.assert_allclose(a, c, atol=1e-9, rtol=0)
-        out_s2 = quadriga_lib.RTtools.generate_diffraction_paths(self.orig, self.dest, 3.0e9, 2, scalar_mode=True)
+        out_s2 = quadriga_lib.RTtools.generate_diffraction_paths(self.orig, self.dest, 3.0e9, 2, flags="scalar")
         self.assertGreater(np.max(np.abs(out_s2[2] - self.out[2])), 1e-6)  # different wavelength, other ellipsoid
 
     def test_keyword_arguments(self):
         out_k = quadriga_lib.RTtools.generate_diffraction_paths(orig=self.orig, dest=self.dest, center_freq=3.0e9,
-                                                                lod=2, scalar_mode=False)
+                                                                lod=2, flags=[])
         for a, c in zip(out_k, self.out):
             npt.assert_array_equal(a, c)
 
@@ -96,8 +96,8 @@ class test_case(unittest.TestCase):
                 quadriga_lib.RTtools.generate_diffraction_paths(self.orig, self.dest, f, 2)
             self.assertIn("center_freq", str(ctx.exception))
         with self.assertRaises(TypeError) as ctx:
-            quadriga_lib.RTtools.generate_diffraction_paths(self.orig, self.dest, 3.0e9, 2, scalar_mode=1)
-        self.assertIn("scalar_mode", str(ctx.exception))
+            quadriga_lib.RTtools.generate_diffraction_paths(self.orig, self.dest, 3.0e9, 2, flags=1)
+        self.assertIn("flags", str(ctx.exception))
         with self.assertRaises(TypeError):
             quadriga_lib.RTtools.generate_diffraction_paths(self.orig, self.dest, 3.0e9)
         with self.assertRaises(TypeError):

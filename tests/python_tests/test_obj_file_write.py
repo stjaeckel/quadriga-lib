@@ -278,7 +278,7 @@ class test_case(unittest.TestCase):
         quadriga_lib.RTtools.obj_file_write(
             fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names,
             csv_ind=csv_ind, csv_names=csv_names, csv_prop=csv_prop,
-            csv_write_defaults=False,
+            flags=[],
         )
 
         npt.assert_(os.path.isfile(fn))
@@ -324,10 +324,10 @@ class test_case(unittest.TestCase):
         csv_names = ["slab"]
         csv_prop = {"c": np.array([0.05]), "tf": np.array([2.0]), "zzz": np.array([7.0])}
 
-        # csv_write_defaults = False -> only present columns (canonical order, then extras)
+        # Without the flag "defaults" -> only present columns (canonical order, then extras)
         quadriga_lib.RTtools.obj_file_write(
             fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-            csv_names=csv_names, csv_prop=csv_prop, csv_write_defaults=False,
+            csv_names=csv_names, csv_prop=csv_prop, flags=[],
         )
         npt.assert_(os.path.isfile(csv_obj_fn))
 
@@ -338,10 +338,10 @@ class test_case(unittest.TestCase):
         _rm(mtl_fn)
         _rm(csv_obj_fn)
 
-        # csv_write_defaults = True -> full canonical set with defaults (a, e, fRef = 1, side = 3.29, else 0; thk after h)
+        # The flag "defaults" -> full canonical set with defaults (a, e, fRef = 1, side = 3.29, else 0; thk after h)
         quadriga_lib.RTtools.obj_file_write(
             fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-            csv_names=csv_names, csv_prop=csv_prop, csv_write_defaults=True,
+            csv_names=csv_names, csv_prop=csv_prop, flags="defaults",
         )
         lines = read_lines(csv_obj_fn)
         npt.assert_equal(
@@ -361,7 +361,7 @@ class test_case(unittest.TestCase):
             quadriga_lib.RTtools.obj_file_write(
                 fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                 csv_names=csv_names, csv_prop={"a": np.array([1.0, 2.0])},
-                csv_write_defaults=False,
+                flags=[],
             )
 
         # Validation: csv_ind out of range (only 1 material in csv_names)
@@ -371,14 +371,14 @@ class test_case(unittest.TestCase):
             quadriga_lib.RTtools.obj_file_write(
                 fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names,
                 csv_ind=csv_ind_bad, csv_names=csv_names, csv_prop=csv_prop,
-                csv_write_defaults=False,
+                flags=[],
             )
 
         # Validation: csv inputs without csv_names
         with self.assertRaises(ValueError):
             quadriga_lib.RTtools.obj_file_write(
                 fn, mesh, obj_ind, mtl_ind, obj_names, mtl_names,
-                csv_prop=csv_prop, csv_write_defaults=False,
+                csv_prop=csv_prop, flags=[],
             )
 
         _rm(fn)
@@ -539,7 +539,7 @@ class test_case(unittest.TestCase):
         npt.assert_(not os.path.isfile("cube.txt"))
 
     def test_path_and_flag_types(self):
-        # fn takes a pathlib.Path; flags: None selects the default, a non-bool raises TypeError
+        # fn takes a pathlib.Path; flags: None selects the default, a non-str raises TypeError
         import pathlib
         fn = "cube.obj"
         _rm(fn)
@@ -562,13 +562,11 @@ class test_case(unittest.TestCase):
         try:
             quadriga_lib.RTtools.obj_file_write(fn, mesh, **kw)
             ref = read_lines(fn) + read_lines("loose.csv")
-            for flag in ("csv_write_defaults", "split_loose_parts"):
-                with self.subTest(flag=flag):
-                    quadriga_lib.RTtools.obj_file_write(fn, mesh, **kw, **{flag: None})
-                    self.assertEqual(read_lines(fn) + read_lines("loose.csv"), ref)
-                    with self.assertRaises(TypeError) as ctx:
-                        quadriga_lib.RTtools.obj_file_write("", mesh, **{flag: 2.5})
-                    self.assertIn(f"'{flag}'", str(ctx.exception))
+            quadriga_lib.RTtools.obj_file_write(fn, mesh, **kw, flags=None)
+            self.assertEqual(read_lines(fn) + read_lines("loose.csv"), ref)
+            with self.assertRaises(TypeError) as ctx:
+                quadriga_lib.RTtools.obj_file_write("", mesh, flags=2.5)
+            self.assertIn("'flags'", str(ctx.exception))
         finally:
             for f in (fn, "loose.mtl", "loose.csv"):
                 _rm(f)

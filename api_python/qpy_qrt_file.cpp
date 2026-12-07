@@ -84,21 +84,24 @@ Read the paths of CIRs from a QRT file
   [[channel.spherical]] (`fbs_pos`, `lbs_pos`, `path_gain`, `path_length`, `polmat`) or [[channel.planar]] (the
   angles)
 - Reads in chunks of 16 CIRs: besides the outputs, at most two chunks are held in memory
-- `uplink` swaps the ends: the origin becomes the receiver (see Notes)
+- The flag `"uplink"` swaps the ends: the origin becomes the receiver (see Notes)
 
 ## Usage:
 ```
 center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, path_gain, \
     path_length, polmat, aod, eod, aoa, eoa, path_coord, n_interact, coord, \
-    interact_type = quadriga_lib.channel.qrt_file_read( fn, i_cir, i_orig, *, uplink, normalize_polmat )
+    interact_type = quadriga_lib.channel.qrt_file_read( fn, i_cir, i_orig, *, flags )
 ```
 
 ## Inputs:
 - **`fn`** — File name, str or path-like
 - **`i_cir`** — CIR indices, 0-based, below `n_cir`; `(n_out,)`; default: `None` (all CIRs of the file)
 - **`i_orig`** — Origin index, 0-based, below `n_orig`; int; default: 0
-- **`uplink`** — `False`: origin = Tx, destination = Rx; `True`: origin = Rx, destination = Tx; default: `False`
-- **`normalize_polmat`** — Scaling of `polmat` and `path_gain`, bool (see Notes); default: `True`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
+  `["normalize"]`; a given list replaces the default list
+  - `"uplink"`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx (Notes)
+  - `"normalize"`: `polmat` scaled to a largest column power of 1 (uplink: row power), its power moved to
+    `path_gain` (Notes)
 
 ## Outputs:
 - **`center_freq`** — Frequencies in Hz; `(n_freq,)`
@@ -128,10 +131,10 @@ center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, p
   the spherical spreading and the air absorption $\alpha(f)$ of ISO 9613-1 at 20 °C, 50 % humidity and 1 atm,
   $\mathrm{PL} = 20 \log_{10}(d / \mathrm{m}) + \alpha(f) \, d$ dB. With $p$ the larger column power of the stored
   matrix (version 6: the power of the coefficient):<br><br>
-  | `normalize_polmat` | `polmat` | `path_gain` |
-  | ------------------ | -------- | ----------- |
-  | `False` | As stored | $10^{-\mathrm{PL}/10}$ |
-  | `True` | Stored matrix divided by $\sqrt{p}$: largest column power 1 (uplink: row power) | $p \cdot 10^{-\mathrm{PL}/10}$ |
+  | `"normalize"` | `polmat` | `path_gain` |
+  | ------------- | -------- | ----------- |
+  | Not set | As stored | $10^{-\mathrm{PL}/10}$ |
+  | Set | Stored matrix divided by $\sqrt{p}$: largest column power 1 (uplink: row power) | $p \cdot 10^{-\mathrm{PL}/10}$ |
 
 - **Uplink**: `polmat` is the transpose of the downlink matrix (reciprocal channel, no conjugation) with the same
   `path_gain`; positions, orientations, angles, `fbs_pos`, `lbs_pos` and `path_coord` swap their ends.
@@ -152,12 +155,12 @@ MD!*/
 py::tuple qrt_file_read(const py::handle &fn,
                         py::handle i_cir,
                         arma::uword i_orig,
-                        py::handle uplink,
-                        py::handle normalize_polmat)
+                        py::handle flags)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
-    const bool uplink_b = qd_python_flag(uplink, false, "uplink");
-    const bool normalize_b = qd_python_flag(normalize_polmat, true, "normalize_polmat");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"normalize"}, "flags");
+    flags_l.check({"uplink", "normalize"});
+    const bool uplink_b = flags_l.has("uplink"), normalize_b = flags_l.has("normalize");
     const arma::uvec i_cir_a = qd_python_numpy2arma_Col<arma::uword>(i_cir, true, false, "i_cir"); // None or empty = all
 
     py::array_t<double> center_freq_py, tx_pos_py, tx_orientation_py, rx_pos_py, rx_orientation_py;

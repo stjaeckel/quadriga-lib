@@ -33,9 +33,9 @@ class test_case(unittest.TestCase):
         self.phase, self.rot = quadriga_lib.sos.init(256, 6, seed=7, rotate=True)  # the table turned by the rotation
         self.spatial_freq = quadriga_lib.sos.preset("Comb256", 20.0)[0] @ self.rot.T
 
-    def oracle(self, col, spatial_freq=None, **kwargs):
+    def oracle(self, col, spatial_freq=None, flags=("reciprocal", "uniform"), **kwargs):
         spatial_freq = self.spatial_freq if spatial_freq is None else spatial_freq
-        val = quadriga_lib.sos.val(spatial_freq, self.phase[:, col], self.pos, uniform=True, **kwargs)
+        val = quadriga_lib.sos.val(spatial_freq, self.phase[:, col], self.pos, flags=flags, **kwargs)
         return np.ceil(6.0 * val[:, 0])
 
     def test_basic_call(self):
@@ -72,7 +72,7 @@ class test_case(unittest.TestCase):
         val = quadriga_lib.sos.randi(self.dd, self.pos, 6, preset="Exp128", seed=7)
         phase_e, rot_e = quadriga_lib.sos.init(128, 6, seed=7, rotate=True)
         freq_e = quadriga_lib.sos.preset("Exp128", 20.0)[0] @ rot_e.T
-        s = quadriga_lib.sos.val(freq_e, phase_e[:, 1], self.pos, uniform=True)
+        s = quadriga_lib.sos.val(freq_e, phase_e[:, 1], self.pos, flags="uniform")
         npt.assert_allclose(val[:, 1], np.ceil(6.0 * s[:, 0]), atol=1e-12, rtol=0)
 
         # seed = -1 (default): a new realisation on each call
@@ -94,7 +94,7 @@ class test_case(unittest.TestCase):
 
         # Another distance for generator 1: not reciprocal, frequency scale dist_decorr / dist_decorr_b
         val6 = quadriga_lib.sos.randi(self.dd, self.pos, 6, pos_b=self.pos_b, dist_decorr_b=[5.0, 8.0, 0.0], seed=7)
-        npt.assert_allclose(val6[:, 1], self.oracle(1, pos_b=self.pos_b, reciprocal=False,
+        npt.assert_allclose(val6[:, 1], self.oracle(1, pos_b=self.pos_b, flags="uniform",
                                                     spatial_freq_scale_b=20.0 / 8.0), atol=1e-12, rtol=0)
         npt.assert_array_equal(val6[:, [0, 2]], val4[:, [0, 2]])
 

@@ -44,8 +44,9 @@ chan_out = quadriga_lib.channel_reverse( chan );
 - The unstructured data `par` of [[hdf5_read_channel]] is not part of the struct and is not swapped
 
 ## See also:
-- [[get_channels_tr38901]], [[get_channels_ieee_indoor]], [[get_channels_cdl]] and [[get_channels_tdl]] (`uplink` reverses the generated channels)
-- [[qrt_file_read]] (`uplink` reverses the paths while reading)
+- [[get_channels_tr38901]], [[get_channels_ieee_indoor]], [[get_channels_cdl]] and [[get_channels_tdl]] (`uplink` or
+  the flag `'uplink'` reverses the generated channels)
+- [[qrt_file_read]] (the flag `'uplink'` reverses the paths while reading)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

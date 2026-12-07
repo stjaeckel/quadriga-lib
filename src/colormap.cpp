@@ -17,20 +17,22 @@ Generate a colormap matrix with RGB values
 
 ## Declaration:
 ```
-arma::uchar_mat quadriga_lib::colormap(const std::string &map, bool high_res = false);
+arma::uchar_mat quadriga_lib::colormap(const std::string &map, const flag_list &flags = {});
 ```
 
 ## Inputs:
 - **`map`** — Name of the colormap
-- **`high_res`** *(optional)* — If true, returns 256 rows instead of 64
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"high"`: 256 rows instead of 64
 
 ## Returns:
 - RGB colormap matrix; `[64, 3]` or `[256, 3]`
 MD!*/
 
-arma::uchar_mat quadriga_lib::colormap(const std::string &map, bool high_res)
+arma::uchar_mat quadriga_lib::colormap(const std::string &map, const flag_list &flags)
 {
-    if (high_res)
+    flags.check({"high"});
+    if (flags.has("high"))
     {
         /*! MATLAB code to generate:
                 clc

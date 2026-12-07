@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_lib.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Site-specific simulation tools
@@ -24,7 +24,7 @@ Write a data matrix to a color-coded PNG file
 
 ## Usage:
 ```
-quadriga_lib.write_png( fn, data, colormap, min_val, max_val, log_transform );
+quadriga_lib.write_png( fn, data, colormap, min_val, max_val, flags );
 ```
 
 ## Inputs:
@@ -33,7 +33,9 @@ quadriga_lib.write_png( fn, data, colormap, min_val, max_val, log_transform );
 - **`colormap`** — Colormap name; supported: jet, parula, winter, hot, turbo, copper, spring, cool, gray, autumn, summer; default: jet
 - **`min_val`** — Lower clipping bound; NaN: data minimum; default: `NaN`
 - **`max_val`** — Upper clipping bound; NaN: data maximum; default: `NaN`
-- **`log_transform`** — Apply 10·log10(data) before mapping; non-positive values map to the minimum color; logical; default: false
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'log'`: apply 10·log10(data) before mapping; non-positive values map to the minimum color
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
@@ -50,7 +52,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string colormap = (nrhs < 3) ? std::string("jet") : qd_mex_get_string(prhs[2], "jet", "colormap");
     const double min_val = (nrhs < 4) ? NAN : qd_mex_get_scalar<double>(prhs[3], "min_val", NAN);
     const double max_val = (nrhs < 5) ? NAN : qd_mex_get_scalar<double>(prhs[4], "max_val", NAN);
-    const bool log_transform = (nrhs < 6) ? false : qd_mex_get_scalar<bool>(prhs[5], "log_transform", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 6) ? nullptr : prhs[5], {}, "flags");
 
-    CALL_QD(quadriga_lib::write_png<double>(fn, data, colormap, min_val, max_val, log_transform));
+    CALL_QD(quadriga_lib::write_png<double>(fn, data, colormap, min_val, max_val, flags));
 }

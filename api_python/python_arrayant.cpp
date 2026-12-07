@@ -45,7 +45,7 @@ void quadriga_lib_arrayant(py::module_ &m)
           py::arg("azimuth_grid_new") = py::none(),
           py::arg("elevation_grid_new") = py::none(),
           py::arg("propagation_speed") = 299792458.0,
-          py::arg("center_ports") = false,
+          py::arg("flags") = py::none(),
           py::arg("strict") = py::none(),
           qd_python_doc("arrayant.apply_port_weights"));
 
@@ -92,7 +92,7 @@ void quadriga_lib_arrayant(py::module_ &m)
           py::arg("locations") = py::none(),
           py::arg("grip") = 0,
           py::arg("pattern") = py::none(),
-          py::arg("apply_weights") = false,
+          py::arg("flags") = py::none(),
           py::arg("strict") = py::none(),
           qd_python_doc("arrayant.generate_antenna"));
 

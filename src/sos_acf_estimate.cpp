@@ -170,7 +170,7 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(const arma::Mat<dtype> &spatial_
     // The GENERIC kernel is used: this is an offline tool and its result should not depend on the CPU
     const arma::mat freq_d = arma::conv_to<arma::mat>::from(spatial_freq), phase_d = arma::conv_to<arma::mat>::from(phase);
     arma::mat val;
-    quadriga_lib::sos_val<double>(freq_d, phase_d, pos, val, {}, 1.0, true, false, 1);
+    quadriga_lib::sos_val<double>(freq_d, phase_d, pos, val, {}, 1.0, "reciprocal", 1);
 
     // Sums over all pairs (i, j > i) of the first n_rows positions. Finding the pairs of a row (distance and
     // bin) is the expensive part and runs in parallel for a block of rows, each row writing its pairs to its
@@ -233,7 +233,7 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(const arma::Mat<dtype> &spatial_
     if (acf_est_dual != nullptr)
     {
         const arma::mat pos_a = pos.rows(0, n_pos - 1), pos_b = pos.rows(n_pos, n_all - 1);
-        quadriga_lib::sos_val<double>(freq_d, phase_d, pos_a, val, pos_b, 1.0, true, false, 1);
+        quadriga_lib::sos_val<double>(freq_d, phase_d, pos_a, val, pos_b, 1.0, "reciprocal", 1);
 
         pv = val.memptr();
         pair_sums(n_pos, true, acc);

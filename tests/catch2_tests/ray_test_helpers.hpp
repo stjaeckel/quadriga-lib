@@ -45,6 +45,7 @@ static inline arma::fvec api_freq(const arma::fvec &f, bool scalar)
     return a;
 }
 #include "qd_test_diag.hpp"
+#include "qd_test_flags.hpp"
 QD_TEST_DIAG_SWITCH("QD_DIAG_RAY")
 
 // ==== ray_state_update: conventions and helpers ====
@@ -2037,7 +2038,7 @@ namespace ub
             tv = arma::conv_to<M>::from(*opt.trivec), td = arma::conv_to<M>::from(*opt.tridir);
         quadriga_lib::ray_mesh_interact<T>(itype, (T)api_freq(f, itype >= 3), &o, &d, &ms, &mtl_ind, &p, &fi, &si, tube ? &tv : nullptr, tube ? &td : nullptr,
                                            &oN, &dN, &fN, &sN, &gain, &xp, tube ? &tvN : nullptr, tube ? &tdN : nullptr, &fang, nullptr,
-                                           nullptr, &nv, &ot, &pd, false, nullptr);
+                                           nullptr, &nv, &ot, &pd, {}, nullptr);
         Ev E;
         E.xpr0 = arma::conv_to<arma::mat>::from(xp), E.dir0 = arma::conv_to<arma::mat>::from(pd), E.ot = ot[0], E.nh = nh(0), E.fi = fi(0), E.si = si(0);
         arma::Col<short> mf(1), m2(1);
@@ -2759,6 +2760,12 @@ namespace
 
         std::array<unsigned, 4> step(const Scene &S, const Opt &o = Opt())
         {
+            // EM with refraction and no external intersections: the default flags {"refract"}, argument omitted
+            if (o.refraction && !scalar && o.ni_in.empty() && o.fi_in.empty() && o.si_in.empty() && o.sf_in.empty())
+                return quadriga_lib::ray_progress(S.mesh, S.mtl_ind, S.mtl_prop, api_freq(freq, scalar), {Ox, Oy, Oz}, orig, dest,
+                                                  prev, cur, buf, path_dir, acc_dist, paths, beam ? &trivec : nullptr,
+                                                  beam ? &tridir : nullptr, o.smi, o.aabb, o.max_int, o.max_ref, o.max_tra,
+                                                  o.max_sub, o.min_gain_dB, o.sub_tol, o.slab);
             return quadriga_lib::ray_progress(S.mesh, S.mtl_ind, S.mtl_prop, api_freq(freq, scalar),
                                               {Ox, Oy, Oz},
                                               orig, dest, prev, cur, buf, path_dir, acc_dist, paths,
@@ -2767,7 +2774,7 @@ namespace
                                               o.smi, o.aabb,
                                               o.max_int, o.max_ref, o.max_tra, o.max_sub,
                                               o.min_gain_dB, o.sub_tol, o.slab,
-                                              o.refraction, scalar,
+                                              qdt_flags({{"refract", o.refraction}, {"scalar", scalar}}),
                                               o.ni_in, o.fi_in, o.si_in, o.sf_in);
         }
     };
@@ -3164,7 +3171,7 @@ namespace rp
         for (int g = 0; g < o.calls; ++g)
         {
             quadriga_lib::ray_progress(mesh, mi, pal, api_freq(cf, o.scalar), {Ox, Oy, Oz}, orig, dest, prev, cur, buf, pd, acc, paths, nullptr, nullptr, {},
-                                       {}, o.max_int, o.max_refl, o.max_trans, 0, o.min_gain, 3.0f, o.slab, o.refr, o.scalar);
+                                       {}, o.max_int, o.max_refl, o.max_trans, 0, o.min_gain, 3.0f, o.slab, qdt_flags({{"refract", o.refr}, {"scalar", o.scalar}}));
             if (orig.n_rows == 0)
                 break;
             n = g + 1;

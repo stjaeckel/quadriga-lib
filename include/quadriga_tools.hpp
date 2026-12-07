@@ -41,7 +41,7 @@ namespace quadriga_lib
     // Calculate azimuth and elevation angular spreads, optionally with spherical wrapping
     // With wrapping, the power-weighted mean direction is rotated to the equator to decouple spreads,
     // and an optional bank angle aligns the angular distribution to its principal axes.
-    // Defaults: wrapping off, bank angle off (as in the MATLAB and Python wrappers).
+    // Defaults: no flags, i.e. no rotation and no bank angle (as in the MATLAB and Python wrappers).
     // - Spread definitions: "rms" = RMS deviation from the circular mean (in neither TR), "25.996" = TR 25.996 Annex A,
     //   "38.901" = TR 38.901 Annex A.1 (eq. A-1); the rotation does not depend on the definition
     template <typename dtype>
@@ -55,8 +55,7 @@ namespace quadriga_lib
         arma::Mat<dtype> *orientation = nullptr,        // Mean-angle orientation [bank;tilt;heading] in [rad], Size [3, n_cir]
         std::vector<arma::Col<dtype>> *phi = nullptr,   // Rotated azimuth angles in [rad], like az
         std::vector<arma::Col<dtype>> *theta = nullptr, // Rotated elevation angles in [rad], like az
-        bool wrapping = false,                          // Rotate the mean direction to the equator before the spread calculation
-        bool calc_bank_angle = false,                   // Compute optimal bank angle analytically (only for wrapping = true)
+        const flag_list &flags = {},                    // Options "rotate" (mean direction to the equator before the spread calculation), "bank" (optimal bank angle; only with "rotate"); default: none
         double quantize_deg = 0.0);                     // Angular quantization step in [deg], 0 = disabled
 
     // Calculate the Rician K-Factor
@@ -79,10 +78,10 @@ namespace quadriga_lib
     // - Computes XPR in both linear (V/H) and circular (LHCP/RHCP) polarization bases
     // - Circular basis obtained via Jones matrix transformation: M_circ = T * M_lin * T^-1
     // - Only applies for NLOS paths by default; LOS identified by path_length ≈ dTR
-    // - All paths with path_length <= dTR + window_size are excluded unless include_los is true
+    // - All paths with path_length <= dTR + window_size are excluded unless the flag "los" is set
     // - polmat is column-major with interleaved Re/Im: rows = [Re(Mvv),Im(Mvv),Re(Mhv),Im(Mhv),Re(Mvh),Im(Mvh),Re(Mhh),Im(Mhh)], labels <rx><tx>
     // - polmat may or may not be normalized (normalization cancels in the XPR ratio)
-    // - pg is always computed over all paths (including LOS), regardless of include_los
+    // - pg is always computed over all paths (including LOS), regardless of "los"
     // - If the cross-polarized power is zero, XPR is infinite (0 if the co-polarized power is zero too)
     template <typename dtype>
     void calc_xpr(
@@ -93,7 +92,7 @@ namespace quadriga_lib
         const double_mat &rx_pos,                         // Receiver position in Cartesian coordinates, Size [3, 1] or [1, 3] (fixed RX) or [3, n_cir] (mobile RX)
         arma::Mat<dtype> *xpr = nullptr,                  // Cross-polarization ratio, linear scale, Size [n_cir, 6], Cols: 0=agg. linear, 1=V-XPR (receive V), 2=H-XPR (receive H), 3=agg. circular, 4=LHCP, 5=RHCP
         arma::Col<dtype> *pg = nullptr,                   // Total path gain (sum of path-powers × polarimetric powers in polmat), Length [n_cir]
-        bool include_los = false,                         // Include the LOS path(s) in the XPR calculation
+        const flag_list &flags = {},                      // Options "los" (include the LOS path(s) in the XPR calculation); default: none
         double window_size = 0.01);                       // LOS window size in meters, paths with path_length <= dTR + window_size are excluded
 
     // Calculate the eigenvalues of the channel covariance for groups of subcarriers
@@ -103,14 +102,14 @@ namespace quadriga_lib
     arma::Cube<dtype> calc_eigenvalues(                              // [n_eig, n_group, n_snap]
         const std::vector<arma::Cube<std::complex<dtype>>> &hmat,    // n_snap cubes [n_rx, n_tx, n_carrier]
         arma::uword group_size = 12,                                 // Subcarriers per group (12 = one PRB, 1 = per subcarrier), 0 = all in one group
-        bool tx_side = false);                                       // false = Rx side, true = Tx side
+        const flag_list &flags = {});                                // Options "tx" (Tx side; without: Rx side); default: none
 
     // ---- Site-specific simulation tools ----
 
     // Generate colormap
-    // - Returns a 64 x 3 matrix of unsigned chars
+    // - Returns a 64 x 3 matrix of unsigned chars, 256 x 3 with the flag "high"
     // - Supported colormaps: jet, parula, winter, hot, turbo, copper, spring, cool, gray, autumn, summer
-    arma::uchar_mat colormap(const std::string &map, bool high_res = false);
+    arma::uchar_mat colormap(const std::string &map, const flag_list &flags = {}); // Options "high" (256 rows instead of 64); default: none
 
     // Calculate diffraction gain for multiple transmit and receive positions
     template <typename dtype> // Supported types: float or double
@@ -129,10 +128,8 @@ namespace quadriga_lib
         const arma::u32_vec &sub_mesh_ind = arma::u32_vec(),                 // Sub-mesh index, 0-based; Length: [ n_sub ]
         int use_kernel = 0,                                                  // Kernel: 0=auto, 1=GENERIC, 2=AVX2, 3=CUDA
         int gpu_id = 0,                                                      // CUDA device ID, ignored otherwise
-        bool scalar_mode = false,                                            // Scalar (acoustic) mode
-        double thin_slab_threshold = 0.0,                                    // Resolve threshold on the round-trip in-slab amplitude rho: summed where rho >= eps; 0 = always; >= 1 re-emits every series with rho < 1
-        bool apply_fspl = false,                                             // If true, fold the geometric spreading loss into gain
-        bool apply_phase = false);                                           // If true, multiply polmat by the propagation phase term exp(-j·2π·d/λ)
+        const flag_list &flags = {},                                         // Options "scalar" (acoustic mode), "fspl" (fold the geometric spreading loss into gain), "phase" (multiply polmat by exp(-j·2π·d/λ)); default: none
+        double thin_slab_threshold = 0.0);                                   // Resolve threshold on the round-trip in-slab amplitude rho: summed where rho >= eps; 0 = always; >= 1 re-emits every series with rho < 1
 
     // Convert path interaction coordinates into FBS/LBS positions, path length and angles
     // - FBS / LBS position of the LOS path is placed half way between TX and RX
@@ -148,13 +145,13 @@ namespace quadriga_lib
         arma::Mat<dtype> *lbs_pos = nullptr,                 // Last-bounce scatterer positions, matrix of size [3, n_path]
         arma::Mat<dtype> *path_angles = nullptr,             // Departure and arrival angles {AOD, EOD, AOA, EOA}, matrix of size [n_path, 4]
         std::vector<arma::Mat<dtype>> *path_coord = nullptr, // Interaction coordinates, vector (n_path) of matrices of size [3, n_interact + 2]
-        bool reverse_path = false);                          // Option to reverse the path (swap TX and RX positions), including TX and RS positions
+        const flag_list &flags = {});                        // Options "reverse" (reverse the path, swap TX and RX positions); default: none
 
     // Combine path interaction coordinates for Intelligent Reflective Surfaces (IRS)
     // - Requires 2 channel segments: (1) TX -> IRS and (2) IRS -> RX
     // - Generates output for n_path_irs paths where n_path_irs <= n_path_1 * n_path_2
     // - Optional input 'active_path' selects a subset of paths generated by 'channel::get_channels_irs'
-    // - The reverse_segment options only reverse the interaction coordinates for the segment. TX / IRS / RX positions are not reversed.
+    // - The flags "reverse1" / "reverse2" only reverse the interaction coordinates for the segment. TX / IRS / RX positions are not reversed.
     template <typename dtype> // Supported types: float or double
     void combine_irs_coord(
         const double_mat &irs_pos,                                   // IRS position in Cartesian coordinates, [3, 1] or [1, 3]
@@ -164,8 +161,7 @@ namespace quadriga_lib
         const arma::Mat<dtype> &interact_coord_2,                    // Interaction coordinates for segment 2, matrix of size [3, sum(n_interact_2)]
         arma::u32_vec &n_interact,                                   // Output: Combined number of interaction coordinates, vector of length [n_path_irs]
         arma::Mat<dtype> &interact_coord,                            // Output: Combined interaction coordinates, matrix of size [3, sum(n_interact)]
-        bool reverse_segment_1 = false,                              // Option to reverse interact_coord for segment 1 (TX and IRS positions swapped)
-        bool reverse_segment_2 = false,                              // Option to reverse interact_coord for segment 2 (RX and IRS positions swapped)
+        const flag_list &flags = {},                                 // Options "reverse1" (reverse interact_coord for segment 1), "reverse2" (for segment 2); default: none
         const std::vector<bool> &active_path = std::vector<bool>()); // List of active paths, vector of length [n_path_1 * n_path_2]
 
     // Make a (default) cube
@@ -195,7 +191,7 @@ namespace quadriga_lib
         arma::Cube<dtype> &ray_y,     // Y-Coordinate of the generated rays, Size [ n_pos, n_path, n_seg-1 ]
         arma::Cube<dtype> &ray_z,     // Z-Coordinate of the generated rays, Size [ n_pos, n_path, n_seg-1 ]
         arma::Cube<dtype> &weight,    // Weights, Size [ n_pos, n_path, n_seg ]
-        bool scalar_mode = false);    // Scalar (acoustic) mode: center_freq in acoustic Hz
+        const flag_list &flags = {}); // Options "scalar" (acoustic mode: center_freq in acoustic Hz); default: none
 
     // Construct a geodesic polyhedron (icosphere), a convex polyhedron made from triangles
     // - Returns the number of faces
@@ -210,7 +206,7 @@ namespace quadriga_lib
         arma::Col<dtype> *length = nullptr,    // Length of the pointing vector "center" (slightly smaller than 1), vector of length [n_faces]
         arma::Mat<dtype> *vert = nullptr,      // Vectors pointing from "center" to the vertices of the triangle, matrix of size [n_ray, 9], [x1 y1 z1 x2 y2 z2 x3 y3 z3]
         arma::Mat<dtype> *direction = nullptr, // Directions of the vertex-rays; matrix of size [n_ray, 6] or [n_ray, 9]
-        bool direction_xyz = false);           // Direction format indicator: true = Cartesian, false = Spherical
+        const flag_list &flags = {});          // Options "xyz" (Cartesian directions; without: spherical); default: none
 
     // Write a 3D model to a Mitsuba 3 XML file
     // - Mitsuba 3 is a research-oriented, retargetable rendering system: https://www.mitsuba-renderer.org
@@ -228,7 +224,7 @@ namespace quadriga_lib
         const std::vector<std::string> &obj_names,         // Object names, length = max(obj_ind)+1
         const std::vector<std::string> &mtl_names,         // Material names, length = max(mtl_ind)
         const arma::Mat<dtype> &bsdf = arma::Mat<dtype>(), // BSDF data, size [mtl_names.size(), 17]; empty = none
-        bool map_to_itu_materials = false);                // Optional mapping to ITU default materials used by Sionna
+        const flag_list &flags = {});                      // Options "itu" (map material names to the ITU materials of Sionna); default: none
 
     // Read Wavefront .obj file — see obj_file_read documentation block for details
     template <typename dtype = double>
@@ -246,7 +242,7 @@ namespace quadriga_lib
         arma::uvec *csv_ind = nullptr,                                           // 1-based material index from .csv file (0 = no material), Size: [n_mesh]
         std::vector<std::string> *csv_names = nullptr,                           // Material names from .csv file (the full table), Size: [n_csv]
         std::unordered_map<std::string, std::vector<dtype>> *csv_prop = nullptr, // Material properties; Keys=csv col names; Length: [n_csv]
-        bool csv_strict = false);                                                // If true, throw if material in obj is not also in csv; false maps it to index 0 (no material)
+        const flag_list &flags = {});                                            // Options "strictmtl" (throw if a material in obj is not in csv; without: index 0, no material); default: none
 
     // Write Wavefront .obj file
     template <typename dtype> // Supported types: float or double
@@ -266,8 +262,7 @@ namespace quadriga_lib
         const arma::uvec &csv_ind = arma::uvec(),                                                                                    // 1-based EM/acoustic-material index per face (0 = no material)
         const std::vector<std::string> &csv_names = std::vector<std::string>(),                                                      // EM/acoustic material names
         const std::unordered_map<std::string, std::vector<dtype>> &csv_prop = std::unordered_map<std::string, std::vector<dtype>>(), // Material properties keyed by column name
-        bool csv_write_defaults = false,                                                                                             // If `true`, also write canonical columns absent from `csv_prop`
-        bool split_loose_parts = false);                                                                                             // If `true`, split each object into connected components
+        const flag_list &flags = {});                                                                                                // Options "defaults" (also write canonical columns absent from csv_prop), "split" (split each object into connected components); default: none
 
     // Problem found by mesh_check
     struct mesh_finding
@@ -381,7 +376,7 @@ namespace quadriga_lib
         arma::Mat<dtype> *normal_vecN = nullptr,                             // FBS/SBS normals [Nx_F Ny_F Nz_F Nx_S Ny_S Nz_S], [n_rayN, 6]
         std::vector<uint8_t> *out_typeN = nullptr,                           // Interaction type code, [n_rayN]
         arma::Mat<dtype> *path_dirN = nullptr,                               // Refraction-correct path direction, [n_rayN, 3]
-        bool compact = false,                                                // Remove non-hits from output, key on fbs_ind != 0
+        const flag_list &flags = {},                                         // Options "compact" (remove non-hits from output, key on fbs_ind != 0); default: none
         arma::u32_vec *ray_indN = nullptr);                                  // 0-based input ray index for each output ray, [n_rayN]
 
     // Update inside/outside ray state and correct gainN / polmatN
@@ -431,7 +426,7 @@ namespace quadriga_lib
         arma::uword iM,                                                      // 1-based material index
         double dist,                                                         // Length of the ray inside the medium
         double center_freq,                                                  // Frequency in Hz; acoustic Hz in scalar mode
-        bool scalar_mode = false);                                           // Scalar (acoustic) mode
+        const flag_list &flags = {});                                        // Options "scalar" (acoustic: center_freq in acoustic Hz); default: none
 
     // Calculate lumped interface transmission gain (att + coincidence)
     template <typename dtype>
@@ -439,7 +434,7 @@ namespace quadriga_lib
         const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop, // Material properties; Length: [n_mtl]
         arma::uword iM,                                                      // 1-based material index of the entered material
         double center_freq,                                                  // Frequency in Hz; acoustic Hz in scalar mode
-        bool scalar_mode = false);                                           // Scalar (acoustic) mode
+        const flag_list &flags = {});                                        // Options "scalar" (acoustic: center_freq in acoustic Hz); default: none
 
     // Real refractive index n = Re(sqrt(eta*mu)) of a medium; iM is 1-based (0 = air -> 1.0)
     template <typename dtype>
@@ -447,7 +442,7 @@ namespace quadriga_lib
         const std::unordered_map<std::string, std::vector<dtype>> &mtl_prop, // Material properties; Length: [n_mtl]
         arma::uword iM,                                                      // 1-based material index of the entered material
         double center_freq,                                                  // Frequency in Hz; acoustic Hz in scalar mode
-        bool scalar_mode = false);                                           // Scalar (acoustic) mode
+        const flag_list &flags = {});                                        // Options "scalar" (acoustic: center_freq in acoustic Hz); default: none
 
     // Calculate the intersections of ray tubes with point clouds
     template <typename dtype>
@@ -499,7 +494,7 @@ namespace quadriga_lib
         arma::Mat<dtype> *tridirN = nullptr,               // Output: Subdivided vertex-ray directions, format of 'tridir', [n_rayN, 6 or 9]
         arma::Mat<dtype> *destN = nullptr,                 // Output: Subdivided destinations, untouched if 'dest' is not given, [n_rayN, 3]
         const arma::u32_vec &index = arma::u32_vec(),      // Optional: 0-based ray indices, may repeat, sets output order, [n_subdiv]
-        bool transposed_output = false);                   // If true, all outputs are transposed: [3/6/9, n_rayN]
+        const flag_list &flags = {});                      // Options "transpose" (all outputs transposed: [3/6/9, n_rayN]); default: none
 
     // Subdivide triangles into smaller triangles
     template <typename dtype>
@@ -552,7 +547,7 @@ namespace quadriga_lib
         const std::string &colormap = "jet", // Colormap
         double min_val = NAN,                // Lower clipping bound, NaN = data minimum
         double max_val = NAN,                // Upper clipping bound, NaN = data maximum
-        bool log_transform = false);         // Transform data to log-domain (10*log10(data))
+        const flag_list &flags = {});        // Options "log" (transform data to log-domain, 10*log10(data)); default: none
 
     // Polarization transfer (Jones) matrix threading along a ray path
     template <typename dtype>

@@ -4,7 +4,7 @@
 
 #include "mex.h"
 #include "quadriga_lib.hpp"
-#include "qd_helpers_mex.hpp"
+#include "qd_helpers_mex_types.hpp"
 
 /*!SECTION
 Sum-of-sinusoids random number generator
@@ -25,7 +25,7 @@ Spatially correlated random values on a regular grid
 
 ## Usage:
 ```
-map = quadriga_lib.sos_map( spatial_freq, phase, x, y, z, uniform, use_kernel );
+map = quadriga_lib.sos_map( spatial_freq, phase, x, y, z, flags, use_kernel );
 ```
 
 ## Inputs:
@@ -36,8 +36,9 @@ map = quadriga_lib.sos_map( spatial_freq, phase, x, y, z, uniform, use_kernel );
   sample at 0, `ny = 1`; `[ny]`
 - **`z`** *(optional)* — Grid points on the z-axis; requires `n_dim = 3`; omitted or empty = one
   sample at 0, `nz = 1`; `[nz]`
-- **`uniform`** — Output distribution: false = Normal(0,1), true = Uniform between 0 and 1;
-  default: false
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'uniform'`: values Uniform between 0 and 1; without it, Normal(0,1)
 - **`use_kernel`** — Compute kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2;
   default: 0
 
@@ -60,7 +61,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec x = qd_mex_get_Col<double>(prhs[2], false, "x");
     const arma::vec y = (nrhs < 4) ? arma::vec() : qd_mex_get_Col<double>(prhs[3], false, "y");
     const arma::vec z = (nrhs < 5) ? arma::vec() : qd_mex_get_Col<double>(prhs[4], false, "z");
-    const bool uniform = (nrhs < 6) ? false : qd_mex_get_scalar<bool>(prhs[5], "uniform", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 6) ? nullptr : prhs[5], {}, "flags");
     const int use_kernel = (nrhs < 7) ? 0 : qd_mex_get_scalar<int>(prhs[6], "use_kernel", 0);
 
     const arma::uword nx = x.n_elem, ny = y.empty() ? 1 : y.n_elem, nz = z.empty() ? 1 : z.n_elem, n_gen = phase.n_cols;
@@ -70,5 +71,5 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (nx != 0 && n_gen != 0)
         plhs[0] = qd_mex_init_output(&map, ny, nx, nz, n_gen);
 
-    CALL_QD(quadriga_lib::sos_map<double>(spatial_freq, phase, x, map, y, z, uniform, use_kernel));
+    CALL_QD(quadriga_lib::sos_map<double>(spatial_freq, phase, x, map, y, z, flags, use_kernel));
 }
