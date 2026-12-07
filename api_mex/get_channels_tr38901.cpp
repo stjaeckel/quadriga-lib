@@ -100,8 +100,14 @@ Simulation settings:
     sector 0), the next `n_ut` in cell 2, …; the serving sector is the one with the highest gain, often not the cell of
     the drop. The name says it too, e.g. `'BS5:0_UT11'` = site BS5, sector 0, UT 11
   - Coefficients and delays `[n_ut_port, n_bs_port, n_tap, n_snap]` (downlink; `uplink` swaps the first two)
-- **`gain_dB`** — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
-  [[attach_terminals]]); `[n_ut_total, n_bs_node]`
+- **`gain_dB`** — Received power over transmitted power in dB, of each UT from each BS sector;
+  `[n_ut_total, n_bs_node]`
+  - `attach` = `'large_scale'`: the coupling gain: path loss, shadow fading, building loss and the antenna gains,
+    without small-scale fading
+  - `attach` = `'rsrp'`: the RSRP for a transmit power of 1, i.e. the same with the small-scale fading of the rays
+  - for the first BS port, averaged over the UT ports
+  - the serving sector of a UT is the column with the highest value; the SIR and SINR follow from the row of the UT
+    ([[attach_terminals]], Notes)
 - **`layout`** — The simulated layout: BS and UT positions, link states, pairing; fields in [[layout]]
 - **`chan_ind`** — Indices of each channel, 1-based; uint64; `[4, n_channel]`:
   - row 1: BS sector, the Tx node of `layout` and the column of `gain_dB`

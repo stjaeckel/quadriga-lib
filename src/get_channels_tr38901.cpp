@@ -124,8 +124,14 @@ Simulation settings:
 - **`config_dirs`** *(optional)* — Folders with own scenario files (`.conf`), searched before the shipped ones
 
 ## Outputs:
-- **`gain_dB`** *(optional)* — Coupling gain or RSRP in dB of each UT to each BS sector, e.g. for the SIR and SINR (see
-  [[attach_terminals]]); `[n_ut_total, n_bs_node]`
+- **`gain_dB`** *(optional)* — Received power over transmitted power in dB, of each UT from each BS sector;
+  `[n_ut_total, n_bs_node]`
+  - `attach` = `"large_scale"`: the coupling gain: path loss, shadow fading, building loss and the antenna gains,
+    without small-scale fading
+  - `attach` = `"rsrp"`: the RSRP for a transmit power of 1, i.e. the same with the small-scale fading of the rays
+  - for the first BS port, averaged over the UT ports
+  - the serving sector of a UT is the column with the highest value; the SIR and SINR follow from the row of the UT
+    ([[attach_terminals]], Notes)
 - **`layout_out`** *(optional)* — The simulated layout: BS and UT positions, link states, pairing; see [[layout]]
 - **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[4, n_channel]`:
   - row 0: BS sector, the Tx node of `layout_out` and the column of `gain_dB`

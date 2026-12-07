@@ -2334,7 +2334,14 @@ arma::uvec quadriga_lib::attach_terminals(
 
 ## Outputs:
 - **`i_site`** *(optional)* — Serving site per terminal, 0-based; `[n_rx_terminal]`
-- **`gain_dB`** *(optional)* — Coupling gain or RSRP in [dB]; `[n_rx_terminal, n_tx_node]`
+- **`gain_dB`** *(optional)* — Received power over transmitted power in dB, of each terminal from each Tx node;
+  `[n_rx_terminal, n_tx_node]`
+  - `rule` = `"large_scale"`: the coupling gain: path loss, shadow fading, building loss and the antenna gains, without
+    small-scale fading
+  - `rule` = `"rsrp"`: the RSRP for a transmit power of 1, i.e. the same with the small-scale fading of the rays
+  - for Tx port `i_tx_port`, averaged over the Rx ports
+  - the serving Tx node of a terminal is the column with the highest value; the SIR and SINR follow from the row of
+    the terminal (Notes)
 
 ## Returns:
 - Serving Tx node per terminal, `i_tx_node`, 0-based; `[n_rx_terminal]`

@@ -513,7 +513,14 @@ i_tx_node, i_site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, ru
 ## Outputs:
 - **`i_tx_node`** — Serving Tx node per terminal, 0-based; int64; `(n_rx_terminal,)`
 - **`i_site`** — Serving site per terminal, 0-based; int64; `(n_rx_terminal,)`
-- **`gain_dB`** — Coupling gain or RSRP in [dB]; `(n_rx_terminal, n_tx_node)`
+- **`gain_dB`** — Received power over transmitted power in dB, of each terminal from each Tx node;
+  `(n_rx_terminal, n_tx_node)`
+  - `rule` = `"large_scale"`: the coupling gain: path loss, shadow fading, building loss and the antenna gains, without
+    small-scale fading
+  - `rule` = `"rsrp"`: the RSRP for a transmit power of 1, i.e. the same with the small-scale fading of the rays
+  - for Tx port `i_tx_port`, averaged over the Rx ports
+  - the serving Tx node of a terminal is the column with the highest value; the SIR and SINR follow from the row of
+    the terminal (Notes)
 
 ## Example:
 ```
