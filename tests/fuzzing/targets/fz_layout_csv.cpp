@@ -92,10 +92,10 @@ static void drop_all(const quadriga_lib::layout &L)
 }
 
 // An antenna line as the writer rewrites it: in the cells of number, list and matrix columns, each number that changes
-// when written with 9 significant digits is written with 9; text, integer and flag cells stay exact. This mirrors
-// set_antenna_cells and qd_fmt9_text in src/layout_csv.cpp; it is a copy because these are internal to that file, and so
+// when written in single precision is written so; text, integer and flag cells stay exact. This mirrors
+// set_antenna_cells and qd_fmt_text in src/layout_csv.cpp; it is a copy because these are internal to that file, and so
 // that a fault in the writer's rewrite does not also change the expected text
-static std::string fmt9_line(const std::string &line, const std::vector<std::string> &cols)
+static std::string fmt_line(const std::string &line, const std::vector<std::string> &cols)
 {
     using namespace qd_layout;
     antenna_cells a = parse_antenna_line(line, cols);
@@ -112,7 +112,7 @@ static std::string fmt9_line(const std::string &line, const std::vector<std::str
             const size_t end = std::min(cell.find_first_of(",;", pos), cell.size());
             const std::string t = cell.substr(pos, end - pos);
             double v = 0.0, w = 0.0;
-            const std::string f = qd_csv::parse_number(t, v) == qd_csv::number_status::ok ? format_value(v, 9) : t;
+            const std::string f = qd_csv::parse_number(t, v) == qd_csv::number_status::ok ? qd_num::format(v) : t;
             out += f != t && qd_csv::parse_number(f, w) == qd_csv::number_status::ok && w != v ? f : t;
             if (end == cell.size())
                 break;
@@ -142,7 +142,7 @@ static bool same_antennas(const quadriga_lib::layout &L, const quadriga_lib::lay
                 continue;
             std::vector<std::string> lines = L.antenna_args.at(a[i] - 1);
             for (std::string &line : lines)
-                line = line.empty() ? line : fmt9_line(line, L.antenna_cols);
+                line = line.empty() ? line : fmt_line(line, L.antenna_cols);
             if (lines != M.antenna_args.at(b[i] - 1))
                 return false;
         }
@@ -186,14 +186,14 @@ static void check(const std::string &fn_tx, const std::string &fn_rx, const arma
         {
             std::abort(); // A written layout must read
         }
-        // Everything the files hold must come back within the digits of the files (docs_builder/content/formats/layout_csv.md,
-        // section Writing): values and angles within a relative 5e-9 (9 significant digits, also below 1), here with a
-        // margin of 1e-6 of it for reading the number and converting degree to radian (a few 1e-16); positions and wrap
-        // vectors to 1 um and times to 1 ns: the rounding of 0.5 um (0.5 ns) plus up to half the resolution of the double
-        // that is read back, at most one step. The antennas are compared by same_antennas, the other members exactly
+        // Everything the files hold must come back in single precision (docs_builder/content/formats/layout_csv.md,
+        // section Writing): every value, angle, position and time within a relative 2^-23 (one float unit in the last
+        // place: the nearest float, then the shortest text in its rounding interval), here with a margin of 1e-6 of it for reading the number and converting degree to radian (a few
+        // 1e-16), and an absolute floor of half the subnormal float spacing. The antennas are compared by same_antennas,
+        // the other members exactly
         quadriga_lib::layout X = L;
         X.antenna_args = M.antenna_args, X.tx.i_antenna = M.tx.i_antenna, X.rx.i_antenna = M.rx.i_antenna;
-        if (!same_antennas(L, M) || !qd_layout_diff(X, M, 5.0e-9 * (1.0 + 1.0e-6), 1.0e-6, 1.0e-9, true).empty())
+        if (!same_antennas(L, M) || !qd_layout_diff(X, M, 0x1p-23 * (1.0 + 1.0e-6), 0.0, 0.0, true).empty())
             std::abort();
     }
 }

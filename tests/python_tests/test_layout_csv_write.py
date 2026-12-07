@@ -45,8 +45,8 @@ def same(a, b, rtol=0.0):
         return isinstance(b, float) and np.isnan(b)
     return a == b
 
-# The file holds numbers with 15 significant digits (16 or 17 where 15 do not read back) and angles in degrees
-RTOL = 1e-14
+# The file holds numbers in single precision and angles in degrees
+RTOL = 1.2e-7
 
 
 class test_case(unittest.TestCase):

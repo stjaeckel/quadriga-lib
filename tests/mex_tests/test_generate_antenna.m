@@ -157,7 +157,7 @@ assert_throws( @() quadriga_lib.generate_antenna( '3GPP-UT', 30, 7e9, [], [], []
 assert_throws( @() quadriga_lib.generate_antenna( '3GPP', 30, 7e9, [], [], [], [], [], [], [], [], 1 ), ...
     'Input ''grip'' is not used by type ''3GPP''.' );                                                   % C++
 assert_throws( @() quadriga_lib.generate_antenna( '3GPP-UT', 30, [], [], [], [], [], [], [], [], [], 1 ), ...
-    '''center_freq'' is 299792458 Hz' );                                                                % C++, default frequency
+    '''center_freq'' is 299792450 Hz' );                                                                % C++, default frequency
 
 end
 

@@ -23,7 +23,6 @@
 #include <limits>
 #include <cstdlib>
 #include <type_traits>
-#include <locale>
 
 // Built-in EM/acoustic material table (Rec. ITU-R P.2040-3; irr_glass: 3GPP TR 38.901 V17.0.0, Table 7.4.3-1).
 // Stored as a CSV literal so it is parsed through the exact same path as a user-supplied CSV file.
@@ -98,19 +97,26 @@ static inline bool qd_obj_statement(const std::string &line, char keyword)
 }
 
 // Read numbers separated by blanks or tabs from 'line' after 'pos' into 'values' (qd_csv::parse_number, independent of
-// the C locale), until the first token that is not a number or the end of the line; returns how many were read
-static inline size_t qd_obj_numbers(const std::string &line, size_t pos, std::initializer_list<double *> values,
-                                    bool allow_nan)
+// the C locale; a float directly, not through a double), until the first token that is not a number or the end of the
+// line; returns how many were read. 'range' (if given) is set when the reading stopped at a number beyond the range of T
+template <typename T>
+static inline size_t qd_obj_numbers(const std::string &line, size_t pos, std::initializer_list<T *> values, bool allow_nan,
+                                    bool *range = nullptr)
 {
     size_t n = 0;
-    for (double *v : values)
+    for (T *v : values)
     {
         pos = line.find_first_not_of(" \t", pos);
         if (pos == std::string::npos)
             break;
         const size_t end = std::min(line.find_first_of(" \t", pos), line.size());
-        if (qd_csv::parse_number(std::string_view(line).substr(pos, end - pos), *v, allow_nan) != qd_csv::number_status::ok)
+        const auto st = qd_csv::parse_number(std::string_view(line).substr(pos, end - pos), *v, allow_nan);
+        if (st != qd_csv::number_status::ok)
+        {
+            if (range != nullptr)
+                *range = st == qd_csv::number_status::range;
             break;
+        }
         ++n, pos = end;
     }
     return n;
@@ -998,15 +1004,17 @@ arma::uword quadriga_lib::obj_file_read(const std::string &fn, arma::Mat<dtype> 
         {
             if (i_vert >= n_vert)
                 throw std::runtime_error("Malformed vertex data in '" + fn + "'.");
-            double x = 0.0, y = 0.0, z = 0.0;
-            if (qd_obj_numbers(line, 1, {&x, &y, &z}, true) != 3)
+            dtype x = dtype(0), y = dtype(0), z = dtype(0);
+            bool range = false;
+            if (qd_obj_numbers(line, 1, {&x, &y, &z}, true, &range) != 3)
                 throw std::runtime_error("Malformed vertex data in '" + fn + "', line " + std::to_string(line_no) +
-                                         ": a vertex needs three numbers.");
+                                         (range ? ": a coordinate is beyond the range of single precision."
+                                                : ": a vertex needs three numbers."));
             if (need_vert)
             {
-                p_vert[i_vert] = (dtype)x;
-                p_vert[i_vert + n_vert] = (dtype)y;
-                p_vert[i_vert + 2 * n_vert] = (dtype)z;
+                p_vert[i_vert] = x;
+                p_vert[i_vert + n_vert] = y;
+                p_vert[i_vert + 2 * n_vert] = z;
             }
             ++i_vert;
             continue;
@@ -1553,12 +1561,19 @@ void quadriga_lib::obj_file_write(const std::string &fn,
         }
     }
 
-    // Text that reads back as the same value (also maps -0 -> 0), independent of the C locale
-    auto fmt = qd_csv::format_round_trip<dtype>;
+    // The files hold single precision: a value beyond the range of a float is an error before a file is opened
+    qd_num::check_range(pVL->memptr(), pVL->n_elem, has_mesh ? "mesh" : "vert_list");
+    qd_num::check_range(bsdf.memptr(), bsdf.n_elem, "bsdf");
+    for (const auto &kv : csv_prop)
+        qd_num::check_range(kv.second.data(), kv.second.size(), "csv_prop");
+
+    // Numbers as the shortest text that reads back as the same float, independent of the locale; the streams get
+    // only strings
+    auto fmt = [](dtype v) { return qd_num::format(v); };
+    std::string line;
 
     // Write .obj (per-object self-contained vertex blocks)
     std::ofstream obj(obj_path, std::ios::out | std::ios::trunc);
-    obj.imbue(std::locale::classic()); // no digit grouping of the indices under any global C++ locale
     if (!obj.is_open())
         throw std::runtime_error("Cannot create file '" + fn + "'.");
 
@@ -1653,7 +1668,12 @@ void quadriga_lib::obj_file_write(const std::string &fn,
 
         // Vertices
         for (const arma::uword gv : order)
-            obj << "v " << fmt(VL.at(gv, 0)) << " " << fmt(VL.at(gv, 1)) << " " << fmt(VL.at(gv, 2)) << "\n";
+        {
+            line = "v ";
+            qd_num::append(line, VL.at(gv, 0)), line += ' ', qd_num::append(line, VL.at(gv, 1)), line += ' ';
+            qd_num::append(line, VL.at(gv, 2)), line += '\n';
+            obj << line;
+        }
 
         // Faces; emit usemtl on material change (reset per object, like the reader)
         // Compared by written name, so merged duplicates do not emit a redundant tag
@@ -1686,7 +1706,10 @@ void quadriga_lib::obj_file_write(const std::string &fn,
             const arma::uword a = offset + remap[FI.at(i, 0)] + 1;
             const arma::uword b = offset + remap[FI.at(i, 1)] + 1;
             const arma::uword c = offset + remap[FI.at(i, 2)] + 1;
-            obj << "f " << a << " " << b << " " << c << "\n";
+            line = "f ";
+            qd_num::append_int(line, a), line += ' ', qd_num::append_int(line, b), line += ' ', qd_num::append_int(line, c);
+            line += '\n';
+            obj << line;
         }
 
         offset += (arma::uword)order.size();

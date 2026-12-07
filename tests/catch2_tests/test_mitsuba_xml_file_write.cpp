@@ -45,6 +45,25 @@ TEST_CASE("Test Mitsuba XML File Write")
     std::filesystem::remove(xml_file, ec);
 }
 
+// Material values are written in single precision, as the shortest text of the nearest float
+TEST_CASE("Test Mitsuba XML File Write - Material values as double text")
+{
+    const arma::mat vert_list = {{0.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}};
+    const arma::umat face_ind = {{0, 1, 2}};
+    arma::mat bsdf(1, 17, arma::fill::value(0.25));
+    bsdf(0, 4) = 1.0 / 3.0; // roughness
+    quadriga_lib::mitsuba_xml_file_write<double>("test_mitsuba_text.xml", vert_list, face_ind, arma::uvec{0}, arma::uvec{1},
+                                                 {"obj"}, {"mat"}, bsdf);
+    std::ifstream f("test_mitsuba_text.xml");
+    const std::string xml((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    f.close();
+    std::error_code ec;
+    std::filesystem::remove_all("test_mitsuba_text_meshes", ec);
+    std::filesystem::remove("test_mitsuba_text.xml", ec);
+    CHECK(xml.find("name=\"roughness\" value=\"0.33333334\"") != std::string::npos);
+    CHECK(xml.find("name=\"base_color\" value=\"0.25,0.25,0.25\"") != std::string::npos);
+}
+
 TEST_CASE("Test Mitsuba XML File Write - 1-based material indices")
 {
     // Minimal two-triangle mesh, single object, two materials.

@@ -4,13 +4,11 @@
 
 #include "quadriga_channel.hpp"
 #include "quadriga_tools.hpp"
-#include "qd_csv.hpp"
+#include "qd_number_format.hpp"
 #include "qd_helpers_shared.hpp"
 
 #include <cmath>
-#include <iomanip>
 #include <limits>
-#include <locale>
 
 /*!SECTION
 Channel data and processing
@@ -154,9 +152,15 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
     arma::uchar_mat cmap = quadriga_lib::colormap(colormap);
     arma::uword n_cmap = (arma::uword)cmap.n_rows;
 
+    // The file holds single precision: a position beyond the range of a float is an error before a file is opened
+    qd_num::check_range(chan.tx_pos.memptr(), chan.tx_pos.n_elem, "chan");
+    qd_num::check_range(chan.rx_pos.memptr(), chan.rx_pos.n_elem, "chan");
+    for (const auto &c : chan.interact_coord)
+        qd_num::check_range(c.memptr(), c.n_elem, "chan");
+
     // Export colormap to material file
     std::ofstream outFile(fn_mtl);
-    outFile.imbue(std::locale::classic()); // '.' as decimal point under any global C++ locale
+    std::string line; // numbers go to the files as text of qd_num, independent of the locale
     if (outFile.is_open())
     {
         outFile << "# QuaDRiGa " << "path data colormap\n\n";
@@ -165,8 +169,12 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
             double R = (double)cmap(i, 0ULL) / 255.0;
             double G = (double)cmap(i, 1ULL) / 255.0;
             double B = (double)cmap(i, 2ULL) / 255.0;
-            outFile << "newmtl QuaDRiGa_PATH_" << colormap << "_" << std::setfill('0') << std::setw(2) << i << "\n";
-            outFile << std::fixed << std::setprecision(6) << "Kd " << R << " " << G << " " << B << "\n\n";
+            line = "newmtl QuaDRiGa_PATH_" + colormap + "_";
+            qd_num::append_int(line, i, 2);
+            line += "\nKd ";
+            qd_num::append_fixed(line, R, 6, false), line += ' ', qd_num::append_fixed(line, G, 6, false), line += ' ';
+            qd_num::append_fixed(line, B, 6, false), line += "\n\n";
+            outFile << line;
         }
         outFile.close();
     }
@@ -175,7 +183,6 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
 
     // Export paths to OBJ file
     outFile = std::ofstream(fn);
-    outFile.imbue(std::locale::classic()); // a new stream takes the global locale again
     if (outFile.is_open())
     {
         outFile << "# QuaDRiGa Path OBJ File\n";
@@ -282,7 +289,9 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
                     color_index(i_pow_sorted[i]) = -1;
 
         // Write some descriptive information
-        outFile << "\n# Snapshot " << i_snap_in << "\n";
+        line = "\n# Snapshot ";
+        qd_num::append_int(line, i_snap_in), line += '\n';
+        outFile << line;
         outFile << "#  No.   Length[m]     Gain[dB]   ID" << "\n";
 
         for (arma::uword i_path = 0ULL; i_path < n_path; ++i_path)
@@ -293,36 +302,52 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
 
             if (p > (dtype)-200.0)
             {
-                outFile << "# " << std::setfill('0') << std::setw(4) << i_path << " ";
+                line = "# ";
+                qd_num::append_int(line, i_path, 4);
+                line += ' ';
                 if (l < 1000.0f)
-                    outFile << " ";
+                    line += ' ';
                 if (l < 100.0f)
-                    outFile << " ";
+                    line += ' ';
                 if (l < 10.0f)
-                    outFile << " ";
-                outFile << std::fixed << std::setprecision(6) << l << "  ";
+                    line += ' ';
+                qd_num::append_fixed(line, (double)l, 6, false);
+                line += "  ";
                 if (p > -100.0f)
-                    outFile << " ";
+                    line += ' ';
                 if (p > -10.0f)
-                    outFile << " ";
+                    line += ' ';
                 if (p > 10.0f)
-                    outFile << " ";
+                    line += ' ';
                 else if (p > 0.0f)
-                    outFile << "  ";
+                    line += "  ";
 
-                outFile << std::fixed << std::setprecision(6) << p;
+                qd_num::append_fixed(line, (double)p, 6, false);
 
                 if (color_index(i_path_sorted) >= 10)
-                    outFile << "   " << color_index(i_path_sorted);
+                    line += "   ", qd_num::append_int(line, color_index(i_path_sorted));
                 else if (color_index(i_path_sorted) >= 0)
-                    outFile << "    " << color_index(i_path_sorted);
+                    line += "    ", qd_num::append_int(line, color_index(i_path_sorted));
 
-                outFile << "\n";
+                line += '\n';
+                outFile << line;
             }
         }
 
-        // Write OBJ elements; vertices with the digits that read back as the same value
-        auto fmt = qd_csv::format_round_trip<dtype>;
+        // Write OBJ elements; vertices as the shortest text that reads back as the same value
+        auto vertex_line = [&line](dtype x, dtype y, dtype z) -> const std::string &
+        {
+            line = "v ";
+            qd_num::append(line, x), line += ' ', qd_num::append(line, y), line += ' ', qd_num::append(line, z);
+            line += '\n';
+            return line;
+        };
+        auto usemtl_line = [&line, &colormap](int i_color) -> const std::string &
+        {
+            line = "usemtl QuaDRiGa_PATH_" + colormap + "_";
+            qd_num::append_int(line, i_color, 2), line += '\n';
+            return line;
+        };
         for (arma::uword i_path = 0ULL; i_path < n_path; ++i_path)
         {
             arma::uword i_path_sorted = i_pow_sorted[i_path];
@@ -331,7 +356,9 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
                 const double radius = path_radius(i_path_sorted);
 
                 // Write object name to OBJ file
-                outFile << "\no QuaDRiGa_path_s" << std::setfill('0') << std::setw(4) << i_snap_in << "_p" << std::setfill('0') << std::setw(4) << i_path << "\n";
+                line = "\no QuaDRiGa_path_s";
+                qd_num::append_int(line, i_snap_in, 4), line += "_p", qd_num::append_int(line, i_path, 4), line += '\n';
+                outFile << line;
 
                 ++vert_counter;
                 if (radius > 1.0e-4)
@@ -344,14 +371,19 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
                     // Write vertices to file
                     arma::uword n_vert = vert.n_cols;
                     for (arma::uword iV = 0ULL; iV < n_vert; ++iV)
-                        outFile << "v " << fmt(vert(0ULL, iV)) << " " << fmt(vert(1ULL, iV)) << " " << fmt(vert(2ULL, iV)) << "\n";
+                        outFile << vertex_line(vert(0ULL, iV), vert(1ULL, iV), vert(2ULL, iV));
 
-                    outFile << "usemtl QuaDRiGa_PATH_" << colormap << "_" << std::setfill('0') << std::setw(2) << color_index(i_path_sorted) << "\n";
+                    outFile << usemtl_line(color_index(i_path_sorted));
 
                     // Write faces to file
                     arma::uword n_faces = faces.n_cols;
                     for (arma::uword iF = 0ULL; iF < n_faces; ++iF)
-                        outFile << "f " << faces(0ULL, iF) + vert_counter << " " << faces(1ULL, iF) + vert_counter << " " << faces(2ULL, iF) + vert_counter << " " << faces(3ULL, iF) + vert_counter << "\n";
+                    {
+                        line = "f ";
+                        for (arma::uword k = 0ULL; k < 4ULL; ++k)
+                            qd_num::append_int(line, faces(k, iF) + vert_counter), line += k == 3ULL ? '\n' : ' ';
+                        outFile << line;
+                    }
 
                     vert_counter += vert.n_cols - 1ULL;
                 }
@@ -361,12 +393,18 @@ void quadriga_lib::export_channel_obj(const std::string &fn, const channel<dtype
                     const arma::Mat<dtype> &pc = path_coord[i_path_sorted];
                     arma::uword n_vert = pc.n_cols;
                     for (arma::uword iV = 0ULL; iV < n_vert; ++iV)
-                        outFile << "v " << fmt(pc(0ULL, iV)) << " " << fmt(pc(1ULL, iV)) << " " << fmt(pc(2ULL, iV)) << "\n";
+                        outFile << vertex_line(pc(0ULL, iV), pc(1ULL, iV), pc(2ULL, iV));
 
-                    outFile << "usemtl QuaDRiGa_PATH_" << colormap << "_" << std::setfill('0') << std::setw(2) << color_index(i_path_sorted) << "\n";
+                    outFile << usemtl_line(color_index(i_path_sorted));
 
                     for (arma::uword iV = 0ULL; iV < n_vert - 1ULL; ++iV)
-                        outFile << "l " << vert_counter << " " << vert_counter + 1ULL << "\n", ++vert_counter;
+                    {
+                        line = "l ";
+                        qd_num::append_int(line, vert_counter), line += ' ', qd_num::append_int(line, vert_counter + 1ULL);
+                        line += '\n';
+                        outFile << line;
+                        ++vert_counter;
+                    }
                 }
             }
         }

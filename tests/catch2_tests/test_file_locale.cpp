@@ -40,10 +40,10 @@ TEST_CASE("File formats - numbers do not depend on the locale")
     };
     auto has = [](const std::string &txt, const std::string &part) { return txt.find(part) != std::string::npos; };
 
-    // QDANT: element positions, a fractional frequency and a 2.5 degree grid
+    // QDANT: element positions, a frequency in engineering notation and a 2.5 degree grid
     auto ant = quadriga_lib::generate_antenna<double>("omni", 2.5);
     ant.element_pos = arma::mat({0.25, -0.5, 1.5}).t();
-    ant.center_freq = 3500000000.25;
+    ant.center_freq = 3.5e9;
 
     // OBJ: 334 faces with 1002 vertices (face indices above 999), materials with a .mtl and a .csv
     const arma::uword n_face = 334;
@@ -128,7 +128,7 @@ TEST_CASE("File formats - numbers do not depend on the locale")
     INFO("locale " << used);
     REQUIRE(decimal_point == ","); // the test needs a locale with a decimal comma
 
-    CHECK(has(txt_qdant, "<center_freq>3500000000.25</center_freq>"));
+    CHECK(has(txt_qdant, "<center_freq>3.5e9</center_freq>"));
     CHECK(has(txt_qdant, "<element_pos>0.25,-0.5,1.5</element_pos>"));
     CHECK(has(txt_qdant, "-87.5 -85 -82.5"));
     CHECK(ant_in.center_freq == ant.center_freq);

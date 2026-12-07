@@ -35,14 +35,14 @@ if ~exist( 'OCTAVE_VERSION', 'builtin' )                                        
     assertEqual( strrep( txt_s, 'test_conf_file_write_mex_str', fn_name ), fileread( fn ) );     % names the scenario
 end
 
-% scenpar: every given value lands in its field, exactly; the rest has the default
+% scenpar: every given value lands in its field (single precision); the rest has the default
 assertEqual( sp.DS_mu, -7.25 );
 assertEqual( sp.NumClusters, 12 );
 assertTrue( ~isfield( sp, 'SubpathMethod' ) );               % accepted and ignored, never written
 assertEqual( sp.ds_kf, -0.5 );
 assertEqual( sp.LNS_ksi, 0 );                 % zero with a non-zero default is kept
 assertEqual( sp.PolVar_sigma, 3 );
-assertEqual( sp.DS_omega, 0.1 + 0.2 );        % bit-exact, needs 17 digits
+assertElementsAlmostEqual( sp.DS_omega, 0.1 + 0.2, 'relative', 1.2e-7 ); % written as the nearest float
 assertEqual( sp.GR_enabled, 1 );
 assertEqual( sp.DS_sigma, 0.5 );
 assertEqual( sp.ES_D_mu_min, -Inf );

@@ -527,7 +527,7 @@ static const double qd_grip_loss_dB[3][3][8] = {
 static arma::vec qd_grip_factors(arma::uword grip, double center_freq, const arma::uvec &labels)
 {
     const int band = center_freq < 1.0e9 ? 0 : (center_freq <= 8.4e9 ? 1 : (center_freq >= 14.5e9 && center_freq <= 15.5e9 ? 2 : -1));
-    const std::string f = qd_csv::format_number(center_freq);
+    const std::string f = qd_num::format_message(center_freq);
     if (band < 0)
         throw std::invalid_argument("Input 'grip' needs a band of TR 38.901 Table 7.6.14.2-2 (below 1 GHz, 1 to 8.4 GHz or 14.5 to 15.5 GHz), but 'center_freq' is " + f + " Hz.");
     arma::vec s(labels.n_elem);

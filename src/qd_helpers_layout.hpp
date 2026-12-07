@@ -21,7 +21,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
@@ -608,56 +607,6 @@ namespace qd_layout
     // - layout_csv.cpp (has_value, equal_value, qd_compose_side)
     // - qd_layout.cpp (layout_nodes::is_valid, qd_check_groups)
     static inline bool same_value(double a, double b) { return a == b || (a != a && b != b); }
-
-    // Number text of the layout files and antenna lines: plain digits from 1e-3 to below 1e6, else engineering notation
-    // with an exponent that is a multiple of 3 ("3.5e9", "28e9", "250e-6"), zero as "0", NaN and Inf as in qd_csv;
-    // digits = 0: the shortest text that reads back to the same double, else rounded to that many significant digits
-    // Used by:
-    // - layout_csv.cpp (qd_fmt9)
-    // - qd_layout.cpp (qd_set_antenna, set_antenna)
-    static inline std::string format_value(double v, int digits = 0)
-    {
-        if (!std::isfinite(v))
-            return qd_csv::format_number(v);
-        if (v == 0.0)
-            return "0";
-        // The significant digits and the decimal exponent, read from the "%.*e" text (the locale's point does not matter)
-        std::string d;
-        int x = 0;
-        char buf[48];
-        for (int p = digits > 0 ? std::min(digits, 17) : 1;; ++p)
-        {
-            std::snprintf(buf, sizeof(buf), "%.*e", p - 1, std::abs(v));
-            const char *e = std::strchr(buf, 'e');
-            d.clear();
-            for (const char *c = buf; c < e; ++c)
-                if (*c >= '0' && *c <= '9')
-                    d += *c;
-            x = std::atoi(e + 1);
-            if (digits > 0 || p >= 17)
-                break;
-            double w = 0.0;
-            const std::string t = d.substr(0, 1) + (d.size() > 1 ? "." + d.substr(1) : std::string()) + "e" + std::to_string(x);
-            if (qd_csv::parse_number(t, w) == qd_csv::number_status::ok && w == std::abs(v))
-                break;
-        }
-        while (d.size() > 1 && d.back() == '0')
-            d.pop_back();
-        // The digits with the decimal point after n of them
-        auto place = [&](int n) -> std::string
-        {
-            if (n <= 0)
-                return "0." + std::string((size_t)-n, '0') + d;
-            if ((size_t)n >= d.size())
-                return d + std::string((size_t)n - d.size(), '0');
-            return d.substr(0, (size_t)n) + "." + d.substr((size_t)n);
-        };
-        const std::string sign = v < 0.0 ? "-" : "";
-        if (x >= -3 && x <= 5)
-            return sign + place(x + 1);
-        const int x3 = (int)std::floor((double)x / 3.0) * 3;
-        return sign + place(x - x3 + 1) + "e" + std::to_string(x3);
-    }
 
     // ---- Scenario families and the O2I draws ----
 

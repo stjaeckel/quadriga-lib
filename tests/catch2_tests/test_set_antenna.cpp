@@ -299,7 +299,7 @@ TEST_CASE("set_antenna - a new frequency is added and leaves nodes incomplete")
     CHECK(L.antenna_args[1] == std::vector<std::string>{"3.5e9,xpol,,", "6e9,omni,45,", "28e9,xpol,,"}); // BS2 had the generic antenna
     CHECK(L.antenna_args[2] == std::vector<std::string>{",dipole,45,"});
     CHECK(has(L.is_valid(), "Node 'BS1' (sector 0)"));
-    CHECK(has(L.is_valid(), "6000000000 Hz"));
+    CHECK(has(L.is_valid(), "6e9 Hz"));
     // The evaluated bands are kept, the single line is generated for the new list
     REQUIRE(L.antenna.size() == 3);
     REQUIRE(L.antenna[0].size() == 3);
@@ -310,7 +310,7 @@ TEST_CASE("set_antenna - a new frequency is added and leaves nodes incomplete")
     REQUIRE(L.antenna[1].size() == 3);
     CHECK(L.antenna[1][1].n_elements() == 1);
     // eval_antennas throws for the missing bands
-    CHECK(has(qd_layout_throws([&] { L.eval_antennas(); }), "6000000000 Hz"));
+    CHECK(has(qd_layout_throws([&] { L.eval_antennas(); }), "6e9 Hz"));
 
     // Setting the missing bands completes the nodes
     quadriga_lib::set_antenna(L, "3gpp", args_t{{"res", {45.0}}, {"panel", {3.0, 1.0}}}, false, {0, 1}, 6e9);
@@ -756,7 +756,7 @@ TEST_CASE("set_antenna - per-band lines are not folded")
     // A new band: both nodes that were set band by band are incomplete, the one with equal descriptions too
     quadriga_lib::set_antenna(L, "omni", omni, false, {2}, 3e9, false);
     CHECK(has(L.is_valid(), "Node 'BS1' (sector 0)"));
-    CHECK(has(L.is_valid(), "3000000000 Hz"));
+    CHECK(has(L.is_valid(), "3e9 Hz"));
     quadriga_lib::set_antenna(L, "dipole", dip, false, {0}, 3e9, false);
     CHECK(has(L.is_valid(), "Node 'BS1' (sector 1)"));
     quadriga_lib::set_antenna(L, "omni", omni, false, {1}, 3e9, false);
@@ -1202,8 +1202,8 @@ TEST_CASE("set_antenna - a grip antenna has one array per band and waits for a f
     quadriga_lib::set_antenna(U, "dipole", args_t{{"res", {30.0}}}, true);
     const quadriga_lib::layout before = U;
     CHECK(qd_layout_throws([&] { quadriga_lib::set_antenna(U, "3GPP-UT", args_t{{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, true, {1}); }) ==
-          "Rx node 'UT2', sector 0: the band 10000000000 Hz: Input 'grip' needs a band of TR 38.901 Table 7.6.14.2-2 (below 1 GHz, 1 to 8.4 GHz or "
-          "14.5 to 15.5 GHz), but 'center_freq' is 10000000000 Hz.");
+          "Rx node 'UT2', sector 0: the band 10e9 Hz: Input 'grip' needs a band of TR 38.901 Table 7.6.14.2-2 (below 1 GHz, 1 to 8.4 GHz or "
+          "14.5 to 15.5 GHz), but 'center_freq' is 10e9 Hz.");
     CHECK(qd_layout_diff(U, before) == "");
     CHECK(U.antenna_args == before.antenna_args);
     CHECK(arma::all(U.rx.i_antenna == before.rx.i_antenna));

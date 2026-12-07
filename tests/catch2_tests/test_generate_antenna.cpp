@@ -1347,11 +1347,11 @@ TEST_CASE("generate_antenna 3GPP-UT - grip loss of TR 38.901 Table 7.6.14.2-2")
     }
     SECTION("Errors")
     {
-        const std::string low = "Input 'grip': below 1 GHz ('center_freq' is 299792458 Hz), TR 38.901 Table 7.6.14.2-2 has values only for 'locations' 4 and 8.";
+        const std::string low = "Input 'grip': below 1 GHz ('center_freq' is 299792450 Hz), TR 38.901 Table 7.6.14.2-2 has values only for 'locations' 4 and 8.";
         CHECK_THROWS_WITH(ut_grip(qd_nan, {}, 1), low);
         CHECK_THROWS_WITH(quadriga_lib::generate_antenna<double>("3GPP-UT", 30.0, NAN, {}, {}, {}, {}, {}, {}, {}, {}, 3), low);
-        CHECK_THROWS_WITH(ut_grip(0.7e9, {4, 1}, 1), "Input 'grip': below 1 GHz ('center_freq' is 700000000 Hz), TR 38.901 Table 7.6.14.2-2 has values only for 'locations' 4 and 8.");
-        CHECK_THROWS_WITH(ut_grip(10.0e9, {}, 2), "Input 'grip' needs a band of TR 38.901 Table 7.6.14.2-2 (below 1 GHz, 1 to 8.4 GHz or 14.5 to 15.5 GHz), but 'center_freq' is 10000000000 Hz.");
+        CHECK_THROWS_WITH(ut_grip(0.7e9, {4, 1}, 1), "Input 'grip': below 1 GHz ('center_freq' is 700e6 Hz), TR 38.901 Table 7.6.14.2-2 has values only for 'locations' 4 and 8.");
+        CHECK_THROWS_WITH(ut_grip(10.0e9, {}, 2), "Input 'grip' needs a band of TR 38.901 Table 7.6.14.2-2 (below 1 GHz, 1 to 8.4 GHz or 14.5 to 15.5 GHz), but 'center_freq' is 10e9 Hz.");
         CHECK_THROWS_WITH(ut_grip(7.0e9, {}, 4), "Input 'grip' must be 0 (none), 1 (one hand), 2 (dual hand) or 3 (head and one hand).");
         for (const char *type : {"3GPP", "3GPP-CPE", "3gpp-cpe", "omni", "custom"})
         {

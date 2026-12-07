@@ -307,7 +307,7 @@ quadriga_lib.qdant_write(fn, a1, 1);
 quadriga_lib.qdant_write(fn, a2, 2);
 r = quadriga_lib.qdant_read(fn);
 assertEqual( size(r), [1 2] );
-assertEqual( [r.center_freq], [a1.center_freq, 2e9] );
+assertElementsAlmostEqual( [r.center_freq], [a1.center_freq, 2e9], 'relative', 1.2e-7 ); % single precision
 delete(fn);
 
 quadriga_lib.qdant_write(fn, quadriga_lib.generate_antenna('omni'), 1);   % 1 element

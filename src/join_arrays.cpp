@@ -5,6 +5,7 @@
 #include "quadriga_arrayant.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_arrayant.hpp"
+#include "qd_number_format.hpp"
 
 #include <cmath>
 #include <cstring>
@@ -201,8 +202,8 @@ std::vector<quadriga_lib::arrayant<dtype>> quadriga_lib::join_arrays(
         // Check center frequency match (a stored NaN matches only NaN)
         const double f1 = (double)a1.center_freq, f2 = (double)a2.center_freq;
         if (std::isnan(f1) != std::isnan(f2) || std::abs(f1 - f2) > 1.0e-6 * std::abs(f1))
-            throw std::invalid_argument("Entry " + std::to_string(i) + ": Center frequency mismatch (" + std::to_string((double)a1.center_freq) +
-                                        " vs " + std::to_string((double)a2.center_freq) + ").");
+            throw std::invalid_argument("Entry " + std::to_string(i) + ": Center frequency mismatch (" + qd_num::format_message(f1) + " vs " +
+                                        qd_num::format_message(f2) + ").");
 
         quadriga_lib::arrayant<dtype> &out = output[i];
 

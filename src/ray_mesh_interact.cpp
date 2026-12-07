@@ -90,6 +90,7 @@
 #include "quadriga_tools.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_site.hpp"
+#include "qd_number_format.hpp"
 
 #include <complex>
 #include <unordered_map>
@@ -344,7 +345,7 @@ namespace
                     double v = (double)col[i];
                     if (strict_positive ? (v <= 0.0) : (v < 0.0))
                         throw std::invalid_argument(std::string("Material property '") + name + "' = " +
-                                                    std::to_string(v) + " at material " + std::to_string(i + 1) +
+                                                    qd_num::format_message(v) + " at material " + std::to_string(i + 1) +
                                                     (strict_positive ? " must be positive." : " must be non-negative."));
                 }
             };

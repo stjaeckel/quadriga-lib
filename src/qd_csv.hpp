@@ -6,8 +6,8 @@
 //
 // Purpose
 // - Shared by the files that parse CSV (the material table in obj_file.cpp, the scenario parameter file reader for
-//   its number syntax, the layout CSV files; the number functions also by the QDANT, OBJ and Mitsuba files, so
-//   that no file format depends on the C locale). A self-contained format layer with its own tests (test_qd_csv.cpp)
+//   its number syntax, the layout CSV files; the number reader also by the QDANT and OBJ files, so that no file
+//   format depends on the C locale). A self-contained format layer with its own tests (test_qd_csv.cpp)
 //   that several sections use, so it has a header of its own, as qd_hdf5.hpp, instead of a place in a qd_helpers_*
 //   header.
 //
@@ -30,14 +30,13 @@
 // 100,000 rows does not allocate one string per cell.
 //
 // The writer quotes a cell only when needed (comma, semicolon, quote, leading or trailing blank, or '#' as first
-// character, which would start a comment) and writes numbers with 15 significant digits, or 16 or 17 where 15 do not
-// read back to the same double.
+// character, which would start a comment) and writes numbers as the shortest text that reads back to the same double
+// (qd_number_format.hpp).
 
 #ifndef qd_csv_hpp
 #define qd_csv_hpp
 
 #include <armadillo>
-#include <clocale>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -55,6 +54,8 @@
 #include <string_view>
 #include <type_traits>
 #include <vector>
+
+#include "qd_number_format.hpp"
 
 namespace qd_csv
 {
@@ -79,13 +80,10 @@ inline std::string_view trim(std::string_view s)
     return s;
 }
 
-// Parse one number token (grammar above); NaN is accepted only with 'allow_nan', Inf always
-// - A number beyond the range of a double is 'range'; a number below the smallest subnormal is the 0 with its sign,
-//   which is what strtod returns in the C locale
-// - 'v' is written only for 'ok'
-// - The conversion is strtod on the text checked here, with the decimal point of the current C locale; it is not
-//   std::from_chars, which needs GLIBCXX_3.4.29 for double and is not in the libstdc++ shipped with MATLAB R2024a
-inline number_status parse_number(std::string_view s, double &v, bool allow_nan = false)
+namespace detail
+{
+template <typename T>
+inline number_status parse_number(std::string_view s, T &v, bool allow_nan)
 {
     const size_t n = s.size();
     size_t i = 0;
@@ -98,36 +96,25 @@ inline number_status parse_number(std::string_view s, double &v, bool allow_nan 
         const char a = (char)(s[i] | 0x20), b = (char)(s[i + 1] | 0x20), c = (char)(s[i + 2] | 0x20);
         if (a == 'i' && b == 'n' && c == 'f')
         {
-            v = negative ? -std::numeric_limits<double>::infinity() : std::numeric_limits<double>::infinity();
+            v = negative ? -std::numeric_limits<T>::infinity() : std::numeric_limits<T>::infinity();
             return number_status::ok;
         }
         if (allow_nan && a == 'n' && b == 'a' && c == 'n')
         {
-            v = std::numeric_limits<double>::quiet_NaN();
+            v = std::numeric_limits<T>::quiet_NaN();
             return number_status::ok;
         }
     }
 
-    // Decimal order of the first non-zero digit: digits before the point counted from it, minus the zeros after
-    // the point before it; plus the exponent (saturated)
-    long long order = 0;
-    bool nonzero = false;
+    // Grammar: digits, an optional point with digits, an optional exponent
     size_t n_digit = 0;
     while (i < n && s[i] >= '0' && s[i] <= '9')
-    {
-        nonzero = nonzero || s[i] != '0';
-        order += nonzero ? 1 : 0;
         ++i, ++n_digit;
-    }
     if (i < n && s[i] == '.')
     {
         ++i;
         while (i < n && s[i] >= '0' && s[i] <= '9')
-        {
-            nonzero = nonzero || s[i] != '0';
-            order -= nonzero ? 0 : 1;
             ++i, ++n_digit;
-        }
     }
     if (n_digit == 0)
         return number_status::invalid;
@@ -135,150 +122,37 @@ inline number_status parse_number(std::string_view s, double &v, bool allow_nan 
     if (i < n && (s[i] == 'e' || s[i] == 'E'))
     {
         ++i;
-        bool negative_exp = false;
         if (i < n && (s[i] == '+' || s[i] == '-'))
-            negative_exp = s[i++] == '-';
+            ++i;
         size_t n_exp = 0;
-        long long exp = 0;
         while (i < n && s[i] >= '0' && s[i] <= '9')
-        {
-            exp = std::min(exp * 10 + (s[i] - '0'), 1000000000LL);
             ++i, ++n_exp;
-        }
         if (n_exp == 0)
             return number_status::invalid;
-        order += negative_exp ? -exp : exp;
     }
     if (i != n)
         return number_status::invalid;
-
-    // The text is a plain decimal number. Zero, and orders far outside the range of a double, need no conversion.
-    if (!nonzero || order < -330)
-    {
-        v = negative ? -0.0 : 0.0;
-        return number_status::ok;
-    }
-    if (order > 310)
-        return number_status::range;
-
-    char local[64];
-    std::string long_text;
-    const char *text = local;
-    // localeconv returns static data: calling it from several OpenMP threads is safe in practice as long as no thread
-    // changes the locale at the same time, which the standard does not guarantee
-    const char *point = std::localeconv()->decimal_point;
-    if (point[0] == '.' && point[1] == '\0')
-    {
-        if (n < sizeof(local))
-        {
-            std::memcpy(local, s.data(), n);
-            local[n] = '\0';
-        }
-        else
-            long_text.assign(s.data(), n), text = long_text.c_str();
-    }
-    else // C locale with another decimal point, e.g. a comma
-    {
-        for (char c : s)
-            if (c == '.')
-                long_text += point;
-            else
-                long_text += c;
-        text = long_text.c_str();
-    }
-    const double w = std::strtod(text, nullptr);
-    if (std::isinf(w))
+    T w = T(0);
+    if (!qd_num::parse(s, w)) // our own conversion, independent of the locale
         return number_status::range;
     v = w;
     return number_status::ok;
 }
-
-namespace detail
-{
-// A finite value as "%.*g" with 'digits' significant digits and '.' as decimal point in any C locale
-inline std::string print_g(double v, int digits)
-{
-    char buf[64];
-    std::snprintf(buf, sizeof(buf), "%.*g", digits, v);
-    std::string s = buf;
-    // Same as in parse_number: safe from several threads as long as the locale is not changed meanwhile
-    const char *point = std::localeconv()->decimal_point;
-    if (point[0] != '.' || point[1] != '\0') // snprintf uses the decimal point of the C locale
-    {
-        const size_t pos = s.find(point);
-        if (pos != std::string::npos)
-            s.replace(pos, std::strlen(point), ".");
-    }
-    return s;
-}
 } // namespace detail
 
-// Number text that 'parse_number' reads back to the same double: the fewest of 'min_digits' to 'max_digits'
-// significant digits (1 to 17); NaN is written as NaN, infinity as Inf and -Inf
-// - 15 digits for values that are decimal in nature (integer and half degrees read back bit-identical); 16 or 17 where
-//   15 do not read back. With min_digits = max_digits the digits are fixed.
-inline std::string format_number(double v, int min_digits = 15, int max_digits = 17)
+// Parse one number token (grammar above) as a double or a float; NaN is accepted only with 'allow_nan', Inf always
+// - A number beyond the range of a float (magnitude above 3.4e38, or not zero and below 1.4e-45) is 'range', also for
+//   a double: the files hold single-precision values
+// - 'v' is written only for 'ok'
+// - The conversion is qd_num::parse (qd_number_format.hpp), independent of the locale; a float text written by the
+//   library reads back as the same float
+inline number_status parse_number(std::string_view s, double &v, bool allow_nan = false)
 {
-    if (std::isnan(v))
-        return "NaN";
-    if (std::isinf(v))
-        return v < 0.0 ? "-Inf" : "Inf";
-    min_digits = std::min(std::max(min_digits, 1), 17);
-    max_digits = std::min(std::max(max_digits, min_digits), 17);
-    std::string s;
-    for (int digits = min_digits;; ++digits)
-    {
-        s = detail::print_g(v, digits);
-        if (digits >= max_digits)
-            break;
-        double w = 0.0;
-        if (parse_number(s, w) == number_status::ok && std::memcmp(&v, &w, sizeof(double)) == 0)
-            break;
-    }
-    return s;
+    return detail::parse_number(s, v, allow_nan);
 }
-
-// Number text that reads back to the same value of 'dtype' with 'parse_number' and a cast to 'dtype': a double as
-// 'format_number' (15 to 17 digits), a float with the fewest of 6 to 9 digits ("0.1" for 0.1f); -0 is written as 0
-template <typename dtype>
-inline std::string format_round_trip(dtype v)
+inline number_status parse_number(std::string_view s, float &v, bool allow_nan = false)
 {
-    if (v == dtype(0))
-        return "0";
-    if (!std::is_same<dtype, float>::value || !std::isfinite(v))
-        return format_number((double)v);
-    std::string s;
-    for (int digits = 6; digits <= 9; ++digits) // 9 digits always read back as the same float
-    {
-        s = detail::print_g((double)v, digits);
-        double w = 0.0;
-        if (parse_number(s, w) == number_status::ok && (dtype)w == v)
-            break;
-    }
-    return s;
-}
-
-// Numbers joined by ','
-inline std::string format_list(const std::vector<double> &values, int min_digits = 15, int max_digits = 17)
-{
-    std::string s;
-    for (size_t i = 0; i < values.size(); ++i)
-        s += (i == 0 ? "" : ",") + format_number(values[i], min_digits, max_digits);
-    return s;
-}
-
-// Matrix rows joined by ';', the numbers of a row by ','
-inline std::string format_matrix(const arma::mat &M, int min_digits = 15, int max_digits = 17)
-{
-    std::string s;
-    for (arma::uword r = 0; r < M.n_rows; ++r)
-    {
-        if (r != 0)
-            s += ';';
-        for (arma::uword c = 0; c < M.n_cols; ++c)
-            s += (c == 0 ? "" : ",") + format_number(M(r, c), min_digits, max_digits);
-    }
-    return s;
+    return detail::parse_number(s, v, allow_nan);
 }
 
 // Options of the reader

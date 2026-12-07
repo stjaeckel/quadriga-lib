@@ -259,7 +259,7 @@ class test_case(unittest.TestCase):
                 f("3GPP-UT", 30, center_freq=7e9, grip=bad)
         with self.assertRaises(ValueError) as ctx:  # C++
             f("3GPP-UT", 30, grip=1)
-        self.assertIn("'center_freq' is 299792458 Hz", str(ctx.exception))
+        self.assertIn("'center_freq' is 299792450 Hz", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             f("3GPP", 30, center_freq=7e9, grip=1)
         self.assertIn("Input 'grip' is not used by type '3GPP'.", str(ctx.exception))

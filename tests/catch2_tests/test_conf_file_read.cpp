@@ -952,15 +952,12 @@ TEST_CASE("conf_file_read - optional outputs alone and together, stale content i
 
 TEST_CASE("conf_file_read - a number beyond the range of a double is an error, below it reads as 0")
 {
-    // Overflow is the error "is out of range"; underflow gives the value of strtod in the C locale,
-    // i.e. the nearest subnormal or a signed 0. Oracles: numeric_limits and the bit patterns of +0 and -0;
-    // 2.4703282292062328e-324 lies just above half of the smallest subnormal and rounds up to it,
-    // 2.4703282292062327e-324 lies just below and rounds to 0; 1.7976931348623159e308 lies above the midpoint between
-    // the largest double and 2^1024 and rounds to infinity.
+    // A number beyond the range of a float (the files hold single precision) is the error "is out of range", above
+    // and below. Oracles: numeric_limits of float and the bit patterns of +0 and -0.
     SECTION("overflow, both modes")
     {
-        const char *lines[] = {"DS_mu = 1e400", "DS_mu = -1e400", "DS_mu = 1e99999999999999999999",
-                               "DS_mu = 1.8e308", "PL_A = 1 1e400", "DS_mu = 1.7976931348623159e308"};
+        const char *lines[] = {"DS_mu = 1e400", "DS_mu = -1e400", "DS_mu = 1e99999999999999999999", "DS_mu = 1.8e308",
+                               "PL_A = 1 1e400", "DS_mu = 1e39",  "DS_mu = -1e-46", "DS_mu = 1e-400", "PL_A = 1e-320 1"};
         QD_DIAG("\n# diag: conf_file_read overflow messages\n");
         for (const char *line : lines)
             for (bool validate : {true, false})
@@ -975,19 +972,15 @@ TEST_CASE("conf_file_read - a number beyond the range of a double is an error, b
             }
     }
 
-    SECTION("underflow and the ends of the range")
+    SECTION("zeros and the ends of the range")
     {
-        const double denorm = std::numeric_limits<double>::denorm_min(), dmax = std::numeric_limits<double>::max();
         struct num_case
         {
             const char *text;
             double ref;
         };
-        const num_case cases[] = {{"1e-400", 0.0}, {"-1e-400", -0.0}, {"4.9e-324", denorm},
-                                  {"2.4703282292062328e-324", denorm}, {"2.4703282292062327e-324", 0.0},
-                                  {"-2.4703282292062327e-324", -0.0}, {"1e-310", 1e-310},
-                                  {"0.000000000000000000001e-310", 0.0}, {"1.7976931348623157e308", dmax},
-                                  {"-1.7976931348623157e308", -dmax}, {"0e999999999999", 0.0}};
+        const num_case cases[] = {{"0e999999999999", 0.0}, {"-0.0e5", -0.0}, {"3.4028235e38", 3.4028235e38},
+                                  {"-3.4028235e38", -3.4028235e38}, {"1.17549435e-38", 1.17549435e-38}, {"1.4e-45", 1.4e-45}};
         QD_DIAG("\n# diag: conf_file_read underflow and range ends\n");
         QD_DIAG("text,value,ref,signbit,bits_equal\n");
         for (const auto &c : cases)
@@ -997,10 +990,11 @@ TEST_CASE("conf_file_read - a number beyond the range of a double is an error, b
             REQUIRE_NOTHROW(r = read_text(std::string("DS_mu = ") + c.text + "\nPL_A = " + c.text + " 1\n"));
             const double v = val(r, "DS_mu");
             QD_DIAG("%s,%.17g,%.17g,%d,%d\n", c.text, v, c.ref, (int)std::signbit(v), (int)bits_equal(v, c.ref));
-            CHECK(bits_equal(v, c.ref));
+            auto near = [&](double x) { return c.ref == 0.0 ? bits_equal(x, c.ref) : std::abs(x - c.ref) <= 2.3e-16 * std::abs(c.ref); };
+            CHECK(near(v));
             REQUIRE(r.plpar.count("A") == 1);
             REQUIRE(r.plpar["A"].size() == 2);
-            CHECK(bits_equal(r.plpar["A"][0], c.ref));
+            CHECK(near(r.plpar["A"][0]));
         }
     }
 }

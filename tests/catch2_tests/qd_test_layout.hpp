@@ -91,6 +91,9 @@ static std::string qd_layout_throws(F f)
 
 // Equal within 'tol' times the larger magnitude, at least 1 (absolute below 1); 'relative': down to the smallest normal
 // double (the digits of a file); NaN equals NaN, an infinity only itself
+// Absolute floor of a comparison in single precision: half the spacing of the subnormal floats (0 for exact comparisons)
+static inline double qd_layout_float_floor(double tol) { return tol > 0.0 ? 1.5e-45 : 0.0; }
+
 static inline bool qd_layout_same_mat(const arma::mat &a, const arma::mat &b, double tol, bool relative = false)
 {
     const double least = relative ? std::numeric_limits<double>::min() : 1.0;
@@ -100,20 +103,23 @@ static inline bool qd_layout_same_mat(const arma::mat &a, const arma::mat &b, do
         return false;
     for (arma::uword i = 0; i < a.n_elem; ++i)
         if (!(a[i] == b[i] || (std::isnan(a[i]) && std::isnan(b[i])) ||
-              (std::isfinite(a[i]) && std::isfinite(b[i]) && std::abs(a[i] - b[i]) <= tol * std::max({least, std::abs(a[i]), std::abs(b[i])}))))
+              (std::isfinite(a[i]) && std::isfinite(b[i]) &&
+               std::abs(a[i] - b[i]) <= std::max(tol * std::max({least, std::abs(a[i]), std::abs(b[i])}), qd_layout_float_floor(tol)))))
             return false;
     return true;
 }
 
 // Equal within an absolute tolerance; NaN equals NaN
-static inline bool qd_layout_same_abs(const arma::mat &a, const arma::mat &b, double tol)
+// Within the absolute 'tol', or the relative 'tol_rel' (positions and times in single precision)
+static inline bool qd_layout_same_abs(const arma::mat &a, const arma::mat &b, double tol, double tol_rel = 0.0)
 {
     if (a.n_elem == 0 && b.n_elem == 0)
         return true;
     if (a.n_rows != b.n_rows || a.n_cols != b.n_cols)
         return false;
     for (arma::uword i = 0; i < a.n_elem; ++i)
-        if (!(a[i] == b[i] || (std::isnan(a[i]) && std::isnan(b[i])) || std::abs(a[i] - b[i]) <= tol))
+        if (!(a[i] == b[i] || (std::isnan(a[i]) && std::isnan(b[i])) ||
+              std::abs(a[i] - b[i]) <= std::max({tol, tol_rel * std::max(std::abs(a[i]), std::abs(b[i])), qd_layout_float_floor(tol_rel)})))
             return false;
     return true;
 }
@@ -137,7 +143,8 @@ static inline bool qd_layout_same_angle(const arma::mat &a, const arma::mat &b, 
     for (arma::uword i = 0; i < a.n_elem; ++i)
     {
         const double m = std::max(std::abs(a[i]), std::abs(b[i]));
-        if (!(a[i] == b[i] || (std::isnan(a[i]) && std::isnan(b[i])) || std::abs(a[i] - b[i]) <= std::max(tol, 1.0e-14 + 4.0 * 2.220446049250313e-16) * m))
+        if (!(a[i] == b[i] || (std::isnan(a[i]) && std::isnan(b[i])) ||
+              std::abs(a[i] - b[i]) <= std::max(std::max(tol, 1.0e-14 + 4.0 * 2.220446049250313e-16) * m, qd_layout_float_floor(tol))))
             return false;
     }
     return true;
@@ -154,7 +161,7 @@ static inline std::string qd_layout_diff_nodes(const quadriga_lib::layout_nodes 
         return "i_antenna";
     if (!qd_layout_same_int(a.offset, b.offset))
         return "offset";
-    if (!qd_layout_same_abs(a.pos, b.pos, tol_pos))
+    if (!qd_layout_same_abs(a.pos, b.pos, tol_pos, relative ? tol : 0.0))
         return "pos";
     if (!qd_layout_same_angle(a.orientation, b.orientation, tol))
         return "orientation";
@@ -162,7 +169,7 @@ static inline std::string qd_layout_diff_nodes(const quadriga_lib::layout_nodes 
         return "direction";
     if (!qd_layout_same_mat(a.speed, b.speed, tol, relative))
         return "speed";
-    if (!qd_layout_same_abs(a.time, b.time, tol_time))
+    if (!qd_layout_same_abs(a.time, b.time, tol_time, relative ? tol : 0.0))
         return "time";
     if (a.scenario != b.scenario)
         return "scenario";
@@ -211,7 +218,7 @@ static inline std::string qd_layout_diff(const quadriga_lib::layout &a, const qu
         return "antenna_cols";
     if (a.antenna_args != b.antenna_args)
         return "antenna_args";
-    if (!qd_layout_same_abs(a.wrap, b.wrap, tol_pos))
+    if (!qd_layout_same_abs(a.wrap, b.wrap, tol_pos, relative ? tol : 0.0))
         return "wrap";
     if (!qd_layout_same_int(a.pairing, b.pairing))
         return "pairing";

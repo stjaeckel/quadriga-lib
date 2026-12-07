@@ -1331,8 +1331,8 @@ void quadriga_lib::qdant_write(
 - **Empty members**: an empty `element_pos` or empty port weights are not written; [qdant_read](#qdant_read) returns zeros and
   identity for them. Above 4096 elements the identity port weights are written, because the reader requires them in the
   file
-- **Zeros**: all non-zero pattern samples are written, at any level; exact zeros are written as `-inf` dB. An element
-  that is zero in both field components is written as an all `-inf` `e_theta_mag` node
+- **Zeros**: all non-zero pattern samples are written, at any level; exact zeros are written as `-Inf` dB. An element
+  that is zero in both field components is written as an all `-Inf` `e_theta_mag` node
 
 ### See also:
 - [qdant_read](#qdant_read) (reads the file back)
@@ -4489,16 +4489,16 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#conf_file_write) · [Python](quadriga_
 
 - Writes scenario parameters, path-loss parameters and short names to a [scenario conf file](formats/conf.md), in the
   layout of the conf files of QuaDRiGa; every written file passes [conf_file_read](#conf_file_read) with `validate = true`, without
-  ignored keys and with the same values bit for bit
+  ignored keys and with the same values in single precision
 - The header has the scenario name, `ref`, the validity range and the short names. Up to 10 sections follow, each with
   an optional line `% See: ref; ref_sec` and, for the LSPs and the path-loss model, the formulas as comments. Sections
   by index in `ref_sec`: 0 large-scale distributions, 1 large-scale decorrelation distances, 2 inter-parameter
   correlations, 3 model parameters, 4 small-scale decorrelation distance, 5 ground reflection, 6 absolute TOA, 7
   path-loss model, 8 EoD offset, 9 optional modelling components; 0 to 7 are those of QuaDRiGa, so its 8 section
   references can be passed unchanged
-- Numbers are written independent of the global locale; `Inf`, `-Inf` and `-0` are kept
-- `write_defaults = false`: only keys whose value differs from the default (bit for bit); a section without a
-  written key is left out
+- Numbers are written independent of the global locale; `Inf` and `-Inf` are kept, `-0` is written as `0`
+- `write_defaults = false`: only keys whose value differs from the default in single precision; a
+  section without a written key is left out
 - All inputs are validated before the file is opened: the checks of [scenpar_validate](#scenpar_validate); `pl_model`, the keys of
   `plpar` and the short names are names, the short names distinct; `plpar` has no key `model`, and every key has at
   least one value and no `NaN`; `pl_order` names each key of `plpar` once; `fn`, `ref` and `ref_sec` have no line
@@ -7237,7 +7237,7 @@ Also in: [MATLAB](quadriga_lib_api_mex.md#layout_csv_write) · [Python](quadriga
 
 - Writes the Tx nodes to the Tx file and the Rx nodes to the Rx file in the
   [Layout CSV format](formats/layout_csv.md); reading the files back gives the same layout within the written digits
-  (9 significant digits, positions 1 µm, times 1 ns), except for `name` and `links`, which are not stored
+  (single precision), except for `name` and `links`, which are not stored
 - Antennas without a description, e.g. a measured array set with the array form of [set_antenna](#set_antenna), are written to QDANT
   files next to the CSV file
 - A failed call leaves the existing files unchanged

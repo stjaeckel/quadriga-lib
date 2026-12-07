@@ -5,6 +5,7 @@
 #include "quadriga_tools.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_site.hpp"
+#include "qd_number_format.hpp"
 
 namespace
 {
@@ -16,11 +17,7 @@ namespace
             str = std::to_string(number);
         else
         {
-            double num = std::round(((double)number) / 1.0e4) / 100.0;
-            str = std::to_string(num);
-            str = num <= 100.0 ? str.substr(0, 5) : str;
-            str = num <= 10.0 ? str.substr(0, 4) : str;
-            str += " Mio.";
+            str = qd_num::format_message(std::round(((double)number) / 1.0e4) / 100.0) + " Mio."; // 2 decimals
         }
         return str;
     }

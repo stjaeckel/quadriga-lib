@@ -367,6 +367,8 @@ TEST_CASE("init_link_states - input validation")
         L.rx.indoor = {1, 1, 1, 1};
         L.rx.d2d_in = {5.0, 30.0, 5.0, 5.0};
         thr(L, "38.901", {}, false, 2e9, "", -1, "Terminal 'UT2': 'd2d_in' of 30 m is above the maximum indoor distance 25 m of the family 'UMa'.");
+        L.rx.d2d_in = {5.0, 30.123456789, 5.0, 5.0}; // 6 significant digits in the message
+        thr(L, "38.901", {}, false, 2e9, "", -1, "Terminal 'UT2': 'd2d_in' of 30.1235 m is above the maximum indoor distance 25 m of the family 'UMa'.");
     }
     SECTION("segments")
     {

@@ -11,7 +11,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <filesystem>
 #include <iterator>
 #include <map>
@@ -405,14 +404,6 @@ static void qd_check_method(const std::string &method)
 
 namespace
 {
-    // Number as short text for messages
-    std::string qd_num(double x)
-    {
-        char buf[32];
-        std::snprintf(buf, sizeof(buf), "%g", x);
-        return buf;
-    }
-
     // Weights of the building models of a family, with the share of the low-loss model if given (families with "low"
     // and "high"; the others have one building model)
     arma::vec qd_o2i_weights(const qd_family &f, const arma::vec &o2i_low)
@@ -627,10 +618,10 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
                 t_floor[t][m] = qd_floor(L.rx, r);
                 const double dmax = qd_d2d_in_max(f, cls), d = L.rx.d2d_in.is_empty() ? arma::datum::nan : L.rx.d2d_in[r];
                 if (!std::isnan(d) && (state == 1 || state == 3) && d > dmax)
-                    throw std::invalid_argument("Terminal '" + L.rx.name[i] + "': 'd2d_in' of " + qd_num(d) + " m is above the maximum indoor distance " +
-                                                qd_num(dmax) + " m of the family '" + f.name + "'.");
+                    throw std::invalid_argument("Terminal '" + L.rx.name[i] + "': 'd2d_in' of " + qd_num::format_message(d, 6) + " m is above the maximum indoor distance " +
+                                                qd_num::format_message(dmax, 6) + " m of the family '" + f.name + "'.");
                 if (!std::isnan(d) && !std::isnan(d_fixed) && d != d_fixed)
-                    throw std::invalid_argument("Terminal '" + L.rx.name[i] + "': 'd2d_in' is " + qd_num(d_fixed) + " m and " + qd_num(d) +
+                    throw std::invalid_argument("Terminal '" + L.rx.name[i] + "': 'd2d_in' is " + qd_num::format_message(d_fixed, 6) + " m and " + qd_num::format_message(d, 6) +
                                                 " m at the starts of its segments; a terminal has one indoor distance.");
                 if (!std::isnan(d) && std::isnan(d_fixed))
                     d_fixed = d, d_cls = cls;

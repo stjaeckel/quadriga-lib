@@ -581,20 +581,20 @@ TEST_CASE("layout_csv_write - numbers have at most 9 significant digits")
     REQUIRE(L.is_valid() == "");
     quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L);
     const std::string tx = dir.read("tx.csv"), rx = dir.read("rx.csv");
-    CHECK(has(tx, ",3.75e9\n")); // Engineering notation from 1e6 on
-    CHECK(has(tx, "\nBS1,0,0.333333333,"));
-    CHECK(has(tx, ",7.07355296,"));
+    CHECK(has(tx, ",3.75e9\n")); // single precision, engineering notation
+    CHECK(has(tx, "\nBS1,0,0.33333334,"));
+    CHECK(has(tx, ",7.073553,"));
     CHECK(has(tx, ",123456789012345"));
     CHECK(has(tx, ",0.3,123456789012345,"));
     CHECK(has(tx, ",-7.25,7,"));
-    CHECK(has(rx, ",12345.678901,")); // A position: 1 um
+    CHECK(has(rx, ",12345.679,")); // a position in single precision
     CHECK(has(rx, ",2147483647"));
 
     const quadriga_lib::layout R = quadriga_lib::layout_csv_read(dir.path("tx.csv"), dir.path("rx.csv"), {}, false);
-    auto rel = [](double a, double b) { return std::abs(a - b) <= 1.0e-8 * std::max(std::abs(a), std::abs(b)); };
+    auto rel = [](double a, double b) { return std::abs(a - b) <= 1.2e-7 * std::max(std::abs(a), std::abs(b)); };
     CHECK(rel(R.center_freq[0], L.center_freq[0]));
     CHECK(rel(R.tx.pos(0, 0), L.tx.pos(0, 0)));
-    CHECK(std::abs(R.rx.pos(1, 0) - L.rx.pos(1, 0)) <= 0.5e-6);
+    CHECK(rel(R.rx.pos(1, 0), L.rx.pos(1, 0)));
     CHECK(rel(R.tx.orientation(2, 0), L.tx.orientation(2, 0)));
     CHECK(rel(R.tx.scenpar_override.at("DS_mu")[0], 0.3));
     CHECK(R.tx.seed[0] == 123456789012345);
@@ -603,8 +603,7 @@ TEST_CASE("layout_csv_write - numbers have at most 9 significant digits")
 
 TEST_CASE("layout_csv_write - compact files of computed tracks are stable")
 {
-    // Computed headings differ beyond the written digits from row to row (9 significant digits; positions 1 um); the
-    // compact form leaves a held cell empty when its text repeats, so that write, read and write give the same text
+    // Computed headings differ beyond the written digits from row to row (single precision); the compact form leaves a held cell empty when its text repeats, so that write, read and write give the same text
     qd_layout_files dir("csv_write_stable");
     auto L = quadriga_lib::generate_layout("38.901_UMa", 1, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, true, 11);
     REQUIRE(L.rx.n_node() == 3);
@@ -612,7 +611,7 @@ TEST_CASE("layout_csv_write - compact files of computed tracks are stable")
     quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L);
     const std::string tx = dir.read("tx.csv"), rx = dir.read("rx.csv");
     const auto L2 = quadriga_lib::layout_csv_read(dir.path("tx.csv"), dir.path("rx.csv"), {}, false);
-    CHECK(qd_layout_diff(L, L2, 1.0e-8, 0.5e-6, 0.5e-9, true) == "");
+    CHECK(qd_layout_diff(L, L2, 1.2e-7, 1.0e-3, 1.0e-5, true) == "");
     quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L2);
     CHECK(dir.read("tx.csv") == tx);
     CHECK(dir.read("rx.csv") == rx);
@@ -640,15 +639,14 @@ TEST_CASE("layout_csv_write - compact files of computed tracks are stable")
     CHECK(n_empty > n_rows / 2);
 }
 
-TEST_CASE("layout_csv_write - number format and the resolution of positions and times")
+TEST_CASE("layout_csv_write - number format in single precision")
 {
-    // Values: plain digits from 1e-3 to below 1e6, else engineering notation (exponent a multiple of 3), zero as 0.
-    // Positions and wrap vectors in m: the decimals for 1 um and at least 9 significant digits, plain also for map
-    // coordinates; times: 1 ns. Read back, positions agree within 0.5 um and times within 0.5 ns.
+    // Values in single precision: the shortest text that reads back as the same float, in fixed or engineering
+    // notation, whichever is shorter; zero as 0. Read back, every value agrees within a relative 2^-23.
     qd_layout_files dir("csv_write_format");
     quadriga_lib::layout L = qd_layout_build();
     L.center_freq = {1.5e6, 28e9};
-    L.rx.pos(1, 0) = 5.4e6 + 0.1234564, L.rx.pos(1, 1) = 1.0e7 + 0.9876543, L.rx.pos(1, 2) = 1.0e7 + 1.5;
+    L.rx.pos(1, 0) = 1234.5678901, L.rx.pos(1, 1) = 5000.25, L.rx.pos(1, 2) = 10001.5;
     L.rx.pos(0, 3) = 1.23456789012e-4;
     L.rx.time = {0.0, 1.0000000012345, 2.25, NaN};
     L.rx.speed = {0.0, 0.0, 0.0, 2.5e-6};
@@ -661,20 +659,20 @@ TEST_CASE("layout_csv_write - number format and the resolution of positions and 
     INFO(tx << rx);
     CHECK(has(tx, ",1.5e6\n"));
     CHECK(has(tx, ",28e9\n"));
-    CHECK(has(tx, ",\"1299.038106,2250\","));
-    CHECK(has(rx, "\nUT1,100,5400000.123456,1.5,0,"));
-    CHECK(has(rx, "\nUT1,101,10000000.987654,1.5,1.000000001,"));
-    CHECK(has(rx, "\nUT1,101,10000001.5,1.5,2.25,"));
-    CHECK(has(rx, "\nUT2,0.000123456789,70,1.5,NaN,"));
+    CHECK(has(tx, ",\"1299.0381,2250\","));
+    CHECK(has(rx, "\nUT1,100,1234.5679,1.5,0,"));
+    CHECK(has(rx, "\nUT1,101,5000.25,1.5,1,"));
+    CHECK(has(rx, "\nUT1,101,10001.5,1.5,2.25,"));
+    CHECK(has(rx, "\nUT2,123.45679e-6,70,1.5,NaN,"));
     CHECK(has(rx, ",2.5e-6,"));
     CHECK(has(rx, ",250e-6\n"));
     CHECK(has(rx, ",0.5\n"));
 
     const quadriga_lib::layout R = quadriga_lib::layout_csv_read(dir.path("tx.csv"), dir.path("rx.csv"), {}, false);
-    CHECK(arma::abs(R.rx.pos - L.rx.pos).max() <= 0.5e-6);
-    CHECK(arma::abs(R.wrap - L.wrap).max() <= 0.5e-6);
-    CHECK(std::abs(R.rx.time[1] - L.rx.time[1]) <= 0.5e-9);
-    CHECK(std::abs(R.rx.pos(0, 3) - L.rx.pos(0, 3)) <= 1.0e-8 * L.rx.pos(0, 3)); // 9 significant digits
+    CHECK(arma::abs(R.rx.pos - L.rx.pos).max() <= 1.2e-7 * arma::abs(L.rx.pos).max());
+    CHECK(arma::abs(R.wrap - L.wrap).max() <= 1.2e-7 * arma::abs(L.wrap).max());
+    CHECK(std::abs(R.rx.time[1] - L.rx.time[1]) <= 1.2e-7 * L.rx.time[1]);
+    CHECK(std::abs(R.rx.pos(0, 3) - L.rx.pos(0, 3)) <= 1.2e-7 * L.rx.pos(0, 3));
     CHECK(R.rx.speed[3] == 2.5e-6);
     CHECK(R.center_freq[1] == 28e9);
 }
@@ -776,6 +774,19 @@ TEST_CASE("layout_csv_write - pairing")
     CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L); }), "Terminal 'UT2' has no entry in 'pairing'"));
 }
 
+// A value beyond the range of a float is an error that names its column; no file is written
+TEST_CASE("layout_csv_write - a value beyond single precision is an error")
+{
+    qd_layout_files dir("csv_write_range");
+    quadriga_lib::layout L = qd_layout_build();
+    L.rx.pos(0, 1) = 1e-50;
+    REQUIRE(L.is_valid() == "");
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::layout_csv_write(dir.path("tx.csv"), dir.path("rx.csv"), L); }),
+              "Input 'layout' has a value (1e-50) in column 'x' beyond the range of single precision"));
+    CHECK(!std::filesystem::exists(dir.path("tx.csv")));
+    CHECK(!std::filesystem::exists(dir.path("rx.csv")));
+}
+
 TEST_CASE("layout_csv_read - read, write and read again")
 {
     qd_layout_files dir("roundtrip");
@@ -798,7 +809,7 @@ TEST_CASE("layout_csv_read - read, write and read again")
         REQUIRE(L.is_valid() == "");
         quadriga_lib::layout_csv_write(dir.path("tx_w.csv"), dir.path("rx_w.csv"), L, compact);
         const quadriga_lib::layout L2 = quadriga_lib::layout_csv_read(dir.path("tx_w.csv"), dir.path("rx_w.csv"), {}, false);
-        CHECK(qd_layout_diff(L, L2, 1.0e-8, 0.5e-6, 0.5e-9, true) == ""); // 9 significant digits (also below 1), 1 um, 1 ns
+        CHECK(qd_layout_diff(L, L2, 1.2e-7, 1.0e-3, 1.0e-5, true) == ""); // single precision
         // The second cycle gives the same text
         const std::string text_tx = dir.read("tx_w.csv"), text_rx = dir.read("rx_w.csv");
         quadriga_lib::layout_csv_write(dir.path("tx_w.csv"), dir.path("rx_w.csv"), L2, compact);
@@ -806,9 +817,9 @@ TEST_CASE("layout_csv_read - read, write and read again")
         CHECK(dir.read("rx_w.csv") == text_rx);
     }
     const quadriga_lib::layout L = read_text(dir, tx, rx);
-    quadriga_lib::layout M = L; // The bound of the round trip is relative also below 1: 0.1 against the speed 0.1000000049
-    M.rx.speed[0] = 0.1;
-    CHECK(qd_layout_diff(L, M, 1.0e-8, 0.5e-6, 0.5e-9, true) == "rx.speed");
+    quadriga_lib::layout M = L; // The bound of the round trip is relative also below 1: 0.1 against the speed 0.1000001
+    M.rx.speed[0] = 0.1000001;
+    CHECK(qd_layout_diff(L, M, 1.2e-7, 1.0e-3, 1.0e-5, true) == "rx.speed");
     CHECK(L.seed == 9);
     CHECK(arma::approx_equal(L.center_freq, arma::vec{3.5e9, 28e9}, "absdiff", 0.0));
     CHECK(std::abs(L.tx.orientation(2, 0) - 33.3 * D) < 1e-14);

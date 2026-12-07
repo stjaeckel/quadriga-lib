@@ -200,7 +200,7 @@ inline void qd_mex_integer_error(const std::string &var_name, bool scalar, bool 
     std::string what; // Completes "must be ..."
     if constexpr (std::is_same_v<dtype, bool>)
         what = scalar ? "a logical value, not NaN" : "logical values, not NaN";
-    else if constexpr (sizeof(dtype) < 8)
+    else if constexpr (std::is_integral_v<dtype> && sizeof(dtype) < 8)
     {
         const std::string lo = one_based ? std::string("1") : std::to_string(std::numeric_limits<dtype>::min());
         what = std::string(scalar ? "an integer" : "integers") + " from " + lo + " to " + std::to_string(std::numeric_limits<dtype>::max());

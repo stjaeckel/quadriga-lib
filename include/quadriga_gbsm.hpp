@@ -60,8 +60,8 @@ namespace quadriga_lib
     // Write a QuaDRiGa scenario configuration file
     // - All inputs are validated and the complete text is composed before the file is opened; an existing file is replaced;
     //   a failed call leaves it unchanged
-    // - Numbers are written with up to 15 significant digits, or with 16 or 17 where 15 do not read back to the same
-    //   double in 'conf_file_read'; Inf and -Inf are written as such
+    // - Numbers are written in single precision (the shortest text of the nearest float); Inf and -Inf are written as
+    //   such, a finite value beyond the range of a float is an error
     // - The scenario name in the header comment is the file name without the extension ".conf"
     void conf_file_write(
         const std::string &fn,                                                                                                      // Path of the .conf file to write

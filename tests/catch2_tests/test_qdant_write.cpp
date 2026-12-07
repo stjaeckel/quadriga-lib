@@ -20,6 +20,8 @@
 #include <string>
 #include <clocale>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <filesystem>
 
 TEST_CASE("Arrayant writing to QDANT file - Minimal test")
@@ -327,7 +329,7 @@ TEST_CASE("Arrayant writing to QDANT file - Single-precision accuracy of positio
         // Pattern within 1.2e-7 of the element peak (float epsilon), also for the element at -120 dB; samples far
         // below the peak are not accurate to 1.2e-7 of their own amplitude
         CHECK(qdant_err_element(a, b) < 1.2e-7);
-        CHECK(b.center_freq == a.center_freq);
+        CHECK(std::abs(b.center_freq - a.center_freq) <= 1.2e-7 * a.center_freq); // single precision
     }
 
     // Float: positions exact; the pattern error includes the float arithmetic of the reader
@@ -351,8 +353,9 @@ TEST_CASE("Arrayant writing to QDANT file - Single-precision accuracy of positio
     std::remove(fn.c_str());
 }
 
-// Number text of the writer: the shortest float text in the form std::to_chars writes (fixed or scientific, whichever
-// is shorter), '.' as decimal point also when the C locale uses a comma
+// Number text of the writer: the shortest text that reads back as the same float, in fixed or engineering notation,
+// whichever is shorter (exponent a multiple of 3, without '+' and leading zeros), -0 as 0, '.' as decimal point also
+// when the C locale uses a comma
 TEST_CASE("Arrayant writing to QDANT file - Number text and locale")
 {
     const std::string fn = "test_qdant_numtext.qdant", fn_loc = "test_qdant_numtext_locale.qdant";
@@ -365,10 +368,12 @@ TEST_CASE("Arrayant writing to QDANT file - Number text and locale")
     auto a = quadriga_lib::generate_antenna<double>("omni", 10.0);
     quadriga_lib::copy_element(a, 0, {1, 2});
     a.element_pos = {{1200.0, 0.0001, 2.5e-7}, {-0.0, 1e-5, 1e15}, {123456.0, 0.1, 16777216.0}};
+    a.azimuth_grid(1) = -169.875 * arma::datum::pi / 180.0; // grids with 0.001 degree
     std::remove(fn.c_str());
     quadriga_lib::qdant_write(fn, a);
     const std::string txt = read_text(fn);
-    CHECK(txt.find("<element_pos>1200,-0,123456 1e-04,1e-05,0.1 2.5e-07,1e+15,16777216</element_pos>") != std::string::npos);
+    CHECK(txt.find("<element_pos>1200,0,123456 0.0001,10e-6,0.1 250e-9,1e15,16777216</element_pos>") != std::string::npos);
+    CHECK(txt.find(">-180 -169.875 -160 -150 ") != std::string::npos);
 
     // A locale with a decimal comma (if one is installed) must not change a single byte
     const std::string old_locale = std::setlocale(LC_NUMERIC, nullptr);
@@ -395,6 +400,40 @@ TEST_CASE("Arrayant writing to QDANT file - Number text and locale")
         SKIP("No locale with a decimal comma installed; the locale part was skipped.");
     }
     std::remove(fn.c_str());
+}
+
+// A float is read directly from its text, not through a double: 7.038531e-26 (the shortest text of the float 0x15ae43fd)
+// rounds twice through a double and gives the neighbouring float
+TEST_CASE("Arrayant writing to QDANT file - Float values read back without double rounding")
+{
+    const std::string fn = "test_qdant_float_text.qdant";
+    std::remove(fn.c_str());
+    const std::uint32_t u = 0x15ae43fdU;
+    float x;
+    std::memcpy(&x, &u, sizeof(x));
+    auto a = quadriga_lib::generate_antenna<float>("omni", 30.0);
+    a.element_pos = arma::fmat({x, -x, 1.0f}).t();
+    quadriga_lib::qdant_write(fn, a);
+    const auto b = quadriga_lib::qdant_read<float>(fn, {1})[0];
+    std::remove(fn.c_str());
+    std::uint32_t v0, v1;
+    std::memcpy(&v0, &b.element_pos(0, 0), sizeof(v0));
+    std::memcpy(&v1, &b.element_pos(1, 0), sizeof(v1));
+    CHECK(v0 == u);
+    CHECK(v1 == (u | 0x80000000U));
+}
+
+// A value beyond the range of a float is an error that names it, before the file is written
+TEST_CASE("Arrayant writing to QDANT file - A value beyond single precision is an error")
+{
+    const std::string fn = "test_qdant_range.qdant";
+    std::remove(fn.c_str());
+    auto a = quadriga_lib::generate_antenna<double>("omni", 30.0);
+    a.element_pos = arma::mat({1e39, 0.0, 0.0}).t();
+    CHECK_THROWS_WITH(quadriga_lib::qdant_write(fn, a), Catch::Matchers::ContainsSubstring("Input 'element_pos' has a value (1e39)"));
+    a.element_pos.zeros(), a.center_freq = 1e-50;
+    CHECK_THROWS_WITH(quadriga_lib::qdant_write(fn, a), Catch::Matchers::ContainsSubstring("Input 'center_freq' has a value (1e-50)"));
+    CHECK(!std::filesystem::exists(fn));
 }
 
 // Documented behaviour: a write without a layout replaces the layout in the file by all IDs in file order
@@ -824,8 +863,8 @@ TEST_CASE("QDANT vector - Write with auto-generated frequencies")
     REQUIRE(spk_read.size() == spk.size());
 
     // Spot-check first and last entries
-    CHECK(std::abs(spk_read.front().center_freq - spk.front().center_freq) < tol_d);
-    CHECK(std::abs(spk_read.back().center_freq - spk.back().center_freq) < tol_d);
+    CHECK(std::abs(spk_read.front().center_freq - spk.front().center_freq) <= 1.2e-7 * spk.front().center_freq);
+    CHECK(std::abs(spk_read.back().center_freq - spk.back().center_freq) <= 1.2e-7 * spk.back().center_freq);
     CHECK(arma::approx_equal(spk_read.front().e_theta, spk.front().e_theta, "absdiff", tol_d));
     CHECK(arma::approx_equal(spk_read.back().e_theta, spk.back().e_theta, "absdiff", tol_d));
 
@@ -947,7 +986,7 @@ TEST_CASE("QDANT vector - Large number of entries")
 
     // Spot-check middle entry
     size_t mid = spk.size() / 2;
-    CHECK(std::abs(spk_read[mid].center_freq - spk[mid].center_freq) < tol_d);
+    CHECK(std::abs(spk_read[mid].center_freq - spk[mid].center_freq) <= 1.2e-7 * spk[mid].center_freq);
     CHECK(arma::approx_equal(spk_read[mid].e_theta, spk[mid].e_theta, "absdiff", tol_d));
 
     std::filesystem::remove(fn);

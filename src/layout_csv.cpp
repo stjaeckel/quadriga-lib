@@ -10,7 +10,6 @@
 #include <array>
 #include <cctype>
 #include <cerrno>
-#include <clocale>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -88,7 +87,7 @@ Write a layout to the Tx and Rx CSV files
 
 - Writes the Tx nodes to the Tx file and the Rx nodes to the Rx file in the
   [Layout CSV format](formats.html#layout_csv); reading the files back gives the same layout within the written digits
-  (9 significant digits, positions 1 µm, times 1 ns), except for `name` and `links`, which are not stored
+  (single precision), except for `name` and `links`, which are not stored
 - Antennas without a description, e.g. a measured array set with the array form of [[set_antenna]], are written to QDANT
   files next to the CSV file
 - A failed call leaves the existing files unchanged
@@ -690,9 +689,9 @@ std::vector<acells> qd_node_lines(const side_data &S, size_t n, const std::vecto
     {
         idx[b] = qd_find_band(F, B[b].freq);
         if (idx[b] < 0)
-            throw std::runtime_error(where + "the band " + qd_csv::format_number(B[b].freq) + " Hz is not in the frequency list of the layout (" + side + " file).");
+            throw std::runtime_error(where + "the band " + qd_num::format_message(B[b].freq) + " Hz is not in the frequency list of the layout (" + side + " file).");
         if (seen[(size_t)idx[b]])
-            throw std::runtime_error(where + "the band " + qd_csv::format_number(B[b].freq) + " Hz is defined twice.");
+            throw std::runtime_error(where + "the band " + qd_num::format_message(B[b].freq) + " Hz is defined twice.");
         seen[(size_t)idx[b]] = true;
         others = others || (b > 0 && B[b].content);
     }
@@ -911,41 +910,21 @@ quadriga_lib::layout quadriga_lib::layout_csv_read(const std::string &fn_tx, con
 
 namespace
 {
-// Text of a value rounded to 9 significant digits, in the number format of the layout files (format_value)
-std::string qd_fmt9(double v) { return format_value(v, 9); }
-
-// Text of a value with a fixed absolute resolution of 10^-decimals and at least 9 significant digits, in plain digits:
-// positions in [m] with 6 decimals (1 um), times in [s] with 9 (1 ns), e.g. "5400000.123456"
-std::string qd_fmt_fixed(double v, int decimals)
+// Text of a value in single precision, as in all files of the library; a value beyond the range of a float names its
+// column
+std::string qd_fmtv(double v, const char *column = "center_freq")
 {
-    if (!std::isfinite(v))
-        return qd_csv::format_number(v);
-    if (v == 0.0)
-        return "0";
-    const int x = (int)std::floor(std::log10(std::abs(v)));
-    const int d = std::min(std::max(decimals, 8 - x), 40); // 9 significant digits for small values
-    char buf[400];
-    std::snprintf(buf, sizeof(buf), "%.*f", d, v);
-    std::string s = buf;
-    const char *point = std::localeconv()->decimal_point; // snprintf writes the decimal point of the C locale
-    if (!(point[0] == '.' && point[1] == '\0'))
-    {
-        const size_t pos = s.find(point);
-        if (pos != std::string::npos)
-            s.replace(pos, std::strlen(point), ".");
-    }
-    if (s.find('.') != std::string::npos)
-    {
-        while (s.back() == '0')
-            s.pop_back();
-        if (s.back() == '.')
-            s.pop_back();
-    }
-    return s == "-0" ? "0" : s;
+    const float f = (float)v;
+    if (std::isfinite(v) && v != 0.0 && (std::isinf(f) || f == 0.0f))
+        throw std::invalid_argument("Input 'layout' has a value (" + qd_num::format_message(v) + ") in column '" + column +
+                                    "' beyond the range of single precision (magnitude 1.4e-45 to 3.4e38), which the "
+                                    "file cannot hold.");
+    return qd_num::format(v);
 }
 
-// The numbers of a cell of an antenna line that need more than 9 digits, written with 9; the rest of the text is kept
-std::string qd_fmt9_text(const std::string &cell)
+// The numbers of a cell of an antenna line that need more digits than single precision holds, written in single
+// precision; the rest of the text is kept
+std::string qd_fmt_text(const std::string &cell)
 {
     std::string out;
     size_t pos = 0;
@@ -954,7 +933,7 @@ std::string qd_fmt9_text(const std::string &cell)
         const size_t end = std::min(cell.find_first_of(",;", pos), cell.size());
         const std::string t = cell.substr(pos, end - pos);
         double v = 0.0, w = 0.0;
-        const std::string f = qd_csv::parse_number(t, v) == qd_csv::number_status::ok ? qd_fmt9(v) : t;
+        const std::string f = qd_csv::parse_number(t, v) == qd_csv::number_status::ok ? qd_fmtv(v, "antenna") : t;
         out += f != t && qd_csv::parse_number(f, w) == qd_csv::number_status::ok && w != v ? f : t;
         if (end >= cell.size())
             break;
@@ -964,28 +943,27 @@ std::string qd_fmt9_text(const std::string &cell)
     return out;
 }
 
-// Lattice vectors in [m] with a resolution of 1 um: matrix rows joined by ';', the values of a row by ','
+// Lattice vectors in [m]: matrix rows joined by ';', the values of a row by ','
 std::string qd_fmt_wrap(const arma::mat &M)
 {
     std::string s;
     for (arma::uword r = 0; r < M.n_rows; ++r)
         for (arma::uword c = 0; c < M.n_cols; ++c)
-            s += (c == 0 ? (r == 0 ? "" : ";") : ",") + qd_fmt_fixed(M(r, c), 6);
+            s += (c == 0 ? (r == 0 ? "" : ";") : ",") + qd_fmtv(M(r, c), "wrap");
     return s;
 }
 
-// Cell text of a number in the units of the file: integers exact, positions with 1 um, times with 1 ns, other values
-// with 9 significant digits
+// Cell text of a number in the units of the file: integers exact, other values in single precision
 std::string qd_fmt(double v, int id)
 {
     const column &C = column_of(id);
-    if (C.kind == col_kind::integer || C.kind == col_kind::flag)
-        return qd_csv::format_number(v);
-    if (id == c_x || id == c_y || id == c_z)
-        return qd_fmt_fixed(v, 6);
-    if (id == c_time)
-        return qd_fmt_fixed(v, 9);
-    return qd_fmt9(C.scale == 1.0 ? v : v / C.scale);
+    if ((C.kind == col_kind::integer || C.kind == col_kind::flag) && std::isfinite(v) && std::abs(v) < 9.0e15)
+    {
+        std::string s;
+        qd_num::append_int(s, (long long)v);
+        return s;
+    }
+    return qd_fmtv(C.scale == 1.0 ? v : v / C.scale, C.name);
 }
 
 // An absolute path relative to the folder of the CSV file 'fn' (by the text of the paths); other paths are kept
@@ -1155,7 +1133,7 @@ std::string qd_compose_side(const quadriga_lib::layout &L, bool is_tx, const std
                 continue;
             const col_kind k = column_of(ant_cols_all[j]).kind;
             if (k == col_kind::number || k == col_kind::list || k == col_kind::matrix)
-                row[line_h[j]] = qd_fmt9_text(line[j]);
+                row[line_h[j]] = qd_fmt_text(line[j]);
         }
         if (h_of_id[c_qdant_file] != (size_t)-1)
             row[h_of_id[c_qdant_file]] = qd_relative_path(row[h_of_id[c_qdant_file]], fn);
@@ -1220,7 +1198,7 @@ std::string qd_compose_side(const quadriga_lib::layout &L, bool is_tx, const std
                         const std::vector<double> &v = id == -1 ? F.scenpar.at(scenpar_keys[header_arg[h]]) : F.v[id];
                         const double dflt = id == -1 ? std::numeric_limits<double>::quiet_NaN() : column_of(id).dflt;
                         if (full || !same_value(v[n], dflt))
-                            cellt = id == -1 ? qd_fmt9(v[n]) : qd_fmt(v[n], id);
+                            cellt = id == -1 ? qd_fmtv(v[n], ("scenpar." + scenpar_keys[header_arg[h]]).c_str()) : qd_fmt(v[n], id);
                     }
                 }
             }
@@ -1230,7 +1208,7 @@ std::string qd_compose_side(const quadriga_lib::layout &L, bool is_tx, const std
             if (write_none[n] && (k == 0 || !compact))
                 row[h_of_id[c_antenna]] = "none";
             if (declare && n == 0 && (k == 0 || !compact) && h_of_id[c_center_freq] != (size_t)-1)
-                row[h_of_id[c_center_freq]] = qd_fmt9(L.center_freq[0]);
+                row[h_of_id[c_center_freq]] = qd_fmtv(L.center_freq[0]);
             emit();
         }
 
@@ -1253,7 +1231,7 @@ std::string qd_compose_side(const quadriga_lib::layout &L, bool is_tx, const std
             for (arma::uword b = 1; b < L.center_freq.n_elem; ++b)
             {
                 band_row();
-                row[h_of_id[c_center_freq]] = qd_fmt9(L.center_freq[b]);
+                row[h_of_id[c_center_freq]] = qd_fmtv(L.center_freq[b]);
                 emit();
             }
     }
@@ -1363,7 +1341,7 @@ qd_export qd_plan_export(const quadriga_lib::layout &L, const std::string fn[2])
                                             (L.antenna.empty() ? " (the layout is not evaluated)" : "") + ", so there is nothing to write.");
             const std::string msg = L.antenna[a][b].is_valid();
             if (!msg.empty())
-                throw std::invalid_argument(who[a] + (one_band ? "" : "the band " + qd_csv::format_number(L.center_freq[b]) + " Hz: ") +
+                throw std::invalid_argument(who[a] + (one_band ? "" : "the band " + qd_num::format_message(L.center_freq[b]) + " Hz: ") +
                                             "the evaluated array is not valid: " + msg);
             vec.push_back(L.antenna[a][b]);
         }
@@ -1383,7 +1361,7 @@ qd_export qd_plan_export(const quadriga_lib::layout &L, const std::string fn[2])
             new_line p{a, bands[j], one, antenna_cells()};
             p.cells[c_type] = "qdant", p.cells[c_file] = path, p.cells[c_id] = std::to_string(j + 1);
             if (!one)
-                p.cells[0] = qd_fmt9(L.center_freq[bands[j]]);
+                p.cells[0] = qd_fmtv(L.center_freq[bands[j]]);
             pending.push_back(p);
         }
     }

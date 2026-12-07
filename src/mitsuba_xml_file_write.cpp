@@ -3,7 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 #include "quadriga_lib.hpp"
-#include "qd_csv.hpp"
+#include "qd_number_format.hpp"
 
 #include <unordered_set>
 #include <unordered_map>
@@ -205,6 +205,7 @@ void quadriga_lib::mitsuba_xml_file_write(const std::string &fn,
             throw std::invalid_argument("Number of rows in 'bsdf' does not match number of entries in 'mtl_names'.");
         if (bsdf.n_cols != 17)
             throw std::invalid_argument("Input 'bsdf' must have 17 columns.");
+        qd_num::check_range(bsdf.memptr(), bsdf.n_elem, "bsdf"); // the XML holds single precision
         use_bsdf = true;
     }
 
@@ -423,7 +424,7 @@ void quadriga_lib::mitsuba_xml_file_write(const std::string &fn,
             node_bsdf.append_attribute("type").set_value("principled");
 
             // Numbers as text that reads back as the same value, independent of the C locale
-            auto num = [&](arma::uword col) { return qd_csv::format_round_trip(bsdf(i_mtl, col)); };
+            auto num = [&](arma::uword col) { return qd_num::format(bsdf(i_mtl, col)); };
             std::string rgb = num(0) + "," + num(1) + "," + num(2);
             auto node_rgb = node_bsdf.append_child("rgb");
             node_rgb.append_attribute("name").set_value("base_color");
@@ -451,7 +452,7 @@ void quadriga_lib::mitsuba_xml_file_write(const std::string &fn,
 
             node_float = node_bsdf.append_child("float");
             node_float.append_attribute("name").set_value("clearcoat_gloss");
-            node_float.append_attribute("value").set_value(qd_csv::format_round_trip((dtype)1.0 - bsdf(i_mtl, 13)).c_str());
+            node_float.append_attribute("value").set_value(qd_num::format((dtype)1.0 - bsdf(i_mtl, 13)).c_str());
 
             node_float = node_bsdf.append_child("float");
             node_float.append_attribute("name").set_value("eta");

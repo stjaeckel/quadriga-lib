@@ -7,15 +7,14 @@
 #include "quadriga_tools.hpp"
 #include "qd_helpers_channel.hpp"
 #include "qd_helpers_gbsm.hpp"
+#include "qd_number_format.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cassert>
 #include <cmath>
 #include <complex>
-#include <locale>
 #include <random>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -1092,13 +1091,7 @@ static inline void qd_ll_tuple4(const arma::vec &v, const char *name, const char
         x[k] = k < v.n_elem ? v[k] : arma::datum::nan;
 }
 
-static inline std::string qd_ll_num(double x) // Number for error messages, 6 digits, independent of the locale
-{
-    std::ostringstream s;
-    s.imbue(std::locale::classic());
-    s << x;
-    return s.str();
-}
+static inline std::string qd_ll_num(double x) { return qd_num::format_message(x, 6); } // For messages
 
 // Power-weighted mean phasor of the angles x * a [deg], normalised by the total power: its argument is the mean angle
 // of Annex A.4, its magnitude r gives the angular spread of Annex A.3, sqrt(-2 ln r), in [rad]

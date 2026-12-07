@@ -1070,8 +1070,8 @@ void quadriga_lib::qdant_write(
 - **Empty members**: an empty `element_pos` or empty port weights are not written; [qdant_read](#qdant_read) returns zeros and
   identity for them. Above 4096 elements the identity port weights are written, because the reader requires them in the
   file
-- **Zeros**: all non-zero pattern samples are written, at any level; exact zeros are written as `-inf` dB. An element
-  that is zero in both field components is written as an all `-inf` `e_theta_mag` node
+- **Zeros**: all non-zero pattern samples are written, at any level; exact zeros are written as `-Inf` dB. An element
+  that is zero in both field components is written as an all `-Inf` `e_theta_mag` node
 
 ### See also:
 - [qdant_read](#qdant_read) (reads the file back)

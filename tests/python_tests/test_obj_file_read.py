@@ -567,11 +567,11 @@ class test_case(unittest.TestCase):
 
             ant = quadriga_lib.arrayant.generate_antenna("omni", 10)
             ant["element_pos"] = np.array([0.25, -0.5, 1.5])
-            ant["center_freq"] = 3.5e9 + 0.25
+            ant["center_freq"] = 3.5e9
             quadriga_lib.arrayant.qdant_write(fn_ant, ant)
             data, _ = quadriga_lib.arrayant.qdant_read(fn_ant)
             npt.assert_array_equal(data["element_pos"].flatten(), [0.25, -0.5, 1.5])
-            self.assertEqual(data["center_freq"], 3.5e9 + 0.25)
+            self.assertEqual(data["center_freq"], 3.5e9)
         finally:
             locale.setlocale(locale.LC_NUMERIC, old)
             cleanup(fn, fn_ant)

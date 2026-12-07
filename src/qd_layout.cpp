@@ -505,7 +505,7 @@ std::string quadriga_lib::layout::is_valid() const
             if (lines[i].empty())
             {
                 if (lines.size() > 1 && !antenna.empty() && (antenna[a].size() != n_freq || antenna[a][i].n_elements() == 0))
-                    return user(a) + "has an evaluated array at the band " + qd_csv::format_number(center_freq[i]) +
+                    return user(a) + "has an evaluated array at the band " + qd_num::format_message(center_freq[i]) +
                            " Hz, but 'antenna' does not hold it.";
                 continue;
             }
@@ -540,7 +540,7 @@ std::string quadriga_lib::layout::is_valid() const
             if (lines.size() == 1 && !freq_cell.empty())
                 return "Member 'antenna_args': the 'center_freq' of a single antenna line must be empty (the line applies to all frequencies).";
             if (type_cell.empty() && lines.size() > 1)
-                return user(a) + "has no description for the band " + qd_csv::format_number(center_freq[i]) + " Hz; set it with set_antenna.";
+                return user(a) + "has no description for the band " + qd_num::format_message(center_freq[i]) + " Hz; set it with set_antenna.";
             if (type_cell.empty())
                 return user(a) + "has a line without antenna type.";
             if (type_cell == "none")
@@ -750,7 +750,7 @@ double qd_grid_points(const std::string &line, const std::vector<std::string> &c
 void qd_eval(qd_ant_state &S, std::vector<qd_ant> &gen, bool strict, const std::vector<char> *only, const std::vector<std::string> &who)
 {
     const size_t nf = S.freq.size(), n = S.args.size();
-    auto band_text = [&](size_t b) { return "the band " + qd_csv::format_number(S.freq[b]) + " Hz"; };
+    auto band_text = [&](size_t b) { return "the band " + qd_num::format_message(S.freq[b]) + " Hz"; };
     auto fail = [&](size_t i, const std::string &m) { throw std::invalid_argument(who[i] + ": " + m); };
     struct job
     {
@@ -1013,7 +1013,7 @@ void qd_set_antenna(quadriga_lib::layout &L, const antenna_cells *cells, const q
             const size_t n_old = S.freq.size(), p = (size_t)(std::upper_bound(S.freq.begin(), S.freq.end(), freq) - S.freq.begin());
             S.freq.insert(S.freq.begin() + (long)p, freq);
             antenna_cells missing;
-            missing[0] = format_value(freq);
+            missing[0] = qd_num::format(freq);
             for (size_t i = 0; i < S.args.size(); ++i)
             {
                 std::vector<std::string> &lines = S.args[i];
@@ -1071,7 +1071,7 @@ void qd_set_antenna(quadriga_lib::layout &L, const antenna_cells *cells, const q
             m = parse_antenna_line(old[0], S.cols);
         else
             m[c_antenna - cf] = "xpol";
-        m[0] = format_value(S.freq[b]);
+        m[0] = qd_num::format(S.freq[b]);
         line = join_antenna_line(m, S.cols);
     };
     auto compose = [&](size_t a, size_t e)
@@ -1098,7 +1098,7 @@ void qd_set_antenna(quadriga_lib::layout &L, const antenna_cells *cells, const q
         else if (cells != nullptr)
         {
             antenna_cells m = *cells;
-            m[0] = format_value(S.freq[(size_t)band]);
+            m[0] = qd_num::format(S.freq[(size_t)band]);
             v.lines[(size_t)band] = join_antenna_line(m, S.cols), v.slots[(size_t)band] = qd_slot();
         }
         else
@@ -1217,7 +1217,7 @@ void qd_layout::eval_antennas(quadriga_lib::layout &L, const arma::vec &center_f
                                                 ": the antenna has the band '" + cell + "'.");
                 if (array && !same_freq(S.freq[b], center_freq_new[b]))
                     throw std::invalid_argument("Entry " + std::to_string(b) + ": Input 'center_freq' does not match; " + who[i] +
-                                                ": the antenna has an evaluated array at the band " + qd_csv::format_number(S.freq[b]) + " Hz.");
+                                                ": the antenna has an evaluated array at the band " + qd_num::format_message(S.freq[b]) + " Hz.");
             }
         }
         for (size_t i = 0; i < S.args.size(); ++i) // The lines are generated again; evaluated arrays stay
@@ -1384,7 +1384,7 @@ void quadriga_lib::set_antenna(quadriga_lib::layout &layout, const std::string &
         std::string s;
         for (arma::uword r = 0; r < M.n_rows; ++r)
             for (arma::uword c = 0; c < M.n_cols; ++c)
-                s += (c == 0 ? (r == 0 ? "" : ";") : ",") + format_value(M(r, c));
+                s += (c == 0 ? (r == 0 ? "" : ";") : ",") + qd_num::format(M(r, c));
         return s;
     };
     std::vector<std::string> keys;
@@ -1420,7 +1420,7 @@ void quadriga_lib::set_antenna(quadriga_lib::layout &layout, const std::string &
         case col_kind::number:
             if (v.n_elem != 1)
                 fail("a scalar");
-            cell = format_value(v[0]);
+            cell = qd_num::format(v[0]);
             break;
         case col_kind::flag:
             if (v.n_elem != 1 || (v[0] != 0.0 && v[0] != 1.0))
@@ -1429,8 +1429,8 @@ void quadriga_lib::set_antenna(quadriga_lib::layout &layout, const std::string &
             break;
         case col_kind::integer:
             if (v.n_elem != 1 || !(v[0] >= column_of(id).lo && v[0] <= column_of(id).hi && std::floor(v[0]) == v[0]))
-                fail("an integer from " + format_value(column_of(id).lo) + " to " + format_value(column_of(id).hi));
-            cell = format_value(v[0]);
+                fail("an integer from " + qd_num::format_message(column_of(id).lo) + " to " + qd_num::format_message(column_of(id).hi));
+            cell = qd_num::format(v[0]);
             break;
         case col_kind::matrix:
             cell = cell_text(v);

@@ -524,7 +524,18 @@ TEST_CASE("conf_file_write - layout of a written file")
     CHECK(text == expected); // also pins the line ends and the end of the file
 }
 
-TEST_CASE("conf_file_write - numbers are written with the fewest digits that read back exactly")
+// The correlation matrix in the comment shows 2 significant digits; the keys below it keep all digits
+TEST_CASE("conf_file_write - the correlation comment has 2 significant digits")
+{
+    tmp_name f("test_conf_file_write_corr.conf");
+    quadriga_lib::conf_file_write(f.fn, {{"asD_ds", 0.123}, {"asA_ds", -0.0456}});
+    const std::string text = slurp(f.fn);
+    INFO(text);
+    CHECK(text.find("\n%     |   1      0      0      0.12  -0.046  ") != std::string::npos);
+    CHECK(value_text(text, "asD_ds") == "0.123");
+}
+
+TEST_CASE("conf_file_write - numbers are written in single precision")
 {
     tmp_name f("test_conf_file_write_numbers.conf");
 
@@ -536,16 +547,16 @@ TEST_CASE("conf_file_write - numbers are written with the fewest digits that rea
         const char *text;
     };
     const num_case cases[] = {
-        {"DS_mu", -6.28, "-6.28"},                                     // decimal from a file, 15 digits suffice
-        {"DS_omega", 0.1 + 0.2, "0.30000000000000004"},                // needs 17 digits
-        {"DS_epsilon", 1.0 / 3.0, "0.3333333333333333"},               // needs 16 digits
-        {"DS_zeta", -0.0, "-0"},                                       // negative zero differs from the default 0
-        {"DS_alpha", 5e-324, "4.94065645841247e-324"},                 // smallest subnormal
-        {"DS_kappa", 1e300, "1e+300"},                                 // exponent with sign
-        {"DS_tau", std::numeric_limits<double>::max(), "1.7976931348623157e+308"}, // 15 and 16 digits overflow
-        {"DS_beta", INF, "Inf"},                                       // infinity
-        {"KF_omega", 6.2e-7, "6.2e-07"},                               // small exponent as in the MIMOSA files
-        {"ES_D_mu_min", -INF, "<none>"},                               // the default, not written
+        {"DS_mu", -6.28, "-6.28"},                        // decimal from a file
+        {"DS_omega", 0.1 + 0.2, "0.3"},                   // the nearest float
+        {"DS_epsilon", 1.0 / 3.0, "0.33333334"},          // the nearest float
+        {"DS_zeta", -0.0, "<none>"},                      // negative zero is the default 0, not written
+        {"DS_alpha", 1.4e-45, "1e-45"},                   // the smallest float
+        {"DS_kappa", 1e30, "1e30"},                       // exponent without '+'
+        {"DS_tau", 3.4028235e38, "340.28235e36"},         // the largest float
+        {"DS_beta", INF, "Inf"},                          // infinity
+        {"KF_omega", 6.2e-7, "620e-9"},                   // engineering notation
+        {"ES_D_mu_min", -INF, "<none>"},                  // the default, not written
         {"AS_D_omega", -INF, "-Inf"}};
     const std::unordered_map<std::string, std::vector<double>> plpar = {{"A", {1.0 / 3.0, -INF, 2.0}}};
 
@@ -564,19 +575,48 @@ TEST_CASE("conf_file_write - numbers are written with the fewest digits that rea
     {
         INFO("key " << c.key);
         const std::string t = value_text(text, c.key);
-        const bool same = bits_equal(back.scenpar.at(c.key), c.value);
+        const double b = back.scenpar.at(c.key); // single precision: within a relative 2^-23 (one float unit)
+        const bool same = c.value == 0.0 || std::isinf(c.value) ? b == c.value
+                                                                 : std::abs(b - c.value) <= std::max(1.2e-7 * std::abs(c.value), 0x1p-150);
         QD_DIAG("%s,%.17g,%s,%s,%d\n", c.key, c.value, t.c_str(), c.text, (int)same);
         CHECK(t == c.text);
         CHECK(same);
     }
     const std::string t = value_text(text, "PL_A");
-    QD_DIAG("PL_A,-,%s,0.3333333333333333 -Inf 2,-\n", t.c_str());
-    CHECK(t == "0.3333333333333333 -Inf 2");
+    QD_DIAG("PL_A,-,%s,0.33333334 -Inf 2,-\n", t.c_str());
+    CHECK(t == "0.33333334 -Inf 2");
     REQUIRE(back.plpar.count("A") == 1);
     REQUIRE(back.plpar.at("A").size() == 3);
-    CHECK(bits_equal(back.plpar.at("A")[0], 1.0 / 3.0));
+    CHECK(std::abs(back.plpar.at("A")[0] - 1.0 / 3.0) <= 1.2e-7 / 3.0);
     CHECK(bits_equal(back.plpar.at("A")[1], -INF));
     CHECK(bits_equal(back.plpar.at("A")[2], 2.0));
+}
+
+// Without write_defaults, a key is written when its text differs from the text of the default: a value that differs
+// from the default only beyond single precision is not written
+TEST_CASE("conf_file_write - a value equal to the default in single precision is not written")
+{
+    tmp_name f("test_conf_file_write_default_text.conf");
+    std::unordered_map<std::string, double> defaults;
+    quadriga_lib::scenpar_validate(defaults, nullptr, nullptr, false);
+    const double d = defaults.at("DS_mu"), near = d * (1.0 + 1e-12);
+    REQUIRE(near != d);
+    quadriga_lib::conf_file_write(f.fn, {{"DS_mu", near}, {"DS_sigma", defaults.at("DS_sigma") + 0.25}});
+    const std::string text = slurp(f.fn);
+    INFO(text);
+    CHECK(value_text(text, "DS_mu") == "<none>");
+    CHECK(value_text(text, "DS_sigma") != "<none>");
+}
+
+// A finite value beyond the range of a float cannot be written in single precision: an error, no silent Inf or 0
+TEST_CASE("conf_file_write - a value beyond the range of a float is an error")
+{
+    tmp_name f("test_conf_file_write_range.conf");
+    for (double v : {1e39, -1e300, 1e-46})
+    {
+        INFO(v);
+        CHECK_THROWS_AS(quadriga_lib::conf_file_write(f.fn, {{"DS_mu", v}}), std::invalid_argument);
+    }
 }
 
 TEST_CASE("conf_file_write - without write_defaults exactly the keys that differ from their default are written")
@@ -964,7 +1004,7 @@ TEST_CASE("conf_file_write - the ESD overview line shows the distance and height
     SECTION("a minimum without other terms")
     {
         quadriga_lib::conf_file_write(f.fn, {{"ES_D_mu_min", -0.0}, {"ES_D_mu_B", 0.2}});
-        CHECK(overview_line(slurp(f.fn), "ESD") == "% ESD = max( -0, 0.3 + 0.2 * hUT ) + Xesd * ( 0.2 )");
+        CHECK(overview_line(slurp(f.fn), "ESD") == "% ESD = max( 0, 0.3 + 0.2 * hUT ) + Xesd * ( 0.2 )");
     }
 }
 

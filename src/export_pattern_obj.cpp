@@ -6,13 +6,12 @@
 #include "quadriga_tools.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_arrayant.hpp"
+#include "qd_number_format.hpp"
 
 #include <climits>
 #include <cmath>
 #include <cstdint>
 #include <fstream>
-#include <iomanip>
-#include <locale>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -216,9 +215,13 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
     if (!(max_pow > 0.0))
         throw std::invalid_argument("Pattern is zero in all directions for the exported elements.");
 
+    // The file holds single precision: an element position beyond the range of a float is an error before a file is
+    // opened
+    qd_num::check_range(ant.element_pos.memptr(), ant.element_pos.n_elem, "ant");
+
     // Export colormap to material file
     std::ofstream outFile(fn_mtl);
-    outFile.imbue(std::locale::classic()); // '.' as decimal point under any global C++ locale
+    std::string line; // numbers go to the files as text of qd_num, independent of the locale
     if (!outFile.is_open())
         throw std::runtime_error("Cannot create file '" + fn_mtl + "'.");
     {
@@ -228,15 +231,18 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
             double R = (double)cmap(i, 0) / 255.0;
             double G = (double)cmap(i, 1) / 255.0;
             double B = (double)cmap(i, 2) / 255.0;
-            outFile << "newmtl QuaDRiGa_ANT_" << colormap << "_" << std::setfill('0') << std::setw(2) << i << "\n";
-            outFile << std::fixed << std::setprecision(6) << "Kd " << R << " " << G << " " << B << "\n\n";
+            line = "newmtl QuaDRiGa_ANT_" + colormap + "_";
+            qd_num::append_int(line, i, 2);
+            line += "\nKd ";
+            qd_num::append_fixed(line, R, 6, false), line += ' ', qd_num::append_fixed(line, G, 6, false), line += ' ';
+            qd_num::append_fixed(line, B, 6, false), line += "\n\n";
+            outFile << line;
         }
         outFile.close();
     }
 
     // Write OBJ file
     outFile = std::ofstream(fn);
-    outFile.imbue(std::locale::classic()); // a new stream takes the global locale again
     if (!outFile.is_open())
         throw std::runtime_error("Cannot create file '" + fn + "'.");
     {
@@ -250,7 +256,9 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
         for (size_t i_el = 0; i_el < no_elements_t; ++i_el)
         {
             arma::uword i_array_element = i_element(i_el);
-            outFile << "\no " << "QuaDRiGa_ANT_" << ant_name << "_" << std::setfill('0') << std::setw(3) << i_array_element << "\n";
+            line = "\no QuaDRiGa_ANT_" + ant_name + "_";
+            qd_num::append_int(line, i_array_element, 3), line += '\n';
+            outFile << line;
 
             // Shape
             arma::vec pow(n_vert);
@@ -413,7 +421,10 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
                     z += ant.element_pos(2, i_array_element);
                 }
 
-                outFile << "v " << x << " " << y << " " << z << "\n";
+                line = "v "; // the shortest text that reads back as the same float
+                qd_num::append(line, (float)x), line += ' ', qd_num::append(line, (float)y), line += ' ';
+                qd_num::append(line, (float)z), line += '\n';
+                outFile << line;
             }
 
             // Write faces to file, ordered by color
@@ -426,10 +437,16 @@ void quadriga_lib::export_pattern_obj(const std::string &fn, const arrayant<dtyp
                     {
                         if (color_not_used)
                         {
-                            outFile << "usemtl QuaDRiGa_ANT_" << colormap << "_" << std::setfill('0') << std::setw(2) << i_color << "\n";
+                            line = "usemtl QuaDRiGa_ANT_" + colormap + "_";
+                            qd_num::append_int(line, i_color, 2), line += '\n';
+                            outFile << line;
                             color_not_used = false;
                         }
-                        outFile << "f " << f_final[i_face] + face_offset << " " << f_final[i_face + n_faces] + face_offset << " " << f_final[i_face + 2 * n_faces] + face_offset << "\n";
+                        line = "f ";
+                        qd_num::append_int(line, f_final[i_face] + face_offset), line += ' ';
+                        qd_num::append_int(line, f_final[i_face + n_faces] + face_offset), line += ' ';
+                        qd_num::append_int(line, f_final[i_face + 2 * n_faces] + face_offset), line += '\n';
+                        outFile << line;
                     }
                 }
             }

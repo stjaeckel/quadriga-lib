@@ -196,12 +196,13 @@ class test_case(unittest.TestCase):
         self.assertEqual(short_names, ["Bm"])
         self.assertEqual(ignored_keys, [])
 
-        # A number beyond the range of a double is an error, below it reads as 0
-        fn = self.write("conf_file_read_range.conf", "DS_sigma = 0.3\nDS_mu = 1e400\n")
-        with self.assertRaises(RuntimeError) as ctx:
-            quadriga_lib.gbsm.conf_file_read(fn)
-        self.assertIn("line 2: Value of 'DS_mu' is out of range.", str(ctx.exception))
-        fn = self.write("conf_file_read_underflow.conf", "DS_mu = -1e-400\n")
+        # A number beyond the range of a float is an error, above and below (the files hold single precision)
+        for text in ("1e400", "1e39", "-1e-400", "1e-46"):
+            fn = self.write("conf_file_read_range.conf", "DS_sigma = 0.3\nDS_mu = " + text + "\n")
+            with self.assertRaises(RuntimeError) as ctx:
+                quadriga_lib.gbsm.conf_file_read(fn)
+            self.assertIn("line 2: Value of 'DS_mu' is out of range.", str(ctx.exception))
+        fn = self.write("conf_file_read_zero.conf", "DS_mu = -0.0\n")
         value = quadriga_lib.gbsm.conf_file_read(fn)[0]["DS_mu"]
         self.assertEqual(value, 0.0)
         self.assertTrue(np.signbit(value))

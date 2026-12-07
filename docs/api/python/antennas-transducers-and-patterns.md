@@ -903,8 +903,8 @@ quadriga_lib.arrayant.qdant_write( fn, arrayant )
   quantized relative to its own peak
 - **Other values**: element positions and port weights (magnitude, phase) are written as the shortest text that reads
   back as the same float (at most 9 significant digits); sampling grids are rounded to 0.001 degree
-- **Zeros**: all non-zero pattern samples are written, at any level; exact zeros are written as `-inf` dB. An element
-  that is zero in both field components is written as an all `-inf` `e_theta_mag` node
+- **Zeros**: all non-zero pattern samples are written, at any level; exact zeros are written as `-Inf` dB. An element
+  that is zero in both field components is written as an all `-Inf` `e_theta_mag` node
 
 ### See also:
 - [qdant_read](#qdant_read) (reads the file back)

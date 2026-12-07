@@ -9,9 +9,13 @@
 // the tube radius (first ring); color indices lie in [0, 63].
 
 #include <catch2/catch_test_macros.hpp>
-#include <fstream>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
 #include <cmath>
+#include <fstream>
 #include <iostream>
+#include <iterator>
+#include <regex>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -93,6 +97,30 @@ TEST_CASE("Channel - OBJ Export")
     quadriga_lib::export_channel_obj("test_chan.obj", c, 0, -50.0, -82.6, "turbo");
     const arma::uvec i_snap = {1, 0, 0, 1};
     quadriga_lib::export_channel_obj("test_chan.obj", c, 0, -50.0, -82.6, "jet", i_snap, 0.5, 0.2, 12);
+
+    // Names with leading zeros, colours and the path table with 6 decimals
+    auto slurp = [](const char *fn)
+    {
+        std::ifstream f(fn);
+        return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    };
+    const std::string obj = slurp("test_chan.obj"), mtl = slurp("test_chan.mtl");
+    INFO(obj.substr(0, 600));
+    CHECK(obj.find("\n# Snapshot 1\n") != std::string::npos);
+    CHECK(obj.find("\no QuaDRiGa_path_s0001_p0000\n") != std::string::npos);
+    CHECK(std::regex_search(obj, std::regex("\n# 0000 +[0-9]+\\.[0-9]{6} +-?[0-9]+\\.[0-9]{6} +[0-9]+\n")));
+    CHECK(std::regex_search(obj, std::regex("\nusemtl QuaDRiGa_PATH_jet_[0-9]{2}\n")));
+    const std::regex usemtl("\nusemtl ([^\n]*)\n"); // every material that is used is defined
+    size_t n_usemtl = 0;
+    for (auto it = std::sregex_iterator(obj.begin(), obj.end(), usemtl); it != std::sregex_iterator(); ++it, ++n_usemtl)
+        CHECK(mtl.find("\nnewmtl " + (*it)[1].str() + "\n") != std::string::npos);
+    CHECK(n_usemtl > 0);
+    CHECK(mtl.find("\nnewmtl QuaDRiGa_PATH_jet_00\nKd ") != std::string::npos);
+    const std::regex kd_line("\nKd ([^\n]*)\n"), kd_text("[01]\\.[0-9]{6} [01]\\.[0-9]{6} [01]\\.[0-9]{6}");
+    size_t n_kd = 0;
+    for (auto it = std::sregex_iterator(mtl.begin(), mtl.end(), kd_line); it != std::sregex_iterator(); ++it, ++n_kd)
+        CHECK(std::regex_match((*it)[1].str(), kd_text)); // every colour with 6 decimals
+    CHECK(n_kd == 64);
 
     std::remove("test_chan.obj");
     std::remove("test_chan.mtl");
@@ -228,11 +256,12 @@ TEST_CASE("Channel - OBJ Export gain from polmat follows calc_channel_gain")
     std::remove("test_chan_gain.mtl");
 }
 
-TEST_CASE("Channel - OBJ Export writes vertices that read back within 1 um")
+TEST_CASE("Channel - OBJ Export writes vertices that read back in single precision")
 {
     for (double x : {12345.678, 123456.789})
     {
         INFO("x = " << x);
+        const double tol = 1.2e-7 * (x + 100.0); // a float's unit in the last place at the largest coordinate
         auto c = one_path_channel(x);
         const arma::mat path = {{x, x + 50.0, x + 100.0}, {20.0, 60.0, 20.0}, {30.0, 30.0, 30.0}};
 
@@ -255,7 +284,7 @@ TEST_CASE("Channel - OBJ Export writes vertices that read back within 1 um")
         auto v = vertices("test_chan_prec.obj");
         REQUIRE(v.size() == 3);
         for (arma::uword i = 0; i < 3; ++i)
-            CHECK(arma::max(arma::abs(v[i] - path.col(i))) < 1.0e-6);
+            CHECK(arma::max(arma::abs(v[i] - path.col(i))) < tol);
 
         // Tube of radius 0.05 m: the first ring lies at the radius around the TX, orthogonal to the first segment
         quadriga_lib::export_channel_obj("test_chan_prec.obj", c, 0, -60.0, -200.0, "jet", {}, 0.05, 0.05, 5);
@@ -265,8 +294,8 @@ TEST_CASE("Channel - OBJ Export writes vertices that read back within 1 um")
         for (arma::uword e = 0; e < 5; ++e)
         {
             const arma::vec d = v[e] - path.col(0);
-            CHECK(std::abs(arma::norm(d) - 0.05) < 1.0e-6);
-            CHECK(std::abs(arma::dot(d, dir)) < 1.0e-6);
+            CHECK(std::abs(arma::norm(d) - 0.05) < tol);
+            CHECK(std::abs(arma::dot(d, dir)) < tol);
         }
 
         // Without a minimum radius, the gain sets radius and color linearly within [gain_min_dB, gain_max_dB]
@@ -274,7 +303,7 @@ TEST_CASE("Channel - OBJ Export writes vertices that read back within 1 um")
         quadriga_lib::export_channel_obj("test_chan_prec.obj", c, 0, -60.0, -200.0, "jet", {}, 0.05, 0.0, 5);
         v = vertices("test_chan_prec.obj");
         REQUIRE(v.size() >= 5);
-        CHECK(std::abs(arma::norm(v[0] - path.col(0)) - 0.05 * t) < 1.0e-6);
+        CHECK(std::abs(arma::norm(v[0] - path.col(0)) - 0.05 * t) < tol);
         int i_color = -1;
         for (const auto &line : read_lines("test_chan_prec.obj"))
             if (line.rfind("usemtl QuaDRiGa_PATH_jet_", 0) == 0)
@@ -382,4 +411,16 @@ TEST_CASE("Channel - OBJ Export leaves out paths with a NaN power")
     CHECK(n_obj == 1);
     std::remove("test_chan_nan.obj");
     std::remove("test_chan_nan.mtl");
+}
+
+// A position beyond the range of a float is an error that names the input, before any file is written
+TEST_CASE("Channel - OBJ Export with a position beyond single precision is an error")
+{
+    auto c = one_path_channel(10.0);
+    c.rx_pos(0, 0) = 1e39;
+    std::remove("test_chan_range.obj"), std::remove("test_chan_range.mtl");
+    CHECK_THROWS_WITH(quadriga_lib::export_channel_obj("test_chan_range.obj", c),
+                      Catch::Matchers::ContainsSubstring("Input 'chan' has a value (1e39) beyond the range of single precision"));
+    CHECK(!std::ifstream("test_chan_range.obj").good());
+    CHECK(!std::ifstream("test_chan_range.mtl").good());
 }

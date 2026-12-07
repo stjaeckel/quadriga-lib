@@ -283,7 +283,7 @@ ant = quadriga_lib.generate_antenna('omni');
 quadriga_lib.qdant_write('testm.qdant', mk_ant( real(ant.e_theta), imag(ant.e_theta), real(ant.e_phi), imag(ant.e_phi), ...
     ant.azimuth_grid, ant.elevation_grid, [], [], [], [], 'x') );
 a2 = quadriga_lib.qdant_read('testm.qdant', 1);
-assertEqual(a2.center_freq, 299792458);
+assertElementsAlmostEqual(a2.center_freq, 299792458, 'relative', 1.2e-7); % single precision
 delete('testm.qdant');
 
 %% IDs above 2^31 - 1 are written and read back

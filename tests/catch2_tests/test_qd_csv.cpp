@@ -4,12 +4,11 @@
 
 // The private CSV unit qd_csv.hpp: quoted cells and escapes, comments and blank lines, byte order mark, CRLF, short and
 // long rows, header rules, number syntax and conversion, list and matrix cells, line numbers in the errors, the writer
-// (quoting rules, number format, round trips), the independence of the global locale, a table of 100,000 rows, and the
-// material reader of obj_file_read, which is built on the unit.
+// (quoting rules, round trips), the independence of the global locale, a table of 100,000 rows, and the material reader
+// of obj_file_read, which is built on the unit. The number text of the writer is tested in test_qd_number_format.cpp.
 //
-// Oracles: texts and values typed by hand. The expected number texts (the fewest of 15, 16, 17 significant digits that
-// read back) were produced with Python's '%.{15,16,17}g' and float(); the expected doubles are C++ literals, which the
-// compiler converts. The round trips use the reader as the supporting function.
+// Oracles: texts and values typed by hand; the expected doubles are C++ literals, which the compiler converts. The round
+// trips use the reader as the supporting function.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -236,69 +235,69 @@ TEST_CASE("qd_csv - numbers")
 {
     number_status st;
 
-    // Valid numbers and their doubles (C++ literals as the oracle)
+    // Valid numbers and their doubles (C++ literals as the oracle): exact for up to 15 digits, else within one unit in
+    // the last place of a double
     struct ok_case
     {
         const char *text;
         double value;
+        bool exact;
     };
-    const ok_case ok[] = {{"0", 0.0},
-                          {"1", 1.0},
-                          {"+1", 1.0},
-                          {"-1", -1.0},
-                          {"0.1", 0.1},
-                          {".5", 0.5},
-                          {"5.", 5.0},
-                          {"-.25", -0.25},
-                          {"+.25e1", 2.5},
-                          {"1e3", 1000.0},
-                          {"1E3", 1000.0},
-                          {"1e+3", 1000.0},
-                          {"1e-3", 1e-3},
-                          {"12.5e-2", 0.125},
-                          {"007", 7.0},
-                          {"0.30000000000000004", 0.30000000000000004},
-                          {"123456789012345678", 123456789012345678.0},
-                          {"1e23", 1e23},
-                          {"2.2250738585072014e-308", 2.2250738585072014e-308},
-                          {"1e-320", 1e-320},                                // subnormal
-                          {"4.9406564584124654e-324", 4.9406564584124654e-324}, // the smallest subnormal
-                          {"1.7976931348623157e308", 1.7976931348623157e308},
-                          {"1.7976931348623158e308", 1.7976931348623157e308}, // below the halfway point to 2^1024
-                          {"0.1111111111111111111111111111111111111111", 0.1111111111111111111111111111111111111111},
-                          {"1.0000000000000000000000000000000000000000000000000000000000000000001", 1.0}};
+    const ok_case ok[] = {{"0", 0.0, true},
+                          {"1", 1.0, true},
+                          {"+1", 1.0, true},
+                          {"-1", -1.0, true},
+                          {"0.1", 0.1, true},
+                          {".5", 0.5, true},
+                          {"5.", 5.0, true},
+                          {"-.25", -0.25, true},
+                          {"+.25e1", 2.5, true},
+                          {"1e3", 1000.0, true},
+                          {"1E3", 1000.0, true},
+                          {"1e+3", 1000.0, true},
+                          {"1e-3", 1e-3, true},
+                          {"12.5e-2", 0.125, true},
+                          {"007", 7.0, true},
+                          {"0.30000000000000004", 0.30000000000000004, false},
+                          {"123456789012345678", 123456789012345678.0, false},
+                          {"1e23", 1e23, false},
+                          {"1.17549435e-38", 1.17549435e-38, false},  // the smallest normal float
+                          {"1.4e-45", 1.4e-45, false},                // near the smallest subnormal float
+                          {"3.4028235e38", 3.4028235e38, false},      // the largest float
+                          {"0.1111111111111111111111111111111111111111", 0.1111111111111111111111111111111111111111, false},
+                          {"1.0000000000000000000000000000000000000000000000000000000000000000001", 1.0, false}};
     for (const ok_case &c : ok)
     {
         INFO("text '" << c.text << "'");
         const double v = number(c.text, &st);
         CHECK(st == number_status::ok);
-        CHECK(same_bits(v, c.value));
+        if (c.exact)
+            CHECK(same_bits(v, c.value));
+        else
+            CHECK(std::abs(v - c.value) <= 2.3e-16 * std::abs(c.value));
     }
 
     // Many leading zeros before the first digit, with and without a point
     CHECK(number(std::string(300, '0') + "1", &st) == 1.0);
-    CHECK(number("0." + std::string(300, '0') + "1", &st) == 1e-301);
+    CHECK(std::abs(number("0." + std::string(30, '0') + "1", &st) - 1e-31) <= 2.3e-16 * 1e-31);
     CHECK(st == number_status::ok);
 
-    // Zero keeps its sign; a number below the smallest subnormal is a zero with its sign
+    // Zero keeps its sign
     CHECK(same_bits(number("-0"), -0.0));
     CHECK(same_bits(number("0e999999999999"), 0.0));
     CHECK(same_bits(number("-0.0e5"), -0.0));
-    CHECK(same_bits(number("1e-400", &st), 0.0));
-    CHECK(st == number_status::ok);
-    CHECK(same_bits(number("-1e-400"), -0.0));
-    CHECK(same_bits(number("1e-99999999999999999999"), 0.0));
-    CHECK(same_bits(number("0." + std::string(400, '0') + "1"), 0.0));
-    CHECK(same_bits(number("-0." + std::string(400, '0') + "1"), -0.0));
 
-    // Out of range
-    for (const char *text : {"1e309", "-1e309", "1e400", "1.7976931348623159e308", "1e99999999999999999999",
+    // Out of range: beyond the range of a float (the files hold single precision), also for a double
+    for (const char *text : {"1e39", "-3.5e38", "1e-46", "-7e-46", "1e-320", "2.2250738585072014e-308", "1e-400",
+                             "1e-99999999999999999999", "1e309", "-1e309", "1e400", "1.7976931348623159e308", "1e99999999999999999999",
                              "9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999"})
     {
         INFO("text '" << text << "'");
         number(text, &st);
         CHECK(st == number_status::range);
     }
+    number("0." + std::string(400, '0') + "1", &st);
+    CHECK(st == number_status::range);
 
     // Inf and NaN in any case; NaN only when it is allowed
     for (const char *text : {"inf", "Inf", "INF", "iNf", "+inf", "+Inf"})
@@ -464,20 +463,16 @@ TEST_CASE("qd_csv - list and matrix cells")
 
     // Round trip of a matrix cell through the writer text
     arma::mat M(2, 3);
-    M = {{0.1, -2.0, 1e-30}, {1.0 / 3.0, 4.0, 5e300}};
+    M = {{0.1, -2.0, 1e-30}, {0.25, 4.0, 5e30}};
     qd_csv::table W;
     W.header = {"m"};
-    W.add_row({qd_csv::format_matrix(M)});
-    CHECK(qd_csv::format_matrix(M) == "0.1,-2,1e-30;0.3333333333333333,4,5e+300");
+    W.add_row({"0.1,-2,1e-30;0.25,4,5e30"});
     const auto P = parse(written(W));
     const arma::mat M2 = P.get_matrix(0, 0);
     REQUIRE(M2.n_rows == 2);
     REQUIRE(M2.n_cols == 3);
     for (arma::uword i = 0; i < 6; ++i)
-        CHECK(same_bits(M2(i), M(i)));
-    CHECK(qd_csv::format_list({0.5, -1.0, 1e15}) == "0.5,-1,1e+15");
-    CHECK(qd_csv::format_list({}) == "");
-    CHECK(qd_csv::format_matrix(arma::mat()) == "");
+        CHECK(std::abs(M2(i) - M(i)) <= 2.3e-16 * std::abs(M(i))); // the parsed decimal, within one unit in the last place
 }
 
 TEST_CASE("qd_csv - a carriage return is part of CRLF only")
@@ -604,127 +599,6 @@ TEST_CASE("qd_csv - writer: quoting rules and exact text")
     CHECK(qd_csv::format_cell("#x") == "\"#x\"");
 }
 
-TEST_CASE("qd_csv - writer: number format")
-{
-    // Text and value pairs: the fewest of 15, 16, 17 significant digits that read back (Python as the oracle)
-    struct case_t
-    {
-        double v;
-        const char *text;
-    };
-    const case_t cases[] = {{0.0, "0"},
-                            {-0.0, "-0"},
-                            {1.0, "1"},
-                            {0.1, "0.1"},
-                            {0.5, "0.5"},
-                            {100.0, "100"},
-                            {1e5, "100000"},
-                            {1e14, "100000000000000"},
-                            {1e15, "1e+15"},
-                            {123456789012345.0, "123456789012345"},
-                            {1.0 / 3.0, "0.3333333333333333"},
-                            {2.0 / 3.0, "0.6666666666666666"},
-                            {0.1 + 0.2, "0.30000000000000004"},
-                            {1e-5, "1e-05"},
-                            {1e-4, "0.0001"},
-                            {5e-324, "4.94065645841247e-324"},
-                            {1.7976931348623157e308, "1.7976931348623157e+308"},
-                            {2.2250738585072014e-308, "2.2250738585072014e-308"},
-                            {3.141592653589793, "3.141592653589793"},
-                            {-0.5235987755982988, "-0.5235987755982988"},
-                            {1e23, "1e+23"},
-                            {123456789012345678.0, "1.2345678901234568e+17"},
-                            {4.35, "4.35"},
-                            {-2.5e300, "-2.5e+300"},
-                            {299792458.0, "299792458"},
-                            {1.5e-7, "1.5e-07"},
-                            {1e-320, "9.99988867182683e-321"}};
-    for (const case_t &c : cases)
-    {
-        INFO("expected '" << c.text << "'");
-        CHECK(qd_csv::format_number(c.v) == c.text);
-        CHECK(same_bits(std::strtod(c.text, nullptr), c.v)); // the C library as the reader (C locale)
-    }
-    CHECK(qd_csv::format_number(NAN) == "NaN");
-    CHECK(qd_csv::format_number(INFINITY) == "Inf");
-    CHECK(qd_csv::format_number(-INFINITY) == "-Inf");
-
-    // Fixed digits (angle columns): 15 significant digits, not more
-    CHECK(qd_csv::format_number(0.1 + 0.2, 15, 15) == "0.3");
-    CHECK(qd_csv::format_number(0.5235987755982988, 15, 15) == "0.523598775598299");
-    CHECK(qd_csv::format_number(-3.141592653589793, 15, 15) == "-3.14159265358979");
-    CHECK(qd_csv::format_number(1.0 / 3.0, 15, 15) == "0.333333333333333");
-    CHECK(qd_csv::format_number(1.0 / 3.0, 17, 17) == "0.33333333333333331");
-    CHECK(qd_csv::format_number(1.0 / 3.0, 3, 5) == "0.33333");     // the digits are limited by the range
-    CHECK(qd_csv::format_number(0.5, 0, 0) == "0.5");               // limits are clamped to 1 .. 17
-    CHECK(qd_csv::format_number(1.0 / 3.0, 40, 99) == "0.33333333333333331");
-
-    // Read back (with strtod, independent of the unit): 15 digits give an error below half a unit of the 15th digit, which
-    // is 5e-15 for the angles of one turn; the half-degree grid in degrees is bit-identical
-    for (int k = -720; k <= 720; ++k)
-    {
-        const double deg = 0.5 * k;
-        CHECK(same_bits(std::strtod(qd_csv::format_number(deg, 15, 15).c_str(), nullptr), deg));
-    }
-    for (int k = -100; k <= 100; ++k)
-    {
-        const double rad = 0.0314159265358979323846 * k + 1e-3 * (k % 7);
-        CHECK(std::abs(std::strtod(qd_csv::format_number(rad, 15, 15).c_str(), nullptr) - rad) < 1e-14);
-    }
-
-    // Random bit patterns (fixed seed): every finite double reads back bit-identical
-    std::mt19937_64 gen(12345);
-    int n_checked = 0;
-    for (int k = 0; k < 20000; ++k)
-    {
-        const uint64_t bits = gen();
-        double v;
-        std::memcpy(&v, &bits, sizeof(double));
-        if (!std::isfinite(v))
-            continue;
-        REQUIRE(same_bits(std::strtod(qd_csv::format_number(v).c_str(), nullptr), v));
-        ++n_checked;
-    }
-    CHECK(n_checked > 19000);
-    for (int k = 0; k < 5000; ++k) // moderate values too: decimal-like and fractions
-    {
-        const double v = (double)(int)(gen() % 2000001 - 1000000) / (double)(1 + gen() % 997);
-        REQUIRE(same_bits(std::strtod(qd_csv::format_number(v).c_str(), nullptr), v));
-    }
-}
-
-TEST_CASE("qd_csv - format_round_trip reads back as the same float or double")
-{
-    CHECK(qd_csv::format_round_trip(0.1f) == "0.1");
-    CHECK(qd_csv::format_round_trip(-2.5e-7f) == "-2.5e-07");
-    CHECK(qd_csv::format_round_trip(16777216.0f) == "16777216");
-    CHECK(qd_csv::format_round_trip(-0.0f) == "0");
-    CHECK(qd_csv::format_round_trip(-0.0) == "0");
-    CHECK(qd_csv::format_round_trip(0.1) == "0.1");
-    CHECK(qd_csv::format_round_trip(100.0f) == "100");
-    CHECK(qd_csv::format_round_trip(3.5e9) == "3500000000");
-    CHECK(qd_csv::format_round_trip(1.0 / 3.0) == "0.3333333333333333");
-    CHECK(qd_csv::format_round_trip(std::nanf("")) == "NaN");
-    CHECK(qd_csv::format_round_trip(-INFINITY) == "-Inf");
-
-    // Every finite float of random bits reads back (parse_number, then a cast to float) as the same float
-    std::mt19937 gen(4711);
-    int n_checked = 0;
-    for (int k = 0; k < 20000; ++k)
-    {
-        const uint32_t bits = (uint32_t)gen();
-        float v;
-        std::memcpy(&v, &bits, sizeof(float));
-        if (!std::isfinite(v) || v == 0.0f)
-            continue;
-        double w = 0.0;
-        REQUIRE(qd_csv::parse_number(qd_csv::format_round_trip(v), w) == number_status::ok);
-        REQUIRE((float)w == v);
-        ++n_checked;
-    }
-    CHECK(n_checked > 19000);
-}
-
 TEST_CASE("qd_csv - numbers do not depend on the global locale")
 {
     // Oracle: the same texts in the classic locale. The locale must have a decimal comma, so that a locale-dependent
@@ -769,12 +643,12 @@ TEST_CASE("qd_csv - numbers do not depend on the global locale")
             qd_csv::parse_number("-6.28", v1);
             qd_csv::parse_number("1.5e3", v2);
             qd_csv::parse_number("12345678.901234567", v3);
-            t1 = qd_csv::format_number(0.1);
-            t2 = qd_csv::format_number(-2.5e-7);
-            t3 = qd_csv::format_number(1.0 / 3.0);
-            t4 = qd_csv::format_round_trip(0.1f);
+            t1 = qd_num::format(0.1);
+            t2 = qd_num::format(-2.5e-7);
+            t3 = qd_num::format(1.0 / 3.0);
+            t4 = qd_num::format(0.1f);
             T.header = {"v"};
-            T.add_row({qd_csv::format_list({0.25, 1000.5})});
+            T.add_row({qd_num::format(0.25) + "," + qd_num::format(1000.5)});
             file_text = written(T);
             const auto P = parse("a,b\n\"1.25,2.5\",3.75\n");
             CHECK(P.get_list(0, 0) == std::vector<double>{1.25, 2.5});
@@ -787,10 +661,10 @@ TEST_CASE("qd_csv - numbers do not depend on the global locale")
     CHECK(decimal_point == "1,5"); // the locale is a decimal-comma locale
     CHECK(v1 == -6.28);
     CHECK(v2 == 1500.0);
-    CHECK(v3 == 12345678.901234567);
+    CHECK(std::abs(v3 - 12345678.901234567) <= 2e-9);
     CHECK(t1 == "0.1");
-    CHECK(t2 == "-2.5e-07");
-    CHECK(t3 == "0.3333333333333333");
+    CHECK(t2 == "-250e-9");
+    CHECK(t3 == "0.33333334");
     CHECK(t4 == "0.1");
     CHECK(file_text == "v\n\"0.25,1000.5\"\n");
 }
@@ -919,8 +793,8 @@ TEST_CASE("qd_csv - a table of 100,000 rows")
     T.reserve(n_row, n_row * 64);
     for (size_t r = 0; r < n_row; ++r)
         T.add_row({std::to_string(r), "site_" + std::to_string(r % 977) + (r % 5 == 0 ? ",x" : ""),
-                   qd_csv::format_number(0.001 * (double)r), qd_csv::format_number(-1.5 * (double)r),
-                   qd_csv::format_number(1.0 / (double)(r + 1)), "0,90;180,270", r % 3 == 0 ? "" : "n"});
+                   qd_num::format(0.001 * (double)r), qd_num::format(-1.5 * (double)r),
+                   qd_num::format(1.0 / (double)(r + 1)), "0,90;180,270", r % 3 == 0 ? "" : "n"});
 
     temp_file f("test_qd_csv_big.csv");
     qd_csv::write(f.fn, T);
@@ -933,9 +807,8 @@ TEST_CASE("qd_csv - a table of 100,000 rows")
         INFO("row " << r);
         CHECK(R.cell(r, 0) == std::to_string(r));
         CHECK(R.cell(r, 1) == "site_" + std::to_string(r % 977) + (r % 5 == 0 ? ",x" : ""));
-        CHECK(R.get_double(r, 2) == 0.001 * (double)r);
-        CHECK(R.get_double(r, 3) == -1.5 * (double)r);
-        CHECK(R.get_double(r, 4) == 1.0 / (double)(r + 1));
+        for (const auto &[col, ref] : {std::pair<size_t, double>{2, 0.001 * (double)r}, {3, -1.5 * (double)r}, {4, 1.0 / (double)(r + 1)}})
+            CHECK(std::abs(R.get_double(r, col) - ref) <= 1.2e-7 * std::abs(ref)); // single precision
         CHECK(R.cell(r, 6) == (r % 3 == 0 ? "" : "n"));
         CHECK(R.line(r) == r + 2);
     }

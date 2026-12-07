@@ -548,8 +548,8 @@ namespace
                 {
                     fl = qd_layout::floor_from_z(h, r.floor_height);
                     if (fl == 0)
-                        throw std::invalid_argument(std::string("Input '") + (std::isnan(u.z) ? "ut" : "ut_pos") + "': the height " + qd_csv::format_number(h, 6, 15) +
-                                                    " m of a building UT gives a floor above 1000 (floor height " + qd_csv::format_number(r.floor_height, 6, 15) + " m).");
+                        throw std::invalid_argument(std::string("Input '") + (std::isnan(u.z) ? "ut" : "ut_pos") + "': the height " + qd_num::format_message(h) +
+                                                    " m of a building UT gives a floor above 1000 (floor height " + qd_num::format_message(r.floor_height) + " m).");
                 }
                 else if (building && floors) // TR 36.873 Table 6-1: hUT = 3 (n_fl - 1) + 1.5
                 {
@@ -960,8 +960,8 @@ namespace
                 if (attempt == 100)
                     throw std::invalid_argument("No room for the micro sites of " + qd_by_preset(p) + " in the cell of '" + L.tx.name[c] + "', sector " +
                                                 std::to_string(L.tx.sector[c]) + ": " + std::to_string(n_micro) + " sites at least " +
-                                                qd_csv::format_number(d_macro, 6, 15) + " m from the macro sites and " +
-                                                qd_csv::format_number(d_sep, 6, 15) + " m from each other do not fit.");
+                                                qd_num::format_message(d_macro) + " m from the macro sites and " +
+                                                qd_num::format_message(d_sep) + " m from each other do not fit.");
                 M.resize(n_before);
                 for (int n = 0; n < 1000 && M.size() < n_before + n_micro; ++n)
                 {
@@ -1057,7 +1057,7 @@ namespace
         {
             const double street = 2.0 * n_lane * lw + 2.0 * sidewalk;
             if (!(street < dx && street < dy))
-                throw std::invalid_argument("Inputs 'spacing' and 'options': the streets (" + qd_csv::format_number(street, 6, 15) +
+                throw std::invalid_argument("Inputs 'spacing' and 'options': the streets (" + qd_num::format_message(street) +
                                             " m wide with lanes and sidewalks) must be narrower than the spacing of the road grid.");
             const int nx = std::max(1, (int)std::min(1.0e6, std::floor(len / dx + 1.0e-9)));
             const int ny = std::max(1, (int)std::min(1.0e6, std::floor(wid / dy + 1.0e-9)));

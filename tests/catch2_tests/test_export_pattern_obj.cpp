@@ -4,7 +4,8 @@
 
 // Pins down export_pattern_obj: input validation (file extension, folder, non-finite range, radius and field
 // values, all-zero pattern) and the structure of the written OBJ file (finite vertices, each vertex written once,
-// face indices in range). The rendered shape itself is not compared against an oracle.
+// face indices in range), and the shape of an omni pattern (a sphere around the element position). Other rendered shapes
+// are not compared against an oracle.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -15,7 +16,9 @@
 #include <cstdio>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <limits>
+#include <regex>
 #include <set>
 #include <string>
 #include <vector>
@@ -56,6 +59,45 @@ TEST_CASE("Arrayant OBJ Export")
 
     std::remove("testantenna.obj");
     std::remove("testantenna.mtl");
+}
+
+// An omni pattern is drawn as a sphere: every vertex lies at the object radius from the element position (float text)
+TEST_CASE("Arrayant OBJ Export - an omni pattern is a sphere around the element position")
+{
+    auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
+    ant.element_pos = arma::mat({1.5, -2.0, 0.25}).t();
+    quadriga_lib::export_pattern_obj<double>("test_pattern_sphere.obj", ant, 30.0, "jet", 0.5, 2);
+    std::ifstream f("test_pattern_sphere.obj");
+    REQUIRE(f.is_open());
+    size_t n = 0;
+    double max_err = 0.0;
+    std::string line;
+    while (std::getline(f, line))
+        if (line.rfind("v ", 0) == 0)
+        {
+            double x = 0.0, y = 0.0, z = 0.0;
+            REQUIRE(std::sscanf(line.c_str(), "v %lf %lf %lf", &x, &y, &z) == 3);
+            const double r = std::sqrt((x - 1.5) * (x - 1.5) + (y + 2.0) * (y + 2.0) + (z - 0.25) * (z - 0.25));
+            max_err = std::max(max_err, std::abs(r - 0.5));
+            ++n;
+        }
+    f.close();
+    std::ifstream fo("test_pattern_sphere.obj"), fm("test_pattern_sphere.mtl");
+    const std::string obj((std::istreambuf_iterator<char>(fo)), std::istreambuf_iterator<char>());
+    const std::string mtl((std::istreambuf_iterator<char>(fm)), std::istreambuf_iterator<char>());
+    fo.close(), fm.close();
+    std::remove("test_pattern_sphere.obj");
+    std::remove("test_pattern_sphere.mtl");
+    CHECK(n == 42); // icosphere with 2 subdivisions: 10 * 2^2 + 2 vertices
+    CHECK(max_err < 1e-6); // float text: 9 significant digits
+    CHECK(obj.find("\no QuaDRiGa_ANT_" + ant.name + "_000\n") != std::string::npos); // names with leading zeros
+    CHECK(obj.find("\nusemtl QuaDRiGa_ANT_jet_") != std::string::npos);
+    CHECK(mtl.find("\nnewmtl QuaDRiGa_ANT_jet_00\nKd ") != std::string::npos);
+    const std::regex kd_line("\nKd ([^\n]*)\n"), kd_text("[01]\\.[0-9]{6} [01]\\.[0-9]{6} [01]\\.[0-9]{6}");
+    size_t n_kd = 0;
+    for (auto it = std::sregex_iterator(mtl.begin(), mtl.end(), kd_line); it != std::sregex_iterator(); ++it, ++n_kd)
+        CHECK(std::regex_match((*it)[1].str(), kd_text)); // every colour with 6 decimals
+    CHECK(n_kd == 64);
 }
 
 // A subnormal directivity range and a pattern whose peak power is subnormal must not overflow the scale factors to Inf

@@ -38,7 +38,7 @@ class test_case(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.fn = os.path.join(self.tmp.name, "conf_file_write_test.conf")
 
-        # Distinct values: one that needs 17 digits, -0, Inf, a correlation
+        # Distinct values: one that needs 17 digits, -0 (written as 0), Inf, a correlation
         self.scenpar = {"DS_mu": 0.1 + 0.2, "NumClusters": 12.0, "asD_ds": 0.25, "DS_gamma": -0.0,
                         "absTOA_mu": np.inf}
         # PL keys not in sorted order, one with three values
@@ -64,9 +64,9 @@ class test_case(unittest.TestCase):
 
         scenpar, plpar, lsp_xcorr, lsp_xcorr_chk, short_names, ignored_keys = \
             quadriga_lib.gbsm.conf_file_read(self.fn)
-        for key, value in self.scenpar.items():
-            self.assertEqual(scenpar[key], value, key)
-        self.assertTrue(np.signbit(scenpar["DS_gamma"]))
+        for key, value in self.scenpar.items():  # single precision
+            npt.assert_allclose(scenpar[key], value, rtol=1.2e-7, atol=0, err_msg=key)
+        self.assertFalse(np.signbit(scenpar["DS_gamma"]))  # -0 is written as 0
         self.assertEqual(list(plpar), ["model", "B", "A"])
         self.assertEqual(plpar["model"], "logdist")
         npt.assert_array_equal(plpar["B"], self.plpar["B"])
@@ -83,7 +83,7 @@ class test_case(unittest.TestCase):
         self.assertIn("Large scale distributions\n% See: Test reference; Sec0\n", text)
         self.assertIn("Inter-parameter correlations\n% See: Test reference; Sec2\n", text)
         self.assertIn("0.5 to 100 GHz", text)
-        self.assertIn("10 to 1000 m", text)
+        self.assertIn("10 to 1e3 m", text)
         self.assertNotIn("MT antenna height", text)  # row with NaN is not written
 
     def test_round_trip_data_config(self):
@@ -98,12 +98,12 @@ class test_case(unittest.TestCase):
             out = quadriga_lib.gbsm.conf_file_read(fn_out)
             os.remove(fn_out)
 
-            # scenpar: same keys in the same order, same values bit for bit
+            # scenpar: same keys in the same order, same values bit for bit (the shipped files hold few digits)
             self.assertEqual(list(out[0]), list(scenpar), fn)
             npt.assert_array_equal(scenpar_bits(out[0]), scenpar_bits(scenpar), fn)
             self.assertEqual(out[0], scenpar, fn)
 
-            # plpar: same keys in the same order, same values bit for bit
+            # plpar: same keys in the same order, same values bit for bit (the shipped files hold few digits)
             self.assertEqual(list(out[1]), list(plpar), fn)
             for key, value in plpar.items():
                 if key == "model":
@@ -154,7 +154,10 @@ class test_case(unittest.TestCase):
         # write_defaults = True writes all 171 numeric keys, the values do not change
         quadriga_lib.gbsm.conf_file_write(self.fn, self.scenpar, write_defaults=True)
         default_set = quadriga_lib.gbsm.scenpar_validate(self.scenpar)[0]
-        self.assertEqual(quadriga_lib.gbsm.conf_file_read(self.fn)[0], default_set)
+        back = quadriga_lib.gbsm.conf_file_read(self.fn)[0]
+        self.assertEqual(list(back), list(default_set))
+        for key, value in default_set.items():  # single precision
+            npt.assert_allclose(back[key], value, rtol=1.2e-7, atol=0, err_msg=key)
 
         # A key SubpathMethod = 'legacy' is accepted and never written
         self.assertEqual(self.write_text({"SubpathMethod": "legacy"}), ref)

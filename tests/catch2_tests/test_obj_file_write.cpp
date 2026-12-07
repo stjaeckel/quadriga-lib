@@ -16,8 +16,12 @@
 #include <vector>
 #include <array>
 #include <unordered_map>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
+#include <cstring>
 #include <fstream>
+#include <iterator>
 #include <filesystem>
 
 // A 2 x 2 x 2 cube (vertices at +/-1): 8 vertices, 12 triangular faces
@@ -1351,4 +1355,70 @@ TEST_CASE("Test OBJ File Write - Non-finite and very large coordinates")
         m(1, 7) = v;
         CHECK_THROWS_AS(n_vert(m, 0.001), std::invalid_argument);
     }
+}
+
+// Double values in the OBJ, MTL and CSV files read back in single precision (values that are not short decimals)
+TEST_CASE("Test OBJ File Write - Double values read back in single precision")
+{
+    const double a = 1.0 / 3.0, b = 2.0 / 3.0, c = 0.1 + 0.2;
+    arma::mat vert_list = {{a, -b, c}, {1.0 + a, b, -c}, {a, 1.0 + b, c}};
+    arma::umat face_ind = {{0, 1, 2}};
+    arma::mat bsdf(1, 17, arma::fill::value(0.25));
+    bsdf(0, 0) = a, bsdf(0, 4) = b, bsdf(0, 6) = 1.0 + c; // red, roughness, index of refraction
+    std::unordered_map<std::string, std::vector<double>> prop = {{"a", {a}}, {"att", {c}}};
+    quadriga_lib::obj_file_write<double>("test_obj_double_text.obj", arma::mat(), arma::uvec(), arma::uvec{1}, {}, {"wall"},
+                                         nullptr, nullptr, vert_list, face_ind, bsdf, 0.001, arma::uvec(), {"wall"}, prop);
+    arma::mat mesh, bsdf_in;
+    std::unordered_map<std::string, std::vector<double>> prop_in;
+    quadriga_lib::obj_file_read<double>("test_obj_double_text.obj", &mesh, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                        &bsdf_in, "test_obj_double_text.csv", nullptr, nullptr, &prop_in);
+    std::ifstream fo("test_obj_double_text.obj");
+    const std::string obj_text((std::istreambuf_iterator<char>(fo)), std::istreambuf_iterator<char>());
+    fo.close();
+    CHECK(obj_text.find("\nf 1 2 3\n") != std::string::npos); // plain face indices
+    CHECK(obj_text.find("\nv 0.33333334 -0.6666667 0.3\n") != std::string::npos);
+    for (const char *f : {"test_obj_double_text.obj", "test_obj_double_text.mtl", "test_obj_double_text.csv"})
+        std::remove(f);
+    REQUIRE(mesh.n_rows == 1);
+    auto same = [](double x, double y) { return std::abs(x - y) <= 1.2e-7 * std::abs(y); }; // one float unit in the last place
+    for (arma::uword i = 0; i < 3; ++i)
+        for (arma::uword k = 0; k < 3; ++k)
+            CHECK(same(mesh(0, 3 * i + k), vert_list(i, k)));
+    REQUIRE(bsdf_in.n_rows == 1);
+    CHECK(same(bsdf_in(0, 0), a));
+    CHECK(same(bsdf_in(0, 4), b));
+    CHECK(same(bsdf_in(0, 6), 1.0 + c));
+    CHECK(same(prop_in.at("a").at(0), a));
+    CHECK(same(prop_in.at("att").at(0), c));
+}
+
+// A float vertex is read directly from its text, not through a double: 7.038531e-26 (the shortest text of the float
+// 0x15ae43fd) rounds twice through a double and gives the neighbouring float
+TEST_CASE("Test OBJ File Write - Float vertices read back without double rounding")
+{
+    const std::uint32_t u = 0x15ae43fdU;
+    float x;
+    std::memcpy(&x, &u, sizeof(x));
+    arma::fmat mesh = {{x, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, -x}};
+    quadriga_lib::obj_file_write<float>("test_obj_float_text.obj", mesh);
+    arma::fmat back;
+    quadriga_lib::obj_file_read<float>("test_obj_float_text.obj", &back);
+    std::remove("test_obj_float_text.obj");
+    REQUIRE(back.n_rows == 1);
+    REQUIRE(back.n_cols == 9);
+    std::uint32_t v0, v8;
+    std::memcpy(&v0, &back(0, 0), sizeof(v0));
+    std::memcpy(&v8, &back(0, 8), sizeof(v8));
+    CHECK(v0 == u);
+    CHECK(v8 == (u | 0x80000000U));
+}
+
+// A value beyond the range of a float is an error that names the input, before any file is written
+TEST_CASE("Test OBJ File Write - A value beyond single precision is an error")
+{
+    std::remove("test_obj_range.obj");
+    arma::mat mesh = {{0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1e-50}};
+    CHECK_THROWS_WITH(quadriga_lib::obj_file_write<double>("test_obj_range.obj", mesh),
+                      Catch::Matchers::ContainsSubstring("Input 'mesh' has a value (1e-50) beyond the range of single precision"));
+    CHECK(!std::filesystem::exists("test_obj_range.obj"));
 }

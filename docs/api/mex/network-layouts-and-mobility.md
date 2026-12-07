@@ -1089,7 +1089,7 @@ Also in: [C++](../cpp/network-layouts-and-mobility.md#layout_csv_write) · [Pyth
 
 - Writes the Tx nodes to the Tx file and the Rx nodes to the Rx file in the
   [Layout CSV format](../../formats/layout_csv.md); reading the files back gives the same layout within the written digits
-  (9 significant digits, positions 1 µm, times 1 ns), except for `name` and `links`, which are not stored
+  (single precision), except for `name` and `links`, which are not stored
 - Antennas without a description, e.g. a measured array set with [set_antenna_array](#set_antenna_array), are written to QDANT files next
   to the CSV file
 - A failed call leaves the existing files unchanged

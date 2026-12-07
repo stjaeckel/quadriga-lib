@@ -6,16 +6,14 @@
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_arrayant.hpp"
 #include "qd_csv.hpp"
+#include "qd_number_format.hpp"
 
 #include <algorithm>
-#include <clocale>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <limits>
-#include <locale>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -94,10 +92,10 @@ static bool qd_qdant_parse_list(const pugi::xml_node &node, arma::Col<dtype> *va
             size_t j = i;
             while (j < end && !is_sep(s[j]))
                 ++j;
-            double v = 0.0;
+            dtype v = dtype(0); // parsed as dtype: a float directly, not through a double
             if (qd_csv::parse_number(s.substr(i, j - i), v, true) != qd_csv::number_status::ok)
                 return fail();
-            out.push_back((dtype)v), ++n, i = j;
+            out.push_back(v), ++n, i = j;
         }
         if (end == s.size() && n == 0 && n_rows != 0) // blank text after the last ';'
             break;
@@ -512,198 +510,6 @@ static std::string qd_qdant_read_entry(const pugi::xml_node &node_qdant, const s
     return "";
 }
 
-// The number formatters below use snprintf / strtof instead of the std::to_chars float overloads, which need
-// GLIBCXX_3.4.29 (GCC 11) and cannot be loaded by MATLAB versions that ship an older libstdc++ (R2024a). They write
-// the same text as std::to_chars: '.' as decimal point in any locale, shortest form chosen as std::to_chars does.
-
-// Replace the decimal point of the current C locale by '.' (snprintf follows LC_NUMERIC, the file format does not)
-static void qd_qdant_c_decimal_point(char *buf)
-{
-    const char *dp = std::localeconv()->decimal_point;
-    if (dp == nullptr || dp[0] == '\0' || (dp[0] == '.' && dp[1] == '\0'))
-        return;
-    char *pos = std::strstr(buf, dp);
-    if (pos == nullptr)
-        return;
-    const size_t n_dp = std::strlen(dp);
-    *pos = '.';
-    std::memmove(pos + 1, pos + n_dp, std::strlen(pos + n_dp) + 1);
-}
-
-// Append a value rounded to the given number of decimals, without trailing zeros ("-0" is written as "0"), -inf and
-// nan as such; returns true if the written value is not "0"
-static bool qd_qdant_append_fixed(std::string &text, double value, int decimals)
-{
-    if (!std::isfinite(value))
-    {
-        text += std::isnan(value) ? "nan" : (value < 0.0 ? "-inf" : "inf");
-        return true;
-    }
-    // Fast path (same text as "%.*f"): round value * 10^decimals to the nearest integer, ties to even, from the exact
-    // product p + e (fma gives the rounding error e of p); p - n is exact for |p| < 2^52, and e decides only where
-    // p - n is exactly +-0.5
-    static const double scale[] = {1.0, 10.0, 100.0, 1000.0, 10000.0, 100000.0, 1000000.0};
-    if (decimals >= 0 && decimals <= 6)
-    {
-        const double p = value * scale[decimals];
-        if (std::fabs(p) < 4.0e15)
-        {
-            const double e = std::fma(value, scale[decimals], -p);
-            double n = std::nearbyint(p);
-            if (p - n == 0.5 && e > 0.0)
-                n += 1.0;
-            else if (p - n == -0.5 && e < 0.0)
-                n -= 1.0;
-            if (n == 0.0)
-            {
-                text += '0';
-                return false;
-            }
-            unsigned long long m = (unsigned long long)std::fabs(n);
-            char digits[24];
-            int nd = 0;
-            for (; m != 0ULL || nd <= decimals; m /= 10ULL) // at least one digit before the point
-                digits[nd++] = char('0' + (int)(m % 10ULL));
-            int first = 0; // trailing zeros of the decimals are dropped
-            while (first < decimals && digits[first] == '0')
-                ++first;
-            if (n < 0.0)
-                text += '-';
-            for (int i = nd - 1; i >= decimals; --i)
-                text += digits[i];
-            if (first < decimals)
-            {
-                text += '.';
-                for (int i = decimals - 1; i >= first; --i)
-                    text += digits[i];
-            }
-            return true;
-        }
-    }
-
-    char buf[400];
-    int len = std::snprintf(buf, sizeof(buf), "%.*f", decimals, value);
-    if (len < 0 || len >= (int)sizeof(buf))
-    {
-        text += std::to_string(value);
-        return true;
-    }
-    qd_qdant_c_decimal_point(buf);
-    char *end = buf + std::strlen(buf);
-    if (std::find(buf, end, '.') != end)
-    {
-        while (end[-1] == '0')
-            --end;
-        if (end[-1] == '.')
-            --end;
-    }
-    if ((end - buf == 1 && buf[0] == '0') || (end - buf == 2 && buf[0] == '-' && buf[1] == '0'))
-    {
-        text += '0';
-        return false;
-    }
-    text.append(buf, end);
-    return true;
-}
-
-// Append the shortest text that reads back as the same float (the text std::to_chars writes): the fewest significant
-// digits that read back as 'value' (the correctly rounded digits; a neighbour only where they do not read back), then
-// fixed or scientific notation, whichever is shorter, fixed on a tie; an integer in fixed notation is written exactly
-// (33554448, not 33554450). "-0", "inf", "-inf", "nan" and "-nan" as such.
-static void qd_qdant_append_float(std::string &text, float value)
-{
-    if (std::isnan(value))
-    {
-        text += std::signbit(value) ? "-nan" : "nan";
-        return;
-    }
-    if (std::signbit(value))
-        text += '-';
-    if (std::isinf(value))
-    {
-        text += "inf";
-        return;
-    }
-    if (value == 0.0f)
-    {
-        text += '0';
-        return;
-    }
-    const float v = std::fabs(value);
-    const char *dp = std::localeconv()->decimal_point; // strtof reads the decimal point of the C locale
-    if (dp == nullptr || dp[0] == '\0')
-        dp = ".";
-
-    // Significant digits (no trailing zeros) and decimal exponent: v ~ d.ddd * 10^exp10
-    char digits[24] = "";
-    int n_digits = 0, exp10 = 0;
-    for (int prec = 1; prec <= 9 && n_digits == 0; ++prec)
-    {
-        // The correctly rounded prec-digit value, and its neighbours (needed where the float spacing changes)
-        char buf[64];
-        std::snprintf(buf, sizeof(buf), "%.*e", prec - 1, (double)v);
-        unsigned long long d = 0ULL;
-        const char *p = buf;
-        for (; *p != 'e' && *p != '\0'; ++p)
-            if (*p >= '0' && *p <= '9')
-                d = 10ULL * d + (unsigned long long)(*p - '0');
-        const int e0 = (*p == 'e') ? std::atoi(p + 1) : 0;
-        unsigned long long p10 = 1ULL;
-        for (int i = 1; i < prec; ++i)
-            p10 *= 10ULL;
-        for (int k = 0; k < 3 && n_digits == 0; ++k)
-        {
-            unsigned long long c = (k == 0) ? d : (k == 1 ? d - 1ULL : d + 1ULL);
-            int e = e0;
-            if (c < p10) // fewer digits than prec: found at a lower precision if it reads back
-                continue;
-            if (c >= 10ULL * p10) // 10^prec: one digit more in the exponent
-                c /= 10ULL, ++e;
-            char ds[24];
-            std::snprintf(ds, sizeof(ds), "%llu", c);
-            std::string s(1, ds[0]);
-            if (ds[1] != '\0')
-                s += std::string(dp) + (ds + 1);
-            s += "e" + std::to_string(e);
-            if (std::strtof(s.c_str(), nullptr) != v)
-                continue;
-            exp10 = e;
-            std::strcpy(digits, ds);
-            n_digits = (int)std::strlen(digits);
-            while (n_digits > 1 && digits[n_digits - 1] == '0')
-                digits[--n_digits] = '\0';
-        }
-    }
-    if (n_digits == 0) // not reached for finite floats: 9 digits always read back
-    {
-        char buf[64];
-        std::snprintf(buf, sizeof(buf), "%.9g", (double)v);
-        qd_qdant_c_decimal_point(buf);
-        text += buf;
-        return;
-    }
-
-    // Scientific: d[.ddd]e+XX (at least two exponent digits); fixed: digits with the point moved by exp10
-    std::string sci(1, digits[0]);
-    if (n_digits > 1)
-        sci += std::string(".") + (digits + 1);
-    char ebuf[16];
-    std::snprintf(ebuf, sizeof(ebuf), "e%c%02d", exp10 < 0 ? '-' : '+', exp10 < 0 ? -exp10 : exp10);
-    sci += ebuf;
-    std::string fix;
-    if (exp10 < 0)
-        fix = "0." + std::string((size_t)(-exp10 - 1), '0') + digits;
-    else if (n_digits <= exp10 + 1) // integer: its exact value
-    {
-        char buf[64];
-        std::snprintf(buf, sizeof(buf), "%.0f", (double)v);
-        fix = buf;
-    }
-    else
-        fix = std::string(digits, (size_t)exp10 + 1) + "." + (digits + exp10 + 1);
-    text += (fix.size() <= sci.size()) ? fix : sci;
-}
-
 // Decimals of the pattern values, relative to the element peak: the absolute error of every complex sample after
 // rounding its magnitude (dB) and phase (degree) stays at or below 6e-8 times the peak amplitude of the element (half
 // the float resolution). A sample at level x dB (element peak P dB) gets the fewest magnitude decimals k with
@@ -744,7 +550,7 @@ static std::string qd_qdant_float_columns(const arma::Mat<dtype> &values)
                 text += ',';
             else if (c != 0ULL)
                 text += ' ';
-            qd_qdant_append_float(text, (float)values.at(r, c));
+            qd_num::append(text, values.at(r, c));
         }
     return text;
 }
@@ -766,6 +572,11 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const unsigned
 {
     if (input_error != nullptr)
         *input_error = false;
+
+    // The file holds single precision: a value beyond the range of a float is an error before the file is read
+    qd_num::check_range(center_freq, 1, "center_freq");
+    qd_num::check_range(element_pos->memptr(), element_pos->n_elem, "element_pos");
+    qd_num::check_range(reinterpret_cast<const dtype *>(port_weights->memptr()), 2 * port_weights->n_elem, "port_weights");
 
     std::string pfx = "";
     unsigned ID = id;
@@ -871,20 +682,17 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const unsigned
 
     // Write data
     node_arrayant.append_child((pfx + "name").c_str()).text().set(name->c_str());
-    node_arrayant.append_child((pfx + "center_freq").c_str()).text().set(qd_csv::format_round_trip(*center_freq).c_str());
+    node_arrayant.append_child((pfx + "center_freq").c_str()).text().set(qd_num::format(*center_freq).c_str());
 
     arma::uword NoElements = e_theta->n_slices;
     if (NoElements > 1)
         node_arrayant.append_child((pfx + "n_elements").c_str()).text().set(NoElements);
 
-    std::ostringstream strm;
-    strm.imbue(std::locale::classic()); // '.' as decimal point and no digit grouping under any global C++ locale
     std::string str;
 
     // Number formats (single-precision equivalent, see qdant_write): element positions and port weights as the shortest
     // text that reads back as the same float; grids rounded to 0.001 degree; pattern magnitudes (dB) and phases
     // (degree) with decimals relative to the element peak (qd_qdant_decimal_thresholds)
-    const std::streamsize digits_grid = 6;
 
     // Element positions
     if (!element_pos->empty())
@@ -892,26 +700,20 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const unsigned
 
     const dtype rad2deg = dtype(57.295779513082323);
 
-    // Elevation grid
-    strm.precision(digits_grid);
-    arma::Row<dtype> row_vec_tmp = elevation_grid->t() * rad2deg;
-    for (dtype &val : row_vec_tmp)
-        val = dtype(0.001 * std::round((double)val * 1000.0));
-    row_vec_tmp.raw_print(strm);
-    str = strm.str();
-    str.erase(str.size() - 1);
-    node_arrayant.append_child((pfx + "elevation_grid").c_str()).text().set(str.c_str());
-    strm.str("");
-
-    // Azimuth grid
-    row_vec_tmp = azimuth_grid->t() * rad2deg;
-    for (dtype &val : row_vec_tmp)
-        val = dtype(0.001 * std::round((double)val * 1000.0));
-    row_vec_tmp.raw_print(strm);
-    str = strm.str();
-    str.erase(str.size() - 1);
-    node_arrayant.append_child((pfx + "azimuth_grid").c_str()).text().set(str.c_str());
-    strm.str("");
+    // Sampling grids in degree, rounded to 0.001 degree, separated by spaces
+    auto grid_text = [&str](const arma::Col<dtype> &grid)
+    {
+        str.clear();
+        for (arma::uword i = 0; i < grid.n_elem; ++i)
+        {
+            if (i != 0)
+                str += ' ';
+            qd_num::append_fixed(str, (double)grid[i] * 57.295779513082323, 3);
+        }
+        return str.c_str();
+    };
+    node_arrayant.append_child((pfx + "elevation_grid").c_str()).text().set(grid_text(*elevation_grid));
+    node_arrayant.append_child((pfx + "azimuth_grid").c_str()).text().set(grid_text(*azimuth_grid));
 
     // Port weights; an empty one (identity) is written out when the reader would not create it (too many elements)
     arma::Mat<std::complex<dtype>> port_weights_eye;
@@ -982,13 +784,13 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const unsigned
                 while (k < 6 && !(level <= thr.mag[k]))
                     ++k;
                 if (phase == nullptr)
-                    non_zero |= qd_qdant_append_fixed(text, x, k);
+                    non_zero |= qd_num::append_fixed(text, x, k);
                 else
                 {
                     int kp = 0;
                     while (kp < 6 && !(level <= thr.phase[k][kp]))
                         ++kp;
-                    non_zero |= qd_qdant_append_fixed(text, phase->at(r, c), kp);
+                    non_zero |= qd_num::append_fixed(text, phase->at(r, c), kp);
                 }
             }
             text += '\n';
@@ -1060,10 +862,13 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const unsigned
 
     if (layout->empty()) // Layout not given
     {
-        strm.str("");
-        ids.raw_print(strm);
-        str = strm.str();
-        str.erase(str.size() - 1);
+        str.clear();
+        for (arma::uword i = 0; i < ids.n_elem; ++i)
+        {
+            if (i != 0)
+                str += ' ';
+            qd_num::append_int(str, ids[i]);
+        }
         node_layout.text().set(str.c_str());
     }
     else // Layout is given
@@ -1085,12 +890,17 @@ static std::string qd_arrayant_qdant_write(const std::string &fn, const unsigned
             return "Input 'layout' contains an ID that is not in the file.";
         }
 
-        strm.str("");
-        layout->t().raw_print(strm);
-        str = strm.str();
-        std::replace(str.begin(), str.end(), ' ', ',');
-        std::replace(str.begin(), str.end(), '\n', ' ');
-        str.erase(str.size() - 1);
+        // Columns separated by spaces, the IDs within a column by commas
+        str.clear();
+        for (arma::uword c = 0; c < layout->n_cols; ++c)
+            for (arma::uword r = 0; r < layout->n_rows; ++r)
+            {
+                if (r != 0)
+                    str += ',';
+                else if (c != 0)
+                    str += ' ';
+                qd_num::append_int(str, layout->at(r, c));
+            }
         node_layout.text().set(str.c_str());
     }
 
@@ -1277,8 +1087,8 @@ void quadriga_lib::qdant_write(
 - **Empty members**: an empty `element_pos` or empty port weights are not written; [[qdant_read]] returns zeros and
   identity for them. Above 4096 elements the identity port weights are written, because the reader requires them in the
   file
-- **Zeros**: all non-zero pattern samples are written, at any level; exact zeros are written as `-inf` dB. An element
-  that is zero in both field components is written as an all `-inf` `e_theta_mag` node
+- **Zeros**: all non-zero pattern samples are written, at any level; exact zeros are written as `-Inf` dB. An element
+  that is zero in both field components is written as an all `-Inf` `e_theta_mag` node
 
 ## See also:
 - [[qdant_read]] (reads the file back)

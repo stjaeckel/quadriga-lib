@@ -125,7 +125,7 @@ Lb = quadriga_lib.eval_antennas( L, [ 2e9, 3.5e9 ] );                           
 omni = quadriga_lib.generate_antenna( 'omni', 10 );
 Lb = quadriga_lib.set_antenna_array( Lb, omni, false, [], 2e9 );
 Lb = quadriga_lib.set_antenna_array( Lb, omni, false, [], 3.5e9 );
-assert_throws( @() quadriga_lib.eval_antennas( Lb, [ 1e9, 3.5e9 ] ), 'evaluated array at the band 2000000000 Hz' );                  % C++
+assert_throws( @() quadriga_lib.eval_antennas( Lb, [ 1e9, 3.5e9 ] ), 'evaluated array at the band 2e9 Hz' );                  % C++
 
 end
 

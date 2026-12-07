@@ -15,8 +15,6 @@
 #include <fstream>
 #include <functional>
 #include <limits>
-#include <locale>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -591,12 +589,6 @@ static const char *const qd_conf_pl_formulas[][2] = {
      "%\n"
      "%     PL = max( PL_LOS, PLn )\n"}};
 
-// Number text that 'qd_conf_parse_number' reads back to the same double: the fewest of 15, 16, 17 significant digits
-static std::string qd_conf_number(double v)
-{
-    return qd_csv::format_number(v, 15, 17);
-}
-
 // One assignment line: name padded to 19 characters, value padded to 13, comment
 static std::string qd_conf_line(const std::string &name, const std::string &value, const std::string &comment)
 {
@@ -1157,16 +1149,16 @@ Write a QuaDRiGa scenario configuration file
 
 - Writes scenario parameters, path-loss parameters and short names to a [scenario conf file](formats.html#conf), in the
   layout of the conf files of QuaDRiGa; every written file passes [[conf_file_read]] with `validate = true`, without
-  ignored keys and with the same values bit for bit
+  ignored keys and with the same values in single precision
 - The header has the scenario name, `ref`, the validity range and the short names. Up to 10 sections follow, each with
   an optional line `% See: ref; ref_sec` and, for the LSPs and the path-loss model, the formulas as comments. Sections
   by index in `ref_sec`: 0 large-scale distributions, 1 large-scale decorrelation distances, 2 inter-parameter
   correlations, 3 model parameters, 4 small-scale decorrelation distance, 5 ground reflection, 6 absolute TOA, 7
   path-loss model, 8 EoD offset, 9 optional modelling components; 0 to 7 are those of QuaDRiGa, so its 8 section
   references can be passed unchanged
-- Numbers are written independent of the global locale; `Inf`, `-Inf` and `-0` are kept
-- `write_defaults = false`: only keys whose value differs from the default (bit for bit); a section without a
-  written key is left out
+- Numbers are written independent of the global locale; `Inf` and `-Inf` are kept, `-0` is written as `0`
+- `write_defaults = false`: only keys whose value differs from the default in single precision; a
+  section without a written key is left out
 - All inputs are validated before the file is opened: the checks of [[scenpar_validate]]; `pl_model`, the keys of
   `plpar` and the short names are names, the short names distinct; `plpar` has no key `model`, and every key has at
   least one value and no `NaN`; `pl_order` names each key of `plpar` once; `fn`, `ref` and `ref_sec` have no line
@@ -1247,6 +1239,7 @@ void quadriga_lib::conf_file_write(const std::string &fn,
     double val[sizeof(qd_scenpar_keys) / sizeof(qd_scenpar_keys[0])];
     qd_scenpar_values(scenpar, val);
     qd_scenpar_check(val);
+    qd_num::check_range(val, sizeof(val) / sizeof(val[0]), "scenpar"); // the file holds single precision
 
     if (!pl_model.empty() && !qd_conf_is_name(pl_model))
         throw std::invalid_argument("Input 'pl_model' must be empty or one name.");
@@ -1261,6 +1254,7 @@ void quadriga_lib::conf_file_write(const std::string &fn,
         for (double v : entry.second)
             if (std::isnan(v))
                 throw std::invalid_argument("Value of '" + entry.first + "' in 'plpar' must not be NaN.");
+        qd_num::check_range(entry.second.data(), entry.second.size(), "plpar");
         pl_keys.push_back(entry.first);
     }
 
@@ -1296,6 +1290,7 @@ void quadriga_lib::conf_file_write(const std::string &fn,
 
     if (!valid_range.empty() && (valid_range.n_rows != 4 || valid_range.n_cols != 2))
         throw std::invalid_argument("Input 'valid_range' must have size [4, 2].");
+    qd_num::check_range(valid_range.memptr(), valid_range.n_elem, "valid_range");
 
     // Header: scenario name, reference, validity range, short names
     std::string out = "% Config file for scenario \"" + scenario + "\"\n";
@@ -1313,7 +1308,7 @@ void quadriga_lib::conf_file_write(const std::string &fn,
         {
             const double lo = valid_range.at(r, 0), hi = valid_range.at(r, 1);
             if (!std::isnan(lo) && !std::isnan(hi))
-                block += label[r][0] + qd_conf_number(lo) + (lo == hi ? "" : " to " + qd_conf_number(hi)) + label[r][1];
+                block += label[r][0] + qd_num::format(lo) + (lo == hi ? "" : " to " + qd_num::format(hi)) + label[r][1];
         }
         if (!block.empty())
             out += "\n" + block;
@@ -1335,20 +1330,20 @@ void quadriga_lib::conf_file_write(const std::string &fn,
 
     // Frequency in the overview formulas; with 'LSP_fc_min' > 0 lower frequencies are raised to it
     const double fc_min = get("LSP_fc_min");
-    const std::string f_ghz = fc_min > 0.0 ? "max( fGHz, " + qd_conf_number(fc_min) + " )" : "fGHz";
+    const std::string f_ghz = fc_min > 0.0 ? "max( fGHz, " + qd_num::format(fc_min) + " )" : "fGHz";
 
     // Append the term ± abs(c) · var to 's'; nothing if c is 0
     auto add = [](std::string &s, double c, const std::string &var)
     {
         if (c != 0.0)
-            s += (c < 0.0 ? " - " : " + ") + qd_conf_number(std::abs(c)) + " * " + var;
+            s += (c < 0.0 ? " - " : " + ") + qd_num::format(std::abs(c)) + " * " + var;
     };
 
     // Overview term: m ± g · log10( omega + fGHz ) ± e · log10( d2D ) ± z · log10( hBS ) ± a · log10( alpha_rad )
     auto term = [&add, &f_ghz](double m, double g, double omega, double e, double z, double a)
     {
-        std::string s = qd_conf_number(m);
-        add(s, g, "log10( " + (omega != 0.0 ? qd_conf_number(omega) + " + " : std::string()) + f_ghz + " )");
+        std::string s = qd_num::format(m);
+        add(s, g, "log10( " + (omega != 0.0 ? qd_num::format(omega) + " + " : std::string()) + f_ghz + " )");
         add(s, e, "log10( d2D )"), add(s, z, "log10( hBS )"), add(s, a, "log10( alpha_rad )");
         return s;
     };
@@ -1364,7 +1359,7 @@ void quadriga_lib::conf_file_write(const std::string &fn,
                 continue;
             std::string s;
             if (get(p + (mu ? "_gamma" : "_delta")) != 0.0)
-                s += ", " + qd_conf_number(1.0 - get(p + "_omega")) + " GHz";
+                s += ", " + qd_num::format(1.0 - get(p + "_omega")) + " GHz";
             if (get(p + (mu ? "_epsilon" : "_kappa")) != 0.0)
                 s += ", 1 m TX-RX dist.";
             if (get(p + (mu ? "_zeta" : "_tau")) != 0.0)
@@ -1396,7 +1391,7 @@ void quadriga_lib::conf_file_write(const std::string &fn,
             {
                 std::string value, comment;
                 for (double v : plpar.at(key))
-                    value += (value.empty() ? "" : " ") + qd_conf_number(v);
+                    value += (value.empty() ? "" : " ") + qd_num::format(v);
                 for (const auto &c : qd_conf_pl_comments)
                     if (key == c[0] && (c[1][0] == 0 || pl_model == c[1]))
                     {
@@ -1418,7 +1413,7 @@ void quadriga_lib::conf_file_write(const std::string &fn,
             for (arma::uword i = 0; i < qd_scenpar_n_key; ++i)
             {
                 const qd_scenpar_key &k = qd_scenpar_keys[i];
-                if (k.sec == sec && (write_defaults || std::memcmp(&val[i], &k.def, sizeof(double)) != 0))
+                if (k.sec == sec && (write_defaults || qd_num::format(val[i]) != qd_num::format(k.def))) // as written
                     list.push_back({k.par, k.row < 0 ? 0u : unsigned(k.row * 8 + k.col), i});
             }
             if (list.empty())
@@ -1441,14 +1436,14 @@ void quadriga_lib::conf_file_write(const std::string &fn,
                             add(mean, get("ES_D_mu_C"), "abs( hUT - hBS )");
                             add(mean, get("ES_D_mu_D"), "max( hUT - hBS, 0 )");
                             if (get("ES_D_mu_min") != -QD_INF)
-                                mean = "max( " + qd_conf_number(get("ES_D_mu_min")) + ", " + mean + " )";
+                                mean = "max( " + qd_num::format(get("ES_D_mu_min")) + ", " + mean + " )";
                         }
                         if (p == "DS" && get("DS_VS") > 0.0) // InF: volume-to-surface term before the mean
                         {
                             const double m = get("DS_mu");
-                            mean = "log10( " + qd_conf_number(get("DS_VS_a")) + " * V/S + " +
-                                   qd_conf_number(get("DS_VS_b")) + " )" + (std::signbit(m) ? " - " : " + ") +
-                                   qd_conf_number(std::abs(m)) + mean.substr(qd_conf_number(m).size());
+                            mean = "log10( " + qd_num::format(get("DS_VS_a")) + " * V/S + " +
+                                   qd_num::format(get("DS_VS_b")) + " )" + (std::signbit(m) ? " - " : " + ") +
+                                   qd_num::format(std::abs(m)) + mean.substr(qd_num::format(m).size());
                         }
                         body += mean + " + ";
                     }
@@ -1466,11 +1461,8 @@ void quadriga_lib::conf_file_write(const std::string &fn,
                     body += r == 3 ? "% R = |  " : "%     |  ";
                     for (int c = 0; c < 8; ++c)
                     {
-                        std::ostringstream os;
-                        os.imbue(std::locale::classic());
-                        os.precision(2);
-                        os << X[c * 8 + r];
-                        const std::string t = os.str()[0] == '-' ? os.str() : " " + os.str();
+                        const std::string v = qd_num::format(qd_num::round_digits(X[c * 8 + r], 2));
+                        const std::string t = v[0] == '-' ? v : " " + v;
                         body += t + std::string(t.size() < 7 ? 7 - t.size() : 0, ' ');
                     }
                     body += "| " + std::string(qd_conf_lsp[r][1]) + "\n";
@@ -1482,7 +1474,7 @@ void quadriga_lib::conf_file_write(const std::string &fn,
                 if (n == 0 ? !body.empty() : list[n].par != list[n - 1].par)
                     body += "\n";
                 const arma::uword i = list[n].ind;
-                body += qd_conf_line(qd_scenpar_keys[i].name, qd_conf_number(val[i]),
+                body += qd_conf_line(qd_scenpar_keys[i].name, qd_num::format(val[i]),
                                      qd_scenpar_keys[i].comment + at_suffix(qd_scenpar_keys[i].name));
             }
         }
