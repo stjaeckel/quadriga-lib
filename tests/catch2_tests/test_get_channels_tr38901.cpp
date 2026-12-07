@@ -222,12 +222,12 @@ TEST_CASE("get_channels_tr38901 - a UT at the position of a site throws where it
     P(2, 0) = 24.9;
     CHECK(call(P, true).size() == 2);
 
-    // At the wrap image +a1 of BS1: with wrap, the link uses that image and throws; without wrap, it uses the real site
+    // At the wrap image +a1 of BS1: the drop checks the wrap images with and without wrap
     const auto L0 = quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {0.0});
     REQUIRE(L0.wrap.n_cols == 2);
     const arma::mat Pw = arma::vec{L0.wrap(0, 0), L0.wrap(1, 0), 25.0};
     CHECK(qd_layout_throws([&] { call(Pw, true); }).find("site 'BS1'") != std::string::npos);
-    CHECK(call(Pw, false).size() == 1);
+    CHECK(qd_layout_throws([&] { call(Pw, false); }).find("site 'BS1'") != std::string::npos);
 }
 
 TEST_CASE("get_channels_tr38901 - the minimum distance applies to the random UTs only")

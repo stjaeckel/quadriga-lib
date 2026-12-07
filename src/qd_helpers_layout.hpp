@@ -806,18 +806,6 @@ namespace qd_layout
         return fl <= 1000.0 ? (int)std::max(fl, 1.0) : 0;
     }
 
-    // generate_layout with the UTs at the positions 'ut_pos' ([3, n_pos], checked, NaN z = the rule of the site) placed before
-    // the drop, with the rules of the preset; quadriga_lib::generate_layout calls it without positions. A placed UT at a site
-    // throws; 'link_wrap' = false: the links will use the real sites only (the wrap images are not checked)
-    // Used by:
-    // - generate_layout.cpp (generate_layout)
-    // - get_channels_tr38901.cpp (get_channels_tr38901)
-    quadriga_lib::layout generate_layout(const std::string &type, arma::uword n_ut, const quadriga_lib::double_list &center_freq,
-                                         const quadriga_lib::double_list &spacing, const quadriga_lib::double_list &grid,
-                                         const quadriga_lib::double_list &area, const quadriga_lib::double_list &bs, const quadriga_lib::double_list &ut,
-                                         const quadriga_lib::double_list &indoor, const std::unordered_map<std::string, std::vector<double>> &options,
-                                         bool per_cell, arma::sword seed, const quadriga_lib::double_mat &ut_pos, bool link_wrap);
-
     // Sets 'links.i_conf' and 'links.gbsm_seed' to the conf and seed that the channel pipeline derives from the edited 'los'
     // and 'indoor' of each link, so that the links describe the simulated state; the channels stay the same
     // Used by:

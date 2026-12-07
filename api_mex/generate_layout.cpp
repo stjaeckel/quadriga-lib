@@ -24,7 +24,7 @@ Network layout from a preset: BS sites and a drop of UTs
 ## Usage:
 ```
 layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, ...
-    options, flags, seed );
+    options, flags, seed, ut_pos );
 ```
 
 ## Inputs:
@@ -65,6 +65,10 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
   effect for the TR 37.885
     presets
 - **`seed`** — Seed >= 0; -1 = system random device; default: -1
+- **`ut_pos`** — UTs at given positions in [m], e.g. a line of positions from a site. They come first (`UT1`, `UT2`, …
+  in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these. A NaN z gets the usual UT
+  height (Notes); a UT within 1e-4 m of a site or of its wrap images has no link and throws; not for the road presets;
+  `[3, n_pos]`; default: `[]`
 
 ## Outputs:
 - **`layout`** — Layout struct, fields in [[layout]]
@@ -136,6 +140,9 @@ layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) 
     buildings, 50 % in cars) and SMa (80 % in buildings, 90 % of them residential, 20 % in cars), from spatially
     correlated fields at the UT positions (TR 38.901 clause 7.6.3.3); `d2d_in` up to 25 m (UMi, UMa, SMa commercial) or
     10 m (RMa, SMa residential)
+- **UTs at given positions** (`ut_pos`) get the drop rules of the site with the nearest wrap image, as in
+  [[drop_terminals]]: O2I state from the fields at their position, floor, `d2d_in`, heading, speed and direction; a
+  finite z is used as given, NaN gives the `ut` height or that of the scenario; no minimum distance and no drop area
 - **Reproducibility**: the layout is a function of the seed and does not depend on the thread count; seed -1 draws a
   seed, which is stored in `layout.seed`
 
@@ -147,7 +154,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 1 || nrhs > 12)
+    if (nrhs < 1 || nrhs > 13)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 1)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -161,9 +168,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const auto options = (nrhs < 10) ? std::unordered_map<std::string, std::vector<double>>() : qd_mex_layout_options(prhs[9], "options");
     const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 11) ? nullptr : prhs[10], {"percell"}, "flags");
     const arma::sword seed = (nrhs < 12) ? -1 : (arma::sword)qd_mex_get_seed(prhs[11], "seed");
+    const arma::mat ut_pos = (nrhs < 13) ? arma::mat() : qd_mex_get_Mat<double>(prhs[12], false, "ut_pos");
 
     quadriga_lib::layout layout;
-    CALL_QD(layout = quadriga_lib::generate_layout(type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, options, flags, seed));
+    CALL_QD(layout = quadriga_lib::generate_layout(type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, options, flags, seed, ut_pos));
 
     plhs[0] = qd_mex_layout2struct(layout);
 }

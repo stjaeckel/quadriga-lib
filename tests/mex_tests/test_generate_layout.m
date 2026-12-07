@@ -55,6 +55,11 @@ Lh = quadriga_lib.generate_layout( '38.901_InH_Open', 0, [], [], [], [], [], [],
 assertEqual( size( Lh.tx.pos ), [ 3, 12 ] );
 assertEqual( Lh.tx.pos(:, [ 1, 12 ]), [ -50, 50; -10, 10; 3, 3 ] );
 assertEqual( size( Lh.wrap ), [ 0, 0 ] );
+Lp = quadriga_lib.generate_layout( '38.901_InH_Open', 1, [], [], [], [], [], [], [], [], 'percell', 5, [ 10; 5; NaN ] );  % a UT at a given position first
+assertEqual( size( Lp.rx.pos ), [ 3, 13 ] );
+assertEqual( Lp.rx.pos(:, 1), [ 10; 5; 1 ] );
+Lq = quadriga_lib.generate_layout( '38.901_InH_Open', 1, [], [], [], [], [], [], [], [], 'percell', 5 );
+assertEqual( Lp.rx.pos(:, 2:end), Lq.rx.pos );
 
 %% Outputs: none
 quadriga_lib.generate_layout( '38.901_InH_Open', 0, [], [], [], [], [], [], [], [], 'percell', 5 );
@@ -66,7 +71,7 @@ assertTrue( isequaln( L5, L4 ) );
 
 %% Errors
 assert_throws( @() quadriga_lib.generate_layout(), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.generate_layout( '38.901_UMa', 1, [], [], [], [], [], [], [], [], 'percell', 1, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.generate_layout( '38.901_UMa', 1, [], [], [], [], [], [], [], [], 'percell', 1, [], 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out2( '38.901_UMa' ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.generate_layout( 1 ), 'Input ''type'' must be a string' );
 assert_throws( @() quadriga_lib.generate_layout( '38.901_UMa', 1.5 ), 'Input ''n_ut'' must be' );

@@ -228,7 +228,8 @@ namespace quadriga_lib
         const double_list &indoor = {},         // [indoor ratio, min floors, max floors, floor height in [m]]
         const std::unordered_map<std::string, std::vector<double>> &options = {}, // Scenario-specific values, e.g. {"p_residential", {0.8}}
         const flag_list &flags = {"percell"},   // Options "percell" (n_ut per cell; without it, n_ut in total)
-        arma::sword seed = -1);                 // Seed of the drop, -1 = system random device; stored as layout.seed
+        arma::sword seed = -1,                  // Seed of the drop, -1 = system random device; stored as layout.seed
+        const double_mat &ut_pos = {});         // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
 
     // Drop UTs into the cells of the Tx side of a layout, replacing the Rx side
     // - Cells are the Voronoi regions of the sites (with the wrap images), split into wedges around the sector headings

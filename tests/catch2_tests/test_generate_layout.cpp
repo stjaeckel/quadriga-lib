@@ -795,6 +795,37 @@ TEST_CASE("generate_layout - seeds and determinism")
     CHECK(qd_layout_diff(I, I2, 1.2e-7, 1.0e-3, 1.0e-5, true) == "");
 }
 
+TEST_CASE("generate_layout - UTs at given positions")
+{
+    // The placed UTs come first; the random UTs keep x and y (floor and heading follow the renamed UT); the same as
+    // drop_terminals with ut_pos
+    const arma::mat P = {{100.0, -150.0}, {50.0, 80.0}, {1.5, NaN}};
+    const auto A = quadriga_lib::generate_layout("38.901_UMa", 2, {}, {}, {1.0}, {}, {}, {}, {}, {}, "percell", 11);
+    const auto B = quadriga_lib::generate_layout("38.901_UMa", 2, {}, {}, {1.0}, {}, {}, {}, {}, {}, "percell", 11, P);
+    REQUIRE(B.rx.n_node() == A.rx.n_node() + 2);
+    CHECK(arma::approx_equal(B.rx.pos.cols(0, 1).rows(0, 1), P.rows(0, 1), "absdiff", 0.0));
+    CHECK(B.rx.pos(2, 0) == 1.5);
+    CHECK(B.rx.pos(2, 1) >= 1.5); // NaN z: the UMa rule (outdoor 1.5 m or a floor)
+    CHECK(arma::approx_equal(B.rx.pos.submat(0, 2, 1, B.rx.pos.n_cols - 1), A.rx.pos.rows(0, 1), "absdiff", 1.0e-9));
+    CHECK(B.rx.name[0] == "UT1");
+    auto D = quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, "percell", 11);
+    quadriga_lib::drop_terminals(D, 2, {}, {}, {}, {}, "percell", 11, P);
+    CHECK(qd_layout_diff(B, D) == "");
+
+    // Only placed UTs with n_ut = 0; errors: a UT at a site or at a wrap image, the road presets, the shape
+    const auto W = quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, "percell", 1);
+    REQUIRE(W.wrap.n_cols == 2);
+    CHECK(quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, "percell", 11, P).rx.n_node() == 2);
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, "percell", 1, arma::mat(arma::vec{0.0, 0.0, 25.0})); }),
+              "Input 'ut_pos': the UT of column 0 is at the position of site 'BS1'"));
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, "percell", 1, arma::mat(arma::vec{W.wrap(0, 0), W.wrap(1, 0), 25.0})); }),
+              "at the position of site 'BS1'"));
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {}, {}, "percell", 1, arma::mat(arma::vec{0.0, 0.0, 1.5})); }) ==
+          "Input 'ut_pos' cannot be used with the road presets.");
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, "percell", 1, arma::mat(arma::vec{1.0, 2.0})); }) ==
+          "Input 'ut_pos' must have 3 rows (x, y, z), but has 2.");
+}
+
 TEST_CASE("generate_layout - center_freq is stored")
 {
     const auto L = quadriga_lib::generate_layout("38.901_UMa", 1, {3.5e9, 28e9}, {}, {0.0});

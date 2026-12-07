@@ -108,6 +108,19 @@ class test_case(unittest.TestCase):
         Lk = quadriga_lib.layout.generate_layout("38.901_UMa", center_freq=np.array([3.5e9]), grid=[0, np.nan, 1])
         npt.assert_array_equal(Lk["center_freq"], [3.5e9])
 
+    def test_ut_pos(self):
+        # UTs at given positions first, then the random ones at their x and y; keyword-only
+        P = np.array([[100.0, -150.0], [50.0, 80.0], [1.5, np.nan]])
+        A = quadriga_lib.layout.generate_layout("38.901_UMa", 2, grid=[1], seed=11)
+        B = quadriga_lib.layout.generate_layout("38.901_UMa", 2, grid=[1], seed=11, ut_pos=P)
+        self.assertEqual(B["rx"]["pos"].shape[1], A["rx"]["pos"].shape[1] + 2)
+        npt.assert_array_equal(B["rx"]["pos"][:2, :2], P[:2])
+        npt.assert_allclose(B["rx"]["pos"][:2, 2:], A["rx"]["pos"][:2], atol=1e-9)
+        C = quadriga_lib.layout.generate_layout("38.901_InH_Open", 0, seed=2, ut_pos=[10.0, 5.0, np.nan])
+        npt.assert_array_equal(C["rx"]["pos"], [[10.0], [5.0], [1.0]])  # NaN z: the InH height
+        with self.assertRaisesRegex(ValueError, "Input 'ut_pos' cannot be used with the road presets."):
+            quadriga_lib.layout.generate_layout("37.885_Highway", 0, ut_pos=[0.0, 0.0, 1.5])
+
     def test_errors(self):
         with self.assertRaisesRegex(TypeError, "incompatible function arguments"):  # the tuples are keyword-only
             quadriga_lib.layout.generate_layout("38.901_UMa", 1, None, [1000, np.nan])

@@ -93,7 +93,7 @@ Simulation settings:
 - **`ut_pos`** — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the origin), e.g. a
   line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs
   per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a
-  site (with `'wrap'`, also of a wrap image) has no link and raises an error; `[3, n_pos]`; default: `[]`
+  site or of a wrap image raises an error; `[3, n_pos]`; default: `[]`
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: `{}`
 
 ## Outputs:

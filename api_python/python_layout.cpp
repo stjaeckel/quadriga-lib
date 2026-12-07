@@ -55,6 +55,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("options") = py::none(),
           py::arg("flags") = py::none(),
           py::arg("seed") = -1,
+          py::arg("ut_pos") = py::none(),
           qd_python_doc("layout.generate_layout"));
 
     m.def("drop_terminals", &drop_terminals,

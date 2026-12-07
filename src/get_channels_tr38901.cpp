@@ -122,7 +122,7 @@ Simulation settings:
 - **`ut_pos`** *(optional)* — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the
   origin), e.g. a line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the
   `n_ut` random UTs per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes); a UT
-  within 1e-4 m of a site (with `"wrap"`, also of a wrap image) has no link and throws; `[3, n_pos]`
+  within 1e-4 m of a site or of a wrap image throws; `[3, n_pos]`
 - **`config_dirs`** *(optional)* — Folders with own scenario files (`.conf`), searched before the shipped ones
 
 ## Outputs:
@@ -284,7 +284,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     if (family == "InF_HH" && los == "nlos")
         throw std::invalid_argument("Input 'los' cannot be 'nlos' for 'InF_HH', which is always LOS.");
 
-    layout L = qd_layout::generate_layout(preset, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, {}, true, seed, ut_pos_in, wrap);
+    layout L = generate_layout(preset, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, {}, "percell", seed, ut_pos_in);
     if (!wrap) // The drop is in the wrapped cluster, the links use the real sites
         L.wrap.reset();
     for (const auto &[a, rx] : {std::make_pair(&bs_array, false), std::make_pair(&ut_array, true)})

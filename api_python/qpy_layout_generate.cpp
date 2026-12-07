@@ -22,7 +22,7 @@ Network layout from a preset: BS sites and a drop of UTs
 ## Usage:
 ```
 layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacing, grid, area, bs, ut, \
-    indoor, options, flags, seed )
+    indoor, options, flags, seed, ut_pos )
 ```
 
 ## Inputs:
@@ -62,6 +62,10 @@ layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacin
   - `"percell"`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells; no effect for the TR 37.885
     presets
 - **`seed`** — Seed >= 0; -1 = system random device; default: -1
+- **`ut_pos`** — UTs at given positions in [m], e.g. a line of positions from a site. They come first (`UT1`, `UT2`, …
+  in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these. A NaN z gets the usual UT
+  height (Notes); a UT within 1e-4 m of a site or of its wrap images has no link and raises; not for the road presets;
+  `(3, n_pos)`; default: `None`
 
 ## Outputs:
 - **`layout`** — Layout dict, keys in [[layout]]
@@ -133,6 +137,9 @@ layout = qd.layout.set_antenna( layout, "3GPP", {"panel": [4, 4, 1, 2]} )
     buildings, 50 % in cars) and SMa (80 % in buildings, 90 % of them residential, 20 % in cars), from spatially
     correlated fields at the UT positions (TR 38.901 clause 7.6.3.3); `d2d_in` up to 25 m (UMi, UMa, SMa commercial) or
     10 m (RMa, SMa residential)
+- **UTs at given positions** (`ut_pos`) get the drop rules of the site with the nearest wrap image, as in
+  [[drop_terminals]]: O2I state from the fields at their position, floor, `d2d_in`, heading, speed and direction; a
+  finite z is used as given, NaN gives the `ut` height or that of the scenario; no minimum distance and no drop area
 - **Reproducibility**: the layout is a function of the seed and does not depend on the thread count; seed -1 draws a
   seed, which is stored in `layout["seed"]`
 
@@ -153,7 +160,8 @@ py::dict generate_layout(const std::string &type,
                          py::handle indoor,
                          py::handle options,
                          py::handle flags,
-                         long long seed)
+                         long long seed,
+                         py::handle ut_pos)
 {
     const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
     const auto spacing_a = qd_python_numpy2arma_Col<double>(spacing, true);
@@ -164,9 +172,10 @@ py::dict generate_layout(const std::string &type,
     const auto indoor_a = qd_python_numpy2arma_Col<double>(indoor, true);
     const auto options_m = qd_pl_options(options, "options");
     const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"percell"}, "flags");
+    const auto ut_pos_a = qd_python_numpy2arma_Mat<double>(ut_pos, true);
 
     const auto lay = quadriga_lib::generate_layout(type, n_ut, center_freq_a, spacing_a, grid_a, area_a, bs_a, ut_a, indoor_a,
-                                                   options_m, flags_l, (arma::sword)seed);
+                                                   options_m, flags_l, (arma::sword)seed, ut_pos_a);
     return qd_python_layout2dict(lay);
 }
 
