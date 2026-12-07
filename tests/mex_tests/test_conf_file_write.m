@@ -134,9 +134,9 @@ assert_throws( @() quadriga_lib.conf_file_write( fn, s, pl, {}, '', {}, [], {}, 
 assert_throws( @() out1( fn, s ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.conf_file_write( fn, 5 ), 'Input ''scenpar'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.conf_file_write( fn, struct( 'DS_mu', [1, 2] ) ), ...
-    'Field ''DS_mu'' must be a real numeric scalar.' );
+    'Input ''scenpar'': field ''DS_mu'' must be a real numeric scalar.' );
 assert_throws( @() quadriga_lib.conf_file_write( fn, struct( 'SubpathMethod', 1 ) ), ...
-    'Field ''SubpathMethod'' must be a string.' );
+    'Input ''scenpar'': field ''SubpathMethod'' must be a string.' );
 assert_throws( @() quadriga_lib.conf_file_write( fn, s, 'nlos' ), 'Input ''plpar'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.conf_file_write( fn, s, struct( 'model', 1 ) ), 'Field ''model'' must be a string.' );
 assert_throws( @() quadriga_lib.conf_file_write( fn, s, struct( 'A', 1 + 2i ) ), ...

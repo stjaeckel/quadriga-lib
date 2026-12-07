@@ -187,6 +187,26 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Input 'ut_pos': the UT of column 0 is at the position of site 'BS1'"):  # no link
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, grid=[0], ut_pos=[0.0, 0.0, 25.0])
 
+    def test_scenpar(self):
+        # Overrides at all BS nodes: one cluster (the LOS path) and the ground reflection give 2 paths per channel; the
+        # layout keeps them
+        P = np.array([[100.0, 300.0, 1751.0], [0.0, 0.0, 0.0], [1.5, 1.5, 1.5]])
+        sp = {"GR_enabled": 1, "NumClusters": 1, "SF_sigma": 0}
+        chan, _, layout, _ = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, seed=1, grid=[0], indoor=[0.0], ut_pos=P,
+                                                          los="los", output="rays", flags=["pathloss"], scenpar=sp)
+        self.assertEqual([np.asarray(c["coeff"][0]).shape[2] for c in chan], [2, 2, 2])
+        n = layout["tx"]["pos"].shape[1]
+        self.assertEqual(sorted(layout["tx"]["scenpar_override"]), sorted(sp))
+        for k, v in sp.items():
+            npt.assert_array_equal(layout["tx"]["scenpar_override"][k], np.full(n, float(v)))
+        one = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, seed=1, grid=[0], indoor=[0.0], ut_pos=P, los="los",
+                                           output="rays", flags=["pathloss"], scenpar={"NumClusters": 1})[0]
+        self.assertEqual([np.asarray(c["coeff"][0]).shape[2] for c in one], [1, 1, 1])  # without the ground reflection
+        with self.assertRaisesRegex(ValueError, "Input 'scenpar': 'Foo' is not a scenario parameter."):
+            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", grid=[0], scenpar={"Foo": 1})
+        with self.assertRaisesRegex(ValueError, "Input 'scenpar' must be a dict or None."):
+            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", grid=[0], scenpar=[1])
+
     def test_defaults_and_keywords(self):
         # Positional center_freq; the default is 3.5 GHz; other optional arguments are keyword-only; None = default
         chan = quadriga_lib.channel.tr38901(self.bs, self.ut, "InH_Open", None, seed=1, spacing=None, grid=None, area=None, bs=None, ut=None,

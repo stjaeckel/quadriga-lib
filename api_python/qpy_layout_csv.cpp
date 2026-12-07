@@ -135,7 +135,7 @@ Layout dict
 | `floor` | int32, `(n_row,)` | Floor number from 1, -1 = from z in m: round((z - 1.5) / 3) + 1 (3 m floor height), at least 1; a floor above 1000 is an error in a building; empty = all -1 |
 | `d2d_in` | `(n_row,)` | Indoor 2D distance in [m], NaN = draw; empty = all NaN |
 | `clutter` | `(3, n_node)` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN |
-| `scenpar_override` | dict of `(n_node,)` | Overrides of scenario parameters by key, NaN = none |
+| `scenpar_override` | dict of `(n_node,)` | Overrides of scenario parameters by key, NaN = none; `NumClusters` may be below the `NumClusters_min` of the conf |
 | `seed` | int64, `(n_node,)` | Seed of the site, -1 = derived from the seed of the layout; empty = all -1 |
 | `relative` | uint32, `(n_node,)` | 1 = orientation relative to the direction of motion; empty = all 0 |
 | `cell` | uint32, `(n_node,)` | Tx nodes only: 0 = the site has no drop cells of its own ([[drop_terminals]]); empty = all 1 |

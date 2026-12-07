@@ -1015,7 +1015,7 @@ Generate the channels of a TR 38.901 scenario in one call
 chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901( bs_array, ut_array, scenario, \
     center_freq, *, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, los, \
     output, attach, links, flags, o2i_low, bandwidth, n_ray_max, ut_pos, \
-    config_dirs, stack, strict )
+    scenpar, config_dirs, stack, strict )
 ```
 
 ## Inputs:
@@ -1082,6 +1082,10 @@ Simulation settings:
   line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs
   per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a
   site or of a wrap image raises an error; `(3, n_pos)` or `(3,)`; default: None
+- **`scenpar`** — Dict of overrides of scenario parameters at all BS nodes, as in [[generate_layout]]; e.g. with
+  `los` = `"los"`, `{"GR_enabled": 1, "NumClusters": 1, "SF_sigma": 0}` gives the LOS path and its ground reflection
+  without shadow fading. The reflection is in the channels and the RSRP, not in the `"large_scale"` coupling gain;
+  default: None
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: None
 - **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
@@ -1132,6 +1136,11 @@ H = qd.channel.freq_response( chan[0]["coeff"], chan[0]["delay"], np.linspace(0,
 P = np.array([[50.0, 100.0, 200.0, 400.0], [0.0, 0.0, 0.0, 0.0], [1.5, 1.5, 1.5, 1.5]])
 chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=0, seed=1, grid=[0],
                                                       indoor=[0], ut_pos=P, flags="pathloss" )
+
+# The same UTs: the LOS path and its ground reflection (TR 38.901 clause 7.6.8) without shadow fading
+sp = {"GR_enabled": 1, "NumClusters": 1, "SF_sigma": 0}
+chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=0, seed=1, grid=[0],
+                                                      indoor=[0], ut_pos=P, los="los", scenpar=sp )
 ```
 
 ## Notes:
@@ -1211,6 +1220,7 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
                                const double bandwidth,
                                unsigned long long n_ray_max,
                                py::handle ut_pos,
+                               py::handle scenpar,
                                py::handle config_dirs,
                                py::handle stack,
                                const py::handle &strict)
@@ -1236,6 +1246,7 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
     const auto vec = [](py::handle h) { return qd_python_numpy2arma_Col<double>(h, true); };
     const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"pathloss", "wrap"}, "flags");
     const auto ut_pos_a = qd_python_numpy2arma_Mat<double>(ut_pos, true);
+    const auto scenpar_m = qd_python_dict2scenpar(scenpar, "scenpar");
     const auto config_dirs_v = qd_pl_config_dirs(config_dirs);
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
@@ -1245,7 +1256,7 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
     const auto chan = quadriga_lib::get_channels_tr38901(bs_a, ut_a, scenario, center_freq.is_none() ? arma::vec{3.5e9} : vec(center_freq), n_ut, (arma::sword)seed, vec(spacing),
                                                          vec(grid), vec(area), vec(bs), vec(ut), vec(indoor), vec(time_grid), method, los,
                                                          output, attach, links, flags_l, o2i_low, bandwidth,
-                                                         (arma::uword)n_ray_max, ut_pos_a, config_dirs_v, &gain_dB, &lay, &chan_ind);
+                                                         (arma::uword)n_ray_max, ut_pos_a, scenpar_m, config_dirs_v, &gain_dB, &lay, &chan_ind);
     return py::make_tuple(qd_python_channel2list(chan, false, stack_b), qd_python_copy2numpy(&gain_dB), qd_python_layout2dict(lay),
                           qd_python_copy2numpy<arma::uword, py::ssize_t>(&chan_ind));
 }

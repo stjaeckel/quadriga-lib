@@ -53,6 +53,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     double bandwidth = 0.0,
     arma::uword n_ray_max = 100,
     const double_mat &ut_pos = {},
+    const std::unordered_map<std::string, double> &scenpar = {},
     const std::vector<std::string> &config_dirs = {},
     arma::mat *gain_dB = nullptr,
     layout *layout_out = nullptr,
@@ -123,6 +124,10 @@ Simulation settings:
   origin), e.g. a line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the
   `n_ut` random UTs per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes); a UT
   within 1e-4 m of a site or of a wrap image throws; `[3, n_pos]`
+- **`scenpar`** *(optional)* — Overrides of scenario parameters at all BS nodes, as in [[generate_layout]]; e.g.
+  with `los` = `"los"`, `{{"GR_enabled", 1.0}, {"NumClusters", 1.0}, {"SF_sigma", 0.0}}` gives the LOS path and its
+  ground reflection without shadow fading. The reflection is in the channels and the RSRP, not in the `"large_scale"`
+  coupling gain
 - **`config_dirs`** *(optional)* — Folders with own scenario files (`.conf`), searched before the shipped ones
 
 ## Outputs:
@@ -170,6 +175,12 @@ const arma::mat P = {{50.0, 100.0, 200.0, 400.0}, {0.0, 0.0, 0.0, 0.0}, {1.5, 1.
 auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {}, {},
                                              {0.0}, {}, "", "auto", "taps", "large_scale", "serving",
                                              "pathloss", NAN, 0.0, 100, P);
+
+// The LOS path and its ground reflection (TR 38.901 clause 7.6.8) without shadow fading (input 24, scenpar)
+auto c4 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {}, {},
+                                             {0.0}, {}, "", "los", "taps", "large_scale", "serving",
+                                             "pathloss", NAN, 0.0, 100, P,
+                                             {{"GR_enabled", 1.0}, {"NumClusters", 1.0}, {"SF_sigma", 0.0}});
 ```
 
 ## Notes:
@@ -232,7 +243,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     arma::uword n_ut, arma::sword seed, const double_list &spacing_in, const double_list &grid_in, const double_list &area_in, const double_list &bs_in,
     const double_list &ut_in, const double_list &indoor_in, const double_list &time_grid_in, const std::string &method, const std::string &los,
     const std::string &output, const std::string &attach, const std::string &links, const flag_list &flags, double o2i_low,
-    double bandwidth, arma::uword n_ray_max, const double_mat &ut_pos_in, const std::vector<std::string> &config_dirs, arma::mat *gain_dB, layout *layout_out, arma::umat *chan_ind)
+    double bandwidth, arma::uword n_ray_max, const double_mat &ut_pos_in, const std::unordered_map<std::string, double> &scenpar,
+    const std::vector<std::string> &config_dirs, arma::mat *gain_dB, layout *layout_out, arma::umat *chan_ind)
 {
     const arma::vec &center_freq = center_freq_in.vec();
     const arma::vec &spacing = spacing_in.vec();
@@ -284,7 +296,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     if (family == "InF_HH" && los == "nlos")
         throw std::invalid_argument("Input 'los' cannot be 'nlos' for 'InF_HH', which is always LOS.");
 
-    layout L = generate_layout(preset, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, {}, "percell", seed, ut_pos_in);
+    layout L = generate_layout(preset, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, {}, scenpar, "percell", seed, ut_pos_in);
     if (!wrap) // The drop is in the wrapped cluster, the links use the real sites
         L.wrap.reset();
     for (const auto &[a, rx] : {std::make_pair(&bs_array, false), std::make_pair(&ut_array, true)})

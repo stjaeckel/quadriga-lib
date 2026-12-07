@@ -121,6 +121,15 @@ class test_case(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Input 'ut_pos' cannot be used with the road presets."):
             quadriga_lib.layout.generate_layout("37.885_Highway", 0, ut_pos=[0.0, 0.0, 1.5])
 
+    def test_scenpar(self):
+        # One value per key for all BS nodes; keyword-only
+        L = quadriga_lib.layout.generate_layout("38.901_UMa", 1, grid=[1], seed=3, scenpar={"SF_sigma": 0, "GR_enabled": 1})
+        n = L["tx"]["pos"].shape[1]
+        npt.assert_array_equal(L["tx"]["scenpar_override"]["SF_sigma"], np.zeros(n))
+        npt.assert_array_equal(L["tx"]["scenpar_override"]["GR_enabled"], np.ones(n))
+        with self.assertRaisesRegex(ValueError, "Input 'scenpar': the value of 'SF_sigma' must be finite."):
+            quadriga_lib.layout.generate_layout("38.901_UMa", 1, grid=[1], scenpar={"SF_sigma": np.nan})
+
     def test_errors(self):
         with self.assertRaisesRegex(TypeError, "incompatible function arguments"):  # the tuples are keyword-only
             quadriga_lib.layout.generate_layout("38.901_UMa", 1, None, [1000, np.nan])

@@ -682,6 +682,8 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
         const auto ov = L.tx.scenpar_override.find("LOS_state_lambda");
         if (ov != L.tx.scenpar_override.end() && !std::isnan(ov->second[i_node]))
             lam = ov->second[i_node];
+        if (!(lam >= 0.0 && std::isfinite(lam)))
+            throw std::invalid_argument("Site '" + L.tx.name[i_node] + "': Value of 'LOS_state_lambda' must be finite and >= 0.");
         const std::vector<arma::uword> &ls = kv.second;
         const arma::uword n = (arma::uword)ls.size();
         arma::mat xy(n, 2);
@@ -1081,6 +1083,9 @@ namespace
                     for (const auto &kv : L.tx.scenpar_override)
                         if (!std::isnan(kv.second[i_node]))
                             G.sp[kv.first] = kv.second[i_node];
+                    const auto nm = L.tx.scenpar_override.find("NumClusters_min");
+                    if (nm == L.tx.scenpar_override.end() || std::isnan(nm->second[i_node])) // NumClusters may be below that of the conf
+                        G.sp["NumClusters_min"] = std::min(G.sp["NumClusters_min"], G.sp["NumClusters"]);
                     if (!L.tx.scenpar_override.empty())
                         qd_named("Site '" + L.tx.name[i_node] + "': ", [&]
                                  { quadriga_lib::scenpar_validate(G.sp); });

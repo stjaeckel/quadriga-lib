@@ -190,6 +190,7 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("bandwidth") = 0.0,
           py::arg("n_ray_max") = 100,
           py::arg("ut_pos") = py::none(),
+          py::arg("scenpar") = py::none(),
           py::arg("config_dirs") = py::none(),
           py::arg("stack") = false,
           py::arg("strict") = py::none(),

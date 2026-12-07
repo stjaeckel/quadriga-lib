@@ -220,7 +220,7 @@ sl.SubpathMethod = 'mmMAGIC';
 assert_throws( @() quadriga_lib.gbsm_init( sl, 'lsf', 7 ), ...
     'Value ''mmMAGIC'' of ''SubpathMethod'' is not supported; only ''legacy'' is accepted.' );
 sl.SubpathMethod = 5;
-assert_throws( @() quadriga_lib.gbsm_init( sl, 'lsf', 7 ), 'Field ''SubpathMethod'' must be a string.' );
+assert_throws( @() quadriga_lib.gbsm_init( sl, 'lsf', 7 ), 'Input ''scenpar'': field ''SubpathMethod'' must be a string.' );
 assertFalse( isfield( quadriga_lib.scenpar_validate( sp ), 'SubpathMethod' ) );          % outputs have no such field
 
 end

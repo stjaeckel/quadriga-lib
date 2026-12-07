@@ -99,12 +99,12 @@ assert_throws( @() out4x( in ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.scenpar_validate( 5 ), 'must be a 1x1 struct' );
 assert_throws( @() quadriga_lib.scenpar_validate( 'legacy' ), 'must be a 1x1 struct' );
 assert_throws( @() quadriga_lib.scenpar_validate( [in, in] ), 'must be a 1x1 struct' );
-assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu', [1, 2]) ), 'Field ''DS_mu'' must be a real numeric scalar.' );
-assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu', []) ), 'Field ''DS_mu'' must be a real numeric scalar.' );
-assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu', 'abc') ), 'Field ''DS_mu'' must be a real numeric scalar.' );
-assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu', 1+2j) ), 'Field ''DS_mu'' must be a real numeric scalar.' );
-assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu', {{1}}) ), 'Field ''DS_mu'' must be a real numeric scalar.' );
-assert_throws( @() quadriga_lib.scenpar_validate( struct('SubpathMethod', 5) ), 'Field ''SubpathMethod'' must be a string.' );
+assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu', [1, 2]) ), 'Input ''scenpar_in'': field ''DS_mu'' must be a real numeric scalar.' );
+assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu', []) ), 'Input ''scenpar_in'': field ''DS_mu'' must be a real numeric scalar.' );
+assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu', 'abc') ), 'Input ''scenpar_in'': field ''DS_mu'' must be a real numeric scalar.' );
+assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu', 1+2j) ), 'Input ''scenpar_in'': field ''DS_mu'' must be a real numeric scalar.' );
+assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu', {{1}}) ), 'Input ''scenpar_in'': field ''DS_mu'' must be a real numeric scalar.' );
+assert_throws( @() quadriga_lib.scenpar_validate( struct('SubpathMethod', 5) ), 'Input ''scenpar_in'': field ''SubpathMethod'' must be a string.' );
 assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu_typo', 1) ), 'Unknown key ''DS_mu_typo''' );      % C++
 assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu_typo', 1), {} ), 'Unknown key ''DS_mu_typo''' );
 assert_throws( @() quadriga_lib.scenpar_validate( struct('GR_epsilon', 10) ), 'Unknown key ''GR_epsilon''' );     % not supported

@@ -188,7 +188,7 @@ The Tx nodes or the Rx nodes of a layout, as a table of flat arrays
 | `arma::s32_vec floor` | `[n_row]` | Floor number from 1, -1 = from z in m: round((z - 1.5) / 3) + 1 (3 m floor height), at least 1; a floor above 1000 is an error in a building; empty = all -1 |
 | `arma::vec d2d_in` | `[n_row]` | Indoor 2D distance in [m], NaN = draw; empty = all NaN |
 | `arma::mat clutter` | `[3, n_node]` | `d_clutter`, `r_clutter` and `h_clutter`, NaN = model default; empty = all NaN |
-| `std::unordered_map<std::string, arma::vec> scenpar_override` | each `[n_node]` | Overrides of scenario parameters by key, NaN = none |
+| `std::unordered_map<std::string, arma::vec> scenpar_override` | each `[n_node]` | Overrides of scenario parameters by key, NaN = none; `NumClusters` may be below the `NumClusters_min` of the conf |
 | `arma::s64_vec seed` | `[n_node]` | Seed of the site, -1 = derived from the seed of the layout; empty = all -1 |
 | `arma::u32_vec relative` | `[n_node]` | 1 = orientation relative to the direction of motion; empty = all 0 |
 | `arma::u32_vec cell` | `[n_node]` | Tx nodes only: 0 = the site has no drop cells of its own ([[drop_terminals]]); empty = all 1 |
@@ -1533,7 +1533,7 @@ arma::uvec quadriga_lib::set_grip(
 ```
 // UT side spatial non-stationarity of TR 38.901 Table 7.8-6C, config A
 auto layout = quadriga_lib::generate_layout("38.901_UMi", 10, {7e9}, {}, {}, {}, {}, {}, {}, {},
-                                            "percell", 1);
+                                            {}, "percell", 1);
 arma::uvec grip = quadriga_lib::set_grip(layout, {{"locations", {1, 7, 3, 5}}});
 ```
 

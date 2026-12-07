@@ -26,7 +26,7 @@ Generate the channels of a TR 38.901 scenario in one call
 [ chan, gain_dB, layout, chan_ind ] = quadriga_lib.get_channels_tr38901( bs_array, ut_array, ...
     scenario, center_freq, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, ...
     los, output, attach, links, flags, o2i_low, bandwidth, n_ray_max, ...
-    ut_pos, config_dirs );
+    ut_pos, scenpar, config_dirs );
 ```
 
 ## Inputs:
@@ -94,6 +94,10 @@ Simulation settings:
   line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs
   per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a
   site or of a wrap image raises an error; `[3, n_pos]`; default: `[]`
+- **`scenpar`** — Struct of overrides of scenario parameters at all BS nodes, as in [[generate_layout]]; e.g. with
+  `los` = `'los'`, `struct('GR_enabled', 1, 'NumClusters', 1, 'SF_sigma', 0)` gives the LOS path and its ground
+  reflection without shadow fading. The reflection is in the channels and the RSRP, not in the `'large_scale'`
+  coupling gain; default: `[]`
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: `{}`
 
 ## Outputs:
@@ -137,6 +141,11 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, []
 P = [ 50, 100, 200, 400; 0, 0, 0, 0; 1.5, 1.5, 1.5, 1.5 ];
 chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], 0, [], '', ...
     [], [], [], [], 'pathloss', [], [], [], P );
+
+% The LOS path and its ground reflection (TR 38.901 clause 7.6.8) without shadow fading (input 24, scenpar)
+sp = struct( 'GR_enabled', 1, 'NumClusters', 1, 'SF_sigma', 0 );
+chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], 0, [], '', ...
+    'los', [], [], [], 'pathloss', [], [], [], P, sp );
 ```
 
 ## Notes:
@@ -198,7 +207,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 3 || nrhs > 24)
+    if (nrhs < 3 || nrhs > 25)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 4)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -226,7 +235,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const double bandwidth = (nrhs < 21) ? 0.0 : qd_mex_get_scalar<double>(prhs[20], "bandwidth", 0.0);
     const arma::uword n_ray_max = (nrhs < 22) ? 100 : qd_mex_get_scalar<arma::uword>(prhs[21], "n_ray_max", 100);
     const arma::mat ut_pos = (nrhs < 23) ? arma::mat() : qd_mex_get_Mat<double>(prhs[22], false, "ut_pos");
-    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 24) ? nullptr : prhs[23]);
+    const auto scenpar = (nrhs < 24) ? std::unordered_map<std::string, double>() : qd_mex_struct2scenpar(prhs[23], "scenpar");
+    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 25) ? nullptr : prhs[24]);
 
     std::vector<quadriga_lib::channel<double>> chan;
     arma::mat gain_dB;
@@ -234,7 +244,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::umat chan_ind;
     CALL_QD(chan = quadriga_lib::get_channels_tr38901(bs_array, ut_array, scenario, center_freq, n_ut, seed, spacing, grid, area, bs, ut,
                                                       indoor, time_grid, method, los, output, attach, links, flags, o2i_low,
-                                                      bandwidth, n_ray_max, ut_pos, config_dirs,
+                                                      bandwidth, n_ray_max, ut_pos, scenpar, config_dirs,
                                                       (nlhs > 1) ? &gain_dB : nullptr, (nlhs > 2) ? &layout : nullptr,
                                                       (nlhs > 3) ? &chan_ind : nullptr));
 

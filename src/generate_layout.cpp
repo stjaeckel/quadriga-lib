@@ -1262,6 +1262,7 @@ quadriga_lib::layout quadriga_lib::generate_layout(
     const double_list &ut = {},
     const double_list &indoor = {},
     const std::unordered_map<std::string, std::vector<double>> &options = {},
+    const std::unordered_map<std::string, double> &scenpar = {},
     const flag_list &flags = {"percell"},
     arma::sword seed = -1,
     const double_mat &ut_pos = {});
@@ -1299,6 +1300,10 @@ quadriga_lib::layout quadriga_lib::generate_layout(
 - **`options`** *(optional)* — One value per key: `p_residential` (SMa), the share of residential buildings in [0, 1];
   `config` (M.2412), `service` (`M.2412_UrbanMacro`), `h_micro` (`M.2412_DenseUrban` config 3) in [m]; `lane_width` in
   [m], `n_lane` (1 to 100), `p_truck` in [0, 1] (TR 37.885); other keys throw
+- **`scenpar`** *(optional)* — Overrides of scenario parameters (keys of [[conf_file_read]]), one finite value per key,
+  e.g. `{{"GR_enabled", 1.0}}`; stored in `layout.tx.scenpar_override` of all BS nodes, they apply to all link states
+  (LOS, NLOS, O2I). `NumClusters` may be set below the `NumClusters_min` of a conf. Keys that
+  the layout functions do not read (`IO_state_lambda`, `O2I_d2D_in_max`) throw; not for the road presets
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"percell"}`; a
   given list replaces the default list
   - `"percell"`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells; no effect for the TR 37.885
@@ -1315,7 +1320,7 @@ quadriga_lib::layout quadriga_lib::generate_layout(
 ## Example:
 ```
 quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", 10, {3.5e9}, {}, {}, {}, {},
-    {NAN, NAN, NAN, 0.0, 90.0}, {}, {}, "percell", 42);
+    {NAN, NAN, NAN, 0.0, 90.0}, {}, {}, {}, "percell", 42);
 quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 4, 1, 2}}});
 ```
 
@@ -1395,9 +1400,17 @@ MD!*/
 quadriga_lib::layout quadriga_lib::generate_layout(const std::string &type, arma::uword n_ut, const double_list &center_freq_in, const double_list &spacing_in,
                                                    const double_list &grid_in, const double_list &area_in, const double_list &bs_in, const double_list &ut_in,
                                                    const double_list &indoor_in, const std::unordered_map<std::string, std::vector<double>> &options,
-                                                   const flag_list &flags, arma::sword seed, const double_mat &ut_pos_in)
+                                                   const std::unordered_map<std::string, double> &scenpar, const flag_list &flags, arma::sword seed,
+                                                   const double_mat &ut_pos_in)
 {
     flags.check({"percell"});
+    for (const auto &[key, value] : scenpar)
+    {
+        if (const std::string e = qd_layout::qd_scenpar_override_problem(key); !e.empty())
+            throw std::invalid_argument("Input 'scenpar': " + e + ".");
+        if (!std::isfinite(value))
+            throw std::invalid_argument("Input 'scenpar': the value of '" + key + "' must be finite.");
+    }
     const bool per_cell = flags.has("percell");
     const arma::mat ut_pos = qd_ut_pos(ut_pos_in);
     const arma::vec &center_freq = center_freq_in.vec();
@@ -1442,8 +1455,12 @@ quadriga_lib::layout quadriga_lib::generate_layout(const std::string &type, arma
     {
         if (!ut_pos.is_empty())
             throw std::invalid_argument("Input 'ut_pos' cannot be used with the road presets.");
+        if (!scenpar.empty())
+            throw std::invalid_argument("Input 'scenpar' cannot be used with the road presets.");
         return L;
     }
+    for (const auto &[key, value] : scenpar) // Replaces a value of the preset (InF and InH: DS_VS, absTOA_Lmax)
+        L.tx.scenpar_override[key] = arma::vec(L.tx.n_node(), arma::fill::value(value));
     qd_check_n_ut(n_ut, L.tx.n_node(), per_cell);
 
     // The micro sites ('cell' = 0) keep their minimum distance, ut entry 1 if given

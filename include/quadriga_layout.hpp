@@ -227,6 +227,7 @@ namespace quadriga_lib
         const double_list &ut = {},             // [height, min 2D distance, speed, bank, tilt, heading] in [m], [m], [m/s], [deg]
         const double_list &indoor = {},         // [indoor ratio, min floors, max floors, floor height in [m]]
         const std::unordered_map<std::string, std::vector<double>> &options = {}, // Scenario-specific values, e.g. {"p_residential", {0.8}}
+        const std::unordered_map<std::string, double> &scenpar = {},             // Overrides of scenario parameters at all BS nodes, e.g. {{"SF_sigma", 0.0}}
         const flag_list &flags = {"percell"},   // Options "percell" (n_ut per cell; without it, n_ut in total)
         arma::sword seed = -1,                  // Seed of the drop, -1 = system random device; stored as layout.seed
         const double_mat &ut_pos = {});         // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
@@ -357,6 +358,7 @@ namespace quadriga_lib
         double bandwidth = 0.0,                              // Bandwidth in [Hz] for the rays per cluster of the _LB methods (init_link_states); 0 = array size only
         arma::uword n_ray_max = 100,                         // Upper limit of the rays per cluster of the _LB methods
         const double_mat &ut_pos = {},                       // UT positions in [m], placed before the random UTs, [3, n_pos]; NaN z = scenario height
+        const std::unordered_map<std::string, double> &scenpar = {}, // Overrides of scenario parameters, as in generate_layout
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder
         arma::mat *gain_dB = nullptr,                        // Optional output: coupling gain or RSRP in [dB], [n_ut_total, n_bs_node]
         layout *layout_out = nullptr,                        // Optional output: the layout with links and pairing

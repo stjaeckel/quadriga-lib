@@ -22,7 +22,7 @@ Network layout from a preset: BS sites and a drop of UTs
 ## Usage:
 ```
 layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacing, grid, area, bs, ut, \
-    indoor, options, flags, seed, ut_pos )
+    indoor, options, scenpar, flags, seed, ut_pos )
 ```
 
 ## Inputs:
@@ -57,6 +57,11 @@ layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacin
 - **`options`** — Dict with one value per key: `p_residential` (SMa), the share of residential buildings in [0, 1];
   `config` (M.2412), `service` (`M.2412_UrbanMacro`), `h_micro` (`M.2412_DenseUrban` config 3) in [m]; `lane_width` in
   [m], `n_lane` (1 to 100), `p_truck` in [0, 1] (TR 37.885); other keys raise an error; default: `None`
+- **`scenpar`** — Dict of overrides of scenario parameters (keys of [[conf_file_read]]), one finite value per key, e.g.
+  `{"GR_enabled": 1}`; stored in `layout["tx"]["scenpar_override"]` of all BS nodes, they apply to all link states
+  (LOS, NLOS, O2I). `NumClusters` may be set below the `NumClusters_min` of a conf. Keys that
+  the layout functions do not read (`IO_state_lambda`, `O2I_d2D_in_max`) raise an error; not for the road presets;
+  default: `None`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = `["percell"]`; a given list replaces the default list
   - `"percell"`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells; no effect for the TR 37.885
@@ -159,6 +164,7 @@ py::dict generate_layout(const std::string &type,
                          py::handle ut,
                          py::handle indoor,
                          py::handle options,
+                         py::handle scenpar,
                          py::handle flags,
                          long long seed,
                          py::handle ut_pos)
@@ -171,11 +177,12 @@ py::dict generate_layout(const std::string &type,
     const auto ut_a = qd_python_numpy2arma_Col<double>(ut, true);
     const auto indoor_a = qd_python_numpy2arma_Col<double>(indoor, true);
     const auto options_m = qd_pl_options(options, "options");
+    const auto scenpar_m = qd_python_dict2scenpar(scenpar, "scenpar");
     const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"percell"}, "flags");
     const auto ut_pos_a = qd_python_numpy2arma_Mat<double>(ut_pos, true);
 
     const auto lay = quadriga_lib::generate_layout(type, n_ut, center_freq_a, spacing_a, grid_a, area_a, bs_a, ut_a, indoor_a,
-                                                   options_m, flags_l, (arma::sword)seed, ut_pos_a);
+                                                   options_m, scenpar_m, flags_l, (arma::sword)seed, ut_pos_a);
     return qd_python_layout2dict(lay);
 }
 

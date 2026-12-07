@@ -374,7 +374,7 @@ inline std::vector<quadriga_lib::channel<double>> qd_mex_struct2channel(const mx
 // - 'SubpathMethod' (a field of QuaDRiGa's structs) must be the string 'legacy'; it is accepted and ignored
 // - Field names are not checked here, quadriga_lib::scenpar_validate rejects unknown names
 // - Empty input ([] or a struct without fields) gives an empty map
-// - 'var_name' is used in the error message for a wrong input type
+// - 'var_name' names the input in the error messages
 inline std::unordered_map<std::string, double> qd_mex_struct2scenpar(const mxArray *input,
                                                                      const std::string &var_name = "scenpar")
 {
@@ -392,7 +392,7 @@ inline std::unordered_map<std::string, double> qd_mex_struct2scenpar(const mxArr
         if (name == "SubpathMethod")
         {
             if (data == nullptr || !mxIsChar(data))
-                mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Field 'SubpathMethod' must be a string.");
+                mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s", ("Input '" + var_name + "': field 'SubpathMethod' must be a string.").c_str());
             const std::string value = qd_mex_get_string(data);
             if (value != "legacy")
                 mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s", ("Value '" + value + "' of 'SubpathMethod' is not supported; only 'legacy' is accepted.").c_str());
@@ -401,7 +401,7 @@ inline std::unordered_map<std::string, double> qd_mex_struct2scenpar(const mxArr
         {
             if (data == nullptr || mxGetNumberOfElements(data) != 1 || mxIsComplex(data) ||
                 !(mxIsNumeric(data) || mxIsLogical(data)))
-                mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s", ("Field '" + name + "' must be a real numeric scalar.").c_str());
+                mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s", ("Input '" + var_name + "': field '" + name + "' must be a real numeric scalar.").c_str());
             scenpar[name] = qd_mex_get_scalar<double>(data, name);
         }
     }

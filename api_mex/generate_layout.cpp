@@ -24,7 +24,7 @@ Network layout from a preset: BS sites and a drop of UTs
 ## Usage:
 ```
 layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, ...
-    options, flags, seed, ut_pos );
+    options, scenpar, flags, seed, ut_pos );
 ```
 
 ## Inputs:
@@ -59,10 +59,15 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
 - **`options`** — Struct with one value per field: `p_residential` (SMa), the share of residential buildings in [0, 1];
   `config` (M.2412), `service` (`M.2412_UrbanMacro`), `h_micro` (`M.2412_DenseUrban` config 3) in [m]; `lane_width` in
   [m], `n_lane` (1 to 100), `p_truck` in [0, 1] (TR 37.885); other fields raise an error; default: `[]`
+- **`scenpar`** — Struct of overrides of scenario parameters (fields of [[conf_file_read]]), one finite value per field,
+  e.g. `struct('GR_enabled', 1)`; stored in `layout.tx.scenpar_override` of all BS nodes, they apply to all link
+  states (LOS, NLOS, O2I). `NumClusters` may be set below the `NumClusters_min` of a conf.
+  Fields that the layout functions do not read (`IO_state_lambda`, `O2I_d2D_in_max`) raise an error; not for the
+  road presets; default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'percell'}`; `{}` = none; a given list
-  replaces the default list - `'percell'`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells; no
-  effect for the TR 37.885
+  replaces the default list
+  - `'percell'`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells; no effect for the TR 37.885
     presets
 - **`seed`** — Seed >= 0; -1 = system random device; default: -1
 - **`ut_pos`** — UTs at given positions in [m], e.g. a line of positions from a site. They come first (`UT1`, `UT2`, …
@@ -76,7 +81,7 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
 ## Example:
 ```
 layout = quadriga_lib.generate_layout( '38.901_UMa', 10, 3.5e9, [], [], [], [], [NaN NaN NaN 0 90], ...
-    [], [], [], 42 );
+    [], [], [], [], 42 );
 layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) );
 ```
 
@@ -154,7 +159,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 1 || nrhs > 13)
+    if (nrhs < 1 || nrhs > 14)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 1)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -166,12 +171,13 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec area = qd_mex_layout_vec(nrhs, prhs, 5, "area"), bs = qd_mex_layout_vec(nrhs, prhs, 6, "bs");
     const arma::vec ut = qd_mex_layout_vec(nrhs, prhs, 7, "ut"), indoor = qd_mex_layout_vec(nrhs, prhs, 8, "indoor");
     const auto options = (nrhs < 10) ? std::unordered_map<std::string, std::vector<double>>() : qd_mex_layout_options(prhs[9], "options");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 11) ? nullptr : prhs[10], {"percell"}, "flags");
-    const arma::sword seed = (nrhs < 12) ? -1 : (arma::sword)qd_mex_get_seed(prhs[11], "seed");
-    const arma::mat ut_pos = (nrhs < 13) ? arma::mat() : qd_mex_get_Mat<double>(prhs[12], false, "ut_pos");
+    const auto scenpar = (nrhs < 11) ? std::unordered_map<std::string, double>() : qd_mex_struct2scenpar(prhs[10], "scenpar");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 12) ? nullptr : prhs[11], {"percell"}, "flags");
+    const arma::sword seed = (nrhs < 13) ? -1 : (arma::sword)qd_mex_get_seed(prhs[12], "seed");
+    const arma::mat ut_pos = (nrhs < 14) ? arma::mat() : qd_mex_get_Mat<double>(prhs[13], false, "ut_pos");
 
     quadriga_lib::layout layout;
-    CALL_QD(layout = quadriga_lib::generate_layout(type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, options, flags, seed, ut_pos));
+    CALL_QD(layout = quadriga_lib::generate_layout(type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, options, scenpar, flags, seed, ut_pos));
 
     plhs[0] = qd_mex_layout2struct(layout);
 }

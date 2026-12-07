@@ -53,6 +53,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("ut") = py::none(),
           py::arg("indoor") = py::none(),
           py::arg("options") = py::none(),
+          py::arg("scenpar") = py::none(),
           py::arg("flags") = py::none(),
           py::arg("seed") = -1,
           py::arg("ut_pos") = py::none(),
