@@ -43,8 +43,9 @@ mesh, vert_list, face_ind, obj_ind, obj_names, mtl_ind, mtl_names, bsdf, csv_ind
 - **`fn`** — Path to the `.obj` file; empty loads only the material table
 - **`fn_csv`** — Path to an EM/acoustic material CSV; must contain a `name` column. Unmatched faces map
   to index 0 (no material) unless the flag `"strictmtl"` is set; empty uses the built-in default table; default: `""`
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"strictmtl"`: raise when a `usemtl` material is absent from the table; without it, such faces map to index 0
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"strictmtl"`: raise when a `usemtl` material is absent from the table; without it, such faces map to
+  index 0
     (no material)
 
 ## Outputs:
@@ -157,8 +158,8 @@ vert_list_out, face_ind_out = quadriga_lib.RTtools.obj_file_write( fn, mesh, obj
     dot, must be the `csv_names` entry of the face's `csv_ind` (`csv_ind` 0: no entry may match)
 - **`csv_names`** — EM/acoustic material names (the full table), unique, not empty, without comma, line break or leading `#` or `"`; list of str; required to write the `.csv`; default: None
 - **`csv_prop`** — Material properties as a `dict`; each key is one CSV column mapping to a 1D array of length `len(csv_names)`; default: None
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"defaults"`: also write the canonical columns absent from `csv_prop`, using their defaults
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"defaults"`: also write the canonical columns absent from `csv_prop`, using their defaults
   - `"split"`: split each object into connected components
 
 ## Outputs:

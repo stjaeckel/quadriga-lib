@@ -35,8 +35,8 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
   cell array `[n_link, 1]` of `1xN` struct arrays, `N = 1` or `n_freq`; default: `{}`
 - **`i_freq`** — Frequency index into `layout.center_freq`, 1-based; default: 1
 - **`i_tx_port`** — Port of the Tx antennas, 1-based; default: 1
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default: none
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
 
 ## Outputs:

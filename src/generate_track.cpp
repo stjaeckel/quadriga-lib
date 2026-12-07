@@ -501,7 +501,7 @@ void quadriga_lib::set_orientation(
 - **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`), updated in place
 - **`orientation`** *(optional)* — Bank, tilt, heading in [rad], 3 finite values; empty = 0
 - **`i_node`** *(optional)* — Node indices, 0-based; empty = all nodes
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"force"`: `orientation` on all rows; without it, the orientation from the motion of tracks, plus `orientation`
     as offset
 

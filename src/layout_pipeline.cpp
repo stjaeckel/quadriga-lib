@@ -747,7 +747,7 @@ void quadriga_lib::init_link_states(
   (clause 7.6.2.2) or `"quadriga"`, see [[ssf_rays]] and [[generate_rays]]
 - **`o2i_low`** *(optional)* — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1]; omitted:
   the share of TR 38.901 Table 7.8-1 (0.5); the other families have one building model; `[1]`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"polvar"`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
   - `"sns"`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause
     7.6.14.1.3, see [[ssf_rays]]), stored in `layout.links.sns`; [[generate_rays]] then draws the regions, and the
@@ -1956,7 +1956,7 @@ std::vector<std::vector<gbsm_rays>> quadriga_lib::generate_rays(
   then, or if the sizes of its members do not match
 - **`i_link`** *(optional)* — Propagation links, 0-based, without repetition; omitted = all (none for links without
   entries); `[n_out]`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"scatterers"`: solve the first- and last-bounce scatterers, needed for the mobility `"drift"`
 
 ## Returns:
@@ -2088,8 +2088,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   drift for `"quadriga"`)
 - **`overlap`** *(optional)* — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"pathloss"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"pathloss"}`; a
+  given list replaces the default list
   - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
   - `"absolute"`: include the LOS delay in all delays
   - `"pathloss"`: the link gain in the coefficients; without it the link gain is left out (0 dB), so the coefficients
@@ -2199,8 +2199,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
 - **`mobility`** *(optional)* — `"phase"`, `"drift"` or `"auto"`
 - **`overlap`** *(optional)* — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"pathloss"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"pathloss"}`; a
+  given list replaces the default list
   - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays without
     `"pathloss"`
   - `"pathloss"`: the link gain in the coefficients, as in [[get_channels_from_rays]]
@@ -2359,7 +2359,7 @@ arma::uvec quadriga_lib::attach_terminals(
   (Notes); `[n_link][1 or n_freq]`
 - **`i_freq`** *(optional)* — Frequency index, 0-based
 - **`i_tx_port`** *(optional)* — Port of the Tx antennas, 0-based
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
 
 ## Outputs:

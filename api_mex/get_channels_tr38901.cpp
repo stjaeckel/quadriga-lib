@@ -70,9 +70,10 @@ Simulation settings:
 - **`attach`** — How the serving sector is chosen: `'large_scale'` (coupling gain) or `'rsrp'` (Notes); default: `'large_scale'`
 - **`links`** — Which links are returned: `'serving'`, the serving sector of each UT; `'site'`, all sectors of its
   serving site; `'all'`, all BS sectors, e.g. for interference studies (Outputs); default: `'serving'`
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'pathloss', 'wrap'}`; `{}` = none; a given list replaces the default list
-  - `'pathloss'`: path loss, building loss and shadow fading in the channels; without it, the power is that of the
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'pathloss', 'wrap'}`; `{}` = none; a given
+  list replaces the default list - `'pathloss'`: path loss, building loss and shadow fading in the channels; without it,
+  the power is that of the
     antennas and the small-scale fading; `gain_dB` and the serving sector always include them
   - `'uplink'`: the uplink, with the UT as Tx (Notes)
   - `'oxygen'`: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving sector

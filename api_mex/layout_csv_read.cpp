@@ -48,7 +48,7 @@ the CSV files, antenna columns describe it. [[eval_antennas]] generates the arra
 one antenna for all bands or one per band. A node without an antenna uses the generic antenna: two co-located isotropic
 elements with vertical and horizontal polarization.
 
-**Terms** (full list in the [Glossary](cpp_api.html#glossary)):
+**Terms**:
 
 - **Tx nodes**, **Rx nodes**: the two node structs of a layout, `layout.tx` and `layout.rx`. A function that works on
   one of them takes the struct itself or the flag `'rx'` (set: Rx nodes; else Tx nodes)
@@ -200,9 +200,10 @@ Read the Tx and Rx CSV files of a layout
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files; `''` = no Tx nodes or no Rx nodes
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `[]` = from the files; default:
   `[]`; `[n_freq]`
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'evaluate'}`; `{}` = none; a given list replaces the default list
-  - `'evaluate'`: generate the antennas; without it, `antenna` stays empty, `antenna_args` and `i_antenna` are kept,
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'evaluate'}`; `{}` = none; a given list
+  replaces the default list - `'evaluate'`: generate the antennas; without it, `antenna` stays empty, `antenna_args` and
+  `i_antenna` are kept,
     and the nodes use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays and
     antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
 

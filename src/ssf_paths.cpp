@@ -87,7 +87,7 @@ void quadriga_lib::ssf_paths(
 - **`mobility`** *(optional)* — `"phase"`, `"drift"` or `"auto"` (see Terms)
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx position in [m]; omitted: the positions of `rays`; `[3, 1]` or `[1, 3]`
 - **`kf_ratio`** *(optional)* — KF(position) / KF(drop), >= 0, per frequency; omitted: 1; `[n_freq]`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
 
 ## Outputs:

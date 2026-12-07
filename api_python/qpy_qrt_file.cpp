@@ -97,8 +97,8 @@ center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, p
 - **`fn`** — File name, str or path-like
 - **`i_cir`** — CIR indices, 0-based, below `n_cir`; `(n_out,)`; default: `None` (all CIRs of the file)
 - **`i_orig`** — Origin index, 0-based, below `n_orig`; int; default: 0
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["normalize"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["normalize"]`; a given list replaces the default list
   - `"uplink"`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx (Notes)
   - `"normalize"`: `polmat` scaled to a largest column power of 1 (uplink: row power), its power moved to
     `path_gain` (Notes)

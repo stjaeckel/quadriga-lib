@@ -743,7 +743,7 @@ arma::uword quadriga_lib::obj_file_read(
 - **`fn`** — Path to the `.obj` file; empty loads only the material table
 - **`fn_csv`** *(optional)* — Path to an EM/acoustic material CSV; must contain a `name` column. Unmatched faces map
   to index 0 (no material) unless the flag `"strictmtl"` is set. Empty uses the built-in ITU-R P.2040 default table.
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"strictmtl"`: throw when a `usemtl` material is absent from the table; without it, such faces map to index 0
     (no material)
 
@@ -1225,7 +1225,7 @@ void obj_file_write(
     dot, must be the `csv_names` entry of the face's `csv_ind` (`csv_ind` 0: no entry may match)
 - **`csv_names`** *(optional)* — EM/acoustic material names (the full table), unique, not empty, without comma, line break or leading `#` or `"`; writing the `.csv` requires this
 - **`csv_prop`** *(optional)* — Material properties keyed by column name; each vector must have one value per `csv_names` entry
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"defaults"`: also write the canonical columns absent from `csv_prop`, using their defaults
   - `"split"`: split each object into connected components (faces sharing a vertex); parts of a split object are
     named `name.001`, `name.002`, ...

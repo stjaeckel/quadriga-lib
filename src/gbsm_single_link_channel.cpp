@@ -100,7 +100,7 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
   [[screen_loss]]; positive values attenuate (a loss, unlike `link_gain_dB`), a negative value is a gain, Inf gives
   zero power, NaN and -Inf throw; one row per ray of `rays`, also for rays that are not kept (no effect); omitted: 0;
   `[n_ray, n_snap]` or `[n_ray, 1]`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
   - `"absolute"`: include the LOS delay in all delays (`"phase"`: of the ray-data positions)
 

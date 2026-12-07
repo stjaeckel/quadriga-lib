@@ -30,9 +30,10 @@ quadriga_lib.layout_csv_write( fn_tx, fn_rx, layout, flags );
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files; `''` = not written; different files (also if the paths are spelled
   differently)
 - **`layout`** — Layout struct, must be valid; fields in [[layout]]
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'compact'}`; `{}` = none; a given list replaces the default list
-  - `'compact'`: cells that the reader fills in are left empty; without it, every cell is written
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'compact'}`; `{}` = none; a given list
+  replaces the default list - `'compact'`: cells that the reader fills in are left empty; without it, every cell is
+  written
 
 ## Notes:
 - **Rules of the writer**: the columns written, the number format, the compact form, the names of the QDANT files and

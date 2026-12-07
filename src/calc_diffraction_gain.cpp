@@ -69,7 +69,7 @@ void calc_diffraction_gain(
 - **`sub_mesh_ind`** *(optional)* — 0-based sub-mesh index for acceleration; see [[triangle_mesh_segmentation]]; `[n_sub]`
 - **`use_kernel`** *(optional)* — Kernel selection: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; error if unavailable; auto as in [[ray_triangle_intersect]]
 - **`gpu_id`** *(optional)* — CUDA device ID; ignored for non-CUDA kernels
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"scalar"`: scalar transmission (TE-only reflection coefficient, energy-conservation transmission) instead of EM
     TE/TM averaging; selects the interaction type passed to [[ray_mesh_interact]] (4 vs. 1)
   - `"fspl"`: folds the geometric spreading loss into `gain`, so that `gain` becomes an absolute propagation gain

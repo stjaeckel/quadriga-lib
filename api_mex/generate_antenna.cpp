@@ -95,8 +95,8 @@ ant = quadriga_lib.generate_antenna( '3GPP-UT', res, center_freq, element, [], [
   `center_freq` are not used, the generator sets them; a one-element pattern gets the polarizations of `pol`, one with
   several elements is a polarization set used as given and needs `pol` `[1, 1]`; for `3GPP-UT`, a pattern on an
   irregular grid is first resampled to a regular one; default: `[]` (the element of the type)
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default: none
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'combine'`: combine each port into one pattern at its sub-array center, without the ports of disabled beams;
     needs no memory for the element patterns
 

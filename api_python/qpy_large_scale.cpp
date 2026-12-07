@@ -44,8 +44,8 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
   computed); column 10 is not used; `(n_link, 11)`
 - **`sf_sigma_dB`** — SF standard deviation in dB (e.g. from [[path_loss]]), finite and >= 0; replaces the value from
   `scenpar`, also in `lsp_sigma`; `None` or empty = the scenario value; `(n_link, n_freq)`; default: None
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["cholesky", "clip"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["cholesky", "clip"]`; a given list replaces the default list
   - `"cholesky"`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD, ASA, ESD, ESA; XPR
     last); without it, the symmetric square root (legacy QuaDRiGa)
   - `"clip"`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`

@@ -245,8 +245,8 @@ std::array<unsigned, 4> quadriga_lib::ray_progress(
   per-path gain times the interaction gain, at `center_freq[0]` and including the free-space loss of the path length
 - **`subdivision_tolerance`** *(optional)* — Maximum beam-tube edge length before a ray is subdivided, in [m]; must be > 0
 - **`thin_slab_threshold`** *(optional)* — Thin-slab (Fabry-Pérot) resolve threshold forwarded to [[ray_state_update]] as its `eps`, 0 to 1; see there. Default 0.15
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"refract"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"refract"}`; a
+  given list replaces the default list
   - `"refract"`: refraction (Snell-bent transmission); without it, straight-path transmission
   - `"scalar"`: scalar (acoustic) layout; without it, EM (2×2 Jones). Must match the layout of `paths`
 - **`n_interact_in`** *(optional)* — Externally computed intersection count per ray from [[ray_triangle_intersect]]; `[n_ray]`.

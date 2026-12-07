@@ -33,10 +33,10 @@ Read the paths of CIRs from a QRT file
 - **`fn`** — File name
 - **`i_cir`** — CIR indices, 1-based, at most `n_cir`; `[n_out, 1]`; default: `[]` (all CIRs of the file)
 - **`i_orig`** — Origin index, 1-based, at most `n_orig`; default: 1
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'normalize'}`; `{}` = none; a given list replaces the default list
-  - `'uplink'`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx (Notes)
-  - `'normalize'`: `polmat` scaled to a largest column power of 1 (uplink: row power), its power moved to
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'normalize'}`; `{}` = none; a given list
+  replaces the default list - `'uplink'`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx
+  (Notes) - `'normalize'`: `polmat` scaled to a largest column power of 1 (uplink: row power), its power moved to
     `path_gain` (Notes)
 
 ## Outputs:

@@ -58,8 +58,8 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
   `[v1x v1y v1z v2x v2y v2z v3x v3y v3z]`; `[n_ray, 9]`; default: `[]`
 - **`tridir`** — Vertex-ray directions; `[n_ray, 6]` for spherical
   `[v1az v1el v2az v2el v3az v3el]` or `[n_ray, 9]` for Cartesian; default: `[]`
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default: none
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'compact'`: rays with no interaction (`fbs_ind = 0`) are dropped so `n_rayN <= n_ray`; without it, all rays are
     kept (`n_rayN = n_ray`) and no-hit rays are returned as a transparent pass-through
 

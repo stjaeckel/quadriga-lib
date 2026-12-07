@@ -92,8 +92,8 @@ void quadriga_lib::sos_remove_bias(
   `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]` as for `pos`
 - **`spatial_freq_scale_b`** *(optional)* — Spatial-frequency scale of the second device as in [[sos_val]]; must be > 0;
   other than 1 requires `pos_b` and flags without `"reciprocal"`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"reciprocal"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"reciprocal"}`; a
+  given list replaces the default list
   - `"reciprocal"`: two devices: the reciprocal mode of [[sos_val]]
 
 ## Outputs:

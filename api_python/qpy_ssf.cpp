@@ -254,8 +254,8 @@ rays = quadriga_lib.gbsm.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, ls
 - **`i_freq`** — TR methods: index into `center_freq`, 0-based; `"quadriga"`: must be 0; default: 0
 - **`gr_eps`** — Ground permittivity as [[lsp_generate]] returns it (complex); required if `GR_enabled`, else
   ignored; `(n_link, n_freq)`; default: None
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["random"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["random"]`; a given list replaces the default list
   - `"polvar"`: TR methods: polarization power variability of clause 7.6.16 on the NLOS rays, with std
     `PolVar_sigma` (key default 0: no effect)
   - `"random"`: random initial phases; without it, all initial phases 0
@@ -403,8 +403,8 @@ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type,
   need [[ssf_scatterers]]); default: `"auto"`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `None`: the positions of `rays`; `(3,)`; default: None
 - **`kf_ratio`** — KF(position) / KF(drop), >= 0, per frequency; `None`: 1; `(n_freq,)`; default: None
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 

@@ -367,7 +367,7 @@ namespace quadriga_lib
         arma::Mat<dtype> *fbsN = nullptr,                                    // First interaction points in GCS, [n_rayN, 3]
         arma::Mat<dtype> *sbsN = nullptr,                                    // Second interaction points in GCS, [n_rayN, 3]
         arma::Col<dtype> *gainN = nullptr,                                   // Interaction gain (linear, excl. FSPL), [n_rayN]
-        arma::Mat<dtype> *polmatN = nullptr,                                 // Polarization transfer matrix (glossary row order), [8, n_rayN] for EM or [2, n_rayN] for scalar
+        arma::Mat<dtype> *polmatN = nullptr,                                 // Polarization transfer matrix (row order: get_channels_spherical), [8, n_rayN] for EM or [2, n_rayN] for scalar
         arma::Mat<dtype> *trivecN = nullptr,                                 // Updated beam wavefront vertices, [n_rayN, 9]
         arma::Mat<dtype> *tridirN = nullptr,                                 // Updated vertex-ray directions, format matches input
         arma::Col<dtype> *fbs_angleN = nullptr,                              // Incidence angle at FBS in [rad], [n_rayN]

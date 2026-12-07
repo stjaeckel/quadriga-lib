@@ -62,8 +62,8 @@ Write a Wavefront .obj file
     dot, must be the `csv_names` entry of the face's `csv_ind` (`csv_ind` 0: no entry may match)
 - **`csv_names`** *(optional)* — EM/acoustic material names, unique, not empty, without comma, line break or leading `#` or `"`; cell array of strings; required to write the `.csv`
 - **`csv_prop`** *(optional)* — Material properties as a struct; each field is one CSV column holding a vector of length `numel(csv_names)`
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default: none
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'defaults'`: also write the canonical columns absent from `csv_prop`, using their defaults
   - `'split'`: split each object into connected components
 

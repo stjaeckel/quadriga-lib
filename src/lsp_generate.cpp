@@ -134,7 +134,7 @@ arma::cube quadriga_lib::lsp_generate(
   is requested; column 10 is not used; `[n_link, 11]`
 - **`sf_sigma_dB`** *(optional)* — SF standard deviation in [dB] (e.g. from [[path_loss]]), finite and >= 0; replaces
   the value from `scenpar`, also in `lsp_sigma`; `[n_link, n_freq]`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default:
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default:
   `{"cholesky", "clip"}`; a given list replaces the default list
   - `"cholesky"`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD, ASA, ESD, ESA; XPR
     last); without it, the symmetric square root (legacy QuaDRiGa)

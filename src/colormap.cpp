@@ -22,7 +22,7 @@ arma::uchar_mat quadriga_lib::colormap(const std::string &map, const flag_list &
 
 ## Inputs:
 - **`map`** — Name of the colormap
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"high"`: 256 rows instead of 64
 
 ## Returns:

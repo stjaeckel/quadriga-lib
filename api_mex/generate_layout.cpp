@@ -59,9 +59,10 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
 - **`options`** — Struct with one value per field: `p_residential` (SMa), the share of residential buildings in [0, 1];
   `config` (M.2412), `service` (`M.2412_UrbanMacro`), `h_micro` (`M.2412_DenseUrban` config 3) in [m]; `lane_width` in
   [m], `n_lane` (1 to 100), `p_truck` in [0, 1] (TR 37.885); other fields raise an error; default: `[]`
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'percell'}`; `{}` = none; a given list replaces the default list
-  - `'percell'`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells; no effect for the TR 37.885
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'percell'}`; `{}` = none; a given list
+  replaces the default list - `'percell'`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells; no
+  effect for the TR 37.885
     presets
 - **`seed`** — Seed >= 0; -1 = system random device; default: -1
 

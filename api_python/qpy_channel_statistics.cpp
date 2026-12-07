@@ -44,8 +44,8 @@ azimuth_spread, elevation_spread, orientation, phi, theta = quadriga_lib.channel
 - **`el`** — Path elevations in rad; like `az`
 - **`powers`** — Path powers, linear, with a positive sum per CIR; like `az`
 - **`definition`** — Definition of the two spreads: `"rms"`, `"25.996"` or `"38.901"`; default: `"rms"` (also for `""`)
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"rotate"`: rotate the paths to the equator before computing the spreads
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"rotate"`: rotate the paths to the equator before computing the spreads
   - `"bank"`: rotate them also about the mean direction, for the largest azimuth spread; only with `"rotate"`
 - **`quantize_deg`** — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3; default: 0.0
 
@@ -130,8 +130,8 @@ xpr, pg = quadriga_lib.channel.calc_xpr( powers, polmat, path_length, tx_pos, rx
 - **`polmat`** — Polarization transfer matrices, magnitudes below about 1e18; list of `n_cir` arrays `(8, n_path)`
 - **`path_length`** — Path lengths in m; list of `n_cir` arrays `(n_path,)`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `(3,)` or `(1, 3)` (fixed) or `(3, n_cir)`
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"los"`: include the LOS paths in the XPR
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"los"`: include the LOS paths in the XPR
 - **`window_size`** — LOS window in m, >= 0: paths with `path_length` <= $d_\mathrm{TR}$ +
   `window_size` are LOS, $d_\mathrm{TR}$ the Tx-Rx distance; default: 0.01
 
@@ -318,8 +318,8 @@ ev = quadriga_lib.channel.calc_eigenvalues( hmat, *, group_size, flags )
   input is accepted
 - **`group_size`** — Subcarriers per group, a divisor of `n_carrier`: 12 = one PRB, 1 = per subcarrier, 0 = all in one
   group; default: 12
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"tx"`: eigenvalues of the Tx side; without it, of the Rx side
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"tx"`: eigenvalues of the Tx side; without it, of the Rx side
 
 ## Output:
 - **`ev`** — Eigenvalues; always `(n_eig, n_group, n_snap)` with `n_group = n_carrier / group_size`, or 1 for

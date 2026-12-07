@@ -72,9 +72,10 @@ chan = quadriga_lib.get_channels_tdl( model, n_tx, n_rx, center_freq, n_drop, se
 - **`window`** — Delay window `[start, end]` in s, 0 <= start <= end: rows with a scaled delay outside lose their
   power, both limits included; default: `[]` (none)
 - **`n_sin`** — Number of waves per fading process, >= 1; default: 32
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'normalize'}`; `{}` = none; a given list replaces the default list
-  - `'uplink'`: return the uplink (Notes); all inputs, also `n_tx`, `n_rx`, `corr` and `los_matrix`, still describe
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'normalize'}`; `{}` = none; a given list
+  replaces the default list - `'uplink'`: return the uplink (Notes); all inputs, also `n_tx`, `n_rx`, `corr` and
+  `los_matrix`, still describe
     the downlink
   - `'normalize'`: the path powers sum to 1, LOS included; without it, the table powers after the K-factor, also after
     the beams and the window

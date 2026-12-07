@@ -476,8 +476,8 @@ arma::cube quadriga_lib::gbsm_init(
 - **`set_id`** *(optional)* — `-1` = shared set, `k >= 0` = set of frequency `k`; ignored for `"lsf"`
 - **`preset`** *(optional)* — Sum-of-sinusoids preset, see [[sos_preset]]; sets `n_coeff`
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Bias-removal positions in [m] as in [[gbsm_draw]]; `"lsf"` only, else throws
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); the first three are used by `"lsf"`
-  only; default: `{"debias", "horizontal"}`; a given list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); the first three are used by
+  `"lsf"` only; default: `{"debias", "horizontal"}`; a given list replaces the default list
   - `"dual"`: with bias removal, Tx and Rx both move; as in [[gbsm_draw]]
   - `"debias"`: remove the sample mean over the positions; needs `rx_pos` with at least 3 columns, else no effect
   - `"horizontal"`: with bias removal, 2D mode; without it, 3D mode; as in [[gbsm_draw]]
@@ -669,8 +669,8 @@ arma::mat quadriga_lib::gbsm_draw(
 - **`center_freq`** *(optional)* — Carrier frequencies in [Hz]; required by the `"ray"` sets, whose block 14 uses the
   c_DS of frequency `set_id` (set `k`) or their mean c_DS (shared set): pass the list of the simulation (the shared set:
   the same list as to [[ssf_rays]]); ignored and not checked for all other sets; `[n_freq]`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"horizontal"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"horizontal"}`; a
+  given list replaces the default list
   - `"dual"`: Tx and Rx both move
   - `"horizontal"`: 2D mode; without it, 3D mode
 

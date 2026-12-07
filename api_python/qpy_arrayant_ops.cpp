@@ -14,7 +14,7 @@ structure, the arrayant dict (keys in [[arrayant]]): complex polarimetric patter
 and elevation grid, the element positions and the port weights. The channel functions take it as transmit and receive
 antenna.<br><br>
 
-**Terms** (full list in the [Glossary](cpp_api.html#glossary)):
+**Terms**:
 
 - **Element**: one radiator or sensor (antenna element, loudspeaker driver, microphone capsule) with a pattern, a
   position and one row of the port weights
@@ -301,8 +301,8 @@ arrayant_out = quadriga_lib.arrayant.apply_port_weights( arrayant, flags="center
 - **`elevation_grid_new`** — Output elevation grid in rad; `(n_elevation_out,)`; default: `None` (the input grid)
 - **`propagation_speed`** — Wave propagation speed $c$ in m/s, positive and finite; the default is the speed of light
   for radio waves, use about 343 for acoustic arrays (e.g. from [[generate_speaker]]); default: 299792458.0
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"center"`: place each port $p$ at the power-weighted center of its elements,
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"center"`: place each port $p$ at the power-weighted center of its elements,
     $\sum_i \lvert w_{i,p} \rvert^2 x_i / \sum_i \lvert w_{i,p} \rvert^2$, with the phase referenced there; a port with
     zero weights stays at the origin; 4D input: with $\lvert w_{i,p} \rvert^2$ averaged over the entries, one position
     for all output frequencies. A plane-wave channel is unchanged, and the slower phase over angle makes interpolation

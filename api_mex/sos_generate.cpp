@@ -76,9 +76,9 @@ Find the spatial frequencies of a sum-of-sinusoids generator for a given ACF
 - **`tail_weight`** — Weight of the tail term; must be finite and >= 0; 0 = off; only used for
   `n_dim = 1`; default: 0.1
 - **`seed`** — Seed; integer from -1 to 2^63-1; -1 seeds from the system random device; default: -1
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'regular', 'random'}`; `{}` = none; a given list replaces the default list
-  - `'regular'`: regular directions of the sinusoids; without it, random directions
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'regular', 'random'}`; `{}` = none; a
+  given list replaces the default list - `'regular'`: regular directions of the sinusoids; without it, random directions
   - `'random'`: start from random frequencies; without it, build up the set sinusoid by sinusoid
 
 ## Outputs:

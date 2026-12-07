@@ -2428,7 +2428,7 @@ dtype quadriga_lib::medium_gain(
 - **`iM`** —  1-based material index (0 = no material / air)
 - **`dist`** — Path length of the ray inside the medium in [m], ≥ 0
 - **`center_freq`** — Center frequency in [Hz]; in scalar mode the acoustic frequency
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"scalar"`: acoustic: `center_freq` is mapped to the EM-equivalent frequency of the material table
 
 ## Returns:
@@ -2485,7 +2485,7 @@ dtype quadriga_lib::interface_gain(
 - **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_file_read]]); each value has length `n_mtl`
 - **`iM`** — 1-based material index (0 = no material / air)
 - **`center_freq`** — Center frequency in [Hz]; in scalar mode the acoustic frequency
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"scalar"`: acoustic: `center_freq` is mapped to the EM-equivalent frequency of the material table
 
 ## Returns:
@@ -2539,7 +2539,7 @@ dtype quadriga_lib::refractive_index(
 - **`mtl_prop`** — Material properties keyed by column name (the `csv_prop` output of [[obj_file_read]]); each value has length `n_mtl`
 - **`iM`** — 1-based material index (0 = no material / air)
 - **`center_freq`** — Center frequency in [Hz]; in scalar mode the acoustic frequency
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"scalar"`: acoustic: `center_freq` is mapped to the EM-equivalent frequency of the material table
 
 ## Returns:
@@ -2598,6 +2598,7 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
   composite includes the loss and the mass term of its layer. No spreading loss is applied.
 - The material model, its columns, the rules of use and the limits: the companion page under See also; the CSV format
   of the material table: <a href="http://quadriga-lib.org/formats.html">Data Formats</a>
+- Mandatory arguments are passed by pointer; a `nullptr` throws
 
 ## Declaration:
 ```
@@ -2643,7 +2644,7 @@ void quadriga_lib::ray_mesh_interact(
 - **`fbs_ind`**, **`sbs_ind`** — 1-based mesh face indices per ray (0 = no hit); `[n_ray]`
 - **`trivec`** *(optional)* — Beam wavefront triangle vertices relative to origin; `[n_ray, 9]`, order `[v1x v1y v1z v2x v2y v2z v3x v3y v3z]`
 - **`tridir`** *(optional)* — Vertex-ray directions; `[n_ray, 6]` for spherical `[v1az v1el v2az v2el v3az v3el]` or `[n_ray, 9]` for Cartesian
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"compact"`: no-hit rays are dropped and `n_rayN ≤ n_ray`; without it, all rays are kept (`n_rayN = n_ray`) and
     no-hit rays are written as a transparent pass-through (gain 1, identity `polmat`, `out_type = 0`)
 
@@ -3221,6 +3222,7 @@ Per-ray medium state machine with closed-form thin-slab (Fabry-Pérot) resolutio
   (`interaction_type` 0 or 3) and for the transmit pass (1, 2, 4, 5), each with the outputs of
   [[ray_mesh_interact]] for that type.
 - Without state words every ray starts in air and each event is corrected on its own.
+- Mandatory arguments are passed by pointer; a `nullptr` throws
 
 ## Declaration:
 ```

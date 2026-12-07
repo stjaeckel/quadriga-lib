@@ -219,8 +219,8 @@ val = quadriga_lib.sos.val( spatial_freq, phase, pos, pos_b, *, spatial_freq_sca
 - **`spatial_freq_scale_b`** — Spatial-frequency scale of the second device, i.e. decorrelation distance of the
   first device divided by that of the second; must be > 0; other than 1 requires `pos_b` and flags
   without `"reciprocal"`; default: 1.0
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["reciprocal"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["reciprocal"]`; a given list replaces the default list
   - `"reciprocal"`: two devices: the value does not change when the devices swap positions
   - `"uniform"`: values Uniform between 0 and 1; without it, Normal(0,1)
 - **`use_kernel`** — Compute kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2 (throws if
@@ -285,8 +285,8 @@ map = quadriga_lib.sos.map( spatial_freq, phase, x, y, z, *, flags, use_kernel )
   `(ny,)`; default: `None`
 - **`z`** — Grid points on the z-axis; requires `n_dim = 3`; `None` = one sample at 0, `nz = 1`;
   `(nz,)`; default: `None`
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"uniform"`: values Uniform between 0 and 1; without it, Normal(0,1)
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"uniform"`: values Uniform between 0 and 1; without it, Normal(0,1)
 - **`use_kernel`** — Compute kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2 (throws if
   unavailable); `int`; default: 0
 
@@ -377,8 +377,8 @@ phase_out, offset, mean_before = quadriga_lib.sos.remove_bias( spatial_freq, pha
   `(n_pos, 3)` as for `pos`; default: `None`
 - **`spatial_freq_scale_b`** — Spatial-frequency scale of the second device as in [[sos.val]]; must be > 0;
   other than 1 requires `pos_b` and flags without `"reciprocal"`; default: 1.0
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["reciprocal"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["reciprocal"]`; a given list replaces the default list
   - `"reciprocal"`: two devices: the reciprocal mode of [[sos.val]]
 
 ## Outputs:

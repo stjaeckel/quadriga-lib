@@ -147,7 +147,7 @@ void quadriga_lib::calc_angular_spread(
 - **`el`** — Path elevations in rad; like `az`
 - **`powers`** — Path powers, linear, with a positive sum per CIR; like `az`
 - **`definition`** *(optional)* — Definition of the two spreads: `"rms"`, `"25.996"` or `"38.901"`; default `"rms"` (also for `""`)
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"rotate"`: rotate the paths to the equator before computing the spreads
   - `"bank"`: rotate them also about the mean direction, for the largest azimuth spread; only with `"rotate"`
 - **`quantize_deg`** *(optional)* — Quantization step of the angle deviations in deg; 0 = none, else finite and >= 1e-3

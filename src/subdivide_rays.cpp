@@ -51,7 +51,7 @@ arma::uword quadriga_lib::subdivide_rays(
 - **`index`** *(optional)* — 0-based indices of the rays that should be subdivided, may repeat indices and
   determines the output order; Invalid indices raise an exception after the loop has finished,
   outputs may be partially written by then; `[n_subdiv]`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"transpose"`: the outputs are written transposed with the rays in the columns, e.g. `origN` becomes `[3, n_rayN]`
 
 ## Outputs:

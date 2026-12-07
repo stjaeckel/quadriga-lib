@@ -54,8 +54,8 @@ quadriga_lib::layout quadriga_lib::layout_csv_read(
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files; "" = no Tx nodes or no Rx nodes
 - **`center_freq`** *(optional)* — Simulation frequencies in [Hz], strictly ascending and positive; empty = from the
   files; `[n_freq]`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"evaluate"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"evaluate"}`; a
+  given list replaces the default list
   - `"evaluate"`: generate the antennas; without it, `antenna` stays empty, `antenna_args` and `i_antenna` are kept,
     and the nodes use the generic antenna until `layout.eval_antennas()` is called, except `ula` and `3GPP` arrays and
     antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
@@ -107,8 +107,8 @@ void quadriga_lib::layout_csv_write(
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files; "" = not written; different files (also if the paths are spelled
   differently)
 - **`layout`** — Layout; must be valid ([[layout]])
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"compact"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"compact"}`; a
+  given list replaces the default list
   - `"compact"`: cells that the reader fills in are left empty; without it, every cell is written
 
 ## Notes:

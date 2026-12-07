@@ -50,7 +50,7 @@ void generate_diffraction_paths(
    | 6     | 2        | 2       | debug |
    | 7     | 1        | 10      | direct line in 10 segments |
 
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"scalar"`: acoustic: the Fresnel ellipsoids use the wavelength `343 / center_freq`; without it, EM
     (`299792458 / center_freq`)
 

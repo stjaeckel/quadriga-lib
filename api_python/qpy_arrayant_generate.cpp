@@ -98,8 +98,9 @@ ant = quadriga_lib.arrayant.generate_antenna( '3GPP-UT', res, *, center_freq, el
   polarizations of `pol`, one with several elements is a polarization set used as given and needs `pol` `[1, 1]`; for
   `3GPP-UT`, a pattern on an irregular grid is first resampled to a regular one; default: `None` or an empty dict (the
   element of the type)
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"combine"`: combine each port into one pattern at its sub-array center, without the ports of disabled beams;
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"combine"`: combine each port into one pattern at its sub-array center, without the ports of disabled
+  beams;
     needs no memory for the element patterns
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `pattern`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`

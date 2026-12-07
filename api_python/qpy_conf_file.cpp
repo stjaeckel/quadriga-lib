@@ -37,8 +37,8 @@ scenarios, file_names, file_dirs = quadriga_lib.gbsm.conf_file_list( dirs, *, fl
 ## Inputs:
 - **`dirs`** — Directories, searched in this order; one path or a list or tuple of paths, each a str,
   bytes or path-like object (e.g. `pathlib.Path`); can be an empty list or `None`
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["shortnames", "shipped"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["shortnames", "shipped"]`; a given list replaces the default list
   - `"shortnames"`: read the files and add their short names; without it, list the files only, which is faster
   - `"shipped"`: search the folder of the shipped conf files after `dirs`; without it, only `dirs`
 
@@ -261,8 +261,8 @@ scenpar, plpar, lsp_xcorr, lsp_xcorr_chk, short_names, ignored_keys = \
 - **`fn`** — Path to the conf file, or the name or short name of a shipped scenario (see [[conf_file_list]]) if it
   does not end in `.conf` and contains no `/` or `\`; a file without the extension is read by its path, e.g.
   `./name`. The short name of a shipped file is its file name without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["validate"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["validate"]`; a given list replaces the default list
   - `"validate"`: apply the value checks of [[scenpar_validate]]; without it, only the line grammar is checked
 
 ## Outputs:
@@ -357,8 +357,8 @@ quadriga_lib.gbsm.conf_file_write( fn, scenpar, plpar, *, short_names, ref, ref_
 - **`valid_range`** — Validity range, written as comment; rows: frequency in GHz, distance, BS
   height, UT height in m; columns: lower and upper end, one value is written if both are equal; a
   row with `NaN` is not written; `(4, 2)`; default: None
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"defaults"`: write all keys; without it, only keys that differ from their default
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"defaults"`: write all keys; without it, only keys that differ from their default
 
 ## See also:
 - [[conf_file_read]] (read the file back)
@@ -436,8 +436,8 @@ scenpar_out, lsp_xcorr, lsp_xcorr_chk = quadriga_lib.gbsm.scenpar_validate( scen
 - **`scenpar_in`** — Scenario parameters; dict with any subset of the keys returned by
   [[conf_file_read]]; real scalars (int, float, bool or a numpy value with one element); `None` or
   `{}` returns the default set; default: None
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["validate"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["validate"]`; a given list replaces the default list
   - `"validate"`: apply the value checks; without it, only complete with defaults (`NaN` is accepted)
 
 ## Outputs:

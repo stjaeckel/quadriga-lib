@@ -76,7 +76,7 @@ arma::uword ray_init(
   caller already holds for the tracing loop.
 - **`rx_points`** *(optional)* — Receive points in 3D space; `[n_point, 3]`. Used only to bound the launch
   sphere `r0`, so that no receiver starts inside it. Empty → receivers are not considered.
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"scalar"`: path storage layout passed to `paths` is SCALAR (acoustic, one pressure coefficient per frequency);
     without it, EM (2×2 Jones matrix per frequency)
 

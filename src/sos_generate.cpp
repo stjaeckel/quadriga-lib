@@ -90,8 +90,8 @@ arma::Mat<dtype> quadriga_lib::sos_generate(
 - **`tail_weight`** *(optional)* — Weight of the tail term; must be finite and >= 0; 0 = off; only used for
   `n_dim = 1`
 - **`seed`** *(optional)* — Seed; must be >= -1; `-1` seeds from the system random device
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"regular", "random"}`; a
-  given list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default:
+  `{"regular", "random"}`; a given list replaces the default list
   - `"regular"`: regular directions of the sinusoids; without it, random directions
   - `"random"`: start from random frequencies; without it, build up the set sinusoid by sinusoid
 

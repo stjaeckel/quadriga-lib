@@ -51,7 +51,7 @@ void quadriga_lib::sos_map(
   `ny = 1`; `[ny]`
 - **`z`** *(optional)* — Grid points on the z-axis in [m]; requires `n_dim = 3`; omitted = one sample at 0,
   `nz = 1`; `[nz]`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"uniform"`: values Uniform between 0 and 1; without it, Normal(0,1)
 - **`use_kernel`** *(optional)* — Compute kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2;
   throws if the requested kernel is unavailable

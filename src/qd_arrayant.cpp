@@ -21,7 +21,7 @@ The functions of this section create, inspect, transform and store antenna and a
 structure, [[arrayant]]: complex polarimetric patterns of the elements on an azimuth and elevation grid, the element
 positions and the port weights. The channel functions take it as transmit and receive antenna.<br><br>
 
-**Terms** (full list in the [Glossary](cpp_api.html#glossary)):
+**Terms**:
 
 - **Element**: one radiator or sensor (antenna element, loudspeaker driver, microphone capsule) with a pattern, a
   position and one row of the port weights

@@ -42,10 +42,11 @@ List the scenarios defined by the conf files in a set of directories
 ## Inputs:
 - **`dirs`** — Directories, searched in this order; one string or a cell array of strings; can be
   an empty cell array
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'shortnames', 'shipped'}`; `{}` = none; a given list replaces the default list
-  - `'shortnames'`: read the files and add their short names; without it, list the files only, which is faster
-  - `'shipped'`: search the folder of the shipped conf files after `dirs`; without it, only `dirs`
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'shortnames', 'shipped'}`; `{}` = none; a
+  given list replaces the default list - `'shortnames'`: read the files and add their short names; without it, list the
+  files only, which is faster - `'shipped'`: search the folder of the shipped conf files after `dirs`; without it, only
+  `dirs`
 
 ## Outputs:
 - **`scenarios`** — Scenario names and short names; cell array of strings; `[n_scen, 1]`

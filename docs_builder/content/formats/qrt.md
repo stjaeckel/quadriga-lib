@@ -96,7 +96,7 @@ The orientation format, 0 to 7, is a bit mask of the stored angle columns: bit 2
 | `f32[3 · n_int]` | Interaction points x, y, z in m, point by point, the paths in order, each from the origin to the CIR |
 | `u8[n_int]` | Interaction type code of each point, in the same order ([ray_state_update](cpp_api.html#ray_state_update)) |
 
-A version 5 coefficient set is the polarization transfer matrix in the order Re VV, Im VV, Re HV, Im HV, Re VH, Im VH, Re HH, Im HH (first letter rx, second tx; see `polmat` in the [Glossary](cpp_api.html#glossary)); a version 6 set is the real and imaginary part of the complex coefficient.
+A version 5 coefficient set is the polarization transfer matrix in the order Re VV, Im VV, Re HV, Im HV, Re VH, Im VH, Re HH, Im HH (first letter rx, second tx; see `polmat` in [Channel generators](cpp_api.html#sec-channel-generators)); a version 6 set is the real and imaginary part of the complex coefficient.
 
 ## Stored values {#qrt-stored-values}
 

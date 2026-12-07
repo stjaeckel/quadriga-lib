@@ -57,8 +57,8 @@ layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacin
 - **`options`** — Dict with one value per key: `p_residential` (SMa), the share of residential buildings in [0, 1];
   `config` (M.2412), `service` (`M.2412_UrbanMacro`), `h_micro` (`M.2412_DenseUrban` config 3) in [m]; `lane_width` in
   [m], `n_lane` (1 to 100), `p_truck` in [0, 1] (TR 37.885); other keys raise an error; default: `None`
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["percell"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["percell"]`; a given list replaces the default list
   - `"percell"`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells; no effect for the TR 37.885
     presets
 - **`seed`** — Seed >= 0; -1 = system random device; default: -1
@@ -194,8 +194,8 @@ layout_out = quadriga_lib.layout.drop_terminals( layout_in, n_ut, *, bounds, ut,
   `layout_in["wrap"]` has two vectors or `n_ut` is 0; default: `None`
 - **`ut`**, **`indoor`**, **`options`** — As in [[generate_layout]]; an entry or option that no family of the sites uses
   raises an error; defaults: None
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["percell"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["percell"]`; a given list replaces the default list
   - `"percell"`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells
 - **`seed`** — Seed >= 0; -1 = `layout_in["seed"]` if it is set, else the system random device; default: -1
 - **`ut_pos`** — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a site. They

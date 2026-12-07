@@ -63,8 +63,8 @@ Antenna-free paths of one link at one position
   need [[ssf_scatterers]]); default: `'auto'`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in [m]; `[3]`; default: the positions of `rays`
 - **`kf_ratio`** — KF(position) / KF(drop), >= 0, per frequency; `[n_freq]`; default: 1
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default: none
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1
 
 ## Outputs:

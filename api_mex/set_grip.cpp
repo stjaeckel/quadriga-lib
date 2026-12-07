@@ -32,9 +32,10 @@ Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orient
 - **`share`** — Weights of no grip, one hand, dual hand, and head and one hand, 4 values >= 0 with a positive sum,
   normalised; `[]` = 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %, 13 %); e.g.
   `[0 0 1 0]` gives all terminals the dual-hand grip; default: `[]`
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'orientation'}`; `{}` = none; a given list replaces the default list
-  - `'orientation'`: tilt and bank of the grip on all rows of the nodes, heading kept; without it, the orientations
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'orientation'}`; `{}` = none; a given list
+  replaces the default list - `'orientation'`: tilt and bank of the grip on all rows of the nodes, heading kept; without
+  it, the orientations
     stay unchanged
 - **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else the system random device; default: -1
 

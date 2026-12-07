@@ -43,7 +43,7 @@ void quadriga_lib::combine_irs_coord(
 - **`n_interact_2`** — Number of interaction points per path for segment 2 (IRS → RX); `[n_path_2]`
 - **`interact_coord_2`** — Interaction coordinates for segment 2; `[3, sum(n_interact_2)]`; same check as for
   `interact_coord_1`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"reverse1"`: reverse the interaction coordinate order within segment 1
   - `"reverse2"`: reverse the interaction coordinate order within segment 2
 - **`active_path`** *(optional)* — Boolean mask selecting path combinations to include; pass the `active_path_out` output of [[get_channels_irs]] directly; `[n_path_1 × n_path_2]`

@@ -191,8 +191,9 @@ hmat = quadriga_lib.channel.freq_response_mf( coeff, delay, freq, freq_new, *, f
   length `n_freq` is allowed, only the first frequency is used)
 - **`freq`** — Input frequencies in Hz, finite, strictly ascending; `(n_freq,)`
 - **`freq_new`** — Output carrier frequencies in Hz, finite; `(n_carrier,)`
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"dephased"`: the coefficients carry no delay phase, so none is removed before the interpolation; without it, the
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"dephased"`: the coefficients carry no delay phase, so none is removed before the interpolation;
+  without it, the
     delay phase is removed, as needed for the coefficients of [[channel.multifreq]] and [[channel.spherical]]
 - **`i_snap`** — 0-based indices of the snapshots to compute; `(n_out,)`; default: `None` (all snapshots)
 - **`use_kernel`** — Kernel of the sin / cos and SLERP evaluation: 0 = auto (AVX2 if available, else GENERIC),

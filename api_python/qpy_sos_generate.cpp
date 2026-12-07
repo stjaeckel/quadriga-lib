@@ -187,8 +187,8 @@ spatial_freq, ase, test_dir = quadriga_lib.sos.generate( acf, dist, n_coeff, n_d
 - **`tail_weight`** — Weight of the tail term; must be finite and >= 0; 0 = off; only used for
   `n_dim = 1`; default: 0.1
 - **`seed`** — Seed; `int`; must be >= -1; -1 seeds from the system random device; default: -1
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["regular", "random"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["regular", "random"]`; a given list replaces the default list
   - `"regular"`: regular directions of the sinusoids; without it, random directions
   - `"random"`: start from random frequencies; without it, build up the set sinusoid by sinusoid
 

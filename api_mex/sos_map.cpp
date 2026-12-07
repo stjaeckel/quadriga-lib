@@ -36,8 +36,8 @@ map = quadriga_lib.sos_map( spatial_freq, phase, x, y, z, flags, use_kernel );
   sample at 0, `ny = 1`; `[ny]`
 - **`z`** *(optional)* — Grid points on the z-axis; requires `n_dim = 3`; omitted or empty = one
   sample at 0, `nz = 1`; `[nz]`
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default: none
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'uniform'`: values Uniform between 0 and 1; without it, Normal(0,1)
 - **`use_kernel`** — Compute kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2;
   default: 0

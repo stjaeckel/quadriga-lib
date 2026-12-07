@@ -36,7 +36,7 @@ and show the paths in 3D. The channels themselves come from the functions of sec
    [[calc_rician_k_factor]], [[calc_xpr]], or their frequency responses: [[calc_eigenvalues]]
 5. Store them with [[hdf5_write_channel]], or show the paths with [[export_channel_obj]]
 
-**Terms** (full list in the [Glossary](cpp_api.html#glossary)):
+**Terms**:
 
 - **Snapshot**: one sample of the channel in time or position; `n_snap` snapshots, each with its own number of paths
 - **Path**: one propagation path from the transmitter to the receiver, e.g. the LOS path, a reflection or a ray of a

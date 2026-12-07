@@ -37,7 +37,7 @@ arma::uword quadriga_lib::icosphere(
 ## Inputs:
 - **`n_div`** — Number of subdivisions; generates 20 × n_div² faces
 - **`radius`** — Radius of icosphere in meters; finite and positive
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"xyz"`: output directions in Cartesian coordinates; without it, as spherical azimuth/elevation
 
 ## Outputs:

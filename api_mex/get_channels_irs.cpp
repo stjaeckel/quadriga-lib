@@ -66,8 +66,8 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
   `active_path`; default: -140
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase, as in
   [[get_channels_spherical]]; default: 0
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default: none
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'absolute'`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it
     (Notes)
 - **`irs_array_2`** — Patterns of the IRS for segment 2 (asymmetric IRS), struct, valid, `n_irs` elements; its port

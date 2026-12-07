@@ -64,7 +64,7 @@ entry of a QDANT file, from an array or by the index of an antenna that the layo
 antenna columns describe it. A node has one antenna for all bands or one per band. A node without an antenna uses the
 generic antenna: two co-located isotropic elements with vertical and horizontal polarization.
 
-**Terms** (full list in the [Glossary](cpp_api.html#glossary)):
+**Terms**:
 
 - **Tx nodes**, **Rx nodes**: the two node tables of a layout, `layout.tx` and `layout.rx`. A function that works on one
   of them takes the table itself or the flag `"rx"` (set: Rx nodes; else Tx nodes)
@@ -1291,8 +1291,8 @@ void quadriga_lib::set_antenna(
 - **`array`** — Valid single-frequency array
 - **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
   for all picked nodes or one per node in the order of `i_node`; empty: 0
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"evaluate"}` (first form),
-  none (other forms); a given list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"evaluate"}`
+  (first form), none (other forms); a given list replaces the default list
   - `"rx"`: set the antenna of Rx nodes (`layout.rx`); without it, of Tx nodes (`layout.tx`)
   - `"evaluate"` (first form): generate all antennas of the layout that are not evaluated yet; without it, the nodes of
     new antennas use the generic antenna until `layout.eval_antennas()` is called, except `ula` and `3GPP` arrays and
@@ -1519,8 +1519,8 @@ arma::uvec quadriga_lib::set_grip(
 - **`share`** *(optional)* — Weights of no grip, one hand, dual hand, and head and one hand, 4 values >= 0 with a
   positive sum, normalised; empty: 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %,
   13 %); e.g. `{0, 0, 1, 0}` gives all terminals the dual-hand grip
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"orientation"}`; a
-  given list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"orientation"}`;
+  a given list replaces the default list
   - `"orientation"`: tilt and bank of the grip on all rows of the nodes, heading kept; without it, the orientations
     stay unchanged
 - **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else the system random device

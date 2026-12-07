@@ -330,8 +330,8 @@ void quadriga_lib::sos_val(
 - **`spatial_freq_scale_b`** *(optional)* — Spatial-frequency scale of the second device, i.e. decorrelation distance of
   the first device divided by that of the second; must be > 0; other than 1 requires `pos_b` and flags without
   `"reciprocal"`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"reciprocal"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"reciprocal"}`; a
+  given list replaces the default list
   - `"reciprocal"`: two devices: the value does not change when the devices swap positions
   - `"uniform"`: values Uniform between 0 and 1; without it, Normal(0,1)
 - **`use_kernel`** *(optional)* — Compute kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2;

@@ -94,8 +94,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 - **`window`** *(optional)* — Delay window `{start, end}` in s, 0 <= start <= end: rows with a scaled delay outside
   lose their power, both limits included; omitted = none
 - **`n_sin`** *(optional)* — Number of waves per fading process, >= 1
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"normalize"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"normalize"}`; a
+  given list replaces the default list
   - `"uplink"`: return the uplink (Notes); all inputs, also `n_tx`, `n_rx`, `corr` and `los_matrix`, still describe
     the downlink
   - `"normalize"`: the path powers sum to 1, LOS included; without it, the table powers after the K-factor, also after

@@ -83,7 +83,7 @@ void quadriga_lib::get_channels_irs(
 - **`path_gain_1`** — Path gains of segment 1, linear power, finite and >= 0; `[n_path_1]`
 - **`path_length_1`** — Path lengths of segment 1 in m between the Tx and IRS phase centres, as in
   [[get_channels_spherical]]; `[n_path_1]`
-- **`polmat_1`** — Jones matrices of segment 1, the IRS receiving ([Glossary](cpp_api.html#glossary), "Polarization");
+- **`polmat_1`** — Jones matrices of segment 1, the IRS receiving (section overview, "Terms");
   `[8, n_path_1]`
 - **`fbs_pos_2`**, **`lbs_pos_2`**, **`path_gain_2`**, **`path_length_2`**, **`polmat_2`** — The same for segment 2
   from the IRS to the Rx, the IRS transmitting; `n_path_2` paths
@@ -92,7 +92,7 @@ void quadriga_lib::get_channels_irs(
   `active_path`
 - **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase, as in
   [[get_channels_spherical]]
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"absolute"`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it
     (Notes)
 - **`irs_array_2`** *(optional)* — Patterns of the IRS for segment 2 (asymmetric IRS), valid, `n_irs` elements; its

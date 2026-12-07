@@ -34,17 +34,20 @@ given per port pair: `n_tx` and `n_rx` count the ports of the arrays, after thei
 The paths come from a ray tracer (e.g. [[qrt_file_read]]), from the geometry-based stochastic model, or from the user.
 For complete channels of a network layout, see [[get_channels_layout]].<br><br>
 
-**Terms** (full list in the [Glossary](cpp_api.html#glossary)):
+**Terms**:
 
 - **Path gain**: the linear power gain of a path without antennas, `[n_path, 1]`
 - **Path length**: the length of a path from the Tx to the Rx phase center in m, which sets its delay
 - **Polarization transfer matrix** `polmat`: the Jones matrix of each path, `[8, n_path]` with interleaved real and
-  imaginary parts, rows 1-2 (rx V, tx V), 3-4 (rx H, tx V), 5-6 (rx V, tx H), 7-8 (rx H, tx H) (Glossary,
-  "Polarization")
+  imaginary parts, rows 1-2 (rx V, tx V), 3-4 (rx H, tx V), 5-6 (rx V, tx H), 7-8 (rx H, tx H)
 - **Absolute delays**: the flag `'absolute'` keeps the LOS delay in all paths; otherwise the delays are
   relative to the LOS path
 - **Vector form**: [[get_channels_planar]] and [[get_channels_spherical]] take the path inputs of several snapshots as
   cell arrays, one cell per snapshot, and return cell arrays
+- **Model table**: the fixed clusters (CDL) or taps (TDL) of a link-level model with their delays, powers and angles;
+  a call scales it and returns one path per row, the LOS path first where the model has one. The test profiles of
+  TS 38.101-4, TS 36.101 and TS 38.101-5 have no angles and are not scaled
+- **Port pair**: one Tx and one Rx port of a CDL or TDL channel, in the order of the elements of one `coeff` slice
 SECTION_DESC!*/
 
 /*!MD
@@ -86,8 +89,8 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `[8, n_path]`; vector
   form: cell array
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes); default: 0
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default: none
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'absolute'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `'losfirst'`: put the LOS path into an added slot 1, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its

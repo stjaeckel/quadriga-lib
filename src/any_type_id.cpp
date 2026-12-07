@@ -9,6 +9,22 @@
 Miscellaneous / Tools
 SECTION!*/
 
+/*!SECTION_DESC
+# input_types
+Input types
+
+Inputs that a caller types by hand convert what they are given, so a call can pass a single value, a brace list or an
+Armadillo object.
+
+| Type | Used for | Takes |
+| --- | --- | --- |
+| `uint_list` | Selectors (`i_element`, `i_snap`), counts and codes (`panel`) | A `uvec`, a single value (`0` is index 0), a brace list, a `std::vector` or Armadillo vector of any number type; negative, fractional or non-finite values throw |
+| `double_list` | Parameter tuples, frequency lists, values given once or per item | A `vec`, a single value (`3.5e9`), a brace list, a `std::vector` or Armadillo vector of any number type; NaN and Inf are kept |
+| `double_mat` | Positions, orientations, small tables | An Armadillo matrix of any number type, a brace list (one row) or nested brace lists (rows of equal length); a `vec` is a column; an input of size `[3, n]` also takes one row `[1, 3]`, e.g. `{0, 0, 1.5}` |
+| `double_cube` | Tables with slices (`steer` of [[generate_antenna]]) | As `double_mat`, or an Armadillo cube |
+| `flag_list` | `flags` | One name (`"uplink"`), a brace list (`{"oxygen", "pathloss"}`) or a `std::vector<std::string>`; unknown and repeated names throw |
+SECTION_DESC!*/
+
 /*!MD
 # any_type_id
 Get the type ID and the shape of the value in a `std::any` object

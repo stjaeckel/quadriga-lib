@@ -38,8 +38,8 @@ channels, chan_ind = quadriga_lib.layout.get_channels_layout( layout, *, i_tx_no
 - **`mobility`** — `"phase"`, `"drift"` or `"auto"`; default: `"auto"`
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["pathloss"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["pathloss"]`; a given list replaces the default list
   - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays without
     `"pathloss"`
   - `"pathloss"`: the link gain in the coefficients, as in [[get_channels_from_rays]]
@@ -134,8 +134,8 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
   or `"quadriga"`, see [[ssf_rays]] and [[generate_rays]]; default: `"38.901"`
 - **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1], `(1,)`; the other
   families have one building model; `None` = the share of TR 38.901 Table 7.8-1 (0.5); default: None
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"polvar"`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"polvar"`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
   - `"sns"`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause
     7.6.14.1.3, see [[ssf_rays]]), stored in the links as `sns`; [[generate_rays]] then draws the regions, and the
     channels and the `"rsrp"` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys
@@ -267,8 +267,8 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, flags, strict )
   member that determines the links changed since then, or if the sizes of its members do not match
 - **`i_link`** — Propagation links, 0-based, without repetition; `None` = all (none for links without entries); default:
   None; `(n_out,)`
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"scatterers"`: solve the first- and last-bounce scatterers, needed for the mobility `"drift"`
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"scatterers"`: solve the first- and last-bounce scatterers, needed for the mobility `"drift"`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -407,8 +407,8 @@ channels, chan_ind = quadriga_lib.layout.get_channels_from_rays( layout, rays, *
   `"quadriga"`); default: `"auto"`
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["pathloss"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["pathloss"]`; a given list replaces the default list
   - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
   - `"absolute"`: include the LOS delay in all delays
   - `"pathloss"`: the link gain in the coefficients; without it the link gain is left out (0 dB), so the coefficients
@@ -512,8 +512,9 @@ i_tx_node, i_site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, ru
   list of `n_link` lists of `N` ray dicts (a ray dict alone for a link with one), `N = 1` or `n_freq`; default: None
 - **`i_freq`** — Frequency index into `layout["center_freq"]`, 0-based; default: 0
 - **`i_tx_port`** — Port of the Tx antennas, 0-based; default: 0
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node
+  (Notes)
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 

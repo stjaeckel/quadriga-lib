@@ -55,8 +55,8 @@ quadriga_lib.conf_file_write( fn, scenpar, plpar, short_names, ref, ref_sec, val
 - **`valid_range`** — Validity range, written as comment; rows: frequency in GHz, distance, BS
   height, UT height in m; columns: lower and upper end, one value is written if both are equal; a
   row with `NaN` is not written; `[4, 2]`; default: none
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default: none
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'defaults'`: write all fields; without it, only fields that differ from their default
 
 ## See also:

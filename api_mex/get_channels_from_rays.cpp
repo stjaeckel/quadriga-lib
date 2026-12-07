@@ -43,9 +43,9 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   `'quadriga'`); default: `'auto'`
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'pathloss'}`; `{}` = none; a given list replaces the default list
-  - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'pathloss'}`; `{}` = none; a given list
+  replaces the default list - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1
   - `'absolute'`: include the LOS delay in all delays
   - `'pathloss'`: the link gain in the coefficients; without it the link gain is left out (0 dB), so the coefficients
     have no path loss, O2I loss and shadow fading; the K-factor ratio stays

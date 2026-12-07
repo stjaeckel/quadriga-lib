@@ -75,8 +75,8 @@ Channel coefficients of one link at one frequency over one segment
   [[screen_loss]]; positive values attenuate (a loss, unlike `link_gain_dB`), a negative value is a gain, Inf gives
   zero power, NaN and -Inf raise an error; one row per ray of the ray struct, also for rays that are not kept (no
   effect); `[n_ray, n_snap]` or `[n_ray, 1]`; default: 0
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default: none
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
   - `'absolute'`: include the LOS delay in all delays (`'phase'`: of the ray-data positions)
 

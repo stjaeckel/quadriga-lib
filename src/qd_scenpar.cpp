@@ -747,8 +747,8 @@ std::unordered_map<std::string, double> quadriga_lib::conf_file_read(
 - **`fn`** — Path to the conf file, or the name or short name of a shipped scenario (see [[conf_file_list]]) if it
   does not end in `.conf` and contains no `/` or `\`; a file without the extension is read by its path, e.g.
   `./name`. The short name of a shipped file is its file name without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"validate"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"validate"}`; a
+  given list replaces the default list
   - `"validate"`: apply the value checks of [[scenpar_validate]]; without it, only the line grammar is checked
 
 ## Outputs:
@@ -954,8 +954,8 @@ bool quadriga_lib::scenpar_validate(
 ## Inputs:
 - **`scenpar`** — Numeric scenario parameters; updated in-place: given values are kept, missing keys are
   added with their default; `n_key` entries on return
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"validate"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"validate"}`; a
+  given list replaces the default list
   - `"validate"`: apply the value checks; without it, only complete with defaults (`NaN` is accepted)
 
 ## Outputs:
@@ -1031,7 +1031,7 @@ std::vector<std::string> quadriga_lib::conf_file_list(
 
 ## Inputs:
 - **`dirs`** — Directories, searched in this order; can be empty
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default:
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default:
   `{"shortnames", "shipped"}`; a given list replaces the default list
   - `"shortnames"`: read the files and add their short names; without it, list the files only, which is faster
   - `"shipped"`: search the folder of the shipped conf files after `dirs`; without it, only `dirs`
@@ -1205,7 +1205,7 @@ void quadriga_lib::conf_file_write(
 - **`valid_range`** *(optional)* — Validity range, written as comment; rows: frequency in GHz, distance, BS
   height, UT height in m; columns: lower and upper end, one value is written if both are equal; a row with `NaN`
   is not written; empty: no validity range; `[4, 2]`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"defaults"`: write all keys; without it, only keys that differ from their default
 
 ## See also:

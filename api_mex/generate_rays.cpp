@@ -30,8 +30,8 @@ rays = quadriga_lib.generate_rays( layout, i_link, flags );
   member that determines the links changed since then, or if the sizes of its members do not match
 - **`i_link`** — Propagation links, 1-based, without repetition; `[]` = all (none for links without entries); default:
   `[]`; `[n_out]`
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default: none
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'scatterers'`: solve the first- and last-bounce scatterers, needed for the mobility `'drift'`
 
 ## Outputs:

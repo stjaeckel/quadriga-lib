@@ -38,7 +38,7 @@ void quadriga_lib::coord2path(
 - **`rx_pos`** — Receiver position in Cartesian coordinates; `[3, 1]` or `[1, 3]`
 - **`n_interact`** — Number of interactions per path (0 = LOS); `[n_path]`
 - **`interact_coord`** — Interaction coordinates in path order; must have 3 rows; `[3, sum(n_interact)]`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"reverse"`: swap TX/RX and reverse the interaction sequences
 
 ## Outputs:

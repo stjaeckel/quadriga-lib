@@ -172,8 +172,8 @@ void quadriga_lib::ssf_rays(
 - **`i_freq`** *(optional)* — TR methods: index into `center_freq`, 0-based; `"quadriga"`: must be 0
 - **`gr_eps`** *(optional)* — Ground permittivity from [[lsp_generate]]; required if
   `GR_enabled`, else ignored; `[n_link, n_freq]`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"random"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"random"}`; a
+  given list replaces the default list
   - `"polvar"`: TR methods: polarization power variability of clause 7.6.16 on the NLOS rays, with std
     `PolVar_sigma` (key default 0: no effect)
   - `"random"`: random initial phases; without it, all initial phases 0

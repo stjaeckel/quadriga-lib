@@ -40,9 +40,10 @@ Channel coefficients of a layout in one call
 - **`mobility`** — `'phase'`, `'drift'` or `'auto'`; default: `'auto'`
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'pathloss'}`; `{}` = none; a given list replaces the default list
-  - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays without
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'pathloss'}`; `{}` = none; a given list
+  replaces the default list - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain,
+  so it stays without
     `'pathloss'`
   - `'pathloss'`: the link gain in the coefficients, as in [[get_channels_from_rays]]
 - **`method`** — `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` or `'quadriga'`; `''` = the method of filled links, else `'38.901'`; another

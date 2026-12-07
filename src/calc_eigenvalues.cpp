@@ -47,7 +47,7 @@ arma::Cube<dtype> quadriga_lib::calc_eigenvalues(
   `[n_rx, n_tx, n_carrier]` of the same size, not empty
 - **`group_size`** *(optional)* — Subcarriers per group, a divisor of `n_carrier`: 12 = one PRB, 1 = per subcarrier,
   0 = all in one group
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"tx"`: eigenvalues of the Tx side; without it, of the Rx side
 
 ## Returns:

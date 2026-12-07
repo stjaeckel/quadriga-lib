@@ -53,7 +53,7 @@ the CSV files, antenna columns describe it. [[eval_antennas]] generates the arra
 antenna for all bands or one per band. A node without an antenna uses the generic antenna: two co-located isotropic
 elements with vertical and horizontal polarization.
 
-**Terms** (full list in the [Glossary](cpp_api.html#glossary)):
+**Terms**:
 
 - **Tx nodes**, **Rx nodes**: the two node tables of a layout, `layout["tx"]` and `layout["rx"]`. A function that works
   on one of them takes the node dict itself or the flag `"rx"` (set: Rx nodes; else Tx nodes)
@@ -205,8 +205,8 @@ layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, cent
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files, str or path-like; `""` = no Tx nodes or no Rx nodes
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `None` = from the files;
   `(n_freq,)`; default: None
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["evaluate"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["evaluate"]`; a given list replaces the default list
   - `"evaluate"`: generate the antennas; without it, `antenna` stays empty, `antenna_args` and `i_antenna` are kept,
     and the nodes use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays and
     antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
@@ -265,8 +265,8 @@ quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, flags, strict )
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files, str or path-like; `""` = not written; different files (also if the
   paths are spelled differently)
 - **`layout`** — Layout dict, must be valid; keys in [[layout]]
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["compact"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["compact"]`; a given list replaces the default list
   - `"compact"`: cells that the reader fills in are left empty; without it, every cell is written
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`

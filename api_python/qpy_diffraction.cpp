@@ -46,8 +46,9 @@ gain, polmat, coord = quadriga_lib.RTtools.calc_diffraction_gain( orig, dest, me
 - **`sub_mesh_ind`** — 0-based sub-mesh index for acceleration; see [[triangle_mesh_segmentation]]; `(n_sub,)` or `None`; default: `None`
 - **`use_kernel`** — Kernel selection: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; error if unavailable; auto as in [[ray_triangle_intersect]]; default: 0
 - **`gpu_id`** — CUDA device ID; ignored for non-CUDA kernels; default: 0
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"scalar"`: scalar transmission (TE-only reflection coefficient, energy-conservation transmission) instead of EM
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"scalar"`: scalar transmission (TE-only reflection coefficient, energy-conservation transmission)
+  instead of EM
     TE/TM averaging
   - `"fspl"`: folds the geometric spreading loss into `gain`, making it an absolute propagation gain instead of a
     value relative to FSPL. The reference distance is the direct TX-RX distance, matching the `path_length` used by
@@ -150,8 +151,8 @@ ray_x, ray_y, ray_z, weight = quadriga_lib.RTtools.generate_diffraction_paths( o
    | 6     | 2        | 2       | debug |
    | 7     | 1        | 10      | direct line in 10 segments |
 
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"scalar"`: acoustic: the Fresnel ellipsoids use the wavelength `343 / center_freq`; without it, EM
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"scalar"`: acoustic: the Fresnel ellipsoids use the wavelength `343 / center_freq`; without it, EM
     (`299792458 / center_freq`)
 
 ## Outputs:

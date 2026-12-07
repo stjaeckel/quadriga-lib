@@ -33,8 +33,8 @@ quadriga_lib.write_png( fn, data, colormap, min_val, max_val, flags );
 - **`colormap`** — Colormap name; supported: jet, parula, winter, hot, turbo, copper, spring, cool, gray, autumn, summer; default: jet
 - **`min_val`** — Lower clipping bound; NaN: data minimum; default: `NaN`
 - **`max_val`** — Upper clipping bound; NaN: data maximum; default: `NaN`
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default: none
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'log'`: apply 10·log10(data) before mapping; non-positive values map to the minimum color
 MD!*/
 

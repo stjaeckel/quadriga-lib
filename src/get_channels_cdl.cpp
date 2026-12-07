@@ -80,8 +80,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_cdl(
   (Notes)
 - **`window`** *(optional)* — Delay window `{start, end}` in s, 0 <= start <= end: rows with a scaled delay outside
   lose their power, both limits included (our reading of the brick-wall window of 7.7.1); omitted = none
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"normalize"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"normalize"}`; a
+  given list replaces the default list
   - `"uplink"`: return the uplink (Notes); all inputs still describe the downlink
   - `"normalize"`: the path powers sum to 1, LOS included; without it, the table powers after the K-factor, also after
     the window

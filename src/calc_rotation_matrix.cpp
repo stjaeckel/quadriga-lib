@@ -14,7 +14,9 @@ SECTION!*/
 Calculate rotation matrices from Euler angles
 
 - Computes 3×3 rotation matrices from Euler angles (bank, tilt, head) in column-major order (9 elements per orientation)
-- R = Rz(heading)·Ry(tilt)·Rx(bank), right-handed as in 3GPP TR 38.901; a positive tilt turns the x-axis down
+- R = Rz(heading)·Ry(tilt)·Rx(bank), right-handed; (bank, tilt, heading) are the angles (γ, β, α) of 3GPP TR 38.901
+  (slant, downtilt, bearing there). A positive heading turns the x-axis (boresight) toward y, a positive tilt turns it
+  down (the aviation pitch is -tilt), a positive bank turns the y-axis toward z
 - Internally uses double precision regardless of `dtype`
 - A matrix of orientations `[3, n]` is the cube `[3, n, 1]`; wrap it without a copy:
   `arma::Cube<dtype>(const_cast<dtype *>(mat.memptr()), 3, n, 1, false, true)`
@@ -29,7 +31,7 @@ void quadriga_lib::calc_rotation_matrix(
 
 ## Inputs:
 - **`orientation`** — Euler angles (bank, tilt, head) in [rad]; `[3, n_row, n_col]`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"transpose"`: return the transpose of the rotation matrix
 
 ## Output:

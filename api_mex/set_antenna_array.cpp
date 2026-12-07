@@ -26,8 +26,8 @@ layout_out = quadriga_lib.set_antenna_array( layout_in, array, flags, i_node, ce
 ## Inputs:
 - **`layout_in`** — Layout struct, fields in [[layout]]; its antenna lists must fit its nodes and frequencies
 - **`array`** — Valid single-frequency array, 1x1 struct, fields in [[arrayant]]
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default: none
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'rx'`: set the antenna of Rx nodes (`layout_in.rx`); without it, of Tx nodes (`layout_in.tx`)
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by the flag `'rx'`, 1-based; `[]` = all of them; default:
   `[]`

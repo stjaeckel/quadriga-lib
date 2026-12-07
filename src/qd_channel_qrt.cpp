@@ -380,7 +380,7 @@ void quadriga_lib::qrt_file_init(
 - **`cir_offset`** *(optional)* — Number of CIRs before each destination, i.e. the 0-based index of its first CIR; the
   first entry 0, non-decreasing, at most `n_cir` (a destination may have no CIRs); `[n_dest]`
 - **`n_orig`** *(optional)* — Number of origin slots, at least 1
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"scalar"`: scalar file (version 6); without it, an EM file (version 5)
 
 ## See also:
@@ -1104,8 +1104,8 @@ void quadriga_lib::qrt_file_read(
 - **`fn`** — File name; not used when `file` is given
 - **`i_cir`** *(optional)* — CIR indices, 0-based, below `n_cir`; empty = all CIRs of the file; `[n_out]`
 - **`i_orig`** *(optional)* — Origin index, 0-based, below `n_orig`
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"normalize"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"normalize"}`; a
+  given list replaces the default list
   - `"uplink"`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx (Notes)
   - `"normalize"`: `polmat` scaled to a largest column power of 1 (uplink: row power), its power moved to
     `path_gain` (Notes)

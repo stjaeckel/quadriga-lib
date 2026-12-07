@@ -1,18 +1,15 @@
 +++
 title = "Python API"
-description = "%%GAP: Python API reference for Quadriga-Lib: antenna arrays, channel generation, statistics, the 3GPP stochastic model and site-specific simulation tools.%%"
-lead = "%%GAP: Reference for the Python package `quadriga_lib`, version {{ version }}.%%"
+description = "Python API reference for Quadriga-Lib: antenna arrays, channel generation and processing, the 3GPP stochastic model, network layouts and site-specific simulation tools."
+lead = "The functions of the Python package `quadriga_lib`, version {{ version }}, by topic. Each section starts with an overview and its terms."
 +++
 
-- Each function has a 1-line short description, optional detailed notes, a Usage block, and Inputs/Outputs sections.
-- `help(quadriga_lib.channel.tdl)` and Shift-Tab in Jupyter show the same documentation as plain text, after the signature line.
-- The conventions and shared quantities of the C++ [Glossary](cpp_api.html#glossary) apply; the points below are specific to Python.
-- `import quadriga_lib`; all functions live in its submodules `arrayant`, `channel`, `tools`, `RTtools`, `sos`, `gbsm` and `layout`, except `version` and `components`, which are at the top level. A name drops the prefix that would repeat its submodule (`arrayant_`, `channel_` and `get_channels_`, `sos_`, `gbsm_`, `layout_`): C++ `get_channels_spherical` is `quadriga_lib.channel.spherical`. The Usage line shows the full call, e.g. `quadriga_lib.tools.acdf(...)` or `quadriga_lib.version()`.
-- Array shapes follow in backticks as numpy shapes, e.g. `(n_rx, n_tx, n_path)`; `(n,)` is a 1D array.
-- Array inputs take numpy arrays in any memory order; lists, scalars and other numeric dtypes are converted (copied). Index and count arrays accept integer values of any numeric dtype (`1.0` is accepted); a negative, fractional or non-finite entry raises `ValueError`. A scalar count takes a Python `int`; other values raise `TypeError`. Outputs are numpy arrays: float64 for real values, complex128 for complex values; integer outputs have the dtype stated at the output.
-- Complex data: complex values are complex arrays; `polmat` keeps the real interleaved `(8, n)` form of C++; complex outputs are always complex arrays (`x.real` and `x.imag` give the parts without a copy). Each function states its form.
-- Data structures (antenna arrays, channels, scenario parameters, ray data) are dicts; the function that defines one lists its keys. Each call builds a new arrayant from an arrayant dict, so its data is checked in full on every call.
-- Unknown keys in the dicts of arrayants, channels, rays and layouts (with their nodes and links) raise `ValueError`, so that a misspelled key is not ignored. To keep own entries in a dict, set its key `strict` to `False`: unknown keys of this dict are then ignored (missing or `None` means `True`); each nested dict has its own `strict`. The argument `strict` of a function (`True` or `False`) replaces the keys for all dicts of the call, nested ones included; `None` uses the keys. Returned dicts contain neither `strict` nor own entries. Other dicts (e.g. `par`, `scenpar`, `options`) follow the rules of their function and have no `strict`.
-- Arguments have the names and defaults of the C++ function. Optional arguments follow a `*` in the Usage line and are passed by keyword, e.g. `stack=True`; a few optional inputs that a call almost always needs, such as the slot indices of the HDF5 functions, come before the `*` and can also be passed by position. The Usage line shows the order of the positional arguments.
-- Optional inputs state their default and can be omitted; an optional array can also be passed as `None`. Single bool options take a `bool` or `numpy.bool_`; `None` selects the default, any other type raises `TypeError`. A `flags` argument (named on/off options, Glossary "Flags") takes a `str` (one flag), a list or tuple of `str`, `[]` (no flag) or `None` (the default list); other types raise `TypeError`, unknown or repeated names `ValueError`. File names take a `str`, `bytes` or path-like object (e.g. `pathlib.Path`). Several outputs are returned as a tuple in the order of the Usage line.
-- Errors: invalid inputs (shape/domain, an index outside the layout of a file) raise `ValueError`, a problem with a file's access or content (missing, unreadable, truncated, malformed, unsupported) `RuntimeError`, an index out of range of an input array `IndexError`; a call that does not match the signature (missing required argument, unknown keyword, `None` for a required array, a value of the wrong type) raises `TypeError`. Messages name the argument.
+- The [C++ usage notes](cpp_api.html#sec-general-usage-notes) apply (shapes, units, coordinates); the points below are specific to Python.
+- Functions are in the submodules `arrayant`, `channel`, `tools`, `RTtools`, `sos`, `gbsm` and `layout`, without the prefix that repeats the submodule: C++ `get_channels_spherical` is `quadriga_lib.channel.spherical`.
+- Arguments have the names and defaults of the C++ function. Optional ones follow the `*` of the Usage line, are passed by keyword and take `None` for the default.
+- Shapes are numpy shapes, e.g. `(n_rx, n_tx, n_path)`; `(n,)` is a 1D array.
+- Array inputs take numpy arrays, lists or scalars of any dtype; outputs are float64 or complex128 arrays unless stated. Several outputs are returned as a tuple.
+- `flags`: a `str` (one flag) or a list of `str`; `None` = the default list, `[]` = none.
+- Data structures (arrayants, channels, layouts, ...) are dicts. Unknown keys raise `ValueError`; a dict with `strict = False` keeps its own keys, which are ignored and not returned.
+- Errors: `ValueError` for invalid inputs, `RuntimeError` for problems with a file, `TypeError` for a call that does not match the signature.
+- `help(quadriga_lib.channel.tdl)` and Shift-Tab in Jupyter show the documentation of a function.

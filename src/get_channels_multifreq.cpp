@@ -137,11 +137,11 @@ void quadriga_lib::get_channels_multifreq(
 - **`path_gain`** — Path gains at the frequencies `freq`, linear power, finite and >= 0; `[n_path, n_freq]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres, as in [[get_channels_spherical]];
   `[n_path]`
-- **`polmat`** — Jones matrices at the frequencies `freq` ([Glossary](cpp_api.html#glossary), "Polarization"):
+- **`polmat`** — Jones matrices at the frequencies `freq` (section overview, "Terms"):
   `[8, n_path, n_freq]`, or `[2, n_path, n_freq]` for a scalar coefficient (real and imaginary part, sound)
 - **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, > 0, in any order; `[n_freq]`, at least one
 - **`freq_new`** — Output frequencies in Hz, > 0; `[n_freq_new]`, at least one
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none
 - **`propagation_speed`** *(optional)* — Wave speed in m/s, > 0

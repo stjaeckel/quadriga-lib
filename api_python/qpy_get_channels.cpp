@@ -143,16 +143,20 @@ All functions of this section are in the submodule `quadriga_lib.channel`, witho
 C++ and MATLAB names: `get_channels_spherical` is called as `quadriga_lib.channel.spherical`. The arrays are arrayant
 dicts ([[arrayant]]); the coefficients are returned as complex arrays.<br><br>
 
-**Terms** (full list in the [Glossary](cpp_api.html#glossary)):
+**Terms**:
 
 - **Path gain**: the linear power gain of a path without antennas, `(n_path,)`
 - **Path length**: the length of a path from the Tx to the Rx phase center in m, which sets its delay
 - **Polarization transfer matrix** `polmat`: the Jones matrix of each path, `(8, n_path)` with interleaved real and
-  imaginary parts (Glossary, "Polarization")
+  imaginary parts, rows 0-1 (rx V, tx V), 2-3 (rx H, tx V), 4-5 (rx V, tx H), 6-7 (rx H, tx H)
 - **Absolute delays**: the flag `"absolute"` keeps the LOS delay in all paths; otherwise the delays are
   relative to the LOS path
 - **Vector form**: [[channel.planar]] and [[channel.spherical]] take the path inputs of several snapshots as lists of
   arrays, one per snapshot, and return lists
+- **Model table**: the fixed clusters (CDL) or taps (TDL) of a link-level model with their delays, powers and angles;
+  a call scales it and returns one path per row, the LOS path first where the model has one. The test profiles of
+  TS 38.101-4, TS 36.101 and TS 38.101-5 have no angles and are not scaled
+- **Port pair**: one Tx and one Rx port of a CDL or TDL channel, in the order of the elements of one `coeff` slice
 SECTION_DESC!*/
 
 /*!MD
@@ -199,8 +203,8 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
   `(8, n_path, n_freq)`; vector form: list
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN, `(n_freq,)`; 0, NaN or `None`: no delay phase
   (Notes); default: `None`
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
   element pairs before the port weights (e.g. the visibility regions of [[gbsm.single_link_channel]]); finite (Notes);
@@ -382,8 +386,8 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
   `(8, n_path, n_freq)`; vector form: list
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN, `(n_freq,)`; 0, NaN or `None`: no delay phase
   (Notes); default: `None`
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
   element pairs before the port weights (e.g. the visibility regions of [[gbsm.single_link_channel]]); finite (Notes);
@@ -571,8 +575,8 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
   `(2, n_path, n_freq)` for a scalar coefficient (real and imaginary part, sound)
 - **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, > 0, in any order; `(n_freq,)`, at least one
 - **`freq_new`** — Output frequencies in Hz, > 0; `(n_freq_new,)`, at least one
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none
 - **`propagation_speed`** — Wave speed in m/s, > 0; default: 299792458.0
 - **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
@@ -709,8 +713,8 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
 - **`i_irs`** — Codebook entry, 0-based column of the IRS port weights, below `n_codebook`; default: 0
 - **`threshold_dB`** — Minimum power in dB of the strongest coefficient of a kept path pair; not used with
   `active_path`; default: -140.0
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"absolute"`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"absolute"`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it
     (Notes)
 - **`angles`** — Also return the angles; default: `False`
 - **`irs_array_2`** — Patterns of the IRS for segment 2 (asymmetric IRS), arrayant dict, valid, `n_irs` elements; its
@@ -1055,8 +1059,8 @@ Simulation settings:
 - **`attach`** — How the serving sector is chosen: `"large_scale"` (coupling gain) or `"rsrp"` (Notes); default: `"large_scale"`
 - **`links`** — Which links are returned: `"serving"`, the serving sector of each UT; `"site"`, all sectors of its
   serving site; `"all"`, all BS sectors, e.g. for interference studies (Outputs); default: `"serving"`
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["pathloss", "wrap"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["pathloss", "wrap"]`; a given list replaces the default list
   - `"pathloss"`: path loss, building loss and shadow fading in the channels; without it, the power is that of the
     antennas and the small-scale fading; `gain_dB` and the serving sector always include them
   - `"uplink"`: the uplink, with the UT as Tx (Notes)

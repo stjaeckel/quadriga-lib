@@ -255,7 +255,7 @@ void quadriga_lib::freq_response_mf(
   or `[1, 1, n_path]`, the others may be empty; vector form: one such vector per snapshot
 - **`freq`** — Input frequencies in Hz, finite, strictly ascending; `[n_freq]`, at least one
 - **`freq_new`** — Output carrier frequencies in Hz, finite; `[n_carrier]`, at least one
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"dephased"`: the coefficients carry no delay phase, so none is removed before the interpolation; without it, the
     delay phase is removed, as needed for the coefficients of [[get_channels_multifreq]] and [[get_channels_spherical]]
 - **`i_snap`** *(optional)* — Vector form: 0-based indices of the snapshots to compute, each below `n_snap`; omitted =

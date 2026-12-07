@@ -92,10 +92,9 @@ void quadriga_lib::get_channels_planar(
   path); `[n_path]`
 - **`path_gain`** — Path gains, linear power, finite and >= 0; `[n_path]`
 - **`path_length`** — Path lengths in m between the Tx and Rx phase centres; `[n_path]`
-- **`polmat`** — Jones matrices, real and imaginary parts interleaved ([Glossary](cpp_api.html#glossary),
-  "Polarization"); `[8, n_path]`
+- **`polmat`** — Jones matrices, real and imaginary parts interleaved (section overview, "Terms"); `[8, n_path]`
 - **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes)
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** *(optional)* — Complex gain of each Tx element for each input path, a factor on the

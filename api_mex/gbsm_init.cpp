@@ -49,9 +49,9 @@ SOS phases and rotation of one random set of a BS site and scenario
 - **`preset`** — Sum-of-sinusoids preset, see [[sos_preset]]; sets `n_coeff`; default: `'Comb256'`
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Bias-removal positions in [m] as in [[gbsm_draw]]; `'lsf'` only, else an
   error
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags"); the
-  first three are used by `'lsf'` only; default (omitted or `[]`): `{'debias', 'horizontal'}`; `{}` = none; a
-  given list replaces the default list
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); the first three are used by `'lsf'` only; default (omitted or `[]`):
+  `{'debias', 'horizontal'}`; `{}` = none; a given list replaces the default list
   - `'dual'`: with bias removal, Tx and Rx both move; as in [[gbsm_draw]]
   - `'debias'`: remove the sample mean over the positions; needs `rx_pos` with at least 3 columns, else no effect
   - `'horizontal'`: with bias removal, 2D mode; without it, 3D mode; as in [[gbsm_draw]]

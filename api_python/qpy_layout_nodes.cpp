@@ -39,9 +39,9 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, flags, i
   is set with [[set_antenna_array]]); the key `center_freq` is the same as the argument; e.g.
   `{"panel": [4, 4, 1, 2], "pol": 3}`. For a QDANT file only `id`, the 1-based entry of the file (default 1). Default:
   None (none)
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["evaluate"]` with an antenna type or a QDANT file, none with antenna entries; a given list replaces the default list
-  - `"rx"`: set the antenna of Rx nodes (`layout_in["rx"]`); without it, of Tx nodes (`layout_in["tx"]`)
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["evaluate"]` with an antenna type or a QDANT file, none with antenna entries; a given list replaces the
+  default list - `"rx"`: set the antenna of Rx nodes (`layout_in["rx"]`); without it, of Tx nodes (`layout_in["tx"]`)
   - `"evaluate"` (not with antenna entries): generate all antennas of the layout that are not evaluated yet; without it,
     the nodes of new antennas use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays
     and antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
@@ -148,8 +148,8 @@ layout_out, grip = quadriga_lib.layout.set_grip( layout_in, args, *, i_node, sha
 - **`share`** — Weights of no grip, one hand, dual hand, and head and one hand, `(4,)`, >= 0 with a positive sum,
   normalised; `None`: 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %, 13 %);
   e.g. `[0, 0, 1, 0]` gives all terminals the dual-hand grip; default: `None`
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["orientation"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["orientation"]`; a given list replaces the default list
   - `"orientation"`: tilt and bank of the grip on all rows of the nodes, heading kept; without it, the orientations
     stay unchanged
 - **`seed`** — Seed >= 0; -1 = `layout_in["seed"]` if it is set, else the system random device; default: -1
@@ -231,8 +231,8 @@ layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, flags, 
 ## Inputs:
 - **`layout_in`** — Layout dict, keys in [[layout]]; its antenna lists must fit its nodes and frequencies
 - **`array`** — Valid single-frequency array, dict, keys in [[arrayant]]
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"rx"`: set the antenna of Rx nodes (`layout_in["rx"]`); without it, of Tx nodes (`layout_in["tx"]`)
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"rx"`: set the antenna of Rx nodes (`layout_in["rx"]`); without it, of Tx nodes (`layout_in["tx"]`)
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by the flag `"rx"`, 0-based; int or `(n,)`; `None`: all of
   them; default: `None`
 - **`center_freq`** — Band in [Hz], positive; NaN: one antenna for all bands; default: NaN

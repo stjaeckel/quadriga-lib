@@ -161,8 +161,8 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
   positive values attenuate (a loss, unlike `link_gain_dB`), a negative value is a gain, Inf gives zero power, NaN and
   -Inf raise; one row per ray of the ray dict, also for rays that are not kept (no effect); `None`: 0;
   `(n_ray, n_snap)` or `(n_ray, 1)`; default: None
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
-  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
   - `"absolute"`: include the LOS delay in all delays (`"phase"`: of the ray-data positions)
 - **`stack`** — Snapshot layout of `chan` as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides

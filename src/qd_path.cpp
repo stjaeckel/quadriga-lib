@@ -24,8 +24,8 @@ Class for one propagation path: interaction points, transfer coefficients and in
 
 - Holds one path from an origin to a destination through up to 255 interaction points (segments); the origin and the
   destination themselves are not stored
-- Per frequency (1 to 127) one transfer coefficient: in EM mode the polarization transfer matrix (8 floats, Glossary
-  "Polarization"), in scalar mode (e.g. acoustic) one complex pressure coefficient (2 floats); per interaction point
+- Per frequency (1 to 127) one transfer coefficient: in EM mode the polarization transfer matrix (8 floats, section
+  "Channel generators", "Terms"), in scalar mode (e.g. acoustic) one complex pressure coefficient (2 floats); per interaction point
   one interaction type code ([[ray_state_update]] lists the codes)
 - Compact for large path sets: the 56-byte object holds the counters, the first 2 type codes and the coefficients of
   frequency 0 (scalar mode: frequencies 0 to 3); a buffer on the heap holds the points and the other coefficients and

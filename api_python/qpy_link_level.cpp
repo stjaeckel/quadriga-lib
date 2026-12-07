@@ -63,8 +63,8 @@ chan, corr = quadriga_lib.channel.cdl( ..., return_corr=True )
   None
 - **`window`** — Delay window `[start, end]` in s, 0 <= start <= end: rows with a scaled delay outside lose their power,
   both limits included (our reading of the brick-wall window of 7.7.1); default: None (none)
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["normalize"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["normalize"]`; a given list replaces the default list
   - `"uplink"`: return the uplink (Notes); all inputs still describe the downlink
   - `"normalize"`: the path powers sum to 1, LOS included; without it, the table powers after the K-factor, also after
     the window
@@ -268,8 +268,8 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
 - **`window`** — Delay window `[start, end]` in s, 0 <= start <= end: rows with a scaled delay outside lose their
   power, both limits included; default: None (none)
 - **`n_sin`** — Number of waves per fading process, >= 1; default: 32
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["normalize"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["normalize"]`; a given list replaces the default list
   - `"uplink"`: return the uplink (Notes); all inputs, also `n_tx`, `n_rx`, `corr` and `los_matrix`, still describe
     the downlink
   - `"normalize"`: the path powers sum to 1, LOS included; without it, the table powers after the K-factor, also after

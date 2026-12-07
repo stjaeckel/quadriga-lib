@@ -45,9 +45,10 @@ Large-scale parameters of a set of links from normalized random values
 - **`sf_sigma_dB`** — SF standard deviation in [dB] (e.g. from [[path_loss]]), finite and >= 0;
   replaces the value from `scenpar`, also in `lsp_sigma`; `[n_link, n_freq]`; default: the scenario
   value
-- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
-  default (omitted or `[]`): `{'cholesky', 'clip'}`; `{}` = none; a given list replaces the default list
-  - `'cholesky'`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD, ASA, ESD, ESA; XPR
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'cholesky', 'clip'}`; `{}` = none; a given
+  list replaces the default list - `'cholesky'`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS,
+  ASD, ASA, ESD, ESA; XPR
     last); without it, the symmetric square root (legacy QuaDRiGa)
   - `'clip'`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`
     and `lsp_sigma` are not affected

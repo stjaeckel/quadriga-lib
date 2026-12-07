@@ -73,8 +73,8 @@ rnd = quadriga_lib.gbsm.draw( scenpar, set_type, tx_pos, rx_pos, phase, *, rotat
 - **`center_freq`** — Carrier frequencies in Hz; required by the `"ray"` sets, whose block 14 uses the c_DS of
   frequency `set_id` (set `k`) or their mean c_DS (shared set): pass the list of the simulation (the shared set: the same
   list as to [[ssf_rays]]); ignored and not checked for all other sets; `(n_freq,)`; default: None
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
-  `["horizontal"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = `["horizontal"]`; a given list replaces the default list
   - `"dual"`: Tx and Rx both move
   - `"horizontal"`: 2D mode; without it, 3D mode
 
@@ -155,8 +155,8 @@ phase, rotation = quadriga_lib.gbsm.init( scenpar, set_type, *, seed, set_id, pr
 - **`preset`** — Sum-of-sinusoids preset, see [[sos.preset]]; sets `n_coeff`; default: `"Comb256"`
 - **`tx_pos`**, **`rx_pos`** — Bias-removal positions in m as in [[gbsm.draw]]; `"lsf"` only, else `ValueError`;
   default: None
-- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); the first three are
-  used by `"lsf"` only; default: `None` = `["debias", "horizontal"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); the first
+  three are used by `"lsf"` only; default: `None` = `["debias", "horizontal"]`; a given list replaces the default list
   - `"dual"`: with bias removal, Tx and Rx both move; as in [[gbsm.draw]]
   - `"debias"`: remove the sample mean over the positions; needs `rx_pos` with at least 3 columns, else no effect
   - `"horizontal"`: with bias removal, 2D mode; without it, 3D mode; as in [[gbsm.draw]]

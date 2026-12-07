@@ -1300,8 +1300,8 @@ quadriga_lib::layout quadriga_lib::generate_layout(
 - **`options`** *(optional)* — One value per key: `p_residential` (SMa), the share of residential buildings in [0, 1];
   `config` (M.2412), `service` (`M.2412_UrbanMacro`), `h_micro` (`M.2412_DenseUrban` config 3) in [m]; `lane_width` in
   [m], `n_lane` (1 to 100), `p_truck` in [0, 1] (TR 37.885); other keys throw
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"percell"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"percell"}`; a
+  given list replaces the default list
   - `"percell"`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells; no effect for the TR 37.885
     presets
 - **`seed`** *(optional)* — Seed >= 0; -1 = system random device
@@ -1487,8 +1487,8 @@ void quadriga_lib::drop_terminals(
   unless `layout.wrap` has two vectors or `n_ut` is 0
 - **`ut`**, **`indoor`**, **`options`** *(optional)* — As in [[generate_layout]]; an entry or option that no family of
   the sites uses throws
-- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"percell"}`; a given
-  list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"percell"}`; a
+  given list replaces the default list
   - `"percell"`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells
 - **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else the system random device
 - **`ut_pos`** *(optional)* — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a
