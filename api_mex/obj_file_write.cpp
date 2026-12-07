@@ -65,7 +65,8 @@ Write a Wavefront .obj file
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'defaults'`: also write the canonical columns absent from `csv_prop`, using their defaults
-  - `'split'`: split each object into connected components
+  - `'split'`: split each object into connected components (faces sharing a vertex); parts of a split object are named
+    `name.001`, `name.002`, ...
 
 ## Outputs:
 - **`vert_list_out`** — Vertices derived from `mesh`, or a copy of `vert_list`; `[n_vert, 3]`

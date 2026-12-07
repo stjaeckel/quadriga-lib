@@ -404,7 +404,8 @@ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type,
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `None`: the positions of `rays`; `(3,)`; default: None
 - **`kf_ratio`** — KF(position) / KF(drop), >= 0, per frequency; `None`: 1; `(n_freq,)`; default: None
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
+  `None` = none
+  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 

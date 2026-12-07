@@ -91,9 +91,9 @@ rays = quadriga_lib.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu,
   ignored; `[n_link, n_freq]`
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'random'}`; `{}` = none; a given list
-  replaces the default list - `'polvar'`: TR methods: polarization power variability of clause 7.6.16 on the NLOS rays,
-  with std
-    `PolVar_sigma` (field default 0: no effect)
+  replaces the default list
+  - `'polvar'`: TR methods: polarization power variability of clause 7.6.16 on the NLOS rays, with std `PolVar_sigma`
+    (field default 0: no effect)
   - `'random'`: random initial phases; without it, all initial phases 0
   - `'sns'`: visibility regions at the Tx (see above), written to the field `vis_region` of the rays; needs
     `rnd_cluster`; all methods

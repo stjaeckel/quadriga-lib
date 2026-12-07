@@ -187,8 +187,8 @@ Read and validate a QuaDRiGa scenario configuration file
   without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`; string
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'validate'}`; `{}` = none; a given list
-  replaces the default list - `'validate'`: apply the value checks of [[scenpar_validate]]; without it, only the line
-  grammar is checked
+  replaces the default list
+  - `'validate'`: apply the value checks of [[scenpar_validate]]; without it, only the line grammar is checked
 
 ## Outputs:
 - **`scenpar`** — Scenario parameters; struct with all scenario fields as double scalars in the

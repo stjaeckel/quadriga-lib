@@ -41,7 +41,8 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, flags, i
   None (none)
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = `["evaluate"]` with an antenna type or a QDANT file, none with antenna entries; a given list replaces the
-  default list - `"rx"`: set the antenna of Rx nodes (`layout_in["rx"]`); without it, of Tx nodes (`layout_in["tx"]`)
+  default list
+  - `"rx"`: set the antenna of Rx nodes (`layout_in["rx"]`); without it, of Tx nodes (`layout_in["tx"]`)
   - `"evaluate"` (not with antenna entries): generate all antennas of the layout that are not evaluated yet; without it,
     the nodes of new antennas use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays
     and antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
@@ -232,7 +233,8 @@ layout_out = quadriga_lib.layout.set_antenna_array( layout_in, array, *, flags, 
 - **`layout_in`** — Layout dict, keys in [[layout]]; its antenna lists must fit its nodes and frequencies
 - **`array`** — Valid single-frequency array, dict, keys in [[arrayant]]
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"rx"`: set the antenna of Rx nodes (`layout_in["rx"]`); without it, of Tx nodes (`layout_in["tx"]`)
+  `None` = none
+  - `"rx"`: set the antenna of Rx nodes (`layout_in["rx"]`); without it, of Tx nodes (`layout_in["tx"]`)
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by the flag `"rx"`, 0-based; int or `(n,)`; `None`: all of
   them; default: `None`
 - **`center_freq`** — Band in [Hz], positive; NaN: one antenna for all bands; default: NaN

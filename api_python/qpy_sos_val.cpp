@@ -286,7 +286,8 @@ map = quadriga_lib.sos.map( spatial_freq, phase, x, y, z, *, flags, use_kernel )
 - **`z`** — Grid points on the z-axis; requires `n_dim = 3`; `None` = one sample at 0, `nz = 1`;
   `(nz,)`; default: `None`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"uniform"`: values Uniform between 0 and 1; without it, Normal(0,1)
+  `None` = none
+  - `"uniform"`: values Uniform between 0 and 1; without it, Normal(0,1)
 - **`use_kernel`** — Compute kernel: 0 = auto (AVX2 if available), 1 = GENERIC, 2 = AVX2 (throws if
   unavailable); `int`; default: 0
 

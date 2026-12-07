@@ -44,9 +44,9 @@ mesh, vert_list, face_ind, obj_ind, obj_names, mtl_ind, mtl_names, bsdf, csv_ind
 - **`fn_csv`** — Path to an EM/acoustic material CSV; must contain a `name` column. Unmatched faces map
   to index 0 (no material) unless the flag `"strictmtl"` is set; empty uses the built-in default table; default: `""`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"strictmtl"`: raise when a `usemtl` material is absent from the table; without it, such faces map to
-  index 0
-    (no material)
+  `None` = none
+  - `"strictmtl"`: raise when a `usemtl` material is absent from the table; without it, such faces map to index 0 (no
+    material)
 
 ## Outputs:
 - **`mesh`** — Triangle vertex coordinates `[X1,Y1,Z1,X2,Y2,Z2,X3,Y3,Z3]` per row; `(n_mesh, 9)`
@@ -159,8 +159,10 @@ vert_list_out, face_ind_out = quadriga_lib.RTtools.obj_file_write( fn, mesh, obj
 - **`csv_names`** — EM/acoustic material names (the full table), unique, not empty, without comma, line break or leading `#` or `"`; list of str; required to write the `.csv`; default: None
 - **`csv_prop`** — Material properties as a `dict`; each key is one CSV column mapping to a 1D array of length `len(csv_names)`; default: None
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"defaults"`: also write the canonical columns absent from `csv_prop`, using their defaults
-  - `"split"`: split each object into connected components
+  `None` = none
+  - `"defaults"`: also write the canonical columns absent from `csv_prop`, using their defaults
+  - `"split"`: split each object into connected components (faces sharing a vertex); parts of a split object are named
+    `name.001`, `name.002`, ...
 
 ## Outputs:
 - **`vert_list_out`** — Vertices derived from `mesh`, or a copy of `vert_list`; `(n_vert, 3)`

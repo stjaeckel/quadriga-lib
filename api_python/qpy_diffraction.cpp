@@ -47,16 +47,16 @@ gain, polmat, coord = quadriga_lib.RTtools.calc_diffraction_gain( orig, dest, me
 - **`use_kernel`** — Kernel selection: 0 = auto, 1 = GENERIC, 2 = AVX2, 3 = CUDA; error if unavailable; auto as in [[ray_triangle_intersect]]; default: 0
 - **`gpu_id`** — CUDA device ID; ignored for non-CUDA kernels; default: 0
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"scalar"`: scalar transmission (TE-only reflection coefficient, energy-conservation transmission)
-  instead of EM
+  `None` = none
+  - `"scalar"`: scalar transmission (TE-only reflection coefficient, energy-conservation transmission) instead of EM
     TE/TM averaging
-  - `"fspl"`: folds the geometric spreading loss into `gain`, making it an absolute propagation gain instead of a
-    value relative to FSPL. The reference distance is the direct TX-RX distance, matching the `path_length` used by
-    [[qrt_file_read]] for a transmission-only path. EM mode: `32.45 + 20*log10(f_GHz) + 20*log10(d_m)` dB; scalar
-    mode: `20*log10(d_m) + alpha(f)*d_m` dB, with `alpha` from ISO 9613-1 at T = 20 °C, RH = 50 %, p = 1 atm
+  - `"fspl"`: folds the geometric spreading loss into `gain`, making it an absolute propagation gain instead of a value
+    relative to FSPL. The reference distance is the direct TX-RX distance, matching the `path_length` used by
+    [[qrt_file_read]] for a transmission-only path. EM mode: `32.45 + 20*log10(f_GHz) + 20*log10(d_m)` dB; scalar mode:
+    `20*log10(d_m) + alpha(f)*d_m` dB, with `alpha` from ISO 9613-1 at T = 20 °C, RH = 50 %, p = 1 atm
   - `"phase"`: multiplies `polmat` by the propagation phase `exp(-j*2*pi*d/lambda)` using the same direct TX-RX
-    distance. The wavelength follows from `center_freq` and the medium wave speed (speed of light in EM mode, speed
-    of sound in scalar mode). The term has unit magnitude, so `polmat` stays normalized. This is the phase
+    distance. The wavelength follows from `center_freq` and the medium wave speed (speed of light in EM mode, speed of
+    sound in scalar mode). The term has unit magnitude, so `polmat` stays normalized. This is the phase
     [[channel.spherical]] would otherwise add from `path_length`
 - **`thin_slab_threshold`** — Thin-slab (Fabry-Pérot) resolve threshold; 0 = resolve always, 1 = resolve
   never; default: 0
@@ -152,7 +152,8 @@ ray_x, ray_y, ray_z, weight = quadriga_lib.RTtools.generate_diffraction_paths( o
    | 7     | 1        | 10      | direct line in 10 segments |
 
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"scalar"`: acoustic: the Fresnel ellipsoids use the wavelength `343 / center_freq`; without it, EM
+  `None` = none
+  - `"scalar"`: acoustic: the Fresnel ellipsoids use the wavelength `343 / center_freq`; without it, EM
     (`299792458 / center_freq`)
 
 ## Outputs:

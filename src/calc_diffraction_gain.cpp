@@ -71,17 +71,15 @@ void calc_diffraction_gain(
 - **`gpu_id`** *(optional)* — CUDA device ID; ignored for non-CUDA kernels
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"scalar"`: scalar transmission (TE-only reflection coefficient, energy-conservation transmission) instead of EM
-    TE/TM averaging; selects the interaction type passed to [[ray_mesh_interact]] (4 vs. 1)
-  - `"fspl"`: folds the geometric spreading loss into `gain`, so that `gain` becomes an absolute propagation gain
-    instead of a value relative to FSPL. The reference distance is the direct TX-RX distance, matching the
-    `path_length` definition used by [[qrt_file_read]] for a transmission-only path. In EM mode the loss is
-    `32.45 + 20·log10(f_GHz) + 20·log10(d_m)` [dB]; in scalar mode it is `20·log10(d_m) + α(f)·d_m` [dB], with `α`
-    from ISO 9613-1 at T = 20 °C, RH = 50 %, p = 1 atm, evaluated at `center_freq`.
-  - `"phase"`: multiplies `polmat` by the propagation phase term `exp(-j·2π·d/λ)`, using the same direct TX-RX
-    distance `d`. The wavelength is `λ = c / center_freq` with the speed of light (EM) or the speed of sound,
-    343 m/s (scalar mode). Since the term has unit magnitude, `polmat` stays normalized. This is the phase
-    contribution that [[get_channels_spherical]] would otherwise add from `path_length`; setting it here gives the
-    complete omni-radiator coefficient without running the channel generator.
+    TE/TM averaging
+  - `"fspl"`: folds the geometric spreading loss into `gain`, making it an absolute propagation gain instead of a value
+    relative to FSPL. The reference distance is the direct TX-RX distance, matching the `path_length` used by
+    [[qrt_file_read]] for a transmission-only path. EM mode: `32.45 + 20*log10(f_GHz) + 20*log10(d_m)` dB; scalar mode:
+    `20*log10(d_m) + alpha(f)*d_m` dB, with `alpha` from ISO 9613-1 at T = 20 °C, RH = 50 %, p = 1 atm
+  - `"phase"`: multiplies `polmat` by the propagation phase `exp(-j*2*pi*d/lambda)` using the same direct TX-RX
+    distance. The wavelength follows from `center_freq` and the medium wave speed (speed of light in EM mode, speed of
+    sound in scalar mode). The term has unit magnitude, so `polmat` stays normalized. This is the phase
+    [[get_channels_spherical]] would otherwise add from `path_length`
 - **`thin_slab_threshold`** *(optional)* — Thin-slab (Fabry-Pérot) resolve threshold on the round-trip in-slab amplitude `ρ`: a series is summed where `ρ ≥ eps`; 0 = resolve always (default); `eps ≥ 1` re-emits every series whose `ρ` is below one, and a round trip at or above one is always summed; see [[ray_state_update]]
 
 ## Outputs:

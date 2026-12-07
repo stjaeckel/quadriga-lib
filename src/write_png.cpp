@@ -41,7 +41,7 @@ void quadriga_lib::write_png(
 - **`min_val`** *(optional)* — Lower clipping bound; NaN (the default): data minimum
 - **`max_val`** *(optional)* — Upper clipping bound; NaN (the default): data maximum
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"log"`: apply 10*log10(data) before mapping; non-positive values map to the minimum color
+  - `"log"`: apply `10*log10(data)` before mapping; non-positive values map to the minimum color
 MD!*/
 
 template <typename dtype>

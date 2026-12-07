@@ -2645,7 +2645,7 @@ void quadriga_lib::ray_mesh_interact(
 - **`trivec`** *(optional)* — Beam wavefront triangle vertices relative to origin; `[n_ray, 9]`, order `[v1x v1y v1z v2x v2y v2z v3x v3y v3z]`
 - **`tridir`** *(optional)* — Vertex-ray directions; `[n_ray, 6]` for spherical `[v1az v1el v2az v2el v3az v3el]` or `[n_ray, 9]` for Cartesian
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"compact"`: no-hit rays are dropped and `n_rayN ≤ n_ray`; without it, all rays are kept (`n_rayN = n_ray`) and
+  - `"compact"`: no-hit rays are dropped and `n_rayN <= n_ray`; without it, all rays are kept (`n_rayN = n_ray`) and
     no-hit rays are written as a transparent pass-through (gain 1, identity `polmat`, `out_type = 0`)
 
 ## Outputs:

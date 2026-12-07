@@ -64,13 +64,14 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
   both limits included (our reading of the brick-wall window of 7.7.1); default: `[]` (none)
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'normalize'}`; `{}` = none; a given list
-  replaces the default list - `'uplink'`: return the uplink (Notes); all inputs still describe the downlink
+  replaces the default list
+  - `'uplink'`: return the uplink (Notes); all inputs still describe the downlink
   - `'normalize'`: the path powers sum to 1, LOS included; without it, the table powers after the K-factor, also after
     the window
   - `'keeplos'`: keep the LOS direction while scaling the angles (eq. 7.7-6); models with a LOS path, not with
     `mean_deg` (NTN models: except its EOD entry)
-  - `'scale'`: scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the angles; without it,
-    the widths of the table, as in eq. 7.7-5
+  - `'scale'`: scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the angles; without it, the
+    widths of the table, as in eq. 7.7-5
 
 ## Outputs:
 - **`chan`** — One channel per realisation, struct array `[1, n_drop]`, fields in [[channel]], named

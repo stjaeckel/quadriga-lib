@@ -29,7 +29,8 @@ center, length, vert, direction = quadriga_lib.RTtools.icosphere( n_div, radius,
 - **`n_div`** — Number of subdivisions; generates 20 · n_div² faces
 - **`radius`** — Radius of icosphere in meters; finite and positive
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"xyz"`: output directions in Cartesian coordinates; without it, as spherical azimuth/elevation
+  `None` = none
+  - `"xyz"`: output directions in Cartesian coordinates; without it, as spherical azimuth/elevation
 
 ## Outputs:
 - **`center`** — Face center coordinates in Cartesian space; each vector points radially outward

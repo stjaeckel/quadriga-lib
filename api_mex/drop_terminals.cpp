@@ -36,7 +36,8 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, o
   raises an error; defaults: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'percell'}`; `{}` = none; a given list
-  replaces the default list - `'percell'`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells
+  replaces the default list
+  - `'percell'`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells
 - **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else the system random device; default: -1
 - **`ut_pos`** — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a site. They
   come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these.

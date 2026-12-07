@@ -35,9 +35,10 @@ Read the paths of CIRs from a QRT file
 - **`i_orig`** — Origin index, 1-based, at most `n_orig`; default: 1
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'normalize'}`; `{}` = none; a given list
-  replaces the default list - `'uplink'`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx
-  (Notes) - `'normalize'`: `polmat` scaled to a largest column power of 1 (uplink: row power), its power moved to
-    `path_gain` (Notes)
+  replaces the default list
+  - `'uplink'`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx (Notes)
+  - `'normalize'`: `polmat` scaled to a largest column power of 1 (uplink: row power), its power moved to `path_gain`
+    (Notes)
 
 ## Outputs:
 - **`center_freq`** — Frequencies in Hz; `[n_freq, 1]`

@@ -204,7 +204,8 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN, `(n_freq,)`; 0, NaN or `None`: no delay phase
   (Notes); default: `None`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
+  `None` = none
+  - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
   element pairs before the port weights (e.g. the visibility regions of [[gbsm.single_link_channel]]); finite (Notes);
@@ -387,7 +388,8 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN, `(n_freq,)`; 0, NaN or `None`: no delay phase
   (Notes); default: `None`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
+  `None` = none
+  - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
   element pairs before the port weights (e.g. the visibility regions of [[gbsm.single_link_channel]]); finite (Notes);
@@ -576,7 +578,8 @@ coeff, delay = quadriga_lib.channel.multifreq( tx_array, rx_array, tx_pos, tx_or
 - **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, > 0, in any order; `(n_freq,)`, at least one
 - **`freq_new`** — Output frequencies in Hz, > 0; `(n_freq_new,)`, at least one
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
+  `None` = none
+  - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none
 - **`propagation_speed`** — Wave speed in m/s, > 0; default: 299792458.0
 - **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
@@ -714,8 +717,8 @@ coeff, delay, active_path_out, aod, eod, aoa, eoa = quadriga_lib.channel.irs( ..
 - **`threshold_dB`** — Minimum power in dB of the strongest coefficient of a kept path pair; not used with
   `active_path`; default: -140.0
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"absolute"`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it
-    (Notes)
+  `None` = none
+  - `"absolute"`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it (Notes)
 - **`angles`** — Also return the angles; default: `False`
 - **`irs_array_2`** — Patterns of the IRS for segment 2 (asymmetric IRS), arrayant dict, valid, `n_irs` elements; its
   port weights and element positions are not used; default: `None` (`irs_array`)

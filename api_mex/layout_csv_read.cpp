@@ -202,10 +202,10 @@ Read the Tx and Rx CSV files of a layout
   `[]`; `[n_freq]`
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'evaluate'}`; `{}` = none; a given list
-  replaces the default list - `'evaluate'`: generate the antennas; without it, `antenna` stays empty, `antenna_args` and
-  `i_antenna` are kept,
-    and the nodes use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays and
-    antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
+  replaces the default list
+  - `'evaluate'`: generate the antennas; without it, `antenna` stays empty, `antenna_args` and `i_antenna` are kept, and
+    the nodes use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays and antennas
+    with a `grip`, which the channel functions and [[attach_terminals]] reject
 
 ## Outputs:
 - **`layout`** — The layout, a 1x1 struct, fields in [[layout]]; `name` and `links` are empty

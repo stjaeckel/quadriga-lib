@@ -34,9 +34,9 @@ Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orient
   `[0 0 1 0]` gives all terminals the dual-hand grip; default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'orientation'}`; `{}` = none; a given list
-  replaces the default list - `'orientation'`: tilt and bank of the grip on all rows of the nodes, heading kept; without
-  it, the orientations
-    stay unchanged
+  replaces the default list
+  - `'orientation'`: tilt and bank of the grip on all rows of the nodes, heading kept; without it, the orientations stay
+    unchanged
 - **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else the system random device; default: -1
 
 ## Outputs:

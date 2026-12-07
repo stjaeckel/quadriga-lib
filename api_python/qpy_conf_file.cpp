@@ -358,7 +358,8 @@ quadriga_lib.gbsm.conf_file_write( fn, scenpar, plpar, *, short_names, ref, ref_
   height, UT height in m; columns: lower and upper end, one value is written if both are equal; a
   row with `NaN` is not written; `(4, 2)`; default: None
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"defaults"`: write all keys; without it, only keys that differ from their default
+  `None` = none
+  - `"defaults"`: write all keys; without it, only keys that differ from their default
 
 ## See also:
 - [[conf_file_read]] (read the file back)

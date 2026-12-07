@@ -219,9 +219,9 @@ nodes_out = quadriga_lib.layout.set_orientation( nodes_in, *, orientation, i_nod
 - **`orientation`** — Bank, tilt, heading in [rad], 3 finite values, `(3,)`; `None` = 0; default: None
 - **`i_node`** — Node indices, 0-based; int or `(n,)`; `None` = all nodes; default: None
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"force"`: `orientation` on all rows; without it, the orientation from the motion of tracks, plus
-  `orientation`
-    as offset
+  `None` = none
+  - `"force"`: `orientation` on all rows; without it, the orientation from the motion of tracks, plus `orientation` as
+    offset
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 

@@ -135,11 +135,11 @@ layout_out = quadriga_lib.layout.init_link_states( layout_in, *, method, o2i_low
 - **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1], `(1,)`; the other
   families have one building model; `None` = the share of TR 38.901 Table 7.8-1 (0.5); default: None
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"polvar"`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
-  - `"sns"`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause
-    7.6.14.1.3, see [[ssf_rays]]), stored in the links as `sns`; [[generate_rays]] then draws the regions, and the
-    channels and the `"rsrp"` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys
-    gives no regions
+  `None` = none
+  - `"polvar"`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
+  - `"sns"`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3, see
+    [[ssf_rays]]), stored in the links as `sns`; [[generate_rays]] then draws the regions, and the channels and the
+    `"rsrp"` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys gives no regions
 - **`anchor_freq`** — Anchor frequency of `"38.901_MF"` and `"38.901_MF_LB"` in Hz; default: 2e9
 - **`bandwidth`** — Bandwidth in Hz for the number of rays per cluster of the `_LB` methods; 0: only the array size
   counts; default: 0
@@ -268,7 +268,8 @@ rays = quadriga_lib.layout.generate_rays( layout, *, i_link, flags, strict )
 - **`i_link`** — Propagation links, 0-based, without repetition; `None` = all (none for links without entries); default:
   None; `(n_out,)`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"scatterers"`: solve the first- and last-bounce scatterers, needed for the mobility `"drift"`
+  `None` = none
+  - `"scatterers"`: solve the first- and last-bounce scatterers, needed for the mobility `"drift"`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -513,8 +514,8 @@ i_tx_node, i_site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, ru
 - **`i_freq`** — Frequency index into `layout["center_freq"]`, 0-based; default: 0
 - **`i_tx_port`** — Port of the Tx antennas, 0-based; default: 0
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node
-  (Notes)
+  `None` = none
+  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 

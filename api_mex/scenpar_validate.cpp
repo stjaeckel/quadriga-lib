@@ -45,8 +45,8 @@ Validate scenario parameters and complete them with default values
   scalars of any numeric class or logical; default: `[]` (the complete default set)
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'validate'}`; `{}` = none; a given list
-  replaces the default list - `'validate'`: apply the value checks; without it, only complete with defaults (`NaN` is
-  accepted)
+  replaces the default list
+  - `'validate'`: apply the value checks; without it, only complete with defaults (`NaN` is accepted)
 
 ## Outputs:
 - **`scenpar_out`** — Complete scenario parameters; given values are kept, missing fields have their

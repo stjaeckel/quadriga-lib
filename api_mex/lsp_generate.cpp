@@ -47,11 +47,11 @@ Large-scale parameters of a set of links from normalized random values
   value
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'cholesky', 'clip'}`; `{}` = none; a given
-  list replaces the default list - `'cholesky'`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS,
-  ASD, ASA, ESD, ESA; XPR
-    last); without it, the symmetric square root (legacy QuaDRiGa)
-  - `'clip'`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`
-    and `lsp_sigma` are not affected
+  list replaces the default list
+  - `'cholesky'`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD, ASA, ESD, ESA; XPR last);
+    without it, the symmetric square root (legacy QuaDRiGa)
+  - `'clip'`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu` and
+    `lsp_sigma` are not affected
 
 ## Outputs:
 - **`lsp`** — Large-scale parameters (LSPs) of each link and frequency, `[n_link, n_freq, 8]`, with the slices:

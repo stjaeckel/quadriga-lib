@@ -60,8 +60,8 @@ Calculate reflection, transmission, or refraction of EM/acoustic waves at mesh s
   `[v1az v1el v2az v2el v3az v3el]` or `[n_ray, 9]` for Cartesian; default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'compact'`: rays with no interaction (`fbs_ind = 0`) are dropped so `n_rayN <= n_ray`; without it, all rays are
-    kept (`n_rayN = n_ray`) and no-hit rays are returned as a transparent pass-through
+  - `'compact'`: no-hit rays are dropped and `n_rayN <= n_ray`; without it, all rays are kept (`n_rayN = n_ray`) and
+    no-hit rays are written as a transparent pass-through (gain 1, identity `polmat`, `out_type = 0`)
 
 ## Outputs:
 - **`origN`** — New origins, nudged off the face along the travel direction by 8 float ULP of the hit point's

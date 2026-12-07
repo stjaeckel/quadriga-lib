@@ -72,19 +72,18 @@ Simulation settings:
   serving site; `'all'`, all BS sectors, e.g. for interference studies (Outputs); default: `'serving'`
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'pathloss', 'wrap'}`; `{}` = none; a given
-  list replaces the default list - `'pathloss'`: path loss, building loss and shadow fading in the channels; without it,
-  the power is that of the
+  list replaces the default list
+  - `'pathloss'`: path loss, building loss and shadow fading in the channels; without it, the power is that of the
     antennas and the small-scale fading; `gain_dB` and the serving sector always include them
   - `'uplink'`: the uplink, with the UT as Tx (Notes)
   - `'oxygen'`: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving sector
     (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays without
     `'pathloss'`
-  - `'wrap'`: wrap-around images; without it (`layout` without wrap vectors), each link uses the real site, e.g. for
-    the power along a line from one site; the random UTs are still dropped in the cells of the site cluster; no effect
-    for InH and InF
-  - `'sns'`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause
-    7.6.14.1.3; flag `'sns'` of [[init_link_states]]) in the channels and, with `attach` = `'rsrp'`, in the
-    choice of the serving sector
+  - `'wrap'`: wrap-around images; without it (`layout` without wrap vectors), each link uses the real site, e.g. for the
+    power along a line from one site; the random UTs are still dropped in the cells of the site cluster; no effect for
+    InH and InF
+  - `'sns'`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3; flag
+    `'sns'` of [[init_link_states]]) in the channels and, with `attach` = `'rsrp'`, in the choice of the serving sector
 - **`o2i_low`** — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   NaN = the TR 38.901 value (50 % in UMa and UMi); no effect for RMa and SMa (one building model); not for InH, InF;
   default: NaN

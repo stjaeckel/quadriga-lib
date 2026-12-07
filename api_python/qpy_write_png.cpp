@@ -33,7 +33,8 @@ quadriga_lib.tools.write_png( fn, data, *, colormap, min_val, max_val, flags )
 - **`min_val`** — Lower clipping bound; NaN: data minimum; default: `NaN`
 - **`max_val`** — Upper clipping bound; NaN: data maximum; default: `NaN`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"log"`: apply `10*log10(data)` before mapping; non-positive values map to the first colour
+  `None` = none
+  - `"log"`: apply `10*log10(data)` before mapping; non-positive values map to the minimum color
 MD!*/
 
 void write_png(const py::handle &fn,            // Output file name

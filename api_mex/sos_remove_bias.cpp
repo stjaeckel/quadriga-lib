@@ -63,7 +63,8 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
   other than 1 requires `pos_b` and flags without `'reciprocal'`; default: 1
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'reciprocal'}`; `{}` = none; a given list
-  replaces the default list - `'reciprocal'`: two devices: the reciprocal mode of [[sos_val]]
+  replaces the default list
+  - `'reciprocal'`: two devices: the reciprocal mode of [[sos_val]]
 
 ## Outputs:
 - **`phase_out`** — Corrected phases; `[n_coeff, n_gen]`

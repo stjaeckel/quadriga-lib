@@ -25,7 +25,8 @@ rotation = quadriga_lib.tools.calc_rotation_matrix( orientation, *, flags )
 ## Inputs:
 - **`orientation`** — Euler angles (bank, tilt, head) in rad; `(3,)`, `(3, n)` or `(3, n_row, n_col)`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none - `"transpose"`: return the transpose of the rotation matrix
+  `None` = none
+  - `"transpose"`: return the transpose of the rotation matrix
 
 ## Output:
 - **`rotation`** — Rotation matrices in column-major order; same rank as `orientation`: `(9,)`, `(9, n)` or

@@ -76,7 +76,8 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, tx_pos, rx_pos, phase, rotation
   same list as to [[ssf_rays]]); ignored and not checked for all other sets; `[n_freq]`
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'horizontal'}`; `{}` = none; a given list
-  replaces the default list - `'dual'`: Tx and Rx both move
+  replaces the default list
+  - `'dual'`: Tx and Rx both move
   - `'horizontal'`: 2D mode; without it, 3D mode
 
 ## Output:
