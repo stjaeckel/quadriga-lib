@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -134,7 +135,8 @@ arma::vec quadriga_lib::los_probability(
 ## Inputs:
 - **`model`** — Model name: `38.901_RMa`, `38.901_UMi`, `38.901_UMa`, `38.901_InH_Mixed`, `38.901_InH_Open`,
   `38.901_InF_SL`, `38.901_InF_DL`, `38.901_InF_SH`, `38.901_InF_DH`, `38.901_InF_HH`, `38.901_SMa`,
-  `38.811_DenseUrban`, `38.811_Urban`, `38.811_Suburban`, `38.811_Rural`, `QuaDRiGa_Industrial`, `LOS`, `NLOS`
+  `38.811_DenseUrban`, `38.811_Urban`, `38.811_Suburban`, `38.811_Rural`, `QuaDRiGa_Industrial`, `LOS`, `NLOS`;
+  the `38.901_*` models also without the prefix, e.g. `UMa`
 - **`d2d_out`** — 2D outdoor distance in [m], finite and >= 0: `d2D - d2d_in` for O2I UTs, clamped at 0 by the
   caller; the 2D distance in indoor scenarios; `[n_link]`
 - **`h_bs`** — BS height in [m], finite; `[n_link]` or `[1]` for all links
@@ -175,10 +177,11 @@ arma::vec quadriga_lib::los_probability(const std::string &model,
     const arma::vec &h_bs = h_bs_in.vec();
     const arma::vec &h_ut = h_ut_in.vec();
     const arma::vec &center_freq = center_freq_in.vec();
-    // Model name
+    // Model name; the 38.901_* models also without their prefix, as in channel.tr38901
     int m = -1;
     for (int i = 0; i < (int)QD_LOS_N_MODEL; ++i)
-        if (model == qd_los_names[i])
+        if (model == qd_los_names[i] ||
+            (std::strncmp(qd_los_names[i], "38.901_", 7) == 0 && model == qd_los_names[i] + 7))
             m = i;
     if (m < 0)
         throw std::invalid_argument("Input 'model' has an unsupported value '" + model + "'.");

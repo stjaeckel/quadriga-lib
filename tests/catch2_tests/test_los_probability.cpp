@@ -241,6 +241,26 @@ TEST_CASE("los_probability - TR 38.901 models match Table 7.4.2-1")
             }
 }
 
+TEST_CASE("los_probability - TR 38.901 models also without the prefix")
+{
+    // The short names of channel.tr38901 ("UMa" = "38.901_UMa"); the other models keep their prefix
+    const std::vector<std::string> short_names = {"RMa", "UMi", "UMa", "InH_Mixed", "InH_Open", "InF_SL",
+                                                  "InF_DL", "InF_SH", "InF_DH", "InF_HH", "SMa"};
+    const arma::vec d = {5.0, 15.0, 40.0, 100.0, 700.0};
+    for (const auto &name : short_names)
+    {
+        INFO("model " << name);
+        arma::vec p_short = quadriga_lib::los_probability(name, d, 10.0, 1.5);
+        arma::vec p_long = quadriga_lib::los_probability("38.901_" + name, d, 10.0, 1.5);
+        CHECK(arma::approx_equal(p_short, p_long, "absdiff", 0.0));
+    }
+    for (const std::string name : {"", "uma", "38.811_UMa", "DenseUrban", "Industrial", "38.901_", "38.901_LOS", "38.901_NLOS"})
+    {
+        INFO("model " << name);
+        CHECK_THROWS_AS(quadriga_lib::los_probability(name, d, 10.0, 1.5), std::invalid_argument);
+    }
+}
+
 TEST_CASE("los_probability - 38.811, QuaDRiGa and fixed models")
 {
     const double tol = 1e-14;

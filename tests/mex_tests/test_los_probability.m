@@ -19,6 +19,7 @@ assertEqual( p(1:2), [1; 1] );                                                 %
 assertElementsAlmostEqual( p(3:4), umi( d(3:4) ), 'absolute', 1e-14 );
 assertEqual( quadriga_lib.los_probability( 'NLOS', d, 10, 1.5 ), zeros(4, 1) );
 assertEqual( quadriga_lib.los_probability( 'LOS', d, 10, 1.5 ), ones(4, 1) );
+assertEqual( quadriga_lib.los_probability( 'UMi', d, 10, 1.5 ), p );                         % short name
 
 % h_bs and h_ut: scalar or one value per link (QuaDRiGa_Industrial uses hB, UMa uses hU)
 h_bs = [ 2; 4; 6; 10 ];

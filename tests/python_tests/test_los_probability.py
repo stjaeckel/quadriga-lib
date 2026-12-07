@@ -47,6 +47,7 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(p[2:], umi(self.d[2:]), atol=1e-14, rtol=0)
         npt.assert_array_equal(quadriga_lib.gbsm.los_probability("NLOS", self.d, 10.0, 1.5)[0], np.zeros(4))
         npt.assert_array_equal(quadriga_lib.gbsm.los_probability("LOS", self.d, 10.0, 1.5)[0], np.ones(4))
+        npt.assert_array_equal(quadriga_lib.gbsm.los_probability("UMi", self.d, 10.0, 1.5)[0], p)  # short name
 
     def test_keyword_arguments(self):
         pk, sk = quadriga_lib.gbsm.los_probability(model="38.901_UMi", d2d_out=self.d, h_bs=10.0, h_ut=1.5,

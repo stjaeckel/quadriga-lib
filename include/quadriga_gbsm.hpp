@@ -160,7 +160,7 @@ namespace quadriga_lib
     // - Models: "38.901_RMa", "38.901_UMi", "38.901_UMa", "38.901_InH_Mixed", "38.901_InH_Open",
     //   "38.901_InF_SL", "38.901_InF_DL", "38.901_InF_SH", "38.901_InF_DH", "38.901_InF_HH", "38.901_SMa",
     //   "38.811_DenseUrban", "38.811_Urban", "38.811_Suburban", "38.811_Rural", "QuaDRiGa_Industrial",
-    //   "LOS" (always 1), "NLOS" (always 0)
+    //   "LOS" (always 1), "NLOS" (always 0); the "38.901_*" models also without the prefix, e.g. "UMa"
     // - Soft LOS (7.6-18) when 'rnd_g', 'center_freq' and 'los_soft' are given
     // - Returns the LOS probability, [n_link]
     arma::vec los_probability(
