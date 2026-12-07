@@ -33,7 +33,8 @@ enum qd_scenpar_class : unsigned char
     QD_INT_POS,    // Integer from 1 to 1000
     QD_INT_NONNEG, // Integer from 0 to 1000
     QD_CORR,       // In [-1, 1]
-    QD_UNIT        // In [0, 1]
+    QD_UNIT,       // In [0, 1]
+    QD_BOOL        // 0 or 1
 };
 
 // One entry of the key table
@@ -166,7 +167,7 @@ static const qd_scenpar_key qd_scenpar_keys[] = {
     {"LOS_scatter_radius", 0.0, QD_NONNEG, -1, -1, 3, 1, "not used"},
     {"SC_lambda", 0.0, QD_NONNEG, -1, -1, 4, 1, "decorrelation distance [m]; 0 = 0.1 m"},
     {"LNS_ksi", 3.0, QD_NONNEG, -1, -1, 3, 2, "per cluster shadowing STD [dB]"},
-    {"GR_enabled", 0.0, QD_NONNEG, -1, -1, 5, 1, "Enables the explicit ground reflection model"},
+    {"GR_enabled", 0.0, QD_BOOL, -1, -1, 5, 1, "Enables the explicit ground reflection model"},
     {"asD_ds", 0.0, QD_CORR, 0, 3, 2, 1, "DS vs. ASD"},
     {"asA_ds", 0.0, QD_CORR, 0, 4, 2, 1, "DS vs. ASA"},
     {"asA_sf", 0.0, QD_CORR, 2, 4, 2, 1, "SF vs. ASA"},
@@ -263,6 +264,8 @@ static const char *qd_scenpar_check_value(qd_scenpar_class cls, double v)
         return (v >= -1.0 && v <= 1.0) ? nullptr : "must be in the range from -1 to 1";
     case QD_UNIT:
         return (v >= 0.0 && v <= 1.0) ? nullptr : "must be in the range from 0 to 1";
+    case QD_BOOL:
+        return (v == 0.0 || v == 1.0) ? nullptr : "must be 0 or 1";
     }
     return nullptr;
 }
@@ -929,11 +932,12 @@ Validate scenario parameters and complete them with default values
   - Finite and > 0: `r_DS`
   - Finite and >= 0: the 8 decorrelation distances (`DS_lambda` ... `XPR_lambda`), `SC_lambda`,
     `absTOA_lambda`, `PerClusterDS`, `PerClusterDS_min`, `PerClusterAS_D`, `PerClusterAS_A`, `PerClusterES_D`,
-    `PerClusterES_A`, `LNS_ksi`, `LOS_scatter_radius`, `GR_enabled`, `LSP_fc_min`, `EoD_offset_b`,
+    `PerClusterES_A`, `LNS_ksi`, `LOS_scatter_radius`, `LSP_fc_min`, `EoD_offset_b`,
     `EoD_offset_hcl`, `PerClusterDS_fc_min`, `PerClusterES_D_scale`, `absTOA_Lmax`, `NF_alpha`, `NF_beta`,
     `SNS_sigma`, `SNS_A`, `SNS_B`, `SNS_R`, `SNS_delta_var`, `PolVar_sigma`, `LOS_state_lambda`,
     `IO_state_lambda`, `O2I_d2D_in_max`, `DS_VS`, `DS_VS_a`, `DS_VS_b`
   - Integer from 0 to 1000: `NumClusters_min`, `NF_k1`
+  - 0 or 1: `GR_enabled`
   - In the range from 0 to 1: `SNS_mu`
   - In the range from -1 to 1: the 28 correlations (`asD_ds` to `xpr_esa`)
   - All other keys accept any value including `Inf` and `-Inf`

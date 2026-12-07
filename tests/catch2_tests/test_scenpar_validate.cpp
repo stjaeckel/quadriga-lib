@@ -204,6 +204,8 @@ TEST_CASE("scenpar_validate - a legacy set with 138 numeric keys passes and grow
         double v = 0.5 + 0.25 * i;
         if (k == "NumClusters" || k == "NumSubPaths")
             v = 30.0 + i;
+        if (k == "GR_enabled") // 0 or 1
+            v = 1.0;
         if (i >= 110) // the 28 correlations
             v = 0.001 * (i - 109);
         sp[k] = v;
@@ -345,7 +347,7 @@ TEST_CASE("scenpar_validate - value checks per validation class")
     SECTION("non-negative")
     {
         for (const char *k : {"PerClusterAS_D", "PerClusterAS_A", "PerClusterES_D", "PerClusterES_A", "LNS_ksi",
-                              "LOS_scatter_radius", "GR_enabled", "SC_lambda", "DS_lambda", "AS_D_lambda",
+                              "LOS_scatter_radius", "SC_lambda", "DS_lambda", "AS_D_lambda",
                               "AS_A_lambda", "ES_D_lambda", "ES_A_lambda", "SF_lambda", "KF_lambda", "XPR_lambda",
                               "PerClusterDS", "PerClusterDS_min", "absTOA_lambda",
                               "LSP_fc_min", "EoD_offset_b", "EoD_offset_hcl", "PerClusterDS_fc_min",
@@ -407,6 +409,15 @@ TEST_CASE("scenpar_validate - value checks per validation class")
             rejects_value(XC[i].key, -1.0 - 1e-9);
             rejects_value(XC[i].key, INF);
         }
+    }
+
+    SECTION("0 or 1")
+    {
+        accepts("GR_enabled", 0.0);
+        accepts("GR_enabled", 1.0);
+        rejects_value("GR_enabled", 2.0);
+        rejects_value("GR_enabled", 0.5);
+        rejects_value("GR_enabled", -1.0);
     }
 
     SECTION("in [0, 1]")
