@@ -30,6 +30,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_gbsm.hpp"
 #include "quadriga_math.hpp"
@@ -183,8 +184,8 @@ namespace
     }
 
     const std::vector<std::string> all_models = {
-        "38.901_RMa", "38.901_UMi", "38.901_UMa", "38.901_InH_Mixed", "38.901_InH_Open", "38.901_InF_SL",
-        "38.901_InF_DL", "38.901_InF_SH", "38.901_InF_DH", "38.901_InF_HH", "38.901_SMa", "38.811_DenseUrban",
+        "RMa", "UMi", "UMa", "InH_Mixed", "InH_Open", "InF_SL",
+        "InF_DL", "InF_SH", "InF_DH", "InF_HH", "SMa", "38.811_DenseUrban",
         "38.811_Urban", "38.811_Suburban", "38.811_Rural", "QuaDRiGa_Industrial", "LOS", "NLOS"};
 }
 
@@ -205,30 +206,30 @@ TEST_CASE("los_probability - TR 38.901 models match Table 7.4.2-1")
     };
 
     for (double d : {5.0, 10.0, 10.001, 500.0, 5000.0})
-        chk("38.901_RMa", d, 35.0, 1.5, tr_rma(d));
+        chk("RMa", d, 35.0, 1.5, tr_rma(d));
     for (double d : {0.0, 18.0, 18.5, 100.0, 1000.0})
-        chk("38.901_UMi", d, 10.0, 1.5, tr_umi(d));
+        chk("UMi", d, 10.0, 1.5, tr_umi(d));
     for (double hU : {1.5, 15.0, 22.5, 25.0})
         for (double d : {10.0, 18.0, 30.0, 100.0, 400.0, 1000.0})
-            chk("38.901_UMa", d, 25.0, hU, tr_uma_raw(d, hU));
+            chk("UMa", d, 25.0, hU, tr_uma_raw(d, hU));
     for (double d : {1.0, 1.2, 3.0, 6.5, 6.6, 50.0})
-        chk("38.901_InH_Mixed", d, 3.0, 1.0, tr_inh_mixed(d));
+        chk("InH_Mixed", d, 3.0, 1.0, tr_inh_mixed(d));
     for (double d : {3.0, 5.0, 20.0, 49.0, 50.0, 200.0})
-        chk("38.901_InH_Open", d, 3.0, 1.0, tr_inh_open(d));
+        chk("InH_Open", d, 3.0, 1.0, tr_inh_open(d));
 
     // InF with the defaults of Table 7.8-7 and with explicit arguments; hB 8, hU 1.5
     const double hB = 8.0, hU = 1.5;
     for (double d : {1.0, 5.0, 20.0, 50.0})
     {
-        chk("38.901_InF_SL", d, hB, hU, tr_inf_low(d, 10.0, 0.2));
-        chk("38.901_InF_DL", d, hB, hU, tr_inf_low(d, 2.0, 0.6));
-        chk("38.901_InF_SH", d, hB, hU, tr_inf_high(d, 10.0, 0.2, 2.0, hB, hU));
-        chk("38.901_InF_DH", d, hB, hU, tr_inf_high(d, 2.0, 0.6, 6.0, hB, hU));
-        chk("38.901_InF_SL", d, hB, hU, tr_inf_low(d, 7.0, 0.35), 7.0, 0.35, 4.0);
-        chk("38.901_InF_DL", d, hB, hU, tr_inf_low(d, 3.0, 0.5), 3.0, 0.5, 4.0);
-        chk("38.901_InF_SH", d, hB, hU, tr_inf_high(d, 7.0, 0.35, 4.0, hB, hU), 7.0, 0.35, 4.0);
-        chk("38.901_InF_DH", d, hB, hU, tr_inf_high(d, 3.0, 0.5, 5.0, hB, hU), 3.0, 0.5, 5.0);
-        chk("38.901_InF_HH", d, hB, hU, 1.0);
+        chk("InF_SL", d, hB, hU, tr_inf_low(d, 10.0, 0.2));
+        chk("InF_DL", d, hB, hU, tr_inf_low(d, 2.0, 0.6));
+        chk("InF_SH", d, hB, hU, tr_inf_high(d, 10.0, 0.2, 2.0, hB, hU));
+        chk("InF_DH", d, hB, hU, tr_inf_high(d, 2.0, 0.6, 6.0, hB, hU));
+        chk("InF_SL", d, hB, hU, tr_inf_low(d, 7.0, 0.35), 7.0, 0.35, 4.0);
+        chk("InF_DL", d, hB, hU, tr_inf_low(d, 3.0, 0.5), 3.0, 0.5, 4.0);
+        chk("InF_SH", d, hB, hU, tr_inf_high(d, 7.0, 0.35, 4.0, hB, hU), 7.0, 0.35, 4.0);
+        chk("InF_DH", d, hB, hU, tr_inf_high(d, 3.0, 0.5, 5.0, hB, hU), 3.0, 0.5, 5.0);
+        chk("InF_HH", d, hB, hU, 1.0);
     }
 
     // SMa with hB 35 m (Table 7.2-5)
@@ -237,27 +238,40 @@ TEST_CASE("los_probability - TR 38.901 models match Table 7.4.2-1")
             for (double d : {5.0, 10.0, 11.0, 100.0, 1000.0})
             {
                 double r = r_veg == 0.0 ? NAN : r_veg; // NaN = default 0
-                chk("38.901_SMa", d, 35.0, hUs, tr_sma(d, 35.0, hUs, r_veg), NAN, r);
+                chk("SMa", d, 35.0, hUs, tr_sma(d, 35.0, hUs, r_veg), NAN, r);
             }
 }
 
-TEST_CASE("los_probability - TR 38.901 models also without the prefix")
+TEST_CASE("los_probability - TR 38.901 models by their short names only")
 {
-    // The short names of channel.tr38901 ("UMa" = "38.901_UMa"); the other models keep their prefix
-    const std::vector<std::string> short_names = {"RMa", "UMi", "UMa", "InH_Mixed", "InH_Open", "InF_SL",
-                                                  "InF_DL", "InF_SH", "InF_DH", "InF_HH", "SMa"};
-    const arma::vec d = {5.0, 15.0, 40.0, 100.0, 700.0};
-    for (const auto &name : short_names)
+    // One name per TR 38.901 scenario, as in generate_layout and get_channels_tr38901; the prefixed forms throw and the
+    // message lists the accepted names
+    auto msg = [](const std::string &name)
+    {
+        try
+        {
+            quadriga_lib::los_probability(name, arma::vec{40.0}, 10.0, 1.5);
+        }
+        catch (const std::invalid_argument &e)
+        {
+            return std::string(e.what());
+        }
+        return std::string();
+    };
+    const std::string list = "'RMa', 'UMi', 'UMa', 'InH_Mixed', 'InH_Open', 'InF_SL', 'InF_DL', 'InF_SH', 'InF_DH', "
+                             "'InF_HH', 'SMa', '38.811_DenseUrban', '38.811_Urban', '38.811_Suburban', '38.811_Rural', "
+                             "'QuaDRiGa_Industrial', 'LOS', 'NLOS'";
+    CHECK(msg("foo") == "Input 'model' must be one of " + list + " ('foo').");
+    for (const std::string name : {"RMa", "UMi", "UMa", "InH_Mixed", "InH_Open", "InF_SL", "InF_DL", "InF_SH", "InF_DH", "InF_HH", "SMa"})
     {
         INFO("model " << name);
-        arma::vec p_short = quadriga_lib::los_probability(name, d, 10.0, 1.5);
-        arma::vec p_long = quadriga_lib::los_probability("38.901_" + name, d, 10.0, 1.5);
-        CHECK(arma::approx_equal(p_short, p_long, "absdiff", 0.0));
+        CHECK(msg(name) == "");
+        CHECK(msg("38.901_" + name) == "Input 'model' must be one of " + list + " ('38.901_" + name + "').");
     }
     for (const std::string name : {"", "uma", "38.811_UMa", "DenseUrban", "Industrial", "38.901_", "38.901_LOS", "38.901_NLOS"})
     {
         INFO("model " << name);
-        CHECK_THROWS_AS(quadriga_lib::los_probability(name, d, 10.0, 1.5), std::invalid_argument);
+        CHECK(msg(name) != "");
     }
 }
 
@@ -321,15 +335,15 @@ TEST_CASE("los_probability - probabilities stay in [0, 1]")
     // UMa for hUT > 13 m exceeds 1 just above 18 m
     double r1 = tr_uma_raw(18.1, 20.0), r2 = tr_uma_raw(18.1, 22.5), r3 = tr_uma_raw(20.0, 20.0);
     QD_DIAG("\n# diag: UMa TR formula above 1\nd,hU,tr,p\n");
-    QD_DIAG("18.1,20,%.6f,%.15f\n", r1, p_one("38.901_UMa", 18.1, 25.0, 20.0));
-    QD_DIAG("18.1,22.5,%.6f,%.15f\n", r2, p_one("38.901_UMa", 18.1, 25.0, 22.5));
-    QD_DIAG("20,20,%.6f,%.15f\n", r3, p_one("38.901_UMa", 20.0, 25.0, 20.0));
+    QD_DIAG("18.1,20,%.6f,%.15f\n", r1, p_one("UMa", 18.1, 25.0, 20.0));
+    QD_DIAG("18.1,22.5,%.6f,%.15f\n", r2, p_one("UMa", 18.1, 25.0, 22.5));
+    QD_DIAG("20,20,%.6f,%.15f\n", r3, p_one("UMa", 20.0, 25.0, 20.0));
     REQUIRE(std::abs(r1 - 1.00246) < 5e-6);
     REQUIRE(std::abs(r2 - 1.00470) < 5e-6);
     REQUIRE(std::abs(r3 - 0.97779) < 5e-6);
-    CHECK(p_one("38.901_UMa", 18.1, 25.0, 20.0) == 1.0);
-    CHECK(p_one("38.901_UMa", 18.1, 25.0, 22.5) == 1.0);
-    CHECK(std::abs(p_one("38.901_UMa", 20.0, 25.0, 20.0) - r3) < 1e-14);
+    CHECK(p_one("UMa", 18.1, 25.0, 20.0) == 1.0);
+    CHECK(p_one("UMa", 18.1, 25.0, 22.5) == 1.0);
+    CHECK(std::abs(p_one("UMa", 20.0, 25.0, 20.0) - r3) < 1e-14);
 
     // Every model over a grid of distances and heights
     const arma::vec dg = {0.0, 0.5, 1.0, 5.0, 10.0, 18.0, 18.1, 18.3, 25.0, 50.0, 100.0, 500.0, 1000.0, 5000.0, 1e5};
@@ -365,23 +379,23 @@ TEST_CASE("los_probability - InF edge rules")
     const double d = 20.0;
 
     // UT at or above the clutter height: 1
-    CHECK(p_one("38.901_InF_SH", d, 8.0, 2.0) == 1.0); // h_c = 2 m
-    CHECK(p_one("38.901_InF_SH", d, 8.0, 3.0) == 1.0);
-    CHECK(p_one("38.901_InF_DH", d, 8.0, 6.0) == 1.0); // h_c = 6 m
-    CHECK(p_one("38.901_InF_DH", d, 8.0, 7.0, 2.0, 0.6, 6.5) == 1.0); // explicit h_c = 6.5 m below hU = 7 m
-    CHECK(p_one("38.901_InF_SH", d, 8.0, 3.0, NAN, NAN, 3.0) == 1.0); // hU = h_c
+    CHECK(p_one("InF_SH", d, 8.0, 2.0) == 1.0); // h_c = 2 m
+    CHECK(p_one("InF_SH", d, 8.0, 3.0) == 1.0);
+    CHECK(p_one("InF_DH", d, 8.0, 6.0) == 1.0); // h_c = 6 m
+    CHECK(p_one("InF_DH", d, 8.0, 7.0, 2.0, 0.6, 6.5) == 1.0); // explicit h_c = 6.5 m below hU = 7 m
+    CHECK(p_one("InF_SH", d, 8.0, 3.0, NAN, NAN, 3.0) == 1.0); // hU = h_c
 
     // BS below the UT, both inside the clutter, and BS at the UT height: the SL/DL rule
     for (double hB : {1.0, 2.5})
     {
         INFO("hB " << hB);
-        CHECK(std::abs(p_one("38.901_InF_DH", d, hB, 2.5) - tr_inf_low(d, 2.0, 0.6)) < tol);
-        CHECK(std::abs(p_one("38.901_InF_SH", d, hB, 2.5, 5.0, 0.3, 3.0) - tr_inf_low(d, 5.0, 0.3)) < tol);
+        CHECK(std::abs(p_one("InF_DH", d, hB, 2.5) - tr_inf_low(d, 2.0, 0.6)) < tol);
+        CHECK(std::abs(p_one("InF_SH", d, hB, 2.5, 5.0, 0.3, 3.0) - tr_inf_low(d, 5.0, 0.3)) < tol);
     }
-    CHECK(std::abs(p_one("38.901_InF_SH", d, 1.5, 1.5) - tr_inf_low(d, 10.0, 0.2)) < tol);
+    CHECK(std::abs(p_one("InF_SH", d, 1.5, 1.5) - tr_inf_low(d, 10.0, 0.2)) < tol);
 
     // r = 0: no clutter, always LOS
-    for (const char *m : {"38.901_InF_SL", "38.901_InF_DL", "38.901_InF_SH", "38.901_InF_DH"})
+    for (const char *m : {"InF_SL", "InF_DL", "InF_SH", "InF_DH"})
     {
         INFO("model " << m);
         CHECK(p_one(m, 50.0, 8.0, 1.5, NAN, 0.0) == 1.0);
@@ -389,7 +403,7 @@ TEST_CASE("los_probability - InF edge rules")
     }
 
     // Subnormal clutter size: kinv = +Inf, 1 at d = 0 and 0 beyond (no NaN from 0·Inf)
-    for (const char *m : {"38.901_InF_SL", "38.901_InF_DL", "38.901_InF_SH", "38.901_InF_DH"})
+    for (const char *m : {"InF_SL", "InF_DL", "InF_SH", "InF_DH"})
     {
         INFO("model " << m);
         CHECK(p_one(m, 0.0, 8.0, 1.5, 1e-310, 0.5) == 1.0);
@@ -403,8 +417,8 @@ TEST_CASE("los_probability - SMa edge rules")
     const double tol = 1e-14;
 
     // BS at or below the UT: 1
-    CHECK(p_one("38.901_SMa", 100.0, 10.0, 10.0) == 1.0);
-    CHECK(p_one("38.901_SMa", 100.0, 5.0, 10.0, NAN, 0.2) == 1.0);
+    CHECK(p_one("SMa", 100.0, 10.0, 10.0) == 1.0);
+    CHECK(p_one("SMa", 100.0, 5.0, 10.0, NAN, 0.2) == 1.0);
 
     // UT at 18 m, above the vegetation (15 m) and the residential height (8 m): only the commercial term remains
     const double hB = 35.0, hU = 18.0;
@@ -414,7 +428,7 @@ TEST_CASE("los_probability - SMa edge rules")
             double kc = -std::log(1.0 - 0.02) / 30.0 * (20.0 - hU) / (hB - hU);
             double ref = std::exp(-d * kc);
             double lit = tr_sma(d, hB, hU, r_veg); // TR printed literally: a negative vegetation term
-            double p = p_one("38.901_SMa", d, hB, hU, NAN, r_veg);
+            double p = p_one("SMa", d, hB, hU, NAN, r_veg);
             INFO("r_veg " << r_veg << ", d " << d);
             CHECK(std::abs(p - ref) < tol);
             if (r_veg > 0.0)
@@ -422,12 +436,12 @@ TEST_CASE("los_probability - SMa edge rules")
         }
 
     // Subnormal clutter size: UT above all clutter heights 1, below them 0 (no NaN from 0·Inf)
-    CHECK(p_one("38.901_SMa", 100.0, 35.0, 21.0, 1e-310, 0.1) == 1.0);
-    CHECK(p_one("38.901_SMa", 100.0, 35.0, 10.0, 1e-310, 0.1) == 0.0);
+    CHECK(p_one("SMa", 100.0, 35.0, 21.0, 1e-310, 0.1) == 1.0);
+    CHECK(p_one("SMa", 100.0, 35.0, 10.0, 1e-310, 0.1) == 0.0);
 
     // Clutter size as argument (60 m), r_veg 0.1, hB 35 m, hU 1.5 m
     const double s = (-std::log(0.98) * 18.5 - std::log(0.82) * 6.5 - std::log(0.9) * 13.5) / 60.0 / 33.5;
-    CHECK(std::abs(p_one("38.901_SMa", 100.0, 35.0, 1.5, 60.0, 0.1) - std::exp(-100.0 * s)) < tol);
+    CHECK(std::abs(p_one("SMa", 100.0, 35.0, 1.5, 60.0, 0.1) - std::exp(-100.0 * s)) < tol);
 }
 
 TEST_CASE("los_probability - soft LOS is 0.5 at G = -F(d) and matches p over many G")
@@ -438,13 +452,13 @@ TEST_CASE("los_probability - soft LOS is 0.5 at G = -F(d) and matches p over man
     {
         const arma::vec d = {50.0, 500.0, 3000.0, 20000.0, 12.0};
         arma::vec p;
-        p = quadriga_lib::los_probability("38.901_RMa", d, arma::vec{35.0}, arma::vec{1.5});
+        p = quadriga_lib::los_probability("RMa", d, arma::vec{35.0}, arma::vec{1.5});
         REQUIRE(p.n_elem == d.n_elem);
         arma::vec g(d.n_elem);
         for (arma::uword i = 0; i < d.n_elem; ++i)
             g(i) = -ref_probit(p(i));
         arma::mat soft;
-        p = quadriga_lib::los_probability("38.901_RMa", d, arma::vec{35.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc, &soft);
+        p = quadriga_lib::los_probability("RMa", d, arma::vec{35.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc, &soft);
         REQUIRE(soft.n_rows == d.n_elem);
         REQUIRE(soft.n_cols == 2);
         QD_DIAG("\n# diag: soft LOS at G = -F(p)\nd,p,F,fc,soft,diff,tol\n");
@@ -469,7 +483,7 @@ TEST_CASE("los_probability - soft LOS is 0.5 at G = -F(d) and matches p over man
         {
             arma::vec d(K, arma::fill::value(dd)), p;
             arma::mat soft;
-            p = quadriga_lib::los_probability("38.901_RMa", d, arma::vec{35.0}, arma::vec{1.5}, NAN, NAN, NAN, G,
+            p = quadriga_lib::los_probability("RMa", d, arma::vec{35.0}, arma::vec{1.5}, NAN, NAN, NAN, G,
                                               fc, &soft);
             REQUIRE(soft.n_rows == K);
             const double pr = tr_rma(dd);
@@ -493,7 +507,7 @@ TEST_CASE("los_probability - soft LOS is 0.5 at G = -F(d) and matches p over man
         CHECK(arma::all(arma::vectorise(soft) == 1.0));
         p = quadriga_lib::los_probability("NLOS", d, arma::vec{25.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc, &soft);
         CHECK(arma::all(arma::vectorise(soft) == 0.0));
-        p = quadriga_lib::los_probability("38.901_RMa", arma::vec{5.0, 10.0, 1.0}, arma::vec{25.0}, arma::vec{1.5}, NAN,
+        p = quadriga_lib::los_probability("RMa", arma::vec{5.0, 10.0, 1.0}, arma::vec{25.0}, arma::vec{1.5}, NAN,
                                           NAN, NAN, g, fc, &soft);
         CHECK(arma::all(arma::vectorise(soft) == 1.0));
     }
@@ -503,7 +517,7 @@ TEST_CASE("los_probability - soft LOS is 0.5 at G = -F(d) and matches p over man
         const arma::vec d = {30.0, 100.0, 300.0, 18.0}, g = {0.7, -1.2, 2.1, -0.4};
         arma::vec p;
         arma::mat soft;
-        p = quadriga_lib::los_probability("38.901_UMa", d, arma::vec{25.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc, &soft);
+        p = quadriga_lib::los_probability("UMa", d, arma::vec{25.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc, &soft);
         REQUIRE(soft.n_rows == 4);
         QD_DIAG("\n# diag: soft LOS vs eq. (7.6-18)\nd,G,fc,soft,ref,diff\n");
         for (arma::uword i = 0; i < 4; ++i)
@@ -540,7 +554,7 @@ TEST_CASE("los_probability - the inverse normal CDF of the soft LOS is accurate"
     const arma::vec g(d.n_elem, arma::fill::zeros);
     arma::vec p;
     arma::mat soft;
-    p = quadriga_lib::los_probability("38.901_RMa", d, arma::vec{35.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc, &soft);
+    p = quadriga_lib::los_probability("RMa", d, arma::vec{35.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc, &soft);
     REQUIRE(soft.n_rows == d.n_elem);
 
     QD_DIAG("\n# diag: inverse normal CDF through the soft LOS\np,1-p,F_rec,F_ref,rel_err\n");
@@ -568,17 +582,17 @@ TEST_CASE("los_probability - optional inputs")
     arma::mat soft;
 
     // los_soft requires rnd_g and fc
-    CHECK_THROWS_MATCHES(p = quadriga_lib::los_probability("38.901_UMi", d, arma::vec{10.0}, arma::vec{1.5}, NAN, NAN, NAN, {}, fc, &soft), std::invalid_argument,
+    CHECK_THROWS_MATCHES(p = quadriga_lib::los_probability("UMi", d, arma::vec{10.0}, arma::vec{1.5}, NAN, NAN, NAN, {}, fc, &soft), std::invalid_argument,
                          Message("Output 'los_soft' requires 'rnd_g' and 'center_freq'."));
-    CHECK_THROWS_MATCHES(p = quadriga_lib::los_probability("38.901_UMi", d, arma::vec{10.0}, arma::vec{1.5}, NAN, NAN, NAN, g, {}, &soft), std::invalid_argument,
+    CHECK_THROWS_MATCHES(p = quadriga_lib::los_probability("UMi", d, arma::vec{10.0}, arma::vec{1.5}, NAN, NAN, NAN, g, {}, &soft), std::invalid_argument,
                          Message("Output 'los_soft' requires 'rnd_g' and 'center_freq'."));
 
     // rnd_g and fc without los_soft are ignored (not validated)
-    p_ref = quadriga_lib::los_probability("38.901_UMi", d, arma::vec{10.0}, arma::vec{1.5});
+    p_ref = quadriga_lib::los_probability("UMi", d, arma::vec{10.0}, arma::vec{1.5});
     const arma::vec g_bad = {NAN}, fc_bad;
-    CHECK_NOTHROW(p = quadriga_lib::los_probability("38.901_UMi", d, arma::vec{10.0}, arma::vec{1.5}, NAN, NAN, NAN, g_bad, fc_bad));
+    CHECK_NOTHROW(p = quadriga_lib::los_probability("UMi", d, arma::vec{10.0}, arma::vec{1.5}, NAN, NAN, NAN, g_bad, fc_bad));
     CHECK(arma::all(p == p_ref));
-    CHECK_NOTHROW(p = quadriga_lib::los_probability("38.901_UMi", d, arma::vec{10.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc));
+    CHECK_NOTHROW(p = quadriga_lib::los_probability("UMi", d, arma::vec{10.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc));
     CHECK(arma::all(p == p_ref));
 
     // A single height applies to all links
@@ -593,11 +607,11 @@ TEST_CASE("los_probability - optional inputs")
         CHECK(arma::all(arma::vectorise(s1 == s2)));
     }
     arma::vec p1, p2;
-    p1 = quadriga_lib::los_probability("38.901_UMa", d, arma::vec{25.0}, arma::vec{1.5, 17.0, 22.5});
-    p2 = quadriga_lib::los_probability("38.901_UMa", d, arma::vec{25.0, 25.0, 25.0}, arma::vec{1.5, 17.0, 22.5});
+    p1 = quadriga_lib::los_probability("UMa", d, arma::vec{25.0}, arma::vec{1.5, 17.0, 22.5});
+    p2 = quadriga_lib::los_probability("UMa", d, arma::vec{25.0, 25.0, 25.0}, arma::vec{1.5, 17.0, 22.5});
     CHECK(arma::all(p1 == p2));
-    p1 = quadriga_lib::los_probability("38.901_InF_DH", d, arma::vec{8.0, 4.0, 1.0}, arma::vec{1.5});
-    p2 = quadriga_lib::los_probability("38.901_InF_DH", d, arma::vec{8.0, 4.0, 1.0}, arma::vec{1.5, 1.5, 1.5});
+    p1 = quadriga_lib::los_probability("InF_DH", d, arma::vec{8.0, 4.0, 1.0}, arma::vec{1.5});
+    p2 = quadriga_lib::los_probability("InF_DH", d, arma::vec{8.0, 4.0, 1.0}, arma::vec{1.5, 1.5, 1.5});
     CHECK(arma::all(p1 == p2));
 }
 
@@ -607,7 +621,7 @@ TEST_CASE("los_probability - pre-sized optional output, empty input and repeated
     const arma::vec fc = {3.5e9, 28.0e9};
     arma::vec p_ref;
     arma::mat s_ref;
-    p_ref = quadriga_lib::los_probability("38.901_UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &s_ref);
+    p_ref = quadriga_lib::los_probability("UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &s_ref);
     REQUIRE(p_ref.n_elem == 3);
     REQUIRE(s_ref.n_rows == 3);
     REQUIRE(s_ref.n_cols == 2);
@@ -616,7 +630,7 @@ TEST_CASE("los_probability - pre-sized optional output, empty input and repeated
     arma::vec p;
     arma::mat s(3, 2, arma::fill::value(7.0));
     const double *ps = s.memptr();
-    p = quadriga_lib::los_probability("38.901_UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &s);
+    p = quadriga_lib::los_probability("UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &s);
     CHECK(s.memptr() == ps);
     CHECK(arma::all(p == p_ref));
     CHECK(arma::all(arma::vectorise(s == s_ref)));
@@ -624,7 +638,7 @@ TEST_CASE("los_probability - pre-sized optional output, empty input and repeated
     // A wrongly sized optional output is resized
     arma::vec p2;
     arma::mat s2(1, 7, arma::fill::value(7.0));
-    p2 = quadriga_lib::los_probability("38.901_UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &s2);
+    p2 = quadriga_lib::los_probability("UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &s2);
     CHECK(arma::all(p2 == p_ref));
     REQUIRE(s2.n_rows == 3);
     REQUIRE(s2.n_cols == 2);
@@ -633,7 +647,7 @@ TEST_CASE("los_probability - pre-sized optional output, empty input and repeated
     // Repeated call: identical
     arma::vec p3;
     arma::mat s3;
-    p3 = quadriga_lib::los_probability("38.901_UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &s3);
+    p3 = quadriga_lib::los_probability("UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &s3);
     CHECK(arma::all(p3 == p_ref));
     CHECK(arma::all(arma::vectorise(s3 == s_ref)));
 
@@ -641,11 +655,11 @@ TEST_CASE("los_probability - pre-sized optional output, empty input and repeated
     const arma::vec e;
     arma::vec p0(4, arma::fill::ones);
     arma::mat s0(2, 2, arma::fill::ones);
-    CHECK_NOTHROW(p0 = quadriga_lib::los_probability("38.901_UMa", e, e, e, NAN, NAN, NAN, e, fc, &s0));
+    CHECK_NOTHROW(p0 = quadriga_lib::los_probability("UMa", e, e, e, NAN, NAN, NAN, e, fc, &s0));
     CHECK(p0.n_elem == 0);
     CHECK(s0.n_rows == 0);
     CHECK(s0.n_cols == 2);
-    CHECK_NOTHROW(p0 = quadriga_lib::los_probability("38.901_UMa", e, arma::vec{25.0}, arma::vec{1.5}));
+    CHECK_NOTHROW(p0 = quadriga_lib::los_probability("UMa", e, arma::vec{25.0}, arma::vec{1.5}));
     CHECK(p0.n_elem == 0);
 }
 
@@ -662,13 +676,13 @@ TEST_CASE("los_probability - input validation")
     auto call_m = [&](const std::string &m)
     { return call(m, d, hB, hU, NAN, NAN, NAN, {}, {}, nullptr); };
     auto call_d = [&](const arma::vec &dd)
-    { return call("38.901_UMa", dd, hB, arma::vec{1.5}, NAN, NAN, NAN, {}, {}, nullptr); };
+    { return call("UMa", dd, hB, arma::vec{1.5}, NAN, NAN, NAN, {}, {}, nullptr); };
     auto call_h = [&](const arma::vec &hb, const arma::vec &hu)
-    { return call("38.901_UMa", d, hb, hu, NAN, NAN, NAN, {}, {}, nullptr); };
+    { return call("UMa", d, hb, hu, NAN, NAN, NAN, {}, {}, nullptr); };
     auto call_c = [&](const std::string &m, double dcl, double r, double hc)
     { return call(m, d, hB, hU, dcl, r, hc, {}, {}, nullptr); };
     auto call_s = [&](const arma::vec &gg, const arma::vec &ff)
-    { return call("38.901_UMa", d, hB, hU, NAN, NAN, NAN, gg, ff, &soft); };
+    { return call("UMa", d, hB, hU, NAN, NAN, NAN, gg, ff, &soft); };
 
     SECTION("valid baseline")
     {
@@ -681,14 +695,14 @@ TEST_CASE("los_probability - input validation")
         }
         CHECK_NOTHROW(call_d(arma::vec{0.0, 1e6}));
         CHECK_NOTHROW(call_h(arma::vec{-10.0, 0.0, 25.0}, arma::vec{0.0}));
-        CHECK_NOTHROW(p = quadriga_lib::los_probability("38.901_UMa", d, hB, hU));
+        CHECK_NOTHROW(p = quadriga_lib::los_probability("UMa", d, hB, hU));
     }
     SECTION("model")
     {
-        CHECK_THROWS_MATCHES(call_m("foo"), std::invalid_argument, Message("Input 'model' has an unsupported value 'foo'."));
-        CHECK_THROWS_MATCHES(call_m("38.901_uma"), std::invalid_argument,
-                             Message("Input 'model' has an unsupported value '38.901_uma'."));
-        CHECK_THROWS_MATCHES(call_m(""), std::invalid_argument, Message("Input 'model' has an unsupported value ''."));
+        // The full message, with the list of the models, is checked in "TR 38.901 models by their short names only"
+        CHECK_THROWS_WITH(call_m("foo"), Catch::Matchers::EndsWith("'NLOS' ('foo')."));
+        CHECK_THROWS_WITH(call_m("uma"), Catch::Matchers::EndsWith("'NLOS' ('uma')."));
+        CHECK_THROWS_WITH(call_m(""), Catch::Matchers::EndsWith("'NLOS' ('')."));
     }
     SECTION("d2d_out")
     {
@@ -721,7 +735,7 @@ TEST_CASE("los_probability - input validation")
     }
     SECTION("d_clutter")
     {
-        for (const char *m : {"38.901_InF_SL", "38.901_SMa", "LOS"}) // checked for every model
+        for (const char *m : {"InF_SL", "SMa", "LOS"}) // checked for every model
             for (double v : {inf, -inf})
             {
                 INFO("model " << m << ", value " << v);
@@ -729,7 +743,7 @@ TEST_CASE("los_probability - input validation")
                                      Message("Input 'd_clutter' must be finite or NaN."));
             }
         // A clutter size cannot be <= 0: such values select the TR default, as NaN does
-        for (const char *m : {"38.901_InF_SL", "38.901_InF_DH", "38.901_SMa"})
+        for (const char *m : {"InF_SL", "InF_DH", "SMa"})
             for (double v : {0.0, -1.0})
             {
                 INFO("model " << m << ", value " << v);
@@ -738,7 +752,7 @@ TEST_CASE("los_probability - input validation")
     }
     SECTION("r_clutter")
     {
-        for (const char *m : {"38.901_InF_DL", "38.901_SMa", "38.811_Urban"})
+        for (const char *m : {"InF_DL", "SMa", "38.811_Urban"})
             for (double v : {-0.1, 1.0, 1.5, inf, -inf})
             {
                 INFO("model " << m << ", value " << v);
@@ -748,7 +762,7 @@ TEST_CASE("los_probability - input validation")
     }
     SECTION("h_clutter")
     {
-        for (const char *m : {"38.901_InF_SH", "NLOS"})
+        for (const char *m : {"InF_SH", "NLOS"})
             for (double v : {-1.0, inf})
             {
                 INFO("model " << m << ", value " << v);
@@ -780,9 +794,9 @@ TEST_CASE("los_probability - outputs that alias inputs")
     const arma::vec d = {20.0, 100.0, 400.0}, hB = {25.0}, hU = {1.5, 15.0, 22.5}, g = {0.3, -0.5, 1.1}, fc = {3.5e9};
     arma::vec p, u = hU;
     arma::mat soft;
-    CHECK_NOTHROW(p = quadriga_lib::los_probability("38.901_UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &soft));
+    CHECK_NOTHROW(p = quadriga_lib::los_probability("UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &soft));
 
     arma::mat on_u(u.memptr(), 3, 1, false, true);
-    CHECK_THROWS_AS(p = quadriga_lib::los_probability("38.901_UMa", d, hB, u, NAN, NAN, NAN, g, fc, &on_u), std::invalid_argument); // los_soft on the memory of 'h_ut'
+    CHECK_THROWS_AS(p = quadriga_lib::los_probability("UMa", d, hB, u, NAN, NAN, NAN, g, fc, &on_u), std::invalid_argument); // los_soft on the memory of 'h_ut'
     CHECK(arma::approx_equal(u, hU, "absdiff", 0.0));
 }

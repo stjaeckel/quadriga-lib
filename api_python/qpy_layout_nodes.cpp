@@ -165,7 +165,7 @@ layout_out, grip = quadriga_lib.layout.set_grip( layout_in, args, *, i_node, sha
 ## Example:
 ```
 import quadriga_lib as qd
-layout = qd.layout.generate_layout( "38.901_UMi", 10, [7e9], seed=1 )   # UT side non-stationarity, Table 7.8-6C
+layout = qd.layout.generate_layout( "UMi", 10, [7e9], seed=1 )   # UT side non-stationarity, Table 7.8-6C
 layout, grip = qd.layout.set_grip( layout, {"locations": [1, 7, 3, 5]} )
 ```
 

@@ -1026,7 +1026,7 @@ chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901( bs_array, ut_arr
   every sector uses it, turned to the sector heading
 - **`ut_array`** — UT antenna array, arrayant dict, or a list of them with one per frequency
 - **`scenario`** — `"UMa"`, `"UMi"`, `"RMa"`, `"SMa"`, `"InH_Open"`, `"InH_Mixed"`, `"InF_SL"`, `"InF_DL"`,
-  `"InF_SH"`, `"InF_DH"` or `"InF_HH"`; also with the prefix `"38.901_"`
+  `"InF_SH"`, `"InF_DH"` or `"InF_HH"`
 - **`center_freq`** — Carrier frequencies in Hz, strictly ascending; one set of channels per frequency; default: 3.5e9;
   `(n_freq,)`
 - **`n_ut`** — UTs per cell (per BS sector); 0 = only the UTs of `ut_pos`, which are then required; default: 1

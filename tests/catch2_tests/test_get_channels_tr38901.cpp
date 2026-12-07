@@ -84,7 +84,7 @@ TEST_CASE("get_channels_tr38901 - the manual path with the same seed")
     const auto ch = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, n_ut, 7, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto", "taps",
                                                        "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, &gain, &Lo, &chan_ind);
 
-    quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", n_ut, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 7);
+    quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", n_ut, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 7);
     quadriga_lib::set_antenna(L, bs(), {});
     quadriga_lib::set_antenna(L, ut(), "rx");
     quadriga_lib::init_link_states(L, "38.901");
@@ -113,7 +113,7 @@ TEST_CASE("get_channels_tr38901 - the manual path with the same seed")
     quadriga_lib::layout Lo2;
     const auto ch2 = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, n_ut, 7, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto", "taps",
                                                         "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, P, {}, {}, &gain2, &Lo2);
-    quadriga_lib::layout M = quadriga_lib::generate_layout("38.901_UMa", 0, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 7);
+    quadriga_lib::layout M = quadriga_lib::generate_layout("UMa", 0, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 7);
     quadriga_lib::drop_terminals(M, n_ut, {}, {}, {}, {}, "percell", 7, P);
     quadriga_lib::set_antenna(M, bs(), {});
     quadriga_lib::set_antenna(M, ut(), "rx");
@@ -224,7 +224,7 @@ TEST_CASE("get_channels_tr38901 - a UT at the position of a site throws where it
     CHECK(call(P, true).size() == 2);
 
     // At the wrap image +a1 of BS1: the drop checks the wrap images with and without wrap
-    const auto L0 = quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {0.0});
+    const auto L0 = quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0});
     REQUIRE(L0.wrap.n_cols == 2);
     const arma::mat Pw = arma::vec{L0.wrap(0, 0), L0.wrap(1, 0), 25.0};
     CHECK(qd_layout_throws([&] { call(Pw, true); }).find("site 'BS1'") != std::string::npos);
@@ -255,7 +255,7 @@ TEST_CASE("get_channels_tr38901 - the first BS port with non-zero weights select
     // Beam 0 is disabled and keeps its port with zero weights: the sectors and gains are those of attach_terminals with port
     // 1, for both rules; every choice of links works. Without any active port the call throws
     auto a = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 1}, {}, {}, {1, 1}, {{arma::datum::nan, 0.0}, {6.0, 0.0}});
-    quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", 2, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 7);
+    quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 2, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 7);
     quadriga_lib::set_antenna(L, a, {});
     quadriga_lib::set_antenna(L, ut(), "rx");
     quadriga_lib::init_link_states(L, "38.901");
@@ -301,7 +301,7 @@ TEST_CASE("get_channels_tr38901 - the layout tuples reach generate_layout")
     quadriga_lib::layout Lo;
     const auto ch = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 3, 5, {200.0}, {0.0, NAN, 1.0}, {}, {30.0}, {1.8}, {0.0},
                                                        {}, "", "auto", "taps", "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, &gain, &Lo);
-    const quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", 3, {3.5e9}, {200.0}, {0.0, NAN, 1.0}, {}, {30.0}, {1.8}, {0.0},
+    const quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 3, {3.5e9}, {200.0}, {0.0, NAN, 1.0}, {}, {30.0}, {1.8}, {0.0},
                                                                  {}, {}, "percell", 5);
     REQUIRE(ch.size() == 3);
     CHECK(gain.n_cols == 1);
@@ -533,7 +533,7 @@ TEST_CASE("get_channels_tr38901 - oxygen in the attachment and the channels, off
     for (const std::string rule : {"large_scale", "rsrp"})
     {
         const arma::vec fc = rule == "rsrp" ? arma::vec{60.0e9} : arma::vec{60.0e9, 65.0e9};
-        quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", 1, fc, {}, {1.0, NAN, 1.0}, {}, {}, {}, {}, {}, {}, "percell", 27);
+        quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 1, fc, {}, {1.0, NAN, 1.0}, {}, {}, {}, {}, {}, {}, "percell", 27);
         quadriga_lib::set_antenna(L, bs(), {});
         quadriga_lib::set_antenna(L, ut(), "rx");
         quadriga_lib::init_link_states(L, fc.n_elem > 1 ? "38.901_MF" : "38.901");
@@ -685,7 +685,7 @@ TEST_CASE("get_channels_tr38901 - scenpar overrides the scenario parameters of a
           "Site 'BS1': Value of 'NumClusters_min' must not exceed 'NumClusters'.");
 
     // Per site: a NumClusters_min set at one site applies there only; NaN at the others lets them go below the conf value
-    quadriga_lib::layout G = quadriga_lib::generate_layout("38.901_UMa", 1, {3.5e9}, {}, {1.0}, {}, {}, {}, {}, {}, {{"NumClusters", 1.0}}, "percell", 1);
+    quadriga_lib::layout G = quadriga_lib::generate_layout("UMa", 1, {3.5e9}, {}, {1.0}, {}, {}, {}, {}, {}, {{"NumClusters", 1.0}}, "percell", 1);
     auto set_min = [&](double v)
     {
         arma::vec m(G.tx.n_node(), arma::fill::value(arma::datum::nan));
@@ -805,7 +805,7 @@ TEST_CASE("get_channels_tr38901 - seeds repeat a call; indoor presets and preset
     const auto c = call(-1, &L1), d = call(L1.seed, &L2); // The seed in layout_out repeats a call with seed -1
     CHECK(diff(c, d) == "");
     CHECK(qd_layout_diff(L1, L2) == "");
-    CHECK(quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "38.901_RMa", {3.5e9}, 1, 2, {}, {0.0}).size() == 3);
+    CHECK(quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "RMa", {3.5e9}, 1, 2, {}, {0.0}).size() == 3);
 }
 
 TEST_CASE("get_channels_tr38901 - the method, bandwidth and n_ray_max reach the links")
@@ -868,10 +868,11 @@ TEST_CASE("get_channels_tr38901 - input validation")
                                                                    "large_scale", "sector"); }) == "Input 'links' must be 'serving', 'site' or 'all'.");
     CHECK(thr("UMa", 1, g0, {}, {}, "auto", "taps", "large_scale", -0.5) == "Input 'o2i_low' must be in [0, 1], or NaN.");
     const std::string fam = "Input 'scenario' must be 'UMa', 'UMi', 'RMa', 'SMa', 'InH_Open', 'InH_Mixed', 'InF_SL', 'InF_DL', 'InF_SH', "
-                            "'InF_DH' or 'InF_HH', also with the prefix '38.901_'.";
+                            "'InF_DH' or 'InF_HH'.";
     CHECK(thr("M.2412_DenseUrban", 1, {}, {}, {}, "auto", "taps", "large_scale", NAN) == fam);
     CHECK(thr("UMx", 1, g0, {}, {}, "auto", "taps", "large_scale", NAN) == fam);
-    CHECK(thr("InF_SL", 1, {}, {}, {}, "auto", "taps", "large_scale", 0.5) == "Input 'o2i_low' must be NaN for the indoor preset '38.901_InF_SL'.");
+    CHECK(thr("38.901_UMa", 1, g0, {}, {}, "auto", "taps", "large_scale", NAN) == fam); // the short names only
+    CHECK(thr("InF_SL", 1, {}, {}, {}, "auto", "taps", "large_scale", 0.5) == "Input 'o2i_low' must be NaN for the indoor preset 'InF_SL'.");
     CHECK(thr("InF_HH", 1, {}, {}, {}, "nlos", "taps", "large_scale", NAN) == "Input 'los' cannot be 'nlos' for 'InF_HH', which is always LOS.");
     // The tuples are checked by generate_layout
     CHECK(thr("InH_Open", 1, {}, {0.5}, {}, "auto", "taps", "large_scale", NAN).find("'indoor'") != std::string::npos);

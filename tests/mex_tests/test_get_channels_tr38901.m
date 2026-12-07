@@ -40,7 +40,7 @@ end
 
 %% The layout tuples reach generate_layout: ISD 200 m, one sector, BS at 30 m, UTs outdoors at 1.8 m
 [ ~, gt, Lt ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 3, 5, 200, [0, NaN, 1], [], 30, 1.8, 0 );
-L = quadriga_lib.generate_layout( '38.901_UMa', 3, 3.5e9, 200, [0, NaN, 1], [], 30, 1.8, 0, [], [], [], 5 );
+L = quadriga_lib.generate_layout( 'UMa', 3, 3.5e9, 200, [0, NaN, 1], [], 30, 1.8, 0, [], [], [], 5 );
 assertEqual( size( gt ), [ 3, 1 ] );
 assertEqual( Lt.tx.pos, L.tx.pos );
 assertEqual( Lt.rx.pos, L.rx.pos );
@@ -165,6 +165,7 @@ assertEqual( size( k ), [ 1, 6 ] );
 
 %% Errors
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, '38.901_UMa' ), 'Input ''scenario'' must be ''UMa'', ' );   % C++, short names only
 assert_throws( @() quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 1, 1, [], 0, [], [], [], [], [], '', 'auto', 'taps', 'large_scale', 'serving', [], NaN, 0, 100, [], [], {}, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() call( [ true, false ] ), 'Input ''flags'' must be a char array, a string or a cell array of strings.' );
 assert_throws( @() call( 'y' ), 'Input ''flags'' has the unknown flag ''y''; allowed: ''pathloss'', ''uplink'', ''oxygen'', ''wrap'', ''sns''.' );   % C++

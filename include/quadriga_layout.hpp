@@ -210,8 +210,8 @@ namespace quadriga_lib
 
     // A network layout from a preset: BS sites (hexagonal grid with wrap-around, or indoor grid) and a drop of UTs, or
     // roads with vehicles
-    // - Presets of 3GPP TR 38.901: "38.901_UMi", "38.901_UMa", "38.901_RMa", "38.901_SMa", "38.901_InH_Open",
-    //   "38.901_InH_Mixed", "38.901_InF_SL", "38.901_InF_DL", "38.901_InF_SH", "38.901_InF_DH", "38.901_InF_HH"
+    // - Presets of 3GPP TR 38.901: "UMi", "UMa", "RMa", "SMa", "InH_Open",
+    //   "InH_Mixed", "InF_SL", "InF_DL", "InF_SH", "InF_DH", "InF_HH"
     // - Presets of ITU-R M.2412: "M.2412_InH", "M.2412_DenseUrban", "M.2412_Rural", "M.2412_UrbanMacro"
     // - Presets of 3GPP TR 37.885: "37.885_Urban", "37.885_Highway" (n_ut must be 0)
     // - Tuple entries that are NaN or omitted take the preset value; an entry the preset does not use throws
@@ -337,7 +337,7 @@ namespace quadriga_lib
     std::vector<channel<double>> get_channels_tr38901(
         const std::vector<arrayant<double>> &bs_array,       // BS array, used by all sectors; one for all bands or one per frequency, [1 or n_freq]
         const std::vector<arrayant<double>> &ut_array,       // UT array; one for all bands or one per frequency, [1 or n_freq]
-        const std::string &scenario,                         // Family "UMa", "UMi", "RMa", "SMa", "InH_Open", "InH_Mixed", "InF_SL", ...; also as preset name "38.901_UMa"
+        const std::string &scenario,                         // Family "UMa", "UMi", "RMa", "SMa", "InH_Open", "InH_Mixed", "InF_SL", ...
         const double_list &center_freq = {3.5e9},            // Frequencies in [Hz], [n_freq]
         arma::uword n_ut = 1,                                // UTs per cell; 0 = only the UTs of ut_pos
         arma::sword seed = -1,                               // Seed of the drop and the channels; -1 = system random device

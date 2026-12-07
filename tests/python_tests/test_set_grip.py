@@ -22,7 +22,7 @@ import quadriga_lib as qd
 
 
 def layout():
-    return qd.layout.generate_layout("38.901_UMi", 1, [7e9], seed=1)  # 57 cells, one UT each
+    return qd.layout.generate_layout("UMi", 1, [7e9], seed=1)  # 57 cells, one UT each
 
 
 class test_set_grip(unittest.TestCase):

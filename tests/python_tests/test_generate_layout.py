@@ -43,7 +43,7 @@ class test_case(unittest.TestCase):
 
     def setUp(self):
         # UMa, one ring of sites (7 sites with 3 sectors = 21 Tx nodes), 2 UTs per cell
-        self.L = quadriga_lib.layout.generate_layout("38.901_UMa", 2, grid=[1, np.nan, 3], seed=42)
+        self.L = quadriga_lib.layout.generate_layout("UMa", 2, grid=[1, np.nan, 3], seed=42)
 
     def test_basic_call(self):
         L, d2r = self.L, np.pi / 180
@@ -68,12 +68,12 @@ class test_case(unittest.TestCase):
         self.assertEqual(L["antenna"], [])
 
     def test_seed(self):
-        L2 = quadriga_lib.layout.generate_layout("38.901_UMa", 2, grid=[1, np.nan, 3], seed=42)
+        L2 = quadriga_lib.layout.generate_layout("UMa", 2, grid=[1, np.nan, 3], seed=42)
         self.assertTrue(same(self.L, L2))
-        L3 = quadriga_lib.layout.generate_layout("38.901_UMa", 2, grid=[1, np.nan, 3], seed=43)
+        L3 = quadriga_lib.layout.generate_layout("UMa", 2, grid=[1, np.nan, 3], seed=43)
         npt.assert_array_equal(L3["tx"]["pos"], self.L["tx"]["pos"])
         self.assertFalse(np.array_equal(L3["rx"]["pos"], self.L["rx"]["pos"]))
-        Ln = quadriga_lib.layout.generate_layout("38.901_UMa", grid=[0, np.nan, 1])  # no seed: one is drawn; n_ut = 0
+        Ln = quadriga_lib.layout.generate_layout("UMa", grid=[0, np.nan, 1])  # no seed: one is drawn; n_ut = 0
         self.assertGreaterEqual(Ln["seed"], 0)
         self.assertEqual(Ln["rx"]["pos"].size, 0)
 
@@ -81,76 +81,78 @@ class test_case(unittest.TestCase):
         d2r = np.pi / 180
         kw = dict(spacing=[1000, np.nan], grid=[0, np.nan, 1], bs=[10, np.nan, 15], ut=[np.nan, np.nan, np.nan, 0, 90],
                   flags=[], seed=7)
-        L4 = quadriga_lib.layout.generate_layout("38.901_UMa", 5, **kw)  # tuples in m and degrees, NaN = preset value
+        L4 = quadriga_lib.layout.generate_layout("UMa", 5, **kw)  # tuples in m and degrees, NaN = preset value
         self.assertEqual(L4["tx"]["pos"].shape, (3, 1))
         self.assertEqual(L4["rx"]["pos"].shape, (3, 5))  # without "percell": 5 UTs in total
         self.assertEqual(L4["tx"]["pos"][2, 0], 10)
         npt.assert_allclose(L4["tx"]["orientation"][:, 0], np.array([0, 0, 45]) * d2r, atol=1e-14, rtol=0)  # 30 deg + 15 deg
         npt.assert_allclose(L4["rx"]["orientation"][:2], [np.zeros(5), np.full(5, 90 * d2r)], atol=1e-14, rtol=0)
-        Ls = quadriga_lib.layout.generate_layout("38.901_SMa", 1, grid=[0, np.nan, 1], options={"p_residential": 0.5}, seed=3)
+        Ls = quadriga_lib.layout.generate_layout("SMa", 1, grid=[0, np.nan, 1], options={"p_residential": 0.5}, seed=3)
         self.assertEqual(Ls["tx"]["pos"].shape, (3, 1))
-        Lh = quadriga_lib.layout.generate_layout("38.901_InH_Open", seed=5)  # indoor hall: 6 x 2 BSs at 20 m, no wrap
+        Lh = quadriga_lib.layout.generate_layout("InH_Open", seed=5)  # indoor hall: 6 x 2 BSs at 20 m, no wrap
         self.assertEqual(Lh["tx"]["pos"].shape, (3, 12))
         npt.assert_array_equal(Lh["tx"]["pos"][:, [0, 11]], [[-50, 50], [-10, 10], [3, 3]])
         self.assertEqual(Lh["wrap"].size, 0)
         # None for every optional argument is the default; other types
-        Ln = quadriga_lib.layout.generate_layout("38.901_InH_Open", 0, spacing=None, grid=None, area=None, bs=None, ut=None,
+        Ln = quadriga_lib.layout.generate_layout("InH_Open", 0, spacing=None, grid=None, area=None, bs=None, ut=None,
                                                  indoor=None, options=None, flags=None, seed=5)
         self.assertTrue(same(Ln, Lh))
-        L5 = quadriga_lib.layout.generate_layout("38.901_UMa", np.int32(5), spacing=np.array([1000, np.nan], dtype=np.float32),
+        L5 = quadriga_lib.layout.generate_layout("UMa", np.int32(5), spacing=np.array([1000, np.nan], dtype=np.float32),
                                                  grid=(0, np.nan, 1), bs=[10, np.nan, 15], ut=[np.nan] * 3 + [0, 90],
                                                  flags=[], seed=np.int8(7))
         self.assertTrue(same(L5, L4))
-        L6 = quadriga_lib.layout.generate_layout("38.901_UMa", n_ut=5, **kw)  # n_ut by keyword
+        L6 = quadriga_lib.layout.generate_layout("UMa", n_ut=5, **kw)  # n_ut by keyword
         self.assertTrue(same(L6, L4))
-        Lf = quadriga_lib.layout.generate_layout("38.901_UMa", 0, [3.5e9, 28e9], grid=[0, np.nan, 1])  # by position
+        Lf = quadriga_lib.layout.generate_layout("UMa", 0, [3.5e9, 28e9], grid=[0, np.nan, 1])  # by position
         npt.assert_array_equal(Lf["center_freq"], [3.5e9, 28e9])
-        Lk = quadriga_lib.layout.generate_layout("38.901_UMa", center_freq=np.array([3.5e9]), grid=[0, np.nan, 1])
+        Lk = quadriga_lib.layout.generate_layout("UMa", center_freq=np.array([3.5e9]), grid=[0, np.nan, 1])
         npt.assert_array_equal(Lk["center_freq"], [3.5e9])
 
     def test_ut_pos(self):
         # UTs at given positions first, then the random ones at their x and y; keyword-only
         P = np.array([[100.0, -150.0], [50.0, 80.0], [1.5, np.nan]])
-        A = quadriga_lib.layout.generate_layout("38.901_UMa", 2, grid=[1], seed=11)
-        B = quadriga_lib.layout.generate_layout("38.901_UMa", 2, grid=[1], seed=11, ut_pos=P)
+        A = quadriga_lib.layout.generate_layout("UMa", 2, grid=[1], seed=11)
+        B = quadriga_lib.layout.generate_layout("UMa", 2, grid=[1], seed=11, ut_pos=P)
         self.assertEqual(B["rx"]["pos"].shape[1], A["rx"]["pos"].shape[1] + 2)
         npt.assert_array_equal(B["rx"]["pos"][:2, :2], P[:2])
         npt.assert_allclose(B["rx"]["pos"][:2, 2:], A["rx"]["pos"][:2], atol=1e-9)
-        C = quadriga_lib.layout.generate_layout("38.901_InH_Open", 0, seed=2, ut_pos=[10.0, 5.0, np.nan])
+        C = quadriga_lib.layout.generate_layout("InH_Open", 0, seed=2, ut_pos=[10.0, 5.0, np.nan])
         npt.assert_array_equal(C["rx"]["pos"], [[10.0], [5.0], [1.0]])  # NaN z: the InH height
+        with self.assertRaisesRegex(ValueError, r"\('38\.901_UMa'\)\.$"):  # short names only
+            quadriga_lib.layout.generate_layout("38.901_UMa", 1)
         with self.assertRaisesRegex(ValueError, "Input 'ut_pos' cannot be used with the road presets."):
             quadriga_lib.layout.generate_layout("37.885_Highway", 0, ut_pos=[0.0, 0.0, 1.5])
 
     def test_scenpar(self):
         # One value per key for all BS nodes; keyword-only
-        L = quadriga_lib.layout.generate_layout("38.901_UMa", 1, grid=[1], seed=3, scenpar={"SF_sigma": 0, "GR_enabled": 1})
+        L = quadriga_lib.layout.generate_layout("UMa", 1, grid=[1], seed=3, scenpar={"SF_sigma": 0, "GR_enabled": 1})
         n = L["tx"]["pos"].shape[1]
         npt.assert_array_equal(L["tx"]["scenpar_override"]["SF_sigma"], np.zeros(n))
         npt.assert_array_equal(L["tx"]["scenpar_override"]["GR_enabled"], np.ones(n))
         with self.assertRaisesRegex(ValueError, "Input 'scenpar': the value of 'SF_sigma' must be finite."):
-            quadriga_lib.layout.generate_layout("38.901_UMa", 1, grid=[1], scenpar={"SF_sigma": np.nan})
+            quadriga_lib.layout.generate_layout("UMa", 1, grid=[1], scenpar={"SF_sigma": np.nan})
 
     def test_errors(self):
         with self.assertRaisesRegex(TypeError, "incompatible function arguments"):  # the tuples are keyword-only
-            quadriga_lib.layout.generate_layout("38.901_UMa", 1, None, [1000, np.nan])
+            quadriga_lib.layout.generate_layout("UMa", 1, None, [1000, np.nan])
         with self.assertRaisesRegex(ValueError, "Input 'center_freq' must be finite, positive and strictly ascending"):
-            quadriga_lib.layout.generate_layout("38.901_UMa", 1, [2e9, 1e9])
+            quadriga_lib.layout.generate_layout("UMa", 1, [2e9, 1e9])
         with self.assertRaises(TypeError):
             quadriga_lib.layout.generate_layout(1)
         with self.assertRaises(TypeError):  # n_ut is an unsigned integer
-            quadriga_lib.layout.generate_layout("38.901_UMa", -1)
+            quadriga_lib.layout.generate_layout("UMa", -1)
         with self.assertRaises(TypeError):
-            quadriga_lib.layout.generate_layout("38.901_UMa", 1.5)
+            quadriga_lib.layout.generate_layout("UMa", 1.5)
         with self.assertRaisesRegex(TypeError, "Input 'flags' must be a str, a list of str or None"):
-            quadriga_lib.layout.generate_layout("38.901_UMa", 1, flags=1)
+            quadriga_lib.layout.generate_layout("UMa", 1, flags=1)
         with self.assertRaisesRegex(ValueError, "Input 'options' must be a dict or None"):
-            quadriga_lib.layout.generate_layout("38.901_InH_Open", 3, options=5)
+            quadriga_lib.layout.generate_layout("InH_Open", 3, options=5)
         with self.assertRaisesRegex(ValueError, "Input 'ut': the height 3e3 m of a building UT gives a floor above 1000"):  # C++
-            quadriga_lib.layout.generate_layout("38.901_UMa", 1, grid=[0], ut=[3000.0], indoor=[1.0])
+            quadriga_lib.layout.generate_layout("UMa", 1, grid=[0], ut=[3000.0], indoor=[1.0])
         with self.assertRaisesRegex(ValueError, "Keys of 'options' must be str"):
-            quadriga_lib.layout.generate_layout("38.901_InH_Open", 3, options={1: 2})
+            quadriga_lib.layout.generate_layout("InH_Open", 3, options={1: 2})
         with self.assertRaisesRegex(ValueError, "foo"):  # C++: unknown option
-            quadriga_lib.layout.generate_layout("38.901_InH_Open", 3, options={"foo": 1})
+            quadriga_lib.layout.generate_layout("InH_Open", 3, options={"foo": 1})
         with self.assertRaisesRegex(ValueError, "no_such_preset"):  # C++
             quadriga_lib.layout.generate_layout("no_such_preset")
 

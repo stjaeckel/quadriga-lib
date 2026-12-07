@@ -253,9 +253,9 @@ void fuzz_one(const uint8_t *data, size_t size)
 
     // LOS probability
     {
-        const std::vector<std::string> models = {"38.901_RMa", "38.901_UMi", "38.901_UMa", "38.901_InH_Mixed", "38.901_InH_Open",
-                                                 "38.901_InF_SL", "38.901_InF_DL", "38.901_InF_SH", "38.901_InF_DH", "38.901_InF_HH",
-                                                 "38.901_SMa", "38.811_DenseUrban", "38.811_Urban", "38.811_Suburban", "38.811_Rural",
+        const std::vector<std::string> models = {"RMa", "UMi", "UMa", "InH_Mixed", "InH_Open",
+                                                 "InF_SL", "InF_DL", "InF_SH", "InF_DH", "InF_HH",
+                                                 "SMa", "38.811_DenseUrban", "38.811_Urban", "38.811_Suburban", "38.811_Rural",
                                                  "QuaDRiGa_Industrial", "LOS", "NLOS", "x"};
         const std::string m = pick(in, models);
         arma::vec d2d(n_link);

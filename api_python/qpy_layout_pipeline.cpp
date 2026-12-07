@@ -63,7 +63,7 @@ channels, chan_ind = quadriga_lib.layout.get_channels_layout( layout, *, i_tx_no
 ## Example:
 ```
 import quadriga_lib as qd
-layout = qd.layout.generate_layout( "38.901_UMa", 1, [3.5e9] )
+layout = qd.layout.generate_layout( "UMa", 1, [3.5e9] )
 channels, chan_ind = qd.layout.get_channels_layout( layout )
 ```
 
@@ -535,7 +535,7 @@ i_tx_node, i_site, gain_dB = quadriga_lib.layout.attach_terminals( layout, *, ru
 ```
 import numpy as np
 import quadriga_lib as qd
-layout = qd.layout.generate_layout( "38.901_UMa", 1, [3.5e9] )
+layout = qd.layout.generate_layout( "UMa", 1, [3.5e9] )
 layout = qd.layout.init_link_states( layout )
 i_tx_node, i_site, gain_dB = qd.layout.attach_terminals( layout )
 chan, chan_ind = qd.layout.get_channels_layout( layout, i_tx_node=i_tx_node )   # serving sectors

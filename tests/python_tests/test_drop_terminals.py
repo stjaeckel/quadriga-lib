@@ -40,8 +40,8 @@ class test_case(unittest.TestCase):
 
     def setUp(self):
         # UMa, one ring (7 sites, 3 sectors) and an indoor hall, both without UTs
-        self.L = quadriga_lib.layout.generate_layout("38.901_UMa", 0, grid=[1, np.nan, 3], seed=9)
-        self.H = quadriga_lib.layout.generate_layout("38.901_InH_Open", seed=5)
+        self.L = quadriga_lib.layout.generate_layout("UMa", 0, grid=[1, np.nan, 3], seed=9)
+        self.H = quadriga_lib.layout.generate_layout("InH_Open", seed=5)
         self.bounds = [-60, 60, -25, 25]
 
     def test_basic_call(self):
@@ -52,7 +52,7 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(L1["rx"]["offset"][:3], [0, 1, 2])  # 0-based
         self.assertTrue(same(L1["tx"], L["tx"]))
         self.assertEqual(L["rx"]["pos"].size, 0)  # the input stays unchanged
-        Lg = quadriga_lib.layout.generate_layout("38.901_UMa", 2, grid=[1, np.nan, 3], seed=9)  # the same drop
+        Lg = quadriga_lib.layout.generate_layout("UMa", 2, grid=[1, np.nan, 3], seed=9)  # the same drop
         self.assertTrue(same(L1, Lg))
 
     def test_optional_inputs(self):

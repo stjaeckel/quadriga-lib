@@ -102,9 +102,9 @@ static arma::uword near(fz::input &in, arma::uword n)
 
 static void stage_layout(fz::input &in)
 {
-    const std::vector<std::string> presets = {"38.901_UMi", "38.901_UMa", "38.901_RMa", "38.901_SMa", "38.901_InH_Open",
-                                              "38.901_InH_Mixed", "38.901_InF_SL", "38.901_InF_DL", "38.901_InF_SH", "38.901_InF_DH",
-                                              "38.901_InF_HH", "M.2412_InH", "M.2412_DenseUrban", "M.2412_Rural", "M.2412_UrbanMacro",
+    const std::vector<std::string> presets = {"UMi", "UMa", "RMa", "SMa", "InH_Open",
+                                              "InH_Mixed", "InF_SL", "InF_DL", "InF_SH", "InF_DH",
+                                              "InF_HH", "M.2412_InH", "M.2412_DenseUrban", "M.2412_Rural", "M.2412_UrbanMacro",
                                               "37.885_Urban", "37.885_Highway", "x"};
     const std::string type = pick(in, presets);
     const arma::uword n_ut = in.ConsumeIntegralInRange<int>(0, 3) == 0 ? 0 : in.size(3);
@@ -270,7 +270,7 @@ static bool small_grid(const arma::vec &tg)
 static void stage_tr38901(fz::input &in)
 {
     std::vector<quadriga_lib::arrayant<double>> bs{small_array(in)}, ut{small_array(in)};
-    const std::vector<std::string> fam = {"UMa", "UMi", "RMa", "SMa", "InH_Open", "InH_Mixed", "InF_SL", "InF_DH", "38.901_UMi", "x"};
+    const std::vector<std::string> fam = {"UMa", "UMi", "RMa", "SMa", "InH_Open", "InH_Mixed", "InF_SL", "InF_DH", "InF_HH", "x"};
     const std::string scen = pick(in, fam);
     const arma::vec fc = freqs(in, in.ConsumeIntegralInRange<int>(0, 7) == 0 ? in.size(3) : 1);
     if (in.ConsumeIntegralInRange<int>(0, 7) == 0)

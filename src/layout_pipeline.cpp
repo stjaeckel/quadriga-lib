@@ -694,7 +694,7 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
             xy(j, 0) = L.rx.pos(0, r), xy(j, 1) = L.rx.pos(1, r), h_ut(j) = L.rx.pos(2, r);
             d_out(j) = std::max(l_d2d[ls[j]] - K.d2d_in[ls[j]], 0.0);
         }
-        const arma::vec p = quadriga_lib::los_probability(f->los_model, d_out, arma::vec{L.tx.pos(2, rt)}, h_ut, dcl, rcl, hcl);
+        const arma::vec p = quadriga_lib::los_probability(f->name, d_out, arma::vec{L.tx.pos(2, rt)}, h_ut, dcl, rcl, hcl);
         const std::string key = "los|" + L.tx.name[i_node] + "|" + std::to_string(k) + "|" + f->name;
         arma::mat u;
         quadriga_lib::sos_rand<double>(arma::vec{lam}, xy, u, arma::mat(), arma::vec(), "Exp256",
@@ -2225,7 +2225,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
 
 ## Example:
 ```
-quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", 1, {3.5e9});
+quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 1, {3.5e9});
 auto channels = quadriga_lib::get_channels_layout(L);
 ```
 
@@ -2383,7 +2383,7 @@ arma::uvec quadriga_lib::attach_terminals(
 
 ## Example:
 ```
-quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", 1, {3.5e9});
+quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 1, {3.5e9});
 quadriga_lib::init_link_states(L);
 arma::uvec i_site;
 arma::uvec i_tx_node = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, &i_site);

@@ -152,10 +152,9 @@ namespace quadriga_lib
         arma::cube *lsp_sigma = nullptr);                       // Optional output: Std in the log domain, [n_link, n_freq, 8]
 
     // LOS probability of a set of links, TR 38.901 Table 7.4.2-1 and other named models
-    // - Models: "38.901_RMa", "38.901_UMi", "38.901_UMa", "38.901_InH_Mixed", "38.901_InH_Open",
-    //   "38.901_InF_SL", "38.901_InF_DL", "38.901_InF_SH", "38.901_InF_DH", "38.901_InF_HH", "38.901_SMa",
+    // - Models: "RMa", "UMi", "UMa", "InH_Mixed", "InH_Open", "InF_SL", "InF_DL", "InF_SH", "InF_DH", "InF_HH", "SMa",
     //   "38.811_DenseUrban", "38.811_Urban", "38.811_Suburban", "38.811_Rural", "QuaDRiGa_Industrial",
-    //   "LOS" (always 1), "NLOS" (always 0); the "38.901_*" models also without the prefix, e.g. "UMa"
+    //   "LOS" (always 1), "NLOS" (always 0)
     // - Soft LOS (7.6-18) when 'rnd_g', 'center_freq' and 'los_soft' are given
     // - Returns the LOS probability, [n_link]
     arma::vec los_probability(

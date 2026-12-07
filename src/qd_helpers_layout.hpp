@@ -643,14 +643,13 @@ namespace qd_layout
     }
 
     // One scenario family of TR 38.901: its conf names (file stems without the prefix "3GPP_38.901_v19_"; "" = none), the
-    // model of los_probability, the building O2I models of o2i_loss with their weights, the maximum indoor 2D distance and
+    // building O2I models of o2i_loss with their weights, the maximum indoor 2D distance and
     // the share of building UTs when the indoor state is drawn. A family without O2I has no O2I confs, models or share
     struct family
     {
-        std::string name;                        // Family, e.g. "UMa"
+        std::string name;                        // Family, e.g. "UMa"; also the model of los_probability
         std::string los_conf, nlos_conf;         // Confs of LOS and NLOS links of outdoor and car UTs; InF_HH has no NLOS
         std::string los_o2i_conf, nlos_o2i_conf; // Confs of building UTs; "" = no O2I
-        std::string los_model;                   // Model of los_probability
         std::vector<std::string> o2i_models;     // Building O2I models of o2i_loss; empty = no O2I
         std::vector<double> o2i_weights;         // Their probabilities, [n_model]
         double d2d_in_max;                       // Maximum indoor 2D distance in [m]; SMa: residential buildings; 0 = no O2I
@@ -667,24 +666,24 @@ namespace qd_layout
     // - qd_helpers_layout.hpp (find_family)
     static inline const std::vector<family> &families()
     {
-        // Conf names of the shipped files. LOS models of TR 38.901 Table 7.4.2-1. Building O2I models of clause 7.4.3.1: UMa
+        // Conf names of the shipped files. Building O2I models of clause 7.4.3.1: UMa
         // and UMi low and high loss with the weights of Table 7.8-1 (50 %, 50 %), RMa only the low-loss model (clause
         // 7.4.3.1), SMa the low-loss A model (Table 7.8-1A). Maximum d2D-in of clause 7.4.3.1: 25 m for UMa, UMi and SMa
         // commercial buildings, 10 m for RMa and SMa residential buildings. Building shares of a drawn state: Table 7.2-1 (80 %
         // indoor, the others outdoors), Table 7.2-3 (50 % indoor, 50 % in cars), Table 7.2-5 (80 % indoor, outdoor UTs in cars;
         // 90 % of the buildings residential)
         static const std::vector<family> T = {
-            {"UMi", "UMi_LOS", "UMi_NLOS", "UMi_LOS_O2I", "UMi_NLOS_O2I", "38.901_UMi", {"low", "high"}, {0.5, 0.5}, 25.0, 25.0, 0.8, 0.0, false},
-            {"UMa", "UMa_LOS", "UMa_NLOS", "UMa_LOS_O2I", "UMa_NLOS_O2I", "38.901_UMa", {"low", "high"}, {0.5, 0.5}, 25.0, 25.0, 0.8, 0.0, false},
-            {"RMa", "RMa_LOS", "RMa_NLOS", "RMa_LOS_O2I", "RMa_NLOS_O2I", "38.901_RMa", {"low"}, {1.0}, 10.0, 10.0, 0.5, 0.0, true},
-            {"SMa", "SMa_LOS", "SMa_NLOS", "SMa_LOS_O2I", "SMa_NLOS_O2I", "38.901_SMa", {"low_A"}, {1.0}, 10.0, 25.0, 0.8, 0.9, true},
-            {"InH_Open", "InH_LOS", "InH_NLOS", "", "", "38.901_InH_Open", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
-            {"InH_Mixed", "InH_LOS", "InH_NLOS", "", "", "38.901_InH_Mixed", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
-            {"InF_SL", "InF_LOS", "InF_NLOS_SL", "", "", "38.901_InF_SL", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
-            {"InF_DL", "InF_LOS", "InF_NLOS_DL", "", "", "38.901_InF_DL", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
-            {"InF_SH", "InF_LOS", "InF_NLOS_SH", "", "", "38.901_InF_SH", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
-            {"InF_DH", "InF_LOS", "InF_NLOS_DH", "", "", "38.901_InF_DH", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
-            {"InF_HH", "InF_LOS", "", "", "", "38.901_InF_HH", {}, {}, 0.0, 0.0, 0.0, 0.0, false}}; // InF-HH is 100 % LOS (Table 7.2-4)
+            {"UMi", "UMi_LOS", "UMi_NLOS", "UMi_LOS_O2I", "UMi_NLOS_O2I", {"low", "high"}, {0.5, 0.5}, 25.0, 25.0, 0.8, 0.0, false},
+            {"UMa", "UMa_LOS", "UMa_NLOS", "UMa_LOS_O2I", "UMa_NLOS_O2I", {"low", "high"}, {0.5, 0.5}, 25.0, 25.0, 0.8, 0.0, false},
+            {"RMa", "RMa_LOS", "RMa_NLOS", "RMa_LOS_O2I", "RMa_NLOS_O2I", {"low"}, {1.0}, 10.0, 10.0, 0.5, 0.0, true},
+            {"SMa", "SMa_LOS", "SMa_NLOS", "SMa_LOS_O2I", "SMa_NLOS_O2I", {"low_A"}, {1.0}, 10.0, 25.0, 0.8, 0.9, true},
+            {"InH_Open", "InH_LOS", "InH_NLOS", "", "", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
+            {"InH_Mixed", "InH_LOS", "InH_NLOS", "", "", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
+            {"InF_SL", "InF_LOS", "InF_NLOS_SL", "", "", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
+            {"InF_DL", "InF_LOS", "InF_NLOS_DL", "", "", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
+            {"InF_SH", "InF_LOS", "InF_NLOS_SH", "", "", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
+            {"InF_DH", "InF_LOS", "InF_NLOS_DH", "", "", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
+            {"InF_HH", "InF_LOS", "", "", "", {}, {}, 0.0, 0.0, 0.0, 0.0, false}}; // InF-HH is 100 % LOS (Table 7.2-4)
         return T;
     }
 

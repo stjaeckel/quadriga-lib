@@ -48,7 +48,7 @@ def run(n_drop, n_ut, seed0, setting="random"):
     c = dict(cal_cases.cases()["full1_UMi_30"])
     S = {k: np.zeros((len(BINS), 6), complex) for k in KEYS}  # n, sum x, sum y, sum x y*, sum |x|^2, sum |y|^2
     for drop in range(n_drop):
-        L = qd.layout.generate_layout("38.901_UMi", n_ut // 3, [c["fc"]], grid=[0.0], indoor=[1.0, 1.0, 1.0, NAN],
+        L = qd.layout.generate_layout("UMi", n_ut // 3, [c["fc"]], grid=[0.0], indoor=[1.0, 1.0, 1.0, NAN],
                                       ut=[NAN, NAN, NAN, 0.0, 0.0 if setting == "upright" else 90.0] + ([0.0] if setting == "fixed" else []),
                                       seed=seed0 + drop)
         L = cal_run.set_antennas(qd, L, c, "config1")

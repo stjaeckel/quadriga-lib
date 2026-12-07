@@ -161,7 +161,7 @@ TEST_CASE("drop_terminals - input validation")
     }
     SECTION("a failed call leaves the layout unchanged")
     {
-        auto L = quadriga_lib::generate_layout("38.901_UMi", 1, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 3);
+        auto L = quadriga_lib::generate_layout("UMi", 1, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 3);
         const auto L1 = L;
         CHECK(has(qd_layout_throws([&] { quadriga_lib::drop_terminals(L, 2, {}, {}, {}, {{"p_residential", {0.5}}}); }), "'p_residential'"));
         CHECK(qd_layout_diff(L, L1) == "");
@@ -227,7 +227,7 @@ TEST_CASE("drop_terminals - wrap vectors bound the drop")
 {
     // The Tx side of a hexagonal layout with one ring (7 sites, 21 sectors): without bounds the wrapped cluster is the
     // drop area, every UT is nearest to image 0 of its site, 4 UTs per sector
-    auto L = quadriga_lib::generate_layout("38.901_UMi", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 2);
+    auto L = quadriga_lib::generate_layout("UMi", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 2);
     quadriga_lib::drop_terminals(L, 4, {}, {}, {}, {}, "percell", 3);
     REQUIRE(L.rx.n_node() == 84);
     const auto S = qd_layout_sites(L.tx);
@@ -259,7 +259,7 @@ TEST_CASE("drop_terminals - wrap vectors bound the drop")
 
 TEST_CASE("drop_terminals - the Rx side is replaced")
 {
-    auto L = quadriga_lib::generate_layout("38.901_UMa", 2, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 21);
+    auto L = quadriga_lib::generate_layout("UMa", 2, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 21);
     L.pairing = arma::umat{{0, 1}, {0, 1}};
     auto &K = L.links; // One valid link
     K.i_tx = {0}, K.i_rx = {0}, K.i_segment = {0}, K.image = {0}, K.i_conf = {0}, K.los = {1}, K.floor_id = {0};
@@ -293,7 +293,7 @@ TEST_CASE("drop_terminals - the Rx side is replaced")
 TEST_CASE("drop_terminals - the new UTs keep the antenna that all old Rx nodes shared")
 {
     using args_t = std::unordered_map<std::string, arma::mat>;
-    auto L = quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 7); // One site, 3 UTs
+    auto L = quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 7); // One site, 3 UTs
     REQUIRE(L.rx.n_node() == 3);
     L.center_freq = {2e9, 6e9};
     quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {45.0}}}, "evaluate"); // Entry 1: the Tx nodes
@@ -417,7 +417,7 @@ TEST_CASE("drop_terminals - a site with cell = 0 has no cells")
 TEST_CASE("drop_terminals - UTs at given positions")
 {
     // UMa, one ring (7 sites, 21 cells): 3 placed UTs, then 2 random UTs per cell at the x, y of the drop without them
-    const auto L0 = quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 9);
+    const auto L0 = quadriga_lib::generate_layout("UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 9);
     const arma::mat P = {{100.0, -800.0, 5000.0}, {50.0, 300.0, -3000.0}, {1.5, 13.5, 2.0}};
     auto A = L0, B = L0;
     quadriga_lib::drop_terminals(A, 2, {}, {}, {}, {}, "percell", 9, P);
@@ -461,11 +461,11 @@ TEST_CASE("drop_terminals - UTs at given positions")
     // which NaN z takes. InH has no O2I state and needs no bounds without random UTs
     arma::uword n_state[4] = {0, 0, 0, 0};
     const std::vector<std::pair<std::string, arma::vec>> cases = {
-        {"38.901_UMa", {}}, {"38.901_RMa", {}}, {"38.901_SMa", {}}, {"38.901_UMa", {12.0}}, {"38.901_InH_Open", {}}};
+        {"UMa", {}}, {"RMa", {}}, {"SMa", {}}, {"UMa", {12.0}}, {"InH_Open", {}}};
     for (const auto &[preset, ut] : cases)
         for (arma::sword seed = 1; seed <= 3; ++seed)
         {
-            const arma::vec grid = preset == "38.901_InH_Open" ? arma::vec() : arma::vec{1.0};
+            const arma::vec grid = preset == "InH_Open" ? arma::vec() : arma::vec{1.0};
             const auto D = quadriga_lib::generate_layout(preset, 1, {}, {}, grid, {}, {}, ut, {}, {}, {}, "percell", seed);
             auto E = quadriga_lib::generate_layout(preset, 0, {}, {}, grid, {}, {}, {}, {}, {}, {}, "percell", seed);
             arma::mat P = D.rx.pos;
@@ -522,7 +522,7 @@ TEST_CASE("drop_terminals - a UT at the position of a site throws")
     CHECK(L.rx.n_node() == 2);
 
     // UMa, one ring with wrap: a wrap image of BS1 (z of the site), and BS2 reached by a NaN z that takes the ut height
-    auto U = quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 9);
+    auto U = quadriga_lib::generate_layout("UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 9);
     REQUIRE(U.tx.name[3] == "BS2");
     const arma::uword b2 = U.tx.offset[3];
     CHECK(has(qd_layout_throws([&] { quadriga_lib::drop_terminals(U, 0, {}, {}, {}, {}, "percell", 9, arma::mat(arma::vec{U.wrap(0, 0), U.wrap(1, 0), 25.0})); }),

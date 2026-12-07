@@ -35,7 +35,7 @@ def peak_gb():
 
 def memory():
     """One measurement in this process; the thread count is set by OMP_NUM_THREADS"""
-    layout = qd.layout.init_link_states(qd.layout.generate_layout("38.901_UMa", 10, [6e9], seed=1))
+    layout = qd.layout.init_link_states(qd.layout.generate_layout("UMa", 10, [6e9], seed=1))
     out = dict(start=rss_gb(), links=len(layout["links"]["i_tx"]))
     rays = qd.layout.generate_rays(layout)
     out.update(with_rays=rss_gb(), peak=peak_gb())

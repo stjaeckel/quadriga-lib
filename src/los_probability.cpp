@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -40,8 +39,8 @@ namespace
     };
 
     const char *qd_los_names[QD_LOS_N_MODEL] = {
-        "38.901_RMa", "38.901_UMi", "38.901_UMa", "38.901_InH_Mixed", "38.901_InH_Open", "38.901_InF_SL",
-        "38.901_InF_DL", "38.901_InF_SH", "38.901_InF_DH", "38.901_InF_HH", "38.901_SMa", "38.811_DenseUrban",
+        "RMa", "UMi", "UMa", "InH_Mixed", "InH_Open", "InF_SL",
+        "InF_DL", "InF_SH", "InF_DH", "InF_HH", "SMa", "38.811_DenseUrban",
         "38.811_Urban", "38.811_Suburban", "38.811_Rural", "QuaDRiGa_Industrial", "LOS", "NLOS"};
 
     // LOS probability of TR 38.811 Table 6.6.1-1 in percent over the elevation in degrees
@@ -107,7 +106,7 @@ LOS probability of a set of links, TR 38.901 Table 7.4.2-1 and other named model
 - Evaluates the probability that a link is in line-of-sight (LOS) from its 2D distance and the BS and UT heights,
   and on request the soft LOS state of TR 38.901 eq. (7.6-18); the LOS state itself (a draw against `p_los`) and
   its spatial correlation are the caller's
-- `38.901_*`: TR 38.901 v19.5.0 Table 7.4.2-1 (`InH_Mixed`, `InH_Open`: mixed and open office). Where the table
+- TR 38.901 models: v19.5.0 Table 7.4.2-1 (`InH_Mixed`, `InH_Open`: mixed and open office). Where the table
   leaves cases open: all results are limited to [0, 1]; UMa uses `C' = 1` for `hUT > 23` m; InF-SH and InF-DH give 1
   for `hUT >= h_clutter` and the rule of InF-SL and InF-DL for `hBS <= hUT`; SMa gives 1 for `hBS <= hUT` and uses
   `max(h_x - hUT, 0)` in all three terms (the TR only in the residential term; equal for `hUT < 15` m)
@@ -133,10 +132,8 @@ arma::vec quadriga_lib::los_probability(
 ```
 
 ## Inputs:
-- **`model`** — Model name: `38.901_RMa`, `38.901_UMi`, `38.901_UMa`, `38.901_InH_Mixed`, `38.901_InH_Open`,
-  `38.901_InF_SL`, `38.901_InF_DL`, `38.901_InF_SH`, `38.901_InF_DH`, `38.901_InF_HH`, `38.901_SMa`,
-  `38.811_DenseUrban`, `38.811_Urban`, `38.811_Suburban`, `38.811_Rural`, `QuaDRiGa_Industrial`, `LOS`, `NLOS`;
-  the `38.901_*` models also without the prefix, e.g. `UMa`
+- **`model`** — Model name: `RMa`, `UMi`, `UMa`, `InH_Mixed`, `InH_Open`, `InF_SL`, `InF_DL`, `InF_SH`, `InF_DH`,
+  `InF_HH`, `SMa`, `38.811_DenseUrban`, `38.811_Urban`, `38.811_Suburban`, `38.811_Rural`, `QuaDRiGa_Industrial`, `LOS`, `NLOS`
 - **`d2d_out`** — 2D outdoor distance in [m], finite and >= 0: `d2D - d2d_in` for O2I UTs, clamped at 0 by the
   caller; the 2D distance in indoor scenarios; `[n_link]`
 - **`h_bs`** — BS height in [m], finite; `[n_link]` or `[1]` for all links
@@ -177,14 +174,18 @@ arma::vec quadriga_lib::los_probability(const std::string &model,
     const arma::vec &h_bs = h_bs_in.vec();
     const arma::vec &h_ut = h_ut_in.vec();
     const arma::vec &center_freq = center_freq_in.vec();
-    // Model name; the 38.901_* models also without their prefix, as in channel.tr38901
+    // Model name
     int m = -1;
     for (int i = 0; i < (int)QD_LOS_N_MODEL; ++i)
-        if (model == qd_los_names[i] ||
-            (std::strncmp(qd_los_names[i], "38.901_", 7) == 0 && model == qd_los_names[i] + 7))
+        if (model == qd_los_names[i])
             m = i;
     if (m < 0)
-        throw std::invalid_argument("Input 'model' has an unsupported value '" + model + "'.");
+    {
+        std::string list;
+        for (int i = 0; i < (int)QD_LOS_N_MODEL; ++i)
+            list += (i == 0 ? "'" : ", '") + std::string(qd_los_names[i]) + "'";
+        throw std::invalid_argument("Input 'model' must be one of " + list + " ('" + model + "').");
+    }
 
     // Distances and heights
     const arma::uword n_link = d2d_out.n_elem;

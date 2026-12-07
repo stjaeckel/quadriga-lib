@@ -553,7 +553,7 @@ TEST_CASE("init_link_states - LOS and O2I states follow the documented draws")
             CHECK(std::abs(K.d2d_in[l] - d2d) < 1e-9);
             CHECK(K.floor_id[l] == (building ? (arma::u32)(floor - 1) : 0u));
             const double d2D = std::hypot(x - sx[s], y - sy[s]);
-            const arma::vec p = quadriga_lib::los_probability("38.901_UMa", arma::vec{std::max(d2D - d2d, 0.0)}, arma::vec{sz[s]}, arma::vec{z});
+            const arma::vec p = quadriga_lib::los_probability("UMa", arma::vec{std::max(d2D - d2d, 0.0)}, arma::vec{sz[s]}, arma::vec{z});
             const double u = field(lambda, x, y, qd_layout_oracle_seed(4711, std::string("los|") + site[s] + "|0|UMa"));
             CHECK(K.los[l] == (u < p(0) ? 1u : 0u));
             n_los += K.los[l];
@@ -582,7 +582,7 @@ TEST_CASE("init_link_states - LOS and O2I states follow the documented draws")
         const arma::uword s = M.links.i_tx[l], t = M.links.i_rx[l];
         const double x = M.rx.pos(0, t), y = M.rx.pos(1, t);
         const double d2D = std::hypot(x - M.tx.pos(0, 2 * s), y - M.tx.pos(1, 2 * s));
-        const arma::vec p = quadriga_lib::los_probability("38.901_InF_SL", arma::vec{d2D}, arma::vec{8.0}, arma::vec{M.rx.pos(2, t)}, 20.0, 0.4);
+        const arma::vec p = quadriga_lib::los_probability("InF_SL", arma::vec{d2D}, arma::vec{8.0}, arma::vec{M.rx.pos(2, t)}, 20.0, 0.4);
         const double u = field(10.0, x, y, qd_layout_oracle_seed(4711, std::string("los|") + site[s] + "|0|InF_SL"));
         CHECK(M.links.los[l] == (u < p(0) ? 1u : 0u));
         n_inf += M.links.los[l];
@@ -624,7 +624,7 @@ TEST_CASE("init_link_states - wrap image is the nearest lattice image and enters
         const std::string cname = K.conf_names[K.i_conf[l]];
         CHECK(K.gbsm_seed[l] == qd_layout_oracle_seed(4711, std::string("gbsm|") + site[s] + "|" + std::to_string(I[l].index) + "|" + cname));
         // The LOS state is drawn at the distance to the virtual site, from the field of that image
-        const arma::vec p = quadriga_lib::los_probability("38.901_UMa", arma::vec{std::max(I[l].dist - K.d2d_in[l], 0.0)}, arma::vec{sz[s]}, arma::vec{1.5});
+        const arma::vec p = quadriga_lib::los_probability("UMa", arma::vec{std::max(I[l].dist - K.d2d_in[l], 0.0)}, arma::vec{sz[s]}, arma::vec{1.5});
         const double u = field(lambda, x, y, qd_layout_oracle_seed(4711, std::string("los|") + site[s] + "|" + std::to_string(I[l].index) + "|UMa"));
         CHECK(K.los[l] == (u < p(0) ? 1u : 0u));
     }
@@ -1618,7 +1618,7 @@ TEST_CASE("init_link_states - a change of scenario or indoor starts a segment, t
         else // drawn at the segment start from the field of the site and image
         {
             const double d2d = K.d2d_in[l];
-            const arma::vec p = quadriga_lib::los_probability("38.901_UMa", arma::vec{std::max(std::hypot(x - vx, y - vy) - d2d, 0.0)}, arma::vec{sz[s]}, arma::vec{1.5});
+            const arma::vec p = quadriga_lib::los_probability("UMa", arma::vec{std::max(std::hypot(x - vx, y - vy) - d2d, 0.0)}, arma::vec{sz[s]}, arma::vec{1.5});
             const double u = field(lambda, x, y, qd_layout_oracle_seed(4711, std::string("los|") + site[s] + "|" + img_s + "|UMa"));
             CHECK(K.los[l] == (u < p(0) ? 1u : 0u));
         }

@@ -55,6 +55,8 @@ class test_case(unittest.TestCase):
             self.assertEqual(layout["links"]["n_ray_max"], kw.get("n_ray_max", 100))
         with self.assertRaisesRegex(ValueError, "Input 'method' must be"):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, seed=3, grid=[0], method="38.901-LB")
+        with self.assertRaisesRegex(ValueError, "Input 'scenario' must be 'UMa', "):  # short names only
+            quadriga_lib.channel.tr38901(self.bs, self.ut, "38.901_UMi", 3.5e9, seed=3, grid=[0])
         layout = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", [3.5e9, 28e9], seed=3, grid=[0])[2]
         self.assertEqual(layout["links"]["method"], "38.901_MF")  # default for several frequencies
 
@@ -71,7 +73,7 @@ class test_case(unittest.TestCase):
         # The layout tuples reach generate_layout
         chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=3, seed=5, spacing=[200],
                                                                     grid=[0, np.nan, 1], bs=[30], ut=[1.8], indoor=[0.0])
-        L = quadriga_lib.layout.generate_layout("38.901_UMa", 3, [3.5e9], spacing=[200], grid=[0, np.nan, 1], bs=[30], ut=[1.8],
+        L = quadriga_lib.layout.generate_layout("UMa", 3, [3.5e9], spacing=[200], grid=[0, np.nan, 1], bs=[30], ut=[1.8],
                                                 indoor=[0.0], seed=5)
         self.assertEqual(gain_dB.shape, (3, 1))
         npt.assert_array_equal(layout["tx"]["pos"], L["tx"]["pos"])

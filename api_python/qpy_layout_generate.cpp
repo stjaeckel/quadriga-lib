@@ -29,10 +29,10 @@ layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacin
 - **`type`** — Preset name, str, not case sensitive:<br><br>
   | `type` | Layout |
   | ------ | ------ |
-  | `38.901_UMi`, `38.901_UMa`, `38.901_RMa`, `38.901_SMa` | Hexagonal, 19 sites of 3 sectors, ISD 200, 500, 1732, 1299 m, BS height 10, 25, 35, 35 m |
-  | `38.901_InH_Open`, `38.901_InH_Mixed` | Hall of 120 × 50 m, 6 × 2 BSs at 20 m spacing, BS height 3 m |
-  | `38.901_InF_SL`, `38.901_InF_DH` | Hall of 120 × 60 × 10 m, 6 × 3 BSs at 20 m spacing, BS height 1.5 m (SL), 8 m (DH) |
-  | `38.901_InF_DL`, `38.901_InF_SH`, `38.901_InF_HH` | Hall of 300 × 150 × 10 m, 6 × 3 BSs at 50 m spacing, BS height 1.5 m (DL), 8 m (SH, HH) |
+  | `UMi`, `UMa`, `RMa`, `SMa` | Hexagonal, 19 sites of 3 sectors, ISD 200, 500, 1732, 1299 m, BS height 10, 25, 35, 35 m |
+  | `InH_Open`, `InH_Mixed` | Hall of 120 × 50 m, 6 × 2 BSs at 20 m spacing, BS height 3 m |
+  | `InF_SL`, `InF_DH` | Hall of 120 × 60 × 10 m, 6 × 3 BSs at 20 m spacing, BS height 1.5 m (SL), 8 m (DH) |
+  | `InF_DL`, `InF_SH`, `InF_HH` | Hall of 300 × 150 × 10 m, 6 × 3 BSs at 50 m spacing, BS height 1.5 m (DL), 8 m (SH, HH) |
   | `M.2412_InH`, `M.2412_DenseUrban`, `M.2412_Rural`, `M.2412_UrbanMacro` | Test environments of Report ITU-R M.2412-0 (see Notes) |
   | `37.885_Urban`, `37.885_Highway` | Roads and vehicles of TR 37.885, no BSs (see Notes) |
 - **`n_ut`** — UTs per cell (flag `"percell"`) or in total, at most 1e7 in total; 0 = no UTs; int; default: 0
@@ -78,7 +78,7 @@ layout = quadriga_lib.layout.generate_layout( type, n_ut, center_freq, *, spacin
 ## Example:
 ```
 import quadriga_lib as qd
-layout = qd.layout.generate_layout( "38.901_UMa", 10, [3.5e9], ut=[float("nan")] * 3 + [0, 90], seed=42 )
+layout = qd.layout.generate_layout( "UMa", 10, [3.5e9], ut=[float("nan")] * 3 + [0, 90], seed=42 )
 layout = qd.layout.set_antenna( layout, "3GPP", {"panel": [4, 4, 1, 2]} )
 ```
 
@@ -90,27 +90,26 @@ layout = qd.layout.set_antenna( layout, "3GPP", {"panel": [4, 4, 1, 2]} )
   With the wrap-around, each link uses the copy of its site nearest to the first position of the terminal, kept for the
   whole track, so that the cells at the edge get the interference of a large network (TR 38.901 Table 7.8-1; see
   [[layout]])
-- **`38.901_SMa`**: mechanical tilt 5° at ISD 1299 m and 2° at 1732 m (other ISDs: that of the nearer one); option
+- **`SMa`**: mechanical tilt 5° at ISD 1299 m and 2° at 1732 m (other ISDs: that of the nearer one); option
   `p_residential` (0.9)
 - **Indoor presets**: centred at the origin, one sector, no wrap-around; the BSs form a lattice centred in the hall,
   ordered by y and then by x. The InF presets set the scenario parameters `DS_VS` (V/S of the hall) and `absTOA_Lmax`
   (its largest dimension) on the Tx rows, the TR 38.901 InH presets `absTOA_Lmax` (the largest of length, width and the
-  office height 3 m). `38.901_InF_HH` has the layout of SH, since the TR has no calibration layout for it
-- **Scenario**: the Tx rows of the TR 38.901 presets get the scenario family (the preset name without `38.901_`); the
-  other presets set no scenario
+  office height 3 m). `InF_HH` has the layout of SH, since the TR has no calibration layout for it
+- **Scenario**: the Tx rows of the TR 38.901 presets get their name as scenario family; the other presets set no scenario
 - **ITU-R M.2412 presets** (Report M.2412-0, section 8.3 and Table 5): geometry and drop only, mechanical tilt 0; option
   `config` 1, 2, 3 for the configurations A, B, C (default 1); the minimum distance and O2I fields of the TR 38.901
   model that the Report maps the environment to. `d2d_in` is the TR 38.901 minimum of two uniforms (a library choice;
   the Report's model A at or below 6 GHz uses one uniform). The building-loss shares of Table 5 are set with `o2i_low`
   of [[init_link_states]], not by the preset: 0.8 (20 % high, 80 % low loss) for Dense Urban and Urban Macro mMTC, 1.0
   (100 % low loss) for Urban Macro URLLC and Rural (no effect there: RMa has only the low-loss model)
-  - `M.2412_InH`: as `38.901_InH_Open` with UT height 1.5 m, without scenario and scenario parameters
-  - `M.2412_DenseUrban`: as `38.901_UMa` with ISD 200 m; 80 % in buildings with floors, 20 % in cars at 30 km/h. Config
+  - `M.2412_InH`: as `InH_Open` with UT height 1.5 m, without scenario and scenario parameters
+  - `M.2412_DenseUrban`: as `UMa` with ISD 200 m; 80 % in buildings with floors, 20 % in cars at 30 km/h. Config
     3 adds 3 micro sites per macro TRxP, uniform in its cell, one TRxP each, `h_micro` high (option, 10 m), at least 35
     m from the macro sites and 20 m from each other; they form no cells (`cell` = 0): a macro TRxP cell receives `n_ut`
     UTs for itself and for each of its micro TRxPs, at least 10 m from the micro sites, over the whole macro layer
     (Table 5 b: within a cluster)
-  - `M.2412_Rural`: as `38.901_RMa` with UT height 1.5 m; configs 1 and 2: 50 % in buildings, 50 % in cars at 120 km/h;
+  - `M.2412_Rural`: as `RMa` with UT height 1.5 m; configs 1 and 2: 50 % in buildings, 50 % in cars at 120 km/h;
     config 3: ISD 6000 m, 40 % in buildings, 40 % outdoors, 20 % in cars at 30 km/h. With a given indoor ratio, config 3
     keeps one third of the other UTs in cars
   - `M.2412_UrbanMacro`: BS height 25 m, UT height 1.5 m; option `service` 1 (mMTC, default): ISD 500 m (config 1) or

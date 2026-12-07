@@ -152,12 +152,12 @@ TEST_CASE("generate_layout - input validation")
                 const arma::vec &bs = {}, const arma::vec &ut = {}, const arma::vec &indoor = {}, const opts &o = {}, arma::sword seed = 1)
     { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, 1, {}, spacing, grid, area, bs, ut, indoor, o, {}, "percell", seed); }); };
 
-    CHECK(G("38.901_UMa", {}, {1.0}) == "");
-    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "nosuchflag", 1); }) ==
+    CHECK(G("UMa", {}, {1.0}) == "");
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 1, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "nosuchflag", 1); }) ==
           "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'percell'.");
-    CHECK(G("38.901_uma", {NaN, NaN}, {1.0, NaN, NaN}, {NaN, NaN, NaN}, {NaN, NaN, NaN}, {NaN, NaN, NaN, NaN, NaN, NaN}, {NaN, NaN, NaN, NaN}) == "");
-    CHECK(G("38.901_InH_Open", {20.0, 20.0}, {6.0, 2.0, 1.0}, {120.0, 50.0}) == "");
-    CHECK(G("38.901_SMa", {}, {0.0}, {}, {}, {}, {0.5, NaN, NaN, 3.5}, {{"p_residential", {0.5}}}) == "");
+    CHECK(G("uma", {NaN, NaN}, {1.0, NaN, NaN}, {NaN, NaN, NaN}, {NaN, NaN, NaN}, {NaN, NaN, NaN, NaN, NaN, NaN}, {NaN, NaN, NaN, NaN}) == "");
+    CHECK(G("InH_Open", {20.0, 20.0}, {6.0, 2.0, 1.0}, {120.0, 50.0}) == "");
+    CHECK(G("SMa", {}, {0.0}, {}, {}, {}, {0.5, NaN, NaN, 3.5}, {{"p_residential", {0.5}}}) == "");
 
     SECTION("type")
     {
@@ -166,51 +166,51 @@ TEST_CASE("generate_layout - input validation")
     }
     SECTION("tuple sizes")
     {
-        CHECK(has(G("38.901_UMa", {500.0, NaN, 1.0}), "'spacing'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0, NaN, 3.0, 1.0}), "'grid'"));
-        CHECK(has(G("38.901_InH_Open", {}, {}, {120.0, 50.0, NaN, 1.0}), "'area'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {}, {25.0, 0.0, 0.0, 1.0}), "'bs'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {}, {}, {1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}), "'ut'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {}, {}, {}, {0.8, 4.0, 8.0, 3.0, 1.0}), "'indoor'"));
+        CHECK(has(G("UMa", {500.0, NaN, 1.0}), "'spacing'"));
+        CHECK(has(G("UMa", {}, {1.0, NaN, 3.0, 1.0}), "'grid'"));
+        CHECK(has(G("InH_Open", {}, {}, {120.0, 50.0, NaN, 1.0}), "'area'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {25.0, 0.0, 0.0, 1.0}), "'bs'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}), "'ut'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {0.8, 4.0, 8.0, 3.0, 1.0}), "'indoor'"));
     }
     SECTION("entries the preset does not use")
     {
-        CHECK(has(G("38.901_UMa", {500.0, 500.0}, {1.0}), "'d_y'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0, 2.0}), "'n_y'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {100.0}), "'length'"));
-        CHECK(has(G("38.901_InH_Open", {}, {}, {120.0, 50.0, 3.0}), "'height'"));
-        CHECK(has(G("38.901_RMa", {}, {0.0}, {}, {}, {}, {NaN, 4.0}), "'min floors'"));
-        CHECK(has(G("38.901_SMa", {}, {0.0}, {}, {}, {}, {NaN, NaN, 5.0}), "'max floors'"));
-        CHECK(has(G("38.901_RMa", {}, {0.0}, {}, {}, {}, {NaN, NaN, NaN, 3.5}), "'floor height'"));
-        CHECK(has(G("38.901_InF_SL", {}, {}, {}, {}, {}, {0.5}), "'indoor ratio'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {}, {}, {}, {}, {{"p_residential", {0.5}}}), "'p_residential'"));
+        CHECK(has(G("UMa", {500.0, 500.0}, {1.0}), "'d_y'"));
+        CHECK(has(G("UMa", {}, {1.0, 2.0}), "'n_y'"));
+        CHECK(has(G("UMa", {}, {1.0}, {100.0}), "'length'"));
+        CHECK(has(G("InH_Open", {}, {}, {120.0, 50.0, 3.0}), "'height'"));
+        CHECK(has(G("RMa", {}, {0.0}, {}, {}, {}, {NaN, 4.0}), "'min floors'"));
+        CHECK(has(G("SMa", {}, {0.0}, {}, {}, {}, {NaN, NaN, 5.0}), "'max floors'"));
+        CHECK(has(G("RMa", {}, {0.0}, {}, {}, {}, {NaN, NaN, NaN, 3.5}), "'floor height'"));
+        CHECK(has(G("InF_SL", {}, {}, {}, {}, {}, {0.5}), "'indoor ratio'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {}, {{"p_residential", {0.5}}}), "'p_residential'"));
     }
     SECTION("values")
     {
-        CHECK(has(G("38.901_UMa", {0.0}), "'d_x'"));
-        CHECK(has(G("38.901_UMa", {NaN}, {1.5}), "'n_x'"));
-        CHECK(has(G("38.901_UMa", {}, {-1.0}), "'n_x'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0, NaN, 0.0}), "'n_sector'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0, NaN, 2.5}), "'n_sector'"));
-        CHECK(has(G("38.901_InH_Open", {20.0, -1.0}), "'d_y'"));
-        CHECK(has(G("38.901_InH_Open", {}, {0.0}), "'n_x'"));
-        CHECK(has(G("38.901_InH_Open", {}, {}, {120.0, 0.0}), "'width'"));
-        CHECK(has(G("38.901_InH_Open", {}, {8.0}), "'grid'"));          // 8 BSs at 20 m do not fit into 120 m
-        CHECK(has(G("38.901_InF_DH", {25.0}, {}, {}), "'spacing'"));    // 6 BSs at 25 m do not fit into 120 m
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {}, {arma::datum::inf}), "'height'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {}, {NaN, NaN, NaN}, {NaN, -1.0}), "'min distance'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {}, {}, {NaN, NaN, -1.0}), "'speed'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {}, {}, {NaN, NaN, NaN, NaN, NaN, arma::datum::inf}), "'heading'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {}, {}, {}, {1.5}), "'indoor ratio'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {}, {}, {}, {NaN, 0.5}), "'min floors'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {}, {}, {}, {NaN, 9.0}), "'min floors'")); // Above the max floors 8 of the preset
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {}, {}, {}, {NaN, NaN, NaN, 0.0}), "'floor height'"));
+        CHECK(has(G("UMa", {0.0}), "'d_x'"));
+        CHECK(has(G("UMa", {NaN}, {1.5}), "'n_x'"));
+        CHECK(has(G("UMa", {}, {-1.0}), "'n_x'"));
+        CHECK(has(G("UMa", {}, {1.0, NaN, 0.0}), "'n_sector'"));
+        CHECK(has(G("UMa", {}, {1.0, NaN, 2.5}), "'n_sector'"));
+        CHECK(has(G("InH_Open", {20.0, -1.0}), "'d_y'"));
+        CHECK(has(G("InH_Open", {}, {0.0}), "'n_x'"));
+        CHECK(has(G("InH_Open", {}, {}, {120.0, 0.0}), "'width'"));
+        CHECK(has(G("InH_Open", {}, {8.0}), "'grid'"));          // 8 BSs at 20 m do not fit into 120 m
+        CHECK(has(G("InF_DH", {25.0}, {}, {}), "'spacing'"));    // 6 BSs at 25 m do not fit into 120 m
+        CHECK(has(G("UMa", {}, {1.0}, {}, {arma::datum::inf}), "'height'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {NaN, NaN, NaN}, {NaN, -1.0}), "'min distance'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {NaN, NaN, -1.0}), "'speed'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {NaN, NaN, NaN, NaN, NaN, arma::datum::inf}), "'heading'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {1.5}), "'indoor ratio'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {NaN, 0.5}), "'min floors'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {NaN, 9.0}), "'min floors'")); // Above the max floors 8 of the preset
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {NaN, NaN, NaN, 0.0}), "'floor height'"));
     }
     SECTION("options")
     {
-        CHECK(has(G("38.901_SMa", {}, {0.0}, {}, {}, {}, {}, {{"abc", {1.0}}}), "unknown"));
-        CHECK(has(G("38.901_SMa", {}, {0.0}, {}, {}, {}, {}, {{"p_residential", {0.5, 0.5}}}), "'p_residential'"));
-        CHECK(has(G("38.901_SMa", {}, {0.0}, {}, {}, {}, {}, {{"p_residential", {1.5}}}), "'p_residential'"));
+        CHECK(has(G("SMa", {}, {0.0}, {}, {}, {}, {}, {{"abc", {1.0}}}), "unknown"));
+        CHECK(has(G("SMa", {}, {0.0}, {}, {}, {}, {}, {{"p_residential", {0.5, 0.5}}}), "'p_residential'"));
+        CHECK(has(G("SMa", {}, {0.0}, {}, {}, {}, {}, {{"p_residential", {1.5}}}), "'p_residential'"));
     }
     SECTION("ITU-R M.2412 options")
     {
@@ -225,7 +225,7 @@ TEST_CASE("generate_layout - input validation")
         CHECK(has(G("M.2412_DenseUrban", {}, {}, {}, {}, {}, {}, {{"config", {3.0}}, {"h_micro", {NaN}}}), "'h_micro'"));
         CHECK(has(G("M.2412_DenseUrban", {}, {}, {}, {}, {}, {}, {{"config", {3.0}}, {"h_micro", {0.0}}}), "'h_micro'"));
         CHECK(has(G("M.2412_DenseUrban", {}, {}, {}, {}, {}, {}, {{"config", {3.0}}, {"h_micro", {-5.0}}}), "'h_micro'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {}, {}, {}, {}, {{"config", {1.0}}}), "'config'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {}, {{"config", {1.0}}}), "'config'"));
         CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {}, {{"lane_width", {3.0}}}), "'lane_width'"));
         CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {}, {{"xyz", {3.0}}}), "unknown"));
         CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {0.5}), "'indoor ratio'"));
@@ -260,21 +260,40 @@ TEST_CASE("generate_layout - input validation")
     }
     SECTION("seed")
     {
-        CHECK(has(G("38.901_UMa", {}, {1.0}, {}, {}, {}, {}, {}, -2), "'seed'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {}, {}, -2), "'seed'"));
     }
     SECTION("sizes")
     {
         // UTs: at most 1e7 in total, also when n_ut times the number of cells (57) wraps around in 64 bits
         auto N = [](arma::uword n_ut, bool per_cell)
-        { return qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", n_ut, {}, {}, {}, {}, {}, {}, {}, {}, {}, qdt_flags({{"percell", per_cell}}), 1); }); };
+        { return qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", n_ut, {}, {}, {}, {}, {}, {}, {}, {}, {}, qdt_flags({{"percell", per_cell}}), 1); }); };
         CHECK(has(N(323627089012448274ULL, true), "'n_ut'"));
         CHECK(has(N(200000, true), "'n_ut'"));
         CHECK(has(N(10000001, false), "'n_ut'"));
         // Grid sizes
-        CHECK(has(G("38.901_UMa", {}, {51.0}), "'n_x'"));
-        CHECK(has(G("38.901_UMa", {}, {1.0, NaN, 13.0}), "'n_sector'"));
-        CHECK(has(G("38.901_InH_Open", {1.0, 1.0}, {101.0, 2.0}), "'n_x'"));
-        CHECK(has(G("38.901_InH_Open", {1.0, 1.0}, {6.0, 101.0}), "'n_y'"));
+        CHECK(has(G("UMa", {}, {51.0}), "'n_x'"));
+        CHECK(has(G("UMa", {}, {1.0, NaN, 13.0}), "'n_sector'"));
+        CHECK(has(G("InH_Open", {1.0, 1.0}, {101.0, 2.0}), "'n_x'"));
+        CHECK(has(G("InH_Open", {1.0, 1.0}, {6.0, 101.0}), "'n_y'"));
+    }
+}
+
+TEST_CASE("generate_layout - TR 38.901 presets by their short names only")
+{
+    // One name per TR 38.901 scenario, as in los_probability and get_channels_tr38901; the prefixed forms throw and the
+    // message lists the presets
+    for (const std::string name : {"UMi", "UMa", "RMa", "SMa", "InH_Open", "InH_Mixed", "InF_SL", "InF_DL", "InF_SH", "InF_DH", "InF_HH"})
+    {
+        INFO("preset " << name);
+        const std::string grid = name.rfind("In", 0) == 0 ? "" : "0";
+        quadriga_lib::layout L;
+        CHECK(qd_layout_throws([&] { L = quadriga_lib::generate_layout(name, 1, {}, {}, grid.empty() ? arma::vec() : arma::vec{0.0}); }) == "");
+        CHECK(L.tx.scenario.size() > 0);
+        CHECK(L.tx.scenario[0] == name);
+        const std::string e = qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_" + name, 1); });
+        CHECK(e.rfind("Input 'type' must be a preset: 'UMi', 'UMa', ", 0) == 0);
+        CHECK(e.find("'" + name + "'") != std::string::npos);
+        CHECK(e.find("('38.901_" + name + "').") != std::string::npos);
     }
 }
 
@@ -283,7 +302,7 @@ TEST_CASE("generate_layout - hexagonal sites, order and wrap lattice")
     const double isd = 100.0, s3 = std::sqrt(3.0);
     for (int n = 0; n <= 3; ++n)
     {
-        const auto L = gen("38.901_UMa", 0, {isd}, {(double)n, NaN, 1.0});
+        const auto L = gen("UMa", 0, {isd}, {(double)n, NaN, 1.0});
         const auto S = qd_layout_sites(L.tx);
         const size_t n_site = (size_t)(3 * n * n + 3 * n + 1);
         REQUIRE(S.name.size() == n_site);
@@ -376,7 +395,7 @@ TEST_CASE("generate_layout - hexagonal sites, order and wrap lattice")
 
 TEST_CASE("generate_layout - sectors and BS orientation")
 {
-    auto L = gen("38.901_UMa", 0, {}, {1.0});
+    auto L = gen("UMa", 0, {}, {1.0});
     REQUIRE(L.tx.n_node() == 21);
     CHECK(L.tx.n_row() == 21);
     bool ok = true;
@@ -394,7 +413,7 @@ TEST_CASE("generate_layout - sectors and BS orientation")
     CHECK(L.is_valid() == "");
 
     // Height, mechanical tilt (positive down) and azimuth offset of the sectors
-    L = gen("38.901_UMa", 0, {}, {1.0}, {}, {20.0, 7.0, 10.0});
+    L = gen("UMa", 0, {}, {1.0}, {}, {20.0, 7.0, 10.0});
     ok = true;
     for (arma::uword i = 0; i < 21; ++i)
     {
@@ -404,10 +423,10 @@ TEST_CASE("generate_layout - sectors and BS orientation")
     CHECK(ok);
 
     // One and four sectors: boresights 30 deg + k 360 deg / n
-    L = gen("38.901_UMa", 0, {}, {1.0, NaN, 1.0});
+    L = gen("UMa", 0, {}, {1.0, NaN, 1.0});
     CHECK(L.tx.n_node() == 7);
     CHECK(std::abs(L.tx.orientation(2, 0) - 30.0 * D) < 1.0e-12);
-    L = gen("38.901_UMa", 0, {}, {0.0, NaN, 4.0});
+    L = gen("UMa", 0, {}, {0.0, NaN, 4.0});
     REQUIRE(L.tx.n_node() == 4);
     for (arma::uword k = 0; k < 4; ++k)
         CHECK(std::abs(qd_layout_wrap(L.tx.orientation(2, k) - (30.0 + 90.0 * (double)k) * D)) < 1.0e-12);
@@ -425,10 +444,10 @@ TEST_CASE("generate_layout - TR 38.901 presets")
         const char *preset, *family;
         double isd, h_bs, tilt, d_min, v_ped, v_car;
     };
-    const hex_row hex[] = {{"38.901_UMi", "UMi", 200.0, 10.0, 0.0, 10.0, 3.0, NaN},
-                           {"38.901_UMa", "UMa", 500.0, 25.0, 0.0, 35.0, 3.0, NaN},
-                           {"38.901_RMa", "RMa", 1732.0, 35.0, 0.0, 35.0, 3.0, 40.0},
-                           {"38.901_SMa", "SMa", 1299.0, 35.0, 5.0, 35.0, 3.0, 40.0}};
+    const hex_row hex[] = {{"UMi", "UMi", 200.0, 10.0, 0.0, 10.0, 3.0, NaN},
+                           {"UMa", "UMa", 500.0, 25.0, 0.0, 35.0, 3.0, NaN},
+                           {"RMa", "RMa", 1732.0, 35.0, 0.0, 35.0, 3.0, 40.0},
+                           {"SMa", "SMa", 1299.0, 35.0, 5.0, 35.0, 3.0, 40.0}};
     for (const auto &p : hex)
     {
         INFO(p.preset);
@@ -475,13 +494,13 @@ TEST_CASE("generate_layout - TR 38.901 presets")
         arma::uword nx, ny;
         double h_bs, h_ut, d_min, l_max;
     };
-    const in_row in[] = {{"38.901_InH_Open", "InH_Open", 120.0, 50.0, NaN, 20.0, 6, 2, 3.0, 1.0, 0.0, 120.0},
-                         {"38.901_InH_Mixed", "InH_Mixed", 120.0, 50.0, NaN, 20.0, 6, 2, 3.0, 1.0, 0.0, 120.0},
-                         {"38.901_InF_SL", "InF_SL", 120.0, 60.0, 10.0, 20.0, 6, 3, 1.5, 1.5, 1.0, 120.0},
-                         {"38.901_InF_DL", "InF_DL", 300.0, 150.0, 10.0, 50.0, 6, 3, 1.5, 1.5, 1.0, 300.0},
-                         {"38.901_InF_SH", "InF_SH", 300.0, 150.0, 10.0, 50.0, 6, 3, 8.0, 1.5, 1.0, 300.0},
-                         {"38.901_InF_DH", "InF_DH", 120.0, 60.0, 10.0, 20.0, 6, 3, 8.0, 1.5, 1.0, 120.0},
-                         {"38.901_InF_HH", "InF_HH", 300.0, 150.0, 10.0, 50.0, 6, 3, 8.0, 3.0, 1.0, 300.0}};
+    const in_row in[] = {{"InH_Open", "InH_Open", 120.0, 50.0, NaN, 20.0, 6, 2, 3.0, 1.0, 0.0, 120.0},
+                         {"InH_Mixed", "InH_Mixed", 120.0, 50.0, NaN, 20.0, 6, 2, 3.0, 1.0, 0.0, 120.0},
+                         {"InF_SL", "InF_SL", 120.0, 60.0, 10.0, 20.0, 6, 3, 1.5, 1.5, 1.0, 120.0},
+                         {"InF_DL", "InF_DL", 300.0, 150.0, 10.0, 50.0, 6, 3, 1.5, 1.5, 1.0, 300.0},
+                         {"InF_SH", "InF_SH", 300.0, 150.0, 10.0, 50.0, 6, 3, 8.0, 1.5, 1.0, 300.0},
+                         {"InF_DH", "InF_DH", 120.0, 60.0, 10.0, 20.0, 6, 3, 8.0, 1.5, 1.0, 120.0},
+                         {"InF_HH", "InF_HH", 300.0, 150.0, 10.0, 50.0, 6, 3, 8.0, 3.0, 1.0, 300.0}};
     for (const auto &p : in)
     {
         INFO(p.preset);
@@ -544,18 +563,18 @@ TEST_CASE("generate_layout - TR 38.901 presets")
     }
 
     // A hall whose largest dimension is the width: 60 m x 80 m x 10 m, 6 x 3 BSs at 10 m and 20 m
-    const auto W = gen("38.901_InF_SL", 0, {10.0, 20.0}, {}, {60.0, 80.0, 10.0});
+    const auto W = gen("InF_SL", 0, {10.0, 20.0}, {}, {60.0, 80.0, 10.0});
     REQUIRE(W.tx.scenpar_override.count("absTOA_Lmax") == 1);
     CHECK(arma::all(W.tx.scenpar_override.at("absTOA_Lmax") == 80.0));
     CHECK(arma::all(arma::abs(W.tx.scenpar_override.at("DS_VS") - 48000.0 / 12400.0) < 1.0e-12));
 
     // An office whose largest dimension is the width: 40 m x 70 m, 6 x 2 BSs at 5 m and 20 m
-    const auto O = gen("38.901_InH_Mixed", 0, {5.0, 20.0}, {}, {40.0, 70.0});
+    const auto O = gen("InH_Mixed", 0, {5.0, 20.0}, {}, {40.0, 70.0});
     REQUIRE(O.tx.scenpar_override.count("absTOA_Lmax") == 1);
     CHECK(arma::all(O.tx.scenpar_override.at("absTOA_Lmax") == 70.0));
     CHECK(O.tx.scenpar_override.count("DS_VS") == 0);
     // An office smaller than its height of 3 m (Table 7.2-2): L = 3 m; one BS
-    const auto Q = gen("38.901_InH_Open", 0, {1.0, 1.0}, {1.0, 1.0}, {2.0, 2.5});
+    const auto Q = gen("InH_Open", 0, {1.0, 1.0}, {1.0, 1.0}, {2.0, 2.5});
     REQUIRE(Q.tx.scenpar_override.count("absTOA_Lmax") == 1);
     CHECK(arma::all(Q.tx.scenpar_override.at("absTOA_Lmax") == 3.0));
 }
@@ -563,7 +582,7 @@ TEST_CASE("generate_layout - TR 38.901 presets")
 TEST_CASE("generate_layout - exactly n_ut per cell")
 {
     // UMi with one ring: 21 sector cells, three UTs each
-    auto L = gen("38.901_UMi", 3, {}, {1.0});
+    auto L = gen("UMi", 3, {}, {1.0});
     REQUIRE(L.rx.n_node() == 63);
     auto c = count_cells(L);
     CHECK(c.back() == 0);
@@ -573,19 +592,19 @@ TEST_CASE("generate_layout - exactly n_ut per cell")
         CHECK(L.rx.name[i] == "UT" + std::to_string(i + 1));
 
     // Without sectors: the site hexagon
-    L = gen("38.901_UMi", 2, {}, {1.0, NaN, 1.0});
+    L = gen("UMi", 2, {}, {1.0, NaN, 1.0});
     c = count_cells(L);
     CHECK(c.back() == 0);
     c.pop_back();
     CHECK(std::all_of(c.begin(), c.end(), [](arma::uword v) { return v == 2; }));
 
     // In total: 50 UTs in the cluster
-    L = gen("38.901_UMi", 50, {}, {1.0}, {}, {}, {}, {}, {}, false);
+    L = gen("UMi", 50, {}, {1.0}, {}, {}, {}, {}, {}, false);
     CHECK(L.rx.n_node() == 50);
     CHECK(count_cells(L).back() == 0);
 
     // Indoor: the lattice cells of the hall (InH: 20 m x 25 m around each BS)
-    L = gen("38.901_InH_Mixed", 4);
+    L = gen("InH_Mixed", 4);
     REQUIRE(L.rx.n_node() == 48);
     c = count_cells(L);
     c.pop_back();
@@ -595,7 +614,7 @@ TEST_CASE("generate_layout - exactly n_ut per cell")
 TEST_CASE("generate_layout - minimum distance, O2I states and floors")
 {
     // UMa, one ring, 20 UTs per cell: 420 UTs
-    const auto L = gen("38.901_UMa", 20, {}, {1.0});
+    const auto L = gen("UMa", 20, {}, {1.0});
     REQUIRE(L.rx.n_node() == 420);
     REQUIRE(L.rx.indoor.n_elem == 420);
     REQUIRE(L.rx.floor.n_elem == 420);
@@ -641,14 +660,14 @@ TEST_CASE("generate_layout - minimum distance, O2I states and floors")
     CHECK(std::abs(high - 0.2924) < 5.0 * std::sqrt(0.2924 * 0.7076 / (double)n_in));
 
     // A given UT height sets the floor of building UTs from the height and the floor height
-    const auto H = gen("38.901_UMa", 5, {}, {1.0}, {}, {}, {7.5}, {NaN, NaN, NaN, 2.0});
+    const auto H = gen("UMa", 5, {}, {1.0}, {}, {}, {7.5}, {NaN, NaN, NaN, 2.0});
     bool fh = true;
     for (arma::uword i = 0; i < H.rx.n_node(); ++i)
         fh = fh && H.rx.pos(2, i) == 7.5 && H.rx.floor[i] == (H.rx.indoor[i] == 1 ? 4 : 1);
     CHECK(fh);
 
     // Indoor ratio, floor range and floor height given
-    const auto R = gen("38.901_UMi", 20, {}, {1.0}, {}, {}, {}, {0.3, 2.0, 2.0, 4.0});
+    const auto R = gen("UMi", 20, {}, {1.0}, {}, {}, {}, {0.3, 2.0, 2.0, 4.0});
     const arma::vec r_io = field(R, "io|UMi", 50.0);
     bool fr = true;
     for (arma::uword i = 0; i < R.rx.n_node(); ++i)
@@ -661,7 +680,7 @@ TEST_CASE("generate_layout - minimum distance, O2I states and floors")
 TEST_CASE("generate_layout - RMa and SMa car UTs and building classes")
 {
     // RMa: 50 % in buildings (low-loss model, d2D-in up to 10 m), 50 % in cars (Table 7.2-3, clause 7.4.3.1); 1.5 m
-    const auto R = gen("38.901_RMa", 10, {}, {1.0});
+    const auto R = gen("RMa", 10, {}, {1.0});
     REQUIRE(R.rx.n_node() == 210);
     const arma::vec io = field(R, "io|RMa", 50.0), u1 = field(R, "d2din1|RMa", 25.0), u2 = field(R, "d2din2|RMa", 25.0);
     const arma::vec d = site_distance(R);
@@ -678,7 +697,7 @@ TEST_CASE("generate_layout - RMa and SMa car UTs and building classes")
 
     // SMa: 80 % in buildings, 90 % of them residential (up to 2 floors, d2D-in up to 10 m), the others commercial (up to
     // 5 floors, 25 m), 20 % in cars (Tables 7.2-5, 7.8-1A, clause 7.4.3.1)
-    const auto S = gen("38.901_SMa", 10, {}, {1.0});
+    const auto S = gen("SMa", 10, {}, {1.0});
     REQUIRE(S.rx.n_node() == 210);
     const arma::vec s_io = field(S, "io|SMa", 50.0), s_cl = field(S, "o2i_class|SMa", 50.0), s1 = field(S, "d2din1|SMa", 25.0),
                     s2 = field(S, "d2din2|SMa", 25.0);
@@ -702,7 +721,7 @@ TEST_CASE("generate_layout - RMa and SMa car UTs and building classes")
     CHECK(std::abs(n_f2 / n_res - 0.5) < 5.0 * std::sqrt(0.25 / n_res));
 
     // p_residential = 0: all building UTs commercial
-    const auto C = gen("38.901_SMa", 3, {}, {1.0}, {}, {}, {}, {}, {{"p_residential", {0.0}}});
+    const auto C = gen("SMa", 3, {}, {1.0}, {}, {}, {}, {}, {{"p_residential", {0.0}}});
     CHECK(share_of(C, 3) == 0.0);
 }
 
@@ -714,17 +733,17 @@ TEST_CASE("generate_layout - SMa tilt follows the ISD")
     const double tilt[] = {5.0, 2.0, 5.0, 2.0, 5.0, 2.0};
     for (int k = 0; k < 6; ++k)
     {
-        const auto L = gen("38.901_SMa", 0, {isd[k]}, {0.0});
+        const auto L = gen("SMa", 0, {isd[k]}, {0.0});
         CHECK(std::abs(L.tx.orientation(1, 0) - tilt[k] * D) < 1.0e-15);
     }
-    const auto L = gen("38.901_SMa", 0, {1732.0}, {0.0}, {}, {NaN, 3.0});
+    const auto L = gen("SMa", 0, {1732.0}, {0.0}, {}, {NaN, 3.0});
     CHECK(std::abs(L.tx.orientation(1, 0) - 3.0 * D) < 1.0e-15);
 }
 
 TEST_CASE("generate_layout - orientation, speed and direction of the UTs")
 {
     // Default: point drops, heading and direction uniform and independent, tilt and bank 0, elevation 0
-    auto L = gen("38.901_UMi", 4, {}, {1.0});
+    auto L = gen("UMi", 4, {}, {1.0});
     const arma::uword n = L.rx.n_node();
     REQUIRE(n == 84);
     REQUIRE(L.rx.n_row() == 84);
@@ -744,7 +763,7 @@ TEST_CASE("generate_layout - orientation, speed and direction of the UTs")
     // Uniform in azimuth: the mean resultant length R of n uniform angles has 2 n R^2 ~ chi^2 with 2 degrees of freedom,
     // so R < 4 / sqrt(n) fails with the probability exp(-16); also for the difference of heading and direction
     // (independent draws). 420 UTs
-    const auto U = gen("38.901_UMi", 20, {}, {1.0});
+    const auto U = gen("UMi", 20, {}, {1.0});
     const arma::uword nu = U.rx.n_node();
     REQUIRE(nu == 420);
     auto resultant = [](const arma::rowvec &a) { return std::hypot(arma::mean(arma::cos(a)), arma::mean(arma::sin(a))); };
@@ -755,38 +774,38 @@ TEST_CASE("generate_layout - orientation, speed and direction of the UTs")
     CHECK(resultant(2.0 * U.rx.orientation.row(2)) < bound); // Second harmonic: not two opposite clusters
 
     // Calibration orientation of TR Table 7.8-2 (tilt 90 deg, heading random) and Table 7.8-2A config D (all 0), speed given
-    L = gen("38.901_UMi", 2, {}, {1.0}, {}, {}, {NaN, NaN, 10.0, NaN, 90.0});
+    L = gen("UMi", 2, {}, {1.0}, {}, {}, {NaN, NaN, 10.0, NaN, 90.0});
     ok = true;
     for (arma::uword i = 0; i < L.rx.n_node(); ++i)
         ok = ok && std::abs(L.rx.orientation(1, i) - 90.0 * D) < 1.0e-15 && L.rx.orientation(0, i) == 0.0 && L.rx.speed[i] == 10.0;
     CHECK(ok);
     CHECK(L.rx.orientation.row(2).max() > L.rx.orientation.row(2).min());
-    L = gen("38.901_UMi", 2, {}, {1.0}, {}, {}, {NaN, NaN, NaN, 5.0, 0.0, 0.0});
+    L = gen("UMi", 2, {}, {1.0}, {}, {}, {NaN, NaN, NaN, 5.0, 0.0, 0.0});
     CHECK(arma::all(L.rx.orientation.row(2) == 0.0));
     CHECK(arma::all(arma::abs(L.rx.orientation.row(0) - 5.0 * D) < 1.0e-15));
 
     // Minimum distance given
-    L = gen("38.901_InH_Open", 5, {}, {}, {}, {}, {NaN, 6.0});
+    L = gen("InH_Open", 5, {}, {}, {}, {}, {NaN, 6.0});
     CHECK(site_distance(L).min() >= 6.0 - 1.0e-9);
 }
 
 TEST_CASE("generate_layout - seeds and determinism")
 {
-    const auto A = gen("38.901_UMa", 3, {}, {1.0}, {}, {}, {}, {}, {}, true, 11);
-    const auto B = gen("38.901_UMa", 3, {}, {1.0}, {}, {}, {}, {}, {}, true, 11);
-    const auto C = gen("38.901_UMa", 3, {}, {1.0}, {}, {}, {}, {}, {}, true, 12);
+    const auto A = gen("UMa", 3, {}, {1.0}, {}, {}, {}, {}, {}, true, 11);
+    const auto B = gen("UMa", 3, {}, {1.0}, {}, {}, {}, {}, {}, true, 11);
+    const auto C = gen("UMa", 3, {}, {1.0}, {}, {}, {}, {}, {}, true, 12);
     CHECK(A.seed == 11);
     CHECK(qd_layout_diff(A, B) == "");
     CHECK(!arma::approx_equal(A.rx.pos, C.rx.pos, "absdiff", 1.0));
 
     // Seed -1: a drawn seed is stored and reproduces the layout
-    const auto R = gen("38.901_UMa", 3, {}, {1.0}, {}, {}, {}, {}, {}, true, -1);
+    const auto R = gen("UMa", 3, {}, {1.0}, {}, {}, {}, {}, {}, true, -1);
     REQUIRE(R.seed >= 0);
-    CHECK(qd_layout_diff(R, gen("38.901_UMa", 3, {}, {1.0}, {}, {}, {}, {}, {}, true, R.seed)) == "");
+    CHECK(qd_layout_diff(R, gen("UMa", 3, {}, {1.0}, {}, {}, {}, {}, {}, true, R.seed)) == "");
 
     // The CSV files hold the generated layout
     qd_layout_files F("generate_layout");
-    const auto I = gen("38.901_InF_SH", 1);
+    const auto I = gen("InF_SH", 1);
     quadriga_lib::layout_csv_write(F.path("tx.csv"), F.path("rx.csv"), A);
     const auto A2 = quadriga_lib::layout_csv_read(F.path("tx.csv"), F.path("rx.csv"), {}, {});
     CHECK(qd_layout_diff(A, A2, 1.2e-7, 1.0e-3, 1.0e-5, true) == ""); // single precision (positions below 8 km: 1 mm)
@@ -800,42 +819,42 @@ TEST_CASE("generate_layout - UTs at given positions")
     // The placed UTs come first; the random UTs keep x and y (floor and heading follow the renamed UT); the same as
     // drop_terminals with ut_pos
     const arma::mat P = {{100.0, -150.0}, {50.0, 80.0}, {1.5, NaN}};
-    const auto A = quadriga_lib::generate_layout("38.901_UMa", 2, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 11);
-    const auto B = quadriga_lib::generate_layout("38.901_UMa", 2, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 11, P);
+    const auto A = quadriga_lib::generate_layout("UMa", 2, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 11);
+    const auto B = quadriga_lib::generate_layout("UMa", 2, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 11, P);
     REQUIRE(B.rx.n_node() == A.rx.n_node() + 2);
     CHECK(arma::approx_equal(B.rx.pos.cols(0, 1).rows(0, 1), P.rows(0, 1), "absdiff", 0.0));
     CHECK(B.rx.pos(2, 0) == 1.5);
     CHECK(B.rx.pos(2, 1) >= 1.5); // NaN z: the UMa rule (outdoor 1.5 m or a floor)
     CHECK(arma::approx_equal(B.rx.pos.submat(0, 2, 1, B.rx.pos.n_cols - 1), A.rx.pos.rows(0, 1), "absdiff", 1.0e-9));
     CHECK(B.rx.name[0] == "UT1");
-    auto D = quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 11);
+    auto D = quadriga_lib::generate_layout("UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 11);
     quadriga_lib::drop_terminals(D, 2, {}, {}, {}, {}, "percell", 11, P);
     CHECK(qd_layout_diff(B, D) == "");
 
     // Only placed UTs with n_ut = 0; errors: a UT at a site or at a wrap image, the road presets, the shape
-    const auto W = quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 1);
+    const auto W = quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 1);
     REQUIRE(W.wrap.n_cols == 2);
-    CHECK(quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 11, P).rx.n_node() == 2);
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 1, arma::mat(arma::vec{0.0, 0.0, 25.0})); }),
+    CHECK(quadriga_lib::generate_layout("UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "percell", 11, P).rx.n_node() == 2);
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 1, arma::mat(arma::vec{0.0, 0.0, 25.0})); }),
               "Input 'ut_pos': the UT of column 0 is at the position of site 'BS1'"));
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 1, arma::mat(arma::vec{W.wrap(0, 0), W.wrap(1, 0), 25.0})); }),
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 1, arma::mat(arma::vec{W.wrap(0, 0), W.wrap(1, 0), 25.0})); }),
               "at the position of site 'BS1'"));
     CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {}, {}, {}, "percell", 1, arma::mat(arma::vec{0.0, 0.0, 1.5})); }) ==
           "Input 'ut_pos' cannot be used with the road presets.");
-    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 1, arma::mat(arma::vec{1.0, 2.0})); }) ==
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 1, arma::mat(arma::vec{1.0, 2.0})); }) ==
           "Input 'ut_pos' must have 3 rows (x, y, z), but has 2.");
 }
 
 TEST_CASE("generate_layout - center_freq is stored")
 {
-    const auto L = quadriga_lib::generate_layout("38.901_UMa", 1, {3.5e9, 28e9}, {}, {0.0});
+    const auto L = quadriga_lib::generate_layout("UMa", 1, {3.5e9, 28e9}, {}, {0.0});
     CHECK(arma::approx_equal(L.center_freq, arma::vec{3.5e9, 28e9}, "absdiff", 0.0));
     CHECK(L.is_valid() == "");
-    CHECK(quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {0.0}).center_freq.is_empty());
+    CHECK(quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}).center_freq.is_empty());
     CHECK(arma::approx_equal(quadriga_lib::generate_layout("37.885_Highway", 0, {5.9e9}).center_freq, arma::vec{5.9e9}, "absdiff", 0.0));
     const std::string m = "Input 'center_freq' must be finite, positive and strictly ascending.";
     for (const arma::vec &f : {arma::vec{3.5e9, 2e9}, arma::vec{3.5e9, 3.5e9}, arma::vec{-1.0}, arma::vec{0.0}, arma::vec{NaN}, arma::vec{arma::datum::inf}})
-        CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", 1, f); }) == m);
+        CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 1, f); }) == m);
 }
 
 TEST_CASE("generate_layout - ITU-R M.2412 presets")
@@ -1375,30 +1394,30 @@ TEST_CASE("generate_layout - TR 37.885 vehicles are stationary along the lanes")
 
 TEST_CASE("generate_layout - family table and O2I draws")
 {
-    // The families: conf names (shipped files), LOS models, building O2I models with weights (TR 38.901 Table 7.8-1: 50 %
+    // The families: conf names (shipped files), building O2I models with weights (TR 38.901 Table 7.8-1: 50 %
     // low, 50 % high loss; clause 7.4.3.1: RMa low loss only; Table 7.8-1A: SMa low-loss A), maximum d2D-in (clause
     // 7.4.3.1: 25 m UMa, UMi, SMa commercial; 10 m RMa, SMa residential), building shares (Tables 7.2-1, 7.2-3, 7.2-5),
     // residential share of SMa (Table 7.2-5: 90 %)
     struct row
     {
-        const char *name, *los, *nlos, *los_o2i, *nlos_o2i, *model;
+        const char *name, *los, *nlos, *los_o2i, *nlos_o2i;
         std::vector<std::string> models;
         std::vector<double> weights;
         double din, din_c, share, p_res;
         bool car;
     };
     const std::vector<row> want = {
-        {"UMi", "UMi_LOS", "UMi_NLOS", "UMi_LOS_O2I", "UMi_NLOS_O2I", "38.901_UMi", {"low", "high"}, {0.5, 0.5}, 25.0, 25.0, 0.8, 0.0, false},
-        {"UMa", "UMa_LOS", "UMa_NLOS", "UMa_LOS_O2I", "UMa_NLOS_O2I", "38.901_UMa", {"low", "high"}, {0.5, 0.5}, 25.0, 25.0, 0.8, 0.0, false},
-        {"RMa", "RMa_LOS", "RMa_NLOS", "RMa_LOS_O2I", "RMa_NLOS_O2I", "38.901_RMa", {"low"}, {1.0}, 10.0, 10.0, 0.5, 0.0, true},
-        {"SMa", "SMa_LOS", "SMa_NLOS", "SMa_LOS_O2I", "SMa_NLOS_O2I", "38.901_SMa", {"low_A"}, {1.0}, 10.0, 25.0, 0.8, 0.9, true},
-        {"InH_Open", "InH_LOS", "InH_NLOS", "", "", "38.901_InH_Open", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
-        {"InH_Mixed", "InH_LOS", "InH_NLOS", "", "", "38.901_InH_Mixed", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
-        {"InF_SL", "InF_LOS", "InF_NLOS_SL", "", "", "38.901_InF_SL", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
-        {"InF_DL", "InF_LOS", "InF_NLOS_DL", "", "", "38.901_InF_DL", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
-        {"InF_SH", "InF_LOS", "InF_NLOS_SH", "", "", "38.901_InF_SH", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
-        {"InF_DH", "InF_LOS", "InF_NLOS_DH", "", "", "38.901_InF_DH", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
-        {"InF_HH", "InF_LOS", "", "", "", "38.901_InF_HH", {}, {}, 0.0, 0.0, 0.0, 0.0, false}};
+        {"UMi", "UMi_LOS", "UMi_NLOS", "UMi_LOS_O2I", "UMi_NLOS_O2I", {"low", "high"}, {0.5, 0.5}, 25.0, 25.0, 0.8, 0.0, false},
+        {"UMa", "UMa_LOS", "UMa_NLOS", "UMa_LOS_O2I", "UMa_NLOS_O2I", {"low", "high"}, {0.5, 0.5}, 25.0, 25.0, 0.8, 0.0, false},
+        {"RMa", "RMa_LOS", "RMa_NLOS", "RMa_LOS_O2I", "RMa_NLOS_O2I", {"low"}, {1.0}, 10.0, 10.0, 0.5, 0.0, true},
+        {"SMa", "SMa_LOS", "SMa_NLOS", "SMa_LOS_O2I", "SMa_NLOS_O2I", {"low_A"}, {1.0}, 10.0, 25.0, 0.8, 0.9, true},
+        {"InH_Open", "InH_LOS", "InH_NLOS", "", "", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
+        {"InH_Mixed", "InH_LOS", "InH_NLOS", "", "", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
+        {"InF_SL", "InF_LOS", "InF_NLOS_SL", "", "", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
+        {"InF_DL", "InF_LOS", "InF_NLOS_DL", "", "", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
+        {"InF_SH", "InF_LOS", "InF_NLOS_SH", "", "", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
+        {"InF_DH", "InF_LOS", "InF_NLOS_DH", "", "", {}, {}, 0.0, 0.0, 0.0, 0.0, false},
+        {"InF_HH", "InF_LOS", "", "", "", {}, {}, 0.0, 0.0, 0.0, 0.0, false}};
     const auto &T = qd_layout::families();
     REQUIRE(T.size() == want.size());
     for (size_t i = 0; i < want.size(); ++i)
@@ -1411,7 +1430,6 @@ TEST_CASE("generate_layout - family table and O2I draws")
         CHECK(f.nlos_conf == w.nlos);
         CHECK(f.los_o2i_conf == w.los_o2i);
         CHECK(f.nlos_o2i_conf == w.nlos_o2i);
-        CHECK(f.los_model == w.model);
         CHECK(f.o2i_models == w.models);
         CHECK(f.o2i_weights == w.weights);
         CHECK(f.d2d_in_max == w.din);
@@ -1423,8 +1441,8 @@ TEST_CASE("generate_layout - family table and O2I draws")
             if (!c.empty())
                 CHECK(std::filesystem::exists("data/config/3GPP_38.901_v19_" + c + ".conf"));
         CHECK(qd_layout::find_family(w.name) == &f);
-        // The model is known to los_probability
-        CHECK_NOTHROW(quadriga_lib::los_probability(f.los_model, arma::vec{50.0}, arma::vec{10.0}, arma::vec{1.5}));
+        // The family name is a model of los_probability
+        CHECK_NOTHROW(quadriga_lib::los_probability(f.name, arma::vec{50.0}, arma::vec{10.0}, arma::vec{1.5}));
     }
     CHECK(qd_layout::find_family("UMa_LOS") == nullptr);
     CHECK(qd_layout::find_family("") == nullptr);
@@ -1489,7 +1507,7 @@ TEST_CASE("generate_layout - a building UT above floor 1000 throws")
     // Floor of a given height h with the floor height f: round((h - 1.5) / f) + 1; 2997 m is floor 1000, 3000 m floor 1001
     auto G = [](double h, double f)
     {
-        return qd_layout_throws([&] { quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{h}, arma::vec{1.0, NaN, NaN, f}, {}, {}, "percell", 1); });
+        return qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{h}, arma::vec{1.0, NaN, NaN, f}, {}, {}, "percell", 1); });
     };
     CHECK(G(2997.0, 3.0) == "");
     CHECK(G(0.0, 3.0) == "");
@@ -1497,29 +1515,29 @@ TEST_CASE("generate_layout - a building UT above floor 1000 throws")
     CHECK(has(G(3000.0, 3.0), "floor above 1000"));
     CHECK(has(G(1e10, 3.0), "floor above 1000"));
     CHECK(has(G(20.0, 1e-9), "floor above 1000"));
-    const auto L = quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{2997.0}, arma::vec{1.0}, {}, {}, "percell", 1);
+    const auto L = quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{2997.0}, arma::vec{1.0}, {}, {}, "percell", 1);
     CHECK(arma::all(L.rx.floor == 1000));
-    const auto Lz = quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{-10.0}, arma::vec{1.0}, {}, {}, "percell", 1);
+    const auto Lz = quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{-10.0}, arma::vec{1.0}, {}, {}, "percell", 1);
     CHECK(arma::all(Lz.rx.floor == 1)); // Below 1.5 m: floor 1
 }
 
 TEST_CASE("generate_layout - scenpar: one value per key at all BS nodes")
 {
-    const auto L = quadriga_lib::generate_layout("38.901_UMa", 1, {}, {}, {1.0}, {}, {}, {}, {}, {}, {{"SF_sigma", 0.0}, {"GR_enabled", 1.0}}, "percell", 3);
+    const auto L = quadriga_lib::generate_layout("UMa", 1, {}, {}, {1.0}, {}, {}, {}, {}, {}, {{"SF_sigma", 0.0}, {"GR_enabled", 1.0}}, "percell", 3);
     REQUIRE(L.tx.scenpar_override.size() == 2);
     CHECK(L.tx.scenpar_override.at("SF_sigma").n_elem == L.tx.n_node());
     CHECK(arma::all(L.tx.scenpar_override.at("SF_sigma") == 0.0));
     CHECK(arma::all(L.tx.scenpar_override.at("GR_enabled") == 1.0));
 
     // InF: a value replaces that of the preset, the other preset value stays
-    const auto F = quadriga_lib::generate_layout("38.901_InF_SL", 1, {}, {}, {}, {}, {}, {}, {}, {}, {{"absTOA_Lmax", 50.0}}, "percell", 3);
+    const auto F = quadriga_lib::generate_layout("InF_SL", 1, {}, {}, {}, {}, {}, {}, {}, {}, {{"absTOA_Lmax", 50.0}}, "percell", 3);
     CHECK(arma::all(F.tx.scenpar_override.at("absTOA_Lmax") == 50.0));
     CHECK(F.tx.scenpar_override.count("DS_VS") == 1);
 
     auto thr = [](const std::string &type, const std::unordered_map<std::string, double> &sp)
     { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, 0, {}, {}, {}, {}, {}, {}, {}, {}, sp); }); };
-    CHECK(thr("38.901_UMa", {{"Foo", 1.0}}) == "Input 'scenpar': 'Foo' is not a scenario parameter.");
-    CHECK(thr("38.901_UMa", {{"IO_state_lambda", 1.0}}) == "Input 'scenpar': the layout functions do not read the scenario parameter 'IO_state_lambda'.");
-    CHECK(thr("38.901_UMa", {{"SF_sigma", NAN}}) == "Input 'scenpar': the value of 'SF_sigma' must be finite.");
+    CHECK(thr("UMa", {{"Foo", 1.0}}) == "Input 'scenpar': 'Foo' is not a scenario parameter.");
+    CHECK(thr("UMa", {{"IO_state_lambda", 1.0}}) == "Input 'scenpar': the layout functions do not read the scenario parameter 'IO_state_lambda'.");
+    CHECK(thr("UMa", {{"SF_sigma", NAN}}) == "Input 'scenpar': the value of 'SF_sigma' must be finite.");
     CHECK(thr("37.885_Highway", {{"SF_sigma", 0.0}}) == "Input 'scenpar' cannot be used with the road presets.");
 }

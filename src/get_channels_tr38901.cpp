@@ -65,7 +65,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
   heading; `[1 or n_freq]`
 - **`ut_array`** — UT antenna array, valid, or one per frequency; `[1 or n_freq]`
 - **`scenario`** — `"UMa"`, `"UMi"`, `"RMa"`, `"SMa"`, `"InH_Open"`, `"InH_Mixed"`, `"InF_SL"`, `"InF_DL"`,
-  `"InF_SH"`, `"InF_DH"` or `"InF_HH"`; also with the prefix `"38.901_"`
+  `"InF_SH"`, `"InF_DH"` or `"InF_HH"`
 - **`center_freq`** *(optional)* — Carrier frequencies in Hz, strictly ascending; one set of channels per frequency;
   `[n_freq]`
 - **`n_ut`** *(optional)* — UTs per cell (per BS sector); 0 = only the UTs of `ut_pos`, which are then required
@@ -282,21 +282,19 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     if (!std::isnan(o2i_low) && !(o2i_low >= 0.0 && o2i_low <= 1.0))
         throw std::invalid_argument("Input 'o2i_low' must be in [0, 1], or NaN.");
 
-    // The preset of the family; the indoor presets have only indoor UTs
-    const std::string family = scenario.rfind("38.901_", 0) == 0 ? scenario.substr(7) : scenario;
+    // The scenario is the preset name of generate_layout; the indoor presets have only indoor UTs
     bool known = false;
     for (const char *f : {"UMa", "UMi", "RMa", "SMa", "InH_Open", "InH_Mixed", "InF_SL", "InF_DL", "InF_SH", "InF_DH", "InF_HH"})
-        known = known || family == f;
+        known = known || scenario == f;
     if (!known)
         throw std::invalid_argument("Input 'scenario' must be 'UMa', 'UMi', 'RMa', 'SMa', 'InH_Open', 'InH_Mixed', 'InF_SL', 'InF_DL', "
-                                    "'InF_SH', 'InF_DH' or 'InF_HH', also with the prefix '38.901_'.");
-    const std::string preset = "38.901_" + family;
-    if (family.rfind("In", 0) == 0 && !std::isnan(o2i_low))
-        throw std::invalid_argument("Input 'o2i_low' must be NaN for the indoor preset '" + preset + "'.");
-    if (family == "InF_HH" && los == "nlos")
+                                    "'InF_SH', 'InF_DH' or 'InF_HH'.");
+    if (scenario.rfind("In", 0) == 0 && !std::isnan(o2i_low))
+        throw std::invalid_argument("Input 'o2i_low' must be NaN for the indoor preset '" + scenario + "'.");
+    if (scenario == "InF_HH" && los == "nlos")
         throw std::invalid_argument("Input 'los' cannot be 'nlos' for 'InF_HH', which is always LOS.");
 
-    layout L = generate_layout(preset, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, {}, scenpar, "percell", seed, ut_pos_in);
+    layout L = generate_layout(scenario, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, {}, scenpar, "percell", seed, ut_pos_in);
     if (!wrap) // The drop is in the wrapped cluster, the links use the real sites
         L.wrap.reset();
     for (const auto &[a, rx] : {std::make_pair(&bs_array, false), std::make_pair(&ut_array, true)})
