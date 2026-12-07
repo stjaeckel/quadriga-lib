@@ -63,7 +63,7 @@ Give your agent the address of `llms.txt` and ask it to fetch only the sections 
 Read {{ site_base_url }}/llms.txt, then use the Python API section files to write a script that generates a 3GPP antenna and prints its directivity.
 ```
 
-The same Markdown files are in the `docs/` folder of the GitHub repository, so an agent working in a clone can read them without network access.
+In a clone of the GitHub repository, `make docs` writes the same Markdown files into `docs/` in about a second, so an agent can read them without network access.
 
 ### Is there an agent skill?
 

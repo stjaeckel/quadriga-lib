@@ -151,7 +151,7 @@ def read_formats(root, intro, diag):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="build.py", description="Build the tracked Markdown in docs/.")
+    parser = argparse.ArgumentParser(prog="build.py", description="Build the Markdown in docs/.")
     parser.add_argument("command", choices=["docs"])
     parser.add_argument("--check", action="store_true", help="compare with docs/ and write nothing")
     parser.add_argument("--root", help="repository root (default: the parent of docs_builder/)")

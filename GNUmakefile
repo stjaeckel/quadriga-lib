@@ -183,12 +183,10 @@ test-fuzz:
 # Documentation: docs_builder/README.md and website_builder/README.md
 docs:
 	python3 docs_builder/build.py docs
-docs-check:
-	python3 docs_builder/build.py docs --check
 website:
 	@test -f website_builder/build.py || { echo "make website: website_builder/ is not part of the source package; build the website from a git clone"; exit 1; }
 	python3 website_builder/build.py website
-.PHONY: docs docs-check website
+.PHONY: docs website
 
 # Tutorial notebooks: tutorials/README.md; runs them into tutorials/executed/, in parallel (JOBS=4 by default)
 tutorials:
@@ -199,10 +197,14 @@ moxunit-lib:
 	- rm -rf external/MOxUnit-master
 	unzip external/MOxUnit.zip -d external/
 
-# Build source package from committed release
-package:
+# Build source package from committed release; docs/ is not tracked, so a fresh build is added to the zip
+package: docs
 	mkdir -p release
 	git archive --format=zip --prefix=quadriga_lib_$(QUADRIGA_VERSION)/ -o release/quadriga_lib_$(QUADRIGA_VERSION).zip HEAD
+	rm -rf release/package_docs && mkdir -p release/package_docs/quadriga_lib_$(QUADRIGA_VERSION)
+	cp -r docs release/package_docs/quadriga_lib_$(QUADRIGA_VERSION)/
+	cd release/package_docs && zip -qr ../quadriga_lib_$(QUADRIGA_VERSION).zip quadriga_lib_$(QUADRIGA_VERSION)/docs
+	rm -rf release/package_docs
 
 # Build dirty package for testing - do not publish these!
 package_dirty: clean
@@ -281,8 +283,7 @@ deb:
 
 # Release
 release:
-	test -z "$$(git status --porcelain --untracked-files=no; git status --porcelain -- docs)" || { echo "uncommitted changes: commit before a release"; exit 1; }
-	python3 docs_builder/build.py docs --check
+	test -z "$$(git status --porcelain --untracked-files=no)" || { echo "uncommitted changes: commit before a release"; exit 1; }
 	$(MAKE) package
 	$(MAKE) deb
 	$(MAKE) pip

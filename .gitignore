@@ -21,6 +21,7 @@ version.tmp
 test*.txt
 .claude/worktrees/
 /website/
+/docs/
 .ipynb_checkpoints/
 /tutorials/executed/
 view_website.py

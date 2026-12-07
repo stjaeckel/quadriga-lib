@@ -22,11 +22,11 @@
 Fixes #N | Part of #N
 ```
 
-**Area.** One lowercase prefix for the layer where the change originates. `cpp`: a change in the C++ core, including wrapper pass-through edits and regenerated `docs/`. `api`: the public interface changes (new function, renamed argument, changed default) in C++ and both wrappers. `mex`, `python`: a change in that wrapper only. `docs`: text only, no change in behaviour. Others: `tests`, `build`, `website`, `notes`. If two fit, prefer `api` over `cpp` and `cpp` over `mex` or `python`. Never combine prefixes.
+**Area.** One lowercase prefix for the layer where the change originates. `cpp`: a change in the C++ core, including wrapper pass-through edits. `api`: the public interface changes (new function, renamed argument, changed default) in C++ and both wrappers. `mex`, `python`: a change in that wrapper only. `docs`: text only, no change in behaviour. Others: `tests`, `build`, `website`, `notes`. If two fit, prefer `api` over `cpp` and `cpp` over `mex` or `python`. Never combine prefixes.
 
 **Subject.** Imperative mood ("Fix", "Add", "Make"), saying what changes for a user of the library. Details go in the body.
 
-**Body.** What was wrong and why, with measured numbers where they exist; what the change does now; side effects (changed results, renamed API, layers touched, "docs/ is regenerated"); "Tests: <platforms and suites> pass". Plain physics and engineering terms, no internal tracking ids or planning documents.
+**Body.** What was wrong and why, with measured numbers where they exist; what the change does now; side effects (changed results, renamed API, layers touched); "Tests: <platforms and suites> pass". Plain physics and engineering terms, no internal tracking ids or planning documents.
 
 **Scope.** One logical change per commit. A part that could be reverted on its own goes in its own commit.
 

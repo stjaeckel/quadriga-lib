@@ -805,7 +805,7 @@ elseif(NOT DEFINED SKBUILD_PLATLIB_DIR)
     if (NOT ARMADILLO_FOUND)
         install(DIRECTORY ${ARMADILLO_INCLUDE_DIRS} DESTINATION ${INSTALL_ARMADIR})
     endif()
-    install(DIRECTORY docs/ DESTINATION share/doc/quadriga-lib)
+    install(DIRECTORY docs/ DESTINATION share/doc/quadriga-lib OPTIONAL)  # not tracked; made by "make docs"
     install(FILES LICENSE DESTINATION ${INSTALL_LICENSEDIR})
     install(DIRECTORY data/config/ DESTINATION share/quadriga-lib/config FILES_MATCHING PATTERN "*.conf")
 endif()

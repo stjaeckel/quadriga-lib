@@ -244,7 +244,7 @@ python3 -m http.server --directory website       # then open http://localhost:80
 
 - The build prints warnings and errors for the whole site, including many that have nothing to do with tutorials. Those of a tutorial name its notebook, `tutorials/<stem>.ipynb`, or its page, `website/tutorials/<stem>.html` (e.g. a broken link); a tutorial is ready when none of them name it.
 - Without `tutorials/executed/` the index lists no tutorial, and a notebook without an executed copy is left out; both give the warning `not-executed`, and so does a link from another page to a tutorial left out this way. The release build, `python3 website_builder/build.py website --release`, treats them as errors, so a published site has every tutorial.
-- `make website` also regenerates `docs/` from the sources of the documentation. Changes there do not come from the tutorial and are not part of its pull request.
+- `make website` also regenerates `docs/` from the sources of the documentation; git ignores that folder.
 - The common part of the index (title, lead, the setup that all tutorials need) is the content page `website_builder/content/tutorials.md`; its format is described in [The tutorial index page](../website_builder/README.md#the-tutorial-index-page) in the website README.
 - Each series has a file `website_builder/content/tutorials/<series>.md` with its title, its position and an introduction of what the series covers; a new series needs this file before a notebook names it, because an unknown series id stops the website build. The format is described in [Tutorial series](../website_builder/README.md#tutorial-series) in the website README.
 
@@ -260,7 +260,7 @@ How the builder renders notebooks and the full list of its error messages are in
 - Style, references and figures match the other tutorials, unless there is a reason to differ; links to and from other tutorials are in place.
 - The notebook contains nothing private, such as local paths, user names or machine names.
 - `author`, `date` and `min_version` are set, and `updated` after a change of the content; the first cell names the same release as `min_version`.
-- The notebook is cleared, and `git diff` shows only the intended changes (no outputs, no changes in `docs/`).
+- The notebook is cleared, and `git diff` shows only the intended changes (no outputs).
 - The change is committed on a branch and submitted as a pull request, as described in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Folder layout

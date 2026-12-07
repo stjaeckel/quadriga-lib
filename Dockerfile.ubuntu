@@ -58,8 +58,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /build/quadriga-lib
 COPY . .
 
-# The committed Markdown documentation in docs/ must be current
-RUN python3 docs_builder/build.py docs --check
+# The Markdown documentation in docs/ is not tracked: build it for the package
+RUN python3 docs_builder/build.py docs
 
 # ---- 3. Stamp version from include/quadriga_lib.hpp into debian/changelog ----
 RUN CODENAME=$(cat /etc/build-codename) && \

@@ -104,7 +104,7 @@ pip-win: pip-win-cp310 pip-win-cp311 pip-win-cp312 pip-win-cp313 pip-win-cp314
 # Release
 # Make these first: all pip-win
 release-win: 
-	python docs_builder\build.py docs --check
+	python docs_builder\build.py docs
 	- rmdir /s /q $(DIST_DIR)
 	cmake --install $(CMAKE_BUILD_DIR) --config Release --prefix $(DIST_DIR)
 	mkdir $(DIST_DIR)\wheels

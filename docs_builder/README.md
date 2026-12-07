@@ -1,6 +1,6 @@
 # Docs builder
 
-The docs builder writes the documentation of Quadriga-Lib as Markdown files into `docs/`: the full API reference per language, one file per API section, the general usage notes, the Markdown versions of the content pages (Get started, formats, FAQ, publications), `llms.txt` for agents and `docs/README.md` as an index on GitHub. Its sources are the documentation comments in `src/`, `api_mex/` and `api_python/` and the files in `docs_builder/content/`. The same folder holds `extract_matlab_comments.py` and `extract_python_docs.py`, which CMake runs to write the MATLAB / Octave help files and the Python docstrings.
+The docs builder writes the documentation of Quadriga-Lib as Markdown files into `docs/`: the full API reference per language, one file per API section, the general usage notes, the Markdown versions of the content pages (Get started, formats, FAQ, publications), `llms.txt` for agents and `docs/README.md` as an index of the folder. Its sources are the documentation comments in `src/`, `api_mex/` and `api_python/` and the files in `docs_builder/content/`. The same folder holds `extract_matlab_comments.py` and `extract_python_docs.py`, which CMake runs to write the MATLAB / Octave help files and the Python docstrings.
 
 It runs everywhere the library is built: on Linux and Windows, in the release builds (the Debian containers and the Windows zip) and from an unpacked source package. It needs Python 3.10 or newer and nothing outside the standard library, except a TOML reader on Python 3.10 (see below). The website is built by a second builder, which reuses this one's parser: see [website_builder/README.md](../website_builder/README.md).
 
@@ -12,10 +12,9 @@ Nothing to install beyond Python 3.10 or newer. Python 3.11 and newer read TOML 
 
 | Command | Does |
 |---------|------|
-| `make docs` | Builds `docs/` from the sources: writes the files that changed, deletes files the build no longer makes. Run it after editing a doc block or a content page, and commit `docs/` with the change. |
-| `make docs-check` | Builds `docs/` in memory and compares it with the files on disk; writes nothing. Exits with 1 and names each file that differs, is missing or is extra. |
+| `make docs` | Builds `docs/` from the sources: writes the files that changed, deletes files the build no longer makes. It takes about a second; run it after editing a doc block or a content page, or before reading `docs/` in a clone. |
 
-Both call `docs_builder/build.py` with the `python3` on `PATH`; no conda environment is needed. Direct calls, from any folder:
+It calls `docs_builder/build.py` with the `python3` on `PATH`; no conda environment is needed. Direct calls, from any folder:
 
 ```bash
 python3 docs_builder/build.py docs
@@ -40,7 +39,7 @@ python3 docs_builder/build.py docs --root /path/to/repository
 | `docs_builder/content/` | Every source of `docs/` besides the doc blocks (see [Content pages](#content-pages)). |
 | `docs_builder/extract_matlab_comments.py` | MATLAB / Octave help files from the MEX doc blocks (see [Scripts and options](#scripts-and-options)). |
 | `docs_builder/extract_python_docs.py` | Python docstrings from the Python doc blocks (see [Scripts and options](#scripts-and-options)). |
-| `docs/` | Generated and tracked. Never edit it by hand: the next `make docs` overwrites the change, and files the build does not make are deleted. |
+| `docs/` | Generated and ignored by git, so it never causes merge conflicts. Never edit it by hand: the next `make docs` overwrites the change, and files the build does not make are deleted. |
 
 Every `qdocs` module uses only the standard library. The website builder imports `qdocs`; `qdocs` never imports the website builder. The tests of this builder live in `website_builder/tests/docs/` (see [Checks, tests and the release](#checks-tests-and-the-release)).
 
@@ -194,11 +193,11 @@ The Data formats page has one section per file format, so the formats are not on
 - The section id of a format on `formats.html` is its file name without `.md`: `formats.html#qdant` for `formats/qdant.md`. Heading ids are unique across the whole page: a heading that repeats one of an earlier section gets `-2`.
 - `make docs` writes `docs/formats/<name>.md` per format and `docs/formats.md` with the table of formats. A link to `formats.html#<name>` becomes a link to `formats/<name>.md` in the Markdown files, a link to a heading in a format to `formats/<name>.md#<id>`.
 
-To add a format: write `docs_builder/content/formats/<name>.md` with the three keys, choose `order`, run `make docs` and commit the new files of `docs/`.
+To add a format: write `docs_builder/content/formats/<name>.md` with the three keys, choose `order`, run `make docs` and check the new files of `docs/`.
 
 ### Edit a page
 
-Edit the file in `docs_builder/content/`, run `make docs`, check the changed files in `docs/` and commit both. Run `make website` to see the HTML page (website README). Links to other pages are written relative to the site root as on the website, for example `[Questions](faq.html#cite)` or `[QDANT](formats.html#qdant)`; the builder rewrites them for each output file (`faq.md#cite` in a twin).
+Edit the file in `docs_builder/content/`, run `make docs` and check the changed files in `docs/`. Run `make website` to see the HTML page (website README). Links to other pages are written relative to the site root as on the website, for example `[Questions](faq.html#cite)` or `[QDANT](formats.html#qdant)`; the builder rewrites them for each output file (`faq.md#cite` in a twin).
 
 ### Add a page
 
@@ -365,7 +364,7 @@ These follow from how Markdown reads the text, and the builder checks the first 
 
 ## Errors and warnings
 
-Errors stop the build; nothing is written. Warnings are printed and do not stop it. "Found by" names the build that reports the case: `docs` means `make docs`, `make docs-check` and `make website`; `website` means only `make website`.
+Errors stop the build; nothing is written. Warnings are printed and do not stop it. "Found by" names the build that reports the case: `docs` means `make docs` and `make website`; `website` means only `make website`.
 
 | Id or kind | Type | Found by | Cause | Fix |
 |------------|------|----------|-------|-----|
@@ -404,7 +403,7 @@ Errors without an id name the file and, where possible, the line or key:
 | `no format files (*.md) found` | `docs_builder/content/formats/` is missing or holds no format file. |
 | `unknown family`, `unknown C++ function`, `unknown Python function`, `... is in two families`, `expected a [families] table ...`, `TOML: ...` | `api_matching.toml` names a MATLAB, Python or C++ function that does not exist or one C++ function twice, is not valid TOML, or has another structure than a `[families]` table of `family = ["C++ name", ...]` and a `[python_names]` table of `"Python name" = "MATLAB name"`. |
 | `link target missing`, `anchor missing`, `link leaves the site` | A link in the generated files points to a file or id that does not exist. The `docs` build checks only links inside `docs/`; the website build checks all of them. |
-| `differs from the build output`, `missing, the build writes it`, `extra, the build does not write it` | `docs --check` found `docs/` out of date: run `make docs` and commit. |
+| `differs from the build output`, `missing, the build writes it`, `extra, the build does not write it` | `docs --check` found `docs/` out of date: run `make docs`. |
 
 The website build adds its own errors (HTML checks, notebooks, formulas, `--release`); they are listed in the website README.
 
@@ -419,21 +418,21 @@ A gap marker marks content that is still missing or a draft that waits for appro
 
 ## Checks, tests and the release
 
-**Checks.** `make docs-check` tells whether the committed `docs/` matches the sources. Every build also checks every link and anchor in the generated Markdown that points into `docs/`.
+**Checks.** `build.py docs --check` tells whether `docs/` on disk matches the sources. Every build also checks every link and anchor in the generated Markdown that points into `docs/`.
 
 **Tests.** The tests of both builders and how to run them are described in the website README, section [Tests](../website_builder/README.md#tests); the tests of this builder need only Python and pytest, and `test_readme.py` checks that the table in [Errors and warnings](#errors-and-warnings) lists exactly the ids and kinds the code defines.
 
 **Byte-identical output.** The same sources give byte-identical files in `docs/` on Linux and Windows, in the Debian containers and with any Python from 3.10: listings are sorted, and no date, user name, absolute path or tool version is written. So `docs --check` gives the same answer everywhere.
 
-**Release.** Each release path refuses a stale `docs/`, with plain Python and no website tools:
+**Release.** `docs/` is not tracked, so each release path builds it, with plain Python and no website tools:
 
-| Release path | Check |
+| Release path | Build |
 |--------------|-------|
-| `make release` | First refuses any uncommitted change to a tracked file and any new file in `docs/`, then runs `python3 docs_builder/build.py docs --check`, then makes the source zip, the Debian packages and the pip packages. |
-| Debian build (`Dockerfile.ubuntu`, also `make deb-noble` and the others on their own) | `RUN python3 docs_builder/build.py docs --check` right after copying the tree, before the long compile. |
-| `nmake release-win` (`Makefile`) | First command: `python docs_builder\build.py docs --check`. The Windows build machine needs Python on `PATH`. |
+| `make release` | First refuses any uncommitted change to a tracked file, then makes the source zip (`make package`, which runs `make docs` first), the Debian packages and the pip packages. |
+| Debian build (`Dockerfile.ubuntu`, also `make deb-noble` and the others on their own) | `RUN python3 docs_builder/build.py docs` right after copying the tree, before the long compile. |
+| `nmake release-win` (`Makefile`) | First command: `python docs_builder\build.py docs`. The Windows build machine needs Python on `PATH`. |
 
-The packages carry `docs/`: the system install (`cmake --install` with a prefix) puts it into `share/doc/quadriga-lib/`, the Debian package keeps the `.md` files and `llms.txt` uncompressed (`dh_compress -X.md -Xllms.txt` in `debian/rules`, so the relative links work), and the Windows zip has a `docs\` folder. The source zip (`git archive`) contains `docs/` and `docs_builder/` (what it leaves out is described in the [website README](../website_builder/README.md)).
+The packages carry `docs/`: the system install (`cmake --install` with a prefix) puts it into `share/doc/quadriga-lib/`, the Debian package keeps the `.md` files and `llms.txt` uncompressed (`dh_compress -X.md -Xllms.txt` in `debian/rules`, so the relative links work), and the Windows zip has a `docs\` folder. The source zip (`git archive`, with the freshly built `docs/` added) contains `docs/` and `docs_builder/` (what it leaves out is described in the [website README](../website_builder/README.md)).
 
 ## Twins and agents
 
@@ -441,7 +440,7 @@ Every page of the website that has a Markdown version (a twin) links to it in th
 
 - Each twin starts with `# title`, then `Quadriga-Lib <version> · Web page: <URL>`, then an index table of its `##` headings when it has at least two (with a column of `###` links on content pages), then the lead and the body.
 - The text is copied line by line. Only these change: sub-block headings move one level down; `{...}` after headings is removed; fences without info string get the page language; `[[name]]`, raw `<a href>` links and trailing `<br>` become Markdown; link URLs are rewritten for the twin's location; gap markers are removed. Formulas, tables, note boxes and parameter items stay as written.
-- Anchors: every function, section and heading gets an explicit `<a id="..."></a>` line before it, with the same ids as the HTML page (for a section `<a id="sec-<slug>"></a>`). So `#generate_antenna`, `#sec-channel-functions` and `faq.md#cite` work in both formats, and links between twins use these ids. When you change how anchors are written, check on GitHub that a function link with a `.` (such as `#.is_valid`) still resolves.
+- Anchors: every function, section and heading gets an explicit `<a id="..."></a>` line before it, with the same ids as the HTML page (for a section `<a id="sec-<slug>"></a>`). So `#generate_antenna`, `#sec-channel-functions` and `faq.md#cite` work in both formats, and links between twins use these ids. When you change how anchors are written, check in a Markdown viewer such as GitHub's that a function link with a `.` (such as `#.is_valid`) still resolves.
 - Every function and named section description has the line "Also in: [C++](...) · [Python](...)" or "Not in: C++, Python" with the same information as the buttons on the website. "Not in" names a language without a counterpart; the line is never left out.
 - `quadriga_lib_api_<lang>.md` has YAML front matter (title with the version, author, language), the general usage notes, a "Function Index" table (Function, Section, Summary) and then every section and function. Agents should read the index and then fetch only the section file `api/<lang>/<slug>.md`.
 - Links to website pages without a twin (the landing page, the Impressum) and to site files outside `docs/` (publications, the skill, the material model, the tutorials) are absolute `http://quadriga-lib.org/...` links in `docs/`.
