@@ -45,7 +45,7 @@ def same(a, b):
 
 
 RAY_KEYS = ["method", "tx_pos", "rx_pos", "center_freq", "delay", "power", "aod", "eod", "aoa", "eoa", "polmat", "path_type", "tap",
-            "gr_eps", "fbs_pos", "lbs_pos", "fallback"]
+            "gr_eps", "fbs_pos", "lbs_pos", "fallback", "vis_region"]
 
 
 class test_case(unittest.TestCase):
@@ -93,22 +93,22 @@ class test_case(unittest.TestCase):
         rs = quadriga_lib.layout.generate_rays(L2, i_link=[2, 1])  # 0-based links in the given order
         self.assertEqual(len(rs), 2)
         self.assertTrue(same(rs[0], rays[2]) and same(rs[1], rays[1]))  # the values of a link do not depend on the other links
-        rs = quadriga_lib.layout.generate_rays(L2, scatterers=True)
+        rs = quadriga_lib.layout.generate_rays(L2, flags=["scatterers"])
         n = rs[0][0]["delay"].size
         self.assertEqual(rs[0][0]["fbs_pos"].shape, (3, n))
         self.assertEqual(rs[0][0]["lbs_pos"].shape, (3, n))
         npt.assert_array_equal(rs[0][0]["delay"], rays[0][0]["delay"])
-        rs = quadriga_lib.layout.generate_rays(L2, i_link=1, scatterers=True)
+        rs = quadriga_lib.layout.generate_rays(L2, i_link=1, flags=["scatterers"])
         self.assertEqual(len(rs), 1)
         npt.assert_array_equal(rs[0][1]["tx_pos"], [1000, 0, 25])
-        self.assertTrue(same(quadriga_lib.layout.generate_rays(L2, i_link=None, scatterers=None), rays))
+        self.assertTrue(same(quadriga_lib.layout.generate_rays(L2, i_link=None, flags=None), rays))
         rs = quadriga_lib.layout.generate_rays(layout=L2, i_link=np.array([2, 1], dtype=np.int32))
         self.assertTrue(same(rs[0], rays[2]))
 
     def test_input_is_not_modified(self):
         L2 = quadriga_lib.layout.init_link_states(self.L, seed=5)
         before = copy.deepcopy(L2)
-        quadriga_lib.layout.generate_rays(L2, scatterers=True)
+        quadriga_lib.layout.generate_rays(L2, flags=["scatterers"])
         self.assertTrue(same(L2, before))
 
     def test_quadriga_method(self):
@@ -139,8 +139,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.generate_rays(1)
         with self.assertRaisesRegex(ValueError, "Input 'i_link'"):  # negative index
             quadriga_lib.layout.generate_rays(L2, i_link=-1)
-        with self.assertRaisesRegex(TypeError, "Input 'scatterers' must be a bool or None"):
-            quadriga_lib.layout.generate_rays(L2, scatterers=1)
+        with self.assertRaisesRegex(TypeError, "Input 'flags' must be a str, a list of str or None"):
+            quadriga_lib.layout.generate_rays(L2, flags=1)
         with self.assertRaisesRegex(ValueError, "i_link"):  # C++: out of range
             quadriga_lib.layout.generate_rays(L2, i_link=4)
         with self.assertRaisesRegex(ValueError, "i_link"):  # C++: repeated

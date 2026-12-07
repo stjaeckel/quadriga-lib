@@ -499,8 +499,11 @@ template arma::Mat<double> quadriga_lib::calc_directivity(const std::vector<arra
 # calc_aperture
 Size of an antenna array in [m] in its horizontal and vertical dimension
 
-- The span of the element positions between the outer element centres: `D_h` along the local y-axis, `D_v` along the
-  local z-axis; a single element gives 0
+- The span of the element positions between the outer element centres: `D_v` along the local z-axis, `D_h`
+  along the horizontal direction in which the elements spread most (the local y-axis for an array that faces the local
+  x-axis, as the generators build them; the local y-axis also when the elements spread equally, e.g. on a circle)
+- A single element, row or column gives 0 in the dimension it does not extend in: the size counts the distances between
+  elements, not the extent of an element
 - The array size of TR 38.901 eq. (7.6-8), from which [[init_link_states]] sets the number of rays of the `_LB`
   methods
 
@@ -540,11 +543,9 @@ arma::Col<dtype> quadriga_lib::calc_aperture(const arrayant<dtype> &ant)
     const std::string error_message = qd_arrayant_is_valid_quick(ant);
     if (!error_message.empty())
         throw std::invalid_argument("Input 'ant' is not valid: " + error_message);
-    arma::Col<dtype> size(2, arma::fill::zeros);
-    if (ant.element_pos.n_cols > 0)
-        for (arma::uword i = 0; i < 2; ++i)
-            size[i] = ant.element_pos.row(i + 1).max() - ant.element_pos.row(i + 1).min();
-    return size;
+    double ux, uy, h_lo, h_hi, v_lo, v_hi;
+    qd_arrayant_axes(ant.element_pos, ux, uy, h_lo, h_hi, v_lo, v_hi);
+    return arma::Col<dtype>({(dtype)(h_hi - h_lo), (dtype)(v_hi - v_lo)});
 }
 
 template arma::Col<float> quadriga_lib::calc_aperture(const arrayant<float> &);

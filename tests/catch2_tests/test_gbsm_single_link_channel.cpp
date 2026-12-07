@@ -39,6 +39,7 @@
 
 #ifdef _OPENMP
 #include <omp.h>
+#include "qd_test_flags.hpp"
 #endif
 
 using Catch::Matchers::Message;
@@ -74,8 +75,7 @@ namespace
 
         chan_t run() const
         {
-            return quadriga_lib::gbsm_single_link_channel(*tx, *rx, *r, lg, mob, out, i_freq, T, R, To, Ro, kf, loss, o2,
-                                                          abs);
+            return quadriga_lib::gbsm_single_link_channel(*tx, *rx, *r, lg, mob, out, i_freq, T, R, To, Ro, kf, loss, qdt_flags({{"oxygen", o2}, {"use_absolute_delays", abs}}));
         }
         arma::uword n_snap() const
         {
@@ -117,8 +117,8 @@ namespace
             arma::u32_vec type;
             arma::uvec ind;
             quadriga_lib::ssf_paths(r, lgv, pg, pl, M, a.drift() ? "drift" : "phase", T, R,
-                                    a.kf.empty() ? arma::vec() : kfv, &aod, &eod, &aoa, &eoa, &fbs, &lbs, &type, &ind,
-                                    a.o2);
+                                    a.kf.empty() ? arma::vec() : kfv,
+                                    qdt_flags({{"oxygen", a.o2}}), &aod, &eod, &aoa, &eoa, &fbs, &lbs, &type, &ind);
             std::vector<arma::uword> v;
             for (arma::uword p = 0; p < ind.n_elem; ++p)
                 if (type(p) != 2 || r.power(ind(p), f) > 0.0)
@@ -136,13 +136,13 @@ namespace
             {
                 s.fbs = fbs.cols(sel), s.lbs = lbs.cols(sel);
                 quadriga_lib::get_channels_spherical<double>(*a.tx, *a.rx, T, To, R, Ro, s.fbs, s.lbs, s.gain, s.len, s.M,
-                                                             s.coeff, s.dl, fc, a.abs);
+                                                             s.coeff, s.dl, fc, qdt_flags({{"use_absolute_delays", a.abs}}));
             }
             else
             {
                 const arma::vec a0 = s.ang.col(0), a1 = s.ang.col(1), a2 = s.ang.col(2), a3 = s.ang.col(3);
                 quadriga_lib::get_channels_planar<double>(*a.tx, *a.rx, r.tx_pos, To, r.rx_pos, Ro, a0, a1, a2, a3, s.gain,
-                                                          s.len, s.M, s.coeff, s.dl, fc, a.abs);
+                                                          s.len, s.M, s.coeff, s.dl, fc, qdt_flags({{"use_absolute_delays", a.abs}}));
             }
             out.push_back(s);
         }
@@ -440,7 +440,7 @@ TEST_CASE("gbsm_single_link_channel - taps of data from paths use the default ta
     arma::vec pl;
     arma::cube M;
     arma::u32_vec type;
-    quadriga_lib::ssf_paths(s, arma::vec{-90.0}, pg, pl, M, "drift", {}, {}, {}, nullptr, nullptr,
+    quadriga_lib::ssf_paths(s, arma::vec{-90.0}, pg, pl, M, "drift", {}, {}, {}, {}, nullptr, nullptr,
                             nullptr, nullptr, &fbs, &lbs, &type);
     rays_t d;
     quadriga_lib::gbsm_rays_from_paths(s.center_freq, s.tx_pos, s.rx_pos, fbs, lbs, pg, pl, M, d, "quadriga",
@@ -909,6 +909,8 @@ TEST_CASE("gbsm_single_link_channel - input validation")
                    const arma::vec &kf = arma::vec())
     { CHECK_THROWS_MATCHES(call(tx, rx, x, g, mob, out, f, T, R, To, Ro, kf), std::invalid_argument, Message(m)); };
     CHECK_NOTHROW(call(omni, omni, r, lg, "auto", "taps", 0, {}, {}, {}, {}, {}));
+    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, "auto", "taps", 0, {}, {}, {}, {}, {}, {}, "bogus"),
+                         std::invalid_argument, Message("Input 'flags' has the unknown flag 'bogus'; allowed: 'oxygen', 'use_absolute_delays'."));
 
     SECTION("arrays and rays")
     {
@@ -1081,4 +1083,114 @@ TEST_CASE("gbsm_single_link_channel - an empty position or orientation counts as
                    arma::approx_equal(c.rx_pos, d.rx_pos, "absdiff", 0.0) &&
                    arma::approx_equal(c.rx_orientation, d.rx_orientation, "absdiff", 0.0)));
         }
+}
+
+// Visibility regions at the Tx (TR 38.901 clause 7.6.14.1.3): a 2 x 3 array (two columns of three elements, one port
+// per column) with hand-set regions on ray 1; coefficients and delays of the ports against the element-level channel
+// of the same rays without regions, combined with sqrt(alpha) of eq. (7.6-58) evaluated here. Mobilities "phase" and
+// "drift"; two snapshots with the array turned by 180 deg in heading (the region maps to the mirrored horizontal
+// corner) and an array turned upside down (bank 180 deg: mirrored vertical corner); several regions (corner, edge);
+// the region slice of the frequency i_freq; ray 0 (no region) and an array of one element are not changed
+TEST_CASE("gbsm_single_link_channel - vis_region applies sqrt(alpha) per Tx element before the port weights")
+{
+    const double fc = 3.5e9, lam = 299792458.0 / fc, d = 0.5 * lam, pi = arma::datum::pi;
+    arr_t el = quadriga_lib::generate_antenna<double>("omni", 10.0);
+    quadriga_lib::copy_element(el, 0, {1, 2, 3, 4, 5});
+    el.element_pos.zeros(3, 6);
+    for (arma::uword e = 0; e < 6; ++e)
+        el.element_pos(1, e) = (e < 3 ? -0.5 : 0.5) * d, el.element_pos(2, e) = ((double)(e % 3) - 1.0) * d;
+    el.center_freq = fc;
+    arr_t ports = el;
+    ports.port_weights.zeros(6, 2);
+    for (arma::uword e = 0; e < 6; ++e)
+        ports.port_weights(e, e < 3 ? 0 : 1) = 1.0 / std::sqrt(3.0);
+    const arr_t rx = quadriga_lib::generate_antenna<double>("omni", 10.0);
+
+    rays_t r;
+    r.method = "38.901";
+    r.tx_pos = arma::vec{0.0, 0.0, 10.0}, r.rx_pos = arma::vec{80.0, 30.0, 1.5}, r.center_freq = {fc, 2.0 * fc};
+    r.delay = {20e-9, 55e-9}, r.power = arma::mat({{0.6, 0.6}, {0.4, 0.4}});
+    r.aod = {0.3, -0.5}, r.eod = {-0.1, 0.05}, r.aoa = {2.9, 2.2}, r.eoa = {0.1, -0.02};
+    r.polmat.zeros(8, 2, 2);
+    for (arma::uword i = 0; i < 2; ++i)
+        for (arma::uword k = 0; k < 2; ++k)
+            r.polmat(0, i, k) = 1.0, r.polmat(6, i, k) = -1.0;
+    r.path_type = {2, 2}, r.tap = {9, 12};
+    quadriga_lib::ssf_scatterers(r);
+
+    // sqrt(alpha) of eq. (7.6-58); region (side +y in the GCS or -y, upper or lower, a/W, b/H); the array is mirrored
+    // horizontally by a heading of 180 deg and vertically by a bank of 180 deg (which also mirrors y)
+    auto amp = [&](double side_y, double up, double aw, double bh, bool mirror_h, bool mirror_v)
+    {
+        const double W = d, H = 2.0 * d, a = aw * W, b = bh * H, C = 13.0;
+        const bool hi_h = (side_y > 0.0) != mirror_h, hi_v = (up > 0.0) != mirror_v;
+        const double x0 = hi_h ? 0.5 * d : -0.5 * d, xa = hi_h ? x0 - a : x0 + a, xA = -x0;
+        const double y0 = hi_v ? d : -d, yb = hi_v ? y0 - b : y0 + b, yB = -y0;
+        const double D = std::hypot(xA - xa, yB - yb);
+        arma::vec g(6, arma::fill::ones);
+        if (!(D > 0.0))
+            return g;
+        for (arma::uword e = 0; e < 6; ++e)
+        {
+            const double x = el.element_pos(1, e), y = el.element_pos(2, e);
+            const bool in_x = std::abs(x - x0) <= a + 1e-12, in_y = std::abs(y - y0) <= b + 1e-12;
+            const double dist = (in_x && in_y) ? 0.0 : (!in_x && in_y) ? std::abs(x - xa) : (in_x && !in_y) ? std::abs(y - yb) : std::hypot(x - xa, y - yb);
+            g(e) = std::exp(-0.5 * C * dist / D);
+        }
+        return g;
+    };
+    const std::vector<std::vector<double>> regions = {{1.0, 1.0, 0.5, 0.4}, {-1.0, -1.0, 1.0, 0.5}, {1.0, -1.0, 0.3, 1.0}, {-1.0, 1.0, 0.0, 0.0}};
+    for (const auto &q : regions)
+        for (const char *mob : {"phase", "drift"})
+            for (const arma::uword k : {0, 1})
+            {
+                INFO("region " << q[0] << " " << q[1] << " " << q[2] << " " << q[3] << ", mobility " << mob << ", i_freq " << k);
+                rays_t rv = r;
+                rv.vis_region.ones(4, 2, 2);
+                rv.vis_region(0, 0, 0) = rv.vis_region(0, 0, 1) = 0.0;
+                // slice k holds the region, the other slice none
+                rv.vis_region(0, 1, k) = q[0] * 0.5 * pi, rv.vis_region(1, 1, k) = q[1], rv.vis_region(2, 1, k) = q[2], rv.vis_region(3, 1, k) = q[3];
+                REQUIRE(rv.is_valid() == "");
+                for (const int turn : {0, 1}) // 0: heading 0 and 180 deg in two snapshots; 1: bank 180 deg
+                {
+                    const arma::mat ori = turn == 0 ? arma::mat({{0.0, 0.0}, {0.0, 0.0}, {0.0, pi}}) : arma::mat({pi, 0.0, 0.0}).t();
+                    const arma::mat tx_p = arma::repmat(arma::mat(r.tx_pos), 1, ori.n_cols);
+                    for (arma::uword i_f : {(arma::uword)0, (arma::uword)1})
+                    {
+                        const chan_t ce = quadriga_lib::gbsm_single_link_channel(el, rx, r, {0.0}, mob, "rays", i_f, tx_p, {}, ori);
+                        const chan_t cp = quadriga_lib::gbsm_single_link_channel(ports, rx, rv, {0.0}, mob, "rays", i_f, tx_p, {}, ori);
+                        for (arma::uword t = 0; t < ori.n_cols; ++t)
+                        {
+                            const bool mh = (turn == 0 && t == 1) || turn == 1, mv = turn == 1;
+                            const arma::vec g = (i_f == k) ? amp(q[0], q[1], q[2], q[3], mh, mv) : arma::vec(6, arma::fill::ones);
+                            double d_c = 0.0, d_d = 0.0;
+                            for (arma::uword i = 0; i < 2; ++i)
+                                for (arma::uword p = 0; p < 2; ++p)
+                                {
+                                    std::complex<double> c = 0.0;
+                                    double wd = 0.0, ws = 0.0;
+                                    for (arma::uword e = 3 * p; e < 3 * p + 3; ++e)
+                                    {
+                                        const double ge = (i == 1) ? g(e) : 1.0;
+                                        c += ce.coeff[t](0, e, i) * ge / std::sqrt(3.0);
+                                        wd += ge * ge * ce.delay[t](0, e, i), ws += ge * ge;
+                                    }
+                                    d_c = std::max(d_c, std::abs(cp.coeff[t](0, p, i) - c) / std::abs(ce.coeff[t](0, 0, 0)));
+                                    d_d = std::max(d_d, std::abs(cp.delay[t](0, p, i) - wd / ws) / 55e-9);
+                                }
+                            INFO("turn " << turn << ", snapshot " << t << ", channel frequency " << i_f);
+                            CHECK(d_c < 1e-12);
+                            CHECK(d_d < 1e-12);
+                        }
+                    }
+                }
+            }
+
+    // One element: alpha = 1
+    rays_t rv = r;
+    rv.vis_region.ones(4, 2, 2);
+    rv.vis_region(2, 1, 0) = 0.5, rv.vis_region(3, 1, 0) = 0.4;
+    const chan_t c1 = quadriga_lib::gbsm_single_link_channel(rx, rx, rv, {0.0}, "phase", "rays");
+    const chan_t c0 = quadriga_lib::gbsm_single_link_channel(rx, rx, r, {0.0}, "phase", "rays");
+    CHECK(arma::approx_equal(c1.coeff[0], c0.coeff[0], "absdiff", 0.0));
 }

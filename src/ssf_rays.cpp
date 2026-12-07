@@ -6,10 +6,12 @@
 #include "quadriga_lib.hpp"
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_gbsm.hpp"
+#include "qd_helpers_sns.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -75,7 +77,7 @@ SECTION!*/
 
 /*!MD
 # ssf_rays
-Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clauses 7.6.2.2 and 7.6.16)
+Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clauses 7.6.2.2, 7.6.14.1.3, 7.6.16)
 
 - Splits the clusters of [[ssf_clusters]] into rays and writes one [[gbsm_rays]] object per link: delays, coefficient
   powers, angles, polarization transfer matrices with initial phases, path types and tap indices; `fbs_pos`, `lbs_pos`
@@ -113,6 +115,17 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
   bandwidth and the BS array; a tap holds rays of different delays, so wide bands need the rays, not the taps
 - `"quadriga"`: the polarization matrix refers to the end with the larger z, then x, then y (coordinates within 1 mm
   count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get transposed matrices
+- Visibility regions (flag `"sns_trp"`, TR 38.901 clause 7.6.14.1.3, spatial non-stationarity at the TRP; keys
+  `SNS_*`): a cluster, LOS counted as one, is affected if its value x_n < Pr_sns, with Pr_sns per link from
+  Normal(`SNS_mu`, `SNS_sigma`²) truncated to [0, 1] (exact inverse CDF). An affected cluster is fully visible only
+  in a rectangle a × b at one corner of the Tx array, with $V_n = A \exp(-(P_{max} - P_n)/R) + B + \delta_n$ clipped
+  to [0, 1], a/W uniform in [V_n, 1] and b/H = V_n/(a/W) (A, B, R = `SNS_A`, `SNS_B`, `SNS_R`; δ_n of variance
+  `SNS_delta_var`; A = 0 drops the term); P_n in [dB] is the cluster power at the frequency, LOS as a cluster by its
+  K-factor share; the GR ray shares the LOS region
+  - `vis_region` holds the region relative to the array size and to the cluster: the horizontal side as a global
+    azimuth (left or right of the departure azimuth of the cluster), the vertical side up or down, so that each Tx
+    array applies it in its own orientation ([[gbsm_single_link_channel]]); the draws are the same for all
+    frequencies, V_n follows the cluster powers of each frequency
 
 ## Declaration:
 ```
@@ -135,13 +148,13 @@ void quadriga_lib::ssf_rays(
     const std::string &method = "38.901",
     arma::uword i_freq = 0,
     const arma::cx_mat &gr_eps = arma::cx_mat(),
-    bool pol_variability = false,
-    bool random_phase = true);
+    const flag_list &flags = {"random_phase"},
+    const arma::mat &rnd_cluster = arma::mat());
 ```
 
 ## Inputs:
 - **`scenpar`** — Scenario parameters; used: `NumClusters`, `NumSubPaths`, the `PerCluster*` keys, `GR_enabled`,
-  `PolVar_sigma`
+  `PolVar_sigma`, the `SNS_*` keys with `"sns_trp"`
 - **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`center_freq`** — Carrier frequencies in [Hz]; `[n_freq]`
@@ -159,9 +172,15 @@ void quadriga_lib::ssf_rays(
 - **`i_freq`** *(optional)* — TR methods: index into `center_freq`, 0-based; `"quadriga"`: must be 0
 - **`gr_eps`** *(optional)* — Ground permittivity from [[lsp_generate]]; required if
   `GR_enabled`, else ignored; `[n_link, n_freq]`
-- **`pol_variability`** *(optional)* — TR methods: polarization power variability of clause 7.6.16 on the NLOS rays,
-  with std `PolVar_sigma` (key default 0: no effect)
-- **`random_phase`** *(optional)* — `false`: all initial phases 0
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"random_phase"}`; a given
+  list replaces the default list
+  - `"pol_variability"`: TR methods: polarization power variability of clause 7.6.16 on the NLOS rays, with std
+    `PolVar_sigma` (key default 0: no effect)
+  - `"random_phase"`: random initial phases; without it, all initial phases 0
+  - `"sns_trp"`: visibility regions at the Tx (see above), written to `vis_region` of the rays; needs `rnd_cluster`;
+    all methods
+- **`rnd_cluster`** *(optional)* — Shared `"cluster"` set of [[gbsm_draw]] drawn with the flag `"sns_trp"` of
+  [[gbsm_init]]; required by `"sns_trp"`, else ignored; `[n_link, 13·N + 5]`
 
 ## Output:
 - **`rays`** — Ray data, one entry per link, TR methods at frequency `i_freq` only; resized to `n_link`, existing
@@ -191,8 +210,8 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
                             const std::string &method,
                             arma::uword i_freq,
                             const arma::cx_mat &gr_eps,
-                            bool pol_variability,
-                            bool random_phase)
+                            const flag_list &flags,
+                            const arma::mat &rnd_cluster)
 {
     const arma::mat tx_pos = tx_pos_in.view<double>();
     const arma::mat rx_pos = rx_pos_in.view<double>();
@@ -202,8 +221,11 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
     const qd_gbsm_method_t mt = qd_gbsm_method(method);
     const bool m_tr = mt.tr, m_mf = mt.mf, m_qd = mt.qd, lb = mt.lb;
     const bool pol_qd = m_qd; // rotation polarization model of QuaDRiGa
+    flags.check({"pol_variability", "random_phase", "sns_trp"});
+    const bool pol_variability = flags.has("pol_variability"), random_phase = flags.has("random_phase");
+    const bool sns_trp = flags.has("sns_trp");
     if (pol_variability && m_qd)
-        throw std::invalid_argument("Input 'pol_variability' applies to the TR methods only.");
+        throw std::invalid_argument("Flag 'pol_variability' applies to the TR methods only.");
 
     std::unordered_map<std::string, double> sp = scenpar;
     quadriga_lib::scenpar_validate(sp, nullptr, nullptr, true);
@@ -242,6 +264,26 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
                                     std::to_string(n_gen) + ", 1] for 'quadriga'.");
     if (G)
         qd_gbsm_check_gr(gr_eps, n_link, F, tx, rx);
+    // Visibility regions at the Tx (TR 38.901 clause 7.6.14.1.3): the shared "cluster" set with its SNS columns
+    qd_sns_par snsp;
+    if (sns_trp)
+    {
+        const arma::uword n_c = 9 * N + (arma::uword)qd_sns_n_gen(N);
+        if (rnd_cluster.n_rows != n_link || rnd_cluster.n_cols != n_c)
+            throw std::invalid_argument("Input 'rnd_cluster' must have size [n_link, " + std::to_string(n_c) +
+                                        "] for 'sns_trp': the shared \"cluster\" set drawn with the flag 'sns_trp'.");
+        if (!rnd_cluster.is_finite())
+            throw std::invalid_argument("Input 'rnd_cluster' must be finite.");
+        for (arma::uword c = 9 * N; c < n_c; ++c)
+        {
+            if ((c >= 10 * N && c < 11 * N) || c == 13 * N + 1) // delta values, Normal
+                continue;
+            if (arma::any(rnd_cluster.col(c) < 0.0) || arma::any(rnd_cluster.col(c) > 1.0))
+                throw std::invalid_argument("Values of the uniform SNS columns of 'rnd_cluster' must be in [0, 1].");
+        }
+        snsp.mu = sp.at("SNS_mu"), snsp.sigma = sp.at("SNS_sigma"), snsp.A = sp.at("SNS_A"), snsp.B = sp.at("SNS_B");
+        snsp.R = sp.at("SNS_R"), snsp.delta_std = std::sqrt(sp.at("SNS_delta_var"));
+    }
 
     // Values used: the TR methods read frequency i_freq (geometry slice i_freq for "38.901_MF", else 0), "quadriga"
     // all frequencies
@@ -283,7 +325,7 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
     for (const gbsm_rays &r : rays)
         check(r.tx_pos), check(r.rx_pos), check(r.center_freq), check(r.delay), check(r.power), check(r.aod),
             check(r.eod), check(r.aoa), check(r.eoa), check(r.polmat), check(r.path_type), check(r.tap),
-            check(r.gr_eps), check(r.fbs_pos), check(r.lbs_pos), check(r.fallback);
+            check(r.gr_eps), check(r.fbs_pos), check(r.lbs_pos), check(r.fallback), check(r.vis_region);
 
     if (rays.size() != n_link)
         rays.resize(n_link);
@@ -390,6 +432,31 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
                 r.polmat(0, 1, o) = R_par.real() / R, r.polmat(1, 1, o) = R_par.imag() / R,
                                r.polmat(6, 1, o) = -R_perp.real() / R, r.polmat(7, 1, o) = -R_perp.imag() / R;
         }
+
+        // Visibility regions: one per cluster slot and frequency (powers of that frequency, LOS as a cluster), copied
+        // to the rays of the slot (ray layout 0 LOS, 1 GR, then 1 + G + n·M + m); GR takes the LOS region
+        if (sns_trp)
+        {
+            r.vis_region.set_size(4, n_ray, Fo);
+            arma::vec Ps(n_slot), As(n_slot);
+            arma::mat reg;
+            for (arma::uword s = 0; s < n_slot; ++s)
+                As(s) = aod(l, s, g);
+            for (arma::uword k = k0; k <= k1; ++k)
+            {
+                for (arma::uword s = 0; s < n_slot; ++s)
+                    Ps(s) = power(l, s, k);
+                qd_sns_link_regions(snsp, Ps, As, G, N, rnd_cluster, l, reg);
+                double *V = r.vis_region.slice_memptr(k - k0);
+                for (arma::uword i = 0; i < n_ray; ++i)
+                {
+                    const arma::uword s = (i < 1 + G) ? i : 1 + G + (i - 1 - G) / M;
+                    std::memcpy(V + 4 * i, reg.colptr(s), 4 * sizeof(double));
+                }
+            }
+        }
+        else if (!r.vis_region.empty())
+            r.vis_region.reset();
         if (N == 0)
             return;
 

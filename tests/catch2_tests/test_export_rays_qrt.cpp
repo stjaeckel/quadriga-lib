@@ -149,7 +149,7 @@ double compare_all(const std::string &fn, const quadriga_lib::layout &L, const a
                    size_t &n_empty)
 {
     arma::umat idx;
-    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, false, false, true, &idx);
+    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, "link_gain", &idx);
     double worst = 0.0;
     n_compared = 0, n_empty = 0;
     QD_DIAG("\n# diag: export_rays_qrt, file CIR vs stage 3 (error over the bound)\n");
@@ -275,7 +275,7 @@ TEST_CASE("export_rays_qrt - the CIRs read back give the channels of stage 3 at 
     const std::string fn = F.path("a.qrt");
     const arma::vec shift = quadriga_lib::export_rays_qrt(fn, L);
     size_t n_compared = 0, n_empty = 0;
-    CHECK(compare_all(fn, L, shift, quadriga_lib::generate_rays(L, {}, true), n_compared, n_empty) <= 1.0);
+    CHECK(compare_all(fn, L, shift, quadriga_lib::generate_rays(L, {}, "scatterers"), n_compared, n_empty) <= 1.0);
     CHECK(n_compared == 3 * 2 + 3 * 3 * 1 + 3 * 1); // UT1: 2 panels x 3 Tx nodes; UT2: 3 rows x 3; UT3: 3
     CHECK(n_empty == 0);
 }
@@ -303,7 +303,7 @@ TEST_CASE("export_rays_qrt - a moved UT from a file has the channel of its rays 
     QD_DIAG("\n# diag: export_rays_qrt, moved UT from the file vs the rays at the drop link gain\n");
     QD_DIAG("tx_node,rx_node,freq,distance_m,link_gain_dB,rel_error\n");
     arma::umat idx;
-    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, false, false, true, &idx);
+    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, "link_gain", &idx);
     size_t n_moved = 0;
     for (arma::uword j = 0; j < C.size(); ++j)
     {
@@ -344,7 +344,7 @@ TEST_CASE("export_rays_qrt - a ground reflection is kept at the drop, moving it 
     const qd_layout_files F("export_rays_qrt_gr");
     const std::string fn = F.path("a.qrt");
     const arma::vec shift = quadriga_lib::export_rays_qrt(fn, L);
-    const rays_t rays = quadriga_lib::generate_rays(L, {}, true);
+    const rays_t rays = quadriga_lib::generate_rays(L, {}, "scatterers");
     REQUIRE(arma::accu(rays[0][0].path_type == 1) == 1);
     size_t n_compared = 0, n_empty = 0;
     CHECK(compare_all(fn, L, shift, rays, n_compared, n_empty) <= 1.0);
@@ -365,7 +365,7 @@ TEST_CASE("export_rays_qrt - pairing exports the paired pairs, other CIRs of an 
     const std::string fn = F.path("a.qrt");
     const arma::vec shift = quadriga_lib::export_rays_qrt(fn, L);
     size_t n_compared = 0, n_empty = 0;
-    CHECK(compare_all(fn, L, shift, quadriga_lib::generate_rays(L, {}, true), n_compared, n_empty) <= 1.0);
+    CHECK(compare_all(fn, L, shift, quadriga_lib::generate_rays(L, {}, "scatterers"), n_compared, n_empty) <= 1.0);
     CHECK(n_compared == 2 * 2 + 3 + 3); // BS1 (2 sectors) with the 2 panels of UT1, BS2 with 3 rows of UT2, 3 Tx nodes with UT3
     CHECK(n_empty == 3 + 1); // BS1: the 3 rows of UT2; BS2: UT1
 
@@ -373,7 +373,7 @@ TEST_CASE("export_rays_qrt - pairing exports the paired pairs, other CIRs of an 
     L.pairing = {{1, 1, 1}, {0, 1, 2}};
     quadriga_lib::init_link_states(L);
     const arma::vec s2 = quadriga_lib::export_rays_qrt(fn, L);
-    CHECK(compare_all(fn, L, s2, quadriga_lib::generate_rays(L, {}, true), n_compared, n_empty) <= 1.0);
+    CHECK(compare_all(fn, L, s2, quadriga_lib::generate_rays(L, {}, "scatterers"), n_compared, n_empty) <= 1.0);
     CHECK(n_compared == 2 + 3 + 1);
     CHECK(n_empty == 5);
 }
@@ -385,13 +385,13 @@ TEST_CASE("export_rays_qrt - given rays with or without scatterers give the file
     const qd_layout_files F("export_rays_qrt_given");
     const std::string a = F.path("a.qrt"), b = F.path("b.qrt"), c = F.path("c.qrt");
     const arma::vec s = quadriga_lib::export_rays_qrt(a, L);
-    CHECK(qd_layout_same_data(quadriga_lib::export_rays_qrt(b, L, quadriga_lib::generate_rays(L, {}, true)), s, 1e-12));
+    CHECK(qd_layout_same_data(quadriga_lib::export_rays_qrt(b, L, quadriga_lib::generate_rays(L, {}, "scatterers")), s, 1e-12));
     CHECK(qd_layout_same_data(quadriga_lib::export_rays_qrt(c, L, quadriga_lib::generate_rays(L)), s, 1e-12));
     CHECK(same_data(a, b));
     CHECK(same_data(a, c));
 
     // Edited rays are what the file holds: the path gains of one link scaled by 4
-    rays_t r = quadriga_lib::generate_rays(L, {}, true);
+    rays_t r = quadriga_lib::generate_rays(L, {}, "scatterers");
     r[0][0].power *= 4.0;
     quadriga_lib::export_rays_qrt(b, L, r);
     std::vector<arma::mat> pa, pb;
@@ -417,7 +417,7 @@ TEST_CASE("export_rays_qrt - sites in several batches of generated rays give the
     const qd_layout_files F("export_rays_qrt_batches");
     const std::string a = F.path("a.qrt"), b = F.path("b.qrt");
     const arma::vec s = quadriga_lib::export_rays_qrt(a, L);
-    CHECK(qd_layout_same_data(quadriga_lib::export_rays_qrt(b, L, quadriga_lib::generate_rays(L, {}, true)), s, 1e-12));
+    CHECK(qd_layout_same_data(quadriga_lib::export_rays_qrt(b, L, quadriga_lib::generate_rays(L, {}, "scatterers")), s, 1e-12));
     CHECK(same_data(a, b));
 }
 
@@ -563,7 +563,7 @@ TEST_CASE("export_rays_qrt - each row takes the rays of its segment")
     L.rx.scenario[4] = "UMa_NLOS";
     quadriga_lib::init_link_states(L);
     REQUIRE(L.links.n_link() == 8);
-    const rays_t rays = quadriga_lib::generate_rays(L, {}, true);
+    const rays_t rays = quadriga_lib::generate_rays(L, {}, "scatterers");
     const qd_layout_files F("export_rays_qrt_segments");
     const std::string fn = F.path("a.qrt");
     const arma::vec shift = quadriga_lib::export_rays_qrt(fn, L, rays);
@@ -574,8 +574,7 @@ TEST_CASE("export_rays_qrt - each row takes the rays of its segment")
             continue;
         const arma::uword s = L.links.i_tx[l], seg = L.links.i_segment[l];
         arma::umat idx;
-        const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, {rays[l]}, arma::uvec{l}, {}, {}, "rays", "drift", 0.5, false, false,
-                                                                           true, &idx);
+        const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, {rays[l]}, arma::uvec{l}, {}, {}, "rays", "drift", 0.5, "link_gain", &idx);
         for (arma::uword j = 0; j < C.size(); ++j)
         {
             REQUIRE(C[j].n_snap() == (seg == 0 ? 2u : 1u));

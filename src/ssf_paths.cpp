@@ -44,8 +44,8 @@ Antenna-free paths of one link at one position
   conjugated one). Fallback rays have their longer polyline, also at the positions of `rays`
 - Path gain per frequency: the coefficient power; with `kf_ratio` LOS and GR are rescaled against NLOS so that the
   K-factor of the coefficient powers changes by `kf_ratio`, LOS + NLOS keep their sum; times `10^(link_gain_dB / 10)`;
-  with `oxygen` times the absorption of TR 38.901 clause 7.6.1 (Table 7.6.1-1 at each frequency) over each path's own
-  length, at the carrier only (no in-band variation of eq. (7.6-2))
+  with the flag `"oxygen"` times the absorption of TR 38.901 clause 7.6.1 (Table 7.6.1-1 at each frequency) over each
+  path's own length, at the carrier only (no in-band variation of eq. (7.6-2))
 - The offset τ_Δ of eq. (7.6-1) is not added: NLOS delays with the absolute time of arrival (`abs_toa` of
   [[ssf_clusters]]; [[generate_rays]] always passes it, and all shipped v19 NLOS and O2I files define it) already
   contain it as Δτ. TR 38.901 clause 7.6.3.2 sets τ_Δ = Δτ with clause 7.6.9; its use in clause 7.6.1 is an
@@ -70,6 +70,7 @@ void quadriga_lib::ssf_paths(
     const double_mat &tx_pos = {},
     const double_mat &rx_pos = {},
     const double_list &kf_ratio = {},
+    const flag_list &flags = {},
     arma::vec *aod = nullptr,
     arma::vec *eod = nullptr,
     arma::vec *aoa = nullptr,
@@ -77,8 +78,7 @@ void quadriga_lib::ssf_paths(
     arma::mat *fbs_pos = nullptr,
     arma::mat *lbs_pos = nullptr,
     arma::u32_vec *path_type = nullptr,
-    arma::uvec *ray_ind = nullptr,
-    bool oxygen = false);
+    arma::uvec *ray_ind = nullptr);
 ```
 
 ## Inputs:
@@ -87,7 +87,8 @@ void quadriga_lib::ssf_paths(
 - **`mobility`** *(optional)* — `"phase"`, `"drift"` or `"auto"` (see Terms)
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx position in [m]; omitted: the positions of `rays`; `[3, 1]` or `[1, 3]`
 - **`kf_ratio`** *(optional)* — KF(position) / KF(drop), >= 0, per frequency; omitted: 1; `[n_freq]`
-- **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
 
 ## Outputs:
 - **`path_gain`** — Path gains (linear); `[n_path, n_freq]`
@@ -114,6 +115,7 @@ void quadriga_lib::ssf_paths(const gbsm_rays &rays,
                              const double_mat &tx_pos_in,
                              const double_mat &rx_pos_in,
                              const double_list &kf_ratio_in,
+                             const flag_list &flags,
                              arma::vec *aod,
                              arma::vec *eod,
                              arma::vec *aoa,
@@ -121,8 +123,7 @@ void quadriga_lib::ssf_paths(const gbsm_rays &rays,
                              arma::mat *fbs_pos,
                              arma::mat *lbs_pos,
                              arma::u32_vec *path_type,
-                             arma::uvec *ray_ind,
-                             bool oxygen)
+                             arma::uvec *ray_ind)
 {
     const arma::mat tx_pos = tx_pos_in.view<double>();
     const arma::mat rx_pos = rx_pos_in.view<double>();
@@ -146,6 +147,8 @@ void quadriga_lib::ssf_paths(const gbsm_rays &rays,
     if (!kf_ratio.empty() && kf_ratio.n_elem != n_freq)
         throw std::invalid_argument("Input 'kf_ratio' must have n_freq elements.");
     qd_check_finite_nonneg(kf_ratio.memptr(), kf_ratio.n_elem, "kf_ratio");
+    flags.check({"oxygen"});
+    const bool oxygen = flags.has("oxygen");
     auto check = [&](const auto *out, const char *name)
     {
         qd_check_alias(out, name, &rays.tx_pos, &rays.rx_pos, &rays.center_freq, &rays.delay, &rays.power, &rays.aod,

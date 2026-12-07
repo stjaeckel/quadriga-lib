@@ -22,7 +22,7 @@ Rays of the propagation links of a layout (stage 2 of the channel pipeline)
 
 ## Usage:
 ```
-rays = quadriga_lib.generate_rays( layout, i_link, scatterers );
+rays = quadriga_lib.generate_rays( layout, i_link, flags );
 ```
 
 ## Inputs:
@@ -30,7 +30,9 @@ rays = quadriga_lib.generate_rays( layout, i_link, scatterers );
   member that determines the links changed since then, or if the sizes of its members do not match
 - **`i_link`** — Propagation links, 1-based, without repetition; `[]` = all (none for links without entries); default:
   `[]`; `[n_out]`
-- **`scatterers`** — Solve the first- and last-bounce scatterers, needed for the mobility `'drift'`; default: `false`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'scatterers'`: solve the first- and last-bounce scatterers, needed for the mobility `'drift'`
 
 ## Outputs:
 - **`rays`** — Rays per link and frequency, a cell array `[n_out, 1]` of `1xN` struct arrays with the fields of
@@ -38,8 +40,10 @@ rays = quadriga_lib.generate_rays( layout, i_link, scatterers );
 
 ## Notes:
 - **Chain**: [[gbsm_init]] and [[gbsm_draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard
-  deviation), [[lsp_generate]], [[ssf_clusters]], [[ssf_rays]] and, with `scatterers`, [[ssf_scatterers]], once for the
-  links of one site, image, conf and seed
+  deviation), [[lsp_generate]], [[ssf_clusters]], [[ssf_rays]] and, with the flag `'scatterers'`, [[ssf_scatterers]],
+  once for the links of one site, image, conf and seed
+- **Visibility regions** (`sns_trp` of the links, flag `'sns_trp'` of [[init_link_states]]): the shared `'cluster'` set
+  with the columns of the regions and [[ssf_rays]] with the flag `'sns_trp'`, so the rays hold `vis_region`
 - **Position**: the first row of the segment of the terminal and the site (moved by its wrap image) at the same time; a
   moving site is sampled at the time of the row, without times on the Rx track at the row of the same index. A site with
   more than one row or a speed uses dual mobility; the other sites are not affected
@@ -68,10 +72,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     const quadriga_lib::layout layout = qd_mex_struct2layout(prhs[0], false, "layout");
     const arma::uvec i_link = (nrhs < 2) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[1], "i_link"); // 1-based -> 0-based
-    const bool scatterers = (nrhs < 3) ? false : qd_mex_get_scalar<bool>(prhs[2], "scatterers", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 3) ? nullptr : prhs[2], {}, "flags");
 
     std::vector<std::vector<quadriga_lib::gbsm_rays>> rays;
-    CALL_QD(rays = quadriga_lib::generate_rays(layout, i_link, scatterers));
+    CALL_QD(rays = quadriga_lib::generate_rays(layout, i_link, flags));
 
     plhs[0] = qd_mex_rays2cell(std::move(rays));
 }

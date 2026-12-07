@@ -71,7 +71,7 @@ def segments(case, seed, method, mobility, work_dir, tag='w', shift=0, overlap=0
     out = {}
     for v in ('A', 'B'):
         L = layout(case, v, seed, method, work_dir, tag)
-        rays = qd.layout.generate_rays(L, scatterers=(mobility == 'drift'))
+        rays = qd.layout.generate_rays(L, flags=["scatterers"] if (mobility == 'drift') else [])
         ch, _ = qd.layout.get_channels_from_rays(L, rays, times=t, output='rays', mobility=mobility, stack=True)
         out[v] = _stack(ch[0], rays[0][0])
     change = int(np.sum(s < LA - 1e-9))
@@ -81,7 +81,7 @@ def segments(case, seed, method, mobility, work_dir, tag='w', shift=0, overlap=0
     out.update(s=s, nA=nA, change=change, n_r=int(np.floor(overlap * change + 0.5)))
     if with_lib:            # the channel of the library for the track with both segments (ramp ending at the change row)
         L = layout(case, 'AB', seed, method, work_dir, tag)
-        rays = qd.layout.generate_rays(L, scatterers=(mobility == 'drift'))
+        rays = qd.layout.generate_rays(L, flags=["scatterers"] if (mobility == 'drift') else [])
         lr, _ = qd.layout.get_channels_from_rays(L, rays, times=t, output='rays', mobility=mobility, stack=False, overlap=overlap)
         lt, _ = qd.layout.get_channels_from_rays(L, rays, times=t, output='taps', mobility=mobility, stack=True, overlap=overlap)
         out['lib_rays'], out['lib_taps'] = lr[0], lt[0]

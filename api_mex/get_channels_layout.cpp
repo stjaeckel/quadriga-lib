@@ -27,7 +27,7 @@ Channel coefficients of a layout in one call
 ## Usage:
 ```
 [ channels, chan_ind ] = quadriga_lib.get_channels_layout( layout, i_tx_node, times, output, ...
-    mobility, overlap, oxygen, link_gain, method, seed, config_dirs );
+    mobility, overlap, flags, method, seed, config_dirs );
 ```
 
 ## Inputs:
@@ -40,9 +40,11 @@ Channel coefficients of a layout in one call
 - **`mobility`** — `'phase'`, `'drift'` or `'auto'`; default: `'auto'`
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
-- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays with
-  `link_gain` = false; default: false
-- **`link_gain`** — false: without the link gain, as in [[get_channels_from_rays]]; default: true
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default (omitted or `[]`): `{'link_gain'}`; `{}` = none; a given list replaces the default list
+  - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays without
+    `'link_gain'`
+  - `'link_gain'`: the link gain in the coefficients, as in [[get_channels_from_rays]]
 - **`method`** — `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` or `'quadriga'`; `''` = the method of filled links, else `'38.901'`; another
   method than that of filled links raises an error; default: `''`
 - **`seed`** — Master seed for empty links, as in [[init_link_states]]; with filled links only -1; default: -1
@@ -85,7 +87,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 1 || nrhs > 11)
+    if (nrhs < 1 || nrhs > 10)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 2)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -96,16 +98,15 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string output = (nrhs < 4) ? std::string("taps") : qd_mex_get_string(prhs[3], "taps", "output");
     const std::string mobility = (nrhs < 5) ? std::string("auto") : qd_mex_get_string(prhs[4], "auto", "mobility");
     const double overlap = (nrhs < 6) ? 0.5 : qd_mex_get_scalar<double>(prhs[5], "overlap", 0.5);
-    const bool oxygen = (nrhs < 7) ? false : qd_mex_get_scalar<bool>(prhs[6], "oxygen", false);
-    const bool link_gain = (nrhs < 8) ? true : qd_mex_get_scalar<bool>(prhs[7], "link_gain", true);
-    const std::string method = (nrhs < 9) ? std::string() : qd_mex_get_string(prhs[8], "", "method");
-    const arma::sword seed = (nrhs < 10) ? -1 : (arma::sword)qd_mex_get_seed(prhs[9], "seed");
-    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 11) ? nullptr : prhs[10]);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 7) ? nullptr : prhs[6], {"link_gain"}, "flags");
+    const std::string method = (nrhs < 8) ? std::string() : qd_mex_get_string(prhs[7], "", "method");
+    const arma::sword seed = (nrhs < 9) ? -1 : (arma::sword)qd_mex_get_seed(prhs[8], "seed");
+    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 10) ? nullptr : prhs[9]);
 
     std::vector<quadriga_lib::channel<double>> channels;
     arma::umat chan_ind;
     arma::umat *p_chan_ind = (nlhs > 1) ? &chan_ind : nullptr;
-    CALL_QD(channels = quadriga_lib::get_channels_layout(layout, i_tx_node, times, output, mobility, overlap, oxygen, link_gain, method, seed, config_dirs,
+    CALL_QD(channels = quadriga_lib::get_channels_layout(layout, i_tx_node, times, output, mobility, overlap, flags, method, seed, config_dirs,
                                                          p_chan_ind));
 
     plhs[0] = qd_mex_channel2struct(channels);

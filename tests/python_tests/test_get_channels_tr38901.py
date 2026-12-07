@@ -89,7 +89,7 @@ class test_case(unittest.TestCase):
         self.assertEqual(len(b[0]["coeff"]), 3)
         npt.assert_allclose(np.linalg.norm(b[0]["rx_pos"][:, 2] - b[0]["rx_pos"][:, 0]), 0.1, atol=1e-9)
         self.assertEqual(len(quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", time_grid=[0.002], **kw)[0][0]["coeff"]), 3)
-        c = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, los="nlos", output="rays", link_gain=False, **kw)
+        c = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, los="nlos", output="rays", flags=["wrap"], **kw)
         self.assertTrue(np.all(c[2]["links"]["los"] == 0))
         self.assertIn("path_gain", c[0][0])
         c_on = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, los="nlos", output="rays", **kw)[0]
@@ -100,7 +100,7 @@ class test_case(unittest.TestCase):
         o0 = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 3.5e9, indoor=[1.0], o2i_low=0.0, **kw)[1]
         o1 = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 3.5e9, indoor=[1.0], o2i_low=1.0, **kw)[1]
         self.assertTrue(np.all(o1 > o0))  # the low-loss building model at all UTs
-        f = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, uplink=True, config_dirs=None, **kw)[0]
+        f = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, flags=["link_gain", "uplink", "wrap"], config_dirs=None, **kw)[0]
         self.assertEqual(f[0]["coeff"][0].shape[:2], (2, 2))
         npt.assert_array_equal(f[0]["tx_pos"], quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, **kw)[0][0]["rx_pos"])
         g = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, stack=True, **kw)[0]
@@ -116,19 +116,19 @@ class test_case(unittest.TestCase):
         # 60 GHz: gain_dB and the channels as attach_terminals and get_channels_layout with the same flag; off by default
         kw = dict(n_ut=1, seed=5, grid=[0])
         gains = []
-        for flag, args in ((False, {}), (False, {"oxygen": None}), (True, {"oxygen": True})):
+        for flag, args in ((False, {}), (False, {"flags": None}), (True, {"flags": ["link_gain", "oxygen", "wrap"]})):
             chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 60e9, **kw, **args)
-            node, _, g = quadriga_lib.layout.attach_terminals(layout, oxygen=flag)
+            node, _, g = quadriga_lib.layout.attach_terminals(layout, flags=["oxygen"] if flag else [])
             npt.assert_allclose(gain_dB, g, rtol=0, atol=1e-10)
             npt.assert_array_equal(chan_ind[0], node)
-            ref = quadriga_lib.layout.get_channels_layout(layout, i_tx_node=node, oxygen=flag)[0]
+            ref = quadriga_lib.layout.get_channels_layout(layout, i_tx_node=node, flags=(["oxygen"] if flag else []) + ["link_gain"])[0]
             self.assertEqual([c["name"] for c in chan], [c["name"] for c in ref])  # still the downlink
             for a, b in zip(chan, ref):
                 npt.assert_allclose(a["coeff"][0], b["coeff"][0], rtol=0, atol=1e-12 * np.max(np.abs(b["coeff"][0])))
             gains.append(gain_dB)
         self.assertTrue(np.all(gains[2] < gains[0]))
-        with self.assertRaisesRegex(TypeError, "Input 'oxygen' must be a bool or None."):
-            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", oxygen=1)
+        with self.assertRaisesRegex(TypeError, "Input 'flags' must be a str, a list of str or None."):
+            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", flags=1)
 
     def test_arrays_per_frequency(self):
         # A list with one array per frequency: per-band grip losses of TR 38.901 Table 7.6.14.2-2 (grip 3, location 4:
@@ -167,7 +167,7 @@ class test_case(unittest.TestCase):
         # the nearest wrap image at 133.97 m
         P = np.array([[1000.0, 100.0], [0.0, 50.0], [1.5, np.nan]])
         chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 3.5e9, n_ut=0, seed=5, grid=[0, np.nan, 1],
-                                                                    ut_pos=P, wrap=False)
+                                                                    ut_pos=P, flags=["link_gain"])
         self.assertEqual(len(chan), 2)
         self.assertEqual(gain_dB.shape, (2, 1))
         npt.assert_array_equal(layout["rx"]["pos"][:2], P[:2])
@@ -182,8 +182,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, grid=[0])
         with self.assertRaisesRegex(ValueError, r"Input 'ut_pos' must have 3 rows \(x, y, z\), but has 2."):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, grid=[0], ut_pos=np.zeros((2, 1)))
-        with self.assertRaisesRegex(TypeError, "Input 'wrap' must be a bool"):
-            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", grid=[0], wrap=0)
+        with self.assertRaisesRegex(TypeError, "Input 'flags' must be a str or a list of str."):
+            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", grid=[0], flags=["link_gain", 0])
         with self.assertRaisesRegex(ValueError, "Input 'ut_pos': the UT of column 0 is at the position of site 'BS1'"):  # no link
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", n_ut=0, grid=[0], ut_pos=[0.0, 0.0, 25.0])
 
@@ -201,8 +201,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", grid=[0], time_grid=[1, 2, 3])
         with self.assertRaisesRegex(ValueError, "Input 'los' must be 'auto', 'los' or 'nlos'."):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", los="LOS")
-        with self.assertRaisesRegex(TypeError, "Input 'link_gain' must be a bool or None."):
-            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", link_gain="yes")
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'link_gain', 'uplink', 'oxygen', 'wrap'."):
+            quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", flags="yes")
 
 
 if __name__ == "__main__":

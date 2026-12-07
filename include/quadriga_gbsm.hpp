@@ -93,9 +93,7 @@ namespace quadriga_lib
         const std::string &preset = "Comb256",                  // SOS preset, see sos_preset
         const double_mat &tx_pos = {},                          // Optional: Tx positions for the bias removal, [3, 1], [1, 3] or [3, n_link]; "lsf" only
         const double_mat &rx_pos = {},                          // Optional: Rx positions for the bias removal (2D: one floor), [3, n_link]; "lsf" only
-        bool dual_mobility = false,                             // "lsf": Tx and Rx both move, the Tx side is a second device
-        bool remove_bias = true,                                // "lsf": remove the sample mean over the positions
-        bool horizontal = true,                                 // "lsf": 2D bias removal in the x-y plane (TR); false: 3D (legacy)
+        const flag_list &flags = {"remove_bias", "horizontal"}, // "lsf": options "dual_mobility" (Tx side a second device), "remove_bias" (sample mean over the positions), "horizontal" (2D bias removal, TR; without: 3D, legacy); shared "cluster" set: "sns_trp" (13·N + 5 columns with the visibility regions, TR 7.6.14.1.3)
         arma::mat *rotation = nullptr);                         // Optional output: random rotation of the frequency set, [3, 3]; nullptr = no rotation
 
     // Spatially correlated normalized random values of one random set at a set of links
@@ -114,8 +112,7 @@ namespace quadriga_lib
         const std::string &preset = "Comb256",                  // Must match gbsm_init
         const arma::u32_vec &floor_id = arma::u32_vec(),        // Optional: Floor index per link, [n_link]; empty = all on one floor; 2D only
         const double_list &center_freq = {},                    // Optional: Carrier frequencies in [Hz], [n_freq]; required by the shared "ray" set, same list as for ssf_rays
-        bool dual_mobility = false,                             // Tx and Rx both move: the Tx side is a second device
-        bool horizontal = true);                                // true: 2D correlation in the x-y plane (TR); false: 3D (legacy)
+        const flag_list &flags = {"horizontal"});               // Options "dual_mobility" (Tx and Rx both move), "horizontal" (2D correlation in the x-y plane, TR; without: 3D, legacy)
 
     // ---- Large-scale fading ----
     // Large-scale generators ("lsf" set of gbsm_init and gbsm_draw): see the set table in the gbsm_draw documentation
@@ -148,13 +145,12 @@ namespace quadriga_lib
         const double_mat &rx_pos,                               // Rx positions, [3, n_link]
         const arma::mat &rnd,                                   // Random values from gbsm_draw ("lsf"), [n_link, 11]
         const arma::mat &sf_sigma_dB = arma::mat(),             // Optional: SF std in [dB] from path_loss, replaces the scenpar value, [n_link, n_freq]
+        const flag_list &flags = {"cholesky", "clip_spreads"},  // Options "cholesky" (Cholesky in TR order; without: symmetric square root, legacy), "clip_spreads" (AS to 104 deg, ES to 52 deg, TR step 4)
         arma::vec *abs_toa = nullptr,                           // Optional output: Absolute TOA offset in [s], 0 if disabled, [n_link]
         arma::cx_mat *gr_eps = nullptr,                         // Optional output: Ground permittivity, imaginary part >= 0, TR eq. 7.6-40: conj(gr_eps), [n_link, n_freq]
         arma::mat *eod_offset_deg = nullptr,                    // Optional output: EoD offset in [deg], positive = up, [n_link, n_freq]
         arma::cube *lsp_mu = nullptr,                           // Optional output: Mean in the log domain (lg or dB), [n_link, n_freq, 8]
-        arma::cube *lsp_sigma = nullptr,                        // Optional output: Std in the log domain, [n_link, n_freq, 8]
-        bool cholesky = true,                                   // true: Cholesky in TR order; false: symmetric square root (legacy)
-        bool clip_spreads = true);                              // Clip AS to 104 deg, ES to 52 deg (TR step 4)
+        arma::cube *lsp_sigma = nullptr);                       // Optional output: Std in the log domain, [n_link, n_freq, 8]
 
     // LOS probability of a set of links, TR 38.901 Table 7.4.2-1 and other named models
     // - Models: "38.901_RMa", "38.901_UMi", "38.901_UMa", "38.901_InH_Mixed", "38.901_InH_Open",
@@ -242,6 +238,8 @@ namespace quadriga_lib
         arma::mat fbs_pos;             // First-bounce scatterer positions in [m], [3, n_ray]; empty until ssf_scatterers
         arma::mat lbs_pos;             // Last-bounce scatterer positions in [m], [3, n_ray]; empty until ssf_scatterers
         arma::u32_vec fallback;        // 1 = lengthened by the solver fallback, [n_ray]; empty until ssf_scatterers
+        arma::cube vis_region;         // Visibility region at the Tx array per ray (TR 38.901 7.6.14.1.3): azimuth of the visible side in [rad] (GCS),
+                                       // vertical side (+1 upper, -1 lower), a/W, b/H; [4, n_ray, n_freq]; empty = all elements see all rays
         gbsm_rays() {};                // Default constructor
 
         arma::uword n_ray() const;                     // Number of rays, length of 'delay'
@@ -280,8 +278,8 @@ namespace quadriga_lib
         const std::string &method = "38.901",                   // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
         arma::uword i_freq = 0,                                 // TR methods: index into center_freq and slice of rnd_ray, 0-based; quadriga: must be 0
         const arma::cx_mat &gr_eps = arma::cx_mat(),            // Optional: Ground permittivity from lsp_generate, [n_link, n_freq]; required if GR_enabled
-        bool pol_variability = false,                           // TR 7.6.16 polarisation power variability; TR methods only
-        bool random_phase = true);                              // false: all initial phases 0
+        const flag_list &flags = {"random_phase"},             // Options "pol_variability" (TR 7.6.16 polarisation power variability; TR methods only), "random_phase" (without: all initial phases 0), "sns_trp" (visibility regions at the Tx, TR 7.6.14.1.3: writes rays.vis_region)
+        const arma::mat &rnd_cluster = arma::mat());             // Optional: shared "cluster" set with the SNS columns (gbsm_init flag "sns_trp"), [n_link, 13·N + 5]; required by "sns_trp"
 
     // Antenna-free paths of one link at one position
     // - "phase": use the outputs with get_channels_planar and the arrays at the positions of 'rays' (the displacement
@@ -299,6 +297,7 @@ namespace quadriga_lib
         const double_mat &tx_pos = {},           // Optional: Tx position in [m], [3, 1] or [1, 3]; empty = rays.tx_pos
         const double_mat &rx_pos = {},           // Optional: Rx position in [m], [3, 1] or [1, 3]; empty = rays.rx_pos
         const double_list &kf_ratio = {},        // Optional: K(position) / K(drop), [n_freq]; empty = 1
+        const flag_list &flags = {},             // Options "oxygen" (TR 7.6.1 oxygen absorption from each path's own length); default: none
         arma::vec *aod = nullptr,                // Optional output: Azimuth of departure in [rad], [n_path]
         arma::vec *eod = nullptr,                // Optional output: Elevation of departure in [rad], [n_path]
         arma::vec *aoa = nullptr,                // Optional output: Azimuth of arrival in [rad], [n_path]
@@ -306,8 +305,7 @@ namespace quadriga_lib
         arma::mat *fbs_pos = nullptr,            // Optional output: First-bounce scatterer positions in [m], [3, n_path]; "phase": [3, 0]
         arma::mat *lbs_pos = nullptr,            // Optional output: Last-bounce scatterer positions in [m], [3, n_path]; "phase": [3, 0]
         arma::u32_vec *path_type = nullptr,      // Optional output: Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_path]
-        arma::uvec *ray_ind = nullptr,           // Optional output: Index of the ray in 'rays', 0-based, [n_path]
-        bool oxygen = false);                    // TR 7.6.1 oxygen absorption from each path's own length
+        arma::uvec *ray_ind = nullptr);          // Optional output: Index of the ray in 'rays', 0-based, [n_path]
 
     // Ray data of one link from spherical path data (e.g. read with qrt_file_read)
     // - Delays from the path lengths, angles from the scatterer positions, power = path gain
@@ -347,8 +345,7 @@ namespace quadriga_lib
         const double_mat &rx_orientation = {},         // Optional: Rx Euler angles (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]; empty = 0
         const double_list &kf_ratio = {},              // Optional: K(snapshot) / K(drop) at rays.center_freq(i_freq), [n_snap] or [1]; empty = 1
         const double_mat &ray_loss_dB = {},            // Optional: Extra loss per ray at rays.center_freq(i_freq) in [dB], Inf allowed, [n_ray, n_snap] or [n_ray, 1]; empty = 0
-        bool oxygen = false,                           // TR 7.6.1 oxygen absorption from each path's own length
-        bool use_absolute_delays = false);             // Include the LOS delay in all delays, as get_channels_*
+        const flag_list &flags = {});                  // Options "oxygen" (TR 7.6.1 oxygen absorption from each path's own length), "use_absolute_delays" (LOS delay in all delays, as get_channels_*); default: none
 
     // ---- Blockage ----
 

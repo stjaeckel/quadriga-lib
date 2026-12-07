@@ -307,7 +307,7 @@ TEST_CASE("Gains - Phase matches get_channels_spherical, EM mode")
                                                          {cs.T(0), cs.T(1), cs.T(2)}, {0.0, 0.0, 0.0},
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_plain,
-                                                         cxA, dlA, freq, false, false);
+                                                         cxA, dlA, freq, {});
             const arma::cube crA = arma::real(cxA), ciA = arma::imag(cxA);
 
             // B: phase already in M, generator phase disabled
@@ -315,7 +315,7 @@ TEST_CASE("Gains - Phase matches get_channels_spherical, EM mode")
                                                          {cs.T(0), cs.T(1), cs.T(2)}, {0.0, 0.0, 0.0},
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_phase,
-                                                         cxB, dlB, 0.0, false, false);
+                                                         cxB, dlB, 0.0, {});
             const arma::cube crB = arma::real(cxB), ciB = arma::imag(cxB);
 
             REQUIRE(crA.n_elem == crB.n_elem);
@@ -330,7 +330,7 @@ TEST_CASE("Gains - Phase matches get_channels_spherical, EM mode")
                                                          {cs.T(0), cs.T(1), cs.T(2)}, {0.0, 0.0, 0.0},
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_plain,
-                                                         cxC, dlC, 0.0, false, false);
+                                                         cxC, dlC, 0.0, {});
             const arma::cube crC = arma::real(cxC), ciC = arma::imag(cxC);
             CHECK(arma::abs(ciA - ciC).max() > 1e-6);
 
@@ -431,7 +431,7 @@ TEST_CASE("Gains - Phase matches get_channels_multifreq, scalar mode")
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_plain,
                                                          freq_grid, freq_new_on, cxA, dlA,
-                                                         false, false, SPEED_OF_SOUND);
+                                                         {}, SPEED_OF_SOUND);
 
             // B: phase already in M; the generator's own rotation exp(-j 2 pi f d / c) of the LOS path is divided out
             const std::complex<double> unrotate = std::polar(1.0, 2.0 * arma::datum::pi * freq * dist / SPEED_OF_SOUND);
@@ -440,7 +440,7 @@ TEST_CASE("Gains - Phase matches get_channels_multifreq, scalar mode")
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_phase,
                                                          freq_grid, freq_new_on, cxB, dlB,
-                                                         false, false, SPEED_OF_SOUND);
+                                                         {}, SPEED_OF_SOUND);
             cxB[0] *= unrotate;
 
             REQUIRE(cxA.size() == 1);
@@ -461,7 +461,7 @@ TEST_CASE("Gains - Phase matches get_channels_multifreq, scalar mode")
                                                          {cs.R(0), cs.R(1), cs.R(2)}, {0.0, 0.0, 0.0},
                                                          fbs, lbs, pg, plen, M_plain,
                                                          freq_grid, freq_new_on, cxC, dlC,
-                                                         false, false, SPEED_OF_SOUND);
+                                                         {}, SPEED_OF_SOUND);
             cxC[0] *= unrotate;
 
             // The generator's own rotation is exp(-j 2 pi f d / c): without it, case C is the plain Jones matrix

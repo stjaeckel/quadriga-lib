@@ -66,9 +66,9 @@ rnd_k = rnd;
 rnd_k(:, 2) = 1;                                                               % KF value only
 lsp_c = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k );
 assertEqual( lsp_c(:, :, 3), ones(3, 2) );
-assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [], true ), lsp_c );
-assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [], [] ), lsp_c );
-lsp_q = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [], false );
+assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [] ), lsp_c );
+assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [] ), lsp_c );
+lsp_q = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [], 'clip_spreads' );
 assertTrue( all( abs( lsp_q(:, 1, 3) - 1 ) > 1e-3 ) );
 
 %% Optional inputs: clip_spreads
@@ -76,9 +76,9 @@ rnd_a = rnd;
 rnd_a(:, 4) = 6;                                                               % large ASD
 lsp_a = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_a );
 assertEqual( max(max(lsp_a(:, :, 4))), 104 );
-assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_a, [], [], true ), lsp_a );
-assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_a, [], [], [] ), lsp_a );
-lsp_u = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_a, [], [], false );
+assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_a, [] ), lsp_a );
+assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_a, [] ), lsp_a );
+lsp_u = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_a, [], 'cholesky' );
 assertTrue( max(max(lsp_u(:, :, 4))) > 104 );
 
 %% scenpar: DS_VS changes the InF delay spread by lg(a·V/S + b); [] = defaults
@@ -109,14 +109,14 @@ rnd_b(2, 3) = NaN;
 assert_throws( @() out3( sp, fc, tx_pos, rx_pos, rnd_b ), 'Input ''rnd'' must be finite.' );                % C++
 
 %% Type handling and orientation
-lsp_t = quadriga_lib.lsp_generate( sp, single(fc'), single(tx_pos), single(rx_pos), single(rnd), [], int32(1), uint32(1) );
+lsp_t = quadriga_lib.lsp_generate( sp, single(fc'), single(tx_pos), single(rx_pos), single(rnd), [] );
 assertTrue( isa(lsp_t, 'double') );
 assertElementsAlmostEqual( lsp_t, lsp, 'relative', 1e-12 );                   % inputs exact in single
 assertEqual( quadriga_lib.lsp_generate( sp, fc, repmat(tx_pos, 1, 3), rx_pos, rnd ), lsp );
 
 %% Errors
 assert_throws( @() quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd, [], true, true, 1 ), ...
+assert_throws( @() quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd, [], [], 1 ), ...
     'Wrong number of input arguments.' );
 assert_throws( @() out7( sp, fc, tx_pos, rx_pos, rnd ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd(:, 1:10) ), ...

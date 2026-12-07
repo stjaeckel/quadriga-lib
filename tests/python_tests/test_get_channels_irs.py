@@ -75,7 +75,7 @@ class test_case(unittest.TestCase):
         return quadriga_lib.channel.irs(*self.args(), *extra, **kw)
 
     def test_basic_call(self):
-        out = self.call(use_absolute_delays=True)
+        out = self.call(flags=["use_absolute_delays"])
         self.assertIsInstance(out, tuple)
         self.assertEqual(len(out), 3)
         coeff, delay, active_path_out = out
@@ -109,13 +109,13 @@ class test_case(unittest.TestCase):
         seg1, seg2 = args[9:14], args[14:19]
         irs_1 = dict(irs, port_weights=irs["port_weights"][:, :1])
         c1, d1, aod, eod, _, _ = quadriga_lib.channel.spherical(tx, irs_1, tp, to, ip, io, *seg1, 3.5e9,
-                                                                use_absolute_delays=True, angles=True)
+                                                                flags=["use_absolute_delays"], angles=True)
         c2, d2, _, _, aoa, eoa = quadriga_lib.channel.spherical(irs_1, rx, ip, io, rp, ro, *seg2, 3.5e9,
-                                                                use_absolute_delays=True, angles=True)
+                                                                flags=["use_absolute_delays"], angles=True)
         shape = (2, 1, 4)
         pair_1 = lambda x: np.broadcast_to(x[:, :, :, None], (2, 1, 2, 2)).reshape(shape)
         pair_2 = lambda x: np.broadcast_to(x[:, :, None, :], (2, 1, 2, 2)).reshape(shape)
-        out = quadriga_lib.channel.irs(*args, center_freq=3.5e9, use_absolute_delays=True, angles=True)
+        out = quadriga_lib.channel.irs(*args, center_freq=3.5e9, flags=["use_absolute_delays"], angles=True)
         self.assertEqual(out[0].shape, shape)
         npt.assert_allclose(out[0], pair_1(c1) * pair_2(c2), atol=1e-14, rtol=0)
         npt.assert_allclose(out[1], pair_1(d1) + pair_2(d2), atol=1e-17, rtol=0)
@@ -124,7 +124,7 @@ class test_case(unittest.TestCase):
 
     def test_keyword_arguments(self):
         args = distinct_args()
-        opts = dict(i_irs=1, threshold_dB=-100.0, center_freq=1.0e9, use_absolute_delays=True, angles=True,
+        opts = dict(i_irs=1, threshold_dB=-100.0, center_freq=1.0e9, flags=["use_absolute_delays"], angles=True,
                     irs_array_2=irs_two_ports(), active_path=[1, 1, 0, 1], use_kernel=1)
         ref = quadriga_lib.channel.irs(*args, **opts)
         out = quadriga_lib.channel.irs(**dict(zip(self.names, args)), **opts)
@@ -134,9 +134,9 @@ class test_case(unittest.TestCase):
 
     def test_optional_inputs(self):
         ref = self.call()
-        explicit = self.call(i_irs=0, threshold_dB=-140.0, center_freq=0.0, use_absolute_delays=False, angles=False,
+        explicit = self.call(i_irs=0, threshold_dB=-140.0, center_freq=0.0, flags=[], angles=False,
                              irs_array_2=None, active_path=None, use_kernel=0)
-        nones = self.call(use_absolute_delays=None, angles=None, irs_array_2=None, active_path=None)
+        nones = self.call(flags=None, angles=None, irs_array_2=None, active_path=None)
         empty_mask = self.call(active_path=[])
         for out in (explicit, nones, empty_mask):
             for a, b in zip(ref, out):
@@ -153,8 +153,8 @@ class test_case(unittest.TestCase):
         self.assertEqual(coeff.shape, (1, 1, 3))
         # center_freq adds the delay phase
         self.assertGreater(np.abs(self.call(center_freq=3.5e9)[0].imag).max(), 1e-3)
-        # use_absolute_delays adds the TX-RX LOS delay (40 m)
-        npt.assert_allclose(self.call(use_absolute_delays=True)[1] - ref[1], 40.0 / C0, atol=1e-15, rtol=0)
+        # The flag "use_absolute_delays" adds the TX-RX LOS delay (40 m)
+        npt.assert_allclose(self.call(flags=["use_absolute_delays"])[1] - ref[1], 40.0 / C0, atol=1e-15, rtol=0)
         # irs_array_2 replaces the RX-facing IRS pattern (vertically polarized omni: scaling e_theta scales it)
         irs_2 = dict(self.irs, e_theta=0.5 * self.irs["e_theta"])
         npt.assert_allclose(self.call(irs_array_2=irs_2)[0], ref[0] * 0.5, atol=1e-14, rtol=0)
@@ -207,7 +207,7 @@ class test_case(unittest.TestCase):
         args = self.args()
         copies = [{k: v.copy() for k, v in a.items() if isinstance(v, np.ndarray)} if isinstance(a, dict) else a.copy()
                   for a in args]
-        self.call(i_irs=1, threshold_dB=-100.0, center_freq=3.5e9, use_absolute_delays=True, angles=True,
+        self.call(i_irs=1, threshold_dB=-100.0, center_freq=3.5e9, flags=["use_absolute_delays"], angles=True,
                   irs_array_2=irs_two_ports(), active_path=[1, 1, 0, 1])
         for a, c in zip(args, copies):
             if isinstance(a, dict):
@@ -253,7 +253,7 @@ class test_case(unittest.TestCase):
             quadriga_lib.channel.irs(*args)
         self.assertIn("irs_pos", str(ctx.exception))
         # Flags
-        for flag in ("use_absolute_delays", "angles"):
+        for flag in ("flags", "angles"):
             with self.assertRaises(TypeError) as ctx:
                 self.call(**{flag: 2.5})
             self.assertIn(flag, str(ctx.exception))

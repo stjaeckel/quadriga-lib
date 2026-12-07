@@ -43,7 +43,7 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
     tx_array, rx_array, irs_array, tx_pos, tx_orientation, rx_pos, rx_orientation, ...
     irs_pos, irs_orientation, fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, polmat_1, ...
     fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, polmat_2, ...
-    i_irs, threshold_dB, center_freq, use_absolute_delays, irs_array_2, active_path, use_kernel );
+    i_irs, threshold_dB, center_freq, flags, irs_array_2, active_path, use_kernel );
 ```
 
 ## Inputs:
@@ -66,8 +66,10 @@ Calculate MIMO channel coefficients and delays for paths over an intelligent ref
   `active_path`; default: -140
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase, as in
   [[get_channels_spherical]]; default: 0
-- **`use_absolute_delays`** — Keep the delay of the direct Tx-Rx distance in all delays; `false`: delays relative to it
-  (Notes); default: `false`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'use_absolute_delays'`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it
+    (Notes)
 - **`irs_array_2`** — Patterns of the IRS for segment 2 (asymmetric IRS), struct, valid, `n_irs` elements; its port
   weights and element positions are not used; default: `[]` (`irs_array`)
 - **`active_path`** — Path pairs to keep, replacing `threshold_dB`; logical or numeric (nonzero = keep);
@@ -130,7 +132,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::uword i_irs = (nrhs < 20) ? 0 : qd_mex_get_index(prhs[19], "i_irs"); // 1-based -> 0-based
     double threshold_dB = (nrhs < 21) ? -140.0 : qd_mex_get_scalar<double>(prhs[20], "threshold_dB", -140.0);
     double center_freq = (nrhs < 22) ? 0.0 : qd_mex_get_scalar<double>(prhs[21], "center_freq", 0.0);
-    bool use_absolute_delays = (nrhs < 23) ? false : qd_mex_get_scalar<bool>(prhs[22], "use_absolute_delays", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 23) ? nullptr : prhs[22], {}, "flags");
 
     // Optional second IRS array (RX-facing side)
     quadriga_lib::arrayant<double> irs_array_2;
@@ -156,7 +158,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
                                                    fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, polmat_1,
                                                    fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, polmat_2,
                                                    coeff, delay,
-                                                   i_irs, threshold_dB, center_freq, use_absolute_delays,
+                                                   i_irs, threshold_dB, center_freq, flags,
                                                    p_aod, p_eod, p_aoa, p_eoa, irs_array_2, active_path,
                                                    p_active_path_out, use_kernel));
 

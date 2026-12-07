@@ -22,7 +22,7 @@ Draw the discrete state of the propagation links of a layout (stage 1 of the cha
 
 ## Usage:
 ```
-layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_variability, anchor_freq, ...
+layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, flags, anchor_freq, ...
     bandwidth, n_ray_max, sos_preset, seed, config_dirs );
 ```
 
@@ -32,7 +32,13 @@ layout_out = quadriga_lib.init_link_states( layout_in, method, o2i_low, pol_vari
   or `'quadriga'`, see [[ssf_rays]] and [[generate_rays]]; default: `'38.901'`
 - **`o2i_low`** — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1]; the other families have
   one building model; `[]` = the share of TR 38.901 Table 7.8-1 (0.5); default: `[]`
-- **`pol_variability`** — Polarization power variability of TR 38.901 clause 7.6.16; TR methods only; default: `false`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'pol_variability'`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
+  - `'sns_trp'`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause
+    7.6.14.1.3, see [[ssf_rays]]), stored in the links as `sns_trp`; [[generate_rays]] then draws the regions, and the
+    channels and the `'rsrp'` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys
+    gives no regions
 - **`anchor_freq`** — Anchor frequency of `'38.901_MF'` and `'38.901_MF_LB'` in [Hz]; default: 2e9
 - **`bandwidth`** — Bandwidth in [Hz] for the number of rays per cluster of the `_LB` methods; 0: only the array size
   counts; default: 0
@@ -129,7 +135,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     quadriga_lib::layout layout = qd_mex_struct2layout(prhs[0], true, "layout_in");
     const std::string method = (nrhs < 2) ? std::string("38.901") : qd_mex_get_string(prhs[1], "38.901", "method");
     const arma::vec o2i_low = (nrhs < 3) ? arma::vec() : qd_mex_get_Col<double>(prhs[2], false, "o2i_low");
-    const bool pol_variability = (nrhs < 4) ? false : qd_mex_get_scalar<bool>(prhs[3], "pol_variability", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 4) ? nullptr : prhs[3], {}, "flags");
     const double anchor_freq = (nrhs < 5) ? 2.0e9 : qd_mex_get_scalar<double>(prhs[4], "anchor_freq", 2.0e9);
     const double bandwidth = (nrhs < 6) ? 0.0 : qd_mex_get_scalar<double>(prhs[5], "bandwidth", 0.0);
     const arma::uword n_ray_max = (nrhs < 7) ? 100 : qd_mex_get_scalar<arma::uword>(prhs[6], "n_ray_max", 100);
@@ -137,7 +143,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::sword seed = (nrhs < 9) ? -1 : (arma::sword)qd_mex_get_seed(prhs[8], "seed");
     const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 10) ? nullptr : prhs[9]);
 
-    CALL_QD(quadriga_lib::init_link_states(layout, method, o2i_low, pol_variability, anchor_freq, bandwidth, n_ray_max, sos_preset,
+    CALL_QD(quadriga_lib::init_link_states(layout, method, o2i_low, flags, anchor_freq, bandwidth, n_ray_max, sos_preset,
                                            seed, config_dirs));
 
     plhs[0] = qd_mex_layout2struct(layout);

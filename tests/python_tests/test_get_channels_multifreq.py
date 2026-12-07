@@ -240,7 +240,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
         cr, ci, dl = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([10.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            add_fake_los_path=True))
+            flags=["add_fake_los_path"]))
 
         self.assertEqual(cr.shape[2], 2)  # 1 path + 1 fake LOS
 
@@ -276,12 +276,11 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
         # Single-frequency reference (returns 3D arrays)
         cr_ref, ci_ref, dl_ref = re_im(quadriga_lib.channel.spherical(
-            ant, ant, tx_pos, ori, rx_pos, ori, fbs, lbs, pg_vec, pl_vec, M_single, fc, use_absolute_delays=True,
-            add_fake_los_path=False))
+            ant, ant, tx_pos, ori, rx_pos, ori, fbs, lbs, pg_vec, pl_vec, M_single, fc, flags=["use_absolute_delays"]))
 
         # Multi-frequency version (returns 4D arrays)
         cr, ci, dl = re_im(quadriga_lib.channel.multifreq(
-            ant, ant, tx_pos, ori, rx_pos, ori, fbs, lbs, pg_mat, pl_vec, M_multi, fi, fo, use_absolute_delays=True))
+            ant, ant, tx_pos, ori, rx_pos, ori, fbs, lbs, pg_mat, pl_vec, M_multi, fi, fo, flags=["use_absolute_delays"]))
 
         self.assertEqual(cr.shape[3], 1)  # single freq_new
         npt.assert_allclose(cr[:, :, :, 0], cr_ref, atol=1e-10, rtol=0)
@@ -303,14 +302,13 @@ class TestGetChannelsMultifreq(unittest.TestCase):
         # Absolute delays
         cr, ci, dl = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([5.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=True, propagation_speed=c_sound))
+            flags=["use_absolute_delays"], propagation_speed=c_sound))
 
         npt.assert_allclose(dl[0, 0, 0, 0], 5.0 / c_sound, atol=1e-12, rtol=0)
 
         # Relative delays
         cr, ci, dl = re_im(quadriga_lib.channel.multifreq(
-            tx, rx, np.zeros(3), np.zeros(3), np.array([5.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=False, propagation_speed=c_sound))
+            tx, rx, np.zeros(3), np.zeros(3), np.array([5.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo, propagation_speed=c_sound))
 
         self.assertAlmostEqual(dl[0, 0, 0, 0], 0.0, places=14)
 
@@ -326,11 +324,11 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
         _, _, dl_r = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([dist, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=True, propagation_speed=c_radio))
+            flags=["use_absolute_delays"], propagation_speed=c_radio))
 
         _, _, dl_a = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([dist, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=True, propagation_speed=c_sound))
+            flags=["use_absolute_delays"], propagation_speed=c_sound))
 
         ratio = dl_a[0, 0, 0, 0] / dl_r[0, 0, 0, 0]
         self.assertAlmostEqual(ratio, c_radio / c_sound, delta=1e-6)
@@ -377,7 +375,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
         cr, ci, dl = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([10.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=True))
+            flags=["use_absolute_delays"]))
 
         a = amp(cr, ci, 0, 0, 0, 0)
         expected = math.sqrt(2.5)
@@ -397,7 +395,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
         cr, ci, dl = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([10.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=True))
+            flags=["use_absolute_delays"]))
 
         a = amp(cr, ci, 0, 0, 0, 0)
         self.assertGreater(a, 0.5)
@@ -450,7 +448,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
         args = (ant, ant, np.zeros(3), np.zeros(3), np.array([10.0, 0.0, 0.0]), np.zeros(3), fbs, fbs, np.ones(1),
                 np.zeros(1), np.ones((8, 1)), np.array([1e9]), np.array([1e9]))
         ref = quadriga_lib.channel.multifreq(*args)
-        for name in ("use_absolute_delays", "add_fake_los_path"):
+        for name in ("flags",):
             out = quadriga_lib.channel.multifreq(*args, **{name: None})
             for a, b in zip(out, ref):
                 np.testing.assert_array_equal(a, b)
@@ -587,7 +585,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
         cr, ci, dl = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([10.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=True))
+            flags=["use_absolute_delays"]))
 
         a0 = amp(cr, ci, 0, 0, 0, 0)
         a1 = amp(cr, ci, 0, 0, 0, 1)
@@ -619,7 +617,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
         cr, ci, dl = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([10.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=True))
+            flags=["use_absolute_delays"]))
 
         self.assertLess(dl[0, 0, 0, 0], dl[0, 0, 1, 0])
         npt.assert_allclose(dl[0, 0, 0, 0], 10.0 / C, atol=1e-12, rtol=0)
@@ -669,7 +667,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
         cr, ci, dl = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([10.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=True))
+            flags=["use_absolute_delays"]))
 
         # At exact freq entries: amplitude = sqrt(gain)
         a0 = amp(cr, ci, 0, 0, 0, 0)
@@ -691,11 +689,10 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
         _, _, dl_a = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([dist, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=True))
+            flags=["use_absolute_delays"]))
 
         _, _, dl_r = re_im(quadriga_lib.channel.multifreq(
-            tx, rx, np.zeros(3), np.zeros(3), np.array([dist, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=False))
+            tx, rx, np.zeros(3), np.zeros(3), np.array([dist, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo))
 
         npt.assert_allclose(dl_a[0, 0, 0, 0], dist / C, atol=1e-12, rtol=0)
         self.assertAlmostEqual(abs(dl_r[0, 0, 0, 0]), 0.0, places=14)
@@ -713,7 +710,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
         cr, ci, dl = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([10.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=True))
+            flags=["use_absolute_delays"]))
 
         amp_ref = amp(cr, ci, 0, 0, 0, 0)
         for f in range(1, 10):
@@ -739,7 +736,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
         cr, ci, dl = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([3.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=True, propagation_speed=c_sound))
+            flags=["use_absolute_delays"], propagation_speed=c_sound))
 
         self.assertLess(dl[0, 0, 0, 0], dl[0, 0, 1, 0])
         npt.assert_allclose(dl[0, 0, 0, 0], d_los / c_sound, atol=1e-10, rtol=0)
@@ -763,7 +760,7 @@ class TestGetChannelsMultifreq(unittest.TestCase):
         fo = np.array([200.0, 5000.0, 10000.0])
         cr, ci, dl = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([5.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi, fo,
-            use_absolute_delays=True, propagation_speed=c_sound))
+            flags=["use_absolute_delays"], propagation_speed=c_sound))
 
         a_lo = amp(cr, ci, 0, 0, 0, 0)
         a_mid = amp(cr, ci, 0, 0, 0, 1)
@@ -824,11 +821,11 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
         cr_f, ci_f, dl_f = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([10.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi,
-            fo_fwd, use_absolute_delays=True))
+            fo_fwd, flags=["use_absolute_delays"]))
 
         cr_r, ci_r, dl_r = re_im(quadriga_lib.channel.multifreq(
             tx, rx, np.zeros(3), np.zeros(3), np.array([10.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M, fi,
-            fo_rev, use_absolute_delays=True))
+            fo_rev, flags=["use_absolute_delays"]))
 
         # Forward[:,:,:,0] == Reverse[:,:,:,1] and vice versa
         npt.assert_allclose(cr_f[:, :, :, 0], cr_r[:, :, :, 1], atol=1e-12, rtol=0)
@@ -886,11 +883,11 @@ class TestGetChannelsMultifreq(unittest.TestCase):
 
         cr_3d, ci_3d, dl_3d = re_im(quadriga_lib.channel.multifreq(
             tx_3d, rx_3d, np.zeros(3), np.zeros(3), np.array([10.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M,
-            fi, fo, use_absolute_delays=True))
+            fi, fo, flags=["use_absolute_delays"]))
 
         cr_4d, ci_4d, dl_4d = re_im(quadriga_lib.channel.multifreq(
             tx_4d, rx_4d, np.zeros(3), np.zeros(3), np.array([10.0, 0.0, 0.0]), np.zeros(3), fbs, lbs, pg, pl, M,
-            fi, fo, use_absolute_delays=True))
+            fi, fo, flags=["use_absolute_delays"]))
 
         npt.assert_allclose(cr_3d, cr_4d, atol=1e-12, rtol=0)
         npt.assert_allclose(ci_3d, ci_4d, atol=1e-12, rtol=0)
@@ -906,8 +903,7 @@ class test_zero_paths_fake_los(unittest.TestCase):
         ant['center_freq'] = fc
         cr, ci, dl = re_im(quadriga_lib.channel.multifreq(
             ant, ant, [0, 0, 0], [0, 0, 0], [10, 0, 0], [0, 0, 0], np.zeros((3, 0)), np.zeros((3, 0)),
-            np.zeros((0, 1)), np.zeros(0), np.zeros((8, 0, 1)), [fc], [fc, 2 * fc], use_absolute_delays=True,
-            add_fake_los_path=True))
+            np.zeros((0, 1)), np.zeros(0), np.zeros((8, 0, 1)), [fc], [fc, 2 * fc], flags=["use_absolute_delays", "add_fake_los_path"]))
         self.assertEqual(np.shape(dl), (1, 1, 1, 2))
         npt.assert_array_equal(np.concatenate([np.ravel(cr), np.ravel(ci)]), np.zeros(4))
         npt.assert_allclose(np.ravel(dl), [10 / 299792458.0] * 2, rtol=1e-15)
@@ -919,8 +915,7 @@ class test_zero_paths_fake_los(unittest.TestCase):
         ant['center_freq'] = fc
         out = quadriga_lib.channel.multifreq(
             ant, ant, [0, 0, 0], [0, 0, 0], [10, 0, 0], [0, 0, 0], np.zeros((3, 0)), np.zeros((3, 0)),
-            np.zeros((0, 1)), np.zeros(0), np.zeros((8, 0, 1)), [fc], [fc, 2 * fc], use_absolute_delays=True,
-            add_fake_los_path=False)
+            np.zeros((0, 1)), np.zeros(0), np.zeros((8, 0, 1)), [fc], [fc, 2 * fc], flags=["use_absolute_delays"])
         for x in out:
             self.assertEqual(np.shape(x), (2, 2, 0, 2))
 

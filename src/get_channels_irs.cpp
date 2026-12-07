@@ -60,7 +60,7 @@ void quadriga_lib::get_channels_irs(
     arma::uword i_irs = 0,
     double threshold_dB = -140.0,
     double center_freq = 0.0,
-    bool use_absolute_delays = false,
+    const flag_list &flags = {},
     arma::Cube<dtype> *aod = nullptr,
     arma::Cube<dtype> *eod = nullptr,
     arma::Cube<dtype> *aoa = nullptr,
@@ -92,8 +92,9 @@ void quadriga_lib::get_channels_irs(
   `active_path`
 - **`center_freq`** *(optional)* — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase, as in
   [[get_channels_spherical]]
-- **`use_absolute_delays`** *(optional)* — Keep the delay of the direct Tx-Rx distance in all delays; `false`: delays
-  relative to it (Notes)
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"use_absolute_delays"`: keep the delay of the direct Tx-Rx distance in all delays; else delays relative to it
+    (Notes)
 - **`irs_array_2`** *(optional)* — Patterns of the IRS for segment 2 (asymmetric IRS), valid, `n_irs` elements; its
   port weights and element positions are not used; empty: `irs_array`
 - **`active_path`** *(optional)* — Path pairs to keep, replacing `threshold_dB`; empty: `threshold_dB`;
@@ -132,7 +133,7 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
                                     const arma::Mat<dtype> &fbs_pos_2, const arma::Mat<dtype> &lbs_pos_2,
                                     const arma::Col<dtype> &path_gain_2, const arma::Col<dtype> &path_length_2, const arma::Mat<dtype> &polmat_2,
                                     arma::Cube<std::complex<dtype>> &coeff, arma::Cube<dtype> &delay,
-                                    arma::uword i_irs, double threshold_dB_in, double center_freq_in, bool use_absolute_delays,
+                                    arma::uword i_irs, double threshold_dB_in, double center_freq_in, const flag_list &flags,
                                     arma::Cube<dtype> *aod, arma::Cube<dtype> *eod, arma::Cube<dtype> *aoa, arma::Cube<dtype> *eoa,
                                     const arrayant<dtype> &irs_array_2, const std::vector<bool> &active_path,
                                     std::vector<bool> *active_path_out, int use_kernel)
@@ -147,6 +148,8 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
     if (std::isnan(threshold_dB_in))
         throw std::invalid_argument("Input 'threshold_dB' must not be NaN.");
     const dtype threshold_dB = dtype(threshold_dB_in);
+    flags.check({"use_absolute_delays"});
+    const bool use_absolute_delays = flags.has("use_absolute_delays");
     // Positions and orientations, checked here so that an error names the argument (the segment calls of
     // get_channels_spherical would report 'irs_pos' as 'rx_pos' or 'tx_pos')
     const dtype *p_tp = qd_xyz(tx_pos, "tx_pos"), *p_rp = qd_xyz(rx_pos, "rx_pos");
@@ -226,14 +229,14 @@ void quadriga_lib::get_channels_irs(const arrayant<dtype> &tx_array, const array
     arma::Cube<std::complex<dtype>> coeff_1;
     arma::Cube<dtype> delay_1, aod_1, eod_1;
     quadriga_lib::get_channels_spherical<dtype>(tx_array, irs, tx_pos, tx_orientation, irs_pos, irs_orientation, fbs_pos_1, lbs_pos_1, path_gain_1, path_length_1, polmat_1,
-                                                coeff_1, delay_1, center_freq, true, false,
+                                                coeff_1, delay_1, center_freq, "use_absolute_delays", {},
                                                 calc_angles ? &aod_1 : nullptr, calc_angles ? &eod_1 : nullptr, nullptr, nullptr, use_kernel);
 
     // Per-element channels of the second segment from the IRS to the RX, [n_rx, n_irs, n_path_2]
     arma::Cube<std::complex<dtype>> coeff_2;
     arma::Cube<dtype> delay_2, aoa_2, eoa_2;
     quadriga_lib::get_channels_spherical<dtype>(irs_rx, rx_array, irs_pos, irs_orientation, rx_pos, rx_orientation, fbs_pos_2, lbs_pos_2, path_gain_2, path_length_2, polmat_2,
-                                                coeff_2, delay_2, center_freq, true, false,
+                                                coeff_2, delay_2, center_freq, "use_absolute_delays", {},
                                                 nullptr, nullptr, calc_angles ? &aoa_2 : nullptr, calc_angles ? &eoa_2 : nullptr, use_kernel);
 
     // Calculate the LOS delay between TX and RX
@@ -378,7 +381,7 @@ template void quadriga_lib::get_channels_irs(const arrayant<float> &tx_array, co
                                              const arma::Mat<float> &fbs_pos_2, const arma::Mat<float> &lbs_pos_2,
                                              const arma::Col<float> &path_gain_2, const arma::Col<float> &path_length_2, const arma::Mat<float> &polmat_2,
                                              arma::Cube<std::complex<float>> &coeff, arma::Cube<float> &delay,
-                                             arma::uword i_irs, double threshold_dB, double center_freq, bool use_absolute_delays,
+                                             arma::uword i_irs, double threshold_dB, double center_freq, const flag_list &flags,
                                              arma::Cube<float> *aod, arma::Cube<float> *eod, arma::Cube<float> *aoa, arma::Cube<float> *eoa,
                                              const arrayant<float> &irs_array_2, const std::vector<bool> &active_path, std::vector<bool> *active_path_out, int use_kernel);
 
@@ -391,6 +394,6 @@ template void quadriga_lib::get_channels_irs(const arrayant<double> &tx_array, c
                                              const arma::Mat<double> &fbs_pos_2, const arma::Mat<double> &lbs_pos_2,
                                              const arma::Col<double> &path_gain_2, const arma::Col<double> &path_length_2, const arma::Mat<double> &polmat_2,
                                              arma::Cube<std::complex<double>> &coeff, arma::Cube<double> &delay,
-                                             arma::uword i_irs, double threshold_dB, double center_freq, bool use_absolute_delays,
+                                             arma::uword i_irs, double threshold_dB, double center_freq, const flag_list &flags,
                                              arma::Cube<double> *aod, arma::Cube<double> *eod, arma::Cube<double> *aoa, arma::Cube<double> *eoa,
                                              const arrayant<double> &irs_array_2, const std::vector<bool> &active_path, std::vector<bool> *active_path_out, int use_kernel);

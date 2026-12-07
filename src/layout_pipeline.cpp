@@ -53,6 +53,7 @@ State of the propagation links of one realisation of a layout
 | `std::string method`, `sos_preset` | | Method and SOS preset as used; an empty `method` means not filled |
 | `double anchor_freq` | scalar | Anchor frequency of the multi-frequency model in [Hz], default 2e9 |
 | `bool pol_variability` | scalar | Polarization power variability, default false |
+| `bool sns_trp` | scalar | Visibility regions at the Tx arrays (TR 38.901 clause 7.6.14.1.3), flag `"sns_trp"` of [[init_link_states]], default false |
 | `double bandwidth` | scalar | Bandwidth in [Hz] for the rays per cluster of the `_LB` methods, default 0 (only the array size counts) |
 | `arma::uword n_ray_max` | scalar | Upper limit of the rays per cluster of the `_LB` methods, default 100 |
 | `std::vector<std::string> conf_files` | `[n_conf]` | Resolved paths of the conf files; empty = not resolved |
@@ -416,7 +417,7 @@ namespace
 } // namespace
 
 // Stage 1 into 'K' without changing the layout; get_channels_layout draws local links with it
-static void qd_init_links(const quadriga_lib::layout &L, const std::string &method, const arma::vec &o2i_low, bool pol_variability,
+static void qd_init_links(const quadriga_lib::layout &L, const std::string &method, const arma::vec &o2i_low, bool pol_variability, bool sns_trp,
                           double anchor_freq, double bandwidth, arma::uword n_ray_max, const std::string &sos_preset, arma::sword seed, const std::vector<std::string> &config_dirs,
                           quadriga_lib::layout_links &K)
 {
@@ -425,7 +426,7 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
     if (o2i_low.n_elem > 1 || (o2i_low.n_elem == 1 && !(o2i_low[0] >= 0.0 && o2i_low[0] <= 1.0)))
         throw std::invalid_argument("Input 'o2i_low' must be empty or one value in [0, 1].");
     if (pol_variability && method == "quadriga")
-        throw std::invalid_argument("Input 'pol_variability' applies to the TR methods only.");
+        throw std::invalid_argument("Flag 'pol_variability' applies to the TR methods only.");
     if (!(anchor_freq > 0.0) || !std::isfinite(anchor_freq))
         throw std::invalid_argument("Input 'anchor_freq' must be positive and finite.");
     if (!(bandwidth >= 0.0) || !std::isfinite(bandwidth))
@@ -711,6 +712,7 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
     K.conf_names = conf_names, K.conf_files = conf_files;
     K.o2i_rnd = o2i_rnd, K.o2i_model = o2i_model;
     K.seed = master, K.method = method, K.sos_preset = preset, K.anchor_freq = anchor_freq, K.pol_variability = pol_variability;
+    K.sns_trp = sns_trp;
     K.bandwidth = bandwidth, K.n_ray_max = n_ray_max;
     K.layout_hash = qd_links_hash(L);
 }
@@ -730,7 +732,7 @@ void quadriga_lib::init_link_states(
     layout &layout,
     const std::string &method = "38.901",
     const double_list &o2i_low = {},
-    bool pol_variability = false,
+    const flag_list &flags = {},
     double anchor_freq = 2.0e9,
     double bandwidth = 0.0,
     arma::uword n_ray_max = 100,
@@ -745,7 +747,12 @@ void quadriga_lib::init_link_states(
   (clause 7.6.2.2) or `"quadriga"`, see [[ssf_rays]] and [[generate_rays]]
 - **`o2i_low`** *(optional)* — Share of the low-loss model among the building UTs of UMa and UMi, in [0, 1]; omitted:
   the share of TR 38.901 Table 7.8-1 (0.5); the other families have one building model; `[1]`
-- **`pol_variability`** *(optional)* — Polarization power variability of TR 38.901 clause 7.6.16; TR methods only
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"pol_variability"`: polarization power variability of TR 38.901 clause 7.6.16; TR methods only
+  - `"sns_trp"`: visibility regions at the Tx arrays (spatial non-stationarity at the TRP, TR 38.901 clause
+    7.6.14.1.3, see [[ssf_rays]]), stored in `layout.links.sns_trp`; [[generate_rays]] then draws the regions, and the
+    channels and the `"rsrp"` rule of [[attach_terminals]] apply them; all methods; a conf without the `SNS_*` keys
+    gives no regions
 - **`anchor_freq`** *(optional)* — Anchor frequency of `"38.901_MF"` and `"38.901_MF_LB"` in [Hz]
 - **`bandwidth`** *(optional)* — Bandwidth in [Hz] for the number of rays per cluster of the `_LB` methods; 0: only the
   array size counts
@@ -818,13 +825,14 @@ void quadriga_lib::init_link_states(
 - [[get_channels_layout]] (all stages in one call)
 MD!*/
 
-void quadriga_lib::init_link_states(layout &layout, const std::string &method, const double_list &o2i_low_in, bool pol_variability, double anchor_freq,
+void quadriga_lib::init_link_states(layout &layout, const std::string &method, const double_list &o2i_low_in, const flag_list &flags, double anchor_freq,
                                     double bandwidth, arma::uword n_ray_max, const std::string &sos_preset, arma::sword seed,
                                     const std::vector<std::string> &config_dirs)
 {
     const arma::vec &o2i_low = o2i_low_in.vec();
+    flags.check({"pol_variability", "sns_trp"});
     layout_links K;
-    qd_init_links(layout, method, o2i_low, pol_variability, anchor_freq, bandwidth, n_ray_max, sos_preset, seed, config_dirs, K);
+    qd_init_links(layout, method, o2i_low, flags.has("pol_variability"), flags.has("sns_trp"), anchor_freq, bandwidth, n_ray_max, sos_preset, seed, config_dirs, K);
     layout.seed = K.seed;
     layout.links = std::move(K);
 }
@@ -1092,7 +1100,8 @@ namespace
                     for (size_t j = 0; j < G.links.size(); ++j)
                         rx.col(j) = rx0(G.links[j]);
                 }
-                G.lsf = quadriga_lib::gbsm_init(G.sp, "lsf", G.seed, -1, K.sos_preset, qd ? G.tx : arma::mat(), rx, dual[G.site] != 0, qd, true, &G.lsf_rot);
+                G.lsf = quadriga_lib::gbsm_init(G.sp, "lsf", G.seed, -1, K.sos_preset, qd ? G.tx : arma::mat(), rx,
+                                                qd_flags({{"dual_mobility", dual[G.site] != 0}, {"remove_bias", qd}, {"horizontal", true}}), &G.lsf_rot);
             }
             return G.lsf;
         }
@@ -1134,10 +1143,11 @@ namespace
             for (arma::uword j = 0; j < n; ++j)
                 rx.col(j) = rx0(ls[j]), fl[j] = floor_id[ls[j]], d2d[j] = d2d_in[ls[j]];
             const arma::cube &ph_lsf = lsf(g); // Initializes the phases and the rotation of the group on first use
-            rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", G.tx, rx, ph_lsf, G.lsf_rot, -1, K.sos_preset, fl, {}, dual[G.site] != 0, true);
+            rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", G.tx, rx, ph_lsf, G.lsf_rot, -1, K.sos_preset, fl, {},
+                                          qd_flags({{"dual_mobility", dual[G.site] != 0}, {"horizontal", true}}));
             arma::mat sf;
             quadriga_lib::path_loss(c.pl, c.pp, G.sp, L.center_freq, G.tx, rx, &sf, qd ? d2d : arma::vec(), arma::vec(rnd.col(10)));
-            lsp = quadriga_lib::lsp_generate(G.sp, L.center_freq, G.tx, rx, rnd, sf, toa, gre, eod, mu, sg);
+            lsp = quadriga_lib::lsp_generate(G.sp, L.center_freq, G.tx, rx, rnd, sf, {"cholesky", "clip_spreads"}, toa, gre, eod, mu, sg);
         }
 
         // Rays of the links 'ls' of group g into out[pos[j]]
@@ -1163,18 +1173,21 @@ namespace
             arma::vec toa;
             group_lsp(g, ls, rx, fl, rnd, lsp, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
             arma::mat rot;
-            arma::cube ph = quadriga_lib::gbsm_init(sp, "cluster", G.seed, -1, preset, {}, {}, false, true, true, &rot);
-            rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, -1, preset, fl, {}, dm, true);
+            // The shared cluster set with the columns of the visibility regions (TR 38.901 clause 7.6.14.1.3) if sns_trp
+            arma::cube ph = quadriga_lib::gbsm_init(sp, "cluster", G.seed, -1, preset, {}, {},
+                                                    qd_flags({{"remove_bias", true}, {"horizontal", true}, {"sns_trp", K.sns_trp}}), &rot);
+            rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, -1, preset, fl, {}, qd_flags({{"dual_mobility", dm}, {"horizontal", true}}));
             arma::cube D, P, AOD, EOD, AOA, EOA;
             std::vector<quadriga_lib::gbsm_rays> rays;
             if (qd)
             {
                 quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, "quadriga", {}, {}, eod, toa, gre, o2i);
                 arma::mat rr;
-                ph = quadriga_lib::gbsm_init(sp, "ray", G.seed, -1, preset, {}, {}, false, true, true, &rot);
-                rr = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, -1, preset, fl, fc, dm, true);
+                ph = quadriga_lib::gbsm_init(sp, "ray", G.seed, -1, preset, {}, {}, {"remove_bias", "horizontal"}, &rot);
+                rr = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, -1, preset, fl, fc, qd_flags({{"dual_mobility", dm}, {"horizontal", true}}));
                 const arma::cube rnd_ray(rr.memptr(), rr.n_rows, rr.n_cols, 1, false, true);
-                quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, "quadriga", 0, gre);
+                quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, "quadriga", 0, gre,
+                                       qd_flags({{"random_phase", true}, {"sns_trp", K.sns_trp}}), rc);
                 for (arma::uword j = 0; j < n; ++j)
                     out[pos[j]].assign(1, std::move(rays[j]));
             }
@@ -1187,8 +1200,8 @@ namespace
                 for (arma::uword k = 0; k < n_freq; ++k)
                 {
                     arma::mat x;
-                    ph = quadriga_lib::gbsm_init(sp, "cluster", G.seed, (arma::sword)k, preset, {}, {}, false, true, true, &rot);
-                    x = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, (arma::sword)k, preset, fl, {}, dm, true);
+                    ph = quadriga_lib::gbsm_init(sp, "cluster", G.seed, (arma::sword)k, preset, {}, {}, {"remove_bias", "horizontal"}, &rot);
+                    x = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, (arma::sword)k, preset, fl, {}, qd_flags({{"dual_mobility", dm}, {"horizontal", true}}));
                     if (N > 0)
                         rf.slice(k) = x;
                 }
@@ -1206,11 +1219,12 @@ namespace
                     if (lb)
                         spk["NumSubPaths"] = (double)n_ray(G, k);
                     arma::mat x;
-                    ph = quadriga_lib::gbsm_init(spk, "ray", G.seed, (arma::sword)k, preset, {}, {}, false, true, true, &rot);
-                    x = quadriga_lib::gbsm_draw(spk, "ray", tx, rx, ph, rot, (arma::sword)k, preset, fl, fc, dm, true);
+                    ph = quadriga_lib::gbsm_init(spk, "ray", G.seed, (arma::sword)k, preset, {}, {}, {"remove_bias", "horizontal"}, &rot);
+                    x = quadriga_lib::gbsm_draw(spk, "ray", tx, rx, ph, rot, (arma::sword)k, preset, fl, fc, qd_flags({{"dual_mobility", dm}, {"horizontal", true}}));
                     const arma::cube rr(x.memptr(), x.n_rows, x.n_cols, 1, false, true); // the set of frequency k
                     if (mf)
-                        quadriga_lib::ssf_rays(spk, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, K.method, k, gre, K.pol_variability);
+                        quadriga_lib::ssf_rays(spk, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, K.method, k, gre,
+                                               qd_flags({{"pol_variability", K.pol_variability}, {"random_phase", true}, {"sns_trp", K.sns_trp}}), rc);
                     else
                     {
                         const arma::cube lk = lsp.cols(k, k), mk = mu.cols(k, k), sk = sg.cols(k, k), rfk = rf.slices(k, k);
@@ -1218,7 +1232,7 @@ namespace
                         const arma::cx_mat grk = gr ? arma::cx_mat(gre.col(k)) : arma::cx_mat();
                         quadriga_lib::ssf_clusters(sp, tx, rx, lk, rc, D, P, AOD, EOD, AOA, EOA, K.method, rfk, {}, ek, toa, grk, o2i);
                         quadriga_lib::ssf_rays(spk, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA, EOA, rr, rays, K.method, 0, grk,
-                                               K.pol_variability);
+                                               qd_flags({{"pol_variability", K.pol_variability}, {"random_phase", true}, {"sns_trp", K.sns_trp}}), rc);
                     }
                     for (arma::uword j = 0; j < n; ++j)
                         out[pos[j]][k] = std::move(rays[j]);
@@ -1289,7 +1303,8 @@ namespace
             const arma::mat A = arma::join_rows(G.tx, T), B = arma::join_rows(rx0(l), R); // Segment start, then the snapshots
             const arma::u32_vec fl(n + 1, arma::fill::value(floor_id[l]));
             arma::mat rnd, sf;
-            rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", A, B, groups[g].lsf, groups[g].lsf_rot, -1, K.sos_preset, fl, {}, dual[G.site] != 0, true);
+            rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", A, B, groups[g].lsf, groups[g].lsf_rot, -1, K.sos_preset, fl, {},
+                                          qd_flags({{"dual_mobility", dual[G.site] != 0}, {"horizontal", true}}));
             const arma::vec he(n + 1, arma::fill::value(rnd(0, 10))); // hE held at the segment start
             const arma::mat pl = quadriga_lib::path_loss(c.pl, c.pp, G.sp, fc, A, B, &sf, qd ? arma::vec(n + 1, arma::fill::value(d2d_in[l])) : arma::vec(), he);
             arma::cube lsp;
@@ -1642,7 +1657,8 @@ namespace
                                        const arma::uword i_freq = r.size() == n_freq ? 0 : k;
                                        const bool abs_delays = use_absolute_delays || (merge && drift);
                                        parts[q] = quadriga_lib::gbsm_single_link_channel(*atx[it.tx * n_freq + k], *arx[it.rx * n_freq + k], ray, G[j].col(k), mobility,
-                                                                                         output, i_freq, T[j], R[j], ot, orr, KF[j].col(k), {}, oxygen, abs_delays);
+                                                                                         output, i_freq, T[j], R[j], ot, orr, KF[j].col(k), {},
+                                                                                         qd_flags({{"oxygen", oxygen}, {"use_absolute_delays", abs_delays}}));
                                        if (!merge)
                                            continue;
                                        // Ray statistics of the ramp snapshots with isotropic arrays (path gains, delays and angles
@@ -1660,10 +1676,12 @@ namespace
                                        auto pick = [&idx](const arma::mat &M) { return M.n_cols == 1 ? M : arma::mat(M.cols(idx)); };
                                        auto pickv = [&idx](const arma::vec &v) { return v.n_elem <= 1 ? v : arma::vec(v.elem(idx)); };
                                        st[q] = quadriga_lib::gbsm_single_link_channel(iso[k], iso[k], ray, pickv(G[j].col(k)), mobility, "rays", i_freq, pick(T[j]),
-                                                                                     pick(R[j]), pick(ot), pick(orr), pickv(KF[j].col(k)), {}, oxygen, use_absolute_delays);
+                                                                                     pick(R[j]), pick(ot), pick(orr), pickv(KF[j].col(k)), {},
+                                                                                     qd_flags({{"oxygen", oxygen}, {"use_absolute_delays", use_absolute_delays}}));
                                        if (shared)
                                            st0[q] = quadriga_lib::gbsm_single_link_channel(iso[0], iso[0], ray, pickv(G[j].col(0)), mobility, "rays", 0, pick(T[j]),
-                                                                                          pick(R[j]), pick(ot), pick(orr), pickv(KF[j].col(0)), {}, oxygen, use_absolute_delays);
+                                                                                          pick(R[j]), pick(ot), pick(orr), pickv(KF[j].col(0)), {},
+                                                                                          qd_flags({{"oxygen", oxygen}, {"use_absolute_delays", use_absolute_delays}}));
                                    }
                                    if (!merge)
                                    {
@@ -1892,7 +1910,7 @@ namespace
             arma::vec len;
             arma::cube pm;
             arma::u32_vec type;
-            quadriga_lib::ssf_paths(*r, g.row(i).t(), pg, len, pm, "drift", T, R.col(i), kfr.row(i).t(), nullptr, nullptr, nullptr, nullptr, &fbs, &lbs, &type);
+            quadriga_lib::ssf_paths(*r, g.row(i).t(), pg, len, pm, "drift", T, R.col(i), kfr.row(i).t(), {}, nullptr, nullptr, nullptr, nullptr, &fbs, &lbs, &type);
             std::vector<quadriga_lib::path> q = quadriga_lib::qrt_paths_from_scatterers(P.L.center_freq, tx, qd_local(R.col(i), E.shift), qd_local(fbs, E.shift),
                                                                                         qd_local(lbs, E.shift), pg, pm, type, E.cir_offset[t] + (unsigned)(r0 + i));
             out.insert(out.end(), std::make_move_iterator(q.begin()), std::make_move_iterator(q.end()));
@@ -1930,7 +1948,7 @@ Rays of the propagation links of a layout (stage 2 of the channel pipeline)
 std::vector<std::vector<gbsm_rays>> quadriga_lib::generate_rays(
     const layout &layout,
     const uint_list &i_link = {},
-    bool scatterers = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -1938,7 +1956,8 @@ std::vector<std::vector<gbsm_rays>> quadriga_lib::generate_rays(
   then, or if the sizes of its members do not match
 - **`i_link`** *(optional)* — Propagation links, 0-based, without repetition; omitted = all (none for links without
   entries); `[n_out]`
-- **`scatterers`** *(optional)* — Solve the first- and last-bounce scatterers, needed for the mobility `"drift"`
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"scatterers"`: solve the first- and last-bounce scatterers, needed for the mobility `"drift"`
 
 ## Returns:
 - Rays per link and frequency, `[n_out][n_freq]` with one frequency each for the TR methods, `[n_out][1]` with all
@@ -1946,8 +1965,10 @@ std::vector<std::vector<gbsm_rays>> quadriga_lib::generate_rays(
 
 ## Notes:
 - **Chain**: [[gbsm_init]] and [[gbsm_draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard
-  deviation), [[lsp_generate]], [[ssf_clusters]], [[ssf_rays]] and, with `scatterers`, [[ssf_scatterers]], once for the
-  links of one site, image, conf and seed
+  deviation), [[lsp_generate]], [[ssf_clusters]], [[ssf_rays]] and, with the flag `"scatterers"`, [[ssf_scatterers]],
+  once for the links of one site, image, conf and seed
+- **Visibility regions** (`layout.links.sns_trp`, flag `"sns_trp"` of [[init_link_states]]): the shared `"cluster"` set
+  with the columns of the regions and [[ssf_rays]] with the flag `"sns_trp"`, so the rays hold `vis_region`
 - **Position**: the first row of the segment of the terminal and the site (moved by its wrap image) at the same time; a
   moving site is sampled at the time of the row, without times on the Rx track at the row of the same index. A site with
   more than one row or a speed uses dual mobility; the other sites are not affected
@@ -1967,10 +1988,12 @@ std::vector<std::vector<gbsm_rays>> quadriga_lib::generate_rays(
 - [[get_link_lsp]] (the large-scale parameters the rays are drawn from)
 MD!*/
 
-std::vector<std::vector<quadriga_lib::gbsm_rays>> quadriga_lib::generate_rays(const layout &layout, const uint_list &i_link, bool scatterers)
+std::vector<std::vector<quadriga_lib::gbsm_rays>> quadriga_lib::generate_rays(const layout &layout, const uint_list &i_link, const flag_list &flags)
 {
     qd_pipe P(layout, layout.links, true);
-    return P.rays(qd_selection(i_link, layout.links.n_link()), scatterers);
+    const auto sel = qd_selection(i_link, layout.links.n_link());
+    flags.check({"scatterers"});
+    return P.rays(sel, flags.has("scatterers"));
 }
 
 /*!MD
@@ -2046,9 +2069,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
     const std::string &output = "taps",
     const std::string &mobility = "auto",
     double overlap = 0.5,
-    bool oxygen = false,
-    bool use_absolute_delays = false,
-    bool link_gain = true,
+    const flag_list &flags = {"link_gain"},
     arma::umat *chan_ind = nullptr);
 ```
 
@@ -2067,10 +2088,12 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   drift for `"quadriga"`)
 - **`overlap`** *(optional)* — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]
-- **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1
-- **`use_absolute_delays`** *(optional)* — Include the LOS delay in all delays
-- **`link_gain`** *(optional)* — false: the link gain is left out (0 dB), so the coefficients have no path loss, O2I loss
-  and shadow fading; the K-factor ratio stays
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"link_gain"}`; a given
+  list replaces the default list
+  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
+  - `"use_absolute_delays"`: include the LOS delay in all delays
+  - `"link_gain"`: the link gain in the coefficients; without it the link gain is left out (0 dB), so the coefficients
+    have no path loss, O2I loss and shadow fading; the K-factor ratio stays
 
 ## Output:
 - **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[3, n_channel]`:
@@ -2097,7 +2120,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
 - **Antennas**: [[gbsm_single_link_channel]] with the antenna of each node at the frequency (its band `i_freq` in
   `layout.antenna`, or its only entry for all bands) and the Tx positions moved by the wrap image of the link. Nodes
   without an antenna and antennas that are not evaluated use the generic antenna; an antenna spaced in wavelengths or
-  with a `grip` that is not evaluated throws
+  with a `grip` that is not evaluated throws. Rays with `vis_region` apply the visibility regions at the Tx array of
+  each node in its own orientation, so the sectors of a site share the regions of their link
 - **Frequencies**: rays with `n_freq` entries are used as entry `i_freq` (TR methods), rays with one entry at frequency
   `i_freq` (`"quadriga"`)
 - **Segments**: the snapshots of a segment are those whose row (see [[sample_track]]) is in it; each segment also covers
@@ -2119,12 +2143,14 @@ MD!*/
 
 std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_from_rays(const layout &layout, const std::vector<std::vector<gbsm_rays>> &rays,
                                                                                 const uint_list &i_link, const uint_list &i_tx_node_in, const double_list &times_in,
-                                                                                const std::string &output, const std::string &mobility, double overlap, bool oxygen,
-                                                                                bool use_absolute_delays, bool link_gain, arma::umat *chan_ind)
+                                                                                const std::string &output, const std::string &mobility, double overlap,
+                                                                                const flag_list &flags, arma::umat *chan_ind)
 {
     const arma::uvec &i_tx_node = i_tx_node_in.vec();
     const arma::vec &times = times_in.vec();
     qd_check_channel_args(output, mobility, overlap);
+    flags.check({"oxygen", "use_absolute_delays", "link_gain"});
+    const bool oxygen = flags.has("oxygen"), use_absolute_delays = flags.has("use_absolute_delays"), link_gain = flags.has("link_gain");
     qd_pipe P(layout, layout.links, true);
     const std::vector<arma::uword> sel = qd_selection(i_link, layout.links.n_link());
     const std::vector<qd_item> items = qd_items(P, sel, qd_pairs(P, i_tx_node), i_tx_node);
@@ -2156,8 +2182,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
     const std::string &output = "taps",
     const std::string &mobility = "auto",
     double overlap = 0.5,
-    bool oxygen = false,
-    bool link_gain = true,
+    const flag_list &flags = {"link_gain"},
     const std::string &method = "",
     arma::sword seed = -1,
     const std::vector<std::string> &config_dirs = {},
@@ -2174,9 +2199,11 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
 - **`mobility`** *(optional)* — `"phase"`, `"drift"` or `"auto"`
 - **`overlap`** *(optional)* — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]
-- **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays
-  with `link_gain` = false
-- **`link_gain`** *(optional)* — false: without the link gain, as in [[get_channels_from_rays]]
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: `{"link_gain"}`; a given
+  list replaces the default list
+  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays without
+    `"link_gain"`
+  - `"link_gain"`: the link gain in the coefficients, as in [[get_channels_from_rays]]
 - **`method`** *(optional)* — `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`; omitted = the method of filled links, else
   `"38.901"`; another method than that of filled links throws
 - **`seed`** *(optional)* — Master seed for empty links, as in [[init_link_states]]; with filled links only -1
@@ -2217,13 +2244,15 @@ auto channels = quadriga_lib::get_channels_layout(L);
 MD!*/
 
 std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(const layout &layout, const uint_list &i_tx_node_in, const double_list &times_in,
-                                                                             const std::string &output, const std::string &mobility, double overlap, bool oxygen,
-                                                                             bool link_gain, const std::string &method, arma::sword seed,
+                                                                             const std::string &output, const std::string &mobility, double overlap,
+                                                                             const flag_list &flags, const std::string &method, arma::sword seed,
                                                                              const std::vector<std::string> &config_dirs, arma::umat *chan_ind)
 {
     const arma::uvec &i_tx_node = i_tx_node_in.vec();
     const arma::vec &times = times_in.vec();
     qd_check_channel_args(output, mobility, overlap);
+    flags.check({"oxygen", "link_gain"});
+    const bool oxygen = flags.has("oxygen"), link_gain = flags.has("link_gain");
     if (!method.empty())
         qd_check_method(method);
     layout_links local;
@@ -2236,7 +2265,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(con
             throw std::invalid_argument("Input 'seed' must be -1 when the links of the layout are filled.");
     }
     else
-        qd_init_links(layout, method.empty() ? "38.901" : method, {}, false, 2.0e9, 0.0, 100, "", seed, config_dirs, local);
+        qd_init_links(layout, method.empty() ? "38.901" : method, {}, false, false, 2.0e9, 0.0, 100, "", seed, config_dirs, local);
     qd_pipe P(layout, filled ? layout.links : local, filled);
     const std::vector<char> pair = qd_pairs(P, i_tx_node);
     const bool scatterers = mobility == "drift" || (mobility == "auto" && P.qd);
@@ -2318,7 +2347,7 @@ arma::uvec quadriga_lib::attach_terminals(
     const std::vector<std::vector<gbsm_rays>> &rays = {},
     arma::uword i_freq = 0,
     arma::uword i_tx_port = 0,
-    bool oxygen = false,
+    const flag_list &flags = {},
     arma::uvec *i_site = nullptr,
     arma::mat *gain_dB = nullptr);
 ```
@@ -2330,7 +2359,8 @@ arma::uvec quadriga_lib::attach_terminals(
   (Notes); `[n_link][1 or n_freq]`
 - **`i_freq`** *(optional)* — Frequency index, 0-based
 - **`i_tx_port`** *(optional)* — Port of the Tx antennas, 0-based
-- **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
 
 ## Outputs:
 - **`i_site`** *(optional)* — Serving site per terminal, 0-based; `[n_rx_terminal]`
@@ -2351,7 +2381,7 @@ arma::uvec quadriga_lib::attach_terminals(
 quadriga_lib::layout L = quadriga_lib::generate_layout("38.901_UMa", 1, {3.5e9});
 quadriga_lib::init_link_states(L);
 arma::uvec i_site;
-arma::uvec i_tx_node = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, false, &i_site);
+arma::uvec i_tx_node = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, &i_site);
 auto chan = quadriga_lib::get_channels_layout(L, i_tx_node);   // serving sectors
 L.pairing = arma::join_cols(i_site.t(), arma::regspace<arma::urowvec>(0, i_site.n_elem - 1));
 auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the serving sites
@@ -2369,11 +2399,11 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
   layout and at the cost of one [[generate_rays]] call, from the current `layout.links` (also when edited), in batches
   of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
   twice when the channels need them anyway
-- **Oxygen** (`oxygen`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `"rsrp"`
+- **Oxygen** (flag `"oxygen"`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `"rsrp"`
   attenuates each ray over its path length, as the channel functions do; rays that are already attenuated get the loss
   twice. `"large_scale"` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
   TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
-  Set `oxygen` the same in the channel functions
+  Set the flag `"oxygen"` the same in the channel functions
 - **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `i_tx_port` only (default: the first polarization, sub-array
   and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below
   one co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam)
@@ -2398,7 +2428,7 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
 MD!*/
 
 arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::string &rule, const std::vector<std::vector<gbsm_rays>> &rays,
-                                          arma::uword i_freq, arma::uword i_tx_port, bool oxygen, arma::uvec *i_site, arma::mat *gain_dB)
+                                          arma::uword i_freq, arma::uword i_tx_port, const flag_list &flags, arma::uvec *i_site, arma::mat *gain_dB)
 {
     const bool rsrp = rule == "rsrp";
     if (!rsrp && rule != "large_scale")
@@ -2409,6 +2439,8 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
     const size_t n_term = P.S.n_term, n_site = P.S.n_site;
     if (i_freq >= n_freq)
         throw std::invalid_argument("Input 'i_freq' must select one of the " + std::to_string(n_freq) + " frequencies of the layout.");
+    flags.check({"oxygen"});
+    const bool oxygen = flags.has("oxygen");
     const bool own = rsrp && rays.empty(); // the rays are generated here
     if (rsrp && !own)
     {
@@ -2533,7 +2565,8 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const std::strin
                                            const bool per_freq = y.size() == n_freq; // as in stage 3
                                            const gbsm_rays &ray = per_freq ? y[i_freq] : y[0];
                                            const channel<double> ch = gbsm_single_link_channel(*atx[i], *arx[r], ray, lg[l], "phase", "rays",
-                                                                                               per_freq ? 0 : i_freq, T, R, otx.col(i), orx.col(r), {}, {}, oxygen);
+                                                                                               per_freq ? 0 : i_freq, T, R, otx.col(i), orx.col(r), {}, {},
+                                                                                               qd_flags({{"oxygen", oxygen}}));
                                            V(r, i) = 10.0 * std::log10(qd_rsrp(ch, i_tx_port));
                                        }
                                    }); });
@@ -2611,7 +2644,8 @@ arma::vec quadriga_lib::export_rays_qrt(
 - **Pairs**: only the pairs of `layout.pairing` (empty: all) are written; the other CIRs of an origin hold no paths
 - **Shift**: the centroid of the site and CIR positions in x and y is subtracted; z is unchanged
 - **Limits of the [QRT file format](formats.html#qrt)**: no tap index and no ground permittivity, so a CIR gives rays,
-  not the taps of the TR, and moving a ground-reflection ray from a file throws
+  not the taps of the TR, and moving a ground-reflection ray from a file throws; no visibility regions, so links drawn
+  with the flag `"sns_trp"` of [[init_link_states]] and rays with `vis_region` throw
 - The file is written to `fn + ".part"` and renamed at the end; a failed call leaves an existing file unchanged
 
 ## See also:
@@ -2627,6 +2661,13 @@ arma::vec quadriga_lib::export_rays_qrt(const std::string &fn, const layout &lay
     std::error_code ec;
     if (std::filesystem::is_directory(fn, ec))
         throw std::invalid_argument("Input 'fn' is a folder; give the name of a file.");
+    // The visibility regions of the Tx arrays (TR 38.901 clause 7.6.14.1.3) have no place in a QRT file
+    if (layout.links.sns_trp)
+        throw std::invalid_argument("QRT files cannot store the visibility regions of 'sns_trp'; draw the link states without this flag to export the rays.");
+    for (const auto &link : rays)
+        for (const auto &r : link)
+            if (!r.vis_region.empty())
+                throw std::invalid_argument("Input 'rays' holds visibility regions ('vis_region'), which QRT files cannot store.");
     qd_pipe P(layout, layout.links, true);
     const qd_export E = qd_export_setup(P, rays);
     arma::mat cp(E.n_cir, 3), co(E.n_cir, 3);

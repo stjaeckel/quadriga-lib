@@ -268,7 +268,7 @@ void quadriga_lib::freq_response_mf(
   `[n_out]`
 
 ## Notes:
-- With `remove_delay_phase = true`, generate the channels with `use_absolute_delays = true`: their coefficients carry
+- With `remove_delay_phase = true`, generate the channels with the flag `"use_absolute_delays"`: their coefficients carry
   the phase of the absolute path length also when `delay` holds relative delays. With relative delays the phase of
   the Tx-Rx distance stays in the coefficients and is interpolated across `freq`, which gives wrong phases (the
   magnitudes stay right) unless the spacing of `freq` is far below $c$ / (Tx-Rx distance)

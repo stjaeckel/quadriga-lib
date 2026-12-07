@@ -24,7 +24,7 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
 ## Usage:
 ```
 [ i_tx_node, i_site, gain_dB ] = quadriga_lib.attach_terminals( layout, rule, rays, i_freq, ...
-    i_tx_port, oxygen );
+    i_tx_port, flags );
 ```
 
 ## Inputs:
@@ -35,8 +35,9 @@ Serving Tx node of each terminal of a layout by the large-scale gain or by RSRP
   cell array `[n_link, 1]` of `1xN` struct arrays, `N = 1` or `n_freq`; default: `{}`
 - **`i_freq`** — Frequency index into `layout.center_freq`, 1-based; default: 1
 - **`i_tx_port`** — Port of the Tx antennas, 1-based; default: 1
-- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes); default:
-  false
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1 in the gains and the choice of the node (Notes)
 
 ## Outputs:
 - **`i_tx_node`** — Serving Tx node per terminal, 1-based; uint64; `[n_rx_terminal, 1]`
@@ -70,11 +71,11 @@ chan_site = quadriga_lib.get_channels_layout( layout );   % all sectors of the s
   layout and at the cost of one [[generate_rays]] call, from the current `layout.links` (also when edited), in batches
   of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
   twice when the channels need them anyway
-- **Oxygen** (`oxygen`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `'rsrp'`
+- **Oxygen** (flag `'oxygen'`): the loss α in dB/km of TR 38.901 Table 7.6.1-1, 0 up to 52 GHz and from 68 GHz. `'rsrp'`
   attenuates each ray over its path length, as the channel functions do; rays that are already attenuated get the loss
   twice. `'large_scale'` subtracts α d3D / 1000 dB, with the LOS distance d3D in m to the wrap image of the site; the
   TR does not define the loss for this rule, so this extends it, and in NLOS d3D is a lower bound of the path length.
-  Set `oxygen` the same in the channel functions
+  Set the flag `'oxygen'` the same in the channel functions
 - **Ports**: both rules take $\lvert h \rvert^2$ of Tx port `i_tx_port` only (default: the first polarization, sub-array
   and beam) and average it over the Rx ports, so a dual-polarized UT (such as the generic antenna) reads 3 dB below one
   co-polarized element; a calibration sets the UT antenna of the TR. A Tx port with zero weights (a disabled beam) has
@@ -110,13 +111,13 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const auto rays = (nrhs < 3 || mxIsEmpty(prhs[2])) ? std::vector<std::vector<quadriga_lib::gbsm_rays>>() : qd_mex_cell2rays(prhs[2], "rays");
     const arma::uword i_freq = (nrhs < 4) ? 0 : qd_mex_get_index(prhs[3], "i_freq");     // 1-based -> 0-based
     const arma::uword i_tx_port = (nrhs < 5) ? 0 : qd_mex_get_index(prhs[4], "i_tx_port"); // 1-based -> 0-based
-    const bool oxygen = (nrhs < 6) ? false : qd_mex_get_scalar<bool>(prhs[5], "oxygen", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 6) ? nullptr : prhs[5], {}, "flags");
 
     arma::uvec i_tx_node, i_site;
     arma::mat gain_dB;
     arma::uvec *p_i_site = (nlhs > 1) ? &i_site : nullptr;
     arma::mat *p_gain_dB = (nlhs > 2) ? &gain_dB : nullptr;
-    CALL_QD(i_tx_node = quadriga_lib::attach_terminals(layout, rule, rays, i_freq, i_tx_port, oxygen, p_i_site, p_gain_dB));
+    CALL_QD(i_tx_node = quadriga_lib::attach_terminals(layout, rule, rays, i_freq, i_tx_port, flags, p_i_site, p_gain_dB));
 
     i_tx_node += 1; // 0-based -> 1-based
     plhs[0] = qd_mex_copy2matlab(&i_tx_node);

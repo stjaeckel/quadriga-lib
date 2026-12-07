@@ -47,30 +47,30 @@ assertElementsAlmostEqual( r1, rf([2, 5], :), 'absolute', 1e-10 );
 
 %% Optional inputs: dual mobility, swap reciprocity
 tx_d = [ 5, 5, 1.5; 30, 0, 1.5; 40, -20, 1.5; 60, 10, 1.5; 0, 9, 1.5 ]';
-rd = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_d, rx_pos, phase, [], [], [], [], [], true );
+rd = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_d, rx_pos, phase, [], [], [], [], [], {'dual_mobility', 'horizontal'} );
 assertTrue( max(abs(rd(:) - rnd(:))) > 1e-3 );
-rs = quadriga_lib.gbsm_draw( scenpar, 'lsf', rx_pos, tx_d, phase, [], [], [], [], [], true );
+rs = quadriga_lib.gbsm_draw( scenpar, 'lsf', rx_pos, tx_d, phase, [], [], [], [], [], {'dual_mobility', 'horizontal'} );
 assertEqual( rs, rd(:, swap) );                                                % columns 4/5 and 6/7 swapped
-assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_d, rx_pos, phase, [], [], [], [], [], false ), rnd );
-assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_d, rx_pos, phase, [], [], [], [], [], [] ), rnd );
+assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_d, rx_pos, phase, [], [], [], [], [] ), rnd );
+assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_d, rx_pos, phase, [], [], [], [], [] ), rnd );
 
 %% Optional inputs: horizontal
 rx_z = rx_pos;
 rx_z(3, :) = rx_z(3, :) + [ 0, 5, 10, 2, 7 ];
 assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_z, phase ), rnd );     % 2D: z is not used
-r3 = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], [], [], [], false );
-r3z = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_z, phase, [], [], [], [], [], [], false );
+r3 = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], [], [], {} );
+r3z = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_z, phase, [], [], [], [], [], {} );
 assertTrue( max(abs(r3z(:) - r3(:))) > 1e-3 );                                 % 3D: z is used
-assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], [], [], [], true ), rnd );
-assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], [], [], [], [] ), rnd );
+assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], [], [] ), rnd );
+assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], [], [] ), rnd );
 
 %% Optional inputs: preset
-phase_c = quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], 'Comb1024', [], [], [], [] );
-rc = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase_c, [], [], 'Comb1024', [], [], [] );
+phase_c = quadriga_lib.gbsm_init( scenpar, 'lsf', 7, [], 'Comb1024', [], [] );
+rc = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase_c, [], [], 'Comb1024', [], [] );
 assertEqual( size(rc), [5, 11] );
 assertTrue( max(abs(rc(:) - rnd(:))) > 1e-3 );
-assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], 'Comb256', [], [], [] ), rnd );
-assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], [], [], [] ), rnd );
+assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], 'Comb256', [], [] ), rnd );
+assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], [], [] ), rnd );
 
 %% scenpar: another DS decorrelation distance changes column 1 only; the full struct is accepted
 sp2 = scenpar;
@@ -86,12 +86,12 @@ quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase );
 
 %% Optional inputs: rotation (3D mode: the same as turning the positions by rotation')
 [~, rot] = quadriga_lib.gbsm_init( scenpar, 'lsf', 7 );
-ra = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, rot, [], [], [], [], [], false );
-rb = quadriga_lib.gbsm_draw( scenpar, 'lsf', rot' * tx_pos, rot' * rx_pos, phase, [], [], [], [], [], [], false );
+ra = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, rot, [], [], [], [], {} );
+rb = quadriga_lib.gbsm_draw( scenpar, 'lsf', rot' * tx_pos, rot' * rx_pos, phase, [], [], [], [], [], {} );
 assertElementsAlmostEqual( ra, rb, 'absolute', 2e-5 );
 tx_d = rx_pos + 7;                                                                % dual mobility
-ra = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_d, rx_pos, phase, rot, [], [], [], [], true, false );
-rb = quadriga_lib.gbsm_draw( scenpar, 'lsf', rot' * tx_d, rot' * rx_pos, phase, [], [], [], [], [], true, false );
+ra = quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_d, rx_pos, phase, rot, [], [], [], [], 'dual_mobility' );
+rb = quadriga_lib.gbsm_draw( scenpar, 'lsf', rot' * tx_d, rot' * rx_pos, phase, [], [], [], [], [], 'dual_mobility' );
 assertElementsAlmostEqual( ra, rb, 'absolute', 2e-5 );
 assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [] ), rnd );
 assertTrue( max(max(abs(quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, rot ) - rnd))) > 1e-3 );
@@ -99,15 +99,15 @@ assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase
     'Input ''rotation'' must be orthogonal' );                                                      % C++
 
 %% Type handling
-rt = quadriga_lib.gbsm_draw( scenpar, 'lsf', single(tx_pos), single(rx_pos), single(phase), [], [], [], single(fl), [], int32(0) );
+rt = quadriga_lib.gbsm_draw( scenpar, 'lsf', single(tx_pos), single(rx_pos), single(phase), [], [], [], single(fl) );
 assertTrue( isa(rt, 'double') );
 assertElementsAlmostEqual( rt, rf, 'absolute', 1e-4 );                         % phases rounded to single
 assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], uint32(fl) ), rf );
-assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], 'Comb256', int64(fl), [], false, true ), rf );
+assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], 'Comb256', int64(fl), [] ), rf );
 
 %% Errors
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], 'Comb256', [], [], false, true, 1 ), ...
+assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], 'Comb256', [], [], [], 1 ), ...
     'Wrong number of input arguments.' );
 assert_throws( @() out2( scenpar, 'lsf', phase, tx_pos, rx_pos ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], [ 0; -1; 0; 0; 0 ] ), ...
@@ -120,12 +120,12 @@ assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase
     'Entries in ''floor_id'' must be integers from 0 to 4294967295.' );
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase(:, 1:10, :) ), ...
     'Input ''phase'' must have size [256, 11, 2] for preset ''Comb256''.' );                        % C++
-assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], 'Comb1024', [], [], [] ), ...
+assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], 'Comb1024', [], [] ), ...
     'Input ''phase'' must have size [1024, 11, 2] for preset ''Comb1024''.' );                      % C++
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], [ 0; 1 ] ), 'floor_id' );    % C++
-msg3d = 'Input ''floor_id'' cannot be used with ''horizontal = false'': in 3D mode the height separates the floors.';
-assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], fl, [], [], false ), msg3d );   % C++
-assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], 'Comb256', zeros(5, 1), [], true, false ), msg3d );
+msg3d = 'Input ''floor_id'' cannot be used without the flag ''horizontal'': in 3D mode the height separates the floors.';
+assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], [], fl, [], {} ), msg3d );   % C++
+assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos, rx_pos, phase, [], [], 'Comb256', zeros(5, 1), [], 'dual_mobility' ), msg3d );
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', tx_pos(1:2), rx_pos, phase ), ...
     'Input ''tx_pos'' must have 3 rows.' );                                                         % C++
 
@@ -181,27 +181,27 @@ assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0
 
 %% Optional inputs: dual mobility, swap reciprocity
 tx_d = [ 5, 5, 1.5; 30, 0, 1.5; 40, -20, 1.5; 60, 10, 1.5; 0, 9, 1.5 ]';
-rd = quadriga_lib.gbsm_draw( sp, 'cluster', tx_d, rx_pos, phase, [], 0, [], [], [], true );
+rd = quadriga_lib.gbsm_draw( sp, 'cluster', tx_d, rx_pos, phase, [], 0, [], [], [], {'dual_mobility', 'horizontal'} );
 assertTrue( max(abs(rd(:) - rnd(:))) > 1e-3 );
-rs = quadriga_lib.gbsm_draw( sp, 'cluster', rx_pos, tx_d, phase, [], 0, [], [], [], true );
+rs = quadriga_lib.gbsm_draw( sp, 'cluster', rx_pos, tx_d, phase, [], 0, [], [], [], {'dual_mobility', 'horizontal'} );
 assertEqual( rs, rd(:, swap) );
-assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_d, rx_pos, phase, [], 0, [], [], [], false ), rnd );
-assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_d, rx_pos, phase, [], 0, [], [], [], [] ), rnd );
+assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_d, rx_pos, phase, [], 0, [], [], [] ), rnd );
+assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_d, rx_pos, phase, [], 0, [], [], [] ), rnd );
 
 %% Optional inputs: preset and horizontal
 phase_c = quadriga_lib.gbsm_init( sp, 'cluster', 7, 0, 'Comb1024' );
-rc = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase_c, [], 0, 'Comb1024', [], [], [] );
+rc = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase_c, [], 0, 'Comb1024', [], [] );
 assertEqual( size(rc), [5, 9 * N] );
 assertTrue( max(abs(rc(:) - rnd(:))) > 1e-3 );
-assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0, [], [], [], [] ), rnd );
+assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0, [], [], [] ), rnd );
 rx_z = rx_pos;
 rx_z(3, :) = rx_z(3, :) + [ 0, 5, 10, 2, 7 ];
 assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_z, phase ), rnd );       % 2D: z is not used
-r3 = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0, [], [], [], [], false );
-r3z = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_z, phase, [], 0, [], [], [], [], false );
+r3 = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0, [], [], [], {} );
+r3z = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_z, phase, [], 0, [], [], [], {} );
 assertTrue( max(abs(r3z(:) - r3(:))) > 1e-3 );                               % 3D: z is used
-assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0, [], [], [], [], true ), rnd );
-assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0, [], [], [], [], [] ), rnd );
+assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0, [], [], [] ), rnd );
+assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0, [], [], [] ), rnd );
 
 %% scenpar: NumClusters = 1 gives an empty set and accepts an empty phase
 sp0 = struct( 'NumClusters', 1, 'NumClusters_min', 1 );
@@ -212,14 +212,14 @@ assertTrue( isempty(r0) );
 quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase );
 
 %% Type handling
-rt = quadriga_lib.gbsm_draw( sp, 'cluster', single(tx_pos), single(rx_pos), phase, [], uint32(0), [], int32(fl), [], int32(0) );
+rt = quadriga_lib.gbsm_draw( sp, 'cluster', single(tx_pos), single(rx_pos), phase, [], uint32(0), [], int32(fl) );
 assertTrue( isa(rt, 'double') );
 assertEqual( rt, rl );                                                         % positions exact in single
 assertEqual( quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase_f, [], int64(1) ), rf );
 
 %% Errors
 assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0, 'Comb256', [], [], false, true, 1 ), ...
+assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0, 'Comb256', [], [], [], 1 ), ...
     'Wrong number of input arguments.' );
 assert_throws( @() out2( sp, 'cluster', phase, tx_pos, rx_pos ), 'Wrong number of output arguments.' );
 msg_set = 'Input ''set_id'' must be 0 (shared set) or a frequency index >= 1.';
@@ -244,7 +244,7 @@ assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, {1}, phase ), 
     'Input ''rx_pos'' has an unsupported data type.' );
 assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0, 7 ), ...
     'Input ''preset'' must be a string (character array).' );
-assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0, [], fl, [], [], false ), 'floor_id' );
+assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phase, [], 0, [], fl, [], {} ), 'floor_id' );
 
 %% Set types, set index and center_freq
 sp = struct( 'DS_lambda', 10 );

@@ -161,6 +161,7 @@ Layout dict
 | `method`, `sos_preset` | str | Method and SOS preset as used; an empty `method` means not filled |
 | `anchor_freq` | float | Anchor frequency of the multi-frequency model in [Hz], default 2e9 |
 | `pol_variability` | bool | Polarization power variability, default `False` |
+| `sns_trp` | bool | Visibility regions at the Tx arrays (TR 38.901 clause 7.6.14.1.3), flag `"sns_trp"` of [[init_link_states]], default `False` |
 | `bandwidth` | float | Bandwidth in Hz for the rays per cluster of the `_LB` methods, default 0 (only the array size counts) |
 | `n_ray_max` | int | Upper limit of the rays per cluster of the `_LB` methods, default 100 |
 | `conf_files` | list of str | Resolved paths of the conf files; empty = not resolved |

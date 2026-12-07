@@ -61,7 +61,7 @@ coeff_q, delay_q = quadriga_lib.channel.quantize_delays( coeff, delay, *, tap_sp
 ## Notes:
 - Negative delays: delays in `(-tap_spacing / 2, 0)` count as 0, all their power goes to tap 0 (the error is below
   `tap_spacing / 2`, as for rounding to the nearest tap)
-- Relative delays (`use_absolute_delays = False` in [[channel.spherical]], [[channel.planar]] and
+- Relative delays (without the flag `"use_absolute_delays"` of [[channel.spherical]], [[channel.planar]] and
   [[channel.multifreq]]) are negative for element pairs that are closer to each other than the phase centres, by up
   to (half the Tx array size + half the Rx array size) / propagation speed. They stay above `-tap_spacing / 2` only
   while these half sizes add up to less than about 0.75 m for radio at 5 ns taps, or 3.6 mm for sound at 48 kHz

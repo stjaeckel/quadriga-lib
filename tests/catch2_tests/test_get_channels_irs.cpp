@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include "quadriga_lib.hpp"
+#include "qd_test_flags.hpp"
 
 TEST_CASE("Get Channels IRS - Path loss test")
 {
@@ -127,7 +128,7 @@ TEST_CASE("Get Channels IRS - Minimal test")
                                            {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                            fbs_pos_1, fbs_pos_1, path_gain, path_length, M,
                                            fbs_pos_2, fbs_pos_2, path_gain, path_length, M,
-                                           coeff, delay, 0, -6.0, f0, 1, &aod, &eod, &aoa, &eoa,
+                                           coeff, delay, 0, -6.0, f0, "use_absolute_delays", &aod, &eod, &aoa, &eoa,
                                            {}, {}, &keep);
 
     // First path: 0.2 path gain times 3, the in-phase sum of the 3 IRS elements (each reflects once); the other
@@ -157,7 +158,7 @@ TEST_CASE("Get Channels IRS - Minimal test")
                                            {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                            fbs_pos_1, fbs_pos_1, path_gain, path_length, M,
                                            fbs_pos_2, fbs_pos_2, path_gain, path_length, M,
-                                           coeff, delay, 1, -6.0, f0, 1, &aod, &eod, &aoa, &eoa);
+                                           coeff, delay, 1, -6.0, f0, "use_absolute_delays", &aod, &eod, &aoa, &eoa);
 
     CHECK(coeff.n_elem == 0);
     CHECK(delay.n_elem == 0);
@@ -350,7 +351,7 @@ TEST_CASE("Get Channels IRS - Delay is the sum of both segment path lengths")
                                                {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                                {50.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
                                                f1, l1, g, pl1, M, f2, l2, g, pl2, M,
-                                               cc, dl, 0, -200.0, fc, true);
+                                               cc, dl, 0, -200.0, fc, "use_absolute_delays");
         REQUIRE(dl.n_slices == 1);
         CHECK(std::abs(dl(0) * C - L) < 1e-6);
         CHECK(std::abs(cc(0) / std::abs(cc(0)) - std::polar(1.0, -k * L)) < 1e-6);
@@ -422,7 +423,7 @@ TEST_CASE("Get Channels IRS - A segment without paths gives empty outputs")
         quadriga_lib::get_channels_irs<double>(ant, ant, irs, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0}, {5, 5, 0}, {0, 0, 0},
                                                *(s1 ? &f0 : &fb), *(s1 ? &f0 : &fb), *(s1 ? &e : &g), *(s1 ? &e : &l), *(s1 ? &M0 : &M),
                                                *(s1 ? &fb : &f0), *(s1 ? &fb : &f0), *(s1 ? &g : &e), *(s1 ? &l : &e), *(s1 ? &M : &M0),
-                                               cc, dl, 0, -140.0, 1e9, false, &ad, &ed, &aa, &ea, {}, {}, &keep);
+                                               cc, dl, 0, -140.0, 1e9, {}, &ad, &ed, &aa, &ea, {}, {}, &keep);
         CHECK(keep.empty());
         CHECK(arma::size(cc) == arma::size(2, 2, 0));
         for (const arma::cube *c : {&dl, &ad, &ed, &aa, &ea})
@@ -462,7 +463,7 @@ TEST_CASE("Get Channels IRS - outputs that alias inputs")
     {
         quadriga_lib::get_channels_irs<double>(ant, ant, irs, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0}, {5, 5, 0}, {0, 0, 0},
                                                fb, fb, g, l, *M_1, fb, fb, g, l, M,
-                                               *c, dl, 0, -140.0, 1e9, false, a1, &ed, &aa, a2);
+                                               *c, dl, 0, -140.0, 1e9, {}, a1, &ed, &aa, a2);
     };
     CHECK_NOTHROW(call(&cc, &ad, &ea, &M));
 
@@ -562,6 +563,8 @@ TEST_CASE("Get Channels IRS - center_freq: NaN is 0, negative and Inf throw")
     { quadriga_lib::get_channels_irs(ant, ant, irs, tx, o, rx, o, ip, o, fb, fb, g, l, M, fb, fb, g, l, M, cc, dl, 0, -140.0, fc); };
     arma::cx_cube cc;
     arma::cube dl;
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_irs(ant, ant, irs, tx, o, rx, o, ip, o, fb, fb, g, l, M, fb, fb, g, l, M, cc, dl, 0, -140.0, 0.0, "bogus"),
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'use_absolute_delays'.");
     run(0.0, cc, dl);
     arma::cx_cube c_nan;
     arma::cube d_nan;
@@ -628,7 +631,7 @@ TEST_CASE("Get Channels IRS - Empty element_pos of any shape")
     {
         arma::cube dl;
         quadriga_lib::get_channels_irs<double>(ant, ant, irs_1, {0, 0, 10}, {0, 0, 0}, {20, 0, 1.5}, {0, 0, 0}, {10, 10, 5}, {0, 0, 0},
-                                               fb1, fb1, g, l, M, fb2, fb2, g, l, M, cc, dl, 2, -140.0, 3.5e9, false,
+                                               fb1, fb1, g, l, M, fb2, fb2, g, l, M, cc, dl, 2, -140.0, 3.5e9, {},
                                                nullptr, nullptr, nullptr, nullptr, irs_2);
     };
     arma::cx_cube c_ref, c;
@@ -666,7 +669,7 @@ TEST_CASE("Get Channels IRS - A second IRS array leaves the first one unchanged"
     {
         arma::cube dl;
         quadriga_lib::get_channels_irs<double>(ant, ant, irs, {0, 0, 10}, {0, 0, 0}, {20, 0, 1.5}, {0, 0, 0}, {10, 10, 5}, {0, 0, 0},
-                                               fb1, fb1, g, l, M, fb2, fb2, g, l, M, cc, dl, 1, -140.0, 3.5e9, false,
+                                               fb1, fb1, g, l, M, fb2, fb2, g, l, M, cc, dl, 1, -140.0, 3.5e9, {},
                                                nullptr, nullptr, nullptr, nullptr, irs_2);
     };
     arma::cx_cube c_0, c_1, c_2;
@@ -724,14 +727,14 @@ TEST_CASE("Get Channels IRS - Each element reflects once")
 
     arma::cx_cube A, B;
     arma::cube a_dl, a_az, a_el, b_dl, b_az, b_el;
-    quadriga_lib::get_channels_spherical<double>(tx, ide, tp, to, ip, io, f1, f1, g1, l, M1, A, a_dl, fc, true, false, &a_az, &a_el);
-    quadriga_lib::get_channels_spherical<double>(ide, rx, ip, io, rp, ro, f2, f2, g2, l, M2, B, b_dl, fc, true, false,
+    quadriga_lib::get_channels_spherical<double>(tx, ide, tp, to, ip, io, f1, f1, g1, l, M1, A, a_dl, fc, "use_absolute_delays", {}, &a_az, &a_el);
+    quadriga_lib::get_channels_spherical<double>(ide, rx, ip, io, rp, ro, f2, f2, g2, l, M2, B, b_dl, fc, "use_absolute_delays", {},
                                                  nullptr, nullptr, &b_az, &b_el);
 
     arma::cx_cube cc;
     arma::cube dl, aod, eod, aoa, eoa;
     quadriga_lib::get_channels_irs<double>(tx, rx, irs, tp, to, rp, ro, ip, io, f1, f1, g1, l, M1, f2, f2, g2, l, M2,
-                                           cc, dl, 0, -300.0, fc, true, &aod, &eod, &aoa, &eoa);
+                                           cc, dl, 0, -300.0, fc, "use_absolute_delays", &aod, &eod, &aoa, &eoa);
     REQUIRE(cc.n_slices == 4);
 
     // Reference by explicit loops (the test binary links no BLAS)
@@ -808,13 +811,13 @@ TEST_CASE("Get Channels IRS - AVX2 in both segments agrees with GENERIC, auto is
         {
             CHECK_THROWS_AS(quadriga_lib::get_channels_irs<double>(tx, rx, irs, {0, 0, 1}, {0, 0, 0}, {40, 0, 1}, {0, 0, 0}, {20, 0, 1}, {0, 0, 0},
                                                                    f1, f1, g1, l1, M1, f2, f2, g2, l2, M2, cc[k], dl[k], 0, -200.0,
-                                                                   3e9, false, nullptr, nullptr, nullptr, nullptr, {}, {}, nullptr, k),
+                                                                   3e9, {}, nullptr, nullptr, nullptr, nullptr, {}, {}, nullptr, k),
                             std::invalid_argument);
             continue;
         }
         quadriga_lib::get_channels_irs<double>(tx, rx, irs, {0, 0, 1}, {0, 0, 0}, {40, 0, 1}, {0, 0, 0}, {20, 0, 1}, {0, 0, 0},
                                                f1, f1, g1, l1, M1, f2, f2, g2, l2, M2, cc[k], dl[k], 0, -200.0,
-                                               3e9, false, nullptr, nullptr, nullptr, nullptr, {}, {}, nullptr, k);
+                                               3e9, {}, nullptr, nullptr, nullptr, nullptr, {}, {}, nullptr, k);
     }
     REQUIRE(cc[1].n_slices == 12);
     CHECK(arma::approx_equal(cc[0], cc[1], "absdiff", 0.0));
@@ -825,7 +828,7 @@ TEST_CASE("Get Channels IRS - AVX2 in both segments agrees with GENERIC, auto is
     }
     CHECK_THROWS_AS(quadriga_lib::get_channels_irs<double>(tx, rx, irs, {0, 0, 1}, {0, 0, 0}, {40, 0, 1}, {0, 0, 0}, {20, 0, 1}, {0, 0, 0},
                                                            f1, f1, g1, l1, M1, f2, f2, g2, l2, M2, cc[0], dl[0], 0, -200.0,
-                                                           3e9, false, nullptr, nullptr, nullptr, nullptr, {}, {}, nullptr, 3),
+                                                           3e9, {}, nullptr, nullptr, nullptr, nullptr, {}, {}, nullptr, 3),
                     std::invalid_argument);
 }
 

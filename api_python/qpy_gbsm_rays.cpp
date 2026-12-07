@@ -107,6 +107,16 @@ Channel coefficients of one link at one frequency over one segment
 - `"phase"`: [[channel.planar]] with the arrays at the positions of `rays` and the orientations of the snapshot;
   delays, path lengths and angles stay those of the ray-data positions. `"drift"`: [[channel.spherical]] with the
   arrays at the positions and orientations of the snapshot
+- Visibility regions (`vis_region` of the rays, flag `"sns_trp"` of [[ssf_rays]], TR 38.901 clause 7.6.14.1.3): each
+  ray reaches Tx element `e` with the amplitude factor $\sqrt{\alpha_e}$, $\alpha_e = \exp(-C d_e / D)$, C = 13 (eq.
+  (7.6-58)), per element and ray before the port weights (input `tx_element_gain` of [[channel.planar]] or
+  [[channel.spherical]]), computed per distinct Tx orientation; d_e is the distance of the element from the visible
+  rectangle a × b, D the distance from the inner corner of the rectangle to the opposite corner of the array
+  - Each Tx array maps the region to its own axes: horizontal, the direction of largest spread of its element
+    positions in the local x-y plane, vertical, the local z-axis, with W and H the spans of [[calc_aperture]]; the
+    visible side is the end of the horizontal axis that points to the azimuth of the region (in the GCS, with
+    `tx_orientation`) and the upper or lower end of the vertical axis, so co-sited sectors share the region but see it
+    from their own orientation; a single element or a point array gives α = 1
 - `"taps"`: the rays summed per tap index, taps in ascending index, one tap per distinct index of the kept rays (fixed
   per call); LOS and GR taps are present whenever `rays` holds them, also at zero power. The delay of a tap per
   element pair is the mean of the rays' delays weighted by `rays["power"]` at `i_freq` (equal weights where they sum
@@ -128,8 +138,8 @@ Channel coefficients of one link at one frequency over one segment
 ## Usage:
 ```
 chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, link_gain_dB, *, mobility, \
-    output, i_freq, tx_pos, rx_pos, tx_orientation, rx_orientation, kf_ratio, ray_loss_dB, oxygen, \
-    use_absolute_delays, stack, strict )
+    output, i_freq, tx_pos, rx_pos, tx_orientation, rx_orientation, kf_ratio, ray_loss_dB, flags, \
+    stack, strict )
 ```
 
 ## Inputs:
@@ -151,9 +161,9 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
   positive values attenuate (a loss, unlike `link_gain_dB`), a negative value is a gain, Inf gives zero power, NaN and
   -Inf raise; one row per ray of the ray dict, also for rays that are not kept (no effect); `None`: 0;
   `(n_ray, n_snap)` or `(n_ray, 1)`; default: None
-- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`; default: `False`
-- **`use_absolute_delays`** — Include the LOS delay in all delays (`"phase"`: of the ray-data positions); default:
-  `False`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
+  - `"use_absolute_delays"`: include the LOS delay in all delays (`"phase"`: of the ray-data positions)
 - **`stack`** — Snapshot layout of `chan` as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
@@ -201,8 +211,7 @@ py::tuple gbsm_single_link_channel(const py::dict &tx_array,
                                    py::handle rx_orientation,
                                    py::handle kf_ratio,
                                    py::handle ray_loss_dB,
-                                   py::handle oxygen,
-                                   py::handle use_absolute_delays,
+                                   py::handle flags,
                                    py::handle stack,
                                    const py::handle &strict)
 {
@@ -217,15 +226,14 @@ py::tuple gbsm_single_link_channel(const py::dict &tx_array,
     const auto rx_orientation_a = qd_python_numpy2arma_Mat<double>(rx_orientation, true);
     const auto kf_ratio_a = qd_python_numpy2arma_Col<double>(kf_ratio, true);
     const auto ray_loss_dB_a = qd_python_numpy2arma_Mat<double>(ray_loss_dB, true);
-    const bool oxygen_b = qd_python_flag(oxygen, false, "oxygen");
-    const bool use_absolute_delays_b = qd_python_flag(use_absolute_delays, false, "use_absolute_delays");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
     // The result is returned by value and copied
     const auto chan = quadriga_lib::gbsm_single_link_channel(
         tx_array_a, rx_array_a, rays_a, link_gain_dB_a, mobility, output, i_freq,
         tx_pos_a, rx_pos_a, tx_orientation_a, rx_orientation_a, // None or empty = omitted
-        kf_ratio_a, ray_loss_dB_a, oxygen_b, use_absolute_delays_b);
+        kf_ratio_a, ray_loss_dB_a, flags_l);
 
     py::dict par;
     for (size_t k = 0; k < chan.par_names.size(); ++k)

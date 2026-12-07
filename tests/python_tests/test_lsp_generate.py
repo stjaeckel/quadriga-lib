@@ -79,9 +79,8 @@ class test_case(unittest.TestCase):
 
     def test_keyword_arguments(self):
         ok = self.call(scenpar=self.sp, center_freq=self.fc, tx_pos=self.tx_pos, rx_pos=self.rx_pos, rnd=self.rnd,
-                       sf_sigma_dB=None, cholesky=True, clip_spreads=True)
-        op = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, self.rnd, sf_sigma_dB=None, cholesky=True,
-                       clip_spreads=True)
+                       sf_sigma_dB=None)
+        op = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, self.rnd, sf_sigma_dB=None)
         for a, b, c in zip(ok, op, self.out):
             npt.assert_array_equal(a, c)
             npt.assert_array_equal(b, c)
@@ -110,31 +109,31 @@ class test_case(unittest.TestCase):
         rnd_k[:, 1] = 1.0  # KF value only
         lsp_c = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_k)[0]
         npt.assert_array_equal(lsp_c[:, :, 2], np.ones((3, 2)))
-        npt.assert_array_equal(self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_k, cholesky=True)[0], lsp_c)
-        lsp_q = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_k, cholesky=False)[0]
+        npt.assert_array_equal(self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_k)[0], lsp_c)
+        lsp_q = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_k, flags=["clip_spreads"])[0]
         self.assertTrue(np.all(np.abs(lsp_q[:, 0, 2] - 1) > 1e-3))
 
         rnd_a = self.rnd.copy()
         rnd_a[:, 3] = 6.0  # large ASD
         lsp_a = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_a)[0]
         self.assertEqual(np.max(lsp_a[:, :, 3]), 104.0)
-        npt.assert_array_equal(self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_a, clip_spreads=True)[0],
+        npt.assert_array_equal(self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_a)[0],
                                lsp_a)
-        lsp_u = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_a, clip_spreads=False)[0]
+        lsp_u = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_a, flags=["cholesky"])[0]
         self.assertGreater(np.max(lsp_u[:, :, 3]), 104.0)
 
     def test_flags(self):
         args = (self.sp, self.fc, self.tx_pos, self.rx_pos, self.rnd)
-        out = self.call(*args, sf_sigma_dB=None, cholesky=None,
-                        clip_spreads=None)  # None selects the default of each flag
+        out = self.call(*args, sf_sigma_dB=None, flags=None)  # None selects the default list
         self.assertEqual(len(out), 6)
         for a, b in zip(out, self.out):
             npt.assert_array_equal(a, b)
-        for name in ("cholesky", "clip_spreads"):
-            for bad in (2.5, 1, "yes"):
-                with self.assertRaises(TypeError) as ctx:
-                    self.call(*args, **{name: bad})
-                self.assertIn(f"'{name}'", str(ctx.exception))
+        for bad in (2.5, 1, True):
+            with self.assertRaises(TypeError) as ctx:
+                self.call(*args, flags=bad)
+            self.assertIn("'flags'", str(ctx.exception))
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'cholesky', 'clip_spreads'."):
+            self.call(*args, flags="yes")
 
     def test_scenpar(self):
         # DS_VS changes the InF delay spread by lg(a·V/S + b) (DS_VS_a = 30, DS_VS_b = 32 in the InF files)

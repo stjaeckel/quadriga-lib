@@ -223,6 +223,7 @@ Ray dict
 | `gr_eps` | complex, `(n_freq,)` or empty | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | [[ssf_rays]], [[gbsm.rays_from_paths]] |
 | `fbs_pos`, `lbs_pos` | float, `(3, n_ray)` or empty | First- and last-bounce scatterer positions in [m] | [[ssf_scatterers]], [[gbsm.rays_from_paths]] |
 | `fallback` | uint32, `(n_ray,)` or empty | 1 = ray lengthened by the solver fallback | [[ssf_scatterers]] |
+| `vis_region` | `(4, n_ray, n_freq)` or empty | Visibility region at the Tx array (TR 38.901 clause 7.6.14.1.3): azimuth of the visible side in [rad] (GCS), vertical side (+1 upper, -1 lower), a/W, b/H in [0, 1]; a/W = b/H = 1: all elements see the ray; empty: no regions | [[ssf_rays]] (flag `"sns_trp"`) |
 
 - **Inputs and outputs**: on output all keys are present, empty where not set. As input, the keys set by all are
   required and the others may be missing (then empty); integer keys accept any real dtype. Unknown keys raise

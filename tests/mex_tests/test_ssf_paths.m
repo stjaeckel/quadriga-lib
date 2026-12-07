@@ -50,7 +50,7 @@ assertEqual( aod_p, rays.aod( kept ) );
 assertEqual( eoa_p, rays.eoa( kept ) );
 
 %% Optional inputs: mobility, tx_pos, rx_pos, kf_ratio, oxygen
-[ g2, l2, M2 ] = quadriga_lib.ssf_paths( rays, -90, [], [], [], [], [] );
+[ g2, l2, M2 ] = quadriga_lib.ssf_paths( rays, -90, [], [], [], [] );
 assertEqual( g2, pg );
 assertEqual( M2, M );
 [ g2, l2, M2, ~, ~, ~, ~, f2, b2, ~, r2 ] = quadriga_lib.ssf_paths( rays, -90, 'drift' );
@@ -69,9 +69,9 @@ assertEqual( M4, M3 );
 g4 = quadriga_lib.ssf_paths( rays, -90, [], [], [], 0 );
 assertEqual( g4(1:2), [0; 0] );                                               % kf_ratio 0: no LOS and GR
 assertTrue( all( g4(3:end) >= pg(3:end) ) );
-g5 = quadriga_lib.ssf_paths( rays, -90, [], [], [], [], true );
+g5 = quadriga_lib.ssf_paths( rays, -90, [], [], [], [], 'oxygen' );
 assertTrue( all( g5 < pg ) );                                                 % oxygen at 60 GHz
-g6 = quadriga_lib.ssf_paths( rays, -90, [], [], [], [], 1 );
+g6 = quadriga_lib.ssf_paths( rays, -90, [], [], [], [], 'oxygen' );
 assertEqual( g6, g5 );
 g7 = quadriga_lib.ssf_paths( rays, -80 );
 assertElementsAlmostEqual( g7, pg * 10, 'absolute', 1e-18 );
@@ -116,7 +116,7 @@ end
 
 %% Errors
 assert_throws( @() quadriga_lib.ssf_paths( rays ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.ssf_paths( rays, 0, 'auto', [], [], [], false, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.ssf_paths( rays, 0, 'auto', [], [], [], [], 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out12( rays, 0 ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.ssf_paths( [ rays, rays ], 0 ), 'Input ''rays'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.ssf_paths( rmfield( rays, 'tap' ), 0 ), 'Field ''tap'' is missing in ''rays''.' );

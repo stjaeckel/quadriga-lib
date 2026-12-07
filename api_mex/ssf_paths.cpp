@@ -36,8 +36,8 @@ Antenna-free paths of one link at one position
   conjugated one). Fallback rays have their longer polyline, also at the positions of `rays`
 - Path gain per frequency: the coefficient power; with `kf_ratio` LOS and GR are rescaled against NLOS so that the
   K-factor of the coefficient powers changes by `kf_ratio`, LOS + NLOS keep their sum; times `10^(link_gain_dB / 10)`;
-  with `oxygen` times the absorption of TR 38.901 clause 7.6.1 (Table 7.6.1-1 at each frequency) over each path's own
-  length, at the carrier only (no in-band variation of eq. (7.6-2))
+  with the flag `'oxygen'` times the absorption of TR 38.901 clause 7.6.1 (Table 7.6.1-1 at each frequency) over each
+  path's own length, at the carrier only (no in-band variation of eq. (7.6-2))
 - The offset τ_Δ of eq. (7.6-1) is not added: NLOS delays with the absolute time of arrival (`abs_toa` of
   [[ssf_clusters]]; [[generate_rays]] always passes it, and all shipped v19 NLOS and O2I files define it) already
   contain it as Δτ. TR 38.901 clause 7.6.3.2 sets τ_Δ = Δτ with clause 7.6.9; its use in clause 7.6.1 is an
@@ -53,7 +53,7 @@ Antenna-free paths of one link at one position
 ## Usage:
 ```
 [ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type, ray_ind ] = ...
-    quadriga_lib.ssf_paths( rays, link_gain_dB, mobility, tx_pos, rx_pos, kf_ratio, oxygen );
+    quadriga_lib.ssf_paths( rays, link_gain_dB, mobility, tx_pos, rx_pos, kf_ratio, flags );
 ```
 
 ## Inputs:
@@ -63,7 +63,9 @@ Antenna-free paths of one link at one position
   need [[ssf_scatterers]]); default: `'auto'`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in [m]; `[3]`; default: the positions of `rays`
 - **`kf_ratio`** — KF(position) / KF(drop), >= 0, per frequency; `[n_freq]`; default: 1
-- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; default: `false`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1
 
 ## Outputs:
 - **`path_gain`** — Path gains (linear); `[n_path, n_freq]`
@@ -93,7 +95,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec tx_pos = (nrhs < 4) ? arma::vec() : qd_mex_get_Col<double>(prhs[3], false, "tx_pos");
     const arma::vec rx_pos = (nrhs < 5) ? arma::vec() : qd_mex_get_Col<double>(prhs[4], false, "rx_pos");
     const arma::vec kf_ratio = (nrhs < 6) ? arma::vec() : qd_mex_get_Col<double>(prhs[5], false, "kf_ratio");
-    const bool oxygen = (nrhs < 7) ? false : qd_mex_get_scalar<bool>(prhs[6], "oxygen", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 7) ? nullptr : prhs[6], {}, "flags");
 
     // Outputs of unknown size (n_path), copied after the call; optional outputs only when requested
     arma::mat path_gain, fbs_pos, lbs_pos;
@@ -103,11 +105,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     arma::uvec ray_ind;
     CALL_QD(quadriga_lib::ssf_paths(rays, link_gain_dB, path_gain, path_length, polmat, mobility,
                                     tx_pos, rx_pos,
-                                    kf_ratio, (nlhs > 3) ? &aod : nullptr,
+                                    kf_ratio, flags, (nlhs > 3) ? &aod : nullptr,
                                     (nlhs > 4) ? &eod : nullptr, (nlhs > 5) ? &aoa : nullptr,
                                     (nlhs > 6) ? &eoa : nullptr, (nlhs > 7) ? &fbs_pos : nullptr,
                                     (nlhs > 8) ? &lbs_pos : nullptr, (nlhs > 9) ? &path_type : nullptr,
-                                    (nlhs > 10) ? &ray_ind : nullptr, oxygen));
+                                    (nlhs > 10) ? &ray_ind : nullptr));
 
     // Empty outputs keep their size: matrices as returned (e.g. 'fbs_pos' [3, 0] in "phase"), vectors [0, 1], 'polmat'
     // [8, 0, n_freq]

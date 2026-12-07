@@ -66,6 +66,7 @@ Class for the ray data of one link (geometry-based stochastic model)
 | `gr_eps` | `arma::cx_vec`, `[n_freq]` or empty | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | [[ssf_rays]], [[gbsm_rays_from_paths]] |
 | `fbs_pos`, `lbs_pos` | `arma::mat`, `[3, n_ray]` or empty | First- and last-bounce scatterer positions in [m] | [[ssf_scatterers]], [[gbsm_rays_from_paths]] |
 | `fallback` | `arma::u32_vec`, `[n_ray]` or empty | 1 = ray lengthened by the solver fallback | [[ssf_scatterers]] |
+| `vis_region` | `arma::cube`, `[4, n_ray, n_freq]` or empty | Visibility region at the Tx array (TR 38.901 clause 7.6.14.1.3): azimuth of the visible side in [rad] (GCS), vertical side (+1 upper, -1 lower), a/W, b/H in [0, 1]; a/W = b/H = 1: all elements see the ray; empty: no regions | [[ssf_rays]] (flag `"sns_trp"`) |
 
 ## Member functions:
 | Member | Returns |
@@ -180,6 +181,20 @@ std::string quadriga_lib::gbsm_rays::is_valid() const
         return "Input 'rays.fallback' must be empty or have n_ray elements.";
     if (arma::any(fallback > 1))
         return "Values of 'rays.fallback' must be 0 or 1.";
+    if (vis_region.n_elem != 0)
+    {
+        if (vis_region.n_rows != 4 || vis_region.n_cols != n || vis_region.n_slices != nf)
+            return "Input 'rays.vis_region' must be empty or have size [4, n_ray, n_freq].";
+        if (!vis_region.is_finite())
+            return "Input 'rays.vis_region' must be finite.";
+        for (arma::uword k = 0; k < vis_region.n_slices; ++k)
+            for (arma::uword i = 0; i < n; ++i)
+            {
+                const double v = vis_region(1, i, k), aw = vis_region(2, i, k), bh = vis_region(3, i, k);
+                if ((v != 1.0 && v != -1.0) || aw < 0.0 || aw > 1.0 || bh < 0.0 || bh > 1.0)
+                    return "Values of 'rays.vis_region' must have the vertical side +1 or -1 and a/W, b/H in [0, 1].";
+            }
+    }
     return "";
 }
 

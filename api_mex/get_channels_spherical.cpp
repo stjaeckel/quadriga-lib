@@ -41,7 +41,7 @@ For complete channels of a network layout, see [[get_channels_layout]].<br><br>
 - **Polarization transfer matrix** `polmat`: the Jones matrix of each path, `[8, n_path]` with interleaved real and
   imaginary parts, rows 1-2 (rx V, tx V), 3-4 (rx H, tx V), 5-6 (rx V, tx H), 7-8 (rx H, tx H) (Glossary,
   "Polarization")
-- **Absolute delays**: `use_absolute_delays = true` keeps the LOS delay in all paths; otherwise the delays are
+- **Absolute delays**: the flag `'use_absolute_delays'` keeps the LOS delay in all paths; otherwise the delays are
   relative to the LOS path
 - **Vector form**: [[get_channels_planar]] and [[get_channels_spherical]] take the path inputs of several snapshots as
   cell arrays, one cell per snapshot, and return cell arrays
@@ -69,7 +69,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 ```
 [ coeff, delay, aod, eod, aoa, eoa ] = quadriga_lib.get_channels_spherical( tx_array, ...
     rx_array, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, path_gain, ...
-    path_length, polmat, center_freq, use_absolute_delays, add_fake_los_path, use_kernel );
+    path_length, polmat, center_freq, flags, tx_element_gain, use_kernel );
 ```
 
 ## Inputs:
@@ -86,10 +86,13 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 - **`polmat`** — Jones matrices, real and imaginary parts interleaved (section description); `[8, n_path]`; vector
   form: cell array
 - **`center_freq`** — Center frequency in Hz, finite and >= 0, or NaN; 0 or NaN: no delay phase (Notes); default: 0
-- **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative to it
-  (Notes); default: `false`
-- **`add_fake_los_path`** — Put the LOS path into an added slot 1, with zero power if there is none (Notes); default:
-  `false`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'use_absolute_delays'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
+  - `'add_fake_los_path'`: put the LOS path into an added slot 1, with zero power if there is none (Notes)
+- **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
+  element pairs before the port weights (e.g. the visibility regions of [[gbsm_single_link_channel]]); finite (Notes);
+  `[n_tx_elements, n_path]`; vector form: the same for all snapshots; default: `[]` = 1
 - **`use_kernel`** — Kernel of the antenna interpolation and of the coefficient computation: 0 = auto (GENERIC in this
   version), 1 = GENERIC, 2 = AVX2 (single-precision arithmetic; error if unavailable); default: 0
 
@@ -107,7 +110,8 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
 - **LOS path**: the path whose length is closest to the Tx-Rx distance, within 0.1 mm; its element pairs use the
   direct line between the elements instead of the FBS and LBS
 - **`add_fake_los_path`**: slot 1 holds the LOS path, with zero power if there is none; a LOS path among the inputs moves
-  to slot 1 and leaves a zero-power path in its own slot (input index + 1); the other paths keep their order
+  to slot 1 and leaves a zero-power path in its own slot (input index + 1); the other paths keep their order; with
+  `tx_element_gain`, the LOS slot takes the gains of the LOS path found among the inputs, an empty LOS slot none
 - **0 paths** (all path inputs empty): outputs `[n_rx, n_tx, 0]`, or only the zero-power LOS path with
   `add_fake_los_path`
 - **Relative delays**: the delay of the Tx-Rx distance is subtracted from all delays. Element pairs closer to each other
@@ -115,7 +119,8 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
   [[quantize_delays]] rejects delays at or below `-tap_spacing / 2`, so large arrays need absolute delays
 - **`center_freq` 0 or NaN**: the delay phase is 1, the antenna and polarization phases remain; the delays are unchanged
 - **Port weights**: the delays and angles of a port pair are means over its element pairs, weighted by the
-  port-weight powers (the angles via the mean direction)
+  port-weight powers (the angles via the mean direction); with `tx_element_gain`, by the port-weight powers times
+  $\lvert g \rvert^2$ of the path, where a Tx port whose weighted sum vanishes keeps the unweighted powers
 - **Vector form**: `n_snap` is the length of the cell arrays; an error names the lowest failing snapshot
   (`Snapshot <i>: `, 1-based); invalid arrays and `use_kernel` give errors without this prefix
 
@@ -140,8 +145,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     auto ant_rx = qd_mex_struct2arrayant(prhs[1], false, false, "rx_array");
 
     const double center_freq = (nrhs < 12) ? 0.0 : qd_mex_get_scalar<double>(prhs[11], "center_freq", 0.0);
-    const bool use_absolute_delays = (nrhs < 13) ? false : qd_mex_get_scalar<bool>(prhs[12], "use_absolute_delays", false);
-    const bool add_fake_los_path = (nrhs < 14) ? false : qd_mex_get_scalar<bool>(prhs[13], "add_fake_los_path", false);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 13) ? nullptr : prhs[12], {}, "flags");
+    const bool add_fake_los_path = flags.has("add_fake_los_path");
+    arma::cx_mat tx_element_gain;
+    if (nrhs > 13 && !mxIsEmpty(prhs[13]))
+        qd_mex_get_complex_Mat<double>(prhs[13], "tx_element_gain", tx_element_gain, false);
     const int use_kernel = (nrhs < 15) ? 0 : qd_mex_get_scalar<int>(prhs[14], "use_kernel", 0);
 
     arma::uword n_ports_tx = ant_tx.n_ports();
@@ -182,7 +190,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
         CALL_QD(quadriga_lib::get_channels_spherical<double>(ant_tx, ant_rx, tx_pos, tx_orientation, rx_pos, rx_orientation,
                                                              fbs_pos, lbs_pos, path_gain, path_length, polmat,
-                                                             coeff, out[1], center_freq, use_absolute_delays, add_fake_los_path,
+                                                             coeff, out[1], center_freq, flags, tx_element_gain,
                                                              (nlhs > 2) ? &out[2] : nullptr, (nlhs > 3) ? &out[3] : nullptr,
                                                              (nlhs > 4) ? &out[4] : nullptr, (nlhs > 5) ? &out[5] : nullptr, use_kernel));
         return;
@@ -222,6 +230,6 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
                                                          tx_pos, tx_orientation, rx_pos, rx_orientation,
                                                          fbs_pos, lbs_pos, path_gain, path_length, polmat,
                                                          coeff, delay,
-                                                         center_freq, use_absolute_delays, add_fake_los_path,
+                                                         center_freq, flags, tx_element_gain,
                                                          p_aod, p_eod, p_aoa, p_eoa, use_kernel));
 }

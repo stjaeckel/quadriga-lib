@@ -22,7 +22,7 @@ import quadriga_lib
 
 gbsm = quadriga_lib.gbsm
 KEYS = ["method", "tx_pos", "rx_pos", "center_freq", "delay", "power", "aod", "eod", "aoa", "eoa", "polmat",
-        "path_type", "tap", "gr_eps", "fbs_pos", "lbs_pos", "fallback"]
+        "path_type", "tap", "gr_eps", "fbs_pos", "lbs_pos", "fallback", "vis_region"]
 C0 = 299792458.0
 
 

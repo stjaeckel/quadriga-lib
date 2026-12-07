@@ -35,6 +35,30 @@ static inline bool qd_python_flag(const py::handle &value, bool default_value, c
     throw py::type_error("Input '" + name + "' must be a bool or None.");
 }
 
+// Python flags -> flag_list
+// - None gives 'default_value'; a str is one flag; a list or tuple of str the flags ([] = none)
+// - Anything else throws py::type_error naming the input 'name'
+static inline quadriga_lib::flag_list qd_python_flags(const py::handle &value, const quadriga_lib::flag_list &default_value,
+                                                      const std::string &name = "flags")
+{
+    if (value.is_none())
+        return default_value;
+    if (py::isinstance<py::str>(value))
+        return quadriga_lib::flag_list(py::cast<std::string>(value));
+    if (py::isinstance<py::list>(value) || py::isinstance<py::tuple>(value))
+    {
+        std::vector<std::string> v;
+        for (auto item : value)
+        {
+            if (!py::isinstance<py::str>(item))
+                throw py::type_error("Input '" + name + "' must be a str or a list of str.");
+            v.push_back(py::cast<std::string>(item));
+        }
+        return quadriga_lib::flag_list(std::move(v));
+    }
+    throw py::type_error("Input '" + name + "' must be a str, a list of str or None.");
+}
+
 // Checks that the keys of a dict are in 'known' or 'strict'; the error names an unknown key and the dict 'var_name'
 // - 'strict' is the argument of the Python function: True / False switch the check on / off for all dicts of the call,
 //   None leaves it to the key 'strict' of the dict (missing or None: on); nested dicts are checked by their readers
@@ -759,7 +783,7 @@ static inline py::dict qd_python_plpar2dict(const std::string &pl_model,
 // others optional (missing or None = empty), also any key appended later
 static const char *const qd_python_gbsm_rays_keys[] = {
     "method", "tx_pos", "rx_pos", "center_freq", "delay", "power", "aod", "eod", "aoa",
-    "eoa", "polmat", "path_type", "tap", "gr_eps", "fbs_pos", "lbs_pos", "fallback"};
+    "eoa", "polmat", "path_type", "tap", "gr_eps", "fbs_pos", "lbs_pos", "fallback", "vis_region"};
 static constexpr size_t qd_python_gbsm_rays_n_required = 13; // "method" to "tap"
 
 // Labels, codes or counts (non-negative integers, no index shift) -> u32_vec; None gives an empty vector
@@ -805,15 +829,18 @@ static inline quadriga_lib::gbsm_rays qd_python_dict2gbsm_rays(const py::dict &d
     r.fbs_pos = qd_python_numpy2arma_Mat<double>(get("fbs_pos"), true);
     r.lbs_pos = qd_python_numpy2arma_Mat<double>(get("lbs_pos"), true);
     r.fallback = qd_python_u32_entries(get("fallback"), var_name + ".fallback");
+    r.vis_region = qd_python_numpy2arma_Cube<double>(get("vis_region"), true);
     r.gr_eps = qd_python_numpy2arma_Col<std::complex<double>>(get("gr_eps"), true);
     return r;
 }
 
 // Creates a list of n_link gbsm_rays dicts with all keys and aliases the attributes of 'rays' (resized to n_link)
 // whose size is known, as qd_mex_init_gbsm_rays ('gr_eps' if 'has_gr')
+// - 'vis_region' [4, n_ray, n_freq] if 'has_vis'
 // - The other keys are empty arrays ('gr_eps' complex, 'fallback' uint32); the caller sets 'method' after the call
 static inline py::list qd_python_init_gbsm_rays(arma::uword n_link, arma::uword n_ray, arma::uword n_freq, bool has_gr,
-                                         bool has_scatterers, std::vector<quadriga_lib::gbsm_rays> &rays)
+                                         bool has_scatterers, std::vector<quadriga_lib::gbsm_rays> &rays,
+                                         bool has_vis = false)
 {
     py::list out;
     rays.clear();
@@ -845,6 +872,7 @@ static inline py::list qd_python_init_gbsm_rays(arma::uword n_link, arma::uword 
         else
             d["fbs_pos"] = py::array_t<double>(0), d["lbs_pos"] = py::array_t<double>(0);
         d["fallback"] = py::array_t<unsigned>(0);
+        d["vis_region"] = has_vis ? py::object(qd_python_init_output((arma::uword)4, n_ray, n_freq, &r.vis_region)) : py::object(py::array_t<double>(0));
         out.append(d);
     }
     return out;
@@ -1004,7 +1032,7 @@ static inline py::object qd_pl_wr(const std::string &x) { return py::str(x); }
 #define QD_PL_LINKS(X)                                                                                                 \
     X(i_tx, 0) X(i_rx, 0) X(i_segment, 0) X(image, 0) X(i_conf, 0) X(conf_names, 0) X(los, 0) X(indoor, 0)             \
     X(floor_id, 0) X(d2d_in, 0) X(o2i_rnd, 0) X(o2i_model, 0) X(gbsm_seed, 0) X(seed, 1) X(method, 0) X(sos_preset, 0) \
-    X(anchor_freq, 1) X(pol_variability, 1) X(bandwidth, 1) X(n_ray_max, 1) X(conf_files, 0) X(layout_hash, 1)
+    X(anchor_freq, 1) X(pol_variability, 1) X(sns_trp, 1) X(bandwidth, 1) X(n_ray_max, 1) X(conf_files, 0) X(layout_hash, 1)
 #define QD_PL_LAYOUT(X)                                                                                                \
     X(name, 0) X(tx, 1) X(rx, 1) X(links, 1) X(seed, 1) X(center_freq, 0) X(antenna, 1) X(antenna_cols, 0)             \
     X(antenna_args, 1) X(wrap, 0) X(pairing, 0)
@@ -1105,6 +1133,7 @@ static inline quadriga_lib::layout_links qd_python_dict2links(const py::dict &d,
     if (!(v = qd_pl_item(d, "anchor_freq")).is_none())
         o.anchor_freq = qd_pl_number(v, var_name + ".anchor_freq");
     o.pol_variability = qd_python_flag(qd_pl_item(d, "pol_variability"), false, var_name + ".pol_variability");
+    o.sns_trp = qd_python_flag(qd_pl_item(d, "sns_trp"), false, var_name + ".sns_trp");
     if (!(v = qd_pl_item(d, "bandwidth")).is_none())
         o.bandwidth = qd_pl_number(v, var_name + ".bandwidth");
     if (!(v = qd_pl_item(d, "n_ray_max")).is_none())
@@ -1121,6 +1150,7 @@ static inline py::dict qd_python_links2dict(const quadriga_lib::layout_links &o)
     d["seed"] = (long long)o.seed;
     d["anchor_freq"] = o.anchor_freq;
     d["pol_variability"] = o.pol_variability;
+    d["sns_trp"] = o.sns_trp;
     d["bandwidth"] = o.bandwidth;
     d["n_ray_max"] = (unsigned long long)o.n_ray_max;
     d["layout_hash"] = o.layout_hash;
@@ -1272,6 +1302,7 @@ static inline py::dict qd_pl_rays2dict(const quadriga_lib::gbsm_rays &r)
     d["fbs_pos"] = r.fbs_pos.is_empty() ? py::object(py::array_t<double>(0)) : py::object(qd_python_copy2numpy(&r.fbs_pos));
     d["lbs_pos"] = r.lbs_pos.is_empty() ? py::object(py::array_t<double>(0)) : py::object(qd_python_copy2numpy(&r.lbs_pos));
     d["fallback"] = r.fallback.is_empty() ? py::object(py::array_t<unsigned>(0)) : py::object(qd_python_copy2numpy(&r.fallback));
+    d["vis_region"] = r.vis_region.is_empty() ? py::object(py::array_t<double>(0)) : py::object(qd_python_copy2numpy(&r.vis_region));
     return d;
 }
 

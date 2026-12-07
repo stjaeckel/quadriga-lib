@@ -16,28 +16,31 @@ Spatially correlated normalized random values of one random set at a set of link
 
 - Evaluates the SOS phases of [[gbsm_init]] at the links as [[sos_val]], with the frequencies turned by `rotation`,
   one column per generator (`n_gen` columns, set table below). The value of a link depends neither on the other links
-  of the call nor on the other columns; with `dual_mobility = false` not on `tx_pos`
-- `dual_mobility = true`: Tx and Rx both move; each column is the two-device generator of [[sos_val]] with the
+  of the call nor on the other columns; without the flag `'dual_mobility'` not on `tx_pos`
+- `'dual_mobility'`: Tx and Rx both move; each column is the two-device generator of [[sos_val]] with the
   decorrelation distance of the column at the Rx and that of its mirror generator at the Tx (e.g. departure and
   arrival quantities exchange). While one end stays, a column changes as in single mobility; when one end moves far,
   the link decorrelates. Swapping Tx and Rx exchanges the mirror columns; a self-mirrored column keeps its value,
   except block 14 of the shared 'ray' set when `PerClusterAS_D` and `PerClusterAS_A` differ. Every column keeps
   its distribution
-- 2D mode (`horizontal = true`, TR): the values are correlated in the x-y plane; links with equal `floor_id` share one
+- 2D mode (flag `'horizontal'`, TR): the values are correlated in the x-y plane; links with equal `floor_id` share one
   field, fields of different floors are uncorrelated at equal horizontal positions (TR 38.901 Table 7.5-6 note 3):
   exactly for IDs in the same group of `n_coeff` consecutive IDs (0 to `n_coeff - 1`, ...), otherwise up to a random
   residual of standard deviation `1/sqrt(2·n_coeff)`. In dual mobility both devices of a link are on the link's floor
 - 3D mode (legacy QuaDRiGa): the height separates the floors, so UTs on different floors are correlated by the ACF of
   their height difference. The per-link statistics are the same in both modes
 - An empty set (`NumClusters = 1`) gives `[n_link, 0]` and accepts any empty `phase`
+- The shared `'cluster'` set is read with or without the columns of the flag `'sns_trp'` of [[gbsm_init]], as the size
+  of `phase` gives
 
-Random sets, with `N = NumClusters - 1`, `M = NumSubPaths`, columns from 1 and blocks from 0; a set never changes size
-(new random quantities come in new sets), and a decorrelation distance of 0 is used as 0.1 m:
+Random sets, with `N = NumClusters - 1`, `M = NumSubPaths`, columns from 1 and blocks from 0; a decorrelation
+distance of 0 is used as 0.1 m:
 
 | `set_type`, `set_id` | `n_gen` | Columns | Decorrelation distance | Used by |
 | --- | --- | --- | --- | --- |
 | `'lsf'` | 11 | 1 to 8 DS, KF, SF, ASD, ASA, ESD, ESA, XPR and 9 absolute TOA, Normal(0,1); 10 ground permittivity and 11 UMa environment height hE, Uniform(0,1) | `DS_lambda` ... `XPR_lambda` (1 to 8), `absTOA_lambda` (9), `SC_lambda` (10), `SF_lambda` (11) | [[lsp_generate]] `rnd`, [[path_loss]] `rnd_he` (column 11) |
 | `'cluster'`, 0 | `9·N` | column `b·N + n` for block `b` and NLOS cluster `n` (from 1): block 0 delay, Uniform(0,1); blocks 1 to 8 Normal(0,1): 1 to 4 sign of AOD, AOA, EOD, EOA, 5 to 8 offset of the same | `SC_lambda` | [[ssf_clusters]] `rnd` |
+| `'cluster'`, 0, flag `'sns_trp'` of [[gbsm_init]] | `13·N + 5` | columns 1 to `9·N` as above; visibility regions (TR 38.901 clause 7.6.14.1.3) for NLOS cluster `n` (from 1): `9·N + n` x_n (affected if x_n < Pr_sns), `10·N + n` delta_n, Normal(0,1), `11·N + n` the draw of a, `12·N + n` the corner (two equiprobable bits from one value); `13·N + 1` to `13·N + 4` the same four for LOS; `13·N + 5` Pr_sns; Uniform(0,1) except the delta values; self-mirrored | `SC_lambda` | [[ssf_rays]] `rnd_cluster`, [[ssf_clusters]] `rnd` (first `9·N` columns) |
 | `'cluster'`, `k` | `N` | cluster shadowing at frequency `k`, Normal(0,1) | `SC_lambda` | [[ssf_clusters]] `rnd_freq`, slice `k` |
 | `'ray'`, 0 or `k` | `14·N·M + N` | blocks 0 to 14, below | `SC_lambda`; block 14: 1.6·c·c_DS / `PerClusterAS_A` (in rad), within 0.1 m to 10 km, with the c_DS of frequency `k` (set `k`) or the mean c_DS over `center_freq` (set 0); at the Tx in dual mobility `PerClusterAS_D` in place of `PerClusterAS_A` | [[ssf_rays]] `rnd_ray`: 0 for `'quadriga'`, `k` as slice `k` for the TR methods |
 
@@ -50,7 +53,7 @@ Uniform(0,1).
 ## Usage:
 ```
 rnd = quadriga_lib.gbsm_draw( scenpar, set_type, tx_pos, rx_pos, phase, rotation, set_id, preset, ...
-    floor_id, center_freq, dual_mobility, horizontal );
+    floor_id, center_freq, flags );
 ```
 
 ## Inputs:
@@ -71,8 +74,10 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, tx_pos, rx_pos, phase, rotation
 - **`center_freq`** *(optional)* — Carrier frequencies in [Hz]; required by the `'ray'` sets, whose block 14 uses the c_DS
   of frequency `set_id` (set `k`) or their mean c_DS (shared set): pass the list of the simulation (the shared set: the
   same list as to [[ssf_rays]]); ignored and not checked for all other sets; `[n_freq]`
-- **`dual_mobility`** — `true`: Tx and Rx both move; default: false
-- **`horizontal`** — `true`: 2D mode; `false`: 3D mode; default: true
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default (omitted or `[]`): `{'horizontal'}`; `{}` = none; a given list replaces the default list
+  - `'dual_mobility'`: Tx and Rx both move
+  - `'horizontal'`: 2D mode; without it, 3D mode
 
 ## Output:
 - **`rnd`** — Random values; `[n_link, n_gen]`
@@ -87,7 +92,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 5 || nrhs > 12)
+    if (nrhs < 5 || nrhs > 11)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 1)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -102,8 +107,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string preset = (nrhs < 8) ? std::string("Comb256") : qd_mex_get_string(prhs[7], "Comb256", "preset");
     const arma::u32_vec floor_id = (nrhs < 9) ? arma::u32_vec() : qd_mex_get_Col<unsigned>(prhs[8], false, "floor_id");
     const arma::vec center_freq = (nrhs < 10) ? arma::vec() : qd_mex_get_Col<double>(prhs[9], false, "center_freq");
-    const bool dual_mobility = (nrhs < 11) ? false : qd_mex_get_scalar<bool>(prhs[10], "dual_mobility", false);
-    const bool horizontal = (nrhs < 12) ? true : qd_mex_get_scalar<bool>(prhs[11], "horizontal", true);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 11) ? nullptr : prhs[10], {"horizontal"}, "flags");
 
     // Set index: MATLAB 0 = shared set, k >= 1 = frequency k (1-based); C++ -1 and k - 1; ignored for "lsf"
     const bool lsf = set_type == "lsf";
@@ -113,6 +117,6 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     arma::mat rnd;
     CALL_QD(rnd = quadriga_lib::gbsm_draw(scenpar, set_type, tx_pos, rx_pos, phase, rotation, set_id, preset, floor_id,
-                                          center_freq, dual_mobility, horizontal));
+                                          center_freq, flags));
     plhs[0] = qd_mex_copy2matlab(&rnd); // [0, n_gen] for zero links
 }

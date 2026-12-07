@@ -57,6 +57,7 @@
 
 #include "qd_test_diag.hpp"
 #include "qd_test_sos_oracle.hpp"
+#include "qd_test_flags.hpp"
 QD_TEST_DIAG_SWITCH("QD_DIAG_GBSM")
 
 using Catch::Matchers::Message;
@@ -215,7 +216,7 @@ TEST_CASE("gbsm_init - cluster: the sets are distinct from each other and from t
 {
     const auto sp = scen(13.0, 10.0);
     arma::cube lsf, shared, f0, f1;
-    lsf = quadriga_lib::gbsm_init(sp, "lsf", 42, -1, "Comb256", {}, {}, false, false);
+    lsf = quadriga_lib::gbsm_init(sp, "lsf", 42, -1, "Comb256", {}, {}, "horizontal");
     shared = quadriga_lib::gbsm_init(sp, "cluster", 42);
     f0 = quadriga_lib::gbsm_init(sp, "cluster", 42, 0);
     f1 = quadriga_lib::gbsm_init(sp, "cluster", 42, 1);
@@ -383,7 +384,7 @@ TEST_CASE("gbsm_draw - cluster: dual mobility values follow the two-device formu
             const arma::cube phase = make_phase(256, N, shared, 55 + s);
             arma::mat rnd;
             rnd = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, phase, {}, shared ? -1 : 0, "Comb256", f ? fl : arma::u32_vec(),
-                                    {}, true);
+                                    {}, {"dual_mobility", "horizontal"});
             REQUIRE(rnd.n_rows == 5);
             REQUIRE(rnd.n_cols == n_gen_of(N, shared));
             double max_d = 0.0;
@@ -427,8 +428,8 @@ TEST_CASE("gbsm_draw - cluster: swapping Tx and Rx exchanges the departure and a
             arma::cube phase;
             phase = quadriga_lib::gbsm_init(sp, "cluster", 61, set);
             arma::mat ab, ba;
-            ab = quadriga_lib::gbsm_draw(sp, "cluster", B, A, phase, {}, set, "Comb256", f ? fl : arma::u32_vec(), {}, true); // tx = B, rx = A
-            ba = quadriga_lib::gbsm_draw(sp, "cluster", A, B, phase, {}, set, "Comb256", f ? fl : arma::u32_vec(), {}, true); // tx = A, rx = B
+            ab = quadriga_lib::gbsm_draw(sp, "cluster", B, A, phase, {}, set, "Comb256", f ? fl : arma::u32_vec(), {}, {"dual_mobility", "horizontal"}); // tx = B, rx = A
+            ba = quadriga_lib::gbsm_draw(sp, "cluster", A, B, phase, {}, set, "Comb256", f ? fl : arma::u32_vec(), {}, {"dual_mobility", "horizontal"}); // tx = A, rx = B
             REQUIRE(ab.n_cols == n_gen_of(N, shared));
             REQUIRE(ba.n_cols == n_gen_of(N, shared));
             for (arma::uword c = 0; c < ab.n_cols; ++c)
@@ -451,7 +452,7 @@ TEST_CASE("gbsm_draw - cluster: a column does not depend on the phases of the ot
 
     arma::mat ref1, ref2;
     ref1 = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, phase);
-    ref2 = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, phase, {}, -1, "Comb256", {}, {}, true);
+    ref2 = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, phase, {}, -1, "Comb256", {}, {}, {"dual_mobility", "horizontal"});
     for (arma::uword c : cols)
     {
         // New raw phases for all columns except c and its mirror (the owner of a pair enters the dual-mobility value of
@@ -467,7 +468,7 @@ TEST_CASE("gbsm_draw - cluster: a column does not depend on the phases of the ot
 
         arma::mat v1, v2;
         v1 = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, other);
-        v2 = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, other, {}, -1, "Comb256", {}, {}, true);
+        v2 = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, other, {}, -1, "Comb256", {}, {}, {"dual_mobility", "horizontal"});
         INFO("column " << c);
         CHECK(arma::all(v1.col(c) == ref1.col(c)));
         CHECK(arma::all(v2.col(c) == ref2.col(c)));
@@ -522,13 +523,12 @@ TEST_CASE("gbsm_draw - cluster: 2D mode does not depend on z, 3D mode does")
     for (int dual = 0; dual < 2; ++dual)
     {
         arma::mat a, b;
-        a = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, phase, {}, -1, "Comb256", {}, {}, dual == 1);
-        b = quadriga_lib::gbsm_draw(sp, "cluster", tx_up, rx_up, phase, {}, -1, "Comb256", {}, {}, dual == 1);
+        a = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, phase, {}, -1, "Comb256", {}, {}, qdt_flags({{"dual_mobility", dual == 1}, {"horizontal", true}}));
+        b = quadriga_lib::gbsm_draw(sp, "cluster", tx_up, rx_up, phase, {}, -1, "Comb256", {}, {}, qdt_flags({{"dual_mobility", dual == 1}, {"horizontal", true}}));
         INFO("dual mobility " << dual);
         CHECK(qd_equal(a, b));
-        a = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, phase, {}, -1, "Comb256", {}, {}, dual == 1, false);
-        b = quadriga_lib::gbsm_draw(sp, "cluster", tx_up, rx_up, phase, {}, -1, "Comb256", {}, {}, dual == 1,
-                                false);
+        a = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, phase, {}, -1, "Comb256", {}, {}, qdt_flags({{"dual_mobility", dual == 1}}));
+        b = quadriga_lib::gbsm_draw(sp, "cluster", tx_up, rx_up, phase, {}, -1, "Comb256", {}, {}, qdt_flags({{"dual_mobility", dual == 1}}));
         REQUIRE(a.n_cols == 27);
         for (arma::uword c = 0; c < 27; ++c)
         {
@@ -627,7 +627,7 @@ TEST_CASE("gbsm_draw - cluster: sizes and empty input")
     CHECK(rnd.n_rows == 0);
     CHECK(rnd.n_cols == 27);
     rnd.ones(4, 4);
-    CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "cluster", rx0, rx0, phase, {}, -1, "Comb256", {}, {}, true));
+    CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "cluster", rx0, rx0, phase, {}, -1, "Comb256", {}, {}, {"dual_mobility", "horizontal"}));
     CHECK(rnd.n_rows == 0);
     CHECK(rnd.n_cols == 27);
 
@@ -642,7 +642,7 @@ TEST_CASE("gbsm_draw - cluster: sizes and empty input")
     CHECK(rnd.n_rows == 5);
     CHECK(rnd.n_cols == 0);
     rnd.ones(4, 4);
-    rnd = quadriga_lib::gbsm_draw(sp1, "cluster", tx, rx, ph0f, {}, 0, "Comb256", {}, {}, true);
+    rnd = quadriga_lib::gbsm_draw(sp1, "cluster", tx, rx, ph0f, {}, 0, "Comb256", {}, {}, {"dual_mobility", "horizontal"});
     CHECK(rnd.n_rows == 5);
     CHECK(rnd.n_cols == 0);
     rnd.ones(4, 4);
@@ -663,7 +663,7 @@ TEST_CASE("gbsm_draw - input validation")
     SECTION("valid baseline")
     {
         CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, shared));
-        CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, perf, {}, 5, "Comb256", fl, {}, true));
+        CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, perf, {}, 5, "Comb256", fl, {}, {"dual_mobility", "horizontal"}));
     }
     SECTION("positions")
     {
@@ -728,8 +728,8 @@ TEST_CASE("gbsm_draw - input validation")
                              Message("Number of elements in 'floor_id' does not match number of columns in 'rx_pos'."));
         arma::mat keep(2, 2, arma::fill::ones);
         CHECK_THROWS_MATCHES(keep = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, shared, {}, -1, "Comb256", fl,
-                                                     {}, false, false), std::invalid_argument,
-                             Message("Input 'floor_id' cannot be used with 'horizontal = false': in 3D mode the height separates the floors."));
+                                                     {}, {}), std::invalid_argument,
+                             Message("Input 'floor_id' cannot be used without the flag 'horizontal': in 3D mode the height separates the floors."));
         CHECK(keep.n_rows == 2);
         CHECK(arma::all(arma::vectorise(keep) == 1.0));
     }
@@ -777,17 +777,69 @@ TEST_CASE("gbsm_init, gbsm_draw - cluster: the rotation of the set's seed turns 
     {
         INFO("set " << set);
         arma::mat rot, rot_sos;
-        const arma::cube ph = quadriga_lib::gbsm_init(sp, "cluster", 42, set, "Comb256", {}, {}, false, true, true, &rot);
+        const arma::cube ph = quadriga_lib::gbsm_init(sp, "cluster", 42, set, "Comb256", {}, {}, {"remove_bias", "horizontal"}, &rot);
         CHECK(arma::approx_equal(ph, quadriga_lib::gbsm_init(sp, "cluster", 42, set), "absdiff", 0.0));
         quadriga_lib::sos_init<double>(256, 1, seed_set(42, set), &rot_sos);
         CHECK(arma::approx_equal(rot, rot_sos, "absdiff", 0.0));
         for (int dual = 0; dual < 2; ++dual)
         {
             INFO("dual mobility " << dual);
-            const arma::mat a = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, set, "Comb256", {}, {}, dual == 1, false);
+            const arma::mat a = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, set, "Comb256", {}, {}, qdt_flags({{"dual_mobility", dual == 1}}));
             const arma::mat b = quadriga_lib::gbsm_draw(sp, "cluster", rot.t() * tx, rot.t() * rx, ph, {}, set, "Comb256", {}, {},
-                                                        dual == 1, false);
+                                                        qdt_flags({{"dual_mobility", dual == 1}}));
             CHECK(arma::approx_equal(a, b, "absdiff", 2e-5));
         }
     }
+}
+
+// The shared set with the visibility-region columns (flag 'sns_trp', TR 38.901 clause 7.6.14.1.3): 13·N + 5
+// generators; the first 9·N phases and values are those of the set without the flag (a column does not depend on the
+// number of generators); the SNS columns are Uniform except the delta values (Normal), self-mirrored; gbsm_draw takes
+// both sizes; the flag throws for other sets
+TEST_CASE("gbsm_init - cluster: sns_trp adds 4·N + 5 generators behind the 9·N")
+{
+    std::unordered_map<std::string, double> sp = {{"NumClusters", 20.0}, {"SC_lambda", 30.0}};
+    const arma::uword N = 19;
+    arma::mat rot0, rot1;
+    const arma::cube p0 = quadriga_lib::gbsm_init(sp, "cluster", 13, -1, "Comb256", {}, {}, {"remove_bias", "horizontal"}, &rot0);
+    const arma::cube p1 = quadriga_lib::gbsm_init(sp, "cluster", 13, -1, "Comb256", {}, {}, {"sns_trp"}, &rot1);
+    REQUIRE(p0.n_cols == 9 * N);
+    REQUIRE(p1.n_cols == 13 * N + 5);
+    CHECK(arma::approx_equal(p1.cols(0, 9 * N - 1), p0, "absdiff", 0.0));
+    CHECK(arma::approx_equal(rot0, rot1, "absdiff", 0.0));
+    CHECK(arma::approx_equal(p1.slice(1).cols(9 * N, 13 * N + 4), p1.slice(0).cols(9 * N, 13 * N + 4), "absdiff", 0.0));
+
+    // Values at 4000 links on a 100 m grid (SC_lambda 30 m: nearly independent)
+    const arma::uword n = 4000;
+    arma::mat rx(3, n, arma::fill::zeros);
+    for (arma::uword i = 0; i < n; ++i)
+        rx(0, i) = 100.0 * (double)(i % 64), rx(1, i) = 100.0 * (double)(i / 64), rx(2, i) = 1.5;
+    const arma::mat tx = {0.0, 0.0, 25.0};
+    const arma::mat v0 = quadriga_lib::gbsm_draw(sp, "cluster", tx.t(), rx, p0, rot0);
+    const arma::mat v1 = quadriga_lib::gbsm_draw(sp, "cluster", tx.t(), rx, p1, rot1);
+    REQUIRE(arma::size(v1) == arma::size(n, 13 * N + 5));
+    CHECK(arma::approx_equal(v1.cols(0, 9 * N - 1), v0, "absdiff", 0.0));
+    for (arma::uword c = 9 * N; c < 13 * N + 5; ++c)
+    {
+        INFO("column " << c);
+        const bool normal = (c >= 10 * N && c < 11 * N) || c == 13 * N + 1;
+        const arma::vec x = v1.col(c);
+        if (normal) // mean 0, std 1: 6 / sqrt(n) and 0.1 (bounds for nearly independent values)
+        {
+            CHECK(std::abs(arma::mean(x)) < 6.0 / std::sqrt((double)n));
+            CHECK(std::abs(arma::stddev(x) - 1.0) < 0.1);
+        }
+        else // Uniform: in [0, 1], mean 0.5 (std 0.29)
+        {
+            CHECK((x.min() >= 0.0 && x.max() <= 1.0));
+            CHECK(std::abs(arma::mean(x) - 0.5) < 6.0 * 0.29 / std::sqrt((double)n));
+        }
+    }
+
+    // N = 0: five columns; the flag on other sets throws
+    std::unordered_map<std::string, double> sp1 = {{"NumClusters", 1.0}};
+    CHECK(quadriga_lib::gbsm_init(sp1, "cluster", 1, -1, "Comb256", {}, {}, {"sns_trp"}).n_cols == 5);
+    CHECK_THROWS_AS(quadriga_lib::gbsm_init(sp, "cluster", 1, 0, "Comb256", {}, {}, {"sns_trp"}), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::gbsm_init(sp, "lsf", 1, -1, "Comb256", {}, {}, {"sns_trp"}), std::invalid_argument);
+    CHECK_THROWS_AS(quadriga_lib::gbsm_draw(sp, "cluster", tx.t(), rx, p1.cols(0, 9 * N), rot1), std::invalid_argument);
 }

@@ -12,6 +12,7 @@
 #include <cmath>
 #include <initializer_list>
 #include <stdexcept>
+#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -280,6 +281,56 @@ namespace quadriga_lib
                 buf.reshape(3, 1, 1);
             return buf;
         }
+    };
+    // Named on/off options of a function ("flags"). The names a function takes and its default list are in its
+    // documentation; a given list replaces the default list, so {} sets no flag. Takes one string, a brace list or a
+    // std::vector<std::string>. Meant for function arguments only.
+    class flag_list
+    {
+    public:
+        flag_list() {}
+        flag_list(std::nullptr_t) = delete;                                     // A nullptr in the place of the flags is an error
+        flag_list(const char *name) : v{std::string(name)} {}                    // One flag, e.g. "uplink"
+        flag_list(const std::string &name) : v{name} {}
+        flag_list(std::initializer_list<std::string> names) : v(names) {}     // e.g. {"random_phase", "sns_trp"}
+        flag_list(const std::vector<std::string> &names) : v(names) {}
+        flag_list(std::vector<std::string> &&names) : v(std::move(names)) {}
+
+        bool has(const std::string &name) const // true if the flag is set
+        {
+            for (const auto &x : v)
+                if (x == name)
+                    return true;
+            return false;
+        }
+        bool empty() const { return v.empty(); }                         // true if no flag is set
+        const std::vector<std::string> &names() const { return v; }      // The names, in the order given
+
+        // Throws std::invalid_argument for a name not in 'allowed' or a repeated name; the message names 'arg'
+        void check(const std::vector<std::string> &allowed, const std::string &arg = "flags") const
+        {
+            for (size_t i = 0; i < v.size(); ++i)
+            {
+                bool known = false;
+                for (const auto &a : allowed)
+                    known = known || a == v[i];
+                if (!known)
+                {
+                    std::string list;
+                    for (const auto &a : allowed)
+                        list += (list.empty() ? "'" : ", '") + a + "'";
+                    throw std::invalid_argument("Input '" + arg + "' has the unknown flag '" + v[i] + "'; " +
+                                                (allowed.empty() ? std::string("this function takes no flags.")
+                                                                 : "allowed: " + list + "."));
+                }
+                for (size_t j = 0; j < i; ++j)
+                    if (v[j] == v[i])
+                        throw std::invalid_argument("Input '" + arg + "' has the flag '" + v[i] + "' more than once.");
+            }
+        }
+
+    private:
+        std::vector<std::string> v;
     };
 }
 

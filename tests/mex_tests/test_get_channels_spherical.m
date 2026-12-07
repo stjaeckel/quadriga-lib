@@ -19,7 +19,7 @@ path_length = [0,0];
 M = [1,1 ; 0,0 ; 0,0 ; 0,0 ; 0,0 ; 0,0 ; -1,-1 ; 0,0];
 
 [coeff, delay, aod, eod, aoa, eoa] = quadriga_lib.get_channels_spherical( ant, ant, ...
-    [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 1, 0 );
+    [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 'use_absolute_delays' );
 
 aod = aod * 180/pi;
 eod = eod * 180/pi;
@@ -65,14 +65,14 @@ assertElementsAlmostEqual( delay(:,:,1), [d0,d1;d1,d0]/C, 'absolute', 1e-13 );
 assertElementsAlmostEqual( delay(:,:,2), [e0,e2;e1,e3]/C, 'absolute', 1e-13 );
 
 % Kernel selection (input 15): 0 = auto is the default; 1 = GENERIC and 2 = AVX2 agree within single precision
-args = { ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 1, 0 };
-c_1 = quadriga_lib.get_channels_spherical( args{:}, 1 );
+args = { ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 'use_absolute_delays' };
+c_1 = quadriga_lib.get_channels_spherical( args{:}, [], 1 );
 assertElementsAlmostEqual( c_1, coeff, 'absolute', 1e-5 );
-assertEqual( quadriga_lib.get_channels_spherical( args{:}, 0 ), coeff );
+assertEqual( quadriga_lib.get_channels_spherical( args{:}, [], 0 ), coeff );
 assertEqual( quadriga_lib.get_channels_spherical( args{:}, [] ), coeff );
-assertElementsAlmostEqual( quadriga_lib.get_channels_spherical( args{:}, true ), coeff, 'absolute', 1e-5 );   % Logical true = 1
+assertElementsAlmostEqual( quadriga_lib.get_channels_spherical( args{:}, [], true ), coeff, 'absolute', 1e-5 );   % Logical true = 1
 try
-    c_2 = quadriga_lib.get_channels_spherical( args{:}, 2 );
+    c_2 = quadriga_lib.get_channels_spherical( args{:}, [], 2 );
     assertElementsAlmostEqual( c_2, coeff, 'absolute', 1e-5 );              % Single precision
 catch ME
     if isempty(strfind(ME.message, '''use_kernel'' cannot be 2'))  %#ok<STREMP>
@@ -80,7 +80,7 @@ catch ME
     end
 end
 try
-    quadriga_lib.get_channels_spherical( args{:}, 3 );
+    quadriga_lib.get_channels_spherical( args{:}, [], 3 );
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     if strcmp(ME.identifier, 'moxunit:exceptionNotRaised') || isempty(strfind(ME.message, 'Input ''use_kernel'' must be 0, 1 or 2.')) %#ok<STREMP>
@@ -89,17 +89,17 @@ catch ME
 end
 
 %% Errors
-[~] = quadriga_lib.get_channels_spherical( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 1);
+[~] = quadriga_lib.get_channels_spherical( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 'use_absolute_delays');
 
 ant = rmfield(ant,'element_pos');
-[~] = quadriga_lib.get_channels_spherical( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 1);
+[~] = quadriga_lib.get_channels_spherical( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 'use_absolute_delays');
 
 ant = rmfield(ant,'port_weights');
-[~] = quadriga_lib.get_channels_spherical( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 1);
+[~] = quadriga_lib.get_channels_spherical( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 'use_absolute_delays');
 
 % Mismatching n_path
 try
-    [~] = quadriga_lib.get_channels_spherical( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos(:,[1,2,2]), fbs_pos, path_gain, path_length, M, 2997924580.0, 1);
+    [~] = quadriga_lib.get_channels_spherical( ant, ant, [0;0;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos(:,[1,2,2]), fbs_pos, path_gain, path_length, M, 2997924580.0, 'use_absolute_delays');
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Inputs ''fbs_pos'', ''lbs_pos'', ''path_gain'', ''path_length'' and ''polmat'' must have the same number of columns (n_paths)';
@@ -110,7 +110,7 @@ end
 
 % Wrong size of TX position
 try
-    [~] = quadriga_lib.get_channels_spherical( ant, ant, [0;0;1;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 1);
+    [~] = quadriga_lib.get_channels_spherical( ant, ant, [0;0;1;1], [0,0,0], [20;0;1], [0,0,0], fbs_pos, fbs_pos, path_gain, path_length, M, 2997924580.0, 'use_absolute_delays');
     error('moxunit:exceptionNotRaised', 'Expected an error!');
 catch ME
     expectedErrorMessage = 'Input ''tx_pos'' has incorrect number of elements.';
@@ -127,7 +127,7 @@ fc = 3.0e9;
 L_true = 100.0 + 40.0 * sqrt(2.0);
 for L = [L_true, 0.0]
     [c, dl] = quadriga_lib.get_channels_spherical( ant, ant, [0;0;0], [0;0;0], [100;0;0], [0;0;0], [30;40;0], ...
-        [70;40;0], 1, L, [1;0;0;0;0;0;-1;0], fc, 1);
+        [70;40;0], 1, L, [1;0;0;0;0;0;-1;0], fc, 'use_absolute_delays');
     L_exp = max(L, 140.0);
     assertElementsAlmostEqual( dl * C, L_exp, 'absolute', 1e-6 );
     assertElementsAlmostEqual( real(c), cos(2*pi*fc/C * L_exp), 'absolute', 1e-6 );
@@ -137,20 +137,20 @@ end
 % 0 paths with add_fake_los_path: one zero-power LOS path with the LOS delay (as in C++ and Python)
 ant1 = quadriga_lib.generate_antenna('omni');
 e = zeros(0, 1);
-[c, dl, ad, ed, aa, ea] = quadriga_lib.get_channels_spherical(ant1, ant1, [0;0;0], [0;0;0], [10;0;0], [0;0;0], zeros(3,0), zeros(3,0), e, e, zeros(8,0), 1e9, true, true);
+[c, dl, ad, ed, aa, ea] = quadriga_lib.get_channels_spherical(ant1, ant1, [0;0;0], [0;0;0], [10;0;0], [0;0;0], zeros(3,0), zeros(3,0), e, e, zeros(8,0), 1e9, {'use_absolute_delays', 'add_fake_los_path'});
 assertEqual( c, 0 );
 assertElementsAlmostEqual( dl, 10 / C, 'absolute', 1e-18 );
 assertElementsAlmostEqual( [ad, ed, abs(aa), ea], [0, 0, pi, 0], 'absolute', 1e-14 );   % aa = +/- pi
-[~, dl] = quadriga_lib.get_channels_spherical(ant1, ant1, [0;0;0], [0;0;0], [10;0;0], [0;0;0], zeros(3,0), zeros(3,0), e, e, zeros(8,0), 1e9, false, true);
+[~, dl] = quadriga_lib.get_channels_spherical(ant1, ant1, [0;0;0], [0;0;0], [10;0;0], [0;0;0], zeros(3,0), zeros(3,0), e, e, zeros(8,0), 1e9, 'add_fake_los_path');
 assertEqual( dl, 0 );
 % Per antenna pair: the delays and angles of a real LOS path (moved to slot 0) with the same geometry
 ant2 = ant1; ant2.e_theta(:,:,2) = 1; ant2.e_phi(:,:,2) = 0;
 ant2.element_pos = [0.3, -0.2; 0.1, 0.4; 0, 0.2]; ant2.port_weights = [1, 0.3 + 0.2i; 0, 1];
 tx = [1;2;3]; rx = [11;-3;5];
-for abs_dl = [true, false]
+for fl = { {'use_absolute_delays', 'add_fake_los_path'}, 'add_fake_los_path' }
     o0 = cell(1, 6); oL = cell(1, 6);
-    [o0{:}] = quadriga_lib.get_channels_spherical(ant2, ant2, tx, [0;0;0.3], rx, [0;0;-0.2], zeros(3,0), zeros(3,0), e, e, zeros(8,0), 1e9, abs_dl, true);
-    [oL{:}] = quadriga_lib.get_channels_spherical(ant2, ant2, tx, [0;0;0.3], rx, [0;0;-0.2], (tx+rx)/2, (tx+rx)/2, 1, norm(rx-tx), [1;0;0;0;0;0;-1;0], 1e9, abs_dl, true);
+    [o0{:}] = quadriga_lib.get_channels_spherical(ant2, ant2, tx, [0;0;0.3], rx, [0;0;-0.2], zeros(3,0), zeros(3,0), e, e, zeros(8,0), 1e9, fl{1});
+    [oL{:}] = quadriga_lib.get_channels_spherical(ant2, ant2, tx, [0;0;0.3], rx, [0;0;-0.2], (tx+rx)/2, (tx+rx)/2, 1, norm(rx-tx), [1;0;0;0;0;0;-1;0], 1e9, fl{1});
     assertEqual( size(o0{2}), [2, 2] );
     assertEqual( o0{1}, zeros(2, 2) );
     for k = 2:6
@@ -160,7 +160,7 @@ end
 
 % 0 paths without add_fake_los_path: empty outputs [n_rx_ports, n_tx_ports, 0] (as in C++ and Python)
 o0 = cell(1, 6);
-[o0{:}] = quadriga_lib.get_channels_spherical(ant2, ant2, tx, [0;0;0.3], rx, [0;0;-0.2], zeros(3,0), zeros(3,0), e, e, zeros(8,0), 1e9, true, false);
+[o0{:}] = quadriga_lib.get_channels_spherical(ant2, ant2, tx, [0;0;0.3], rx, [0;0;-0.2], zeros(3,0), zeros(3,0), e, e, zeros(8,0), 1e9, 'use_absolute_delays');
 for k = 1:6
     assertEqual( [size(o0{k}, 1), size(o0{k}, 2), size(o0{k}, 3)], [2, 2, 0] );
 end
@@ -180,13 +180,13 @@ for s = 1:n_snap
     Mc{s} = M(:, 1:n_path);
 end
 tx = [zeros(2, n_snap); 1:n_snap]; ori = [0; 0; 0.1]; rx = [20; 0; 1];
-for fake_los = [false, true]
+for fl = { {}, 'add_fake_los_path' }
     ob = cell(1, 6);
-    [ob{:}] = quadriga_lib.get_channels_spherical(ant2, ant2, tx, ori, rx, ori, fbs, lbs, pg, pl, Mc, 3e9, false, fake_los);
+    [ob{:}] = quadriga_lib.get_channels_spherical(ant2, ant2, tx, ori, rx, ori, fbs, lbs, pg, pl, Mc, 3e9, fl{1});
     assertEqual( size(ob{1}), [n_snap, 1] );
     for s = 1:n_snap
         os = cell(1, 6);
-        [os{:}] = quadriga_lib.get_channels_spherical(ant2, ant2, tx(:, s), ori, rx, ori, fbs{s}, lbs{s}, pg{s}, pl{s}, Mc{s}, 3e9, false, fake_los);
+        [os{:}] = quadriga_lib.get_channels_spherical(ant2, ant2, tx(:, s), ori, rx, ori, fbs{s}, lbs{s}, pg{s}, pl{s}, Mc{s}, 3e9, fl{1});
         for k = 1:6
             assertEqual( size(ob{k}{s}), size(os{k}) );
             assertElementsAlmostEqual( ob{k}{s}, os{k}, 'absolute', 1e-12 );

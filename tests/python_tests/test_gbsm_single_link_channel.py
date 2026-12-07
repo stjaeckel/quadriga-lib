@@ -87,7 +87,7 @@ class test_case(unittest.TestCase):
         chan, par = gbsm.single_link_channel(tx_array=self.tx, rx_array=self.rx, rays=self.rays,
                                              link_gain_dB=np.array([-90.0]), mobility="auto", output="taps", i_freq=0,
                                              tx_pos=None, rx_pos=None, tx_orientation=None, rx_orientation=None,
-                                             kf_ratio=None, oxygen=None, use_absolute_delays=None, stack=None)
+                                             kf_ratio=None, flags=None, stack=None)
         npt.assert_array_equal(chan["coeff"][0], self.out[0]["coeff"][0])
         npt.assert_array_equal(par["b_eff"], self.out[1]["b_eff"])
 
@@ -116,12 +116,12 @@ class test_case(unittest.TestCase):
         self.assertGreater(np.max(np.abs(chan["coeff"][0] - c0)), 1e-9)
         chan = self.call(kf_ratio=[0.0])[0]
         self.assertGreater(np.max(np.abs(chan["coeff"][0] - c0)), 1e-9)
-        chan = self.call(use_absolute_delays=True)[0]
+        chan = self.call(flags=["use_absolute_delays"])[0]
         npt.assert_allclose(chan["delay"][0] - self.out[0]["delay"][0], np.linalg.norm(RX - TX) / 299792458,
                             atol=1e-15, rtol=0)
         r60 = dict(self.rays, center_freq=np.array([3.5e9, 60e9]))  # oxygen absorption needs > 52 GHz
         g0 = gbsm.single_link_channel(self.tx, self.rx, r60, [-90.0], output="rays", i_freq=1)[0]["path_gain"][0]
-        g1 = gbsm.single_link_channel(self.tx, self.rx, r60, [-90.0], output="rays", i_freq=1, oxygen=True)[0]
+        g1 = gbsm.single_link_channel(self.tx, self.rx, r60, [-90.0], output="rays", i_freq=1, flags=["oxygen"])[0]
         self.assertTrue(np.all(g1["path_gain"][0] < g0))
 
     def test_ray_loss(self):
@@ -197,6 +197,23 @@ class test_case(unittest.TestCase):
             gbsm.single_link_channel(self.tx, self.rx, self.rays)
         with self.assertRaises(TypeError):
             self.call(foo=1)
+
+
+
+    def test_vis_region(self):
+        # Ray dict with visibility regions (TR 38.901 clause 7.6.14.1.3) at a Tx panel of 4 x 4 elements: a region that
+        # covers the array changes nothing, a corner region changes the coefficients
+        panel = quadriga_lib.arrayant.generate_antenna("3gpp", 10.0, center_freq=3.5e9, panel=(4, 4))
+        n_ray = self.rays["delay"].size
+        full = dict(self.rays, vis_region=np.ones((4, n_ray, 2)))
+        corner = dict(self.rays, vis_region=np.tile(np.array([[1.5], [1.0], [0.3], [0.3]]), (1, n_ray))[:, :, None].repeat(2, 2))
+        c0 = gbsm.single_link_channel(panel, self.rx, self.rays, np.array([-90.0]))[0]["coeff"][0]
+        c1 = gbsm.single_link_channel(panel, self.rx, full, np.array([-90.0]))[0]["coeff"][0]
+        c2 = gbsm.single_link_channel(panel, self.rx, corner, np.array([-90.0]))[0]["coeff"][0]
+        npt.assert_allclose(c1, c0, atol=1e-14)
+        self.assertGreater(np.max(np.abs(c2 - c0)), 1e-3 * np.max(np.abs(c0)))
+        with self.assertRaises(ValueError):  # wrong size
+            gbsm.single_link_channel(panel, self.rx, dict(self.rays, vis_region=np.ones((4, n_ray, 1))), np.array([-90.0]))
 
 
 if __name__ == "__main__":

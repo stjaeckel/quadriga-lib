@@ -122,8 +122,7 @@ void quadriga_lib::get_channels_multifreq(
     const double_list &freq_new,
     std::vector<arma::Cube<std::complex<dtype>>> &coeff,
     std::vector<arma::Cube<dtype>> &delay,
-    bool use_absolute_delays = false,
-    bool add_fake_los_path = false,
+    const flag_list &flags = {},
     double propagation_speed = 299792458.0,
     int use_kernel = 0);
 ```
@@ -142,9 +141,9 @@ void quadriga_lib::get_channels_multifreq(
   `[8, n_path, n_freq]`, or `[2, n_path, n_freq]` for a scalar coefficient (real and imaginary part, sound)
 - **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, > 0, in any order; `[n_freq]`, at least one
 - **`freq_new`** — Output frequencies in Hz, > 0; `[n_freq_new]`, at least one
-- **`use_absolute_delays`** *(optional)* — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative
-  to it
-- **`add_fake_los_path`** *(optional)* — Put the LOS path into an added slot 0, with zero power if there is none
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"use_absolute_delays"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
+  - `"add_fake_los_path"`: put the LOS path into an added slot 0, with zero power if there is none
 - **`propagation_speed`** *(optional)* — Wave speed in m/s, > 0
 - **`use_kernel`** *(optional)* — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC,
   2 = AVX2 (single-precision arithmetic, also for `double`; throws if unavailable)
@@ -163,7 +162,7 @@ void quadriga_lib::get_channels_multifreq(
 - **Relative delays**: negative delays as in [[get_channels_spherical]], with $c$ = `propagation_speed`; for sound, this
   affects practically every array, so use absolute delays for [[quantize_delays]]
 - **Delay phase**: the coefficients carry the phase of the absolute path length also with relative delays;
-  [[freq_response_mf]] with `remove_delay_phase = true` therefore needs `use_absolute_delays = true`
+  [[freq_response_mf]] with `remove_delay_phase = true` therefore needs the flag `"use_absolute_delays"`
 
 ## See also:
 - [[get_channels_spherical]] (one frequency)
@@ -183,7 +182,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
                                           const double_list &freq_in, const double_list &freq_new_in,
                                           std::vector<arma::Cube<std::complex<dtype>>> &coeff,
                                           std::vector<arma::Cube<dtype>> &delay,
-                                          bool use_absolute_delays, bool add_fake_los_path, double propagation_speed_in,
+                                          const flag_list &flags, double propagation_speed_in,
                                           int use_kernel)
 {
     const arma::Mat<dtype> tx_pos = tx_pos_in.view<dtype>();
@@ -209,6 +208,8 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
 
     // Kernel of the antenna interpolation, checked before any early return (the pattern size of AVX2 per call)
     const int kernel = qd_interpolate_pattern_kernel(use_kernel, 0);
+    flags.check({"use_absolute_delays", "add_fake_los_path"});
+    const bool use_absolute_delays = flags.has("use_absolute_delays"), add_fake_los_path = flags.has("add_fake_los_path");
 
     // Outputs: no cube may share memory with an input or with any other output cube
     qd_check_alias_outputs(&coeff, "coeff", &delay, "delay");
@@ -291,7 +292,7 @@ void quadriga_lib::get_channels_multifreq(const std::vector<quadriga_lib::arraya
         std::vector<arma::Cube<dtype>> dl;
         quadriga_lib::get_channels_multifreq<dtype>(tx_array, rx_array, tx_pos, tx_orientation, rx_pos, rx_orientation,
                                                     fbs_d, fbs_d, gain_d, length_d, M_d, freq, freq_new,
-                                                    c, dl, use_absolute_delays, true, propagation_speed, kernel);
+                                                    c, dl, flags, propagation_speed, kernel);
 
         // Copy slot 0 to the outputs
         auto copy_slot = [](const auto &src, auto &dst)
@@ -587,7 +588,7 @@ template void quadriga_lib::get_channels_multifreq(
     const arma::Mat<float> &, const arma::Mat<float> &, const arma::Mat<float> &,
     const arma::Col<float> &, const arma::Cube<float> &, const double_list &, const double_list &,
     std::vector<arma::Cube<std::complex<float>>> &, std::vector<arma::Cube<float>> &,
-    bool, bool, double, int);
+    const flag_list &, double, int);
 
 template void quadriga_lib::get_channels_multifreq(
     const std::vector<quadriga_lib::arrayant<double>> &, const std::vector<quadriga_lib::arrayant<double>> &,
@@ -595,4 +596,4 @@ template void quadriga_lib::get_channels_multifreq(
     const arma::Mat<double> &, const arma::Mat<double> &, const arma::Mat<double> &,
     const arma::Col<double> &, const arma::Cube<double> &, const double_list &, const double_list &,
     std::vector<arma::Cube<std::complex<double>>> &, std::vector<arma::Cube<double>> &,
-    bool, bool, double, int);
+    const flag_list &, double, int);

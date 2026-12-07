@@ -17,6 +17,19 @@
 #include <unordered_map>
 #include <vector>
 
+// MATLAB flags -> flag_list
+// - Missing (nullptr), a numeric empty ([]) or an empty char array ('') gives 'default_value'; an empty cell ({}) sets no flag
+// - A char array or string is one flag; a cell array of strings or a string array the flags
+inline quadriga_lib::flag_list qd_mex_get_flags(const mxArray *input, const quadriga_lib::flag_list &default_value,
+                                                const std::string &var_name = "flags")
+{
+    if (input == nullptr || (mxIsEmpty(input) && !mxIsCell(input) && !mxIsClass(input, "string")))
+        return default_value;
+    if (!mxIsCell(input) && !mxIsChar(input) && !mxIsClass(input, "string"))
+        mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "%s", ("Input '" + var_name + "' must be a char array, a string or a cell array of strings.").c_str());
+    return quadriga_lib::flag_list(qd_mex_get_strings(input, var_name));
+}
+
 // Checks that the fields of a struct (array) are in 'known' or 'strict'; the error names an unknown field
 // - The field 'strict' = false switches the check off; missing or empty: on. The elements of a struct array share their
 //   field names, so the value of the first element applies to the array
@@ -569,7 +582,7 @@ inline mxArray *qd_mex_any2matlab(const std::any &dset)
 // the others optional (missing = empty), also any field appended later
 inline const std::vector<std::string> qd_mex_gbsm_rays_fields = {
     "method", "tx_pos", "rx_pos", "center_freq", "delay", "power", "aod", "eod", "aoa",
-    "eoa", "polmat", "path_type", "tap", "gr_eps", "fbs_pos", "lbs_pos", "fallback"};
+    "eoa", "polmat", "path_type", "tap", "gr_eps", "fbs_pos", "lbs_pos", "fallback", "vis_region"};
 inline constexpr size_t qd_mex_gbsm_rays_n_required = 13; // "method" to "tap"
 
 // Element 'n' of a gbsm_rays struct array -> gbsm_rays; the rules of qd_mex_struct2gbsm_rays apply (the struct array
@@ -620,6 +633,8 @@ inline quadriga_lib::gbsm_rays qd_mex_struct2gbsm_rays_at(const mxArray *s, size
     mat("power", r.power), mat("fbs_pos", r.fbs_pos), mat("lbs_pos", r.lbs_pos);
     if ((a = get("polmat")) != nullptr)
         r.polmat = qd_mex_get_Cube<double>(a, false, var_name + ".polmat");
+    if ((a = get("vis_region")) != nullptr && !mxIsEmpty(a))
+        r.vis_region = qd_mex_get_Cube<double>(a, false, var_name + ".vis_region");
     return r;
 }
 
@@ -636,9 +651,11 @@ inline quadriga_lib::gbsm_rays qd_mex_struct2gbsm_rays(const mxArray *s, const s
 // Creates the 1 x n_link gbsm_rays struct array with all fields and aliases the attributes of 'rays' (resized to
 // n_link) whose size is known: positions [3, 1], 'center_freq', 'delay', 'power', angles, 'polmat', 'path_type',
 // 'tap', 'gr_eps' [n_freq, 1] if 'has_gr', 'fbs_pos' and 'lbs_pos' [3, n_ray] if 'has_scatterers'
+// - 'vis_region' [4, n_ray, n_freq] if 'has_vis'
 // - The other fields are empty ('fallback' uint32); 'method' is left unset for the caller to fill after the call
 inline mxArray *qd_mex_init_gbsm_rays(arma::uword n_link, arma::uword n_ray, arma::uword n_freq, bool has_gr,
-                                      bool has_scatterers, std::vector<quadriga_lib::gbsm_rays> &rays)
+                                      bool has_scatterers, std::vector<quadriga_lib::gbsm_rays> &rays,
+                                      bool has_vis = false)
 {
     mxArray *s = qd_mex_make_struct(qd_mex_gbsm_rays_fields, n_link);
     rays.clear();
@@ -666,6 +683,7 @@ inline mxArray *qd_mex_init_gbsm_rays(arma::uword n_link, arma::uword n_ray, arm
         set("fbs_pos", has_scatterers ? qd_mex_init_output(&r.fbs_pos, 3, n_ray) : empty());
         set("lbs_pos", has_scatterers ? qd_mex_init_output(&r.lbs_pos, 3, n_ray) : empty());
         set("fallback", mxCreateNumericMatrix(0, 0, mxUINT32_CLASS, mxREAL));
+        set("vis_region", has_vis ? qd_mex_init_output(&r.vis_region, 4, n_ray, n_freq) : empty());
     }
     return s;
 }
@@ -800,7 +818,7 @@ inline void qd_mex_layout_put(mxArray *, const char *, const T &, std::integral_
 #define QD_ML_LINKS(X)                                                                                                    \
     X(i_tx, 1) X(i_rx, 1) X(i_segment, 1) X(image, 0) X(i_conf, 1) X(conf_names, 0) X(los, 0) X(indoor, 0) X(floor_id, 0)   \
     X(d2d_in, 0) X(o2i_rnd, 0) X(o2i_model, 1) X(gbsm_seed, 0) X(seed, 2) X(method, 0) X(sos_preset, 0) X(anchor_freq, 2)    \
-    X(pol_variability, 2) X(bandwidth, 2) X(n_ray_max, 2) X(conf_files, 0) X(layout_hash, 2)
+    X(pol_variability, 2) X(sns_trp, 2) X(bandwidth, 2) X(n_ray_max, 2) X(conf_files, 0) X(layout_hash, 2)
 #define QD_ML_LAYOUT(X)                                                                                                   \
     X(name, 0) X(tx, 2) X(rx, 2) X(links, 2) X(seed, 2) X(center_freq, 0) X(antenna, 2) X(antenna_cols, 0) X(antenna_args, 2) \
     X(wrap, 0) X(pairing, 2)
@@ -870,6 +888,8 @@ inline quadriga_lib::layout_links qd_mex_struct2links(const mxArray *s, const st
         o.anchor_freq = qd_mex_get_scalar<double>(a, var_name + ".anchor_freq", 2.0e9);
     if (const mxArray *a = qd_mex_layout_get(s, "pol_variability"))
         o.pol_variability = qd_mex_get_scalar<bool>(a, var_name + ".pol_variability", false);
+    if (const mxArray *a = qd_mex_layout_get(s, "sns_trp"))
+        o.sns_trp = qd_mex_get_scalar<bool>(a, var_name + ".sns_trp", false);
     if (const mxArray *a = qd_mex_layout_get(s, "bandwidth"))
         o.bandwidth = qd_mex_get_scalar<double>(a, var_name + ".bandwidth", 0.0);
     if (const mxArray *a = qd_mex_layout_get(s, "n_ray_max"))
@@ -886,6 +906,7 @@ inline mxArray *qd_mex_links2struct(const quadriga_lib::layout_links &o)
     qd_mex_set_field(s, "seed", qd_mex_copy2matlab(&o.seed));
     qd_mex_set_field(s, "anchor_freq", qd_mex_copy2matlab(&o.anchor_freq));
     qd_mex_set_field(s, "pol_variability", mxCreateLogicalScalar(o.pol_variability));
+    qd_mex_set_field(s, "sns_trp", mxCreateLogicalScalar(o.sns_trp));
     qd_mex_set_field(s, "bandwidth", qd_mex_copy2matlab(&o.bandwidth));
     qd_mex_set_field(s, "n_ray_max", qd_mex_copy2matlab(&o.n_ray_max));
     qd_mex_set_field(s, "layout_hash", qd_mex_copy2matlab(&o.layout_hash));
@@ -1042,6 +1063,7 @@ inline mxArray *qd_mex_rays2cell(std::vector<std::vector<quadriga_lib::gbsm_rays
             set("fbs_pos", qd_mex_copy2matlab(&r.fbs_pos));
             set("lbs_pos", qd_mex_copy2matlab(&r.lbs_pos));
             set("fallback", qd_mex_copy2matlab(&r.fallback));
+            set("vis_region", qd_mex_copy2matlab(&r.vis_region));
         }
         mxSetCell(cell, (mwIndex)l, s);
     }

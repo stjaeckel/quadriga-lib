@@ -651,4 +651,49 @@ std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib:
                                                              const arma::vec &rx_orientation,
                                                              arma::cx_cube *corr = nullptr);
 
+// Tx port-weight powers of one path slot with complex Tx element gains g [n_tx] (get_channels_planar,
+// get_channels_spherical with tx_element_gain): |w(e, p)|^2 · |g(e)|^2, each port normalized to sum 1; a port whose
+// weighted sum is 0 (all its element gains 0) keeps the unweighted powers 'tx_pwr' [n_tx, n_tx_ports]
+// - 'tx_w' [n_tx, n_tx_ports] complex port weights, nullptr = identity (then the powers are the identity)
+// Used by:
+// - get_channels_planar.cpp (get_channels_planar)
+// - get_channels_spherical.cpp (get_channels_spherical)
+template <typename dtype>
+static inline void qd_tx_gain_port_powers(const std::complex<dtype> *g, size_t n_tx, size_t n_tx_ports,
+                                          const std::complex<dtype> *tx_w, const dtype *tx_pwr, dtype *pwr_out)
+{
+    if (tx_w == nullptr)
+    {
+        std::memcpy(pwr_out, tx_pwr, n_tx * n_tx_ports * sizeof(dtype));
+        return;
+    }
+    for (size_t p = 0; p < n_tx_ports; ++p)
+    {
+        dtype sum = (dtype)0.0;
+        for (size_t e = 0; e < n_tx; ++e)
+            sum += (pwr_out[p * n_tx + e] = std::norm(tx_w[p * n_tx + e]) * std::norm(g[e]));
+        if (sum > (dtype)0.0)
+            for (size_t e = 0; e < n_tx; ++e)
+                pwr_out[p * n_tx + e] /= sum;
+        else
+            std::memcpy(&pwr_out[p * n_tx], &tx_pwr[p * n_tx], n_tx * sizeof(dtype));
+    }
+}
+
+// Checks tx_element_gain of get_channels_planar / get_channels_spherical: empty or [n_tx_elem, n_path], finite
+// Used by:
+// - get_channels_planar.cpp (get_channels_planar)
+// - get_channels_spherical.cpp (get_channels_spherical)
+template <typename dtype>
+static inline void qd_check_tx_element_gain(const arma::Mat<std::complex<dtype>> &G, arma::uword n_tx, arma::uword n_path)
+{
+    if (G.n_elem == 0)
+        return;
+    if (G.n_rows != n_tx || G.n_cols != n_path)
+        throw std::invalid_argument("Input 'tx_element_gain' must be empty or have size [n_tx_elements, n_path] = [" +
+                                    std::to_string(n_tx) + ", " + std::to_string(n_path) + "].");
+    if (!G.is_finite())
+        throw std::invalid_argument("Input 'tx_element_gain' must be finite.");
+}
+
 #endif

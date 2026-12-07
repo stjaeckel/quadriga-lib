@@ -301,15 +301,52 @@ TEST_CASE("Arrayant calc_beamwidth and calc_directivity - Input validation")
 
 TEST_CASE("Arrayant calc_aperture - Span of the element positions")
 {
-    // Hand-set positions: D_h is the span in y, D_v in z, x does not count; one element gives 0
+    // Hand-set positions: D_v is the span in z; D_h the span along the direction of the largest spread in the local
+    // x-y plane, found here by a search over the directions in 0.001 deg steps; one element gives 0
     auto ant = quadriga_lib::generate_antenna<double>("omni", 10.0);
     quadriga_lib::copy_element(ant, 0, {1, 2});
     ant.element_pos = arma::mat({{0.0, 0.0, 0.0}, {0.0, -0.2, 0.1}, {0.3, 0.5, -0.4}}).t();
+    double d_h = 0.0, var_max = -1.0;
+    for (int k = 0; k < 180000; ++k)
+    {
+        const double a = k * arma::datum::pi / 180000.0;
+        const arma::rowvec p = std::cos(a) * ant.element_pos.row(0) + std::sin(a) * ant.element_pos.row(1);
+        const double var = arma::accu(arma::square(p - arma::mean(p)));
+        if (var > var_max)
+            var_max = var, d_h = p.max() - p.min();
+    }
     const arma::vec s = quadriga_lib::calc_aperture(ant);
     REQUIRE(s.n_elem == 2);
-    CHECK(std::abs(s[0] - 0.7) < 1e-12);
+    CHECK(std::abs(s[0] - d_h) < 1e-6);
     CHECK(std::abs(s[1] - 0.5) < 1e-12);
     CHECK(arma::all(quadriga_lib::calc_aperture(quadriga_lib::generate_antenna<double>("omni", 10.0)) == 0.0));
+
+    // Arrays turned in their element positions (rotate_pattern): the span along the array, not along local y
+    {
+        const double lam = 299792458.0 / 3.5e9, pi = arma::datum::pi;
+        const auto ula = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {1, 8});
+        const auto pan = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 8});
+        auto turned = ula;
+        quadriga_lib::rotate_pattern(turned, {0.0, 0.0, 0.5 * pi}); // elements along local x
+        arma::vec t = quadriga_lib::calc_aperture(turned);
+        CHECK(std::abs(t[0] - 3.5 * lam) < 1e-9);
+        CHECK(std::abs(t[1]) < 1e-9);
+        auto turned_pan = pan;
+        quadriga_lib::rotate_pattern(turned_pan, {0.0, 0.0, 2.0 * pi / 3.0});
+        t = quadriga_lib::calc_aperture(turned_pan);
+        CHECK(std::abs(t[0] - 3.5 * lam) < 1e-9);
+        CHECK(std::abs(t[1] - 1.5 * lam) < 1e-9);
+
+        // Elements on a circle (no main direction): the span along local y, here the diameter
+        auto cyl = quadriga_lib::generate_antenna<double>("omni", 10.0);
+        quadriga_lib::copy_element(cyl, 0, arma::linspace<arma::uvec>(1, 15, 15));
+        cyl.element_pos.zeros(3, 16);
+        for (arma::uword i = 0; i < 16; ++i)
+            cyl.element_pos(0, i) = lam * std::cos(i * pi / 8.0), cyl.element_pos(1, i) = lam * std::sin(i * pi / 8.0);
+        t = quadriga_lib::calc_aperture(cyl);
+        CHECK(std::abs(t[0] - 2.0 * lam) < 1e-9);
+        CHECK(std::abs(t[1]) < 1e-12);
+    }
 
     // 3GPP panel of 4 rows and 8 columns at lambda / 2: 3.5 lambda wide, 1.5 lambda high; vector form per entry
     const double lam = 299792458.0 / 3.5e9;

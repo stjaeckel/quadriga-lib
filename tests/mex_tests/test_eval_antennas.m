@@ -52,7 +52,7 @@ write_text( fn_rx, [ 'name,x,y,z,heading,speed,direction_az,direction_el,time,in
     'U1,110,0,1.5,,,,,1,,,,,\n', ...
     'U2,900,0,1.5,90,2,45,10,,0,,,,A\n' ] );
 Lr = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
-Lr = quadriga_lib.init_link_states( Lr, '38.901', [], false, 2e9, 0, 100, '', 5 );
+Lr = quadriga_lib.init_link_states( Lr, '38.901', [], [], 2e9, 0, 100, '', 5 );
 Lr.name = 'rich';
 assertEqual( Lr.tx.seed, int64( [ 7; 7; -1 ] ) );
 assertEqual( Lr.tx.clutter, [ 5, 5, NaN; 0.5, 0.5, NaN; 3, 3, NaN ] );

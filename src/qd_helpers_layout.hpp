@@ -30,6 +30,19 @@
 #include <unordered_map>
 #include <vector>
 
+// Flag list of the options that are set, for the calls of functions with a flag_list argument, e.g.
+// qd_flags({{"oxygen", oxygen}, {"link_gain", link_gain}})
+// Used by:
+// - layout_pipeline.cpp, get_channels_tr38901.cpp
+static inline quadriga_lib::flag_list qd_flags(std::initializer_list<std::pair<const char *, bool>> options)
+{
+    std::vector<std::string> names;
+    for (const auto &o : options)
+        if (o.second)
+            names.emplace_back(o.first);
+    return quadriga_lib::flag_list(std::move(names));
+}
+
 // Seed of one random stream of a layout: the 64-bit FNV-1a hash of the 8 bytes of the base seed (least significant byte
 // first) followed by the bytes of the key, with the sign bit cleared. Equal base seeds and keys give equal seeds on all
 // platforms; the keys name the stream, e.g. "track|<node name>"

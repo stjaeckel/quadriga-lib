@@ -801,6 +801,13 @@ TEST_CASE("ssf_rays - input validation")
         const bool mf = std::string(method) == "38.901_MF", is_qd = std::string(method) == "quadriga";
         rays_in_t base = make_rays_in(scen("UMa_LOS", true), 3, method, 161, std::string(method) == "38.901" ? 1 : 2);
         base.i_freq = mf ? 1 : 0;
+        {
+            std::vector<quadriga_lib::gbsm_rays> rays;
+            CHECK_THROWS_WITH(quadriga_lib::ssf_rays(base.sp, base.f.tx, base.f.rx, base.fc, base.f.lsp, base.st.mu, base.st.sigma, base.cl.delay,
+                                                     base.cl.power, base.cl.aod, base.cl.eod, base.cl.aoa, base.cl.eoa, base.rnd, rays, base.method,
+                                                     base.i_freq, base.f.use_eps ? base.f.eps : arma::cx_mat(), "bogus"),
+                              "Input 'flags' has the unknown flag 'bogus'; allowed: 'pol_variability', 'random_phase', 'sns_trp'.");
+        }
         auto qd = [](rays_in_t &x) { x.method = "quadriga", x.i_freq = 0, x.rnd = x.rnd.slices(0, 0); };
         std::vector<std::pair<mut_t, std::string>> bad = {
             {[](rays_in_t &x) { x.method = "QuaDRiGa"; },
@@ -874,7 +881,7 @@ TEST_CASE("ssf_rays - input validation")
         else // all frequencies are used
         {
             bad.push_back({[](rays_in_t &x) { x.pol_variability = true; },
-                           "Input 'pol_variability' applies to the TR methods only."});
+                           "Flag 'pol_variability' applies to the TR methods only."});
             bad.push_back({[](rays_in_t &x) { x.f.lsp(1, 0, 7) = 0.0; }, "Input 'lsp' must be finite and > 0."});
             bad.push_back({[](rays_in_t &x) { x.rnd = arma::join_slices(x.rnd, x.rnd); },
                            "Input 'rnd_ray' must have size [n_link, 3372, n_freq] or [n_link, 3372, 1] for the TR "
@@ -991,7 +998,7 @@ TEST_CASE("ssf_rays - 38.901_LB decorrelates the taps of separately dropped UTs 
         arma::vec toa;
         ph = quadriga_lib::gbsm_init(sp, "lsf", 7, -1, "Exp256");
         rnd = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph, {}, -1, "Exp256");
-        lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, arma::mat(), &toa, nullptr, &eod, &mu, &sg);
+        lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, arma::mat(), {"cholesky", "clip_spreads"}, &toa, nullptr, &eod, &mu, &sg);
         ph = quadriga_lib::gbsm_init(sp, "cluster", 7, -1, "Exp256");
         rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, {}, -1, "Exp256");
         ph = quadriga_lib::gbsm_init(sp, "cluster", 7, 0, "Exp256");
@@ -1061,5 +1068,163 @@ TEST_CASE("ssf_rays - the TR methods take one slice of rnd_ray as the set of i_f
             CHECK(same(full[l], r1[l]));
         one.rnd = in.rnd.slices(0, 0); // another set gives other rays
         CHECK_FALSE(same(call(one)[0], full[0]));
+    }
+}
+
+// TR 38.901 clause 7.6.14.1.3 (stochastic model of spatial non-stationarity at the TRP): the regions of 'sns_trp'
+// against a transcription of steps I and II with an inverse CDF by bisection, the GR and sub-cluster sharing, the
+// shared draws of the multi-frequency method, the distribution of the affected share and of the corners (bounds of
+// 5 standard deviations for independent links), the clip of V, and the checks of 'rnd_cluster'
+TEST_CASE("ssf_rays - sns_trp: visibility regions of TR 38.901 clause 7.6.14.1.3")
+{
+    const arma::uword n_link = 2000;
+    auto cluster_set = [](arma::uword n, arma::uword N, unsigned seed)
+    {
+        arma::arma_rng::set_seed(seed);
+        arma::mat x(n, 13 * N + 5, arma::fill::randu);
+        x.cols(10 * N, 11 * N - 1) = arma::randn<arma::mat>(n, N);
+        x.col(13 * N + 1) = arma::randn<arma::vec>(n);
+        return x;
+    };
+    auto cdf = [](double x) { return 0.5 * std::erfc(-x / std::sqrt(2.0)); };
+    auto tn_inv = [&](double u, double mu, double sd) // truncated normal on [0, 1] by bisection of its CDF
+    {
+        const double lo = cdf(-mu / sd), hi = cdf((1.0 - mu) / sd), target = lo + u * (hi - lo);
+        double a = 0.0, b = 1.0;
+        for (int i = 0; i < 200; ++i)
+        {
+            const double m = 0.5 * (a + b);
+            (cdf((m - mu) / sd) < target ? a : b) = m;
+        }
+        return 0.5 * (a + b);
+    };
+    auto run_sns = [](const rays_in_t &in, const arma::mat &rc, std::vector<quadriga_lib::gbsm_rays> &rays)
+    {
+        quadriga_lib::ssf_rays(in.sp, in.f.tx, in.f.rx, in.fc, in.f.lsp, in.st.mu, in.st.sigma, in.cl.delay, in.cl.power,
+                               in.cl.aod, in.cl.eod, in.cl.aoa, in.cl.eoa, in.rnd, rays, in.method, in.i_freq,
+                               in.f.use_eps ? in.f.eps : arma::cx_mat(), {"random_phase", "sns_trp"}, rc);
+    };
+
+    // UMa LOS with the ground reflection (TR method and "quadriga" at two frequencies) and InH NLOS (A = 0)
+    for (const char *name : {"UMa_LOS", "UMa_LOS_qd", "InH_NLOS"})
+    {
+        INFO("case " << name);
+        const bool qd = std::string(name) == "UMa_LOS_qd", gr = std::string(name) != "InH_NLOS";
+        rays_in_t in = make_rays_in(scen(qd ? "UMa_LOS" : name, gr), n_link, qd ? "quadriga" : "38.901", 21, qd ? 2 : 1);
+        spmap c = in.sp;
+        quadriga_lib::scenpar_validate(c);
+        const double mu = c.at("SNS_mu"), sd = c.at("SNS_sigma"), A = c.at("SNS_A"), B = c.at("SNS_B");
+        const double R = c.at("SNS_R"), dsd = std::sqrt(c.at("SNS_delta_var"));
+        const arma::uword N = in.N, M = in.M, G = in.G, n_ray = 1 + G + N * M, F = qd ? 2 : 1;
+        const arma::mat rc = cluster_set(n_link, N, 7);
+        std::vector<quadriga_lib::gbsm_rays> rays;
+        run_sns(in, rc, rays);
+        REQUIRE(rays.size() == n_link);
+
+        double d_max = 0.0, n_aff = 0.0, n_cl = 0.0, n_left = 0.0, n_up = 0.0, pr_sum = 0.0;
+        for (arma::uword l = 0; l < n_link; ++l)
+        {
+            const quadriga_lib::gbsm_rays &r = rays[l];
+            REQUIRE(r.is_valid() == "");
+            REQUIRE(arma::size(r.vis_region) == arma::size(4, n_ray, F));
+            const double pr = tn_inv(rc(l, 13 * N + 4), mu, sd);
+            pr_sum += pr;
+            for (arma::uword k = 0; k < F; ++k)
+            {
+                // Cluster power of a slot: LOS with the whole K-factor share (LOS and GR rays), the GR slot not a cluster
+                auto Pk = [&](arma::uword s) { return (s == 0 && G) ? in.cl.power(l, 0, k) + in.cl.power(l, 1, k) : in.cl.power(l, s, k); };
+                double p_max = 0.0;
+                for (arma::uword s = 0; s < 1 + G + N; ++s)
+                    if (s != 1 || !G)
+                        p_max = std::max(p_max, Pk(s));
+                for (arma::uword s = 0; s < 1 + G + N; ++s)
+                {
+                    const bool los = s == 0, is_gr = G && s == 1;
+                    const arma::uword cs = is_gr ? 0 : s, n = los || is_gr ? 0 : s - 1 - G; // the cluster of the slot
+                    auto col = [&](arma::uword j) { return los || is_gr ? 13 * N + j : (9 + j) * N + n; };
+                    const double P = Pk(cs);
+                    double e[4] = {0.0, 1.0, 1.0, 1.0};
+                    if (rc(l, col(0)) < pr)
+                    {
+                        double V = B + dsd * rc(l, col(1));
+                        if (A != 0.0 && P > 0.0)
+                            V += A * std::exp(-(10.0 * std::log10(p_max) - 10.0 * std::log10(P)) / R);
+                        V = std::min(std::max(V, 0.0), 1.0);
+                        e[2] = V + (1.0 - V) * rc(l, col(2));
+                        e[3] = e[2] > 0.0 ? std::min(V / e[2], 1.0) : 0.0;
+                        const double uc = rc(l, col(3));
+                        const bool left = uc < 0.5, up = std::fmod(2.0 * uc, 1.0) < 0.5;
+                        e[0] = in.cl.aod(l, cs, 0) + (left ? 0.5 : -0.5) * arma::datum::pi;
+                        e[1] = up ? 1.0 : -1.0;
+                        if (!is_gr && P > 0.0 && k == 0)
+                            n_aff += 1.0, n_left += left, n_up += up;
+                    }
+                    if (!is_gr && P > 0.0 && k == 0)
+                        n_cl += 1.0;
+                    // Every ray of the slot carries the region (LOS 0, GR 1, NLOS 1 + G + n·M + m)
+                    const arma::uword i0 = (s < 1 + G) ? s : 1 + G + n * M, i1 = (s < 1 + G) ? s : i0 + M - 1;
+                    for (arma::uword i = i0; i <= i1; ++i)
+                    {
+                        d_max = std::max(d_max, std::abs(wrap_rad(r.vis_region(0, i, k) - e[0])));
+                        for (int j = 1; j < 4; ++j)
+                            d_max = std::max(d_max, std::abs(r.vis_region(j, i, k) - e[j]));
+                    }
+                }
+            }
+        }
+        CHECK(d_max < 1e-9);
+
+        // Share of the affected clusters: E[Pr_sns] of the truncated normal; the per-link share has a standard
+        // deviation below 0.5, so 5 sigma of the mean over n_link links is below 2.5 / sqrt(n_link)
+        const double a0 = -mu / sd, b0 = (1.0 - mu) / sd;
+        auto pdf = [](double x) { return std::exp(-0.5 * x * x) / std::sqrt(2.0 * arma::datum::pi); };
+        const double mean_pr = mu + sd * (pdf(a0) - pdf(b0)) / (cdf(b0) - cdf(a0));
+        CHECK(std::abs(pr_sum / (double)n_link - mean_pr) < 2.5 / std::sqrt((double)n_link));
+        CHECK(std::abs(n_aff / n_cl - mean_pr) < 2.5 / std::sqrt((double)n_link));
+        CHECK(std::abs(n_left / n_aff - 0.5) < 2.5 / std::sqrt(n_aff));
+        CHECK(std::abs(n_up / n_aff - 0.5) < 2.5 / std::sqrt(n_aff));
+    }
+
+    // V above 1 is clipped: B = 0.95 with a large delta variance; clipped regions are the whole array
+    {
+        spmap sp = scen("UMa_NLOS");
+        sp["SNS_B"] = 0.95, sp["SNS_delta_var"] = 0.01, sp["SNS_mu"] = 1.0, sp["SNS_sigma"] = 0.0;
+        rays_in_t in = make_rays_in(sp, 200, "38.901", 5);
+        const arma::mat rc = cluster_set(200, in.N, 8);
+        std::vector<quadriga_lib::gbsm_rays> rays;
+        run_sns(in, rc, rays);
+        arma::uword n_full = 0;
+        for (const auto &r : rays)
+            n_full += arma::accu(r.vis_region.row(2) == 1.0 && r.vis_region.row(3) == 1.0);
+        CHECK(n_full > 0);
+    }
+
+    // Multi-frequency method: the same draws at both frequencies (affected flag, sides), V from each frequency
+    {
+        rays_in_t in = make_rays_in(scen("UMi_NLOS"), 50, "38.901_MF", 9, 2);
+        const arma::mat rc = cluster_set(50, in.N, 10);
+        std::vector<quadriga_lib::gbsm_rays> r0, r1;
+        in.i_freq = 0;
+        run_sns(in, rc, r0);
+        in.i_freq = 1;
+        run_sns(in, rc, r1);
+        bool same_sides = true;
+        for (arma::uword l = 0; l < 50; ++l)
+            same_sides = same_sides && arma::approx_equal(r0[l].vis_region.slice(0).rows(0, 1), r1[l].vis_region.slice(0).rows(0, 1), "absdiff", 0.0) &&
+                         arma::all(arma::vectorise((r0[l].vis_region.slice(0).row(2) < 1.0) == (r1[l].vis_region.slice(0).row(2) < 1.0)));
+        CHECK(same_sides);
+    }
+
+    // Without sns_trp: no regions; the checks of rnd_cluster
+    {
+        rays_in_t in = make_rays_in(scen("UMa_NLOS"), 4, "38.901", 3);
+        std::vector<quadriga_lib::gbsm_rays> rays;
+        call(in, rays);
+        for (const auto &r : rays)
+            CHECK(r.vis_region.empty());
+        arma::mat rc = cluster_set(4, in.N, 11);
+        CHECK_THROWS_AS(run_sns(in, rc.cols(0, rc.n_cols - 2), rays), std::invalid_argument);
+        rc(0, 9 * in.N) = 1.5;
+        CHECK_THROWS_AS(run_sns(in, rc, rays), std::invalid_argument);
     }
 }

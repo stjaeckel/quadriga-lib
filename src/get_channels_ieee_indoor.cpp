@@ -512,7 +512,7 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
         quadriga_lib::get_channels_planar(probe_antenna, probe_antenna, arma::vec{Tx, Ty, Tz}, arma::vec{Tb, Tt, Th},
                                           arma::vec{Rx, Ry, Rz}, arma::vec{Rb, Rt, Rh},
                                           aod_user, eox, aoa_user, eox, path_gain_user, path_length, M_user,
-                                          coeff_cplx, coeff_delay, center_freq, false, false, &Doppler_Jakes);
+                                          coeff_cplx, coeff_delay, center_freq, {}, {}, &Doppler_Jakes);
 
         // Calculate the power after summing over the sub-paths
         arma::mat pow_dynamic(n_path_out, n_snap, arma::fill::zeros);
@@ -594,7 +594,7 @@ quadriga_lib::get_channels_ieee_indoor(const quadriga_lib::arrayant<double> &ap_
         quadriga_lib::get_channels_planar(ap_array, sta_array, arma::vec{Tx, Ty, Tz}, arma::vec{Tb, Tt, Th},
                                           arma::vec{Rx, Ry, Rz}, arma::vec{Rb, Rt, Rh},
                                           aod_user, eox, aoa_user, eox, path_gain_user, path_length, M_user,
-                                          coeff_cplx, coeff_delay, center_freq, false, false, &Doppler_Jakes);
+                                          coeff_cplx, coeff_delay, center_freq, {}, {}, &Doppler_Jakes);
 
         // Build channel object for the current user
         quadriga_lib::channel<double> chan_user;

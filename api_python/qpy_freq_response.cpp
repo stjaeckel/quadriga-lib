@@ -203,7 +203,7 @@ hmat = quadriga_lib.channel.freq_response_mf( coeff, delay, freq, freq_new, *, r
   have equal `n_rx` and `n_tx`
 
 ## Notes:
-- With `remove_delay_phase = True`, generate the channels with `use_absolute_delays = True`: their coefficients carry
+- With `remove_delay_phase = True`, generate the channels with the flag `"use_absolute_delays"`: their coefficients carry
   the phase of the absolute path length also when `delay` holds relative delays. With relative delays the phase of
   the Tx-Rx distance stays in the coefficients and is interpolated across `freq`, which gives wrong phases (the
   magnitudes stay right) unless the spacing of `freq` is far below $c$ / (Tx-Rx distance)

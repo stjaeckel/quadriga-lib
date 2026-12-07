@@ -70,6 +70,7 @@ namespace quadriga_lib
         std::string method, sos_preset;                   // Method and SOS preset as used
         double anchor_freq = 2.0e9;                       // Anchor frequency of the multi-frequency model in [Hz]
         bool pol_variability = false;                     // Polarization power variability
+        bool sns_trp = false;                             // Visibility regions at the Tx arrays (TR 38.901 clause 7.6.14.1.3)
         double bandwidth = 0.0;                           // Bandwidth in [Hz] for the rays per cluster of the _LB methods; 0 = array size only
         arma::uword n_ray_max = 100;                      // Upper limit of the rays per cluster of the _LB methods
         std::vector<std::string> conf_files;              // Resolved paths of the conf files, [n_conf]
@@ -257,8 +258,7 @@ namespace quadriga_lib
         const std::string &output = "taps",                  // "taps" or "rays"
         const std::string &mobility = "auto",                // "phase", "drift" or "auto" (phase for the TR methods, drift for quadriga)
         double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
-        bool oxygen = false,                                 // Oxygen absorption (TR 38.901 clause 7.6.1), also without the link gain
-        bool link_gain = true,                               // false: no path loss, O2I loss and shadow fading in the coefficients
+        const flag_list &flags = {"link_gain"},              // Options "oxygen" (TR 38.901 clause 7.6.1, also without the link gain), "link_gain" (path loss, O2I loss and shadow fading in the coefficients)
         const std::string &method = "",                      // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"; "" = method of layout.links, else "38.901"
         arma::sword seed = -1,                               // Master seed if layout.links is empty; -1 = layout.seed, else the system random device
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder; unused with filled links
@@ -270,7 +270,7 @@ namespace quadriga_lib
         layout &layout,                                      // Layout, links and seed updated in place
         const std::string &method = "38.901",                // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"
         const double_list &o2i_low = {},                     // Share of the low-loss building model, [1]; empty = family value
-        bool pol_variability = false,                        // Polarization power variability (TR 38.901 clause 7.6.16); TR methods only
+        const flag_list &flags = {},                         // Options "pol_variability" (TR 38.901 clause 7.6.16; TR methods only); default: none
         double anchor_freq = 2.0e9,                          // Anchor frequency of "38.901_MF" and "38.901_MF_LB" in [Hz]
         double bandwidth = 0.0,                              // Bandwidth in [Hz] for the rays per cluster of the _LB methods (TR 38.901 eq. (7.6-8)); 0 = array size only
         arma::uword n_ray_max = 100,                         // Upper limit of the rays per cluster (M_max of eq. (7.6-8)), 1 to 1000
@@ -283,7 +283,7 @@ namespace quadriga_lib
     std::vector<std::vector<gbsm_rays>> generate_rays(
         const layout &layout,                                // Layout with links from init_link_states
         const uint_list &i_link = {},                        // Propagation links, 0-based, [n_out]; empty = all
-        bool scatterers = false);                            // Solve the scatterers (needed for drift); always done for quadriga
+        const flag_list &flags = {});                        // Options "scatterers" (solve the scatterers, needed for drift; always done for quadriga); default: none
 
     // Large-scale parameters of the links of a layout, as drawn for its rays
     // - The values at the drop (first row of each link's segment), with the site at its wrap image
@@ -303,9 +303,7 @@ namespace quadriga_lib
         const std::string &output = "taps",                  // "taps" or "rays"
         const std::string &mobility = "auto",                // "phase", "drift" or "auto"; "drift" needs rays with scatterers
         double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
-        bool oxygen = false,                                 // Oxygen absorption (TR 38.901 clause 7.6.1)
-        bool use_absolute_delays = false,                    // Include the LOS delay in all delays
-        bool link_gain = true,                               // false: no path loss, O2I loss and shadow fading in the coefficients
+        const flag_list &flags = {"link_gain"},              // Options "oxygen" (TR 38.901 clause 7.6.1), "use_absolute_delays" (LOS delay in all delays), "link_gain" (path loss, O2I loss and shadow fading in the coefficients)
         arma::umat *chan_ind = nullptr);                     // Optional output: Tx node, Rx node and frequency of each channel, 0-based, [3, n_channel]
 
     // Serving Tx node of each terminal by the large-scale gain or by RSRP; returns the Tx node per Rx terminal (i_tx_node), 0-based, [n_rx_terminal]
@@ -317,7 +315,7 @@ namespace quadriga_lib
         const std::vector<std::vector<gbsm_rays>> &rays = {},    // "rsrp": rays of all links from generate_rays; empty = generated in batches; "large_scale": unused
         arma::uword i_freq = 0,                                  // Frequency index into layout.center_freq, 0-based
         arma::uword i_tx_port = 0,                               // Port of the Tx antennas, 0-based
-        bool oxygen = false,                                     // Include the oxygen absorption (TR 38.901 clause 7.6.1) in the gains
+        const flag_list &flags = {},                             // Options "oxygen" (TR 38.901 clause 7.6.1 in the gains); default: none
         arma::uvec *i_site = nullptr,                            // Optional output: serving site per Rx terminal, 0-based, [n_rx_terminal]
         arma::mat *gain_dB = nullptr);                           // Optional output: coupling gain or RSRP in [dB], [n_rx_terminal, n_tx_node]
 
@@ -354,10 +352,7 @@ namespace quadriga_lib
         const std::string &output = "taps",                  // "taps" or "rays"
         const std::string &attach = "large_scale",           // Serving sector by "large_scale" or "rsrp"
         const std::string &links = "serving",                // Links returned: "serving" (sector), "site" (its sectors) or "all"
-        bool link_gain = true,                               // false: no path loss, O2I loss and shadow fading in the coefficients
-        bool uplink = false,                                 // Return the uplink, with the UT as Tx
-        bool oxygen = false,                                 // Oxygen absorption (TR 38.901 clause 7.6.1) in the attachment and the channels
-        bool wrap = true,                                    // false: no wrap-around images (the cluster alone)
+        const flag_list &flags = {"link_gain", "wrap"},      // Options "link_gain" (path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images)
         double o2i_low = NAN,                                // Share of the low-loss building model, 0 to 1; NaN = family value
         double bandwidth = 0.0,                              // Bandwidth in [Hz] for the rays per cluster of the _LB methods (init_link_states); 0 = array size only
         arma::uword n_ray_max = 100,                         // Upper limit of the rays per cluster of the _LB methods

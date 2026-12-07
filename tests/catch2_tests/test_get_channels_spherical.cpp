@@ -18,6 +18,7 @@
 #include <limits>
 #include <string>
 #include <type_traits>
+#include "qd_test_flags.hpp"
 
 TEST_CASE("Get Channels Spherical - Minimal test")
 {
@@ -53,7 +54,7 @@ TEST_CASE("Get Channels Spherical - Minimal test")
                                                 {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                                 {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                                 fbs_pos, fbs_pos, path_gain, path_length, M,
-                                                coeff, delay, 2997924580.0, true, false,
+                                                coeff, delay, 2997924580.0, "use_absolute_delays", {},
                                                 &aod, &eod, &aoa, &eoa);
 
     aod *= 180.0f / pi;
@@ -174,7 +175,7 @@ TEST_CASE("Get Channels Spherical - Tx rotation")
                                                  {0.0, 0.0, 1.0}, {-pi / 2.0, 0.0, 0.0},
                                                  {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                                  fbs_pos, fbs_pos, path_gain, path_length, M,
-                                                 coeff, delay, 2997924580.0, false);
+                                                 coeff, delay, 2997924580.0, {});
 
     double C = 299792458.0;
     double d0 = std::sqrt(20.0 * 20.0 + 15.0 * 15.0) - 20.0; // relative to LOS-Delay
@@ -193,7 +194,7 @@ TEST_CASE("Get Channels Spherical - Tx rotation")
                                                  {0.0, 0.0, 1.0}, {-pi / 2.0, -pi / 2.0, 0.0},
                                                  {20.0, 0.0, 1.0}, {pi / 2.0, 0.0, 0.0},
                                                  fbs_pos, fbs_pos, path_gain, path_length, M,
-                                                 coeff, delay, 2997924580.0, false);
+                                                 coeff, delay, 2997924580.0, {});
 
     CHECK(std::abs(delay.at(0, 0, 0) + 15.0 / C) < 1.0e-16f);
     CHECK(std::abs(delay.at(1, 0, 0) + 15.0 / C) < 1.0e-16f);
@@ -209,7 +210,7 @@ TEST_CASE("Get Channels Spherical - Tx rotation")
                                                  {0.0, 0.0, 1.0}, {0.0, 0.0, pi / 2.0},
                                                  {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                                  fbs_pos, fbs_pos, path_gain, path_length, M,
-                                                 coeff, delay, 2997924580.0, false);
+                                                 coeff, delay, 2997924580.0, {});
 
     CHECK(std::abs(delay.at(0, 0, 0) - 15.0 / C) < 1.0e-16f);
     CHECK(std::abs(delay.at(1, 0, 0) - 15.0 / C) < 1.0e-16f);
@@ -255,7 +256,7 @@ TEST_CASE("Get Channels Spherical - Fake LOS")
                                                 {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                                 {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                                 fbs_pos, fbs_pos, path_gain, path_length, M,
-                                                coeff, delay, 2997924580.0, true, true,
+                                                coeff, delay, 2997924580.0, {"use_absolute_delays", "add_fake_los_path"}, {},
                                                 &aod, &eod, &aoa, &eoa);
 
     aod *= 180.0f / pi;
@@ -328,7 +329,7 @@ TEST_CASE("Get Channels Spherical - Coupling")
                                                  {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                                  {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                                  fbs_pos, fbs_pos, path_gain, path_length, M,
-                                                 coeff, delay, 0.0, false, true);
+                                                 coeff, delay, 0.0, "add_fake_los_path");
 
     REQUIRE(coeff.n_slices == 2);
     REQUIRE(delay.n_slices == 2);
@@ -360,7 +361,7 @@ TEST_CASE("Get Channels Spherical - Coupling")
                                                  {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                                  {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                                  fbs_pos, fbs_pos, path_gain, path_length, M,
-                                                 coeff, delay, 0.0, true, false,
+                                                 coeff, delay, 0.0, "use_absolute_delays", {},
                                                  &aod, &eod, &aoa, &eoa);
     CHECK(coeff.n_slices == 1);
     CHECK(delay.n_slices == 1);
@@ -389,7 +390,7 @@ TEST_CASE("Get Channels Spherical - Coupling")
                                                  {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                                  {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                                  fbs_pos, fbs_pos, path_gain, path_length, M,
-                                                 coeff, delay, 0.0, true, false,
+                                                 coeff, delay, 0.0, "use_absolute_delays", {},
                                                  &aod, &eod, &aoa);
 
     CHECK(coeff.n_elem == 1);
@@ -507,7 +508,7 @@ TEST_CASE("Get Channels Spherical - SISO single path LOS")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {dist, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, false,
+        coeff, delay, 0.0, "use_absolute_delays", {},
         &aod, &eod, &aoa, &eoa);
 
     // Output shape: [1, 1, 1]
@@ -562,7 +563,7 @@ TEST_CASE("Get Channels Spherical - Zero center frequency disables phase")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, false);
+        coeff, delay, 0.0, "use_absolute_delays");
 
     // With zero frequency, no phase rotation: the coefficient is real and positive, 1 for omni antennas
     CHECK(std::abs(coeff.at(0, 0, 0) - 1.0) < 1.0e-6);
@@ -597,7 +598,7 @@ TEST_CASE("Get Channels Spherical - Absolute vs relative delays")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {dist, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff_abs, delay_abs, 0.0, true, false);
+        coeff_abs, delay_abs, 0.0, "use_absolute_delays");
 
     // use_absolute_delays = false
     quadriga_lib::get_channels_spherical<double>(
@@ -605,7 +606,7 @@ TEST_CASE("Get Channels Spherical - Absolute vs relative delays")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {dist, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff_rel, delay_rel, 0.0, false, false);
+        coeff_rel, delay_rel, 0.0, {});
 
     // Absolute delay for LOS = dist / C
     CHECK(std::abs(delay_abs.at(0, 0, 0) - dist / C) < 1.0e-14);
@@ -641,7 +642,7 @@ TEST_CASE("Get Channels Spherical - Optional angle outputs as nullptr")
             {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
             {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
             fbs_pos, fbs_pos, path_gain, path_length, M,
-            coeff, delay, 0.0, true, false));
+            coeff, delay, 0.0, "use_absolute_delays"));
 
     REQUIRE(coeff.n_rows == 1);
     REQUIRE(coeff.n_cols == 1);
@@ -655,7 +656,7 @@ TEST_CASE("Get Channels Spherical - Optional angle outputs as nullptr")
             {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
             {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
             fbs_pos, fbs_pos, path_gain, path_length, M,
-            coeff, delay, 0.0, true, false,
+            coeff, delay, 0.0, "use_absolute_delays", {},
             &aod, (arma::Cube<double> *)nullptr, (arma::Cube<double> *)nullptr, &eoa));
 
     REQUIRE(aod.n_rows == 1);
@@ -706,7 +707,7 @@ TEST_CASE("Get Channels Spherical - Multiple NLOS paths, relative delays")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {dist, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, false, false);
+        coeff, delay, 0.0, {});
 
     REQUIRE(coeff.n_slices == 3);
 
@@ -762,7 +763,7 @@ TEST_CASE("Get Channels Spherical - Path gain zero produces zero coefficients")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, false);
+        coeff, delay, 0.0, "use_absolute_delays");
 
     REQUIRE(coeff.n_slices == 2);
 
@@ -801,7 +802,7 @@ TEST_CASE("Get Channels Spherical - Double precision SISO")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {dist, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, false,
+        coeff, delay, 0.0, "use_absolute_delays", {},
         &aod, &eod, &aoa, &eoa);
 
     // Double precision — coefficient tolerance relaxed for AVX2 float interpolation
@@ -840,7 +841,7 @@ TEST_CASE("Get Channels Spherical - Float precision SISO")
         {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f},
         {dist, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0f, true, false,
+        coeff, delay, 0.0f, "use_absolute_delays", {},
         &aod, &eod, &aoa, &eoa);
 
     // Float precision is looser
@@ -877,7 +878,7 @@ TEST_CASE("Get Channels Spherical - Fake LOS with single path")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, true);
+        coeff, delay, 0.0, {"use_absolute_delays", "add_fake_los_path"});
 
     // Should have 2 slices: fake LOS + 1 real path
     REQUIRE(coeff.n_slices == 2);
@@ -917,7 +918,7 @@ TEST_CASE("Get Channels Spherical - Vertical path (elevation angles)")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {0.0, 0.0, height}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, false,
+        coeff, delay, 0.0, "use_absolute_delays", {},
         &aod, &eod, &aoa, &eoa);
 
     // Departure elevation should be +90 deg (pi/2)
@@ -959,7 +960,7 @@ TEST_CASE("Get Channels Spherical - Diagonal path (non-trivial azimuth + elevati
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {d, d, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, false,
+        coeff, delay, 0.0, "use_absolute_delays", {},
         &aod, &eod, &aoa, &eoa);
 
     // AOD should be 45 deg = pi/4
@@ -1007,7 +1008,7 @@ TEST_CASE("Get Channels Spherical - Complex polarization transfer matrix M")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, false);
+        coeff, delay, 0.0, "use_absolute_delays");
 
     // Amplitude 1 (|M_VV| = 1, omni antenna); the phase of M_VV (45 deg) is kept even without center_freq
     CHECK(std::abs(coeff.at(0, 0, 0) - std::polar(1.0, 0.25 * arma::datum::pi)) < 1.0e-6);
@@ -1041,7 +1042,7 @@ TEST_CASE("Get Channels Spherical - RX rotation")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff_0, delay_0, 0.0, false, false);
+        coeff_0, delay_0, 0.0, {});
 
     // RX rotated by 90 degrees bank
     quadriga_lib::get_channels_spherical<double>(
@@ -1049,7 +1050,7 @@ TEST_CASE("Get Channels Spherical - RX rotation")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {100.0, 0.0, 0.0}, {pi / 2.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff_r, delay_r, 0.0, false, false);
+        coeff_r, delay_r, 0.0, {});
 
     // Delays should be the same (rotation doesn't change path length for point antenna)
     CHECK(std::abs(delay_0.at(0, 0, 0) - delay_r.at(0, 0, 0)) < 1.0e-14);
@@ -1087,7 +1088,7 @@ TEST_CASE("Get Channels Spherical - TX along negative x-axis")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {-50.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, false,
+        coeff, delay, 0.0, "use_absolute_delays", {},
         &aod, &eod, &aoa, &eoa);
 
     // AOD should be pi (or -pi), pointing toward -x
@@ -1134,7 +1135,7 @@ TEST_CASE("Get Channels Spherical - FBS and LBS at different positions")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, lbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, false,
+        coeff, delay, 0.0, "use_absolute_delays", {},
         &aod, &eod, &aoa, &eoa);
 
     // The NLOS delay follows path_length when it is longer than TX→FBS + FBS→LBS + LBS→RX: the extra
@@ -1182,7 +1183,7 @@ TEST_CASE("Get Channels Spherical - Phase with center frequency")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {dist, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff_f, delay_f, fc, true, false);
+        coeff_f, delay_f, fc, "use_absolute_delays");
 
     // Without center frequency
     quadriga_lib::get_channels_spherical<double>(
@@ -1190,7 +1191,7 @@ TEST_CASE("Get Channels Spherical - Phase with center frequency")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {dist, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff_0, delay_0, 0.0, true, false);
+        coeff_0, delay_0, 0.0, "use_absolute_delays");
 
     // Amplitudes should match
     CHECK(std::abs(std::abs(coeff_f.at(0, 0, 0)) - std::abs(coeff_0.at(0, 0, 0))) < 1.0e-10);
@@ -1253,7 +1254,7 @@ TEST_CASE("Get Channels Spherical - Output size with MIMO and multiple paths")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, false,
+        coeff, delay, 0.0, "use_absolute_delays", {},
         &aod, &eod, &aoa, &eoa);
 
     // n_rx=2, n_tx=3, n_path=4
@@ -1282,7 +1283,7 @@ TEST_CASE("Get Channels Spherical - Output size with MIMO and multiple paths")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, true,
+        coeff, delay, 0.0, {"use_absolute_delays", "add_fake_los_path"}, {},
         &aod, &eod, &aoa, &eoa);
 
     // n_path + 1 slices with fake LOS
@@ -1319,7 +1320,7 @@ TEST_CASE("Get Channels Spherical - Physical consistency: delays positive and mo
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, false);
+        coeff, delay, 0.0, "use_absolute_delays");
 
     // All delays must be positive
     for (arma::uword s = 0; s < delay.n_slices; ++s)
@@ -1357,7 +1358,7 @@ TEST_CASE("Get Channels Spherical - TX/RX at same height, path along y-axis")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {0.0, dist, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, false,
+        coeff, delay, 0.0, "use_absolute_delays", {},
         &aod, &eod, &aoa, &eoa);
 
     // AOD should be 90 degrees (pi/2) — pointing along +y
@@ -1399,7 +1400,7 @@ TEST_CASE("Get Channels Spherical - Asymmetric TX/RX antennas")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, false);
+        coeff, delay, 0.0, "use_absolute_delays");
 
     REQUIRE(coeff.n_rows == 1);
     REQUIRE(coeff.n_cols == 2);
@@ -1440,7 +1441,7 @@ TEST_CASE("Get Channels Spherical - Offset TX/RX positions")
         {Tx, Ty, Tz}, {0.0, 0.0, 0.0},
         {Rx, Ry, Rz}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0, true, false,
+        coeff, delay, 0.0, "use_absolute_delays", {},
         &aod, &eod, &aoa, &eoa);
 
     // Delay should be dist / C
@@ -1480,7 +1481,7 @@ TEST_CASE("Get Channels Spherical - Cross-polarization transfer via M matrix")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M_vh,
-        coeff_vh, delay_vh, 0.0, true, false);
+        coeff_vh, delay_vh, 0.0, "use_absolute_delays");
 
     REQUIRE(coeff_vh.n_rows == 2);
     REQUIRE(coeff_vh.n_cols == 2);
@@ -1497,7 +1498,7 @@ TEST_CASE("Get Channels Spherical - Cross-polarization transfer via M matrix")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M_vv,
-        coeff_vv, delay_vv, 0.0, true, false);
+        coeff_vv, delay_vv, 0.0, "use_absolute_delays");
 
     // Compute total power across all MIMO links for each case
     double total_power_vh = arma::accu(arma::square(arma::abs(coeff_vh)));
@@ -1520,7 +1521,7 @@ TEST_CASE("Get Channels Spherical - Cross-polarization transfer via M matrix")
         {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
         fbs_pos, fbs_pos, path_gain, path_length, M_zero,
-        coeff_z, delay_z, 0.0, true, false);
+        coeff_z, delay_z, 0.0, "use_absolute_delays");
 
     CHECK(arma::accu(arma::square(arma::abs(coeff_z))) < 1.0e-14);
 }
@@ -1560,7 +1561,7 @@ TEST_CASE("Get Channels Spherical - Large number of paths")
             {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
             {100.0, 0.0, 0.0}, {0.0, 0.0, 0.0},
             fbs_pos, fbs_pos, path_gain, path_length, M,
-            coeff, delay, 1.0e9, true, false));
+            coeff, delay, 1.0e9, "use_absolute_delays"));
 
     REQUIRE(coeff.n_slices == n_path);
     REQUIRE(delay.n_slices == n_path);
@@ -1600,7 +1601,7 @@ TEST_CASE("Get Channels Spherical - Fake LOS swaps true LOS to first slice")
         {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f},
         {100.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f},
         fbs_pos, fbs_pos, path_gain, path_length, M,
-        coeff, delay, 0.0f, true, true);
+        coeff, delay, 0.0f, {"use_absolute_delays", "add_fake_los_path"});
 
     // 3 slices: fake LOS (0) + 2 real paths
     REQUIRE(coeff.n_slices == 3);
@@ -1640,13 +1641,13 @@ TEST_CASE("Get Channels Spherical - NLOS delay and phase follow path_length")
     {
         arma::vec pl = {L};
         quadriga_lib::get_channels_spherical<double>(ant, ant, {0, 0, 0}, {0, 0, 0}, {100, 0, 0}, {0, 0, 0},
-                                                     fbs, lbs, gain, pl, M, cc, dl, fc, true, false);
+                                                     fbs, lbs, gain, pl, M, cc, dl, fc, "use_absolute_delays");
         CHECK(std::abs(dl(0) * C - L) < 1e-6);
         CHECK(std::abs(cc(0) - std::polar(1.0, -k * L)) < 1e-6);
 
         // Relative delays subtract the TX-RX distance (100 m)
         quadriga_lib::get_channels_spherical<double>(ant, ant, {0, 0, 0}, {0, 0, 0}, {100, 0, 0}, {0, 0, 0},
-                                                     fbs, lbs, gain, pl, M, cc, dl, fc, false, false);
+                                                     fbs, lbs, gain, pl, M, cc, dl, fc, {});
         CHECK(std::abs(dl(0) * C - (L - 100.0)) < 1e-6);
     }
 
@@ -1655,7 +1656,7 @@ TEST_CASE("Get Channels Spherical - NLOS delay and phase follow path_length")
     {
         arma::vec pl = {L};
         quadriga_lib::get_channels_spherical<double>(ant, ant, {0, 0, 0}, {0, 0, 0}, {100, 0, 0}, {0, 0, 0},
-                                                     fbs, lbs, gain, pl, M, cc, dl, fc, true, false);
+                                                     fbs, lbs, gain, pl, M, cc, dl, fc, "use_absolute_delays");
         CHECK(std::abs(dl(0) * C - 140.0) < 1e-6);
         CHECK(std::abs(cc(0) - std::polar(1.0, -k * 140.0)) < 1e-6);
     }
@@ -1675,7 +1676,7 @@ TEST_CASE("Get Channels Spherical - NLOS delay and phase follow path_length")
 
     arma::vec pl = {L_true};
     quadriga_lib::get_channels_spherical<double>(tx, rx, {0, 0, 0}, {0, 0, 0}, {100, 0, 0}, {0, 0, 0},
-                                                 fbs, lbs, gain, pl, M, cc, dl, fc, true, false);
+                                                 fbs, lbs, gain, pl, M, cc, dl, fc, "use_absolute_delays");
     REQUIRE(dl.n_rows == 3);
     REQUIRE(dl.n_cols == 2);
     const arma::vec F = fbs.col(0), B = lbs.col(0), T0 = {0.0, 0.0, 0.0}, R0 = {100.0, 0.0, 0.0};
@@ -1707,7 +1708,7 @@ TEST_CASE("Get Channels Spherical - add_fake_los_path layout")
     F.col(1) = arma::vec({25, 0, 0});
     arma::vec PL = {0.0, 50.0, 0.0};
     quadriga_lib::get_channels_spherical<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {50, 0, 0}, {0, 0, 0}, F, F, G, PL, M,
-                                                 cc, dl, 1e9, true, true);
+                                                 cc, dl, 1e9, {"use_absolute_delays", "add_fake_los_path"});
     REQUIRE(cc.n_slices == 4);
     arma::vec p = arma::vectorise(arma::square(arma::abs(cc)));
     CHECK(std::abs(p(0) - 1.0) < 1e-9);  // LOS moved to slot 0
@@ -1720,7 +1721,7 @@ TEST_CASE("Get Channels Spherical - add_fake_los_path layout")
     // Case 2: no LOS path (input path 1 is NLOS)
     F.col(1) = arma::vec({25, 10, 0});
     quadriga_lib::get_channels_spherical<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {50, 0, 0}, {0, 0, 0}, F, F, G, PL, M,
-                                                 cc, dl, 1e9, true, true);
+                                                 cc, dl, 1e9, {"use_absolute_delays", "add_fake_los_path"});
     REQUIRE(cc.n_slices == 4);
     p = arma::vectorise(arma::square(arma::abs(cc)));
     CHECK(p(0) == 0.0); // zero-power LOS path
@@ -1785,10 +1786,10 @@ TEST_CASE("Get Channels Spherical - AVX2 interpolation of a low-amplitude patter
     arma::cx_cube cc_v;
     arma::cx_cube cc_g;
     quadriga_lib::get_channels_spherical<double>(tx, rx, {0.0, 0.0, 10.0}, {0.0, 0.0, 0.0}, {30.0, 5.0, 1.5}, {0.0, 0.0, 0.0},
-                                                 fbs, fbs, gain, len, M, cc_g, dl_g, 3.5e9, true, false,
+                                                 fbs, fbs, gain, len, M, cc_g, dl_g, 3.5e9, "use_absolute_delays", {},
                                                  nullptr, nullptr, nullptr, nullptr, 1);
     quadriga_lib::get_channels_spherical<double>(tx, rx, {0.0, 0.0, 10.0}, {0.0, 0.0, 0.0}, {30.0, 5.0, 1.5}, {0.0, 0.0, 0.0},
-                                                 fbs, fbs, gain, len, M, cc_v, dl_v, 3.5e9, true, false,
+                                                 fbs, fbs, gain, len, M, cc_v, dl_v, 3.5e9, "use_absolute_delays", {},
                                                  nullptr, nullptr, nullptr, nullptr, 2);
 
     const double amax = arma::abs(cc_g).max();
@@ -1827,10 +1828,10 @@ static void get_channels_spherical_avx2_tail_check()
         arma::Cube<std::complex<dtype>> cc_g, cc_v;
         quadriga_lib::get_channels_spherical<dtype>(*tx, rx, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
                                                     fbs, fbs, gain, len, M, cc_g, dl_g, dtype(3e9),
-                                                    false, false, nullptr, nullptr, nullptr, nullptr, 1);
+                                                    {}, {}, nullptr, nullptr, nullptr, nullptr, 1);
         quadriga_lib::get_channels_spherical<dtype>(*tx, rx, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
                                                     fbs, fbs, gain, len, M, cc_v, dl_v, dtype(3e9),
-                                                    false, false, nullptr, nullptr, nullptr, nullptr, 2);
+                                                    {}, {}, nullptr, nullptr, nullptr, nullptr, 2);
         REQUIRE(cc_v.n_elem == cc_g.n_elem);
         REQUIRE(cc_v.n_slices == n_path);
         const dtype amax = arma::abs(cc_g).max();
@@ -1864,9 +1865,9 @@ static void get_channels_spherical_vertical_link_check()
     arma::Cube<std::complex<dtype>> cc_v;
     arma::Cube<std::complex<dtype>> cc_g;
     quadriga_lib::get_channels_spherical<dtype>(ant, ant, {0, 0, 0}, {0, 0, 0}, {0, 0, 10}, {0, 0, 0}, fbs, fbs, gain, len, M,
-                                                cc_g, dl_g, dtype(0), false, false, nullptr, nullptr, nullptr, nullptr, 1);
+                                                cc_g, dl_g, dtype(0), {}, {}, nullptr, nullptr, nullptr, nullptr, 1);
     quadriga_lib::get_channels_spherical<dtype>(ant, ant, {0, 0, 0}, {0, 0, 0}, {0, 0, 10}, {0, 0, 0}, fbs, fbs, gain, len, M,
-                                                cc_v, dl_v, dtype(0), false, false, nullptr, nullptr, nullptr, nullptr, 2);
+                                                cc_v, dl_v, dtype(0), {}, {}, nullptr, nullptr, nullptr, nullptr, 2);
     REQUIRE(cc_v.n_elem == cc_g.n_elem);
     CHECK(std::abs(arma::accu(arma::square(arma::abs(cc_g))) - dtype(2)) < dtype(1e-5));
     CHECK(std::abs(arma::accu(arma::square(arma::abs(cc_v))) - dtype(2)) < dtype(1e-5));
@@ -1906,10 +1907,10 @@ TEST_CASE("Get Channels Spherical - 0 paths with add_fake_los_path")
         arma::cx_cube ccL;
         arma::cx_cube cc;
         quadriga_lib::get_channels_spherical<double>(tx, rx, {Tx, Ty, Tz}, {0, 0, 0.3}, {Rx, Ry, Rz}, {0, 0, -0.2},
-                                                     f0, f0, e, e, M0, cc, dl, 3e9, abs_delays, true,
+                                                     f0, f0, e, e, M0, cc, dl, 3e9, qdt_flags({{"use_absolute_delays", abs_delays}, {"add_fake_los_path", true}}), {},
                                                      &ad, &ed, &aa, &ea);
         quadriga_lib::get_channels_spherical<double>(tx, rx, {Tx, Ty, Tz}, {0, 0, 0.3}, {Rx, Ry, Rz}, {0, 0, -0.2},
-                                                     fL, fL, gain, len, M, ccL, dlL, 3e9, abs_delays, true,
+                                                     fL, fL, gain, len, M, ccL, dlL, 3e9, qdt_flags({{"use_absolute_delays", abs_delays}, {"add_fake_los_path", true}}), {},
                                                      &adL, &edL, &aaL, &eaL);
         REQUIRE(cc.n_rows == 1);
         REQUIRE(cc.n_cols == 2);
@@ -1932,15 +1933,15 @@ TEST_CASE("Get Channels Spherical - 0 paths with add_fake_los_path")
     arma::cube dl;
     arma::cx_cube cc;
     quadriga_lib::get_channels_spherical<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                                 f0, f0, e, e, M0, cc, dl, 1e9, true, true);
+                                                 f0, f0, e, e, M0, cc, dl, 1e9, {"use_absolute_delays", "add_fake_los_path"});
     REQUIRE(dl.n_elem == 1);
     CHECK(std::abs(dl(0) - 10.0 / C) < 1e-20);
     CHECK(cc(0) == 0.0);
     quadriga_lib::get_channels_spherical<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                                 f0, f0, e, e, M0, cc, dl, 1e9, false, true);
+                                                 f0, f0, e, e, M0, cc, dl, 1e9, "add_fake_los_path");
     CHECK(dl(0) == 0.0);
     quadriga_lib::get_channels_spherical<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                                 f0, f0, e, e, M0, cc, dl, 1e9, true, false);
+                                                 f0, f0, e, e, M0, cc, dl, 1e9, "use_absolute_delays");
     CHECK(dl.n_slices == 0); // without add_fake_los_path: empty outputs
 }
 
@@ -1959,7 +1960,7 @@ TEST_CASE("Get Channels Spherical - 0 paths without add_fake_los_path")
     {
         const arma::mat *F = (k == 0) ? &f0 : &fx, *M = (k == 0) ? &M0 : &Mx;
         quadriga_lib::get_channels_spherical<double>(tx, rx, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                                     *F, *F, e, e, *M, cc, dl, 1e9, true, false, &ad, &ed, &aa, &ea);
+                                                     *F, *F, e, e, *M, cc, dl, 1e9, "use_absolute_delays", {}, &ad, &ed, &aa, &ea);
         CHECK(cc.n_rows == 1);
         CHECK(cc.n_cols == 2);
         CHECK(cc.n_slices == 0);
@@ -1973,7 +1974,7 @@ TEST_CASE("Get Channels Spherical - 0 paths without add_fake_los_path")
     // Partly missing path data remains an error
     arma::vec one = {1.0};
     CHECK_THROWS_AS(quadriga_lib::get_channels_spherical<double>(tx, rx, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                                                 f0, f0, one, e, M0, cc, dl, 1e9, true, false),
+                                                                 f0, f0, one, e, M0, cc, dl, 1e9, "use_absolute_delays"),
                     std::invalid_argument);
 }
 
@@ -1988,7 +1989,7 @@ TEST_CASE("Get Channels Spherical - outputs that alias inputs")
                     const arma::mat *M_in)
     {
         quadriga_lib::get_channels_spherical<double>(ant, ant, {0, 0, 1}, {0, 0, 0}, {20, 0, 1}, {0, 0, 0},
-                                                     fbs, fbs, gain, length, *M_in, *c, *d, 1e9, false, false,
+                                                     fbs, fbs, gain, length, *M_in, *c, *d, 1e9, {}, {},
                                                      a1, &eod, &aoa, a2);
     };
     CHECK_NOTHROW(call(&cc, &dl, &aod, &eoa, &M));
@@ -2023,7 +2024,7 @@ TEST_CASE("Get Channels Spherical - non-finite TX or RX position or orientation 
                                                      {v(6), v(7), v(8)}, {v(9), v(10), v(11)},
                                                      *(no_paths ? &fbs_0 : &fbs), *(no_paths ? &fbs_0 : &fbs),
                                                      *(no_paths ? &gain_0 : &gain), *(no_paths ? &length_0 : &length),
-                                                     *(no_paths ? &M_0 : &M), cc, dl, 3.5e9, true, true);
+                                                     *(no_paths ? &M_0 : &M), cc, dl, 3.5e9, {"use_absolute_delays", "add_fake_los_path"});
     };
     const arma::vec base = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0};
     CHECK_NOTHROW(call(base, false));
@@ -2055,7 +2056,7 @@ static void check_fake_los_slot_far_rx(dtype ry)
     arma::Cube<std::complex<dtype>> cc;
     quadriga_lib::get_channels_spherical<dtype>(ant, ant, {0, 0, 0}, {0, 0, 0}, {0, ry, 0}, {0, 0, 0},
                                                 fbs, fbs, gain, length, M, cc, dl,
-                                                (dtype)3.5e9, true, true, &aod, &eod, &aoa, &eoa);
+                                                (dtype)3.5e9, {"use_absolute_delays", "add_fake_los_path"}, {}, &aod, &eod, &aoa, &eoa);
     REQUIRE(aod.n_slices == n + 1);
     const double half_pi = 1.5707963267948966;
     CHECK(std::abs((double)aod(0) - half_pi) < 1e-6);
@@ -2139,6 +2140,8 @@ TEST_CASE("Get Channels Spherical - center_freq: NaN is 0, negative and Inf thro
     { quadriga_lib::get_channels_spherical(ant, ant, tx, o, rx, o, fbs, fbs, gain, length, M, cc, dl, fc); };
     arma::cx_cube cc;
     arma::cube dl;
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_spherical(ant, ant, tx, o, rx, o, fbs, fbs, gain, length, M, cc, dl, 0.0, "bogus"),
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'use_absolute_delays', 'add_fake_los_path'.");
     run(0.0, cc, dl);
     arma::cx_cube c_nan;
     arma::cube d_nan;
@@ -2202,7 +2205,7 @@ TEST_CASE("Get Channels Spherical - vec form equals single calls")
             std::vector<arma::cube> dl, ad, ed, aa, ea;
             std::vector<arma::cx_cube> cc;
             quadriga_lib::get_channels_spherical<double>(tx, rx, Tp, tx_ori, rx_pos, rx_ori, fbs, lbs, gain, len, M,
-                                                         cc, dl, 3.5e9, false, fake_los, &ad, &ed, &aa, &ea);
+                                                         cc, dl, 3.5e9, qdt_flags({{"add_fake_los_path", fake_los}}), {}, &ad, &ed, &aa, &ea);
             REQUIRE(cc.size() == n_snap);
             REQUIRE(ea.size() == n_snap);
 
@@ -2212,7 +2215,7 @@ TEST_CASE("Get Channels Spherical - vec form equals single calls")
                 arma::cx_cube r_cc;
                 quadriga_lib::get_channels_spherical<double>(tx, rx, Tp.col(shared ? 0 : s), tx_ori.col(s), rx_pos.col(s), rx_ori,
                                                              fbs[s], lbs[s], gain[s], len[s], M[s], r_cc, r_dl,
-                                                             3.5e9, false, fake_los, &r_ad, &r_ed, &r_aa, &r_ea);
+                                                             3.5e9, qdt_flags({{"add_fake_los_path", fake_los}}), {}, &r_ad, &r_ed, &r_aa, &r_ea);
                 REQUIRE(arma::size(cc[s]) == arma::size(r_cc));
                 CHECK(arma::approx_equal(cc[s], r_cc, "absdiff", 1e-12));
                 CHECK(arma::approx_equal(dl[s], r_dl, "absdiff", 1e-18));
@@ -2266,6 +2269,8 @@ TEST_CASE("Get Channels Spherical - vec form errors")
                       ContainsSubstring("1 or 'n_snap' columns"));
     CHECK_THROWS_WITH(quadriga_lib::get_channels_spherical<double>(ant, ant, p1, p1, arma::mat(2, 1), p1, fbs, fbs, gain, len, M, cc, dl),
                       ContainsSubstring("must have 3 rows"));
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_spherical<double>(ant, ant, p1, p1, r1, p1, fbs, fbs, gain, len, M, cc, dl, 0.0, {"add_fake_los_path", "bogus"}),
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'use_absolute_delays', 'add_fake_los_path'.");
     CHECK_NOTHROW(quadriga_lib::get_channels_spherical<double>(ant, ant, p3, p1, r1, p1, fbs, fbs, gain, len, M, cc, dl));
 
     // Invalid antennas and kernels throw without a snapshot prefix, also without snapshots
@@ -2278,7 +2283,7 @@ TEST_CASE("Get Channels Spherical - vec form errors")
     CHECK_THROWS_WITH(quadriga_lib::get_channels_spherical<double>(ant, bad, p1, p1, r1, p1, fbs, fbs, gain, len, M, cc, dl),
                       ContainsSubstring("Input 'rx_array' is not valid: ") && !ContainsSubstring("Snapshot"));
     CHECK_THROWS_AS(quadriga_lib::get_channels_spherical<double>(ant, ant, p1, p1, r1, p1, e_m, e_m, e_v, e_v, e_m, cc, dl,
-                                                                 0.0, false, false, nullptr, nullptr, nullptr, nullptr, 7),
+                                                                 0.0, {}, {}, nullptr, nullptr, nullptr, nullptr, 7),
                     std::invalid_argument);
 
     // Errors of the single call name the lowest failing snapshot, also from the parallel region (40 snapshots)
@@ -2309,7 +2314,7 @@ TEST_CASE("Get Channels Spherical - float finds the LOS path at 2, 5 and 20 km")
             arma::fmat fbs(3, 1);
             fbs.col(0) = arma::conv_to<arma::fvec>::from(tp + 0.37 * (rp - tp));
             const arma::fvec len = {0.0f};
-            quadriga_lib::get_channels_spherical<float>(iso, iso, tp, o, rp, o, fbs, fbs, g, len, M, co, dl, 3.5e9, false, true);
+            quadriga_lib::get_channels_spherical<float>(iso, iso, tp, o, rp, o, fbs, fbs, g, len, M, co, dl, 3.5e9, "add_fake_los_path");
             n_found += std::abs(co(0, 0, 0)) > 0.5f ? 1 : 0;
         }
         CHECK(n_found == 20);
@@ -2329,7 +2334,7 @@ TEST_CASE("Get Channels Spherical - only the closest path within the LOS toleran
     const arma::fmat M2 = arma::join_rows(M, M);
     arma::cx_fcube co;
     arma::fcube dl, aod;
-    quadriga_lib::get_channels_spherical<float>(iso, iso, tp, o, rp, o, fbs, fbs, g, len, M2, co, dl, 3.5e9, false, false, &aod);
+    quadriga_lib::get_channels_spherical<float>(iso, iso, tp, o, rp, o, fbs, fbs, g, len, M2, co, dl, 3.5e9, {}, {}, &aod);
     CHECK(std::abs(aod(0, 0, 0) - std::atan2(2.74f, 2500.0f)) < 1e-5f); // the scatterer, not the direct line
     CHECK(std::abs(aod(0, 0, 1)) < 1e-6f);                                // the LOS path
 
@@ -2344,7 +2349,7 @@ TEST_CASE("Get Channels Spherical - only the closest path within the LOS toleran
         const arma::Mat<T> M1 = arma::conv_to<arma::Mat<T>>::from(M);
         arma::Cube<std::complex<T>> c;
         arma::Cube<T> d;
-        quadriga_lib::get_channels_spherical<T>(ant, ant, tp, o, r, o, f, f, g1, l1, M1, c, d, 3.5e9, false, true);
+        quadriga_lib::get_channels_spherical<T>(ant, ant, tp, o, r, o, f, f, g1, l1, M1, c, d, 3.5e9, "add_fake_los_path");
         return std::abs(c(0, 0, 0)); // slot 0: power of the LOS path
     };
     CHECK(run_fake(iso, 2000.0, 0.1) == 0.0f);
@@ -2356,4 +2361,89 @@ TEST_CASE("Get Channels Spherical - only the closest path within the LOS toleran
     // A float overflow of center_freq throws
     CHECK_THROWS_WITH(quadriga_lib::get_channels_spherical<float>(iso, iso, tp, o, rp, o, fbs, fbs, g, len, M2, co, dl, 1.0e39),
                       "Input 'center_freq' must be finite and >= 0, or NaN (no delay phase).");
+}
+
+// tx_element_gain: as in get_channels_planar; drift-type paths with scatterers
+TEST_CASE("get_channels_spherical - tx_element_gain scales the elements before the port weights")
+{
+    const double fc = 3.5e9, lam = 299792458.0 / fc;
+    auto el = quadriga_lib::generate_antenna<double>("omni", 10.0);
+    quadriga_lib::copy_element(el, 0, {1, 2, 3});
+    el.element_pos.zeros(3, 4);
+    for (arma::uword e = 0; e < 4; ++e)
+        el.element_pos(1, e) = 0.5 * lam * (double)e - 0.75 * lam;
+    auto ports = el;
+    ports.port_weights.zeros(4, 2);
+    ports.port_weights(0, 0) = 0.6, ports.port_weights(1, 0) = arma::cx_double(0.0, 0.8);
+    ports.port_weights(2, 1) = 0.5, ports.port_weights(3, 1) = arma::cx_double(-0.5, 0.5);
+    const auto rx = quadriga_lib::generate_antenna<double>("omni", 10.0);
+    const arma::mat fbs = arma::mat({{20.0, 30.0, 5.0}, {40.0, -20.0, 8.0}}).t(), lbs = arma::mat({{50.0, 10.0, 3.0}, {60.0, -5.0, 2.0}}).t();
+    const arma::vec gain = {0.5, 0.3}, len = {0.0, 0.0};
+    arma::mat M(8, 2, arma::fill::zeros);
+    M.row(0).fill(1.0), M.row(6).fill(-1.0);
+    arma::cx_mat G(4, 2);
+    for (arma::uword i = 0; i < 8; ++i)
+        G(i) = std::polar(0.25 + 0.09 * (double)i, -0.4 * (double)i);
+    const arma::vec tx = {0.0, 0.0, 10.0}, rxp = {70.0, 0.0, 1.5}, o = {0.0, 0.0, 0.0};
+    arma::cx_cube ce, cp;
+    arma::cube de, dp;
+    quadriga_lib::get_channels_spherical<double>(el, rx, tx, o, rxp, o, fbs, lbs, gain, len, M, ce, de, fc);
+    quadriga_lib::get_channels_spherical<double>(ports, rx, tx, o, rxp, o, fbs, lbs, gain, len, M, cp, dp, fc, {}, G);
+    double d_c = 0.0, d_d = 0.0;
+    for (arma::uword j = 0; j < 2; ++j)
+        for (arma::uword p = 0; p < 2; ++p)
+        {
+            std::complex<double> c = 0.0;
+            double wd = 0.0, ws = 0.0;
+            for (arma::uword e = 0; e < 4; ++e)
+            {
+                const std::complex<double> w = ports.port_weights(e, p);
+                c += w * G(e, j) * ce(0, e, j);
+                wd += std::norm(w) * std::norm(G(e, j)) * de(0, e, j), ws += std::norm(w) * std::norm(G(e, j));
+            }
+            d_c = std::max(d_c, std::abs(cp(0, p, j) - c));
+            d_d = std::max(d_d, std::abs(dp(0, p, j) - wd / ws) * 1e9);
+        }
+    CHECK(d_c < 1e-12);
+    CHECK(d_d < 1e-9);
+    // A LOS path (third, scatterers on the direct line) with add_fake_los_path: slot 0 holds it with its gains; its own
+    // slot 3 keeps its delays (weighted with the same gains) and zero coefficients
+    {
+        const arma::mat fbs3 = arma::join_rows(fbs, arma::vec{35.0, 0.0, 5.75}), lbs3 = arma::join_rows(lbs, arma::vec{35.0, 0.0, 5.75});
+        const arma::vec gain3 = {0.5, 0.3, 1.0}, len3 = {0.0, 0.0, 0.0};
+        arma::mat M3(8, 3, arma::fill::zeros);
+        M3.row(0).fill(1.0), M3.row(6).fill(-1.0);
+        arma::cx_mat G3(4, 3);
+        for (arma::uword i = 0; i < 12; ++i)
+            G3(i) = std::polar(0.25 + 0.06 * (double)i, 0.5 * (double)i);
+        arma::cx_cube ce3, cp3;
+        arma::cube de3, dp3;
+        quadriga_lib::get_channels_spherical<double>(el, rx, tx, o, rxp, o, fbs3, lbs3, gain3, len3, M3, ce3, de3, fc, "add_fake_los_path");
+        quadriga_lib::get_channels_spherical<double>(ports, rx, tx, o, rxp, o, fbs3, lbs3, gain3, len3, M3, cp3, dp3, fc, "add_fake_los_path", G3);
+        REQUIRE(cp3.n_slices == 4);
+        double e_c = 0.0, e_d = 0.0;
+        for (arma::uword j = 0; j < 4; ++j)
+        {
+            // slot 3 keeps the delays of the LOS path (only its coefficients move to slot 0)
+            const long long i = (j == 0 || j == 3) ? 2LL : (long long)j - 1;
+            for (arma::uword p = 0; p < 2; ++p)
+            {
+                std::complex<double> c = 0.0;
+                double wd = 0.0, ws = 0.0;
+                for (arma::uword e = 0; e < 4; ++e)
+                {
+                    const std::complex<double> w = ports.port_weights(e, p), g = (i >= 0) ? G3(e, (arma::uword)i) : 1.0;
+                    c += w * g * ce3(0, e, j);
+                    wd += std::norm(w) * std::norm(g) * de3(0, e, j), ws += std::norm(w) * std::norm(g);
+                }
+                e_c = std::max(e_c, std::abs(cp3(0, p, j) - c));
+                e_d = std::max(e_d, std::abs(dp3(0, p, j) - wd / ws) * 1e9);
+            }
+        }
+        CHECK(e_c < 1e-12);
+        CHECK(e_d < 1e-9);
+    }
+    arma::cx_cube c;
+    arma::cube d;
+    CHECK_THROWS_AS(quadriga_lib::get_channels_spherical<double>(ports, rx, tx, o, rxp, o, fbs, lbs, gain, len, M, c, d, fc, {}, arma::cx_mat(4, 3, arma::fill::ones)), std::invalid_argument);
 }

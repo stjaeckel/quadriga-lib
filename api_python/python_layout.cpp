@@ -152,8 +152,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("output") = "taps",
           py::arg("mobility") = "auto",
           py::arg("overlap") = 0.5,
-          py::arg("oxygen") = false,
-          py::arg("link_gain") = true,
+          py::arg("flags") = py::none(),
           py::arg("method") = "",
           py::arg("seed") = -1,
           py::arg("config_dirs") = py::none(),
@@ -166,7 +165,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::kw_only(),
           py::arg("method") = "38.901",
           py::arg("o2i_low") = py::none(),
-          py::arg("pol_variability") = false,
+          py::arg("flags") = py::none(),
           py::arg("anchor_freq") = 2.0e9,
           py::arg("bandwidth") = 0.0,
           py::arg("n_ray_max") = 100,
@@ -180,7 +179,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("layout"),
           py::kw_only(),
           py::arg("i_link") = py::none(),
-          py::arg("scatterers") = false,
+          py::arg("flags") = py::none(),
           py::arg("strict") = py::none(),
           qd_python_doc("layout.generate_rays"));
 
@@ -201,9 +200,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("output") = "taps",
           py::arg("mobility") = "auto",
           py::arg("overlap") = 0.5,
-          py::arg("oxygen") = false,
-          py::arg("use_absolute_delays") = false,
-          py::arg("link_gain") = true,
+          py::arg("flags") = py::none(),
           py::arg("stack") = false,
           py::arg("strict") = py::none(),
           qd_python_doc("layout.get_channels_from_rays"));
@@ -215,7 +212,7 @@ void quadriga_lib_layout(py::module_ &m)
           py::arg("rays") = py::none(),
           py::arg("i_freq") = 0,
           py::arg("i_tx_port") = 0,
-          py::arg("oxygen") = false,
+          py::arg("flags") = py::none(),
           py::arg("strict") = py::none(),
           qd_python_doc("layout.attach_terminals"));
 

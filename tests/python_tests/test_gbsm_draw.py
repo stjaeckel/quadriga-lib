@@ -63,11 +63,10 @@ class test_lsf(unittest.TestCase):
 
     def test_keyword_arguments(self):
         rk = quadriga_lib.gbsm.draw(scenpar=self.scenpar, set_type="lsf", phase=self.phase, tx_pos=self.tx_pos,
-                                    rx_pos=self.rx_pos, preset="Comb256", floor_id=self.fl, dual_mobility=False,
-                                    horizontal=True)
+                                    rx_pos=self.rx_pos, preset="Comb256", floor_id=self.fl)
         npt.assert_array_equal(rk, self.rf)
         rp = quadriga_lib.gbsm.draw(self.scenpar, "lsf", self.tx_pos, self.rx_pos, self.phase, preset="Comb256",
-                                    floor_id=self.fl, dual_mobility=False, horizontal=True)
+                                    floor_id=self.fl)
         npt.assert_array_equal(rp, self.rf)
 
     def test_floor_id(self):
@@ -100,31 +99,31 @@ class test_lsf(unittest.TestCase):
     def test_dual_mobility(self):
         f = quadriga_lib.gbsm.draw
         tx_d = np.array([[5.0, 5.0, 1.5], [30.0, 0.0, 1.5], [40.0, -20.0, 1.5], [60.0, 10.0, 1.5], [0.0, 9.0, 1.5]]).T
-        rd = f(self.scenpar, "lsf", tx_d, self.rx_pos, self.phase, floor_id=None, dual_mobility=True)
+        rd = f(self.scenpar, "lsf", tx_d, self.rx_pos, self.phase, floor_id=None, flags=["dual_mobility", "horizontal"])
         self.assertGreater(np.max(np.abs(rd - self.rnd)), 1e-3)
-        rs = f(self.scenpar, "lsf", self.rx_pos, tx_d, self.phase, floor_id=None, dual_mobility=True)
+        rs = f(self.scenpar, "lsf", self.rx_pos, tx_d, self.phase, floor_id=None, flags=["dual_mobility", "horizontal"])
         npt.assert_array_equal(rs, rd[:, SWAP])  # columns 3/4 and 5/6 swapped
-        npt.assert_array_equal(f(self.scenpar, "lsf", tx_d, self.rx_pos, self.phase, dual_mobility=False), self.rnd)
+        npt.assert_array_equal(f(self.scenpar, "lsf", tx_d, self.rx_pos, self.phase), self.rnd)
 
     def test_flags(self):
         f = quadriga_lib.gbsm.draw
         args = (self.scenpar, "lsf", self.tx_pos, self.rx_pos, self.phase)
-        npt.assert_array_equal(f(*args, floor_id=None, dual_mobility=None, preset="Comb256", horizontal=None),
-                               self.rnd)  # None selects the default
-        npt.assert_array_equal(f(*args, dual_mobility=np.bool_(False), horizontal=np.bool_(True)), self.rnd)
-        for name in ("dual_mobility", "horizontal"):
-            for bad in (2.5, 0, "no"):
-                with self.assertRaises(TypeError) as ctx:
-                    f(*args, **{name: bad})
-                self.assertIn(f"'{name}'", str(ctx.exception))
+        npt.assert_array_equal(f(*args, floor_id=None, preset="Comb256", flags=None), self.rnd)  # None selects the default
+        npt.assert_array_equal(f(*args, flags="horizontal"), self.rnd)
+        for bad in (2.5, 0, False):
+            with self.assertRaises(TypeError) as ctx:
+                f(*args, flags=bad)
+            self.assertIn("'flags'", str(ctx.exception))
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'no'; allowed: 'dual_mobility', 'horizontal'."):
+            f(*args, flags=["horizontal", "no"])
 
     def test_horizontal_and_preset(self):
         f = quadriga_lib.gbsm.draw
         rx_z = self.rx_pos.copy()
         rx_z[2, :] += [0.0, 5.0, 10.0, 2.0, 7.0]
         npt.assert_array_equal(f(self.scenpar, "lsf", self.tx_pos, rx_z, self.phase), self.rnd)  # 2D: z not used
-        r3 = f(self.scenpar, "lsf", self.tx_pos, self.rx_pos, self.phase, horizontal=False)
-        r3z = f(self.scenpar, "lsf", self.tx_pos, rx_z, self.phase, horizontal=False)
+        r3 = f(self.scenpar, "lsf", self.tx_pos, self.rx_pos, self.phase, flags=[])
+        r3z = f(self.scenpar, "lsf", self.tx_pos, rx_z, self.phase, flags=[])
         self.assertGreater(np.max(np.abs(r3z - r3)), 1e-3)  # 3D: z is used
         phase_c = quadriga_lib.gbsm.init(self.scenpar, "lsf", seed=7, preset="Comb1024")
         rc = f(self.scenpar, "lsf", self.tx_pos, self.rx_pos, phase_c, preset="Comb1024")
@@ -164,8 +163,8 @@ class test_lsf(unittest.TestCase):
         rot = quadriga_lib.gbsm.init(self.scenpar, "lsf", seed=7, rotate=True)[1]
         args = (self.scenpar, "lsf", self.tx_pos, self.rx_pos, self.phase)
         # 3D mode: the rotation turns the frequencies, the same as turning the positions by rotation.T
-        ra = f(*args, rotation=rot, horizontal=False)
-        rb = f(self.scenpar, "lsf", rot.T @ self.tx_pos, rot.T @ self.rx_pos, self.phase, horizontal=False)
+        ra = f(*args, rotation=rot, flags=[])
+        rb = f(self.scenpar, "lsf", rot.T @ self.tx_pos, rot.T @ self.rx_pos, self.phase, flags=[])
         npt.assert_allclose(ra, rb, atol=2e-5, rtol=0)
         npt.assert_array_equal(f(*args, rotation=None), self.rnd)
         npt.assert_array_equal(f(*args, rotation=np.zeros((0, 0))), self.rnd)
@@ -187,7 +186,7 @@ class test_lsf(unittest.TestCase):
     def test_inputs_not_modified(self):
         rx, ph, fl = self.rx_pos.copy(), self.phase.copy(), self.fl.copy()
         quadriga_lib.gbsm.draw(self.scenpar, "lsf", self.tx_pos, self.rx_pos, self.phase, floor_id=self.fl,
-                               dual_mobility=True)
+                               flags=["dual_mobility", "horizontal"])
         npt.assert_array_equal(self.rx_pos, rx)
         npt.assert_array_equal(self.phase, ph)
         npt.assert_array_equal(self.fl, fl)
@@ -209,12 +208,12 @@ class test_lsf(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:  # C++
             f(*args, floor_id=[0, 1])
         self.assertIn("Number of elements in 'floor_id' does not match", str(ctx.exception))
-        msg3d = "Input 'floor_id' cannot be used with 'horizontal = false': in 3D mode the height separates the floors."
+        msg3d = "Input 'floor_id' cannot be used without the flag 'horizontal': in 3D mode the height separates the floors."
         for fl in (self.fl, np.zeros(5)):  # C++: 3D mode, also with all IDs 0
             with self.assertRaises(ValueError) as ctx:
-                f(*args, floor_id=fl, horizontal=False)
+                f(*args, floor_id=fl, flags=[])
             self.assertIn(msg3d, str(ctx.exception))
-        self.assertEqual(f(*args, floor_id=None, horizontal=False).shape, (5, 11))
+        self.assertEqual(f(*args, floor_id=None, flags=[]).shape, (5, 11))
         with self.assertRaises(ValueError) as ctx:  # C++
             f(self.scenpar, "lsf", self.tx_pos[:2, :], self.rx_pos, self.phase)
         self.assertIn("Input 'tx_pos' must have 3 rows.", str(ctx.exception))
@@ -263,11 +262,9 @@ class test_cluster(unittest.TestCase):
 
     def test_keyword_arguments(self):
         rk = quadriga_lib.gbsm.draw(scenpar=self.sp, set_type="cluster", phase=self.phase_f, tx_pos=self.tx_pos,
-                                    rx_pos=self.rx_pos, set_id=0, preset="Comb256", floor_id=self.fl,
-                                    dual_mobility=False, horizontal=True)
+                                    rx_pos=self.rx_pos, set_id=0, preset="Comb256", floor_id=self.fl)
         rp = quadriga_lib.gbsm.draw(self.sp, "cluster", self.tx_pos, self.rx_pos, self.phase_f, set_id=0,
-                                    preset="Comb256", floor_id=self.fl,
-                                    dual_mobility=False, horizontal=True)
+                                    preset="Comb256", floor_id=self.fl)
         npt.assert_array_equal(rk, rp)
         self.assertEqual(rk.shape, (5, self.N))
 
@@ -294,26 +291,24 @@ class test_cluster(unittest.TestCase):
     def test_flags(self):
         f = quadriga_lib.gbsm.draw
         tx_d = np.array([[5.0, 5.0, 1.5], [30.0, 0.0, 1.5], [40.0, -20.0, 1.5], [60.0, 10.0, 1.5], [0.0, 9.0, 1.5]]).T
-        rd = f(self.sp, "cluster", tx_d, self.rx_pos, self.phase, set_id=-1, floor_id=None, dual_mobility=True)
+        rd = f(self.sp, "cluster", tx_d, self.rx_pos, self.phase, set_id=-1, floor_id=None, flags=["dual_mobility", "horizontal"])
         self.assertTrue(np.max(np.abs(rd - self.rnd)) > 1e-3)
         blk = np.array([0, 2, 1, 4, 3, 6, 5, 8, 7])
         swap = (blk[:, None] * self.N + np.arange(self.N)[None, :]).ravel()
         npt.assert_array_equal(f(self.sp, "cluster", self.rx_pos, tx_d, self.phase, set_id=-1, floor_id=None,
-                                 dual_mobility=True), rd[:, swap])
+                                 flags=["dual_mobility", "horizontal"]), rd[:, swap])
         npt.assert_array_equal(f(self.sp, "cluster", tx_d, self.rx_pos, self.phase, set_id=-1, floor_id=None,
-                                 dual_mobility=None), self.rnd)
+                                 flags=None), self.rnd)
         rx_z = self.rx_pos.copy()
         rx_z[2, :] += np.array([0.0, 5.0, 10.0, 2.0, 7.0])
         npt.assert_array_equal(f(self.sp, "cluster", self.tx_pos, rx_z, self.phase), self.rnd)  # 2D: z not used
-        r3 = f(self.sp, "cluster", self.tx_pos, self.rx_pos, self.phase, horizontal=False)
-        r3z = f(self.sp, "cluster", self.tx_pos, rx_z, self.phase, horizontal=False)
+        r3 = f(self.sp, "cluster", self.tx_pos, self.rx_pos, self.phase, flags=[])
+        r3z = f(self.sp, "cluster", self.tx_pos, rx_z, self.phase, flags=[])
         self.assertTrue(np.max(np.abs(r3z - r3)) > 1e-3)
-        npt.assert_array_equal(f(self.sp, "cluster", self.tx_pos, self.rx_pos, self.phase, horizontal=None), self.rnd)
+        npt.assert_array_equal(f(self.sp, "cluster", self.tx_pos, self.rx_pos, self.phase, flags=None), self.rnd)
         with self.assertRaises(TypeError) as ctx:
-            f(self.sp, "cluster", self.tx_pos, self.rx_pos, self.phase, dual_mobility=2.5)
-        self.assertIn("dual_mobility", str(ctx.exception))
-        with self.assertRaises(TypeError):
-            f(self.sp, "cluster", self.tx_pos, self.rx_pos, self.phase, horizontal=1)
+            f(self.sp, "cluster", self.tx_pos, self.rx_pos, self.phase, flags=2.5)
+        self.assertIn("flags", str(ctx.exception))
 
     def test_preset_and_scenpar(self):
         f = quadriga_lib.gbsm.draw
@@ -394,10 +389,10 @@ class test_set_types(unittest.TestCase):
         sc = {"NumClusters": 5, "NumClusters_min": 1, "SC_lambda": 12.0}
         for st, sp, kw in (("cluster", sc, {}), ("ray", sr, {"center_freq": [3.5e9]})):
             ph, rot = quadriga_lib.gbsm.init(sp, st, seed=7, rotate=True)
-            ra = f(sp, st, self.tx_pos, self.rx_pos, ph, rotation=rot, horizontal=False, **kw)
-            rb = f(sp, st, rot.T @ self.tx_pos, rot.T @ self.rx_pos, ph, horizontal=False, **kw)
+            ra = f(sp, st, self.tx_pos, self.rx_pos, ph, rotation=rot, flags=[], **kw)
+            rb = f(sp, st, rot.T @ self.tx_pos, rot.T @ self.rx_pos, ph, flags=[], **kw)
             npt.assert_allclose(ra, rb, atol=2e-5, rtol=0)
-            r0 = f(sp, st, self.tx_pos, self.rx_pos, ph, horizontal=False, **kw)
+            r0 = f(sp, st, self.tx_pos, self.rx_pos, ph, flags=[], **kw)
             self.assertGreater(np.max(np.abs(ra - r0)), 1e-3)
 
     def test_ray(self):

@@ -43,6 +43,7 @@
 
 #include "qd_test_diag.hpp"
 #include "qd_test_sos_oracle.hpp"
+#include "qd_test_flags.hpp"
 QD_TEST_DIAG_SWITCH("QD_DIAG_GBSM")
 
 using Catch::Matchers::Message;
@@ -388,8 +389,8 @@ TEST_CASE("gbsm_draw - ray: swapping Tx and Rx exchanges the mirror blocks")
             arma::cube phase;
             phase = quadriga_lib::gbsm_init(sp, "ray", 61, set);
             arma::mat ab, ba;
-            ab = quadriga_lib::gbsm_draw(sp, "ray", B, A, phase, {}, set, "Comb256", f ? fl : arma::u32_vec(), fc, true);
-            ba = quadriga_lib::gbsm_draw(sp, "ray", A, B, phase, {}, set, "Comb256", f ? fl : arma::u32_vec(), fc, true);
+            ab = quadriga_lib::gbsm_draw(sp, "ray", B, A, phase, {}, set, "Comb256", f ? fl : arma::u32_vec(), fc, {"dual_mobility", "horizontal"});
+            ba = quadriga_lib::gbsm_draw(sp, "ray", A, B, phase, {}, set, "Comb256", f ? fl : arma::u32_vec(), fc, {"dual_mobility", "horizontal"});
             REQUIRE(ab.n_cols == n_gen_of(N, M));
             REQUIRE(ba.n_cols == n_gen_of(N, M));
             for (arma::uword g = 0; g < ab.n_cols; ++g)
@@ -488,7 +489,7 @@ TEST_CASE("gbsm_draw - ray: n_link = 0 and N = 0")
     CHECK(rnd.n_rows == 0);
     CHECK(rnd.n_cols == 86);
     rnd.ones(4, 4);
-    rnd = quadriga_lib::gbsm_draw(sp, "ray", rx0, rx0, phase, {}, 1, "Comb256", {}, arma::vec{3.5e9, 28e9}, true);
+    rnd = quadriga_lib::gbsm_draw(sp, "ray", rx0, rx0, phase, {}, 1, "Comb256", {}, arma::vec{3.5e9, 28e9}, {"dual_mobility", "horizontal"});
     CHECK(rnd.n_rows == 0);
     CHECK(rnd.n_cols == 86);
 
@@ -520,7 +521,7 @@ TEST_CASE("gbsm_draw - ray: input validation")
     const arma::u32_vec fl = {0, 1, 2}, fl_bad = {0, 1};
     arma::mat rnd;
 
-    CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, -1, "Comb256", fl, fc, true));
+    CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, -1, "Comb256", fl, fc, {"dual_mobility", "horizontal"}));
     CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, -2, "Comb256", {}, fc),
                          std::invalid_argument, Message("Input 'set_id' must be >= -1."));
 
@@ -534,9 +535,9 @@ TEST_CASE("gbsm_draw - ray: input validation")
                          Message("Input 'phase' must be finite."));
     CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, -1, "Comb256", fl_bad), std::invalid_argument,
                          Message("Number of elements in 'floor_id' does not match number of columns in 'rx_pos'."));
-    CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, -1, "Comb256", fl, {}, false, false),
+    CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, phase, {}, -1, "Comb256", fl, {}, {}),
                          std::invalid_argument,
-                         Message("Input 'floor_id' cannot be used with 'horizontal = false': in 3D mode the height separates the floors."));
+                         Message("Input 'floor_id' cannot be used without the flag 'horizontal': in 3D mode the height separates the floors."));
 
     // Checks 10 and 11; the output is untouched on error
     arma::mat keep(2, 2, arma::fill::ones);
@@ -569,7 +570,7 @@ TEST_CASE("gbsm_draw - ray: block 14 of the shared set changes at each end with 
     auto blk = [&](const arma::mat &t, const arma::mat &r, bool dual)
     {
         arma::mat rnd;
-        rnd = quadriga_lib::gbsm_draw(sp, "ray", t, r, phase, {}, -1, "Comb256", {}, fc, dual);
+        rnd = quadriga_lib::gbsm_draw(sp, "ray", t, r, phase, {}, -1, "Comb256", {}, fc, qdt_flags({{"dual_mobility", dual}, {"horizontal", true}}));
         return arma::mat(rnd.cols(b14, b14 + N * M - 1));
     };
     auto rate = [](const arma::mat &a, const arma::mat &b)
@@ -594,16 +595,16 @@ TEST_CASE("gbsm_init, gbsm_draw - ray: the rotation of the set's seed turns the 
     {
         INFO("set " << set);
         arma::mat rot, rot_sos;
-        const arma::cube ph = quadriga_lib::gbsm_init(sp, "ray", 42, set, "Comb256", {}, {}, false, true, true, &rot);
+        const arma::cube ph = quadriga_lib::gbsm_init(sp, "ray", 42, set, "Comb256", {}, {}, {"remove_bias", "horizontal"}, &rot);
         CHECK(arma::approx_equal(ph, quadriga_lib::gbsm_init(sp, "ray", 42, set), "absdiff", 0.0));
         quadriga_lib::sos_init<double>(256, 1, seed_set(42, set), &rot_sos);
         CHECK(arma::approx_equal(rot, rot_sos, "absdiff", 0.0));
         for (int dual = 0; dual < 2; ++dual)
         {
             INFO("dual mobility " << dual);
-            const arma::mat a = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, set, "Comb256", {}, fc, dual == 1, false);
+            const arma::mat a = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, set, "Comb256", {}, fc, qdt_flags({{"dual_mobility", dual == 1}}));
             const arma::mat b = quadriga_lib::gbsm_draw(sp, "ray", rot.t() * tx, rot.t() * rx, ph, {}, set, "Comb256", {}, fc,
-                                                        dual == 1, false);
+                                                        qdt_flags({{"dual_mobility", dual == 1}}));
             CHECK(arma::approx_equal(a, b, "absdiff", 2e-5));
         }
     }

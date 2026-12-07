@@ -32,7 +32,7 @@ Large-scale parameters of a set of links from normalized random values
 ## Usage:
 ```
 lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_generate( scenpar, \
-    center_freq, tx_pos, rx_pos, rnd, *, sf_sigma_dB, cholesky, clip_spreads )
+    center_freq, tx_pos, rx_pos, rnd, *, sf_sigma_dB, flags )
 ```
 
 ## Inputs:
@@ -44,10 +44,12 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
   computed); column 10 is not used; `(n_link, 11)`
 - **`sf_sigma_dB`** — SF standard deviation in dB (e.g. from [[path_loss]]), finite and >= 0; replaces the value from
   `scenpar`, also in `lsp_sigma`; `None` or empty = the scenario value; `(n_link, n_freq)`; default: None
-- **`cholesky`** — `True`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD, ASA, ESD, ESA;
-  XPR last); `False`: symmetric square root (legacy QuaDRiGa); default: True
-- **`clip_spreads`** — `True`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4);
-  `lsp_mu` and `lsp_sigma` are not affected; default: True
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
+  `["cholesky", "clip_spreads"]`; a given list replaces the default list
+  - `"cholesky"`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD, ASA, ESD, ESA; XPR
+    last); without it, the symmetric square root (legacy QuaDRiGa)
+  - `"clip_spreads"`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`
+    and `lsp_sigma` are not affected
 
 ## Outputs:
 - **`lsp`** — Large-scale parameters (LSPs) of each link and frequency, `(n_link, n_freq, 8)`, with the slices:
@@ -82,7 +84,7 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
   - ESD adds `ES_D_mu_A·d/1000 + ES_D_mu_B·hUT + ES_D_mu_C·abs(hUT - h) + ES_D_mu_D·max(hUT - h, 0)` and its $\mu$ is at
     least `ES_D_mu_min` (TR 38.901 Tables 7.5-7 to 7.5-12)
 - **Correlation**: $x$ are the columns 0 to 7 of `rnd` multiplied by a root of the LSP cross-correlation matrix of
-  `scenpar` (see `cholesky`), the same for all frequencies (TR 38.901 clause 7.6.5)
+  `scenpar` (see the flag `"cholesky"`), the same for all frequencies (TR 38.901 clause 7.6.5)
 - **Absolute TOA offset** (TR 38.901 clause 7.6.9): active if `absTOA_mu` > -30, $10^{\mu + \sigma x}$ with `absTOA_mu`,
   `absTOA_sigma` and column 8 of `rnd`, at most the time of `2·absTOA_Lmax` at the speed of light if `absTOA_Lmax` > 0
 - **Hall and office size**: the InF and InH NLOS files set `absTOA_Lmax`, and the InF files `DS_VS`, for the hall or
@@ -111,12 +113,10 @@ py::tuple lsp_generate(py::handle scenpar,
                        const py::array_t<double> &rx_pos,
                        const py::array_t<double> &rnd,
                        py::handle sf_sigma_dB,
-                       py::handle cholesky,
-                       py::handle clip_spreads)
+                       py::handle flags)
 {
     const auto scenpar_a = qd_python_dict2scenpar(scenpar, "scenpar");
-    const bool cholesky_b = qd_python_flag(cholesky, true, "cholesky");
-    const bool clip_spreads_b = qd_python_flag(clip_spreads, true, "clip_spreads");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"cholesky", "clip_spreads"}, "flags");
     const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
     const auto tx_pos_a = qd_python_numpy2arma_Mat<double>(tx_pos, true);
     const auto rx_pos_a = qd_python_numpy2arma_Mat<double>(rx_pos, true);
@@ -135,8 +135,8 @@ py::tuple lsp_generate(py::handle scenpar,
     auto lsp_mu_py = qd_python_init_output(n_link, n_freq, (arma::uword)8, &lsp_mu);
     auto lsp_sigma_py = qd_python_init_output(n_link, n_freq, (arma::uword)8, &lsp_sigma);
 
-    lsp = quadriga_lib::lsp_generate(scenpar_a, center_freq_a, tx_pos_a, rx_pos_a, rnd_a, sf_sigma_a, &abs_toa, &gr_eps,
-                                     &eod_offset_deg, &lsp_mu, &lsp_sigma, cholesky_b, clip_spreads_b);
+    lsp = quadriga_lib::lsp_generate(scenpar_a, center_freq_a, tx_pos_a, rx_pos_a, rnd_a, sf_sigma_a, flags_l, &abs_toa, &gr_eps,
+                                     &eod_offset_deg, &lsp_mu, &lsp_sigma);
     auto lsp_py = qd_python_copy2numpy(&lsp);
 
     return py::make_tuple(lsp_py, abs_toa_py, gr_eps_py, eod_offset_deg_py, lsp_mu_py, lsp_sigma_py);

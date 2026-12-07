@@ -58,7 +58,7 @@ static void calls_with_literals()
     quadriga_lib::quantize_delays(cx_vc, vc, cx_vc2, vc4, 5e-9, 48, 1);
     quadriga_lib::get_channels_spherical(a, a, m, m, m, m, m, m, col, col, m, cx_cu, cu3, 3.5e9);
     quadriga_lib::get_channels_spherical(a, a, m, m, m, m, vm, vm, vcol, vcol, vm, cx_vc, vc3, 3.5e9);
-    quadriga_lib::get_channels_multifreq(av, av, m, m, m, m, m, m, m, col, cu, col, col, cx_vc, vc3, false, false, 343);
+    quadriga_lib::get_channels_multifreq(av, av, m, m, m, m, m, m, m, col, cu, col, col, cx_vc, vc3, {}, 343);
     quadriga_lib::get_channels_irs(a, a, a, m, m, m, m, m, m, m, m, col, col, m, m, m, col, col, m, cx_cu, cu3, 0, -140, 3.5e9);
     quadriga_lib::get_channels_planar(a, a, m, m, m, m, col, col, col, col, col, col, m, cx_cu, cu3, 3.5e9);
     quadriga_lib::get_channels_planar(a, a, m, m, m, m, vcol, vcol, vcol, vcol, vcol, vcol, vm, cx_vc, vc3, 3.5e9);

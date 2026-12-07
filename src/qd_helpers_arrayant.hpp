@@ -11,6 +11,7 @@
 #include "quadriga_arrayant.hpp"
 #include "qd_helpers_shared.hpp"
 
+#include <algorithm>
 #include <armadillo>
 #include <atomic>
 #include <climits>
@@ -283,5 +284,47 @@ std::string qd_arrayant_vec_is_valid_quick(const std::vector<quadriga_lib::array
 // - join_arrays.cpp (join_arrays)
 template <typename dtype>
 std::string qd_arrayant_vec_check(const std::vector<quadriga_lib::arrayant<dtype>> &arrayant_vec);
+
+// Axes of an array in its local frame, for its size (calc_aperture) and the visibility regions (gbsm_single_link_channel)
+// - Horizontal axis [ux, uy]: the direction of the largest spread of the element positions in the local x-y plane;
+//   the local y-axis when the spread has no main direction (one element, elements on a circle); its sign is arbitrary
+//   (spans and visibility regions do not depend on it). Vertical axis: local z
+// - h_lo, h_hi: smallest and largest element coordinate along the horizontal axis; v_lo, v_hi along z (all 0 without
+//   element positions); the spans are D_h = h_hi - h_lo, D_v = v_hi - v_lo
+// Used by:
+// - pattern_metrics.cpp (calc_aperture)
+// - gbsm_single_link_channel.cpp (gbsm_single_link_channel)
+template <typename dtype>
+static inline void qd_arrayant_axes(const arma::Mat<dtype> &pos, double &ux, double &uy, double &h_lo, double &h_hi,
+                                    double &v_lo, double &v_hi)
+{
+    ux = 0.0, uy = 1.0, h_lo = 0.0, h_hi = 0.0, v_lo = 0.0, v_hi = 0.0;
+    const arma::uword n = pos.n_cols;
+    if (n == 0 || pos.n_rows != 3)
+        return;
+    double mx = 0.0, my = 0.0;
+    for (arma::uword i = 0; i < n; ++i)
+        mx += (double)pos(0, i), my += (double)pos(1, i);
+    mx /= (double)n, my /= (double)n;
+    double a = 0.0, b = 0.0, c = 0.0; // Covariance of the horizontal positions: [a, b; b, c]
+    for (arma::uword i = 0; i < n; ++i)
+    {
+        const double dx = (double)pos(0, i) - mx, dy = (double)pos(1, i) - my;
+        a += dx * dx, b += dx * dy, c += dy * dy;
+    }
+    const double tol = 1e-12 * (a + c);
+    if (std::abs(a - c) > tol || std::abs(b) > tol) // Main direction: eigenvector of the larger eigenvalue
+    {
+        const double th = 0.5 * std::atan2(2.0 * b, a - c);
+        ux = std::cos(th), uy = std::sin(th);
+    }
+    h_lo = h_hi = ux * (double)pos(0, 0) + uy * (double)pos(1, 0);
+    v_lo = v_hi = (double)pos(2, 0);
+    for (arma::uword i = 1; i < n; ++i)
+    {
+        const double h = ux * (double)pos(0, i) + uy * (double)pos(1, i), v = (double)pos(2, i);
+        h_lo = std::min(h_lo, h), h_hi = std::max(h_hi, h), v_lo = std::min(v_lo, v), v_hi = std::max(v_hi, v);
+    }
+}
 
 #endif

@@ -14,6 +14,7 @@
 #include <cmath>
 #include <iostream>
 #include <string>
+#include "qd_test_flags.hpp"
 
 TEST_CASE("Get Channels Planar - Minimal test")
 {
@@ -66,7 +67,7 @@ TEST_CASE("Get Channels Planar - Minimal test")
                                              {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                              {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                              aod, eod, aoa, eoa, path_gain, path_length, M,
-                                             coeff, delay, 2997924580.0, true, false,
+                                             coeff, delay, 2997924580.0, "use_absolute_delays", {},
                                              &rx_Doppler);
 
     arma::fcube amp = arma::abs(coeff);
@@ -141,7 +142,7 @@ TEST_CASE("Get Channels Planar - Fake LOS")
                                              {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                              {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                              aod, eod, aoa, eoa, path_gain, path_length, M,
-                                             coeff, delay, 2997924580.0, true, true);
+                                             coeff, delay, 2997924580.0, {"use_absolute_delays", "add_fake_los_path"});
 
     REQUIRE(coeff.n_slices == 3);
     REQUIRE(delay.n_slices == 3);
@@ -185,7 +186,7 @@ TEST_CASE("Get Channels Planar - Coupling")
                                               {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                               {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                               aod, eod, aoa, eoa, path_gain, path_length, M,
-                                              coeff, delay, 0.0, false, true);
+                                              coeff, delay, 0.0, "add_fake_los_path");
 
     REQUIRE(coeff.n_slices == 2);
     REQUIRE(delay.n_slices == 2);
@@ -216,7 +217,7 @@ TEST_CASE("Get Channels Planar - Coupling")
                                               {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                               {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                               aod, eod, aoa, eoa, path_gain, path_length, M,
-                                              coeff, delay, 0.0, true, false);
+                                              coeff, delay, 0.0, "use_absolute_delays");
     CHECK(coeff.n_slices == 1);
     CHECK(delay.n_slices == 1);
 
@@ -238,7 +239,7 @@ TEST_CASE("Get Channels Planar - Coupling")
                                               {0.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                               {20.0, 0.0, 1.0}, {0.0, 0.0, 0.0},
                                               aod, eod, aoa, eoa, path_gain, path_length, M,
-                                              coeff, delay, 0.0, true, false);
+                                              coeff, delay, 0.0, "use_absolute_delays");
 
     CHECK(coeff.n_elem == 1);
     CHECK(delay.n_elem == 1);
@@ -266,7 +267,7 @@ TEST_CASE("Get Channels Planar - add_fake_los_path layout")
     // Case 1: LOS path at input index 1 (path_length = TX-RX distance 50 m)
     arma::vec PL = {60.0, 50.0, 70.0};
     quadriga_lib::get_channels_planar<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {50, 0, 0}, {0, 0, 0},
-                                              aod, eod, aoa, eoa, G, PL, M, cc, dl, 1e9, true, true);
+                                              aod, eod, aoa, eoa, G, PL, M, cc, dl, 1e9, {"use_absolute_delays", "add_fake_los_path"});
     REQUIRE(cc.n_slices == 4);
     arma::vec p = arma::vectorise(arma::square(arma::abs(cc)));
     CHECK(std::abs(p(0) - 1.0) < 1e-9);
@@ -279,7 +280,7 @@ TEST_CASE("Get Channels Planar - add_fake_los_path layout")
     // Case 2: no LOS path
     PL(1) = 55.0;
     quadriga_lib::get_channels_planar<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {50, 0, 0}, {0, 0, 0},
-                                              aod, eod, aoa, eoa, G, PL, M, cc, dl, 1e9, true, true);
+                                              aod, eod, aoa, eoa, G, PL, M, cc, dl, 1e9, {"use_absolute_delays", "add_fake_los_path"});
     REQUIRE(cc.n_slices == 4);
     p = arma::vectorise(arma::square(arma::abs(cc)));
     CHECK(p(0) == 0.0);
@@ -315,9 +316,9 @@ TEST_CASE("Get Channels Planar - 0 paths with add_fake_los_path")
         arma::cx_cube cc;
         arma::vec dop, dopL;
         quadriga_lib::get_channels_planar<double>(tx, rx, {Tx, Ty, Tz}, {0, 0, 0.3}, {Rx, Ry, Rz}, {0, 0, -0.2},
-                                                  e, e, e, e, e, e, M0, cc, dl, 3e9, abs_delays, true, &dop);
+                                                  e, e, e, e, e, e, M0, cc, dl, 3e9, qdt_flags({{"use_absolute_delays", abs_delays}, {"add_fake_los_path", true}}), {}, &dop);
         quadriga_lib::get_channels_planar<double>(tx, rx, {Tx, Ty, Tz}, {0, 0, 0.3}, {Rx, Ry, Rz}, {0, 0, -0.2},
-                                                  aod, eod, aoa, eoa, gain, len, M, ccL, dlL, 3e9, abs_delays, true, &dopL);
+                                                  aod, eod, aoa, eoa, gain, len, M, ccL, dlL, 3e9, qdt_flags({{"use_absolute_delays", abs_delays}, {"add_fake_los_path", true}}), {}, &dopL);
         REQUIRE(cc.n_rows == 1);
         REQUIRE(cc.n_cols == 2);
         REQUIRE(cc.n_slices == 1);
@@ -337,15 +338,15 @@ TEST_CASE("Get Channels Planar - 0 paths with add_fake_los_path")
     arma::cube dl;
     arma::cx_cube cc;
     quadriga_lib::get_channels_planar<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                              e, e, e, e, e, e, M0, cc, dl, 1e9, true, true);
+                                              e, e, e, e, e, e, M0, cc, dl, 1e9, {"use_absolute_delays", "add_fake_los_path"});
     REQUIRE(dl.n_elem == 1);
     CHECK(std::abs(dl(0) - 10.0 / C) < 1e-20);
     CHECK(cc(0) == 0.0);
     quadriga_lib::get_channels_planar<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                              e, e, e, e, e, e, M0, cc, dl, 1e9, false, true);
+                                              e, e, e, e, e, e, M0, cc, dl, 1e9, "add_fake_los_path");
     CHECK(dl(0) == 0.0);
     quadriga_lib::get_channels_planar<double>(omni, omni, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                              e, e, e, e, e, e, M0, cc, dl, 1e9, true, false);
+                                              e, e, e, e, e, e, M0, cc, dl, 1e9, "use_absolute_delays");
     CHECK(dl.n_slices == 0); // without add_fake_los_path: empty outputs
 }
 
@@ -363,7 +364,7 @@ TEST_CASE("Get Channels Planar - 0 paths without add_fake_los_path")
     for (const arma::mat *M : {&M0, &Mx})
     {
         quadriga_lib::get_channels_planar<double>(tx, rx, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                                  e, e, e, e, e, e, *M, cc, dl, 1e9, true, false, &dop);
+                                                  e, e, e, e, e, e, *M, cc, dl, 1e9, "use_absolute_delays", {}, &dop);
         CHECK(arma::size(cc) == arma::size(1, 2, 0));
         CHECK(arma::size(dl) == arma::size(1, 2, 0));
         CHECK(dop.n_elem == 0);
@@ -371,7 +372,7 @@ TEST_CASE("Get Channels Planar - 0 paths without add_fake_los_path")
     // Inconsistent path counts remain an error
     arma::vec one = {1.0};
     CHECK_THROWS_AS(quadriga_lib::get_channels_planar<double>(tx, rx, {0, 0, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 0},
-                                                              one, e, e, e, e, e, M0, cc, dl, 1e9, true, false),
+                                                              one, e, e, e, e, e, M0, cc, dl, 1e9, "use_absolute_delays"),
                     std::invalid_argument);
 }
 
@@ -387,7 +388,7 @@ TEST_CASE("Get Channels Planar - outputs that alias inputs")
     {
         quadriga_lib::get_channels_planar<double>(ant, ant, {0, 0, 0}, {0, 0, 0}, {20, 0, 0}, {0, 0, 0},
                                                   aod, eod, aoa, eoa, *g, length, M, *c, *d,
-                                                  1e9, false, fake_los, dop);
+                                                  1e9, qdt_flags({{"add_fake_los_path", fake_los}}), {}, dop);
     };
     CHECK_NOTHROW(call(&cc, &dl, &doppler, &gain, true));
 
@@ -476,6 +477,8 @@ TEST_CASE("Get Channels Planar - center_freq: NaN is 0, negative and Inf throw")
     run(arma::datum::nan, c_nan, d_nan);
     CHECK(arma::approx_equal(c_nan, cc, "absdiff", 1e-12));
     CHECK(arma::approx_equal(d_nan, dl, "absdiff", 1e-18));
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar(ant, ant, tx, o, rx, o, aod, eod, aoa, eoa, gain, length, M, c_nan, d_nan, 0.0, "bogus"),
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'use_absolute_delays', 'add_fake_los_path'.");
     run(1.0e9, cc, dl);
     for (double fc : {-1.0e9, -1.0, -arma::datum::inf, arma::datum::inf})
     {
@@ -524,12 +527,12 @@ TEST_CASE("Get Channels Planar - AVX2 interpolation agrees with GENERIC, auto is
         {
             CHECK_THROWS_AS(quadriga_lib::get_channels_planar<double>(tx, rx, {0, 0, 10}, {0, 0.1, 0.5}, {50, 0, 1.5}, {0, 0, 2.0},
                                                                       aod, eod, aoa, eoa, gain, len, M, cc[k], dl[k],
-                                                                      3e9, false, false, &dop[k], k),
+                                                                      3e9, {}, {}, &dop[k], k),
                             std::invalid_argument);
             continue;
         }
         quadriga_lib::get_channels_planar<double>(tx, rx, {0, 0, 10}, {0, 0.1, 0.5}, {50, 0, 1.5}, {0, 0, 2.0},
-                                                  aod, eod, aoa, eoa, gain, len, M, cc[k], dl[k], 3e9, false, false, &dop[k], k);
+                                                  aod, eod, aoa, eoa, gain, len, M, cc[k], dl[k], 3e9, {}, {}, &dop[k], k);
     }
     CHECK(arma::approx_equal(cc[0], cc[1], "absdiff", 0.0));
     CHECK(arma::approx_equal(dl[0], dl[1], "absdiff", 0.0));
@@ -542,7 +545,7 @@ TEST_CASE("Get Channels Planar - AVX2 interpolation agrees with GENERIC, auto is
 
     CHECK_THROWS_AS(quadriga_lib::get_channels_planar<double>(tx, rx, {0, 0, 10}, {0, 0, 0}, {50, 0, 1.5}, {0, 0, 0},
                                                               aod, eod, aoa, eoa, gain, len, M, cc[0], dl[0],
-                                                              3e9, false, false, nullptr, 3),
+                                                              3e9, {}, {}, nullptr, 3),
                     std::invalid_argument);
 }
 
@@ -579,7 +582,7 @@ TEST_CASE("Get Channels Planar - vec form equals single calls")
             std::vector<arma::cx_cube> cc;
             std::vector<arma::vec> dop;
             quadriga_lib::get_channels_planar<double>(tx, rx, Tp, tx_ori, rx_pos, rx_ori, aod, eod, aoa, eoa, gain, len, M,
-                                                      cc, dl, 3.5e9, false, fake_los, &dop);
+                                                      cc, dl, 3.5e9, qdt_flags({{"add_fake_los_path", fake_los}}), {}, &dop);
             REQUIRE(cc.size() == n_snap);
             REQUIRE(dop.size() == n_snap);
             for (arma::uword s = 0; s < n_snap; ++s)
@@ -589,7 +592,7 @@ TEST_CASE("Get Channels Planar - vec form equals single calls")
                 arma::vec r_dop;
                 quadriga_lib::get_channels_planar<double>(tx, rx, Tp.col(shared ? 0 : s), tx_ori.col(s), rx_pos.col(s), rx_ori,
                                                           aod[s], eod[s], aoa[s], eoa[s], gain[s], len[s], M[s], r_cc, r_dl,
-                                                          3.5e9, false, fake_los, &r_dop);
+                                                          3.5e9, qdt_flags({{"add_fake_los_path", fake_los}}), {}, &r_dop);
                 REQUIRE(arma::size(cc[s]) == arma::size(r_cc));
                 CHECK(arma::all(arma::vectorise(cc[s] == r_cc)));
                 CHECK(arma::all(arma::vectorise(dl[s] == r_dl)));
@@ -634,6 +637,8 @@ TEST_CASE("Get Channels Planar - vec form errors")
                       ContainsSubstring("1 or 'n_snap' columns"));
     CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(ant, ant, p1, p1, arma::mat(2, 1), p1, a, a, a, a, g, l, M, cc, dl),
                       ContainsSubstring("must have 3 rows"));
+    CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(ant, ant, p1, p1, r1, p1, a, a, a, a, g, l, M, cc, dl, 0.0, {"add_fake_los_path", "bogus"}),
+                      "Input 'flags' has the unknown flag 'bogus'; allowed: 'use_absolute_delays', 'add_fake_los_path'.");
 
     // Invalid antenna and kernel throw without the snapshot prefix, also without snapshots
     auto bad = ant;
@@ -643,7 +648,7 @@ TEST_CASE("Get Channels Planar - vec form errors")
     CHECK_THROWS_WITH(quadriga_lib::get_channels_planar<double>(bad, ant, p1, p1, r1, p1, e_v, e_v, e_v, e_v, e_v, e_v, e_m, cc, dl),
                       ContainsSubstring("Input 'tx_array' is not valid: ") && !ContainsSubstring("Snapshot"));
     CHECK_THROWS_AS(quadriga_lib::get_channels_planar<double>(ant, ant, p1, p1, r1, p1, e_v, e_v, e_v, e_v, e_v, e_v, e_m, cc, dl,
-                                                              0.0, false, false, nullptr, 7),
+                                                              0.0, {}, {}, nullptr, 7),
                     std::invalid_argument);
 
     // Errors of the single call name the lowest failing snapshot, also from the parallel region (40 snapshots)
@@ -674,9 +679,73 @@ TEST_CASE("Get Channels Planar - float finds the LOS path at 2, 5 and 20 km")
             const arma::fvec aod = {(float)std::atan2(dv(1), dv(0))}, eod = {(float)std::atan2(dv(2), dxy)},
                              aoa = {(float)std::atan2(-dv(1), -dv(0))}, eoa = {(float)-std::atan2(dv(2), dxy)};
             const arma::fvec len = {(float)arma::norm(dv)};
-            quadriga_lib::get_channels_planar<float>(iso, iso, tp, o, rp, o, aod, eod, aoa, eoa, g, len, M, co, dl, 3.5e9, false, true);
+            quadriga_lib::get_channels_planar<float>(iso, iso, tp, o, rp, o, aod, eod, aoa, eoa, g, len, M, co, dl, 3.5e9, "add_fake_los_path");
             n_found += std::abs(co(0, 0, 0)) > 0.5f ? 1 : 0;
         }
         CHECK(n_found == 20);
     }
+}
+
+// tx_element_gain: per element and path before the port weights; the port coefficient is the weighted sum of the
+// element coefficients times their gains, the port delay the mean of the element delays weighted by
+// |w|^2·|g|^2; the added LOS slot takes no gain; wrong sizes throw
+TEST_CASE("get_channels_planar - tx_element_gain scales the elements before the port weights")
+{
+    const double fc = 3.5e9, lam = 299792458.0 / fc;
+    auto el = quadriga_lib::generate_antenna<double>("omni", 10.0);
+    quadriga_lib::copy_element(el, 0, {1, 2, 3});
+    el.element_pos.zeros(3, 4);
+    for (arma::uword e = 0; e < 4; ++e)
+        el.element_pos(1, e) = 0.5 * lam * (double)e - 0.75 * lam, el.element_pos(2, e) = 0.3 * lam * (double)(e % 2);
+    auto ports = el;
+    ports.port_weights.zeros(4, 2);
+    ports.port_weights(0, 0) = 0.6, ports.port_weights(1, 0) = arma::cx_double(0.0, 0.8);
+    ports.port_weights(2, 1) = 0.5, ports.port_weights(3, 1) = arma::cx_double(-0.5, 0.5);
+    const auto rx = quadriga_lib::generate_antenna<double>("omni", 10.0);
+    const arma::vec aod = {0.4, -1.1, 0.0}, eod = {0.1, -0.2, 0.0}, aoa = {2.0, 3.0, arma::datum::pi}, eoa = {0.0, 0.1, 0.0};
+    const arma::vec gain = {0.5, 0.3, 1.0}, len = {80.0, 95.0, 70.0};
+    arma::mat M(8, 3, arma::fill::zeros);
+    M.row(0).fill(1.0), M.row(6).fill(-1.0);
+    arma::cx_mat G(4, 3);
+    for (arma::uword i = 0; i < 12; ++i)
+        G(i) = std::polar(0.2 + 0.07 * (double)i, 0.3 * (double)i);
+    const arma::vec tx = {0.0, 0.0, 10.0}, rxp = {70.0, 0.0, 10.0}, o = {0.0, 0.0, 0.0};
+    for (const bool fake : {false, true})
+    {
+        INFO("add_fake_los_path " << fake);
+        const quadriga_lib::flag_list f = fake ? quadriga_lib::flag_list("add_fake_los_path") : quadriga_lib::flag_list();
+        arma::cx_cube ce, cp;
+        arma::cube de, dp;
+        quadriga_lib::get_channels_planar<double>(el, rx, tx, o, rxp, o, aod, eod, aoa, eoa, gain, len, M, ce, de, fc, f);
+        quadriga_lib::get_channels_planar<double>(ports, rx, tx, o, rxp, o, aod, eod, aoa, eoa, gain, len, M, cp, dp, fc, f, G);
+        REQUIRE(cp.n_slices == ce.n_slices);
+        double d_c = 0.0, d_d = 0.0;
+        for (arma::uword j = 0; j < cp.n_slices; ++j)
+        {
+            // Path of slot j: the added slot 0 holds the LOS path (input 2) and the slot it left is empty
+            const long long i = !fake ? (long long)j : (j == 0 ? 2LL : (j == 3 ? -1LL : (long long)j - 1));
+            for (arma::uword p = 0; p < 2; ++p)
+            {
+                std::complex<double> c = 0.0;
+                double wd = 0.0, ws = 0.0;
+                for (arma::uword e = 0; e < 4; ++e)
+                {
+                    const std::complex<double> g = (i >= 0) ? G(e, (arma::uword)i) : 1.0, w = ports.port_weights(e, p);
+                    c += w * g * ce(0, e, j);
+                    const double pw = std::norm(w) * ((i >= 0) ? std::norm(g) : 1.0);
+                    wd += pw * de(0, e, j), ws += pw;
+                }
+                d_c = std::max(d_c, std::abs(cp(0, p, j) - c));
+                d_d = std::max(d_d, std::abs(dp(0, p, j) - wd / ws) * 1e9);
+            }
+        }
+        CHECK(d_c < 1e-12);
+        CHECK(d_d < 1e-9); // in ns
+    }
+    arma::cx_cube c;
+    arma::cube d;
+    CHECK_THROWS_AS(quadriga_lib::get_channels_planar<double>(ports, rx, tx, o, rxp, o, aod, eod, aoa, eoa, gain, len, M, c, d, fc, {}, arma::cx_mat(3, 3, arma::fill::ones)), std::invalid_argument);
+    arma::cx_mat Gn = G;
+    Gn(0, 0) = arma::datum::nan;
+    CHECK_THROWS_AS(quadriga_lib::get_channels_planar<double>(ports, rx, tx, o, rxp, o, aod, eod, aoa, eoa, gain, len, M, c, d, fc, {}, Gn), std::invalid_argument);
 }

@@ -186,4 +186,6 @@ void quadriga_lib::gbsm_rays_from_paths(const double_list &center_freq_in,
         rays.gr_eps.reset();
     if (!rays.fallback.empty())
         rays.fallback.reset();
+    if (!rays.vis_region.empty())
+        rays.vis_region.reset();
 }

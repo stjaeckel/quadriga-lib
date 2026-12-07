@@ -20,7 +20,7 @@ N = sp.NumClusters - 1;
 M = sp.NumSubPaths;
 n_ray = 2 + N * M;                                                            % LOS, GR, N clusters of M rays
 fields = { 'method', 'tx_pos', 'rx_pos', 'center_freq', 'delay', 'power', 'aod', 'eod', 'aoa', 'eoa', ...
-    'polmat', 'path_type', 'tap', 'gr_eps', 'fbs_pos', 'lbs_pos', 'fallback' };
+    'polmat', 'path_type', 'tap', 'gr_eps', 'fbs_pos', 'lbs_pos', 'fallback', 'vis_region' };
 
 % 'quadriga': clusters of all frequencies, the shared "ray" set
 [ d, p, aod, eod, aoa, eoa ] = quadriga_lib.ssf_clusters( sp, tx_pos, rx_pos, lsp, rnd, 'quadriga', [], [], [], ...
@@ -78,7 +78,7 @@ assertEqual( re, r0 );
 assert_throws( @() quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rq, ...
     'quadriga', [], zeros(0, 2) ), 'is required when ''GR_enabled'' is set.' );
 
-%% Optional inputs: method, i_freq (1-based), pol_variability, random_phase
+%% Optional inputs: method, i_freq (1-based), flags (omitted or [] = {'random_phase'}, {} = none)
 r2 = mf( 1, gr );
 assertEqual( r2(1).center_freq, fc(1) );
 r3 = mf( 2, gr );
@@ -89,14 +89,14 @@ assertTrue( max(abs(r3(1).delay - r2(1).delay)) > 0 );
 r4 = mf( int32(2), gr );                                        % integer class for the index
 assertEqual( r4(1).delay, r3(1).delay );
 assertEqual( r4(1).method, '38.901_MF' );
-rt = mf( 1, gr, false, true );
+rt = mf( 1, gr, 'random_phase' );
 assertEqual( rt(3).polmat, r2(3).polmat );
-rt = mf( 1, gr, true );
+rt = mf( 1, gr, { 'pol_variability', 'random_phase' } );
 assertTrue( max(abs(rt(3).polmat(:) - r2(3).polmat(:))) > 1e-6 );
 assertEqual( rt(3).delay, r2(3).delay );
-rt = mf( 1, gr, [], false );
+rt = mf( 1, gr, {} );
 assertEqual( rt(3).polmat(2 : 2 : 8, 3 : end), zeros(4, n_ray - 2) );              % initial phases 0: real matrices
-r5 = mf( [], gr, [], [] );
+r5 = mf( [], gr, [] );
 assertEqual( r5(2).polmat, r2(2).polmat );
 rl = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, dm, pm, aodm, eodm, aoam, eoam, rr, '38.901_MF_LB', ...
     2, gr );                                                                % one tap per cluster, cluster powers kept
@@ -118,10 +118,22 @@ rs = quadriga_lib.ssf_rays( sp, single(tx_pos), rx_pos, fc', lsp, mu, sig, d, p,
     'quadriga', [], gr );
 assertEqual( rs(2).delay, rays(2).delay );                                    % single 'tx_pos', row 'center_freq'
 
+%% Visibility regions at the Tx (flag 'sns_trp', TR 38.901 clause 7.6.14.1.3): the shared cluster set with its SNS columns
+N = sp.NumClusters - 1;
+phs = quadriga_lib.gbsm_init( sp, 'cluster', 7, 0, [], [], [], 'sns_trp' );
+assertEqual( size( phs, 2 ), 13 * N + 5 );
+rcs = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phs );
+rv = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rq, 'quadriga', [], gr, ...
+    { 'random_phase', 'sns_trp' }, rcs );
+assertEqual( size( rv(1).vis_region ), [ 4, numel( rv(1).delay ), numel( fc ) ] );
+assertTrue( isempty( rays(1).vis_region ) );
+assert_throws( @() quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rq, 'quadriga', ...
+    [], gr, 'sns_trp' ), 'Input ''rnd_cluster'' must have size' );
+
 %% Errors
 args = { sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rq };
 assert_throws( @() quadriga_lib.ssf_rays( args{1:13} ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'quadriga', 1, gr, false, true, 1 ), ...
+assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'quadriga', 1, gr, [], [], 1 ), ...
     'Wrong number of input arguments.' );
 assert_throws( @() out2( args{:}, 'quadriga', 1, gr ), 'Wrong number of output arguments.' );
 assert_throws( @() mf( 0, gr ), 'Input ''i_freq'' cannot be 0 (1-based index).' );
@@ -130,8 +142,8 @@ assert_throws( @() quadriga_lib.ssf_rays( args{1:4}, lsp(:, :, 1:7), args{6:end}
     'Input ''lsp'' must have size [n_link, n_freq, 8].' );
 assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'quadriga' ), 'is required when ''GR_enabled'' is set.' );
 assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'foo' ), 'Input ''method'' must be' );
-assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'quadriga', [], gr, true ), ...
-    'Input ''pol_variability'' applies to the TR methods only.' );
+assert_throws( @() quadriga_lib.ssf_rays( args{:}, 'quadriga', [], gr, { 'pol_variability', 'random_phase' } ), ...
+    'Flag ''pol_variability'' applies to the TR methods only.' );
 
 end
 

@@ -7,8 +7,24 @@
 // (consistent or mismatched sizes), optional outputs, options and the available kernels
 
 #include "fuzz_target.hpp"
+#include "../../catch2_tests/qd_test_flags.hpp"
 
 // A generated arrayant on a 30 degree grid (with fuzzed positions and coupling), or a fuzzed one
+// Tx element gains of a call: none, or a complex matrix of the right or a wrong row count (the size check)
+template <typename T, typename I>
+static arma::Mat<std::complex<T>> el_gain(I &in, arma::uword n_el, arma::uword n_path)
+{
+    arma::Mat<std::complex<T>> G;
+    if (!in.ConsumeBool())
+        return G;
+    const arma::uword r = in.ConsumeBool() ? n_el : n_el + 1;
+    const arma::Col<T> re = in.template col<T>(r * n_path), im = in.template col<T>(r * n_path);
+    G.set_size(r, n_path);
+    for (arma::uword i = 0; i < G.n_elem && i < re.n_elem && i < im.n_elem; ++i)
+        G(i) = std::complex<T>(re(i), im(i));
+    return G;
+}
+
 template <typename T>
 static quadriga_lib::arrayant<T> antenna(fz::input &in)
 {
@@ -85,8 +101,9 @@ static void run(fz::input &in)
     {
         paths<T> q(in, in.size(8));
         const int use_kernel = in.ConsumeIntegralInRange<int>(0, quadriga_lib::quadriga_lib_has_AVX2() ? 2 : 1);
+        const arma::Mat<std::complex<T>> G = el_gain<T>(in, tx.e_theta.n_slices, q.gain.n_elem);
         fz::clean([&] { quadriga_lib::get_channels_spherical(tx, rx, pos(0), pos(3), pos(6), pos(9), q.fbs, q.lbs, q.gain, q.length,
-                                                             q.M, cf, dl, fc, absolute, fake_los, opt(aod, 3),
+                                                             q.M, cf, dl, fc, qdt_flags({{"use_absolute_delays", absolute}, {"add_fake_los_path", fake_los}}), G, opt(aod, 3),
                                                              opt(eod, 4), opt(aoa, 5), opt(eoa, 6), use_kernel); });
         break;
     }
@@ -97,9 +114,10 @@ static void run(fz::input &in)
         arma::Col<T> a1 = in.col<T>(n_path), a2 = in.col<T>(n_path), a3 = in.col<T>(in.ConsumeBool() ? n_path : in.size(9)),
                      a4 = in.col<T>(n_path), doppler;
         const int use_kernel = in.ConsumeIntegralInRange<int>(0, quadriga_lib::quadriga_lib_has_AVX2() ? 2 : 1);
+        const arma::Mat<std::complex<T>> G = el_gain<T>(in, tx.e_theta.n_slices, n_path);
         fz::clean([&] { quadriga_lib::get_channels_planar(tx, rx, pos(0), pos(3), pos(6), pos(9), a1, a2, a3, a4, q.gain, q.length,
-                                                          q.M, cf, dl, fc, absolute, fake_los,
-                                                          (outs & 8) ? &doppler : nullptr, use_kernel); });
+                                                          q.M, cf, dl, fc, qdt_flags({{"use_absolute_delays", absolute}, {"add_fake_los_path", fake_los}}),
+                                                          G, (outs & 8) ? &doppler : nullptr, use_kernel); });
         break;
     }
     case 2:
@@ -122,7 +140,7 @@ static void run(fz::input &in)
         const bool use_active_out = in.ConsumeBool();
         fz::clean([&] { quadriga_lib::get_channels_irs(tx, rx, irs, pos(0), pos(3), pos(6), pos(9), irs_pos, irs_orientation,
                                                        q1.fbs, q1.lbs, q1.gain, q1.length, q1.M, q2.fbs, q2.lbs, q2.gain, q2.length,
-                                                       q2.M, cf, dl, i_irs, threshold, fc, absolute,
+                                                       q2.M, cf, dl, i_irs, threshold, fc, qdt_flags({{"use_absolute_delays", absolute}}),
                                                        opt(aod, 3), opt(eod, 4), opt(aoa, 5), opt(eoa, 6),
                                                        fz::opt(use_irs2, irs2), fz::opt(use_active, active),
                                                        use_active_out ? &active_out : nullptr, use_kernel); });
@@ -157,15 +175,16 @@ static void run(fz::input &in)
         std::vector<arma::Cube<std::complex<T>>> v_cf;
         auto vopt = [&](std::vector<arma::Cube<T>> &x, int bit) { return (outs >> bit) & 1 ? &x : nullptr; };
         const int use_kernel = in.ConsumeIntegralInRange<int>(0, quadriga_lib::quadriga_lib_has_AVX2() ? 2 : 1);
+        const arma::Mat<std::complex<T>> G = el_gain<T>(in, tx.e_theta.n_slices, gain.empty() ? 0 : gain[0].n_elem);
         if (in.ConsumeBool())
             fz::clean([&] { quadriga_lib::get_channels_spherical<T>(tx, rx, tp, to, rp, ro, fbs, lbs, gain, length, M,
-                                                                    v_cf, v_dl, fc, absolute, fake_los,
+                                                                    v_cf, v_dl, fc, qdt_flags({{"use_absolute_delays", absolute}, {"add_fake_los_path", fake_los}}), G,
                                                                     vopt(v_aod, 3), vopt(v_eod, 4), vopt(v_aoa, 5), vopt(v_eoa, 6),
                                                                     use_kernel); });
         else
             fz::clean([&] { quadriga_lib::get_channels_planar<T>(tx, rx, tp, to, rp, ro, a1, a2, a3, a4, gain, length, M,
-                                                                 v_cf, v_dl, fc, absolute, fake_los,
-                                                                 (outs & 8) ? &v_dop : nullptr, use_kernel); });
+                                                                 v_cf, v_dl, fc, qdt_flags({{"use_absolute_delays", absolute}, {"add_fake_los_path", fake_los}}),
+                                                                 G, (outs & 8) ? &v_dop : nullptr, use_kernel); });
         break;
     }
     default:
@@ -190,7 +209,7 @@ static void run(fz::input &in)
         std::vector<arma::Cube<T>> v_dl;
         const int use_kernel = in.ConsumeIntegralInRange<int>(0, quadriga_lib::quadriga_lib_has_AVX2() ? 2 : 1);
         fz::clean([&] { quadriga_lib::get_channels_multifreq<T>(tx_vec, rx_vec, pos(0), pos(3), pos(6), pos(9), q.fbs, q.lbs, gain,
-                                                                q.length, M, f_in, f_out, v_cf, v_dl, absolute, fake_los, speed,
+                                                                q.length, M, f_in, f_out, v_cf, v_dl, qdt_flags({{"use_absolute_delays", absolute}, {"add_fake_los_path", fake_los}}), speed,
                                                                 use_kernel); });
     }
     }

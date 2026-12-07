@@ -34,6 +34,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "qd_test_flags.hpp"
 
 QD_TEST_DIAG_SWITCH("QD_DIAG_GBSM")
 
@@ -60,8 +61,8 @@ namespace
     {
         po_t o;
         const arma::vec g = (lg != nullptr) ? *lg : arma::vec(r.n_freq(), arma::fill::zeros);
-        quadriga_lib::ssf_paths(r, g, o.gain, o.len, o.M, mob, T, R, kf, &o.aod, &o.eod, &o.aoa, &o.eoa, &o.fbs,
-                                &o.lbs, &o.type, &o.ind, o2);
+        quadriga_lib::ssf_paths(r, g, o.gain, o.len, o.M, mob, T, R, kf, qdt_flags({{"oxygen", o2}}), &o.aod, &o.eod, &o.aoa, &o.eoa, &o.fbs,
+                                &o.lbs, &o.type, &o.ind);
         return o;
     }
 
@@ -583,18 +584,18 @@ TEST_CASE("ssf_paths - auto mobility and optional outputs alone or together give
         const arma::vec *ang[4] = {&d.aod, &d.eod, &d.aoa, &d.eoa};
         for (int q = 0; q < 4; ++q)
         {
-            quadriga_lib::ssf_paths(r, lg, g, l, M, "drift", {}, R, {}, q == 0 ? &v : nullptr,
+            quadriga_lib::ssf_paths(r, lg, g, l, M, "drift", {}, R, {}, {}, q == 0 ? &v : nullptr,
                                     q == 1 ? &v : nullptr, q == 2 ? &v : nullptr, q == 3 ? &v : nullptr);
             CHECK(arma::approx_equal(v, *ang[q], "absdiff", 0.0));
         }
-        quadriga_lib::ssf_paths(r, lg, g, l, M, "drift", {}, R, {}, nullptr, nullptr, nullptr, nullptr, &fb);
-        quadriga_lib::ssf_paths(r, lg, g, l, M, "drift", {}, R, {}, nullptr, nullptr, nullptr, nullptr,
+        quadriga_lib::ssf_paths(r, lg, g, l, M, "drift", {}, R, {}, {}, nullptr, nullptr, nullptr, nullptr, &fb);
+        quadriga_lib::ssf_paths(r, lg, g, l, M, "drift", {}, R, {}, {}, nullptr, nullptr, nullptr, nullptr,
                                 nullptr, &lb);
         CHECK((arma::approx_equal(fb, d.fbs, "absdiff", 0.0) && arma::approx_equal(lb, d.lbs, "absdiff", 0.0)));
-        quadriga_lib::ssf_paths(r, lg, g, l, M, "drift", {}, R, {}, nullptr, nullptr, nullptr, nullptr,
+        quadriga_lib::ssf_paths(r, lg, g, l, M, "drift", {}, R, {}, {}, nullptr, nullptr, nullptr, nullptr,
                                 nullptr, nullptr, &ut);
         CHECK(arma::all(ut == d.type));
-        quadriga_lib::ssf_paths(r, lg, g, l, M, "drift", {}, R, {}, nullptr, nullptr, nullptr, nullptr,
+        quadriga_lib::ssf_paths(r, lg, g, l, M, "drift", {}, R, {}, {}, nullptr, nullptr, nullptr, nullptr,
                                 nullptr, nullptr, nullptr, &u);
         CHECK(arma::all(u == d.ind));
 
@@ -609,7 +610,7 @@ TEST_CASE("ssf_paths - auto mobility and optional outputs alone or together give
         arma::mat lb2(2, 2, arma::fill::value(5.0));
         arma::vec eo(n + 3, arma::fill::value(5.0)), aa(1, arma::fill::value(5.0)), ee;
         arma::u32_vec pt(1, arma::fill::value(5));
-        quadriga_lib::ssf_paths(r, lg, sg, sl, sM, "drift", {}, R, {}, &sa, &eo, &aa, &ee, &sf, &lb2, &pt,
+        quadriga_lib::ssf_paths(r, lg, sg, sl, sM, "drift", {}, R, {}, {}, &sa, &eo, &aa, &ee, &sf, &lb2, &pt,
                                 &st);
         CHECK((sg.memptr() == b_g.data() && sl.memptr() == b_l.data() && sM.memptr() == b_M.data() &&
                sa.memptr() == b_a.data() && sf.memptr() == b_f.data() && st.memptr() == b_t.data()));
@@ -732,6 +733,7 @@ TEST_CASE("ssf_paths - input validation")
     auto call = [&](const rays_t &x, const arma::vec &lgx, const std::string &mob, const arma::vec &T,
                     const arma::vec &R, const arma::vec &k)
     { quadriga_lib::ssf_paths(x, lgx, g, l, M, mob, T, R, k); };
+    CHECK_THROWS_WITH(quadriga_lib::ssf_paths(r, lg, g, l, M, "auto", {}, {}, {}, "bogus"), "Input 'flags' has the unknown flag 'bogus'; allowed: 'oxygen'.");
     auto ok = [&](const rays_t &x, const arma::vec &lgx, const std::string &mob, const arma::vec &T,
                   const arma::vec &R, const arma::vec &k)
     {
@@ -887,7 +889,7 @@ TEST_CASE("ssf_paths - outputs that alias inputs")
     arma::mat g;
     arma::cube M;
     const std::string ph = "phase";
-    CHECK_NOTHROW(quadriga_lib::ssf_paths(keep, lg, g, l, M, ph, T, {}, {}, &a, &e));
+    CHECK_NOTHROW(quadriga_lib::ssf_paths(keep, lg, g, l, M, ph, T, {}, {}, {}, &a, &e));
 
     rays_t x = keep;
     CHECK_THROWS_AS(quadriga_lib::ssf_paths(x, lg, g, l, x.polmat), std::invalid_argument); // polmat is 'rays.polmat'
@@ -899,17 +901,17 @@ TEST_CASE("ssf_paths - outputs that alias inputs")
     CHECK_THROWS_AS(quadriga_lib::ssf_paths(x, lg, g, x.delay, M), std::invalid_argument); // path_length is 'rays.delay'
     CHECK(arma::approx_equal(x.delay, keep.delay, "absdiff", 0.0));
     x = keep;
-    CHECK_THROWS_AS(quadriga_lib::ssf_paths(x, lg, g, l, M, ph, {}, {}, {}, &x.center_freq), std::invalid_argument); // aod is 'rays.center_freq'
+    CHECK_THROWS_AS(quadriga_lib::ssf_paths(x, lg, g, l, M, ph, {}, {}, {}, {}, &x.center_freq), std::invalid_argument); // aod is 'rays.center_freq'
     CHECK(arma::approx_equal(x.center_freq, keep.center_freq, "absdiff", 0.0));
     x = keep;
-    CHECK_THROWS_AS(quadriga_lib::ssf_paths(x, lg, g, l, M, ph, {}, {}, {}, nullptr, nullptr, nullptr, nullptr, &x.rx_pos),
+    CHECK_THROWS_AS(quadriga_lib::ssf_paths(x, lg, g, l, M, ph, {}, {}, {}, {}, nullptr, nullptr, nullptr, nullptr, &x.rx_pos),
                     std::invalid_argument); // fbs_pos is 'rays.rx_pos'
     CHECK(arma::approx_equal(x.rx_pos, keep.rx_pos, "absdiff", 0.0));
     x = keep;
-    CHECK_THROWS_AS(quadriga_lib::ssf_paths(x, lg, g, l, M, ph, T, {}, {}, &a, &a), std::invalid_argument); // eod is 'aod'
+    CHECK_THROWS_AS(quadriga_lib::ssf_paths(x, lg, g, l, M, ph, T, {}, {}, {}, &a, &a), std::invalid_argument); // eod is 'aod'
     arma::vec T2 = T, lg2 = lg;
-    CHECK_THROWS_AS(quadriga_lib::ssf_paths(x, lg, g, l, M, ph, T2, {}, {}, &T2), std::invalid_argument); // aod is 'tx_pos'
-    CHECK_THROWS_AS(quadriga_lib::ssf_paths(x, lg2, g, l, M, ph, T, {}, {}, &lg2), std::invalid_argument); // aod is 'link_gain_dB'
+    CHECK_THROWS_AS(quadriga_lib::ssf_paths(x, lg, g, l, M, ph, T2, {}, {}, {}, &T2), std::invalid_argument); // aod is 'tx_pos'
+    CHECK_THROWS_AS(quadriga_lib::ssf_paths(x, lg2, g, l, M, ph, T, {}, {}, {}, &lg2), std::invalid_argument); // aod is 'link_gain_dB'
     CHECK(arma::approx_equal(T2, T, "absdiff", 0.0));
     x = keep;
     arma::mat on_power(x.power.memptr(), 2, 2, false, true);

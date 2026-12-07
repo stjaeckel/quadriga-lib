@@ -26,7 +26,7 @@ TX = np.array([[0.0, 0.0, 10.0]]).T
 RX = np.array([[60.0, 10.0, 1.5], [-30.0, 80.0, 1.5]]).T
 FC = np.array([3.5e9, 28e9])
 KEYS = ["method", "tx_pos", "rx_pos", "center_freq", "delay", "power", "aod", "eod", "aoa", "eoa", "polmat",
-        "path_type", "tap", "gr_eps", "fbs_pos", "lbs_pos", "fallback"]
+        "path_type", "tap", "gr_eps", "fbs_pos", "lbs_pos", "fallback", "vis_region"]
 
 
 def make_rays():
@@ -95,7 +95,7 @@ class test_case(unittest.TestCase):
         self.assertTrue(np.shares_memory(r5["delay"], r["delay"]))
 
     def test_dict_handling(self):
-        d = {k: v for k, v in self.rays[0].items() if k not in ["gr_eps", "fbs_pos", "lbs_pos", "fallback"]}
+        d = {k: v for k, v in self.rays[0].items() if k not in ["gr_eps", "fbs_pos", "lbs_pos", "fallback", "vis_region"]}
         d["path_type"] = d["path_type"].astype(np.int64)
         d["tap"] = list(d["tap"].astype(float))
         d["delay"] = np.ascontiguousarray(d["delay"][::-1])[::-1]  # non-contiguous view

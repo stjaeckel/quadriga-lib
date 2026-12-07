@@ -12,7 +12,7 @@ fn_tx = 'test_get_channels_from_rays_tx.csv';
 fn_rx = 'test_get_channels_from_rays_rx.csv';
 cleanup = onCleanup( @() delete_files( { fn_tx, fn_rx } ) ); %#ok<NASGU>
 L = make_layout( fn_tx, fn_rx, [ 2e9, 3.5e9 ] );
-L2 = quadriga_lib.init_link_states( L, '38.901', [], false, 2e9, 0, 100, '', 5 );
+L2 = quadriga_lib.init_link_states( L, '38.901', [], [], 2e9, 0, 100, '', 5 );
 rays = quadriga_lib.generate_rays( L2 );
 
 %% Basic call: Tx node fastest, then Rx node, then frequency; 1-based indices
@@ -49,21 +49,21 @@ assertEqual( ch(3).rx_pos, repmat( [ 900; 0; 1.5 ], 1, 3 ) );                   
 ch = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'rays' );
 assertTrue( isfield( ch, 'path_gain' ) );
 assertEqual( size( ch(1).path_gain, 1 ), size( ch(1).coeff, 3 ) );
-rs = quadriga_lib.generate_rays( L2, [], true );
+rs = quadriga_lib.generate_rays( L2, [], 'scatterers' );
 chd = quadriga_lib.get_channels_from_rays( L2, rs, [], [], [ 0, 1, 2 ], 'taps', 'drift' );  % needs the scatterers
 assertEqual( size( chd(1).coeff, 4 ), 3 );
 chp = quadriga_lib.get_channels_from_rays( L2, rs, [], [], [ 0, 1, 2 ], 'taps', 'phase' );
 assertEqual( size( chp(1).coeff ), size( chd(1).coeff ) );
-cho = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, true );   % oxygen absorption
+cho = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, {'oxygen', 'link_gain'} );   % oxygen absorption
 assertEqual( size( cho(1).coeff ), [ 2, 2, n_path ] );
-cha = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, false, true );   % LOS delay in all delays
+cha = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, {'use_absolute_delays', 'link_gain'} );   % LOS delay in all delays
 dist = sqrt( 100^2 + 23.5^2 );
 assertElementsAlmostEqual( cha(1).delay(1, 1, 1), dist / 299792458, 'absolute', 1e-15 );
 chv = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.2 );   % overlap
 assertEqual( size( chv ), [ 1, 8 ] );
-chg = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, false, false, false );   % without link gain: far more power
+chg = quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, {} );   % without link gain: far more power
 assertTrue( sum( abs( chg(1).coeff(:) ).^2 ) > 1e4 * sum( abs( ch2(1).coeff(:) ).^2 ) );
-assertTrue( isequaln( quadriga_lib.get_channels_layout( L2, [], [], 'taps', 'auto', 0.5, false, false ), chg ) );
+assertTrue( isequaln( quadriga_lib.get_channels_layout( L2, [], [], 'taps', 'auto', 0.5, {} ), chg ) );
 L2p = L2;
 L2p.pairing = [ 2; 1 ];                                                         % only the pair (site B, terminal U1): 1-based
 [ ch, chan_ind ] = quadriga_lib.get_channels_from_rays( L2p, rays );
@@ -81,7 +81,7 @@ assertTrue( any( ch(3).path_gain(:) > 0 ) );
 fn_tx_s = 'test_get_channels_from_rays_tx_sectors.csv';
 fn_rx_s = 'test_get_channels_from_rays_rx_sectors.csv';
 cleanup_s = onCleanup( @() delete_files( { fn_tx_s, fn_rx_s } ) ); %#ok<NASGU>
-Ls = quadriga_lib.init_link_states( make_sectors( fn_tx_s, fn_rx_s, [ 2e9, 3.5e9 ] ), '38.901', [], false, 2e9, 0, 100, '', 5 );
+Ls = quadriga_lib.init_link_states( make_sectors( fn_tx_s, fn_rx_s, [ 2e9, 3.5e9 ] ), '38.901', [], [], 2e9, 0, 100, '', 5 );
 rays_s = quadriga_lib.generate_rays( Ls );
 call = @(M, node) quadriga_lib.get_channels_from_rays( M, rays_s, [], node );
 [ full, chan_ind_full ] = quadriga_lib.get_channels_from_rays( Ls, rays_s );
@@ -129,7 +129,7 @@ assertEqual( size( ch ), [ 1, 8 ] );
 
 %% Errors
 assert_throws( @() quadriga_lib.get_channels_from_rays( L2 ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, false, false, true, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.get_channels_from_rays( L2, rays, [], [], [], 'taps', 'auto', 0.5, [], 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out3( L2, rays ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.get_channels_from_rays( 1, rays ), 'Input ''layout'' must be a 1x1 struct.' );
 assert_throws( @() quadriga_lib.get_channels_from_rays( L2, 5 ), 'Input ''rays'' must be a cell array of struct arrays.' );

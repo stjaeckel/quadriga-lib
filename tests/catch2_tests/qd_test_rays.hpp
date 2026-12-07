@@ -30,6 +30,7 @@
 #include <random>
 #include <string>
 #include <vector>
+#include "qd_test_flags.hpp"
 
 namespace
 {
@@ -487,7 +488,7 @@ namespace
         const bool e = in.f.use_eps;
         quadriga_lib::ssf_rays(in.sp, in.f.tx, in.f.rx, in.fc, in.f.lsp, in.st.mu, in.st.sigma, in.cl.delay,
                                in.cl.power, in.cl.aod, in.cl.eod, in.cl.aoa, in.cl.eoa, in.rnd, rays, in.method,
-                               in.i_freq, e ? in.f.eps : arma::cx_mat(), in.pol_variability, in.random_phase);
+                               in.i_freq, e ? in.f.eps : arma::cx_mat(), qdt_flags({{"pol_variability", in.pol_variability}, {"random_phase", in.random_phase}}));
     }
 
     std::vector<quadriga_lib::gbsm_rays> call(const rays_in_t &in)

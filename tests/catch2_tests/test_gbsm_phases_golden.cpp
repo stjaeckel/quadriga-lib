@@ -180,7 +180,7 @@ namespace
             init(sp, g, 7, ph);
             arma::mat rnd[3];
             rnd[0] = quadriga_lib::gbsm_draw(sp, g.type, TX1, rx3, ph, {}, g.set_id);
-            rnd[1] = quadriga_lib::gbsm_draw(sp, g.type, tx3, rx3, ph, {}, g.set_id, "Comb256", {}, {}, true);
+            rnd[1] = quadriga_lib::gbsm_draw(sp, g.type, tx3, rx3, ph, {}, g.set_id, "Comb256", {}, {}, {"dual_mobility", "horizontal"});
             rnd[2] = quadriga_lib::gbsm_draw(sp, g.type, TX1, rx3, ph, {}, g.set_id, "Comb256", fl);
             const char *mode[3] = {"single", "dual", "floor"};
             for (int m = 0; m < 3; ++m)

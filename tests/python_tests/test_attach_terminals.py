@@ -105,17 +105,17 @@ class test_case(unittest.TestCase):
         d = np.linalg.norm(L["rx"]["pos"][:, :, None] - L["tx"]["pos"][:, None, :], axis=0)  # (2, 3): one row per node
         rays = quadriga_lib.layout.generate_rays(L)
         for i_freq, alpha in ((0, 0.0), (1, 15.0)):
-            off, on = f(L, i_freq=i_freq)[2], f(L, i_freq=i_freq, oxygen=True)[2]
+            off, on = f(L, i_freq=i_freq)[2], f(L, i_freq=i_freq, flags=["oxygen"])[2]
             npt.assert_allclose(on - off, -alpha * d / 1000, rtol=0, atol=1e-10)
-            for value in (False, None, np.bool_(False)):
-                npt.assert_allclose(f(L, i_freq=i_freq, oxygen=value)[2], off, rtol=0, atol=1e-10)
-            off, on = (f(L, rule="rsrp", rays=rays, i_freq=i_freq, **kw)[2] for kw in ({}, {"oxygen": True}))
+            for value in ([], None, ()):
+                npt.assert_allclose(f(L, i_freq=i_freq, flags=value)[2], off, rtol=0, atol=1e-10)
+            off, on = (f(L, rule="rsrp", rays=rays, i_freq=i_freq, **kw)[2] for kw in ({}, {"flags": "oxygen"}))
             if i_freq == 0:
                 npt.assert_allclose(on, off, rtol=0, atol=1e-10)
             else:
                 self.assertTrue(np.all(off - on > alpha * d / 1000 - 1e-10))  # no path is shorter than the LOS distance
-        with self.assertRaisesRegex(TypeError, "Input 'oxygen' must be a bool or None"):
-            f(L, oxygen=1)
+        with self.assertRaisesRegex(TypeError, "Input 'flags' must be a str, a list of str or None"):
+            f(L, flags=1)
 
     def test_rsrp_without_rays(self):
         # Omitted rays (None, [], or not given) are generated: the values of the call with the rays of generate_rays, also
@@ -124,10 +124,10 @@ class test_case(unittest.TestCase):
         L = quadriga_lib.layout.init_link_states(dict(self.L, center_freq=np.array([3.5e9, 60e9])), seed=5)
         rays = quadriga_lib.layout.generate_rays(L)
         for i_freq, oxygen, empties in ((0, False, (None, [], "omitted")), (1, True, (None,))):
-            ref = f(L, rule="rsrp", rays=rays, i_freq=i_freq, oxygen=oxygen)
+            ref = f(L, rule="rsrp", rays=rays, i_freq=i_freq, flags=["oxygen"] if oxygen else [])
             for empty in empties:
                 kw = {} if empty == "omitted" else {"rays": empty}
-                node, site, gain_dB = f(L, rule="rsrp", i_freq=i_freq, oxygen=oxygen, **kw)
+                node, site, gain_dB = f(L, rule="rsrp", i_freq=i_freq, flags=["oxygen"] if oxygen else [], **kw)
                 npt.assert_array_equal(node, ref[0])
                 npt.assert_array_equal(site, ref[1])
                 npt.assert_allclose(gain_dB, ref[2], rtol=0, atol=1e-10)

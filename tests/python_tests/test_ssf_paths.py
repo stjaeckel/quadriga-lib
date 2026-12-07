@@ -75,7 +75,7 @@ class test_case(unittest.TestCase):
 
     def test_keywords(self):
         out = gbsm.ssf_paths(rays=self.rays, link_gain_dB=np.array([-90.0]), mobility="auto", tx_pos=None,
-                             rx_pos=None, kf_ratio=None, oxygen=False)
+                             rx_pos=None, kf_ratio=None)
         for a, b in zip(out, self.out):
             npt.assert_array_equal(a, b)
 
@@ -93,10 +93,10 @@ class test_case(unittest.TestCase):
         npt.assert_array_equal(out2[2], out[2])
         g = gbsm.ssf_paths(r, [-90.0], kf_ratio=np.zeros(1))[0]
         npt.assert_array_equal(g[:2, 0], 0.0)  # kf_ratio 0: no LOS and GR
-        g = gbsm.ssf_paths(r, [-90.0], oxygen=True)[0]
+        g = gbsm.ssf_paths(r, [-90.0], flags=["oxygen"])[0]
         self.assertTrue(np.all(g < pg))  # oxygen at 60 GHz
-        npt.assert_array_equal(gbsm.ssf_paths(r, [-90.0], oxygen=np.bool_(True))[0], g)
-        npt.assert_array_equal(gbsm.ssf_paths(r, [-90.0], oxygen=None)[0], pg)
+        npt.assert_array_equal(gbsm.ssf_paths(r, [-90.0], flags="oxygen")[0], g)
+        npt.assert_array_equal(gbsm.ssf_paths(r, [-90.0], flags=None)[0], pg)
         npt.assert_allclose(gbsm.ssf_paths(r, np.array([-80], dtype=np.int32))[0], pg * 10, atol=1e-18, rtol=0)
 
     def test_dict_handling(self):
@@ -125,7 +125,7 @@ class test_case(unittest.TestCase):
             gbsm.ssf_paths({k: v for k, v in r.items() if k != "tap"}, [0.0])
         self.assertIn("Entry 'tap' of 'rays' is missing.", str(ctx.exception))
         with self.assertRaises(TypeError):
-            gbsm.ssf_paths(r, [0.0], oxygen=2.5)
+            gbsm.ssf_paths(r, [0.0], flags=2.5)
         with self.assertRaises(TypeError):
             gbsm.ssf_paths(r)
         with self.assertRaises(TypeError):

@@ -57,7 +57,7 @@ def sector():
             time.sleep(5.0)
         l0, t0 = load(), time.perf_counter()
         chan, _, _, _ = qd.channel.tr38901(bs, ut, "UMi", 7e9, n_ut=4, seed=5, ut=[float("nan")] * 4 + [45.0], links=links,
-                                           link_gain=False)
+                                           flags=["wrap"])
         out.append(dict(links=links, channels=len(chan), time=time.perf_counter() - t0, load_before=l0))
     return out
 

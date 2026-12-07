@@ -31,6 +31,7 @@
 
 #include "qd_test_diag.hpp"
 #include "qd_test_rays.hpp"
+#include "qd_test_flags.hpp"
 QD_TEST_DIAG_SWITCH("QD_DIAG_GBSM")
 
 using Catch::Matchers::Message;
@@ -408,17 +409,17 @@ TEST_CASE("ssf_rays - TR and quadriga rays are swap-reciprocal for mirrored inpu
         arma::cube ph, ra, rb;
         arma::mat x;
         ph = quadriga_lib::gbsm_init(sp, "cluster", 23);
-        a.rnd = quadriga_lib::gbsm_draw(sp, "cluster", a.tx, a.rx, ph, {}, -1, "Comb256", {}, {}, true);
-        b.rnd = quadriga_lib::gbsm_draw(sp, "cluster", b.tx, b.rx, ph, {}, -1, "Comb256", {}, {}, true);
+        a.rnd = quadriga_lib::gbsm_draw(sp, "cluster", a.tx, a.rx, ph, {}, -1, "Comb256", {}, {}, {"dual_mobility", "horizontal"});
+        b.rnd = quadriga_lib::gbsm_draw(sp, "cluster", b.tx, b.rx, ph, {}, -1, "Comb256", {}, {}, {"dual_mobility", "horizontal"});
         ph = quadriga_lib::gbsm_init(sp, "cluster", 23, 0);
-        x = quadriga_lib::gbsm_draw(sp, "cluster", a.tx, a.rx, ph, {}, 0, "Comb256", {}, {}, true);
+        x = quadriga_lib::gbsm_draw(sp, "cluster", a.tx, a.rx, ph, {}, 0, "Comb256", {}, {}, {"dual_mobility", "horizontal"});
         a.rnd_freq.slice(0) = x;
-        x = quadriga_lib::gbsm_draw(sp, "cluster", b.tx, b.rx, ph, {}, 0, "Comb256", {}, {}, true);
+        x = quadriga_lib::gbsm_draw(sp, "cluster", b.tx, b.rx, ph, {}, 0, "Comb256", {}, {}, {"dual_mobility", "horizontal"});
         b.rnd_freq.slice(0) = x;
         ph = quadriga_lib::gbsm_init(sp, "ray", 23, qd ? -1 : 0);
-        x = quadriga_lib::gbsm_draw(sp, "ray", a.tx, a.rx, ph, {}, qd ? -1 : 0, "Comb256", {}, fc, true);
+        x = quadriga_lib::gbsm_draw(sp, "ray", a.tx, a.rx, ph, {}, qd ? -1 : 0, "Comb256", {}, fc, {"dual_mobility", "horizontal"});
         ra = arma::cube(x.memptr(), x.n_rows, x.n_cols, 1);
-        x = quadriga_lib::gbsm_draw(sp, "ray", b.tx, b.rx, ph, {}, qd ? -1 : 0, "Comb256", {}, fc, true);
+        x = quadriga_lib::gbsm_draw(sp, "ray", b.tx, b.rx, ph, {}, qd ? -1 : 0, "Comb256", {}, fc, {"dual_mobility", "horizontal"});
         rb = arma::cube(x.memptr(), x.n_rows, x.n_cols, 1);
         const out_t ca = run(sp, a, method), cb = run(sp, b, method);
         lsp_stats_t sa = make_lsp_stats(a, 262), sb = sa;
@@ -432,9 +433,9 @@ TEST_CASE("ssf_rays - TR and quadriga rays are swap-reciprocal for mirrored inpu
                 INFO(method << ", eta " << (p == 1));
                 std::vector<quadriga_lib::gbsm_rays> A, B;
                 quadriga_lib::ssf_rays(sp, a.tx, a.rx, fc, a.lsp, sa.mu, sa.sigma, ca.delay, ca.power, ca.aod, ca.eod,
-                                       ca.aoa, ca.eoa, ra, A, method, 0, a.eps, p == 1);
+                                       ca.aoa, ca.eoa, ra, A, method, 0, a.eps, qdt_flags({{"pol_variability", p == 1}, {"random_phase", true}}));
                 quadriga_lib::ssf_rays(sp, b.tx, b.rx, fc, b.lsp, sb.mu, sb.sigma, cb.delay, cb.power, cb.aod, cb.eod,
-                                       cb.aoa, cb.eoa, rb, B, method, 0, b.eps, p == 1);
+                                       cb.aoa, cb.eoa, rb, B, method, 0, b.eps, qdt_flags({{"pol_variability", p == 1}, {"random_phase", true}}));
                 double d_ang = 0.0, d_rel = 0.0, d_M = 0.0;
                 for (arma::uword l = 0; l < 6; ++l)
                     for (arma::uword i = 0; i < A[l].n_ray(); ++i)
@@ -466,7 +467,7 @@ TEST_CASE("ssf_rays - quadriga input validation")
     const arma::uword NM = base.N * base.M, b14 = 13 * NM + base.N;
     const std::vector<std::pair<void (*)(rays_in_t &), std::string>> bad = {
         {[](rays_in_t &x) { x.i_freq = 1; }, "Input 'i_freq' must select the first frequency for method 'quadriga'."},
-        {[](rays_in_t &x) { x.pol_variability = true; }, "Input 'pol_variability' applies to the TR methods only."},
+        {[](rays_in_t &x) { x.pol_variability = true; }, "Flag 'pol_variability' applies to the TR methods only."},
         {[](rays_in_t &x) { x.f.lsp(2, 1, 7) = 0.0; }, "Input 'lsp' must be finite and > 0."},
         {[](rays_in_t &x) { x.f.lsp(0, 0, 7) = NAN; },
          "Input 'lsp' must be finite and > 0."}};

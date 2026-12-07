@@ -8,6 +8,7 @@
 
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "quadriga_lib.hpp"
@@ -633,6 +634,49 @@ TEST_CASE("double_mat - Matrix arguments accept lists and matrices of any number
     quadriga_lib::interpolate_pattern(af, azf, azf, Vf, Hf, {}, {0, 0.2, n}, {0, n, 1.5});
     quadriga_lib::interpolate_pattern(af, azf, azf, Vg, Hg, {}, arma::fcube(arma::fvec{0.0f, 0.2f, 3.0f}.memptr(), 3, 1, 1), arma::fvec{0.0f, 3.0f, 1.5f});
     CHECK(arma::abs(Vf - Vg).max() < 1e-5f);
+}
+
+TEST_CASE("flag_list - Named on/off options from a name, a brace list or a vector")
+{
+    using quadriga_lib::flag_list;
+    using Catch::Matchers::Message;
+
+    // Construction forms; the names keep their order
+    const flag_list none, braces_empty = {}, one = "uplink", one_s = std::string("wrap");
+    const flag_list two = {"oxygen", "link_gain"};
+    const std::vector<std::string> names = {"a", "b"};
+    const flag_list from_vec = names, from_tmp = std::vector<std::string>{"c"};
+    CHECK(none.empty());
+    CHECK(braces_empty.empty());
+    CHECK(none.names().empty());
+    CHECK(!one.empty());
+    CHECK(one.names() == std::vector<std::string>{"uplink"});
+    CHECK(one_s.has("wrap"));
+    CHECK(two.names() == std::vector<std::string>{"oxygen", "link_gain"});
+    CHECK(from_vec.names() == names);
+    CHECK(from_tmp.names() == std::vector<std::string>{"c"});
+
+    // has: exact names only
+    CHECK(two.has("oxygen"));
+    CHECK(two.has("link_gain"));
+    CHECK(!two.has("uplink"));
+    CHECK(!two.has("Oxygen"));
+    CHECK(!two.has(""));
+    CHECK(!none.has("oxygen"));
+
+    // check: allowed names in any order and any subset pass; unknown and repeated names throw with the argument name
+    CHECK_NOTHROW(two.check({"link_gain", "oxygen", "uplink"}));
+    CHECK_NOTHROW(none.check({}));
+    CHECK_NOTHROW(none.check({"oxygen"}));
+    CHECK_THROWS_MATCHES(two.check({"oxygen"}), std::invalid_argument,
+                         Message("Input 'flags' has the unknown flag 'link_gain'; allowed: 'oxygen'."));
+    CHECK_THROWS_MATCHES(one.check({"oxygen", "wrap"}, "options"), std::invalid_argument,
+                         Message("Input 'options' has the unknown flag 'uplink'; allowed: 'oxygen', 'wrap'."));
+    CHECK_THROWS_MATCHES(one.check({}), std::invalid_argument,
+                         Message("Input 'flags' has the unknown flag 'uplink'; this function takes no flags."));
+    const flag_list twice = {"oxygen", "wrap", "oxygen"};
+    CHECK_THROWS_MATCHES(twice.check({"oxygen", "wrap"}), std::invalid_argument,
+                         Message("Input 'flags' has the flag 'oxygen' more than once."));
 }
 
 TEST_CASE("Positions and orientations - [1, 3] is one triplet")

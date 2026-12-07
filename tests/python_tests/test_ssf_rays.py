@@ -26,7 +26,7 @@ TX = np.array([[0.0, 0.0, 10.0]]).T
 RX = np.array([[60.0, 10.0, 1.5], [-30.0, 80.0, 1.5], [120.0, -40.0, 7.5]]).T
 FC = np.array([6e9, 30e9])
 KEYS = ["method", "tx_pos", "rx_pos", "center_freq", "delay", "power", "aod", "eod", "aoa", "eoa", "polmat",
-        "path_type", "tap", "gr_eps", "fbs_pos", "lbs_pos", "fallback"]
+        "path_type", "tap", "gr_eps", "fbs_pos", "lbs_pos", "fallback", "vis_region"]
 
 
 def lsps(sp, fc):
@@ -89,7 +89,7 @@ class test_case(unittest.TestCase):
             npt.assert_array_equal(r["tap"][:3], [0, 3, 6])
             self.assertEqual(r["gr_eps"].dtype, np.complex128)
             npt.assert_array_equal(r["gr_eps"], self.gr_eps[l])
-            for k in ["fbs_pos", "lbs_pos", "fallback"]:
+            for k in ["fbs_pos", "lbs_pos", "fallback", "vis_region"]:
                 self.assertEqual(r[k].size, 0)
             npt.assert_allclose(r["power"][0], self.cl[1][l, 0], atol=1e-14, rtol=0)
 
@@ -114,18 +114,17 @@ class test_case(unittest.TestCase):
         cm = self.cm
         r2 = gbsm.ssf_rays(scenpar=self.sp, tx_pos=TX, rx_pos=RX, center_freq=FC, lsp=self.lsp, lsp_mu=self.mu,
                            lsp_sigma=self.sig, delay=cm[0], power=cm[1], aod=cm[2], eod=cm[3], aoa=cm[4], eoa=cm[5],
-                           rnd_ray=self.rr, method="38.901_MF", i_freq=1, gr_eps=self.gr_eps,
-                           pol_variability=False, random_phase=True)
+                           rnd_ray=self.rr, method="38.901_MF", i_freq=1, gr_eps=self.gr_eps)
         npt.assert_array_equal(r2[2]["polmat"], r1[2]["polmat"])
 
     def test_optional_inputs(self):
         r0 = self.mf()
-        r1 = self.mf(pol_variability=None, random_phase=None)
+        r1 = self.mf(flags=None)
         npt.assert_array_equal(r1[2]["polmat"], r0[2]["polmat"])
-        r = self.mf(pol_variability=True)
+        r = self.mf(flags=["pol_variability", "random_phase"])
         self.assertGreater(np.max(np.abs(r[2]["polmat"] - r0[2]["polmat"])), 1e-6)
         npt.assert_array_equal(r[2]["delay"], r0[2]["delay"])
-        r = self.mf(random_phase=np.bool_(False))
+        r = self.mf(flags=[])
         npt.assert_array_equal(r[2]["polmat"][1::2, 2:], 0.0)  # initial phases 0: real matrices
         # Default method "38.901" at one frequency
         cl = self.cm
@@ -181,14 +180,33 @@ class test_case(unittest.TestCase):
             gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps[:, :, None, None])
         self.assertIn("Input 'gr_eps' must have size (n_link, n_freq).", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
-            gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps, pol_variability=True)
-        self.assertIn("Input 'pol_variability' applies to the TR methods only.", str(ctx.exception))
+            gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps, flags=["pol_variability", "random_phase"])
+        self.assertIn("Flag 'pol_variability' applies to the TR methods only.", str(ctx.exception))
         with self.assertRaises(TypeError):
-            gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps, random_phase=2.5)
+            gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps, flags=2.5)
         with self.assertRaises(TypeError):
             gbsm.ssf_rays(*self.args[:13])
         with self.assertRaises(TypeError):
             gbsm.ssf_rays(*self.args, foo=1)
+
+
+
+    def test_sns_trp(self):
+        # Visibility regions at the Tx (TR 38.901 clause 7.6.14.1.3): the shared cluster set with the SNS columns
+        sp = self.sp
+        N = int(sp["NumClusters"]) - 1
+        ph = gbsm.init(sp, "cluster", seed=7, flags="sns_trp")
+        self.assertEqual(ph.shape[1], 13 * N + 5)
+        rc = gbsm.draw(sp, "cluster", TX, RX, ph)
+        rays = gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps, flags=["random_phase", "sns_trp"],
+                             rnd_cluster=rc)
+        for r in rays:
+            self.assertEqual(r["vis_region"].shape, (4, self.n_ray, 2))
+            self.assertTrue(np.all((r["vis_region"][2:] >= 0) & (r["vis_region"][2:] <= 1)))
+        plain = gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps)
+        self.assertEqual(plain[0]["vis_region"].size, 0)
+        with self.assertRaises(ValueError):  # the set with the SNS columns is required
+            gbsm.ssf_rays(*self.args, method="quadriga", gr_eps=self.gr_eps, flags="sns_trp")
 
 
 if __name__ == "__main__":

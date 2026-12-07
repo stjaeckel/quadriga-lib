@@ -21,7 +21,7 @@ pg = [ 1e-6, 2e-6; 3e-7, 4e-7; 5e-8, 6e-8 ];
 M = reshape( 1 : 48, 8, 3, 2 ) / 48;
 pt = [ 0; 1; 2 ];
 fields = { 'method', 'tx_pos', 'rx_pos', 'center_freq', 'delay', 'power', 'aod', 'eod', 'aoa', 'eoa', ...
-    'polmat', 'path_type', 'tap', 'gr_eps', 'fbs_pos', 'lbs_pos', 'fallback' };
+    'polmat', 'path_type', 'tap', 'gr_eps', 'fbs_pos', 'lbs_pos', 'fallback', 'vis_region' };
 
 %% Basic call and values
 rays = quadriga_lib.gbsm_rays_from_paths( fc, tx, rx, fb, lb, pg, pl, M, 'quadriga', pt );

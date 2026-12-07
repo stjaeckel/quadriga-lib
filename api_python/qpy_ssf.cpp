@@ -55,7 +55,7 @@ Cluster delays, powers and angles of a set of links (TR 38.901 clause 7.5 steps 
   (7.6-38), (7.6-39); the coefficient is `sqrt(power)·diag(R_par, -R_perp)/R`, without polarization
   `sqrt(power)·exp(j·arg(R_par))`
 - `NumClusters = 1`: the LOS path only, power 1 in all scenarios, plus the ground reflection if enabled; `rnd` must be
-  empty, `rnd_freq` and `lsp_anchor` are not used
+  empty (or `(n_link, 5)`, the set with `"sns_trp"`), `rnd_freq` and `lsp_anchor` are not used
 - `scenpar`, `lsp`, `rnd` and `rnd_freq` must come from the same scenario; only their sizes are checked
 
 ## Usage:
@@ -72,7 +72,8 @@ delay, power, aod, eod, aoa, eoa, n_active = quadriga_lib.gbsm.ssf_clusters( sce
 - **`lsp`** — LSPs from [[lsp_generate]], slices and units as there; DS, ASD, ASA, ESD, ESA (slices 0, 3 to 6) > 0,
   KF (slice 1) >= 0; `"38.901"`: one frequency, call once per frequency; `(n_link, n_freq, 8)`
 - **`rnd`** — Shared cluster set of [[gbsm.draw]] (`"cluster"`, `set_id = -1`), columns 0 to N-1 in [0, 1];
-  `(n_link, 9·N)`
+  `(n_link, 9·N)`, or `(n_link, 13·N + 5)` for the set drawn with the flag `"sns_trp"` of [[gbsm.init]], of which only
+  the first `9·N` columns are read
 - **`method`** — `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` (clusters as `"38.901"`, `"38.901_MF"`) or
   `"quadriga"`; default: `"38.901"`
 - **`rnd_freq`** — Per-frequency cluster sets of [[gbsm.draw]], slice `k` from `set_id = k` (`"38.901"`: one slice,
@@ -178,7 +179,7 @@ py::tuple ssf_clusters(py::handle scenpar,
 
 /*!MD
 # ssf_rays
-Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clauses 7.6.2.2 and 7.6.16)
+Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clauses 7.6.2.2, 7.6.14.1.3, 7.6.16)
 
 - Splits the clusters of [[ssf_clusters]] into rays and returns one ray dict per link (keys in [[gbsm_rays]]): delays,
   coefficient powers, angles, polarization transfer matrices with initial phases, path types and tap indices; `fbs_pos`,
@@ -216,16 +217,27 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
   bandwidth and the BS array; a tap holds rays of different delays, so wide bands need the rays, not the taps
 - `"quadriga"`: the polarization matrix refers to the end with the larger z, then x, then y (coordinates within 1 mm
   count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get transposed matrices
+- Visibility regions (flag `"sns_trp"`, TR 38.901 clause 7.6.14.1.3, spatial non-stationarity at the TRP; keys
+  `SNS_*`): a cluster, LOS counted as one, is affected if its value x_n < Pr_sns, with Pr_sns per link from
+  Normal(`SNS_mu`, `SNS_sigma`²) truncated to [0, 1] (exact inverse CDF). An affected cluster is fully visible only
+  in a rectangle a × b at one corner of the Tx array, with $V_n = A \exp(-(P_{max} - P_n)/R) + B + \delta_n$ clipped
+  to [0, 1], a/W uniform in [V_n, 1] and b/H = V_n/(a/W) (A, B, R = `SNS_A`, `SNS_B`, `SNS_R`; δ_n of variance
+  `SNS_delta_var`; A = 0 drops the term); P_n in [dB] is the cluster power at the frequency, LOS as a cluster by its
+  K-factor share; the GR ray shares the LOS region
+  - `vis_region` holds the region relative to the array size and to the cluster: the horizontal side as a global
+    azimuth (left or right of the departure azimuth of the cluster), the vertical side up or down, so that each Tx
+    array applies it in its own orientation ([[gbsm.single_link_channel]]); the draws are the same for all
+    frequencies, V_n follows the cluster powers of each frequency
 
 ## Usage:
 ```
 rays = quadriga_lib.gbsm.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu, lsp_sigma, \
-    delay, power, aod, eod, aoa, eoa, rnd_ray, *, method, i_freq, gr_eps, pol_variability, random_phase )
+    delay, power, aod, eod, aoa, eoa, rnd_ray, *, method, i_freq, gr_eps, flags, rnd_cluster )
 ```
 
 ## Inputs:
 - **`scenpar`** — Scenario parameters; used: `NumClusters`, `NumSubPaths`, the `PerCluster*` keys, `GR_enabled`,
-  `PolVar_sigma`
+  `PolVar_sigma`, the `SNS_*` keys with `"sns_trp"`
 - **`tx_pos`** — Tx positions in m; `(3,)` or `(3, n_link)`
 - **`rx_pos`** — Rx positions in m; `(3, n_link)`
 - **`center_freq`** — Carrier frequencies in Hz; `(n_freq,)`
@@ -242,9 +254,15 @@ rays = quadriga_lib.gbsm.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, ls
 - **`i_freq`** — TR methods: index into `center_freq`, 0-based; `"quadriga"`: must be 0; default: 0
 - **`gr_eps`** — Ground permittivity as [[lsp_generate]] returns it (complex); required if `GR_enabled`, else
   ignored; `(n_link, n_freq)`; default: None
-- **`pol_variability`** — TR methods: polarization power variability of clause 7.6.16 on the NLOS rays, with std
-  `PolVar_sigma` (key default 0: no effect); default: `False`
-- **`random_phase`** — `False`: all initial phases 0; default: `True`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
+  `["random_phase"]`; a given list replaces the default list
+  - `"pol_variability"`: TR methods: polarization power variability of clause 7.6.16 on the NLOS rays, with std
+    `PolVar_sigma` (key default 0: no effect)
+  - `"random_phase"`: random initial phases; without it, all initial phases 0
+  - `"sns_trp"`: visibility regions at the Tx (see above), written to the key `vis_region` of the rays; needs
+    `rnd_cluster`; all methods
+- **`rnd_cluster`** — Shared `"cluster"` set of [[gbsm.draw]] drawn with the flag `"sns_trp"` of [[gbsm.init]];
+  required by `"sns_trp"`, else ignored; `(n_link, 13·N + 5)`; default: None
 
 ## Output:
 - **`rays`** — Ray dicts, one per link, TR methods at frequency `i_freq` only; `list` of `n_link` dicts
@@ -274,8 +292,8 @@ py::list ssf_rays(py::handle scenpar,
                   const std::string &method,
                   arma::uword i_freq,
                   py::handle gr_eps,
-                  py::handle pol_variability,
-                  py::handle random_phase)
+                  py::handle flags,
+                  py::handle rnd_cluster)
 {
     const auto scenpar_a = qd_python_dict2scenpar(scenpar, "scenpar");
     const auto tx_pos_a = qd_python_numpy2arma_Mat<double>(tx_pos, true);
@@ -291,10 +309,10 @@ py::list ssf_rays(py::handle scenpar,
     const auto aoa_a = qd_python_numpy2arma_Cube<double>(aoa, true);
     const auto eoa_a = qd_python_numpy2arma_Cube<double>(eoa, true);
     const auto rnd_ray_a = qd_python_numpy2arma_Cube<double>(rnd_ray, true);
-    const bool pol_variability_b = qd_python_flag(pol_variability, false, "pol_variability");
-    const bool random_phase_b = qd_python_flag(random_phase, true, "random_phase");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"random_phase"}, "flags");
 
     const arma::cx_mat gr_eps_a = qd_python_ssf_gr_eps(gr_eps);
+    const arma::mat rnd_cluster_a = rnd_cluster.is_none() ? arma::mat() : qd_python_numpy2arma_Mat<double>(rnd_cluster, true);
 
     // Output dicts in numpy memory, sizes from a completed copy of 'scenpar'; with an invalid 'scenpar' the library
     // call throws its message before any output is needed
@@ -316,12 +334,12 @@ py::list ssf_rays(py::handle scenpar,
         arma::uword N, M, n_ray, n_gen;
         qd_gbsm_ray_layout(sp, N, M, G, n_ray, n_gen);
         const arma::uword n_freq_out = (method == "quadriga") ? center_freq_a.n_elem : 1;
-        rays_py = qd_python_init_gbsm_rays(qd_gbsm_n_link(rx_pos_a), n_ray, n_freq_out, G == 1, false, rays);
+        rays_py = qd_python_init_gbsm_rays(qd_gbsm_n_link(rx_pos_a), n_ray, n_freq_out, G == 1, false, rays,
+                                           flags_l.has("sns_trp"));
     }
 
     quadriga_lib::ssf_rays(scenpar_a, tx_pos_a, rx_pos_a, center_freq_a, lsp_a, lsp_mu_a, lsp_sigma_a, delay_a,
-                           power_a, aod_a, eod_a, aoa_a, eoa_a, rnd_ray_a, rays, method, i_freq, gr_eps_a,
-                           pol_variability_b, random_phase_b);
+                           power_a, aod_a, eod_a, aoa_a, eoa_a, rnd_ray_a, rays, method, i_freq, gr_eps_a, flags_l, rnd_cluster_a);
 
     // The method string cannot be aliased
     for (size_t l = 0; l < rays.size(); ++l)
@@ -358,8 +376,8 @@ Antenna-free paths of one link at one position
   conjugated one). Fallback rays have their longer polyline, also at the positions of `rays`
 - Path gain per frequency: the coefficient power; with `kf_ratio` LOS and GR are rescaled against NLOS so that the
   K-factor of the coefficient powers changes by `kf_ratio`, LOS + NLOS keep their sum; times `10^(link_gain_dB / 10)`;
-  with `oxygen` times the absorption of TR 38.901 clause 7.6.1 (Table 7.6.1-1 at each frequency) over each path's own
-  length, at the carrier only (no in-band variation of eq. (7.6-2))
+  with the flag `"oxygen"` times the absorption of TR 38.901 clause 7.6.1 (Table 7.6.1-1 at each frequency) over each
+  path's own length, at the carrier only (no in-band variation of eq. (7.6-2))
 - The offset τ_Δ of eq. (7.6-1) is not added: NLOS delays with the absolute time of arrival (`abs_toa` of
   [[ssf_clusters]]; [[generate_rays]] always passes it, and all shipped v19 NLOS and O2I files define it) already
   contain it as Δτ. TR 38.901 clause 7.6.3.2 sets τ_Δ = Δτ with clause 7.6.9; its use in clause 7.6.1 is an
@@ -375,7 +393,7 @@ Antenna-free paths of one link at one position
 ## Usage:
 ```
 path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type, ray_ind = \
-    quadriga_lib.gbsm.ssf_paths( rays, link_gain_dB, *, mobility, tx_pos, rx_pos, kf_ratio, oxygen, strict )
+    quadriga_lib.gbsm.ssf_paths( rays, link_gain_dB, *, mobility, tx_pos, rx_pos, kf_ratio, flags, strict )
 ```
 
 ## Inputs:
@@ -385,7 +403,8 @@ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type,
   need [[ssf_scatterers]]); default: `"auto"`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in m; `None`: the positions of `rays`; `(3,)`; default: None
 - **`kf_ratio`** — KF(position) / KF(drop), >= 0, per frequency; `None`: 1; `(n_freq,)`; default: None
-- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; default: `False`
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` = none
+  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -410,7 +429,7 @@ py::tuple ssf_paths(const py::dict &rays,
                     py::handle tx_pos,
                     py::handle rx_pos,
                     py::handle kf_ratio,
-                    py::handle oxygen,
+                    py::handle flags,
                     const py::handle &strict)
 {
     const auto rays_a = qd_python_dict2gbsm_rays(rays, "rays", strict);
@@ -418,7 +437,7 @@ py::tuple ssf_paths(const py::dict &rays,
     const auto tx_pos_a = qd_python_numpy2arma_Col<double>(tx_pos, true);
     const auto rx_pos_a = qd_python_numpy2arma_Col<double>(rx_pos, true);
     const auto kf_ratio_a = qd_python_numpy2arma_Col<double>(kf_ratio, true);
-    const bool oxygen_b = qd_python_flag(oxygen, false, "oxygen");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     // Outputs of unknown size (n_path), copied after the call
     arma::mat path_gain, fbs_pos, lbs_pos;
@@ -428,8 +447,8 @@ py::tuple ssf_paths(const py::dict &rays,
     arma::uvec ray_ind;
     quadriga_lib::ssf_paths(rays_a, link_gain_dB_a, path_gain, path_length, polmat, mobility,
                             tx_pos_a, rx_pos_a,
-                            kf_ratio_a, &aod, &eod, &aoa, &eoa, &fbs_pos, &lbs_pos,
-                            &path_type, &ray_ind, oxygen_b);
+                            kf_ratio_a, flags_l, &aod, &eod, &aoa, &eoa, &fbs_pos, &lbs_pos,
+                            &path_type, &ray_ind);
 
     return py::make_tuple(qd_python_copy2numpy(&path_gain), qd_python_copy2numpy(&path_length),
                           qd_python_copy2numpy(&polmat), qd_python_copy2numpy(&aod), qd_python_copy2numpy(&eod),

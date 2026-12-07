@@ -33,7 +33,7 @@ def read(name):
 
 def draw(sp, fc, seed):
     # LSPs, ground permittivity, EoD offset, absolute TOA and the random values of one scenario at the links
-    phase = gbsm.init(sp, "lsf", seed=seed, remove_bias=False)
+    phase = gbsm.init(sp, "lsf", seed=seed, flags=["horizontal"])
     lsp, abs_toa, gr_eps, eod, _, _ = gbsm.lsp_generate(sp, np.array(fc), TX, RX, gbsm.draw(sp, "lsf", TX, RX, phase))
     rnd = gbsm.draw(sp, "cluster", TX, RX, gbsm.init(sp, "cluster", seed=seed))
     rnd_f = np.stack([gbsm.draw(sp, "cluster", TX, RX, gbsm.init(sp, "cluster", seed=seed, set_id=k), set_id=k)
@@ -239,7 +239,7 @@ class test_case(unittest.TestCase):
         self.assertIn("Input 'method' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             f(self.sp, TX, RX, self.lsp, self.rnd[:, 1:], method="quadriga")
-        self.assertIn("Input 'rnd' must have size [n_link, 108].", str(ctx.exception))
+        self.assertIn("Input 'rnd' must have size [n_link, 108] or [n_link, 161].", str(ctx.exception))
         with self.assertRaises(TypeError):
             f(self.sp, TX, RX, self.lsp)
         with self.assertRaises(TypeError):

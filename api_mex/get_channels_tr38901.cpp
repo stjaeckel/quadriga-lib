@@ -25,7 +25,7 @@ Generate the channels of a TR 38.901 scenario in one call
 ```
 [ chan, gain_dB, layout, chan_ind ] = quadriga_lib.get_channels_tr38901( bs_array, ut_array, ...
     scenario, center_freq, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, ...
-    los, output, attach, links, link_gain, uplink, oxygen, wrap, o2i_low, bandwidth, n_ray_max, ...
+    los, output, attach, links, flags, o2i_low, bandwidth, n_ray_max, ...
     ut_pos, config_dirs );
 ```
 
@@ -70,15 +70,20 @@ Simulation settings:
 - **`attach`** — How the serving sector is chosen: `'large_scale'` (coupling gain) or `'rsrp'` (Notes); default: `'large_scale'`
 - **`links`** — Which links are returned: `'serving'`, the serving sector of each UT; `'site'`, all sectors of its
   serving site; `'all'`, all BS sectors, e.g. for interference studies (Outputs); default: `'serving'`
-- **`link_gain`** — false: without path loss, building loss and shadow fading, so that the power is that of the
-  antennas and the small-scale fading; `gain_dB` and the serving sector still include them; default: true
-- **`uplink`** — true: the uplink, with the UT as Tx (Notes); default: false
-- **`oxygen`** — true: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving
-  sector (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays with
-  `link_gain` = false; default: false
-- **`wrap`** — false: no wrap-around (`layout` without wrap vectors), each link uses the real site, e.g. for
-  the power along a line from one site; the random UTs are still dropped in the cells of the site cluster; no effect for InH and
-  InF; default: true
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default (omitted or `[]`): `{'link_gain', 'wrap'}`; `{}` = none; a given list replaces the default list
+  - `'link_gain'`: path loss, building loss and shadow fading in the channels; without it, the power is that of the
+    antennas and the small-scale fading; `gain_dB` and the serving sector always include them
+  - `'uplink'`: the uplink, with the UT as Tx (Notes)
+  - `'oxygen'`: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving sector
+    (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays without
+    `'link_gain'`
+  - `'wrap'`: wrap-around images; without it (`layout` without wrap vectors), each link uses the real site, e.g. for
+    the power along a line from one site; the random UTs are still dropped in the cells of the site cluster; no effect
+    for InH and InF
+  - `'sns_trp'`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause
+    7.6.14.1.3; flag `'sns_trp'` of [[init_link_states]]) in the channels and, with `attach` = `'rsrp'`, in the
+    choice of the serving sector
 - **`o2i_low`** — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   NaN = the TR 38.901 value (50 % in UMa and UMi); no effect for RMa and SMa (one building model); not for InH, InF;
   default: NaN
@@ -87,7 +92,7 @@ Simulation settings:
 - **`ut_pos`** — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the origin), e.g. a
   line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs
   per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a
-  site (with `wrap`, also of a wrap image) has no link and raises an error; `[3, n_pos]`; default: `[]`
+  site (with `'wrap'`, also of a wrap image) has no link and raises an error; `[3, n_pos]`; default: `[]`
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: `{}`
 
 ## Outputs:
@@ -99,7 +104,7 @@ Simulation settings:
   - UTs in order: those of `ut_pos` in column order, then the drop: the first `n_ut` were dropped in cell 1 (site BS1,
     sector 0), the next `n_ut` in cell 2, …; the serving sector is the one with the highest gain, often not the cell of
     the drop. The name says it too, e.g. `'BS5:0_UT11'` = site BS5, sector 0, UT 11
-  - Coefficients and delays `[n_ut_port, n_bs_port, n_tap, n_snap]` (downlink; `uplink` swaps the first two)
+  - Coefficients and delays `[n_ut_port, n_bs_port, n_tap, n_snap]` (downlink; `'uplink'` swaps the first two)
 - **`gain_dB`** — Received power over transmitted power in dB, of each UT from each BS sector;
   `[n_ut_total, n_bs_node]`
   - `attach` = `'large_scale'`: the coupling gain: path loss, shadow fading, building loss and the antenna gains,
@@ -127,10 +132,10 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 10, 1 );
 % One site, 100 ms
 chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, [], [], [], [], 0.1 );
 
-% 4 outdoor UTs on a line from the site at (0, 0) (input 26, ut_pos), without wrap-around (input 22)
+% 4 outdoor UTs on a line from the site (input 23, ut_pos), without wrap-around (input 19, flags)
 P = [ 50, 100, 200, 400; 0, 0, 0, 0; 1.5, 1.5, 1.5, 1.5 ];
 chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], 0, [], '', ...
-    [], [], [], [], [], [], [], false, [], [], [], P );
+    [], [], [], [], 'link_gain', [], [], [], P );
 ```
 
 ## Notes:
@@ -192,7 +197,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 3 || nrhs > 27)
+    if (nrhs < 3 || nrhs > 24)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 4)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -215,22 +220,19 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string output = (nrhs < 16) ? std::string("taps") : qd_mex_get_string(prhs[15], "taps", "output");
     const std::string attach = (nrhs < 17) ? std::string("large_scale") : qd_mex_get_string(prhs[16], "large_scale", "attach");
     const std::string links = (nrhs < 18) ? std::string("serving") : qd_mex_get_string(prhs[17], "serving", "links");
-    const bool link_gain = (nrhs < 19) ? true : qd_mex_get_scalar<bool>(prhs[18], "link_gain", true);
-    const bool uplink = (nrhs < 20) ? false : qd_mex_get_scalar<bool>(prhs[19], "uplink", false);
-    const bool oxygen = (nrhs < 21) ? false : qd_mex_get_scalar<bool>(prhs[20], "oxygen", false);
-    const bool wrap = (nrhs < 22) ? true : qd_mex_get_scalar<bool>(prhs[21], "wrap", true);
-    const double o2i_low = (nrhs < 23) ? NAN : qd_mex_get_scalar<double>(prhs[22], "o2i_low", NAN);
-    const double bandwidth = (nrhs < 24) ? 0.0 : qd_mex_get_scalar<double>(prhs[23], "bandwidth", 0.0);
-    const arma::uword n_ray_max = (nrhs < 25) ? 100 : qd_mex_get_scalar<arma::uword>(prhs[24], "n_ray_max", 100);
-    const arma::mat ut_pos = (nrhs < 26) ? arma::mat() : qd_mex_get_Mat<double>(prhs[25], false, "ut_pos");
-    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 27) ? nullptr : prhs[26]);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 19) ? nullptr : prhs[18], {"link_gain", "wrap"}, "flags");
+    const double o2i_low = (nrhs < 20) ? NAN : qd_mex_get_scalar<double>(prhs[19], "o2i_low", NAN);
+    const double bandwidth = (nrhs < 21) ? 0.0 : qd_mex_get_scalar<double>(prhs[20], "bandwidth", 0.0);
+    const arma::uword n_ray_max = (nrhs < 22) ? 100 : qd_mex_get_scalar<arma::uword>(prhs[21], "n_ray_max", 100);
+    const arma::mat ut_pos = (nrhs < 23) ? arma::mat() : qd_mex_get_Mat<double>(prhs[22], false, "ut_pos");
+    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 24) ? nullptr : prhs[23]);
 
     std::vector<quadriga_lib::channel<double>> chan;
     arma::mat gain_dB;
     quadriga_lib::layout layout;
     arma::umat chan_ind;
     CALL_QD(chan = quadriga_lib::get_channels_tr38901(bs_array, ut_array, scenario, center_freq, n_ut, seed, spacing, grid, area, bs, ut,
-                                                      indoor, time_grid, method, los, output, attach, links, link_gain, uplink, oxygen, wrap, o2i_low,
+                                                      indoor, time_grid, method, los, output, attach, links, flags, o2i_low,
                                                       bandwidth, n_ray_max, ut_pos, config_dirs,
                                                       (nlhs > 1) ? &gain_dB : nullptr, (nlhs > 2) ? &layout : nullptr,
                                                       (nlhs > 3) ? &chan_ind : nullptr));

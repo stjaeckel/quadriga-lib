@@ -7,6 +7,7 @@
 #include "qd_helpers_shared.hpp"
 #include "qd_helpers_arrayant.hpp"
 #include "qd_helpers_gbsm.hpp"
+#include "qd_helpers_sns.hpp"
 
 #include <algorithm>
 #include <any>
@@ -35,6 +36,16 @@ Channel coefficients of one link at one frequency over one segment
 - `"phase"`: [[get_channels_planar]] with the arrays at the positions of `rays` and the orientations of the snapshot;
   delays, path lengths and angles stay those of the ray-data positions. `"drift"`: [[get_channels_spherical]] with the
   arrays at the positions and orientations of the snapshot
+- Visibility regions (`vis_region` of the rays, flag `"sns_trp"` of [[ssf_rays]], TR 38.901 clause 7.6.14.1.3): each
+  ray reaches Tx element `e` with the amplitude factor $\sqrt{\alpha_e}$, $\alpha_e = \exp(-C d_e / D)$, C = 13 (eq.
+  (7.6-58)), per element and ray before the port weights (input `tx_element_gain` of [[get_channels_planar]] or
+  [[get_channels_spherical]]), computed per distinct Tx orientation; d_e is the distance of the element from the visible
+  rectangle a × b, D the distance from the inner corner of the rectangle to the opposite corner of the array
+  - Each Tx array maps the region to its own axes: horizontal, the direction of largest spread of its element
+    positions in the local x-y plane, vertical, the local z-axis, with W and H the spans of [[calc_aperture]]; the
+    visible side is the end of the horizontal axis that points to the azimuth of the region (in the GCS, with
+    `tx_orientation`) and the upper or lower end of the vertical axis, so co-sited sectors share the region but see it
+    from their own orientation; a single element or a point array gives α = 1
 - `"taps"`: the rays summed per tap index, taps in ascending index, one tap per distinct index of the kept rays (fixed
   per call); LOS and GR taps are present whenever `rays` holds them, also at zero power. The delay of a tap per
   element pair is the mean of the rays' delays weighted by `rays.power` at `i_freq` (equal weights where they sum to
@@ -69,8 +80,7 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
     const double_mat &rx_orientation = {},
     const double_list &kf_ratio = {},
     const double_mat &ray_loss_dB = {},
-    bool oxygen = false,
-    bool use_absolute_delays = false);
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -90,8 +100,9 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
   [[screen_loss]]; positive values attenuate (a loss, unlike `link_gain_dB`), a negative value is a gain, Inf gives
   zero power, NaN and -Inf throw; one row per ray of `rays`, also for rays that are not kept (no effect); omitted: 0;
   `[n_ray, n_snap]` or `[n_ray, 1]`
-- **`oxygen`** *(optional)* — Oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
-- **`use_absolute_delays`** *(optional)* — Include the LOS delay in all delays (`"phase"`: of the ray-data positions)
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default: none
+  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
+  - `"use_absolute_delays"`: include the LOS delay in all delays (`"phase"`: of the ray-data positions)
 
 ## Returns:
 - Channel object: `center_freq` `[1]`; `tx_pos`, `rx_pos` (the snapshot positions), `tx_orientation`,
@@ -136,8 +147,7 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
                                                                      const double_mat &rx_orientation_in,
                                                                      const double_list &kf_ratio_in,
                                                                      const double_mat &ray_loss_dB_in,
-                                                                     bool oxygen,
-                                                                     bool use_absolute_delays)
+                                                                     const flag_list &flags)
 {
     const arma::mat tx_pos = tx_pos_in.view<double>();
     const arma::mat rx_pos = rx_pos_in.view<double>();
@@ -162,6 +172,9 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
         throw std::invalid_argument("Input 'link_gain_dB' cannot be empty.");
     if (!link_gain_dB.is_finite())
         throw std::invalid_argument("Input 'link_gain_dB' must be finite.");
+    flags.check({"oxygen", "use_absolute_delays"});
+    const flag_list ox_flags = flags.has("oxygen") ? flag_list("oxygen") : flag_list(),               // for ssf_paths
+        abs_flags = flags.has("use_absolute_delays") ? flag_list("use_absolute_delays") : flag_list(); // for get_channels_*
     // Positions and orientations as [3, n] (qd_gbsm_cols: [1, 3] is one snapshot); empty = omitted
     const char *pn[4] = {"tx_pos", "rx_pos", "tx_orientation", "rx_orientation"};
     const arma::mat *pp[4] = {&tx_pos, &rx_pos, &tx_orientation, &rx_orientation};
@@ -224,6 +237,18 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
         rr.fbs_pos = rays.fbs_pos.cols(kept), rr.lbs_pos = rays.lbs_pos.cols(kept);
     if (!rays.fallback.empty())
         rr.fallback = rays.fallback.elem(kept);
+    if (!rays.vis_region.empty() && n_kept > 0)
+        rr.vis_region.set_size(4, n_kept, 1), rr.vis_region.slice(0) = rays.vis_region.slice(i_freq).cols(kept);
+
+    // Visibility regions (TR 38.901 clause 7.6.14.1.3): complex Tx element gains sqrt(alpha) of the kept rays for one Tx
+    // orientation; empty without regions or when all elements see all rays
+    auto tx_gain = [&](const arma::vec &To)
+    {
+        arma::cx_mat Gt;
+        if (!rr.vis_region.empty())
+            qd_sns_tx_gain(tx_array.element_pos, tx_array.e_theta.n_slices, To.memptr(), rr.vis_region.slice(0), Gt);
+        return Gt;
+    };
 
     // Output object: positions and orientations as columns [3, n_snap]
     channel<double> c;
@@ -332,8 +357,7 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
                 arma::mat pg;
                 arma::cube pM;
                 const arma::vec lg_t = {lg(t)}, kf_t = {kf(t)};
-                ssf_paths(rr, lg_t, pg, L_ph, pM, "phase", {}, {}, !kf_ratio.empty() ? kf_t : arma::vec(), nullptr,
-                          nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, oxygen);
+                ssf_paths(rr, lg_t, pg, L_ph, pM, "phase", {}, {}, !kf_ratio.empty() ? kf_t : arma::vec(), ox_flags);
                 if (n_kept > 0) // col(0) of a [0, 1] matrix would bind a null reference
                     g_ph[t] = pg.col(0);
             }
@@ -351,7 +375,7 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
         {
             const arma::vec To = c.tx_orientation.col(t), Ro = c.rx_orientation.col(t);
             get_channels_planar(tx_array, rx_array, rays.tx_pos, To, rays.rx_pos, Ro, rr.aod, rr.eod, rr.aoa, rr.eoa,
-                                ones, L_ph, M0, u_c[t], u_dl[t], fc, use_absolute_delays);
+                                ones, L_ph, M0, u_c[t], u_dl[t], fc, abs_flags, tx_gain(To));
         };
         const int n_o = (int)o_start.size();
         loop(n_o, n_o > 1 && (arma::uword)n_o * n_kept * n_rx * n_tx >= L_chan,
@@ -411,15 +435,15 @@ quadriga_lib::channel<double> quadriga_lib::gbsm_single_link_channel(const array
         {
             arma::cube pM;
             const arma::vec T = c.tx_pos.col(t), R = c.rx_pos.col(t), lg_t = {lg(t)}, kf_t = {kf(t)};
-            ssf_paths(rr, lg_t, pg, pl, pM, "drift", T, R, !kf_ratio.empty() ? kf_t : arma::vec(), &aod, &eod, &aoa, &eoa,
-                      &fbs, &lbs, nullptr, nullptr, oxygen);
+            ssf_paths(rr, lg_t, pg, pl, pM, "drift", T, R, !kf_ratio.empty() ? kf_t : arma::vec(), ox_flags,
+                      &aod, &eod, &aoa, &eoa, &fbs, &lbs);
             M = arma::mat(pM.slice_memptr(0), 8, n_kept);
             if (!loss_lin.empty() && n_kept > 0)
                 pg.col(0) %= loss_lin.col(loss_lin.n_cols == 1 ? 0 : t);
             const arma::vec g = (n_kept > 0) ? arma::vec(pg.col(0)) : arma::vec();
             const arma::vec To = c.tx_orientation.col(t), Ro = c.rx_orientation.col(t);
             get_channels_spherical<double>(tx_array, rx_array, T, To, R, Ro, fbs, lbs, g, pl, M, cc, dl, fc,
-                                           use_absolute_delays, false, nullptr, nullptr, nullptr, nullptr, 1);
+                                           abs_flags, tx_gain(To), nullptr, nullptr, nullptr, nullptr, 1);
             if (with_gr)
                 gr_pos.col(t) = fbs.col(i_gr(0));
         }

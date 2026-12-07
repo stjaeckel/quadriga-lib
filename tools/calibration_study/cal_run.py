@@ -123,7 +123,7 @@ def run_case(name, c, n_drop, n_total, seed0):
             Ls["links"] = links
             Ls["pairing"] = np.vstack((site, np.arange(n_ut)))
             chan, index = qd.layout.get_channels_from_rays(Ls, [rays[k] for k in lk], i_link=lk, output="taps",
-                                                           link_gain=False)
+                                                           flags=[])
             lap("channels", t0)
             t0 = time.perf_counter()
             n_prb = int(round(0.9 * c["bw"] / (12 * c["scs"])))

@@ -25,7 +25,7 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
 ## Usage:
 ```
 [ channels, chan_ind ] = quadriga_lib.get_channels_from_rays( layout, rays, i_link, i_tx_node, times, ...
-    output, mobility, overlap, oxygen, use_absolute_delays, link_gain );
+    output, mobility, overlap, flags );
 ```
 
 ## Inputs:
@@ -43,10 +43,12 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   `'quadriga'`); default: `'auto'`
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
-- **`oxygen`** — Oxygen absorption of TR 38.901 clause 7.6.1; default: `false`
-- **`use_absolute_delays`** — Include the LOS delay in all delays; default: `false`
-- **`link_gain`** — false: the link gain is left out (0 dB), so the coefficients have no path loss, O2I loss and
-  shadow fading; the K-factor ratio stays; default: true
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default (omitted or `[]`): `{'link_gain'}`; `{}` = none; a given list replaces the default list
+  - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1
+  - `'use_absolute_delays'`: include the LOS delay in all delays
+  - `'link_gain'`: the link gain in the coefficients; without it the link gain is left out (0 dB), so the coefficients
+    have no path loss, O2I loss and shadow fading; the K-factor ratio stays
 
 ## Outputs:
 - **`channels`** — Channels, struct array, fields in [[channel]]; `[1, n_channel]`
@@ -71,7 +73,9 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
 - **Antennas**: [[gbsm_single_link_channel]] with the node antennas at the frequency (entry `i_freq` of the `1xN`
   struct array of the antenna in `layout.antenna`, or its one entry for all bands) and the Tx positions moved by the
   wrap image of the link. Nodes without an antenna and antennas that are not evaluated use the generic antenna; an
-  antenna spaced in wavelengths or with a `grip` that is not evaluated raises an error
+  antenna spaced in wavelengths or with a `grip` that is not evaluated raises an error. Rays with `vis_region` apply
+  the visibility regions at the Tx array of each node in its own orientation, so the sectors of a site share the
+  regions of their link
 - **Frequencies**: rays with `n_freq` entries are used as entry `i_freq` (TR methods), rays with one entry at frequency
   `i_freq` (`'quadriga'`)
 - **Segments**: the snapshots of a segment are those whose row (see [[sample_track]]) is in it; each segment also covers
@@ -94,7 +98,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 2 || nrhs > 11)
+    if (nrhs < 2 || nrhs > 9)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 2)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -107,15 +111,12 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string output = (nrhs < 6) ? std::string("taps") : qd_mex_get_string(prhs[5], "taps", "output");
     const std::string mobility = (nrhs < 7) ? std::string("auto") : qd_mex_get_string(prhs[6], "auto", "mobility");
     const double overlap = (nrhs < 8) ? 0.5 : qd_mex_get_scalar<double>(prhs[7], "overlap", 0.5);
-    const bool oxygen = (nrhs < 9) ? false : qd_mex_get_scalar<bool>(prhs[8], "oxygen", false);
-    const bool use_absolute_delays = (nrhs < 10) ? false : qd_mex_get_scalar<bool>(prhs[9], "use_absolute_delays", false);
-    const bool link_gain = (nrhs < 11) ? true : qd_mex_get_scalar<bool>(prhs[10], "link_gain", true);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 9) ? nullptr : prhs[8], {"link_gain"}, "flags");
 
     std::vector<quadriga_lib::channel<double>> channels;
     arma::umat chan_ind;
     arma::umat *p_chan_ind = (nlhs > 1) ? &chan_ind : nullptr;
-    CALL_QD(channels = quadriga_lib::get_channels_from_rays(layout, rays, i_link, i_tx_node, times, output, mobility, overlap, oxygen, use_absolute_delays,
-                                                            link_gain, p_chan_ind));
+    CALL_QD(channels = quadriga_lib::get_channels_from_rays(layout, rays, i_link, i_tx_node, times, output, mobility, overlap, flags, p_chan_ind));
 
     plhs[0] = qd_mex_channel2struct(channels);
     if (nlhs > 1)

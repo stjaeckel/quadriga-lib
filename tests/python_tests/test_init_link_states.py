@@ -123,13 +123,13 @@ class test_case(unittest.TestCase):
 
     def test_optional_inputs(self):
         L = self.L
-        L7 = quadriga_lib.layout.init_link_states(L, method="38.901_MF", o2i_low=0.5, pol_variability=True, anchor_freq=3e9,
+        L7 = quadriga_lib.layout.init_link_states(L, method="38.901_MF", o2i_low=0.5, flags=["pol_variability"], anchor_freq=3e9,
                                                   sos_preset="Comb256", seed=5)
         self.assertEqual((L7["links"]["method"], L7["links"]["anchor_freq"], L7["links"]["sos_preset"]), ("38.901_MF", 3e9, "Comb256"))
         self.assertIs(L7["links"]["pol_variability"], True)
         L8 = quadriga_lib.layout.init_link_states(L, method="quadriga", seed=5)
         self.assertEqual((L8["links"]["method"], L8["links"]["sos_preset"]), ("quadriga", "Comb256"))  # the default of this method
-        L9 = quadriga_lib.layout.init_link_states(L, method="38.901", o2i_low=None, pol_variability=None, anchor_freq=np.float32(2e9),
+        L9 = quadriga_lib.layout.init_link_states(L, method="38.901", o2i_low=None, flags=None, anchor_freq=np.float32(2e9),
                                                   sos_preset="", seed=np.uint8(5), config_dirs=None)
         self.assertTrue(same(L9, quadriga_lib.layout.init_link_states(L, seed=5)))
         self.assertTrue(same(quadriga_lib.layout.init_link_states(layout_in=L, seed=5, config_dirs=[]), L9))  # the shipped folder is added
@@ -169,8 +169,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.init_link_states(L, "38.901")
         with self.assertRaises(TypeError):
             quadriga_lib.layout.init_link_states(1)
-        with self.assertRaisesRegex(TypeError, "Input 'pol_variability' must be a bool or None"):
-            quadriga_lib.layout.init_link_states(L, pol_variability=1)
+        with self.assertRaisesRegex(TypeError, "Input 'flags' must be a str, a list of str or None"):
+            quadriga_lib.layout.init_link_states(L, flags=1)
         with self.assertRaises(ValueError):  # config_dirs must be str or a list of str
             quadriga_lib.layout.init_link_states(L, config_dirs=5)
         with self.assertRaisesRegex(ValueError, "method"):  # C++
@@ -183,6 +183,17 @@ class test_case(unittest.TestCase):
         L0 = quadriga_lib.layout.csv_read(self.fn_tx, self.fn_rx)[0]
         with self.assertRaisesRegex(ValueError, "center_freq"):  # C++: no frequencies
             quadriga_lib.layout.init_link_states(L0)
+
+
+
+    def test_sns_trp(self):
+        # The flag is stored in the links; generate_rays then writes the visibility regions
+        L2 = quadriga_lib.layout.init_link_states(self.L, seed=5, flags="sns_trp")
+        self.assertTrue(L2["links"]["sns_trp"])
+        self.assertFalse(quadriga_lib.layout.init_link_states(self.L, seed=5)["links"]["sns_trp"])
+        rays = quadriga_lib.layout.generate_rays(L2)
+        r = rays[0][0]
+        self.assertEqual(r["vis_region"].shape, (4, r["delay"].size, 1))
 
 
 if __name__ == "__main__":

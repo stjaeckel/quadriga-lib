@@ -355,7 +355,7 @@ namespace quadriga_lib
     // - Applies delay-induced phase rotation analytically at each output carrier frequency
     // - When remove_delay_phase is true (default), undoes the delay phase baked in by get_channels_multifreq
     //   before interpolation, then re-applies it at the output frequency; set to false for pure envelope inputs
-    // - With remove_delay_phase, the channels must be generated with use_absolute_delays = true (the coefficients of
+    // - With remove_delay_phase, the channels must be generated with the flag "use_absolute_delays" (the coefficients of
     //   get_channels_* carry the phase of the absolute path length)
     // - Delays are taken from delay[0] only (frequency-independent geometry); supports [n_rx, n_tx, n_path]
     //   or broadcastable [1, 1, n_path]
@@ -563,8 +563,8 @@ namespace quadriga_lib
         arma::Cube<std::complex<dtype>> &coeff, // Output: Channel coefficients, tensor of size [n_rx, n_tx, n_path]
         arma::Cube<dtype> &delay,               // Output: Propagation delay in seconds, tensor of size [n_rx, n_tx, n_path]
         double center_freq = 0.0,               // Center frequency in [Hz]; 0 or NaN: no delay phase
-        bool use_absolute_delays = false,       // Option: If true, the LOS delay is included for all paths
-        bool add_fake_los_path = false,         // Option: Add one path, slot 0 = LOS path (zero power if none was present)
+        const flag_list &flags = {},            // Options "use_absolute_delays" (LOS delay in all paths), "add_fake_los_path" (slot 0 = LOS path); default: none
+        const arma::Mat<std::complex<dtype>> &tx_element_gain = {}, // Optional: complex gain per Tx element and input path, before the port weights; [n_tx_elem, n_path]; empty = 1
         arma::Cube<dtype> *aod = nullptr,       // Optional output: Azimuth of Departure angles in [rad], Size [n_rx, n_tx, n_path]
         arma::Cube<dtype> *eod = nullptr,       // Optional output: Elevation of Departure angles in [rad], Size [n_rx, n_tx, n_path]
         arma::Cube<dtype> *aoa = nullptr,       // Optional output: Azimuth of Arrival angles in [rad], Size [n_rx, n_tx, n_path]
@@ -591,8 +591,8 @@ namespace quadriga_lib
         std::vector<arma::Cube<std::complex<dtype>>> &coeff,           // Output: Channel coefficients, vector (n_snap) of tensors [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> &delay,                         // Output: Propagation delay in seconds, vector (n_snap) of tensors [n_rx, n_tx, n_path]
         double center_freq = 0.0,                                      // Center frequency in [Hz]; 0 or NaN: no delay phase
-        bool use_absolute_delays = false,                              // Option: If true, the LOS delay is included for all paths
-        bool add_fake_los_path = false,                                // Option: Add one path, slot 0 = LOS path (zero power if none was present)
+        const flag_list &flags = {},                                   // Options "use_absolute_delays" (LOS delay in all paths), "add_fake_los_path" (slot 0 = LOS path); default: none
+        const arma::Mat<std::complex<dtype>> &tx_element_gain = {},                    // Optional: complex gain per Tx element and input path, before the port weights; [n_tx_elem, n_path], the same for all snapshots; empty = 1
         std::vector<arma::Cube<dtype>> *aod = nullptr,                 // Optional output: Azimuth of Departure angles in [rad], vector (n_snap) of tensors [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> *eod = nullptr,                 // Optional output: Elevation of Departure angles in [rad], vector (n_snap) of tensors [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> *aoa = nullptr,                 // Optional output: Azimuth of Arrival angles in [rad], vector (n_snap) of tensors [n_rx, n_tx, n_path]
@@ -608,7 +608,7 @@ namespace quadriga_lib
     // - Jones matrix polmat can have 2 rows (scalar pressure: Re, Im of (V rx, V tx) only) or 8 rows (full polarimetric, row
     //   order as in get_channels_spherical)
     // - NLOS path lengths and add_fake_los_path as in get_channels_spherical
-    // - For freq_response_mf with remove_delay_phase = true, generate the channels with use_absolute_delays = true
+    // - For freq_response_mf with remove_delay_phase = true, generate the channels with the flag "use_absolute_delays"
     // - Output coefficients and delays are returned as vectors of cubes, one per output frequency
     template <typename dtype>
     void get_channels_multifreq(
@@ -627,8 +627,7 @@ namespace quadriga_lib
         const double_list &freq_new,                                   // Target frequencies [Hz], length [n_freq_new]
         std::vector<arma::Cube<std::complex<dtype>>> &coeff,           // Output: Channel coefficients, length [n_freq_new], each [n_rx, n_tx, n_path]
         std::vector<arma::Cube<dtype>> &delay,                         // Output: delays [s], length [n_freq_new], each [n_rx, n_tx, n_path]
-        bool use_absolute_delays = false,                              // If true, include LOS delay in all paths
-        bool add_fake_los_path = false,                                // Add one path, slot 0 = LOS path (zero power if none was present)
+        const flag_list &flags = {},                                   // Options "use_absolute_delays" (LOS delay in all paths), "add_fake_los_path" (slot 0 = LOS path); default: none
         double propagation_speed = 299792458.0,                        // Wave propagation speed [m/s]
         int use_kernel = 0);                                           // Kernel of the antenna interpolation: 0 = auto (GENERIC), 1 = GENERIC, 2 = AVX2
 
@@ -668,7 +667,7 @@ namespace quadriga_lib
         arma::uword i_irs = 0,                                      // IRS codebook entry (= port number in the IRS array)
         double threshold_dB = -140.0,                               // Minimum absolute power in dB of the strongest coefficient of a kept path pair
         double center_freq = 0.0,                                   // Center frequency in [Hz]; 0 or NaN: no delay phase
-        bool use_absolute_delays = false,                           // Option: If true, the LOS delay is included for all paths
+        const flag_list &flags = {},                                // Options "use_absolute_delays" (LOS delay in all paths); default: none
         arma::Cube<dtype> *aod = nullptr,                           // Optional output: Azimuth of Departure angles in [rad], Size [n_rx, n_tx, n_path_irs]
         arma::Cube<dtype> *eod = nullptr,                           // Optional output: Elevation of Departure angles in [rad], Size [n_rx, n_tx, n_path_irs]
         arma::Cube<dtype> *aoa = nullptr,                           // Optional output: Azimuth of Arrival angles in [rad], Size [n_rx, n_tx, n_path_irs]
@@ -708,8 +707,8 @@ namespace quadriga_lib
         arma::Cube<std::complex<dtype>> &coeff, // Output: Channel coefficients, tensor of size [n_rx, n_tx, n_path(+1)]
         arma::Cube<dtype> &delay,               // Output: Propagation delay in seconds, tensor of size [n_rx, n_tx, n_path(+1)]
         double center_freq = 0.0,               // Center frequency in [Hz]; 0 or NaN: no delay phase
-        bool use_absolute_delays = false,       // Option: If true, the LOS delay is included for all paths
-        bool add_fake_los_path = false,         // Option: Add one path, slot 0 = LOS path (zero power if none was present)
+        const flag_list &flags = {},            // Options "use_absolute_delays" (LOS delay in all paths), "add_fake_los_path" (slot 0 = LOS path); default: none
+        const arma::Mat<std::complex<dtype>> &tx_element_gain = {}, // Optional: complex gain per Tx element and input path, before the port weights; [n_tx_elem, n_path]; empty = 1
         arma::Col<dtype> *rx_Doppler = nullptr, // Optional output: Doppler weights for moving RX, vector of length 'n_path(+1)'
         int use_kernel = 0);                    // Kernel of the antenna interpolation: 0 = auto (GENERIC), 1 = GENERIC, 2 = AVX2
 
@@ -735,8 +734,8 @@ namespace quadriga_lib
         std::vector<arma::Cube<std::complex<dtype>>> &coeff,           // Output: Channel coefficients, vector (n_snap) of tensors [n_rx, n_tx, n_path(+1)]
         std::vector<arma::Cube<dtype>> &delay,                         // Output: Propagation delay in seconds, vector (n_snap) of tensors [n_rx, n_tx, n_path(+1)]
         double center_freq = 0.0,                                      // Center frequency in [Hz]; 0 or NaN: no delay phase
-        bool use_absolute_delays = false,                              // Option: If true, the LOS delay is included for all paths
-        bool add_fake_los_path = false,                                // Option: Add one path, slot 0 = LOS path (zero power if none was present)
+        const flag_list &flags = {},                                   // Options "use_absolute_delays" (LOS delay in all paths), "add_fake_los_path" (slot 0 = LOS path); default: none
+        const arma::Mat<std::complex<dtype>> &tx_element_gain = {},                    // Optional: complex gain per Tx element and input path, before the port weights; [n_tx_elem, n_path], the same for all snapshots; empty = 1
         std::vector<arma::Col<dtype>> *rx_Doppler = nullptr,           // Optional output: Doppler weights for moving RX, vector (n_snap) of vectors [n_path(+1)]
         int use_kernel = 0);                                           // Kernel of the antenna interpolation: 0 = auto (GENERIC), 1 = GENERIC, 2 = AVX2
 

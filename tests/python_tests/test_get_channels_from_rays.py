@@ -106,9 +106,9 @@ class test_case(unittest.TestCase):
     def test_optional_inputs(self):
         L2, rays = self.L2, self.rays
         on = quadriga_lib.layout.get_channels_from_rays(L2, rays)[0]
-        off = quadriga_lib.layout.get_channels_from_rays(L2, rays, link_gain=False)[0]  # without path loss: far more power
+        off = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=[])[0]  # without path loss: far more power
         self.assertGreater(np.sum(np.abs(off[0]["coeff"][0]) ** 2), 1e4 * np.sum(np.abs(on[0]["coeff"][0]) ** 2))
-        self.assertTrue(same(quadriga_lib.layout.get_channels_layout(L2, link_gain=False)[0], off))
+        self.assertTrue(same(quadriga_lib.layout.get_channels_layout(L2, flags=[])[0], off))
         ch, chan_ind = quadriga_lib.layout.get_channels_from_rays(L2, rays[:2], i_link=[0, 1])  # terminal U1 with both sites
         self.assertEqual(len(ch), 4)
         npt.assert_array_equal(chan_ind, [[0, 1, 0, 1], [0, 0, 0, 0], [0, 0, 1, 1]])
@@ -124,13 +124,13 @@ class test_case(unittest.TestCase):
         ch, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, output="rays")
         self.assertIn("path_gain", ch[0])
         self.assertEqual(ch[0]["path_gain"][0].shape[0], ch[0]["coeff"][0].shape[2])
-        rs = quadriga_lib.layout.generate_rays(L2, scatterers=True)
+        rs = quadriga_lib.layout.generate_rays(L2, flags=["scatterers"])
         chd, _ = quadriga_lib.layout.get_channels_from_rays(L2, rs, times=[0, 1, 2], mobility="drift")  # needs the scatterers
         chp, _ = quadriga_lib.layout.get_channels_from_rays(L2, rs, times=[0, 1, 2], mobility="phase")
         self.assertEqual(chp[0]["coeff"][0].shape, chd[0]["coeff"][0].shape)
-        cho, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, oxygen=True)
+        cho, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=["oxygen", "link_gain"])
         self.assertEqual(len(cho), 8)
-        cha, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, use_absolute_delays=True)  # the LOS delay in all delays
+        cha, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=["use_absolute_delays", "link_gain"])  # the LOS delay in all delays
         npt.assert_allclose(cha[0]["delay"][0][0, 0, 0], np.hypot(100, 23.5) / 299792458, atol=1e-15, rtol=0)
         chv, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, overlap=0.2)
         self.assertEqual(len(chv), 8)
@@ -138,8 +138,8 @@ class test_case(unittest.TestCase):
         ch, chan_ind = quadriga_lib.layout.get_channels_from_rays(Lp, rays)
         self.assertEqual([c["name"] for c in ch], ["B_U1", "B_U1"])
         npt.assert_array_equal(chan_ind, [[1, 1], [0, 0], [0, 1]])
-        ch, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, i_link=None, times=None, output="taps", mobility="auto", oxygen=None,
-                                                      use_absolute_delays=None, overlap=0.5, stack=None)  # the defaults
+        ch, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, i_link=None, times=None, output="taps", mobility="auto", flags=None,
+                                                      overlap=0.5, stack=None)  # the defaults
         self.assertEqual(len(ch), 8)
 
     def test_i_tx_node(self):
@@ -215,8 +215,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.get_channels_from_rays(L2, bad)
         with self.assertRaisesRegex(ValueError, "Input 'i_link'"):  # negative index
             quadriga_lib.layout.get_channels_from_rays(L2, rays, i_link=-1)
-        with self.assertRaisesRegex(TypeError, "Input 'oxygen' must be a bool or None"):
-            quadriga_lib.layout.get_channels_from_rays(L2, rays, oxygen=1)
+        with self.assertRaisesRegex(TypeError, "Input 'flags' must be a str, a list of str or None"):
+            quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=1)
         with self.assertRaisesRegex(ValueError, "rays"):  # C++: one entry per link of i_link
             quadriga_lib.layout.get_channels_from_rays(L2, rays, i_link=[1])
         with self.assertRaisesRegex(ValueError, "output"):  # C++

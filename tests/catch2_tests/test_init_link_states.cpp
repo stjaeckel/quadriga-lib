@@ -36,6 +36,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include "qd_test_flags.hpp"
 
 namespace
 {
@@ -187,17 +188,17 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
     const spmap &sp = c.sp;
     const arma::uword n = rx.n_cols, F = fc.n_elem, N = (arma::uword)sp.at("NumClusters") - 1;
     arma::mat rot;
-    arma::cube ph = quadriga_lib::gbsm_init(sp, "lsf", seed, -1, preset, qd ? tx : arma::mat(), qd ? rx_all : arma::mat(), dual, qd, true, &rot);
+    arma::cube ph = quadriga_lib::gbsm_init(sp, "lsf", seed, -1, preset, qd ? tx : arma::mat(), qd ? rx_all : arma::mat(), qdt_flags({{"dual_mobility", dual}, {"remove_bias", qd}, {"horizontal", true}}), &rot);
     arma::mat rnd, sf, eod, rc;
     arma::cx_mat gre;
-    rnd = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph, rot, -1, preset, fl, {}, dual);
+    rnd = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph, rot, -1, preset, fl, {}, qdt_flags({{"dual_mobility", dual}, {"horizontal", true}}));
     quadriga_lib::path_loss(c.pl, c.pp, sp, fc, tx, rx, &sf, qd ? d2d : arma::vec(), arma::vec(rnd.col(10)));
     arma::cube lsp, mu, sg;
     arma::vec toa;
     const bool gr = sp.at("GR_enabled") != 0.0;
-    lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, sf, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
-    ph = quadriga_lib::gbsm_init(sp, "cluster", seed, -1, preset, {}, {}, false, true, true, &rot);
-    rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, -1, preset, fl, {}, dual);
+    lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, sf, {"cholesky", "clip_spreads"}, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
+    ph = quadriga_lib::gbsm_init(sp, "cluster", seed, -1, preset, {}, {}, {"remove_bias", "horizontal"}, &rot);
+    rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, -1, preset, fl, {}, qdt_flags({{"dual_mobility", dual}, {"horizontal", true}}));
     std::vector<std::vector<quadriga_lib::gbsm_rays>> out(n);
     arma::cube D, P, AOD, EOD, AOA, EOA;
     std::vector<quadriga_lib::gbsm_rays> rays;
@@ -205,8 +206,8 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
     {
         quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, method, {}, {}, eod, toa, gre, o2i);
         arma::mat rr;
-        ph = quadriga_lib::gbsm_init(sp, "ray", seed, -1, preset, {}, {}, false, true, true, &rot);
-        rr = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, -1, preset, fl, fc, dual);
+        ph = quadriga_lib::gbsm_init(sp, "ray", seed, -1, preset, {}, {}, {"remove_bias", "horizontal"}, &rot);
+        rr = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, -1, preset, fl, fc, qdt_flags({{"dual_mobility", dual}, {"horizontal", true}}));
         const arma::cube rnd_ray(rr.memptr(), rr.n_rows, rr.n_cols, 1);
         quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, method, 0, gre);
         for (arma::uword i = 0; i < n; ++i)
@@ -217,12 +218,12 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
         arma::cube rf(n, N, F), rr;
         for (arma::uword k = 0; k < F; ++k)
         {
-            ph = quadriga_lib::gbsm_init(sp, "cluster", seed, (arma::sword)k, preset, {}, {}, false, true, true, &rot);
+            ph = quadriga_lib::gbsm_init(sp, "cluster", seed, (arma::sword)k, preset, {}, {}, {"remove_bias", "horizontal"}, &rot);
             arma::mat x;
-            x = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, (arma::sword)k, preset, fl, {}, dual);
+            x = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, (arma::sword)k, preset, fl, {}, qdt_flags({{"dual_mobility", dual}, {"horizontal", true}}));
             rf.slice(k) = x;
-            ph = quadriga_lib::gbsm_init(sp, "ray", seed, (arma::sword)k, preset, {}, {}, false, true, true, &rot);
-            x = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, (arma::sword)k, preset, fl, fc, dual);
+            ph = quadriga_lib::gbsm_init(sp, "ray", seed, (arma::sword)k, preset, {}, {}, {"remove_bias", "horizontal"}, &rot);
+            x = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, (arma::sword)k, preset, fl, fc, qdt_flags({{"dual_mobility", dual}, {"horizontal", true}}));
             if (k == 0)
                 rr.set_size(n, x.n_cols, F);
             rr.slice(k) = x;
@@ -234,7 +235,7 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
             quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, method, rf, la, eod, toa, gre, o2i);
             for (arma::uword k = 0; k < F; ++k)
             {
-                quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, method, k, gre, polvar);
+                quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, method, k, gre, qdt_flags({{"pol_variability", polvar}, {"random_phase", true}}));
                 for (arma::uword i = 0; i < n; ++i)
                     out[i].push_back(rays[i]);
             }
@@ -245,7 +246,7 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
                 const arma::cube lk = lsp.cols(k, k), mk = mu.cols(k, k), sk = sg.cols(k, k), rfk = rf.slices(k, k), rrk = rr.slices(k, k);
                 const arma::cx_mat grk = gr ? arma::cx_mat(gre.col(k)) : arma::cx_mat();
                 quadriga_lib::ssf_clusters(sp, tx, rx, lk, rc, D, P, AOD, EOD, AOA, EOA, method, rfk, {}, arma::mat(eod.col(k)), toa, grk, o2i);
-                quadriga_lib::ssf_rays(sp, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA, EOA, rrk, rays, method, 0, grk, polvar);
+                quadriga_lib::ssf_rays(sp, tx, rx, arma::vec{fc(k)}, lk, mk, sk, D, P, AOD, EOD, AOA, EOA, rrk, rays, method, 0, grk, qdt_flags({{"pol_variability", polvar}, {"random_phase", true}}));
                 for (arma::uword i = 0; i < n; ++i)
                     out[i].push_back(rays[i]);
             }
@@ -270,11 +271,11 @@ arma::vec gain(const std::string &method, const conf_t &c, long long seed, const
     const std::string preset = qd ? "Comb256" : "Exp256";
     const arma::uword n = R.n_cols;
     arma::mat rot;
-    const arma::cube ph = quadriga_lib::gbsm_init(c.sp, "lsf", seed, -1, preset, qd ? t0 : arma::mat(), qd ? rx_all : arma::mat(), dual, qd, true, &rot);
+    const arma::cube ph = quadriga_lib::gbsm_init(c.sp, "lsf", seed, -1, preset, qd ? t0 : arma::mat(), qd ? rx_all : arma::mat(), qdt_flags({{"dual_mobility", dual}, {"remove_bias", qd}, {"horizontal", true}}), &rot);
     arma::mat rnd0, rnd, sf, sf0;
     const arma::u32_vec fl0(1, arma::fill::value((arma::u32)floor_id)), fl(n, arma::fill::value((arma::u32)floor_id));
-    rnd0 = quadriga_lib::gbsm_draw(c.sp, "lsf", t0, r0, ph, rot, -1, preset, fl0, {}, dual);
-    rnd = quadriga_lib::gbsm_draw(c.sp, "lsf", T, R, ph, rot, -1, preset, fl, {}, dual);
+    rnd0 = quadriga_lib::gbsm_draw(c.sp, "lsf", t0, r0, ph, rot, -1, preset, fl0, {}, qdt_flags({{"dual_mobility", dual}, {"horizontal", true}}));
+    rnd = quadriga_lib::gbsm_draw(c.sp, "lsf", T, R, ph, rot, -1, preset, fl, {}, qdt_flags({{"dual_mobility", dual}, {"horizontal", true}}));
     const arma::vec he = hold ? arma::vec(n, arma::fill::value(rnd0(0, 10))) : arma::vec(rnd.col(10));
     const arma::mat pl = quadriga_lib::path_loss(c.pl, c.pp, c.sp, fc, T, R, &sf, qd ? arma::vec(n, arma::fill::value(d2d)) : arma::vec(), he);
     arma::cube lsp;
@@ -314,7 +315,7 @@ TEST_CASE("init_link_states - input validation")
     auto thr = [](quadriga_lib::layout L, const std::string &method, const arma::vec &o2i_low, bool pv, double anchor,
                   const std::string &preset, arma::sword seed, const std::string &msg)
     {
-        const std::string e = qd_layout_throws([&] { quadriga_lib::init_link_states(L, method, o2i_low, pv, anchor, 0.0, 100, preset, seed); });
+        const std::string e = qd_layout_throws([&] { quadriga_lib::init_link_states(L, method, o2i_low, qdt_flags({{"pol_variability", pv}}), anchor, 0.0, 100, preset, seed); });
         CHECK(e == msg);
         CHECK(L.links.empty()); // a failed call leaves the layout unchanged
         CHECK(L.seed == 4711);
@@ -329,14 +330,18 @@ TEST_CASE("init_link_states - input validation")
         thr(ok(), "38.902", {}, false, 2e9, "", -1, "Input 'method' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'.");
         thr(ok(), "38.901", arma::vec{0.5, 0.5}, false, 2e9, "", -1, "Input 'o2i_low' must be empty or one value in [0, 1].");
         thr(ok(), "38.901", arma::vec{1.5}, false, 2e9, "", -1, "Input 'o2i_low' must be empty or one value in [0, 1].");
-        thr(ok(), "quadriga", {}, true, 2e9, "", -1, "Input 'pol_variability' applies to the TR methods only.");
+        thr(ok(), "quadriga", {}, true, 2e9, "", -1, "Flag 'pol_variability' applies to the TR methods only.");
+        {
+            quadriga_lib::layout L = ok();
+            CHECK(qd_layout_throws([&] { quadriga_lib::init_link_states(L, "38.901", {}, "bogus"); }) == "Input 'flags' has the unknown flag 'bogus'; allowed: 'pol_variability', 'sns_trp'.");
+        }
         thr(ok(), "38.901_MF", {}, false, 0.0, "", -1, "Input 'anchor_freq' must be positive and finite.");
         thr(ok(), "38.901", {}, false, 2e9, "Comb999", -1, "Input 'sos_preset' is not a known preset ('Comb999').");
         thr(ok(), "38.901", {}, false, 2e9, "", -2, "Input 'seed' must be >= -1.");
         auto thr_b = [](double bandwidth, arma::uword n_ray_max, const std::string &method, const std::string &msg)
         {
             quadriga_lib::layout L = two_sites(four_uts());
-            CHECK(qd_layout_throws([&] { quadriga_lib::init_link_states(L, method, {}, false, 2e9, bandwidth, n_ray_max); }) == msg);
+            CHECK(qd_layout_throws([&] { quadriga_lib::init_link_states(L, method, {}, {}, 2e9, bandwidth, n_ray_max); }) == msg);
             CHECK(L.links.empty());
         };
         thr_b(-1.0, 100, "38.901_LB", "Input 'bandwidth' must be finite and >= 0.");
@@ -455,7 +460,7 @@ TEST_CASE("init_link_states - family to conf resolution, exact names and user co
     L.rx.indoor.reset(), L.rx.d2d_in.reset();
     qd_layout_files F("init_link_states_conf");
     std::filesystem::copy_file("data/config/" + v19 + "UMa_LOS.conf", F.path("my_scen.conf"));
-    quadriga_lib::init_link_states(L, "38.901", {}, false, 2e9, 0.0, 100, "", -1, {F.dir});
+    quadriga_lib::init_link_states(L, "38.901", {}, {}, 2e9, 0.0, 100, "", -1, {F.dir});
     for (arma::uword l = 0; l < 2; ++l)
     {
         CHECK(K.conf_names[K.i_conf[l]] == "UMi_NLOS");
@@ -478,7 +483,7 @@ TEST_CASE("init_link_states - family to conf resolution, exact names and user co
     auto links_of = [&](const std::string &scenario, const std::vector<std::string> &dirs)
     {
         L.rx.scenario = {scenario, scenario, scenario, scenario};
-        quadriga_lib::init_link_states(L, "38.901", {}, false, 2e9, 0.0, 100, "", -1, dirs);
+        quadriga_lib::init_link_states(L, "38.901", {}, {}, 2e9, 0.0, 100, "", -1, dirs);
         std::vector<std::string> out;
         for (arma::uword l = 0; l < K.n_link(); ++l)
             out.push_back(K.conf_names[K.i_conf[l]] + " " + K.conf_files[K.i_conf[l]] + " " + std::to_string(K.los[l]) +
@@ -633,7 +638,7 @@ TEST_CASE("init_link_states - wrap image is the nearest lattice image and enters
     // Rays and channels refer to the virtual site position
     const auto rays = quadriga_lib::generate_rays(L);
     arma::umat idx;
-    const auto ch = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "taps", "auto", 0.5, false, false, true, &idx);
+    const auto ch = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "taps", "auto", 0.5, "link_gain", &idx);
     for (arma::uword l = 0; l < K.n_link(); ++l)
     {
         const arma::uword s = K.i_tx[l];
@@ -795,7 +800,7 @@ TEST_CASE("init_link_states - seeds, reproducibility and an added UT")
     CHECK(L.links.layout_hash == A.layout_hash);
 
     // A seed argument replaces the layout seed and is written to it
-    quadriga_lib::init_link_states(L, "38.901", {}, false, 2e9, 0.0, 100, "", 99);
+    quadriga_lib::init_link_states(L, "38.901", {}, {}, 2e9, 0.0, 100, "", 99);
     CHECK(L.seed == 99);
     CHECK(L.links.seed == 99);
     const quadriga_lib::layout_links B = L.links;
@@ -933,7 +938,7 @@ TEST_CASE("generate_rays - one link equals a hand-wired GBSM chain for all three
     {
         const char *method = run == 3 ? "38.901" : qd_methods_all[run];
         const bool pv = run == 3;
-        quadriga_lib::init_link_states(L, method, {}, pv, 2.5e9);
+        quadriga_lib::init_link_states(L, method, {}, qdt_flags({{"pol_variability", pv}}), 2.5e9);
         const auto rays = quadriga_lib::generate_rays(L);
         REQUIRE(rays.size() == L.links.n_link());
         const bool qd = std::string(method) == "quadriga";
@@ -978,7 +983,7 @@ TEST_CASE("generate_rays - subsets and batches give the values of the full call"
     // Scatterers on request for the TR methods; quadriga has them always
     quadriga_lib::init_link_states(L);
     CHECK(quadriga_lib::generate_rays(L, 0)[0][0].fbs_pos.is_empty());
-    CHECK(quadriga_lib::generate_rays(L, 0, true)[0][0].fbs_pos.n_cols == quadriga_lib::generate_rays(L, 0)[0][0].n_ray());
+    CHECK(quadriga_lib::generate_rays(L, 0, "scatterers")[0][0].fbs_pos.n_cols == quadriga_lib::generate_rays(L, 0)[0][0].n_ray());
 }
 
 TEST_CASE("generate_rays - input validation")
@@ -989,6 +994,7 @@ TEST_CASE("generate_rays - input validation")
     thr({}, "Call 'init_link_states' first.");
     quadriga_lib::init_link_states(L);
     CHECK_NOTHROW(quadriga_lib::generate_rays(L, {1, 2}));
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_rays(L, {1, 2}, "bogus"); }) == "Input 'flags' has the unknown flag 'bogus'; allowed: 'scatterers'.");
     thr({8}, "Input 'i_link' has an index outside the links.");
     thr({1, 1}, "Input 'i_link' must not repeat a link.");
     quadriga_lib::layout M = L;
@@ -1041,7 +1047,7 @@ TEST_CASE("get_channels_from_rays - link gain equals path loss, O2I loss and sha
         const auto &K = L.links;
         const auto rays = quadriga_lib::generate_rays(L);
         arma::umat idx;
-        const auto ch = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, times, "taps", "auto", 0.5, false, false, true, &idx);
+        const auto ch = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, times, "taps", "auto", 0.5, "link_gain", &idx);
         REQUIRE(ch.size() == 3 * 4);
         for (size_t c = 0; c < ch.size(); ++c)
         {
@@ -1092,7 +1098,7 @@ TEST_CASE("get_channels_from_rays - the random environment height is held along 
     const auto &K = L.links;
     const arma::vec times = arma::linspace(0.0, 10.0, 6);
     arma::umat idx;
-    const auto ch = quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), {}, {}, times, "taps", "auto", 0.5, false, false, true,
+    const auto ch = quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), {}, {}, times, "taps", "auto", 0.5, "link_gain",
                                                          &idx);
     const arma::uword l = link_of(K, 0, 0);
     const conf_t cf = conf("UMa_LOS");
@@ -1130,7 +1136,7 @@ TEST_CASE("get_channels_from_rays - output order, chan_ind, names and pairing")
     quadriga_lib::init_link_states(L);
     CHECK(L.links.n_link() == 4); // links hold all pairs, pairing selects at the output
     arma::umat idx;
-    const auto ch = quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), {}, {}, {}, "taps", "auto", 0.5, false, false, true,
+    const auto ch = quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), {}, {}, {}, "taps", "auto", 0.5, "link_gain",
                                                          &idx);
     const arma::umat expect = {{0, 1, 2, 0, 1, 2, 0, 1, 0, 1, 2, 0, 1, 2, 0, 1},
                                {0, 0, 0, 1, 1, 1, 2, 2, 0, 0, 0, 1, 1, 1, 2, 2},
@@ -1145,7 +1151,7 @@ TEST_CASE("get_channels_from_rays - output order, chan_ind, names and pairing")
         CHECK(ch[c].center_freq(0) == L.center_freq(idx(2, c)));
     // The selection of propagation links: only channels whose link is in i_link
     const arma::uword l = link_of(L.links, 1, 0);
-    const auto one = quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L, l), l, {}, {}, "taps", "auto", 0.5, false, false, true,
+    const auto one = quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L, l), l, {}, {}, "taps", "auto", 0.5, "link_gain",
                                                           &idx);
     REQUIRE(one.size() == 4);
     CHECK(one[0].name == "BS2:0_UT1:0");
@@ -1252,6 +1258,8 @@ TEST_CASE("get_channels_from_rays - input validation")
     quadriga_lib::init_link_states(L);
     const auto rays = quadriga_lib::generate_rays(L);
     CHECK_NOTHROW(quadriga_lib::get_channels_from_rays(L, rays));
+    CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "taps", "auto", 0.5, "bogus"); }) ==
+          "Input 'flags' has the unknown flag 'bogus'; allowed: 'oxygen', 'use_absolute_delays', 'link_gain'.");
     auto thr = [&](const std::vector<std::vector<quadriga_lib::gbsm_rays>> &r, const quadriga_lib::uint_list &i, const arma::vec &times,
                    const std::string &output, const std::string &mobility, double overlap, const std::string &msg)
     { CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_from_rays(L, r, i, {}, times, output, mobility, overlap); }) == msg); };
@@ -1417,14 +1425,14 @@ TEST_CASE("get_channels_from_rays - a layout without propagation links gives emp
     L.tx = qd_layout_points({"BS1"}, {0}, col3(0.0, 0.0, 25.0));
     L.tx.scenario = {"UMa"};
     arma::umat idx(1, 1);
-    CHECK(quadriga_lib::get_channels_layout(L, {}, {}, "taps", "auto", 0.5, false, true, "", -1, {}, &idx).empty());
+    CHECK(quadriga_lib::get_channels_layout(L, {}, {}, "taps", "auto", 0.5, "link_gain", "", -1, {}, &idx).empty());
     CHECK(idx.n_rows == 3);
     CHECK(idx.n_cols == 0);
     quadriga_lib::init_link_states(L);
     CHECK(L.links.n_link() == 0);
     const auto rays = quadriga_lib::generate_rays(L);
     CHECK(rays.empty());
-    CHECK(quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "taps", "auto", 0.5, false, false, true, &idx).empty());
+    CHECK(quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "taps", "auto", 0.5, "link_gain", &idx).empty());
     CHECK(idx.n_cols == 0);
     CHECK(quadriga_lib::get_channels_layout(L).empty());
 }
@@ -1436,7 +1444,7 @@ TEST_CASE("get_channels_from_rays - i_tx_node selects one Tx node per terminal")
     quadriga_lib::init_link_states(L);
     const auto rays = quadriga_lib::generate_rays(L);
     arma::umat idx_all, idx, idx_ref;
-    const auto all = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "taps", "auto", 0.5, false, false, true, &idx_all);
+    const auto all = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "taps", "auto", 0.5, "link_gain", &idx_all);
     REQUIRE(all.size() == 4 * 5 * 2);
     for (arma::uword a = 0; a < 5; ++a) // The sectors differ, so that a wrong one shows (first Rx node, first frequency)
         for (arma::uword b = 0; b < a; ++b)
@@ -1444,14 +1452,14 @@ TEST_CASE("get_channels_from_rays - i_tx_node selects one Tx node per terminal")
                 CHECK(!qd_layout_same_data(arma::cube(arma::abs(all[a].coeff[0])), arma::cube(arma::abs(all[b].coeff[0])), 1e-2));
 
     const arma::uvec tx_node = {3, 0, 4}; // UT1: BS2:1, UT2: BS1:0, UT3: BS1:2
-    const auto ch = quadriga_lib::get_channels_from_rays(L, rays, {}, tx_node, {}, "taps", "auto", 0.5, false, false, true, &idx);
+    const auto ch = quadriga_lib::get_channels_from_rays(L, rays, {}, tx_node, {}, "taps", "auto", 0.5, "link_gain", &idx);
     REQUIRE(ch.size() == 4 * 2);
     CHECK(qd_layout_same_int(idx, arma::umat{{3, 0, 3, 4, 3, 0, 3, 4}, {0, 1, 2, 3, 0, 1, 2, 3}, {0, 0, 0, 0, 1, 1, 1, 1}}));
     CHECK(ch[2].name == "BS2:1_UT1:1");
     CHECK(qd_layout_diff_channels(ch, qd_layout_serving(L, all, idx_all, tx_node, idx_ref)) == "");
     CHECK(qd_layout_same_int(idx, idx_ref));
     CHECK(qd_layout_diff_channels(quadriga_lib::get_channels_from_rays(L, rays, {}, {3, 0, 4}), ch) == ""); // A hand-typed list
-    CHECK(quadriga_lib::get_channels_from_rays(L, rays, {}, arma::uvec(), {}, "taps", "auto", 0.5, false, false, true, &idx).size() == all.size());
+    CHECK(quadriga_lib::get_channels_from_rays(L, rays, {}, arma::uvec(), {}, "taps", "auto", 0.5, "link_gain", &idx).size() == all.size());
     CHECK(qd_layout_same_int(idx, idx_all)); // Empty: all Tx nodes
 }
 
@@ -1462,13 +1470,13 @@ TEST_CASE("get_channels_from_rays - i_tx_node on a track with two segments and a
     quadriga_lib::layout L = qd_layout_sector_tracks(60.0e9);
     quadriga_lib::init_link_states(L);
     REQUIRE(L.links.n_link() == 2 * 2 * 2);
-    const auto rays = quadriga_lib::generate_rays(L, {}, true);
+    const auto rays = quadriga_lib::generate_rays(L, {}, "scatterers");
     const arma::vec times = arma::regspace(0.0, 0.5, 7.0);
     const arma::uvec tx_node = {4, 1};
     arma::umat idx_all, idx, idx_ref;
-    const auto all = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, times, "rays", "drift", 0.25, true, true, false, &idx_all);
+    const auto all = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, times, "rays", "drift", 0.25, {"oxygen", "use_absolute_delays"}, &idx_all);
     auto call = [&](const char *output, const char *mobility, bool oxygen, bool absolute, double overlap, bool link_gain)
-    { return quadriga_lib::get_channels_from_rays(L, rays, {}, tx_node, times, output, mobility, overlap, oxygen, absolute, link_gain, &idx); };
+    { return quadriga_lib::get_channels_from_rays(L, rays, {}, tx_node, times, output, mobility, overlap, qdt_flags({{"oxygen", oxygen}, {"use_absolute_delays", absolute}, {"link_gain", link_gain}}), &idx); };
     const auto ch = call("rays", "drift", true, true, 0.25, false);
     REQUIRE(ch.size() == 2);
     CHECK(ch[0].n_snap() == 15);
@@ -1491,7 +1499,7 @@ TEST_CASE("get_channels_from_rays - i_tx_node with i_link, pairing and terminals
     const auto rays = quadriga_lib::generate_rays(L);
     const arma::uvec tx_node = {3, 0, 4};
     arma::umat idx_all, idx, idx_ref;
-    const auto all = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "taps", "auto", 0.5, false, false, true, &idx_all);
+    const auto all = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "taps", "auto", 0.5, "link_gain", &idx_all);
     const auto ref = qd_layout_serving(L, all, idx_all, tx_node, idx_ref);
     REQUIRE(ref.size() == 4);
     auto call = [&](const quadriga_lib::layout &M, const std::vector<arma::uword> &links, const arma::uvec &node)
@@ -1499,7 +1507,7 @@ TEST_CASE("get_channels_from_rays - i_tx_node with i_link, pairing and terminals
         std::vector<std::vector<quadriga_lib::gbsm_rays>> r;
         for (arma::uword l : links)
             r.push_back(rays[l]);
-        return quadriga_lib::get_channels_from_rays(M, links.empty() ? rays : r, links, node, {}, "taps", "auto", 0.5, false, false, true, &idx);
+        return quadriga_lib::get_channels_from_rays(M, links.empty() ? rays : r, links, node, {}, "taps", "auto", 0.5, "link_gain", &idx);
     };
     auto link = [&](arma::uword s, arma::uword t) { return link_of(L.links, s, t); };
 
@@ -1546,15 +1554,15 @@ TEST_CASE("get_channels_from_rays - i_tx_node of a terminal at the position of a
     REQUIRE(L.links.n_link() == 4);
     const auto rays = quadriga_lib::generate_rays(L);
     arma::uvec site;
-    const arma::uvec node = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, false, &site);
+    const arma::uvec node = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, &site);
     REQUIRE(node.n_elem == 3);
     CHECK(node[1] == 0);
     arma::umat idx;
     for (int paired = 0; paired < 2; ++paired) // All pairs, then the pairs with the serving sites
     {
-        CHECK(quadriga_lib::get_channels_from_rays(L, rays, {}, node, {}, "taps", "auto", 0.5, false, false, true, &idx).size() == 3 * 2);
+        CHECK(quadriga_lib::get_channels_from_rays(L, rays, {}, node, {}, "taps", "auto", 0.5, "link_gain", &idx).size() == 3 * 2);
         CHECK(qd_layout_same_int(arma::umat(idx.row(1)), arma::umat{{0, 2, 3, 0, 2, 3}}));
-        CHECK(quadriga_lib::get_channels_layout(L, node, {}, "taps", "auto", 0.5, false, true, "", -1, {}, &idx).size() == 3 * 2);
+        CHECK(quadriga_lib::get_channels_layout(L, node, {}, "taps", "auto", 0.5, "link_gain", "", -1, {}, &idx).size() == 3 * 2);
         CHECK(qd_layout_same_int(arma::umat(idx.row(1)), arma::umat{{0, 2, 3, 0, 2, 3}}));
         L.pairing = arma::join_cols(site.t(), arma::regspace<arma::urowvec>(0, 2));
     }
@@ -1774,8 +1782,8 @@ TEST_CASE("attach_terminals - a track with segments is attached by its first seg
     for (const char *rule : {"large_scale", "rsrp"})
     {
         arma::mat ga, gb;
-        const arma::uvec a = quadriga_lib::attach_terminals(L, rule, quadriga_lib::generate_rays(L), 0, 0, false, nullptr, &ga);
-        const arma::uvec b = quadriga_lib::attach_terminals(M, rule, quadriga_lib::generate_rays(M), 0, 0, false, nullptr, &gb);
+        const arma::uvec a = quadriga_lib::attach_terminals(L, rule, quadriga_lib::generate_rays(L), 0, 0, {}, nullptr, &ga);
+        const arma::uvec b = quadriga_lib::attach_terminals(M, rule, quadriga_lib::generate_rays(M), 0, 0, {}, nullptr, &gb);
         CHECK(qd_layout_same_int(a, b));
         CHECK(arma::approx_equal(ga, gb, "absdiff", 1e-9));
     }
@@ -1823,7 +1831,7 @@ TEST_CASE("get_channels_from_rays - delays in the ramp are those of the paths' o
     quadriga_lib::layout L = track_layout(20, 10.0, two_confs(10, "UMa_LOS", 10, "UMa_NLOS"));
     quadriga_lib::init_link_states(L);
     REQUIRE(L.links.n_link() == 2);
-    const auto rays = quadriga_lib::generate_rays(L, {}, true);
+    const auto rays = quadriga_lib::generate_rays(L, {}, "scatterers");
     const double c0 = 299792458.0;
     for (const char *mob : {"phase", "drift"})
         for (const char *out : {"taps", "rays"})
@@ -1845,7 +1853,7 @@ TEST_CASE("get_channels_from_rays - delays in the ramp are those of the paths' o
                     for (arma::uword p = 1; p < A[0].delay[s].n_slices; ++p)
                         CHECK(std::abs(C[0].delay[s](0, 0, p) - A[0].delay[s](0, 0, p)) <= 1e-15);
         }
-    const auto D = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, false, true);
+    const auto D = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, {"use_absolute_delays", "link_gain"});
     for (arma::uword s = 1; s < 20; ++s)
         CHECK(std::abs(D[0].delay[s](0, 0, 0) - D[0].delay[s - 1](0, 0, 0)) <= 10.0 / c0 + 1e-15);
 }
@@ -1954,7 +1962,7 @@ TEST_CASE("get_channels_layout - shared ray sets fade their clusters in the same
         return L;
     };
     {
-        const auto C = quadriga_lib::get_channels_layout(track(200, 0.5), {}, {}, "rays", "phase", 0.5, false, true, "quadriga");
+        const auto C = quadriga_lib::get_channels_layout(track(200, 0.5), {}, {}, "rays", "phase", 0.5, "link_gain", "quadriga");
         REQUIRE(C.size() == 2);
         std::vector<std::map<double, arma::uword>> last(2); // delay of an old path -> last ramp row at which it is present
         for (arma::uword k = 0; k < 2; ++k)
@@ -1989,8 +1997,8 @@ TEST_CASE("get_channels_layout - shared ray sets fade their clusters in the same
         CHECK(reversed == 0);
     }
     const quadriga_lib::layout L = track(40, 0.25);
-    const auto C = quadriga_lib::get_channels_layout(L, {}, {}, "rays", "auto", 0.5, false, true, "quadriga");
-    const auto Ct = quadriga_lib::get_channels_layout(L, {}, {}, "taps", "auto", 0.5, false, true, "quadriga");
+    const auto C = quadriga_lib::get_channels_layout(L, {}, {}, "rays", "auto", 0.5, "link_gain", "quadriga");
+    const auto Ct = quadriga_lib::get_channels_layout(L, {}, {}, "taps", "auto", 0.5, "link_gain", "quadriga");
     REQUIRE(Ct.size() == 2);
     for (arma::uword k = 0; k < 2; ++k)
         for (arma::uword s = 0; s < 40; ++s)
@@ -2030,7 +2038,7 @@ TEST_CASE("generate_rays - the _LB methods take the rays per cluster from the ba
     for (arma::uword n_max : {100, 12})
     {
         INFO("n_ray_max " << n_max);
-        quadriga_lib::init_link_states(L, "38.901_MF_LB", {}, false, 2e9, B, n_max);
+        quadriga_lib::init_link_states(L, "38.901_MF_LB", {}, {}, 2e9, B, n_max);
         CHECK(L.links.bandwidth == B);
         CHECK(L.links.n_ray_max == n_max);
         const auto rays = quadriga_lib::generate_rays(L);
@@ -2059,7 +2067,7 @@ TEST_CASE("generate_rays - the _LB methods take the rays per cluster from the ba
     // plain ceil rounds up to 45); c_ASD = 0 gives M_AOD = 1
     for (const char *key : {"PerClusterDS", "PerClusterDS_gamma", "PerClusterAS_D"})
         L.tx.scenpar_override[key] = arma::vec(3, arma::fill::value(std::string(key) == "PerClusterDS" ? 11.0 : 0.0));
-    quadriga_lib::init_link_states(L, "38.901_LB", {}, false, 2e9, 2e9);
+    quadriga_lib::init_link_states(L, "38.901_LB", {}, {}, 2e9, 2e9);
     {
         const auto ri = quadriga_lib::generate_rays(L);
         arma::uword N = 0, G = 0;

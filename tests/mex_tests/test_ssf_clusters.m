@@ -247,7 +247,7 @@ for s = { sg, sn }
     for m = 1 : 3
         assertTrue( isstruct( rays{m} ) );
         assertEqual( size( rays{m} ), [1, 0] );
-        assertEqual( numel( fieldnames( rays{m} ) ), 17 );
+        assertEqual( numel( fieldnames( rays{m} ) ), 18 );
     end
 end
 
@@ -255,7 +255,7 @@ end
 
 % LSPs and the random values of one scenario at the links
 function [ lsp, rnd, rnd_f, abs_toa, eod_offset_deg ] = draw( sp, fc, tx_pos, rx_pos, seed )
-phase = quadriga_lib.gbsm_init( sp, 'lsf', seed, [], [], [], [], [], false );
+phase = quadriga_lib.gbsm_init( sp, 'lsf', seed, [], [], [], [], 'horizontal' );
 [ lsp, abs_toa, ~, eod_offset_deg ] = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, ...
     quadriga_lib.gbsm_draw( sp, 'lsf', tx_pos, rx_pos, phase ) );
 rnd = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, quadriga_lib.gbsm_init( sp, 'cluster', seed ) );

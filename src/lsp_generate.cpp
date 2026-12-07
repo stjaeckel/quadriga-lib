@@ -117,13 +117,12 @@ arma::cube quadriga_lib::lsp_generate(
     const double_mat &rx_pos,
     const arma::mat &rnd,
     const arma::mat &sf_sigma_dB = arma::mat(),
+    const flag_list &flags = {"cholesky", "clip_spreads"},
     arma::vec *abs_toa = nullptr,
     arma::cx_mat *gr_eps = nullptr,
     arma::mat *eod_offset_deg = nullptr,
     arma::cube *lsp_mu = nullptr,
-    arma::cube *lsp_sigma = nullptr,
-    bool cholesky = true,
-    bool clip_spreads = true);
+    arma::cube *lsp_sigma = nullptr);
 ```
 
 ## Inputs:
@@ -135,10 +134,12 @@ arma::cube quadriga_lib::lsp_generate(
   is requested; column 10 is not used; `[n_link, 11]`
 - **`sf_sigma_dB`** *(optional)* — SF standard deviation in [dB] (e.g. from [[path_loss]]), finite and >= 0; replaces
   the value from `scenpar`, also in `lsp_sigma`; `[n_link, n_freq]`
-- **`cholesky`** *(optional)* — `true`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD,
-  ASA, ESD, ESA; XPR last); `false`: symmetric square root (legacy QuaDRiGa)
-- **`clip_spreads`** *(optional)* — `true`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5
-  step 4); `lsp_mu` and `lsp_sigma` are not affected
+- **`flags`** *(optional)* — Options ([Glossary](cpp_api.html#glossary), "Flags"); default:
+  `{"cholesky", "clip_spreads"}`; a given list replaces the default list
+  - `"cholesky"`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD, ASA, ESD, ESA; XPR
+    last); without it, the symmetric square root (legacy QuaDRiGa)
+  - `"clip_spreads"`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`
+    and `lsp_sigma` are not affected
 
 ## Outputs:
 - **`abs_toa`** *(optional)* — Absolute TOA offset in [s], 0 if not active; `[n_link]`
@@ -175,7 +176,7 @@ arma::cube quadriga_lib::lsp_generate(
   - ESD adds `ES_D_mu_A·d/1000 + ES_D_mu_B·hUT + ES_D_mu_C·abs(hUT - h) + ES_D_mu_D·max(hUT - h, 0)` and its $\mu$ is at
     least `ES_D_mu_min` (TR 38.901 Tables 7.5-7 to 7.5-12)
 - **Correlation**: $x$ are the columns 0 to 7 of `rnd` multiplied by a root of the LSP cross-correlation matrix of
-  `scenpar` (see `cholesky`), the same for all frequencies (TR 38.901 clause 7.6.5)
+  `scenpar` (see the flag `"cholesky"`), the same for all frequencies (TR 38.901 clause 7.6.5)
 - **Absolute TOA offset** (TR 38.901 clause 7.6.9): active if `absTOA_mu` > -30, $10^{\mu + \sigma x}$ with `absTOA_mu`,
   `absTOA_sigma` and column 8 of `rnd`, at most the time of `2·absTOA_Lmax` at the speed of light if `absTOA_Lmax` > 0
 - **Hall and office size**: the InF and InH NLOS files set `absTOA_Lmax`, and the InF files `DS_VS`, for the hall or
@@ -204,13 +205,12 @@ arma::cube quadriga_lib::lsp_generate(const std::unordered_map<std::string, doub
                                 const double_mat &rx_pos_in,
                                 const arma::mat &rnd,
                                 const arma::mat &sf_sigma_dB,
+                                const flag_list &flags,
                                 arma::vec *abs_toa,
                                 arma::cx_mat *gr_eps,
                                 arma::mat *eod_offset_deg,
                                 arma::cube *lsp_mu,
-                                arma::cube *lsp_sigma,
-                                bool cholesky,
-                                bool clip_spreads)
+                                arma::cube *lsp_sigma)
 {
     const arma::mat tx_pos = tx_pos_in.view<double>();
     const arma::mat rx_pos = rx_pos_in.view<double>();
@@ -232,6 +232,8 @@ arma::cube quadriga_lib::lsp_generate(const std::unordered_map<std::string, doub
             throw std::invalid_argument("Input 'sf_sigma_dB' must have size [n_link, n_freq].");
         qd_check_finite_nonneg(sf_sigma_dB.memptr(), sf_sigma_dB.n_elem, "sf_sigma_dB");
     }
+    flags.check({"cholesky", "clip_spreads"});
+    const bool cholesky = flags.has("cholesky"), clip_spreads = flags.has("clip_spreads");
     qd_check_alias(abs_toa, "abs_toa", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);
     qd_check_alias(gr_eps, "gr_eps", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);
     qd_check_alias(eod_offset_deg, "eod_offset_deg", &center_freq, &tx_pos, &rx_pos, &rnd, &sf_sigma_dB);

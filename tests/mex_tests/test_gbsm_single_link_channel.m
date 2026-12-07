@@ -55,7 +55,7 @@ assertEqual( par.lbs_pos, single( rays.lbs_pos(:, kept) ) );
 assertTrue( isa(par.gr_pos, 'single') && isequal( size(par.gr_pos), [3, 1] ) );
 
 %% Optional inputs: mobility, output, i_freq (1-based), positions, orientations, kf_ratio, flags
-[ c2, p2 ] = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], [], [], [], [], [], [], [], [], [] );
+[ c2, p2 ] = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], [], [], [], [], [], [], [], [] );
 assertEqual( c2.coeff, chan.coeff );
 assertEqual( p2, par );
 [ c2, p2 ] = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, 'phase' );
@@ -87,9 +87,9 @@ assertTrue( max( abs( c9.coeff(:) - chan.coeff(:) ) ) > 1e-9 );        % kf_rati
 s = rays;
 s.center_freq(2) = 60e9;                                                 % oxygen absorption needs > 52 GHz
 c9 = quadriga_lib.gbsm_single_link_channel( tx, rx, s, -90, [], 'rays', 2 );
-c0 = quadriga_lib.gbsm_single_link_channel( tx, rx, s, -90, [], 'rays', 2, [], [], [], [], [], [], true );
+c0 = quadriga_lib.gbsm_single_link_channel( tx, rx, s, -90, [], 'rays', 2, [], [], [], [], [], [], 'oxygen' );
 assertTrue( all( c0.path_gain < c9.path_gain ) );
-c9 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], [], [], [], [], [], [], [], [], [], 1 );
+c9 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], [], [], [], [], [], [], [], [], 'use_absolute_delays' );
 assertElementsAlmostEqual( c9.delay - chan.delay, norm( rx_pos - tx_pos ) / 299792458 * ones( 2, 1, n_tap ), ...
     'absolute', 1e-15 );                                                      % use_absolute_delays
 L = zeros( numel( rays.path_type ), 1 );
@@ -112,7 +112,7 @@ assertEqual( c5.coeff, c4.coeff );
 
 %% Errors
 assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays, 0, [], [], [], [], [], [], [], [], [], [], [], ...
+assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays, 0, [], [], [], [], [], [], [], [], [], [], ...
     1 ), 'Wrong number of input arguments.' );
 assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays, 0, [], [], [], [], [], [], [], [], [ 1; 2 ] ), ...
     'Input ''ray_loss_dB'' must have ' );
@@ -132,6 +132,27 @@ assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays, 0, [], '
 bad = tx;
 bad.e_theta = bad.e_theta(:, 1:2);
 assert_throws( @() quadriga_lib.gbsm_single_link_channel( bad, rx, rays, 0 ), 'Input ''tx_array'' is not valid: ' );
+
+
+%% Visibility regions in the ray struct (TR 38.901 clause 7.6.14.1.3) at a Tx panel of 4 x 4 elements
+panel = quadriga_lib.generate_antenna( '3gpp', 10, 3.5e9, [], [4, 4] );
+n_ray = numel( rays.delay );
+r_full = rays;
+r_full.vis_region = ones( 4, n_ray, 2 );
+r_corner = rays;
+r_corner.vis_region = repmat( [ 1.5; 1; 0.3; 0.3 ], [ 1, n_ray, 2 ] );
+c0 = quadriga_lib.gbsm_single_link_channel( panel, rx, rays, -90 );
+c1 = quadriga_lib.gbsm_single_link_channel( panel, rx, r_full, -90 );
+c2 = quadriga_lib.gbsm_single_link_channel( panel, rx, r_corner, -90 );
+assertElementsAlmostEqual( c1.coeff, c0.coeff, 'absolute', 1e-14 );
+assertTrue( max( abs( c2.coeff(:) - c0.coeff(:) ) ) > 1e-3 * max( abs( c0.coeff(:) ) ) );
+
+%% The layout flag 'sns_trp' reaches the rays through the layout struct
+L = quadriga_lib.generate_layout( '38.901_UMi', 1, 3.5e9, [], 0, [], [], [], [], [], true, 1 );
+L = quadriga_lib.init_link_states( L, '38.901', [], { 'sns_trp' } );
+assertTrue( L.links.sns_trp );
+rl = quadriga_lib.generate_rays( L );
+assertEqual( size( rl{1}(1).vis_region, 1 ), 4 );
 
 end
 

@@ -15,28 +15,30 @@ Spatially correlated normalized random values of one random set at a set of link
 
 - Evaluates the SOS phases of [[gbsm.init]] at the links as [[sos.val]], with the frequencies turned by `rotation`,
   one column per generator (`n_gen` columns, set table below). The value of a link depends neither on the other links
-  of the call nor on the other columns; with `dual_mobility = False` not on `tx_pos`
-- `dual_mobility = True`: Tx and Rx both move; each column is the two-device generator of [[sos.val]] with the
+  of the call nor on the other columns; without the flag `"dual_mobility"` not on `tx_pos`
+- `"dual_mobility"`: Tx and Rx both move; each column is the two-device generator of [[sos.val]] with the
   decorrelation distance of the column at the Rx and that of its mirror generator at the Tx (e.g. departure and
   arrival quantities exchange). While one end stays, a column changes as in single mobility; when one end moves far,
   the link decorrelates. Swapping Tx and Rx exchanges the mirror columns; a self-mirrored column keeps its value,
   except block 14 of the shared "ray" set when `PerClusterAS_D` and `PerClusterAS_A` differ. Every column keeps
   its distribution
-- 2D mode (`horizontal = True`, TR): the values are correlated in the x-y plane; links with equal `floor_id` share one
+- 2D mode (flag `"horizontal"`, TR): the values are correlated in the x-y plane; links with equal `floor_id` share one
   field, fields of different floors are uncorrelated at equal horizontal positions (TR 38.901 Table 7.5-6 note 3):
   exactly for IDs in the same group of `n_coeff` consecutive IDs (0 to `n_coeff - 1`, ...), otherwise up to a random
   residual of standard deviation `1/sqrt(2·n_coeff)`. In dual mobility both devices of a link are on the link's floor
 - 3D mode (legacy QuaDRiGa): the height separates the floors, so UTs on different floors are correlated by the ACF of
   their height difference. The per-link statistics are the same in both modes
 - An empty set (`NumClusters = 1`) gives `(n_link, 0)` and accepts any empty `phase`
+- The shared `"cluster"` set is read with or without the columns of the flag `"sns_trp"` of [[gbsm.init]], as the size
+  of `phase` gives
 
-Random sets, with `N = NumClusters - 1` and `M = NumSubPaths`; a set never changes size (new random quantities come in
-new sets), and a decorrelation distance of 0 is used as 0.1 m:
+Random sets, with `N = NumClusters - 1` and `M = NumSubPaths`; a decorrelation distance of 0 is used as 0.1 m:
 
 | `set_type`, `set_id` | `n_gen` | Columns | Decorrelation distance | Used by |
 | --- | --- | --- | --- | --- |
 | `"lsf"` | 11 | 0 to 7 DS, KF, SF, ASD, ASA, ESD, ESA, XPR and 8 absolute TOA, Normal(0,1); 9 ground permittivity and 10 UMa environment height hE, Uniform(0,1) | `DS_lambda` ... `XPR_lambda` (0 to 7), `absTOA_lambda` (8), `SC_lambda` (9), `SF_lambda` (10) | [[lsp_generate]] `rnd`, [[path_loss]] `rnd_he` (column 10) |
 | `"cluster"`, -1 | `9·N` | column `b·N + n` for block `b` and NLOS cluster `n`: block 0 delay, Uniform(0,1); blocks 1 to 8 Normal(0,1): 1 to 4 sign of AOD, AOA, EOD, EOA, 5 to 8 offset of the same | `SC_lambda` | [[ssf_clusters]] `rnd` |
+| `"cluster"`, -1, flag `"sns_trp"` of [[gbsm.init]] | `13·N + 5` | columns 0 to `9·N - 1` as above; visibility regions (TR 38.901 clause 7.6.14.1.3) for NLOS cluster `n`: `9·N + n` x_n (affected if x_n < Pr_sns), `10·N + n` delta_n, Normal(0,1), `11·N + n` the draw of a, `12·N + n` the corner (two equiprobable bits from one value); `13·N` to `13·N + 3` the same four for LOS; `13·N + 4` Pr_sns; Uniform(0,1) except the delta values; self-mirrored | `SC_lambda` | [[ssf_rays]] `rnd_cluster`, [[ssf_clusters]] `rnd` (first `9·N` columns) |
 | `"cluster"`, `k` | `N` | cluster shadowing at frequency `k`, Normal(0,1) | `SC_lambda` | [[ssf_clusters]] `rnd_freq`, slice `k` |
 | `"ray"`, -1 or `k` | `14·N·M + N` | blocks 0 to 14, below | `SC_lambda`; block 14: 1.6·c·c_DS / `PerClusterAS_A` (in rad), within 0.1 m to 10 km, with the c_DS of frequency `k` (set `k`) or the mean c_DS over `center_freq` (set -1); at the Tx in dual mobility `PerClusterAS_D` in place of `PerClusterAS_A` | [[ssf_rays]] `rnd_ray`: -1 for `"quadriga"`, `k` as slice `k` for the TR methods |
 
@@ -49,7 +51,7 @@ the `_LB` methods, in column
 ## Usage:
 ```
 rnd = quadriga_lib.gbsm.draw( scenpar, set_type, tx_pos, rx_pos, phase, *, rotation, set_id, preset, \
-    floor_id, center_freq, dual_mobility, horizontal )
+    floor_id, center_freq, flags )
 ```
 
 ## Inputs:
@@ -71,8 +73,10 @@ rnd = quadriga_lib.gbsm.draw( scenpar, set_type, tx_pos, rx_pos, phase, *, rotat
 - **`center_freq`** — Carrier frequencies in Hz; required by the `"ray"` sets, whose block 14 uses the c_DS of
   frequency `set_id` (set `k`) or their mean c_DS (shared set): pass the list of the simulation (the shared set: the same
   list as to [[ssf_rays]]); ignored and not checked for all other sets; `(n_freq,)`; default: None
-- **`dual_mobility`** — `True`: Tx and Rx both move; default: False
-- **`horizontal`** — `True`: 2D mode; `False`: 3D mode; default: True
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); default: `None` =
+  `["horizontal"]`; a given list replaces the default list
+  - `"dual_mobility"`: Tx and Rx both move
+  - `"horizontal"`: 2D mode; without it, 3D mode
 
 ## Output:
 - **`rnd`** — Random values; `(n_link, n_gen)`
@@ -95,8 +99,7 @@ py::array_t<double> gbsm_draw(py::handle scenpar,
                               const std::string &preset,
                               py::handle floor_id,
                               py::handle center_freq,
-                              py::handle dual_mobility,
-                              py::handle horizontal)
+                              py::handle flags)
 {
     const auto scenpar_a = qd_python_dict2scenpar(scenpar, "scenpar");
     const auto phase_a = qd_python_numpy2arma_Cube<double>(phase, true);
@@ -105,12 +108,10 @@ py::array_t<double> gbsm_draw(py::handle scenpar,
     const auto rotation_a = qd_python_numpy2arma_Mat<double>(rotation, true);
     const arma::u32_vec floor_id_a = qd_python_u32_entries(floor_id, "floor_id");
     const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
-    const bool dual_mobility_b = qd_python_flag(dual_mobility, false, "dual_mobility");
-    const bool horizontal_b = qd_python_flag(horizontal, true, "horizontal");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"horizontal"}, "flags");
 
     const arma::mat rnd = quadriga_lib::gbsm_draw(scenpar_a, set_type, tx_pos_a, rx_pos_a, phase_a, rotation_a,
-                                                  (arma::sword)set_id, preset, floor_id_a, center_freq_a, dual_mobility_b,
-                                                  horizontal_b);
+                                                  (arma::sword)set_id, preset, floor_id_a, center_freq_a, flags_l);
     return qd_python_copy2numpy(&rnd);
 }
 
@@ -132,7 +133,7 @@ SOS phases and rotation of one random set of a BS site and scenario
 - The SOS phases and the rotation are a fixed function of `seed`, `set_type` and `set_id`, equal on all platforms
   within rounding (bias-removed `"lsf"` phases within about 2e-14 rad; they also depend on whether the rotation is
   requested); the sets are independent; each scenario of a site needs its own seed
-- `"lsf"` bias removal (`remove_bias`): [[sos.remove_bias]] sets the sample mean of columns 0 to 8 over the links
+- `"lsf"` bias removal (flag `"remove_bias"`): [[sos.remove_bias]] sets the sample mean of columns 0 to 8 over the links
   (in 2D mode all on floor 0) to 0, so these means do not vary from drop to drop; in dual mobility columns 4 (ASA)
   and 6 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
 - `NumClusters = 1`: all sets but `"lsf"` are empty
@@ -140,10 +141,9 @@ SOS phases and rotation of one random set of a BS site and scenario
 
 ## Usage:
 ```
-phase = quadriga_lib.gbsm.init( scenpar, set_type, *, seed, set_id, preset, tx_pos, rx_pos, \
-    dual_mobility, remove_bias, horizontal )
-phase, rotation = quadriga_lib.gbsm.init( scenpar, set_type, *, seed, set_id, preset, tx_pos, rx_pos, \
-    dual_mobility, remove_bias, horizontal, rotate=True )
+phase = quadriga_lib.gbsm.init( scenpar, set_type, *, seed, set_id, preset, tx_pos, rx_pos, flags )
+phase, rotation = quadriga_lib.gbsm.init( scenpar, set_type, *, seed, set_id, preset, tx_pos, \
+    rx_pos, flags, rotate=True )
 ```
 
 ## Inputs:
@@ -155,10 +155,14 @@ phase, rotation = quadriga_lib.gbsm.init( scenpar, set_type, *, seed, set_id, pr
 - **`preset`** — Sum-of-sinusoids preset, see [[sos.preset]]; sets `n_coeff`; default: `"Comb256"`
 - **`tx_pos`**, **`rx_pos`** — Bias-removal positions in m as in [[gbsm.draw]]; `"lsf"` only, else `ValueError`;
   default: None
-- **`dual_mobility`** — `"lsf"` with bias removal: Tx and Rx both move; as in [[gbsm.draw]]; default: False
-- **`remove_bias`** — `"lsf"` only: remove the sample mean over the positions; needs `rx_pos` with at least 3 columns,
-  else no effect; default: True
-- **`horizontal`** — `"lsf"` with bias removal: `True` 2D, `False` 3D mode; as in [[gbsm.draw]]; default: True
+- **`flags`** — Options, a `str` or a list of `str` ([Glossary](cpp_api.html#glossary), "Flags"); the first three are
+  used by `"lsf"` only; default: `None` = `["remove_bias", "horizontal"]`; a given list replaces the default list
+  - `"dual_mobility"`: with bias removal, Tx and Rx both move; as in [[gbsm.draw]]
+  - `"remove_bias"`: remove the sample mean over the positions; needs `rx_pos` with at least 3 columns, else no effect
+  - `"horizontal"`: with bias removal, 2D mode; without it, 3D mode; as in [[gbsm.draw]]
+  - `"sns_trp"`: shared `"cluster"` set only (`set_id = -1`, else `ValueError`): `4·N + 5` more columns for the
+    visibility regions of [[ssf_rays]] (TR 38.901 clause 7.6.14.1.3), `13·N + 5` in total; the first `9·N` columns
+    are those of the set without the flag
 - **`rotate`** — `True`: rotate the frequency set and return the rotation; default: False
 
 ## Outputs:
@@ -179,22 +183,18 @@ py::object gbsm_init(py::handle scenpar,
                      const std::string &preset,
                      py::handle tx_pos,
                      py::handle rx_pos,
-                     py::handle dual_mobility,
-                     py::handle remove_bias,
-                     py::handle horizontal,
+                     py::handle flags,
                      py::handle rotate)
 {
     const auto scenpar_a = qd_python_dict2scenpar(scenpar, "scenpar");
     const auto tx_pos_a = qd_python_numpy2arma_Mat<double>(tx_pos, true);
     const auto rx_pos_a = qd_python_numpy2arma_Mat<double>(rx_pos, true);
-    const bool dual_mobility_b = qd_python_flag(dual_mobility, false, "dual_mobility");
-    const bool remove_bias_b = qd_python_flag(remove_bias, true, "remove_bias");
-    const bool horizontal_b = qd_python_flag(horizontal, true, "horizontal");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"remove_bias", "horizontal"}, "flags");
     const bool rotate_b = qd_python_flag(rotate, false, "rotate");
 
     arma::mat rotation;
     const arma::cube phase = quadriga_lib::gbsm_init(scenpar_a, set_type, (arma::sword)seed, (arma::sword)set_id, preset,
-                                                     tx_pos_a, rx_pos_a, dual_mobility_b, remove_bias_b, horizontal_b,
+                                                     tx_pos_a, rx_pos_a, flags_l,
                                                      rotate_b ? &rotation : nullptr);
     if (!rotate_b)
         return qd_python_copy2numpy(&phase);

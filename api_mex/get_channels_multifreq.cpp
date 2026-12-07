@@ -24,7 +24,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
 ```
 [ coeff, delay ] = quadriga_lib.get_channels_multifreq( tx_array, rx_array, ...
     tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, path_gain, path_length, polmat, ...
-    freq, freq_new, use_absolute_delays, add_fake_los_path, propagation_speed, use_kernel );
+    freq, freq_new, flags, propagation_speed, use_kernel );
 ```
 
 ## Inputs:
@@ -42,9 +42,10 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
   `[2, n_path, n_freq]` for a scalar coefficient (real and imaginary part, sound)
 - **`freq`** — Sample frequencies of `path_gain` and `polmat` in Hz, > 0, in any order; `[n_freq, 1]`, at least one
 - **`freq_new`** — Output frequencies in Hz, > 0; `[n_freq_new, 1]`, at least one
-- **`use_absolute_delays`** — Keep the delay of the Tx-Rx distance in all delays; `false`: delays relative to it;
-  default: `false`
-- **`add_fake_los_path`** — Put the LOS path into an added slot 1, with zero power if there is none; default: `false`
+- **`flags`** — Options, a char array or a cell array of char arrays ([Glossary](cpp_api.html#glossary), "Flags");
+  default: none
+  - `'use_absolute_delays'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it
+  - `'add_fake_los_path'`: put the LOS path into an added slot 1, with zero power if there is none
 - **`propagation_speed`** — Wave speed in m/s, > 0; default: 299792458
 - **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
   (single-precision arithmetic; error if unavailable); default: 0
@@ -63,7 +64,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation at
 - **Relative delays**: negative delays as in [[get_channels_spherical]], with $c$ = `propagation_speed`; for sound, this
   affects practically every array, so use absolute delays for [[quantize_delays]]
 - **Delay phase**: the coefficients carry the phase of the absolute path length also with relative delays;
-  [[freq_response_mf]] with `remove_delay_phase = true` therefore needs `use_absolute_delays = true`
+  [[freq_response_mf]] with `remove_delay_phase = true` therefore needs the flag `'use_absolute_delays'`
 
 ## See also:
 - [[get_channels_spherical]] (one frequency)
@@ -74,7 +75,7 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 13 || nrhs > 17)
+    if (nrhs < 13 || nrhs > 16)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
 
     if (nlhs > 2)
@@ -99,10 +100,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const auto rx_orientation = qd_mex_typecast_Col<double>(prhs[5], "rx_orientation", 3);
     const auto freq = qd_mex_get_Col<double>(prhs[11], false, "freq");
     const auto freq_new = qd_mex_get_Col<double>(prhs[12], false, "freq_new");
-    bool use_absolute_delays = (nrhs < 14) ? false : qd_mex_get_scalar<bool>(prhs[13], "use_absolute_delays", false);
-    bool add_fake_los_path = (nrhs < 15) ? false : qd_mex_get_scalar<bool>(prhs[14], "add_fake_los_path", false);
-    double propagation_speed = (nrhs < 16) ? 299792458.0 : qd_mex_get_scalar<double>(prhs[15], "propagation_speed", 299792458.0);
-    const int use_kernel = (nrhs < 17) ? 0 : qd_mex_get_scalar<int>(prhs[16], "use_kernel", 0);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 14) ? nullptr : prhs[13], {}, "flags");
+    const bool add_fake_los_path = flags.has("add_fake_los_path");
+    double propagation_speed = (nrhs < 15) ? 299792458.0 : qd_mex_get_scalar<double>(prhs[14], "propagation_speed", 299792458.0);
+    const int use_kernel = (nrhs < 16) ? 0 : qd_mex_get_scalar<int>(prhs[15], "use_kernel", 0);
 
     arma::uword n_ports_tx = ant_tx[0].n_ports();
     arma::uword n_ports_rx = ant_rx[0].n_ports();
@@ -123,6 +124,6 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
                                                          fbs_pos, lbs_pos, path_gain, path_length, polmat,
                                                          freq, freq_new,
                                                          coeff, delay,
-                                                         use_absolute_delays, add_fake_los_path,
+                                                         flags,
                                                          propagation_speed, use_kernel));
 }

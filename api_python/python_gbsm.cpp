@@ -60,9 +60,7 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("preset") = "Comb256",
           py::arg("tx_pos") = py::none(),
           py::arg("rx_pos") = py::none(),
-          py::arg("dual_mobility") = false,
-          py::arg("remove_bias") = true,
-          py::arg("horizontal") = true,
+          py::arg("flags") = py::none(),
           py::arg("rotate") = false,
           qd_python_doc("gbsm.init"));
 
@@ -78,8 +76,7 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("preset") = "Comb256",
           py::arg("floor_id") = py::none(),
           py::arg("center_freq") = py::none(),
-          py::arg("dual_mobility") = false,
-          py::arg("horizontal") = true,
+          py::arg("flags") = py::none(),
           qd_python_doc("gbsm.draw"));
 
     m.def("path_loss", &path_loss,
@@ -101,8 +98,7 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("rnd").none(false),
           py::kw_only(),
           py::arg("sf_sigma_dB") = py::none(),
-          py::arg("cholesky") = true,
-          py::arg("clip_spreads") = true,
+          py::arg("flags") = py::none(),
           qd_python_doc("gbsm.lsp_generate"));
 
     m.def("los_probability", &los_probability,
@@ -163,8 +159,8 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("method") = "38.901",
           py::arg("i_freq") = 0,
           py::arg("gr_eps") = py::none(),
-          py::arg("pol_variability") = false,
-          py::arg("random_phase") = true,
+          py::arg("flags") = py::none(),
+          py::arg("rnd_cluster") = py::none(),
           qd_python_doc("gbsm.ssf_rays"));
 
     m.def("ssf_scatterers", &ssf_scatterers,
@@ -182,7 +178,7 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("tx_pos") = py::none(),
           py::arg("rx_pos") = py::none(),
           py::arg("kf_ratio") = py::none(),
-          py::arg("oxygen") = false,
+          py::arg("flags") = py::none(),
           py::arg("strict") = py::none(),
           qd_python_doc("gbsm.ssf_paths"));
 
@@ -217,8 +213,7 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("rx_orientation") = py::none(),
           py::arg("kf_ratio") = py::none(),
           py::arg("ray_loss_dB") = py::none(),
-          py::arg("oxygen") = false,
-          py::arg("use_absolute_delays") = false,
+          py::arg("flags") = py::none(),
           py::arg("stack") = false,
           py::arg("strict") = py::none(),
           qd_python_doc("gbsm.single_link_channel"));

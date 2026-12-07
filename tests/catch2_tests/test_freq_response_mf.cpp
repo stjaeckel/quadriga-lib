@@ -677,8 +677,8 @@ TEST_CASE("freq_response_mf - get_channels_multifreq output with absolute delays
 
     std::vector<arma::cube> dl, td;
     std::vector<arma::cx_cube> cc, ct;
-    quadriga_lib::get_channels_multifreq<double>(va, va, {0, 0, 2}, {0, 0, 0}, {30, 0, 1.5}, {0, 0, 0}, fbs, fbs, pg, len, M, fin, fin, cc, dl, true);
-    quadriga_lib::get_channels_multifreq<double>(va, va, {0, 0, 2}, {0, 0, 0}, {30, 0, 1.5}, {0, 0, 0}, fbs, fbs, pgo, len, Mo, fout, fout, ct, td, true);
+    quadriga_lib::get_channels_multifreq<double>(va, va, {0, 0, 2}, {0, 0, 0}, {30, 0, 1.5}, {0, 0, 0}, fbs, fbs, pg, len, M, fin, fin, cc, dl, "use_absolute_delays");
+    quadriga_lib::get_channels_multifreq<double>(va, va, {0, 0, 2}, {0, 0, 0}, {30, 0, 1.5}, {0, 0, 0}, fbs, fbs, pgo, len, Mo, fout, fout, ct, td, "use_absolute_delays");
     arma::cx_cube h;
     quadriga_lib::freq_response_mf<double>(cc, dl, fin, fout, h, true);
     REQUIRE(h.n_slices == fout.n_elem);
