@@ -31,8 +31,8 @@ assertTrue( isequaln( quadriga_lib.layout_csv_read( fn_tx, fn_rx ), L ) );
 size_compact = numel( fileread( fn_rx ) );
 assertTrue( ~isempty( strfind( fileread( fn_rx ), 'UT1,10,20,1.5,45,120,0.833,UMa,BS1' ) ) );   %#ok<STREMP> the units of the file: degrees
 
-%% Optional inputs: without 'compact', every cell is written (a longer file with the same content); [] is the default
-quadriga_lib.layout_csv_write( fn_tx, fn_rx, L, {} );
+%% Optional inputs: with 'full', every cell is written (a longer file with the same content); [] is the default
+quadriga_lib.layout_csv_write( fn_tx, fn_rx, L, 'full' );
 assertTrue( numel( fileread( fn_rx ) ) > size_compact );
 assertTrue( isequaln( quadriga_lib.layout_csv_read( fn_tx, fn_rx ), L ) );
 quadriga_lib.layout_csv_write( fn_tx, fn_rx, L, [] );
@@ -58,7 +58,7 @@ assertTrue( exist( fn_q, 'file' ) == 0 );
 
 %% Errors
 assert_throws( @() quadriga_lib.layout_csv_write( fn_tx, fn_rx ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.layout_csv_write( fn_tx, fn_rx, L, 'compact', 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.layout_csv_write( fn_tx, fn_rx, L, 'full', 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out1( fn_tx, fn_rx, L ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.layout_csv_write( 1, fn_rx, L ), 'Input ''fn_tx'' must be a string' );
 assert_throws( @() quadriga_lib.layout_csv_write( fn_tx, fn_rx, 1 ), 'Input ''layout'' must be a 1x1 struct.' );

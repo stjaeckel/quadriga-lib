@@ -807,10 +807,10 @@ TEST_CASE("generate_layout - seeds and determinism")
     qd_layout_files F("generate_layout");
     const auto I = gen("InF_SH", 1);
     quadriga_lib::layout_csv_write(F.path("tx.csv"), F.path("rx.csv"), A);
-    const auto A2 = quadriga_lib::layout_csv_read(F.path("tx.csv"), F.path("rx.csv"), {}, {});
+    const auto A2 = quadriga_lib::layout_csv_read(F.path("tx.csv"), F.path("rx.csv"), {}, "noeval");
     CHECK(qd_layout_diff(A, A2, 1.2e-7, 1.0e-3, 1.0e-5, true) == ""); // single precision (positions below 8 km: 1 mm)
     quadriga_lib::layout_csv_write(F.path("tx.csv"), F.path("rx.csv"), I);
-    const auto I2 = quadriga_lib::layout_csv_read(F.path("tx.csv"), F.path("rx.csv"), {}, {});
+    const auto I2 = quadriga_lib::layout_csv_read(F.path("tx.csv"), F.path("rx.csv"), {}, "noeval");
     CHECK(qd_layout_diff(I, I2, 1.2e-7, 1.0e-3, 1.0e-5, true) == "");
 }
 

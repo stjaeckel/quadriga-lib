@@ -42,12 +42,12 @@ layout_out = quadriga_lib.set_antenna( layout_in, i_antenna, flags, i_node, cent
 - **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
   for all chosen nodes or one per node in the order of `i_node`; `[]` = 0
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'evaluate'}` with `type`, none with
-  `i_antenna`; `{}` = none; a given list replaces the default list
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'rx'`: set the antenna of Rx nodes (`layout_in.rx`); without it, of Tx nodes (`layout_in.tx`)
-  - `'evaluate'` (with `type`): generate all antennas of the layout that are not evaluated yet; without it, the nodes of
-    new antennas use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays and
-    antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
+  - `'noeval'`: do not generate the antennas now; the nodes of new antennas use the generic antenna until
+    [[eval_antennas]] is called, except `ula` and `3GPP` arrays and antennas with a `grip`, which the channel functions
+    and [[attach_terminals]] reject; without it, all antennas of the layout that are not evaluated yet are generated;
+    only with `type`
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by the flag `'rx'`, 1-based; `[]` = all of them; default:
   `[]`
 - **`center_freq`** — Band in [Hz], positive; NaN = one antenna for all bands; with `i_antenna`, a band of the layout,
@@ -62,7 +62,7 @@ layout = quadriga_lib.layout_csv_read( 'tx.csv', 'rx.csv' );
 layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2], 'pol', 3 ), ...
     [], [], 3.5e9 );
 layout = quadriga_lib.set_antenna( layout, 'measured/handset.qdant', struct( 'id', 2 ), ...
-    { 'rx', 'evaluate' } );
+    'rx' );
 layout = quadriga_lib.set_antenna( layout, 2, 'rx', [ 1, 2 ] );
 ```
 
@@ -82,7 +82,7 @@ layout = quadriga_lib.set_antenna( layout, 2, 'rx', [ 1, 2 ] );
   elements are co-located
 - **QDANT file**: stored as a normalised absolute path; [[layout_csv_write]] writes it relative to the CSV file. The
   array is used as stored, not rescaled to the frequency of a band. A missing or unreadable file raises an error;
-  without evaluation, an entry that the file does not have raises an error when the antennas are evaluated
+  with `'noeval'`, an entry that the file does not have raises an error when the antennas are evaluated
 - **Index form**: with `center_freq`, that band of the antenna of each node becomes the band of its entry, copied as in
   the other forms; the generic antenna (0) applies to all bands only. A node listed twice in `i_node` with different
   entries raises an error
@@ -124,7 +124,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     const std::string type = qd_mex_get_string(prhs[1], "", "type");
     const auto args = (nrhs < 3) ? std::unordered_map<std::string, arma::mat>() : qd_mex_layout_args(prhs[2], "args");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 4) ? nullptr : prhs[3], {"evaluate"}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 4) ? nullptr : prhs[3], {}, "flags");
     const arma::uvec i_node = (nrhs < 5) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[4], "i_node"); // 1-based -> 0-based
     const double center_freq = (nrhs < 6) ? NAN : qd_mex_get_scalar<double>(prhs[5], "center_freq", NAN);
 

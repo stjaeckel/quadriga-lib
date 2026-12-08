@@ -1206,7 +1206,7 @@ TEST_CASE("get_channels_from_rays - the generic antenna gives the polarization m
 TEST_CASE("get_channels_from_rays - sectors share rays and differ by antennas")
 {
     quadriga_lib::layout L = two_sites(four_uts().cols(0, 0));
-    quadriga_lib::set_antenna(L, "3gpp", {{"panel", {2, 1, 1, 1}}}, "evaluate", {0});
+    quadriga_lib::set_antenna(L, "3gpp", {{"panel", {2, 1, 1, 1}}}, {}, {0});
     quadriga_lib::init_link_states(L);
     const auto ch = quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L, 0), 0, {}, {}, "rays");
     REQUIRE(ch.size() == 2);
@@ -1406,11 +1406,11 @@ TEST_CASE("get_channels_from_rays - antennas that are not evaluated")
     quadriga_lib::layout L = two_sites(four_uts().cols(0, 0));
     quadriga_lib::init_link_states(L);
     const auto rays = quadriga_lib::generate_rays(L);
-    quadriga_lib::set_antenna(L, "dipole", {}, {}, {2}, NAN);
+    quadriga_lib::set_antenna(L, "dipole", {}, "noeval", {2}, NAN);
     auto ch = quadriga_lib::get_channels_from_rays(L, rays);
     REQUIRE(ch.size() == 3);
     CHECK(ch[2].n_tx() == 2);
-    quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 1, 1, 1}}}, {}, {2}, NAN);
+    quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 1, 1, 1}}}, "noeval", {2}, NAN);
     CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_from_rays(L, rays); }) ==
           "Tx node 'BS2' (sector 0): its antenna is spaced in wavelengths and not evaluated; call 'eval_antennas' of the layout.");
     L.eval_antennas();

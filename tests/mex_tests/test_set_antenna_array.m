@@ -37,7 +37,7 @@ assertEqual( L4.tx.i_antenna, uint32( [ 1; 1 ] ) );
 assertEqual( size( L4.antenna{1} ), [ 1, 2 ] );
 assertEqual( numel( L4.antenna{1}(2).e_theta ), numel( ant.e_theta ) );
 assertEqual( size( L4.antenna{1}(1).e_theta, 3 ), 2 );                          % band 1: the generic antenna (xpol)
-L4b = quadriga_lib.set_antenna( L4, 'dipole', [], { 'rx', 'evaluate' } );       % the Tx arrays pass through C++ unchanged
+L4b = quadriga_lib.set_antenna( L4, 'dipole', [], 'rx' );       % the Tx arrays pass through C++ unchanged
 assertTrue( isequaln( L4b.antenna{1}, L4.antenna{1} ) );
 
 %% Outputs: none

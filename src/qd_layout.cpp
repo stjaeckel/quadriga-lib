@@ -1259,7 +1259,7 @@ void quadriga_lib::set_antenna(
     quadriga_lib::layout &layout,
     const std::string &type,
     const std::unordered_map<std::string, arma::mat> &args = {},
-    const flag_list &flags = {"evaluate"},
+    const flag_list &flags = {},
     const uint_list &i_node = {},
     double center_freq = NAN);
 
@@ -1291,12 +1291,12 @@ void quadriga_lib::set_antenna(
 - **`array`** — Valid single-frequency array
 - **`i_antenna`** — Antenna entries of the layout, 1-based as `i_antenna` of the nodes, 0 = generic antenna; one value
   for all picked nodes or one per node in the order of `i_node`; empty: 0
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"evaluate"}`
-  (first form), none (other forms); a given list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"rx"`: set the antenna of Rx nodes (`layout.rx`); without it, of Tx nodes (`layout.tx`)
-  - `"evaluate"` (first form): generate all antennas of the layout that are not evaluated yet; without it, the nodes of
-    new antennas use the generic antenna until `layout.eval_antennas()` is called, except `ula` and `3GPP` arrays and
-    antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
+  - `"noeval"`: do not generate the antennas now; the nodes of new antennas use the generic antenna until
+    `layout.eval_antennas()` is called, except `ula` and `3GPP` arrays and antennas with a `grip`, which the channel
+    functions and [[attach_terminals]] reject; without it, all antennas of the layout that are not evaluated yet are
+    generated; only with an antenna type or a QDANT file
 - **`i_node`** *(optional)* — Indices of the Tx nodes or Rx nodes chosen by the flag `"rx"`, 0-based; empty: all of them
 - **`center_freq`** *(optional)* — Band in [Hz], positive; NaN: one antenna for all bands. Third form: a band of the
   layout, which the nodes take from the given entries
@@ -1304,8 +1304,8 @@ void quadriga_lib::set_antenna(
 ## Example:
 ```
 quadriga_lib::layout L = quadriga_lib::layout_csv_read("tx.csv", "rx.csv");
-quadriga_lib::set_antenna(L, "3GPP", {{"panel", {4, 4, 1, 2}}, {"pol", {3}}}, "evaluate", {}, 3.5e9);
-quadriga_lib::set_antenna(L, "measured/handset.qdant", {{"id", {2}}}, {"rx", "evaluate"});
+quadriga_lib::set_antenna(L, "3GPP", {{"panel", {4, 4, 1, 2}}, {"pol", {3}}}, {}, {}, 3.5e9);
+quadriga_lib::set_antenna(L, "measured/handset.qdant", {{"id", {2}}}, "rx");
 quadriga_lib::set_antenna(L, quadriga_lib::qdant_read<double>("handset.qdant")[0], "rx");
 quadriga_lib::set_antenna(L, arma::uvec{2}, "rx", {0, 1});
 ```
@@ -1326,7 +1326,7 @@ quadriga_lib::set_antenna(L, arma::uvec{2}, "rx", {0, 1});
   elements are co-located
 - **QDANT file**: stored as a normalised absolute path; [[layout_csv_write]] writes it relative to the CSV file. The
   array is used as stored, not rescaled to the frequency of a band. A missing or unreadable file throws
-  `std::runtime_error`; without evaluation, an entry that the file does not have throws when the antennas are evaluated
+  `std::runtime_error`; with `"noeval"`, an entry that the file does not have throws when the antennas are evaluated
 - **Index form**: with `center_freq`, that band of the antenna of each node becomes the band of its entry, copied as in
   the other forms; the generic antenna (0) applies to all bands only. A node listed twice in `i_node` with different
   entries throws. In C++, a brace list such as `{2}` also builds a `std::string` and makes the call ambiguous, and so
@@ -1347,8 +1347,8 @@ MD!*/
 void quadriga_lib::set_antenna(quadriga_lib::layout &layout, const std::string &type, const std::unordered_map<std::string, arma::mat> &args,
                                const flag_list &flags, const uint_list &i_node, double center_freq)
 {
-    flags.check({"rx", "evaluate"});
-    const bool rx = flags.has("rx"), evaluate = flags.has("evaluate");
+    flags.check({"rx", "noeval"});
+    const bool rx = flags.has("rx"), evaluate = !flags.has("noeval");
     // A file name ending in ".qdant" selects the QDANT type with that file
     std::string suffix = type.size() > 6 ? type.substr(type.size() - 6) : std::string();
     std::transform(suffix.begin(), suffix.end(), suffix.begin(), [](unsigned char c) { return (char)std::tolower(c); });
@@ -1630,7 +1630,7 @@ arma::uvec quadriga_lib::set_grip(quadriga_lib::layout &layout, const std::unord
             continue;
         std::unordered_map<std::string, arma::mat> a = args;
         a["grip"] = arma::mat{(double)g};
-        quadriga_lib::set_antenna(L, "3GPP-UT", a, {"rx", "evaluate"}, arma::uvec(nodes[g]));
+        quadriga_lib::set_antenna(L, "3GPP-UT", a, "rx", arma::uvec(nodes[g]));
     }
     if (orientation)
         for (arma::uword i = 0; i < n_node; ++i)

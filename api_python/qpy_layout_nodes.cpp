@@ -39,13 +39,13 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, flags, i
   is set with [[set_antenna_array]]); the key `center_freq` is the same as the argument; e.g.
   `{"panel": [4, 4, 1, 2], "pol": 3}`. For a QDANT file only `id`, the 1-based entry of the file (default 1). Default:
   None (none)
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = `["evaluate"]` with an antenna type or a QDANT file, none with antenna entries; a given list replaces the
-  default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
+  default: none
   - `"rx"`: set the antenna of Rx nodes (`layout_in["rx"]`); without it, of Tx nodes (`layout_in["tx"]`)
-  - `"evaluate"` (not with antenna entries): generate all antennas of the layout that are not evaluated yet; without it,
-    the nodes of new antennas use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays
-    and antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
+  - `"noeval"`: do not generate the antennas now; the nodes of new antennas use the generic antenna until
+    [[eval_antennas]] is called, except `ula` and `3GPP` arrays and antennas with a `grip`, which the channel functions
+    and [[attach_terminals]] reject; without it, all antennas of the layout that are not evaluated yet are generated;
+    only with an antenna type or a QDANT file
 - **`i_node`** — Indices of the Tx nodes or Rx nodes chosen by the flag `"rx"`, 0-based; int or `(n,)`; `None`: all of
   them; default: `None`
 - **`center_freq`** — Band in [Hz], positive; NaN: one antenna for all bands; with antenna entries, a band of the
@@ -61,7 +61,7 @@ layout_out = quadriga_lib.layout.set_antenna( layout_in, type, args, *, flags, i
 import quadriga_lib as qd
 layout, _, _ = qd.layout.csv_read( "tx.csv", "rx.csv" )
 layout = qd.layout.set_antenna( layout, "3GPP", {"panel": [4, 4, 1, 2], "pol": 3}, center_freq=3.5e9 )
-layout = qd.layout.set_antenna( layout, "measured/handset.qdant", {"id": 2}, flags=["rx", "evaluate"] )
+layout = qd.layout.set_antenna( layout, "measured/handset.qdant", {"id": 2}, flags="rx" )
 layout = qd.layout.set_antenna( layout, 2, flags="rx", i_node=[0, 1] )
 ```
 
@@ -111,7 +111,7 @@ py::dict set_antenna(const py::dict &layout_in,
 
     std::string type_s; // An antenna type or a QDANT file; anything else: the index form
     if (qd_python_try_path(type, type_s))
-        quadriga_lib::set_antenna(lay, type_s, qd_pl_args(args, "args"), qd_python_flags(flags, {"evaluate"}, "flags"), i_node_a,
+        quadriga_lib::set_antenna(lay, type_s, qd_pl_args(args, "args"), qd_python_flags(flags, {}, "flags"), i_node_a,
                                   center_freq);
     else
     {

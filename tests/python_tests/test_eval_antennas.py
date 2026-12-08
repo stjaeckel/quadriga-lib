@@ -51,7 +51,7 @@ class test_case(unittest.TestCase):
         self.fn_tx, self.fn_rx = os.path.join(self.tmp.name, "tx.csv"), os.path.join(self.tmp.name, "rx.csv")
         write_text(self.fn_tx, "name,x,y,z,antenna,panel\nA,0,0,25,3gpp,\"2,2,1,2\"\nB,500,0,25,3gpp,\"2,2,1,2\"\n")
         write_text(self.fn_rx, "name,x,y,z,antenna\nU1,10,20,1.5,dipole\nU2,30,40,1.5,\n")
-        self.L = quadriga_lib.layout.csv_read(self.fn_tx, self.fn_rx, flags=[])[0]
+        self.L = quadriga_lib.layout.csv_read(self.fn_tx, self.fn_rx, flags="noeval")[0]
 
     def tearDown(self):
         self.tmp.cleanup()

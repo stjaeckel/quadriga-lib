@@ -67,15 +67,15 @@ assertEqual( T.offset, uint64( [ 1; 2; 3 ] ) );
 assertEqual( R.offset, uint64( [ 1; 2 ] ) );
 
 %% Optional inputs: center_freq and flags
-L3 = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ], {} );         % lines and indices are kept, no arrays
+L3 = quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ], 'noeval');         % lines and indices are kept, no arrays
 assertEqual( size( L3.antenna ), [ 0, 1 ] );
 assertEqual( L3.antenna_args, L.antenna_args );
 assertEqual( L3.tx.i_antenna, T.i_antenna );
-assertEqual( quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ], 'evaluate' ), L );
+assertEqual( quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 2e9, 3.5e9 ] ), L );
 write_text( fn_tx, 'name,x,y,z,center_freq\nA,0,0,10,1e9\nA,,,,2e9\n' );          % frequencies from the file
 Lf = quadriga_lib.layout_csv_read( fn_tx, '' );
 assertEqual( Lf.center_freq, [ 1e9; 2e9 ] );
-Lf = quadriga_lib.layout_csv_read( fn_tx, '', [], {} );
+Lf = quadriga_lib.layout_csv_read( fn_tx, '', [], 'noeval');
 assertEqual( Lf.center_freq, [ 1e9; 2e9 ] );
 Lf = quadriga_lib.layout_csv_read( fn_tx, '', [ 1e9, 2e9 ] );
 assertEqual( Lf.center_freq, [ 1e9; 2e9 ] );
@@ -104,7 +104,7 @@ assertEqual( Lr.pairing, zeros( 0, 0, 'uint64' ) );                             
 
 %% Errors
 assert_throws( @() quadriga_lib.layout_csv_read( fn_tx ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.layout_csv_read( fn_tx, fn_rx, [], 'evaluate', 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.layout_csv_read( fn_tx, fn_rx, [], [], 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out4( fn_tx, fn_rx ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.layout_csv_read( 1, fn_rx ), 'Input ''fn_tx'' must be a string' );
 assert_throws( @() quadriga_lib.layout_csv_read( fn_tx, fn_rx, [ 3.5e9, 2e9 ] ), 'center_freq' );                   % C++

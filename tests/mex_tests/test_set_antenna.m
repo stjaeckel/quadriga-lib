@@ -33,13 +33,13 @@ assertEqual( L.tx.i_antenna, uint32( [ 0; 0 ] ) );                              
 assertTrue( isempty( L.antenna ) );
 
 %% A logical mask is not an index list (true would be read as node 1); the shared index reader rejects it
-assert_throws( @() quadriga_lib.set_antenna( L, 'omni', [], { 'rx', 'evaluate' }, true( 1, 2 ) ), ...
+assert_throws( @() quadriga_lib.set_antenna( L, 'omni', [], 'rx', true( 1, 2 ) ), ...
     'Input ''i_node'' must hold 1-based indices, not a logical mask; use find(mask).' );
 assert_throws( @() quadriga_lib.set_orientation( L.rx, [], logical( [ 1 0 ] ) ), ...
     'Input ''i_node'' must hold 1-based indices, not a logical mask; use find(mask).' );
 
-%% Optional inputs: flags 'rx' and 'evaluate', 1-based nodes, a band
-L3 = quadriga_lib.set_antenna( L, '3GPP', struct( 'panel', [ 2, 2, 1, 2 ] ), { 'rx', 'evaluate' }, 2 );
+%% Optional inputs: the flag 'rx', 1-based nodes, a band
+L3 = quadriga_lib.set_antenna( L, '3GPP', struct( 'panel', [ 2, 2, 1, 2 ] ), 'rx', 2 );
 assertEqual( L3.rx.i_antenna, uint32( [ 0; 1 ] ) );
 assertEqual( L3.tx.i_antenna, uint32( [ 0; 0 ] ) );
 L4 = quadriga_lib.set_antenna( L, 'dipole', [], [], [], 2e9 );                 % one band: a line per band
@@ -48,7 +48,7 @@ assertEqual( size( L4.antenna{1}(2).e_theta, 3 ), 2 );
 L4 = quadriga_lib.set_antenna( L4, '3GPP', struct( 'panel', [ 2, 2, 1, 2 ] ), [], [], 3.5e9 );
 assertEqual( L4.antenna_args, { { '2e9,dipole,'; '3.5e9,3GPP,"2,2,1,2"' } } );
 assertEqual( size( L4.antenna{1}(2).element_pos ), [ 3, 8 ] );
-L5 = quadriga_lib.set_antenna( L, '3GPP', struct( 'panel', [ 2, 2, 1, 2 ] ), {}, [], NaN );   % no evaluation
+L5 = quadriga_lib.set_antenna( L, '3GPP', struct( 'panel', [ 2, 2, 1, 2 ] ), 'noeval', [], NaN );   % no evaluation
 assertEqual( size( L5.antenna ), [ 0, 1 ] );
 assertEqual( L5.tx.i_antenna, uint32( [ 1; 1 ] ) );
 assertEqual( L5.antenna_args, L2.antenna_args );
@@ -65,18 +65,18 @@ assertEqual( Q1.tx.i_antenna, uint32( [ 1; 1 ] ) );
 assertEqual( Q1.antenna_cols, { 'antenna'; 'qdant_file'; 'qdant_id' } );
 assertEqual( Q1.antenna_args, { { [ 'qdant,', F, ',1' ] } } );
 assertEqual( size( Q1.antenna{1} ), [ 1, 1 ] );                                 % one array for all bands
-Q2 = quadriga_lib.set_antenna( L, fn_q, struct( 'id', uint8( 2 ) ), { 'rx', 'evaluate' }, 2 );
+Q2 = quadriga_lib.set_antenna( L, fn_q, struct( 'id', uint8( 2 ) ), 'rx', 2 );
 assertEqual( Q2.rx.i_antenna, uint32( [ 0; 1 ] ) );
 assertEqual( Q2.antenna_args, { { [ 'qdant,', F, ',2' ] } } );
 assertEqual( Q2.antenna{1}.e_theta, r2.e_theta );
 Q3 = quadriga_lib.set_antenna( L, fn_q, struct( 'id', 2 ), [], [], 3.5e9 );    % one band: the other keeps the generic antenna
 assertEqual( Q3.antenna_args, { { '2e9,xpol,,'; [ '3.5e9,qdant,', F, ',2' ] } } );
-Q4 = quadriga_lib.set_antenna( L, fn_q, [], {}, [], NaN );
+Q4 = quadriga_lib.set_antenna( L, fn_q, [], 'noeval', [], NaN );
 assertEqual( Q4.antenna_args, Q1.antenna_args );
 assertTrue( isempty( Q4.antenna ) );                                            % not evaluated
 
 %% Index form: entries of the layout by their 1-based index, 0 = generic antenna
-L9 = quadriga_lib.set_antenna( L2, 'dipole', [], { 'rx', 'evaluate' }, 1 );    % entry 2 for Rx node 1
+L9 = quadriga_lib.set_antenna( L2, 'dipole', [], 'rx', 1 );    % entry 2 for Rx node 1
 assertEqual( L9.rx.i_antenna, uint32( [ 2; 0 ] ) );
 L10 = quadriga_lib.set_antenna( L9, 1, 'rx', 2 );                              % entry 1 (the 3GPP panel) for Rx node 2
 assertEqual( L10.rx.i_antenna, uint32( [ 2; 1 ] ) );
@@ -90,15 +90,15 @@ L13 = quadriga_lib.set_antenna( L9, 2, {}, 1, 3.5e9 );                        % 
 assertEqual( L13.antenna_args{ L13.tx.i_antenna(1) }, { '2e9,3GPP,"2,2,1,2"'; '3.5e9,dipole,' } );
 
 %% grip: one array per band, also for one location; not for the CPE
-G = quadriga_lib.set_antenna( L, '3GPP-UT', struct( 'res', 30, 'locations', 4, 'grip', 1 ), { 'rx', 'evaluate' } );
+G = quadriga_lib.set_antenna( L, '3GPP-UT', struct( 'res', 30, 'locations', 4, 'grip', 1 ), 'rx' );
 assertEqual( G.antenna_cols, { 'antenna'; 'res'; 'locations'; 'grip' } );
 assertEqual( G.antenna_args, { { '3GPP-UT,30,4,1' } } );
 assertEqual( size( G.antenna{1} ), [ 1, 2 ] );
 ref = quadriga_lib.generate_antenna( '3GPP-UT', 30, 3.5e9, [], [], [], [], [], [], [], 4, 1 );
 assertElementsAlmostEqual( G.antenna{1}(2).e_theta, ref.e_theta, 'absolute', 1e-12 );
-assert_throws( @() quadriga_lib.set_antenna( L, '3GPP-CPE', struct( 'grip', 1 ), 'rx', [], NaN ), ...
+assert_throws( @() quadriga_lib.set_antenna( L, '3GPP-CPE', struct( 'grip', 1 ), { 'rx', 'noeval' }, [], NaN ), ...
     'the argument ''grip'' is not used by the antenna type ''3GPP-CPE''' );                                        % C++
-assert_throws( @() quadriga_lib.set_antenna( L, '3GPP-UT', struct( 'grip', 1.5 ), 'rx', [], NaN ), ...
+assert_throws( @() quadriga_lib.set_antenna( L, '3GPP-UT', struct( 'grip', 1.5 ), { 'rx', 'noeval' }, [], NaN ), ...
     '''grip'' must be an integer from 0 to 3.' );                                                                  % C++
 
 %% Outputs: none

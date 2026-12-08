@@ -296,9 +296,9 @@ TEST_CASE("drop_terminals - the new UTs keep the antenna that all old Rx nodes s
     auto L = quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 7); // One site, 3 UTs
     REQUIRE(L.rx.n_node() == 3);
     L.center_freq = {2e9, 6e9};
-    quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {45.0}}}, "evaluate"); // Entry 1: the Tx nodes
-    quadriga_lib::set_antenna(L, "omni", args_t{{"res", {45.0}}}, {"rx", "evaluate"}, {}, 2e9); // Entry 2: per band for the Rx nodes
-    quadriga_lib::set_antenna(L, "xpol", args_t{{"res", {45.0}}}, {"rx", "evaluate"}, {}, 6e9);
+    quadriga_lib::set_antenna(L, "dipole", args_t{{"res", {45.0}}}); // Entry 1: the Tx nodes
+    quadriga_lib::set_antenna(L, "omni", args_t{{"res", {45.0}}}, "rx", {}, 2e9); // Entry 2: per band for the Rx nodes
+    quadriga_lib::set_antenna(L, "xpol", args_t{{"res", {45.0}}}, "rx", {}, 6e9);
     REQUIRE(arma::all(L.rx.i_antenna == 2u));
     const auto args = L.antenna_args;
 
@@ -311,7 +311,7 @@ TEST_CASE("drop_terminals - the new UTs keep the antenna that all old Rx nodes s
     CHECK(M.is_valid() == "");
 
     // The old Rx nodes have different antennas: the generic antenna
-    quadriga_lib::set_antenna(L, "none", {}, {"rx", "evaluate"}, {0});
+    quadriga_lib::set_antenna(L, "none", {}, "rx", {0});
     quadriga_lib::drop_terminals(L, 2, {}, {}, {}, {}, "percell", 3);
     CHECK(arma::all(L.rx.i_antenna == 0u));
     CHECK(L.is_valid() == "");

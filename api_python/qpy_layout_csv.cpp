@@ -193,7 +193,7 @@ Read the Tx and Rx CSV files of a layout
 
 - Reads the Tx file and the Rx file of a layout in the [Layout CSV format](formats.html#layout_csv) and returns the
   layout, with angles in rad
-- Generates the antennas of the nodes from their antenna columns with the flag `"evaluate"`, which is set by default
+- Generates the antennas of the nodes from their antenna columns, unless the flag `"noeval"` is given
 - Keeps unknown columns and returns their names, so that a typo in a column name is visible
 
 ## Usage:
@@ -205,9 +205,9 @@ layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, cent
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files, str or path-like; `""` = no Tx nodes or no Rx nodes
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `None` = from the files;
   `(n_freq,)`; default: None
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = `["evaluate"]`; a given list replaces the default list
-  - `"evaluate"`: generate the antennas; without it, `antenna` stays empty, `antenna_args` and `i_antenna` are kept,
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
+  default: none
+  - `"noeval"`: do not generate the antennas: `antenna` stays empty, `antenna_args` and `i_antenna` are kept,
     and the nodes use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays and
     antennas with a `grip`, which the channel functions and [[attach_terminals]] reject
 
@@ -217,13 +217,13 @@ layout, extra_tx, extra_rx = quadriga_lib.layout.csv_read( fn_tx, fn_rx, *, cent
 
 ## Notes:
 - **Errors**: a violation of the format and a layout that is not valid raise a `RuntimeError` with the file name, the
-  line and the column (see [Reading](formats.html#layout-csv-reading)); with `"evaluate"`, so do a line that
+  line and the column (see [Reading](formats.html#layout-csv-reading)); without `"noeval"`, so do a line that
   [[generate_antenna]] rejects, a QDANT file that cannot be read, and an array spaced in wavelengths or an antenna
   with a `grip` in a layout without frequencies
 - **Antennas**: equal descriptions share one entry of the antenna lists, Tx nodes first; a relative `qdant_file` is
   stored as a normalised absolute path
 - **Memory**: large arrays on the default 1° grid need much memory ([Antennas](formats.html#layout-csv-antennas)); give
-  a `res` column or read without `"evaluate"`
+  a `res` column or read with `"noeval"`
 
 ## See also:
 - [[layout.csv_write]] (stores a layout)
@@ -238,7 +238,7 @@ py::tuple layout_csv_read(const py::handle &fn_tx,
     const std::string fn_tx_s = qd_python_path(fn_tx, "fn_tx");
     const std::string fn_rx_s = qd_python_path(fn_rx, "fn_rx");
     const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"evaluate"}, "flags");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
 
     std::vector<std::string> extra_tx, extra_rx;
     const auto lay = quadriga_lib::layout_csv_read(fn_tx_s, fn_rx_s, center_freq_a, flags_l, &extra_tx, &extra_rx);
@@ -265,9 +265,9 @@ quadriga_lib.layout.csv_write( fn_tx, fn_rx, layout, *, flags, strict )
 - **`fn_tx`**, **`fn_rx`** — Tx and Rx CSV files, str or path-like; `""` = not written; different files (also if the
   paths are spelled differently)
 - **`layout`** — Layout dict, must be valid; keys in [[layout]]
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = `["compact"]`; a given list replaces the default list
-  - `"compact"`: cells that the reader fills in are left empty; without it, every cell is written
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
+  default: none
+  - `"full"`: every cell is written; without it, cells that the reader fills in are left empty
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
 
@@ -291,6 +291,6 @@ void layout_csv_write(const py::handle &fn_tx,
     const std::string fn_tx_s = qd_python_path(fn_tx, "fn_tx");
     const std::string fn_rx_s = qd_python_path(fn_rx, "fn_rx");
     const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"compact"}, "flags");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
     quadriga_lib::layout_csv_write(fn_tx_s, fn_rx_s, lay, flags_l);
 }

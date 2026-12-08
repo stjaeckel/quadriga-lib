@@ -31,9 +31,8 @@ quadriga_lib.layout_csv_write( fn_tx, fn_rx, layout, flags );
   differently)
 - **`layout`** — Layout struct, must be valid; fields in [[layout]]
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'compact'}`; `{}` = none; a given list
-  replaces the default list
-  - `'compact'`: cells that the reader fills in are left empty; without it, every cell is written
+  notes](mex_api.html#sec-general-usage-notes)); default: none
+  - `'full'`: every cell is written; without it, cells that the reader fills in are left empty
 
 ## Notes:
 - **Rules of the writer**: the columns written, the number format, the compact form, the names of the QDANT files and
@@ -59,7 +58,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string fn_tx = qd_mex_get_string(prhs[0], "", "fn_tx");
     const std::string fn_rx = qd_mex_get_string(prhs[1], "", "fn_rx");
     const quadriga_lib::layout layout = qd_mex_struct2layout(prhs[2], false, "layout");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 4) ? nullptr : prhs[3], {"compact"}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 4) ? nullptr : prhs[3], {}, "flags");
 
     CALL_QD(quadriga_lib::layout_csv_write(fn_tx, fn_rx, layout, flags));
 }

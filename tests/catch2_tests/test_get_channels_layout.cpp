@@ -222,7 +222,7 @@ TEST_CASE("get_channels_layout - stale links throw after each hashed member chan
     L.seed = 4712;
     L.tx.orientation(2, 0) += 0.3;
     L.pairing = arma::umat(2, 1, arma::fill::zeros);
-    quadriga_lib::set_antenna(L, "omni", {}, {"rx", "evaluate"});
+    quadriga_lib::set_antenna(L, "omni", {}, "rx");
     CHECK(quadriga_lib::get_channels_layout(L).size() == 2);
 
     // An override outside the range of its key names the site
@@ -337,8 +337,8 @@ TEST_CASE("get_channels_layout - per-band arrays with different ports reach the 
 {
     quadriga_lib::layout L = small();
     L.center_freq = {3.5e9, 28e9};
-    quadriga_lib::set_antenna(L, "3gpp", {{"panel", {2, 1, 1, 1}}}, "evaluate", {}, 3.5e9);
-    quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 1, 1, 1}}}, "evaluate", {}, 28e9);
+    quadriga_lib::set_antenna(L, "3gpp", {{"panel", {2, 1, 1, 1}}}, {}, {}, 3.5e9);
+    quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 1, 1, 1}}}, {}, {}, 28e9);
     arma::umat idx;
     const auto ch = quadriga_lib::get_channels_layout(L, {}, {}, "taps", "auto", 0.5, {}, "", -1, {}, &idx);
     REQUIRE(ch.size() == 24);

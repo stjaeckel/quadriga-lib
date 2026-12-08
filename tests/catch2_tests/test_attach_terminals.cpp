@@ -295,7 +295,7 @@ TEST_CASE("attach_terminals - the large-scale gain includes the port coupling an
     const double d = 23.5 / std::tan(10.0 * deg);
     quadriga_lib::layout L = two_sites(arma::mat{{d, -200.0}, {0.0, 30.0}, {1.5, 1.5}});
     quadriga_lib::set_antenna(L, "3gpp", {{"panel", arma::mat{4.0, 1.0}}, {"ports", arma::mat{1.0, 1.0}}, {"steer", arma::mat{10.0}}});
-    quadriga_lib::set_antenna(L, "omni", {}, {"rx", "evaluate"});
+    quadriga_lib::set_antenna(L, "omni", {}, "rx");
     quadriga_lib::init_link_states(L);
     arma::uvec site;
     arma::mat g;
@@ -354,7 +354,7 @@ TEST_CASE("attach_terminals - a Tx port with zero weights at all nodes throws, a
 
     // Only node 0 is off
     quadriga_lib::set_antenna(L, "3gpp", one);
-    quadriga_lib::set_antenna(L, "3gpp", off, "evaluate", {0});
+    quadriga_lib::set_antenna(L, "3gpp", off, {}, {0});
     arma::uvec srv;
     REQUIRE_NOTHROW(srv = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, nullptr, &g1));
     CHECK(arma::all(g1.col(0) == -inf));
@@ -437,7 +437,7 @@ TEST_CASE("attach_terminals - RSRP includes the antennas, their orientations and
     quadriga_lib::layout L = two_sites(uts().cols(0, 2), {3.5e9, 28.0e9});
     L.rx.scenario = {"UMa_NLOS", "UMa_LOS", "UMa_NLOS"};
     quadriga_lib::set_antenna(L, "3gpp", {{"panel", arma::mat{2.0, 1.0}}, {"ports", arma::mat{1.0, 1.0}}, {"pol", arma::mat{2.0}}, {"steer", arma::mat{6.0}}});
-    quadriga_lib::set_antenna(L, "3gpp", {}, {"rx", "evaluate"});
+    quadriga_lib::set_antenna(L, "3gpp", {}, "rx");
     L.tx.orientation.row(0) = arma::rowvec{0.05, -0.1, 0.2};
     L.tx.orientation.row(1) = arma::rowvec{0.1, 0.15, -0.05};
     L.tx.orientation.row(2) += arma::rowvec{0.3, -0.4, 0.2};
@@ -660,8 +660,8 @@ TEST_CASE("attach_terminals - a terminal with several panels takes its best pane
     quadriga_lib::layout L = two_sites(arma::mat{{200.0, 30.0}, {20.0, 10.0}, {1.5, 1.5}}, {3.5e9}, 0.0);
     L.rx = qd_layout_points({"UT1", "UT1", "UT2"}, {0, 1, 0}, arma::mat{{200.0, 200.0, 30.0}, {20.0, 20.0, 10.0}, {1.5, 1.5, 1.5}},
                             arma::vec{0.0, -0.06, 0.0});
-    quadriga_lib::set_antenna(L, "omni", {}, {"rx", "evaluate"}, {0, 2});
-    quadriga_lib::set_antenna(L, "3gpp", {}, {"rx", "evaluate"}, {1});
+    quadriga_lib::set_antenna(L, "omni", {}, "rx", {0, 2});
+    quadriga_lib::set_antenna(L, "3gpp", {}, "rx", {1});
     quadriga_lib::init_link_states(L);
     arma::mat g;
     const arma::uvec srv = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, nullptr, &g);
@@ -884,8 +884,8 @@ TEST_CASE("attach_terminals and get_channels_from_rays - the grip loss of each b
     quadriga_lib::layout A = two_sites(arma::mat{{120.0, 300.0}, {40.0, -60.0}, {1.5, 1.5}}, {7e9, 15e9});
     quadriga_lib::init_link_states(A);
     quadriga_lib::layout B = A;
-    quadriga_lib::set_antenna(A, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}}, {"rx", "evaluate"});
-    quadriga_lib::set_antenna(B, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, {"rx", "evaluate"});
+    quadriga_lib::set_antenna(A, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}}, "rx");
+    quadriga_lib::set_antenna(B, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}, {"grip", {1.0}}}, "rx");
     REQUIRE(A.antenna.size() == 1);
     CHECK(A.antenna[0].size() == 1);
     REQUIRE(B.antenna.size() == 1);
@@ -928,7 +928,7 @@ TEST_CASE("attach_terminals and get_channels_from_rays - the grip loss of each b
         }
 
     // Not evaluated: the generic antenna would drop the loss, so both functions throw
-    quadriga_lib::set_antenna(B, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}, {"grip", {2.0}}}, "rx", {1}, NAN);
+    quadriga_lib::set_antenna(B, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}, {"grip", {2.0}}}, {"rx", "noeval"}, {1}, NAN);
     const std::string msg = "Rx node 'UT2' (sector 0): its antenna has a grip loss and is not evaluated; call 'eval_antennas' of the layout.";
     CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_from_rays(B, rays); }) == msg);
     for (const char *rule : {"large_scale", "rsrp"})

@@ -113,7 +113,7 @@ class test_case(unittest.TestCase):
 
     def test_optional_inputs(self):
         L = self.L
-        L3, _, _ = quadriga_lib.layout.csv_read(self.fn_tx, self.fn_rx, center_freq=[2e9, 3.5e9], flags=[])
+        L3, _, _ = quadriga_lib.layout.csv_read(self.fn_tx, self.fn_rx, center_freq=[2e9, 3.5e9], flags="noeval")
         self.assertEqual(L3["antenna"], [])  # lines and indices are kept, no arrays
         self.assertEqual(L3["antenna_args"], L["antenna_args"])
         npt.assert_array_equal(L3["tx"]["i_antenna"], L["tx"]["i_antenna"])

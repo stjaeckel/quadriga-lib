@@ -78,7 +78,7 @@ class test_case(unittest.TestCase):
         self.assertEqual(L4["antenna_args"][0][0], "2e9,xpol")  # band 0: an xpol line, evaluated
         self.assertEqual(L4["antenna"][0][0]["e_theta"].shape[2], 2)
         npt.assert_array_equal(L4["antenna"][0][1]["e_theta"], ant["e_theta"])
-        L4b = quadriga_lib.layout.set_antenna(L4, "dipole", flags=["rx", "evaluate"])  # the arrays pass through unchanged
+        L4b = quadriga_lib.layout.set_antenna(L4, "dipole", flags="rx")  # the arrays pass through unchanged
         self.assertTrue(same(L4b["antenna"][0], L4["antenna"][0]))
         L5 = quadriga_lib.layout.set_antenna_array(L, ant, flags=None, i_node=np.array([0, 1], dtype=np.uint8), center_freq=np.nan)
         self.assertTrue(same(L5, quadriga_lib.layout.set_antenna_array(L, ant)))

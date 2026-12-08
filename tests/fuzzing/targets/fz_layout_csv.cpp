@@ -158,7 +158,7 @@ static void check(const std::string &fn_tx, const std::string &fn_rx, const arma
     fz::clean([&]
               {
         std::vector<std::string> extra_tx, extra_rx;
-        L = quadriga_lib::layout_csv_read(fn_tx, fn_rx, freq, {}, &extra_tx, &extra_rx);
+        L = quadriga_lib::layout_csv_read(fn_tx, fn_rx, freq, "noeval", &extra_tx, &extra_rx);
         read = true; });
     if (!read)
         return;
@@ -174,14 +174,14 @@ static void check(const std::string &fn_tx, const std::string &fn_rx, const arma
         bool written = false;
         fz::clean([&]
                   {
-            quadriga_lib::layout_csv_write(tx, rx, L, qdt_flags({{"compact", compact}}));
+            quadriga_lib::layout_csv_write(tx, rx, L, qdt_flags({{"full", !compact}}));
             written = true; });
         if (!written)
             continue; // Some layouts that read cannot be written (e.g. a scenario that returns to none)
         quadriga_lib::layout M;
         try
         {
-            M = quadriga_lib::layout_csv_read(tx, rx, {}, {});
+            M = quadriga_lib::layout_csv_read(tx, rx, {}, "noeval");
         }
         catch (const std::exception &)
         {

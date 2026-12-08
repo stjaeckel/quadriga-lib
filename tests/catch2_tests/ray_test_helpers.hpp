@@ -2765,7 +2765,7 @@ namespace
                 return quadriga_lib::ray_progress(S.mesh, S.mtl_ind, S.mtl_prop, api_freq(freq, scalar), {Ox, Oy, Oz}, orig, dest,
                                                   prev, cur, buf, path_dir, acc_dist, paths, beam ? &trivec : nullptr,
                                                   beam ? &tridir : nullptr, o.smi, o.aabb, o.max_int, o.max_ref, o.max_tra,
-                                                  o.max_sub, o.min_gain_dB, o.sub_tol, o.slab);
+                                                  o.max_sub, o.min_gain_dB, o.sub_tol, o.slab, "refract");
             return quadriga_lib::ray_progress(S.mesh, S.mtl_ind, S.mtl_prop, api_freq(freq, scalar),
                                               {Ox, Oy, Oz},
                                               orig, dest, prev, cur, buf, path_dir, acc_dist, paths,

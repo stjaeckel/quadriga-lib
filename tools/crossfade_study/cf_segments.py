@@ -45,7 +45,7 @@ def layout(case, variant, seed, method, work_dir, tag='w'):
     _write(case, variant, work_dir, tag)
     L, _, _ = qd.layout.csv_read(os.path.join(work_dir, f'tx_{tag}.csv'), os.path.join(work_dir, f'rx_{tag}.csv'))
     L = qd.layout.set_antenna(L, 'ula', {'panel': [1, 4]})
-    L = qd.layout.set_antenna(L, 'ula', {'panel': [1, 4]}, flags=['rx', 'evaluate'])
+    L = qd.layout.set_antenna(L, 'ula', {'panel': [1, 4]}, flags='rx')
     return qd.layout.init_link_states(L, method=method, seed=seed)
 
 

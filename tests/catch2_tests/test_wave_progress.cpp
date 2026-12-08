@@ -1675,7 +1675,7 @@ TEST_CASE("ray_progress - input validation", "[wave]")
         auto step = [&](arma::fmat &orig, arma::fmat &dest, arma::Col<short> &cur)
         {
             return quadriga_lib::ray_progress(S.mesh, S.mtl_ind, S.mtl_prop, C.freq, {C.Ox, C.Oy, C.Oz}, orig, dest, C.prev,
-                                              cur, C.buf, C.path_dir, C.acc_dist, C.paths);
+                                              cur, C.buf, C.path_dir, C.acc_dist, C.paths, nullptr, nullptr, {}, {}, 20, 10, 10, 2, -140.0f, 3.0f, 0.15f, "refract");
         };
         C = one_ray();
         CHECK_THROWS_AS(step(C.orig, C.orig, C.cur), std::invalid_argument);
@@ -3117,7 +3117,7 @@ TEST_CASE("ray_progress - a coherent sheet with tf that is rarer than the invari
         {
             if (refr && !scalar) // the default flags {"refract"}: argument omitted
                 quadriga_lib::ray_progress(mesh, mi, pal, api_freq(cf, scalar), {Ox, Oy, Oz}, orig, dest, prev, cur, buf, pd, acc, paths, nullptr, nullptr,
-                                           {}, {}, 20, (uint8_t)0, 10, (uint8_t)0, -300.0f, 3.0f, 0.15f);
+                                           {}, {}, 20, (uint8_t)0, 10, (uint8_t)0, -300.0f, 3.0f, 0.15f, "refract");
             else
                 quadriga_lib::ray_progress(mesh, mi, pal, api_freq(cf, scalar), {Ox, Oy, Oz}, orig, dest, prev, cur, buf, pd, acc, paths, nullptr, nullptr,
                                            {}, {}, 20, (uint8_t)0, 10, (uint8_t)0, -300.0f, 3.0f, 0.15f, qdt_flags({{"refract", refr}, {"scalar", scalar}}));
@@ -3230,7 +3230,7 @@ TEST_CASE("ray_progress - a coherent sheet rarer than the invariant without tf t
         {
             if (refr && !scalar) // the default flags {"refract"}: argument omitted
                 quadriga_lib::ray_progress(mesh, mi, pal, api_freq(cf, scalar), {Ox, Oy, Oz}, orig, dest, prev, cur, buf, pd, acc, paths, nullptr, nullptr,
-                                           {}, {}, 20, (uint8_t)0, 10, (uint8_t)0, -300.0f, 3.0f, 0.15f);
+                                           {}, {}, 20, (uint8_t)0, 10, (uint8_t)0, -300.0f, 3.0f, 0.15f, "refract");
             else
                 quadriga_lib::ray_progress(mesh, mi, pal, api_freq(cf, scalar), {Ox, Oy, Oz}, orig, dest, prev, cur, buf, pd, acc, paths, nullptr, nullptr,
                                            {}, {}, 20, (uint8_t)0, 10, (uint8_t)0, -300.0f, 3.0f, 0.15f, qdt_flags({{"refract", refr}, {"scalar", scalar}}));
@@ -4178,7 +4178,7 @@ TEST_CASE("ray_progress - every path must match the frequency count and layout",
 
     const arma::fmat orig0 = orig;
     CHECK_THROWS_WITH(quadriga_lib::ray_progress(mesh, mtl_ind, mtl, freq, orig_pos, orig, dest, prev, cur, buf, pd, acc,
-                                                 paths, nullptr, nullptr),
+                                                 paths, nullptr, nullptr, {}, {}, 20, 10, 10, 2, -140.0f, 3.0f, 0.15f, "refract"),
                       Catch::Matchers::ContainsSubstring(expect));
     REQUIRE(orig.n_rows == n); // the launch configuration is unchanged
     CHECK(arma::all(arma::vectorise(orig == orig0)));
@@ -4217,7 +4217,7 @@ TEST_CASE("ray_progress - a NaN thin_slab_threshold is rejected by its own name"
     std::vector<quadriga_lib::path> paths(nr);
 
     CHECK_THROWS_WITH(quadriga_lib::ray_progress(mesh, mtl_ind, mtl, freq, orig_pos, orig, dest, prev, cur, buf, pd, acc,
-                                                 paths, nullptr, nullptr, {}, {}, 20, 10, 10, 0, -140.0f, 3.0f, NAN),
+                                                 paths, nullptr, nullptr, {}, {}, 20, 10, 10, 0, -140.0f, 3.0f, NAN, "refract"),
                       Catch::Matchers::ContainsSubstring("thin_slab_threshold"));
     CHECK(orig.n_rows == nr);
     CHECK(paths.size() == nr);
@@ -4278,7 +4278,7 @@ TEST_CASE("ray_progress - an invalid material table throws before the rays chang
         const arma::fmat orig0 = orig, dest0 = dest;
 
         CHECK_THROWS_WITH(quadriga_lib::ray_progress(mesh, mtl_ind, mtl, freq, orig_pos, orig, dest, prev, cur, buf, pd, acc,
-                                                     paths, nullptr, nullptr),
+                                                     paths, nullptr, nullptr, {}, {}, 20, 10, 10, 2, -140.0f, 3.0f, 0.15f, "refract"),
                           Catch::Matchers::ContainsSubstring("'c'"));
         REQUIRE(orig.n_rows == orig0.n_rows);
         CHECK(arma::all(arma::vectorise(orig == orig0)));

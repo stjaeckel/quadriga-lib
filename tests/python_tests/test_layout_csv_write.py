@@ -86,7 +86,7 @@ class test_case(unittest.TestCase):
     def test_compact_and_one_side(self):
         quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, self.L)
         size_compact = os.path.getsize(self.fn_rx)
-        quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, self.L, flags=[])  # every cell: a longer file, the same content
+        quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, self.L, flags="full")  # every cell: a longer file, the same content
         self.assertGreater(os.path.getsize(self.fn_rx), size_compact)
         self.assertTrue(same(self.read(), self.L, RTOL))
         quadriga_lib.layout.csv_write(self.fn_tx, self.fn_rx, self.L, flags=None)  # None = the default

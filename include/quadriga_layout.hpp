@@ -105,12 +105,12 @@ namespace quadriga_lib
     // Read the Tx and Rx CSV files of a layout
     // - Either file name may be "" for no nodes on that side
     // - Antenna columns are composed into antenna_args, antenna_cols and i_antenna; equal descriptions share one entry
-    // - With "evaluate", the arrays are generated as by layout.eval_antennas()
+    // - Without "noeval", the arrays are generated as by layout.eval_antennas()
     layout layout_csv_read(
         const std::string &fn_tx,                         // Tx CSV file, "" = no Tx nodes
         const std::string &fn_rx,                         // Rx CSV file, "" = no Rx nodes
         const double_list &center_freq = {},              // Simulation frequencies in [Hz]; empty = from the files
-        const flag_list &flags = {"evaluate"},            // Options "evaluate" (generate the antennas; without it, antenna stays empty)
+        const flag_list &flags = {},                       // Options "noeval" (antenna stays empty; without it, the antennas are generated)
         std::vector<std::string> *extra_tx = nullptr,     // Optional output: names of unknown Tx columns
         std::vector<std::string> *extra_rx = nullptr);    // Optional output: names of unknown Rx columns
 
@@ -123,7 +123,7 @@ namespace quadriga_lib
         const std::string &fn_tx,                         // Tx CSV file, "" = not written
         const std::string &fn_rx,                         // Rx CSV file, "" = not written
         const layout &layout,                             // Layout
-        const flag_list &flags = {"compact"});            // Options "compact" (empty cells where the format allows; without it, every cell written)
+        const flag_list &flags = {});                      // Options "full" (every cell written; without it, empty cells where the format allows)
 
     // Set the antenna of nodes from the arguments of generate_antenna; the layout stores them as an antenna line
     // - Argument names as in generate_antenna; a name that the type does not use throws
@@ -134,7 +134,7 @@ namespace quadriga_lib
         layout &layout,                                                // Layout, updated in place
         const std::string &type,                                       // Antenna type of generate_antenna, a QDANT file, or "none"
         const std::unordered_map<std::string, arma::mat> &args = {},   // Arguments by name, e.g. {"panel", {4, 4, 1, 2}}; flags 0 or 1
-        const flag_list &flags = {"evaluate"},                         // Options "rx" (Rx nodes; without it, Tx nodes), "evaluate" (generate all antennas that are not evaluated yet)
+        const flag_list &flags = {},                                   // Options "rx" (Rx nodes; without it, Tx nodes), "noeval" (do not generate the antennas now)
         const uint_list &i_node = {},                                  // Node indices, 0-based; empty = all nodes of the side
         double center_freq = NAN);                                     // Band in [Hz]; NaN = one antenna for all bands
 

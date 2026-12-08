@@ -188,7 +188,7 @@ Read the Tx and Rx CSV files of a layout
 
 - Reads the Tx file and the Rx file of a layout in the [Layout CSV format](formats.html#layout_csv) and returns the
   layout struct, with angles in rad
-- Generates the antennas of the nodes from their antenna columns with the flag `'evaluate'`, which is set by default
+- Generates the antennas of the nodes from their antenna columns, unless the flag `'noeval'` is given
 - Keeps unknown columns and returns their names, so that a typo in a column name is visible
 
 ## Usage:
@@ -201,9 +201,8 @@ Read the Tx and Rx CSV files of a layout
 - **`center_freq`** — Simulation frequencies in [Hz], strictly ascending and positive; `[]` = from the files; default:
   `[]`; `[n_freq]`
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'evaluate'}`; `{}` = none; a given list
-  replaces the default list
-  - `'evaluate'`: generate the antennas; without it, `antenna` stays empty, `antenna_args` and `i_antenna` are kept, and
+  notes](mex_api.html#sec-general-usage-notes)); default: none
+  - `'noeval'`: do not generate the antennas: `antenna` stays empty, `antenna_args` and `i_antenna` are kept, and
     the nodes use the generic antenna until [[eval_antennas]] is called, except `ula` and `3GPP` arrays and antennas
     with a `grip`, which the channel functions and [[attach_terminals]] reject
 
@@ -214,13 +213,13 @@ Read the Tx and Rx CSV files of a layout
 
 ## Notes:
 - **Errors**: a violation of the format and a layout that is not valid raise an error with the file name, the line and
-  the column (see [Reading](formats.html#layout-csv-reading)); with `'evaluate'`, so do a line that
+  the column (see [Reading](formats.html#layout-csv-reading)); without `'noeval'`, so do a line that
   [[generate_antenna]] rejects, a QDANT file that cannot be read, and an array spaced in wavelengths or an antenna
   with a `grip` in a layout without frequencies
 - **Antennas**: equal descriptions share one entry of the antenna lists, Tx nodes first; a relative `qdant_file` is
   stored as a normalised absolute path
 - **Memory**: large arrays on the default 1° grid need much memory ([Antennas](formats.html#layout-csv-antennas)); give
-  a `res` column or read without `'evaluate'`
+  a `res` column or read with `'noeval'`
 
 ## See also:
 - [[layout_csv_write]] (stores a layout)
@@ -237,7 +236,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string fn_tx = qd_mex_get_string(prhs[0], "", "fn_tx");
     const std::string fn_rx = qd_mex_get_string(prhs[1], "", "fn_rx");
     const arma::vec center_freq = (nrhs < 3) ? arma::vec() : qd_mex_get_Col<double>(prhs[2], false, "center_freq");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 4) ? nullptr : prhs[3], {"evaluate"}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 4) ? nullptr : prhs[3], {}, "flags");
 
     std::vector<std::string> extra_tx, extra_rx;
     std::vector<std::string> *p_extra_tx = (nlhs > 1) ? &extra_tx : nullptr;

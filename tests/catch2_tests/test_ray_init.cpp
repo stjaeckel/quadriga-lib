@@ -596,7 +596,7 @@ TEST_CASE("ray_init and ray_progress - Origin position shape")
         arma::fmat d = dest;
         CHECK_THROWS_WITH(quadriga_lib::ray_init(100, 1, b, 5.0f, &orig, &d), Catch::Matchers::ContainsSubstring("Input 'orig_pos' must have 3 elements"));
         CHECK(arma::approx_equal(d, dest, "absdiff", 0.0f));
-        CHECK_THROWS_WITH(quadriga_lib::ray_progress(mesh, mtl_ind, mtl_prop, center_freq, b, orig, d, prev, cur, buf, path_dir, acc_dist, paths),
+        CHECK_THROWS_WITH(quadriga_lib::ray_progress(mesh, mtl_ind, mtl_prop, center_freq, b, orig, d, prev, cur, buf, path_dir, acc_dist, paths, nullptr, nullptr, {}, {}, 20, 10, 10, 2, -140.0f, 3.0f, 0.15f, "refract"),
                           Catch::Matchers::ContainsSubstring("Input 'orig_pos' must have 3 elements"));
         CHECK(arma::approx_equal(d, dest, "absdiff", 0.0f));
     }

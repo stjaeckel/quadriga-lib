@@ -180,8 +180,8 @@ TEST_CASE("set_grip - terminals, tracks and untouched nodes")
     quadriga_lib::layout T = drops(2);
     T.tx = qd_layout_nodes_from({arma::mat(arma::vec{0.0, 0.0, 25.0})});
     T.tx.name = {"BS"};
-    quadriga_lib::set_antenna(T, "omni", {}, "evaluate");
-    quadriga_lib::set_antenna(T, "dipole", {}, {"rx", "evaluate"});
+    quadriga_lib::set_antenna(T, "omni", {});
+    quadriga_lib::set_antenna(T, "dipole", {}, "rx");
     const auto tx_array = T.antenna[T.tx.i_antenna[0] - 1][0];
     quadriga_lib::set_grip(T, ut, {0}, {0.0, 1.0, 0.0, 0.0}, "orientation", 1);
     CHECK(T.antenna_args[T.tx.i_antenna[0] - 1][0].rfind("omni,", 0) == 0); // Joined with the new columns, all empty
@@ -226,8 +226,8 @@ TEST_CASE("set_grip - bands: per-band lines, deferred generation and grip 0 outs
 
     // A node set band by band reports the grip of its first band
     quadriga_lib::layout B = drops(2, {3.5e9, 15.0e9});
-    quadriga_lib::set_antenna(B, "3GPP-UT", args_t{{"res", {45.0}}, {"grip", {1.0}}}, {"rx", "evaluate"}, {1}, 3.5e9);
-    quadriga_lib::set_antenna(B, "3GPP-UT", args_t{{"res", {45.0}}, {"grip", {2.0}}}, {"rx", "evaluate"}, {1}, 15.0e9);
+    quadriga_lib::set_antenna(B, "3GPP-UT", args_t{{"res", {45.0}}, {"grip", {1.0}}}, "rx", {1}, 3.5e9);
+    quadriga_lib::set_antenna(B, "3GPP-UT", args_t{{"res", {45.0}}, {"grip", {2.0}}}, "rx", {1}, 15.0e9);
     CHECK(quadriga_lib::set_grip(B, ut, {0}, {0.0, 0.0, 0.0, 1.0}, "orientation", 1)[1] == 1);
 
     // Without frequencies, the antennas are generated once a frequency is set
