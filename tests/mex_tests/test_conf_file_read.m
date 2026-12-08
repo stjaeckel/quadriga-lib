@@ -78,12 +78,12 @@ assertEqual( ignored_keys, {'Foo'; 'GR_epsilon'} );
 %% Optional input: omitted, empty, explicit
 scenpar2 = quadriga_lib.conf_file_read( fn, [] );
 assertEqual( scenpar2, scenpar );
-scenpar3 = quadriga_lib.conf_file_read( fn, 'validate' );
+scenpar3 = quadriga_lib.conf_file_read( fn, {} );
 assertEqual( scenpar3, scenpar );
 
 write_file( fn_bad, { 'r_DS = -1', 'ds_kf = 0.9', 'ds_sf = 0.9', 'sf_kf = -0.9' } );
 assert_throws( @() quadriga_lib.conf_file_read( fn_bad ), 'r_DS' );         % value check, thrown by C++
-[ scenpar4, ~, ~, chk4 ] = quadriga_lib.conf_file_read( fn_bad, {} );       % no value checks
+[ scenpar4, ~, ~, chk4 ] = quadriga_lib.conf_file_read( fn_bad, 'nocheck' );       % no value checks
 assertEqual( scenpar4.r_DS, -1 );
 assertEqual( chk4, false );                                                 % not positive definite, no error
 
@@ -111,25 +111,25 @@ write_file( fn_bad, { 'PL_A = 3' } );                                       % PL
 assertEqual( fieldnames(plpar10), {'A'} );
 
 %% Type handling
-scenpar11 = quadriga_lib.conf_file_read( fn, {'validate'} );
+scenpar11 = quadriga_lib.conf_file_read( fn, {} );
 assertEqual( scenpar11, scenpar );
-scenpar12 = quadriga_lib.conf_file_read( fn_bad, cell(0, 1) );
+scenpar12 = quadriga_lib.conf_file_read( fn_bad, 'nocheck' );
 assertEqual( scenpar12.DS_mu, -6 );
 
 %% Errors
 assert_throws( @() quadriga_lib.conf_file_read(), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.conf_file_read( fn, [], 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.conf_file_read( fn, [], [], 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out7( fn ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.conf_file_read( 'test_conf_file_read_mex_missing.conf' ), 'Cannot open file' );
 write_file( fn_bad, { 'DS_sigma = 0.3', 'DS_mu = abc' } );                  % grammar error, thrown by C++
 assert_throws( @() quadriga_lib.conf_file_read( fn_bad ), 'line 2' );
-assert_throws( @() quadriga_lib.conf_file_read( fn_bad, {} ), 'DS_mu' );
+assert_throws( @() quadriga_lib.conf_file_read( fn_bad, 'nocheck' ), 'DS_mu' );
 write_file( fn_bad, { 'DS_sigma = 0.3', 'DS_mu = 1e400' } );                % beyond the range of a double
 assert_throws( @() quadriga_lib.conf_file_read( fn_bad ), 'line 2: Value of ''DS_mu'' is out of range.' );
 write_file( fn_bad, { 'DS_sigma = 0.3', 'SubpathMethod = mmMAGIC' } );       % only 'legacy' is accepted
 msg_sub = 'line 2: Value ''mmMAGIC'' of ''SubpathMethod'' is not supported; only ''legacy'' is accepted.';
 assert_throws( @() quadriga_lib.conf_file_read( fn_bad ), msg_sub );
-assert_throws( @() quadriga_lib.conf_file_read( fn_bad, {} ), msg_sub );
+assert_throws( @() quadriga_lib.conf_file_read( fn_bad, 'nocheck' ), msg_sub );
 
 % Errors of the shared helpers and of C++ carry the identifier of the library
 assert_identifier( @() quadriga_lib.conf_file_read( 5 ), 'quadriga_lib:CPPerror' );
@@ -156,6 +156,33 @@ assertEqual( sp_s, sp_p );
 assertEqual( pl_s, pl_p );
 fn_no = 'test_conf_file_read_mex_no_such';
 assert_throws( @() quadriga_lib.conf_file_read( fn_no ), ['''', fn_no, ''''] );           % thrown by C++
+
+%% A name is looked up in 'dirs' first: a file name there wins over the short name of a shipped file
+dd = 'test_conf_file_read_mex_dirs';
+if exist( dd, 'dir' ); rmdir( dd, 's' ); end
+mkdir( dd );
+write_file( [dd, '/UMa_LOS.conf'], { 'DS_mu = -6.75' } );
+sp_d = quadriga_lib.conf_file_read( 'UMa_LOS', [], dd );                      % one folder as char array
+assertEqual( sp_d.DS_mu, -6.75 );
+sp_d = quadriga_lib.conf_file_read( 'UMa_LOS', [], { dd } );                  % cell array of folders
+assertEqual( sp_d.DS_mu, -6.75 );
+assertEqual( quadriga_lib.conf_file_read( 'UMa_LOS', [], {} ), sp_s );        % no folders: the shipped file
+assertEqual( quadriga_lib.conf_file_read( 'UMa_LOS', [], [] ), sp_s );
+if ~exist( 'OCTAVE_VERSION', 'builtin' )                                        % MATLAB string objects
+    sp_d = quadriga_lib.conf_file_read( 'UMa_LOS', [], string(dd) );
+    assertEqual( sp_d.DS_mu, -6.75 );
+end
+assert_throws( @() quadriga_lib.conf_file_read( 'UMa_LOS', [], 5 ), 'Input ''dirs''' );
+dd2 = 'test_conf_file_read_mex_dirs_2';                                         % several folders: the first wins
+if exist( dd2, 'dir' ); rmdir( dd2, 's' ); end
+mkdir( dd2 );
+write_file( [dd2, '/UMa_LOS.conf'], { 'DS_mu = -6.5' } );
+sp_d = quadriga_lib.conf_file_read( 'UMa_LOS', [], { dd2, dd } );
+assertEqual( sp_d.DS_mu, -6.5 );
+sp_d = quadriga_lib.conf_file_read( 'UMa_LOS', [], { dd, dd2 } );
+assertEqual( sp_d.DS_mu, -6.75 );
+rmdir( dd2, 's' );
+rmdir( dd, 's' );
 
 delete( fn );
 delete( fn_bad );

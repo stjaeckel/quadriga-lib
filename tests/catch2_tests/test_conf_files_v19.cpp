@@ -64,7 +64,7 @@ namespace
                    std::string *pl_model = nullptr)
     {
         spmap sp;
-        sp = quadriga_lib::conf_file_read("data/config/3GPP_38.901_v19_" + name + ".conf", pl_model, pl);
+        sp = quadriga_lib::conf_file_read("data/config/3GPP_38.901_v19_" + name + ".conf", {}, {}, pl_model, pl);
         return sp;
     }
 
@@ -190,7 +190,7 @@ TEST_CASE("conf files v19 - all 23 files are read without ignored keys and pass 
         std::unordered_map<std::string, std::vector<double>> pl;
         std::vector<std::string> short_names, ignored;
         bool ok = false;
-        REQUIRE_NOTHROW(sp = quadriga_lib::conf_file_read("data/config/3GPP_38.901_v19_" + name + ".conf",
+        REQUIRE_NOTHROW(sp = quadriga_lib::conf_file_read("data/config/3GPP_38.901_v19_" + name + ".conf", {}, {},
                                                      &pl_model, &pl, nullptr, &ok, nullptr, nullptr, &short_names,
                                                           &ignored));
         int n_changed = 0;
@@ -207,7 +207,7 @@ TEST_CASE("conf files v19 - all 23 files are read without ignored keys and pass 
         // The short name reads the shipped file
         std::string pl_model_s;
         std::unordered_map<std::string, std::vector<double>> pl_s;
-        CHECK(quadriga_lib::conf_file_read(name, &pl_model_s, &pl_s) == sp);
+        CHECK(quadriga_lib::conf_file_read(name, {}, {}, &pl_model_s, &pl_s) == sp);
         CHECK(pl_model_s == pl_model);
         CHECK(pl_s == pl);
 

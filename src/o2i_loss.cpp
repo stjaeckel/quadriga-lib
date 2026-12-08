@@ -69,7 +69,7 @@ arma::mat quadriga_lib::o2i_loss(
 
 ## See also:
 - [[los_probability]] (uses the outdoor distance `d2D - d2d_in`)
-- [[path_loss]] (basic path loss, legacy outdoor distance from `d2d_in`)
+- [[path_loss]] (basic path loss, outdoor distance from `d2d_in`)
 MD!*/
 
 arma::mat quadriga_lib::o2i_loss(const double_list &center_freq_in,

@@ -66,7 +66,7 @@ namespace
     // The listing of the given directories only, without the folder of the shipped conf files
     strvec list_own(const strvec &dirs, strvec *files = nullptr, strvec *file_dirs = nullptr, bool parse = true)
     {
-        return quadriga_lib::conf_file_list(dirs, files, file_dirs, qdt_flags({{"shortnames", parse}}));
+        return quadriga_lib::conf_file_list(dirs, qdt_flags({{"files", !parse}, {"nobuiltin", true}}), files, file_dirs);
     }
 
     void print_list(const char *title, const strvec &scen, const strvec &files, const strvec &dirs)
@@ -271,8 +271,8 @@ TEST_CASE("conf_file_list - input validation")
 
     SECTION("unknown flag")
     {
-        CHECK_THROWS_WITH(quadriga_lib::conf_file_list({a.name}, nullptr, nullptr, "bogus"),
-                          "Input 'flags' has the unknown flag 'bogus'; allowed: 'shortnames', 'shipped'.");
+        CHECK_THROWS_WITH(quadriga_lib::conf_file_list({a.name}, "bogus"),
+                          "Input 'flags' has the unknown flag 'bogus'; allowed: 'files', 'nobuiltin'.");
     }
 
     SECTION("outputs that alias inputs")
@@ -411,7 +411,7 @@ TEST_CASE("conf_file_list - the shipped conf files are listed after the given di
 
     // Oracle: the listing of the shipped folder given explicitly
     strvec shipped, files, dirs;
-    shipped = quadriga_lib::conf_file_list({}, &files, &dirs);
+    shipped = quadriga_lib::conf_file_list({}, {}, &files, &dirs);
     print_list("shipped", shipped, files, dirs);
     REQUIRE(!shipped.empty());
     CHECK(std::filesystem::path(dirs[0]).is_absolute());
@@ -422,7 +422,7 @@ TEST_CASE("conf_file_list - the shipped conf files are listed after the given di
     CHECK(ref_files == files);
 
     // Each shipped file is followed by its short name, the file name without the prefix
-    const strvec bare = quadriga_lib::conf_file_list({}, nullptr, nullptr, "shipped");
+    const strvec bare = quadriga_lib::conf_file_list({}, "files");
     REQUIRE(shipped.size() == 2 * bare.size());
     for (size_t i = 0; i < bare.size(); ++i)
     {
@@ -435,7 +435,7 @@ TEST_CASE("conf_file_list - the shipped conf files are listed after the given di
     strvec ref = {"X", "Xs"};
     ref.insert(ref.end(), shipped.begin(), shipped.end());
     CHECK(quadriga_lib::conf_file_list({a.name}) == ref);
-    CHECK(quadriga_lib::conf_file_list({dirs[0]}, nullptr, &ref_dirs) == shipped);
+    CHECK(quadriga_lib::conf_file_list({dirs[0]}, {}, nullptr, &ref_dirs) == shipped);
     CHECK(ref_dirs == dirs);
 
     // A file of a given directory with the name of a shipped file wins, the shipped file and its short name are
@@ -444,7 +444,7 @@ TEST_CASE("conf_file_list - the shipped conf files are listed after the given di
     ref = {shipped[0], "X", "Xs"};
     ref.insert(ref.end(), shipped.begin() + 2, shipped.end());
     strvec scen;
-    scen = quadriga_lib::conf_file_list({a.name}, nullptr, &ref_dirs);
+    scen = quadriga_lib::conf_file_list({a.name}, {}, nullptr, &ref_dirs);
     REQUIRE(scen == ref);
     CHECK(ref_dirs[0] == a.name);
     CHECK(ref_dirs[3] == dirs[0]);
@@ -460,7 +460,7 @@ TEST_CASE("conf_file_list - a shipped short name that a given directory defines 
     a.add("Y.conf", "ShortName = UMi_LOS\n");
 
     strvec shipped, sh_files, sh_dirs;
-    shipped = quadriga_lib::conf_file_list({}, &sh_files, &sh_dirs);
+    shipped = quadriga_lib::conf_file_list({}, {}, &sh_files, &sh_dirs);
     REQUIRE(!sh_dirs.empty());
     strvec ref = {"UMa_NLOS", "Y", "UMi_LOS"};
     for (const auto &s : shipped)
@@ -468,7 +468,7 @@ TEST_CASE("conf_file_list - a shipped short name that a given directory defines 
             ref.push_back(s);
 
     strvec scen, files, dirs;
-    REQUIRE_NOTHROW(scen = quadriga_lib::conf_file_list({a.name}, &files, &dirs));
+    REQUIRE_NOTHROW(scen = quadriga_lib::conf_file_list({a.name}, {}, &files, &dirs));
     print_list("user short names", scen, files, dirs);
     CHECK(scen == ref);
     REQUIRE(scen.size() == ref.size());

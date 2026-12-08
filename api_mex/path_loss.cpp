@@ -35,8 +35,9 @@ Path loss and shadow-fading standard deviation of a set of links
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
 - **`tx_pos`** — Tx positions in [m]; `[3, 1]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
-- **`d2d_in`** — Indoor 2D distance in [m] of the UT of each link, legacy QuaDRiGa only (leave it empty for TR 38.901,
-  which uses the geometric distance); finite and >= 0; 0 = outdoor link; `[n_link]`; default: the geometric distance
+- **`d2d_in`** — Indoor 2D distance in [m] of the UT of each link, only for the outdoor part of the distances (leave it
+  empty for TR 38.901, which uses the geometric distance); finite and >= 0; 0 = outdoor link; `[n_link]`; default: the
+  geometric distance
 - **`rnd_he`** — Uniform(0,1) value per link for the random environment height, column 11 of [[gbsm_draw]] (`'lsf'`);
   `[n_link]`; default: fixed `hE`
 
@@ -57,7 +58,7 @@ pl_dB = quadriga_lib.path_loss( plpar, scenpar, 3.5e9, [0; 0; 25], [200; 0; 1.5]
 - **Random environment height**: `rnd_he` gives the environment height hE of a model with `hE_rand != 0`, which makes it
   spatially consistent at the decorrelation distance `SF_lambda` (the TR draws it independently per link). Along a track
   the loss beyond the breakpoint steps where hE changes; evaluate `rnd_he` once per track segment to avoid this
-- **Distances**: the geometric distances of TR 38.901 eq. (7.4-1). With `d2d_in` (legacy QuaDRiGa), links with
+- **Distances**: the geometric distances of TR 38.901 eq. (7.4-1). With `d2d_in` (not in TR 38.901), links with
   `d2d_in > 0` use the outdoor part of the distances instead, at least 10 m
 - **Model fields**: a required field that is missing is an error, naming `A1` for "A1 or A" and `E1` for "E1 or E";
   every field that the model reads must have one finite value; the breakpoint factors `E`, `E1`, `E2` and `G2n`

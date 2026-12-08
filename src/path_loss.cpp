@@ -113,8 +113,8 @@ arma::mat quadriga_lib::path_loss(
     const double_mat &tx_pos,
     const double_mat &rx_pos,
     arma::mat *sf_sigma_dB = nullptr,
-    const arma::vec &d2d_in = arma::vec(),
-    const arma::vec &rnd_he = arma::vec());
+    const arma::vec &d2d_in = {},
+    const arma::vec &rnd_he = {});
 ```
 
 ## Inputs:
@@ -125,7 +125,7 @@ arma::mat quadriga_lib::path_loss(
 - **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`d2d_in`** *(optional)* — Indoor 2D distance in [m] of the UT of each link (e.g. from [[o2i_loss]]), finite
-  and >= 0, for the legacy QuaDRiGa outdoor distance; 0 = outdoor link; omitted for TR 38.901, which uses the
+  and >= 0, for the outdoor part of the distances (Notes); 0 = outdoor link; omitted for TR 38.901, which uses the
   geometric distances; `[n_link]`
 - **`rnd_he`** *(optional)* — Uniform(0,1) value per link for the random environment height, column 10 of [[gbsm_draw]]
   (`"lsf"`); empty = fixed `hE`; `[n_link]`
@@ -141,7 +141,7 @@ arma::mat quadriga_lib::path_loss(
 // Path loss of the UMa NLOS scenario at 3.5 GHz for a UT 200 m from the BS
 std::string pl_model;
 std::unordered_map<std::string, std::vector<double>> plpar;
-const auto scenpar = quadriga_lib::conf_file_read("UMa_NLOS", &pl_model, &plpar);
+const auto scenpar = quadriga_lib::conf_file_read("UMa_NLOS", {}, {}, &pl_model, &plpar);
 const arma::vec tx_pos = {0.0, 0.0, 25.0}, rx_pos = {200.0, 0.0, 1.5};
 const arma::mat pl_dB = quadriga_lib::path_loss(pl_model, plpar, scenpar, {3.5e9}, tx_pos, rx_pos);
 ```
@@ -152,7 +152,7 @@ const arma::mat pl_dB = quadriga_lib::path_loss(pl_model, plpar, scenpar, {3.5e9
 - **Random environment height**: `rnd_he` gives the environment height hE of a model with `hE_rand != 0`, which makes it
   spatially consistent at the decorrelation distance `SF_lambda` (the TR draws it independently per link). Along a track
   the loss beyond the breakpoint steps where hE changes; evaluate `rnd_he` once per track segment to avoid this
-- **Distances**: the geometric distances of TR 38.901 eq. (7.4-1). With `d2d_in` (legacy QuaDRiGa), links with
+- **Distances**: the geometric distances of TR 38.901 eq. (7.4-1). With `d2d_in` (not in TR 38.901), links with
   `d2d_in > 0` use the outdoor part of the distances instead, at least 10 m
 - **Model keys**: a required key that is missing throws, naming `A1` for "A1 or A" and `E1` for "E1 or E"; every key
   that the model reads must have one finite value; the breakpoint factors `E`, `E1`, `E2` and `G2n` must be > 0

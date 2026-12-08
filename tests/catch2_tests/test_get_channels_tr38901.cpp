@@ -598,16 +598,41 @@ TEST_CASE("get_channels_tr38901 - oxygen attenuates each path at the frequency o
 
 TEST_CASE("get_channels_tr38901 - config_dirs comes before the shipped scenario files")
 {
-    qd_layout_files F("get_channels_tr38901_conf");
     const std::string name = "3GPP_38.901_v19_UMa_NLOS.conf";
     std::ifstream in("data/config/" + name, std::ios::binary);
-    F.write(name, std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
+    const std::string text(std::istreambuf_iterator<char>(in), (std::istreambuf_iterator<char>()));
+    std::string no_short; // The copy without its ShortName lines
+    for (size_t p = 0, q; p < text.size(); p = q + 1)
+    {
+        q = text.find('\n', p);
+        if (q == std::string::npos)
+            q = text.size();
+        if (text.compare(p, 9, "ShortName") != 0)
+            no_short += text.substr(p, q - p) + "\n";
+    }
+
+    // The conf of the link is read from 'config_dirs' if a file there has its name: the short name (as conf_file_read
+    // finds it), or the full name of the shipped file, with or without the ShortName line
+    const std::vector<std::pair<std::string, std::string>> cases = {{name, text}, {name, no_short}, {"UMa_NLOS.conf", no_short}};
+    for (size_t k = 0; k < cases.size(); ++k)
+    {
+        qd_layout_files F("get_channels_tr38901_conf_" + std::to_string(k));
+        F.write(cases[k].first, cases[k].second);
+        quadriga_lib::layout Lo;
+        quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 1, 7, {}, {0.0}, {}, {}, {}, {0.0}, {}, "", "nlos", "serving", "wrap", NAN, 0.0, 100, {}, {}, {F.dir}, nullptr, &Lo);
+        bool found = false;
+        for (const std::string &fn : Lo.links.conf_files)
+            found = found || (fn.find(F.dir) != std::string::npos && fn.find(cases[k].first) != std::string::npos);
+        CHECK(found);
+    }
+
+    // Without 'config_dirs', the shipped file
     quadriga_lib::layout Lo;
-    quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 1, 7, {}, {0.0}, {}, {}, {}, {0.0}, {}, "", "nlos", "serving", "wrap", NAN, 0.0, 100, {}, {}, {F.dir}, nullptr, &Lo);
-    bool found = false;
+    quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 1, 7, {}, {0.0}, {}, {}, {}, {0.0}, {}, "", "nlos", "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, nullptr, &Lo);
+    bool shipped = false;
     for (const std::string &fn : Lo.links.conf_files)
-        found = found || (fn.find(F.dir) != std::string::npos && fn.find(name) != std::string::npos);
-    CHECK(found);
+        shipped = shipped || fn.find("data/config/" + name) != std::string::npos || fn.find("config/" + name) != std::string::npos;
+    CHECK(shipped);
 }
 
 // scenpar: overrides at all BS nodes give the channels of a conf file with the same values; the layout keeps them
@@ -634,11 +659,11 @@ TEST_CASE("get_channels_tr38901 - scenpar overrides the scenario parameters of a
     std::string pl_model;
     std::unordered_map<std::string, std::vector<double>> plpar;
     std::vector<std::string> pl_order, short_names;
-    auto conf = quadriga_lib::conf_file_read("UMa_LOS", &pl_model, &plpar, nullptr, nullptr, nullptr, &pl_order, &short_names);
+    auto conf = quadriga_lib::conf_file_read("UMa_LOS", {}, {}, &pl_model, &plpar, nullptr, nullptr, nullptr, &pl_order, &short_names);
     for (const auto &kv : sp)
         conf[kv.first] = kv.second;
     conf["NumClusters_min"] = 1.0;
-    quadriga_lib::conf_file_write(F.path("3GPP_38.901_v19_UMa_LOS.conf"), conf, pl_model, plpar, pl_order, short_names);
+    quadriga_lib::conf_file_write(F.path("3GPP_38.901_v19_UMa_LOS.conf"), conf, {}, pl_model, plpar, pl_order, short_names);
     CHECK(diff(ch, run({}, {F.dir}), 1e-10) == "");
 
     // The layout holds the overrides and gives the same channels

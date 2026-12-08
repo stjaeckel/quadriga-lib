@@ -120,7 +120,7 @@ arma::vec quadriga_lib::los_probability(
     double d_clutter = NAN,
     double r_clutter = NAN,
     double h_clutter = NAN,
-    const arma::vec &rnd_g = arma::vec(),
+    const arma::vec &rnd_g = {},
     const double_list &center_freq = {},
     arma::mat *los_soft = nullptr);
 ```

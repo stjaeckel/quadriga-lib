@@ -60,7 +60,7 @@ namespace
     scen_t conf(const std::string &name, plpar_t *pl = nullptr, std::string *model = nullptr)
     {
         scen_t sp;
-        sp = quadriga_lib::conf_file_read("data/config/3GPP_38.901_v19_" + name + ".conf", model, pl);
+        sp = quadriga_lib::conf_file_read("data/config/3GPP_38.901_v19_" + name + ".conf", {}, {}, model, pl);
         return sp;
     }
 

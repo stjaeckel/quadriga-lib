@@ -451,14 +451,24 @@ static inline bool qd_gbsm_chol8(const double *A, double *L)
 // - qd_scenpar.cpp (conf_file_read, conf_file_list)
 std::string qd_conf_shipped_dir(const std::string &file = "", const std::vector<std::string> &rel = {});
 
+// The conf file of a scenario name, the lookup of conf_file_read and the layout functions: the file '<name>.conf' in
+// 'dirs', then in 'shipped_dir' (empty: not searched), the first folder wins; else, if a file of 'shipped_dir' has the
+// short name 'name', the file of its name found the same way (so a file of that name in 'dirs' replaces it); else the
+// first file of 'dirs' with the short name 'name', the files of a folder in byte-wise sorted order. Duplicate short
+// names are no error here (the first wins); a file that cannot be opened throws. Empty if none matches
+// Used by:
+// - qd_helpers_gbsm.cpp (qd_conf_file_path)
+// - layout_pipeline.cpp (the confs of the links)
+std::string qd_conf_lookup(const std::string &name, const std::vector<std::string> &dirs, const std::string &shipped_dir);
+
 // Path of the file 'fn' of conf_file_read: 'fn' if it is empty, ends in ".conf" or contains '/' or '\'; else the
-// file of the scenario or short name 'fn' in the folder returned by 'shipped_dir', which is called only then; throws
+// file of qd_conf_lookup over 'dirs' and the folder returned by 'shipped_dir' (called only then); throws
 // std::invalid_argument if there is none
 // Used by:
 // - qd_scenpar.cpp (conf_file_read)
 // - api_mex/conf_file_read.cpp
 // - api_python/qpy_conf_file.cpp (conf_file_read)
-std::string qd_conf_file_path(const std::string &fn, std::string (*shipped_dir)());
+std::string qd_conf_file_path(const std::string &fn, const std::vector<std::string> &dirs, std::string (*shipped_dir)());
 
 // List of conf_file_list with the folder of the shipped conf files given as 'shipped_dir' (empty: not searched),
 // searched after 'dirs'; a short name of a file in 'shipped_dir' that equals an entry of 'dirs' is skipped

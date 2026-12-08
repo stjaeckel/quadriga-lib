@@ -83,7 +83,7 @@ rays = quadriga_lib.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu,
 | Ray delays | cluster delay; sub-clusters + 0, 1.28, 2.56 c_DS (Table 7.5-5) | cluster delay + 2·c_DS·(u - min of u in the cluster), u of block 14 (item 2) | cluster delay + 2·c_DS·(u - mean of u in the cluster), u of block 14; negative delays set to 0 |
 | Ray powers | P_n / `NumSubPaths` | P_n·w_m / Σ w, w_m = exp(-2·u_m - √2·Σ\|α\|) over the four angles (item 3, eq. (7.6-6) in the form of clause 8.4) | P_n / `NumSubPaths` |
 | Taps | sub-cluster of the two strongest clusters (`NumSubPaths` = 20), else cluster | cluster | cluster |
-| Polarization | XPR and four initial phases per ray (steps 9, 10) | as `'38.901'` | rotation model of QuaDRiGa: one phase, XPR per ray and per cluster |
+| Polarization | XPR and four initial phases per ray (steps 9, 10) | as `'38.901'` | rotation model: one phase, XPR per ray and per cluster |
 | c_DS, cluster ESD | at frequency `i_freq` | at frequency `i_freq` | mean over the frequencies |
 
 - **`NumSubPaths` other than 20** (TR offsets): below 20, the first values of a reordered Table 7.5-3, shifted to mean 0

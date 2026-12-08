@@ -49,7 +49,7 @@ Large-scale parameters of a set of links from normalized random values
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'cholesky', 'clip'}`; `{}` = none; a given
   list replaces the default list
   - `'cholesky'`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD, ASA, ESD, ESA; XPR last);
-    without it, the symmetric square root (legacy QuaDRiGa)
+    without it, the symmetric square root
   - `'clip'`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu` and
     `lsp_sigma` are not affected
 
@@ -91,7 +91,7 @@ Large-scale parameters of a set of links from normalized random values
   `absTOA_sigma` and column 9 of `rnd`, at most the time of `2·absTOA_Lmax` at the speed of light if `absTOA_Lmax` > 0
 - **Hall and office size**: the InF and InH NLOS files set `absTOA_Lmax`, and the InF files `DS_VS`, for the hall or
   office of their calibration scenario; for another hall or office set these fields in `scenpar`
-- **Ground permittivity**: QuaDRiGa's fits for dry, medium and wet ground, interpolated linearly over column 10 of
+- **Ground permittivity**: fits of the library for dry, medium and wet ground, interpolated linearly over column 10 of
   `rnd` (0 dry, 0.5 medium, 1 wet), with `center_freq` not limited by `LSP_fc_min`; they are not the materials of
   TR 38.901 Table 7.6.8-1
 - **EoD offset**: the negative of the ZOD offset of TR 38.901 Tables 7.5-7 to 7.5-12, in deg, with the fields

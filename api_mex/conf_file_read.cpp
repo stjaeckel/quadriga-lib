@@ -35,13 +35,14 @@ for own pipelines, for checks against the TR, or to inspect and edit intermediat
 - **Rays** of one link in a ray struct ([[gbsm_rays]], from [[ssf_rays]]); with the antennas they give the channel
   ([[gbsm_single_link_channel]])
 
-**Scenarios.** A scenario is read from a [scenario conf file](formats.html#conf), which describes the format, the
-shipped files and the keys: a struct of numeric fields (`scenpar`), a path-loss struct (`plpar`: the field `model` and
-the model parameters) and optional short names. The MEX files find the folder of the shipped files next to their own
-folder `+quadriga_lib`, also after the installation was moved. Every function that takes `scenpar` accepts the struct
-of [[conf_file_read]] or [[scenpar_validate]] or any subset of its fields (`[]` = all defaults), completes a copy with
-the defaults of missing fields and validates it with [[scenpar_validate]], whose messages pass through, also for fields
-the function does not use. A field `SubpathMethod` (QuaDRiGa's structs) must be `'legacy'`.<br><br>
+**Scenarios.** A scenario is read from a [scenario configuration file](formats.html#conf) (conf file), which describes
+the format, the shipped files and the keys: a struct of numeric fields (`scenpar`), a path-loss struct (`plpar`: the
+field `model` and the model parameters) and optional short names. The MEX files find the folder of the shipped files
+next to their own folder `+quadriga_lib`, also after the installation was moved. Every function that takes `scenpar`
+accepts the struct of [[conf_file_read]] or [[scenpar_validate]] or any subset of its fields (`[]` = all defaults),
+completes a copy with the defaults of missing fields and validates it with [[scenpar_validate]], whose messages pass
+through, also for fields the function does not use. A field `SubpathMethod` (a line of older files, ignored) must be
+`'legacy'`.<br><br>
 
 **Workflow** for one drop of a set of links:
 
@@ -76,7 +77,7 @@ again with the same SOS phases: they give the link gain (see Terms) and `kf_rati
 slice 2 of `lsp`. Ray structs can also come from path data, with [[gbsm_rays_from_paths]] (e.g. of [[qrt_file_read]]),
 or be filled directly (fields in [[gbsm_rays]]); continue with step 6.<br><br>
 
-**Terms**, with the TR 38.901 names where they exist; QuaDRiGa names are marked:
+**Terms**, with the TR 38.901 names where they exist:
 
 - **Scenario**: type of environment with its statistics: numeric fields `scenpar`, path-loss model, short names (one
   conf file)
@@ -85,21 +86,21 @@ or be filled directly (fields in [[gbsm_rays]]); continue with step 6.<br><br>
 - **Cluster**: one of the N NLOS clusters of a link: delay, power, angles (TR 38.901 clause 7.5 steps 5 to 7)
 - **Slot**: column of the [[ssf_clusters]] outputs: 1 LOS, 2 ground reflection (GR, if enabled), then the N clusters
 - **Sub-cluster**: one of the three parts of a split cluster (step 11, Table 7.5-5)
-- **Ray**: one of the `NumSubPaths` rays of a cluster, or the LOS or GR ray (QuaDRiGa: sub-path)
+- **Ray**: one of the `NumSubPaths` rays of a cluster, or the LOS or GR ray
 - **Kept ray**: a LOS or GR ray, or an NLOS ray with power > 0 at some frequency (at `i_freq` in
   [[gbsm_single_link_channel]])
 - **Path**: a propagation path as `get_channels_*` take it and QRT files store it; [[ssf_paths]] makes one per kept ray
-  (QuaDRiGa also says path for a cluster)
+
 - **Tap**: rays summed in one output tap: the LOS ray, the GR ray, a sub-cluster (TR methods) or a cluster
   (`'quadriga'`)
-- **Snapshot**: one Tx and Rx position and orientation at which coefficients are computed (QuaDRiGa)
-- **Segment**: the snapshots of one drop over which the ray data are kept (QuaDRiGa)
+- **Snapshot**: one Tx and Rx position and orientation at which coefficients are computed
+- **Segment**: the snapshots of one drop over which the ray data are kept
 - **Mobility**: how the paths follow moved ends within a segment: `'phase'` (plane waves; the phase of each ray turns,
   delays and angles stay fixed) or `'drift'` (spherical waves; the scatterers stay fixed, delays and angles follow the
-  ends; QuaDRiGa drifting). Default: `'phase'` for the TR methods, `'drift'` for `'quadriga'`; how far an end may move:
+  ends). Default: `'phase'` for the TR methods, `'drift'` for `'quadriga'`; how far an end may move:
   [[ssf_paths]]
 - **Scatterer**: first-bounce (FBS) and last-bounce (LBS) interaction point of a ray; one point for LOS (direct line)
-  and GR (ground) (QuaDRiGa)
+  and GR (ground)
 - **Coefficient power**: power of a ray without link gain and oxygen loss (field `power` of the ray struct): the powers
   of TR 38.901 eq. (7.5-30) split over the rays, GR as [[ssf_clusters]] sets it; for data from paths the path gain
 - **Path gain**: linear power gain of a path including link gain and oxygen loss
@@ -134,19 +135,19 @@ or be filled directly (fields in [[gbsm_rays]]); continue with step 6.<br><br>
   would also remove the Doppler shift of a moving UT. With the UT orientation of Table 7.8-2 (β = 90°, random headings),
   the correlation stays low also with this factor
 
-**Conventions.** `N = NumClusters - 1` is the number of NLOS clusters: `NumClusters` counts the LOS slot, as in
-QuaDRiGa. Positions are in m; in the batch functions one column (x, y, z) per link: `rx_pos` is `[3, n_link]` (empty: no
-links), `tx_pos` is `[3, 1]` (one Tx for all links) or `[3, n_link]`; heights are the z coordinates. The one-link
-functions take a position as a `[3]` vector, and [[gbsm_single_link_channel]] one column per snapshot; scatterer
-positions are `[3, n]`. Angles are elevations, not TR zenith angles (EOD, EOA, ESD for ZOD, ZOA, ZSD; also in the
-conf-file keys): in rad in the GCS, azimuth in [-pi, pi), elevation in [-pi/2, pi/2] with +pi/2 up. Path types: 0 LOS,
-1 GR, 2 NLOS. Tap index: rays with equal index form one tap; [[ssf_rays]] gives 3·(s - 1) + i, with s the slot and i the
-sub-cluster (0, 1, 2) of a split cluster, else 0 (LOS 0, GR 3, the first NLOS cluster 3 without and 6 with GR). Path
-types and tap indices are labels, not indices: the wrappers do not shift them. Defaults follow TR 38.901 except two
-deliberate library choices: the SOS preset `Comb256` with bias removal ([[gbsm_init]], [[gbsm_draw]]) and
-`method = 'quadriga'` of [[gbsm_rays_from_paths]]; QuaDRiGa variants are options. Units: frequencies in Hz, path loss in
-dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in degrees; conf-file keys and `scenpar`
-fields have the units of the file comments (e.g. `PerClusterDS` in ns).
+**Conventions.** `N = NumClusters - 1` is the number of NLOS clusters: `NumClusters` counts the LOS slot. Positions are
+in m; in the batch functions one column (x, y, z) per link: `rx_pos` is `[3, n_link]` (empty: no links), `tx_pos` is
+`[3, 1]` (one Tx for all links) or `[3, n_link]`; heights are the z coordinates. The one-link functions take a position
+as a `[3]` vector, and [[gbsm_single_link_channel]] one column per snapshot; scatterer positions are `[3, n]`. Angles
+are elevations, not TR zenith angles (EOD, EOA, ESD for ZOD, ZOA, ZSD; also in the conf-file keys): in rad in the GCS,
+azimuth in [-pi, pi), elevation in [-pi/2, pi/2] with +pi/2 up. Path types: 0 LOS, 1 GR, 2 NLOS. Tap index: rays with
+equal index form one tap; [[ssf_rays]] gives 3·(s - 1) + i, with s the slot and i the sub-cluster (0, 1, 2) of a split
+cluster, else 0 (LOS 0, GR 3, the first NLOS cluster 3 without and 6 with GR). Path types and tap indices are labels,
+not indices: the wrappers do not shift them. Defaults follow TR 38.901 except two deliberate library choices: the SOS
+preset `Comb256` with bias removal ([[gbsm_init]], [[gbsm_draw]]) and `method = 'quadriga'` of [[gbsm_rays_from_paths]];
+the other variants are options. Units: frequencies in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power
+ratios, spreads and `_deg` offsets in degrees; conf-file keys and `scenpar` fields have the units of the file comments
+(e.g. `PerClusterDS` in ns).
 SECTION_DESC!*/
 
 /*!SECTION_DESC
@@ -195,30 +196,30 @@ SECTION_DESC!*/
 
 /*!MD
 # CONF_FILE_READ
-Read and validate a QuaDRiGa scenario configuration file
+Read and validate a scenario configuration file
 
-- A scenario, e.g. urban macro-cell without line of sight, is described by a [scenario conf file](formats.html#conf):
-  its statistics as numeric keys, the path-loss model with its parameters, and short names. Reading it is the first step
-  of a GBSM simulation
+- A scenario, e.g. urban macro-cell without line of sight, is described by a
+  [scenario configuration file](formats.html#conf) (conf file): its statistics as numeric keys, the path-loss model with
+  its parameters, and short names. Reading it is the first step of a GBSM simulation
 - The TR 38.901 scenarios ship with the library and are found by name, e.g. `'UMa_NLOS'` ([[conf_file_list]] lists
-  them); other files are read by their path
+  them); own files are found by name in `dirs` or read by their path
 - Returns the numeric keys as the struct `scenpar`, which the other functions of this section take, and the path-loss
   model and parameters `plpar` for [[path_loss]]
 
 ## Usage:
 ```
 [ scenpar, plpar, lsp_xcorr, lsp_xcorr_chk, short_names, ignored_keys ] = ...
-    quadriga_lib.conf_file_read( fn, flags );
+    quadriga_lib.conf_file_read( fn, flags, dirs );
 ```
 
 ## Inputs:
-- **`fn`** — Path to the conf file, or the name or short name of a shipped scenario (see [[conf_file_list]]) if it does
-  not end in `.conf` and contains no `/` or `\`; a file without the extension is read by its path, e.g. `./name`. The
-  short name of a shipped file is its file name without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`; string
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'validate'}`; `{}` = none; a given list
-  replaces the default list
-  - `'validate'`: apply the value checks of [[scenpar_validate]]; without it, only the line grammar is checked
+- **`fn`** — Path to a conf file, or the name or short name of a scenario, e.g. `'UMa_NLOS'` (see [[conf_file_list]]); a
+  value without `.conf` and without a folder is a name (Notes); string
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default (omitted, `[]` or `{}`): none
+  - `'nocheck'`: only the line grammar is checked; without it, also the values, as in [[scenpar_validate]]
+- **`dirs`** — Folders searched for a name before the folder of the shipped files, in this order; one folder as a string
+  or several as a cell array of strings; default (omitted or `[]`): only the shipped files
 
 ## Outputs:
 - **`scenpar`** — Scenario parameters; struct with all scenario fields as double scalars in the canonical order of
@@ -234,28 +235,48 @@ Read and validate a QuaDRiGa scenario configuration file
   `[n_ignored, 1]`
 
 ## Notes:
-- **Errors**: raises an error if the file cannot be opened or is a directory, or if `fn` is a name (see Inputs) that
-  is not a shipped scenario; with file name and line number for a line that does not follow the
-  [conf file syntax](formats.html#conf-syntax) or, with the flag `'validate'`, for a value that fails
+- **Names**: a name finds the file `<name>.conf` in the folders of `dirs`, then in the folder of the shipped files (the
+  first folder wins); else a short name of a shipped file, which stands for the name of that file, found the same way;
+  else the first file in `dirs` with that short name, the files of a folder in byte-wise sorted order. So a file
+  `UMa_NLOS.conf` in `dirs` replaces the shipped file of that short name, as does a copy under the full name of the
+  shipped file; a renamed copy does not
+- **Errors**: raises an error if the file, or a conf file searched for a short name, cannot be opened or is a directory,
+  or for a name that no file has; with file name and line number for a line that does not follow the
+  [conf file syntax](formats.html#conf-syntax) or, without the flag `'nocheck'`, for a value that fails
   [[scenpar_validate]]
-- **Outputs and C++**: the path-loss model `pl_model` is the field `model` of `plpar`, the C++ outputs `key_order`
-  and `pl_order` set the order of the fields, and `lsp_xcorr_pd` is called `lsp_xcorr_chk`
+- **Outputs and C++**: the path-loss model `pl_model` is the field `model` of `plpar`, the C++ outputs `key_order` and
+  `pl_order` set the order of the fields, and `lsp_xcorr_pd` is called `lsp_xcorr_chk`
 
 ## See also:
-- [[scenpar_validate]] (value checks and defaults)
-- [[conf_file_list]] (find the conf files in a set of directories)
+- [[conf_file_list]] (the scenarios and their files)
 - [[conf_file_write]] (write a conf file)
+- [[scenpar_validate]] (value checks and defaults)
+- [[path_loss]] (takes `plpar`)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 1 || nrhs > 2)
+    if (nrhs < 1 || nrhs > 3)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 6)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
     const std::string fn = qd_mex_get_string(prhs[0], "", "fn");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 2) ? nullptr : prhs[1], {"validate"}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 2) ? nullptr : prhs[1], {}, "flags");
+
+    // Folders searched for a name; a char array is one folder, also when it is empty (= current folder); [] or omitted:
+    // none
+    std::vector<std::string> dirs;
+    if (nrhs > 2)
+    {
+        const mxArray *dirs_in = qd_mex_char_from_string(prhs[2]); // MATLAB string objects
+        if (mxIsChar(dirs_in))
+            dirs.push_back(qd_mex_get_string(dirs_in, "", "dirs"));
+        else if (mxIsCell(dirs_in))
+            dirs = qd_mex_get_strings(dirs_in, "dirs");
+        else if (!mxIsEmpty(dirs_in))
+            mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input 'dirs' must be a string or a cell array of strings.");
+    }
 
     std::unordered_map<std::string, double> scenpar;
     std::unordered_map<std::string, std::vector<double>> plpar;
@@ -271,9 +292,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     std::vector<std::string> *p_short_names = (nlhs > 4) ? &short_names : nullptr;
     std::vector<std::string> *p_ignored_keys = (nlhs > 5) ? &ignored_keys : nullptr;
 
-    CALL_QD(scenpar = quadriga_lib::conf_file_read(qd_conf_file_path(fn, qd_mex_conf_dir), &pl_model, &plpar,
-                                                   p_lsp_xcorr, &lsp_xcorr_chk, &key_order, &pl_order, p_short_names,
-                                                   p_ignored_keys, flags));
+    CALL_QD(scenpar = quadriga_lib::conf_file_read(qd_conf_file_path(fn, dirs, qd_mex_conf_dir), flags, {}, &pl_model,
+                                                   &plpar, p_lsp_xcorr, &lsp_xcorr_chk, &key_order, &pl_order,
+                                                   p_short_names, p_ignored_keys));
 
     // Scenario parameters: numeric keys in canonical order
     plhs[0] = qd_mex_scenpar2struct(scenpar, key_order);

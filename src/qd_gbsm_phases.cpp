@@ -611,7 +611,7 @@ Spatially correlated normalized random values of one random set at a set of link
 - The value of a link depends neither on the other links nor on the other columns; without the flag `"dual"` not on
   `tx_pos`. The sets, their columns and the functions that take them are listed in the Notes
 - 2D mode (flag `"horizontal"`, as in the TR): the values are correlated in the x-y plane, and links on different floors
-  get independent values; 3D mode (legacy QuaDRiGa): correlated over the height as well
+  get independent values; 3D mode: correlated over the height as well
 
 ## Declaration:
 ```
@@ -624,7 +624,7 @@ arma::mat quadriga_lib::gbsm_draw(
     const double_mat &rotation = {},
     arma::sword set_id = -1,
     const std::string &preset = "Comb256",
-    const arma::u32_vec &floor_id = arma::u32_vec(),
+    const arma::u32_vec &floor_id = {},
     const double_list &center_freq = {},
     const flag_list &flags = {"horizontal"});
 ```

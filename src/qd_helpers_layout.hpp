@@ -632,7 +632,7 @@ namespace qd_layout
         {
             std::unordered_map<std::string, double> sp;
             std::vector<std::string> k;
-            quadriga_lib::scenpar_validate(sp, nullptr, &k, {});
+            quadriga_lib::scenpar_validate(sp, "nocheck", nullptr, &k);
             return k;
         }();
         if (key == "IO_state_lambda" || key == "O2I_d2D_in_max")

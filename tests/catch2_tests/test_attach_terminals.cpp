@@ -61,7 +61,7 @@ struct conf_t
 conf_t conf(const std::string &name)
 {
     conf_t c;
-    c.sp = quadriga_lib::conf_file_read("data/config/3GPP_38.901_v19_" + name + ".conf", &c.pl, &c.pp);
+    c.sp = quadriga_lib::conf_file_read("data/config/3GPP_38.901_v19_" + name + ".conf", {}, {}, &c.pl, &c.pp);
     for (const auto &kv : small_sets)
         c.sp[kv.first] = kv.second;
     return c;

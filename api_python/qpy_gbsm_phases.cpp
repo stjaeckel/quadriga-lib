@@ -19,7 +19,7 @@ Spatially correlated normalized random values of one random set at a set of link
 - The value of a link depends neither on the other links of the call nor on the other columns; without the flag
   `"dual"` not on `tx_pos`. The sets, their columns and the functions that take them are listed in the Notes
 - 2D mode (flag `"horizontal"`, as in the TR): the values are correlated in the x-y plane, and links on different floors
-  get independent values; 3D mode (legacy QuaDRiGa): correlated over the height as well
+  get independent values; 3D mode: correlated over the height as well
 
 ## Usage:
 ```

@@ -38,9 +38,9 @@ void quadriga_lib::gbsm_rays_from_paths(
     const arma::cube &polmat,
     gbsm_rays &rays,
     const std::string &method = "quadriga",
-    const arma::u32_vec &path_type = arma::u32_vec(),
-    const arma::u32_vec &tap = arma::u32_vec(),
-    const arma::cx_vec &gr_eps = arma::cx_vec());
+    const arma::u32_vec &path_type = {},
+    const arma::u32_vec &tap = {},
+    const arma::cx_vec &gr_eps = {});
 ```
 
 ## Inputs:

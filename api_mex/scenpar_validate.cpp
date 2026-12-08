@@ -28,43 +28,29 @@ Validate scenario parameters and complete them with default values
 ## Inputs:
 - **`scenpar_in`** — Scenario parameters; struct with any subset of the fields; numeric fields are real scalars of any
   numeric class or logical; default: `[]` (the complete default set)
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'validate'}`; `{}` = none; a given list
-  replaces the default list
-  - `'validate'`: apply the value checks; without it, only complete with defaults (`NaN` is accepted)
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default (omitted, `[]` or `{}`): none
+  - `'nocheck'`: only complete with defaults (`NaN` is accepted); without it, also check the values
 
 ## Outputs:
 - **`scenpar_out`** — Complete scenario parameters; given values are kept, missing fields have their default; struct
-  with all fields as double scalars in the canonical order: the QuaDRiGa fields, then the 33 new ones
+  with all fields as double scalars in the canonical order, the order in which [[conf_file_write]] writes them
 - **`lsp_xcorr`** — LSP cross-correlation matrix from the 28 correlation fields, symmetric with unit diagonal; order of
   rows and columns: DS, KF, SF, ASD, ASA, ESD, ESA, XPR; `[8, 8]`
 - **`lsp_xcorr_chk`** — `true` if `lsp_xcorr` is positive definite (all pivots of its Cholesky factorization > 0);
-  `false` also if it contains `NaN`; `false` is no error here, but [[lsp_generate]] raises an error for such
-  parameters; logical
+  `false` also if it contains `NaN`; `false` is no error here, but [[lsp_generate]] raises an error for such parameters;
+  logical
 
 ## Notes:
-- **Unknown fields**: a name that is not one of the keys is an error, also without the flag `'validate'`
-- **Value checks** with the flag `'validate'`; `NaN` is an error for every field:
-  - Integer from 1 to 1000: `NumClusters`, `NumSubPaths`
-  - Finite and > 0: `r_DS`
-  - Finite and >= 0: the 8 decorrelation distances (`DS_lambda` ... `XPR_lambda`), `SC_lambda`, `absTOA_lambda`,
-    `PerClusterDS`, `PerClusterDS_min`, `PerClusterAS_D`, `PerClusterAS_A`, `PerClusterES_D`, `PerClusterES_A`,
-    `LNS_ksi`, `LOS_scatter_radius`, `LSP_fc_min`, `EoD_offset_b`, `EoD_offset_hcl`, `PerClusterDS_fc_min`,
-    `PerClusterES_D_scale`, `absTOA_Lmax`, `NF_alpha`, `NF_beta`, `SNS_sigma`, `SNS_A`, `SNS_B`, `SNS_R`,
-    `SNS_delta_var`, `PolVar_sigma`, `LOS_state_lambda`, `IO_state_lambda`, `O2I_d2D_in_max`, `DS_VS`, `DS_VS_a`,
-    `DS_VS_b`
-  - Integer from 0 to 1000: `NumClusters_min`, `NF_k1`
-  - 0 or 1: `GR_enabled`
-  - In the range from 0 to 1: `SNS_mu`
-  - In the range from -1 to 1: the 28 correlations (`asD_ds` to `xpr_esa`)
-  - All other numeric fields accept any value including `Inf` and `-Inf`
-  - `NumClusters_min` must not exceed `NumClusters`
-  - `NF_alpha` and `NF_beta` must be both 0 or both > 0
-  - `DS_VS_a` and `DS_VS_b` must not both be 0 if `DS_VS` is > 0
+- **Value checks** (without `'nocheck'`): the valid values of each key are listed with the
+  [scenario keys](formats.html#conf-keys); `NaN` is an error for every field
+- **Unknown fields**: a name that is not one of the keys is an error, also with `'nocheck'`
+- **Errors**: raises an error
 
 ## See also:
 - [[conf_file_read]] (read the parameters from a conf file)
 - [[conf_file_write]] (applies the same checks before writing)
+- [[lsp_generate]] (needs a positive definite `lsp_xcorr`)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
@@ -78,7 +64,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     std::unordered_map<std::string, double> scenpar;
     if (nrhs > 0)
         scenpar = qd_mex_struct2scenpar(prhs[0], "scenpar_in");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 2) ? nullptr : prhs[1], {"validate"}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 2) ? nullptr : prhs[1], {}, "flags");
 
     std::vector<std::string> key_order;
     arma::mat lsp_xcorr;
@@ -89,7 +75,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     arma::mat *p_lsp_xcorr = lsp_xcorr.empty() ? nullptr : &lsp_xcorr;
 
-    CALL_QD(lsp_xcorr_chk = quadriga_lib::scenpar_validate(scenpar, p_lsp_xcorr, &key_order, flags));
+    CALL_QD(lsp_xcorr_chk = quadriga_lib::scenpar_validate(scenpar, flags, p_lsp_xcorr, &key_order));
 
     // Scenario parameters: numeric keys in canonical order
     plhs[0] = qd_mex_scenpar2struct(scenpar, key_order);

@@ -1,19 +1,19 @@
 +++
-title = "Scenario conf files"
+title = "Scenario configuration files"
 summary = "Text file of one propagation condition of a GBSM scenario: scenario keys, path-loss model and short names"
 order = 6
 +++
 
-A scenario conf file holds the parameters of one propagation condition of a scenario of the geometry-based stochastic model (GBSM): the numeric scenario keys, the path-loss model with its coefficients, and optional short names. The conditions are LOS and NLOS and, for UTs inside buildings, outdoor-to-indoor (O2I) LOS and NLOS: an O2I file has the large-scale parameters of indoor UTs and the path loss of the outdoor condition; the building penetration loss is not part of the file (see [o2i_loss](cpp_api.html#o2i_loss)). The scenario name is the file name without `.conf`.
+A scenario configuration file (conf file) holds the parameters of one propagation condition of a scenario of the geometry-based stochastic model (GBSM): the numeric scenario keys, the path-loss model with its coefficients, and optional short names. The conditions are LOS and NLOS and, for UTs inside buildings, outdoor-to-indoor (O2I) LOS and NLOS: an O2I file has the large-scale parameters of indoor UTs and the path loss of the outdoor condition; the building penetration loss is not part of the file (see [o2i_loss](cpp_api.html#o2i_loss)). The scenario name is the file name without `.conf`.
 
 The library comes with conf files for the scenarios of 3GPP TR 38.901, one file per scenario and condition:
 
 - `3GPP_38.901_<version>_<scenario>_<condition>.conf` with the conditions `LOS`, `NLOS`, `LOS_O2I` and `NLOS_O2I`, e.g. `3GPP_38.901_v19_UMa_NLOS_O2I.conf`
 - the indoor scenarios InH (`Indoor`) and InF have LOS and NLOS files only; InF NLOS has one file per clutter type (`InF_NLOS_SL`, ...)
 
-The files are in `data/config` of the source tree; [conf_file_list](cpp_api.html#conf_file_list) returns their folder in `file_dirs`. [conf_file_read](cpp_api.html#conf_file_read) reads a file by its path, or a shipped file by its name or short name; [conf_file_list](cpp_api.html#conf_file_list) and the layout functions (`config_dirs`) search the caller's folders before the shipped one, so a user file of the same name replaces a shipped file.
+The files are in `data/config` of the source tree; [conf_file_list](cpp_api.html#conf_file_list) returns their folder in `file_dirs`. [conf_file_read](cpp_api.html#conf_file_read) reads a file by its path or by a name; for a name, it (`dirs`), [conf_file_list](cpp_api.html#conf_file_list) and the layout functions (`config_dirs`) search the caller's folders before the shipped one, so a user file of the same name replaces a shipped file.
 
-Each shipped file has a short name, its file name without `3GPP_38.901_v19_` and `.conf` (e.g. `UMa_NLOS`). [conf_file_read](cpp_api.html#conf_file_read) reads the shipped file by this name; the layout functions read the file of the full name, which a user file of the full name replaces; [conf_file_list](cpp_api.html#conf_file_list) skips the short name when the caller's folders define the same name. A copy of a shipped file saved under its short name (e.g. `UMa_NLOS.conf` in a user folder) may keep its `ShortName` line: a short name equal to the name of its own file is ignored.
+Each shipped file has a short name, its file name without `3GPP_38.901_v19_` and `.conf` (e.g. `UMa_NLOS`). A name finds the file `<name>.conf` in the caller's folders, then in the shipped folder; else a short name of a shipped file, which stands for the name of that file, found the same way; else the first file in the caller's folders with that short name. So a user file `UMa_NLOS.conf` replaces the shipped file of that short name, in [conf_file_read](cpp_api.html#conf_file_read) and in the layout functions, as does a copy under the full name of the shipped file; a renamed copy of a shipped file does not. [conf_file_list](cpp_api.html#conf_file_list) skips the short name of a shipped file when the caller's folders define the same name. A copy of a shipped file saved under its short name (e.g. `UMa_NLOS.conf` in a user folder) may keep its `ShortName` line: a short name equal to the name of its own file is ignored.
 
 Related functions:
 
@@ -59,19 +59,21 @@ The DS lines give the mean `-7.067 - 0.0794·lg(fc)` and the standard deviation 
 
 ## Scenario keys {#conf-keys}
 
-There are 171 scenario keys. A key that is not in a file has its default; the default 0 of many keys switches a term off, e.g. of `LSP_fc_min`, `DS_VS`, `EoD_offset_b` and `absTOA_Lmax`. The comments of the shipped files give the meaning and unit of each key; [conf_file_write](cpp_api.html#conf_file_write) with the flag `"defaults"` writes all keys with their defaults and these comments. The value ranges are listed in [scenpar_validate](cpp_api.html#scenpar_validate).
+There are 171 scenario keys. A key that is not in a file has its default; the default 0 of many keys switches a term off, e.g. of `LSP_fc_min`, `DS_VS`, `EoD_offset_b` and `absTOA_Lmax`. The comments of the shipped files give the meaning and unit of each key; [conf_file_write](cpp_api.html#conf_file_write) with the flag `"defaults"` writes all keys with their defaults and these comments. The column Values gives the values that [scenpar_validate](cpp_api.html#scenpar_validate) and [conf_file_read](cpp_api.html#conf_file_read) accept (rules below the table).
 
-| Group | Keys | Count | What they set |
-| --- | --- | ---: | --- |
-| LSP statistics | `<LSP>_<suffix>`, see [below](#conf-lsp) | 91 | mean, standard deviation and decorrelation distance of the 8 large-scale parameters (LSPs) |
-| LSP terms | `ES_D_mu_A`, `ES_D_mu_B`, `ES_D_mu_C`, `ES_D_mu_D`, `ES_D_mu_min`, `DS_VS`, `DS_VS_a`, `DS_VS_b`, `LSP_fc_min` | 9 | distance and height terms and lower limit of the ESD mean (TR 38.901 Tables 7.5-7 to 7.5-12), the hall term of the InF DS (Table 7.5-6 Part-3), the lower limit of the frequency; formulas in [lsp_generate](cpp_api.html#lsp_generate) |
-| Correlations | `asD_ds`, `asA_ds`, `asA_sf`, `asD_sf`, `ds_sf`, `asD_asA`, `asD_kf`, `asA_kf`, `ds_kf`, `sf_kf`, `esD_ds`, `esA_ds`, `esA_sf`, `esD_sf`, `esD_esA`, `esD_asD`, `esD_asA`, `esA_asD`, `esA_asA`, `esD_kf`, `esA_kf`, `xpr_ds`, `xpr_kf`, `xpr_sf`, `xpr_asd`, `xpr_asa`, `xpr_esd`, `xpr_esa` | 28 | cross-correlation of each pair of LSPs, named by the two LSPs; the 8 × 8 matrix must be positive definite |
-| Clusters and rays | `NumClusters`, `NumClusters_min`, `NumSubPaths`, `r_DS`, `LNS_ksi` | 5 | number of clusters including the LOS cluster and its lower end, rays per cluster, delay scaling, per-cluster shadowing |
-| Per-cluster spreads | `PerCluster*` | 9 | delay and angular spreads within a cluster, with the frequency terms of the cluster DS |
-| EoD offset | `EoD_offset_*` | 9 | elevation offset of the departure angles (TR 38.901 Tables 7.5-7 to 7.5-12), see [lsp_generate](cpp_api.html#lsp_generate) |
-| Absolute TOA | `absTOA_*` | 4 | absolute time of arrival offset (TR 38.901 clause 7.6.9) |
-| States and spatial consistency | `SC_lambda`, `LOS_state_lambda`, `IO_state_lambda`, `O2I_d2D_in_max` | 4 | decorrelation distances of the clusters and rays and of the LOS and indoor states (TR 38.901 Table 7.6.3.1-2), largest indoor distance; the layout functions do not read `IO_state_lambda` and `O2I_d2D_in_max` |
-| Other model parts | `GR_enabled`, `PolVar_sigma`, `NF_*`, `SNS_*`, `LOS_scatter_radius` | 12 | ground reflection (TR 38.901 clause 7.6.8), polarization power variability (clause 7.6.16); the near field (clause 7.6.13), the spatial non-stationarity (clause 7.6.14.1) and `LOS_scatter_radius` are not used in this version |
+| Group | Keys | Count | What they set | Values |
+| --- | --- | ---: | --- | --- |
+| LSP statistics | `<LSP>_<suffix>`, see [below](#conf-lsp) | 91 | mean, standard deviation and decorrelation distance of the 8 large-scale parameters (LSPs) | `*_lambda` ≥ 0; others any |
+| LSP terms | `ES_D_mu_A`, `ES_D_mu_B`, `ES_D_mu_C`, `ES_D_mu_D`, `ES_D_mu_min`, `DS_VS`, `DS_VS_a`, `DS_VS_b`, `LSP_fc_min` | 9 | distance and height terms and lower limit of the ESD mean (TR 38.901 Tables 7.5-7 to 7.5-12), the hall term of the InF DS (Table 7.5-6 Part-3), the lower limit of the frequency; formulas in [lsp_generate](cpp_api.html#lsp_generate) | `DS_VS*`, `LSP_fc_min` ≥ 0; others any |
+| Correlations | `asD_ds`, `asA_ds`, `asA_sf`, `asD_sf`, `ds_sf`, `asD_asA`, `asD_kf`, `asA_kf`, `ds_kf`, `sf_kf`, `esD_ds`, `esA_ds`, `esA_sf`, `esD_sf`, `esD_esA`, `esD_asD`, `esD_asA`, `esA_asD`, `esA_asA`, `esD_kf`, `esA_kf`, `xpr_ds`, `xpr_kf`, `xpr_sf`, `xpr_asd`, `xpr_asa`, `xpr_esd`, `xpr_esa` | 28 | cross-correlation of each pair of LSPs, named by the two LSPs; the 8 × 8 matrix must be positive definite | −1 to 1 |
+| Clusters and rays | `NumClusters`, `NumClusters_min`, `NumSubPaths`, `r_DS`, `LNS_ksi` | 5 | number of clusters including the LOS cluster and its lower end, rays per cluster, delay scaling, per-cluster shadowing | `NumClusters`, `NumSubPaths` 1 to 1000; `NumClusters_min` 0 to 1000; `r_DS` > 0; `LNS_ksi` ≥ 0 |
+| Per-cluster spreads | `PerCluster*` | 9 | delay and angular spreads within a cluster, with the frequency terms of the cluster DS | `PerClusterDS_gamma` any; others ≥ 0 |
+| EoD offset | `EoD_offset_*` | 9 | elevation offset of the departure angles (TR 38.901 Tables 7.5-7 to 7.5-12), see [lsp_generate](cpp_api.html#lsp_generate) | `EoD_offset_b`, `EoD_offset_hcl` ≥ 0; others any |
+| Absolute TOA | `absTOA_*` | 4 | absolute time of arrival offset (TR 38.901 clause 7.6.9) | `absTOA_lambda`, `absTOA_Lmax` ≥ 0; others any |
+| States and spatial consistency | `SC_lambda`, `LOS_state_lambda`, `IO_state_lambda`, `O2I_d2D_in_max` | 4 | decorrelation distances of the clusters and rays and of the LOS and indoor states (TR 38.901 Table 7.6.3.1-2), largest indoor distance; the layout functions do not read `IO_state_lambda` and `O2I_d2D_in_max` | ≥ 0 |
+| Other model parts | `GR_enabled`, `PolVar_sigma`, `NF_*`, `SNS_*`, `LOS_scatter_radius` | 12 | ground reflection (TR 38.901 clause 7.6.8), polarization power variability (clause 7.6.16); the spatial non-stationarity (clause 7.6.14.1.3, flag `"sns"` of [ssf_rays](cpp_api.html#ssf_rays)); the near field (clause 7.6.13) and `LOS_scatter_radius` are not used in this version | `GR_enabled` 0 or 1; `NF_k1` 0 to 1000; `SNS_mu` 0 to 1; others ≥ 0 |
+
+Values: "≥ 0", "> 0" and ranges mean finite values, the ranges of `NumClusters`, `NumSubPaths`, `NumClusters_min` and `NF_k1` whole numbers; "any" includes `Inf` and `-Inf`; `NaN` is never valid. `NumClusters_min` must not exceed `NumClusters`, `NF_alpha` and `NF_beta` must be both 0 or both > 0, and `DS_VS_a` and `DS_VS_b` must not both be 0 if `DS_VS` > 0.
 
 ### LSP keys {#conf-lsp}
 

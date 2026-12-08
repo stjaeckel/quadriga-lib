@@ -34,21 +34,18 @@ std::string qd_conf_shipped_dir(const std::string &file, const std::vector<std::
     return std::string();
 }
 
-std::string qd_conf_file_path(const std::string &fn, std::string (*shipped_dir)())
+std::string qd_conf_file_path(const std::string &fn, const std::vector<std::string> &dirs, std::string (*shipped_dir)())
 {
     if (fn.empty() || (fn.size() >= 5 && fn.compare(fn.size() - 5, 5, ".conf") == 0) ||
         fn.find_first_of("/\\") != std::string::npos)
         return fn;
 
     const std::string dir = shipped_dir();
-    std::vector<std::string> scen, names, dirs;
-    if (!dir.empty())
-        scen = quadriga_lib::conf_file_list({dir}, &names, &dirs, "shortnames");
-    for (size_t i = 0; i < scen.size(); ++i)
-        if (scen[i] == fn)
-            return (std::filesystem::path(dirs[i]) / names[i]).string();
+    const std::string path = qd_conf_lookup(fn, dirs, dir);
+    if (!path.empty())
+        return path;
 
-    throw std::invalid_argument("Input 'fn' ('" + fn + "') is not a shipped scenario" +
-                                (scen.empty() ? " (no shipped conf files found)" : "") + "; use './" + fn +
-                                "' for a file without the extension.");
+    throw std::invalid_argument("Input 'fn' ('" + fn + "') is no scenario in 'dirs' or the shipped folder" +
+                                (dir.empty() ? " (no shipped conf files found)" : "") +
+                                "; a file without the extension needs a path with a folder.");
 }

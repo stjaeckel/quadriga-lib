@@ -122,8 +122,8 @@ class test_case(unittest.TestCase):
             self.assertEqual(ignored_keys, [], fn)
 
     def test_keyword_arguments(self):
-        ref = quadriga_lib.gbsm.conf_file_read(self.fn, flags="validate")
-        out = quadriga_lib.gbsm.conf_file_read(fn=self.fn, flags="validate")
+        ref = quadriga_lib.gbsm.conf_file_read(self.fn, flags=[])
+        out = quadriga_lib.gbsm.conf_file_read(fn=self.fn, flags=[])
         self.assertEqual(out[0], ref[0])
         self.assertEqual(list(out[1]), list(ref[1]))
         npt.assert_array_equal(out[2], ref[2])
@@ -132,25 +132,25 @@ class test_case(unittest.TestCase):
     def test_validate(self):
         fn = self.write("conf_file_read_invalid.conf", "r_DS = -1\n")
 
-        # Default is the flag "validate"
+        # Default: the value checks
         with self.assertRaises(RuntimeError) as ctx:
             quadriga_lib.gbsm.conf_file_read(fn)
         self.assertIn("r_DS", str(ctx.exception))
         with self.assertRaises(RuntimeError):
-            quadriga_lib.gbsm.conf_file_read(fn, flags="validate")
+            quadriga_lib.gbsm.conf_file_read(fn, flags=[])
 
-        # Without "validate" only the grammar is checked
-        scenpar = quadriga_lib.gbsm.conf_file_read(fn, flags=[])[0]
+        # With "nocheck" only the grammar is checked
+        scenpar = quadriga_lib.gbsm.conf_file_read(fn, flags="nocheck")[0]
         self.assertEqual(scenpar["r_DS"], -1.0)
 
     def test_flag_types(self):
         # None selects the default list; a str, a list or a tuple of str is accepted; anything else is a TypeError
         fn = self.write("conf_file_read_invalid.conf", "r_DS = -1\n")
-        for args, kwargs in [((fn,), {"flags": None}), ((fn,), {"flags": ["validate"]})]:
+        for args, kwargs in [((fn,), {"flags": None}), ((fn,), {"flags": []})]:
             with self.assertRaises(RuntimeError) as ctx:
                 quadriga_lib.gbsm.conf_file_read(*args, **kwargs)
             self.assertIn("r_DS", str(ctx.exception))
-        self.assertEqual(quadriga_lib.gbsm.conf_file_read(fn, flags=())[0]["r_DS"], -1.0)
+        self.assertEqual(quadriga_lib.gbsm.conf_file_read(fn, flags="nocheck")[0]["r_DS"], -1.0)
 
         ref = quadriga_lib.gbsm.conf_file_read(self.fn)
         out = quadriga_lib.gbsm.conf_file_read(self.fn, flags=None)
@@ -162,8 +162,31 @@ class test_case(unittest.TestCase):
             with self.assertRaises(TypeError) as ctx:
                 quadriga_lib.gbsm.conf_file_read(fn, flags=value)
             self.assertIn("'flags'", str(ctx.exception))
-        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'validate'."):
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'nocheck'."):
             quadriga_lib.gbsm.conf_file_read(fn, flags="yes")
+
+    def test_dirs(self):
+        # A name is looked up in dirs first: a file name there wins over the short name of a shipped file
+        d = os.path.join(self.tmp.name, "conf_file_read_dirs")
+        os.makedirs(d)
+        with open(os.path.join(d, "UMa_LOS.conf"), "w") as f:
+            f.write("DS_mu = -6.75\n")
+        shipped = quadriga_lib.gbsm.conf_file_read("UMa_LOS")[0]
+        self.assertNotEqual(shipped["DS_mu"], -6.75)
+        for dirs in [d, [d], (d,), pathlib.Path(d), [pathlib.Path(d)]]:
+            self.assertEqual(quadriga_lib.gbsm.conf_file_read("UMa_LOS", dirs=dirs)[0]["DS_mu"], -6.75)
+        for dirs in [None, [], ()]:
+            self.assertEqual(quadriga_lib.gbsm.conf_file_read("UMa_LOS", dirs=dirs)[0], shipped)
+        with self.assertRaisesRegex(ValueError, "Input 'dirs' must be a path"):
+            quadriga_lib.gbsm.conf_file_read("UMa_LOS", dirs=5)
+
+        # Several folders: the first that has the file wins
+        d2 = os.path.join(self.tmp.name, "conf_file_read_dirs_2")
+        os.makedirs(d2)
+        with open(os.path.join(d2, "UMa_LOS.conf"), "w") as f:
+            f.write("DS_mu = -6.5\n")
+        self.assertEqual(quadriga_lib.gbsm.conf_file_read("UMa_LOS", dirs=[d2, d])[0]["DS_mu"], -6.5)
+        self.assertEqual(quadriga_lib.gbsm.conf_file_read("UMa_LOS", dirs=(d, d2))[0]["DS_mu"], -6.75)
 
     def test_path_like(self):
         # str, bytes and os.PathLike give the same result
@@ -234,7 +257,7 @@ class test_case(unittest.TestCase):
         # Thrown by C++: std::runtime_error -> RuntimeError, with file name and line number
         fn = self.write("conf_file_read_grammar.conf", "% comment\nDS_mu = abc\n")
         with self.assertRaises(RuntimeError) as ctx:
-            quadriga_lib.gbsm.conf_file_read(fn, flags=[])
+            quadriga_lib.gbsm.conf_file_read(fn, flags="nocheck")
         self.assertIn("line 2", str(ctx.exception))
         self.assertIn("DS_mu", str(ctx.exception))
 
@@ -244,11 +267,11 @@ class test_case(unittest.TestCase):
             quadriga_lib.gbsm.conf_file_read(fn)
         self.assertIn("line 2", str(ctx.exception))
         self.assertIn("Values of 'DS_VS_a' and 'DS_VS_b' must not both be 0 if 'DS_VS' is > 0.", str(ctx.exception))
-        self.assertEqual(quadriga_lib.gbsm.conf_file_read(fn, flags=[])[0]["DS_VS"], 4.0)
+        self.assertEqual(quadriga_lib.gbsm.conf_file_read(fn, flags="nocheck")[0]["DS_VS"], 4.0)
 
         # SubpathMethod: only 'legacy' is accepted, also without validation
         fn = self.write("conf_file_read_subpath.conf", "DS_mu = -7\nSubpathMethod = mmMAGIC\n")
-        for flags in ("validate", []):
+        for flags in ([], "nocheck"):
             with self.assertRaises(RuntimeError) as ctx:
                 quadriga_lib.gbsm.conf_file_read(fn, flags=flags)
             self.assertIn("line 2: Value 'mmMAGIC' of 'SubpathMethod' is not supported; only 'legacy' is accepted.",

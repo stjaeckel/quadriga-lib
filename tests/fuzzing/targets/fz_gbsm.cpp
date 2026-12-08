@@ -51,7 +51,7 @@ static const conf_t &conf(int i)
     if (it != cache.end())
         return it->second;
     conf_t c;
-    c.sp = quadriga_lib::conf_file_read(std::string(QD_SOURCE_DIR) + "/data/config/3GPP_38.901_v19_" + confs[i] + ".conf",
+    c.sp = quadriga_lib::conf_file_read(std::string(QD_SOURCE_DIR) + "/data/config/3GPP_38.901_v19_" + confs[i] + ".conf", {}, {},
                                         &c.pl_model, &c.plpar, nullptr, nullptr, &c.keys);
     return cache.emplace(i, c).first->second;
 }

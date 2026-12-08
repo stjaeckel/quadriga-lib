@@ -24,6 +24,7 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("fn"),
           py::kw_only(),
           py::arg("flags") = py::none(),
+          py::arg("dirs") = py::none(),
           qd_python_doc("gbsm.conf_file_read"));
 
     m.def("conf_file_write", &conf_file_write,
@@ -31,11 +32,11 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("scenpar"),
           py::arg("plpar") = py::none(),
           py::kw_only(),
+          py::arg("flags") = py::none(),
           py::arg("short_names") = py::none(),
           py::arg("ref") = py::none(),
           py::arg("ref_sec") = py::none(),
           py::arg("valid_range") = py::none(),
-          py::arg("flags") = py::none(),
           qd_python_doc("gbsm.conf_file_write"));
 
     m.def("scenpar_validate", &scenpar_validate,

@@ -54,7 +54,7 @@ O2I building or car penetration loss of a set of UTs
 
 ## See also:
 - [[los_probability]] (uses the outdoor distance `d2D - d2d_in`)
-- [[path_loss]] (basic path loss, legacy outdoor distance from `d2d_in`)
+- [[path_loss]] (basic path loss, outdoor distance from `d2d_in`)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

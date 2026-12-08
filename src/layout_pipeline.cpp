@@ -534,14 +534,15 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
         else
             for (const std::string *c : {&s.fam->los_conf, &s.fam->nlos_conf, &s.fam->los_o2i_conf, &s.fam->nlos_o2i_conf})
                 add_conf(*c, false);
-    std::vector<std::string> file_names, file_dirs;
-    const std::vector<std::string> stems = quadriga_lib::conf_file_list(config_dirs, &file_names, &file_dirs, "shipped");
+
+    // The lookup of conf_file_read (qd_conf_lookup)
+    const std::string shipped_dir = qd_conf_shipped_dir();
     std::vector<std::string> conf_files(conf_names.size());
     for (size_t c = 0; c < conf_names.size(); ++c)
     {
         const std::string stem = is_user[c] ? conf_names[c] : qd_v19 + conf_names[c];
-        const auto it = std::find(stems.begin(), stems.end(), stem);
-        if (it == stems.end())
+        conf_files[c] = qd_conf_lookup(conf_names[c], config_dirs, shipped_dir);
+        if (conf_files[c].empty())
         {
             // A name of the layout that is no conf file: name the node it came from
             for (arma::uword l = 0; l < n_link; ++l)
@@ -553,9 +554,6 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
                 }
             throw std::runtime_error("The conf file '" + stem + ".conf' of the library is missing.");
         }
-        const size_t j = (size_t)(it - stems.begin());
-        const std::string &dir = file_dirs[j];
-        conf_files[c] = dir.empty() ? file_names[j] : (dir.back() == '/' || dir.back() == '\\' ? dir : dir + "/") + file_names[j];
     }
     auto conf_index = [&](const std::string &c)
     { return (arma::uword)(std::find(conf_names.begin(), conf_names.end(), c) - conf_names.begin()); };
@@ -774,8 +772,9 @@ void quadriga_lib::init_link_states(
   and indoor state, a conf name of the family table (e.g. `UMa_NLOS_O2I`, also with the prefix `3GPP_38.901_v19_`) fixes
   them, and any other name is a user conf file, used in either state without O2I loss. A conf that several families list
   (`InH_LOS`, `InF_LOS`) belongs to the family of the site if that lists it, else to the first. Conf files are found
-  with [[conf_file_list]], the folders of `config_dirs` first; a conf name of the family table reads the shipped file,
-  which a file in `config_dirs` replaces only under its full name (e.g. `3GPP_38.901_v19_UMa_NLOS.conf`)
+  by name as in [[conf_file_read]], the folders of `config_dirs` first, so a file `UMa_NLOS.conf` there replaces the
+  shipped file of that conf, as does a copy under the full name of the shipped file (e.g.
+  `3GPP_38.901_v19_UMa_NLOS.conf`)
 - **Wrap image** (`layout.links.image`): the lattice image $m a_1 + n a_2$ of the site (`layout.wrap`; one
   vector: $m a_1$) nearest in 2D to the first position of the terminal; all distances of the link use this virtual site
   position, the `tx_pos` of its rays and channels
@@ -1076,7 +1075,7 @@ namespace
                     if (!loaded[G.conf])
                     {
                         qd_conf &c = confs[G.conf];
-                        c.sp = quadriga_lib::conf_file_read(K.conf_files[G.conf], &c.pl, &c.pp);
+                        c.sp = quadriga_lib::conf_file_read(K.conf_files[G.conf], {}, {}, &c.pl, &c.pp);
                         loaded[G.conf] = 1;
                     }
                     G.sp = confs[G.conf].sp;

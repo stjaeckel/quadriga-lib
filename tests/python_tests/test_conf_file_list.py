@@ -5,7 +5,7 @@
 # Python interface test for quadriga_lib.gbsm.conf_file_list.
 # Scope: argument and output handling, defaults, error paths, the shipped folder.
 # Physics validation lives in the Catch2 suite (test_conf_file_list.cpp). The calls that compare whole lists leave
-# out the shipped folder (flags without "shipped").
+# out the shipped folder (flag "nobuiltin").
 
 import sys
 import os
@@ -43,7 +43,7 @@ class test_case(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_basic_call(self):
-        out = quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags="shortnames")
+        out = quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags="nobuiltin")
         self.assertIsInstance(out, tuple)
         self.assertEqual(len(out), 3)
         scenarios, file_names, file_dirs = out
@@ -58,16 +58,16 @@ class test_case(unittest.TestCase):
         self.assertEqual(file_dirs, [self.d1, self.d1, self.d1, self.d2, self.d2])
 
     def test_keyword_arguments(self):
-        ref = quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags=[])
-        out = quadriga_lib.gbsm.conf_file_list(dirs=[self.d1, self.d2], flags=[])
+        ref = quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags=["files", "nobuiltin"])
+        out = quadriga_lib.gbsm.conf_file_list(dirs=[self.d1, self.d2], flags=["files", "nobuiltin"])
         self.assertEqual(out, ref)
         self.assertEqual(out[0], ["B", "a", "C"])
 
     def test_parse_shortnames(self):
         ref = quadriga_lib.gbsm.conf_file_list([self.d1, self.d2])
-        self.assertEqual(quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags=["shortnames", "shipped"]), ref)
+        self.assertEqual(quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags=[]), ref)
 
-        scenarios, file_names, file_dirs = quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags=[])
+        scenarios, file_names, file_dirs = quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags=["files", "nobuiltin"])
         self.assertEqual(scenarios, ["B", "a", "C"])
         self.assertEqual(file_names, ["B.conf", "a.conf", "C.conf"])
         self.assertEqual(file_dirs, [self.d1, self.d1, self.d2])
@@ -76,14 +76,14 @@ class test_case(unittest.TestCase):
         # None selects the default list; a str, a list or a tuple of str is accepted; anything else is a TypeError
         ref = quadriga_lib.gbsm.conf_file_list([self.d1, self.d2])
         self.assertEqual(quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags=None), ref)
-        self.assertEqual(quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags=("shipped", "shortnames")), ref)
-        self.assertEqual(quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags="shipped"),
-                         quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags=["shipped"]))
+        self.assertEqual(quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags=()), ref)
+        self.assertEqual(quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags="files"),
+                         quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags=["files"]))
         for value in [True, 1, 0]:
             with self.assertRaises(TypeError) as ctx:
                 quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags=value)
             self.assertIn("'flags'", str(ctx.exception))
-        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'shortnames', 'shipped'."):
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'files', 'nobuiltin'."):
             quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags="yes")
 
     def test_dirs_path_like(self):
@@ -97,10 +97,10 @@ class test_case(unittest.TestCase):
             self.assertEqual(out[2], ref[2])
             for d in out[2]:
                 self.assertIsInstance(d, str)
-        out = quadriga_lib.gbsm.conf_file_list(p1, flags="shortnames")
-        self.assertEqual(out, quadriga_lib.gbsm.conf_file_list(self.d1, flags="shortnames"))
+        out = quadriga_lib.gbsm.conf_file_list(p1, flags="nobuiltin")
+        self.assertEqual(out, quadriga_lib.gbsm.conf_file_list(self.d1, flags="nobuiltin"))
         self.assertEqual(out[2], [str(p1)] * len(out[2]))
-        self.assertEqual(quadriga_lib.gbsm.conf_file_list(os.fsencode(self.d1), flags="shortnames"), out)
+        self.assertEqual(quadriga_lib.gbsm.conf_file_list(os.fsencode(self.d1), flags="nobuiltin"), out)
 
     def test_dirs_forms(self):
         # One str is one directory; a tuple works like a list
@@ -109,12 +109,12 @@ class test_case(unittest.TestCase):
         self.assertEqual(quadriga_lib.gbsm.conf_file_list((self.d1,)), ref)
 
         # The order of the directories decides which B.conf wins
-        scenarios, _, file_dirs = quadriga_lib.gbsm.conf_file_list([self.d2, self.d1], flags="shortnames")
+        scenarios, _, file_dirs = quadriga_lib.gbsm.conf_file_list([self.d2, self.d1], flags="nobuiltin")
         self.assertEqual(scenarios, ["B", "Other", "C", "Cs", "a"])
         self.assertEqual(file_dirs[0], self.d2)
 
         # An empty list lists nothing; a missing directory is skipped
-        self.assertEqual(quadriga_lib.gbsm.conf_file_list([], flags="shortnames"), ([], [], []))
+        self.assertEqual(quadriga_lib.gbsm.conf_file_list([], flags="nobuiltin"), ([], [], []))
         missing = os.path.join(self.tmp.name, "no_such_dir")
         self.assertEqual(quadriga_lib.gbsm.conf_file_list([missing, self.d1])[0], ref[0])
 
@@ -122,10 +122,10 @@ class test_case(unittest.TestCase):
         cwd = os.getcwd()
         try:
             os.chdir(self.d1)
-            scenarios, _, file_dirs = quadriga_lib.gbsm.conf_file_list("", flags="shortnames")
+            scenarios, _, file_dirs = quadriga_lib.gbsm.conf_file_list("", flags="nobuiltin")
         finally:
             os.chdir(cwd)
-        self.assertEqual(scenarios, quadriga_lib.gbsm.conf_file_list(self.d1, flags="shortnames")[0])
+        self.assertEqual(scenarios, quadriga_lib.gbsm.conf_file_list(self.d1, flags="nobuiltin")[0])
         self.assertEqual(file_dirs, ["", "", ""])
 
     def test_data_config(self):
@@ -153,9 +153,9 @@ class test_case(unittest.TestCase):
         scenarios, file_names, file_dirs = quadriga_lib.gbsm.conf_file_list([])
         self.assertTrue(scenarios)
         self.assertTrue(os.path.isabs(file_dirs[0]))
-        self.assertEqual(quadriga_lib.gbsm.conf_file_list(file_dirs[0], flags="shortnames")[0], scenarios)
-        own = quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags="shortnames")
-        out = quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags=["shortnames", "shipped"])
+        self.assertEqual(quadriga_lib.gbsm.conf_file_list(file_dirs[0], flags="nobuiltin")[0], scenarios)
+        own = quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags="nobuiltin")
+        out = quadriga_lib.gbsm.conf_file_list([self.d1, self.d2], flags=[])
         self.assertEqual(out[0], own[0] + scenarios)
 
     def test_errors(self):

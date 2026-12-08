@@ -83,7 +83,7 @@ Cluster delays, powers and angles of a set of links
   (TR clause 7.6.15) get delay 0, power 0 and the LOS angles. Identify the LOS path by its slot: NLOS clusters of the
   TR methods can have delay 0
 - **LOS and NLOS scenarios**: a scenario is LOS if `KF_mu > -30` dB. In an NLOS scenario the LOS and ground-reflection
-  powers are 0 whatever `lsp` holds (`NumClusters > 1`); legacy QuaDRiGa "NLOS" files with `KF_mu > -30` run as LOS
+  powers are 0 whatever `lsp` holds (`NumClusters > 1`); files named NLOS but with `KF_mu > -30` run as LOS
 - **Delays and powers**: delays in [s] relative to the LOS delay `d3D/c`; slot 1 holds the geometric LOS direction.
   Powers are the coefficient powers of TR eq. (7.5-30), LOS `K/(K+1)`, NLOS clusters `P_n/(K+1)`, without path loss and
   shadow fading

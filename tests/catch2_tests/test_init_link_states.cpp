@@ -33,6 +33,7 @@
 #include <set>
 #include <complex>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -60,7 +61,7 @@ const spmap small_sets = {{"NumClusters", 5.0}, {"NumSubPaths", 4.0}, {"NumClust
 conf_t conf(const std::string &name)
 {
     conf_t c;
-    c.sp = quadriga_lib::conf_file_read("data/config/" + v19 + name + ".conf", &c.pl, &c.pp);
+    c.sp = quadriga_lib::conf_file_read("data/config/" + v19 + name + ".conf", {}, {}, &c.pl, &c.pp);
     for (const auto &kv : small_sets)
         c.sp[kv.first] = kv.second;
     return c;
@@ -456,10 +457,14 @@ TEST_CASE("init_link_states - family to conf resolution, exact names and user co
         CHECK(K.image[l] == 0);
     }
 
+    // Plain copies of a shipped file keep its ShortName line; the confs of the family table still find the shipped
+    // file under its full name before any short name
+    auto copy_conf = [](const std::string &src, const std::string &dst)
+    { std::filesystem::copy_file(src, dst); };
     L.rx.scenario = {"UMi_NLOS", v19 + "UMa_LOS_O2I", "my_scen", ""};
     L.rx.indoor.reset(), L.rx.d2d_in.reset();
     qd_layout_files F("init_link_states_conf");
-    std::filesystem::copy_file("data/config/" + v19 + "UMa_LOS.conf", F.path("my_scen.conf"));
+    copy_conf("data/config/" + v19 + "UMa_LOS.conf", F.path("my_scen.conf"));
     quadriga_lib::init_link_states(L, "38.901", {}, {}, 2e9, 0.0, 100, "", -1, {F.dir});
     for (arma::uword l = 0; l < 2; ++l)
     {
@@ -477,9 +482,13 @@ TEST_CASE("init_link_states - family to conf resolution, exact names and user co
         CHECK(std::count(K.conf_names.begin(), K.conf_names.end(), std::string(n)) == 1);
     const auto it = std::find(K.conf_names.begin(), K.conf_names.end(), std::string("my_scen"));
     CHECK(K.conf_files[(size_t)(it - K.conf_names.begin())] == F.path("my_scen.conf"));
+    const auto it_los = std::find(K.conf_names.begin(), K.conf_names.end(), std::string("UMa_LOS"));
+    REQUIRE(it_los != K.conf_names.end());
+    CHECK(std::filesystem::path(K.conf_files[(size_t)(it_los - K.conf_names.begin())]).filename() == v19 + "UMa_LOS.conf");
+    CHECK(K.conf_files[(size_t)(it_los - K.conf_names.begin())].find(F.dir) == std::string::npos);
 
-    // A family-table name gives the links of the full file name. A user file overrides the shipped file only under
-    // the full name, not under the short name
+    // A family-table name gives the links of the full file name. A user file replaces the shipped file under the
+    // short name (file names come before short names) and under the full name of the shipped file
     auto links_of = [&](const std::string &scenario, const std::vector<std::string> &dirs)
     {
         L.rx.scenario = {scenario, scenario, scenario, scenario};
@@ -494,12 +503,16 @@ TEST_CASE("init_link_states - family to conf resolution, exact names and user co
     REQUIRE(ref_links.size() == 8);
     CHECK(ref_links[0].find("/" + v19 + "UMa_NLOS.conf") != std::string::npos);
     CHECK(links_of("UMa_NLOS", {}) == ref_links);
-    std::filesystem::copy_file("data/config/" + v19 + "UMa_LOS.conf", F.path("UMa_NLOS.conf"));
-    CHECK(links_of("UMa_NLOS", {F.dir}) == ref_links);
-    std::filesystem::copy_file("data/config/" + v19 + "UMa_LOS.conf", F.path(v19 + "UMa_NLOS.conf"));
+    copy_conf("data/config/" + v19 + "UMa_LOS.conf", F.path("UMa_NLOS.conf"));
+    const std::vector<std::string> by_short = links_of("UMa_NLOS", {F.dir});
+    REQUIRE(by_short.size() == 8);
+    CHECK(by_short[0].find(F.path("UMa_NLOS.conf")) != std::string::npos);
+    std::filesystem::remove(F.path("UMa_NLOS.conf"));
+    copy_conf("data/config/" + v19 + "UMa_LOS.conf", F.path(v19 + "UMa_NLOS.conf"));
     const std::vector<std::string> own = links_of("UMa_NLOS", {F.dir});
     REQUIRE(own.size() == 8);
     CHECK(own[0].find(F.path(v19 + "UMa_NLOS.conf")) != std::string::npos);
+    CHECK(links_of("UMa_NLOS", {}) == ref_links);
 
     // A conf that several families share belongs to the first of them: InH_LOS to InH_Open, with its NLOS conf
     L.rx.scenario = {"InH_LOS", "", "", ""};

@@ -78,16 +78,12 @@ Class for the ray data of one link (geometry-based stochastic model)
 | `n_freq()` | Number of frequencies, length of `center_freq` |
 | `empty()` | `true` if `n_ray() == 0` |
 | `is_valid()` | Empty string if the object is valid, else the message of the first failed check |
-| `b_med(i_freq = 0)` | Typical distance in [m] from the Tx to its first-bounce scatterers and from the Rx to its last-bounce scatterers, two values (Tx, Rx); sets how far an end can move in the mobility `"drift"` (Notes); NaN without scatterers or without NLOS power |
-| `b_eff(i_freq = 0)` | Effective distance in [m] from each end to the sources of its rays, near sources weighted more, two values (Tx, Rx); sets how far an end can move in the mobility `"phase"` (Notes); NaN without scatterers or without power |
+| `b_med(i_freq = 0)` | Validity scale of the mobility `"drift"` in [m], two values (Tx, Rx): the lower power-weighted median of the distances Tx to FBS and Rx to LBS over the NLOS rays with power > 0 at `i_freq` (0-based); see [[ssf_paths]]; NaN without scatterers or without NLOS power |
+| `b_eff(i_freq = 0)` | Validity scale of the mobility `"phase"` in [m], two values (Tx, Rx): `sqrt(ΣP / Σ(P / b²))` over the rays with power `P > 0` at `i_freq`, `b` the distance to the source of the ray (the scatterer, for LOS the other end, for GR the path length); see [[ssf_paths]]; NaN without scatterers or without power |
 
 ## Notes:
-- **How far an end can move**: `b_med` and `b_eff` at frequency `i_freq` (0-based) give the distance an end can move
-  from the ray-data position before the mobility model gets inaccurate: about `0.2 · b_med` in `"drift"` and about
-  `sqrt(λ · b_eff / 8)` in `"phase"` (see [[ssf_paths]]). `b_med` is the lower power-weighted median of the distances Tx
-  to FBS and Rx to LBS over the NLOS rays with power > 0. `b_eff` is `sqrt(ΣP / Σ(P / b²))` over the rays with power
-  `P > 0`, with `b` the distance to the scatterer (NLOS), to the other end (LOS) or the length of the GR path. Both
-  throw the `is_valid()` message for an invalid object and an error for `i_freq >= n_freq()`
+- **Errors**: `b_med` and `b_eff` throw the `is_valid()` message for an invalid object and an error for
+  `i_freq >= n_freq()`
 - **Scatterers**: an object has scatterers when `fbs_pos` has `n_ray` columns (an empty object counts as having them).
   [[ssf_scatterers]] overwrites given scatterers, so solve rays without scatterers in a separate object and concatenate
   the attributes

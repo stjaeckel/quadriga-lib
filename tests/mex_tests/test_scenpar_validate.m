@@ -39,7 +39,7 @@ assertEqual( quadriga_lib.scenpar_validate( [] ), scenpar );
 assertEqual( quadriga_lib.scenpar_validate( struct() ), scenpar );
 assertEqual( quadriga_lib.scenpar_validate( struct([]) ), scenpar );
 assertEqual( quadriga_lib.scenpar_validate( [], [] ), scenpar );
-assertEqual( quadriga_lib.scenpar_validate( [], 'validate' ), scenpar );
+assertEqual( quadriga_lib.scenpar_validate( [], {} ), scenpar );
 
 %% A partial struct: given values are kept, the rest is completed, the field order is canonical
 in = struct( 'xpr_esa', 0.25, 'SubpathMethod', 'legacy', 'DS_mu', -7.5, 'ds_kf', -0.4, 'NumClusters', 12 );
@@ -70,12 +70,12 @@ assertEqual( quadriga_lib.scenpar_validate( legacy ), out );
 bad = struct( 'r_DS', -1, 'ds_kf', 0.9, 'ds_sf', 0.9, 'sf_kf', -0.9 );
 assert_throws( @() quadriga_lib.scenpar_validate( bad ), 'r_DS' );          % thrown by C++
 assert_throws( @() quadriga_lib.scenpar_validate( bad, [] ), 'r_DS' );
-[ out3, ~, chk3 ] = quadriga_lib.scenpar_validate( bad, {} );
+[ out3, ~, chk3 ] = quadriga_lib.scenpar_validate( bad, 'nocheck' );
 assertEqual( out3.r_DS, -1 );
 assertEqual( chk3, false );                                                 % not positive definite, no error
 msg_sub = 'Value ''bla'' of ''SubpathMethod'' is not supported; only ''legacy'' is accepted.';
 assert_throws( @() quadriga_lib.scenpar_validate( struct('SubpathMethod', 'bla') ), msg_sub );
-assert_throws( @() quadriga_lib.scenpar_validate( struct('SubpathMethod', 'bla'), {} ), msg_sub );
+assert_throws( @() quadriga_lib.scenpar_validate( struct('SubpathMethod', 'bla'), 'nocheck' ), msg_sub );
 
 %% Outputs: none, and fewer than the maximum
 quadriga_lib.scenpar_validate( in );
@@ -86,7 +86,7 @@ assertEqual( X5, X );
 
 %% Type handling: any real numeric class is accepted, the output is double
 in6 = struct( 'NumClusters', uint32(12), 'DS_mu', single(-7.5), 'GR_enabled', true, 'NumSubPaths', int64(10) );
-out6 = quadriga_lib.scenpar_validate( in6, {'validate'} );
+out6 = quadriga_lib.scenpar_validate( in6, {} );
 assertTrue( isa(out6.NumClusters, 'double') && isa(out6.DS_mu, 'double') && isa(out6.GR_enabled, 'double') );
 assertEqual( out6.NumClusters, 12 );
 assertEqual( out6.DS_mu, -7.5 );
@@ -106,7 +106,7 @@ assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu', 1+2j) ), 'Inpu
 assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu', {{1}}) ), 'Input ''scenpar_in'': field ''DS_mu'' must be a real numeric scalar.' );
 assert_throws( @() quadriga_lib.scenpar_validate( struct('SubpathMethod', 5) ), 'Input ''scenpar_in'': field ''SubpathMethod'' must be a string.' );
 assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu_typo', 1) ), 'Unknown key ''DS_mu_typo''' );      % C++
-assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu_typo', 1), {} ), 'Unknown key ''DS_mu_typo''' );
+assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu_typo', 1), 'nocheck' ), 'Unknown key ''DS_mu_typo''' );
 assert_throws( @() quadriga_lib.scenpar_validate( struct('GR_epsilon', 10) ), 'Unknown key ''GR_epsilon''' );     % not supported
 assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_mu', NaN) ), 'DS_mu' );
 assert_throws( @() quadriga_lib.scenpar_validate( struct('NumClusters', 1001) ), 'from 1 to 1000' );
@@ -114,7 +114,7 @@ assert_throws( @() quadriga_lib.scenpar_validate( struct('DS_VS', 4) ), ...     
     'Values of ''DS_VS_a'' and ''DS_VS_b'' must not both be 0 if ''DS_VS'' is > 0.' );
 vs = quadriga_lib.scenpar_validate( struct('DS_VS', 4, 'DS_VS_a', 30) );
 assertEqual( vs.DS_VS, 4 );
-vs = quadriga_lib.scenpar_validate( struct('DS_VS', 4), {} );
+vs = quadriga_lib.scenpar_validate( struct('DS_VS', 4), 'nocheck' );
 assertEqual( vs.DS_VS, 4 );
 
 % Errors of the shared helpers carry the identifier of the library

@@ -116,7 +116,7 @@ arma::cube quadriga_lib::lsp_generate(
     const double_mat &tx_pos,
     const double_mat &rx_pos,
     const arma::mat &rnd,
-    const arma::mat &sf_sigma_dB = arma::mat(),
+    const arma::mat &sf_sigma_dB = {},
     const flag_list &flags = {"cholesky", "clip"},
     arma::vec *abs_toa = nullptr,
     arma::cx_mat *gr_eps = nullptr,
@@ -137,7 +137,7 @@ arma::cube quadriga_lib::lsp_generate(
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default:
   `{"cholesky", "clip"}`; a given list replaces the default list
   - `"cholesky"`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD, ASA, ESD, ESA; XPR
-    last); without it, the symmetric square root (legacy QuaDRiGa)
+    last); without it, the symmetric square root
   - `"clip"`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`
     and `lsp_sigma` are not affected
 
@@ -181,7 +181,7 @@ arma::cube quadriga_lib::lsp_generate(
   `absTOA_sigma` and column 8 of `rnd`, at most the time of `2·absTOA_Lmax` at the speed of light if `absTOA_Lmax` > 0
 - **Hall and office size**: the InF and InH NLOS files set `absTOA_Lmax`, and the InF files `DS_VS`, for the hall or
   office of their calibration scenario; for another hall or office set these keys in `scenpar`
-- **Ground permittivity**: QuaDRiGa's fits for dry, medium and wet ground, interpolated linearly over column 9 of
+- **Ground permittivity**: fits of the library for dry, medium and wet ground, interpolated linearly over column 9 of
   `rnd` (0 dry, 0.5 medium, 1 wet), with `center_freq` not limited by `LSP_fc_min`; they are not the materials of
   TR 38.901 Table 7.6.8-1
 - **EoD offset**: the negative of the ZOD offset of TR 38.901 Tables 7.5-7 to 7.5-12, in deg, with the keys
@@ -246,7 +246,7 @@ arma::cube quadriga_lib::lsp_generate(const std::unordered_map<std::string, doub
 
     std::unordered_map<std::string, double> sp = scenpar;
     arma::mat R;
-    if (!quadriga_lib::scenpar_validate(sp, &R))
+    if (!quadriga_lib::scenpar_validate(sp, {}, &R))
         throw std::invalid_argument("LSP cross-correlation matrix in 'scenpar' is not positive definite.");
 
     // Root Q of R in our LSP order: x = Q·s

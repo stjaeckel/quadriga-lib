@@ -27,6 +27,6 @@ void fuzz_one(const uint8_t *data, size_t size)
             arma::mat lsp_xcorr;
             bool lsp_xcorr_pd = false;
             std::vector<std::string> key_order, pl_order, short_names, ignored_keys;
-            scenpar = quadriga_lib::conf_file_read(fn, &pl_model, &plpar, &lsp_xcorr, &lsp_xcorr_pd, &key_order, &pl_order,
-                                                   &short_names, &ignored_keys, qdt_flags({{"validate", validate}})); });
+            scenpar = quadriga_lib::conf_file_read(fn, qdt_flags({{"nocheck", !validate}}), {}, &pl_model, &plpar, &lsp_xcorr, &lsp_xcorr_pd, &key_order, &pl_order,
+                                                   &short_names, &ignored_keys); });
 }

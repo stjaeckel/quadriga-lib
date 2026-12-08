@@ -47,7 +47,7 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
   `None` = `["cholesky", "clip"]`; a given list replaces the default list
   - `"cholesky"`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD, ASA, ESD, ESA; XPR
-    last); without it, the symmetric square root (legacy QuaDRiGa)
+    last); without it, the symmetric square root
   - `"clip"`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`
     and `lsp_sigma` are not affected
 
@@ -89,7 +89,7 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
   `absTOA_sigma` and column 8 of `rnd`, at most the time of `2·absTOA_Lmax` at the speed of light if `absTOA_Lmax` > 0
 - **Hall and office size**: the InF and InH NLOS files set `absTOA_Lmax`, and the InF files `DS_VS`, for the hall or
   office of their calibration scenario; for another hall or office set these keys in `scenpar`
-- **Ground permittivity**: QuaDRiGa's fits for dry, medium and wet ground, interpolated linearly over column 9 of
+- **Ground permittivity**: fits of the library for dry, medium and wet ground, interpolated linearly over column 9 of
   `rnd` (0 dry, 0.5 medium, 1 wet), with `center_freq` not limited by `LSP_fc_min`; they are not the materials of
   TR 38.901 Table 7.6.8-1
 - **EoD offset**: the negative of the ZOD offset of TR 38.901 Tables 7.5-7 to 7.5-12, in deg, with the keys
@@ -167,8 +167,9 @@ pl_dB, sf_sigma_dB = quadriga_lib.gbsm.path_loss( plpar, scenpar, center_freq, t
 - **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
 - **`tx_pos`** — Tx positions in m; `(3,)` or `(3, n_link)`
 - **`rx_pos`** — Rx positions in m; `(3, n_link)`
-- **`d2d_in`** — Indoor 2D distance in m of the UT of each link, legacy QuaDRiGa only (leave it `None` for TR 38.901,
-  which uses the geometric distance); finite and >= 0; 0 = outdoor link; `(n_link,)`; default: None
+- **`d2d_in`** — Indoor 2D distance in m of the UT of each link, only for the outdoor part of the distances (leave it
+  `None` for TR 38.901, which uses the geometric distance); finite and >= 0; 0 = outdoor link; `(n_link,)`; default:
+  None
 - **`rnd_he`** — Uniform(0,1) value per link for the random environment height, column 10 of [[gbsm.draw]] (`"lsf"`);
   `None` or empty = fixed `hE`; `(n_link,)`; default: None
 
@@ -191,7 +192,7 @@ pl_dB, sf_sigma_dB = qd.gbsm.path_loss(plpar, scenpar, [3.5e9], [0, 0, 25], [[20
 - **Random environment height**: `rnd_he` gives the environment height hE of a model with `hE_rand != 0`, which makes it
   spatially consistent at the decorrelation distance `SF_lambda` (the TR draws it independently per link). Along a track
   the loss beyond the breakpoint steps where hE changes; evaluate `rnd_he` once per track segment to avoid this
-- **Distances**: the geometric distances of TR 38.901 eq. (7.4-1). With `d2d_in` (legacy QuaDRiGa), links with
+- **Distances**: the geometric distances of TR 38.901 eq. (7.4-1). With `d2d_in` (not in TR 38.901), links with
   `d2d_in > 0` use the outdoor part of the distances instead, at least 10 m
 - **Model keys**: a required key that is missing is an error, naming `A1` for "A1 or A" and `E1` for "E1 or E"; every
   key that the model reads must have one finite value; the breakpoint factors `E`, `E1`, `E2` and `G2n` must be > 0
@@ -375,7 +376,7 @@ loss_dB, d2d_in, model_ind = quadriga_lib.gbsm.o2i_loss( center_freq, rnd, model
 
 ## See also:
 - [[los_probability]] (uses the outdoor distance `d2D - d2d_in`)
-- [[path_loss]] (basic path loss, legacy outdoor distance from `d2d_in`)
+- [[path_loss]] (basic path loss, outdoor distance from `d2d_in`)
 MD!*/
 
 py::tuple o2i_loss(const py::array_t<double> &center_freq,

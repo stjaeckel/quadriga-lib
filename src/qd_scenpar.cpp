@@ -636,10 +636,10 @@ for own pipelines, for checks against the TR, or to inspect and edit intermediat
 - **Rays** of one link in a [[gbsm_rays]] object ([[ssf_rays]]); with the antennas they give the channel
   ([[gbsm_single_link_channel]])
 
-**Scenarios.** A scenario is read from a [scenario conf file](formats.html#conf), which describes the format, the
-shipped files and the keys. The library looks for the folder of the shipped files at its path at build time, so a
-library moved after the installation does not find it. The functions that read `scenpar` complete a copy with the
-defaults of missing keys and validate it with [[scenpar_validate]], whose messages pass through, also for keys the
+**Scenarios.** A scenario is read from a [scenario configuration file](formats.html#conf) (conf file), which describes
+the format, the shipped files and the keys. The library looks for the folder of the shipped files at its path at build
+time, so a library moved after the installation does not find it. The functions that read `scenpar` complete a copy with
+the defaults of missing keys and validate it with [[scenpar_validate]], whose messages pass through, also for keys the
 function does not use.<br><br>
 
 **Workflow** for one drop of a set of links:
@@ -676,7 +676,7 @@ For moved positions, evaluate [[gbsm_draw]] (`"lsf"`), [[path_loss]], [[lsp_gene
 KF(drop) from slice 1 of `lsp`. Ray data can also come from path data, with [[gbsm_rays_from_paths]] (e.g. of
 [[qrt_file_read]]), or fill a [[gbsm_rays]] object directly; continue with step 6.<br><br>
 
-**Terms**, with the TR 38.901 names where they exist; QuaDRiGa names are marked:
+**Terms**, with the TR 38.901 names where they exist:
 
 - **Scenario**: type of environment with its statistics: numeric keys `scenpar`, path-loss model, short names (one conf
   file)
@@ -685,21 +685,20 @@ KF(drop) from slice 1 of `lsp`. Ray data can also come from path data, with [[gb
 - **Cluster**: one of the N NLOS clusters of a link: delay, power, angles (TR 38.901 clause 7.5 steps 5 to 7)
 - **Slot**: index in the [[ssf_clusters]] outputs: 0 LOS, 1 GR (if enabled), then the N clusters
 - **Sub-cluster**: one of the three parts of a split cluster (step 11, Table 7.5-5)
-- **Ray**: one of the `NumSubPaths` rays of a cluster, or the LOS or GR ray (QuaDRiGa: sub-path)
+- **Ray**: one of the `NumSubPaths` rays of a cluster, or the LOS or GR ray
 - **Kept ray**: a LOS or GR ray, or an NLOS ray with power > 0 at some frequency (at `i_freq` in
   [[gbsm_single_link_channel]])
-- **Path**: a propagation path as `get_channels_*` and QRT take it; [[ssf_paths]] makes one per kept ray (QuaDRiGa also
-  says path for a cluster)
+- **Path**: a propagation path as `get_channels_*` and QRT take it; [[ssf_paths]] makes one per kept ray
 - **Tap**: rays summed in one output tap: the LOS ray, the GR ray, a sub-cluster (TR methods) or a cluster
   (`"quadriga"`)
-- **Snapshot**: one Tx and Rx position and orientation at which coefficients are computed (QuaDRiGa)
-- **Segment**: the snapshots of one drop over which the ray data are kept (QuaDRiGa)
+- **Snapshot**: one Tx and Rx position and orientation at which coefficients are computed
+- **Segment**: the snapshots of one drop over which the ray data are kept
 - **Mobility**: how the paths follow moved ends within a segment: `"phase"` (plane waves; the phase of each ray turns,
   delays and angles stay fixed) or `"drift"` (spherical waves; the scatterers stay fixed, delays and angles follow the
-  ends; QuaDRiGa drifting). Default: `"phase"` for the TR methods, `"drift"` for `"quadriga"`; how far an end may move:
+  ends). Default: `"phase"` for the TR methods, `"drift"` for `"quadriga"`; how far an end may move:
   [[ssf_paths]]
 - **Scatterer**: first-bounce (FBS) and last-bounce (LBS) interaction point of a ray; one point for LOS (direct line)
-  and GR (ground) (QuaDRiGa)
+  and GR (ground)
 - **Coefficient power**: power of a ray without link gain and oxygen loss (`gbsm_rays.power`): the powers of TR 38.901
   eq. (7.5-30) split over the rays, GR as [[ssf_clusters]] sets it; for data from paths the path gain
 - **Path gain**: linear power gain of a path including link gain and oxygen loss
@@ -733,30 +732,29 @@ KF(drop) from slice 1 of `lsp`. Ray data can also come from path data, with [[gb
   would also remove the Doppler shift of a moving UT. With the UT orientation of Table 7.8-2 (β = 90°, random headings),
   the correlation stays low also with this factor
 
-**Conventions.** `N = NumClusters - 1` is the number of NLOS clusters: `NumClusters` counts the LOS slot, as in
-QuaDRiGa. Positions are in m; in the batch functions one column (x, y, z) per link: `rx_pos` is `[3, n_link]` (empty: no
-links), `tx_pos` is `[3, 1]` (one Tx for all links) or `[3, n_link]`; heights are the z coordinates. The one-link
-functions take a position as a `[3]` vector, and [[gbsm_single_link_channel]] one column per snapshot; scatterer
-positions are `[3, n]`. Angles are elevations, not TR zenith angles (EOD, EOA, ESD for ZOD, ZOA, ZSD; also in the
-conf-file keys): in rad in the GCS, azimuth in [-pi, pi), elevation in [-pi/2, pi/2] with +pi/2 up. Path types: 0 LOS,
-1 GR, 2 NLOS. Tap index: rays with equal index form one tap; [[ssf_rays]] gives 3·slot + i, with i the sub-cluster (0,
-1, 2) of a split cluster and 0 otherwise: LOS 0, GR 3 if enabled, NLOS cluster `n` (from 0) 3·(1 + G + n) + i with G =
-1 if GR is enabled (without GR the first cluster has 3). Defaults follow TR 38.901 except two deliberate library
-choices: the SOS preset `Comb256` with bias removal ([[gbsm_init]], [[gbsm_draw]]) and `method = "quadriga"` of
-[[gbsm_rays_from_paths]]; QuaDRiGa variants are options. Units: frequencies in Hz, path loss in dB, DS in s, KF, SF and
-XPR as linear power ratios, spreads and `_deg` offsets in degrees; conf-file and `scenpar` keys have the units of the
-file comments (e.g. `PerClusterDS` in ns).
+**Conventions.** `N = NumClusters - 1` is the number of NLOS clusters: `NumClusters` counts the LOS slot. Positions are
+in m; in the batch functions one column (x, y, z) per link: `rx_pos` is `[3, n_link]` (empty: no links), `tx_pos` is
+`[3, 1]` (one Tx for all links) or `[3, n_link]`; heights are the z coordinates. The one-link functions take a position
+as a `[3]` vector, and [[gbsm_single_link_channel]] one column per snapshot; scatterer positions are `[3, n]`. Angles
+are elevations, not TR zenith angles (EOD, EOA, ESD for ZOD, ZOA, ZSD; also in the conf-file keys): in rad in the GCS,
+azimuth in [-pi, pi), elevation in [-pi/2, pi/2] with +pi/2 up. Path types: 0 LOS, 1 GR, 2 NLOS. Tap index: rays with
+equal index form one tap; [[ssf_rays]] gives 3·slot + i, with i the sub-cluster (0, 1, 2) of a split cluster and 0
+otherwise: LOS 0, GR 3 if enabled, NLOS cluster `n` (from 0) 3·(1 + G + n) + i with G = 1 if GR is enabled (without GR
+the first cluster has 3). Defaults follow TR 38.901 except two deliberate library choices: the SOS preset `Comb256` with
+bias removal ([[gbsm_init]], [[gbsm_draw]]) and `method = "quadriga"` of [[gbsm_rays_from_paths]]; the other variants
+are options. Units: frequencies in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and
+`_deg` offsets in degrees; conf-file and `scenpar` keys have the units of the file comments (e.g. `PerClusterDS` in ns).
 SECTION_DESC!*/
 
 /*!MD
 # conf_file_read
-Read and validate a QuaDRiGa scenario configuration file
+Read and validate a scenario configuration file
 
-- A scenario, e.g. urban macro-cell without line of sight, is described by a [scenario conf file](formats.html#conf):
-  its statistics as numeric keys, the path-loss model with its parameters, and short names. Reading it is the first step
-  of a GBSM simulation
+- A scenario, e.g. urban macro-cell without line of sight, is described by a
+  [scenario configuration file](formats.html#conf) (conf file): its statistics as numeric keys, the path-loss model with
+  its parameters, and short names. Reading it is the first step of a GBSM simulation
 - The TR 38.901 scenarios ship with the library and are found by name, e.g. `"UMa_NLOS"` ([[conf_file_list]] lists
-  them); other files are read by their path
+  them); own files are found by name in `dirs` or read by their path
 - Returns the numeric keys (`scenpar`), which the other functions of this section take; on request the path-loss model
   and parameters for [[path_loss]]
 
@@ -764,6 +762,8 @@ Read and validate a QuaDRiGa scenario configuration file
 ```
 std::unordered_map<std::string, double> quadriga_lib::conf_file_read(
     const std::string &fn,
+    const flag_list &flags = {},
+    const std::vector<std::string> &dirs = {},
     std::string *pl_model = nullptr,
     std::unordered_map<std::string, std::vector<double>> *plpar = nullptr,
     arma::mat *lsp_xcorr = nullptr,
@@ -771,17 +771,16 @@ std::unordered_map<std::string, double> quadriga_lib::conf_file_read(
     std::vector<std::string> *key_order = nullptr,
     std::vector<std::string> *pl_order = nullptr,
     std::vector<std::string> *short_names = nullptr,
-    std::vector<std::string> *ignored_keys = nullptr,
-    const flag_list &flags = {"validate"});
+    std::vector<std::string> *ignored_keys = nullptr);
 ```
 
 ## Inputs:
-- **`fn`** — Path to the conf file, or the name or short name of a shipped scenario (see [[conf_file_list]]) if it does
-  not end in `.conf` and contains no `/` or `\`; a file without the extension is read by its path, e.g. `./name`. The
-  short name of a shipped file is its file name without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"validate"}`; a
-  given list replaces the default list
-  - `"validate"`: apply the value checks of [[scenpar_validate]]; without it, only the line grammar is checked
+- **`fn`** — Path to a conf file, or the name or short name of a scenario, e.g. `"UMa_NLOS"` (see [[conf_file_list]]); a
+  value without `.conf` and without a folder is a name (Notes)
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"nocheck"`: only the line grammar is checked; without it, also the values, as in [[scenpar_validate]]
+- **`dirs`** *(optional)* — Folders searched for a name before the folder of the shipped files, in this order; omitted:
+  only the shipped files
 
 ## Outputs:
 - **`pl_model`** *(optional)* — Value of `PL_model`; empty if not in the file
@@ -799,19 +798,27 @@ std::unordered_map<std::string, double> quadriga_lib::conf_file_read(
 - Numeric scenario parameters; `n_key` entries
 
 ## Notes:
-- **Errors**: throws `std::runtime_error` if the file cannot be opened or is a directory, and with file name and line
-  number for a line that does not follow the [conf file syntax](formats.html#conf-syntax) or, with the flag
-  `"validate"`, for a value that fails [[scenpar_validate]]; `std::invalid_argument` if `fn` is a name (see Inputs) that
-  is not a shipped scenario
+- **Names**: a name finds the file `<name>.conf` in the folders of `dirs`, then in the folder of the shipped files (the
+  first folder wins); else a short name of a shipped file, which stands for the name of that file, found the same way;
+  else the first file in `dirs` with that short name, the files of a folder in byte-wise sorted order. So a file
+  `UMa_NLOS.conf` in `dirs` replaces the shipped file of that short name, as does a copy under the full name of the
+  shipped file; a renamed copy does not
+- **Errors**: throws `std::runtime_error` if the file, or a conf file searched for a short name, cannot be opened or is
+  a directory, and with file name and line number for a line that does not follow the
+  [conf file syntax](formats.html#conf-syntax) or, without the flag `"nocheck"`, for a value that fails
+  [[scenpar_validate]]; `std::invalid_argument` for a name that no file has
 - **Failed calls** leave all outputs untouched
 
 ## See also:
-- [[scenpar_validate]] (value checks and defaults)
-- [[conf_file_list]] (find the conf files in a set of directories)
+- [[conf_file_list]] (the scenarios and their files)
 - [[conf_file_write]] (write a conf file)
+- [[scenpar_validate]] (value checks and defaults)
+- [[path_loss]] (takes `pl_model` and `plpar`)
 MD!*/
 
 std::unordered_map<std::string, double> quadriga_lib::conf_file_read(const std::string &fn,
+                                                                     const flag_list &flags,
+                                                                     const std::vector<std::string> &dirs,
                                                                      std::string *pl_model,
                                                                      std::unordered_map<std::string, std::vector<double>> *plpar,
                                                                      arma::mat *lsp_xcorr,
@@ -819,11 +826,10 @@ std::unordered_map<std::string, double> quadriga_lib::conf_file_read(const std::
                                                                      std::vector<std::string> *key_order,
                                                                      std::vector<std::string> *pl_order,
                                                                      std::vector<std::string> *short_names,
-                                                                     std::vector<std::string> *ignored_keys,
-                                                                     const flag_list &flags)
+                                                                     std::vector<std::string> *ignored_keys)
 {
-    flags.check({"validate"});
-    const bool validate = flags.has("validate");
+    flags.check({"nocheck"});
+    const bool validate = !flags.has("nocheck");
     qd_check_alias(pl_model, "pl_model", &fn);
     qd_check_alias_outputs(key_order, "key_order", pl_order, "pl_order");
     qd_check_alias_outputs(key_order, "key_order", short_names, "short_names");
@@ -832,7 +838,7 @@ std::unordered_map<std::string, double> quadriga_lib::conf_file_read(const std::
     qd_check_alias_outputs(pl_order, "pl_order", ignored_keys, "ignored_keys");
     qd_check_alias_outputs(short_names, "short_names", ignored_keys, "ignored_keys");
 
-    const std::string path = qd_conf_file_path(fn, []
+    const std::string path = qd_conf_file_path(fn, dirs, []
                                                { return qd_conf_shipped_dir(); });
     const std::vector<std::string> lines = qd_conf_read_lines(path);
 
@@ -969,61 +975,46 @@ Validate scenario parameters and complete them with default values
 ```
 bool quadriga_lib::scenpar_validate(
     std::unordered_map<std::string, double> &scenpar,
+    const flag_list &flags = {},
     arma::mat *lsp_xcorr = nullptr,
-    std::vector<std::string> *key_order = nullptr,
-    const flag_list &flags = {"validate"});
+    std::vector<std::string> *key_order = nullptr);
 ```
 
 ## Inputs:
 - **`scenpar`** — Numeric scenario parameters; updated in-place: given values are kept, missing keys are added with
   their default; `n_key` entries on return
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"validate"}`; a
-  given list replaces the default list
-  - `"validate"`: apply the value checks; without it, only complete with defaults (`NaN` is accepted)
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"nocheck"`: only complete with defaults (`NaN` is accepted); without it, also check the values
 
 ## Outputs:
 - **`lsp_xcorr`** *(optional)* — LSP cross-correlation matrix from the 28 correlation keys, symmetric with unit
   diagonal; order of rows and columns: DS, KF, SF, ASD, ASA, ESD, ESA, XPR; `[8, 8]`
-- **`key_order`** *(optional)* — Canonical order of the keys in `scenpar`: the QuaDRiGa order, then the 33 new keys;
-  `[n_key]`
+- **`key_order`** *(optional)* — Canonical order of the keys in `scenpar`, the order in which [[conf_file_write]] writes
+  them; `[n_key]`
 
 ## Returns:
 - `true` if `lsp_xcorr` is positive definite (all pivots of its Cholesky factorization > 0); `false` also if it contains
   `NaN`; `false` is no error here, but [[lsp_generate]] throws for such parameters
 
 ## Notes:
-- **Unknown keys**: a name that is not one of the keys is an error, also without the flag `"validate"`
-- **Value checks** with the flag `"validate"`; `NaN` is an error for every key:
-  - Integer from 1 to 1000: `NumClusters`, `NumSubPaths`
-  - Finite and > 0: `r_DS`
-  - Finite and >= 0: the 8 decorrelation distances (`DS_lambda` ... `XPR_lambda`), `SC_lambda`, `absTOA_lambda`,
-    `PerClusterDS`, `PerClusterDS_min`, `PerClusterAS_D`, `PerClusterAS_A`, `PerClusterES_D`, `PerClusterES_A`,
-    `LNS_ksi`, `LOS_scatter_radius`, `LSP_fc_min`, `EoD_offset_b`, `EoD_offset_hcl`, `PerClusterDS_fc_min`,
-    `PerClusterES_D_scale`, `absTOA_Lmax`, `NF_alpha`, `NF_beta`, `SNS_sigma`, `SNS_A`, `SNS_B`, `SNS_R`,
-    `SNS_delta_var`, `PolVar_sigma`, `LOS_state_lambda`, `IO_state_lambda`, `O2I_d2D_in_max`, `DS_VS`, `DS_VS_a`,
-    `DS_VS_b`
-  - Integer from 0 to 1000: `NumClusters_min`, `NF_k1`
-  - 0 or 1: `GR_enabled`
-  - In the range from 0 to 1: `SNS_mu`
-  - In the range from -1 to 1: the 28 correlations (`asD_ds` to `xpr_esa`)
-  - All other keys accept any value including `Inf` and `-Inf`
-  - `NumClusters_min` must not exceed `NumClusters`
-  - `NF_alpha` and `NF_beta` must be both 0 or both > 0
-  - `DS_VS_a` and `DS_VS_b` must not both be 0 if `DS_VS` is > 0
+- **Value checks** (without `"nocheck"`): the valid values of each key are listed with the
+  [scenario keys](formats.html#conf-keys); `NaN` is an error for every key
+- **Unknown keys**: a name that is not one of the keys is an error, also with `"nocheck"`
 - **Errors**: throws `std::invalid_argument`; a failed call leaves `scenpar` and the outputs untouched
 
 ## See also:
 - [[conf_file_read]] (read the parameters from a conf file)
 - [[conf_file_write]] (applies the same checks before writing)
+- [[lsp_generate]] (needs a positive definite `lsp_xcorr`)
 MD!*/
 
 bool quadriga_lib::scenpar_validate(std::unordered_map<std::string, double> &scenpar,
+                                    const flag_list &flags,
                                     arma::mat *lsp_xcorr,
-                                    std::vector<std::string> *key_order,
-                                    const flag_list &flags)
+                                    std::vector<std::string> *key_order)
 {
-    flags.check({"validate"});
-    const bool validate = flags.has("validate");
+    flags.check({"nocheck"});
+    const bool validate = !flags.has("nocheck");
     double val[sizeof(qd_scenpar_keys) / sizeof(qd_scenpar_keys[0])];
     bool given[sizeof(qd_scenpar_keys) / sizeof(qd_scenpar_keys[0])];
     qd_scenpar_values(scenpar, val, given);
@@ -1048,9 +1039,8 @@ bool quadriga_lib::scenpar_validate(std::unordered_map<std::string, double> &sce
 # conf_file_list
 List the scenarios defined by the conf files in a set of directories
 
-- Lists the scenarios that [[conf_file_read]] can load: the [scenario conf files](formats.html#conf) in the given
-  directories and, with the flag `"shipped"`, those that come with the library, each with its short names (flag
-  `"shortnames"`)
+- Lists the scenarios that [[conf_file_read]] can load: the [scenario configuration files](formats.html#conf) (conf
+  files) in the given directories and those that come with the library, each followed by its short names
 - A file found in an earlier directory hides one of the same name in a later directory or in the shipped folder, so a
   local folder can override shared or shipped files
 
@@ -1058,17 +1048,16 @@ List the scenarios defined by the conf files in a set of directories
 ```
 std::vector<std::string> quadriga_lib::conf_file_list(
     const std::vector<std::string> &dirs,
+    const flag_list &flags = {},
     std::vector<std::string> *file_names = nullptr,
-    std::vector<std::string> *file_dirs = nullptr,
-    const flag_list &flags = {"shortnames", "shipped"});
+    std::vector<std::string> *file_dirs = nullptr);
 ```
 
 ## Inputs:
 - **`dirs`** — Directories, searched in this order; can be empty
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default:
-  `{"shortnames", "shipped"}`; a given list replaces the default list
-  - `"shortnames"`: read the files and add their short names; without it, list the files only, which is faster
-  - `"shipped"`: search the folder of the shipped conf files after `dirs`; without it, only `dirs`
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"files"`: list the files only, without their short names, which is faster
+  - `"nobuiltin"`: search only `dirs`, not the folder of the shipped conf files
 
 ## Outputs:
 - **`file_names`** *(optional)* — File name including `.conf` for each entry; `[n_scen]`
@@ -1082,10 +1071,11 @@ std::vector<std::string> quadriga_lib::conf_file_list(
 - **Files**: the regular files and symbolic links to regular files named `<scenario>.conf` (case-sensitive, non-empty
   scenario name), not recursive: the directories in the given order, the files of one directory in byte-wise sorted
   order of their names
-- **Shipped files** (`"shipped"`): their folder is searched last, by the same rules, so a file in `dirs` overrides the
-  shipped file of the same name. A short name of a shipped file that equals a file name or short name found in `dirs` is
-  skipped (the user's entry wins; [[conf_file_read]] still reads the shipped file by that name)
-- **Short names** (`"shortnames"`): every line `ShortName = name` that is not a comment adds an entry right after its
+- **Shipped files** (without `"nobuiltin"`): their folder is searched last, by the same rules, so a file in `dirs`
+  overrides the shipped file of the same name. A short name of a shipped file that equals a file name or short name
+  found in `dirs` is skipped. [[conf_file_read]] reads a file of that name in `dirs` by it, but the shipped file where
+  `dirs` only has a short name of that name
+- **Short names** (without `"files"`): every line `ShortName = name` that is not a comment adds an entry right after its
   file, unless the name is that of its own file (as in a copy of a shipped file saved under its short name); other lines
   are not examined
 - **Errors**: throws `std::runtime_error` if a short name that is not skipped equals an earlier entry, if a file name
@@ -1095,16 +1085,82 @@ std::vector<std::string> quadriga_lib::conf_file_list(
 
 ## See also:
 - [[conf_file_read]] (read one of the files)
+- [[conf_file_write]] (write a conf file)
 MD!*/
 
 std::vector<std::string> quadriga_lib::conf_file_list(const std::vector<std::string> &dirs,
+                                                      const flag_list &flags,
                                                       std::vector<std::string> *file_names,
-                                                      std::vector<std::string> *file_dirs,
-                                                      const flag_list &flags)
+                                                      std::vector<std::string> *file_dirs)
 {
-    flags.check({"shortnames", "shipped"});
-    return qd_conf_file_list(dirs, file_names, file_dirs, flags.has("shortnames"),
-                             flags.has("shipped") ? qd_conf_shipped_dir() : std::string());
+    flags.check({"files", "nobuiltin"});
+    return qd_conf_file_list(dirs, file_names, file_dirs, !flags.has("files"),
+                             flags.has("nobuiltin") ? std::string() : qd_conf_shipped_dir());
+}
+
+// The first file of 'dir' (byte-wise sorted names, as conf_file_list) with the short name 'name'; empty if none.
+// Throws std::runtime_error for a file that cannot be opened, as conf_file_list
+static std::string qd_conf_short_in(const std::string &dir, const std::string &name)
+{
+    std::error_code ec;
+    const std::filesystem::path path = dir.empty() ? std::filesystem::path(".") : std::filesystem::path(dir);
+    if (!std::filesystem::is_directory(path, ec))
+        return std::string();
+    std::vector<std::string> names;
+    for (std::filesystem::directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec))
+    {
+        std::error_code ec_file;
+        const std::string file = it->path().filename().string();
+        if (it->is_regular_file(ec_file) && file.size() > 5 && file.compare(file.size() - 5, 5, ".conf") == 0)
+            names.push_back(file);
+    }
+    std::sort(names.begin(), names.end());
+    for (const std::string &file : names)
+    {
+        const std::string fn = dir.empty() ? file : (std::filesystem::path(dir) / file).string();
+        const std::vector<std::string> lines = qd_conf_read_lines(fn); // Throws for a file that cannot be opened
+        std::string key, value;
+        for (const std::string &line : lines)
+            if (qd_conf_split_line(line, key, value) == 1 && key == "ShortName" && value == name)
+                return fn;
+    }
+    return std::string();
+}
+
+std::string qd_conf_lookup(const std::string &name, const std::vector<std::string> &dirs, const std::string &shipped_dir)
+{
+    std::vector<std::string> search = dirs; // The shipped folder last
+    if (!shipped_dir.empty())
+        search.push_back(shipped_dir);
+
+    // The file '<stem>.conf' in the first folder that has it
+    auto file_in = [&](const std::string &stem)
+    {
+        std::error_code ec;
+        for (const std::string &dir : search)
+        {
+            const std::string fn = dir.empty() ? stem + ".conf" : (std::filesystem::path(dir) / (stem + ".conf")).string();
+            if (std::filesystem::is_regular_file(fn, ec))
+                return fn;
+        }
+        return std::string();
+    };
+
+    // 1. A file of that name; 2. a short name of a shipped file stands for the name of that file, which a file in 'dirs'
+    // replaces; 3. the short names of the files in 'dirs'
+    std::string fn = file_in(name);
+    if (fn.empty() && !shipped_dir.empty())
+    {
+        const std::string shipped = qd_conf_short_in(shipped_dir, name);
+        if (!shipped.empty())
+        {
+            const std::string stem = std::filesystem::path(shipped).stem().string();
+            fn = file_in(stem);
+        }
+    }
+    for (size_t i = 0; fn.empty() && i < dirs.size(); ++i)
+        fn = qd_conf_short_in(dirs[i], name);
+    return fn;
 }
 
 std::vector<std::string> qd_conf_file_list(const std::vector<std::string> &dirs,
@@ -1201,52 +1257,65 @@ std::vector<std::string> qd_conf_file_list(const std::vector<std::string> &dirs,
 
 /*!MD
 # conf_file_write
-Write a QuaDRiGa scenario configuration file
+Write a scenario configuration file
 
-- Writes scenario parameters, path-loss parameters and short names to a [scenario conf file](formats.html#conf), e.g. to
-  save a scenario changed in code; [[conf_file_read]] reads it back with the same values in single precision
-- The file has the layout of the conf files of QuaDRiGa: a header, then up to 10 sections with references and, for the
-  LSPs and the path-loss model, the formulas as comments. Without the flag `"defaults"` only keys whose value differs
-  from the default are written
+- Writes scenario parameters, path-loss parameters and short names to a [scenario configuration file](formats.html#conf)
+  (conf file), e.g. to save a scenario changed in code; [[conf_file_read]] reads it back with the same values in single
+  precision
+- Without the flag `"defaults"` only keys whose value differs from the default are written; the layout of the file is
+  described on the [Formats page](formats.html#conf)
 
 ## Declaration:
 ```
 void quadriga_lib::conf_file_write(
     const std::string &fn,
     const std::unordered_map<std::string, double> &scenpar,
+    const flag_list &flags = {},
     const std::string &pl_model = "",
-    const std::unordered_map<std::string, std::vector<double>> &plpar = std::unordered_map<std::string, std::vector<double>>(),
-    const std::vector<std::string> &pl_order = std::vector<std::string>(),
-    const std::vector<std::string> &short_names = std::vector<std::string>(),
+    const std::unordered_map<std::string, std::vector<double>> &plpar = {},
+    const std::vector<std::string> &pl_order = {},
+    const std::vector<std::string> &short_names = {},
     const std::string &ref = "",
-    const std::vector<std::string> &ref_sec = std::vector<std::string>(),
-    const double_mat &valid_range = {},
-    const flag_list &flags = {});
+    const std::vector<std::string> &ref_sec = {},
+    const double_mat &valid_range = {});
 ```
 
 ## Inputs:
 - **`fn`** — Path of the conf file to write
 - **`scenpar`** — Numeric scenario parameters; any subset of the `n_key` keys; missing keys have their default
-- **`pl_model`** *(optional)* — Value of `PL_model`; empty: not written
-- **`plpar`** *(optional)* — Path-loss parameters; keys without the prefix `PL_`, one or more values each; `[n_pl]`
-- **`pl_order`** *(optional)* — Order in which the keys of `plpar` are written; omitted: sorted by name; `[n_pl]`
-- **`short_names`** *(optional)* — Values of the `ShortName` lines
-- **`ref`** *(optional)* — Literature reference; written in the header and before each non-empty entry of `ref_sec`
-- **`ref_sec`** *(optional)* — Reference per section, indexed as listed above; an empty or missing entry writes no
-  reference; up to 10 entries
-- **`valid_range`** *(optional)* — Validity range, written as comment; rows: frequency in GHz, distance, BS height, UT
-  height in m; columns: lower and upper end, one value is written if both are equal; a row with `NaN` is not written;
-  empty: no validity range; `[4, 2]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"defaults"`: write all keys; without it, only keys that differ from their default
+- **`pl_model`** *(optional)* — Value of `PL_model`, one of the [path-loss models](formats.html#conf-path-loss); empty:
+  not written
+- **`plpar`** *(optional)* — Path-loss parameters, the keys of the [model](formats.html#conf-path-loss) without the
+  prefix `PL_`, one or more values each; `[n_pl]`
+- **`pl_order`** *(optional)* — Order in which the keys of `plpar` are written; omitted: sorted by name; `[n_pl]`
+- **`short_names`** *(optional)* — Values of the `ShortName` lines
+- **`ref`** *(optional)* — Reference of the parameters, e.g. `"3GPP TR 38.901 V19.5.0"`; written in the header as
+  `% See: <ref>`
+- **`ref_sec`** *(optional)* — References per section, e.g. table numbers; a non-empty entry `k` is written at the start
+  of section `k` as `% See: <ref>; <ref_sec[k]>`, e.g. `% See: 3GPP TR 38.901 V19.5.0; Table 7.5-6`; up to 10 entries:
+  - 0: large-scale distributions
+  - 1: large-scale decorrelation distances
+  - 2: inter-parameter correlations
+  - 3: model parameters
+  - 4: small-scale decorrelation distance
+  - 5: ground reflection
+  - 6: absolute TOA
+  - 7: path-loss model
+  - 8: EoD offset
+  - 9: optional modelling components
+- **`valid_range`** *(optional)* — Validity range, written as header comments, e.g.
+  `% Valid frequency range: 0.5 to 100 GHz`; one row per quantity, columns lower and upper end; equal ends are written
+  once, a row with `NaN` is left out; omitted: no range lines; `[4, 2]`:
+  - row 0: frequency in GHz
+  - row 1: distance in m
+  - row 2: BS height in m
+  - row 3: UT height in m
 
 ## Notes:
-- **Header and sections**: the header has the scenario name, `ref`, the validity range and the short names. Each section
-  has an optional line `% See: ref; ref_sec`. Sections by index in `ref_sec`: 0 large-scale distributions, 1 large-scale
-  decorrelation distances, 2 inter-parameter correlations, 3 model parameters, 4 small-scale decorrelation distance, 5
-  ground reflection, 6 absolute TOA, 7 path-loss model, 8 EoD offset, 9 optional modelling components; 0 to 7 are those
-  of QuaDRiGa, so its 8 section references can be passed unchanged. A section without a written key is left out
-- **Read back**: every written file passes [[conf_file_read]] with the flag `"validate"`, without ignored keys
+- **Sections**: a section without a written key is left out
+- **Read back**: every written file passes [[conf_file_read]] with its value checks, without ignored keys
 - **Numbers** are written independent of the global locale; `Inf` and `-Inf` are kept, `-0` is written as `0`; a key
   counts as default if it equals the default in single precision
 - **Validation** before the file is opened: the checks of [[scenpar_validate]]; `pl_model`, the keys of `plpar` and the
@@ -1260,23 +1329,24 @@ void quadriga_lib::conf_file_write(
 
 ## See also:
 - [[conf_file_read]] (read the file back)
+- [[scenpar_validate]] (the value checks)
 MD!*/
 
 void quadriga_lib::conf_file_write(const std::string &fn,
                                    const std::unordered_map<std::string, double> &scenpar,
+                                   const flag_list &flags,
                                    const std::string &pl_model,
                                    const std::unordered_map<std::string, std::vector<double>> &plpar,
                                    const std::vector<std::string> &pl_order,
                                    const std::vector<std::string> &short_names,
                                    const std::string &ref,
                                    const std::vector<std::string> &ref_sec,
-                                   const double_mat &valid_range_in,
-                                   const flag_list &flags)
+                                   const double_mat &valid_range_in)
 {
     flags.check({"defaults"});
     const bool write_defaults = flags.has("defaults");
     const arma::mat valid_range = valid_range_in.view<double>();
-    // Layout of the written file (QuaDRiGa's conf files): within a section, keys in paragraphs separated by a blank
+    // Layout of the written file (that of the shipped conf files): within a section, keys in paragraphs separated by a blank
     // line, correlations in the row order of the matrix, all other keys in the order of key_order; each
     // line 'name = value % comment' with the name padded to 19 and the value to 13
     // characters, the comment giving the unit and, for the mean and STD of an LSP, the reference point of its terms

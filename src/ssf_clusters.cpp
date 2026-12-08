@@ -378,13 +378,13 @@ void quadriga_lib::ssf_clusters(
     arma::cube &aoa,
     arma::cube &eoa,
     const std::string &method = "38.901",
-    const arma::cube &rnd_freq = arma::cube(),
-    const arma::cube &lsp_anchor = arma::cube(),
-    const arma::mat &eod_offset_deg = arma::mat(),
-    const arma::vec &abs_toa = arma::vec(),
-    const arma::cx_mat &gr_eps = arma::cx_mat(),
-    const std::vector<bool> &o2i = std::vector<bool>(),
-    const arma::u32_vec &n_cluster = arma::u32_vec(),
+    const arma::cube &rnd_freq = {},
+    const arma::cube &lsp_anchor = {},
+    const arma::mat &eod_offset_deg = {},
+    const arma::vec &abs_toa = {},
+    const arma::cx_mat &gr_eps = {},
+    const std::vector<bool> &o2i = {},
+    const arma::u32_vec &n_cluster = {},
     arma::u32_vec *n_active = nullptr);
 ```
 
@@ -430,7 +430,7 @@ void quadriga_lib::ssf_clusters(
   belongs to column `n` of each block of `rnd` (no sorting). Clusters `n >= n_cluster(l)` (TR clause 7.6.15) get delay
   0, power 0 and the LOS angles. Identify the LOS path by its slot: NLOS clusters of the TR methods can have delay 0
 - **LOS and NLOS scenarios**: a scenario is LOS if `KF_mu > -30` dB. In an NLOS scenario the LOS and ground-reflection
-  powers are 0 whatever `lsp` holds (`NumClusters > 1`); legacy QuaDRiGa "NLOS" files with `KF_mu > -30` run as LOS
+  powers are 0 whatever `lsp` holds (`NumClusters > 1`); files named NLOS but with `KF_mu > -30` run as LOS
 - **Delays and powers**: delays in [s] relative to the LOS delay `d3D/c`; slot 0 holds the geometric LOS direction.
   Powers are the coefficient powers of TR eq. (7.5-30), LOS `K/(K+1)`, NLOS clusters `P_n/(K+1)`, without path loss and
   shadow fading

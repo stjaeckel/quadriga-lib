@@ -175,9 +175,8 @@ namespace
     conf_out read_all(const std::string &fn, bool validate = true)
     {
         conf_out r;
-        r.scenpar = quadriga_lib::conf_file_read(fn, &r.pl_model, &r.plpar, &r.lsp_xcorr, &r.ok,
-                                                 &r.key_order, &r.pl_order, &r.short_names, &r.ignored_keys,
-                                                 qdt_flags({{"validate", validate}}));
+        r.scenpar = quadriga_lib::conf_file_read(fn, qdt_flags({{"nocheck", !validate}}), {}, &r.pl_model, &r.plpar, &r.lsp_xcorr, &r.ok,
+                                                 &r.key_order, &r.pl_order, &r.short_names, &r.ignored_keys);
         return r;
     }
 
@@ -720,9 +719,8 @@ TEST_CASE("conf_file_read - input validation")
 
     SECTION("unknown flag")
     {
-        CHECK_THROWS_WITH(quadriga_lib::conf_file_read("test_conf_file_read_missing.conf", nullptr, nullptr, nullptr, nullptr,
-                                                         nullptr, nullptr, nullptr, nullptr, "bogus"),
-                          "Input 'flags' has the unknown flag 'bogus'; allowed: 'validate'.");
+        CHECK_THROWS_WITH(quadriga_lib::conf_file_read("test_conf_file_read_missing.conf", "bogus"),
+                          "Input 'flags' has the unknown flag 'bogus'; allowed: 'nocheck'.");
     }
 
     SECTION("file cannot be opened")
@@ -866,7 +864,7 @@ TEST_CASE("conf_file_read - a failed call leaves all outputs untouched")
     auto call = [&r](const std::string &content)
     {
         tmp_file f("test_conf_file_read_untouched.conf", content);
-        r.scenpar = quadriga_lib::conf_file_read(f.fn, &r.pl_model, &r.plpar, &r.lsp_xcorr, nullptr,
+        r.scenpar = quadriga_lib::conf_file_read(f.fn, {}, {}, &r.pl_model, &r.plpar, &r.lsp_xcorr, nullptr,
                                                  &r.key_order, &r.pl_order, &r.short_names, &r.ignored_keys);
     };
 
@@ -882,7 +880,7 @@ TEST_CASE("conf_file_read - a failed call leaves all outputs untouched")
     }
     SECTION("missing file")
     {
-        CHECK_THROWS_AS(r.scenpar = quadriga_lib::conf_file_read("test_conf_file_read_missing.conf",
+        CHECK_THROWS_AS(r.scenpar = quadriga_lib::conf_file_read("test_conf_file_read_missing.conf", {}, {},
                                                                  &r.pl_model, &r.plpar, &r.lsp_xcorr, nullptr, &r.key_order, &r.pl_order,
                                                                  &r.short_names, &r.ignored_keys),
                         std::runtime_error);
@@ -923,41 +921,41 @@ TEST_CASE("conf_file_read - optional outputs alone and together, stale content i
 
     // Each optional output alone, starting from stale content
     std::string s = "stale";
-    sp = quadriga_lib::conf_file_read(f.fn, &s);
+    sp = quadriga_lib::conf_file_read(f.fn, {}, {}, &s);
     CHECK(s == all.pl_model);
 
     std::unordered_map<std::string, std::vector<double>> pl;
     pl["stale"] = {1.0};
-    sp = quadriga_lib::conf_file_read(f.fn, nullptr, &pl);
+    sp = quadriga_lib::conf_file_read(f.fn, {}, {}, nullptr, &pl);
     CHECK(pl == all.plpar);
 
     std::vector<std::string> v = {"stale", "stale"};
-    sp = quadriga_lib::conf_file_read(f.fn, nullptr, nullptr, nullptr, nullptr, &v);
+    sp = quadriga_lib::conf_file_read(f.fn, {}, {}, nullptr, nullptr, nullptr, nullptr, &v);
     CHECK(v == all.key_order);
 
     v = {"stale", "stale", "stale"};
-    sp = quadriga_lib::conf_file_read(f.fn, nullptr, nullptr, nullptr, nullptr, nullptr, &v);
+    sp = quadriga_lib::conf_file_read(f.fn, {}, {}, nullptr, nullptr, nullptr, nullptr, nullptr, &v);
     CHECK(v == all.pl_order);
 
     v = {"stale", "stale"};
-    sp = quadriga_lib::conf_file_read(f.fn, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &v);
+    sp = quadriga_lib::conf_file_read(f.fn, {}, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &v);
     CHECK(v == all.short_names);
 
     v = {"stale", "stale"};
-    sp = quadriga_lib::conf_file_read(f.fn, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &v);
+    sp = quadriga_lib::conf_file_read(f.fn, {}, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &v);
     CHECK(v == all.ignored_keys);
 
     // lsp_xcorr: a correctly sized output is written in place, a wrong size is resized
     arma::mat X(8, 8);
     X.fill(7.0);
     const double *mem = X.memptr();
-    sp = quadriga_lib::conf_file_read(f.fn, nullptr, nullptr, &X);
+    sp = quadriga_lib::conf_file_read(f.fn, {}, {}, nullptr, nullptr, &X);
     CHECK(X.memptr() == mem);
     CHECK(arma::approx_equal(X, all.lsp_xcorr, "absdiff", 0.0));
 
     arma::mat Y(3, 5);
     Y.fill(7.0);
-    sp = quadriga_lib::conf_file_read(f.fn, nullptr, nullptr, &Y);
+    sp = quadriga_lib::conf_file_read(f.fn, {}, {}, nullptr, nullptr, &Y);
     REQUIRE((Y.n_rows == 8 && Y.n_cols == 8));
     CHECK(arma::approx_equal(Y, all.lsp_xcorr, "absdiff", 0.0));
 
@@ -1078,13 +1076,13 @@ TEST_CASE("conf_file_read - outputs that alias inputs")
     std::unordered_map<std::string, double> sp;
     std::string name = f.fn, pl;
     std::vector<std::string> ko, po, sn, ik;
-    CHECK_NOTHROW(sp = quadriga_lib::conf_file_read(name, &pl, nullptr, nullptr, nullptr, &ko, &po, &sn, &ik));
+    CHECK_NOTHROW(sp = quadriga_lib::conf_file_read(name, {}, {}, &pl, nullptr, nullptr, nullptr, &ko, &po, &sn, &ik));
 
     std::string fn = f.fn;
-    CHECK_THROWS_AS(sp = quadriga_lib::conf_file_read(fn, &fn), std::invalid_argument); // pl_model is 'fn'
+    CHECK_THROWS_AS(sp = quadriga_lib::conf_file_read(fn, {}, {}, &fn), std::invalid_argument); // pl_model is 'fn'
     CHECK(fn == f.fn);
-    CHECK_THROWS_AS(sp = quadriga_lib::conf_file_read(name, &pl, nullptr, nullptr, nullptr, &ko, &po, &po, &ik), std::invalid_argument); // short_names is 'pl_order'
-    CHECK_THROWS_AS(sp = quadriga_lib::conf_file_read(name, &pl, nullptr, nullptr, nullptr, &ik, &po, &sn, &ik), std::invalid_argument); // ignored_keys is 'key_order'
+    CHECK_THROWS_AS(sp = quadriga_lib::conf_file_read(name, {}, {}, &pl, nullptr, nullptr, nullptr, &ko, &po, &po, &ik), std::invalid_argument); // short_names is 'pl_order'
+    CHECK_THROWS_AS(sp = quadriga_lib::conf_file_read(name, {}, {}, &pl, nullptr, nullptr, nullptr, &ik, &po, &sn, &ik), std::invalid_argument); // ignored_keys is 'key_order'
 }
 
 TEST_CASE("conf_file_read - a name without '.conf' and path separator is a shipped scenario")
@@ -1094,13 +1092,13 @@ TEST_CASE("conf_file_read - a name without '.conf' and path separator is a shipp
 
     // Read from the shipped folder by file name; oracle: the path that conf_file_list gives
     std::vector<std::string> scen, files, dirs;
-    scen = quadriga_lib::conf_file_list({}, &files, &dirs);
+    scen = quadriga_lib::conf_file_list({}, {}, &files, &dirs);
     size_t i = 0;
     while (i < scen.size() && scen[i] != "3GPP_38.901_v19_UMa_LOS")
         ++i;
     REQUIRE(i < scen.size());
-    REQUIRE_NOTHROW(sp = quadriga_lib::conf_file_read("3GPP_38.901_v19_UMa_LOS", &pl));
-    ref = quadriga_lib::conf_file_read(dirs[i] + "/" + files[i], &pl_ref);
+    REQUIRE_NOTHROW(sp = quadriga_lib::conf_file_read("3GPP_38.901_v19_UMa_LOS", {}, {}, &pl));
+    ref = quadriga_lib::conf_file_read(dirs[i] + "/" + files[i], {}, {}, &pl_ref);
     CHECK(sp == ref);
     CHECK(pl == pl_ref);
 
@@ -1115,7 +1113,8 @@ TEST_CASE("conf_file_read - a name without '.conf' and path separator is a shipp
         msg = e.what();
     }
     QD_DIAG("\n# diag: conf_file_read unknown name: %s\n", msg.c_str());
-    CHECK(msg.find("'./test_conf_file_read_no_such_scenario'") != std::string::npos);
+    CHECK(msg.find("'test_conf_file_read_no_such_scenario'") != std::string::npos);
+    CHECK(msg.find("needs a path with a folder") != std::string::npos);
 
     // A path stays a path: a file without the extension is read as "./name", with '/' or '\\' or '.conf'; "" too
     tmp_file f("test_conf_file_read_noext", "DS_mu = -6.5\n");
@@ -1138,17 +1137,17 @@ TEST_CASE("conf_file_read - the name lookup finds short names and needs the ship
         f << "DS_mu = -6.25\nShortName = Sb\n";
     }
 
-    const std::string path_a = qd_conf_file_path("Sa", test_dir);
+    const std::string path_a = qd_conf_file_path("Sa", {}, test_dir);
     std::error_code ec;
     CHECK(std::filesystem::equivalent(path_a, test_dir() + "/Sa.conf", ec));
-    CHECK(qd_conf_file_path("Sb", test_dir) == path_a);
-    CHECK(qd_conf_file_path("x/Sb", not_called) == "x/Sb");
+    CHECK(qd_conf_file_path("Sb", {}, test_dir) == path_a);
+    CHECK(qd_conf_file_path("x/Sb", {}, not_called) == "x/Sb");
     CHECK(quadriga_lib::conf_file_read(path_a).at("DS_mu") == -6.25);
 
     std::string msg_none;
     try
     {
-        qd_conf_file_path("Sb", no_dir);
+        qd_conf_file_path("Sb", {}, no_dir);
     }
     catch (const std::invalid_argument &e)
     {
@@ -1159,4 +1158,84 @@ TEST_CASE("conf_file_read - the name lookup finds short names and needs the ship
     CHECK(msg_none.find("no shipped conf files") != std::string::npos);
 
     std::filesystem::remove_all(test_dir());
+}
+
+TEST_CASE("conf_file_read - a name is looked up in dirs, then in the shipped folder")
+{
+    // Oracle: the value written into each file; the shipped file read by its path
+    const std::string u1 = "test_conf_file_read_dirs_1", u2 = "test_conf_file_read_dirs_2";
+    for (const std::string &d : {u1, u2})
+    {
+        std::filesystem::remove_all(d);
+        std::filesystem::create_directory(d);
+    }
+    auto put = [](const std::string &fn, const std::string &text)
+    {
+        std::ofstream f(fn, std::ios::binary);
+        f << text;
+    };
+    put(u1 + "/UMa_NLOS.conf", "DS_mu = -6.11\n");
+    put(u1 + "/My.conf", "DS_mu = -6.22\nShortName = Mys\n");
+    put(u2 + "/UMa_NLOS.conf", "DS_mu = -6.33\n");
+
+    std::vector<std::string> files, dirs;
+    const std::vector<std::string> scen = quadriga_lib::conf_file_list({}, {}, &files, &dirs);
+    size_t i = 0;
+    while (i < scen.size() && scen[i] != "3GPP_38.901_v19_UMa_NLOS")
+        ++i;
+    REQUIRE(i < scen.size());
+    const double shipped = quadriga_lib::conf_file_read(dirs[i] + "/" + files[i]).at("DS_mu");
+    REQUIRE(shipped != -6.11);
+
+    // A file name in 'dirs' wins over the short name of the shipped file; the earlier folder wins
+    CHECK(quadriga_lib::conf_file_read("UMa_NLOS", {}, {u1}).at("DS_mu") == -6.11);
+    CHECK(quadriga_lib::conf_file_read("UMa_NLOS", {}, {u2, u1}).at("DS_mu") == -6.33);
+    CHECK(quadriga_lib::conf_file_read("UMa_NLOS", {}, {u1, u2}).at("DS_mu") == -6.11);
+
+    // Short names in 'dirs'; names that 'dirs' does not define come from the shipped folder
+    CHECK(quadriga_lib::conf_file_read("Mys", {}, {u1}).at("DS_mu") == -6.22);
+    CHECK(quadriga_lib::conf_file_read("My", {}, {u1}).at("DS_mu") == -6.22);
+    CHECK(quadriga_lib::conf_file_read("UMa_NLOS").at("DS_mu") == shipped);
+    CHECK(quadriga_lib::conf_file_read("3GPP_38.901_v19_UMa_NLOS", {}, {u1}).at("DS_mu") == shipped);
+    CHECK_THROWS_AS(quadriga_lib::conf_file_read("Mys"), std::invalid_argument);
+
+    // Short names come after all file names: a file named like a shipped file wins over a short name in 'dirs'; two
+    // files with the same short name are no error, the first in folder and file order wins
+    put(u2 + "/Dup1.conf", "DS_mu = -6.44\nShortName = Mys\n");
+    CHECK(quadriga_lib::conf_file_read("Mys", {}, {u2, u1}).at("DS_mu") == -6.44);
+    CHECK(quadriga_lib::conf_file_read("Mys", {}, {u1, u2}).at("DS_mu") == -6.22);
+    put(u1 + "/Short.conf", "DS_mu = -6.55\nShortName = Dup1\n");
+    CHECK(quadriga_lib::conf_file_read("Dup1", {}, {u1, u2}).at("DS_mu") == -6.44);
+
+    // A short name of a shipped file stands for its file name: a renamed copy that keeps the ShortName line does not
+    // replace the shipped file, a copy under the full name does
+    const std::string u3 = "test_conf_file_read_dirs_3";
+    std::filesystem::remove_all(u3);
+    std::filesystem::create_directory(u3);
+    put(u3 + "/Copy.conf", "DS_mu = -6.61\nShortName = UMa_NLOS\n");
+    CHECK(quadriga_lib::conf_file_read("UMa_NLOS", {}, {u3}).at("DS_mu") == shipped);
+    put(u3 + "/3GPP_38.901_v19_UMa_NLOS.conf", "DS_mu = -6.66\n");
+    CHECK(quadriga_lib::conf_file_read("UMa_NLOS", {}, {u3}).at("DS_mu") == -6.66);
+
+    // Short names within one folder: the files in byte-wise sorted order; a folder named like a conf file is no file
+    put(u3 + "/b.conf", "DS_mu = -6.71\nShortName = Z\n");
+    put(u3 + "/a.conf", "DS_mu = -6.72\nShortName = Z\n");
+    CHECK(quadriga_lib::conf_file_read("Z", {}, {u3}).at("DS_mu") == -6.72);
+    std::filesystem::create_directory(u3 + "/Z.conf");
+    CHECK(quadriga_lib::conf_file_read("Z", {}, {u3}).at("DS_mu") == -6.72);
+
+    // A conf file that cannot be opened during the short-name search throws, as in conf_file_list (only where the
+    // permissions keep the file from being read, e.g. not as root or on Windows)
+    put(u3 + "/0.conf", "ShortName = W\n");
+    std::filesystem::permissions(u3 + "/0.conf", std::filesystem::perms::none);
+    if (!std::ifstream(u3 + "/0.conf").good())
+        CHECK_THROWS_AS(quadriga_lib::conf_file_read("W", {}, {u3}), std::runtime_error);
+    std::filesystem::permissions(u3 + "/0.conf", std::filesystem::perms::owner_all);
+    std::filesystem::remove_all(u3);
+
+    // A path is read as a path, whatever 'dirs' holds
+    CHECK(quadriga_lib::conf_file_read(u2 + "/UMa_NLOS.conf", {}, {u1}).at("DS_mu") == -6.33);
+
+    for (const std::string &d : {u1, u2})
+        std::filesystem::remove_all(d);
 }
