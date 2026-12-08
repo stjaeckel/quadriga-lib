@@ -103,14 +103,14 @@ class test_case(unittest.TestCase):
         sig4 = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_s, sf_sigma_dB=sf_in.astype(np.int32))[5]
         npt.assert_array_equal(sig4, sig3)
 
-    def test_cholesky_and_clip(self):
+    def test_sqrtm_and_noclip(self):
         # TR order: the SF value is not mixed with KF; symmetric root: it is
         rnd_k = self.rnd.copy()
         rnd_k[:, 1] = 1.0  # KF value only
         lsp_c = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_k)[0]
         npt.assert_array_equal(lsp_c[:, :, 2], np.ones((3, 2)))
         npt.assert_array_equal(self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_k)[0], lsp_c)
-        lsp_q = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_k, flags=["clip"])[0]
+        lsp_q = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_k, flags=["sqrtm"])[0]
         self.assertTrue(np.all(np.abs(lsp_q[:, 0, 2] - 1) > 1e-3))
 
         rnd_a = self.rnd.copy()
@@ -119,7 +119,7 @@ class test_case(unittest.TestCase):
         self.assertEqual(np.max(lsp_a[:, :, 3]), 104.0)
         npt.assert_array_equal(self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_a)[0],
                                lsp_a)
-        lsp_u = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_a, flags=["cholesky"])[0]
+        lsp_u = self.call(self.sp, self.fc, self.tx_pos, self.rx_pos, rnd_a, flags=["noclip"])[0]
         self.assertGreater(np.max(lsp_u[:, :, 3]), 104.0)
 
     def test_flags(self):
@@ -132,7 +132,7 @@ class test_case(unittest.TestCase):
             with self.assertRaises(TypeError) as ctx:
                 self.call(*args, flags=bad)
             self.assertIn("'flags'", str(ctx.exception))
-        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'cholesky', 'clip'."):
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'sqrtm', 'noclip'."):
             self.call(*args, flags="yes")
 
     def test_scenpar(self):

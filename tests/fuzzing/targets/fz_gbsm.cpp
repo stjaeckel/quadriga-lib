@@ -245,7 +245,7 @@ void fuzz_one(const uint8_t *data, size_t size)
     arma::mat eod_off;
     const bool chol = in.ConsumeIntegralInRange<int>(0, 5) != 0, clip = in.ConsumeIntegralInRange<int>(0, 5) != 0;
     const int lmask = in.ConsumeIntegralInRange<int>(0, 31);
-    fz::clean([&] { lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd_l, in.ConsumeBool() ? sf : arma::mat(), qdt_flags({{"cholesky", chol}, {"clip", clip}}),
+    fz::clean([&] { lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd_l, in.ConsumeBool() ? sf : arma::mat(), qdt_flags({{"sqrtm", !chol}, {"noclip", !clip}}),
                                                (g_ok || (lmask & 1)) ? &toa : nullptr, (lmask & 2) ? &gr_eps : nullptr,
                                                (lmask & 4) ? &eod_off : nullptr, &lsp_mu, &lsp_sigma); });
     mangle(in, lsp);
@@ -277,7 +277,7 @@ void fuzz_one(const uint8_t *data, size_t size)
 
     // O2I loss
     {
-        const std::vector<std::string> models = {"low", "high", "low_A", "legacy_6GHz", "car", "car_metal", "x"};
+        const std::vector<std::string> models = {"low", "high", "low_A", "36.873", "car", "car_metal", "x"};
         const arma::uword n_ut = in.size(4), n_m = in.size(3);
         arma::mat rnd(n_ut, near(in, 4));
         for (auto &v : rnd)

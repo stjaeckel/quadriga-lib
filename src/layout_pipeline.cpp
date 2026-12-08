@@ -1152,7 +1152,7 @@ namespace
                                           K.sos_preset, fl);
             arma::mat sf;
             quadriga_lib::path_loss(c.pl, c.pp, G.sp, L.center_freq, G.tx, rx, &sf, qd ? d2d : arma::vec(), arma::vec(rnd.col(10)));
-            lsp = quadriga_lib::lsp_generate(G.sp, L.center_freq, G.tx, rx, rnd, sf, {"cholesky", "clip"}, toa, gre, eod, mu, sg);
+            lsp = quadriga_lib::lsp_generate(G.sp, L.center_freq, G.tx, rx, rnd, sf, {}, toa, gre, eod, mu, sg);
         }
 
         // Rays of the links 'ls' of group g into out[pos[j]]

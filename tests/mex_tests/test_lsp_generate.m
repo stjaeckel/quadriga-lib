@@ -61,24 +61,24 @@ assertEqual( sig3(:, :, 3), sf_in );                                           %
 assertEqual( sig3(:, :, [1, 2, 4:8]), lsp_sigma(:, :, [1, 2, 4:8]) );
 assertElementsAlmostEqual( lsp3(:, :, 3), 10.^(0.1 * sf_in), 'relative', 1e-12 );
 
-%% Optional inputs: cholesky (TR order: the SF value is not mixed with KF; symmetric root: it is)
+%% Optional inputs: sqrtm (Cholesky in TR order: the SF value is not mixed with KF; symmetric root: it is)
 rnd_k = rnd;
 rnd_k(:, 2) = 1;                                                               % KF value only
 lsp_c = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k );
 assertEqual( lsp_c(:, :, 3), ones(3, 2) );
 assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [] ), lsp_c );
-assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [] ), lsp_c );
-lsp_q = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [], 'clip' );
+assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [], {} ), lsp_c );
+lsp_q = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_k, [], 'sqrtm' );
 assertTrue( all( abs( lsp_q(:, 1, 3) - 1 ) > 1e-3 ) );
 
-%% Optional inputs: do_clip
+%% Optional inputs: noclip
 rnd_a = rnd;
 rnd_a(:, 4) = 6;                                                               % large ASD
 lsp_a = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_a );
 assertEqual( max(max(lsp_a(:, :, 4))), 104 );
 assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_a, [] ), lsp_a );
-assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_a, [] ), lsp_a );
-lsp_u = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_a, [], 'cholesky' );
+assertEqual( quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_a, [], {} ), lsp_a );
+lsp_u = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, rnd_a, [], 'noclip' );
 assertTrue( max(max(lsp_u(:, :, 4))) > 104 );
 
 %% scenpar: DS_VS changes the InF delay spread by lg(a·V/S + b); [] = defaults

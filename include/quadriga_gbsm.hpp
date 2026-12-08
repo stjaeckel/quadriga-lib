@@ -145,7 +145,7 @@ namespace quadriga_lib
         const double_mat &rx_pos,                               // Rx positions, [3, n_link]
         const arma::mat &rnd,                                   // Random values from gbsm_draw ("lsf"), [n_link, 11]
         const arma::mat &sf_sigma_dB = {},                      // Optional: SF std in [dB] from path_loss, replaces the scenpar value, [n_link, n_freq]
-        const flag_list &flags = {"cholesky", "clip"},          // Options "cholesky" (Cholesky in TR order; without: symmetric square root, legacy), "clip" (AS to 104 deg, ES to 52 deg, TR step 4)
+        const flag_list &flags = {},                            // Options "sqrtm" (symmetric square root instead of Cholesky in TR order), "noclip" (no AS limit 104 deg, ES 52 deg of TR step 4)
         arma::vec *abs_toa = nullptr,                           // Optional output: Absolute TOA offset in [s], 0 if disabled, [n_link]
         arma::cx_mat *gr_eps = nullptr,                         // Optional output: Ground permittivity, imaginary part >= 0, TR eq. 7.6-40: conj(gr_eps), [n_link, n_freq]
         arma::mat *eod_offset_deg = nullptr,                    // Optional output: EoD offset in [deg], positive = up, [n_link, n_freq]
@@ -169,7 +169,7 @@ namespace quadriga_lib
         arma::mat *soft_los = nullptr);      // Optional output: Soft LOS state in [0, 1], [n_link, n_freq]
 
     // O2I building or car penetration loss of a set of UTs (TR 38.901 clause 7.4.3)
-    // - Models: "low", "high", "low_A" (Table 7.4.3-2), "legacy_6GHz" (Table 7.4.3-3), "car", "car_metal" (7.4.3.2)
+    // - Models: "low", "high", "low_A" (Table 7.4.3-2), "36.873" (Table 7.4.3-3), "car", "car_metal" (7.4.3.2)
     // - The model of each UT is chosen by comparing column 0 of 'rnd' with the cumulative 'weights'
     // - Returns the penetration loss in [dB], [n_ut, n_freq]
     arma::mat o2i_loss(

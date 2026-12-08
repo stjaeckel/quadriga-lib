@@ -21,11 +21,11 @@ Large-scale parameters of a set of links from normalized random values
   departure and arrival angles in azimuth and elevation ASD, ASA, ESD, ESA (how wide the echoes leave and arrive), and
   the cross-polarization ratio XPR (co- over cross-polarized power)
 - Each LSP is log-normal: its logarithm has a mean $\mu$ and a standard deviation $\sigma$ that the scenario sets as
-  functions of frequency, distance and BS height (Notes), and the value of a link is
-  $$ \mathrm{DS} = 10^{\mu + \sigma x}, \qquad \mathrm{KF} = 10^{0.1 (\mu + \sigma x)} $$
-  the first form also for the angular spreads, the second also for SF and XPR, with standard normal $x$ from the columns
-  0 to 7 of `rnd`, correlated between the LSPs; `rnd = numpy.zeros((n_link, 11))` gives the median LSPs
-- Also the absolute TOA offset, the ground permittivity and the EoD offset that [[ssf_clusters]] takes
+  functions of frequency, distance and BS height ([Large-scale parameters](formats.html#conf-lsp)), and the value of a
+  link is $$ \mathrm{DS} = 10^{\mu + \sigma x}, \qquad \mathrm{KF} = 10^{0.1 (\mu + \sigma x)} $$ the first form also
+  for the angular spreads, the second also for SF and XPR, with standard normal $x$ from the columns 0 to 7 of `rnd`,
+  correlated between the LSPs; `rnd = numpy.zeros((n_link, 11))` gives the median LSPs
+- It also returns the absolute TOA offset, the ground permittivity and the EoD offset, which [[ssf_clusters]] takes as inputs.
 - For the links of a layout, [[get_link_lsp]] returns these values as [[generate_rays]] uses them: it calls this
   function with the random values and the SF standard deviation of each link
 
@@ -40,16 +40,17 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
 - **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
 - **`tx_pos`** — Tx positions in m; `(3,)` or `(3, n_link)`
 - **`rx_pos`** — Rx positions in m; `(3, n_link)`
-- **`rnd`** — Random values from [[gbsm.draw]] (`"lsf"`), finite; column 9 in [0, 1] (the permittivity is always
-  computed); column 10 is not used; `(n_link, 11)`
+- **`rnd`** — Random values from [[gbsm.draw]] (`"lsf"`), finite; column 8 the absolute TOA offset, column 9 in [0, 1]
+  (the permittivity is always computed); column 10 is not used; `(n_link, 11)`
 - **`sf_sigma_dB`** — SF standard deviation in dB (e.g. from [[path_loss]]), finite and >= 0; replaces the value from
   `scenpar`, also in `lsp_sigma`; `None` or empty = the scenario value; `(n_link, n_freq)`; default: None
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = `["cholesky", "clip"]`; a given list replaces the default list
-  - `"cholesky"`: Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF, DS, ASD, ASA, ESD, ESA; XPR
-    last); without it, the symmetric square root
-  - `"clip"`: limit ASD and ASA to 104 deg, ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`
-    and `lsp_sigma` are not affected
+  `None` = none
+  - `"sqrtm"`: symmetric square root of the LSP cross-correlation matrix (as `scipy.linalg.sqrtm`), which does not
+    depend on the order of the LSPs; without it, the Cholesky root in the order of TR 38.901 clause 7.5 step 4 (SF, KF,
+    DS, ASD, ASA, ESD, ESA; XPR last)
+  - `"noclip"`: do not limit ASD and ASA to 104 deg and ESD and ESA to 52 deg (TR 38.901 clause 7.5 step 4); `lsp_mu`
+    and `lsp_sigma` are never limited
 
 ## Outputs:
 - **`lsp`** — Large-scale parameters (LSPs) of each link and frequency, `(n_link, n_freq, 8)`, with the slices:
@@ -62,42 +63,23 @@ lsp, abs_toa, gr_eps, eod_offset_deg, lsp_mu, lsp_sigma = quadriga_lib.gbsm.lsp_
   - 6: elevation spread of arrival ESA in deg
   - 7: cross-polarization ratio XPR, linear power ratio
 - **`abs_toa`** — Absolute TOA offset in s, 0 if not active; `(n_link,)`
-- **`gr_eps`** — Relative permittivity of the ground, imaginary part >= 0; the complex value of TR 38.901 eq.
-  (7.6-40) is `gr_eps.conj()`; complex128; `(n_link, n_freq)`
+- **`gr_eps`** — Relative permittivity of the ground, imaginary part >= 0; the complex value of TR 38.901 eq. (7.6-40)
+  is `gr_eps.conj()`; complex128; `(n_link, n_freq)`
 - **`eod_offset_deg`** — EoD offset in deg, positive = up; `(n_link, n_freq)`
-- **`lsp_mu`** — Mean `mu` in the log domain, slices as `lsp`: lg of s for DS, lg of deg for the angular spreads, dB
-  for KF, SF and XPR; required by [[ssf_rays]]; `(n_link, n_freq, 8)`
+- **`lsp_mu`** — Mean `mu` in the log domain, slices as `lsp`: lg of s for DS, lg of deg for the angular spreads, dB for
+  KF, SF and XPR; required by [[ssf_rays]]; `(n_link, n_freq, 8)`
 - **`lsp_sigma`** — Standard deviation `sigma` in the log domain of `lsp_mu`, >= 0; required by [[ssf_rays]];
   `(n_link, n_freq, 8)`
 
 ## Notes:
-- **Mean and standard deviation**: per LSP with the key prefix $P$ (`DS`, `KF`, `SF`, `AS_D`, `AS_A`, `ES_D`, `ES_A`,
-  `XPR`; `AS_D` is ASD, and so on), in lg for DS and the angular spreads and in dB for KF, SF and XPR:
-  $$ \mu = P_\mu + P_\gamma \lg(P_\omega + f) + P_\epsilon \lg d + P_\zeta \lg h + P_\alpha \lg \theta $$
-  $$ \sigma = \max\left(0, \max\left(0, P_\sigma + P_\delta \lg(P_\omega + f)\right) + P_\kappa \lg d + P_\tau \lg h + P_\beta \lg \theta\right) $$
-  - $P_\gamma$ is the key `<P>_gamma`, e.g. `DS_gamma`, and so on; SF has the mean 0
-  - $f$ = `center_freq` in GHz, at least `LSP_fc_min`; $d$ = 2D distance and $h$ = BS height in m, both at least
-    1e-4; $\theta = \mathrm{atan}(h/d)$ in rad
-  - The coefficients must be finite; a frequency term ($P_\gamma$ or $P_\delta$ not 0) requires $P_\omega + f > 0$
-- **Extra terms of single LSPs**:
-  - DS adds `lg(DS_VS_a·DS_VS + DS_VS_b)` if `DS_VS` > 0 (V/S of the InF hall, TR 38.901 Table 7.5-6 Part-3)
-  - ESD adds `ES_D_mu_A·d/1000 + ES_D_mu_B·hUT + ES_D_mu_C·abs(hUT - h) + ES_D_mu_D·max(hUT - h, 0)` and its $\mu$ is at
-    least `ES_D_mu_min` (TR 38.901 Tables 7.5-7 to 7.5-12)
+- **Formulas**: the mean and standard deviation of each LSP as functions of frequency, distance and heights, the extra
+  terms of DS and ESD, the absolute TOA offset and the EoD offset are given with the scenario keys on the Formats page,
+  [Large-scale parameters](formats.html#conf-lsp)
 - **Correlation**: $x$ are the columns 0 to 7 of `rnd` multiplied by a root of the LSP cross-correlation matrix of
-  `scenpar` (see the flag `"cholesky"`), the same for all frequencies (TR 38.901 clause 7.6.5)
-- **Absolute TOA offset** (TR 38.901 clause 7.6.9): active if `absTOA_mu` > -30, $10^{\mu + \sigma x}$ with `absTOA_mu`,
-  `absTOA_sigma` and column 8 of `rnd`, at most the time of `2·absTOA_Lmax` at the speed of light if `absTOA_Lmax` > 0
-- **Hall and office size**: the InF and InH NLOS files set `absTOA_Lmax`, and the InF files `DS_VS`, for the hall or
-  office of their calibration scenario; for another hall or office set these keys in `scenpar`
+  `scenpar` (see the flag `"sqrtm"`), the same for all frequencies (TR 38.901 clause 7.6.5)
 - **Ground permittivity**: fits of the library for dry, medium and wet ground, interpolated linearly over column 9 of
-  `rnd` (0 dry, 0.5 medium, 1 wet), with `center_freq` not limited by `LSP_fc_min`; they are not the materials of
-  TR 38.901 Table 7.6.8-1
-- **EoD offset**: the negative of the ZOD offset of TR 38.901 Tables 7.5-7 to 7.5-12, in deg, with the keys
-  `EoD_offset_<k>` as $k$ (e.g. `EoD_offset_a_gamma` as $a_\gamma$) and $h_\mathrm{UT}$ the UT height:
-  $$ e + e_\gamma \lg f + \Delta_b + \Delta_\mathrm{cl} $$
-  - $\Delta_b = 10^{(a + a_\gamma \lg f) \lg \max(b, d) + c + c_\gamma \lg f + c_\mathrm{hUT} h_\mathrm{UT}}$ if $b > 0$, else 0
-  - $\Delta_\mathrm{cl} = \frac{180}{\pi} \left( \mathrm{atan}\left(\frac{h_\mathrm{cl} - h}{d}\right) - \mathrm{atan}\left(\frac{h_\mathrm{UT} - h}{d}\right) \right)$
-    if $h_\mathrm{cl} > 0$ and $h_\mathrm{UT} < h_\mathrm{cl}$, else 0
+  `rnd` (0 dry, 0.5 medium, 1 wet), with `center_freq` not limited by `LSP_fc_min`; they are not the materials of TR
+  38.901 Table 7.6.8-1
 
 ## See also:
 - [[gbsm.draw]] (the random values `rnd`)
@@ -116,7 +98,7 @@ py::tuple lsp_generate(py::handle scenpar,
                        py::handle flags)
 {
     const auto scenpar_a = qd_python_dict2scenpar(scenpar, "scenpar");
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"cholesky", "clip"}, "flags");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
     const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
     const auto tx_pos_a = qd_python_numpy2arma_Mat<double>(tx_pos, true);
     const auto rx_pos_a = qd_python_numpy2arma_Mat<double>(rx_pos, true);
@@ -342,12 +324,20 @@ loss_dB, d2d_in, model_ind = quadriga_lib.gbsm.o2i_loss( center_freq, rnd, model
 
 ## Inputs:
 - **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
-- **`rnd`** — Random values per UT: columns 0 to 2 Uniform in [0, 1] (model choice, two indoor distances), column 3
-  Normal(0,1), finite (deviation `sigma_P`, car loss); `(n_ut, 4)`, `n_ut = 0` allowed
-- **`models`** — Models to mix, of TR 38.901 v19.5.0: `low`, `high`, `low_A` (Table 7.4.3-2 with the materials of Table
-  7.4.3-1), `legacy_6GHz` (Table 7.4.3-3, single-frequency UMa and UMi below 6 GHz), `car` and `car_metal` (clause
-  7.4.3.2, metallized windows); list of str or one str; `n_model` entries
-- **`weights`** — Probability of each model, finite and >= 0, sum 1 within 1e-6; `(n_model,)`
+- **`rnd`** — Random values per UT: columns 0 to 2 Uniform(0,1) from [[sos.rand]] (model choice, two indoor distances),
+  column 3 Normal(0,1) from [[sos.randn]] (deviation `sigma_P`, car loss), spatially correlated (Notes); finite;
+  `(n_ut, 4)`, `n_ut = 0` allowed
+- **`models`** — Models to mix, of TR 38.901 v19.5.0; list of str or one str; `n_model` entries:
+  - `low`: low-loss building (standard glass and concrete), Table 7.4.3-2 with the materials of Table 7.4.3-1
+  - `high`: high-loss building (IRR glass and concrete), Table 7.4.3-2
+  - `low_A`: low-loss A model (standard glass and plywood), Table 7.4.3-2, for SMa
+  - `36.873`: the building model of TR 36.873, kept in Table 7.4.3-3 for UMa and UMi single-frequency simulations below
+    6 GHz
+  - `car`: car penetration loss, clause 7.4.3.2
+  - `car_metal`: car with metallized windows, clause 7.4.3.2
+- **`weights`** — Share of the UTs per model, the probability that a UT gets it; a choice of the user (TR 38.901 clause
+  7.4.3.1), e.g. `[0.5, 0.5]` for `low` and `high` as in the TR calibration of UMa and UMi; finite and >= 0, sum 1
+  within 1e-6; `(n_model,)`
 - **`d2d_in_max`** — Maximum indoor 2D distance in m, finite and >= 0 (`scenpar["O2I_d2D_in_max"]` of the O2I conf
   files; TR: 25 m for UMa, UMi and SMa commercial buildings, 10 m for RMa and SMa residential buildings); default: 25.0
 
@@ -360,7 +350,7 @@ loss_dB, d2d_in, model_ind = quadriga_lib.gbsm.o2i_loss( center_freq, rnd, model
 - **Model choice**: UT `u` gets the smallest `j` with `rnd[u, 0] < w_0 + ... + w_j`, else the last model with a weight >
   0; a model with weight 0 is never chosen
 - **Indoor distance**: the minimum of columns 1 and 2 of `rnd` times `d2d_in_max` (`low`, `high`, `low_A`, clause
-  7.4.3.1), column 1 times `d2d_in_max` (`legacy_6GHz`), 0 for the car models
+  7.4.3.1), column 1 times `d2d_in_max` (`36.873`), 0 for the car models
 - **Spatial consistency**: draw the columns of `rnd` at the correlation distances of TR 38.901 clause 7.6.3.3: 50 m for
   column 0, 25 m for columns 1 and 2, 10 m for column 3
 - **TR applicability** (Table 7.4.3-2): RMa `low` only, InF `high` only, UMa and UMi `low` and `high`, SMa `low`, `high`

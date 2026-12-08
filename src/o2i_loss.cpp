@@ -40,12 +40,20 @@ arma::mat quadriga_lib::o2i_loss(
 
 ## Inputs:
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`rnd`** — Random values per UT: columns 0 to 2 Uniform in [0, 1] (model choice, two indoor distances), column 3
-  Normal(0,1), finite (deviation `sigma_P`, car loss); `[n_ut, 4]`, `n_ut = 0` allowed
-- **`models`** — Models to mix, of TR 38.901 v19.5.0: `low`, `high`, `low_A` (Table 7.4.3-2 with the materials of Table
-  7.4.3-1), `legacy_6GHz` (Table 7.4.3-3, single-frequency UMa and UMi below 6 GHz), `car` and `car_metal` (clause
-  7.4.3.2, metallized windows); `[n_model]`
-- **`weights`** — Probability of each model, finite and >= 0, sum 1 within 1e-6; `[n_model]`
+- **`rnd`** — Random values per UT: columns 0 to 2 Uniform(0,1) from [[sos_rand]] (model choice, two indoor distances),
+  column 3 Normal(0,1) from [[sos_randn]] (deviation `sigma_P`, car loss), spatially correlated (Notes); finite;
+  `[n_ut, 4]`, `n_ut = 0` allowed
+- **`models`** — Models to mix, of TR 38.901 v19.5.0; `n_model` entries:
+  - `low`: low-loss building (standard glass and concrete), Table 7.4.3-2 with the materials of Table 7.4.3-1
+  - `high`: high-loss building (IRR glass and concrete), Table 7.4.3-2
+  - `low_A`: low-loss A model (standard glass and plywood), Table 7.4.3-2, for SMa
+  - `36.873`: the building model of TR 36.873, kept in Table 7.4.3-3 for UMa and UMi single-frequency simulations below
+    6 GHz
+  - `car`: car penetration loss, clause 7.4.3.2
+  - `car_metal`: car with metallized windows, clause 7.4.3.2
+- **`weights`** — Share of the UTs per model, the probability that a UT gets it; a choice of the user (TR 38.901 clause
+  7.4.3.1), e.g. `{0.5, 0.5}` for `low` and `high` as in the TR calibration of UMa and UMi; finite and >= 0, sum 1
+  within 1e-6; `[n_model]`
 - **`d2d_in_max`** *(optional)* — Maximum indoor 2D distance in [m], finite and >= 0 (key `O2I_d2D_in_max`; TR: 25 m for
   UMa, UMi and SMa commercial buildings, 10 m for RMa and SMa residential buildings)
 
@@ -60,7 +68,7 @@ arma::mat quadriga_lib::o2i_loss(
 - **Model choice**: UT `u` gets the smallest `j` with `rnd(u, 0) < w_0 + ... + w_j`, else the last model with a weight >
   0; a model with weight 0 is never chosen
 - **Indoor distance**: the minimum of columns 1 and 2 of `rnd` times `d2d_in_max` (`low`, `high`, `low_A`, clause
-  7.4.3.1), column 1 times `d2d_in_max` (`legacy_6GHz`), 0 for the car models
+  7.4.3.1), column 1 times `d2d_in_max` (`36.873`), 0 for the car models
 - **Spatial consistency**: draw the columns of `rnd` at the correlation distances of TR 38.901 clause 7.6.3.3: 50 m for
   column 0, 25 m for columns 1 and 2, 10 m for column 3
 - **TR applicability** (Table 7.4.3-2): RMa `low` only, InF `high` only, UMa and UMi `low` and `high`, SMa `low`, `high`
@@ -98,8 +106,8 @@ arma::mat quadriga_lib::o2i_loss(const double_list &center_freq_in,
         if (!std::isfinite(pr[u]))
             throw std::invalid_argument("Normal-distributed column of 'rnd' must be finite.");
 
-    // Models: 0 low, 1 high, 2 low_A, 3 legacy_6GHz, 4 car, 5 car_metal
-    const char *names[6] = {"low", "high", "low_A", "legacy_6GHz", "car", "car_metal"};
+    // Models: 0 low, 1 high, 2 low_A, 3 36.873, 4 car, 5 car_metal
+    const char *names[6] = {"low", "high", "low_A", "36.873", "car", "car_metal"};
     const arma::uword n_model = (arma::uword)models.size();
     if (n_model == 0)
         throw std::invalid_argument("Input 'models' cannot be empty.");
@@ -185,7 +193,7 @@ arma::mat quadriga_lib::o2i_loss(const double_list &center_freq_in,
             for (arma::uword k = 0; k < n_freq; ++k)
                 loss_dB(u, k) = pl_tw(t, k) + dev;
         }
-        else if (t == 3) // legacy_6GHz
+        else if (t == 3) // 36.873
         {
             din = U1 * d2d_in_max;
             for (arma::uword k = 0; k < n_freq; ++k)

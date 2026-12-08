@@ -197,7 +197,7 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
     arma::cube lsp, mu, sg;
     arma::vec toa;
     const bool gr = sp.at("GR_enabled") != 0.0;
-    lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, sf, {"cholesky", "clip"}, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
+    lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, sf, {}, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
     ph = quadriga_lib::gbsm_init(sp, "cluster", {}, -1, seed, preset, {}, {}, &rot);
     rc = quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, qdt_flags({{"dual", dual}}), -1, rot, preset, fl);
     std::vector<std::vector<quadriga_lib::gbsm_rays>> out(n);

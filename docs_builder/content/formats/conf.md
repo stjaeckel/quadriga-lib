@@ -64,18 +64,20 @@ There are 171 scenario keys. A key that is not in a file has its default; the de
 | Group | Keys | Count | What they set | Values |
 | --- | --- | ---: | --- | --- |
 | LSP statistics | `<LSP>_<suffix>`, see [below](#conf-lsp) | 91 | mean, standard deviation and decorrelation distance of the 8 large-scale parameters (LSPs) | `*_lambda` ≥ 0; others any |
-| LSP terms | `ES_D_mu_A`, `ES_D_mu_B`, `ES_D_mu_C`, `ES_D_mu_D`, `ES_D_mu_min`, `DS_VS`, `DS_VS_a`, `DS_VS_b`, `LSP_fc_min` | 9 | distance and height terms and lower limit of the ESD mean (TR 38.901 Tables 7.5-7 to 7.5-12), the hall term of the InF DS (Table 7.5-6 Part-3), the lower limit of the frequency; formulas in [lsp_generate](cpp_api.html#lsp_generate) | `DS_VS*`, `LSP_fc_min` ≥ 0; others any |
+| LSP terms | `ES_D_mu_A`, `ES_D_mu_B`, `ES_D_mu_C`, `ES_D_mu_D`, `ES_D_mu_min`, `DS_VS`, `DS_VS_a`, `DS_VS_b`, `LSP_fc_min` | 9 | distance and height terms and lower limit of the ESD mean (TR 38.901 Tables 7.5-7 to 7.5-12), the hall term of the InF DS (Table 7.5-6 Part-3), the lower limit of the frequency; formulas [below](#conf-lsp) | `DS_VS*`, `LSP_fc_min` ≥ 0; others any |
 | Correlations | `asD_ds`, `asA_ds`, `asA_sf`, `asD_sf`, `ds_sf`, `asD_asA`, `asD_kf`, `asA_kf`, `ds_kf`, `sf_kf`, `esD_ds`, `esA_ds`, `esA_sf`, `esD_sf`, `esD_esA`, `esD_asD`, `esD_asA`, `esA_asD`, `esA_asA`, `esD_kf`, `esA_kf`, `xpr_ds`, `xpr_kf`, `xpr_sf`, `xpr_asd`, `xpr_asa`, `xpr_esd`, `xpr_esa` | 28 | cross-correlation of each pair of LSPs, named by the two LSPs; the 8 × 8 matrix must be positive definite | −1 to 1 |
 | Clusters and rays | `NumClusters`, `NumClusters_min`, `NumSubPaths`, `r_DS`, `LNS_ksi` | 5 | number of clusters including the LOS cluster and its lower end, rays per cluster, delay scaling, per-cluster shadowing | `NumClusters`, `NumSubPaths` 1 to 1000; `NumClusters_min` 0 to 1000; `r_DS` > 0; `LNS_ksi` ≥ 0 |
 | Per-cluster spreads | `PerCluster*` | 9 | delay and angular spreads within a cluster, with the frequency terms of the cluster DS | `PerClusterDS_gamma` any; others ≥ 0 |
-| EoD offset | `EoD_offset_*` | 9 | elevation offset of the departure angles (TR 38.901 Tables 7.5-7 to 7.5-12), see [lsp_generate](cpp_api.html#lsp_generate) | `EoD_offset_b`, `EoD_offset_hcl` ≥ 0; others any |
-| Absolute TOA | `absTOA_*` | 4 | absolute time of arrival offset (TR 38.901 clause 7.6.9) | `absTOA_lambda`, `absTOA_Lmax` ≥ 0; others any |
+| EoD offset | `EoD_offset_*` | 9 | elevation offset of the departure angles (TR 38.901 Tables 7.5-7 to 7.5-12), see [below](#conf-lsp) | `EoD_offset_b`, `EoD_offset_hcl` ≥ 0; others any |
+| Absolute TOA | `absTOA_*` | 4 | absolute time of arrival offset (TR 38.901 clause 7.6.9), see [below](#conf-lsp) | `absTOA_lambda`, `absTOA_Lmax` ≥ 0; others any |
 | States and spatial consistency | `SC_lambda`, `LOS_state_lambda`, `IO_state_lambda`, `O2I_d2D_in_max` | 4 | decorrelation distances of the clusters and rays and of the LOS and indoor states (TR 38.901 Table 7.6.3.1-2), largest indoor distance; the layout functions do not read `IO_state_lambda` and `O2I_d2D_in_max` | ≥ 0 |
 | Other model parts | `GR_enabled`, `PolVar_sigma`, `NF_*`, `SNS_*`, `LOS_scatter_radius` | 12 | ground reflection (TR 38.901 clause 7.6.8), polarization power variability (clause 7.6.16); the spatial non-stationarity (clause 7.6.14.1.3, flag `"sns"` of [ssf_rays](cpp_api.html#ssf_rays)); the near field (clause 7.6.13) and `LOS_scatter_radius` are not used in this version | `GR_enabled` 0 or 1; `NF_k1` 0 to 1000; `SNS_mu` 0 to 1; others ≥ 0 |
 
 Values: "≥ 0", "> 0" and ranges mean finite values, the ranges of `NumClusters`, `NumSubPaths`, `NumClusters_min` and `NF_k1` whole numbers; "any" includes `Inf` and `-Inf`; `NaN` is never valid. `NumClusters_min` must not exceed `NumClusters`, `NF_alpha` and `NF_beta` must be both 0 or both > 0, and `DS_VS_a` and `DS_VS_b` must not both be 0 if `DS_VS` > 0.
 
-### LSP keys {#conf-lsp}
+## Large-scale parameters {#conf-lsp}
+
+### Keys and statistics {#conf-lsp-keys}
 
 The 91 LSP keys are a prefix for the LSP and a suffix for the term. The prefixes are `DS` (delay spread, lg of s), `KF` (Ricean K-factor, dB), `SF` (shadow fading, dB), `AS_D`, `AS_A`, `ES_D`, `ES_A` (azimuth and elevation spreads of departure and arrival, lg of deg) and `XPR` (cross-polarization ratio, dB). SF has the mean 0 and no keys of the mean, so it has 7 keys, the other LSPs 12.
 
@@ -96,11 +98,33 @@ The 91 LSP keys are a prefix for the LSP and a suffix for the term. The prefixes
 
 For an LSP with the prefix X, where $\mathrm{X}_{\mathrm{mu}}$ is the key `X_mu`, the mean and the standard deviation in its log domain (lg for DS and the spreads, dB for KF, SF and XPR) are
 
-$$\mu = \mathrm{X}_{\mathrm{mu}} + \mathrm{X}_{\mathrm{gamma}} \cdot \lg(\mathrm{X}_{\mathrm{omega}} + f) + \mathrm{X}_{\mathrm{epsilon}} \cdot \lg d + \mathrm{X}_{\mathrm{zeta}} \cdot \lg h + \mathrm{X}_{\mathrm{alpha}} \cdot \lg a$$
+$$\mu = \mathrm{X}_{\mathrm{mu}} + \mathrm{X}_{\mathrm{gamma}} \cdot \lg(\mathrm{X}_{\mathrm{omega}} + f) + \mathrm{X}_{\mathrm{epsilon}} \cdot \lg d + \mathrm{X}_{\mathrm{zeta}} \cdot \lg h + \mathrm{X}_{\mathrm{alpha}} \cdot \lg \theta$$
 
-$$\sigma = \max\big(0,\ \max(0,\ \mathrm{X}_{\mathrm{sigma}} + \mathrm{X}_{\mathrm{delta}} \cdot \lg(\mathrm{X}_{\mathrm{omega}} + f)) + \mathrm{X}_{\mathrm{kappa}} \cdot \lg d + \mathrm{X}_{\mathrm{tau}} \cdot \lg h + \mathrm{X}_{\mathrm{beta}} \cdot \lg a\big)$$
+$$\sigma = \max\big(0,\ \max(0,\ \mathrm{X}_{\mathrm{sigma}} + \mathrm{X}_{\mathrm{delta}} \cdot \lg(\mathrm{X}_{\mathrm{omega}} + f)) + \mathrm{X}_{\mathrm{kappa}} \cdot \lg d + \mathrm{X}_{\mathrm{tau}} \cdot \lg h + \mathrm{X}_{\mathrm{beta}} \cdot \lg \theta\big)$$
 
-with the frequency $f$ in GHz, at least `LSP_fc_min`, the 2D distance $d$ and the BS height $h$ in m, and the elevation $a = \arctan(h/d)$ in rad. TR 38.901 Table 7.5-6 gives the means and standard deviations in the form $A + B \cdot \lg(f)$ or $A + B \cdot \lg(1 + f)$: `X_mu` (or `X_sigma`) is $A$, `X_gamma` (or `X_delta`) is $B$, and `X_omega` is 0 or 1; its notes that use a frequency of at least 6 GHz (UMa, InH) or 2 GHz (UMi) are `LSP_fc_min`. [lsp_generate](cpp_api.html#lsp_generate) adds the LSP terms of the table above and draws the LSPs.
+with the frequency $f$ in GHz, at least `LSP_fc_min`, the 2D distance $d$ and the BS height $h$ in m, and the elevation $\theta = \arctan(h/d)$ in rad. TR 38.901 Table 7.5-6 gives the means and standard deviations in the form $A + B \cdot \lg(f)$ or $A + B \cdot \lg(1 + f)$: `X_mu` (or `X_sigma`) is $A$, `X_gamma` (or `X_delta`) is $B$, and `X_omega` is 0 or 1; its notes that use a frequency of at least 6 GHz (UMa, InH) or 2 GHz (UMi) are `LSP_fc_min`. $d$ and $h$ are at least 1e-4 m. The coefficients must be finite, and a frequency term ($\mathrm{X}_{\mathrm{gamma}}$ or $\mathrm{X}_{\mathrm{delta}}$ not 0) needs $\mathrm{X}_{\mathrm{omega}} + f > 0$. [lsp_generate](cpp_api.html#lsp_generate) draws the LSPs from $\mu$ and $\sigma$ and adds the terms below.
+
+### Extra terms of single LSPs {#conf-lsp-terms}
+
+With the UT height $h_\mathrm{UT}$:
+
+- DS adds $\lg(\mathrm{DS\_VS\_a} \cdot \mathrm{DS\_VS} + \mathrm{DS\_VS\_b})$ to its mean if `DS_VS` > 0, with `DS_VS` the volume-to-surface ratio V/S of the InF hall (TR 38.901 Table 7.5-6 Part-3).
+- ESD adds $\mathrm{ES\_D\_mu\_A} \cdot d/1000 + \mathrm{ES\_D\_mu\_B} \cdot h_\mathrm{UT} + \mathrm{ES\_D\_mu\_C} \cdot |h_\mathrm{UT} - h| + \mathrm{ES\_D\_mu\_D} \cdot \max(h_\mathrm{UT} - h, 0)$ to its mean, and its mean is at least `ES_D_mu_min` (TR 38.901 Tables 7.5-7 to 7.5-12).
+
+### Absolute time of arrival {#conf-lsp-toa}
+
+TR 38.901 clause 7.6.9: active if `absTOA_mu` > −30; the offset of a link is $10^{\mu + \sigma x}$ s with $\mu$ = `absTOA_mu`, $\sigma$ = `absTOA_sigma` and the standard normal $x$ of the TOA column of the random values (column 8 of `rnd` of lsp_generate, 0-based), at most the time light needs for `2·absTOA_Lmax` if `absTOA_Lmax` > 0.
+
+Hall and office size: the InF and InH NLOS files set `absTOA_Lmax`, and the InF files `DS_VS`, for the hall or office of their calibration scenario; for another hall or office, set these keys.
+
+### EoD offset {#conf-lsp-eod}
+
+The negative of the ZOD offset of TR 38.901 Tables 7.5-7 to 7.5-12, in deg, with the keys `EoD_offset_<k>` written as $k$ (e.g. `EoD_offset_a_gamma` as $a_\gamma$):
+
+$$e + e_\gamma \lg f + \Delta_b + \Delta_\mathrm{cl}$$
+
+- $\Delta_b = 10^{(a + a_\gamma \lg f) \lg \max(b, d) + c + c_\gamma \lg f + c_\mathrm{hUT} h_\mathrm{UT}}$ if $b > 0$, else 0
+- $\Delta_\mathrm{cl} = \frac{180}{\pi} \left( \arctan\frac{h_\mathrm{cl} - h}{d} - \arctan\frac{h_\mathrm{UT} - h}{d} \right)$ if $h_\mathrm{cl} > 0$ and $h_\mathrm{UT} < h_\mathrm{cl}$, else 0
 
 ## Path loss {#conf-path-loss}
 
@@ -119,7 +143,7 @@ with the frequency $f$ in GHz, at least `LSP_fc_min`, the 2D distance $d$ and th
 | [nlos](#conf-pl-nlos) | NLOS, at least the LOS loss | `sig` |
 | [satellite](#conf-pl-satellite) | log-distance law with an elevation term and gas absorption | default |
 
-"Default" and a key that is not set mean the SF std of the file's `SF_` keys (see [LSP keys](#conf-lsp)), as [path_loss](cpp_api.html#path_loss) describes. The model name `tripple_slope` is spelled with a double p.
+"Default" and a key that is not set mean the SF std of the file's `SF_` keys (see [Large-scale parameters](#conf-lsp)), as [path_loss](cpp_api.html#path_loss) describes. The model name `tripple_slope` is spelled with a double p.
 
 ### Notation {#conf-pl-notation}
 

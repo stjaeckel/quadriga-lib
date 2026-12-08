@@ -114,7 +114,7 @@ TEST_CASE("o2i_loss - the backward compatible model of Table 7.4.3-3")
     const arma::vec fc = {2.0e9, 3.5e9, 5.9e9};
     arma::mat loss, loss2;
     arma::vec d2d_in;
-    loss = quadriga_lib::o2i_loss(fc, rnd5, {"legacy_6GHz"}, arma::vec{1.0}, 25.0, &d2d_in);
+    loss = quadriga_lib::o2i_loss(fc, rnd5, {"36.873"}, arma::vec{1.0}, 25.0, &d2d_in);
     REQUIRE(loss.n_rows == 5);
     REQUIRE(loss.n_cols == 3);
     for (arma::uword u = 0; u < 5; ++u)
@@ -130,7 +130,7 @@ TEST_CASE("o2i_loss - the backward compatible model of Table 7.4.3-3")
     r.col(2) = arma::vec{0.9, 0.0, 0.3, 0.6, 0.1};
     r.col(3) = arma::vec{-2.0, 3.0, 0.1, 1.0, -1.0};
     arma::vec d2d_in2;
-    loss2 = quadriga_lib::o2i_loss(fc, r, {"legacy_6GHz"}, arma::vec{1.0}, 25.0, &d2d_in2);
+    loss2 = quadriga_lib::o2i_loss(fc, r, {"36.873"}, arma::vec{1.0}, 25.0, &d2d_in2);
     CHECK(arma::all(arma::vectorise(loss2 == loss)));
     CHECK(arma::all(d2d_in2 == d2d_in));
 }
@@ -243,7 +243,7 @@ TEST_CASE("o2i_loss - indoor distance is the minimum of two uniforms")
 TEST_CASE("o2i_loss - optional outputs give the same values and pre-sized outputs are written in place")
 {
     const arma::vec fc = {3.5e9, 28.0e9};
-    const std::vector<std::string> models = {"low", "high", "legacy_6GHz", "car"};
+    const std::vector<std::string> models = {"low", "high", "36.873", "car"};
     const arma::vec w = {0.3, 0.3, 0.2, 0.2};
 
     arma::mat L_ref;
@@ -322,7 +322,7 @@ TEST_CASE("o2i_loss - input validation")
     SECTION("valid baseline")
     {
         CHECK_NOTHROW(call(fc, rnd5, models, w, 25.0));
-        CHECK_NOTHROW(call(fc, rnd5, {"low", "high", "low_A", "legacy_6GHz", "car", "car_metal"},
+        CHECK_NOTHROW(call(fc, rnd5, {"low", "high", "low_A", "36.873", "car", "car_metal"},
                            arma::vec{0.1, 0.1, 0.2, 0.2, 0.2, 0.2}, 0.0));
         CHECK_NOTHROW(call(fc, rnd5, models, arma::vec{0.4, 0.6 + 9e-7}, 25.0));
         CHECK_NOTHROW(call(fc, arma::mat(0, 4), models, w, 25.0));
@@ -387,6 +387,8 @@ TEST_CASE("o2i_loss - input validation")
                              Message("Input 'models' has an unsupported entry 'mmMAGIC'."));
         CHECK_THROWS_MATCHES(call(fc, rnd5, {"low", ""}, w, 25.0), std::invalid_argument,
                              Message("Input 'models' has an unsupported entry ''."));
+        CHECK_THROWS_MATCHES(call(fc, rnd5, {"low", "legacy_6GHz"}, w, 25.0), std::invalid_argument,
+                             Message("Input 'models' has an unsupported entry 'legacy_6GHz'.")); // old name
     }
     SECTION("weights")
     {
