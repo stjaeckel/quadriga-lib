@@ -1324,10 +1324,10 @@ static inline py::list qd_pl_rays2list(std::vector<std::vector<quadriga_lib::gbs
 
 // -------------------------------- Arguments --------------------------------
 
-// Dict of name -> numbers (options of the generators and tracks): one vector of values per key
-static inline std::unordered_map<std::string, std::vector<double>> qd_pl_options(const py::handle &h, const std::string &var_name)
+// Dict of name -> number (options of generate_layout and drop_terminals): one number per key
+static inline std::unordered_map<std::string, double> qd_pl_options(const py::handle &h, const std::string &var_name)
 {
-    std::unordered_map<std::string, std::vector<double>> map;
+    std::unordered_map<std::string, double> map;
     if (h.is_none())
         return map;
     if (!py::isinstance<py::dict>(h))
@@ -1338,7 +1338,9 @@ static inline std::unordered_map<std::string, std::vector<double>> qd_pl_options
             throw std::invalid_argument("Keys of '" + var_name + "' must be str.");
         const std::string key = py::cast<std::string>(item.first);
         const arma::vec v = qd_python_numpy2arma_Col<double>(item.second, false, false, var_name + "." + key);
-        map[key] = std::vector<double>(v.begin(), v.end());
+        if (v.n_elem != 1)
+            throw std::invalid_argument("Input '" + var_name + "': '" + key + "' must be one number.");
+        map[key] = v[0];
     }
     return map;
 }

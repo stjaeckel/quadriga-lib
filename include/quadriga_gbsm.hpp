@@ -169,7 +169,7 @@ namespace quadriga_lib
         const double_list &center_freq = {},        // Optional: Carrier frequencies in [Hz] for the soft LOS state, [n_freq]
         arma::mat *los_soft = nullptr);             // Optional output: Soft LOS state in [0, 1], [n_link, n_freq]
 
-    // O2I building or car penetration loss of a set of UTs, TR 38.901 clause 7.4.3
+    // O2I building or car penetration loss of a set of UTs (TR 38.901 clause 7.4.3)
     // - Models: "low", "high", "low_A" (Table 7.4.3-2), "legacy_6GHz" (Table 7.4.3-3), "car", "car_metal" (7.4.3.2)
     // - The model of each UT is chosen by comparing column 0 of 'rnd' with the cumulative 'weights'
     // - Returns the penetration loss in [dB], [n_ut, n_freq]
@@ -253,7 +253,7 @@ namespace quadriga_lib
     void ssf_scatterers(gbsm_rays &rays,       // Ray data of one link
                         double d_min = 2.0);   // Minimum distance of the scatterers to both ends in [m], > 0
 
-    // Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clauses 7.6.2.2 and 7.6.16)
+    // Rays of a set of links from their clusters (TR 38.901 clause 7.5 steps 7 to 10, clauses 7.6.2.2, 7.6.14.1.3, 7.6.16)
     // - One geometry per call: the TR methods compute frequency 'i_freq' (with slice i_freq of 'rnd_ray');
     //   "quadriga" all frequencies; all other inputs as ssf_clusters and lsp_generate return them
     // - A pure function of the clusters, the LSPs and the random values: no seed, batch-independent

@@ -750,11 +750,15 @@ inline std::unordered_map<std::string, V> qd_mex_layout_map(const mxArray *input
     return map;
 }
 
-// Options of generate_layout, drop_terminals and generate_track: one vector of values per field
-inline std::unordered_map<std::string, std::vector<double>> qd_mex_layout_options(const mxArray *input, const std::string &var_name)
+// Options of generate_layout and drop_terminals: one number per field
+inline std::unordered_map<std::string, double> qd_mex_layout_options(const mxArray *input, const std::string &var_name)
 {
-    return qd_mex_layout_map<std::vector<double>>(input, var_name, [](const mxArray *data, const std::string &name)
-                                                  { const arma::vec v = qd_mex_get_Col<double>(data, false, name); return std::vector<double>(v.begin(), v.end()); });
+    return qd_mex_layout_map<double>(input, var_name, [](const mxArray *data, const std::string &name)
+                                     {
+                                         const arma::vec v = qd_mex_get_Col<double>(data, false, name);
+                                         if (v.n_elem != 1)
+                                             mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Input '%s' must be one number.", name.c_str());
+                                         return v[0]; });
 }
 
 // Arguments of generate_antenna in set_antenna: one matrix per field

@@ -12,7 +12,7 @@
 #include <unordered_map>
 #include "../../catch2_tests/qd_test_flags.hpp"
 
-typedef std::unordered_map<std::string, std::vector<double>> optmap;
+typedef std::unordered_map<std::string, double> optmap;
 
 void fuzz_seeds(const fz::seeds &) {}
 
@@ -67,21 +67,24 @@ static arma::vec freqs(fz::input &in, arma::uword n)
     return f;
 }
 
-static optmap options(fz::input &in, bool track)
+static optmap options(fz::input &in)
 {
     optmap o;
     if (in.ConsumeIntegralInRange<int>(0, 3) != 0)
         return o;
-    const std::vector<std::string> keys = track ? std::vector<std::string>{"turn_probability", "street_length_mu", "street_length_std", "street_length_min", "curve_radius", "walker", "x"}
-                                                : std::vector<std::string>{"p_residential", "p_truck", "n_lane", "lane_width", "h_micro", "service", "x"};
+    const std::vector<std::string> keys = {"p_residential", "p_truck", "n_lane", "lane_width", "h_micro", "service", "config", "x"};
     for (int k = in.ConsumeIntegralInRange<int>(1, 2); k > 0; --k)
-    {
-        std::vector<double> v(in.ConsumeIntegralInRange<int>(0, 5) == 0 ? in.size(3) : 1);
-        for (auto &x : v)
-            x = in.ConsumeBool() ? double(in.ConsumeIntegralInRange<int>(0, 4)) : num(in, -1.0, 100.0);
-        o[pick(in, keys)] = v;
-    }
+        o[pick(in, keys)] = in.ConsumeBool() ? double(in.ConsumeIntegralInRange<int>(0, 4)) : num(in, -1.0, 100.0);
     return o;
+}
+
+// The street values of generate_track: 0 to 6 entries, some NaN
+static arma::vec street_values(fz::input &in)
+{
+    arma::vec v(in.ConsumeIntegralInRange<int>(0, 3) == 0 ? (arma::uword)in.ConsumeIntegralInRange<int>(0, 6) : 0);
+    for (auto &x : v)
+        x = in.ConsumeBool() ? NAN : in.ConsumeBool() ? double(in.ConsumeIntegralInRange<int>(0, 4)) : num(in, -1.0, 300.0);
+    return v;
 }
 
 // A size that mostly matches n: n, sometimes 0, n - 1 or n + 1
@@ -115,13 +118,13 @@ static void stage_layout(fz::input &in)
     const arma::vec bs = tuple(in, {{-5.0, 60.0}, {-90.0, 90.0}, {-360.0, 360.0}});
     const arma::vec ut = tuple(in, {{-2.0, 30.0}, {0.0, 100.0}, {-5.0, 50.0}, {-180.0, 180.0}, {-180.0, 180.0}, {-360.0, 360.0}});
     const arma::vec indoor = tuple(in, {{0.0, 1.0}, {0.0, 8.0}, {0.0, 8.0}, {0.0, 5.0}});
-    const optmap opt = options(in, false);
+    const optmap opt = options(in);
     const bool per_cell = in.ConsumeBool();
     const arma::sword seed = in.ConsumeIntegralInRange<int>(-1, 100);
 
     quadriga_lib::layout L;
     bool ok = false;
-    fz::clean([&] { L = quadriga_lib::generate_layout(type, n_ut, fc, spacing, grid, area, bs, ut, indoor, opt, {}, qdt_flags({{"global", !per_cell}}), seed); ok = true; });
+    fz::clean([&] { L = quadriga_lib::generate_layout(type, n_ut, fc, spacing, grid, area, bs, ut, indoor, {}, qdt_flags({{"global", !per_cell}}), opt, {}, seed); ok = true; });
     if (!ok)
         return;
     fz::clean([&] { L.is_valid(); });
@@ -140,14 +143,14 @@ static void stage_layout(fz::input &in)
         const arma::vec ut2 = tuple(in, {{-2.0, 30.0}, {0.0, 100.0}, {-5.0, 50.0}, {-180.0, 180.0}, {-180.0, 180.0}, {-360.0, 360.0}});
         const arma::vec ind2 = tuple(in, {{0.0, 1.0}, {0.0, 8.0}, {0.0, 8.0}, {0.0, 5.0}});
         const arma::uword n2 = in.size(3);
-        const optmap opt2 = options(in, false);
+        const optmap opt2 = options(in);
         if (in.ConsumeIntegralInRange<int>(0, 3) == 0 && L.tx.n_node() > 0)
         {
             L.tx.cell.set_size(near(in, L.tx.n_node()));
             for (auto &v : L.tx.cell)
                 v = in.ConsumeIntegralInRange<unsigned>(0, 2);
         }
-        fz::clean([&] { quadriga_lib::drop_terminals(L, n2, bounds, ut2, ind2, opt2, qdt_flags({{"global", in.ConsumeBool()}}), in.ConsumeIntegralInRange<int>(-1, 50), ut_pos); });
+        fz::clean([&] { quadriga_lib::drop_terminals(L, n2, bounds, ut2, ind2, ut_pos, qdt_flags({{"global", in.ConsumeBool()}}), opt2, in.ConsumeIntegralInRange<int>(-1, 50)); });
         fz::clean([&] { L.is_valid(); });
     }
 
@@ -164,18 +167,19 @@ static void stage_layout(fz::input &in)
                 v = in.index(n_rx);
         }
         const std::string t = pick(in, types);
-        const double length = in.ConsumeBool() ? 0.0 : num(in, -10.0, 300.0);
-        const double speed = in.ConsumeBool() ? NAN : num(in, -5.0, 40.0);
+        const arma::vec length = in.ConsumeBool() ? arma::vec() : arma::vec(near(in, idx.n_elem ? idx.n_elem : 1)).transform([&](double) { return num(in, -10.0, 300.0); });
+        const arma::vec speed = in.ConsumeBool() ? arma::vec() : arma::vec(near(in, idx.n_elem ? idx.n_elem : 1)).transform([&](double) { return num(in, -5.0, 40.0); });
         arma::vec dir;
         if (in.ConsumeBool())
             dir = arma::vec(near(in, idx.n_elem ? idx.n_elem : 1)).transform([&](double) { return num(in, -7.0, 7.0); });
-        const double spacing2 = in.ConsumeBool() ? NAN : num(in, 0.05, 20.0);
-        const optmap topt = options(in, true);
-        arma::vec start;
+        const arma::vec spacing2 = in.ConsumeBool() ? arma::vec() : arma::vec{num(in, 0.05, 20.0)};
+        const arma::vec street = street_values(in);
+        arma::mat start;
         if (in.ConsumeBool())
-            start = arma::vec(near(in, 3)).transform([&](double) { return num(in, -100.0, 100.0); });
-        fz::clean([&] { quadriga_lib::generate_track(L.rx, quadriga_lib::uint_list(idx), t, length, speed, dir, spacing2, topt,
-                                                     in.ConsumeIntegralInRange<int>(-1, 50), in.ConsumeBool() ? "" : "trk", start); });
+            start = arma::mat(near(in, 3), near(in, idx.n_elem ? idx.n_elem : 1)).transform([&](double) { return num(in, -100.0, 100.0); });
+        const std::string name = in.ConsumeBool() ? "" : "trk";
+        fz::clean([&] { quadriga_lib::generate_track(L.rx, quadriga_lib::uint_list(idx), t, start, length, spacing2, speed, dir, street, name,
+                                                     in.ConsumeIntegralInRange<int>(-1, 50)); });
     }
     if (in.ConsumeBool())
     {

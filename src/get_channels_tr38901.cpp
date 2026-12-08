@@ -295,7 +295,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     if (scenario == "InF_HH" && los == "nlos")
         throw std::invalid_argument("Input 'los' cannot be 'nlos' for 'InF_HH', which is always LOS.");
 
-    layout L = generate_layout(scenario, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, {}, scenpar, global ? flag_list("global") : flag_list(), seed, ut_pos_in);
+    layout L = generate_layout(scenario, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, ut_pos_in, global ? flag_list("global") : flag_list(), {}, scenpar,
+                               seed);
     if (!wrap) // The drop is in the wrapped cluster, the links use the real sites
         L.wrap.reset();
     for (const auto &[a, rx] : {std::make_pair(&bs_array, false), std::make_pair(&ut_array, true)})

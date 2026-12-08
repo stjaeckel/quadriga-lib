@@ -83,7 +83,7 @@ static void drop_all(const quadriga_lib::layout &L)
         bool ok = false;
         fz::clean([&]
                   {
-            quadriga_lib::drop_terminals(M, per_cell ? 2 : 3, bounds, {}, {}, {}, qdt_flags({{"global", !per_cell}}), 1);
+            quadriga_lib::drop_terminals(M, per_cell ? 2 : 3, bounds, {}, {}, {}, qdt_flags({{"global", !per_cell}}), {}, 1);
             ok = true; });
         if (!ok)
             continue; // E.g. no room in a cell, or wrap vectors that are not valid

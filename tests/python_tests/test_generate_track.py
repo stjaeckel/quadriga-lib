@@ -83,12 +83,12 @@ class test_case(unittest.TestCase):
         dist = np.hypot(ci["pos"][0, :129] + 5, ci["pos"][1, :129])  # the centre is at (-5, 0)
         npt.assert_allclose(dist, 5, atol=1e-12, rtol=0)
         s1 = quadriga_lib.layout.generate_track(nodes, 0, "street", length=200, speed=5, seed=3)
-        s2 = quadriga_lib.layout.generate_track(nodes, 0, "street", length=200, speed=5, spacing=1, options={}, seed=3)
+        s2 = quadriga_lib.layout.generate_track(nodes, 0, "street", length=200, speed=5, spacing=1, street=None, seed=3)
         npt.assert_array_equal(s1["pos"], s2["pos"])  # spacing 1 m is the default
         s3 = quadriga_lib.layout.generate_track(nodes, 0, "street", length=200, speed=5, seed=4)
         self.assertFalse(np.array_equal(s1["pos"], s3["pos"]))
         st = quadriga_lib.layout.generate_track(nodes, 0, "street", length=200, speed=5, direction=0.3,
-                                                options={"turn_probability": 0}, seed=3)  # no turns: a straight route
+                                                street=[np.nan] * 4 + [0], seed=3)  # no turns: a straight route
         d = st["pos"][:2, :201] - st["pos"][:2, :1]
         npt.assert_allclose(d[0] * np.sin(0.3) - d[1] * np.cos(0.3), 0, atol=1e-9, rtol=0)
         npt.assert_allclose(np.hypot(d[0, -1], d[1, -1]), 200, atol=1e-9, rtol=0)
@@ -113,8 +113,12 @@ class test_case(unittest.TestCase):
         an = quadriga_lib.layout.generate_track(nodes, [], "point", speed=1, direction=0, name="car", start=[5, 6, 1.5])
         self.assertEqual(an["name"][3], "car")
         npt.assert_array_equal(an["pos"][:, 3], [5, 6, 1.5])
-        with self.assertRaisesRegex(ValueError, "Inputs 'name' and 'start' are used only when 'i_node' is empty"):  # C++
-            quadriga_lib.layout.generate_track(nodes, 0, "point", speed=1, name="car")
+        rn = quadriga_lib.layout.generate_track(nodes, 0, "point", speed=1, name="car", start=(1, 2, 3))  # rename, move
+        self.assertEqual(rn["name"][0], "car")
+        npt.assert_array_equal(rn["pos"][:, 0], [1, 2, 3])
+        two = quadriga_lib.layout.generate_track(nodes, None, "point", speed=[1, 2], start=[[0, 1], [0, 0], [1.5, 1.5]], name="w")
+        self.assertEqual(two["name"][-2:], ["w1", "w2"])
+        npt.assert_array_equal(two["speed"][-2:], [1, 2])
 
     def test_errors(self):
         nodes = self.nodes
@@ -130,8 +134,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.generate_track(nodes, 3, "linear", length=10, speed=1, direction=0)
         with self.assertRaisesRegex(ValueError, "spiral"):  # C++
             quadriga_lib.layout.generate_track(nodes, 0, "spiral", length=10, speed=1, direction=0)
-        with self.assertRaisesRegex(ValueError, "foo"):  # C++
-            quadriga_lib.layout.generate_track(nodes, 0, "linear", length=10, speed=1, direction=0, options={"foo": 1})
+        with self.assertRaisesRegex(ValueError, "Input 'street' must have at most 5 values"):  # C++
+            quadriga_lib.layout.generate_track(nodes, 0, "street", length=10, speed=1, direction=0, street=[1] * 6)
 
 
 if __name__ == "__main__":

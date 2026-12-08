@@ -40,7 +40,7 @@ end
 
 %% The layout tuples reach generate_layout: ISD 200 m, one sector, BS at 30 m, UTs outdoors at 1.8 m
 [ ~, gt, Lt ] = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 3, 5, 200, [0, NaN, 1], [], 30, 1.8, 0 );
-L = quadriga_lib.generate_layout( 'UMa', 3, 3.5e9, 200, [0, NaN, 1], [], 30, 1.8, 0, [], [], [], 5 );
+L = quadriga_lib.generate_layout( 'UMa', 3, 3.5e9, 200, [0, NaN, 1], [], 30, 1.8, 0, [], [], [], [], 5 );
 assertEqual( size( gt ), [ 3, 1 ] );
 assertEqual( Lt.tx.pos, L.tx.pos );
 assertEqual( Lt.rx.pos, L.rx.pos );

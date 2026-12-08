@@ -183,21 +183,21 @@ namespace quadriga_lib
 
     // Replace the rows of nodes by a generated track or by a point drop
     // - Each node keeps its first position; the call applies to all nodes with the name of a given node (sectors, panels)
-    // - An empty i_node appends one new node with 'name' at 'start' and gives it the track; its index is n_node() - 1
+    // - An empty i_node appends one new node per column of 'start' (one at the origin without it) and gives it the track
     // - 'point' keeps one row with speed and an explicit horizontal direction; the other types are tracks of equal speed whose
     //   orientation follows the motion (as set_orientation without "force" does), without direction and time
     void generate_track(
         layout_nodes &nodes,                 // Nodes, updated in place
         const uint_list &i_node,             // Node indices, 0-based; empty = append a new node
         const std::string &type,             // "point", "linear", "circular" or "street"
-        double length = 0.0,                 // Length in [m]; 0 = type default; "point": unused
-        double speed = NAN,                  // Speed in [m/s]; NaN = keep the speed of the first row if valid
-        const double_list &direction = {},   // Start direction (azimuth) in [rad], [1] or one per index in i_node; empty = uniform random
-        double spacing = NAN,                // Point spacing in [m]; NaN = type default
-        const std::unordered_map<std::string, std::vector<double>> &options = {}, // Options of the type, e.g. {"turn_probability", {0.3}}
-        arma::sword seed = -1,               // Seed of the random draws, -1 = system random device
-        const std::string &name = "",        // Empty i_node: name of the new node; "" = the next free name
-        const double_list &start = {});      // Empty i_node: first position [x, y, z] of the new node in [m]; empty = origin
+        const double_mat &start = {},        // Start positions [3, n] or [1, 3] in [m]; empty = first position (append: origin)
+        const double_list &length = {},      // Length in [m], [1] or one per entry; NaN or 0 = type default; "point": unused
+        const double_list &spacing = {},     // Point spacing in [m], [1] or one per entry; NaN = type default
+        const double_list &speed = {},       // Speed in [m/s], [1] or one per entry; NaN = keep the speed of the first row if valid
+        const double_list &direction = {},   // Start direction (azimuth) in [rad], [1] or one per entry; empty = uniform random
+        const double_list &street = {},      // "street": {length_min, length_mu, length_std, curve_radius, turn_probability}; NaN = default
+        const std::string &name = "",        // New name (several: name1, name2, ...); "" = names stay, appended nodes get the next free name
+        arma::sword seed = -1);              // Seed of the random draws, -1 = system random device
 
     // Set the orientation of nodes from their motion, or to a given value
     void set_orientation(
@@ -226,11 +226,11 @@ namespace quadriga_lib
         const double_list &bs = {},             // [height, tilt, sector azimuth offset] in [m], [deg], [deg]
         const double_list &ut = {},             // [height, min 2D distance, speed, bank, tilt, heading] in [m], [m], [m/s], [deg]
         const double_list &indoor = {},         // [indoor ratio, min floors, max floors, floor height in [m]]
-        const std::unordered_map<std::string, std::vector<double>> &options = {}, // Scenario-specific values, e.g. {"p_residential", {0.8}}
-        const std::unordered_map<std::string, double> &scenpar = {},             // Overrides of scenario parameters at all BS nodes, e.g. {{"SF_sigma", 0.0}}
-        const flag_list &flags = {},            // Options "global" (n_ut in total; without it, n_ut per cell)
-        arma::sword seed = -1,                  // Seed of the drop, -1 = system random device; stored as layout.seed
-        const double_mat &ut_pos = {});         // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
+        const double_mat &ut_pos = {},          // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
+        const flag_list &flags = {},            // Options "global" (n_ut in total; without it, n_ut per cell), "urllc" (M.2412_UrbanMacro URLLC)
+        const std::unordered_map<std::string, double> &options = {},  // Settings of single presets, e.g. {{"p_residential", 0.8}}
+        const std::unordered_map<std::string, double> &scenpar = {},  // Overrides of scenario parameters at all BS nodes, e.g. {{"SF_sigma", 0.0}}
+        arma::sword seed = -1);                 // Seed of the drop, -1 = system random device; stored as layout.seed
 
     // Drop UTs into the cells of the Tx side of a layout, replacing the Rx side
     // - Cells are the Voronoi regions of the sites (with the wrap images), split into wedges around the sector headings
@@ -242,10 +242,10 @@ namespace quadriga_lib
         const double_list &bounds = {},         // [x_min, x_max, y_min, y_max] in [m]; required without two wrap vectors
         const double_list &ut = {},             // As in generate_layout
         const double_list &indoor = {},         // As in generate_layout
-        const std::unordered_map<std::string, std::vector<double>> &options = {}, // As in generate_layout
+        const double_mat &ut_pos = {},          // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
         const flag_list &flags = {},            // Options "global" (n_ut in total; without it, n_ut per cell)
-        arma::sword seed = -1,                  // Seed, -1 = layout.seed if set, else the system random device
-        const double_mat &ut_pos = {});         // UT positions in [m], placed before the n_ut random UTs, [3, n_pos]; NaN z = scenario height
+        const std::unordered_map<std::string, double> &options = {},  // "p_residential", as in generate_layout
+        arma::sword seed = -1);                 // Seed, -1 = layout.seed if set, else the system random device
 
     // ---- Channels from a layout ----
 

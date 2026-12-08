@@ -153,6 +153,11 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.generate_layout("InH_Open", 3, options={1: 2})
         with self.assertRaisesRegex(ValueError, "foo"):  # C++: unknown option
             quadriga_lib.layout.generate_layout("InH_Open", 3, options={"foo": 1})
+        with self.assertRaisesRegex(ValueError, "Input 'options': 'config' must be one number"):
+            quadriga_lib.layout.generate_layout("M.2412_InH", 3, options={"config": [1, 2]})
+        with self.assertRaisesRegex(ValueError, "Flag 'urllc' is not used by the preset 'M.2412_Rural'"):  # C++
+            quadriga_lib.layout.generate_layout("M.2412_Rural", 1, flags="urllc")
+        self.assertEqual(quadriga_lib.layout.generate_layout("M.2412_UrbanMacro", 1, flags="urllc", seed=1)["rx"]["pos"].shape, (3, 57))
         with self.assertRaisesRegex(ValueError, "no_such_preset"):  # C++
             quadriga_lib.layout.generate_layout("no_such_preset")
 

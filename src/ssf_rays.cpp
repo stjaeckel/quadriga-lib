@@ -20,7 +20,7 @@
 
 // Ray offsets alpha_m of M rays per unit cluster spread, ascending
 // - M = 20: the 20 values of Table 7.5-3
-// - M < 20: the first M values o of the reordered table of QuaDRiGa-NG, alpha = (o - mean(o)) / rms(o - mean(o));
+// - M < 20: the first M values o of a reordered Table 7.5-3, alpha = (o - mean(o)) / rms(o - mean(o));
 //   mean 0 and rms 1, not symmetric; M = 1 gives 0
 // - M > 20: Laplacian quantiles q_k = -ln(2·(1 - j_k / (M + 1))), j_k = M - K + k, k = 1 ... K = floor(M / 2), the
 //   set {0 if M is odd, +-q_k} scaled to the rms of Table 7.5-3; symmetric, the largest offset grows with M
@@ -77,8 +77,10 @@ SECTION!*/
 
 /*!MD
 # ssf_rays
-Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clauses 7.6.2.2, 7.6.14.1.3, 7.6.16)
+Rays of a set of links from their clusters
 
+- TR 38.901 clause 7.5 steps 7 to 10, with the rays of large bandwidths and arrays (clause 7.6.2.2), the visibility
+  regions at the BS (clause 7.6.14.1.3) and the polarization power variability (clause 7.6.16)
 - Splits the clusters of [[ssf_clusters]] into rays and writes one [[gbsm_rays]] object per link: delays, coefficient
   powers, angles, polarization transfer matrices with initial phases, path types and tap indices; `fbs_pos`, `lbs_pos`
   and `fallback` stay empty (see [[ssf_scatterers]])
@@ -106,8 +108,8 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
 | Polarization | XPR and four initial phases per ray (steps 9, 10) | as `"38.901"` | rotation model of QuaDRiGa: one phase, XPR per ray and per cluster |
 | c_DS, cluster ESD | at frequency `i_freq` | at frequency `i_freq` | mean over the frequencies |
 
-- `NumSubPaths` other than 20 (TR offsets): the offsets of QuaDRiGa-NG (the MATLAB QuaDRiGa fork that uses this
-  library) below 20 (mean 0, rms 1), Laplacian quantiles at the rms of Table 7.5-3 above 20; no sub-clusters
+- `NumSubPaths` other than 20 (TR offsets): below 20, the first values of a reordered Table 7.5-3, shifted to mean 0
+  and scaled to rms 1; above 20, Laplacian quantiles at the rms of Table 7.5-3; no sub-clusters
 - Sub-clusters (step 11): the two clusters of largest power at frequency `i_freq` (equal powers: lower index first),
   rays at the positions 0-9, 10-15 and 16-19 (TR rays 1-8, 19, 20; 9-12, 17, 18; 13-16); every tap is a contiguous
   block of rays
@@ -589,7 +591,7 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
                     const arma::uword o = k - k0;
                     if (pol_qd)
                     {
-                        // Rotation model of QuaDRiGa-NG: XPR X in [dB] per ray (block 4) and per cluster (block 13)
+                        // Polarization rotation model: XPR X in [dB] per ray (block 4) and per cluster (block 13)
                         // from the XPR LSP and 0.1 times its std; gamma = atan(10^(-X/20)), kappa likewise;
                         // J = e^(j·Phi)·[[cos(gamma)·e^(-j·kappa), sin(gamma)·e^(j·kappa)],
                         //                [sin(gamma)·e^(-j·kappa), -cos(gamma)·e^(j·kappa)]]

@@ -18,19 +18,19 @@ Replace the rows of nodes by a generated track or a point drop, or append a node
   starts at the first position of the node and is horizontal at the height of the first row
 - The antennas look along the motion, as [[set_orientation]] turns them; [[sample_track]] gives the positions at
   snapshot times
-- An empty `i_node` appends a new node at `start` and gives it the track (see Notes)
+- An empty `i_node` appends new nodes at `start` and gives them the track (see Notes)
 
 ## Usage:
 ```
-nodes_out = quadriga_lib.layout.generate_track( nodes_in, i_node, type, *, length, speed, direction, spacing, \
-    options, seed, name, start, strict )
+nodes_out = quadriga_lib.layout.generate_track( nodes_in, i_node, type, *, start, length, spacing, speed, \
+    direction, street, name, seed, strict )
 ```
 
 ## Inputs:
 - **`nodes_in`** — The Tx nodes or the Rx nodes of a layout (`layout["tx"]` or `layout["rx"]`); dict, keys in
   [[layout]]
-- **`i_node`** — Node indices, 0-based; int or `(n,)`; `None` or empty: append a new node
-- **`type`** — Type of the track, str, not case sensitive:
+- **`i_node`** — Node indices, 0-based; int or `(n,)`; `None` or empty: append new nodes (one per position of `start`)
+- **`type`** — Type of the track, not case sensitive:
   - `point`: a point drop with `speed` and a horizontal `direction`; the rows after the first are removed; `length` is
     not used
   - `linear`: a straight track of `length` (default 1 m) in the start direction
@@ -38,20 +38,25 @@ nodes_out = quadriga_lib.layout.generate_track( nodes_in, i_node, type, *, lengt
     equal
   - `street`: the route of a car through a city grid of straight streets and crossings, of `length` (default 1000 m),
     see Notes
-- **`length`** — Length in [m], finite and >= 0; 0 = default of the type; default: 0
-- **`speed`** — Speed in [m/s], finite and >= 0, and > 0 for tracks; NaN = the speed of the first row of the node if it
-  is valid (> 0 for a track); without one, `point` gets 0 and the other types raise an error; default: NaN
-- **`direction`** — Start direction (azimuth) in [rad], finite; float, one value for all nodes, or `(n,)` with one per
-  entry of `i_node` (nodes of one name need equal values); `None` = uniform random in [0, 2π); default: `None`
-- **`spacing`** — Point spacing in [m], > 0; NaN = two points (`linear`), 129 points (`circular`), 1 m (`street`);
-  default: NaN
-- **`options`** — Dict of options of `street`, one value per key: `street_length_min` = 50, `street_length_mu` = 187,
-  `street_length_std` = 83 (all in [m], >= 0; with a std of 0, mu must be >= min and > 0), `curve_radius` = 10 [m],
-  `turn_probability` = 0.5 (in [0, 1]); other keys, and these keys for the other types, raise an error; default: `None`
+- **`start`** — Start positions `[x, y, z]` in [m], `[3, n]` or `[1, 3]`: one for all entries of `i_node` or one per
+  entry; `None` = the first position of each node. Appending: one new node per position; `None` = one node at the
+  origin; default: `None`
+- **`length`** — Length in [m], finite and >= 0; one value for all nodes or one per entry of `i_node`; NaN or 0 = the
+  default of the type; default: `None`
+- **`spacing`** — Point spacing in [m], > 0; one value or one per entry; NaN = two points (`linear`), 129 points
+  (`circular`), 1 m (`street`); default: `None`
+- **`speed`** — Speed in [m/s], one value for all nodes or one per entry of `i_node`; `point`: >= 0, tracks: > 0. NaN
+  = keep the current speed of the node (its first row). A node without a valid speed gets 0 for `point`; for a track,
+  the call raises an error; default: `None`
+- **`direction`** — Start direction (azimuth) in [rad], finite; one value or one per entry; `None` = uniform random in
+  [0, 2π); default: `None`
+- **`street`** — `[street_length_min, street_length_mu, street_length_std, curve_radius, turn_probability]` of the
+  `street` type (Notes), lengths in [m] >= 0, the probability in [0, 1]; a missing or NaN entry keeps its default 50,
+  187, 83, 10, 0.5; with a std of 0, mu must be >= min and > 0; ignored for the other types; default: `None`
+- **`name`** — New name of the nodes: one terminal (or one appended node) gets it as given, several get a running
+  index (`name1`, `name2`, …); all nodes of a terminal are renamed together; a name used by another node raises an
+  error; `""`: the names stay, appended nodes get the next free name; default: `""`
 - **`seed`** — Seed, >= 0 for reproducible draws; -1 = system random device; below -1 raises an error; default: -1
-- **`name`** — Name of the new node (empty `i_node` only), str; `""` = the next free name; default: `""`
-- **`start`** — First position `[x, y, z]` of the new node in [m] (empty `i_node` only); `(3,)`; `None` = the origin;
-  default: `None`
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `nodes_in`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
 
@@ -63,9 +68,9 @@ nodes_out = quadriga_lib.layout.generate_track( nodes_in, i_node, type, *, lengt
 import quadriga_lib as qd
 layout, _, _ = qd.layout.csv_read( "", "rx.csv" )
 layout["rx"] = qd.layout.generate_track( layout["rx"], 0, "street", length=500, speed=10, \
-    options={"turn_probability": 0.3}, seed=42 )
-layout["rx"] = qd.layout.generate_track( layout["rx"], None, "linear", length=100, speed=1.5, direction=0, \
-    seed=42, name="walker", start=[10, 20, 1.5] )
+    street=[float("nan")] * 4 + [0.3], seed=42 )
+layout["rx"] = qd.layout.generate_track( layout["rx"], None, "linear", start=[10, 20, 1.5], length=100, speed=1.5, \
+    direction=0, name="walker", seed=42 )
 ```
 
 ## Notes:
@@ -75,22 +80,22 @@ layout["rx"] = qd.layout.generate_track( layout["rx"], None, "linear", length=10
 - **Direction of a circle**: the angle of the start point seen from the centre of the circle. A positive value runs
   counter-clockwise, a negative one clockwise: 0 starts in the east of the circle and runs north, -π/2 starts in the
   south and runs west. A random direction is drawn in [0, 2π), so random circles run counter-clockwise
-- **Street route** (as `qd_track.generate` of the NG library): straight streets of random length (normal distribution,
-  drawn again below `street_length_min`) are separated by crossings. At a crossing the car turns with the probability
-  `turn_probability` by about 90° (standard deviation 15°) to the left or right, cutting the corner along a path of
-  length $2 r \cos(\varphi / 2)$ for the turn angle $\varphi$ and the `curve_radius` $r$. The direction stays within
-  105° of the start direction, so that the car does not drive in circles
+- **Street route**: straight streets of random length (normal distribution,
+  drawn again below `street_length_min`, entry 1 of `street`) are separated by crossings. At a crossing the car turns
+  with the probability `turn_probability` by about 90° (standard deviation 15°) to the left or right, cutting the corner
+  along a path of length $2 r \cos(\varphi / 2)$ for the turn angle $\varphi$ and the `curve_radius` $r$. The direction
+  stays within 105° of the start direction, so that the car does not drive in circles
 - **Values of the new rows**: `linear`, `circular` and `street` give tracks of equal `speed` without `direction`,
   oriented along the motion as [[set_orientation]] without `"force"`; nodes with `relative = 1` keep the orientation
   of their first row on all rows. `point` keeps the orientation of the node. `scenario`, `indoor`, `floor`, `d2d_in` and
   the extra columns take the values of the first row; `time` is cleared
 - **Reproducibility**: a seed >= 0 gives the same track on all platforms. Each name (all its nodes) has its own random
   stream, so the track does not depend on the other nodes or the order in `i_node`
-- **Append mode**: with an empty `i_node`, a new node is appended with one row at `start` and the default values (sector
-  0, the generic antenna, orientation 0, speed 0, no scenario), and gets the track; a track type therefore needs
-  `speed`. It is the last node of `nodes_out`. The default name is the common prefix of the names before their number
-  with the next number (`UT3` after `UT1`, `UT2`), else `N<n>`. `name` or `start` with a non-empty `i_node` raises a
-  `ValueError`
+- **Append mode**: with an empty `i_node`, one node per position of `start` (one at the origin without `start`) is
+  appended with one row and the default values (sector 0, the generic antenna, orientation 0, speed 0, no scenario), and
+  gets the track; a track type therefore needs `speed`. The new nodes are the last ones of `nodes_out`. The default name
+  is the common prefix of the names before their number with the next number (`UT3` after `UT1`, `UT2`), else `N<n>`
+- **Start**: with `i_node`, `start` moves the first position of each terminal; the track starts there
 - **`nodes_in` / `nodes_out`**: the C++ in/out argument `nodes` is split, so that the input stays unchanged
 
 ## See also:
@@ -101,25 +106,23 @@ MD!*/
 py::dict generate_track(const py::dict &nodes_in,
                         const py::handle &i_node,
                         const std::string &type,
-                        double length,
-                        double speed,
-                        py::handle direction,
-                        double spacing,
-                        py::handle options,
-                        long long seed,
-                        const std::string &name,
                         py::handle start,
+                        py::handle length,
+                        py::handle spacing,
+                        py::handle speed,
+                        py::handle direction,
+                        py::handle street,
+                        const std::string &name,
+                        long long seed,
                         const py::handle &strict)
 {
     auto nodes = qd_python_dict2nodes(nodes_in, false, "nodes_in", strict);
     const auto i_node_a = qd_python_numpy2arma_Col<arma::uword>(i_node, true, false, "i_node");
-    const auto direction_a = qd_python_numpy2arma_Col<double>(direction, true);
-    const auto options_m = qd_pl_options(options, "options");
+    const auto vec = [](const py::handle &h) { return qd_python_numpy2arma_Col<double>(h, true); };
+    const auto start_a = qd_python_numpy2arma_Mat<double>(start, true);
 
-    const auto start_a = qd_python_numpy2arma_Col<double>(start, true);
-
-    quadriga_lib::generate_track(nodes, i_node_a, type, length, speed, direction_a, spacing, options_m, (arma::sword)seed, name,
-                                 start_a);
+    quadriga_lib::generate_track(nodes, i_node_a, type, start_a, vec(length), vec(spacing), vec(speed), vec(direction), vec(street), name,
+                                 (arma::sword)seed);
     return qd_python_nodes2dict(nodes);
 }
 
@@ -237,9 +240,9 @@ layout["rx"] = qd.layout.set_orientation( layout["rx"], orientation=[0, 0, 0.5] 
 
 ## Notes:
 - **Tracks** (without `"force"`): forward differences between the rows, the last step repeated, or for a closed track the
-  step to the first row, as `qd_track.calc_orientation` of the NG library does; the angles are wrapped to [-π, π]. A
+  step to the first row; the angles are wrapped to [-π, π]. A
   step of zero length keeps the previous orientation, at the start the next one that exists. A vertical step has the
-  tilt -90° (up) or 90° (down) and keeps the previous heading (a deliberate deviation from NG, where it is 0). A rising
+  tilt -90° (up) or 90° (down) and keeps the previous heading. A rising
   track has a negative tilt; a track that does not move keeps its orientation (plus the offset)
 - **Point drops** (without `"force"`): without an offset, the orientation is not touched; random orientations are not
   generated here

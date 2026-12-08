@@ -771,7 +771,7 @@ TEST_CASE("conf_file_read - input validation")
     SECTION("more than one value, trailing text, missing value")
     {
         rejects_grammar("DS_mu = 1 2");
-        rejects_grammar("GR_enabled = 1;"); // as in TwoRayGR.conf of QuaDRiGa-NG
+        rejects_grammar("GR_enabled = 1;"); // as in older conf files
         rejects_grammar("DS_mu = 1 abc");
         rejects_grammar("DS_mu =");
         rejects_grammar("DS_mu = % -6");

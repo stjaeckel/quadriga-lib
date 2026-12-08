@@ -23,8 +23,8 @@ Drop UTs into the cells of the Tx nodes of a layout
 
 ## Usage:
 ```
-layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, options, flags, ...
-    seed, ut_pos );
+layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, ut_pos, flags, ...
+    options, seed );
 ```
 
 ## Inputs:
@@ -32,17 +32,22 @@ layout_out = quadriga_lib.drop_terminals( layout_in, n_ut, bounds, ut, indoor, o
 - **`n_ut`** — UTs per cell, or in total with the flag `'global'`, at most 1e7 in total; 0 = no random UTs
 - **`bounds`** — `[x_min, x_max, y_min, y_max]` in [m], finite, `x_min < x_max`, `y_min < y_max`; required unless
   `layout_in.wrap` has two vectors or `n_ut` is 0; default: `[]`
-- **`ut`**, **`indoor`**, **`options`** — As in [[generate_layout]]; an entry or option that no family of the sites uses
-  raises an error; defaults: `[]`
+- **`ut`** — `[height, min distance, speed, bank, tilt, heading]` of the UTs, as in [[generate_layout]]; NaN or omitted
+  = the rule of the scenario of each site; default: `[]`
+- **`indoor`** — `[indoor ratio, min floors, max floors, floor height]`, as in [[generate_layout]]; an entry that no
+  scenario of the sites uses raises an error; default: `[]`
+- **`ut_pos`** — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a
+  site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are
+  only these. A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of its wrap images has no link
+  and raises an error; `[3, n_pos]`; default: `[]`
+
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'global'`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
+- **`options`** — Struct: `p_residential` (scenario SMa), share of residential buildings, 0 to 1, as in
+  [[generate_layout]]; other fields raise an error (the other options of [[generate_layout]] set the preset layout, not
+  the drop); default: `[]`
 - **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else the system random device; default: -1
-- **`ut_pos`** — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a site. They
-  come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these.
-  A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of its wrap images has no link and raises
-  an error; `[3, n_pos]`; default: `[]`
-
 ## Outputs:
 - **`layout_out`** — The layout with the Rx nodes replaced by the dropped UTs
 
@@ -87,12 +92,12 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::uword n_ut = qd_mex_get_scalar<arma::uword>(prhs[1], "n_ut", 0);
     const arma::vec bounds = qd_mex_layout_vec(nrhs, prhs, 2, "bounds"), ut = qd_mex_layout_vec(nrhs, prhs, 3, "ut");
     const arma::vec indoor = qd_mex_layout_vec(nrhs, prhs, 4, "indoor");
-    const auto options = (nrhs < 6) ? std::unordered_map<std::string, std::vector<double>>() : qd_mex_layout_options(prhs[5], "options");
+    const arma::mat ut_pos = (nrhs < 6) ? arma::mat() : qd_mex_get_Mat<double>(prhs[5], false, "ut_pos");
     const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 7) ? nullptr : prhs[6], {}, "flags");
-    const arma::sword seed = (nrhs < 8) ? -1 : (arma::sword)qd_mex_get_seed(prhs[7], "seed");
-    const arma::mat ut_pos = (nrhs < 9) ? arma::mat() : qd_mex_get_Mat<double>(prhs[8], false, "ut_pos");
+    const auto options = (nrhs < 8) ? std::unordered_map<std::string, double>() : qd_mex_layout_options(prhs[7], "options");
+    const arma::sword seed = (nrhs < 9) ? -1 : (arma::sword)qd_mex_get_seed(prhs[8], "seed");
 
-    CALL_QD(quadriga_lib::drop_terminals(layout, n_ut, bounds, ut, indoor, options, flags, seed, ut_pos));
+    CALL_QD(quadriga_lib::drop_terminals(layout, n_ut, bounds, ut, indoor, ut_pos, flags, options, seed));
 
     plhs[0] = qd_mex_layout2struct(layout);
 }

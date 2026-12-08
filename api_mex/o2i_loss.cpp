@@ -12,10 +12,10 @@ SECTION!*/
 
 /*!MD
 # O2I_LOSS
-O2I building or car penetration loss of a set of UTs, TR 38.901 clause 7.4.3
+O2I building or car penetration loss of a set of UTs
 
-- Draws for each UT one of the given penetration-loss models and evaluates its loss at each carrier
-  frequency; the caller adds `loss_dB` to the path loss of the UT
+- Draws for each UT one of the given penetration-loss models (TR 38.901 clause 7.4.3) and evaluates its loss at each
+  carrier frequency; the caller adds `loss_dB` to the path loss of the UT
 - Models of TR 38.901 v19.5.0: `low`, `high`, `low_A` (Table 7.4.3-2 with the materials of Table
   7.4.3-1), `legacy_6GHz` (Table 7.4.3-3, single-frequency UMa and UMi below 6 GHz), `car` and
   `car_metal` (clause 7.4.3.2, metallized windows)

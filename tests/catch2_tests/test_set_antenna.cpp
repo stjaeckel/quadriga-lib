@@ -331,7 +331,7 @@ TEST_CASE("set_antenna - nodes on the generic antenna keep it for the other band
 {
     // One band at 3.5 GHz, all nodes generic; omni for the Tx nodes at a new band 28 GHz: their 3.5 GHz band is the
     // generic antenna, written as an xpol line, which the channel functions use for i_antenna = 0
-    quadriga_lib::layout L = quadriga_lib::generate_layout("UMi", 1, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, 3);
+    quadriga_lib::layout L = quadriga_lib::generate_layout("UMi", 1, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, {}, 3);
     quadriga_lib::set_antenna(L, "omni", {}, {}, {}, 28e9);
     CHECK(L.is_valid() == "");
     REQUIRE(L.antenna_args.size() == 1);
@@ -342,7 +342,7 @@ TEST_CASE("set_antenna - nodes on the generic antenna keep it for the other band
     CHECK(arma::all(L.rx.i_antenna == 0));
 
     // The array form on a layout without antenna columns: the antenna column is added for the xpol line
-    quadriga_lib::layout A = quadriga_lib::generate_layout("UMi", 1, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, 3);
+    quadriga_lib::layout A = quadriga_lib::generate_layout("UMi", 1, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, {}, 3);
     quadriga_lib::set_antenna(A, measured(50.0, 0.5), "rx", {}, 28e9);
     CHECK(A.is_valid() == "");
     CHECK(A.antenna_cols == std::vector<std::string>{"center_freq", "antenna"});

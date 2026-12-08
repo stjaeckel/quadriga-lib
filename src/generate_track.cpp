@@ -114,6 +114,16 @@ void check_structure(const quadriga_lib::layout_nodes &nodes, bool all_offsets =
             throw std::invalid_argument(bad + "the member 'offset' must start at the first row, increase and stay within the rows.");
 }
 
+// Throws if 'name' breaks the rules of node names (layout_nodes::is_valid)
+void check_node_name(const std::string &name)
+{
+    quadriga_lib::layout_nodes one;
+    one.name = {name}, one.sector = {0}, one.i_antenna = {0}, one.offset = {0}, one.pos.zeros(3, 1), one.orientation.zeros(3, 1);
+    const std::string msg = one.is_valid();
+    if (!msg.empty())
+        throw std::invalid_argument("Input 'name': " + msg);
+}
+
 // Appends one node with one row at 'start' (empty = origin) and the default values; 'name' empty: the next free name,
 // i.e. the prefix that all names share before their number (e.g. "UT"), else "N", with the next number
 void append_node(quadriga_lib::layout_nodes &N, const std::string &name_in, const arma::vec &start)
@@ -157,11 +167,7 @@ void append_node(quadriga_lib::layout_nodes &N, const std::string &name_in, cons
     }
     else if (std::find(N.name.begin(), N.name.end(), name) != N.name.end())
         throw std::invalid_argument("Input 'name' is the name of an existing node ('" + name + "').");
-    quadriga_lib::layout_nodes one; // The rules of the names
-    one.name = {name}, one.sector = {0}, one.i_antenna = {0}, one.offset = {0}, one.pos.zeros(3, 1), one.orientation.zeros(3, 1);
-    const std::string msg = one.is_valid();
-    if (!msg.empty())
-        throw std::invalid_argument("Input 'name': " + msg);
+    check_node_name(name);
 
     const arma::uword nn = N.n_node(), nr = N.n_row();
     const double nan = arma::datum::nan;
@@ -204,8 +210,7 @@ inline bool is_relative(const quadriga_lib::layout_nodes &nodes, arma::uword i_n
 // Heading and tilt (positive down) of the steps between the n rows from 'first'. A step of zero length takes the previous
 // direction, at the start the first one that exists. A vertical step (no horizontal part) keeps the previous heading and
 // has the tilt -90 deg (up) or +90 deg (down): the vehicle still points where it pointed, so a mounted antenna does not turn
-// by an arbitrary heading when the track starts to climb. NG (cart2sph) gives such a step the heading 0; this is a
-// deliberate deviation. Returns false if no step moves (the arrays are then 0)
+// by an arbitrary heading when the track starts to climb. Returns false if no step moves (the arrays are then 0)
 bool step_directions(const arma::mat &pos, arma::uword first, arma::uword n, std::vector<double> &heading, std::vector<double> &tilt)
 {
     const arma::uword ns = n - 1;
@@ -514,9 +519,9 @@ quadriga_lib::set_orientation(L.rx, {0.0, 0.0, 0.5});                 // The sam
 
 ## Notes:
 - **Tracks** (without `"force"`): forward differences between the rows, the last step repeated, or for a closed track the
-  step to the first row, as `qd_track.calc_orientation` of the NG library does; the angles are wrapped to [-π, π]. A
+  step to the first row; the angles are wrapped to [-π, π]. A
   step of zero length keeps the previous orientation, at the start the next one that exists. A vertical step has the
-  tilt -90° (up) or 90° (down) and keeps the previous heading (a deliberate deviation from NG, where it is 0). A rising
+  tilt -90° (up) or 90° (down) and keeps the previous heading. A rising
   track has a negative tilt; a track that does not move keeps its orientation (plus the offset)
 - **Point drops** (without `"force"`): without an offset, the orientation is not touched; random orientations are not
   generated here
@@ -620,7 +625,7 @@ arma::uword n_steps(double length, double spacing, arma::uword n_min)
     return std::max(n_min, (arma::uword)n);
 }
 
-// Points of a street relative to the start, [3, n]; the route as in qd_track.generate of the NG library
+// Points of a street relative to the start, [3, n]
 arma::mat street_points(std::mt19937_64 &rng, double length, double spacing, double direction, double len_min, double len_mu,
                         double len_std, double radius, double p_turn)
 {
@@ -663,14 +668,6 @@ arma::mat street_points(std::mt19937_64 &rng, double length, double spacing, dou
         p *= rot;
     return resample_polyline(pl, length, n_seg);
 }
-
-// Value of an option of the street type: one finite number in [0, hi]
-double option_value(const std::string &key, const std::vector<double> &v, double hi)
-{
-    if (v.size() != 1 || !std::isfinite(v[0]) || !(v[0] >= 0.0 && v[0] <= hi))
-        throw std::invalid_argument("Option '" + key + "' must be one finite number" + (hi == 1.0 ? " in [0, 1]." : " >= 0."));
-    return v[0];
-}
 } // namespace
 
 /*!MD
@@ -683,7 +680,7 @@ Replace the rows of nodes by a generated track or a point drop, or append a node
   starts at the first position of the node and is horizontal at the height of the first row
 - The antennas look along the motion, as [[set_orientation]] turns them; [[sample_track]] gives the positions at
   snapshot times
-- An empty `i_node` appends a new node at `start` and gives it the track (see Notes)
+- An empty `i_node` appends new nodes at `start` and gives them the track (see Notes)
 
 ## Declaration:
 ```
@@ -691,19 +688,19 @@ void quadriga_lib::generate_track(
     quadriga_lib::layout_nodes &nodes,
     const uint_list &i_node,
     const std::string &type,
-    double length = 0.0,
-    double speed = NAN,
+    const double_mat &start = {},
+    const double_list &length = {},
+    const double_list &spacing = {},
+    const double_list &speed = {},
     const double_list &direction = {},
-    double spacing = NAN,
-    const std::unordered_map<std::string, std::vector<double>> &options = {},
-    arma::sword seed = -1,
+    const double_list &street = {},
     const std::string &name = "",
-    const double_list &start = {});
+    arma::sword seed = -1);
 ```
 
 ## Inputs:
 - **`nodes`** — The Tx nodes or the Rx nodes of a layout (`layout.tx` or `layout.rx`), updated in place
-- **`i_node`** — Node indices, 0-based; empty: append a new node
+- **`i_node`** — Node indices, 0-based; empty: append new nodes (one per position of `start`)
 - **`type`** — Type of the track, not case sensitive:
   - `point`: a point drop with `speed` and a horizontal `direction`; the rows after the first are removed; `length` is
     not used
@@ -712,25 +709,31 @@ void quadriga_lib::generate_track(
     equal
   - `street`: the route of a car through a city grid of straight streets and crossings, of `length` (default 1000 m),
     see Notes
-- **`length`** *(optional)* — Length in [m], finite and >= 0; 0 = default of the type
-- **`speed`** *(optional)* — Speed in [m/s], finite and >= 0, and > 0 for tracks; NaN = the speed of the first row of
-  the node if it is valid (> 0 for a track); without one, `point` gets 0 and the other types throw
-- **`direction`** *(optional)* — Start direction (azimuth) in [rad], finite; one value for all nodes, or one per entry
-  of `i_node` (nodes of one name need equal values); empty = uniform random in [0, 2π)
-- **`spacing`** *(optional)* — Point spacing in [m], > 0; NaN = two points (`linear`), 129 points (`circular`), 1 m
-  (`street`)
-- **`options`** *(optional)* — Options of `street`, one value each: `street_length_min` = 50, `street_length_mu` = 187,
-  `street_length_std` = 83 (all in [m], >= 0; with a std of 0, mu must be >= min and > 0), `curve_radius` = 10 [m],
-  `turn_probability` = 0.5 (in [0, 1]); other keys, and these keys for the other types, throw
+- **`start`** *(optional)* — Start positions `[x, y, z]` in [m], `[3, n]` or `[1, 3]`: one for all entries of `i_node`
+  or one per entry; empty = the first position of each node. Appending: one new node per position; empty = one node at
+  the origin
+- **`length`** *(optional)* — Length in [m], finite and >= 0; one value for all nodes or one per entry of `i_node`; NaN
+  or 0 = the default of the type
+- **`spacing`** *(optional)* — Point spacing in [m], > 0; one value or one per entry; NaN = two points (`linear`), 129
+  points (`circular`), 1 m (`street`)
+- **`speed`** *(optional)* — Speed in [m/s], one value for all nodes or one per entry of `i_node`; `point`: >= 0,
+  tracks: > 0. NaN = keep the current speed of the node (its first row). A node without a valid speed gets 0 for
+  `point`; for a track, the call throws
+- **`direction`** *(optional)* — Start direction (azimuth) in [rad], finite; one value or one per entry; empty = uniform
+  random in [0, 2π)
+- **`street`** *(optional)* — `[street_length_min, street_length_mu, street_length_std, curve_radius, turn_probability]`
+  of the `street` type (Notes), lengths in [m] >= 0, the probability in [0, 1]; a missing or NaN entry keeps its default
+  50, 187, 83, 10, 0.5; with a std of 0, mu must be >= min and > 0; ignored for the other types
+- **`name`** *(optional)* — New name of the nodes: one terminal (or one appended node) gets it as given, several get a
+  running index (`name1`, `name2`, …); all nodes of a terminal are renamed together; a name used by another node throws;
+  empty: the names stay, appended nodes get the next free name
 - **`seed`** *(optional)* — Seed, >= 0 for reproducible draws; -1 = system random device; below -1 throws
-- **`name`** *(optional)* — Name of the new node (empty `i_node` only); empty: the next free name
-- **`start`** *(optional)* — First position `[x, y, z]` of the new node in [m] (empty `i_node` only); empty: the origin
 
 ## Example:
 ```
 quadriga_lib::layout L = quadriga_lib::layout_csv_read("", "rx.csv");
-quadriga_lib::generate_track(L.rx, {0}, "street", 500.0, 10.0, {}, NAN, {{"turn_probability", {0.3}}}, 42);
-quadriga_lib::generate_track(L.rx, {}, "linear", 100.0, 1.5, {0.0}, NAN, {}, 42, "walker", {10.0, 20.0, 1.5});
+quadriga_lib::generate_track(L.rx, {0}, "street", {}, 500.0, {}, 10.0, {}, {NAN, NAN, NAN, NAN, 0.3}, "", 42);
+quadriga_lib::generate_track(L.rx, {}, "linear", {10.0, 20.0, 1.5}, 100.0, {}, 1.5, 0.0, {}, "walker", 42);
 ```
 
 ## Notes:
@@ -740,22 +743,22 @@ quadriga_lib::generate_track(L.rx, {}, "linear", 100.0, 1.5, {0.0}, NAN, {}, 42,
 - **Direction of a circle**: the angle of the start point seen from the centre of the circle. A positive value runs
   counter-clockwise, a negative one clockwise: 0 starts in the east of the circle and runs north, -π/2 starts in the
   south and runs west. A random direction is drawn in [0, 2π), so random circles run counter-clockwise
-- **Street route** (as `qd_track.generate` of the NG library): straight streets of random length (normal distribution,
-  drawn again below `street_length_min`) are separated by crossings. At a crossing the car turns with the probability
-  `turn_probability` by about 90° (standard deviation 15°) to the left or right, cutting the corner along a path of
-  length $2 r \cos(\varphi / 2)$ for the turn angle $\varphi$ and the `curve_radius` $r$. The direction stays within
-  105° of the start direction, so that the car does not drive in circles
+- **Street route**: straight streets of random length (normal distribution,
+  drawn again below `street_length_min`, entry 1 of `street`) are separated by crossings. At a crossing the car turns
+  with the probability `turn_probability` by about 90° (standard deviation 15°) to the left or right, cutting the corner
+  along a path of length $2 r \cos(\varphi / 2)$ for the turn angle $\varphi$ and the `curve_radius` $r$. The direction
+  stays within 105° of the start direction, so that the car does not drive in circles
 - **Values of the new rows**: `linear`, `circular` and `street` give tracks of equal `speed` without `direction`,
   oriented along the motion as [[set_orientation]] without `"force"`; nodes with `relative = 1` keep the orientation
   of their first row on all rows. `point` keeps the orientation of the node. `scenario`, `indoor`, `floor`, `d2d_in` and
   the extra columns take the values of the first row; `time` is cleared
 - **Reproducibility**: a seed >= 0 gives the same track on all platforms. Each name (all its nodes) has its own random
   stream, so the track does not depend on the other nodes or the order in `i_node`
-- **Append mode**: with an empty `i_node`, a new node is appended with one row at `start` and the default values (sector
-  0, the generic antenna, orientation 0, speed 0, no scenario), and gets the track; a track type therefore needs
-  `speed`. Its index is `nodes.n_node() - 1` after the call. The default name is the common prefix of the names before
-  their number with the next number (`UT3` after `UT1`, `UT2`), else `N<n>`. `name` or `start` with a non-empty `i_node`
-  throws
+- **Append mode**: with an empty `i_node`, one node per position of `start` (one at the origin without `start`) is
+  appended with one row and the default values (sector 0, the generic antenna, orientation 0, speed 0, no scenario), and
+  gets the track; a track type therefore needs `speed`. The new nodes are the last ones of `nodes`. The default name is
+  the common prefix of the names before their number with the next number (`UT3` after `UT1`, `UT2`), else `N<n>`
+- **Start**: with `i_node`, `start` moves the first position of each terminal; the track starts there
 - A failed call leaves `nodes` unchanged
 
 ## See also:
@@ -764,112 +767,170 @@ quadriga_lib::generate_track(L.rx, {}, "linear", 100.0, 1.5, {0.0}, NAN, {}, 42,
 - [[layout]] (the members of a node)
 MD!*/
 
-void quadriga_lib::generate_track(layout_nodes &nodes, const uint_list &i_node, const std::string &type_in, double length, double speed,
-                                  const double_list &direction_in, double spacing,
-                                  const std::unordered_map<std::string, std::vector<double>> &options, arma::sword seed,
-                                  const std::string &name, const double_list &start_in)
+void quadriga_lib::generate_track(layout_nodes &nodes, const uint_list &i_node, const std::string &type_in, const double_mat &start_in,
+                                  const double_list &length_in, const double_list &spacing_in, const double_list &speed_in,
+                                  const double_list &direction_in, const double_list &street_in, const std::string &name, arma::sword seed)
 {
-    const arma::vec &direction = direction_in.vec();
-    const arma::vec &start = start_in.vec();
-    
     check_structure(nodes);
-    if (!i_node.vec().is_empty() && (!name.empty() || !start.is_empty()))
-        throw std::invalid_argument("Inputs 'name' and 'start' are used only when 'i_node' is empty.");
-    if (i_node.vec().is_empty()) // Append mode: a new node, then its track; a failed call leaves 'nodes' unchanged
-    {
-        layout_nodes N = nodes;
-        append_node(N, name, start);
-        generate_track(N, N.n_node() - 1, type_in, length, speed, direction, spacing, options, seed);
-        nodes = std::move(N);
-        return;
-    }
-
     std::string type = type_in;
     std::transform(type.begin(), type.end(), type.begin(), [](unsigned char c) { return (char)std::tolower(c); });
     if (type != "point" && type != "linear" && type != "circular" && type != "street")
         throw std::invalid_argument("Input 'type' must be 'point', 'linear', 'circular' or 'street' ('" + type_in + "').");
     const bool is_point = type == "point", is_street = type == "street";
-
-    const arma::uvec &sel = i_node.vec();
-    if (sel.is_empty())
-        throw std::invalid_argument("Input 'i_node' must not be empty.");
-    const arma::uword nn = nodes.n_node();
-    for (arma::uword i : sel)
-        if (i >= nn)
-            throw std::invalid_argument("Input 'i_node' is out of range.");
-
-    if (!is_point && !(std::isfinite(length) && length >= 0.0))
-        throw std::invalid_argument("Input 'length' must be finite and >= 0.");
-    if (!std::isnan(speed) && !(std::isfinite(speed) && speed >= 0.0))
-        throw std::invalid_argument("Input 'speed' must be NaN, or finite and >= 0.");
-    if (!std::isnan(speed) && !is_point && speed == 0.0)
-        throw std::invalid_argument("Input 'speed' must be > 0 for a track, as its steps move.");
     if (seed < -1)
         throw std::invalid_argument("Input 'seed' must be >= -1.");
-    if (!std::isnan(spacing) && !(std::isfinite(spacing) && spacing > 0.0))
-        throw std::invalid_argument("Input 'spacing' must be NaN, or finite and > 0.");
-    if (!direction.is_empty() && direction.n_elem != 1 && direction.n_elem != sel.n_elem)
-        throw std::invalid_argument("Input 'direction' must be empty, have one element, or one per entry of 'i_node'.");
+    const arma::mat start = start_in.view<double>(true);
+    if (!start.is_empty() && (start.n_rows != 3 || !start.is_finite()))
+        throw std::invalid_argument("Input 'start' must be empty or hold finite positions [x, y, z], [3, n] or [1, 3].");
+
+    // The street values {min, mu, std, curve radius, turn probability}; a missing or NaN entry keeps its default
+    const arma::vec &street = street_in.vec();
+    if (street.n_elem > 5)
+        throw std::invalid_argument("Input 'street' must have at most 5 values (street_length_min, street_length_mu, street_length_std, curve_radius, turn_probability).");
+    double sv[5] = {50.0, 187.0, 83.0, 10.0, 0.5};
+    const char *sname[5] = {"street_length_min", "street_length_mu", "street_length_std", "curve_radius", "turn_probability"};
+    for (arma::uword k = 0; is_street && k < street.n_elem; ++k)
+        if (!std::isnan(street[k]))
+        {
+            if (!std::isfinite(street[k]) || street[k] < 0.0 || (k == 4 && street[k] > 1.0))
+                throw std::invalid_argument("Input 'street': '" + std::string(sname[k]) + (k == 4 ? "' must be in [0, 1] or NaN." : "' must be finite and >= 0, or NaN."));
+            sv[k] = street[k];
+        }
+    if (is_street && sv[2] == 0.0 && !(sv[1] >= sv[0] && sv[1] > 0.0))
+        throw std::invalid_argument("Input 'street': with 'street_length_std' = 0, no street of positive length >= 'street_length_min' can be drawn.");
+
+    // The nodes on a copy, so that a failed call leaves 'nodes' unchanged. Empty i_node: one new node per column of 'start'
+    layout_nodes N = nodes;
+    std::vector<arma::uword> sel;
+    const bool append = i_node.vec().is_empty();
+    if (append)
+    {
+        const arma::uword n_add = start.is_empty() ? 1 : start.n_cols;
+        for (arma::uword k = 0; k < n_add; ++k)
+        {
+            const std::string nm = name.empty() ? std::string() : (n_add == 1 ? name : name + std::to_string(k + 1));
+            append_node(N, nm, start.is_empty() ? arma::vec() : arma::vec(start.col(k)));
+            sel.push_back(N.n_node() - 1);
+        }
+    }
+    else
+        for (arma::uword i : i_node.vec())
+        {
+            if (i >= N.n_node())
+                throw std::invalid_argument("Input 'i_node' is out of range.");
+            sel.push_back(i);
+        }
+    const arma::uword n_sel = (arma::uword)sel.size();
+
+    // One value for all entries or one per entry of 'sel'
+    auto per_entry = [n_sel, append](const arma::vec &v, const std::string &what)
+    {
+        if (!v.is_empty() && v.n_elem != 1 && v.n_elem != n_sel)
+            throw std::invalid_argument("Input '" + what + "' must be empty, have one value, or one per " + (append ? "new node." : "entry of 'i_node'."));
+    };
+    const arma::vec &length = length_in.vec(), &spacing = spacing_in.vec(), &speed = speed_in.vec(), &direction = direction_in.vec();
+    per_entry(length, "length"), per_entry(spacing, "spacing"), per_entry(speed, "speed"), per_entry(direction, "direction");
+    if (!append && !start.is_empty() && start.n_cols != 1 && start.n_cols != n_sel)
+        throw std::invalid_argument("Input 'start' must be empty, have one position, or one per entry of 'i_node'.");
+    for (double x : length)
+        if (!std::isnan(x) && !(std::isfinite(x) && x >= 0.0))
+            throw std::invalid_argument("Input 'length' must be NaN, or finite and >= 0.");
+    for (double x : spacing)
+        if (!std::isnan(x) && !(std::isfinite(x) && x > 0.0))
+            throw std::invalid_argument("Input 'spacing' must be NaN, or finite and > 0.");
+    for (double x : speed)
+    {
+        if (!std::isnan(x) && !(std::isfinite(x) && x >= 0.0))
+            throw std::invalid_argument("Input 'speed' must be NaN, or finite and >= 0.");
+        if (!is_point && x == 0.0)
+            throw std::invalid_argument("Input 'speed' must be > 0 for a track, as its steps move.");
+    }
     if (!direction.is_finite())
         throw std::invalid_argument("Input 'direction' must be finite.");
+    auto value = [](const arma::vec &v, arma::uword k) { return v.is_empty() ? NAN : v[v.n_elem == 1 ? 0 : k]; };
 
-    // Options of the type
-    double len_min = 50.0, len_mu = 187.0, len_std = 83.0, radius = 10.0, p_turn = 0.5;
-    const double inf = arma::datum::inf;
-    for (const auto &kv : options)
+    // The terminals (all nodes of one name) in the order of first appearance, with their values
+    struct terminal
     {
-        const std::string &k = kv.first;
-        if (k != "street_length_min" && k != "street_length_mu" && k != "street_length_std" && k != "curve_radius" && k != "turn_probability")
-            throw std::invalid_argument("Input 'options' has an unknown key ('" + k + "').");
-        if (!is_street)
-            throw std::invalid_argument("Input 'options' has the key '" + k + "', which the type '" + type + "' does not use.");
-        if (k == "street_length_min")
-            len_min = option_value(k, kv.second, inf);
-        else if (k == "street_length_mu")
-            len_mu = option_value(k, kv.second, inf);
-        else if (k == "street_length_std")
-            len_std = option_value(k, kv.second, inf);
-        else if (k == "curve_radius")
-            radius = option_value(k, kv.second, inf);
-        else
-            p_turn = option_value(k, kv.second, 1.0);
-    }
-    if (is_street && len_std == 0.0 && !(len_mu >= len_min && len_mu > 0.0))
-        throw std::invalid_argument("Options 'street_length_mu' and 'street_length_min': with 'street_length_std' = 0, no street of positive length >= 'street_length_min' can be drawn.");
-
-    // The start direction of each name, in the order of first appearance in i_node
-    std::vector<std::string> names;
-    std::unordered_map<std::string, double> given;
-    for (arma::uword k = 0; k < sel.n_elem; ++k)
+        std::string name;
+        double length, spacing, speed, direction;
+        bool has_start;
+        arma::vec start;
+    };
+    std::vector<terminal> terms;
+    std::unordered_map<std::string, size_t> t_of;
+    auto same = [](double a, double b) { return a == b || (std::isnan(a) && std::isnan(b)); };
+    for (arma::uword k = 0; k < n_sel; ++k)
     {
-        const std::string &nm = nodes.name[sel[k]];
-        const double dk = direction.is_empty() ? NAN : direction[direction.n_elem == 1 ? 0 : k];
-        if (!given.count(nm))
+        const std::string &nm = N.name[sel[k]];
+        terminal t{nm, value(length, k), value(spacing, k), value(speed, k), value(direction, k), !append && !start.is_empty(), arma::vec()};
+        if (t.has_start)
+            t.start = start.col(start.n_cols == 1 ? 0 : k);
+        const auto it = t_of.find(nm);
+        if (it == t_of.end())
         {
-            names.push_back(nm);
-            given[nm] = dk;
+            t_of[nm] = terms.size();
+            terms.push_back(t);
+            continue;
         }
-        else if (!(dk == given[nm]) && !(std::isnan(dk) && std::isnan(given[nm])))
-            throw std::invalid_argument("Input 'direction' has different values for nodes of the name '" + nm + "'.");
+        const terminal &o = terms[it->second];
+        const char *bad = nullptr;
+        if (!same(o.length, t.length))
+            bad = "length";
+        else if (!same(o.spacing, t.spacing))
+            bad = "spacing";
+        else if (!same(o.speed, t.speed))
+            bad = "speed";
+        else if (!same(o.direction, t.direction))
+            bad = "direction";
+        else if (t.has_start && arma::any(o.start != t.start))
+            bad = "start";
+        if (bad != nullptr)
+            throw std::invalid_argument("Input '" + std::string(bad) + "' has different values for nodes of the name '" + nm + "'.");
     }
 
-    // The points of the tracks relative to the first position, before anything is changed
+    // New names for existing terminals: 'name' for one, name1, name2, ... for several; they must be unique
+    if (!append && !name.empty())
+    {
+        std::unordered_map<std::string, std::string> renamed;
+        for (size_t t = 0; t < terms.size(); ++t)
+            renamed[terms[t].name] = terms.size() == 1 ? name : name + std::to_string(t + 1);
+        for (const auto &kv : renamed)
+        {
+            check_node_name(kv.second);
+            for (arma::uword i = 0; i < N.n_node(); ++i)
+                if (N.name[i] == kv.second && !renamed.count(N.name[i]))
+                    throw std::invalid_argument("Input 'name': the name '" + kv.second + "' is used by another node.");
+        }
+        for (std::string &nm : N.name)
+            if (renamed.count(nm))
+                nm = renamed[nm];
+        for (terminal &t : terms)
+            t.name = renamed[t.name];
+        t_of.clear();
+        for (size_t t = 0; t < terms.size(); ++t)
+            t_of[terms[t].name] = t;
+    }
+
+    // The points of the tracks relative to the start, before the rows are changed
     struct gen
     {
         double az = 0.0;
         arma::mat rel; // [3, n]
     };
-    std::unordered_map<std::string, gen> G;
-    for (const std::string &nm : names)
+    std::vector<gen> G(terms.size());
+    for (size_t t = 0; t < terms.size(); ++t)
     {
+        const terminal &T = terms[t];
         // One stream per name: std::mt19937_64 seeded with the hash of the seed and the key. Uniform numbers use the upper 53
         // bits of an output, normal numbers the Box-Muller method (qd_rng_*), so a seed gives the same track on all platforms.
         // The first draw is the start direction; it is drawn also when the direction is given, so that the shape of a street
         // for a seed does not depend on it
-        std::mt19937_64 rng = qd_rng(seed >= 0 ? qd_layout_seed_hash(seed, "track|" + nm) : (arma::sword)-1);
-        gen g;
+        std::mt19937_64 rng = qd_rng(seed >= 0 ? qd_layout_seed_hash(seed, "track|" + T.name) : (arma::sword)-1);
+        gen &g = G[t];
         const double u = qd_rng_uniform(rng);
-        g.az = std::isnan(given[nm]) ? two_pi * u : given[nm]; // Random: [0, 2 pi), so random circles run counter-clockwise
+        g.az = std::isnan(T.direction) ? two_pi * u : T.direction; // Random: [0, 2 pi), so random circles run counter-clockwise
+        const bool dflt_len = std::isnan(T.length) || T.length == 0.0;
         if (is_point)
         {
             g.az = wrap_pi(g.az);
@@ -877,8 +938,8 @@ void quadriga_lib::generate_track(layout_nodes &nodes, const uint_list &i_node, 
         }
         else if (type == "linear")
         {
-            const double L = length > 0.0 ? length : 1.0;
-            const arma::uword ns = std::isnan(spacing) ? 1 : n_steps(L, spacing, 1);
+            const double L = dflt_len ? 1.0 : T.length;
+            const arma::uword ns = std::isnan(T.spacing) ? 1 : n_steps(L, T.spacing, 1);
             g.rel.zeros(3, ns + 1);
             for (arma::uword k = 0; k <= ns; ++k)
             {
@@ -888,8 +949,8 @@ void quadriga_lib::generate_track(layout_nodes &nodes, const uint_list &i_node, 
         }
         else if (type == "circular")
         {
-            const double L = length > 0.0 ? length : two_pi * 10.0, r = L / two_pi;
-            const arma::uword ns = std::isnan(spacing) ? 128 : n_steps(L, spacing, 3);
+            const double L = dflt_len ? two_pi * 10.0 : T.length, r = L / two_pi;
+            const arma::uword ns = std::isnan(T.spacing) ? 128 : n_steps(L, T.spacing, 3);
             const double sgn = g.az >= 0.0 ? 1.0 : -1.0; // The sign of the direction as given sets the sense of rotation
             g.rel.zeros(3, ns + 1); // The last point stays 0: the circle is closed
             for (arma::uword k = 0; k < ns; ++k)
@@ -900,28 +961,29 @@ void quadriga_lib::generate_track(layout_nodes &nodes, const uint_list &i_node, 
             }
         }
         else
-            g.rel = street_points(rng, length > 0.0 ? length : 1000.0, std::isnan(spacing) ? 1.0 : spacing, g.az, len_min, len_mu,
-                                  len_std, radius, p_turn);
-        G[nm] = std::move(g);
+            g.rel = street_points(rng, dflt_len ? 1000.0 : T.length, std::isnan(T.spacing) ? 1.0 : T.spacing, g.az, sv[0], sv[1], sv[2],
+                                  sv[3], sv[4]);
     }
 
+    const arma::uword nn = N.n_node();
     // Speed of each changed node
     std::vector<char> is_gen(nn, 0);
     std::vector<double> node_speed(nn, 0.0);
     bool any_speed = false;
     for (arma::uword i = 0; i < nn; ++i)
     {
-        is_gen[i] = G.count(nodes.name[i]) ? 1 : 0;
+        is_gen[i] = t_of.count(N.name[i]) ? 1 : 0;
         if (!is_gen[i])
             continue;
-        const double old = nodes.speed.is_empty() ? 0.0 : nodes.speed[nodes.offset[i]];
+        const double old = N.speed.is_empty() ? 0.0 : N.speed[N.offset[i]];
         const bool old_ok = std::isfinite(old) && old > 0.0;
-        if (!std::isnan(speed))
-            node_speed[i] = speed;
+        const double spd_i = terms[t_of[N.name[i]]].speed;
+        if (!std::isnan(spd_i))
+            node_speed[i] = spd_i;
         else if (old_ok)
             node_speed[i] = old;
         else if (!is_point)
-            throw std::invalid_argument(who(nodes, i) + "input 'speed' is NaN, but the first row has no speed > 0 that a track can keep.");
+            throw std::invalid_argument(who(N, i) + "input 'speed' is NaN, but the first row has no speed > 0 that a track can keep.");
         any_speed = any_speed || node_speed[i] != 0.0;
     }
 
@@ -931,56 +993,56 @@ void quadriga_lib::generate_track(layout_nodes &nodes, const uint_list &i_node, 
     for (arma::uword i = 0; i < nn; ++i)
     {
         offset[i] = src.size();
-        const arma::uword first = nodes.offset[i];
-        n_new[i] = is_gen[i] ? G[nodes.name[i]].rel.n_cols : nodes.n_row(i);
+        const arma::uword first = N.offset[i];
+        n_new[i] = is_gen[i] ? G[t_of[N.name[i]]].rel.n_cols : N.n_row(i);
         for (arma::uword r = 0; r < n_new[i]; ++r)
             src.push_back(is_gen[i] ? first : first + r);
     }
-    const arma::uword N = (arma::uword)src.size();
+    const arma::uword n_rows = (arma::uword)src.size();
 
-    arma::mat pos(3, N), ori(3, N), dir;
+    arma::mat pos(3, n_rows), ori(3, n_rows), dir;
     arma::vec spd, tim, d2d;
     arma::s32_vec ind, flr;
     std::vector<std::string> scen;
-    std::vector<std::vector<std::string>> extra(nodes.extra.size());
-    const bool want_dir = !nodes.direction.is_empty() || is_point, want_speed = !nodes.speed.is_empty() || any_speed;
+    std::vector<std::vector<std::string>> extra(N.extra.size());
+    const bool want_dir = !N.direction.is_empty() || is_point, want_speed = !N.speed.is_empty() || any_speed;
     if (want_dir)
-        dir.set_size(2, N);
+        dir.set_size(2, n_rows);
     if (want_speed)
-        spd.set_size(N);
-    if (!nodes.time.is_empty())
-        tim.set_size(N);
-    if (!nodes.d2d_in.is_empty())
-        d2d.set_size(N);
-    if (!nodes.indoor.is_empty())
-        ind.set_size(N);
-    if (!nodes.floor.is_empty())
-        flr.set_size(N);
-    if (!nodes.scenario.empty())
-        scen.resize(N);
+        spd.set_size(n_rows);
+    if (!N.time.is_empty())
+        tim.set_size(n_rows);
+    if (!N.d2d_in.is_empty())
+        d2d.set_size(n_rows);
+    if (!N.indoor.is_empty())
+        ind.set_size(n_rows);
+    if (!N.floor.is_empty())
+        flr.set_size(n_rows);
+    if (!N.scenario.empty())
+        scen.resize(n_rows);
     for (auto &e : extra)
-        e.resize(N);
-    for (arma::uword r = 0; r < N; ++r)
+        e.resize(n_rows);
+    for (arma::uword r = 0; r < n_rows; ++r)
     {
         const arma::uword s = src[r];
-        pos.col(r) = nodes.pos.col(s);
-        ori.col(r) = nodes.orientation.col(s);
+        pos.col(r) = N.pos.col(s);
+        ori.col(r) = N.orientation.col(s);
         if (want_dir)
-            dir(0, r) = nodes.direction.is_empty() ? NAN : nodes.direction(0, s), dir(1, r) = nodes.direction.is_empty() ? NAN : nodes.direction(1, s);
+            dir(0, r) = N.direction.is_empty() ? NAN : N.direction(0, s), dir(1, r) = N.direction.is_empty() ? NAN : N.direction(1, s);
         if (want_speed)
-            spd[r] = nodes.speed.is_empty() ? 0.0 : nodes.speed[s];
+            spd[r] = N.speed.is_empty() ? 0.0 : N.speed[s];
         if (!tim.is_empty())
-            tim[r] = nodes.time[s];
+            tim[r] = N.time[s];
         if (!d2d.is_empty())
-            d2d[r] = nodes.d2d_in[s];
+            d2d[r] = N.d2d_in[s];
         if (!ind.is_empty())
-            ind[r] = nodes.indoor[s];
+            ind[r] = N.indoor[s];
         if (!flr.is_empty())
-            flr[r] = nodes.floor[s];
+            flr[r] = N.floor[s];
         if (!scen.empty())
-            scen[r] = nodes.scenario[s];
+            scen[r] = N.scenario[s];
         for (size_t e = 0; e < extra.size(); ++e)
-            extra[e][r] = nodes.extra[e][s];
+            extra[e][r] = N.extra[e][s];
     }
 
     // The generated nodes
@@ -988,9 +1050,10 @@ void quadriga_lib::generate_track(layout_nodes &nodes, const uint_list &i_node, 
     {
         if (!is_gen[i])
             continue;
-        const gen &g = G[nodes.name[i]];
+        const terminal &T = terms[t_of[N.name[i]]];
+        const gen &g = G[t_of[N.name[i]]];
         const arma::uword n = n_new[i], o = offset[i];
-        const arma::vec p0 = nodes.pos.col(nodes.offset[i]);
+        const arma::vec p0 = T.has_start ? T.start : arma::vec(N.pos.col(N.offset[i]));
         for (arma::uword k = 0; k < n; ++k)
         {
             pos.col(o + k) = p0 + g.rel.col(k);
@@ -1001,7 +1064,7 @@ void quadriga_lib::generate_track(layout_nodes &nodes, const uint_list &i_node, 
             if (want_dir)
                 dir(0, o + k) = is_point ? g.az : NAN, dir(1, o + k) = is_point ? 0.0 : NAN;
         }
-        if (!is_point && !is_relative(nodes, i)) // The orientation follows the motion (as set_orientation without "force")
+        if (!is_point && !is_relative(N, i)) // The orientation follows the motion (as set_orientation without "force")
         {
             arma::mat T;
             if (track_orientation(pos, o, n, T))
@@ -1020,15 +1083,16 @@ void quadriga_lib::generate_track(layout_nodes &nodes, const uint_list &i_node, 
     if (!dir.is_empty() && all_nan(dir.memptr(), dir.n_cols, 2))
         dir.reset(); // No node has a direction any more
 
-    nodes.pos = std::move(pos);
-    nodes.orientation = std::move(ori);
-    nodes.direction = std::move(dir);
-    nodes.speed = std::move(spd);
-    nodes.time = std::move(tim);
-    nodes.d2d_in = std::move(d2d);
-    nodes.indoor = std::move(ind);
-    nodes.floor = std::move(flr);
-    nodes.scenario = std::move(scen);
-    nodes.extra = std::move(extra);
-    nodes.offset = std::move(offset);
+    N.pos = std::move(pos);
+    N.orientation = std::move(ori);
+    N.direction = std::move(dir);
+    N.speed = std::move(spd);
+    N.time = std::move(tim);
+    N.d2d_in = std::move(d2d);
+    N.indoor = std::move(ind);
+    N.floor = std::move(flr);
+    N.scenario = std::move(scen);
+    N.extra = std::move(extra);
+    N.offset = std::move(offset);
+    nodes = std::move(N);
 }

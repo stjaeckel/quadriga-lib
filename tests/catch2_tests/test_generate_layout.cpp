@@ -39,7 +39,7 @@ namespace
 const double D = arma::datum::pi / 180.0;
 const double NaN = arma::datum::nan;
 const double KMH = 1.0 / 3.6;
-using opts = std::unordered_map<std::string, std::vector<double>>;
+using opts = std::unordered_map<std::string, double>;
 
 bool has(const std::string &text, const std::string &part) { return text.find(part) != std::string::npos; }
 
@@ -109,9 +109,9 @@ arma::vec field(const quadriga_lib::layout &L, const std::string &key, double di
 
 quadriga_lib::layout gen(const std::string &type, arma::uword n_ut, const arma::vec &spacing = {}, const arma::vec &grid = {},
                          const arma::vec &area = {}, const arma::vec &bs = {}, const arma::vec &ut = {}, const arma::vec &indoor = {},
-                         const opts &o = {}, bool per_cell = true, arma::sword seed = 7)
+                         const opts &o = {}, bool per_cell = true, arma::sword seed = 7, bool urllc = false)
 {
-    return quadriga_lib::generate_layout(type, n_ut, {}, spacing, grid, area, bs, ut, indoor, o, {}, qdt_flags({{"global", !per_cell}}), seed);
+    return quadriga_lib::generate_layout(type, n_ut, {}, spacing, grid, area, bs, ut, indoor, {}, qdt_flags({{"global", !per_cell}, {"urllc", urllc}}), o, {}, seed);
 }
 
 // Bound of five standard deviations for a share p of n UTs whose states come from one field with 50 m correlation over
@@ -149,15 +149,16 @@ double share_of(const quadriga_lib::layout &L, int state)
 TEST_CASE("generate_layout - input validation")
 {
     auto G = [](const std::string &type, const arma::vec &spacing = {}, const arma::vec &grid = {}, const arma::vec &area = {},
-                const arma::vec &bs = {}, const arma::vec &ut = {}, const arma::vec &indoor = {}, const opts &o = {}, arma::sword seed = 1)
-    { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, 1, {}, spacing, grid, area, bs, ut, indoor, o, {}, {}, seed); }); };
+                const arma::vec &bs = {}, const arma::vec &ut = {}, const arma::vec &indoor = {}, const opts &o = {}, arma::sword seed = 1,
+                const quadriga_lib::flag_list &fl = {})
+    { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, 1, {}, spacing, grid, area, bs, ut, indoor, {}, fl, o, {}, seed); }); };
 
     CHECK(G("UMa", {}, {1.0}) == "");
-    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 1, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, "nosuchflag", 1); }) ==
-          "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'global'.");
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 1, {}, {}, {1.0}, {}, {}, {}, {}, {}, "nosuchflag", {}, {}, 1); }) ==
+          "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'global', 'urllc'.");
     CHECK(G("uma", {NaN, NaN}, {1.0, NaN, NaN}, {NaN, NaN, NaN}, {NaN, NaN, NaN}, {NaN, NaN, NaN, NaN, NaN, NaN}, {NaN, NaN, NaN, NaN}) == "");
     CHECK(G("InH_Open", {20.0, 20.0}, {6.0, 2.0, 1.0}, {120.0, 50.0}) == "");
-    CHECK(G("SMa", {}, {0.0}, {}, {}, {}, {0.5, NaN, NaN, 3.5}, {{"p_residential", {0.5}}}) == "");
+    CHECK(G("SMa", {}, {0.0}, {}, {}, {}, {0.5, NaN, NaN, 3.5}, {{"p_residential", 0.5}}) == "");
 
     SECTION("type")
     {
@@ -183,7 +184,7 @@ TEST_CASE("generate_layout - input validation")
         CHECK(has(G("SMa", {}, {0.0}, {}, {}, {}, {NaN, NaN, 5.0}), "'max floors'"));
         CHECK(has(G("RMa", {}, {0.0}, {}, {}, {}, {NaN, NaN, NaN, 3.5}), "'floor height'"));
         CHECK(has(G("InF_SL", {}, {}, {}, {}, {}, {0.5}), "'indoor ratio'"));
-        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {}, {{"p_residential", {0.5}}}), "'p_residential'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {}, {{"p_residential", 0.5}}), "'p_residential'"));
     }
     SECTION("values")
     {
@@ -208,25 +209,24 @@ TEST_CASE("generate_layout - input validation")
     }
     SECTION("options")
     {
-        CHECK(has(G("SMa", {}, {0.0}, {}, {}, {}, {}, {{"abc", {1.0}}}), "unknown"));
-        CHECK(has(G("SMa", {}, {0.0}, {}, {}, {}, {}, {{"p_residential", {0.5, 0.5}}}), "'p_residential'"));
-        CHECK(has(G("SMa", {}, {0.0}, {}, {}, {}, {}, {{"p_residential", {1.5}}}), "'p_residential'"));
+        CHECK(has(G("SMa", {}, {0.0}, {}, {}, {}, {}, {{"abc", 1.0}}), "unknown"));
+        CHECK(has(G("SMa", {}, {0.0}, {}, {}, {}, {}, {{"p_residential", 1.5}}), "'p_residential'"));
     }
     SECTION("ITU-R M.2412 options")
     {
-        CHECK(G("M.2412_UrbanMacro", {}, {}, {}, {}, {}, {}, {{"config", {2.0}}, {"service", {1.0}}}) == "");
-        CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {}, {{"config", {4.0}}}), "'config'"));
-        CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {}, {{"config", {1.5}}}), "'config'"));
-        CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {}, {{"config", {1.0, 2.0}}}), "'config'"));
-        CHECK(has(G("M.2412_UrbanMacro", {}, {}, {}, {}, {}, {}, {{"config", {3.0}}}), "'config'"));
-        CHECK(has(G("M.2412_UrbanMacro", {}, {}, {}, {}, {}, {}, {{"service", {3.0}}}), "'service'"));
-        CHECK(has(G("M.2412_Rural", {}, {}, {}, {}, {}, {}, {{"service", {1.0}}}), "'service'"));
-        CHECK(has(G("M.2412_DenseUrban", {}, {}, {}, {}, {}, {}, {{"h_micro", {10.0}}}), "'h_micro'"));
-        CHECK(has(G("M.2412_DenseUrban", {}, {}, {}, {}, {}, {}, {{"config", {3.0}}, {"h_micro", {NaN}}}), "'h_micro'"));
-        CHECK(has(G("M.2412_DenseUrban", {}, {}, {}, {}, {}, {}, {{"config", {3.0}}, {"h_micro", {0.0}}}), "'h_micro'"));
-        CHECK(has(G("M.2412_DenseUrban", {}, {}, {}, {}, {}, {}, {{"config", {3.0}}, {"h_micro", {-5.0}}}), "'h_micro'"));
-        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {}, {{"config", {1.0}}}), "'config'"));
-        CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {}, {{"lane_width", {3.0}}}), "'lane_width'"));
+        CHECK(G("M.2412_UrbanMacro", {}, {}, {}, {}, {}, {}, {{"config", 2.0}}) == "");
+        CHECK(G("M.2412_UrbanMacro", {}, {}, {}, {}, {}, {}, {{"config", 2.0}}, 1, "urllc") == "");
+        CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {}, {{"config", 4.0}}), "'config'"));
+        CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {}, {{"config", 1.5}}), "'config'"));
+        CHECK(has(G("M.2412_UrbanMacro", {}, {}, {}, {}, {}, {}, {{"config", 3.0}}), "'config'"));
+        CHECK(G("M.2412_UrbanMacro", {}, {}, {}, {}, {}, {}, {{"service", 2.0}}) == "Input 'options' has an unknown key ('service'); use the flag 'urllc'.");
+        CHECK(G("M.2412_Rural", {}, {}, {}, {}, {}, {}, {}, 1, "urllc") == "Flag 'urllc' is not used by the preset 'M.2412_Rural'.");
+        CHECK(has(G("M.2412_DenseUrban", {}, {}, {}, {}, {}, {}, {{"h_micro", 10.0}}), "'h_micro'"));
+        CHECK(has(G("M.2412_DenseUrban", {}, {}, {}, {}, {}, {}, {{"config", 3.0}, {"h_micro", NaN}}), "'h_micro'"));
+        CHECK(has(G("M.2412_DenseUrban", {}, {}, {}, {}, {}, {}, {{"config", 3.0}, {"h_micro", 0.0}}), "'h_micro'"));
+        CHECK(has(G("M.2412_DenseUrban", {}, {}, {}, {}, {}, {}, {{"config", 3.0}, {"h_micro", -5.0}}), "'h_micro'"));
+        CHECK(has(G("UMa", {}, {1.0}, {}, {}, {}, {}, {{"config", 1.0}}), "'config'"));
+        CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {}, {{"lane_width", 3.0}}), "'lane_width'"));
         CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {}, {{"xyz", {3.0}}}), "unknown"));
         CHECK(has(G("M.2412_InH", {}, {}, {}, {}, {}, {0.5}), "'indoor ratio'"));
         CHECK(has(G("M.2412_UrbanMacro", {}, {}, {}, {}, {}, {NaN, 4.0}), "'min floors'"));
@@ -235,9 +235,9 @@ TEST_CASE("generate_layout - input validation")
     {
         auto V = [](const std::string &type, arma::uword n_ut, const arma::vec &spacing = {}, const arma::vec &grid = {}, const arma::vec &area = {},
                     const arma::vec &bs = {}, const arma::vec &ut = {}, const arma::vec &indoor = {}, const opts &o = {})
-        { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, n_ut, {}, spacing, grid, area, bs, ut, indoor, o, {}, {}, 1); }); };
+        { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, n_ut, {}, spacing, grid, area, bs, ut, indoor, {}, {}, o, {}, 1); }); };
         CHECK(V("37.885_Highway", 0) == "");
-        CHECK(V("37.885_Urban", 0, {433.0, 250.0}, {}, {1299.0, 750.0}, {}, {1.5, NaN, 10.0, 0.0, 0.0, 0.0}, {}, {{"p_truck", {0.5}}}) == "");
+        CHECK(V("37.885_Urban", 0, {433.0, 250.0}, {}, {1299.0, 750.0}, {}, {1.5, NaN, 10.0, 0.0, 0.0, 0.0}, {}, {{"p_truck", 0.5}}) == "");
         CHECK(has(V("37.885_Highway", 1), "'n_ut'"));
         CHECK(has(V("37.885_Urban", 5), "'n_ut'"));
         CHECK(has(V("37.885_Highway", 0, {100.0}), "'d_x'"));
@@ -250,12 +250,12 @@ TEST_CASE("generate_layout - input validation")
         CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {0.5}), "'indoor ratio'"));
         CHECK(has(V("37.885_Highway", 0, {}, {}, {0.0}), "'length'"));
         CHECK(has(V("37.885_Urban", 0, {15.0, 250.0}), "(20 m wide")); // Narrower than the street (20 m)
-        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"p_truck", {1.5}}}), "'p_truck'"));
-        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"n_lane", {0.0}}}), "'n_lane'"));
-        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"n_lane", {1.5}}}), "'n_lane'"));
-        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"lane_width", {0.0}}}), "'lane_width'"));
-        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"config", {1.0}}}), "'config'"));
-        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"p_residential", {0.5}}}), "'p_residential'"));
+        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"p_truck", 1.5}}), "'p_truck'"));
+        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"n_lane", 0.0}}), "'n_lane'"));
+        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"n_lane", 1.5}}), "'n_lane'"));
+        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"lane_width", 0.0}}), "'lane_width'"));
+        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"config", 1.0}}), "'config'"));
+        CHECK(has(V("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"p_residential", 0.5}}), "'p_residential'"));
         CHECK(has(V("37.885_Highway", 0, {}, {}, {1.0e9}), "vehicles")); // More than 10^7 vehicles
     }
     SECTION("seed")
@@ -266,7 +266,7 @@ TEST_CASE("generate_layout - input validation")
     {
         // UTs: at most 1e7 in total, also when n_ut times the number of cells (57) wraps around in 64 bits
         auto N = [](arma::uword n_ut, bool per_cell)
-        { return qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", n_ut, {}, {}, {}, {}, {}, {}, {}, {}, {}, qdt_flags({{"global", !per_cell}}), 1); }); };
+        { return qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", n_ut, {}, {}, {}, {}, {}, {}, {}, {}, qdt_flags({{"global", !per_cell}}), {}, {}, 1); }); };
         CHECK(has(N(323627089012448274ULL, true), "'n_ut'"));
         CHECK(has(N(200000, true), "'n_ut'"));
         CHECK(has(N(10000001, false), "'n_ut'"));
@@ -721,7 +721,7 @@ TEST_CASE("generate_layout - RMa and SMa car UTs and building classes")
     CHECK(std::abs(n_f2 / n_res - 0.5) < 5.0 * std::sqrt(0.25 / n_res));
 
     // p_residential = 0: all building UTs commercial
-    const auto C = gen("SMa", 3, {}, {1.0}, {}, {}, {}, {}, {{"p_residential", {0.0}}});
+    const auto C = gen("SMa", 3, {}, {1.0}, {}, {}, {}, {}, {{"p_residential", 0.0}});
     CHECK(share_of(C, 3) == 0.0);
 }
 
@@ -819,29 +819,29 @@ TEST_CASE("generate_layout - UTs at given positions")
     // The placed UTs come first; the random UTs keep x and y (floor and heading follow the renamed UT); the same as
     // drop_terminals with ut_pos
     const arma::mat P = {{100.0, -150.0}, {50.0, 80.0}, {1.5, NaN}};
-    const auto A = quadriga_lib::generate_layout("UMa", 2, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, {}, 11);
-    const auto B = quadriga_lib::generate_layout("UMa", 2, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, {}, 11, P);
+    const auto A = quadriga_lib::generate_layout("UMa", 2, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, {}, {}, 11);
+    const auto B = quadriga_lib::generate_layout("UMa", 2, {}, {}, {1.0}, {}, {}, {}, {}, P, {}, {}, {}, 11);
     REQUIRE(B.rx.n_node() == A.rx.n_node() + 2);
     CHECK(arma::approx_equal(B.rx.pos.cols(0, 1).rows(0, 1), P.rows(0, 1), "absdiff", 0.0));
     CHECK(B.rx.pos(2, 0) == 1.5);
     CHECK(B.rx.pos(2, 1) >= 1.5); // NaN z: the UMa rule (outdoor 1.5 m or a floor)
     CHECK(arma::approx_equal(B.rx.pos.submat(0, 2, 1, B.rx.pos.n_cols - 1), A.rx.pos.rows(0, 1), "absdiff", 1.0e-9));
     CHECK(B.rx.name[0] == "UT1");
-    auto D = quadriga_lib::generate_layout("UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, {}, 11);
-    quadriga_lib::drop_terminals(D, 2, {}, {}, {}, {}, {}, 11, P);
+    auto D = quadriga_lib::generate_layout("UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, {}, {}, 11);
+    quadriga_lib::drop_terminals(D, 2, {}, {}, {}, P, {}, {}, 11);
     CHECK(qd_layout_diff(B, D) == "");
 
     // Only placed UTs with n_ut = 0; errors: a UT at a site or at a wrap image, the road presets, the shape
-    const auto W = quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, 1);
+    const auto W = quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, {}, 1);
     REQUIRE(W.wrap.n_cols == 2);
-    CHECK(quadriga_lib::generate_layout("UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, {}, 11, P).rx.n_node() == 2);
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, 1, arma::mat(arma::vec{0.0, 0.0, 25.0})); }),
+    CHECK(quadriga_lib::generate_layout("UMa", 0, {}, {}, {1.0}, {}, {}, {}, {}, P, {}, {}, {}, 11).rx.n_node() == 2);
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, arma::mat(arma::vec{0.0, 0.0, 25.0}), {}, {}, {}, 1); }),
               "Input 'ut_pos': the UT of column 0 is at the position of site 'BS1'"));
-    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, 1, arma::mat(arma::vec{W.wrap(0, 0), W.wrap(1, 0), 25.0})); }),
+    CHECK(has(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, arma::mat(arma::vec{W.wrap(0, 0), W.wrap(1, 0), 25.0}), {}, {}, {}, 1); }),
               "at the position of site 'BS1'"));
-    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 1, arma::mat(arma::vec{0.0, 0.0, 1.5})); }) ==
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {}, arma::mat(arma::vec{0.0, 0.0, 1.5}), {}, {}, {}, 1); }) ==
           "Input 'ut_pos' cannot be used with the road presets.");
-    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, 1, arma::mat(arma::vec{1.0, 2.0})); }) ==
+    CHECK(qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 0, {}, {}, {0.0}, {}, {}, {}, {}, arma::mat(arma::vec{1.0, 2.0}), {}, {}, {}, 1); }) ==
           "Input 'ut_pos' must have 3 rows (x, y, z), but has 2.");
 }
 
@@ -891,10 +891,8 @@ TEST_CASE("generate_layout - ITU-R M.2412 presets")
     for (const auto &p : rows)
     {
         INFO(p.preset << " config " << p.config << " service " << p.service);
-        opts o = {{"config", {p.config}}};
-        if (!std::isnan(p.service))
-            o["service"] = std::vector<double>(1, p.service);
-        const auto L = gen(p.preset, 2, {}, {}, {}, {}, {}, {}, o);
+        const opts o = {{"config", p.config}};
+        const auto L = gen(p.preset, 2, {}, {}, {}, {}, {}, {}, o, true, 7, p.service == 2.0);
         const auto S = qd_layout_sites(L.tx);
         REQUIRE(S.name.size() == 19);
         REQUIRE(L.tx.n_node() == 57);
@@ -936,12 +934,12 @@ TEST_CASE("generate_layout - ITU-R M.2412 presets")
     }
 
     // Shares with 10 UTs per TRxP (570 UTs): Rural config C and URLLC
-    const auto R = gen("M.2412_Rural", 10, {}, {}, {}, {}, {}, {}, {{"config", {3.0}}});
+    const auto R = gen("M.2412_Rural", 10, {}, {}, {}, {}, {}, {}, {{"config", 3.0}});
     CHECK(std::abs(share_of(R, 1) - 0.4) < share_bound(0.4, 570.0, hex_area(19.0, 6000.0)));
     CHECK(std::abs(share_of(R, 2) - 0.2) < share_bound(0.2, 570.0, hex_area(19.0, 6000.0)));
     CHECK(std::abs(share_of(R, 0) - 0.4) < share_bound(0.4, 570.0, hex_area(19.0, 6000.0)));
     // URLLC and Dense Urban config A: the d2D-out rule lowers the building share (share_low); RMa has no such rule
-    const auto U = gen("M.2412_UrbanMacro", 10, {}, {}, {}, {}, {}, {}, {{"service", {2.0}}});
+    const auto U = gen("M.2412_UrbanMacro", 10, {}, {}, {}, {}, {}, {}, {}, true, 7, true);
     const double b_u = share_bound(0.2, 570.0, hex_area(19.0, 500.0));
     CHECK(share_of(U, 1) > share_low(0.2, annulus_share(500.0, 35.0, 25.0)) - b_u);
     CHECK(share_of(U, 1) < 0.2 + b_u);
@@ -955,7 +953,7 @@ TEST_CASE("generate_layout - ITU-R M.2412 presets")
     // Defaults: config A (1), service mMTC (1)
     auto first_isd = [](const quadriga_lib::layout &L) { return std::hypot(L.tx.pos(0, 3) - L.tx.pos(0, 0), L.tx.pos(1, 3) - L.tx.pos(1, 0)); };
     CHECK(std::abs(first_isd(gen("M.2412_UrbanMacro", 0)) - 500.0) < 1.0e-9);
-    CHECK(std::abs(first_isd(gen("M.2412_UrbanMacro", 0, {}, {}, {}, {}, {}, {}, {{"config", {2.0}}})) - 1732.0) < 1.0e-9);
+    CHECK(std::abs(first_isd(gen("M.2412_UrbanMacro", 0, {}, {}, {}, {}, {}, {}, {{"config", 2.0}})) - 1732.0) < 1.0e-9);
     CHECK(std::abs(first_isd(gen("M.2412_Rural", 0)) - 1732.0) < 1.0e-9);
     CHECK(gen("M.2412_DenseUrban", 0).tx.n_node() == 57);
 
@@ -965,7 +963,7 @@ TEST_CASE("generate_layout - ITU-R M.2412 presets")
     for (double c : {1.0, 2.0, 3.0})
     {
         INFO("InH config " << c);
-        const auto H = gen("M.2412_InH", 2, {}, {}, {}, {}, {}, {}, {{"config", {c}}});
+        const auto H = gen("M.2412_InH", 2, {}, {}, {}, {}, {}, {}, {{"config", c}});
         REQUIRE(H.tx.n_node() == 12);
         std::set<std::pair<long, long>> want, got;
         for (int i = 0; i < 6; ++i)
@@ -1001,7 +999,7 @@ TEST_CASE("generate_layout - M.2412 Dense Urban micro layer")
     // other (twice the UMi minimum distance, TR 38.901 Table 7.2-1). The micro sites form no cells: a macro TRxP cell
     // gets n_ut UTs for its own and for each of its micro TRxPs, and the UTs keep 10 m from the micro sites (to d2D-out
     // indoors)
-    const auto L = gen("M.2412_DenseUrban", 1, {}, {}, {}, {}, {}, {}, {{"config", {3.0}}});
+    const auto L = gen("M.2412_DenseUrban", 1, {}, {}, {}, {}, {}, {}, {{"config", 3.0}});
     const auto S = qd_layout_sites(L.tx);
     REQUIRE(S.name.size() == 19 + 171);
     REQUIRE(L.tx.n_node() == 57 + 171);
@@ -1065,13 +1063,13 @@ TEST_CASE("generate_layout - M.2412 Dense Urban micro layer")
     }
     CHECK(ok);
     // In total: 50 UTs over the macro cells
-    CHECK(gen("M.2412_DenseUrban", 50, {}, {}, {}, {}, {}, {}, {{"config", {3.0}}}, false).rx.n_node() == 50);
+    CHECK(gen("M.2412_DenseUrban", 50, {}, {}, {}, {}, {}, {}, {{"config", 3.0}}, false).rx.n_node() == 50);
 
     // UT states (Table 5 b): 80 % in buildings with floors 3 (n_fl - 1) + 1.5, N_fl ~ U(4, 8), at 3 km/h; 20 % in cars at
     // 30 km/h and 1.5 m. 600 UTs in total, uniform over the cluster. The d2D-out rule lowers the building share
     // (share_low); its area fraction a is counted on a 10 m grid over the cluster: E = points >= 35 m from the macro and
     // >= 10 m from the micro sites (all images), R = points of E within 35 + 25 m of a macro or 10 + 25 m of a micro site
-    const auto P = gen("M.2412_DenseUrban", 600, {}, {}, {}, {}, {}, {}, {{"config", {3.0}}}, false, 3);
+    const auto P = gen("M.2412_DenseUrban", 600, {}, {}, {}, {}, {}, {}, {{"config", 3.0}}, false, 3);
     REQUIRE(P.rx.n_node() == 600);
     const auto SP = qd_layout_sites(P.tx);
     double nE = 0.0, nR = 0.0;
@@ -1111,13 +1109,13 @@ TEST_CASE("generate_layout - M.2412 Dense Urban micro layer")
     CHECK(ok);
 
     // Seeds: equal seeds give equal layouts, other seeds other micro sites
-    CHECK(qd_layout_diff(L, gen("M.2412_DenseUrban", 1, {}, {}, {}, {}, {}, {}, {{"config", {3.0}}})) == "");
-    CHECK(!arma::approx_equal(L.tx.pos, gen("M.2412_DenseUrban", 1, {}, {}, {}, {}, {}, {}, {{"config", {3.0}}}, true, 8).tx.pos, "absdiff", 1.0));
+    CHECK(qd_layout_diff(L, gen("M.2412_DenseUrban", 1, {}, {}, {}, {}, {}, {}, {{"config", 3.0}})) == "");
+    CHECK(!arma::approx_equal(L.tx.pos, gen("M.2412_DenseUrban", 1, {}, {}, {}, {}, {}, {}, {{"config", 3.0}}, true, 8).tx.pos, "absdiff", 1.0));
 
     // A small ISD: the cells of 100 m hold their sites (a cell whose sites block each other is placed again)
     for (arma::sword sd = 1; sd <= 2; ++sd)
     {
-        const auto Q = gen("M.2412_DenseUrban", 0, {100.0}, {}, {}, {}, {}, {}, {{"config", {3.0}}}, true, sd);
+        const auto Q = gen("M.2412_DenseUrban", 0, {100.0}, {}, {}, {}, {}, {}, {{"config", 3.0}}, true, sd);
         CHECK(Q.tx.n_node() == 228);
     }
 
@@ -1131,13 +1129,13 @@ TEST_CASE("generate_layout - M.2412 Dense Urban micro layer")
     // of its micro TRxPs. Without scenarios, ut entry 1 is the minimum distance to all sites (as in generate_layout with
     // the same entry); with UMa on the macro and UMi on the micro sites, the rules of generate_layout: 35 m from the
     // macro sites and 10 m from the micro sites, both to d2D-out for building UTs
-    auto D2 = gen("M.2412_DenseUrban", 0, {}, {}, {}, {}, {}, {}, {{"config", {3.0}}});
+    auto D2 = gen("M.2412_DenseUrban", 0, {}, {}, {}, {}, {}, {}, {{"config", 3.0}});
     auto D3 = D2;
     D3.tx.scenario.assign(228, "UMi");
     std::fill(D3.tx.scenario.begin(), D3.tx.scenario.begin() + 57, "UMa");
-    quadriga_lib::drop_terminals(D2, 1, {}, {NaN, 20.0}, {}, {}, {}, 4);
-    quadriga_lib::drop_terminals(D3, 1, {}, {}, {}, {}, {}, 4);
-    const auto G2 = gen("M.2412_DenseUrban", 1, {}, {}, {}, {}, {NaN, 20.0}, {}, {{"config", {3.0}}});
+    quadriga_lib::drop_terminals(D2, 1, {}, {NaN, 20.0}, {}, {}, {}, {}, 4);
+    quadriga_lib::drop_terminals(D3, 1, {}, {}, {}, {}, {}, {}, 4);
+    const auto G2 = gen("M.2412_DenseUrban", 1, {}, {}, {}, {}, {NaN, 20.0}, {}, {{"config", 3.0}});
     for (const quadriga_lib::layout *X : std::vector<const quadriga_lib::layout *>{&D2, &D3, &G2})
     {
         REQUIRE(X->rx.n_node() == 228);
@@ -1161,11 +1159,11 @@ TEST_CASE("generate_layout - M.2412 Dense Urban micro layer")
     CHECK(D3.rx.indoor.n_elem == 228);
     // In total: n_ut UTs over the macro cells
     auto D4 = D2;
-    quadriga_lib::drop_terminals(D4, 50, {}, {}, {}, {}, "global", 4);
+    quadriga_lib::drop_terminals(D4, 50, {}, {}, {}, {}, "global", {}, 4);
     CHECK(D4.rx.n_node() == 50);
 
     // Option h_micro
-    const auto H = gen("M.2412_DenseUrban", 0, {}, {}, {}, {}, {}, {}, {{"config", {3.0}}, {"h_micro", {6.0}}});
+    const auto H = gen("M.2412_DenseUrban", 0, {}, {}, {}, {}, {}, {}, {{"config", 3.0}, {"h_micro", 6.0}});
     CHECK(arma::all(H.tx.pos.row(2).cols(57, 227) == 6.0));
     CHECK(arma::all(H.tx.pos.row(2).cols(0, 56) == 25.0));
 }
@@ -1255,7 +1253,7 @@ TEST_CASE("generate_layout - TR 37.885 road layouts")
     }
     CHECK(arma::all(L.rx.speed == 0.0));
     // Trucks only: 15 m steps, 133 per lane (15 n <= 2000), antenna at 3 m
-    L = gen("37.885_Highway", 0, {}, {}, {}, {}, {NaN, NaN, 0.0}, {}, {{"p_truck", {1.0}}});
+    L = gen("37.885_Highway", 0, {}, {}, {}, {}, {NaN, NaN, 0.0}, {}, {{"p_truck", 1.0}});
     lanes = lanes_of(L);
     for (const auto &kv : lanes)
         CHECK(kv.second.size() == 133);
@@ -1265,7 +1263,7 @@ TEST_CASE("generate_layout - TR 37.885 road layouts")
     // 2 m^2) with e = exp(-2 / m), m = 140 km/h x 2 s; P(gap = 2 m) = 1 - e. The mean within four standard deviations of
     // its own sample, P(gap = 2 m) within five of the binomial; the gap across x = +-L/2 is left out, the one gap per lane
     // that closes the loop (shorter, at a random place) stays in and is negligible against the bound
-    L = gen("37.885_Highway", 0, {}, {}, {20000.0}, {}, {}, {}, {{"p_truck", {0.3}}});
+    L = gen("37.885_Highway", 0, {}, {}, {20000.0}, {}, {}, {}, {{"p_truck", 0.3}});
     CHECK(L.wrap(0, 0) == 20000.0);
     lanes = lanes_of(L);
     std::vector<double> all;
@@ -1291,7 +1289,7 @@ TEST_CASE("generate_layout - TR 37.885 road layouts")
     CHECK(std::abs(nt / nv - 0.3) < 5.0 * std::sqrt(0.21 / nv));
 
     // Options: 2 lanes per direction of 3 m: y = +-1.5, +-4.5
-    L = gen("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"lane_width", {3.0}}, {"n_lane", {2.0}}});
+    L = gen("37.885_Highway", 0, {}, {}, {}, {}, {}, {}, {{"lane_width", 3.0}, {"n_lane", 2.0}});
     std::set<long> ys;
     for (arma::uword i = 0; i < L.rx.n_node(); ++i)
         ys.insert(std::lround(1000.0 * L.rx.pos(1, i)));
@@ -1338,7 +1336,7 @@ TEST_CASE("generate_layout - TR 37.885 road layouts")
     }
 
     // Spacing and area: 2 x 2 streets at +-250 m and +-150 m; one lane per direction of 3 m
-    L = gen("37.885_Urban", 0, {500.0, 300.0}, {}, {1000.0, 600.0}, {}, {}, {}, {{"n_lane", {1.0}}, {"lane_width", {3.0}}});
+    L = gen("37.885_Urban", 0, {500.0, 300.0}, {}, {1000.0, 600.0}, {}, {}, {}, {{"n_lane", 1.0}, {"lane_width", 3.0}});
     std::set<std::pair<long, long>> want2;
     for (double c : {-250.0, 250.0})
         want2.insert({std::lround(1000.0 * (c + 1.5)), 90000}), want2.insert({std::lround(1000.0 * (c - 1.5)), -90000});
@@ -1507,7 +1505,7 @@ TEST_CASE("generate_layout - a building UT above floor 1000 throws")
     // Floor of a given height h with the floor height f: round((h - 1.5) / f) + 1; 2997 m is floor 1000, 3000 m floor 1001
     auto G = [](double h, double f)
     {
-        return qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{h}, arma::vec{1.0, NaN, NaN, f}, {}, {}, {}, 1); });
+        return qd_layout_throws([&] { quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{h}, arma::vec{1.0, NaN, NaN, f}, {}, {}, {}, {}, 1); });
     };
     CHECK(G(2997.0, 3.0) == "");
     CHECK(G(0.0, 3.0) == "");
@@ -1515,27 +1513,27 @@ TEST_CASE("generate_layout - a building UT above floor 1000 throws")
     CHECK(has(G(3000.0, 3.0), "floor above 1000"));
     CHECK(has(G(1e10, 3.0), "floor above 1000"));
     CHECK(has(G(20.0, 1e-9), "floor above 1000"));
-    const auto L = quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{2997.0}, arma::vec{1.0}, {}, {}, {}, 1);
+    const auto L = quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{2997.0}, arma::vec{1.0}, {}, {}, {}, {}, 1);
     CHECK(arma::all(L.rx.floor == 1000));
-    const auto Lz = quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{-10.0}, arma::vec{1.0}, {}, {}, {}, 1);
+    const auto Lz = quadriga_lib::generate_layout("UMa", 1, {}, {}, {0.0}, {}, {}, arma::vec{-10.0}, arma::vec{1.0}, {}, {}, {}, {}, 1);
     CHECK(arma::all(Lz.rx.floor == 1)); // Below 1.5 m: floor 1
 }
 
 TEST_CASE("generate_layout - scenpar: one value per key at all BS nodes")
 {
-    const auto L = quadriga_lib::generate_layout("UMa", 1, {}, {}, {1.0}, {}, {}, {}, {}, {}, {{"SF_sigma", 0.0}, {"GR_enabled", 1.0}}, {}, 3);
+    const auto L = quadriga_lib::generate_layout("UMa", 1, {}, {}, {1.0}, {}, {}, {}, {}, {}, {}, {}, {{"SF_sigma", 0.0}, {"GR_enabled", 1.0}}, 3);
     REQUIRE(L.tx.scenpar_override.size() == 2);
     CHECK(L.tx.scenpar_override.at("SF_sigma").n_elem == L.tx.n_node());
     CHECK(arma::all(L.tx.scenpar_override.at("SF_sigma") == 0.0));
     CHECK(arma::all(L.tx.scenpar_override.at("GR_enabled") == 1.0));
 
     // InF: a value replaces that of the preset, the other preset value stays
-    const auto F = quadriga_lib::generate_layout("InF_SL", 1, {}, {}, {}, {}, {}, {}, {}, {}, {{"absTOA_Lmax", 50.0}}, {}, 3);
+    const auto F = quadriga_lib::generate_layout("InF_SL", 1, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {{"absTOA_Lmax", 50.0}}, 3);
     CHECK(arma::all(F.tx.scenpar_override.at("absTOA_Lmax") == 50.0));
     CHECK(F.tx.scenpar_override.count("DS_VS") == 1);
 
     auto thr = [](const std::string &type, const std::unordered_map<std::string, double> &sp)
-    { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, 0, {}, {}, {}, {}, {}, {}, {}, {}, sp); }); };
+    { return qd_layout_throws([&] { quadriga_lib::generate_layout(type, 0, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, sp); }); };
     CHECK(thr("UMa", {{"Foo", 1.0}}) == "Input 'scenpar': 'Foo' is not a scenario parameter.");
     CHECK(thr("UMa", {{"IO_state_lambda", 1.0}}) == "Input 'scenpar': the layout functions do not read the scenario parameter 'IO_state_lambda'.");
     CHECK(thr("UMa", {{"SF_sigma", NAN}}) == "Input 'scenpar': the value of 'SF_sigma' must be finite.");

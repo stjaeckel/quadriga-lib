@@ -12,11 +12,11 @@ SECTION!*/
 
 /*!MD
 # SCREEN_LOSS
-Loss of rays by rectangular screens near the receiver (TR 38.901 clause 7.6.4.2, blockage model B)
+Loss of rays by rectangular screens near the receiver
 
-- Computes the knife-edge loss of TR 38.901 eqs. (7.6-29) and (7.6-30) for each ray, screen and frequency, and sums
-  the losses of all screens in dB. Screens model humans, vehicles and other blockers (Table 7.6.4.2-5); their
-  positions, sizes and motion are inputs of the caller
+- Computes the knife-edge loss of blockage model B (TR 38.901 clause 7.6.4.2, eqs. (7.6-29) and (7.6-30)) for each ray,
+  screen and frequency, and sums the losses of all screens in dB. Screens model humans, vehicles and other blockers
+  (Table 7.6.4.2-5); their positions, sizes and motion are inputs of the caller
 - Each screen is turned about its centre to face the ray, with horizontal top and bottom edges. The edge distances
   are those of the screen centre in ray coordinates: along the direction from the Rx towards the source of the ray
   (`aoa`, `eoa`), horizontal across it (along `(-sin(aoa), cos(aoa), 0)`, also for a vertical ray), and

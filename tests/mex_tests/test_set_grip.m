@@ -7,7 +7,7 @@ function test_set_grip
 % Scope: argument and output handling, 1-based node indices, defaults, error paths.
 % The shares, the antennas and the orientations are tested in the Catch2 suite (test_set_grip.cpp).
 
-L = quadriga_lib.generate_layout( 'UMi', 1, 7e9, [], [], [], [], [], [], [], [], [], 1 );
+L = quadriga_lib.generate_layout( 'UMi', 1, 7e9, [], [], [], [], [], [], [], [], [], [], 1 );
 n = numel( L.rx.name );
 
 %% Basic call: all terminals, TR shares, given seed

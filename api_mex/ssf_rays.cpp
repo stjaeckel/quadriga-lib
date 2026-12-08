@@ -13,8 +13,10 @@ SECTION!*/
 
 /*!MD
 # SSF_RAYS
-Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10, clauses 7.6.2.2, 7.6.14.1.3, 7.6.16)
+Rays of a set of links from their clusters
 
+- TR 38.901 clause 7.5 steps 7 to 10, with the rays of large bandwidths and arrays (clause 7.6.2.2), the visibility
+  regions at the BS (clause 7.6.14.1.3) and the polarization power variability (clause 7.6.16)
 - Splits the clusters of [[ssf_clusters]] into rays and returns one ray struct per link (fields in [[gbsm_rays]]):
   delays, coefficient powers, angles, polarization transfer matrices with initial phases, path types and tap indices;
   `fbs_pos`, `lbs_pos` and `fallback` stay empty (see [[ssf_scatterers]])
@@ -43,8 +45,8 @@ Ray parameters of a set of links at the drop (TR 38.901 clause 7.5 steps 7 to 10
 | Polarization | XPR and four initial phases per ray (steps 9, 10) | as `'38.901'` | rotation model of QuaDRiGa: one phase, XPR per ray and per cluster |
 | c_DS, cluster ESD | at frequency `i_freq` | at frequency `i_freq` | mean over the frequencies |
 
-- `NumSubPaths` other than 20 (TR offsets): the offsets of QuaDRiGa-NG (the MATLAB QuaDRiGa fork that uses this
-  library) below 20 (mean 0, rms 1), Laplacian quantiles at the rms of Table 7.5-3 above 20; no sub-clusters
+- `NumSubPaths` other than 20 (TR offsets): below 20, the first values of a reordered Table 7.5-3, shifted to mean 0
+  and scaled to rms 1; above 20, Laplacian quantiles at the rms of Table 7.5-3; no sub-clusters
 - Sub-clusters (step 11): the two clusters of largest power at frequency `i_freq` (equal powers: lower index first),
   rays at the positions 1-10, 11-16 and 17-20 (TR rays 1-8, 19, 20; 9-12, 17, 18; 13-16); every tap is a contiguous
   block of rays

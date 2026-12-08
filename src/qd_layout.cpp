@@ -1532,7 +1532,7 @@ arma::uvec quadriga_lib::set_grip(
 ```
 // UT side spatial non-stationarity of TR 38.901 Table 7.8-6C, config A
 auto layout = quadriga_lib::generate_layout("UMi", 10, {7e9}, {}, {}, {}, {}, {}, {}, {},
-                                            {}, {}, 1);
+                                            {}, {}, {}, 1);
 arma::uvec grip = quadriga_lib::set_grip(layout, {{"locations", {1, 7, 3, 5}}});
 ```
 

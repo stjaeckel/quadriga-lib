@@ -1200,7 +1200,7 @@ namespace
                     v.push_back(x);
             }
             if (v.empty() && options.count(key[i]))
-                throw std::invalid_argument("Option '" + std::string(key[i]) + "' is not used by " + by + ".");
+                throw std::invalid_argument(i == 0 ? "Flag 'urllc' is not used by " + by + "." : "Option '" + std::string(key[i]) + "' is not used by " + by + ".");
             if (v.empty())
                 continue;
             std::string rule;
@@ -1208,7 +1208,7 @@ namespace
                 rule += (k == 0 ? "" : k + 1 == v.size() ? " or "
                                                          : ", ") +
                         std::to_string(v[k]);
-            rule += " for " + by + (i == 1 && pick[0] > 0 ? " with service " + std::to_string(pick[0]) : "");
+            rule += " for " + by + (i == 1 && pick[0] == 2 ? " with the flag 'urllc'" : "");
             pick[i] = (int)qd_option(options, key[i], 1.0, 1.0, 1000.0, false, true, rule);
             if (std::find(v.begin(), v.end(), pick[i]) == v.end())
                 throw std::invalid_argument("Option '" + std::string(key[i]) + "' must be " + rule + ".");
@@ -1261,11 +1261,11 @@ quadriga_lib::layout quadriga_lib::generate_layout(
     const double_list &bs = {},
     const double_list &ut = {},
     const double_list &indoor = {},
-    const std::unordered_map<std::string, std::vector<double>> &options = {},
-    const std::unordered_map<std::string, double> &scenpar = {},
+    const double_mat &ut_pos = {},
     const flag_list &flags = {},
-    arma::sword seed = -1,
-    const double_mat &ut_pos = {});
+    const std::unordered_map<std::string, double> &options = {},
+    const std::unordered_map<std::string, double> &scenpar = {},
+    arma::sword seed = -1);
 ```
 
 ## Inputs:
@@ -1297,29 +1297,34 @@ quadriga_lib::layout quadriga_lib::generate_layout(
 - **`indoor`** *(optional)* — `[indoor ratio, min floors, max floors, floor height]`: share of building UTs in [0, 1]
   (presets with O2I states); range of `N_fl`, whole numbers in [1, 1000] (UMi, UMa, Dense Urban); floor height in [m], >
   0 (UMi, UMa, SMa, Dense Urban)
-- **`options`** *(optional)* — One value per key: `p_residential` (SMa), the share of residential buildings in [0, 1];
-  `config` (M.2412), `service` (`M.2412_UrbanMacro`), `h_micro` (`M.2412_DenseUrban` config 3) in [m]; `lane_width` in
-  [m], `n_lane` (1 to 100), `p_truck` in [0, 1] (TR 37.885); other keys throw
-- **`scenpar`** *(optional)* — Overrides of scenario parameters (keys of [[conf_file_read]]), one finite value per key,
-  e.g. `{{"GR_enabled", 1.0}}`; stored in `layout.tx.scenpar_override` of all BS nodes, they apply to all link states
-  (LOS, NLOS, O2I). `NumClusters` may be set below the `NumClusters_min` of a conf. Keys that
-  the layout functions do not read (`IO_state_lambda`, `O2I_d2D_in_max`) throw; not for the road presets
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"global"`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell; no effect for the TR
-    37.885 presets
-- **`seed`** *(optional)* — Seed >= 0; -1 = system random device
 - **`ut_pos`** *(optional)* — UTs at given positions in [m], e.g. a line of positions from a site. They come first
   (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these. A NaN z
   gets the usual UT height (Notes); a UT within 1e-4 m of a site or of its wrap images has no link and throws; not for
   the road presets; `[3, n_pos]`
 
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"global"`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell; no effect for the TR
+    37.885 presets
+  - `"urllc"`: the URLLC configuration of `M.2412_UrbanMacro` (Notes); without it, mMTC; other presets throw
+- **`options`** *(optional)* — Settings of single presets, by name, one number each; a name the preset does not use
+  throws:
+  - `p_residential` (SMa): share of residential buildings, 0 to 1; default 0.9
+  - `config` (all M.2412 presets): configuration 1, 2 or 3 = A, B, C of the Report; default 1
+  - `h_micro` (`M.2412_DenseUrban` config 3): height of the micro sites in m; default 10
+  - `lane_width`, `n_lane`, `p_truck` (TR 37.885): lane width in m, lanes per direction (1 to 100), share of trucks
+    (0 to 1); default: the values of the preset, 0 trucks
+- **`scenpar`** *(optional)* — Overrides of scenario parameters (keys of [[conf_file_read]]), one finite value per key,
+  e.g. `{{"GR_enabled", 1.0}}`; stored in `layout.tx.scenpar_override` of all BS nodes, they apply to all link states
+  (LOS, NLOS, O2I). `NumClusters` may be set below the `NumClusters_min` of a conf. Keys that
+  the layout functions do not read (`IO_state_lambda`, `O2I_d2D_in_max`) throw; not for the road presets
+- **`seed`** *(optional)* — Seed >= 0; -1 = system random device
 ## Returns:
 - The layout, see [[layout]]
 
 ## Example:
 ```
 quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 10, {3.5e9}, {}, {}, {}, {},
-    {NAN, NAN, NAN, 0.0, 90.0}, {}, {}, {}, {}, 42);
+    {NAN, NAN, NAN, 0.0, 90.0}, {}, {}, {}, {}, {}, 42);
 quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 4, 1, 2}}});
 ```
 
@@ -1353,9 +1358,8 @@ quadriga_lib::set_antenna(L, "3gpp", {{"panel", {4, 4, 1, 2}}});
   - `M.2412_Rural`: as `RMa` with UT height 1.5 m; configs 1 and 2: 50 % in buildings, 50 % in cars at 120 km/h;
     config 3: ISD 6000 m, 40 % in buildings, 40 % outdoors, 20 % in cars at 30 km/h. With a given indoor ratio, config 3
     keeps one third of the other UTs in cars
-  - `M.2412_UrbanMacro`: BS height 25 m, UT height 1.5 m; option `service` 1 (mMTC, default): ISD 500 m (config 1) or
-    1732 m (config 2), 80 % in buildings, 3 km/h; 2 (URLLC, configs 1 and 2): ISD 500 m, 20 % in buildings, outdoors 30
-    km/h
+  - `M.2412_UrbanMacro`: BS height 25 m, UT height 1.5 m; mMTC (default): ISD 500 m (config 1) or 1732 m (config 2),
+    80 % in buildings, 3 km/h; URLLC (flag `"urllc"`, configs 1 and 2): ISD 500 m, 20 % in buildings, outdoors 30 km/h
   - The M.2412 layouts carry no scenario, so a new drop with [[drop_terminals]] reproduces the distances of the preset
     only with `ut` entry 1 (e.g. 35 m) or with the scenario `UMa` on the macro rows and `UMi` on the micro rows
 - **TR 37.885 presets** (Table A-1, clause 6.1.2, option A): roads and vehicles, no BSs; `n_ut` must be 0, the vehicles
@@ -1397,11 +1401,20 @@ MD!*/
 
 quadriga_lib::layout quadriga_lib::generate_layout(const std::string &type, arma::uword n_ut, const double_list &center_freq_in, const double_list &spacing_in,
                                                    const double_list &grid_in, const double_list &area_in, const double_list &bs_in, const double_list &ut_in,
-                                                   const double_list &indoor_in, const std::unordered_map<std::string, std::vector<double>> &options,
-                                                   const std::unordered_map<std::string, double> &scenpar, const flag_list &flags, arma::sword seed,
-                                                   const double_mat &ut_pos_in)
+                                                   const double_list &indoor_in, const double_mat &ut_pos_in, const flag_list &flags,
+                                                   const std::unordered_map<std::string, double> &options_in,
+                                                   const std::unordered_map<std::string, double> &scenpar, arma::sword seed)
 {
-    flags.check({"global"});
+    flags.check({"global", "urllc"});
+    qd_options options; // The internal form; the flag "urllc" selects the rows of service 2
+    for (const auto &kv : options_in)
+    {
+        if (kv.first == "service")
+            throw std::invalid_argument("Input 'options' has an unknown key ('service'); use the flag 'urllc'.");
+        options[kv.first] = {kv.second};
+    }
+    if (flags.has("urllc"))
+        options["service"] = {2.0};
     for (const auto &[key, value] : scenpar)
     {
         if (const std::string e = qd_layout::qd_scenpar_override_problem(key); !e.empty())
@@ -1489,10 +1502,10 @@ void quadriga_lib::drop_terminals(
     const double_list &bounds = {},
     const double_list &ut = {},
     const double_list &indoor = {},
-    const std::unordered_map<std::string, std::vector<double>> &options = {},
+    const double_mat &ut_pos = {},
     const flag_list &flags = {},
-    arma::sword seed = -1,
-    const double_mat &ut_pos = {});
+    const std::unordered_map<std::string, double> &options = {},
+    arma::sword seed = -1);
 ```
 
 ## Inputs:
@@ -1500,16 +1513,20 @@ void quadriga_lib::drop_terminals(
 - **`n_ut`** — UTs per cell, or in total with the flag `"global"`, at most 1e7 in total; 0 = no random UTs
 - **`bounds`** *(optional)* — `[x_min, x_max, y_min, y_max]` in [m], finite, `x_min < x_max`, `y_min < y_max`; required
   unless `layout.wrap` has two vectors or `n_ut` is 0
-- **`ut`**, **`indoor`**, **`options`** *(optional)* — As in [[generate_layout]]; an entry or option that no family of
-  the sites uses throws
+- **`ut`** *(optional)* — `[height, min distance, speed, bank, tilt, heading]` of the UTs, as in [[generate_layout]];
+  NaN or omitted = the rule of the scenario of each site
+- **`indoor`** *(optional)* — `[indoor ratio, min floors, max floors, floor height]`, as in [[generate_layout]]; an
+  entry that no scenario of the sites uses throws
+- **`ut_pos`** *(optional)* — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of
+  positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with
+  `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of its wrap
+  images has no link and throws; `[3, n_pos]`
+
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"global"`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell
+- **`options`** *(optional)* — `p_residential` (scenario SMa): share of residential buildings, 0 to 1, as in
+  [[generate_layout]]; other names throw (the other options of [[generate_layout]] set the preset layout, not the drop)
 - **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else the system random device
-- **`ut_pos`** *(optional)* — UTs at given positions in [m], in the coordinates of the Tx nodes, e.g. a line of positions from a
-  site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are
-  only these. A NaN z gets the usual UT height (Notes); a UT within 1e-4 m of a site or of its wrap images has no
-  link and throws; `[3, n_pos]`
-
 ## Notes:
 - **Cells**: the Voronoi regions of the sites (the Tx nodes of one name, at the position of their first row), with the
   wrap images when `layout.wrap` is set. A site with several sectors is split into wedges by the nearest sector heading
@@ -1541,9 +1558,12 @@ void quadriga_lib::drop_terminals(
 MD!*/
 
 void quadriga_lib::drop_terminals(layout &layout, arma::uword n_ut, const double_list &bounds_in, const double_list &ut_in, const double_list &indoor_in,
-                                  const std::unordered_map<std::string, std::vector<double>> &options, const flag_list &flags, arma::sword seed,
-                                  const double_mat &ut_pos_in)
+                                  const double_mat &ut_pos_in, const flag_list &flags, const std::unordered_map<std::string, double> &options_in,
+                                  arma::sword seed)
 {
+    qd_options options;
+    for (const auto &kv : options_in)
+        options[kv.first] = {kv.second};
     flags.check({"global"});
     const bool per_cell = !flags.has("global");
     const arma::vec &bounds = bounds_in.vec();

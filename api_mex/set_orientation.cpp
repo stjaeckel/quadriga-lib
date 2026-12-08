@@ -45,9 +45,9 @@ layout.rx = quadriga_lib.set_orientation( layout.rx, [0 0 0.5] );         % The 
 
 ## Notes:
 - **Tracks** (without `'force'`): forward differences between the rows, the last step repeated, or for a closed track the
-  step to the first row, as `qd_track.calc_orientation` of the NG library does; the angles are wrapped to [-π, π]. A
+  step to the first row; the angles are wrapped to [-π, π]. A
   step of zero length keeps the previous orientation, at the start the next one that exists. A vertical step has the
-  tilt -90° (up) or 90° (down) and keeps the previous heading (a deliberate deviation from NG, where it is 0). A rising
+  tilt -90° (up) or 90° (down) and keeps the previous heading. A rising
   track has a negative tilt; a track that does not move keeps its orientation (plus the offset)
 - **Point drops** (without `'force'`): without an offset, the orientation is not touched; random orientations are not
   generated here

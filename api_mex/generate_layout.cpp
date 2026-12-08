@@ -24,7 +24,7 @@ Network layout from a preset: BS sites and a drop of UTs
 ## Usage:
 ```
 layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, ...
-    options, scenpar, flags, seed, ut_pos );
+    ut_pos, flags, options, scenpar, seed );
 ```
 
 ## Inputs:
@@ -56,31 +56,36 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
 - **`indoor`** — `[indoor ratio, min floors, max floors, floor height]`: share of building UTs in [0, 1] (presets with
   O2I states); range of `N_fl`, whole numbers in [1, 1000] (UMi, UMa, Dense Urban); floor height in [m], > 0 (UMi, UMa,
   SMa, Dense Urban); default: `[]`
-- **`options`** — Struct with one value per field: `p_residential` (SMa), the share of residential buildings in [0, 1];
-  `config` (M.2412), `service` (`M.2412_UrbanMacro`), `h_micro` (`M.2412_DenseUrban` config 3) in [m]; `lane_width` in
-  [m], `n_lane` (1 to 100), `p_truck` in [0, 1] (TR 37.885); other fields raise an error; default: `[]`
-- **`scenpar`** — Struct of overrides of scenario parameters (fields of [[conf_file_read]]), one finite value per field,
-  e.g. `struct('GR_enabled', 1)`; stored in `layout.tx.scenpar_override` of all BS nodes, they apply to all link
-  states (LOS, NLOS, O2I). `NumClusters` may be set below the `NumClusters_min` of a conf.
-  Fields that the layout functions do not read (`IO_state_lambda`, `O2I_d2D_in_max`) raise an error; not for the
-  road presets; default: `[]`
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'global'`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell; no effect for the TR
-    37.885 presets
-- **`seed`** — Seed >= 0; -1 = system random device; default: -1
 - **`ut_pos`** — UTs at given positions in [m], e.g. a line of positions from a site. They come first (`UT1`, `UT2`, …
   in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these. A NaN z gets the usual UT
   height (Notes); a UT within 1e-4 m of a site or of its wrap images has no link and throws; not for the road presets;
   `[3, n_pos]`; default: `[]`
 
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
+  - `'global'`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell; no effect for the TR
+    37.885 presets
+  - `'urllc'`: the URLLC configuration of `M.2412_UrbanMacro` (Notes); without it, mMTC; other presets raise an error
+- **`options`** — Struct of settings of single presets, by field name, one number each; a field the preset does not
+  use raises an error; default: `[]`:
+  - `p_residential` (SMa): share of residential buildings, 0 to 1; default 0.9
+  - `config` (all M.2412 presets): configuration 1, 2 or 3 = A, B, C of the Report; default 1
+  - `h_micro` (`M.2412_DenseUrban` config 3): height of the micro sites in m; default 10
+  - `lane_width`, `n_lane`, `p_truck` (TR 37.885): lane width in m, lanes per direction (1 to 100), share of trucks
+    (0 to 1); default: the values of the preset, 0 trucks
+- **`scenpar`** — Struct of overrides of scenario parameters (fields of [[conf_file_read]]), one finite value per field,
+  e.g. `struct('GR_enabled', 1)`; stored in `layout.tx.scenpar_override` of all BS nodes, they apply to all link
+  states (LOS, NLOS, O2I). `NumClusters` may be set below the `NumClusters_min` of a conf.
+  Fields that the layout functions do not read (`IO_state_lambda`, `O2I_d2D_in_max`) raise an error; not for the
+  road presets; default: `[]`
+- **`seed`** — Seed >= 0; -1 = system random device; default: -1
 ## Outputs:
 - **`layout`** — Layout struct, fields in [[layout]]
 
 ## Example:
 ```
 layout = quadriga_lib.generate_layout( 'UMa', 10, 3.5e9, [], [], [], [], [NaN NaN NaN 0 90], ...
-    [], [], [], [], 42 );
+    [], [], [], [], [], 42 );
 layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) );
 ```
 
@@ -115,9 +120,8 @@ layout = quadriga_lib.set_antenna( layout, '3GPP', struct( 'panel', [4 4 1 2] ) 
   - `M.2412_Rural`: as `RMa` with UT height 1.5 m; configs 1 and 2: 50 % in buildings, 50 % in cars at 120 km/h;
     config 3: ISD 6000 m, 40 % in buildings, 40 % outdoors, 20 % in cars at 30 km/h. With a given indoor ratio, config 3
     keeps one third of the other UTs in cars
-  - `M.2412_UrbanMacro`: BS height 25 m, UT height 1.5 m; option `service` 1 (mMTC, default): ISD 500 m (config 1) or
-    1732 m (config 2), 80 % in buildings, 3 km/h; 2 (URLLC, configs 1 and 2): ISD 500 m, 20 % in buildings, outdoors 30
-    km/h
+  - `M.2412_UrbanMacro`: BS height 25 m, UT height 1.5 m; mMTC (default): ISD 500 m (config 1) or 1732 m (config 2),
+    80 % in buildings, 3 km/h; URLLC (flag `'urllc'`, configs 1 and 2): ISD 500 m, 20 % in buildings, outdoors 30 km/h
   - The M.2412 layouts carry no scenario, so a new drop with [[drop_terminals]] reproduces the distances of the preset
     only with `ut` entry 1 (e.g. 35 m) or with the scenario `UMa` on the macro rows and `UMi` on the micro rows
 - **TR 37.885 presets** (Table A-1, clause 6.1.2, option A): roads and vehicles, no BSs; `n_ut` must be 0, the vehicles
@@ -169,14 +173,14 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec spacing = qd_mex_layout_vec(nrhs, prhs, 3, "spacing"), grid = qd_mex_layout_vec(nrhs, prhs, 4, "grid");
     const arma::vec area = qd_mex_layout_vec(nrhs, prhs, 5, "area"), bs = qd_mex_layout_vec(nrhs, prhs, 6, "bs");
     const arma::vec ut = qd_mex_layout_vec(nrhs, prhs, 7, "ut"), indoor = qd_mex_layout_vec(nrhs, prhs, 8, "indoor");
-    const auto options = (nrhs < 10) ? std::unordered_map<std::string, std::vector<double>>() : qd_mex_layout_options(prhs[9], "options");
-    const auto scenpar = (nrhs < 11) ? std::unordered_map<std::string, double>() : qd_mex_struct2scenpar(prhs[10], "scenpar");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 12) ? nullptr : prhs[11], {}, "flags");
-    const arma::sword seed = (nrhs < 13) ? -1 : (arma::sword)qd_mex_get_seed(prhs[12], "seed");
-    const arma::mat ut_pos = (nrhs < 14) ? arma::mat() : qd_mex_get_Mat<double>(prhs[13], false, "ut_pos");
+    const arma::mat ut_pos = (nrhs < 10) ? arma::mat() : qd_mex_get_Mat<double>(prhs[9], false, "ut_pos");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 11) ? nullptr : prhs[10], {}, "flags");
+    const auto options = (nrhs < 12) ? std::unordered_map<std::string, double>() : qd_mex_layout_options(prhs[11], "options");
+    const auto scenpar = (nrhs < 13) ? std::unordered_map<std::string, double>() : qd_mex_struct2scenpar(prhs[12], "scenpar");
+    const arma::sword seed = (nrhs < 14) ? -1 : (arma::sword)qd_mex_get_seed(prhs[13], "seed");
 
     quadriga_lib::layout layout;
-    CALL_QD(layout = quadriga_lib::generate_layout(type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, options, scenpar, flags, seed, ut_pos));
+    CALL_QD(layout = quadriga_lib::generate_layout(type, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, ut_pos, flags, options, scenpar, seed));
 
     plhs[0] = qd_mex_layout2struct(layout);
 }

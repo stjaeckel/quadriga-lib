@@ -78,7 +78,7 @@ namespace
 
     // Ray offsets per unit cluster spread (TR 38.901 Table 7.5-3 and its extension to M != 20), ascending
     // - M = 20: the 20 values of Table 7.5-3 (TR ray 2k - 1 = +a_k, ray 2k = -a_k)
-    // - M < 20: o = the first M values of the reordered table of QuaDRiGa-NG, alpha = (o - mean(o)) / rms(o - mean(o));
+    // - M < 20: o = the first M values of a reordered Table 7.5-3, alpha = (o - mean(o)) / rms(o - mean(o));
     //   M = 1 gives 0
     // - M > 20: Laplacian quantiles q_k = -ln(2·(1 - j_k / (M + 1))), j_k = M - K + k, k = 1 ... K = floor(M / 2);
     //   the set {0 if M is odd, +-q_k} scaled to the rms of Table 7.5-3
@@ -527,7 +527,7 @@ namespace
     // - c_ZSD: the mean of eq. (7.5-20) over fc
     // - Angles (rotation model): the direction of azimuth c_az·alpha_az and elevation -c_el·alpha_el, rotated about
     //   the y-axis by -el_c and then about the z-axis by phi_c (cluster angles)
-    // - Polarization (rotation model of QuaDRiGa-NG): X = 10·lg(XPR LSP) + 0.1·sigma·x with x of block 4
+    // - Polarization (rotation model): X = 10·lg(XPR LSP) + 0.1·sigma·x with x of block 4
     //   (per ray) or 13 (per cluster); gamma = atan(10^(-X_ray/20)), kappa = atan(10^(-X_cluster/20)); J = e^(j·Phi)·
     //   [[cos(gamma)·e^(-j·kappa), sin(gamma)·e^(j·kappa)], [sin(gamma)·e^(-j·kappa), -cos(gamma)·e^(j·kappa)]],
     //   transposed when the Rx is the owner end: the end of larger z, then x, then y, ties within 1 mm; Tx if all tie

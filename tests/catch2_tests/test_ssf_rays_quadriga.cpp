@@ -5,7 +5,7 @@
 // Diagnostic output: off by default. QD_DIAG_GBSM=1 prints the tables of this file (see qd_test_diag.hpp).
 
 // Tests of ssf_rays with the method "quadriga" (one geometry for all frequencies, QuaDRiGa ray delays, the rotation
-// angle model, the rotation polarisation model of QuaDRiGa-NG with its owner end), the polarisation power variability
+// angle model, the rotation polarisation model with its owner end), the polarisation power variability
 // of TR 38.901 clause 7.6.16 with the TR methods; swap reciprocity of the TR methods and "quadriga" with dual-mobility
 // random values; the input checks of "quadriga".
 // Oracles: ref_rays_qd of qd_test_rays.hpp (typed from the model description), closed forms in the cases (zero-mean
@@ -273,7 +273,7 @@ TEST_CASE("ssf_rays - rotation angle model equals additive at the horizon and ke
     }
 }
 
-TEST_CASE("ssf_rays - rotation polarisation model is QuaDRiGa-NG's matrix with the owner-end rule")
+TEST_CASE("ssf_rays - rotation polarisation model matrix with the owner-end rule")
 {
     // One link per position pair, Rx = Tx + (dz, dx, dy); the owner end has the larger z, then x, then y, with ties
     // within 1 mm, and is the Tx if all three tie. NLOS rays: J = e^(j·Phi)·[[c·e^(-j·kappa), s·e^(j·kappa)],
