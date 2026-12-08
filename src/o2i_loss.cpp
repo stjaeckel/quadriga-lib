@@ -20,20 +20,11 @@ SECTION!*/
 # o2i_loss
 O2I building or car penetration loss of a set of UTs
 
-- Draws for each UT one of the given penetration-loss models (TR 38.901 clause 7.4.3) and evaluates its loss at each
-  carrier frequency; the caller adds `loss_dB` to the path loss of the UT
-- Models of TR 38.901 v19.5.0: `low`, `high`, `low_A` (Table 7.4.3-2 with the materials of Table 7.4.3-1),
-  `legacy_6GHz` (Table 7.4.3-3, single-frequency UMa and UMi below 6 GHz), `car` and `car_metal` (clause 7.4.3.2,
-  metallized windows)
-- Model of UT `u`: the smallest `j` with `rnd(u, 0) < w_0 + ... + w_j`, else the last model with a weight > 0; a model
-  with weight 0 is never chosen
-- Indoor distance: the minimum of columns 1 and 2 of `rnd` times `d2d_in_max` (`low`, `high`, `low_A`, clause
-  7.4.3.1), column 1 times `d2d_in_max` (`legacy_6GHz`), 0 for the car models
-- Draw `rnd` with [[sos_rand]] and [[sos_randn]] at the correlation distances of TR 38.901 clause 7.6.3.3: 50 m
-  for column 0, 25 m for columns 1 and 2, 10 m for column 3
-- TR applicability (Table 7.4.3-2): RMa `low` only, InF `high` only, UMa and UMi `low` and `high`, SMa `low`,
-  `high` and `low_A`. SMa has 90 % residential and 10 % commercial buildings (Table 7.2-5) with different maximum
-  indoor distances: call `o2i_loss` once per building type
+- A UT inside a building or a car receives the signal through walls, windows or the car body, which costs power. This
+  function draws for each UT one of the given penetration-loss models (TR 38.901 clause 7.4.3) and evaluates its loss at
+  each carrier frequency, and on request the indoor distance of the UT from the wall
+- Add `loss_dB` to the path loss of the UT; pass `d2D - d2d_in` to [[los_probability]]
+- Draw `rnd` with [[sos_rand]] and [[sos_randn]], so that nearby UTs get similar losses (Notes)
 
 ## Declaration:
 ```
@@ -49,12 +40,14 @@ arma::mat quadriga_lib::o2i_loss(
 
 ## Inputs:
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
-- **`rnd`** — Random values per UT: columns 0 to 2 Uniform in [0, 1] (model choice, two indoor distances), column
-  3 Normal(0,1), finite (deviation `sigma_P`, car loss); `[n_ut, 4]`, `n_ut = 0` allowed
-- **`models`** — Models to mix, names as listed above; `[n_model]`
+- **`rnd`** — Random values per UT: columns 0 to 2 Uniform in [0, 1] (model choice, two indoor distances), column 3
+  Normal(0,1), finite (deviation `sigma_P`, car loss); `[n_ut, 4]`, `n_ut = 0` allowed
+- **`models`** — Models to mix, of TR 38.901 v19.5.0: `low`, `high`, `low_A` (Table 7.4.3-2 with the materials of Table
+  7.4.3-1), `legacy_6GHz` (Table 7.4.3-3, single-frequency UMa and UMi below 6 GHz), `car` and `car_metal` (clause
+  7.4.3.2, metallized windows); `[n_model]`
 - **`weights`** — Probability of each model, finite and >= 0, sum 1 within 1e-6; `[n_model]`
-- **`d2d_in_max`** *(optional)* — Maximum indoor 2D distance in [m], finite and >= 0 (key `O2I_d2D_in_max`; TR: 25 m
-  for UMa, UMi and SMa commercial buildings, 10 m for RMa and SMa residential buildings)
+- **`d2d_in_max`** *(optional)* — Maximum indoor 2D distance in [m], finite and >= 0 (key `O2I_d2D_in_max`; TR: 25 m for
+  UMa, UMi and SMa commercial buildings, 10 m for RMa and SMa residential buildings)
 
 ## Outputs:
 - **`d2d_in`** *(optional)* — Indoor 2D distance in [m], 0 for the car models; `[n_ut]`
@@ -62,6 +55,17 @@ arma::mat quadriga_lib::o2i_loss(
 
 ## Returns:
 - Penetration loss `loss_dB` in [dB]; `[n_ut, n_freq]`
+
+## Notes:
+- **Model choice**: UT `u` gets the smallest `j` with `rnd(u, 0) < w_0 + ... + w_j`, else the last model with a weight >
+  0; a model with weight 0 is never chosen
+- **Indoor distance**: the minimum of columns 1 and 2 of `rnd` times `d2d_in_max` (`low`, `high`, `low_A`, clause
+  7.4.3.1), column 1 times `d2d_in_max` (`legacy_6GHz`), 0 for the car models
+- **Spatial consistency**: draw the columns of `rnd` at the correlation distances of TR 38.901 clause 7.6.3.3: 50 m for
+  column 0, 25 m for columns 1 and 2, 10 m for column 3
+- **TR applicability** (Table 7.4.3-2): RMa `low` only, InF `high` only, UMa and UMi `low` and `high`, SMa `low`, `high`
+  and `low_A`. SMa has 90 % residential and 10 % commercial buildings (Table 7.2-5) with different maximum indoor
+  distances: call `o2i_loss` once per building type
 
 ## See also:
 - [[los_probability]] (uses the outdoor distance `d2D - d2d_in`)

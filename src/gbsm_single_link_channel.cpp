@@ -29,41 +29,16 @@ SECTION!*/
 # gbsm_single_link_channel
 Channel coefficients of one link at one frequency over one segment
 
-- Computes the MIMO coefficients of one link with its antennas over the `n_snap` snapshots of one segment at
-  `rays.center_freq(i_freq)`: per snapshot, the paths of [[ssf_paths]] at the snapshot positions with the link
-  gain and K-factor ratio of the snapshot, for the kept rays (power > 0 at `i_freq`, plus LOS and GR); then
-  `ray_loss_dB` attenuates single rays without changing the kept rays, the taps or their delay weights
-- Mobility `"phase"`: [[get_channels_planar]] with the arrays at the positions of `rays` and the orientations of the
-  snapshot; delays, path lengths and angles stay those of the ray-data positions. `"drift"`: [[get_channels_spherical]]
-  with the arrays at the positions and orientations of the snapshot. Without either flag, the method of `rays` decides:
-  phase for the TR methods, drift for `"quadriga"`
-- Visibility regions (`vis_region` of the rays, flag `"sns"` of [[ssf_rays]], TR 38.901 clause 7.6.14.1.3): each
-  ray reaches Tx element `e` with the amplitude factor $\sqrt{\alpha_e}$, $\alpha_e = \exp(-C d_e / D)$, C = 13 (eq.
-  (7.6-58)), per element and ray before the port weights (input `tx_element_gain` of [[get_channels_planar]] or
-  [[get_channels_spherical]]), computed per distinct Tx orientation; d_e is the distance of the element from the visible
-  rectangle a × b, D the distance from the inner corner of the rectangle to the opposite corner of the array
-  - Each Tx array maps the region to its own axes: horizontal, the direction of largest spread of its element
-    positions in the local x-y plane, vertical, the local z-axis, with W and H the spans of [[calc_aperture]]; the
-    visible side is the end of the horizontal axis that points to the azimuth of the region (in the GCS, with
-    `tx_orientation`) and the upper or lower end of the vertical axis, so co-sited sectors share the region but see it
-    from their own orientation; a single element or a point array gives α = 1
-- Taps (without `"rays"`): the rays summed per tap index, taps in ascending index, one tap per distinct index of the
-  kept rays (fixed per call); LOS and GR taps are present whenever `rays` holds them, also at zero power. The delay of a
-  tap per element pair is the mean of the rays' delays weighted by `rays.power` at `i_freq` (equal weights where they
-  sum to 0)
-- Taps are exact at the phase center for `"38.901"` and `"38.901_MF"` (the rays of a tap share one delay); for
-  `"quadriga"` and the `_LB` methods only
-  at the carrier: a tap sums rays of different delays and is frequency-selective within the band, so use `"rays"` for
-  wide bands. Flag `"rays"`: one path per kept ray in ray order, exact at any bandwidth, the form of the QRT route; the
-  path data are those of `ssf_paths` at the snapshot for these rays
-- `n_snap` is the largest column count of the positions and orientations (1 if all are omitted); each has 1 or `n_snap`
-  columns, `link_gain_dB` and `kf_ratio` 1 or `n_snap` entries (per snapshot at `i_freq`, while `ssf_paths` takes one
-  per frequency), `ray_loss_dB` 1 or `n_snap` columns; one column or entry applies to all snapshots. A static link
-  with a gain per snapshot repeats its position
-- Powers are not renormalized, and `initial_position` of the result stays 0. Validity limits: see `ssf_paths`
-- Throws `std::invalid_argument` for an invalid `tx_array` or `rx_array`,
-  invalid `rays` (the `is_valid()` message), `"drift"` without scatterers or with a GR ray at moved ends without
-  permittivity or below z = 0, and a column or entry count other than 1 or `n_snap`
+- Computes the channel of one link between two antenna arrays from its rays ([[gbsm_rays]]) at one frequency, over the
+  snapshots of one segment: Tx and Rx positions and orientations along a short track on which the rays stay valid. Each
+  snapshot gets the link gain and K-factor ratio of its position
+- Output form: taps, the rays summed per tap index as in TR 38.901, or with the flag `"rays"` one path per ray, which is
+  exact at any bandwidth
+- Mobility, how the paths follow moving ends: `"phase"` (plane waves; delays and angles stay fixed, the phases turn) or
+  `"drift"` (spherical waves; the scatterers stay fixed, delays and angles follow the ends). Without either flag, the
+  method of `rays` decides: `"phase"` for the TR methods, `"drift"` for `"quadriga"`
+- The result also reports how far the ends moved relative to the validity limit of the mobility (entries `limit`,
+  `ratio` and `ratio_total`); a new segment, i.e. new rays, is needed beyond it
 
 ## Declaration:
 ```
@@ -93,23 +68,23 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
     for `"quadriga"`; not together with `"phase"`
   - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
   - `"absolute"`: include the LOS delay in all delays (`"phase"`: of the ray-data positions)
-- **`i_freq`** *(optional)* — Frequency index in `rays.center_freq`, 0-based; ray data of the TR methods hold
-  one frequency: 0
-- **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx positions in [m]; omitted: the positions of `rays`;
-  `[3, n_snap]`, `[3, 1]` or `[1, 3]`
+- **`i_freq`** *(optional)* — Frequency index in `rays.center_freq`, 0-based; ray data of the TR methods hold one
+  frequency: 0
+- **`tx_pos`**, **`rx_pos`** *(optional)* — Tx and Rx positions in [m]; omitted: the positions of `rays`; `[3, n_snap]`,
+  `[3, 1]` or `[1, 3]`
 - **`tx_orientation`**, **`rx_orientation`** *(optional)* — Euler angles (bank, tilt, heading) in [rad]; omitted: 0;
   `[3, n_snap]`, `[3, 1]` or `[1, 3]`
 - **`kf_ratio`** *(optional)* — KF(snapshot) / KF(drop) at `i_freq`, >= 0; omitted: 1; `[n_snap]` or `[1]`
 - **`ray_loss_dB`** *(optional)* — Extra loss per ray at `i_freq` in [dB], applied after the K-factor rescale, e.g. of
-  [[screen_loss]]; positive values attenuate (a loss, unlike `link_gain_dB`), a negative value is a gain, Inf gives
-  zero power, NaN and -Inf throw; one row per ray of `rays`, also for rays that are not kept (no effect); omitted: 0;
+  [[screen_loss]]; positive values attenuate (a loss, unlike `link_gain_dB`), a negative value is a gain, Inf gives zero
+  power, NaN and -Inf throw; one row per ray of `rays`, also for rays that are not kept (no effect); omitted: 0;
   `[n_ray, n_snap]` or `[n_ray, 1]`
 
 ## Returns:
-- Channel object: `center_freq` `[1]`; `tx_pos`, `rx_pos` (the snapshot positions), `tx_orientation`,
-  `rx_orientation` `[3, n_snap]`; per snapshot `coeff`, `delay` `[n_rx, n_tx, n_tap]` (taps) or
-  `[n_rx, n_tx, n_path]` (`"rays"`); `"rays"` also `path_gain`, `path_length`, `polmat`, `path_angles`
-  and in `"drift"` `fbs_pos`, `lbs_pos`; `par_names`, `par_data` with the entries below
+- Channel object: `center_freq` `[1]`; `tx_pos`, `rx_pos` (the snapshot positions), `tx_orientation`, `rx_orientation`
+  `[3, n_snap]`; per snapshot `coeff`, `delay` `[n_rx, n_tx, n_tap]` (taps) or `[n_rx, n_tx, n_path]` (`"rays"`);
+  `"rays"` also `path_gain`, `path_length`, `polmat`, `path_angles` and in `"drift"` `fbs_pos`, `lbs_pos`; `par_names`,
+  `par_data` with the entries below
 
 ## Entries of `par_names` / `par_data`:
 
@@ -122,10 +97,42 @@ channel<double> quadriga_lib::gbsm_single_link_channel(
 | `fbs_pos`, `lbs_pos` | `arma::fmat`, `[3, n_kept]` | Scatterers of the kept rays at the ray-data positions; `"drift"` with taps only; float32, the precision of path data in HDF5 files |
 | `gr_pos` | `arma::fmat`, `[3, n_snap]` | GR point per snapshot; `"drift"` with taps and a GR ray only |
 | `link_gain_dB` | `arma::vec`, `[n_snap]` | Link gain per snapshot |
-| `b_med`, `b_eff` | `arma::vec`, `[2]` | Of [[gbsm_rays]] at `i_freq`, Tx and Rx; without scatterers from a solved copy (`d_min` = 2 m) |
+| `b_med`, `b_eff` | `arma::vec`, `[2]` | Validity scales of [[gbsm_rays]] at `i_freq`, Tx and Rx; without scatterers from a solved copy (`d_min` = 2 m) |
 | `limit` | `arma::vec`, `[2]` | Validity limit per end in [m] (see [[ssf_paths]]): `sqrt(λ·b_eff/8)` in `"phase"`, `0.2·b_med` in `"drift"`; Inf where `b_eff` or `b_med` is NaN |
 | `ratio` | `arma::vec`, `[2]` | Largest distance of the end from its ray-data position over the snapshots, divided by `limit` |
 | `ratio_total` | `double` | `sqrt(ratio(0)² + ratio(1)²)`; valid up to 1 |
+
+## Notes:
+- **Kept rays**: the rays with power > 0 at `i_freq`, plus LOS and GR; per snapshot the paths of [[ssf_paths]] at the
+  snapshot positions for these rays. `ray_loss_dB` then attenuates single rays without changing the kept rays, the taps
+  or their delay weights
+- **Mobility**: `"phase"` uses [[get_channels_planar]] with the arrays at the positions of `rays` and the orientations
+  of the snapshot; delays, path lengths and angles stay those of the ray-data positions. `"drift"` uses
+  [[get_channels_spherical]] with the arrays at the positions and orientations of the snapshot
+- **Taps** (without `"rays"`): taps in ascending index, one per distinct index of the kept rays (fixed per call); LOS
+  and GR taps are present whenever `rays` holds them, also at zero power. The delay of a tap per element pair is the
+  mean of the rays' delays weighted by `rays.power` at `i_freq` (equal weights where they sum to 0). Taps are exact at
+  the phase center for `"38.901"` and `"38.901_MF"` (the rays of a tap share one delay); for `"quadriga"` and the `_LB`
+  methods only at the carrier: a tap sums rays of different delays and is frequency-selective within the band, so use
+  `"rays"` for wide bands. With `"rays"`, one path per kept ray in ray order, the form of the QRT route
+- **Snapshots**: `n_snap` is the largest column count of the positions and orientations (1 if all are omitted); each has
+  1 or `n_snap` columns, `link_gain_dB` and `kf_ratio` 1 or `n_snap` entries (per snapshot at `i_freq`, while
+  [[ssf_paths]] takes one per frequency), `ray_loss_dB` 1 or `n_snap` columns; one column or entry applies to all
+  snapshots. A static link with a gain per snapshot repeats its position
+- **Visibility regions** (`vis_region` of the rays, flag `"sns"` of [[ssf_rays]], TR 38.901 clause 7.6.14.1.3): each ray
+  reaches Tx element `e` with the amplitude factor $\sqrt{\alpha_e}$, $\alpha_e = \exp(-C d_e / D)$, C = 13 (eq.
+  (7.6-58)), per element and ray before the port weights (input `tx_element_gain` of [[get_channels_planar]] or
+  [[get_channels_spherical]]), computed per distinct Tx orientation; d_e is the distance of the element from the visible
+  rectangle a × b, D the distance from the inner corner of the rectangle to the opposite corner of the array
+  - Each Tx array maps the region to its own axes: horizontal, the direction of largest spread of its element positions
+    in the local x-y plane, vertical, the local z-axis, with W and H the spans of [[calc_aperture]]; the visible side is
+    the end of the horizontal axis that points to the azimuth of the region (in the GCS, with `tx_orientation`) and the
+    upper or lower end of the vertical axis, so co-sited sectors share the region but see it from their own orientation;
+    a single element or a point array gives α = 1
+- **Powers** are not renormalized, and `initial_position` of the result stays 0
+- **Errors**: throws `std::invalid_argument` for an invalid `tx_array` or `rx_array`, invalid `rays` (the `is_valid()`
+  message), `"drift"` without scatterers or with a GR ray at moved ends without permittivity or below z = 0, and a
+  column or entry count other than 1 or `n_snap`
 
 ## See also:
 - [[ssf_paths]] (paths of one link at one position, validity limits)

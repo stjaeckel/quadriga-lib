@@ -14,41 +14,18 @@ SECTION!*/
 # SSF_PATHS
 Antenna-free paths of one link at one position
 
-- Computes the antenna-free paths (gains, lengths, polarization matrices, angles and scatterers) of the kept rays of
-  `rays` (see Terms) at new Tx and Rx positions (default: the ray-data positions), LOS and GR also at zero power; paths
-  in ray order, `ray_ind` maps them to the rays (e.g. `rays.tap(ray_ind)`)
-- `'phase'`: use the outputs with [[get_channels_planar]] and the arrays at the positions of `rays`; the displacement
-  phase of TR 38.901 eq. (7.5-22) is in `polmat`. With the arrays at the new positions the LOS path is no longer identified
-  and the displacement phase counts twice, without an error
-- `'drift'`: use the outputs at the new positions with [[get_channels_spherical]] or [[get_channels_multifreq]]; needs
-  the scatterers of [[ssf_scatterers]]
-
-| Quantity | `'phase'` | `'drift'` |
-| --- | --- | --- |
-| Path length | Tx-Rx distance of `rays` + c·delay | Polyline Tx, FBS, LBS, Rx; LOS direct line; GR via the specular point |
-| Angles | Ray data | Geometry: towards FBS and LBS, LOS direct line, GR towards the image points |
-| `polmat` | Ray `polmat` times the displacement phase | Ray `polmat`; GR recomputed when an end moved |
-| `fbs_pos`, `lbs_pos` | `[3, 0]` | Scatterers of the rays; LOS midpoint of the direct line; GR specular point |
-
-- `'drift'` with an end moved (any coordinate differs from `rays`): GR power by the power law of `rays.method`
-  (`(d3D / d_GR)²` for the TR methods, 1 for `'quadriga'`), GR `polmat` the scalar multiple of `diag(R_par, -R_perp)` (TR
-  38.901 eqs. (7.6-38), (7.6-39)) that best fits the stored matrix, which replaces a matrix of another form (e.g. a
-  conjugated one). Fallback rays have their longer polyline, also at the positions of `rays`
-- Path gain per frequency: the coefficient power; with `kf_ratio` LOS and GR are rescaled against NLOS so that the
-  K-factor of the coefficient powers changes by `kf_ratio`, LOS + NLOS keep their sum; times `10^(link_gain_dB / 10)`;
-  with the flag `'oxygen'` times the absorption of TR 38.901 clause 7.6.1 (Table 7.6.1-1 at each frequency) over each
-  path's own length, at the carrier only (no in-band variation of eq. (7.6-2))
-- The offset τ_Δ of eq. (7.6-1) is not added: NLOS delays with the absolute time of arrival (`abs_toa` of
-  [[ssf_clusters]]; [[generate_rays]] always passes it, and all shipped v19 NLOS and O2I files define it) already
-  contain it as Δτ. TR 38.901 clause 7.6.3.2 sets τ_Δ = Δτ with clause 7.6.9; its use in clause 7.6.1 is an
-  interpretation. In NLOS, the loss is too low only for `'38.901'` without this delay (no `abs_toa`, or a
-  scenario file without `absTOA_mu`)
-- Validity per moving end, with `b_eff` and `b_med` of [[ssf_scatterers]]: `'phase'` up to about `sqrt(λ · b_eff / 8)`,
-  typically 0.1 to 1 m at the carrier, about 0.15 to 0.35 m at the edges of a 400 MHz band; `'drift'` up to about
-  `0.2 · b_med`, typically 1.5 to 12 m, new segment from `0.5 · b_med`; in `'drift'` each path length changes by at most
-  the displacement. [[gbsm_single_link_channel]] reports the displacement relative to the limit
-- An error is raised for invalid input; in `'drift'` also without scatterers, and for a GR ray at moved ends without
-  permittivity in `rays` or with an end below z = 0
+- Turns the rays of one link ([[gbsm_rays]]) into propagation paths at new Tx and Rx positions near the ray-data
+  positions: path gains with the link gain, lengths, polarization matrices, angles and scatterers. Pass them to a
+  channel function with your own antennas
+- Mobility, how the paths follow the moved ends: `'phase'` (plane waves; lengths and angles stay those of the rays, the
+  phase of each path turns with the displacement, TR 38.901 eq. (7.5-22)) or `'drift'` (spherical waves; the scatterers
+  of [[ssf_scatterers]] stay fixed, lengths and angles follow the ends). `'auto'`: `'phase'` for the TR methods,
+  `'drift'` for `'quadriga'`
+- `'phase'`: use the outputs with [[get_channels_planar]] and the arrays at the positions of `rays`. `'drift'`: use them
+  at the new positions with [[get_channels_spherical]] or [[get_channels_multifreq]]. [[gbsm_single_link_channel]] does
+  this for one link with its antennas
+- Each end may move only a limited distance from the ray-data position: about 0.1 to 1 m in `'phase'` and 1.5 to 12 m in
+  `'drift'` (Notes); beyond it, draw new rays
 
 ## Usage:
 ```
@@ -59,10 +36,10 @@ Antenna-free paths of one link at one position
 ## Inputs:
 - **`rays`** — Ray struct of the link, see [[gbsm_rays]]; `[1, 1]` struct
 - **`link_gain_dB`** — Link gain (see Terms) at the position in [dB], per frequency; 0 for data from paths; `[n_freq]`
-- **`mobility`** — `'phase'`, `'drift'` or `'auto'` (see Terms; `'auto'` is `'drift'` for `'quadriga'` rays, which then
-  need [[ssf_scatterers]]); default: `'auto'`
+- **`mobility`** — `'phase'`, `'drift'` or `'auto'`, see above; `'drift'` needs [[ssf_scatterers]]; default: `'auto'`
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx position in [m]; `[3]`; default: the positions of `rays`
-- **`kf_ratio`** — KF(position) / KF(drop), >= 0, per frequency; `[n_freq]`; default: 1
+- **`kf_ratio`** — K-factor at the position over the K-factor of the rays, KF(position) / KF(drop), >= 0, per
+  frequency; `[n_freq]`; default: 1
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1
@@ -70,11 +47,46 @@ Antenna-free paths of one link at one position
 ## Outputs:
 - **`path_gain`** — Path gains (linear); `[n_path, n_freq]`
 - **`path_length`** — Path lengths in [m]; `[n_path, 1]`
-- **`polmat`** — Polarization transfer matrices, rows as in [[get_channels_planar]]; `[8, n_path, n_freq]`
+- **`polmat`** — Polarization transfer matrices, layout as in [[gbsm_rays]]; `[8, n_path, n_freq]`
 - **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Departure and arrival angles in [rad], GCS; `[n_path, 1]`
 - **`fbs_pos`**, **`lbs_pos`** — Scatterer positions in [m]; `[3, n_path]`, `[3, 0]` in `'phase'`
 - **`path_type`** — Path type, 0 = LOS, 1 = GR, 2 = NLOS; uint32; `[n_path, 1]`
-- **`ray_ind`** — Index of the ray in `rays`, 1-based; uint64; `[n_path, 1]`
+- **`ray_ind`** — Index of the ray in `rays`, 1-based, e.g. for `rays.tap(ray_ind)`; uint64; `[n_path, 1]`
+
+## Notes:
+- **Kept rays**: LOS and GR rays always (also at zero power) and NLOS rays with power > 0 at some frequency; paths in
+  ray order
+- **Path quantities** per mobility:
+
+| Quantity | `'phase'` | `'drift'` |
+| --- | --- | --- |
+| Path length | Tx-Rx distance of `rays` + c·delay | Polyline Tx, FBS, LBS, Rx; LOS direct line; GR via the specular point |
+| Angles | Ray data | Geometry: towards FBS and LBS, LOS direct line, GR towards the image points |
+| `polmat` | Ray `polmat` times the displacement phase | Ray `polmat`; GR recomputed when an end moved |
+| `fbs_pos`, `lbs_pos` | `[3, 0]` | Scatterers of the rays; LOS midpoint of the direct line; GR specular point |
+
+- **Arrays in `'phase'`**: with the arrays at the new positions instead of those of `rays`, the LOS path is no longer
+  identified and the displacement phase counts twice, without an error
+- **GR in `'drift'`** with an end moved (any coordinate differs from `rays`): GR power by the power law of `rays.method`
+  (`(d3D / d_GR)²` for the TR methods, 1 for `'quadriga'`), GR `polmat` the scalar multiple of `diag(R_par, -R_perp)`
+  (TR 38.901 eqs. (7.6-38), (7.6-39)) that best fits the stored matrix, which replaces a matrix of another form (e.g. a
+  conjugated one). Fallback rays have their longer polyline, also at the positions of `rays`
+- **Path gain** per frequency: the coefficient power; with `kf_ratio` LOS and GR are rescaled against NLOS so that the
+  K-factor of the coefficient powers changes by `kf_ratio`, LOS + NLOS keep their sum; times `10^(link_gain_dB / 10)`;
+  with the flag `'oxygen'` times the absorption of TR 38.901 clause 7.6.1 (Table 7.6.1-1 at each frequency) over each
+  path's own length, at the carrier only (no in-band variation of eq. (7.6-2))
+- **Oxygen delay offset**: the offset τ_Δ of eq. (7.6-1) is not added: NLOS delays with the absolute time of arrival
+  (`abs_toa` of [[ssf_clusters]]; [[generate_rays]] always passes it, and all shipped v19 NLOS and O2I files define it)
+  already contain it as Δτ. TR 38.901 clause 7.6.3.2 sets τ_Δ = Δτ with clause 7.6.9; its use in clause 7.6.1 is an
+  interpretation. In NLOS, the loss is too low only for `'38.901'` without this delay (no `abs_toa`, or a scenario file
+  without `absTOA_mu`)
+- **Validity** per moving end, with `b_eff` and `b_med` of [[ssf_scatterers]]: `'phase'` up to about
+  `sqrt(λ · b_eff / 8)`, typically 0.1 to 1 m at the carrier, about 0.15 to 0.35 m at the edges of a 400 MHz band;
+  `'drift'` up to about `0.2 · b_med`, typically 1.5 to 12 m, new segment from `0.5 · b_med`; in `'drift'` each path
+  length changes by at most the displacement. [[gbsm_single_link_channel]] reports the displacement relative to the
+  limit
+- **Errors**: raises an error for invalid input; in `'drift'` also without scatterers, and for a GR ray at moved ends
+  without permittivity in `rays` or with an end below z = 0
 
 ## See also:
 - [[ssf_scatterers]] (scatterers for `'drift'`, validity scales `b_eff` and `b_med`)

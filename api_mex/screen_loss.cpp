@@ -14,25 +14,11 @@ SECTION!*/
 # SCREEN_LOSS
 Loss of rays by rectangular screens near the receiver
 
-- Computes the knife-edge loss of blockage model B (TR 38.901 clause 7.6.4.2, eqs. (7.6-29) and (7.6-30)) for each ray,
-  screen and frequency, and sums the losses of all screens in dB. Screens model humans, vehicles and other blockers
-  (Table 7.6.4.2-5); their positions, sizes and motion are inputs of the caller
-- Each screen is turned about its centre to face the ray, with horizontal top and bottom edges. The edge distances
-  are those of the screen centre in ray coordinates: along the direction from the Rx towards the source of the ray
-  (`aoa`, `eoa`), horizontal across it (along `(-sin(aoa), cos(aoa), 0)`, also for a vertical ray), and
-  perpendicular to both
-- LOS rays (`path_type` 0) use the path difference over both ends, with the Tx as the source on the ray. NLOS and GR
-  rays use, as in the TR, the distance to the receiver only (a plane wave: screens beyond the last scatterer also
-  attenuate), or with `lbs_pos` the path difference over both ends with their last-bounce scatterer as the source
-  (GR: the specular point). GR rays are not covered by the TR. A screen behind the receiver, and in the two-end
-  forms one beyond the source, gives no loss
-- Use with [[gbsm_single_link_channel]]: per snapshot, `center_freq` = `rays.center_freq(i_freq)`, the snapshot
-  positions as `tx_pos`, `rx_pos`, and as angles `rays.aoa`, `rays.eoa` (`'phase'`) or the angles of [[ssf_paths]] at
-  the snapshot (`'drift'`; its rows are the kept rays, placed with `ray_ind`); `lbs_pos` from `rays.lbs_pos` after
-  [[ssf_scatterers]] or from `ssf_paths` (`'drift'` only; empty: plane wave), in the order of the angles; the column
-  is one snapshot of `ray_loss_dB`. Screens near the transmitter: exchange the ends (departure angles, positions,
-  `fbs_pos` for `lbs_pos`)
-- An error is raised for invalid input
+- People, vehicles and other objects near a terminal block some of its rays. This function computes the loss of each ray
+  by rectangular screens with the knife-edge model of blockage model B (TR 38.901 clause 7.6.4.2, eqs. (7.6-29) and
+  (7.6-30)), per screen and frequency, and sums the losses of all screens in dB
+- The screens model the blockers (Table 7.6.4.2-5); their positions, sizes and motion are inputs of the caller
+- Pass the result as `ray_loss_dB` to [[gbsm_single_link_channel]], one column per snapshot (Notes)
 
 ## Usage:
 ```
@@ -53,6 +39,24 @@ loss_dB = quadriga_lib.screen_loss( center_freq, tx_pos, rx_pos, aoa, eoa, scree
 
 ## Outputs:
 - **`loss_dB`** — Loss in [dB], >= 0; `[n_ray, n_freq]`
+
+## Notes:
+- **Geometry**: each screen is turned about its centre to face the ray, with horizontal top and bottom edges. The edge
+  distances are those of the screen centre in ray coordinates: along the direction from the Rx towards the source of the
+  ray (`aoa`, `eoa`), horizontal across it (along `(-sin(aoa), cos(aoa), 0)`, also for a vertical ray), and
+  perpendicular to both
+- **Path types**: LOS rays (`path_type` 0) use the path difference over both ends, with the Tx as the source on the ray.
+  NLOS and GR rays use, as in the TR, the distance to the receiver only (a plane wave: screens beyond the last scatterer
+  also attenuate), or with `lbs_pos` the path difference over both ends with their last-bounce scatterer as the source
+  (GR: the specular point). GR rays are not covered by the TR. A screen behind the receiver, and in the two-end forms
+  one beyond the source, gives no loss
+- **Use with [[gbsm_single_link_channel]]**: per snapshot, `center_freq` = `rays.center_freq(i_freq)`, the snapshot
+  positions as `tx_pos`, `rx_pos`, and as angles `rays.aoa`, `rays.eoa` (`'phase'`) or the angles of [[ssf_paths]] at
+  the snapshot (`'drift'`; its rows are the kept rays, placed with `ray_ind`); `lbs_pos` from `rays.lbs_pos` after
+  [[ssf_scatterers]] or from `ssf_paths` (`'drift'` only; empty: plane wave), in the order of the angles; the column is
+  one snapshot of `ray_loss_dB`
+- **Screens near the transmitter**: exchange the ends (departure angles, positions, `fbs_pos` for `lbs_pos`)
+- **Errors**: raises an error for invalid input
 
 ## See also:
 - [[gbsm_single_link_channel]] (applies the loss per ray and snapshot)

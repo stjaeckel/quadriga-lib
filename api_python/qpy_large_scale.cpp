@@ -146,18 +146,12 @@ py::tuple lsp_generate(py::handle scenpar,
 # path_loss
 Path loss and shadow-fading standard deviation of a set of links
 
-- Evaluates the [path-loss model](formats.html#conf-path-loss) of a conf file for every link and carrier frequency. The
-  O2I penetration loss is not included (see [[o2i_loss]]). The models are evaluated as written for any positive
+- The path loss is the mean power lost between BS and UT over distance, without the slow random variation of the shadow
+  fading. This function evaluates the [path-loss model](formats.html#conf-path-loss) of a conf file (`plpar` of
+  [[conf_file_read]]) for every link and carrier frequency, together with the standard deviation of the shadow fading,
+  which [[lsp_generate]] takes
+- The O2I penetration loss is not included (see [[o2i_loss]]). The models are evaluated as written for any positive
   frequency, also outside their validity range
-- Where the model gives no SF std (an `SF` or `sig` key not set, or a model without one): the SF std of
-  [[lsp_generate]] at the geometric distance, so that passing `sf_sigma_dB` to [[lsp_generate]] is neutral
-- `rnd_he` gives the random environment height of a model with `hE_rand != 0`, which makes it spatially consistent at
-  the decorrelation distance `SF_lambda` (the TR draws it independently per link). Along a track the loss beyond the
-  breakpoint steps where hE changes; evaluate `rnd_he` once per track segment to avoid this
-- Distances: the geometric distances of TR 38.901 eq. (7.4-1). With `d2d_in` (legacy QuaDRiGa), links with `d2d_in > 0`
-  use the outdoor part of the distances instead, at least 10 m
-- A required key that is missing is an error, naming `A1` for "A1 or A" and `E1` for "E1 or E"; every key that the model
-  reads must have one finite value; the breakpoint factors `E`, `E1`, `E2` and `G2n` must be > 0
 
 ## Usage:
 ```
@@ -190,6 +184,17 @@ import quadriga_lib as qd
 scenpar, plpar, *_ = qd.gbsm.conf_file_read("UMa_NLOS")
 pl_dB, sf_sigma_dB = qd.gbsm.path_loss(plpar, scenpar, [3.5e9], [0, 0, 25], [[200], [0], [1.5]])
 ```
+
+## Notes:
+- **SF standard deviation** where the model gives none (an `SF` or `sig` key not set, or a model without one): the SF
+  std of [[lsp_generate]] at the geometric distance, so that passing `sf_sigma_dB` to [[lsp_generate]] is neutral
+- **Random environment height**: `rnd_he` gives the environment height hE of a model with `hE_rand != 0`, which makes it
+  spatially consistent at the decorrelation distance `SF_lambda` (the TR draws it independently per link). Along a track
+  the loss beyond the breakpoint steps where hE changes; evaluate `rnd_he` once per track segment to avoid this
+- **Distances**: the geometric distances of TR 38.901 eq. (7.4-1). With `d2d_in` (legacy QuaDRiGa), links with
+  `d2d_in > 0` use the outdoor part of the distances instead, at least 10 m
+- **Model keys**: a required key that is missing is an error, naming `A1` for "A1 or A" and `E1` for "E1 or E"; every
+  key that the model reads must have one finite value; the breakpoint factors `E`, `E1`, `E2` and `G2n` must be > 0
 
 ## See also:
 - [[lsp_generate]] (takes `sf_sigma_dB`)
@@ -229,18 +234,12 @@ py::tuple path_loss(py::handle plpar,
 # los_probability
 LOS probability of a set of links, TR 38.901 Table 7.4.2-1 and other named models
 
-- Evaluates the probability that a link is in line-of-sight (LOS) from its 2D distance and the BS and UT heights, and,
-  when `rnd_g` and `center_freq` are given, the soft LOS state of TR 38.901 eq. (7.6-18); the LOS state itself (a draw
-  against `p_los`) and its spatial correlation are the caller's
-- TR 38.901 models: v19.5.0 Table 7.4.2-1 (`InH_Mixed`, `InH_Open`: mixed and open office). Where the table leaves
-  cases open: all results are limited to [0, 1]; UMa uses `C' = 1` for `hUT > 23` m; InF-SH and InF-DH give 1 for
-  `hUT >= h_clutter` and the rule of InF-SL and InF-DL for `hBS <= hUT`; SMa gives 1 for `hBS <= hUT` and uses
-  `max(h_x - hUT, 0)` in all three terms (the TR only in the residential term; equal for `hUT < 15` m)
-- `38.811_*`: TR 38.811 Table 6.6.1-1 over the elevation `atan2(hBS, d2d_out)`, linearly interpolated; `Suburban` and
-  `Rural` share one table
-- `QuaDRiGa_Industrial`: `min(1, exp(-(d2d_out + 20)/80)·exp(min(hBS, 8)/5 - 1))`; `LOS`: 1; `NLOS`: 0
-- The `LOS_state_lambda` of the InF conf files is `d_clutter/2` of the TR defaults; with another `d_clutter` draw the
-  LOS state at a matching decorrelation distance
+- The probability that a link has line of sight (LOS) between BS and UT, from its 2D distance and the BS and UT heights,
+  by the model of TR 38.901 Table 7.4.2-1, TR 38.811 (satellites) or another model named by `model`
+- Draw the LOS state of each link against it with spatially correlated random values at the decorrelation distance
+  `LOS_state_lambda` (section overview, workflow step 2); the draw is the caller's
+- With `rnd_g` and `center_freq` also the soft LOS state of TR 38.901 eq. (7.6-18), a value in [0, 1] that blends the
+  LOS and NLOS channels of a link near the LOS boundary
 
 ## Usage:
 ```
@@ -250,7 +249,8 @@ p_los, los_soft = quadriga_lib.gbsm.los_probability( model, d2d_out, h_bs, h_ut,
 
 ## Inputs:
 - **`model`** — Model name: `RMa`, `UMi`, `UMa`, `InH_Mixed`, `InH_Open`, `InF_SL`, `InF_DL`, `InF_SH`, `InF_DH`,
-  `InF_HH`, `SMa`, `38.811_DenseUrban`, `38.811_Urban`, `38.811_Suburban`, `38.811_Rural`, `QuaDRiGa_Industrial`, `LOS`, `NLOS`
+  `InF_HH`, `SMa`, `38.811_DenseUrban`, `38.811_Urban`, `38.811_Suburban`, `38.811_Rural`, `QuaDRiGa_Industrial`, `LOS`,
+  `NLOS`
 - **`d2d_out`** — 2D outdoor distance in m, finite and >= 0: `d2D - d2d_in` for O2I UTs, clamped at 0 by the caller; the
   2D distance in indoor scenarios; `(n_link,)`
 - **`h_bs`** — BS height in m, finite; float or `(n_link,)`
@@ -268,6 +268,17 @@ p_los, los_soft = quadriga_lib.gbsm.los_probability( model, d2d_out, h_bs, h_ut,
 - **`p_los`** — LOS probability in [0, 1]; `(n_link,)`
 - **`los_soft`** — Soft LOS state in [0, 1]; `> 0.5` exactly when `rnd_g > -F(p_los)` of eq. (7.6-18), which has the
   probability `p_los`; `(n_link, n_freq)`; `None` if `rnd_g` or `center_freq` is `None`
+
+## Notes:
+- **TR 38.901 models**: v19.5.0 Table 7.4.2-1 (`InH_Mixed`, `InH_Open`: mixed and open office). Where the table leaves
+  cases open: all results are limited to [0, 1]; UMa uses `C' = 1` for `hUT > 23` m; InF-SH and InF-DH give 1 for
+  `hUT >= h_clutter` and the rule of InF-SL and InF-DL for `hBS <= hUT`; SMa gives 1 for `hBS <= hUT` and uses
+  `max(h_x - hUT, 0)` in all three terms (the TR only in the residential term; equal for `hUT < 15` m)
+- **`38.811_*`**: TR 38.811 Table 6.6.1-1 over the elevation `atan2(hBS, d2d_out)`, linearly interpolated; `Suburban`
+  and `Rural` share one table
+- **Other models**: `QuaDRiGa_Industrial`: `min(1, exp(-(d2d_out + 20)/80)·exp(min(hBS, 8)/5 - 1))`; `LOS`: 1; `NLOS`: 0
+- **InF correlation distance**: the `LOS_state_lambda` of the InF conf files is `d_clutter/2` of the TR defaults; with
+  another `d_clutter` draw the LOS state at a matching decorrelation distance
 
 ## See also:
 - [[o2i_loss]] (indoor distance for `d2d_out`)
@@ -323,19 +334,11 @@ py::tuple los_probability(const std::string &model,
 # o2i_loss
 O2I building or car penetration loss of a set of UTs
 
-- Draws for each UT one of the given penetration-loss models (TR 38.901 clause 7.4.3) and evaluates its loss at each
-  carrier frequency; the caller adds `loss_dB` to the path loss of the UT
-- Models of TR 38.901 v19.5.0: `low`, `high`, `low_A` (Table 7.4.3-2 with the materials of Table 7.4.3-1), `legacy_6GHz`
-  (Table 7.4.3-3, single-frequency UMa and UMi below 6 GHz), `car` and `car_metal` (clause 7.4.3.2, metallized windows)
-- Model of UT `u`: the first model `j` with `rnd(u, 0)` below the sum of the weights up to `j`, else the last model with
-  a weight > 0; a model with weight 0 is never chosen
-- Indoor distance: the minimum of columns 1 and 2 of `rnd` times `d2d_in_max` (`low`, `high`, `low_A`, clause 7.4.3.1),
-  column 1 times `d2d_in_max` (`legacy_6GHz`), 0 for the car models
-- Draw `rnd` with [[sos.rand]] and [[sos.randn]] at the correlation distances of TR 38.901 clause 7.6.3.3: 50 m for
-  column 0, 25 m for columns 1 and 2, 10 m for column 3
-- TR applicability (Table 7.4.3-2): RMa `low` only, InF `high` only, UMa and UMi `low` and `high`, SMa `low`, `high` and
-  `low_A`. SMa has 90 % residential and 10 % commercial buildings (Table 7.2-5) with different maximum indoor distances:
-  call `o2i_loss` once per building type
+- A UT inside a building or a car receives the signal through walls, windows or the car body, which costs power. This
+  function draws for each UT one of the given penetration-loss models (TR 38.901 clause 7.4.3), evaluates its loss at
+  each carrier frequency, and returns the indoor distance of the UT from the wall
+- Add `loss_dB` to the path loss of the UT; pass `d2D - d2d_in` to [[los_probability]]
+- Draw `rnd` with [[sos.rand]] and [[sos.randn]], so that nearby UTs get similar losses (Notes)
 
 ## Usage:
 ```
@@ -347,7 +350,9 @@ loss_dB, d2d_in, model_ind = quadriga_lib.gbsm.o2i_loss( center_freq, rnd, model
 - **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`
 - **`rnd`** — Random values per UT: columns 0 to 2 Uniform in [0, 1] (model choice, two indoor distances), column 3
   Normal(0,1), finite (deviation `sigma_P`, car loss); `(n_ut, 4)`, `n_ut = 0` allowed
-- **`models`** — Models to mix, names as listed above; list of str or one str; `n_model` entries
+- **`models`** — Models to mix, of TR 38.901 v19.5.0: `low`, `high`, `low_A` (Table 7.4.3-2 with the materials of Table
+  7.4.3-1), `legacy_6GHz` (Table 7.4.3-3, single-frequency UMa and UMi below 6 GHz), `car` and `car_metal` (clause
+  7.4.3.2, metallized windows); list of str or one str; `n_model` entries
 - **`weights`** — Probability of each model, finite and >= 0, sum 1 within 1e-6; `(n_model,)`
 - **`d2d_in_max`** — Maximum indoor 2D distance in m, finite and >= 0 (`scenpar["O2I_d2D_in_max"]` of the O2I conf
   files; TR: 25 m for UMa, UMi and SMa commercial buildings, 10 m for RMa and SMa residential buildings); default: 25.0
@@ -356,6 +361,17 @@ loss_dB, d2d_in, model_ind = quadriga_lib.gbsm.o2i_loss( center_freq, rnd, model
 - **`loss_dB`** — Penetration loss in dB; `(n_ut, n_freq)`
 - **`d2d_in`** — Indoor 2D distance in m, 0 for the car models; `(n_ut,)`
 - **`model_ind`** — Chosen model per UT, 0-based index into `models`; uint64; `(n_ut,)`
+
+## Notes:
+- **Model choice**: UT `u` gets the smallest `j` with `rnd[u, 0] < w_0 + ... + w_j`, else the last model with a weight >
+  0; a model with weight 0 is never chosen
+- **Indoor distance**: the minimum of columns 1 and 2 of `rnd` times `d2d_in_max` (`low`, `high`, `low_A`, clause
+  7.4.3.1), column 1 times `d2d_in_max` (`legacy_6GHz`), 0 for the car models
+- **Spatial consistency**: draw the columns of `rnd` at the correlation distances of TR 38.901 clause 7.6.3.3: 50 m for
+  column 0, 25 m for columns 1 and 2, 10 m for column 3
+- **TR applicability** (Table 7.4.3-2): RMa `low` only, InF `high` only, UMa and UMi `low` and `high`, SMa `low`, `high`
+  and `low_A`. SMa has 90 % residential and 10 % commercial buildings (Table 7.2-5) with different maximum indoor
+  distances: call `o2i_loss` once per building type
 
 ## See also:
 - [[los_probability]] (uses the outdoor distance `d2D - d2d_in`)

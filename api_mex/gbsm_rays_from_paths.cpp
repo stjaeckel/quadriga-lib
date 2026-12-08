@@ -12,18 +12,14 @@ SECTION!*/
 
 /*!MD
 # GBSM_RAYS_FROM_PATHS
-Ray data of one link from path data (positions, gains, lengths, polarization), e.g. read with qrt_file_read
+Ray data of one link from path data, e.g. of a ray tracer
 
-- Returns the ray struct ([[gbsm_rays]]) (`fallback` empty) from path data in the names and order of [[qrt_file_read]],
-  read without the flag `'raw'` (with `'uplink'`, the reverse link; with `'raw'`, only the free-space gain
-  in `power`)
-- `delay` = (path length - Tx-Rx distance) / c, `power` = path gain. Angles point from the Tx to the first of
-  `fbs_pos`, `lbs_pos`, `rx_pos` that differs from it and from the Rx to the first of `lbs_pos`, `fbs_pos`, `tx_pos`;
-  GR angles to the image of the other end (z mirrored); 0 if `tx_pos` = `rx_pos`
-- QRT stores no path types or taps. Without `path_type`: LOS where FBS = LBS on the direct line (0.1 mm), else NLOS. A
-  GR path needs `path_type`: for QRT files whose paths were built from GBSM scatterers pass the `n_interact` of
-  [[qrt_file_read]] (interaction count = path type); for ray-traced files the user sets it (values > 2 are an error)
-- The GR point (`lbs_pos`) must be within 1 mm of z = 0
+- Turns the paths of one link, e.g. read from a QRT file with [[qrt_file_read]], into a ray struct ([[gbsm_rays]]), so
+  that the functions of this section can use them: [[ssf_paths]] and [[gbsm_single_link_channel]] move the ends and add
+  the antennas, [[screen_loss]] adds blockage
+- Each path becomes one ray: `delay` from the path length, `power` = path gain, the angles from the positions of the
+  ends and the scatterers. The scatterers are kept, so the mobility `'drift'` works without [[ssf_scatterers]]
+- QRT files store no path types: pass `path_type` to mark the ground reflection
 
 ## Usage:
 ```
@@ -37,16 +33,29 @@ rays = quadriga_lib.gbsm_rays_from_paths( center_freq, tx_pos, rx_pos, fbs_pos, 
 - **`fbs_pos`**, **`lbs_pos`** — First- and last-bounce scatterer positions in [m]; `[3, n_path]`
 - **`path_gain`** — Path gains (linear); `[n_path, n_freq]`
 - **`path_length`** — Path lengths in [m]; `[n_path]`
-- **`polmat`** — Polarization transfer matrices, rows as in [[get_channels_planar]]; `[8, n_path, n_freq]`
+- **`polmat`** — Polarization transfer matrices, layout as in [[gbsm_rays]]; `[8, n_path, n_freq]`
 - **`method`** — Value of `rays.method`; sets the GR power law and the default mobility; default: `'quadriga'`
-- **`path_type`** *(optional)* — Path type, 0 = LOS, 1 = GR, 2 = NLOS, at most one LOS and one GR; `[n_path]`
+- **`path_type`** *(optional)* — Path type, 0 = LOS, 1 = GR, 2 = NLOS, at most one LOS and one GR; omitted: Notes;
+  `[n_path]`
 - **`tap`** — Tap index; `[n_path]`; default: LOS 0, GR 3, the others 6, 9, ... in path order (3 is kept for GR also
   without a GR path)
-- **`gr_eps`** *(optional)* — Complex ground permittivity, used as `conj(gr_eps)`; needed only where a GR ray is
-  recomputed, i.e. in the mobility `drift` at moved ends; `[n_freq]`
+- **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part >= 0, e.g. `5.0 + 0.3i`;
+  needed only where a GR ray is recomputed, i.e. in the mobility `'drift'` at moved ends; `[n_freq]`
 
 ## Output:
-- **`rays`** — Ray struct with `n_ray = n_path`, see [[gbsm_rays]]; use with `link_gain_dB = 0` and without `kf_ratio`
+- **`rays`** — Ray struct with `n_ray = n_path` and an empty `fallback`, see [[gbsm_rays]]; use with
+  `link_gain_dB = 0` and without `kf_ratio`
+
+## Notes:
+- **Path data** in the names and order of [[qrt_file_read]], read without the flag `'raw'` (with `'uplink'`, the
+  reverse link; with `'raw'`, `power` holds only the free-space gain)
+- **Delays and angles**: `delay` = (path length - Tx-Rx distance) / c. Angles point from the Tx to the first of
+  `fbs_pos`, `lbs_pos`, `rx_pos` that differs from it, and from the Rx to the first of `lbs_pos`, `fbs_pos`, `tx_pos`;
+  GR angles to the image of the other end (z mirrored); 0 if `tx_pos` = `rx_pos`
+- **Path types**: without `path_type`, LOS where FBS = LBS on the direct line (within 0.1 mm), else NLOS. For QRT files
+  whose paths were built from GBSM scatterers pass the `n_interact` of [[qrt_file_read]] (interaction count = path
+  type); for ray-traced files set it yourself (values > 2 are an error). The GR point (`lbs_pos`) must be within 1 mm
+  of z = 0
 
 ## See also:
 - [[qrt_file_read]] (source of the path data)

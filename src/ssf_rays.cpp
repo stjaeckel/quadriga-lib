@@ -79,55 +79,13 @@ SECTION!*/
 # ssf_rays
 Rays of a set of links from their clusters
 
-- TR 38.901 clause 7.5 steps 7 to 10, with the rays of large bandwidths and arrays (clause 7.6.2.2), the visibility
-  regions at the BS (clause 7.6.14.1.3) and the polarization power variability (clause 7.6.16)
-- Splits the clusters of [[ssf_clusters]] into rays and writes one [[gbsm_rays]] object per link: delays, coefficient
-  powers, angles, polarization transfer matrices with initial phases, path types and tap indices; `fbs_pos`, `lbs_pos`
-  and `fallback` stay empty (see [[ssf_scatterers]])
+- Splits the clusters of [[ssf_clusters]] into rays and writes one [[gbsm_rays]] object per link (TR 38.901 clause 7.5
+  steps 7 to 10): per ray the delay, power, angles, polarization with its initial phase, path type and tap index.
+  [[gbsm_single_link_channel]] turns these into channel coefficients with the antennas
+- Optional TR features: the rays of large bandwidths and arrays (methods `_LB`, clause 7.6.2.2), visibility regions at
+  the BS (flag `"sns"`, clause 7.6.14.1.3) and polarization power variability (flag `"polvar"`, clause 7.6.16)
 - A pure function of the clusters, the LSPs and the random values, without a seed: a link does not depend on the other
-  links of the call
-- Ray layout per link, fixed per scenario: index 0 LOS, 1 GR (if `GR_enabled`), then ray `m` of NLOS cluster `n` at
-  `1 + G + n·M + m` (`G` = 1 with GR, `M` = `NumSubPaths`); clusters at power 0 keep their rays at power 0
-- LOS and GR rays: delay, angles and power of their slot; Jones matrix diag(1, -1) (LOS), GR as in [[ssf_clusters]]
-- NLOS rays by the method, table below: offsets scaled by the cluster spreads `PerClusterAS_D`, `PerClusterAS_A`,
-  `PerClusterES_A` and the cluster ESD of eq. (7.5-20), `PerClusterES_D_scale`·10^(`lsp_mu` of ESD), or
-  `PerClusterES_D` if the scale is 0; coupling (step 8, not for the `_LB` methods): within a cluster or sub-cluster,
-  the ray with the k-th smallest value of a quantity's rank block gets the k-th smallest offset, separately for AOD,
-  AOA, EOD and EOA
-- c_DS, the cluster DS of Table 7.5-6: `max(PerClusterDS_min, PerClusterDS + PerClusterDS_gamma·lg f')` ns with
-  `f' = max(center_freq/1e9, PerClusterDS_fc_min)`; 3.91 ns where `PerClusterDS` = 0
-
-| Method | `"38.901"`, `"38.901_MF"` | `"38.901_LB"`, `"38.901_MF_LB"` (clause 7.6.2.2) | `"quadriga"` |
-| --- | --- | --- | --- |
-| Frequencies per call | `i_freq` only; slice `i_freq` of `rnd_ray`; `"38.901"` takes one frequency | as `"38.901"`, `"38.901_MF"` | all; one geometry, per frequency powers, XPR and Jones matrices; the shared "ray" set |
-| Offsets | Table 7.5-3, coupled (step 8) | c·α, α = 4·Φ(x) - 2 of blocks 0 to 3 (item 1) | Table 7.5-3, coupled |
-| Angles | offsets added to azimuth and elevation, elevation folded at the poles (step 7) | as `"38.901"` | offset pattern rotated to the cluster direction; equal at elevation 0 |
-| Ray delays | cluster delay; sub-clusters + 0, 1.28, 2.56 c_DS (Table 7.5-5) | cluster delay + 2·c_DS·(u - min of u in the cluster), u of block 14 (item 2) | cluster delay + 2·c_DS·(u - mean of u in the cluster), u of block 14; negative delays set to 0 |
-| Ray powers | P_n / `NumSubPaths` | P_n·w_m / Σ w, w_m = exp(-2·u_m - √2·Σ\|α\|) over the four angles (item 3, eq. (7.6-6) in the form of clause 8.4) | P_n / `NumSubPaths` |
-| Taps | sub-cluster of the two strongest clusters (`NumSubPaths` = 20), else cluster | cluster | cluster |
-| Polarization | XPR and four initial phases per ray (steps 9, 10) | as `"38.901"` | rotation model of QuaDRiGa: one phase, XPR per ray and per cluster |
-| c_DS, cluster ESD | at frequency `i_freq` | at frequency `i_freq` | mean over the frequencies |
-
-- `NumSubPaths` other than 20 (TR offsets): below 20, the first values of a reordered Table 7.5-3, shifted to mean 0
-  and scaled to rms 1; above 20, Laplacian quantiles at the rms of Table 7.5-3; no sub-clusters
-- Sub-clusters (step 11): the two clusters of largest power at frequency `i_freq` (equal powers: lower index first),
-  rays at the positions 0-9, 10-15 and 16-19 (TR rays 1-8, 19, 20; 9-12, 17, 18; 13-16); every tap is a contiguous
-  block of rays
-- `_LB` methods: `NumSubPaths` is the number of rays M of eq. (7.6-8); [[init_link_states]] sets it from the
-  bandwidth and the BS array; a tap holds rays of different delays, so wide bands need the rays, not the taps
-- `"quadriga"`: the polarization matrix refers to the end with the larger z, then x, then y (coordinates within 1 mm
-  count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get transposed matrices
-- Visibility regions (flag `"sns"`, TR 38.901 clause 7.6.14.1.3, spatial non-stationarity at the TRP; keys
-  `SNS_*`): a cluster, LOS counted as one, is affected if its value x_n < Pr_sns, with Pr_sns per link from
-  Normal(`SNS_mu`, `SNS_sigma`²) truncated to [0, 1] (exact inverse CDF). An affected cluster is fully visible only
-  in a rectangle a × b at one corner of the Tx array, with $V_n = A \exp(-(P_{max} - P_n)/R) + B + \delta_n$ clipped
-  to [0, 1], a/W uniform in [V_n, 1] and b/H = V_n/(a/W) (A, B, R = `SNS_A`, `SNS_B`, `SNS_R`; δ_n of variance
-  `SNS_delta_var`; A = 0 drops the term); P_n in [dB] is the cluster power at the frequency, LOS as a cluster by its
-  K-factor share; the GR ray shares the LOS region
-  - `vis_region` holds the region relative to the array size and to the cluster: the horizontal side as a global
-    azimuth (left or right of the departure azimuth of the cluster), the vertical side up or down, so that each Tx
-    array applies it in its own orientation ([[gbsm_single_link_channel]]); the draws are the same for all
-    frequencies, V_n follows the cluster powers of each frequency
+  links of the call. `fbs_pos`, `lbs_pos` and `fallback` stay empty (see [[ssf_scatterers]])
 
 ## Declaration:
 ```
@@ -162,9 +120,9 @@ void quadriga_lib::ssf_rays(
 - **`center_freq`** — Carrier frequencies in [Hz]; `[n_freq]`
 - **`lsp`**, **`lsp_mu`**, **`lsp_sigma`** — LSPs, log-domain means and std from [[lsp_generate]], slices and units as
   there; used: the ESD mean and the XPR mean and std, the XPR LSP for `"quadriga"`; `[n_link, n_freq, 8]`
-- **`delay`**, **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Cluster delays and angles from [[ssf_clusters]]
-  (`n_slot` slots); `[n_link, n_slot, n_freq]` for the multi-frequency methods `"38.901_MF"` and `"38.901_MF_LB"`,
-  else `[n_link, n_slot, 1]`
+- **`delay`**, **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Cluster delays and angles from [[ssf_clusters]] (`n_slot`
+  slots); `[n_link, n_slot, n_freq]` for the multi-frequency methods `"38.901_MF"` and `"38.901_MF_LB"`, else
+  `[n_link, n_slot, 1]`
 - **`power`** — Cluster powers from [[ssf_clusters]]; `[n_link, n_slot, n_freq]`
 - **`rnd_ray`** — `"ray"` sets from [[gbsm_draw]] (`n_gen` columns); TR methods: slice `k` = set `k`,
   `[n_link, n_gen, n_freq]`, or only the set of `i_freq`, `[n_link, n_gen, 1]`; `"quadriga"`: the shared set,
@@ -172,21 +130,65 @@ void quadriga_lib::ssf_rays(
 - **`method`** *(optional)* — Method of [[ssf_clusters]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or
   `"quadriga"`; see the table
 - **`i_freq`** *(optional)* — TR methods: index into `center_freq`, 0-based; `"quadriga"`: must be 0
-- **`gr_eps`** *(optional)* — Ground permittivity from [[lsp_generate]]; required if
-  `GR_enabled`, else ignored; `[n_link, n_freq]`
+- **`gr_eps`** *(optional)* — Ground permittivity from [[lsp_generate]]; required if `GR_enabled`, else ignored;
+  `[n_link, n_freq]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"random"}`; a
   given list replaces the default list
-  - `"polvar"`: TR methods: polarization power variability of clause 7.6.16 on the NLOS rays, with std
-    `PolVar_sigma` (key default 0: no effect)
+  - `"polvar"`: TR methods: polarization power variability of clause 7.6.16 on the NLOS rays, with std `PolVar_sigma`
+    (key default 0: no effect)
   - `"random"`: random initial phases; without it, all initial phases 0
-  - `"sns"`: visibility regions at the Tx (see above), written to `vis_region` of the rays; needs `rnd_cluster`;
-    all methods
-- **`rnd_cluster`** *(optional)* — Shared `"cluster"` set of [[gbsm_draw]] drawn with the flag `"sns"` of
-  [[gbsm_init]]; required by `"sns"`, else ignored; `[n_link, 13·N + 5]`
+  - `"sns"`: visibility regions at the Tx (Notes), written to `vis_region` of the rays; needs `rnd_cluster`; all methods
+- **`rnd_cluster`** *(optional)* — Shared `"cluster"` set of [[gbsm_draw]] drawn with the flag `"sns"` of [[gbsm_init]];
+  required by `"sns"`, else ignored; `[n_link, 13·N + 5]`
 
 ## Output:
 - **`rays`** — Ray data, one entry per link, TR methods at frequency `i_freq` only; resized to `n_link`, existing
   entries are overwritten (their memory is reused); `[n_link]`
+
+## Notes:
+- **Ray layout** per link, fixed per scenario: index 0 LOS, 1 GR (if `GR_enabled`), then ray `m` of NLOS cluster `n` at
+  `1 + G + n·M + m` (`G` = 1 with GR, `M` = `NumSubPaths`); clusters at power 0 keep their rays at power 0
+- **LOS and GR rays**: delay, angles and power of their slot; Jones matrix diag(1, -1) (LOS), GR as in [[ssf_clusters]]
+- **NLOS rays** by the method, table below: offsets scaled by the cluster spreads `PerClusterAS_D`, `PerClusterAS_A`,
+  `PerClusterES_A` and the cluster ESD of eq. (7.5-20), `PerClusterES_D_scale`·10^(`lsp_mu` of ESD), or `PerClusterES_D`
+  if the scale is 0; coupling (step 8, not for the `_LB` methods): within a cluster or sub-cluster, the ray with the
+  k-th smallest value of a quantity's rank block gets the k-th smallest offset, separately for AOD, AOA, EOD and EOA
+- **c_DS**, the cluster DS of Table 7.5-6: `max(PerClusterDS_min, PerClusterDS + PerClusterDS_gamma·lg f')` ns with
+  `f' = max(center_freq/1e9, PerClusterDS_fc_min)`; 3.91 ns where `PerClusterDS` = 0
+- **Methods**:
+
+| Method | `"38.901"`, `"38.901_MF"` | `"38.901_LB"`, `"38.901_MF_LB"` (clause 7.6.2.2) | `"quadriga"` |
+| --- | --- | --- | --- |
+| Frequencies per call | `i_freq` only; slice `i_freq` of `rnd_ray`; `"38.901"` takes one frequency | as `"38.901"`, `"38.901_MF"` | all; one geometry, per frequency powers, XPR and Jones matrices; the shared "ray" set |
+| Offsets | Table 7.5-3, coupled (step 8) | c·α, α = 4·Φ(x) - 2 of blocks 0 to 3 (item 1) | Table 7.5-3, coupled |
+| Angles | offsets added to azimuth and elevation, elevation folded at the poles (step 7) | as `"38.901"` | offset pattern rotated to the cluster direction; equal at elevation 0 |
+| Ray delays | cluster delay; sub-clusters + 0, 1.28, 2.56 c_DS (Table 7.5-5) | cluster delay + 2·c_DS·(u - min of u in the cluster), u of block 14 (item 2) | cluster delay + 2·c_DS·(u - mean of u in the cluster), u of block 14; negative delays set to 0 |
+| Ray powers | P_n / `NumSubPaths` | P_n·w_m / Σ w, w_m = exp(-2·u_m - √2·Σ\|α\|) over the four angles (item 3, eq. (7.6-6) in the form of clause 8.4) | P_n / `NumSubPaths` |
+| Taps | sub-cluster of the two strongest clusters (`NumSubPaths` = 20), else cluster | cluster | cluster |
+| Polarization | XPR and four initial phases per ray (steps 9, 10) | as `"38.901"` | rotation model of QuaDRiGa: one phase, XPR per ray and per cluster |
+| c_DS, cluster ESD | at frequency `i_freq` | at frequency `i_freq` | mean over the frequencies |
+
+- **`NumSubPaths` other than 20** (TR offsets): below 20, the first values of a reordered Table 7.5-3, shifted to mean 0
+  and scaled to rms 1; above 20, Laplacian quantiles at the rms of Table 7.5-3; no sub-clusters
+- **Sub-clusters** (step 11): the two clusters of largest power at frequency `i_freq` (equal powers: lower index first),
+  rays at the positions 0-9, 10-15 and 16-19 (TR rays 1-8, 19, 20; 9-12, 17, 18; 13-16); every tap is a contiguous block
+  of rays
+- **`_LB` methods**: `NumSubPaths` is the number of rays M of eq. (7.6-8); [[init_link_states]] sets it from the
+  bandwidth and the BS array; a tap holds rays of different delays, so wide bands need the rays, not the taps
+- **`"quadriga"` polarization**: the polarization matrix refers to the end with the larger z, then x, then y
+  (coordinates within 1 mm count as equal; the Tx if all tie), so UTs dropped separately at equal heights may get
+  transposed matrices
+- **Visibility regions** (flag `"sns"`, TR 38.901 clause 7.6.14.1.3, spatial non-stationarity at the TRP; keys `SNS_*`):
+  a cluster, LOS counted as one, is affected if its value x_n < Pr_sns, with Pr_sns per link from Normal(`SNS_mu`,
+  `SNS_sigma`²) truncated to [0, 1] (exact inverse CDF). An affected cluster is fully visible only in a rectangle a × b
+  at one corner of the Tx array, with $V_n = A \exp(-(P_{max} - P_n)/R) + B + \delta_n$ clipped to [0, 1], a/W uniform
+  in [V_n, 1] and b/H = V_n/(a/W) (A, B, R = `SNS_A`, `SNS_B`, `SNS_R`; δ_n of variance `SNS_delta_var`; A = 0 drops the
+  term); P_n in [dB] is the cluster power at the frequency, LOS as a cluster by its K-factor share; the GR ray shares
+  the LOS region
+  - `vis_region` holds the region relative to the array size and to the cluster: the horizontal side as a global azimuth
+    (left or right of the departure azimuth of the cluster), the vertical side up or down, so that each Tx array applies
+    it in its own orientation ([[gbsm_single_link_channel]]); the draws are the same for all frequencies, V_n follows
+    the cluster powers of each frequency
 
 ## See also:
 - [[ssf_clusters]] (the clusters)

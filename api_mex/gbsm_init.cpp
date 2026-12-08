@@ -14,25 +14,12 @@ SECTION!*/
 # GBSM_INIT
 SOS phases and rotation of one random set of a BS site and scenario
 
-- Draws the SOS phases of one random set: the random phases of the sinusoids of its `n_gen`
-  [sum-of-sinusoids (SOS)](mex_api.html#sec-sum-of-sinusoids-random-number-generator) generators (`n_gen` and the
-  columns in the set table of [[gbsm_draw]]), as [[sos_init]]; [[gbsm_draw]] evaluates them at the links. Store
-  `phase` and `rotation`, or the seed, to evaluate the same fields again along tracks or on maps
-- `rotation` (second output requested): the random rotation of the frequency set that [[sos_init]] draws for the
-  seed of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
-  `1/sqrt(2·n_coeff)` that is the same in every drop (see [[sos_init]]). Not requested: no rotation. The `'lsf'`
-  bias removal uses the rotated frequencies, so pass the same `rotation` to [[gbsm_draw]]
-- Within one drop, the columns of a set keep a sample cross-correlation of rms about `1/sqrt(2·n_coeff)` (0.04 for 256
-  sinusoids, also with `rotation`), so the inter-LSP correlations of one drop of 3000 links differ from those of the
-  conf file by about 0.04 rms, single pairs by up to about 0.15; this averages out over drops
-- The SOS phases and the rotation are a fixed function of `seed`, `set_type` and `set_id`, equal on all platforms
-  within rounding (bias-removed `'lsf'` phases within about 2e-14 rad; they also depend on whether the rotation is
-  requested); the sets are independent; each scenario of a site needs its own seed
-- `'lsf'` bias removal (flag `'debias'`): [[sos_remove_bias]] sets the sample mean of columns 1 to 9 over the links
-  (in 2D mode all on floor 0) to 0, so these means do not vary from drop to drop; in dual mobility columns 5 (ASA)
-  and 7 (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
-- `NumClusters = 1`: all sets but `'lsf'` are empty
-- TR 38.901 clause 7.4.4 literally: preset `Exp256` without bias removal
+- The GBSM needs random values that change smoothly with the position, so that nearby links get similar LSPs, clusters
+  and rays (spatial consistency, TR 38.901 clause 7.6.3). They come in two steps: this function draws the random phases
+  (SOS phases) of the [sum-of-sinusoids (SOS)](mex_api.html#sec-sum-of-sinusoids-random-number-generator) generators of
+  one random set, and [[gbsm_draw]] evaluates them at the links
+- One call per BS site, scenario and random set; the sets and their columns are listed in [[gbsm_draw]]. Store `phase`
+  and `rotation`, or the seed, to evaluate the same fields again along tracks or on maps
 
 ## Usage:
 ```
@@ -55,14 +42,32 @@ SOS phases and rotation of one random set of a BS site and scenario
   - `'dual'`: with bias removal, Tx and Rx both move; as in [[gbsm_draw]]
   - `'debias'`: remove the sample mean over the positions; needs `rx_pos` with at least 3 columns, else no effect
   - `'horizontal'`: with bias removal, 2D mode; without it, 3D mode; as in [[gbsm_draw]]
-  - `'sns'`: shared `'cluster'` set only (`set_id = 0`, else an error): `4·N + 5` more columns for the
-    visibility regions of [[ssf_rays]] (TR 38.901 clause 7.6.14.1.3), `13·N + 5` in total; the first `9·N` columns
-    are those of the set without the flag
+  - `'sns'`: shared `'cluster'` set only (`set_id = 0`, else an error): `4·N + 5` more columns for the visibility
+    regions of [[ssf_rays]] (TR 38.901 clause 7.6.14.1.3), `13·N + 5` in total; the first `9·N` columns are those of
+    the set without the flag
 
 ## Outputs:
 - **`phase`** — SOS phases in [rad], in [-pi, pi), row = sinusoid, column = generator; slice 1 = Rx side, slice 2 = Tx
   side; `[n_coeff, n_gen, 2]`
 - **`rotation`** *(optional)* — Rotation of the frequency set; `[3, 3]`
+
+## Notes:
+- **Rotation** (second output requested): the random rotation of the frequency set that [[sos_init]] draws for the seed
+  of the set, one for all generators of the set; without it, far-apart links keep a correlation residual of rms
+  `1/sqrt(2·n_coeff)` that is the same in every drop (see [[sos_init]]). Not requested: no rotation. The `'lsf'` bias
+  removal uses the rotated frequencies, so pass the same `rotation` to [[gbsm_draw]]
+- **Sample correlation**: within one drop, the columns of a set keep a sample cross-correlation of rms about
+  `1/sqrt(2·n_coeff)` (0.04 for 256 sinusoids, also with `rotation`), so the inter-LSP correlations of one drop of 3000
+  links differ from those of the conf file by about 0.04 rms, single pairs by up to about 0.15; this averages out over
+  drops
+- **Reproducibility**: the SOS phases and the rotation are a fixed function of `seed`, `set_type` and `set_id`, equal on
+  all platforms within rounding (bias-removed `'lsf'` phases within about 2e-14 rad; they also depend on whether the
+  rotation is requested); the sets are independent; each scenario of a site needs its own seed
+- **Bias removal** of `'lsf'` (`'debias'`): [[sos_remove_bias]] sets the sample mean of columns 1 to 9 over the links
+  (in 2D mode all on floor 0) to 0, so these means do not vary from drop to drop; in dual mobility columns 5 (ASA) and 7
+  (ESA), the ASD and ESD fields with Tx and Rx exchanged, are not corrected
+- **`NumClusters = 1`**: all sets but `'lsf'` are empty
+- **TR 38.901 clause 7.4.4 literally**: preset `Exp256` without bias removal
 
 ## See also:
 - [[gbsm_draw]] (evaluates the SOS phases at the links)

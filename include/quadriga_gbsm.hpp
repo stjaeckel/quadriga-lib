@@ -229,13 +229,13 @@ namespace quadriga_lib
         arma::vec eod;                 // Elevation of departure in [rad], GCS, [n_ray]
         arma::vec aoa;                 // Azimuth of arrival in [rad], GCS, [n_ray]
         arma::vec eoa;                 // Elevation of arrival in [rad], GCS, [n_ray]
-        arma::cube polmat;             // Polarization transfer matrices incl. initial phases, row order of get_channels_*, [8, n_ray, n_freq]
+        arma::cube polmat;             // Jones matrices incl. initial phases, column-major, Re/Im interleaved, [8, n_ray, n_freq]
         arma::u32_vec path_type;       // Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_ray]
         arma::u32_vec tap;             // Tap index, rays with equal index form one tap, [n_ray]
-        arma::cx_vec gr_eps;           // Ground permittivity, used as conj(gr_eps), [n_freq] or empty; needed where a GR ray is recomputed
+        arma::cx_vec gr_eps;           // Relative ground permittivity, Im >= 0, [n_freq] or empty; needed where a GR ray is recomputed
         arma::mat fbs_pos;             // First-bounce scatterer positions in [m], [3, n_ray]; empty until ssf_scatterers
         arma::mat lbs_pos;             // Last-bounce scatterer positions in [m], [3, n_ray]; empty until ssf_scatterers
-        arma::u32_vec fallback;        // 1 = lengthened by the solver fallback, [n_ray]; empty until ssf_scatterers
+        arma::u32_vec fallback;        // 1 = no exact scatterer pair, scatterers at d_min, path longer than delay, [n_ray]; empty until ssf_scatterers
         arma::cube vis_region;         // Visibility region at the Tx array per ray (TR 38.901 7.6.14.1.3): azimuth of the visible side in [rad] (GCS),
                                        // vertical side (+1 upper, -1 lower), a/W, b/H; [4, n_ray, n_freq]; empty = all elements see all rays
         gbsm_rays() {};                // Default constructor
@@ -244,8 +244,8 @@ namespace quadriga_lib
         arma::uword n_freq() const;                    // Number of frequencies, length of 'center_freq'
         bool empty() const;                            // true if the object holds no rays
         std::string is_valid() const;                  // Empty string if the object is valid, else an error message
-        arma::vec b_med(arma::uword i_freq = 0) const; // b_med of the Tx (to FBS) and the Rx (to LBS) in [m], [2]; NaN without scatterers or NLOS power
-        arma::vec b_eff(arma::uword i_freq = 0) const; // b_eff of the Tx and the Rx in [m], [2]; NaN without scatterers or power
+        arma::vec b_med(arma::uword i_freq = 0) const; // Validity scale of "drift": median distance Tx-FBS and Rx-LBS in [m], [2]; NaN without scatterers or NLOS power
+        arma::vec b_eff(arma::uword i_freq = 0) const; // Validity scale of "phase": effective source distance of Tx and Rx in [m], [2]; NaN without scatterers or power
     };
 
     // First- and last-bounce scatterers of the rays of one link (two-bounce solver), in place
@@ -321,7 +321,7 @@ namespace quadriga_lib
         const std::string &method = "quadriga",           // Value of rays.method: GR power law and default mobility
         const arma::u32_vec &path_type = arma::u32_vec(), // Optional: Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_path]; empty = LOS where FBS = LBS on the direct line, else NLOS
         const arma::u32_vec &tap = arma::u32_vec(),       // Optional: Tap index, [n_path]; empty = one tap per path
-        const arma::cx_vec &gr_eps = arma::cx_vec()); // Optional: Ground permittivity, used as conj(gr_eps), [n_freq]; needed where a GR path is recomputed
+        const arma::cx_vec &gr_eps = arma::cx_vec()); // Optional: Relative ground permittivity, Im >= 0, [n_freq]; needed where a GR path is recomputed
 
     // Channel coefficients of one link at one frequency over one segment (geometry-based stochastic model)
     // - Per snapshot get_channels_planar ("phase", arrays at the positions of 'rays', computed once per distinct

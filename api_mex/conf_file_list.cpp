@@ -15,24 +15,11 @@ SECTION!*/
 # CONF_FILE_LIST
 List the scenarios defined by the conf files in a set of directories
 
-- Lists the [scenario conf files](formats.html#conf) in each directory:
-  the regular files and symbolic links to regular files named `<scenario>.conf` (case-sensitive,
-  non-empty scenario name), not recursive: the directories in the given order, the files of one
-  directory in byte-wise sorted order of their names
-- A file name found in an earlier directory is skipped, so a local folder can override the files of
-  a shared one
-- With the flag `'shipped'` the folder of the conf files that come with the library is searched
-  last, by the same rules, so a file in `dirs` overrides the shipped file of the same name. A short
-  name of a shipped file that equals a file name or short name found in `dirs` is skipped (the
-  user's entry wins; [[conf_file_read]] still reads the shipped file by that name)
-- With the flag `'shortnames'` every line `ShortName = name` that is not a comment adds an entry
-  right after its file, unless the name is that of its own file (as in a copy of a shipped file saved
-  under its short name); other lines are not examined
-- An error is raised if a short name that is not skipped equals an earlier entry, if a file name
-  equals an earlier short name, if a `ShortName` value is not one name, or if a listed file cannot
-  be opened
-- A directory that does not exist, is not a directory or cannot be listed is skipped; an empty
-  string `''` is the current directory
+- Lists the scenarios that [[conf_file_read]] can load: the [scenario conf files](formats.html#conf) in the given
+  directories and, with the flag `'shipped'`, those that come with the library, each with its short names (flag
+  `'shortnames'`)
+- A file found in an earlier directory hides one of the same name in a later directory or in the shipped folder, so a
+  local folder can override shared or shipped files
 
 ## Usage:
 ```
@@ -40,8 +27,7 @@ List the scenarios defined by the conf files in a set of directories
 ```
 
 ## Inputs:
-- **`dirs`** — Directories, searched in this order; one string or a cell array of strings; can be
-  an empty cell array
+- **`dirs`** — Directories, searched in this order; one string or a cell array of strings; can be an empty cell array
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'shortnames', 'shipped'}`; `{}` = none; a
   given list replaces the default list
@@ -50,10 +36,24 @@ List the scenarios defined by the conf files in a set of directories
 
 ## Outputs:
 - **`scenarios`** — Scenario names and short names; cell array of strings; `[n_scen, 1]`
-- **`file_names`** — File name including `.conf` for each entry; cell array of strings;
-  `[n_scen, 1]`
-- **`file_dirs`** — Directory of the file for each entry, exactly as given in `dirs`, or the absolute
-  path of the shipped folder; cell array of strings; `[n_scen, 1]`
+- **`file_names`** — File name including `.conf` for each entry; cell array of strings; `[n_scen, 1]`
+- **`file_dirs`** — Directory of the file for each entry, exactly as given in `dirs`, or the absolute path of the
+  shipped folder; cell array of strings; `[n_scen, 1]`
+
+## Notes:
+- **Files**: the regular files and symbolic links to regular files named `<scenario>.conf` (case-sensitive, non-empty
+  scenario name), not recursive: the directories in the given order, the files of one directory in byte-wise sorted
+  order of their names
+- **Shipped files** (`'shipped'`): their folder is searched last, by the same rules, so a file in `dirs` overrides the
+  shipped file of the same name. A short name of a shipped file that equals a file name or short name found in `dirs` is
+  skipped (the user's entry wins; [[conf_file_read]] still reads the shipped file by that name)
+- **Short names** (`'shortnames'`): every line `ShortName = name` that is not a comment adds an entry right after its
+  file, unless the name is that of its own file (as in a copy of a shipped file saved under its short name); other lines
+  are not examined
+- **Errors**: raises an error if a short name that is not skipped equals an earlier entry, if a file name equals an
+  earlier short name, if a `ShortName` value is not one name, or if a listed file cannot be opened
+- **Directories**: one that does not exist, is not a directory or cannot be listed is skipped; an empty string `''` is
+  the current directory
 
 ## See also:
 - [[conf_file_read]] (read one of the files)

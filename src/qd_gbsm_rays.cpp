@@ -46,27 +46,30 @@ SECTION!*/
 # gbsm_rays
 Class for the ray data of one link (geometry-based stochastic model)
 
-- Antenna-free rays of one link at one drop: delays, powers, angles and polarization transfer matrices, with the
-  positions the data refer to; written by [[ssf_rays]] and [[gbsm_rays_from_paths]], completed by
-  [[ssf_scatterers]], read by [[ssf_paths]] and [[gbsm_single_link_channel]], which call `is_valid()` first
-- Plain data: the class does not normalize or reorder; later versions append attributes, so set them by name
+- Holds the rays of one link at one drop, without antennas: per ray the delay, power, departure and arrival angles and
+  polarization, with the Tx and Rx positions the data refer to. [[gbsm_single_link_channel]] turns it into channel
+  coefficients with the antennas, [[ssf_paths]] into paths at moved positions
+- Written by [[ssf_rays]] (from the clusters of a scenario) or by [[gbsm_rays_from_paths]] (from path data, e.g. of a
+  ray tracer); [[ssf_scatterers]] adds the scatterer positions that the mobility `"drift"` needs
+- Plain data: set the attributes by name; the class does not normalize or reorder them, and its users check them with
+  `is_valid()`
 
 ## Attributes:
 | Attribute | Type, size | Meaning | Set by |
 | --- | --- | --- | --- |
-| `method` | `std::string`, default `"38.901"` | `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`; GR power law and default mobility | all |
-| `tx_pos`, `rx_pos` | `arma::mat`, 3 elements; `[3, 1]` as written by the library | Tx and Rx position the ray data refer to in [m] | all |
+| `method` | `std::string`, default `"38.901"` | Model that made the rays: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`; sets the GR power law and the default mobility | all |
+| `tx_pos`, `rx_pos` | `arma::mat`, 3 elements; `[3, 1]` as written by the library | Tx and Rx position in [m] the ray data refer to | all |
 | `center_freq` | `arma::vec`, `[n_freq]` | Carrier frequencies in [Hz] | all |
-| `delay` | `arma::vec`, `[n_ray]` | Delays in [s] relative to the LOS delay d3D / c, d3D the Tx-Rx distance | all |
-| `power` | `arma::mat`, `[n_ray, n_freq]` | Coefficient powers (linear) without link gain; data from paths: path gain | all |
+| `delay` | `arma::vec`, `[n_ray]` | Delays in [s] relative to the direct path, whose delay is the Tx-Rx distance / c | all |
+| `power` | `arma::mat`, `[n_ray, n_freq]` | Ray powers (linear) without the link gain; for data from paths the path gain | all |
 | `aod`, `eod`, `aoa`, `eoa` | `arma::vec`, `[n_ray]` | Departure and arrival azimuth and elevation in [rad], GCS | all |
-| `polmat` | `arma::cube`, `[8, n_ray, n_freq]` | Polarization transfer matrices incl. initial phases, rows as in [[get_channels_planar]] | all |
-| `path_type` | `arma::u32_vec`, `[n_ray]` | 0 = LOS, 1 = GR, 2 = NLOS | all |
-| `tap` | `arma::u32_vec`, `[n_ray]` | Tap index; rays with equal index form one tap | all |
-| `gr_eps` | `arma::cx_vec`, `[n_freq]` or empty | Ground permittivity, used as `conj(gr_eps)`; needed where a GR ray is recomputed | [[ssf_rays]], [[gbsm_rays_from_paths]] |
-| `fbs_pos`, `lbs_pos` | `arma::mat`, `[3, n_ray]` or empty | First- and last-bounce scatterer positions in [m] | [[ssf_scatterers]], [[gbsm_rays_from_paths]] |
-| `fallback` | `arma::u32_vec`, `[n_ray]` or empty | 1 = ray lengthened by the solver fallback | [[ssf_scatterers]] |
-| `vis_region` | `arma::cube`, `[4, n_ray, n_freq]` or empty | Visibility region at the Tx array (TR 38.901 clause 7.6.14.1.3): azimuth of the visible side in [rad] (GCS), vertical side (+1 upper, -1 lower), a/W, b/H in [0, 1]; a/W = b/H = 1: all elements see the ray; empty: no regions | [[ssf_rays]] (flag `"sns"`) |
+| `polmat` | `arma::cube`, `[8, n_ray, n_freq]` | Polarization transfer (Jones) matrix of each ray including its initial phase: the 2×2 matrix in column-major order with real and imaginary parts interleaved, ReVV, ImVV, ReHV, ImHV, ReVH, ImVH, ReHH, ImHH (first letter Rx, second Tx; V = θ, H = φ) | all |
+| `path_type` | `arma::u32_vec`, `[n_ray]` | 0 = LOS, 1 = GR (ground reflection), 2 = NLOS | all |
+| `tap` | `arma::u32_vec`, `[n_ray]` | Tap index; the rays with equal index are summed into one tap | all |
+| `gr_eps` | `arma::cx_vec`, `[n_freq]` or empty | Complex relative permittivity of the ground, imaginary part >= 0; needed only where a GR ray is recomputed (mobility `"drift"` with moved ends) | [[ssf_rays]], [[gbsm_rays_from_paths]] |
+| `fbs_pos`, `lbs_pos` | `arma::mat`, `[3, n_ray]` or empty | First- and last-bounce scatterer of each ray in [m]; needed by the mobility `"drift"` | [[ssf_scatterers]], [[gbsm_rays_from_paths]] |
+| `fallback` | `arma::u32_vec`, `[n_ray]` or empty | 1 where [[ssf_scatterers]] found no scatterers at least `d_min` from both ends that fit the delay; the ray then has its scatterers at `d_min` and a longer path than `delay` says | [[ssf_scatterers]] |
+| `vis_region` | `arma::cube`, `[4, n_ray, n_freq]` or empty | Visibility region at the Tx array (TR 38.901 clause 7.6.14.1.3): only the elements in a rectangle at one corner of the array see the ray. Rows: azimuth in [rad] (GCS) that points to the visible horizontal side; visible vertical side (+1 upper, -1 lower); width a/W and height b/H of the rectangle as parts of the array. a/W = b/H = 1 or empty: the whole array sees the ray | [[ssf_rays]] (flag `"sns"`) |
 
 ## Member functions:
 | Member | Returns |
@@ -75,25 +78,30 @@ Class for the ray data of one link (geometry-based stochastic model)
 | `n_freq()` | Number of frequencies, length of `center_freq` |
 | `empty()` | `true` if `n_ray() == 0` |
 | `is_valid()` | Empty string if the object is valid, else the message of the first failed check |
-| `b_med(i_freq = 0)` | `arma::vec` `[2]`, Tx and Rx in [m]: lower power-weighted median of the distances Tx to FBS and Rx to LBS over the NLOS rays with power > 0 at frequency `i_freq` (0-based), fallback rays included; validity scale of the mobility `drift`; NaN without scatterers or without NLOS power |
-| `b_eff(i_freq = 0)` | `arma::vec` `[2]`, Tx and Rx in [m]: `sqrt(sum P / sum(P / b²))` over the rays with power `P > 0` at frequency `i_freq`, with `b` the end-to-scatterer distance (NLOS), d3D (LOS) or the GR path length (GR); validity scale of the mobility `phase`; NaN without scatterers or power |
-
-- `b_med` and `b_eff` throw the `is_valid()` message for an invalid object and an error for `i_freq >= n_freq()`
+| `b_med(i_freq = 0)` | Typical distance in [m] from the Tx to its first-bounce scatterers and from the Rx to its last-bounce scatterers, two values (Tx, Rx); sets how far an end can move in the mobility `"drift"` (Notes); NaN without scatterers or without NLOS power |
+| `b_eff(i_freq = 0)` | Effective distance in [m] from each end to the sources of its rays, near sources weighted more, two values (Tx, Rx); sets how far an end can move in the mobility `"phase"` (Notes); NaN without scatterers or without power |
 
 ## Notes:
-- **Scatterers**: an object has scatterers when `fbs_pos` has `n_ray` columns (an empty object counts as having
-  them). [[ssf_scatterers]] overwrites given scatterers, so solve rays without scatterers in a separate object and
-  concatenate the attributes
+- **How far an end can move**: `b_med` and `b_eff` at frequency `i_freq` (0-based) give the distance an end can move
+  from the ray-data position before the mobility model gets inaccurate: about `0.2 · b_med` in `"drift"` and about
+  `sqrt(λ · b_eff / 8)` in `"phase"` (see [[ssf_paths]]). `b_med` is the lower power-weighted median of the distances Tx
+  to FBS and Rx to LBS over the NLOS rays with power > 0. `b_eff` is `sqrt(ΣP / Σ(P / b²))` over the rays with power
+  `P > 0`, with `b` the distance to the scatterer (NLOS), to the other end (LOS) or the length of the GR path. Both
+  throw the `is_valid()` message for an invalid object and an error for `i_freq >= n_freq()`
+- **Scatterers**: an object has scatterers when `fbs_pos` has `n_ray` columns (an empty object counts as having them).
+  [[ssf_scatterers]] overwrites given scatterers, so solve rays without scatterers in a separate object and concatenate
+  the attributes
 - **Rays from another source** take tap indices the object does not use; at most one LOS and one GR ray (checked by
   `is_valid()`) and one `method` for all rays
 - **Extreme inputs**: extreme but finite inputs (e.g. an XPR of 1000 dB, `kf_ratio` or positions near the range of
   double) can give non-finite attributes or outputs; the consumer's `is_valid()` message then names the attribute, not
   the input
+- **Versions**: later versions append attributes, so set them by name
 
 ## See also:
 - [[ssf_rays]] (ray data of a set of links)
 - [[gbsm_rays_from_paths]] (ray data from path data)
-- [[ssf_scatterers]] (scatterers for the mobility `drift`)
+- [[ssf_scatterers]] (scatterers for the mobility `"drift"`)
 - [[ssf_paths]] (paths of one link at one position)
 - [[gbsm_single_link_channel]] (channel of the link)
 MD!*/
@@ -253,22 +261,14 @@ arma::vec quadriga_lib::gbsm_rays::b_eff(arma::uword i_freq) const
 
 /*!MD
 # ssf_scatterers
-First- and last-bounce scatterers of the rays of one link (two-bounce solver)
+Place the first- and last-bounce scatterers of the rays of one link
 
-- Places the scatterers of a [[gbsm_rays]] object that the mobility `drift` needs, in place
-- NLOS rays with power > 0 at some frequency: FBS on the departure ray and LBS on the arrival ray at equal
-  distances from their end, so that the polyline Tx, FBS, LBS, Rx has the length d3D + c·delay (d3D the Tx-Rx
-  distance) and the angles are exact
-- Where no such pair exists with both distances at least `d_min`, both scatterers are placed at `d_min` along the ray's
-  own directions and `fallback` is 1: the polyline is longer than the ray, `delay` keeps its value. With `d_min` = 2 m
-  this applies to up to about 23 % of the rays (most in the TR methods without absolute TOA) and lengthens them by up to
-  25 ns (median below 5 ns), the DS of a link by up to 3 ns; `b_med` can then equal `d_min`
-- LOS ray and NLOS rays with zero power at all frequencies: the midpoint of the direct line; GR ray: the specular
-  point on z = 0, which requires both ends at z >= 0
-- Writes `fbs_pos`, `lbs_pos` and `fallback` of all rays and overwrites given scatterers; nothing else changes;
-  afterwards `b_med()` and `b_eff()` give the validity scales of [[ssf_paths]]
-- One link per call; batch callers loop over the objects of [[ssf_rays]]. Throws `std::invalid_argument` with the
-  `is_valid()` message for an invalid object, which stays unchanged
+- The mobility `"drift"` keeps the scatterers of a link fixed while the Tx or Rx moves, and recomputes the length and
+  angles of each path from the geometry. This function places these scatterers in a [[gbsm_rays]] object: for each NLOS
+  ray a first-bounce scatterer (FBS) in the departure direction and a last-bounce scatterer (LBS) in the arrival
+  direction, at equal distances from their ends, so that the path Tx, FBS, LBS, Rx has the length of the ray's delay
+- Call it once per link after [[ssf_rays]] and before [[ssf_paths]] or [[gbsm_single_link_channel]] with `"drift"`. It
+  writes `fbs_pos`, `lbs_pos` and `fallback` of all rays and nothing else; given scatterers are overwritten
 
 ## Declaration:
 ```
@@ -279,9 +279,19 @@ void quadriga_lib::ssf_scatterers(gbsm_rays &rays, double d_min = 2.0);
 - **`rays`** — Ray data of one link, see [[gbsm_rays]]; `fbs_pos`, `lbs_pos` and `fallback` are written
 - **`d_min`** *(optional)* — Minimum distance of the scatterers to both ends in [m], finite and > 0
 
+## Notes:
+- **No exact solution**: where no scatterer pair at least `d_min` from both ends fits the delay, both scatterers are
+  placed at `d_min` in the ray's own directions and `fallback` is 1: the path is longer than the ray, `delay` keeps its
+  value. With `d_min` = 2 m this applies to up to about 23 % of the rays (most in the TR methods without absolute TOA)
+  and lengthens them by up to 25 ns (median below 5 ns), the DS of a link by up to 3 ns; `b_med` can then equal `d_min`
+- **LOS, GR and rays without power**: the LOS ray and NLOS rays with zero power at all frequencies get the midpoint of
+  the direct line; the GR ray gets the specular point on z = 0, which requires both ends at z >= 0
+- **Errors**: throws `std::invalid_argument` with the `is_valid()` message for an invalid object, which stays unchanged
+- **Several links**: one link per call; loop over the objects of [[ssf_rays]]
+
 ## See also:
-- [[gbsm_rays]] (attributes and members)
-- [[ssf_paths]] (mobility `drift` needs the scatterers)
+- [[gbsm_rays]] (attributes, validity scales `b_med` and `b_eff`)
+- [[ssf_paths]] (paths at moved positions with `"drift"`)
 MD!*/
 
 void quadriga_lib::ssf_scatterers(gbsm_rays &rays, double d_min)

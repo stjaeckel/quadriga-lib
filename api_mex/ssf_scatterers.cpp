@@ -13,25 +13,17 @@ SECTION!*/
 
 /*!MD
 # SSF_SCATTERERS
-First- and last-bounce scatterers of the rays of one link (two-bounce solver)
+Place the first- and last-bounce scatterers of the rays of one link
 
-- Places the scatterers that the mobility `drift` needs and returns the validity scales of [[ssf_paths]]
-- NLOS rays with power > 0 at some frequency: FBS on the departure ray and LBS on the arrival ray at equal distances
-  from their end, so that the polyline Tx, FBS, LBS, Rx has the length d3D + c·delay (d3D the Tx-Rx distance) and the
-  angles are exact
-- Where no such pair exists with both distances at least `d_min`, both scatterers are placed at `d_min` along the ray's
-  own directions and `fallback` is 1: the polyline is longer than the ray, `delay` keeps its value. With `d_min` = 2 m
-  this applies to up to about 23 % of the rays (most in the TR methods without absolute TOA) and lengthens them by up to
-  25 ns (median below 5 ns), the DS of a link by up to 3 ns; `b_med` can then equal `d_min`
-- LOS ray and NLOS rays with zero power at all frequencies: the midpoint of the direct line; GR ray: the specular point
-  on z = 0, which requires both ends at z >= 0
-- `rays_out` is a copy of `rays` (all fields; unchanged fields keep their class) with new `fbs_pos`, `lbs_pos` and
-  `fallback`; `rays` is not changed, also when it already holds scatterers
-- `b_med`, the scale of `drift`: the lower power-weighted median of the distances Tx to FBS and Rx to LBS over the NLOS
-  rays with power > 0, fallback rays included; NaN without NLOS power. `b_eff`, the scale of `phase`:
-  `sqrt(sum P / sum(P / b²))` over the rays with power `P > 0`, with `b` the end-to-scatterer distance (NLOS), d3D
-  (LOS) or the GR path length (GR)
-- One link per call; loop over the elements of a struct array: `rays(l) = quadriga_lib.ssf_scatterers( rays(l) )`
+- The mobility `'drift'` keeps the scatterers of a link fixed while the Tx or Rx moves, and recomputes the length and
+  angles of each path from the geometry. This function places these scatterers in a ray struct ([[gbsm_rays]]): for
+  each NLOS ray a first-bounce scatterer (FBS) in the departure direction and a last-bounce scatterer (LBS) in the
+  arrival direction, at equal distances from their ends, so that the path Tx, FBS, LBS, Rx has the length of the ray's
+  delay
+- Call it once per link after [[ssf_rays]] and before [[ssf_paths]] or [[gbsm_single_link_channel]] with `'drift'`. It
+  sets `fbs_pos`, `lbs_pos` and `fallback` of all rays and nothing else; given scatterers are overwritten
+- It also returns the validity scales `b_med` and `b_eff`, which tell how far an end can move before the mobility
+  model gets inaccurate (see [[ssf_paths]])
 
 ## Usage:
 ```
@@ -43,12 +35,33 @@ First- and last-bounce scatterers of the rays of one link (two-bounce solver)
 - **`d_min`** — Minimum distance of the scatterers to both ends in [m], finite and > 0; default: 2
 
 ## Outputs:
-- **`rays_out`** — Ray struct with `fbs_pos`, `lbs_pos` `[3, n_ray]` and `fallback` `[n_ray, 1]` (uint32)
-- **`b_med`**, **`b_eff`** — Validity scales in [m], rows Tx and Rx, column `k` for frequency `k`; `[2, n_freq]`
+- **`rays_out`** — Copy of `rays` (all fields; unchanged fields keep their class) with new `fbs_pos`, `lbs_pos`
+  `[3, n_ray]` and `fallback` `[n_ray, 1]` (uint32); `rays` is not changed
+- **`b_med`** — Typical distance in [m] from the Tx to its first-bounce scatterers (row 1) and from the Rx to its
+  last-bounce scatterers (row 2); sets how far an end can move in the mobility `'drift'` (Notes); NaN without NLOS
+  power; column `k` for frequency `k`; `[2, n_freq]`
+- **`b_eff`** — Effective distance in [m] from each end to the sources of its rays, near sources weighted more, row 1
+  Tx, row 2 Rx; sets how far an end can move in the mobility `'phase'` (Notes); NaN without power; column `k` for
+  frequency `k`; `[2, n_freq]`
+
+## Notes:
+- **How far an end can move**: about `0.2 · b_med` in `'drift'` and about `sqrt(λ · b_eff / 8)` in `'phase'` from the
+  ray-data position (see [[ssf_paths]]). `b_med` is the lower power-weighted median of the distances Tx to FBS and Rx to
+  LBS over the NLOS rays with power > 0, fallback rays included. `b_eff` is `sqrt(ΣP / Σ(P / b²))` over the rays with
+  power `P > 0`, with `b` the distance to the scatterer (NLOS), to the other end (LOS) or the length of the GR path
+- **No exact solution**: where no scatterer pair at least `d_min` from both ends fits the delay, both scatterers are
+  placed at `d_min` in the ray's own directions and `fallback` is 1: the path is longer than the ray, `delay` keeps its
+  value. With `d_min` = 2 m this applies to up to about 23 % of the rays (most in the TR methods without absolute TOA)
+  and lengthens them by up to 25 ns (median below 5 ns), the DS of a link by up to 3 ns; `b_med` can then equal `d_min`
+- **LOS, GR and rays without power**: the LOS ray and NLOS rays with zero power at all frequencies get the midpoint of
+  the direct line; the GR ray gets the specular point on z = 0, which requires both ends at z >= 0
+- **Errors**: raises an error with the validity message for an invalid ray struct
+- **Several links**: one link per call; loop over the elements of a struct array:
+  `rays(l) = quadriga_lib.ssf_scatterers( rays(l) )`
 
 ## See also:
 - [[ssf_rays]] (ray data of a set of links)
-- [[ssf_paths]] (mobility `drift` needs the scatterers)
+- [[ssf_paths]] (paths at moved positions with `'drift'`)
 - [[gbsm_single_link_channel]] (reports `b_med`, `b_eff` and the displacement ratios)
 MD!*/
 

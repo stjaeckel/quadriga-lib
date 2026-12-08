@@ -100,7 +100,7 @@ Large-scale parameters of a set of links from normalized random values
   - $\Delta_b = 10^{(a + a_\gamma \lg f) \lg \max(b, d) + c + c_\gamma \lg f + c_\mathrm{hUT} h_\mathrm{UT}}$ if $b > 0$, else 0
   - $\Delta_\mathrm{cl} = \frac{180}{\pi} \left( \mathrm{atan}\left(\frac{h_\mathrm{cl} - h}{d}\right) - \mathrm{atan}\left(\frac{h_\mathrm{UT} - h}{d}\right) \right)$
     if $h_\mathrm{cl} > 0$ and $h_\mathrm{UT} < h_\mathrm{cl}$, else 0
-- Outputs that are not requested are not computed
+- **Outputs** that are not requested are not computed
 
 ## See also:
 - [[gbsm_draw]] (the random values `rnd`)

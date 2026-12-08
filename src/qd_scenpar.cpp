@@ -613,21 +613,36 @@ Geometry-based stochastic model
 SECTION!*/
 
 /*!SECTION_DESC
-A **geometry-based stochastic model** (GBSM) generates channels from statistics of a type of environment, the
-*scenario* (e.g. urban macro-cell with or without line of sight), instead of from the geometry of one site. The
-functions of this section implement 3GPP TR 38.901 clause 7.5 steps 2 to 10 and the sub-cluster split of step 11
-(LOS probability, path loss, O2I penetration loss, large-scale parameters (LSPs), clusters and rays, without antennas)
-with the spatial consistency of clause 7.6.3, oxygen absorption (clause 7.6.1) and polarization power variability
-(clause 7.6.16); [[gbsm_single_link_channel]] computes the coefficients of step 11 with the antennas.<br><br>
+A **geometry-based stochastic model** (GBSM) generates channels from the statistics of a type of environment, the
+*scenario* (e.g. urban macro-cell without line of sight), instead of from the geometry of one site. The functions of
+this section implement 3GPP TR 38.901 clause 7.5 steps 2 to 11 (LOS probability, path loss, O2I penetration loss,
+large-scale parameters, clusters, rays and the channel coefficients with the antennas), with the spatial consistency of
+clause 7.6.3 and further components of clause 7.6.<br><br>
 
-**Scenario parameters.** A scenario is a set of numeric keys (`scenpar`), a path-loss model with its parameters and
-optional short names, read from a conf file by [[conf_file_read]]; [Scenario conf files](formats.html#conf) describes
-the format, the shipped files and the keys. The library looks for the folder of the shipped files at its path at build
-time, so a library moved after the installation does not find it. The functions that read `scenpar` complete a copy with
-the defaults of missing keys and validate it with [[scenpar_validate]], whose messages pass through, also for keys the
+Most users get GBSM channels through [[get_channels_tr38901]] or the layout functions ([[get_channels_layout]],
+[[generate_rays]]), which run these steps for a whole network. The functions of this section are the building blocks:
+for own pipelines, for checks against the TR, or to inspect and edit intermediate results.<br><br>
+
+**Main objects**:
+
+- **Scenario parameters** `scenpar`: the statistics of a scenario as numeric keys, with its path-loss model, read from a
+  conf file by [[conf_file_read]]
+- **Random sets**: spatially correlated random values for the LSPs, clusters and rays, so that nearby links get similar
+  channels ([[gbsm_init]], [[gbsm_draw]])
+- **Large-scale parameters** (LSPs) per link and frequency: delay and angular spreads, K-factor, shadow fading, XPR
+  ([[lsp_generate]])
+- **Clusters** per link: the LOS path, the ground reflection and the NLOS clusters, each with delay, power and angles
+  ([[ssf_clusters]])
+- **Rays** of one link in a [[gbsm_rays]] object ([[ssf_rays]]); with the antennas they give the channel
+  ([[gbsm_single_link_channel]])
+
+**Scenarios.** A scenario is read from a [scenario conf file](formats.html#conf), which describes the format, the
+shipped files and the keys. The library looks for the folder of the shipped files at its path at build time, so a
+library moved after the installation does not find it. The functions that read `scenpar` complete a copy with the
+defaults of missing keys and validate it with [[scenpar_validate]], whose messages pass through, also for keys the
 function does not use.<br><br>
 
-**Workflow** for one drop of a set of links (terms: see Terms below):
+**Workflow** for one drop of a set of links:
 
 1. [[conf_file_read]]: the scenarios, one per LOS and indoor state
 2. Per link, by the caller with own SOS generators ([[sos_init]], [[sos_rand]], [[sos_randn]]): the indoor
@@ -649,7 +664,7 @@ function does not use.<br><br>
    once per `i_freq`), or [[ssf_paths]] for other channel functions and the QRT route ([[qrt_paths_from_scatterers]],
    [[qrt_file_append]])
 
-| Method | Random sets | Calls in step 5 |
+| Method | Random sets (`set_id`) | Calls in step 5 |
 | --- | --- | --- |
 | `"38.901"` | `"lsf"`; `"cluster"` -1 and one per frequency; `"ray"` one per frequency | per frequency `k`: [[ssf_clusters]] and [[ssf_rays]] (`i_freq = 0`) with slice `k` of all per-frequency inputs (`center_freq`, `lsp`, `lsp_mu`, `lsp_sigma`, `rnd_freq`, `rnd_ray`, `eod_offset_deg`, `gr_eps`) |
 | `"38.901_MF"` | as `"38.901"` | [[lsp_generate]] at the anchor frequency with the same `rnd` gives `lsp_anchor`; [[ssf_clusters]] once; [[ssf_rays]] per frequency `k` with `i_freq = k` |
@@ -661,75 +676,89 @@ For moved positions, evaluate [[gbsm_draw]] (`"lsf"`), [[path_loss]], [[lsp_gene
 KF(drop) from slice 1 of `lsp`. Ray data can also come from path data, with [[gbsm_rays_from_paths]] (e.g. of
 [[qrt_file_read]]), or fill a [[gbsm_rays]] object directly; continue with step 6.<br><br>
 
-**Terms.** TR 38.901 names where they exist; QuaDRiGa names are marked:
+**Terms**, with the TR 38.901 names where they exist; QuaDRiGa names are marked:
 
-| Term | Meaning |
-| --- | --- |
-| scenario | type of environment with its statistics: numeric keys `scenpar`, path-loss model, short names (one conf file) |
-| link | one Tx-Rx pair of a batch (column `l` of `rx_pos`) |
-| drop | one realization of LSPs, clusters and rays at the link positions; the positions the ray data refer to |
-| cluster | one of the N NLOS clusters of a link: delay, power, angles (TR 38.901 clause 7.5 steps 5 to 7) |
-| slot | index in the [[ssf_clusters]] outputs: 0 LOS, 1 GR (if enabled), then the N clusters |
-| sub-cluster | one of the three parts of a split cluster (step 11, Table 7.5-5) |
-| ray | one of the `NumSubPaths` rays of a cluster, or the LOS or GR ray (QuaDRiGa: sub-path) |
-| path | a propagation path as `get_channels_*` and QRT take it; [[ssf_paths]] makes one per kept ray (QuaDRiGa also says path for a cluster) |
-| tap | rays summed in one output tap: the LOS ray, the GR ray, a sub-cluster (TR methods) or a cluster (`"quadriga"`) |
-| snapshot | one Tx and Rx position and orientation at which coefficients are computed (QuaDRiGa) |
-| segment | the snapshots of one drop over which the ray data are kept (QuaDRiGa) |
-| mobility | how the paths follow moved ends within a segment: `phase` (phase rotation per ray, delays and angles fixed) or `drift` (scatterers fixed, geometry recomputed; QuaDRiGa drifting; validity in [[ssf_paths]]); `auto`: `phase` for the TR methods, `drift` for `"quadriga"` |
-| scatterer | first-bounce (FBS) and last-bounce (LBS) interaction point of a ray; one point for LOS (direct line) and GR (ground) (QuaDRiGa) |
-| coefficient power | power of a ray without link gain and oxygen loss (`gbsm_rays.power`): the powers of TR 38.901 eq. (7.5-30) split over the rays, GR as [[ssf_clusters]] sets it; for data from paths the path gain |
-| path gain | linear power gain of a path incl. link gain and oxygen loss |
-| link gain | `-pl_dB - loss_dB + 10·lg(SF)` in dB of a link at a position and frequency (`link_gain_dB`), with `pl_dB` of [[path_loss]], `loss_dB` of [[o2i_loss]] (0 outdoors) and SF the linear shadow fading, slice 2 of `lsp` |
-| random set | the spatially correlated random values of one `set_type` and `set_id` (table in [[gbsm_draw]]) |
-| generator | one spatially correlated random field, a [sum-of-sinusoids (SOS)](cpp_api.html#sec-sum-of-sinusoids-random-number-generator) generator; one column of a random set |
-| SOS phases | the random phases of the sinusoids of the generators of a random set (`phase`); evaluated at positions, they give its random values. "Phase" alone is the phase of a coefficient or ray |
-| block | the generators of one random quantity in a set |
+- **Scenario**: type of environment with its statistics: numeric keys `scenpar`, path-loss model, short names (one conf
+  file)
+- **Link**: one Tx-Rx pair of a batch (column `l` of `rx_pos`)
+- **Drop**: one realization of LSPs, clusters and rays at the link positions; the positions the ray data refer to
+- **Cluster**: one of the N NLOS clusters of a link: delay, power, angles (TR 38.901 clause 7.5 steps 5 to 7)
+- **Slot**: index in the [[ssf_clusters]] outputs: 0 LOS, 1 GR (if enabled), then the N clusters
+- **Sub-cluster**: one of the three parts of a split cluster (step 11, Table 7.5-5)
+- **Ray**: one of the `NumSubPaths` rays of a cluster, or the LOS or GR ray (QuaDRiGa: sub-path)
+- **Kept ray**: a LOS or GR ray, or an NLOS ray with power > 0 at some frequency (at `i_freq` in
+  [[gbsm_single_link_channel]])
+- **Path**: a propagation path as `get_channels_*` and QRT take it; [[ssf_paths]] makes one per kept ray (QuaDRiGa also
+  says path for a cluster)
+- **Tap**: rays summed in one output tap: the LOS ray, the GR ray, a sub-cluster (TR methods) or a cluster
+  (`"quadriga"`)
+- **Snapshot**: one Tx and Rx position and orientation at which coefficients are computed (QuaDRiGa)
+- **Segment**: the snapshots of one drop over which the ray data are kept (QuaDRiGa)
+- **Mobility**: how the paths follow moved ends within a segment: `"phase"` (plane waves; the phase of each ray turns,
+  delays and angles stay fixed) or `"drift"` (spherical waves; the scatterers stay fixed, delays and angles follow the
+  ends; QuaDRiGa drifting). Default: `"phase"` for the TR methods, `"drift"` for `"quadriga"`; how far an end may move:
+  [[ssf_paths]]
+- **Scatterer**: first-bounce (FBS) and last-bounce (LBS) interaction point of a ray; one point for LOS (direct line)
+  and GR (ground) (QuaDRiGa)
+- **Coefficient power**: power of a ray without link gain and oxygen loss (`gbsm_rays.power`): the powers of TR 38.901
+  eq. (7.5-30) split over the rays, GR as [[ssf_clusters]] sets it; for data from paths the path gain
+- **Path gain**: linear power gain of a path including link gain and oxygen loss
+- **Link gain**: `-pl_dB - loss_dB + 10·lg(SF)` in dB of a link at a position and frequency (`link_gain_dB`), with
+  `pl_dB` of [[path_loss]], `loss_dB` of [[o2i_loss]] (0 outdoors) and SF the linear shadow fading, slice 2 of `lsp`
+- **Random set**: the spatially correlated random values of one `set_type` and `set_id` (table in [[gbsm_draw]])
+- **Generator**: one spatially correlated random field, a [sum-of-sinusoids
+  (SOS)](cpp_api.html#sec-sum-of-sinusoids-random-number-generator) generator; one column of a random set
+- **SOS phases**: the random phases of the sinusoids of the generators of a random set (`phase`); evaluated at
+  positions, they give its random values. "Phase" alone is the phase of a coefficient or ray
+- **Block**: the generators of one random quantity in a set
 
-**Codes.** Path type: 0 LOS, 1 GR, 2 NLOS. Tap index: rays with equal index form one tap; [[ssf_rays]] gives 3·slot +
-i, with i the sub-cluster (0, 1, 2) of a split cluster and 0 otherwise: LOS 0, GR 3 if enabled, NLOS cluster `n` (from
-0) 3·(1 + G + n) + i with G = 1 if GR is enabled (without GR the first cluster has 3).<br><br>
+**Model properties**:
 
-**Model properties.** UTs closer than `SC_lambda` get correlated clusters and rays (TR 38.901 clause 7.6.3.1). In `"38.901"` and `"38.901_MF"`, the tap
-fading of separately dropped UTs then stays correlated over metres instead of a few wavelengths
-(tap-power correlation 0.5 at about 0.3·`SC_lambda`, 0.1 at 0.8·`SC_lambda`); `"quadriga"` and the `_LB` methods, whose ray delays change over
-about 1.6·c·c_DS/c_ASA, avoid this from about two wavelengths on (with the preset `Exp256`, nearer UTs decorrelate
-faster than a moved UT). In all methods, the cluster delays and angles of separately dropped UTs change faster than for a moved UT, so their
-single-frequency channel and Doppler are wrong at small distances: for close UTs, drop once and move them with
-[[ssf_paths]] or [[gbsm_single_link_channel]]. Across bands, `"quadriga"` uses one ray set, so the fading is correlated;
-the TR methods draw coupling, XPR and phases per frequency
-(the `_LB` methods also the ray offsets and delays), so it is independent, also with `"38.901_MF"`, which keeps
-the delays and angles. The coefficients of all paths include the phase −2π·`path_length`/λ. TR 38.901 eq. (7.5-22) has
-no such phase for NLOS rays, so the single-frequency channels of nearby, separately dropped UTs are less correlated than
-in the TR. For metric 6 of Table 7.8-5 (TR methods), use the flags `"rays"` and `"phase"` of
-[[gbsm_single_link_channel]], and multiply only the coefficients of the NLOS paths (`path_type` 2) by
-exp(+j·2π·`path_length`/λ) before summing the paths. Taps have no `path_length`, and in mobility `"drift"` the factor
-would also remove the Doppler shift of a moving UT. With the UT orientation of Table 7.8-2 (β = 90°, random headings),
-the correlation stays low also with this factor.<br><br>
+- **Close UTs**: UTs closer than `SC_lambda` get correlated clusters and rays (TR 38.901 clause 7.6.3.1). In `"38.901"`
+  and `"38.901_MF"`, the tap fading of separately dropped UTs then stays correlated over metres instead of a few
+  wavelengths (tap-power correlation 0.5 at about 0.3·`SC_lambda`, 0.1 at 0.8·`SC_lambda`); `"quadriga"` and the `_LB`
+  methods, whose ray delays change over about 1.6·c·c_DS/c_ASA, avoid this from about two wavelengths on (with the
+  preset `Exp256`, nearer UTs decorrelate faster than a moved UT)
+- **Separate drops and motion**: in all methods, the cluster delays and angles of separately dropped UTs change faster
+  than for a moved UT, so their single-frequency channel and Doppler are wrong at small distances: for close UTs, drop
+  once and move them with [[ssf_paths]] or [[gbsm_single_link_channel]]
+- **Several bands**: `"quadriga"` uses one ray set, so the fading is correlated across bands; the TR methods draw
+  coupling, XPR and phases per frequency (the `_LB` methods also the ray offsets and delays), so it is independent, also
+  with `"38.901_MF"`, which keeps the delays and angles
+- **Path phase**: the coefficients of all paths include the phase −2π·`path_length`/λ. TR 38.901 eq. (7.5-22) has no
+  such phase for NLOS rays, so the single-frequency channels of nearby, separately dropped UTs are less correlated than
+  in the TR. For metric 6 of Table 7.8-5 (TR methods), use the flags `"rays"` and `"phase"` of
+  [[gbsm_single_link_channel]], and multiply only the coefficients of the NLOS paths (`path_type` 2) by
+  exp(+j·2π·`path_length`/λ) before summing the paths. Taps have no `path_length`, and in mobility `"drift"` the factor
+  would also remove the Doppler shift of a moving UT. With the UT orientation of Table 7.8-2 (β = 90°, random headings),
+  the correlation stays low also with this factor
 
 **Conventions.** `N = NumClusters - 1` is the number of NLOS clusters: `NumClusters` counts the LOS slot, as in
 QuaDRiGa. Positions are in m; in the batch functions one column (x, y, z) per link: `rx_pos` is `[3, n_link]` (empty: no
 links), `tx_pos` is `[3, 1]` (one Tx for all links) or `[3, n_link]`; heights are the z coordinates. The one-link
 functions take a position as a `[3]` vector, and [[gbsm_single_link_channel]] one column per snapshot; scatterer
 positions are `[3, n]`. Angles are elevations, not TR zenith angles (EOD, EOA, ESD for ZOD, ZOA, ZSD; also in the
-conf-file keys): in rad in the GCS, azimuth in [-pi, pi), elevation in [-pi/2, pi/2] with +pi/2 up. Defaults follow TR
-38.901 except two deliberate library choices: the SOS preset `Comb256` with bias removal ([[gbsm_init]],
-[[gbsm_draw]]) and `method = "quadriga"` of [[gbsm_rays_from_paths]]; QuaDRiGa variants are options. Units: frequencies
-in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in degrees.
+conf-file keys): in rad in the GCS, azimuth in [-pi, pi), elevation in [-pi/2, pi/2] with +pi/2 up. Path types: 0 LOS,
+1 GR, 2 NLOS. Tap index: rays with equal index form one tap; [[ssf_rays]] gives 3·slot + i, with i the sub-cluster (0,
+1, 2) of a split cluster and 0 otherwise: LOS 0, GR 3 if enabled, NLOS cluster `n` (from 0) 3·(1 + G + n) + i with G =
+1 if GR is enabled (without GR the first cluster has 3). Defaults follow TR 38.901 except two deliberate library
+choices: the SOS preset `Comb256` with bias removal ([[gbsm_init]], [[gbsm_draw]]) and `method = "quadriga"` of
+[[gbsm_rays_from_paths]]; QuaDRiGa variants are options. Units: frequencies in Hz, path loss in dB, DS in s, KF, SF and
+XPR as linear power ratios, spreads and `_deg` offsets in degrees; conf-file and `scenpar` keys have the units of the
+file comments (e.g. `PerClusterDS` in ns).
 SECTION_DESC!*/
 
 /*!MD
 # conf_file_read
 Read and validate a QuaDRiGa scenario configuration file
 
-- Reads a [scenario conf file](formats.html#conf): the `n_key` numeric scenario keys, the path-loss model and its
-  parameters, and the short names
-- Throws `std::runtime_error` if the file cannot be opened or is a directory
-- Throws `std::invalid_argument` if `fn` is a name (see Inputs) that is not a shipped scenario
-- Throws `std::runtime_error` with file name and line number for a line that does not follow the
-  [conf file syntax](formats.html#conf-syntax), and with the flag `"validate"` for a value that fails
-  [[scenpar_validate]]
-- A failed call leaves all outputs untouched
+- A scenario, e.g. urban macro-cell without line of sight, is described by a [scenario conf file](formats.html#conf):
+  its statistics as numeric keys, the path-loss model with its parameters, and short names. Reading it is the first step
+  of a GBSM simulation
+- The TR 38.901 scenarios ship with the library and are found by name, e.g. `"UMa_NLOS"` ([[conf_file_list]] lists
+  them); other files are read by their path
+- Returns the numeric keys (`scenpar`), which the other functions of this section take; on request the path-loss model
+  and parameters for [[path_loss]]
 
 ## Declaration:
 ```
@@ -747,17 +776,17 @@ std::unordered_map<std::string, double> quadriga_lib::conf_file_read(
 ```
 
 ## Inputs:
-- **`fn`** — Path to the conf file, or the name or short name of a shipped scenario (see [[conf_file_list]]) if it
-  does not end in `.conf` and contains no `/` or `\`; a file without the extension is read by its path, e.g.
-  `./name`. The short name of a shipped file is its file name without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`
+- **`fn`** — Path to the conf file, or the name or short name of a shipped scenario (see [[conf_file_list]]) if it does
+  not end in `.conf` and contains no `/` or `\`; a file without the extension is read by its path, e.g. `./name`. The
+  short name of a shipped file is its file name without `3GPP_38.901_v19_` and `.conf`, e.g. `UMa_NLOS`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"validate"}`; a
   given list replaces the default list
   - `"validate"`: apply the value checks of [[scenpar_validate]]; without it, only the line grammar is checked
 
 ## Outputs:
 - **`pl_model`** *(optional)* — Value of `PL_model`; empty if not in the file
-- **`plpar`** *(optional)* — Path-loss parameters: the `PL_` keys other than `PL_model`, without the prefix, with
-  one or more values each; `n_pl` entries
+- **`plpar`** *(optional)* — Path-loss parameters: the `PL_` keys other than `PL_model`, without the prefix, with one or
+  more values each; `n_pl` entries
 - **`lsp_xcorr`** *(optional)* — LSP cross-correlation matrix, see [[scenpar_validate]]; `[8, 8]`
 - **`lsp_xcorr_pd`** *(optional)* — `true` if `lsp_xcorr` is positive definite; `false` is no error here, but
   [[lsp_generate]] throws for the scenario
@@ -768,6 +797,13 @@ std::unordered_map<std::string, double> quadriga_lib::conf_file_read(
 
 ## Returns:
 - Numeric scenario parameters; `n_key` entries
+
+## Notes:
+- **Errors**: throws `std::runtime_error` if the file cannot be opened or is a directory, and with file name and line
+  number for a line that does not follow the [conf file syntax](formats.html#conf-syntax) or, with the flag
+  `"validate"`, for a value that fails [[scenpar_validate]]; `std::invalid_argument` if `fn` is a name (see Inputs) that
+  is not a shipped scenario
+- **Failed calls** leave all outputs untouched
 
 ## See also:
 - [[scenpar_validate]] (value checks and defaults)
@@ -923,28 +959,11 @@ std::unordered_map<std::string, double> quadriga_lib::conf_file_read(const std::
 # scenpar_validate
 Validate scenario parameters and complete them with default values
 
-- Checks scenario parameters, e.g. ones built in code, and adds every missing key with its default value, so that
-  `scenpar` has all `n_key = 171` [scenario keys](formats.html#conf-keys) on return. An empty `scenpar` gives the
+- Checks scenario parameters, e.g. ones built or changed in code, and adds every missing key with its default value, so
+  that `scenpar` has all `n_key = 171` [scenario keys](formats.html#conf-keys) on return. An empty `scenpar` gives the
   complete default set
-- A name that is not one of the keys is an error, also without the flag `"validate"`
-- Value checks with the flag `"validate"`; `NaN` is an error for every key:
-  - Integer from 1 to 1000: `NumClusters`, `NumSubPaths`
-  - Finite and > 0: `r_DS`
-  - Finite and >= 0: the 8 decorrelation distances (`DS_lambda` ... `XPR_lambda`), `SC_lambda`,
-    `absTOA_lambda`, `PerClusterDS`, `PerClusterDS_min`, `PerClusterAS_D`, `PerClusterAS_A`, `PerClusterES_D`,
-    `PerClusterES_A`, `LNS_ksi`, `LOS_scatter_radius`, `LSP_fc_min`, `EoD_offset_b`,
-    `EoD_offset_hcl`, `PerClusterDS_fc_min`, `PerClusterES_D_scale`, `absTOA_Lmax`, `NF_alpha`, `NF_beta`,
-    `SNS_sigma`, `SNS_A`, `SNS_B`, `SNS_R`, `SNS_delta_var`, `PolVar_sigma`, `LOS_state_lambda`,
-    `IO_state_lambda`, `O2I_d2D_in_max`, `DS_VS`, `DS_VS_a`, `DS_VS_b`
-  - Integer from 0 to 1000: `NumClusters_min`, `NF_k1`
-  - 0 or 1: `GR_enabled`
-  - In the range from 0 to 1: `SNS_mu`
-  - In the range from -1 to 1: the 28 correlations (`asD_ds` to `xpr_esa`)
-  - All other keys accept any value including `Inf` and `-Inf`
-  - `NumClusters_min` must not exceed `NumClusters`
-  - `NF_alpha` and `NF_beta` must be both 0 or both > 0
-  - `DS_VS_a` and `DS_VS_b` must not both be 0 if `DS_VS` is > 0
-- Throws `std::invalid_argument`; a failed call leaves `scenpar` and the outputs untouched
+- The functions that read `scenpar` check a completed copy themselves; call this function to see the completed set, to
+  check parameters early, or to get the LSP cross-correlation matrix
 
 ## Declaration:
 ```
@@ -956,8 +975,8 @@ bool quadriga_lib::scenpar_validate(
 ```
 
 ## Inputs:
-- **`scenpar`** — Numeric scenario parameters; updated in-place: given values are kept, missing keys are
-  added with their default; `n_key` entries on return
+- **`scenpar`** — Numeric scenario parameters; updated in-place: given values are kept, missing keys are added with
+  their default; `n_key` entries on return
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"validate"}`; a
   given list replaces the default list
   - `"validate"`: apply the value checks; without it, only complete with defaults (`NaN` is accepted)
@@ -965,12 +984,33 @@ bool quadriga_lib::scenpar_validate(
 ## Outputs:
 - **`lsp_xcorr`** *(optional)* — LSP cross-correlation matrix from the 28 correlation keys, symmetric with unit
   diagonal; order of rows and columns: DS, KF, SF, ASD, ASA, ESD, ESA, XPR; `[8, 8]`
-- **`key_order`** *(optional)* — Canonical order of the keys in `scenpar`: the QuaDRiGa order, then the 33 new
-  keys; `[n_key]`
+- **`key_order`** *(optional)* — Canonical order of the keys in `scenpar`: the QuaDRiGa order, then the 33 new keys;
+  `[n_key]`
 
 ## Returns:
-- `true` if `lsp_xcorr` is positive definite (all pivots of its Cholesky factorization > 0); `false` also if it
-  contains `NaN`; `false` is no error here, but [[lsp_generate]] throws for such parameters
+- `true` if `lsp_xcorr` is positive definite (all pivots of its Cholesky factorization > 0); `false` also if it contains
+  `NaN`; `false` is no error here, but [[lsp_generate]] throws for such parameters
+
+## Notes:
+- **Unknown keys**: a name that is not one of the keys is an error, also without the flag `"validate"`
+- **Value checks** with the flag `"validate"`; `NaN` is an error for every key:
+  - Integer from 1 to 1000: `NumClusters`, `NumSubPaths`
+  - Finite and > 0: `r_DS`
+  - Finite and >= 0: the 8 decorrelation distances (`DS_lambda` ... `XPR_lambda`), `SC_lambda`, `absTOA_lambda`,
+    `PerClusterDS`, `PerClusterDS_min`, `PerClusterAS_D`, `PerClusterAS_A`, `PerClusterES_D`, `PerClusterES_A`,
+    `LNS_ksi`, `LOS_scatter_radius`, `LSP_fc_min`, `EoD_offset_b`, `EoD_offset_hcl`, `PerClusterDS_fc_min`,
+    `PerClusterES_D_scale`, `absTOA_Lmax`, `NF_alpha`, `NF_beta`, `SNS_sigma`, `SNS_A`, `SNS_B`, `SNS_R`,
+    `SNS_delta_var`, `PolVar_sigma`, `LOS_state_lambda`, `IO_state_lambda`, `O2I_d2D_in_max`, `DS_VS`, `DS_VS_a`,
+    `DS_VS_b`
+  - Integer from 0 to 1000: `NumClusters_min`, `NF_k1`
+  - 0 or 1: `GR_enabled`
+  - In the range from 0 to 1: `SNS_mu`
+  - In the range from -1 to 1: the 28 correlations (`asD_ds` to `xpr_esa`)
+  - All other keys accept any value including `Inf` and `-Inf`
+  - `NumClusters_min` must not exceed `NumClusters`
+  - `NF_alpha` and `NF_beta` must be both 0 or both > 0
+  - `DS_VS_a` and `DS_VS_b` must not both be 0 if `DS_VS` is > 0
+- **Errors**: throws `std::invalid_argument`; a failed call leaves `scenpar` and the outputs untouched
 
 ## See also:
 - [[conf_file_read]] (read the parameters from a conf file)
@@ -1008,21 +1048,11 @@ bool quadriga_lib::scenpar_validate(std::unordered_map<std::string, double> &sce
 # conf_file_list
 List the scenarios defined by the conf files in a set of directories
 
-- Lists the [scenario conf files](formats.html#conf) in each directory: the regular files and symbolic links to
-  regular files named `<scenario>.conf` (case-sensitive, non-empty scenario name), not recursive: the directories in
-  the given order, the files of one directory in byte-wise sorted order of their names
-- A file name found in an earlier directory is skipped, so a local folder can override the files of a shared one
-- With the flag `"shipped"` the folder of the conf files that come with the library is searched last, by the
-  same rules, so a file in `dirs` overrides the shipped file of the same name. A short name of a shipped file that
-  equals a file name or short name found in `dirs` is skipped (the user's entry wins; [[conf_file_read]] still reads
-  the shipped file by that name)
-- With the flag `"shortnames"` every line `ShortName = name` that is not a comment adds an entry right after its
-  file, unless the name is that of its own file (as in a copy of a shipped file saved under its short name); other
-  lines are not examined
-- Throws `std::runtime_error` if a short name that is not skipped equals an earlier entry, if a file name equals an
-  earlier short name, if a `ShortName` value is not one name, or if a listed file cannot be opened
-- A directory that does not exist, is not a directory or cannot be listed is skipped; an empty string is the
-  current directory. A failed call leaves the outputs untouched
+- Lists the scenarios that [[conf_file_read]] can load: the [scenario conf files](formats.html#conf) in the given
+  directories and, with the flag `"shipped"`, those that come with the library, each with its short names (flag
+  `"shortnames"`)
+- A file found in an earlier directory hides one of the same name in a later directory or in the shipped folder, so a
+  local folder can override shared or shipped files
 
 ## Declaration:
 ```
@@ -1042,11 +1072,26 @@ std::vector<std::string> quadriga_lib::conf_file_list(
 
 ## Outputs:
 - **`file_names`** *(optional)* — File name including `.conf` for each entry; `[n_scen]`
-- **`file_dirs`** *(optional)* — Directory of the file for each entry, exactly as given in `dirs`, or the absolute
-  path of the shipped folder; `[n_scen]`
+- **`file_dirs`** *(optional)* — Directory of the file for each entry, exactly as given in `dirs`, or the absolute path
+  of the shipped folder; `[n_scen]`
 
 ## Returns:
 - Scenario names and short names; `[n_scen]`
+
+## Notes:
+- **Files**: the regular files and symbolic links to regular files named `<scenario>.conf` (case-sensitive, non-empty
+  scenario name), not recursive: the directories in the given order, the files of one directory in byte-wise sorted
+  order of their names
+- **Shipped files** (`"shipped"`): their folder is searched last, by the same rules, so a file in `dirs` overrides the
+  shipped file of the same name. A short name of a shipped file that equals a file name or short name found in `dirs` is
+  skipped (the user's entry wins; [[conf_file_read]] still reads the shipped file by that name)
+- **Short names** (`"shortnames"`): every line `ShortName = name` that is not a comment adds an entry right after its
+  file, unless the name is that of its own file (as in a copy of a shipped file saved under its short name); other lines
+  are not examined
+- **Errors**: throws `std::runtime_error` if a short name that is not skipped equals an earlier entry, if a file name
+  equals an earlier short name, if a `ShortName` value is not one name, or if a listed file cannot be opened
+- **Directories**: one that does not exist, is not a directory or cannot be listed is skipped; an empty string is the
+  current directory. A failed call leaves the outputs untouched
 
 ## See also:
 - [[conf_file_read]] (read one of the files)
@@ -1158,27 +1203,11 @@ std::vector<std::string> qd_conf_file_list(const std::vector<std::string> &dirs,
 # conf_file_write
 Write a QuaDRiGa scenario configuration file
 
-- Writes scenario parameters, path-loss parameters and short names to a [scenario conf file](formats.html#conf), in the
-  layout of the conf files of QuaDRiGa; every written file passes [[conf_file_read]] with the flag `"validate"`, without
-  ignored keys and with the same values in single precision
-- The header has the scenario name, `ref`, the validity range and the short names. Up to 10 sections follow, each with
-  an optional line `% See: ref; ref_sec` and, for the LSPs and the path-loss model, the formulas as comments. Sections
-  by index in `ref_sec`: 0 large-scale distributions, 1 large-scale decorrelation distances, 2 inter-parameter
-  correlations, 3 model parameters, 4 small-scale decorrelation distance, 5 ground reflection, 6 absolute TOA, 7
-  path-loss model, 8 EoD offset, 9 optional modelling components; 0 to 7 are those of QuaDRiGa, so its 8 section
-  references can be passed unchanged
-- Numbers are written independent of the global locale; `Inf` and `-Inf` are kept, `-0` is written as `0`
-- Without the flag `"defaults"`: only keys whose value differs from the default in single precision; a
-  section without a written key is left out
-- All inputs are validated before the file is opened: the checks of [[scenpar_validate]]; `pl_model`, the keys of
-  `plpar` and the short names are names, the short names distinct; `plpar` has no key `model`, and every key has at
-  least one value and no `NaN`; `pl_order` names each key of `plpar` once; `fn`, `ref` and `ref_sec` have no line
-  break
-- The text is written to a temporary file in the same directory, which must be writable, and renamed to `fn`: a
-  failed call creates no file and leaves an existing file unchanged; an existing file keeps its permissions, a
-  symbolic link `fn` is written through
-- Throws `std::invalid_argument` for invalid input; `std::runtime_error` if the file cannot be written, or if `fn`
-  exists and is not a regular file that can be opened for writing
+- Writes scenario parameters, path-loss parameters and short names to a [scenario conf file](formats.html#conf), e.g. to
+  save a scenario changed in code; [[conf_file_read]] reads it back with the same values in single precision
+- The file has the layout of the conf files of QuaDRiGa: a header, then up to 10 sections with references and, for the
+  LSPs and the path-loss model, the formulas as comments. Without the flag `"defaults"` only keys whose value differs
+  from the default are written
 
 ## Declaration:
 ```
@@ -1202,15 +1231,32 @@ void quadriga_lib::conf_file_write(
 - **`plpar`** *(optional)* — Path-loss parameters; keys without the prefix `PL_`, one or more values each; `[n_pl]`
 - **`pl_order`** *(optional)* — Order in which the keys of `plpar` are written; omitted: sorted by name; `[n_pl]`
 - **`short_names`** *(optional)* — Values of the `ShortName` lines
-- **`ref`** *(optional)* — Literature reference; written in the header and before each non-empty entry of
-  `ref_sec`
+- **`ref`** *(optional)* — Literature reference; written in the header and before each non-empty entry of `ref_sec`
 - **`ref_sec`** *(optional)* — Reference per section, indexed as listed above; an empty or missing entry writes no
   reference; up to 10 entries
-- **`valid_range`** *(optional)* — Validity range, written as comment; rows: frequency in GHz, distance, BS
-  height, UT height in m; columns: lower and upper end, one value is written if both are equal; a row with `NaN`
-  is not written; empty: no validity range; `[4, 2]`
+- **`valid_range`** *(optional)* — Validity range, written as comment; rows: frequency in GHz, distance, BS height, UT
+  height in m; columns: lower and upper end, one value is written if both are equal; a row with `NaN` is not written;
+  empty: no validity range; `[4, 2]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"defaults"`: write all keys; without it, only keys that differ from their default
+
+## Notes:
+- **Header and sections**: the header has the scenario name, `ref`, the validity range and the short names. Each section
+  has an optional line `% See: ref; ref_sec`. Sections by index in `ref_sec`: 0 large-scale distributions, 1 large-scale
+  decorrelation distances, 2 inter-parameter correlations, 3 model parameters, 4 small-scale decorrelation distance, 5
+  ground reflection, 6 absolute TOA, 7 path-loss model, 8 EoD offset, 9 optional modelling components; 0 to 7 are those
+  of QuaDRiGa, so its 8 section references can be passed unchanged. A section without a written key is left out
+- **Read back**: every written file passes [[conf_file_read]] with the flag `"validate"`, without ignored keys
+- **Numbers** are written independent of the global locale; `Inf` and `-Inf` are kept, `-0` is written as `0`; a key
+  counts as default if it equals the default in single precision
+- **Validation** before the file is opened: the checks of [[scenpar_validate]]; `pl_model`, the keys of `plpar` and the
+  short names are names, the short names distinct; `plpar` has no key `model`, and every key has at least one value and
+  no `NaN`; `pl_order` names each key of `plpar` once; `fn`, `ref` and `ref_sec` have no line break
+- **Safe write**: the text is written to a temporary file in the same directory, which must be writable, and renamed to
+  `fn`: a failed call creates no file and leaves an existing file unchanged; an existing file keeps its permissions, a
+  symbolic link `fn` is written through
+- **Errors**: throws `std::invalid_argument` for invalid input; `std::runtime_error` if the file cannot be written, or
+  if `fn` exists and is not a regular file that can be opened for writing
 
 ## See also:
 - [[conf_file_read]] (read the file back)

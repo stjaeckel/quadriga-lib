@@ -15,21 +15,12 @@ SECTION!*/
 # PATH_LOSS
 Path loss and shadow-fading standard deviation of a set of links
 
-- Evaluates the [path-loss model](formats.html#conf-path-loss) of a conf file for every link
-  and carrier frequency. The O2I penetration loss is not included (see [[o2i_loss]]). The models
-  are evaluated as written for any positive frequency, also outside their validity range
-- Where the model gives no SF std (an `SF` or `sig` field not set, or a model without one): the
-  SF std of [[lsp_generate]] at the geometric distance, so that passing `sf_sigma_dB` to
-  [[lsp_generate]] is neutral
-- `rnd_he` gives the random environment height of a model with `hE_rand != 0`, which makes it
-  spatially consistent at the decorrelation distance `SF_lambda` (the TR draws it independently per
-  link). Along a track the loss beyond the breakpoint steps where hE changes; evaluate `rnd_he`
-  once per track segment to avoid this
-- Distances: the geometric distances of TR 38.901 eq. (7.4-1). With `d2d_in` (legacy QuaDRiGa),
-  links with `d2d_in > 0` use the outdoor part of the distances instead, at least 10 m
-- A required field that is missing is an error, naming `A1` for "A1 or A" and `E1` for "E1 or E";
-  every field that the model reads must have one finite value; the breakpoint factors `E`, `E1`,
-  `E2` and `G2n` must be > 0
+- The path loss is the mean power lost between BS and UT over distance, without the slow random variation of the shadow
+  fading. This function evaluates the [path-loss model](formats.html#conf-path-loss) of a conf file (from
+  [[conf_file_read]]) for every link and carrier frequency, and the standard deviation of the shadow fading, which
+  [[lsp_generate]] takes
+- The O2I penetration loss is not included (see [[o2i_loss]]). The models are evaluated as written for any positive
+  frequency, also outside their validity range
 
 ## Usage:
 ```
@@ -38,18 +29,16 @@ Path loss and shadow-fading standard deviation of a set of links
 ```
 
 ## Inputs:
-- **`plpar`** — Path-loss parameters; struct as returned by [[conf_file_read]]: the field `model`
-  (string) and one numeric field per parameter, named without "PL_"; fields not read are ignored; `[]`:
-  no model (loss 0)
+- **`plpar`** — Path-loss parameters; struct as returned by [[conf_file_read]]: the field `model` (string) and one
+  numeric field per parameter, named without "PL_"; fields not read are ignored; `[]`: no model (loss 0)
 - **`scenpar`** — Scenario parameters; the SF std terms and `LSP_fc_min` are used
 - **`center_freq`** — Carrier frequencies in [Hz], finite and > 0; `[n_freq]`
 - **`tx_pos`** — Tx positions in [m]; `[3, 1]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
-- **`d2d_in`** — Indoor 2D distance in [m] of the UT of each link, legacy QuaDRiGa only (leave it empty
-  for TR 38.901, which uses the geometric distance); finite and >= 0; 0 = outdoor link; `[n_link]`;
-  default: the geometric distance
-- **`rnd_he`** — Uniform(0,1) value per link for the random environment height, column 11 of
-  [[gbsm_draw]] (`'lsf'`); `[n_link]`; default: fixed `hE`
+- **`d2d_in`** — Indoor 2D distance in [m] of the UT of each link, legacy QuaDRiGa only (leave it empty for TR 38.901,
+  which uses the geometric distance); finite and >= 0; 0 = outdoor link; `[n_link]`; default: the geometric distance
+- **`rnd_he`** — Uniform(0,1) value per link for the random environment height, column 11 of [[gbsm_draw]] (`'lsf'`);
+  `[n_link]`; default: fixed `hE`
 
 ## Outputs:
 - **`pl_dB`** — Path loss in [dB]; `[n_link, n_freq]`
@@ -62,9 +51,21 @@ Path loss and shadow-fading standard deviation of a set of links
 pl_dB = quadriga_lib.path_loss( plpar, scenpar, 3.5e9, [0; 0; 25], [200; 0; 1.5] );
 ```
 
+## Notes:
+- **SF standard deviation** where the model gives none (an `SF` or `sig` field not set, or a model without one): the SF
+  std of [[lsp_generate]] at the geometric distance, so that passing `sf_sigma_dB` to [[lsp_generate]] is neutral
+- **Random environment height**: `rnd_he` gives the environment height hE of a model with `hE_rand != 0`, which makes it
+  spatially consistent at the decorrelation distance `SF_lambda` (the TR draws it independently per link). Along a track
+  the loss beyond the breakpoint steps where hE changes; evaluate `rnd_he` once per track segment to avoid this
+- **Distances**: the geometric distances of TR 38.901 eq. (7.4-1). With `d2d_in` (legacy QuaDRiGa), links with
+  `d2d_in > 0` use the outdoor part of the distances instead, at least 10 m
+- **Model fields**: a required field that is missing is an error, naming `A1` for "A1 or A" and `E1` for "E1 or E";
+  every field that the model reads must have one finite value; the breakpoint factors `E`, `E1`, `E2` and `G2n`
+  must be > 0
+
 ## See also:
 - [[lsp_generate]] (takes `sf_sigma_dB`)
-- [[o2i_loss]] (penetration loss, added by the caller)
+- [[o2i_loss]] (penetration loss and indoor distance)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

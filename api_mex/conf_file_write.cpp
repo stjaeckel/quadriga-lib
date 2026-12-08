@@ -14,24 +14,11 @@ SECTION!*/
 # CONF_FILE_WRITE
 Write a QuaDRiGa scenario configuration file
 
-- Writes scenario parameters, path-loss parameters and short names to a
-  [scenario conf file](formats.html#conf), in the layout of the conf
-  files of QuaDRiGa; every written file passes [[conf_file_read]] with the flag `'validate'`, without
-  ignored keys and with the same values in single precision
-- The header has the scenario name, `ref`, the validity range and the short names. Up to 10 sections
-  follow, each with an optional line `% See: ref; ref_sec` and, for the LSPs and the path-loss
-  model, the formulas as comments; the `plpar` fields are written in struct order. Sections by entry
-  of `ref_sec`: 1 large-scale distributions, 2 large-scale decorrelation distances, 3
-  inter-parameter correlations, 4 model parameters, 5 small-scale decorrelation distance, 6 ground
-  reflection, 7 absolute TOA, 8 path-loss model, 9 EoD offset, 10 optional modelling components; 1
-  to 8 are those of QuaDRiGa, so its 8 section references can be passed unchanged
-- Numbers are written independent of the locale; `Inf` and `-Inf` are kept, `-0` is written as `0`
-- Without the flag `'defaults'`: only fields whose value differs from the default in single
-  precision; a section without a written field is left out
-- All inputs are validated before the file is opened: the checks of [[scenpar_validate]]; `model`,
-  the other fields of `plpar` and the short names are names, the short names distinct; every `plpar`
-  field has at least one value and no `NaN`; `fn`, `ref` and `ref_sec` have no line break
-- A failed call creates no file and leaves an existing file unchanged; the directory must be writable
+- Writes scenario parameters, path-loss parameters and short names to a [scenario conf file](formats.html#conf), e.g. to
+  save a scenario changed in code; [[conf_file_read]] reads it back with the same values in single precision
+- The file has the layout of the conf files of QuaDRiGa: a header, then up to 10 sections with references and, for the
+  LSPs and the path-loss model, the formulas as comments. Without the flag `'defaults'` only fields whose value differs
+  from the default are written
 
 ## Usage:
 ```
@@ -40,24 +27,42 @@ quadriga_lib.conf_file_write( fn, scenpar, plpar, short_names, ref, ref_sec, val
 
 ## Inputs:
 - **`fn`** — Path of the conf file to write; string
-- **`scenpar`** — Scenario parameters; struct with any subset of the fields returned by
-  [[conf_file_read]]; real scalars of any numeric class or logical; missing fields have their default; `[]` writes
-  the default set
-- **`plpar`** — Path-loss parameters; struct with the field `model` (string) and one real vector (row or
-  column) of any numeric class per further field, named without the prefix `PL_`, as returned by
-  [[conf_file_read]]; a matrix is an error; written in struct order; default: no path-loss section
-- **`short_names`** — Short names of the scenario; cell array of strings or one string; each one name
-  of the characters `A-Z`, `a-z`, `0-9`, `_`; distinct; default: none
-- **`ref`** — Literature reference; written in the header and before each non-empty entry of
-  `ref_sec`; string; default: no reference
-- **`ref_sec`** — Reference per section, numbered as listed above; cell array of up to 10 strings;
-  an empty or missing entry writes no reference; default: none
-- **`valid_range`** — Validity range, written as comment; rows: frequency in GHz, distance, BS
-  height, UT height in m; columns: lower and upper end, one value is written if both are equal; a
-  row with `NaN` is not written; `[4, 2]`; default: none
+- **`scenpar`** — Scenario parameters; struct with any subset of the fields returned by [[conf_file_read]]; real
+  scalars of any numeric class or logical; missing fields have their default; `[]` writes the default set
+- **`plpar`** — Path-loss parameters; struct with the field `model` (string) and one real vector (row or column) of any
+  numeric class per further field, named without the prefix `PL_`, as returned by [[conf_file_read]]; a matrix is an
+  error; written in struct order; default: no path-loss section
+- **`short_names`** — Short names of the scenario; cell array of strings or one string; each one name of the characters
+  `A-Z`, `a-z`, `0-9`, `_`; distinct; default: none
+- **`ref`** — Literature reference; written in the header and before each non-empty entry of `ref_sec`; string;
+  default: no reference
+- **`ref_sec`** — Reference per section, numbered as listed in the Notes; cell array of up to 10 strings; an empty or
+  missing entry writes no reference; default: none
+- **`valid_range`** — Validity range, written as comment; rows: frequency in GHz, distance, BS height, UT height in m;
+  columns: lower and upper end, one value is written if both are equal; a row with `NaN` is not written; `[4, 2]`;
+  default: none
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'defaults'`: write all fields; without it, only fields that differ from their default
+
+## Notes:
+- **Header and sections**: the header has the scenario name, `ref`, the validity range and the short names. Each section
+  has an optional line `% See: ref; ref_sec`. Sections by entry of `ref_sec`: 1 large-scale distributions, 2
+  large-scale decorrelation distances, 3 inter-parameter correlations, 4 model parameters, 5 small-scale decorrelation
+  distance, 6 ground reflection, 7 absolute TOA, 8 path-loss model, 9 EoD offset, 10 optional modelling components; 1
+  to 8 are those of QuaDRiGa, so its 8 section references can be passed unchanged. A section without a written field is
+  left out
+- **Read back**: every written file passes [[conf_file_read]] with the flag `'validate'`, without ignored keys
+- **Numbers** are written independent of the locale; `Inf` and `-Inf` are kept, `-0` is written as `0`; a field
+  counts as default if it equals the default in single precision
+- **Validation** before the file is opened: the checks of [[scenpar_validate]]; `model`, the other fields of `plpar`
+  and the short names are names, the short names distinct; every `plpar` field has at least one value and no `NaN`;
+  `fn`, `ref` and `ref_sec` have no line break
+- **Safe write**: the text is written to a temporary file in the same directory, which must be writable, and renamed to
+  `fn`: a failed call creates no file and leaves an existing file unchanged; an existing file keeps its permissions, a
+  symbolic link `fn` is written through
+- **Errors**: raises an error for invalid input, if the file cannot be written, or if `fn` exists and is not a regular
+  file that can be opened for writing
 
 ## See also:
 - [[conf_file_read]] (read the file back)

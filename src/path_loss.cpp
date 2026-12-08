@@ -96,18 +96,12 @@ SECTION!*/
 # path_loss
 Path loss and shadow-fading standard deviation of a set of links
 
-- Evaluates the [path-loss model](formats.html#conf-path-loss) of a conf file for every link and carrier frequency. The
-  O2I penetration loss is not included (see [[o2i_loss]]). The models are evaluated as written for any positive
+- The path loss is the mean power lost between BS and UT over distance, without the slow random variation of the shadow
+  fading. This function evaluates the [path-loss model](formats.html#conf-path-loss) of a conf file (from
+  [[conf_file_read]]) for every link and carrier frequency, and on request the standard deviation of the shadow fading,
+  which [[lsp_generate]] takes
+- The O2I penetration loss is not included (see [[o2i_loss]]). The models are evaluated as written for any positive
   frequency, also outside their validity range
-- Where the model gives no SF std (an `SF` or `sig` key not set, or a model without one): the SF std of
-  [[lsp_generate]] at the geometric distance, so that passing `sf_sigma_dB` to [[lsp_generate]] is neutral
-- `rnd_he` gives the random environment height of a model with `hE_rand != 0`, which makes it spatially consistent at
-  the decorrelation distance `SF_lambda` (the TR draws it independently per link). Along a track the loss beyond the
-  breakpoint steps where hE changes; evaluate `rnd_he` once per track segment to avoid this
-- Distances: the geometric distances of TR 38.901 eq. (7.4-1). With `d2d_in` (legacy QuaDRiGa), links with
-  `d2d_in > 0` use the outdoor part of the distances instead, at least 10 m
-- A required key that is missing throws, naming `A1` for "A1 or A" and `E1` for "E1 or E"; every key that the model
-  reads must have one finite value; the breakpoint factors `E`, `E1`, `E2` and `G2n` must be > 0
 
 ## Declaration:
 ```
@@ -131,9 +125,10 @@ arma::mat quadriga_lib::path_loss(
 - **`tx_pos`** — Tx positions in [m]; `[3, 1]`, `[1, 3]` or `[3, n_link]`
 - **`rx_pos`** — Rx positions in [m]; `[3, n_link]`
 - **`d2d_in`** *(optional)* — Indoor 2D distance in [m] of the UT of each link (e.g. from [[o2i_loss]]), finite
-  and >= 0; given = legacy outdoor distance; 0 = outdoor link; `[n_link]`
-- **`rnd_he`** *(optional)* — Uniform(0,1) value per link for the random environment height, column 10 of
-  [[gbsm_draw]] (`"lsf"`); empty = fixed `hE`; `[n_link]`
+  and >= 0, for the legacy QuaDRiGa outdoor distance; 0 = outdoor link; omitted for TR 38.901, which uses the
+  geometric distances; `[n_link]`
+- **`rnd_he`** *(optional)* — Uniform(0,1) value per link for the random environment height, column 10 of [[gbsm_draw]]
+  (`"lsf"`); empty = fixed `hE`; `[n_link]`
 
 ## Output:
 - **`sf_sigma_dB`** *(optional)* — Shadow-fading standard deviation in [dB]; `[n_link, n_freq]`
@@ -150,6 +145,17 @@ const auto scenpar = quadriga_lib::conf_file_read("UMa_NLOS", &pl_model, &plpar)
 const arma::vec tx_pos = {0.0, 0.0, 25.0}, rx_pos = {200.0, 0.0, 1.5};
 const arma::mat pl_dB = quadriga_lib::path_loss(pl_model, plpar, scenpar, {3.5e9}, tx_pos, rx_pos);
 ```
+
+## Notes:
+- **SF standard deviation** where the model gives none (an `SF` or `sig` key not set, or a model without one): the SF
+  std of [[lsp_generate]] at the geometric distance, so that passing `sf_sigma_dB` to [[lsp_generate]] is neutral
+- **Random environment height**: `rnd_he` gives the environment height hE of a model with `hE_rand != 0`, which makes it
+  spatially consistent at the decorrelation distance `SF_lambda` (the TR draws it independently per link). Along a track
+  the loss beyond the breakpoint steps where hE changes; evaluate `rnd_he` once per track segment to avoid this
+- **Distances**: the geometric distances of TR 38.901 eq. (7.4-1). With `d2d_in` (legacy QuaDRiGa), links with
+  `d2d_in > 0` use the outdoor part of the distances instead, at least 10 m
+- **Model keys**: a required key that is missing throws, naming `A1` for "A1 or A" and `E1` for "E1 or E"; every key
+  that the model reads must have one finite value; the breakpoint factors `E`, `E1`, `E2` and `G2n` must be > 0
 
 ## See also:
 - [[lsp_generate]] (takes `sf_sigma_dB`)
