@@ -27,18 +27,19 @@ Join the channels of consecutive segments of one link by a cross-fade
 ```
 channel<double> quadriga_lib::crossfade_segments(
     const std::vector<channel<double>> &segments,
-    const arma::uvec &n_overlap = {},
-    const std::string &output = "taps");
+    const flag_list &flags = {},
+    const arma::uvec &n_overlap = {});
 ```
 
 ## Inputs:
 - **`segments`** — Channels of one link in track order, valid, with coefficients and path gains (`"rays"`), the same
   number of paths in every snapshot, equal `n_rx`, `n_tx` and `center_freq` (at most one value); `[n_segment]`
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"rays"`: the weighted paths, one per path of the segments; without it, the paths summed per tap index (Notes)
 - **`n_overlap`** *(optional)* — Number of snapshots at the start of each segment that are also the last snapshots of
   the preceding segment (computed at the same positions); they form the ramp. The first entry is 0, at most the
   snapshots of the preceding segment after its own shared ones; omitted: the snapshots whose Tx and Rx positions match
   (within 1 µm), an error where the positions repeat (e.g. ends that do not move); `[n_segment]`
-- **`output`** *(optional)* — `"taps"` (the paths summed per tap index) or `"rays"`
 
 ## Returns:
 - The joined channel, see [[channel]]
@@ -62,12 +63,13 @@ channel<double> quadriga_lib::crossfade_segments(
   exchanged share
 - **A segment without power** at a ramp snapshot: all paths of the transition fade with $1 - w$ (old) and $w$ (new)
   in power
-- **Taps**: the weighted paths summed per tap index, one set of tap slots for all snapshots (LOS, GR, NLOS); a new tap
-  takes the slot of an old tap that has faded out before it enters. Slots without power hold zero coefficients and the
-  smallest delay of the snapshot. The delay of a tap is the mean of its paths' delays weighted by their path gains
+- **Taps** (without `"rays"`): the weighted paths summed per tap index, one set of tap slots for all snapshots (LOS, GR,
+  NLOS); a new tap takes the slot of an old tap that has faded out before it enters. Slots without power hold zero
+  coefficients and the smallest delay of the snapshot. The delay of a tap is the mean of its paths' delays weighted by
+  their path gains
 - **Other data**: delays as given (one reference for all segments); positions and orientations of the old segment;
-  `name` and `center_freq` of segment 0; `"rays"` keep `path_length`, `polmat`, `path_angles`, `fbs_pos` and
-  `lbs_pos` where all segments have them; `par_data`, `n_interact` and `interact_coord` are not carried
+  `name` and `center_freq` of segment 0; with `"rays"`, the channel keeps `path_length`, `polmat`, `path_angles`,
+  `fbs_pos` and `lbs_pos` where all segments have them; `par_data`, `n_interact` and `interact_coord` are not carried
 
 ## See also:
 - [[get_channels_from_rays]] (joins the segments of tracks with this function)
@@ -76,7 +78,7 @@ MD!*/
 
 using qd_ch = quadriga_lib::channel<double>;
 
-quadriga_lib::channel<double> quadriga_lib::crossfade_segments(const std::vector<channel<double>> &segments, const arma::uvec &n_overlap_in, const std::string &output)
+quadriga_lib::channel<double> quadriga_lib::crossfade_segments(const std::vector<channel<double>> &segments, const flag_list &flags, const arma::uvec &n_overlap_in)
 {
     const arma::uword n_seg = (arma::uword)segments.size();
     if (n_seg == 0)
@@ -114,8 +116,7 @@ quadriga_lib::channel<double> quadriga_lib::crossfade_segments(const std::vector
         throw std::invalid_argument("Input 'n_overlap' must have one entry per segment.");
     if (n_overlap[0] != 0)
         throw std::invalid_argument("The first entry of 'n_overlap' must be 0.");
-    if (output != "taps" && output != "rays")
-        throw std::invalid_argument("Input 'output' must be 'taps' or 'rays'.");
+    flags.check({"rays"});
     for (arma::uword k = 0; k < n_seg; ++k)
     {
         const qd_ch &c = segments[k];
@@ -125,7 +126,7 @@ quadriga_lib::channel<double> quadriga_lib::crossfade_segments(const std::vector
         if (c.n_snap() == 0 || c.coeff.empty())
             throw std::invalid_argument("Entry " + std::to_string(k) + ": 'segments' must have snapshots with channel coefficients.");
         if (c.path_gain.empty())
-            throw std::invalid_argument("Entry " + std::to_string(k) + ": 'segments' must have path gains (output \"rays\").");
+            throw std::invalid_argument("Entry " + std::to_string(k) + ": 'segments' must have path gains (computed with the flag \"rays\").");
         const qd_ch &c0 = segments[0];
         if (c.n_rx() != c0.n_rx() || c.n_tx() != c0.n_tx())
             throw std::invalid_argument("All entries of 'segments' must have the same number of Rx and Tx ports.");
@@ -140,5 +141,5 @@ quadriga_lib::channel<double> quadriga_lib::crossfade_segments(const std::vector
     arma::uvec trail0(n_seg, arma::fill::zeros);
     for (arma::uword k = 0; k < n_seg; ++k)
         p[k] = &segments[k], trail0[k] = segments[k].n_snap() - (k + 1 < n_seg ? n_overlap[k + 1] : 0);
-    return qd_crossfade(p, p, nullptr, trail0, trail0, n_overlap, output == "taps");
+    return qd_crossfade(p, p, nullptr, trail0, trail0, n_overlap, !flags.has("rays"));
 }

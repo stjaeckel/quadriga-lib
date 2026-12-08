@@ -19,18 +19,20 @@ Join the channels of consecutive segments of one link by a cross-fade
 
 ## Usage:
 ```
-channel = quadriga_lib.channel.crossfade_segments( segments, *, n_overlap, output, par, stack, strict )
+channel = quadriga_lib.channel.crossfade_segments( segments, *, flags, n_overlap, par, stack, strict )
 ```
 
 ## Inputs:
 - **`segments`** — Channels of one link in track order, valid, with coefficients and path gains (`"rays"`), the same
   number of paths in every snapshot, equal `n_rx`, `n_tx` and `center_freq` (at most one value); list of channel
   dicts, keys in [[channel]]
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
+  default: none
+  - `"rays"`: the weighted paths, one per path of the segments; without it, the paths summed per tap index (Notes)
 - **`n_overlap`** — Number of snapshots at the start of each segment that are also the last snapshots of the preceding
   segment (computed at the same positions); they form the ramp. The first entry is 0, at most the snapshots of the
   preceding segment after its own shared ones; `None`: the snapshots whose Tx and Rx positions match (within 1 µm), an
   error where the positions repeat (e.g. ends that do not move); `(n_segment,)`; default: None
-- **`output`** — `"taps"` (the paths summed per tap index) or `"rays"`; default: `"taps"`
 - **`par`** — Unstructured data of the segments: list of dicts, one per segment, with the keys `tap`, `path_type` and
   `cluster` (uint32, one value per path, see Notes); a list that is given must have one of these keys (other keys are
   ignored); `None` = all paths NLOS, each its own cluster; default: None
@@ -60,12 +62,13 @@ channel = quadriga_lib.channel.crossfade_segments( segments, *, n_overlap, outpu
   exchanged share
 - **A segment without power** at a ramp snapshot: all paths of the transition fade with $1 - w$ (old) and $w$ (new)
   in power
-- **Taps**: the weighted paths summed per tap index, one set of tap slots for all snapshots (LOS, GR, NLOS); a new tap
-  takes the slot of an old tap that has faded out before it enters. Slots without power hold zero coefficients and the
-  smallest delay of the snapshot. The delay of a tap is the mean of its paths' delays weighted by their path gains
+- **Taps** (without `"rays"`): the weighted paths summed per tap index, one set of tap slots for all snapshots (LOS, GR,
+  NLOS); a new tap takes the slot of an old tap that has faded out before it enters. Slots without power hold zero
+  coefficients and the smallest delay of the snapshot. The delay of a tap is the mean of its paths' delays weighted by
+  their path gains
 - **Other data**: delays as given (one reference for all segments); positions and orientations of the old segment;
-  `name` and `center_freq` of segment 0; `"rays"` keep `path_length`, `polmat`, `path_angles`, `fbs_pos` and
-  `lbs_pos` where all segments have them; `par`, `n_interact` and `interact_coord` are not carried
+  `name` and `center_freq` of segment 0; with `"rays"`, the channel keeps `path_length`, `polmat`, `path_angles`,
+  `fbs_pos` and `lbs_pos` where all segments have them; `par`, `n_interact` and `interact_coord` are not carried
 - **`par`**: the C++ channels carry these entries in their `par_data`; in Python they are the input `par`, as in
   [[hdf5_write_channel]], with the entries of each segment as [[gbsm.single_link_channel]] returns them
 
@@ -74,14 +77,15 @@ channel = quadriga_lib.channel.crossfade_segments( segments, *, n_overlap, outpu
 - [[gbsm.single_link_channel]] (channels of one segment)
 MD!*/
 py::dict crossfade_segments(const py::handle &segments,
+                            py::handle flags,
                             const py::handle &n_overlap,
-                            const std::string &output,
                             py::handle par,
                             py::handle stack,
                             const py::handle &strict)
 {
     auto segments_v = qd_python_list2channel(segments, "segments", strict); // The library validates the channels
     const auto n_overlap_a = qd_python_numpy2arma_Col<arma::uword>(n_overlap, true, false, "n_overlap");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
     // Tap indices, path types and clusters of each segment (the only entries of par_data that the function reads)
@@ -118,6 +122,6 @@ py::dict crossfade_segments(const py::handle &segments,
         }
     }
 
-    const auto channel = quadriga_lib::crossfade_segments(segments_v, n_overlap_a, output);
+    const auto channel = quadriga_lib::crossfade_segments(segments_v, flags_l, n_overlap_a);
     return qd_python_channel2dict(channel, arma::uvec(), false, stack_b);
 }

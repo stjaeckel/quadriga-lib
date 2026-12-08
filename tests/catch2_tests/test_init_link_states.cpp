@@ -1695,7 +1695,7 @@ TEST_CASE("get_channels_from_rays - the cross-fade of a track with two segments 
                                      L.center_freq, 0, "", {}, 25.0, 0, "", true, {}, &kf);
             part[k] = quadriga_lib::gbsm_single_link_channel(xpol, xpol, rays[k][0], g, "rays", 0, T.cols(a, b), R.cols(a, b), O, O, kf);
         }
-        const quadriga_lib::channel<double> X = quadriga_lib::crossfade_segments(part, arma::uvec{0, 3}, output);
+        const quadriga_lib::channel<double> X = quadriga_lib::crossfade_segments(part, qdt_flags({{"rays", output == "rays"}}), arma::uvec{0, 3});
         const auto C = quadriga_lib::get_channels_from_rays(L, rays, qdt_flags({{"rays", output == "rays"}}));
         REQUIRE(C.size() == 1);
         REQUIRE(C[0].n_snap() == 12);

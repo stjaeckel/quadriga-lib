@@ -3,7 +3,7 @@
 # Part of quadriga-lib — see LICENSE for terms.
 
 # Python interface test for quadriga_lib.channel.crossfade_segments.
-# Scope: argument and output handling, defaults, output, par, stack, error paths.
+# Scope: argument and output handling, defaults, flags, par, stack, error paths.
 # The cross-fade rules are tested in the Catch2 suite (test_crossfade_segments.cpp).
 # Physics validation lives in the Catch2 suite.
 
@@ -68,7 +68,7 @@ class test_case(unittest.TestCase):
 
     def test_los_ramp(self):
         # One LOS path with |h|^2 = 4^w in the ramp
-        out = quadriga_lib.channel.crossfade_segments(self.seg, n_overlap=self.n_overlap, output="rays", par=self.par)
+        out = quadriga_lib.channel.crossfade_segments(self.seg, n_overlap=self.n_overlap, flags="rays", par=self.par)
         self.assertIsInstance(out, dict)
         self.assertEqual(len(out["coeff"]), 6)  # 4 + (4 - 2) snapshots
         npt.assert_allclose(self.amp(out), [1, 1, 4 ** 0.125, 4 ** 0.375, 2, 2], atol=1e-12, rtol=0)
@@ -79,10 +79,10 @@ class test_case(unittest.TestCase):
 
     def test_optional_inputs(self):
         seg, n_overlap, par = self.seg, self.n_overlap, self.par
-        out = quadriga_lib.channel.crossfade_segments(seg, n_overlap=n_overlap, par=par)  # output "taps"
+        out = quadriga_lib.channel.crossfade_segments(seg, n_overlap=n_overlap, par=par)  # taps
         self.assertNotIn("path_gain", out)
         npt.assert_allclose(self.amp(out), [1, 1, 4 ** 0.125, 4 ** 0.375, 2, 2], atol=1e-12, rtol=0)
-        self.assertTrue(same(quadriga_lib.channel.crossfade_segments(seg, n_overlap=n_overlap, output="taps", par=par), out))
+        self.assertTrue(same(quadriga_lib.channel.crossfade_segments(seg, flags=[], n_overlap=n_overlap, par=par), out))
         # Without par both paths are NLOS clusters that fade side by side in the ramp, at the same total power
         outs = quadriga_lib.channel.crossfade_segments(seg, n_overlap=n_overlap, stack=True)
         self.assertEqual(outs["coeff"].shape, (1, 1, 2, 6))
@@ -92,13 +92,13 @@ class test_case(unittest.TestCase):
         self.assertTrue(same(out2, quadriga_lib.channel.crossfade_segments(seg, n_overlap=n_overlap)))
         self.assertTrue(same(quadriga_lib.channel.crossfade_segments(seg, n_overlap=n_overlap, par=[]), quadriga_lib.channel.crossfade_segments(seg, n_overlap=n_overlap)))
         # Other types: uint8 n_overlap, tap indices as lists, a cluster entry, a single par dict for one segment
-        out3 = quadriga_lib.channel.crossfade_segments(seg, n_overlap=np.array(n_overlap, dtype=np.uint8), output="rays",
+        out3 = quadriga_lib.channel.crossfade_segments(seg, n_overlap=np.array(n_overlap, dtype=np.uint8), flags="rays",
                                                        par=[{"tap": [0]}, {"tap": (0,), "cluster": [0]}])
         npt.assert_allclose(self.amp(out3), [1, 1, 4 ** 0.125, 4 ** 0.375, 2, 2], atol=1e-12, rtol=0)
         one = quadriga_lib.channel.crossfade_segments([seg[0]], n_overlap=[0], par={"tap": [0]})
         self.assertEqual(len(one["coeff"]), 4)
-        outk = quadriga_lib.channel.crossfade_segments(segments=seg, n_overlap=n_overlap, output="rays", par=self.par, stack=False)
-        self.assertTrue(same(outk, quadriga_lib.channel.crossfade_segments(seg, n_overlap=n_overlap, output="rays", par=self.par)))
+        outk = quadriga_lib.channel.crossfade_segments(segments=seg, n_overlap=n_overlap, flags="rays", par=self.par, stack=False)
+        self.assertTrue(same(outk, quadriga_lib.channel.crossfade_segments(seg, n_overlap=n_overlap, flags="rays", par=self.par)))
 
     def test_unknown_keys(self):
         f, seg, n_overlap = quadriga_lib.channel.crossfade_segments, self.seg, self.n_overlap
@@ -139,7 +139,7 @@ class test_case(unittest.TestCase):
 
     def test_errors(self):
         seg, n_overlap, par = self.seg, self.n_overlap, self.par
-        with self.assertRaisesRegex(TypeError, "incompatible function arguments"):  # n_overlap and output are keyword-only
+        with self.assertRaisesRegex(TypeError, "incompatible function arguments"):  # n_overlap and flags are keyword-only
             quadriga_lib.channel.crossfade_segments(seg, n_overlap)
         with self.assertRaises(TypeError):
             quadriga_lib.channel.crossfade_segments(None, n_overlap=n_overlap)
@@ -157,8 +157,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.channel.crossfade_segments(seg, n_overlap=n_overlap, stack=1)
         with self.assertRaisesRegex(ValueError, "n_overlap"):  # C++: one entry per segment
             quadriga_lib.channel.crossfade_segments(seg, n_overlap=[0, 1, 2])
-        with self.assertRaisesRegex(ValueError, "Input 'output' must be 'taps' or 'rays'"):  # C++
-            quadriga_lib.channel.crossfade_segments(seg, n_overlap=n_overlap, output="paths")
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'paths'; allowed: 'rays'."):  # C++
+            quadriga_lib.channel.crossfade_segments(seg, n_overlap=n_overlap, flags="paths")
         with self.assertRaisesRegex(ValueError, "path gains"):  # C++: "taps" channels
             quadriga_lib.channel.crossfade_segments([dict(s, path_gain=[]) for s in seg], n_overlap=n_overlap)
 

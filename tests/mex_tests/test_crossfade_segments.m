@@ -15,7 +15,7 @@ n_overlap = [ 0, 2 ];
 par = struct( 'tap', { uint32( 0 ), uint32( 0 ) } );                           % both paths are LOS paths (tap index 0)
 
 %% Basic call: one LOS path with |h|^2 = 4^w in the ramp
-out = quadriga_lib.crossfade_segments( seg, n_overlap, 'rays', par );
+out = quadriga_lib.crossfade_segments( seg, 'rays', n_overlap, par );
 assertEqual( numel( out ), 1 );
 assertEqual( size( out.coeff ), [ 1, 1, 1, 6 ] );                            % 4 + (4 - 2) snapshots
 amp = squeeze( abs( out.coeff ) )';
@@ -25,40 +25,40 @@ assertEqual( size( out.rx_pos ), [ 3, 6 ] );
 assertEqual( out.name, 'seg' );
 assertEqual( out.center_freq, 3.5e9 );
 
-%% Optional inputs: output (default 'taps') and par (without it both paths are NLOS clusters, side by side in the ramp)
-out = quadriga_lib.crossfade_segments( seg, n_overlap, [], par );
+%% Optional inputs: flags (default: taps) and par (without it both paths are NLOS clusters, side by side in the ramp)
+out = quadriga_lib.crossfade_segments( seg, [], n_overlap, par );
 assertTrue( ~isfield( out, 'path_gain' ) || isempty( out.path_gain ) );
 amp = squeeze( abs( out.coeff ) )';
 assertElementsAlmostEqual( amp, [ 1, 1, 4^0.125, 4^0.375, 2, 2 ], 'absolute', 1e-12 );
-assertEqual( quadriga_lib.crossfade_segments( seg, n_overlap, 'taps', par ), out );
-out = quadriga_lib.crossfade_segments( seg, n_overlap );
+assertEqual( quadriga_lib.crossfade_segments( seg, {}, n_overlap, par ), out );
+out = quadriga_lib.crossfade_segments( seg, [], n_overlap );
 assertEqual( size( out.coeff ), [ 1, 1, 2, 6 ] );
 power = squeeze( abs( out.coeff ).^2 );               % [path, snapshot]
 assertElementsAlmostEqual( sum( power, 1 ), [ 1, 1, 4^0.25, 4^0.75, 4, 4 ], 'absolute', 1e-12 );   % the same total power as one path
-out = quadriga_lib.crossfade_segments( seg, n_overlap, 'taps', [] );
+out = quadriga_lib.crossfade_segments( seg, [], n_overlap, [] );
 assertEqual( size( out.coeff, 3 ), 2 );
 
 %% path_type: a single path of tap index 3 is a GR path for the tap rule (merged); path_type 2 makes it NLOS
-out = quadriga_lib.crossfade_segments( seg, n_overlap, 'taps', struct( 'tap', { uint32( 3 ), uint32( 3 ) } ) );
+out = quadriga_lib.crossfade_segments( seg, [], n_overlap, struct( 'tap', { uint32( 3 ), uint32( 3 ) } ) );
 assertEqual( size( out.coeff, 3 ), 1 );
-out = quadriga_lib.crossfade_segments( seg, n_overlap, 'taps', struct( 'tap', { uint32( 3 ), uint32( 3 ) }, 'path_type', { uint32( 2 ), uint32( 2 ) } ) );
+out = quadriga_lib.crossfade_segments( seg, [], n_overlap, struct( 'tap', { uint32( 3 ), uint32( 3 ) }, 'path_type', { uint32( 2 ), uint32( 2 ) } ) );
 assertEqual( size( out.coeff, 3 ), 2 );
-out = quadriga_lib.crossfade_segments( seg, n_overlap, 'taps', struct( 'path_type', { 0, 0 } ) );   % path_type alone: both LOS
+out = quadriga_lib.crossfade_segments( seg, [], n_overlap, struct( 'path_type', { 0, 0 } ) );   % path_type alone: both LOS
 assertEqual( size( out.coeff, 3 ), 1 );
-assert_throws( @() quadriga_lib.crossfade_segments( seg, n_overlap, 'taps', struct( 'tap', { 0, 0 }, 'path_type', { 5, 2 } ) ), 'path_type' );   % C++
+assert_throws( @() quadriga_lib.crossfade_segments( seg, [], n_overlap, struct( 'tap', { 0, 0 }, 'path_type', { 5, 2 } ) ), 'path_type' );   % C++
 
 %% Outputs: none
-quadriga_lib.crossfade_segments( seg, n_overlap, 'taps', par );
+quadriga_lib.crossfade_segments( seg, [], n_overlap, par );
 assertEqual( size( ans.coeff ), [ 1, 1, 1, 6 ] );
 
 %% Type handling: uint8 and column n_overlap, tap indices as double, a cluster field
-out = quadriga_lib.crossfade_segments( seg, uint8( [ 0; 2 ] ), 'rays', struct( 'tap', { 0, 0 }, 'cluster', { 0, 0 } ) );
+out = quadriga_lib.crossfade_segments( seg, 'rays', uint8( [ 0; 2 ] ), struct( 'tap', { 0, 0 }, 'cluster', { 0, 0 } ) );
 amp = squeeze( abs( out.coeff ) )';
 assertElementsAlmostEqual( amp, [ 1, 1, 4^0.125, 4^0.375, 2, 2 ], 'absolute', 1e-12 );
 
 %% n_overlap omitted: the 2 shared snapshots follow from the Rx positions; ends that do not move need n_overlap
-assertEqual( quadriga_lib.crossfade_segments( seg ), quadriga_lib.crossfade_segments( seg, n_overlap ) );
-assertEqual( quadriga_lib.crossfade_segments( seg, [], 'taps', par ), quadriga_lib.crossfade_segments( seg, n_overlap, 'taps', par ) );
+assertEqual( quadriga_lib.crossfade_segments( seg ), quadriga_lib.crossfade_segments( seg, [], n_overlap ) );
+assertEqual( quadriga_lib.crossfade_segments( seg, [], [], par ), quadriga_lib.crossfade_segments( seg, [], n_overlap, par ) );
 static = [ segment( 1, 4, 0 ), segment( 2, 4, 0 ) ];
 static(2).rx_pos = static(1).rx_pos;
 static(1).rx_pos = repmat( [ 0; 0; 1.5 ], 1, 4 );
@@ -67,14 +67,14 @@ assert_throws( @() quadriga_lib.crossfade_segments( static ), 'give ''n_overlap'
 
 %% Errors
 assert_throws( @() quadriga_lib.crossfade_segments(), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.crossfade_segments( seg, n_overlap, 'taps', par, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.crossfade_segments( seg, [], n_overlap, par, 1 ), 'Wrong number of input arguments.' );
 assert_throws( @() out2( seg, n_overlap ), 'Wrong number of output arguments.' );
-assert_throws( @() quadriga_lib.crossfade_segments( 1, n_overlap ), 'Input ''segments'' must be a struct.' );
-assert_throws( @() quadriga_lib.crossfade_segments( seg, n_overlap, 'taps', 5 ), 'Input ''par'' must be a struct.' );
-assert_throws( @() quadriga_lib.crossfade_segments( seg, n_overlap, 'taps', struct( 'tapp', { 0, 0 } ) ), 'Input ''par'' has no field ''tap'', ''path_type'' or ''cluster''.' );
-assert_throws( @() quadriga_lib.crossfade_segments( seg, n_overlap, 'taps', par(1) ), 'Inputs ''par'' and ''segments'' must have the same number of entries.' );
-assert_throws( @() quadriga_lib.crossfade_segments( seg, [ 1, 2 ] ), 'n_overlap' );                                    % C++
-assert_throws( @() quadriga_lib.crossfade_segments( seg, n_overlap, 'paths' ), 'Input ''output'' must be ''taps'' or ''rays''.' );   % C++
+assert_throws( @() quadriga_lib.crossfade_segments( 1, [], n_overlap ), 'Input ''segments'' must be a struct.' );
+assert_throws( @() quadriga_lib.crossfade_segments( seg, [], n_overlap, 5 ), 'Input ''par'' must be a struct.' );
+assert_throws( @() quadriga_lib.crossfade_segments( seg, [], n_overlap, struct( 'tapp', { 0, 0 } ) ), 'Input ''par'' has no field ''tap'', ''path_type'' or ''cluster''.' );
+assert_throws( @() quadriga_lib.crossfade_segments( seg, [], n_overlap, par(1) ), 'Inputs ''par'' and ''segments'' must have the same number of entries.' );
+assert_throws( @() quadriga_lib.crossfade_segments( seg, [], [ 1, 2 ] ), 'n_overlap' );                                    % C++
+assert_throws( @() quadriga_lib.crossfade_segments( seg, 'paths', n_overlap ), 'Input ''flags'' has the unknown flag ''paths''; allowed: ''rays''.' );   % C++
 
 end
 

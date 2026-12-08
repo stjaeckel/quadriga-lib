@@ -173,7 +173,7 @@ std::vector<weight_t> weights(const ch_t &c, arma::uword s, const ch_t &A, arma:
 TEST_CASE("crossfade_segments - one segment reproduces the input, its taps are those of gbsm_single_link_channel")
 {
     const ch_t X = tr_channel("UMa_LOS", 4711, 6, "rays"), T = tr_channel("UMa_LOS", 4711, 6, "taps");
-    const ch_t r = quadriga_lib::crossfade_segments({X}, arma::uvec{0}, "rays"), t = quadriga_lib::crossfade_segments({X}, arma::uvec{0});
+    const ch_t r = quadriga_lib::crossfade_segments({X}, "rays", arma::uvec{0}), t = quadriga_lib::crossfade_segments({X}, {}, arma::uvec{0});
     REQUIRE(r.n_snap() == 6);
     REQUIRE(t.n_snap() == 6);
     for (arma::uword s = 0; s < 6; ++s)
@@ -192,7 +192,7 @@ TEST_CASE("crossfade_segments - the level in the ramp is interpolated in dB")
     // at every ramp snapshot the summed path gain is P_old^(1 - w) P_new^w, with one LOS path
     const ch_t a = tr_channel("UMa_LOS", 4711, 200, "rays"), b = tr_channel("UMa_NLOS", 4711, 200, "rays");
     const ch_t A = cut(a, 0, 100), B = cut(b, 50, 200);
-    const ch_t c = quadriga_lib::crossfade_segments({A, B}, arma::uvec{0, 50}, "rays");
+    const ch_t c = quadriga_lib::crossfade_segments({A, B}, "rays", arma::uvec{0, 50});
     REQUIRE(c.n_snap() == 200);
     const std::vector<double> w = ramp(50);
     double spread = 0.0;
@@ -225,7 +225,7 @@ TEST_CASE("crossfade_segments - clusters are exchanged one after another within 
         const char *s_old = pair == 0 ? "UMa_LOS" : "UMa_NLOS", *s_new = pair == 0 ? "UMa_NLOS" : "UMa_NLOS_O2I";
         const ch_t A = cut(tr_channel(s_old, 4711, 100, "rays"), 0, 100), B = cut(tr_channel(s_new, 4718, 200, "rays"), 50, 200);
         const ch_t TA = tr_channel(s_old, 4711, 100, "taps"), TB = cut(tr_channel(s_new, 4718, 200, "taps"), 50, 200);
-        const ch_t c = quadriga_lib::crossfade_segments({A, B}, arma::uvec{0, 50}, "rays"), t = quadriga_lib::crossfade_segments({A, B}, arma::uvec{0, 50});
+        const ch_t c = quadriga_lib::crossfade_segments({A, B}, "rays", arma::uvec{0, 50}), t = quadriga_lib::crossfade_segments({A, B}, {}, arma::uvec{0, 50});
         const std::vector<double> w = ramp(50);
         std::map<std::pair<unsigned, unsigned>, std::vector<double>> part; // [side, cluster] -> present part per ramp snapshot
         double excess = 0.0;
@@ -280,7 +280,7 @@ TEST_CASE("crossfade_segments - both output forms carry the same weighted paths"
 {
     // Per snapshot and element pair, the sum of the tap coefficients equals that of the ray coefficients
     const ch_t A = tr_channel("UMa_LOS", 815, 40, "rays"), B = cut(tr_channel("UMa_NLOS", 822, 60, "rays"), 20, 60);
-    const ch_t r = quadriga_lib::crossfade_segments({A, B}, arma::uvec{0, 20}, "rays"), t = quadriga_lib::crossfade_segments({A, B}, arma::uvec{0, 20}, "taps");
+    const ch_t r = quadriga_lib::crossfade_segments({A, B}, "rays", arma::uvec{0, 20}), t = quadriga_lib::crossfade_segments({A, B}, {}, arma::uvec{0, 20});
     REQUIRE(t.n_snap() == 60);
     for (arma::uword s = 0; s < 60; ++s)
     {
@@ -300,13 +300,13 @@ TEST_CASE("crossfade_segments - the fade order does not follow rounding at near-
     CHECK(arma::all(type.elem(arma::find(tap == 3)) == 2));
     for (arma::uword n_ov : {1, 2})
     {
-        const ch_t t0 = quadriga_lib::crossfade_segments(seg, arma::uvec{0, n_ov}), r0 = quadriga_lib::crossfade_segments(seg, arma::uvec{0, n_ov}, "rays");
+        const ch_t t0 = quadriga_lib::crossfade_segments(seg, {}, arma::uvec{0, n_ov}), r0 = quadriga_lib::crossfade_segments(seg, "rays", arma::uvec{0, n_ov});
         for (double f : {1.0 + 1e-13, 1.0 - 1e-13})
         {
             std::vector<ch_t> p = seg;
             for (arma::uword s = 0; s < p[1].n_snap(); ++s)
                 p[1].coeff[s] *= std::sqrt(f), p[1].path_gain[s] *= f;
-            const ch_t t1 = quadriga_lib::crossfade_segments(p, arma::uvec{0, n_ov}), r1 = quadriga_lib::crossfade_segments(p, arma::uvec{0, n_ov}, "rays");
+            const ch_t t1 = quadriga_lib::crossfade_segments(p, {}, arma::uvec{0, n_ov}), r1 = quadriga_lib::crossfade_segments(p, "rays", arma::uvec{0, n_ov});
             for (arma::uword s = 0; s < t0.n_snap(); ++s)
             {
                 REQUIRE(t1.coeff[s].n_slices == t0.coeff[s].n_slices);
@@ -340,7 +340,7 @@ TEST_CASE("crossfade_segments - LOS and GR are one path each, marked by path_typ
     {
         INFO("typed " << typed);
         const ch_t a = typed ? with_type(A, {0, 2, 2}) : A, b = typed ? with_type(B, {0, 2, 2, 2}) : B;
-        const ch_t c = quadriga_lib::crossfade_segments({a, b}, arma::uvec{0, 2}, "rays");
+        const ch_t c = quadriga_lib::crossfade_segments({a, b}, "rays", arma::uvec{0, 2});
         REQUIRE(c.n_snap() == 6);
         for (arma::uword r = 0; r < 2; ++r)
         {
@@ -362,7 +362,7 @@ TEST_CASE("crossfade_segments - LOS and GR are one path each, marked by path_typ
     {
         try
         {
-            quadriga_lib::crossfade_segments({a, b}, arma::uvec{0, 2});
+            quadriga_lib::crossfade_segments({a, b}, {}, arma::uvec{0, 2});
         }
         catch (const std::invalid_argument &e)
         {
@@ -378,7 +378,7 @@ TEST_CASE("crossfade_segments - hard switch, segments without power, positions, 
 {
     const ch_t A = seg_old(8, true), B = seg_new(12, true);
     {
-        const ch_t c = quadriga_lib::crossfade_segments({A, B}, arma::uvec{0, 0}, "rays");
+        const ch_t c = quadriga_lib::crossfade_segments({A, B}, "rays", arma::uvec{0, 0});
         REQUIRE(c.n_snap() == 20);
         for (arma::uword s = 0; s < 20; ++s)
             CHECK(total(c, s) == (s < 8 ? total(A, s) : total(B, s - 8)));
@@ -388,7 +388,7 @@ TEST_CASE("crossfade_segments - hard switch, segments without power, positions, 
         ch_t Z = B;
         for (arma::uword s = 0; s < Z.n_snap(); ++s)
             Z.coeff[s].zeros(), Z.path_gain[s].zeros();
-        const ch_t c = quadriga_lib::crossfade_segments({A, Z}, arma::uvec{0, 4}, "rays");
+        const ch_t c = quadriga_lib::crossfade_segments({A, Z}, "rays", arma::uvec{0, 4});
         const std::vector<double> w = ramp(4);
         for (arma::uword r = 0; r < 4; ++r)
             CHECK(std::abs(pg_sum(c, 4 + r) - (1.0 - w[r]) * pg_sum(A, 4 + r)) <= 1e-12 * pg_sum(A, 4 + r));
@@ -396,7 +396,7 @@ TEST_CASE("crossfade_segments - hard switch, segments without power, positions, 
     {
         // Positions and orientations in the ramp are those of the old segment; three segments
         const ch_t C = synth({0, 6, 9, 12}, {0.2, 0.3, 0.3, 0.2}, {100e-9, 130e-9, 260e-9, 330e-9}, 10, true, 3.0, 12.0);
-        const ch_t c = quadriga_lib::crossfade_segments({A, B, C}, arma::uvec{0, 6, 6}, "taps");
+        const ch_t c = quadriga_lib::crossfade_segments({A, B, C}, {}, arma::uvec{0, 6, 6});
         REQUIRE(c.n_snap() == 8 + 12 + 10 - 12);
         for (arma::uword s = 2; s < 8; ++s)
         {
@@ -410,11 +410,11 @@ TEST_CASE("crossfade_segments - hard switch, segments without power, positions, 
 TEST_CASE("crossfade_segments - input validation")
 {
     const ch_t A = seg_old(4, true), B = seg_new(4, true);
-    auto msg = [](const std::vector<ch_t> &v, const arma::uvec &n, const std::string &out)
+    auto msg = [](const std::vector<ch_t> &v, const arma::uvec &n, const quadriga_lib::flag_list &fl)
     {
         try
         {
-            quadriga_lib::crossfade_segments(v, n, out);
+            quadriga_lib::crossfade_segments(v, fl, n);
         }
         catch (const std::invalid_argument &e)
         {
@@ -428,14 +428,14 @@ TEST_CASE("crossfade_segments - input validation")
     V.coeff[1].shed_slice(3), V.delay[1].shed_slice(3), V.path_gain[1].shed_row(3), V.path_length[1].shed_row(3);
     V.polmat[1].shed_col(3), V.path_angles[1].shed_row(3), V.fbs_pos[1].shed_col(3), V.lbs_pos[1].shed_col(3);
     V.par_names.clear(), V.par_data.clear();
-    CHECK(msg({}, {}, "taps") == "Input 'segments' must not be empty.");
-    CHECK(msg({A, B}, {0}, "taps") == "Input 'n_overlap' must have one entry per segment.");
-    CHECK(msg({A, B}, {1, 0}, "taps") == "The first entry of 'n_overlap' must be 0.");
-    CHECK(msg({A, B}, {0, 2}, "paths") == "Input 'output' must be 'taps' or 'rays'.");
-    CHECK(msg({A, T}, {0, 2}, "taps") == "Entry 1: 'segments' must have path gains (output \"rays\").");
-    CHECK(msg({V, B}, {0, 2}, "taps") == "Entry 0: 'segments' must have the same number of paths in every snapshot.");
-    CHECK(msg({A, B}, {0, 5}, "taps") == "Entry 1: 'n_overlap' must be at most the snapshots of the preceding segment after its own shared ones (4).");
-    CHECK(msg({A, cut(B, 0, 2)}, {0, 3}, "taps") == "Entry 1: 'n_overlap' must be at most the snapshots of its own segment.");
+    CHECK(msg({}, {}, {}) == "Input 'segments' must not be empty.");
+    CHECK(msg({A, B}, {0}, {}) == "Input 'n_overlap' must have one entry per segment.");
+    CHECK(msg({A, B}, {1, 0}, {}) == "The first entry of 'n_overlap' must be 0.");
+    CHECK(msg({A, B}, {0, 2}, "paths") == "Input 'flags' has the unknown flag 'paths'; allowed: 'rays'.");
+    CHECK(msg({A, T}, {0, 2}, {}) == "Entry 1: 'segments' must have path gains (computed with the flag \"rays\").");
+    CHECK(msg({V, B}, {0, 2}, {}) == "Entry 0: 'segments' must have the same number of paths in every snapshot.");
+    CHECK(msg({A, B}, {0, 5}, {}) == "Entry 1: 'n_overlap' must be at most the snapshots of the preceding segment after its own shared ones (4).");
+    CHECK(msg({A, cut(B, 0, 2)}, {0, 3}, {}) == "Entry 1: 'n_overlap' must be at most the snapshots of its own segment.");
 }
 
 TEST_CASE("crossfade_segments - the fade order keeps the delay and arrival spreads close to the superposition")
@@ -445,7 +445,7 @@ TEST_CASE("crossfade_segments - the fade order keeps the delay and arrival sprea
     // mean squared deviation over the ramp (measured: DS 0.0002, ASA 0.00015; with the index order instead of the
     // search: DS 0.018, ASA 0.0039)
     const ch_t A = tr_channel("UMa_LOS", 4711, 100, "rays"), B = cut(tr_channel("UMa_NLOS", 4766, 200, "rays"), 50, 200);
-    const ch_t c = quadriga_lib::crossfade_segments({A, B}, arma::uvec{0, 50}, "rays");
+    const ch_t c = quadriga_lib::crossfade_segments({A, B}, "rays", arma::uvec{0, 50});
     const std::vector<double> w = ramp(50);
     auto mom = [](const ch_t &x, arma::uword s, double f, arma::vec &m)
     {
@@ -481,7 +481,7 @@ TEST_CASE("crossfade_segments - of near-equal costs the fade order keeps the low
         for (arma::uword s = 0; s < 8; ++s)
             A.path_angles[s].row(2) = A.path_angles[s].row(1);
         const ch_t B = synth({0, 6, 9}, {0.8, 0.25, 0.2}, {100e-9, 150e-9, 400e-9}, 8, true, 1.0, 2.0);
-        const ch_t t = quadriga_lib::crossfade_segments({A, B}, arma::uvec{0, 6});
+        const ch_t t = quadriga_lib::crossfade_segments({A, B}, {}, arma::uvec{0, 6});
         // Slots: LOS 0, old taps 6 and 9 at 1 and 2; at the middle of the ramp the one that fades first is weaker
         const arma::uword s = 2 + 3;
         auto slot_power = [&](arma::uword q) { return arma::accu(arma::square(arma::abs(t.coeff[s].slice(q)))); };
@@ -497,11 +497,11 @@ TEST_CASE("crossfade_segments - without n_overlap the shared snapshots follow fr
     const ch_t A = seg_old(8, true), B = seg_new(12, true), F = seg_new(12, true, 0.5, 20.0);
     for (const char *out : {"taps", "rays"})
     {
-        const ch_t c = quadriga_lib::crossfade_segments({A, B}, {}, out), e = quadriga_lib::crossfade_segments({A, B}, arma::uvec{0, 2}, out);
+        const ch_t c = quadriga_lib::crossfade_segments({A, B}, qdt_flags({{"rays", out == "rays"}}), {}), e = quadriga_lib::crossfade_segments({A, B}, qdt_flags({{"rays", out == "rays"}}), arma::uvec{0, 2});
         REQUIRE(c.n_snap() == 18);
         for (arma::uword s = 0; s < 18; ++s)
             CHECK(arma::approx_equal(c.coeff[s], e.coeff[s], "absdiff", 0.0));
-        CHECK(quadriga_lib::crossfade_segments({A, F}, {}, out).n_snap() == 20);
+        CHECK(quadriga_lib::crossfade_segments({A, F}, qdt_flags({{"rays", out == "rays"}}), {}).n_snap() == 20);
     }
     ch_t As = A, Bs = B;
     As.rx_pos = As.rx_pos.col(0), Bs.rx_pos = As.rx_pos;
@@ -514,5 +514,5 @@ TEST_CASE("crossfade_segments - without n_overlap the shared snapshots follow fr
     {
         CHECK(std::string(x.what()) == "Entry 1: the positions of 'segments' do not tell the shared snapshots (they repeat); give 'n_overlap'.");
     }
-    CHECK(quadriga_lib::crossfade_segments({As, Bs}, arma::uvec{0, 3}).n_snap() == 17);
+    CHECK(quadriga_lib::crossfade_segments({As, Bs}, {}, arma::uvec{0, 3}).n_snap() == 17);
 }

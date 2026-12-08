@@ -74,8 +74,8 @@ namespace quadriga_lib
     // - Level interpolated in dB, clusters exchanged one after another (par_data entries path_type, tap, cluster)
     channel<double> crossfade_segments(
         const std::vector<channel<double>> &segments, // "rays" channels of one link in track order, [n_segment]
-        const arma::uvec &n_overlap = {},             // Ramp snapshots shared with the preceding segment, [n_segment]; empty: from the positions
-        const std::string &output = "taps");          // "taps" or "rays"
+        const flag_list &flags = {},                  // Options "rays" (the paths; without it, summed per tap index)
+        const arma::uvec &n_overlap = {});            // Ramp snapshots shared with the preceding segment, [n_segment]; empty: from the positions
 
     // Write propagation paths to a Wavefront OBJ file
     // - e.g. for visualization in Blender

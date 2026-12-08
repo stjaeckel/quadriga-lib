@@ -21,18 +21,20 @@ Join the channels of consecutive segments of one link by a cross-fade
 
 ## Usage:
 ```
-channel = quadriga_lib.crossfade_segments( segments, n_overlap, output, par );
+channel = quadriga_lib.crossfade_segments( segments, flags, n_overlap, par );
 ```
 
 ## Inputs:
 - **`segments`** — Channels of one link in track order, valid, with coefficients and path gains (`'rays'`), the same
   number of paths in every snapshot, equal `n_rx`, `n_tx` and `center_freq` (at most one value); struct array, fields
   in [[channel]]; `[1, n_segment]`
+- **`flags`** — Options, a char array or a cell array of char arrays ([usage
+  notes](mex_api.html#sec-general-usage-notes)); default: none
+  - `'rays'`: the weighted paths, one per path of the segments; without it, the paths summed per tap index (Notes)
 - **`n_overlap`** — Number of snapshots at the start of each segment that are also the last snapshots of the preceding
   segment (computed at the same positions); they form the ramp. Entry 1 is 0, at most the snapshots of the preceding
   segment after its own shared ones; `[]`: the snapshots whose Tx and Rx positions match (within 1 µm), an error where
   the positions repeat (e.g. ends that do not move); `[n_segment]`; default: `[]`
-- **`output`** — `'taps'` (the paths summed per tap index) or `'rays'`; default: `'taps'`
 - **`par`** — Unstructured data of the segments with the fields `tap`, `path_type` and `cluster` (uint32, one value per
   path, see Notes); struct array of the size of `segments` that has one of these fields (other fields are ignored);
   `[]` = all paths NLOS, each its own cluster; default: `[]`
@@ -59,12 +61,13 @@ channel = quadriga_lib.crossfade_segments( segments, n_overlap, output, par );
   exchanged share
 - **A segment without power** at a ramp snapshot: all paths of the transition fade with $1 - w$ (old) and $w$ (new)
   in power
-- **Taps**: the weighted paths summed per tap index, one set of tap slots for all snapshots (LOS, GR, NLOS); a new tap
-  takes the slot of an old tap that has faded out before it enters. Slots without power hold zero coefficients and the
-  smallest delay of the snapshot. The delay of a tap is the mean of its paths' delays weighted by their path gains
+- **Taps** (without `'rays'`): the weighted paths summed per tap index, one set of tap slots for all snapshots (LOS, GR,
+  NLOS); a new tap takes the slot of an old tap that has faded out before it enters. Slots without power hold zero
+  coefficients and the smallest delay of the snapshot. The delay of a tap is the mean of its paths' delays weighted by
+  their path gains
 - **Other data**: delays as given (one reference for all segments); positions and orientations of the old segment;
-  `name` and `center_freq` of segment 1; `'rays'` keep `path_length`, `polmat`, `path_angles`, `fbs_pos` and
-  `lbs_pos` where all segments have them; `par`, `n_interact` and `interact_coord` are not carried
+  `name` and `center_freq` of segment 1; with `'rays'`, the channel keeps `path_length`, `polmat`, `path_angles`,
+  `fbs_pos` and `lbs_pos` where all segments have them; `par`, `n_interact` and `interact_coord` are not carried
 - **`par`**: the C++ channels carry these entries in their `par_data`; in MATLAB they are the input `par`, as in
   [[hdf5_write_channel]], with the entries of each segment as [[gbsm_single_link_channel]] returns them
 
@@ -81,8 +84,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
     std::vector<quadriga_lib::channel<double>> segments = qd_mex_struct2channel(prhs[0], false, false, "segments"); // C++ validates
-    const arma::uvec n_overlap = (nrhs < 2) ? arma::uvec() : qd_mex_get_Col<arma::uword>(prhs[1], false, "n_overlap");
-    const std::string output = (nrhs < 3) ? std::string("taps") : qd_mex_get_string(prhs[2], "taps", "output");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 2) ? nullptr : prhs[1], {}, "flags");
+    const arma::uvec n_overlap = (nrhs < 3) ? arma::uvec() : qd_mex_get_Col<arma::uword>(prhs[2], false, "n_overlap");
 
     // Tap indices, path types and clusters of each segment (the only entries of par_data that the function reads)
     if (nrhs > 3 && !mxIsEmpty(prhs[3]))
@@ -104,7 +107,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     }
 
     quadriga_lib::channel<double> channel;
-    CALL_QD(channel = quadriga_lib::crossfade_segments(segments, n_overlap, output));
+    CALL_QD(channel = quadriga_lib::crossfade_segments(segments, flags, n_overlap));
 
     plhs[0] = qd_mex_channel2struct({channel});
 }
