@@ -652,9 +652,10 @@ function does not use.<br><br>
    `d2d_out = max(d2D - d2d_in, 0)`. The caller chooses the `los_probability` model and the `o2i_loss` models and
    weights (TR 38.901 Tables 7.4.2-1, 7.4.3-2). The states assign each link to a scenario and give the `o2i` flags of
    [[ssf_clusters]]; steps 3 to 6 run per scenario
-3. Per BS site and scenario, once, with one seed for all sets: [[gbsm_init]] of the random sets in the table
-   below, with the rotation of each set (passed on to step 4); `"lsf"` with the link positions for the bias removal
-4. [[gbsm_draw]] of each set at the links (the shared `"ray"` set with `center_freq`, the list later passed to
+3. Per BS site and scenario, once, with one seed for all sets: [[gbsm_init]] of the random sets ([[random_sets]])
+   in the table below, with the rotation of each set (passed on to step 4); `"lsf"` with the link positions for the
+   bias removal
+4. [[gbsm_draw]] of each set at the links (the `"ray"` set of `i_freq = -1` with `center_freq`, the list later passed to
    [[ssf_rays]]); [[path_loss]] (`pl_dB`, `sf_sigma_dB`; column 10 of the `"lsf"` set as `rnd_he`); [[lsp_generate]]
    with `sf_sigma_dB` (`lsp`, `abs_toa`, `gr_eps`, `eod_offset_deg`, `lsp_mu`, `lsp_sigma` for step 5)
 5. [[ssf_clusters]] (`n_cluster` is the caller's choice) and [[ssf_rays]] (one [[gbsm_rays]] object per link), called
@@ -664,12 +665,12 @@ function does not use.<br><br>
    once per `i_freq`), or [[ssf_paths]] for other channel functions and the QRT route ([[qrt_paths_from_scatterers]],
    [[qrt_file_append]])
 
-| Method | Random sets (`set_id`) | Calls in step 5 |
+| Method | Random sets (`set_type`, `i_freq`) | Calls in step 5 |
 | --- | --- | --- |
-| `"38.901"` | `"lsf"`; `"cluster"` -1 and one per frequency; `"ray"` one per frequency | per frequency `k`: [[ssf_clusters]] and [[ssf_rays]] (`i_freq = 0`) with slice `k` of all per-frequency inputs (`center_freq`, `lsp`, `lsp_mu`, `lsp_sigma`, `rnd_freq`, `rnd_ray`, `eod_offset_deg`, `gr_eps`) |
+| `"38.901"` | `"lsf"`; `"cluster"` (`"sns"` for visibility regions); `"clsf"` and `"ray"` per frequency `k` | per frequency `k`: [[ssf_clusters]] and [[ssf_rays]] (`i_freq = 0`) with slice `k` of all per-frequency inputs (`center_freq`, `lsp`, `lsp_mu`, `lsp_sigma`, `rnd_freq`, `rnd_ray`, `eod_offset_deg`, `gr_eps`) |
 | `"38.901_MF"` | as `"38.901"` | [[lsp_generate]] at the anchor frequency with the same `rnd` gives `lsp_anchor`; [[ssf_clusters]] once; [[ssf_rays]] per frequency `k` with `i_freq = k` |
 | `"38.901_LB"`, `"38.901_MF_LB"` | as `"38.901"` | as `"38.901"` and `"38.901_MF"`; the ray model of TR 38.901 clause 7.6.2.2 (table in [[ssf_rays]]), `NumSubPaths` rays per cluster |
-| `"quadriga"` | `"lsf"`; `"cluster"` -1; `"ray"` -1 | [[ssf_clusters]] and [[ssf_rays]] once for all frequencies |
+| `"quadriga"` | `"lsf"`; `"cluster"` (or `"sns"`); `"ray"` with `i_freq = -1` | [[ssf_clusters]] and [[ssf_rays]] once for all frequencies |
 
 For moved positions, evaluate [[gbsm_draw]] (`"lsf"`), [[path_loss]], [[lsp_generate]] and for indoor UTs
 [[o2i_loss]] again with the same SOS phases: they give the link gain (see Terms) and `kf_ratio` = KF(position) /
@@ -704,11 +705,12 @@ KF(drop) from slice 1 of `lsp`. Ray data can also come from path data, with [[gb
 - **Path gain**: linear power gain of a path including link gain and oxygen loss
 - **Link gain**: `-pl_dB - loss_dB + 10·lg(SF)` in dB of a link at a position and frequency (`link_gain_dB`), with
   `pl_dB` of [[path_loss]], `loss_dB` of [[o2i_loss]] (0 outdoors) and SF the linear shadow fading, slice 2 of `lsp`
-- **Random set**: the spatially correlated random values of one `set_type` and `set_id` (table in [[gbsm_draw]])
-- **Generator**: one spatially correlated random field, a [sum-of-sinusoids
-  (SOS)](cpp_api.html#sec-sum-of-sinusoids-random-number-generator) generator; one column of a random set
-- **SOS phases**: the random phases of the sinusoids of the generators of a random set (`phase`); evaluated at
-  positions, they give its random values. "Phase" alone is the phase of a coefficient or ray
+- **Random set**: the spatially correlated random values of one `set_type` and `i_freq` ([[random_sets]])
+- **Generator**: one spatially correlated random field, a
+  [sum-of-sinusoids (SOS)](cpp_api.html#sec-sum-of-sinusoids-random-number-generator)
+  generator; one column of a random set
+- **SOS phases**: the random phases of the sinusoids of the generators of a random set (`sos_phase`); evaluated at
+  positions, they give its random values. "Phase" alone is the phase of a coefficient, path or ray
 - **Block**: the generators of one random quantity in a set
 
 **Model properties**:
@@ -740,10 +742,10 @@ are elevations, not TR zenith angles (EOD, EOA, ESD for ZOD, ZOA, ZSD; also in t
 azimuth in [-pi, pi), elevation in [-pi/2, pi/2] with +pi/2 up. Path types: 0 LOS, 1 GR, 2 NLOS. Tap index: rays with
 equal index form one tap; [[ssf_rays]] gives 3·slot + i, with i the sub-cluster (0, 1, 2) of a split cluster and 0
 otherwise: LOS 0, GR 3 if enabled, NLOS cluster `n` (from 0) 3·(1 + G + n) + i with G = 1 if GR is enabled (without GR
-the first cluster has 3). Defaults follow TR 38.901 except two deliberate library choices: the SOS preset `Comb256` with
-bias removal ([[gbsm_init]], [[gbsm_draw]]) and `method = "quadriga"` of [[gbsm_rays_from_paths]]; the other variants
-are options. Units: frequencies in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and
-`_deg` offsets in degrees; conf-file and `scenpar` keys have the units of the file comments (e.g. `PerClusterDS` in ns).
+the first cluster has 3). Defaults follow TR 38.901 except two deliberate library choices: the SOS preset `Comb256`
+([[gbsm_init]], [[gbsm_draw]]) and `method = "quadriga"` of [[gbsm_rays_from_paths]]; the other variants are options.
+Units: frequencies in Hz, path loss in dB, DS in s, KF, SF and XPR as linear power ratios, spreads and `_deg` offsets in
+degrees; conf-file and `scenpar` keys have the units of the file comments (e.g. `PerClusterDS` in ns).
 SECTION_DESC!*/
 
 /*!MD

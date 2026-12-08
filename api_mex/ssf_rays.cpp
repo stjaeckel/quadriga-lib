@@ -40,9 +40,9 @@ rays = quadriga_lib.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu,
 - **`delay`**, **`power`**, **`aod`**, **`eod`**, **`aoa`**, **`eoa`** — Cluster delays, powers and angles, outputs 1 to
   6 of [[ssf_clusters]] in this order (`n_slot` slots); `power` `[n_link, n_slot, n_freq]`, the others
   `[n_link, n_slot, n_freq]` for `'38.901_MF'` and `'38.901_MF_LB'`, else `[n_link, n_slot, 1]`
-- **`rnd_ray`** — `'ray'` sets from [[gbsm_draw]] (`n_gen` columns); TR methods: slice `k` = set `k`,
-  `[n_link, n_gen, n_freq]`, or only the set of `i_freq`, `[n_link, n_gen]`; `'quadriga'`: the shared set
-  (`set_id = 0`), `[n_link, n_gen]`
+- **`rnd_ray`** — `'ray'` sets from [[gbsm_draw]] (`n_gen` columns); TR methods: slice `k` = the set of
+  `i_freq = k`, `[n_link, n_gen, n_freq]`, or only the set of `i_freq`, `[n_link, n_gen]`; `'quadriga'`: the set of
+  `i_freq = 0`, `[n_link, n_gen]`
 - **`method`** — Method of [[ssf_clusters]]: `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` or `'quadriga'`;
   see the table in the Notes; default: `'38.901'`
 - **`i_freq`** — TR methods: index into `center_freq`, 1-based; `'quadriga'`: must be 1; default: 1
@@ -56,8 +56,8 @@ rays = quadriga_lib.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu,
   - `'random'`: random initial phases; without it, all initial phases 0
   - `'sns'`: visibility regions at the Tx (Notes), written to the field `vis_region` of the rays; needs `rnd_cluster`;
     all methods
-- **`rnd_cluster`** *(optional)* — Shared `'cluster'` set of [[gbsm_draw]] drawn with the flag `'sns'` of
-  [[gbsm_init]]; required by `'sns'`, else ignored; `[n_link, 13·N + 5]`
+- **`rnd_cluster`** *(optional)* — The `'sns'` set of [[gbsm_draw]]; required by the flag `'sns'`, else ignored;
+  `[n_link, 13·N + 5]`
 
 ## Output:
 - **`rays`** — Ray structs, one per link, TR methods at frequency `i_freq` only; `[1, n_link]` struct array
@@ -77,7 +77,7 @@ rays = quadriga_lib.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu,
 
 | Method | `'38.901'`, `'38.901_MF'` | `'38.901_LB'`, `'38.901_MF_LB'` (clause 7.6.2.2) | `'quadriga'` |
 | --- | --- | --- | --- |
-| Frequencies per call | `i_freq` only; slice `i_freq` of `rnd_ray`; `'38.901'` takes one frequency | as `'38.901'`, `'38.901_MF'` | all; one geometry, per frequency powers, XPR and Jones matrices; the shared `'ray'` set |
+| Frequencies per call | `i_freq` only; slice `i_freq` of `rnd_ray`; `'38.901'` takes one frequency | as `'38.901'`, `'38.901_MF'` | all; one geometry, per frequency powers, XPR and Jones matrices; the `'ray'` set of [[gbsm_draw]] with `i_freq = 0` |
 | Offsets | Table 7.5-3, coupled (step 8) | c·α, α = 4·Φ(x) - 2 of blocks 0 to 3 (item 1) | Table 7.5-3, coupled |
 | Angles | offsets added to azimuth and elevation, elevation folded at the poles (step 7) | as `'38.901'` | offset pattern rotated to the cluster direction; equal at elevation 0 |
 | Ray delays | cluster delay; sub-clusters + 0, 1.28, 2.56 c_DS (Table 7.5-5) | cluster delay + 2·c_DS·(u - min of u in the cluster), u of block 14 (item 2) | cluster delay + 2·c_DS·(u - mean of u in the cluster), u of block 14; negative delays set to 0 |

@@ -47,13 +47,12 @@ Cluster delays, powers and angles of a set of links
 - **`rx_pos`** — Rx positions in [m]; z >= 0 with ground reflection; `[3, n_link]`
 - **`lsp`** — LSPs from [[lsp_generate]], slices and units as there; DS, ASD, ASA, ESD, ESA (slices 1, 4 to 7) > 0, KF
   (slice 2) >= 0; `'38.901'`: one frequency, call once per frequency; `[n_link, n_freq, 8]`
-- **`rnd`** — Shared cluster set of [[gbsm_draw]] (`'cluster'`, `set_id = 0`), columns 1 to N in [0, 1];
-  `[n_link, 9·N]`, or `[n_link, 13·N + 5]` for the set drawn with the flag `'sns'` of [[gbsm_init]], of which only the
-  first `9·N` columns are read
+- **`rnd`** — The `'cluster'` set of [[gbsm_draw]], columns 1 to N in [0, 1]; `[n_link, 9·N]`, or the `'sns'`
+  set, `[n_link, 13·N + 5]`, of which only the first `9·N` columns are read
 - **`method`** — `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` (clusters as `'38.901'`, `'38.901_MF'`) or
   `'quadriga'`; default: `'38.901'`
-- **`rnd_freq`** *(optional)* — Per-frequency cluster sets of [[gbsm_draw]], slice `k` from `set_id = k` (`'38.901'`:
-  one slice, the set of the frequency in `lsp`); required by the TR methods; `[n_link, N, n_freq]`
+- **`rnd_freq`** *(optional)* — The `'clsf'` sets of [[gbsm_draw]], slice `k` from `i_freq = k` (`'38.901'`: one
+  slice, the set of the frequency in `lsp`); required by the TR methods; `[n_link, N, n_freq]`
 - **`lsp_anchor`** *(optional)* — LSPs at the anchor frequency (e.g. 2 GHz) from [[lsp_generate]]; required by
   `'38.901_MF'`; `[n_link, 1, 8]`
 - **`eod_offset_deg`** — EoD offset in [deg] from [[lsp_generate]]; used by `'38.901'` and `'quadriga'` in NLOS

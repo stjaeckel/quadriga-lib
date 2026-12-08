@@ -46,7 +46,7 @@ class test_case(unittest.TestCase):
 
     def test_keyword_arguments(self):
         ref = quadriga_lib.sos.map(self.spatial_freq, self.phase, self.x, self.y, self.z, flags="uniform", use_kernel=1)
-        out = quadriga_lib.sos.map(spatial_freq=self.spatial_freq, phase=self.phase, x=self.x, y=self.y, z=self.z,
+        out = quadriga_lib.sos.map(spatial_freq=self.spatial_freq, sos_phase=self.phase, x=self.x, y=self.y, z=self.z,
                                    flags="uniform", use_kernel=1)
         npt.assert_array_equal(out, ref)
 

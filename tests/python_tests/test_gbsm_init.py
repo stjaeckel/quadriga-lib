@@ -43,11 +43,9 @@ class test_lsf(unittest.TestCase):
         self.assertTrue(np.all((phase >= -np.pi) & (phase < np.pi)))
 
     def test_keyword_arguments(self):
-        pk = quadriga_lib.gbsm.init(scenpar=self.scenpar, set_type="lsf", seed=7, preset="Comb256",
-                                    tx_pos=self.tx_pos, rx_pos=self.rx_pos)
+        pk = quadriga_lib.gbsm.init( scenpar=self.scenpar, set_type="lsf", seed=7, preset="Comb256", tx_pos=self.tx_pos, rx_pos=self.rx_pos)
         npt.assert_array_equal(pk, self.pb)
-        pp = quadriga_lib.gbsm.init(self.scenpar, "lsf", seed=7, preset="Comb256", tx_pos=self.tx_pos,
-                                    rx_pos=self.rx_pos)
+        pp = quadriga_lib.gbsm.init(self.scenpar, "lsf", seed=7, preset="Comb256", tx_pos=self.tx_pos, rx_pos=self.rx_pos)
         npt.assert_array_equal(pp, self.pb)
 
     def test_seed(self):
@@ -66,7 +64,7 @@ class test_lsf(unittest.TestCase):
         npt.assert_array_equal(pb[:, 9:, :], self.phase[:, 9:, :])  # Uniform generators unchanged
 
         # The corrected fields have a zero mean over the positions (gbsm.draw may use single-precision sin/cos)
-        rnd = quadriga_lib.gbsm.draw(self.scenpar, "lsf", self.tx_pos, self.rx_pos, pb)
+        rnd = quadriga_lib.gbsm.draw(self.scenpar, "lsf", pb, self.tx_pos, self.rx_pos)
         npt.assert_allclose(np.mean(rnd[:, :9], axis=0), np.zeros(9), atol=1e-4, rtol=0)
 
         # Omitted, None and non-default values
@@ -75,23 +73,22 @@ class test_lsf(unittest.TestCase):
         npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos[:, :2]), self.phase)  # 2 positions: none
         npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=np.zeros((3, 0))), self.phase)  # empty: none
         npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=np.empty(0)), self.phase)
-        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=["horizontal"]), self.phase)
+        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7), self.phase)
         npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, tx_pos=self.tx_pos, rx_pos=self.rx_pos),
                                pb)  # tx_pos unused
 
         # Dual mobility: over the Rx and Tx positions; one Tx column equals n_link equal columns
-        pd = f(self.scenpar, "lsf", seed=7, tx_pos=self.tx_pos, rx_pos=self.rx_pos, flags=["dual", "debias", "horizontal"])
+        pd = f(self.scenpar, "lsf", seed=7, tx_pos=self.tx_pos, rx_pos=self.rx_pos, flags="dual")
         self.assertGreater(np.max(np.abs(pd - pb)), 1e-6)
         npt.assert_array_equal(pd[:, :, 1], pd[:, MIRROR, 0])
-        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, tx_pos=np.tile(self.tx_pos, (4, 1)).T, rx_pos=self.rx_pos,
-                                 flags=["dual", "debias", "horizontal"]), pd)
+        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, tx_pos=np.tile(self.tx_pos, (4, 1)).T, rx_pos=self.rx_pos, flags="dual"), pd)
 
     def test_horizontal_and_preset(self):
         f = quadriga_lib.gbsm.init
         rx_z = self.rx_pos.copy()
         rx_z[2, :] = [0.0, 7.0, 2.0, 11.0]
         npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=rx_z), self.pb)  # 2D: z not used
-        ph = f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=["debias"])
+        ph = f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags="3d")
         self.assertGreater(np.max(np.abs(ph - self.pb)), 1e-6)
         pc = f(self.scenpar, "lsf", seed=7, preset="Comb1024")
         self.assertEqual(pc.shape, (1024, 11, 2))
@@ -100,12 +97,11 @@ class test_lsf(unittest.TestCase):
     def test_flags(self):
         f = quadriga_lib.gbsm.init
         # None selects the default list, a given list replaces it; a str is one flag, a tuple works as a list
-        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, preset="Comb256", tx_pos=None, rx_pos=self.rx_pos,
-                                 flags=None), self.pb)
-        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=["debias", "horizontal"]), self.pb)
-        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=("horizontal", "debias")), self.pb)
-        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags="horizontal"), self.phase)
-        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=[]), self.phase)
+        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, preset="Comb256", tx_pos=None, rx_pos=self.rx_pos), self.pb)
+        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos), self.pb)
+        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos), self.pb)
+        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7), self.phase)
+        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, flags="3d"), self.phase)
         # Any other type raises TypeError; unknown and repeated flags raise ValueError
         for bad in (2.5, 1, True, np.array([True]), ["horizontal", 1]):
             with self.assertRaises(TypeError) as ctx:
@@ -113,8 +109,8 @@ class test_lsf(unittest.TestCase):
             self.assertIn("'flags'", str(ctx.exception))
         with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'debiass'"):
             f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags="debiass")
-        with self.assertRaisesRegex(ValueError, "Input 'flags' has the flag 'horizontal' more than once."):
-            f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos, flags=["horizontal", "horizontal"])
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the flag '3d' more than once."):
+            f(self.scenpar, "lsf", seed=7, flags=["3d", "3d"])
 
     def test_rotate(self):
         f = quadriga_lib.gbsm.init
@@ -161,8 +157,7 @@ class test_lsf(unittest.TestCase):
         rx = self.rx_pos.copy()
         tx = self.tx_pos.copy()
         sp = dict(self.scenpar)
-        quadriga_lib.gbsm.init(self.scenpar, "lsf", seed=7, tx_pos=self.tx_pos, rx_pos=self.rx_pos,
-                                      flags=["dual", "debias", "horizontal"])
+        quadriga_lib.gbsm.init(self.scenpar, "lsf", seed=7, tx_pos=self.tx_pos, rx_pos=self.rx_pos, flags="dual")
         npt.assert_array_equal(self.rx_pos, rx)
         npt.assert_array_equal(self.tx_pos, tx)
         self.assertEqual(self.scenpar, sp)
@@ -173,7 +168,7 @@ class test_lsf(unittest.TestCase):
             f(self.scenpar, "lsf", seed=7, preset="Comb999")
         self.assertIn("Input 'preset' is not a known preset.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:  # C++
-            f(self.scenpar, "lsf", seed=7, tx_pos=None, rx_pos=self.rx_pos, flags=["dual", "debias", "horizontal"])
+            f(self.scenpar, "lsf", seed=7, tx_pos=None, rx_pos=self.rx_pos, flags="dual")
         self.assertIn("Input 'tx_pos' is required for the bias removal with dual mobility.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:  # C++
             f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos[:2, :])
@@ -220,15 +215,15 @@ class test_cluster(unittest.TestCase):
         f = quadriga_lib.gbsm.init
         npt.assert_array_equal(self.phase[:, :, 0],
                                quadriga_lib.sos.init(256, 9 * self.N, seed=8766244108781592946))
-        npt.assert_array_equal(f(self.sp, "cluster", seed=42, set_id=0)[:, :, 0],
+        npt.assert_array_equal(f(self.sp, "clsf", seed=42, i_freq=0)[:, :, 0],
                                quadriga_lib.sos.init(256, self.N, seed=4119046106699552547))
-        npt.assert_array_equal(f(self.sp, "cluster", seed=42, set_id=1)[:, :, 0],
+        npt.assert_array_equal(f(self.sp, "clsf", seed=42, i_freq=1)[:, :, 0],
                                quadriga_lib.sos.init(256, self.N, seed=9018399064009245349))
         npt.assert_array_equal(f(self.sp, "cluster", seed=0)[:, :, 0],
                                quadriga_lib.sos.init(256, 9 * self.N, seed=313702574736366215))
 
     def test_keyword_arguments(self):
-        pk = quadriga_lib.gbsm.init(scenpar=self.sp, set_type="cluster", seed=42, set_id=-1, preset="Comb256")
+        pk = quadriga_lib.gbsm.init( scenpar=self.sp, set_type="cluster", seed=42, preset="Comb256")
         npt.assert_array_equal(pk, self.phase)
 
     def test_optional_inputs(self):
@@ -236,18 +231,18 @@ class test_cluster(unittest.TestCase):
         pr = f(self.sp, "cluster")  # seed -1: system random device
         self.assertEqual(pr.shape, self.phase.shape)
         self.assertTrue(np.max(np.abs(pr - self.phase)) > 1)
-        npt.assert_array_equal(f(self.sp, "cluster", seed=42, set_id=-1), self.phase)
-        f0 = f(self.sp, "cluster", seed=42, set_id=0)
+        npt.assert_array_equal(f(self.sp, "cluster", seed=42), self.phase)
+        f0 = f(self.sp, "clsf", seed=42, i_freq=0)
         self.assertEqual(f0.shape, (256, self.N, 2))
         npt.assert_array_equal(f0[:, :, 1], f0[:, :, 0])  # shadowing mirrors itself
-        self.assertTrue(np.max(np.abs(f(self.sp, "cluster", seed=42, set_id=1) - f0)) > 1)
-        pc = f(self.sp, "cluster", seed=42, set_id=-1, preset="Comb1024")
+        self.assertTrue(np.max(np.abs(f(self.sp, "clsf", seed=42, i_freq=1) - f0)) > 1)
+        pc = f(self.sp, "cluster", seed=42, preset="Comb1024")
         self.assertEqual(pc.shape, (1024, 9 * self.N, 2))
 
     def test_scenpar(self):
         f = quadriga_lib.gbsm.init
         self.assertEqual(f({"NumClusters": 5, "NumClusters_min": 1}, "cluster", seed=42).shape, (256, 36, 2))
-        p0 = f({"NumClusters": 1, "NumClusters_min": 1}, "cluster", seed=42, set_id=0)  # N = 0: empty set
+        p0 = f({"NumClusters": 1, "NumClusters_min": 1}, "clsf", seed=42, i_freq=0)  # N = 0: empty set
         self.assertEqual(p0.shape, (256, 0, 2))
         self.assertEqual(f(None, "cluster", seed=42).shape[1] % 9, 0)  # all defaults
 
@@ -257,10 +252,10 @@ class test_cluster(unittest.TestCase):
             f(self.sp, "cluster", seed=-2)
         self.assertIn("Input 'seed' must be >= -1.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
-            f(self.sp, "cluster", seed=42, set_id=-2)
-        self.assertIn("Input 'set_id' must be >= -1.", str(ctx.exception))
+            f(self.sp, "clsf", seed=42, i_freq=-2)
+        self.assertIn("Input 'i_freq' must be >= 0 for the set type 'clsf'.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
-            f(self.sp, "cluster", seed=42, set_id=-1, preset="Unknown")
+            f(self.sp, "cluster", seed=42, preset="Unknown")
         self.assertIn("preset", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             f({"NumClusters": 0}, "cluster", seed=42)
@@ -281,10 +276,10 @@ class test_set_types(unittest.TestCase):
 
     def test_set_type_and_set_id(self):
         f = quadriga_lib.gbsm.init
-        npt.assert_array_equal(f(self.sp, "lsf", seed=7, set_id=5), self.phase)  # set_id is ignored for "lsf"
+        npt.assert_array_equal(f(self.sp, "lsf", seed=7, i_freq=5), self.phase)  # set_id is ignored for "lsf"
         with self.assertRaises(ValueError) as ctx:
             f(self.sp, "LSF", seed=7)
-        self.assertIn("Input 'set_type' must be 'lsf', 'cluster' or 'ray'.", str(ctx.exception))
+        self.assertIn("Input 'set_type' must be 'lsf', 'cluster', 'sns', 'clsf' or 'ray'.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             f(self.sp, "cluster", seed=7, rx_pos=np.zeros((3, 3)))
         self.assertIn("Inputs 'tx_pos' and 'rx_pos' are used for set type 'lsf' only.", str(ctx.exception))
@@ -297,14 +292,14 @@ class test_set_types(unittest.TestCase):
         self.assertEqual(pr.shape, (256, 213, 2))
         self.assertEqual(pr.dtype, np.float64)
         self.assertTrue(np.all(np.abs(pr) <= np.pi))
-        npt.assert_array_equal(f(sr, "ray", seed=7, set_id=-1), pr)
-        self.assertEqual(f(sr, "ray", seed=7, set_id=1, preset="Exp512").shape, (512, 213, 2))
-        self.assertEqual(f(dict(sr, NumSubPaths=1), "ray", seed=7, set_id=0).shape, (256, 45, 2))
-        self.assertFalse(np.array_equal(f(sr, "ray", seed=7, set_id=0), pr))
+        npt.assert_array_equal(f(sr, "ray", seed=7, i_freq=-1), pr)
+        self.assertEqual(f(sr, "ray", seed=7, i_freq=1, preset="Exp512").shape, (512, 213, 2))
+        self.assertEqual(f(dict(sr, NumSubPaths=1), "ray", seed=7, i_freq=0).shape, (256, 45, 2))
+        self.assertFalse(np.array_equal(f(sr, "ray", seed=7, i_freq=0), pr))
         self.assertEqual(f(dict(sr, NumClusters=1), "ray", seed=7).shape, (256, 0, 2))
         with self.assertRaises(ValueError) as ctx:
-            f(sr, "ray", seed=7, set_id=-2)
-        self.assertIn("Input 'set_id' must be >= -1.", str(ctx.exception))
+            f(sr, "ray", seed=7, i_freq=-2)
+        self.assertIn("Input 'i_freq' must be >= -1.", str(ctx.exception))
 
     def test_scenario_dict(self):
         # 'SubpathMethod' = 'legacy' is accepted and ignored, other values and types raise; outputs have no such key

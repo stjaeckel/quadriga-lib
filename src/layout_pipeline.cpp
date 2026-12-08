@@ -1105,8 +1105,8 @@ namespace
                     for (size_t j = 0; j < G.links.size(); ++j)
                         rx.col(j) = rx0(G.links[j]);
                 }
-                G.lsf = quadriga_lib::gbsm_init(G.sp, "lsf", G.seed, -1, K.sos_preset, qd ? G.tx : arma::mat(), rx,
-                                                qd_flags({{"dual", dual[G.site] != 0}, {"debias", qd}, {"horizontal", true}}), &G.lsf_rot);
+                G.lsf = quadriga_lib::gbsm_init(G.sp, "lsf", qd_flags({{"dual", dual[G.site] != 0}}), -1, G.seed, K.sos_preset,
+                                                qd ? G.tx : arma::mat(), rx, &G.lsf_rot);
             }
             return G.lsf;
         }
@@ -1148,8 +1148,8 @@ namespace
             for (arma::uword j = 0; j < n; ++j)
                 rx.col(j) = rx0(ls[j]), fl[j] = floor_id[ls[j]], d2d[j] = d2d_in[ls[j]];
             const arma::cube &ph_lsf = lsf(g); // Initializes the phases and the rotation of the group on first use
-            rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", G.tx, rx, ph_lsf, G.lsf_rot, -1, K.sos_preset, fl, {},
-                                          qd_flags({{"dual", dual[G.site] != 0}, {"horizontal", true}}));
+            rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", ph_lsf, G.tx, rx, qd_flags({{"dual", dual[G.site] != 0}}), -1, G.lsf_rot,
+                                          K.sos_preset, fl);
             arma::mat sf;
             quadriga_lib::path_loss(c.pl, c.pp, G.sp, L.center_freq, G.tx, rx, &sf, qd ? d2d : arma::vec(), arma::vec(rnd.col(10)));
             lsp = quadriga_lib::lsp_generate(G.sp, L.center_freq, G.tx, rx, rnd, sf, {"cholesky", "clip"}, toa, gre, eod, mu, sg);
@@ -1179,17 +1179,17 @@ namespace
             group_lsp(g, ls, rx, fl, rnd, lsp, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
             arma::mat rot;
             // The shared cluster set with the columns of the visibility regions (TR 38.901 clause 7.6.14.1.3) if sns
-            arma::cube ph = quadriga_lib::gbsm_init(sp, "cluster", G.seed, -1, preset, {}, {},
-                                                    qd_flags({{"debias", true}, {"horizontal", true}, {"sns", K.sns}}), &rot);
-            rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, -1, preset, fl, {}, qd_flags({{"dual", dm}, {"horizontal", true}}));
+            const char *cl_set = K.sns ? "sns" : "cluster";
+            arma::cube ph = quadriga_lib::gbsm_init(sp, cl_set, {}, -1, G.seed, preset, {}, {}, &rot);
+            rc = quadriga_lib::gbsm_draw(sp, cl_set, ph, tx, rx, qd_flags({{"dual", dm}}), -1, rot, preset, fl);
             arma::cube D, P, AOD, EOD, AOA, EOA;
             std::vector<quadriga_lib::gbsm_rays> rays;
             if (qd)
             {
                 quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, "quadriga", {}, {}, eod, toa, gre, o2i);
                 arma::mat rr;
-                ph = quadriga_lib::gbsm_init(sp, "ray", G.seed, -1, preset, {}, {}, {"debias", "horizontal"}, &rot);
-                rr = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, -1, preset, fl, fc, qd_flags({{"dual", dm}, {"horizontal", true}}));
+                ph = quadriga_lib::gbsm_init(sp, "ray", {}, -1, G.seed, preset, {}, {}, &rot);
+                rr = quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, qd_flags({{"dual", dm}}), -1, rot, preset, fl, fc);
                 const arma::cube rnd_ray(rr.memptr(), rr.n_rows, rr.n_cols, 1, false, true);
                 quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, "quadriga", 0, gre,
                                        qd_flags({{"random", true}, {"sns", K.sns}}), rc);
@@ -1205,8 +1205,8 @@ namespace
                 for (arma::uword k = 0; k < n_freq; ++k)
                 {
                     arma::mat x;
-                    ph = quadriga_lib::gbsm_init(sp, "cluster", G.seed, (arma::sword)k, preset, {}, {}, {"debias", "horizontal"}, &rot);
-                    x = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, (arma::sword)k, preset, fl, {}, qd_flags({{"dual", dm}, {"horizontal", true}}));
+                    ph = quadriga_lib::gbsm_init(sp, "clsf", {}, (arma::sword)k, G.seed, preset, {}, {}, &rot);
+                    x = quadriga_lib::gbsm_draw(sp, "clsf", ph, tx, rx, qd_flags({{"dual", dm}}), (arma::sword)k, rot, preset, fl);
                     if (N > 0)
                         rf.slice(k) = x;
                 }
@@ -1224,8 +1224,8 @@ namespace
                     if (lb)
                         spk["NumSubPaths"] = (double)n_ray(G, k);
                     arma::mat x;
-                    ph = quadriga_lib::gbsm_init(spk, "ray", G.seed, (arma::sword)k, preset, {}, {}, {"debias", "horizontal"}, &rot);
-                    x = quadriga_lib::gbsm_draw(spk, "ray", tx, rx, ph, rot, (arma::sword)k, preset, fl, fc, qd_flags({{"dual", dm}, {"horizontal", true}}));
+                    ph = quadriga_lib::gbsm_init(spk, "ray", {}, (arma::sword)k, G.seed, preset, {}, {}, &rot);
+                    x = quadriga_lib::gbsm_draw(spk, "ray", ph, tx, rx, qd_flags({{"dual", dm}}), (arma::sword)k, rot, preset, fl, fc);
                     const arma::cube rr(x.memptr(), x.n_rows, x.n_cols, 1, false, true); // the set of frequency k
                     if (mf)
                         quadriga_lib::ssf_rays(spk, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rr, rays, K.method, k, gre,
@@ -1308,8 +1308,8 @@ namespace
             const arma::mat A = arma::join_rows(G.tx, T), B = arma::join_rows(rx0(l), R); // Segment start, then the snapshots
             const arma::u32_vec fl(n + 1, arma::fill::value(floor_id[l]));
             arma::mat rnd, sf;
-            rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", A, B, groups[g].lsf, groups[g].lsf_rot, -1, K.sos_preset, fl, {},
-                                          qd_flags({{"dual", dual[G.site] != 0}, {"horizontal", true}}));
+            rnd = quadriga_lib::gbsm_draw(G.sp, "lsf", groups[g].lsf, A, B, qd_flags({{"dual", dual[G.site] != 0}}), -1,
+                                          groups[g].lsf_rot, K.sos_preset, fl);
             const arma::vec he(n + 1, arma::fill::value(rnd(0, 10))); // hE held at the segment start
             const arma::mat pl = quadriga_lib::path_loss(c.pl, c.pp, G.sp, fc, A, B, &sf, qd ? arma::vec(n + 1, arma::fill::value(d2d_in[l])) : arma::vec(), he);
             arma::cube lsp;
@@ -1972,8 +1972,8 @@ std::vector<std::vector<gbsm_rays>> quadriga_lib::generate_rays(
 - **Chain**: [[gbsm_init]] and [[gbsm_draw]] of the random sets, [[path_loss]] (for `rnd_he` and the SF standard
   deviation), [[lsp_generate]], [[ssf_clusters]], [[ssf_rays]] and, with the flag `"scatterers"`, [[ssf_scatterers]],
   once for the links of one site, image, conf and seed
-- **Visibility regions** (`layout.links.sns`, flag `"sns"` of [[init_link_states]]): the shared `"cluster"` set
-  with the columns of the regions and [[ssf_rays]] with the flag `"sns"`, so the rays hold `vis_region`
+- **Visibility regions** (`layout.links.sns`, flag `"sns"` of [[init_link_states]]): the `"sns"` set of [[random_sets]]
+  and [[ssf_rays]] with the flag `"sns"`, so the rays hold `vis_region`
 - **Position**: the first row of the segment of the terminal and the site (moved by its wrap image) at the same time; a
   moving site is sampled at the time of the row, without times on the Rx track at the row of the same index. A site with
   more than one row or a speed uses dual mobility; the other sites are not affected

@@ -64,22 +64,22 @@ positions are shared: 20 generators take less than twice as long as one.
 [spatial_freq, acf, dist] = quadriga_lib.sos_preset('Comb256', 10);
 
 % Phases of 20 generators, each column one independent random field, and the rotation of the frequencies
-[phase, rotation] = quadriga_lib.sos_init(size(spatial_freq, 1), 20, 42);
-spatial_freq = spatial_freq * rotation.';
+[sos_phase, sos_rotation] = quadriga_lib.sos_init(size(spatial_freq, 1), 20, 42);
+spatial_freq = spatial_freq * sos_rotation.';
 
 % Values of all 20 generators at the positions, size [1000, 20]
-val_all = quadriga_lib.sos_val(spatial_freq, phase, pos);
+val_all = quadriga_lib.sos_val(spatial_freq, sos_phase, pos);
 
 % The same fields at other positions, at any later time
 pos_new = pos + 2.5;
-val_new = quadriga_lib.sos_val(spatial_freq, phase, pos_new);
+val_new = quadriga_lib.sos_val(spatial_freq, sos_phase, pos_new);
 
 % Uniform distributed output
-val_uni = quadriga_lib.sos_val(spatial_freq, phase, pos, [], [], [], true);
+val_uni = quadriga_lib.sos_val(spatial_freq, sos_phase, pos, [], [], [], true);
 
 % Map on a regular grid, size [n_y, n_x, 1, 20]
 x = 0:0.5:250;  y = 0:0.5:100;
-grid = quadriga_lib.sos_map(spatial_freq, phase, x, y);
+grid = quadriga_lib.sos_map(spatial_freq, sos_phase, x, y);
 imagesc(x, y, grid(:, :, 1, 1));  axis xy;
 ```
 
@@ -104,7 +104,7 @@ imagesc(x, y, grid(:, :, 1, 1));  axis xy;
 % Positions of the two ends of 1000 links; one value per link and generator, size [1000, 20]
 pos_tx = pos;
 pos_rx = rand(1000, 3) * 100;
-val_link = quadriga_lib.sos_val(spatial_freq, phase, pos_tx, pos_rx);
+val_link = quadriga_lib.sos_val(spatial_freq, sos_phase, pos_tx, pos_rx);
 ```
 
 - **Mean over an area:** the values at positions that lie within a few decorrelation distances of each
@@ -158,11 +158,11 @@ Spatially correlated random values at given positions
 
 - Sum-of-sinusoids generator: at position `x` a generator with `n_coeff` sinusoids produces
   `s(x) = sqrt(2/n_coeff) · sum_n cos( 2·pi · f_n·x + phi_n )`, with the frequencies `f_n` (rows of
-  `spatial_freq`, in cycles per meter) and the phases `phi_n` (one column of `phase`)
+  `spatial_freq`, in cycles per meter) and the phases `phi_n` (one column of `sos_phase`)
 - For uniformly random phases, `s` has zero mean, unit variance and the autocorrelation function
   (ACF) `(1/n_coeff) · sum_n cos( 2·pi · f_n·dx )`, which approximates the target ACF the
   frequencies were fitted to; with many sinusoids the values are approximately Normal distributed
-- All generators of one call share the frequencies; each column of `phase` is one generator. The
+- All generators of one call share the frequencies; each column of `sos_phase` is one generator. The
   sines and cosines of the positions are computed once and reused for all generators
 - Positions are given as one row per position with the columns `{x, y, z}`; they may have fewer
   columns than `spatial_freq`; missing coordinates are 0
@@ -199,12 +199,12 @@ Spatially correlated random values at given positions
 
 ## Usage:
 ```
-val = quadriga_lib.sos_val( spatial_freq, phase, pos, pos_b, spatial_freq_scale_b, flags, use_kernel );
+val = quadriga_lib.sos_val( spatial_freq, sos_phase, pos, pos_b, spatial_freq_scale_b, flags, use_kernel );
 ```
 
 ## Inputs:
 - **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `[n_coeff, n_dim]`
-- **`phase`** — Phases; one column per generator; `[n_coeff, n_gen]`
+- **`sos_phase`** — Phases; one column per generator; `[n_coeff, n_gen]`
 - **`pos`** — Positions of the first device; one row per position; the number of columns sets the
   number of dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`;
   coordinates that are not given are 0; not more columns than `spatial_freq`
@@ -240,7 +240,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
     const arma::mat spatial_freq = qd_mex_get_Mat<double>(prhs[0], false, "spatial_freq");
-    const arma::mat phase = qd_mex_get_Mat<double>(prhs[1], false, "phase");
+    const arma::mat phase = qd_mex_get_Mat<double>(prhs[1], false, "sos_phase");
     const arma::mat pos = qd_mex_get_Mat<double>(prhs[2], false, "pos");
     const arma::mat pos_b = (nrhs < 4) ? arma::mat() : qd_mex_get_Mat<double>(prhs[3], false, "pos_b");
     const double spatial_freq_scale_b = (nrhs < 5) ? 1.0 : qd_mex_get_scalar<double>(prhs[4], "spatial_freq_scale_b", 1.0);

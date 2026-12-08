@@ -65,23 +65,23 @@ positions are shared: 20 generators take less than twice as long as one.
 spatial_freq, acf, dist = quadriga_lib.sos.preset("Comb256", 10)
 
 # Phases of 20 generators, each column one independent random field, and the rotation of the frequencies
-phase, rotation = quadriga_lib.sos.init(spatial_freq.shape[0], 20, seed=42, rotate=True)
-spatial_freq = spatial_freq @ rotation.T
+sos_phase, sos_rotation = quadriga_lib.sos.init(spatial_freq.shape[0], 20, seed=42, rotate=True)
+spatial_freq = spatial_freq @ sos_rotation.T
 
 # Values of all 20 generators at the positions, shape (1000, 20)
-val_all = quadriga_lib.sos.val(spatial_freq, phase, pos)
+val_all = quadriga_lib.sos.val(spatial_freq, sos_phase, pos)
 
 # The same fields at other positions, at any later time
 pos_new = pos + 2.5
-val_new = quadriga_lib.sos.val(spatial_freq, phase, pos_new)
+val_new = quadriga_lib.sos.val(spatial_freq, sos_phase, pos_new)
 
 # Uniform distributed output
-val_uni = quadriga_lib.sos.val(spatial_freq, phase, pos, flags="uniform")
+val_uni = quadriga_lib.sos.val(spatial_freq, sos_phase, pos, flags="uniform")
 
 # Map on a regular grid, shape (n_y, n_x, 1, 20); the first generator is saved as an image
 x = np.arange(0, 250.5, 0.5)
 y = np.arange(0, 100.5, 0.5)
-grid = quadriga_lib.sos.map(spatial_freq, phase, x, y)
+grid = quadriga_lib.sos.map(spatial_freq, sos_phase, x, y)
 quadriga_lib.tools.write_png("map.png", grid[:, :, 0, 0])
 ```
 
@@ -107,7 +107,7 @@ quadriga_lib.tools.write_png("map.png", grid[:, :, 0, 0])
 # Positions of the two ends of 1000 links; one value per link and generator, shape (1000, 20)
 pos_tx = pos
 pos_rx = np.random.default_rng(1).random((1000, 3)) * 100
-val_link = quadriga_lib.sos.val(spatial_freq, phase, pos_tx, pos_rx)
+val_link = quadriga_lib.sos.val(spatial_freq, sos_phase, pos_tx, pos_rx)
 ```
 
 - **Mean over an area:** the values at positions that lie within a few decorrelation distances of each
@@ -161,11 +161,11 @@ Spatially correlated random values at given positions
 
 - Sum-of-sinusoids generator: at position `x` a generator with `n_coeff` sinusoids produces
   `s(x) = sqrt(2/n_coeff) · sum_n cos( 2·pi · f_n·x + phi_n )`, with the frequencies `f_n` (rows of
-  `spatial_freq`, in cycles per meter) and the phases `phi_n` (one column of `phase`)
+  `spatial_freq`, in cycles per meter) and the phases `phi_n` (one column of `sos_phase`)
 - For uniformly random phases, `s` has zero mean, unit variance and the autocorrelation function
   (ACF) `(1/n_coeff) · sum_n cos( 2·pi · f_n·dx )`, which approximates the target ACF the
   frequencies were fitted to; with many sinusoids the values are approximately Normal distributed
-- All generators of one call share the frequencies; each column of `phase` is one generator. The
+- All generators of one call share the frequencies; each column of `sos_phase` is one generator. The
   sines and cosines of the positions are computed once and reused for all generators
 - Positions are given as one row per position with the columns `(x, y, z)`; they may have fewer
   columns than `spatial_freq`; missing coordinates are 0
@@ -203,13 +203,13 @@ Spatially correlated random values at given positions
 
 ## Usage:
 ```
-val = quadriga_lib.sos.val( spatial_freq, phase, pos, pos_b, *, spatial_freq_scale_b, flags, \
+val = quadriga_lib.sos.val( spatial_freq, sos_phase, pos, pos_b, *, spatial_freq_scale_b, flags, \
     use_kernel )
 ```
 
 ## Inputs:
 - **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `(n_coeff, n_dim)`
-- **`phase`** — Phases; one column per generator; `(n_coeff, n_gen)`
+- **`sos_phase`** — Phases; one column per generator; `(n_coeff, n_gen)`
 - **`pos`** — Positions of the first device; one row per position; the number of columns sets the
   number of dimensions: `(n_pos, 1)` = `(x)`, `(n_pos, 2)` = `(x, y)` or `(n_pos, 3)` = `(x, y, z)`;
   coordinates that are not given are 0; not more columns than `spatial_freq`; a 1-D array is one column,
@@ -265,7 +265,7 @@ Spatially correlated random values on a regular grid
 
 - Evaluates the generators of [[sos.val]] for one device at all combinations of the grid vectors
 - Output in meshgrid order: element `[iy, ix, iz, g]` belongs to the position
-  `(x[ix], y[iy], z[iz])` and to generator `g`, i.e. column `g` of `phase`
+  `(x[ix], y[iy], z[iz])` and to generator `g`, i.e. column `g` of `sos_phase`
 - The number of grid vectors given must not exceed the number of columns of `spatial_freq`; a `y` or `z`
   that is `None` or empty means a single sample at 0 on that axis
 - `z` can be given without `y` if `spatial_freq` has 3 columns
@@ -274,12 +274,12 @@ Spatially correlated random values on a regular grid
 
 ## Usage:
 ```
-map = quadriga_lib.sos.map( spatial_freq, phase, x, y, z, *, flags, use_kernel )
+map = quadriga_lib.sos.map( spatial_freq, sos_phase, x, y, z, *, flags, use_kernel )
 ```
 
 ## Inputs:
 - **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `(n_coeff, n_dim)`
-- **`phase`** — Phases; one column per generator; `(n_coeff, n_gen)`
+- **`sos_phase`** — Phases; one column per generator; `(n_coeff, n_gen)`
 - **`x`** — Grid points on the x-axis; `(nx,)`
 - **`y`** — Grid points on the y-axis; requires `n_dim >= 2`; `None` = one sample at 0, `ny = 1`;
   `(ny,)`; default: `None`
@@ -357,19 +357,19 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
 - Phases are returned in the interval from -pi (included) to pi (excluded). A generator whose
   `abs(Z)` is below `1e-14 · n_coeff` already has a zero mean for every offset and is returned
   unchanged, also if its phases lie outside that interval
-- The C++ in/out argument `phase` is split into `phase_in` and `phase_out`: the input array is not modified,
-  the corrected phases are a new array; C++ messages name it `phase`
+- The C++ in/out argument `sos_phase` is split into `sos_phase_in` and `sos_phase_out`: the input array is not modified,
+  the corrected phases are a new array; C++ messages name it `sos_phase`
 - An optional array that is `None` or empty counts as not given
 
 ## Usage:
 ```
-phase_out, offset, mean_before = quadriga_lib.sos.remove_bias( spatial_freq, phase_in, pos, pos_b, \
+sos_phase_out, offset, mean_before = quadriga_lib.sos.remove_bias( spatial_freq, sos_phase_in, pos, pos_b, \
     *, spatial_freq_scale_b, flags )
 ```
 
 ## Inputs:
 - **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `(n_coeff, n_dim)`
-- **`phase_in`** — Phases; one column per generator; `(n_coeff, n_gen)`
+- **`sos_phase_in`** — Phases; one column per generator; `(n_coeff, n_gen)`
 - **`pos`** — Positions of the first device; one row per position; the number of columns sets the
   number of dimensions: `(n_pos, 1)` = `(x)`, `(n_pos, 2)` = `(x, y)` or `(n_pos, 3)` = `(x, y, z)`;
   coordinates that are not given are 0; not more columns than `spatial_freq`; a 1-D array is one column,
@@ -383,7 +383,7 @@ phase_out, offset, mean_before = quadriga_lib.sos.remove_bias( spatial_freq, pha
   - `"reciprocal"`: two devices: the reciprocal mode of [[sos.val]]
 
 ## Outputs:
-- **`phase_out`** — Corrected phases; `(n_coeff, n_gen)`
+- **`sos_phase_out`** — Corrected phases; `(n_coeff, n_gen)`
 - **`offset`** — Offsets added to the phases; `(n_gen, 1)`
 - **`mean_before`** — Sample mean of the values of [[sos.val]] for the given arguments before the
   correction; `(n_gen, 1)`

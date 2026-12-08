@@ -491,7 +491,7 @@ TEST_CASE("sos_remove_bias - an argument that is written cannot share memory wit
         {
             msg = e.what();
         }
-        CHECK(msg == "Output 'phase' cannot be an input or share memory with one.");
+        CHECK(msg == "Output 'sos_phase' cannot be an input or share memory with one.");
         CHECK(arma::approx_equal(block, keep, "absdiff", 0.0));
     }
     SECTION("phase on part of the memory of an input")

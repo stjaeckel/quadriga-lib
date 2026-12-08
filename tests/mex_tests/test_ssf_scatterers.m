@@ -142,13 +142,13 @@ end
 
 % 'quadriga' rays of a set of links
 function rays = make_rays( sp, tx_pos, rx_pos, fc )
-phase = quadriga_lib.gbsm_init( sp, 'lsf', 3 );
+phase = quadriga_lib.gbsm_init( sp, 'lsf', [], 0, 3 );
 [ lsp, abs_toa, ~, eod_off, mu, sig ] = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, ...
-    quadriga_lib.gbsm_draw( sp, 'lsf', tx_pos, rx_pos, phase ) );
-rnd = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, quadriga_lib.gbsm_init( sp, 'cluster', 3 ) );
+    quadriga_lib.gbsm_draw( sp, 'lsf', phase, tx_pos, rx_pos ) );
+rnd = quadriga_lib.gbsm_draw( sp, 'cluster', quadriga_lib.gbsm_init( sp, 'cluster', [], 0, 3 ) , tx_pos, rx_pos );
 [ d, p, aod, eod, aoa, eoa ] = quadriga_lib.ssf_clusters( sp, tx_pos, rx_pos, lsp, rnd, 'quadriga', [], [], ...
     eod_off, abs_toa );
-rr = quadriga_lib.gbsm_draw( sp, 'ray', tx_pos, rx_pos, quadriga_lib.gbsm_init( sp, 'ray', 3 ), [], 0, ...
+rr = quadriga_lib.gbsm_draw( sp, 'ray', quadriga_lib.gbsm_init( sp, 'ray', [], 0, 3 ), tx_pos, rx_pos, [], 0, [], ...
     [], [], fc );
 rays = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rr, 'quadriga' );
 end

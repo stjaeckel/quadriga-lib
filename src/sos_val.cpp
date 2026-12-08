@@ -169,25 +169,25 @@ arma::mat spatial_freq = quadriga_lib::sos_preset<double>("Comb256", &acf, &dist
 
 // Phases of 20 generators, each column one independent random field, and the rotation of the frequencies
 arma::mat rotation;
-arma::mat phase = quadriga_lib::sos_init<double>(spatial_freq.n_rows, 20, 42, &rotation);
-spatial_freq = spatial_freq * rotation.t();
+arma::mat sos_phase = quadriga_lib::sos_init<double>(spatial_freq.n_rows, 20, 42, &sos_rotation);
+spatial_freq = spatial_freq * sos_rotation.t();
 
 // Values of all 20 generators at the positions, size [1000, 20]
 arma::mat val_all;
-quadriga_lib::sos_val(spatial_freq, phase, pos, val_all);
+quadriga_lib::sos_val(spatial_freq, sos_phase, pos, val_all);
 
 // The same fields at other positions, at any later time
 arma::mat pos_new = pos + 2.5, val_new;
-quadriga_lib::sos_val(spatial_freq, phase, pos_new, val_new);
+quadriga_lib::sos_val(spatial_freq, sos_phase, pos_new, val_new);
 
 // Uniform distributed output
 arma::mat val_uni;
-quadriga_lib::sos_val<double>(spatial_freq, phase, pos, val_uni, {}, 1.0, "uniform");
+quadriga_lib::sos_val<double>(spatial_freq, sos_phase, pos, val_uni, {}, 1.0, "uniform");
 
 // Map on a regular grid, one cube of size [n_y, n_x, 1] per generator
 arma::vec x = arma::regspace(0.0, 0.5, 250.0), y = arma::regspace(0.0, 0.5, 100.0);
 std::vector<arma::cube> grid;
-quadriga_lib::sos_map<double>(spatial_freq, phase, x, grid, y);
+quadriga_lib::sos_map<double>(spatial_freq, sos_phase, x, grid, y);
 ```
 
 - **Presets:** `Exp`, `Gauss` and `Comb`, each with 128, 256, 512 or 1024 sinusoids, e.g. `"Exp512"`. `Exp`
@@ -209,7 +209,7 @@ quadriga_lib::sos_map<double>(spatial_freq, phase, x, grid, y);
 // Positions of the two ends of 1000 links; one value per link and generator, size [1000, 20]
 arma::mat pos_tx = pos, pos_rx(1000, 3, arma::fill::randu), val_link;
 pos_rx *= 100.0;
-quadriga_lib::sos_val<double>(spatial_freq, phase, pos_tx, val_link, pos_rx);
+quadriga_lib::sos_val<double>(spatial_freq, sos_phase, pos_tx, val_link, pos_rx);
 ```
 
 - **Mean over an area:** the values at positions that lie within a few decorrelation distances of each
@@ -265,11 +265,11 @@ Spatially correlated random values at given positions
 
 - Sum-of-sinusoids generator: at position `x` a generator with `n_coeff` sinusoids produces
   `s(x) = sqrt(2/n_coeff) · sum_n cos( 2·pi · f_n·x + phi_n )`, with the frequencies `f_n` (rows of `spatial_freq`)
-  and the phases `phi_n` (one column of `phase`)
+  and the phases `phi_n` (one column of `sos_phase`)
 - For uniformly random phases, `s` has zero mean, unit variance and the autocorrelation function (ACF)
   `(1/n_coeff) · sum_n cos( 2·pi · f_n·dx )`, which approximates the target ACF the frequencies were
   fitted to; with many sinusoids the values are approximately Normal distributed
-- All generators of one call share the frequencies; each column of `phase` is one generator. The sines and
+- All generators of one call share the frequencies; each column of `sos_phase` is one generator. The sines and
   cosines of the positions are computed once and reused for all generators
 - Positions may have fewer columns than `spatial_freq`; missing coordinates are 0
 - One device (`pos_b` omitted): `val = s(pos)`
@@ -310,7 +310,7 @@ Spatially correlated random values at given positions
 ```
 void quadriga_lib::sos_val(
     const arma::Mat<dtype> &spatial_freq,
-    const arma::Mat<dtype> &phase,
+    const arma::Mat<dtype> &sos_phase,
     const arma::Mat<dtype> &pos,
     arma::Mat<dtype> &val,
     const arma::Mat<dtype> &pos_b = arma::Mat<dtype>(),
@@ -321,7 +321,7 @@ void quadriga_lib::sos_val(
 
 ## Inputs:
 - **`spatial_freq`** — Spatial frequencies in [1/m]; `n_dim` = 1, 2 or 3; `[n_coeff, n_dim]`
-- **`phase`** — Phases in [rad]; one column per generator; `[n_coeff, n_gen]`
+- **`sos_phase`** — Phases in [rad]; one column per generator; `[n_coeff, n_gen]`
 - **`pos`** — Positions of the first device in [m]; one row per position; the number of columns sets the
   number of dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`;
   coordinates that are not given are 0; not more columns than `spatial_freq`
@@ -367,9 +367,9 @@ void quadriga_lib::sos_val(const arma::Mat<dtype> &spatial_freq,
     if (spatial_freq.n_cols > 3)
         throw std::invalid_argument("Input 'spatial_freq' must have 1, 2 or 3 columns.");
     if (phase.n_elem == 0)
-        throw std::invalid_argument("Input 'phase' cannot be empty.");
+        throw std::invalid_argument("Input 'sos_phase' cannot be empty.");
     if (phase.n_rows != spatial_freq.n_rows)
-        throw std::invalid_argument("Number of rows in 'phase' does not match number of rows in 'spatial_freq'.");
+        throw std::invalid_argument("Number of rows in 'sos_phase' does not match number of rows in 'spatial_freq'.");
     if (pos.n_elem == 0)
         throw std::invalid_argument("Input 'pos' cannot be empty.");
     if (pos.n_cols > spatial_freq.n_cols)

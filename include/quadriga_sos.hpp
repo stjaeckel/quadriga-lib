@@ -24,7 +24,7 @@ namespace quadriga_lib
     // ---- Sum-of-sinusoids random number generator ----
 
     // A generator with N sinusoids produces at position x the value s(x) = sqrt(2/N) · sum_n cos( 2·pi · f_n·x + phi_n )
-    // with the spatial frequencies f_n (rows of 'spatial_freq') and the phases phi_n (one column of 'phase' per generator)
+    // with the spatial frequencies f_n (rows of 'spatial_freq') and the phases phi_n (one column of 'sos_phase' per generator)
     // The functions are documented in src/sos_*.cpp
 
     // Spatial frequencies and ACF of a predefined sum-of-sinusoids generator
@@ -46,7 +46,7 @@ namespace quadriga_lib
         arma::uword n_coeff,                   // Number of sinusoids, must be > 0
         arma::uword n_gen,                     // Number of generators, must be > 0
         arma::sword seed = -1,                 // Seed, -1 = system random device
-        arma::Mat<dtype> *rotation = nullptr); // Optional output: random rotation of the frequency set, [3, 3]
+        arma::Mat<dtype> *sos_rotation = nullptr); // Optional output: random rotation of the frequency set, [3, 3]
 
     // Target ACF at given distances
     // - Linear interpolation of the ACF table; distances beyond the last sample point return the last value
@@ -63,7 +63,7 @@ namespace quadriga_lib
     template <typename dtype>
     void sos_val(
         const arma::Mat<dtype> &spatial_freq,                 // Spatial frequencies in [1/m], [n_coeff, n_dim]
-        const arma::Mat<dtype> &phase,                        // Phases in [rad], [n_coeff, n_gen]
+        const arma::Mat<dtype> &sos_phase,                    // SOS phases in [rad], [n_coeff, n_gen]
         const arma::Mat<dtype> &pos,                          // Positions of the first device in [m], [n_pos, 1], [n_pos, 2] or [n_pos, 3]
         arma::Mat<dtype> &val,                                // Output: Values, [n_pos, n_gen]
         const arma::Mat<dtype> &pos_b = arma::Mat<dtype>(),   // Optional: Positions of the second device in [m], [n_pos, 1], [n_pos, 2] or [n_pos, 3]
@@ -76,7 +76,7 @@ namespace quadriga_lib
     template <typename dtype>
     void sos_map(
         const arma::Mat<dtype> &spatial_freq,           // Spatial frequencies in [1/m], [n_coeff, n_dim]
-        const arma::Mat<dtype> &phase,                  // Phases in [rad], [n_coeff, n_gen]
+        const arma::Mat<dtype> &sos_phase,              // SOS phases in [rad], [n_coeff, n_gen]
         const double_list &x,                           // Grid points on the x-axis in [m], [nx]
         std::vector<arma::Cube<dtype>> &map,            // Output: Values, vector (n_gen) of cubes [ny, nx, nz]
         const double_list &y = {},                      // Optional: Grid points on the y-axis in [m], [ny], default: ny = 1
@@ -123,7 +123,7 @@ namespace quadriga_lib
     template <typename dtype>
     void sos_remove_bias(
         const arma::Mat<dtype> &spatial_freq,               // Spatial frequencies in [1/m], [n_coeff, n_dim]
-        arma::Mat<dtype> &phase,                            // Phases in [rad], updated in-place, [n_coeff, n_gen]
+        arma::Mat<dtype> &sos_phase,                        // SOS phases in [rad], updated in-place, [n_coeff, n_gen]
         const arma::Mat<dtype> &pos,                        // Positions of the first device in [m], [n_pos, 1], [n_pos, 2] or [n_pos, 3]
         const arma::Mat<dtype> &pos_b = arma::Mat<dtype>(), // Optional: Positions of the second device in [m], [n_pos, 1], [n_pos, 2] or [n_pos, 3]
         double spatial_freq_scale_b = 1.0,                  // Spatial-frequency scale of the second device, d_first / d_second, must be > 0
@@ -169,7 +169,7 @@ namespace quadriga_lib
     template <typename dtype>
     arma::Col<dtype> sos_acf_estimate(
         const arma::Mat<dtype> &spatial_freq,              // Spatial frequencies in [1/m], [n_coeff, 3]
-        const arma::Col<dtype> &phase,                     // Phases of the generator in [rad], [n_coeff]
+        const arma::Col<dtype> &sos_phase,                 // SOS phases of the generator in [rad], [n_coeff]
         const arma::Col<dtype> &bins,                      // Bin centers in [m], >= 0, increasing, finite, [n_bin]
         arma::uword n_pos,                                 // Number of random positions per device, must be > 1
         arma::Col<dtype> *dist_est = nullptr,              // Optional output: Mean distance of the pairs in each bin in [m], [n_bin]

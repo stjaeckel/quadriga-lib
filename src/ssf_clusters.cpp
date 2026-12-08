@@ -395,13 +395,12 @@ void quadriga_lib::ssf_clusters(
 - **`rx_pos`** — Rx positions in [m]; z >= 0 with ground reflection; `[3, n_link]`
 - **`lsp`** — LSPs from [[lsp_generate]], slices and units as there; DS, ASD, ASA, ESD, ESA (slices 0, 3 to 6) > 0, KF
   (slice 1) >= 0; `"38.901"`: one frequency, call once per frequency; `[n_link, n_freq, 8]`
-- **`rnd`** — Shared cluster set of [[gbsm_draw]] (`"cluster"`, `set_id = -1`), columns 0 to N-1 in [0, 1];
-  `[n_link, 9·N]`, or `[n_link, 13·N + 5]` for the set drawn with the flag `"sns"` of [[gbsm_init]], of which only the
-  first `9·N` columns are read
+- **`rnd`** — The `"cluster"` set of [[gbsm_draw]], columns 0 to N-1 in [0, 1]; `[n_link, 9·N]`, or the `"sns"`
+  set, `[n_link, 13·N + 5]`, of which only the first `9·N` columns are read
 - **`method`** *(optional)* — `"38.901"` (default), `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` (clusters as
   `"38.901"`, `"38.901_MF"`) or `"quadriga"`
-- **`rnd_freq`** *(optional)* — Per-frequency cluster sets of [[gbsm_draw]], slice `k` from `set_id = k` (`"38.901"`:
-  one slice, the set of the frequency in `lsp`); required by the TR methods; `[n_link, N, n_freq]`
+- **`rnd_freq`** *(optional)* — The `"clsf"` sets of [[gbsm_draw]], slice `k` from `i_freq = k` (`"38.901"`: one
+  slice, the set of the frequency in `lsp`); required by the TR methods; `[n_link, N, n_freq]`
 - **`lsp_anchor`** *(optional)* — LSPs at the anchor frequency (e.g. 2 GHz) from [[lsp_generate]]; required by
   `"38.901_MF"`; `[n_link, 1, 8]`
 - **`eod_offset_deg`** *(optional)* — EoD offset in [deg] from [[lsp_generate]]; used by `"38.901"` and `"quadriga"` in
@@ -506,7 +505,7 @@ void quadriga_lib::ssf_clusters(const std::unordered_map<std::string, double> &s
         throw std::invalid_argument(
             "Input 'lsp' must have one frequency (n_freq = 1) for method '" + method + "'; use a multi-frequency method for several frequencies.");
 
-    // The shared set with the visibility-region columns (gbsm_init flag "sns") is accepted; its first 9·N columns are read
+    // The "sns" set (the cluster set with the visibility-region columns) is accepted; its first 9·N columns are read
     const arma::uword n_sns = 13 * N + 5;
     if (N == 0 ? !(rnd.n_elem == 0 || (rnd.n_rows == n_link && rnd.n_cols == n_sns))
                : (rnd.n_rows != n_link || (rnd.n_cols != 9 * N && rnd.n_cols != n_sns)))

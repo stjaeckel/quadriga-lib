@@ -7,6 +7,7 @@ lead = "The functions of the MATLAB / Octave interface, version {{ version }}, b
 - The [C++ usage notes](cpp_api.html#sec-general-usage-notes) apply (shapes, units, coordinates); the points below are specific to MATLAB / Octave.
 - Functions are called as `quadriga_lib.function_name(...)` and have the argument names, order and defaults of the C++ function unless they state otherwise.
 - Indices are 1-based.
+- Phases: `phase` alone is the phase of a coefficient, path or ray; the random phases of the sinusoids of sum-of-sinusoids (SOS) generators are `sos_phase`, the rotation of their frequency set `sos_rotation`.
 - Numeric inputs of any class are converted. Inputs with a default can be omitted or passed as `[]`.
 - Text inputs are char arrays or string scalars.
 - `flags`: a char array (one flag) or a cell array of char arrays; omitted, `[]` or `''` = the default list, `{}` = none.

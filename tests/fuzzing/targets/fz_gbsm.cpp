@@ -198,10 +198,9 @@ void fuzz_one(const uint8_t *data, size_t size)
     arma::cube ph;
     arma::mat rot, rnd_l;
     const bool use_rot = in.ConsumeBool(), debias = in.ConsumeBool();
-    fz::clean([&] { ph = quadriga_lib::gbsm_init(sp, "lsf", seed, -1, preset, in.ConsumeBool() ? tx : arma::mat(),
-                                                 in.ConsumeBool() ? rx : arma::mat(), qdt_flags({{"dual", dual}, {"debias", debias}, {"horizontal", horizontal}}),
+    fz::clean([&] { ph = quadriga_lib::gbsm_init(sp, "lsf", qdt_flags({{"dual", dual}, {"3d", !(horizontal)}}), -1, seed, preset, (debias) ? arma::mat(in.ConsumeBool() ? tx : arma::mat()) : arma::mat(), (debias) ? arma::mat(in.ConsumeBool() ? rx : arma::mat()) : arma::mat(),
                                                  use_rot ? &rot : nullptr); });
-    fz::clean([&] { rnd_l = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph, rot, -1, preset, floor_id, {}, qdt_flags({{"dual", dual}, {"horizontal", horizontal}})); });
+    fz::clean([&] { rnd_l = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, qdt_flags({{"dual", dual}, {"3d", !(horizontal)}}), -1, rot, preset, floor_id); });
     mangle(in, rnd_l);
 
     // Path loss
@@ -298,16 +297,16 @@ void fuzz_one(const uint8_t *data, size_t size)
     // Clusters
     arma::mat rnd_c;
     arma::cube rnd_cf;
-    fz::clean([&] { ph = quadriga_lib::gbsm_init(sp, "cluster", seed, -1, preset);
-                    rnd_c = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, {}, -1, preset, floor_id, {}, qdt_flags({{"dual", dual}, {"horizontal", horizontal}})); });
+    fz::clean([&] { ph = quadriga_lib::gbsm_init(sp, "cluster", {}, -1, seed, preset);
+                    rnd_c = quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, qdt_flags({{"dual", dual}, {"3d", !(horizontal)}}), -1, {}, preset, floor_id); });
     mangle(in, rnd_c);
     if (!qd || in.ConsumeIntegralInRange<int>(0, 7) == 0)
     {
         const arma::uword nf = near(in, fc.n_elem);
         for (arma::uword k = 0; k < nf; ++k)
             fz::clean([&] {
-                ph = quadriga_lib::gbsm_init(sp, "cluster", seed, (arma::sword)k, preset);
-                arma::mat x = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, {}, (arma::sword)k, preset, floor_id, {}, qdt_flags({{"dual", dual}, {"horizontal", horizontal}}));
+                ph = quadriga_lib::gbsm_init(sp, ((arma::sword)k < 0 ? "cluster" : "clsf"), {}, (arma::sword)k, seed, preset);
+                arma::mat x = quadriga_lib::gbsm_draw(sp, ((arma::sword)k < 0 ? "cluster" : "clsf"), ph, tx, rx, qdt_flags({{"dual", dual}, {"3d", !(horizontal)}}), (arma::sword)k, {}, preset, floor_id);
                 if (k == 0)
                     rnd_cf.set_size(x.n_rows, x.n_cols, nf);
                 if (x.n_rows == rnd_cf.n_rows && x.n_cols == rnd_cf.n_cols)
@@ -353,8 +352,8 @@ void fuzz_one(const uint8_t *data, size_t size)
     {
         for (arma::uword k = 0; k < fc.n_elem; ++k)
             fz::clean([&] {
-                ph = quadriga_lib::gbsm_init(sp, "ray", seed, (arma::sword)k, preset);
-                arma::mat x = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, {}, (arma::sword)k, preset, floor_id, fc, qdt_flags({{"dual", dual}, {"horizontal", horizontal}}));
+                ph = quadriga_lib::gbsm_init(sp, "ray", {}, (arma::sword)k, seed, preset);
+                arma::mat x = quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, qdt_flags({{"dual", dual}, {"3d", !(horizontal)}}), (arma::sword)k, {}, preset, floor_id, fc);
                 if (k == 0)
                     rnd_r.set_size(x.n_rows, x.n_cols, fc.n_elem);
                 if (x.n_rows == rnd_r.n_rows && x.n_cols == rnd_r.n_cols)
@@ -364,8 +363,8 @@ void fuzz_one(const uint8_t *data, size_t size)
     else
         fz::clean([&] {
             const arma::sword sid = qd ? -1 : (arma::sword)i_freq;
-            ph = quadriga_lib::gbsm_init(sp, "ray", seed, sid, preset);
-            arma::mat x = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, {}, sid, preset, floor_id, fc, qdt_flags({{"dual", dual}, {"horizontal", horizontal}}));
+            ph = quadriga_lib::gbsm_init(sp, "ray", {}, sid, seed, preset);
+            arma::mat x = quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, qdt_flags({{"dual", dual}, {"3d", !(horizontal)}}), sid, {}, preset, floor_id, fc);
             rnd_r = arma::cube(x.memptr(), x.n_rows, x.n_cols, 1);
         });
     mangle(in, rnd_r);

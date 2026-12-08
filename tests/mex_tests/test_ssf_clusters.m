@@ -63,7 +63,7 @@ assertTrue( max(abs(dq(:) - delay(:))) > 1e-9 );
 
 % '38.901_MF' with two frequencies and anchor LSPs: delays and angles per frequency
 [ lsp2, ~, rnd_f1 ] = draw( sp, [ 6e9, 30e9 ], tx_pos, rx_pos, 11 );
-rnd_f2 = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, quadriga_lib.gbsm_init( sp, 'cluster', 11, 2 ), [], 2 );
+rnd_f2 = quadriga_lib.gbsm_draw( sp, 'clsf', quadriga_lib.gbsm_init( sp, 'clsf', [], 2, 11 ), tx_pos, rx_pos, [], 2 );
 lsp_a = draw( sp, 2e9, tx_pos, rx_pos, 11 );
 [ dm, pm, am ] = quadriga_lib.ssf_clusters( sp, tx_pos, rx_pos, lsp2, rnd, '38.901_MF', cat( 3, rnd_f1, rnd_f2 ), lsp_a );
 assertEqual( size(dm), [4, N + 1, 2] );
@@ -206,23 +206,23 @@ for s = { sg, sn }
     sc = s{1};
     G = double( sc.GR_enabled > 0 );
     N0 = sc.NumClusters - 1;
-    phase = quadriga_lib.gbsm_init( sc, 'lsf', 13 );
+    phase = quadriga_lib.gbsm_init( sc, 'lsf', [], 0, 13 );
     [ l0, at0, gre0, eo0, mu0, sig0 ] = quadriga_lib.lsp_generate( sc, fc, tx_pos, r0, ...
-        quadriga_lib.gbsm_draw( sc, 'lsf', tx_pos, r0, phase ) );
-    rn0 = quadriga_lib.gbsm_draw( sc, 'cluster', tx_pos, r0, quadriga_lib.gbsm_init( sc, 'cluster', 13 ) );
+        quadriga_lib.gbsm_draw( sc, 'lsf', phase, tx_pos, r0 ) );
+    rn0 = quadriga_lib.gbsm_draw( sc, 'cluster', quadriga_lib.gbsm_init( sc, 'cluster', [], 0, 13 ) , tx_pos, r0 );
     rf0 = zeros(0, N0, 2);
     rr0 = zeros(0, 14 * N0 * sc.NumSubPaths + N0, 2);
     for k = 1 : 2
-        rf0(:, :, k) = quadriga_lib.gbsm_draw( sc, 'cluster', ...
-            tx_pos, r0, quadriga_lib.gbsm_init( sc, 'cluster', 13, k ), [], k );
-        rr0(:, :, k) = quadriga_lib.gbsm_draw( sc, 'ray', ...
-            tx_pos, r0, quadriga_lib.gbsm_init( sc, 'ray', 13, k ), [], k, [], [], fc );
+        rf0(:, :, k) = quadriga_lib.gbsm_draw( sc, 'clsf', ...
+            quadriga_lib.gbsm_init( sc, 'clsf', [], k, 13 ), tx_pos, r0, [], k );
+        rr0(:, :, k) = quadriga_lib.gbsm_draw( sc, 'ray', quadriga_lib.gbsm_init( sc, 'ray', [], k, 13 ), ...
+            tx_pos, r0, [], k, [], [], [], fc );
     end
-    rq0 = quadriga_lib.gbsm_draw( sc, 'ray', tx_pos, r0, quadriga_lib.gbsm_init( sc, 'ray', 13 ), [], 0, [], ...
+    rq0 = quadriga_lib.gbsm_draw( sc, 'ray', quadriga_lib.gbsm_init( sc, 'ray', [], 0, 13 ), tx_pos, r0, [], 0, [], [], ...
         [], fc );
     assertEqual( [ size(l0), size(at0), size(gre0), size(eo0), size(rf0), size(rq0) ], ...
         [ 0, 2, 8, 0, 1, 0, 2, 0, 2, 0, N0, 2, 0, size(rq0, 2) ] );
-    la0 = quadriga_lib.lsp_generate( sc, 2e9, tx_pos, r0, quadriga_lib.gbsm_draw( sc, 'lsf', tx_pos, r0, phase ) );
+    la0 = quadriga_lib.lsp_generate( sc, 2e9, tx_pos, r0, quadriga_lib.gbsm_draw( sc, 'lsf', phase, tx_pos, r0 ) );
     clu = cell(3, 7);
     [ clu{1, :} ] = quadriga_lib.ssf_clusters( sc, tx_pos, r0, l0(:, 1, :), rn0, '38.901', rf0(:, :, 1), [], ...
         eo0(:, 1), at0, gre0(:, 1), false(0, 1), zeros(0, 1) );
@@ -255,11 +255,11 @@ end
 
 % LSPs and the random values of one scenario at the links
 function [ lsp, rnd, rnd_f, abs_toa, eod_offset_deg ] = draw( sp, fc, tx_pos, rx_pos, seed )
-phase = quadriga_lib.gbsm_init( sp, 'lsf', seed, [], [], [], [], 'horizontal' );
+phase = quadriga_lib.gbsm_init( sp, 'lsf', [], 0, seed );
 [ lsp, abs_toa, ~, eod_offset_deg ] = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, ...
-    quadriga_lib.gbsm_draw( sp, 'lsf', tx_pos, rx_pos, phase ) );
-rnd = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, quadriga_lib.gbsm_init( sp, 'cluster', seed ) );
-rnd_f = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, quadriga_lib.gbsm_init( sp, 'cluster', seed, 1 ), [], 1 );
+    quadriga_lib.gbsm_draw( sp, 'lsf', phase, tx_pos, rx_pos ) );
+rnd = quadriga_lib.gbsm_draw( sp, 'cluster', quadriga_lib.gbsm_init( sp, 'cluster', [], 0, seed ) , tx_pos, rx_pos );
+rnd_f = quadriga_lib.gbsm_draw( sp, 'clsf', quadriga_lib.gbsm_init( sp, 'clsf', [], 1, seed ), tx_pos, rx_pos, [], 1 );
 end
 
 % EoA of the '38.901' method with an O2I flag

@@ -56,7 +56,7 @@ Monte-Carlo estimate of the ACF of one generator
 ```
 arma::Col<dtype> quadriga_lib::sos_acf_estimate(
     const arma::Mat<dtype> &spatial_freq,
-    const arma::Col<dtype> &phase,
+    const arma::Col<dtype> &sos_phase,
     const arma::Col<dtype> &bins,
     arma::uword n_pos,
     arma::Col<dtype> *dist_est = nullptr,
@@ -66,7 +66,7 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(
 
 ## Inputs:
 - **`spatial_freq`** — Spatial frequencies in [1/m]; `[n_coeff, 3]`
-- **`phase`** — Phases of the generator in [rad]; `[n_coeff]`
+- **`sos_phase`** — Phases of the generator in [rad]; `[n_coeff]`
 - **`bins`** — Bin centers in [m]; must be >= 0, increase strictly and be finite; at least 2 elements;
   `[n_bin]`
 - **`n_pos`** — Number of random positions per device; must be > 1
@@ -98,7 +98,7 @@ arma::Col<dtype> quadriga_lib::sos_acf_estimate(const arma::Mat<dtype> &spatial_
     if (spatial_freq.n_cols != 3)
         throw std::invalid_argument("Input 'spatial_freq' must have 3 columns.");
     if (phase.n_elem != spatial_freq.n_rows)
-        throw std::invalid_argument("Number of elements in 'phase' does not match number of rows in 'spatial_freq'.");
+        throw std::invalid_argument("Number of elements in 'sos_phase' does not match number of rows in 'spatial_freq'.");
     if (bins.n_elem < 2)
         throw std::invalid_argument("Input 'bins' must have at least 2 elements.");
     if (!(bins.at(0) >= (dtype)0.0))

@@ -42,18 +42,18 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
 - Phases are returned in the interval from -pi (included) to pi (excluded). A generator whose
   `abs(Z)` is below `1e-14 · n_coeff` already has a zero mean for every offset and is returned
   unchanged, also if its phases lie outside that interval
-- The C++ in/out argument `phase` is split into `phase_in` and `phase_out`, so that the input stays
-  unchanged; C++ messages name it `phase`
+- The C++ in/out argument `sos_phase` is split into `sos_phase_in` and `sos_phase_out`, so that the input stays
+  unchanged; C++ messages name it `sos_phase`
 
 ## Usage:
 ```
-[ phase_out, offset, mean_before ] = quadriga_lib.sos_remove_bias( spatial_freq, phase_in, pos, pos_b, ...
+[ sos_phase_out, offset, mean_before ] = quadriga_lib.sos_remove_bias( spatial_freq, sos_phase_in, pos, pos_b, ...
     spatial_freq_scale_b, flags );
 ```
 
 ## Inputs:
 - **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `[n_coeff, n_dim]`
-- **`phase_in`** — Phases; one column per generator; `[n_coeff, n_gen]`
+- **`sos_phase_in`** — Phases; one column per generator; `[n_coeff, n_gen]`
 - **`pos`** — Positions of the first device; one row per position; the number of columns sets the
   number of dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`;
   coordinates that are not given are 0; not more columns than `spatial_freq`
@@ -67,7 +67,7 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
   - `'reciprocal'`: two devices: the reciprocal mode of [[sos_val]]
 
 ## Outputs:
-- **`phase_out`** — Corrected phases; `[n_coeff, n_gen]`
+- **`sos_phase_out`** — Corrected phases; `[n_coeff, n_gen]`
 - **`offset`** — Offsets added to the phases; `[n_gen, 1]`
 - **`mean_before`** — Sample mean of the values of [[sos_val]] for the given arguments before the
   correction; `[n_gen, 1]`
@@ -85,7 +85,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     // Read inputs; the phases are modified by the library and therefore copied
     const arma::mat spatial_freq = qd_mex_get_Mat<double>(prhs[0], false, "spatial_freq");
-    arma::mat phase = qd_mex_get_Mat<double>(prhs[1], true, "phase_in");
+    arma::mat phase = qd_mex_get_Mat<double>(prhs[1], true, "sos_phase_in");
     const arma::mat pos = qd_mex_get_Mat<double>(prhs[2], false, "pos");
     const arma::mat pos_b = (nrhs < 4) ? arma::mat() : qd_mex_get_Mat<double>(prhs[3], false, "pos_b");
     const double spatial_freq_scale_b = (nrhs < 5) ? 1.0 : qd_mex_get_scalar<double>(prhs[4], "spatial_freq_scale_b", 1.0);

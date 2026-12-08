@@ -843,8 +843,8 @@ TEST_CASE("Diagnostic - ssf_paths fallback share and b_med on a library drop")
                                    qd ? arma::cube() : in.rnd_freq, {}, in.eod, qd ? in.toa : arma::vec());
         arma::cube ph;
         arma::mat x;
-        ph = quadriga_lib::gbsm_init(sp, "ray", 292, qd ? -1 : 0);
-        x = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, {}, qd ? -1 : 0, "Comb256", {}, fc);
+        ph = quadriga_lib::gbsm_init(sp, "ray", {}, qd ? -1 : 0, 292);
+        x = quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, {}, qd ? -1 : 0, {}, "Comb256", {}, fc);
         const arma::cube rnd(x.memptr(), x.n_rows, x.n_cols, 1);
         std::vector<rays_t> rays;
         quadriga_lib::ssf_rays(sp, tx, rx, fc, in.lsp, mu, sigma, o.delay, o.power, o.aod, o.eod, o.aoa, o.eoa, rnd,

@@ -78,44 +78,44 @@ namespace quadriga_lib
     // ---- Random sets ----
 
     // Draw the SOS phases of one random set of a BS site and scenario: the random phases of the sinusoids of its n_gen
-    // generators, and on request the random rotation of its frequency set (pass it on to gbsm_draw)
-    // - Set types: "lsf" large-scale generators, "cluster" cluster random values, "ray" ray random values; generators
-    //   and columns: see gbsm_draw
-    // - The SOS phases and the rotation are a fixed function of seed, set_type and set_id (within rounding); the sets are
+    // generators, and on request the random rotation of its frequency set (pass both on to gbsm_draw)
+    // - Set types: "lsf" large-scale values, "cluster" cluster values, "sns" cluster values with the visibility regions,
+    //   "clsf" per-cluster shadowing of one frequency, "ray" ray values; generators and columns: see the random sets
+    // - The SOS phases and the rotation are a fixed function of seed, set_type and i_freq (within rounding); the sets are
     //   independent; bias-removed "lsf" phases also depend on whether the rotation is requested
     // - "lsf": bias removal over the positions in 'rx_pos' (and 'tx_pos' for dual mobility) when given and n_link > 2
     // - Returns the SOS phases in [rad], [n_coeff, n_gen, 2]; slice 0 = Rx side, slice 1 = Tx side
     arma::cube gbsm_init(
         const std::unordered_map<std::string, double> &scenpar, // Scenario parameters (decorrelation distances; NumClusters; NumSubPaths for "ray")
-        const std::string &set_type,                            // "lsf", "cluster" or "ray"
+        const std::string &set_type,                            // "lsf", "cluster", "sns", "clsf" or "ray"
+        const flag_list &flags = {},                            // "lsf" bias removal: options "dual" (Tx side a second device), "3d" (3D mode; without: 2D, TR)
+        arma::sword i_freq = -1,                                // "clsf": frequency index, >= 0; "ray": -1 = one set for all frequencies, k = set of frequency k; else ignored
         arma::sword seed = -1,                                  // Seed of the site and scenario, the same for all set types; -1 = system random device
-        arma::sword set_id = -1,                                // "cluster", "ray": -1 = shared set, k >= 0 = set of frequency k (0-based); ignored for "lsf"
         const std::string &preset = "Comb256",                  // SOS preset, see sos_preset
         const double_mat &tx_pos = {},                          // Optional: Tx positions for the bias removal, [3, 1], [1, 3] or [3, n_link]; "lsf" only
-        const double_mat &rx_pos = {},                          // Optional: Rx positions for the bias removal (2D: one floor), [3, n_link]; "lsf" only
-        const flag_list &flags = {"debias", "horizontal"},      // "lsf": options "dual" (Tx side a second device), "debias" (sample mean over the positions), "horizontal" (2D bias removal, TR; without: 3D, legacy); shared "cluster" set: "sns" (13·N + 5 columns with the visibility regions, TR 7.6.14.1.3)
-        arma::mat *rotation = nullptr);                         // Optional output: random rotation of the frequency set, [3, 3]; nullptr = no rotation
+        const double_mat &rx_pos = {},                          // Optional: Rx positions for the bias removal (2D: one floor), [3, n_link]; "lsf" only; given = bias removal
+        arma::mat *sos_rotation = nullptr);                     // Optional output: random rotation of the frequency set, [3, 3]; nullptr = no rotation
 
-    // Spatially correlated normalized random values of one random set at a set of links
-    // - Columns, distributions and decorrelation distances of each set type: see the set table in the gbsm_draw documentation
+    // Evaluate a random set at the links: spatially correlated random values
+    // - Columns, distributions and decorrelation distances of each set type: see the random sets
     // - Dual mobility: the Tx side uses the mirror generator; swapping 'tx_pos' and 'rx_pos' exchanges the mirror pairs
     // - Links with different floor IDs are uncorrelated at equal horizontal positions (2D mode only)
     // - Returns the random values, [n_link, n_gen]
     arma::mat gbsm_draw(
         const std::unordered_map<std::string, double> &scenpar, // Scenario parameters (decorrelation distances, NumClusters, NumSubPaths, PerCluster* for "ray")
-        const std::string &set_type,                            // "lsf", "cluster" or "ray"; must match gbsm_init
-        const double_mat &tx_pos,                               // Tx positions in [m], [3, 1], [1, 3] or [3, n_link]
+        const std::string &set_type,                            // Set type of gbsm_init
+        const arma::cube &sos_phase,                            // SOS phases from gbsm_init, [n_coeff, n_gen, 2]
+        const double_mat &tx_pos,                               // Tx positions in [m], [3, 1], [1, 3] or [3, n_link]; may be empty without "dual"
         const double_mat &rx_pos,                               // Rx positions in [m], [3, n_link]
-        const arma::cube &phase,                                // SOS phases from gbsm_init, [n_coeff, n_gen, 2]
-        const double_mat &rotation = {},                        // Optional: rotation from gbsm_init, [3, 3]; empty = no rotation
-        arma::sword set_id = -1,                                // As in gbsm_init; ignored for "lsf"
+        const flag_list &flags = {},                            // Options "dual" (Tx and Rx both move), "3d" (3D correlation; without: 2D in the x-y plane, TR)
+        arma::sword i_freq = -1,                                // As in gbsm_init
+        const double_mat &sos_rotation = {},                    // Optional: rotation from gbsm_init, [3, 3]; empty = no rotation
         const std::string &preset = "Comb256",                  // Must match gbsm_init
         const arma::u32_vec &floor_id = {},                     // Optional: Floor index per link, [n_link]; empty = all on one floor; 2D only
-        const double_list &center_freq = {},                    // Optional: Carrier frequencies in [Hz], [n_freq]; required by the shared "ray" set, same list as for ssf_rays
-        const flag_list &flags = {"horizontal"});               // Options "dual" (Tx and Rx both move), "horizontal" (2D correlation in the x-y plane, TR; without: 3D, legacy)
+        const double_list &center_freq = {});                   // Optional: Carrier frequencies in [Hz], [n_freq]; required by the "ray" sets, same list as for ssf_rays
 
     // ---- Large-scale fading ----
-    // Large-scale generators ("lsf" set of gbsm_init and gbsm_draw): see the set table in the gbsm_draw documentation
+    // Large-scale generators ("lsf" set of gbsm_init and gbsm_draw): see the random sets
 
     // Path loss and shadow-fading standard deviation of a set of links
     // - Models: logdist, logdist_simple, constant, winner_los, winner_nlos, winner_pathloss, dual_slope,

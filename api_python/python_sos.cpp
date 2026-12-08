@@ -40,7 +40,7 @@ void quadriga_lib_sos(py::module_ &m)
 
     m.def("val", &sos_val,
           py::arg("spatial_freq").none(false),
-          py::arg("phase").none(false),
+          py::arg("sos_phase").none(false),
           py::arg("pos").none(false),
           py::arg("pos_b") = py::none(),
           py::kw_only(),
@@ -51,7 +51,7 @@ void quadriga_lib_sos(py::module_ &m)
 
     m.def("map", &sos_map,
           py::arg("spatial_freq").none(false),
-          py::arg("phase").none(false),
+          py::arg("sos_phase").none(false),
           py::arg("x").none(false),
           py::arg("y") = py::none(),
           py::arg("z") = py::none(),
@@ -93,7 +93,7 @@ void quadriga_lib_sos(py::module_ &m)
 
     m.def("remove_bias", &sos_remove_bias,
           py::arg("spatial_freq").none(false),
-          py::arg("phase_in").none(false),
+          py::arg("sos_phase_in").none(false),
           py::arg("pos").none(false),
           py::arg("pos_b") = py::none(),
           py::kw_only(),
@@ -121,7 +121,7 @@ void quadriga_lib_sos(py::module_ &m)
 
     m.def("acf_estimate", &sos_acf_estimate,
           py::arg("spatial_freq").none(false),
-          py::arg("phase").none(false),
+          py::arg("sos_phase").none(false),
           py::arg("bins").none(false),
           py::arg("n_pos"),
           py::kw_only(),

@@ -147,27 +147,26 @@ SECTION!*/
 # sos_randn
 Spatially correlated Normal distributed random numbers
 
-- Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a preset,
-  draws its phases and evaluates it at the given positions; see [[sos_val]] for the model
+- Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a preset, draws its
+  phases and evaluates it at the given positions; see [[sos_val]] for the model
 - The generators are independent of each other and may have different decorrelation distances
-- Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed, &rotation )`, with or without a second
+- Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed, &sos_rotation )`, with or without a second
   device; the phases of a generator therefore do not depend on the number of generators
-- Frequencies: the preset rotated by `rotation`, one rotation per seed for all generators of the call. The presets
-  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realisation keeps a residual of
-  rms `1/sqrt(2·n_coeff)`, which averages out over seeds
+- Frequencies: the preset rotated by `sos_rotation`, one rotation per seed for all generators of the call. The presets
+  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realisation keeps a
+  residual of rms `1/sqrt(2·n_coeff)`, which averages out over seeds
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
 - Two devices (`pos_b` given): the two-device generator of [[sos_val]]; with the same decorrelation distance
-  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `"reciprocal"`, the value does not
-  change when the devices swap positions; with different ones without `"reciprocal"` and
+  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `"reciprocal"`, the value does not change
+  when the devices swap positions; with different ones without `"reciprocal"` and
   `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
-- Each call with `seed = -1` gives a new realisation. With a seed >= 0 the phases are the same on all
-  platforms: the same positions give the same values and nearby positions similar values, also in
-  separate calls. The kernel is chosen automatically, so values from machines with and without AVX2
-  differ by the tolerance stated in [[sos_val]]
-- A seed selects the phases, not the field: calls with the same seed but other decorrelation distances
-  or another preset return related fields, equal at the coordinate origin and correlated around it. Use
-  different seeds, or several entries of `dist_decorr` in one call, for quantities that must be independent
+- Each call with `seed = -1` gives a new realisation. With a seed >= 0 the phases are the same on all platforms: the
+  same positions give the same values and nearby positions similar values, also in separate calls. The kernel is chosen
+  automatically, so values from machines with and without AVX2 differ by the tolerance stated in [[sos_val]]
+- A seed selects the phases, not the field: calls with the same seed but other decorrelation distances or another preset
+  return related fields, equal at the coordinate origin and correlated around it. Use different seeds, or several
+  entries of `dist_decorr` in one call, for quantities that must be independent
 
 ## Declaration:
 ```
@@ -183,19 +182,19 @@ void quadriga_lib::sos_randn(
 
 ## Inputs:
 - **`dist_decorr`** — Decorrelation distances in [m]; one generator per entry; must be >= 0; `[n_gen]`
-- **`pos`** — Positions of the first device in [m]; one row per position; the number of columns sets the
-  number of dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`;
-  coordinates that are not given are 0
-- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty = one device;
-  `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]` as for `pos`; the number of columns may differ from `pos`
-- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in [m]; requires `pos_b`;
-  must be >= 0; omitted or empty = same as `dist_decorr`; `[n_gen]`
+- **`pos`** — Positions of the first device in [m]; one row per position; the number of columns sets the number of
+  dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`; coordinates that are not
+  given are 0
+- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty = one device; `[n_pos, 1]`,
+  `[n_pos, 2]` or `[n_pos, 3]` as for `pos`; the number of columns may differ from `pos`
+- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in [m]; requires `pos_b`; must be >=
+  0; omitted or empty = same as `dist_decorr`; `[n_gen]`
 - **`preset`** *(optional)* — Name of the preset, see [[sos_preset]]
 - **`seed`** *(optional)* — Seed of the phases; must be >= -1; `-1` seeds from the system random device
 
 ## Output:
-- **`val`** — Values, approximately Normal distributed with zero mean and unit variance; one row per
-  position, one column per generator; `[n_pos, n_gen]`
+- **`val`** — Values, approximately Normal distributed with zero mean and unit variance; one row per position, one
+  column per generator; `[n_pos, n_gen]`
 
 ## See also:
 - [[sos_val]] (evaluation with given frequencies and phases)
@@ -219,28 +218,27 @@ void quadriga_lib::sos_randn(const double_list &dist_decorr,
 # sos_rand
 Spatially correlated Uniform distributed random numbers
 
-- Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a preset,
-  draws its phases and evaluates it at the given positions; see [[sos_val]] for the model
+- Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a preset, draws its
+  phases and evaluates it at the given positions; see [[sos_val]] for the model
 - The generators are independent of each other and may have different decorrelation distances
-- Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed, &rotation )`, with or without a second
+- Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed, &sos_rotation )`, with or without a second
   device; the phases of a generator therefore do not depend on the number of generators
-- Frequencies: the preset rotated by `rotation`, one rotation per seed for all generators of the call. The presets
-  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realisation keeps a residual of
-  rms `1/sqrt(2·n_coeff)`, which averages out over seeds
+- Frequencies: the preset rotated by `sos_rotation`, one rotation per seed for all generators of the call. The presets
+  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realisation keeps a
+  residual of rms `1/sqrt(2·n_coeff)`, which averages out over seeds
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
 - Two devices (`pos_b` given): the two-device generator of [[sos_val]]; with the same decorrelation distance
-  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `"reciprocal"`, the value does not
-  change when the devices swap positions; with different ones without `"reciprocal"` and
+  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `"reciprocal"`, the value does not change
+  when the devices swap positions; with different ones without `"reciprocal"` and
   `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
 - The Normal distributed value `s` of the generator is mapped to `0.5 · erfc( -s / sqrt(2) )`
-- Each call with `seed = -1` gives a new realisation. With a seed >= 0 the phases are the same on all
-  platforms: the same positions give the same values and nearby positions similar values, also in
-  separate calls. The kernel is chosen automatically, so values from machines with and without AVX2
-  differ by the tolerance stated in [[sos_val]]
-- A seed selects the phases, not the field: calls with the same seed but other decorrelation distances
-  or another preset return related fields, equal at the coordinate origin and correlated around it. Use
-  different seeds, or several entries of `dist_decorr` in one call, for quantities that must be independent
+- Each call with `seed = -1` gives a new realisation. With a seed >= 0 the phases are the same on all platforms: the
+  same positions give the same values and nearby positions similar values, also in separate calls. The kernel is chosen
+  automatically, so values from machines with and without AVX2 differ by the tolerance stated in [[sos_val]]
+- A seed selects the phases, not the field: calls with the same seed but other decorrelation distances or another preset
+  return related fields, equal at the coordinate origin and correlated around it. Use different seeds, or several
+  entries of `dist_decorr` in one call, for quantities that must be independent
 
 ## Declaration:
 ```
@@ -256,19 +254,19 @@ void quadriga_lib::sos_rand(
 
 ## Inputs:
 - **`dist_decorr`** — Decorrelation distances in [m]; one generator per entry; must be >= 0; `[n_gen]`
-- **`pos`** — Positions of the first device in [m]; one row per position; the number of columns sets the
-  number of dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`;
-  coordinates that are not given are 0
-- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty = one device;
-  `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]` as for `pos`; the number of columns may differ from `pos`
-- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in [m]; requires `pos_b`;
-  must be >= 0; omitted or empty = same as `dist_decorr`; `[n_gen]`
+- **`pos`** — Positions of the first device in [m]; one row per position; the number of columns sets the number of
+  dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`; coordinates that are not
+  given are 0
+- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty = one device; `[n_pos, 1]`,
+  `[n_pos, 2]` or `[n_pos, 3]` as for `pos`; the number of columns may differ from `pos`
+- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in [m]; requires `pos_b`; must be >=
+  0; omitted or empty = same as `dist_decorr`; `[n_gen]`
 - **`preset`** *(optional)* — Name of the preset, see [[sos_preset]]
 - **`seed`** *(optional)* — Seed of the phases; must be >= -1; `-1` seeds from the system random device
 
 ## Output:
-- **`val`** — Values, approximately Uniform distributed between 0 and 1; one row per position, one
-  column per generator; `[n_pos, n_gen]`
+- **`val`** — Values, approximately Uniform distributed between 0 and 1; one row per position, one column per generator;
+  `[n_pos, n_gen]`
 
 ## See also:
 - [[sos_val]] (evaluation with given frequencies and phases)
@@ -292,29 +290,28 @@ void quadriga_lib::sos_rand(const double_list &dist_decorr,
 # sos_randi
 Spatially correlated integer random numbers
 
-- Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a preset,
-  draws its phases and evaluates it at the given positions; see [[sos_val]] for the model
+- Convenience function: sets up one sum-of-sinusoids generator per entry of `dist_decorr` from a preset, draws its
+  phases and evaluates it at the given positions; see [[sos_val]] for the model
 - The generators are independent of each other and may have different decorrelation distances
-- Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed, &rotation )`, with or without a second
+- Phases: generator `g` uses column `g` of `sos_init( n_coeff, n_gen, seed, &sos_rotation )`, with or without a second
   device; the phases of a generator therefore do not depend on the number of generators
-- Frequencies: the preset rotated by `rotation`, one rotation per seed for all generators of the call. The presets
-  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realisation keeps a residual of
-  rms `1/sqrt(2·n_coeff)`, which averages out over seeds
+- Frequencies: the preset rotated by `sos_rotation`, one rotation per seed for all generators of the call. The presets
+  are isotropic, so the direction-averaged ACF does not change; beyond the fitted range, one realisation keeps a
+  residual of rms `1/sqrt(2·n_coeff)`, which averages out over seeds
 - A decorrelation distance of 0 is replaced by 0.1 m
 - One device (`pos_b` omitted): values of the generator at `pos`
 - Two devices (`pos_b` given): the two-device generator of [[sos_val]]; with the same decorrelation distance
-  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `"reciprocal"`, the value does not
-  change when the devices swap positions; with different ones without `"reciprocal"` and
+  (`dist_decorr_b` omitted, or equal to `dist_decorr` for that generator) with `"reciprocal"`, the value does not change
+  when the devices swap positions; with different ones without `"reciprocal"` and
   `spatial_freq_scale_b = dist_decorr / dist_decorr_b`
 - The Uniform value `u` of [[sos_rand]] is mapped to `ceil( u · imax )`, limited to 1 ... `imax`
-- Each call with `seed = -1` gives a new realisation. With a seed >= 0 the phases are the same on all
-  platforms: the same positions give the same values and nearby positions similar values, also in
-  separate calls. The kernel is chosen automatically, so values from machines with and without AVX2
-  differ by the tolerance stated in [[sos_val]], and
-  an integer can then differ by 1 where the Uniform value lies at a step
-- A seed selects the phases, not the field: calls with the same seed but other decorrelation distances
-  or another preset return related fields, equal at the coordinate origin and correlated around it. Use
-  different seeds, or several entries of `dist_decorr` in one call, for quantities that must be independent
+- Each call with `seed = -1` gives a new realisation. With a seed >= 0 the phases are the same on all platforms: the
+  same positions give the same values and nearby positions similar values, also in separate calls. The kernel is chosen
+  automatically, so values from machines with and without AVX2 differ by the tolerance stated in [[sos_val]], and an
+  integer can then differ by 1 where the Uniform value lies at a step
+- A seed selects the phases, not the field: calls with the same seed but other decorrelation distances or another preset
+  return related fields, equal at the coordinate origin and correlated around it. Use different seeds, or several
+  entries of `dist_decorr` in one call, for quantities that must be independent
 
 ## Declaration:
 ```
@@ -331,20 +328,20 @@ void quadriga_lib::sos_randi(
 
 ## Inputs:
 - **`dist_decorr`** — Decorrelation distances in [m]; one generator per entry; must be >= 0; `[n_gen]`
-- **`pos`** — Positions of the first device in [m]; one row per position; the number of columns sets the
-  number of dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`;
-  coordinates that are not given are 0
+- **`pos`** — Positions of the first device in [m]; one row per position; the number of columns sets the number of
+  dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`; coordinates that are not
+  given are 0
 - **`imax`** — Largest value; must be > 0
-- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty = one device;
-  `[n_pos, 1]`, `[n_pos, 2]` or `[n_pos, 3]` as for `pos`; the number of columns may differ from `pos`
-- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in [m]; requires `pos_b`;
-  must be >= 0; omitted or empty = same as `dist_decorr`; `[n_gen]`
+- **`pos_b`** *(optional)* — Positions of the second device in [m]; omitted or empty = one device; `[n_pos, 1]`,
+  `[n_pos, 2]` or `[n_pos, 3]` as for `pos`; the number of columns may differ from `pos`
+- **`dist_decorr_b`** *(optional)* — Decorrelation distances of the second device in [m]; requires `pos_b`; must be >=
+  0; omitted or empty = same as `dist_decorr`; `[n_gen]`
 - **`preset`** *(optional)* — Name of the preset, see [[sos_preset]]
 - **`seed`** *(optional)* — Seed of the phases; must be >= -1; `-1` seeds from the system random device
 
 ## Output:
-- **`val`** — Integer values from 1 to `imax`, each with approximately the same probability; one row per
-  position, one column per generator; `[n_pos, n_gen]`
+- **`val`** — Integer values from 1 to `imax`, each with approximately the same probability; one row per position, one
+  column per generator; `[n_pos, n_gen]`
 
 ## See also:
 - [[sos_val]] (evaluation with given frequencies and phases)

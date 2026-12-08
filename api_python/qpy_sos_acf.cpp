@@ -137,13 +137,13 @@ Monte-Carlo estimate of the ACF of one generator
 
 ## Usage:
 ```
-acf_est, dist_est, acf_est_dual = quadriga_lib.sos.acf_estimate( spatial_freq, phase, bins, n_pos, \
+acf_est, dist_est, acf_est_dual = quadriga_lib.sos.acf_estimate( spatial_freq, sos_phase, bins, n_pos, \
     *, seed )
 ```
 
 ## Inputs:
 - **`spatial_freq`** — Spatial frequencies; `(n_coeff, 3)`
-- **`phase`** — Phases of the generator; `(n_coeff,)` or `(n_coeff, 1)`
+- **`sos_phase`** — Phases of the generator; `(n_coeff,)` or `(n_coeff, 1)`
 - **`bins`** — Bin centers; must be >= 0, increase strictly and be finite; at least 2
   elements; `(n_bin,)`
 - **`n_pos`** — Number of random positions per device; `int`; must be > 1

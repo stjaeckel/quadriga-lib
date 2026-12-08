@@ -7,6 +7,7 @@ lead = "The functions and classes of the C++ library, version {{ version }}, by 
 - Include `quadriga_lib.hpp`; all functions and classes are in the namespace `quadriga_lib`.
 - Shapes: `[rows, cols, slices]`, column-major (`arma::Cube`, `arma::Mat`, `arma::Col`); `[n]` is a vector.
 - Units: SI, angles in rad, powers and gains linear; other units are named in a suffix, e.g. `threshold_dB`, `quantize_deg`.
+- Phases: `phase` alone is the phase of a coefficient, path or ray; the random phases of the sinusoids of sum-of-sinusoids (SOS) generators are `sos_phase`, the rotation of their frequency set `sos_rotation`.
 - Indices are 0-based unless the argument says 1-based.
 - Coordinates: right-handed Cartesian in m. An orientation is (bank, tilt, heading) in rad, the angles (γ, β, α) of 3GPP TR 38.901; a positive tilt points down ([[calc_rotation_matrix]]).
 - Speed of light = 299792458.0 m/s, speed of sound = 343.0 m/s.

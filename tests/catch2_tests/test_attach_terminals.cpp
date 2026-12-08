@@ -120,10 +120,9 @@ double link_gain(const quadriga_lib::layout &L, arma::uword l, arma::uword k)
         if (K.i_tx[m] == K.i_tx[l] && K.image[m] == K.image[l] && K.i_conf[m] == K.i_conf[l])
             rx_all = arma::join_rows(rx_all, L.rx.pos.col(L.rx.offset[T.nodes[K.i_rx[m]][0]]));
     arma::mat rot;
-    const arma::cube ph = quadriga_lib::gbsm_init(c.sp, "lsf", K.gbsm_seed[l], -1, K.sos_preset, qd ? tx : arma::mat(),
-                                                  qd ? rx_all : arma::mat(), qdt_flags({{"debias", qd}, {"horizontal", true}}), &rot);
+    const arma::cube ph = quadriga_lib::gbsm_init(c.sp, "lsf", {}, -1, K.gbsm_seed[l], K.sos_preset, (qd) ? arma::mat(qd ? tx : arma::mat()) : arma::mat(), (qd) ? arma::mat(qd ? rx_all : arma::mat()) : arma::mat(), &rot);
     arma::mat rnd, sf;
-    rnd = quadriga_lib::gbsm_draw(c.sp, "lsf", tx, rx, ph, rot, -1, K.sos_preset, arma::u32_vec{K.floor_id[l]});
+    rnd = quadriga_lib::gbsm_draw(c.sp, "lsf", ph, tx, rx, {}, -1, rot, K.sos_preset, arma::u32_vec{K.floor_id[l]});
     const arma::mat pl = quadriga_lib::path_loss(c.pl, c.pp, c.sp, L.center_freq, tx, rx, &sf, qd ? arma::vec{K.d2d_in[l]} : arma::vec(),
                                                  arma::vec{rnd(0, 10)});
     arma::cube lsp;

@@ -240,14 +240,14 @@ namespace
         lib_t r;
         arma::cube ph;
         arma::mat rnd_l;
-        ph = quadriga_lib::gbsm_init(sp, "lsf", seed);
-        rnd_l = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph);
+        ph = quadriga_lib::gbsm_init(sp, "lsf", {}, -1, seed);
+        rnd_l = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx);
         r.lsp = quadriga_lib::lsp_generate(sp, arma::vec{fc}, tx, rx, rnd_l, {}, {"cholesky", "clip"}, &r.toa, nullptr, &r.eod);
-        ph = quadriga_lib::gbsm_init(sp, "cluster", seed);
-        r.rnd = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph);
-        ph = quadriga_lib::gbsm_init(sp, "cluster", seed, 0);
+        ph = quadriga_lib::gbsm_init(sp, "cluster", {}, -1, seed);
+        r.rnd = quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx);
+        ph = quadriga_lib::gbsm_init(sp, "clsf", {}, 0, seed);
         r.rnd_freq.set_size(rx.n_cols, (arma::uword)sp.at("NumClusters") - 1, 1);
-        r.rnd_freq.slice(0) = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, {}, 0);
+        r.rnd_freq.slice(0) = quadriga_lib::gbsm_draw(sp, "clsf", ph, tx, rx, {}, 0);
         return r;
     }
 

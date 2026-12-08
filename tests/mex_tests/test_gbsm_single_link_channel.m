@@ -14,13 +14,13 @@ sp.GR_enabled = 1;
 tx_pos = [ 0; 0; 10 ];
 rx_pos = [ 60; 10; 1.5 ];
 fc = [ 3.5e9; 28e9 ];
-phase = quadriga_lib.gbsm_init( sp, 'lsf', 9 );
+phase = quadriga_lib.gbsm_init( sp, 'lsf', [], 0, 9 );
 [ lsp, ~, gre, ~, mu, sig ] = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, ...
-    quadriga_lib.gbsm_draw( sp, 'lsf', tx_pos, rx_pos, phase ) );
-rnd = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, quadriga_lib.gbsm_init( sp, 'cluster', 9 ) );
+    quadriga_lib.gbsm_draw( sp, 'lsf', phase, tx_pos, rx_pos ) );
+rnd = quadriga_lib.gbsm_draw( sp, 'cluster', quadriga_lib.gbsm_init( sp, 'cluster', [], 0, 9 ) , tx_pos, rx_pos );
 [ d, p, aod, eod, aoa, eoa ] = quadriga_lib.ssf_clusters( sp, tx_pos, rx_pos, lsp, rnd, 'quadriga', [], [], [], ...
     [], gre );
-rr = quadriga_lib.gbsm_draw( sp, 'ray', tx_pos, rx_pos, quadriga_lib.gbsm_init( sp, 'ray', 9 ), [], 0, ...
+rr = quadriga_lib.gbsm_draw( sp, 'ray', quadriga_lib.gbsm_init( sp, 'ray', [], 0, 9 ), tx_pos, rx_pos, [], 0, [], ...
     [], [], fc );
 rays = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rr, 'quadriga', [], gre );
 rays = quadriga_lib.ssf_scatterers( rays );

@@ -130,12 +130,18 @@ namespace
         l = dl[i], c = dc[i];
     }
 
+    // The set type of the API: the per-frequency cluster sets are "clsf"
+    std::string set_type(const golden_set &g)
+    {
+        return (std::string(g.type) == "cluster" && g.set_id >= 0) ? "clsf" : g.type;
+    }
+
     void init(const spmap &sp, const golden_set &g, arma::sword seed, arma::cube &ph)
     {
         if (g.bias)
-            ph = quadriga_lib::gbsm_init(sp, g.type, seed, g.set_id, "Comb256", TX5, RX5);
+            ph = quadriga_lib::gbsm_init(sp, set_type(g), {}, g.set_id, seed, "Comb256", TX5, RX5);
         else
-            ph = quadriga_lib::gbsm_init(sp, g.type, seed, g.set_id);
+            ph = quadriga_lib::gbsm_init(sp, set_type(g), {}, g.set_id, seed);
     }
 
     void check_phases(bool lsf)
@@ -179,9 +185,9 @@ namespace
             arma::cube ph;
             init(sp, g, 7, ph);
             arma::mat rnd[3];
-            rnd[0] = quadriga_lib::gbsm_draw(sp, g.type, TX1, rx3, ph, {}, g.set_id);
-            rnd[1] = quadriga_lib::gbsm_draw(sp, g.type, tx3, rx3, ph, {}, g.set_id, "Comb256", {}, {}, {"dual", "horizontal"});
-            rnd[2] = quadriga_lib::gbsm_draw(sp, g.type, TX1, rx3, ph, {}, g.set_id, "Comb256", fl);
+            rnd[0] = quadriga_lib::gbsm_draw(sp, set_type(g), ph, TX1, rx3, {}, g.set_id);
+            rnd[1] = quadriga_lib::gbsm_draw(sp, set_type(g), ph, tx3, rx3, "dual", g.set_id);
+            rnd[2] = quadriga_lib::gbsm_draw(sp, set_type(g), ph, TX1, rx3, {}, g.set_id, {}, "Comb256", fl);
             const char *mode[3] = {"single", "dual", "floor"};
             for (int m = 0; m < 3; ++m)
             {

@@ -16,7 +16,7 @@ Spatially correlated random values on a regular grid
 
 - Evaluates the generators of [[sos_val]] for one device at all combinations of the grid vectors
 - Output in meshgrid order: element `(iy, ix, iz, g)` belongs to the position
-  `{x(ix), y(iy), z(iz)}` and to generator `g`, i.e. column `g` of `phase`
+  `{x(ix), y(iy), z(iz)}` and to generator `g`, i.e. column `g` of `sos_phase`
 - The number of grid vectors given must not exceed the number of columns of `spatial_freq`; an omitted or
   empty `y` or `z` means a single sample at 0 on that axis
 - `z` can be given without `y` if `spatial_freq` has 3 columns
@@ -25,12 +25,12 @@ Spatially correlated random values on a regular grid
 
 ## Usage:
 ```
-map = quadriga_lib.sos_map( spatial_freq, phase, x, y, z, flags, use_kernel );
+map = quadriga_lib.sos_map( spatial_freq, sos_phase, x, y, z, flags, use_kernel );
 ```
 
 ## Inputs:
 - **`spatial_freq`** — Spatial frequencies; `n_dim` = 1, 2 or 3; `[n_coeff, n_dim]`
-- **`phase`** — Phases; one column per generator; `[n_coeff, n_gen]`
+- **`sos_phase`** — Phases; one column per generator; `[n_coeff, n_gen]`
 - **`x`** — Grid points on the x-axis; `[nx]`
 - **`y`** *(optional)* — Grid points on the y-axis; requires `n_dim >= 2`; omitted or empty = one
   sample at 0, `ny = 1`; `[ny]`
@@ -57,7 +57,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
     const arma::mat spatial_freq = qd_mex_get_Mat<double>(prhs[0], false, "spatial_freq");
-    const arma::mat phase = qd_mex_get_Mat<double>(prhs[1], false, "phase");
+    const arma::mat phase = qd_mex_get_Mat<double>(prhs[1], false, "sos_phase");
     const arma::vec x = qd_mex_get_Col<double>(prhs[2], false, "x");
     const arma::vec y = (nrhs < 4) ? arma::vec() : qd_mex_get_Col<double>(prhs[3], false, "y");
     const arma::vec z = (nrhs < 5) ? arma::vec() : qd_mex_get_Col<double>(prhs[4], false, "z");

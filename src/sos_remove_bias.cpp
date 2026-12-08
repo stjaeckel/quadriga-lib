@@ -73,7 +73,7 @@ Remove the sample mean of sum-of-sinusoids generators over a set of positions
 ```
 void quadriga_lib::sos_remove_bias(
     const arma::Mat<dtype> &spatial_freq,
-    arma::Mat<dtype> &phase,
+    arma::Mat<dtype> &sos_phase,
     const arma::Mat<dtype> &pos,
     const arma::Mat<dtype> &pos_b = arma::Mat<dtype>(),
     double spatial_freq_scale_b = 1.0,
@@ -84,7 +84,7 @@ void quadriga_lib::sos_remove_bias(
 
 ## Inputs:
 - **`spatial_freq`** — Spatial frequencies in [1/m]; `n_dim` = 1, 2 or 3; `[n_coeff, n_dim]`
-- **`phase`** — Phases in [rad]; one column per generator; updated in-place; `[n_coeff, n_gen]`
+- **`sos_phase`** — Phases in [rad]; one column per generator; updated in-place; `[n_coeff, n_gen]`
 - **`pos`** — Positions of the first device in [m]; one row per position; the number of columns sets the
   number of dimensions: `[n_pos, 1]` = `{x}`, `[n_pos, 2]` = `{x, y}` or `[n_pos, 3]` = `{x, y, z}`;
   coordinates that are not given are 0; not more columns than `spatial_freq`
@@ -125,9 +125,9 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
     if (spatial_freq.n_cols > 3)
         throw std::invalid_argument("Input 'spatial_freq' must have 1, 2 or 3 columns.");
     if (phase.n_elem == 0)
-        throw std::invalid_argument("Input 'phase' cannot be empty.");
+        throw std::invalid_argument("Input 'sos_phase' cannot be empty.");
     if (phase.n_rows != spatial_freq.n_rows)
-        throw std::invalid_argument("Number of rows in 'phase' does not match number of rows in 'spatial_freq'.");
+        throw std::invalid_argument("Number of rows in 'sos_phase' does not match number of rows in 'spatial_freq'.");
     if (pos.n_elem == 0)
         throw std::invalid_argument("Input 'pos' cannot be empty.");
     if (pos.n_cols > spatial_freq.n_cols)
@@ -147,7 +147,7 @@ void quadriga_lib::sos_remove_bias(const arma::Mat<dtype> &spatial_freq,
         throw std::invalid_argument("Input 'spatial_freq_scale_b' other than 1 cannot be used with the flag 'reciprocal'.");
 
     // 'phase' is updated in place, 'offset' and 'mean_before' are written
-    qd_check_alias(&phase, "phase", &spatial_freq, &pos, &pos_b);
+    qd_check_alias(&phase, "sos_phase", &spatial_freq, &pos, &pos_b);
     qd_check_alias(offset, "offset", &spatial_freq, &phase, &pos, &pos_b);
     qd_check_alias(mean_before, "mean_before", &spatial_freq, &phase, &pos, &pos_b);
     qd_check_alias_outputs(offset, "offset", mean_before, "mean_before");

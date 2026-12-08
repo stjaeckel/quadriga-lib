@@ -67,7 +67,7 @@ class test_case(unittest.TestCase):
     def test_keyword_arguments(self):
         ref = quadriga_lib.sos.remove_bias(self.spatial_freq, self.phase, self.pos, self.pos_b,
                                            spatial_freq_scale_b=2.5, flags=[])
-        out = quadriga_lib.sos.remove_bias(spatial_freq=self.spatial_freq, phase_in=self.phase, pos=self.pos,
+        out = quadriga_lib.sos.remove_bias(spatial_freq=self.spatial_freq, sos_phase_in=self.phase, pos=self.pos,
                                            pos_b=self.pos_b, spatial_freq_scale_b=2.5, flags=[])
         self.assertEqual(len(out), 3)
         for a, b in zip(out, ref):

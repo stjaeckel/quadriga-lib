@@ -996,15 +996,15 @@ TEST_CASE("ssf_rays - 38.901_LB decorrelates the taps of separately dropped UTs 
         arma::mat rnd, rc, rf, rr, eod;
         arma::cube lsp, mu, sg, D, P, AOD, EOD, AOA, EOA;
         arma::vec toa;
-        ph = quadriga_lib::gbsm_init(sp, "lsf", 7, -1, "Exp256");
-        rnd = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph, {}, -1, "Exp256");
+        ph = quadriga_lib::gbsm_init(sp, "lsf", {}, -1, 7, "Exp256");
+        rnd = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, {}, -1, {}, "Exp256");
         lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, arma::mat(), {"cholesky", "clip"}, &toa, nullptr, &eod, &mu, &sg);
-        ph = quadriga_lib::gbsm_init(sp, "cluster", 7, -1, "Exp256");
-        rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, {}, -1, "Exp256");
-        ph = quadriga_lib::gbsm_init(sp, "cluster", 7, 0, "Exp256");
-        rf = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, {}, 0, "Exp256");
-        ph = quadriga_lib::gbsm_init(sp, "ray", 7, 0, "Exp256");
-        rr = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, {}, 0, "Exp256", {}, fc);
+        ph = quadriga_lib::gbsm_init(sp, "cluster", {}, -1, 7, "Exp256");
+        rc = quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, {}, -1, {}, "Exp256");
+        ph = quadriga_lib::gbsm_init(sp, "clsf", {}, 0, 7, "Exp256");
+        rf = quadriga_lib::gbsm_draw(sp, "clsf", ph, tx, rx, {}, 0, {}, "Exp256");
+        ph = quadriga_lib::gbsm_init(sp, "ray", {}, 0, 7, "Exp256");
+        rr = quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, {}, 0, {}, "Exp256", {}, fc);
         quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, method, arma::cube(rf.memptr(), rf.n_rows, rf.n_cols, 1),
                                    {}, eod, toa);
         std::vector<quadriga_lib::gbsm_rays> rays;

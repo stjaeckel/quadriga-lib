@@ -40,12 +40,12 @@ Monte-Carlo estimate of the ACF of one generator
 ## Usage:
 ```
 [ acf_est, dist_est, acf_est_dual ] = ...
-    quadriga_lib.sos_acf_estimate( spatial_freq, phase, bins, n_pos, seed );
+    quadriga_lib.sos_acf_estimate( spatial_freq, sos_phase, bins, n_pos, seed );
 ```
 
 ## Inputs:
 - **`spatial_freq`** — Spatial frequencies; `[n_coeff, 3]`
-- **`phase`** — Phases of the generator; `[n_coeff]`
+- **`sos_phase`** — Phases of the generator; `[n_coeff]`
 - **`bins`** — Bin centers; must be >= 0, increase strictly and be finite; at least 2
   elements; `[n_bin]`
 - **`n_pos`** — Number of random positions per device; must be > 1
@@ -70,7 +70,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
     const arma::mat spatial_freq = qd_mex_get_Mat<double>(prhs[0], false, "spatial_freq");
-    const arma::vec phase = qd_mex_get_Col<double>(prhs[1], false, "phase");
+    const arma::vec phase = qd_mex_get_Col<double>(prhs[1], false, "sos_phase");
     const arma::vec bins = qd_mex_get_Col<double>(prhs[2], false, "bins");
     // n_pos is checked here with the condition of the C++ function (> 1), before the conversion to an integer type
     const double n_pos_d = qd_mex_get_scalar<double>(prhs[3], "n_pos", 0.0);

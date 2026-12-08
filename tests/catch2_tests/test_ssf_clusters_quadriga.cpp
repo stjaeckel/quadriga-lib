@@ -695,11 +695,11 @@ TEST_CASE("ssf_clusters - quadriga is swap-reciprocal with dual-mobility fields"
             f.use_eps = f.use_toa = true;
             f.tx.row(2).fill(h), f.rx.row(2).fill(1.5);
             arma::cube ph;
-            ph = quadriga_lib::gbsm_init(sp, "cluster", 23);
-            f.rnd = quadriga_lib::gbsm_draw(sp, "cluster", f.tx, f.rx, ph, {}, -1, "Comb256", {}, {}, {"dual", "horizontal"});
+            ph = quadriga_lib::gbsm_init(sp, "cluster", {}, -1, 23);
+            f.rnd = quadriga_lib::gbsm_draw(sp, "cluster", ph, f.tx, f.rx, "dual");
             fix_t s = f;
             s.tx = f.rx, s.rx = f.tx;
-            s.rnd = quadriga_lib::gbsm_draw(sp, "cluster", s.tx, s.rx, ph, {}, -1, "Comb256", {}, {}, {"dual", "horizontal"});
+            s.rnd = quadriga_lib::gbsm_draw(sp, "cluster", ph, s.tx, s.rx, "dual");
             s.lsp.slice(3) = f.lsp.slice(4), s.lsp.slice(4) = f.lsp.slice(3);
             s.lsp.slice(5) = f.lsp.slice(6), s.lsp.slice(6) = f.lsp.slice(5);
             const out_t a = run(sp, f, "quadriga"), b = run(sp, s, "quadriga");

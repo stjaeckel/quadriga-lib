@@ -15,7 +15,7 @@ tx_pos = [ 0; 0; 10 ];
 rx_pos = [ 60, 10, 1.5; -30, 80, 1.5; 120, -40, 7.5 ]';
 fc = [ 6e9; 30e9 ];
 [ lsp, mu, sig, gr ] = lsps( sp, fc, tx_pos, rx_pos );
-rnd = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, quadriga_lib.gbsm_init( sp, 'cluster', 7 ) );
+rnd = quadriga_lib.gbsm_draw( sp, 'cluster', quadriga_lib.gbsm_init( sp, 'cluster', [], 0, 7 ) , tx_pos, rx_pos );
 N = sp.NumClusters - 1;
 M = sp.NumSubPaths;
 n_ray = 2 + N * M;                                                            % LOS, GR, N clusters of M rays
@@ -25,7 +25,7 @@ fields = { 'method', 'tx_pos', 'rx_pos', 'center_freq', 'delay', 'power', 'aod',
 % 'quadriga': clusters of all frequencies, the shared "ray" set
 [ d, p, aod, eod, aoa, eoa ] = quadriga_lib.ssf_clusters( sp, tx_pos, rx_pos, lsp, rnd, 'quadriga', [], [], [], ...
     [], gr );
-rq = quadriga_lib.gbsm_draw( sp, 'ray', tx_pos, rx_pos, quadriga_lib.gbsm_init( sp, 'ray', 7 ), [], 0, ...
+rq = quadriga_lib.gbsm_draw( sp, 'ray', quadriga_lib.gbsm_init( sp, 'ray', [], 0, 7 ), tx_pos, rx_pos, [], 0, [], ...
     [], [], fc );
 
 % '38.901_MF': per-frequency cluster and "ray" sets, anchor LSPs at 2 GHz
@@ -118,11 +118,11 @@ rs = quadriga_lib.ssf_rays( sp, single(tx_pos), rx_pos, fc', lsp, mu, sig, d, p,
     'quadriga', [], gr );
 assertEqual( rs(2).delay, rays(2).delay );                                    % single 'tx_pos', row 'center_freq'
 
-%% Visibility regions at the Tx (flag 'sns', TR 38.901 clause 7.6.14.1.3): the shared cluster set with its SNS columns
+%% Visibility regions at the Tx (flag 'sns', TR 38.901 clause 7.6.14.1.3): the 'sns' set
 N = sp.NumClusters - 1;
-phs = quadriga_lib.gbsm_init( sp, 'cluster', 7, 0, [], [], [], 'sns' );
+phs = quadriga_lib.gbsm_init( sp, 'sns', [], 0, 7 );
 assertEqual( size( phs, 2 ), 13 * N + 5 );
-rcs = quadriga_lib.gbsm_draw( sp, 'cluster', tx_pos, rx_pos, phs );
+rcs = quadriga_lib.gbsm_draw( sp, 'sns', phs, tx_pos, rx_pos );
 rv = quadriga_lib.ssf_rays( sp, tx_pos, rx_pos, fc, lsp, mu, sig, d, p, aod, eod, aoa, eoa, rq, 'quadriga', [], gr, ...
     { 'random', 'sns' }, rcs );
 assertEqual( size( rv(1).vis_region ), [ 4, numel( rv(1).delay ), numel( fc ) ] );
@@ -149,15 +149,18 @@ end
 
 % LSPs, means, std and ground permittivity at the links
 function [ lsp, mu, sig, gr ] = lsps( sp, fc, tx_pos, rx_pos )
-phase = quadriga_lib.gbsm_init( sp, 'lsf', 7 );
+phase = quadriga_lib.gbsm_init( sp, 'lsf', [], 0, 7 );
 [ lsp, ~, gr, ~, mu, sig ] = quadriga_lib.lsp_generate( sp, fc, tx_pos, rx_pos, ...
-    quadriga_lib.gbsm_draw( sp, 'lsf', tx_pos, rx_pos, phase ) );
+    quadriga_lib.gbsm_draw( sp, 'lsf', phase, tx_pos, rx_pos ) );
 end
 
-% Per-frequency random set k (1-based set id)
+% Per-frequency random set k (1-based frequency index); the per-frequency cluster set is 'clsf'
 function rnd = cset( sp, set_type, k, tx_pos, rx_pos, fc )
-rnd = quadriga_lib.gbsm_draw( sp, set_type, tx_pos, rx_pos, quadriga_lib.gbsm_init( sp, set_type, 7, k ), [], k, ...
-    [], [], fc );
+if strcmp( set_type, 'cluster' )
+    set_type = 'clsf';
+end
+rnd = quadriga_lib.gbsm_draw( sp, set_type, quadriga_lib.gbsm_init( sp, set_type, [], k, 7 ), tx_pos, rx_pos, [], k, ...
+    [], [], [], fc );
 end
 
 % Request 2 outputs so that the output-count guard fires

@@ -124,9 +124,9 @@ void quadriga_lib::ssf_rays(
   slots); `[n_link, n_slot, n_freq]` for the multi-frequency methods `"38.901_MF"` and `"38.901_MF_LB"`, else
   `[n_link, n_slot, 1]`
 - **`power`** — Cluster powers from [[ssf_clusters]]; `[n_link, n_slot, n_freq]`
-- **`rnd_ray`** — `"ray"` sets from [[gbsm_draw]] (`n_gen` columns); TR methods: slice `k` = set `k`,
-  `[n_link, n_gen, n_freq]`, or only the set of `i_freq`, `[n_link, n_gen, 1]`; `"quadriga"`: the shared set,
-  `[n_link, n_gen, 1]`
+- **`rnd_ray`** — `"ray"` sets from [[gbsm_draw]] (`n_gen` columns); TR methods: slice `k` = the set of [[gbsm_draw]] with `i_freq = k`,
+  `[n_link, n_gen, n_freq]`, or only the set of `i_freq`, `[n_link, n_gen, 1]`; `"quadriga"`: the set of
+  `i_freq = -1`, `[n_link, n_gen, 1]`
 - **`method`** *(optional)* — Method of [[ssf_clusters]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or
   `"quadriga"`; see the table
 - **`i_freq`** *(optional)* — TR methods: index into `center_freq`, 0-based; `"quadriga"`: must be 0
@@ -138,8 +138,8 @@ void quadriga_lib::ssf_rays(
     (key default 0: no effect)
   - `"random"`: random initial phases; without it, all initial phases 0
   - `"sns"`: visibility regions at the Tx (Notes), written to `vis_region` of the rays; needs `rnd_cluster`; all methods
-- **`rnd_cluster`** *(optional)* — Shared `"cluster"` set of [[gbsm_draw]] drawn with the flag `"sns"` of [[gbsm_init]];
-  required by `"sns"`, else ignored; `[n_link, 13·N + 5]`
+- **`rnd_cluster`** *(optional)* — The `"sns"` set of [[gbsm_draw]]; required by the flag `"sns"`, else ignored;
+  `[n_link, 13·N + 5]`
 
 ## Output:
 - **`rays`** — Ray data, one entry per link, TR methods at frequency `i_freq` only; resized to `n_link`, existing
@@ -159,7 +159,7 @@ void quadriga_lib::ssf_rays(
 
 | Method | `"38.901"`, `"38.901_MF"` | `"38.901_LB"`, `"38.901_MF_LB"` (clause 7.6.2.2) | `"quadriga"` |
 | --- | --- | --- | --- |
-| Frequencies per call | `i_freq` only; slice `i_freq` of `rnd_ray`; `"38.901"` takes one frequency | as `"38.901"`, `"38.901_MF"` | all; one geometry, per frequency powers, XPR and Jones matrices; the shared "ray" set |
+| Frequencies per call | `i_freq` only; slice `i_freq` of `rnd_ray`; `"38.901"` takes one frequency | as `"38.901"`, `"38.901_MF"` | all; one geometry, per frequency powers, XPR and Jones matrices; the `"ray"` set of [[gbsm_draw]] with `i_freq = -1` |
 | Offsets | Table 7.5-3, coupled (step 8) | c·α, α = 4·Φ(x) - 2 of blocks 0 to 3 (item 1) | Table 7.5-3, coupled |
 | Angles | offsets added to azimuth and elevation, elevation folded at the poles (step 7) | as `"38.901"` | offset pattern rotated to the cluster direction; equal at elevation 0 |
 | Ray delays | cluster delay; sub-clusters + 0, 1.28, 2.56 c_DS (Table 7.5-5) | cluster delay + 2·c_DS·(u - min of u in the cluster), u of block 14 (item 2) | cluster delay + 2·c_DS·(u - mean of u in the cluster), u of block 14; negative delays set to 0 |
@@ -268,14 +268,14 @@ void quadriga_lib::ssf_rays(const std::unordered_map<std::string, double> &scenp
                                     std::to_string(n_gen) + ", 1] for 'quadriga'.");
     if (G)
         qd_gbsm_check_gr(gr_eps, n_link, F, tx, rx);
-    // Visibility regions at the Tx (TR 38.901 clause 7.6.14.1.3): the shared "cluster" set with its SNS columns
+    // Visibility regions at the Tx (TR 38.901 clause 7.6.14.1.3): the "sns" set of gbsm_draw
     qd_sns_par snsp;
     if (sns)
     {
         const arma::uword n_c = 9 * N + (arma::uword)qd_sns_n_gen(N);
         if (rnd_cluster.n_rows != n_link || rnd_cluster.n_cols != n_c)
             throw std::invalid_argument("Input 'rnd_cluster' must have size [n_link, " + std::to_string(n_c) +
-                                        "] for 'sns': the shared \"cluster\" set drawn with the flag 'sns'.");
+                                        "] for 'sns': the \"sns\" set of gbsm_draw.");
         if (!rnd_cluster.is_finite())
             throw std::invalid_argument("Input 'rnd_cluster' must be finite.");
         for (arma::uword c = 9 * N; c < n_c; ++c)

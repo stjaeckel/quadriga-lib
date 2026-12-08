@@ -7,6 +7,7 @@ lead = "The functions of the Python package `quadriga_lib`, version {{ version }
 - The [C++ usage notes](cpp_api.html#sec-general-usage-notes) apply (shapes, units, coordinates); the points below are specific to Python.
 - Functions are in the submodules `arrayant`, `channel`, `tools`, `RTtools`, `sos`, `gbsm` and `layout`, without the prefix that repeats the submodule: C++ `get_channels_spherical` is `quadriga_lib.channel.spherical`.
 - Arguments have the names and defaults of the C++ function. Optional ones follow the `*` of the Usage line, are passed by keyword and take `None` for the default.
+- Phases: `phase` alone is the phase of a coefficient, path or ray; the random phases of the sinusoids of sum-of-sinusoids (SOS) generators are `sos_phase`, the rotation of their frequency set `sos_rotation`.
 - Shapes are numpy shapes, e.g. `(n_rx, n_tx, n_path)`; `(n,)` is a 1D array.
 - Array inputs take numpy arrays, lists or scalars of any dtype; outputs are float64 or complex128 arrays unless stated. Several outputs are returned as a tuple.
 - `flags`: a `str` (one flag) or a list of `str`; `None` = the default list, `[]` = none.

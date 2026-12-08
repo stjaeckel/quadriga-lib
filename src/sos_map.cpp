@@ -20,7 +20,7 @@ Spatially correlated random values on a regular grid
 
 - Evaluates the generators of [[sos_val]] for one device at all combinations of the grid vectors
 - Output in meshgrid order: element `(iy, ix, iz)` of a cube belongs to the position `{x(ix), y(iy), z(iz)}`
-- One cube per generator, i.e. per column of `phase`
+- One cube per generator, i.e. per column of `sos_phase`
 - The number of grid vectors given must not exceed the number of columns of `spatial_freq`; an omitted or empty
   `y` or `z` means a single sample at 0 on that axis
 - `z` can be given without `y` if `spatial_freq` has 3 columns
@@ -34,7 +34,7 @@ Spatially correlated random values on a regular grid
 ```
 void quadriga_lib::sos_map(
     const arma::Mat<dtype> &spatial_freq,
-    const arma::Mat<dtype> &phase,
+    const arma::Mat<dtype> &sos_phase,
     const double_list &x,
     std::vector<arma::Cube<dtype>> &map,
     const double_list &y = {},
@@ -45,7 +45,7 @@ void quadriga_lib::sos_map(
 
 ## Inputs:
 - **`spatial_freq`** — Spatial frequencies in [1/m]; `n_dim` = 1, 2 or 3; `[n_coeff, n_dim]`
-- **`phase`** — Phases in [rad]; one column per generator; `[n_coeff, n_gen]`
+- **`sos_phase`** — Phases in [rad]; one column per generator; `[n_coeff, n_gen]`
 - **`x`** — Grid points on the x-axis in [m]; `[nx]`
 - **`y`** *(optional)* — Grid points on the y-axis in [m]; requires `n_dim >= 2`; omitted = one sample at 0,
   `ny = 1`; `[ny]`
@@ -85,9 +85,9 @@ void quadriga_lib::sos_map(const arma::Mat<dtype> &spatial_freq,
     if (spatial_freq.n_cols > 3)
         throw std::invalid_argument("Input 'spatial_freq' must have 1, 2 or 3 columns.");
     if (phase.n_elem == 0)
-        throw std::invalid_argument("Input 'phase' cannot be empty.");
+        throw std::invalid_argument("Input 'sos_phase' cannot be empty.");
     if (phase.n_rows != spatial_freq.n_rows)
-        throw std::invalid_argument("Number of rows in 'phase' does not match number of rows in 'spatial_freq'.");
+        throw std::invalid_argument("Number of rows in 'sos_phase' does not match number of rows in 'spatial_freq'.");
     if (x.n_elem == 0)
         throw std::invalid_argument("Input 'x' cannot be empty.");
     if (has_y && spatial_freq.n_cols < 2)

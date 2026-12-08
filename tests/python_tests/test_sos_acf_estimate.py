@@ -61,7 +61,7 @@ class test_case(unittest.TestCase):
 
     def test_keyword_arguments(self):
         ref = quadriga_lib.sos.acf_estimate(self.spatial_freq, self.phase, self.bins, 150, seed=1)
-        out = quadriga_lib.sos.acf_estimate(spatial_freq=self.spatial_freq, phase=self.phase, bins=self.bins, n_pos=150,
+        out = quadriga_lib.sos.acf_estimate(spatial_freq=self.spatial_freq, sos_phase=self.phase, bins=self.bins, n_pos=150,
                                             seed=1)
         self.assertEqual(len(out), 3)
         for a, b in zip(out, ref):

@@ -189,17 +189,17 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
     const spmap &sp = c.sp;
     const arma::uword n = rx.n_cols, F = fc.n_elem, N = (arma::uword)sp.at("NumClusters") - 1;
     arma::mat rot;
-    arma::cube ph = quadriga_lib::gbsm_init(sp, "lsf", seed, -1, preset, qd ? tx : arma::mat(), qd ? rx_all : arma::mat(), qdt_flags({{"dual", dual}, {"debias", qd}, {"horizontal", true}}), &rot);
+    arma::cube ph = quadriga_lib::gbsm_init(sp, "lsf", qdt_flags({{"dual", dual}}), -1, seed, preset, (qd) ? arma::mat(qd ? tx : arma::mat()) : arma::mat(), (qd) ? arma::mat(qd ? rx_all : arma::mat()) : arma::mat(), &rot);
     arma::mat rnd, sf, eod, rc;
     arma::cx_mat gre;
-    rnd = quadriga_lib::gbsm_draw(sp, "lsf", tx, rx, ph, rot, -1, preset, fl, {}, qdt_flags({{"dual", dual}, {"horizontal", true}}));
+    rnd = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, qdt_flags({{"dual", dual}}), -1, rot, preset, fl);
     quadriga_lib::path_loss(c.pl, c.pp, sp, fc, tx, rx, &sf, qd ? d2d : arma::vec(), arma::vec(rnd.col(10)));
     arma::cube lsp, mu, sg;
     arma::vec toa;
     const bool gr = sp.at("GR_enabled") != 0.0;
     lsp = quadriga_lib::lsp_generate(sp, fc, tx, rx, rnd, sf, {"cholesky", "clip"}, &toa, gr ? &gre : nullptr, &eod, &mu, &sg);
-    ph = quadriga_lib::gbsm_init(sp, "cluster", seed, -1, preset, {}, {}, {"debias", "horizontal"}, &rot);
-    rc = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, -1, preset, fl, {}, qdt_flags({{"dual", dual}, {"horizontal", true}}));
+    ph = quadriga_lib::gbsm_init(sp, "cluster", {}, -1, seed, preset, {}, {}, &rot);
+    rc = quadriga_lib::gbsm_draw(sp, "cluster", ph, tx, rx, qdt_flags({{"dual", dual}}), -1, rot, preset, fl);
     std::vector<std::vector<quadriga_lib::gbsm_rays>> out(n);
     arma::cube D, P, AOD, EOD, AOA, EOA;
     std::vector<quadriga_lib::gbsm_rays> rays;
@@ -207,8 +207,8 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
     {
         quadriga_lib::ssf_clusters(sp, tx, rx, lsp, rc, D, P, AOD, EOD, AOA, EOA, method, {}, {}, eod, toa, gre, o2i);
         arma::mat rr;
-        ph = quadriga_lib::gbsm_init(sp, "ray", seed, -1, preset, {}, {}, {"debias", "horizontal"}, &rot);
-        rr = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, -1, preset, fl, fc, qdt_flags({{"dual", dual}, {"horizontal", true}}));
+        ph = quadriga_lib::gbsm_init(sp, "ray", {}, -1, seed, preset, {}, {}, &rot);
+        rr = quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, qdt_flags({{"dual", dual}}), -1, rot, preset, fl, fc);
         const arma::cube rnd_ray(rr.memptr(), rr.n_rows, rr.n_cols, 1);
         quadriga_lib::ssf_rays(sp, tx, rx, fc, lsp, mu, sg, D, P, AOD, EOD, AOA, EOA, rnd_ray, rays, method, 0, gre);
         for (arma::uword i = 0; i < n; ++i)
@@ -219,12 +219,12 @@ std::vector<std::vector<quadriga_lib::gbsm_rays>> chain(const std::string &metho
         arma::cube rf(n, N, F), rr;
         for (arma::uword k = 0; k < F; ++k)
         {
-            ph = quadriga_lib::gbsm_init(sp, "cluster", seed, (arma::sword)k, preset, {}, {}, {"debias", "horizontal"}, &rot);
+            ph = quadriga_lib::gbsm_init(sp, ((arma::sword)k < 0 ? "cluster" : "clsf"), {}, (arma::sword)k, seed, preset, {}, {}, &rot);
             arma::mat x;
-            x = quadriga_lib::gbsm_draw(sp, "cluster", tx, rx, ph, rot, (arma::sword)k, preset, fl, {}, qdt_flags({{"dual", dual}, {"horizontal", true}}));
+            x = quadriga_lib::gbsm_draw(sp, ((arma::sword)k < 0 ? "cluster" : "clsf"), ph, tx, rx, qdt_flags({{"dual", dual}}), (arma::sword)k, rot, preset, fl);
             rf.slice(k) = x;
-            ph = quadriga_lib::gbsm_init(sp, "ray", seed, (arma::sword)k, preset, {}, {}, {"debias", "horizontal"}, &rot);
-            x = quadriga_lib::gbsm_draw(sp, "ray", tx, rx, ph, rot, (arma::sword)k, preset, fl, fc, qdt_flags({{"dual", dual}, {"horizontal", true}}));
+            ph = quadriga_lib::gbsm_init(sp, "ray", {}, (arma::sword)k, seed, preset, {}, {}, &rot);
+            x = quadriga_lib::gbsm_draw(sp, "ray", ph, tx, rx, qdt_flags({{"dual", dual}}), (arma::sword)k, rot, preset, fl, fc);
             if (k == 0)
                 rr.set_size(n, x.n_cols, F);
             rr.slice(k) = x;
@@ -272,11 +272,11 @@ arma::vec gain(const std::string &method, const conf_t &c, long long seed, const
     const std::string preset = qd ? "Comb256" : "Exp256";
     const arma::uword n = R.n_cols;
     arma::mat rot;
-    const arma::cube ph = quadriga_lib::gbsm_init(c.sp, "lsf", seed, -1, preset, qd ? t0 : arma::mat(), qd ? rx_all : arma::mat(), qdt_flags({{"dual", dual}, {"debias", qd}, {"horizontal", true}}), &rot);
+    const arma::cube ph = quadriga_lib::gbsm_init(c.sp, "lsf", qdt_flags({{"dual", dual}}), -1, seed, preset, (qd) ? arma::mat(qd ? t0 : arma::mat()) : arma::mat(), (qd) ? arma::mat(qd ? rx_all : arma::mat()) : arma::mat(), &rot);
     arma::mat rnd0, rnd, sf, sf0;
     const arma::u32_vec fl0(1, arma::fill::value((arma::u32)floor_id)), fl(n, arma::fill::value((arma::u32)floor_id));
-    rnd0 = quadriga_lib::gbsm_draw(c.sp, "lsf", t0, r0, ph, rot, -1, preset, fl0, {}, qdt_flags({{"dual", dual}, {"horizontal", true}}));
-    rnd = quadriga_lib::gbsm_draw(c.sp, "lsf", T, R, ph, rot, -1, preset, fl, {}, qdt_flags({{"dual", dual}, {"horizontal", true}}));
+    rnd0 = quadriga_lib::gbsm_draw(c.sp, "lsf", ph, t0, r0, qdt_flags({{"dual", dual}}), -1, rot, preset, fl0);
+    rnd = quadriga_lib::gbsm_draw(c.sp, "lsf", ph, T, R, qdt_flags({{"dual", dual}}), -1, rot, preset, fl);
     const arma::vec he = hold ? arma::vec(n, arma::fill::value(rnd0(0, 10))) : arma::vec(rnd.col(10));
     const arma::mat pl = quadriga_lib::path_loss(c.pl, c.pp, c.sp, fc, T, R, &sf, qd ? arma::vec(n, arma::fill::value(d2d)) : arma::vec(), he);
     arma::cube lsp;
