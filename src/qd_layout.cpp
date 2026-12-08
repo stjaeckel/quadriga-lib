@@ -1507,7 +1507,7 @@ arma::uvec quadriga_lib::set_grip(
     const std::unordered_map<std::string, arma::mat> &args = {},
     const uint_list &i_node = {},
     const double_list &share = {},
-    const flag_list &flags = {"orientation"},
+    const flag_list &flags = {},
     arma::sword seed = -1);
 ```
 
@@ -1519,10 +1519,9 @@ arma::uvec quadriga_lib::set_grip(
 - **`share`** *(optional)* — Weights of no grip, one hand, dual hand, and head and one hand, 4 values >= 0 with a
   positive sum, normalised; empty: 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %,
   13 %); e.g. `{0, 0, 1, 0}` gives all terminals the dual-hand grip
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"orientation"}`;
-  a given list replaces the default list
-  - `"orientation"`: tilt and bank of the grip on all rows of the nodes, heading kept; without it, the orientations
-    stay unchanged
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"fixed"`: the orientations of the nodes stay unchanged; without it, tilt and bank of the grip on all rows of
+    the nodes, heading kept
 - **`seed`** *(optional)* — Seed >= 0; -1 = `layout.seed` if it is set, else the system random device
 
 ## Output:
@@ -1533,7 +1532,7 @@ arma::uvec quadriga_lib::set_grip(
 ```
 // UT side spatial non-stationarity of TR 38.901 Table 7.8-6C, config A
 auto layout = quadriga_lib::generate_layout("UMi", 10, {7e9}, {}, {}, {}, {}, {}, {}, {},
-                                            {}, "percell", 1);
+                                            {}, {}, 1);
 arma::uvec grip = quadriga_lib::set_grip(layout, {{"locations", {1, 7, 3, 5}}});
 ```
 
@@ -1571,8 +1570,8 @@ MD!*/
 arma::uvec quadriga_lib::set_grip(quadriga_lib::layout &layout, const std::unordered_map<std::string, arma::mat> &args, const uint_list &i_node,
                                   const double_list &share, const flag_list &flags, arma::sword seed)
 {
-    flags.check({"orientation"});
-    const bool orientation = flags.has("orientation");
+    flags.check({"fixed"});
+    const bool orientation = !flags.has("fixed");
     if (args.count("grip"))
         throw std::invalid_argument("Input 'args' must not hold 'grip'; set_grip draws it.");
     if (args.count("center_freq"))

@@ -33,10 +33,9 @@ Draw a grip for each terminal of a layout and set its 3GPP-UT antenna and orient
   normalised; `[]` = 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %, 13 %); e.g.
   `[0 0 1 0]` gives all terminals the dual-hand grip; default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'orientation'}`; `{}` = none; a given list
-  replaces the default list
-  - `'orientation'`: tilt and bank of the grip on all rows of the nodes, heading kept; without it, the orientations stay
-    unchanged
+  notes](mex_api.html#sec-general-usage-notes)); default: none
+  - `'fixed'`: the orientations of the nodes stay unchanged; without it, tilt and bank of the grip on all rows of
+    the nodes, heading kept
 - **`seed`** — Seed >= 0; -1 = `layout_in.seed` if it is set, else the system random device; default: -1
 
 ## Outputs:
@@ -94,7 +93,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const auto args = (nrhs < 2) ? std::unordered_map<std::string, arma::mat>() : qd_mex_layout_args(prhs[1], "args");
     const arma::uvec i_node = (nrhs < 3) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[2], "i_node"); // 1-based -> 0-based
     const arma::vec share = qd_mex_layout_vec(nrhs, prhs, 3, "share");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 5) ? nullptr : prhs[4], {"orientation"}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 5) ? nullptr : prhs[4], {}, "flags");
     const arma::sword seed = (nrhs < 6) ? -1 : (arma::sword)qd_mex_get_seed(prhs[5], "seed");
 
     arma::uvec grip;

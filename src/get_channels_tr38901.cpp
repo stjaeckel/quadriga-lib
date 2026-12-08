@@ -68,9 +68,10 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
   `"InF_SH"`, `"InF_DH"` or `"InF_HH"`
 - **`center_freq`** *(optional)* — Carrier frequencies in Hz, strictly ascending; one set of channels per frequency;
   `[n_freq]`
-- **`n_ut`** *(optional)* — UTs per cell (per BS sector); 0 = only the UTs of `ut_pos`, which are then required
-- **`seed`** *(optional)* — Seed of the random numbers: the same seed gives the same drop and channels; -1 = a random seed,
-  which `layout_out.seed` returns
+- **`n_ut`** *(optional)* — UTs per cell (per BS sector), or in total with the flag `"global"`; 0 = only the UTs of
+  `ut_pos`, which are then required
+- **`seed`** *(optional)* — Seed of the random numbers: the same seed gives the same drop and channels; -1 = a random
+  seed, which `layout_out.seed` returns
 
 Optional changes to the scenario layout (defaults in Notes). Give only the values to change; NAN keeps a default.
 [[generate_layout]] describes all values:
@@ -114,6 +115,8 @@ Simulation settings:
   - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause
     7.6.14.1.3; flag `"sns"` of [[init_link_states]]) in the channels and, with `attach` = `"rsrp"`, in the
     choice of the serving sector
+  - `"global"`: `n_ut` UTs in total, uniform over all cells, as in [[generate_layout]]; without it, `n_ut` UTs in
+    each cell
 - **`o2i_low`** *(optional)* — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
   NAN = the TR 38.901 value (50 % in UMa and UMi); no effect for RMa and SMa (one building model); not for InH, InF
 - **`bandwidth`**, **`n_ray_max`** *(optional)* — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB`
@@ -121,8 +124,8 @@ Simulation settings:
   array size counts; wide bands need `output` = `"rays"`: a tap sums rays of different delays
 - **`ut_pos`** *(optional)* — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the
   origin), e.g. a line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the
-  `n_ut` random UTs per cell; with `n_ut` = 0 there are only these. A NaN z gets the usual UT height (Notes); a UT
-  within 1e-4 m of a site or of a wrap image throws; `[3, n_pos]`
+  `n_ut` random UTs (per cell, or in total with `"global"`); with `n_ut` = 0 there are only these. A NaN z gets the
+  usual UT height (Notes); a UT within 1e-4 m of a site or of a wrap image throws; `[3, n_pos]`
 - **`scenpar`** *(optional)* — Overrides of scenario parameters at all BS nodes, as in [[generate_layout]]; e.g.
   with `los` = `"los"`, `{{"GR_enabled", 1.0}, {"NumClusters", 1.0}, {"SF_sigma", 0.0}}` gives the LOS path and its
   ground reflection without shadow fading. The reflection is in the channels and the RSRP, not in the `"large_scale"`
@@ -152,9 +155,9 @@ Simulation settings:
   - `"site"`, `"all"`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
     then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency and link of
     each channel
-  - UTs in order: those of `ut_pos` in column order, then the drop: the first `n_ut` were dropped in cell 0 (site BS1,
-    sector 0), the next `n_ut` in cell 1, …; the serving sector is the one with the highest gain, often not the cell of
-    the drop. The name says it too, e.g. `"BS5:0_UT11"` = site BS5, sector 0, UT 11
+  - UTs in order: those of `ut_pos` in column order, then the drop (without `"global"`): the first `n_ut` were dropped
+    in cell 0 (site BS1, sector 0), the next `n_ut` in cell 1, …; the serving sector is the one with the highest gain,
+    often not the cell of the drop. The name says it too, e.g. `"BS5:0_UT11"` = site BS5, sector 0, UT 11
   - Coefficients and delays per snapshot `[n_ut_port, n_bs_port, n_tap]` (downlink; `"uplink"` swaps the first two)
 
 ## Example:
@@ -197,7 +200,8 @@ auto c4 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {},
   | InF_SL, InF_DH | Hall 120 × 60 × 10 m, 18 BSs 20 m apart | 1.5 m (SL), 8 m (DH) | all | 3 km/h |
   | InF_DL, InF_SH, InF_HH | Hall 300 × 150 × 10 m, 18 BSs 50 m apart | 1.5 m (DL), 8 m (SH, HH) | all | 3 km/h |
 
-  `n_ut` UTs are dropped in each cell (`n_ut_total` = `n_ut` × the number of BS sectors, plus the UTs of `ut_pos`);
+  `n_ut` UTs are dropped in each cell (`n_ut_total` = `n_ut` × the number of BS sectors, plus the UTs of `ut_pos`;
+  with `"global"`, `n_ut` plus the UTs of `ut_pos`);
   with the wrap-around, the outer cells see the interference of a large network, also with one site
 - **Serving sector**: the BS sector with the highest coupling gain (`"large_scale"`, TR 38.901 Table 7.8-1) or RSRP
   (`"rsrp"`, Table 7.8-2) at the first frequency, with its arrays and the first BS port with non-zero weights (no beam selection),
@@ -276,9 +280,9 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         throw std::invalid_argument("Input 'attach' must be 'large_scale' or 'rsrp'.");
     if (links != "serving" && links != "site" && links != "all")
         throw std::invalid_argument("Input 'links' must be 'serving', 'site' or 'all'.");
-    flags.check({"nolinkgain", "uplink", "oxygen", "wrap", "sns"});
+    flags.check({"nolinkgain", "uplink", "oxygen", "wrap", "sns", "global"});
     const bool nolinkgain = flags.has("nolinkgain"), uplink = flags.has("uplink"), oxygen = flags.has("oxygen"), wrap = flags.has("wrap");
-    const bool sns = flags.has("sns");
+    const bool sns = flags.has("sns"), global = flags.has("global");
     if (!std::isnan(o2i_low) && !(o2i_low >= 0.0 && o2i_low <= 1.0))
         throw std::invalid_argument("Input 'o2i_low' must be in [0, 1], or NaN.");
 
@@ -294,7 +298,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     if (scenario == "InF_HH" && los == "nlos")
         throw std::invalid_argument("Input 'los' cannot be 'nlos' for 'InF_HH', which is always LOS.");
 
-    layout L = generate_layout(scenario, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, {}, scenpar, "percell", seed, ut_pos_in);
+    layout L = generate_layout(scenario, n_ut, center_freq, spacing, grid, area, bs, ut, indoor, {}, scenpar, global ? flag_list("global") : flag_list(), seed, ut_pos_in);
     if (!wrap) // The drop is in the wrapped cluster, the links use the real sites
         L.wrap.reset();
     for (const auto &[a, rx] : {std::make_pair(&bs_array, false), std::make_pair(&ut_array, true)})

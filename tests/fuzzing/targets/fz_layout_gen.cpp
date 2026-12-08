@@ -121,7 +121,7 @@ static void stage_layout(fz::input &in)
 
     quadriga_lib::layout L;
     bool ok = false;
-    fz::clean([&] { L = quadriga_lib::generate_layout(type, n_ut, fc, spacing, grid, area, bs, ut, indoor, opt, {}, qdt_flags({{"percell", per_cell}}), seed); ok = true; });
+    fz::clean([&] { L = quadriga_lib::generate_layout(type, n_ut, fc, spacing, grid, area, bs, ut, indoor, opt, {}, qdt_flags({{"global", !per_cell}}), seed); ok = true; });
     if (!ok)
         return;
     fz::clean([&] { L.is_valid(); });
@@ -147,7 +147,7 @@ static void stage_layout(fz::input &in)
             for (auto &v : L.tx.cell)
                 v = in.ConsumeIntegralInRange<unsigned>(0, 2);
         }
-        fz::clean([&] { quadriga_lib::drop_terminals(L, n2, bounds, ut2, ind2, opt2, qdt_flags({{"percell", in.ConsumeBool()}}), in.ConsumeIntegralInRange<int>(-1, 50), ut_pos); });
+        fz::clean([&] { quadriga_lib::drop_terminals(L, n2, bounds, ut2, ind2, opt2, qdt_flags({{"global", in.ConsumeBool()}}), in.ConsumeIntegralInRange<int>(-1, 50), ut_pos); });
         fz::clean([&] { L.is_valid(); });
     }
 
@@ -221,7 +221,7 @@ static void stage_layout(fz::input &in)
             grip_args[in.ConsumeBool() ? "device_size" : "x"] = arma::mat{num(in, 0.0, 0.3), num(in, 0.0, 0.3), num(in, 0.0, 0.3)};
         if (L.center_freq.n_elem == 0 && in.ConsumeBool())
             L.center_freq = arma::vec{3.5e9};
-        fz::clean([&] { quadriga_lib::set_grip(L, grip_args, quadriga_lib::uint_list(idx), share, qdt_flags({{"orientation", in.ConsumeBool()}}), in.ConsumeIntegralInRange<int>(-1, 50)); });
+        fz::clean([&] { quadriga_lib::set_grip(L, grip_args, quadriga_lib::uint_list(idx), share, qdt_flags({{"fixed", in.ConsumeBool()}}), in.ConsumeIntegralInRange<int>(-1, 50)); });
         fz::clean([&] { L.is_valid(); });
     }
 }

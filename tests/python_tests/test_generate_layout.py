@@ -83,7 +83,7 @@ class test_case(unittest.TestCase):
                   flags=[], seed=7)
         L4 = quadriga_lib.layout.generate_layout("UMa", 5, **kw)  # tuples in m and degrees, NaN = preset value
         self.assertEqual(L4["tx"]["pos"].shape, (3, 1))
-        self.assertEqual(L4["rx"]["pos"].shape, (3, 5))  # without "percell": 5 UTs in total
+        self.assertEqual(L4["rx"]["pos"].shape, (3, 5))  # with "global": 5 UTs in total
         self.assertEqual(L4["tx"]["pos"][2, 0], 10)
         npt.assert_allclose(L4["tx"]["orientation"][:, 0], np.array([0, 0, 45]) * d2r, atol=1e-14, rtol=0)  # 30 deg + 15 deg
         npt.assert_allclose(L4["rx"]["orientation"][:2], [np.zeros(5), np.full(5, 90 * d2r)], atol=1e-14, rtol=0)
@@ -99,7 +99,7 @@ class test_case(unittest.TestCase):
         self.assertTrue(same(Ln, Lh))
         L5 = quadriga_lib.layout.generate_layout("UMa", np.int32(5), spacing=np.array([1000, np.nan], dtype=np.float32),
                                                  grid=(0, np.nan, 1), bs=[10, np.nan, 15], ut=[np.nan] * 3 + [0, 90],
-                                                 flags=[], seed=np.int8(7))
+                                                 flags="global", seed=np.int8(7))
         self.assertTrue(same(L5, L4))
         L6 = quadriga_lib.layout.generate_layout("UMa", n_ut=5, **kw)  # n_ut by keyword
         self.assertTrue(same(L6, L4))

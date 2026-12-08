@@ -84,7 +84,7 @@ TEST_CASE("get_channels_tr38901 - the manual path with the same seed")
     const auto ch = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, n_ut, 7, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto", "taps",
                                                        "large_scale", "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, &gain, &Lo, &chan_ind);
 
-    quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", n_ut, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 7);
+    quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", n_ut, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, 7);
     quadriga_lib::set_antenna(L, bs(), {});
     quadriga_lib::set_antenna(L, ut(), "rx");
     quadriga_lib::init_link_states(L, "38.901");
@@ -113,8 +113,8 @@ TEST_CASE("get_channels_tr38901 - the manual path with the same seed")
     quadriga_lib::layout Lo2;
     const auto ch2 = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, n_ut, 7, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto", "taps",
                                                         "large_scale", "serving", "wrap", NAN, 0.0, 100, P, {}, {}, &gain2, &Lo2);
-    quadriga_lib::layout M = quadriga_lib::generate_layout("UMa", 0, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 7);
-    quadriga_lib::drop_terminals(M, n_ut, {}, {}, {}, {}, "percell", 7, P);
+    quadriga_lib::layout M = quadriga_lib::generate_layout("UMa", 0, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, 7);
+    quadriga_lib::drop_terminals(M, n_ut, {}, {}, {}, {}, {}, 7, P);
     quadriga_lib::set_antenna(M, bs(), {});
     quadriga_lib::set_antenna(M, ut(), "rx");
     quadriga_lib::init_link_states(M, "38.901");
@@ -255,7 +255,7 @@ TEST_CASE("get_channels_tr38901 - the first BS port with non-zero weights select
     // Beam 0 is disabled and keeps its port with zero weights: the sectors and gains are those of attach_terminals with port
     // 1, for both rules; every choice of links works. Without any active port the call throws
     auto a = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 1}, {}, {}, {1, 1}, {{arma::datum::nan, 0.0}, {6.0, 0.0}});
-    quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 2, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 7);
+    quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 2, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, {}, 7);
     quadriga_lib::set_antenna(L, a, {});
     quadriga_lib::set_antenna(L, ut(), "rx");
     quadriga_lib::init_link_states(L, "38.901");
@@ -302,7 +302,7 @@ TEST_CASE("get_channels_tr38901 - the layout tuples reach generate_layout")
     const auto ch = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 3, 5, {200.0}, {0.0, NAN, 1.0}, {}, {30.0}, {1.8}, {0.0},
                                                        {}, "", "auto", "taps", "large_scale", "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, &gain, &Lo);
     const quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 3, {3.5e9}, {200.0}, {0.0, NAN, 1.0}, {}, {30.0}, {1.8}, {0.0},
-                                                                 {}, {}, "percell", 5);
+                                                                 {}, {}, {}, 5);
     REQUIRE(ch.size() == 3);
     CHECK(gain.n_cols == 1);
     CHECK(arma::approx_equal(Lo.tx.pos, L.tx.pos, "absdiff", 0.0));
@@ -533,7 +533,7 @@ TEST_CASE("get_channels_tr38901 - oxygen in the attachment and the channels, off
     for (const std::string rule : {"large_scale", "rsrp"})
     {
         const arma::vec fc = rule == "rsrp" ? arma::vec{60.0e9} : arma::vec{60.0e9, 65.0e9};
-        quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 1, fc, {}, {1.0, NAN, 1.0}, {}, {}, {}, {}, {}, {}, "percell", 27);
+        quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 1, fc, {}, {1.0, NAN, 1.0}, {}, {}, {}, {}, {}, {}, {}, 27);
         quadriga_lib::set_antenna(L, bs(), {});
         quadriga_lib::set_antenna(L, ut(), "rx");
         quadriga_lib::init_link_states(L, fc.n_elem > 1 ? "38.901_MF" : "38.901");
@@ -685,7 +685,7 @@ TEST_CASE("get_channels_tr38901 - scenpar overrides the scenario parameters of a
           "Site 'BS1': Value of 'NumClusters_min' must not exceed 'NumClusters'.");
 
     // Per site: a NumClusters_min set at one site applies there only; NaN at the others lets them go below the conf value
-    quadriga_lib::layout G = quadriga_lib::generate_layout("UMa", 1, {3.5e9}, {}, {1.0}, {}, {}, {}, {}, {}, {{"NumClusters", 1.0}}, "percell", 1);
+    quadriga_lib::layout G = quadriga_lib::generate_layout("UMa", 1, {3.5e9}, {}, {1.0}, {}, {}, {}, {}, {}, {{"NumClusters", 1.0}}, {}, 1);
     auto set_min = [&](double v)
     {
         arma::vec m(G.tx.n_node(), arma::fill::value(arma::datum::nan));
@@ -843,7 +843,7 @@ TEST_CASE("get_channels_tr38901 - input validation")
     CHECK(thr("UMa", 0, g0, {}, {}, "auto", "taps", "large_scale", NAN) == "Input 'n_ut' must be at least 1 when 'ut_pos' is empty.");
     CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 1, 1, {}, g0, {}, {}, {}, {}, {}, "", "auto", "taps",
                                                                     "large_scale", "serving", {"wrap", "bogus"}); }) ==
-          "Input 'flags' has the unknown flag 'bogus'; allowed: 'nolinkgain', 'uplink', 'oxygen', 'wrap', 'sns'.");
+          "Input 'flags' has the unknown flag 'bogus'; allowed: 'nolinkgain', 'uplink', 'oxygen', 'wrap', 'sns', 'global'.");
     auto pos = [](const arma::mat &P)
     {
         return qd_layout_throws([&] { quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 0, 1, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto",
@@ -917,4 +917,16 @@ TEST_CASE("get_channels_tr38901 - sns: visibility regions at the BS arrays")
     for (size_t i = 0; i < s0.size(); ++i)
         e = std::max(e, arma::abs(s0[i].coeff[0] - s1[i].coeff[0]).max() / arma::abs(s0[i].coeff[0]).max());
     CHECK(e < 1e-12);
+}
+
+TEST_CASE("get_channels_tr38901 - global: n_ut UTs in total instead of per cell")
+{
+    // One site of 3 sectors: 4 UTs per cell gives 12 channels, with "global" 4
+    auto call = [](const quadriga_lib::flag_list &f)
+    {
+        return quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 4, 5, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto", "taps",
+                                                  "large_scale", "serving", f);
+    };
+    CHECK(call({}).size() == 12);
+    CHECK(call("global").size() == 4);
 }

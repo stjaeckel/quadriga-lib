@@ -149,10 +149,10 @@ layout_out, grip = quadriga_lib.layout.set_grip( layout_in, args, *, i_node, sha
 - **`share`** — Weights of no grip, one hand, dual hand, and head and one hand, `(4,)`, >= 0 with a positive sum,
   normalised; `None`: 0.1, 0.522, 0.261, 0.117 (Table 7.6.14.2-1: 90 % with a grip, of these 58 %, 29 %, 13 %);
   e.g. `[0, 0, 1, 0]` gives all terminals the dual-hand grip; default: `None`
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = `["orientation"]`; a given list replaces the default list
-  - `"orientation"`: tilt and bank of the grip on all rows of the nodes, heading kept; without it, the orientations
-    stay unchanged
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
+  default: none
+  - `"fixed"`: the orientations of the nodes stay unchanged; without it, tilt and bank of the grip on all rows of
+    the nodes, heading kept
 - **`seed`** — Seed >= 0; -1 = `layout_in["seed"]` if it is set, else the system random device; default: -1
 - **`strict`** — `True` / `False`: reject / ignore unknown keys of `layout_in`; `None`: the key `strict` of each dict
   decides (missing: reject); default: `None`
@@ -210,7 +210,7 @@ py::tuple set_grip(const py::dict &layout_in,
     auto lay = qd_python_dict2layout(layout_in, false, "layout_in", strict);
     const auto i_node_a = qd_python_numpy2arma_Col<arma::uword>(i_node, true, false, "i_node");
     const auto share_a = qd_python_numpy2arma_Col<double>(share, true, false, "share");
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"orientation"}, "flags");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
     const arma::uvec grip = quadriga_lib::set_grip(lay, qd_pl_args(args, "args"), i_node_a, share_a, flags_l, (arma::sword)seed);
     return py::make_tuple(qd_python_layout2dict(lay), qd_python_copy2numpy<arma::uword, py::ssize_t>(&grip));
 }

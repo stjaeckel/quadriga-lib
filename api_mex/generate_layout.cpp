@@ -37,7 +37,7 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
   | `InF_DL`, `InF_SH`, `InF_HH` | Hall of 300 × 150 × 10 m, 6 × 3 BSs at 50 m spacing, BS height 1.5 m (DL), 8 m (SH, HH) |
   | `M.2412_InH`, `M.2412_DenseUrban`, `M.2412_Rural`, `M.2412_UrbanMacro` | Test environments of Report ITU-R M.2412-0 (see Notes) |
   | `37.885_Urban`, `37.885_Highway` | Roads and vehicles of TR 37.885, no BSs (see Notes) |
-- **`n_ut`** — UTs per cell (flag `'percell'`) or in total, at most 1e7 in total; 0 = no UTs; default: 0
+- **`n_ut`** — UTs per cell, or in total with the flag `'global'`, at most 1e7 in total; 0 = no UTs; default: 0
 - **`center_freq`** — Simulation frequencies (bands) in [Hz], finite, positive and strictly ascending, stored as
   `layout.center_freq`; default: `[]` (not set)
 - **`spacing`** — `[d_x, d_y]` in [m], > 0: the ISD of a hexagonal preset (`d_y` not used), the spacing of the indoor
@@ -65,10 +65,9 @@ layout = quadriga_lib.generate_layout( type, n_ut, center_freq, spacing, grid, a
   Fields that the layout functions do not read (`IO_state_lambda`, `O2I_d2D_in_max`) raise an error; not for the
   road presets; default: `[]`
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'percell'}`; `{}` = none; a given list
-  replaces the default list
-  - `'percell'`: `n_ut` UTs in each cell; without it, `n_ut` UTs uniform over all cells; no effect for the TR 37.885
-    presets
+  notes](mex_api.html#sec-general-usage-notes)); default: none
+  - `'global'`: `n_ut` UTs in total, uniform over all cells; without it, `n_ut` UTs in each cell; no effect for the TR
+    37.885 presets
 - **`seed`** — Seed >= 0; -1 = system random device; default: -1
 - **`ut_pos`** — UTs at given positions in [m], e.g. a line of positions from a site. They come first (`UT1`, `UT2`, …
   in column order), followed by the `n_ut` random UTs; with `n_ut` = 0 there are only these. A NaN z gets the usual UT
@@ -172,7 +171,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec ut = qd_mex_layout_vec(nrhs, prhs, 7, "ut"), indoor = qd_mex_layout_vec(nrhs, prhs, 8, "indoor");
     const auto options = (nrhs < 10) ? std::unordered_map<std::string, std::vector<double>>() : qd_mex_layout_options(prhs[9], "options");
     const auto scenpar = (nrhs < 11) ? std::unordered_map<std::string, double>() : qd_mex_struct2scenpar(prhs[10], "scenpar");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 12) ? nullptr : prhs[11], {"percell"}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 12) ? nullptr : prhs[11], {}, "flags");
     const arma::sword seed = (nrhs < 13) ? -1 : (arma::sword)qd_mex_get_seed(prhs[12], "seed");
     const arma::mat ut_pos = (nrhs < 14) ? arma::mat() : qd_mex_get_Mat<double>(prhs[13], false, "ut_pos");
 

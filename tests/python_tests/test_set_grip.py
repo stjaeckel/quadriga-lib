@@ -46,14 +46,14 @@ class test_set_grip(unittest.TestCase):
 
     def test_optional_inputs(self):
         L = layout()
-        L2, grip = qd.layout.set_grip(L, {"res": 45}, i_node=[0, 2], share=[0, 0, 1, 0], flags=[], seed=1)
+        L2, grip = qd.layout.set_grip(L, {"res": 45}, i_node=[0, 2], share=[0, 0, 1, 0], flags="fixed", seed=1)
         npt.assert_array_equal(np.flatnonzero(grip), [0, 2])                 # 0-based nodes
         npt.assert_array_equal(grip[[0, 2]], [2, 2])
         npt.assert_array_equal(L2["rx"]["orientation"], L["rx"]["orientation"])
         L3, g3 = qd.layout.set_grip(L, {"res": 45}, i_node=1, share=np.array([0.0, 0.0, 0.0, 5.0]), seed=1)
         self.assertEqual(g3[1], 3)
         L4, g4 = qd.layout.set_grip(L)                                       # defaults: TR shares, layout seed
-        L5, g5 = qd.layout.set_grip(L, None, share=[0.1, 0.522, 0.261, 0.117], flags="orientation", seed=L["seed"])
+        L5, g5 = qd.layout.set_grip(L, None, share=[0.1, 0.522, 0.261, 0.117], flags=None, seed=L["seed"])
         npt.assert_array_equal(g4, g5)
         npt.assert_array_equal(L4["rx"]["orientation"], L5["rx"]["orientation"])
         self.assertTrue(np.any(L4["rx"]["orientation"] != L["rx"]["orientation"]))

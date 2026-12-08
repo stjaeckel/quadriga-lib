@@ -25,12 +25,12 @@ assertEqual( again, grip );
 assertTrue( any( other ~= grip ) );                                                % the seed is used
 
 %% Optional inputs: 1-based nodes, weights, no orientation
-[ L3, g3 ] = quadriga_lib.set_grip( L, struct( 'res', 45 ), [ 1 3 ], [ 0 0 1 0 ], {}, 1 );
+[ L3, g3 ] = quadriga_lib.set_grip( L, struct( 'res', 45 ), [ 1 3 ], [ 0 0 1 0 ], 'fixed', 1 );
 assertEqual( find( g3 )', [ 1 3 ] );
 assertEqual( double( g3( [ 1 3 ] ) )', [ 2 2 ] );
 assertEqual( L3.rx.orientation, L.rx.orientation );
 [ L4, g4 ] = quadriga_lib.set_grip( L );                                            % defaults: TR shares, layout seed
-[ L5, g5 ] = quadriga_lib.set_grip( L, [], [], [ 0.1 0.522 0.261 0.117 ], 'orientation', L.seed );
+[ L5, g5 ] = quadriga_lib.set_grip( L, [], [], [ 0.1 0.522 0.261 0.117 ], [], L.seed );
 assertEqual( g4, g5 );
 assertEqual( L4.rx.orientation, L5.rx.orientation );
 assertTrue( any( L4.rx.orientation(:) ~= L.rx.orientation(:) ) );
