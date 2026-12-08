@@ -101,7 +101,7 @@ Simulation settings:
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: `{}`
 
 ## Outputs:
-- **`chan`** — Channels as struct array, fields in [[channel]]; what taps and rays hold: [[gbsm_single_link_channel]]
+- **`chan`** — Channels as struct array, fields in [[channel]]; what taps and rays hold: [[gbsm_channel]]
   - `'serving'`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan(i_ut + (i_freq - 1) * n_ut_total)`, 1-based
   - `'site'`, `'all'`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
     then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency and link of

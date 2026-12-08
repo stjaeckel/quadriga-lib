@@ -839,8 +839,7 @@ static inline quadriga_lib::gbsm_rays qd_python_dict2gbsm_rays(const py::dict &d
 // - 'vis_region' [4, n_ray, n_freq] if 'has_vis'
 // - The other keys are empty arrays ('gr_eps' complex, 'fallback' uint32); the caller sets 'method' after the call
 static inline py::list qd_python_init_gbsm_rays(arma::uword n_link, arma::uword n_ray, arma::uword n_freq, bool has_gr,
-                                         bool has_scatterers, std::vector<quadriga_lib::gbsm_rays> &rays,
-                                         bool has_vis = false)
+                                                std::vector<quadriga_lib::gbsm_rays> &rays, bool has_vis = false)
 {
     py::list out;
     rays.clear();
@@ -864,13 +863,7 @@ static inline py::list qd_python_init_gbsm_rays(arma::uword n_link, arma::uword 
         d["path_type"] = qd_python_init_output(n_ray, &r.path_type);
         d["tap"] = qd_python_init_output(n_ray, &r.tap);
         d["gr_eps"] = has_gr ? py::object(qd_python_init_output(n_freq, &r.gr_eps)) : py::object(py::array_t<std::complex<double>>(0));
-        if (has_scatterers)
-        {
-            d["fbs_pos"] = qd_python_init_output(n3, n_ray, &r.fbs_pos);
-            d["lbs_pos"] = qd_python_init_output(n3, n_ray, &r.lbs_pos);
-        }
-        else
-            d["fbs_pos"] = py::array_t<double>(0), d["lbs_pos"] = py::array_t<double>(0);
+        d["fbs_pos"] = py::array_t<double>(0), d["lbs_pos"] = py::array_t<double>(0);
         d["fallback"] = py::array_t<unsigned>(0);
         d["vis_region"] = has_vis ? py::object(qd_python_init_output((arma::uword)4, n_ray, n_freq, &r.vis_region)) : py::object(py::array_t<double>(0));
         out.append(d);

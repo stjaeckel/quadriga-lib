@@ -2,10 +2,10 @@
 % Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 % Part of quadriga-lib — see LICENSE for terms.
 
-function test_gbsm_rays_from_paths
-% MEX interface test for quadriga_lib.gbsm_rays_from_paths.
+function test_gbsm_paths2rays
+% MEX interface test for quadriga_lib.gbsm_paths2rays.
 % Scope: argument and output handling, ray struct fields, codes, error paths.
-% Physics validation lives in the Catch2 suite (test_gbsm_rays_from_paths.cpp).
+% Physics validation lives in the Catch2 suite (test_gbsm_paths2rays.cpp).
 
 %% Setup: LOS, GR and NLOS path of one link at two frequencies
 c0 = 299792458;
@@ -24,7 +24,7 @@ fields = { 'method', 'tx_pos', 'rx_pos', 'center_freq', 'delay', 'power', 'aod',
     'polmat', 'path_type', 'tap', 'gr_eps', 'fbs_pos', 'lbs_pos', 'fallback', 'vis_region' };
 
 %% Basic call and values
-rays = quadriga_lib.gbsm_rays_from_paths( fc, tx, rx, fb, lb, pg, pl, M, 'quadriga', pt );
+rays = quadriga_lib.gbsm_paths2rays( fc, tx, rx, fb, lb, pg, pl, M, 'quadriga', pt );
 assertEqual( fieldnames(rays)', fields );
 assertEqual( size(rays), [1, 1] );
 assertEqual( rays.method, 'quadriga' );
@@ -56,25 +56,25 @@ assertElementsAlmostEqual( f2, fb, 'absolute', 1e-12 );
 assertEqual( p2, uint32( pt ) );
 
 %% Optional inputs: method, path_type, tap, gr_eps
-r2 = quadriga_lib.gbsm_rays_from_paths( fc, tx, rx, fb(:, [1 3]), lb(:, [1 3]), pg([1 3], :), pl([1 3]), ...
+r2 = quadriga_lib.gbsm_paths2rays( fc, tx, rx, fb(:, [1 3]), lb(:, [1 3]), pg([1 3], :), pl([1 3]), ...
     M(:, [1 3], :) );
 assertEqual( r2.method, 'quadriga' );
 assertEqual( r2.path_type, uint32( [0; 2] ) );                                % LOS by geometry
 assertEqual( r2.tap, uint32( [0; 6] ) );
-r3 = quadriga_lib.gbsm_rays_from_paths( fc, tx, rx, fb(:, [1 3]), lb(:, [1 3]), pg([1 3], :), pl([1 3]), ...
+r3 = quadriga_lib.gbsm_paths2rays( fc, tx, rx, fb(:, [1 3]), lb(:, [1 3]), pg([1 3], :), pl([1 3]), ...
     M(:, [1 3], :), [], [], [], [] );
 assertEqual( r3, r2 );
-r4 = quadriga_lib.gbsm_rays_from_paths( fc, tx, rx, fb, lb, pg, pl, M, '38.901', int32( pt ), [ 5; 3; 0 ], ...
+r4 = quadriga_lib.gbsm_paths2rays( fc, tx, rx, fb, lb, pg, pl, M, '38.901', int32( pt ), [ 5; 3; 0 ], ...
     complex( [ 5, 7 ], [ 0.1, 0.2 ] ) );
 assertEqual( r4.method, '38.901' );
 assertEqual( r4.tap, uint32( [5; 3; 0] ) );                                   % codes, not shifted
 assertEqual( r4.gr_eps, [ 5; 7 ] + 1j * [ 0.1; 0.2 ] );
-r6 = quadriga_lib.gbsm_rays_from_paths( fc, tx, rx, fb, lb, pg, pl, M, '38.901', uint8( pt ), int16( [ 5; 3; 0 ] ), ...
+r6 = quadriga_lib.gbsm_paths2rays( fc, tx, rx, fb, lb, pg, pl, M, '38.901', uint8( pt ), int16( [ 5; 3; 0 ] ), ...
     complex( [ 5, 7 ], [ 0.1, 0.2 ] ) );
 assertEqual( r6, r4 );                                                        % integer codes of any real class
 
 %% A link without paths
-r7 = quadriga_lib.gbsm_rays_from_paths( fc, tx, rx, zeros( 3, 0 ), zeros( 3, 0 ), zeros( 0, 2 ), zeros( 0, 1 ), ...
+r7 = quadriga_lib.gbsm_paths2rays( fc, tx, rx, zeros( 3, 0 ), zeros( 3, 0 ), zeros( 0, 2 ), zeros( 0, 1 ), ...
     zeros( 8, 0, 2 ) );
 assertTrue( isempty(r7.delay) && isempty(r7.path_type) );
 assertEqual( { size(r7.power), size(r7.fbs_pos), size(r7.polmat, 1), size(r7.polmat, 2) }, { [0, 2], [3, 0], 8, 0 } );
@@ -82,32 +82,32 @@ assertEqual( r7.center_freq, fc );
 assertTrue( isempty( quadriga_lib.ssf_paths( r7, [0; 0], 'drift' ) ) );
 
 %% Outputs and type handling
-quadriga_lib.gbsm_rays_from_paths( fc, tx, rx, fb, lb, pg, pl, M, 'quadriga', pt );
-r5 = quadriga_lib.gbsm_rays_from_paths( fc', tx', single( rx ), fb, lb, pg, pl', M, 'quadriga', pt' );
+quadriga_lib.gbsm_paths2rays( fc, tx, rx, fb, lb, pg, pl, M, 'quadriga', pt );
+r5 = quadriga_lib.gbsm_paths2rays( fc', tx', single( rx ), fb, lb, pg, pl', M, 'quadriga', pt' );
 assertEqual( r5.delay, rays.delay );
 assertEqual( r5.rx_pos, rx );
 
 %% Errors
-assert_throws( @() quadriga_lib.gbsm_rays_from_paths( fc, tx, rx, fb, lb, pg, pl ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.gbsm_rays_from_paths( fc, tx, rx, fb, lb, pg, pl, M, [], [], [], [], 1 ), ...
+assert_throws( @() quadriga_lib.gbsm_paths2rays( fc, tx, rx, fb, lb, pg, pl ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.gbsm_paths2rays( fc, tx, rx, fb, lb, pg, pl, M, [], [], [], [], 1 ), ...
     'Wrong number of input arguments.' );
 assert_throws( @() out2( fc, tx, rx, fb, lb, pg, pl, M ), 'Wrong number of output arguments.' );
-assert_throws( @() quadriga_lib.gbsm_rays_from_paths( fc, tx, rx, fb(:, [1 1]), lb(:, [1 1]), pg(1:2, :), [d; d], ...
+assert_throws( @() quadriga_lib.gbsm_paths2rays( fc, tx, rx, fb(:, [1 1]), lb(:, [1 1]), pg(1:2, :), [d; d], ...
     M(:, 1:2, :) ), 'More than one path matches the LOS geometry; pass ''path_type''.' );
-assert_throws( @() quadriga_lib.gbsm_rays_from_paths( fc, tx, rx, fb, lb, pg, pl, M, [], pt, [], [ 5; 7; 9 ] ), ...
+assert_throws( @() quadriga_lib.gbsm_paths2rays( fc, tx, rx, fb, lb, pg, pl, M, [], pt, [], [ 5; 7; 9 ] ), ...
     'Input ''gr_eps'' must have n_freq elements.' );                                               % C++
 lz = lb;
 lz(3, 2) = 0.01;
-assert_throws( @() quadriga_lib.gbsm_rays_from_paths( fc, tx, rx, lz, lz, pg, pl, M, [], pt ), ...
+assert_throws( @() quadriga_lib.gbsm_paths2rays( fc, tx, rx, lz, lz, pg, pl, M, [], pt ), ...
     'Input ''lbs_pos'' must have z = 0' );
-assert_throws( @() quadriga_lib.gbsm_rays_from_paths( 0 * fc, tx, rx, fb, lb, pg, pl, M ), ...
+assert_throws( @() quadriga_lib.gbsm_paths2rays( 0 * fc, tx, rx, fb, lb, pg, pl, M ), ...
     'Input ''center_freq'' must be finite and > 0.' );
 
 end
 
 % Request 2 outputs so that the output-count guard fires
 function out2(varargin)
-[~, ~] = quadriga_lib.gbsm_rays_from_paths( varargin{:} ); %#ok<ASGLU>
+[~, ~] = quadriga_lib.gbsm_paths2rays( varargin{:} ); %#ok<ASGLU>
 end
 
 % Assert that fn() raises an error whose message contains expected (substring).

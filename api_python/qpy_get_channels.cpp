@@ -208,7 +208,7 @@ coeff, delay, rx_Doppler = quadriga_lib.channel.planar( tx_array, rx_array, tx_p
   - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
-  element pairs before the port weights (e.g. the visibility regions of [[gbsm.single_link_channel]]); finite (Notes);
+  element pairs before the port weights (e.g. the visibility regions of [[gbsm.channel]]); finite (Notes);
   `(n_tx_elements, n_path)`; vector form: the same for all snapshots; default: `None` = 1
 - **`use_kernel`** — Kernel of the antenna interpolation: 0 = auto (GENERIC in this version), 1 = GENERIC, 2 = AVX2
   (single-precision arithmetic; raises if unavailable); `int`; default: 0
@@ -392,7 +392,7 @@ coeff, delay, aod, eod, aoa, eoa = quadriga_lib.channel.spherical( ..., angles=T
   - `"absolute"`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
-  element pairs before the port weights (e.g. the visibility regions of [[gbsm.single_link_channel]]); finite (Notes);
+  element pairs before the port weights (e.g. the visibility regions of [[gbsm.channel]]); finite (Notes);
   `(n_tx_elements, n_path)`; vector form: the same for all snapshots; default: `None` = 1
 - **`angles`** — Also return the angles; `False` saves their memory and, with port weights, the time to compute them for
   the ports; default: `False`
@@ -1097,7 +1097,7 @@ Simulation settings:
   (missing: reject); default: `None`
 
 ## Outputs:
-- **`chan`** — Channels as channel dicts, keys in [[channel]]; what taps and rays hold: [[gbsm.single_link_channel]]
+- **`chan`** — Channels as channel dicts, keys in [[channel]]; what taps and rays hold: [[gbsm.channel]]
   - `"serving"`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan[i_ut + i_freq * n_ut_total]`, 0-based
   - `"site"`, `"all"`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
     then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency and link of

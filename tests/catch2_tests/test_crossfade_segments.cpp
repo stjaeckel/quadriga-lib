@@ -170,7 +170,7 @@ std::vector<weight_t> weights(const ch_t &c, arma::uword s, const ch_t &A, arma:
 }
 } // namespace
 
-TEST_CASE("crossfade_segments - one segment reproduces the input, its taps are those of gbsm_single_link_channel")
+TEST_CASE("crossfade_segments - one segment reproduces the input, its taps are those of gbsm_channel")
 {
     const ch_t X = tr_channel("UMa_LOS", 4711, 6, "rays"), T = tr_channel("UMa_LOS", 4711, 6, "taps");
     const ch_t r = quadriga_lib::crossfade_segments({X}, "rays", arma::uvec{0}), t = quadriga_lib::crossfade_segments({X}, {}, arma::uvec{0});

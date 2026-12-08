@@ -101,64 +101,69 @@ SECTION!*/
 
 /*!MD
 # los_probability
-LOS probability of a set of links, TR 38.901 Table 7.4.2-1 and other named models
+Probability that a link has line of sight between BS and UT
 
-- The probability that a link has line of sight (LOS) between BS and UT, from its 2D distance and the BS and UT heights,
-  by the model of TR 38.901 Table 7.4.2-1, TR 38.811 (satellites) or another model named by `model`
-- Draw the LOS state of each link against it with spatially correlated random values at the decorrelation distance
-  `LOS_state_lambda` (section overview, workflow step 2); the draw is the caller's
-- On request also the soft LOS state of TR 38.901 eq. (7.6-18), a value in [0, 1] that blends the LOS and NLOS channels
-  of a link near the LOS boundary
+- Computes the probability that each link has line of sight (LOS) between BS and UT from the BS and UT heights and the
+  2D distance, by the model named in `model`.
+- The function does not draw the LOS state. To draw it, take a spatially correlated Uniform(0,1) value per link, e.g.
+  from [[sos_rand]] at the decorrelation distance `LOS_state_lambda` of the scenario; the link is LOS where the value is
+  below `p_los`.
+- With `rnd_g` and `center_freq`, it also gives the soft LOS state of TR 38.901 eq. (7.6-18), a value in [0, 1] that
+  blends the LOS and NLOS channels of a link near the LOS boundary.
 
 ## Declaration:
 ```
 arma::vec quadriga_lib::los_probability(
     const std::string &model,
-    const arma::vec &d2d_out,
     const double_list &h_bs,
     const double_list &h_ut,
-    double d_clutter = NAN,
-    double r_clutter = NAN,
-    double h_clutter = NAN,
-    const arma::vec &rnd_g = {},
+    const double_list &d2d_out,
+    const double_list &clutter = {},
+    const double_list &rnd_g = {},
     const double_list &center_freq = {},
-    arma::mat *los_soft = nullptr);
+    arma::mat *soft_los = nullptr);
 ```
 
 ## Inputs:
-- **`model`** — Model name: `RMa`, `UMi`, `UMa`, `InH_Mixed`, `InH_Open`, `InF_SL`, `InF_DL`, `InF_SH`, `InF_DH`,
-  `InF_HH`, `SMa`, `38.811_DenseUrban`, `38.811_Urban`, `38.811_Suburban`, `38.811_Rural`, `QuaDRiGa_Industrial`, `LOS`,
-  `NLOS`
-- **`d2d_out`** — 2D outdoor distance in [m], finite and >= 0: `d2D - d2d_in` for O2I UTs, clamped at 0 by the caller;
-  the 2D distance in indoor scenarios; `[n_link]`
+- **`model`** — Model name, by family:
+  - TR 38.901 Table 7.4.2-1: `UMa`, `UMi`, `RMa`, `SMa`, `InH_Open`, `InH_Mixed`, `InF_SL`, `InF_DL`, `InF_SH`,
+    `InF_DH`, `InF_HH`
+  - TR 38.811 Table 6.6.1-1 (satellites): `38.811_DenseUrban`, `38.811_Urban`, `38.811_Suburban`, `38.811_Rural`
+  - Other: `QuaDRiGa_Industrial`, `LOS` (always 1), `NLOS` (always 0)
 - **`h_bs`** — BS height in [m], finite; `[n_link]` or `[1]` for all links
 - **`h_ut`** — UT height in [m], finite; `[n_link]` or `[1]` for all links
-- **`d_clutter`** *(optional)* — Clutter size in [m] of the InF and SMa models; NaN or <= 0: TR default (InF-SL and
-  InF-SH 10 m, InF-DL and InF-DH 2 m, SMa 30 m); infinite values throw
-- **`r_clutter`** *(optional)* — Clutter density of the InF models (default 0.2 for SL and SH, 0.6 for DL and DH),
-  vegetation density of SMa (default 0; 0.1 sparse, 0.2 dense); in [0, 1); NaN = default
-- **`h_clutter`** *(optional)* — Clutter height in [m] of InF-SH (default 2 m) and InF-DH (6 m), >= 0; NaN = default.
-  The other models ignore the clutter arguments, which are validated for every model
-- **`rnd_g`** *(optional)* — Normal(0,1) value per link, G of eq. (7.6-18); required with `los_soft`; `[n_link]`
-- **`center_freq`** *(optional)* — Carrier frequencies in [Hz], finite and > 0; required with `los_soft`; `[n_freq]`
+- **`d2d_out`** — 2D outdoor distance in [m], finite and >= 0: `max(d2D - d2d_in, 0)` for O2I UTs (see [[o2i_loss]]), the 2D distance in indoor scenarios; its length is the number of links `n_link`; `[n_link]`
+- **`clutter`** *(optional)* — Clutter parameters of the InF and SMa models, up to three values
+  `{d_clutter, r_clutter, h_clutter}`; a missing value or NaN selects the TR default; the other models ignore them, but
+  they are checked for every model
+  - `d_clutter`: clutter size in [m], finite; values <= 0 also select the default (InF-SL and InF-SH 10 m, InF-DL and
+    InF-DH 2 m, SMa 30 m)
+  - `r_clutter`: clutter density of InF (default 0.2 for SL and SH, 0.6 for DL and DH) or vegetation density of SMa
+    (default 0; 0.1 sparse, 0.2 dense); in [0, 1)
+  - `h_clutter`: clutter height in [m] of InF-SH (default 2 m) and InF-DH (default 6 m); >= 0
+- **`rnd_g`** *(optional)* — Normal(0,1) value per link, G of eq. (7.6-18); required with `soft_los`; `[n_link]`
+- **`center_freq`** *(optional)* — Carrier frequencies in [Hz], finite and > 0; required with `soft_los`; `[n_freq]`
 
 ## Output:
-- **`los_soft`** *(optional)* — Soft LOS state in [0, 1]; `> 0.5` exactly when `rnd_g > -F(p_los)` of eq. (7.6-18),
-  which has the probability `p_los`; `[n_link, n_freq]`
+- **`soft_los`** *(optional)* — Soft LOS state in [0, 1]; `> 0.5` exactly when `rnd_g > -F(p_los)` of eq. (7.6-18), F the inverse standard-normal CDF, which has the probability `p_los`; `[n_link, n_freq]`
 
 ## Returns:
 - LOS probability `p_los` in [0, 1]; `[n_link]`
 
 ## Notes:
-- **TR 38.901 models**: v19.5.0 Table 7.4.2-1 (`InH_Mixed`, `InH_Open`: mixed and open office). Where the table leaves
-  cases open: all results are limited to [0, 1]; UMa uses `C' = 1` for `hUT > 23` m; InF-SH and InF-DH give 1 for
-  `hUT >= h_clutter` and the rule of InF-SL and InF-DL for `hBS <= hUT`; SMa gives 1 for `hBS <= hUT` and uses
-  `max(h_x - hUT, 0)` in all three terms (the TR only in the residential term; equal for `hUT < 15` m)
-- **`38.811_*`**: TR 38.811 Table 6.6.1-1 over the elevation `atan2(hBS, d2d_out)`, linearly interpolated; `Suburban`
-  and `Rural` share one table
-- **Other models**: `QuaDRiGa_Industrial`: `min(1, exp(-(d2d_out + 20)/80)·exp(min(hBS, 8)/5 - 1))`; `LOS`: 1; `NLOS`: 0
-- **InF correlation distance**: the `LOS_state_lambda` of the InF conf files is `d_clutter/2` of the TR defaults; with
-  another `d_clutter` pass a matching correlation distance
+- **TR 38.901 models**:
+  - v19.5.0 Table 7.4.2-1; `InH_Open` and `InH_Mixed` are the open and mixed office
+  - All results are limited to [0, 1].
+  - UMa uses `C' = 1` for `hUT > 23` m, which the table leaves open.
+  - SMa gives 1 for `hBS <= hUT` (open in the table) and uses `max(h_x - hUT, 0)` in all three terms (the TR only in
+    the residential term; equal for `hUT < 15` m).
+  - InF-SH and InF-DH give 1 for `hUT >= h_clutter` and use the rule of InF-SL and InF-DL for `hBS <= hUT` (both open
+    in the table).
+  - Decorrelation distance of InF: the `LOS_state_lambda` of the InF conf files is `d_clutter/2` of the TR defaults;
+    with another `d_clutter`, draw the LOS state at a matching decorrelation distance.
+- **TR 38.811 models**: Table 6.6.1-1 over the elevation `atan2(hBS, d2d_out)`, linearly interpolated; `Suburban` and
+  `Rural` share one table
+- **Other models**: `QuaDRiGa_Industrial` gives `min(1, exp(-(d2d_out + 20)/80)·exp(min(hBS, 8)/5 - 1))`
 
 ## See also:
 - [[o2i_loss]] (indoor distance for `d2d_out`)
@@ -166,18 +171,23 @@ arma::vec quadriga_lib::los_probability(
 MD!*/
 
 arma::vec quadriga_lib::los_probability(const std::string &model,
-                                        const arma::vec &d2d_out,
                                         const double_list &h_bs_in,
                                         const double_list &h_ut_in,
-                                        double d_clutter,
-                                        double r_clutter,
-                                        double h_clutter,
-                                        const arma::vec &rnd_g,
+                                        const double_list &d2d_out_in,
+                                        const double_list &clutter_in,
+                                        const double_list &rnd_g_in,
                                         const double_list &center_freq_in,
-                                        arma::mat *los_soft)
+                                        arma::mat *soft_los)
 {
     const arma::vec &h_bs = h_bs_in.vec();
     const arma::vec &h_ut = h_ut_in.vec();
+    const arma::vec &d2d_out = d2d_out_in.vec();
+    const arma::vec &rnd_g = rnd_g_in.vec();
+    const arma::vec &clutter_v = clutter_in.vec();
+    if (clutter_v.n_elem > 3)
+        throw std::invalid_argument("Input 'clutter' must have at most 3 values (d_clutter, r_clutter, h_clutter).");
+    double d_clutter = clutter_v.n_elem > 0 ? clutter_v(0) : NAN; // Missing values: the TR defaults
+    const double r_clutter = clutter_v.n_elem > 1 ? clutter_v(1) : NAN, h_clutter = clutter_v.n_elem > 2 ? clutter_v(2) : NAN;
     const arma::vec &center_freq = center_freq_in.vec();
     // Model name
     int m = -1;
@@ -206,26 +216,26 @@ arma::vec quadriga_lib::los_probability(const std::string &model,
 
     // Clutter arguments
     if (std::isinf(d_clutter))
-        throw std::invalid_argument("Input 'd_clutter' must be finite or NaN.");
+        throw std::invalid_argument("Value 'd_clutter' of 'clutter' must be finite or NaN.");
     if (!(d_clutter > 0.0)) // A clutter size cannot be <= 0: such values select the default, as NaN does
         d_clutter = NAN;
     if (!std::isnan(r_clutter) && !(r_clutter >= 0.0 && r_clutter < 1.0))
-        throw std::invalid_argument("Input 'r_clutter' must be NaN or in the range from 0 to 1, 1 excluded.");
+        throw std::invalid_argument("Value 'r_clutter' of 'clutter' must be NaN or in the range from 0 to 1, 1 excluded.");
     if (!std::isnan(h_clutter) && !(std::isfinite(h_clutter) && h_clutter >= 0.0))
-        throw std::invalid_argument("Input 'h_clutter' must be NaN or >= 0.");
+        throw std::invalid_argument("Value 'h_clutter' of 'clutter' must be NaN or >= 0.");
 
     // Soft LOS inputs
-    if (los_soft != nullptr)
+    if (soft_los != nullptr)
     {
         if ((rnd_g.empty() && n_link > 0) || center_freq.empty())
-            throw std::invalid_argument("Output 'los_soft' requires 'rnd_g' and 'center_freq'.");
+            throw std::invalid_argument("Output 'soft_los' requires 'rnd_g' and 'center_freq'.");
         if (rnd_g.n_elem != n_link)
             throw std::invalid_argument("Number of elements in 'rnd_g' does not match number of elements in 'd2d_out'.");
         if (!rnd_g.is_finite())
             throw std::invalid_argument("Input 'rnd_g' must be finite.");
         qd_gbsm_check_fc(center_freq);
     }
-    qd_check_alias(los_soft, "los_soft", &d2d_out, &h_bs, &h_ut, &rnd_g, &center_freq);
+    qd_check_alias(soft_los, "soft_los", &d2d_out, &h_bs, &h_ut, &rnd_g, &center_freq);
 
     // Model parameters with their defaults
     double kinv0 = 0.0, hc = 0.0;    // InF: -ln(1 - r)/d_clutter, clutter height
@@ -346,18 +356,18 @@ arma::vec quadriga_lib::los_probability(const std::string &model,
     }
 
     // Soft LOS state, TR 38.901 eq. (7.6-18)
-    if (los_soft != nullptr)
+    if (soft_los != nullptr)
     {
         const arma::uword n_freq = center_freq.n_elem;
         arma::vec G(n_link, arma::fill::none); // G + F(p) per link
         for (arma::uword l = 0; l < n_link; ++l)
             G[l] = rnd_g.at(l) + qd_los_probit(p_los[l]);
 
-        los_soft->set_size(n_link, n_freq);
+        soft_los->set_size(n_link, n_freq);
         for (arma::uword k = 0; k < n_freq && n_link > 0; ++k)
         {
             const double kk = std::sqrt(20.0 * center_freq.at(k) / qd_speed_of_light); // sqrt(20 / lambda)
-            double *ps = los_soft->colptr(k);
+            double *ps = soft_los->colptr(k);
             for (arma::uword l = 0; l < n_link; ++l)
                 ps[l] = 0.5 + std::atan(kk * G[l]) / arma::datum::pi;
         }

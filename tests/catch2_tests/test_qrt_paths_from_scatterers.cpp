@@ -4,7 +4,7 @@
 
 // Tests of qrt_paths_from_scatterers: path objects with folded path gain and free-space loss, interaction codes,
 // round trip through qrt_file_init, qrt_file_append and qrt_file_read, sizes, validation. The ray-level reading
-// side (gbsm_rays_from_paths) is tested in test_gbsm_rays_from_paths.cpp.
+// side (gbsm_paths2rays) is tested in test_gbsm_paths2rays.cpp.
 // Oracles: the hand-made ray data of make_rays (qd_test_rays.hpp) with scatterers; polyline lengths and the stored
 // Jones matrix J = M·sqrt(path_gain)·L·10^((32.45 + 20·lg f_GHz) / 20), the inverse of the free-space loss that
 // qrt_file_read applies (FSPL = 32.45 + 20·lg f_GHz + 20·lg d), written out in the test.

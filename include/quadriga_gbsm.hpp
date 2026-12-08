@@ -156,19 +156,17 @@ namespace quadriga_lib
     // - Models: "RMa", "UMi", "UMa", "InH_Mixed", "InH_Open", "InF_SL", "InF_DL", "InF_SH", "InF_DH", "InF_HH", "SMa",
     //   "38.811_DenseUrban", "38.811_Urban", "38.811_Suburban", "38.811_Rural", "QuaDRiGa_Industrial",
     //   "LOS" (always 1), "NLOS" (always 0)
-    // - Soft LOS (7.6-18) when 'rnd_g', 'center_freq' and 'los_soft' are given
+    // - Soft LOS (7.6-18) when 'rnd_g', 'center_freq' and 'soft_los' are given
     // - Returns the LOS probability, [n_link]
     arma::vec los_probability(
         const std::string &model,            // Model name
-        const arma::vec &d2d_out,            // 2D outdoor distance in [m] (indoor scenarios: 2D distance), [n_link]
         const double_list &h_bs,             // BS height in [m], [n_link] or [1]
         const double_list &h_ut,             // UT height in [m], [n_link] or [1]
-        double d_clutter = NAN,              // InF, SMa: clutter size in [m]; NaN or <= 0 = TR default of the model
-        double r_clutter = NAN,              // InF: clutter density; SMa: vegetation density r_vegetation; NaN = default
-        double h_clutter = NAN,              // InF SH, DH: clutter height in [m]; NaN = default
-        const arma::vec &rnd_g = {},         // Optional: Normal(0,1) per link for the soft LOS state, [n_link]
+        const double_list &d2d_out,          // 2D outdoor distance in [m] (indoor scenarios: 2D distance), [n_link]
+        const double_list &clutter = {},     // Optional: {d_clutter, r_clutter, h_clutter} of InF and SMa; missing or NaN = TR default
+        const double_list &rnd_g = {},       // Optional: Normal(0,1) per link for the soft LOS state, [n_link]
         const double_list &center_freq = {}, // Optional: Carrier frequencies in [Hz] for the soft LOS state, [n_freq]
-        arma::mat *los_soft = nullptr);      // Optional output: Soft LOS state in [0, 1], [n_link, n_freq]
+        arma::mat *soft_los = nullptr);      // Optional output: Soft LOS state in [0, 1], [n_link, n_freq]
 
     // O2I building or car penetration loss of a set of UTs (TR 38.901 clause 7.4.3)
     // - Models: "low", "high", "low_A" (Table 7.4.3-2), "legacy_6GHz" (Table 7.4.3-3), "car", "car_metal" (7.4.3.2)
@@ -214,8 +212,8 @@ namespace quadriga_lib
         arma::u32_vec *n_active = nullptr);                     // Optional output: Number of NLOS clusters with power > 0, [n_link]
 
     // Ray data of one link (geometry-based stochastic model)
-    // - Output of ssf_rays and gbsm_rays_from_paths; ssf_scatterers adds the scatterer positions
-    // - Input of ssf_paths and gbsm_single_link_channel, which call is_valid() first
+    // - Output of ssf_rays and gbsm_paths2rays; ssf_scatterers adds the scatterer positions
+    // - Input of ssf_paths and gbsm_channel, which call is_valid() first
     // - Set the attributes by name: later versions append attributes
     class gbsm_rays
     {
@@ -308,8 +306,7 @@ namespace quadriga_lib
 
     // Ray data of one link from spherical path data (e.g. read with qrt_file_read)
     // - Delays from the path lengths, angles from the scatterer positions, power = path gain
-    // - Fills a pre-initialised object; members of the right size keep their memory
-    void gbsm_rays_from_paths(
+    gbsm_rays gbsm_paths2rays(
         const double_list &center_freq,         // Frequencies in [Hz], [n_freq]
         const double_mat &tx_pos,               // Tx position in [m], [3, 1] or [1, 3]
         const double_mat &rx_pos,               // Rx position in [m], [3, 1] or [1, 3]
@@ -318,10 +315,9 @@ namespace quadriga_lib
         const arma::mat &path_gain,             // Path gains (linear), [n_path, n_freq]
         const arma::vec &path_length,           // Path lengths in [m], [n_path]
         const arma::cube &polmat,               // Polarization transfer matrices, [8, n_path, n_freq]
-        gbsm_rays &rays,                        // Output: Ray data, n_ray = n_path
         const std::string &method = "quadriga", // Value of rays.method: GR power law and default mobility
         const arma::u32_vec &path_type = {},    // Optional: Path type, 0 = LOS, 1 = GR, 2 = NLOS, [n_path]; empty = LOS where FBS = LBS on the direct line, else NLOS
-        const arma::u32_vec &tap = {},          // Optional: Tap index, [n_path]; empty = one tap per path
+        const arma::u32_vec &tap = {},          // Optional: Tap index, [n_path]; empty = one tap per path, numbered as by ssf_rays
         const arma::cx_vec &gr_eps = {});       // Optional: Relative ground permittivity, Im >= 0, [n_freq]; needed where a GR path is recomputed
 
     // Channel coefficients of one link at one frequency over one segment (geometry-based stochastic model)
@@ -330,13 +326,13 @@ namespace quadriga_lib
     // - Taps by default: rays summed per tap, LOS and GR taps always present, tap count fixed per call; "rays": one path per ray
     // - Validity: see ssf_paths; the channel's 'par' reports the largest displacement relative to the limit
     //   ("phase": sqrt(lambda * b_eff / 8); "drift": 0.2 * b_med)
-    channel<double> gbsm_single_link_channel(
+    channel<double> gbsm_channel(
         const arrayant<double> &tx_array,      // Tx antenna array, n_tx ports
         const arrayant<double> &rx_array,      // Rx antenna array, n_rx ports
         const gbsm_rays &rays,                 // Ray data of the link
-        const double_list &link_gain_dB,       // Link gain -PL - O2I + 10·lg(SF) at rays.center_freq(i_freq) in [dB], [n_snap] or [1]
         const flag_list &flags = {},           // Options "rays" (one path per ray; without it, taps), "phase", "drift" (mobility; without them, phase for the TR methods, drift for quadriga), "oxygen" (TR 7.6.1 oxygen absorption from each path's own length), "absolute" (LOS delay in all delays, as get_channels_*)
         arma::uword i_freq = 0,                // Frequency index in rays.center_freq, 0-based; TR methods: 0 (one entry)
+        const double_list &link_gain_dB = {},  // Optional: Link gain -PL - O2I + 10·lg(SF) at rays.center_freq(i_freq) in [dB], [n_snap] or [1]; empty = 0 dB
         const double_mat &tx_pos = {},         // Optional: Tx positions in [m], [3, n_snap], [3, 1] or [1, 3]; empty = rays.tx_pos
         const double_mat &rx_pos = {},         // Optional: Rx positions in [m], [3, n_snap], [3, 1] or [1, 3]; empty = rays.rx_pos
         const double_mat &tx_orientation = {}, // Optional: Tx Euler angles (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]; empty = 0

@@ -1509,8 +1509,8 @@ std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib:
 
         // Step 4: coefficients of the moving ends, rays summed per row
         quadriga_lib::channel<double> &c = out[r];
-        c = quadriga_lib::gbsm_single_link_channel(tx_array, rx_array, R, {0.0}, "phase", 0, tx_pos, rx_pos,
-                                                   tx_orientation, rx_orientation);
+        c = quadriga_lib::gbsm_channel(tx_array, rx_array, R, "phase", 0, {0.0}, tx_pos, rx_pos, tx_orientation,
+                                       rx_orientation);
         c.par_names.clear(), c.par_data.clear(); // The validity report does not apply to a CDL model
         c.path_gain.assign(n_snap, t.power);
         c.path_angles.assign(n_snap, path_angles);
@@ -1525,7 +1525,7 @@ std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib:
     // offsets, each uniform over the 20 x 20 combinations of Table 7.5-3. So the mean is sum over x, y of
     // w_xy kron(T_y, R_x), with T_y = G_y G_y^H / 400 of the Tx ports in polarisation y over the 400 departure
     // directions, R_x likewise at the Rx, and w_xy = 1 for x = y, 1 / kappa otherwise.
-    // G_y comes from get_channels_planar, the call that gives the coefficients in gbsm_single_link_channel: one end
+    // G_y comes from get_channels_planar, the call that gives the coefficients in gbsm_channel: one end
     // with its orientation, the other a vertical isotropic element at the origin (V = 1, H = 0 in every direction,
     // no element phase), and a polarisation matrix that passes only polarisation y of the end. The patterns, element
     // phases, port weights and directions beyond the poles are then those of the channel. The isotropic end and the

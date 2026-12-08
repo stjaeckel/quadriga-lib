@@ -11,7 +11,7 @@ Geometry-based stochastic model
 SECTION!*/
 
 /*!MD
-# GBSM_SINGLE_LINK_CHANNEL
+# GBSM_CHANNEL
 Channel coefficients of one link at one frequency over one segment
 
 - Computes the channel of one link between two antenna arrays from its rays ([[gbsm_rays]]) at one frequency, over the
@@ -27,39 +27,41 @@ Channel coefficients of one link at one frequency over one segment
 
 ## Usage:
 ```
-[ chan, par ] = quadriga_lib.gbsm_single_link_channel( tx_array, rx_array, rays, link_gain_dB, ...
-    flags, i_freq, tx_pos, rx_pos, tx_orientation, rx_orientation, kf_ratio, ray_loss_dB );
+[ chan, par ] = quadriga_lib.gbsm_channel( tx_array, rx_array, rays, flags, i_freq, link_gain_dB, ...
+    tx_pos, rx_pos, tx_orientation, rx_orientation, kf_ratio, ray_loss_dB );
 ```
 
 ## Inputs:
 - **`tx_array`**, **`rx_array`** — Structs containing the arrayant data with `n_tx` and `n_rx` ports; fields in
   [[arrayant]]
 - **`rays`** — Ray struct of the link, see [[gbsm_rays]]; `[1, 1]` struct
-- **`link_gain_dB`** — Link gain (see Terms) at `rays.center_freq(i_freq)` in [dB]; `[n_snap]` or `[1]`
-- **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'rays'`: one path per kept ray; without it, the rays summed per tap
-  - `'phase'`: mobility with plane waves (see Terms); the default for the TR methods
-  - `'drift'`: mobility with spherical waves (see Terms), needs rays with scatterers ([[ssf_scatterers]]); the default
-    for `'quadriga'`; not together with `'phase'`
+- **`flags`** — Options, a char array or a cell array of char arrays
+  ([usage notes](mex_api.html#sec-general-usage-notes)); default: none
+  - `'rays'`: one path per kept ray (Notes); without it, the rays summed per tap
+  - `'phase'`: mobility with plane waves; the default for the TR methods
+  - `'drift'`: mobility with spherical waves, needs rays with scatterers ([[ssf_scatterers]]); the default for
+    `'quadriga'`; not together with `'phase'`
   - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1, see [[ssf_paths]]
   - `'absolute'`: include the LOS delay in all delays (`'phase'`: of the ray-data positions)
-- **`i_freq`** — Frequency index in `rays.center_freq`, 1-based; ray data of the TR methods hold one frequency: 1;
-  default: 1
+- **`i_freq`** — Frequency index in `rays.center_freq`, 1-based; default: 1 (ray data of the TR methods hold one
+  frequency)
+- **`link_gain_dB`** — Link gain in [dB] at `rays.center_freq(i_freq)`, finite, the gain the ray powers get:
+  `-pl_dB - loss_dB + 10·lg(SF)` with `pl_dB` of [[path_loss]], `loss_dB` of [[o2i_loss]] (0 outdoors) and SF the linear
+  shadow fading of [[lsp_generate]] (`lsp(:, :, 3)`); `[n_snap]` or `[1]`; default: 0 dB, which suits rays from path
+  data ([[gbsm_paths2rays]]), whose powers include the path loss
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in [m]; `[3, n_snap]` or `[3, 1]`; default: the positions of `rays`
-- **`tx_orientation`**, **`rx_orientation`** — Euler angles (bank, tilt, heading) in [rad]; `[3, n_snap]` or `[3, 1]`;
-  default: 0
-- **`kf_ratio`** — KF(snapshot) / KF(drop) at `i_freq`, >= 0; `[n_snap]` or `[1]`; default: 1
-- **`ray_loss_dB`** — Extra loss per ray at `i_freq` in [dB], applied after the K-factor rescale, e.g. of
-  [[screen_loss]]; positive values attenuate (a loss, unlike `link_gain_dB`), a negative value is a gain, Inf gives zero
-  power, NaN and -Inf raise an error; one row per ray of the ray struct, also for rays that are not kept (no effect);
-  `[n_ray, n_snap]` or `[n_ray, 1]`; default: 0
+- **`tx_orientation`**, **`rx_orientation`** — Orientation of the Tx and Rx array as Euler angles (bank, tilt, heading)
+  in [rad], e.g. the sector heading of a BS; `[3, n_snap]` or `[3, 1]`; default: `[0; 0; 0]`, the array as it is defined
+- **`kf_ratio`** — KF(snapshot) / KF(drop) at `i_freq`, >= 0, from [[lsp_generate]] (`lsp(:, :, 2)`) at the snapshot
+  positions; `[n_snap]` or `[1]`; default: 1, the K-factor of the rays
+- **`ray_loss_dB`** — Extra loss per ray in [dB] at `i_freq`, e.g. of [[screen_loss]]; positive values attenuate, Inf
+  gives zero power, NaN and -Inf raise an error. Applied to the kept rays (Notes) after the K-factor rescale; one row
+  per ray of the ray struct, where the rows of the other rays have no effect; `[n_ray, n_snap]` or `[n_ray, 1]`;
+  default: no extra loss
 
 ## Outputs:
-- **`chan`** — Channel struct, fields in [[channel]]: `center_freq` scalar; `tx_pos`, `rx_pos` (the snapshot
-  positions), `tx_orientation`, `rx_orientation` `[3, n_snap]`; `coeff`, `delay` `[n_rx, n_tx, n_tap, n_snap]` (taps)
-  or `[n_rx, n_tx, n_path, n_snap]` (`'rays'`); `'rays'` also `path_gain`, `path_length`, `polmat`, `path_angles` and
-  in `'drift'` `fbs_pos`, `lbs_pos`
+- **`chan`** — Channel struct, fields in [[channel]]: per snapshot the taps, `[n_rx, n_tx, n_tap]`, or with `'rays'` the
+  paths, `[n_rx, n_tx, n_path]`
 - **`par`** — Struct with the fields below
 
 ## Fields of par:
@@ -79,33 +81,24 @@ Channel coefficients of one link at one frequency over one segment
 | `ratio_total` | scalar | `sqrt(ratio(1)² + ratio(2)²)`; valid up to 1 |
 
 ## Notes:
-- **Kept rays**: the rays with power > 0 at `i_freq`, plus LOS and GR; per snapshot the paths of [[ssf_paths]] at the
-  snapshot positions for these rays. `ray_loss_dB` then attenuates single rays without changing the kept rays, the taps
-  or their delay weights
+- **Kept rays**: the rays with power > 0 at `i_freq`, plus LOS and GR. Only they enter the channel: per snapshot their
+  paths of [[ssf_paths]] at the snapshot positions. `ray_loss_dB` is applied to them afterwards and does not change
+  which rays are kept, the taps or the delay weights
+- **Taps** (without `'rays'`): one tap per distinct tap index of the kept rays (see [[gbsm_rays]]), in ascending index
+  and fixed per call; LOS and GR taps are present whenever `rays` holds them, also at zero power. The delay of a tap per
+  element pair is the mean of the rays' delays weighted by `rays.power` at `i_freq` (equal weights where they sum to 0)
+- **Rays** (`'rays'`): one path per kept ray, in ray order. Taps are exact for `'38.901'` and `'38.901_MF'`, whose rays
+  in a tap share one delay; for `'quadriga'` and the `_LB` methods, a tap sums rays of different delays and is exact
+  only at the carrier, so use `'rays'` for wide bands
 - **Mobility**: `'phase'` uses [[get_channels_planar]] with the arrays at the positions of `rays` and the orientations
   of the snapshot; delays, path lengths and angles stay those of the ray-data positions. `'drift'` uses
   [[get_channels_spherical]] with the arrays at the positions and orientations of the snapshot
-- **Taps** (without `'rays'`): taps in ascending index, one per distinct index of the kept rays (fixed per call); LOS
-  and GR taps are present whenever `rays` holds them, also at zero power. The delay of a tap per element pair is the
-  mean of the rays' delays weighted by `rays.power` at `i_freq` (equal weights where they sum to 0). Taps are exact at
-  the phase center for `'38.901'` and `'38.901_MF'` (the rays of a tap share one delay); for `'quadriga'` and the `_LB`
-  methods only at the carrier: a tap sums rays of different delays and is frequency-selective within the band, so use
-  `'rays'` for wide bands. With `'rays'`, one path per kept ray in ray order
 - **Snapshots**: `n_snap` is the largest column count of the positions and orientations (1 if all are omitted); each has
-  1 or `n_snap` columns, `link_gain_dB` and `kf_ratio` 1 or `n_snap` entries (per snapshot at `i_freq`, while
-  [[ssf_paths]] takes one per frequency), `ray_loss_dB` 1 or `n_snap` columns; one column or entry applies to all
-  snapshots. A static link with a gain per snapshot repeats its position
-- **Visibility regions** (`vis_region` of the rays, flag `'sns'` of [[ssf_rays]], TR 38.901 clause 7.6.14.1.3): each ray
-  reaches Tx element `e` with the amplitude factor $\sqrt{\alpha_e}$, $\alpha_e = \exp(-C d_e / D)$, C = 13 (eq.
-  (7.6-58)), per element and ray before the port weights (input `tx_element_gain` of [[get_channels_planar]] or
-  [[get_channels_spherical]]), computed per distinct Tx orientation; d_e is the distance of the element from the visible
-  rectangle a × b, D the distance from the inner corner of the rectangle to the opposite corner of the array
-  - Each Tx array maps the region to its own axes: horizontal, the direction of largest spread of its element positions
-    in the local x-y plane, vertical, the local z-axis, with W and H the spans of [[calc_aperture]]; the visible side is
-    the end of the horizontal axis that points to the azimuth of the region (in the GCS, with `tx_orientation`) and the
-    upper or lower end of the vertical axis, so co-sited sectors share the region but see it from their own orientation;
-    a single element or a point array gives α = 1
-- **Powers** are not renormalized, and `chan` has no `initial_position`
+  1 or `n_snap` columns, `link_gain_dB` and `kf_ratio` 1 or `n_snap` entries, `ray_loss_dB` 1 or `n_snap` columns; one
+  column or entry applies to all snapshots. A static link with a gain per snapshot repeats its position
+- **Visibility regions** of the rays (`vis_region`) weight the Tx elements, see [[gbsm_rays]]
+- **Power**: the path powers are the ray powers with the link gain, the K-factor rescale and `ray_loss_dB`; they are not
+  scaled to a total of 1. `chan` has no `initial_position`
 - **Errors**: raises an error for an invalid `tx_array` or `rx_array`, an invalid `rays` struct, `'drift'` without
   scatterers or with a GR ray at moved ends without permittivity or below z = 0, and a column or entry count other than
   1 or `n_snap`
@@ -114,12 +107,12 @@ Channel coefficients of one link at one frequency over one segment
 - [[gbsm_rays]] (the ray struct)
 - [[ssf_paths]] (paths of one link at one position, validity limits)
 - [[ssf_scatterers]] (scatterers for `'drift'`, `b_med` and `b_eff`)
-- [[gbsm_rays_from_paths]] (ray data from path data)
+- [[gbsm_paths2rays]] (ray data from path data)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 4 || nrhs > 12)
+    if (nrhs < 3 || nrhs > 12)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 2)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
@@ -128,9 +121,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const auto tx_array = qd_mex_struct2arrayant(prhs[0], false, false, "tx_array");
     const auto rx_array = qd_mex_struct2arrayant(prhs[1], false, false, "rx_array");
     const auto rays = qd_mex_struct2gbsm_rays(prhs[2], "rays");
-    const arma::vec link_gain_dB = qd_mex_get_Col<double>(prhs[3], false, "link_gain_dB");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 5) ? nullptr : prhs[4], {}, "flags");
-    const arma::uword i_freq = (nrhs < 6) ? 0 : qd_mex_get_index(prhs[5], "i_freq"); // 1-based -> 0-based
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 4) ? nullptr : prhs[3], {}, "flags");
+    const arma::uword i_freq = (nrhs < 5) ? 0 : qd_mex_get_index(prhs[4], "i_freq"); // 1-based -> 0-based
+    const arma::vec link_gain_dB = (nrhs < 6) ? arma::vec() : qd_mex_get_Col<double>(prhs[5], false, "link_gain_dB");
     const arma::mat tx_pos = (nrhs < 7) ? arma::mat() : qd_mex_get_Mat<double>(prhs[6], false, "tx_pos");
     const arma::mat rx_pos = (nrhs < 8) ? arma::mat() : qd_mex_get_Mat<double>(prhs[7], false, "rx_pos");
     const arma::mat tx_ori = (nrhs < 9) ? arma::mat() : qd_mex_get_Mat<double>(prhs[8], false, "tx_orientation");
@@ -140,8 +133,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 
     // The result is returned by value and copied
     quadriga_lib::channel<double> chan;
-    CALL_QD(chan = quadriga_lib::gbsm_single_link_channel(tx_array, rx_array, rays, link_gain_dB, flags, i_freq,
-                                                          tx_pos, rx_pos, tx_ori, rx_ori, kf_ratio, ray_loss_dB));
+    CALL_QD(chan = quadriga_lib::gbsm_channel(tx_array, rx_array, rays, flags, i_freq, link_gain_dB, tx_pos, rx_pos,
+                                              tx_ori, rx_ori, kf_ratio, ray_loss_dB));
 
     plhs[0] = qd_mex_channel2struct({chan});
     if (nlhs > 1)

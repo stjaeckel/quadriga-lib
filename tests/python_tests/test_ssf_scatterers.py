@@ -73,7 +73,7 @@ class test_case(unittest.TestCase):
         r, b_med, b_eff = self.out
         ant = quadriga_lib.arrayant.generate_antenna("omni")
         for k in range(2):
-            par = gbsm.single_link_channel(ant, ant, r, np.array([0.0]), flags="drift", i_freq=k)[1]
+            par = gbsm.channel(ant, ant, r, flags="drift", i_freq=k)[1]
             npt.assert_array_equal(b_med[:, k], par["b_med"])
             npt.assert_array_equal(b_eff[:, k], par["b_eff"])
 

@@ -103,13 +103,11 @@ void quadriga_lib_gbsm(py::module_ &m)
 
     m.def("los_probability", &los_probability,
           py::arg("model"),
-          py::arg("d2d_out").none(false),
           py::arg("h_bs").none(false),
           py::arg("h_ut").none(false),
+          py::arg("d2d_out").none(false),
           py::kw_only(),
-          py::arg("d_clutter") = py::none(),
-          py::arg("r_clutter") = py::none(),
-          py::arg("h_clutter") = py::none(),
+          py::arg("clutter") = py::none(),
           py::arg("rnd_g") = py::none(),
           py::arg("center_freq") = py::none(),
           qd_python_doc("gbsm.los_probability"));
@@ -182,7 +180,7 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("strict") = py::none(),
           qd_python_doc("gbsm.ssf_paths"));
 
-    m.def("rays_from_paths", &gbsm_rays_from_paths,
+    m.def("paths2rays", &gbsm_paths2rays,
           py::arg("center_freq").none(false),
           py::arg("tx_pos").none(false),
           py::arg("rx_pos").none(false),
@@ -196,16 +194,16 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("path_type") = py::none(),
           py::arg("tap") = py::none(),
           py::arg("gr_eps") = py::none(),
-          qd_python_doc("gbsm.rays_from_paths"));
+          qd_python_doc("gbsm.paths2rays"));
 
-    m.def("single_link_channel", &gbsm_single_link_channel,
+    m.def("channel", &gbsm_channel,
           py::arg("tx_array"),
           py::arg("rx_array"),
           py::arg("rays"),
-          py::arg("link_gain_dB").none(false),
           py::kw_only(),
           py::arg("flags") = py::none(),
           py::arg("i_freq") = 0,
+          py::arg("link_gain_dB") = py::none(),
           py::arg("tx_pos") = py::none(),
           py::arg("rx_pos") = py::none(),
           py::arg("tx_orientation") = py::none(),
@@ -214,7 +212,7 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("ray_loss_dB") = py::none(),
           py::arg("stack") = false,
           py::arg("strict") = py::none(),
-          qd_python_doc("gbsm.single_link_channel"));
+          qd_python_doc("gbsm.channel"));
 
     m.def("screen_loss", &screen_loss,
           py::arg("center_freq").none(false),

@@ -30,7 +30,7 @@ Antenna-free paths of one link at one position
   `"drift"` for `"quadriga"`
 - `"phase"`: use the outputs with [[get_channels_planar]] and the arrays at the positions of `rays`. `"drift"`: use them
   at the new positions with [[get_channels_spherical]] or [[get_channels_multifreq]], or pass them to
-  [[qrt_paths_from_scatterers]]. [[gbsm_single_link_channel]] does this for one link with its antennas
+  [[qrt_paths_from_scatterers]]. [[gbsm_channel]] does this for one link with its antennas
 - Each end may move only a limited distance from the ray-data position: about 0.1 to 1 m in `"phase"` and 1.5 to 12 m in
   `"drift"` (Notes); beyond it, draw new rays
 
@@ -107,14 +107,14 @@ void quadriga_lib::ssf_paths(
 - **Validity** per moving end, with `b_eff` and `b_med` of [[gbsm_rays]]: `"phase"` up to about `sqrt(λ · b_eff / 8)`,
   typically 0.1 to 1 m at the carrier, about 0.15 to 0.35 m at the edges of a 400 MHz band; `"drift"` up to about
   `0.2 · b_med`, typically 1.5 to 12 m, new segment from `0.5 · b_med`; in `"drift"` each path length changes by at most
-  the displacement. [[gbsm_single_link_channel]] reports the displacement relative to the limit
+  the displacement. [[gbsm_channel]] reports the displacement relative to the limit
 - **Errors**: throws `std::invalid_argument` for invalid input; in `"drift"` also without scatterers, and for a GR ray
   at moved ends without permittivity in `rays` or with an end below z = 0
 
 ## See also:
 - [[gbsm_rays]] (input data, validity scales `b_eff` and `b_med`)
-- [[gbsm_single_link_channel]] (channel coefficients of one link over a segment)
-- [[gbsm_rays_from_paths]] (ray data from path data, e.g. of a QRT file)
+- [[gbsm_channel]] (channel coefficients of one link over a segment)
+- [[gbsm_paths2rays]] (ray data from path data, e.g. of a QRT file)
 - [[ssf_scatterers]] (scatterers for `"drift"`)
 MD!*/
 

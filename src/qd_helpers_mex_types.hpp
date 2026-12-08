@@ -650,11 +650,11 @@ inline quadriga_lib::gbsm_rays qd_mex_struct2gbsm_rays(const mxArray *s, const s
 
 // Creates the 1 x n_link gbsm_rays struct array with all fields and aliases the attributes of 'rays' (resized to
 // n_link) whose size is known: positions [3, 1], 'center_freq', 'delay', 'power', angles, 'polmat', 'path_type',
-// 'tap', 'gr_eps' [n_freq, 1] if 'has_gr', 'fbs_pos' and 'lbs_pos' [3, n_ray] if 'has_scatterers'
+// 'tap', 'gr_eps' [n_freq, 1] if 'has_gr'
 // - 'vis_region' [4, n_ray, n_freq] if 'has_vis'
 // - The other fields are empty ('fallback' uint32); 'method' is left unset for the caller to fill after the call
 inline mxArray *qd_mex_init_gbsm_rays(arma::uword n_link, arma::uword n_ray, arma::uword n_freq, bool has_gr,
-                                      bool has_scatterers, std::vector<quadriga_lib::gbsm_rays> &rays,
+                                      std::vector<quadriga_lib::gbsm_rays> &rays,
                                       bool has_vis = false)
 {
     mxArray *s = qd_mex_make_struct(qd_mex_gbsm_rays_fields, n_link);
@@ -680,8 +680,8 @@ inline mxArray *qd_mex_init_gbsm_rays(arma::uword n_link, arma::uword n_ray, arm
         set("path_type", qd_mex_init_output(&r.path_type, n_ray));
         set("tap", qd_mex_init_output(&r.tap, n_ray));
         set("gr_eps", has_gr ? qd_mex_init_output(&r.gr_eps, n_freq) : empty());
-        set("fbs_pos", has_scatterers ? qd_mex_init_output(&r.fbs_pos, 3, n_ray) : empty());
-        set("lbs_pos", has_scatterers ? qd_mex_init_output(&r.lbs_pos, 3, n_ray) : empty());
+        set("fbs_pos", empty());
+        set("lbs_pos", empty());
         set("fallback", mxCreateNumericMatrix(0, 0, mxUINT32_CLASS, mxREAL));
         set("vis_region", has_vis ? qd_mex_init_output(&r.vis_region, 4, n_ray, n_freq) : empty());
     }
@@ -1037,6 +1037,36 @@ inline std::vector<std::vector<quadriga_lib::gbsm_rays>> qd_mex_cell2rays(const 
     return rays;
 }
 
+// gbsm_rays objects -> 1 x n_obj struct array with the fields of ssf_rays (copies)
+inline mxArray *qd_mex_gbsm_rays2struct(const std::vector<quadriga_lib::gbsm_rays> &link)
+{
+    mxArray *s = qd_mex_make_struct(qd_mex_gbsm_rays_fields, link.size());
+    for (size_t f = 0; f < link.size(); ++f)
+    {
+        const auto &r = link[f];
+        auto set = [&](const char *name, mxArray *a) { qd_mex_set_field(s, name, a, f); };
+        set("method", mxCreateString(r.method.c_str()));
+        set("tx_pos", qd_mex_copy2matlab(&r.tx_pos));
+        set("rx_pos", qd_mex_copy2matlab(&r.rx_pos));
+        set("center_freq", qd_mex_copy2matlab(&r.center_freq));
+        set("delay", qd_mex_copy2matlab(&r.delay));
+        set("power", qd_mex_copy2matlab(&r.power));
+        set("aod", qd_mex_copy2matlab(&r.aod));
+        set("eod", qd_mex_copy2matlab(&r.eod));
+        set("aoa", qd_mex_copy2matlab(&r.aoa));
+        set("eoa", qd_mex_copy2matlab(&r.eoa));
+        set("polmat", qd_mex_copy2matlab(&r.polmat));
+        set("path_type", qd_mex_copy2matlab(&r.path_type));
+        set("tap", qd_mex_copy2matlab(&r.tap));
+        set("gr_eps", qd_mex_copy2matlab(&r.gr_eps));
+        set("fbs_pos", qd_mex_copy2matlab(&r.fbs_pos));
+        set("lbs_pos", qd_mex_copy2matlab(&r.lbs_pos));
+        set("fallback", qd_mex_copy2matlab(&r.fallback));
+        set("vis_region", qd_mex_copy2matlab(&r.vis_region));
+    }
+    return s;
+}
+
 // rays[n_link][n_obj] -> cell array (n_link x 1) of 1 x n_obj struct arrays with the fields of ssf_rays; each link is
 // released after its conversion, so that the rays and their copies are not held twice
 inline mxArray *qd_mex_rays2cell(std::vector<std::vector<quadriga_lib::gbsm_rays>> &&rays)
@@ -1045,31 +1075,7 @@ inline mxArray *qd_mex_rays2cell(std::vector<std::vector<quadriga_lib::gbsm_rays
     for (size_t l = 0; l < rays.size(); ++l)
     {
         const std::vector<quadriga_lib::gbsm_rays> link = std::move(rays[l]);
-        mxArray *s = qd_mex_make_struct(qd_mex_gbsm_rays_fields, link.size());
-        for (size_t f = 0; f < link.size(); ++f)
-        {
-            const auto &r = link[f];
-            auto set = [&](const char *name, mxArray *a) { qd_mex_set_field(s, name, a, f); };
-            set("method", mxCreateString(r.method.c_str()));
-            set("tx_pos", qd_mex_copy2matlab(&r.tx_pos));
-            set("rx_pos", qd_mex_copy2matlab(&r.rx_pos));
-            set("center_freq", qd_mex_copy2matlab(&r.center_freq));
-            set("delay", qd_mex_copy2matlab(&r.delay));
-            set("power", qd_mex_copy2matlab(&r.power));
-            set("aod", qd_mex_copy2matlab(&r.aod));
-            set("eod", qd_mex_copy2matlab(&r.eod));
-            set("aoa", qd_mex_copy2matlab(&r.aoa));
-            set("eoa", qd_mex_copy2matlab(&r.eoa));
-            set("polmat", qd_mex_copy2matlab(&r.polmat));
-            set("path_type", qd_mex_copy2matlab(&r.path_type));
-            set("tap", qd_mex_copy2matlab(&r.tap));
-            set("gr_eps", qd_mex_copy2matlab(&r.gr_eps));
-            set("fbs_pos", qd_mex_copy2matlab(&r.fbs_pos));
-            set("lbs_pos", qd_mex_copy2matlab(&r.lbs_pos));
-            set("fallback", qd_mex_copy2matlab(&r.fallback));
-            set("vis_region", qd_mex_copy2matlab(&r.vis_region));
-        }
-        mxSetCell(cell, (mwIndex)l, s);
+        mxSetCell(cell, (mwIndex)l, qd_mex_gbsm_rays2struct(link));
     }
     return cell;
 }

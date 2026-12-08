@@ -94,7 +94,7 @@ Calculate MIMO channel coefficients and delays for spherical wave propagation
   - `'absolute'`: keep the delay of the Tx-Rx distance in all delays; else delays relative to it (Notes)
   - `'losfirst'`: put the LOS path into an added slot 1, with zero power if there is none (Notes)
 - **`tx_element_gain`** — Complex gain of each Tx element for each input path, a factor on the coefficients of its
-  element pairs before the port weights (e.g. the visibility regions of [[gbsm_single_link_channel]]); finite (Notes);
+  element pairs before the port weights (e.g. the visibility regions of [[gbsm_channel]]); finite (Notes);
   `[n_tx_elements, n_path]`; vector form: the same for all snapshots; default: `[]` = 1
 - **`use_kernel`** — Kernel of the antenna interpolation and of the coefficient computation: 0 = auto (GENERIC in this
   version), 1 = GENERIC, 2 = AVX2 (single-precision arithmetic; error if unavailable); default: 0

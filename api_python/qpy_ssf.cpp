@@ -188,7 +188,7 @@ Rays of a set of links from their clusters
 
 - Splits the clusters of [[ssf_clusters]] into rays and returns one ray dict per link (keys in [[gbsm_rays]]; TR 38.901
   clause 7.5 steps 7 to 10): per ray the delay, power, angles, polarization with its initial phase, path type and tap
-  index. [[gbsm.single_link_channel]] turns these into channel coefficients with the antennas
+  index. [[gbsm.channel]] turns these into channel coefficients with the antennas
 - Optional TR features: the rays of large bandwidths and arrays (methods `_LB`, clause 7.6.2.2), visibility regions at
   the BS (flag `"sns"`, clause 7.6.14.1.3) and polarization power variability (flag `"polvar"`, clause 7.6.16)
 - A pure function of the clusters, the LSPs and the random values, without a seed: a link does not depend on the other
@@ -274,15 +274,15 @@ rays = quadriga_lib.gbsm.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, ls
   the LOS region
   - `vis_region` holds the region relative to the array size and to the cluster: the horizontal side as a global azimuth
     (left or right of the departure azimuth of the cluster), the vertical side up or down, so that each Tx array applies
-    it in its own orientation ([[gbsm.single_link_channel]]); the draws are the same for all frequencies, V_n follows
+    it in its own orientation ([[gbsm.channel]]); the draws are the same for all frequencies, V_n follows
     the cluster powers of each frequency
 
 ## See also:
 - [[ssf_clusters]] (the clusters)
 - [[ssf_scatterers]] (scatterer positions and validity scales of one link)
 - [[ssf_paths]] (paths of one link)
-- [[gbsm.single_link_channel]] (channel coefficients from a ray dict)
-- [[gbsm.rays_from_paths]] (ray dict from path data)
+- [[gbsm.channel]] (channel coefficients from a ray dict)
+- [[gbsm.paths2rays]] (ray dict from path data)
 MD!*/
 
 py::list ssf_rays(py::handle scenpar,
@@ -344,7 +344,7 @@ py::list ssf_rays(py::handle scenpar,
         arma::uword N, M, n_ray, n_gen;
         qd_gbsm_ray_layout(sp, N, M, G, n_ray, n_gen);
         const arma::uword n_freq_out = (method == "quadriga") ? center_freq_a.n_elem : 1;
-        rays_py = qd_python_init_gbsm_rays(qd_gbsm_n_link(rx_pos_a), n_ray, n_freq_out, G == 1, false, rays,
+        rays_py = qd_python_init_gbsm_rays(qd_gbsm_n_link(rx_pos_a), n_ray, n_freq_out, G == 1, rays,
                                            flags_l.has("sns"));
     }
 
@@ -372,7 +372,7 @@ Antenna-free paths of one link at one position
   of [[ssf_scatterers]] stay fixed, lengths and angles follow the ends). `"auto"`: `"phase"` for the TR methods,
   `"drift"` for `"quadriga"`
 - `"phase"`: use the outputs with [[channel.planar]] and the arrays at the positions of `rays`. `"drift"`: use them at
-  the new positions with [[channel.spherical]] or [[channel.multifreq]]. [[gbsm.single_link_channel]] does this for one
+  the new positions with [[channel.spherical]] or [[channel.multifreq]]. [[gbsm.channel]] does this for one
   link with its antennas
 - Each end may move only a limited distance from the ray-data position: about 0.1 to 1 m in `"phase"` and 1.5 to 12 m in
   `"drift"` (Notes); beyond it, draw new rays
@@ -435,15 +435,15 @@ path_gain, path_length, polmat, aod, eod, aoa, eoa, fbs_pos, lbs_pos, path_type,
 - **Validity** per moving end, with `b_eff` and `b_med` of [[ssf_scatterers]]: `"phase"` up to about
   `sqrt(λ · b_eff / 8)`, typically 0.1 to 1 m at the carrier, about 0.15 to 0.35 m at the edges of a 400 MHz band;
   `"drift"` up to about `0.2 · b_med`, typically 1.5 to 12 m, new segment from `0.5 · b_med`; in `"drift"` each path
-  length changes by at most the displacement. [[gbsm.single_link_channel]] reports the displacement relative to the
+  length changes by at most the displacement. [[gbsm.channel]] reports the displacement relative to the
   limit
 - **Errors**: raises `ValueError` for invalid input; in `"drift"` also without scatterers, and for a GR ray at moved
   ends without permittivity in `rays` or with an end below z = 0
 
 ## See also:
 - [[ssf_scatterers]] (scatterers for `"drift"`, validity scales `b_eff` and `b_med`)
-- [[gbsm.single_link_channel]] (channel coefficients of one link over a segment)
-- [[gbsm.rays_from_paths]] (ray data from path data, e.g. of a QRT file)
+- [[gbsm.channel]] (channel coefficients of one link over a segment)
+- [[gbsm.paths2rays]] (ray data from path data, e.g. of a QRT file)
 MD!*/
 
 py::tuple ssf_paths(const py::dict &rays,
@@ -488,7 +488,7 @@ Place the first- and last-bounce scatterers of the rays of one link
   angles of each path from the geometry. This function places these scatterers in a ray dict ([[gbsm_rays]]): for each
   NLOS ray a first-bounce scatterer (FBS) in the departure direction and a last-bounce scatterer (LBS) in the arrival
   direction, at equal distances from their ends, so that the path Tx, FBS, LBS, Rx has the length of the ray's delay
-- Call it once per link after [[ssf_rays]] and before [[ssf_paths]] or [[gbsm.single_link_channel]] with `"drift"`. It
+- Call it once per link after [[ssf_rays]] and before [[ssf_paths]] or [[gbsm.channel]] with `"drift"`. It
   returns a new dict with `fbs_pos`, `lbs_pos` and `fallback` of all rays; given scatterers are replaced
 - It also returns the validity scales `b_med` and `b_eff`, which give how far an end can move before the mobility model
   gets inaccurate (Notes)
@@ -531,7 +531,7 @@ rays_out, b_med, b_eff = quadriga_lib.gbsm.ssf_scatterers( rays, *, d_min, stric
 ## See also:
 - [[ssf_rays]] (ray data of a set of links)
 - [[ssf_paths]] (paths at moved positions with `"drift"`)
-- [[gbsm.single_link_channel]] (reports `b_med`, `b_eff` and the displacement ratios)
+- [[gbsm.channel]] (reports `b_med`, `b_eff` and the displacement ratios)
 MD!*/
 
 py::tuple ssf_scatterers(const py::dict &rays, double d_min, const py::handle &strict)

@@ -86,7 +86,7 @@ Channel dict
 - MIMO channel between a transmit and a receive array: coefficients, delays and path data per snapshot (see **What a
   channel holds** above)
 - Returned by [[get_channels_layout]], [[channel.tr38901]], [[channel.cdl]], [[channel.tdl]], [[channel.ieee_indoor]],
-  [[get_channels_from_rays]] and [[gbsm.single_link_channel]], read from a file by [[hdf5_read_channel]]; taken by
+  [[get_channels_from_rays]] and [[gbsm.channel]], read from a file by [[hdf5_read_channel]]; taken by
   [[hdf5_write_channel]], [[channel.reverse]], [[crossfade_segments]] and [[export_channel_obj]]
 - A channel is a dict with the member names of the C++ class `channel`; several channels are a list of dicts. A key
   exists if the channel has the member. A member with one entry per snapshot is a list of arrays, one per snapshot, or,

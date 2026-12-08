@@ -15,19 +15,19 @@ Geometry-based stochastic model
 SECTION!*/
 
 /*!MD
-# gbsm_rays_from_paths
+# gbsm_paths2rays
 Ray data of one link from path data, e.g. of a ray tracer
 
 - Turns the paths of one link, e.g. read from a QRT file with [[qrt_file_read]], into a [[gbsm_rays]] object, so that
-  the functions of this section can use them: [[ssf_paths]] and [[gbsm_single_link_channel]] move the ends and add the
-  antennas, [[screen_loss]] adds blockage
+  the functions of this section can use them: [[ssf_paths]] and [[gbsm_channel]] move the ends and add the antennas,
+  [[screen_loss]] adds blockage
 - Each path becomes one ray: `delay` from the path length, `power` = path gain, the angles from the positions of the
   ends and the scatterers. The scatterers are kept, so the mobility `"drift"` works without [[ssf_scatterers]]
 - QRT files store no path types: pass `path_type` to mark the ground reflection
 
 ## Declaration:
 ```
-void quadriga_lib::gbsm_rays_from_paths(
+gbsm_rays quadriga_lib::gbsm_paths2rays(
     const double_list &center_freq,
     const double_mat &tx_pos,
     const double_mat &rx_pos,
@@ -36,7 +36,6 @@ void quadriga_lib::gbsm_rays_from_paths(
     const arma::mat &path_gain,
     const arma::vec &path_length,
     const arma::cube &polmat,
-    gbsm_rays &rays,
     const std::string &method = "quadriga",
     const arma::u32_vec &path_type = {},
     const arma::u32_vec &tap = {},
@@ -50,16 +49,17 @@ void quadriga_lib::gbsm_rays_from_paths(
 - **`path_gain`** — Path gains (linear); `[n_path, n_freq]`
 - **`path_length`** — Path lengths in [m]; `[n_path]`
 - **`polmat`** — Polarization transfer matrices, layout as in [[gbsm_rays]]; `[8, n_path, n_freq]`
-- **`method`** *(optional)* — Value of `rays.method`; sets the GR power law and the default mobility
+- **`method`** *(optional)* — Value of `method` in the result; sets the GR power law and the default mobility
 - **`path_type`** *(optional)* — Path type, 0 = LOS, 1 = GR, 2 = NLOS, at most one LOS and one GR; omitted: Notes;
   `[n_path]`
-- **`tap`** *(optional)* — Tap index; omitted: LOS 0, GR 3, the others 6, 9, ... in path order (3 is kept for GR also
-  without a GR path); `[n_path]`
+- **`tap`** *(optional)* — Tap index, see [[gbsm_rays]]; omitted: one tap per path, numbered as by [[ssf_rays]] with the
+  ground reflection enabled: LOS 0, GR 3, the other paths 6, 9, … in path order; `[n_path]`
 - **`gr_eps`** *(optional)* — Complex relative permittivity of the ground, imaginary part >= 0, e.g. `{{5.0, 0.3}}`;
   needed only where a GR ray is recomputed, i.e. in the mobility `"drift"` at moved ends; `[n_freq]`
 
-## Output:
-- **`rays`** — Ray data with `n_ray = n_path`, see [[gbsm_rays]]; use with `link_gain_dB = 0` and without `kf_ratio`
+## Returns:
+- Ray data with `n_ray = n_path`, see [[gbsm_rays]]; the path gains include the path loss, so use it with
+  [[gbsm_channel]] without `link_gain_dB` and `kf_ratio`
 
 ## Notes:
 - **Path data** in the names and order of [[qrt_file_read]], read as `qrt_file_read<double>` without the flag `"raw"`
@@ -70,32 +70,29 @@ void quadriga_lib::gbsm_rays_from_paths(
 - **Path types**: without `path_type`, LOS where FBS = LBS on the direct line (within 0.1 mm), else NLOS. For files of
   [[qrt_paths_from_scatterers]] pass the `n_interact` of [[qrt_file_read]] (interaction count = path type); for
   ray-traced files set it yourself (values > 2 throw). The GR point (`lbs_pos`) must be within 1 mm of z = 0
-- **Memory**: `fallback` is cleared; members of the right size keep their memory
 
 ## See also:
 - [[qrt_file_read]] (source of the path data)
 - [[qrt_paths_from_scatterers]] (write the paths of [[ssf_paths]] to a QRT file)
 - [[ssf_paths]] (paths at moved positions)
-- [[gbsm_single_link_channel]] (channel of the link)
+- [[gbsm_channel]] (channel of the link)
 MD!*/
 
-void quadriga_lib::gbsm_rays_from_paths(const double_list &center_freq_in,
-                                        const double_mat &tx_pos_in,
-                                        const double_mat &rx_pos_in,
-                                        const arma::mat &fbs_pos,
-                                        const arma::mat &lbs_pos,
-                                        const arma::mat &path_gain,
-                                        const arma::vec &path_length,
-                                        const arma::cube &polmat,
-                                        gbsm_rays &rays,
-                                        const std::string &method,
-                                        const arma::u32_vec &path_type,
-                                        const arma::u32_vec &tap,
-                                        const arma::cx_vec &gr_eps_in)
+quadriga_lib::gbsm_rays quadriga_lib::gbsm_paths2rays(const double_list &center_freq_in,
+                                                      const double_mat &tx_pos_in,
+                                                      const double_mat &rx_pos_in,
+                                                      const arma::mat &fbs_pos,
+                                                      const arma::mat &lbs_pos,
+                                                      const arma::mat &path_gain,
+                                                      const arma::vec &path_length,
+                                                      const arma::cube &polmat,
+                                                      const std::string &method,
+                                                      const arma::u32_vec &path_type,
+                                                      const arma::u32_vec &tap,
+                                                      const arma::cx_vec &gr_eps)
 {
     const arma::mat tx_pos = tx_pos_in.view<double>();
     const arma::mat rx_pos = rx_pos_in.view<double>();
-    const arma::cx_vec gr_eps = gr_eps_in; // Copy: the input may be rays.gr_eps
     const arma::vec &center_freq = center_freq_in.vec();
     const arma::uword n_freq = center_freq.n_elem, n_path = fbs_pos.n_cols;
     qd_gbsm_check_fc(center_freq);
@@ -151,16 +148,7 @@ void quadriga_lib::gbsm_rays_from_paths(const double_list &center_freq_in,
             throw std::invalid_argument("Input 'lbs_pos' must have z = 0 (within 1 mm) for the GR path; "
                                         "shift local coordinates in x and y only.");
 
-    auto check = [&](const auto &m)
-    {
-        qd_check_alias(&m, "rays", &center_freq, &tx_pos, &rx_pos, &fbs_pos, &lbs_pos, &path_gain, &path_length, &polmat,
-                       &path_type, &tap);
-    };
-    check(rays.tx_pos), check(rays.rx_pos), check(rays.center_freq), check(rays.delay), check(rays.power);
-    check(rays.aod), check(rays.eod), check(rays.aoa), check(rays.eoa), check(rays.polmat), check(rays.path_type);
-    check(rays.tap), check(rays.fbs_pos), check(rays.lbs_pos);
-    check(rays.fallback);
-
+    gbsm_rays rays;
     rays.delay.set_size(n_path), rays.aod.set_size(n_path), rays.eod.set_size(n_path);
     rays.aoa.set_size(n_path), rays.eoa.set_size(n_path);
     const double R_img[3] = {R[0], R[1], -R[2]}, T_img[3] = {T[0], T[1], -T[2]};
@@ -189,12 +177,6 @@ void quadriga_lib::gbsm_rays_from_paths(const double_list &center_freq_in,
         for (arma::uword p = 0; p < n_path; ++p)
             rays.tap(p) = (type(p) == 0) ? 0 : (type(p) == 1) ? 3 : 3 * slot++;
     }
-    if (!gr_eps.empty())
-        rays.gr_eps = gr_eps;
-    else if (!rays.gr_eps.empty())
-        rays.gr_eps.reset();
-    if (!rays.fallback.empty())
-        rays.fallback.reset();
-    if (!rays.vis_region.empty())
-        rays.vis_region.reset();
+    rays.gr_eps = gr_eps;
+    return rays;
 }

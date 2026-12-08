@@ -692,7 +692,7 @@ static void qd_init_links(const quadriga_lib::layout &L, const std::string &meth
             xy(j, 0) = L.rx.pos(0, r), xy(j, 1) = L.rx.pos(1, r), h_ut(j) = L.rx.pos(2, r);
             d_out(j) = std::max(l_d2d[ls[j]] - K.d2d_in[ls[j]], 0.0);
         }
-        const arma::vec p = quadriga_lib::los_probability(f->name, d_out, arma::vec{L.tx.pos(2, rt)}, h_ut, dcl, rcl, hcl);
+        const arma::vec p = quadriga_lib::los_probability(f->name, L.tx.pos(2, rt), h_ut, d_out, {dcl, rcl, hcl});
         const std::string key = "los|" + L.tx.name[i_node] + "|" + std::to_string(k) + "|" + f->name;
         arma::mat u;
         quadriga_lib::sos_rand<double>(arma::vec{lam}, xy, u, arma::mat(), arma::vec(), "Exp256",
@@ -1661,9 +1661,10 @@ namespace
                                        const quadriga_lib::gbsm_rays &ray = r.size() == n_freq ? r[k] : r[0];
                                        const arma::uword i_freq = r.size() == n_freq ? 0 : k;
                                        const bool abs_delays = absolute || (merge && drift);
-                                       parts[q] = quadriga_lib::gbsm_single_link_channel(*atx[it.tx * n_freq + k], *arx[it.rx * n_freq + k], ray, G[j].col(k),
-                                                                                         qd_flags({{"rays", !taps}, {"phase", mobility == "phase"}, {"drift", mobility == "drift"}, {"oxygen", oxygen}, {"absolute", abs_delays}}),
-                                                                                         i_freq, T[j], R[j], ot, orr, KF[j].col(k));
+                                       parts[q] = quadriga_lib::gbsm_channel(
+                                               *atx[it.tx * n_freq + k], *arx[it.rx * n_freq + k], ray,
+                                               qd_flags({{"rays", !taps}, {"phase", mobility == "phase"}, {"drift", mobility == "drift"}, {"oxygen", oxygen}, {"absolute", abs_delays}}),
+                                               i_freq, G[j].col(k), T[j], R[j], ot, orr, KF[j].col(k));
                                        if (!merge)
                                            continue;
                                        // Ray statistics of the ramp snapshots with isotropic arrays (path gains, delays and angles
@@ -1680,13 +1681,17 @@ namespace
                                            continue;
                                        auto pick = [&idx](const arma::mat &M) { return M.n_cols == 1 ? M : arma::mat(M.cols(idx)); };
                                        auto pickv = [&idx](const arma::vec &v) { return v.n_elem <= 1 ? v : arma::vec(v.elem(idx)); };
-                                       st[q] = quadriga_lib::gbsm_single_link_channel(iso[k], iso[k], ray, pickv(G[j].col(k)),
-                                                                                     qd_flags({{"rays", true}, {"phase", mobility == "phase"}, {"drift", mobility == "drift"}, {"oxygen", oxygen}, {"absolute", absolute}}),
-                                                                                     i_freq, pick(T[j]), pick(R[j]), pick(ot), pick(orr), pickv(KF[j].col(k)));
+                                       st[q] = quadriga_lib::gbsm_channel(
+                                               iso[k], iso[k], ray,
+                                               qd_flags({{"rays", true}, {"phase", mobility == "phase"}, {"drift", mobility == "drift"}, {"oxygen", oxygen}, {"absolute", absolute}}),
+                                               i_freq, pickv(G[j].col(k)), pick(T[j]), pick(R[j]), pick(ot), pick(orr),
+                                               pickv(KF[j].col(k)));
                                        if (shared)
-                                           st0[q] = quadriga_lib::gbsm_single_link_channel(iso[0], iso[0], ray, pickv(G[j].col(0)),
-                                                                                          qd_flags({{"rays", true}, {"phase", mobility == "phase"}, {"drift", mobility == "drift"}, {"oxygen", oxygen}, {"absolute", absolute}}),
-                                                                                          0, pick(T[j]), pick(R[j]), pick(ot), pick(orr), pickv(KF[j].col(0)));
+                                           st0[q] = quadriga_lib::gbsm_channel(
+                                                   iso[0], iso[0], ray,
+                                                   qd_flags({{"rays", true}, {"phase", mobility == "phase"}, {"drift", mobility == "drift"}, {"oxygen", oxygen}, {"absolute", absolute}}),
+                                                   0, pickv(G[j].col(0)), pick(T[j]), pick(R[j]), pick(ot), pick(orr),
+                                                   pickv(KF[j].col(0)));
                                    }
                                    if (!merge)
                                    {
@@ -2085,7 +2090,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
 - **`rays`** — Rays of the links from [[generate_rays]], possibly edited, with the frequencies of the layout;
   `[n_out][1 or n_freq]`
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"rays"`: one path per ray; without it, the rays summed per tap, see [[gbsm_single_link_channel]]
+  - `"rays"`: one path per ray; without it, the rays summed per tap, see [[gbsm_channel]]
   - `"phase"`: mobility with plane waves, delays and angles fixed over a segment; the default for the TR methods
   - `"drift"`: mobility with spherical waves, delays and angles follow the node, needs rays with scatterers; the
     default for `"quadriga"`; not together with `"phase"`
@@ -2110,7 +2115,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   - row 2: frequency, the entry of `layout.center_freq`
 
 ## Returns:
-- Channels, see [[gbsm_single_link_channel]]; `[n_channel]`
+- Channels, see [[gbsm_channel]]; `[n_channel]`
 
 ## Notes:
 - **Order and names**: Tx node fastest, then Rx node, then frequency; name `<tx>:<sector>_<rx>:<sector>`, without the
@@ -2125,7 +2130,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   [[o2i_loss]] for building and car UTs with the model of the link state (the deviation of a building UT at the
   snapshot, that of a car UT at the first row of the terminal for its whole track, TR 38.901 eq. 7.4-4). A link whose
   ends do not move is evaluated once
-- **Antennas**: [[gbsm_single_link_channel]] with the antenna of each node at the frequency (its band `i_freq` in
+- **Antennas**: [[gbsm_channel]] with the antenna of each node at the frequency (its band `i_freq` in
   `layout.antenna`, or its only entry for all bands) and the Tx positions moved by the wrap image of the link. Nodes
   without an antenna and antennas that are not evaluated use the generic antenna; an antenna spaced in wavelengths or
   with a `grip` that is not evaluated throws. Rays with `vis_region` apply the visibility regions at the Tx array of
@@ -2199,7 +2204,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
 - **`layout`** — Layout with `center_freq`; antennas as evaluated in `layout.antenna`, nodes without one use the generic
   antenna (see [[get_channels_from_rays]])
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
-  - `"rays"`: one path per ray; without it, the rays summed per tap, see [[gbsm_single_link_channel]]
+  - `"rays"`: one path per ray; without it, the rays summed per tap, see [[gbsm_channel]]
   - `"phase"`: mobility with plane waves, as in [[get_channels_from_rays]]; the default for the TR methods
   - `"drift"`: mobility with spherical waves, as in [[get_channels_from_rays]]; the default for `"quadriga"`; not
     together with `"phase"`
@@ -2402,7 +2407,7 @@ auto chan_site = quadriga_lib::get_channels_layout(L);   // all sectors of the s
   unit-gain LOS path through both antennas (port weights, element positions, orientations), as [[get_channels_planar]]
   gives it; no rays
 - **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
-  [[gbsm_single_link_channel]] (flags `"rays"` and `"phase"`), link gain included, transmit power 1
+  [[gbsm_channel]] (flags `"rays"` and `"phase"`), link gain included, transmit power 1
 - **Rays**: without `rays`, `"rsrp"` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [[generate_rays]] call, from the current `layout.links` (also when edited), in batches
   of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating them
@@ -2573,9 +2578,10 @@ arma::uvec quadriga_lib::attach_terminals(const layout &layout, const flag_list 
                                            const auto &y = own ? gen[at[l]] : rays[l];
                                            const bool per_freq = y.size() == n_freq; // as in stage 3
                                            const gbsm_rays &ray = per_freq ? y[i_freq] : y[0];
-                                           const channel<double> ch = gbsm_single_link_channel(*atx[i], *arx[r], ray, lg[l],
-                                                                                               qd_flags({{"rays", true}, {"phase", true}, {"oxygen", oxygen}}),
-                                                                                               per_freq ? 0 : i_freq, T, R, otx.col(i), orx.col(r));
+                                           const channel<double> ch = gbsm_channel(
+                                                   *atx[i], *arx[r], ray,
+                                                   qd_flags({{"rays", true}, {"phase", true}, {"oxygen", oxygen}}),
+                                                   per_freq ? 0 : i_freq, lg[l], T, R, otx.col(i), orx.col(r));
                                            V(r, i) = 10.0 * std::log10(qd_rsrp(ch, i_tx_port));
                                        }
                                    }); });
@@ -2613,8 +2619,8 @@ Write the rays of a layout with their link gain to a QRT file
 
 - Stores the rays of the linked pairs with their link gain as CIRs: one origin per site, one destination per terminal
   and one CIR per row of the terminal
-- Separates the ray generation from the antennas: [[qrt_file_read]], [[gbsm_rays_from_paths]] and
-  [[gbsm_single_link_channel]] turn a CIR into channels for any arrays, orientations and positions, without the GBSM
+- Separates the ray generation from the antennas: [[qrt_file_read]], [[gbsm_paths2rays]] and
+  [[gbsm_channel]] turn a CIR into channels for any arrays, orientations and positions, without the GBSM
   chain
 - Positions in the file are local (see [QRT file format: precision](formats.html#qrt-precision)); add the returned shift
   to the positions read back
@@ -2647,8 +2653,8 @@ arma::vec quadriga_lib::export_rays_qrt(
   [[qrt_paths_from_scatterers]]. A CIR read back gives the channel of [[get_channels_from_rays]] (flags `"rays"` and
   `"drift"`) at the row within float32 accuracy, outside the
   cross-fade ramps between segments
-- **Reading back**: [[gbsm_rays_from_paths]] with the method of the links and the `n_interact` of the file as
-  `path_type`, then [[gbsm_single_link_channel]] with link gain 0 and mobility `"drift"`
+- **Reading back**: [[gbsm_paths2rays]] with the method of the links and the `n_interact` of the file as
+  `path_type`, then [[gbsm_channel]] with link gain 0 and mobility `"drift"`
 - **Point drops with speed**: one CIR; the motion is applied at the evaluation, at the link gain of the drop
 - **Pairs**: only the pairs of `layout.pairing` (empty: all) are written; the other CIRs of an origin hold no paths
 - **Shift**: the centroid of the site and CIR positions in x and y is subtracted; z is unchanged
@@ -2659,7 +2665,7 @@ arma::vec quadriga_lib::export_rays_qrt(
 
 ## See also:
 - [[generate_rays]], [[get_channels_from_rays]] (the rays and the link gain)
-- [[qrt_file_read]], [[gbsm_rays_from_paths]], [[gbsm_single_link_channel]] (evaluation of the file)
+- [[qrt_file_read]], [[gbsm_paths2rays]], [[gbsm_channel]] (evaluation of the file)
 - [[qrt_paths_from_scatterers]] (the stored paths)
 MD!*/
 

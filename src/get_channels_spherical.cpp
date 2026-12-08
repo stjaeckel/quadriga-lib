@@ -173,7 +173,7 @@ void quadriga_lib::get_channels_spherical(
   - `"losfirst"`: put the LOS path into an added slot 0, with zero power if there is none (Notes)
 - **`tx_element_gain`** *(optional)* — Complex gain of each Tx element for each input path, a factor on the
   coefficients of its element pairs before the port weights (e.g. the visibility regions of
-  [[gbsm_single_link_channel]]); finite; omitted or empty: 1 (Notes); `[n_tx_elements, n_path]`; vector form: one
+  [[gbsm_channel]]); finite; omitted or empty: 1 (Notes); `[n_tx_elements, n_path]`; vector form: one
   matrix for all snapshots
 - **`use_kernel`** *(optional)* — Kernel of the antenna interpolation and of the coefficient computation: 0 = auto
   (GENERIC in this version), 1 = GENERIC, 2 = AVX2 (single-precision arithmetic, also for `double`; throws if

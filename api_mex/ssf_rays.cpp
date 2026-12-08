@@ -17,7 +17,7 @@ Rays of a set of links from their clusters
 
 - Splits the clusters of [[ssf_clusters]] into rays and returns one ray struct ([[gbsm_rays]]) per link (TR 38.901
   clause 7.5 steps 7 to 10): per ray the delay, power, angles, polarization with its initial phase, path type and tap
-  index. [[gbsm_single_link_channel]] turns these into channel coefficients with the antennas
+  index. [[gbsm_channel]] turns these into channel coefficients with the antennas
 - Optional TR features: the rays of large bandwidths and arrays (methods `_LB`, clause 7.6.2.2), visibility regions at
   the BS (flag `'sns'`, clause 7.6.14.1.3) and polarization power variability (flag `'polvar'`, clause 7.6.16)
 - A pure function of the clusters, the LSPs and the random values, without a seed: a link does not depend on the other
@@ -105,15 +105,15 @@ rays = quadriga_lib.ssf_rays( scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu,
   K-factor share; the GR ray shares the LOS region
   - `vis_region` holds the region relative to the array size and to the cluster: the horizontal side as a global azimuth
     (left or right of the departure azimuth of the cluster), the vertical side up or down, so that each Tx array applies
-    it in its own orientation ([[gbsm_single_link_channel]]); the draws are the same for all frequencies, V_n follows
+    it in its own orientation ([[gbsm_channel]]); the draws are the same for all frequencies, V_n follows
     the cluster powers of each frequency
 
 ## See also:
 - [[ssf_clusters]] (the clusters)
 - [[ssf_scatterers]] (scatterer positions and validity scales of one link)
 - [[ssf_paths]] (paths of one link)
-- [[gbsm_single_link_channel]] (channel coefficients from a ray struct)
-- [[gbsm_rays_from_paths]] (ray struct from path data)
+- [[gbsm_channel]] (channel coefficients from a ray struct)
+- [[gbsm_paths2rays]] (ray struct from path data)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
@@ -164,7 +164,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         arma::uword N, M, G, n_ray, n_gen;
         qd_gbsm_ray_layout(sp, N, M, G, n_ray, n_gen);
         const arma::uword n_freq_out = (method == "quadriga") ? center_freq.n_elem : 1;
-        plhs[0] = qd_mex_init_gbsm_rays(qd_gbsm_n_link(rx_pos), n_ray, n_freq_out, G == 1, false, rays, flags.has("sns"));
+        plhs[0] = qd_mex_init_gbsm_rays(qd_gbsm_n_link(rx_pos), n_ray, n_freq_out, G == 1, rays, flags.has("sns"));
     }
 
     CALL_QD(quadriga_lib::ssf_rays(scenpar, tx_pos, rx_pos, center_freq, lsp, lsp_mu, lsp_sigma, delay, power, aod,

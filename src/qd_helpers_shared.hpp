@@ -232,7 +232,7 @@ static inline void qd_check_alias_list(const T *const (&out)[N], const char *con
 // Used by: 13 files, e.g.:
 // - combine_irs_coord.cpp
 // - coord2path.cpp
-// - gbsm_rays_from_paths.cpp
+// - gbsm_paths2rays.cpp
 // - generate_antenna.cpp
 template <typename dtype>
 static inline const dtype *qd_xyz(const arma::Mat<dtype> &xyz, const char *name)
@@ -595,7 +595,7 @@ static inline std::complex<dtype> qd_slerp_complex(std::complex<dtype> A, std::c
 // Used by:
 // - calc_eigenvalues.cpp
 // - freq_response.cpp
-// - gbsm_single_link_channel.cpp
+// - gbsm_channel.cpp
 // - get_channels_irs.cpp
 // - get_channels_multifreq.cpp
 // - get_channels_tdl.cpp

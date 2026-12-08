@@ -47,9 +47,9 @@ SECTION!*/
 Class for the ray data of one link (geometry-based stochastic model)
 
 - Holds the rays of one link at one drop, without antennas: per ray the delay, power, departure and arrival angles and
-  polarization, with the Tx and Rx positions the data refer to. [[gbsm_single_link_channel]] turns it into channel
+  polarization, with the Tx and Rx positions the data refer to. [[gbsm_channel]] turns it into channel
   coefficients with the antennas, [[ssf_paths]] into paths at moved positions
-- Written by [[ssf_rays]] (from the clusters of a scenario) or by [[gbsm_rays_from_paths]] (from path data, e.g. of a
+- Written by [[ssf_rays]] (from the clusters of a scenario) or by [[gbsm_paths2rays]] (from path data, e.g. of a
   ray tracer); [[ssf_scatterers]] adds the scatterer positions that the mobility `"drift"` needs
 - Plain data: set the attributes by name; the class does not normalize or reorder them, and its users check them with
   `is_valid()`
@@ -65,11 +65,11 @@ Class for the ray data of one link (geometry-based stochastic model)
 | `aod`, `eod`, `aoa`, `eoa` | `arma::vec`, `[n_ray]` | Departure and arrival azimuth and elevation in [rad], GCS | all |
 | `polmat` | `arma::cube`, `[8, n_ray, n_freq]` | Polarization transfer (Jones) matrix of each ray including its initial phase: the 2×2 matrix in column-major order with real and imaginary parts interleaved, ReVV, ImVV, ReHV, ImHV, ReVH, ImVH, ReHH, ImHH (first letter Rx, second Tx; V = θ, H = φ) | all |
 | `path_type` | `arma::u32_vec`, `[n_ray]` | 0 = LOS, 1 = GR (ground reflection), 2 = NLOS | all |
-| `tap` | `arma::u32_vec`, `[n_ray]` | Tap index; the rays with equal index are summed into one tap | all |
-| `gr_eps` | `arma::cx_vec`, `[n_freq]` or empty | Complex relative permittivity of the ground, imaginary part >= 0; needed only where a GR ray is recomputed (mobility `"drift"` with moved ends) | [[ssf_rays]], [[gbsm_rays_from_paths]] |
-| `fbs_pos`, `lbs_pos` | `arma::mat`, `[3, n_ray]` or empty | First- and last-bounce scatterer of each ray in [m]; needed by the mobility `"drift"` | [[ssf_scatterers]], [[gbsm_rays_from_paths]] |
+| `tap` | `arma::u32_vec`, `[n_ray]` | Tap index; the rays with equal index are summed into one tap. [[ssf_rays]] numbers them `3·s + k` with the slot `s` (0 LOS, then 1 GR if enabled, then the NLOS clusters) and `k` = 0, or 0 to 2 for the sub-clusters where [[ssf_rays]] splits a cluster (TR 38.901 step 11) | all |
+| `gr_eps` | `arma::cx_vec`, `[n_freq]` or empty | Complex relative permittivity of the ground, imaginary part >= 0; needed only where a GR ray is recomputed (mobility `"drift"` with moved ends) | [[ssf_rays]], [[gbsm_paths2rays]] |
+| `fbs_pos`, `lbs_pos` | `arma::mat`, `[3, n_ray]` or empty | First- and last-bounce scatterer of each ray in [m]; needed by the mobility `"drift"` | [[ssf_scatterers]], [[gbsm_paths2rays]] |
 | `fallback` | `arma::u32_vec`, `[n_ray]` or empty | 1 where [[ssf_scatterers]] found no scatterers at least `d_min` from both ends that fit the delay; the ray then has its scatterers at `d_min` and a longer path than `delay` says | [[ssf_scatterers]] |
-| `vis_region` | `arma::cube`, `[4, n_ray, n_freq]` or empty | Visibility region at the Tx array (TR 38.901 clause 7.6.14.1.3): only the elements in a rectangle at one corner of the array see the ray. Rows: azimuth in [rad] (GCS) that points to the visible horizontal side; visible vertical side (+1 upper, -1 lower); width a/W and height b/H of the rectangle as parts of the array. a/W = b/H = 1 or empty: the whole array sees the ray | [[ssf_rays]] (flag `"sns"`) |
+| `vis_region` | `arma::cube`, `[4, n_ray, n_freq]` or empty | Visibility region of each ray at the Tx array, see Notes | [[ssf_rays]] (flag `"sns"`) |
 
 ## Member functions:
 | Member | Returns |
@@ -87,8 +87,20 @@ Class for the ray data of one link (geometry-based stochastic model)
 - **Scatterers**: an object has scatterers when `fbs_pos` has `n_ray` columns (an empty object counts as having them).
   [[ssf_scatterers]] overwrites given scatterers, so solve rays without scatterers in a separate object and concatenate
   the attributes
-- **Rays from another source** take tap indices the object does not use; at most one LOS and one GR ray (checked by
+- **Rays from another source**: when you add them to an object, give them tap indices it does not use yet; at most one LOS and one GR ray (checked by
   `is_valid()`) and one `method` for all rays
+- **Visibility regions** (`vis_region`, TR 38.901 clause 7.6.14.1.3): only a rectangle at one corner of a large Tx
+  array sees a ray in full
+  - Per ray and frequency, `vis_region` holds four values: the azimuth in [rad] (GCS) that points to the visible side,
+    the visible vertical side (+1 upper, -1 lower), and the width and height of the rectangle as parts of the array
+    (0 to 1). Empty, or width and height 1: the whole array sees the ray
+  - Elements outside the rectangle receive the ray weaker: [[gbsm_channel]] scales its amplitude at element `e` by
+    $\sqrt{\alpha_e}$, $\alpha_e = \exp(-13\, d_e / D)$ (eq. (7.6-58)), with `d_e` the distance of the element from
+    the rectangle and D the distance from the inner corner of the rectangle to the opposite corner of the array
+  - Array axes: horizontal is the direction in which the elements spread most (local x-y plane), vertical the local
+    z-axis; width and height refer to the spans of [[calc_aperture]]. The visible side is the end that points towards
+    the azimuth (with `tx_orientation`), so co-sited sectors share a region but see it from their own orientation. A
+    single element sees every ray in full
 - **Extreme inputs**: extreme but finite inputs (e.g. an XPR of 1000 dB, `kf_ratio` or positions near the range of
   double) can give non-finite attributes or outputs; the consumer's `is_valid()` message then names the attribute, not
   the input
@@ -96,10 +108,10 @@ Class for the ray data of one link (geometry-based stochastic model)
 
 ## See also:
 - [[ssf_rays]] (ray data of a set of links)
-- [[gbsm_rays_from_paths]] (ray data from path data)
+- [[gbsm_paths2rays]] (ray data from path data)
 - [[ssf_scatterers]] (scatterers for the mobility `"drift"`)
 - [[ssf_paths]] (paths of one link at one position)
-- [[gbsm_single_link_channel]] (channel of the link)
+- [[gbsm_channel]] (channel of the link)
 MD!*/
 
 arma::uword quadriga_lib::gbsm_rays::n_ray() const
@@ -263,7 +275,7 @@ Place the first- and last-bounce scatterers of the rays of one link
   angles of each path from the geometry. This function places these scatterers in a [[gbsm_rays]] object: for each NLOS
   ray a first-bounce scatterer (FBS) in the departure direction and a last-bounce scatterer (LBS) in the arrival
   direction, at equal distances from their ends, so that the path Tx, FBS, LBS, Rx has the length of the ray's delay
-- Call it once per link after [[ssf_rays]] and before [[ssf_paths]] or [[gbsm_single_link_channel]] with `"drift"`. It
+- Call it once per link after [[ssf_rays]] and before [[ssf_paths]] or [[gbsm_channel]] with `"drift"`. It
   writes `fbs_pos`, `lbs_pos` and `fallback` of all rays and nothing else; given scatterers are overwritten
 
 ## Declaration:

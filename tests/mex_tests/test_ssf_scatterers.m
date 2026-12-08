@@ -31,13 +31,13 @@ end
 assertElementsAlmostEqual( r.fbs_pos(:, 1), ( rays(1).tx_pos + rays(1).rx_pos ) / 2, 'absolute', 1e-12 ); % LOS
 assertTrue( isempty(rays(1).fbs_pos) );                                       % input unchanged
 
-% Validity scales [2, n_freq], equal per column to the report of gbsm_single_link_channel
+% Validity scales [2, n_freq], equal per column to the report of gbsm_channel
 assertEqual( size(b_med), [2, 2] );
 assertEqual( size(b_eff), [2, 2] );
 assertTrue( all( b_med(:) > 0 & b_eff(:) > 0 ) );
 ant = quadriga_lib.generate_antenna( 'omni' );
 for k = 1 : 2
-    [ ~, par ] = quadriga_lib.gbsm_single_link_channel( ant, ant, r, 0, 'drift', k );
+    [ ~, par ] = quadriga_lib.gbsm_channel( ant, ant, r, 'drift', k );
     assertEqual( b_med(:, k), par.b_med );
     assertEqual( b_eff(:, k), par.b_eff );
 end

@@ -2,7 +2,7 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Tests of gbsm_single_link_channel: channel coefficients per snapshot for the mobilities "phase" and "drift", the
+// Tests of gbsm_channel: channel coefficients per snapshot for the mobilities "phase" and "drift", the
 // outputs "taps" and "rays", the frequency index, the validity report in 'par', the snapshot count, the QRT route,
 // thread independence and validation.
 // Oracles in this file: per snapshot the paths of ssf_paths at the snapshot positions, restricted to the rays with
@@ -12,7 +12,7 @@
 // sqrt(lambda·b_eff / 8) and 0.2·b_med and the displacement ratios; ray_loss_dB as a factor on the path gains of
 // ssf_paths (after its K rescale). Fixture: make_rays of qd_test_rays.hpp (Tx (3,
 // -4, 25), Rx (120, 45, 1.5)). Supporting tasks: ssf_paths, get_channels_planar, get_channels_spherical,
-// generate_antenna, ssf_scatterers, gbsm_rays_from_paths, qrt_paths_from_scatterers, qrt_file_*.
+// generate_antenna, ssf_scatterers, gbsm_paths2rays, qrt_paths_from_scatterers, qrt_file_*.
 // Units: [m], [s], [rad], [Hz].
 // Tolerances: coefficients 1e-12 relative to the largest coefficient of the snapshot (sums over rays can cancel);
 // delays 1e-12 relative to the largest delay; displacements up to 1 m, so that different evaluation orders of the
@@ -75,7 +75,10 @@ namespace
 
         chan_t run() const
         {
-            return quadriga_lib::gbsm_single_link_channel(*tx, *rx, *r, lg, qdt_flags({{"oxygen", o2}, {"absolute", abs}, {"rays", out == "rays"}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), i_freq, T, R, To, Ro, kf, loss);
+            return quadriga_lib::gbsm_channel(
+                    *tx, *rx, *r,
+                    qdt_flags({{"oxygen", o2}, {"absolute", abs}, {"rays", out == "rays"}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}),
+                    i_freq, lg, T, R, To, Ro, kf, loss);
         }
         arma::uword n_snap() const
         {
@@ -309,7 +312,7 @@ namespace
     }
 }
 
-TEST_CASE("gbsm_single_link_channel - rays output equals get_channels with the paths of ssf_paths")
+TEST_CASE("gbsm_channel - rays output equals get_channels with the paths of ssf_paths")
 {
     rays_t r = make_rays(51, true, true, 6, 1, "38.901", true);
     const arr_t tx = panel(3.5e9), rx = panel(3.5e9);
@@ -355,7 +358,7 @@ TEST_CASE("gbsm_single_link_channel - rays output equals get_channels with the p
     }
 }
 
-TEST_CASE("gbsm_single_link_channel - ray_loss_dB scales single rays after the K rescale")
+TEST_CASE("gbsm_channel - ray_loss_dB scales single rays after the K rescale")
 {
     const rays_t r = make_rays(53, true, true, 6, 1, "38.901", true);
     const arr_t tx = panel(3.5e9), rx = panel(3.5e9);
@@ -391,7 +394,7 @@ TEST_CASE("gbsm_single_link_channel - ray_loss_dB scales single rays after the K
         }
 }
 
-TEST_CASE("gbsm_single_link_channel - taps sum the rays per tap with power-weighted per-element delays")
+TEST_CASE("gbsm_channel - taps sum the rays per tap with power-weighted per-element delays")
 {
     rays_t r = make_rays(52, true, true, 6, 1, "38.901");
     const arr_t tx = panel(3.5e9), rx = panel(3.5e9);
@@ -433,7 +436,7 @@ TEST_CASE("gbsm_single_link_channel - taps sum the rays per tap with power-weigh
     }
 }
 
-TEST_CASE("gbsm_single_link_channel - taps of data from paths use the default taps")
+TEST_CASE("gbsm_channel - taps of data from paths use the default taps")
 {
     rays_t s = make_rays(53, true, true, 6, 1, "quadriga", true);
     arma::mat pg, fbs, lbs;
@@ -443,8 +446,8 @@ TEST_CASE("gbsm_single_link_channel - taps of data from paths use the default ta
     quadriga_lib::ssf_paths(s, arma::vec{-90.0}, pg, pl, M, "drift", {}, {}, {}, {}, nullptr, nullptr,
                             nullptr, nullptr, &fbs, &lbs, &type);
     rays_t d;
-    quadriga_lib::gbsm_rays_from_paths(s.center_freq, s.tx_pos, s.rx_pos, fbs, lbs, pg, pl, M, d, "quadriga",
-                                       type, {}, s.gr_eps);
+    d = quadriga_lib::gbsm_paths2rays(s.center_freq, s.tx_pos, s.rx_pos, fbs, lbs, pg, pl, M, "quadriga", type, {},
+                                      s.gr_eps);
     const arr_t tx = panel(3.5e9), rx = panel(3.5e9);
     args_t a{&tx, &rx, &d};
     a.R = arma::mat{{120.2, 45.1, 1.5}, {120.4, 45.2, 1.5}}.t();
@@ -462,7 +465,7 @@ TEST_CASE("gbsm_single_link_channel - taps of data from paths use the default ta
     check_rays(cr, a, ref(a));
 }
 
-TEST_CASE("gbsm_single_link_channel - the phase speed-up equals per-snapshot planar calls")
+TEST_CASE("gbsm_channel - the phase speed-up equals per-snapshot planar calls")
 {
     const rays_t r = make_rays(54, true, true, 8, 1, "38.901");
     const arr_t tx = panel(3.5e9), rx = panel(3.5e9);
@@ -481,7 +484,7 @@ TEST_CASE("gbsm_single_link_channel - the phase speed-up equals per-snapshot pla
     check_taps(a.run(), a, e);
 }
 
-TEST_CASE("gbsm_single_link_channel - i_freq selects powers, M, kept rays, weights and frequency")
+TEST_CASE("gbsm_channel - i_freq selects powers, M, kept rays, weights and frequency")
 {
     rays_t r = make_rays(55, true, true, 6, 2, "quadriga", true);
     r.power(5, 1) = 0.0; // NLOS ray with power at frequency 0 only: dropped at i_freq = 1
@@ -505,7 +508,7 @@ TEST_CASE("gbsm_single_link_channel - i_freq selects powers, M, kept rays, weigh
     }
 }
 
-TEST_CASE("gbsm_single_link_channel - absolute in phase and drift")
+TEST_CASE("gbsm_channel - absolute in phase and drift")
 {
     const rays_t r = make_rays(56, true, true, 6, 1, "38.901", true);
     const arr_t tx = panel(3.5e9), rx = panel(3.5e9);
@@ -525,7 +528,7 @@ TEST_CASE("gbsm_single_link_channel - absolute in phase and drift")
     }
 }
 
-TEST_CASE("gbsm_single_link_channel - n_ray = 0 and a single kept ray")
+TEST_CASE("gbsm_channel - n_ray = 0 and a single kept ray")
 {
     const arr_t tx = panel(3.5e9), rx = quadriga_lib::generate_antenna<double>("xpol", 5.0);
     const rays_t e0 = make_rays(57, false, false, 0, 1, "38.901");
@@ -560,7 +563,7 @@ TEST_CASE("gbsm_single_link_channel - n_ray = 0 and a single kept ray")
         }
 }
 
-TEST_CASE("gbsm_single_link_channel - LOS and GR taps are always present and taps are ascending")
+TEST_CASE("gbsm_channel - LOS and GR taps are always present and taps are ascending")
 {
     const auto omni = quadriga_lib::generate_antenna<double>("omni", 1.0);
     rays_t r = make_rays(58, true, true, 6, 1, "38.901");
@@ -588,7 +591,7 @@ TEST_CASE("gbsm_single_link_channel - LOS and GR taps are always present and tap
     }
 }
 
-TEST_CASE("gbsm_single_link_channel - par holds the validity report")
+TEST_CASE("gbsm_channel - par holds the validity report")
 {
     const auto omni = quadriga_lib::generate_antenna<double>("omni", 1.0);
     rays_t s = make_rays(59, true, true, 6, 1, "38.901", true); // given scatterers, Tx and Rx distances differ
@@ -692,7 +695,7 @@ TEST_CASE("gbsm_single_link_channel - par holds the validity report")
     }
 }
 
-TEST_CASE("gbsm_single_link_channel - par entries are present by mode and output")
+TEST_CASE("gbsm_channel - par entries are present by mode and output")
 {
     const auto omni = quadriga_lib::generate_antenna<double>("omni", 1.0);
     const rays_t g = make_rays(60, true, true, 6, 1, "38.901", true);
@@ -745,7 +748,7 @@ TEST_CASE("gbsm_single_link_channel - par entries are present by mode and output
             }
 }
 
-TEST_CASE("gbsm_single_link_channel - the snapshot count follows the positions and orientations")
+TEST_CASE("gbsm_channel - the snapshot count follows the positions and orientations")
 {
     const auto omni = quadriga_lib::generate_antenna<double>("omni", 1.0);
     const rays_t r = make_rays(61, true, true, 6, 1, "38.901");
@@ -755,7 +758,7 @@ TEST_CASE("gbsm_single_link_channel - the snapshot count follows the positions a
     const arma::vec kf4 = {1.0, 2.0, 0.5, 0.0};
     auto call = [&](const arma::mat &T, const arma::mat &R, const arma::mat &To, const arma::mat &Ro,
                     const arma::vec &lg, const arma::vec &kf = arma::vec())
-    { return quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, "phase", 0, T, R, To, Ro, kf); };
+    { return quadriga_lib::gbsm_channel(omni, omni, r, "phase", 0, lg, T, R, To, Ro, kf); };
     CHECK(call({}, {}, {}, {}, lg1).n_snap() == 1);
     CHECK(call(one, four, {}, {}, lg1).n_snap() == 4);
     CHECK(call({}, {}, {}, ori4, lg4).n_snap() == 4);
@@ -775,7 +778,7 @@ TEST_CASE("gbsm_single_link_channel - the snapshot count follows the positions a
                          Message("Input 'tx_pos' must have 3 rows."));
 }
 
-TEST_CASE("gbsm_single_link_channel - the QRT route equals the direct route in drift")
+TEST_CASE("gbsm_channel - the QRT route equals the direct route in drift")
 {
     rays_t r = make_rays(62, true, true, 6, 1, "quadriga");
     quadriga_lib::ssf_scatterers(r);
@@ -788,7 +791,7 @@ TEST_CASE("gbsm_single_link_channel - the QRT route equals the direct route in d
     const std::vector<snap_t> e = ref(a);
     REQUIRE(e[0].ind.n_elem == 7);
 
-    const std::string fn = "test_gbsm_single_link_channel_qrt_route.qrt";
+    const std::string fn = "test_gbsm_channel_qrt_route.qrt";
     quadriga_lib::qrt_file_init(fn, r.center_freq, a.R.t(), arma::mat(3, 3, arma::fill::zeros));
     std::vector<quadriga_lib::path> all;
     for (arma::uword t = 0; t < 3; ++t)
@@ -822,9 +825,8 @@ TEST_CASE("gbsm_single_link_channel - the QRT route equals the direct route in d
         const arma::u32_vec n_interact = v_ni[0];
         const arma::u32_vec tap = r.tap.elem(e[t].ind);
         rays_t q;
-        quadriga_lib::gbsm_rays_from_paths(cf, T, R, fbs, lbs, pg, pl, M, q, "quadriga", n_interact, tap,
-                                           r.gr_eps);
-        const chan_t cq = quadriga_lib::gbsm_single_link_channel(a2, a2, q, arma::vec{0.0}, {"rays", "drift"});
+        q = quadriga_lib::gbsm_paths2rays(cf, T, R, fbs, lbs, pg, pl, M, "quadriga", n_interact, tap, r.gr_eps);
+        const chan_t cq = quadriga_lib::gbsm_channel(a2, a2, q, {"rays", "drift"});
         REQUIRE(cq.coeff[0].n_slices == e[t].ind.n_elem);
         for (arma::uword p = 0; p < e[t].ind.n_elem; ++p)
         {
@@ -841,7 +843,7 @@ TEST_CASE("gbsm_single_link_channel - the QRT route equals the direct route in d
     std::remove(fn.c_str());
 }
 
-TEST_CASE("gbsm_single_link_channel - results do not depend on the thread count")
+TEST_CASE("gbsm_channel - results do not depend on the thread count")
 {
 #ifdef _OPENMP
     const rays_t r = make_rays(63, true, true, 8, 1, "38.901", true);
@@ -872,7 +874,7 @@ TEST_CASE("gbsm_single_link_channel - results do not depend on the thread count"
 #endif
 }
 
-TEST_CASE("gbsm_single_link_channel - the channel is valid and stores the positions as columns")
+TEST_CASE("gbsm_channel - the channel is valid and stores the positions as columns")
 {
     const arr_t tx = panel(3.5e9), rx = quadriga_lib::generate_antenna<double>("xpol", 5.0);
     rays_t r = make_rays(64, true, true, 6, 1, "38.901", true);
@@ -894,7 +896,7 @@ TEST_CASE("gbsm_single_link_channel - the channel is valid and stores the positi
         }
 }
 
-TEST_CASE("gbsm_single_link_channel - input validation")
+TEST_CASE("gbsm_channel - input validation")
 {
     const auto omni = quadriga_lib::generate_antenna<double>("omni", 1.0);
     rays_t r = make_rays(65, true, true, 6, 1, "quadriga", true), u = make_rays(65, true, true, 6, 1, "quadriga");
@@ -902,14 +904,14 @@ TEST_CASE("gbsm_single_link_channel - input validation")
     auto call = [&](const arr_t &tx, const arr_t &rx, const rays_t &x, const arma::vec &g,
                     const quadriga_lib::flag_list &fl, arma::uword f, const arma::mat &T, const arma::mat &R,
                     const arma::mat &To, const arma::mat &Ro, const arma::vec &kf)
-    { return quadriga_lib::gbsm_single_link_channel(tx, rx, x, g, fl, f, T, R, To, Ro, kf); };
+    { return quadriga_lib::gbsm_channel(tx, rx, x, fl, f, g, T, R, To, Ro, kf); };
     auto msg = [&](const std::string &m, const arr_t &tx, const arr_t &rx, const rays_t &x, const arma::vec &g,
                    const quadriga_lib::flag_list &fl, arma::uword f, const arma::mat &T = arma::mat(),
                    const arma::mat &R = arma::mat(), const arma::mat &To = arma::mat(), const arma::mat &Ro = arma::mat(),
                    const arma::vec &kf = arma::vec())
     { CHECK_THROWS_MATCHES(call(tx, rx, x, g, fl, f, T, R, To, Ro, kf), std::invalid_argument, Message(m)); };
     CHECK_NOTHROW(call(omni, omni, r, lg, {}, 0, {}, {}, {}, {}, {}));
-    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, "bogus"),
+    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_channel(omni, omni, r, "bogus", 0, lg),
                          std::invalid_argument, Message("Input 'flags' has the unknown flag 'bogus'; allowed: 'rays', 'phase', 'drift', 'oxygen', 'absolute'."));
 
     SECTION("arrays and rays")
@@ -931,7 +933,9 @@ TEST_CASE("gbsm_single_link_channel - input validation")
     }
     SECTION("link gain, positions, orientations, K ratio")
     {
-        msg("Input 'link_gain_dB' cannot be empty.", omni, omni, r, arma::vec(), {}, 0);
+        const auto c0 = quadriga_lib::gbsm_channel(omni, omni, r), c1 = call(
+                omni, omni, r, {0.0}, {}, 0, {}, {}, {}, {}, {});
+        CHECK(arma::approx_equal(c0.coeff[0], c1.coeff[0], "absdiff", 1e-15)); // omitted = 0 dB
         msg("Input 'link_gain_dB' must be finite.", omni, omni, r, arma::vec{nan_v}, {}, 0);
         const arma::mat m2(2, 1, arma::fill::zeros), mn = arma::vec{0.0, nan_v, 0.0};
         const char *names[4] = {"tx_pos", "rx_pos", "tx_orientation", "rx_orientation"};
@@ -960,7 +964,7 @@ TEST_CASE("gbsm_single_link_channel - input validation")
         const arma::mat R2 = arma::mat{{120.0, 45.0, 1.5}, {120.1, 45.0, 1.5}}.t();
         auto lm = [&](const std::string &m, const arma::mat &L, const arma::mat &R = arma::mat())
         {
-            CHECK_THROWS_MATCHES(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, {}, 0, {}, R, {}, {}, {}, L),
+            CHECK_THROWS_MATCHES(quadriga_lib::gbsm_channel(omni, omni, r, {}, 0, lg, {}, R, {}, {}, {}, L),
                                  std::invalid_argument, Message(m));
         };
         lm("Input 'ray_loss_dB' must have " + std::to_string(n) + " rows.", arma::mat(n + 1, 1, arma::fill::zeros));
@@ -971,8 +975,8 @@ TEST_CASE("gbsm_single_link_channel - input validation")
         L(1) = -arma::datum::inf;
         lm("Input 'ray_loss_dB' must not be NaN or -Inf.", L);
         L(1) = arma::datum::inf, L(2) = -3.0;
-        CHECK_NOTHROW(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, {}, 0, {}, {}, {}, {}, {}, L));
-        CHECK_NOTHROW(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, {}, 0, {}, R2, {}, {}, {}, arma::mat(n, 2, arma::fill::zeros)));
+        CHECK_NOTHROW(quadriga_lib::gbsm_channel(omni, omni, r, {}, 0, lg, {}, {}, {}, {}, {}, L));
+        CHECK_NOTHROW(quadriga_lib::gbsm_channel(omni, omni, r, {}, 0, lg, {}, R2, {}, {}, {}, arma::mat(n, 2, arma::fill::zeros)));
     }
     SECTION("drift")
     {
@@ -991,7 +995,7 @@ TEST_CASE("gbsm_single_link_channel - input validation")
     }
 }
 
-TEST_CASE("gbsm_single_link_channel - a positive tilt points down (3GPP TR 38.901)")
+TEST_CASE("gbsm_channel - a positive tilt points down (3GPP TR 38.901)")
 {
     // LOS only, the Rx 10.5 degree below the Tx: a Tx beam along x, turned to the Rx heading, reaches the Rx when
     // tilted down by +10.5 degree and misses it when tilted up by the same angle
@@ -1009,7 +1013,7 @@ TEST_CASE("gbsm_single_link_channel - a positive tilt points down (3GPP TR 38.90
     CHECK(power(e) > 10.0 * power(-e));
 }
 
-TEST_CASE("gbsm_single_link_channel - ray-data positions as [1, 3]")
+TEST_CASE("gbsm_channel - ray-data positions as [1, 3]")
 {
     // rays.tx_pos = {x, y, z} stores a [1, 3] member; the channel equals the one of the [3, 1] member
     const rays_t r = make_rays(58, true, true, 6, 1, "38.901", true);
@@ -1033,7 +1037,7 @@ TEST_CASE("gbsm_single_link_channel - ray-data positions as [1, 3]")
     }
 }
 
-TEST_CASE("gbsm_single_link_channel - [1, 3] positions and orientations equal the [3, 1] form")
+TEST_CASE("gbsm_channel - [1, 3] positions and orientations equal the [3, 1] form")
 {
     const rays_t r = make_rays(66, true, true, 6, 1, "38.901", true);
     const arr_t tx = panel(3.5e9);
@@ -1045,8 +1049,12 @@ TEST_CASE("gbsm_single_link_channel - [1, 3] positions and orientations equal th
     for (const char *mob : {"phase", "drift"})
     {
         INFO("mobility " << mob);
-        const chan_t c = quadriga_lib::gbsm_single_link_channel(tx, omni, r, lg, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), 0, T, R, To, Ro);
-        const chan_t d = quadriga_lib::gbsm_single_link_channel(tx, omni, r, lg, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), 0, Tr, Rr, Tor, Ror);
+        const chan_t c = quadriga_lib::gbsm_channel(
+                tx, omni, r, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), 0, lg,
+                T, R, To, Ro);
+        const chan_t d = quadriga_lib::gbsm_channel(
+                tx, omni, r, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), 0, lg,
+                Tr, Rr, Tor, Ror);
         REQUIRE((c.n_snap() == 1 && d.n_snap() == 1));
         CHECK(arma::approx_equal(c.coeff[0], d.coeff[0], "absdiff", 0.0));
         CHECK(arma::approx_equal(c.delay[0], d.delay[0], "absdiff", 0.0));
@@ -1056,7 +1064,7 @@ TEST_CASE("gbsm_single_link_channel - [1, 3] positions and orientations equal th
     }
 }
 
-TEST_CASE("gbsm_single_link_channel - an empty position or orientation counts as omitted")
+TEST_CASE("gbsm_channel - an empty position or orientation counts as omitted")
 {
     const rays_t r = make_rays(67, true, true, 6, 1, "38.901", true);
     const arr_t tx = panel(3.5e9);
@@ -1067,8 +1075,12 @@ TEST_CASE("gbsm_single_link_channel - an empty position or orientation counts as
         for (const arma::mat *Rp : {&e, &R})
         {
             INFO("mobility " << mob << ", rx_pos given " << !Rp->empty());
-            const chan_t c = quadriga_lib::gbsm_single_link_channel(tx, omni, r, lg, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), 0, {}, *Rp);
-            const chan_t d = quadriga_lib::gbsm_single_link_channel(tx, omni, r, lg, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), 0, e, *Rp, e, e);
+            const chan_t c = quadriga_lib::gbsm_channel(
+                    tx, omni, r, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), 0,
+                    lg, {}, *Rp);
+            const chan_t d = quadriga_lib::gbsm_channel(
+                    tx, omni, r, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), 0,
+                    lg, e, *Rp, e, e);
             REQUIRE(c.n_snap() == d.n_snap());
             for (arma::uword t = 0; t < c.n_snap(); ++t)
             {
@@ -1087,7 +1099,7 @@ TEST_CASE("gbsm_single_link_channel - an empty position or orientation counts as
 // "drift"; two snapshots with the array turned by 180 deg in heading (the region maps to the mirrored horizontal
 // corner) and an array turned upside down (bank 180 deg: mirrored vertical corner); several regions (corner, edge);
 // the region slice of the frequency i_freq; ray 0 (no region) and an array of one element are not changed
-TEST_CASE("gbsm_single_link_channel - vis_region applies sqrt(alpha) per Tx element before the port weights")
+TEST_CASE("gbsm_channel - vis_region applies sqrt(alpha) per Tx element before the port weights")
 {
     const double fc = 3.5e9, lam = 299792458.0 / fc, d = 0.5 * lam, pi = arma::datum::pi;
     arr_t el = quadriga_lib::generate_antenna<double>("omni", 10.0);
@@ -1153,8 +1165,14 @@ TEST_CASE("gbsm_single_link_channel - vis_region applies sqrt(alpha) per Tx elem
                     const arma::mat tx_p = arma::repmat(arma::mat(r.tx_pos), 1, ori.n_cols);
                     for (arma::uword i_f : {(arma::uword)0, (arma::uword)1})
                     {
-                        const chan_t ce = quadriga_lib::gbsm_single_link_channel(el, rx, r, {0.0}, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), i_f, tx_p, {}, ori);
-                        const chan_t cp = quadriga_lib::gbsm_single_link_channel(ports, rx, rv, {0.0}, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), i_f, tx_p, {}, ori);
+                        const chan_t ce = quadriga_lib::gbsm_channel(
+                                el, rx, r,
+                                qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), i_f,
+                                {0.0}, tx_p, {}, ori);
+                        const chan_t cp = quadriga_lib::gbsm_channel(
+                                ports, rx, rv,
+                                qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), i_f,
+                                {0.0}, tx_p, {}, ori);
                         for (arma::uword t = 0; t < ori.n_cols; ++t)
                         {
                             const bool mh = (turn == 0 && t == 1) || turn == 1, mv = turn == 1;
@@ -1186,7 +1204,7 @@ TEST_CASE("gbsm_single_link_channel - vis_region applies sqrt(alpha) per Tx elem
     rays_t rv = r;
     rv.vis_region.ones(4, 2, 2);
     rv.vis_region(2, 1, 0) = 0.5, rv.vis_region(3, 1, 0) = 0.4;
-    const chan_t c1 = quadriga_lib::gbsm_single_link_channel(rx, rx, rv, {0.0}, {"rays", "phase"});
-    const chan_t c0 = quadriga_lib::gbsm_single_link_channel(rx, rx, r, {0.0}, {"rays", "phase"});
+    const chan_t c1 = quadriga_lib::gbsm_channel(rx, rx, rv, {"rays", "phase"});
+    const chan_t c0 = quadriga_lib::gbsm_channel(rx, rx, r, {"rays", "phase"});
     CHECK(arma::approx_equal(c1.coeff[0], c0.coeff[0], "absdiff", 0.0));
 }

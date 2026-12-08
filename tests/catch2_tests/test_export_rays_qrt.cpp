@@ -3,13 +3,13 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 // Tests of export_rays_qrt: the file layout (origins, destinations, CIRs, local positions and the returned shift), the
-// round trip through qrt_file_read, gbsm_rays_from_paths and gbsm_single_link_channel, pairing, given rays, parallel and
+// round trip through qrt_file_read, gbsm_paths2rays and gbsm_channel, pairing, given rays, parallel and
 // serial runs, input validation.
 // Oracles:
 //  - the channels of stage 3 (get_channels_from_rays with output "rays" and mobility "drift", rays from generate_rays with
 //    scatterers) at each row of the terminals: a CIR read back, shifted by the returned shift and evaluated with link
 //    gain 0 at the read positions gives these channels path by path
-//  - a moved UT: gbsm_single_link_channel with the rays of generate_rays, the link gain of the drop and the moved Rx
+//  - a moved UT: gbsm_channel with the rays of generate_rays, the link gain of the drop and the moved Rx
 //    position; the link gain of the drop is read from the stage-3 channel at the drop (ratio of its power to that of
 //    the same rays at 0 dB)
 //  - the shift: the centroid of the site and CIR positions in x and y, brute force; positions and orientations of the
@@ -107,7 +107,7 @@ cir_t read_cir(const std::string &fn, arma::uword i_orig, arma::uword i_cir, con
         if (X->n_cols > 0)
             X->row(0) += shift[0], X->row(1) += shift[1];
     if (c.n_path > 0)
-        quadriga_lib::gbsm_rays_from_paths(cf, c.tx, c.rx, fbs[0], lbs[0], pg[0], pl[0], M[0], c.rays, method, ni[0]);
+        c.rays = quadriga_lib::gbsm_paths2rays(cf, c.tx, c.rx, fbs[0], lbs[0], pg[0], pl[0], M[0], method, ni[0]);
     return c;
 }
 
@@ -136,7 +136,9 @@ double rel_error(const chan_t &f, const chan_t &d, arma::uword s, double fc, dou
 chan_t from_file(const quadriga_lib::layout &L, const cir_t &c, arma::uword i, arma::uword r, arma::uword k, const arma::mat &rx_pos = {})
 {
     const arma::uword i_freq = c.rays.n_freq() == 1 ? 0 : k;
-    return quadriga_lib::gbsm_single_link_channel(array_of(L, L.tx, i, k), array_of(L, L.rx, r, k), c.rays, arma::vec{0.0}, {"rays", "drift"}, i_freq, {}, rx_pos, L.tx.orientation.col(L.tx.offset[i]), L.rx.orientation.col(L.rx.offset[r]));
+    return quadriga_lib::gbsm_channel(array_of(L, L.tx, i, k), array_of(L, L.rx, r, k), c.rays, {"rays", "drift"},
+                                      i_freq, arma::vec{0.0}, {}, rx_pos, L.tx.orientation.col(L.tx.offset[i]),
+                                      L.rx.orientation.col(L.rx.offset[r]));
 }
 
 // The first CIR of each terminal and the terminal of each Rx node of make_layout
@@ -314,7 +316,8 @@ TEST_CASE("export_rays_qrt - a moved UT from a file has the channel of its rays 
         REQUIRE(L.links.i_tx[l] == site_of_tx[i]);
         const auto ta = array_of(L, L.tx, i, k), ra = array_of(L, L.rx, r, k);
         const arma::mat to = L.tx.orientation.col(i), ro = L.rx.orientation.col(L.rx.offset[r]);
-        const chan_t u = quadriga_lib::gbsm_single_link_channel(ta, ra, rays[l][0], arma::vec{0.0}, {"rays", "drift"}, k, {}, {}, to, ro);
+        const chan_t u = quadriga_lib::gbsm_channel(ta, ra, rays[l][0], {"rays", "drift"}, k, arma::vec{0.0}, {}, {},
+                                                    to, ro);
         double p3 = 0.0, pu = 0.0;
         for (arma::uword p = 0; p < C[j].coeff[0].n_elem; ++p)
             p3 += std::norm(C[j].coeff[0][p]),
@@ -324,7 +327,8 @@ TEST_CASE("export_rays_qrt - a moved UT from a file has the channel of its rays 
         for (double d : {0.5, 2.0})
         {
             const arma::mat rx = L.rx.pos.col(0) + d * arma::vec{std::cos(30.0 * deg), std::sin(30.0 * deg), 0.0};
-            const chan_t o = quadriga_lib::gbsm_single_link_channel(ta, ra, rays[l][0], arma::vec{lg}, {"rays", "drift"}, k, {}, rx, to, ro);
+            const chan_t o = quadriga_lib::gbsm_channel(ta, ra, rays[l][0], {"rays", "drift"}, k, arma::vec{lg}, {}, rx,
+                                                        to, ro);
             const double e = rel_error(from_file(L, c, i, r, k, rx), o, 0, L.center_freq[k], c.e_len);
             QD_DIAG("%d,%d,%d,%.1f,%.6f,%.3e\n", (int)i, (int)r, (int)k, d, lg, e);
             CHECK(e <= 1.0);

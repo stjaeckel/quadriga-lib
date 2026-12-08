@@ -20,7 +20,7 @@ Place the first- and last-bounce scatterers of the rays of one link
   each NLOS ray a first-bounce scatterer (FBS) in the departure direction and a last-bounce scatterer (LBS) in the
   arrival direction, at equal distances from their ends, so that the path Tx, FBS, LBS, Rx has the length of the ray's
   delay
-- Call it once per link after [[ssf_rays]] and before [[ssf_paths]] or [[gbsm_single_link_channel]] with `'drift'`. It
+- Call it once per link after [[ssf_rays]] and before [[ssf_paths]] or [[gbsm_channel]] with `'drift'`. It
   sets `fbs_pos`, `lbs_pos` and `fallback` of all rays and nothing else; given scatterers are overwritten
 - It also returns the validity scales `b_med` and `b_eff`, which tell how far an end can move before the mobility
   model gets inaccurate (see [[ssf_paths]])
@@ -62,7 +62,7 @@ Place the first- and last-bounce scatterers of the rays of one link
 ## See also:
 - [[ssf_rays]] (ray data of a set of links)
 - [[ssf_paths]] (paths at moved positions with `'drift'`)
-- [[gbsm_single_link_channel]] (reports `b_med`, `b_eff` and the displacement ratios)
+- [[gbsm_channel]] (reports `b_med`, `b_eff` and the displacement ratios)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

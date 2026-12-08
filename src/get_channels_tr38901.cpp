@@ -147,7 +147,7 @@ Simulation settings:
     sectors of a site; [[get_link_lsp]] gives its large-scale parameters
 
 ## Returns:
-- Channels as [[channel]] objects; what taps and rays hold: [[gbsm_single_link_channel]]
+- Channels as [[channel]] objects; what taps and rays hold: [[gbsm_channel]]
   - `"serving"`: one channel per UT and frequency, all UTs at the first frequency, then at the next: `chan[i_ut + i_freq * n_ut_total]`, 0-based
   - `"site"`, `"all"`: one channel per BS sector, UT and frequency; the sectors of the first UT one after the other,
     then those of the next UT, then the next frequency; `chan_ind` names the BS sector, UT, frequency and link of

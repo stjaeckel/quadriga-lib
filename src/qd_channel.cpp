@@ -84,7 +84,7 @@ MIMO channel between a transmit and a receive array: coefficients, delays and pa
 - The data of one link (section description, "What a channel holds"); the fields are public and set directly, e.g.
   from [[get_channels_spherical]], or read with [[hdf5_read_channel]] and [[qrt_file_read]]
 - Returned by [[get_channels_layout]], [[get_channels_tr38901]], [[get_channels_cdl]], [[get_channels_tdl]],
-  [[get_channels_ieee_indoor]], [[get_channels_from_rays]] and [[gbsm_single_link_channel]], read by
+  [[get_channels_ieee_indoor]], [[get_channels_from_rays]] and [[gbsm_channel]], read by
   [[hdf5_read_channel]]; taken by [[hdf5_write_channel]], [[channel_reverse]], [[crossfade_segments]],
   [[export_channel_obj]] and [[calc_channel_gain]]
 - Snapshot fields are `std::vector` with one entry per snapshot; an empty field is not present. `n_snap` is the largest

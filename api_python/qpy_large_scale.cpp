@@ -233,53 +233,60 @@ py::tuple path_loss(py::handle plpar,
 
 /*!MD
 # los_probability
-LOS probability of a set of links, TR 38.901 Table 7.4.2-1 and other named models
+Probability that a link has line of sight between BS and UT
 
-- The probability that a link has line of sight (LOS) between BS and UT, from its 2D distance and the BS and UT heights,
-  by the model of TR 38.901 Table 7.4.2-1, TR 38.811 (satellites) or another model named by `model`
-- Draw the LOS state of each link against it with spatially correlated random values at the decorrelation distance
-  `LOS_state_lambda` (section overview, workflow step 2); the draw is the caller's
-- With `rnd_g` and `center_freq` also the soft LOS state of TR 38.901 eq. (7.6-18), a value in [0, 1] that blends the
-  LOS and NLOS channels of a link near the LOS boundary
+- Computes the probability that each link has line of sight (LOS) between BS and UT from the BS and UT heights and the
+  2D distance, by the model named in `model`.
+- The function does not draw the LOS state. To draw it, take a spatially correlated Uniform(0,1) value per link, e.g.
+  from [[sos.rand]] at the decorrelation distance `LOS_state_lambda` of the scenario; the link is LOS where the value is
+  below `p_los`.
+- With `rnd_g` and `center_freq`, it also gives the soft LOS state of TR 38.901 eq. (7.6-18), a value in [0, 1] that
+  blends the LOS and NLOS channels of a link near the LOS boundary.
 
 ## Usage:
 ```
-p_los, los_soft = quadriga_lib.gbsm.los_probability( model, d2d_out, h_bs, h_ut, *, d_clutter, \
-    r_clutter, h_clutter, rnd_g, center_freq )
+p_los, soft_los = quadriga_lib.gbsm.los_probability( model, h_bs, h_ut, d2d_out, *, clutter, \
+    rnd_g, center_freq )
 ```
 
 ## Inputs:
-- **`model`** — Model name: `RMa`, `UMi`, `UMa`, `InH_Mixed`, `InH_Open`, `InF_SL`, `InF_DL`, `InF_SH`, `InF_DH`,
-  `InF_HH`, `SMa`, `38.811_DenseUrban`, `38.811_Urban`, `38.811_Suburban`, `38.811_Rural`, `QuaDRiGa_Industrial`, `LOS`,
-  `NLOS`
-- **`d2d_out`** — 2D outdoor distance in m, finite and >= 0: `d2D - d2d_in` for O2I UTs, clamped at 0 by the caller; the
-  2D distance in indoor scenarios; `(n_link,)`
+- **`model`** — Model name, by family:
+  - TR 38.901 Table 7.4.2-1: `UMa`, `UMi`, `RMa`, `SMa`, `InH_Open`, `InH_Mixed`, `InF_SL`, `InF_DL`, `InF_SH`,
+    `InF_DH`, `InF_HH`
+  - TR 38.811 Table 6.6.1-1 (satellites): `38.811_DenseUrban`, `38.811_Urban`, `38.811_Suburban`, `38.811_Rural`
+  - Other: `QuaDRiGa_Industrial`, `LOS` (always 1), `NLOS` (always 0)
 - **`h_bs`** — BS height in m, finite; float or `(n_link,)`
 - **`h_ut`** — UT height in m, finite; float or `(n_link,)`
-- **`d_clutter`** — Clutter size in m of the InF and SMa models; `None`, nan or <= 0: TR default (InF-SL and InF-SH 10
-  m, InF-DL and InF-DH 2 m, SMa 30 m); default: None
-- **`r_clutter`** — Clutter density of the InF models (default 0.2 for SL and SH, 0.6 for DL and DH), vegetation density
-  of SMa (default 0; 0.1 sparse, 0.2 dense); in [0, 1); `None` or nan = default; default: None
-- **`h_clutter`** — Clutter height in m of InF-SH (default 2 m) and InF-DH (6 m), >= 0; `None` or nan = default. The
-  other models ignore the clutter arguments, which are validated for every model; default: None
+- **`d2d_out`** — 2D outdoor distance in m, finite and >= 0: `max(d2D - d2d_in, 0)` for O2I UTs (see [[o2i_loss]]), the 2D distance in indoor scenarios; its length is the number of links `n_link`; `(n_link,)`
+- **`clutter`** — Clutter parameters of the InF and SMa models, up to three values `[d_clutter, r_clutter, h_clutter]`;
+  a missing value or NaN selects the TR default; the other models ignore them, but they are checked for every model;
+  default: None
+  - `d_clutter`: clutter size in m, finite; values <= 0 also select the default (InF-SL and InF-SH 10 m, InF-DL and
+    InF-DH 2 m, SMa 30 m)
+  - `r_clutter`: clutter density of InF (default 0.2 for SL and SH, 0.6 for DL and DH) or vegetation density of SMa
+    (default 0; 0.1 sparse, 0.2 dense); in [0, 1)
+  - `h_clutter`: clutter height in m of InF-SH (default 2 m) and InF-DH (default 6 m); >= 0
 - **`rnd_g`** — Normal(0,1) value per link, G of eq. (7.6-18); `(n_link,)`; default: None
 - **`center_freq`** — Carrier frequencies in Hz, finite and > 0; `(n_freq,)`; default: None
 
 ## Outputs:
 - **`p_los`** — LOS probability in [0, 1]; `(n_link,)`
-- **`los_soft`** — Soft LOS state in [0, 1]; `> 0.5` exactly when `rnd_g > -F(p_los)` of eq. (7.6-18), which has the
-  probability `p_los`; `(n_link, n_freq)`; `None` if `rnd_g` or `center_freq` is `None`
+- **`soft_los`** — Soft LOS state in [0, 1]; `> 0.5` exactly when `rnd_g > -F(p_los)` of eq. (7.6-18), F the inverse standard-normal CDF, which has the probability `p_los`; `(n_link, n_freq)`; `None` if `rnd_g` or `center_freq` is `None` or empty
 
 ## Notes:
-- **TR 38.901 models**: v19.5.0 Table 7.4.2-1 (`InH_Mixed`, `InH_Open`: mixed and open office). Where the table leaves
-  cases open: all results are limited to [0, 1]; UMa uses `C' = 1` for `hUT > 23` m; InF-SH and InF-DH give 1 for
-  `hUT >= h_clutter` and the rule of InF-SL and InF-DL for `hBS <= hUT`; SMa gives 1 for `hBS <= hUT` and uses
-  `max(h_x - hUT, 0)` in all three terms (the TR only in the residential term; equal for `hUT < 15` m)
-- **`38.811_*`**: TR 38.811 Table 6.6.1-1 over the elevation `atan2(hBS, d2d_out)`, linearly interpolated; `Suburban`
-  and `Rural` share one table
-- **Other models**: `QuaDRiGa_Industrial`: `min(1, exp(-(d2d_out + 20)/80)·exp(min(hBS, 8)/5 - 1))`; `LOS`: 1; `NLOS`: 0
-- **InF correlation distance**: the `LOS_state_lambda` of the InF conf files is `d_clutter/2` of the TR defaults; with
-  another `d_clutter` draw the LOS state at a matching decorrelation distance
+- **TR 38.901 models**:
+  - v19.5.0 Table 7.4.2-1; `InH_Open` and `InH_Mixed` are the open and mixed office
+  - All results are limited to [0, 1].
+  - UMa uses `C' = 1` for `hUT > 23` m, which the table leaves open.
+  - SMa gives 1 for `hBS <= hUT` (open in the table) and uses `max(h_x - hUT, 0)` in all three terms (the TR only in
+    the residential term; equal for `hUT < 15` m).
+  - InF-SH and InF-DH give 1 for `hUT >= h_clutter` and use the rule of InF-SL and InF-DL for `hBS <= hUT` (both open
+    in the table).
+  - Decorrelation distance of InF: the `LOS_state_lambda` of the InF conf files is `d_clutter/2` of the TR defaults;
+    with another `d_clutter`, draw the LOS state at a matching decorrelation distance.
+- **TR 38.811 models**: Table 6.6.1-1 over the elevation `atan2(hBS, d2d_out)`, linearly interpolated; `Suburban` and
+  `Rural` share one table
+- **Other models**: `QuaDRiGa_Industrial` gives `min(1, exp(-(d2d_out + 20)/80)·exp(min(hBS, 8)/5 - 1))`
 
 ## See also:
 - [[o2i_loss]] (indoor distance for `d2d_out`)
@@ -287,48 +294,34 @@ p_los, los_soft = quadriga_lib.gbsm.los_probability( model, d2d_out, h_bs, h_ut,
 MD!*/
 
 py::tuple los_probability(const std::string &model,
-                          const py::array_t<double> &d2d_out,
                           const py::array_t<double> &h_bs,
                           const py::array_t<double> &h_ut,
-                          py::handle d_clutter,
-                          py::handle r_clutter,
-                          py::handle h_clutter,
+                          const py::array_t<double> &d2d_out,
+                          py::handle clutter,
                           py::handle rnd_g,
                           py::handle center_freq)
 {
-    // Clutter arguments: None = NaN (TR default of the model), else a real scalar
-    auto clutter = [](py::handle value, const std::string &name)
-    {
-        if (value.is_none())
-            return std::numeric_limits<double>::quiet_NaN();
-        const std::string error_msg = "Input '" + name + "' must be a real scalar or None.";
-        const auto a = qd_python_real_array(value, error_msg);
-        if (a.size() != 1)
-            throw std::invalid_argument(error_msg);
-        return *a.data();
-    };
-    const double d_clutter_d = clutter(d_clutter, "d_clutter"), r_clutter_d = clutter(r_clutter, "r_clutter"),
-                 h_clutter_d = clutter(h_clutter, "h_clutter");
-
-    const auto d2d_out_a = qd_python_numpy2arma_Col<double>(d2d_out, true);
     const auto h_bs_a = qd_python_numpy2arma_Col<double>(h_bs, true);
     const auto h_ut_a = qd_python_numpy2arma_Col<double>(h_ut, true);
+    const auto d2d_out_a = qd_python_numpy2arma_Col<double>(d2d_out, true);
+    const auto clutter_a = qd_python_numpy2arma_Col<double>(clutter, true);
     const auto rnd_g_a = qd_python_numpy2arma_Col<double>(rnd_g, true);
     const auto center_freq_a = qd_python_numpy2arma_Col<double>(center_freq, true);
 
-    // Output allocation; the soft LOS state needs both 'rnd_g' and 'center_freq', else it is returned as None
-    const bool soft = !rnd_g.is_none() && !center_freq.is_none();
-    arma::mat los_soft;
-    py::object los_soft_py = py::none();
+    // Output allocation; the soft LOS state needs both 'rnd_g' and 'center_freq' (None or empty = omitted), else it is
+    // returned as None; with no link, an empty 'rnd_g' is valid and gives (0, n_freq), as in MATLAB
+    const bool soft = !center_freq_a.empty() && (!rnd_g_a.empty() || d2d_out_a.empty());
+    arma::mat soft_los;
+    py::object soft_los_py = py::none();
     if (soft)
-        los_soft_py = qd_python_init_output(d2d_out_a.n_elem, center_freq_a.n_elem, &los_soft);
+        soft_los_py = qd_python_init_output(d2d_out_a.n_elem, center_freq_a.n_elem, &soft_los);
 
-    arma::mat *p_los_soft = soft ? &los_soft : nullptr;
+    arma::mat *p_soft_los = soft ? &soft_los : nullptr;
 
-    const arma::vec p_los = quadriga_lib::los_probability(model, d2d_out_a, h_bs_a, h_ut_a, d_clutter_d, r_clutter_d,
-                                                          h_clutter_d, rnd_g_a, center_freq_a, p_los_soft);
+    const arma::vec p_los = quadriga_lib::los_probability(model, h_bs_a, h_ut_a, d2d_out_a, clutter_a, rnd_g_a,
+                                                          center_freq_a, p_soft_los);
 
-    return py::make_tuple(qd_python_copy2numpy(&p_los), los_soft_py);
+    return py::make_tuple(qd_python_copy2numpy(&p_los), soft_los_py);
 }
 
 /*!MD

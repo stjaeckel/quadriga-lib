@@ -179,7 +179,7 @@ namespace
                  double hc = NAN)
     {
         arma::vec p;
-        p = quadriga_lib::los_probability(model, arma::vec{d}, arma::vec{hB}, arma::vec{hU}, dcl, r, hc);
+        p = quadriga_lib::los_probability(model, arma::vec{hB}, arma::vec{hU}, arma::vec{d}, {dcl, r, hc});
         return p.n_elem == 1 ? p(0) : NAN;
     }
 
@@ -250,7 +250,7 @@ TEST_CASE("los_probability - TR 38.901 models by their short names only")
     {
         try
         {
-            quadriga_lib::los_probability(name, arma::vec{40.0}, 10.0, 1.5);
+            quadriga_lib::los_probability(name, 10.0, 1.5, arma::vec{40.0});
         }
         catch (const std::invalid_argument &e)
         {
@@ -355,7 +355,7 @@ TEST_CASE("los_probability - probabilities stay in [0, 1]")
             for (double hU : hUg)
             {
                 arma::vec p;
-                p = quadriga_lib::los_probability(m, dg, arma::vec{hB}, arma::vec{hU});
+                p = quadriga_lib::los_probability(m, arma::vec{hB}, arma::vec{hU}, dg);
                 REQUIRE(p.n_elem == dg.n_elem);
                 for (arma::uword i = 0; i < p.n_elem; ++i)
                 {
@@ -452,13 +452,13 @@ TEST_CASE("los_probability - soft LOS is 0.5 at G = -F(d) and matches p over man
     {
         const arma::vec d = {50.0, 500.0, 3000.0, 20000.0, 12.0};
         arma::vec p;
-        p = quadriga_lib::los_probability("RMa", d, arma::vec{35.0}, arma::vec{1.5});
+        p = quadriga_lib::los_probability("RMa", arma::vec{35.0}, arma::vec{1.5}, d);
         REQUIRE(p.n_elem == d.n_elem);
         arma::vec g(d.n_elem);
         for (arma::uword i = 0; i < d.n_elem; ++i)
             g(i) = -ref_probit(p(i));
         arma::mat soft;
-        p = quadriga_lib::los_probability("RMa", d, arma::vec{35.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc, &soft);
+        p = quadriga_lib::los_probability("RMa", arma::vec{35.0}, arma::vec{1.5}, d, {}, g, fc, &soft);
         REQUIRE(soft.n_rows == d.n_elem);
         REQUIRE(soft.n_cols == 2);
         QD_DIAG("\n# diag: soft LOS at G = -F(p)\nd,p,F,fc,soft,diff,tol\n");
@@ -483,8 +483,7 @@ TEST_CASE("los_probability - soft LOS is 0.5 at G = -F(d) and matches p over man
         {
             arma::vec d(K, arma::fill::value(dd)), p;
             arma::mat soft;
-            p = quadriga_lib::los_probability("RMa", d, arma::vec{35.0}, arma::vec{1.5}, NAN, NAN, NAN, G,
-                                              fc, &soft);
+            p = quadriga_lib::los_probability("RMa", arma::vec{35.0}, arma::vec{1.5}, d, {}, G, fc, &soft);
             REQUIRE(soft.n_rows == K);
             const double pr = tr_rma(dd);
             for (arma::uword k = 0; k < 2; ++k)
@@ -503,12 +502,12 @@ TEST_CASE("los_probability - soft LOS is 0.5 at G = -F(d) and matches p over man
         const arma::vec d = {5.0, 100.0, 1000.0};
         arma::vec p;
         arma::mat soft;
-        p = quadriga_lib::los_probability("LOS", d, arma::vec{25.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc, &soft);
+        p = quadriga_lib::los_probability("LOS", arma::vec{25.0}, arma::vec{1.5}, d, {}, g, fc, &soft);
         CHECK(arma::all(arma::vectorise(soft) == 1.0));
-        p = quadriga_lib::los_probability("NLOS", d, arma::vec{25.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc, &soft);
+        p = quadriga_lib::los_probability("NLOS", arma::vec{25.0}, arma::vec{1.5}, d, {}, g, fc, &soft);
         CHECK(arma::all(arma::vectorise(soft) == 0.0));
-        p = quadriga_lib::los_probability("RMa", arma::vec{5.0, 10.0, 1.0}, arma::vec{25.0}, arma::vec{1.5}, NAN,
-                                          NAN, NAN, g, fc, &soft);
+        p = quadriga_lib::los_probability("RMa", arma::vec{25.0}, arma::vec{1.5}, arma::vec{5.0, 10.0, 1.0}, {}, g, fc,
+                                          &soft);
         CHECK(arma::all(arma::vectorise(soft) == 1.0));
     }
 
@@ -517,7 +516,7 @@ TEST_CASE("los_probability - soft LOS is 0.5 at G = -F(d) and matches p over man
         const arma::vec d = {30.0, 100.0, 300.0, 18.0}, g = {0.7, -1.2, 2.1, -0.4};
         arma::vec p;
         arma::mat soft;
-        p = quadriga_lib::los_probability("UMa", d, arma::vec{25.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc, &soft);
+        p = quadriga_lib::los_probability("UMa", arma::vec{25.0}, arma::vec{1.5}, d, {}, g, fc, &soft);
         REQUIRE(soft.n_rows == 4);
         QD_DIAG("\n# diag: soft LOS vs eq. (7.6-18)\nd,G,fc,soft,ref,diff\n");
         for (arma::uword i = 0; i < 4; ++i)
@@ -554,7 +553,7 @@ TEST_CASE("los_probability - the inverse normal CDF of the soft LOS is accurate"
     const arma::vec g(d.n_elem, arma::fill::zeros);
     arma::vec p;
     arma::mat soft;
-    p = quadriga_lib::los_probability("RMa", d, arma::vec{35.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc, &soft);
+    p = quadriga_lib::los_probability("RMa", arma::vec{35.0}, arma::vec{1.5}, d, {}, g, fc, &soft);
     REQUIRE(soft.n_rows == d.n_elem);
 
     QD_DIAG("\n# diag: inverse normal CDF through the soft LOS\np,1-p,F_rec,F_ref,rel_err\n");
@@ -581,18 +580,18 @@ TEST_CASE("los_probability - optional inputs")
     arma::vec p, p_ref;
     arma::mat soft;
 
-    // los_soft requires rnd_g and fc
-    CHECK_THROWS_MATCHES(p = quadriga_lib::los_probability("UMi", d, arma::vec{10.0}, arma::vec{1.5}, NAN, NAN, NAN, {}, fc, &soft), std::invalid_argument,
-                         Message("Output 'los_soft' requires 'rnd_g' and 'center_freq'."));
-    CHECK_THROWS_MATCHES(p = quadriga_lib::los_probability("UMi", d, arma::vec{10.0}, arma::vec{1.5}, NAN, NAN, NAN, g, {}, &soft), std::invalid_argument,
-                         Message("Output 'los_soft' requires 'rnd_g' and 'center_freq'."));
+    // soft_los requires rnd_g and fc
+    CHECK_THROWS_MATCHES(p = quadriga_lib::los_probability("UMi", arma::vec{10.0}, arma::vec{1.5}, d, {}, {}, fc, &soft), std::invalid_argument,
+                         Message("Output 'soft_los' requires 'rnd_g' and 'center_freq'."));
+    CHECK_THROWS_MATCHES(p = quadriga_lib::los_probability("UMi", arma::vec{10.0}, arma::vec{1.5}, d, {}, g, {}, &soft), std::invalid_argument,
+                         Message("Output 'soft_los' requires 'rnd_g' and 'center_freq'."));
 
-    // rnd_g and fc without los_soft are ignored (not validated)
-    p_ref = quadriga_lib::los_probability("UMi", d, arma::vec{10.0}, arma::vec{1.5});
+    // rnd_g and fc without soft_los are ignored (not validated)
+    p_ref = quadriga_lib::los_probability("UMi", arma::vec{10.0}, arma::vec{1.5}, d);
     const arma::vec g_bad = {NAN}, fc_bad;
-    CHECK_NOTHROW(p = quadriga_lib::los_probability("UMi", d, arma::vec{10.0}, arma::vec{1.5}, NAN, NAN, NAN, g_bad, fc_bad));
+    CHECK_NOTHROW(p = quadriga_lib::los_probability("UMi", arma::vec{10.0}, arma::vec{1.5}, d, {}, g_bad, fc_bad));
     CHECK(arma::all(p == p_ref));
-    CHECK_NOTHROW(p = quadriga_lib::los_probability("UMi", d, arma::vec{10.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc));
+    CHECK_NOTHROW(p = quadriga_lib::los_probability("UMi", arma::vec{10.0}, arma::vec{1.5}, d, {}, g, fc));
     CHECK(arma::all(p == p_ref));
 
     // A single height applies to all links
@@ -600,18 +599,18 @@ TEST_CASE("los_probability - optional inputs")
     {
         arma::vec p1, p2;
         arma::mat s1, s2;
-        p1 = quadriga_lib::los_probability(m, d, arma::vec{8.0}, arma::vec{1.5}, NAN, NAN, NAN, g, fc, &s1);
-        p2 = quadriga_lib::los_probability(m, d, arma::vec{8.0, 8.0, 8.0}, arma::vec{1.5, 1.5, 1.5}, NAN, NAN, NAN, g, fc, &s2);
+        p1 = quadriga_lib::los_probability(m, arma::vec{8.0}, arma::vec{1.5}, d, {}, g, fc, &s1);
+        p2 = quadriga_lib::los_probability(m, arma::vec{8.0, 8.0, 8.0}, arma::vec{1.5, 1.5, 1.5}, d, {}, g, fc, &s2);
         INFO("model " << m);
         CHECK(arma::all(p1 == p2));
         CHECK(arma::all(arma::vectorise(s1 == s2)));
     }
     arma::vec p1, p2;
-    p1 = quadriga_lib::los_probability("UMa", d, arma::vec{25.0}, arma::vec{1.5, 17.0, 22.5});
-    p2 = quadriga_lib::los_probability("UMa", d, arma::vec{25.0, 25.0, 25.0}, arma::vec{1.5, 17.0, 22.5});
+    p1 = quadriga_lib::los_probability("UMa", arma::vec{25.0}, arma::vec{1.5, 17.0, 22.5}, d);
+    p2 = quadriga_lib::los_probability("UMa", arma::vec{25.0, 25.0, 25.0}, arma::vec{1.5, 17.0, 22.5}, d);
     CHECK(arma::all(p1 == p2));
-    p1 = quadriga_lib::los_probability("InF_DH", d, arma::vec{8.0, 4.0, 1.0}, arma::vec{1.5});
-    p2 = quadriga_lib::los_probability("InF_DH", d, arma::vec{8.0, 4.0, 1.0}, arma::vec{1.5, 1.5, 1.5});
+    p1 = quadriga_lib::los_probability("InF_DH", arma::vec{8.0, 4.0, 1.0}, arma::vec{1.5}, d);
+    p2 = quadriga_lib::los_probability("InF_DH", arma::vec{8.0, 4.0, 1.0}, arma::vec{1.5, 1.5, 1.5}, d);
     CHECK(arma::all(p1 == p2));
 }
 
@@ -621,7 +620,7 @@ TEST_CASE("los_probability - pre-sized optional output, empty input and repeated
     const arma::vec fc = {3.5e9, 28.0e9};
     arma::vec p_ref;
     arma::mat s_ref;
-    p_ref = quadriga_lib::los_probability("UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &s_ref);
+    p_ref = quadriga_lib::los_probability("UMa", hB, hU, d, {}, g, fc, &s_ref);
     REQUIRE(p_ref.n_elem == 3);
     REQUIRE(s_ref.n_rows == 3);
     REQUIRE(s_ref.n_cols == 2);
@@ -630,7 +629,7 @@ TEST_CASE("los_probability - pre-sized optional output, empty input and repeated
     arma::vec p;
     arma::mat s(3, 2, arma::fill::value(7.0));
     const double *ps = s.memptr();
-    p = quadriga_lib::los_probability("UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &s);
+    p = quadriga_lib::los_probability("UMa", hB, hU, d, {}, g, fc, &s);
     CHECK(s.memptr() == ps);
     CHECK(arma::all(p == p_ref));
     CHECK(arma::all(arma::vectorise(s == s_ref)));
@@ -638,7 +637,7 @@ TEST_CASE("los_probability - pre-sized optional output, empty input and repeated
     // A wrongly sized optional output is resized
     arma::vec p2;
     arma::mat s2(1, 7, arma::fill::value(7.0));
-    p2 = quadriga_lib::los_probability("UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &s2);
+    p2 = quadriga_lib::los_probability("UMa", hB, hU, d, {}, g, fc, &s2);
     CHECK(arma::all(p2 == p_ref));
     REQUIRE(s2.n_rows == 3);
     REQUIRE(s2.n_cols == 2);
@@ -647,7 +646,7 @@ TEST_CASE("los_probability - pre-sized optional output, empty input and repeated
     // Repeated call: identical
     arma::vec p3;
     arma::mat s3;
-    p3 = quadriga_lib::los_probability("UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &s3);
+    p3 = quadriga_lib::los_probability("UMa", hB, hU, d, {}, g, fc, &s3);
     CHECK(arma::all(p3 == p_ref));
     CHECK(arma::all(arma::vectorise(s3 == s_ref)));
 
@@ -655,11 +654,11 @@ TEST_CASE("los_probability - pre-sized optional output, empty input and repeated
     const arma::vec e;
     arma::vec p0(4, arma::fill::ones);
     arma::mat s0(2, 2, arma::fill::ones);
-    CHECK_NOTHROW(p0 = quadriga_lib::los_probability("UMa", e, e, e, NAN, NAN, NAN, e, fc, &s0));
+    CHECK_NOTHROW(p0 = quadriga_lib::los_probability("UMa", e, e, e, {}, e, fc, &s0));
     CHECK(p0.n_elem == 0);
     CHECK(s0.n_rows == 0);
     CHECK(s0.n_cols == 2);
-    CHECK_NOTHROW(p0 = quadriga_lib::los_probability("UMa", e, arma::vec{25.0}, arma::vec{1.5}));
+    CHECK_NOTHROW(p0 = quadriga_lib::los_probability("UMa", arma::vec{25.0}, arma::vec{1.5}, e));
     CHECK(p0.n_elem == 0);
 }
 
@@ -672,7 +671,7 @@ TEST_CASE("los_probability - input validation")
 
     auto call = [&](const std::string &m, const arma::vec &dd, const arma::vec &hb, const arma::vec &hu, double dcl,
                     double r, double hc, const arma::vec &gg, const arma::vec &ff, arma::mat *ss)
-    { p = quadriga_lib::los_probability(m, dd, hb, hu, dcl, r, hc, gg, ff, ss); };
+    { p = quadriga_lib::los_probability(m, hb, hu, dd, {dcl, r, hc}, gg, ff, ss); };
     auto call_m = [&](const std::string &m)
     { return call(m, d, hB, hU, NAN, NAN, NAN, {}, {}, nullptr); };
     auto call_d = [&](const arma::vec &dd)
@@ -695,7 +694,7 @@ TEST_CASE("los_probability - input validation")
         }
         CHECK_NOTHROW(call_d(arma::vec{0.0, 1e6}));
         CHECK_NOTHROW(call_h(arma::vec{-10.0, 0.0, 25.0}, arma::vec{0.0}));
-        CHECK_NOTHROW(p = quadriga_lib::los_probability("UMa", d, hB, hU));
+        CHECK_NOTHROW(p = quadriga_lib::los_probability("UMa", hB, hU, d));
     }
     SECTION("model")
     {
@@ -740,7 +739,7 @@ TEST_CASE("los_probability - input validation")
             {
                 INFO("model " << m << ", value " << v);
                 CHECK_THROWS_MATCHES(call_c(m, v, NAN, NAN), std::invalid_argument,
-                                     Message("Input 'd_clutter' must be finite or NaN."));
+                                     Message("Value 'd_clutter' of 'clutter' must be finite or NaN."));
             }
         // A clutter size cannot be <= 0: such values select the TR default, as NaN does
         for (const char *m : {"InF_SL", "InF_DH", "SMa"})
@@ -757,7 +756,7 @@ TEST_CASE("los_probability - input validation")
             {
                 INFO("model " << m << ", value " << v);
                 CHECK_THROWS_MATCHES(call_c(m, NAN, v, NAN), std::invalid_argument,
-                                     Message("Input 'r_clutter' must be NaN or in the range from 0 to 1, 1 excluded."));
+                                     Message("Value 'r_clutter' of 'clutter' must be NaN or in the range from 0 to 1, 1 excluded."));
             }
     }
     SECTION("h_clutter")
@@ -767,15 +766,22 @@ TEST_CASE("los_probability - input validation")
             {
                 INFO("model " << m << ", value " << v);
                 CHECK_THROWS_MATCHES(call_c(m, NAN, NAN, v), std::invalid_argument,
-                                     Message("Input 'h_clutter' must be NaN or >= 0."));
+                                     Message("Value 'h_clutter' of 'clutter' must be NaN or >= 0."));
             }
     }
-    SECTION("los_soft")
+    SECTION("clutter")
+    {
+        CHECK_THROWS_MATCHES(p = quadriga_lib::los_probability("InF_SL", hB, hU, d, {10.0, 0.2, 2.0, 1.0}), std::invalid_argument,
+                             Message("Input 'clutter' must have at most 3 values (d_clutter, r_clutter, h_clutter)."));
+        p = quadriga_lib::los_probability("InF_SL", hB, hU, d, {20.0}); // missing values = defaults
+        CHECK(arma::approx_equal(p, quadriga_lib::los_probability("InF_SL", hB, hU, d, {20.0, NAN, NAN}), "absdiff", 1e-14));
+    }
+    SECTION("soft_los")
     {
         CHECK_THROWS_MATCHES(call_s({}, fc), std::invalid_argument,
-                             Message("Output 'los_soft' requires 'rnd_g' and 'center_freq'."));
+                             Message("Output 'soft_los' requires 'rnd_g' and 'center_freq'."));
         CHECK_THROWS_MATCHES(call_s(g, {}), std::invalid_argument,
-                             Message("Output 'los_soft' requires 'rnd_g' and 'center_freq'."));
+                             Message("Output 'soft_los' requires 'rnd_g' and 'center_freq'."));
         const arma::vec g2 = {0.3, 0.1}, g_nan = {0.3, NAN, 0.1}, g_inf = {0.3, inf, 0.1};
         CHECK_THROWS_MATCHES(call_s(g2, fc), std::invalid_argument,
                              Message("Number of elements in 'rnd_g' does not match number of elements in 'd2d_out'."));
@@ -783,7 +789,7 @@ TEST_CASE("los_probability - input validation")
         CHECK_THROWS_MATCHES(call_s(g_inf, fc), std::invalid_argument, Message("Input 'rnd_g' must be finite."));
         const arma::vec f0, f1 = {3.5e9, 0.0}, f2 = {-1.0}, f3 = {NAN}, f4 = {inf};
         CHECK_THROWS_MATCHES(call_s(g, f0), std::invalid_argument,
-                             Message("Output 'los_soft' requires 'rnd_g' and 'center_freq'.")); // empty = omitted
+                             Message("Output 'soft_los' requires 'rnd_g' and 'center_freq'.")); // empty = omitted
         for (const arma::vec *f : {&f1, &f2, &f3, &f4})
             CHECK_THROWS_MATCHES(call_s(g, *f), std::invalid_argument, Message("Input 'center_freq' must be finite and > 0."));
     }
@@ -794,9 +800,10 @@ TEST_CASE("los_probability - outputs that alias inputs")
     const arma::vec d = {20.0, 100.0, 400.0}, hB = {25.0}, hU = {1.5, 15.0, 22.5}, g = {0.3, -0.5, 1.1}, fc = {3.5e9};
     arma::vec p, u = hU;
     arma::mat soft;
-    CHECK_NOTHROW(p = quadriga_lib::los_probability("UMa", d, hB, hU, NAN, NAN, NAN, g, fc, &soft));
+    CHECK_NOTHROW(p = quadriga_lib::los_probability("UMa", hB, hU, d, {}, g, fc, &soft));
 
     arma::mat on_u(u.memptr(), 3, 1, false, true);
-    CHECK_THROWS_AS(p = quadriga_lib::los_probability("UMa", d, hB, u, NAN, NAN, NAN, g, fc, &on_u), std::invalid_argument); // los_soft on the memory of 'h_ut'
+    CHECK_THROWS_AS(p = quadriga_lib::los_probability("UMa", hB, u, d, {}, g, fc, &on_u),
+                    std::invalid_argument); // soft_los on the memory of 'h_ut'
     CHECK(arma::approx_equal(u, hU, "absdiff", 0.0));
 }

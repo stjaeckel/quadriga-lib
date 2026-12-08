@@ -84,7 +84,7 @@ Channel struct
 - MIMO channel between a transmit and a receive array: coefficients, delays and path data per snapshot (see **What a
   channel holds** above)
 - Returned by [[get_channels_layout]], [[get_channels_tr38901]], [[get_channels_cdl]], [[get_channels_tdl]],
-  [[get_channels_ieee_indoor]], [[get_channels_from_rays]] and [[gbsm_single_link_channel]], read from a file by
+  [[get_channels_ieee_indoor]], [[get_channels_from_rays]] and [[gbsm_channel]], read from a file by
   [[hdf5_read_channel]]; taken by [[hdf5_write_channel]], [[channel_reverse]], [[crossfade_segments]] and
   [[export_channel_obj]]
 - Several channels are a 1xN struct array. A field with one entry per snapshot is one array with the snapshot on the

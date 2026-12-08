@@ -70,11 +70,11 @@ channel = quadriga_lib.channel.crossfade_segments( segments, *, flags, n_overlap
   `name` and `center_freq` of segment 0; with `"rays"`, the channel keeps `path_length`, `polmat`, `path_angles`,
   `fbs_pos` and `lbs_pos` where all segments have them; `par`, `n_interact` and `interact_coord` are not carried
 - **`par`**: the C++ channels carry these entries in their `par_data`; in Python they are the input `par`, as in
-  [[hdf5_write_channel]], with the entries of each segment as [[gbsm.single_link_channel]] returns them
+  [[hdf5_write_channel]], with the entries of each segment as [[gbsm.channel]] returns them
 
 ## See also:
 - [[get_channels_from_rays]] (joins the segments of tracks with this function)
-- [[gbsm.single_link_channel]] (channels of one segment)
+- [[gbsm.channel]] (channels of one segment)
 MD!*/
 py::dict crossfade_segments(const py::handle &segments,
                             py::handle flags,

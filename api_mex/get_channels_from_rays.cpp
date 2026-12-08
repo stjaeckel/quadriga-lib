@@ -38,7 +38,7 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   `[n_out, 1]` of `1xN` struct arrays, `N = 1` or `n_freq`
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'rays'`: one path per ray; without it, the rays summed per tap, see [[gbsm_single_link_channel]]
+  - `'rays'`: one path per ray; without it, the rays summed per tap, see [[gbsm_channel]]
   - `'phase'`: mobility with plane waves, delays and angles fixed over a segment; the default for the TR methods
   - `'drift'`: mobility with spherical waves, delays and angles follow the node, needs rays with scatterers; the
     default for `'quadriga'`; not together with `'phase'`
@@ -76,7 +76,7 @@ Channel coefficients of a layout from given rays (stage 3 of the channel pipelin
   [[o2i_loss]] for building and car UTs with the model of the link state (the deviation of a building UT at the
   snapshot, that of a car UT at the first row of the terminal for its whole track, TR 38.901 eq. 7.4-4). A link whose
   ends do not move is evaluated once
-- **Antennas**: [[gbsm_single_link_channel]] with the node antennas at the frequency (entry `i_freq` of the `1xN`
+- **Antennas**: [[gbsm_channel]] with the node antennas at the frequency (entry `i_freq` of the `1xN`
   struct array of the antenna in `layout.antenna`, or its one entry for all bands) and the Tx positions moved by the
   wrap image of the link. Nodes without an antenna and antennas that are not evaluated use the generic antenna; an
   antenna spaced in wavelengths or with a `grip` that is not evaluated raises an error. Rays with `vis_region` apply

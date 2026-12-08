@@ -240,7 +240,7 @@ static inline std::string qd_arrayant_is_valid_quick(const quadriga_lib::arrayan
 // Validity check of the TX and RX arrays of the channel generators (qd_arrayant_is_valid_quick); throws
 // std::invalid_argument with the message prefixed by "Input 'tx_array' is not valid: " or "Input 'rx_array' is not valid: "
 // Used by:
-// - gbsm_single_link_channel.cpp (gbsm_single_link_channel)
+// - gbsm_channel.cpp (gbsm_channel)
 // - get_channels_cdl.cpp (get_channels_cdl)
 // - get_channels_planar.cpp (get_channels_planar)
 // - get_channels_spherical.cpp (get_channels_spherical)
@@ -285,7 +285,7 @@ std::string qd_arrayant_vec_is_valid_quick(const std::vector<quadriga_lib::array
 template <typename dtype>
 std::string qd_arrayant_vec_check(const std::vector<quadriga_lib::arrayant<dtype>> &arrayant_vec);
 
-// Axes of an array in its local frame, for its size (calc_aperture) and the visibility regions (gbsm_single_link_channel)
+// Axes of an array in its local frame, for its size (calc_aperture) and the visibility regions (gbsm_channel)
 // - Horizontal axis [ux, uy]: the direction of the largest spread of the element positions in the local x-y plane;
 //   the local y-axis when the spread has no main direction (one element, elements on a circle); its sign is arbitrary
 //   (spans and visibility regions do not depend on it). Vertical axis: local z
@@ -293,7 +293,7 @@ std::string qd_arrayant_vec_check(const std::vector<quadriga_lib::arrayant<dtype
 //   element positions); the spans are D_h = h_hi - h_lo, D_v = v_hi - v_lo
 // Used by:
 // - pattern_metrics.cpp (calc_aperture)
-// - gbsm_single_link_channel.cpp (gbsm_single_link_channel)
+// - gbsm_channel.cpp (gbsm_channel)
 template <typename dtype>
 static inline void qd_arrayant_axes(const arma::Mat<dtype> &pos, double &ux, double &uy, double &h_lo, double &h_hi,
                                     double &v_lo, double &v_hi)

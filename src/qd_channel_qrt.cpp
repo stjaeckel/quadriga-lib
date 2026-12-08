@@ -1972,7 +1972,7 @@ std::vector<quadriga_lib::path> quadriga_lib::qrt_paths_from_scatterers(
 
 ## See also:
 - [[qrt_file_append]] (writes the paths)
-- [[gbsm_rays_from_paths]] (ray data from the paths read back)
+- [[gbsm_paths2rays]] (ray data from the paths read back)
 MD!*/
 
 std::vector<quadriga_lib::path> quadriga_lib::qrt_paths_from_scatterers(const double_list &center_freq_in,
@@ -2009,7 +2009,7 @@ std::vector<quadriga_lib::path> quadriga_lib::qrt_paths_from_scatterers(const do
         throw std::invalid_argument("Input 'path_type' must have n_path elements.");
     if (arma::any(path_type > 2))
         throw std::invalid_argument("Values of 'path_type' must be 0 (LOS), 1 (GR) or 2 (NLOS).");
-    if (arma::accu(path_type == 0) > 1 || arma::accu(path_type == 1) > 1) // gbsm_rays_from_paths rejects them
+    if (arma::accu(path_type == 0) > 1 || arma::accu(path_type == 1) > 1) // gbsm_paths2rays rejects them
         throw std::invalid_argument("Input 'path_type' can hold at most one LOS and one GR path.");
     if (i_cir > 4294967295ULL)
         throw std::invalid_argument("Input 'i_cir' must be < 2^32.");

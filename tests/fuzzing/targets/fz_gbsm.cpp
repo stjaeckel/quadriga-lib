@@ -4,7 +4,7 @@
 
 // Stochastic channel chain on small fuzzed inputs: conf_file_read of a shipped 3GPP conf file (cached), fuzzed changes
 // of scenario keys, scenpar_validate, gbsm_init / gbsm_draw for the "lsf", "cluster" and "ray" sets, path_loss,
-// lsp_generate, los_probability, o2i_loss, ssf_clusters, ssf_rays, ssf_scatterers, ssf_paths, gbsm_single_link_channel
+// lsp_generate, los_probability, o2i_loss, ssf_clusters, ssf_rays, ssf_scatterers, ssf_paths, gbsm_channel
 // and screen_loss with fuzzed positions, frequencies, counts and options. In a valid mode (3 inputs of 4) all sizes
 // match and names, values and frequencies are valid; otherwise sizes, names and values are mangled.
 
@@ -272,7 +272,7 @@ void fuzz_one(const uint8_t *data, size_t size)
         const bool use_soft = in.ConsumeBool();
         if (use_soft)
             rnd_g = in.col<double>(near(in, n_link)), f2 = fc;
-        fz::clean([&] { quadriga_lib::los_probability(m, d2d, hbs, hut, dc, rc, hc, rnd_g, f2, use_soft && in.ConsumeBool() ? &soft : nullptr); });
+        fz::clean([&] { quadriga_lib::los_probability(m, hbs, hut, d2d, {dc, rc, hc}, rnd_g, f2, use_soft && in.ConsumeBool() ? &soft : nullptr); });
     }
 
     // O2I loss
@@ -418,7 +418,7 @@ void fuzz_one(const uint8_t *data, size_t size)
             const std::vector<std::string> outs = {"taps", "rays", "x"};
             const std::string outp = pick(in, outs);
             const bool absd = in.ConsumeBool();
-            fz::clean([&] { quadriga_lib::gbsm_single_link_channel(ta, ra, r, lg2, qdt_flags({{"oxygen", oxy}, {"absolute", absd}, {"rays", outp == "rays"}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), near(in, 0), tp, rp, to, ro, arma::vec(), rl); });
+            fz::clean([&] { quadriga_lib::gbsm_channel(ta, ra, r, qdt_flags({{"oxygen", oxy}, {"absolute", absd}, {"rays", outp == "rays"}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), near(in, 0), lg2, tp, rp, to, ro, arma::vec(), rl); });
         }
     }
 

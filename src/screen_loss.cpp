@@ -20,7 +20,7 @@ Loss of rays by rectangular screens near the receiver
   by rectangular screens with the knife-edge model of blockage model B (TR 38.901 clause 7.6.4.2, eqs. (7.6-29) and
   (7.6-30)), per screen and frequency, and sums the losses of all screens in dB
 - The screens model the blockers (Table 7.6.4.2-5); their positions, sizes and motion are inputs of the caller
-- Pass the result as `ray_loss_dB` to [[gbsm_single_link_channel]], one column per snapshot (Notes)
+- Pass the result as `ray_loss_dB` to [[gbsm_channel]], one column per snapshot (Notes)
 
 ## Declaration:
 ```
@@ -60,7 +60,7 @@ arma::mat quadriga_lib::screen_loss(
   also attenuate), or with `lbs_pos` the path difference over both ends with their last-bounce scatterer as the source
   (GR: the specular point). GR rays are not covered by the TR. A screen behind the receiver, and in the two-end forms
   one beyond the source, gives no loss
-- **Use with [[gbsm_single_link_channel]]**: per snapshot, `center_freq` = `rays.center_freq(i_freq)`, the snapshot
+- **Use with [[gbsm_channel]]**: per snapshot, `center_freq` = `rays.center_freq(i_freq)`, the snapshot
   positions as `tx_pos`, `rx_pos`, and as angles `rays.aoa`, `rays.eoa` (`"phase"`) or the angles of [[ssf_paths]] at
   the snapshot (`"drift"`; its rows are the kept rays, placed with `ray_ind`); `lbs_pos` from `rays.lbs_pos` after
   [[ssf_scatterers]] or from `ssf_paths` (`"drift"` only; empty: plane wave), in the order of the angles; the column is
@@ -69,7 +69,7 @@ arma::mat quadriga_lib::screen_loss(
 - **Errors**: throws `std::invalid_argument` for invalid input
 
 ## See also:
-- [[gbsm_single_link_channel]] (applies the loss per ray and snapshot)
+- [[gbsm_channel]] (applies the loss per ray and snapshot)
 - [[ssf_paths]] (arrival angles at moved positions)
 MD!*/
 

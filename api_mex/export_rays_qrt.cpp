@@ -16,8 +16,8 @@ Write the rays of a layout with their link gain to a QRT file
 
 - Stores the rays of the linked pairs with their link gain as CIRs: one origin per site, one destination per terminal
   and one CIR per row of the terminal
-- Separates the ray generation from the antennas: [[qrt_file_read]], [[gbsm_rays_from_paths]] and
-  [[gbsm_single_link_channel]] turn a CIR into channels for any arrays, orientations and positions, without the GBSM
+- Separates the ray generation from the antennas: [[qrt_file_read]], [[gbsm_paths2rays]] and
+  [[gbsm_channel]] turn a CIR into channels for any arrays, orientations and positions, without the GBSM
   chain
 - Positions in the file are local (see [QRT file format: precision](formats.html#qrt-precision)); add the returned shift
   to the positions read back
@@ -47,8 +47,8 @@ shift = quadriga_lib.export_rays_qrt( fn, layout, rays );
   link gain and the K-factor ratio of [[get_channels_from_rays]] at the row, [[ssf_paths]] with `'drift'`. A CIR read
   back gives the channel of [[get_channels_from_rays]] (flags `'rays'` and `'drift'`) at the row within
   float32 accuracy, outside the cross-fade ramps between segments
-- **Reading back**: [[gbsm_rays_from_paths]] with the method of the links and the `n_interact` of the file as
-  `path_type`, then [[gbsm_single_link_channel]] with link gain 0 and mobility `'drift'`
+- **Reading back**: [[gbsm_paths2rays]] with the method of the links and the `n_interact` of the file as
+  `path_type`, then [[gbsm_channel]] with link gain 0 and mobility `'drift'`
 - **Point drops with speed**: one CIR; the motion is applied at the evaluation, at the link gain of the drop
 - **Pairs**: only the pairs of `layout.pairing` (empty: all) are written; the other CIRs of an origin hold no paths
 - **Shift**: the centroid of the site and CIR positions in x and y is subtracted; z is unchanged
@@ -59,7 +59,7 @@ shift = quadriga_lib.export_rays_qrt( fn, layout, rays );
 
 ## See also:
 - [[generate_rays]], [[get_channels_from_rays]] (the rays and the link gain)
-- [[qrt_file_read]], [[gbsm_rays_from_paths]], [[gbsm_single_link_channel]] (evaluation of the file)
+- [[qrt_file_read]], [[gbsm_paths2rays]], [[gbsm_channel]] (evaluation of the file)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

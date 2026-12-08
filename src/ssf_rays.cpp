@@ -81,7 +81,7 @@ Rays of a set of links from their clusters
 
 - Splits the clusters of [[ssf_clusters]] into rays and writes one [[gbsm_rays]] object per link (TR 38.901 clause 7.5
   steps 7 to 10): per ray the delay, power, angles, polarization with its initial phase, path type and tap index.
-  [[gbsm_single_link_channel]] turns these into channel coefficients with the antennas
+  [[gbsm_channel]] turns these into channel coefficients with the antennas
 - Optional TR features: the rays of large bandwidths and arrays (methods `_LB`, clause 7.6.2.2), visibility regions at
   the BS (flag `"sns"`, clause 7.6.14.1.3) and polarization power variability (flag `"polvar"`, clause 7.6.16)
 - A pure function of the clusters, the LSPs and the random values, without a seed: a link does not depend on the other
@@ -187,7 +187,7 @@ void quadriga_lib::ssf_rays(
   the LOS region
   - `vis_region` holds the region relative to the array size and to the cluster: the horizontal side as a global azimuth
     (left or right of the departure azimuth of the cluster), the vertical side up or down, so that each Tx array applies
-    it in its own orientation ([[gbsm_single_link_channel]]); the draws are the same for all frequencies, V_n follows
+    it in its own orientation ([[gbsm_channel]]); the draws are the same for all frequencies, V_n follows
     the cluster powers of each frequency
 
 ## See also:

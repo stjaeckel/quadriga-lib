@@ -8,12 +8,12 @@
 // "phase" (TR 38.901 eq. (7.5-22) phase rotation, delays and angles of the ray data) and "drift" (fixed scatterers,
 // geometry recomputed, ground reflection recomputed at moved ends), the K-factor rescale, the link gain, the oxygen
 // absorption of TR 38.901 clause 7.6.1, optional outputs, edge cases and validation. The scatterer solver is tested in
-// test_ssf_scatterers.cpp; channel coefficients of a segment in test_gbsm_single_link_channel.cpp.
+// test_ssf_scatterers.cpp; channel coefficients of a segment in test_gbsm_channel.cpp.
 // Oracles: make_rays and the geometry of qd_test_rays.hpp (polyline, specular point, Fresnel coefficients of TR eqs.
 // (7.6-38) to (7.6-40)), and in this file: the displacement phase exp(j·2·pi·f/c·(r_rx·dr_rx + r_tx·dr_tx)), its
 // second-order error bound against the exact polyline phase, the K-factor form of the rescale and the oxygen
 // coefficients of TR Table 7.6.1-1 at the test frequencies. Supporting tasks: ssf_scatterers,
-// gbsm_rays_from_paths, get_channels_planar, get_channels_spherical, ssf_clusters, gbsm_draw and ssf_rays.
+// gbsm_paths2rays, get_channels_planar, get_channels_spherical, ssf_clusters, gbsm_draw and ssf_rays.
 // Fixture: make_rays (Tx (3, -4, 25), Rx (120, 45, 1.5); frequencies 3.5 + 4.5·k GHz). Units: [m], [s], [rad], [Hz].
 // Tolerances: values formed by the same operations exactly; transcribed products and phases 1e-12 (relative for
 // gains); the displacement phase at 1e-12 only for displacements up to 1 m (other evaluation orders differ by up to
@@ -704,14 +704,14 @@ TEST_CASE("ssf_paths - n_ray = 0, NLOS scenario and data-from-paths rays")
         CHECK(o.gain.is_finite());
     }
 
-    // Data from paths: the drift outputs of a solved object back through gbsm_rays_from_paths, with link gain 0 dB,
+    // Data from paths: the drift outputs of a solved object back through gbsm_paths2rays, with link gain 0 dB,
     // give the same paths
     rays_t s = make_rays(24, true, true, 6, 2, "quadriga");
     quadriga_lib::ssf_scatterers(s);
     const po_t o = pth(s, "drift");
     rays_t d;
-    quadriga_lib::gbsm_rays_from_paths(s.center_freq, s.tx_pos, s.rx_pos, o.fbs, o.lbs, o.gain, o.len, o.M, d,
-                                       "quadriga", o.type, {}, s.gr_eps);
+    d = quadriga_lib::gbsm_paths2rays(s.center_freq, s.tx_pos, s.rx_pos, o.fbs, o.lbs, o.gain, o.len, o.M, "quadriga",
+                                      o.type, {}, s.gr_eps);
     const po_t od = pth(d, "auto");
     REQUIRE(od.ind.n_elem == o.ind.n_elem);
     CHECK(arma::approx_equal(od.gain, o.gain, "reldiff", 1e-14));

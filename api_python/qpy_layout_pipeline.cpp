@@ -33,7 +33,7 @@ channels, chan_ind = quadriga_lib.layout.get_channels_layout( layout, *, flags, 
   `layout["antenna"]`, nodes without one use the generic antenna (see [[get_channels_from_rays]])
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
   default: none
-  - `"rays"`: one path per ray; without it, the rays summed per tap, see [[gbsm.single_link_channel]]
+  - `"rays"`: one path per ray; without it, the rays summed per tap, see [[gbsm.channel]]
   - `"phase"`: mobility with plane waves, as in [[get_channels_from_rays]]; the default for the TR methods
   - `"drift"`: mobility with spherical waves, as in [[get_channels_from_rays]]; the default for `"quadriga"`; not
     together with `"phase"`
@@ -405,7 +405,7 @@ channels, chan_ind = quadriga_lib.layout.get_channels_from_rays( layout, rays, *
   `n_out` lists of `N` ray dicts (a ray dict alone for a link with one), `N = 1` or `n_freq`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
   default: none
-  - `"rays"`: one path per ray; without it, the rays summed per tap, see [[gbsm.single_link_channel]]
+  - `"rays"`: one path per ray; without it, the rays summed per tap, see [[gbsm.channel]]
   - `"phase"`: mobility with plane waves, delays and angles fixed over a segment; the default for the TR methods
   - `"drift"`: mobility with spherical waves, delays and angles follow the node, needs rays with scatterers; the
     default for `"quadriga"`; not together with `"phase"`
@@ -446,7 +446,7 @@ channels, chan_ind = quadriga_lib.layout.get_channels_from_rays( layout, rays, *
   [[o2i_loss]] for building and car UTs with the model of the link state (the deviation of a building UT at the
   snapshot, that of a car UT at the first row of the terminal for its whole track, TR 38.901 eq. 7.4-4). A link whose
   ends do not move is evaluated once
-- **Antennas**: [[gbsm.single_link_channel]] with the node antennas at the frequency (entry `i_freq` of the list of
+- **Antennas**: [[gbsm.channel]] with the node antennas at the frequency (entry `i_freq` of the list of
   bands of the antenna in `layout["antenna"]`, or entry 0 for all bands) and the Tx positions moved by the wrap image
   of the link. Nodes without an antenna and antennas that are not evaluated use the generic antenna; an antenna spaced
   in wavelengths or with a `grip` that is not evaluated raises an error. Rays with `vis_region` apply the visibility
@@ -555,7 +555,7 @@ chan_site, chan_ind_site = qd.layout.get_channels_layout( layout )   # all secto
   unit-gain LOS path through both antennas (port weights, element positions, orientations), as [[channel.planar]] gives
   it; no rays
 - **`"rsrp"`** (TR 36.873 eq. (8.1-1)): per Rx port the sum of $\lvert h \rvert^2$ over the rays of
-  [[gbsm.single_link_channel]] (flags `"rays"` and `"phase"`), link gain included, transmit power 1
+  [[gbsm.channel]] (flags `"rays"` and `"phase"`), link gain included, transmit power 1
 - **Rays**: without `rays`, `"rsrp"` generates the rays of the first segment of each link, at all frequencies of the
   layout and at the cost of one [[generate_rays]] call, from the current `layout["links"]` (also when edited), in
   batches of up to 4096 links that it discards after use. Edited rays must be passed. Passing the rays avoids generating
@@ -611,8 +611,8 @@ Write the rays of a layout with their link gain to a QRT file
 
 - Stores the rays of the linked pairs with their link gain as CIRs: one origin per site, one destination per terminal
   and one CIR per row of the terminal
-- Separates the ray generation from the antennas: [[qrt_file_read]], [[gbsm.rays_from_paths]] and
-  [[gbsm.single_link_channel]] turn a CIR into channels for any arrays, orientations and positions, without the GBSM
+- Separates the ray generation from the antennas: [[qrt_file_read]], [[gbsm.paths2rays]] and
+  [[gbsm.channel]] turn a CIR into channels for any arrays, orientations and positions, without the GBSM
   chain
 - Positions in the file are local (see [QRT file format: precision](formats.html#qrt-precision)); add the returned shift
   to the positions read back
@@ -645,8 +645,8 @@ shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays, strict )
   function `qrt_paths_from_scatterers`. A CIR read back gives the channel of [[get_channels_from_rays]]
   (flags `"rays"` and `"drift"`) at the row within float32 accuracy, outside the cross-fade ramps
   between segments
-- **Reading back**: [[gbsm.rays_from_paths]] with the method of the links and the `n_interact` of the file as
-  `path_type`, then [[gbsm.single_link_channel]] with link gain 0 and mobility `"drift"`
+- **Reading back**: [[gbsm.paths2rays]] with the method of the links and the `n_interact` of the file as
+  `path_type`, then [[gbsm.channel]] with link gain 0 and mobility `"drift"`
 - **Point drops with speed**: one CIR; the motion is applied at the evaluation, at the link gain of the drop
 - **Pairs**: only the pairs of `layout["pairing"]` (empty: all) are written; the other CIRs of an origin hold no paths
 - **Shift**: the centroid of the site and CIR positions in x and y is subtracted; z is unchanged
@@ -657,7 +657,7 @@ shift = quadriga_lib.layout.export_rays_qrt( fn, layout, *, rays, strict )
 
 ## See also:
 - [[generate_rays]], [[get_channels_from_rays]] (the rays and the link gain)
-- [[qrt_file_read]], [[gbsm.rays_from_paths]], [[gbsm.single_link_channel]] (evaluation of the file)
+- [[qrt_file_read]], [[gbsm.paths2rays]], [[gbsm.channel]] (evaluation of the file)
 MD!*/
 py::array_t<double> export_rays_qrt(const py::handle &fn,
                                     const py::dict &layout,

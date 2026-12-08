@@ -69,11 +69,11 @@ channel = quadriga_lib.crossfade_segments( segments, flags, n_overlap, par );
   `name` and `center_freq` of segment 1; with `'rays'`, the channel keeps `path_length`, `polmat`, `path_angles`,
   `fbs_pos` and `lbs_pos` where all segments have them; `par`, `n_interact` and `interact_coord` are not carried
 - **`par`**: the C++ channels carry these entries in their `par_data`; in MATLAB they are the input `par`, as in
-  [[hdf5_write_channel]], with the entries of each segment as [[gbsm_single_link_channel]] returns them
+  [[hdf5_write_channel]], with the entries of each segment as [[gbsm_channel]] returns them
 
 ## See also:
 - [[get_channels_from_rays]] (joins the segments of tracks with this function)
-- [[gbsm_single_link_channel]] (channels of one segment)
+- [[gbsm_channel]] (channels of one segment)
 MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])

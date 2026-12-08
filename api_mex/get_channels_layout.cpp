@@ -35,7 +35,7 @@ Channel coefficients of a layout in one call
   `layout.antenna`, nodes without one use the generic antenna (see [[get_channels_from_rays]])
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default: none
-  - `'rays'`: one path per ray; without it, the rays summed per tap, see [[gbsm_single_link_channel]]
+  - `'rays'`: one path per ray; without it, the rays summed per tap, see [[gbsm_channel]]
   - `'phase'`: mobility with plane waves, as in [[get_channels_from_rays]]; the default for the TR methods
   - `'drift'`: mobility with spherical waves, as in [[get_channels_from_rays]]; the default for `'quadriga'`; not
     together with `'phase'`

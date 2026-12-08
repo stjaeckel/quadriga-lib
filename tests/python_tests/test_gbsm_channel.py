@@ -2,9 +2,9 @@
 # Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 # Part of quadriga-lib — see LICENSE for terms.
 
-# Python interface test for quadriga_lib.gbsm.single_link_channel.
+# Python interface test for quadriga_lib.gbsm.channel.
 # Scope: argument and output handling, defaults, flags, error paths.
-# Physics validation lives in the Catch2 suite (test_gbsm_single_link_channel.cpp).
+# Physics validation lives in the Catch2 suite (test_gbsm_channel.cpp).
 
 import sys
 import os
@@ -50,10 +50,16 @@ class test_case(unittest.TestCase):
         self.rx = quadriga_lib.arrayant.generate_antenna("xpol")
         self.taps = np.unique(self.rays["tap"])
         self.n_path = int(np.sum(np.any(self.rays["power"] > 0, 1) | (self.rays["path_type"] < 2)))
-        self.out = gbsm.single_link_channel(self.tx, self.rx, self.rays, np.array([-90.0]))
+        self.out = gbsm.channel(self.tx, self.rx, self.rays, link_gain_dB=np.array([-90.0]))
 
     def call(self, *args, **kw):
-        return gbsm.single_link_channel(self.tx, self.rx, self.rays, np.array([-90.0]), *args, **kw)
+        return gbsm.channel(self.tx, self.rx, self.rays, *args, link_gain_dB=np.array([-90.0]), **kw)
+
+    def test_link_gain_default(self):
+        chan, par = gbsm.channel(self.tx, self.rx, self.rays)  # omitted: 0 dB
+        npt.assert_array_equal(par["link_gain_dB"], [0.0])
+        ref = self.out[0]["coeff"][0]
+        npt.assert_allclose(chan["coeff"][0] * 10 ** (-90 / 20), ref, rtol=0, atol=1e-12 * np.max(np.abs(ref)))
 
     def test_basic_call(self):
         self.assertIsInstance(self.out, tuple)
@@ -84,7 +90,9 @@ class test_case(unittest.TestCase):
         self.assertEqual(par["gr_pos"].shape, (3, 1))
 
     def test_keywords(self):
-        chan, par = gbsm.single_link_channel(tx_array=self.tx, rx_array=self.rx, rays=self.rays, link_gain_dB=np.array([-90.0]), i_freq=0, tx_pos=None, rx_pos=None, tx_orientation=None, rx_orientation=None, kf_ratio=None, flags=None, stack=None)
+        chan, par = gbsm.channel(tx_array=self.tx, rx_array=self.rx, rays=self.rays, link_gain_dB=np.array([-90.0]),
+                                 i_freq=0, tx_pos=None, rx_pos=None, tx_orientation=None, rx_orientation=None,
+                                 kf_ratio=None, flags=None, stack=None)
         npt.assert_array_equal(chan["coeff"][0], self.out[0]["coeff"][0])
         npt.assert_array_equal(par["b_eff"], self.out[1]["b_eff"])
 
@@ -105,7 +113,7 @@ class test_case(unittest.TestCase):
         chan = self.call(tx_pos=TX, rx_pos=rx2)[0]
         self.assertEqual(len(chan["coeff"]), 2)
         npt.assert_allclose(chan["coeff"][0], c0, atol=1e-12, rtol=0)
-        par = gbsm.single_link_channel(self.tx, self.rx, self.rays, [-90.0, -80.0], rx_pos=rx2)[1]
+        par = gbsm.channel(self.tx, self.rx, self.rays, rx_pos=rx2, link_gain_dB=[-90.0, -80.0])[1]
         npt.assert_array_equal(par["link_gain_dB"], [-90.0, -80.0])
         self.assertTrue(par["ratio"][1] > 0 and par["ratio"][0] == 0)
         chan = self.call(tx_orientation=np.array([[0.0], [0.0], [1.0]]), rx_orientation=[[0.0], [0.5], [0.0]])[0]
@@ -117,8 +125,8 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(chan["delay"][0] - self.out[0]["delay"][0], np.linalg.norm(RX - TX) / 299792458,
                             atol=1e-15, rtol=0)
         r60 = dict(self.rays, center_freq=np.array([3.5e9, 60e9]))  # oxygen absorption needs > 52 GHz
-        g0 = gbsm.single_link_channel(self.tx, self.rx, r60, [-90.0], flags="rays", i_freq=1)[0]["path_gain"][0]
-        g1 = gbsm.single_link_channel(self.tx, self.rx, r60, [-90.0], i_freq=1, flags=["rays", "oxygen"])[0]
+        g0 = gbsm.channel(self.tx, self.rx, r60, flags="rays", i_freq=1, link_gain_dB=[-90.0])[0]["path_gain"][0]
+        g1 = gbsm.channel(self.tx, self.rx, r60, i_freq=1, flags=["rays", "oxygen"], link_gain_dB=[-90.0])[0]
         self.assertTrue(np.all(g1["path_gain"][0] < g0))
 
     def test_ray_loss(self):
@@ -150,7 +158,7 @@ class test_case(unittest.TestCase):
         c0 = self.call(rx_pos=rx2)[0]
         c1 = self.call(rx_pos=rx2, stack=True)[0]
         with self.assertRaises(TypeError):  # optional arguments are keyword-only
-            gbsm.single_link_channel(self.tx, self.rx, self.rays, [-90.0], "auto")
+            gbsm.channel(self.tx, self.rx, self.rays, "auto", link_gain_dB=[-90.0])
         self.assertIsInstance(c1["coeff"], np.ndarray)
         self.assertEqual(c1["coeff"].shape, (2, 1, self.taps.size, 2))
         npt.assert_array_equal(c1["coeff"][..., 1], c0["coeff"][1])
@@ -158,15 +166,15 @@ class test_case(unittest.TestCase):
 
     def test_array_handling(self):
         d = dict(self.rays, polmat=np.ascontiguousarray(self.rays["polmat"]), tap=self.rays["tap"].astype(np.int32))
-        chan = gbsm.single_link_channel(self.tx, self.rx, d, np.array([-90], dtype=np.float32),
-                                        tx_pos=np.asfortranarray(TX), rx_pos=RX.astype(np.float32))[0]
+        chan = gbsm.channel(self.tx, self.rx, d, tx_pos=np.asfortranarray(TX), rx_pos=RX.astype(np.float32),
+                            link_gain_dB=np.array([-90], dtype=np.float32))[0]
         npt.assert_array_equal(chan["coeff"][0], self.out[0]["coeff"][0])
 
     def test_inputs_not_modified(self):
         rays = {k: np.copy(v) for k, v in self.rays.items()}
         tx = {k: np.copy(v) for k, v in self.tx.items()}
         gain = np.array([-90.0])
-        gbsm.single_link_channel(self.tx, self.rx, self.rays, gain, rx_pos=RX)
+        gbsm.channel(self.tx, self.rx, self.rays, rx_pos=RX, link_gain_dB=gain)
         for k, v in rays.items():
             npt.assert_array_equal(self.rays[k], v)
         for k, v in tx.items():
@@ -186,12 +194,12 @@ class test_case(unittest.TestCase):
         self.assertIn("Flags 'phase' and 'drift' cannot be combined.", str(ctx.exception))
         bad = dict(self.tx, e_theta=self.tx["e_theta"][:, :2])
         with self.assertRaises(ValueError) as ctx:
-            gbsm.single_link_channel(bad, self.rx, self.rays, [0.0])
+            gbsm.channel(bad, self.rx, self.rays)
         self.assertIn("Input 'tx_array' is not valid: ", str(ctx.exception))
         with self.assertRaises(TypeError):
             self.call(stack=2.5)
         with self.assertRaises(TypeError):
-            gbsm.single_link_channel(self.tx, self.rx, self.rays)
+            gbsm.channel(self.tx, self.rx)
         with self.assertRaises(TypeError):
             self.call(foo=1)
 
@@ -204,13 +212,14 @@ class test_case(unittest.TestCase):
         n_ray = self.rays["delay"].size
         full = dict(self.rays, vis_region=np.ones((4, n_ray, 2)))
         corner = dict(self.rays, vis_region=np.tile(np.array([[1.5], [1.0], [0.3], [0.3]]), (1, n_ray))[:, :, None].repeat(2, 2))
-        c0 = gbsm.single_link_channel(panel, self.rx, self.rays, np.array([-90.0]))[0]["coeff"][0]
-        c1 = gbsm.single_link_channel(panel, self.rx, full, np.array([-90.0]))[0]["coeff"][0]
-        c2 = gbsm.single_link_channel(panel, self.rx, corner, np.array([-90.0]))[0]["coeff"][0]
+        c0 = gbsm.channel(panel, self.rx, self.rays, link_gain_dB=np.array([-90.0]))[0]["coeff"][0]
+        c1 = gbsm.channel(panel, self.rx, full, link_gain_dB=np.array([-90.0]))[0]["coeff"][0]
+        c2 = gbsm.channel(panel, self.rx, corner, link_gain_dB=np.array([-90.0]))[0]["coeff"][0]
         npt.assert_allclose(c1, c0, atol=1e-14)
         self.assertGreater(np.max(np.abs(c2 - c0)), 1e-3 * np.max(np.abs(c0)))
         with self.assertRaises(ValueError):  # wrong size
-            gbsm.single_link_channel(panel, self.rx, dict(self.rays, vis_region=np.ones((4, n_ray, 1))), np.array([-90.0]))
+            gbsm.channel(panel, self.rx, dict(self.rays, vis_region=np.ones((4, n_ray, 1))),
+                         link_gain_dB=np.array([-90.0]))
 
 
 if __name__ == "__main__":

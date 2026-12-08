@@ -32,7 +32,7 @@ static const double qd_table_7_5_3[10] = {0.0447, 0.1413, 0.2492, 0.3715, 0.5129
 // Positions as [3, n] on the memory of 'pos', without a copy: [1, 3] (one item) becomes [3, 1], a matrix without
 // elements [3, 0] (no items); any other size is kept and left to qd_gbsm_check_links
 // Used by:
-// - gbsm_single_link_channel.cpp
+// - gbsm_channel.cpp
 // - lsp_generate.cpp
 // - path_loss.cpp
 // - qd_gbsm_phases.cpp
@@ -91,7 +91,7 @@ static inline void qd_gbsm_check_links(const arma::mat *tx_pos, const arma::mat 
 // "38.901_MF_LB" (TR 38.901 clause 7.6.5.1), qd = "quadriga", lb = one of the _LB methods (clause 7.6.2.2); any other
 // string throws std::invalid_argument naming the input 'name'; qd_gbsm_method_known checks without throwing
 // Used by:
-// - gbsm_rays_from_paths.cpp (qd_gbsm_method)
+// - gbsm_paths2rays.cpp (qd_gbsm_method)
 // - layout_pipeline.cpp (both)
 // - qd_gbsm_rays.cpp (qd_gbsm_method_known)
 // - ssf_clusters.cpp, ssf_rays.cpp (qd_gbsm_method)
@@ -140,7 +140,7 @@ static inline double qd_gbsm_elev(double t)
 
 // Validation of the carrier frequencies in [Hz]: not empty, finite and > 0; throws std::invalid_argument
 // Used by:
-// - gbsm_rays_from_paths.cpp
+// - gbsm_paths2rays.cpp
 // - los_probability.cpp
 // - lsp_generate.cpp
 // - o2i_loss.cpp
@@ -158,7 +158,7 @@ static inline void qd_gbsm_check_fc(const arma::vec &center_freq)
 
 // True if all values of the ground permittivity are finite with real part >= 1 and imaginary part >= 0
 // Used by:
-// - gbsm_rays_from_paths.cpp (gbsm_rays_from_paths)
+// - gbsm_paths2rays.cpp (gbsm_paths2rays)
 // - qd_gbsm_rays.cpp (gbsm_rays::is_valid)
 // - qd_helpers_gbsm.hpp (qd_gbsm_check_gr)
 template <typename T>
@@ -255,7 +255,7 @@ static inline double qd_gbsm_oxygen(double fc)
 
 // Distance of the points a and b in [m], [3] each
 // Used by:
-// - gbsm_rays_from_paths.cpp (gbsm_rays_from_paths)
+// - gbsm_paths2rays.cpp (gbsm_paths2rays)
 // - layout_pipeline.cpp (attach_terminals)
 // - qd_gbsm_rays.cpp (qd_rays_end_dist)
 // - ssf_paths.cpp (ssf_paths)
@@ -266,7 +266,7 @@ static inline double qd_gbsm_dist(const double *a, const double *b)
 
 // Azimuth and elevation in [rad] from O towards the first of the points P that differs from O; 0 if none differs
 // Used by:
-// - gbsm_rays_from_paths.cpp (gbsm_rays_from_paths)
+// - gbsm_paths2rays.cpp (gbsm_paths2rays)
 // - ssf_paths.cpp (ssf_paths)
 static inline void qd_gbsm_direction(const double *O, std::initializer_list<const double *> P, double &az, double &el)
 {

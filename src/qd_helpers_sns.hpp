@@ -3,7 +3,7 @@
 // Part of quadriga-lib — see LICENSE for terms.
 
 // Visibility regions at the TRP: the stochastic model of spatial non-stationarity of TR 38.901 v19.5.0 clause
-// 7.6.14.1.3. Drawing the regions (ssf_rays) and the element amplitudes sqrt(alpha) (gbsm_single_link_channel).
+// 7.6.14.1.3. Drawing the regions (ssf_rays) and the element amplitudes sqrt(alpha) (gbsm_channel).
 //
 // Region of one ray, 4 values (gbsm_rays::vis_region): [0] azimuth of the visible side in [rad] (GCS), [1] vertical
 // side (+1 upper, -1 lower), [2] a/W, [3] b/H. A cluster that is not affected has a/W = b/H = 1 (alpha = 1 everywhere).
@@ -99,7 +99,7 @@ static inline void qd_sns_regions(const qd_sns_par &p, const arma::vec &P, const
 //   spans. The visible side of a region maps to the end of the horizontal axis that points to its azimuth (projection
 //   in the GCS; a tie takes the upper end) and to the end of the vertical axis on its vertical side
 // Used by:
-// - gbsm_single_link_channel.cpp (gbsm_single_link_channel)
+// - gbsm_channel.cpp (gbsm_channel)
 static inline void qd_sns_amplitudes(const arma::mat &pos, double ux, double uy, double h_lo, double h_hi, double v_lo,
                                      double v_hi, const double *R, const arma::mat &reg, arma::mat &amp)
 {
@@ -183,7 +183,7 @@ static inline void qd_sns_link_regions(const qd_sns_par &p, const arma::vec &P, 
 // - Returns false and leaves G empty if every path is seen by all elements; else G [n_el, n_path]. A path with the
 //   region of the path before it (the rays of a cluster) reuses its evaluation
 // Used by:
-// - gbsm_single_link_channel.cpp (gbsm_single_link_channel)
+// - gbsm_channel.cpp (gbsm_channel)
 template <typename dtype>
 static inline bool qd_sns_tx_gain(const arma::Mat<dtype> &pos_in, arma::uword n_el, const double *orientation,
                                   const arma::mat &reg, arma::cx_mat &G)

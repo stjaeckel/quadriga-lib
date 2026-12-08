@@ -566,7 +566,8 @@ TEST_CASE("init_link_states - LOS and O2I states follow the documented draws")
             CHECK(std::abs(K.d2d_in[l] - d2d) < 1e-9);
             CHECK(K.floor_id[l] == (building ? (arma::u32)(floor - 1) : 0u));
             const double d2D = std::hypot(x - sx[s], y - sy[s]);
-            const arma::vec p = quadriga_lib::los_probability("UMa", arma::vec{std::max(d2D - d2d, 0.0)}, arma::vec{sz[s]}, arma::vec{z});
+            const arma::vec p = quadriga_lib::los_probability("UMa", arma::vec{sz[s]}, arma::vec{z},
+                                                              arma::vec{std::max(d2D - d2d, 0.0)});
             const double u = field(lambda, x, y, qd_layout_oracle_seed(4711, std::string("los|") + site[s] + "|0|UMa"));
             CHECK(K.los[l] == (u < p(0) ? 1u : 0u));
             n_los += K.los[l];
@@ -595,7 +596,8 @@ TEST_CASE("init_link_states - LOS and O2I states follow the documented draws")
         const arma::uword s = M.links.i_tx[l], t = M.links.i_rx[l];
         const double x = M.rx.pos(0, t), y = M.rx.pos(1, t);
         const double d2D = std::hypot(x - M.tx.pos(0, 2 * s), y - M.tx.pos(1, 2 * s));
-        const arma::vec p = quadriga_lib::los_probability("InF_SL", arma::vec{d2D}, arma::vec{8.0}, arma::vec{M.rx.pos(2, t)}, 20.0, 0.4);
+        const arma::vec p = quadriga_lib::los_probability("InF_SL", arma::vec{8.0}, arma::vec{M.rx.pos(2, t)},
+                                                          arma::vec{d2D}, {20.0, 0.4});
         const double u = field(10.0, x, y, qd_layout_oracle_seed(4711, std::string("los|") + site[s] + "|0|InF_SL"));
         CHECK(M.links.los[l] == (u < p(0) ? 1u : 0u));
         n_inf += M.links.los[l];
@@ -637,7 +639,8 @@ TEST_CASE("init_link_states - wrap image is the nearest lattice image and enters
         const std::string cname = K.conf_names[K.i_conf[l]];
         CHECK(K.gbsm_seed[l] == qd_layout_oracle_seed(4711, std::string("gbsm|") + site[s] + "|" + std::to_string(I[l].index) + "|" + cname));
         // The LOS state is drawn at the distance to the virtual site, from the field of that image
-        const arma::vec p = quadriga_lib::los_probability("UMa", arma::vec{std::max(I[l].dist - K.d2d_in[l], 0.0)}, arma::vec{sz[s]}, arma::vec{1.5});
+        const arma::vec p = quadriga_lib::los_probability("UMa", arma::vec{sz[s]}, arma::vec{1.5},
+                                                          arma::vec{std::max(I[l].dist - K.d2d_in[l], 0.0)});
         const double u = field(lambda, x, y, qd_layout_oracle_seed(4711, std::string("los|") + site[s] + "|" + std::to_string(I[l].index) + "|UMa"));
         CHECK(K.los[l] == (u < p(0) ? 1u : 0u));
     }
@@ -1627,7 +1630,9 @@ TEST_CASE("init_link_states - a change of scenario or indoor starts a segment, t
         else // drawn at the segment start from the field of the site and image
         {
             const double d2d = K.d2d_in[l];
-            const arma::vec p = quadriga_lib::los_probability("UMa", arma::vec{std::max(std::hypot(x - vx, y - vy) - d2d, 0.0)}, arma::vec{sz[s]}, arma::vec{1.5});
+            const arma::vec p = quadriga_lib::los_probability(
+                    "UMa", arma::vec{sz[s]}, arma::vec{1.5},
+                    arma::vec{std::max(std::hypot(x - vx, y - vy) - d2d, 0.0)});
             const double u = field(lambda, x, y, qd_layout_oracle_seed(4711, std::string("los|") + site[s] + "|" + img_s + "|UMa"));
             CHECK(K.los[l] == (u < p(0) ? 1u : 0u));
         }
@@ -1677,7 +1682,7 @@ TEST_CASE("generate_rays - the rays of segment k refer to its first row")
 TEST_CASE("get_channels_from_rays - the cross-fade of a track with two segments is continuous in power")
 {
     // One site, a track of 12 rows in steps of 1 m: rows 0-5 UMa_LOS, rows 6-11 UMa_NLOS. Oracle: the "rays" channel of
-    // each segment from gbsm_single_link_channel with the link gain and K-factor ratio of its first row, over its rows and
+    // each segment from gbsm_channel with the link gain and K-factor ratio of its first row, over its rows and
     // those of the ramp (rows 5-7: floor(0.5 * 6 + 0.5) = 3 snapshots, one before row 6), each with delays relative to its
     // own LOS ("phase"), joined by crossfade_segments; "taps" of the pipeline come from the taps of the segments
     quadriga_lib::layout L = two_sites(col3(100.0, 20.0, 1.5));
@@ -1706,7 +1711,8 @@ TEST_CASE("get_channels_from_rays - the cross-fade of a track with two segments 
             arma::vec kf;
             const arma::vec g = gain("38.901", conf(k == 0 ? "UMa_LOS" : "UMa_NLOS"), K.gbsm_seed[k], t0, R.col(r0), T.cols(a, b), R.cols(a, b), 0.0, 0.0,
                                      L.center_freq, 0, "", {}, 25.0, 0, "", true, {}, &kf);
-            part[k] = quadriga_lib::gbsm_single_link_channel(xpol, xpol, rays[k][0], g, "rays", 0, T.cols(a, b), R.cols(a, b), O, O, kf);
+            part[k] = quadriga_lib::gbsm_channel(xpol, xpol, rays[k][0], "rays", 0, g, T.cols(a, b), R.cols(a, b), O, O,
+                                                 kf);
         }
         const quadriga_lib::channel<double> X = quadriga_lib::crossfade_segments(part, qdt_flags({{"rays", output == "rays"}}), arma::uvec{0, 3});
         const auto C = quadriga_lib::get_channels_from_rays(L, rays, qdt_flags({{"rays", output == "rays"}}));
@@ -1741,7 +1747,7 @@ TEST_CASE("get_channels_from_rays - the cross-fade is centred on the row of the 
 {
     // The track of the test above: rows 0-5 UMa_LOS, rows 6-11 UMa_NLOS. The ramp has floor(0.5 * min(6, 6) + 0.5) = 3
     // snapshots, centred on row 6 (rows 5, 6, 7 with w = 0.146, 0.5, 0.854); the level in the ramp is
-    // P_LOS^(1 - w) P_NLOS^w, P the summed path gain of each segment's channel at the row (oracle: gbsm_single_link_channel
+    // P_LOS^(1 - w) P_NLOS^w, P the summed path gain of each segment's channel at the row (oracle: gbsm_channel
     // over all rows with the link gain and K-factor ratio of the segment's first row)
     quadriga_lib::layout L = two_sites(col3(100.0, 20.0, 1.5));
     L.tx = qd_layout_points({"BS1"}, {0}, col3(0.0, 0.0, 25.0));
@@ -1766,7 +1772,7 @@ TEST_CASE("get_channels_from_rays - the cross-fade is centred on the row of the 
         arma::vec kf;
         const arma::vec g = gain("38.901", conf(k == 0 ? "UMa_LOS" : "UMa_NLOS"), K.gbsm_seed[k], t0, R.col(k == 0 ? 0 : 6), T, R, 0.0, 0.0,
                                  L.center_freq, 0, "", {}, 25.0, 0, "", true, {}, &kf);
-        part[k] = quadriga_lib::gbsm_single_link_channel(xpol, xpol, rays[k][0], g, "rays", 0, T, R, O, O, kf);
+        part[k] = quadriga_lib::gbsm_channel(xpol, xpol, rays[k][0], "rays", 0, g, T, R, O, O, kf);
     }
     const auto C = quadriga_lib::get_channels_from_rays(L, rays, "rays");
     REQUIRE(C.size() == 1);

@@ -1440,7 +1440,7 @@ TEST_CASE("generate_layout - family table and O2I draws")
                 CHECK(std::filesystem::exists("data/config/3GPP_38.901_v19_" + c + ".conf"));
         CHECK(qd_layout::find_family(w.name) == &f);
         // The family name is a model of los_probability
-        CHECK_NOTHROW(quadriga_lib::los_probability(f.name, arma::vec{50.0}, arma::vec{10.0}, arma::vec{1.5}));
+        CHECK_NOTHROW(quadriga_lib::los_probability(f.name, arma::vec{10.0}, arma::vec{1.5}, arma::vec{50.0}));
     }
     CHECK(qd_layout::find_family("UMa_LOS") == nullptr);
     CHECK(qd_layout::find_family("") == nullptr);

@@ -2,10 +2,10 @@
 % Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 % Part of quadriga-lib — see LICENSE for terms.
 
-function test_gbsm_single_link_channel
-% MEX interface test for quadriga_lib.gbsm_single_link_channel.
+function test_gbsm_channel
+% MEX interface test for quadriga_lib.gbsm_channel.
 % Scope: argument and output handling, optional inputs, index conversion, error paths.
-% Physics validation lives in the Catch2 suite (test_gbsm_single_link_channel.cpp).
+% Physics validation lives in the Catch2 suite (test_gbsm_channel.cpp).
 
 %% Setup: UMi LOS with ground reflection, 'quadriga' rays of one link at two frequencies, solved
 conf_dir = fullfile( fileparts( mfilename('fullpath') ), '..', '..', 'data', 'config' );
@@ -31,7 +31,7 @@ n_tap = numel( taps );
 n_path = sum( any( rays.power > 0, 2 ) | rays.path_type < 2 );
 
 %% Basic call and values ('drift', the default of 'quadriga'; 'taps'); optional inputs incl. ray_loss_dB below
-[ chan, par ] = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90 );
+[ chan, par ] = quadriga_lib.gbsm_channel( tx, rx, rays, [], [], -90 );
 assertEqual( size(chan), [1, 1] );
 assertEqual( size(chan.coeff), [2, 1, n_tap] );
 assertEqual( size(chan.delay), [2, 1, n_tap] );
@@ -54,82 +54,87 @@ assertEqual( par.fbs_pos, single( rays.fbs_pos(:, kept) ) );                 % f
 assertEqual( par.lbs_pos, single( rays.lbs_pos(:, kept) ) );
 assertTrue( isa(par.gr_pos, 'single') && isequal( size(par.gr_pos), [3, 1] ) );
 
-%% Optional inputs: mobility, output, i_freq (1-based), positions, orientations, kf_ratio, flags
-[ c2, p2 ] = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], [], [], [], [], [], [], [] );
+%% Optional inputs: link_gain_dB (default 0 dB), flags, i_freq (1-based), positions, orientations, kf_ratio
+[ c2, p2 ] = quadriga_lib.gbsm_channel( tx, rx, rays );
+assertEqual( p2.link_gain_dB, 0 );
+assertEqual( quadriga_lib.gbsm_channel( tx, rx, rays, [], [], [], [], [], [], [], [], [] ), c2 );   % [] = omitted
+assertElementsAlmostEqual( c2.coeff * 10^(-90/20), chan.coeff, 'absolute', 1e-12 * max( abs( chan.coeff(:) ) ) );
+[ c2, p2 ] = quadriga_lib.gbsm_channel( tx, rx, rays, [], [], -90 );
 assertEqual( c2.coeff, chan.coeff );
 assertEqual( p2, par );
-[ c2, p2 ] = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, 'phase' );
+[ c2, p2 ] = quadriga_lib.gbsm_channel( tx, rx, rays, 'phase', [], -90 );
 assertTrue( ~isfield( p2, 'fbs_pos' ) );
 assertEqual( size(c2.coeff), size(chan.coeff) );
-[ c3, p3 ] = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, { 'rays', 'drift' } );
+[ c3, p3 ] = quadriga_lib.gbsm_channel( tx, rx, rays, { 'rays', 'drift' }, [], -90 );
 assertEqual( size(c3.coeff), [2, 1, n_path] );
 assertEqual( size(c3.path_gain), [n_path, 1] );
 assertEqual( size(c3.fbs_pos), [3, n_path] );
 assertEqual( numel(p3.tap), n_path );
 assertTrue( ~isfield( p3, 'n_ray_tap' ) );
-c4 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], 2 );
+c4 = quadriga_lib.gbsm_channel( tx, rx, rays, [], 2, -90 );
 assertEqual( c4.center_freq, fc(2) );
 assertTrue( max( abs( c4.coeff(:) - chan.coeff(:) ) ) > 1e-9 );
-c6 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], 1, tx_pos, [ rx_pos, rx_pos + [ 1; 0; 0 ] ] );
+c6 = quadriga_lib.gbsm_channel( tx, rx, rays, [], 1, -90, tx_pos, [ rx_pos, rx_pos + [ 1; 0; 0 ] ] );
 assertEqual( size(c6.coeff), [2, 1, n_tap, 2] );
 assertEqual( c6.rx_pos, [ rx_pos, rx_pos + [ 1; 0; 0 ] ] );
 assertElementsAlmostEqual( c6.coeff(:, :, :, 1), chan.coeff, 'absolute', 1e-12 );
-[ c7, p7 ] = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, [ -90; -80 ], [], 1, [], [ rx_pos, rx_pos + [ 1; 0; 0 ] ] );
+[ c7, p7 ] = quadriga_lib.gbsm_channel( tx, rx, rays, [], 1, [ -90; -80 ], [], [ rx_pos, rx_pos + [ 1; 0; 0 ] ] );
 assertEqual( p7.link_gain_dB, [ -90; -80 ] );
 assertTrue( p7.ratio(2) > 0 && p7.ratio(1) == 0 );
-c8 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], [], [], [], [ 0, 0, 1 ], [ 0, 0.5, 0 ] );
+c8 = quadriga_lib.gbsm_channel( tx, rx, rays, [], [], -90, [], [], [ 0, 0, 1 ], [ 0, 0.5, 0 ] );
 assertEqual( c8.tx_orientation, [ 0; 0; 1 ] );
 assertEqual( c8.rx_orientation, [ 0; 0.5; 0 ] );
 assertTrue( max( abs( c8.coeff(:) - chan.coeff(:) ) ) > 1e-9 );
-c9 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], [], [], [], [], [], 0 );
+c9 = quadriga_lib.gbsm_channel( tx, rx, rays, [], [], -90, [], [], [], [], 0 );
 assertTrue( max( abs( c9.coeff(:) - chan.coeff(:) ) ) > 1e-9 );        % kf_ratio 0
 s = rays;
 s.center_freq(2) = 60e9;                                                 % oxygen absorption needs > 52 GHz
-c9 = quadriga_lib.gbsm_single_link_channel( tx, rx, s, -90, 'rays', 2 );
-c0 = quadriga_lib.gbsm_single_link_channel( tx, rx, s, -90, { 'rays', 'oxygen' }, 2, [], [], [], [], [], [] );
+c9 = quadriga_lib.gbsm_channel( tx, rx, s, 'rays', 2, -90 );
+c0 = quadriga_lib.gbsm_channel( tx, rx, s, { 'rays', 'oxygen' }, 2, -90 );
 assertTrue( all( c0.path_gain < c9.path_gain ) );
-c9 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, 'absolute', [], [], [], [], [], [], [] );
+c9 = quadriga_lib.gbsm_channel( tx, rx, rays, 'absolute', [], -90 );
 assertElementsAlmostEqual( c9.delay - chan.delay, norm( rx_pos - tx_pos ) / 299792458 * ones( 2, 1, n_tap ), ...
     'absolute', 1e-15 );                                                      % absolute
 L = zeros( numel( rays.path_type ), 1 );
 L(1) = 20;                                                               % ray_loss_dB on the LOS ray
-c0 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, 'rays' );
-c9 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, 'rays', [], [], [], [], [], [], L );
+c0 = quadriga_lib.gbsm_channel( tx, rx, rays, 'rays', [], -90 );
+c9 = quadriga_lib.gbsm_channel( tx, rx, rays, 'rays', [], -90, [], [], [], [], [], L );
 assertElementsAlmostEqual( c9.coeff(:, :, 1), 0.1 * c0.coeff(:, :, 1), 'absolute', 1e-12 * max( abs( c0.coeff(:) ) ) );
 assertEqual( c9.coeff(:, :, 2:end), c0.coeff(:, :, 2:end) );
 
 %% Outputs: 0 to 2
-quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90 );
+quadriga_lib.gbsm_channel( tx, rx, rays, [], [], -90 );
 assertEqual( ans.coeff, chan.coeff );
-c1 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90 );
+c1 = quadriga_lib.gbsm_channel( tx, rx, rays, [], [], -90 );
 assertEqual( c1.coeff, chan.coeff );
 
 %% Type handling: integer classes for the 1-based index i_freq
-c5 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], int32(2) );
-assertEqual( quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], uint8(2) ), c5 );
+c5 = quadriga_lib.gbsm_channel( tx, rx, rays, [], int32(2), -90 );
+assertEqual( quadriga_lib.gbsm_channel( tx, rx, rays, [], uint8(2), -90 ), c5 );
 assertEqual( c5.coeff, c4.coeff );
 
 %% Errors
-assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays, 0, [], [], [], [], [], [], [], [], 1 ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays, 0, [], [], [], [], [], [], [], [ 1; 2 ] ), ...
+assert_throws( @() quadriga_lib.gbsm_channel( tx, rx ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.gbsm_channel( tx, rx, rays, [], [], 0, [], [], [], [], [], [], 1 ), ...
+    'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.gbsm_channel( tx, rx, rays, [], [], 0, [], [], [], [], [], [ 1; 2 ] ), ...
     'Input ''ray_loss_dB'' must have ' );
-assert_throws( @() out3( tx, rx, rays, 0 ), 'Wrong number of output arguments.' );
-assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, [ rays, rays ], 0 ), ...
+assert_throws( @() out3( tx, rx, rays ), 'Wrong number of output arguments.' );
+assert_throws( @() quadriga_lib.gbsm_channel( tx, rx, [ rays, rays ] ), ...
     'Input ''rays'' must be a 1x1 struct.' );
-assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays, 0, [], 0 ), ...
+assert_throws( @() quadriga_lib.gbsm_channel( tx, rx, rays, [], 0 ), ...
     'Input ''i_freq'' cannot be 0 (1-based index).' );
-assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays, 0, [], 3 ), ...
+assert_throws( @() quadriga_lib.gbsm_channel( tx, rx, rays, [], 3 ), ...
     'Input ''i_freq'' is out of range for 2 frequencies.' );
-c1 = quadriga_lib.gbsm_single_link_channel( tx, rx, rays, -90, [], [], tx_pos', rx_pos' );     % [1, 3] rows
+c1 = quadriga_lib.gbsm_channel( tx, rx, rays, [], [], -90, tx_pos', rx_pos' );     % [1, 3] rows
 assertEqual( c1.coeff, chan.coeff );
-assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays, 0, [], [], [], rx_pos(1:2) ), ...
+assert_throws( @() quadriga_lib.gbsm_channel( tx, rx, rays, [], [], 0, [], rx_pos(1:2) ), ...
     'Input ''rx_pos'' must have 3 rows.' );
-assert_throws( @() quadriga_lib.gbsm_single_link_channel( tx, rx, rays, 0, { 'phase', 'drift' } ), ...
+assert_throws( @() quadriga_lib.gbsm_channel( tx, rx, rays, { 'phase', 'drift' } ), ...
     'Flags ''phase'' and ''drift'' cannot be combined.' );
 bad = tx;
 bad.e_theta = bad.e_theta(:, 1:2);
-assert_throws( @() quadriga_lib.gbsm_single_link_channel( bad, rx, rays, 0 ), 'Input ''tx_array'' is not valid: ' );
+assert_throws( @() quadriga_lib.gbsm_channel( bad, rx, rays ), 'Input ''tx_array'' is not valid: ' );
 
 
 %% Visibility regions in the ray struct (TR 38.901 clause 7.6.14.1.3) at a Tx panel of 4 x 4 elements
@@ -139,9 +144,9 @@ r_full = rays;
 r_full.vis_region = ones( 4, n_ray, 2 );
 r_corner = rays;
 r_corner.vis_region = repmat( [ 1.5; 1; 0.3; 0.3 ], [ 1, n_ray, 2 ] );
-c0 = quadriga_lib.gbsm_single_link_channel( panel, rx, rays, -90 );
-c1 = quadriga_lib.gbsm_single_link_channel( panel, rx, r_full, -90 );
-c2 = quadriga_lib.gbsm_single_link_channel( panel, rx, r_corner, -90 );
+c0 = quadriga_lib.gbsm_channel( panel, rx, rays, [], [], -90 );
+c1 = quadriga_lib.gbsm_channel( panel, rx, r_full, [], [], -90 );
+c2 = quadriga_lib.gbsm_channel( panel, rx, r_corner, [], [], -90 );
 assertElementsAlmostEqual( c1.coeff, c0.coeff, 'absolute', 1e-14 );
 assertTrue( max( abs( c2.coeff(:) - c0.coeff(:) ) ) > 1e-3 * max( abs( c0.coeff(:) ) ) );
 
@@ -156,7 +161,7 @@ end
 
 % Request 3 outputs so that the output-count guard fires
 function out3(varargin)
-[~, ~, ~] = quadriga_lib.gbsm_single_link_channel( varargin{:} ); %#ok<ASGLU>
+[~, ~, ~] = quadriga_lib.gbsm_channel( varargin{:} ); %#ok<ASGLU>
 end
 
 % Assert that fn() raises an error whose message contains expected (substring).

@@ -48,7 +48,7 @@ channel<double> quadriga_lib::crossfade_segments(
 - **Snapshots**: segment $k$ starts with the `n_overlap[k]` snapshots of the ramp, which are also the last ones of
   segment $k - 1$; the output has $\sum_k (n_{\mathrm{snap},k} - n_{\mathrm{overlap},k})$ snapshots. Outside the
   ramps the snapshots are those of one segment
-- **Paths**: `par_data` entries of [[gbsm_single_link_channel]]: `path_type` gives the LOS and GR paths (without it, tap
+- **Paths**: `par_data` entries of [[gbsm_channel]]: `path_type` gives the LOS and GR paths (without it, tap
   index 0 of `tap` and a tap index 3 held by one path, without index 4 or 5, as [[ssf_rays]] numbers them), `cluster`
   the clusters, whose paths fade together (without it: the taps, without `tap`: each path)
 - **Level**: at ramp snapshot $i$ of $n_r$, with $P_a$, $P_b$ the summed path gains of the old and new segment,
@@ -73,7 +73,7 @@ channel<double> quadriga_lib::crossfade_segments(
 
 ## See also:
 - [[get_channels_from_rays]] (joins the segments of tracks with this function)
-- [[gbsm_single_link_channel]] (channels of one segment)
+- [[gbsm_channel]] (channels of one segment)
 MD!*/
 
 using qd_ch = quadriga_lib::channel<double>;

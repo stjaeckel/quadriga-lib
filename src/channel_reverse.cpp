@@ -42,7 +42,7 @@ void quadriga_lib::channel_reverse(channel<dtype> &chan);
 - **`name`**: a name with exactly one `_` is read as `<tx>_<rx>`, as [[get_channels_layout]] names its channels,
   and its parts swap; other names stay
 - **`par_data`**: the entries with one value per end, `[Tx, Rx]`, swap their values (`b_med`, `b_eff`, `limit`,
-  `ratio` of [[gbsm_single_link_channel]]), and the entries `fbs_pos` and `lbs_pos` swap; other entries stay
+  `ratio` of [[gbsm_channel]]), and the entries `fbs_pos` and `lbs_pos` swap; other entries stay
 
 ## See also:
 - [[get_channels_tr38901]], [[get_channels_ieee_indoor]], [[get_channels_cdl]] and [[get_channels_tdl]] (`uplink` or
@@ -100,7 +100,7 @@ void quadriga_lib::channel_reverse(channel<dtype> &chan)
         }
     }
 
-    // Entries of par_data with one value per end; gbsm_single_link_channel writes them as arma::vec
+    // Entries of par_data with one value per end; gbsm_channel writes them as arma::vec
     size_t i_fbs = chan.par_names.size(), i_lbs = i_fbs;
     for (size_t i = 0; i < chan.par_names.size(); ++i)
     {

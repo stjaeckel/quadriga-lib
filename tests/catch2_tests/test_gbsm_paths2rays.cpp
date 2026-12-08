@@ -2,8 +2,8 @@
 // Copyright (C) 2022-2026 Stephan Jaeckel (http://quadriga-lib.org)
 // Part of quadriga-lib — see LICENSE for terms.
 
-// Tests of gbsm_rays_from_paths: delays, angles and powers from spherical path data, LOS detection and default
-// taps, GR paths, in-place writes, the round trip through a QRT file, `n_interact` of a QRT file as path type,
+// Tests of gbsm_paths2rays: delays, angles and powers from spherical path data, LOS detection and default
+// taps, GR paths, the round trip through a QRT file, `n_interact` of a QRT file as path type,
 // validation. The writing side (qrt_paths_from_scatterers) is tested in test_qrt_paths_from_scatterers.cpp.
 // Oracles: the hand-made ray data of make_rays (qd_test_rays.hpp) with scatterers, whose delays and angles are built
 // from the scatterer positions (delay = (polyline - d3D) / c, angles towards the scatterers, GR angles towards the
@@ -83,9 +83,10 @@ namespace
 
     void run(const in_t &in, quadriga_lib::gbsm_rays &out)
     {
-        quadriga_lib::gbsm_rays_from_paths(in.cf, in.T, in.R, in.fbs, in.lbs, in.pg, in.pl, in.M, out, in.method,
-                                           in.has_type ? in.type : arma::u32_vec(), in.has_tap ? in.tap : arma::u32_vec(),
-                                           in.has_eps ? in.eps : arma::cx_vec());
+        out = quadriga_lib::gbsm_paths2rays(in.cf, in.T, in.R, in.fbs, in.lbs, in.pg, in.pl, in.M, in.method,
+                                            in.has_type ? in.type : arma::u32_vec(),
+                                            in.has_tap ? in.tap : arma::u32_vec(),
+                                            in.has_eps ? in.eps : arma::cx_vec());
     }
 
     // Angle between the directions (az1, el1) and (az2, el2) in [rad]
@@ -102,7 +103,7 @@ namespace
     }
 }
 
-TEST_CASE("gbsm_rays_from_paths - delays, angles and powers from the path data")
+TEST_CASE("gbsm_paths2rays - delays, angles and powers from the path data")
 {
     const quadriga_lib::gbsm_rays r = make_rays(31, true, true, 6, 2, "38.901", true);
     const arma::uword n_path = r.n_ray();
@@ -125,7 +126,7 @@ TEST_CASE("gbsm_rays_from_paths - delays, angles and powers from the path data")
     CHECK(arma::all(o.tap == r.tap));
     CHECK(o.fallback.empty());
 
-    QD_DIAG("\n# diag: gbsm_rays_from_paths vs make_rays (delay in s, angles in rad)\n");
+    QD_DIAG("\n# diag: gbsm_paths2rays vs make_rays (delay in s, angles in rad)\n");
     QD_DIAG("path,type,d_delay,d_dep,d_arr\n");
     for (arma::uword p = 0; p < n_path; ++p)
     {
@@ -140,7 +141,7 @@ TEST_CASE("gbsm_rays_from_paths - delays, angles and powers from the path data")
     }
 }
 
-TEST_CASE("gbsm_rays_from_paths - LOS detection without path_type and the optional tap")
+TEST_CASE("gbsm_paths2rays - LOS detection without path_type and the optional tap")
 {
     quadriga_lib::gbsm_rays o;
 
@@ -222,11 +223,11 @@ TEST_CASE("gbsm_rays_from_paths - LOS detection without path_type and the option
     }
 }
 
-TEST_CASE("gbsm_rays_from_paths - a QRT round trip restores the rays")
+TEST_CASE("gbsm_paths2rays - a QRT round trip restores the rays")
 {
     const quadriga_lib::gbsm_rays r = make_rays(39, true, true, 6, 3, "quadriga", true);
     const arma::uword n_path = r.n_ray();
-    const std::string fn = "test_gbsm_rays_from_paths_round_trip.qrt";
+    const std::string fn = "test_gbsm_paths2rays_round_trip.qrt";
 
     const arma::mat cir_pos = r.rx_pos.t(), cir_ori(1, 3, arma::fill::zeros);
     quadriga_lib::qrt_file_init(fn, r.center_freq, cir_pos, cir_ori);
@@ -256,7 +257,7 @@ TEST_CASE("gbsm_rays_from_paths - a QRT round trip restores the rays")
     CHECK(arma::all(o.path_type == r.path_type));
     CHECK(arma::all(o.tap == r.tap));
 
-    QD_DIAG("\n# diag: gbsm_rays_from_paths after a QRT file (float32), errors and bounds\n");
+    QD_DIAG("\n# diag: gbsm_paths2rays after a QRT file (float32), errors and bounds\n");
     QD_DIAG("path,type,d_delay_s,tol_delay_s,d_dep_rad,d_arr_rad,tol_dep_rad,tol_arr_rad,d_jones_rel\n");
     for (arma::uword p = 0; p < n_path; ++p)
     {
@@ -301,12 +302,12 @@ TEST_CASE("gbsm_rays_from_paths - a QRT round trip restores the rays")
     CHECK(arma::accu(o.path_type == 0) == 1);
 }
 
-TEST_CASE("gbsm_rays_from_paths - n_interact of qrt_file_read passes as path_type")
+TEST_CASE("gbsm_paths2rays - n_interact of qrt_file_read passes as path_type")
 {
     // Files of qrt_paths_from_scatterers: the interaction count (LOS 0, GR 1, NLOS 2) is the path type, and the
-    // u32 vector of qrt_file_read goes into gbsm_rays_from_paths without conversion
+    // u32 vector of qrt_file_read goes into gbsm_paths2rays without conversion
     const quadriga_lib::gbsm_rays r = make_rays(41, true, true, 5, 1, "quadriga", true);
-    const std::string fn = "test_gbsm_rays_from_paths_no_int.qrt";
+    const std::string fn = "test_gbsm_paths2rays_no_int.qrt";
     const arma::mat cir_pos = r.rx_pos.t(), cir_ori(1, 3, arma::fill::zeros);
     quadriga_lib::qrt_file_init(fn, r.center_freq, cir_pos, cir_ori);
     quadriga_lib::qrt_file_append(
@@ -328,19 +329,19 @@ TEST_CASE("gbsm_rays_from_paths - n_interact of qrt_file_read passes as path_typ
     std::remove(fn.c_str());
 
     quadriga_lib::gbsm_rays o;
-    quadriga_lib::gbsm_rays_from_paths(cf, T, R, fbs, lbs, pg, pl, M, o, "quadriga", n_interact);
+    o = quadriga_lib::gbsm_paths2rays(cf, T, R, fbs, lbs, pg, pl, M, "quadriga", n_interact);
     CHECK(o.is_valid().empty());
     CHECK(arma::all(o.path_type == r.path_type));
     CHECK(arma::accu(o.path_type == 1) == 1);
 
     // Ray-traced files count the interactions: a path with 3 throws
     n_interact(n_interact.n_elem - 1) = 3;
-    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_rays_from_paths(cf, T, R, fbs, lbs, pg, pl, M, o, "quadriga", n_interact),
+    CHECK_THROWS_MATCHES(o = quadriga_lib::gbsm_paths2rays(cf, T, R, fbs, lbs, pg, pl, M, "quadriga", n_interact),
                          std::invalid_argument,
                          Message("Values of 'path_type' must be 0 (LOS), 1 (GR) or 2 (NLOS)."));
 }
 
-TEST_CASE("gbsm_rays_from_paths - a GR point off the ground throws; permittivity is optional")
+TEST_CASE("gbsm_paths2rays - a GR point off the ground throws; permittivity is optional")
 {
     const quadriga_lib::gbsm_rays r = make_rays(41, true, true, 2, 2, "38.901", true);
     REQUIRE(r.path_type(1) == 1);
@@ -367,21 +368,13 @@ TEST_CASE("gbsm_rays_from_paths - a GR point off the ground throws; permittivity
     CHECK(o.is_valid().empty());
 }
 
-TEST_CASE("gbsm_rays_from_paths - a pre-initialised object is written in place")
+TEST_CASE("gbsm_paths2rays - next point of scatterers at the ends, new method")
 {
     const quadriga_lib::gbsm_rays r = make_rays(43, true, true, 20, 2, "quadriga", true);
     const arma::uword n_path = r.n_ray();
     quadriga_lib::gbsm_rays o;
-    run(in_of(r), o);
-    o.fallback.zeros(n_path), o.fallback(4) = 1;
-    o.delay.fill(7.0), o.aod.fill(7.0), o.eod.fill(7.0), o.aoa.fill(7.0), o.eoa.fill(7.0), o.tap.fill(7);
 
-    const double *p_delay = o.delay.memptr(), *p_power = o.power.memptr(), *p_aod = o.aod.memptr();
-    const double *p_eod = o.eod.memptr(), *p_aoa = o.aoa.memptr(), *p_eoa = o.eoa.memptr(), *p_M = o.polmat.memptr();
-    const double *p_fbs = o.fbs_pos.memptr(), *p_lbs = o.lbs_pos.memptr();
-    const unsigned *p_type = o.path_type.memptr(), *p_tap = o.tap.memptr();
-
-    // New data: doubled gains, method "38.901", NLOS path 2 with FBS = Tx, path 3 with LBS = Rx, path 4 with both
+    // Doubled gains, method "38.901", NLOS path 2 with FBS = Tx, path 3 with LBS = Rx, path 4 with both
     in_t in = in_of(r);
     in.pg *= 2.0, in.method = "38.901";
     in.fbs.col(2) = in.T, in.lbs.col(3) = in.R, in.fbs.col(4) = in.T, in.lbs.col(4) = in.R;
@@ -389,18 +382,6 @@ TEST_CASE("gbsm_rays_from_paths - a pre-initialised object is written in place")
         in.pl(p) = polyline(in.T, in.fbs.col(p), in.lbs.col(p), in.R);
     run(in, o);
 
-    CHECK(o.delay.memptr() == p_delay);
-    CHECK(o.power.memptr() == p_power);
-    CHECK(o.aod.memptr() == p_aod);
-    CHECK(o.eod.memptr() == p_eod);
-    CHECK(o.aoa.memptr() == p_aoa);
-    CHECK(o.eoa.memptr() == p_eoa);
-    CHECK(o.polmat.memptr() == p_M);
-    CHECK(o.fbs_pos.memptr() == p_fbs);
-    CHECK(o.lbs_pos.memptr() == p_lbs);
-    CHECK(o.path_type.memptr() == p_type);
-    CHECK(o.tap.memptr() == p_tap);
-    CHECK(o.fallback.empty());
     CHECK(o.method == "38.901");
     CHECK(arma::approx_equal(o.power, 2.0 * r.power, "absdiff", 0.0));
     CHECK(arma::all(o.tap == r.tap));
@@ -428,7 +409,7 @@ TEST_CASE("gbsm_rays_from_paths - a pre-initialised object is written in place")
         CHECK(std::abs(o.delay(p) - r.delay(p)) <= 1e-12 * arma::max(r.delay));
 }
 
-TEST_CASE("gbsm_rays_from_paths - input validation")
+TEST_CASE("gbsm_paths2rays - input validation")
 {
     const quadriga_lib::gbsm_rays r = make_rays(45, true, true, 4, 2, "quadriga", true);
     const in_t base = in_of(r);
@@ -519,33 +500,21 @@ TEST_CASE("gbsm_rays_from_paths - input validation")
     }
 }
 
-TEST_CASE("gbsm_rays_from_paths - outputs that alias inputs")
+TEST_CASE("gbsm_paths2rays - inputs that are members of the assigned object")
 {
-    // An input that is a member of 'rays', or lies on the memory of one, is read while 'rays' is written
+    // The result is assigned after the call, so members of the target can be passed as inputs
     const quadriga_lib::gbsm_rays r = make_rays(47, true, true, 3, 2, "quadriga", true);
-    in_t in = in_of(r);
-    quadriga_lib::gbsm_rays o = r;
-    CHECK_NOTHROW(run(in, o));
-    auto call = [&](const arma::vec &cf, const arma::mat &pg, const arma::vec &pl, const arma::u32_vec &type)
-    { quadriga_lib::gbsm_rays_from_paths(cf, in.T, in.R, in.fbs, in.lbs, pg, pl, in.M, o, "quadriga", type); };
-
-    CHECK_THROWS_AS(call(o.center_freq, in.pg, in.pl, in.type), std::invalid_argument); // center_freq is 'rays.center_freq'
-    o = r;
-    CHECK_THROWS_AS(call(in.cf, o.power, in.pl, in.type), std::invalid_argument); // path_gain is 'rays.power'
-    o = r;
-    CHECK_THROWS_AS(call(in.cf, in.pg, o.delay, in.type), std::invalid_argument); // path_length is 'rays.delay'
-    CHECK(arma::approx_equal(o.delay, r.delay, "absdiff", 0.0));
-    o = r;
-    CHECK_THROWS_AS(call(in.cf, in.pg, in.pl, o.path_type), std::invalid_argument); // path_type is 'rays.path_type'
-    o = r;
-    const arma::vec pl = in.pl;
-    o.aod.~Col(), ::new (&o.aod) arma::vec(in.pl.memptr(), in.pl.n_elem, false, true);
-    CHECK_THROWS_AS(run(in, o), std::invalid_argument); // 'rays.aod' on the memory of 'path_length'
-    CHECK(arma::approx_equal(in.pl, pl, "absdiff", 0.0));
-    o.aod.~Col(), ::new (&o.aod) arma::vec();
+    const in_t in = in_of(r);
+    quadriga_lib::gbsm_rays ref, o = r;
+    run(in, ref);
+    o = quadriga_lib::gbsm_paths2rays(o.center_freq, in.T, in.R, in.fbs, in.lbs, o.power, in.pl, o.polmat, "quadriga",
+                                      o.path_type, o.tap, o.gr_eps);
+    CHECK(arma::approx_equal(o.delay, ref.delay, "absdiff", 1e-20));
+    CHECK(arma::approx_equal(o.power, ref.power, "absdiff", 0.0));
+    CHECK(arma::all(o.path_type == ref.path_type));
 }
 
-TEST_CASE("gbsm_rays_from_paths - ground permittivity as one complex list, typed by hand")
+TEST_CASE("gbsm_paths2rays - ground permittivity as one complex list, typed by hand")
 {
     const quadriga_lib::gbsm_rays r = make_rays(41, true, true, 2, 2, "38.901", true);
     REQUIRE(r.path_type(1) == 1);
@@ -554,7 +523,8 @@ TEST_CASE("gbsm_rays_from_paths - ground permittivity as one complex list, typed
     arma::cx_vec eps(n_freq);
     eps.fill(std::complex<double>(5.0, 0.3));
     quadriga_lib::gbsm_rays o;
-    quadriga_lib::gbsm_rays_from_paths(in.cf, in.T, in.R, in.fbs, in.lbs, in.pg, in.pl, in.M, o, in.method, in.type, in.tap, eps);
+    o = quadriga_lib::gbsm_paths2rays(in.cf, in.T, in.R, in.fbs, in.lbs, in.pg, in.pl, in.M, in.method, in.type, in.tap,
+                                      eps);
     REQUIRE(o.gr_eps.n_elem == n_freq);
     for (arma::uword f = 0; f < n_freq; ++f)
         CHECK(o.gr_eps(f) == std::complex<double>(5.0, 0.3));
