@@ -27,52 +27,52 @@ assertEqual( size( gain_dB ), [ 2, 3 ] );                                       
 assertEqual( gain_dB(:, 1), gain_dB(:, 2) );                                    % same antenna at the same position
 assertTrue( gain_dB(1, 1) > gain_dB(1, 3) && gain_dB(2, 3) > gain_dB(2, 1) );   % the nearer site has the higher gain
 
-%% Optional inputs: rule 'rsrp' with the rays of all links, frequency and port (1-based)
+%% Optional inputs: flag 'rsrp' with the rays of all links, port and frequency (1-based)
 rays = quadriga_lib.generate_rays( L2 );
-[ node2, site2, rsrp ] = quadriga_lib.attach_terminals( L2, 'rsrp', rays );
+[ node2, site2, rsrp ] = quadriga_lib.attach_terminals( L2, 'rsrp', [], rays );
 assertEqual( node2, node );
 assertEqual( site2, site );
 assertEqual( size( rsrp ), [ 2, 3 ] );
 assertFalse( isequal( rsrp, gain_dB ) );
-[ node3, ~, gain3 ] = quadriga_lib.attach_terminals( L2, 'large_scale', {}, 2, 2 );
+[ node3, ~, gain3 ] = quadriga_lib.attach_terminals( L2, {}, [ 2, 2 ] );
 assertEqual( node3, node );
 assertFalse( isequal( gain3, gain_dB ) );                                       % another band and port
-[ node4, ~, gain4 ] = quadriga_lib.attach_terminals( L2, 'large_scale', [], 1, 1 );
+[ node4, ~, gain4 ] = quadriga_lib.attach_terminals( L2, [], [ 1, 1 ], [] );
 assertEqual( node4, node );
 assertEqual( gain4, gain_dB );                                                  % [] and the defaults
-[ ~, ~, gain5 ] = quadriga_lib.attach_terminals( L2, 'rsrp', rays, 2 );
+[ ~, ~, gain5 ] = quadriga_lib.attach_terminals( L2, 'rsrp', [ 1, 2 ], rays );
 assertFalse( isequal( gain5, rsrp ) );
 L3 = L2;
 L3.pairing = [ 2; 1 ];                                                          % pairing is ignored
 assertEqual( quadriga_lib.attach_terminals( L3 ), node );
 assertEqual( L2.pairing, zeros( 0, 0, 'uint64' ) );
 
-%% oxygen (input 6): no loss at 3.5 GHz, 15 dB/km over the LOS distance at 60 GHz (large scale); off by default
+%% oxygen (input 2): no loss at 3.5 GHz, 15 dB/km over the LOS distance at 60 GHz (large scale); off by default
 Lo = quadriga_lib.init_link_states( setfield( L, 'center_freq', [ 3.5e9; 60e9 ] ), '38.901', [], [], 2e9, 0, 100, '', 5 ); %#ok<SFLD>
 rays_o = quadriga_lib.generate_rays( Lo );
 d = sqrt( [ 100, 100, 900; 900, 900, 100 ].^2 + 23.5^2 );
 alpha = [ 0, 15 ];
 for i_freq = 1 : 2
-    [ ~, ~, off ] = quadriga_lib.attach_terminals( Lo, 'large_scale', {}, i_freq );
-    [ ~, ~, on ] = quadriga_lib.attach_terminals( Lo, 'large_scale', {}, i_freq, 1, 'oxygen' );
+    [ ~, ~, off ] = quadriga_lib.attach_terminals( Lo, {}, [ 1, i_freq ] );
+    [ ~, ~, on ] = quadriga_lib.attach_terminals( Lo, 'oxygen', [ 1, i_freq ] );
     assertElementsAlmostEqual( on - off, -alpha( i_freq ) * d / 1000, 'absolute', 1e-10 );
-    [ ~, ~, off2 ] = quadriga_lib.attach_terminals( Lo, 'large_scale', {}, i_freq, 1 );
+    [ ~, ~, off2 ] = quadriga_lib.attach_terminals( Lo, [], [ 1, i_freq ], {} );
     assertElementsAlmostEqual( off2, off, 'absolute', 1e-10 );
-    [ ~, ~, off ] = quadriga_lib.attach_terminals( Lo, 'rsrp', rays_o, i_freq );
-    [ ~, ~, on ] = quadriga_lib.attach_terminals( Lo, 'rsrp', rays_o, i_freq, [], 'oxygen' );
+    [ ~, ~, off ] = quadriga_lib.attach_terminals( Lo, 'rsrp', [ 1, i_freq ], rays_o );
+    [ ~, ~, on ] = quadriga_lib.attach_terminals( Lo, { 'rsrp', 'oxygen' }, [ 1, i_freq ], rays_o );
     assertTrue( all( abs( on(:) - off(:) ) < 1e-10 ) == ( i_freq == 1 ) );
 end
 assertTrue( all( off(:) - on(:) > 15 * d(:) / 1000 - 1e-10 ) );                  % no path is shorter than the LOS distance
 
 %% 'rsrp' without rays ({}, [] or not given): generated, the values of the call with the rays of generate_rays
 for i_freq = 1 : 2                                                              % 3.5 GHz without, 60 GHz with oxygen
-    oxygen = {};
+    fl = 'rsrp';
     if i_freq == 2
-        oxygen = 'oxygen';
+        fl = { 'rsrp', 'oxygen' };
     end
-    [ n0, s0, g0 ] = quadriga_lib.attach_terminals( Lo, 'rsrp', rays_o, i_freq, 1, oxygen );
+    [ n0, s0, g0 ] = quadriga_lib.attach_terminals( Lo, fl, [ 1, i_freq ], rays_o );
     for e = { {}, [] }
-        [ n1, s1, g1 ] = quadriga_lib.attach_terminals( Lo, 'rsrp', e{1}, i_freq, 1, oxygen );
+        [ n1, s1, g1 ] = quadriga_lib.attach_terminals( Lo, fl, [ 1, i_freq ], e{1} );
         assertEqual( n1, n0 );
         assertEqual( s1, s0 );
         assertElementsAlmostEqual( g1, g0, 'absolute', 1e-10 );
@@ -91,9 +91,9 @@ assertEqual( ge, -Inf );
 %% Unknown fields in the nested rays
 rays_x = rays;
 rays_x{1}(1).foo = 1;
-assert_throws( @() quadriga_lib.attach_terminals( L2, 'rsrp', rays_x ), 'Unknown field ''foo'' in ''rays{1}''.' );
+assert_throws( @() quadriga_lib.attach_terminals( L2, 'rsrp', [], rays_x ), 'Unknown field ''foo'' in ''rays{1}''.' );
 rays_x{1}(1).strict = false;
-[ ~, ~, rsrp_x ] = quadriga_lib.attach_terminals( L2, 'rsrp', rays_x );
+[ ~, ~, rsrp_x ] = quadriga_lib.attach_terminals( L2, 'rsrp', [], rays_x );
 assertElementsAlmostEqual( rsrp_x, rsrp, 'absolute', 1e-10 );
 
 %% Outputs: none and fewer
@@ -103,23 +103,23 @@ assertEqual( ans, node );
 assertEqual( node6, node );
 assertEqual( site6, site );
 
-%% Type handling: int8 frequency and port
-assertEqual( quadriga_lib.attach_terminals( L2, 'large_scale', {}, int8( 2 ), uint8( 2 ) ), node );
+%% Type handling: int8 port and frequency
+assertEqual( quadriga_lib.attach_terminals( L2, {}, int8( [ 2, 2 ] ) ), node );
 
 %% Errors
 assert_throws( @() quadriga_lib.attach_terminals(), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.attach_terminals( L2, 'rsrp', rays, 1, 1, 'oxygen', 1 ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.attach_terminals( L2, 'rsrp', rays, 1, 1, true ), 'Input ''flags'' must be a char array, a string or a cell array of strings.' );
-assert_throws( @() quadriga_lib.attach_terminals( L2, 'rsrp', rays, 1, 1, 'y' ), 'Input ''flags'' has the unknown flag ''y''; allowed: ''oxygen''.' );   % C++
+assert_throws( @() quadriga_lib.attach_terminals( L2, 'rsrp', [ 1, 1 ], rays, 1 ), 'Wrong number of input arguments.' );
+assert_throws( @() quadriga_lib.attach_terminals( L2, true ), 'Input ''flags'' must be a char array, a string or a cell array of strings.' );
+assert_throws( @() quadriga_lib.attach_terminals( L2, 'y' ), 'Input ''flags'' has the unknown flag ''y''; allowed: ''rsrp'', ''oxygen''.' );   % C++
 assert_throws( @() out4( L2 ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.attach_terminals( 1 ), 'Input ''layout'' must be a 1x1 struct.' );
-assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', 5 ), 'Input ''rays'' must be a cell array of struct arrays.' );
-assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', {}, 0 ), 'Input ''i_freq'' cannot be 0 (1-based index).' );
-assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', {}, 1, 0 ), 'Input ''i_tx_port'' cannot be 0 (1-based index).' );
-assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', {}, 3 ), 'Input ''i_freq'' must select one of the 2 frequencies of the layout.' );   % C++
-assert_throws( @() quadriga_lib.attach_terminals( L2, 'large_scale', {}, 1, 3 ), 'Input ''i_tx_port'' must select one of the 2 ports' );                        % C++
-assert_throws( @() quadriga_lib.attach_terminals( L2, 'foo' ), 'Input ''rule'' must be ''large_scale'' or ''rsrp''.' );                                                 % C++
-assert_throws( @() quadriga_lib.attach_terminals( L2, 'rsrp', rays(1:end-1) ), 'Input ''rays'' must be empty or hold the rays of all links' );                         % C++
+assert_throws( @() quadriga_lib.attach_terminals( L2, [], [], 5 ), 'Input ''rays'' must be a cell array of struct arrays.' );
+assert_throws( @() quadriga_lib.attach_terminals( L2, [], [ 1, 0 ] ), 'i_port_freq' );
+assert_throws( @() quadriga_lib.attach_terminals( L2, [], 1 ), 'Input ''i_port_freq'' must be empty or hold 2 values (Tx port, frequency index).' );   % C++
+assert_throws( @() quadriga_lib.attach_terminals( L2, [], [ 1, 3 ] ), 'Input ''i_port_freq'': the frequency index must select one of the 2 frequencies of the layout.' );   % C++
+assert_throws( @() quadriga_lib.attach_terminals( L2, [], [ 3, 1 ] ), 'Input ''i_port_freq'': the Tx port must select one of the 2 ports' );                        % C++
+assert_throws( @() quadriga_lib.attach_terminals( L2, 'foo' ), 'Input ''flags'' has the unknown flag ''foo''; allowed: ''rsrp'', ''oxygen''.' );                                                 % C++
+assert_throws( @() quadriga_lib.attach_terminals( L2, 'rsrp', [], rays(1:end-1) ), 'Input ''rays'' must be empty or hold the rays of all links' );                         % C++
 
 end
 

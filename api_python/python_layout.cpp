@@ -209,11 +209,9 @@ void quadriga_lib_layout(py::module_ &m)
     m.def("attach_terminals", &attach_terminals,
           py::arg("layout"),
           py::kw_only(),
-          py::arg("rule") = "large_scale",
-          py::arg("rays") = py::none(),
-          py::arg("i_freq") = 0,
-          py::arg("i_tx_port") = 0,
           py::arg("flags") = py::none(),
+          py::arg("i_port_freq") = py::none(),
+          py::arg("rays") = py::none(),
           py::arg("strict") = py::none(),
           qd_python_doc("layout.attach_terminals"));
 

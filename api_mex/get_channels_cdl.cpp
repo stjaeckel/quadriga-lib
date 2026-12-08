@@ -45,7 +45,7 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
   default: -1
 - **`ds_kf`** — `[ds, kf_dB]`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns; K-factor in dB, the
   LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model value (CDL-D
-  8.98, CDL-E 9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -Inf removes the LOS path (not without `'normalize'`), Inf
+  8.98, CDL-E 9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -Inf removes the LOS path (not with `'raw'`), Inf
   leaves only the LOS path; NaN or missing: default; default: `[]`
 - **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; `[]` = one snapshot;
   default: `[]`
@@ -63,11 +63,10 @@ Generate the channels of a CDL model of TR 38.901 or TR 38.811 with real antenna
 - **`window`** — Delay window `[start, end]` in s, 0 <= start <= end: rows with a scaled delay outside lose their power,
   both limits included (our reading of the brick-wall window of 7.7.1); default: `[]` (none)
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'normalize'}`; `{}` = none; a given list
-  replaces the default list
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'uplink'`: return the uplink (Notes); all inputs still describe the downlink
-  - `'normalize'`: the path powers sum to 1, LOS included; without it, the table powers after the K-factor, also after
-    the window
+  - `'raw'`: the table powers after the K-factor, also after the window; without it, the path powers sum to 1, LOS
+    included
   - `'keeplos'`: keep the LOS direction while scaling the angles (eq. 7.7-6); models with a LOS path, not with
     `mean_deg` (NTN models: except its EOD entry)
   - `'scale'`: scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the angles; without it, the
@@ -101,7 +100,7 @@ chan = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-C', 3.5e9, 100, 1, 300e-9, [1
 
 % CDL-D with K = 12 dB and an ASD of 5 degrees, LOS direction kept
 chan = quadriga_lib.get_channels_cdl( bs, ut, 'CDL-D', 3.5e9, 1, 1, [100e-9, 12], [], [], [], [], [], ...
-    5, [], [], {'normalize', 'keeplos'} );
+    5, [], [], 'keeplos' );
 
 % NTN-CDL-C seen at a satellite elevation of 70 degrees instead of the 50 degrees of the table
 chan = quadriga_lib.get_channels_cdl( bs, ut, 'NTN-CDL-C', 3.5e9, 1, 1, 50e-9, [], [], [], [], [], ...
@@ -184,7 +183,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const arma::vec spread_deg = qd_mex_layout_vec(nrhs, prhs, 12, "spread_deg");
     const arma::vec mean_deg = qd_mex_layout_vec(nrhs, prhs, 13, "mean_deg");
     const arma::vec window = qd_mex_layout_vec(nrhs, prhs, 14, "window");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 16) ? nullptr : prhs[15], {"normalize"}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 16) ? nullptr : prhs[15], {}, "flags");
 
     std::vector<quadriga_lib::channel<double>> chan;
     arma::cx_cube corr;

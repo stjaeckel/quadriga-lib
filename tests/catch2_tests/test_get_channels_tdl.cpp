@@ -54,7 +54,7 @@ namespace
     {
         return quadriga_lib::get_channels_tdl(a.model, a.n_tx, a.n_rx, 3.5e9, a.n_drop, a.seed, a.ds_kf, a.time_grid, a.fd,
                                               a.fs, a.corr, a.los, a.tx_beam, a.rx_beam, a.beam_dir, a.window,
-                                              a.n_sin, qdt_flags({{"uplink", a.uplink}, {"normalize", a.normalize}}));
+                                              a.n_sin, qdt_flags({{"uplink", a.uplink}, {"raw", !a.normalize}}));
     }
 
     // Mean of the samples and its standard error
@@ -1007,7 +1007,7 @@ TEST_CASE("get_channels_tdl - input validation")
                     const std::vector<double> &window = {}, arma::uword n_sin = 32, bool normalize = true)
     {
         return quadriga_lib::get_channels_tdl(model, n_tx, n_rx, fc, n_drop, seed, ds_kf, time_grid, fd, fs, corr, los, txb, rxb,
-                                              dir, window, n_sin, qdt_flags({{"normalize", normalize}}));
+                                              dir, window, n_sin, qdt_flags({{"raw", !normalize}}));
     };
     REQUIRE_NOTHROW(call("TDL-D", 3, 2, 3.5e9, 2, 0, {1e-7, 3.0}, {1e-3}, 10.0, -5.0, no_corr, tdl_los23, {60.0}, {90.0, 40.0},
                          {0.0, NaN, -8.5}, {0.0, 1e-6}, 4, false));
@@ -1091,7 +1091,7 @@ TEST_CASE("get_channels_tdl - input validation")
         REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {-1e-7}), Equals("Input 'ds_kf' must hold a finite delay spread 'ds' > 0, or NaN."));
         REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {NaN, 3.0}), Equals("Input 'ds_kf' must not set 'kf_dB' for 'TDL-A', which has no LOS path."));
         REQUIRE_THROWS_WITH(call("TDL-D", 1, 1, 3.5e9, 1, 1, {NaN, -Inf}, {}, 0.0, 0.0, no_corr, no_los, {}, {}, {}, {}, 32, false),
-                            Equals("Input 'ds_kf' gives a 'kf_dB' that makes the fading power infinite without the flag 'normalize'."));
+                            Equals("Input 'ds_kf' gives a 'kf_dB' that makes the fading power infinite unless the path powers are normalized."));
         REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, no_los, {0.0}),
                             Equals("Input 'tx_beam_deg' must be empty or hold 1 or 2 finite widths > 0 in [deg]."));
         REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, no_los, {}, {1.0, 2.0, 3.0}),
@@ -1107,7 +1107,7 @@ TEST_CASE("get_channels_tdl - input validation")
         REQUIRE_THROWS_WITH(call("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, no_los, {}, {}, {}, {1.0, 2.0}),
                             Equals("Input 'window' leaves no path with power > 0."));
         REQUIRE_THROWS_WITH(quadriga_lib::get_channels_tdl("TDL-A", 1, 1, 3.5e9, 1, 1, {}, {}, 0.0, 0.0, no_corr, no_los, {}, {}, {}, {}, 32, "nosuchflag"),
-                            Equals("Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'uplink', 'normalize'."));
+                            Equals("Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'uplink', 'raw'."));
     }
     SECTION("fixed profiles")
     {

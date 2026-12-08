@@ -192,9 +192,9 @@ TEST_CASE("QRT Write - v5 files store Hz, older v5 files store GHz")
 
         arma::vec read_freq, read_freq_cached;
         std::vector<arma::mat> path_gain, path_gain_cached;
-        quadriga_lib::qrt_file_read<double>(fn, {0}, 0, "normalize", &read_freq, nullptr, nullptr, nullptr, nullptr, nullptr,
+        quadriga_lib::qrt_file_read<double>(fn, {0}, 0, {}, &read_freq, nullptr, nullptr, nullptr, nullptr, nullptr,
                                             nullptr, &path_gain);
-        quadriga_lib::qrt_file_read<double>(fn, {0}, 0, "normalize", &read_freq_cached, nullptr, nullptr, nullptr, nullptr, nullptr,
+        quadriga_lib::qrt_file_read<double>(fn, {0}, 0, {}, &read_freq_cached, nullptr, nullptr, nullptr, nullptr, nullptr,
                                             nullptr, &path_gain_cached, nullptr, nullptr, nullptr, nullptr, nullptr,
                                             nullptr, nullptr, nullptr, nullptr, nullptr, &stream, &cache);
         CHECK(arma::approx_equal(read_freq, expected_Hz, "reldiff", 1.0e-6));
@@ -462,7 +462,7 @@ TEST_CASE("QRT Write - read reserved-but-unwritten origin")
     std::vector<arma::Col<double>> path_length;
     std::vector<arma::Mat<double>> path_gain;
     std::vector<arma::u32_vec> n_interact;
-    quadriga_lib::qrt_file_read<double>(fn, {0}, 1, {}, nullptr, &tx_pos_out, nullptr,
+    quadriga_lib::qrt_file_read<double>(fn, {0}, 1, "raw", nullptr, &tx_pos_out, nullptr,
                                         nullptr, nullptr, nullptr, nullptr, &path_gain,
                                         &path_length, nullptr, nullptr, nullptr, nullptr, nullptr,
                                         nullptr, &n_interact, nullptr, nullptr);
@@ -674,7 +674,7 @@ TEST_CASE("QRT Write - append after an orientation that rounds to 0 in float")
         {
             arma::mat rx_pos, rx_ori;
             std::vector<arma::u32_vec> n_interact;
-            quadriga_lib::qrt_file_read<double>(fn, {c}, 0, "normalize", nullptr, nullptr, nullptr, &rx_pos, &rx_ori, nullptr, nullptr,
+            quadriga_lib::qrt_file_read<double>(fn, {c}, 0, {}, nullptr, nullptr, nullptr, &rx_pos, &rx_ori, nullptr, nullptr,
                                                 nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &n_interact);
             CHECK(arma::approx_equal(rx_pos, cir_pos.row(c).t(), "absdiff", 0.0));
             CHECK(rx_ori(2) == (c == 1 ? 0.25 : 0.0));
@@ -705,9 +705,9 @@ TEST_CASE("QRT Write - uplink read returns the transposed M")
         {
             std::vector<arma::mat> v_pg_dl, v_pg_ul;
             std::vector<arma::cube> v_M_dl, v_M_ul;
-            quadriga_lib::qrt_file_read<double>(fn, {0}, 0, qdt_flags({{"normalize", normalize_polmat != 0}}), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+            quadriga_lib::qrt_file_read<double>(fn, {0}, 0, qdt_flags({{"raw", !(normalize_polmat != 0)}}), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                                 &v_pg_dl, nullptr, &v_M_dl, nullptr, nullptr, nullptr, nullptr, nullptr);
-            quadriga_lib::qrt_file_read<double>(fn, {0}, 0, qdt_flags({{"uplink", true}, {"normalize", normalize_polmat != 0}}), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+            quadriga_lib::qrt_file_read<double>(fn, {0}, 0, qdt_flags({{"uplink", true}, {"raw", !(normalize_polmat != 0)}}), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                                 &v_pg_ul, nullptr, &v_M_ul, nullptr, nullptr, nullptr, nullptr, nullptr);
             const arma::mat pg_dl = v_pg_dl.at(0), pg_ul = v_pg_ul.at(0);
             const arma::cube M_dl = v_M_dl.at(0), M_ul = v_M_ul.at(0);
@@ -779,7 +779,7 @@ TEST_CASE("QRT Write - origin position and orientation shapes")
     {
         INFO("origin " << i_orig);
         arma::fmat tx_pos(1, 7), tx_ori(1, 7); // any previous size: outputs are set to [3, 1]
-        quadriga_lib::qrt_file_read<float>(fn, {0}, i_orig, "normalize", nullptr, &tx_pos, &tx_ori);
+        quadriga_lib::qrt_file_read<float>(fn, {0}, i_orig, {}, nullptr, &tx_pos, &tx_ori);
         CHECK(arma::approx_equal(tx_pos, col_pos, "absdiff", 0.0f));
         CHECK(arma::approx_equal(tx_ori, i_orig < 2 ? col_ori : zeros, "absdiff", 0.0f));
     }

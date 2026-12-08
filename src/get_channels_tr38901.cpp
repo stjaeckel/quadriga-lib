@@ -46,7 +46,6 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     const std::string &method = "",
     const std::string &los = "auto",
     const std::string &output = "taps",
-    const std::string &attach = "large_scale",
     const std::string &links = "serving",
     const flag_list &flags = {},
     double o2i_low = NAN,
@@ -94,15 +93,15 @@ Simulation settings:
 - **`method`** *(optional)* — Channel model method, see [[ssf_rays]]: `"38.901"`, `"38.901_MF"`, `"38.901_LB"`,
   `"38.901_MF_LB"` (large bandwidths and arrays, TR 38.901 clause 7.6.2.2) or `"quadriga"`; `""` = `"38.901"` for one
   frequency, `"38.901_MF"` for several
-- **`los`** *(optional)* — `"auto"`: LOS or NLOS as drawn from the LOS probability of the scenario; `"los"` or `"nlos"`: that state for
-  all links, also of the UTs in buildings and to the other sectors, so it can change the serving sector (`"InF_HH"` is
-  always LOS)
-- **`output`** *(optional)* — `"taps"`: the rays of a cluster combined into taps; `"rays"`: every ray as a path, with angles
-  and path gains
-- **`attach`** *(optional)* — How the serving sector is chosen: `"large_scale"` (coupling gain) or `"rsrp"` (Notes)
-- **`links`** *(optional)* — Which links are returned: `"serving"`, the serving sector of each UT; `"site"`, all sectors of its
-  serving site; `"all"`, all BS sectors, e.g. for interference studies (Returns)
+- **`los`** *(optional)* — `"auto"`: LOS or NLOS as drawn from the LOS probability of the scenario; `"los"` or `"nlos"`:
+  that state for all links, also of the UTs in buildings and to the other sectors, so it can change the serving sector
+  (`"InF_HH"` is always LOS)
+- **`output`** *(optional)* — `"taps"`: the rays of a cluster combined into taps; `"rays"`: every ray as a path, with
+  angles and path gains
+- **`links`** *(optional)* — Which links are returned: `"serving"`, the serving sector of each UT; `"site"`, all sectors
+  of its serving site; `"all"`, all BS sectors, e.g. for interference studies (Returns)
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"rsrp"`: the serving sector by the RSRP of the rays (Notes); without it, by the coupling gain
   - `"nolinkgain"`: no path loss, building loss and shadow fading in the channels, so the power is that of the
     antennas and the small-scale fading; `gain_dB` and the serving sector always include them
   - `"uplink"`: the uplink, with the UT as Tx (Notes)
@@ -113,7 +112,7 @@ Simulation settings:
     vectors), each link uses the real site; the random UTs are still dropped in the cells of the site cluster; no effect
     for InH and InF
   - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause
-    7.6.14.1.3; flag `"sns"` of [[init_link_states]]) in the channels and, with `attach` = `"rsrp"`, in the
+    7.6.14.1.3; flag `"sns"` of [[init_link_states]]) in the channels and, with `"rsrp"`, in the
     choice of the serving sector
   - `"global"`: `n_ut` UTs in total, uniform over all cells, as in [[generate_layout]]; without it, `n_ut` UTs in
     each cell
@@ -128,16 +127,16 @@ Simulation settings:
   usual UT height (Notes); a UT within 1e-4 m of a site or of a wrap image throws; `[3, n_pos]`
 - **`scenpar`** *(optional)* — Overrides of scenario parameters at all BS nodes, as in [[generate_layout]]; e.g.
   with `los` = `"los"`, `{{"GR_enabled", 1.0}, {"NumClusters", 1.0}, {"SF_sigma", 0.0}}` gives the LOS path and its
-  ground reflection without shadow fading. The reflection is in the channels and the RSRP, not in the `"large_scale"`
-  coupling gain
+  ground reflection without shadow fading. The reflection is in the channels and the RSRP, not in the coupling
+  gain
 - **`config_dirs`** *(optional)* — Folders with own scenario files (`.conf`), searched before the shipped ones
 
 ## Outputs:
 - **`gain_dB`** *(optional)* — Received power over transmitted power in dB, of each UT from each BS sector;
   `[n_ut_total, n_bs_node]`
-  - `attach` = `"large_scale"`: the coupling gain: path loss, shadow fading, building loss and the antenna gains,
+  - without `"rsrp"`: the coupling gain: path loss, shadow fading, building loss and the antenna gains,
     without small-scale fading
-  - `attach` = `"rsrp"`: the RSRP for a transmit power of 1, i.e. the same with the small-scale fading of the rays
+  - with `"rsrp"`: the RSRP for a transmit power of 1, i.e. the same with the small-scale fading of the rays
   - for the first BS port, averaged over the UT ports
   - the serving sector of a UT is the column with the highest value; the SIR and SINR follow from the row of the UT
     ([[attach_terminals]], Notes)
@@ -165,23 +164,23 @@ Simulation settings:
 const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 4, 1, 1});
 const auto ut = quadriga_lib::generate_antenna<double>("xpol");
 
-// 19 sites, 10 UTs per cell, with wrap-around (input 19, flags)
+// 19 sites, 10 UTs per cell, with wrap-around (input 18, flags)
 auto chan = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 10, 1, {}, {}, {}, {}, {}, {},
-                                               {}, "", "auto", "taps", "large_scale", "serving", "wrap");
+                                               {}, "", "auto", "taps", "serving", "wrap");
 
 // One site, 100 ms
 auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}, 0, {}, {}, {}, {},
                                              0.1);
 
-// 4 outdoor UTs on a line from the site (input 23, ut_pos)
+// 4 outdoor UTs on a line from the site (input 22, ut_pos)
 const arma::mat P = {{50.0, 100.0, 200.0, 400.0}, {0.0, 0.0, 0.0, 0.0}, {1.5, 1.5, 1.5, 1.5}};
 auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {}, {},
-                                             {0.0}, {}, "", "auto", "taps", "large_scale", "serving",
+                                             {0.0}, {}, "", "auto", "taps", "serving",
                                              {}, NAN, 0.0, 100, P);
 
-// The LOS path and its ground reflection (TR 38.901 clause 7.6.8) without shadow fading (input 24, scenpar)
+// The LOS path and its ground reflection (TR 38.901 clause 7.6.8) without shadow fading (input 23, scenpar)
 auto c4 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {}, {},
-                                             {0.0}, {}, "", "los", "taps", "large_scale", "serving",
+                                             {0.0}, {}, "", "los", "taps", "serving",
                                              {}, NAN, 0.0, 100, P,
                                              {{"GR_enabled", 1.0}, {"NumClusters", 1.0}, {"SF_sigma", 0.0}});
 ```
@@ -203,8 +202,8 @@ auto c4 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {},
   `n_ut` UTs are dropped in each cell (`n_ut_total` = `n_ut` × the number of BS sectors, plus the UTs of `ut_pos`;
   with `"global"`, `n_ut` plus the UTs of `ut_pos`);
   with the wrap-around, the outer cells see the interference of a large network, also with one site
-- **Serving sector**: the BS sector with the highest coupling gain (`"large_scale"`, TR 38.901 Table 7.8-1) or RSRP
-  (`"rsrp"`, Table 7.8-2) at the first frequency, with its arrays and the first BS port with non-zero weights (no beam selection),
+- **Serving sector**: the BS sector with the highest coupling gain (TR 38.901 Table 7.8-1) or, with `"rsrp"`, the RSRP
+  (Table 7.8-2) at the first frequency, with its arrays and the first BS port with non-zero weights (no beam selection),
   see [[attach_terminals]]. `links` = `"all"` generates the rays of all links once; the others generate only those to
   the serving sites, and with `"rsrp"` the attachment first generates the rays of all links in batches and discards
   them: about 1/n_site more ray generation than `"all"` (5 % with 19 sites), while only the rays to the serving
@@ -246,7 +245,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     const std::vector<arrayant<double>> &bs_array, const std::vector<arrayant<double>> &ut_array, const std::string &scenario, const double_list &center_freq_in,
     arma::uword n_ut, arma::sword seed, const double_list &spacing_in, const double_list &grid_in, const double_list &area_in, const double_list &bs_in,
     const double_list &ut_in, const double_list &indoor_in, const double_list &time_grid_in, const std::string &method, const std::string &los,
-    const std::string &output, const std::string &attach, const std::string &links, const flag_list &flags, double o2i_low,
+    const std::string &output, const std::string &links, const flag_list &flags, double o2i_low,
     double bandwidth, arma::uword n_ray_max, const double_mat &ut_pos_in, const std::unordered_map<std::string, double> &scenpar,
     const std::vector<std::string> &config_dirs, arma::mat *gain_dB, layout *layout_out, arma::umat *chan_ind)
 {
@@ -276,11 +275,9 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         throw std::invalid_argument("Input 'los' must be 'auto', 'los' or 'nlos'.");
     if (output != "taps" && output != "rays")
         throw std::invalid_argument("Input 'output' must be 'taps' or 'rays'.");
-    if (attach != "large_scale" && attach != "rsrp")
-        throw std::invalid_argument("Input 'attach' must be 'large_scale' or 'rsrp'.");
     if (links != "serving" && links != "site" && links != "all")
         throw std::invalid_argument("Input 'links' must be 'serving', 'site' or 'all'.");
-    flags.check({"nolinkgain", "uplink", "oxygen", "wrap", "sns", "global"});
+    flags.check({"rsrp", "nolinkgain", "uplink", "oxygen", "wrap", "sns", "global"});
     const bool nolinkgain = flags.has("nolinkgain"), uplink = flags.has("uplink"), oxygen = flags.has("oxygen"), wrap = flags.has("wrap");
     const bool sns = flags.has("sns"), global = flags.has("global");
     if (!std::isnan(o2i_low) && !(o2i_low >= 0.0 && o2i_low <= 1.0))
@@ -330,7 +327,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         ++i_tx_port;
     if (i_tx_port >= bs0.port_weights.n_cols) // None, or empty port weights (identity)
         i_tx_port = 0;
-    const arma::uvec node = attach_terminals(L, attach, rays, 0, i_tx_port, qd_flags({{"oxygen", oxygen}}), &site, &g);
+    const arma::uvec node = attach_terminals(L, qd_flags({{"rsrp", flags.has("rsrp")}, {"oxygen", oxygen}}), {i_tx_port, 0}, rays, &site, &g);
     const layout_links &K = L.links;
     std::vector<arma::uword> sel;
     for (arma::uword l = 0; l < K.n_link(); ++l)

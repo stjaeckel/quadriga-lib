@@ -106,7 +106,7 @@ TEST_CASE("Gains - FSPL matches qrt_file_read, EM mode")
         arma::mat txp, rxp;
         std::vector<arma::mat> v_pg;
         std::vector<arma::vec> v_pl;
-        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, {}, &cf, &txp, nullptr, &rxp, nullptr,
+        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, "raw", &cf, &txp, nullptr, &rxp, nullptr,
                                             nullptr, nullptr, &v_pg, &v_pl, nullptr,
                                             nullptr, nullptr, nullptr, nullptr, nullptr);
         const arma::mat pg = v_pg[0];
@@ -177,7 +177,7 @@ TEST_CASE("Gains - FSPL matches qrt_file_read, scalar mode")
         arma::mat txp, rxp;
         std::vector<arma::mat> v_pg;
         std::vector<arma::vec> v_pl;
-        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, {}, &cf, &txp, nullptr, &rxp, nullptr,
+        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, "raw", &cf, &txp, nullptr, &rxp, nullptr,
                                             nullptr, nullptr, &v_pg, &v_pl, nullptr,
                                             nullptr, nullptr, nullptr, nullptr, nullptr);
         const arma::mat pg = v_pg[0];
@@ -217,7 +217,7 @@ TEST_CASE("Gains - FSPL matches qrt_file_read, scalar mode")
     auto excess_dB = [&](arma::uword ic) -> double
     {
         std::vector<arma::mat> pg;
-        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, {}, nullptr, nullptr, nullptr, nullptr, nullptr,
+        quadriga_lib::qrt_file_read<double>(fn, {ic}, 0, "raw", nullptr, nullptr, nullptr, nullptr, nullptr,
                                             nullptr, nullptr, &pg, nullptr, nullptr,
                                             nullptr, nullptr, nullptr, nullptr, nullptr);
         return -10.0 * std::log10(pg[0](0, 2) / pg[0](0, 0));

@@ -52,7 +52,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
     const double_list &beam_dir_deg = {},
     const double_list &window = {},
     arma::uword n_sin = 32,
-    const flag_list &flags = {"normalize"});
+    const flag_list &flags = {});
 ```
 
 ## Inputs:
@@ -69,8 +69,8 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 - **`ds_kf`** *(optional)* — `{ds, kf_dB}`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns;
   K-factor in dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default
   the model value (TDL-D 8.98, TDL-E 9.27, NTN-TDL-C 10.0, NTN-TDL-D 7.0 dB; the K-factors in the notes of the TR
-  tables, e.g. 13.3 dB for TDL-D, describe the first tap only); -Inf removes the LOS path (not without
-  `"normalize"`), Inf leaves only the LOS path; NaN or missing: default; not for the fixed profiles
+  tables, e.g. 13.3 dB for TDL-D, describe the first tap only); -Inf removes the LOS path (not with
+  `"raw"`), Inf leaves only the LOS path; NaN or missing: default; not for the fixed profiles
 - **`time_grid`** *(optional)* — `{T, dt}` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; omitted =
   one snapshot
 - **`max_doppler`** *(optional)* — Maximum Doppler shift f_D = v f_c / c in Hz of a UT moving at v, >= 0: the fading
@@ -94,12 +94,11 @@ std::vector<channel<double>> quadriga_lib::get_channels_tdl(
 - **`window`** *(optional)* — Delay window `{start, end}` in s, 0 <= start <= end: rows with a scaled delay outside
   lose their power, both limits included; omitted = none
 - **`n_sin`** *(optional)* — Number of waves per fading process, >= 1
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"normalize"}`; a
-  given list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"uplink"`: return the uplink (Notes); all inputs, also `n_tx`, `n_rx`, `corr` and `los_matrix`, still describe
     the downlink
-  - `"normalize"`: the path powers sum to 1, LOS included; without it, the table powers after the K-factor, also after
-    the beams and the window
+  - `"raw"`: the table powers after the K-factor, also after the beams and the window; without it, the path powers
+    sum to 1, LOS included
 
 ## Returns:
 - One [[channel]] per realisation, `[n_drop]`, named `"TDL-A_0"`, `"TDL-A_1"`, … (`"TDLA30_0"`, … for TDLA30):
@@ -154,7 +153,7 @@ auto c4 = quadriga_lib::get_channels_tdl("NTN-TDL-A", 1, 2, 2e9, 1, 1, {50e-9},
     receding satellite, e.g. 29.6 kHz for a LEO satellite at h = 600 km (v_sat = 7.5622 km/s, R = 6371 km) at
     50 degrees and 2 GHz (Example)
 - **Fixed profiles**: the tables of TS 38.101-4 Annex B.2.1, TS 36.101 Tables B.2.1-2 to B.2.1-4 and TS 38.101-5
-  Annex B.2.1, with the delays and powers as printed (the flag `"normalize"` scales the powers to sum 1); `ds_kf` and
+  Annex B.2.1, with the delays and powers as printed (without the flag `"raw"`, the powers are scaled to sum 1); `ds_kf` and
   the beams are errors, all other inputs work
   - A test case such as TDLA30-10, EVA70 or NTN-TDLA100-200 adds `max_doppler` in Hz: 10, 70 or 200
   - TS 38.101-4 derived its profiles from TDL-A to TDL-D (delays rounded to 5 ns, 2 ns for TDLA10 and TDLD10; taps
@@ -186,8 +185,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tdl(const 
                                                                          const double_list &rx_beam_deg, const double_list &beam_dir_deg,
                                                                          const double_list &window, arma::uword n_sin, const flag_list &flags)
 {
-    flags.check({"uplink", "normalize"});
-    const bool uplink = flags.has("uplink"), normalize = flags.has("normalize");
+    flags.check({"uplink", "raw"});
+    const bool uplink = flags.has("uplink"), normalize = !flags.has("raw");
     if (n_tx == 0)
         throw std::invalid_argument("Input 'n_tx' must be at least 1.");
     if (n_rx == 0)

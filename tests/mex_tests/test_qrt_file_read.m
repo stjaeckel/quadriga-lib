@@ -110,7 +110,7 @@ path_gain_dl = path_gain{1};
 % Uplink call: request outputs up to eod (12 outputs)
 [~, tx_pos_ul, tx_ori_ul, rx_pos_ul, rx_ori_ul, fbs_ul, lbs_ul, ...
     path_gain_ul, ~, M_ul, aod_ul, eod_ul] = ...
-    quadriga_lib.qrt_file_read(fn, 2, 2, {'uplink', 'normalize'});
+    quadriga_lib.qrt_file_read(fn, 2, 2, 'uplink');
 
 T = [-5.86144; 53.8124; 1.0];
 assertElementsAlmostEqual(tx_pos_ul, T, 'absolute', 1.5e-4);
@@ -158,9 +158,9 @@ assertEqual(size(cir_orientation5), [double(n_cir5), 3]);
 assertEqual(size(orig_pos5), [double(n_orig5), 3]);
 assertEqual(size(orig_orientation5), [double(n_orig5), 3]);
 
-%% qrt_file_read: v5, without the flag 'normalize'
+%% qrt_file_read: v5, flag 'raw'
 [center_freq5, ~, ~, ~, ~, ~, ~, path_gain5, ~, M5] = ...
-    quadriga_lib.qrt_file_read(fn5, 2, 1, {});
+    quadriga_lib.qrt_file_read(fn5, 2, 1, 'raw');
 
 M5 = M5{1};
 path_gain5 = path_gain5{1};
@@ -179,7 +179,7 @@ assertElementsAlmostEqual(M5(:, 1, 1), T, 'absolute', 1.5e-4);
 T = [0.0866; 0; 0; 0; 0; 0; -0.0866; 0];
 assertElementsAlmostEqual(M5(:, 1, 2), T, 'absolute', 1.5e-4);
 
-%% qrt_file_read: v5, flag 'normalize' (default)
+%% qrt_file_read: v5, without the flag 'raw' (default)
 [~, ~, ~, ~, ~, ~, ~, ~, ~, M5n] = ...
     quadriga_lib.qrt_file_read(fn5, 2, 1);
 
@@ -337,14 +337,14 @@ delete(fn_trunc);
 n_cir = quadriga_lib.qrt_file_parse(fn);
 idx = mod(0:39, double(n_cir)) + 1;
 out = cell(1, 18);
-[out{:}] = quadriga_lib.qrt_file_read(fn, idx, 2, {'uplink', 'normalize'});
+[out{:}] = quadriga_lib.qrt_file_read(fn, idx, 2, 'uplink');
 assertEqual(size(out{2}), [3, 40]);
-[~, tx_only, ~, rx_only] = quadriga_lib.qrt_file_read(fn, idx, 2, {'uplink', 'normalize'}); % positions only, no path data
+[~, tx_only, ~, rx_only] = quadriga_lib.qrt_file_read(fn, idx, 2, 'uplink'); % positions only, no path data
 assertEqual(tx_only, out{2});
 assertEqual(rx_only, out{4});
 for k = 1:40
     one = cell(1, 18);
-    [one{:}] = quadriga_lib.qrt_file_read(fn, idx(k), 2, {'uplink', 'normalize'});
+    [one{:}] = quadriga_lib.qrt_file_read(fn, idx(k), 2, 'uplink');
     for i = 2:5
         assertEqual(out{i}(:, k), one{i});
     end
@@ -398,7 +398,7 @@ fn_hz = [tempname, '.qrt'];
 copyfile(fn5, fn_hz);
 fid = fopen(fn_hz, 'r+'); fseek(fid, 27, 'bof'); fwrite(fid, single([1.0e9, 1.5e9]), 'single'); fclose(fid);
 [~, ~, ~, ~, ~, ~, ~, ~, center_freq_p] = quadriga_lib.qrt_file_parse(fn_hz);
-[center_freq_hz, ~, ~, ~, ~, ~, ~, path_gain_hz] = quadriga_lib.qrt_file_read(fn_hz, 2, 1, {});
+[center_freq_hz, ~, ~, ~, ~, ~, ~, path_gain_hz] = quadriga_lib.qrt_file_read(fn_hz, 2, 1, 'raw');
 delete(fn_hz);
 assertElementsAlmostEqual(center_freq_p, single([1.0e9; 1.5e9]), 'relative', 1e-6);
 assertElementsAlmostEqual(center_freq_hz, [1.0e9; 1.5e9], 'relative', 1e-6);

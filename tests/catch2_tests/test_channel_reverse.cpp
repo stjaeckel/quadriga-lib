@@ -202,7 +202,7 @@ TEST_CASE("channel_reverse - equals the uplink of qrt_file_read")
         std::vector<arma::fmat> coord;
     } d, u;
     for (read_t *x : {&d, &u})
-        quadriga_lib::qrt_file_read<double>(fn, {}, 0, qdt_flags({{"uplink", x == &u}, {"normalize", true}}), nullptr, &x->tx_pos, &x->tx_ori, &x->rx_pos, &x->rx_ori,
+        quadriga_lib::qrt_file_read<double>(fn, {}, 0, qdt_flags({{"uplink", x == &u}}), nullptr, &x->tx_pos, &x->tx_ori, &x->rx_pos, &x->rx_ori,
                                             &x->fbs, &x->lbs, &x->pg, &x->pl, &x->M, &x->aod, &x->eod, &x->aoa, &x->eoa, &x->pc,
                                             &x->n_int, &x->coord);
 

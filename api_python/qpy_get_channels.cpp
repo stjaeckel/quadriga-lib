@@ -1017,7 +1017,7 @@ Generate the channels of a TR 38.901 scenario in one call
 ```
 chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901( bs_array, ut_array, scenario, \
     center_freq, *, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, los, \
-    output, attach, links, flags, o2i_low, bandwidth, n_ray_max, ut_pos, \
+    output, links, flags, o2i_low, bandwidth, n_ray_max, ut_pos, \
     scenpar, config_dirs, stack, strict )
 ```
 
@@ -1060,11 +1060,11 @@ Simulation settings:
   always LOS); default: `"auto"`
 - **`output`** — `"taps"`: the rays of a cluster combined into taps; `"rays"`: every ray as a path, with angles
   and path gains; default: `"taps"`
-- **`attach`** — How the serving sector is chosen: `"large_scale"` (coupling gain) or `"rsrp"` (Notes); default: `"large_scale"`
 - **`links`** — Which links are returned: `"serving"`, the serving sector of each UT; `"site"`, all sectors of its
   serving site; `"all"`, all BS sectors, e.g. for interference studies (Outputs); default: `"serving"`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
   default: none
+  - `"rsrp"`: the serving sector by the RSRP of the rays (Notes); without it, by the coupling gain
   - `"nolinkgain"`: no path loss, building loss and shadow fading in the channels, so the power is that of the
     antennas and the small-scale fading; `gain_dB` and the serving sector always include them
   - `"uplink"`: the uplink, with the UT as Tx (Notes)
@@ -1075,7 +1075,7 @@ Simulation settings:
     vectors), each link uses the real site; the random UTs are still dropped in the cells of the site cluster; no effect
     for InH and InF
   - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause
-    7.6.14.1.3; flag `"sns"` of [[init_link_states]]) in the channels and, with `attach` = `"rsrp"`, in the
+    7.6.14.1.3; flag `"sns"` of [[init_link_states]]) in the channels and, with `"rsrp"`, in the
     choice of the serving sector
   - `"global"`: `n_ut` UTs in total, uniform over all cells, as in [[generate_layout]]; without it, `n_ut` UTs in
     each cell
@@ -1090,7 +1090,7 @@ Simulation settings:
   (Notes); a UT within 1e-4 m of a site or of a wrap image raises an error; `(3, n_pos)` or `(3,)`; default: None
 - **`scenpar`** — Dict of overrides of scenario parameters at all BS nodes, as in [[generate_layout]]; e.g. with
   `los` = `"los"`, `{"GR_enabled": 1, "NumClusters": 1, "SF_sigma": 0}` gives the LOS path and its ground reflection
-  without shadow fading. The reflection is in the channels and the RSRP, not in the `"large_scale"` coupling gain;
+  without shadow fading. The reflection is in the channels and the RSRP, not in the coupling gain;
   default: None
 - **`config_dirs`** — Folders with own scenario files (`.conf`), searched before the shipped ones; default: None
 - **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
@@ -1110,9 +1110,9 @@ Simulation settings:
     `"uplink"` swaps the first two)
 - **`gain_dB`** — Received power over transmitted power in dB, of each UT from each BS sector;
   `(n_ut_total, n_bs_node)`
-  - `attach` = `"large_scale"`: the coupling gain: path loss, shadow fading, building loss and the antenna gains,
+  - without `"rsrp"`: the coupling gain: path loss, shadow fading, building loss and the antenna gains,
     without small-scale fading
-  - `attach` = `"rsrp"`: the RSRP for a transmit power of 1, i.e. the same with the small-scale fading of the rays
+  - with `"rsrp"`: the RSRP for a transmit power of 1, i.e. the same with the small-scale fading of the rays
   - for the first BS port, averaged over the UT ports
   - the serving sector of a UT is the column with the highest value; the SIR and SINR follow from the row of the UT
     ([[attach_terminals]], Notes)
@@ -1166,8 +1166,8 @@ chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut
   `n_ut` UTs are dropped in each cell (`n_ut_total` = `n_ut` × the number of BS sectors, plus the UTs of `ut_pos`;
   with `"global"`, `n_ut` plus the UTs of `ut_pos`);
   with the wrap-around, the outer cells see the interference of a large network, also with one site
-- **Serving sector**: the BS sector with the highest coupling gain (`"large_scale"`, TR 38.901 Table 7.8-1) or RSRP
-  (`"rsrp"`, Table 7.8-2) at the first frequency, with its arrays and the first BS port with non-zero weights (no beam selection),
+- **Serving sector**: the BS sector with the highest coupling gain (TR 38.901 Table 7.8-1) or, with `"rsrp"`, the RSRP
+  (Table 7.8-2) at the first frequency, with its arrays and the first BS port with non-zero weights (no beam selection),
   see [[attach_terminals]]. `links` = `"all"` generates the rays of all links once; the others generate only those to
   the serving sites, and with `"rsrp"` the attachment first generates the rays of all links in batches and discards
   them: about 1/n_site more ray generation than `"all"` (5 % with 19 sites), while only the rays to the serving
@@ -1220,7 +1220,6 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
                                const std::string &method,
                                const std::string &los,
                                const std::string &output,
-                               const std::string &attach,
                                const std::string &links,
                                py::handle flags,
                                const double o2i_low,
@@ -1262,7 +1261,7 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
     arma::umat chan_ind;
     const auto chan = quadriga_lib::get_channels_tr38901(bs_a, ut_a, scenario, center_freq.is_none() ? arma::vec{3.5e9} : vec(center_freq), n_ut, (arma::sword)seed, vec(spacing),
                                                          vec(grid), vec(area), vec(bs), vec(ut), vec(indoor), vec(time_grid), method, los,
-                                                         output, attach, links, flags_l, o2i_low, bandwidth,
+                                                         output, links, flags_l, o2i_low, bandwidth,
                                                          (arma::uword)n_ray_max, ut_pos_a, scenpar_m, config_dirs_v, &gain_dB, &lay, &chan_ind);
     return py::make_tuple(qd_python_channel2list(chan, false, stack_b), qd_python_copy2numpy(&gain_dB), qd_python_layout2dict(lay),
                           qd_python_copy2numpy<arma::uword, py::ssize_t>(&chan_ind));

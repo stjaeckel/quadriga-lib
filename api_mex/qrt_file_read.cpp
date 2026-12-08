@@ -34,11 +34,10 @@ Read the paths of CIRs from a QRT file
 - **`i_cir`** — CIR indices, 1-based, at most `n_cir`; `[n_out, 1]`; default: `[]` (all CIRs of the file)
 - **`i_orig`** — Origin index, 1-based, at most `n_orig`; default: 1
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'normalize'}`; `{}` = none; a given list
-  replaces the default list
+  notes](mex_api.html#sec-general-usage-notes)); default: none
   - `'uplink'`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx (Notes)
-  - `'normalize'`: `polmat` scaled to a largest column power of 1 (uplink: row power), its power moved to `path_gain`
-    (Notes)
+  - `'raw'`: `polmat` as stored and only the propagation loss in `path_gain`; without it, `polmat` scaled to a
+    largest column power of 1 (uplink: row power), its power moved to `path_gain` (Notes)
 
 ## Outputs:
 - **`center_freq`** — Frequencies in Hz; `[n_freq, 1]`
@@ -69,10 +68,10 @@ Read the paths of CIRs from a QRT file
   the spherical spreading and the air absorption $\alpha(f)$ of ISO 9613-1 at 20 °C, 50 % humidity and 1 atm,
   $\mathrm{PL} = 20 \log_{10}(d / \mathrm{m}) + \alpha(f) \, d$ dB. With $p$ the larger column power of the stored
   matrix (version 6: the power of the coefficient):<br><br>
-  | `'normalize'` | `polmat` | `path_gain` |
-  | ------------- | -------- | ----------- |
-  | Not set | As stored | $10^{-\mathrm{PL}/10}$ |
-  | Set | Stored matrix divided by $\sqrt{p}$: largest column power 1 (uplink: row power) | $p \cdot 10^{-\mathrm{PL}/10}$ |
+  | `'raw'` | `polmat` | `path_gain` |
+  | ------- | -------- | ----------- |
+  | Not set | Stored matrix divided by $\sqrt{p}$: largest column power 1 (uplink: row power) | $p \cdot 10^{-\mathrm{PL}/10}$ |
+  | Set | As stored | $10^{-\mathrm{PL}/10}$ |
 
 - **Uplink**: `polmat` is the transpose of the downlink matrix (reciprocal channel, no conjugation) with the same
   `path_gain`; positions, orientations, angles, `fbs_pos`, `lbs_pos` and `path_coord` swap their ends.
@@ -99,9 +98,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string fn = qd_mex_get_string(prhs[0], "", "fn");
     const arma::uvec i_cir = (nrhs < 2) ? arma::uvec() : qd_mex_get_index_Col(prhs[1], "i_cir"); // 1-based -> 0-based
     const arma::uword i_orig = (nrhs < 3) ? 0 : qd_mex_get_index(prhs[2], "i_orig"); // 1-based -> 0-based
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 4) ? nullptr : prhs[3], {"normalize"}, "flags");
-    CALL_QD(flags.check({"uplink", "normalize"}));
-    const bool uplink = flags.has("uplink"), normalize_polmat = flags.has("normalize");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 4) ? nullptr : prhs[3], {}, "flags");
+    CALL_QD(flags.check({"uplink", "raw"}));
+    const bool uplink = flags.has("uplink"), normalize_polmat = !flags.has("raw");
 
     // Reads in chunks: a reader thread reads the next chunk while this thread copies the previous one to MATLAB
     std::vector<arma::mat *> pos(4);

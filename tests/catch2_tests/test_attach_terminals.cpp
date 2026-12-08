@@ -219,8 +219,8 @@ arma::mat same_without_rays(const quadriga_lib::layout &L, arma::uword k, bool o
 {
     arma::uvec s0, s1;
     arma::mat g0, g1;
-    const arma::uvec n0 = quadriga_lib::attach_terminals(L, "rsrp", quadriga_lib::generate_rays(L), k, 0, qdt_flags({{"oxygen", oxygen}}), &s0, &g0);
-    const arma::uvec n1 = quadriga_lib::attach_terminals(L, "rsrp", {}, k, 0, qdt_flags({{"oxygen", oxygen}}), &s1, &g1);
+    const arma::uvec n0 = quadriga_lib::attach_terminals(L, qdt_flags({{"rsrp", true}, {"oxygen", oxygen}}), {0, k}, quadriga_lib::generate_rays(L), &s0, &g0);
+    const arma::uvec n1 = quadriga_lib::attach_terminals(L, qdt_flags({{"rsrp", true}, {"oxygen", oxygen}}), {0, k}, {}, &s1, &g1);
     CHECK(qd_layout_same_int(n0, n1));
     CHECK(qd_layout_same_int(s0, s1));
     REQUIRE(arma::size(g0) == arma::size(g1));
@@ -247,7 +247,7 @@ TEST_CASE("attach_terminals - the large-scale gain is the link gain plus the LOS
         {
             arma::uvec site;
             arma::mat g;
-            const arma::uvec srv = quadriga_lib::attach_terminals(L, "large_scale", {}, k, 0, {}, &site, &g);
+            const arma::uvec srv = quadriga_lib::attach_terminals(L, {}, {0, k}, {}, &site, &g);
             REQUIRE(g.n_rows == 4);
             REQUIRE(g.n_cols == 3);
             REQUIRE(srv.n_elem == 4);
@@ -276,10 +276,10 @@ TEST_CASE("attach_terminals - the large-scale gain is the link gain plus the LOS
             arma::mat g2(4, 3);
             const arma::uword *ps = site2.memptr();
             const double *pg = g2.memptr();
-            CHECK(qd_layout_same_int(quadriga_lib::attach_terminals(L, "large_scale", {}, k), srv));
-            CHECK(qd_layout_same_int(quadriga_lib::attach_terminals(L, "large_scale", {}, k, 0, {}, &site2), srv));
+            CHECK(qd_layout_same_int(quadriga_lib::attach_terminals(L, {}, {0, k}), srv));
+            CHECK(qd_layout_same_int(quadriga_lib::attach_terminals(L, {}, {0, k}, {}, &site2), srv));
             CHECK(qd_layout_same_int(site2, site));
-            quadriga_lib::attach_terminals(L, "large_scale", {}, k, 0, {}, nullptr, &g2);
+            quadriga_lib::attach_terminals(L, {}, {0, k}, {}, nullptr, &g2);
             CHECK(qd_layout_same_mat(g2, g, 1e-12)); // also -Inf
             CHECK(site2.memptr() == ps);
             CHECK(g2.memptr() == pg);
@@ -299,7 +299,7 @@ TEST_CASE("attach_terminals - the large-scale gain includes the port coupling an
     quadriga_lib::init_link_states(L);
     arma::uvec site;
     arma::mat g;
-    const arma::uvec srv = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, &site, &g);
+    const arma::uvec srv = quadriga_lib::attach_terminals(L, {}, {}, {}, &site, &g);
     for (arma::uword t = 0; t < 2; ++t)
         for (arma::uword i = 0; i < 3; ++i)
         {
@@ -322,8 +322,8 @@ TEST_CASE("attach_terminals - the large-scale gain includes the port coupling an
     // Tx port 1 of a V/H column (pol 2) is H: zero gain to the V omni; port 0 is the untilted V column
     quadriga_lib::set_antenna(L, "3gpp", {{"panel", arma::mat{4.0, 1.0}}, {"ports", arma::mat{1.0, 1.0}}, {"pol", arma::mat{2.0}}});
     arma::mat g0, g1;
-    quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, nullptr, &g0);
-    quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 1, {}, nullptr, &g1);
+    quadriga_lib::attach_terminals(L, {}, {}, {}, nullptr, &g0);
+    quadriga_lib::attach_terminals(L, {}, {1, 0}, {}, nullptr, &g1);
     CHECK(std::abs(g0(0, 0) - (link_gain(L, l, 0) + 10.0 * std::log10(element(-10.0 * deg, 0.0) * column(4, -10.0 * deg, 0.0)))) < tol_grid);
     CHECK(g1(0, 0) < g0(0, 0) - 100.0);
 }
@@ -339,11 +339,11 @@ TEST_CASE("attach_terminals - a Tx port with zero weights at all nodes throws, a
     quadriga_lib::set_antenna(L, "3gpp", one);
     quadriga_lib::init_link_states(L);
     arma::mat g, g1;
-    quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, nullptr, &g);
+    quadriga_lib::attach_terminals(L, {}, {}, {}, nullptr, &g);
     quadriga_lib::set_antenna(L, "3gpp", off);
-    CHECK_THROWS_WITH(quadriga_lib::attach_terminals(L), "Input 'i_tx_port' selects a port with zero weights at all Tx nodes.");
-    CHECK_THROWS_WITH(quadriga_lib::attach_terminals(L, "rsrp", quadriga_lib::generate_rays(L)), "Input 'i_tx_port' selects a port with zero weights at all Tx nodes.");
-    quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 1, {}, nullptr, &g1);
+    CHECK_THROWS_WITH(quadriga_lib::attach_terminals(L), "Input 'i_port_freq' selects a Tx port with zero weights at all Tx nodes.");
+    CHECK_THROWS_WITH(quadriga_lib::attach_terminals(L, "rsrp", {}, quadriga_lib::generate_rays(L)), "Input 'i_port_freq' selects a Tx port with zero weights at all Tx nodes.");
+    quadriga_lib::attach_terminals(L, {}, {1, 0}, {}, nullptr, &g1);
     CHECK(arma::abs(g1 - g).max() < tol12);
 
     // Empty port weights are the identity, not zero weights
@@ -356,7 +356,7 @@ TEST_CASE("attach_terminals - a Tx port with zero weights at all nodes throws, a
     quadriga_lib::set_antenna(L, "3gpp", one);
     quadriga_lib::set_antenna(L, "3gpp", off, {}, {0});
     arma::uvec srv;
-    REQUIRE_NOTHROW(srv = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, nullptr, &g1));
+    REQUIRE_NOTHROW(srv = quadriga_lib::attach_terminals(L, {}, {}, {}, nullptr, &g1));
     CHECK(arma::all(g1.col(0) == -inf));
     CHECK(arma::abs(g1.tail_cols(2) - g.tail_cols(2)).max() < tol12);
     CHECK(arma::all(srv > 0));
@@ -403,7 +403,7 @@ TEST_CASE("attach_terminals - RSRP equals the sum of the ray powers and differs 
         }
         arma::uvec site;
         arma::mat g;
-        const arma::uvec srv = quadriga_lib::attach_terminals(L, "rsrp", rays, k, 0, {}, &site, &g);
+        const arma::uvec srv = quadriga_lib::attach_terminals(L, "rsrp", {0, k}, rays, &site, &g);
         REQUIRE(g.n_rows == 3);
         REQUIRE(g.n_cols == 3);
         for (arma::uword t = 0; t < 3; ++t)
@@ -456,7 +456,7 @@ TEST_CASE("attach_terminals - RSRP includes the antennas, their orientations and
         for (arma::uword p = 0; p < 2; ++p)
         {
             arma::mat g;
-            const arma::uvec srv = quadriga_lib::attach_terminals(L, "rsrp", rays, k, p, {}, nullptr, &g);
+            const arma::uvec srv = quadriga_lib::attach_terminals(L, "rsrp", {p, k}, rays, nullptr, &g);
             for (arma::uword t = 0; t < 3; ++t)
                 for (arma::uword i = 0; i < 3; ++i)
                 {
@@ -471,7 +471,7 @@ TEST_CASE("attach_terminals - RSRP includes the antennas, their orientations and
             quadriga_lib::layout M = L;
             M.tx.orientation.zeros(), M.rx.orientation.zeros();
             arma::mat h;
-            quadriga_lib::attach_terminals(M, "rsrp", rays, k, p, {}, nullptr, &h);
+            quadriga_lib::attach_terminals(M, "rsrp", {p, k}, rays, nullptr, &h);
             moved = std::max(moved, arma::abs(h - g).max());
         }
         CHECK(moved > 1.0);
@@ -497,7 +497,7 @@ TEST_CASE("attach_terminals - the wrap image is the position of the site")
 
     arma::uvec site;
     arma::mat g;
-    CHECK(quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, &site, &g)(0) == 1);
+    CHECK(quadriga_lib::attach_terminals(L, {}, {}, {}, &site, &g)(0) == 1);
     CHECK(site(0) == 0);
     for (arma::uword i = 0; i < 2; ++i)
     {
@@ -505,7 +505,7 @@ TEST_CASE("attach_terminals - the wrap image is the position of the site")
         direction(v, L.rx.pos.col(0), az, el);
         CHECK(std::abs(g(0, i) - (link_gain(L, l, 0) + 10.0 * std::log10(0.5 * element(el, az - L.tx.orientation(2, i))))) < tol_grid);
     }
-    CHECK(quadriga_lib::attach_terminals(L, "rsrp", rays, 0, 0, {}, nullptr, &g)(0) == 1);
+    CHECK(quadriga_lib::attach_terminals(L, "rsrp", {}, rays, nullptr, &g)(0) == 1);
     const auto ta = quadriga_lib::generate_antenna<double>("3gpp", NAN, 3.5e9);
     const auto ra = quadriga_lib::generate_antenna<double>("xpol", NAN, 3.5e9);
     for (arma::uword i = 0; i < 3; ++i)
@@ -535,8 +535,8 @@ TEST_CASE("attach_terminals - large scale: oxygen absorption over the distance t
         {
             arma::uvec site;
             arma::mat g, h;
-            quadriga_lib::attach_terminals(L, "large_scale", {}, k, 0, {}, nullptr, &g);
-            const arma::uvec srv = quadriga_lib::attach_terminals(L, "large_scale", {}, k, 0, "oxygen", &site, &h);
+            quadriga_lib::attach_terminals(L, {}, {0, k}, {}, nullptr, &g);
+            const arma::uvec srv = quadriga_lib::attach_terminals(L, "oxygen", {0, k}, {}, &site, &h);
             for (arma::uword t = 0; t < 4; ++t)
                 for (arma::uword i = 0; i < 3; ++i)
                 {
@@ -577,8 +577,8 @@ TEST_CASE("attach_terminals - RSRP: oxygen absorption over the length of each ra
         {
             arma::uvec site;
             arma::mat g, h;
-            quadriga_lib::attach_terminals(L, "rsrp", rays, k, 0, {}, nullptr, &g);
-            const arma::uvec srv = quadriga_lib::attach_terminals(L, "rsrp", rays, k, 0, "oxygen", &site, &h);
+            quadriga_lib::attach_terminals(L, "rsrp", {0, k}, rays, nullptr, &g);
+            const arma::uvec srv = quadriga_lib::attach_terminals(L, {"rsrp", "oxygen"}, {0, k}, rays, &site, &h);
             for (arma::uword t = 0; t < 3; ++t)
                 for (arma::uword i = 0; i < 3; ++i)
                 {
@@ -603,10 +603,10 @@ TEST_CASE("attach_terminals - RSRP: oxygen absorption over the length of each ra
     quadriga_lib::set_antenna(L, off, {}, {0});
     quadriga_lib::init_link_states(L);
     const auto rays = quadriga_lib::generate_rays(L);
-    for (const char *rule : {"large_scale", "rsrp"})
+    for (const std::string rule : {"large_scale", "rsrp"})
     {
         arma::mat h;
-        quadriga_lib::attach_terminals(L, rule, rays, 0, 0, "oxygen", nullptr, &h);
+        quadriga_lib::attach_terminals(L, qdt_flags({{"rsrp", rule == "rsrp"}, {"oxygen", true}}), {}, rays, nullptr, &h);
         CHECK(arma::all(h.col(0) == -arma::datum::inf));
         CHECK(h.tail_cols(2).is_finite());
     }
@@ -630,7 +630,7 @@ TEST_CASE("attach_terminals - the oxygen loss can change the serving node")
         auto rays = quadriga_lib::generate_rays(M);
         arma::uvec site;
         arma::mat g;
-        quadriga_lib::attach_terminals(M, rule, rays, 0, 0, {}, nullptr, &g);
+        quadriga_lib::attach_terminals(M, qdt_flags({{"rsrp", rule == "rsrp"}}), {}, rays, nullptr, &g);
         const double lead = std::pow(10.0, 0.1 * (g(0, 0) - g(0, 2) + 1.0)); // of BS2, linear
         if (rule == "rsrp")
             rays[link_of(M.links, 1, 0)][0].power *= lead;
@@ -641,10 +641,10 @@ TEST_CASE("attach_terminals - the oxygen loss can change the serving node")
             a.port_weights *= std::sqrt(lead);
             quadriga_lib::set_antenna(M, a, {}, {2});
         }
-        CHECK(quadriga_lib::attach_terminals(M, rule, rays, 0, 0, {}, &site, &g)(0) == 2);
+        CHECK(quadriga_lib::attach_terminals(M, qdt_flags({{"rsrp", rule == "rsrp"}}), {}, rays, &site, &g)(0) == 2);
         CHECK(site(0) == 1);
         CHECK(std::abs(g(0, 2) - g(0, 0) - 1.0) < 1e-10);
-        CHECK(quadriga_lib::attach_terminals(M, rule, rays, 0, 0, "oxygen", &site, &g)(0) == 0);
+        CHECK(quadriga_lib::attach_terminals(M, qdt_flags({{"rsrp", rule == "rsrp"}, {"oxygen", true}}), {}, rays, &site, &g)(0) == 0);
         CHECK(site(0) == 0);
         if (rule == "rsrp")
             CHECK(g(0, 0) - g(0, 2) > 3.0);
@@ -664,7 +664,7 @@ TEST_CASE("attach_terminals - a terminal with several panels takes its best pane
     quadriga_lib::set_antenna(L, "3gpp", {}, "rx", {1});
     quadriga_lib::init_link_states(L);
     arma::mat g;
-    const arma::uvec srv = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, nullptr, &g);
+    const arma::uvec srv = quadriga_lib::attach_terminals(L, {}, {}, {}, nullptr, &g);
     REQUIRE(g.n_rows == 2);
     for (arma::uword i = 0; i < 3; ++i)
     {
@@ -685,13 +685,13 @@ TEST_CASE("attach_terminals - pairing is ignored and the result stored as pairin
     quadriga_lib::init_link_states(L);
     arma::uvec site;
     arma::mat g;
-    const arma::uvec srv = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, &site, &g);
+    const arma::uvec srv = quadriga_lib::attach_terminals(L, {}, {}, {}, &site, &g);
     for (const arma::umat &pairing : {arma::umat(arma::uvec{1, 0}), arma::umat(arma::uvec{5, 0}), arma::umat(arma::uvec{0, 0, 0})})
     {
         L.pairing = pairing; // a pair, an index outside the sites, a wrong row count
         arma::uvec site2;
         arma::mat g2;
-        CHECK(qd_layout_same_int(quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, &site2, &g2), srv));
+        CHECK(qd_layout_same_int(quadriga_lib::attach_terminals(L, {}, {}, {}, &site2, &g2), srv));
         CHECK(qd_layout_same_int(site2, site));
         CHECK(qd_layout_same_mat(g2, g, 1e-12));
     }
@@ -788,11 +788,11 @@ TEST_CASE("attach_terminals - an empty Rx side gives empty outputs, a terminal w
     REQUIRE(L.links.n_link() == 0);
     arma::uvec site(2);
     arma::mat g(2, 2);
-    CHECK(quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, &site, &g).n_elem == 0);
+    CHECK(quadriga_lib::attach_terminals(L, {}, {}, {}, &site, &g).n_elem == 0);
     CHECK(site.n_elem == 0);
     CHECK(g.n_rows == 0);
     CHECK(g.n_cols == 3);
-    CHECK(quadriga_lib::attach_terminals(L, "rsrp", {}, 0, 0, {}, &site, &g).n_elem == 0);
+    CHECK(quadriga_lib::attach_terminals(L, "rsrp", {}, {}, &site, &g).n_elem == 0);
 
     // A terminal at the position of the only site has no link: no rays, node 0, the gain -Inf
     L = two_sites(arma::mat(arma::vec{0.0, 0.0, 25.0}));
@@ -800,7 +800,7 @@ TEST_CASE("attach_terminals - an empty Rx side gives empty outputs, a terminal w
     L.tx.scenario = {"UMa"};
     quadriga_lib::init_link_states(L);
     REQUIRE(L.links.n_link() == 0);
-    CHECK(quadriga_lib::attach_terminals(L, "rsrp", {}, 0, 0, {}, &site, &g)(0) == 0);
+    CHECK(quadriga_lib::attach_terminals(L, "rsrp", {}, {}, &site, &g)(0) == 0);
     CHECK(site(0) == 0);
     CHECK(std::isinf(g(0, 0)));
 }
@@ -815,14 +815,14 @@ TEST_CASE("attach_terminals - parallel and serial runs agree")
     quadriga_lib::init_link_states(L);
     const auto rays = quadriga_lib::generate_rays(L);
     arma::mat a, b, c, d;
-    const arma::uvec sa = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, nullptr, &a);
-    const arma::uvec sc = quadriga_lib::attach_terminals(L, "rsrp", rays, 0, 0, {}, nullptr, &c);
+    const arma::uvec sa = quadriga_lib::attach_terminals(L, {}, {}, {}, nullptr, &a);
+    const arma::uvec sc = quadriga_lib::attach_terminals(L, "rsrp", {}, rays, nullptr, &c);
 #ifdef _OPENMP
     const int n_threads = omp_get_max_threads();
     omp_set_num_threads(1);
 #endif
-    const arma::uvec sb = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, nullptr, &b);
-    const arma::uvec sd = quadriga_lib::attach_terminals(L, "rsrp", rays, 0, 0, {}, nullptr, &d);
+    const arma::uvec sb = quadriga_lib::attach_terminals(L, {}, {}, {}, nullptr, &b);
+    const arma::uvec sd = quadriga_lib::attach_terminals(L, "rsrp", {}, rays, nullptr, &d);
 #ifdef _OPENMP
     omp_set_num_threads(n_threads);
 #endif
@@ -838,15 +838,16 @@ TEST_CASE("attach_terminals - input validation")
     quadriga_lib::init_link_states(L);
     const auto rays = quadriga_lib::generate_rays(L);
     CHECK_NOTHROW(quadriga_lib::attach_terminals(L));
-    CHECK_NOTHROW(quadriga_lib::attach_terminals(L, "rsrp", rays, 1, 1));
-    CHECK(qd_layout_throws([&] { quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, "bogus"); }) == "Input 'flags' has the unknown flag 'bogus'; allowed: 'oxygen'.");
+    CHECK_NOTHROW(quadriga_lib::attach_terminals(L, "rsrp", {1, 1}, rays));
+    CHECK(qd_layout_throws([&] { quadriga_lib::attach_terminals(L, "bogus"); }) == "Input 'flags' has the unknown flag 'bogus'; allowed: 'rsrp', 'oxygen'.");
     auto msg = [](const quadriga_lib::layout &M, const std::string &rule, const rays_t &r, arma::uword k, arma::uword p)
-    { return qd_layout_throws([&] { quadriga_lib::attach_terminals(M, rule, r, k, p); }); };
-    SECTION("rule, frequency and port")
+    { return qd_layout_throws([&] { quadriga_lib::attach_terminals(M, qdt_flags({{"rsrp", rule == "rsrp"}}), {p, k}, r); }); };
+    SECTION("i_port_freq")
     {
-        CHECK(msg(L, "RSRP", {}, 0, 0) == "Input 'rule' must be 'large_scale' or 'rsrp'.");
-        CHECK(msg(L, "large_scale", {}, 2, 0) == "Input 'i_freq' must select one of the 2 frequencies of the layout.");
-        CHECK(msg(L, "large_scale", {}, 0, 2) == "Input 'i_tx_port' must select one of the 2 ports of the antenna of Tx node 'BS1' (sector 0).");
+        CHECK(qd_layout_throws([&] { quadriga_lib::attach_terminals(L, {}, {1}); }) == "Input 'i_port_freq' must be empty or hold 2 values (Tx port, frequency index).");
+        CHECK(qd_layout_throws([&] { quadriga_lib::attach_terminals(L, {}, {0, 0, 0}); }) == "Input 'i_port_freq' must be empty or hold 2 values (Tx port, frequency index).");
+        CHECK(msg(L, "large_scale", {}, 2, 0) == "Input 'i_port_freq': the frequency index must select one of the 2 frequencies of the layout.");
+        CHECK(msg(L, "large_scale", {}, 0, 2) == "Input 'i_port_freq': the Tx port must select one of the 2 ports of the antenna of Tx node 'BS1' (sector 0).");
     }
     SECTION("rays")
     {
@@ -917,11 +918,11 @@ TEST_CASE("attach_terminals and get_channels_from_rays - the grip loss of each b
     CHECK((both[0] && both[1]));
 
     for (arma::uword k = 0; k < 2; ++k)
-        for (const char *rule : {"large_scale", "rsrp"})
+        for (const std::string rule : {"large_scale", "rsrp"})
         {
             arma::mat ga, gb;
-            const arma::uvec sa = quadriga_lib::attach_terminals(A, rule, rays, k, 0, {}, nullptr, &ga);
-            const arma::uvec sb = quadriga_lib::attach_terminals(B, rule, rays, k, 0, {}, nullptr, &gb);
+            const arma::uvec sa = quadriga_lib::attach_terminals(A, qdt_flags({{"rsrp", rule == "rsrp"}}), {0, k}, rays, nullptr, &ga);
+            const arma::uvec sb = quadriga_lib::attach_terminals(B, qdt_flags({{"rsrp", rule == "rsrp"}}), {0, k}, rays, nullptr, &gb);
             INFO(rule << ", band " << k);
             CHECK(qd_layout_same_int(sa, sb));
             CHECK(arma::abs(gb - ga + loss_dB[k]).max() < 1e-9);
@@ -931,8 +932,8 @@ TEST_CASE("attach_terminals and get_channels_from_rays - the grip loss of each b
     quadriga_lib::set_antenna(B, "3GPP-UT", {{"res", {30.0}}, {"locations", {4.0}}, {"grip", {2.0}}}, {"rx", "noeval"}, {1}, NAN);
     const std::string msg = "Rx node 'UT2' (sector 0): its antenna has a grip loss and is not evaluated; call 'eval_antennas' of the layout.";
     CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_from_rays(B, rays); }) == msg);
-    for (const char *rule : {"large_scale", "rsrp"})
-        CHECK(qd_layout_throws([&] { quadriga_lib::attach_terminals(B, rule, rays); }) == msg);
+    for (const std::string rule : {"large_scale", "rsrp"})
+        CHECK(qd_layout_throws([&] { quadriga_lib::attach_terminals(B, qdt_flags({{"rsrp", rule == "rsrp"}}), {}, rays); }) == msg);
     B.eval_antennas();
     CHECK_NOTHROW(quadriga_lib::get_channels_from_rays(B, rays));
 }

@@ -33,7 +33,7 @@ for m = 1 : 12
     assertEqual( size( chan.coeff ), [ 2, 2, n_path(m) ] );
     assertElementsAlmostEqual( sum( chan.path_gain ), 1, 'absolute', 1e-12 );
 end
-chan = quadriga_lib.get_channels_tdl( 'EPA', 1, 1, 3.5e9, 1, 1, [], [], 0, 0, [], [], [], [], [], [], 32, {} );
+chan = quadriga_lib.get_channels_tdl( 'EPA', 1, 1, 3.5e9, 1, 1, [], [], 0, 0, [], [], [], [], [], [], 32, 'raw' );
 assertElementsAlmostEqual( chan.delay(:), [ 0; 30; 70; 90; 110; 190; 410 ] / 1e9, 'relative', 1e-15 );
 assertElementsAlmostEqual( 10 * log10( chan.path_gain(:) ), [ 0; -1; -2; -3; -8; -17.2; -20.8 ], 'absolute', 1e-12 );
 
@@ -60,7 +60,7 @@ P = 10^( -0.02 );
 for k = 1 : 2
     L = Ls{k};
     c = quadriga_lib.get_channels_tdl( 'TDL-D', 3, 2, 3.5e9, 1, 3, [NaN, Inf], [2e-3, 1e-3], 40, 0, [], L, ...
-        [], [], [], [], 32, {} );
+        [], [], [], [], 32, 'raw' );
     assertElementsAlmostEqual( c.path_gain(1, :), P * ones( 1, 3 ), 'relative', 1e-12 );
     h = squeeze( c.coeff(:, :, 1, :) );
     phi = h(1, 1, 1) / ( sqrt( P ) * L(1, 1) );
@@ -75,7 +75,7 @@ b = quadriga_lib.get_channels_tdl( 'TDL-E', 3, 2, 3.5e9, 2, 9, [NaN, 3], [1e-3, 
 e = reshape( exp( -2i * pi * 800 * 2.5e-4 * ( 0 : 4 ) ), 1, 1, 1, 5 );
 assertElementsAlmostEqual( b(2).coeff, a(2).coeff .* e, 'absolute', 1e-12 );
 
-%% Table inputs: K-factor, beams, window, normalize, n_sin; corr empty
+%% Table inputs: K-factor, beams, window, raw, n_sin; corr empty
 c = quadriga_lib.get_channels_tdl( 'TDL-D', 1, 1, 3.5e9, 1, 1, [NaN, 20] );
 assertElementsAlmostEqual( 10 * log10( c.path_gain(1) / sum( c.path_gain(2:end) ) ), 20, 'absolute', 1e-9 );
 c = quadriga_lib.get_channels_tdl( 'TDL-C', 1, 1, 3.5e9, 1, 1, [], [], 0, 0, [], [], 60 );
@@ -86,7 +86,7 @@ c = quadriga_lib.get_channels_tdl( 'TDL-C', 1, 1, 3.5e9, 1, 1, [], [], 0, 0, [],
 assertEqual( size( c.coeff, 3 ), 4 );
 c = quadriga_lib.get_channels_tdl( 'TDL-A', 1, 1, 28e9 );
 assertEqual( c.center_freq, 28e9 );
-c = quadriga_lib.get_channels_tdl( 'TDL-A', 1, 1, 3.5e9, 1, 1, [], [], 0, 0, [], [], [], [], [], [0, 200e-9], 32, {} );
+c = quadriga_lib.get_channels_tdl( 'TDL-A', 1, 1, 3.5e9, 1, 1, [], [], 0, 0, [], [], [], [], [], [0, 200e-9], 32, 'raw' );
 assertTrue( size( c.coeff, 3 ) < 23 );
 assertTrue( all( c.delay(:) <= 200e-9 ) );
 assertTrue( sum( c.path_gain ) < 3.47 );
@@ -130,7 +130,7 @@ end
 %% Uplink: the transposed downlink, same name; n_tx, n_rx and los_matrix describe the downlink
 L = [ 1, 0.5i, -0.8+0.3i; 0.2-0.1i, 1.5, -1i ];
 dl = quadriga_lib.get_channels_tdl( 'TDL-E', 3, 2, 3.5e9, 2, 9, [], 1e-3, 20, 50, [], L );
-ul = quadriga_lib.get_channels_tdl( 'TDL-E', 3, 2, 3.5e9, 2, 9, [], 1e-3, 20, 50, [], L, [], [], [], [], 32, {'uplink', 'normalize'} );
+ul = quadriga_lib.get_channels_tdl( 'TDL-E', 3, 2, 3.5e9, 2, 9, [], 1e-3, 20, 50, [], L, [], [], [], [], 32, 'uplink' );
 for d = 1 : 2
     assertEqual( ul(d).name, dl(d).name );
     assertEqual( size( ul(d).coeff ), [ 3, 2, 15, 2 ] );

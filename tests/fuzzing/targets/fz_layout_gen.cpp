@@ -301,7 +301,7 @@ static void stage_tr38901(fz::input &in)
     arma::umat ci;
     const int omask = in.ConsumeIntegralInRange<int>(0, 7);
     fz::clean([&] { quadriga_lib::get_channels_tr38901(bs, ut, scen, fc, n_ut, in.ConsumeIntegralInRange<int>(0, 100), {}, grid, {}, {},
-                                                       ut_t, ind_t, tg, m, l, o, a, lk, qdt_flags({{"nolinkgain", lg}, {"uplink", up}, {"oxygen", oxy}, {"wrap", wrap}}), o2i, bw, n_ray_max, ut_pos, {}, {},
+                                                       ut_t, ind_t, tg, m, l, o, lk, qdt_flags({{"rsrp", a == "rsrp"}, {"nolinkgain", lg}, {"uplink", up}, {"oxygen", oxy}, {"wrap", wrap}}), o2i, bw, n_ray_max, ut_pos, {}, {},
                                                        (omask & 1) ? &gain : nullptr, (omask & 2) ? &Lo : nullptr, (omask & 4) ? &ci : nullptr); });
 }
 
@@ -341,7 +341,7 @@ static void stage_cdl_tdl(fz::input &in)
         arma::cx_cube corr;
         const bool use_corr = in.ConsumeIntegralInRange<int>(0, 3) == 0;
         fz::clean([&] { quadriga_lib::get_channels_cdl(ta, ra, model, fc, n_drop, seed, ds_kf, tg, tv, rv, to, ro, spread, mean, window,
-                                                       qdt_flags({{"uplink", up}, {"normalize", norm}, {"keeplos", keep_los}, {"scale", scale_rays}}),
+                                                       qdt_flags({{"uplink", up}, {"raw", !norm}, {"keeplos", keep_los}, {"scale", scale_rays}}),
                                                        use_corr ? &corr : nullptr); });
     }
     else
@@ -382,7 +382,7 @@ static void stage_cdl_tdl(fz::input &in)
             bdir = arma::vec(near(in, 4)).transform([&](double) { return num(in, -180.0, 180.0); });
         const arma::uword n_sin = in.ConsumeBool() ? 32 : in.size(40);
         fz::clean([&] { quadriga_lib::get_channels_tdl(model, n_tx, n_rx, fc, n_drop, seed, ds_kf, tg, fd, fs, corr, los, txb, rxb, bdir,
-                                                       window, n_sin, qdt_flags({{"uplink", up}, {"normalize", norm}})); });
+                                                       window, n_sin, qdt_flags({{"uplink", up}, {"raw", !norm}})); });
     }
 }
 

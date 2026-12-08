@@ -183,7 +183,6 @@ void quadriga_lib_channel(py::module_ &m)
           py::arg("method") = "",
           py::arg("los") = "auto",
           py::arg("output") = "taps",
-          py::arg("attach") = "large_scale",
           py::arg("links") = "serving",
           py::arg("flags") = py::none(),
           py::arg("o2i_low") = NAN,

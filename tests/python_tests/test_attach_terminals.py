@@ -71,29 +71,29 @@ class test_case(unittest.TestCase):
 
     def test_unknown_keys_in_rays(self):
         f, rays = quadriga_lib.layout.attach_terminals, quadriga_lib.layout.generate_rays(self.L2)
-        ref = f(self.L2, rule="rsrp", rays=rays)
+        ref = f(self.L2, flags="rsrp", rays=rays)
         bad = [[dict(r, foo=1) for r in (e if isinstance(e, list) else [e])] for e in rays]
         with self.assertRaisesRegex(ValueError, r"Unknown key 'foo' in 'rays\[0\]\[0\]'."):
-            f(self.L2, rule="rsrp", rays=bad)
-        npt.assert_allclose(f(self.L2, rule="rsrp", rays=bad, strict=False)[2], ref[2])
+            f(self.L2, flags="rsrp", rays=bad)
+        npt.assert_allclose(f(self.L2, flags="rsrp", rays=bad, strict=False)[2], ref[2])
 
     def test_optional_inputs(self):
         L2 = self.L2
         node, site, gain_dB = quadriga_lib.layout.attach_terminals(L2)
         rays = quadriga_lib.layout.generate_rays(L2)
-        node2, site2, rsrp = quadriga_lib.layout.attach_terminals(L2, rule="rsrp", rays=rays)
+        node2, site2, rsrp = quadriga_lib.layout.attach_terminals(L2, flags="rsrp", rays=rays)
         npt.assert_array_equal(node2, node)
         npt.assert_array_equal(site2, site)
         self.assertEqual(rsrp.shape, (2, 3))
         self.assertFalse(np.array_equal(rsrp, gain_dB))
-        node3, _, gain3 = quadriga_lib.layout.attach_terminals(L2, i_freq=1, i_tx_port=1)  # another band and port, 0-based
+        node3, _, gain3 = quadriga_lib.layout.attach_terminals(L2, i_port_freq=[1, 1])  # another port and band, 0-based
         npt.assert_array_equal(node3, node)
         self.assertFalse(np.array_equal(gain3, gain_dB))
-        _, _, gain4 = quadriga_lib.layout.attach_terminals(L2, rule="large_scale", rays=None, i_freq=0, i_tx_port=0)  # the defaults
+        _, _, gain4 = quadriga_lib.layout.attach_terminals(L2, flags=None, i_port_freq=None, rays=None)  # the defaults
         npt.assert_array_equal(gain4, gain_dB)
-        _, _, gain5 = quadriga_lib.layout.attach_terminals(L2, rule="rsrp", rays=rays, i_freq=1)
+        _, _, gain5 = quadriga_lib.layout.attach_terminals(L2, flags="rsrp", i_port_freq=[0, 1], rays=rays)
         self.assertFalse(np.array_equal(gain5, rsrp))
-        node6, _, _ = quadriga_lib.layout.attach_terminals(L2, i_freq=np.int8(1), i_tx_port=np.uint8(1))
+        node6, _, _ = quadriga_lib.layout.attach_terminals(L2, i_port_freq=np.array([1, 1], dtype=np.uint8))
         npt.assert_array_equal(node6, node)
         Lp = dict(L2, pairing=np.array([[1], [0]]))  # the pairing is ignored
         npt.assert_array_equal(quadriga_lib.layout.attach_terminals(Lp)[0], node)
@@ -105,11 +105,11 @@ class test_case(unittest.TestCase):
         d = np.linalg.norm(L["rx"]["pos"][:, :, None] - L["tx"]["pos"][:, None, :], axis=0)  # (2, 3): one row per node
         rays = quadriga_lib.layout.generate_rays(L)
         for i_freq, alpha in ((0, 0.0), (1, 15.0)):
-            off, on = f(L, i_freq=i_freq)[2], f(L, i_freq=i_freq, flags=["oxygen"])[2]
+            off, on = f(L, i_port_freq=[0, i_freq])[2], f(L, i_port_freq=[0, i_freq], flags=["oxygen"])[2]
             npt.assert_allclose(on - off, -alpha * d / 1000, rtol=0, atol=1e-10)
             for value in ([], None, ()):
-                npt.assert_allclose(f(L, i_freq=i_freq, flags=value)[2], off, rtol=0, atol=1e-10)
-            off, on = (f(L, rule="rsrp", rays=rays, i_freq=i_freq, **kw)[2] for kw in ({}, {"flags": "oxygen"}))
+                npt.assert_allclose(f(L, i_port_freq=[0, i_freq], flags=value)[2], off, rtol=0, atol=1e-10)
+            off, on = (f(L, flags=fl, rays=rays, i_port_freq=[0, i_freq])[2] for fl in ("rsrp", ["rsrp", "oxygen"]))
             if i_freq == 0:
                 npt.assert_allclose(on, off, rtol=0, atol=1e-10)
             else:
@@ -119,15 +119,16 @@ class test_case(unittest.TestCase):
 
     def test_rsrp_without_rays(self):
         # Omitted rays (None, [], or not given) are generated: the values of the call with the rays of generate_rays, also
-        # with i_freq and oxygen (3.5 and 60 GHz)
+        # with i_port_freq and oxygen (3.5 and 60 GHz)
         f = quadriga_lib.layout.attach_terminals
         L = quadriga_lib.layout.init_link_states(dict(self.L, center_freq=np.array([3.5e9, 60e9])), seed=5)
         rays = quadriga_lib.layout.generate_rays(L)
         for i_freq, oxygen, empties in ((0, False, (None, [], "omitted")), (1, True, (None,))):
-            ref = f(L, rule="rsrp", rays=rays, i_freq=i_freq, flags=["oxygen"] if oxygen else [])
+            fl = ["rsrp", "oxygen"] if oxygen else "rsrp"
+            ref = f(L, flags=fl, rays=rays, i_port_freq=[0, i_freq])
             for empty in empties:
                 kw = {} if empty == "omitted" else {"rays": empty}
-                node, site, gain_dB = f(L, rule="rsrp", i_freq=i_freq, flags=["oxygen"] if oxygen else [], **kw)
+                node, site, gain_dB = f(L, flags=fl, i_port_freq=[0, i_freq], **kw)
                 npt.assert_array_equal(node, ref[0])
                 npt.assert_array_equal(site, ref[1])
                 npt.assert_allclose(gain_dB, ref[2], rtol=0, atol=1e-10)
@@ -136,7 +137,7 @@ class test_case(unittest.TestCase):
         write_text(fn_tx, "name,x,y,z,scenario\nA,0,0,25,UMa\n")
         write_text(fn_rx, "name,x,y,z,indoor\nU1,0,0,25,0\n")
         Le = quadriga_lib.layout.init_link_states(quadriga_lib.layout.csv_read(fn_tx, fn_rx, center_freq=[3.5e9])[0], seed=5)
-        node, site, gain_dB = f(Le, rule="rsrp")
+        node, site, gain_dB = f(Le, flags="rsrp")
         npt.assert_array_equal(node, [0])
         npt.assert_array_equal(site, [0])
         self.assertTrue(np.isneginf(gain_dB[0, 0]))
@@ -145,29 +146,31 @@ class test_case(unittest.TestCase):
         L2 = self.L2
         rays = quadriga_lib.layout.generate_rays(L2)
         before_layout, before_rays = copy.deepcopy(L2), copy.deepcopy(rays)
-        quadriga_lib.layout.attach_terminals(L2, rule="rsrp", rays=rays)
+        quadriga_lib.layout.attach_terminals(L2, flags="rsrp", rays=rays)
         quadriga_lib.layout.attach_terminals(L2)
         self.assertTrue(same(L2, before_layout))
         self.assertTrue(same(rays, before_rays))
 
     def test_errors(self):
         L2 = self.L2
-        with self.assertRaisesRegex(TypeError, "incompatible function arguments"):  # rule is keyword-only
+        with self.assertRaisesRegex(TypeError, "incompatible function arguments"):  # flags is keyword-only
             quadriga_lib.layout.attach_terminals(L2, "rsrp")
         with self.assertRaises(TypeError):
             quadriga_lib.layout.attach_terminals(1)
-        with self.assertRaises(TypeError):  # an index is an unsigned integer
-            quadriga_lib.layout.attach_terminals(L2, i_freq=-1)
+        with self.assertRaises((TypeError, ValueError)):  # an index is an unsigned integer
+            quadriga_lib.layout.attach_terminals(L2, i_port_freq=[0, -1])
+        with self.assertRaisesRegex(ValueError, r"Input 'i_port_freq' must be empty or hold 2 values"):  # C++
+            quadriga_lib.layout.attach_terminals(L2, i_port_freq=[1])
         with self.assertRaisesRegex(ValueError, "Input 'rays' must be a list"):
             quadriga_lib.layout.attach_terminals(L2, rays=5)
-        with self.assertRaisesRegex(ValueError, "i_freq"):  # C++: out of range
-            quadriga_lib.layout.attach_terminals(L2, i_freq=2)
-        with self.assertRaisesRegex(ValueError, "i_tx_port"):  # C++
-            quadriga_lib.layout.attach_terminals(L2, i_tx_port=3)
-        with self.assertRaisesRegex(ValueError, "rule"):  # C++
-            quadriga_lib.layout.attach_terminals(L2, rule="foo")
+        with self.assertRaisesRegex(ValueError, "frequency index"):  # C++: out of range
+            quadriga_lib.layout.attach_terminals(L2, i_port_freq=[0, 2])
+        with self.assertRaisesRegex(ValueError, "Tx port"):  # C++
+            quadriga_lib.layout.attach_terminals(L2, i_port_freq=[3, 0])
+        with self.assertRaisesRegex(ValueError, "unknown flag 'foo'"):  # C++
+            quadriga_lib.layout.attach_terminals(L2, flags="foo")
         with self.assertRaisesRegex(ValueError, r"Input 'rays' must be empty or hold the rays of all links"):  # C++
-            quadriga_lib.layout.attach_terminals(L2, rule="rsrp", rays=quadriga_lib.layout.generate_rays(L2)[:-1])
+            quadriga_lib.layout.attach_terminals(L2, flags="rsrp", rays=quadriga_lib.layout.generate_rays(L2)[:-1])
 
 
 if __name__ == "__main__":

@@ -60,7 +60,7 @@ chan = qd.channel.tdl( "TDLA30", 8, 2, time_grid=[1, 1e-3], max_doppler=10, corr
 
 # Uplink, medium correlation of TS 38.104, 4 BS and 2 UT ports; the inputs describe the downlink
 R_ul = qd.channel.spatial_correlation( [4], [2], alpha=0.9, beta=0.3 )
-ul = qd.channel.tdl( "TDL-A", 4, 2, corr=R_ul, flags=["uplink", "normalize"] )
+ul = qd.channel.tdl( "TDL-A", 4, 2, corr=R_ul, flags="uplink" )
 ```
 
 ## Notes:

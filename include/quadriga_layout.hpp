@@ -312,11 +312,9 @@ namespace quadriga_lib
     //   takes the highest value of its nodes, a tie the lowest Tx node index
     arma::uvec attach_terminals(
         const layout &layout,                                    // Layout with links from init_link_states
-        const std::string &rule = "large_scale",                 // "large_scale" or "rsrp"
-        const std::vector<std::vector<gbsm_rays>> &rays = {},    // "rsrp": rays of all links from generate_rays; empty = generated in batches; "large_scale": unused
-        arma::uword i_freq = 0,                                  // Frequency index into layout.center_freq, 0-based
-        arma::uword i_tx_port = 0,                               // Port of the Tx antennas, 0-based
-        const flag_list &flags = {},                             // Options "oxygen" (TR 38.901 clause 7.6.1 in the gains); default: none
+        const flag_list &flags = {},                             // Options "rsrp" (RSRP of the rays; without it, the coupling gain), "oxygen" (TR 38.901 clause 7.6.1 in the gains)
+        const uint_list &i_port_freq = {},                       // {i_tx_port, i_freq}: Tx port and frequency index, 0-based; empty = {0, 0}
+        const std::vector<std::vector<gbsm_rays>> &rays = {},    // "rsrp": rays of all links from generate_rays; empty = generated in batches; else unused
         arma::uvec *i_site = nullptr,                            // Optional output: serving site per Rx terminal, 0-based, [n_rx_terminal]
         arma::mat *gain_dB = nullptr);                           // Optional output: coupling gain or RSRP in [dB], [n_rx_terminal, n_tx_node]
 
@@ -351,9 +349,8 @@ namespace quadriga_lib
         const std::string &method = "",                      // A method of ssf_rays; "" = "38.901" for one frequency, "38.901_MF" for several
         const std::string &los = "auto",                     // "auto", "los" or "nlos"
         const std::string &output = "taps",                  // "taps" or "rays"
-        const std::string &attach = "large_scale",           // Serving sector by "large_scale" or "rsrp"
         const std::string &links = "serving",                // Links returned: "serving" (sector), "site" (its sectors) or "all"
-        const flag_list &flags = {},                         // Options "nolinkgain" (no path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images), "sns" (visibility regions), "global" (n_ut in total)
+        const flag_list &flags = {},                         // Options "rsrp" (serving sector by RSRP), "nolinkgain" (no path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images), "sns" (visibility regions), "global" (n_ut in total)
         double o2i_low = NAN,                                // Share of the low-loss building model, 0 to 1; NaN = family value
         double bandwidth = 0.0,                              // Bandwidth in [Hz] for the rays per cluster of the _LB methods (init_link_states); 0 = array size only
         arma::uword n_ray_max = 100,                         // Upper limit of the rays per cluster of the _LB methods

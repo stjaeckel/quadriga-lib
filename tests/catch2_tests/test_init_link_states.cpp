@@ -1554,7 +1554,7 @@ TEST_CASE("get_channels_from_rays - i_tx_node of a terminal at the position of a
     REQUIRE(L.links.n_link() == 4);
     const auto rays = quadriga_lib::generate_rays(L);
     arma::uvec site;
-    const arma::uvec node = quadriga_lib::attach_terminals(L, "large_scale", {}, 0, 0, {}, &site);
+    const arma::uvec node = quadriga_lib::attach_terminals(L, {}, {}, {}, &site);
     REQUIRE(node.n_elem == 3);
     CHECK(node[1] == 0);
     arma::umat idx;
@@ -1779,11 +1779,11 @@ TEST_CASE("attach_terminals - a track with segments is attached by its first seg
     M.rx.scenario = {"", "", "", "", "", "", "", "", ""};
     M.rx.indoor = {0, 0, 0, 0, 0, 0, 0, 0, 0};
     quadriga_lib::init_link_states(L), quadriga_lib::init_link_states(M);
-    for (const char *rule : {"large_scale", "rsrp"})
+    for (const std::string rule : {"large_scale", "rsrp"})
     {
         arma::mat ga, gb;
-        const arma::uvec a = quadriga_lib::attach_terminals(L, rule, quadriga_lib::generate_rays(L), 0, 0, {}, nullptr, &ga);
-        const arma::uvec b = quadriga_lib::attach_terminals(M, rule, quadriga_lib::generate_rays(M), 0, 0, {}, nullptr, &gb);
+        const arma::uvec a = quadriga_lib::attach_terminals(L, qdt_flags({{"rsrp", rule == "rsrp"}}), {}, quadriga_lib::generate_rays(L), nullptr, &ga);
+        const arma::uvec b = quadriga_lib::attach_terminals(M, qdt_flags({{"rsrp", rule == "rsrp"}}), {}, quadriga_lib::generate_rays(M), nullptr, &gb);
         CHECK(qd_layout_same_int(a, b));
         CHECK(arma::approx_equal(ga, gb, "absdiff", 1e-9));
     }

@@ -370,7 +370,7 @@ TEST_CASE("qd_link_level_get_table - Delay spread, K-factor and power")
         CHECK(rel_eq(tn.power[0], p[1] * std::pow(10.0, 0.1 * (km + 159.6)), 1e-12));
         for (double kf : {-4000.0, -Inf})
             REQUIRE_THROWS_WITH(get(name, {300e-9, kf}, false),
-                                "Input 'ds_kf' gives a 'kf_dB' that makes the fading power infinite without the flag 'normalize'.");
+                                "Input 'ds_kf' gives a 'kf_dB' that makes the fading power infinite unless the path powers are normalized.");
     }
 }
 

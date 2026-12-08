@@ -96,7 +96,7 @@ class test_case(unittest.TestCase):
         self.assertIn("path_gain", c[0][0])
         c_on = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, los="nlos", output="rays", **kw)[0]
         self.assertGreater(np.sum(np.abs(c[0][0]["coeff"][0]) ** 2), 1e4 * np.sum(np.abs(c_on[0]["coeff"][0]) ** 2))  # no path loss
-        d = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, indoor=[0.0], attach="rsrp", **kw)
+        d = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, indoor=[0.0], flags="rsrp", **kw)
         d_ls = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMi", 3.5e9, indoor=[0.0], **kw)
         self.assertFalse(np.allclose(d[1], d_ls[1]))  # RSRP and coupling gain differ
         o0 = quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", 3.5e9, indoor=[1.0], o2i_low=0.0, **kw)[1]
@@ -224,7 +224,7 @@ class test_case(unittest.TestCase):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", grid=[0], time_grid=[1, 2, 3])
         with self.assertRaisesRegex(ValueError, "Input 'los' must be 'auto', 'los' or 'nlos'."):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", los="LOS")
-        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'nolinkgain', 'uplink', 'oxygen', 'wrap'."):
+        with self.assertRaisesRegex(ValueError, "Input 'flags' has the unknown flag 'yes'; allowed: 'rsrp', 'nolinkgain', 'uplink', 'oxygen', 'wrap'."):
             quadriga_lib.channel.tr38901(self.bs, self.ut, "UMa", flags="yes")
 
 

@@ -29,7 +29,7 @@ TEST_CASE("QRT Reader - missing file and index outside the file")
     quadriga_lib::qrt_file_parse("tests/data/test.qrt", &n_cir);
     CHECK_THROWS_AS(quadriga_lib::qrt_file_read<double>("tests/data/test.qrt", {n_cir}), std::invalid_argument);
     CHECK_THROWS_WITH(quadriga_lib::qrt_file_read<double>("tests/data/test.qrt", {0}, 0, "nosuchflag"),
-                      "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'uplink', 'normalize'.");
+                      "Input 'flags' has the unknown flag 'nosuchflag'; allowed: 'uplink', 'raw'.");
 }
 
 TEST_CASE("QRT Reader")
@@ -138,7 +138,7 @@ TEST_CASE("QRT Reader")
             std::vector<arma::vec> v_pl, v_aod, v_eod, v_aoa, v_eoa;
             std::vector<arma::cube> v_M;
             std::vector<std::vector<arma::mat>> v_pc;
-            quadriga_lib::qrt_file_read<double>(fn, {i_cir}, i_orig, qdt_flags({{"uplink", uplink}, {"normalize", normalize_polmat != 0}}), &center_freq, &tx_pos, &tx_orientation,
+            quadriga_lib::qrt_file_read<double>(fn, {i_cir}, i_orig, qdt_flags({{"uplink", uplink}, {"raw", !(normalize_polmat != 0)}}), &center_freq, &tx_pos, &tx_orientation,
                                                 &rx_pos, &rx_orientation, &v_fbs, &v_lbs, &v_pg, &v_pl, &v_M,
                                                 &v_aod, &v_eod, &v_aoa, &v_eoa, &v_pc, nullptr, nullptr,
                                                 nullptr, use_cache ? &stream : nullptr, use_cache ? &cache : nullptr);
@@ -374,7 +374,7 @@ TEST_CASE("QRT Reader v5")
     arma::vec center_freq;
 
     // CIR 1, normalize_polmat = 0: M as stored, one slice per frequency
-    quadriga_lib::qrt_file_read<double>(fn, {1}, 0, {}, &center_freq, nullptr, nullptr,
+    quadriga_lib::qrt_file_read<double>(fn, {1}, 0, "raw", &center_freq, nullptr, nullptr,
                                         nullptr, nullptr, nullptr, nullptr, &v_pg,
                                         nullptr, &v_M, nullptr, nullptr, nullptr, nullptr, nullptr);
     arma::cube M = v_M.at(0);
@@ -399,7 +399,7 @@ TEST_CASE("QRT Reader v5")
     CHECK(arma::approx_equal(B, T, "absdiff", 1.5e-4));
 
     // Default normalize_polmat = 1: the stronger column of M has power 1
-    quadriga_lib::qrt_file_read<double>(fn, {1}, 0, "normalize", &center_freq, nullptr, nullptr,
+    quadriga_lib::qrt_file_read<double>(fn, {1}, 0, {}, &center_freq, nullptr, nullptr,
                                         nullptr, nullptr, nullptr, nullptr, &v_pg,
                                         nullptr, &v_M);
     M = v_M.at(0);
@@ -415,11 +415,11 @@ TEST_CASE("QRT Reader - angles without path length")
     std::string fn = "tests/data/test_v5.qrt";
 
     std::vector<arma::vec> aod1(1, arma::vec{12345.0}), eod1 = aod1, aoa1 = aod1, eoa1 = aod1; // stale input values
-    quadriga_lib::qrt_file_read<double>(fn, {0}, 0, "normalize", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    quadriga_lib::qrt_file_read<double>(fn, {0}, 0, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                         nullptr, nullptr, nullptr, &aod1, &eod1, &aoa1, &eoa1);
 
     std::vector<arma::vec> aod2, eod2, aoa2, eoa2, path_length;
-    quadriga_lib::qrt_file_read<double>(fn, {0}, 0, "normalize", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    quadriga_lib::qrt_file_read<double>(fn, {0}, 0, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                         nullptr, &path_length, nullptr, &aod2, &eod2, &aoa2, &eoa2);
 
     REQUIRE(path_length.at(0).n_elem > 0);
@@ -460,12 +460,12 @@ TEST_CASE("QRT Reader - angles with 0 paths")
 
     // CIR 1 has one path
     std::vector<arma::vec> aod1;
-    quadriga_lib::qrt_file_read<double>(fn, {1}, 0, "normalize", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    quadriga_lib::qrt_file_read<double>(fn, {1}, 0, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                         nullptr, nullptr, nullptr, &aod1);
     CHECK(aod1.at(0).n_elem == 1);
 
     std::vector<arma::vec> aod(1, arma::vec{1.0}), eod = aod, aoa = aod, eoa = aod, path_length = aod;
-    quadriga_lib::qrt_file_read<double>(fn, {0}, 0, "normalize", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    quadriga_lib::qrt_file_read<double>(fn, {0}, 0, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                         nullptr, nullptr, nullptr, &aod, &eod, &aoa, &eoa);
     CHECK(aod.at(0).n_elem == 0);
     CHECK(eod.at(0).n_elem == 0);
@@ -473,7 +473,7 @@ TEST_CASE("QRT Reader - angles with 0 paths")
     CHECK(eoa.at(0).n_elem == 0);
 
     aod[0] = {1.0};
-    quadriga_lib::qrt_file_read<double>(fn, {0}, 0, "normalize", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    quadriga_lib::qrt_file_read<double>(fn, {0}, 0, {}, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                         nullptr, &path_length, nullptr, &aod, &eod, &aoa, &eoa);
     CHECK(path_length.at(0).n_elem == 0);
     CHECK(aod.at(0).n_elem == 0);
@@ -492,9 +492,9 @@ TEST_CASE("QRT Reader - index of 2^32 or more")
         for (arma::uword i_cir : {big, big + 1ULL, (arma::uword)cache.n_cir})
         {
             arma::mat rx_pos;
-            CHECK_THROWS_AS(quadriga_lib::qrt_file_read<double>(fn, {i_cir}, 0, "normalize", nullptr, nullptr, nullptr, &rx_pos),
+            CHECK_THROWS_AS(quadriga_lib::qrt_file_read<double>(fn, {i_cir}, 0, {}, nullptr, nullptr, nullptr, &rx_pos),
                             std::invalid_argument);
-            CHECK_THROWS_AS(quadriga_lib::qrt_file_read<double>(fn, {i_cir}, 0, "normalize", nullptr, nullptr, nullptr, &rx_pos,
+            CHECK_THROWS_AS(quadriga_lib::qrt_file_read<double>(fn, {i_cir}, 0, {}, nullptr, nullptr, nullptr, &rx_pos,
                                                                 nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                                                 nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &f, &cache),
                             std::invalid_argument);
@@ -502,9 +502,9 @@ TEST_CASE("QRT Reader - index of 2^32 or more")
         for (arma::uword i_orig : {big, (arma::uword)cache.n_orig})
         {
             arma::mat rx_pos;
-            CHECK_THROWS_AS(quadriga_lib::qrt_file_read<double>(fn, {0}, i_orig, "normalize", nullptr, nullptr, nullptr, &rx_pos),
+            CHECK_THROWS_AS(quadriga_lib::qrt_file_read<double>(fn, {0}, i_orig, {}, nullptr, nullptr, nullptr, &rx_pos),
                             std::invalid_argument);
-            CHECK_THROWS_AS(quadriga_lib::qrt_file_read<double>(fn, {0}, i_orig, "normalize", nullptr, nullptr, nullptr, &rx_pos,
+            CHECK_THROWS_AS(quadriga_lib::qrt_file_read<double>(fn, {0}, i_orig, {}, nullptr, nullptr, nullptr, &rx_pos,
                                                                 nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                                                 nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &f, &cache),
                             std::invalid_argument);
@@ -529,7 +529,7 @@ TEST_CASE("QRT Reader - outputs that alias other outputs or the cache")
     auto read = [&](arma::fmat *tx, arma::fmat *rx, fmats *fbs, fmats *lbs, fvecs *aoa, fmats *coord,
                     arma::fvec *fc = nullptr)
     {
-        quadriga_lib::qrt_file_read<float>(fn, {0}, 0, "normalize", fc, tx, nullptr, rx, nullptr, fbs, lbs, nullptr, nullptr, nullptr,
+        quadriga_lib::qrt_file_read<float>(fn, {0}, 0, {}, fc, tx, nullptr, rx, nullptr, fbs, lbs, nullptr, nullptr, nullptr,
                                            nullptr, nullptr, aoa, nullptr, nullptr, nullptr, coord, nullptr, &f, &cache);
     };
     arma::fmat tx, rx;
@@ -581,7 +581,7 @@ struct qrt_read_out
     void read(const std::string &fn, const arma::uvec &i_cir, arma::uword i_orig, bool uplink,
               std::ifstream *f = nullptr, const quadriga_lib::qrt_read_cache *cache = nullptr)
     {
-        quadriga_lib::qrt_file_read<double>(fn, i_cir, i_orig, qdt_flags({{"uplink", uplink}, {"normalize", true}}), &cf, &tp, &to, &rp, &ro, &fbs, &lbs, &pg, &pl, &M,
+        quadriga_lib::qrt_file_read<double>(fn, i_cir, i_orig, qdt_flags({{"uplink", uplink}}), &cf, &tp, &to, &rp, &ro, &fbs, &lbs, &pg, &pl, &M,
                                             &aod, &eod, &aoa, &eoa, &pc, &ni, &co, &it, f, cache);
     }
 };

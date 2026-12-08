@@ -46,8 +46,8 @@ chan, corr = quadriga_lib.channel.cdl( ..., return_corr=True )
   default: -1
 - **`ds_kf`** — `[ds, kf_dB]` or `ds`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns; K-factor in
   dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model
-  value (CDL-D 8.98, CDL-E 9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -inf removes the LOS path (not without
-  `"normalize"`), inf leaves only the LOS path; nan or missing: default; default: None
+  value (CDL-D 8.98, CDL-E 9.27, NTN-CDL-C 10.0, NTN-CDL-D 7.0 dB); -inf removes the LOS path (not with
+  `"raw"`), inf leaves only the LOS path; nan or missing: default; default: None
 - **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; `None` = one snapshot;
   default: None
 - **`tx_velocity`**, **`rx_velocity`** — Cartesian velocity `[v_x, v_y, v_z]` of each end in m/s in the GCS (speed and
@@ -63,11 +63,11 @@ chan, corr = quadriga_lib.channel.cdl( ..., return_corr=True )
   None
 - **`window`** — Delay window `[start, end]` in s, 0 <= start <= end: rows with a scaled delay outside lose their power,
   both limits included (our reading of the brick-wall window of 7.7.1); default: None (none)
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = `["normalize"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
+  default: none
   - `"uplink"`: return the uplink (Notes); all inputs still describe the downlink
-  - `"normalize"`: the path powers sum to 1, LOS included; without it, the table powers after the K-factor, also after
-    the window
+  - `"raw"`: the table powers after the K-factor, also after the window; without it, the path powers sum to 1, LOS
+    included
   - `"keeplos"`: keep the LOS direction while scaling the angles (eq. 7.7-6); models with a LOS path, not with
     `mean_deg` (NTN models: except its EOD entry)
   - `"scale"`: scale the cluster widths (c_ASD, c_ASA, c_ZSD, c_ZSA) by the same factors as the angles; without it,
@@ -107,7 +107,7 @@ chan = qd.channel.cdl( bs, ut, "CDL-C", 3.5e9, n_drop=100, seed=1, ds_kf=300e-9,
 
 # CDL-D with K = 12 dB and an ASD of 5 degrees, LOS direction kept
 chan = qd.channel.cdl( bs, ut, "CDL-D", 3.5e9, ds_kf=[100e-9, 12], spread_deg=[5],
-                      flags=["normalize", "keeplos"] )
+                      flags="keeplos" )
 angles = chan[0]["path_angles"][0]                     # (n_path, 4), [AOD, EOD, AOA, EOA] in rad
 
 # NTN-CDL-C seen at a satellite elevation of 70 degrees instead of the 50 degrees of the table
@@ -191,7 +191,7 @@ py::object get_channels_cdl(const py::dict &tx_array,
     const auto tx = qd_python_dict2arrayant(tx_array, "tx_array", strict, true);
     const auto rx = qd_python_dict2arrayant(rx_array, "rx_array", strict, true);
     const auto vec = [](const py::handle &h) { return qd_python_numpy2arma_Col<double>(h, true); };
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"normalize"}, "flags");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
     const bool return_corr_b = qd_python_flag(return_corr, false, "return_corr");
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
@@ -242,7 +242,7 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
 - **`ds_kf`** — `[ds, kf_dB]` or `ds`: RMS delay spread in s, > 0 and at most 1e-4 (100 µs), default 100 ns; K-factor in
   dB, the LOS power over the sum of all fading powers (eq. 7.7.6-2), models with a LOS path only, default the model
   value (TDL-D 8.98, TDL-E 9.27, NTN-TDL-C 10.0, NTN-TDL-D 7.0 dB; the K-factors in the notes of the TR tables, e.g.
-  13.3 dB for TDL-D, describe the first tap only); -inf removes the LOS path (not without `"normalize"`), inf leaves
+  13.3 dB for TDL-D, describe the first tap only); -inf removes the LOS path (not with `"raw"`), inf leaves
   only the LOS path; nan or missing: default; not for the fixed profiles; default: None
 - **`time_grid`** — `[T, dt]` in s: snapshots at 0, dt, 2 dt, … up to T; `dt` defaults to 1 ms; `None` = one snapshot;
   default: None
@@ -268,12 +268,12 @@ chan = quadriga_lib.channel.tdl( model, n_tx, n_rx, *, center_freq, n_drop, seed
 - **`window`** — Delay window `[start, end]` in s, 0 <= start <= end: rows with a scaled delay outside lose their
   power, both limits included; default: None (none)
 - **`n_sin`** — Number of waves per fading process, >= 1; default: 32
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = `["normalize"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
+  default: none
   - `"uplink"`: return the uplink (Notes); all inputs, also `n_tx`, `n_rx`, `corr` and `los_matrix`, still describe
     the downlink
-  - `"normalize"`: the path powers sum to 1, LOS included; without it, the table powers after the K-factor, also after
-    the beams and the window
+  - `"raw"`: the table powers after the K-factor, also after the beams and the window; without it, the path powers
+    sum to 1, LOS included
 - **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
 
 ## Output:
@@ -333,7 +333,7 @@ chan = qd.channel.tdl( "NTN-TDL-A", 1, 2, center_freq=2e9, ds_kf=50e-9, time_gri
     receding satellite, e.g. 29.6 kHz for a LEO satellite at h = 600 km (v_sat = 7.5622 km/s, R = 6371 km) at
     50 degrees and 2 GHz (Example)
 - **Fixed profiles**: the tables of TS 38.101-4 Annex B.2.1, TS 36.101 Tables B.2.1-2 to B.2.1-4 and TS 38.101-5
-  Annex B.2.1, with the delays and powers as printed (the flag `"normalize"` scales the powers to sum 1); `ds_kf` and
+  Annex B.2.1, with the delays and powers as printed (without the flag `"raw"`, the powers are scaled to sum 1); `ds_kf` and
   the beams are errors, all other inputs work
   - A test case such as TDLA30-10, EVA70 or NTN-TDLA100-200 adds `max_doppler` in Hz: 10, 70 or 200
   - TS 38.101-4 derived its profiles from TDL-A to TDL-D (delays rounded to 5 ns, 2 ns for TDLA10 and TDLD10; taps
@@ -378,7 +378,7 @@ py::list get_channels_tdl(const std::string &model,
     const auto vec = [](const py::handle &h) { return qd_python_numpy2arma_Col<double>(h, true); };
     const arma::cx_cube corr_c = qd_python_numpy2arma_Cube<std::complex<double>>(corr);
     const arma::cx_mat los_c = qd_python_numpy2arma_Mat<std::complex<double>>(los_matrix);
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"normalize"}, "flags");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
     const auto chan = quadriga_lib::get_channels_tdl(model, n_tx, n_rx, center_freq, n_drop, (arma::sword)seed, vec(ds_kf), vec(time_grid),

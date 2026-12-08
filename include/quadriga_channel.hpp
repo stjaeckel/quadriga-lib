@@ -477,15 +477,15 @@ namespace quadriga_lib
 
     // Read ray-tracing data of a list of CIRs from a QRT file
     // - Per-CIR outputs are vectors with one entry per requested CIR, positions and orientations are [3, n_out]
-    // Flag "normalize":
-    //  not set : polmat as in QRT file, path_gain is -FSPL
-    //  set     : polmat has a maximum column power of 1 (uplink: row power), path_gain is -FSPL - material losses
+    // Flag "raw":
+    //  set     : polmat as in QRT file, path_gain is -FSPL
+    //  not set : polmat has a maximum column power of 1 (uplink: row power), path_gain is -FSPL - material losses
     template <typename dtype = double>
     void qrt_file_read(
         const std::string &fn,                                            // Path to the QRT file
         const uint_list &i_cir = {},                                     // CIR indices, 0-based, [n_out]; empty = all CIRs
         arma::uword i_orig = 0,                                           // Origin index (for downlink Origin = TX)
-        const flag_list &flags = {"normalize"},                           // Options "uplink" (origin = RX), "normalize" (polmat to a largest column power of 1)
+        const flag_list &flags = {},                                      // Options "uplink" (origin = RX), "raw" (polmat as stored; without it, a largest column power of 1)
         arma::Col<dtype> *center_freq = nullptr,                          // Center frequency in [Hz], Size [n_freq]
         arma::Mat<dtype> *tx_pos = nullptr,                               // Transmitter positions in Cartesian coordinates in [m], [3, n_out]
         arma::Mat<dtype> *tx_orientation = nullptr,                       // Transmitter orientations (bank, tilt, heading) in [rad], [3, n_out]
@@ -787,7 +787,7 @@ namespace quadriga_lib
         const double_list &spread_deg = {},    // Cluster angular spreads {ASD, ASA, ESD, ESA} in [deg], >= 0
         const double_list &mean_deg = {},      // Cluster mean angles {AOD, AOA, EOD, EOA} in [deg]; NTN: EOD = -satellite elevation
         const double_list &window = {},        // Delay window {start, end} in [s], 0 <= start <= end, both included; empty = none
-        const flag_list &flags = {"normalize"}, // Options "uplink" (reversed channel), "normalize" (powers sum to 1), "keeplos" (eq. 7.7-6), "scale" (cluster widths)
+        const flag_list &flags = {},            // Options "uplink" (reversed channel), "raw" (table powers; without it, powers sum to 1), "keeplos" (eq. 7.7-6), "scale" (cluster widths)
         arma::cx_cube *corr = nullptr);        // Output: spatial correlation per path, [n_rx*n_tx, n_rx*n_tx, n_path]
 
     // Generate the channels of a TDL model of TR 38.901 clause 7.7.2 or TR 38.811 clause 6.9.2, or a 3GPP test profile
@@ -812,7 +812,7 @@ namespace quadriga_lib
         const double_list &beam_dir_deg = {},             // Beam directions {AOD, AOA, EOD, EOA} in [deg]; not given = strongest row
         const double_list &window = {},                   // Delay window {start, end} in [s], as get_channels_cdl
         arma::uword n_sin = 32,                           // Number of waves per fading process, >= 1
-        const flag_list &flags = {"normalize"});          // Options "uplink" (reversed channel), "normalize" (powers sum to 1, incl. LOS)
+        const flag_list &flags = {});                     // Options "uplink" (reversed channel), "raw" (table powers; without it, powers sum to 1, incl. LOS)
 
     // MIMO correlation matrix of TS 36.101 and TS 38.101-4 for get_channels_tdl, in library port order
     // - Ports of each end in the order of generate_antenna: polarisation first, then rows, then columns; always the downlink

@@ -129,7 +129,7 @@ class test_case(unittest.TestCase):
         (center_freq, tx_pos_ul, tx_ori_ul, rx_pos_ul, rx_ori_ul,
          fbs_ul, lbs_ul, path_gain, path_length, M,
          aod_ul, eod_ul, aoa, eoa, path_coord, n_interact, coord, interact_type) = \
-            channel.qrt_file_read(FN_V4, [1], 1, flags=["uplink", "normalize"])
+            channel.qrt_file_read(FN_V4, [1], 1, flags="uplink")
 
         # TX / RX swap between downlink and uplink
         npt.assert_allclose(tx_pos_ul[:, 0], rx_pos[:, 0], atol=1.5e-4, rtol=0)
@@ -150,13 +150,13 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(M[0], M_dl[[0, 1, 4, 5, 2, 3, 6, 7]], atol=1e-12, rtol=0)
         npt.assert_allclose(path_gain[0], path_gain_dl, rtol=1e-12, atol=0)
 
-    # ---- qrt_file_read - v5 file, flag "normalize" ----
+    # ---- qrt_file_read - v5 file, flag "raw" ----
     def test_read_v5(self):
-        # Without "normalize": M and path_gain as stored in the QRT file
+        # With "raw": M and path_gain as stored in the QRT file
         (center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation,
          fbs_pos, lbs_pos, path_gain, path_length, M,
          aod, eod, aoa, eoa, path_coord, n_interact, coord, interact_type) = \
-            channel.qrt_file_read(FN_V5, [1], 0, flags=[])
+            channel.qrt_file_read(FN_V5, [1], 0, flags="raw")
 
         self.assertEqual(len(center_freq), 2)
         npt.assert_allclose(center_freq[0], 1.0e9, atol=1e-4, rtol=0)
@@ -186,8 +186,8 @@ class test_case(unittest.TestCase):
             with open(fn, 'wb') as f:
                 f.write(data)
             parse_freq = channel.qrt_file_parse(fn)[8]
-            res_hz = channel.qrt_file_read(fn, [1], 0, flags=[])
-        res_ghz = channel.qrt_file_read(FN_V5, [1], 0, flags=[])
+            res_hz = channel.qrt_file_read(fn, [1], 0, flags="raw")
+        res_ghz = channel.qrt_file_read(FN_V5, [1], 0, flags="raw")
         npt.assert_allclose(parse_freq, [1.0e9, 1.5e9], rtol=1e-6, atol=0)
         npt.assert_allclose(res_hz[0], [1.0e9, 1.5e9], rtol=1e-6, atol=0)
         npt.assert_allclose(res_hz[7][0], res_ghz[7][0], rtol=1e-12, atol=0)
@@ -260,7 +260,7 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(tx_pos[:, 0], r0[1][:, 0], atol=1e-6, rtol=0)
 
         # The default direction is the downlink (without the flag "uplink"): the origin is the transmitter
-        r_dl = channel.qrt_file_read(FN_V4, [0], 0, flags="normalize")
+        r_dl = channel.qrt_file_read(FN_V4, [0], 0, flags=None)
         npt.assert_array_equal(r0[1], r_dl[1])
         npt.assert_array_equal(r0[3], r_dl[3])
 
@@ -273,8 +273,8 @@ class test_case(unittest.TestCase):
             channel.qrt_file_read(FN_V4, [1], flags=2.5)
         self.assertIn("'flags'", str(ctx.exception))
 
-        # flags: "normalize" alone is the default list, an unknown flag raises
-        npt.assert_array_equal(channel.qrt_file_read(FN_V4, [1], flags="normalize")[7][0], ref[7][0])  # path_gain
+        # flags: an empty list is the default, an unknown flag raises
+        npt.assert_array_equal(channel.qrt_file_read(FN_V4, [1], flags=[])[7][0], ref[7][0])  # path_gain
         with self.assertRaisesRegex(ValueError, "unknown flag 'yes'"):
             channel.qrt_file_read(FN_V4, [1], flags="yes")
 
@@ -294,16 +294,16 @@ class test_case(unittest.TestCase):
         # 40 snapshots are read in three chunks by the reader thread; each entry equals a single-snapshot read
         n_cir = channel.qrt_file_parse(FN_V4)[0]
         idx = [k % n_cir for k in range(40)]
-        out = channel.qrt_file_read(FN_V4, idx, 1, flags=["uplink", "normalize"])
+        out = channel.qrt_file_read(FN_V4, idx, 1, flags="uplink")
         self.assertEqual(out[1].shape, (3, 40))
         for n in (16, 32):  # whole chunks only
-            part = channel.qrt_file_read(FN_V4, idx[:n], 1, flags=["uplink", "normalize"])
+            part = channel.qrt_file_read(FN_V4, idx[:n], 1, flags="uplink")
             self.assertEqual(len(part[7]), n)
             npt.assert_array_equal(part[1], out[1][:, :n])
             for k in range(n):
                 npt.assert_array_equal(part[9][k], out[9][k])
         for k in range(40):
-            one = channel.qrt_file_read(FN_V4, [idx[k]], 1, flags=["uplink", "normalize"])
+            one = channel.qrt_file_read(FN_V4, [idx[k]], 1, flags="uplink")
             for i in range(1, 5):
                 npt.assert_array_equal(out[i][:, k], one[i][:, 0])
             for i in range(5, 18):
@@ -366,8 +366,8 @@ class test_zero_cir(unittest.TestCase):
 
     # The documented keyword names are the registered ones
     def test_documented_keywords(self):
-        a = channel.qrt_file_read(fn=FN_V4, i_cir=[1, 0], i_orig=0, flags="uplink")
-        b = channel.qrt_file_read(FN_V4, [1, 0], 0, flags="uplink")
+        a = channel.qrt_file_read(fn=FN_V4, i_cir=[1, 0], i_orig=0, flags=["uplink", "raw"])
+        b = channel.qrt_file_read(FN_V4, [1, 0], 0, flags=["uplink", "raw"])
         self.assertEqual(len(a), 18)
         for x, y in zip(a[:5], b[:5]):
             npt.assert_array_equal(x, y)

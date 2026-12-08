@@ -97,11 +97,11 @@ center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, p
 - **`fn`** — File name, str or path-like
 - **`i_cir`** — CIR indices, 0-based, below `n_cir`; `(n_out,)`; default: `None` (all CIRs of the file)
 - **`i_orig`** — Origin index, 0-based, below `n_orig`; int; default: 0
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = `["normalize"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
+  default: none
   - `"uplink"`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx (Notes)
-  - `"normalize"`: `polmat` scaled to a largest column power of 1 (uplink: row power), its power moved to
-    `path_gain` (Notes)
+  - `"raw"`: `polmat` as stored and only the propagation loss in `path_gain`; without it, `polmat` scaled to a
+    largest column power of 1 (uplink: row power), its power moved to `path_gain` (Notes)
 
 ## Outputs:
 - **`center_freq`** — Frequencies in Hz; `(n_freq,)`
@@ -131,10 +131,10 @@ center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation, fbs_pos, lbs_pos, p
   the spherical spreading and the air absorption $\alpha(f)$ of ISO 9613-1 at 20 °C, 50 % humidity and 1 atm,
   $\mathrm{PL} = 20 \log_{10}(d / \mathrm{m}) + \alpha(f) \, d$ dB. With $p$ the larger column power of the stored
   matrix (version 6: the power of the coefficient):<br><br>
-  | `"normalize"` | `polmat` | `path_gain` |
-  | ------------- | -------- | ----------- |
-  | Not set | As stored | $10^{-\mathrm{PL}/10}$ |
-  | Set | Stored matrix divided by $\sqrt{p}$: largest column power 1 (uplink: row power) | $p \cdot 10^{-\mathrm{PL}/10}$ |
+  | `"raw"` | `polmat` | `path_gain` |
+  | ------- | -------- | ----------- |
+  | Not set | Stored matrix divided by $\sqrt{p}$: largest column power 1 (uplink: row power) | $p \cdot 10^{-\mathrm{PL}/10}$ |
+  | Set | As stored | $10^{-\mathrm{PL}/10}$ |
 
 - **Uplink**: `polmat` is the transpose of the downlink matrix (reciprocal channel, no conjugation) with the same
   `path_gain`; positions, orientations, angles, `fbs_pos`, `lbs_pos` and `path_coord` swap their ends.
@@ -158,9 +158,9 @@ py::tuple qrt_file_read(const py::handle &fn,
                         py::handle flags)
 {
     const std::string fn_s = qd_python_path(fn, "fn");
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"normalize"}, "flags");
-    flags_l.check({"uplink", "normalize"});
-    const bool uplink_b = flags_l.has("uplink"), normalize_b = flags_l.has("normalize");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
+    flags_l.check({"uplink", "raw"});
+    const bool uplink_b = flags_l.has("uplink"), normalize_b = !flags_l.has("raw");
     const arma::uvec i_cir_a = qd_python_numpy2arma_Col<arma::uword>(i_cir, true, false, "i_cir"); // None or empty = all
 
     py::array_t<double> center_freq_py, tx_pos_py, tx_orientation_py, rx_pos_py, rx_orientation_py;

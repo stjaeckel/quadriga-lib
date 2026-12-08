@@ -1077,7 +1077,7 @@ void quadriga_lib::qrt_file_read(
     const std::string &fn,
     const uint_list &i_cir = {},
     arma::uword i_orig = 0,
-    const flag_list &flags = {"normalize"},
+    const flag_list &flags = {},
     arma::Col<dtype> *center_freq = nullptr,
     arma::Mat<dtype> *tx_pos = nullptr,
     arma::Mat<dtype> *tx_orientation = nullptr,
@@ -1104,11 +1104,10 @@ void quadriga_lib::qrt_file_read(
 - **`fn`** — File name; not used when `file` is given
 - **`i_cir`** *(optional)* — CIR indices, 0-based, below `n_cir`; empty = all CIRs of the file; `[n_out]`
 - **`i_orig`** *(optional)* — Origin index, 0-based, below `n_orig`
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"normalize"}`; a
-  given list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"uplink"`: origin = Rx, destination = Tx; without it, origin = Tx, destination = Rx (Notes)
-  - `"normalize"`: `polmat` scaled to a largest column power of 1 (uplink: row power), its power moved to
-    `path_gain` (Notes)
+  - `"raw"`: `polmat` as stored and only the propagation loss in `path_gain`; without it, `polmat` scaled to a
+    largest column power of 1 (uplink: row power), its power moved to `path_gain` (Notes)
 - **`file`** *(optional)* — Open binary stream of the file, left open
 - **`cache`** *(optional)* — Metadata of the file from [[qrt_read_cache_init]]
 
@@ -1145,7 +1144,7 @@ std::vector<arma::vec> path_length;
 for (arma::uword i0 = 0; i0 < cache.n_cir; i0 += 256)
 {
     arma::uvec i_cir = arma::regspace<arma::uvec>(i0, std::min(i0 + 256, (arma::uword)cache.n_cir) - 1);
-    quadriga_lib::qrt_file_read<double>("", i_cir, 0, "normalize",
+    quadriga_lib::qrt_file_read<double>("", i_cir, 0, {},
         nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &path_gain, &path_length,
         nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
         &stream, &cache);
@@ -1161,10 +1160,10 @@ for (arma::uword i0 = 0; i0 < cache.n_cir; i0 += 256)
   the spherical spreading and the air absorption $\alpha(f)$ of ISO 9613-1 at 20 °C, 50 % humidity and 1 atm,
   $\mathrm{PL} = 20 \log_{10}(d / \mathrm{m}) + \alpha(f) \, d$ dB. With $p$ the larger column power of the stored
   matrix (version 6: the power of the coefficient):<br><br>
-  | `"normalize"` | `polmat` | `path_gain` |
-  | ------------- | -------- | ----------- |
-  | Not set | As stored | $10^{-\mathrm{PL}/10}$ |
-  | Set | Stored matrix divided by $\sqrt{p}$: largest column power 1 (uplink: row power) | $p \cdot 10^{-\mathrm{PL}/10}$ |
+  | `"raw"` | `polmat` | `path_gain` |
+  | ------- | -------- | ----------- |
+  | Not set | Stored matrix divided by $\sqrt{p}$: largest column power 1 (uplink: row power) | $p \cdot 10^{-\mathrm{PL}/10}$ |
+  | Set | As stored | $10^{-\mathrm{PL}/10}$ |
 
 - **Uplink**: `polmat` is the transpose of the downlink matrix (reciprocal channel, no conjugation) with the same
   `path_gain`; positions, orientations, angles, `fbs_pos`, `lbs_pos` and `path_coord` swap their ends.
@@ -1689,8 +1688,8 @@ void quadriga_lib::qrt_file_read(const std::string &fn, const uint_list &i_cir_i
                                  std::vector<std::vector<uint8_t>> *interact_type,
                                  std::ifstream *file, const qrt_read_cache *cache)
 {
-    flags.check({"uplink", "normalize"});
-    const bool uplink = flags.has("uplink"), normalize_polmat = flags.has("normalize");
+    flags.check({"uplink", "raw"});
+    const bool uplink = flags.has("uplink"), normalize_polmat = !flags.has("raw");
     const arma::uvec &i_cir = i_cir_in.vec();
     qd_qrt_file_read_impl<dtype>(fn, i_cir, i_orig, uplink, center_freq, tx_pos, tx_orientation, rx_pos, rx_orientation,
                                  fbs_pos, lbs_pos, path_gain, path_length, polmat, aod, eod, aoa, eoa, path_coord,
@@ -1934,7 +1933,7 @@ Path objects of one CIR from spherical path data, for qrt_file_append
   `fbs_pos`, `lbs_pos` (code 193, `n_sct` = 2); `length` = polyline from the Tx to the last interaction. Counters
   and `length` exist on the returned objects only, files store the codes ([[qrt_file_read_raw]] returns 0)
 - The path gain and the inverse free-space loss of the polyline are folded into the stored Jones matrices, so that
-  [[qrt_file_read]] (without `"uplink"`, with or without `"normalize"`) returns sqrt(`path_gain`)·`polmat` per complex
+  [[qrt_file_read]] (without `"uplink"`, with or without `"raw"`) returns sqrt(`path_gain`)·`polmat` per complex
   entry within float32 accuracy, the polyline as `path_length` and `path_type` as `n_interact`
 - `tx_pos` must be the `orig_pos` of [[qrt_file_append]] and `rx_pos` the CIR position of [[qrt_file_init]], since
   [[qrt_file_read]] recomputes the lengths from the stored positions; not checked

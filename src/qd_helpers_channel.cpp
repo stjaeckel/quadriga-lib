@@ -1310,7 +1310,7 @@ qd_link_level_table qd_link_level_get_table(const std::string &model, bool tdl, 
         if (kf_dB <= -limit_dB)
             t.power[0] = 0.0;
         if (!std::isfinite(arma::accu(t.power)))
-            throw std::invalid_argument("Input 'ds_kf' gives a 'kf_dB' that makes the fading power infinite without the flag 'normalize'.");
+            throw std::invalid_argument("Input 'ds_kf' gives a 'kf_dB' that makes the fading power infinite unless the path powers are normalized.");
     }
 
     // Delays: divided by the RMS delay spread over all rows (LOS included), times ds; with only the LOS left, there is
