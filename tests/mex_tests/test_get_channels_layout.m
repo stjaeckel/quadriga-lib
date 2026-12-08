@@ -98,28 +98,28 @@ assert_throws( @() call( Ls, [ 4, 5 ] ), 'Entry 2: Input ''i_tx_node'' must be t
 assert_throws( @() call( Ls, [ 4, 0 ] ), 'Entries in ''i_tx_node'' cannot be 0 (1-based index).' );
 
 %% flags (input 7): 'oxygen' as get_channels_from_rays with the same flag, 3.5 GHz (no loss) and 60 GHz; off by
-% default; omitted or [] = the default {'pathloss'}, {} = no flag
+% default; omitted, [] or {} = no flag; 'nolinkgain' leaves out the link gain
 Lx = setfield( Ls, 'center_freq', [ 3.5e9; 60e9 ] ); %#ok<SFLD>
 Lx = quadriga_lib.init_link_states( Lx, '38.901', [], [], 2e9, 0, 100, '', 5 );
 rays = quadriga_lib.generate_rays( Lx );
 ref = @(flags) quadriga_lib.get_channels_from_rays( Lx, rays, [], [ 4; 1 ], [], 'taps', 'auto', 0.5, flags );
-off = ref( 'pathloss' );
-on = ref( { 'oxygen', 'pathloss' } );
+off = ref( {} );
+on = ref( 'oxygen' );
 assertEqual( numel( on ), 6 );
 call = @(varargin) quadriga_lib.get_channels_layout( Lx, [ 4; 1 ], [], 'taps', 'auto', 0.5, varargin{:} );
-assert_same_channels( call( { 'oxygen', 'pathloss' } ), on );
+assert_same_channels( call( 'oxygen' ), on );
 assert_same_channels( call(), off );
 assert_same_channels( call( [] ), off );
-assert_same_channels( call( 'pathloss' ), off );
-none = call( {} );
-assert_same_channels( none, ref( {} ) );
+assert_same_channels( call( {} ), off );
+none = call( 'nolinkgain' );
+assert_same_channels( none, ref( 'nolinkgain' ) );
 power = @(c) sum( abs( c.coeff(:) ).^2 );
 for n = 1 : 6
     assertEqual( power( on(n) ) < 0.99 * power( off(n) ), n > 3 );
 end
-assertTrue( power( none(1) ) > 1e3 * power( off(1) ) );                         % {}: without the link gain
+assertTrue( power( none(1) ) > 1e3 * power( off(1) ) );                         % without the link gain
 assert_throws( @() call( true ), 'Input ''flags'' must be a char array, a string or a cell array of strings.' );
-assert_throws( @() call( 'y' ), 'Input ''flags'' has the unknown flag ''y''; allowed: ''oxygen'', ''pathloss''.' );   % C++
+assert_throws( @() call( 'y' ), 'Input ''flags'' has the unknown flag ''y''; allowed: ''oxygen'', ''nolinkgain''.' );   % C++
 assert_throws( @() call( { 'oxygen', 'oxygen' } ), 'Input ''flags'' has the flag ''oxygen'' more than once.' );       % C++
 
 %% Outputs: none and fewer

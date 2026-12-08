@@ -1062,16 +1062,16 @@ Simulation settings:
 - **`attach`** — How the serving sector is chosen: `"large_scale"` (coupling gain) or `"rsrp"` (Notes); default: `"large_scale"`
 - **`links`** — Which links are returned: `"serving"`, the serving sector of each UT; `"site"`, all sectors of its
   serving site; `"all"`, all BS sectors, e.g. for interference studies (Outputs); default: `"serving"`
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = `["pathloss", "wrap"]`; a given list replaces the default list
-  - `"pathloss"`: path loss, building loss and shadow fading in the channels; without it, the power is that of the
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
+  default: none
+  - `"nolinkgain"`: no path loss, building loss and shadow fading in the channels, so the power is that of the
     antennas and the small-scale fading; `gain_dB` and the serving sector always include them
   - `"uplink"`: the uplink, with the UT as Tx (Notes)
   - `"oxygen"`: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving sector
-    (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays without
-    `"pathloss"`
-  - `"wrap"`: wrap-around images; without it (`layout` without wrap vectors), each link uses the real site, e.g. for
-    the power along a line from one site; the random UTs are still dropped in the cells of the site cluster; no effect
+    (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays with
+    `"nolinkgain"`
+  - `"wrap"`: wrap-around images, as in the system-level calibration of TR 38.901; without it (`layout` without wrap
+    vectors), each link uses the real site; the random UTs are still dropped in the cells of the site cluster; no effect
     for InH and InF
   - `"sns"`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause
     7.6.14.1.3; flag `"sns"` of [[init_link_states]]) in the channels and, with `attach` = `"rsrp"`, in the
@@ -1135,10 +1135,10 @@ chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMi", 3.5e9, n_ut
 # 64 subcarriers
 H = qd.channel.freq_response( chan[0]["coeff"], chan[0]["delay"], np.linspace(0, 1, 64), 20e6 )
 
-# 4 outdoor UTs on a line from the site at (0, 0), without wrap-around
+# 4 outdoor UTs on a line from the site at (0, 0)
 P = np.array([[50.0, 100.0, 200.0, 400.0], [0.0, 0.0, 0.0, 0.0], [1.5, 1.5, 1.5, 1.5]])
 chan, gain_dB, layout, chan_ind = qd.channel.tr38901( bs, ut, "UMa", 3.5e9, n_ut=0, seed=1, grid=[0],
-                                                      indoor=[0], ut_pos=P, flags="pathloss" )
+                                                      indoor=[0], ut_pos=P )
 
 # The same UTs: the LOS path and its ground reflection (TR 38.901 clause 7.6.8) without shadow fading
 sp = {"GR_enabled": 1, "NumClusters": 1, "SF_sigma": 0}
@@ -1247,7 +1247,7 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
     const auto bs_a = arrays(bs_array, "bs_array");
     const auto ut_a = arrays(ut_array, "ut_array");
     const auto vec = [](py::handle h) { return qd_python_numpy2arma_Col<double>(h, true); };
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"pathloss", "wrap"}, "flags");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
     const auto ut_pos_a = qd_python_numpy2arma_Mat<double>(ut_pos, true);
     const auto scenpar_m = qd_python_dict2scenpar(scenpar, "scenpar");
     const auto config_dirs_v = qd_pl_config_dirs(config_dirs);

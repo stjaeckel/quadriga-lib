@@ -31,7 +31,7 @@
 #include <vector>
 
 // Flag list of the options that are set, for the calls of functions with a flag_list argument, e.g.
-// qd_flags({{"oxygen", oxygen}, {"pathloss", pathloss}})
+// qd_flags({{"oxygen", oxygen}, {"nolinkgain", nolinkgain}})
 // Used by:
 // - layout_pipeline.cpp, get_channels_tr38901.cpp
 static inline quadriga_lib::flag_list qd_flags(std::initializer_list<std::pair<const char *, bool>> options)

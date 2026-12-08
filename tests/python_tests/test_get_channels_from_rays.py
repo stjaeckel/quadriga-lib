@@ -106,9 +106,9 @@ class test_case(unittest.TestCase):
     def test_optional_inputs(self):
         L2, rays = self.L2, self.rays
         on = quadriga_lib.layout.get_channels_from_rays(L2, rays)[0]
-        off = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=[])[0]  # without path loss: far more power
+        off = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags="nolinkgain")[0]  # without path loss: far more power
         self.assertGreater(np.sum(np.abs(off[0]["coeff"][0]) ** 2), 1e4 * np.sum(np.abs(on[0]["coeff"][0]) ** 2))
-        self.assertTrue(same(quadriga_lib.layout.get_channels_layout(L2, flags=[])[0], off))
+        self.assertTrue(same(quadriga_lib.layout.get_channels_layout(L2, flags="nolinkgain")[0], off))
         ch, chan_ind = quadriga_lib.layout.get_channels_from_rays(L2, rays[:2], i_link=[0, 1])  # terminal U1 with both sites
         self.assertEqual(len(ch), 4)
         npt.assert_array_equal(chan_ind, [[0, 1, 0, 1], [0, 0, 0, 0], [0, 0, 1, 1]])
@@ -128,9 +128,9 @@ class test_case(unittest.TestCase):
         chd, _ = quadriga_lib.layout.get_channels_from_rays(L2, rs, times=[0, 1, 2], mobility="drift")  # needs the scatterers
         chp, _ = quadriga_lib.layout.get_channels_from_rays(L2, rs, times=[0, 1, 2], mobility="phase")
         self.assertEqual(chp[0]["coeff"][0].shape, chd[0]["coeff"][0].shape)
-        cho, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=["oxygen", "pathloss"])
+        cho, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=["oxygen"])
         self.assertEqual(len(cho), 8)
-        cha, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=["absolute", "pathloss"])  # the LOS delay in all delays
+        cha, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=["absolute"])  # the LOS delay in all delays
         npt.assert_allclose(cha[0]["delay"][0][0, 0, 0], np.hypot(100, 23.5) / 299792458, atol=1e-15, rtol=0)
         chv, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, overlap=0.2)
         self.assertEqual(len(chv), 8)

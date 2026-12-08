@@ -301,7 +301,7 @@ static void stage_tr38901(fz::input &in)
     arma::umat ci;
     const int omask = in.ConsumeIntegralInRange<int>(0, 7);
     fz::clean([&] { quadriga_lib::get_channels_tr38901(bs, ut, scen, fc, n_ut, in.ConsumeIntegralInRange<int>(0, 100), {}, grid, {}, {},
-                                                       ut_t, ind_t, tg, m, l, o, a, lk, qdt_flags({{"pathloss", lg}, {"uplink", up}, {"oxygen", oxy}, {"wrap", wrap}}), o2i, bw, n_ray_max, ut_pos, {}, {},
+                                                       ut_t, ind_t, tg, m, l, o, a, lk, qdt_flags({{"nolinkgain", lg}, {"uplink", up}, {"oxygen", oxy}, {"wrap", wrap}}), o2i, bw, n_ray_max, ut_pos, {}, {},
                                                        (omask & 1) ? &gain : nullptr, (omask & 2) ? &Lo : nullptr, (omask & 4) ? &ci : nullptr); });
 }
 

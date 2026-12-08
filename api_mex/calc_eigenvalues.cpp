@@ -51,7 +51,7 @@ ev = quadriga_lib.calc_eigenvalues( hmat, group_size, flags );
   (`uplink = true`), the other side (the flag `'tx'` toggled) gives the downlink values
 - **Rank:** a group has up to min(`n_eig`, $K$ · ports of the other side) non-zero eigenvalues, which can be more than
   min(`n_rx`, `n_tx`)
-- **TR 38.901 calibration** (v19.5.0, Tables 7.8-2, 7.8-4 and 7.8-6A to C): use channels without the flag `'pathloss'` and
+- **TR 38.901 calibration** (v19.5.0, Tables 7.8-2, 7.8-4 and 7.8-6A to C): use channels with `'nolinkgain'` and
   12 contiguous subcarriers per PRB, and plot 10 log10 of the values or of their ratios to the largest one; the TR does
   not name the side. Tables 7.8-6A to C use min(BS ports, UT ports) values: all of the side with fewer ports, or the same
   number of largest values of the other side (generally different values)

@@ -2074,7 +2074,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
     const std::string &output = "taps",
     const std::string &mobility = "auto",
     double overlap = 0.5,
-    const flag_list &flags = {"pathloss"},
+    const flag_list &flags = {},
     arma::umat *chan_ind = nullptr);
 ```
 
@@ -2093,12 +2093,11 @@ std::vector<channel<double>> quadriga_lib::get_channels_from_rays(
   drift for `"quadriga"`)
 - **`overlap`** *(optional)* — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"pathloss"}`; a
-  given list replaces the default list
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
   - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
   - `"absolute"`: include the LOS delay in all delays
-  - `"pathloss"`: the link gain in the coefficients; without it the link gain is left out (0 dB), so the coefficients
-    have no path loss, O2I loss and shadow fading; the K-factor ratio stays
+  - `"nolinkgain"`: the link gain is left out of the coefficients (0 dB), so they have no path loss, O2I loss and
+    shadow fading; the K-factor ratio stays
 
 ## Output:
 - **`chan_ind`** *(optional)* — Indices of each channel, 0-based; `[3, n_channel]`:
@@ -2154,8 +2153,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_from_rays(
     const arma::uvec &i_tx_node = i_tx_node_in.vec();
     const arma::vec &times = times_in.vec();
     qd_check_channel_args(output, mobility, overlap);
-    flags.check({"oxygen", "absolute", "pathloss"});
-    const bool oxygen = flags.has("oxygen"), absolute = flags.has("absolute"), pathloss = flags.has("pathloss");
+    flags.check({"oxygen", "absolute", "nolinkgain"});
+    const bool oxygen = flags.has("oxygen"), absolute = flags.has("absolute"), pathloss = !flags.has("nolinkgain");
     qd_pipe P(layout, layout.links, true);
     const std::vector<arma::uword> sel = qd_selection(i_link, layout.links.n_link());
     const std::vector<qd_item> items = qd_items(P, sel, qd_pairs(P, i_tx_node), i_tx_node);
@@ -2187,7 +2186,7 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
     const std::string &output = "taps",
     const std::string &mobility = "auto",
     double overlap = 0.5,
-    const flag_list &flags = {"pathloss"},
+    const flag_list &flags = {},
     const std::string &method = "",
     arma::sword seed = -1,
     const std::vector<std::string> &config_dirs = {},
@@ -2204,11 +2203,10 @@ std::vector<channel<double>> quadriga_lib::get_channels_layout(
 - **`mobility`** *(optional)* — `"phase"`, `"drift"` or `"auto"`
 - **`overlap`** *(optional)* — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]
-- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: `{"pathloss"}`; a
-  given list replaces the default list
-  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays without
-    `"pathloss"`
-  - `"pathloss"`: the link gain in the coefficients, as in [[get_channels_from_rays]]
+- **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays with
+    `"nolinkgain"`
+  - `"nolinkgain"`: the link gain left out of the coefficients, as in [[get_channels_from_rays]]
 - **`method`** *(optional)* — `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`; omitted = the method of filled links, else
   `"38.901"`; another method than that of filled links throws
 - **`seed`** *(optional)* — Master seed for empty links, as in [[init_link_states]]; with filled links only -1
@@ -2256,8 +2254,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_layout(con
     const arma::uvec &i_tx_node = i_tx_node_in.vec();
     const arma::vec &times = times_in.vec();
     qd_check_channel_args(output, mobility, overlap);
-    flags.check({"oxygen", "pathloss"});
-    const bool oxygen = flags.has("oxygen"), pathloss = flags.has("pathloss");
+    flags.check({"oxygen", "nolinkgain"});
+    const bool oxygen = flags.has("oxygen"), pathloss = !flags.has("nolinkgain");
     if (!method.empty())
         qd_check_method(method);
     layout_links local;

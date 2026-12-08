@@ -66,7 +66,7 @@ std::vector<quadriga_lib::channel<double>> serving(const quadriga_lib::layout &L
                                                    const std::string &output = "taps")
 {
     arma::umat idx;
-    auto all = quadriga_lib::get_channels_layout(L, {}, times, output, "auto", 0.5, "pathloss", "", -1, {}, &idx);
+    auto all = quadriga_lib::get_channels_layout(L, {}, times, output, "auto", 0.5, {}, "", -1, {}, &idx);
     std::vector<quadriga_lib::channel<double>> out;
     for (arma::uword c = 0; c < idx.n_cols; ++c)
         if (idx(0, c) == node[idx(1, c)])
@@ -82,7 +82,7 @@ TEST_CASE("get_channels_tr38901 - the manual path with the same seed")
     quadriga_lib::layout Lo;
     arma::umat chan_ind;
     const auto ch = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, n_ut, 7, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto", "taps",
-                                                       "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, &gain, &Lo, &chan_ind);
+                                                       "large_scale", "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, &gain, &Lo, &chan_ind);
 
     quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", n_ut, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 7);
     quadriga_lib::set_antenna(L, bs(), {});
@@ -112,7 +112,7 @@ TEST_CASE("get_channels_tr38901 - the manual path with the same seed")
     arma::mat gain2;
     quadriga_lib::layout Lo2;
     const auto ch2 = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, n_ut, 7, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto", "taps",
-                                                        "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, P, {}, {}, &gain2, &Lo2);
+                                                        "large_scale", "serving", "wrap", NAN, 0.0, 100, P, {}, {}, &gain2, &Lo2);
     quadriga_lib::layout M = quadriga_lib::generate_layout("UMa", 0, {3.5e9}, {}, {0.0}, {}, {}, {}, {}, {}, {}, "percell", 7);
     quadriga_lib::drop_terminals(M, n_ut, {}, {}, {}, {}, "percell", 7, P);
     quadriga_lib::set_antenna(M, bs(), {});
@@ -136,7 +136,7 @@ TEST_CASE("get_channels_tr38901 - UTs at given positions, before the random UTs"
     quadriga_lib::layout Lo;
     arma::umat chan_ind;
     const auto ch = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 0, 3, {}, {}, {}, {}, {}, {}, {}, "", "auto", "taps",
-                                                       "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, P, {}, {}, &gain, &Lo, &chan_ind);
+                                                       "large_scale", "serving", "wrap", NAN, 0.0, 100, P, {}, {}, &gain, &Lo, &chan_ind);
     REQUIRE(ch.size() == 3);
     CHECK(gain.n_rows == 3);
     CHECK(gain.n_cols == 57);
@@ -151,7 +151,7 @@ TEST_CASE("get_channels_tr38901 - UTs at given positions, before the random UTs"
     const arma::mat Q = {{-50.0, 0.0, 40.0}, {-20.0, 0.0, 15.0}, {1.0, 1.5, 2.0}};
     quadriga_lib::layout Lh;
     const auto ch2 = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "InH_Open", {3.5e9}, 2, 3, {}, {}, {}, {}, {}, {}, {}, "", "auto", "taps",
-                                                        "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, Q, {}, {}, nullptr, &Lh);
+                                                        "large_scale", "serving", "wrap", NAN, 0.0, 100, Q, {}, {}, nullptr, &Lh);
     CHECK(ch2.size() == 27);
     REQUIRE(Lh.rx.n_node() == 27);
     CHECK(arma::approx_equal(Lh.rx.pos.cols(0, 2), Q, "absdiff", 0.0));
@@ -160,7 +160,7 @@ TEST_CASE("get_channels_tr38901 - UTs at given positions, before the random UTs"
     // The random UTs keep the positions of the drop without placed UTs (the same stream)
     quadriga_lib::layout Lr;
     quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "InH_Open", {3.5e9}, 2, 3, {}, {}, {}, {}, {}, {}, {}, "", "auto", "taps", "large_scale",
-                                       "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, nullptr, &Lr);
+                                       "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, nullptr, &Lr);
     CHECK(arma::approx_equal(Lh.rx.pos.cols(3, 26), Lr.rx.pos, "absdiff", 0.0));
 }
 
@@ -170,7 +170,7 @@ TEST_CASE("get_channels_tr38901 - placed UTs move with the time grid; their chan
     quadriga_lib::layout Lo;
     const arma::mat P = arma::vec{200.0, 100.0, NAN};
     const auto ch = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 0, 4, {}, {0.0}, {}, {}, {NAN, NAN, 10.0}, {}, {1.0, 0.5},
-                                                       "", "auto", "taps", "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, P, {}, {},
+                                                       "", "auto", "taps", "large_scale", "serving", "wrap", NAN, 0.0, 100, P, {}, {},
                                                        nullptr, &Lo);
     REQUIRE(ch.size() == 1);
     REQUIRE(ch[0].n_snap() == 3);
@@ -183,7 +183,7 @@ TEST_CASE("get_channels_tr38901 - placed UTs move with the time grid; their chan
     auto call = [&](const arma::mat &pos, arma::mat *g)
     {
         return quadriga_lib::get_channels_tr38901({omni}, {omni}, "UMa", {3.5e9}, 0, 8, {}, {}, {}, {}, {NAN, NAN, NAN, 0.0, 0.0, 0.0}, {}, {}, "",
-                                                  "auto", "taps", "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, pos, {}, {}, g);
+                                                  "auto", "taps", "large_scale", "serving", "wrap", NAN, 0.0, 100, pos, {}, {}, g);
     };
     arma::mat g1, g2;
     const auto c1 = call(arma::mat(arma::vec{150.0, 80.0, NAN}), &g1);
@@ -201,7 +201,7 @@ TEST_CASE("get_channels_tr38901 - wrap switch: the nearest image or the real sit
     for (bool wrap : {true, false})
     {
         const auto ch = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 0, 5, {}, {0.0, NAN, 1.0}, {}, {}, {}, {}, {}, "", "auto",
-                                                           "taps", "large_scale", "serving", qdt_flags({{"pathloss", true}, {"wrap", wrap}}), NAN, 0.0, 100, P);
+                                                           "taps", "large_scale", "serving", qdt_flags({{"wrap", wrap}}), NAN, 0.0, 100, P);
         REQUIRE(ch.size() == 1);
         const double d = std::hypot(ch[0].rx_pos(0, 0) - ch[0].tx_pos(0, 0), ch[0].rx_pos(1, 0) - ch[0].tx_pos(1, 0));
         CHECK(std::abs(d - (wrap ? 133.97 : 1000.0)) < 0.01);
@@ -215,7 +215,7 @@ TEST_CASE("get_channels_tr38901 - a UT at the position of a site throws where it
     auto call = [&](const arma::mat &pos, bool wrap)
     {
         return quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 0, 1, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto", "taps",
-                                                  "large_scale", "serving", qdt_flags({{"pathloss", true}, {"wrap", wrap}}), NAN, 0.0, 100, pos);
+                                                  "large_scale", "serving", qdt_flags({{"wrap", wrap}}), NAN, 0.0, 100, pos);
     };
     arma::mat P = {{0.0, 100.0}, {0.0, 0.0}, {25.0, 1.5}};
     CHECK(qd_layout_throws([&] { call(P, true); }) ==
@@ -236,7 +236,7 @@ TEST_CASE("get_channels_tr38901 - the minimum distance applies to the random UTs
     // ut entry 1 = 50 m with a UT placed 10 m from the site: kept; the 3 random UTs keep 50 m to the nearest image
     quadriga_lib::layout Lo;
     quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 1, 6, {}, {0.0}, {}, {}, {NAN, 50.0}, {}, {}, "", "auto", "taps",
-                                       "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, arma::mat(arma::vec{10.0, 0.0, NAN}), {}, {}, nullptr,
+                                       "large_scale", "serving", "wrap", NAN, 0.0, 100, arma::mat(arma::vec{10.0, 0.0, NAN}), {}, {}, nullptr,
                                        &Lo);
     REQUIRE(Lo.rx.n_node() == 4);
     CHECK(Lo.rx.pos(0, 0) == 10.0);
@@ -266,7 +266,7 @@ TEST_CASE("get_channels_tr38901 - the first BS port with non-zero weights select
             arma::umat chan_ind;
             std::vector<quadriga_lib::channel<double>> ch;
             REQUIRE_NOTHROW(ch = quadriga_lib::get_channels_tr38901({a}, {ut()}, "UMa", {3.5e9}, 2, 7, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto", "taps",
-                                                                    rule, links, {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, &gain, nullptr, &chan_ind));
+                                                                    rule, links, "wrap", NAN, 0.0, 100, {}, {}, {}, &gain, nullptr, &chan_ind));
             const arma::uvec node = quadriga_lib::attach_terminals(L, rule, rule == "rsrp" ? quadriga_lib::generate_rays(L) : std::vector<std::vector<quadriga_lib::gbsm_rays>>(),
                                                                    0, 1, {}, nullptr, &g);
             CHECK(arma::approx_equal(gain, g, "absdiff", 1e-9));
@@ -283,7 +283,7 @@ TEST_CASE("get_channels_tr38901 - the default drop: 19 sites with wrap-around, 5
     arma::mat gain;
     arma::umat chan_ind;
     const auto ch = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 1, 31, {}, {}, {}, {}, {}, {}, {}, "", "auto", "taps",
-                                                       "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, &gain, nullptr, &chan_ind);
+                                                       "large_scale", "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, &gain, nullptr, &chan_ind);
     REQUIRE(ch.size() == 57);
     REQUIRE(gain.n_rows == 57);
     REQUIRE(gain.n_cols == 57);
@@ -300,7 +300,7 @@ TEST_CASE("get_channels_tr38901 - the layout tuples reach generate_layout")
     arma::mat gain;
     quadriga_lib::layout Lo;
     const auto ch = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 3, 5, {200.0}, {0.0, NAN, 1.0}, {}, {30.0}, {1.8}, {0.0},
-                                                       {}, "", "auto", "taps", "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, &gain, &Lo);
+                                                       {}, "", "auto", "taps", "large_scale", "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, &gain, &Lo);
     const quadriga_lib::layout L = quadriga_lib::generate_layout("UMa", 3, {3.5e9}, {200.0}, {0.0, NAN, 1.0}, {}, {30.0}, {1.8}, {0.0},
                                                                  {}, {}, "percell", 5);
     REQUIRE(ch.size() == 3);
@@ -320,7 +320,7 @@ TEST_CASE("get_channels_tr38901 - links: the serving sector, the sectors of its 
     auto call = [](const std::string &links, quadriga_lib::layout *Lo, arma::umat *idx)
     {
         return quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 1, 19, {}, {1.0, NAN, 2.0}, {}, {}, {}, {}, {}, "", "auto", "taps",
-                                                  "large_scale", links, {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, nullptr, Lo, idx);
+                                                  "large_scale", links, "wrap", NAN, 0.0, 100, {}, {}, {}, nullptr, Lo, idx);
     };
     quadriga_lib::layout L1, L2, L3;
     arma::umat i1, i2, i3;
@@ -332,7 +332,7 @@ TEST_CASE("get_channels_tr38901 - links: the serving sector, the sectors of its 
     // "all": the channels of get_channels_layout of the returned layout (empty pairing), BS node fastest, then UT
     CHECK(L3.pairing.is_empty());
     arma::umat ia;
-    CHECK(diff(all, quadriga_lib::get_channels_layout(L3, {}, {}, "taps", "auto", 0.5, "pathloss", "", -1, {}, &ia)) == "");
+    CHECK(diff(all, quadriga_lib::get_channels_layout(L3, {}, {}, "taps", "auto", 0.5, {}, "", -1, {}, &ia)) == "");
     CHECK(qd_layout_same_int(arma::umat(i3.rows(0, 2)), ia));
     for (arma::uword u = 0; u < 14; ++u) // The serving channels are among them
     {
@@ -378,7 +378,7 @@ TEST_CASE("get_channels_tr38901 - forced LOS and NLOS states")
         // Outdoor UTs: a LOS link has a path of type 0 (LOS) with power, an NLOS link none
         quadriga_lib::layout Lo;
         const auto ch = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMi", {3.5e9}, 3, 21, {}, {0.0}, {}, {}, {}, {0.0}, {}, "", los, "rays",
-                                                           "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, nullptr, &Lo);
+                                                           "large_scale", "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, nullptr, &Lo);
         REQUIRE(Lo.links.n_link() > 0);
         CHECK(arma::all(Lo.links.los == (los == "los" ? 1u : 0u)));
         REQUIRE(ch.size() == 9);
@@ -407,7 +407,7 @@ TEST_CASE("get_channels_tr38901 - forced LOS and NLOS states")
         // exactly for the UTs in buildings
         quadriga_lib::layout Li;
         quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMi", {3.5e9}, 10, 21, {}, {0.0}, {}, {}, {}, {}, {}, "", los, "taps",
-                                           "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, nullptr, &Li);
+                                           "large_scale", "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, nullptr, &Li);
         arma::uword n_building = 0;
         for (arma::uword l = 0; l < Li.links.n_link(); ++l)
         {
@@ -433,10 +433,10 @@ TEST_CASE("get_channels_tr38901 - chan_ind names the BS sector, UT, frequency an
         quadriga_lib::layout Lo;
         const arma::vec fc = links == "all" ? arma::vec{3.5e9} : arma::vec{3.5e9, 6.0e9};
         const auto ch = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", fc, 1, 5, {}, {1.0, NAN, 2.0}, {}, {}, {}, {}, {}, "", "auto",
-                                                           "taps", "large_scale", links, qdt_flags({{"pathloss", true}, {"uplink", uplink}, {"wrap", true}}), NAN, 0.0, 100, {}, {}, {}, nullptr, &Lo, &chan_ind);
+                                                           "taps", "large_scale", links, qdt_flags({{"uplink", uplink}, {"wrap", true}}), NAN, 0.0, 100, {}, {}, {}, nullptr, &Lo, &chan_ind);
         if (links == "serving")
             CHECK(diff(ch, quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", fc, 1, 5, {}, {1.0, NAN, 2.0}, {}, {}, {}, {}, {}, "",
-                                                              "auto", "taps", "large_scale", links)) == "");
+                                                              "auto", "taps", "large_scale", links, "wrap")) == "");
         const qd_layout_site_list site = qd_layout_sites(Lo.tx), term = qd_layout_sites(Lo.rx);
         REQUIRE(site.name.size() == 7);
         REQUIRE(term.name.size() == 14);
@@ -468,22 +468,22 @@ TEST_CASE("get_channels_tr38901 - the RSRP rule as attach_terminals with the ray
         arma::umat chan_ind, idx;
         quadriga_lib::layout L2;
         const auto c2 = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {60.0e9}, 1, 3, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto", "taps", "rsrp",
-                                                           links, qdt_flags({{"pathloss", true}, {"oxygen", oxygen}, {"wrap", true}}), NAN, 0.0, 100, {}, {}, {}, &gain2, &L2, &chan_ind);
+                                                           links, qdt_flags({{"oxygen", oxygen}, {"wrap", true}}), NAN, 0.0, 100, {}, {}, {}, &gain2, &L2, &chan_ind);
         const auto rays = quadriga_lib::generate_rays(L2);
         const arma::uvec n2 = quadriga_lib::attach_terminals(L2, "rsrp", rays, 0, 0, qdt_flags({{"oxygen", oxygen}}), nullptr, &g2);
         CHECK(arma::approx_equal(gain2, g2, "absdiff", 1e-10));
-        const auto ref = quadriga_lib::get_channels_from_rays(L2, rays, {}, links == "serving" ? n2 : arma::uvec(), {}, "taps", "auto", 0.5, qdt_flags({{"oxygen", oxygen}, {"pathloss", true}}), &idx);
+        const auto ref = quadriga_lib::get_channels_from_rays(L2, rays, {}, links == "serving" ? n2 : arma::uvec(), {}, "taps", "auto", 0.5, qdt_flags({{"oxygen", oxygen}}), &idx);
         CHECK(diff(c2, ref) == "");
         CHECK(qd_layout_same_int(arma::umat(chan_ind.rows(0, 2)), idx));
     }
 }
 
-TEST_CASE("get_channels_tr38901 - pathloss false, the output rays and the uplink")
+TEST_CASE("get_channels_tr38901 - nolinkgain, the output rays and the uplink")
 {
     auto call = [](bool pathloss, bool uplink)
     {
         return quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 1, 9, {}, {0.0}, {}, {}, {}, {}, {0.002, 1e-3}, "", "auto", "rays",
-                                                  "large_scale", "serving", qdt_flags({{"pathloss", pathloss}, {"uplink", uplink}, {"wrap", true}}));
+                                                  "large_scale", "serving", qdt_flags({{"nolinkgain", !pathloss}, {"uplink", uplink}, {"wrap", true}}));
     };
     const auto dn = call(true, false), off = call(false, false), up = call(true, true);
     REQUIRE(dn.size() == 3);
@@ -540,12 +540,12 @@ TEST_CASE("get_channels_tr38901 - oxygen in the attachment and the channels, off
         const auto rays = quadriga_lib::generate_rays(L);
         auto manual = [&](bool oxygen, bool pathloss, const arma::uvec &node, arma::umat *idx = nullptr)
         {
-            return quadriga_lib::get_channels_from_rays(L, rays, {}, node, {}, "taps", "auto", 0.5, qdt_flags({{"oxygen", oxygen}, {"pathloss", pathloss}}), idx);
+            return quadriga_lib::get_channels_from_rays(L, rays, {}, node, {}, "taps", "auto", 0.5, qdt_flags({{"oxygen", oxygen}, {"nolinkgain", !pathloss}}), idx);
         };
         auto call = [&](bool pathloss, bool oxygen, arma::mat *gain, quadriga_lib::layout *Lo, arma::umat *idx)
         {
             return quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", fc, 1, 27, {}, {1.0, NAN, 1.0}, {}, {}, {}, {}, {}, "", "auto", "taps", rule,
-                                                      "serving", qdt_flags({{"pathloss", pathloss}, {"oxygen", oxygen}, {"wrap", true}}), NAN, 0.0, 100, {}, {}, {}, gain, Lo, idx);
+                                                      "serving", qdt_flags({{"nolinkgain", !pathloss}, {"oxygen", oxygen}, {"wrap", true}}), NAN, 0.0, 100, {}, {}, {}, gain, Lo, idx);
         };
         arma::uvec node[2];
         arma::mat gain[2];
@@ -567,8 +567,8 @@ TEST_CASE("get_channels_tr38901 - oxygen in the attachment and the channels, off
         }
         CHECK(arma::any(node[0] != node[1]));
         CHECK((gain[0] - gain[1]).min() > 0.0);
-        CHECK(diff(quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", fc, 1, 27, {}, {1.0, NAN, 1.0}, {}, {}, {}, {}, {}, "", "auto", "taps", rule),
-                   ref[0]) == ""); // the default
+        CHECK(diff(quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", fc, 1, 27, {}, {1.0, NAN, 1.0}, {}, {}, {}, {}, {}, "", "auto", "taps", rule,
+                   "serving", "wrap"), ref[0]) == ""); // no oxygen by default
 
         // Without the link gain, the loss stays in gain_dB and in the channels
         arma::mat g;
@@ -592,7 +592,7 @@ TEST_CASE("get_channels_tr38901 - oxygen attenuates each path at the frequency o
         for (int on = 0; on < 2; ++on)
             ch[on] = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {60.0e9, 65.0e9}, 1, 27, {}, {0.0}, {}, {}, {}, {},
                                                         site ? arma::vec{0.002, 1e-3} : arma::vec(), "", "auto", "rays", "large_scale", site ? "site" : "all",
-                                                        qdt_flags({{"pathloss", true}, {"uplink", site}, {"oxygen", on == 1}, {"wrap", true}}), NAN, 0.0, 100, {}, {}, {}, &gain[on], &Lo);
+                                                        qdt_flags({{"uplink", site}, {"oxygen", on == 1}, {"wrap", true}}), NAN, 0.0, 100, {}, {}, {}, &gain[on], &Lo);
         const arma::mat img = qd_layout_images(Lo.wrap);
         REQUIRE(Lo.links.n_link() == 3);
         for (arma::uword l = 0; l < 3; ++l)
@@ -631,7 +631,7 @@ TEST_CASE("get_channels_tr38901 - config_dirs comes before the shipped scenario 
     F.write(name, std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
     quadriga_lib::layout Lo;
     quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 1, 7, {}, {0.0}, {}, {}, {}, {0.0}, {}, "", "nlos", "taps", "large_scale", "serving",
-                                       {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {F.dir}, nullptr, &Lo);
+                                       "wrap", NAN, 0.0, 100, {}, {}, {F.dir}, nullptr, &Lo);
     bool found = false;
     for (const std::string &fn : Lo.links.conf_files)
         found = found || (fn.find(F.dir) != std::string::npos && fn.find(name) != std::string::npos);
@@ -646,7 +646,7 @@ TEST_CASE("get_channels_tr38901 - scenpar overrides the scenario parameters of a
                    arma::umat *ci = nullptr)
     {
         return quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 0, 1, {}, {0.0}, {}, {}, {}, {0.0}, {}, "", "los", "rays",
-                                                  "large_scale", "serving", "pathloss", NAN, 0.0, 100, P, sp, dirs, nullptr, Lo, ci);
+                                                  "large_scale", "serving", {}, NAN, 0.0, 100, P, sp, dirs, nullptr, Lo, ci);
     };
 
     // The LOS path and its ground reflection; NumClusters alone lowers NumClusters_min of UMa_LOS (11) to 1
@@ -695,7 +695,7 @@ TEST_CASE("get_channels_tr38901 - scenpar overrides the scenario parameters of a
         G.tx.scenpar_override["NumClusters_min"] = m;
     };
     auto layout_throws = [&]
-    { return qd_layout_throws([&] { quadriga_lib::get_channels_layout(G, {}, {}, "taps", "auto", 0.5, "pathloss", "", 1); }); };
+    { return qd_layout_throws([&] { quadriga_lib::get_channels_layout(G, {}, {}, "taps", "auto", 0.5, {}, "", 1); }); };
     set_min(5.0);
     CHECK(layout_throws() == "Site 'BS2': Value of 'NumClusters_min' must not exceed 'NumClusters'.");
     set_min(1.0);
@@ -713,7 +713,7 @@ TEST_CASE("get_channels_tr38901 - several frequencies use the method 38.901_MF")
     quadriga_lib::layout Lo;
     arma::umat chan_ind;
     const auto ch = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9, 28.0e9}, 1, 13, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto",
-                                                       "taps", "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, nullptr, &Lo, &chan_ind);
+                                                       "taps", "large_scale", "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, nullptr, &Lo, &chan_ind);
     CHECK(Lo.links.method == "38.901_MF");
     REQUIRE(ch.size() == 6);
     for (arma::uword c = 0; c < 6; ++c)
@@ -736,9 +736,9 @@ TEST_CASE("get_channels_tr38901 - one UT array per frequency gives the grip loss
     const arma::vec fc = {7.0e9, 15.0e9}, loss_dB = {7.8, 3.3};
     arma::mat g0, g1;
     const auto c0 = quadriga_lib::get_channels_tr38901({bs()}, {u0}, "UMi", fc, 1, 17, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto", "taps",
-                                                       "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, &g0);
+                                                       "large_scale", "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, &g0);
     const auto c1 = quadriga_lib::get_channels_tr38901({bs()}, {ut_grip(7.0e9, 3), ut_grip(15.0e9, 3)}, "UMi", fc, 1, 17, {}, {0.0}, {}, {}, {},
-                                                       {}, {}, "", "auto", "taps", "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, &g1);
+                                                       {}, {}, "", "auto", "taps", "large_scale", "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, &g1);
     // One grip array is used unchanged at both bands: the loss of its own band (7 GHz) at all channels
     const auto c2 = quadriga_lib::get_channels_tr38901({bs()}, {ut_grip(7.0e9, 3)}, "UMi", fc, 1, 17, {}, {0.0});
     REQUIRE(c0.size() == 6);
@@ -759,9 +759,9 @@ TEST_CASE("get_channels_tr38901 - one array, or the same array per frequency, gi
 {
     arma::mat g0, g1;
     const auto c0 = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9, 28.0e9}, 1, 13, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto",
-                                                       "taps", "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, &g0);
+                                                       "taps", "large_scale", "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, &g0);
     const auto c1 = quadriga_lib::get_channels_tr38901({bs(), bs()}, {ut(), ut()}, "UMa", {3.5e9, 28.0e9}, 1, 13, {}, {0.0}, {}, {}, {}, {},
-                                                       {}, "", "auto", "taps", "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, &g1);
+                                                       {}, "", "auto", "taps", "large_scale", "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, &g1);
     REQUIRE(c0.size() == 6);
     CHECK(diff(c1, c0) == "");
     CHECK(arma::approx_equal(g1, g0, "absdiff", 1e-12));
@@ -777,7 +777,7 @@ TEST_CASE("get_channels_tr38901 - the BS port of the attachment comes from the a
     {
         arma::mat g;
         quadriga_lib::get_channels_tr38901(a, {ut()}, "UMa", {3.5e9, 28.0e9}, 1, 7, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto", "taps", "large_scale",
-                                           "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, &g);
+                                           "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, &g);
         return g;
     };
     const arma::mat g_off = gain({off}), g_on = gain({on});
@@ -796,7 +796,7 @@ TEST_CASE("get_channels_tr38901 - seeds repeat a call; indoor presets and preset
     auto call = [](arma::sword seed, quadriga_lib::layout *Lo)
     {
         return quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "InH_Open", {3.5e9}, 1, seed, {}, {}, {}, {}, {}, {}, {}, "", "auto", "taps",
-                                                  "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, {}, {}, {}, nullptr, Lo);
+                                                  "large_scale", "serving", "wrap", NAN, 0.0, 100, {}, {}, {}, nullptr, Lo);
     };
     quadriga_lib::layout L1, L2;
     const auto a = call(17, nullptr), b = call(17, nullptr);
@@ -815,7 +815,7 @@ TEST_CASE("get_channels_tr38901 - the method, bandwidth and n_ray_max reach the 
     {
         quadriga_lib::layout Lo;
         const auto ch = quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMi", fc, 1, 5, {}, {0.0}, {}, {}, {}, {}, {}, method, "auto", "taps",
-                                                           "large_scale", "serving", {"pathloss", "wrap"}, NAN, bw, n_max, {}, {}, {}, nullptr, &Lo);
+                                                           "large_scale", "serving", "wrap", NAN, bw, n_max, {}, {}, {}, nullptr, &Lo);
         CHECK(ch.size() == 3 * fc.n_elem);
         return Lo.links;
     };
@@ -836,18 +836,18 @@ TEST_CASE("get_channels_tr38901 - input validation")
     {
         return qd_layout_throws([&]
                                 { quadriga_lib::get_channels_tr38901({bs()}, {ut()}, scenario, {3.5e9}, n_ut, 1, {}, grid, {}, {}, {}, indoor,
-                                                                     time_grid, "", los, output, attach, "serving", {"pathloss", "wrap"}, o2i); });
+                                                                     time_grid, "", los, output, attach, "serving", "wrap", o2i); });
     };
     const arma::vec g0 = {0.0};
     CHECK(thr("UMa", 1, g0, {}, {}, "auto", "taps", "large_scale", NAN) == "");
     CHECK(thr("UMa", 0, g0, {}, {}, "auto", "taps", "large_scale", NAN) == "Input 'n_ut' must be at least 1 when 'ut_pos' is empty.");
     CHECK(qd_layout_throws([&] { quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 1, 1, {}, g0, {}, {}, {}, {}, {}, "", "auto", "taps",
-                                                                    "large_scale", "serving", {"pathloss", "wrap", "bogus"}); }) ==
-          "Input 'flags' has the unknown flag 'bogus'; allowed: 'pathloss', 'uplink', 'oxygen', 'wrap', 'sns'.");
+                                                                    "large_scale", "serving", {"wrap", "bogus"}); }) ==
+          "Input 'flags' has the unknown flag 'bogus'; allowed: 'nolinkgain', 'uplink', 'oxygen', 'wrap', 'sns'.");
     auto pos = [](const arma::mat &P)
     {
         return qd_layout_throws([&] { quadriga_lib::get_channels_tr38901({bs()}, {ut()}, "UMa", {3.5e9}, 0, 1, {}, {0.0}, {}, {}, {}, {}, {}, "", "auto",
-                                                                         "taps", "large_scale", "serving", {"pathloss", "wrap"}, NAN, 0.0, 100, P); });
+                                                                         "taps", "large_scale", "serving", "wrap", NAN, 0.0, 100, P); });
     };
     CHECK(pos(arma::mat{{10.0, 20.0}, {5.0, 5.0}}) == "Input 'ut_pos' must have 3 rows (x, y, z), but has 2.");
     CHECK(pos(arma::mat(arma::vec{NAN, 5.0, 1.5})) == "Input 'ut_pos' must have finite x and y, and a finite or NaN z.");
@@ -898,7 +898,7 @@ TEST_CASE("get_channels_tr38901 - sns: visibility regions at the BS arrays")
     quadriga_lib::layout lo;
     const auto c0 = quadriga_lib::get_channels_tr38901({panel}, {ut1}, "UMi", {3.5e9}, 3, 5, {}, {0});
     const auto c1 = quadriga_lib::get_channels_tr38901({panel}, {ut1}, "UMi", {3.5e9}, 3, 5, {}, {0}, {}, {}, {}, {}, {}, "",
-                                                       "auto", "taps", "large_scale", "serving", {"pathloss", "wrap", "sns"},
+                                                       "auto", "taps", "large_scale", "serving", {"wrap", "sns"},
                                                        NAN, 0.0, 100, {}, {}, {}, nullptr, &lo);
     CHECK(lo.links.sns);
     REQUIRE(c0.size() == c1.size());
@@ -911,7 +911,7 @@ TEST_CASE("get_channels_tr38901 - sns: visibility regions at the BS arrays")
     CHECK(d > 1e-3);
     const auto s0 = quadriga_lib::get_channels_tr38901({ut1}, {ut1}, "UMi", {3.5e9}, 3, 5, {}, {0});
     const auto s1 = quadriga_lib::get_channels_tr38901({ut1}, {ut1}, "UMi", {3.5e9}, 3, 5, {}, {0}, {}, {}, {}, {}, {}, "",
-                                                       "auto", "taps", "large_scale", "serving", {"pathloss", "wrap", "sns"});
+                                                       "auto", "taps", "large_scale", "serving", {"wrap", "sns"});
     REQUIRE(s0.size() == s1.size());
     double e = 0.0;
     for (size_t i = 0; i < s0.size(); ++i)

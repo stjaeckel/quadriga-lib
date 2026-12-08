@@ -38,11 +38,11 @@ channels, chan_ind = quadriga_lib.layout.get_channels_layout( layout, *, i_tx_no
 - **`mobility`** — `"phase"`, `"drift"` or `"auto"`; default: `"auto"`
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = `["pathloss"]`; a given list replaces the default list
-  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays without
-    `"pathloss"`
-  - `"pathloss"`: the link gain in the coefficients, as in [[get_channels_from_rays]]
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
+  default: none
+  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays with
+    `"nolinkgain"`
+  - `"nolinkgain"`: the link gain left out of the coefficients, as in [[get_channels_from_rays]]
 - **`method`** — `"38.901"`, `"38.901_MF"`, `"38.901_LB"`, `"38.901_MF_LB"` or `"quadriga"`; `""` = the method of filled links, else `"38.901"`; another
   method than that of filled links raises an error; default: `""`
 - **`seed`** — Master seed for empty links, as in [[init_link_states]]; with filled links only -1; default: -1
@@ -102,7 +102,7 @@ py::tuple get_channels_layout(const py::dict &layout,
     const auto lay = qd_python_dict2layout(layout, true, "layout", strict);
     const auto i_tx_node_a = qd_python_numpy2arma_Col<arma::uword>(i_tx_node, true, false, "i_tx_node");
     const auto times_a = qd_python_numpy2arma_Col<double>(times, true);
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"pathloss"}, "flags");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
     const auto config_dirs_v = qd_pl_config_dirs(config_dirs);
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
@@ -408,12 +408,12 @@ channels, chan_ind = quadriga_lib.layout.get_channels_from_rays( layout, rays, *
   `"quadriga"`); default: `"auto"`
 - **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
   centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = `["pathloss"]`; a given list replaces the default list
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
+  default: none
   - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1
   - `"absolute"`: include the LOS delay in all delays
-  - `"pathloss"`: the link gain in the coefficients; without it the link gain is left out (0 dB), so the coefficients
-    have no path loss, O2I loss and shadow fading; the K-factor ratio stays
+  - `"nolinkgain"`: the link gain is left out of the coefficients (0 dB), so they have no path loss, O2I loss and
+    shadow fading; the K-factor ratio stays
 - **`stack`** — Snapshot layout of the channels as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
@@ -478,7 +478,7 @@ py::tuple get_channels_from_rays(const py::dict &layout,
     const auto i_link_a = qd_python_numpy2arma_Col<arma::uword>(i_link, true, false, "i_link");
     const auto i_tx_node_a = qd_python_numpy2arma_Col<arma::uword>(i_tx_node, true, false, "i_tx_node");
     const auto times_a = qd_python_numpy2arma_Col<double>(times, true);
-    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {"pathloss"}, "flags");
+    const quadriga_lib::flag_list flags_l = qd_python_flags(flags, {}, "flags");
     const bool stack_b = qd_python_flag(stack, false, "stack");
 
     arma::umat chan_ind;

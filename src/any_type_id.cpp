@@ -22,7 +22,7 @@ Armadillo object.
 | `double_list` | Parameter tuples, frequency lists, values given once or per item | A `vec`, a single value (`3.5e9`), a brace list, a `std::vector` or Armadillo vector of any number type; NaN and Inf are kept |
 | `double_mat` | Positions, orientations, small tables | An Armadillo matrix of any number type, a brace list (one row) or nested brace lists (rows of equal length); a `vec` is a column; an input of size `[3, n]` also takes one row `[1, 3]`, e.g. `{0, 0, 1.5}` |
 | `double_cube` | Tables with slices (`steer` of [[generate_antenna]]) | As `double_mat`, or an Armadillo cube |
-| `flag_list` | `flags` | One name (`"uplink"`), a brace list (`{"oxygen", "pathloss"}`) or a `std::vector<std::string>`; unknown and repeated names throw |
+| `flag_list` | `flags` | One name (`"uplink"`), a brace list (`{"oxygen", "nolinkgain"}`) or a `std::vector<std::string>`; unknown and repeated names throw |
 SECTION_DESC!*/
 
 /*!MD

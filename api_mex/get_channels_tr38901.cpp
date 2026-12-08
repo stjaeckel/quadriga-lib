@@ -71,17 +71,16 @@ Simulation settings:
 - **`links`** — Which links are returned: `'serving'`, the serving sector of each UT; `'site'`, all sectors of its
   serving site; `'all'`, all BS sectors, e.g. for interference studies (Outputs); default: `'serving'`
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
-  notes](mex_api.html#sec-general-usage-notes)); default (omitted or `[]`): `{'pathloss', 'wrap'}`; `{}` = none; a given
-  list replaces the default list
-  - `'pathloss'`: path loss, building loss and shadow fading in the channels; without it, the power is that of the
+  notes](mex_api.html#sec-general-usage-notes)); default: none
+  - `'nolinkgain'`: no path loss, building loss and shadow fading in the channels, so the power is that of the
     antennas and the small-scale fading; `gain_dB` and the serving sector always include them
   - `'uplink'`: the uplink, with the UT as Tx (Notes)
   - `'oxygen'`: the oxygen absorption of TR 38.901 clause 7.6.1 (52 to 68 GHz) in `gain_dB` and the serving sector
-    (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays without
-    `'pathloss'`
-  - `'wrap'`: wrap-around images; without it (`layout` without wrap vectors), each link uses the real site, e.g. for the
-    power along a line from one site; the random UTs are still dropped in the cells of the site cluster; no effect for
-    InH and InF
+    (first frequency) and in the channels (each frequency); it is not part of the link gain, so it stays with
+    `'nolinkgain'`
+  - `'wrap'`: wrap-around images, as in the system-level calibration of TR 38.901; without it (`layout` without wrap
+    vectors), each link uses the real site; the random UTs are still dropped in the cells of the site cluster; no effect
+    for InH and InF
   - `'sns'`: visibility regions at the BS arrays (spatial non-stationarity at the TRP, TR 38.901 clause 7.6.14.1.3; flag
     `'sns'` of [[init_link_states]]) in the channels and, with `attach` = `'rsrp'`, in the choice of the serving sector
 - **`o2i_low`** — Share of buildings with the low-loss model of the building penetration loss, in [0, 1];
@@ -136,15 +135,15 @@ chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 10, 1 );
 % One site, 100 ms
 chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMi', 3.5e9, 10, 1, [], 0, [], [], [], [], 0.1 );
 
-% 4 outdoor UTs on a line from the site (input 23, ut_pos), without wrap-around (input 19, flags)
+% 4 outdoor UTs on a line from the site (input 23, ut_pos)
 P = [ 50, 100, 200, 400; 0, 0, 0, 0; 1.5, 1.5, 1.5, 1.5 ];
 chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], 0, [], '', ...
-    [], [], [], [], 'pathloss', [], [], [], P );
+    [], [], [], [], [], [], [], [], P );
 
 % The LOS path and its ground reflection (TR 38.901 clause 7.6.8) without shadow fading (input 24, scenpar)
 sp = struct( 'GR_enabled', 1, 'NumClusters', 1, 'SF_sigma', 0 );
 chan = quadriga_lib.get_channels_tr38901( bs, ut, 'UMa', 3.5e9, 0, 1, [], 0, [], [], [], 0, [], '', ...
-    'los', [], [], [], 'pathloss', [], [], [], P, sp );
+    'los', [], [], [], [], [], [], [], P, sp );
 ```
 
 ## Notes:
@@ -229,7 +228,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const std::string output = (nrhs < 16) ? std::string("taps") : qd_mex_get_string(prhs[15], "taps", "output");
     const std::string attach = (nrhs < 17) ? std::string("large_scale") : qd_mex_get_string(prhs[16], "large_scale", "attach");
     const std::string links = (nrhs < 18) ? std::string("serving") : qd_mex_get_string(prhs[17], "serving", "links");
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 19) ? nullptr : prhs[18], {"pathloss", "wrap"}, "flags");
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 19) ? nullptr : prhs[18], {}, "flags");
     const double o2i_low = (nrhs < 20) ? NAN : qd_mex_get_scalar<double>(prhs[19], "o2i_low", NAN);
     const double bandwidth = (nrhs < 21) ? 0.0 : qd_mex_get_scalar<double>(prhs[20], "bandwidth", 0.0);
     const arma::uword n_ray_max = (nrhs < 22) ? 100 : qd_mex_get_scalar<arma::uword>(prhs[21], "n_ray_max", 100);

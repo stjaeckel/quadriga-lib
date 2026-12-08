@@ -259,7 +259,7 @@ namespace quadriga_lib
         const std::string &output = "taps",                  // "taps" or "rays"
         const std::string &mobility = "auto",                // "phase", "drift" or "auto" (phase for the TR methods, drift for quadriga)
         double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
-        const flag_list &flags = {"pathloss"},              // Options "oxygen" (TR 38.901 clause 7.6.1, also without the link gain), "pathloss" (path loss, O2I loss and shadow fading in the coefficients)
+        const flag_list &flags = {},                         // Options "oxygen" (TR 38.901 clause 7.6.1, also with "nolinkgain"), "nolinkgain" (no path loss, O2I loss and shadow fading in the coefficients)
         const std::string &method = "",                      // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"; "" = method of layout.links, else "38.901"
         arma::sword seed = -1,                               // Master seed if layout.links is empty; -1 = layout.seed, else the system random device
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder; unused with filled links
@@ -304,7 +304,7 @@ namespace quadriga_lib
         const std::string &output = "taps",                  // "taps" or "rays"
         const std::string &mobility = "auto",                // "phase", "drift" or "auto"; "drift" needs rays with scatterers
         double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
-        const flag_list &flags = {"pathloss"},              // Options "oxygen" (TR 38.901 clause 7.6.1), "absolute" (LOS delay in all delays), "pathloss" (path loss, O2I loss and shadow fading in the coefficients)
+        const flag_list &flags = {},                         // Options "oxygen" (TR 38.901 clause 7.6.1), "absolute" (LOS delay in all delays), "nolinkgain" (no path loss, O2I loss and shadow fading in the coefficients)
         arma::umat *chan_ind = nullptr);                     // Optional output: Tx node, Rx node and frequency of each channel, 0-based, [3, n_channel]
 
     // Serving Tx node of each terminal by the large-scale gain or by RSRP; returns the Tx node per Rx terminal (i_tx_node), 0-based, [n_rx_terminal]
@@ -353,7 +353,7 @@ namespace quadriga_lib
         const std::string &output = "taps",                  // "taps" or "rays"
         const std::string &attach = "large_scale",           // Serving sector by "large_scale" or "rsrp"
         const std::string &links = "serving",                // Links returned: "serving" (sector), "site" (its sectors) or "all"
-        const flag_list &flags = {"pathloss", "wrap"},      // Options "pathloss" (path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images)
+        const flag_list &flags = {},                         // Options "nolinkgain" (no path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images)
         double o2i_low = NAN,                                // Share of the low-loss building model, 0 to 1; NaN = family value
         double bandwidth = 0.0,                              // Bandwidth in [Hz] for the rays per cluster of the _LB methods (init_link_states); 0 = array size only
         arma::uword n_ray_max = 100,                         // Upper limit of the rays per cluster of the _LB methods
