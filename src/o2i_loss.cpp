@@ -48,7 +48,7 @@ arma::mat quadriga_lib::o2i_loss(
   - `high`: high-loss building (IRR glass and concrete), Table 7.4.3-2
   - `low_A`: low-loss A model (standard glass and plywood), Table 7.4.3-2, for SMa
   - `36.873`: the building model of TR 36.873, kept in Table 7.4.3-3 for UMa and UMi single-frequency simulations below
-    6 GHz
+    6 GHz; the TR draws its indoor distance per link, not per UT: pass one row of `rnd` per link to follow it
   - `car`: car penetration loss, clause 7.4.3.2
   - `car_metal`: car with metallized windows, clause 7.4.3.2
 - **`weights`** — Share of the UTs per model, the probability that a UT gets it; a choice of the user (TR 38.901 clause
