@@ -99,9 +99,9 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(ch[0]["rx_pos"], [[100] * 3, [0, 2, 4], [1.5] * 3], atol=1e-12, rtol=0)  # U1 moves 2 m/s north
         chs, _ = quadriga_lib.layout.get_channels_layout(L2, times=np.array([0, 1, 2], dtype=np.float32), stack=True)
         self.assertEqual(chs[0]["coeff"].shape[3], 3)
-        ch, _ = quadriga_lib.layout.get_channels_layout(L2, output="rays")
+        ch, _ = quadriga_lib.layout.get_channels_layout(L2, flags="rays")
         self.assertIn("path_gain", ch[0])
-        chp, _ = quadriga_lib.layout.get_channels_layout(L2, times=[0, 1], method="38.901", mobility="phase", overlap=0.2)
+        chp, _ = quadriga_lib.layout.get_channels_layout(L2, times=[0, 1], method="38.901", flags="phase", overlap=0.2)
         self.assertEqual(len(chp[0]["coeff"]), 2)
         chq, _ = quadriga_lib.layout.get_channels_layout(L, method="quadriga", seed=5)  # another method needs empty links
         self.assertEqual(len(chq), 8)
@@ -110,8 +110,7 @@ class test_case(unittest.TestCase):
         self.assertFalse(np.array_equal(ch5[0]["coeff"][0], ch6[0]["coeff"][0]))  # another seed, other channels
         chd, _ = quadriga_lib.layout.get_channels_layout(L, seed=5, config_dirs=[])
         self.assertTrue(same(chd, ch5))
-        chn, _ = quadriga_lib.layout.get_channels_layout(L, times=None, output="taps", method="", mobility="auto", overlap=0.5,
-                                                         seed=np.int8(5), config_dirs=None, stack=None)  # the defaults
+        chn, _ = quadriga_lib.layout.get_channels_layout(L, times=None, method="", overlap=0.5, seed=np.int8(5), config_dirs=None, stack=None)  # the defaults
         self.assertTrue(same(chn, ch5))
         Lo = quadriga_lib.layout.set_antenna(L, "omni")  # an omni-directional Tx antenna has one port
         cho, _ = quadriga_lib.layout.get_channels_layout(Lo, seed=5)
@@ -202,8 +201,8 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.get_channels_layout(L, stack=1)
         with self.assertRaises(ValueError):  # config_dirs must be str or a list of str
             quadriga_lib.layout.get_channels_layout(L, config_dirs=5)
-        with self.assertRaisesRegex(ValueError, "output"):  # C++
-            quadriga_lib.layout.get_channels_layout(L2, output="foo")
+        with self.assertRaisesRegex(ValueError, "Flags 'phase' and 'drift' cannot be combined."):  # C++
+            quadriga_lib.layout.get_channels_layout(L2, flags=["phase", "drift"])
         with self.assertRaisesRegex(ValueError, "38.901"):  # C++: another method than that of the links
             quadriga_lib.layout.get_channels_layout(L2, method="quadriga")
         with self.assertRaisesRegex(ValueError, "Unknown key 'foo' in 'layout.links'"):

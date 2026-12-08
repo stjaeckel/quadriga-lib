@@ -121,12 +121,12 @@ class test_case(unittest.TestCase):
         chs, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, times=[0, 1, 2], stack=True)  # one array with the snapshot last
         self.assertEqual(chs[0]["coeff"].shape, ch[0]["coeff"][0].shape + (3,))
         npt.assert_array_equal(chs[0]["coeff"][..., 1], ch[0]["coeff"][1])
-        ch, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, output="rays")
+        ch, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags="rays")
         self.assertIn("path_gain", ch[0])
         self.assertEqual(ch[0]["path_gain"][0].shape[0], ch[0]["coeff"][0].shape[2])
         rs = quadriga_lib.layout.generate_rays(L2, flags=["scatterers"])
-        chd, _ = quadriga_lib.layout.get_channels_from_rays(L2, rs, times=[0, 1, 2], mobility="drift")  # needs the scatterers
-        chp, _ = quadriga_lib.layout.get_channels_from_rays(L2, rs, times=[0, 1, 2], mobility="phase")
+        chd, _ = quadriga_lib.layout.get_channels_from_rays(L2, rs, times=[0, 1, 2], flags="drift")  # needs the scatterers
+        chp, _ = quadriga_lib.layout.get_channels_from_rays(L2, rs, times=[0, 1, 2], flags="phase")
         self.assertEqual(chp[0]["coeff"][0].shape, chd[0]["coeff"][0].shape)
         cho, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=["oxygen"])
         self.assertEqual(len(cho), 8)
@@ -138,8 +138,7 @@ class test_case(unittest.TestCase):
         ch, chan_ind = quadriga_lib.layout.get_channels_from_rays(Lp, rays)
         self.assertEqual([c["name"] for c in ch], ["B_U1", "B_U1"])
         npt.assert_array_equal(chan_ind, [[1, 1], [0, 0], [0, 1]])
-        ch, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, i_link=None, times=None, output="taps", mobility="auto", flags=None,
-                                                      overlap=0.5, stack=None)  # the defaults
+        ch, _ = quadriga_lib.layout.get_channels_from_rays(L2, rays, i_link=None, times=None, flags=None, overlap=0.5, stack=None)  # the defaults
         self.assertEqual(len(ch), 8)
 
     def test_i_tx_node(self):
@@ -181,7 +180,7 @@ class test_case(unittest.TestCase):
         rays_before, L2_before = copy.deepcopy(rays), copy.deepcopy(L2)
         re = [[dict(r) for r in link] for link in rays]
         re[0][0]["power"] = np.zeros_like(re[0][0]["power"])  # an edited ray set: no power in band 0 of link 0
-        ch, _ = quadriga_lib.layout.get_channels_from_rays(L2, re, output="rays")
+        ch, _ = quadriga_lib.layout.get_channels_from_rays(L2, re, flags="rays")
         npt.assert_array_equal(ch[0]["path_gain"][0], 0)
         self.assertTrue(np.any(ch[2]["path_gain"][0] > 0))
         self.assertTrue(same(rays, rays_before))  # the rays and the layout of the caller stay unchanged
@@ -219,10 +218,10 @@ class test_case(unittest.TestCase):
             quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=1)
         with self.assertRaisesRegex(ValueError, "rays"):  # C++: one entry per link of i_link
             quadriga_lib.layout.get_channels_from_rays(L2, rays, i_link=[1])
-        with self.assertRaisesRegex(ValueError, "output"):  # C++
-            quadriga_lib.layout.get_channels_from_rays(L2, rays, output="foo")
+        with self.assertRaisesRegex(ValueError, "Flags 'phase' and 'drift' cannot be combined."):  # C++
+            quadriga_lib.layout.get_channels_from_rays(L2, rays, flags=["phase", "drift"])
         with self.assertRaisesRegex(ValueError, "drift"):  # C++: no scatterers
-            quadriga_lib.layout.get_channels_from_rays(L2, rays, mobility="drift")
+            quadriga_lib.layout.get_channels_from_rays(L2, rays, flags="drift")
         with self.assertRaisesRegex(ValueError, "init_link_states"):  # C++: no links
             quadriga_lib.layout.get_channels_from_rays(self.L, rays)
 

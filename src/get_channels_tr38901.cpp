@@ -45,7 +45,6 @@ std::vector<channel<double>> quadriga_lib::get_channels_tr38901(
     const double_list &time_grid = {},
     const std::string &method = "",
     const std::string &los = "auto",
-    const std::string &output = "taps",
     const std::string &links = "serving",
     const flag_list &flags = {},
     double o2i_low = NAN,
@@ -96,11 +95,10 @@ Simulation settings:
 - **`los`** *(optional)* — `"auto"`: LOS or NLOS as drawn from the LOS probability of the scenario; `"los"` or `"nlos"`:
   that state for all links, also of the UTs in buildings and to the other sectors, so it can change the serving sector
   (`"InF_HH"` is always LOS)
-- **`output`** *(optional)* — `"taps"`: the rays of a cluster combined into taps; `"rays"`: every ray as a path, with
-  angles and path gains
 - **`links`** *(optional)* — Which links are returned: `"serving"`, the serving sector of each UT; `"site"`, all sectors
   of its serving site; `"all"`, all BS sectors, e.g. for interference studies (Returns)
 - **`flags`** *(optional)* — Options ([usage notes](cpp_api.html#sec-general-usage-notes)); default: none
+  - `"rays"`: every ray as a path, with angles and path gains; without it, the rays of a cluster combined into taps
   - `"rsrp"`: the serving sector by the RSRP of the rays (Notes); without it, by the coupling gain
   - `"nolinkgain"`: no path loss, building loss and shadow fading in the channels, so the power is that of the
     antennas and the small-scale fading; `gain_dB` and the serving sector always include them
@@ -120,7 +118,7 @@ Simulation settings:
   NAN = the TR 38.901 value (50 % in UMa and UMi); no effect for RMa and SMa (one building model); not for InH, InF
 - **`bandwidth`**, **`n_ray_max`** *(optional)* — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB`
   methods only (an error otherwise), from which the number of rays follows (see [[init_link_states]]); 0 = only the
-  array size counts; wide bands need `output` = `"rays"`: a tap sums rays of different delays
+  array size counts; wide bands need the flag `"rays"`: a tap sums rays of different delays
 - **`ut_pos`** *(optional)* — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the
   origin), e.g. a line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the
   `n_ut` random UTs (per cell, or in total with `"global"`); with `n_ut` = 0 there are only these. A NaN z gets the
@@ -164,23 +162,23 @@ Simulation settings:
 const auto bs = quadriga_lib::generate_antenna<double>("3gpp", 10.0, 3.5e9, {}, {4, 4, 1, 1});
 const auto ut = quadriga_lib::generate_antenna<double>("xpol");
 
-// 19 sites, 10 UTs per cell, with wrap-around (input 18, flags)
+// 19 sites, 10 UTs per cell, with wrap-around (input 17, flags)
 auto chan = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", {3.5e9}, 10, 1, {}, {}, {}, {}, {}, {},
-                                               {}, "", "auto", "taps", "serving", "wrap");
+                                               {}, "", "auto", "serving", "wrap");
 
 // One site, 100 ms
 auto c2 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMi", 3.5e9, 10, 1, {}, 0, {}, {}, {}, {},
                                              0.1);
 
-// 4 outdoor UTs on a line from the site (input 22, ut_pos)
+// 4 outdoor UTs on a line from the site (input 21, ut_pos)
 const arma::mat P = {{50.0, 100.0, 200.0, 400.0}, {0.0, 0.0, 0.0, 0.0}, {1.5, 1.5, 1.5, 1.5}};
 auto c3 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {}, {},
-                                             {0.0}, {}, "", "auto", "taps", "serving",
+                                             {0.0}, {}, "", "auto", "serving",
                                              {}, NAN, 0.0, 100, P);
 
-// The LOS path and its ground reflection (TR 38.901 clause 7.6.8) without shadow fading (input 23, scenpar)
+// The LOS path and its ground reflection (TR 38.901 clause 7.6.8) without shadow fading (input 22, scenpar)
 auto c4 = quadriga_lib::get_channels_tr38901({bs}, {ut}, "UMa", 3.5e9, 0, 1, {}, 0, {}, {}, {},
-                                             {0.0}, {}, "", "los", "taps", "serving",
+                                             {0.0}, {}, "", "los", "serving",
                                              {}, NAN, 0.0, 100, P,
                                              {{"GR_enabled", 1.0}, {"NumClusters", 1.0}, {"SF_sigma", 0.0}});
 ```
@@ -245,7 +243,7 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     const std::vector<arrayant<double>> &bs_array, const std::vector<arrayant<double>> &ut_array, const std::string &scenario, const double_list &center_freq_in,
     arma::uword n_ut, arma::sword seed, const double_list &spacing_in, const double_list &grid_in, const double_list &area_in, const double_list &bs_in,
     const double_list &ut_in, const double_list &indoor_in, const double_list &time_grid_in, const std::string &method, const std::string &los,
-    const std::string &output, const std::string &links, const flag_list &flags, double o2i_low,
+    const std::string &links, const flag_list &flags, double o2i_low,
     double bandwidth, arma::uword n_ray_max, const double_mat &ut_pos_in, const std::unordered_map<std::string, double> &scenpar,
     const std::vector<std::string> &config_dirs, arma::mat *gain_dB, layout *layout_out, arma::umat *chan_ind)
 {
@@ -273,11 +271,9 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
     const arma::vec times = qd_time_grid(time_grid);
     if (los != "auto" && los != "los" && los != "nlos")
         throw std::invalid_argument("Input 'los' must be 'auto', 'los' or 'nlos'.");
-    if (output != "taps" && output != "rays")
-        throw std::invalid_argument("Input 'output' must be 'taps' or 'rays'.");
     if (links != "serving" && links != "site" && links != "all")
         throw std::invalid_argument("Input 'links' must be 'serving', 'site' or 'all'.");
-    flags.check({"rsrp", "nolinkgain", "uplink", "oxygen", "wrap", "sns", "global"});
+    flags.check({"rays", "rsrp", "nolinkgain", "uplink", "oxygen", "wrap", "sns", "global"});
     const bool nolinkgain = flags.has("nolinkgain"), uplink = flags.has("uplink"), oxygen = flags.has("oxygen"), wrap = flags.has("wrap");
     const bool sns = flags.has("sns"), global = flags.has("global");
     if (!std::isnan(o2i_low) && !(o2i_low >= 0.0 && o2i_low <= 1.0))
@@ -340,8 +336,8 @@ std::vector<quadriga_lib::channel<double>> quadriga_lib::get_channels_tr38901(
         rays = generate_rays(L, sel);
     }
 
-    std::vector<channel<double>> out = get_channels_from_rays(L, rays, sel, links == "serving" ? node : arma::uvec(), times, output, "auto", 0.5,
-                                                              qd_flags({{"oxygen", oxygen}, {"nolinkgain", nolinkgain}}), chan_ind);
+    std::vector<channel<double>> out = get_channels_from_rays(L, rays, qd_flags({{"rays", flags.has("rays")}, {"oxygen", oxygen}, {"nolinkgain", nolinkgain}}),
+                                                              sel, links == "serving" ? node : arma::uvec(), times, 0.5, chan_ind);
     if (chan_ind != nullptr) // Row 3: the link of the site of the BS sector and the UT; each UT has one segment, so one link per pair
     {
         size_t n_site = 0, n_term = 0;

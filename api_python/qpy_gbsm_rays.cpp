@@ -104,9 +104,10 @@ Channel coefficients of one link at one frequency over one segment
   `rays["center_freq"][i_freq]`: per snapshot, the paths of [[ssf_paths]] at the snapshot positions with the link
   gain and K-factor ratio of the snapshot, for the kept rays (see Terms); then `ray_loss_dB` attenuates single rays
   without changing the kept rays, the taps or their delay weights
-- `"phase"`: [[channel.planar]] with the arrays at the positions of `rays` and the orientations of the snapshot;
-  delays, path lengths and angles stay those of the ray-data positions. `"drift"`: [[channel.spherical]] with the
-  arrays at the positions and orientations of the snapshot
+- Mobility `"phase"`: [[channel.planar]] with the arrays at the positions of `rays` and the orientations of the
+  snapshot; delays, path lengths and angles stay those of the ray-data positions. `"drift"`: [[channel.spherical]]
+  with the arrays at the positions and orientations of the snapshot. Without either flag, the method of `rays` decides:
+  phase for the TR methods, drift for `"quadriga"`
 - Visibility regions (`vis_region` of the rays, flag `"sns"` of [[ssf_rays]], TR 38.901 clause 7.6.14.1.3): each
   ray reaches Tx element `e` with the amplitude factor $\sqrt{\alpha_e}$, $\alpha_e = \exp(-C d_e / D)$, C = 13 (eq.
   (7.6-58)), per element and ray before the port weights (input `tx_element_gain` of [[channel.planar]] or
@@ -117,14 +118,14 @@ Channel coefficients of one link at one frequency over one segment
     visible side is the end of the horizontal axis that points to the azimuth of the region (in the GCS, with
     `tx_orientation`) and the upper or lower end of the vertical axis, so co-sited sectors share the region but see it
     from their own orientation; a single element or a point array gives α = 1
-- `"taps"`: the rays summed per tap index, taps in ascending index, one tap per distinct index of the kept rays (fixed
-  per call); LOS and GR taps are present whenever `rays` holds them, also at zero power. The delay of a tap per
-  element pair is the mean of the rays' delays weighted by `rays["power"]` at `i_freq` (equal weights where they sum
-  to 0)
-- `"taps"` is exact at the phase center for `"38.901"` and `"38.901_MF"` (the rays of a tap share one delay); for
+- Taps (without `"rays"`): the rays summed per tap index, taps in ascending index, one tap per distinct index of the
+  kept rays (fixed per call); LOS and GR taps are present whenever `rays` holds them, also at zero power. The delay of a
+  tap per element pair is the mean of the rays' delays weighted by `rays["power"]` at `i_freq` (equal weights where they
+  sum to 0)
+- Taps are exact at the phase center for `"38.901"` and `"38.901_MF"` (the rays of a tap share one delay); for
   `"quadriga"` and the `_LB` methods only
   at the carrier: a tap sums rays of different delays and is frequency-selective within the band, so use `"rays"` for
-  wide bands. `"rays"`: one path per kept ray in ray order, exact at any bandwidth; the path data are those of
+  wide bands. Flag `"rays"`: one path per kept ray in ray order, exact at any bandwidth; the path data are those of
   `ssf_paths` at the snapshot for these rays
 - `n_snap` is the largest column count of the positions and orientations (1 if all are omitted); each has 1 or `n_snap`
   columns, `link_gain_dB` and `kf_ratio` 1 or `n_snap` entries (per snapshot at `i_freq`, while `ssf_paths` takes one
@@ -137,9 +138,8 @@ Channel coefficients of one link at one frequency over one segment
 
 ## Usage:
 ```
-chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, link_gain_dB, *, mobility, \
-    output, i_freq, tx_pos, rx_pos, tx_orientation, rx_orientation, kf_ratio, ray_loss_dB, flags, \
-    stack, strict )
+chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, link_gain_dB, *, flags, \
+    i_freq, tx_pos, rx_pos, tx_orientation, rx_orientation, kf_ratio, ray_loss_dB, stack, strict )
 ```
 
 ## Inputs:
@@ -147,9 +147,14 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
   [[arrayant]]
 - **`rays`** — Ray dict of the link, see [[gbsm_rays]]
 - **`link_gain_dB`** — Link gain (see Terms) at frequency `i_freq` of `rays` in dB; float, `(1,)` or `(n_snap,)`
-- **`mobility`** — `"phase"`, `"drift"` or `"auto"` (see Terms; `"auto"` is `"drift"` for `"quadriga"` rays, which then
-  need [[ssf_scatterers]]); default: `"auto"`
-- **`output`** — `"taps"` or `"rays"`; default: `"taps"`
+- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
+  `None` = none
+  - `"rays"`: one path per kept ray; without it, the rays summed per tap
+  - `"phase"`: mobility with plane waves (see Terms); the default for the TR methods
+  - `"drift"`: mobility with spherical waves (see Terms), needs rays with scatterers ([[ssf_scatterers]]); the default
+    for `"quadriga"`; not together with `"phase"`
+  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
+  - `"absolute"`: include the LOS delay in all delays (`"phase"`: of the ray-data positions)
 - **`i_freq`** — Frequency index in `rays["center_freq"]`, 0-based; ray data of the TR methods hold one frequency:
   0; default: 0
 - **`tx_pos`**, **`rx_pos`** — Tx and Rx positions in m; `None`: the positions of `rays`; `(3, n_snap)` or `(3,)`;
@@ -161,10 +166,6 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
   positive values attenuate (a loss, unlike `link_gain_dB`), a negative value is a gain, Inf gives zero power, NaN and
   -Inf raise; one row per ray of the ray dict, also for rays that are not kept (no effect); `None`: 0;
   `(n_ray, n_snap)` or `(n_ray, 1)`; default: None
-- **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes)); default:
-  `None` = none
-  - `"oxygen"`: oxygen absorption of TR 38.901 clause 7.6.1, see `ssf_paths`
-  - `"absolute"`: include the LOS delay in all delays (`"phase"`: of the ray-data positions)
 - **`stack`** — Snapshot layout of `chan` as in [[channel]]; default: `False`
 - **`strict`** — `True` / `False`: reject / ignore unknown dict keys; `None`: the key `strict` of each dict decides
   (missing: reject); default: `None`
@@ -172,7 +173,7 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
 ## Outputs:
 - **`chan`** — Channel dict, keys in [[channel]]: `center_freq` `(1,)`;
   `tx_pos`, `rx_pos` (the snapshot positions), `tx_orientation`, `rx_orientation` `(3, n_snap)`; per
-  snapshot `coeff`, `delay` `(n_rx, n_tx, n_tap)` (`"taps"`) or `(n_rx, n_tx, n_path)` (`"rays"`); `"rays"` also
+  snapshot `coeff`, `delay` `(n_rx, n_tx, n_tap)` (taps) or `(n_rx, n_tx, n_path)` (`"rays"`); `"rays"` also
   `path_gain`, `path_length`, `polmat`, `path_angles` and in `"drift"` `fbs_pos`, `lbs_pos`
 - **`par`** — Dict with the keys below
 
@@ -183,9 +184,9 @@ chan, par = quadriga_lib.gbsm.single_link_channel( tx_array, rx_array, rays, lin
 | `tap` | `(n_tap,)` or `(n_path,)` | Tap index per output tap or per path; uint32 |
 | `path_type` | `(n_tap,)` or `(n_path,)` | 0 = LOS, 1 = GR, 2 = NLOS per path; per tap the type of its rays, 2 if they differ; uint32 |
 | `cluster` | `(n_tap,)` or `(n_path,)` | Cluster per tap or path: tap index / 3, the slot of [[ssf_rays]] (0 = LOS, 1 = GR if enabled, then the NLOS clusters); uint32 |
-| `n_ray_tap` | `(n_tap,)` | Number of kept rays per tap; uint32; `"taps"` only |
-| `fbs_pos`, `lbs_pos` | `(3, n_kept)` | Scatterers of the kept rays at the ray-data positions; `"drift"` with `"taps"` only; float32, the precision of path data in HDF5 files |
-| `gr_pos` | `(3, n_snap)` | GR point per snapshot; `"drift"` with `"taps"` and a GR ray only; float32 |
+| `n_ray_tap` | `(n_tap,)` | Number of kept rays per tap; uint32; taps only |
+| `fbs_pos`, `lbs_pos` | `(3, n_kept)` | Scatterers of the kept rays at the ray-data positions; `"drift"` with taps only; float32, the precision of path data in HDF5 files |
+| `gr_pos` | `(3, n_snap)` | GR point per snapshot; `"drift"` with taps and a GR ray only; float32 |
 | `link_gain_dB` | `(n_snap,)` | Link gain per snapshot |
 | `b_med`, `b_eff` | `(2,)` | Of [[ssf_scatterers]] at `i_freq`, Tx and Rx; without scatterers from a solved copy (`d_min` = 2 m) |
 | `limit` | `(2,)` | Validity limit per end in m (see [[ssf_paths]]): `sqrt(λ·b_eff/8)` in `"phase"`, `0.2·b_med` in `"drift"`; Inf where `b_eff` or `b_med` is NaN |
@@ -203,8 +204,7 @@ py::tuple gbsm_single_link_channel(const py::dict &tx_array,
                                    const py::dict &rx_array,
                                    const py::dict &rays,
                                    const py::array_t<double> &link_gain_dB,
-                                   const std::string &mobility,
-                                   const std::string &output,
+                                   py::handle flags,
                                    arma::uword i_freq,
                                    py::handle tx_pos,
                                    py::handle rx_pos,
@@ -212,7 +212,6 @@ py::tuple gbsm_single_link_channel(const py::dict &tx_array,
                                    py::handle rx_orientation,
                                    py::handle kf_ratio,
                                    py::handle ray_loss_dB,
-                                   py::handle flags,
                                    py::handle stack,
                                    const py::handle &strict)
 {
@@ -232,9 +231,9 @@ py::tuple gbsm_single_link_channel(const py::dict &tx_array,
 
     // The result is returned by value and copied
     const auto chan = quadriga_lib::gbsm_single_link_channel(
-        tx_array_a, rx_array_a, rays_a, link_gain_dB_a, mobility, output, i_freq,
+        tx_array_a, rx_array_a, rays_a, link_gain_dB_a, flags_l, i_freq,
         tx_pos_a, rx_pos_a, tx_orientation_a, rx_orientation_a, // None or empty = omitted
-        kf_ratio_a, ray_loss_dB_a, flags_l);
+        kf_ratio_a, ray_loss_dB_a);
 
     py::dict par;
     for (size_t k = 0; k < chan.par_names.size(); ++k)
@@ -316,3 +315,4 @@ py::array_t<double> screen_loss(const py::array_t<double> &center_freq,
                                                         screen_size_a, path_type_a, lbs_pos_a);
     return qd_python_copy2numpy(&loss_dB);
 }
+

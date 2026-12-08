@@ -419,8 +419,7 @@ void fuzz_one(const uint8_t *data, size_t size)
             const std::vector<std::string> outs = {"taps", "rays", "x"};
             const std::string outp = pick(in, outs);
             const bool absd = in.ConsumeBool();
-            fz::clean([&] { quadriga_lib::gbsm_single_link_channel(ta, ra, r, lg2, mob, outp, near(in, 0), tp, rp, to, ro,
-                                                                   arma::vec(), rl, qdt_flags({{"oxygen", oxy}, {"absolute", absd}})); });
+            fz::clean([&] { quadriga_lib::gbsm_single_link_channel(ta, ra, r, lg2, qdt_flags({{"oxygen", oxy}, {"absolute", absd}, {"rays", outp == "rays"}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), near(in, 0), tp, rp, to, ro, arma::vec(), rl); });
         }
     }
 

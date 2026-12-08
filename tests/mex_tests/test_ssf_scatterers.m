@@ -37,7 +37,7 @@ assertEqual( size(b_eff), [2, 2] );
 assertTrue( all( b_med(:) > 0 & b_eff(:) > 0 ) );
 ant = quadriga_lib.generate_antenna( 'omni' );
 for k = 1 : 2
-    [ ~, par ] = quadriga_lib.gbsm_single_link_channel( ant, ant, r, 0, 'drift', 'taps', k );
+    [ ~, par ] = quadriga_lib.gbsm_single_link_channel( ant, ant, r, 0, 'drift', k );
     assertEqual( b_med(:, k), par.b_med );
     assertEqual( b_eff(:, k), par.b_eff );
 end

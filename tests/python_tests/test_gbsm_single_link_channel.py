@@ -84,18 +84,15 @@ class test_case(unittest.TestCase):
         self.assertEqual(par["gr_pos"].shape, (3, 1))
 
     def test_keywords(self):
-        chan, par = gbsm.single_link_channel(tx_array=self.tx, rx_array=self.rx, rays=self.rays,
-                                             link_gain_dB=np.array([-90.0]), mobility="auto", output="taps", i_freq=0,
-                                             tx_pos=None, rx_pos=None, tx_orientation=None, rx_orientation=None,
-                                             kf_ratio=None, flags=None, stack=None)
+        chan, par = gbsm.single_link_channel(tx_array=self.tx, rx_array=self.rx, rays=self.rays, link_gain_dB=np.array([-90.0]), i_freq=0, tx_pos=None, rx_pos=None, tx_orientation=None, rx_orientation=None, kf_ratio=None, flags=None, stack=None)
         npt.assert_array_equal(chan["coeff"][0], self.out[0]["coeff"][0])
         npt.assert_array_equal(par["b_eff"], self.out[1]["b_eff"])
 
     def test_optional_inputs(self):
         c0 = self.out[0]["coeff"][0]
-        chan, par = self.call(mobility="phase")
+        chan, par = self.call(flags="phase")
         self.assertNotIn("fbs_pos", par)
-        chan, par = self.call(mobility="drift", output="rays")
+        chan, par = self.call(flags=["rays", "drift"])
         self.assertEqual(chan["coeff"][0].shape, (2, 1, self.n_path))
         self.assertEqual(chan["path_gain"][0].shape, (self.n_path,))
         self.assertEqual(chan["fbs_pos"][0].shape, (3, self.n_path))
@@ -120,16 +117,16 @@ class test_case(unittest.TestCase):
         npt.assert_allclose(chan["delay"][0] - self.out[0]["delay"][0], np.linalg.norm(RX - TX) / 299792458,
                             atol=1e-15, rtol=0)
         r60 = dict(self.rays, center_freq=np.array([3.5e9, 60e9]))  # oxygen absorption needs > 52 GHz
-        g0 = gbsm.single_link_channel(self.tx, self.rx, r60, [-90.0], output="rays", i_freq=1)[0]["path_gain"][0]
-        g1 = gbsm.single_link_channel(self.tx, self.rx, r60, [-90.0], output="rays", i_freq=1, flags=["oxygen"])[0]
+        g0 = gbsm.single_link_channel(self.tx, self.rx, r60, [-90.0], flags="rays", i_freq=1)[0]["path_gain"][0]
+        g1 = gbsm.single_link_channel(self.tx, self.rx, r60, [-90.0], i_freq=1, flags=["rays", "oxygen"])[0]
         self.assertTrue(np.all(g1["path_gain"][0] < g0))
 
     def test_ray_loss(self):
         n_ray = self.rays["path_type"].size
-        c0 = self.call(output="rays")[0]
+        c0 = self.call(flags="rays")[0]
         L = np.zeros((n_ray, 1))
         L[0] = 20.0                                                              # the LOS ray
-        c1 = self.call(output="rays", ray_loss_dB=L)[0]
+        c1 = self.call(flags="rays", ray_loss_dB=L)[0]
         npt.assert_allclose(c1["coeff"][0][:, :, 0], 0.1 * c0["coeff"][0][:, :, 0], rtol=0, atol=1e-12 * np.abs(c0["coeff"][0]).max())
         npt.assert_array_equal(c1["coeff"][0][:, :, 1:], c0["coeff"][0][:, :, 1:])
         npt.assert_array_equal(self.call(ray_loss_dB=None)[0]["coeff"][0], self.out[0]["coeff"][0])
@@ -140,8 +137,8 @@ class test_case(unittest.TestCase):
         rx2 = np.column_stack([RX[:, 0], RX[:, 0] + [0.5, 0.0, 0.0]])
         L2 = np.zeros((n_ray, 2))
         L2[0, 1] = np.inf
-        d0 = self.call(output="rays", mobility="drift", rx_pos=rx2)[0]
-        d1 = self.call(output="rays", mobility="drift", rx_pos=rx2, ray_loss_dB=L2)[0]
+        d0 = self.call(flags=["rays", "drift"], rx_pos=rx2)[0]
+        d1 = self.call(flags=["rays", "drift"], rx_pos=rx2, ray_loss_dB=L2)[0]
         npt.assert_allclose(d1["coeff"][0], d0["coeff"][0], rtol=1e-14, atol=0)
         npt.assert_array_equal(d1["coeff"][1][:, :, 0], 0.0)
         L2[1, 0] = np.nan
@@ -185,8 +182,8 @@ class test_case(unittest.TestCase):
         self.assertIn("Input 'rx_pos' must have 3 rows.", str(ctx.exception))
         npt.assert_array_equal(self.call(rx_pos=np.empty(0))[0]["coeff"][0], self.out[0]["coeff"][0])  # empty: omitted
         with self.assertRaises(ValueError) as ctx:
-            self.call(output="foo")
-        self.assertIn("Input 'output' must be 'taps' or 'rays'.", str(ctx.exception))
+            self.call(flags=["phase", "drift"])
+        self.assertIn("Flags 'phase' and 'drift' cannot be combined.", str(ctx.exception))
         bad = dict(self.tx, e_theta=self.tx["e_theta"][:, :2])
         with self.assertRaises(ValueError) as ctx:
             gbsm.single_link_channel(bad, self.rx, self.rays, [0.0])

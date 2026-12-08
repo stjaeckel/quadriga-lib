@@ -1017,7 +1017,7 @@ Generate the channels of a TR 38.901 scenario in one call
 ```
 chan, gain_dB, layout, chan_ind = quadriga_lib.channel.tr38901( bs_array, ut_array, scenario, \
     center_freq, *, n_ut, seed, spacing, grid, area, bs, ut, indoor, time_grid, method, los, \
-    output, links, flags, o2i_low, bandwidth, n_ray_max, ut_pos, \
+    links, flags, o2i_low, bandwidth, n_ray_max, ut_pos, \
     scenpar, config_dirs, stack, strict )
 ```
 
@@ -1058,12 +1058,11 @@ Simulation settings:
 - **`los`** — `"auto"`: LOS or NLOS as drawn from the LOS probability of the scenario; `"los"` or `"nlos"`: that state for
   all links, also of the UTs in buildings and to the other sectors, so it can change the serving sector (`"InF_HH"` is
   always LOS); default: `"auto"`
-- **`output`** — `"taps"`: the rays of a cluster combined into taps; `"rays"`: every ray as a path, with angles
-  and path gains; default: `"taps"`
 - **`links`** — Which links are returned: `"serving"`, the serving sector of each UT; `"site"`, all sectors of its
   serving site; `"all"`, all BS sectors, e.g. for interference studies (Outputs); default: `"serving"`
 - **`flags`** — Options, a `str` or a list of `str` ([usage notes](python_api.html#sec-general-usage-notes));
   default: none
+  - `"rays"`: every ray as a path, with angles and path gains; without it, the rays of a cluster combined into taps
   - `"rsrp"`: the serving sector by the RSRP of the rays (Notes); without it, by the coupling gain
   - `"nolinkgain"`: no path loss, building loss and shadow fading in the channels, so the power is that of the
     antennas and the small-scale fading; `gain_dB` and the serving sector always include them
@@ -1083,7 +1082,7 @@ Simulation settings:
   nan = the TR 38.901 value (50 % in UMa and UMi); no effect for RMa and SMa (one building model); not for InH, InF;
   default: nan
 - **`bandwidth`**, **`n_ray_max`** — Bandwidth in Hz and upper limit of the rays per cluster of the `_LB` methods only (an error otherwise), from which the number of rays follows (see [[init_link_states]]); 0 = only the
-  array size counts; wide bands need `output` = `"rays"`: a tap sums rays of different delays; default: 0, 100
+  array size counts; wide bands need the flag `"rays"`: a tap sums rays of different delays; default: 0, 100
 - **`ut_pos`** — UTs at given positions in [m], in the layout coordinates (BS1 or the hall centre at the origin), e.g. a
   line of positions from a site. They come first (`UT1`, `UT2`, … in column order), followed by the `n_ut` random UTs
   (per cell, or in total with `"global"`); with `n_ut` = 0 there are only these. A NaN z gets the usual UT height
@@ -1219,7 +1218,6 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
                                py::handle time_grid,
                                const std::string &method,
                                const std::string &los,
-                               const std::string &output,
                                const std::string &links,
                                py::handle flags,
                                const double o2i_low,
@@ -1261,7 +1259,7 @@ py::tuple get_channels_tr38901(const py::handle &bs_array,
     arma::umat chan_ind;
     const auto chan = quadriga_lib::get_channels_tr38901(bs_a, ut_a, scenario, center_freq.is_none() ? arma::vec{3.5e9} : vec(center_freq), n_ut, (arma::sword)seed, vec(spacing),
                                                          vec(grid), vec(area), vec(bs), vec(ut), vec(indoor), vec(time_grid), method, los,
-                                                         output, links, flags_l, o2i_low, bandwidth,
+                                                         links, flags_l, o2i_low, bandwidth,
                                                          (arma::uword)n_ray_max, ut_pos_a, scenpar_m, config_dirs_v, &gain_dB, &lay, &chan_ind);
     return py::make_tuple(qd_python_channel2list(chan, false, stack_b), qd_python_copy2numpy(&gain_dB), qd_python_layout2dict(lay),
                           qd_python_copy2numpy<arma::uword, py::ssize_t>(&chan_ind));

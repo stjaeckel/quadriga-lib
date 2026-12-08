@@ -18,7 +18,7 @@ Channel coefficients of a layout in one call
   `layout.pairing` (empty: all pairs); `i_tx_node` selects one Tx node per terminal; [[get_channels_from_rays]] is the
   third stage alone, from given rays
 - Supports tracks (with times or speeds), point drops that move with their speed, tracks of several segments, joined by
-  the cross-fade of [[crossfade_segments]], and both output forms, `'taps'` and `'rays'`
+  the cross-fade of [[crossfade_segments]], and both output forms, taps and rays (flag `'rays'`)
 - Runs the stages [[init_link_states]], [[generate_rays]] and [[get_channels_from_rays]] with their default settings;
   the results are those of the stages called one by one
 - Without link states in `layout.links`, draws them for this call only and leaves the layout unchanged; with link
@@ -26,25 +26,28 @@ Channel coefficients of a layout in one call
 
 ## Usage:
 ```
-[ channels, chan_ind ] = quadriga_lib.get_channels_layout( layout, i_tx_node, times, output, ...
-    mobility, overlap, flags, method, seed, config_dirs );
+[ channels, chan_ind ] = quadriga_lib.get_channels_layout( layout, flags, i_tx_node, times, ...
+    overlap, method, seed, config_dirs );
 ```
 
 ## Inputs:
 - **`layout`** — Layout struct with `center_freq`; fields in [[layout]]; antennas as evaluated in
   `layout.antenna`, nodes without one use the generic antenna (see [[get_channels_from_rays]])
-- **`i_tx_node`** — Tx node of each Rx terminal, 1-based, e.g. from [[attach_terminals]]; `[]` = all Tx nodes; default:
-  `[]`; `[n_rx_terminal]`
-- **`times`** — Snapshot times in [s]; `[]` = one snapshot per row; default: `[]`; `[n_snap]`
-- **`output`** — `'taps'` or `'rays'`; default: `'taps'`
-- **`mobility`** — `'phase'`, `'drift'` or `'auto'`; default: `'auto'`
-- **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
-  centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
 - **`flags`** — Options, a char array or a cell array of char arrays ([usage
   notes](mex_api.html#sec-general-usage-notes)); default: none
+  - `'rays'`: one path per ray; without it, the rays summed per tap, see [[gbsm_single_link_channel]]
+  - `'phase'`: mobility with plane waves, as in [[get_channels_from_rays]]; the default for the TR methods
+  - `'drift'`: mobility with spherical waves, as in [[get_channels_from_rays]]; the default for `'quadriga'`; not
+    together with `'phase'`
   - `'oxygen'`: oxygen absorption of TR 38.901 clause 7.6.1; it is not part of the link gain, so it stays with
     `'nolinkgain'`
   - `'nolinkgain'`: the link gain left out of the coefficients, as in [[get_channels_from_rays]]
+- **`i_tx_node`** — Tx node of each Rx terminal, 1-based, e.g. from [[attach_terminals]]; `[]` = all Tx nodes; default:
+  `[]`; `[n_rx_terminal]`
+- **`times`** — Times in [s] at which all nodes are sampled along their tracks, see [[sample_track]]; one time grid for
+  all nodes; `[]` = each row of a node's positions is one snapshot; default: `[]`; `[n_snap]`
+- **`overlap`** — Length of the cross-fade ramp between consecutive segments as a part of the shorter one, in [0, 1],
+  centred on the first row of the new segment; 0 = a switch at that row, see [[crossfade_segments]]; default: 0.5
 - **`method`** — `'38.901'`, `'38.901_MF'`, `'38.901_LB'`, `'38.901_MF_LB'` or `'quadriga'`; `''` = the method of filled links, else `'38.901'`; another
   method than that of filled links raises an error; default: `''`
 - **`seed`** — Master seed for empty links, as in [[init_link_states]]; with filled links only -1; default: -1
@@ -70,7 +73,7 @@ channels = quadriga_lib.get_channels_layout( layout );
   batch), so that the rays of one batch bound the memory; the results do not depend on the batches
 - **Link states**: `layout.links` holds none when `layout.links.method` is empty, e.g. after `layout.links = []`. With
   link states, `seed` and `config_dirs` are not used. A layout without linked pairs gives an empty result
-- **Scatterers**: the mobility `'drift'` (also `'auto'` with `'quadriga'`) solves the scatterers
+- **Scatterers**: the mobility `'drift'` (also without a mobility flag with `'quadriga'`) solves the scatterers
 - **Selected Tx nodes**: `i_tx_node` selects the channels as in [[get_channels_from_rays]]; rays are generated only for
   the links of each terminal to the site of its Tx node. With `i_tx_node` from [[attach_terminals]], pass the same
   layout with its link states; link states drawn in this call can differ, e.g. with another seed
@@ -87,29 +90,27 @@ MD!*/
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
-    if (nrhs < 1 || nrhs > 10)
+    if (nrhs < 1 || nrhs > 8)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of input arguments.");
     if (nlhs > 2)
         mexErrMsgIdAndTxt("quadriga_lib:CPPerror", "Wrong number of output arguments.");
 
     const quadriga_lib::layout layout = qd_mex_struct2layout(prhs[0], false, "layout");
-    const arma::uvec i_tx_node = (nrhs < 2) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[1], "i_tx_node"); // 1-based -> 0-based
-    const arma::vec times = (nrhs < 3) ? arma::vec() : qd_mex_get_Col<double>(prhs[2], false, "times");
-    const std::string output = (nrhs < 4) ? std::string("taps") : qd_mex_get_string(prhs[3], "taps", "output");
-    const std::string mobility = (nrhs < 5) ? std::string("auto") : qd_mex_get_string(prhs[4], "auto", "mobility");
-    const double overlap = (nrhs < 6) ? 0.5 : qd_mex_get_scalar<double>(prhs[5], "overlap", 0.5);
-    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 7) ? nullptr : prhs[6], {}, "flags");
-    const std::string method = (nrhs < 8) ? std::string() : qd_mex_get_string(prhs[7], "", "method");
-    const arma::sword seed = (nrhs < 9) ? -1 : (arma::sword)qd_mex_get_seed(prhs[8], "seed");
-    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 10) ? nullptr : prhs[9]);
+    const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 2) ? nullptr : prhs[1], {}, "flags");
+    const arma::uvec i_tx_node = (nrhs < 3) ? arma::uvec() : qd_mex_get_index_Col<arma::uword>(prhs[2], "i_tx_node"); // 1-based -> 0-based
+    const arma::vec times = (nrhs < 4) ? arma::vec() : qd_mex_get_Col<double>(prhs[3], false, "times");
+    const double overlap = (nrhs < 5) ? 0.5 : qd_mex_get_scalar<double>(prhs[4], "overlap", 0.5);
+    const std::string method = (nrhs < 6) ? std::string() : qd_mex_get_string(prhs[5], "", "method");
+    const arma::sword seed = (nrhs < 7) ? -1 : (arma::sword)qd_mex_get_seed(prhs[6], "seed");
+    const std::vector<std::string> config_dirs = qd_mex_layout_config_dirs((nrhs < 8) ? nullptr : prhs[7]);
 
     std::vector<quadriga_lib::channel<double>> channels;
     arma::umat chan_ind;
     arma::umat *p_chan_ind = (nlhs > 1) ? &chan_ind : nullptr;
-    CALL_QD(channels = quadriga_lib::get_channels_layout(layout, i_tx_node, times, output, mobility, overlap, flags, method, seed, config_dirs,
-                                                         p_chan_ind));
+    CALL_QD(channels = quadriga_lib::get_channels_layout(layout, flags, i_tx_node, times, overlap, method, seed, config_dirs, p_chan_ind));
 
     plhs[0] = qd_mex_channel2struct(channels);
     if (nlhs > 1)
         plhs[1] = qd_mex_layout_index_out(chan_ind);
 }
+

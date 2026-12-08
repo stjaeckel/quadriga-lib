@@ -326,7 +326,7 @@ namespace quadriga_lib
     // Channel coefficients of one link at one frequency over one segment (geometry-based stochastic model)
     // - Per snapshot get_channels_planar ("phase", arrays at the positions of 'rays', computed once per distinct
     //   orientation) or get_channels_spherical ("drift") with the paths of ssf_paths
-    // - "taps": rays summed per tap, LOS and GR taps always present, tap count fixed per call; "rays": one path per ray
+    // - Taps by default: rays summed per tap, LOS and GR taps always present, tap count fixed per call; "rays": one path per ray
     // - Validity: see ssf_paths; the channel's 'par' reports the largest displacement relative to the limit
     //   ("phase": sqrt(lambda * b_eff / 8); "drift": 0.2 * b_med)
     channel<double> gbsm_single_link_channel(
@@ -334,16 +334,14 @@ namespace quadriga_lib
         const arrayant<double> &rx_array,              // Rx antenna array, n_rx ports
         const gbsm_rays &rays,                         // Ray data of the link
         const double_list &link_gain_dB,               // Link gain -PL - O2I + 10·lg(SF) at rays.center_freq(i_freq) in [dB], [n_snap] or [1]
-        const std::string &mobility = "auto",          // "phase", "drift" or "auto" (phase for the TR methods, drift for quadriga)
-        const std::string &output = "taps",            // "taps" or "rays"
+        const flag_list &flags = {},                   // Options "rays" (one path per ray; without it, taps), "phase", "drift" (mobility; without them, phase for the TR methods, drift for quadriga), "oxygen" (TR 7.6.1 oxygen absorption from each path's own length), "absolute" (LOS delay in all delays, as get_channels_*)
         arma::uword i_freq = 0,                        // Frequency index in rays.center_freq, 0-based; TR methods: 0 (one entry)
         const double_mat &tx_pos = {},                 // Optional: Tx positions in [m], [3, n_snap], [3, 1] or [1, 3]; empty = rays.tx_pos
         const double_mat &rx_pos = {},                 // Optional: Rx positions in [m], [3, n_snap], [3, 1] or [1, 3]; empty = rays.rx_pos
         const double_mat &tx_orientation = {},         // Optional: Tx Euler angles (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]; empty = 0
         const double_mat &rx_orientation = {},         // Optional: Rx Euler angles (bank, tilt, heading) in [rad], [3, n_snap], [3, 1] or [1, 3]; empty = 0
         const double_list &kf_ratio = {},              // Optional: K(snapshot) / K(drop) at rays.center_freq(i_freq), [n_snap] or [1]; empty = 1
-        const double_mat &ray_loss_dB = {},            // Optional: Extra loss per ray at rays.center_freq(i_freq) in [dB], Inf allowed, [n_ray, n_snap] or [n_ray, 1]; empty = 0
-        const flag_list &flags = {});                  // Options "oxygen" (TR 7.6.1 oxygen absorption from each path's own length), "absolute" (LOS delay in all delays, as get_channels_*); default: none
+        const double_mat &ray_loss_dB = {});           // Optional: Extra loss per ray at rays.center_freq(i_freq) in [dB], Inf allowed, [n_ray, n_snap] or [n_ray, 1]; empty = 0
 
     // ---- Blockage ----
 

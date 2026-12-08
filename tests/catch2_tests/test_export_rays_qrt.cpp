@@ -136,8 +136,7 @@ double rel_error(const chan_t &f, const chan_t &d, arma::uword s, double fc, dou
 chan_t from_file(const quadriga_lib::layout &L, const cir_t &c, arma::uword i, arma::uword r, arma::uword k, const arma::mat &rx_pos = {})
 {
     const arma::uword i_freq = c.rays.n_freq() == 1 ? 0 : k;
-    return quadriga_lib::gbsm_single_link_channel(array_of(L, L.tx, i, k), array_of(L, L.rx, r, k), c.rays, arma::vec{0.0}, "drift", "rays", i_freq, {},
-                                                  rx_pos, L.tx.orientation.col(L.tx.offset[i]), L.rx.orientation.col(L.rx.offset[r]));
+    return quadriga_lib::gbsm_single_link_channel(array_of(L, L.tx, i, k), array_of(L, L.rx, r, k), c.rays, arma::vec{0.0}, {"rays", "drift"}, i_freq, {}, rx_pos, L.tx.orientation.col(L.tx.offset[i]), L.rx.orientation.col(L.rx.offset[r]));
 }
 
 // The first CIR of each terminal and the terminal of each Rx node of make_layout
@@ -149,7 +148,7 @@ double compare_all(const std::string &fn, const quadriga_lib::layout &L, const a
                    size_t &n_empty)
 {
     arma::umat idx;
-    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, {}, &idx);
+    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {"rays", "drift"}, {}, {}, {}, 0.5, &idx);
     double worst = 0.0;
     n_compared = 0, n_empty = 0;
     QD_DIAG("\n# diag: export_rays_qrt, file CIR vs stage 3 (error over the bound)\n");
@@ -303,7 +302,7 @@ TEST_CASE("export_rays_qrt - a moved UT from a file has the channel of its rays 
     QD_DIAG("\n# diag: export_rays_qrt, moved UT from the file vs the rays at the drop link gain\n");
     QD_DIAG("tx_node,rx_node,freq,distance_m,link_gain_dB,rel_error\n");
     arma::umat idx;
-    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {}, {}, {}, "rays", "drift", 0.5, {}, &idx);
+    const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, rays, {"rays", "drift"}, {}, {}, {}, 0.5, &idx);
     size_t n_moved = 0;
     for (arma::uword j = 0; j < C.size(); ++j)
     {
@@ -315,7 +314,7 @@ TEST_CASE("export_rays_qrt - a moved UT from a file has the channel of its rays 
         REQUIRE(L.links.i_tx[l] == site_of_tx[i]);
         const auto ta = array_of(L, L.tx, i, k), ra = array_of(L, L.rx, r, k);
         const arma::mat to = L.tx.orientation.col(i), ro = L.rx.orientation.col(L.rx.offset[r]);
-        const chan_t u = quadriga_lib::gbsm_single_link_channel(ta, ra, rays[l][0], arma::vec{0.0}, "drift", "rays", k, {}, {}, to, ro);
+        const chan_t u = quadriga_lib::gbsm_single_link_channel(ta, ra, rays[l][0], arma::vec{0.0}, {"rays", "drift"}, k, {}, {}, to, ro);
         double p3 = 0.0, pu = 0.0;
         for (arma::uword p = 0; p < C[j].coeff[0].n_elem; ++p)
             p3 += std::norm(C[j].coeff[0][p]),
@@ -325,7 +324,7 @@ TEST_CASE("export_rays_qrt - a moved UT from a file has the channel of its rays 
         for (double d : {0.5, 2.0})
         {
             const arma::mat rx = L.rx.pos.col(0) + d * arma::vec{std::cos(30.0 * deg), std::sin(30.0 * deg), 0.0};
-            const chan_t o = quadriga_lib::gbsm_single_link_channel(ta, ra, rays[l][0], arma::vec{lg}, "drift", "rays", k, {}, rx, to, ro);
+            const chan_t o = quadriga_lib::gbsm_single_link_channel(ta, ra, rays[l][0], arma::vec{lg}, {"rays", "drift"}, k, {}, rx, to, ro);
             const double e = rel_error(from_file(L, c, i, r, k, rx), o, 0, L.center_freq[k], c.e_len);
             QD_DIAG("%d,%d,%d,%.1f,%.6f,%.3e\n", (int)i, (int)r, (int)k, d, lg, e);
             CHECK(e <= 1.0);
@@ -574,7 +573,7 @@ TEST_CASE("export_rays_qrt - each row takes the rays of its segment")
             continue;
         const arma::uword s = L.links.i_tx[l], seg = L.links.i_segment[l];
         arma::umat idx;
-        const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, {rays[l]}, arma::uvec{l}, {}, {}, "rays", "drift", 0.5, {}, &idx);
+        const std::vector<chan_t> C = quadriga_lib::get_channels_from_rays(L, {rays[l]}, {"rays", "drift"}, arma::uvec{l}, {}, {}, 0.5, &idx);
         for (arma::uword j = 0; j < C.size(); ++j)
         {
             REQUIRE(C[j].n_snap() == (seg == 0 ? 2u : 1u));

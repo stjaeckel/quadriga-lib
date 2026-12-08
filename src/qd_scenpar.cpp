@@ -701,7 +701,7 @@ the TR methods draw coupling, XPR and phases per frequency
 (the `_LB` methods also the ray offsets and delays), so it is independent, also with `"38.901_MF"`, which keeps
 the delays and angles. The coefficients of all paths include the phase −2π·`path_length`/λ. TR 38.901 eq. (7.5-22) has
 no such phase for NLOS rays, so the single-frequency channels of nearby, separately dropped UTs are less correlated than
-in the TR. For metric 6 of Table 7.8-5 (TR methods), use output `"rays"` and mobility `"phase"` of
+in the TR. For metric 6 of Table 7.8-5 (TR methods), use the flags `"rays"` and `"phase"` of
 [[gbsm_single_link_channel]], and multiply only the coefficients of the NLOS paths (`path_type` 2) by
 exp(+j·2π·`path_length`/λ) before summing the paths. Taps have no `path_length`, and in mobility `"drift"` the factor
 would also remove the Doppler shift of a moving UT. With the UT orientation of Table 7.8-2 (β = 90°, random headings),

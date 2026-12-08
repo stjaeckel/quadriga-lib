@@ -254,12 +254,10 @@ namespace quadriga_lib
     // - One channel per Tx node, Rx node and frequency of the linked pairs: Tx node fastest, then Rx node, then frequency
     std::vector<channel<double>> get_channels_layout(
         const layout &layout,                                // Layout with frequencies; antennas evaluated or the generic antenna
+        const flag_list &flags = {},                         // Options "rays" (one path per ray; without it, taps), "phase", "drift" (mobility; without them, phase for the TR methods, drift for quadriga), "oxygen" (TR 38.901 clause 7.6.1, also with "nolinkgain"), "nolinkgain" (no path loss, O2I loss and shadow fading in the coefficients)
         const uint_list &i_tx_node = {},                     // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
-        const double_list &times = {},                       // Snapshot times in [s], [n_snap]; empty = one snapshot per row
-        const std::string &output = "taps",                  // "taps" or "rays"
-        const std::string &mobility = "auto",                // "phase", "drift" or "auto" (phase for the TR methods, drift for quadriga)
+        const double_list &times = {},                       // Times in [s] at which all nodes are sampled, [n_snap]; empty = one snapshot per row
         double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
-        const flag_list &flags = {},                         // Options "oxygen" (TR 38.901 clause 7.6.1, also with "nolinkgain"), "nolinkgain" (no path loss, O2I loss and shadow fading in the coefficients)
         const std::string &method = "",                      // "38.901", "38.901_MF", "38.901_LB", "38.901_MF_LB" or "quadriga"; "" = method of layout.links, else "38.901"
         arma::sword seed = -1,                               // Master seed if layout.links is empty; -1 = layout.seed, else the system random device
         const std::vector<std::string> &config_dirs = {},    // Folders of user conf files, searched before the shipped folder; unused with filled links
@@ -298,13 +296,11 @@ namespace quadriga_lib
     std::vector<channel<double>> get_channels_from_rays(
         const layout &layout,                                // Layout with links from init_link_states
         const std::vector<std::vector<gbsm_rays>> &rays,     // Rays from generate_rays, possibly edited, [n_out][1 or n_freq]
-        const uint_list &i_link = {},                        // The propagation links of 'rays', 0-based, [n_out]; empty = all
+        const flag_list &flags = {},                         // Options "rays" (one path per ray; without it, taps), "phase", "drift" (mobility; without them, phase for the TR methods, drift for quadriga; "drift" needs rays with scatterers), "oxygen" (TR 38.901 clause 7.6.1), "absolute" (LOS delay in all delays), "nolinkgain" (no path loss, O2I loss and shadow fading in the coefficients)
+        const uint_list &i_link = {},                        // Propagation links that 'rays' belongs to, as passed to generate_rays, 0-based, [n_out]; empty = all
         const uint_list &i_tx_node = {},                     // Tx node per Rx terminal, 0-based, e.g. from attach_terminals, [n_rx_terminal]; empty = all
-        const double_list &times = {},                       // Snapshot times in [s], [n_snap]; empty = one snapshot per row
-        const std::string &output = "taps",                  // "taps" or "rays"
-        const std::string &mobility = "auto",                // "phase", "drift" or "auto"; "drift" needs rays with scatterers
+        const double_list &times = {},                       // Times in [s] at which all nodes are sampled, [n_snap]; empty = one snapshot per row
         double overlap = 0.5,                                // Ramp length as part of the shorter segment, 0 to 1
-        const flag_list &flags = {},                         // Options "oxygen" (TR 38.901 clause 7.6.1), "absolute" (LOS delay in all delays), "nolinkgain" (no path loss, O2I loss and shadow fading in the coefficients)
         arma::umat *chan_ind = nullptr);                     // Optional output: Tx node, Rx node and frequency of each channel, 0-based, [3, n_channel]
 
     // Serving Tx node of each terminal by the large-scale gain or by RSRP; returns the Tx node per Rx terminal (i_tx_node), 0-based, [n_rx_terminal]
@@ -348,9 +344,8 @@ namespace quadriga_lib
         const double_list &time_grid = {},                   // [observation_time, update_interval] in [s]; empty = one snapshot; one entry: interval 1 ms
         const std::string &method = "",                      // A method of ssf_rays; "" = "38.901" for one frequency, "38.901_MF" for several
         const std::string &los = "auto",                     // "auto", "los" or "nlos"
-        const std::string &output = "taps",                  // "taps" or "rays"
         const std::string &links = "serving",                // Links returned: "serving" (sector), "site" (its sectors) or "all"
-        const flag_list &flags = {},                         // Options "rsrp" (serving sector by RSRP), "nolinkgain" (no path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images), "sns" (visibility regions), "global" (n_ut in total)
+        const flag_list &flags = {},                         // Options "rays" (one path per ray; without it, taps), "rsrp" (serving sector by RSRP), "nolinkgain" (no path loss, O2I loss, SF in the coefficients), "uplink" (UT as Tx), "oxygen" (TR 38.901 clause 7.6.1), "wrap" (wrap-around images), "sns" (visibility regions), "global" (n_ut in total)
         double o2i_low = NAN,                                // Share of the low-loss building model, 0 to 1; NaN = family value
         double bandwidth = 0.0,                              // Bandwidth in [Hz] for the rays per cluster of the _LB methods (init_link_states); 0 = array size only
         arma::uword n_ray_max = 100,                         // Upper limit of the rays per cluster of the _LB methods

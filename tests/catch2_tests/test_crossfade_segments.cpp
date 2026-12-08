@@ -11,6 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "quadriga_channel.hpp"
+#include "qd_test_flags.hpp"
 #include "quadriga_layout.hpp"
 
 #include <algorithm>
@@ -129,7 +130,7 @@ ch_t tr_channel(const char *scen, arma::sword seed, arma::uword n, const char *o
         L.rx.pos(0, i) = 100.0 + 0.1 * (double)i, L.rx.pos(1, i) = 20.0, L.rx.pos(2, i) = 1.5;
     L.center_freq = {3.5e9}, L.seed = seed;
     quadriga_lib::init_link_states(L);
-    return quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), {}, {}, {}, output)[0];
+    return quadriga_lib::get_channels_from_rays(L, quadriga_lib::generate_rays(L), qdt_flags({{"rays", output == "rays"}}))[0];
 }
 
 // An entry of par_data

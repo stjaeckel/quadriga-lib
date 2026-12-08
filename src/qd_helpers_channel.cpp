@@ -1509,7 +1509,7 @@ std::vector<quadriga_lib::channel<double>> qd_link_level_cdl(const quadriga_lib:
 
         // Step 4: coefficients of the moving ends, rays summed per row
         quadriga_lib::channel<double> &c = out[r];
-        c = quadriga_lib::gbsm_single_link_channel(tx_array, rx_array, R, {0.0}, "phase", "taps", 0, tx_pos, rx_pos,
+        c = quadriga_lib::gbsm_single_link_channel(tx_array, rx_array, R, {0.0}, "phase", 0, tx_pos, rx_pos,
                                                    tx_orientation, rx_orientation);
         c.par_names.clear(), c.par_data.clear(); // The validity report does not apply to a CDL model
         c.path_gain.assign(n_snap, t.power);

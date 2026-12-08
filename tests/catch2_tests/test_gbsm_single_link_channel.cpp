@@ -75,7 +75,7 @@ namespace
 
         chan_t run() const
         {
-            return quadriga_lib::gbsm_single_link_channel(*tx, *rx, *r, lg, mob, out, i_freq, T, R, To, Ro, kf, loss, qdt_flags({{"oxygen", o2}, {"absolute", abs}}));
+            return quadriga_lib::gbsm_single_link_channel(*tx, *rx, *r, lg, qdt_flags({{"oxygen", o2}, {"absolute", abs}, {"rays", out == "rays"}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), i_freq, T, R, To, Ro, kf, loss);
         }
         arma::uword n_snap() const
         {
@@ -755,7 +755,7 @@ TEST_CASE("gbsm_single_link_channel - the snapshot count follows the positions a
     const arma::vec kf4 = {1.0, 2.0, 0.5, 0.0};
     auto call = [&](const arma::mat &T, const arma::mat &R, const arma::mat &To, const arma::mat &Ro,
                     const arma::vec &lg, const arma::vec &kf = arma::vec())
-    { return quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, "phase", "taps", 0, T, R, To, Ro, kf); };
+    { return quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, "phase", 0, T, R, To, Ro, kf); };
     CHECK(call({}, {}, {}, {}, lg1).n_snap() == 1);
     CHECK(call(one, four, {}, {}, lg1).n_snap() == 4);
     CHECK(call({}, {}, {}, ori4, lg4).n_snap() == 4);
@@ -824,7 +824,7 @@ TEST_CASE("gbsm_single_link_channel - the QRT route equals the direct route in d
         rays_t q;
         quadriga_lib::gbsm_rays_from_paths(cf, T, R, fbs, lbs, pg, pl, M, q, "quadriga", n_interact, tap,
                                            r.gr_eps);
-        const chan_t cq = quadriga_lib::gbsm_single_link_channel(a2, a2, q, arma::vec{0.0}, "drift", "rays");
+        const chan_t cq = quadriga_lib::gbsm_single_link_channel(a2, a2, q, arma::vec{0.0}, {"rays", "drift"});
         REQUIRE(cq.coeff[0].n_slices == e[t].ind.n_elem);
         for (arma::uword p = 0; p < e[t].ind.n_elem; ++p)
         {
@@ -899,18 +899,18 @@ TEST_CASE("gbsm_single_link_channel - input validation")
     const auto omni = quadriga_lib::generate_antenna<double>("omni", 1.0);
     rays_t r = make_rays(65, true, true, 6, 1, "quadriga", true), u = make_rays(65, true, true, 6, 1, "quadriga");
     const arma::vec lg = {-80.0};
-    auto call = [&](const arr_t &tx, const arr_t &rx, const rays_t &x, const arma::vec &g, const std::string &mob,
-                    const std::string &out, arma::uword f, const arma::mat &T, const arma::mat &R,
+    auto call = [&](const arr_t &tx, const arr_t &rx, const rays_t &x, const arma::vec &g,
+                    const quadriga_lib::flag_list &fl, arma::uword f, const arma::mat &T, const arma::mat &R,
                     const arma::mat &To, const arma::mat &Ro, const arma::vec &kf)
-    { return quadriga_lib::gbsm_single_link_channel(tx, rx, x, g, mob, out, f, T, R, To, Ro, kf); };
+    { return quadriga_lib::gbsm_single_link_channel(tx, rx, x, g, fl, f, T, R, To, Ro, kf); };
     auto msg = [&](const std::string &m, const arr_t &tx, const arr_t &rx, const rays_t &x, const arma::vec &g,
-                   const std::string &mob, const std::string &out, arma::uword f, const arma::mat &T = arma::mat(),
+                   const quadriga_lib::flag_list &fl, arma::uword f, const arma::mat &T = arma::mat(),
                    const arma::mat &R = arma::mat(), const arma::mat &To = arma::mat(), const arma::mat &Ro = arma::mat(),
                    const arma::vec &kf = arma::vec())
-    { CHECK_THROWS_MATCHES(call(tx, rx, x, g, mob, out, f, T, R, To, Ro, kf), std::invalid_argument, Message(m)); };
-    CHECK_NOTHROW(call(omni, omni, r, lg, "auto", "taps", 0, {}, {}, {}, {}, {}));
-    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, "auto", "taps", 0, {}, {}, {}, {}, {}, {}, "bogus"),
-                         std::invalid_argument, Message("Input 'flags' has the unknown flag 'bogus'; allowed: 'oxygen', 'absolute'."));
+    { CHECK_THROWS_MATCHES(call(tx, rx, x, g, fl, f, T, R, To, Ro, kf), std::invalid_argument, Message(m)); };
+    CHECK_NOTHROW(call(omni, omni, r, lg, {}, 0, {}, {}, {}, {}, {}));
+    CHECK_THROWS_MATCHES(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, "bogus"),
+                         std::invalid_argument, Message("Input 'flags' has the unknown flag 'bogus'; allowed: 'rays', 'phase', 'drift', 'oxygen', 'absolute'."));
 
     SECTION("arrays and rays")
     {
@@ -918,41 +918,40 @@ TEST_CASE("gbsm_single_link_channel - input validation")
         bad.e_theta.reset();
         const std::string m = bad.is_valid();
         REQUIRE(!m.empty());
-        msg("Input 'tx_array' is not valid: " + m, bad, omni, r, lg, "auto", "taps", 0);
-        msg("Input 'rx_array' is not valid: " + m, omni, bad, r, lg, "auto", "taps", 0);
+        msg("Input 'tx_array' is not valid: " + m, bad, omni, r, lg, {}, 0);
+        msg("Input 'rx_array' is not valid: " + m, omni, bad, r, lg, {}, 0);
         rays_t x = r;
         x.method = "x";
-        msg("Input 'rays.method' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'.", omni, omni, x, lg, "auto", "taps", 0);
+        msg("Input 'rays.method' must be '38.901', '38.901_MF', '38.901_LB', '38.901_MF_LB' or 'quadriga'.", omni, omni, x, lg, {}, 0);
     }
     SECTION("options")
     {
-        msg("Input 'mobility' must be 'phase', 'drift' or 'auto'.", omni, omni, r, lg, "x", "taps", 0);
-        msg("Input 'output' must be 'taps' or 'rays'.", omni, omni, r, lg, "auto", "x", 0);
-        msg("Input 'i_freq' is out of range for 1 frequencies.", omni, omni, r, lg, "auto", "taps", 1);
+        msg("Flags 'phase' and 'drift' cannot be combined.", omni, omni, r, lg, {"phase", "drift"}, 0);
+        msg("Input 'i_freq' is out of range for 1 frequencies.", omni, omni, r, lg, {}, 1);
     }
     SECTION("link gain, positions, orientations, K ratio")
     {
-        msg("Input 'link_gain_dB' cannot be empty.", omni, omni, r, arma::vec(), "auto", "taps", 0);
-        msg("Input 'link_gain_dB' must be finite.", omni, omni, r, arma::vec{nan_v}, "auto", "taps", 0);
+        msg("Input 'link_gain_dB' cannot be empty.", omni, omni, r, arma::vec(), {}, 0);
+        msg("Input 'link_gain_dB' must be finite.", omni, omni, r, arma::vec{nan_v}, {}, 0);
         const arma::mat m2(2, 1, arma::fill::zeros), mn = arma::vec{0.0, nan_v, 0.0};
         const char *names[4] = {"tx_pos", "rx_pos", "tx_orientation", "rx_orientation"};
         for (int i = 0; i < 4; ++i)
         {
             const arma::mat none, *p[4] = {&none, &none, &none, &none};
             p[i] = &m2;
-            msg("Input '" + std::string(names[i]) + "' must have 3 rows.", omni, omni, r, lg, "auto", "taps", 0,
+            msg("Input '" + std::string(names[i]) + "' must have 3 rows.", omni, omni, r, lg, {}, 0,
                 *p[0], *p[1], *p[2], *p[3]);
             p[i] = &mn;
-            msg("Input '" + std::string(names[i]) + "' must be finite.", omni, omni, r, lg, "auto", "taps", 0, *p[0],
+            msg("Input '" + std::string(names[i]) + "' must be finite.", omni, omni, r, lg, {}, 0, *p[0],
                 *p[1], *p[2], *p[3]);
         }
         const arma::vec kn = {-0.1}, ki = {arma::datum::inf};
         for (const arma::vec *k : {&kn, &ki})
-            msg("Input 'kf_ratio' must be finite and >= 0.", omni, omni, r, lg, "auto", "taps", 0, {}, {},
+            msg("Input 'kf_ratio' must be finite and >= 0.", omni, omni, r, lg, {}, 0, {}, {},
                 {}, {}, *k);
         const arma::mat R2 = arma::mat{{120.0, 45.0, 1.5}, {120.1, 45.0, 1.5}}.t(), R3 = arma::join_rows(R2, R2.col(0));
-        msg("Number of snapshots in 'rx_pos' must be 1 or 3.", omni, omni, r, lg, "auto", "taps", 0, R3, R2);
-        msg("Number of snapshots in 'rx_orientation' must be 1 or 3.", omni, omni, r, lg, "auto", "taps", 0, R3,
+        msg("Number of snapshots in 'rx_pos' must be 1 or 3.", omni, omni, r, lg, {}, 0, R3, R2);
+        msg("Number of snapshots in 'rx_orientation' must be 1 or 3.", omni, omni, r, lg, {}, 0, R3,
             {}, {}, R2);
     }
     SECTION("ray loss")
@@ -961,8 +960,7 @@ TEST_CASE("gbsm_single_link_channel - input validation")
         const arma::mat R2 = arma::mat{{120.0, 45.0, 1.5}, {120.1, 45.0, 1.5}}.t();
         auto lm = [&](const std::string &m, const arma::mat &L, const arma::mat &R = arma::mat())
         {
-            CHECK_THROWS_MATCHES(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, "auto", "taps", 0, {}, R, {},
-                                                                        {}, {}, L),
+            CHECK_THROWS_MATCHES(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, {}, 0, {}, R, {}, {}, {}, L),
                                  std::invalid_argument, Message(m));
         };
         lm("Input 'ray_loss_dB' must have " + std::to_string(n) + " rows.", arma::mat(n + 1, 1, arma::fill::zeros));
@@ -973,24 +971,23 @@ TEST_CASE("gbsm_single_link_channel - input validation")
         L(1) = -arma::datum::inf;
         lm("Input 'ray_loss_dB' must not be NaN or -Inf.", L);
         L(1) = arma::datum::inf, L(2) = -3.0;
-        CHECK_NOTHROW(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, "auto", "taps", 0, {}, {}, {}, {}, {}, L));
-        CHECK_NOTHROW(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, "auto", "taps", 0, {}, R2, {}, {}, {},
-                                                             arma::mat(n, 2, arma::fill::zeros)));
+        CHECK_NOTHROW(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, {}, 0, {}, {}, {}, {}, {}, L));
+        CHECK_NOTHROW(quadriga_lib::gbsm_single_link_channel(omni, omni, r, lg, {}, 0, {}, R2, {}, {}, {}, arma::mat(n, 2, arma::fill::zeros)));
     }
     SECTION("drift")
     {
         msg("Mobility 'drift' needs 'rays.fbs_pos' and 'rays.lbs_pos'; solve the scatterers first.", omni, omni, u,
-            lg, "auto", "taps", 0);
-        CHECK_NOTHROW(call(omni, omni, u, lg, "phase", "taps", 0, {}, {}, {}, {}, {}));
+            lg, {}, 0);
+        CHECK_NOTHROW(call(omni, omni, u, lg, "phase", 0, {}, {}, {}, {}, {}));
         const arma::mat R2 = arma::mat{{120.0, 45.0, 1.5}, {120.1, 45.0, 1.5}}.t();
         const arma::mat Rb = arma::mat{{120.0, 45.0, 1.5}, {120.1, 45.0, -0.1}}.t();
         rays_t x = r;
         x.gr_eps.reset();
         msg("Input 'rays.gr_eps' is required to recompute the ground reflection away from the positions of "
-            "'rays'.", omni, omni, x, lg, "drift", "rays", 0, {}, R2);
-        msg("Ground reflection requires z >= 0 in 'tx_pos' and 'rx_pos'.", omni, omni, r, lg, "drift", "rays", 0,
+            "'rays'.", omni, omni, x, lg, {"rays", "drift"}, 0, {}, R2);
+        msg("Ground reflection requires z >= 0 in 'tx_pos' and 'rx_pos'.", omni, omni, r, lg, {"rays", "drift"}, 0,
             {}, Rb);
-        CHECK_NOTHROW(call(omni, omni, r, lg, "phase", "rays", 0, {}, Rb, {}, {}, {}));
+        CHECK_NOTHROW(call(omni, omni, r, lg, {"rays", "phase"}, 0, {}, Rb, {}, {}, {}));
     }
 }
 
@@ -1048,8 +1045,8 @@ TEST_CASE("gbsm_single_link_channel - [1, 3] positions and orientations equal th
     for (const char *mob : {"phase", "drift"})
     {
         INFO("mobility " << mob);
-        const chan_t c = quadriga_lib::gbsm_single_link_channel(tx, omni, r, lg, mob, "rays", 0, T, R, To, Ro);
-        const chan_t d = quadriga_lib::gbsm_single_link_channel(tx, omni, r, lg, mob, "rays", 0, Tr, Rr, Tor, Ror);
+        const chan_t c = quadriga_lib::gbsm_single_link_channel(tx, omni, r, lg, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), 0, T, R, To, Ro);
+        const chan_t d = quadriga_lib::gbsm_single_link_channel(tx, omni, r, lg, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), 0, Tr, Rr, Tor, Ror);
         REQUIRE((c.n_snap() == 1 && d.n_snap() == 1));
         CHECK(arma::approx_equal(c.coeff[0], d.coeff[0], "absdiff", 0.0));
         CHECK(arma::approx_equal(c.delay[0], d.delay[0], "absdiff", 0.0));
@@ -1070,9 +1067,8 @@ TEST_CASE("gbsm_single_link_channel - an empty position or orientation counts as
         for (const arma::mat *Rp : {&e, &R})
         {
             INFO("mobility " << mob << ", rx_pos given " << !Rp->empty());
-            const chan_t c = quadriga_lib::gbsm_single_link_channel(tx, omni, r, lg, mob, "rays", 0, {}, *Rp);
-            const chan_t d = quadriga_lib::gbsm_single_link_channel(tx, omni, r, lg, mob, "rays", 0, e,
-                                                                    *Rp, e, e);
+            const chan_t c = quadriga_lib::gbsm_single_link_channel(tx, omni, r, lg, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), 0, {}, *Rp);
+            const chan_t d = quadriga_lib::gbsm_single_link_channel(tx, omni, r, lg, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), 0, e, *Rp, e, e);
             REQUIRE(c.n_snap() == d.n_snap());
             for (arma::uword t = 0; t < c.n_snap(); ++t)
             {
@@ -1157,8 +1153,8 @@ TEST_CASE("gbsm_single_link_channel - vis_region applies sqrt(alpha) per Tx elem
                     const arma::mat tx_p = arma::repmat(arma::mat(r.tx_pos), 1, ori.n_cols);
                     for (arma::uword i_f : {(arma::uword)0, (arma::uword)1})
                     {
-                        const chan_t ce = quadriga_lib::gbsm_single_link_channel(el, rx, r, {0.0}, mob, "rays", i_f, tx_p, {}, ori);
-                        const chan_t cp = quadriga_lib::gbsm_single_link_channel(ports, rx, rv, {0.0}, mob, "rays", i_f, tx_p, {}, ori);
+                        const chan_t ce = quadriga_lib::gbsm_single_link_channel(el, rx, r, {0.0}, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), i_f, tx_p, {}, ori);
+                        const chan_t cp = quadriga_lib::gbsm_single_link_channel(ports, rx, rv, {0.0}, qdt_flags({{"rays", true}, {"phase", mob == "phase"}, {"drift", mob == "drift"}}), i_f, tx_p, {}, ori);
                         for (arma::uword t = 0; t < ori.n_cols; ++t)
                         {
                             const bool mh = (turn == 0 && t == 1) || turn == 1, mv = turn == 1;
@@ -1190,7 +1186,7 @@ TEST_CASE("gbsm_single_link_channel - vis_region applies sqrt(alpha) per Tx elem
     rays_t rv = r;
     rv.vis_region.ones(4, 2, 2);
     rv.vis_region(2, 1, 0) = 0.5, rv.vis_region(3, 1, 0) = 0.4;
-    const chan_t c1 = quadriga_lib::gbsm_single_link_channel(rx, rx, rv, {0.0}, "phase", "rays");
-    const chan_t c0 = quadriga_lib::gbsm_single_link_channel(rx, rx, r, {0.0}, "phase", "rays");
+    const chan_t c1 = quadriga_lib::gbsm_single_link_channel(rx, rx, rv, {0.0}, {"rays", "phase"});
+    const chan_t c0 = quadriga_lib::gbsm_single_link_channel(rx, rx, r, {0.0}, {"rays", "phase"});
     CHECK(arma::approx_equal(c1.coeff[0], c0.coeff[0], "absdiff", 0.0));
 }

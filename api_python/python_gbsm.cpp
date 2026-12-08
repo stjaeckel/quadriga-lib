@@ -203,8 +203,7 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("rays"),
           py::arg("link_gain_dB").none(false),
           py::kw_only(),
-          py::arg("mobility") = "auto",
-          py::arg("output") = "taps",
+          py::arg("flags") = py::none(),
           py::arg("i_freq") = 0,
           py::arg("tx_pos") = py::none(),
           py::arg("rx_pos") = py::none(),
@@ -212,7 +211,6 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("rx_orientation") = py::none(),
           py::arg("kf_ratio") = py::none(),
           py::arg("ray_loss_dB") = py::none(),
-          py::arg("flags") = py::none(),
           py::arg("stack") = false,
           py::arg("strict") = py::none(),
           qd_python_doc("gbsm.single_link_channel"));
