@@ -91,7 +91,7 @@ namespace quadriga_lib
         const flag_list &flags = {},                            // "lsf" bias removal: options "dual" (Tx side a second device), "3d" (3D mode; without: 2D, TR)
         arma::sword i_freq = -1,                                // "clsf": frequency index, >= 0; "ray": -1 = one set for all frequencies, k = set of frequency k; else ignored
         arma::sword seed = -1,                                  // Seed of the site and scenario, the same for all set types; -1 = system random device
-        const std::string &preset = "Comb256",                  // SOS preset, see sos_preset
+        const std::string &preset = "Exp256",                   // SOS preset, see sos_preset
         const double_mat &tx_pos = {},                          // Optional: Tx positions for the bias removal, [3, 1], [1, 3] or [3, n_link]; "lsf" only
         const double_mat &rx_pos = {},                          // Optional: Rx positions for the bias removal (2D: one floor), [3, n_link]; "lsf" only; given = bias removal
         arma::mat *sos_rotation = nullptr);                     // Optional output: random rotation of the frequency set, [3, 3]; nullptr = no rotation
@@ -110,7 +110,7 @@ namespace quadriga_lib
         const flag_list &flags = {},                            // Options "dual" (Tx and Rx both move), "3d" (3D correlation; without: 2D in the x-y plane, TR)
         arma::sword i_freq = -1,                                // As in gbsm_init
         const double_mat &sos_rotation = {},                    // Optional: rotation from gbsm_init, [3, 3]; empty = no rotation
-        const std::string &preset = "Comb256",                  // Must match gbsm_init
+        const std::string &preset = "Exp256",                   // Must match gbsm_init
         const arma::u32_vec &floor_id = {},                     // Optional: Floor index per link, [n_link]; empty = all on one floor; 2D only
         const double_list &center_freq = {});                   // Optional: Carrier frequencies in [Hz], [n_freq]; required by the "ray" sets, same list as for ssf_rays
 

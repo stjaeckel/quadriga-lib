@@ -58,7 +58,7 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("flags") = py::none(),
           py::arg("i_freq") = -1,
           py::arg("seed") = -1,
-          py::arg("preset") = "Comb256",
+          py::arg("preset") = "Exp256",
           py::arg("tx_pos") = py::none(),
           py::arg("rx_pos") = py::none(),
           py::arg("rotate") = false,
@@ -74,7 +74,7 @@ void quadriga_lib_gbsm(py::module_ &m)
           py::arg("flags") = py::none(),
           py::arg("i_freq") = -1,
           py::arg("sos_rotation") = py::none(),
-          py::arg("preset") = "Comb256",
+          py::arg("preset") = "Exp256",
           py::arg("floor_id") = py::none(),
           py::arg("center_freq") = py::none(),
           qd_python_doc("gbsm.draw"));

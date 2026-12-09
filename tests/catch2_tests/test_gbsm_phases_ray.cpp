@@ -450,7 +450,7 @@ TEST_CASE("gbsm_draw - ray: center_freq is required by the ray sets; set k reads
     const arma::cube phase = make_phase(N, M, 91);
 
     arma::mat a, b;
-    CHECK_THROWS_MATCHES(a = quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx), std::invalid_argument,
+    CHECK_THROWS_MATCHES(a = quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, {}, -1, {}, "Comb256"), std::invalid_argument,
                          Message("Input 'center_freq' is required for the 'ray' sets."));
 
     // Shared set: another frequency list changes block 14 only
@@ -508,7 +508,7 @@ TEST_CASE("gbsm_draw - ray: n_link = 0 and N = 0")
         CHECK(rnd.n_rows == 5);
         CHECK(rnd.n_cols == 0);
     }
-    CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp0, "ray", ph0, tx1, rx), std::invalid_argument,
+    CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp0, "ray", ph0, tx1, rx, {}, -1, {}, "Comb256"), std::invalid_argument,
                          Message("Input 'center_freq' is required for the 'ray' sets."));
 }
 
@@ -527,11 +527,11 @@ TEST_CASE("gbsm_draw - ray: input validation")
 
     // Checks 6 to 9 come before the frequency checks 10 and 11
     const arma::cube small = phase.cols(0, 84);
-    CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "ray", small, tx, rx), std::invalid_argument,
+    CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "ray", small, tx, rx, {}, -1, {}, "Comb256"), std::invalid_argument,
                          Message("Input 'sos_phase' must have size [256, 86, 2] for preset 'Comb256' and this set."));
     arma::cube bad = phase;
     bad(3, 80, 1) = NAN;
-    CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "ray", bad, tx, rx), std::invalid_argument,
+    CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "ray", bad, tx, rx, {}, -1, {}, "Comb256"), std::invalid_argument,
                          Message("Input 'sos_phase' must be finite."));
     CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, {}, -1, {}, "Comb256", fl_bad), std::invalid_argument,
                          Message("Number of elements in 'floor_id' does not match number of columns in 'rx_pos'."));
@@ -541,7 +541,7 @@ TEST_CASE("gbsm_draw - ray: input validation")
 
     // Checks 10 and 11; the output is untouched on error
     arma::mat keep(2, 2, arma::fill::ones);
-    CHECK_THROWS_MATCHES(keep = quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx), std::invalid_argument,
+    CHECK_THROWS_MATCHES(keep = quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, {}, -1, {}, "Comb256"), std::invalid_argument,
                          Message("Input 'center_freq' is required for the 'ray' sets."));
     const arma::vec f_empty; // an empty 'center_freq' is an omitted one
     CHECK_THROWS_MATCHES(keep = quadriga_lib::gbsm_draw(sp, "ray", phase, tx, rx, {}, -1, {}, "Comb256", {}, f_empty),

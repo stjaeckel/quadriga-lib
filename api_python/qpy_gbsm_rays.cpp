@@ -70,8 +70,9 @@ For moved positions, evaluate the `"lsf"` set and the large-scale fading again w
   `(3, 1)` or `(3, n_link)`; the one-link functions take one position, [[gbsm.channel]] one column per snapshot
 - Units of the model quantities: DS in s; KF, SF and XPR as linear power ratios; spreads and `_deg` offsets in degrees;
   conf-file and `scenpar` keys in the units of the file comments (e.g. `PerClusterDS` in ns)
-- Defaults that differ from TR 38.901: the SOS preset `Comb256` ([[gbsm.init]], [[gbsm.draw]]) and `method = "quadriga"`
-  of [[gbsm.paths2rays]]
+- Defaults that differ from TR 38.901: `method = "quadriga"` of [[gbsm.paths2rays]]. The SOS preset of [[gbsm.init]] and
+  [[gbsm.draw]] is `Exp256`, as in the layout functions for the TR methods; the layout functions use `Comb256` for
+  `"quadriga"`, so pass it in own `"quadriga"` pipelines to match them
 SECTION_DESC!*/
 
 /*!SECTION_DESC
@@ -183,7 +184,8 @@ decorrelating over its key `<LSP>_lambda`. They set the clusters and rays ([[ssf
 **Moved positions.** Within a segment the ray data stay fixed, but the LSF changes. Evaluate [[gbsm.draw]] (`"lsf"`),
 [[path_loss]], [[lsp_generate]] and for indoor UTs [[o2i_loss]] again at the new positions with the same SOS phases:
 they give the link gain and `kf_ratio` = KF(position) / KF(drop) (slice 1 of `lsp`) for [[gbsm.channel]] or
-[[ssf_paths]].
+[[ssf_paths]]. Keep the environment height hE (column 10 of the `"lsf"` set, `rnd_he` of [[path_loss]]) at
+its value at the segment start, as [[path_loss]] recommends.
 SECTION_DESC!*/
 
 /*!SECTION_DESC
@@ -349,9 +351,8 @@ path on top of the link gain:
 - Close UTs: UTs closer than `SC_lambda` get correlated clusters and rays (TR clause 7.6.3.1). In `"38.901"` and
   `"38.901_MF"` the tap fading of separately dropped UTs then stays correlated over metres (tap-power correlation 0.5 at
   about 0.3·`SC_lambda`, 0.1 at 0.8·`SC_lambda`); `"quadriga"` and the `_LB` methods, whose ray delays change over about
-  1.6·c·$c_\mathrm{DS}$/$c_\mathrm{ASA}$, decorrelate from about two wavelengths on (with the SOS preset `Exp256` of
-  [[gbsm.init]], an exponential spatial correlation instead of the default `Comb256`, see [[sos.preset]], nearer UTs
-  decorrelate faster than a moved UT)
+  1.6·c·$c_\mathrm{DS}$/$c_\mathrm{ASA}$, decorrelate from about two wavelengths on (with the default SOS preset
+  `Exp256`, see [[sos.preset]], nearer UTs decorrelate faster than a moved UT)
 - Separate drops and motion: the cluster delays and angles of separately dropped UTs change faster than for a moved UT,
   so their single-frequency channel and Doppler are wrong at small distances: for close UTs, drop once and move them
   with [[ssf_paths]] or [[gbsm.channel]]

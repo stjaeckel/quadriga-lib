@@ -409,12 +409,12 @@ TEST_CASE("ssf_rays - TR and quadriga rays are swap-reciprocal for mirrored inpu
         arma::cube ph, ra, rb;
         arma::mat x;
         ph = quadriga_lib::gbsm_init(sp, "cluster", {}, -1, 23);
-        a.rnd = quadriga_lib::gbsm_draw(sp, "cluster", ph, a.tx, a.rx, "dual");
-        b.rnd = quadriga_lib::gbsm_draw(sp, "cluster", ph, b.tx, b.rx, "dual");
+        a.rnd = quadriga_lib::gbsm_draw(sp, "cluster", ph, a.tx, a.rx, "dual", -1, {}, "Comb256");
+        b.rnd = quadriga_lib::gbsm_draw(sp, "cluster", ph, b.tx, b.rx, "dual", -1, {}, "Comb256");
         ph = quadriga_lib::gbsm_init(sp, "clsf", {}, 0, 23);
-        x = quadriga_lib::gbsm_draw(sp, "clsf", ph, a.tx, a.rx, "dual", 0);
+        x = quadriga_lib::gbsm_draw(sp, "clsf", ph, a.tx, a.rx, "dual", 0, {}, "Comb256");
         a.rnd_freq.slice(0) = x;
-        x = quadriga_lib::gbsm_draw(sp, "clsf", ph, b.tx, b.rx, "dual", 0);
+        x = quadriga_lib::gbsm_draw(sp, "clsf", ph, b.tx, b.rx, "dual", 0, {}, "Comb256");
         b.rnd_freq.slice(0) = x;
         ph = quadriga_lib::gbsm_init(sp, "ray", {}, qd ? -1 : 0, 23);
         x = quadriga_lib::gbsm_draw(sp, "ray", ph, a.tx, a.rx, "dual", qd ? -1 : 0, {}, "Comb256", {}, fc);

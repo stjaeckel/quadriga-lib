@@ -45,7 +45,9 @@ assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', [], 0, 7, [], [], rx_pos(:,
 assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', [], 0, 7 ), phase );  % without positions: no bias removal
 assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', [], 0, 7, [], [], rx_pos ), pb );        % flags [] = none
 assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', [], 0, 7, [], tx_pos, rx_pos ), pb );            % tx_pos unused
-assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', [], 0, 7, 'Comb256', [], rx_pos ), pb );
+assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', [], 0, 7, 'Exp256', [], rx_pos ), pb );   % default Exp256
+pc = quadriga_lib.gbsm_init( scenpar, 'lsf', [], 0, 7, 'Comb256', [], rx_pos );
+assertTrue( max(abs(pc(:) - pb(:))) > 1e-6 );
 assertEqual( quadriga_lib.gbsm_init( scenpar, 'lsf', [], 0, 7, [], [], rx_pos ), pb );
 
 % Dual mobility: bias removal over the Rx and Tx positions; one Tx column equals n_link equal columns
@@ -95,7 +97,7 @@ assertEqual( pt, pd );
 
 %% Errors
 assert_throws( @() quadriga_lib.gbsm_init( scenpar ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.gbsm_init( scenpar, 'lsf', [], 0, 7, 'Comb256', [], [], 1 ), ...
+assert_throws( @() quadriga_lib.gbsm_init( scenpar, 'lsf', [], 0, 7, 'Exp256', [], [], 1 ), ...
     'Wrong number of input arguments.' );
 assert_throws( @() out3( scenpar, 'lsf', 7 ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.gbsm_init( scenpar, 'lsf', [], 0, 7, 'Comb999' ), ...
@@ -160,7 +162,7 @@ assertEqual( quadriga_lib.gbsm_init( sp, 'clsf', [], 1, 42 ), f1 );
 %% Optional inputs: preset
 pc = quadriga_lib.gbsm_init( sp, 'cluster', [], 0, 42, 'Comb1024' );
 assertEqual( size(pc), [1024, 9 * N, 2] );
-assertEqual( quadriga_lib.gbsm_init( sp, 'cluster', [], 0, 42, 'Comb256' ), phase );
+assertEqual( quadriga_lib.gbsm_init( sp, 'cluster', [], 0, 42, 'Exp256' ), phase );
 assertEqual( quadriga_lib.gbsm_init( sp, 'cluster', [], 0, 42 ), phase );
 
 %% scenpar: a subset of fields; NumClusters = 1 gives empty sets

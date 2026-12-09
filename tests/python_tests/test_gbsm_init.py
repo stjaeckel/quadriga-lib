@@ -43,10 +43,17 @@ class test_lsf(unittest.TestCase):
         self.assertTrue(np.all((phase >= -np.pi) & (phase < np.pi)))
 
     def test_keyword_arguments(self):
-        pk = quadriga_lib.gbsm.init( scenpar=self.scenpar, set_type="lsf", seed=7, preset="Comb256", tx_pos=self.tx_pos, rx_pos=self.rx_pos)
+        pk = quadriga_lib.gbsm.init( scenpar=self.scenpar, set_type="lsf", seed=7, preset="Exp256", tx_pos=self.tx_pos, rx_pos=self.rx_pos)
         npt.assert_array_equal(pk, self.pb)
-        pp = quadriga_lib.gbsm.init(self.scenpar, "lsf", seed=7, preset="Comb256", tx_pos=self.tx_pos, rx_pos=self.rx_pos)
+        pp = quadriga_lib.gbsm.init(self.scenpar, "lsf", seed=7, preset="Exp256", tx_pos=self.tx_pos, rx_pos=self.rx_pos)
         npt.assert_array_equal(pp, self.pb)
+
+    def test_default_preset(self):
+        # The default preset is Exp256; the bias removal uses the frequencies of the preset
+        pe = quadriga_lib.gbsm.init(self.scenpar, "lsf", seed=7, preset="Exp256", rx_pos=self.rx_pos)
+        npt.assert_array_equal(pe, self.pb)
+        pc = quadriga_lib.gbsm.init(self.scenpar, "lsf", seed=7, preset="Comb256", rx_pos=self.rx_pos)
+        self.assertGreater(np.max(np.abs(pc - self.pb)), 1e-6)
 
     def test_seed(self):
         npt.assert_array_equal(quadriga_lib.gbsm.init(self.scenpar, "lsf", seed=7), self.phase)
@@ -97,7 +104,7 @@ class test_lsf(unittest.TestCase):
     def test_flags(self):
         f = quadriga_lib.gbsm.init
         # None selects the default list, a given list replaces it; a str is one flag, a tuple works as a list
-        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, preset="Comb256", tx_pos=None, rx_pos=self.rx_pos), self.pb)
+        npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, preset="Exp256", tx_pos=None, rx_pos=self.rx_pos), self.pb)
         npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos), self.pb)
         npt.assert_array_equal(f(self.scenpar, "lsf", seed=7, rx_pos=self.rx_pos), self.pb)
         npt.assert_array_equal(f(self.scenpar, "lsf", seed=7), self.phase)
@@ -223,7 +230,7 @@ class test_cluster(unittest.TestCase):
                                quadriga_lib.sos.init(256, 9 * self.N, seed=313702574736366215))
 
     def test_keyword_arguments(self):
-        pk = quadriga_lib.gbsm.init( scenpar=self.sp, set_type="cluster", seed=42, preset="Comb256")
+        pk = quadriga_lib.gbsm.init( scenpar=self.sp, set_type="cluster", seed=42, preset="Exp256")
         npt.assert_array_equal(pk, self.phase)
 
     def test_optional_inputs(self):

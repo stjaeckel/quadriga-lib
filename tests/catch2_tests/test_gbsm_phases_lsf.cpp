@@ -309,7 +309,7 @@ TEST_CASE("gbsm_init - lsf: bias removal with dual mobility zeroes the link mean
     // Supporting check through gbsm_draw ("lsf"): the link mean of the owner columns is 0
     // Tolerance 2e-5: gbsm_draw ("lsf") evaluates with the AVX2 kernel (single-precision sin/cos where available).
     arma::mat rnd;
-    rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "dual");
+    rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "dual", -1, {}, "Comb256");
     REQUIRE(rnd.n_rows == 100);
     REQUIRE(rnd.n_cols == 11);
     for (arma::uword c : owners)
@@ -475,7 +475,7 @@ TEST_CASE("gbsm_draw - lsf: single mobility values equal the sum of sinusoids of
     const arma::mat rx = rx7(), tx = arma::vec{10.0, 20.0, 25.0};
 
     arma::mat rnd, rnd2;
-    rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx);
+    rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, {}, "Comb256");
     REQUIRE(rnd.n_rows == 7);
     REQUIRE(rnd.n_cols == 11);
 
@@ -498,7 +498,7 @@ TEST_CASE("gbsm_draw - lsf: single mobility values equal the sum of sinusoids of
     }
 
     // Determinism: a repeated call gives identical results
-    rnd2 = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx);
+    rnd2 = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, {}, "Comb256");
     CHECK(qd_equal(rnd, rnd2));
 }
 
@@ -509,7 +509,7 @@ TEST_CASE("gbsm_draw - lsf: 3D mode uses the z coordinate")
     const arma::mat rx = rx7(), tx = arma::vec{10.0, 20.0, 25.0};
 
     arma::mat rnd;
-    rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "3d");
+    rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "3d", -1, {}, "Comb256");
     REQUIRE(rnd.n_rows == 7);
     REQUIRE(rnd.n_cols == 11);
     for (arma::uword g = 0; g < 11; ++g)
@@ -555,11 +555,11 @@ TEST_CASE("gbsm_draw - lsf: 2D mode values do not depend on z")
     arma::mat rx = rx7(), tx = rx7() + 15.0;
 
     arma::mat a, b, c, d;
-    a = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx);
-    c = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "dual");
+    a = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, {}, "Comb256");
+    c = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "dual", -1, {}, "Comb256");
     rx.row(2) += 17.0, tx.row(2) -= 3.0;
-    b = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx);
-    d = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "dual");
+    b = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, {}, "Comb256");
+    d = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "dual", -1, {}, "Comb256");
     CHECK(qd_equal(a, b));
     CHECK(qd_equal(c, d)); // dual mobility as well
 }
@@ -570,8 +570,8 @@ TEST_CASE("gbsm_draw - lsf: single mobility ignores tx_pos")
     const arma::cube phase = make_phase(256, 25);
     const arma::mat rx = rx7(), tx1 = arma::vec{10.0, 20.0, 25.0}, tx2 = rx7() * 0.5 - 30.0;
     arma::mat a, b;
-    a = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx1, rx);
-    b = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx2, rx);
+    a = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx1, rx, {}, -1, {}, "Comb256");
+    b = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx2, rx, {}, -1, {}, "Comb256");
     CHECK(qd_equal(a, b));
 }
 
@@ -606,7 +606,7 @@ TEST_CASE("gbsm_draw - lsf: dual mobility values follow the two-device formulas"
     const arma::mat tx = arma::mat({{12.0, -15.0, 25.0}, {-40.0, 10.0, 30.0}, {100.0, 100.0, 1.5}, {-25.0, 3.0, 12.0}, {150.0, -80.0, 10.0}, {30.0, 80.0, 1.5}}).t();
 
     arma::mat rnd;
-    rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "dual");
+    rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "dual", -1, {}, "Comb256");
     REQUIRE(rnd.n_rows == 6);
     REQUIRE(rnd.n_cols == 11);
 
@@ -636,7 +636,7 @@ TEST_CASE("gbsm_draw - lsf: dual mobility values follow the two-device formulas"
 
     // One Tx column is used for every link
     const arma::mat tx1 = tx.col(4), tx_b = arma::repmat(tx1, 1, 6);
-    rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx1, rx, "dual");
+    rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx1, rx, "dual", -1, {}, "Comb256");
     REQUIRE(rnd.n_rows == 6);
     for (arma::uword l = 0; l < 6; ++l)
         for (arma::uword g = 0; g < 11; ++g)
@@ -687,7 +687,7 @@ TEST_CASE("gbsm_draw - lsf: dual mobility keeps unit variance and correlates the
         arma::mat tx = rx;
         tx.row(0) += D;
         arma::mat rnd;
-        rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "dual");
+        rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "dual", -1, {}, "Comb256");
         REQUIRE(rnd.n_rows == rx.n_cols);
         double v[4] = {arma::var(rnd.col(3)), arma::var(rnd.col(4)), arma::var(rnd.col(5)), arma::var(rnd.col(6))};
         double c34 = qd_corr(rnd.col(3), rnd.col(4)), c56 = qd_corr(rnd.col(5), rnd.col(6));
@@ -702,7 +702,7 @@ TEST_CASE("gbsm_draw - lsf: dual mobility keeps unit variance and correlates the
 
     // D = 0: both pair members are the same sum at the same positions
     arma::mat rnd;
-    rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, rx, rx, "dual");
+    rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, rx, rx, "dual", -1, {}, "Comb256");
     CHECK(arma::all(rnd.col(3) == rnd.col(4)));
     CHECK(arma::all(rnd.col(5) == rnd.col(6)));
 }
@@ -721,8 +721,8 @@ TEST_CASE("gbsm_draw - lsf: swapping Tx and Rx swaps ASD with ASA and ESD with E
     for (int i = 0; i < 2; ++i)
     {
         arma::mat ab, ba;
-        ab = quadriga_lib::gbsm_draw(sp, "lsf", *phases[i], B, A, "dual"); // tx = B, rx = A
-        ba = quadriga_lib::gbsm_draw(sp, "lsf", *phases[i], A, B, "dual"); // tx = A, rx = B
+        ab = quadriga_lib::gbsm_draw(sp, "lsf", *phases[i], B, A, "dual", -1, {}, "Comb256"); // tx = B, rx = A
+        ba = quadriga_lib::gbsm_draw(sp, "lsf", *phases[i], A, B, "dual", -1, {}, "Comb256"); // tx = A, rx = B
         REQUIRE(ab.n_cols == 11);
         REQUIRE(ba.n_cols == 11);
         INFO("bias removal " << i);
@@ -744,7 +744,7 @@ TEST_CASE("gbsm_draw - lsf: floor 0 equals no floor ID and equal IDs share one f
 
     arma::mat a, b;
     const arma::u32_vec fl0(7, arma::fill::zeros);
-    a = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx);
+    a = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, {}, "Comb256");
     b = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, {}, "Comb256", fl0);
     CHECK(qd_equal(a, b));
 
@@ -811,7 +811,7 @@ TEST_CASE("gbsm_draw - lsf: marginal distributions")
     const arma::cube phase = make_phase(256, 32);
     const arma::mat rx = qd_grid(100, 100, 50.0, 1.5), tx = arma::vec{0.0, 0.0, 25.0};
     arma::mat rnd;
-    rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx);
+    rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, {}, "Comb256");
     REQUIRE(rnd.n_cols == 11);
 
     // 5 standard errors with n = 10^4: mean 0.05, std 0.05 (0.01 each); Uniform mean 0.015 (0.003),
@@ -883,11 +883,11 @@ TEST_CASE("gbsm_draw - lsf: sizes and empty input")
     const arma::mat rx0(3, 0), tx1 = arma::vec{0.0, 0.0, 25.0}, tx0(3, 0);
     arma::mat rnd(4, 4, arma::fill::ones);
 
-    CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx1, rx0));
+    CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx1, rx0, {}, -1, {}, "Comb256"));
     CHECK(rnd.n_rows == 0);
     CHECK(rnd.n_cols == 11);
     rnd.ones(4, 4);
-    CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx0, rx0, "dual"));
+    CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx0, rx0, "dual", -1, {}, "Comb256"));
     CHECK(rnd.n_rows == 0);
     CHECK(rnd.n_cols == 11);
 
@@ -903,46 +903,46 @@ TEST_CASE("gbsm_draw - lsf: input validation")
 
     SECTION("valid baseline")
     {
-        CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx));
+        CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, {}, "Comb256"));
         CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "dual", -1, {}, "Comb256", fl));
         // Without "dual" the Tx positions are not used and may be empty; "3D" is read as "3d"
-        CHECK(arma::approx_equal(quadriga_lib::gbsm_draw(sp, "lsf", phase, arma::mat(), rx),
-                                 quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx), "absdiff", 0.0));
-        CHECK(arma::approx_equal(quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "3D"),
-                                 quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "3d"), "absdiff", 0.0));
-        CHECK_THROWS_WITH(quadriga_lib::gbsm_draw(sp, "lsf", phase, arma::mat(), rx, "dual"),
+        CHECK(arma::approx_equal(quadriga_lib::gbsm_draw(sp, "lsf", phase, arma::mat(), rx, {}, -1, {}, "Comb256"),
+                                 quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, {}, "Comb256"), "absdiff", 0.0));
+        CHECK(arma::approx_equal(quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "3D", -1, {}, "Comb256"),
+                                 quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "3d", -1, {}, "Comb256"), "absdiff", 0.0));
+        CHECK_THROWS_WITH(quadriga_lib::gbsm_draw(sp, "lsf", phase, arma::mat(), rx, "dual", -1, {}, "Comb256"),
                           "Input 'tx_pos' is required with the flag 'dual'.");
         CHECK_THROWS_WITH(quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "debias", -1, {}, "Comb256", fl),
                           "Input 'flags' has the unknown flag 'debias'; allowed: 'dual', '3d'.");
-        CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw({}, "lsf", phase, tx, rx)); // empty scenpar: all defaults
+        CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw({}, "lsf", phase, tx, rx, {}, -1, {}, "Comb256")); // empty scenpar: all defaults
     }
     SECTION("phase")
     {
         const std::string msg = "Input 'sos_phase' must have size [256, 11, 2] for preset 'Comb256'.";
         arma::cube bad(128, 11, 2, arma::fill::zeros);
-        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", bad, tx, rx), std::invalid_argument, Message(msg));
+        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", bad, tx, rx, {}, -1, {}, "Comb256"), std::invalid_argument, Message(msg));
         bad.zeros(256, 10, 2);
-        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", bad, tx, rx), std::invalid_argument, Message(msg));
+        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", bad, tx, rx, {}, -1, {}, "Comb256"), std::invalid_argument, Message(msg));
         bad.zeros(256, 11, 1);
-        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", bad, tx, rx), std::invalid_argument, Message(msg));
+        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", bad, tx, rx, {}, -1, {}, "Comb256"), std::invalid_argument, Message(msg));
         bad = phase;
         bad(5, 3, 1) = NAN;
-        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", bad, tx, rx), std::invalid_argument,
+        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", bad, tx, rx, {}, -1, {}, "Comb256"), std::invalid_argument,
                              Message("Input 'sos_phase' must be finite."));
     }
     SECTION("rotation")
     {
         const std::string msg = "Input 'sos_rotation' must be a finite 3x3 matrix or empty.";
-        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, arma::mat(2, 3, arma::fill::eye)),
+        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, arma::mat(2, 3, arma::fill::eye), "Comb256"),
                              std::invalid_argument, Message(msg));
         arma::mat bad = arma::eye(3, 3);
         bad(1, 2) = NAN;
-        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, bad), std::invalid_argument, Message(msg));
+        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, bad, "Comb256"), std::invalid_argument, Message(msg));
         bad = 1.001 * arma::eye(3, 3);
-        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, bad), std::invalid_argument,
+        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, bad, "Comb256"), std::invalid_argument,
                              Message("Input 'sos_rotation' must be orthogonal (sos_rotation' * sos_rotation = I within 1e-6)."));
         bad = arma::diagmat(arma::vec{1.0, 1.0, -1.0}); // a reflection is orthogonal and accepted
-        CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, bad));
+        CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, {}, -1, bad, "Comb256"));
     }
     SECTION("preset")
     {
@@ -952,17 +952,17 @@ TEST_CASE("gbsm_draw - lsf: input validation")
     SECTION("rx_pos")
     {
         arma::mat bad(2, 3, arma::fill::zeros);
-        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, bad), std::invalid_argument,
+        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, bad, {}, -1, {}, "Comb256"), std::invalid_argument,
                              Message("Input 'rx_pos' must have 3 rows."));
     }
     SECTION("tx_pos")
     {
         arma::mat bad = tx;
         bad(1, 0) = INFINITY;
-        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, bad, rx), std::invalid_argument,
+        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, bad, rx, {}, -1, {}, "Comb256"), std::invalid_argument,
                              Message("Input 'tx_pos' must be finite."));
         bad.zeros(3, 2);
-        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, bad, rx), std::invalid_argument,
+        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, bad, rx, {}, -1, {}, "Comb256"), std::invalid_argument,
                              Message("Number of columns in 'tx_pos' must be 1 or match the number of columns in 'rx_pos'."));
     }
     SECTION("floor_id")
@@ -981,13 +981,13 @@ TEST_CASE("gbsm_draw - lsf: input validation")
                              std::invalid_argument, Message(msg));
         CHECK(keep.n_rows == 2);
         CHECK(arma::all(arma::vectorise(keep) == 1.0));
-        CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "3d"));
+        CHECK_NOTHROW(rnd = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "3d", -1, {}, "Comb256"));
     }
     SECTION("scenpar")
     {
         auto bad = sp;
         bad["XPR_lambda"] = -1.0;
-        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(bad, "lsf", phase, tx, rx), std::invalid_argument,
+        CHECK_THROWS_MATCHES(rnd = quadriga_lib::gbsm_draw(bad, "lsf", phase, tx, rx, {}, -1, {}, "Comb256"), std::invalid_argument,
                              Message("Value of 'XPR_lambda' must be finite and >= 0."));
     }
 }
@@ -1009,9 +1009,9 @@ TEST_CASE("gbsm_draw - lsf: in dual mobility a link decorrelates when one end mo
     rx_m.row(0) += 1000.0, tx_m.row(1) += 1000.0;
 
     arma::mat v0, v_rx, v_tx;
-    v0 = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "dual");
-    v_rx = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx_m, "dual");
-    v_tx = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx_m, rx, "dual");
+    v0 = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx, "dual", -1, {}, "Comb256");
+    v_rx = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx, rx_m, "dual", -1, {}, "Comb256");
+    v_tx = quadriga_lib::gbsm_draw(sp, "lsf", phase, tx_m, rx, "dual", -1, {}, "Comb256");
     QD_DIAG("\n# diag: gbsm_draw lsf dual mobility, correlation after a 1000 m move\ncolumn,rx_moves,tx_moves\n");
     for (arma::uword g = 0; g < 9; ++g)
     {
@@ -1047,10 +1047,10 @@ TEST_CASE("gbsm_init, gbsm_draw - lsf: rotation of the frequency set")
     for (int dual = 0; dual < 2; ++dual)
     {
         INFO("dual mobility " << dual);
-        const arma::mat a = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, qdt_flags({{"dual", dual == 1}, {"3d", true}}), -1, rot);
-        const arma::mat b = quadriga_lib::gbsm_draw(sp, "lsf", ph, rot.t() * tx, rot.t() * rx, qdt_flags({{"dual", dual == 1}, {"3d", true}}));
+        const arma::mat a = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, qdt_flags({{"dual", dual == 1}, {"3d", true}}), -1, rot, "Comb256");
+        const arma::mat b = quadriga_lib::gbsm_draw(sp, "lsf", ph, rot.t() * tx, rot.t() * rx, qdt_flags({{"dual", dual == 1}, {"3d", true}}), -1, {}, "Comb256");
         CHECK(arma::approx_equal(a, b, "absdiff", 2e-5));
-        const arma::mat c = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, qdt_flags({{"dual", dual == 1}, {"3d", true}}));
+        const arma::mat c = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, qdt_flags({{"dual", dual == 1}, {"3d", true}}), -1, {}, "Comb256");
         CHECK(arma::abs(a - c).max() > 0.1);
     }
 
@@ -1061,10 +1061,10 @@ TEST_CASE("gbsm_init, gbsm_draw - lsf: rotation of the frequency set")
     const arma::vec tx_b = {0.0, 0.0, 25.0};
     arma::mat rot_b;
     const arma::cube ph_b = quadriga_lib::gbsm_init(sp, "lsf", {}, -1, 9, "Comb256", tx_b, rx_b, &rot_b);
-    const arma::mat v = quadriga_lib::gbsm_draw(sp, "lsf", ph_b, tx_b, rx_b, {}, -1, rot_b);
+    const arma::mat v = quadriga_lib::gbsm_draw(sp, "lsf", ph_b, tx_b, rx_b, {}, -1, rot_b, "Comb256");
     const arma::rowvec m = arma::mean(v.cols(0, 8), 0);
     CHECK(arma::abs(m).max() < 1e-5);
-    const arma::mat v0 = quadriga_lib::gbsm_draw(sp, "lsf", ph_b, tx_b, rx_b);
+    const arma::mat v0 = quadriga_lib::gbsm_draw(sp, "lsf", ph_b, tx_b, rx_b, {}, -1, {}, "Comb256");
     CHECK(arma::abs(arma::mean(v0.cols(0, 8), 0)).max() > 0.01);
 }
 
@@ -1093,7 +1093,7 @@ TEST_CASE("gbsm_init, gbsm_draw - lsf: over seeds, far-apart links are uncorrela
     {
         arma::mat rot;
         const arma::cube ph = quadriga_lib::gbsm_init(sp, "lsf", {}, -1, (arma::sword)(100 + s), "Comb256", {}, {}, &rot);
-        const arma::mat vr = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, {}, -1, rot), vf = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx);
+        const arma::mat vr = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, {}, -1, rot, "Comb256"), vf = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, {}, -1, {}, "Comb256");
         for (arma::uword p = 0; p < n_pair; ++p)
             for (arma::uword g = 0; g < 9; ++g)
             {
@@ -1115,4 +1115,27 @@ TEST_CASE("gbsm_init, gbsm_draw - lsf: over seeds, far-apart links are uncorrela
     INFO("rms correlation: rotated " << r_rot << ", fixed " << r_fix);
     CHECK(r_rot < 0.02);
     CHECK(r_fix > 0.025);
+}
+
+TEST_CASE("gbsm_init, gbsm_draw - lsf: the default preset is Exp256")
+{
+    // gbsm_init without positions draws raw phases, whose size the preset sets; gbsm_draw evaluates them with the
+    // frequencies of the preset
+    const auto sp = scen_distinct();
+    const arma::mat rx = rx7(), tx = rx7() + 5.0;
+    const arma::cube ph = quadriga_lib::gbsm_init(sp, "lsf", {}, -1, 11);
+    CHECK(arma::approx_equal(ph, quadriga_lib::gbsm_init(sp, "lsf", {}, -1, 11, "Exp256"), "absdiff", 0.0));
+    for (int dual = 0; dual < 2; ++dual)
+    {
+        INFO("dual mobility " << dual);
+        const arma::mat a = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, qdt_flags({{"dual", dual == 1}}));
+        const arma::mat b = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, qdt_flags({{"dual", dual == 1}}), -1, {}, "Exp256");
+        const arma::mat c = quadriga_lib::gbsm_draw(sp, "lsf", ph, tx, rx, qdt_flags({{"dual", dual == 1}}), -1, {}, "Comb256");
+        CHECK(arma::approx_equal(a, b, "absdiff", 0.0));
+        CHECK(arma::abs(a - c).max() > 0.1);
+    }
+    const arma::cube small = ph.rows(0, 127);
+    arma::mat keep;
+    CHECK_THROWS_MATCHES(keep = quadriga_lib::gbsm_draw(sp, "lsf", small, tx, rx), std::invalid_argument,
+                         Catch::Matchers::Message("Input 'sos_phase' must have size [256, 11, 2] for preset 'Exp256'."));
 }

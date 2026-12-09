@@ -46,7 +46,7 @@ rnd = quadriga_lib.gbsm_draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, flag
   default: 0
 - **`sos_rotation`** — Rotation of the frequency set (from [[gbsm_init]], second output), orthogonal within 1e-6;
   empty = no rotation; `[3, 3]`; default: `[]`
-- **`preset`** — Preset of [[gbsm_init]]; default: `'Comb256'`
+- **`preset`** — Preset of [[gbsm_init]]; default: `'Exp256'`
 - **`floor_id`** — Floor number of the UT per link, ground floor 0 (a label, not shifted; `n_fl - 1` for the UT heights
   of TR 38.901 Table 7.2-1, 0 for outdoor UTs); 2D mode only; `[n_link]`; default: all 0
 - **`center_freq`** *(optional)* — Carrier frequencies in [Hz], finite and > 0; required by the `'ray'` sets, whose
@@ -98,7 +98,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 6) ? nullptr : prhs[5], {}, "flags");
     const double i_freq_in = (nrhs < 7) ? 0.0 : qd_mex_get_scalar<double>(prhs[6], "i_freq", 0.0);
     const arma::mat sos_rotation = (nrhs < 8) ? arma::mat() : qd_mex_get_Mat<double>(prhs[7], false, "sos_rotation");
-    const std::string preset = (nrhs < 9) ? std::string("Comb256") : qd_mex_get_string(prhs[8], "Comb256", "preset");
+    const std::string preset = (nrhs < 9) ? std::string("Exp256") : qd_mex_get_string(prhs[8], "Exp256", "preset");
     const arma::u32_vec floor_id = (nrhs < 10) ? arma::u32_vec() : qd_mex_get_Col<unsigned>(prhs[9], false, "floor_id");
     const arma::vec center_freq = (nrhs < 11) ? arma::vec() : qd_mex_get_Col<double>(prhs[10], false, "center_freq");
 

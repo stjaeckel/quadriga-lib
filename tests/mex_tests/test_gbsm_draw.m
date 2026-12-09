@@ -23,7 +23,7 @@ assertTrue( max(max(abs(rnd(:, 1:9)))) < 6 && std(rnd(:)) > 0.1 );
 
 % Column 1 is the DS field (10 m) of slice 1 at the Rx positions projected on the x-y plane; gbsm_draw may
 % evaluate sin/cos in single precision (AVX2 kernel)
-freq = quadriga_lib.sos_preset( 'Comb256', 10 );
+freq = quadriga_lib.sos_preset( 'Exp256', 10 );
 ref = quadriga_lib.sos_val( freq, phase(:, 1, 1), [ rx_pos(1:2, :)', zeros(5, 1) ] );
 assertElementsAlmostEqual( rnd(:, 1), ref, 'absolute', 1e-5 );
 
@@ -69,8 +69,10 @@ phase_c = quadriga_lib.gbsm_init( scenpar, 'lsf', [], 0, 7, 'Comb1024' );
 rc = quadriga_lib.gbsm_draw( scenpar, 'lsf', phase_c, tx_pos, rx_pos, [], 0, [], 'Comb1024' );
 assertEqual( size(rc), [5, 11] );
 assertTrue( max(abs(rc(:) - rnd(:))) > 1e-3 );
-assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, [], 0, [], 'Comb256' ), rnd );
+assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, [], 0, [], 'Exp256' ), rnd );   % default Exp256
 assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos ), rnd );
+rb = quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, [], 0, [], 'Comb256' );
+assertTrue( max(abs(rb(:) - rnd(:))) > 1e-3 );
 
 %% scenpar: another DS decorrelation distance changes column 1 only; the full struct is accepted
 sp2 = scenpar;
@@ -103,11 +105,11 @@ rt = quadriga_lib.gbsm_draw( scenpar, 'lsf', single(phase), single(tx_pos), sing
 assertTrue( isa(rt, 'double') );
 assertElementsAlmostEqual( rt, rf, 'absolute', 1e-4 );                         % phases rounded to single
 assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, [], 0, [], [], uint32(fl) ), rf );
-assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, [], 0, [], 'Comb256', int64(fl) ), rf );
+assertEqual( quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, [], 0, [], 'Exp256', int64(fl) ), rf );
 
 %% Errors
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, [], 0, [], 'Comb256', [], [], 1 ), ...
+assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, [], 0, [], 'Exp256', [], [], 1 ), ...
     'Wrong number of input arguments.' );
 assert_throws( @() out2( scenpar, 'lsf', phase, tx_pos, rx_pos ), 'Wrong number of output arguments.' );
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, [], 0, [], [], [ 0; -1; 0; 0; 0 ] ), ...
@@ -119,13 +121,13 @@ assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, [], 0, [], [], [ 0; 2^32; 0; 0; 0 ] ), ...
     'Entries in ''floor_id'' must be integers from 0 to 4294967295.' );
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', phase(:, 1:10, :) , tx_pos, rx_pos ), ...
-    'Input ''sos_phase'' must have size [256, 11, 2] for preset ''Comb256''.' );                        % C++
+    'Input ''sos_phase'' must have size [256, 11, 2] for preset ''Exp256''.' );                        % C++
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, [], 0, [], 'Comb1024' ), ...
     'Input ''sos_phase'' must have size [1024, 11, 2] for preset ''Comb1024''.' );                      % C++
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, [], 0, [], [], [ 0; 1 ] ), 'floor_id' );    % C++
 msg3d = 'Input ''floor_id'' cannot be used with the flag ''3d'': in 3D mode the height separates the floors.';
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, '3d', 0, [], [], fl ), msg3d );   % C++
-assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, {'dual', '3d'}, 0, [], 'Comb256', zeros(5, 1) ), msg3d );
+assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos, rx_pos, {'dual', '3d'}, 0, [], 'Exp256', zeros(5, 1) ), msg3d );
 assert_throws( @() quadriga_lib.gbsm_draw( scenpar, 'lsf', phase, tx_pos(1:2), rx_pos ), ...
     'Input ''tx_pos'' must have 3 rows.' );                                                         % C++
 
@@ -149,7 +151,7 @@ assertTrue( max(max(abs(rnd(:, N+1:end)))) < 6 && std(rnd(:)) > 0.1 );
 
 % Column N + 1 (sign of AOD, cluster 0) is the field of slice 1 at the Rx positions projected on the
 % x-y plane, at SC_lambda; column 1 is its uniform map. gbsm_draw may use single-precision sin/cos (AVX2)
-freq = quadriga_lib.sos_preset( 'Comb256', sp.SC_lambda );
+freq = quadriga_lib.sos_preset( 'Exp256', sp.SC_lambda );
 pos_xy = [ rx_pos(1:2, :)', zeros(5, 1) ];
 ref = quadriga_lib.sos_val( freq, phase(:, N + 1, 1), pos_xy );
 assertElementsAlmostEqual( rnd(:, N + 1), ref, 'absolute', 1e-5 );
@@ -219,7 +221,7 @@ assertEqual( quadriga_lib.gbsm_draw( sp, 'clsf', phase_f, tx_pos, rx_pos, [], in
 
 %% Errors
 assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos ), 'Wrong number of input arguments.' );
-assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos, rx_pos, [], 0, [], 'Comb256', [], [], 1 ), ...
+assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos, rx_pos, [], 0, [], 'Exp256', [], [], 1 ), ...
     'Wrong number of input arguments.' );
 assert_throws( @() out2( sp, 'cluster', phase, tx_pos, rx_pos ), 'Wrong number of output arguments.' );
 msg_set = 'Input ''i_freq'' must be 0 (one set for all frequencies) or a frequency index >= 1.';
@@ -229,7 +231,7 @@ msg_fl = 'Entries in ''floor_id'' must be integers from 0 to 4294967295.';
 assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos, rx_pos, [], 0, [], [], [ 0; -1; 0; 0; 0 ] ), msg_fl );
 assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos, rx_pos, [], 0, [], [], [ 0; 1.5; 0; 0; 0 ] ), msg_fl );
 assert_throws( @() quadriga_lib.gbsm_draw( sp, 'cluster', phase_f, tx_pos, rx_pos ), ...
-    'Input ''sos_phase'' must have size [256, 108, 2] for preset ''Comb256'' and this set.' );      % C++
+    'Input ''sos_phase'' must have size [256, 108, 2] for preset ''Exp256'' and this set.' );      % C++
 assert_throws( @() quadriga_lib.gbsm_draw( sp, 'clsf', phase, tx_pos, rx_pos, [], 1 ), '[256, 12, 2]' );     % C++
 r0 = quadriga_lib.gbsm_draw( sp, 'cluster', phase, tx_pos, [] );                                  % zero links
 assertEqual( size(r0), [ 0, size(phase, 2) ] );

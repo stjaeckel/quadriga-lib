@@ -45,7 +45,7 @@ rnd = quadriga_lib.gbsm.draw( scenpar, set_type, sos_phase, tx_pos, rx_pos, *, f
   default: -1
 - **`sos_rotation`** — Rotation of the frequency set (from [[gbsm.init]] with `rotate = True`), orthogonal within 1e-6;
   `None` or empty = no rotation; `(3, 3)`; default: None
-- **`preset`** — Preset of [[gbsm.init]]; default: `"Comb256"`
+- **`preset`** — Preset of [[gbsm.init]]; default: `"Exp256"`
 - **`floor_id`** — Floor number of the UT per link, ground floor 0 (a label; `n_fl - 1` for the UT heights of TR 38.901
   Table 7.2-1, 0 for outdoor UTs); int or float array; `None` or empty = floor 0; 2D mode only; `(n_link,)`; default:
   None
@@ -142,7 +142,8 @@ sos_phase, sos_rotation = quadriga_lib.gbsm.init( scenpar, set_type, *, flags, i
 - **`seed`** — Seed of the site and scenario, the same for all sets; int from -1 to 2^63-1; -1 = system random device,
   new SOS phases on each call; default: -1
 - **`preset`** — Sum-of-sinusoids preset, see [[sos.preset]]; sets the number of sinusoids per generator, `n_coeff`
-  (e.g. 256 for `"Comb256"`); default: `"Comb256"`
+  (e.g. 256 for `"Exp256"`); default: `"Exp256"` (TR 38.901 clause 7.4.4); `"Comb256"`, smooth at distance 0, suits
+  `"quadriga"` and tracks (the layout functions use it for `"quadriga"`)
 - **`tx_pos`**, **`rx_pos`** — Link positions in m for the bias removal of the `"lsf"` set, as in [[gbsm.draw]];
   `rx_pos` with at least 3 links turns the bias removal on, `tx_pos` is needed with `"dual"`; other sets: `ValueError`;
   `None`: no bias removal; `(3,)`, `(3, 1)`, `(1, 3)` or `(3, n_link)` (Tx), `(3, n_link)` (Rx); default: None
@@ -169,7 +170,7 @@ sos_phase, sos_rotation = quadriga_lib.gbsm.init( scenpar, set_type, *, flags, i
   all platforms within rounding (bias-removed `"lsf"` phases within about 2e-14 rad; they also depend on `rotate`); the
   sets are independent, `"sns"` holds the columns of `"cluster"`; each scenario of a site needs its own seed
 - **`NumClusters = 1`**: all sets but `"lsf"` and `"sns"` (5 columns) are empty
-- **TR 38.901 clause 7.4.4 literally**: preset `Exp256`, no positions (no bias removal)
+- **TR 38.901 clause 7.4.4 literally**: the default preset `Exp256` and no positions (no bias removal)
 
 ## See also:
 - [[gbsm.draw]] (evaluates the SOS phases at the links)

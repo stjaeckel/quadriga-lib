@@ -42,7 +42,8 @@ Draw the SOS phases of one random set of a BS site and scenario
 - **`seed`** — Seed of the site and scenario, the same for all sets; integer from -1 to 2^63-1; -1 = system random
   device, new SOS phases on each call; default: -1
 - **`preset`** — Sum-of-sinusoids preset, see [[sos_preset]]; sets the number of sinusoids per generator, `n_coeff`
-  (e.g. 256 for `'Comb256'`); default: `'Comb256'`
+  (e.g. 256 for `'Exp256'`); default: `'Exp256'` (TR 38.901 clause 7.4.4); `'Comb256'`, smooth at distance 0, suits
+  `'quadriga'` and tracks (the layout functions use it for `'quadriga'`)
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Link positions in [m] for the bias removal of the `'lsf'` set, as in
   [[gbsm_draw]]; `rx_pos` with at least 3 links turns the bias removal on, `tx_pos` is needed with `'dual'`; other sets:
   an error; omitted: no bias removal; `[3, 1]`, `[1, 3]` or `[3, n_link]` (Tx), `[3, n_link]` (Rx)
@@ -70,7 +71,7 @@ Draw the SOS phases of one random set of a BS site and scenario
   rotation is requested); the sets are independent, `'sns'` holds the columns of `'cluster'`; each scenario of a site
   needs its own seed
 - **`NumClusters = 1`**: all sets but `'lsf'` and `'sns'` (5 columns) are empty
-- **TR 38.901 clause 7.4.4 literally**: preset `Exp256`, no positions (no bias removal)
+- **TR 38.901 clause 7.4.4 literally**: the default preset `Exp256` and no positions (no bias removal)
 
 ## See also:
 - [[gbsm_draw]] (evaluates the SOS phases at the links)
@@ -90,7 +91,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     const quadriga_lib::flag_list flags = qd_mex_get_flags((nrhs < 3) ? nullptr : prhs[2], {}, "flags");
     const double i_freq_in = (nrhs < 4) ? 0.0 : qd_mex_get_scalar<double>(prhs[3], "i_freq", 0.0);
     const arma::sword seed = (nrhs < 5) ? -1 : qd_mex_get_seed(prhs[4]);
-    const std::string preset = (nrhs < 6) ? std::string("Comb256") : qd_mex_get_string(prhs[5], "Comb256", "preset");
+    const std::string preset = (nrhs < 6) ? std::string("Exp256") : qd_mex_get_string(prhs[5], "Exp256", "preset");
     const arma::mat tx_pos = (nrhs < 7) ? arma::mat() : qd_mex_get_Mat<double>(prhs[6], false, "tx_pos");
     const arma::mat rx_pos = (nrhs < 8) ? arma::mat() : qd_mex_get_Mat<double>(prhs[7], false, "rx_pos");
 

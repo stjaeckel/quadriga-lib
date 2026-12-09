@@ -490,7 +490,7 @@ arma::cube quadriga_lib::gbsm_init(
     const flag_list &flags = {},
     arma::sword i_freq = -1,
     arma::sword seed = -1,
-    const std::string &preset = "Comb256",
+    const std::string &preset = "Exp256",
     const double_mat &tx_pos = {},
     const double_mat &rx_pos = {},
     arma::mat *sos_rotation = nullptr);
@@ -509,7 +509,8 @@ arma::cube quadriga_lib::gbsm_init(
 - **`seed`** *(optional)* — Seed of the site and scenario, >= -1, the same for all sets; -1 = system random device, new
   SOS phases on each call
 - **`preset`** *(optional)* — Sum-of-sinusoids preset, see [[sos_preset]]; sets the number of sinusoids per generator,
-  `n_coeff` (e.g. 256 for `"Comb256"`)
+  `n_coeff` (e.g. 256 for `"Exp256"`); default: `"Exp256"` (TR 38.901 clause 7.4.4); `"Comb256"`, smooth at
+  distance 0, suits `"quadriga"` and tracks (the layout functions use it for `"quadriga"`)
 - **`tx_pos`**, **`rx_pos`** *(optional)* — Link positions in [m] for the bias removal of the `"lsf"` set, as in
   [[gbsm_draw]]; `rx_pos` with at least 3 links turns the bias removal on, `tx_pos` is needed with `"dual"`; other sets
   throw; omitted: no bias removal; `[3, 1]`, `[1, 3]` or `[3, n_link]` (Tx), `[3, n_link]` (Rx)
@@ -539,7 +540,7 @@ arma::cube quadriga_lib::gbsm_init(
   rotation is requested); the sets are independent, `"sns"` holds the columns of `"cluster"`; each scenario of a site
   needs its own seed
 - **`NumClusters = 1`**: all sets but `"lsf"` and `"sns"` (5 columns) are empty
-- **TR 38.901 clause 7.4.4 literally**: preset `Exp256`, no positions (no bias removal)
+- **TR 38.901 clause 7.4.4 literally**: the default preset `Exp256` and no positions (no bias removal)
 
 ## See also:
 - [[gbsm_draw]] (evaluates the SOS phases at the links)
@@ -669,7 +670,7 @@ arma::mat quadriga_lib::gbsm_draw(
     const flag_list &flags = {},
     arma::sword i_freq = -1,
     const double_mat &sos_rotation = {},
-    const std::string &preset = "Comb256",
+    const std::string &preset = "Exp256",
     const arma::u32_vec &floor_id = {},
     const double_list &center_freq = {});
 ```
@@ -690,7 +691,7 @@ arma::mat quadriga_lib::gbsm_draw(
   `"sns"`
 - **`sos_rotation`** *(optional)* — Rotation of the frequency set (from [[gbsm_init]]), orthogonal within 1e-6;
   omitted = no rotation; `[3, 3]`
-- **`preset`** *(optional)* — Preset of [[gbsm_init]]
+- **`preset`** *(optional)* — Preset of [[gbsm_init]]; default: `"Exp256"`
 - **`floor_id`** *(optional)* — Floor number of the UT per link, ground floor 0 (`n_fl - 1` for the UT heights of TR
   38.901 Table 7.2-1, 0 for outdoor UTs); omitted = floor 0; 2D mode only; `[n_link]`
 - **`center_freq`** *(optional)* — Carrier frequencies in [Hz], finite and > 0; required by the `"ray"` sets, whose

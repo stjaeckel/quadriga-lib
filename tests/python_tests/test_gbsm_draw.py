@@ -48,7 +48,7 @@ class test_lsf(unittest.TestCase):
 
         # Column 0 is the DS field (10 m) of slice 0 at the Rx positions projected on the x-y plane;
         # gbsm.draw may evaluate sin/cos in single precision (AVX2 kernel)
-        freq = quadriga_lib.sos.preset("Comb256", 10.0)[0]
+        freq = quadriga_lib.sos.preset("Exp256", 10.0)[0]
         pos_xy = np.column_stack([self.rx_pos[:2, :].T, np.zeros(5)])
         ref = quadriga_lib.sos.val(freq, self.phase[:, 0, 0], pos_xy)
         npt.assert_allclose(rnd[:, 0], ref.ravel(), atol=1e-5, rtol=0)
@@ -62,10 +62,17 @@ class test_lsf(unittest.TestCase):
         npt.assert_allclose(r3, rnd[2:3], atol=1e-12, rtol=0)
 
     def test_keyword_arguments(self):
-        rk = quadriga_lib.gbsm.draw( scenpar=self.scenpar, set_type="lsf", sos_phase=self.phase, tx_pos=self.tx_pos, rx_pos=self.rx_pos, preset="Comb256", floor_id=self.fl)
+        rk = quadriga_lib.gbsm.draw( scenpar=self.scenpar, set_type="lsf", sos_phase=self.phase, tx_pos=self.tx_pos, rx_pos=self.rx_pos, preset="Exp256", floor_id=self.fl)
         npt.assert_array_equal(rk, self.rf)
-        rp = quadriga_lib.gbsm.draw(self.scenpar, "lsf", self.phase, self.tx_pos, self.rx_pos, preset="Comb256", floor_id=self.fl)
+        rp = quadriga_lib.gbsm.draw(self.scenpar, "lsf", self.phase, self.tx_pos, self.rx_pos, preset="Exp256", floor_id=self.fl)
         npt.assert_array_equal(rp, self.rf)
+
+    def test_default_preset(self):
+        # The default preset is Exp256
+        f = quadriga_lib.gbsm.draw
+        args = (self.scenpar, "lsf", self.phase, self.tx_pos, self.rx_pos)
+        npt.assert_array_equal(f(*args, preset="Exp256"), self.rnd)
+        self.assertGreater(np.max(np.abs(f(*args, preset="Comb256") - self.rnd)), 1e-3)
 
     def test_floor_id(self):
         f = quadriga_lib.gbsm.draw
@@ -106,7 +113,7 @@ class test_lsf(unittest.TestCase):
     def test_flags(self):
         f = quadriga_lib.gbsm.draw
         args = (self.scenpar, "lsf", self.phase, self.tx_pos, self.rx_pos)
-        npt.assert_array_equal(f(*args, floor_id=None, preset="Comb256", flags=None), self.rnd)  # None selects the default
+        npt.assert_array_equal(f(*args, floor_id=None, preset="Exp256", flags=None), self.rnd)  # None selects the default
         npt.assert_array_equal(f(*args, flags=[]), self.rnd)
         for bad in (2.5, 0, False):
             with self.assertRaises(TypeError) as ctx:
@@ -199,7 +206,7 @@ class test_lsf(unittest.TestCase):
             self.assertIn("Input 'floor_id' must contain integers from 0 to 4294967295.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:  # C++
             f(self.scenpar, "lsf", self.phase[:, :10, :], self.tx_pos, self.rx_pos)
-        self.assertIn("Input 'sos_phase' must have size [256, 11, 2] for preset 'Comb256'.", str(ctx.exception))
+        self.assertIn("Input 'sos_phase' must have size [256, 11, 2] for preset 'Exp256'.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:  # C++
             f(*args, preset="Comb1024")
         self.assertIn("Input 'sos_phase' must have size [1024, 11, 2] for preset 'Comb1024'.", str(ctx.exception))
@@ -247,7 +254,7 @@ class test_cluster(unittest.TestCase):
 
         # Column N (sign of AOD, cluster 0) is the field of slice 0 at the Rx positions projected on the x-y plane,
         # column 0 its uniform map; gbsm.draw may evaluate sin/cos in single precision (AVX2 kernel)
-        freq = quadriga_lib.sos.preset("Comb256", self.sp["SC_lambda"])[0]
+        freq = quadriga_lib.sos.preset("Exp256", self.sp["SC_lambda"])[0]
         pos_xy = np.column_stack([self.rx_pos[:2, :].T, np.zeros(5)])
         ref = quadriga_lib.sos.val(freq, self.phase[:, N, 0], pos_xy).ravel()
         npt.assert_allclose(rnd[:, N], ref, atol=1e-5, rtol=0)
@@ -259,8 +266,8 @@ class test_cluster(unittest.TestCase):
                                rnd)
 
     def test_keyword_arguments(self):
-        rk = quadriga_lib.gbsm.draw( scenpar=self.sp, set_type="clsf", sos_phase=self.phase_f, tx_pos=self.tx_pos, rx_pos=self.rx_pos, i_freq=0, preset="Comb256", floor_id=self.fl)
-        rp = quadriga_lib.gbsm.draw(self.sp, "clsf", self.phase_f, self.tx_pos, self.rx_pos, i_freq=0, preset="Comb256", floor_id=self.fl)
+        rk = quadriga_lib.gbsm.draw( scenpar=self.sp, set_type="clsf", sos_phase=self.phase_f, tx_pos=self.tx_pos, rx_pos=self.rx_pos, i_freq=0, preset="Exp256", floor_id=self.fl)
+        rp = quadriga_lib.gbsm.draw(self.sp, "clsf", self.phase_f, self.tx_pos, self.rx_pos, i_freq=0, preset="Exp256", floor_id=self.fl)
         npt.assert_array_equal(rk, rp)
         self.assertEqual(rk.shape, (5, self.N))
 
@@ -340,7 +347,7 @@ class test_cluster(unittest.TestCase):
         self.assertIn("Input 'i_freq' must be >= 0 for the set type 'clsf'.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             f(self.sp, "cluster", self.phase_f, self.tx_pos, self.rx_pos)
-        self.assertIn("Input 'sos_phase' must have size [256, 108, 2] for preset 'Comb256' and this set.",
+        self.assertIn("Input 'sos_phase' must have size [256, 108, 2] for preset 'Exp256' and this set.",
                       str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             f(self.sp, "cluster", self.phase, self.tx_pos[:2, :], self.rx_pos)
